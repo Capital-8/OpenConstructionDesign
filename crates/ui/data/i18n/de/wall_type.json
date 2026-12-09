@@ -117,5 +117,7 @@
  "type_cat.replace_hint": "Alle {n} Instanzen von {name} erhalten den unten gewählten Typ, in einem Rückgängig-Schritt.",
  "type_cat.renamed": "Typ umbenannt",
  "type_cat.duplicated": "Typ dupliziert",
- "type_cat.replaced": "Typ von {n} Instanzen ersetzt"
+ "type_cat.replaced": "Typ von {n} Instanzen ersetzt",
+ "type_cat.kind.strip_footing": "Streifenfundamente",
+ "type_cat.kind.raft": "Bodenplatten"
 }

@@ -117,5 +117,7 @@
  "type_cat.replace_hint": "{name} の {n} 個のインスタンスすべてが、下のタイプに置き換わります（元に戻す操作は 1 回）。",
  "type_cat.renamed": "タイプの名前を変更しました",
  "type_cat.duplicated": "タイプを複製しました",
- "type_cat.replaced": "{n} 個のインスタンスのタイプを置換しました"
+ "type_cat.replaced": "{n} 個のインスタンスのタイプを置換しました",
+ "type_cat.kind.strip_footing": "布基礎",
+ "type_cat.kind.raft": "基礎スラブ"
 }
