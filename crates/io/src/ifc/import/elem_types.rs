@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Type objects read back: IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType, IfcFootingType, IfcDoorType
-//! and IfcWindowType (through
+//! Type objects read back: IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType, IfcFootingType (isolated or
+//! strip), IfcDoorType and IfcWindowType (through
 //! IfcRelDefinesByType) give the element a type of `ddc_model::elem_types`; the name of an
 //! IfcWallType or IfcSlabType names the wall or slab type made from the layer set.
 
@@ -17,15 +17,16 @@ pub struct PElemType {
     pub name: String,
 }
 
-fn kind_of(class: &str) -> Option<&'static str> {
+/// Element kinds a type object of `class` can type (a footing type is isolated or strip).
+fn kinds_of(class: &str) -> Option<&'static [&'static str]> {
     Some(match class {
-        "IFCSTAIRTYPE" => "stair",
-        "IFCRAILINGTYPE" => "railing",
-        "IFCCURTAINWALLTYPE" => "curtain_wall",
-        "IFCRAMPTYPE" => "ramp",
-        "IFCFOOTINGTYPE" => "iso_footing",
+        "IFCSTAIRTYPE" => &["stair"],
+        "IFCRAILINGTYPE" => &["railing"],
+        "IFCCURTAINWALLTYPE" => &["curtain_wall"],
+        "IFCRAMPTYPE" => &["ramp"],
+        "IFCFOOTINGTYPE" => &["iso_footing", "strip_footing"],
         // the door or window filling an opening; IFC2X3 writes styles
-        "IFCDOORTYPE" | "IFCWINDOWTYPE" | "IFCDOORSTYLE" | "IFCWINDOWSTYLE" => "opening_fill",
+        "IFCDOORTYPE" | "IFCWINDOWTYPE" | "IFCDOORSTYLE" | "IFCWINDOWSTYLE" => &["opening_fill"],
         _ => return None,
     })
 }
@@ -47,21 +48,21 @@ pub(super) fn type_name(f: &StepFile, typed: &HashMap<u32, u32>, occ: u32, class
 
 /// Types of the stairs, railings and curtain walls of `elems`, found by their GlobalId.
 pub(super) fn collect(f: &StepFile, typed: &HashMap<u32, u32>, elems: &[PElem]) -> Vec<PElemType> {
-    let mut by_guid: HashMap<String, (&'static str, String)> = HashMap::new();
+    let mut by_guid: HashMap<String, (&'static [&'static str], String)> = HashMap::new();
     for (&occ, &t) in typed {
-        let Some(kind) = f.type_of(t).and_then(kind_of) else { continue };
+        let Some(kinds) = f.type_of(t).and_then(kinds_of) else { continue };
         let Some(name) = named(f, t, f.type_of(t).unwrap_or_default()) else { continue };
         let Some(guid) = f.get(occ).and_then(|e| Rd::arg(e, 0).as_str().map(str::to_string)) else {
             continue;
         };
-        by_guid.insert(guid, (kind, name));
+        by_guid.insert(guid, (kinds, name));
     }
     elems
         .iter()
         .filter(|e| !e.guid.is_empty())
         .filter_map(|e| {
-            let (kind, name) = by_guid.get(&e.guid)?;
-            (*kind == e.kind).then(|| PElemType { kind: e.kind, index: e.index, name: name.clone() })
+            let (kinds, name) = by_guid.get(&e.guid)?;
+            kinds.contains(&e.kind).then(|| PElemType { kind: e.kind, index: e.index, name: name.clone() })
         })
         .collect()
 }
