@@ -187,5 +187,6 @@
  "view_props.template_none": "Keine",
  "view_props.template_tip": "Eine Vorlage steuert einige Eigenschaften: Sie erscheinen als „(Vorlage)“ und werden in der Vorlage geändert",
  "view_props.by_template": "{value} (Vorlage)",
- "view_props.refused": "Ansichtseigenschaften nicht geändert: {why}"
+ "view_props.refused": "Ansichtseigenschaften nicht geändert: {why}",
+ "view_gfx.cat.group": "Gruppen"
 }

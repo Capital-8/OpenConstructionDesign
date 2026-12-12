@@ -206,5 +206,19 @@
  "whereis.ann.region": "trama, región rellena, relleno, patrón de relleno",
  "whereis.ann.detail_line": "línea, polilínea, línea de dibujo, línea 2D",
  "whereis.ann.spot_elev": "marca de nivel, marca de altura, cota puntual, marca de cota",
- "whereis.app.history": "historial de deshacer, diario, lista de historial"
+ "whereis.app.history": "historial de deshacer, diario, lista de historial",
+ "cls.scope.types": "Tipos de la selección",
+ "cls.err.scope_kind": "Este sistema contiene códigos del otro tipo (elementos o tipos). Elija otro nombre de sistema.",
+ "whereis.view.detail_level": "Nivel de detalle",
+ "whereis.mgr.design_options": "Opciones de diseño",
+ "whereis.view.drafting_open": "Vista de dibujo",
+ "whereis.view.elevation": "Vista de alzado",
+ "whereis.view.filters": "Filtros de vista",
+ "whereis.arch.solid_extrusion": "Forma sólida",
+ "whereis.arch.skylight": "Ventana de cubierta",
+ "whereis.arch.roof": "Cubierta a cuatro aguas, cubierta a dos aguas, cubierta a un agua",
+ "whereis.help.whats_new": "Notas de la versión",
+ "whereis.app.tips": "Sugerencias",
+ "whereis.app.messages": "Notificaciones, Registro de mensajes",
+ "cmd.app.messages": "Mensajes"
 }

@@ -49,5 +49,15 @@
  "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos",
  "api.cmd.edit_boundary_links": "Hacer que los bordes del contorno de losas, cubiertas, techos o patinillos sigan muros, o liberarlos",
  "api.cmd.tag_elements": "Etiquetar elementos o numerar en orden marcas de puertas, ventanas y locales",
- "api.cmd.replace_text": "Buscar y reemplazar texto en el modelo"
+ "api.cmd.replace_text": "Buscar y reemplazar texto en el modelo",
+ "api.cmd.set_value_source": "Registrar de dónde procede un valor",
+ "api.cmd.author_scene": "Construir en un solo paso una escena descrita con niveles, espacios, huecos, forjados, cubiertas y estructura",
+ "api.cmd.create_room": "Crear un espacio con sus muros, suelo, puertas y ventanas en un solo paso",
+ "api.cmd.make_family": "Crear una familia de componentes a partir del destino; el destino pasa a ser una instancia",
+ "api.cmd.elem_describe": "Listar todos los parámetros de un elemento con tipo, unidad y valor",
+ "api.cmd.elem_set": "Establecer un parámetro de un elemento",
+ "api.cmd.elem_set_type": "Asignar a un elemento otro tipo o una copia de su tipo",
+ "api.cmd.mate_connectors": "Unir dos componentes por sus conectores, moviendo el segundo",
+ "api.cmd.suggest_connections": "Conexiones tipificadas para elementos de cualquier material, con la familia y el motivo",
+ "api.cmd.check_connections": "Hallazgos de separación, bordes e interferencias de las conexiones, con sugerencias de corrección"
 }

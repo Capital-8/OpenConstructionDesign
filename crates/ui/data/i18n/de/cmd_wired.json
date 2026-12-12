@@ -219,5 +219,6 @@
  "whereis.help.whats_new": "Was ist neu, Versionshinweise",
  "whereis.app.tips": "Tipps",
  "whereis.app.messages": "Benachrichtigungen, Meldungsliste",
- "cmd.app.messages": "Meldungen"
+ "cmd.app.messages": "Meldungen",
+ "cls.err.scope_kind": "Dieses System enthält Codes der anderen Art (Elemente oder Typen). Wählen Sie einen anderen Systemnamen."
 }

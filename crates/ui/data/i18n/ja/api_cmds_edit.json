@@ -49,5 +49,15 @@
  "api.cmd.edit_groups": "要素グループの作成、配置、解除、変更、削除",
  "api.cmd.edit_boundary_links": "床・屋根・天井・シャフトの輪郭エッジを壁に追従させる、または解除する",
  "api.cmd.tag_elements": "要素にタグを付ける、またはドア・窓・部屋の記号を順に番号付け",
- "api.cmd.replace_text": "モデル内のテキストを検索して置換"
+ "api.cmd.replace_text": "モデル内のテキストを検索して置換",
+ "api.cmd.set_value_source": "値の出典を記録",
+ "api.cmd.author_scene": "レベル、部屋、開口部、床、屋根、構造からなる記述どおりのシーンを 1 ステップで作成",
+ "api.cmd.create_room": "壁・床・ドア・窓を備えた部屋を 1 ステップで作成",
+ "api.cmd.make_family": "対象からコンポーネントファミリを作成し、対象を 1 つのインスタンスにする",
+ "api.cmd.elem_describe": "1 要素のすべてのパラメータを種類・単位・値とともに一覧表示",
+ "api.cmd.elem_set": "1 要素の 1 つのパラメータを設定",
+ "api.cmd.elem_set_type": "要素に別のタイプまたはそのタイプのコピーを割り当てる",
+ "api.cmd.mate_connectors": "2 つのコンポーネントをコネクタで接続し、2 つ目を移動",
+ "api.cmd.suggest_connections": "あらゆる材料の部材に対するタイプ別の接合案（ファミリと理由付き）",
+ "api.cmd.check_connections": "接合部の間隔・縁端・干渉の指摘と修正のヒント"
 }

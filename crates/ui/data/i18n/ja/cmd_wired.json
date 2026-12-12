@@ -207,5 +207,18 @@
  "whereis.ann.region": "ハッチ、塗りつぶし領域、塗り、パターン塗り",
  "whereis.ann.detail_line": "線、ポリライン、製図線、2D 線",
  "whereis.ann.spot_elev": "レベルマーク、高さマーク、スポットレベル、立面マーク",
- "whereis.app.history": "取り消し履歴、ジャーナル、履歴一覧"
+ "whereis.app.history": "取り消し履歴、ジャーナル、履歴一覧",
+ "cls.err.scope_kind": "この体系には、もう一方の種類（要素またはタイプ）のコードが入っています。別の体系名を選んでください。",
+ "whereis.view.detail_level": "詳細レベル",
+ "whereis.mgr.design_options": "デザインオプション",
+ "whereis.view.drafting_open": "製図ビュー",
+ "whereis.view.elevation": "立面ビュー",
+ "whereis.view.filters": "ビューフィルター",
+ "whereis.arch.solid_extrusion": "ソリッド形状",
+ "whereis.arch.skylight": "天窓",
+ "whereis.arch.roof": "寄棟屋根、切妻屋根、片流れ屋根",
+ "whereis.help.whats_new": "リリースノート",
+ "whereis.app.tips": "ヒント",
+ "whereis.app.messages": "通知、メッセージログ",
+ "cmd.app.messages": "メッセージ"
 }

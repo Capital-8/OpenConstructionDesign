@@ -365,5 +365,8 @@
  "ai.simple.detect_tip": "このコンピューター上の Ollama (ポート 11434) と LM Studio (ポート 1234) だけを探します。インターネットには何も送信しません。",
  "ai.simple.detecting": "ローカルサーバーを検索中…",
  "ai.simple.local_none": "ポート 11434 と 1234 にサーバーが見つかりません。Ollama か LM Studio を起動してから再検索してください。",
- "ai.simple.local_no_models": "{server} は動作していますがモデルがありません。{server} でモデルをダウンロードしてから再検索してください。"
+ "ai.simple.local_no_models": "{server} は動作していますがモデルがありません。{server} でモデルをダウンロードしてから再検索してください。",
+ "ai.err.limit_repeat": "AIモデルが拒否された呼び出しを繰り返したため、このターンを停止しました。それ以上の処理は行われていません。依頼やモデルを変更するか、呼び出しを妨げている原因を修正してください。",
+ "ai.tool.check_layout": "ドアと動線を確認中",
+ "ai.tool.render_sheet": "図面シートを描画中"
 }

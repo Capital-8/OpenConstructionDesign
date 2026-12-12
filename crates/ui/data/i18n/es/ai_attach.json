@@ -42,5 +42,15 @@
  "api.cmd.underlay_trace": "Muros en borrador trazados desde un plano adjunto",
  "api.cmd.underlay_detail": "Crear líneas de detalle a partir de las líneas de un dibujo adjunto",
  "ai.tool.plan_from_image": "Leyendo un plano a partir de una imagen",
- "api.cmd.plan_from_image": "Esboza muros, puertas, ventanas y estancias leídos de una imagen de plano o una página PDF adjunta"
+ "api.cmd.plan_from_image": "Esboza muros, puertas, ventanas y estancias leídos de una imagen de plano o una página PDF adjunta",
+ "ai.att.plan": "Leer como plano de planta",
+ "ai.att.plan_tip": "Leer este archivo como plano de planta: muros, puertas, ventanas y espacios se crean como borrador que usted revisa antes de Aplicar. Un dibujo se lee en este equipo; una imagen se envía al modelo en una sola petición",
+ "ai.att.plan_ask": "Leer el plano de planta {name}",
+ "ai.att.plan_done": "Leído del plano: {walls} muros, {doors} puertas, {windows} ventanas, {rooms} espacios. Revise el borrador y pulse Aplicar.",
+ "ai.att.plan_check": "Compruebe lo siguiente:",
+ "ai.att.plan_failed": "No se leyó el plano: {why}",
+ "ai.att.plan_blind": "El modelo elegido no puede ver imágenes. Elija otro modelo en los ajustes.",
+ "ai.att.plan_web": "Leer una imagen como plano no está disponible en el navegador",
+ "ai.att.plan_cut": "La respuesta se cortó",
+ "ai.att.plan_bad": "No se pudo abrir la imagen"
 }
