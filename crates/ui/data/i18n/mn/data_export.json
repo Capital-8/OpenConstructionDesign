@@ -54,5 +54,7 @@
  "data_export.info.scale": "Газрын зургийн масштаб",
  "data_export.info.crs_code": "КС код",
  "data_export.info.crs_name": "КС нэр",
- "data_export.info.crs_vertical": "Босоо датум"
+ "data_export.info.crs_vertical": "Босоо датум",
+ "data_export.web.saved": "Татсан: {file}",
+ "data_export.web.desktop": "Вебэд одоогоор боломжгүй: ширээний програмыг ашиглана уу"
 }

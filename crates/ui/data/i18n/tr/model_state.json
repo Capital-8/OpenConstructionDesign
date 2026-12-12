@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Model kontrol ediliyor",
+ "ms.again": "Yeniden kontrol et",
+ "ms.ai": "Doğrulanmamış YZ değerleri",
+ "ms.at": "{time} itibarıyla kontrol edildi",
+ "ms.checks": "Kontroller",
+ "ms.erp": "ERP'ye yayımlamayı engeller",
+ "ms.errors": {
+  "one": "# hata",
+  "other": "# hata"
+ },
+ "ms.failed": "Kontroller çalıştırılamadı.",
+ "ms.faults": "Model hataları",
+ "ms.findings": {
+  "one": "# bulgu",
+  "other": "# bulgu"
+ },
+ "ms.never": "Henüz kontrol edilmedi",
+ "ms.none": "Yok",
+ "ms.notes": {
+  "one": "# not",
+  "other": "# not"
+ },
+ "ms.old": "{time} itibarıyla kontrol edildi. Model o zamandan beri değişti.",
+ "ms.run": "Modeli kontrol et",
+ "ms.run.tip": "Modelin şu anki hali üzerinde tüm kontrolleri çalıştır",
+ "ms.running": "Kontrol ediliyor…",
+ "ms.show": "Göster",
+ "ms.show.never": "Henüz gösterilecek bir şey yok: önce modeli kontrol edin",
+ "ms.show.none": "Hiçbir şey bulunmadı",
+ "ms.show.old": "Model değişti: önce yeniden kontrol edin",
+ "ms.show.tip": "Bulgular listesini aç",
+ "ms.stop": "İptal",
+ "ms.stop.tip": "Kontrolleri durdur; son sonuç kalır",
+ "ms.title": "Model durumu",
+ "ms.values": {
+  "one": "# değer",
+  "other": "# değer"
+ },
+ "ms.warnings": {
+  "one": "# uyarı",
+  "other": "# uyarı"
+ }
+}

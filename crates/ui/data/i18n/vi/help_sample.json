@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Khối nhà để xe",
  "help_sample.landscaping": "Cảnh quan",
  "help_sample.fire_rating": "Chịu lửa",
- "help_sample.other": "Khác"
+ "help_sample.other": "Khác",
+ "help_sample.sheet_elevations": "Mặt đứng",
+ "help_sample.sheet_section": "Mặt cắt",
+ "help_sample.sheet_schedules": "Bảng thống kê",
+ "help_sample.elev_north": "Mặt đứng phía Bắc",
+ "help_sample.elev_south": "Mặt đứng phía Nam",
+ "help_sample.elev_east": "Mặt đứng phía Đông",
+ "help_sample.elev_west": "Mặt đứng phía Tây",
+ "help_sample.issue_1": "Vết nứt lớp trát cạnh cửa vào",
+ "help_sample.issue_1_text": "Vết nứt chân chim trên lớp trát cạnh cửa đi vào. Kiểm tra dầm đỡ và trám vết nứt trước khi sơn.",
+ "help_sample.issue_2": "Chiều cao bậu cửa sổ bếp",
+ "help_sample.issue_2_text": "Bậu cửa cao 0,9 m, bằng chiều cao bàn bếp đã định. Nâng bậu cửa lên 1,05 m hoặc di chuyển bàn bếp.",
+ "help_sample.issue_3": "Móng cột sân thượng",
+ "help_sample.issue_3_text": "Các cột sân thượng chưa có móng trong mô hình. Hãy tính kích thước cùng kỹ sư kết cấu."
 }

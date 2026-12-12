@@ -10,7 +10,7 @@
  "dset.title.plan": "Plano ng {level}",
  "dset.title.plan_typical": "Tipikal na plano ng palapag ({levels})",
  "dset.title.section": "Seksyon {name}",
- "dset.title.elevation_axes": "Elevasyon {a}–{b}",
+ "dset.title.elevation_axes": "Elevasyon {a}-{b}",
  "dset.title.elevation_north": "Elevasyon sa hilaga",
  "dset.title.elevation_south": "Elevasyon sa timog",
  "dset.title.elevation_east": "Elevasyon sa silangan",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Selyadong kongkreto",
  "dset.finish.tile_frost": "Tile na lumalaban sa lamig",
  "dset.finish.plaster": "Plaster",
- "dset.finish.laminate": "Laminate"
+ "dset.finish.laminate": "Laminate",
+ "dset.warn.country_scale": "Ang ilang view ay iginuhit na mas magaspang kaysa {scale}, ang pinakamagaspang na sukat na karaniwang tinatanggap ng bansa ng proyekto: pumili ng mas malaking papel o hatiin ang gusali",
+ "dset.area.decimal": "."
 }

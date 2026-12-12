@@ -22,7 +22,7 @@
  "tip.menu.title": "Clic droit",
  "tip.menu.text": "Clic droit sur un élément pour un menu de sa catégorie : sélectionner les similaires, isoler, masquer, type, paramètres, supprimer.",
  "tip.hud.title": "Propriétés sous le curseur",
- "tip.hud.text": "Les paramètres clés de la sélection apparaissent près du curseur. Saisissez une valeur et appuyez sur Entrée — pas besoin du panneau des propriétés.",
+ "tip.hud.text": "Les paramètres clés de la sélection apparaissent près du curseur. Saisissez une valeur et appuyez sur Entrée - pas besoin du panneau des propriétés.",
  "tip.multi.title": "Beaucoup d'éléments à la fois",
  "tip.multi.text": "Avec plusieurs éléments sélectionnés, les valeurs différentes apparaissent « <variable> » ; une nouvelle valeur va à tous en une seule étape d'annulation.",
  "tip.chain.title": "Murs connectés",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Deux lettres latines saisies dans la vue",
  "quick.keys.need_mod": "Nécessite Ctrl ou Alt (ou une touche F) ; les lettres seules vont aux raccourcis à deux lettres",
  "quick.keys.reserved": "{key} est réservé par le système",
- "quick.keys.taken": "{key} appartenait à « {cmd} » — retiré là-bas",
+ "quick.keys.taken": "{key} appartenait à « {cmd} » - retiré là-bas",
  "quick.keys.conflicts": "Conflits : {n}",
  "quick.keys.c_chord": "{key} : conservé par « {kept} », retiré de « {dropped} »",
  "quick.keys.c_reserved": "{key} sur « {cmd} » est réservé par le système",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Volume : {what}",
  "hist.slab_edit": "Dalle modifiée",
  "hist.roof_edit": "Toiture modifiée",
- "hist.reach": "Mode de l’assistant modifié"
+ "hist.reach": "Mode de l’assistant modifié",
+ "quick.hud.all": "Toutes les commandes pour la sélection"
 }

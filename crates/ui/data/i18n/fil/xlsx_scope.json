@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Lagyan ng check ang kahit isang kategorya.",
  "xlsx_scope.no_level": "Hindi nahanap ang aktibong level.",
  "xlsx_scope.export": "I-export",
- "xlsx_scope.preview_scope": "Saklaw na na-export: {scope}. Hindi kailanman babaguhin o bubura ang mga elementong nasa labas nito."
+ "xlsx_scope.preview_scope": "Saklaw na na-export: {scope}. Hindi kailanman babaguhin o bubura ang mga elementong nasa labas nito.",
+ "xlsx_scope.all": "Lahat",
+ "xlsx_scope.none": "Wala"
 }

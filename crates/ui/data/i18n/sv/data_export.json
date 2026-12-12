@@ -54,5 +54,7 @@
  "data_export.info.scale": "Kartskala",
  "data_export.info.crs_code": "KRS-kod",
  "data_export.info.crs_name": "KRS-namn",
- "data_export.info.crs_vertical": "Vertikal datum"
+ "data_export.info.crs_vertical": "Vertikal datum",
+ "data_export.web.saved": "Hämtad: {file}",
+ "data_export.web.desktop": "Ännu inte tillgängligt i webbläsaren: använd skrivbordsprogrammet"
 }

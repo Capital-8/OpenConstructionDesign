@@ -35,7 +35,7 @@
  "tut.walls.1": "Kapcsold be a Fal eszközt (a szalagon kiemelve), vagy írd be: WA.",
  "tut.walls.2": "Rajzolj 4 falat: kattints a sarkokra az alaprajzon. Írj be hosszúságot, pl. 6000, majd nyomj Entert.",
  "tut.walls.3": "Fejezd be a láncot az Esc-kel.",
- "tut.walls.4": "Kattints bármelyik falra a kijelöléshez — a tulajdonságai jobbra nyílnak meg.",
+ "tut.walls.4": "Kattints bármelyik falra a kijelöléshez - a tulajdonságai jobbra nyílnak meg.",
  "tut.openings.title": "Ajtók és ablakok",
  "tut.openings.1": "Kapcsold be az Ajtó eszközt.",
  "tut.openings.2": "Helyezz el egy ajtót: vidd az egérmutatót egy fal fölé, és kattints. A Szóköz megfordítja a nyitási irányt.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Helyezz el 2 ablakot a falakban.",
  "tut.rooms.title": "Helyiség és visszavonás",
  "tut.rooms.1": "Kapcsold be a Fal helyiségkörvonal szerint eszközt.",
- "tut.rooms.2": "Húzz egy téglalapot az alaprajz üres részén — 4 falat kapsz.",
+ "tut.rooms.2": "Húzz egy téglalapot az alaprajz üres részén - 4 falat kapsz.",
  "tut.rooms.3": "Vonj vissza az utolsó műveletet: Ctrl+Z.",
  "tut.rooms.4": "Ismételd meg: Ctrl+Shift+Z.",
  "tut.levels.title": "Szintek és tető",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Méretezések és nézetek",
  "tut.docs.1": "Helyezz el egy méretezést: válassz két pontot vagy egy falat.",
  "tut.docs.2": "Hozz létre metszetet: húzd meg a metszővonalat az épületen át.",
- "tut.docs.3": "Helyezz el címkét: kattints egy ajtóra, egy ablakra vagy egy helyiségre."
+ "tut.docs.3": "Helyezz el címkét: kattints egy ajtóra, egy ablakra vagy egy helyiségre.",
+ "help.sample.no_sheet": "A projektben nincs nyomtatandó lap"
 }

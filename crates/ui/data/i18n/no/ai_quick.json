@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Lag en familie fra denne teksten",
+ "ai.quick.done": "Familien {name} er klar som utkast. Trykk Bruk for å laste den.",
+ "ai.quick.fallback": "Den hurtige måten fungerte ikke: {why}. Fortsetter på vanlig måte.",
+ "ai.quick.model": "Modell for hurtige familier",
+ "ai.quick.note_current": "Den valgte modellen for hurtige familier er ikke tilgjengelig for dette prosjektet; samtalens modell brukes.",
+ "ai.quick.same": "Samme som samtalen",
+ "ai.quick.tip": "Hurtig familie: én kort forespørsel til modellen i stedet for en lang samtale",
+ "ai.quick.why.cancelled": "den ble stoppet",
+ "ai.quick.why.cut": "svaret var for langt og ble kuttet av",
+ "ai.quick.why.invalid": "familien hadde fortsatt feil etter én reparasjon",
+ "ai.quick.why.no_answer": "modellen svarte ikke",
+ "ai.quick.why.not_here": "den er ikke tilgjengelig i nettleseren",
+ "api.cmd.family_quick": "Lag en familie fra en beskrivelse med én forespørsel til modellen"
+}

@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Отметнете поне една категория.",
  "xlsx_scope.no_level": "Активното ниво не е намерено.",
  "xlsx_scope.export": "Експорт",
- "xlsx_scope.preview_scope": "Експортиран обхват: {scope}. Елементите извън него никога не се променят и не се изтриват."
+ "xlsx_scope.preview_scope": "Експортиран обхват: {scope}. Елементите извън него никога не се променят и не се изтриват.",
+ "xlsx_scope.all": "Всички",
+ "xlsx_scope.none": "Нито един"
 }

@@ -10,7 +10,7 @@
  "dset.title.plan": "{level} plani",
  "dset.title.plan_typical": "Tipik qavat plani ({levels})",
  "dset.title.section": "Kesim {name}",
- "dset.title.elevation_axes": "Fasad {a}–{b}",
+ "dset.title.elevation_axes": "Fasad {a}-{b}",
  "dset.title.elevation_north": "Shimoliy fasad",
  "dset.title.elevation_south": "Janubiy fasad",
  "dset.title.elevation_east": "Sharq fasadi",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Muhrlangan beton",
  "dset.finish.tile_frost": "Sovuqqa chidamli plitka",
  "dset.finish.plaster": "Suvoq",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Ba'zi ko'rinishlar {scale} dan kattaroq masshtabda chiziladi, bu esa mamlakat odatda qabul qiladigan eng yirik masshtab. Kattaroq qog'oz tanlang yoki binoni bo'laklarga bo'ling",
+ "dset.area.decimal": "."
 }

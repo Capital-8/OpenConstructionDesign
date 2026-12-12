@@ -54,5 +54,7 @@
  "data_export.info.scale": "Tỷ lệ bản đồ",
  "data_export.info.crs_code": "Mã CRS",
  "data_export.info.crs_name": "Tên CRS",
- "data_export.info.crs_vertical": "Cao độ chuẩn"
+ "data_export.info.crs_vertical": "Cao độ chuẩn",
+ "data_export.web.saved": "Đã tải xuống: {file}",
+ "data_export.web.desktop": "Chưa dùng được trong trình duyệt: hãy dùng chương trình trên máy tính"
 }

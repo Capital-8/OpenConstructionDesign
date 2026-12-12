@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Grid",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Visibilitas dan grafis — {view}",
+ "view_gfx.vv.title": "Visibilitas dan grafis - {view}",
  "view_gfx.vv.template_banner": "Templat “{name}” mengendalikan: {fields}",
  "view_gfx.vv.detail": "Tingkat detail",
  "view_gfx.vv.thin": "Garis tipis",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Tidak ada",
  "view_props.template_tip": "Templat mengendalikan beberapa properti: ditampilkan sebagai “(templat)” dan diubah di templat",
  "view_props.by_template": "{value} (templat)",
- "view_props.refused": "Properti tampilan tidak diubah: {why}"
+ "view_props.refused": "Properti tampilan tidak diubah: {why}",
+ "view_gfx.cat.group": "Grup"
 }

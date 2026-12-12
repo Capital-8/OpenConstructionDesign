@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Volume del garage",
  "help_sample.landscaping": "Sistemazione esterna",
  "help_sample.fire_rating": "Resistenza al fuoco",
- "help_sample.other": "Altro"
+ "help_sample.other": "Altro",
+ "help_sample.sheet_elevations": "Prospetti",
+ "help_sample.sheet_section": "Sezione",
+ "help_sample.sheet_schedules": "Computi",
+ "help_sample.elev_north": "Prospetto nord",
+ "help_sample.elev_south": "Prospetto sud",
+ "help_sample.elev_east": "Prospetto est",
+ "help_sample.elev_west": "Prospetto ovest",
+ "help_sample.issue_1": "Crepa nell'intonaco accanto all'ingresso",
+ "help_sample.issue_1_text": "Crepa capillare nell'intonaco accanto alla porta d'ingresso. Controlla l'architrave e sigilla la crepa prima di tinteggiare.",
+ "help_sample.issue_2": "Altezza del davanzale della finestra della cucina",
+ "help_sample.issue_2_text": "Il davanzale è a 0,9 m, la stessa altezza del piano di lavoro previsto. Alza il davanzale a 1,05 m o sposta il piano di lavoro.",
+ "help_sample.issue_3": "Plinti dei pilastri della terrazza",
+ "help_sample.issue_3_text": "I pilastri della terrazza non hanno ancora plinti nel modello. Dimensionali con l'ingegnere strutturista."
 }

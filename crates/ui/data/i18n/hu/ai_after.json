@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Az elem eltávolodott a falától",
+ "ai.check.room_no_door": "A(z) {room} szobának nincs ajtaja",
+ "ai.check.sheet_no_dims": "A(z) {sheet} lap méretezés nélküli alaprajzot mutat",
+ "ai.check.wall_free_end": "Olyan falvégek, amelyek nem csatlakoznak másik falhoz: {n}",
+ "ai.items.group.tip": {
+  "one": "Ennek a csoportnak a # elemét belefoglalja vagy kihagyja az Alkalmazásnál",
+  "other": "Ennek a csoportnak mind a # elemét belefoglalja vagy kihagyja az Alkalmazásnál"
+ },
+ "ai_after.clean": "Az Alkalmazás utáni ellenőrzés: nincs megnézendő",
+ "ai_after.failed": "Az Alkalmazás utáni ellenőrzést nem lehetett futtatni. Nyissa meg az Ellenőrzések fület, és futtassa újra.",
+ "ai_after.found": {
+  "one": "Alkalmazás utáni ellenőrzés: # megnézendő elem",
+  "other": "Alkalmazás utáni ellenőrzés: # megnézendő elem"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Ütközések",
+ "ai_after.group.hosted": "Befogadójukon kívül",
+ "ai_after.group.room_door": "Ajtó nélküli szobák",
+ "ai_after.group.sheet_dims": "Méretezés nélküli lapok",
+ "ai_after.group.wall_end": "Nem csatlakozó falak",
+ "ai_after.more": "Még {n} az Ellenőrzések fülön",
+ "ai_after.tip": "Az Alkalmazás után írt adatok ellenőrzése: ütközések, falvégek, szobaajtók, befogadott elemek és lapméretek. Kattintson egy találatra, hogy odaugorjon.",
+ "ai_meter.cache": "gyorsítótár {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "a projekt keretéből hátra: {left} a(z) {cap} keretből",
+ "ai_meter.over": "egy lépés legfeljebb {step} kerülhet, a projekt keret hátralévő része: {left}",
+ "ai_meter.step": "#{n} {model}: be {in} · ki {out} · gyorsítótár {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "be {in} · ki {out}"
+}

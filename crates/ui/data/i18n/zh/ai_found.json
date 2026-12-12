@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "正在更改视图属性",
  "ai.tool.create_section": "正在创建剖面",
- "ai.tool.set_3d_view": "正在调整三维视图"
+ "ai.tool.set_3d_view": "正在调整三维视图",
+ "ai.tool.open_sample": "正在打开示例项目"
 }

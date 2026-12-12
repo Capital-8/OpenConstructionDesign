@@ -53,5 +53,6 @@
  "tut.docs.title": "Mga dimension at view",
  "tut.docs.1": "Maglagay ng dimension: pumili ng dalawang punto o isang wall.",
  "tut.docs.2": "Gumawa ng section: iguhit ang section line sa kabuuan ng gusali.",
- "tut.docs.3": "Maglagay ng tag: i-click ang pinto, bintana o room."
+ "tut.docs.3": "Maglagay ng tag: i-click ang pinto, bintana o room.",
+ "help.sample.no_sheet": "Walang sheet na ipi-print ang proyekto"
 }

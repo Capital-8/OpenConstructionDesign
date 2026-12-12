@@ -20,9 +20,9 @@
  "tip.repeat.title": "Ismétlés",
  "tip.repeat.text": "Az Enter üres nézetben megismétli az utolsó parancsot ugyanazokkal az értékekkel. A legutóbbiak a bal alsó sávban vannak.",
  "tip.menu.title": "Jobb klikk",
- "tip.menu.text": "Jobb klikk egy elemre: menü a kategóriájához — hasonlók kijelölése, elkülönítés, elrejtés, típus, paraméterek, törlés.",
+ "tip.menu.text": "Jobb klikk egy elemre: menü a kategóriájához - hasonlók kijelölése, elkülönítés, elrejtés, típus, paraméterek, törlés.",
  "tip.hud.title": "Tulajdonságok a kurzornál",
- "tip.hud.text": "A kijelölés fontos paraméterei a kurzor mellett jelennek meg. Írjon be egy értéket, és nyomja meg az Entert — nincs szükség tulajdonságpanelre.",
+ "tip.hud.text": "A kijelölés fontos paraméterei a kurzor mellett jelennek meg. Írjon be egy értéket, és nyomja meg az Entert - nincs szükség tulajdonságpanelre.",
  "tip.multi.title": "Sok elem egyszerre",
  "tip.multi.text": "Több elem kijelölésekor az eltérő értékek „<változó>” alakban jelennek meg; az új érték mindegyikre egy visszavonási lépésben kerül.",
  "tip.chain.title": "Összekapcsolt falak",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Két latin betű, nézetben begépelve",
  "quick.keys.need_mod": "Ctrl vagy Alt (vagy F-billentyű) szükséges; sima betűk a két betűs billentyűknek maradnak",
  "quick.keys.reserved": "A(z) {key} a rendszeré",
- "quick.keys.taken": "A(z) {key} a(z) „{cmd}” parancsé volt — ott eltávolítva",
+ "quick.keys.taken": "A(z) {key} a(z) „{cmd}” parancsé volt - ott eltávolítva",
  "quick.keys.conflicts": "Ütközések: {n}",
  "quick.keys.c_chord": "{key}: megtartva itt: „{kept}”, eltávolítva innen: „{dropped}”",
  "quick.keys.c_reserved": "A(z) {key} a(z) „{cmd}” parancsnál a rendszeré",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Tömeg: {what}",
  "hist.slab_edit": "Födém módosítva",
  "hist.roof_edit": "Tető módosítva",
- "hist.reach": "Az asszisztens módja módosítva"
+ "hist.reach": "Az asszisztens módja módosítva",
+ "quick.hud.all": "A kijelölés összes parancsa"
 }

@@ -53,5 +53,6 @@
  "tut.docs.title": "Kóty a pohledy",
  "tut.docs.1": "Umístěte kótu: vyberte dva body nebo stěnu.",
  "tut.docs.2": "Vytvořte řez: nakreslete řezovou čáru přes budovu.",
- "tut.docs.3": "Umístěte značku: klikněte na dveře, okno nebo místnost."
+ "tut.docs.3": "Umístěte značku: klikněte na dveře, okno nebo místnost.",
+ "help.sample.no_sheet": "Projekt nemá list k tisku"
 }

@@ -5,5 +5,12 @@
  "first_card.card.step3": "Редактирайте в електронна таблица, проверете визуализацията, Приложи",
  "first_card.card.spreadsheet": "Редактиране в електронна таблица",
  "first_card.card.skip": "Пропусни",
- "first_card.card.done": "Готово: моделът и работната книга съвпадат"
+ "first_card.card.done": "Готово: моделът и работната книга съвпадат",
+ "first_card.card.pdf": "Лист като PDF",
+ "first_card.card.pdf_hint": "Запази лист 1, плана на партера, като файл PDF",
+ "first_card.card.estimate": "Сметка като XLSX",
+ "first_card.card.estimate_hint": "Запази сметката за всеки слой с количества по етажи като работна книга XLSX",
+ "first_card.card.estimate_file": "Сметка",
+ "first_card.card.saved": "Запазено: {file}",
+ "first_card.card.failed": "Не можа да се запази: {e}"
 }

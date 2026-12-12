@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garagevolume",
  "help_sample.landscaping": "Terreininrichting",
  "help_sample.fire_rating": "Brandwerendheid",
- "help_sample.other": "Overig"
+ "help_sample.other": "Overig",
+ "help_sample.sheet_elevations": "Aanzichten",
+ "help_sample.sheet_section": "Doorsnede",
+ "help_sample.sheet_schedules": "Staten",
+ "help_sample.elev_north": "Noordaanzicht",
+ "help_sample.elev_south": "Zuidaanzicht",
+ "help_sample.elev_east": "Oostaanzicht",
+ "help_sample.elev_west": "Westaanzicht",
+ "help_sample.issue_1": "Scheur in pleisterwerk bij de ingang",
+ "help_sample.issue_1_text": "Haarscheur in het pleisterwerk naast de voordeur. Controleer de latei en dicht de scheur voordat je schildert.",
+ "help_sample.issue_2": "Hoogte raamdorpel keuken",
+ "help_sample.issue_2_text": "De dorpel ligt op 0,9 m, dezelfde hoogte als het geplande werkblad. Verhoog de dorpel naar 1,05 m of verplaats het werkblad.",
+ "help_sample.issue_3": "Funderingen van de terraskolommen",
+ "help_sample.issue_3_text": "De terraskolommen hebben nog geen funderingen in het model. Dimensioneer ze samen met de constructeur."
 }

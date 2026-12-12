@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "请至少勾选一个类别。",
  "xlsx_scope.no_level": "未找到当前楼层。",
  "xlsx_scope.export": "导出",
- "xlsx_scope.preview_scope": "导出范围：{scope}。此范围之外的元素绝不会被更改或删除。"
+ "xlsx_scope.preview_scope": "导出范围：{scope}。此范围之外的元素绝不会被更改或删除。",
+ "xlsx_scope.all": "全部",
+ "xlsx_scope.none": "无"
 }

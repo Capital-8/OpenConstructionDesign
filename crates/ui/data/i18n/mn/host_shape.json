@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "ханын оройг салгасан",
  "host_shape.status.straight_wall": "шулуун хана шаардлагатай",
  "host_shape.status.roof_extruded": "экструзээр дээвэр үүслээ",
- "warn.kind.cut": "Тайралт эсвэл холбоос бүтээгдээгүй"
+ "warn.kind.cut": "Тайралт эсвэл холбоос бүтээгдээгүй",
+ "host_shape.status.dormer_needs_roof": "дормерт дээвэр хэрэгтэй: эхлээд энэ түвшинд дээвэр зурна уу"
 }

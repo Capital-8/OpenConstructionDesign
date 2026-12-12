@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Grense",
+ "ai.cost_limit.change_tip": "Endre pengegrensen for AI-assistenten i dette prosjektet. 0 slår den av.",
+ "ai.cost_limit.field": "Grense per prosjekt",
+ "ai.cost_limit.field_hint": "0 betyr ingen grense.",
+ "ai.cost_limit.field_tip": "Det mest AI-assistenten kan bruke i dette prosjektet, i valutaen for tilkoblingen din.",
+ "ai.cost_limit.meter": "AI-assistentens forbruk i dette prosjektet: {spent} av {cap}",
+ "ai.cost_limit.meter_off": "AI-assistentens forbruk i dette prosjektet: {spent}, ingen grense",
+ "ai.cost_limit.meter_tip": "Hva AI-assistenten har kostet i dette prosjektet til prisene for tilkoblingen din, mot grensen per prosjekt. En runde som ville passere grensen sendes ikke.",
+ "ai.cost_limit.open": "Åpne grenser",
+ "ai.cost_limit.open_tip": "Åpne AI-innstillingene for å velge en annen grense eller slå den av.",
+ "ai.cost_limit.raise": "Hev til {to} og fortsett",
+ "ai.cost_limit.raise_busy": "Vent på at den pågående forespørselen blir ferdig først.",
+ "ai.cost_limit.raise_tip": "Sett prosjektets grense til {to} og send meldingen din nå.",
+ "ai.cost_limit.set": "Angi",
+ "ai.cost_limit.set_empty": "Skriv inn et tall først. 0 betyr ingen grense.",
+ "ai.cost_limit.set_tip": "Lagre denne grensen for prosjektet.",
+ "ai.cost_limit.settings_hint": "Et prosjekt starter med en grense på {n}; 0 slår den av. En runde som ville passere grensen sendes ikke.",
+ "ai.cost_limit.stop": "Dette prosjektet har brukt {spent} av grensen på {cap}. Ingenting ble sendt til leverandøren.",
+ "ai.cost_limit.stop_est": "Dette prosjektet har brukt {spent} av grensen på {cap}, og en runde som din koster omtrent {est}. Ingenting ble sendt til leverandøren.",
+ "ai.cost_limit.stop_title": "Ikke sendt: prosjektets AI-grense er nådd"
+}

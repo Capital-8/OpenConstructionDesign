@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Rutnät",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Synlighet och grafik — {view}",
+ "view_gfx.vv.title": "Synlighet och grafik - {view}",
  "view_gfx.vv.template_banner": "Mallen “{name}” styr: {fields}",
  "view_gfx.vv.detail": "Detaljnivå",
  "view_gfx.vv.thin": "Tunna linjer",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Ingen",
  "view_props.template_tip": "En mall styr vissa egenskaper: de visas som ”(mall)” och ändras i mallen",
  "view_props.by_template": "{value} (mall)",
- "view_props.refused": "Vyns egenskaper ändrades inte: {why}"
+ "view_props.refused": "Vyns egenskaper ändrades inte: {why}",
+ "view_gfx.cat.group": "Grupper"
 }

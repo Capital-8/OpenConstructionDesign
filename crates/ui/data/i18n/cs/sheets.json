@@ -14,7 +14,7 @@
  "sheets.print.done": "Listy: {n} · soubory: {files} → {dir}",
  "sheets.print.replaced": " · přepsáno: {n}",
  "sheets.print.default_file": "Listy.pdf",
- "sheets.err.number_taken": "Číslo použito u {number} — {name}",
+ "sheets.err.number_taken": "Číslo použito u {number} - {name}",
  "sheets.err.paper": "Neznámý formát papíru {paper}",
  "sheets.err.standard": "Neznámý standard razítka {standard}",
  "sheets.err.no_such": "{what} již neexistuje",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Pozice na listu musí být konečné číslo",
  "sheets.err.crop": "Oříznutí musí být neprázdný obdélník",
  "sheets.err.single_view": "Výřez musí zobrazovat přesně jeden pohled",
- "cmd.view.plan_sheets": "Listy půdorysů všech podlaží"
+ "cmd.view.plan_sheets": "Listy půdorysů všech podlaží",
+ "sheets.new.empty_hint": "Nový list je prázdný: pohledy umisťujete sami. Nebo vytvořte všechny listy najednou s půdorysy, řezy a pohledy."
 }

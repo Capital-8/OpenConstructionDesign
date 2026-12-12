@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Chọn ít nhất một danh mục.",
  "xlsx_scope.no_level": "Không tìm thấy cao độ đang dùng.",
  "xlsx_scope.export": "Xuất",
- "xlsx_scope.preview_scope": "Phạm vi xuất: {scope}. Cấu kiện ngoài phạm vi không bao giờ bị thay đổi hay xóa."
+ "xlsx_scope.preview_scope": "Phạm vi xuất: {scope}. Cấu kiện ngoài phạm vi không bao giờ bị thay đổi hay xóa.",
+ "xlsx_scope.all": "Tất cả",
+ "xlsx_scope.none": "Không có"
 }

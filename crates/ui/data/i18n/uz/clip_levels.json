@@ -1,0 +1,13 @@
+{
+ "clip.why.axis": "Analitik o'q o'z elementiga ergashadi: elementni nusxalang",
+ "clip.why.height": "Relyefning balandligi noma'lum: uni qaytadan nusxalang",
+ "clip.why.host": "U o'z tayanch elementida yashaydi: tayanchni u bilan birga nusxalang",
+ "clip.why.no_level": "Setkalar va yordamchi tekisliklarda qavat yo'q: ular allaqachon har bir qavatdan o'tadi",
+ "clip.why.nothing": "Hech narsa joylashtirilmadi",
+ "clip.why.opening": "Bu qavatda unga devor, plita yoki shift yo'q: uni tayanchi bilan birga nusxalang",
+ "clip.why.rebar": "Armatura o'z tayanch elementida yashaydi: uni tayanch bilan birga nusxalang yoki armaturani Boshqa tayanch bilan ko'chiring",
+ "clip.why.refs": "O'lchov o'lchaydigan elementlarga muhtoj: ularni u bilan birga nusxalang",
+ "clip.why.rooms": "Zona bu xonalar ro'yxati: uning xonalarini u bilan birga nusxalang",
+ "clip.why.same_level": "Elementlar allaqachon shu qavatda: boshqasini tanlang",
+ "clip.why.view": "Kesim yoki varaqning izohi o'z ko'rinishida qoladi"
+}

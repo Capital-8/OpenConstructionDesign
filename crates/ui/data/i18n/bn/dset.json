@@ -10,7 +10,7 @@
  "dset.title.plan": "{level} প্ল্যান",
  "dset.title.plan_typical": "প্রচলিত তলার প্ল্যান ({levels})",
  "dset.title.section": "সেকশন {name}",
- "dset.title.elevation_axes": "এলিভেশন {a}–{b}",
+ "dset.title.elevation_axes": "এলিভেশন {a}-{b}",
  "dset.title.elevation_north": "উত্তর এলিভেশন",
  "dset.title.elevation_south": "দক্ষিণ এলিভেশন",
  "dset.title.elevation_east": "পূর্ব এলিভেশন",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "সিল করা কংক্রিট",
  "dset.finish.tile_frost": "তুষার-প্রতিরোধী টাইল",
  "dset.finish.plaster": "প্লাস্টার",
- "dset.finish.laminate": "ল্যামিনেট"
+ "dset.finish.laminate": "ল্যামিনেট",
+ "dset.warn.country_scale": "কিছু ভিউ {scale}-এর চেয়ে মোটা স্কেলে আঁকা: প্রকল্পের দেশ সাধারণত যে সবচেয়ে মোটা স্কেল মানে; বড় কাগজ নিন বা ভবন ভাগ করুন",
+ "dset.area.decimal": "."
 }

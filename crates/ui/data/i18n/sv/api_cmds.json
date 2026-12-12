@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Sammanfoga en kollegas kopia",
  "api.cmd.source_reimport": "Importera om en IFC-källa från dess fil",
  "api.cmd.set_3d_view": "Zooma 3D-vyn så att den passar eller slå sektionsrutan på eller av",
- "api.cmd.set_3d_view": "Zooma 3D-vyn så att den passar eller slå sektionsrutan på eller av",
  "api.cmd.list_groups": "Lista elementgrupper med instanser och medlemmar",
- "api.cmd.list_boundary_links": "Lista konturkanter och väggarna de följer"
+ "api.cmd.list_boundary_links": "Lista konturkanter och väggarna de följer",
+ "api.cmd.render_sheet": "Bild utanför skärmen av en ritningssida",
+ "api.cmd.check_layout": "Dörrutrymme, åtkomst och rumsbredd",
+ "api.cmd.history_recent": "Visa de senaste stegen i ångringsloggen",
+ "api.cmd.undo_step": "Ångra det senaste steget i ångringsloggen",
+ "api.cmd.redo_step": "Återställ steget som ångrades",
+ "api.cmd.check_ids": "Kontrollera modellen mot en IDS",
+ "api.cmd.open_sample": "Öppna exempelprojektet",
+ "api.cmd.list_versions": "Lista sparade versioner av projektet",
+ "api.cmd.compare_versions": "Jämför två sparade versioner",
+ "api.cmd.restore_version": "Begär återställning av en sparad version"
 }

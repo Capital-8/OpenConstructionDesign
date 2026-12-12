@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Crea, posiziona, separa, modifica o elimina gruppi di elementi",
  "api.cmd.edit_boundary_links": "Far seguire i muri ai bordi del contorno di solai, tetti, controsoffitti o cavedi, o liberarli",
  "api.cmd.tag_elements": "Etichettare elementi o numerare in ordine porte, finestre e locali",
- "api.cmd.replace_text": "Trova e sostituisci testo nel modello"
+ "api.cmd.replace_text": "Trova e sostituisci testo nel modello",
+ "api.cmd.trim_lines": "Taglia due linee fino al loro angolo",
+ "api.cmd.extend_line": "Estendi una linea fino a un confine",
+ "api.cmd.align_line": "Allinea una linea a un'altra linea",
+ "api.cmd.set_value_source": "Registra da dove proviene un valore",
+ "api.cmd.distribute_openings": "Distribuisci porte o finestre lungo il loro muro",
+ "api.cmd.author_scene": "Costruisci una scena descritta di livelli, stanze, aperture, pavimenti, coperture e struttura in un solo passo",
+ "api.cmd.create_room": "Crea una stanza con i suoi muri, pavimento, porte e finestre in un solo passo",
+ "api.cmd.annotate_plans": "Quota e contrassegna le piante",
+ "api.cmd.make_family": "Crea una famiglia di componenti dal bersaglio; il bersaglio diventa un'istanza",
+ "api.cmd.elem_describe": "Elenca ogni parametro di un elemento con tipo, unità e valore",
+ "api.cmd.elem_set": "Imposta un parametro di un elemento",
+ "api.cmd.edit_type": "Modifica un tipo: copia, nome, strati, rivestimento, parametri o dimensioni MEP",
+ "api.cmd.elem_set_type": "Assegna a un elemento un altro tipo o una copia del suo tipo",
+ "api.cmd.mate_connectors": "Unisci due componenti nei loro connettori, spostando il secondo",
+ "api.cmd.suggest_connections": "Collegamenti tipizzati per membri di qualsiasi materiale, con famiglia e motivo",
+ "api.cmd.check_connections": "Risultati di spaziatura, bordo e interferenza dei collegamenti, con suggerimenti di correzione",
+ "api.cmd.add_revision_cloud": "Nuvola di revisione"
 }

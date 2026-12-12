@@ -10,7 +10,7 @@
  "dset.title.plan": "Plan {level}",
  "dset.title.plan_typical": "Plan d'étage courant ({levels})",
  "dset.title.section": "Coupe {name}",
- "dset.title.elevation_axes": "Élévation {a}–{b}",
+ "dset.title.elevation_axes": "Élévation {a}-{b}",
  "dset.title.elevation_north": "Élévation nord",
  "dset.title.elevation_south": "Élévation sud",
  "dset.title.elevation_east": "Élévation est",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Béton ciré",
  "dset.finish.tile_frost": "Carrelage résistant au gel",
  "dset.finish.plaster": "Enduit",
- "dset.finish.laminate": "Stratifié"
+ "dset.finish.laminate": "Stratifié",
+ "dset.warn.country_scale": "Certaines vues sont dessinées plus grossièrement que {scale}, l'échelle la plus grossière généralement admise dans le pays du projet : choisissez un format plus grand ou scindez le bâtiment",
+ "dset.area.decimal": "."
 }

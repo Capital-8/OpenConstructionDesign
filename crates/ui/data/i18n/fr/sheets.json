@@ -14,7 +14,7 @@
  "sheets.print.done": "Feuilles : {n} · fichiers : {files} → {dir}",
  "sheets.print.replaced": " · écrasés : {n}",
  "sheets.print.default_file": "Feuilles.pdf",
- "sheets.err.number_taken": "Numéro utilisé par {number} — {name}",
+ "sheets.err.number_taken": "Numéro utilisé par {number} - {name}",
  "sheets.err.paper": "Format de papier inconnu {paper}",
  "sheets.err.standard": "Norme de cartouche inconnue {standard}",
  "sheets.err.no_such": "{what} n'existe plus",
@@ -29,5 +29,6 @@
  "sheets.err.position": "La position sur la feuille doit être un nombre fini",
  "sheets.err.crop": "Le recadrage doit être une zone non vide",
  "sheets.err.single_view": "La fenêtre doit afficher exactement une vue",
- "cmd.view.plan_sheets": "Feuilles de plan de tous les niveaux"
+ "cmd.view.plan_sheets": "Feuilles de plan de tous les niveaux",
+ "sheets.new.empty_hint": "La nouvelle feuille est vide : vous placez vous-même les vues. Ou créez toutes les feuilles d'un coup, avec plans, coupes et vues."
 }

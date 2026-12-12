@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# waarde door AI ingesteld",
+  "other": "# waarden door AI ingesteld"
+ },
+ "ai.status.auth_hint": "De dienst heeft de sleutel niet geaccepteerd. Open de sleutelinstellingen of probeer het opnieuw.",
+ "ai.status.background": "Achtergrond: {name}",
+ "ai.status.background_pct": "Achtergrond: {name} · {pct}%",
+ "ai.status.connected": "Verbonden · {where}",
+ "ai.status.draft": "Concept",
+ "ai.status.erp": {
+  "one": "# lacune voor ERP",
+  "other": "# lacunes voor ERP"
+ },
+ "ai.status.key_rejected": "Sleutel niet geaccepteerd",
+ "ai.status.key_settings": "Open de sleutelinstellingen",
+ "ai.status.limit": "Limiet: {pct}% van het verzoek",
+ "ai.status.offline": "Geen verbinding · opnieuw proberen over {secs} s",
+ "ai.status.problems": {
+  "one": "# probleem",
+  "other": "# problemen"
+ },
+ "ai.status.saved": "Opgeslagen",
+ "ai.status.sev.attention": "Bekijken nodig",
+ "ai.status.sev.go": "Bezig",
+ "ai.status.sev.stop": "Gestopt",
+ "ai.status.tip.ai_made": "De AI heeft deze parameterwaarden ingesteld.",
+ "ai.status.tip.background": "Er draait een achtergrondtaak: een berekening, export of upload.",
+ "ai.status.tip.connected": "De verbinding is ingesteld en de AI kan worden aangesproken.",
+ "ai.status.tip.draft": "Er wordt een plan getoond maar niet geschreven. Het model wijzigt alleen als je op Toepassen drukt.",
+ "ai.status.tip.erp": "Het ERP-pakket stopt bij deze lacunes. Vul ze in of vraag het de AI.",
+ "ai.status.tip.key_rejected": "De dienst heeft de sleutel niet geaccepteerd. Open de sleutelinstellingen en controleer hem.",
+ "ai.status.tip.limit": "Het volgende bericht neemt een groot deel van wat het model kan lezen. Maak het korter.",
+ "ai.status.tip.offline": "Het netwerk is weg. De AI stuurt het verzoek zelf opnieuw.",
+ "ai.status.tip.problems": "Het model heeft waarschuwingen of fouten. Open het waarschuwingenpaneel om ze te zien.",
+ "ai.status.tip.saved": "Het project is naar schijf geschreven.",
+ "ai.status.tip.unsaved": "Er zijn wijzigingen na de laatste keer opslaan.",
+ "ai.status.tip.unverified": "Niemand heeft deze AI-waarden nog gecontroleerd. Controleer ze voor de ERP-export.",
+ "ai.status.tip.waiting": "De AI heeft een vraag gesteld. Beantwoord die om door te gaan.",
+ "ai.status.tip.working": "De AI antwoordt of voert een stap uit. Stoppen beëindigt de beurt; er wordt niets toegepast.",
+ "ai.status.title_waiting": "AI wacht op jou",
+ "ai.status.title_working": "AI werkt",
+ "ai.status.title_working_step": "AI · stap {k} van {n}",
+ "ai.status.undo_tip": "Ongedaan maken: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# wijziging",
+  "other": "# wijzigingen"
+ },
+ "ai.status.unsaved": "Niet opgeslagen",
+ "ai.status.unverified": {
+  "one": "# AI-waarde niet gecontroleerd",
+  "other": "# AI-waarden niet gecontroleerd"
+ },
+ "ai.status.waiting": "Wacht op jou",
+ "ai.status.working": "AI werkt · {secs} s",
+ "ai.status.working_step": "AI werkt · stap {k} van {n} · {secs} s",
+ "plan.hint.describe": "Beschrijf het project",
+ "plan.hint.describe.tip": "Open de AI en beschrijf wat je wilt bouwen"
+}

@@ -5,5 +5,12 @@
  "first_card.card.step3": "Rediger i XLSX-regneark, kontrollér eksemplet, Anvend",
  "first_card.card.spreadsheet": "Rediger i XLSX",
  "first_card.card.skip": "Spring over",
- "first_card.card.done": "Udført: modellen og regnearket stemmer overens"
+ "first_card.card.done": "Udført: modellen og regnearket stemmer overens",
+ "first_card.card.pdf": "Ark som PDF",
+ "first_card.card.pdf_hint": "Gem ark 1, planen for stueetagen, som en PDF-fil",
+ "first_card.card.estimate": "Overslag som XLSX",
+ "first_card.card.estimate_hint": "Gem omkostningsoverslaget for hvert lag, med mængder pr. etage, som en XLSX-projektmappe",
+ "first_card.card.estimate_file": "Overslag",
+ "first_card.card.saved": "Gemt {file}",
+ "first_card.card.failed": "Kunne ikke gemme: {e}"
 }

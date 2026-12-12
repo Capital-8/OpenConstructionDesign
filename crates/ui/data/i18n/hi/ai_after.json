@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "घटक अपनी दीवार से दूर खड़ा है",
+ "ai.check.room_no_door": "कमरे {room} में दरवाज़ा नहीं है",
+ "ai.check.sheet_no_dims": "शीट {sheet} में बिना आयाम वाला प्लान है",
+ "ai.check.wall_free_end": "दीवार के सिरे किसी अन्य दीवार से नहीं जुड़े: {n}",
+ "ai.items.group.tip": {
+  "one": "Include or leave out the # item of this group in Apply",
+  "other": "Include or leave out all # items of this group in Apply"
+ },
+ "ai_after.clean": "Apply के बाद की जाँच: देखने के लिए कुछ नहीं",
+ "ai_after.failed": "Apply के बाद की जाँच नहीं चल सकी। उसे फिर चलाने के लिए Checks टैब खोलें।",
+ "ai_after.found": {
+  "one": "Checked after Apply: # thing to look at",
+  "other": "Checked after Apply: # things to look at"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "टकराव",
+ "ai_after.group.hosted": "अपने होस्ट से हटे हुए",
+ "ai_after.group.room_door": "बिना दरवाज़े वाले कमरे",
+ "ai_after.group.sheet_dims": "बिना आयाम वाली शीटें",
+ "ai_after.group.wall_end": "अनकनेक्टेड दीवारें",
+ "ai_after.more": "Checks टैब में {n} और",
+ "ai_after.tip": "Apply के बाद लिखे गए परिणाम पर जाँच: टकराव, दीवार के सिरे, कमरों के दरवाज़े, होस्टेड तत्व और शीट आयाम। किसी निष्कर्ष पर क्लिक करके वहाँ जाएँ।",
+ "ai_meter.cache": "कैश {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "प्रोजेक्ट सीमा में बची राशि: {cap} में से {left}",
+ "ai_meter.over": "एक चरण में {step} तक खर्च हो सकता है, प्रोजेक्ट सीमा में {left} बचा है",
+ "ai_meter.step": "#{n} {model}: इनपुट {in} · आउटपुट {out} · कैश {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "इनपुट {in} · आउटपुट {out}"
+}

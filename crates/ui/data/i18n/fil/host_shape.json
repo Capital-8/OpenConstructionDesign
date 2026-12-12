@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "naihiwalay na ang tuktok ng mga pader",
  "host_shape.status.straight_wall": "kailangan ang tuwid na pader",
  "host_shape.status.roof_extruded": "nagawa ang bubong sa pamamagitan ng extrusion",
- "warn.kind.cut": "Hindi nabuo ang cut o attachment"
+ "warn.kind.cut": "Hindi nabuo ang cut o attachment",
+ "host_shape.status.dormer_needs_roof": "kailangan ng dormer ng bubong sa level na ito: gumuhit muna ng bubong"
 }

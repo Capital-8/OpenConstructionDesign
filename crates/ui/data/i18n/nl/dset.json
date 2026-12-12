@@ -10,7 +10,7 @@
  "dset.title.plan": "Plattegrond {level}",
  "dset.title.plan_typical": "Typische verdiepingsplattegrond ({levels})",
  "dset.title.section": "Doorsnede {name}",
- "dset.title.elevation_axes": "Aanzicht {a}–{b}",
+ "dset.title.elevation_axes": "Aanzicht {a}-{b}",
  "dset.title.elevation_north": "Noordelijk aanzicht",
  "dset.title.elevation_south": "Zuidelijk aanzicht",
  "dset.title.elevation_east": "Oostelijk aanzicht",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Verzegeld beton",
  "dset.finish.tile_frost": "Vorstbestendige tegel",
  "dset.finish.plaster": "Stucwerk",
- "dset.finish.laminate": "Laminaat"
+ "dset.finish.laminate": "Laminaat",
+ "dset.warn.country_scale": "Sommige aanzichten worden grover getekend dan {scale}, de grofste schaal die het land van het project gewoonlijk accepteert: kies een groter papierformaat of splits het gebouw",
+ "dset.area.decimal": ","
 }

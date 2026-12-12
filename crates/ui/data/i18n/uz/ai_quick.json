@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Shu matndan oila yaratish",
+ "ai.quick.done": "{name} oilasi qoralama sifatida tayyor. Yuklash uchun Qo'llash tugmasini bosing.",
+ "ai.quick.fallback": "Tez usul ishlamadi: {why}. Oddiy usulga o'tilmoqda.",
+ "ai.quick.model": "Tez oilalar uchun model",
+ "ai.quick.note_current": "Tez oilalar uchun tanlangan model bu loyiha uchun mavjud emas; suhbat modeli ishlatiladi.",
+ "ai.quick.same": "Suhbat bilan bir xil",
+ "ai.quick.tip": "Tez oila: uzun suhbat o'rniga modelga bitta qisqa so'rov",
+ "ai.quick.why.cancelled": "u to'xtatildi",
+ "ai.quick.why.cut": "javob juda uzun bo'lib, kesilib qoldi",
+ "ai.quick.why.invalid": "oila bir marta tuzatilgandan keyin ham xatolari bor edi",
+ "ai.quick.why.no_answer": "model javob bermadi",
+ "ai.quick.why.not_here": "brauzerda mavjud emas",
+ "api.cmd.family_quick": "Brifing bo'yicha bitta model so'rovi bilan oila yaratish"
+}

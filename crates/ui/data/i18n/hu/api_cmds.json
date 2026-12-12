@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Kolléga másolatának egyesítése",
  "api.cmd.source_reimport": "IFC-forrás újraimportálása a fájljából",
  "api.cmd.set_3d_view": "A 3D nézet nagyításának illesztése, vagy a metszetdoboz be- és kikapcsolása",
- "api.cmd.set_3d_view": "A 3D nézet nagyításának illesztése, vagy a metszetdoboz be- és kikapcsolása",
  "api.cmd.list_groups": "Elemcsoportok listája példányaikkal és tagjaikkal",
- "api.cmd.list_boundary_links": "Körvonalélek és az általuk követett falak listája"
+ "api.cmd.list_boundary_links": "Körvonalélek és az általuk követett falak listája",
+ "api.cmd.render_sheet": "Tervlap képe a képernyőn kívül",
+ "api.cmd.check_layout": "Ajtó szabad helye, elérhetőség és szobaszélesség",
+ "api.cmd.history_recent": "A visszavonási napló legújabb lépéseinek megjelenítése",
+ "api.cmd.undo_step": "A visszavonási napló legújabb lépésének visszavonása",
+ "api.cmd.redo_step": "A visszavont lépés visszaállítása",
+ "api.cmd.check_ids": "A modell ellenőrzése IDS ellen",
+ "api.cmd.open_sample": "Mintaprojekt megnyitása",
+ "api.cmd.list_versions": "A projekt megőrzött verzióinak listázása",
+ "api.cmd.compare_versions": "Két megőrzött verzió összehasonlítása",
+ "api.cmd.restore_version": "Megőrzött verzió visszaállításának kérése"
 }

@@ -14,7 +14,7 @@
  "sheets.print.done": "Tavole: {n} · file: {files} → {dir}",
  "sheets.print.replaced": " · sovrascritti: {n}",
  "sheets.print.default_file": "Tavole.pdf",
- "sheets.err.number_taken": "Numero già usato da {number} — {name}",
+ "sheets.err.number_taken": "Numero già usato da {number} - {name}",
  "sheets.err.paper": "Formato carta sconosciuto {paper}",
  "sheets.err.standard": "Standard di cartiglio sconosciuto {standard}",
  "sheets.err.no_such": "{what} non esiste più",
@@ -29,5 +29,6 @@
  "sheets.err.position": "La posizione sulla tavola deve essere un numero finito",
  "sheets.err.crop": "Il ritaglio deve essere un riquadro non vuoto",
  "sheets.err.single_view": "Il riquadro deve mostrare esattamente una vista",
- "cmd.view.plan_sheets": "Tavole di pianta di tutti i livelli"
+ "cmd.view.plan_sheets": "Tavole di pianta di tutti i livelli",
+ "sheets.new.empty_hint": "La nuova tavola è vuota: piazzi tu le viste. Oppure crea tutte le tavole in una volta, con piante, sezioni e viste."
 }

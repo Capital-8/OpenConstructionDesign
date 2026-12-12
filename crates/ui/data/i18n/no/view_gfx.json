@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Rutenett",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Synlighet og grafikk — {view}",
+ "view_gfx.vv.title": "Synlighet og grafikk - {view}",
  "view_gfx.vv.template_banner": "Malen «{name}» styrer: {fields}",
  "view_gfx.vv.detail": "Detaljnivå",
  "view_gfx.vv.thin": "Tynne linjer",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Ingen",
  "view_props.template_tip": "En mal styrer noen egenskaper: de vises som «(mal)» og endres i malen",
  "view_props.by_template": "{value} (mal)",
- "view_props.refused": "Visningsegenskaper ikke endret: {why}"
+ "view_props.refused": "Visningsegenskaper ikke endret: {why}",
+ "view_gfx.cat.group": "Grupper"
 }

@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Eleman gruplarını oluştur, yerleştir, çöz, değiştir veya sil",
  "api.cmd.edit_boundary_links": "Döşeme, çatı, tavan veya şaft kontur kenarlarını duvarlara bağla veya serbest bırak",
  "api.cmd.tag_elements": "Elemanları etiketle veya kapı, pencere ve mahal işaretlerini sırayla numaralandır",
- "api.cmd.replace_text": "Modelde metin bul ve değiştir"
+ "api.cmd.replace_text": "Modelde metin bul ve değiştir",
+ "api.cmd.trim_lines": "İki çizgiyi köşelerinde kırp",
+ "api.cmd.extend_line": "Bir çizgiyi bir sınıra kadar uzat",
+ "api.cmd.align_line": "Bir çizgiyi başka bir çizgiyle hizala",
+ "api.cmd.set_value_source": "Bir değerin nereden geldiğini kaydet",
+ "api.cmd.distribute_openings": "Kapı veya pencereleri duvarları boyunca dağıt",
+ "api.cmd.author_scene": "Katlar, odalar, boşluklar, döşemeler, çatılar ve yapı içeren tarif edilmiş bir sahneyi tek adımda oluştur",
+ "api.cmd.create_room": "Bir odayı duvarları, döşemesi, kapıları ve pencereleriyle tek adımda oluştur",
+ "api.cmd.annotate_plans": "Kat planlarını ölçülendir ve etiketle",
+ "api.cmd.make_family": "Hedeften bir bileşen ailesi oluştur; hedef bir örnek olur",
+ "api.cmd.elem_describe": "Bir elemanın her parametresini tür, birim ve değeriyle listele",
+ "api.cmd.elem_set": "Bir elemanın bir parametresini ayarla",
+ "api.cmd.edit_type": "Bir türü düzenle: kopya, ad, katmanlar, sarma, parametreler veya MEP ölçüleri",
+ "api.cmd.elem_set_type": "Bir elemana başka bir tür ver veya türünün bir kopyasını ver",
+ "api.cmd.mate_connectors": "İki bileşeni bağlantı noktalarından birleştir; ikincisini taşı",
+ "api.cmd.suggest_connections": "Her malzemeden elemanlar için tipli bağlantılar; aile ve gerekçesiyle",
+ "api.cmd.check_connections": "Bağlantıların aralık, kenar ve çakışma bulguları; düzeltme ipuçlarıyla",
+ "api.cmd.add_revision_cloud": "Revizyon bulutu"
 }

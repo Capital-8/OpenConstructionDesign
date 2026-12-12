@@ -14,7 +14,7 @@
  "sheets.print.done": "Blad: {n} · filer: {files} → {dir}",
  "sheets.print.replaced": " · överskrivna: {n}",
  "sheets.print.default_file": "Blad.pdf",
- "sheets.err.number_taken": "Numret används av {number} — {name}",
+ "sheets.err.number_taken": "Numret används av {number} - {name}",
  "sheets.err.paper": "Okänd pappersstorlek {paper}",
  "sheets.err.standard": "Okänd standard för namnlist {standard}",
  "sheets.err.no_such": "{what} finns inte längre",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Positionen på bladet måste vara ett ändligt tal",
  "sheets.err.crop": "Beskärningen måste vara en icke-tom ruta",
  "sheets.err.single_view": "Visningsfönstret måste visa exakt en vy",
- "cmd.view.plan_sheets": "Planblad för alla våningsplan"
+ "cmd.view.plan_sheets": "Planblad för alla våningsplan",
+ "sheets.new.empty_hint": "Det nya bladet är tomt: du placerar vyerna själv. Eller skapa alla blad på en gång, med planer, snitt och vyer."
 }

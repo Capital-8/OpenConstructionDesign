@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "Oila tahririni bekor qilish",
+ "cmd.mod.family_edit": "Oilani joyida tahrirlash",
+ "cmd.mod.family_finish": "Oila tahririni tugatish",
+ "fam_inplace.advanced": "Kengaytirilgan muharrir",
+ "fam_inplace.already": "Oilada allaqachon tahrir qilinmoqda: avval uni tugating yoki bekor qiling",
+ "fam_inplace.bar_title": "Oila joyida tahrirlanmoqda",
+ "fam_inplace.cancelled": "Oilani tahrirlash bekor qilindi",
+ "fam_inplace.edit_hint": "Qismlarni istalgan asbob bilan tahrirlang, so'ng tugating: har bir nusxa yangilanadi",
+ "fam_inplace.not_editing": "Hech qanday oila tahrirlanmayapti",
+ "fam_inplace.one_instance": "Bitta oila nusxasini tanlang",
+ "fam_inplace.updated": "Oila barcha nusxalarda yangilandi"
+}

@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Giới hạn",
+ "ai.cost_limit.change_tip": "Thay đổi giới hạn tiền của trợ lý AI trong dự án này. 0 để tắt.",
+ "ai.cost_limit.field": "Giới hạn mỗi dự án",
+ "ai.cost_limit.field_hint": "0 nghĩa là không giới hạn.",
+ "ai.cost_limit.field_tip": "Số tiền tối đa trợ lý AI được chi trong dự án này, theo đơn vị tiền tệ của kết nối.",
+ "ai.cost_limit.meter": "Chi tiêu trợ lý AI trong dự án này: {spent} trên {cap}",
+ "ai.cost_limit.meter_off": "Chi tiêu trợ lý AI trong dự án này: {spent}, không giới hạn",
+ "ai.cost_limit.meter_tip": "Chi phí trợ lý AI trong dự án này theo giá kết nối của bạn, so với giới hạn cho mỗi dự án. Lượt nào vượt giới hạn sẽ không được gửi.",
+ "ai.cost_limit.open": "Mở giới hạn",
+ "ai.cost_limit.open_tip": "Mở cài đặt AI để chọn giới hạn khác hoặc tắt.",
+ "ai.cost_limit.raise": "Nâng lên {to} và tiếp tục",
+ "ai.cost_limit.raise_busy": "Hãy đợi yêu cầu đang chạy kết thúc trước.",
+ "ai.cost_limit.raise_tip": "Đặt giới hạn của dự án thành {to} và gửi tin nhắn của bạn ngay.",
+ "ai.cost_limit.set": "Đặt",
+ "ai.cost_limit.set_empty": "Hãy nhập số trước. 0 nghĩa là không giới hạn.",
+ "ai.cost_limit.set_tip": "Lưu giới hạn này cho dự án.",
+ "ai.cost_limit.settings_hint": "Dự án bắt đầu với giới hạn {n}; 0 để tắt. Lượt nào vượt giới hạn sẽ không được gửi.",
+ "ai.cost_limit.stop": "Dự án này đã chi {spent} trên giới hạn {cap}. Không có gì được gửi đến nhà cung cấp.",
+ "ai.cost_limit.stop_est": "Dự án này đã chi {spent} trên giới hạn {cap}, và một lượt như yêu cầu của bạn tốn khoảng {est}. Không có gì được gửi đến nhà cung cấp.",
+ "ai.cost_limit.stop_title": "Không gửi: đã đạt giới hạn AI của dự án"
+}

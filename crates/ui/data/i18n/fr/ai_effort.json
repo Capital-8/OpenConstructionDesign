@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Profondeur de réflexion",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.high": "Élevée",
+ "ai_effort.depth.low": "Faible",
+ "ai_effort.depth.medium": "Moyenne",
+ "ai_effort.depth_tip": "Le temps que le modèle consacre à sa réflexion avant de répondre. Une réflexion plus poussée est plus lente et coûte davantage. Si le service ne la prend pas en charge, ce réglage n'a aucun effet."
+}

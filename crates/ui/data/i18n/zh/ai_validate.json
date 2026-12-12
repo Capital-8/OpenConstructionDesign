@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "前 {0} 条之后还有 {1} 条规则检查结果未列出。在模型上运行检查以查看全部",
  "ai.apply.running": "正在应用方案：已写入 {rows} 行，第 {step}/{steps} 步",
  "ai.apply.busy": "正在写入应用：请等待完成",
- "ai.apply.starting": "正在应用方案"
+ "ai.apply.starting": "正在应用方案",
+ "ai.issue.card_partial": "卡片列出了前 {0} 个（共 {1} 行）已更改的行。应用时会对每项更改重新检查和比对",
+ "ai.apply.parts": "已应用 {rows} 行，分 {parts} 部分，计为一步撤销"
 }

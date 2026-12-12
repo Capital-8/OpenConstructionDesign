@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Bileşen duvarından uzakta duruyor",
+ "ai.check.room_no_door": "{room} odasının kapısı yok",
+ "ai.check.sheet_no_dims": "{sheet} paftasında ölçüsüz plan gösteriliyor",
+ "ai.check.wall_free_end": "Hiçbir başka duvara bağlanmayan duvar uçları: {n}",
+ "ai.items.group.tip": {
+  "one": "Uygulamada bu gruptaki # öğeyi dahil edin veya bırakın",
+  "other": "Uygulamada bu gruptaki # öğenin tümünü dahil edin veya bırakın"
+ },
+ "ai_after.clean": "Uygulamadan sonra kontrol: incelenecek bir şey yok",
+ "ai_after.failed": "Uygulamadan sonraki kontrol çalıştırılamadı. Yeniden çalıştırmak için Kontroller sekmesini açın.",
+ "ai_after.found": {
+  "one": "Uygulamadan sonra kontrol: # incelenecek öğe",
+  "other": "Uygulamadan sonra kontrol: # incelenecek öğe"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Çakışmalar",
+ "ai_after.group.hosted": "Ana elemanından ayrık",
+ "ai_after.group.room_door": "Kapısı olmayan odalar",
+ "ai_after.group.sheet_dims": "Ölçüsü olmayan paftalar",
+ "ai_after.group.wall_end": "Bağlanmamış duvarlar",
+ "ai_after.more": "Kontroller sekmesinde {n} tane daha var",
+ "ai_after.tip": "Bu Uygula işleminin yazdıklarında çakışmalar, duvar uçları, oda kapıları, yerleşik elemanlar ve pafta ölçüleri kontrol edildi. Bir bulguya tıklayarak ona gidin.",
+ "ai_meter.cache": "önbellek {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "Projenin limitinden kalan: {cap} üzerinden {left}",
+ "ai_meter.over": "Bir adım en fazla {step} tutabilir, proje limitinde {left} kalır",
+ "ai_meter.step": "#{n} {model}: giriş {in} · çıkış {out} · önbellek {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "giriş {in} · çıkış {out}"
+}

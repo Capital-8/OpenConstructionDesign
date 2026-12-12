@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Rasters",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Zichtbaarheid en grafiek — {view}",
+ "view_gfx.vv.title": "Zichtbaarheid en grafiek - {view}",
  "view_gfx.vv.template_banner": "Sjabloon “{name}” bepaalt: {fields}",
  "view_gfx.vv.detail": "Detailniveau",
  "view_gfx.vv.thin": "Dunne lijnen",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Geen",
  "view_props.template_tip": "Een sjabloon bepaalt enkele eigenschappen: ze verschijnen als “(sjabloon)” en worden in de sjabloon gewijzigd",
  "view_props.by_template": "{value} (sjabloon)",
- "view_props.refused": "Weergave-eigenschappen niet gewijzigd: {why}"
+ "view_props.refused": "Weergave-eigenschappen niet gewijzigd: {why}",
+ "view_gfx.cat.group": "Groepen"
 }

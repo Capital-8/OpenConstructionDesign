@@ -2,8 +2,8 @@
  "cmd.mod.match_type": "Matchtype",
  "cmd.mod.match_type.short": "Matchtype",
  "cmd.mod.match_type.desc": "Vælg en væg, et gulv, en søjle eller en bjælke, og klik derefter på andre af samme kategori for at give dem dens type. Træk et vindue for at anvende på alle inden i. Esc opgiver kilden.",
- "hint.match_type.pick": "Match type: vælg en væg, et gulv, en søjle eller en bjælke · Esc — afslut",
- "hint.match_type.apply": "Match type: klik på mål eller træk et vindue · Esc — anden kilde",
+ "hint.match_type.pick": "Match type: vælg en væg, et gulv, en søjle eller en bjælke · Esc - afslut",
+ "hint.match_type.apply": "Match type: klik på mål eller træk et vindue · Esc - anden kilde",
  "match_type.kind.wall": "væg",
  "match_type.kind.slab": "gulv",
  "match_type.kind.column": "søjle",
@@ -15,5 +15,7 @@
  "match_type.same": "Allerede denne type",
  "match_type.done": "Type anvendt: {n}",
  "match_type.done_skipped": "Type anvendt: {n}, sprunget over (fastgjort eller facade): {skipped}",
- "match_type.failed": "Type ikke ændret: {err}"
+ "match_type.failed": "Type ikke ændret: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Anden familie: en komponent tager kun en type fra sin egen familie"
 }

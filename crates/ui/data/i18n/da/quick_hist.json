@@ -22,7 +22,7 @@
  "tip.menu.title": "Højreklik",
  "tip.menu.text": "Højreklik på et element for en menu for dets kategori: vælg lignende, isolér, skjul, type, parametre, slet.",
  "tip.hud.title": "Egenskaber ved markøren",
- "tip.hud.text": "Valgets vigtigste parametre vises ved markøren. Skriv en værdi og tryk Enter — ingen egenskabspanel nødvendigt.",
+ "tip.hud.text": "Valgets vigtigste parametre vises ved markøren. Skriv en værdi og tryk Enter - ingen egenskabspanel nødvendigt.",
  "tip.multi.title": "Mange elementer på én gang",
  "tip.multi.text": "Med flere elementer valgt vises forskellige værdier som “<varierer>”; en ny værdi går til alle i ét fortrydelsestrin.",
  "tip.chain.title": "Forbundne vægge",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "To latinske bogstaver skrevet i visningen",
  "quick.keys.need_mod": "Kræver Ctrl eller Alt (eller en F-tast); almindelige bogstaver går til tobogstavstaster",
  "quick.keys.reserved": "{key} er reserveret af systemet",
- "quick.keys.taken": "{key} tilhørte “{cmd}” — fjernet der",
+ "quick.keys.taken": "{key} tilhørte “{cmd}” - fjernet der",
  "quick.keys.conflicts": "Konflikter: {n}",
  "quick.keys.c_chord": "{key}: beholdt af “{kept}”, fjernet fra “{dropped}”",
  "quick.keys.c_reserved": "{key} på “{cmd}” er reserveret af systemet",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Masse: {what}",
  "hist.slab_edit": "Gulv ændret",
  "hist.roof_edit": "Tag ændret",
- "hist.reach": "Assistenttilstand ændret"
+ "hist.reach": "Assistenttilstand ændret",
+ "quick.hud.all": "Alle kommandoer for markeringen"
 }

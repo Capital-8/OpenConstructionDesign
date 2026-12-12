@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "অন্তত একটি ক্যাটেগরি টিক দিন।",
  "xlsx_scope.no_level": "সক্রিয় লেভেল পাওয়া যায়নি।",
  "xlsx_scope.export": "এক্সপোর্ট",
- "xlsx_scope.preview_scope": "এক্সপোর্ট পরিধি: {scope}। এর বাইরের উপাদান কখনো বদলায় বা মোছা হয় না।"
+ "xlsx_scope.preview_scope": "এক্সপোর্ট পরিধি: {scope}। এর বাইরের উপাদান কখনো বদলায় বা মোছা হয় না।",
+ "xlsx_scope.all": "সব",
+ "xlsx_scope.none": "কিছু না"
 }

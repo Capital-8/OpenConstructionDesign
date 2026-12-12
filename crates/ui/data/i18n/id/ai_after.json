@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Komponen berdiri terpisah dari dindingnya",
+ "ai.check.room_no_door": "Ruangan {room} tidak punya pintu",
+ "ai.check.sheet_no_dims": "Lembar {sheet} menampilkan denah tanpa dimensi",
+ "ai.check.wall_free_end": "Ujung dinding yang tidak tersambung ke dinding lain: {n}",
+ "ai.items.group.tip": {
+  "one": "Sertakan atau abaikan # item grup ini di Terapkan",
+  "other": "Sertakan atau abaikan semua # item grup ini di Terapkan"
+ },
+ "ai_after.clean": "Pemeriksaan setelah Terapkan: tidak ada yang perlu dilihat",
+ "ai_after.failed": "Pemeriksaan setelah Terapkan tidak dapat dijalankan. Buka tab Pemeriksaan untuk menjalankannya lagi.",
+ "ai_after.found": {
+  "one": "Diperiksa setelah Terapkan: # hal perlu dilihat",
+  "other": "Diperiksa setelah Terapkan: # hal perlu dilihat"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Tabrakan",
+ "ai_after.group.hosted": "Lepas dari inangnya",
+ "ai_after.group.room_door": "Ruangan tanpa pintu",
+ "ai_after.group.sheet_dims": "Lembar tanpa dimensi",
+ "ai_after.group.wall_end": "Dinding tidak tersambung",
+ "ai_after.more": "{n} lagi di tab Pemeriksaan",
+ "ai_after.tip": "Diperiksa pada hasil Terapkan: tabrakan, ujung dinding, pintu ruangan, elemen terpasang, dan dimensi lembar. Klik temuan untuk membukanya.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "sisa batas proyek: {left} dari {cap}",
+ "ai_meter.over": "satu langkah dapat menghabiskan hingga {step}, batas proyek menyisakan {left}",
+ "ai_meter.step": "#{n} {model}: masuk {in} · keluar {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "masuk {in} · keluar {out}"
+}

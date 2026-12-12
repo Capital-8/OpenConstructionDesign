@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "दीवारों के ऊपरी भाग अलग किए गए",
  "host_shape.status.straight_wall": "सीधी दीवार ज़रूरी है",
  "host_shape.status.roof_extruded": "एक्सट्रूज़न से छत बनाई गई",
- "warn.kind.cut": "कटौती या जुड़ाव नहीं बना"
+ "warn.kind.cut": "कटौती या जुड़ाव नहीं बना",
+ "host_shape.status.dormer_needs_roof": "डॉर्मर के लिए इस स्तर पर छत चाहिए: पहले छत बनाएँ"
 }

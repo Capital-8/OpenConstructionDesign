@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "{1}. szabály: szintterületi mutató {3}, legfeljebb {4} megengedett",
  "ai.check.rule.zoning_height": "{1}. szabály: az épület {3} m magas a terepszint felett, legfeljebb {4} m megengedett",
  "ai.check.rule.zoning_setback": "{1}. szabály: {3} m a telekhatártól, legalább {4} m szükséges",
- "ai.check.din276_bad": "{0} paraméter: a(z) \"{1}\" nem DIN 276 költségcsoport (három számjegy, 100–899) {2} elemen"
+ "ai.check.din276_bad": "{0} paraméter: a(z) \"{1}\" nem DIN 276 költségcsoport (három számjegy, 100-899) {2} elemen",
+ "ai.check.off_level_above": "A(z) {0} elem {1} m magasságban a(z) {2} szint tetejénél ({3} m) van vagy fölötte",
+ "ai.check.off_level_below": "{0} {1} m-rel a(z) {2} szint alatt van",
+ "ai.check.shaft_cuts_nothing": "A(z) {0} aknája nem vág át födémet, mennyezetet vagy tetőt",
+ "ai.check.stair_outside_shaft": "A lépcső {0} m-rel a(z) {1} kívül fut"
 }

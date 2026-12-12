@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Het onderdeel staat los van zijn wand",
+ "ai.check.room_no_door": "Ruimte {room} heeft geen deur",
+ "ai.check.sheet_no_dims": "Blad {sheet} toont een plattegrond zonder maatvoering",
+ "ai.check.wall_free_end": "Wandeinden zonder verbinding met een andere wand: {n}",
+ "ai.items.group.tip": {
+  "one": "Neem het # item van deze groep wel of niet mee in Toepassen",
+  "other": "Neem alle # items van deze groep wel of niet mee in Toepassen"
+ },
+ "ai_after.clean": "Gecontroleerd na Toepassen: niets om te bekijken",
+ "ai_after.failed": "De controle na Toepassen kon niet worden uitgevoerd. Open het tabblad Controles om hem opnieuw te starten.",
+ "ai_after.found": {
+  "one": "Gecontroleerd na Toepassen: # ding om te bekijken",
+  "other": "Gecontroleerd na Toepassen: # dingen om te bekijken"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Botsingen",
+ "ai_after.group.hosted": "Los van hun host",
+ "ai_after.group.room_door": "Ruimten zonder deur",
+ "ai_after.group.sheet_dims": "Bladen zonder maatvoering",
+ "ai_after.group.wall_end": "Niet-verbonden wanden",
+ "ai_after.more": "{n} meer op het tabblad Controles",
+ "ai_after.tip": "Gecontroleerd op wat deze Toepassen heeft geschreven: botsingen, losse wandeindes, ruimtedeuren, gekoppelde elementen en bladmaten. Klik op een bevinding om erheen te gaan.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "over van het projectmaximum: {left} van {cap}",
+ "ai_meter.over": "één stap kan maximaal {step} kosten, het projectmaximum laat {left} over",
+ "ai_meter.step": "#{n} {model}: in {in} · uit {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "in {in} · uit {out}"
+}

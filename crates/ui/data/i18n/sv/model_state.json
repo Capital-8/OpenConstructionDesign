@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Kontrollerar modellen",
+ "ms.again": "Kontrollera igen",
+ "ms.ai": "AI-värden ej verifierade",
+ "ms.at": "Kontrollerad {time}",
+ "ms.checks": "Kontroller",
+ "ms.erp": "Blockerar publicering till ERP",
+ "ms.errors": {
+  "one": "# fel",
+  "other": "# fel"
+ },
+ "ms.failed": "Kontrollerna kunde inte köras.",
+ "ms.faults": "Modellfel",
+ "ms.findings": {
+  "one": "# fynd",
+  "other": "# fynd"
+ },
+ "ms.never": "Ej kontrollerad ännu",
+ "ms.none": "Ingen",
+ "ms.notes": {
+  "one": "# notering",
+  "other": "# noteringar"
+ },
+ "ms.old": "Kontrollerad {time}. Modellen har ändrats sedan dess.",
+ "ms.run": "Kontrollera modellen",
+ "ms.run.tip": "Kör alla kontroller på modellen som den är nu",
+ "ms.running": "Kontrollerar…",
+ "ms.show": "Visa",
+ "ms.show.never": "Inget att visa än: kontrollera modellen först",
+ "ms.show.none": "Inget hittades",
+ "ms.show.old": "Modellen har ändrats: kontrollera igen först",
+ "ms.show.tip": "Öppna listan över fynd",
+ "ms.stop": "Avbryt",
+ "ms.stop.tip": "Stoppa kontrollerna; det senaste resultatet finns kvar",
+ "ms.title": "Modellstatus",
+ "ms.values": {
+  "one": "# värde",
+  "other": "# värden"
+ },
+ "ms.warnings": {
+  "one": "# varning",
+  "other": "# varningar"
+ }
+}

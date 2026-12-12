@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Buat, tempatkan, pisahkan, ubah, atau hapus grup elemen",
  "api.cmd.edit_boundary_links": "Tepi garis batas pelat, atap, plafon, atau shaft mengikuti dinding, atau dilepas",
  "api.cmd.tag_elements": "Beri tag elemen atau beri nomor urut tanda pintu, jendela, dan ruang",
- "api.cmd.replace_text": "Cari dan ganti teks dalam model"
+ "api.cmd.replace_text": "Cari dan ganti teks dalam model",
+ "api.cmd.trim_lines": "Pangkas dua garis ke sudutnya",
+ "api.cmd.extend_line": "Perpanjang garis sampai batas",
+ "api.cmd.align_line": "Sejajarkan garis dengan garis lain",
+ "api.cmd.set_value_source": "Catat asal sebuah nilai",
+ "api.cmd.distribute_openings": "Distribusikan pintu atau jendela di sepanjang dindingnya",
+ "api.cmd.author_scene": "Bangun adegan level, ruangan, bukaan, lantai, atap, dan struktur yang dijelaskan dalam satu langkah",
+ "api.cmd.create_room": "Buat ruangan dengan dinding, lantai, pintu, dan jendelanya dalam satu langkah",
+ "api.cmd.annotate_plans": "Beri dimensi dan tag pada denah lantai",
+ "api.cmd.make_family": "Buat keluarga komponen dari target; target menjadi satu instans",
+ "api.cmd.elem_describe": "Daftar setiap parameter satu elemen dengan jenis, satuan, dan nilai",
+ "api.cmd.elem_set": "Atur satu parameter satu elemen",
+ "api.cmd.edit_type": "Ubah tipe: salin, nama, lapisan, pembungkus, parameter, atau ukuran MEP",
+ "api.cmd.elem_set_type": "Beri elemen lain tipe atau salinan tipenya",
+ "api.cmd.mate_connectors": "Sambungkan dua komponen di konektornya, dengan memindahkan yang kedua",
+ "api.cmd.suggest_connections": "Sambungan bertipe untuk anggota dari material apa pun, dengan keluarga dan alasannya",
+ "api.cmd.check_connections": "Temuan jarak, tepi, dan tabrakan sambungan, dengan petunjuk perbaikan",
+ "api.cmd.add_revision_cloud": "Awan revisi"
 }

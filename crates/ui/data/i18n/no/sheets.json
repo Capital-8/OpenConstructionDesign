@@ -14,7 +14,7 @@
  "sheets.print.done": "Ark: {n} · filer: {files} → {dir}",
  "sheets.print.replaced": " · overskrevet: {n}",
  "sheets.print.default_file": "Ark.pdf",
- "sheets.err.number_taken": "Nummer brukt av {number} — {name}",
+ "sheets.err.number_taken": "Nummer brukt av {number} - {name}",
  "sheets.err.paper": "Ukjent papirstørrelse {paper}",
  "sheets.err.standard": "Ukjent standard for tittelfelt {standard}",
  "sheets.err.no_such": "{what} finnes ikke lenger",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Posisjonen på arket må være et endelig tall",
  "sheets.err.crop": "Utsnittet må være en ikke-tom boks",
  "sheets.err.single_view": "Visningsvinduet må vise nøyaktig én visning",
- "cmd.view.plan_sheets": "Planark for alle etasjer"
+ "cmd.view.plan_sheets": "Planark for alle etasjer",
+ "sheets.new.empty_hint": "Det nye arket er tomt: du plasserer visningene selv. Eller lag alle arkene samtidig, med plantegninger, snitt og visninger."
 }

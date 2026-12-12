@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Réduire l'assistant IA",
+ "ai.card.error": "Échec : ouvrez l'assistant IA pour voir la cause",
+ "ai.card.expand": "Ouvrir l'assistant IA",
+ "ai.card.jump": "Aller au dernier message",
+ "ai.card.jump_new": {
+  "one": "# nouveau",
+  "other": "# nouveaux"
+ },
+ "ai.card.leave": "Ceci arrête la réponse en cours et supprime le brouillon en attente. La conversation elle-même est conservée.",
+ "ai.card.leave_no": "Rester ici",
+ "ai.card.leave_yes": "Continuer",
+ "ai.card.left": "Déplacer à gauche",
+ "ai.card.menu": "Position de la carte",
+ "ai.card.new": "Nouvelle conversation",
+ "ai.card.pill": "Étape {k} sur {n} � {name}",
+ "ai.card.pill_wait": "En attente du modèle",
+ "ai.card.pin": "Épingler sur le côté",
+ "ai.card.previous": "Conversation précédente",
+ "ai.card.reset": "Réinitialiser la position et la taille",
+ "ai.card.right": "Déplacer à droite",
+ "ai.card.tag": "Afficher cet élément",
+ "ai.card.tag_many": "Éléments masqués : {n}. Ouvrir la liste",
+ "ai.card.tag_row": "Élément {n}",
+ "ai.card.unpin": "Détacher et afficher au-dessus du dessin",
+ "ai.card.unread": {
+  "one": "# nouveau message",
+  "other": "# nouveaux messages"
+ }
+}

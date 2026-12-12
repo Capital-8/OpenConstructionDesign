@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Elementgroepen maken, plaatsen, opheffen, wijzigen of verwijderen",
  "api.cmd.edit_boundary_links": "Contourranden van vloer, dak, plafond of schacht muren laten volgen, of loskoppelen",
  "api.cmd.tag_elements": "Elementen labelen of deur-, raam- en ruimtemerken op volgorde nummeren",
- "api.cmd.replace_text": "Tekst in het model zoeken en vervangen"
+ "api.cmd.replace_text": "Tekst in het model zoeken en vervangen",
+ "api.cmd.trim_lines": "Twee lijnen bijsnijden tot hun hoek",
+ "api.cmd.extend_line": "Een lijn verlengen tot een grens",
+ "api.cmd.align_line": "Een lijn uitlijnen met een andere lijn",
+ "api.cmd.set_value_source": "Vastleggen waar een waarde vandaan komt",
+ "api.cmd.distribute_openings": "Deuren of ramen verdelen langs hun wand",
+ "api.cmd.author_scene": "Een beschreven scène bouwen van verdiepingen, ruimten, openingen, vloeren, daken en constructie in één stap",
+ "api.cmd.create_room": "Een ruimte maken met zijn wanden, vloer, deuren en ramen in één stap",
+ "api.cmd.annotate_plans": "Plattegronden voorzien van maatvoering en labels",
+ "api.cmd.make_family": "Een componentfamilie maken van het doel; het doel wordt één instantie",
+ "api.cmd.elem_describe": "Elke parameter van één element tonen met soort, eenheid en waarde",
+ "api.cmd.elem_set": "Eén parameter van één element instellen",
+ "api.cmd.edit_type": "Een type bewerken: kopiëren, naam, lagen, bekleding, parameters of MEP-maten",
+ "api.cmd.elem_set_type": "Een element een ander type geven of een kopie van zijn type",
+ "api.cmd.mate_connectors": "Twee componenten aan hun connectoren verbinden, de tweede verplaatsen",
+ "api.cmd.suggest_connections": "Getypte verbindingen voor onderdelen van elk materiaal, met de familie en de reden",
+ "api.cmd.check_connections": "Afstand-, rand- en botsingsbevindingen van verbindingen, met oplossingstips",
+ "api.cmd.add_revision_cloud": "Revisiewolk"
 }

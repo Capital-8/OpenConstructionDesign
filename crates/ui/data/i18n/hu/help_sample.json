@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garázs tömege",
  "help_sample.landscaping": "Tereprendezés",
  "help_sample.fire_rating": "Tűzállóság",
- "help_sample.other": "Egyéb"
+ "help_sample.other": "Egyéb",
+ "help_sample.sheet_elevations": "Homlokzatok",
+ "help_sample.sheet_section": "Metszet",
+ "help_sample.sheet_schedules": "Jegyzékek",
+ "help_sample.elev_north": "Északi homlokzat",
+ "help_sample.elev_south": "Déli homlokzat",
+ "help_sample.elev_east": "Keleti homlokzat",
+ "help_sample.elev_west": "Nyugati homlokzat",
+ "help_sample.issue_1": "Repedés a vakolaton a bejárat mellett",
+ "help_sample.issue_1_text": "Hajszálrepedés a vakolaton a bejárati ajtó mellett. Ellenőrizze a koszorút, és a festés előtt tömítse a repedést.",
+ "help_sample.issue_2": "Konyhai ablak párkánymagassága",
+ "help_sample.issue_2_text": "A párkány 0,9 m-en van, ugyanolyan magasan, mint a tervezett munkalap. Emelje a párkányt 1,05 m-re, vagy helyezze át a munkalapot.",
+ "help_sample.issue_3": "Terasz oszlopalapjai",
+ "help_sample.issue_3_text": "A teraszoszlopoknak a modellben még nincs alapozása. Méretezze őket a statikussal."
 }

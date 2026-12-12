@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} КБ",
  "unit.size_mb": "{n} МБ",
  "settings.mesh_mem_val": "{used} / {cap} МБ · {n}",
- "props.type_head": "Төрөл"
+ "props.type_head": "Төрөл",
+ "recover.killed": "Программ хэвийн дуусаагүй, сүйрлийн тэмдэглэл бичээгүй: магадгүй гаднаас зогсоосон.",
+ "wall_ext.label": "Хананы тал",
+ "wall_ext.exterior": "Гадна",
+ "wall_ext.interior": "Дотор",
+ "wall_ext.auto": "Автомат",
+ "wall_ext.auto_is": "Автомат ({side})"
 }

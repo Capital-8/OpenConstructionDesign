@@ -22,7 +22,7 @@
  "tip.menu.title": "Klik kanan",
  "tip.menu.text": "Klik kanan elemen untuk menu kategorinya: pilih yang serupa, isolasi, sembunyikan, tipe, parameter, hapus.",
  "tip.hud.title": "Properti di kursor",
- "tip.hud.text": "Parameter utama pilihan muncul di dekat kursor. Ketik nilai lalu tekan Enter — tanpa panel properti.",
+ "tip.hud.text": "Parameter utama pilihan muncul di dekat kursor. Ketik nilai lalu tekan Enter - tanpa panel properti.",
  "tip.multi.title": "Banyak elemen sekaligus",
  "tip.multi.text": "Saat beberapa elemen dipilih, nilai yang berbeda ditampilkan sebagai “<beragam>”; nilai baru berlaku untuk semuanya dalam satu langkah undo.",
  "tip.chain.title": "Dinding terhubung",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Dua huruf latin yang diketik di tampilan",
  "quick.keys.need_mod": "Butuh Ctrl atau Alt (atau tombol F); huruf biasa dipakai untuk tombol dua huruf",
  "quick.keys.reserved": "{key} dipakai oleh sistem",
- "quick.keys.taken": "{key} sebelumnya milik “{cmd}” — dihapus dari sana",
+ "quick.keys.taken": "{key} sebelumnya milik “{cmd}” - dihapus dari sana",
  "quick.keys.conflicts": "Konflik: {n}",
  "quick.keys.c_chord": "{key}: dipertahankan oleh “{kept}”, dilepas dari “{dropped}”",
  "quick.keys.c_reserved": "{key} pada “{cmd}” dipakai oleh sistem",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Lantai diubah",
  "hist.roof_edit": "Atap diubah",
- "hist.reach": "Mode asisten diubah"
+ "hist.reach": "Mode asisten diubah",
+ "quick.hud.all": "Semua perintah untuk pilihan"
 }

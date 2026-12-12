@@ -10,7 +10,7 @@
  "dset.title.plan": "Mặt bằng {level}",
  "dset.title.plan_typical": "Mặt bằng tầng điển hình ({levels})",
  "dset.title.section": "Mặt cắt {name}",
- "dset.title.elevation_axes": "Mặt đứng {a}–{b}",
+ "dset.title.elevation_axes": "Mặt đứng {a}-{b}",
  "dset.title.elevation_north": "Mặt đứng hướng Bắc",
  "dset.title.elevation_south": "Mặt đứng hướng Nam",
  "dset.title.elevation_east": "Mặt đứng hướng Đông",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Bê tông phủ chống thấm",
  "dset.finish.tile_frost": "Gạch chịu sương giá",
  "dset.finish.plaster": "Trát vữa",
- "dset.finish.laminate": "Sàn laminate"
+ "dset.finish.laminate": "Sàn laminate",
+ "dset.warn.country_scale": "Một số khung nhìn được vẽ thô hơn {scale}, tỷ lệ thô nhất mà quốc gia dự án thường chấp nhận: hãy chọn khổ giấy lớn hơn hoặc chia nhỏ công trình",
+ "dset.area.decimal": "."
 }

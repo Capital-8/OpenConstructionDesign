@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limit",
+ "ai.cost_limit.change_tip": "Změnit peněžní limit AI asistenta v tomto projektu. 0 ho vypne.",
+ "ai.cost_limit.field": "Limit na projekt",
+ "ai.cost_limit.field_hint": "0 znamená bez limitu.",
+ "ai.cost_limit.field_tip": "Nejvíce, kolik smí AI asistent v tomto projektu utratit, v měně vašeho připojení.",
+ "ai.cost_limit.meter": "Výdaje AI asistenta v tomto projektu: {spent} z {cap}",
+ "ai.cost_limit.meter_off": "Výdaje AI asistenta v tomto projektu: {spent}, bez limitu",
+ "ai.cost_limit.meter_tip": "Kolik AI asistent v tomto projektu stál podle cen vašeho připojení oproti limitu na projekt. Tah, který by limit překročil, se neodešle.",
+ "ai.cost_limit.open": "Otevřít limity",
+ "ai.cost_limit.open_tip": "Otevřete nastavení AI a zvolte jiný limit, nebo jej vypněte.",
+ "ai.cost_limit.raise": "Zvýšit na {to} a pokračovat",
+ "ai.cost_limit.raise_busy": "Nejprve počkejte, až doběhne probíhající požadavek.",
+ "ai.cost_limit.raise_tip": "Nastavit limit projektu na {to} a odeslat zprávu hned.",
+ "ai.cost_limit.set": "Nastavit",
+ "ai.cost_limit.set_empty": "Nejprve zadejte číslo. 0 znamená bez limitu.",
+ "ai.cost_limit.set_tip": "Uložit tento limit pro projekt.",
+ "ai.cost_limit.settings_hint": "Projekt začíná s limitem {n}; 0 ho vypne. Tah, který by limit překročil, se neodešle.",
+ "ai.cost_limit.stop": "Tento projekt utratil {spent} z limitu {cap}. Poskytovateli nebylo nic odesláno.",
+ "ai.cost_limit.stop_est": "Tento projekt utratil {spent} z limitu {cap} a takový tah jako váš stojí přibližně {est}. Poskytovateli nebylo nic odesláno.",
+ "ai.cost_limit.stop_title": "Neodesláno: dosažen limit AI projektu"
+}

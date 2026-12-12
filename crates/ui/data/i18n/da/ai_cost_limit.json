@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Grænse",
+ "ai.cost_limit.change_tip": "Ændr AI-assistentens pengegrænse i dette projekt. 0 slår den fra.",
+ "ai.cost_limit.field": "Grænse pr. projekt",
+ "ai.cost_limit.field_hint": "0 betyder ingen grænse.",
+ "ai.cost_limit.field_tip": "Det mest AI-assistenten må bruge i dette projekt, i valutaen for din forbindelse.",
+ "ai.cost_limit.meter": "AI-assistentens forbrug i dette projekt: {spent} af {cap}",
+ "ai.cost_limit.meter_off": "AI-assistentens forbrug i dette projekt: {spent}, ingen grænse",
+ "ai.cost_limit.meter_tip": "Hvad AI-assistenten har kostet i dette projekt til dine forbindelsespriser, mod grænsen pr. projekt. En tur, der ville overskride grænsen, sendes ikke.",
+ "ai.cost_limit.open": "Åbn grænser",
+ "ai.cost_limit.open_tip": "Åbn AI-indstillingerne for at vælge en anden grænse eller slå den fra.",
+ "ai.cost_limit.raise": "Hæv til {to} og fortsæt",
+ "ai.cost_limit.raise_busy": "Vent først på, at den kørende anmodning er færdig.",
+ "ai.cost_limit.raise_tip": "Sæt projektets grænse til {to} og send din besked nu.",
+ "ai.cost_limit.set": "Gem",
+ "ai.cost_limit.set_empty": "Skriv et tal først. 0 betyder ingen grænse.",
+ "ai.cost_limit.set_tip": "Gem denne grænse for projektet.",
+ "ai.cost_limit.settings_hint": "Et projekt starter med en grænse på {n}; 0 slår den fra. En tur, der ville overskride grænsen, sendes ikke.",
+ "ai.cost_limit.stop": "Dette projekt har brugt {spent} af sin grænse på {cap}. Intet blev sendt til udbyderen.",
+ "ai.cost_limit.stop_est": "Dette projekt har brugt {spent} af sin grænse på {cap}, og en tur som din koster ca. {est}. Intet blev sendt til udbyderen.",
+ "ai.cost_limit.stop_title": "Ikke sendt: projektets AI-grænse er nået"
+}

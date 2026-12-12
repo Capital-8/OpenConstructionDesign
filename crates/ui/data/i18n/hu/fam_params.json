@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Törzs",
+ "fam_params.condition": "Feltétel",
+ "fam_params.copy": "Táblázat másolása",
+ "fam_params.dim": "Méret paraméterhez",
+ "fam_params.from": "Kiinduló sík",
+ "fam_params.instance": "Példányparaméter",
+ "fam_params.make": "Paraméter létrehozása",
+ "fam_params.name": "Paraméter",
+ "fam_params.paste": "Beillesztett táblázat alkalmazása",
+ "fam_params.paste_hint": "Cellák beillesztése táblázatkezelőből: az első sor paraméternevek, az első oszlop típusnevek",
+ "fam_params.show_if": "Megjelenítés, ha",
+ "fam_params.tip_condition": "A törzs addig látszik, amíg a feltétel teljesül, pl. Szélesség > 1200 mm; üresen mindig látszik",
+ "fam_params.tip_instance": "Példányparaméter: csak ez a példány. Képlethez = jellel kezdje",
+ "fam_params.tip_name": "Az új hosszparaméter neve; a mért távolságról indul, így semmi nem mozdul el",
+ "fam_params.tip_type": "Típusparaméter: az ilyen típusú összes példány követi. Képlethez = jellel kezdje, pl. = Szélesség / 2 - 50 mm",
+ "fam_params.title": "Családparaméterek",
+ "fam_params.to": "Célsík",
+ "fam_params.type": "Típus",
+ "fam_params.types": "Típusok"
+}

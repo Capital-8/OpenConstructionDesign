@@ -35,7 +35,7 @@
  "tut.walls.1": "Aktifkan alat Dinding (disorot di ribbon) atau ketik WA.",
  "tut.walls.2": "Gambar 4 dinding: klik sudut-sudut di denah. Ketik panjang, misalnya 6000 lalu Enter.",
  "tut.walls.3": "Selesaikan rangkaian dengan Esc.",
- "tut.walls.4": "Klik dinding mana pun untuk memilihnya — propertinya terbuka di sebelah kanan.",
+ "tut.walls.4": "Klik dinding mana pun untuk memilihnya - propertinya terbuka di sebelah kanan.",
  "tut.openings.title": "Pintu dan jendela",
  "tut.openings.1": "Aktifkan alat Pintu.",
  "tut.openings.2": "Tempatkan pintu: arahkan kursor ke dinding lalu klik. Spasi membalik arah bukaan.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Tempatkan 2 jendela di dinding.",
  "tut.rooms.title": "Ruang dan urungkan",
  "tut.rooms.1": "Aktifkan Dinding dari garis batas ruang.",
- "tut.rooms.2": "Seret persegi panjang di bagian kosong denah — Anda mendapatkan 4 dinding.",
+ "tut.rooms.2": "Seret persegi panjang di bagian kosong denah - Anda mendapatkan 4 dinding.",
  "tut.rooms.3": "Urungkan tindakan terakhir: Ctrl+Z.",
  "tut.rooms.4": "Ulangi: Ctrl+Shift+Z.",
  "tut.levels.title": "Level dan atap",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Dimensi dan tampilan",
  "tut.docs.1": "Tempatkan dimensi: pilih dua titik atau satu dinding.",
  "tut.docs.2": "Buat potongan: gambar garis potongan melintasi bangunan.",
- "tut.docs.3": "Tempatkan tag: klik pintu, jendela, atau ruang."
+ "tut.docs.3": "Tempatkan tag: klik pintu, jendela, atau ruang.",
+ "help.sample.no_sheet": "Proyek tidak memiliki lembar untuk dicetak"
 }

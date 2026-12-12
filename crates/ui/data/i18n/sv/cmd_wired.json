@@ -205,5 +205,20 @@
  "whereis.ann.region": "skraffering, fylld yta, fyllning, mönsterfyllning",
  "whereis.ann.detail_line": "linje, polylinje, ritlinje, 2D-linje",
  "whereis.ann.spot_elev": "nivåmärke, höjdmärke, punkthöjd, höjdmärke",
- "whereis.app.history": "ångrahistorik, journal, historiklista"
+ "whereis.app.history": "ångrahistorik, journal, historiklista",
+ "cls.scope.types": "Typer i markeringen",
+ "cls.err.scope_kind": "Det här systemet innehåller koder av den andra typen (element eller typer). Välj ett annat systemnamn.",
+ "warn.gone": "Elementet finns inte längre i modellen.",
+ "whereis.view.detail_level": "Detaljnivå",
+ "whereis.mgr.design_options": "Designalternativ",
+ "whereis.view.drafting_open": "Ritvy",
+ "whereis.view.elevation": "Fasadvy",
+ "whereis.view.filters": "Vyfilter",
+ "whereis.arch.solid_extrusion": "Solid form",
+ "whereis.arch.skylight": "Takfönster",
+ "whereis.arch.roof": "Valmat tak, Sadeltak, Pulpettak",
+ "whereis.help.whats_new": "Versionsnoteringar",
+ "whereis.app.tips": "Tips",
+ "whereis.app.messages": "Aviseringar, Meddelandelogg",
+ "cmd.app.messages": "Meddelanden"
 }

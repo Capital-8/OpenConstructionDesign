@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "构件已脱离其墙体",
+ "ai.check.room_no_door": "房间 {room} 没有门",
+ "ai.check.sheet_no_dims": "图纸 {sheet} 显示的平面图没有尺寸标注",
+ "ai.check.wall_free_end": "未与其他墙相连的墙端：{n}",
+ "ai.items.group.tip": {
+  "one": "在应用中包含或排除此组的 # 项",
+  "other": "在应用中包含或排除此组的全部 # 项"
+ },
+ "ai_after.clean": "应用后检查：无需处理的内容",
+ "ai_after.failed": "应用后的检查无法运行。请打开检查选项卡重新运行。",
+ "ai_after.found": {
+  "one": "应用后检查：# 项需要处理",
+  "other": "应用后检查：# 项需要处理"
+ },
+ "ai_after.group": "{what}：{n}",
+ "ai_after.group.clash": "冲突",
+ "ai_after.group.hosted": "脱离宿主",
+ "ai_after.group.room_door": "没有门的房间",
+ "ai_after.group.sheet_dims": "没有尺寸标注的图纸",
+ "ai_after.group.wall_end": "未连接的墙",
+ "ai_after.more": "检查选项卡中另有 {n} 项",
+ "ai_after.tip": "检查应用结果中的内容：冲突、墙端、房间门、依附构件和图纸尺寸。点击问题项即可跳转。",
+ "ai_meter.cache": "缓存 {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "项目上限剩余：{left}（共 {cap}）",
+ "ai_meter.over": "单步最多可能花费 {step}，项目上限剩余 {left}",
+ "ai_meter.step": "#{n} {model}：输入 {in} · 输出 {out} · 缓存 {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "输入 {in} · 输出 {out}"
+}

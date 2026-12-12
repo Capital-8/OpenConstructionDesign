@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Regola {1}: indice di utilizzazione {3}, al massimo {4} consentito",
  "ai.check.rule.zoning_height": "Regola {1}: l'edificio è alto {3} m dal suolo, al massimo {4} m consentiti",
  "ai.check.rule.zoning_setback": "Regola {1}: {3} m dal confine del lotto, ne servono almeno {4} m",
- "ai.check.din276_bad": "Parametro {0}: \"{1}\" non è un gruppo di costo DIN 276 (tre cifre, da 100 a 899) su {2} elementi"
+ "ai.check.din276_bad": "Parametro {0}: \"{1}\" non è un gruppo di costo DIN 276 (tre cifre, da 100 a 899) su {2} elementi",
+ "ai.check.off_level_above": "{0} a {1} m è al livello o sopra la sommità del suo livello {2} ({3} m)",
+ "ai.check.off_level_below": "{0} si trova {1} m sotto il suo livello {2}",
+ "ai.check.shaft_cuts_nothing": "Il vano da {0} non taglia alcuna soletta, controsoffitto o copertura",
+ "ai.check.stair_outside_shaft": "La scala corre {0} m fuori da {1}"
 }

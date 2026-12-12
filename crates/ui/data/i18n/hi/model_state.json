@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "मॉडल जाँचा जा रहा है",
+ "ms.again": "फिर से जाँचें",
+ "ms.ai": "AI मान सत्यापित नहीं",
+ "ms.at": "{time} पर जाँचा गया",
+ "ms.checks": "जाँच",
+ "ms.erp": "ERP में प्रकाशन रोकता है",
+ "ms.errors": {
+  "one": "# error",
+  "other": "# errors"
+ },
+ "ms.failed": "जाँच नहीं चल सकी।",
+ "ms.faults": "मॉडल की खामियाँ",
+ "ms.findings": {
+  "one": "# finding",
+  "other": "# findings"
+ },
+ "ms.never": "अभी जाँच नहीं हुई",
+ "ms.none": "कोई नहीं",
+ "ms.notes": {
+  "one": "# note",
+  "other": "# notes"
+ },
+ "ms.old": "{time} पर जाँचा गया। उसके बाद मॉडल बदल गया है।",
+ "ms.run": "मॉडल जाँचें",
+ "ms.run.tip": "मॉडल की अभी की स्थिति पर सभी जाँचें चलाएँ",
+ "ms.running": "जाँची जा रही है…",
+ "ms.show": "दिखाएँ",
+ "ms.show.never": "अभी दिखाने को कुछ नहीं: पहले मॉडल जाँचें",
+ "ms.show.none": "कुछ नहीं मिला",
+ "ms.show.old": "मॉडल बदल गया है: पहले फिर से जाँचें",
+ "ms.show.tip": "निष्कर्षों की सूची खोलें",
+ "ms.stop": "रद्द करें",
+ "ms.stop.tip": "जाँच रोकें; अंतिम परिणाम रहेगा",
+ "ms.title": "मॉडल की स्थिति",
+ "ms.values": {
+  "one": "# value",
+  "other": "# values"
+ },
+ "ms.warnings": {
+  "one": "# warning",
+  "other": "# warnings"
+ }
+}

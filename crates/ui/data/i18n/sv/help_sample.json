@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garagevolym",
  "help_sample.landscaping": "Markanläggning",
  "help_sample.fire_rating": "Brandmotstånd",
- "help_sample.other": "Övrigt"
+ "help_sample.other": "Övrigt",
+ "help_sample.sheet_elevations": "Fasader",
+ "help_sample.sheet_section": "Snitt",
+ "help_sample.sheet_schedules": "Scheman",
+ "help_sample.elev_north": "Nordfasad",
+ "help_sample.elev_south": "Sydfasad",
+ "help_sample.elev_east": "Östfasad",
+ "help_sample.elev_west": "Västfasad",
+ "help_sample.issue_1": "Putssprickor vid entrén",
+ "help_sample.issue_1_text": "Hårfin spricka i putsen bredvid entrédörren. Kontrollera överliggaren och täta sprickan före målning.",
+ "help_sample.issue_2": "Höjd för fönsterbänk i köket",
+ "help_sample.issue_2_text": "Fönsterbänken ligger på 0,9 m, samma höjd som den planerade bänkskivan. Höj fönsterbänken till 1,05 m eller flytta bänkskivan.",
+ "help_sample.issue_3": "Terrassens pelarfundament",
+ "help_sample.issue_3_text": "Terrassens pelare saknar ännu fundament i modellen. Dimensionera dem med konstruktören."
 }

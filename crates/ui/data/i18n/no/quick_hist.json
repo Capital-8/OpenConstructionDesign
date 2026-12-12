@@ -22,7 +22,7 @@
  "tip.menu.title": "Høyreklikk",
  "tip.menu.text": "Høyreklikk et element for en meny for kategorien: velg lignende, isoler, skjul, type, parametere, slett.",
  "tip.hud.title": "Egenskaper ved markøren",
- "tip.hud.text": "Viktige parametere for utvalget vises ved markøren. Skriv en verdi og trykk Enter – ingen egenskapspanel nødvendig.",
+ "tip.hud.text": "Viktige parametere for utvalget vises ved markøren. Skriv en verdi og trykk Enter - ingen egenskapspanel nødvendig.",
  "tip.multi.title": "Mange elementer samtidig",
  "tip.multi.text": "Når flere elementer er valgt, vises ulike verdier som “<varies>”; en ny verdi går til alle i ett angrepstrinn.",
  "tip.chain.title": "Sammenkoblede vegger",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "To latinske bokstaver skrevet i visningen",
  "quick.keys.need_mod": "Krever Ctrl eller Alt (eller en F-tast); vanlige bokstaver går til tobokstavtaster",
  "quick.keys.reserved": "{key} er reservert av systemet",
- "quick.keys.taken": "{key} tilhørte “{cmd}” – fjernet der",
+ "quick.keys.taken": "{key} tilhørte “{cmd}” - fjernet der",
  "quick.keys.conflicts": "Konflikter: {n}",
  "quick.keys.c_chord": "{key}: beholdt hos “{kept}”, fjernet fra “{dropped}”",
  "quick.keys.c_reserved": "{key} på “{cmd}” er reservert av systemet",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Masse: {what}",
  "hist.slab_edit": "Gulv endret",
  "hist.roof_edit": "Tak endret",
- "hist.reach": "Assistentmodus endret"
+ "hist.reach": "Assistentmodus endret",
+ "quick.hud.all": "Alle kommandoer for utvalget"
 }

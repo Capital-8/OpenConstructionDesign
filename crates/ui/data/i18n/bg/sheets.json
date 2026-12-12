@@ -14,7 +14,7 @@
  "sheets.print.done": "Листове: {n} · файлове: {files} → {dir}",
  "sheets.print.replaced": " · презаписани: {n}",
  "sheets.print.default_file": "Листове.pdf",
- "sheets.err.number_taken": "Номерът е зает от {number} — {name}",
+ "sheets.err.number_taken": "Номерът е зает от {number} - {name}",
  "sheets.err.paper": "Непознат размер на хартия {paper}",
  "sheets.err.standard": "Непознат стандарт за блок с надписи {standard}",
  "sheets.err.no_such": "{what} вече не съществува",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Позицията върху листа трябва да е крайно число",
  "sheets.err.crop": "Изрезката трябва да е непразен правоъгълник",
  "sheets.err.single_view": "Прозорецът трябва да показва точно един изглед",
- "cmd.view.plan_sheets": "Листове с планове за всички нива"
+ "cmd.view.plan_sheets": "Листове с планове за всички нива",
+ "sheets.new.empty_hint": "Новият лист е празен: изгледите поставяте сами. Или създайте всички листове наведнъж, с планове, разрези и изгледи."
 }

@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Hmota garáže",
  "help_sample.landscaping": "Terénní úpravy",
  "help_sample.fire_rating": "Požární odolnost",
- "help_sample.other": "Ostatní"
+ "help_sample.other": "Ostatní",
+ "help_sample.sheet_elevations": "Pohledy",
+ "help_sample.sheet_section": "Řez",
+ "help_sample.sheet_schedules": "Soupisy",
+ "help_sample.elev_north": "Pohled ze severu",
+ "help_sample.elev_south": "Pohled z jihu",
+ "help_sample.elev_east": "Pohled z východu",
+ "help_sample.elev_west": "Pohled ze západu",
+ "help_sample.issue_1": "Praskliny omítky u vchodu",
+ "help_sample.issue_1_text": "Vlasová prasklina v omítce vedle vchodových dveří. Zkontrolujte překlad a před malováním prasklinu zatěsněte.",
+ "help_sample.issue_2": "Výška parapetu kuchyňského okna",
+ "help_sample.issue_2_text": "Parapet je ve výšce 0,9 m, stejně jako plánovaná pracovní deska. Zvedněte parapet na 1,05 m nebo přesuňte pracovní desku.",
+ "help_sample.issue_3": "Základy sloupů terasy",
+ "help_sample.issue_3_text": "Sloupy terasy zatím nemají v modelu základy. Navrhněte je se statikem."
 }

@@ -205,5 +205,20 @@
  "whereis.ann.region": "arcering, gevulde regio, vulling, patroonvulling",
  "whereis.ann.detail_line": "lijn, polylijn, ontwerplijn, 2D-lijn",
  "whereis.ann.spot_elev": "peilmerk, hoogtemerk, puntpeil, hoogteaanduiding",
- "whereis.app.history": "ongedaan-makengeschiedenis, logboek, geschiedenislijst"
+ "whereis.app.history": "ongedaan-makengeschiedenis, logboek, geschiedenislijst",
+ "cls.scope.types": "Typen van de selectie",
+ "cls.err.scope_kind": "Dit systeem bevat codes van de andere soort (elementen of typen). Kies een andere systeemnaam.",
+ "warn.gone": "Dit element staat niet meer in het model.",
+ "whereis.view.detail_level": "Detailniveau",
+ "whereis.mgr.design_options": "Ontwerpopties",
+ "whereis.view.drafting_open": "Tekenaanzicht",
+ "whereis.view.elevation": "Opstandaanzicht",
+ "whereis.view.filters": "Weergavefilters",
+ "whereis.arch.solid_extrusion": "Massieve vorm",
+ "whereis.arch.skylight": "Dakraam",
+ "whereis.arch.roof": "Schilddak, Zadeldak, Lessenaarsdak",
+ "whereis.help.whats_new": "Versie-informatie",
+ "whereis.app.tips": "Tips",
+ "whereis.app.messages": "Meldingen, Berichtenlogboek",
+ "cmd.app.messages": "Berichten"
 }

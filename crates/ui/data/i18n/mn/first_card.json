@@ -5,5 +5,12 @@
  "first_card.card.step3": "XLSX-д засаад, урьдчилсан харааг шалгаж, Хэрэглэх",
  "first_card.card.spreadsheet": "XLSX-д засах",
  "first_card.card.skip": "Алгасах",
- "first_card.card.done": "Дууслаа: загвар ба ажлын ном таарч байна"
+ "first_card.card.done": "Дууслаа: загвар ба ажлын ном таарч байна",
+ "first_card.card.pdf": "Зургийн хуудас PDF-ээр",
+ "first_card.card.pdf_hint": "1-р хуудас, нэгдүгээр давхрын төлөвлөгөөг PDF файлаар хадгална",
+ "first_card.card.estimate": "Тооцоо XLSX-ээр",
+ "first_card.card.estimate_hint": "Давхар бүрийн тоо хэмжээтэй, давхар тутмын зардлын тооцоог XLSX ажлын номоор хадгална",
+ "first_card.card.estimate_file": "Тооцоо",
+ "first_card.card.saved": "{file} хадгалагдсан",
+ "first_card.card.failed": "Хадгалж чадсангүй: {e}"
 }

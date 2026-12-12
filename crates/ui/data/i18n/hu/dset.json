@@ -10,7 +10,7 @@
  "dset.title.plan": "{level} alaprajz",
  "dset.title.plan_typical": "Tipikus emeleti alaprajz ({levels})",
  "dset.title.section": "{name} metszet",
- "dset.title.elevation_axes": "Homlokzat {a}–{b}",
+ "dset.title.elevation_axes": "Homlokzat {a}-{b}",
  "dset.title.elevation_north": "Északi homlokzat",
  "dset.title.elevation_south": "Déli homlokzat",
  "dset.title.elevation_east": "Keleti homlokzat",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Lezárt beton",
  "dset.finish.tile_frost": "Fagyálló burkolólap",
  "dset.finish.plaster": "Vakolat",
- "dset.finish.laminate": "Laminált padló"
+ "dset.finish.laminate": "Laminált padló",
+ "dset.warn.country_scale": "Néhány nézet durvábban van rajzolva, mint {scale}, a projektország által általában elfogadott legdurvább lépték: válasszon nagyobb papírt, ossza fel az épületet",
+ "dset.area.decimal": "."
 }

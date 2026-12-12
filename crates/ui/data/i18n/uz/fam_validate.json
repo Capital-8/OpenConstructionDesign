@@ -22,5 +22,15 @@
  "fam.val.budget": "Ta'rif hajm chegarasidan oshgan",
  "fam.val.budget.hint": "Uni kichikroq oilalarga bo'ling yoki sonlarni kamaytiring.",
  "fam.val.eval_timeout": "Tekshiruv juda uzoq davom etdi",
- "fam.val.eval_timeout.hint": "Ta'rifni soddalashtiring."
+ "fam.val.eval_timeout.hint": "Ta'rifni soddalashtiring.",
+ "fam.val.missing_meta": "Oilada standart ma'lumotlar yetishmaydi",
+ "fam.val.missing_meta.hint": "Versiya, uid, kind, Description, Manufacturer, CostUnit va tasnif kodini qo'shing.",
+ "fam.val.no_symbol": "Oilada reja belgisi yo'q",
+ "fam.val.no_symbol.hint": "Belgi qo'shing: rejada qattiq tana emas, belgi ko'rsatiladi.",
+ "fam.val.mep_no_connector": "Muhandislik oilasida ulanish nuqtasi yo'q",
+ "fam.val.mep_no_connector.hint": "Oila quvur, havo kanali yoki kabel tarmog'iga ulanishi uchun ulanish nuqtasi qo'shing.",
+ "fam.val.literal_material": "Tanada qat'iy material bor",
+ "fam.val.literal_material.hint": "Tanaga material parametri bering, shunda pardozni o'zgartirish mumkin bo'ladi.",
+ "fam.val.small_body_coarse": "Kichik tana qo'pol darajada ko'rsatiladi",
+ "fam.val.small_body_coarse.hint": "Kichik tanalarni faqat nozikroq detal darajalarida ko'rsating."
 }

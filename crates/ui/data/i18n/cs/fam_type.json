@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tento typ není typem dveří nebo okna pro tento otvor",
+ "fam_type.pick": "Typ",
+ "fam_type.pick_tip": "Typ dveří nebo okna z načtených rodin: další umístěný otvor jej převezme",
+ "fam_type.props_tip": "Typ vybraného otvoru: jeho velikost a výřez stěny se řídí typem"
+}

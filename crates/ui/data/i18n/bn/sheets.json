@@ -14,7 +14,7 @@
  "sheets.print.done": "শিট: {n} · ফাইল: {files} → {dir}",
  "sheets.print.replaced": " · ওভাররাইট হয়েছে: {n}",
  "sheets.print.default_file": "শিট.pdf",
- "sheets.err.number_taken": "নম্বরটি ব্যবহৃত হচ্ছে: {number} — {name}",
+ "sheets.err.number_taken": "নম্বরটি ব্যবহৃত হচ্ছে: {number} - {name}",
  "sheets.err.paper": "অজানা কাগজের আকার {paper}",
  "sheets.err.standard": "অজানা টাইটেল ব্লক মান {standard}",
  "sheets.err.no_such": "{what} আর নেই",
@@ -29,5 +29,6 @@
  "sheets.err.position": "শিটে অবস্থান একটি সসীম সংখ্যা হতে হবে",
  "sheets.err.crop": "ক্রপ একটি খালি নয় এমন বাক্স হতে হবে",
  "sheets.err.single_view": "ভিউপোর্টে ঠিক একটি ভিউ দেখাতে হবে",
- "cmd.view.plan_sheets": "সব লেভেলের প্ল্যান শিট"
+ "cmd.view.plan_sheets": "সব লেভেলের প্ল্যান শিট",
+ "sheets.new.empty_hint": "নতুন শিট ফাঁকা: ভিউ আপনি নিজে বসান। বা সব শিট একসাথে বানান, প্ল্যান, সেকশন ও ভিউসহ।"
 }

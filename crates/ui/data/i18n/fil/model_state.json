@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Sinusuri ang model",
+ "ms.again": "Suriin ulit",
+ "ms.ai": "Hindi pa nababe-verify ang mga AI value",
+ "ms.at": "Nasuri {time}",
+ "ms.checks": "Pagsusuri",
+ "ms.erp": "Humaharang sa pag-publish sa ERP",
+ "ms.errors": {
+  "one": "# error",
+  "other": "# error"
+ },
+ "ms.failed": "Hindi natakbo ang mga pagsusuri.",
+ "ms.faults": "Mga sira ng model",
+ "ms.findings": {
+  "one": "# nakita",
+  "other": "# nakita"
+ },
+ "ms.never": "Hindi pa nasusuri",
+ "ms.none": "Wala",
+ "ms.notes": {
+  "one": "# tala",
+  "other": "# tala"
+ },
+ "ms.old": "Nasuri {time}. Nagbago na ang model mula noon.",
+ "ms.run": "Suriin ang model",
+ "ms.run.tip": "Patakbuhin ang lahat ng pagsusuri sa model sa kasalukuyang estado nito",
+ "ms.running": "Sinusuri…",
+ "ms.show": "Ipakita",
+ "ms.show.never": "Wala pang maipapakita: suriin muna ang model",
+ "ms.show.none": "Walang nakita",
+ "ms.show.old": "Nagbago ang model: suriin ulit muna",
+ "ms.show.tip": "Buksan ang listahan ng mga nakita",
+ "ms.stop": "Kanselahin",
+ "ms.stop.tip": "Itigil ang mga pagsusuri; mananatili ang huling resulta",
+ "ms.title": "Estado ng model",
+ "ms.values": {
+  "one": "# value",
+  "other": "# value"
+ },
+ "ms.warnings": {
+  "one": "# babala",
+  "other": "# babala"
+ }
+}

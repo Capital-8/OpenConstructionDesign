@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Batas",
+ "ai.cost_limit.change_tip": "Ubah batas biaya asisten AI di proyek ini. 0 mematikannya.",
+ "ai.cost_limit.field": "Batas per proyek",
+ "ai.cost_limit.field_hint": "0 berarti tanpa batas.",
+ "ai.cost_limit.field_tip": "Jumlah maksimum yang boleh dibelanjakan asisten AI di proyek ini, dalam mata uang koneksi Anda.",
+ "ai.cost_limit.meter": "Pengeluaran asisten AI di proyek ini: {spent} dari {cap}",
+ "ai.cost_limit.meter_off": "Pengeluaran asisten AI di proyek ini: {spent}, tanpa batas",
+ "ai.cost_limit.meter_tip": "Biaya asisten AI di proyek ini menurut harga koneksi Anda, dibandingkan dengan batas per proyek. Giliran yang melewati batas tidak dikirim.",
+ "ai.cost_limit.open": "Buka batas",
+ "ai.cost_limit.open_tip": "Buka pengaturan AI untuk memilih batas lain atau mematikannya.",
+ "ai.cost_limit.raise": "Naikkan ke {to} dan lanjutkan",
+ "ai.cost_limit.raise_busy": "Tunggu permintaan yang sedang berjalan selesai dulu.",
+ "ai.cost_limit.raise_tip": "Atur batas proyek menjadi {to} dan kirim pesan Anda sekarang.",
+ "ai.cost_limit.set": "Atur",
+ "ai.cost_limit.set_empty": "Ketik angka dulu. 0 berarti tanpa batas.",
+ "ai.cost_limit.set_tip": "Simpan batas ini untuk proyek.",
+ "ai.cost_limit.settings_hint": "Proyek dimulai dengan batas {n}; 0 mematikannya. Giliran yang melewati batas tidak dikirim.",
+ "ai.cost_limit.stop": "Proyek ini telah menghabiskan {spent} dari batasnya {cap}. Tidak ada yang dikirim ke penyedia.",
+ "ai.cost_limit.stop_est": "Proyek ini telah menghabiskan {spent} dari batasnya {cap}, dan giliran seperti Anda sekitar {est}. Tidak ada yang dikirim ke penyedia.",
+ "ai.cost_limit.stop_title": "Tidak dikirim: batas AI proyek sudah tercapai"
+}

@@ -205,5 +205,20 @@
  "whereis.ann.region": "skraffering, udfyldt område, udfyldning, mønsterudfyldning",
  "whereis.ann.detail_line": "linje, polylinje, tegnelinje, 2D-linje",
  "whereis.ann.spot_elev": "kotemærke, højdemærke, punktkote, kotemærke",
- "whereis.app.history": "fortrydelseshistorik, journal, historikliste"
+ "whereis.app.history": "fortrydelseshistorik, journal, historikliste",
+ "cls.scope.types": "Typer i markeringen",
+ "cls.err.scope_kind": "Dette system indeholder koder af den anden slags (elementer eller typer). Vælg et andet systemnavn.",
+ "warn.gone": "Dette element findes ikke længere i modellen.",
+ "whereis.view.detail_level": "Detaljeniveau",
+ "whereis.mgr.design_options": "Designvarianter",
+ "whereis.view.drafting_open": "Tegningsvisning",
+ "whereis.view.elevation": "Facadevisning",
+ "whereis.view.filters": "Visningsfiltre",
+ "whereis.arch.solid_extrusion": "Massiv form",
+ "whereis.arch.skylight": "Tagvindue",
+ "whereis.arch.roof": "Valmtag, Sadeltag, Pulttag",
+ "whereis.help.whats_new": "Udgivelsesnoter",
+ "whereis.app.tips": "Tips",
+ "whereis.app.messages": "Notifikationer, Meddelelseslog",
+ "cmd.app.messages": "Meddelelser"
 }

@@ -22,7 +22,7 @@
  "tip.menu.title": "Nhấp chuột phải",
  "tip.menu.text": "Nhấp chuột phải vào phần tử để mở menu theo danh mục: chọn tương tự, cô lập, ẩn, loại, tham số, xóa.",
  "tip.hud.title": "Thuộc tính tại con trỏ",
- "tip.hud.text": "Các tham số chính của vùng chọn hiện cạnh con trỏ. Nhập giá trị rồi nhấn Enter — không cần bảng thuộc tính.",
+ "tip.hud.text": "Các tham số chính của vùng chọn hiện cạnh con trỏ. Nhập giá trị rồi nhấn Enter - không cần bảng thuộc tính.",
  "tip.multi.title": "Nhiều phần tử cùng lúc",
  "tip.multi.text": "Khi chọn nhiều phần tử, các giá trị khác nhau hiện là “<khác nhau>”; giá trị mới được áp dụng cho tất cả trong một bước hoàn tác.",
  "tip.chain.title": "Tường liên kết",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Hai chữ cái Latin gõ trong góc nhìn",
  "quick.keys.need_mod": "Cần Ctrl hoặc Alt (hoặc phím F); chữ cái thường dùng cho phím hai ký tự",
  "quick.keys.reserved": "{key} do hệ thống sử dụng",
- "quick.keys.taken": "{key} thuộc “{cmd}” — đã gỡ khỏi đó",
+ "quick.keys.taken": "{key} thuộc “{cmd}” - đã gỡ khỏi đó",
  "quick.keys.conflicts": "Xung đột: {n}",
  "quick.keys.c_chord": "{key}: được giữ bởi “{kept}”, đã bỏ khỏi “{dropped}”",
  "quick.keys.c_reserved": "{key} của “{cmd}” do hệ thống sử dụng",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Khối: {what}",
  "hist.slab_edit": "Đã đổi sàn",
  "hist.roof_edit": "Đã đổi mái",
- "hist.reach": "Đã đổi chế độ trợ lý"
+ "hist.reach": "Đã đổi chế độ trợ lý",
+ "quick.hud.all": "Mọi lệnh cho vùng chọn"
 }

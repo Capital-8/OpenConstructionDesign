@@ -51,7 +51,7 @@
  "props.tip_text": "Enter लागू करता है",
  "props.hint.opening": "दीवार के साथ खींचें · Delete से हटाएँ",
  "props.hint.wall": "Enter लागू करता है · Ctrl+Z पूर्ववत् करता है · Delete से हटाएँ",
- "props.hint.body": "स्थानांतरित, घुमाएँ, मिरर, कॉपी — Modify टैब पर · Delete से हटाएँ",
+ "props.hint.body": "स्थानांतरित, घुमाएँ, मिरर, कॉपी - Modify टैब पर · Delete से हटाएँ",
  "props.type_block": "प्रकार के पैरामीटर",
  "props.edit_type": "प्रकार संपादित करें…",
  "props.edit_type_tip": "प्रकार के पैरामीटर हर इंस्टेंस को बदलते हैं",
@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "प्रकार"
+ "props.type_head": "प्रकार",
+ "recover.killed": "प्रोग्राम सामान्य रूप से समाप्त नहीं हुआ और कोई क्रैश नोट नहीं लिखा: शायद बाहर से बंद किया गया।",
+ "wall_ext.label": "दीवार की ओर",
+ "wall_ext.exterior": "बाहरी",
+ "wall_ext.interior": "आंतरिक",
+ "wall_ext.auto": "स्वचालित",
+ "wall_ext.auto_is": "स्वचालित ({side})"
 }

@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Fikrlash chuqurligi",
+ "ai_effort.depth.auto": "Avtomatik",
+ "ai_effort.depth.high": "Yuqori",
+ "ai_effort.depth.low": "Past",
+ "ai_effort.depth.medium": "O'rta",
+ "ai_effort.depth_tip": "Model javob berishdan oldin qancha fikrlashi. Chuqurroq fikrlash sekinroq va qimmatroq. Xizmat buni qo'llamasa, sozlama ta'sir qilmaydi."
+}

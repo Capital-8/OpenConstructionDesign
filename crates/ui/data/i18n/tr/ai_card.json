@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Yapay zeka asistanını daralt",
+ "ai.card.error": "Bir şey başarısız oldu: ne olduğunu görmek için yapay zeka asistanını açın",
+ "ai.card.expand": "Yapay zeka asistanını aç",
+ "ai.card.jump": "En yeniye atla",
+ "ai.card.jump_new": {
+  "one": "# yeni",
+  "other": "# yeni"
+ },
+ "ai.card.leave": "Bu, çalışan yanıtı durdurur ve bekleyen taslağı siler. Konuşmanın kendisi korunur.",
+ "ai.card.leave_no": "Burada kal",
+ "ai.card.leave_yes": "Devam et",
+ "ai.card.left": "Sola taşı",
+ "ai.card.menu": "Kartın konumu",
+ "ai.card.new": "Yeni konuşma",
+ "ai.card.pill": "Adım {k} / {n} · {name}",
+ "ai.card.pill_wait": "Model bekleniyor",
+ "ai.card.pin": "Yan tarafa sabitle",
+ "ai.card.previous": "Önceki konuşma",
+ "ai.card.reset": "Konumu ve boyutu sıfırla",
+ "ai.card.right": "Sağa taşı",
+ "ai.card.tag": "Bu öğeyi görünüme getir",
+ "ai.card.tag_many": "Gizli öğeler: {n}. Listeyi aç",
+ "ai.card.tag_row": "Öğe {n}",
+ "ai.card.unpin": "Sabitlemeyi kaldır ve çizimin üzerinde süzül",
+ "ai.card.unread": {
+  "one": "# yeni ileti",
+  "other": "# yeni ileti"
+ }
+}

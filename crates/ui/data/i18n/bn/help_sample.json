@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "গ্যারেজের ভরাট",
  "help_sample.landscaping": "ল্যান্ডস্কেপিং",
  "help_sample.fire_rating": "অগ্নি প্রতিরোধ",
- "help_sample.other": "অন্যান্য"
+ "help_sample.other": "অন্যান্য",
+ "help_sample.sheet_elevations": "উচ্চতা",
+ "help_sample.sheet_section": "সেকশন",
+ "help_sample.sheet_schedules": "সূচি",
+ "help_sample.elev_north": "উত্তর উচ্চতা",
+ "help_sample.elev_south": "দক্ষিণ উচ্চতা",
+ "help_sample.elev_east": "পূর্ব উচ্চতা",
+ "help_sample.elev_west": "পশ্চিম উচ্চতা",
+ "help_sample.issue_1": "প্রবেশপথের কাছে রেন্ডারে ফাটল",
+ "help_sample.issue_1_text": "প্রবেশ দরজার পাশে রেন্ডারে সূক্ষ্ম ফাটল। রং করার আগে লিন্টেল দেখুন এবং ফাটল বন্ধ করুন।",
+ "help_sample.issue_2": "রান্নাঘরের জানালার সিলের উচ্চতা",
+ "help_sample.issue_2_text": "সিলটি 0.9 m উচ্চতায়, পরিকল্পিত ওয়ার্কটপের সমান। সিল 1.05 m-এ তুলুন বা ওয়ার্কটপ সরান।",
+ "help_sample.issue_3": "টেরেসের কলামের ফুটিং",
+ "help_sample.issue_3_text": "মডেলে টেরেসের কলামের এখনো কোনো ফুটিং নেই। কাঠামোগত প্রকৌশলীর সাথে মাপ ঠিক করুন।"
 }

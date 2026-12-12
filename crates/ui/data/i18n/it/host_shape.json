@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "sommità dei muri staccate",
  "host_shape.status.straight_wall": "è richiesto un muro rettilineo",
  "host_shape.status.roof_extruded": "tetto per estrusione creato",
- "warn.kind.cut": "Taglio o collegamento non creato"
+ "warn.kind.cut": "Taglio o collegamento non creato",
+ "host_shape.status.dormer_needs_roof": "un abbaino richiede una copertura su questo livello: disegna prima una copertura"
 }

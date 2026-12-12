@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Aturan {1}: koefisien lantai bangunan {3}, maksimal {4} diizinkan",
  "ai.check.rule.zoning_height": "Aturan {1}: bangunan setinggi {3} m di atas tanah, maksimal {4} m diizinkan",
  "ai.check.rule.zoning_setback": "Aturan {1}: {3} m dari batas kaveling, minimal {4} m diperlukan",
- "ai.check.din276_bad": "Parameter {0}: \"{1}\" bukan kelompok biaya DIN 276 (tiga digit, 100 hingga 899) pada {2} elemen"
+ "ai.check.din276_bad": "Parameter {0}: \"{1}\" bukan kelompok biaya DIN 276 (tiga digit, 100 hingga 899) pada {2} elemen",
+ "ai.check.off_level_above": "{0} pada {1} m berada di atau di atas puncak lantainya {2} ({3} m)",
+ "ai.check.off_level_below": "{0} berada {1} m di bawah lantainya {2}",
+ "ai.check.shaft_cuts_nothing": "Poros dari {0} tidak memotong pelat, plafon, atau atap",
+ "ai.check.stair_outside_shaft": "Tangga berjalan {0} m di luar {1}"
 }

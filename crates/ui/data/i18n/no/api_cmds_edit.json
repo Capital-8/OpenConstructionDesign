@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Opprett, plasser, oppløs, endre eller slett elementgrupper",
  "api.cmd.edit_boundary_links": "La konturkanter på dekke, tak, himling eller sjakt følge vegger, eller frigjør dem",
  "api.cmd.tag_elements": "Merk elementer eller nummerer dør-, vindus- og rommerker i rekkefølge",
- "api.cmd.replace_text": "Finn og erstatt tekst i modellen"
+ "api.cmd.replace_text": "Finn og erstatt tekst i modellen",
+ "api.cmd.trim_lines": "Trim to linjer til hjørnet deres",
+ "api.cmd.extend_line": "Forleng en linje til en grense",
+ "api.cmd.align_line": "Juster en linje mot en annen linje",
+ "api.cmd.set_value_source": "Registrer hvor en verdi kommer fra",
+ "api.cmd.distribute_openings": "Fordel dører eller vinduer langs veggen deres",
+ "api.cmd.author_scene": "Bygg en beskrevet scene med nivåer, rom, åpninger, gulv, tak og konstruksjon i ett steg",
+ "api.cmd.create_room": "Lag et rom med vegger, gulv, dører og vinduer i ett steg",
+ "api.cmd.annotate_plans": "Mål og merk plantegninger",
+ "api.cmd.make_family": "Lag en komponentfamilie fra målet; målet blir én forekomst",
+ "api.cmd.elem_describe": "List alle parametere for ett element med type, enhet og verdi",
+ "api.cmd.elem_set": "Sett én parameter på ett element",
+ "api.cmd.edit_type": "Rediger en type: kopi, navn, lag, omslag, parametere eller MEP-dimensjoner",
+ "api.cmd.elem_set_type": "Gi ett element en annen type eller en kopi av typen sin",
+ "api.cmd.mate_connectors": "Koble to komponenter i tilkoblingspunktene deres, og flytt den andre",
+ "api.cmd.suggest_connections": "Typede forbindelser for elementer av alle materialer, med familie og begrunnelse",
+ "api.cmd.check_connections": "Avstand-, kant- og kollisjonsfunn for forbindelser, med løsningsforslag",
+ "api.cmd.add_revision_cloud": "Revisjonssky"
 }

@@ -205,5 +205,20 @@
  "whereis.ann.region": "штриховка, дүүргэсэн талбай, дүүргэлт, хээтэй дүүргэлт",
  "whereis.ann.detail_line": "шугам, полилини, ноорог шугам, 2d шугам",
  "whereis.ann.spot_elev": "түвшний тэмдэг, өндрийн тэмдэг, цэгийн түвшин, өндрийн тэмдэг",
- "whereis.app.history": "буцаах түүх, журнал, түүхийн жагсаалт"
+ "whereis.app.history": "буцаах түүх, журнал, түүхийн жагсаалт",
+ "cls.scope.types": "Сонголтын төрлүүд",
+ "cls.err.scope_kind": "Энэ систем өөр төрлийн кодуудтай (элемент эсвэл төрөл). Өөр системийн нэр сонгоно уу.",
+ "warn.gone": "Энэ элемент загвараас аль хэдийн устсан.",
+ "whereis.view.detail_level": "Дэлгэрэнгүйн түвшин",
+ "whereis.mgr.design_options": "Дизайны сонголтууд",
+ "whereis.view.drafting_open": "Зургийн харагдац",
+ "whereis.view.elevation": "Фасадын харагдац",
+ "whereis.view.filters": "Харагдацын шүүлтүүр",
+ "whereis.arch.solid_extrusion": "Эзлэхүүнтэй хэлбэр",
+ "whereis.arch.skylight": "Дээврийн цонх",
+ "whereis.arch.roof": "Хонхор дээвэр, Хазгай дээвэр, Нэг налуу дээвэр",
+ "whereis.help.whats_new": "Хувилбарын тэмдэглэл",
+ "whereis.app.tips": "Зөвлөмжүүд",
+ "whereis.app.messages": "Мэдэгдэл, Мессежийн бүртгэл",
+ "cmd.app.messages": "Мессежүүд"
 }

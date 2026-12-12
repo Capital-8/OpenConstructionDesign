@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Maakt een rapport van de gevonden botsingen. Voer eerst de botsingszoekactie uit.",
  "cmd.mod.demolish.desc": "Markeert de geselecteerde elementen als gesloopt in de huidige fase. Selecteer eerst elementen.",
  "cmd.mgr.project_params.desc": "Opent projectparameters: parameters voor categorieën toevoegen en bewerken.",
- "cmd.view.plan_sheets.desc": "Een plattegrondblad voor elke bouwlaag met elementen, in één stap: de tekeningenset met alleen plattegronden"
+ "cmd.view.plan_sheets.desc": "Een plattegrondblad voor elke bouwlaag met elementen, in één stap: de tekeningenset met alleen plattegronden",
+ "cmd.app.messages.desc": "Opent de lijst met berichten van deze sessie: fouten, waarschuwingen en resultaten, nieuwste eerst"
 }

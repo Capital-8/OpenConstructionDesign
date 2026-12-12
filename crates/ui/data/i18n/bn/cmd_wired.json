@@ -205,5 +205,20 @@
  "whereis.ann.region": "hatch, filled region, ফিল, প্যাটার্ন ফিল",
  "whereis.ann.detail_line": "line, polyline, ড্রাফট লাইন, 2d line",
  "whereis.ann.spot_elev": "লেভেল মার্ক, উচ্চতার মার্ক, স্পট লেভেল, এলিভেশন মার্ক",
- "whereis.app.history": "undo history, জার্নাল, ইতিহাসের তালিকা"
+ "whereis.app.history": "undo history, জার্নাল, ইতিহাসের তালিকা",
+ "cls.scope.types": "নির্বাচনের ধরন",
+ "cls.err.scope_kind": "এই সিস্টেমে অন্য ধরনের কোড আছে (উপাদান বা টাইপ)। অন্য একটি সিস্টেমের নাম বেছে নিন।",
+ "warn.gone": "এই উপাদানটি আর মডেলে নেই।",
+ "whereis.view.detail_level": "বিস্তারিত স্তর",
+ "whereis.mgr.design_options": "ডিজাইন অপশন",
+ "whereis.view.drafting_open": "ড্রাফটিং ভিউ",
+ "whereis.view.elevation": "এলিভেশন ভিউ",
+ "whereis.view.filters": "ভিউ ফিল্টার",
+ "whereis.arch.solid_extrusion": "সলিড ফর্ম",
+ "whereis.arch.skylight": "ছাদের জানালা",
+ "whereis.arch.roof": "হিপ ছাদ, গেবল ছাদ, শেড ছাদ",
+ "whereis.help.whats_new": "রিলিজ নোট",
+ "whereis.app.tips": "টিপস",
+ "whereis.app.messages": "বিজ্ঞপ্তি, বার্তা লগ",
+ "cmd.app.messages": "বার্তা"
 }

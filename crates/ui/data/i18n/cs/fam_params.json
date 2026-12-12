@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Těleso",
+ "fam_params.condition": "Podmínka",
+ "fam_params.copy": "Kopírovat tabulku",
+ "fam_params.dim": "Kóta na parametr",
+ "fam_params.from": "Od roviny",
+ "fam_params.instance": "Parametr instance",
+ "fam_params.make": "Vytvořit parametr",
+ "fam_params.name": "Parametr",
+ "fam_params.paste": "Použít vloženou tabulku",
+ "fam_params.paste_hint": "Vložte buňky z tabulky: první řádek názvy parametrů, první sloupec názvy typů",
+ "fam_params.show_if": "Zobrazit, pokud",
+ "fam_params.tip_condition": "Těleso se zobrazuje, dokud platí podmínka, např. Šířka > 1200 mm; prázdné ho zobrazuje vždy",
+ "fam_params.tip_instance": "Parametr instance: jen tato instance. Pro vzorec začněte znakem =",
+ "fam_params.tip_name": "Název nového délkového parametru; začíná na změřené vzdálenosti, takže se nic nepohne",
+ "fam_params.tip_type": "Typový parametr: všechny instance tohoto typu jej sledují. Pro vzorec začněte znakem =, např. = Šířka / 2 - 50 mm",
+ "fam_params.title": "Parametry rodiny",
+ "fam_params.to": "K rovině",
+ "fam_params.type": "Typ",
+ "fam_params.types": "Typy"
+}

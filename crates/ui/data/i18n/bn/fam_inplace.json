@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "পরিবার সম্পাদনা বাতিল করুন",
+ "cmd.mod.family_edit": "স্থানেই পরিবার সম্পাদনা করুন",
+ "cmd.mod.family_finish": "পরিবার সম্পাদনা শেষ করুন",
+ "fam_inplace.advanced": "উন্নত এডিটর",
+ "fam_inplace.already": "একটি পরিবার আগে থেকেই সম্পাদনা হচ্ছে: আগে শেষ বা বাতিল করুন",
+ "fam_inplace.bar_title": "স্থানেই পরিবার সম্পাদনা হচ্ছে",
+ "fam_inplace.cancelled": "পরিবার সম্পাদনা বাতিল হয়েছে",
+ "fam_inplace.edit_hint": "যেকোনো টুল দিয়ে অংশগুলো সম্পাদনা করুন, তারপর শেষ করুন: প্রতিটি ইনস্ট্যান্স আপডেট হবে",
+ "fam_inplace.not_editing": "কোনো পরিবার সম্পাদনা হচ্ছে না",
+ "fam_inplace.one_instance": "একটি পরিবারের ইনস্ট্যান্স বেছে নিন",
+ "fam_inplace.updated": "প্রতিটি ইনস্ট্যান্সে পরিবার আপডেট হয়েছে"
+}

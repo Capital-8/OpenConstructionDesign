@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "上限",
+ "ai.cost_limit.change_tip": "更改本项目中 AI 助手的金额上限。设为 0 即关闭。",
+ "ai.cost_limit.field": "每个项目的上限",
+ "ai.cost_limit.field_hint": "0 表示无上限。",
+ "ai.cost_limit.field_tip": "本项目中 AI 助手最多可花费的金额，以您连接所用的货币计。",
+ "ai.cost_limit.meter": "本项目中 AI 助手的花费：{spent}（上限 {cap}）",
+ "ai.cost_limit.meter_off": "本项目中 AI 助手的花费：{spent}，无上限",
+ "ai.cost_limit.meter_tip": "按您连接的价格计算，本项目中 AI 助手的累计花费，并与每个项目的上限对比。会超出上限的回合不会发送。",
+ "ai.cost_limit.open": "打开上限设置",
+ "ai.cost_limit.open_tip": "打开 AI 设置以选择其他上限或将其关闭。",
+ "ai.cost_limit.raise": "提高到 {to} 并继续",
+ "ai.cost_limit.raise_busy": "请先等待正在进行的请求完成。",
+ "ai.cost_limit.raise_tip": "将本项目的上限设为 {to} 并立即发送您的消息。",
+ "ai.cost_limit.set": "设置",
+ "ai.cost_limit.set_empty": "请先输入数字。0 表示无上限。",
+ "ai.cost_limit.set_tip": "为本项目保存此上限。",
+ "ai.cost_limit.settings_hint": "项目默认上限为 {n}；0 表示关闭。会超出上限的回合不会发送。",
+ "ai.cost_limit.stop": "本项目已花费 {spent}，上限为 {cap}。未向服务商发送任何内容。",
+ "ai.cost_limit.stop_est": "本项目已花费 {spent}，上限为 {cap}，而类似您这次的回合约花费 {est}。未向服务商发送任何内容。",
+ "ai.cost_limit.stop_title": "未发送：已达到本项目的 AI 上限"
+}

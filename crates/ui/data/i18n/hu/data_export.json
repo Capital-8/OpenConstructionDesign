@@ -54,5 +54,7 @@
  "data_export.info.scale": "Térképi méretarány",
  "data_export.info.crs_code": "KRR-kód",
  "data_export.info.crs_name": "KRR-név",
- "data_export.info.crs_vertical": "Magassági dátum"
+ "data_export.info.crs_vertical": "Magassági dátum",
+ "data_export.web.saved": "Letöltve: {file}",
+ "data_export.web.desktop": "A böngészőben még nem érhető el: használja az asztali programot"
 }

@@ -54,5 +54,7 @@
  "data_export.info.scale": "Harita ölçeği",
  "data_export.info.crs_code": "KRS kodu",
  "data_export.info.crs_name": "KRS adı",
- "data_export.info.crs_vertical": "Düşey datum"
+ "data_export.info.crs_vertical": "Düşey datum",
+ "data_export.web.saved": "İndirildi: {file}",
+ "data_export.web.desktop": "Tarayıcıda henüz kullanılamıyor: masaüstü programını kullanın"
 }

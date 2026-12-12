@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Il componente è staccato dal suo muro",
+ "ai.check.room_no_door": "La stanza {room} non ha una porta",
+ "ai.check.sheet_no_dims": "La tavola {sheet} mostra una pianta senza quote",
+ "ai.check.wall_free_end": "Estremità di muri non unite ad alcun altro muro: {n}",
+ "ai.items.group.tip": {
+  "one": "Includi o escludi questo elemento del gruppo in Applica",
+  "other": "Includi o escludi tutti gli # elementi del gruppo in Applica"
+ },
+ "ai_after.clean": "Verifica dopo Applica: nulla da controllare",
+ "ai_after.failed": "La verifica dopo Applica non è stata eseguita. Apri la scheda Controlli per rieseguirla.",
+ "ai_after.found": {
+  "one": "Verifica dopo Applica: # elemento da controllare",
+  "other": "Verifica dopo Applica: # elementi da controllare"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Conflitti",
+ "ai_after.group.hosted": "Fuori dal proprio ospite",
+ "ai_after.group.room_door": "Stanze senza porta",
+ "ai_after.group.sheet_dims": "Tavole senza quote",
+ "ai_after.group.wall_end": "Muri non collegati",
+ "ai_after.more": "altri {n} nella scheda Controlli",
+ "ai_after.tip": "Verificato su ciò che ha scritto questo Applica: conflitti, estremità dei muri, porte delle stanze, elementi ospitati e quote delle tavole. Clicca su un risultato per andarci.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "disponibile rispetto al limite del progetto: {left} di {cap}",
+ "ai_meter.over": "un passo può costare fino a {step}, il limite del progetto lascia {left}",
+ "ai_meter.step": "#{n} {model}: entrata {in} · uscita {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "entrata {in} · uscita {out}"
+}

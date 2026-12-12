@@ -14,7 +14,7 @@
  "sheets.print.done": "Lembar: {n} · file: {files} → {dir}",
  "sheets.print.replaced": " · ditimpa: {n}",
  "sheets.print.default_file": "Lembar.pdf",
- "sheets.err.number_taken": "Nomor dipakai oleh {number} — {name}",
+ "sheets.err.number_taken": "Nomor dipakai oleh {number} - {name}",
  "sheets.err.paper": "Ukuran kertas {paper} tidak dikenal",
  "sheets.err.standard": "Standar blok judul {standard} tidak dikenal",
  "sheets.err.no_such": "{what} sudah tidak ada",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Posisi di lembar harus berupa angka yang valid",
  "sheets.err.crop": "Crop harus berupa kotak yang tidak kosong",
  "sheets.err.single_view": "Viewport harus menampilkan tepat satu tampilan",
- "cmd.view.plan_sheets": "Lembar denah semua lantai"
+ "cmd.view.plan_sheets": "Lembar denah semua lantai",
+ "sheets.new.empty_hint": "Lembar baru kosong: Anda menempatkan tampilannya sendiri. Atau buat semua lembar sekaligus, dengan denah, potongan, dan tampilan."
 }

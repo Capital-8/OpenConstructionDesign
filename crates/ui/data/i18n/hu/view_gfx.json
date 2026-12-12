@@ -1,11 +1,11 @@
 {
  "view_gfx.error": "Nem történt meg: {msg}",
- "view_gfx.err.material_name": "Az anyag nevének 1–120 karakter hosszúnak kell lennie, a végén szóközök nélkül",
+ "view_gfx.err.material_name": "Az anyag nevének 1-120 karakter hosszúnak kell lennie, a végén szóközök nélkül",
  "view_gfx.err.material_color": "Az anyag színe kívül esik a tartományon",
  "view_gfx.err.material_hatch": "Ismeretlen anyagsraffozás: {hatch}",
  "view_gfx.err.material_value": "Az anyag sűrűsége, hővezetése és fajhője 0 vagy nagyobb szám legyen",
  "view_gfx.err.template_name": "Adjon nevet a nézetsablonnak",
- "view_gfx.err.filter_name": "A szűrő nevének 1–120 karakter hosszúnak kell lennie",
+ "view_gfx.err.filter_name": "A szűrő nevének 1-120 karakter hosszúnak kell lennie",
  "view_gfx.err.filter_category": "Ismeretlen kategória a szűrőben: {category}",
  "view_gfx.err.filter_rule": "Minden szűrőszabályhoz kell egy paraméter",
  "view_gfx.locked": "Ezt a mezőt a csatolt nézetsablon vezérli",
@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Rácsok",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Láthatóság és grafika — {view}",
+ "view_gfx.vv.title": "Láthatóság és grafika - {view}",
  "view_gfx.vv.template_banner": "A(z) „{name}” sablon vezérli: {fields}",
  "view_gfx.vv.detail": "Részletességi szint",
  "view_gfx.vv.thin": "Vékony vonalak",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Nincs",
  "view_props.template_tip": "A sablon néhány tulajdonságot vezérel: ezek „(sablon)” formában jelennek meg, és a sablonban módosíthatók",
  "view_props.by_template": "{value} (sablon)",
- "view_props.refused": "A nézet tulajdonságai nem változtak: {why}"
+ "view_props.refused": "A nézet tulajdonságai nem változtak: {why}",
+ "view_gfx.cat.group": "Csoportok"
 }

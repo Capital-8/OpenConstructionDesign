@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Hợp nhất bản sao của đồng nghiệp",
  "api.cmd.source_reimport": "Nhập lại nguồn IFC từ tệp của nó",
  "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó",
- "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó",
  "api.cmd.list_groups": "Liệt kê nhóm phần tử cùng các phiên bản và thành viên",
- "api.cmd.list_boundary_links": "Liệt kê cạnh đường bao và tường mà chúng bám theo"
+ "api.cmd.list_boundary_links": "Liệt kê cạnh đường bao và tường mà chúng bám theo",
+ "api.cmd.render_sheet": "Ảnh ngoài màn hình của bản vẽ tờ",
+ "api.cmd.check_layout": "Khoảng thông cửa, khả năng tiếp cận và chiều rộng phòng",
+ "api.cmd.history_recent": "Hiển thị các bước mới nhất của nhật ký hoàn tác",
+ "api.cmd.undo_step": "Hoàn tác bước mới nhất của nhật ký",
+ "api.cmd.redo_step": "Làm lại bước vừa được hoàn tác",
+ "api.cmd.check_ids": "Kiểm tra mô hình theo IDS",
+ "api.cmd.open_sample": "Mở dự án mẫu",
+ "api.cmd.list_versions": "Liệt kê các phiên bản đã lưu của dự án",
+ "api.cmd.compare_versions": "So sánh hai phiên bản đã lưu",
+ "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu"
 }

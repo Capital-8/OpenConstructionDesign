@@ -22,5 +22,15 @@
  "fam.val.budget": "定义超出了大小限额",
  "fam.val.budget.hint": "请拆分为更小的族，或减少数量。",
  "fam.val.eval_timeout": "检查耗时过长",
- "fam.val.eval_timeout.hint": "请简化定义。"
+ "fam.val.eval_timeout.hint": "请简化定义。",
+ "fam.val.missing_meta": "该族缺少标准数据",
+ "fam.val.missing_meta.hint": "请添加版本、uid、类型、说明、制造商、成本单位和分类代码。",
+ "fam.val.no_symbol": "该族没有平面符号",
+ "fam.val.no_symbol.hint": "请添加符号：平面图显示的是符号，而非剖切实体。",
+ "fam.val.mep_no_connector": "工程族没有连接件",
+ "fam.val.mep_no_connector.hint": "请添加连接件，使该族可接入管道、风管或电缆网络。",
+ "fam.val.literal_material": "某个实体使用了固定材料",
+ "fam.val.literal_material.hint": "请为实体设置材料参数，以便更改饰面。",
+ "fam.val.small_body_coarse": "小实体在粗略层次上显示",
+ "fam.val.small_body_coarse.hint": "仅在较精细的详细程度层级显示小实体。"
 }

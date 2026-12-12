@@ -5,5 +5,12 @@
  "first_card.card.step3": "Bewerk in een spreadsheet-app, controleer het voorbeeld, Toepassen",
  "first_card.card.spreadsheet": "Bewerken in een spreadsheet-app",
  "first_card.card.skip": "Overslaan",
- "first_card.card.done": "Gereed: het model en de werkmap komen overeen"
+ "first_card.card.done": "Gereed: het model en de werkmap komen overeen",
+ "first_card.card.pdf": "Blad als PDF",
+ "first_card.card.pdf_hint": "Blad 1, de plattegrond van de begane grond, opslaan als PDF-bestand",
+ "first_card.card.estimate": "Raming als XLSX",
+ "first_card.card.estimate_hint": "De kostenraming van elke laag, met hoeveelheden per verdieping, opslaan als XLSX-werkmap",
+ "first_card.card.estimate_file": "Raming",
+ "first_card.card.saved": "{file} opgeslagen",
+ "first_card.card.failed": "Kon niet opslaan: {e}"
 }

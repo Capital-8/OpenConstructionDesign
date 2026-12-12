@@ -10,7 +10,7 @@
  "dset.title.plan": "Pianta {level}",
  "dset.title.plan_typical": "Pianta tipo ({levels})",
  "dset.title.section": "Sezione {name}",
- "dset.title.elevation_axes": "Prospetto {a}–{b}",
+ "dset.title.elevation_axes": "Prospetto {a}-{b}",
  "dset.title.elevation_north": "Prospetto nord",
  "dset.title.elevation_south": "Prospetto sud",
  "dset.title.elevation_east": "Prospetto est",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Calcestruzzo sigillato",
  "dset.finish.tile_frost": "Piastrelle resistenti al gelo",
  "dset.finish.plaster": "Intonaco",
- "dset.finish.laminate": "Laminato"
+ "dset.finish.laminate": "Laminato",
+ "dset.warn.country_scale": "Alcune viste sono disegnate più grossolanamente di {scale}, la scala più grossolana che il paese del progetto di solito accetta: scegli un formato più grande o dividi l'edificio",
+ "dset.area.decimal": ","
 }

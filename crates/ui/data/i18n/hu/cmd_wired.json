@@ -205,5 +205,20 @@
  "whereis.ann.region": "kitöltés, kitöltött terület, kitöltés, mintázat",
  "whereis.ann.detail_line": "vonal, polivonal, rajzvonal, 2D-s vonal",
  "whereis.ann.spot_elev": "szintjelölés, magasságjelölés, pontszint, homlokzati jelölés",
- "whereis.app.history": "visszavonási előzmények, napló, előzménylista"
+ "whereis.app.history": "visszavonási előzmények, napló, előzménylista",
+ "cls.scope.types": "A kijelölés típusai",
+ "cls.err.scope_kind": "Ez a rendszer más fajta kódokat tartalmaz (elemeket vagy típusokat). Válasszon másik rendszernevet.",
+ "warn.gone": "Ez az elem már nincs a modellben.",
+ "whereis.view.detail_level": "Részletességi szint",
+ "whereis.mgr.design_options": "Tervezési változatok",
+ "whereis.view.drafting_open": "Rajzi nézet",
+ "whereis.view.elevation": "Homlokzati nézet",
+ "whereis.view.filters": "Nézetszűrők",
+ "whereis.arch.solid_extrusion": "Tömör forma",
+ "whereis.arch.skylight": "Tetőablak",
+ "whereis.arch.roof": "Csonkolt nyeregtető, nyeregtető, félnyeregtető",
+ "whereis.help.whats_new": "Kiadási jegyzetek",
+ "whereis.app.tips": "Tippek",
+ "whereis.app.messages": "Értesítések, üzenetnapló",
+ "cmd.app.messages": "Üzenetek"
 }

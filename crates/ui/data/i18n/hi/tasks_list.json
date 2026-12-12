@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "ड्राफ़्ट बनाया जा रहा है",
+ "job.title.ai": "AI काम कर रहा है",
+ "sb.tasks.desc": "हर चल रहा कार्य दिखाता है। हर एक वहीं रद्द किया जा सकता है।",
+ "sb.tasks.more": {
+  "one": "# more task is running",
+  "other": "# more tasks are running"
+ },
+ "sb.tasks.stop": "रद्द करें: {name}",
+ "sb.tasks.title": "अभी चल रहे हैं"
+}

@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Ændring af visningens egenskaber",
  "ai.tool.create_section": "Oprettelse af et snit",
- "ai.tool.set_3d_view": "Justering af 3D-visningen"
+ "ai.tool.set_3d_view": "Justering af 3D-visningen",
+ "ai.tool.open_sample": "Åbner eksempelprojektet"
 }

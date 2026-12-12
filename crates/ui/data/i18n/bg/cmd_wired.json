@@ -205,5 +205,20 @@
  "whereis.ann.region": "щриховка, запълнена област, запълване, шаблон",
  "whereis.ann.detail_line": "линия, полилиния, чертожна линия, 2D линия",
  "whereis.ann.spot_elev": "маркер на ниво, маркер на височина, кота на точка, маркер на кота",
- "whereis.app.history": "история на отмените, дневник, списък с история"
+ "whereis.app.history": "история на отмените, дневник, списък с история",
+ "cls.scope.types": "Типове на избора",
+ "cls.err.scope_kind": "Тази система съдържа кодове от другия вид (елементи или типове). Изберете друго име на системата.",
+ "warn.gone": "Този елемент вече го няма в модела.",
+ "whereis.view.detail_level": "Ниво на детайлност",
+ "whereis.mgr.design_options": "Варианти на проектиране",
+ "whereis.view.drafting_open": "Изглед за чертане",
+ "whereis.view.elevation": "Изглед фасада",
+ "whereis.view.filters": "Филтри на изгледа",
+ "whereis.arch.solid_extrusion": "Плътна форма",
+ "whereis.arch.skylight": "Покривен прозорец",
+ "whereis.arch.roof": "Четирискатен покрив, Двускатен покрив, Едноскатен покрив",
+ "whereis.help.whats_new": "Бележки към версията",
+ "whereis.app.tips": "Съвети",
+ "whereis.app.messages": "Известия, Дневник на съобщенията",
+ "cmd.app.messages": "Съобщения"
 }

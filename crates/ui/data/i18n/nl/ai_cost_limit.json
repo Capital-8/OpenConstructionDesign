@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limiet",
+ "ai.cost_limit.change_tip": "Wijzig het geldlimiet van de AI-assistent in dit project. 0 schakelt hem uit.",
+ "ai.cost_limit.field": "Limiet per project",
+ "ai.cost_limit.field_hint": "0 betekent geen limiet.",
+ "ai.cost_limit.field_tip": "Het meeste dat de AI-assistent in dit project mag uitgeven, in de valuta van je verbinding.",
+ "ai.cost_limit.meter": "Uitgaven van de AI-assistent in dit project: {spent} van {cap}",
+ "ai.cost_limit.meter_off": "Uitgaven van de AI-assistent in dit project: {spent}, geen limiet",
+ "ai.cost_limit.meter_tip": "Wat de AI-assistent in dit project heeft gekost tegen de prijzen van je verbinding, afgezet tegen de limiet per project. Een beurt die de limiet zou overschrijden, wordt niet verstuurd.",
+ "ai.cost_limit.open": "Limieten openen",
+ "ai.cost_limit.open_tip": "Open de AI-instellingen om een andere limiet te kiezen of hem uit te schakelen.",
+ "ai.cost_limit.raise": "Verhogen naar {to} en doorgaan",
+ "ai.cost_limit.raise_busy": "Wacht eerst tot het lopende verzoek klaar is.",
+ "ai.cost_limit.raise_tip": "Zet de limiet van het project op {to} en verstuur je bericht nu.",
+ "ai.cost_limit.set": "Instellen",
+ "ai.cost_limit.set_empty": "Typ eerst een getal. 0 betekent geen limiet.",
+ "ai.cost_limit.set_tip": "Deze limiet voor het project opslaan.",
+ "ai.cost_limit.settings_hint": "Een project begint met een limiet van {n}; 0 schakelt hem uit. Een beurt die de limiet zou overschrijden, wordt niet verstuurd.",
+ "ai.cost_limit.stop": "Dit project heeft {spent} van zijn limiet van {cap} uitgegeven. Er is niets naar de aanbieder verstuurd.",
+ "ai.cost_limit.stop_est": "Dit project heeft {spent} van zijn limiet van {cap} uitgegeven, en een beurt zoals die van jou kost ongeveer {est}. Er is niets naar de aanbieder verstuurd.",
+ "ai.cost_limit.stop_title": "Niet verstuurd: de AI-limiet van het project is bereikt"
+}

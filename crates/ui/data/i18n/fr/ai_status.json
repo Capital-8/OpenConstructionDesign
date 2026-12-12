@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# valeur définie par l'IA",
+  "other": "# valeurs définies par l'IA"
+ },
+ "ai.status.auth_hint": "Le service n'a pas accepté la clé. Ouvrez les paramètres de clé ou réessayez.",
+ "ai.status.background": "Arrière-plan : {name}",
+ "ai.status.background_pct": "Arrière-plan : {name} � {pct} %",
+ "ai.status.connected": "Connecté � {where}",
+ "ai.status.draft": "Brouillon",
+ "ai.status.erp": {
+  "one": "# lacune pour l'ERP",
+  "other": "# lacunes pour l'ERP"
+ },
+ "ai.status.key_rejected": "Clé non acceptée",
+ "ai.status.key_settings": "Ouvrir les paramètres de clé",
+ "ai.status.limit": "Limite : {pct} % de la requête",
+ "ai.status.offline": "Aucune connexion � nouvelle tentative dans {secs} s",
+ "ai.status.problems": {
+  "one": "# problème",
+  "other": "# problèmes"
+ },
+ "ai.status.saved": "Enregistré",
+ "ai.status.sev.attention": "À examiner",
+ "ai.status.sev.go": "En cours",
+ "ai.status.sev.stop": "Arrêté",
+ "ai.status.tip.ai_made": "L'IA a défini ces valeurs de paramètres.",
+ "ai.status.tip.background": "Une tâche de fond s'exécute : un calcul, un export ou un envoi.",
+ "ai.status.tip.connected": "La connexion est configurée et l'IA peut être sollicitée.",
+ "ai.status.tip.draft": "Un plan est affiché mais pas écrit. Le modèle ne modifie rien tant que vous n'appuyez pas sur Appliquer.",
+ "ai.status.tip.erp": "Le paquet ERP s'arrête sur ces lacunes. Complétez-les ou demandez à l'IA.",
+ "ai.status.tip.key_rejected": "Le service n'a pas accepté la clé. Ouvrez les paramètres de clé et vérifiez-la.",
+ "ai.status.tip.limit": "Le message suivant occupe une grande part de ce que le modèle peut lire. Raccourcissez-le.",
+ "ai.status.tip.offline": "Le réseau est coupé. L'IA renvoie la requête par elle-même.",
+ "ai.status.tip.problems": "Le modèle signale des avertissements ou des erreurs. Ouvrez le panneau des avertissements pour les voir.",
+ "ai.status.tip.saved": "Le projet est écrit sur le disque.",
+ "ai.status.tip.unsaved": "Il y a des modifications après le dernier enregistrement.",
+ "ai.status.tip.unverified": "Personne n'a encore vérifié ces valeurs IA. Vérifiez-les avant l'export ERP.",
+ "ai.status.tip.waiting": "L'IA a posé une question. Répondez-y pour continuer.",
+ "ai.status.tip.working": "L'IA répond ou exécute une étape. Arrêter met fin au tour ; rien n'est appliqué.",
+ "ai.status.title_waiting": "IA en attente de votre action",
+ "ai.status.title_working": "IA en cours",
+ "ai.status.title_working_step": "IA � étape {k} sur {n}",
+ "ai.status.undo_tip": "Annuler : {what} � {keys}",
+ "ai.status.undo_what": {
+  "one": "# modification",
+  "other": "# modifications"
+ },
+ "ai.status.unsaved": "Non enregistré",
+ "ai.status.unverified": {
+  "one": "# valeur IA non vérifiée",
+  "other": "# valeurs IA non vérifiées"
+ },
+ "ai.status.waiting": "En attente de votre action",
+ "ai.status.working": "IA en cours � {secs} s",
+ "ai.status.working_step": "IA en cours � étape {k} sur {n} � {secs} s",
+ "plan.hint.describe": "Décrire le projet",
+ "plan.hint.describe.tip": "Ouvrez l'IA et décrivez ce qu'il faut construire"
+}

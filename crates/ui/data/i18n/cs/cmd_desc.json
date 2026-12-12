@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Sestaví přehled nalezených kolizí. Nejprve spusťte hledání kolizí.",
  "cmd.mod.demolish.desc": "Označí vybrané prvky jako zbourané v aktuální fázi. Nejprve vyberte prvky.",
  "cmd.mgr.project_params.desc": "Otevře parametry projektu: přidání a úprava parametrů pro kategorie.",
- "cmd.view.plan_sheets.desc": "List půdorysu pro každé podlaží s prvky, v jednom kroku: sada výkresů jen s půdorysy"
+ "cmd.view.plan_sheets.desc": "List půdorysu pro každé podlaží s prvky, v jednom kroku: sada výkresů jen s půdorysy",
+ "cmd.app.messages.desc": "Otevře seznam zpráv této relace: chyby, varování a výsledky, nejnovější nahoře"
 }

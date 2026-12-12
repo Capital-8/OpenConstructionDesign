@@ -205,5 +205,20 @@
  "whereis.ann.region": "填充、填充区域、图案、图案填充",
  "whereis.ann.detail_line": "线、折线、详图线、二维线",
  "whereis.ann.spot_elev": "标高标记、高度标记、点标高、立面标记",
- "whereis.app.history": "撤销历史、日志、历史列表"
+ "whereis.app.history": "撤销历史、日志、历史列表",
+ "cls.scope.types": "所选内容的类型",
+ "cls.err.scope_kind": "此系统存放的是另一种代码（元素或类型）。请选择其他系统名称。",
+ "warn.gone": "该元素已不在模型中。",
+ "whereis.view.detail_level": "详细程度",
+ "whereis.mgr.design_options": "设计选项",
+ "whereis.view.drafting_open": "绘图视图",
+ "whereis.view.elevation": "立面视图",
+ "whereis.view.filters": "视图过滤器",
+ "whereis.arch.solid_extrusion": "实体形体",
+ "whereis.arch.skylight": "屋顶窗",
+ "whereis.arch.roof": "四坡屋顶, 山墙屋顶, 单坡屋顶",
+ "whereis.help.whats_new": "版本说明",
+ "whereis.app.tips": "提示",
+ "whereis.app.messages": "通知, 消息日志",
+ "cmd.app.messages": "消息"
 }

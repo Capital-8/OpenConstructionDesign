@@ -205,5 +205,20 @@
  "whereis.ann.region": "šrafa, vyplněná oblast, výplň, vzor",
  "whereis.ann.detail_line": "čára, lomená čára, kreslicí čára, 2D čára",
  "whereis.ann.spot_elev": "kóta výšky, značka výšky, bodová kóta, výškový bod",
- "whereis.app.history": "historie změn, deník, seznam historie"
+ "whereis.app.history": "historie změn, deník, seznam historie",
+ "cls.scope.types": "Typy z výběru",
+ "cls.err.scope_kind": "Tento systém obsahuje kódy jiného druhu (prvky nebo typy). Zvolte jiný název systému.",
+ "warn.gone": "Tento prvek už není v modelu.",
+ "whereis.view.detail_level": "Úroveň podrobností",
+ "whereis.mgr.design_options": "Varianty návrhu",
+ "whereis.view.drafting_open": "Pohled pro výkresovou dokumentaci",
+ "whereis.view.elevation": "Pohled z výšky",
+ "whereis.view.filters": "Filtry pohledu",
+ "whereis.arch.solid_extrusion": "Plné těleso",
+ "whereis.arch.skylight": "Střešní okno",
+ "whereis.arch.roof": "Valbová střecha, sedlová střecha, pultová střecha",
+ "whereis.help.whats_new": "Poznámky k vydání",
+ "whereis.app.tips": "Tipy",
+ "whereis.app.messages": "Oznámení, Protokol zpráv",
+ "cmd.app.messages": "Zprávy"
 }

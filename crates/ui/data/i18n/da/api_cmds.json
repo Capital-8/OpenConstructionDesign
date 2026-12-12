@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Flet en kollegas kopi",
  "api.cmd.source_reimport": "Genimporter en IFC-kilde fra dens fil",
  "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra",
- "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra",
  "api.cmd.list_groups": "Vis elementgrupper med deres forekomster og medlemmer",
- "api.cmd.list_boundary_links": "Vis konturkanter og de vægge, de følger"
+ "api.cmd.list_boundary_links": "Vis konturkanter og de vægge, de følger",
+ "api.cmd.render_sheet": "Billede uden for skærmen af et tegningsark",
+ "api.cmd.check_layout": "Dørfrirum, tilgængelighed og rumbredde",
+ "api.cmd.history_recent": "Vis de nyeste trin i fortrydelseslogget",
+ "api.cmd.undo_step": "Tag det nyeste trin i fortrydelseslogget tilbage",
+ "api.cmd.redo_step": "Gendan det trin, der blev taget tilbage",
+ "api.cmd.check_ids": "Kontrollér modellen mod en IDS",
+ "api.cmd.open_sample": "Åbn eksempelprojektet",
+ "api.cmd.list_versions": "Vis gemte versioner af projektet",
+ "api.cmd.compare_versions": "Sammenlign to gemte versioner",
+ "api.cmd.restore_version": "Anmod om at gendanne en gemt version"
 }

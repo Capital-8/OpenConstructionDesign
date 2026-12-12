@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masse, kg",
  "steel.col.mark": "Repère",
  "steel.col.thickness_mm": "Épaisseur, mm",
- "steel.col.area_m2": "Aire, m²"
+ "steel.col.area_m2": "Aire, m²",
+ "steel.type.post_cap": "Capuchon de poteau",
+ "steel.type.beam_bracket": "Console de poutre",
+ "steel.type.half_lap": "Mi-bois",
+ "steel.type.mortise_tenon": "Tenon et mortaise",
+ "steel.type.dowel_seat": "Logement de tourillon",
+ "steel.role.screw": "Vis",
+ "steel.role.dowel": "Tourillon",
+ "steel.role.corbel": "Corbeau"
 }

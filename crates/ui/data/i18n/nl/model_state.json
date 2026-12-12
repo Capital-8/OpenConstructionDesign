@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Het model wordt gecontroleerd",
+ "ms.again": "Opnieuw controleren",
+ "ms.ai": "AI-waarden niet gecontroleerd",
+ "ms.at": "Gecontroleerd {time}",
+ "ms.checks": "Controles",
+ "ms.erp": "Blokkeert publiceren naar het ERP",
+ "ms.errors": {
+  "one": "# fout",
+  "other": "# fouten"
+ },
+ "ms.failed": "De controles konden niet worden uitgevoerd.",
+ "ms.faults": "Modelfouten",
+ "ms.findings": {
+  "one": "# bevinding",
+  "other": "# bevindingen"
+ },
+ "ms.never": "Nog niet gecontroleerd",
+ "ms.none": "Geen",
+ "ms.notes": {
+  "one": "# opmerking",
+  "other": "# opmerkingen"
+ },
+ "ms.old": "Gecontroleerd {time}. Het model is sindsdien gewijzigd.",
+ "ms.run": "Model controleren",
+ "ms.run.tip": "Voert alle controles uit op het model zoals het nu is",
+ "ms.running": "Controleren…",
+ "ms.show": "Tonen",
+ "ms.show.never": "Nog niets om te tonen: controleer het model eerst",
+ "ms.show.none": "Er is niets gevonden",
+ "ms.show.old": "Het model is gewijzigd: controleer het eerst opnieuw",
+ "ms.show.tip": "Opent de lijst met bevindingen",
+ "ms.stop": "Annuleren",
+ "ms.stop.tip": "Stopt de controles; het laatste resultaat blijft staan",
+ "ms.title": "Modelstatus",
+ "ms.values": {
+  "one": "# waarde",
+  "other": "# waarden"
+ },
+ "ms.warnings": {
+  "one": "# waarschuwing",
+  "other": "# waarschuwingen"
+ }
+}

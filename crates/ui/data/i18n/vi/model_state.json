@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Đang kiểm tra mô hình",
+ "ms.again": "Kiểm tra lại",
+ "ms.ai": "Giá trị AI chưa xác minh",
+ "ms.at": "Đã kiểm tra lúc {time}",
+ "ms.checks": "Kiểm tra",
+ "ms.erp": "Chặn xuất bản lên ERP",
+ "ms.errors": {
+  "one": "# lỗi",
+  "other": "# lỗi"
+ },
+ "ms.failed": "Không thể chạy các kiểm tra.",
+ "ms.faults": "Lỗi mô hình",
+ "ms.findings": {
+  "one": "# phát hiện",
+  "other": "# phát hiện"
+ },
+ "ms.never": "Chưa kiểm tra",
+ "ms.none": "Không có",
+ "ms.notes": {
+  "one": "# ghi chú",
+  "other": "# ghi chú"
+ },
+ "ms.old": "Đã kiểm tra lúc {time}. Mô hình đã thay đổi kể từ đó.",
+ "ms.run": "Kiểm tra mô hình",
+ "ms.run.tip": "Chạy mọi kiểm tra trên mô hình hiện tại",
+ "ms.running": "Đang kiểm tra…",
+ "ms.show": "Hiển thị",
+ "ms.show.never": "Chưa có gì để hiển thị: hãy kiểm tra mô hình trước",
+ "ms.show.none": "Không tìm thấy gì",
+ "ms.show.old": "Mô hình đã thay đổi: hãy kiểm tra lại trước",
+ "ms.show.tip": "Mở danh sách phát hiện",
+ "ms.stop": "Hủy",
+ "ms.stop.tip": "Dừng các kiểm tra; kết quả gần nhất được giữ lại",
+ "ms.title": "Trạng thái mô hình",
+ "ms.values": {
+  "one": "# giá trị",
+  "other": "# giá trị"
+ },
+ "ms.warnings": {
+  "one": "# cảnh báo",
+  "other": "# cảnh báo"
+ }
+}

@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tipe"
+ "props.type_head": "Tipe",
+ "recover.killed": "Program tidak berakhir normal dan tidak menulis catatan crash: kemungkinan dihentikan dari luar.",
+ "wall_ext.label": "Sisi dinding",
+ "wall_ext.exterior": "Eksterior",
+ "wall_ext.interior": "Interior",
+ "wall_ext.auto": "Otomatis",
+ "wall_ext.auto_is": "Otomatis ({side})"
 }

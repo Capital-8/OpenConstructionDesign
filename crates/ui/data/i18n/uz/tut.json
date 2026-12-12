@@ -35,7 +35,7 @@
  "tut.walls.1": "Devor asbobini yoqing (lentada ajratilgan) yoki WA yozing.",
  "tut.walls.2": "4 ta devor chizing: rejada burchaklarni bosing. Uzunlikni yozing, masalan 6000 va Enter.",
  "tut.walls.3": "Esc bilan zanjirni tugating.",
- "tut.walls.4": "Devorni tanlash uchun uni bosing — uning xususiyatlari o'ngda ochiladi.",
+ "tut.walls.4": "Devorni tanlash uchun uni bosing - uning xususiyatlari o'ngda ochiladi.",
  "tut.openings.title": "Eshiklar va derazalar",
  "tut.openings.1": "Eshik asbobini yoqing.",
  "tut.openings.2": "Eshik qo'ying: devor ustiga olib boring va bosing. Space ochilish yo'nalishini almashtiradi.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Devorlarga 2 ta deraza qo'ying.",
  "tut.rooms.title": "Xona va bekor qilish",
  "tut.rooms.1": "Xona konturi bo'yicha devorni yoqing.",
- "tut.rooms.2": "Reja bo'sh joyida to'rtburchak torting — 4 ta devor olasiz.",
+ "tut.rooms.2": "Reja bo'sh joyida to'rtburchak torting - 4 ta devor olasiz.",
  "tut.rooms.3": "Oxirgi amalni bekor qiling: Ctrl+Z.",
  "tut.rooms.4": "Qaytaring: Ctrl+Shift+Z.",
  "tut.levels.title": "Qavatlar va tom",
@@ -53,5 +53,6 @@
  "tut.docs.title": "O'lchamlar va ko'rinishlar",
  "tut.docs.1": "O'lcham qo'ying: ikki nuqta yoki devorni tanlang.",
  "tut.docs.2": "Kesim yarating: bino bo'ylab kesim chizig'ini chizing.",
- "tut.docs.3": "Yorliq qo'ying: eshik, deraza yoki xonani bosing."
+ "tut.docs.3": "Yorliq qo'ying: eshik, deraza yoki xonani bosing.",
+ "help.sample.no_sheet": "Loyihada chop etiladigan varaq yo'q"
 }

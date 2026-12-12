@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "typen er ikke en dør- eller vindustype for denne åbning",
+ "fam_type.pick": "Type",
+ "fam_type.pick_tip": "Dør- eller vinduestype for de indlæste familier: den næste placerede åbning får den",
+ "fam_type.props_tip": "Type for den valgte åbning: dens størrelse og vægudskæring følger typen"
+}

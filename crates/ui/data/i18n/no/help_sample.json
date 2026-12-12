@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garasjevolum",
  "help_sample.landscaping": "Utomhusanlegg",
  "help_sample.fire_rating": "Brannmotstand",
- "help_sample.other": "Annet"
+ "help_sample.other": "Annet",
+ "help_sample.sheet_elevations": "Fasader",
+ "help_sample.sheet_section": "Snitt",
+ "help_sample.sheet_schedules": "Oppstillinger",
+ "help_sample.elev_north": "Nordfasade",
+ "help_sample.elev_south": "Sørfasade",
+ "help_sample.elev_east": "Østfasade",
+ "help_sample.elev_west": "Vestfasade",
+ "help_sample.issue_1": "Riss i puss ved inngangen",
+ "help_sample.issue_1_text": "Hårfin riss i pussen ved inngangsdøren. Kontroller over-dørbjelken og tett risset før maling.",
+ "help_sample.issue_2": "Høyde på vindusbrett i kjøkken",
+ "help_sample.issue_2_text": "Brettet ligger på 0,9 m, samme høyde som den planlagte benkeplaten. Hev brettet til 1,05 m eller flytt benkeplaten.",
+ "help_sample.issue_3": "Fundamenter for terrassesøyler",
+ "help_sample.issue_3_text": "Terrassesøylene har ingen fundamenter i modellen ennå. Dimensjoner dem sammen med konstruktøren."
 }

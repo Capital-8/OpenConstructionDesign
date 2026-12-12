@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Element guruhlarini yaratish, joylash, ajratish, o'zgartirish yoki o'chirish",
  "api.cmd.edit_boundary_links": "Plita, tom, shift yoki shaxta konturi qirralarini devorlarga bog'lash yoki bo'shatish",
  "api.cmd.tag_elements": "Elementlarga teg qo'yish yoki eshik, deraza va xonalar belgilarini tartib bilan raqamlash",
- "api.cmd.replace_text": "Modelda matnni topish va almashtirish"
+ "api.cmd.replace_text": "Modelda matnni topish va almashtirish",
+ "api.cmd.trim_lines": "Ikki chiziqni burchagigacha qisqartirish",
+ "api.cmd.extend_line": "Chiziqni chegaragacha cho'zish",
+ "api.cmd.align_line": "Chiziqni boshqa chiziq bilan tekislash",
+ "api.cmd.set_value_source": "Qiymat qayerdan olinganini yozib qo'yish",
+ "api.cmd.distribute_openings": "Eshiklar yoki derazalarni ularning devori bo'ylab taqsimlash",
+ "api.cmd.author_scene": "Qavatlar, xonalar, teshiklar, pollar, tomlar va konstruksiyadan iborat tavsiflangan sahnani bitta qadamda yaratish",
+ "api.cmd.create_room": "Xonani devorlari, poli, eshiklari va derazalari bilan bitta qadamda yaratish",
+ "api.cmd.annotate_plans": "Reja chizmalariga o'lchamlar va belgilar qo'yish",
+ "api.cmd.make_family": "Nishondan komponent oilasini yaratish; nishon bitta namuna bo'ladi",
+ "api.cmd.elem_describe": "Bitta elementning har bir parametrini turi, birligi va qiymati bilan ro'yxatlash",
+ "api.cmd.elem_set": "Bitta elementning bitta parametrini o'rnatish",
+ "api.cmd.edit_type": "Turni tahrirlash: nusxalash, nomlash, qatlamlar, o'rash, parametrlar yoki MEP o'lchamlari",
+ "api.cmd.elem_set_type": "Bitta elementga boshqa tur yoki uning turidan nusxa berish",
+ "api.cmd.mate_connectors": "Ikki komponentni ulanish nuqtalarida birlashtirish, ikkinchisini siljitish",
+ "api.cmd.suggest_connections": "Har qanday materialdagi elementlar uchun turlangan ulanishlar, oila va sabab bilan",
+ "api.cmd.check_connections": "Ulanishlarning oraliq, chekka va to'qnashuv topilmalari, tuzatish maslahatlari bilan",
+ "api.cmd.add_revision_cloud": "Qayta ko'rib chiqish buluti"
 }

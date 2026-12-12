@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garaj kütlesi",
  "help_sample.landscaping": "Peyzaj",
  "help_sample.fire_rating": "Yangın dayanımı",
- "help_sample.other": "Diğer"
+ "help_sample.other": "Diğer",
+ "help_sample.sheet_elevations": "Görünüşler",
+ "help_sample.sheet_section": "Kesit",
+ "help_sample.sheet_schedules": "Tablolar",
+ "help_sample.elev_north": "Kuzey görünüşü",
+ "help_sample.elev_south": "Güney görünüşü",
+ "help_sample.elev_east": "Doğu görünüşü",
+ "help_sample.elev_west": "Batı görünüşü",
+ "help_sample.issue_1": "Girişteki sıva çatlağı",
+ "help_sample.issue_1_text": "Girişin yanındaki sıvada ince bir çatlak. Boyamadan önce lentoyu kontrol edin ve çatlağı kapatın.",
+ "help_sample.issue_2": "Mutfak penceresi eşik yüksekliği",
+ "help_sample.issue_2_text": "Eşik 0,9 m yükseklikte, planlanan tezgâhla aynı yükseklikte. Eşiği 1,05 m'ye yükseltin veya tezgâhı taşıyın.",
+ "help_sample.issue_3": "Teras kolonlarının temelleri",
+ "help_sample.issue_3_text": "Teras kolonlarının modelde henüz temeli yok. Boyutlarını statik mühendisiyle belirleyin."
 }

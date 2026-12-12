@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "Hodnoty nastavené AI: #",
+  "other": "Hodnoty nastavené AI: #"
+ },
+ "ai.status.auth_hint": "Služba klíč nepřijala. Otevřete nastavení klíče nebo to zkuste znovu.",
+ "ai.status.background": "Na pozadí: {name}",
+ "ai.status.background_pct": "Na pozadí: {name} · {pct} %",
+ "ai.status.connected": "Připojeno · {where}",
+ "ai.status.draft": "Koncept",
+ "ai.status.erp": {
+  "one": "Mezery pro ERP: #",
+  "other": "Mezery pro ERP: #"
+ },
+ "ai.status.key_rejected": "Klíč nebyl přijat",
+ "ai.status.key_settings": "Otevřít nastavení klíče",
+ "ai.status.limit": "Limit: {pct} % požadavku",
+ "ai.status.offline": "Bez připojení · opakování za {secs} s",
+ "ai.status.problems": {
+  "one": "Problémy: #",
+  "other": "Problémy: #"
+ },
+ "ai.status.saved": "Uloženo",
+ "ai.status.sev.attention": "Potřebuje kontrolu",
+ "ai.status.sev.go": "Běží",
+ "ai.status.sev.stop": "Zastaveno",
+ "ai.status.tip.ai_made": "AI nastavila tyto hodnoty parametrů.",
+ "ai.status.tip.background": "Běží úloha na pozadí: výpočet, export nebo nahrávání.",
+ "ai.status.tip.connected": "Připojení je nastaveno a AI lze položit dotaz.",
+ "ai.status.tip.draft": "Návrh je zobrazen, ale nezapsán. Model se změní až po stisknutí Použít.",
+ "ai.status.tip.erp": "ERP balíček se na těchto mezerách zastaví. Vyplňte je nebo se zeptejte AI.",
+ "ai.status.tip.key_rejected": "Služba klíč nepřijala. Otevřete nastavení klíčů a zkontrolujte jej.",
+ "ai.status.tip.limit": "Další zpráva zabírá velký díl toho, co model dokáže číst. Zkraťte ji.",
+ "ai.status.tip.offline": "Síť je pryč. AI pošle požadavek znovu sama.",
+ "ai.status.tip.problems": "Model má varování nebo chyby. Otevřete panel varování a zobrazte je.",
+ "ai.status.tip.saved": "Projekt je zapsán na disk.",
+ "ai.status.tip.unsaved": "Od posledního uložení jsou změny.",
+ "ai.status.tip.unverified": "Nikdo tyto hodnoty AI zatím nezkontroloval. Zkontrolujte je před exportem pro ERP.",
+ "ai.status.tip.waiting": "AI položila otázku. Odpovězte, aby mohla pokračovat.",
+ "ai.status.tip.working": "AI odpovídá nebo provádí krok. Zastavit ukončí tah; nic se neuplatní.",
+ "ai.status.title_waiting": "AI čeká na vás",
+ "ai.status.title_working": "AI pracuje",
+ "ai.status.title_working_step": "AI · krok {k} z {n}",
+ "ai.status.undo_tip": "Zpět: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "Změny: #",
+  "other": "Změny: #"
+ },
+ "ai.status.unsaved": "Neuloženo",
+ "ai.status.unverified": {
+  "one": "Nezkontrolované hodnoty AI: #",
+  "other": "Nezkontrolované hodnoty AI: #"
+ },
+ "ai.status.waiting": "Čeká na vás",
+ "ai.status.working": "AI pracuje · {secs} s",
+ "ai.status.working_step": "AI pracuje · krok {k} z {n} · {secs} s",
+ "plan.hint.describe": "Popsat projekt",
+ "plan.hint.describe.tip": "Otevřete AI a popište, co stavět"
+}

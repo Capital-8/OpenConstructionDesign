@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garagevolumen",
  "help_sample.landscaping": "Terrænarbejder",
  "help_sample.fire_rating": "Brandmodstand",
- "help_sample.other": "Andet"
+ "help_sample.other": "Andet",
+ "help_sample.sheet_elevations": "Facader",
+ "help_sample.sheet_section": "Snit",
+ "help_sample.sheet_schedules": "Skemaer",
+ "help_sample.elev_north": "Nordfacade",
+ "help_sample.elev_south": "Sydfacade",
+ "help_sample.elev_east": "Østfacade",
+ "help_sample.elev_west": "Vestfacade",
+ "help_sample.issue_1": "Pudsrevne ved indgangen",
+ "help_sample.issue_1_text": "Hårrevne i pudsen ved indgangsdøren. Kontrollér overliggeren, og tæt revnen, før der males.",
+ "help_sample.issue_2": "Køkkenvindues vinduesbænkshøjde",
+ "help_sample.issue_2_text": "Vinduesbænken er på 0,9 m, samme højde som den planlagte bordplade. Hæv vinduesbænken til 1,05 m, eller flyt bordpladen.",
+ "help_sample.issue_3": "Fundamenter under terrassens søjler",
+ "help_sample.issue_3_text": "Terrassens søjler har endnu ingen fundamenter i modellen. Dimensionér dem sammen med konstruktionsingeniøren."
 }

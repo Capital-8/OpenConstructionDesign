@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Lager en rapport over kollisjonene som ble funnet. Kjør kollisjonssøket først.",
  "cmd.mod.demolish.desc": "Markerer de valgte elementene som revet i gjeldende fase. Velg elementer først.",
  "cmd.mgr.project_params.desc": "Åpner prosjektparametere: legg til og rediger parametere for kategorier.",
- "cmd.view.plan_sheets.desc": "Et planark for hver etasje med elementer, i ett steg: tegningssettet med bare planer"
+ "cmd.view.plan_sheets.desc": "Et planark for hver etasje med elementer, i ett steg: tegningssettet med bare planer",
+ "cmd.app.messages.desc": "Åpner listen over meldinger i denne økten: feil, advarsler og resultater, nyeste først"
 }

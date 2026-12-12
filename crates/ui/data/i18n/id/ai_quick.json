@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Buat keluarga dari teks ini",
+ "ai.quick.done": "Keluarga {name} siap sebagai draf. Tekan Terapkan untuk memuatnya.",
+ "ai.quick.fallback": "Cara cepat gagal: {why}. Melanjutkan dengan cara biasa.",
+ "ai.quick.model": "Model untuk keluarga cepat",
+ "ai.quick.note_current": "Model yang dipilih untuk keluarga cepat tidak tersedia untuk proyek ini; model obrolan yang dipakai.",
+ "ai.quick.same": "Sama seperti obrolan",
+ "ai.quick.tip": "Keluarga cepat: satu permintaan singkat ke model, bukan obrolan panjang",
+ "ai.quick.why.cancelled": "dihentikan",
+ "ai.quick.why.cut": "jawaban terlalu panjang dan terpotong",
+ "ai.quick.why.invalid": "keluarga masih punya kesalahan setelah satu perbaikan",
+ "ai.quick.why.no_answer": "model tidak menjawab",
+ "ai.quick.why.not_here": "tidak tersedia di browser",
+ "api.cmd.family_quick": "Buat keluarga dari ringkasan dengan satu permintaan model"
+}

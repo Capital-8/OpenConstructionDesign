@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Griglie",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Visibilità e grafica — {view}",
+ "view_gfx.vv.title": "Visibilità e grafica - {view}",
  "view_gfx.vv.template_banner": "Il modello «{name}» controlla: {fields}",
  "view_gfx.vv.detail": "Livello di dettaglio",
  "view_gfx.vv.thin": "Linee sottili",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Nessuno",
  "view_props.template_tip": "Un modello controlla alcune proprietà: appaiono come «(modello)» e si modificano nel modello",
  "view_props.by_template": "{value} (modello)",
- "view_props.refused": "Proprietà della vista non modificate: {why}"
+ "view_props.refused": "Proprietà della vista non modificate: {why}",
+ "view_gfx.cat.group": "Gruppi"
 }
