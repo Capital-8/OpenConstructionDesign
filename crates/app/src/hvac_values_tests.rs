@@ -339,6 +339,35 @@ fn drawn(lang: Lang, country: &'static str) -> crate::layout_contract::Probe {
     crate::layout_contract::probe("hvac.values", |c| window(&mut app, c))
 }
 
+/// As `drawn`, with the list scrolled down by `dy` points, so more law rows fit in the window.
+fn drawn_scrolled(lang: Lang, country: &'static str, dy: f32) -> crate::layout_contract::Probe {
+    let mut app = app();
+    app.sh.cat = Catalog::new(lang);
+    set_country(&mut app, country);
+    app.hvac_values.open = true;
+    let (ctx, mut th) = crate::layout_contract::driven_ctx();
+    let id = egui::Id::new(("ddc.dialog", "hvac.values"));
+    let mut frame = |c: &egui::Context| window(&mut app, c);
+    let first = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut frame);
+    let at = first.spans.first().map_or(egui::pos2(800.0, 500.0), |s| s.1.center());
+    let mut last = first;
+    for _ in 0..8 {
+        let events = vec![
+            egui::Event::PointerMoved(at),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -dy / 8.0),
+                modifiers: egui::Modifiers::NONE,
+            },
+        ];
+        last = crate::layout_contract::pass(&ctx, &mut th, id, events, &mut frame);
+    }
+    for _ in 0..4 {
+        last = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut frame);
+    }
+    last
+}
+
 #[test]
 fn every_number_of_a_law_says_to_check_it_and_has_its_page() {
     let mut undated = 0;
@@ -356,7 +385,8 @@ fn every_number_of_a_law_says_to_check_it_and_has_its_page() {
     let cat = Catalog::new(Lang::En);
     let note = cat.t("hvac_values.check_law");
     assert_eq!(note, "Check against the text in force");
-    let p = drawn(Lang::En, "jp");
+    // Notes under unverified numbers push law rows below the window edge: scroll to draw three.
+    let p = drawn_scrolled(Lang::En, "jp", 400.0);
     let ys = |t: &str| {
         let mut y: Vec<f32> = p.spans.iter().filter(|s| s.0 == t).map(|s| s.1.center().y).collect();
         y.sort_by(f32::total_cmp);
@@ -386,5 +416,26 @@ fn the_arabic_window_is_mirrored() {
         assert_eq!(name > hint, rtl, "{lang:?} {name} {hint}");
         assert_eq!(hint > value, rtl, "{lang:?} {hint} {value}");
         assert_eq!(title > hint, rtl, "{lang:?} {title} {hint}");
+    }
+}
+
+#[test]
+fn a_number_not_checked_against_the_source_says_so_in_every_language() {
+    let mut seen = 0;
+    for id in hvac::countries() {
+        for f in hvac::FIELDS.iter() {
+            for v in hvac::shipped(id, f).values.iter() {
+                let key = unverified_key(v);
+                assert_eq!(key.is_some(), v.status == Status::NotVerified, "{id} {}", f.key);
+                seen += usize::from(key.is_some());
+            }
+        }
+    }
+    assert!(seen > 0, "no unverified number is shipped");
+    let en = Catalog::new(Lang::En).t("hvac_values.not_verified_note");
+    assert_eq!(en, "Not verified against the official source. Check local regulations.");
+    for lang in [Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+        let t = Catalog::new(lang).t("hvac_values.not_verified_note");
+        assert!(!t.is_empty() && t != "hvac_values.not_verified_note" && t != en, "{lang:?} {t}");
     }
 }
