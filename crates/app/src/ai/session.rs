@@ -3854,7 +3854,11 @@ impl UiSession {
                 queued,
             }),
             FromWorker::Req(offer) => self.events.push_back(UiEvent::Req(offer)),
-            FromWorker::Merge(offer) => crate::collab::offer(offer),
+            FromWorker::Merge(mut offer) => {
+                // the worker edits its own copy of the file: the window belongs to the UI's model
+                offer.model = ed.model.db_path();
+                crate::collab::offer(offer)
+            }
             FromWorker::Reimport(offer) => crate::source_watch::offer(offer),
             FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
         }

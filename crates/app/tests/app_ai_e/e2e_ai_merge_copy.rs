@@ -33,7 +33,9 @@ fn dir() -> PathBuf {
     } else {
         std::env::var_os("HOME").map_or_else(std::env::temp_dir, PathBuf::from)
     };
-    let d = root.join(format!("ddc_e2e_merge_copy_{}", std::process::id()));
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = root.join(format!("ddc_e2e_merge_copy_{}_{n}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -42,6 +44,13 @@ fn axis_b(m: &Model, id: i64) -> Option<(f64, f64)> {
     m.sql()
         .query_row("SELECT bx, by FROM wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
         .ok()
+}
+
+#[test]
+fn merge_copy_stress_x20() {
+    for _ in 0..20 {
+        the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step();
+    }
 }
 
 #[test]
@@ -94,7 +103,8 @@ fn the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step() {
     let mut a = ddc_app::shell::EditorApp::new(ed, None, "test".into());
     let ctx = ddc_ui::theme::headless_ctx();
     let mut shown = None;
-    for _ in 0..400 {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+    while std::time::Instant::now() < deadline {
         let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::collab::frame(&mut a, c));
         let (m, _) = ddc_app::collab::probe(&a);
         if !matches!(m, WinProbe::Working | WinProbe::Closed) {
