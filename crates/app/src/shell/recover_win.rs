@@ -67,6 +67,8 @@ pub struct Autosave {
     pub banner: Option<Recover>,
     /// Start of the current held button or drag; past `GESTURE_CAP` a snapshot is taken anyway.
     held_since: Option<Instant>,
+    /// How long a hold defers a snapshot; a field so a test needs no clock far in the past.
+    gesture_cap: Duration,
 }
 
 impl Autosave {
@@ -142,6 +144,7 @@ impl Default for Autosave {
             queue: vec![],
             banner: None,
             held_since: None,
+            gesture_cap: GESTURE_CAP,
         }
     }
 }
@@ -874,7 +877,7 @@ impl EditorApp {
         let a = &mut self.autosave;
         if !mid_gesture(ctx) {
             a.held_since = None;
-        } else if a.held_since.get_or_insert_with(Instant::now).elapsed() < GESTURE_CAP {
+        } else if a.held_since.get_or_insert_with(Instant::now).elapsed() < a.gesture_cap {
             // a copy taken mid-drag holds a half-made edit: it waits for the release
             if a.pending || a.changes(self.ed.revision) > 0 {
                 ctx.request_repaint_after(Duration::from_millis(250));
@@ -2400,8 +2403,8 @@ mod tests {
             a.autosave_tick(c)
         });
         assert!(!a.autosave.pending, "a fresh hold defers the snapshot");
-        let long_ago = Instant::now().checked_sub(GESTURE_CAP + Duration::from_secs(1));
-        a.autosave.held_since = long_ago;
+        assert_eq!(a.autosave.gesture_cap, GESTURE_CAP, "the shipped cap is the default");
+        a.autosave.gesture_cap = Duration::ZERO;
         let _ = ctx.run(raw(vec![]), |c| a.autosave_tick(c));
         assert!(a.autosave.pending, "past the cap the snapshot is due while still held");
         drop(a);
