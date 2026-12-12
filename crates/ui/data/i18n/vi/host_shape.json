@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "đã tách đỉnh tường",
  "host_shape.status.straight_wall": "cần một bức tường thẳng",
  "host_shape.status.roof_extruded": "đã tạo mái bằng đùn",
- "warn.kind.cut": "Phép cắt hoặc liên kết chưa được dựng"
+ "warn.kind.cut": "Phép cắt hoặc liên kết chưa được dựng",
+ "host_shape.status.dormer_needs_roof": "một mái lợp nhỏ cần có mái trên tầng này: hãy vẽ mái trước"
 }

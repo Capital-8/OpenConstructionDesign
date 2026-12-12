@@ -15,5 +15,6 @@
  "update_check.unfit": "此版本（{v}）低于建议的最低版本 {f}。建议更新。",
  "update_check.close": "关闭",
  "update_check.open_failed": "无法打开发布页面。",
- "update_check.toast.unfit": "此版本（{v}）低于建议的最低版本 {f}。"
+ "update_check.toast.unfit": "此版本（{v}）低于建议的最低版本 {f}。",
+ "update_check.desc": "每天至多向 GitHub 查询一次本项目的最新版本。不发送版本、系统或项目数据。从不下载或安装任何内容。"
 }

@@ -38,5 +38,39 @@
  "query.pal.plan": "平面图",
  "query.pal.level": "标高",
  "query.pal.view": "视图",
- "query.pal.save_filter": "将查询保存为项目筛选器"
+ "query.pal.save_filter": "将查询保存为项目筛选器",
+ "query.pal.head": "构件、视图、过滤器",
+ "query.bulk.tip": "Enter：应用于所有所选项（一步撤销）",
+ "query.bulk.name": "名称",
+ "query.bulk.number": "编号",
+ "query.bulk.formula": "公式",
+ "query.bulk.hint": "对全部应用的公式：width=width+100",
+ "query.n.wall": {
+  "one": "# 面墙",
+  "other": "# 面墙"
+ },
+ "query.n.door": {
+  "one": "# 扇门",
+  "other": "# 扇门"
+ },
+ "query.n.window": {
+  "one": "# 扇窗",
+  "other": "# 扇窗"
+ },
+ "query.n.opening": {
+  "one": "# 个洞口",
+  "other": "# 个洞口"
+ },
+ "query.n.curtain": {
+  "one": "# 面幕墙",
+  "other": "# 面幕墙"
+ },
+ "query.n.floor": {
+  "one": "# 块楼板",
+  "other": "# 块楼板"
+ },
+ "query.n.room": {
+  "one": "# 个房间",
+  "other": "# 个房间"
+ }
 }

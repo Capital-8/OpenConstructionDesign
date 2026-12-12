@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "车库体量",
  "help_sample.landscaping": "景观",
  "help_sample.fire_rating": "耐火等级",
- "help_sample.other": "其他"
+ "help_sample.other": "其他",
+ "help_sample.sheet_elevations": "立面图",
+ "help_sample.sheet_section": "剖面图",
+ "help_sample.sheet_schedules": "明细表",
+ "help_sample.elev_north": "北立面图",
+ "help_sample.elev_south": "南立面图",
+ "help_sample.elev_east": "东立面图",
+ "help_sample.elev_west": "西立面图",
+ "help_sample.issue_1": "入口旁抹灰层裂缝",
+ "help_sample.issue_1_text": "入口门旁抹灰层有细微裂缝。涂漆前请检查过梁并封堵裂缝。",
+ "help_sample.issue_2": "厨房窗台高度",
+ "help_sample.issue_2_text": "窗台高 0.9 m，与规划的台面同高。请将窗台提高至 1.05 m，或移动台面。",
+ "help_sample.issue_3": "露台柱基础",
+ "help_sample.issue_3_text": "模型中露台柱尚无基础。请与结构工程师共同确定尺寸。"
 }

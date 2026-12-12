@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "墙顶已分离",
  "host_shape.status.straight_wall": "需要直墙",
  "host_shape.status.roof_extruded": "已创建拉伸屋顶",
- "warn.kind.cut": "开洞或连接未生成"
+ "warn.kind.cut": "开洞或连接未生成",
+ "host_shape.status.dormer_needs_roof": "老虎窗需要本层有屋顶：请先绘制屋顶"
 }

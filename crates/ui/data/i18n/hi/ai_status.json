@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# value set by AI",
+  "other": "# values set by AI"
+ },
+ "ai.status.auth_hint": "सेवा ने कुंजी स्वीकार नहीं की। कुंजी सेटिंग्स खोलें या फिर कोशिश करें।",
+ "ai.status.background": "पृष्ठभूमि: {name}",
+ "ai.status.background_pct": "पृष्ठभूमि: {name} · {pct}%",
+ "ai.status.connected": "कनेक्टेड · {where}",
+ "ai.status.draft": "ड्राफ़्ट",
+ "ai.status.erp": {
+  "one": "# gap for ERP",
+  "other": "# gaps for ERP"
+ },
+ "ai.status.key_rejected": "कुंजी स्वीकार नहीं हुई",
+ "ai.status.key_settings": "कुंजी सेटिंग्स खोलें",
+ "ai.status.limit": "सीमा: अनुरोध का {pct}%",
+ "ai.status.offline": "कनेक्शन नहीं है · {secs} s में फिर कोशिश करें",
+ "ai.status.problems": {
+  "one": "# problem",
+  "other": "# problems"
+ },
+ "ai.status.saved": "सहेजा गया",
+ "ai.status.sev.attention": "देखना ज़रूरी है",
+ "ai.status.sev.go": "चल रहा है",
+ "ai.status.sev.stop": "रोका गया",
+ "ai.status.tip.ai_made": "AI ने ये पैरामीटर मान सेट किए हैं।",
+ "ai.status.tip.background": "एक पृष्ठभूमि कार्य चल रहा है: गणना, निर्यात या अपलोड।",
+ "ai.status.tip.connected": "कनेक्शन सेट है और AI से पूछा जा सकता है।",
+ "ai.status.tip.draft": "एक योजना दिखाई गई है पर लिखी नहीं गई। आप Apply दबाने पर ही मॉडल बदलता है।",
+ "ai.status.tip.erp": "ERP पैकेज इन अंतरालों पर रुक जाता है। इन्हें भरें या AI से पूछें।",
+ "ai.status.tip.key_rejected": "सेवा ने कुंजी स्वीकार नहीं की। कुंजी सेटिंग्स खोलकर उसकी जाँच करें।",
+ "ai.status.tip.limit": "अगला संदेश मॉडल के पढ़ सकने वाले हिस्से का बड़ा भाग लेगा। उसे छोटा करें।",
+ "ai.status.tip.offline": "नेटवर्क चला गया है। AI अनुरोध अपने आप फिर भेजेगा।",
+ "ai.status.tip.problems": "मॉडल में चेतावनियाँ या त्रुटियाँ हैं। उन्हें देखने के लिए चेतावनी पैनल खोलें।",
+ "ai.status.tip.saved": "प्रोजेक्ट डिस्क पर लिख दिया गया है।",
+ "ai.status.tip.unsaved": "आखिरी सेव के बाद बदलाव हैं।",
+ "ai.status.tip.unverified": "इन AI मानों की अभी तक जाँच नहीं हुई है। ERP निर्यात से पहले इन्हें जाँचें।",
+ "ai.status.tip.waiting": "AI ने एक प्रश्न पूछा है। आगे बढ़ने के लिए उसका उत्तर दें।",
+ "ai.status.tip.working": "AI उत्तर दे रहा है या कोई चरण चला रहा है। रोकने से बारी समाप्त होती है; कुछ भी लागू नहीं होता।",
+ "ai.status.title_waiting": "AI आपका इंतज़ार कर रहा है",
+ "ai.status.title_working": "AI काम कर रहा है",
+ "ai.status.title_working_step": "AI · चरण {k} / {n}",
+ "ai.status.undo_tip": "अनडू: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# change",
+  "other": "# changes"
+ },
+ "ai.status.unsaved": "सहेजा नहीं गया",
+ "ai.status.unverified": {
+  "one": "# AI value not checked",
+  "other": "# AI values not checked"
+ },
+ "ai.status.waiting": "आपका इंतज़ार है",
+ "ai.status.working": "AI काम कर रहा है · {secs} s",
+ "ai.status.working_step": "AI काम कर रहा है · चरण {k} / {n} · {secs} s",
+ "plan.hint.describe": "प्रोजेक्ट का वर्णन करें",
+ "plan.hint.describe.tip": "AI खोलें और बताएँ कि क्या बनाना है"
+}

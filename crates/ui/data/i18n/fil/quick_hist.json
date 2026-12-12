@@ -22,7 +22,7 @@
  "tip.menu.title": "Kanang pindot",
  "tip.menu.text": "I-right-click ang elemento para sa menu ng kategorya nito: piliin ang kahawig, ihiwalay, itago, type, parameter, burahin.",
  "tip.hud.title": "Mga katangian sa cursor",
- "tip.hud.text": "Lumalabas sa tabi ng cursor ang mga pangunahing parameter ng pinili. Mag-type ng halaga at pindutin ang Enter — hindi kailangan ang panel ng mga katangian.",
+ "tip.hud.text": "Lumalabas sa tabi ng cursor ang mga pangunahing parameter ng pinili. Mag-type ng halaga at pindutin ang Enter - hindi kailangan ang panel ng mga katangian.",
  "tip.multi.title": "Maraming elemento nang sabay",
  "tip.multi.text": "Kapag maraming elemento ang pinili, ipinapakita ang magkakaibang halaga bilang “<iba-iba>”; ang bagong halaga ay mapupunta sa lahat sa isang undo step.",
  "tip.chain.title": "Magkakadikit na pader",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Dalawang Latin na letra na tinype sa view",
  "quick.keys.need_mod": "Kailangan ng Ctrl o Alt (o F-key); ang mga simpleng letra ay mapupunta sa two-letter key",
  "quick.keys.reserved": "Nakalaan ng sistema ang {key}",
- "quick.keys.taken": "Ang {key} ay sa “{cmd}” — inalis doon",
+ "quick.keys.taken": "Ang {key} ay sa “{cmd}” - inalis doon",
  "quick.keys.conflicts": "Mga conflict: {n}",
  "quick.keys.c_chord": "{key}: itinira ng “{kept}”, inalis sa “{dropped}”",
  "quick.keys.c_reserved": "Ang {key} sa “{cmd}” ay nakalaan ng sistema",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Masa: {what}",
  "hist.slab_edit": "Napalitan ang sahig",
  "hist.roof_edit": "Napalitan ang bubong",
- "hist.reach": "Napalitan ang mode ng katulong"
+ "hist.reach": "Napalitan ang mode ng katulong",
+ "quick.hud.all": "Lahat ng command para sa pagpili"
 }

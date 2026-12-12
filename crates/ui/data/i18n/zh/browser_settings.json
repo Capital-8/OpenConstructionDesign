@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "类型"
+ "props.type_head": "类型",
+ "recover.killed": "程序未正常结束，也未写入崩溃记录：很可能是被外部终止。",
+ "wall_ext.label": "墙面侧",
+ "wall_ext.exterior": "外侧",
+ "wall_ext.interior": "内侧",
+ "wall_ext.auto": "自动",
+ "wall_ext.auto_is": "自动（{side}）"
 }

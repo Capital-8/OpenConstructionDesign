@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# giá trị do AI đặt",
+  "other": "# giá trị do AI đặt"
+ },
+ "ai.status.auth_hint": "Dịch vụ không chấp nhận khóa. Mở cài đặt khóa hoặc thử lại.",
+ "ai.status.background": "Nền: {name}",
+ "ai.status.background_pct": "Nền: {name} · {pct}%",
+ "ai.status.connected": "Đã kết nối · {where}",
+ "ai.status.draft": "Bản nháp",
+ "ai.status.erp": {
+  "one": "# chỗ thiếu cho ERP",
+  "other": "# chỗ thiếu cho ERP"
+ },
+ "ai.status.key_rejected": "Khóa không được chấp nhận",
+ "ai.status.key_settings": "Mở cài đặt khóa",
+ "ai.status.limit": "Giới hạn: {pct}% của yêu cầu",
+ "ai.status.offline": "Không có kết nối · thử lại sau {secs} s",
+ "ai.status.problems": {
+  "one": "# vấn đề",
+  "other": "# vấn đề"
+ },
+ "ai.status.saved": "Đã lưu",
+ "ai.status.sev.attention": "Cần xem",
+ "ai.status.sev.go": "Đang chạy",
+ "ai.status.sev.stop": "Đã dừng",
+ "ai.status.tip.ai_made": "AI đã đặt các giá trị tham số này.",
+ "ai.status.tip.background": "Một tác vụ nền đang chạy: tính toán, xuất hoặc tải lên.",
+ "ai.status.tip.connected": "Kết nối đã thiết lập và có thể hỏi AI.",
+ "ai.status.tip.draft": "Đang hiển thị một kế hoạch nhưng chưa ghi. Mô hình chỉ thay đổi khi bạn nhấn Áp dụng.",
+ "ai.status.tip.erp": "Gói ERP sẽ dừng ở các chỗ thiếu này. Hãy điền vào hoặc hỏi AI.",
+ "ai.status.tip.key_rejected": "Dịch vụ không chấp nhận khóa. Mở cài đặt khóa và kiểm tra lại.",
+ "ai.status.tip.limit": "Tin nhắn tiếp theo chiếm phần lớn những gì mô hình có thể đọc. Hãy rút ngắn.",
+ "ai.status.tip.offline": "Mất kết nối mạng. AI sẽ tự gửi lại yêu cầu.",
+ "ai.status.tip.problems": "Mô hình có cảnh báo hoặc lỗi. Mở bảng cảnh báo để xem.",
+ "ai.status.tip.saved": "Dự án đã được ghi xuống đĩa.",
+ "ai.status.tip.unsaved": "Có thay đổi sau lần lưu cuối.",
+ "ai.status.tip.unverified": "Chưa ai kiểm tra các giá trị AI này. Hãy kiểm tra trước khi xuất ERP.",
+ "ai.status.tip.waiting": "AI đã hỏi một câu. Trả lời để tiếp tục.",
+ "ai.status.tip.working": "AI đang trả lời hoặc chạy một bước. Dừng sẽ kết thúc lượt; không có gì được áp dụng.",
+ "ai.status.title_waiting": "AI đang chờ bạn",
+ "ai.status.title_working": "AI đang làm việc",
+ "ai.status.title_working_step": "AI · bước {k} / {n}",
+ "ai.status.undo_tip": "Hoàn tác: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# thay đổi",
+  "other": "# thay đổi"
+ },
+ "ai.status.unsaved": "Chưa lưu",
+ "ai.status.unverified": {
+  "one": "# giá trị AI chưa kiểm tra",
+  "other": "# giá trị AI chưa kiểm tra"
+ },
+ "ai.status.waiting": "Đang chờ bạn",
+ "ai.status.working": "AI đang làm việc · {secs} s",
+ "ai.status.working_step": "AI đang làm việc · bước {k} / {n} · {secs} s",
+ "plan.hint.describe": "Mô tả dự án",
+ "plan.hint.describe.tip": "Mở AI và mô tả những gì cần xây dựng"
+}

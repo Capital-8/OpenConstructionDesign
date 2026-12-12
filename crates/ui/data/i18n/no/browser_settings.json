@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Type"
+ "props.type_head": "Type",
+ "recover.killed": "Programmet avsluttet ikke normalt og skrev ingen krasjrapport: det ble sannsynligvis avsluttet utenfra.",
+ "wall_ext.label": "Veggside",
+ "wall_ext.exterior": "Utvendig",
+ "wall_ext.interior": "Innvendig",
+ "wall_ext.auto": "Automatisk",
+ "wall_ext.auto_is": "Automatisk ({side})"
 }

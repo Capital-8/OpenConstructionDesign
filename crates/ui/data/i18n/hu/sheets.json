@@ -14,7 +14,7 @@
  "sheets.print.done": "Lapok: {n} · fájlok: {files} → {dir}",
  "sheets.print.replaced": " · felülírva: {n}",
  "sheets.print.default_file": "Lapok.pdf",
- "sheets.err.number_taken": "A(z) {number} szám már foglalt — {name}",
+ "sheets.err.number_taken": "A(z) {number} szám már foglalt - {name}",
  "sheets.err.paper": "Ismeretlen papírméret: {paper}",
  "sheets.err.standard": "Ismeretlen címtábla-szabvány: {standard}",
  "sheets.err.no_such": "A(z) {what} már nem létezik",
@@ -29,5 +29,6 @@
  "sheets.err.position": "A lapon lévő pozíciónak véges számnak kell lennie",
  "sheets.err.crop": "A kivágásnak nem üres téglalapnak kell lennie",
  "sheets.err.single_view": "A nézetablaknak pontosan egy nézetet kell mutatnia",
- "cmd.view.plan_sheets": "Alaprajzlapok minden szinthez"
+ "cmd.view.plan_sheets": "Alaprajzlapok minden szinthez",
+ "sheets.new.empty_hint": "Az új lap üres: a nézeteket Ön helyezi el. Vagy készítsen egyszerre minden lapot, alaprajzokkal, metszetekkel és nézetekkel."
 }

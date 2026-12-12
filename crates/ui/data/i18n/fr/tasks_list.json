@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Construction du brouillon",
+ "job.title.ai": "L'IA travaille",
+ "sb.tasks.desc": "Affiche chaque tâche en cours. Chacune peut être annulée ici.",
+ "sb.tasks.more": {
+  "one": "# autre tâche en cours",
+  "other": "# autres tâches en cours"
+ },
+ "sb.tasks.stop": "Annuler : {name}",
+ "sb.tasks.title": "En cours d'exécution"
+}

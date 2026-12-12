@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Pagsamahin ang kopya ng kasamahan",
  "api.cmd.source_reimport": "I-import muli ang isang IFC source mula sa file nito",
  "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito",
- "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito",
  "api.cmd.list_groups": "Ilista ang mga grupo ng elemento kasama ang mga instance at miyembro",
- "api.cmd.list_boundary_links": "Ilista ang mga gilid ng balangkas at ang mga pader na sinusundan"
+ "api.cmd.list_boundary_links": "Ilista ang mga gilid ng balangkas at ang mga pader na sinusundan",
+ "api.cmd.render_sheet": "Offscreen na larawan ng drowing sheet",
+ "api.cmd.check_layout": "Clearance ng pinto, abot at lapad ng kuwarto",
+ "api.cmd.history_recent": "Ipakita ang pinakabagong hakbang ng undo log",
+ "api.cmd.undo_step": "Bawiin ang pinakabagong hakbang ng undo log",
+ "api.cmd.redo_step": "Ibalik ang hakbang na binawi",
+ "api.cmd.check_ids": "Suriin ang model laban sa IDS",
+ "api.cmd.open_sample": "Buksan ang sample na proyekto",
+ "api.cmd.list_versions": "Ilista ang mga naka-save na bersyon ng proyekto",
+ "api.cmd.compare_versions": "Ikumpara ang dalawang naka-save na bersyon",
+ "api.cmd.restore_version": "Humiling na ibalik ang isang naka-save na bersyon"
 }

@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Comprimi l'assistente AI",
+ "ai.card.error": "Qualcosa non ha funzionato: apri l'assistente AI per vedere cosa",
+ "ai.card.expand": "Apri l'assistente AI",
+ "ai.card.jump": "Vai all'ultimo",
+ "ai.card.jump_new": {
+  "one": "# nuovo",
+  "other": "# nuovi"
+ },
+ "ai.card.leave": "Questo interrompe la risposta in corso e scarta la bozza in attesa. La conversazione viene conservata.",
+ "ai.card.leave_no": "Resta qui",
+ "ai.card.leave_yes": "Continua",
+ "ai.card.left": "Sposta a sinistra",
+ "ai.card.menu": "Posizione della scheda",
+ "ai.card.new": "Nuova conversazione",
+ "ai.card.pill": "Passo {k} di {n} · {name}",
+ "ai.card.pill_wait": "In attesa del modello",
+ "ai.card.pin": "Fissa al lato",
+ "ai.card.previous": "Conversazione precedente",
+ "ai.card.reset": "Ripristina posizione e dimensione",
+ "ai.card.right": "Sposta a destra",
+ "ai.card.tag": "Mostra questo elemento",
+ "ai.card.tag_many": "Elementi nascosti: {n}. Apri l'elenco",
+ "ai.card.tag_row": "Elemento {n}",
+ "ai.card.unpin": "Rimuovi il fissaggio e fluttua sopra il disegno",
+ "ai.card.unread": {
+  "one": "# nuovo messaggio",
+  "other": "# nuovi messaggi"
+ }
+}

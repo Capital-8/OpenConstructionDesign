@@ -54,5 +54,7 @@
  "data_export.info.scale": "Kartskala",
  "data_export.info.crs_code": "KRS-kode",
  "data_export.info.crs_name": "KRS-navn",
- "data_export.info.crs_vertical": "Vertikal datum"
+ "data_export.info.crs_vertical": "Vertikal datum",
+ "data_export.web.saved": "Lastet ned: {file}",
+ "data_export.web.desktop": "Ikke tilgjengelig i nettleseren ennå: bruk skrivebordsprogrammet"
 }

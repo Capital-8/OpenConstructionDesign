@@ -14,7 +14,7 @@
  "sheets.print.done": "Varaqlar: {n} · fayllar: {files} → {dir}",
  "sheets.print.replaced": " · qayta yozildi: {n}",
  "sheets.print.default_file": "Varaqlar.pdf",
- "sheets.err.number_taken": "Raqam band: {number} — {name}",
+ "sheets.err.number_taken": "Raqam band: {number} - {name}",
  "sheets.err.paper": "Noma'lum qog'oz o'lchami {paper}",
  "sheets.err.standard": "Noma'lum sarlavha bloki standarti {standard}",
  "sheets.err.no_such": "{what} endi mavjud emas",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Varaqdagi o'rin chekli son bo'lishi kerak",
  "sheets.err.crop": "Kesish bo'sh bo'lmagan quti bo'lishi kerak",
  "sheets.err.single_view": "Viewport aynan bitta ko'rinishni ko'rsatishi kerak",
- "cmd.view.plan_sheets": "Barcha sathlarning reja varaqlari"
+ "cmd.view.plan_sheets": "Barcha sathlarning reja varaqlari",
+ "sheets.new.empty_hint": "Yangi varaq bo'sh: ko'rinishlarni o'zingiz joylashtirasiz. Yoki barcha varaqlarni reja, kesim va ko'rinishlar bilan bir vaqtda yarating."
 }

@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Тип"
+ "props.type_head": "Тип",
+ "recover.killed": "Програмата не приключи нормално и не записа бележка за срив: вероятно е била прекратена отвън.",
+ "wall_ext.label": "Страна на стената",
+ "wall_ext.exterior": "Външна",
+ "wall_ext.interior": "Вътрешна",
+ "wall_ext.auto": "Автоматична",
+ "wall_ext.auto_is": "Автоматична ({side})"
 }

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Tanda",
  "steel.col.thickness_mm": "Tebal, mm",
- "steel.col.area_m2": "Luas, m²"
+ "steel.col.area_m2": "Luas, m²",
+ "steel.type.post_cap": "Tutup tiang",
+ "steel.type.beam_bracket": "Penahan balok",
+ "steel.type.half_lap": "Sambungan setengah tindih",
+ "steel.type.mortise_tenon": "Purus dan pen",
+ "steel.type.dowel_seat": "Dudukan pasak",
+ "steel.role.screw": "Sekrup",
+ "steel.role.dowel": "Pasak",
+ "steel.role.corbel": "Konsol"
 }

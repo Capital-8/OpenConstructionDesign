@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Modifica delle proprietà della vista",
  "ai.tool.create_section": "Creazione di una sezione",
- "ai.tool.set_3d_view": "Regolazione della vista 3D"
+ "ai.tool.set_3d_view": "Regolazione della vista 3D",
+ "ai.tool.open_sample": "Apertura del progetto di esempio"
 }

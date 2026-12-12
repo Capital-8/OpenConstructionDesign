@@ -10,7 +10,7 @@
  "dset.title.plan": "{level}-plan",
  "dset.title.plan_typical": "Typisk etasjeplan ({levels})",
  "dset.title.section": "Snitt {name}",
- "dset.title.elevation_axes": "Fasade {a}–{b}",
+ "dset.title.elevation_axes": "Fasade {a}-{b}",
  "dset.title.elevation_north": "Nordfasade",
  "dset.title.elevation_south": "Sørfasade",
  "dset.title.elevation_east": "Østfasade",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Forseglet betong",
  "dset.finish.tile_frost": "Frostbestandig flis",
  "dset.finish.plaster": "Puss",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Noen visninger tegnes grovere enn {scale}, den grøvste målestokken prosjektlandet vanligvis godtar: velg et større papir eller del bygget",
+ "dset.area.decimal": "."
 }

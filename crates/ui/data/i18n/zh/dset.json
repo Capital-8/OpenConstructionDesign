@@ -10,7 +10,7 @@
  "dset.title.plan": "{level} 平面",
  "dset.title.plan_typical": "标准层平面（{levels}）",
  "dset.title.section": "剖面 {name}",
- "dset.title.elevation_axes": "立面 {a}–{b}",
+ "dset.title.elevation_axes": "立面 {a}-{b}",
  "dset.title.elevation_north": "北立面",
  "dset.title.elevation_south": "南立面",
  "dset.title.elevation_east": "东立面",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "密封混凝土",
  "dset.finish.tile_frost": "防冻瓷砖",
  "dset.finish.plaster": "抹灰",
- "dset.finish.laminate": "强化复合地板"
+ "dset.finish.laminate": "强化复合地板",
+ "dset.warn.country_scale": "部分视图的比例比 {scale}（本国通常接受的最粗比例）更粗：请选择更大的图纸或拆分建筑",
+ "dset.area.decimal": "."
 }

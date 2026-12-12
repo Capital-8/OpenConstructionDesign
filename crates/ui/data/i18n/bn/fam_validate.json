@@ -22,5 +22,15 @@
  "fam.val.budget": "সংজ্ঞা আকারের সীমা ছাড়িয়ে গেছে",
  "fam.val.budget.hint": "ছোট ফ্যামিলিতে ভাগ করুন বা সংখ্যা কমান।",
  "fam.val.eval_timeout": "পরীক্ষায় অনেক সময় লেগেছে",
- "fam.val.eval_timeout.hint": "সংজ্ঞাটি সরল করুন।"
+ "fam.val.eval_timeout.hint": "সংজ্ঞাটি সরল করুন।",
+ "fam.val.missing_meta": "পরিবারে আদর্শ তথ্য নেই",
+ "fam.val.missing_meta.hint": "যোগ করুন: সংস্করণ, uid, kind, Description, Manufacturer, CostUnit ও একটি শ্রেণীবিভাগ কোড।",
+ "fam.val.no_symbol": "পরিবারে কোনো প্ল্যান প্রতীক নেই",
+ "fam.val.no_symbol.hint": "একটি প্রতীক যোগ করুন: প্ল্যানে প্রতীক দেখায়, কাটা বডি নয়।",
+ "fam.val.mep_no_connector": "ইঞ্জিনিয়ারিং পরিবারে কোনো কানেক্টর নেই",
+ "fam.val.mep_no_connector.hint": "একটি কানেক্টর যোগ করুন যাতে পরিবারটি পাইপ, ডাক্ট বা কেবল নেটওয়ার্কে যুক্ত হয়।",
+ "fam.val.literal_material": "একটি বডির উপকরণ স্থির",
+ "fam.val.literal_material.hint": "বডিকে একটি উপকরণ প্যারামিটার দিন, যাতে ফিনিশ বদলাতে পারে।",
+ "fam.val.small_body_coarse": "একটি ছোট বডি মোটা স্তরে দেখানো হয়",
+ "fam.val.small_body_coarse.hint": "ছোট বডি শুধু সূক্ষ্মতর বিবরণের স্তরে দেখান।"
 }

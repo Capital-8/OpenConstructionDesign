@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Thân",
+ "fam_params.condition": "Điều kiện",
+ "fam_params.copy": "Sao chép bảng",
+ "fam_params.dim": "Kích thước thành tham số",
+ "fam_params.from": "Từ mặt phẳng",
+ "fam_params.instance": "Tham số thể hiện",
+ "fam_params.make": "Tạo tham số",
+ "fam_params.name": "Tham số",
+ "fam_params.paste": "Áp dụng bảng đã dán",
+ "fam_params.paste_hint": "Dán ô từ bảng tính: hàng đầu là tên tham số, cột đầu là tên kiểu",
+ "fam_params.show_if": "Hiển thị nếu",
+ "fam_params.tip_condition": "Thân hiển thị khi điều kiện đúng, ví dụ Chiều rộng > 1200 mm; để trống thì luôn hiển thị",
+ "fam_params.tip_instance": "Tham số thể hiện: chỉ áp dụng cho thể hiện này. Bắt đầu bằng = để nhập công thức",
+ "fam_params.tip_name": "Tên của tham số chiều dài mới; nó bắt đầu từ khoảng cách đo được nên không có gì di chuyển",
+ "fam_params.tip_type": "Tham số kiểu: mọi thể hiện của kiểu này sẽ theo. Bắt đầu bằng = để nhập công thức, ví dụ = Chiều rộng / 2 - 50 mm",
+ "fam_params.title": "Tham số họ",
+ "fam_params.to": "Đến mặt phẳng",
+ "fam_params.type": "Kiểu",
+ "fam_params.types": "Kiểu"
+}

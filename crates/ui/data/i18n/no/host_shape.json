@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "veggtopper koblet fra",
  "host_shape.status.straight_wall": "en rett vegg kreves",
  "host_shape.status.roof_extruded": "tak ved ekstrudering opprettet",
- "warn.kind.cut": "Utskjæring eller feste ikke bygget"
+ "warn.kind.cut": "Utskjæring eller feste ikke bygget",
+ "host_shape.status.dormer_needs_roof": "en takkvist trenger et tak på dette nivået: tegn et tak først"
 }

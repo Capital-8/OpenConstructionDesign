@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Taslak oluşturuluyor",
+ "job.title.ai": "YZ çalışıyor",
+ "sb.tasks.desc": "Çalışan her görevi gösterir. Her biri orada iptal edilebilir.",
+ "sb.tasks.more": {
+  "one": "# görev daha çalışıyor",
+  "other": "# görev daha çalışıyor"
+ },
+ "sb.tasks.stop": "İptal: {name}",
+ "sb.tasks.title": "Şu an çalışanlar"
+}

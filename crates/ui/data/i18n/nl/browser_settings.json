@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Type"
+ "props.type_head": "Type",
+ "recover.killed": "Het programma is niet normaal beëindigd en heeft geen crashmelding geschreven: waarschijnlijk van buitenaf gestopt.",
+ "wall_ext.label": "Wandzijde",
+ "wall_ext.exterior": "Buitenkant",
+ "wall_ext.interior": "Binnenkant",
+ "wall_ext.auto": "Automatisch",
+ "wall_ext.auto_is": "Automatisch ({side})"
 }

@@ -14,7 +14,7 @@
  "sheets.print.done": "Хуудсууд: {n} · файлууд: {files} → {dir}",
  "sheets.print.replaced": " · дарагдсан: {n}",
  "sheets.print.default_file": "Хуудсууд.pdf",
- "sheets.err.number_taken": "Дугаар {number} — {name} ашиглаж байна",
+ "sheets.err.number_taken": "Дугаар {number} - {name} ашиглаж байна",
  "sheets.err.paper": "Үл мэдэгдэх цаасны хэмжээ {paper}",
  "sheets.err.standard": "Үл мэдэгдэх титлийн стандарт {standard}",
  "sheets.err.no_such": "{what} байхгүй болжээ",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Хуудсан дээрх байрлал хязгаартай тоо байх ёстой",
  "sheets.err.crop": "Тайрах хэсэг хоосон биш хайрцаг байх ёстой",
  "sheets.err.single_view": "Харагдах талбар яг нэг харагдац харуулах ёстой",
- "cmd.view.plan_sheets": "Бүх давхрын төлөвлөгөөний хуудас"
+ "cmd.view.plan_sheets": "Бүх давхрын төлөвлөгөөний хуудас",
+ "sheets.new.empty_hint": "Шинэ хуудас хоосон: харагдацуудыг өөрөө байрлуулна. Эсвэл бүх хуудсыг планууд, огтлолууд, харагдацуудтай хамт нэг дор үүсгэнэ."
 }

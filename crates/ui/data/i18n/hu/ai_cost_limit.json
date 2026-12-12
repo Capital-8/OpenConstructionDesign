@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Korlát",
+ "ai.cost_limit.change_tip": "Az AI-asszisztens pénzbeli korlátjának módosítása ebben a projektben. A 0 kikapcsolja.",
+ "ai.cost_limit.field": "Korlát projektenként",
+ "ai.cost_limit.field_hint": "A 0 azt jelenti, hogy nincs korlát.",
+ "ai.cost_limit.field_tip": "Legfeljebb ennyit költhet az AI-asszisztens ebben a projektben, a kapcsolata pénznemében.",
+ "ai.cost_limit.meter": "Az AI-asszisztens költése ebben a projektben: {spent} a(z) {cap} keretből",
+ "ai.cost_limit.meter_off": "Az AI-asszisztens költése ebben a projektben: {spent}, nincs korlát",
+ "ai.cost_limit.meter_tip": "Mennyibe került eddig az AI-asszisztens ebben a projektben a kapcsolata árai szerint, a projektenkénti korlát ellenében. A korlátot átlépő kört nem küldjük el.",
+ "ai.cost_limit.open": "Korlátok megnyitása",
+ "ai.cost_limit.open_tip": "Nyissa meg az AI-beállításokat másik korlát választásához vagy a korlát kikapcsolásához.",
+ "ai.cost_limit.raise": "Emelés {to} értékre és folytatás",
+ "ai.cost_limit.raise_busy": "Várjon előbb a futó kérés befejezésére.",
+ "ai.cost_limit.raise_tip": "Állítsa be a projekt korlátját {to} értékre, és küldje el most az üzenetét.",
+ "ai.cost_limit.set": "Beállítás",
+ "ai.cost_limit.set_empty": "Először írjon be egy számot. A 0 azt jelenti, hogy nincs korlát.",
+ "ai.cost_limit.set_tip": "Ennek a korlátnak a mentése a projekthez.",
+ "ai.cost_limit.settings_hint": "A projekt {n} korláttal indul; a 0 kikapcsolja. A korlátot átlépő kört nem küldjük el.",
+ "ai.cost_limit.stop": "Ez a projekt {spent}-t költött a {cap} korlátjából. Semmi nem ment a szolgáltatóhoz.",
+ "ai.cost_limit.stop_est": "Ez a projekt {spent}-t költött a {cap} korlátjából, a hozzá hasonló kör körülbelül {est}-be kerül. Semmi nem ment a szolgáltatóhoz.",
+ "ai.cost_limit.stop_title": "Nem küldve: a projekt AI-korlátja elérve"
+}

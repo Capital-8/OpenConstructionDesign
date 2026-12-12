@@ -22,7 +22,7 @@
  "tip.menu.title": "Pravý klik",
  "tip.menu.text": "Pravým klikem na prvek otevřete nabídku jeho kategorie: vybrat podobné, izolovat, skrýt, typ, parametry, smazat.",
  "tip.hud.title": "Vlastnosti u kurzoru",
- "tip.hud.text": "U kurzoru se zobrazí klíčové parametry výběru. Zadejte hodnotu a stiskněte Enter — panel vlastností není potřeba.",
+ "tip.hud.text": "U kurzoru se zobrazí klíčové parametry výběru. Zadejte hodnotu a stiskněte Enter - panel vlastností není potřeba.",
  "tip.multi.title": "Mnoho prvků najednou",
  "tip.multi.text": "Při výběru více prvků se rozdílné hodnoty zobrazí jako „<různé>“; nová hodnota jde všem v jednom kroku zpět.",
  "tip.chain.title": "Navazující stěny",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Dvě latinská písmena napsaná v pohledu",
  "quick.keys.need_mod": "Vyžaduje Ctrl nebo Alt (nebo klávesu F); samotná písmena patří dvoupísmenným zkratkám",
  "quick.keys.reserved": "{key} je vyhrazeno systémem",
- "quick.keys.taken": "{key} patřilo k „{cmd}“ — tam odebráno",
+ "quick.keys.taken": "{key} patřilo k „{cmd}“ - tam odebráno",
  "quick.keys.conflicts": "Konflikty: {n}",
  "quick.keys.c_chord": "{key}: ponecháno u „{kept}“, odebráno z „{dropped}“",
  "quick.keys.c_reserved": "{key} u „{cmd}“ je vyhrazeno systémem",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Hmota: {what}",
  "hist.slab_edit": "Podlaha změněna",
  "hist.roof_edit": "Střecha změněna",
- "hist.reach": "Režim asistenta změněn"
+ "hist.reach": "Režim asistenta změněn",
+ "quick.hud.all": "Všechny příkazy pro výběr"
 }

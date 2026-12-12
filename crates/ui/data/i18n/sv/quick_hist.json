@@ -22,7 +22,7 @@
  "tip.menu.title": "Högerklick",
  "tip.menu.text": "Högerklicka på ett element för en meny för dess kategori: markera liknande, isolera, dölj, typ, parametrar, ta bort.",
  "tip.hud.title": "Egenskaper vid markören",
- "tip.hud.text": "Viktiga parametrar för markeringen visas vid markören. Skriv ett värde och tryck Enter — ingen egenskapspanel behövs.",
+ "tip.hud.text": "Viktiga parametrar för markeringen visas vid markören. Skriv ett värde och tryck Enter - ingen egenskapspanel behövs.",
  "tip.multi.title": "Många element samtidigt",
  "tip.multi.text": "Med flera element markerade visas olika värden som “<varierar>”; ett nytt värde går till alla i ett ångra-steg.",
  "tip.chain.title": "Anslutna väggar",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Två latinska bokstäver skrivna i vyn",
  "quick.keys.need_mod": "Kräver Ctrl eller Alt (eller en F-tangent); vanliga bokstäver går till tvåbokstavstangenter",
  "quick.keys.reserved": "{key} används av systemet",
- "quick.keys.taken": "{key} tillhörde “{cmd}” — borttagen där",
+ "quick.keys.taken": "{key} tillhörde “{cmd}” - borttagen där",
  "quick.keys.conflicts": "Konflikter: {n}",
  "quick.keys.c_chord": "{key}: behålls av “{kept}”, borttagen från “{dropped}”",
  "quick.keys.c_reserved": "{key} på “{cmd}” används av systemet",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Golv ändrat",
  "hist.roof_edit": "Tak ändrat",
- "hist.reach": "Assistentläge ändrat"
+ "hist.reach": "Assistentläge ändrat",
+ "quick.hud.all": "Alla kommandon för markeringen"
 }

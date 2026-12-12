@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Zaškrtněte alespoň jednu kategorii.",
  "xlsx_scope.no_level": "Aktivní podlaží nebylo nalezeno.",
  "xlsx_scope.export": "Export",
- "xlsx_scope.preview_scope": "Exportovaný rozsah: {scope}. Prvky mimo něj nikdy nebudou změněny ani smazány."
+ "xlsx_scope.preview_scope": "Exportovaný rozsah: {scope}. Prvky mimo něj nikdy nebudou změněny ani smazány.",
+ "xlsx_scope.all": "Vše",
+ "xlsx_scope.none": "Žádné"
 }

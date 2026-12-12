@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Маса, kg",
  "steel.col.mark": "Марка",
  "steel.col.thickness_mm": "Дебелина, mm",
- "steel.col.area_m2": "Площ, m²"
+ "steel.col.area_m2": "Площ, m²",
+ "steel.type.post_cap": "Капачка на колона",
+ "steel.type.beam_bracket": "Конзола за греда",
+ "steel.type.half_lap": "Полуотворено съединение",
+ "steel.type.mortise_tenon": "Гнездо и шип",
+ "steel.type.dowel_seat": "Гнездо за дюбел",
+ "steel.role.screw": "Винт",
+ "steel.role.dowel": "Дюбел",
+ "steel.role.corbel": "Конзола"
 }

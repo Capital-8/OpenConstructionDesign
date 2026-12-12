@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Volume du garage",
  "help_sample.landscaping": "Aménagement paysager",
  "help_sample.fire_rating": "Résistance au feu",
- "help_sample.other": "Autre"
+ "help_sample.other": "Autre",
+ "help_sample.sheet_elevations": "Élévations",
+ "help_sample.sheet_section": "Coupe",
+ "help_sample.sheet_schedules": "Nomenclatures",
+ "help_sample.elev_north": "Élévation nord",
+ "help_sample.elev_south": "Élévation sud",
+ "help_sample.elev_east": "Élévation est",
+ "help_sample.elev_west": "Élévation ouest",
+ "help_sample.issue_1": "Fissure de l'enduit près de l'entrée",
+ "help_sample.issue_1_text": "Fissure fine dans l'enduit à côté de la porte d'entrée. Vérifiez le linteau et rebouchez la fissure avant de peindre.",
+ "help_sample.issue_2": "Hauteur de l'appui de la fenêtre de cuisine",
+ "help_sample.issue_2_text": "L'appui est à 0,9 m, soit la hauteur prévue du plan de travail. Remontez l'appui à 1,05 m ou déplacez le plan de travail.",
+ "help_sample.issue_3": "Semelles des poteaux de terrasse",
+ "help_sample.issue_3_text": "Les poteaux de la terrasse n'ont pas encore de semelles dans le modèle. Dimensionnez-les avec l'ingénieur structure."
 }

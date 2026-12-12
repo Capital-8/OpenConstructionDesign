@@ -54,5 +54,7 @@
  "data_export.info.scale": "地图比例",
  "data_export.info.crs_code": "坐标系代码",
  "data_export.info.crs_name": "坐标系名称",
- "data_export.info.crs_vertical": "垂直基准"
+ "data_export.info.crs_vertical": "垂直基准",
+ "data_export.web.saved": "已下载：{file}",
+ "data_export.web.desktop": "浏览器中尚不可用：请使用桌面版程序"
 }

@@ -4,5 +4,11 @@
  "io.w.door": "Pintu",
  "io.w.window": "Jendela",
  "io.w.room": "Ruang",
- "io.w.xl_read_only": "Hanya baca: dihitung ulang dari model saat ekspor; perubahan di sini tidak diterapkan."
+ "io.w.xl_read_only": "Hanya baca: dihitung ulang dari model saat ekspor; perubahan di sini tidak diterapkan.",
+ "io.w.est_no_rate": "tanpa harga satuan",
+ "io.w.est_complete": "lengkap: setiap lapisan memiliki harga satuan",
+ "io.w.est_incomplete": "TIDAK LENGKAP: total tidak menyertakan {n} material tanpa harga satuan yang dapat dipakai: {list}. {pct} % volume sudah diberi harga.",
+ "io.w.est_status": "Status estimasi",
+ "io.w.est_priced_pct": "Volume yang diberi harga, %",
+ "io.w.est_part_unpriced": "{n} dari {of} lapisan tanpa harga satuan"
 }

@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Гаражийн эзлэхүүн",
  "help_sample.landscaping": "Тохижилт",
  "help_sample.fire_rating": "Галд тэсвэрлэх чанар",
- "help_sample.other": "Бусад"
+ "help_sample.other": "Бусад",
+ "help_sample.sheet_elevations": "Фасадууд",
+ "help_sample.sheet_section": "Огтлол",
+ "help_sample.sheet_schedules": "Жагсаалтууд",
+ "help_sample.elev_north": "Хойд фасад",
+ "help_sample.elev_south": "Өмнөд фасад",
+ "help_sample.elev_east": "Зүүн фасад",
+ "help_sample.elev_west": "Баруун фасад",
+ "help_sample.issue_1": "Орцны дэргэдэх гадаргын хагарал",
+ "help_sample.issue_1_text": "Орцны хаалганы хажууд гадаргын нарийн хагарал байна. Будахаас өмнө дээд дамыг шалгаж, хагарлыг битүүмжилнэ үү.",
+ "help_sample.issue_2": "Гал тогооны цонхны суурийн өндөр",
+ "help_sample.issue_2_text": "Суурь 0.9 м өндөртэй, төлөвлөсөн ажлын ширээтэй адил өндөр. Суурийг 1.05 м болгож өсгөх эсвэл ажлын ширээг зөөнө үү.",
+ "help_sample.issue_3": "Дэнж багануудын суурь",
+ "help_sample.issue_3_text": "Дэнжийн багануудад загварт суурь одоогоор байхгүй. Бүтцийн инженертэй хамтран хэмжээг тогтооно уу."
 }

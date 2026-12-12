@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Kamida bitta kategoriyani belgilang.",
  "xlsx_scope.no_level": "Faol sath topilmadi.",
  "xlsx_scope.export": "Eksport",
- "xlsx_scope.preview_scope": "Eksport qilingan doira: {scope}. Undan tashqaridagi elementlar hech qachon o'zgartirilmaydi yoki o'chirilmaydi."
+ "xlsx_scope.preview_scope": "Eksport qilingan doira: {scope}. Undan tashqaridagi elementlar hech qachon o'zgartirilmaydi yoki o'chirilmaydi.",
+ "xlsx_scope.all": "Hammasi",
+ "xlsx_scope.none": "Hech biri"
 }

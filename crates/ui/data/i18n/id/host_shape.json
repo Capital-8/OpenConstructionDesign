@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "ujung dinding dilepas",
  "host_shape.status.straight_wall": "diperlukan dinding lurus",
  "host_shape.status.roof_extruded": "atap dengan ekstrusi dibuat",
- "warn.kind.cut": "Potongan atau sambungan belum dibuat"
+ "warn.kind.cut": "Potongan atau sambungan belum dibuat",
+ "host_shape.status.dormer_needs_roof": "dormer memerlukan atap di level ini: gambar atap terlebih dahulu"
 }

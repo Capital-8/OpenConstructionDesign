@@ -14,7 +14,7 @@
  "sheets.print.done": "Bladen: {n} · bestanden: {files} → {dir}",
  "sheets.print.replaced": " · overschreven: {n}",
  "sheets.print.default_file": "Bladen.pdf",
- "sheets.err.number_taken": "Nummer al in gebruik door {number} — {name}",
+ "sheets.err.number_taken": "Nummer al in gebruik door {number} - {name}",
  "sheets.err.paper": "Onbekend papierformaat {paper}",
  "sheets.err.standard": "Onbekende titelbloknorm {standard}",
  "sheets.err.no_such": "{what} bestaat niet meer",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Positie op het blad moet een eindig getal zijn",
  "sheets.err.crop": "Bijsnijden moet een niet-leeg kader zijn",
  "sheets.err.single_view": "De viewport moet precies één weergave tonen",
- "cmd.view.plan_sheets": "Plattegrondbladen voor alle bouwlagen"
+ "cmd.view.plan_sheets": "Plattegrondbladen voor alle bouwlagen",
+ "sheets.new.empty_hint": "Het nieuwe blad is leeg: de aanzichten plaats je zelf. Of maak alle bladen tegelijk, met plattegronden, doorsneden en aanzichten."
 }

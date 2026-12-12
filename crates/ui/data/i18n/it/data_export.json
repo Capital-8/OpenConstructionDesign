@@ -54,5 +54,7 @@
  "data_export.info.scale": "Scala della mappa",
  "data_export.info.crs_code": "Codice CRS",
  "data_export.info.crs_name": "Nome CRS",
- "data_export.info.crs_vertical": "Datum verticale"
+ "data_export.info.crs_vertical": "Datum verticale",
+ "data_export.web.saved": "Scaricato: {file}",
+ "data_export.web.desktop": "Non ancora disponibile nel browser: usa il programma desktop"
 }

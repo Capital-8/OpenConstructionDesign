@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masse, kg",
  "steel.col.mark": "Mærke",
  "steel.col.thickness_mm": "Tykkelse, mm",
- "steel.col.area_m2": "Areal, m²"
+ "steel.col.area_m2": "Areal, m²",
+ "steel.type.post_cap": "Stolpehætte",
+ "steel.type.beam_bracket": "Bjælkekonsol",
+ "steel.type.half_lap": "Overlappende samling",
+ "steel.type.mortise_tenon": "Tap og gat",
+ "steel.type.dowel_seat": "Dybleseng",
+ "steel.role.screw": "Skrue",
+ "steel.role.dowel": "Dybel",
+ "steel.role.corbel": "Konsol"
 }

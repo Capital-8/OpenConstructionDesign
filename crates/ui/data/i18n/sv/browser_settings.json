@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Typ"
+ "props.type_head": "Typ",
+ "recover.killed": "Programmet avslutades inte normalt och skrev ingen kraschrapport: det avbröts troligen utifrån.",
+ "wall_ext.label": "Väggsida",
+ "wall_ext.exterior": "Utsida",
+ "wall_ext.interior": "Insida",
+ "wall_ext.auto": "Automatisk",
+ "wall_ext.auto_is": "Automatisk ({side})"
 }

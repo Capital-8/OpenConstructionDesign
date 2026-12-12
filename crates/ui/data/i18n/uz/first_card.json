@@ -5,5 +5,12 @@
  "first_card.card.step3": "XLSX-da tahrirlang, oldindan ko'rinishni tekshiring, Qo'llash",
  "first_card.card.spreadsheet": "XLSX-da tahrirlash",
  "first_card.card.skip": "O'tkazib yuborish",
- "first_card.card.done": "Tayyor: model va ish kitobi mos keladi"
+ "first_card.card.done": "Tayyor: model va ish kitobi mos keladi",
+ "first_card.card.pdf": "Varaqni PDF sifatida",
+ "first_card.card.pdf_hint": "1-varaqni, ya'ni birinchi qavat rejasini PDF fayl sifatida saqlang",
+ "first_card.card.estimate": "Smetani XLSX sifatida",
+ "first_card.card.estimate_hint": "Har bir qatlamning xarajat smetasini qavatlar bo'yicha miqdorlar bilan XLSX kitobi sifatida saqlang",
+ "first_card.card.estimate_file": "Smeta",
+ "first_card.card.saved": "{file} saqlandi",
+ "first_card.card.failed": "Saqlab bo'lmadi: {e}"
 }

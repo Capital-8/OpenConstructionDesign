@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "व्यू के गुण बदलना",
  "ai.tool.create_section": "सेक्शन बनाना",
- "ai.tool.set_3d_view": "3D व्यू समायोजित करना"
+ "ai.tool.set_3d_view": "3D व्यू समायोजित करना",
+ "ai.tool.open_sample": "नमूना प्रोजेक्ट खोला जा रहा है"
 }

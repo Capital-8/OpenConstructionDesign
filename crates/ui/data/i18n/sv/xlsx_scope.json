@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Markera minst en kategori.",
  "xlsx_scope.no_level": "Den aktiva nivån hittades inte.",
  "xlsx_scope.export": "Exportera",
- "xlsx_scope.preview_scope": "Exporterat omfång: {scope}. Element utanför det ändras eller tas aldrig bort."
+ "xlsx_scope.preview_scope": "Exporterat omfång: {scope}. Element utanför det ändras eller tas aldrig bort.",
+ "xlsx_scope.all": "Alla",
+ "xlsx_scope.none": "Ingen"
 }

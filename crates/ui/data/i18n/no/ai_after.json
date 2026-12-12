@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Komponenten står løs fra veggen sin",
+ "ai.check.room_no_door": "Rom {room} har ingen dør",
+ "ai.check.sheet_no_dims": "Tegning {sheet} viser en plantegning uten mål",
+ "ai.check.wall_free_end": "Veggender som ikke er koblet til noen annen vegg: {n}",
+ "ai.items.group.tip": {
+  "one": "Ta med eller utelat # element i denne gruppen i Bruk",
+  "other": "Ta med eller utelat alle # elementene i denne gruppen i Bruk"
+ },
+ "ai_after.clean": "Sjekk etter Bruk: ingenting å se på",
+ "ai_after.failed": "Sjekken etter Bruk kunne ikke kjøres. Åpne fanen Kontroller for å kjøre den på nytt.",
+ "ai_after.found": {
+  "one": "Sjekket etter Bruk: # ting å se på",
+  "other": "Sjekket etter Bruk: # ting å se på"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Kollisjoner",
+ "ai_after.group.hosted": "Løsrevet fra vert",
+ "ai_after.group.room_door": "Rom uten dør",
+ "ai_after.group.sheet_dims": "Tegninger uten mål",
+ "ai_after.group.wall_end": "Frittstående vegger",
+ "ai_after.more": "{n} til i fanen Kontroller",
+ "ai_after.tip": "Sjekket etter Bruk: kollisjoner, veggender, romdører, vertselementer og tegningsmål. Klikk på et funn for å gå til det.",
+ "ai_meter.cache": "hurtigbuffer {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "igjen av prosjektgrensen: {left} av {cap}",
+ "ai_meter.over": "ett steg kan koste opptil {step}, prosjektgrensen gjenstår {left}",
+ "ai_meter.step": "#{n} {model}: inn {in} · ut {out} · hurtigbuffer {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "inn {in} · ut {out}"
+}

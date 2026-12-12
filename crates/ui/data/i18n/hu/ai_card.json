@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI-asszisztens összecsukása",
+ "ai.card.error": "Hiba történt: nyissa meg az AI-asszisztenst, és nézze meg, mi",
+ "ai.card.expand": "AI-asszisztens megnyitása",
+ "ai.card.jump": "Ugrás a legfrissebbre",
+ "ai.card.jump_new": {
+  "one": "# új",
+  "other": "# új"
+ },
+ "ai.card.leave": "Ez leállítja a futó választ, és eldobja a várakozó piszkozatot. Maga a beszélgetés megmarad.",
+ "ai.card.leave_no": "Maradjon itt",
+ "ai.card.leave_yes": "Folytatás",
+ "ai.card.left": "Mozgatás balra",
+ "ai.card.menu": "A kártya helye",
+ "ai.card.new": "Új beszélgetés",
+ "ai.card.pill": "{k}. lépés, összesen {n} · {name}",
+ "ai.card.pill_wait": "Várakozás a modellre",
+ "ai.card.pin": "Rögzítés oldalra",
+ "ai.card.previous": "Előző beszélgetés",
+ "ai.card.reset": "Pozíció és méret visszaállítása",
+ "ai.card.right": "Mozgatás jobbra",
+ "ai.card.tag": "Az elem megjelenítése a nézetben",
+ "ai.card.tag_many": "Rejtett elemek: {n}. Lista megnyitása",
+ "ai.card.tag_row": "{n}. elem",
+ "ai.card.unpin": "Feloldás és lebegtetés a rajz felett",
+ "ai.card.unread": {
+  "one": "# új üzenet",
+  "other": "# új üzenet"
+ }
+}

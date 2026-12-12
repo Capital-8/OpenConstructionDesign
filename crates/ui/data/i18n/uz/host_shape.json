@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "devor tepalari ajratildi",
  "host_shape.status.straight_wall": "to'g'ri devor kerak",
  "host_shape.status.roof_extruded": "ekstruziya bilan tom yaratildi",
- "warn.kind.cut": "Kesim yoki biriktirma qurilmadi"
+ "warn.kind.cut": "Kesim yoki biriktirma qurilmadi",
+ "host_shape.status.dormer_needs_roof": "Mansarda uchun bu qavatda tom kerak: avval tomni chizing"
 }

@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "创建、放置、解组、更改或删除构件组",
  "api.cmd.edit_boundary_links": "让楼板、屋顶、天花或竖井轮廓边跟随墙，或解除跟随",
  "api.cmd.tag_elements": "为构件添加标记，或按顺序为门、窗和房间编号",
- "api.cmd.replace_text": "在模型中查找和替换文字"
+ "api.cmd.replace_text": "在模型中查找和替换文字",
+ "api.cmd.trim_lines": "将两条线修剪到其交角处",
+ "api.cmd.extend_line": "将线延伸至边界",
+ "api.cmd.align_line": "将一条线与另一条线对齐",
+ "api.cmd.set_value_source": "记录某个值的来源",
+ "api.cmd.distribute_openings": "沿墙分布门或窗",
+ "api.cmd.author_scene": "一步创建由文字描述的场景：标高、房间、洞口、楼板、屋顶和结构",
+ "api.cmd.create_room": "一步创建房间及其墙、地面、门和窗",
+ "api.cmd.annotate_plans": "标注并为平面图加注标签",
+ "api.cmd.make_family": "从目标创建构件族；目标将成为一个实例",
+ "api.cmd.elem_describe": "列出一个元素的每个参数，包括类型、单位和值",
+ "api.cmd.elem_set": "设置一个元素的一个参数",
+ "api.cmd.edit_type": "编辑类型：复制、命名、层、包覆、参数或 MEP 尺寸",
+ "api.cmd.elem_set_type": "为一个元素指定另一类型或其类型的副本",
+ "api.cmd.mate_connectors": "在连接件处连接两个构件，并移动第二个",
+ "api.cmd.suggest_connections": "为任意材料的构件提供带类型的连接，并附族和原因",
+ "api.cmd.check_connections": "检查连接的间距、边距和冲突结果，并附修复提示",
+ "api.cmd.add_revision_cloud": "修订云线"
 }

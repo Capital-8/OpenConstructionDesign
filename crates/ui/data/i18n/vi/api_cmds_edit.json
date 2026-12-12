@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Tạo, đặt, tách nhóm, thay đổi hoặc xóa nhóm phần tử",
  "api.cmd.edit_boundary_links": "Cho cạnh đường bao của sàn, mái, trần hoặc hộp kỹ thuật bám theo tường, hoặc tách ra",
  "api.cmd.tag_elements": "Gắn thẻ phần tử hoặc đánh số theo thứ tự ký hiệu cửa đi, cửa sổ và phòng",
- "api.cmd.replace_text": "Tìm và thay thế văn bản trong mô hình"
+ "api.cmd.replace_text": "Tìm và thay thế văn bản trong mô hình",
+ "api.cmd.trim_lines": "Cắt hai đường tới góc của chúng",
+ "api.cmd.extend_line": "Kéo dài một đường tới ranh giới",
+ "api.cmd.align_line": "Căn một đường thẳng với đường khác",
+ "api.cmd.set_value_source": "Ghi nhận giá trị lấy từ đâu",
+ "api.cmd.distribute_openings": "Phân bố cửa hoặc cửa sổ dọc theo tường của chúng",
+ "api.cmd.author_scene": "Dựng một cảnh đã mô tả gồm tầng, phòng, lỗ mở, sàn, mái và kết cấu trong một bước",
+ "api.cmd.create_room": "Tạo một phòng cùng tường, sàn, cửa và cửa sổ trong một bước",
+ "api.cmd.annotate_plans": "Ghi kích thước và đánh dấu mặt bằng",
+ "api.cmd.make_family": "Tạo họ cấu kiện từ đối tượng; đối tượng trở thành một thực thể",
+ "api.cmd.elem_describe": "Liệt kê mọi tham số của một phần tử với loại, đơn vị và giá trị",
+ "api.cmd.elem_set": "Đặt một tham số của một phần tử",
+ "api.cmd.edit_type": "Sửa một kiểu: sao chép, đặt tên, lớp, bọc hoặc tham số hay kích thước MEP",
+ "api.cmd.elem_set_type": "Gán cho một phần tử kiểu khác hoặc một bản sao của kiểu của nó",
+ "api.cmd.mate_connectors": "Nối hai cấu kiện tại các điểm nối của chúng, di chuyển cấu kiện thứ hai",
+ "api.cmd.suggest_connections": "Các liên kết có kiểu cho cấu kiện bằng mọi vật liệu, kèm họ và lý do",
+ "api.cmd.check_connections": "Các phát hiện về khoảng cách, mép và va chạm của liên kết, kèm gợi ý sửa",
+ "api.cmd.add_revision_cloud": "Đám mây hiệu chỉnh"
 }

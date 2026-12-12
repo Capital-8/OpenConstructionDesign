@@ -35,7 +35,7 @@
  "tut.walls.1": "Duvar aracını açın (şeritte vurgulanır) veya WA yazın.",
  "tut.walls.2": "4 duvar çizin: planda köşeleri tıklayın. Uzunluk yazın, ör. 6000 ve Enter.",
  "tut.walls.3": "Zinciri Esc ile bitirin.",
- "tut.walls.4": "Duvarı seçmek için tıklayın — özellikleri sağda açılır.",
+ "tut.walls.4": "Duvarı seçmek için tıklayın - özellikleri sağda açılır.",
  "tut.openings.title": "Kapılar ve pencereler",
  "tut.openings.1": "Kapı aracını açın.",
  "tut.openings.2": "Kapı yerleştirin: duvarın üzerine gelin ve tıklayın. Boşluk tuşu açılış yönünü çevirir.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Duvarlara 2 pencere yerleştirin.",
  "tut.rooms.title": "Oda ve geri alma",
  "tut.rooms.1": "Oda konturuna göre Duvar modunu açın.",
- "tut.rooms.2": "Planın boş bir yerinde dikdörtgen çizin — 4 duvar oluşur.",
+ "tut.rooms.2": "Planın boş bir yerinde dikdörtgen çizin - 4 duvar oluşur.",
  "tut.rooms.3": "Son işlemi geri alın: Ctrl+Z.",
  "tut.rooms.4": "Yinelemek için: Ctrl+Shift+Z.",
  "tut.levels.title": "Katlar ve çatı",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Ölçüler ve görünümler",
  "tut.docs.1": "Bir ölçü yerleştirin: iki nokta veya bir duvar seçin.",
  "tut.docs.2": "Kesit oluşturun: kesit çizgisini binanın karşısına çizin.",
- "tut.docs.3": "Etiket yerleştirin: bir kapıya, pencereye veya odaya tıklayın."
+ "tut.docs.3": "Etiket yerleştirin: bir kapıya, pencereye veya odaya tıklayın.",
+ "help.sample.no_sheet": "Projede yazdırılacak pafta yok"
 }

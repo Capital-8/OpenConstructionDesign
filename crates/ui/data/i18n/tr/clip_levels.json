@@ -1,0 +1,13 @@
+{
+ "clip.why.axis": "Analitik eksen, bağlı olduğu elemanı izler: elemanı kopyalayın",
+ "clip.why.height": "Arazinin yüksekliği bilinmiyor: yeniden kopyalayın",
+ "clip.why.host": "Ana elemanında yaşar: ana elemanı onunla birlikte kopyalayın",
+ "clip.why.no_level": "Izgaraların ve referans düzlemlerinin katı yoktur: zaten her kattan geçerler",
+ "clip.why.nothing": "Hiçbir şey yapıştırılmadı",
+ "clip.why.opening": "Bu katta buna ait bir duvar, döşeme veya tavan yok: ana elemanını onunla birlikte kopyalayın",
+ "clip.why.rebar": "Donatı çubukları ana elemanında yaşar: ana elemanı çubuklarıyla birlikte kopyalayın veya çubukları 'Diğer ana eleman…' ile taşıyın…",
+ "clip.why.refs": "Bir ölçü, ölçtüğü elemanlara ihtiyaç duyar: onları onunla birlikte kopyalayın",
+ "clip.why.rooms": "Bir bölge, odaların listesidir: odalarını onunla birlikte kopyalayın",
+ "clip.why.same_level": "Elemanlar zaten bu katta: başka birini seçin",
+ "clip.why.view": "Kesit veya pafta açıklaması kendi görünümünde kalır"
+}

@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Krop",
+ "fam_params.condition": "Betingelse",
+ "fam_params.copy": "Kopiér tabel",
+ "fam_params.dim": "Mål til parameter",
+ "fam_params.from": "Fra plan",
+ "fam_params.instance": "Forekomstparameter",
+ "fam_params.make": "Lav parameter",
+ "fam_params.name": "Parameter",
+ "fam_params.paste": "Anvend indsat tabel",
+ "fam_params.paste_hint": "Indsæt celler fra et regneark: første række parameternavne, første kolonne typenavne",
+ "fam_params.show_if": "Vis hvis",
+ "fam_params.tip_condition": "Kroppen vises, mens betingelsen gælder, fx Bredde > 1200 mm; tomt viser den altid",
+ "fam_params.tip_instance": "Forekomstparameter: kun denne forekomst. Start med = for en formel",
+ "fam_params.tip_name": "Navn på den nye længdeparameter; den starter ved det målte afstand, så intet flytter sig",
+ "fam_params.tip_type": "Typeparameter: hver forekomst af denne type følger. Start med = for en formel, fx = Bredde / 2 - 50 mm",
+ "fam_params.title": "Familieparametre",
+ "fam_params.to": "Til plan",
+ "fam_params.type": "Type",
+ "fam_params.types": "Typer"
+}

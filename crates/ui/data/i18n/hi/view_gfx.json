@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "ग्रिड",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "दृश्यता और ग्राफ़िक्स — {view}",
+ "view_gfx.vv.title": "दृश्यता और ग्राफ़िक्स - {view}",
  "view_gfx.vv.template_banner": "टेम्पलेट “{name}” नियंत्रित करता है: {fields}",
  "view_gfx.vv.detail": "विवरण स्तर",
  "view_gfx.vv.thin": "पतली रेखाएँ",
@@ -187,5 +187,6 @@
  "view_props.template_none": "कोई नहीं",
  "view_props.template_tip": "टेम्पलेट कुछ गुण नियंत्रित करता है: वे “(टेम्पलेट)” के रूप में दिखते हैं और टेम्पलेट में बदले जाते हैं",
  "view_props.by_template": "{value} (टेम्पलेट)",
- "view_props.refused": "व्यू के गुण नहीं बदले: {why}"
+ "view_props.refused": "व्यू के गुण नहीं बदले: {why}",
+ "view_gfx.cat.group": "समूह"
 }

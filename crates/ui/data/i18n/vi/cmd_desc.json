@@ -190,13 +190,13 @@
  "cmd.panel.properties.desc": "Hiện hoặc ẩn bảng thuộc tính của cấu kiện đã chọn.",
  "cmd.panel.issues.desc": "Hiện hoặc ẩn bảng kiểm tra với các vấn đề tìm thấy.",
  "cmd.ui.layout.set.1.desc": "Chuyển sang bố cục giao diện với dải lệnh cổ điển.",
- "cmd.ui.layout.set.2.desc": "Chuyển sang bố cục theo ngữ cảnh – dải lệnh hiển thị các lệnh cho cấu kiện đã chọn.",
+ "cmd.ui.layout.set.2.desc": "Chuyển sang bố cục theo ngữ cảnh - dải lệnh hiển thị các lệnh cho cấu kiện đã chọn.",
  "cmd.ui.layout.set.3.desc": "Chuyển sang bố cục có mặt bằng và góc nhìn 3D đặt cạnh nhau.",
- "cmd.ui.layout.set.4.desc": "Chuyển sang bố cục Tập trung – ít bảng nhất, nhiều không gian nhất cho góc nhìn.",
+ "cmd.ui.layout.set.4.desc": "Chuyển sang bố cục Tập trung - ít bảng nhất, nhiều không gian nhất cho góc nhìn.",
  "cmd.ui.layout.set.5.desc": "Chuyển sang bố cục có mô hình 3D và bảng đặt cạnh nhau.",
  "cmd.ui.layout.next.desc": "Chuyển sang bố cục giao diện tiếp theo.",
  "cmd.ui.layout.prev.desc": "Chuyển sang bố cục giao diện trước đó.",
- "cmd.ui.layout.settings.desc": "Mở cài đặt giao diện – lựa chọn bố cục, dải lệnh và bảng.",
+ "cmd.ui.layout.settings.desc": "Mở cài đặt giao diện - lựa chọn bố cục, dải lệnh và bảng.",
  "cmd.app.help.desc": "Hiển thị trợ giúp cho lệnh đã chọn.",
  "cmd.app.repeat.desc": "Lặp lại lệnh bạn chạy gần nhất.",
  "cmd.mod.apply_hide.desc": "Biến việc ẩn tạm thời hoặc cô lập thành vĩnh viễn cho góc nhìn.",
@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Lập báo cáo các va chạm đã tìm thấy. Chạy tìm kiếm va chạm trước.",
  "cmd.mod.demolish.desc": "Đánh dấu các cấu kiện đã chọn là đã phá dỡ trong giai đoạn hiện tại. Chọn cấu kiện trước.",
  "cmd.mgr.project_params.desc": "Mở tham số dự án: thêm và chỉnh sửa tham số cho các danh mục.",
- "cmd.view.plan_sheets.desc": "Một bản vẽ mặt bằng cho mỗi tầng có cấu kiện, trong một bước: bộ bản vẽ chỉ gồm mặt bằng"
+ "cmd.view.plan_sheets.desc": "Một bản vẽ mặt bằng cho mỗi tầng có cấu kiện, trong một bước: bộ bản vẽ chỉ gồm mặt bằng",
+ "cmd.app.messages.desc": "Mở danh sách thông báo của phiên làm việc này: lỗi, cảnh báo và kết quả, mới nhất trước"
 }

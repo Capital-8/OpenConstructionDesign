@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Komponenten står væk fra sin væg",
+ "ai.check.room_no_door": "Rum {room} har ingen dør",
+ "ai.check.sheet_no_dims": "Ark {sheet} viser en plan uden målangivelser",
+ "ai.check.wall_free_end": "Vægender tilsluttet ingen anden væg: {n}",
+ "ai.items.group.tip": {
+  "one": "Medtag eller udelad # punkt i denne gruppe i Anvend",
+  "other": "Medtag eller udelad alle # punkter i denne gruppe i Anvend"
+ },
+ "ai_after.clean": "Kontrol efter Anvend: intet at kigge på",
+ "ai_after.failed": "Kontrollen efter Anvend kunne ikke køres. Åbn fanen Kontrol for at køre den igen.",
+ "ai_after.found": {
+  "one": "Kontrol efter Anvend: # punkt at kigge på",
+  "other": "Kontrol efter Anvend: # punkter at kigge på"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Kollisioner",
+ "ai_after.group.hosted": "Ude af deres vært",
+ "ai_after.group.room_door": "Rum uden dør",
+ "ai_after.group.sheet_dims": "Ark uden målangivelser",
+ "ai_after.group.wall_end": "Uforbundne vægge",
+ "ai_after.more": "{n} mere på fanen Kontrol",
+ "ai_after.tip": "Kontrolleret på det, som denne Anvend-handling skrev: konflikter, vægenders, rumdøre, indbyggede elementer og målangivelser på ark. Klik på et fund for at gå til det.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "tilbage af projektloftet: {left} af {cap}",
+ "ai_meter.over": "ét trin kan koste op til {step}, projektloftet efterlader {left}",
+ "ai_meter.step": "#{n} {model}: ind {in} · ud {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "ind {in} · ud {out}"
+}

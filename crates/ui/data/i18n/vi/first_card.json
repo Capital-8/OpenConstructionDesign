@@ -5,5 +5,12 @@
  "first_card.card.step3": "Sửa trong bảng tính, kiểm tra xem trước, Áp dụng",
  "first_card.card.spreadsheet": "Sửa trong bảng tính",
  "first_card.card.skip": "Bỏ qua",
- "first_card.card.done": "Xong: mô hình và bảng tính khớp nhau"
+ "first_card.card.done": "Xong: mô hình và bảng tính khớp nhau",
+ "first_card.card.pdf": "Tờ dưới dạng PDF",
+ "first_card.card.pdf_hint": "Lưu tờ 1, mặt bằng tầng trệt, thành tệp PDF",
+ "first_card.card.estimate": "Dự toán dạng XLSX",
+ "first_card.card.estimate_hint": "Lưu dự toán chi phí của mọi lớp, kèm khối lượng theo tầng, thành một sổ XLSX",
+ "first_card.card.estimate_file": "Dự toán",
+ "first_card.card.saved": "Đã lưu {file}",
+ "first_card.card.failed": "Không thể lưu: {e}"
 }

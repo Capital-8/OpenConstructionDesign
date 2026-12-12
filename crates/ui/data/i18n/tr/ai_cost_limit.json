@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limit",
+ "ai.cost_limit.change_tip": "Bu projede yapay zeka asistanının para limitini değiştirin. 0 kapatır.",
+ "ai.cost_limit.field": "Proje başına limit",
+ "ai.cost_limit.field_hint": "0, limit yok demektir.",
+ "ai.cost_limit.field_tip": "Yapay zeka asistanının bu projede, bağlantınızın para biriminde harcayabileceği en yüksek tutar.",
+ "ai.cost_limit.meter": "Bu projede yapay zeka asistanı harcaması: {spent} / {cap}",
+ "ai.cost_limit.meter_off": "Bu projede yapay zeka asistanı harcaması: {spent}, limit yok",
+ "ai.cost_limit.meter_tip": "Bağlantınızın fiyatlarına göre, yapay zeka asistanının bu projede ne kadar harcadığı ve proje başına limit. Limiti aşacak bir tur gönderilmez.",
+ "ai.cost_limit.open": "Limitleri aç",
+ "ai.cost_limit.open_tip": "Başka bir limit seçmek veya kapatmak için yapay zeka ayarlarını açın.",
+ "ai.cost_limit.raise": "{to} değerine yükselt ve devam et",
+ "ai.cost_limit.raise_busy": "Önce çalışan isteğin bitmesini bekleyin.",
+ "ai.cost_limit.raise_tip": "Projenin limitini {to} yapın ve mesajınızı şimdi gönderin.",
+ "ai.cost_limit.set": "Ayarla",
+ "ai.cost_limit.set_empty": "Önce bir sayı yazın. 0, limit yok demektir.",
+ "ai.cost_limit.set_tip": "Bu limiti proje için kaydet.",
+ "ai.cost_limit.settings_hint": "Bir proje {n} limitiyle başlar; 0 kapatır. Limiti aşacak bir tur gönderilmez.",
+ "ai.cost_limit.stop": "Bu proje {cap} limitinin {spent} kadarını harcadı. Sağlayıcıya hiçbir şey gönderilmedi.",
+ "ai.cost_limit.stop_est": "Bu proje {cap} limitinin {spent} kadarını harcadı ve sizinki gibi bir tur yaklaşık {est} tutar. Sağlayıcıya hiçbir şey gönderilmedi.",
+ "ai.cost_limit.stop_title": "Gönderilmedi: projenin yapay zeka limiti doldu"
+}

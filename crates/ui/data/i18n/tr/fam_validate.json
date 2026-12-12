@@ -22,5 +22,15 @@
  "fam.val.budget": "Tanım boyut bütçesini aşıyor",
  "fam.val.budget.hint": "Daha küçük ailelere bölün veya sayıları azaltın.",
  "fam.val.eval_timeout": "Denetim çok uzun sürdü",
- "fam.val.eval_timeout.hint": "Tanımı basitleştirin."
+ "fam.val.eval_timeout.hint": "Tanımı basitleştirin.",
+ "fam.val.missing_meta": "Aile standart verilere sahip değil",
+ "fam.val.missing_meta.hint": "Sürüm, uid, tür, Açıklama, Üretici, Maliyet birimi ve bir sınıflandırma kodu ekleyin.",
+ "fam.val.no_symbol": "Ailenin plan sembolü yok",
+ "fam.val.no_symbol.hint": "Bir sembol ekleyin: plan kesit gövdesini değil bir sembolü gösterir.",
+ "fam.val.mep_no_connector": "Tesisat ailesinin bağlantı noktası yok",
+ "fam.val.mep_no_connector.hint": "Bir bağlantı noktası ekleyin, böylece aile boru, kanal veya kablo ağına bağlanır.",
+ "fam.val.literal_material": "Bir gövdenin sabit malzemesi var",
+ "fam.val.literal_material.hint": "Kaplamanın değişebilmesi için gövdeye bir malzeme parametresi verin.",
+ "fam.val.small_body_coarse": "Küçük bir gövde kaba düzeyde gösteriliyor",
+ "fam.val.small_body_coarse.hint": "Küçük gövdeleri yalnızca daha ayrıntılı düzeylerde gösterin."
 }

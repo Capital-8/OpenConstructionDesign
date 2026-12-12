@@ -5,5 +5,12 @@
  "first_card.card.step3": "在 XLSX 电子表格 中编辑,检查预览,然后应用",
  "first_card.card.spreadsheet": "在 XLSX 电子表格 中编辑",
  "first_card.card.skip": "跳过",
- "first_card.card.done": "已完成:模型与工作簿一致"
+ "first_card.card.done": "已完成:模型与工作簿一致",
+ "first_card.card.pdf": "图纸为 PDF",
+ "first_card.card.pdf_hint": "将第 1 号图纸（首层平面图）保存为 PDF 文件",
+ "first_card.card.estimate": "估算为 XLSX",
+ "first_card.card.estimate_hint": "将每一层的成本估算（含按楼层汇总的数量）保存为 XLSX 工作簿",
+ "first_card.card.estimate_file": "估算",
+ "first_card.card.saved": "已保存 {file}",
+ "first_card.card.failed": "无法保存：{e}"
 }

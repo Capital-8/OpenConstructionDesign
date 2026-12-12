@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# érték, amelyet az AI állított be",
+  "other": "# érték, amelyet az AI állított be"
+ },
+ "ai.status.auth_hint": "A szolgáltató nem fogadta el a kulcsot. Nyissa meg a kulcs beállításait, vagy próbálja újra.",
+ "ai.status.background": "Háttér: {name}",
+ "ai.status.background_pct": "Háttér: {name} · {pct}%",
+ "ai.status.connected": "Csatlakoztatva · {where}",
+ "ai.status.draft": "Piszkozat",
+ "ai.status.erp": {
+  "one": "# hiány az ERP-hez",
+  "other": "# hiány az ERP-hez"
+ },
+ "ai.status.key_rejected": "A kulcsot nem fogadta el",
+ "ai.status.key_settings": "Kulcs beállításainak megnyitása",
+ "ai.status.limit": "Korlát: a kérés {pct}%-a",
+ "ai.status.offline": "Nincs kapcsolat · újrapróbálás {secs} másodperc múlva",
+ "ai.status.problems": {
+  "one": "# probléma",
+  "other": "# probléma"
+ },
+ "ai.status.saved": "Mentve",
+ "ai.status.sev.attention": "Átnézést igényel",
+ "ai.status.sev.go": "Fut",
+ "ai.status.sev.stop": "Leállítva",
+ "ai.status.tip.ai_made": "Az AI állította be ezeket a paraméterértékeket.",
+ "ai.status.tip.background": "Háttérfeladat fut: számítás, exportálás vagy feltöltés.",
+ "ai.status.tip.connected": "A kapcsolat be van állítva, és kérdezhető az AI.",
+ "ai.status.tip.draft": "Egy terv látható, de nincs kiírva. A modell csak akkor változtat, ha megnyomja az Alkalmazást.",
+ "ai.status.tip.erp": "Az ERP-csomag ezeknél a hiányoknál megáll. Töltse ki őket, vagy kérje az AI-t.",
+ "ai.status.tip.key_rejected": "A szolgáltató nem fogadta el a kulcsot. Nyissa meg a kulcs beállításait, és ellenőrizze.",
+ "ai.status.tip.limit": "A következő üzenet a modell által olvasható tartalom nagy részét foglalja el. Rövidítse le.",
+ "ai.status.tip.offline": "Nincs hálózat. Az AI magától újraküldi a kérést.",
+ "ai.status.tip.problems": "A modellnek figyelmeztetései vagy hibái vannak. Nyissa meg a figyelmeztetési panelt, hogy lássa őket.",
+ "ai.status.tip.saved": "A projekt ki van írva a lemezre.",
+ "ai.status.tip.unsaved": "Az utolsó mentés után vannak változások.",
+ "ai.status.tip.unverified": "Ezeket az AI-értékeket még senki sem ellenőrizte. Ellenőrizze őket az ERP-export előtt.",
+ "ai.status.tip.waiting": "Az AI kérdést tett fel. Válaszoljon rá a folytatáshoz.",
+ "ai.status.tip.working": "Az AI válaszol vagy egy lépést futtat. A Leállítás lezárja a kört; semmi nem kerül alkalmazásra.",
+ "ai.status.title_waiting": "Az AI Önre vár",
+ "ai.status.title_working": "AI dolgozik",
+ "ai.status.title_working_step": "AI · {k}. lépés, összesen {n}",
+ "ai.status.undo_tip": "Visszavonás: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# módosítás",
+  "other": "# módosítás"
+ },
+ "ai.status.unsaved": "Nincs mentve",
+ "ai.status.unverified": {
+  "one": "# AI-érték nincs ellenőrizve",
+  "other": "# AI-érték nincs ellenőrizve"
+ },
+ "ai.status.waiting": "Önre vár",
+ "ai.status.working": "Az AI dolgozik · {secs} s",
+ "ai.status.working_step": "Az AI dolgozik · {k}. lépés, összesen {n} · {secs} s",
+ "plan.hint.describe": "Projekt leírása",
+ "plan.hint.describe.tip": "Nyissa meg az AI-t, és írja le, mit építsen"
+}

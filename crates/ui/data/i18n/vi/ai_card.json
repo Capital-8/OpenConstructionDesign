@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Thu gọn trợ lý AI",
+ "ai.card.error": "Có lỗi: mở trợ lý AI để xem nguyên nhân",
+ "ai.card.expand": "Mở trợ lý AI",
+ "ai.card.jump": "Đến tin nhắn mới nhất",
+ "ai.card.jump_new": {
+  "one": "# mới",
+  "other": "# mới"
+ },
+ "ai.card.leave": "Thao tác này dừng câu trả lời đang chạy và bỏ bản nháp đang chờ. Cuộc trò chuyện vẫn được giữ lại.",
+ "ai.card.leave_no": "Ở lại đây",
+ "ai.card.leave_yes": "Tiếp tục",
+ "ai.card.left": "Di chuyển sang trái",
+ "ai.card.menu": "Vị trí của thẻ",
+ "ai.card.new": "Cuộc trò chuyện mới",
+ "ai.card.pill": "Bước {k} / {n} · {name}",
+ "ai.card.pill_wait": "Đang chờ mô hình",
+ "ai.card.pin": "Ghim sang bên",
+ "ai.card.previous": "Cuộc trò chuyện trước",
+ "ai.card.reset": "Đặt lại vị trí và kích thước",
+ "ai.card.right": "Di chuyển sang phải",
+ "ai.card.tag": "Đưa phần tử này vào khung nhìn",
+ "ai.card.tag_many": "Phần tử ẩn: {n}. Mở danh sách",
+ "ai.card.tag_row": "Phần tử {n}",
+ "ai.card.unpin": "Bỏ ghim và nổi trên bản vẽ",
+ "ai.card.unread": {
+  "one": "# tin nhắn mới",
+  "other": "# tin nhắn mới"
+ }
+}

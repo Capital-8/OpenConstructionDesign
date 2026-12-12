@@ -2,8 +2,8 @@
  "cmd.mod.match_type": "Tipi eşleştir",
  "cmd.mod.match_type.short": "Tipi eşleştir",
  "cmd.mod.match_type.desc": "Bir duvar, döşeme, kolon veya kiriş seçin, sonra aynı kategoriden diğerlerine tıklayarak onun tipini verin. İçindekilerin hepsine uygulamak için bir pencere sürükleyin. Esc kaynağı bırakır.",
- "hint.match_type.pick": "Tipi eşleştir: bir duvar, döşeme, kolon veya kiriş seçin · Esc — çık",
- "hint.match_type.apply": "Tipi eşleştir: hedeflere tıklayın veya pencere sürükleyin · Esc — başka kaynak",
+ "hint.match_type.pick": "Tipi eşleştir: bir duvar, döşeme, kolon veya kiriş seçin · Esc - çık",
+ "hint.match_type.apply": "Tipi eşleştir: hedeflere tıklayın veya pencere sürükleyin · Esc - başka kaynak",
  "match_type.kind.wall": "duvar",
  "match_type.kind.slab": "döşeme",
  "match_type.kind.column": "kolon",
@@ -15,5 +15,7 @@
  "match_type.same": "Zaten bu tip",
  "match_type.done": "Tip uygulandı: {n}",
  "match_type.done_skipped": "Tip uygulandı: {n}, atlandı (sabitli veya perde): {skipped}",
- "match_type.failed": "Tip değiştirilmedi: {err}"
+ "match_type.failed": "Tip değiştirilmedi: {err}",
+ "match_type.kind.comp": "bileşen",
+ "match_type.refuse.family": "Başka aile: bir bileşen yalnızca kendi ailesinin tipini alır"
 }

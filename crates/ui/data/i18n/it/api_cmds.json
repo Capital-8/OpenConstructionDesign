@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Unisci la copia di un collega",
  "api.cmd.source_reimport": "Reimportare un'origine IFC dal suo file",
  "api.cmd.set_3d_view": "Adatta lo zoom della vista 3D o attiva o disattiva il suo box di sezione",
- "api.cmd.set_3d_view": "Adatta lo zoom della vista 3D o attiva o disattiva il suo box di sezione",
  "api.cmd.list_groups": "Elenca i gruppi di elementi con istanze e membri",
- "api.cmd.list_boundary_links": "Elenca i bordi del contorno e i muri che seguono"
+ "api.cmd.list_boundary_links": "Elenca i bordi del contorno e i muri che seguono",
+ "api.cmd.render_sheet": "Immagine fuori schermo di una tavola di disegno",
+ "api.cmd.check_layout": "Spazio libero delle porte, raggiungibilità e larghezza delle stanze",
+ "api.cmd.history_recent": "Mostra i passi più recenti del registro delle modifiche",
+ "api.cmd.undo_step": "Annulla il passo più recente del registro delle modifiche",
+ "api.cmd.redo_step": "Ripristina il passo annullato",
+ "api.cmd.check_ids": "Verifica il modello con un IDS",
+ "api.cmd.open_sample": "Apri il progetto di esempio",
+ "api.cmd.list_versions": "Elenca le versioni salvate del progetto",
+ "api.cmd.compare_versions": "Confronta due versioni salvate",
+ "api.cmd.restore_version": "Chiedi di ripristinare una versione salvata"
 }

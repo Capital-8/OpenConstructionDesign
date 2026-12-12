@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Elemcsoportok létrehozása, elhelyezése, bontása, módosítása vagy törlése",
  "api.cmd.edit_boundary_links": "Födém, tető, álmennyezet vagy akna körvonalélei kövessék a falakat, vagy legyenek szabadok",
  "api.cmd.tag_elements": "Elemek címkézése vagy ajtó-, ablak- és helyiségjelek sorszámozása",
- "api.cmd.replace_text": "Szöveg keresése és cseréje a modellben"
+ "api.cmd.replace_text": "Szöveg keresése és cseréje a modellben",
+ "api.cmd.trim_lines": "Két vonal levágása a sarkukig",
+ "api.cmd.extend_line": "Vonal meghosszabbítása egy határig",
+ "api.cmd.align_line": "Vonal igazítása másik vonalhoz",
+ "api.cmd.set_value_source": "Annak rögzítése, honnan származik egy érték",
+ "api.cmd.distribute_openings": "Ajtók vagy ablakok elosztása a falukon",
+ "api.cmd.author_scene": "Leírt jelenet létrehozása szintekből, szobákból, nyílászárókból, padlókból, tetőkből és szerkezetből egy lépésben",
+ "api.cmd.create_room": "Szoba létrehozása falaival, padlójával, ajtóival és ablakaival egy lépésben",
+ "api.cmd.annotate_plans": "Alaprajzok méretezése és címkézése",
+ "api.cmd.make_family": "Szerelvénycsalád készítése a célelemből; a célelem egy példány lesz",
+ "api.cmd.elem_describe": "Egy elem minden paraméterének listázása típussal, mértékegységgel és értékkel",
+ "api.cmd.elem_set": "Egy elem egy paraméterének beállítása",
+ "api.cmd.edit_type": "Típus szerkesztése: másolás, név, rétegek, burkolás, paraméterek vagy MEP-méretek",
+ "api.cmd.elem_set_type": "Egy elemnek másik típust vagy típusának másolatát adja",
+ "api.cmd.mate_connectors": "Két szerelvény összekapcsolása a csatlakozóiknál, a másodikat mozgatva",
+ "api.cmd.suggest_connections": "Típusos kapcsolatok bármilyen anyagú tagokhoz, a családdal és az indoklással",
+ "api.cmd.check_connections": "Kapcsolatok távolság-, szél- és ütközési megállapításai javítási tippekkel",
+ "api.cmd.add_revision_cloud": "Revíziófelhő"
 }

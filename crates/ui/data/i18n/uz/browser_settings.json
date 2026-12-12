@@ -47,11 +47,11 @@
  "props.name": "Nomi",
  "props.area": "Maydon",
  "props.perimeter": "Perimetr",
- "props.tip_length": "Enter — qo'llash · ▴▾ — qadam · yorliqni torting — silliq o'zgartirish",
- "props.tip_text": "Enter — qo'llash",
+ "props.tip_length": "Enter - qo'llash · ▴▾ - qadam · yorliqni torting - silliq o'zgartirish",
+ "props.tip_text": "Enter - qo'llash",
  "props.hint.opening": "Devor bo'ylab torting · Delete o'chiradi",
- "props.hint.wall": "Enter — qo'llash · Ctrl+Z — bekor qilish · Delete — o'chirish",
- "props.hint.body": "Ko'chirish, aylantirish, aks ettirish, nusxalash — Modify yorlig'ida · Delete o'chiradi",
+ "props.hint.wall": "Enter - qo'llash · Ctrl+Z - bekor qilish · Delete - o'chirish",
+ "props.hint.body": "Ko'chirish, aylantirish, aks ettirish, nusxalash - Modify yorlig'ida · Delete o'chiradi",
  "props.type_block": "Tur parametrlari",
  "props.edit_type": "Turni tahrirlash…",
  "props.edit_type_tip": "Tur parametrlari har bir nusxani o'zgartiradi",
@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tur"
+ "props.type_head": "Tur",
+ "recover.killed": "Dastur oddiy tugamadi va hech qanday xato yozuvi qoldirmadi: ehtimol tashqaridan to'xtatilgan.",
+ "wall_ext.label": "Devor tomoni",
+ "wall_ext.exterior": "Tashqi",
+ "wall_ext.interior": "Ichki",
+ "wall_ext.auto": "Avtomatik",
+ "wall_ext.auto_is": "Avtomatik ({side})"
 }

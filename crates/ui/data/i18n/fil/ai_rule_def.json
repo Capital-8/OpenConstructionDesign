@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Panuntunan {1}: floor-area ratio {3}, hanggang {4} lang ang pinapayagan",
  "ai.check.rule.zoning_height": "Panuntunan {1}: {3} m ang taas ng gusali mula sa lupa, hanggang {4} m lang ang pinapayagan",
  "ai.check.rule.zoning_setback": "Panuntunan {1}: {3} m mula sa hangganan ng lote, kailangan ng hindi bababa sa {4} m",
- "ai.check.din276_bad": "Parameter {0}: ang \"{1}\" ay hindi cost group ng DIN 276 (tatlong digit, 100 hanggang 899) sa {2} elemento"
+ "ai.check.din276_bad": "Parameter {0}: ang \"{1}\" ay hindi cost group ng DIN 276 (tatlong digit, 100 hanggang 899) sa {2} elemento",
+ "ai.check.off_level_above": "{0} sa {1} m ay nasa o higit pa sa tuktok ng level nitong {2} ({3} m)",
+ "ai.check.off_level_below": "Ang {0} ay {1} m sa ibaba ng level nitong {2}",
+ "ai.check.shaft_cuts_nothing": "Walang slab, kisame o bubong na tinatamaan ng shaft mula sa {0}",
+ "ai.check.stair_outside_shaft": "Ang hagdan ay tumatakbo ng {0} m sa labas ng {1}"
 }

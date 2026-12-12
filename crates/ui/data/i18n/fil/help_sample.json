@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Masa ng garahe",
  "help_sample.landscaping": "Landscaping",
  "help_sample.fire_rating": "Resistensya sa sunog",
- "help_sample.other": "Iba pa"
+ "help_sample.other": "Iba pa",
+ "help_sample.sheet_elevations": "Mga elevation",
+ "help_sample.sheet_section": "Section",
+ "help_sample.sheet_schedules": "Mga schedule",
+ "help_sample.elev_north": "North elevation",
+ "help_sample.elev_south": "South elevation",
+ "help_sample.elev_east": "East elevation",
+ "help_sample.elev_west": "West elevation",
+ "help_sample.issue_1": "Bitak sa render malapit sa pasukan",
+ "help_sample.issue_1_text": "Maliit na bitak sa render sa tabi ng pinto sa pasukan. Suriin ang lintel at i-seal ang bitak bago magpintura.",
+ "help_sample.issue_2": "Taas ng sill ng bintana sa kusina",
+ "help_sample.issue_2_text": "Nasa 0.9 m ang sill, kapareho ng taas ng nakaplanong worktop. Itaas ang sill sa 1.05 m o ilipat ang worktop.",
+ "help_sample.issue_3": "Footing ng terrace column",
+ "help_sample.issue_3_text": "Wala pang footing ang mga terrace column sa model. Ipasukat ang mga ito sa structural engineer."
 }

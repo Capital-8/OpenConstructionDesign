@@ -5,5 +5,12 @@
  "first_card.card.step3": "XLSX'de düzenleyin, önizlemeyi kontrol edin, Uygula",
  "first_card.card.spreadsheet": "XLSX'de düzenle",
  "first_card.card.skip": "Atla",
- "first_card.card.done": "Tamam: model ve çalışma kitabı eşleşiyor"
+ "first_card.card.done": "Tamam: model ve çalışma kitabı eşleşiyor",
+ "first_card.card.pdf": "Pafta PDF olarak",
+ "first_card.card.pdf_hint": "1 numaralı paftayı, zemin kat planını PDF dosyası olarak kaydedin",
+ "first_card.card.estimate": "Maliyet tahmini XLSX olarak",
+ "first_card.card.estimate_hint": "Her katmanın maliyet tahminini, kata göre miktarlarla birlikte XLSX çalışma kitabı olarak kaydedin",
+ "first_card.card.estimate_file": "Maliyet tahmini",
+ "first_card.card.saved": "{file} kaydedildi",
+ "first_card.card.failed": "Kaydedilemedi: {e}"
 }

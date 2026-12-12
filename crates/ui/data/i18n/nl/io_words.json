@@ -4,5 +4,11 @@
  "io.w.door": "Deur",
  "io.w.window": "Raam",
  "io.w.room": "Ruimte",
- "io.w.xl_read_only": "Alleen-lezen: wordt bij export opnieuw berekend uit het model; wijzigingen hier worden niet toegepast."
+ "io.w.xl_read_only": "Alleen-lezen: wordt bij export opnieuw berekend uit het model; wijzigingen hier worden niet toegepast.",
+ "io.w.est_no_rate": "geen tarief",
+ "io.w.est_complete": "compleet: elke laag heeft een tarief",
+ "io.w.est_incomplete": "ONVOLLEDIG: het totaal laat {n} materiaal/materialen zonder bruikbaar tarief weg: {list}. {pct} % van het volume is geprijsd.",
+ "io.w.est_status": "Status raming",
+ "io.w.est_priced_pct": "Volume geprijsd, %",
+ "io.w.est_part_unpriced": "{n} van {of} lagen zonder tarief"
 }

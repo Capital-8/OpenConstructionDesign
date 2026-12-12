@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Mengubah properti tampilan",
  "ai.tool.create_section": "Membuat potongan",
- "ai.tool.set_3d_view": "Menyesuaikan tampilan 3D"
+ "ai.tool.set_3d_view": "Menyesuaikan tampilan 3D",
+ "ai.tool.open_sample": "Membuka proyek contoh"
 }

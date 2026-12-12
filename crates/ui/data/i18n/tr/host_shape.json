@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "duvar üstleri ayrıldı",
  "host_shape.status.straight_wall": "düz bir duvar gerekli",
  "host_shape.status.roof_extruded": "ekstrüzyonla çatı oluşturuldu",
- "warn.kind.cut": "Kesim veya bağlantı oluşturulmadı"
+ "warn.kind.cut": "Kesim veya bağlantı oluşturulmadı",
+ "host_shape.status.dormer_needs_roof": "Bir çatı penceresi için bu katta çatı gerekli: önce bir çatı çizin"
 }

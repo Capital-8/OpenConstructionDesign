@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Memeriksa model",
+ "ms.again": "Periksa lagi",
+ "ms.ai": "Nilai AI belum diverifikasi",
+ "ms.at": "Diperiksa {time}",
+ "ms.checks": "Pemeriksaan",
+ "ms.erp": "Menghalangi publikasi ke ERP",
+ "ms.errors": {
+  "one": "# galat",
+  "other": "# galat"
+ },
+ "ms.failed": "Pemeriksaan tidak dapat dijalankan.",
+ "ms.faults": "Kesalahan model",
+ "ms.findings": {
+  "one": "# temuan",
+  "other": "# temuan"
+ },
+ "ms.never": "Belum diperiksa",
+ "ms.none": "Tidak ada",
+ "ms.notes": {
+  "one": "# catatan",
+  "other": "# catatan"
+ },
+ "ms.old": "Diperiksa {time}. Model sudah berubah sejak itu.",
+ "ms.run": "Periksa model",
+ "ms.run.tip": "Jalankan semua pemeriksaan pada model seperti sekarang",
+ "ms.running": "Memeriksa…",
+ "ms.show": "Tampilkan",
+ "ms.show.never": "Belum ada yang ditampilkan: periksa model terlebih dahulu",
+ "ms.show.none": "Tidak ditemukan apa pun",
+ "ms.show.old": "Model telah berubah: periksa lagi terlebih dahulu",
+ "ms.show.tip": "Buka daftar temuan",
+ "ms.stop": "Batal",
+ "ms.stop.tip": "Hentikan pemeriksaan; hasil terakhir tetap",
+ "ms.title": "Status model",
+ "ms.values": {
+  "one": "# nilai",
+  "other": "# nilai"
+ },
+ "ms.warnings": {
+  "one": "# peringatan",
+  "other": "# peringatan"
+ }
+}

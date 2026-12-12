@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Element devordan uzoqda turibdi",
+ "ai.check.room_no_door": "{room} xonasida eshik yo'q",
+ "ai.check.sheet_no_dims": "{sheet} varag'ida o'lchamsiz reja ko'rsatilgan",
+ "ai.check.wall_free_end": "Devor uchi boshqa devorga ulanmagan: {n}",
+ "ai.items.group.tip": {
+  "one": "Bu guruhning # ta elementini qo'llashda qo'shish yoki chiqarib tashlash",
+  "other": "Bu guruhning barcha # ta elementini qo'llashda qo'shish yoki chiqarib tashlash"
+ },
+ "ai_after.clean": "Qo'llashdan keyin tekshirildi: ko'rib chiqadigan narsa yo'q",
+ "ai_after.failed": "Qo'llashdan keyin tekshiruv bajarilmadi. Qayta ishga tushirish uchun Tekshiruvlar bo'limini oching.",
+ "ai_after.found": {
+  "one": "Qo'llashdan keyin tekshirildi: # ta ko'rib chiqiladigan narsa",
+  "other": "Qo'llashdan keyin tekshirildi: # ta ko'rib chiqiladigan narsa"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "To'qnashuvlar",
+ "ai_after.group.hosted": "Tayanchdan ajralgan",
+ "ai_after.group.room_door": "Eshigi yo'q xonalar",
+ "ai_after.group.sheet_dims": "O'lchamsiz varaqlar",
+ "ai_after.group.wall_end": "Bog'lanmagan devorlar",
+ "ai_after.more": "Yana {n} ta Tekshiruvlar bo'limida",
+ "ai_after.tip": "Qo'llash yozgan narsalar tekshirildi: to'qnashuvlar, devor uchlari, xona eshiklari, tayanch elementlar va varaq o'lchamlari. Topilmaga bosing, shu joyga o'tiladi.",
+ "ai_meter.cache": "kesh {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "loyiha chegarasidan qolgan: {left} / {cap}",
+ "ai_meter.over": "bitta qadam {step} gacha turishi mumkin, loyiha chegarasida {left} qoladi",
+ "ai_meter.step": "#{n} {model}: kirish {in} · chiqish {out} · kesh {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "kirish {in} · chiqish {out}"
+}

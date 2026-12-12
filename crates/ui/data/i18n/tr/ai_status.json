@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "YZ'nin ayarladığı # değer",
+  "other": "YZ'nin ayarladığı # değer"
+ },
+ "ai.status.auth_hint": "Servis anahtarı kabul etmedi. Anahtar ayarlarını açın veya yeniden deneyin.",
+ "ai.status.background": "Arka plan: {name}",
+ "ai.status.background_pct": "Arka plan: {name} · %{pct}",
+ "ai.status.connected": "Bağlı · {where}",
+ "ai.status.draft": "Taslak",
+ "ai.status.erp": {
+  "one": "ERP için # eksik",
+  "other": "ERP için # eksik"
+ },
+ "ai.status.key_rejected": "Anahtar kabul edilmedi",
+ "ai.status.key_settings": "Anahtar ayarlarını aç",
+ "ai.status.limit": "Sınır: isteğin %{pct}'i",
+ "ai.status.offline": "Bağlantı yok · {secs} sn içinde yeniden denenecek",
+ "ai.status.problems": {
+  "one": "# sorun",
+  "other": "# sorun"
+ },
+ "ai.status.saved": "Kaydedildi",
+ "ai.status.sev.attention": "İncelenmeli",
+ "ai.status.sev.go": "Çalışıyor",
+ "ai.status.sev.stop": "Durduruldu",
+ "ai.status.tip.ai_made": "YZ bu parametre değerlerini ayarladı.",
+ "ai.status.tip.background": "Bir arka plan görevi çalışıyor: bir hesaplama, dışa aktarma veya yükleme.",
+ "ai.status.tip.connected": "Bağlantı kuruldu ve YZ'ye soru sorulabilir.",
+ "ai.status.tip.draft": "Bir plan gösteriliyor ama yazılmadı. Model yalnızca Uygula'ya bastığınızda değişir.",
+ "ai.status.tip.erp": "ERP paketi bu eksiklerde durur. Doldurun veya YZ'ye sorun.",
+ "ai.status.tip.key_rejected": "Servis anahtarı kabul etmedi. Anahtar ayarlarını açıp kontrol edin.",
+ "ai.status.tip.limit": "Bir sonraki ileti, modelin okuyabildiklerinin büyük bir kısmını alıyor. Kısaltın.",
+ "ai.status.tip.offline": "Ağ bağlantısı kesildi. YZ isteği kendiliğinden yeniden gönderir.",
+ "ai.status.tip.problems": "Modelde uyarılar veya hatalar var. Görmek için uyarılar panelini açın.",
+ "ai.status.tip.saved": "Proje diske yazıldı.",
+ "ai.status.tip.unsaved": "Son kayıttan sonra değişiklikler var.",
+ "ai.status.tip.unverified": "Bu YZ değerleri henüz kimse tarafından kontrol edilmedi. ERP dışa aktarımından önce kontrol edin.",
+ "ai.status.tip.waiting": "YZ bir soru sordu. Devam etmek için yanıtlayın.",
+ "ai.status.tip.working": "YZ yanıt veriyor veya bir adım çalıştırıyor. Durdur turu bitirir; hiçbir şey uygulanmaz.",
+ "ai.status.title_waiting": "YZ sizi bekliyor",
+ "ai.status.title_working": "YZ çalışıyor",
+ "ai.status.title_working_step": "YZ · adım {k} / {n}",
+ "ai.status.undo_tip": "Geri al: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# değişiklik",
+  "other": "# değişiklik"
+ },
+ "ai.status.unsaved": "Kaydedilmedi",
+ "ai.status.unverified": {
+  "one": "Kontrol edilmemiş # YZ değeri",
+  "other": "Kontrol edilmemiş # YZ değeri"
+ },
+ "ai.status.waiting": "Sizin yanıtınızı bekliyor",
+ "ai.status.working": "YZ çalışıyor · {secs} sn",
+ "ai.status.working_step": "YZ çalışıyor · adım {k} / {n} · {secs} sn",
+ "plan.hint.describe": "Projeyi tanımlayın",
+ "plan.hint.describe.tip": "YZ'yi açıp ne inşa edileceğini anlatın"
+}

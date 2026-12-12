@@ -14,7 +14,7 @@
  "sheets.print.done": "शीट: {n} · फ़ाइलें: {files} → {dir}",
  "sheets.print.replaced": " · ओवरराइट हुईं: {n}",
  "sheets.print.default_file": "शीट्स.pdf",
- "sheets.err.number_taken": "नंबर {number} पहले से उपयोग में है — {name}",
+ "sheets.err.number_taken": "नंबर {number} पहले से उपयोग में है - {name}",
  "sheets.err.paper": "अज्ञात कागज़ आकार {paper}",
  "sheets.err.standard": "अज्ञात टाइटल ब्लॉक मानक {standard}",
  "sheets.err.no_such": "{what} अब मौजूद नहीं है",
@@ -29,5 +29,6 @@
  "sheets.err.position": "शीट पर स्थिति एक परिमित संख्या होनी चाहिए",
  "sheets.err.crop": "क्रॉप एक खाली न होने वाला बॉक्स होना चाहिए",
  "sheets.err.single_view": "व्यूपोर्ट में ठीक एक दृश्य दिखना चाहिए",
- "cmd.view.plan_sheets": "सभी स्तरों की प्लान शीट"
+ "cmd.view.plan_sheets": "सभी स्तरों की प्लान शीट",
+ "sheets.new.empty_hint": "नई शीट खाली है: व्यू आप खुद रखते हैं। या सभी शीट एक साथ बनाएँ, प्लान, सेक्शन और व्यू सहित।"
 }

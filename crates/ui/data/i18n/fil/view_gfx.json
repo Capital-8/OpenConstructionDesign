@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Grid",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Nakikita at graphics — {view}",
+ "view_gfx.vv.title": "Nakikita at graphics - {view}",
  "view_gfx.vv.template_banner": "Kinokontrol ng template na “{name}”: {fields}",
  "view_gfx.vv.detail": "Antas ng detalye",
  "view_gfx.vv.thin": "Manipis na linya",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Wala",
  "view_props.template_tip": "May kinokontrol na ilang katangian ang template: lumalabas ang mga ito bilang “(template)” at binabago sa template",
  "view_props.by_template": "{value} (template)",
- "view_props.refused": "Hindi nabago ang mga katangian ng view: {why}"
+ "view_props.refused": "Hindi nabago ang mga katangian ng view: {why}",
+ "view_gfx.cat.group": "Mga grupo"
 }

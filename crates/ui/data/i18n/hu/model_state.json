@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Modell ellenőrzése",
+ "ms.again": "Újra ellenőrzés",
+ "ms.ai": "AI-értékek nincsenek ellenőrizve",
+ "ms.at": "Ellenőrizve: {time}",
+ "ms.checks": "Ellenőrzések",
+ "ms.erp": "Blokkolja az ERP-be való közzétételt",
+ "ms.errors": {
+  "one": "# hiba",
+  "other": "# hiba"
+ },
+ "ms.failed": "Az ellenőrzések nem tudtak lefutni.",
+ "ms.faults": "Modellhibák",
+ "ms.findings": {
+  "one": "# megállapítás",
+  "other": "# megállapítás"
+ },
+ "ms.never": "Még nincs ellenőrizve",
+ "ms.none": "Nincs",
+ "ms.notes": {
+  "one": "# megjegyzés",
+  "other": "# megjegyzés"
+ },
+ "ms.old": "Ellenőrizve: {time}. A modell azóta módosult.",
+ "ms.run": "Modell ellenőrzése",
+ "ms.run.tip": "Az összes ellenőrzés futtatása a modell jelenlegi állapotán",
+ "ms.running": "Ellenőrzés…",
+ "ms.show": "Megjelenítés",
+ "ms.show.never": "Még nincs mit megjeleníteni: előbb ellenőrizze a modellt",
+ "ms.show.none": "Nincs találat",
+ "ms.show.old": "A modell módosult: előbb ellenőrizze újra",
+ "ms.show.tip": "A megállapítások listájának megnyitása",
+ "ms.stop": "Mégse",
+ "ms.stop.tip": "Az ellenőrzések leállítása; az utolsó eredmény megmarad",
+ "ms.title": "Modell állapota",
+ "ms.values": {
+  "one": "# érték",
+  "other": "# érték"
+ },
+ "ms.warnings": {
+  "one": "# figyelmeztetés",
+  "other": "# figyelmeztetés"
+ }
+}

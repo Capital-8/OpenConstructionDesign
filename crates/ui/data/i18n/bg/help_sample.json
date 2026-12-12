@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Обем на гараж",
  "help_sample.landscaping": "Благоустройство",
  "help_sample.fire_rating": "Огнеустойчивост",
- "help_sample.other": "Други"
+ "help_sample.other": "Други",
+ "help_sample.sheet_elevations": "Фасади",
+ "help_sample.sheet_section": "Разрез",
+ "help_sample.sheet_schedules": "Спецификации",
+ "help_sample.elev_north": "Северна фасада",
+ "help_sample.elev_south": "Южна фасада",
+ "help_sample.elev_east": "Източна фасада",
+ "help_sample.elev_west": "Западна фасада",
+ "help_sample.issue_1": "Пукнатина в мазилката до входа",
+ "help_sample.issue_1_text": "Косъм пукнатина в мазилката до входната врата. Проверете надвера и запечатайте пукнатината преди боядисване.",
+ "help_sample.issue_2": "Височина на подпрозоречната греда на кухненския прозорец",
+ "help_sample.issue_2_text": "Подпрозоречната греда е на 0,9 m, същата височина като планирания плот. Вдигнете я на 1,05 m или преместете плота.",
+ "help_sample.issue_3": "Основи на колоните на терасата",
+ "help_sample.issue_3_text": "Колоните на терасата още нямат основи в модела. Определете размерите им със конструктора."
 }

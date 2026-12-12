@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} ডাউনলোড",
  "update_check.news.title": "{v}-এ নতুন কী",
  "update_check.news.body": "আপনি এখন সংস্করণ {v}-এ আছেন। কী বদলেছে দেখুন।",
- "update_check.news.done": "বুঝেছি"
+ "update_check.news.done": "বুঝেছি",
+ "update_check.up.idle.body": "একটি নতুন সংস্করণ আছে কিনা দেখুন। পরীক্ষা করলে GitHub-কে সর্বশেষ রিলিজ জিজ্ঞাসা করা হয়, আপনার, সিস্টেম বা প্রকল্প সম্পর্কে কিছু পাঠানো হয় না।"
 }

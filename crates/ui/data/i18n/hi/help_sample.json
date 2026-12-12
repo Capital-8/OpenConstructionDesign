@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "गैराज का आयतन",
  "help_sample.landscaping": "भूदृश्य",
  "help_sample.fire_rating": "अग्नि प्रतिरोध",
- "help_sample.other": "अन्य"
+ "help_sample.other": "अन्य",
+ "help_sample.sheet_elevations": "एलिवेशन",
+ "help_sample.sheet_section": "सेक्शन",
+ "help_sample.sheet_schedules": "अनुसूचियाँ",
+ "help_sample.elev_north": "उत्तरी एलिवेशन",
+ "help_sample.elev_south": "दक्षिणी एलिवेशन",
+ "help_sample.elev_east": "पूर्वी एलिवेशन",
+ "help_sample.elev_west": "पश्चिमी एलिवेशन",
+ "help_sample.issue_1": "प्रवेश द्वार के पास प्लास्टर में दरार",
+ "help_sample.issue_1_text": "प्रवेश द्वार के बगल में प्लास्टर में बाल जितनी पतली दरार। पेंट से पहले लिंटल जाँचें और दरार सील करें।",
+ "help_sample.issue_2": "रसोई की खिड़की की सिल की ऊँचाई",
+ "help_sample.issue_2_text": "सिल 0.9 m पर है, जो नियोजित वर्कटॉप की ऊँचाई के बराबर है। सिल 1.05 m तक उठाएँ या वर्कटॉप हटाएँ।",
+ "help_sample.issue_3": "टेरेस कॉलम की नींव",
+ "help_sample.issue_3_text": "मॉडल में टेरेस कॉलमों की अभी कोई नींव नहीं है। उनका आकार स्ट्रक्चरल इंजीनियर के साथ तय करें।"
 }

@@ -22,5 +22,15 @@
  "fam.val.budget": "Definisjonen overskrider størrelsesbudsjettet",
  "fam.val.budget.hint": "Del den i mindre familier eller reduser antallene.",
  "fam.val.eval_timeout": "Kontrollen tok for lang tid",
- "fam.val.eval_timeout.hint": "Forenkle definisjonen."
+ "fam.val.eval_timeout.hint": "Forenkle definisjonen.",
+ "fam.val.missing_meta": "Familien mangler standarddata",
+ "fam.val.missing_meta.hint": "Legg til version, uid, kind, Description, Manufacturer, CostUnit og en klassifiseringskode.",
+ "fam.val.no_symbol": "Familien har ikke plansymbol",
+ "fam.val.no_symbol.hint": "Legg til et symbol: planen viser et symbol, ikke snittkroppen.",
+ "fam.val.mep_no_connector": "Ingeniørfamilien har ingen tilkoblingspunkt",
+ "fam.val.mep_no_connector.hint": "Legg til et tilkoblingspunkt, slik at familien kan kobles til et rør-, kanal- eller kabelnett.",
+ "fam.val.literal_material": "En kropp har fast materiale",
+ "fam.val.literal_material.hint": "Gi kroppen en materialparameter, slik at overflaten kan endres.",
+ "fam.val.small_body_coarse": "En liten kropp vises på grov detaljnivå",
+ "fam.val.small_body_coarse.hint": "Vis små kropper bare på finere detaljnivåer."
 }

@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Prvek stojí mimo svou stěnu",
+ "ai.check.room_no_door": "Místnost {room} nemá dveře",
+ "ai.check.sheet_no_dims": "List {sheet} zobrazuje půdorys bez kót",
+ "ai.check.wall_free_end": "Stěny s volným koncem nenapojeným na jinou stěnu: {n}",
+ "ai.items.group.tip": {
+  "one": "Zahrnout nebo vynechat položky této skupiny při použití: #",
+  "other": "Zahrnout nebo vynechat položky této skupiny při použití: #"
+ },
+ "ai_after.clean": "Kontrola po použití: nic k prohlédnutí",
+ "ai_after.failed": "Kontrolu po použití nelze spustit. Otevřete záložku Kontroly a spusťte ji znovu.",
+ "ai_after.found": {
+  "one": "Kontrola po použití, k prohlédnutí: #",
+  "other": "Kontrola po použití, k prohlédnutí: #"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Kolize",
+ "ai_after.group.hosted": "Mimo hostitele",
+ "ai_after.group.room_door": "Místnosti bez dveří",
+ "ai_after.group.sheet_dims": "Listy bez kót",
+ "ai_after.group.wall_end": "Nepřipojené stěny",
+ "ai_after.more": "Dalších {n} v záložce Kontroly",
+ "ai_after.tip": "Kontrola zápisu z tlačítka Použít: kolize, konce stěn, dveře místností, prvky na hostiteli a kóty listů. Kliknutím na nález přejdete k němu.",
+ "ai_meter.cache": "mezipaměť {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "zbývá z limitu projektu: {left} z {cap}",
+ "ai_meter.over": "jeden krok může stát až {step}, limit projektu zbývá {left}",
+ "ai_meter.step": "#{n} {model}: vstup {in} · výstup {out} · mezipaměť {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "vstup {in} · výstup {out}"
+}

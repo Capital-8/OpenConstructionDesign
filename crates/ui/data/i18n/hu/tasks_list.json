@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Piszkozat készítése",
+ "job.title.ai": "Az AI dolgozik",
+ "sb.tasks.desc": "Megmutatja az összes futó feladatot. Mindegyik ott megszakítható.",
+ "sb.tasks.more": {
+  "one": "# további feladat fut",
+  "other": "# további feladat fut"
+ },
+ "sb.tasks.stop": "Megszakítás: {name}",
+ "sb.tasks.title": "Most fut"
+}

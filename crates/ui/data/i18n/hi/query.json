@@ -38,5 +38,39 @@
  "query.pal.plan": "प्लान",
  "query.pal.level": "मंज़िल",
  "query.pal.view": "दृश्य",
- "query.pal.save_filter": "क्वेरी को प्रोजेक्ट फ़िल्टर के रूप में सहेजें"
+ "query.pal.save_filter": "क्वेरी को प्रोजेक्ट फ़िल्टर के रूप में सहेजें",
+ "query.pal.head": "तत्व, व्यू, फ़िल्टर",
+ "query.bulk.tip": "Enter: सभी चुने गए पर लागू करें (एक अनडू चरण)",
+ "query.bulk.name": "नाम",
+ "query.bulk.number": "संख्या",
+ "query.bulk.formula": "फ़ॉर्मूला",
+ "query.bulk.hint": "सभी के लिए फ़ॉर्मूला: width=width+100",
+ "query.n.wall": {
+  "one": "# wall",
+  "other": "# walls"
+ },
+ "query.n.door": {
+  "one": "# door",
+  "other": "# doors"
+ },
+ "query.n.window": {
+  "one": "# window",
+  "other": "# windows"
+ },
+ "query.n.opening": {
+  "one": "# opening",
+  "other": "# openings"
+ },
+ "query.n.curtain": {
+  "one": "# curtain wall",
+  "other": "# curtain walls"
+ },
+ "query.n.floor": {
+  "one": "# floor",
+  "other": "# floors"
+ },
+ "query.n.room": {
+  "one": "# room",
+  "other": "# rooms"
+ }
 }

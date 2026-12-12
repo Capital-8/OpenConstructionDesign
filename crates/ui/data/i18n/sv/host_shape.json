@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "väggtoppar lösgjorda",
  "host_shape.status.straight_wall": "en rak vägg krävs",
  "host_shape.status.roof_extruded": "tak genom extrudering skapat",
- "warn.kind.cut": "Urtag eller koppling inte byggd"
+ "warn.kind.cut": "Urtag eller koppling inte byggd",
+ "host_shape.status.dormer_needs_roof": "en kvistlucka behöver ett tak på den här nivån: rita ett tak först"
 }

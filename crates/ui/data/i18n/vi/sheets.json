@@ -14,7 +14,7 @@
  "sheets.print.done": "Bản vẽ: {n} · tệp: {files} → {dir}",
  "sheets.print.replaced": " · đã ghi đè: {n}",
  "sheets.print.default_file": "Bản vẽ.pdf",
- "sheets.err.number_taken": "Số đã được dùng bởi {number} — {name}",
+ "sheets.err.number_taken": "Số đã được dùng bởi {number} - {name}",
  "sheets.err.paper": "Không rõ khổ giấy {paper}",
  "sheets.err.standard": "Không rõ tiêu chuẩn khung tên {standard}",
  "sheets.err.no_such": "{what} không còn tồn tại",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Vị trí trên bản vẽ phải là số hữu hạn",
  "sheets.err.crop": "Vùng cắt phải là một hộp không rỗng",
  "sheets.err.single_view": "Khung nhìn phải hiển thị đúng một góc nhìn",
- "cmd.view.plan_sheets": "Bản vẽ mặt bằng của mọi tầng"
+ "cmd.view.plan_sheets": "Bản vẽ mặt bằng của mọi tầng",
+ "sheets.new.empty_hint": "Tờ mới còn trống: bạn tự đặt các khung nhìn. Hoặc tạo tất cả các tờ cùng lúc, với mặt bằng, mặt cắt và khung nhìn."
 }

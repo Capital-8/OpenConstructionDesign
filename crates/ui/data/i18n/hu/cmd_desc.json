@@ -190,13 +190,13 @@
  "cmd.panel.properties.desc": "Megjeleníti vagy elrejti a kijelölt elem tulajdonságpanelját.",
  "cmd.panel.issues.desc": "Megjeleníti vagy elrejti az ellenőrzési panelt a talált problémákkal.",
  "cmd.ui.layout.set.1.desc": "Átvált a klasszikus szalagot tartalmazó felületelrendezésre.",
- "cmd.ui.layout.set.2.desc": "Átvált a helyzetfüggő elrendezésre – a szalag a kijelölt elemhez tartozó parancsokat mutatja.",
+ "cmd.ui.layout.set.2.desc": "Átvált a helyzetfüggő elrendezésre - a szalag a kijelölt elemhez tartozó parancsokat mutatja.",
  "cmd.ui.layout.set.3.desc": "Átvált az elrendezésre, amelyben egy alaprajz és egy 3D nézet van egymás mellett.",
- "cmd.ui.layout.set.4.desc": "Átvált a Fókusz elrendezésre – a legkevesebb panel, a legtöbb hely a nézetnek.",
+ "cmd.ui.layout.set.4.desc": "Átvált a Fókusz elrendezésre - a legkevesebb panel, a legtöbb hely a nézetnek.",
  "cmd.ui.layout.set.5.desc": "Átvált az elrendezésre, amelyben egy 3D modell és egy táblázat van egymás mellett.",
  "cmd.ui.layout.next.desc": "Átvált a következő felületelrendezésre.",
  "cmd.ui.layout.prev.desc": "Átvált az előző felületelrendezésre.",
- "cmd.ui.layout.settings.desc": "Megnyitja a felület beállításait – elrendezés, szalag és panelek.",
+ "cmd.ui.layout.settings.desc": "Megnyitja a felület beállításait - elrendezés, szalag és panelek.",
  "cmd.app.help.desc": "Megjeleníti a kijelölt parancs súgóját.",
  "cmd.app.repeat.desc": "Megismétli az utoljára futtatott parancsot.",
  "cmd.mod.apply_hide.desc": "Az ideiglenes elrejtést vagy elkülönítést véglegessé teszi a nézetben.",
@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Jelentést készít a talált ütközésekről. Előbb futtasd az ütközéskeresést.",
  "cmd.mod.demolish.desc": "A kijelölt elemeket bontottként jelöli meg az aktuális fázisban. Előbb jelölj ki elemeket.",
  "cmd.mgr.project_params.desc": "Megnyitja a projektparamétereket: paraméterek hozzáadása és szerkesztése kategóriákhoz.",
- "cmd.view.plan_sheets.desc": "Alaprajzlap minden elemeket tartalmazó szinthez, egy lépésben: a tervlapkészlet csak alaprajzokkal"
+ "cmd.view.plan_sheets.desc": "Alaprajzlap minden elemeket tartalmazó szinthez, egy lépésben: a tervlapkészlet csak alaprajzokkal",
+ "cmd.app.messages.desc": "Megnyitja a munkamenet üzeneteinek listáját: hibák, figyelmeztetések és eredmények, a legújabb elöl"
 }

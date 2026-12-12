@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# nilai diatur oleh AI",
+  "other": "# nilai diatur oleh AI"
+ },
+ "ai.status.auth_hint": "Layanan tidak menerima kunci. Buka pengaturan kunci atau coba lagi.",
+ "ai.status.background": "Latar belakang: {name}",
+ "ai.status.background_pct": "Latar belakang: {name} · {pct}%",
+ "ai.status.connected": "Terhubung · {where}",
+ "ai.status.draft": "Draf",
+ "ai.status.erp": {
+  "one": "# celah untuk ERP",
+  "other": "# celah untuk ERP"
+ },
+ "ai.status.key_rejected": "Kunci tidak diterima",
+ "ai.status.key_settings": "Buka pengaturan kunci",
+ "ai.status.limit": "Batas: {pct}% dari permintaan",
+ "ai.status.offline": "Tidak ada koneksi · coba lagi dalam {secs} dtk",
+ "ai.status.problems": {
+  "one": "# masalah",
+  "other": "# masalah"
+ },
+ "ai.status.saved": "Tersimpan",
+ "ai.status.sev.attention": "Perlu diperiksa",
+ "ai.status.sev.go": "Berjalan",
+ "ai.status.sev.stop": "Dihentikan",
+ "ai.status.tip.ai_made": "AI mengatur nilai parameter ini.",
+ "ai.status.tip.background": "Tugas latar belakang sedang berjalan: perhitungan, ekspor, atau unggahan.",
+ "ai.status.tip.connected": "Koneksi sudah diatur dan AI dapat ditanya.",
+ "ai.status.tip.draft": "Sebuah rencana ditampilkan tetapi belum ditulis. Model hanya berubah saat Anda menekan Terapkan.",
+ "ai.status.tip.erp": "Paket ERP berhenti pada celah ini. Isi atau minta AI.",
+ "ai.status.tip.key_rejected": "Layanan tidak menerima kunci. Buka pengaturan kunci dan periksa kembali.",
+ "ai.status.tip.limit": "Pesan berikutnya memakan sebagian besar dari yang dapat dibaca model. Persingkat.",
+ "ai.status.tip.offline": "Jaringan terputus. AI akan mengirim ulang permintaan dengan sendirinya.",
+ "ai.status.tip.problems": "Model memiliki peringatan atau kesalahan. Buka panel peringatan untuk melihatnya.",
+ "ai.status.tip.saved": "Proyek ditulis ke disk.",
+ "ai.status.tip.unsaved": "Ada perubahan setelah penyimpanan terakhir.",
+ "ai.status.tip.unverified": "Belum ada yang memeriksa nilai AI ini. Periksa sebelum ekspor ERP.",
+ "ai.status.tip.waiting": "AI mengajukan pertanyaan. Jawab untuk melanjutkan.",
+ "ai.status.tip.working": "AI sedang menjawab atau menjalankan langkah. Berhenti mengakhiri giliran; tidak ada yang diterapkan.",
+ "ai.status.title_waiting": "AI menunggu Anda",
+ "ai.status.title_working": "AI bekerja",
+ "ai.status.title_working_step": "AI · langkah {k} dari {n}",
+ "ai.status.undo_tip": "Urungkan: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# perubahan",
+  "other": "# perubahan"
+ },
+ "ai.status.unsaved": "Belum tersimpan",
+ "ai.status.unverified": {
+  "one": "# nilai AI belum diperiksa",
+  "other": "# nilai AI belum diperiksa"
+ },
+ "ai.status.waiting": "Menunggu Anda",
+ "ai.status.working": "AI bekerja · {secs} dtk",
+ "ai.status.working_step": "AI bekerja · langkah {k} dari {n} · {secs} dtk",
+ "plan.hint.describe": "Jelaskan proyek",
+ "plan.hint.describe.tip": "Buka AI dan jelaskan apa yang akan dibangun"
+}

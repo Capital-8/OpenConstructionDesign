@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "falfejek leválasztva",
  "host_shape.status.straight_wall": "egyenes fal szükséges",
  "host_shape.status.roof_extruded": "tető extrudálással létrehozva",
- "warn.kind.cut": "Vágás vagy csatlakozás nincs felépítve"
+ "warn.kind.cut": "Vágás vagy csatlakozás nincs felépítve",
+ "host_shape.status.dormer_needs_roof": "a tetőablakhoz ezen a szinten tető kell: előbb rajzoljon tetőt"
 }

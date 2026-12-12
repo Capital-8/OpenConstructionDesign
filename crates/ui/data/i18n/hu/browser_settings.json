@@ -47,8 +47,8 @@
  "props.name": "Név",
  "props.area": "Terület",
  "props.perimeter": "Kerület",
- "props.tip_length": "Enter — alkalmaz · ▴▾ lépés · a címke húzása a sima módosításhoz",
- "props.tip_text": "Enter — alkalmaz",
+ "props.tip_length": "Enter - alkalmaz · ▴▾ lépés · a címke húzása a sima módosításhoz",
+ "props.tip_text": "Enter - alkalmaz",
  "props.hint.opening": "Húzza a fal mentén · Törlés: eltávolítja",
  "props.hint.wall": "Enter alkalmaz · Ctrl+Z visszavon · Törlés: eltávolítja",
  "props.hint.body": "Mozgatás, forgatás, tükrözés, másolás a Módosítás fülön · Törlés: eltávolítja",
@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Típus"
+ "props.type_head": "Típus",
+ "recover.killed": "A program nem fejeződött be rendesen, és nem írt összeomlási jegyzetet: valószínűleg kívülről állították le.",
+ "wall_ext.label": "Faloldal",
+ "wall_ext.exterior": "Külső",
+ "wall_ext.interior": "Belső",
+ "wall_ext.auto": "Automatikus",
+ "wall_ext.auto_is": "Automatikus ({side})"
 }

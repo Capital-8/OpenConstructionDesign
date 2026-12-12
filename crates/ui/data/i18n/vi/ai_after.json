@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Cấu kiện nằm cách tường của nó",
+ "ai.check.room_no_door": "Phòng {room} không có cửa",
+ "ai.check.sheet_no_dims": "Tờ {sheet} hiển thị mặt bằng không có kích thước",
+ "ai.check.wall_free_end": "Đầu tường không nối với tường nào: {n}",
+ "ai.items.group.tip": {
+  "one": "Đưa # mục của nhóm này vào hoặc bỏ khỏi Áp dụng",
+  "other": "Đưa # mục của nhóm này vào hoặc bỏ khỏi Áp dụng"
+ },
+ "ai_after.clean": "Đã kiểm tra sau khi Áp dụng: không có gì cần xem",
+ "ai_after.failed": "Không thể chạy kiểm tra sau khi Áp dụng. Mở tab Kiểm tra để chạy lại.",
+ "ai_after.found": {
+  "one": "Đã kiểm tra sau khi Áp dụng: # mục cần xem",
+  "other": "Đã kiểm tra sau khi Áp dụng: # mục cần xem"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Va chạm",
+ "ai_after.group.hosted": "Lệch khỏi phần tử chủ",
+ "ai_after.group.room_door": "Phòng không có cửa",
+ "ai_after.group.sheet_dims": "Tờ không có kích thước",
+ "ai_after.group.wall_end": "Tường chưa nối",
+ "ai_after.more": "Còn {n} mục nữa trong tab Kiểm tra",
+ "ai_after.tip": "Kiểm tra những gì Áp dụng vừa ghi: va chạm, đầu tường, cửa phòng, phần tử gắn kèm và kích thước trên tờ. Nhấn vào một phát hiện để đi đến đó.",
+ "ai_meter.cache": "bộ nhớ đệm {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "còn lại trong giới hạn dự án: {left} trên {cap}",
+ "ai_meter.over": "một bước có thể tốn tới {step}, giới hạn dự án còn lại {left}",
+ "ai_meter.step": "#{n} {model}: vào {in} · ra {out} · bộ nhớ đệm {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "vào {in} · ra {out}"
+}

@@ -205,5 +205,20 @@
  "whereis.ann.region": "hachure, région remplie, remplissage, motif de remplissage",
  "whereis.ann.detail_line": "ligne, polyligne, ligne de détail, ligne 2D",
  "whereis.ann.spot_elev": "repère de niveau, cote de niveau, cote ponctuelle, repère d'altitude",
- "whereis.app.history": "historique des annulations, journal, liste d'historique"
+ "whereis.app.history": "historique des annulations, journal, liste d'historique",
+ "cls.scope.types": "Types de la sélection",
+ "cls.err.scope_kind": "Ce système contient des codes d'un autre genre (éléments ou types). Choisissez un autre nom de système.",
+ "warn.gone": "Cet élément n'est plus dans le modèle.",
+ "whereis.view.detail_level": "Niveau de détail",
+ "whereis.mgr.design_options": "Options de conception",
+ "whereis.view.drafting_open": "Vue de dessin",
+ "whereis.view.elevation": "Vue en élévation",
+ "whereis.view.filters": "Filtres de vue",
+ "whereis.arch.solid_extrusion": "Forme pleine",
+ "whereis.arch.skylight": "Fenêtre de toiture",
+ "whereis.arch.roof": "Toiture à croupes, toiture à pignon, toiture monopente",
+ "whereis.help.whats_new": "Notes de version",
+ "whereis.app.tips": "Astuces",
+ "whereis.app.messages": "Notifications, journal des messages",
+ "cmd.app.messages": "Messages"
 }

@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Aks ızgaraları",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Görünürlük ve grafikler — {view}",
+ "view_gfx.vv.title": "Görünürlük ve grafikler - {view}",
  "view_gfx.vv.template_banner": "“{name}” şablonu denetliyor: {fields}",
  "view_gfx.vv.detail": "Detay düzeyi",
  "view_gfx.vv.thin": "İnce çizgiler",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Yok",
  "view_props.template_tip": "Bir şablon bazı özellikleri denetler: “(şablon)” olarak görünür ve şablonda değiştirilir",
  "view_props.by_template": "{value} (şablon)",
- "view_props.refused": "Görünüm özellikleri değiştirilmedi: {why}"
+ "view_props.refused": "Görünüm özellikleri değiştirilmedi: {why}",
+ "view_gfx.cat.group": "Gruplar"
 }

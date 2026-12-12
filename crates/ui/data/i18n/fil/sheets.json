@@ -14,7 +14,7 @@
  "sheets.print.done": "Mga sheet: {n} · mga file: {files} → {dir}",
  "sheets.print.replaced": " · na-overwrite: {n}",
  "sheets.print.default_file": "Mga_dahon.pdf",
- "sheets.err.number_taken": "Ginamit na ng {number} — {name}",
+ "sheets.err.number_taken": "Ginamit na ng {number} - {name}",
  "sheets.err.paper": "Hindi kilalang laki ng papel {paper}",
  "sheets.err.standard": "Hindi kilalang pamantayan ng title block {standard}",
  "sheets.err.no_such": "Wala na ang {what}",
@@ -29,5 +29,6 @@
  "sheets.err.position": "Dapat finite na numero ang posisyon sa sheet",
  "sheets.err.crop": "Dapat hindi walang laman ang crop box",
  "sheets.err.single_view": "Dapat iisang view lang ang ipinapakita ng viewport",
- "cmd.view.plan_sheets": "Mga plan sheet ng lahat ng level"
+ "cmd.view.plan_sheets": "Mga plan sheet ng lahat ng level",
+ "sheets.new.empty_hint": "Walang laman ang bagong sheet: ikaw ang maglalagay ng mga view. O gumawa ng lahat ng sheet nang sabay-sabay, kasama ang mga plano, section at view."
 }

@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garaj hajmi",
  "help_sample.landscaping": "Obodonlashtirish",
  "help_sample.fire_rating": "Yong'inga chidamlilik",
- "help_sample.other": "Boshqa"
+ "help_sample.other": "Boshqa",
+ "help_sample.sheet_elevations": "Ko'rinishlar",
+ "help_sample.sheet_section": "Kesim",
+ "help_sample.sheet_schedules": "Jadvallar",
+ "help_sample.elev_north": "Shimoliy fasad",
+ "help_sample.elev_south": "Janubiy fasad",
+ "help_sample.elev_east": "Sharqiy fasad",
+ "help_sample.elev_west": "G'arbiy fasad",
+ "help_sample.issue_1": "Kirish yonidagi suvoqda yoriq",
+ "help_sample.issue_1_text": "Kirish eshigi yonidagi suvoqda ingichka yoriq. Bo'yashdan oldin tirgakni tekshiring va yoriqni bekiting.",
+ "help_sample.issue_2": "Oshxona deraza tokchasi balandligi",
+ "help_sample.issue_2_text": "Tokcha 0,9 m balandlikda, rejalashtirilgan ish stoli bilan bir xil. Tokchani 1,05 m ga ko'taring yoki ish stolini ko'chiring.",
+ "help_sample.issue_3": "Terrasa ustunlarining poydevori",
+ "help_sample.issue_3_text": "Terrasa ustunlarida modelda hali poydevor yo'q. Ularning o'lchamini konstruktor muhandis bilan belgilang."
 }

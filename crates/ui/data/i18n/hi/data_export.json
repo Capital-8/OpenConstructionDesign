@@ -54,5 +54,7 @@
  "data_export.info.scale": "मानचित्र स्केल",
  "data_export.info.crs_code": "CRS कोड",
  "data_export.info.crs_name": "CRS नाम",
- "data_export.info.crs_vertical": "ऊर्ध्वाधर डेटम"
+ "data_export.info.crs_vertical": "ऊर्ध्वाधर डेटम",
+ "data_export.web.saved": "डाउनलोड हुआ: {file}",
+ "data_export.web.desktop": "ब्राउज़र में अभी उपलब्ध नहीं: डेस्कटॉप प्रोग्राम का उपयोग करें"
 }

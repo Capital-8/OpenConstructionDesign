@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Kütle, kg",
  "steel.col.mark": "İşaret",
  "steel.col.thickness_mm": "Kalınlık, mm",
- "steel.col.area_m2": "Alan, m²"
+ "steel.col.area_m2": "Alan, m²",
+ "steel.type.post_cap": "Kolon başlığı",
+ "steel.type.beam_bracket": "Kiriş konsolu",
+ "steel.type.half_lap": "Yarım geçme",
+ "steel.type.mortise_tenon": "Zıvana geçme",
+ "steel.type.dowel_seat": "Tapa yuvası",
+ "steel.role.screw": "Vida",
+ "steel.role.dowel": "Tapa",
+ "steel.role.corbel": "Konsol"
 }

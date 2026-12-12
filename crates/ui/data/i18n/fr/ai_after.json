@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "L'élément est éloigné de son mur",
+ "ai.check.room_no_door": "La pièce {room} n'a pas de porte",
+ "ai.check.sheet_no_dims": "La feuille {sheet} affiche un plan sans cotes",
+ "ai.check.wall_free_end": "Extrémités de murs non reliées à un autre mur : {n}",
+ "ai.items.group.tip": {
+  "one": "Inclure ou exclure l'élément # de ce groupe dans Appliquer",
+  "other": "Inclure ou exclure les # éléments de ce groupe dans Appliquer"
+ },
+ "ai_after.clean": "Contrôle après Appliquer : rien à examiner",
+ "ai_after.failed": "Le contrôle après Appliquer n'a pas pu s'exécuter. Ouvrez l'onglet Contrôles pour le relancer.",
+ "ai_after.found": {
+  "one": "Contrôle après Appliquer : # élément à examiner",
+  "other": "Contrôle après Appliquer : # éléments à examiner"
+ },
+ "ai_after.group": "{what} : {n}",
+ "ai_after.group.clash": "Conflits",
+ "ai_after.group.hosted": "Hors de leur hôte",
+ "ai_after.group.room_door": "Pièces sans porte",
+ "ai_after.group.sheet_dims": "Feuilles sans cotes",
+ "ai_after.group.wall_end": "Murs non connectés",
+ "ai_after.more": "{n} de plus dans l'onglet Contrôles",
+ "ai_after.tip": "Contrôlé sur ce qu'Appliquer a écrit : conflits, extrémités de murs, portes des pièces, éléments hébergés et cotes des feuilles. Cliquez sur un résultat pour y aller.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "reste du plafond du projet : {left} sur {cap}",
+ "ai_meter.over": "une étape peut coûter jusqu'à {step}, le plafond du projet laisse {left}",
+ "ai_meter.step": "#{n} {model} : entrée {in} � sortie {out} � cache {cache} � {cost} � {tools}",
+ "ai_meter.tokens": "entrée {in} � sortie {out}"
+}

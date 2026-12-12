@@ -2,8 +2,8 @@
  "cmd.mod.match_type": "Típus átvétele",
  "cmd.mod.match_type.short": "Típus átvétele",
  "cmd.mod.match_type.desc": "Jelöljön ki egy falat, padlót, pillért vagy gerendát, majd kattintson más, azonos kategóriájú elemekre, hogy megkapják a típusát. Húzzon ablakot az összes benne lévőre alkalmazáshoz. Esc eldobja a forrást.",
- "hint.match_type.pick": "Típus átvétele: jelöljön ki egy falat, padlót, pillért vagy gerendát · Esc — kilépés",
- "hint.match_type.apply": "Típus átvétele: kattintson a célelemekre vagy húzzon ablakot · Esc — másik forrás",
+ "hint.match_type.pick": "Típus átvétele: jelöljön ki egy falat, padlót, pillért vagy gerendát · Esc - kilépés",
+ "hint.match_type.apply": "Típus átvétele: kattintson a célelemekre vagy húzzon ablakot · Esc - másik forrás",
  "match_type.kind.wall": "fal",
  "match_type.kind.slab": "padló",
  "match_type.kind.column": "pillér",
@@ -15,5 +15,7 @@
  "match_type.same": "Már ez a típus",
  "match_type.done": "Típus alkalmazva: {n}",
  "match_type.done_skipped": "Típus alkalmazva: {n}, kihagyva (rögzített vagy függönyfal): {skipped}",
- "match_type.failed": "A típus nem változott: {err}"
+ "match_type.failed": "A típus nem változott: {err}",
+ "match_type.kind.comp": "komponens",
+ "match_type.refuse.family": "Másik család: a komponens csak a saját családjának típusát veheti fel"
 }

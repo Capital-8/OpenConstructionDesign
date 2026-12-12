@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Märkning",
  "steel.col.thickness_mm": "Tjocklek, mm",
- "steel.col.area_m2": "Yta, m²"
+ "steel.col.area_m2": "Yta, m²",
+ "steel.type.post_cap": "Stolpsko",
+ "steel.type.beam_bracket": "Balkkonsol",
+ "steel.type.half_lap": "Halvt överlapp",
+ "steel.type.mortise_tenon": "Tapp och tapphål",
+ "steel.type.dowel_seat": "Dymlingssäte",
+ "steel.role.screw": "Skruv",
+ "steel.role.dowel": "Dymling",
+ "steel.role.corbel": "Konsol"
 }

@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Dastlabki {0} tadan keyingi yana {1} ta qoida topilmasi ko'rsatilmagan. Hammasini ko'rish uchun modelda tekshiruvlarni ishga tushiring",
  "ai.apply.running": "Reja qo'llanmoqda: {rows} qator yozildi, {step}/{steps} qadam",
  "ai.apply.busy": "Qo'llash yozilmoqda: tugashini kuting",
- "ai.apply.starting": "Reja qo'llanmoqda"
+ "ai.apply.starting": "Reja qo'llanmoqda",
+ "ai.issue.card_partial": "Kartochkada o'zgargan {1} qatordan birinchi {0} tasi ko'rsatilgan. Har bir o'zgarish Qo'llashda qayta tekshiriladi va solishtiriladi",
+ "ai.apply.parts": "Qo'llandi: {rows} qator, {parts} qismda, bitta qaytarish qadami"
 }

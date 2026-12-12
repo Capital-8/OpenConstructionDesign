@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limite",
+ "ai.cost_limit.change_tip": "Modifier la limite d'argent de l'assistant IA pour ce projet. 0 la désactive.",
+ "ai.cost_limit.field": "Limite par projet",
+ "ai.cost_limit.field_hint": "0 signifie sans limite.",
+ "ai.cost_limit.field_tip": "Le montant maximum que l'assistant IA peut dépenser dans ce projet, dans la devise de votre connexion.",
+ "ai.cost_limit.meter": "Dépense de l'assistant IA dans ce projet : {spent} sur {cap}",
+ "ai.cost_limit.meter_off": "Dépense de l'assistant IA dans ce projet : {spent}, sans limite",
+ "ai.cost_limit.meter_tip": "Coût de l'assistant IA dans ce projet aux tarifs de votre connexion, par rapport à la limite par projet. Un tour qui dépasserait la limite n'est pas envoyé.",
+ "ai.cost_limit.open": "Ouvrir les limites",
+ "ai.cost_limit.open_tip": "Ouvrez les paramètres IA pour choisir une autre limite ou la désactiver.",
+ "ai.cost_limit.raise": "Relever à {to} et continuer",
+ "ai.cost_limit.raise_busy": "Attendez d'abord la fin de la requête en cours.",
+ "ai.cost_limit.raise_tip": "Fixer la limite du projet à {to} et envoyer votre message maintenant.",
+ "ai.cost_limit.set": "Définir",
+ "ai.cost_limit.set_empty": "Saisissez d'abord un nombre. 0 signifie sans limite.",
+ "ai.cost_limit.set_tip": "Enregistrer cette limite pour le projet.",
+ "ai.cost_limit.settings_hint": "Un projet démarre avec une limite de {n} ; 0 la désactive. Un tour qui dépasserait la limite n'est pas envoyé.",
+ "ai.cost_limit.stop": "Ce projet a dépensé {spent} sur sa limite de {cap}. Rien n'a été envoyé au fournisseur.",
+ "ai.cost_limit.stop_est": "Ce projet a dépensé {spent} sur sa limite de {cap}, et un tour comme le vôtre coûte environ {est}. Rien n'a été envoyé au fournisseur.",
+ "ai.cost_limit.stop_title": "Non envoyé : la limite IA du projet est atteinte"
+}

@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Contrôle du modèle",
+ "ms.again": "Contrôler à nouveau",
+ "ms.ai": "Valeurs IA non vérifiées",
+ "ms.at": "Contrôlé {time}",
+ "ms.checks": "Contrôles",
+ "ms.erp": "Bloque la publication vers l'ERP",
+ "ms.errors": {
+  "one": "# erreur",
+  "other": "# erreurs"
+ },
+ "ms.failed": "Les contrôles n'ont pas pu s'exécuter.",
+ "ms.faults": "Défauts du modèle",
+ "ms.findings": {
+  "one": "# constat",
+  "other": "# constats"
+ },
+ "ms.never": "Pas encore contrôlé",
+ "ms.none": "Aucun",
+ "ms.notes": {
+  "one": "# remarque",
+  "other": "# remarques"
+ },
+ "ms.old": "Contrôlé {time}. Le modèle a changé depuis.",
+ "ms.run": "Contrôler le modèle",
+ "ms.run.tip": "Lancer tous les contrôles sur le modèle tel qu'il est maintenant",
+ "ms.running": "Contrôle en cours�",
+ "ms.show": "Afficher",
+ "ms.show.never": "Rien à afficher pour l'instant : contrôlez d'abord le modèle",
+ "ms.show.none": "Rien n'a été trouvé",
+ "ms.show.old": "Le modèle a changé : contrôlez-le d'abord à nouveau",
+ "ms.show.tip": "Ouvrir la liste des constats",
+ "ms.stop": "Annuler",
+ "ms.stop.tip": "Arrêter les contrôles ; le dernier résultat est conservé",
+ "ms.title": "État du modèle",
+ "ms.values": {
+  "one": "# valeur",
+  "other": "# valeurs"
+ },
+ "ms.warnings": {
+  "one": "# avertissement",
+  "other": "# avertissements"
+ }
+}

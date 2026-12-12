@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Gumawa, maglagay, mag-ungroup, magbago o magbura ng mga grupo ng elemento",
  "api.cmd.edit_boundary_links": "Pasundan sa mga pader ang mga gilid ng balangkas ng sahig, bubong, kisame o shaft, o palayain",
  "api.cmd.tag_elements": "Lagyan ng tag ang mga elemento o lagyan ng numero nang sunod-sunod ang mga pinto, bintana at silid",
- "api.cmd.replace_text": "Hanapin at palitan ang teksto sa modelo"
+ "api.cmd.replace_text": "Hanapin at palitan ang teksto sa modelo",
+ "api.cmd.trim_lines": "I-trim ang dalawang linya hanggang sa kanilang sulok",
+ "api.cmd.extend_line": "I-extend ang linya hanggang sa hangganan",
+ "api.cmd.align_line": "I-align ang linya sa ibang linya",
+ "api.cmd.set_value_source": "Itala kung saan galing ang isang value",
+ "api.cmd.distribute_openings": "Ipamahagi ang mga pinto o bintana sa kahabaan ng kanilang pader",
+ "api.cmd.author_scene": "Gumawa ng inilarawang eksena ng mga level, kuwarto, butas, sahig, bubong at istruktura sa isang hakbang",
+ "api.cmd.create_room": "Gumawa ng kuwarto kasama ang mga pader, sahig, pinto at bintana nito sa isang hakbang",
+ "api.cmd.annotate_plans": "Lagyan ng dimensyon at tag ang mga floor plan",
+ "api.cmd.make_family": "Gumawa ng component family mula sa target; ang target ay magiging isang instance",
+ "api.cmd.elem_describe": "Ilista ang bawat parameter ng isang elemento kasama ang uri, unit at value",
+ "api.cmd.elem_set": "Itakda ang isang parameter ng isang elemento",
+ "api.cmd.edit_type": "I-edit ang isang type: kopyahin, pangalan, layer, wrap, parameter o laki ng MEP",
+ "api.cmd.elem_set_type": "Bigyan ang isang elemento ng ibang type o kopya ng type nito",
+ "api.cmd.mate_connectors": "Pagdugtungin ang dalawang component sa kanilang connector, ililipat ang pangalawa",
+ "api.cmd.suggest_connections": "Mga typed na koneksyon para sa miyembro ng anumang materyal, kasama ang family at dahilan",
+ "api.cmd.check_connections": "Mga resulta ng spacing, gilid at banggaan ng mga koneksyon, kasama ang mga mungkahing ayos",
+ "api.cmd.add_revision_cloud": "Revision cloud"
 }

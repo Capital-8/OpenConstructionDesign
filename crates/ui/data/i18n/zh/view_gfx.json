@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "轴网",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "可见性与图形 — {view}",
+ "view_gfx.vv.title": "可见性与图形 - {view}",
  "view_gfx.vv.template_banner": "样板“{name}”控制:{fields}",
  "view_gfx.vv.detail": "详细程度",
  "view_gfx.vv.thin": "细线",
@@ -187,5 +187,6 @@
  "view_props.template_none": "无",
  "view_props.template_tip": "样板控制部分属性：它们显示为“(样板)”，并在样板中修改",
  "view_props.by_template": "{value}（样板）",
- "view_props.refused": "未更改视图属性：{why}"
+ "view_props.refused": "未更改视图属性：{why}",
+ "view_gfx.cat.group": "组"
 }

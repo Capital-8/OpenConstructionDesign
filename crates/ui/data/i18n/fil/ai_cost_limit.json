@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limit",
+ "ai.cost_limit.change_tip": "Baguhin ang limit ng gastos ng AI assistant sa proyektong ito. Ang 0 ay pinapatay ito.",
+ "ai.cost_limit.field": "Limit bawat proyekto",
+ "ai.cost_limit.field_hint": "Ang 0 ay walang limit.",
+ "ai.cost_limit.field_tip": "Pinakamalaking halaga na maaaring gastusin ng AI assistant sa proyektong ito, sa currency ng koneksyon mo.",
+ "ai.cost_limit.meter": "Gastos ng AI assistant sa proyektong ito: {spent} sa {cap}",
+ "ai.cost_limit.meter_off": "Gastos ng AI assistant sa proyektong ito: {spent}, walang limit",
+ "ai.cost_limit.meter_tip": "Ang nagastos ng AI assistant sa proyektong ito ayon sa presyo ng koneksyon mo, laban sa limit bawat proyekto. Hindi ipinapadala ang turn na lalampas sa limit.",
+ "ai.cost_limit.open": "Buksan ang mga limit",
+ "ai.cost_limit.open_tip": "Buksan ang mga setting ng AI para pumili ng ibang limit o patayin ito.",
+ "ai.cost_limit.raise": "Itaas sa {to} at magpatuloy",
+ "ai.cost_limit.raise_busy": "Hintayin munang matapos ang tumatakbong kahilingan.",
+ "ai.cost_limit.raise_tip": "Itakda ang limit ng proyekto sa {to} at ipadala ang mensahe mo ngayon.",
+ "ai.cost_limit.set": "Itakda",
+ "ai.cost_limit.set_empty": "Mag-type muna ng numero. Ang 0 ay walang limit.",
+ "ai.cost_limit.set_tip": "I-save ang limit na ito para sa proyekto.",
+ "ai.cost_limit.settings_hint": "Nagsisimula ang proyekto sa limit na {n}; ang 0 ay pinapatay ito. Hindi ipinapadala ang turn na lalampas sa limit.",
+ "ai.cost_limit.stop": "Nagastos na ng proyektong ito ang {spent} sa limit nitong {cap}. Walang ipinadala sa provider.",
+ "ai.cost_limit.stop_est": "Nagastos na ng proyektong ito ang {spent} sa limit nitong {cap}, at ang turn na tulad ng sa iyo ay tinatayang nagkakahalaga ng {est}. Walang ipinadala sa provider.",
+ "ai.cost_limit.stop_title": "Hindi ipinadala: naabot na ang AI limit ng proyekto"
+}

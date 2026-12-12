@@ -1,0 +1,13 @@
+{
+ "clip.why.axis": "Un asse analitico segue il suo membro: copia il membro",
+ "clip.why.height": "L'altezza del terreno non è nota: copialo di nuovo",
+ "clip.why.host": "Vive nel suo ospite: copia l'ospite insieme ad esso",
+ "clip.why.no_level": "Griglie e piani di riferimento non hanno livello: attraversano già ogni piano",
+ "clip.why.nothing": "Non è stato incollato nulla",
+ "clip.why.opening": "Su quel livello non c'è un muro, una soletta o un controsoffitto per essa: copia il suo ospite insieme ad essa",
+ "clip.why.rebar": "Le barre vivono nel loro ospite: copia l'ospite insieme a esse, oppure sposta le barre con Altro ospite…",
+ "clip.why.refs": "Una quota richiede gli elementi che misura: copiali insieme ad essa",
+ "clip.why.rooms": "Una zona è un elenco di stanze: copia insieme a essa anche le sue stanze",
+ "clip.why.same_level": "Gli elementi sono già su questo livello: sceglierne un altro",
+ "clip.why.view": "Un'annotazione di una sezione o di una tavola resta nella sua vista"
+}

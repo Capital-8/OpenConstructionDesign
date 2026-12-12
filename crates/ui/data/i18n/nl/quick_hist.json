@@ -22,7 +22,7 @@
  "tip.menu.title": "Rechtsklik",
  "tip.menu.text": "Klik met de rechtermuisknop op een element voor een menu van zijn categorie: vergelijkbare selecteren, isoleren, verbergen, type, parameters, verwijderen.",
  "tip.hud.title": "Eigenschappen bij de cursor",
- "tip.hud.text": "De belangrijkste parameters van de selectie verschijnen bij de cursor. Typ een waarde en druk op Enter — geen eigenschappenpaneel nodig.",
+ "tip.hud.text": "De belangrijkste parameters van de selectie verschijnen bij de cursor. Typ een waarde en druk op Enter - geen eigenschappenpaneel nodig.",
  "tip.multi.title": "Veel elementen tegelijk",
  "tip.multi.text": "Bij meerdere geselecteerde elementen worden verschillende waarden als “<varieert>” getoond; een nieuwe waarde gaat in één ongedaan-stap naar allemaal.",
  "tip.chain.title": "Aansluitende wanden",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Twee Latijnse letters getypt in de weergave",
  "quick.keys.need_mod": "Vereist Ctrl of Alt (of een F-toets); gewone letters gaan naar tweeletter-sneltoetsen",
  "quick.keys.reserved": "{key} is door het systeem gereserveerd",
- "quick.keys.taken": "{key} hoorde bij “{cmd}” — daar verwijderd",
+ "quick.keys.taken": "{key} hoorde bij “{cmd}” - daar verwijderd",
  "quick.keys.conflicts": "Conflicten: {n}",
  "quick.keys.c_chord": "{key}: behouden bij “{kept}”, verwijderd bij “{dropped}”",
  "quick.keys.c_reserved": "{key} bij “{cmd}” is door het systeem gereserveerd",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Vloer gewijzigd",
  "hist.roof_edit": "Dak gewijzigd",
- "hist.reach": "Assistentmodus gewijzigd"
+ "hist.reach": "Assistentmodus gewijzigd",
+ "quick.hud.all": "Alle commando's voor de selectie"
 }

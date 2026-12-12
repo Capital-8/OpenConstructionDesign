@@ -54,5 +54,7 @@
  "data_export.info.scale": "মানচিত্রের স্কেল",
  "data_export.info.crs_code": "CRS কোড",
  "data_export.info.crs_name": "CRS নাম",
- "data_export.info.crs_vertical": "উল্লম্ব ডেটাম"
+ "data_export.info.crs_vertical": "উল্লম্ব ডেটাম",
+ "data_export.web.saved": "ডাউনলোড হয়েছে: {file}",
+ "data_export.web.desktop": "ব্রাউজারে এখনো উপলব্ধ নয়: ডেস্কটপ প্রোগ্রাম ব্যবহার করুন"
 }

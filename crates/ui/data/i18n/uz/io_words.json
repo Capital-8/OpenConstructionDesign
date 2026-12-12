@@ -4,5 +4,11 @@
  "io.w.door": "Eshik",
  "io.w.window": "Deraza",
  "io.w.room": "Xona",
- "io.w.xl_read_only": "Faqat o'qish uchun: eksport paytida modeldan qayta hisoblanadi; bu yerdagi tahrirlar qo'llanilmaydi."
+ "io.w.xl_read_only": "Faqat o'qish uchun: eksport paytida modeldan qayta hisoblanadi; bu yerdagi tahrirlar qo'llanilmaydi.",
+ "io.w.est_no_rate": "stavka yo'q",
+ "io.w.est_complete": "to'liq: har bir qatlamda stavka bor",
+ "io.w.est_incomplete": "TO'LIQ EMAS: jami foydalanish mumkin bo'lgan stavkasi bo'lmagan {n} ta material tashlab ketilgan: {list}. Hajmning {pct} % narxlangan.",
+ "io.w.est_status": "Smeta holati",
+ "io.w.est_priced_pct": "Narxlangan hajm, %",
+ "io.w.est_part_unpriced": "{of} ta qatlamdan {n} tasida stavka yo'q"
 }

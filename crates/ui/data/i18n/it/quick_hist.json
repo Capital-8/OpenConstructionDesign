@@ -22,7 +22,7 @@
  "tip.menu.title": "Clic destro",
  "tip.menu.text": "Clic destro su un elemento per un menu della sua categoria: seleziona simili, isola, nascondi, tipo, parametri, elimina.",
  "tip.hud.title": "Proprietà sul cursore",
- "tip.hud.text": "I parametri principali della selezione compaiono accanto al cursore. Digita un valore e premi Invio — non serve il pannello delle proprietà.",
+ "tip.hud.text": "I parametri principali della selezione compaiono accanto al cursore. Digita un valore e premi Invio - non serve il pannello delle proprietà.",
  "tip.multi.title": "Molti elementi insieme",
  "tip.multi.text": "Con più elementi selezionati, i valori diversi compaiono come “<vari>”; un nuovo valore va a tutti in un solo passo di annullamento.",
  "tip.chain.title": "Muri collegati",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Due lettere latine digitate nella vista",
  "quick.keys.need_mod": "Serve Ctrl o Alt (o un tasto F); le lettere semplici vanno ai tasti a due lettere",
  "quick.keys.reserved": "{key} è riservato dal sistema",
- "quick.keys.taken": "{key} apparteneva a “{cmd}” — rimosso lì",
+ "quick.keys.taken": "{key} apparteneva a “{cmd}” - rimosso lì",
  "quick.keys.conflicts": "Conflitti: {n}",
  "quick.keys.c_chord": "{key}: mantenuto da “{kept}”, tolto da “{dropped}”",
  "quick.keys.c_reserved": "{key} su “{cmd}” è riservato dal sistema",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Solaio modificato",
  "hist.roof_edit": "Tetto modificato",
- "hist.reach": "Modalità assistente modificata"
+ "hist.reach": "Modalità assistente modificata",
+ "quick.hud.all": "Tutti i comandi per la selezione"
 }

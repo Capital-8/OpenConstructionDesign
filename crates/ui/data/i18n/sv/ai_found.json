@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Ändrar vyns egenskaper",
  "ai.tool.create_section": "Skapar en sektion",
- "ai.tool.set_3d_view": "Justerar 3D-vyn"
+ "ai.tool.set_3d_view": "Justerar 3D-vyn",
+ "ai.tool.open_sample": "Öppnar exempelprojektet"
 }

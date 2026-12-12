@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "在视图中输入两个拉丁字母",
  "quick.keys.need_mod": "需要 Ctrl 或 Alt（或 F 键）；单独的字母键用于双字母键",
  "quick.keys.reserved": "{key} 已被系统占用",
- "quick.keys.taken": "{key} 原属于“{cmd}”——已在该处移除",
+ "quick.keys.taken": "{key} 原属于“{cmd}”--已在该处移除",
  "quick.keys.conflicts": "冲突：{n}",
  "quick.keys.c_chord": "{key}：保留给“{kept}”，从“{dropped}”移除",
  "quick.keys.c_reserved": "“{cmd}”上的 {key} 已被系统占用",
@@ -149,5 +149,6 @@
  "hist.mass_step": "体量: {what}",
  "hist.slab_edit": "楼板已更改",
  "hist.roof_edit": "屋顶已更改",
- "hist.reach": "助手模式已更改"
+ "hist.reach": "助手模式已更改",
+ "quick.hud.all": "所选内容的全部命令"
 }

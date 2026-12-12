@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Binubuo ang draft",
+ "job.title.ai": "Gumagawa ang AI",
+ "sb.tasks.desc": "Ipinapakita ang bawat tumatakbong task. Maaaring kanselahin ang bawat isa rito.",
+ "sb.tasks.more": {
+  "one": "# pang task ang tumatakbo",
+  "other": "# pang task ang tumatakbo"
+ },
+ "sb.tasks.stop": "Kanselahin: {name}",
+ "sb.tasks.title": "Tumatakbo ngayon"
+}

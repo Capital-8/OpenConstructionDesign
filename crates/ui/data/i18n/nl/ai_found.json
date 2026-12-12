@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Weergave-eigenschappen wijzigen",
  "ai.tool.create_section": "Een doorsnede maken",
- "ai.tool.set_3d_view": "De 3D-weergave aanpassen"
+ "ai.tool.set_3d_view": "De 3D-weergave aanpassen",
+ "ai.tool.open_sample": "Het voorbeeldproject wordt geopend"
 }

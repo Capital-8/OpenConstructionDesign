@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Akser",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Synlighed og grafik — {view}",
+ "view_gfx.vv.title": "Synlighed og grafik - {view}",
  "view_gfx.vv.template_banner": "Skabelonen „{name}“ styrer: {fields}",
  "view_gfx.vv.detail": "Detaljeniveau",
  "view_gfx.vv.thin": "Tynde linjer",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Ingen",
  "view_props.template_tip": "En skabelon styrer nogle egenskaber: de vises som „(skabelon)“ og ændres i skabelonen",
  "view_props.by_template": "{value} (skabelon)",
- "view_props.refused": "Visningens egenskaber er ikke ændret: {why}"
+ "view_props.refused": "Visningens egenskaber er ikke ændret: {why}",
+ "view_gfx.cat.group": "Grupper"
 }

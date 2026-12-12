@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Lưới",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Hiển thị và đồ họa — {view}",
+ "view_gfx.vv.title": "Hiển thị và đồ họa - {view}",
  "view_gfx.vv.template_banner": "Mẫu “{name}” điều khiển: {fields}",
  "view_gfx.vv.detail": "Mức chi tiết",
  "view_gfx.vv.thin": "Nét mảnh",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Không",
  "view_props.template_tip": "Mẫu điều khiển một số thuộc tính: chúng hiện là “(mẫu)” và được đổi trong mẫu",
  "view_props.by_template": "{value} (mẫu)",
- "view_props.refused": "Thuộc tính góc nhìn không đổi: {why}"
+ "view_props.refused": "Thuộc tính góc nhìn không đổi: {why}",
+ "view_gfx.cat.group": "Nhóm"
 }

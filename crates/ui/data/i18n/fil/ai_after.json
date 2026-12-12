@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Nakatayo nang hiwalay sa pader ang component",
+ "ai.check.room_no_door": "Walang pinto ang kuwartong {room}",
+ "ai.check.sheet_no_dims": "Ang sheet na {sheet} ay nagpapakita ng plano na walang dimensyon",
+ "ai.check.wall_free_end": "Mga dulo ng pader na hindi nakadugtong sa ibang pader: {n}",
+ "ai.items.group.tip": {
+  "one": "Isama o huwag isama ang # item ng grupong ito sa I-apply",
+  "other": "Isama o huwag isama ang lahat ng # item ng grupong ito sa I-apply"
+ },
+ "ai_after.clean": "Tapos ang pagsusuri pagkatapos ng I-apply: walang titingnan",
+ "ai_after.failed": "Hindi natakbo ang pagsusuri pagkatapos ng I-apply. Buksan ang tab na Pagsusuri para patakbuhin ulit.",
+ "ai_after.found": {
+  "one": "Tapos ang pagsusuri pagkatapos ng I-apply: # bagay ang titingnan",
+  "other": "Tapos ang pagsusuri pagkatapos ng I-apply: # bagay ang titingnan"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Mga banggaan",
+ "ai_after.group.hosted": "Wala sa kanilang host",
+ "ai_after.group.room_door": "Mga kuwartong walang pinto",
+ "ai_after.group.sheet_dims": "Mga sheet na walang dimensyon",
+ "ai_after.group.wall_end": "Mga pader na walang koneksyon",
+ "ai_after.more": "{n} pa sa tab na Pagsusuri",
+ "ai_after.tip": "Sinuri ang isinulat ng I-apply: mga banggaan, dulo ng pader, pinto ng kuwarto, hosted na elemento at dimensyon ng sheet. I-click ang isang resulta para pumunta roon.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "natitira sa limit ng proyekto: {left} sa {cap}",
+ "ai_meter.over": "maaaring umabot sa {step} ang isang hakbang, at ang natitira sa limit ng proyekto ay {left}",
+ "ai_meter.step": "#{n} {model}: pumasok {in} · lumabas {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "pumasok {in} · lumabas {out}"
+}

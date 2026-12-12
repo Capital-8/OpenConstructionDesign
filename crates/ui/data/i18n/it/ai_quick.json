@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Crea una famiglia da questo testo",
+ "ai.quick.done": "La famiglia {name} è pronta come bozza. Premi Applica per caricarla.",
+ "ai.quick.fallback": "Il metodo rapido non ha funzionato: {why}. Procedo con il metodo normale.",
+ "ai.quick.model": "Modello per le famiglie rapide",
+ "ai.quick.note_current": "Il modello scelto per le famiglie rapide non è disponibile per questo progetto; viene usato quello della chat.",
+ "ai.quick.same": "Uguale alla chat",
+ "ai.quick.tip": "Famiglia rapida: una richiesta breve al modello invece di una lunga chat",
+ "ai.quick.why.cancelled": "è stato interrotto",
+ "ai.quick.why.cut": "la risposta era troppo lunga ed è stata troncata",
+ "ai.quick.why.invalid": "la famiglia conteneva ancora errori dopo una correzione",
+ "ai.quick.why.no_answer": "il modello non ha risposto",
+ "ai.quick.why.not_here": "non è disponibile nel browser",
+ "api.cmd.family_quick": "Crea una famiglia da un breve brief con una sola richiesta al modello"
+}

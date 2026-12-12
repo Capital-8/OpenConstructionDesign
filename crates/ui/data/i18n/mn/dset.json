@@ -10,7 +10,7 @@
  "dset.title.plan": "{level} план",
  "dset.title.plan_typical": "Ердийн давхрын план ({levels})",
  "dset.title.section": "Зүсэлт {name}",
- "dset.title.elevation_axes": "Фасад {a}–{b}",
+ "dset.title.elevation_axes": "Фасад {a}-{b}",
  "dset.title.elevation_north": "Хойд фасад",
  "dset.title.elevation_south": "Өмнөд фасад",
  "dset.title.elevation_east": "Зүүн фасад",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Битүүмжилсэн бетон",
  "dset.finish.tile_frost": "Хүйтэнд тэсвэртэй хавтан",
  "dset.finish.plaster": "Гипс",
- "dset.finish.laminate": "Ламинат"
+ "dset.finish.laminate": "Ламинат",
+ "dset.warn.country_scale": "Зарим харагдац {scale}-аас бүдүүн масштабтай зурагдсан байна, энэ нь төслийн улсын зөвшөөрдөг хамгийн бүдүүн масштаб: илүү том цаас сонгох эсвэл барилгыг хуваана уу",
+ "dset.area.decimal": "."
 }

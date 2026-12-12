@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Osy",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Viditelnost a grafika — {view}",
+ "view_gfx.vv.title": "Viditelnost a grafika - {view}",
  "view_gfx.vv.template_banner": "Šablona „{name}“ řídí: {fields}",
  "view_gfx.vv.detail": "Stupeň podrobnosti",
  "view_gfx.vv.thin": "Tenké čáry",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Žádná",
  "view_props.template_tip": "Šablona řídí některé vlastnosti: zobrazují se jako „(šablona)“ a mění se v šabloně",
  "view_props.by_template": "{value} (šablona)",
- "view_props.refused": "Vlastnosti pohledu nebyly změněny: {why}"
+ "view_props.refused": "Vlastnosti pohledu nebyly změněny: {why}",
+ "view_gfx.cat.group": "Skupiny"
 }

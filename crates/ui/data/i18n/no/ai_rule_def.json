@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Regel {1}: utnyttelsesgrad som forhold {3}, høyst {4} er tillatt",
  "ai.check.rule.zoning_height": "Regel {1}: bygget er {3} m høyt over terrenget, høyst {4} m er tillatt",
  "ai.check.rule.zoning_setback": "Regel {1}: {3} m fra tomtegrensen, minst {4} m kreves",
- "ai.check.din276_bad": "Parameter {0}: «{1}» er ikke en DIN 276-kostnadsgruppe (tre sifre, 100 til 899) på {2} elementer"
+ "ai.check.din276_bad": "Parameter {0}: «{1}» er ikke en DIN 276-kostnadsgruppe (tre sifre, 100 til 899) på {2} elementer",
+ "ai.check.off_level_above": "{0} på {1} m er på eller over toppen av nivået {2} ({3} m)",
+ "ai.check.off_level_below": "{0} ligger {1} m under nivået sitt {2}",
+ "ai.check.shaft_cuts_nothing": "Sjakten fra {0} skjærer ingen dekke, tak eller takflate",
+ "ai.check.stair_outside_shaft": "Trappen går {0} m utenfor {1}"
 }

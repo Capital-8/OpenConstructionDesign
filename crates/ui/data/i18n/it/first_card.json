@@ -5,5 +5,12 @@
  "first_card.card.step3": "Modifica in un foglio di calcolo, controlla l'anteprima, Applica",
  "first_card.card.spreadsheet": "Modifica in un foglio di calcolo",
  "first_card.card.skip": "Salta",
- "first_card.card.done": "Fatto: il modello e la cartella di lavoro corrispondono"
+ "first_card.card.done": "Fatto: il modello e la cartella di lavoro corrispondono",
+ "first_card.card.pdf": "Tavola in PDF",
+ "first_card.card.pdf_hint": "Salva la tavola 1, la pianta del piano terra, come file PDF",
+ "first_card.card.estimate": "Computo in XLSX",
+ "first_card.card.estimate_hint": "Salva il computo di ogni strato, con le quantità per piano, come cartella XLSX",
+ "first_card.card.estimate_file": "Computo",
+ "first_card.card.saved": "Salvato {file}",
+ "first_card.card.failed": "Impossibile salvare: {e}"
 }

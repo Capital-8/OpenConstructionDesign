@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Vytvořit, umístit, rozdělit, změnit nebo smazat skupiny prvků",
  "api.cmd.edit_boundary_links": "Hrany obrysu desky, střechy, podhledu nebo šachty navázat na stěny nebo uvolnit",
  "api.cmd.tag_elements": "Označit prvky nebo postupně číslovat značky dveří, oken a místností",
- "api.cmd.replace_text": "Najít a nahradit text v modelu"
+ "api.cmd.replace_text": "Najít a nahradit text v modelu",
+ "api.cmd.trim_lines": "Oříznout dvě čáry do jejich rohu",
+ "api.cmd.extend_line": "Prodloužit čáru k hranici",
+ "api.cmd.align_line": "Zarovnat čáru s jinou čárou",
+ "api.cmd.set_value_source": "Zaznamenat, odkud hodnota pochází",
+ "api.cmd.distribute_openings": "Rozmístit dveře nebo okna podél jejich stěny",
+ "api.cmd.author_scene": "Sestavit popsanou scénu úrovní, místností, otvorů, podlah, střech a konstrukce jedním krokem",
+ "api.cmd.create_room": "Vytvořit místnost se stěnami, podlahou, dveřmi a okny jedním krokem",
+ "api.cmd.annotate_plans": "Okótovat a označit půdorysy",
+ "api.cmd.make_family": "Vytvořit rodinu komponent z cíle; cíl se stane jednou instancí",
+ "api.cmd.elem_describe": "Vypsat všechny parametry jednoho prvku s druhem, jednotkou a hodnotou",
+ "api.cmd.elem_set": "Nastavit jeden parametr jednoho prvku",
+ "api.cmd.edit_type": "Upravit typ: kopie, název, vrstvy, obložení, parametry nebo velikosti TZB",
+ "api.cmd.elem_set_type": "Dát jednomu prvku jiný typ nebo kopii jeho typu",
+ "api.cmd.mate_connectors": "Spojit dvě komponenty v jejich konektorech a přesunout druhou",
+ "api.cmd.suggest_connections": "Typizovaná spojení prvků z libovolného materiálu s rodinou a důvodem",
+ "api.cmd.check_connections": "Kontrola rozteče, okrajů a kolizí spojů s tipy na opravu",
+ "api.cmd.add_revision_cloud": "Oblak revize"
 }

@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "Avbryt familjeredigering",
+ "cmd.mod.family_edit": "Redigera familj på plats",
+ "cmd.mod.family_finish": "Slutför familjeredigering",
+ "fam_inplace.advanced": "Avancerad editor",
+ "fam_inplace.already": "En familj redigeras redan: slutför eller avbryt den först",
+ "fam_inplace.bar_title": "Redigerar familj på plats",
+ "fam_inplace.cancelled": "Familjeredigeringen avbröts",
+ "fam_inplace.edit_hint": "Redigera delarna med valfritt verktyg och slutför sedan: varje instans uppdateras",
+ "fam_inplace.not_editing": "Ingen familj redigeras",
+ "fam_inplace.one_instance": "Välj en familjeinstans",
+ "fam_inplace.updated": "Familjen uppdaterad i alla instanser"
+}

@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "ভিউয়ের বৈশিষ্ট্য বদলানো",
  "ai.tool.create_section": "সেকশন তৈরি করা",
- "ai.tool.set_3d_view": "3D ভিউ সমন্বয় করা"
+ "ai.tool.set_3d_view": "3D ভিউ সমন্বয় করা",
+ "ai.tool.open_sample": "নমুনা প্রকল্প খোলা হচ্ছে"
 }

@@ -10,7 +10,7 @@
  "dset.title.plan": "Půdorys: {level}",
  "dset.title.plan_typical": "Typický půdorys ({levels})",
  "dset.title.section": "Řez {name}",
- "dset.title.elevation_axes": "Pohled {a}–{b}",
+ "dset.title.elevation_axes": "Pohled {a}-{b}",
  "dset.title.elevation_north": "Severní pohled",
  "dset.title.elevation_south": "Jižní pohled",
  "dset.title.elevation_east": "Východní pohled",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Uzavřený beton",
  "dset.finish.tile_frost": "Mrazuvzdorný obklad",
  "dset.finish.plaster": "Omítka",
- "dset.finish.laminate": "Laminát"
+ "dset.finish.laminate": "Laminát",
+ "dset.warn.country_scale": "Některé pohledy jsou kresleny hruběji než {scale}, nejhrubší měřítko, které země projektu obvykle přijímá: zvolte větší formát nebo rozdělte budovu",
+ "dset.area.decimal": "."
 }

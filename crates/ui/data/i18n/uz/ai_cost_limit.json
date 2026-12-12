@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "O'zgartirish",
+ "ai.cost_limit.change_tip": "Bu loyihada AI yordamchining pul chegarasini o'zgartiring. 0 uni o'chiradi.",
+ "ai.cost_limit.field": "Loyiha uchun chegara",
+ "ai.cost_limit.field_hint": "0 chegarasiz degani.",
+ "ai.cost_limit.field_tip": "AI yordamchi bu loyihada sarflashi mumkin bo'lgan eng ko'p summa, ulanishingiz valyutasida.",
+ "ai.cost_limit.meter": "Bu loyihada AI yordamchi sarfi: {spent} / {cap}",
+ "ai.cost_limit.meter_off": "Bu loyihada AI yordamchi sarfi: {spent}, chegarasiz",
+ "ai.cost_limit.meter_tip": "Bu loyihada AI yordamchi sarfi ulanishingiz narxlari bo'yicha hisoblanadi va har bir loyiha uchun chegara bilan solishtiriladi. Chegaradan oshadigan so'rov yuborilmaydi.",
+ "ai.cost_limit.open": "Chegaralarni ochish",
+ "ai.cost_limit.open_tip": "Boshqa chegarani tanlash yoki uni o'chirish uchun AI sozlamalarini oching.",
+ "ai.cost_limit.raise": "{to} gacha oshirib davom etish",
+ "ai.cost_limit.raise_busy": "Avval davom etayotgan so'rov tugashini kuting.",
+ "ai.cost_limit.raise_tip": "Loyiha chegarasini {to} ga o'rnatib, xabaringizni hozir yuborish.",
+ "ai.cost_limit.set": "Saqlash",
+ "ai.cost_limit.set_empty": "Avval raqam kiriting. 0 chegarasiz degani.",
+ "ai.cost_limit.set_tip": "Bu chegarani loyiha uchun saqlash.",
+ "ai.cost_limit.settings_hint": "Loyiha {n} chegarasi bilan boshlanadi; 0 uni o'chiradi. Chegaradan oshadigan so'rov yuborilmaydi.",
+ "ai.cost_limit.stop": "Bu loyiha {cap} chegarasidan {spent} sarflagan. Provayderga hech narsa yuborilmadi.",
+ "ai.cost_limit.stop_est": "Bu loyiha {cap} chegarasidan {spent} sarflagan, sizning kabi so'rov taxminan {est} turadi. Provayderga hech narsa yuborilmadi.",
+ "ai.cost_limit.stop_title": "Yuborilmadi: loyihaning AI chegarasiga yetildi"
+}

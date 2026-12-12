@@ -42,5 +42,15 @@
  "api.cmd.underlay_trace": "Biriktirilgan chizmadan chizilgan qoralama devorlar",
  "api.cmd.underlay_detail": "Biriktirilgan chizma chiziqlaridan detal chiziqlarini yaratish",
  "ai.tool.plan_from_image": "Rasmdan reja o'qish",
- "api.cmd.plan_from_image": "Ilova qilingan reja rasmi yoki PDF sahifasidan o'qilgan devorlar, eshiklar, derazalar va xonalar qoralamasi"
+ "api.cmd.plan_from_image": "Ilova qilingan reja rasmi yoki PDF sahifasidan o'qilgan devorlar, eshiklar, derazalar va xonalar qoralamasi",
+ "ai.att.plan": "Qavat rejasi sifatida o'qish",
+ "ai.att.plan_tip": "Bu faylni qavat rejasi sifatida o'qing: devorlar, eshiklar, derazalar va xonalar Qo'llashdan oldin tekshiriladigan qoralama sifatida keladi. Chizma shu kompyuterda o'qiladi; rasm bitta so'rovda modelga yuboriladi",
+ "ai.att.plan_ask": "Qavat rejasi {name} ni o'qish",
+ "ai.att.plan_done": "Rejadan o'qildi: {walls} ta devor, {doors} ta eshik, {windows} ta deraza, {rooms} ta xona. Qoralamani ko'rib chiqing, so'ng Qo'llash tugmasini bosing.",
+ "ai.att.plan_check": "Iltimos, tekshiring:",
+ "ai.att.plan_failed": "Reja o'qilmadi: {why}",
+ "ai.att.plan_blind": "Tanlangan model rasmlarni ko'ra olmaydi. Sozlamalarda boshqa modelni tanlang.",
+ "ai.att.plan_web": "Rasmni reja sifatida o'qish brauzerda mavjud emas",
+ "ai.att.plan_cut": "Javob kesilib qoldi",
+ "ai.att.plan_bad": "Rasmni ochib bo'lmadi"
 }

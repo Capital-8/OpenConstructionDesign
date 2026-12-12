@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Hindi magawang gumagana ang family",
  "cmd.ai.receipt_undo": "I-undo ang huling AI plan",
  "ai.receipt.play": "I-play ang pagbuo",
- "ai.receipt.play.tip": "Panoorin kung paano binubuo ang apply na ito, sumusunod ang camera"
+ "ai.receipt.play.tip": "Panoorin kung paano binubuo ang apply na ito, sumusunod ang camera",
+ "ai.receipt.keep_family": "Bagong pamilya: {name}",
+ "ai.receipt.keep": "Itago sa library ko",
+ "ai.receipt.keep.tip": "I-save ang pamilyang ito sa library folder mo, para ang susunod na proyekto ay mag-set na lang ng mga numero nito",
+ "ai.receipt.kept": "Nasa library mo na ang pamilya",
+ "ai.receipt.keep_failed": "Hindi naitago ang pamilya: {why}"
 }

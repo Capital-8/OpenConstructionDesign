@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "têtes de murs détachées",
  "host_shape.status.straight_wall": "un mur droit est requis",
  "host_shape.status.roof_extruded": "toiture par extrusion créée",
- "warn.kind.cut": "Coupe ou rattachement non créé"
+ "warn.kind.cut": "Coupe ou rattachement non créé",
+ "host_shape.status.dormer_needs_roof": "une lucarne nécessite une toiture à ce niveau : dessinez d'abord une toiture"
 }

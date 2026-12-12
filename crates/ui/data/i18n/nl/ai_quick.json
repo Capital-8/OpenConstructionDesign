@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Maak een familie van deze tekst",
+ "ai.quick.done": "De familie {name} is klaar als concept. Druk op Toepassen om hem te laden.",
+ "ai.quick.fallback": "De snelle weg werkte niet: {why}. De gewone weg wordt gevolgd.",
+ "ai.quick.model": "Model voor snelle families",
+ "ai.quick.note_current": "Het gekozen model voor snelle families is niet beschikbaar voor dit project; het model van de chat wordt gebruikt.",
+ "ai.quick.same": "Zelfde als de chat",
+ "ai.quick.tip": "Snelle familie: één korte vraag aan het model in plaats van een lange chat",
+ "ai.quick.why.cancelled": "het is gestopt",
+ "ai.quick.why.cut": "het antwoord was te lang en is afgebroken",
+ "ai.quick.why.invalid": "de familie had na één herstel nog fouten",
+ "ai.quick.why.no_answer": "het model heeft niet geantwoord",
+ "ai.quick.why.not_here": "het is niet beschikbaar in de browser",
+ "api.cmd.family_quick": "Een familie maken uit een korte beschrijving met één modelverzoek"
+}

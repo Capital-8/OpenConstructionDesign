@@ -54,5 +54,7 @@
  "data_export.info.scale": "Мащаб на картата",
  "data_export.info.crs_code": "Код на КС",
  "data_export.info.crs_name": "Име на КС",
- "data_export.info.crs_vertical": "Вертикален датум"
+ "data_export.info.crs_vertical": "Вертикален датум",
+ "data_export.web.saved": "Изтеглено: {file}",
+ "data_export.web.desktop": "Все още не е налично в браузъра: използвайте настолната програма"
 }

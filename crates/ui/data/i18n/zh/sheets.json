@@ -14,7 +14,7 @@
  "sheets.print.done": "图纸：{n} · 文件：{files} → {dir}",
  "sheets.print.replaced": " · 已覆盖：{n}",
  "sheets.print.default_file": "图纸.pdf",
- "sheets.err.number_taken": "编号已被 {number} — {name} 使用",
+ "sheets.err.number_taken": "编号已被 {number} - {name} 使用",
  "sheets.err.paper": "未知图纸尺寸 {paper}",
  "sheets.err.standard": "未知标题栏标准 {standard}",
  "sheets.err.no_such": "{what}已不存在",
@@ -29,5 +29,6 @@
  "sheets.err.position": "图纸上的位置必须是有限数字",
  "sheets.err.crop": "裁剪必须是非空矩形",
  "sheets.err.single_view": "视口必须只显示一个视图",
- "cmd.view.plan_sheets": "所有标高的平面图图纸"
+ "cmd.view.plan_sheets": "所有标高的平面图图纸",
+ "sheets.new.empty_hint": "新图纸为空：请自行放置视图。也可一次性生成所有图纸，包括平面图、剖面图和视图。"
 }

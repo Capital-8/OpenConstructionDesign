@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Badan",
+ "fam_params.condition": "Kondisi",
+ "fam_params.copy": "Salin tabel",
+ "fam_params.dim": "Dimensi ke parameter",
+ "fam_params.from": "Dari bidang",
+ "fam_params.instance": "Parameter instans",
+ "fam_params.make": "Buat parameter",
+ "fam_params.name": "Parameter",
+ "fam_params.paste": "Terapkan tabel yang ditempel",
+ "fam_params.paste_hint": "Tempel sel dari spreadsheet: baris pertama nama parameter, kolom pertama nama tipe",
+ "fam_params.show_if": "Tampilkan jika",
+ "fam_params.tip_condition": "Badan ditampilkan selama kondisi berlaku, mis. Lebar > 1200 mm; kosong berarti selalu ditampilkan",
+ "fam_params.tip_instance": "Parameter instans: hanya instans ini. Mulai dengan = untuk rumus",
+ "fam_params.tip_name": "Nama parameter panjang baru; mulai dari jarak yang diukur, sehingga tidak ada yang berpindah",
+ "fam_params.tip_type": "Parameter tipe: setiap instans tipe ini akan mengikuti. Mulai dengan = untuk rumus, mis. = Lebar / 2 - 50 mm",
+ "fam_params.title": "Parameter keluarga",
+ "fam_params.to": "Ke bidang",
+ "fam_params.type": "Tipe",
+ "fam_params.types": "Tipe"
+}

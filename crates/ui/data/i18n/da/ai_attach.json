@@ -42,5 +42,15 @@
  "api.cmd.underlay_trace": "Udkast til vægge oftegnet fra en vedhæftet tegning",
  "api.cmd.underlay_detail": "Opret detaljelinjer ud fra linjerne i en vedhæftet tegning",
  "ai.tool.plan_from_image": "Aflæser en plan fra et billede",
- "api.cmd.plan_from_image": "Udkast til vægge, døre, vinduer og rum aflæst fra et vedhæftet plantegningsbillede eller en PDF-side"
+ "api.cmd.plan_from_image": "Udkast til vægge, døre, vinduer og rum aflæst fra et vedhæftet plantegningsbillede eller en PDF-side",
+ "ai.att.plan": "Læs som gulvplan",
+ "ai.att.plan_tip": "Læs denne fil som en gulvplan: vægge, døre, vinduer og rum kommer som et udkast, du kontrollerer, før du trykker Anvend. En tegning læses på denne computer; et billede sendes til modellen i én anmodning",
+ "ai.att.plan_ask": "Læs gulvplanen {name}",
+ "ai.att.plan_done": "Læst fra planen: {walls} vægge, {doors} døre, {windows} vinduer, {rooms} rum. Se udkastet igennem, og tryk derefter på Anvend.",
+ "ai.att.plan_check": "Tjek venligst:",
+ "ai.att.plan_failed": "Planen blev ikke læst: {why}",
+ "ai.att.plan_blind": "Den valgte model kan ikke se billeder. Vælg en anden model i indstillingerne.",
+ "ai.att.plan_web": "Læsning af et billede som plan er ikke tilgængelig i browseren",
+ "ai.att.plan_cut": "Svaret blev afbrudt",
+ "ai.att.plan_bad": "Billedet kunne ikke åbnes"
 }

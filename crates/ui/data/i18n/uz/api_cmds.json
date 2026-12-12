@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Hamkasb nusxasini birlashtirish",
  "api.cmd.source_reimport": "IFC manbasini faylidan qayta import qilish",
  "api.cmd.set_3d_view": "3D ko'rinishni sig'dirish yoki uning kesim qutisini yoqish va o'chirish",
- "api.cmd.set_3d_view": "3D ko'rinishni sig'dirish yoki uning kesim qutisini yoqish va o'chirish",
  "api.cmd.list_groups": "Element guruhlarini nusxalari va a'zolari bilan ro'yxatlash",
- "api.cmd.list_boundary_links": "Kontur qirralari va ular ergashadigan devorlar ro'yxati"
+ "api.cmd.list_boundary_links": "Kontur qirralari va ular ergashadigan devorlar ro'yxati",
+ "api.cmd.render_sheet": "Chizma varag'ining ekrandan tashqari tasviri",
+ "api.cmd.check_layout": "Eshik oralig'i, yetib borish va xona kengligi",
+ "api.cmd.history_recent": "Qaytarish tarixining eng yangi qadamlarini ko'rsatish",
+ "api.cmd.undo_step": "Qaytarish tarixining eng so'nggi qadamini qaytarish",
+ "api.cmd.redo_step": "Qaytarilgan qadamni qayta tiklash",
+ "api.cmd.check_ids": "Modelni IDS bilan tekshirish",
+ "api.cmd.open_sample": "Loyihaning namuna faylini ochish",
+ "api.cmd.list_versions": "Loyihaning saqlangan versiyalari ro'yxati",
+ "api.cmd.compare_versions": "Saqlangan ikki versiyani solishtirish",
+ "api.cmd.restore_version": "Saqlangan versiyani tiklashni so'rash"
 }

@@ -59,7 +59,7 @@
  "view_gfx.cat.grid": "Оси",
  "view_gfx.cat.elec_circuit": "Circuit wiring",
  "view_gfx.cat.elec_cable": "Circuit cables",
- "view_gfx.vv.title": "Видимост и графика — {view}",
+ "view_gfx.vv.title": "Видимост и графика - {view}",
  "view_gfx.vv.template_banner": "Шаблонът „{name}“ управлява: {fields}",
  "view_gfx.vv.detail": "Ниво на детайлност",
  "view_gfx.vv.thin": "Тънки линии",
@@ -187,5 +187,6 @@
  "view_props.template_none": "Няма",
  "view_props.template_tip": "Шаблонът управлява някои свойства: те се показват като „(шаблон)“ и се променят в шаблона",
  "view_props.by_template": "{value} (шаблон)",
- "view_props.refused": "Свойствата на изгледа не са променени: {why}"
+ "view_props.refused": "Свойствата на изгледа не са променени: {why}",
+ "view_gfx.cat.group": "Групи"
 }

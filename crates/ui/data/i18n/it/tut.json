@@ -35,7 +35,7 @@
  "tut.walls.1": "Attiva lo strumento Muro (evidenziato sulla barra) oppure digita WA.",
  "tut.walls.2": "Disegna 4 muri: fai clic sugli angoli in pianta. Digita una lunghezza, ad esempio 6000 e Invio.",
  "tut.walls.3": "Termina la catena con Esc.",
- "tut.walls.4": "Fai clic su un muro qualsiasi per selezionarlo — le sue proprietà si aprono a destra.",
+ "tut.walls.4": "Fai clic su un muro qualsiasi per selezionarlo - le sue proprietà si aprono a destra.",
  "tut.openings.title": "Porte e finestre",
  "tut.openings.1": "Attiva lo strumento Porta.",
  "tut.openings.2": "Posiziona una porta: passa sopra un muro e fai clic. Spazio inverte il senso di apertura.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Posiziona 2 finestre nei muri.",
  "tut.rooms.title": "Un locale e annulla",
  "tut.rooms.1": "Attiva Muro da contorno locale.",
- "tut.rooms.2": "Trascina un rettangolo in una parte vuota della pianta — ottieni 4 muri.",
+ "tut.rooms.2": "Trascina un rettangolo in una parte vuota della pianta - ottieni 4 muri.",
  "tut.rooms.3": "Annulla l'ultima azione: Ctrl+Z.",
  "tut.rooms.4": "Ripeti: Ctrl+Maiusc+Z.",
  "tut.levels.title": "Livelli e copertura",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Quote e viste",
  "tut.docs.1": "Posiziona una quota: scegli due punti o un muro.",
  "tut.docs.2": "Crea una sezione: disegna la linea di sezione attraverso l'edificio.",
- "tut.docs.3": "Posiziona un'etichetta: fai clic su una porta, una finestra o un locale."
+ "tut.docs.3": "Posiziona un'etichetta: fai clic su una porta, una finestra o un locale.",
+ "help.sample.no_sheet": "Il progetto non ha tavole da stampare"
 }

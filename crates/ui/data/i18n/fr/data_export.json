@@ -54,5 +54,7 @@
  "data_export.info.scale": "Échelle de la carte",
  "data_export.info.crs_code": "Code du SRC",
  "data_export.info.crs_name": "Nom du SRC",
- "data_export.info.crs_vertical": "Datum vertical"
+ "data_export.info.crs_vertical": "Datum vertical",
+ "data_export.web.saved": "Téléchargé : {file}",
+ "data_export.web.desktop": "Pas encore disponible dans le navigateur : utilisez le programme de bureau"
 }

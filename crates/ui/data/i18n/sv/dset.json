@@ -10,7 +10,7 @@
  "dset.title.plan": "Plan för {level}",
  "dset.title.plan_typical": "Typisk våningsplan ({levels})",
  "dset.title.section": "Sektion {name}",
- "dset.title.elevation_axes": "Fasad {a}–{b}",
+ "dset.title.elevation_axes": "Fasad {a}-{b}",
  "dset.title.elevation_north": "Norra fasaden",
  "dset.title.elevation_south": "Södra fasaden",
  "dset.title.elevation_east": "Östra fasaden",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Försluten betong",
  "dset.finish.tile_frost": "Frostbeständigt kakel",
  "dset.finish.plaster": "Puts",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Vissa vyer ritas grövre än {scale}, den grövsta skala som projektlandet vanligtvis godtar: välj ett större papper eller dela upp byggnaden",
+ "dset.area.decimal": "."
 }

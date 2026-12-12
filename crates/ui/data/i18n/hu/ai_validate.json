@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Az első {0} után további {1} szabálytalálat nem szerepel a listában. Az összes megtekintéséhez futtassa az ellenőrzéseket a modellen",
  "ai.apply.running": "A terv alkalmazása: {rows} sor kiírva, {step}/{steps}. lépés",
  "ai.apply.busy": "Egy alkalmazás írása folyamatban: várja meg a végét",
- "ai.apply.starting": "A terv alkalmazása"
+ "ai.apply.starting": "A terv alkalmazása",
+ "ai.issue.card_partial": "A kártya az első {0} a(z) {1} módosított sorból mutatja. Minden módosítást ellenőriz és az Alkalmazáskor újra összevet",
+ "ai.apply.parts": "{rows} sor alkalmazva {parts} részben, egy visszavonási lépés"
 }

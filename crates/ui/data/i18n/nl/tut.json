@@ -35,7 +35,7 @@
  "tut.walls.1": "Zet de wandtool aan (gemarkeerd op het lint) of typ WA.",
  "tut.walls.2": "Teken 4 wanden: klik op de hoeken in de plattegrond. Typ een lengte, bijv. 6000 en Enter.",
  "tut.walls.3": "Rond de keten af met Esc.",
- "tut.walls.4": "Klik op een wand om hem te selecteren — de eigenschappen openen rechts.",
+ "tut.walls.4": "Klik op een wand om hem te selecteren - de eigenschappen openen rechts.",
  "tut.openings.title": "Deuren en ramen",
  "tut.openings.1": "Zet de deurtool aan.",
  "tut.openings.2": "Plaats een deur: beweeg over een wand en klik. Spatie draait de draairichting om.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Plaats 2 ramen in wanden.",
  "tut.rooms.title": "Een ruimte en ongedaan maken",
  "tut.rooms.1": "Zet Wand op ruimtecontour aan.",
- "tut.rooms.2": "Sleep een rechthoek in een leeg deel van de plattegrond — je krijgt 4 wanden.",
+ "tut.rooms.2": "Sleep een rechthoek in een leeg deel van de plattegrond - je krijgt 4 wanden.",
  "tut.rooms.3": "Maak de laatste actie ongedaan: Ctrl+Z.",
  "tut.rooms.4": "Herhaal hem: Ctrl+Shift+Z.",
  "tut.levels.title": "Verdiepingen en een dak",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Maten en weergaven",
  "tut.docs.1": "Plaats een maat: kies twee punten of een wand.",
  "tut.docs.2": "Maak een doorsnede: teken de snijlijn dwars door het gebouw.",
- "tut.docs.3": "Plaats een label: klik op een deur, een raam of een ruimte."
+ "tut.docs.3": "Plaats een label: klik op een deur, een raam of een ruimte.",
+ "help.sample.no_sheet": "Het project heeft geen blad om af te drukken"
 }

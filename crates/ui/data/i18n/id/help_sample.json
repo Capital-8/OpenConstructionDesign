@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Massa garasi",
  "help_sample.landscaping": "Lanskap",
  "help_sample.fire_rating": "Ketahanan api",
- "help_sample.other": "Lainnya"
+ "help_sample.other": "Lainnya",
+ "help_sample.sheet_elevations": "Elevasi",
+ "help_sample.sheet_section": "Potongan",
+ "help_sample.sheet_schedules": "Jadwal",
+ "help_sample.elev_north": "Elevasi utara",
+ "help_sample.elev_south": "Elevasi selatan",
+ "help_sample.elev_east": "Elevasi timur",
+ "help_sample.elev_west": "Elevasi barat",
+ "help_sample.issue_1": "Retak plester di dekat pintu masuk",
+ "help_sample.issue_1_text": "Retak rambut pada plester di samping pintu masuk. Periksa lintel dan tutup retakan sebelum dicat.",
+ "help_sample.issue_2": "Tinggi ambang jendela dapur",
+ "help_sample.issue_2_text": "Ambang berada di 0,9 m, sama dengan tinggi meja dapur yang direncanakan. Naikkan ambang menjadi 1,05 m atau pindahkan meja dapur.",
+ "help_sample.issue_3": "Pondasi kolom teras",
+ "help_sample.issue_3_text": "Kolom teras belum memiliki pondasi di model. Tentukan ukurannya bersama insinyur struktur."
 }

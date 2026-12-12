@@ -5,5 +5,12 @@
  "first_card.card.step3": "Szerkessze a táblázatkezelőben, ellenőrizze az előnézetet, majd Alkalmaz",
  "first_card.card.spreadsheet": "Szerkesztés táblázatkezelőben",
  "first_card.card.skip": "Kihagyás",
- "first_card.card.done": "Kész: a modell és a munkafüzet egyezik"
+ "first_card.card.done": "Kész: a modell és a munkafüzet egyezik",
+ "first_card.card.pdf": "Lap PDF-ként",
+ "first_card.card.pdf_hint": "Mentse az 1. lapot, az földszinti alaprajzot, PDF-fájlként",
+ "first_card.card.estimate": "Költségbecslés XLSX-ként",
+ "first_card.card.estimate_hint": "Mentse el minden réteg költségbecslését, szintenkénti mennyiségekkel, XLSX-munkafüzetként",
+ "first_card.card.estimate_file": "Becslés",
+ "first_card.card.saved": "Mentve: {file}",
+ "first_card.card.failed": "Nem sikerült menteni: {e}"
 }

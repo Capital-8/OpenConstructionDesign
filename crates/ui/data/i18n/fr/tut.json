@@ -53,5 +53,6 @@
  "tut.docs.title": "Cotes et vues",
  "tut.docs.1": "Placez une cote : choisissez deux points ou un mur.",
  "tut.docs.2": "Créez une coupe : tracez la ligne de coupe à travers le bâtiment.",
- "tut.docs.3": "Placez une étiquette : cliquez sur une porte, une fenêtre ou une pièce."
+ "tut.docs.3": "Placez une étiquette : cliquez sur une porte, une fenêtre ou une pièce.",
+ "help.sample.no_sheet": "Le projet n'a aucune feuille à imprimer"
 }

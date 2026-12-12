@@ -205,5 +205,20 @@
  "whereis.ann.region": "skravering, fylt område, fyll, mønsterfyll",
  "whereis.ann.detail_line": "linje, polylinje, tegnelinje, 2D-linje",
  "whereis.ann.spot_elev": "nivåmerke, høydemerke, punktkote, kotemerke",
- "whereis.app.history": "angrehistorikk, journal, historikkliste"
+ "whereis.app.history": "angrehistorikk, journal, historikkliste",
+ "cls.scope.types": "Typer i utvalget",
+ "cls.err.scope_kind": "Dette systemet har koder av den andre typen (elementer eller typer). Velg et annet systemnavn.",
+ "warn.gone": "Dette elementet finnes ikke lenger i modellen.",
+ "whereis.view.detail_level": "Detaljnivå",
+ "whereis.mgr.design_options": "Designalternativer",
+ "whereis.view.drafting_open": "Tegnevisning",
+ "whereis.view.elevation": "Fasadevisning",
+ "whereis.view.filters": "Visningsfilter",
+ "whereis.arch.solid_extrusion": "Massiv form",
+ "whereis.arch.skylight": "Takvindu",
+ "whereis.arch.roof": "Valmtak, Saltak, Pulttak",
+ "whereis.help.whats_new": "Versjonsnotater",
+ "whereis.app.tips": "Tips",
+ "whereis.app.messages": "Varsler, meldingslogg",
+ "cmd.app.messages": "Meldinger"
 }

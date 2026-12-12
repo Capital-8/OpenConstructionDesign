@@ -35,7 +35,7 @@
  "tut.walls.1": "Bật công cụ Tường (được tô sáng trên dải lệnh) hoặc gõ WA.",
  "tut.walls.2": "Vẽ 4 tường: nhấp các góc trên mặt bằng. Nhập chiều dài, ví dụ 6000 rồi Enter.",
  "tut.walls.3": "Kết thúc chuỗi bằng Esc.",
- "tut.walls.4": "Nhấp một tường bất kỳ để chọn — thuộc tính của nó sẽ mở bên phải.",
+ "tut.walls.4": "Nhấp một tường bất kỳ để chọn - thuộc tính của nó sẽ mở bên phải.",
  "tut.openings.title": "Cửa đi và cửa sổ",
  "tut.openings.1": "Bật công cụ Cửa đi.",
  "tut.openings.2": "Đặt cửa đi: di chuột qua tường và nhấp. Space đảo chiều mở.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Đặt 2 cửa sổ vào tường.",
  "tut.rooms.title": "Phòng và hoàn tác",
  "tut.rooms.1": "Bật Tường theo biên phòng.",
- "tut.rooms.2": "Kéo một hình chữ nhật ở phần trống của mặt bằng — bạn sẽ có 4 tường.",
+ "tut.rooms.2": "Kéo một hình chữ nhật ở phần trống của mặt bằng - bạn sẽ có 4 tường.",
  "tut.rooms.3": "Hoàn tác thao tác gần nhất: Ctrl+Z.",
  "tut.rooms.4": "Làm lại: Ctrl+Shift+Z.",
  "tut.levels.title": "Cao độ và mái",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Kích thước và góc nhìn",
  "tut.docs.1": "Đặt kích thước: chọn hai điểm hoặc một tường.",
  "tut.docs.2": "Tạo mặt cắt: vẽ đường cắt qua công trình.",
- "tut.docs.3": "Đặt nhãn: nhấp một cửa đi, một cửa sổ hoặc một phòng."
+ "tut.docs.3": "Đặt nhãn: nhấp một cửa đi, một cửa sổ hoặc một phòng.",
+ "help.sample.no_sheet": "Dự án không có tờ nào để in"
 }

@@ -10,7 +10,7 @@
  "dset.title.plan": "{level} planı",
  "dset.title.plan_typical": "Tipik kat planı ({levels})",
  "dset.title.section": "{name} kesiti",
- "dset.title.elevation_axes": "Cephe {a}–{b}",
+ "dset.title.elevation_axes": "Cephe {a}-{b}",
  "dset.title.elevation_north": "Kuzey cephesi",
  "dset.title.elevation_south": "Güney cephesi",
  "dset.title.elevation_east": "Doğu cephesi",
@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Sızdırmaz beton",
  "dset.finish.tile_frost": "Dona dayanıklı karo",
  "dset.finish.plaster": "Sıva",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Bazı görünümler, proje ülkesinin genellikle kabul ettiği en kaba ölçek olan {scale} değerinden daha kaba çizilmiş: daha büyük bir kâğıt seçin veya binayı bölün",
+ "dset.area.decimal": ","
 }

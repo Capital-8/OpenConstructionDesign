@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Komponenten står ett stycke från sin vägg",
+ "ai.check.room_no_door": "Rum {room} saknar dörr",
+ "ai.check.sheet_no_dims": "Blad {sheet} visar en plan utan måttsättning",
+ "ai.check.wall_free_end": "Väggändar utan anslutning till annan vägg: {n}",
+ "ai.items.group.tip": {
+  "one": "Ta med eller utelämna # objekt i den här gruppen vid Verkställ",
+  "other": "Ta med eller utelämna alla # objekt i den här gruppen vid Verkställ"
+ },
+ "ai_after.clean": "Kontrollen efter Verkställ: inget att granska",
+ "ai_after.failed": "Kontrollen efter Verkställ kunde inte köras. Öppna fliken Kontroller för att köra den igen.",
+ "ai_after.found": {
+  "one": "Kontroll efter Verkställ: # sak att granska",
+  "other": "Kontroll efter Verkställ: # saker att granska"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Krockar",
+ "ai_after.group.hosted": "Utanför sin värd",
+ "ai_after.group.room_door": "Rum utan dörr",
+ "ai_after.group.sheet_dims": "Blad utan måttsättning",
+ "ai_after.group.wall_end": "Oanslutna väggar",
+ "ai_after.more": "{n} till på fliken Kontroller",
+ "ai_after.tip": "Kontrollerat på det Verkställ skrev: krockar, väggändar, rumsdörrar, inbyggda element och måttsättning på ritningsblad. Klicka på en avvikelse för att gå dit.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "kvar av projektgränsen: {left} av {cap}",
+ "ai_meter.over": "ett steg kan kosta upp till {step}, projektgränsen lämnar {left}",
+ "ai_meter.step": "#{n} {model}: in {in} · ut {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "in {in} · ut {out}"
+}

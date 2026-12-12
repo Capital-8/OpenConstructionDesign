@@ -205,5 +205,20 @@
  "whereis.ann.region": "hatch, area terisi, isian, isian pola",
  "whereis.ann.detail_line": "garis, polyline, garis gambar, garis 2d",
  "whereis.ann.spot_elev": "tanda level, tanda tinggi, spot level, tanda elevasi",
- "whereis.app.history": "riwayat undo, jurnal, daftar riwayat"
+ "whereis.app.history": "riwayat undo, jurnal, daftar riwayat",
+ "cls.scope.types": "Jenis dari pilihan",
+ "cls.err.scope_kind": "Sistem ini memuat kode jenis lain (elemen atau tipe). Pilih nama sistem lain.",
+ "warn.gone": "Elemen ini tidak lagi ada di model.",
+ "whereis.view.detail_level": "Tingkat detail",
+ "whereis.mgr.design_options": "Opsi desain",
+ "whereis.view.drafting_open": "Tampilan gambar kerja",
+ "whereis.view.elevation": "Tampilan elevasi",
+ "whereis.view.filters": "Filter tampilan",
+ "whereis.arch.solid_extrusion": "Bentuk padat",
+ "whereis.arch.skylight": "Jendela atap",
+ "whereis.arch.roof": "Atap limasan, Atap pelana, Atap miring",
+ "whereis.help.whats_new": "Catatan rilis",
+ "whereis.app.tips": "Petunjuk",
+ "whereis.app.messages": "Notifikasi, Log pesan",
+ "cmd.app.messages": "Pesan"
 }

@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "দেয়ালের উপর বিচ্ছিন্ন হয়েছে",
  "host_shape.status.straight_wall": "একটি সরল দেয়াল প্রয়োজন",
  "host_shape.status.roof_extruded": "এক্সট্রুশনে ছাদ তৈরি হয়েছে",
- "warn.kind.cut": "কাটা বা সংযুক্তি তৈরি হয়নি"
+ "warn.kind.cut": "কাটা বা সংযুক্তি তৈরি হয়নি",
+ "host_shape.status.dormer_needs_roof": "একটি ডরমারের জন্য এই স্তরে ছাদ লাগে: আগে একটি ছাদ আঁকুন"
 }

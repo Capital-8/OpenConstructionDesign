@@ -2,8 +2,8 @@
  "cmd.mod.match_type": "Matcha typ",
  "cmd.mod.match_type.short": "Matcha typ",
  "cmd.mod.match_type.desc": "Välj en vägg, ett golv, en pelare eller en balk, klicka sedan på andra av samma kategori för att ge dem dess typ. Dra ett fönster för att tillämpa på alla inne i det. Esc släpper källan.",
- "hint.match_type.pick": "Matcha typ: välj en vägg, ett golv, en pelare eller en balk · Esc — avsluta",
- "hint.match_type.apply": "Matcha typ: klicka på mål eller dra ett fönster · Esc — annan källa",
+ "hint.match_type.pick": "Matcha typ: välj en vägg, ett golv, en pelare eller en balk · Esc - avsluta",
+ "hint.match_type.apply": "Matcha typ: klicka på mål eller dra ett fönster · Esc - annan källa",
  "match_type.kind.wall": "vägg",
  "match_type.kind.slab": "golv",
  "match_type.kind.column": "pelare",
@@ -15,5 +15,7 @@
  "match_type.same": "Redan denna typ",
  "match_type.done": "Typ tillämpad: {n}",
  "match_type.done_skipped": "Typ tillämpad: {n}, hoppade över (fastlåsta eller gardin): {skipped}",
- "match_type.failed": "Typen ändrades inte: {err}"
+ "match_type.failed": "Typen ändrades inte: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Annan familj: en komponent tar bara en typ ur sin egen familj"
 }

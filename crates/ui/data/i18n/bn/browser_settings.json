@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "টাইপ"
+ "props.type_head": "টাইপ",
+ "recover.killed": "প্রোগ্রামটি স্বাভাবিকভাবে শেষ হয়নি এবং কোনো ক্র্যাশ নোট লেখেনি: সম্ভবত বাইরে থেকে বন্ধ করা হয়েছে।",
+ "wall_ext.label": "দেয়ালের দিক",
+ "wall_ext.exterior": "বাইরের",
+ "wall_ext.interior": "ভেতরের",
+ "wall_ext.auto": "স্বয়ংক্রিয়",
+ "wall_ext.auto_is": "স্বয়ংক্রিয় ({side})"
 }

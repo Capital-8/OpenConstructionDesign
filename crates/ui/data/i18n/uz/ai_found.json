@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Ko'rinish xususiyatlarini o'zgartirish",
  "ai.tool.create_section": "Kesim yaratish",
- "ai.tool.set_3d_view": "3D ko'rinishni sozlash"
+ "ai.tool.set_3d_view": "3D ko'rinishni sozlash",
+ "ai.tool.open_sample": "Namuna loyihasi ochilmoqda"
 }

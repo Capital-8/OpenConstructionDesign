@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Quy tắc {1}: hệ số sử dụng đất {3}, tối đa cho phép {4}",
  "ai.check.rule.zoning_height": "Quy tắc {1}: công trình cao {3} m so với mặt đất, tối đa cho phép {4} m",
  "ai.check.rule.zoning_setback": "Quy tắc {1}: cách ranh giới khu đất {3} m, cần ít nhất {4} m",
- "ai.check.din276_bad": "Tham số {0}: \"{1}\" không phải nhóm chi phí DIN 276 (ba chữ số, từ 100 đến 899) trên {2} phần tử"
+ "ai.check.din276_bad": "Tham số {0}: \"{1}\" không phải nhóm chi phí DIN 276 (ba chữ số, từ 100 đến 899) trên {2} phần tử",
+ "ai.check.off_level_above": "{0} ở {1} m nằm ngang hoặc cao hơn đỉnh tầng {2} ({3} m)",
+ "ai.check.off_level_below": "{0} thấp hơn tầng {2} {1} m",
+ "ai.check.shaft_cuts_nothing": "Giếng từ {0} không cắt sàn, trần hay mái nào",
+ "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m"
 }

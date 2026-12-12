@@ -22,7 +22,7 @@
  "tip.menu.title": "Sağ tık",
  "tip.menu.text": "Bir elemanın kategori menüsü için sağ tıklayın: benzerlerini seç, izole et, gizle, tip, parametreler, sil.",
  "tip.hud.title": "İmleçteki özellikler",
- "tip.hud.text": "Seçimin temel parametreleri imlecin yanında görünür. Bir değer yazıp Enter'a basın — özellikler paneli gerekmez.",
+ "tip.hud.text": "Seçimin temel parametreleri imlecin yanında görünür. Bir değer yazıp Enter'a basın - özellikler paneli gerekmez.",
  "tip.multi.title": "Çok sayıda eleman birlikte",
  "tip.multi.text": "Birden fazla eleman seçiliyken farklı değerler “<değişken>” olarak görünür; yeni bir değer hepsine tek geri alma adımında uygulanır.",
  "tip.chain.title": "Bağlı duvarlar",
@@ -128,7 +128,7 @@
  "quick.keys.seq_tip": "Görünümde yazılan iki Latin harfi",
  "quick.keys.need_mod": "Ctrl veya Alt (ya da bir F tuşu) gerekir; düz harfler iki harfli tuşlara gider",
  "quick.keys.reserved": "{key} sistem tarafından kullanılıyor",
- "quick.keys.taken": "{key} “{cmd}” komutuna aitti — orada kaldırıldı",
+ "quick.keys.taken": "{key} “{cmd}” komutuna aitti - orada kaldırıldı",
  "quick.keys.conflicts": "Çakışmalar: {n}",
  "quick.keys.c_chord": "{key}: “{kept}” korudu, “{dropped}” üzerinden kaldırıldı",
  "quick.keys.c_reserved": "“{cmd}” üzerindeki {key} sistem tarafından kullanılıyor",
@@ -149,5 +149,6 @@
  "hist.mass_step": "Kütle: {what}",
  "hist.slab_edit": "Döşeme değiştirildi",
  "hist.roof_edit": "Çatı değiştirildi",
- "hist.reach": "Asistan modu değiştirildi"
+ "hist.reach": "Asistan modu değiştirildi",
+ "quick.hud.all": "Seçim için tüm komutlar"
 }

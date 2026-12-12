@@ -205,5 +205,20 @@
  "whereis.ann.region": "hatch, filled region, fill, pattern fill",
  "whereis.ann.detail_line": "line, polyline, draft line, 2d line",
  "whereis.ann.spot_elev": "स्तर चिह्न, ऊँचाई चिह्न, spot level, elevation mark",
- "whereis.app.history": "undo history, जर्नल, इतिहास सूची"
+ "whereis.app.history": "undo history, जर्नल, इतिहास सूची",
+ "cls.scope.types": "चयन के प्रकार",
+ "cls.err.scope_kind": "इस सिस्टम में दूसरे प्रकार के कोड हैं (तत्व या प्रकार)। कोई दूसरा सिस्टम नाम चुनें।",
+ "warn.gone": "यह तत्व अब मॉडल में नहीं है।",
+ "whereis.view.detail_level": "विवरण का स्तर",
+ "whereis.mgr.design_options": "डिज़ाइन विकल्प",
+ "whereis.view.drafting_open": "ड्राफ़्टिंग व्यू",
+ "whereis.view.elevation": "एलिवेशन व्यू",
+ "whereis.view.filters": "व्यू फ़िल्टर",
+ "whereis.arch.solid_extrusion": "ठोस आकार",
+ "whereis.arch.skylight": "रूफ़ विंडो",
+ "whereis.arch.roof": "हिप रूफ़, गेबल रूफ़, शेड रूफ़",
+ "whereis.help.whats_new": "रिलीज़ नोट्स",
+ "whereis.app.tips": "संकेत",
+ "whereis.app.messages": "सूचनाएँ, संदेश लॉग",
+ "cmd.app.messages": "संदेश"
 }

@@ -205,5 +205,20 @@
  "whereis.ann.region": "hatch, filled region, punan, pattern na punan",
  "whereis.ann.detail_line": "linya, polyline, draft line, 2d na linya",
  "whereis.ann.spot_elev": "level mark, height mark, spot level, marka ng elevasyon",
- "whereis.app.history": "undo history, journal, history list, kasaysayan"
+ "whereis.app.history": "undo history, journal, history list, kasaysayan",
+ "cls.scope.types": "Mga type ng pagpili",
+ "cls.err.scope_kind": "May mga code ng ibang uri ang system na ito (elemento o type). Pumili ng ibang pangalan ng system.",
+ "warn.gone": "Wala na sa model ang elementong ito.",
+ "whereis.view.detail_level": "Antas ng detalye",
+ "whereis.mgr.design_options": "Mga design option",
+ "whereis.view.drafting_open": "Drafting view",
+ "whereis.view.elevation": "Elevation view",
+ "whereis.view.filters": "Mga filter ng view",
+ "whereis.arch.solid_extrusion": "Solid na anyo",
+ "whereis.arch.skylight": "Roof window",
+ "whereis.arch.roof": "Hip roof, Gable roof, Shed roof",
+ "whereis.help.whats_new": "Release notes",
+ "whereis.app.tips": "Mga tip",
+ "whereis.app.messages": "Mga notification, Message log",
+ "cmd.app.messages": "Mga mensahe"
 }

@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "горните части на стените са откачени",
  "host_shape.status.straight_wall": "изисква се права стена",
  "host_shape.status.roof_extruded": "покривът с изтегляне е създаден",
- "warn.kind.cut": "Изрезът или прикачването не са изградени"
+ "warn.kind.cut": "Изрезът или прикачването не са изградени",
+ "host_shape.status.dormer_needs_roof": "фронтонът изисква покрив на този етаж: първо начертайте покрив"
 }

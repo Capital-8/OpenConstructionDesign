@@ -35,7 +35,7 @@
  "tut.walls.1": "Slå på veggverktøyet (uthevet på båndet) eller skriv WA.",
  "tut.walls.2": "Tegn 4 vegger: klikk hjørnene i planet. Skriv en lengde, f.eks. 6000 og Enter.",
  "tut.walls.3": "Avslutt kjeden med Esc.",
- "tut.walls.4": "Klikk en vegg for å velge den — egenskapene åpnes til høyre.",
+ "tut.walls.4": "Klikk en vegg for å velge den - egenskapene åpnes til høyre.",
  "tut.openings.title": "Dører og vinduer",
  "tut.openings.1": "Slå på dørverktøyet.",
  "tut.openings.2": "Plasser en dør: hold musen over en vegg og klikk. Mellomrom snur slagretningen.",
@@ -43,7 +43,7 @@
  "tut.openings.4": "Plasser 2 vinduer i vegger.",
  "tut.rooms.title": "Et rom og angring",
  "tut.rooms.1": "Slå på Vegg etter romkontur.",
- "tut.rooms.2": "Dra et rektangel i en tom del av planet — du får 4 vegger.",
+ "tut.rooms.2": "Dra et rektangel i en tom del av planet - du får 4 vegger.",
  "tut.rooms.3": "Angre siste handling: Ctrl+Z.",
  "tut.rooms.4": "Gjør den om igjen: Ctrl+Shift+Z.",
  "tut.levels.title": "Etasjer og tak",
@@ -53,5 +53,6 @@
  "tut.docs.title": "Mål og visninger",
  "tut.docs.1": "Plasser en måling: velg to punkter eller en vegg.",
  "tut.docs.2": "Lag et snitt: tegn snittlinjen tvers gjennom bygningen.",
- "tut.docs.3": "Plasser en merkelapp: klikk en dør, et vindu eller et rom."
+ "tut.docs.3": "Plasser en merkelapp: klikk en dør, et vindu eller et rom.",
+ "help.sample.no_sheet": "Prosjektet har ingen ark å skrive ut"
 }

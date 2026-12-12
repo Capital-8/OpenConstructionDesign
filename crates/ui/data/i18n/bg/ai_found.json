@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Промяна на свойствата на изгледа",
  "ai.tool.create_section": "Създаване на разрез",
- "ai.tool.set_3d_view": "Настройка на 3D изгледа"
+ "ai.tool.set_3d_view": "Настройка на 3D изгледа",
+ "ai.tool.open_sample": "Отваряне на примерния проект"
 }
