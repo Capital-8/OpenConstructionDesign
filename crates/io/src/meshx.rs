@@ -648,8 +648,9 @@ pub(crate) mod tests {
     /// Scaling, not wall-clock: `factor` times the elements must cost about `factor` times the
     /// time. One element at a time over the whole model (the old behaviour) costs `factor`^2.
     fn assert_scales_linearly(walls: bool, n: usize, factor: usize, limit: f64) {
-        let small = from_model_secs(walls, n).min(from_model_secs(walls, n));
-        let big = from_model_secs(walls, n * factor);
+        let best = |n: usize| (0..3).map(|_| from_model_secs(walls, n)).fold(f64::MAX, f64::min);
+        let small = best(n);
+        let big = best(n * factor);
         let ratio = big / small.max(0.02);
         eprintln!("from_model {} n={n}: {small:.3} s, n={}: {big:.3} s, ratio {ratio:.1}",
             if walls { "walls" } else { "columns" }, n * factor);
@@ -668,8 +669,8 @@ pub(crate) mod tests {
 
     #[test]
     fn from_model_walls_on_one_level_scale_linearly() {
-        // linear is about 3x for 3x the walls, quadratic about 9x or worse
-        assert_scales_linearly(true, 40, 3, 5.5);
+        // linear is about 4x for 4x the walls, quadratic about 16x or worse
+        assert_scales_linearly(true, 40, 4, 8.0);
     }
 
     #[test]
