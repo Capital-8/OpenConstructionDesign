@@ -208,5 +208,17 @@
  "whereis.ann.detail_line": "خط، خط متعدد، خط رسم، خط ثنائي الأبعاد",
  "whereis.ann.spot_elev": "علامة مستوى، علامة ارتفاع، منسوب نقطة، علامة منسوب",
  "whereis.app.history": "سجل التراجع، يومية، قائمة السجل",
- "cmd.app.messages": "الرسائل"
+ "cmd.app.messages": "الرسائل",
+ "cls.err.scope_kind": "يحتوي هذا النظام على رموز من النوع الآخر (عناصر أو أنواع). اختر اسم نظام آخر.",
+ "whereis.view.detail_level": "مستوى التفصيل",
+ "whereis.mgr.design_options": "خيارات التصميم",
+ "whereis.view.drafting_open": "منظر الرسم",
+ "whereis.view.elevation": "منظر الواجهة",
+ "whereis.view.filters": "مرشحات المنظر",
+ "whereis.arch.solid_extrusion": "شكل صلب",
+ "whereis.arch.skylight": "نافذة سقفية",
+ "whereis.arch.roof": "سقف رباعي المنحدرات، سقف جملوني، سقف أحادي الميل",
+ "whereis.help.whats_new": "ملاحظات الإصدار",
+ "whereis.app.tips": "تلميحات",
+ "whereis.app.messages": "الإشعارات، سجل الرسائل"
 }

@@ -187,5 +187,6 @@
  "view_props.template_none": "بلا",
  "view_props.template_tip": "يتحكم القالب في بعض الخصائص: تظهر بصيغة “(قالب)” وتتغير في القالب",
  "view_props.by_template": "{value} (قالب)",
- "view_props.refused": "لم تتغير خصائص المنظر: {why}"
+ "view_props.refused": "لم تتغير خصائص المنظر: {why}",
+ "view_gfx.cat.group": "المجموعات"
 }

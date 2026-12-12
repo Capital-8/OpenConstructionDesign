@@ -187,5 +187,6 @@
  "view_props.template_none": "なし",
  "view_props.template_tip": "テンプレートは一部のプロパティを制御: 「(テンプレート)」と表示され、テンプレートで変更",
  "view_props.by_template": "{value} (テンプレート)",
- "view_props.refused": "ビューのプロパティは変更されていません: {why}"
+ "view_props.refused": "ビューのプロパティは変更されていません: {why}",
+ "view_gfx.cat.group": "グループ"
 }

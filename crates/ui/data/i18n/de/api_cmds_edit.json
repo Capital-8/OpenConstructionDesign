@@ -49,5 +49,15 @@
  "api.cmd.edit_groups": "Elementgruppen erstellen, platzieren, auflösen, ändern oder löschen",
  "api.cmd.edit_boundary_links": "Umrisskanten von Decken, Dächern, Unterdecken oder Schächten an Wände binden oder lösen",
  "api.cmd.tag_elements": "Elemente beschriften oder Tür-, Fenster- und Raumnummern fortlaufend vergeben",
- "api.cmd.replace_text": "Text im Modell suchen und ersetzen"
+ "api.cmd.replace_text": "Text im Modell suchen und ersetzen",
+ "api.cmd.set_value_source": "Festhalten, woher ein Wert stammt",
+ "api.cmd.author_scene": "Eine beschriebene Szene aus Ebenen, Räumen, Öffnungen, Decken, Dächern und Tragwerk in einem Schritt aufbauen",
+ "api.cmd.create_room": "Einen Raum mit Wänden, Boden, Türen und Fenstern in einem Schritt erstellen",
+ "api.cmd.make_family": "Aus dem Ziel eine Bauteilfamilie erstellen; das Ziel wird zu einer Instanz",
+ "api.cmd.elem_describe": "Alle Parameter eines Elements mit Art, Einheit und Wert auflisten",
+ "api.cmd.elem_set": "Einen Parameter eines Elements setzen",
+ "api.cmd.elem_set_type": "Einem Element einen anderen Typ oder eine Kopie seines Typs zuweisen",
+ "api.cmd.mate_connectors": "Zwei Komponenten an ihren Anschlüssen verbinden; die zweite wird verschoben",
+ "api.cmd.suggest_connections": "Typisierte Verbindungen für Bauteile beliebigen Materials, mit Familie und Begründung",
+ "api.cmd.check_connections": "Abstands-, Rand- und Kollisionsbefunde von Verbindungen mit Korrekturhinweisen"
 }

@@ -187,5 +187,6 @@
  "view_props.template_none": "Ninguna",
  "view_props.template_tip": "Una plantilla controla algunas propiedades: se muestran como “(plantilla)” y se cambian en la plantilla",
  "view_props.by_template": "{value} (plantilla)",
- "view_props.refused": "Propiedades de la vista sin cambios: {why}"
+ "view_props.refused": "Propiedades de la vista sin cambios: {why}",
+ "view_gfx.cat.group": "Grupos"
 }
