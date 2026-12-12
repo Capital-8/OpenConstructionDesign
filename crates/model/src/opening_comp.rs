@@ -163,7 +163,8 @@ fn drop_new(inv: Inv, (f0, t0): (i64, i64)) -> Inv {
         .sql("DELETE FROM comp_family WHERE rowid>?1", iv(f0))
 }
 
-/// Inserts the opening row, its component and their link (inside an operation).
+/// Inserts the opening row, its component and their link (inside an operation); the opening
+/// carries the component's type name. Returns the inverse that drops a new type row.
 fn insert_filled(
     db: &Connection,
     wall: i64,
@@ -172,7 +173,7 @@ fn insert_filled(
     spec: &CompSpec,
     level: i64,
     vals: &str,
-) -> Result<(i64, i64), Error> {
+) -> Result<(i64, i64, Inv), Error> {
     db.execute(
         "INSERT INTO opening(wall,along,width,sill,height,kind,swing_side,swing_hinge) \
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
@@ -181,7 +182,8 @@ fn insert_filled(
     let oid = db.last_insert_rowid();
     let cid = insert(db, spec, level, vals)?;
     db.execute("INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)", params![oid, cid])?;
-    Ok((oid, cid))
+    let ty = crate::opening_etype::link_comp_type(db, oid, spec.ctype)?;
+    Ok((oid, cid, ty))
 }
 
 fn fill_spec(level: i64, ctype: i64, wall: i64, o: &OpeningSpec) -> CompSpec {
@@ -267,11 +269,12 @@ impl Model {
             let ct = sized_type(db, fam, like, o.width, o.height, o.sill)?;
             let spec = fill_spec(level, ct, wall, o);
             let (level, vals) = checked(db, &spec)?;
-            let (oid, cid) = insert_filled(db, wall, o, swing, &spec, level, &vals)?;
+            let (oid, cid, ty) = insert_filled(db, wall, o, swing, &spec, level, &vals)?;
             let inv = Inv::default()
                 .delete("opening_comp", "opening", oid)
                 .delete("comp", "id", cid)
-                .delete("opening", "id", oid);
+                .delete("opening", "id", oid)
+                .then(ty);
             Ok(((oid, cid), oid, drop_new(inv, m0)))
         })
     }
@@ -297,11 +300,12 @@ impl Model {
         let spec = fill_spec(level, ctype, wall, &o);
         let (level, vals) = checked(&self.db, &spec)?;
         self.op("wall_opening_comp_add", |db| {
-            let (oid, cid) = insert_filled(db, wall, &o, swing, &spec, level, &vals)?;
+            let (oid, cid, ty) = insert_filled(db, wall, &o, swing, &spec, level, &vals)?;
             let inv = Inv::default()
                 .delete("opening_comp", "opening", oid)
                 .delete("comp", "id", cid)
-                .delete("opening", "id", oid);
+                .delete("opening", "id", oid)
+                .then(ty);
             Ok(((oid, cid), oid, inv))
         })
     }
@@ -393,7 +397,9 @@ impl Model {
                         .then(inv);
                 }
             }
-            Ok(((), opening, inv))
+            // the opening row was snapshotted above: undo restores its type with it
+            let ty = crate::opening_etype::link_comp_type(db, opening, ctype)?;
+            Ok(((), opening, inv.then(ty)))
         })
     }
 

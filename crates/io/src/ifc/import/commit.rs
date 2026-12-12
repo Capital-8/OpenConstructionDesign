@@ -893,6 +893,12 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("opening", i, id)?;
         lk.link_only("opening_fill", i, id)?;
+        // the IfcDoorType / IfcWindowType of the fill names the opening's type
+        if let (Some(name), "door" | "window") = (lk.etypes.get(&("opening_fill", i)).copied(), o.kind.as_str()) {
+            let spec = ddc_model::DoorWindowTypeSpec { kind: o.kind.clone(), name: name.to_string(), material: None, prefix: None };
+            let (ty, _) = ddc_model::put_door_window_type(db, &spec)?;
+            ddc_model::put_door_window_type_of(db, id, Some(ty))?;
+        }
     }
     for (k, c) in pl.curtains.iter().enumerate() {
         let vals = params![

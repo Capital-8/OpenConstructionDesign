@@ -21,51 +21,60 @@ struct Spec {
     sql: &'static str,
     class: &'static str,
     predefined: &'static str,
+    /// Attributes after PredefinedType (door and window types have three).
+    tail: &'static [&'static str],
 }
 
-const SPECS: [Spec; 8] = [
+const SPECS: [Spec; 10] = [
     // a ceiling always has a slab type, which is its model type
     Spec {
         kind: "ceiling",
         sql: "SELECT t.id, t.name, e.id FROM ceiling e JOIN slab_type t ON t.id=e.stype ORDER BY t.id, e.id",
         class: "IFCCOVERINGTYPE",
         predefined: ".CEILING.",
+        tail: &[],
     },
     Spec {
         kind: "wall",
         sql: "SELECT t.id, t.name, e.id FROM wall e JOIN wall_type t ON t.id=e.wtype ORDER BY t.id, e.id",
         class: "IFCWALLTYPE",
         predefined: ".STANDARD.",
+        tail: &[],
     },
     Spec {
         kind: "slab",
         sql: "SELECT t.id, t.name, e.id FROM slab e JOIN slab_type t ON t.id=e.stype ORDER BY t.id, e.id",
         class: "IFCSLABTYPE",
         predefined: ".NOTDEFINED.",
+        tail: &[],
     },
     Spec {
         kind: "stair",
         sql: "SELECT t.id, t.name, e.id FROM stair e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCSTAIRTYPE",
         predefined: ".NOTDEFINED.",
+        tail: &[],
     },
     Spec {
         kind: "railing",
         sql: "SELECT t.id, t.name, e.id FROM railing e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCRAILINGTYPE",
         predefined: ".NOTDEFINED.",
+        tail: &[],
     },
     Spec {
         kind: "curtain_wall",
         sql: "SELECT t.id, t.name, e.id FROM curtain_wall e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCCURTAINWALLTYPE",
         predefined: ".NOTDEFINED.",
+        tail: &[],
     },
     Spec {
         kind: "ramp",
         sql: "SELECT t.id, t.name, e.id FROM ramp e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCRAMPTYPE",
         predefined: ".NOTDEFINED.",
+        tail: &[],
     },
     // the footing's parts are the products (`Ctx::footing_parts`), its rows are `iso_footing`
     Spec {
@@ -73,8 +82,34 @@ const SPECS: [Spec; 8] = [
         sql: "SELECT t.id, t.name, e.id FROM iso_footing e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCFOOTINGTYPE",
         predefined: ".PAD_FOOTING.",
+        tail: &[],
+    },
+    // the IfcDoor / IfcWindow filling the opening (`prod` key `opening_fill`); OperationType or
+    // PartitioningType, ParameterTakesPrecedence, UserDefined... follow PredefinedType
+    Spec {
+        kind: "opening_fill",
+        sql: "SELECT t.id, t.name, e.id FROM opening e JOIN elem_type t ON t.id=e.etype WHERE e.kind='door' ORDER BY t.id, e.id",
+        class: "IFCDOORTYPE",
+        predefined: ".DOOR.",
+        tail: &[".NOTDEFINED.", "$", "$"],
+    },
+    Spec {
+        kind: "opening_fill",
+        sql: "SELECT t.id, t.name, e.id FROM opening e JOIN elem_type t ON t.id=e.etype WHERE e.kind='window' ORDER BY t.id, e.id",
+        class: "IFCWINDOWTYPE",
+        predefined: ".WINDOW.",
+        tail: &[".NOTDEFINED.", "$", "$"],
     },
 ];
+
+/// `prop` kind of the rows of `kind`: a door or window keeps its values on its opening.
+fn prop_kind(kind: &str) -> &str {
+    if kind == "opening_fill" {
+        "opening"
+    } else {
+        kind
+    }
+}
 
 /// GlobalId of the type object element `el` had in the file it was imported from.
 fn kept_type(model: &Model, kind: &str, el: i64) -> Option<String> {
@@ -82,7 +117,7 @@ fn kept_type(model: &Model, kind: &str, el: i64) -> Option<String> {
         .sql()
         .query_row(
             "SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
-            rusqlite::params![kind, el, crate::ifc::import::TYPE_GID],
+            rusqlite::params![prop_kind(kind), el, crate::ifc::import::TYPE_GID],
             |r| r.get::<_, String>(0),
         )
         .ok()
@@ -121,7 +156,8 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &Has
             }
         }
         // ApplicableOccurrence, HasPropertySets, RepresentationMaps, Tag, ElementType, PredefinedType
-        let rest = [s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), sp.predefined.into()];
+        let mut rest = vec![s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), sp.predefined.to_string()];
+        rest.extend(sp.tail.iter().map(|t| t.to_string()));
         for (ty, (name, mut members)) in own {
             members.sort_unstable();
             let obj = c.rooted(sp.class, &format!("{}-type", sp.kind), ty, &name, &rest);
@@ -134,11 +170,11 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &Has
         }
         for (k, (ty, g, name, members, els)) in kept.into_iter().enumerate() {
             // the sets the file had on this type, read back from its first element
-            let sets = super::userprops::type_sets(c, model, base, sp.kind, els[0]);
+            let sets = super::userprops::type_sets(c, model, base, prop_kind(sp.kind), els[0]);
             let mut rest = rest.clone();
             if !sets.is_empty() {
                 rest[1] = list(&sets);
-                c.type_sets_on_type.extend(els.iter().map(|e| (sp.kind.to_string(), *e)));
+                c.type_sets_on_type.extend(els.iter().map(|e| (prop_kind(sp.kind).to_string(), *e)));
             }
             let obj = c.rooted_as(sp.class, &g, &name, &rest);
             c.rel(

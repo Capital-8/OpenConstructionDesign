@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Type objects read back: IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType and IfcFootingType (through
+//! Type objects read back: IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType, IfcFootingType, IfcDoorType
+//! and IfcWindowType (through
 //! IfcRelDefinesByType) give the element a type of `ddc_model::elem_types`; the name of an
 //! IfcWallType or IfcSlabType names the wall or slab type made from the layer set.
 
@@ -23,6 +24,8 @@ fn kind_of(class: &str) -> Option<&'static str> {
         "IFCCURTAINWALLTYPE" => "curtain_wall",
         "IFCRAMPTYPE" => "ramp",
         "IFCFOOTINGTYPE" => "iso_footing",
+        // the door or window filling an opening; IFC2X3 writes styles
+        "IFCDOORTYPE" | "IFCWINDOWTYPE" | "IFCDOORSTYLE" | "IFCWINDOWSTYLE" => "opening_fill",
         _ => return None,
     })
 }
