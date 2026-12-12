@@ -895,3 +895,7 @@ impl Model {
         &self.db
     }
 }
+
+#[cfg(test)]
+#[path = "opening_etype_tests.rs"]
+mod opening_etype_tests;
