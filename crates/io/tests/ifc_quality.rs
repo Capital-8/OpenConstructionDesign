@@ -1321,7 +1321,7 @@ fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
 
 /// The quantity set name of `schema`: IFC2X3 has no Qto_ templates, every set is BaseQuantities.
 fn qto(schema: IfcSchema, set: &str) -> &str {
-    if schema == IfcSchema::Ifc2x3 {
+    if matches!(schema, IfcSchema::Ifc2x3) {
         "BaseQuantities"
     } else {
         set
@@ -1386,7 +1386,7 @@ fn names_predefined_types_types_styles_and_standard_psets_of_the_export() {
         assert_eq!(property_metres(&t, "NominalDiameter"), vec![0.025], "{name}");
         assert_eq!(t.matches("'Pset_DistributionSystemCommon'").count(), 2, "{name}");
         // segment types
-        let typed = if schema == IfcSchema::Ifc2x3 { 0 } else { 1 };
+        let typed = if matches!(schema, IfcSchema::Ifc2x3) { 0 } else { 1 };
         assert_eq!(count(&t, "IFCDUCTSEGMENTTYPE"), typed, "{name}");
         assert_eq!(count(&t, "IFCPIPESEGMENTTYPE"), typed, "{name}");
         // display colours on the bodies of the segments, which have no material
@@ -1687,7 +1687,7 @@ fn walls_carry_the_nine_base_quantities_the_author_and_the_built_in_classificati
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         // IFC2X3 has no Qto_ templates: its quantity sets are named BaseQuantities, on every kind of element
         let sets = walls_in_ifc4;
-        let set = if schema == IfcSchema::Ifc2x3 { "'BaseQuantities'" } else { "'Qto_WallBaseQuantities'" };
+        let set = if matches!(schema, IfcSchema::Ifc2x3) { "'BaseQuantities'" } else { "'Qto_WallBaseQuantities'" };
         assert!(sets > 0 && t.matches(set).count() >= sets, "{schema:?}: no wall quantities");
         for q in [
             "Length", "Width", "Height", "GrossFootprintArea", "NetFootprintArea", "GrossSideArea",
@@ -1857,5 +1857,43 @@ fn a_classification_set_on_an_element_replaces_the_built_in_code_of_its_system()
             }
         }
         assert!(!seen.is_empty() && seen.values().all(|&n| n == 1), "{schema:?}: {seen:?}");
+    }
+}
+
+/// Doors and windows keep their type through export and import: IfcDoorType / IfcWindowType
+/// (IfcDoorStyle / IfcWindowStyle in IFC2X3) with IfcRelDefinesByType, read back by name.
+#[test]
+fn opening_etype_door_and_window_types_round_trip() {
+    use ddc_model::{DoorWindowTypeSpec, LayerSpec, OpeningSpec, Swing, WallSpec};
+    let mut src = Model::open(":memory:").unwrap();
+    let lv = src.add_level("L1", 0.0).unwrap();
+    let wt = src.add_wall_type("W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let w = src
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .unwrap();
+    let o = |kind: &str, along: f64, sill: f64| OpeningSpec { along, width: 0.9, sill, height: 1.2, kind: kind.into() };
+    let d = src.add_opening_with(w, &o("door", 1.0, 0.0), Swing::default()).unwrap();
+    let win = src.add_opening_with(w, &o("window", 4.0, 0.9), Swing::default()).unwrap();
+    let t = |kind: &str, name: &str| DoorWindowTypeSpec { kind: kind.into(), name: name.into(), material: None, prefix: None };
+    src.type_openings(&[(d, t("door", "Interior Oak")), (win, t("window", "Double Casement"))]).unwrap();
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (text, _) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let (dt, wt) = if matches!(schema, IfcSchema::Ifc2x3) { ("=IFCDOORSTYLE(", "=IFCWINDOWSTYLE(") } else { ("=IFCDOORTYPE(", "=IFCWINDOWTYPE(") };
+        let named = |cls: &str, name: &str| text.lines().filter(|l| l.contains(cls) && l.contains(&format!("'{name}'"))).count();
+        assert_eq!(named(dt, "Interior Oak"), 1, "{schema:?}: one door type named as the model's");
+        assert_eq!(named(wt, "Double Casement"), 1, "{schema:?}: one window type named as the model's");
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, text.as_bytes()).unwrap();
+        let mut got: Vec<(String, String)> = {
+            let mut st = back.sql().prepare("SELECT o.kind, t.name FROM opening o JOIN elem_type t ON t.id=o.etype").unwrap();
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+            v
+        };
+        got.sort();
+        assert_eq!(
+            got,
+            vec![("door".to_string(), "Interior Oak".to_string()), ("window".to_string(), "Double Casement".to_string())],
+            "{schema:?}: types read back"
+        );
     }
 }

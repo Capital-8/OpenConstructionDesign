@@ -277,6 +277,10 @@ pub mod feature_tl;
 pub mod joints;
 pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
+mod opening_etype;
+pub use opening_etype::{
+    default_mark_prefix, put_door_window_type, put_door_window_type_of, DoorWindowType, DoorWindowTypeSpec,
+};
 pub use joints::{AsmDof, JointRow, JointSpec, MatePlan};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
