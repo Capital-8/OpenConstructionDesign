@@ -14,6 +14,9 @@ use ddc_model::{Model, ParamKind, ParamValue};
 use super::super::step::{list, r, real, text};
 use super::{s, Ctx, NONE};
 
+#[cfg(test)]
+mod lib2_tests;
+
 /// Instances and the representation map of one component type, gathered over all storeys.
 #[derive(Debug, Default)]
 pub(super) struct Members {
@@ -213,6 +216,55 @@ mod tests {
         assert_eq!(type_class("IfcFurniture"), Some(("IFCFURNITURETYPE", true)));
         assert_eq!(type_class("IfcTransportElement"), Some(("IFCTRANSPORTELEMENTTYPE", false)));
         assert_eq!(type_class("IfcUnknownThing"), None);
+    }
+
+    /// Every door, window, kitchen, lighting and steel family of the library exports as its
+    /// own IFC type object with the occurrence class named in the family.
+    #[test]
+    fn library_opening_kitchen_lighting_steel_families_export_types() {
+        use ddc_model::{CompCategory as C, CompHost, CompSpec, Hosting, LayerSpec, Model, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let fams: Vec<_> = ddc_model::library()
+            .unwrap()
+            .into_iter()
+            .filter(|f| {
+                matches!(f.category, C::Door | C::Window | C::Lighting | C::Structural)
+                    || f.name.starts_with("Kitchen ")
+            })
+            .collect();
+        assert!(fams.len() >= 36, "{}", fams.len());
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let wall = m
+            .add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (3.0 * fams.len() as f64 + 3.0, 0.0),
+                level: l,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        for (i, f) in fams.iter().enumerate() {
+            let id = m.load_library_family(&f.name).unwrap();
+            let ct = m.comp_types(id).unwrap()[0].0;
+            let mut spec = CompSpec::at(l, ct, 3.0 * i as f64 + 1.5, 0.0);
+            if f.hosting == Hosting::Wall {
+                spec.host = CompHost::Wall(wall);
+            }
+            m.add_component(&spec)
+                .unwrap_or_else(|e| panic!("{}: {e}", f.name));
+        }
+        let t = crate::ifc::export_ifc(&m).unwrap();
+        for f in &fams {
+            let (ty, _) = type_class(&f.ifc.0).unwrap();
+            let line = t
+                .lines()
+                .find(|x| x.contains(&format!("={ty}(")) && x.contains(&format!("'{}", f.name)))
+                .unwrap_or_else(|| panic!("{}: no {ty}", f.name));
+            assert!(line.contains(&format!(".{}.", predefined_and_tail(ty, &f.ifc.1).0.trim_matches('.'))), "{line}");
+        }
     }
 
     #[test]
