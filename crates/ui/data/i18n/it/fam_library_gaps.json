@@ -65,6 +65,5 @@
  "fam.type.basin": "Lavabo",
  "fam.type.bath": "Vasca da bagno",
  "fam.type.sink": "Lavello",
- "fam.type.high": "alto",
- "fam.type.x": "x"
+ "fam.type.high": "alto"
 }

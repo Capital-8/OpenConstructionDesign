@@ -5714,7 +5714,7 @@ type "R175 G280 x14" Steps=14
 type "R170 G300 x16" Steps=16, Riser=170mm, Going=300mm
 type "R180 G260 x12" Steps=12, Riser=180mm, Going=260mm
 type "1200 wide R175 G280 x14" Width=1200mm
-type "7in x 11in x14" Steps=14, Riser=7in, Going=11in, Width=36in, Tread=1.5in, RiserT=0.75in, Nosing=1in
+type "7x11in x14" Steps=14, Riser=7in, Going=11in, Width=36in, Tread=1.5in, RiserT=0.75in, Nosing=1in
 extrude Tread rect(Start - Nosing, Left, Start + Going, Right) z(Riser - Tread, Riser) mat(Timber) show(3d, elev) array(Steps, Going, 0, Riser)
 extrude RiserBoard rect(Start, Left, Start + RiserT, Right) z(0mm, Riser - Tread) mat(Timber) show(3d, elev) array(Steps, Going, 0, Riser)
 symbol rect(Start, Left, Start + Run, Right)
