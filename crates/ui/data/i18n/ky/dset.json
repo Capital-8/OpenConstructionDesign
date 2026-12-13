@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Тыгыздалган бетон",
  "dset.finish.tile_frost": "Аязга чыдамдуу плитка",
  "dset.finish.plaster": "Шыбак",
- "dset.finish.laminate": "Ламинат"
+ "dset.finish.laminate": "Ламинат",
+ "dset.warn.country_scale": "Айрым көрүнүштөр {scale} караганда ири масштабда тартылган, долбоордун өлкөсү адатта кабыл алган эң ири масштаб: чоңураак барак тандаңыз же имаратты бөлүңүз",
+ "dset.area.decimal": "."
 }

@@ -205,5 +205,20 @@
  "whereis.ann.region": "hachura, região preenchida, preenchimento, padrão",
  "whereis.ann.detail_line": "linha, polilinha, linha de desenho, linha 2D",
  "whereis.ann.spot_elev": "marca de nível, marca de altura, cota pontual, marca de elevação",
- "whereis.app.history": "histórico de desfazer, diário, lista de histórico"
+ "whereis.app.history": "histórico de desfazer, diário, lista de histórico",
+ "cls.scope.types": "Tipos da seleção",
+ "cls.err.scope_kind": "Este sistema contém códigos do outro tipo (elementos ou tipos). Escolha outro nome de sistema.",
+ "warn.gone": "Este elemento já não está no modelo.",
+ "whereis.view.detail_level": "Nível de detalhe",
+ "whereis.mgr.design_options": "Opções de projeto",
+ "whereis.view.drafting_open": "Vista de desenho",
+ "whereis.view.elevation": "Vista de alçado",
+ "whereis.view.filters": "Filtros de vista",
+ "whereis.arch.solid_extrusion": "Forma sólida",
+ "whereis.arch.skylight": "Janela de cobertura",
+ "whereis.arch.roof": "Cobertura de quatro águas, Cobertura de duas águas, Cobertura de uma água",
+ "whereis.help.whats_new": "Notas de versão",
+ "whereis.app.tips": "Sugestões",
+ "whereis.app.messages": "Notificações, Registo de mensagens",
+ "cmd.app.messages": "Mensagens"
 }

@@ -149,5 +149,6 @@
  "hist.mass_step": "Bryła: {what}",
  "hist.slab_edit": "Strop zmieniony",
  "hist.roof_edit": "Dach zmieniony",
- "hist.reach": "Tryb asystenta zmieniony"
+ "hist.reach": "Tryb asystenta zmieniony",
+ "quick.hud.all": "Wszystkie polecenia dla zaznaczenia"
 }

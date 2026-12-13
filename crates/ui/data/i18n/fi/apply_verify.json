@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "luotu",
  "apply_verify.kind.changed": "muutettu",
  "apply_verify.kind.deleted": "poistettu",
- "apply_verify.card.type_row": "Tyyppi {type} · {n} elementtiä ottaa muutoksen"
+ "apply_verify.card.type_row": "Tyyppi {type} · {n} elementtiä ottaa muutoksen",
+ "apply_verify.diff.beyond": "Muutos draftin ensimmäisten {n} rivin ulkopuolella eroaa siitä, mitä käytettiin."
 }

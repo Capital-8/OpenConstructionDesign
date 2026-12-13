@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Regula {1}: coeficientul de utilizare a terenului {3}, este permis cel mult {4}",
  "ai.check.rule.zoning_height": "Regula {1}: clădirea are {3} m deasupra terenului, sunt permiși cel mult {4} m",
  "ai.check.rule.zoning_setback": "Regula {1}: {3} m de la limita parcelei, este necesar cel puțin {4} m",
- "ai.check.din276_bad": "Parametrul {0}: „{1}” nu este un grup de costuri DIN 276 (trei cifre, de la 100 la 899) la {2} elemente"
+ "ai.check.din276_bad": "Parametrul {0}: „{1}” nu este un grup de costuri DIN 276 (trei cifre, de la 100 la 899) la {2} elemente",
+ "ai.check.off_level_above": "{0} la {1} m este la sau peste nivelul său superior {2} ({3} m)",
+ "ai.check.off_level_below": "{0} se află cu {1} m sub nivelul său {2}",
+ "ai.check.shaft_cuts_nothing": "Puțul de la {0} nu taie nicio placă, tavan sau acoperiș",
+ "ai.check.stair_outside_shaft": "Scara trece cu {0} m în afara lui {1}"
 }

@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Bryła garażu",
  "help_sample.landscaping": "Zagospodarowanie terenu",
  "help_sample.fire_rating": "Odporność ogniowa",
- "help_sample.other": "Inne"
+ "help_sample.other": "Inne",
+ "help_sample.sheet_elevations": "Elewacje",
+ "help_sample.sheet_section": "Przekrój",
+ "help_sample.sheet_schedules": "Zestawienia",
+ "help_sample.elev_north": "Elewacja północna",
+ "help_sample.elev_south": "Elewacja południowa",
+ "help_sample.elev_east": "Elewacja wschodnia",
+ "help_sample.elev_west": "Elewacja zachodnia",
+ "help_sample.issue_1": "Rysa w tynku przy wejściu",
+ "help_sample.issue_1_text": "Cienka rysa w tynku obok drzwi wejściowych. Sprawdź nadproże i zaszpachluj rysę przed malowaniem.",
+ "help_sample.issue_2": "Wysokość parapetu okna kuchennego",
+ "help_sample.issue_2_text": "Parapet jest na wysokości 0,9 m, tej samej co planowany blat. Podnieś parapet do 1,05 m lub przesuń blat.",
+ "help_sample.issue_3": "Stopy fundamentowe słupów tarasu",
+ "help_sample.issue_3_text": "Słupy tarasu nie mają jeszcze stóp fundamentowych w modelu. Dobierz je z konstruktorem."
 }

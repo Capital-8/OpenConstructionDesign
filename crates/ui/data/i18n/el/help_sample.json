@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Όγκος γκαράζ",
  "help_sample.landscaping": "Διαμόρφωση χώρου",
  "help_sample.fire_rating": "Πυραντίσταση",
- "help_sample.other": "Άλλο"
+ "help_sample.other": "Άλλο",
+ "help_sample.sheet_elevations": "Όψεις",
+ "help_sample.sheet_section": "Τομή",
+ "help_sample.sheet_schedules": "Πίνακες",
+ "help_sample.elev_north": "Βόρεια όψη",
+ "help_sample.elev_south": "Νότια όψη",
+ "help_sample.elev_east": "Ανατολική όψη",
+ "help_sample.elev_west": "Δυτική όψη",
+ "help_sample.issue_1": "Ρωγμή επιχρίσματος δίπλα στην είσοδο",
+ "help_sample.issue_1_text": "Τριχοειδής ρωγμή στο επίχρισμα δίπλα στη θύρα εισόδου. Ελέγξτε το υπέρθυρο και σφραγίστε τη ρωγμή πριν από το βάψιμο.",
+ "help_sample.issue_2": "Ύψος περβαζιού παραθύρου κουζίνας",
+ "help_sample.issue_2_text": "Το περβάζι είναι στα 0,9 m, το ίδιο ύψος με τον προγραμματισμένο πάγκο. Ανεβάστε το περβάζι στα 1,05 m ή μετακινήστε τον πάγκο.",
+ "help_sample.issue_3": "Θεμελίωση κιόνων βεράντας",
+ "help_sample.issue_3_text": "Οι κίονες της βεράντας δεν έχουν ακόμη θεμελίωση στο μοντέλο. Καθορίστε τις διαστάσεις με τον στατικό μηχανικό."
 }

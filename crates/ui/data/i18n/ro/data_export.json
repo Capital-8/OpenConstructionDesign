@@ -54,5 +54,7 @@
  "data_export.info.scale": "Scara hărții",
  "data_export.info.crs_code": "Cod SRC",
  "data_export.info.crs_name": "Nume SRC",
- "data_export.info.crs_vertical": "Datum vertical"
+ "data_export.info.crs_vertical": "Datum vertical",
+ "data_export.web.saved": "Descărcat: {file}",
+ "data_export.web.desktop": "Nu este disponibil încă în browser: folosiți programul de calculator"
 }

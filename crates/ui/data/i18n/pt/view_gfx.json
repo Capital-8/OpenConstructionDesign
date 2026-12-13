@@ -187,5 +187,6 @@
  "view_props.template_none": "Nenhum",
  "view_props.template_tip": "Um modelo controla algumas propriedades: aparecem como “(modelo)” e são alteradas no modelo",
  "view_props.by_template": "{value} (modelo)",
- "view_props.refused": "Propriedades da vista não alteradas: {why}"
+ "view_props.refused": "Propriedades da vista não alteradas: {why}",
+ "view_gfx.cat.group": "Grupos"
 }

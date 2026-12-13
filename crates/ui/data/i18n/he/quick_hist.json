@@ -149,5 +149,6 @@
  "hist.mass_step": "מסה: {what}",
  "hist.slab_edit": "הרצפה שונתה",
  "hist.roof_edit": "הגג שונה",
- "hist.reach": "מצב העוזר שונה"
+ "hist.reach": "מצב העוזר שונה",
+ "quick.hud.all": "כל הפקודות לבחירה"
 }

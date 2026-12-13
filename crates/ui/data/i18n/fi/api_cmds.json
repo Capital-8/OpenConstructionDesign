@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Yhdistä kollegan kopio",
  "api.cmd.source_reimport": "Tuo IFC-lähde uudelleen sen tiedostosta",
  "api.cmd.set_3d_view": "Zoomaa 3D-näkymä sopivaksi tai kytke sen leikkauslaatikko päälle tai pois",
- "api.cmd.set_3d_view": "Zoomaa 3D-näkymä sopivaksi tai kytke sen leikkauslaatikko päälle tai pois",
  "api.cmd.list_groups": "Luettele elementtiryhmät esiintymineen ja jäsenineen",
- "api.cmd.list_boundary_links": "Luettele reunaviivat ja seinät, joita ne seuraavat"
+ "api.cmd.list_boundary_links": "Luettele reunaviivat ja seinät, joita ne seuraavat",
+ "api.cmd.render_sheet": "Ruudun ulkopuolinen kuva piirustusarkista",
+ "api.cmd.check_layout": "Ovien vapaa tila, saavutettavuus ja huoneen leveys",
+ "api.cmd.history_recent": "Näytä kumoamislokin uusimmat vaiheet",
+ "api.cmd.undo_step": "Peru kumoamislokin uusin vaihe",
+ "api.cmd.redo_step": "Palauta peruttu vaihe",
+ "api.cmd.check_ids": "Tarkista malli IDS:ää vasten",
+ "api.cmd.open_sample": "Avaa esimerkkiprojekti",
+ "api.cmd.list_versions": "Luettele projektin säilytetyt versiot",
+ "api.cmd.compare_versions": "Vertaa kahta säilytettyä versiota",
+ "api.cmd.restore_version": "Pyydä palauttamaan säilytetty versio"
 }

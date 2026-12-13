@@ -149,5 +149,6 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Laje alterada",
  "hist.roof_edit": "Cobertura alterada",
- "hist.reach": "Modo do assistente alterado"
+ "hist.reach": "Modo do assistente alterado",
+ "quick.hud.all": "Todos os comandos para a seleção"
 }

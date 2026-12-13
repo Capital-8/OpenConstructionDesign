@@ -205,5 +205,20 @@
  "whereis.ann.region": "штрихування, заливка області, заливка, візерунок",
  "whereis.ann.detail_line": "лінія, полілінія, лінія креслення, 2D-лінія",
  "whereis.ann.spot_elev": "позначка рівня, позначка висоти, точкова відмітка, висотна позначка",
- "whereis.app.history": "історія змін, журнал, список історії"
+ "whereis.app.history": "історія змін, журнал, список історії",
+ "cls.scope.types": "Типи вибраного",
+ "cls.err.scope_kind": "Ця система містить коди іншого виду (елементи або типи). Оберіть іншу назву системи.",
+ "warn.gone": "Цього елемента більше немає в моделі.",
+ "whereis.view.detail_level": "Рівень деталізації",
+ "whereis.mgr.design_options": "Варіанти проєктування",
+ "whereis.view.drafting_open": "Вигляд креслення",
+ "whereis.view.elevation": "Вигляд фасаду",
+ "whereis.view.filters": "Фільтри виду",
+ "whereis.arch.solid_extrusion": "Суцільна форма",
+ "whereis.arch.skylight": "Вікно в даху",
+ "whereis.arch.roof": "Вальмовий дах, Двосхилий дах, Односхилий дах",
+ "whereis.help.whats_new": "Примітки до випуску",
+ "whereis.app.tips": "Підказки",
+ "whereis.app.messages": "Сповіщення, Журнал повідомлень",
+ "cmd.app.messages": "Повідомлення"
 }

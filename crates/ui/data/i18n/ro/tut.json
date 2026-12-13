@@ -53,5 +53,6 @@
  "tut.docs.title": "Cote și vederi",
  "tut.docs.1": "Plasați o cotă: alegeți două puncte sau un perete.",
  "tut.docs.2": "Creați o secțiune: desenați linia de secțiune peste clădire.",
- "tut.docs.3": "Plasați o etichetă: faceți clic pe o ușă, o fereastră sau o încăpere."
+ "tut.docs.3": "Plasați o etichetă: faceți clic pe o ușă, o fereastră sau o încăpere.",
+ "help.sample.no_sheet": "Proiectul nu are nicio planșă de tipărit"
 }

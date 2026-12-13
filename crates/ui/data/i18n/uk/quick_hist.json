@@ -149,5 +149,6 @@
  "hist.mass_step": "Маса: {what}",
  "hist.slab_edit": "Плиту змінено",
  "hist.roof_edit": "Дах змінено",
- "hist.reach": "Режим помічника змінено"
+ "hist.reach": "Режим помічника змінено",
+ "quick.hud.all": "Усі команди для виділення"
 }

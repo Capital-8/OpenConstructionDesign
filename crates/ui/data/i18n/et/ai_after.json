@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Komponent seisab oma seinast eemal",
+ "ai.check.room_no_door": "Ruumil {room} pole ust",
+ "ai.check.sheet_no_dims": "Joonis {sheet} näitab plaani ilma mõõtmeteta",
+ "ai.check.wall_free_end": "Seina otsad, mis pole ühegi teise seinaga ühendatud: {n}",
+ "ai.items.group.tip": {
+  "one": "Kaasa või jäta rakendamisel välja selle grupi # kirje",
+  "other": "Kaasa või jäta rakendamisel välja selle grupi kõik # kirjet"
+ },
+ "ai_after.clean": "Pärast rakendamist kontrollimist pole midagi vaadata",
+ "ai_after.failed": "Kontrollimist pärast rakendamist ei saanud käivitada. Ava kontrollide vahekaart ja käivita see uuesti.",
+ "ai_after.found": {
+  "one": "Pärast rakendamist kontrollimist: # vaadatav asi",
+  "other": "Pärast rakendamist kontrollimist: # vaadatavat asja"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Kokkupõrked",
+ "ai_after.group.hosted": "Oma aluselemendist eemal",
+ "ai_after.group.room_door": "Uksega seostamata ruumid",
+ "ai_after.group.sheet_dims": "Mõõtmeteta joonised",
+ "ai_after.group.wall_end": "Ühendamata seinad",
+ "ai_after.more": "{n} veel kontrollide vahekaardil",
+ "ai_after.tip": "Kontrollitud selle järgi, mille Rakenda kirjutas: kokkupõrked, seinte otsad, ruumide uksed, seotud elemendid ja joonise mõõtmed. Leiule klõpsates liigud selle juurde.",
+ "ai_meter.cache": "vahemälu {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "projekti limiidist alles: {left} / {cap}",
+ "ai_meter.over": "üks samm võib maksta kuni {step}, projekti limiit jätab {left}",
+ "ai_meter.step": "#{n} {model}: sisse {in} · välja {out} · vahemälu {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "sisse {in} · välja {out}"
+}

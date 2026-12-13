@@ -54,5 +54,7 @@
  "data_export.info.scale": "Kartan mittakaava",
  "data_export.info.crs_code": "KJ-koodi",
  "data_export.info.crs_name": "KJ-nimi",
- "data_export.info.crs_vertical": "Korkeusdatum"
+ "data_export.info.crs_vertical": "Korkeusdatum",
+ "data_export.web.saved": "Ladattu: {file}",
+ "data_export.web.desktop": "Ei vielä saatavilla selaimessa: käytä työpöytäohjelmaa"
 }

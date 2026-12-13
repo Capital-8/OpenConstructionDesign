@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Volume da garagem",
  "help_sample.landscaping": "Arranjos exteriores",
  "help_sample.fire_rating": "Resistência ao fogo",
- "help_sample.other": "Outros"
+ "help_sample.other": "Outros",
+ "help_sample.sheet_elevations": "Alçados",
+ "help_sample.sheet_section": "Corte",
+ "help_sample.sheet_schedules": "Quadros",
+ "help_sample.elev_north": "Alçado norte",
+ "help_sample.elev_south": "Alçado sul",
+ "help_sample.elev_east": "Alçado nascente",
+ "help_sample.elev_west": "Alçado poente",
+ "help_sample.issue_1": "Fissura no reboco junto à entrada",
+ "help_sample.issue_1_text": "Fissura capilar no reboco ao lado da porta de entrada. Verifique a verga e vede a fissura antes de pintar.",
+ "help_sample.issue_2": "Altura do peitoril da janela da cozinha",
+ "help_sample.issue_2_text": "O peitoril está a 0,9 m, a mesma altura da bancada prevista. Eleve o peitoril para 1,05 m ou mova a bancada.",
+ "help_sample.issue_3": "Sapatas dos pilares do terraço",
+ "help_sample.issue_3_text": "Os pilares do terraço ainda não têm sapatas no modelo. Dimensione-as com o engenheiro de estruturas."
 }

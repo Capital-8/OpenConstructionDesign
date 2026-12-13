@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limiit",
+ "ai.cost_limit.change_tip": "Muuda selles projektis AI-assistendi rahalist limiiti. 0 lülitab selle välja.",
+ "ai.cost_limit.field": "Limiit projekti kohta",
+ "ai.cost_limit.field_hint": "0 tähendab limiidi puudumist.",
+ "ai.cost_limit.field_tip": "Enim, mida AI-assistent võib selles projektis kulutada, sinu ühenduse valuutas.",
+ "ai.cost_limit.meter": "AI-assistendi kulu selles projektis: {spent} / {cap}",
+ "ai.cost_limit.meter_off": "AI-assistendi kulu selles projektis: {spent}, limiit puudub",
+ "ai.cost_limit.meter_tip": "Kui palju on AI-assistent selles projektis ühenduse hindade järgi maksma läinud, võrreldes projekti limiidiga. Pööre, mis ületaks limiidi, ei saadeta.",
+ "ai.cost_limit.open": "Ava limiidid",
+ "ai.cost_limit.open_tip": "Ava AI-seaded, et valida teine limiit või see välja lülitada.",
+ "ai.cost_limit.raise": "Tõsta {to} peale ja jätka",
+ "ai.cost_limit.raise_busy": "Oota kõigepealt käimasoleva päringu lõppu.",
+ "ai.cost_limit.raise_tip": "Määra projekti limiidiks {to} ja saada oma sõnum kohe.",
+ "ai.cost_limit.set": "Määra",
+ "ai.cost_limit.set_empty": "Sisesta kõigepealt number. 0 tähendab limiidi puudumist.",
+ "ai.cost_limit.set_tip": "Salvesta see limiit projekti jaoks.",
+ "ai.cost_limit.settings_hint": "Projekt algab limiidiga {n}; 0 lülitab selle välja. Pööre, mis ületaks limiidi, ei saadeta.",
+ "ai.cost_limit.stop": "See projekt on kulutanud {spent} limiidist {cap}. Teenusepakkujale ei saadetud midagi.",
+ "ai.cost_limit.stop_est": "See projekt on kulutanud {spent} limiidist {cap} ja sinu taolise pöörde hind on umbes {est}. Teenusepakkujale ei saadetud midagi.",
+ "ai.cost_limit.stop_title": "Ei saadetud: projekti AI-limiit on täis"
+}

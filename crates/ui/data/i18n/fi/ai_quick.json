@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Luo perhe tästä tekstistä",
+ "ai.quick.done": "Perhe {name} on valmis luonnoksena. Lataa se painamalla Käytä.",
+ "ai.quick.fallback": "Pikareitti ei onnistunut: {why}. Jatketaan tavallisella tavalla.",
+ "ai.quick.model": "Malli pikaperheille",
+ "ai.quick.note_current": "Pikaperheille valittu malli ei ole käytettävissä tässä projektissa; käytetään keskustelun mallia.",
+ "ai.quick.same": "Sama kuin keskustelussa",
+ "ai.quick.tip": "Pikaperhe: yksi lyhyt pyyntö mallille pitkän keskustelun sijaan",
+ "ai.quick.why.cancelled": "se keskeytettiin",
+ "ai.quick.why.cut": "vastaus oli liian pitkä ja katkesi",
+ "ai.quick.why.invalid": "perheessä oli yhä virheitä yhden korjauksen jälkeen",
+ "ai.quick.why.no_answer": "malli ei vastannut",
+ "ai.quick.why.not_here": "sitä ei ole selaimessa",
+ "api.cmd.family_quick": "Luo perhe lyhyestä kuvauksesta yhdellä mallipyynnöllä"
+}

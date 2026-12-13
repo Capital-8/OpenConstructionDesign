@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} КБ",
  "unit.size_mb": "{n} МБ",
  "settings.mesh_mem_val": "{used} / {cap} МБ · {n}",
- "props.type_head": "Тип"
+ "props.type_head": "Тип",
+ "recover.killed": "Программа калыпта аяктаган жок жана кулаганы жөнүндө эскертүү жазылган жок: сыртаң токтотулган окшойт.",
+ "wall_ext.label": "Дубалдын тарабы",
+ "wall_ext.exterior": "Сырткы",
+ "wall_ext.interior": "Ички",
+ "wall_ext.auto": "Автоматтык",
+ "wall_ext.auto_is": "Автоматтык ({side})"
 }

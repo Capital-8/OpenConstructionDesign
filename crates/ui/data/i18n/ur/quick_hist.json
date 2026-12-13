@@ -149,5 +149,6 @@
  "hist.mass_step": "ماس: {what}",
  "hist.slab_edit": "فرش تبدیل کیا گیا",
  "hist.roof_edit": "چھت تبدیل کی گئی",
- "hist.reach": "معاون کا موڈ تبدیل کیا گیا"
+ "hist.reach": "معاون کا موڈ تبدیل کیا گیا",
+ "quick.hud.all": "انتخاب کے تمام کمانڈز"
 }

@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Reguła {1}: wskaźnik intensywności zabudowy {3}, dozwolone najwyżej {4}",
  "ai.check.rule.zoning_height": "Reguła {1}: budynek ma {3} m wysokości nad terenem, dozwolone najwyżej {4} m",
  "ai.check.rule.zoning_setback": "Reguła {1}: {3} m od granicy działki, wymagane co najmniej {4} m",
- "ai.check.din276_bad": "Parametr {0}: „{1}” nie jest grupą kosztów DIN 276 (trzy cyfry, od 100 do 899) w {2} elementach"
+ "ai.check.din276_bad": "Parametr {0}: „{1}” nie jest grupą kosztów DIN 276 (trzy cyfry, od 100 do 899) w {2} elementach",
+ "ai.check.off_level_above": "{0} na {1} m jest na poziomie lub powyżej góry swojej kondygnacji {2} ({3} m)",
+ "ai.check.off_level_below": "{0} leży {1} m poniżej swojej kondygnacji {2}",
+ "ai.check.shaft_cuts_nothing": "Szyb od {0} nie przecina żadnej płyty, stropu ani dachu",
+ "ai.check.stair_outside_shaft": "Schody biegną {0} m poza {1}"
 }

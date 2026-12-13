@@ -38,5 +38,39 @@
  "query.pal.plan": "План",
  "query.pal.level": "рівень",
  "query.pal.view": "вигляд",
- "query.pal.save_filter": "Зберегти запит як фільтр проєкту"
+ "query.pal.save_filter": "Зберегти запит як фільтр проєкту",
+ "query.pal.head": "Елементи, види, фільтри",
+ "query.bulk.tip": "Enter: застосувати до всіх вибраних (один крок скасування)",
+ "query.bulk.name": "Назва",
+ "query.bulk.number": "Номер",
+ "query.bulk.formula": "Формула",
+ "query.bulk.hint": "Формула для всіх: width=width+100",
+ "query.n.wall": {
+  "one": "# стіна",
+  "other": "# стін"
+ },
+ "query.n.door": {
+  "one": "# двері",
+  "other": "# дверей"
+ },
+ "query.n.window": {
+  "one": "# вікно",
+  "other": "# вікон"
+ },
+ "query.n.opening": {
+  "one": "# отвір",
+  "other": "# отворів"
+ },
+ "query.n.curtain": {
+  "one": "# навісна стіна",
+  "other": "# навісних стін"
+ },
+ "query.n.floor": {
+  "one": "# перекриття",
+  "other": "# перекриттів"
+ },
+ "query.n.room": {
+  "one": "# кімната",
+  "other": "# кімнат"
+ }
 }

@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Αλλαγή ιδιοτήτων προβολής",
  "ai.tool.create_section": "Δημιουργία τομής",
- "ai.tool.set_3d_view": "Ρύθμιση της 3D προβολής"
+ "ai.tool.set_3d_view": "Ρύθμιση της 3D προβολής",
+ "ai.tool.open_sample": "Άνοιγμα του δείγματος έργου"
 }

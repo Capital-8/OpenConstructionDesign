@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "동료의 사본 병합",
  "api.cmd.source_reimport": "IFC 원본을 해당 파일에서 다시 가져오기",
  "api.cmd.set_3d_view": "3D 뷰를 맞춤 확대하거나 단면 상자를 켜고 끄기",
- "api.cmd.set_3d_view": "3D 뷰를 맞춤 확대하거나 단면 상자를 켜고 끄기",
  "api.cmd.list_groups": "요소 그룹을 인스턴스와 구성원과 함께 나열",
- "api.cmd.list_boundary_links": "윤곽 모서리와 따르는 벽 나열"
+ "api.cmd.list_boundary_links": "윤곽 모서리와 따르는 벽 나열",
+ "api.cmd.render_sheet": "도면 시트의 오프스크린 이미지",
+ "api.cmd.check_layout": "문 간격, 접근성 및 방 폭",
+ "api.cmd.history_recent": "실행 취소 로그의 최신 단계 표시",
+ "api.cmd.undo_step": "실행 취소 로그의 최신 단계 되돌리기",
+ "api.cmd.redo_step": "되돌렸던 단계 다시 실행",
+ "api.cmd.check_ids": "모델을 IDS와 대조 검사",
+ "api.cmd.open_sample": "샘플 프로젝트 열기",
+ "api.cmd.list_versions": "보관된 프로젝트 버전 목록",
+ "api.cmd.compare_versions": "보관된 두 버전 비교",
+ "api.cmd.restore_version": "보관된 버전 복원 요청"
 }

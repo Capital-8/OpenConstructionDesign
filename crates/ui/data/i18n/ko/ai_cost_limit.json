@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "한도",
+ "ai.cost_limit.change_tip": "이 프로젝트에서 AI 어시스턴트의 금액 한도를 바꿉니다. 0이면 끕니다.",
+ "ai.cost_limit.field": "프로젝트별 한도",
+ "ai.cost_limit.field_hint": "0은 한도 없음을 뜻합니다.",
+ "ai.cost_limit.field_tip": "이 프로젝트에서 AI 어시스턴트가 쓸 수 있는 최대 금액이며, 연결의 통화 단위입니다.",
+ "ai.cost_limit.meter": "이 프로젝트의 AI 어시스턴트 사용 금액: 한도 {cap} 중 {spent}",
+ "ai.cost_limit.meter_off": "이 프로젝트의 AI 어시스턴트 사용 금액: {spent}, 한도 없음",
+ "ai.cost_limit.meter_tip": "연결 요금 기준으로 이 프로젝트에서 AI 어시스턴트에 든 비용이며, 프로젝트별 한도와 비교됩니다. 한도를 넘는 턴은 전송되지 않습니다.",
+ "ai.cost_limit.open": "한도 열기",
+ "ai.cost_limit.open_tip": "AI 설정을 열어 다른 한도를 고르거나 끄세요.",
+ "ai.cost_limit.raise": "{to}(으)로 올리고 계속",
+ "ai.cost_limit.raise_busy": "먼저 진행 중인 요청이 끝날 때까지 기다리세요.",
+ "ai.cost_limit.raise_tip": "프로젝트 한도를 {to}(으)로 설정하고 메시지를 바로 보냅니다.",
+ "ai.cost_limit.set": "설정",
+ "ai.cost_limit.set_empty": "먼저 숫자를 입력하세요. 0은 한도 없음을 뜻합니다.",
+ "ai.cost_limit.set_tip": "이 프로젝트의 한도를 저장합니다.",
+ "ai.cost_limit.settings_hint": "프로젝트는 한도 {n}(으)로 시작합니다. 0이면 끕니다. 한도를 넘는 턴은 전송되지 않습니다.",
+ "ai.cost_limit.stop": "이 프로젝트는 한도 {cap} 중 {spent}을(를) 사용했습니다. 공급자에게 아무것도 전송되지 않았습니다.",
+ "ai.cost_limit.stop_est": "이 프로젝트는 한도 {cap} 중 {spent}을(를) 사용했고, 이 같은 턴은 약 {est}이 듭니다. 공급자에게 아무것도 전송되지 않았습니다.",
+ "ai.cost_limit.stop_title": "전송되지 않음: 프로젝트의 AI 한도에 도달했습니다"
+}

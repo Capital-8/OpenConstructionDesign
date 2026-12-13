@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "แยกปลายผนังแล้ว",
  "host_shape.status.straight_wall": "ต้องใช้ผนังตรง",
  "host_shape.status.roof_extruded": "สร้างหลังคาแบบอัดรีดแล้ว",
- "warn.kind.cut": "ยังไม่ได้สร้างการตัดหรือการยึด"
+ "warn.kind.cut": "ยังไม่ได้สร้างการตัดหรือการยึด",
+ "host_shape.status.dormer_needs_roof": "หน้าต่างโดมบนหลังคาต้องมีหลังคาในระดับนี้: วาดหลังคาก่อน"
 }

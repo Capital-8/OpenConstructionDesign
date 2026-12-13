@@ -187,5 +187,6 @@
  "view_props.template_none": "هیچ",
  "view_props.template_tip": "الگو برخی ویژگی‌ها را کنترل می‌کند: به‌صورت «(الگو)» نمایش داده می‌شوند و در الگو تغییر می‌کنند",
  "view_props.by_template": "{value} (الگو)",
- "view_props.refused": "ویژگی‌های نما تغییر نکرد: {why}"
+ "view_props.refused": "ویژگی‌های نما تغییر نکرد: {why}",
+ "view_gfx.cat.group": "گروه‌ها"
 }

@@ -187,5 +187,6 @@
  "view_props.template_none": "Nema",
  "view_props.template_tip": "Predložak upravlja nekim svojstvima: prikazuju se kao „(predložak)” i mijenjaju se u predlošku",
  "view_props.by_template": "{value} (predložak)",
- "view_props.refused": "Svojstva pogleda nisu promijenjena: {why}"
+ "view_props.refused": "Svojstva pogleda nisu promijenjena: {why}",
+ "view_gfx.cat.group": "Grupe"
 }

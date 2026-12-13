@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "뷰 속성 변경 중",
  "ai.tool.create_section": "단면 만드는 중",
- "ai.tool.set_3d_view": "3D 뷰 조정 중"
+ "ai.tool.set_3d_view": "3D 뷰 조정 중",
+ "ai.tool.open_sample": "샘플 프로젝트 여는 중"
 }

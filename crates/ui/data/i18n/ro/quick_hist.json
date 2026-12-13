@@ -149,5 +149,6 @@
  "hist.mass_step": "Masă: {what}",
  "hist.slab_edit": "Planșeu modificat",
  "hist.roof_edit": "Acoperiș modificat",
- "hist.reach": "Modul asistentului modificat"
+ "hist.reach": "Modul asistentului modificat",
+ "quick.hud.all": "Toate comenzile pentru selecție"
 }

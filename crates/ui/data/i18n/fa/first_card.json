@@ -5,5 +5,12 @@
  "first_card.card.step3": "در صفحه‌گسترده ویرایش کنید، پیش‌نمایش را بررسی کنید، اعمال",
  "first_card.card.spreadsheet": "ویرایش در صفحه‌گسترده",
  "first_card.card.skip": "رد کردن",
- "first_card.card.done": "انجام شد: مدل و کتاب‌کار با هم مطابقت دارند"
+ "first_card.card.done": "انجام شد: مدل و کتاب‌کار با هم مطابقت دارند",
+ "first_card.card.pdf": "برگه به‌صورت PDF",
+ "first_card.card.pdf_hint": "برگه‌ی ۱، پلان همکف، را به‌صورت فایل PDF ذخیره کنید",
+ "first_card.card.estimate": "برآورد به‌صورت XLSX",
+ "first_card.card.estimate_hint": "برآورد هزینه‌ی هر لایه، همراه با مقادیر به تفکیک طبقه، را به‌صورت کتاب XLSX ذخیره کنید",
+ "first_card.card.estimate_file": "برآورد",
+ "first_card.card.saved": "ذخیره شد: {file}",
+ "first_card.card.failed": "ذخیره نشد: {e}"
 }

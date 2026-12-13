@@ -45,5 +45,6 @@
  },
  "ai.tool.set_view_props": "שינוי מאפייני מבט",
  "ai.tool.create_section": "יצירת חתך",
- "ai.tool.set_3d_view": "כוונון המבט התלת-ממדי"
+ "ai.tool.set_3d_view": "כוונון המבט התלת-ממדי",
+ "ai.tool.open_sample": "פותח את פרויקט הדוגמה"
 }

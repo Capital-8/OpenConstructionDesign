@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limit",
+ "ai.cost_limit.change_tip": "Zmień limit pieniężny asystenta AI w tym projekcie. 0 wyłącza go.",
+ "ai.cost_limit.field": "Limit na projekt",
+ "ai.cost_limit.field_hint": "0 oznacza brak limitu.",
+ "ai.cost_limit.field_tip": "Najwięcej, ile asystent AI może wydać w tym projekcie, w walucie Twojego połączenia.",
+ "ai.cost_limit.meter": "Wydatki asystenta AI w tym projekcie: {spent} z {cap}",
+ "ai.cost_limit.meter_off": "Wydatki asystenta AI w tym projekcie: {spent}, bez limitu",
+ "ai.cost_limit.meter_tip": "Ile asystent AI kosztował w tym projekcie według cen Twojego połączenia, w porównaniu z limitem na projekt. Tura, która przekroczyłaby limit, nie jest wysyłana.",
+ "ai.cost_limit.open": "Otwórz limity",
+ "ai.cost_limit.open_tip": "Otwórz ustawienia AI, aby wybrać inny limit lub go wyłączyć.",
+ "ai.cost_limit.raise": "Podnieś do {to} i kontynuuj",
+ "ai.cost_limit.raise_busy": "Najpierw poczekaj na zakończenie trwającego żądania.",
+ "ai.cost_limit.raise_tip": "Ustaw limit projektu na {to} i wyślij teraz wiadomość.",
+ "ai.cost_limit.set": "Ustaw",
+ "ai.cost_limit.set_empty": "Najpierw wpisz liczbę. 0 oznacza brak limitu.",
+ "ai.cost_limit.set_tip": "Zapisz ten limit dla projektu.",
+ "ai.cost_limit.settings_hint": "Projekt zaczyna z limitem {n}; 0 wyłącza go. Tura, która przekroczyłaby limit, nie jest wysyłana.",
+ "ai.cost_limit.stop": "Ten projekt wydał {spent} z limitu {cap}. Nic nie zostało wysłane do dostawcy.",
+ "ai.cost_limit.stop_est": "Ten projekt wydał {spent} z limitu {cap}, a tura taka jak Twoja kosztuje około {est}. Nic nie zostało wysłane do dostawcy.",
+ "ai.cost_limit.stop_title": "Nie wysłano: osiągnięto limit AI projektu"
+}

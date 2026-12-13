@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Spoji kopiju kolege",
  "api.cmd.source_reimport": "Ponovno uvezi IFC izvor iz njegove datoteke",
  "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka",
- "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka",
  "api.cmd.list_groups": "Popis grupa elemenata s njihovim instancama i članovima",
- "api.cmd.list_boundary_links": "Popis rubova obrisa i zidova koje prate"
+ "api.cmd.list_boundary_links": "Popis rubova obrisa i zidova koje prate",
+ "api.cmd.render_sheet": "Izvanekranska slika nacrtnog lista",
+ "api.cmd.check_layout": "Razmak vrata, dostupnost i širina prostorije",
+ "api.cmd.history_recent": "Prikaži posljednje korake dnevnika poništavanja",
+ "api.cmd.undo_step": "Poništi posljednji korak dnevnika poništavanja",
+ "api.cmd.redo_step": "Vrati korak koji je bio poništen",
+ "api.cmd.check_ids": "Provjeri model prema IDS-u",
+ "api.cmd.open_sample": "Otvori primjer projekta",
+ "api.cmd.list_versions": "Popis sačuvanih verzija projekta",
+ "api.cmd.compare_versions": "Usporedi dvije sačuvane verzije",
+ "api.cmd.restore_version": "Zatraži vraćanje sačuvane verzije"
 }

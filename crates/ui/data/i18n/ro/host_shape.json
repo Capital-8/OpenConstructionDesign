@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "partea de sus a pereților desprinsă",
  "host_shape.status.straight_wall": "este necesar un perete drept",
  "host_shape.status.roof_extruded": "acoperiș prin extrudare creat",
- "warn.kind.cut": "Tăietura sau atașarea nu a fost construită"
+ "warn.kind.cut": "Tăietura sau atașarea nu a fost construită",
+ "host_shape.status.dormer_needs_roof": "o lucarnă are nevoie de un acoperiș la acest nivel: desenați întâi un acoperiș"
 }

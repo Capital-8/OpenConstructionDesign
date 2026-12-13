@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "O componente está afastado da sua parede",
+ "ai.check.room_no_door": "A divisão {room} não tem porta",
+ "ai.check.sheet_no_dims": "A folha {sheet} mostra uma planta sem cotas",
+ "ai.check.wall_free_end": "Extremidade de parede não ligada a outra parede: {n}",
+ "ai.items.group.tip": {
+  "one": "Incluir ou excluir o # item deste grupo ao Aplicar",
+  "other": "Incluir ou excluir todos os # itens deste grupo ao Aplicar"
+ },
+ "ai_after.clean": "Verificado após Aplicar: nada a analisar",
+ "ai_after.failed": "A verificação após Aplicar não pôde ser executada. Abra o separador Verificações para a executar novamente.",
+ "ai_after.found": {
+  "one": "Verificado após Aplicar: # item a analisar",
+  "other": "Verificado após Aplicar: # itens a analisar"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Colisões",
+ "ai_after.group.hosted": "Fora do seu suporte",
+ "ai_after.group.room_door": "Divisões sem porta",
+ "ai_after.group.sheet_dims": "Folhas sem cotas",
+ "ai_after.group.wall_end": "Paredes sem ligação",
+ "ai_after.more": "Mais {n} no separador Verificações",
+ "ai_after.tip": "Verificado sobre o que esta Aplicação escreveu: colisões, extremidades de paredes, portas de divisões, elementos apoiados e dimensões das folhas. Clique numa descoberta para a ver.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "restante do limite do projeto: {left} de {cap}",
+ "ai_meter.over": "um passo pode custar até {step}, o limite do projeto deixa {left}",
+ "ai_meter.step": "#{n} {model}: entrada {in} · saída {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "entrada {in} · saída {out}"
+}

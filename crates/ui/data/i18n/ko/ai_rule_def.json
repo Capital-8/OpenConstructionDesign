@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "규칙 {1}: 용적률 {3}, 최대 {4} 허용",
  "ai.check.rule.zoning_height": "규칙 {1}: 건물 높이가 지면에서 {3} m, 최대 {4} m 허용",
  "ai.check.rule.zoning_setback": "규칙 {1}: 대지 경계에서 {3} m, 최소 {4} m 필요",
- "ai.check.din276_bad": "매개변수 {0}: \"{1}\"은(는) 요소 {2}개에서 DIN 276 비용 그룹(세 자리, 100~899)이 아닙니다"
+ "ai.check.din276_bad": "매개변수 {0}: \"{1}\"은(는) 요소 {2}개에서 DIN 276 비용 그룹(세 자리, 100~899)이 아닙니다",
+ "ai.check.off_level_above": "{1} m 높이의 {0}이(가) 층 {2}의 상단({3} m) 이상에 있습니다",
+ "ai.check.off_level_below": "{0}이(가) 층 {2}보다 {1} m 아래에 있습니다",
+ "ai.check.shaft_cuts_nothing": "{0}의 샤프트가 슬래브, 천장, 지붕을 관통하지 않습니다",
+ "ai.check.stair_outside_shaft": "계단이 {1} 밖으로 {0} m 나가 있습니다"
 }

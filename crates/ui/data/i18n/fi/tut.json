@@ -53,5 +53,6 @@
  "tut.docs.title": "Mitat ja näkymät",
  "tut.docs.1": "Sijoita mitta: valitse kaksi pistettä tai seinä.",
  "tut.docs.2": "Luo leikkaus: piirrä leikkausviiva rakennuksen poikki.",
- "tut.docs.3": "Sijoita tunniste: napsauta ovea, ikkunaa tai huonetta."
+ "tut.docs.3": "Sijoita tunniste: napsauta ovea, ikkunaa tai huonetta.",
+ "help.sample.no_sheet": "Projektissa ei ole arkkia tulostettavaksi"
 }

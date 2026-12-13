@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Ойлонуу тереңдиги",
+ "ai_effort.depth.auto": "Авто",
+ "ai_effort.depth.high": "Жогору",
+ "ai_effort.depth.low": "Төмөн",
+ "ai_effort.depth.medium": "Орто",
+ "ai_effort.depth_tip": "Модель жооп бермей мурун канча убакыт ойлонот. Тереңирээк ойлонуу жайыраак жана кымбатыраак. Кызмат колдобосо, жөндөө таасир этпейт."
+}

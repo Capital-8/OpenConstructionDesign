@@ -205,5 +205,20 @@
  "whereis.ann.region": "штрихтеу, толтырылған аймақ, толтыру, үлгімен толтыру",
  "whereis.ann.detail_line": "сызық, полилиния, сызба сызығы, 2D сызық",
  "whereis.ann.spot_elev": "деңгей белгісі, биіктік белгісі, нүктелік деңгей, биіктік белгісі",
- "whereis.app.history": "өзгерістер тарихы, журнал, тарих тізімі"
+ "whereis.app.history": "өзгерістер тарихы, журнал, тарих тізімі",
+ "cls.scope.types": "Таңдаудың түрлері",
+ "cls.err.scope_kind": "Бұл жүйеде басқа түрдегі кодтар бар (элементтер немесе түрлер). Басқа жүйе атын таңдаңыз.",
+ "warn.gone": "Бұл элемент енді модельде жоқ.",
+ "whereis.view.detail_level": "Бөлшектеу деңгейі",
+ "whereis.mgr.design_options": "Дизайн нұсқалары",
+ "whereis.view.drafting_open": "Сызу көрінісі",
+ "whereis.view.elevation": "Биіктік көрінісі",
+ "whereis.view.filters": "Көрініс сүзгілері",
+ "whereis.arch.solid_extrusion": "Тұтас пішін",
+ "whereis.arch.skylight": "Шатыр терезесі",
+ "whereis.arch.roof": "Шатырдың төрт қиғаштығы, фронтон шатыры, бір еңісті шатыр",
+ "whereis.help.whats_new": "Шығарылым жазбалары",
+ "whereis.app.tips": "Кеңестер",
+ "whereis.app.messages": "Хабарламалар, хабарлар журналы",
+ "cmd.app.messages": "Хабарламалар"
 }

@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Scal kopię współpracownika",
  "api.cmd.source_reimport": "Ponownie zaimportuj źródło IFC z jego pliku",
  "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju",
- "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju",
  "api.cmd.list_groups": "Lista grup elementów z ich wystąpieniami i członkami",
- "api.cmd.list_boundary_links": "Lista krawędzi obrysu i ścian, za którymi podążają"
+ "api.cmd.list_boundary_links": "Lista krawędzi obrysu i ścian, za którymi podążają",
+ "api.cmd.render_sheet": "Obraz arkusza rysunku renderowany poza ekranem",
+ "api.cmd.check_layout": "Prześwit drzwi, dostępność i szerokość pomieszczenia",
+ "api.cmd.history_recent": "Pokaż najnowsze kroki dziennika cofania",
+ "api.cmd.undo_step": "Cofnij najnowszy krok dziennika",
+ "api.cmd.redo_step": "Przywróć krok, który został cofnięty",
+ "api.cmd.check_ids": "Sprawdź model względem IDS",
+ "api.cmd.open_sample": "Otwórz projekt przykładowy",
+ "api.cmd.list_versions": "Wyświetl zachowane wersje projektu",
+ "api.cmd.compare_versions": "Porównaj dwie zachowane wersje",
+ "api.cmd.restore_version": "Poproś o przywrócenie zachowanej wersji"
 }

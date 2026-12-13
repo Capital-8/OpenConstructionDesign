@@ -54,5 +54,7 @@
  "data_export.info.scale": "Kaardi mõõtkava",
  "data_export.info.crs_code": "KRS-i kood",
  "data_export.info.crs_name": "KRS-i nimi",
- "data_export.info.crs_vertical": "Vertikaaldaatum"
+ "data_export.info.crs_vertical": "Vertikaaldaatum",
+ "data_export.web.saved": "Allalaaditud: {file}",
+ "data_export.web.desktop": "Brauseris pole veel saadaval: kasuta töölauaprogrammi"
 }

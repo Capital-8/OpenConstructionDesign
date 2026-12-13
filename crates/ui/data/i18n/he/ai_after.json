@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "הרכיב עומד במרחק מהקיר שלו",
+ "ai.check.room_no_door": "לחדר {room} אין דלת",
+ "ai.check.sheet_no_dims": "הגיליון {sheet} מציג תוכנית ללא מידות",
+ "ai.check.wall_free_end": "קצוות קירות שאינם מחוברים לקיר אחר: {n}",
+ "ai.items.group.tip": {
+  "one": "לכלול או להשמיט את הפריט # של קבוצה זו בהחלה",
+  "other": "לכלול או להשמיט את כל # הפריטים של קבוצה זו בהחלה"
+ },
+ "ai_after.clean": "נבדק אחרי ההחלה: אין מה לבדוק",
+ "ai_after.failed": "הבדיקה שאחרי ההחלה לא הצליחה לרוץ. פתח את הלשונית בדיקות כדי להריץ אותה שוב.",
+ "ai_after.found": {
+  "one": "נבדק אחרי ההחלה: # פריט לבדיקה",
+  "other": "נבדק אחרי ההחלה: # פריטים לבדיקה"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "התנגשויות",
+ "ai_after.group.hosted": "לא על המארח שלהם",
+ "ai_after.group.room_door": "חדרים ללא דלת",
+ "ai_after.group.sheet_dims": "גיליונות ללא מידות",
+ "ai_after.group.wall_end": "קירות לא מחוברים",
+ "ai_after.more": "עוד {n} בלשונית בדיקות",
+ "ai_after.tip": "נבדק לפי מה שההחלה כתבה: התנגשויות, קצוות קירות, דלתות חדרים, אלמנטים מארחים ומידות בגיליונות. לחץ על ממצא כדי לעבור אליו.",
+ "ai_meter.cache": "מטמון {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "נותר עד התקרה של הפרויקט: {left} מתוך {cap}",
+ "ai_meter.over": "צעד אחד עלול לעלות עד {step}, והתקרה של הפרויקט משאירה {left}",
+ "ai_meter.step": "#{n} {model}: כניסה {in} · יציאה {out} · מטמון {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "כניסה {in} · יציאה {out}"
+}

@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Tee sellest tekstist perekond",
+ "ai.quick.done": "Perekond {name} on mustandina valmis. Vajuta Rakenda, et see laadida.",
+ "ai.quick.fallback": "Kiire viis ei õnnestunud: {why}. Jätkan tavalise teega.",
+ "ai.quick.model": "Kiirperekondade mudel",
+ "ai.quick.note_current": "Kiirperekondade valitud mudel pole selles projektis saadaval; kasutatakse vestluse mudelit.",
+ "ai.quick.same": "Sama mis vestlus",
+ "ai.quick.tip": "Kiire perekond: üks lühike päring mudelile pika vestluse asemel",
+ "ai.quick.why.cancelled": "see peatati",
+ "ai.quick.why.cut": "vastus oli liiga pikk ja katkes",
+ "ai.quick.why.invalid": "perekonnal oli ka pärast ühte parandust vigu",
+ "ai.quick.why.no_answer": "mudel ei vastanud",
+ "ai.quick.why.not_here": "brauseris pole see saadaval",
+ "api.cmd.family_quick": "Tee perekond ühe mudelipäringuga lühikirjeldusest"
+}

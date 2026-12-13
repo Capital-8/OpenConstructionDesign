@@ -190,5 +190,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "סוג"
+ "props.type_head": "סוג",
+ "recover.killed": "התוכנית לא הסתיימה כרגיל ולא נשמרה הודעת קריסה: כנראה נסגרה מבחוץ.",
+ "wall_ext.label": "צד הקיר",
+ "wall_ext.exterior": "חיצוני",
+ "wall_ext.interior": "פנימי",
+ "wall_ext.auto": "אוטומטי",
+ "wall_ext.auto_is": "אוטומטי ({side})"
 }

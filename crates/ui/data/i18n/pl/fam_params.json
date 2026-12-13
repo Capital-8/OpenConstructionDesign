@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Treść",
+ "fam_params.condition": "Warunek",
+ "fam_params.copy": "Kopiuj tabelę",
+ "fam_params.dim": "Wymiar do parametru",
+ "fam_params.from": "Od płaszczyzny",
+ "fam_params.instance": "Parametr wystąpienia",
+ "fam_params.make": "Utwórz parametr",
+ "fam_params.name": "Parametr",
+ "fam_params.paste": "Zastosuj wklejoną tabelę",
+ "fam_params.paste_hint": "Wklej komórki z arkusza: pierwszy wiersz to nazwy parametrów, pierwsza kolumna to nazwy typów",
+ "fam_params.show_if": "Pokaż, jeśli",
+ "fam_params.tip_condition": "Treść jest widoczna, gdy warunek jest spełniony, np. Szerokość > 1200 mm; puste oznacza zawsze widoczna",
+ "fam_params.tip_instance": "Parametr wystąpienia: tylko to wystąpienie. Zacznij od =, aby wpisać wzór",
+ "fam_params.tip_name": "Nazwa nowego parametru długości; zaczyna się od zmierzonej odległości, więc nic się nie przesuwa",
+ "fam_params.tip_type": "Parametr typu: podąża za nim każde wystąpienie tego typu. Zacznij od =, aby wpisać wzór, np. = Szerokość / 2 - 50 mm",
+ "fam_params.title": "Parametry rodziny",
+ "fam_params.to": "Do płaszczyzny",
+ "fam_params.type": "Typ",
+ "fam_params.types": "Typy"
+}

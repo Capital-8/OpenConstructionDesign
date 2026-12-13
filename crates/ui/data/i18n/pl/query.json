@@ -38,5 +38,39 @@
  "query.pal.plan": "Rzut",
  "query.pal.level": "poziom",
  "query.pal.view": "widok",
- "query.pal.save_filter": "Zapisz zapytanie jako filtr projektu"
+ "query.pal.save_filter": "Zapisz zapytanie jako filtr projektu",
+ "query.pal.head": "Elementy, widoki, filtry",
+ "query.bulk.tip": "Enter: zastosuj do wszystkich zaznaczonych (jeden krok cofnięcia)",
+ "query.bulk.name": "Nazwa",
+ "query.bulk.number": "Numer",
+ "query.bulk.formula": "Formuła",
+ "query.bulk.hint": "Formuła dla wszystkich: width=width+100",
+ "query.n.wall": {
+  "one": "# ściana",
+  "other": "# ścian"
+ },
+ "query.n.door": {
+  "one": "# drzwi",
+  "other": "# drzwi"
+ },
+ "query.n.window": {
+  "one": "# okno",
+  "other": "# okien"
+ },
+ "query.n.opening": {
+  "one": "# otwór",
+  "other": "# otworów"
+ },
+ "query.n.curtain": {
+  "one": "# ściana osłonowa",
+  "other": "# ścian osłonowych"
+ },
+ "query.n.floor": {
+  "one": "# płyta",
+  "other": "# płyt"
+ },
+ "query.n.room": {
+  "one": "# pomieszczenie",
+  "other": "# pomieszczeń"
+ }
 }

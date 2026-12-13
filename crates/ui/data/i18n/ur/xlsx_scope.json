@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "کم از کم ایک زمرہ منتخب کریں۔",
  "xlsx_scope.no_level": "فعال سطح نہیں ملی۔",
  "xlsx_scope.export": "برآمد",
- "xlsx_scope.preview_scope": "برآمد شدہ دائرہ: {scope}۔ اس سے باہر کے عناصر کبھی نہیں بدلتے یا حذف ہوتے۔"
+ "xlsx_scope.preview_scope": "برآمد شدہ دائرہ: {scope}۔ اس سے باہر کے عناصر کبھی نہیں بدلتے یا حذف ہوتے۔",
+ "xlsx_scope.all": "تمام",
+ "xlsx_scope.none": "کوئی نہیں"
 }

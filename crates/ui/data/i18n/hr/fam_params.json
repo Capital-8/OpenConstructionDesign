@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Tijelo",
+ "fam_params.condition": "Uvjet",
+ "fam_params.copy": "Kopiraj tablicu",
+ "fam_params.dim": "Kota na parametar",
+ "fam_params.from": "Od ravnine",
+ "fam_params.instance": "Parametar instance",
+ "fam_params.make": "Napravi parametar",
+ "fam_params.name": "Parametar",
+ "fam_params.paste": "Primijeni zalijepljenu tablicu",
+ "fam_params.paste_hint": "Zalijepite ćelije iz tablične datoteke: prvi redak nazivi parametara, prvi stupac nazivi tipova",
+ "fam_params.show_if": "Prikaži ako",
+ "fam_params.tip_condition": "Tijelo se prikazuje dok vrijedi uvjet, npr. Širina > 1200 mm; prazno ga uvijek prikazuje",
+ "fam_params.tip_instance": "Parametar instance: samo ova instanca. Počnite sa = za formulu",
+ "fam_params.tip_name": "Naziv novog parametra duljine; počinje na izmjerenoj udaljenosti, pa se ništa ne pomiče",
+ "fam_params.tip_type": "Parametar tipa: svaka instanca ovog tipa slijedi ga. Počnite sa = za formulu, npr. = Širina / 2 - 50 mm",
+ "fam_params.title": "Parametri obitelji",
+ "fam_params.to": "Do ravnine",
+ "fam_params.type": "Tip",
+ "fam_params.types": "Tipovi"
+}

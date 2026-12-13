@@ -29,5 +29,6 @@
  "sheets.err.position": "Positsioon lehel peab olema lõplik arv",
  "sheets.err.crop": "Lõikeala peab olema tühi mitte olev kast",
  "sheets.err.single_view": "Vaateaknas peab olema täpselt üks vaade",
- "cmd.view.plan_sheets": "Kõigi korruste plaanilehed"
+ "cmd.view.plan_sheets": "Kõigi korruste plaanilehed",
+ "sheets.new.empty_hint": "Uus leht on tühi: vaated paigutad ise. Või koosta kõik lehed korraga koos plaanide, lõigete ja vaadetega."
 }

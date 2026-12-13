@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "มวล กก.",
  "steel.col.mark": "เครื่องหมาย",
  "steel.col.thickness_mm": "ความหนา มม.",
- "steel.col.area_m2": "พื้นที่ ตร.ม."
+ "steel.col.area_m2": "พื้นที่ ตร.ม.",
+ "steel.type.post_cap": "หัวเสา",
+ "steel.type.beam_bracket": "ค้ำคาน",
+ "steel.type.half_lap": "บากครึ่งไม้",
+ "steel.type.mortise_tenon": "เดือยเข้าลิ่ม",
+ "steel.type.dowel_seat": "ที่รองสลัก",
+ "steel.role.screw": "สกรู",
+ "steel.role.dowel": "สลัก",
+ "steel.role.corbel": "ขาค้ำ"
 }

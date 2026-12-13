@@ -149,5 +149,6 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Lattia muutettu",
  "hist.roof_edit": "Katto muutettu",
- "hist.reach": "Avustajan tila muutettu"
+ "hist.reach": "Avustajan tila muutettu",
+ "quick.hud.all": "Kaikki valinnan komennot"
 }

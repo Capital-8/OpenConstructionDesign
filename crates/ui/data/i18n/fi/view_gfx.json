@@ -187,5 +187,6 @@
  "view_props.template_none": "Ei mitään",
  "view_props.template_tip": "Malli ohjaa joitakin ominaisuuksia: ne näkyvät muodossa ”(malli)” ja niitä muutetaan mallissa",
  "view_props.by_template": "{value} (malli)",
- "view_props.refused": "Näkymän ominaisuuksia ei muutettu: {why}"
+ "view_props.refused": "Näkymän ominaisuuksia ei muutettu: {why}",
+ "view_gfx.cat.group": "Ryhmät"
 }

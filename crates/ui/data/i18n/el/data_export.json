@@ -54,5 +54,7 @@
  "data_export.info.scale": "Κλίμακα χάρτη",
  "data_export.info.crs_code": "Κωδικός CRS",
  "data_export.info.crs_name": "Όνομα CRS",
- "data_export.info.crs_vertical": "Κατακόρυφο datum"
+ "data_export.info.crs_vertical": "Κατακόρυφο datum",
+ "data_export.web.saved": "Λήφθηκε: {file}",
+ "data_export.web.desktop": "Δεν είναι διαθέσιμο ακόμη στο πρόγραμμα περιήγησης: χρησιμοποιήστε το επιτραπέζιο πρόγραμμα"
 }

@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Typ"
+ "props.type_head": "Typ",
+ "recover.killed": "Program nie zakończył się normalnie i nie zapisał raportu awarii: prawdopodobnie został zakończony z zewnątrz.",
+ "wall_ext.label": "Strona ściany",
+ "wall_ext.exterior": "Zewnętrzna",
+ "wall_ext.interior": "Wewnętrzna",
+ "wall_ext.auto": "Automatycznie",
+ "wall_ext.auto_is": "Automatycznie ({side})"
 }

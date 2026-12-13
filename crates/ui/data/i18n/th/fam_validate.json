@@ -22,5 +22,15 @@
  "fam.val.budget": "นิยามเกินงบขนาดที่กำหนด",
  "fam.val.budget.hint": "แบ่งเป็นแฟมิลีที่เล็กลงหรือลดจำนวน",
  "fam.val.eval_timeout": "การตรวจสอบใช้เวลานานเกินไป",
- "fam.val.eval_timeout.hint": "ทำให้นิยามง่ายขึ้น"
+ "fam.val.eval_timeout.hint": "ทำให้นิยามง่ายขึ้น",
+ "fam.val.missing_meta": "ตระกูลขาดข้อมูลมาตรฐาน",
+ "fam.val.missing_meta.hint": "เพิ่ม version, uid, kind, Description, Manufacturer, CostUnit และรหัสการจัดประเภท",
+ "fam.val.no_symbol": "ตระกูลไม่มีสัญลักษณ์ผัง",
+ "fam.val.no_symbol.hint": "เพิ่มสัญลักษณ์: ผังจะแสดงสัญลักษณ์ ไม่ใช่ตัวตัดของรูปทรง",
+ "fam.val.mep_no_connector": "ตระกูลวิศวกรรมไม่มีจุดเชื่อมต่อ",
+ "fam.val.mep_no_connector.hint": "เพิ่มจุดเชื่อมต่อเพื่อให้ตระกูลเข้าร่วมเครือข่ายท่อ ท่อลม หรือสายเคเบิลได้",
+ "fam.val.literal_material": "ตัวชิ้นส่วนมีวัสดุคงที่",
+ "fam.val.literal_material.hint": "ให้ชิ้นส่วนมีพารามิเตอร์วัสดุ เพื่อให้เปลี่ยนผิวได้",
+ "fam.val.small_body_coarse": "ชิ้นส่วนขนาดเล็กแสดงที่ระดับหยาบ",
+ "fam.val.small_body_coarse.hint": "แสดงชิ้นส่วนขนาดเล็กเฉพาะระดับรายละเอียดที่ละเอียดกว่า"
 }

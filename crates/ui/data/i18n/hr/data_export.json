@@ -54,5 +54,7 @@
  "data_export.info.scale": "Mjerilo karte",
  "data_export.info.crs_code": "Šifra KRS-a",
  "data_export.info.crs_name": "Naziv KRS-a",
- "data_export.info.crs_vertical": "Visinski datum"
+ "data_export.info.crs_vertical": "Visinski datum",
+ "data_export.web.saved": "Preuzeto: {file}",
+ "data_export.web.desktop": "Još nije dostupno u pregledniku: koristite programsku verziju za računalo"
 }

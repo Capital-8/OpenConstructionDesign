@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "차고 매스",
  "help_sample.landscaping": "조경",
  "help_sample.fire_rating": "내화 성능",
- "help_sample.other": "기타"
+ "help_sample.other": "기타",
+ "help_sample.sheet_elevations": "입면도",
+ "help_sample.sheet_section": "단면",
+ "help_sample.sheet_schedules": "일람표",
+ "help_sample.elev_north": "북측 입면도",
+ "help_sample.elev_south": "남측 입면도",
+ "help_sample.elev_east": "동측 입면도",
+ "help_sample.elev_west": "서측 입면도",
+ "help_sample.issue_1": "출입구 옆 렌더 균열",
+ "help_sample.issue_1_text": "출입구 문 옆 렌더의 미세 균열입니다. 도장 전에 인방을 확인하고 균열을 메우세요.",
+ "help_sample.issue_2": "주방 창 문지방 높이",
+ "help_sample.issue_2_text": "문지방이 0.9 m에 있어 계획된 작업대와 높이가 같습니다. 문지방을 1.05 m로 올리거나 작업대를 옮기세요.",
+ "help_sample.issue_3": "테라스 기둥 기초",
+ "help_sample.issue_3_text": "테라스 기둥에 아직 기초가 모델링되어 있지 않습니다. 구조 기술사와 함께 치수를 정하세요."
 }

@@ -187,5 +187,6 @@
  "view_props.template_none": "Κανένα",
  "view_props.template_tip": "Ένα πρότυπο ελέγχει ορισμένες ιδιότητες: εμφανίζονται ως “(πρότυπο)” και αλλάζουν στο πρότυπο",
  "view_props.by_template": "{value} (πρότυπο)",
- "view_props.refused": "Οι ιδιότητες της προβολής δεν άλλαξαν: {why}"
+ "view_props.refused": "Οι ιδιότητες της προβολής δεν άλλαξαν: {why}",
+ "view_gfx.cat.group": "Ομάδες"
 }

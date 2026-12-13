@@ -53,5 +53,6 @@
  "tut.docs.title": "Kote i pogledi",
  "tut.docs.1": "Postavite kotu: odaberite dvije točke ili zid.",
  "tut.docs.2": "Izradite presjek: nacrtajte liniju presjeka kroz zgradu.",
- "tut.docs.3": "Postavite oznaku: kliknite vrata, prozor ili prostoriju."
+ "tut.docs.3": "Postavite oznaku: kliknite vrata, prozor ili prostoriju.",
+ "help.sample.no_sheet": "Projekt nema list za ispis"
 }

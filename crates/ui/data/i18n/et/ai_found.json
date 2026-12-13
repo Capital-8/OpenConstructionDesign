@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Vaate atribuutide muutmine",
  "ai.tool.create_section": "Lõike loomine",
- "ai.tool.set_3d_view": "3D-vaate kohandamine"
+ "ai.tool.set_3d_view": "3D-vaate kohandamine",
+ "ai.tool.open_sample": "Näidisprojekti avamine"
 }

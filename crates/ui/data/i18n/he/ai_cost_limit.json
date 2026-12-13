@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "הגבלה",
+ "ai.cost_limit.change_tip": "שנה את תקציב הכסף של עוזר ה-AI בפרויקט זה. 0 מכבה אותו.",
+ "ai.cost_limit.field": "הגבלה לכל פרויקט",
+ "ai.cost_limit.field_hint": "0 פירושו ללא הגבלה.",
+ "ai.cost_limit.field_tip": "הסכום המרבי שעוזר ה-AI רשאי להוציא בפרויקט זה, במטבע של החיבור שלך.",
+ "ai.cost_limit.meter": "הוצאות עוזר ה-AI בפרויקט זה: {spent} מתוך {cap}",
+ "ai.cost_limit.meter_off": "הוצאות עוזר ה-AI בפרויקט זה: {spent}, ללא הגבלה",
+ "ai.cost_limit.meter_tip": "מה שעלה לעוזר ה-AI בפרויקט זה לפי מחירי החיבור שלך, מול ההגבלה לכל פרויקט. פנייה שתעבור את ההגבלה אינה נשלחת.",
+ "ai.cost_limit.open": "פתח הגבלות",
+ "ai.cost_limit.open_tip": "פתח את הגדרות ה-AI כדי לבחור הגבלה אחרת או לכבות.",
+ "ai.cost_limit.raise": "העלה ל-{to} והמשך",
+ "ai.cost_limit.raise_busy": "המתן לסיום הבקשה הרצה תחילה.",
+ "ai.cost_limit.raise_tip": "קבע את ההגבלה של הפרויקט ל-{to} ושלח את ההודעה שלך עכשיו.",
+ "ai.cost_limit.set": "קבע",
+ "ai.cost_limit.set_empty": "הקלד קודם מספר. 0 פירושו ללא הגבלה.",
+ "ai.cost_limit.set_tip": "שמור הגבלה זו לפרויקט.",
+ "ai.cost_limit.settings_hint": "פרויקט מתחיל עם הגבלה של {n}; 0 מכבה. פנייה שתעבור את ההגבלה אינה נשלחת.",
+ "ai.cost_limit.stop": "הפרויקט הוציא {spent} מתוך ההגבלה {cap}. שום דבר לא נשלח לספק.",
+ "ai.cost_limit.stop_est": "הפרויקט הוציא {spent} מתוך ההגבלה {cap}, ופנייה כמו שלך עולה בערך {est}. שום דבר לא נשלח לספק.",
+ "ai.cost_limit.stop_title": "לא נשלח: הגיעה ההגבלה של ה-AI של הפרויקט"
+}

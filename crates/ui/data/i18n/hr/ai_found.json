@@ -45,5 +45,6 @@
  },
  "ai.tool.set_view_props": "Promjena svojstava pogleda",
  "ai.tool.create_section": "Izrada presjeka",
- "ai.tool.set_3d_view": "Podešavanje 3D pogleda"
+ "ai.tool.set_3d_view": "Podešavanje 3D pogleda",
+ "ai.tool.open_sample": "Otvaram primjer projekta"
 }

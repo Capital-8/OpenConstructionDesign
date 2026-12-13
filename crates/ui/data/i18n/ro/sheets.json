@@ -29,5 +29,6 @@
  "sheets.err.position": "Poziția pe planșă trebuie să fie un număr finit",
  "sheets.err.crop": "Decuparea trebuie să fie o casetă nevidă",
  "sheets.err.single_view": "Fereastra trebuie să afișeze exact o vedere",
- "cmd.view.plan_sheets": "Planșe de plan pentru toate nivelurile"
+ "cmd.view.plan_sheets": "Planșe de plan pentru toate nivelurile",
+ "sheets.new.empty_hint": "Planșa nouă este goală: plasați vederile singur. Sau creați toate planșele deodată, cu planuri, secțiuni și vederi."
 }

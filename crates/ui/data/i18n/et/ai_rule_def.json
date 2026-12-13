@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Reegel {1}: korruspinna suhe {3}, lubatud kuni {4}",
  "ai.check.rule.zoning_height": "Reegel {1}: hoone on maapinnast {3} m kõrge, lubatud kuni {4} m",
  "ai.check.rule.zoning_setback": "Reegel {1}: {3} m krundi piirist, nõutav vähemalt {4} m",
- "ai.check.din276_bad": "Parameeter {0}: \"{1}\" ei ole DIN 276 kulurühm (kolm numbrit, 100 kuni 899) {2} elemendil"
+ "ai.check.din276_bad": "Parameeter {0}: \"{1}\" ei ole DIN 276 kulurühm (kolm numbrit, 100 kuni 899) {2} elemendil",
+ "ai.check.off_level_above": "{0} kõrgusel {1} m on korruse {2} ({3} m) ülemisest servast kõrgemal või samal tasemel",
+ "ai.check.off_level_below": "{0} asub {1} m korruse {2} allpool",
+ "ai.check.shaft_cuts_nothing": "Šahti alates {0} ei lõika ükski põrand, lagi ega katus",
+ "ai.check.stair_outside_shaft": "Trepp ulatub {0} m kaugusele väljaspool {1}"
 }

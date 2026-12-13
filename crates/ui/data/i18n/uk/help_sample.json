@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Форма гаража",
  "help_sample.landscaping": "Благоустрій",
  "help_sample.fire_rating": "Вогнестійкість",
- "help_sample.other": "Інше"
+ "help_sample.other": "Інше",
+ "help_sample.sheet_elevations": "Фасади",
+ "help_sample.sheet_section": "Розріз",
+ "help_sample.sheet_schedules": "Відомості",
+ "help_sample.elev_north": "Північний фасад",
+ "help_sample.elev_south": "Південний фасад",
+ "help_sample.elev_east": "Східний фасад",
+ "help_sample.elev_west": "Західний фасад",
+ "help_sample.issue_1": "Тріщина штукатурки біля входу",
+ "help_sample.issue_1_text": "Волосяна тріщина в штукатурці поруч із вхідними дверима. Перевірте перемичку і загерметизуйте тріщину перед фарбуванням.",
+ "help_sample.issue_2": "Висота підвіконня кухонного вікна",
+ "help_sample.issue_2_text": "Підвіконня на висоті 0,9 м, як і запланована робоча поверхня. Підніміть підвіконня до 1,05 м або перемістіть робочу поверхню.",
+ "help_sample.issue_3": "Фундаменти колон тераси",
+ "help_sample.issue_3_text": "У моделі колони тераси ще не мають фундаментів. Розрахуйте їх разом із конструктором."
 }

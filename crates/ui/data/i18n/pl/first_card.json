@@ -5,5 +5,12 @@
  "first_card.card.step3": "Edytuj w arkuszu XLSX, sprawdź podgląd, Zastosuj",
  "first_card.card.spreadsheet": "Edytuj w arkuszu XLSX",
  "first_card.card.skip": "Pomiń",
- "first_card.card.done": "Gotowe: model i skoroszyt są zgodne"
+ "first_card.card.done": "Gotowe: model i skoroszyt są zgodne",
+ "first_card.card.pdf": "Arkusz jako PDF",
+ "first_card.card.pdf_hint": "Zapisz arkusz 1, rzut parteru, jako plik PDF",
+ "first_card.card.estimate": "Kosztorys jako XLSX",
+ "first_card.card.estimate_hint": "Zapisz kosztorys każdej warstwy z ilościami według kondygnacji jako skoroszyt XLSX",
+ "first_card.card.estimate_file": "Kosztorys",
+ "first_card.card.saved": "Zapisano {file}",
+ "first_card.card.failed": "Nie udało się zapisać: {e}"
 }

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Маса, кг",
  "steel.col.mark": "Марка",
  "steel.col.thickness_mm": "Товщина, мм",
- "steel.col.area_m2": "Площа, м²"
+ "steel.col.area_m2": "Площа, м²",
+ "steel.type.post_cap": "Кришка стійки",
+ "steel.type.beam_bracket": "Кронштейн балки",
+ "steel.type.half_lap": "Напівпотрапляння",
+ "steel.type.mortise_tenon": "Шип і паз",
+ "steel.type.dowel_seat": "Гніздо для шпонки",
+ "steel.role.screw": "Гвинт",
+ "steel.role.dowel": "Шпонка",
+ "steel.role.corbel": "Консоль"
 }

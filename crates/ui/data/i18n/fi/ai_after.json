@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Komponentti on irti seinästään",
+ "ai.check.room_no_door": "Huoneessa {room} ei ole ovea",
+ "ai.check.sheet_no_dims": "Arkki {sheet} näyttää pohjapiirroksen ilman mittoja",
+ "ai.check.wall_free_end": "Seinän päät, joita ei ole liitetty muihin seiniin: {n}",
+ "ai.items.group.tip": {
+  "one": "Sisällytä tai jätä pois tämän ryhmän # kohta Käytä-toiminnossa",
+  "other": "Sisällytä tai jätä pois kaikki tämän ryhmän # kohtaa Käytä-toiminnossa"
+ },
+ "ai_after.clean": "Tarkistus Käytä-toiminnon jälkeen: ei tarkistettavaa",
+ "ai_after.failed": "Käytä-toiminnon jälkeistä tarkistusta ei voitu suorittaa. Avaa Tarkistukset-välilehti ja suorita se uudelleen.",
+ "ai_after.found": {
+  "one": "Tarkistus Käytä-toiminnon jälkeen: # tarkistettava kohta",
+  "other": "Tarkistus Käytä-toiminnon jälkeen: # tarkistettavaa kohtaa"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Törmäykset",
+ "ai_after.group.hosted": "Irti isännästään",
+ "ai_after.group.room_door": "Huoneet ilman ovea",
+ "ai_after.group.sheet_dims": "Arkit ilman mittoja",
+ "ai_after.group.wall_end": "Yhdistämättömät seinät",
+ "ai_after.more": "{n} lisää Tarkistukset-välilehdellä",
+ "ai_after.tip": "Tarkistettu Käytä-toiminnon kirjoittamista muutoksista: törmäykset, seinien päät, huoneiden ovet, isäntäelementit ja arkkien mitoitus. Napsauta löydöstä siirtyäksesi siihen.",
+ "ai_meter.cache": "välimuisti {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "projektin rajasta jäljellä: {left} / {cap}",
+ "ai_meter.over": "yksi vaihe voi maksaa enintään {step}, projektin raja jättää {left}",
+ "ai_meter.step": "#{n} {model}: sisään {in} · ulos {out} · välimuisti {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "sisään {in} · ulos {out}"
+}

@@ -54,5 +54,7 @@
  "data_export.info.scale": "มาตราส่วนแผนที่",
  "data_export.info.crs_code": "รหัส CRS",
  "data_export.info.crs_name": "ชื่อ CRS",
- "data_export.info.crs_vertical": "datum แนวดิ่ง"
+ "data_export.info.crs_vertical": "datum แนวดิ่ง",
+ "data_export.web.saved": "ดาวน์โหลดแล้ว: {file}",
+ "data_export.web.desktop": "ยังไม่รองรับในเบราว์เซอร์: ใช้โปรแกรมเดสก์ท็อป"
 }

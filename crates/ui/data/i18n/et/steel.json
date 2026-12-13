@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Mass, kg",
  "steel.col.mark": "Märgis",
  "steel.col.thickness_mm": "Paksus, mm",
- "steel.col.area_m2": "Pindala, m²"
+ "steel.col.area_m2": "Pindala, m²",
+ "steel.type.post_cap": "Postikork",
+ "steel.type.beam_bracket": "Talakronstein",
+ "steel.type.half_lap": "Poolpuu",
+ "steel.type.mortise_tenon": "Tapp ja pesa",
+ "steel.type.dowel_seat": "Tüüblipesa",
+ "steel.role.screw": "Kruvi",
+ "steel.role.dowel": "Tüübel",
+ "steel.role.corbel": "Konsool"
 }

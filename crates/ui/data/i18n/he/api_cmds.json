@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "מיזוג העותק של עמית",
  "api.cmd.source_reimport": "ייבוא מחדש של מקור IFC מהקובץ שלו",
  "api.cmd.set_3d_view": "התאם את הזום של המבט התלת-ממדי או הפעל וכבה את תיבת החתך שלו",
- "api.cmd.set_3d_view": "התאם את הזום של המבט התלת-ממדי או הפעל וכבה את תיבת החתך שלו",
  "api.cmd.list_groups": "רשימת קבוצות רכיבים עם המופעים והחברים שלהן",
- "api.cmd.list_boundary_links": "רשימת קצוות קו המתאר והקירות שהם עוקבים אחריהם"
+ "api.cmd.list_boundary_links": "רשימת קצוות קו המתאר והקירות שהם עוקבים אחריהם",
+ "api.cmd.render_sheet": "תמונה לא מוצגת של גיליון שרטוט",
+ "api.cmd.check_layout": "רווח דלת, נגישות ורוחב חדר",
+ "api.cmd.history_recent": "הצג את הצעדים החדשים ביומן הביטולים",
+ "api.cmd.undo_step": "בטל את הצעד החדש ביותר ביומן הביטולים",
+ "api.cmd.redo_step": "החזר את הצעד שבוטל",
+ "api.cmd.check_ids": "בדוק את המודל מול IDS",
+ "api.cmd.open_sample": "פתח את פרויקט הדוגמה",
+ "api.cmd.list_versions": "הצג את הגרסאות השמורות של הפרויקט",
+ "api.cmd.compare_versions": "השווה בין שתי גרסאות שמורות",
+ "api.cmd.restore_version": "בקש לשחזר גרסה שמורה"
 }

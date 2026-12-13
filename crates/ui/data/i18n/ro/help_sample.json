@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Volumul garajului",
  "help_sample.landscaping": "Amenajare peisagistică",
  "help_sample.fire_rating": "Rezistență la foc",
- "help_sample.other": "Altele"
+ "help_sample.other": "Altele",
+ "help_sample.sheet_elevations": "Fațade",
+ "help_sample.sheet_section": "Secțiune",
+ "help_sample.sheet_schedules": "Tabele",
+ "help_sample.elev_north": "Fațada de nord",
+ "help_sample.elev_south": "Fațada de sud",
+ "help_sample.elev_east": "Fațada de est",
+ "help_sample.elev_west": "Fațada de vest",
+ "help_sample.issue_1": "Fisură în tencuială lângă intrare",
+ "help_sample.issue_1_text": "Fisură fină în tencuiala de lângă ușa de intrare. Verificați buiandrugul și etanșați fisura înainte de zugrăvire.",
+ "help_sample.issue_2": "Înălțimea glafului ferestrei din bucătărie",
+ "help_sample.issue_2_text": "Glaful este la 0,9 m, aceeași înălțime cu blatul planificat. Ridicați glaful la 1,05 m sau mutați blatul.",
+ "help_sample.issue_3": "Fundațiile stâlpilor terasei",
+ "help_sample.issue_3_text": "Stâlpii terasei nu au încă fundații în model. Dimensionați-le împreună cu inginerul de structură."
 }

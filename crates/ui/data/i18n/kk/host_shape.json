@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "қабырға жоғарғылары ажыратылды",
  "host_shape.status.straight_wall": "түзу қабырға қажет",
  "host_shape.status.roof_extruded": "экструзия арқылы шатыр жасалды",
- "warn.kind.cut": "Кесу немесе бекіту құрылмады"
+ "warn.kind.cut": "Кесу немесе бекіту құрылмады",
+ "host_shape.status.dormer_needs_roof": "Мансардалық терезеге осы деңгейде шатыр керек: алдымен шатырды салыңыз"
 }

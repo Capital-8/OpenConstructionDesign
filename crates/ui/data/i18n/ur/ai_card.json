@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI اسسٹنٹ سمیٹیں",
+ "ai.card.error": "کچھ ناکام ہو گیا: دیکھنے کے لیے AI اسسٹنٹ کھولیں",
+ "ai.card.expand": "AI اسسٹنٹ کھولیں",
+ "ai.card.jump": "تازہ ترین پر جائیں",
+ "ai.card.jump_new": {
+  "one": "# نیا",
+  "other": "# نئے"
+ },
+ "ai.card.leave": "یہ چلتا ہوا جواب روک دیتا ہے اور انتظار کرتا ہوا ڈرافٹ ہٹا دیتا ہے۔ گفتگو خود محفوظ رہتی ہے۔",
+ "ai.card.leave_no": "یہیں رہیں",
+ "ai.card.leave_yes": "جاری رکھیں",
+ "ai.card.left": "بائیں منتقل کریں",
+ "ai.card.menu": "کارڈ کی پوزیشن",
+ "ai.card.new": "نئی گفتگو",
+ "ai.card.pill": "مرحلہ {k} از {n} · {name}",
+ "ai.card.pill_wait": "ماڈل کا انتظار ہے",
+ "ai.card.pin": "ساتھ میں پن کریں",
+ "ai.card.previous": "پچھلی گفتگو",
+ "ai.card.reset": "پوزیشن اور سائز ری سیٹ کریں",
+ "ai.card.right": "دائیں منتقل کریں",
+ "ai.card.tag": "اس عنصر کو نظر میں لائیں",
+ "ai.card.tag_many": "چھپے ہوئے عناصر: {n}۔ فہرست کھولیں",
+ "ai.card.tag_row": "عنصر {n}",
+ "ai.card.unpin": "ان پن کریں اور ڈرائنگ کے اوپر تیریں",
+ "ai.card.unread": {
+  "one": "# نیا پیغام",
+  "other": "# نئے پیغامات"
+ }
+}

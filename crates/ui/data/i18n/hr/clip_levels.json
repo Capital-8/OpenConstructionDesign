@@ -1,0 +1,13 @@
+{
+ "clip.why.axis": "Analitička os slijedi svoj element: kopirajte element",
+ "clip.why.height": "Visina terena nije poznata: kopirajte ga ponovno",
+ "clip.why.host": "Živi u svom domaćinu: kopirajte domaćina zajedno s njim",
+ "clip.why.no_level": "Mreže i referentne ravnine nemaju etažu: one već prolaze kroz svaki kat",
+ "clip.why.nothing": "Ništa nije zalijepljeno",
+ "clip.why.opening": "Za njega na toj etaži nema zida, ploče ni stropa: kopirajte njegova domaćina zajedno s njim",
+ "clip.why.rebar": "Armatura živi u svom domaćinu: kopirajte domaćina s njom ili premjestite armaturu pomoću Drugi domaćin…",
+ "clip.why.refs": "Kota treba elemente koje mjeri: kopirajte ih zajedno s njom",
+ "clip.why.rooms": "Zona je popis soba: kopirajte njezine sobe zajedno s njom",
+ "clip.why.same_level": "Elementi su već na ovoj etaži: odaberite drugu",
+ "clip.why.view": "Oznaka presjeka ili lista ostaje u svom pogledu"
+}

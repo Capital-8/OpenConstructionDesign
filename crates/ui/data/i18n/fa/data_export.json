@@ -54,5 +54,7 @@
  "data_export.info.scale": "مقیاس نقشه",
  "data_export.info.crs_code": "کد CRS",
  "data_export.info.crs_name": "نام CRS",
- "data_export.info.crs_vertical": "داتوم قائم"
+ "data_export.info.crs_vertical": "داتوم قائم",
+ "data_export.web.saved": "بارگیری شد: {file}",
+ "data_export.web.desktop": "هنوز در مرورگر در دسترس نیست: از برنامه‌ی دسکتاپ استفاده کنید"
 }

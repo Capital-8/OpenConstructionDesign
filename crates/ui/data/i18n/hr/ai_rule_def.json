@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Pravilo {1}: koeficijent iskoristivosti {3}, dopušteno je najviše {4}",
  "ai.check.rule.zoning_height": "Pravilo {1}: zgrada je visoka {3} m iznad terena, dopušteno je najviše {4} m",
  "ai.check.rule.zoning_setback": "Pravilo {1}: {3} m od granice parcele, potrebno je najmanje {4} m",
- "ai.check.din276_bad": "Parametar {0}: \"{1}\" nije kostenska skupina DIN 276 (tri znamenke, od 100 do 899) na {2} elemenata"
+ "ai.check.din276_bad": "Parametar {0}: \"{1}\" nije kostenska skupina DIN 276 (tri znamenke, od 100 do 899) na {2} elemenata",
+ "ai.check.off_level_above": "{0} na {1} m je na vrhu ili iznad vrha svoje etaže {2} ({3} m)",
+ "ai.check.off_level_below": "{0} je {1} m ispod svoje etaže {2}",
+ "ai.check.shaft_cuts_nothing": "Okno od {0} ne siječe nijednu ploču, strop ni krov",
+ "ai.check.stair_outside_shaft": "Stubište se proteže {0} m izvan {1}"
 }

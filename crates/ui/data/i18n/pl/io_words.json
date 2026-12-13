@@ -4,5 +4,11 @@
  "io.w.door": "Drzwi",
  "io.w.window": "Okno",
  "io.w.room": "Pomieszczenie",
- "io.w.xl_read_only": "Tylko do odczytu: przeliczane z modelu przy eksporcie; zmiany tutaj nie są stosowane."
+ "io.w.xl_read_only": "Tylko do odczytu: przeliczane z modelu przy eksporcie; zmiany tutaj nie są stosowane.",
+ "io.w.est_no_rate": "brak stawki",
+ "io.w.est_complete": "kompletne: każda warstwa ma stawkę",
+ "io.w.est_incomplete": "NIEKOMPLETNE: suma pomija {n} materiał(ów) bez użytecznej stawki: {list}. Wyceniono {pct} % objętości.",
+ "io.w.est_status": "Stan kosztorysu",
+ "io.w.est_priced_pct": "Wyceniona objętość, %",
+ "io.w.est_part_unpriced": "{n} z {of} warstw bez stawki"
 }

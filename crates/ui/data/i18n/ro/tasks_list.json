@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Se construiește ciorna",
+ "job.title.ai": "AI lucrează",
+ "sb.tasks.desc": "Arată fiecare sarcină în curs. Fiecare poate fi anulată de aici.",
+ "sb.tasks.more": {
+  "one": "# sarcină în plus rulează",
+  "other": "# sarcini în plus rulează"
+ },
+ "sb.tasks.stop": "Anulează: {name}",
+ "sb.tasks.title": "Rulează acum"
+}

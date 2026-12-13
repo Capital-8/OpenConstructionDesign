@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "ویو کی خصوصیات بدلنا",
  "ai.tool.create_section": "سیکشن بنانا",
- "ai.tool.set_3d_view": "تھری ڈی ویو ایڈجسٹ کرنا"
+ "ai.tool.set_3d_view": "تھری ڈی ویو ایڈجسٹ کرنا",
+ "ai.tool.open_sample": "نمونہ پروجیکٹ کھولا جا رہا ہے"
 }

@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "حداقل یک دسته را علامت بزنید.",
  "xlsx_scope.no_level": "تراز فعال پیدا نشد.",
  "xlsx_scope.export": "خروجی",
- "xlsx_scope.preview_scope": "محدوده خروجی: {scope}. عناصر بیرون آن هرگز تغییر یا حذف نمی‌شوند."
+ "xlsx_scope.preview_scope": "محدوده خروجی: {scope}. عناصر بیرون آن هرگز تغییر یا حذف نمی‌شوند.",
+ "xlsx_scope.all": "همه",
+ "xlsx_scope.none": "هیچ"
 }

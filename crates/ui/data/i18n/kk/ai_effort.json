@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Ойлау тереңдігі",
+ "ai_effort.depth.auto": "Авто",
+ "ai_effort.depth.high": "Жоғары",
+ "ai_effort.depth.low": "Төмен",
+ "ai_effort.depth.medium": "Орташа",
+ "ai_effort.depth_tip": "Модель жауап беру алдында қаншалықты ойланатыны. Терең ойлау баяу және қымбат. Қызмет қолдамаса, параметр әсер етпейді."
+}

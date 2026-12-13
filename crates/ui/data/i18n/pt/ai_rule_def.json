@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Regra {1}: índice de construção {3}, é permitido no máximo {4}",
  "ai.check.rule.zoning_height": "Regra {1}: o edifício tem {3} m acima do terreno, são permitidos no máximo {4} m",
  "ai.check.rule.zoning_setback": "Regra {1}: {3} m do limite do lote, é necessário pelo menos {4} m",
- "ai.check.din276_bad": "Parâmetro {0}: \"{1}\" não é um grupo de custos DIN 276 (três dígitos, 100 a 899) em {2} elementos"
+ "ai.check.din276_bad": "Parâmetro {0}: \"{1}\" não é um grupo de custos DIN 276 (três dígitos, 100 a 899) em {2} elementos",
+ "ai.check.off_level_above": "{0} a {1} m está no topo ou acima do topo do seu nível {2} ({3} m)",
+ "ai.check.off_level_below": "{0} fica {1} m abaixo do seu nível {2}",
+ "ai.check.shaft_cuts_nothing": "O poço a partir de {0} não corta nenhuma laje, teto ou cobertura",
+ "ai.check.stair_outside_shaft": "A escada desenvolve-se {0} m fora de {1}"
 }

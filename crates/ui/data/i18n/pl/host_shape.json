@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "górne krawędzie ścian odłączone",
  "host_shape.status.straight_wall": "wymagana prosta ściana",
  "host_shape.status.roof_extruded": "utworzono dach przez wyciągnięcie",
- "warn.kind.cut": "Wycięcie lub połączenie nie zbudowane"
+ "warn.kind.cut": "Wycięcie lub połączenie nie zbudowane",
+ "host_shape.status.dormer_needs_roof": "lukarna wymaga dachu na tej kondygnacji: najpierw narysuj dach"
 }

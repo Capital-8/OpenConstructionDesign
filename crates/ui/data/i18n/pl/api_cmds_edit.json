@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Tworzenie, wstawianie, rozgrupowanie, zmiana lub usuwanie grup elementów",
  "api.cmd.edit_boundary_links": "Krawędzie obrysu stropu, dachu, sufitu lub szachtu mają podążać za ścianami lub zostać zwolnione",
  "api.cmd.tag_elements": "Oznaczanie elementów lub kolejne numerowanie oznaczeń drzwi, okien i pomieszczeń",
- "api.cmd.replace_text": "Znajdź i zamień tekst w modelu"
+ "api.cmd.replace_text": "Znajdź i zamień tekst w modelu",
+ "api.cmd.trim_lines": "Przytnij dwie linie do ich narożnika",
+ "api.cmd.extend_line": "Wydłuż linię do granicy",
+ "api.cmd.align_line": "Wyrównaj linię z inną linią",
+ "api.cmd.set_value_source": "Zapisz, skąd pochodzi wartość",
+ "api.cmd.distribute_openings": "Rozłóż drzwi lub okna wzdłuż ich ściany",
+ "api.cmd.author_scene": "Zbuduj opisaną scenę poziomów, pomieszczeń, otworów, podłóg, dachów i konstrukcji w jednym kroku",
+ "api.cmd.create_room": "Utwórz pomieszczenie z jego ścianami, podłogą, drzwiami i oknami w jednym kroku",
+ "api.cmd.annotate_plans": "Wymiaruj i oznaczaj rzuty pięter",
+ "api.cmd.make_family": "Utwórz rodzinę komponentu z obiektu docelowego; obiekt staje się jedną instancją",
+ "api.cmd.elem_describe": "Wypisz wszystkie parametry jednego elementu z rodzajem, jednostką i wartością",
+ "api.cmd.elem_set": "Ustaw jeden parametr jednego elementu",
+ "api.cmd.edit_type": "Edytuj typ: kopia, nazwa, warstwy, otulina, parametry lub rozmiary MEP",
+ "api.cmd.elem_set_type": "Nadaj jednemu elementowi inny typ lub kopię jego typu",
+ "api.cmd.mate_connectors": "Połącz dwa komponenty w ich łącznikach, przesuwając drugi",
+ "api.cmd.suggest_connections": "Typowane połączenia dla elementów z dowolnego materiału, z rodziną i powodem",
+ "api.cmd.check_connections": "Odstępy, krawędzie i kolizje połączeń z podpowiedziami napraw",
+ "api.cmd.add_revision_cloud": "Chmura rewizji"
 }

@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Ograničenje",
+ "ai.cost_limit.change_tip": "Promijenite novčano ograničenje AI asistenta u ovom projektu. Vrijednost 0 ga isključuje.",
+ "ai.cost_limit.field": "Ograničenje po projektu",
+ "ai.cost_limit.field_hint": "0 znači bez ograničenja.",
+ "ai.cost_limit.field_tip": "Najviše što AI asistent smije potrošiti u ovom projektu, u valuti vaše veze.",
+ "ai.cost_limit.meter": "Potrošnja AI asistenta u ovom projektu: {spent} od {cap}",
+ "ai.cost_limit.meter_off": "Potrošnja AI asistenta u ovom projektu: {spent}, bez ograničenja",
+ "ai.cost_limit.meter_tip": "Koliko je AI asistent koštao u ovom projektu po cijenama vaše veze, u odnosu na ograničenje po projektu. Zahtjev koji bi premašio ograničenje se ne šalje.",
+ "ai.cost_limit.open": "Otvori ograničenja",
+ "ai.cost_limit.open_tip": "Otvorite AI postavke da odaberete drugo ograničenje ili ga isključite.",
+ "ai.cost_limit.raise": "Povećaj na {to} i nastavi",
+ "ai.cost_limit.raise_busy": "Prvo pričekajte završetak tekućeg zahtjeva.",
+ "ai.cost_limit.raise_tip": "Postavi ograničenje projekta na {to} i odmah pošalji poruku.",
+ "ai.cost_limit.set": "Postavi",
+ "ai.cost_limit.set_empty": "Prvo upišite broj. 0 znači bez ograničenja.",
+ "ai.cost_limit.set_tip": "Spremi ovo ograničenje za projekt.",
+ "ai.cost_limit.settings_hint": "Projekt počinje s ograničenjem {n}; vrijednost 0 ga isključuje. Zahtjev koji bi premašio ograničenje se ne šalje.",
+ "ai.cost_limit.stop": "Ovaj projekt je potrošio {spent} od ograničenja {cap}. Ništa nije poslano pružatelju.",
+ "ai.cost_limit.stop_est": "Ovaj projekt je potrošio {spent} od ograničenja {cap}, a zahtjev poput vašeg košta oko {est}. Ništa nije poslano pružatelju.",
+ "ai.cost_limit.stop_title": "Nije poslano: dosegnuto je AI ograničenje projekta"
+}

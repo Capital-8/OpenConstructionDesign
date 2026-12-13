@@ -149,5 +149,6 @@
  "hist.mass_step": "매스: {what}",
  "hist.slab_edit": "바닥 변경됨",
  "hist.roof_edit": "지붕 변경됨",
- "hist.reach": "어시스턴트 모드 변경됨"
+ "hist.reach": "어시스턴트 모드 변경됨",
+ "quick.hud.all": "선택 항목의 모든 명령"
 }

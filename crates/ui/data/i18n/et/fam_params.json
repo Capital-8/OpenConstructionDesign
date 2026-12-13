@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "Sisu",
+ "fam_params.condition": "Tingimus",
+ "fam_params.copy": "Kopeeri tabel",
+ "fam_params.dim": "Mõõde parameetriks",
+ "fam_params.from": "Algtasandist",
+ "fam_params.instance": "Eksemplariparameeter",
+ "fam_params.make": "Tee parameeter",
+ "fam_params.name": "Parameeter",
+ "fam_params.paste": "Rakenda kleebitud tabel",
+ "fam_params.paste_hint": "Kleebi lahtrid tabelarvutusest: esimene rida parameetrite nimed, esimene veerg tüüpide nimed",
+ "fam_params.show_if": "Näita kui",
+ "fam_params.tip_condition": "Sisu näidatakse tingimuse kehtides, nt Laius > 1200 mm; tühi näitab alati",
+ "fam_params.tip_instance": "Eksemplariparameeter: ainult see eksemplar. Valemi jaoks alusta märgiga =",
+ "fam_params.tip_name": "Uue pikkuseparameetri nimi; see algab mõõdetud kaugusest, nii et midagi ei liigu",
+ "fam_params.tip_type": "Tüübiparameeter: kõik selle tüübi eksemplarid järgivad. Valemi jaoks alusta märgiga =, nt = Laius / 2 - 50 mm",
+ "fam_params.title": "Perekonna parameetrid",
+ "fam_params.to": "Lõpptasandini",
+ "fam_params.type": "Tüüp",
+ "fam_params.types": "Tüübid"
+}

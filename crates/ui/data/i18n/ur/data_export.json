@@ -54,5 +54,7 @@
  "data_export.info.scale": "نقشے کا پیمانہ",
  "data_export.info.crs_code": "CRS کوڈ",
  "data_export.info.crs_name": "CRS کا نام",
- "data_export.info.crs_vertical": "عمودی ڈیٹم"
+ "data_export.info.crs_vertical": "عمودی ڈیٹم",
+ "data_export.web.saved": "ڈاؤن لوڈ ہو گیا: {file}",
+ "data_export.web.desktop": "براؤزر میں ابھی دستیاب نہیں: ڈیسک ٹاپ پروگرام استعمال کریں"
 }

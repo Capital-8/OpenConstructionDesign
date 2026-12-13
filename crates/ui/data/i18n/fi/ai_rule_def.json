@@ -28,5 +28,9 @@
  "ai.check.rule.zoning_far": "Sääntö {1}: tehokkuusluku {3}, enintään {4} sallitaan",
  "ai.check.rule.zoning_height": "Sääntö {1}: rakennus on {3} m maanpinnan yläpuolella, enintään {4} m sallitaan",
  "ai.check.rule.zoning_setback": "Sääntö {1}: {3} m tontin rajasta, vaaditaan vähintään {4} m",
- "ai.check.din276_bad": "Parametri {0}: \"{1}\" ei ole DIN 276 -kustannusryhmä (kolme numeroa, 100–899) {2} elementillä"
+ "ai.check.din276_bad": "Parametri {0}: \"{1}\" ei ole DIN 276 -kustannusryhmä (kolme numeroa, 100–899) {2} elementillä",
+ "ai.check.off_level_above": "{0} on {1} m korkeudella, tason {2} yläreunassa tai sen yläpuolella ({3} m)",
+ "ai.check.off_level_below": "{0} on {1} m tason {2} alapuolella",
+ "ai.check.shaft_cuts_nothing": "Kuilu kohdasta {0} ei leikkaa yhtään laattaa, välikattoa tai kattoa",
+ "ai.check.stair_outside_shaft": "Portaat kulkevat {0} m kuilun {1} ulkopuolella"
 }

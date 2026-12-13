@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "การเปลี่ยนคุณสมบัติมุมมอง",
  "ai.tool.create_section": "การสร้างหน้าตัด",
- "ai.tool.set_3d_view": "การปรับมุมมอง 3D"
+ "ai.tool.set_3d_view": "การปรับมุมมอง 3D",
+ "ai.tool.open_sample": "กำลังเปิดโปรเจกต์ตัวอย่าง"
 }

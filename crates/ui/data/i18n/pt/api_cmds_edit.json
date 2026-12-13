@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Criar, colocar, desagrupar, alterar ou eliminar grupos de elementos",
  "api.cmd.edit_boundary_links": "Fazer as arestas do contorno de lajes, coberturas, tetos ou courettes seguir paredes, ou libertá-las",
  "api.cmd.tag_elements": "Etiquetar elementos ou numerar por ordem marcas de portas, janelas e compartimentos",
- "api.cmd.replace_text": "Localizar e substituir texto no modelo"
+ "api.cmd.replace_text": "Localizar e substituir texto no modelo",
+ "api.cmd.trim_lines": "Aparar duas linhas até ao seu canto",
+ "api.cmd.extend_line": "Prolongar uma linha até um limite",
+ "api.cmd.align_line": "Alinhar uma linha com outra linha",
+ "api.cmd.set_value_source": "Registar de onde vem um valor",
+ "api.cmd.distribute_openings": "Distribuir portas ou janelas ao longo da sua parede",
+ "api.cmd.author_scene": "Criar num único passo uma cena descrita de níveis, divisões, aberturas, pavimentos, coberturas e estrutura",
+ "api.cmd.create_room": "Criar uma divisão com as suas paredes, pavimento, portas e janelas num único passo",
+ "api.cmd.annotate_plans": "Cotar e marcar as plantas de piso",
+ "api.cmd.make_family": "Criar uma família de componentes a partir do alvo; o alvo torna-se uma instância",
+ "api.cmd.elem_describe": "Listar cada parâmetro de um elemento com tipo, unidade e valor",
+ "api.cmd.elem_set": "Definir um parâmetro de um elemento",
+ "api.cmd.edit_type": "Editar um tipo: cópia, nome, camadas, revestimento, parâmetros ou dimensões MEP",
+ "api.cmd.elem_set_type": "Atribuir a um elemento outro tipo ou uma cópia do seu tipo",
+ "api.cmd.mate_connectors": "Unir dois componentes pelos seus conectores, movendo o segundo",
+ "api.cmd.suggest_connections": "Ligações tipificadas para elementos de qualquer material, com a família e o motivo",
+ "api.cmd.check_connections": "Resultados de espaçamento, extremidade e colisão das ligações, com sugestões de correção",
+ "api.cmd.add_revision_cloud": "Nuvem de revisão"
 }

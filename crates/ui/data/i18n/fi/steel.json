@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Merkintä",
  "steel.col.thickness_mm": "Paksuus, mm",
- "steel.col.area_m2": "Pinta-ala, m²"
+ "steel.col.area_m2": "Pinta-ala, m²",
+ "steel.type.post_cap": "Pylvään kansi",
+ "steel.type.beam_bracket": "Palkin konsoli",
+ "steel.type.half_lap": "Puolipuu",
+ "steel.type.mortise_tenon": "Tappi ja ura",
+ "steel.type.dowel_seat": "Tapin istukka",
+ "steel.role.screw": "Ruuvi",
+ "steel.role.dowel": "Tappi",
+ "steel.role.corbel": "Konsoli"
 }

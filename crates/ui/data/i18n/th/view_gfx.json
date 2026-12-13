@@ -187,5 +187,6 @@
  "view_props.template_none": "ไม่มี",
  "view_props.template_tip": "แม่แบบควบคุมบางคุณสมบัติ: แสดงเป็น “(แม่แบบ)” และเปลี่ยนในแม่แบบ",
  "view_props.by_template": "{value} (แม่แบบ)",
- "view_props.refused": "ไม่ได้เปลี่ยนคุณสมบัติมุมมอง: {why}"
+ "view_props.refused": "ไม่ได้เปลี่ยนคุณสมบัติมุมมอง: {why}",
+ "view_gfx.cat.group": "กลุ่ม"
 }

@@ -1,0 +1,15 @@
+{
+ "ai.quick.create": "Utwórz rodzinę z tego tekstu",
+ "ai.quick.done": "Rodzina {name} jest gotowa jako szkic. Naciśnij Zastosuj, aby ją załadować.",
+ "ai.quick.fallback": "Szybka metoda nie zadziałała: {why}. Przechodzę na zwykłą metodę.",
+ "ai.quick.model": "Model dla szybkich rodzin",
+ "ai.quick.note_current": "Wybrany model dla szybkich rodzin nie jest dostępny w tym projekcie; używany jest model czatu.",
+ "ai.quick.same": "Taki sam jak w czacie",
+ "ai.quick.tip": "Szybka rodzina: jedno krótkie zapytanie do modelu zamiast długiej rozmowy",
+ "ai.quick.why.cancelled": "zostało zatrzymane",
+ "ai.quick.why.cut": "odpowiedź była za długa i została ucięta",
+ "ai.quick.why.invalid": "rodzina nadal miała błędy po jednej poprawce",
+ "ai.quick.why.no_answer": "model nie odpowiedział",
+ "ai.quick.why.not_here": "nie jest dostępne w przeglądarce",
+ "api.cmd.family_quick": "Utwórz rodzinę z opisu jednym żądaniem do modelu"
+}

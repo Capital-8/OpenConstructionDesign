@@ -1,0 +1,13 @@
+{
+ "clip.why.axis": "Oś analityczna podąża za swoim elementem: skopiuj element",
+ "clip.why.height": "Wysokość terenu nie jest znana: skopiuj go ponownie",
+ "clip.why.host": "Element należy do swojego elementu nadrzędnego: skopiuj go razem z nim",
+ "clip.why.no_level": "Siatki i płaszczyzny odniesienia nie mają kondygnacji: i tak przechodzą przez każde piętro",
+ "clip.why.nothing": "Nic nie wklejono",
+ "clip.why.opening": "Na tej kondygnacji nie ma dla niego ściany, płyty ani stropu: skopiuj razem z nim jego element nadrzędny",
+ "clip.why.rebar": "Pręty należą do swojego elementu nadrzędnego: skopiuj go razem z nimi lub przenieś pręty poleceniem Inny element nadrzędny…",
+ "clip.why.refs": "Wymiar potrzebuje mierzonych elementów: skopiuj je razem z nim",
+ "clip.why.rooms": "Strefa to lista pomieszczeń: skopiuj razem z nią jej pomieszczenia",
+ "clip.why.same_level": "Elementy są już na tej kondygnacji: wybierz inną",
+ "clip.why.view": "Adnotacja przekroju lub arkusza pozostaje w swoim widoku"
+}

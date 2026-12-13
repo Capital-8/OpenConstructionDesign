@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Mustandi koostamine",
+ "job.title.ai": "AI töötab",
+ "sb.tasks.desc": "Näitab kõiki käimasolevaid ülesandeid. Igaüht saab seal tühistada.",
+ "sb.tasks.more": {
+  "one": "# ülesanne veel töötab",
+  "other": "# ülesannet veel töötab"
+ },
+ "sb.tasks.stop": "Tühista: {name}",
+ "sb.tasks.title": "Praegu käimas"
+}

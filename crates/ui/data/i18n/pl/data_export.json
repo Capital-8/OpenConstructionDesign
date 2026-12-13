@@ -54,5 +54,7 @@
  "data_export.info.scale": "Skala mapy",
  "data_export.info.crs_code": "Kod układu współrzędnych",
  "data_export.info.crs_name": "Nazwa układu współrzędnych",
- "data_export.info.crs_vertical": "Układ wysokościowy"
+ "data_export.info.crs_vertical": "Układ wysokościowy",
+ "data_export.web.saved": "Pobrano: {file}",
+ "data_export.web.desktop": "Nie jest jeszcze dostępne w przeglądarce: użyj programu desktopowego"
 }

@@ -5,5 +5,12 @@
  "first_card.card.step3": "XLSX 스프레드시트에서 편집하고, 미리보기를 확인한 뒤 적용하세요",
  "first_card.card.spreadsheet": "XLSX 스프레드시트에서 편집",
  "first_card.card.skip": "건너뛰기",
- "first_card.card.done": "완료: 모델과 워크북이 일치합니다"
+ "first_card.card.done": "완료: 모델과 워크북이 일치합니다",
+ "first_card.card.pdf": "시트를 PDF로",
+ "first_card.card.pdf_hint": "1번 시트인 1층 평면도를 PDF 파일로 저장합니다",
+ "first_card.card.estimate": "XLSX로 산출",
+ "first_card.card.estimate_hint": "모든 레이어의 원가 산출서를 층별 수량과 함께 XLSX 통합 문서로 저장합니다",
+ "first_card.card.estimate_file": "산출",
+ "first_card.card.saved": "{file}을(를) 저장했습니다",
+ "first_card.card.failed": "저장할 수 없습니다: {e}"
 }

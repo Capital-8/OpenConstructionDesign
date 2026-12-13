@@ -42,5 +42,15 @@
  "api.cmd.underlay_trace": "Piirustuksesta jäljitetyt luonnosseinät",
  "api.cmd.underlay_detail": "Luo detaljiviivat liitetyn piirustuksen viivoista",
  "ai.tool.plan_from_image": "Luetaan pohjakuvaa kuvasta",
- "api.cmd.plan_from_image": "Luonnostele seinät, ovet, ikkunat ja huoneet liitetystä pohjakuvasta tai PDF-sivulta"
+ "api.cmd.plan_from_image": "Luonnostele seinät, ovet, ikkunat ja huoneet liitetystä pohjakuvasta tai PDF-sivulta",
+ "ai.att.plan": "Lue pohjapiirustuksena",
+ "ai.att.plan_tip": "Lue tämä tiedosto pohjapiirustuksena: seinät, ovet, ikkunat ja huoneet tulevat luonnoksena, jonka tarkistat ennen Käytä-toimintoa. Piirustus luetaan tällä tietokoneella; kuva lähetetään mallille yhdessä pyynnössä",
+ "ai.att.plan_ask": "Lue pohjapiirustus {name}",
+ "ai.att.plan_done": "Pohjapiirroksesta luettu: {walls} seinää, {doors} ovea, {windows} ikkunaa, {rooms} huonetta. Tarkista luonnos ja paina Käytä.",
+ "ai.att.plan_check": "Tarkista:",
+ "ai.att.plan_failed": "Pohjapiirrosta ei luettu: {why}",
+ "ai.att.plan_blind": "Valittu malli ei näe kuvia. Valitse toinen malli asetuksista.",
+ "ai.att.plan_web": "Kuvan lukeminen pohjapiirustuksena ei ole käytettävissä selaimessa",
+ "ai.att.plan_cut": "Vastaus katkesi",
+ "ai.att.plan_bad": "Kuvaa ei voitu avata"
 }

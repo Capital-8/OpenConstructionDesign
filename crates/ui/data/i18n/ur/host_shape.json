@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "دیواروں کے اوپری سرے الگ کر دیے گئے",
  "host_shape.status.straight_wall": "سیدھی دیوار درکار ہے",
  "host_shape.status.roof_extruded": "ایکسٹروژن سے چھت بن گئی",
- "warn.kind.cut": "کٹ یا جوڑ نہیں بنا"
+ "warn.kind.cut": "کٹ یا جوڑ نہیں بنا",
+ "host_shape.status.dormer_needs_roof": "ڈورمر کے لیے اس لیول پر چھت چاہیے: پہلے چھت بنائیں"
 }

@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Zwiń asystenta AI",
+ "ai.card.error": "Coś się nie powiodło: otwórz asystenta AI, aby zobaczyć co",
+ "ai.card.expand": "Otwórz asystenta AI",
+ "ai.card.jump": "Przejdź do najnowszej",
+ "ai.card.jump_new": {
+  "one": "# nowa",
+  "other": "# nowych"
+ },
+ "ai.card.leave": "To zatrzyma trwającą odpowiedź i usunie czekający szkic. Sama rozmowa zostaje zachowana.",
+ "ai.card.leave_no": "Zostań tutaj",
+ "ai.card.leave_yes": "Kontynuuj",
+ "ai.card.left": "Przesuń w lewo",
+ "ai.card.menu": "Położenie karty",
+ "ai.card.new": "Nowa rozmowa",
+ "ai.card.pill": "Krok {k} z {n} · {name}",
+ "ai.card.pill_wait": "Oczekiwanie na model",
+ "ai.card.pin": "Przypnij z boku",
+ "ai.card.previous": "Poprzednia rozmowa",
+ "ai.card.reset": "Zresetuj położenie i rozmiar",
+ "ai.card.right": "Przesuń w prawo",
+ "ai.card.tag": "Pokaż ten element w widoku",
+ "ai.card.tag_many": "Ukryte elementy: {n}. Otwórz listę",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.unpin": "Odepnij i pływaj nad rysunkiem",
+ "ai.card.unread": {
+  "one": "# nowa wiadomość",
+  "other": "# nowych wiadomości"
+ }
+}

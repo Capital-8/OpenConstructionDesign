@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "ยกเลิกการแก้ไขตระกูล",
+ "cmd.mod.family_edit": "แก้ไขตระกูลในตำแหน่ง",
+ "cmd.mod.family_finish": "เสร็จสิ้นการแก้ไขตระกูล",
+ "fam_inplace.advanced": "ตัวแก้ไขขั้นสูง",
+ "fam_inplace.already": "กำลังแก้ไขตระกูลอยู่แล้ว: เสร็จสิ้นหรือยกเลิกก่อน",
+ "fam_inplace.bar_title": "กำลังแก้ไขตระกูลในตำแหน่ง",
+ "fam_inplace.cancelled": "ยกเลิกการแก้ไขตระกูลแล้ว",
+ "fam_inplace.edit_hint": "แก้ไขชิ้นส่วนด้วยเครื่องมือใดก็ได้ แล้วเสร็จสิ้น: ทุกอินสแตนซ์จะอัปเดต",
+ "fam_inplace.not_editing": "ไม่มีตระกูลที่กำลังแก้ไข",
+ "fam_inplace.one_instance": "เลือกอินสแตนซ์ของตระกูลหนึ่งรายการ",
+ "fam_inplace.updated": "อัปเดตตระกูลในทุกอินสแตนซ์แล้ว"
+}

@@ -1,0 +1,17 @@
+{
+ "hvac_units.cfm": "куб фут/мин",
+ "hvac_units.cfmft2": "куб фут/мин/фут²",
+ "hvac_units.col_length": "Ұзындық",
+ "hvac_units.col_speed": "Жылдамдық, {unit}",
+ "hvac_units.dba": "дБ(A)",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
+ "hvac_units.fpm": "фут/мин",
+ "hvac_units.gpm": "галлон/мин",
+ "hvac_units.gwp": "GWP",
+ "hvac_units.kg": "кг",
+ "hvac_units.lb": "фунт",
+ "hvac_units.m3hm2": "м³/(сағ·м²)",
+ "hvac_units.ms": "м/с",
+ "hvac_units.summary": "Жалпы {flow} {unit} · ұзындығы {length} · фитингтер {fittings} · қосылған бөліктер {parts}"
+}

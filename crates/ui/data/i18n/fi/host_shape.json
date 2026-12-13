@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "seinien yläosat irrotettu",
  "host_shape.status.straight_wall": "vaaditaan suora seinä",
  "host_shape.status.roof_extruded": "vesikatto puristuksella luotu",
- "warn.kind.cut": "Leikkausta tai liitosta ei rakennettu"
+ "warn.kind.cut": "Leikkausta tai liitosta ei rakennettu",
+ "host_shape.status.dormer_needs_roof": "Lappeen tarvitsee katon tältä tasolta: piirrä ensin katto"
 }

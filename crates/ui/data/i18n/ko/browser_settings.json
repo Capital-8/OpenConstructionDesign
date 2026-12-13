@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "유형"
+ "props.type_head": "유형",
+ "recover.killed": "프로그램이 정상 종료되지 않았고 충돌 기록도 남기지 않았습니다. 외부에서 강제로 종료되었을 가능성이 큽니다.",
+ "wall_ext.label": "벽 면",
+ "wall_ext.exterior": "외부",
+ "wall_ext.interior": "내부",
+ "wall_ext.auto": "자동",
+ "wall_ext.auto_is": "자동 ({side})"
 }

@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "בונה את הטיוטה",
+ "job.title.ai": "ה-AI עובד",
+ "sb.tasks.desc": "מציג כל משימה פועלת. אפשר לבטל כל אחת מהן שם.",
+ "sb.tasks.more": {
+  "one": "# משימה נוספת פועלת",
+  "other": "# משימות נוספות פועלות"
+ },
+ "sb.tasks.stop": "ביטול: {name}",
+ "sb.tasks.title": "פועל כעת"
+}

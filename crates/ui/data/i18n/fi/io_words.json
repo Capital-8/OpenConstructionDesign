@@ -4,5 +4,11 @@
  "io.w.door": "Ovi",
  "io.w.window": "Ikkuna",
  "io.w.room": "Huone",
- "io.w.xl_read_only": "Vain luku: lasketaan uudelleen mallista viennin yhteydessä; tässä tehtyjä muutoksia ei oteta käyttöön."
+ "io.w.xl_read_only": "Vain luku: lasketaan uudelleen mallista viennin yhteydessä; tässä tehtyjä muutoksia ei oteta käyttöön.",
+ "io.w.est_no_rate": "ei hintaa",
+ "io.w.est_complete": "valmis: jokaisella kerroksella on hinta",
+ "io.w.est_incomplete": "KESKENERÄINEN: yhteissummasta puuttuu {n} materiaalia, joilla ei ole käyttökelpoista hintaa: {list}. {pct} % tilavuudesta on hinnoiteltu.",
+ "io.w.est_status": "Arvion tila",
+ "io.w.est_priced_pct": "Hinnoiteltu tilavuus, %",
+ "io.w.est_part_unpriced": "{n} / {of} kerrosta ilman hintaa"
 }

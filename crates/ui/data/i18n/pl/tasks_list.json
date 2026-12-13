@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Tworzenie szkicu",
+ "job.title.ai": "AI pracuje",
+ "sb.tasks.desc": "Pokazuje każde działające zadanie. Każde można tu anulować.",
+ "sb.tasks.more": {
+  "one": "# kolejne zadanie jest w toku",
+  "other": "# kolejnych zadań jest w toku"
+ },
+ "sb.tasks.stop": "Anuluj: {name}",
+ "sb.tasks.title": "Działa teraz"
+}

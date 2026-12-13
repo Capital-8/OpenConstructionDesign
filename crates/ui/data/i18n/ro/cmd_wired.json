@@ -205,5 +205,20 @@
  "whereis.ann.region": "hașură, regiune umplută, umplere, umplere cu model",
  "whereis.ann.detail_line": "linie, polilinie, linie de desen, linie 2D",
  "whereis.ann.spot_elev": "marcaj de nivel, marcaj de înălțime, cotă de nivel, marcaj de elevație",
- "whereis.app.history": "istoric de anulare, jurnal, listă istoric"
+ "whereis.app.history": "istoric de anulare, jurnal, listă istoric",
+ "cls.scope.types": "Tipurile selecției",
+ "cls.err.scope_kind": "Acest sistem conține coduri de alt fel (elemente sau tipuri). Alegeți alt nume de sistem.",
+ "warn.gone": "Acest element nu mai este în model.",
+ "whereis.view.detail_level": "Nivel de detaliu",
+ "whereis.mgr.design_options": "Opțiuni de proiectare",
+ "whereis.view.drafting_open": "Vedere de desen",
+ "whereis.view.elevation": "Vedere de fațadă",
+ "whereis.view.filters": "Filtrele vederii",
+ "whereis.arch.solid_extrusion": "Formă solidă",
+ "whereis.arch.skylight": "Fereastră de acoperiș",
+ "whereis.arch.roof": "Acoperiș în patru ape, Acoperiș în două ape, Acoperiș cu o pantă",
+ "whereis.help.whats_new": "Note de lansare",
+ "whereis.app.tips": "Sfaturi",
+ "whereis.app.messages": "Notificări, Jurnalul mesajelor",
+ "cmd.app.messages": "Mesaje"
 }

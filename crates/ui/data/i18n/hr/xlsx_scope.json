@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "Označite barem jednu kategoriju.",
  "xlsx_scope.no_level": "Aktivna razina nije pronađena.",
  "xlsx_scope.export": "Izvoz",
- "xlsx_scope.preview_scope": "Izvezeni opseg: {scope}. Elementi izvan njega nikada se ne mijenjaju niti brišu."
+ "xlsx_scope.preview_scope": "Izvezeni opseg: {scope}. Elementi izvan njega nikada se ne mijenjaju niti brišu.",
+ "xlsx_scope.all": "Sve",
+ "xlsx_scope.none": "Nijedan"
 }

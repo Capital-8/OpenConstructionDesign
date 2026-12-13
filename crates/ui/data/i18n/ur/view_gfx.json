@@ -187,5 +187,6 @@
  "view_props.template_none": "کوئی نہیں",
  "view_props.template_tip": "ٹیمپلیٹ کچھ خصوصیات کو کنٹرول کرتا ہے: وہ “(ٹیمپلیٹ)” کے طور پر دکھائی دیتی ہیں اور ٹیمپلیٹ میں بدلی جاتی ہیں",
  "view_props.by_template": "{value} (ٹیمپلیٹ)",
- "view_props.refused": "ویو کی خصوصیات نہیں بدلیں: {why}"
+ "view_props.refused": "ویو کی خصوصیات نہیں بدلیں: {why}",
+ "view_gfx.cat.group": "گروپس"
 }

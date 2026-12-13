@@ -149,5 +149,6 @@
  "hist.mass_step": "Masa: {what}",
  "hist.slab_edit": "Ploča promijenjena",
  "hist.roof_edit": "Krov promijenjen",
- "hist.reach": "Način asistenta promijenjen"
+ "hist.reach": "Način asistenta promijenjen",
+ "quick.hud.all": "Sve naredbe za odabir"
 }

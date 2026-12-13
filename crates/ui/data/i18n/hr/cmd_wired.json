@@ -205,5 +205,20 @@
  "whereis.ann.region": "šrafura, ispunjeno područje, ispuna, uzorak ispune",
  "whereis.ann.detail_line": "linija, polilinija, crtačka linija, 2D linija",
  "whereis.ann.spot_elev": "oznaka razine, oznaka visine, točkasta kota, oznaka kote",
- "whereis.app.history": "povijest poništavanja, dnevnik, popis povijesti"
+ "whereis.app.history": "povijest poništavanja, dnevnik, popis povijesti",
+ "cls.scope.types": "Tipovi odabira",
+ "cls.err.scope_kind": "Ovaj sustav sadrži šifre druge vrste (elemente ili tipove). Odaberite drugi naziv sustava.",
+ "warn.gone": "Ovog elementa više nema u modelu.",
+ "whereis.view.detail_level": "Razina detalja",
+ "whereis.mgr.design_options": "Varijante projekta",
+ "whereis.view.drafting_open": "Pogled crtanja",
+ "whereis.view.elevation": "Pogled pročelja",
+ "whereis.view.filters": "Filtri pogleda",
+ "whereis.arch.solid_extrusion": "Puni oblik",
+ "whereis.arch.skylight": "Krovni prozor",
+ "whereis.arch.roof": "Četverovodni krov, Dvovodni krov, Jednovodni krov",
+ "whereis.help.whats_new": "Bilješke o izdanju",
+ "whereis.app.tips": "Savjeti",
+ "whereis.app.messages": "Obavijesti, Dnevnik poruka",
+ "cmd.app.messages": "Poruke"
 }

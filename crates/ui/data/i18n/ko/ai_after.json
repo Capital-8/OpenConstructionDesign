@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "구성요소가 벽에서 떨어져 있습니다",
+ "ai.check.room_no_door": "방 {room}에 문이 없습니다",
+ "ai.check.sheet_no_dims": "시트 {sheet}에 치수가 없는 평면이 표시되어 있습니다",
+ "ai.check.wall_free_end": "다른 벽과 연결되지 않은 벽 끝: {n}",
+ "ai.items.group.tip": {
+  "one": "이 그룹의 항목 #개를 적용 대상에 포함하거나 제외하세요",
+  "other": "이 그룹의 항목 #개를 모두 적용 대상에 포함하거나 제외하세요"
+ },
+ "ai_after.clean": "적용 후 확인: 검토할 항목 없음",
+ "ai_after.failed": "적용 후 확인을 실행하지 못했습니다. 검사 탭을 열어 다시 실행하세요.",
+ "ai_after.found": {
+  "one": "적용 후 확인: 검토할 항목 #개",
+  "other": "적용 후 확인: 검토할 항목 #개"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "간섭",
+ "ai_after.group.hosted": "호스트에서 벗어남",
+ "ai_after.group.room_door": "문이 없는 방",
+ "ai_after.group.sheet_dims": "치수가 없는 시트",
+ "ai_after.group.wall_end": "연결되지 않은 벽",
+ "ai_after.more": "검사 탭에 {n}개 더 있음",
+ "ai_after.tip": "적용으로 생성된 결과를 확인합니다: 간섭, 벽 끝, 방 문, 호스트 요소, 시트 치수. 항목을 클릭하면 해당 위치로 이동합니다.",
+ "ai_meter.cache": "캐시 {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "프로젝트 한도까지 남음: {cap} 중 {left}",
+ "ai_meter.over": "한 단계에 최대 {step}이 들 수 있으며, 프로젝트 한도에는 {left}이 남습니다",
+ "ai_meter.step": "#{n} {model}: 입력 {in} · 출력 {out} · 캐시 {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "포함 {in} · 제외 {out}"
+}

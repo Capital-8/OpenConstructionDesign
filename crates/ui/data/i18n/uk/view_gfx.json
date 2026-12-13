@@ -187,5 +187,6 @@
  "view_props.template_none": "Немає",
  "view_props.template_tip": "Шаблон керує деякими властивостями: вони відображаються як «(шаблон)» і змінюються в шаблоні",
  "view_props.by_template": "{value} (шаблон)",
- "view_props.refused": "Властивості виду не змінено: {why}"
+ "view_props.refused": "Властивості виду не змінено: {why}",
+ "view_gfx.cat.group": "Групи"
 }

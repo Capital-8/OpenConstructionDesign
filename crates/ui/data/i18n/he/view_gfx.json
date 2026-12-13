@@ -187,5 +187,6 @@
  "view_props.template_none": "ללא",
  "view_props.template_tip": "תבנית שולטת בכמה מאפיינים: הם מוצגים כ“(תבנית)” ומשתנים בתבנית",
  "view_props.by_template": "{value} (תבנית)",
- "view_props.refused": "מאפייני המבט לא שונו: {why}"
+ "view_props.refused": "מאפייני המבט לא שונו: {why}",
+ "view_gfx.cat.group": "קבוצות"
 }

@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Luo, sijoita, pura, muuta tai poista elementtiryhmiä",
  "api.cmd.edit_boundary_links": "Laatan, katon, alakaton tai kuilun reunaviivat seuraamaan seiniä tai vapaiksi",
  "api.cmd.tag_elements": "Merkitse elementit tai numeroi ovien, ikkunoiden ja tilojen tunnukset järjestyksessä",
- "api.cmd.replace_text": "Etsi ja korvaa tekstiä mallissa"
+ "api.cmd.replace_text": "Etsi ja korvaa tekstiä mallissa",
+ "api.cmd.trim_lines": "Leikkaa kaksi viivaa kulmaan asti",
+ "api.cmd.extend_line": "Pidennä viiva rajaan asti",
+ "api.cmd.align_line": "Kohdista viiva toiseen viivaan",
+ "api.cmd.set_value_source": "Tallenna, mistä arvo tulee",
+ "api.cmd.distribute_openings": "Jaa ovet tai ikkunat tasaisesti niiden seinää pitkin",
+ "api.cmd.author_scene": "Rakenna kuvattu kokonaisuus tasoista, huoneista, aukoista, lattioista, katoista ja rakenteesta yhdellä vaiheella",
+ "api.cmd.create_room": "Luo huone seinineen, lattioineen, ovineen ja ikkunoineen yhdellä vaiheella",
+ "api.cmd.annotate_plans": "Mitoita ja merkitse pohjapiirustukset",
+ "api.cmd.make_family": "Tee komponenttiperhe kohteesta; kohteesta tulee yksi esiintymä",
+ "api.cmd.elem_describe": "Luettele yhden elementin kaikki parametrit laji, yksikkö ja arvo mukaan lukien",
+ "api.cmd.elem_set": "Aseta yhden elementin yksi parametri",
+ "api.cmd.edit_type": "Muokkaa tyyppiä: kopio, nimi, kerrokset, päällyste, parametrit tai LVI-koot",
+ "api.cmd.elem_set_type": "Anna yhdelle elementille toinen tyyppi tai kopio sen tyypistä",
+ "api.cmd.mate_connectors": "Liitä kaksi komponenttia niiden liittimistä; toinen siirretään",
+ "api.cmd.suggest_connections": "Tyypitellyt liitokset mille tahansa materiaalille sekä perhe ja syy",
+ "api.cmd.check_connections": "Liitosten välys-, reuna- ja törmäyslöydökset korjausvihjeineen",
+ "api.cmd.add_revision_cloud": "Revisiopilvi"
 }

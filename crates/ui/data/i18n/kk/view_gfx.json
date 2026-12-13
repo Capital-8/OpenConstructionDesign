@@ -187,5 +187,6 @@
  "view_props.template_none": "Жоқ",
  "view_props.template_tip": "Үлгі кейбір сипаттарды басқарады: олар «(үлгі)» болып көрінеді және үлгіде өзгертіледі",
  "view_props.by_template": "{value} (үлгі)",
- "view_props.refused": "Көрініс сипаттары өзгертілмеді: {why}"
+ "view_props.refused": "Көрініс сипаттары өзгертілмеді: {why}",
+ "view_gfx.cat.group": "Топтар"
 }

@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "گیراج کا حجم",
  "help_sample.landscaping": "لینڈ سکیپنگ",
  "help_sample.fire_rating": "آگ سے مزاحمت",
- "help_sample.other": "دیگر"
+ "help_sample.other": "دیگر",
+ "help_sample.sheet_elevations": "ایلیویشنز",
+ "help_sample.sheet_section": "سیکشن",
+ "help_sample.sheet_schedules": "شیڈولز",
+ "help_sample.elev_north": "شمالی ایلیویشن",
+ "help_sample.elev_south": "جنوبی ایلیویشن",
+ "help_sample.elev_east": "مشرقی ایلیویشن",
+ "help_sample.elev_west": "مغربی ایلیویشن",
+ "help_sample.issue_1": "داخلی دروازے کے پاس رینڈر میں دراڑ",
+ "help_sample.issue_1_text": "داخلی دروازے کے ساتھ رینڈر میں باریک دراڑ۔ پینٹ سے پہلے لنٹل جانچیں اور دراڑ بھریں۔",
+ "help_sample.issue_2": "کچن کی کھڑکی کی سل کی اونچائی",
+ "help_sample.issue_2_text": "سل 0.9 m پر ہے، جو منصوبہ بند ورک ٹاپ کی اونچائی کے برابر ہے۔ سل کو 1.05 m تک اٹھائیں یا ورک ٹاپ منتقل کریں۔",
+ "help_sample.issue_3": "ٹیرس کالمز کی فاؤنڈیشن",
+ "help_sample.issue_3_text": "ٹیرس کالمز کی ماڈل میں ابھی فاؤنڈیشن نہیں ہے۔ انہیں ساختی انجینئر کے ساتھ طے کریں۔"
 }

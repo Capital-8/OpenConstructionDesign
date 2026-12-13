@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "بتن آب‌بندی‌شده",
  "dset.finish.tile_frost": "کاشی ضدیخ‌زدگی",
  "dset.finish.plaster": "گچ‌کاری",
- "dset.finish.laminate": "لمینت"
+ "dset.finish.laminate": "لمینت",
+ "dset.warn.country_scale": "برخی نماها درشت‌تر از {scale} ترسیم شده‌اند، درشت‌ترین مقیاسی که کشور پروژه معمولاً می‌پذیرد: کاغذ بزرگ‌تری انتخاب کنید یا ساختمان را تقسیم کنید",
+ "dset.area.decimal": "."
 }

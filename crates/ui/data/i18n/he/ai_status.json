@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# ערך שנקבע על ידי AI",
+  "other": "# ערכים שנקבעו על ידי AI"
+ },
+ "ai.status.auth_hint": "השירות לא קיבל את המפתח. פתח את הגדרות המפתח או נסה שוב.",
+ "ai.status.background": "ברקע: {name}",
+ "ai.status.background_pct": "ברקע: {name} · {pct}%",
+ "ai.status.connected": "מחובר · {where}",
+ "ai.status.draft": "טיוטה",
+ "ai.status.erp": {
+  "one": "# פער ל-ERP",
+  "other": "# פערים ל-ERP"
+ },
+ "ai.status.key_rejected": "המפתח לא התקבל",
+ "ai.status.key_settings": "פתח את הגדרות המפתח",
+ "ai.status.limit": "הגבלה: {pct}% מהבקשה",
+ "ai.status.offline": "אין חיבור · ניסיון חוזר בעוד {secs} ש׳",
+ "ai.status.problems": {
+  "one": "# בעיה",
+  "other": "# בעיות"
+ },
+ "ai.status.saved": "נשמר",
+ "ai.status.sev.attention": "דורש בדיקה",
+ "ai.status.sev.go": "פועל",
+ "ai.status.sev.stop": "נעצר",
+ "ai.status.tip.ai_made": "ה-AI קבע את ערכי הפרמטרים האלה.",
+ "ai.status.tip.background": "משימת רקע פועלת: חישוב, ייצוא או העלאה.",
+ "ai.status.tip.connected": "החיבור מוגדר וניתן לשאול את ה-AI.",
+ "ai.status.tip.draft": "מוצגת תוכנית אך לא נכתבה. המודל משנה רק כשלוחצים החל.",
+ "ai.status.tip.erp": "חבילת ה-ERP נעצרת בפערים האלה. מלא אותם או שאל את ה-AI.",
+ "ai.status.tip.key_rejected": "השירות לא קיבל את המפתח. פתח את הגדרות המפתח ובדוק אותו.",
+ "ai.status.tip.limit": "ההודעה הבאה תופסת חלק גדול ממה שהמודל יכול לקרוא. קצר אותה.",
+ "ai.status.tip.offline": "הרשת נותקה. ה-AI ישלח את הבקשה שוב בעצמו.",
+ "ai.status.tip.problems": "למודל יש אזהרות או שגיאות. פתח את חלונית האזהרות כדי לראותן.",
+ "ai.status.tip.saved": "הפרויקט נכתב לדיסק.",
+ "ai.status.tip.unsaved": "יש שינויים אחרי השמירה האחרונה.",
+ "ai.status.tip.unverified": "עדיין לא בדק איש את ערכי ה-AI האלה. בדוק אותם לפני ייצוא ל-ERP.",
+ "ai.status.tip.waiting": "ה-AI שאל שאלה. ענה עליה כדי להמשיך.",
+ "ai.status.tip.working": "ה-AI עונה או מריץ שלב. עצירה מסיימת את התור; שום דבר לא מוחל.",
+ "ai.status.title_waiting": "ה-AI ממתין לך",
+ "ai.status.title_working": "ה-AI עובד",
+ "ai.status.title_working_step": "AI · שלב {k} מתוך {n}",
+ "ai.status.undo_tip": "ביטול: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# שינוי",
+  "other": "# שינויים"
+ },
+ "ai.status.unsaved": "לא נשמר",
+ "ai.status.unverified": {
+  "one": "# ערך AI שלא נבדק",
+  "other": "# ערכי AI שלא נבדקו"
+ },
+ "ai.status.waiting": "ממתין לך",
+ "ai.status.working": "עובד AI · {secs} ש׳",
+ "ai.status.working_step": "עובד AI · שלב {k} מתוך {n} · {secs} ש׳",
+ "plan.hint.describe": "תאר את הפרויקט",
+ "plan.hint.describe.tip": "פתח את ה-AI ותאר מה לבנות"
+}

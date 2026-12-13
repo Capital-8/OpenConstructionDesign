@@ -53,5 +53,6 @@
  "tut.docs.title": "Mõõdud ja vaated",
  "tut.docs.1": "Paiguta mõõde: vali kaks punkti või sein.",
  "tut.docs.2": "Loo lõige: joonista lõikejoon läbi hoone.",
- "tut.docs.3": "Paiguta silt: klõpsa uks, aken või ruum."
+ "tut.docs.3": "Paiguta silt: klõpsa uks, aken või ruum.",
+ "help.sample.no_sheet": "Projektis pole printimiseks lehte"
 }

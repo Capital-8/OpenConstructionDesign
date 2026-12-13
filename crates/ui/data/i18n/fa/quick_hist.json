@@ -149,5 +149,6 @@
  "hist.mass_step": "جرم: {what}",
  "hist.slab_edit": "کف تغییر کرد",
  "hist.roof_edit": "سقف تغییر کرد",
- "hist.reach": "حالت دستیار تغییر کرد"
+ "hist.reach": "حالت دستیار تغییر کرد",
+ "quick.hud.all": "همه‌ی فرمان‌های انتخاب"
 }

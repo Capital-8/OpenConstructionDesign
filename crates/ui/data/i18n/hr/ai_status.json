@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# vrijednost koju je postavio AI",
+  "other": "# vrijednosti koje je postavio AI"
+ },
+ "ai.status.auth_hint": "Usluga nije prihvatila ključ. Otvorite postavke ključa ili pokušajte ponovno.",
+ "ai.status.background": "U pozadini: {name}",
+ "ai.status.background_pct": "U pozadini: {name} · {pct}%",
+ "ai.status.connected": "Povezano · {where}",
+ "ai.status.draft": "Nacrt",
+ "ai.status.erp": {
+  "one": "# nedostatak za ERP",
+  "other": "# nedostatka za ERP"
+ },
+ "ai.status.key_rejected": "Ključ nije prihvaćen",
+ "ai.status.key_settings": "Otvori postavke ključa",
+ "ai.status.limit": "Ograničenje: {pct}% zahtjeva",
+ "ai.status.offline": "Nema veze · ponovni pokušaj za {secs} s",
+ "ai.status.problems": {
+  "one": "# problem",
+  "other": "# problema"
+ },
+ "ai.status.saved": "Spremljeno",
+ "ai.status.sev.attention": "Treba pregledati",
+ "ai.status.sev.go": "U tijeku",
+ "ai.status.sev.stop": "Zaustavljeno",
+ "ai.status.tip.ai_made": "AI je postavio ove vrijednosti parametara.",
+ "ai.status.tip.background": "Izvodi se zadatak u pozadini: izračun, izvoz ili prijenos.",
+ "ai.status.tip.connected": "Veza je postavljena i AI se može pitati.",
+ "ai.status.tip.draft": "Plan je prikazan, ali nije upisan. Model mijenja samo kad pritisnete Primijeni.",
+ "ai.status.tip.erp": "ERP paket se zaustavlja na ovim nedostacima. Ispunite ih ili pitajte AI.",
+ "ai.status.tip.key_rejected": "Usluga nije prihvatila ključ. Otvorite postavke ključa i provjerite ga.",
+ "ai.status.tip.limit": "Sljedeća poruka zauzima velik dio onoga što model može pročitati. Skratite je.",
+ "ai.status.tip.offline": "Mreža je nestala. AI će zahtjev sam poslati ponovno.",
+ "ai.status.tip.problems": "Model ima upozorenja ili greške. Otvorite panel upozorenja da ih vidite.",
+ "ai.status.tip.saved": "Projekt je zapisan na disk.",
+ "ai.status.tip.unsaved": "Postoje promjene nakon zadnjeg spremanja.",
+ "ai.status.tip.unverified": "Nitko još nije provjerio ove AI vrijednosti. Provjerite ih prije izvoza za ERP.",
+ "ai.status.tip.waiting": "AI je postavio pitanje. Odgovorite da biste nastavili.",
+ "ai.status.tip.working": "AI odgovara ili izvodi korak. Zaustavi prekida zadatak; ništa se ne primjenjuje.",
+ "ai.status.title_waiting": "AI čeka vas",
+ "ai.status.title_working": "AI radi",
+ "ai.status.title_working_step": "AI · korak {k} od {n}",
+ "ai.status.undo_tip": "Poništi: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# promjena",
+  "other": "# promjena"
+ },
+ "ai.status.unsaved": "Nije spremljeno",
+ "ai.status.unverified": {
+  "one": "# AI vrijednost nije provjerena",
+  "other": "# AI vrijednosti nisu provjerene"
+ },
+ "ai.status.waiting": "Čeka vas",
+ "ai.status.working": "AI radi · {secs} s",
+ "ai.status.working_step": "AI radi · korak {k} od {n} · {secs} s",
+ "plan.hint.describe": "Opišite projekt",
+ "plan.hint.describe.tip": "Otvorite AI i opišite što treba izgraditi"
+}

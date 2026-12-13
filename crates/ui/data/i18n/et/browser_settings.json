@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tüüp"
+ "props.type_head": "Tüüp",
+ "recover.killed": "Programm ei lõppenud normaalselt ega salvestanud veateadet: tõenäoliselt lõpetati see väljastpoolt.",
+ "wall_ext.label": "Seina pool",
+ "wall_ext.exterior": "Väline",
+ "wall_ext.interior": "Sisemine",
+ "wall_ext.auto": "Automaatne",
+ "wall_ext.auto_is": "Automaatne ({side})"
 }

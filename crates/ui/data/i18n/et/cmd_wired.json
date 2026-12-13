@@ -205,5 +205,20 @@
  "whereis.ann.region": "kraffimine, täidetud ala, täide, mustri täide",
  "whereis.ann.detail_line": "joon, polüjoon, eskiisijoon, 2D-joon",
  "whereis.ann.spot_elev": "tasememärk, kõrgusmärk, punktkõrgus, kõrgusmärgis",
- "whereis.app.history": "muudatuste ajalugu, päevik, ajaloonimekiri"
+ "whereis.app.history": "muudatuste ajalugu, päevik, ajaloonimekiri",
+ "cls.scope.types": "Valiku tüübid",
+ "cls.err.scope_kind": "See süsteem sisaldab teist liiki koode (elemendid või tüübid). Vali teine süsteemi nimi.",
+ "warn.gone": "See element pole enam mudelis.",
+ "whereis.view.detail_level": "Detailsusaste",
+ "whereis.mgr.design_options": "Projekteerimisvariandid",
+ "whereis.view.drafting_open": "Joonestusvaade",
+ "whereis.view.elevation": "Fassaadivaade",
+ "whereis.view.filters": "Vaatefiltrid",
+ "whereis.arch.solid_extrusion": "Tahkis",
+ "whereis.arch.skylight": "Katuseaken",
+ "whereis.arch.roof": "Kelpkatus, Viilkatus, Pultkatus",
+ "whereis.help.whats_new": "Versiooniteated",
+ "whereis.app.tips": "Vihjed",
+ "whereis.app.messages": "Teavitused, Teadete logi",
+ "cmd.app.messages": "Teated"
 }

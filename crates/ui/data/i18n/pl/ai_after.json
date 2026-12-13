@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Element stoi z dala od swojej ściany",
+ "ai.check.room_no_door": "Pomieszczenie {room} nie ma drzwi",
+ "ai.check.sheet_no_dims": "Arkusz {sheet} pokazuje rzut bez wymiarów",
+ "ai.check.wall_free_end": "Końce ścian niepołączone z żadną inną ścianą: {n}",
+ "ai.items.group.tip": {
+  "one": "Uwzględnij lub pomiń # element tej grupy w Zastosuj",
+  "other": "Uwzględnij lub pomiń wszystkie # elementy tej grupy w Zastosuj"
+ },
+ "ai_after.clean": "Sprawdzono po Zastosuj: nic do przejrzenia",
+ "ai_after.failed": "Sprawdzenie po Zastosuj nie mogło się wykonać. Otwórz kartę Sprawdzenia, aby uruchomić je ponownie.",
+ "ai_after.found": {
+  "one": "Sprawdzono po Zastosuj: # uwaga do przejrzenia",
+  "other": "Sprawdzono po Zastosuj: # uwag do przejrzenia"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Kolizje",
+ "ai_after.group.hosted": "Poza elementem nadrzędnym",
+ "ai_after.group.room_door": "Pomieszczenia bez drzwi",
+ "ai_after.group.sheet_dims": "Arkusze bez wymiarów",
+ "ai_after.group.wall_end": "Niepołączone ściany",
+ "ai_after.more": "Jeszcze {n} na karcie Sprawdzenia",
+ "ai_after.tip": "Sprawdzono to, co zapisało Zastosuj: kolizje, końce ścian, drzwi do pomieszczeń, elementy osadzone i wymiary arkuszy. Kliknij uwagę, aby przejść do niej.",
+ "ai_meter.cache": "pamięć podręczna {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "pozostało z limitu projektu: {left} z {cap}",
+ "ai_meter.over": "jeden krok może kosztować do {step}, limit projektu pozostawia {left}",
+ "ai_meter.step": "#{n} {model}: wejście {in} · wyjście {out} · pamięć podręczna {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "wejście {in} · wyjście {out}"
+}

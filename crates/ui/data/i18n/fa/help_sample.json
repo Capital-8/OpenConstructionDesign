@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "حجم گاراژ",
  "help_sample.landscaping": "محوطه‌سازی",
  "help_sample.fire_rating": "مقاومت در برابر آتش",
- "help_sample.other": "سایر"
+ "help_sample.other": "سایر",
+ "help_sample.sheet_elevations": "نماها",
+ "help_sample.sheet_section": "برش",
+ "help_sample.sheet_schedules": "جدول‌ها",
+ "help_sample.elev_north": "نمای شمالی",
+ "help_sample.elev_south": "نمای جنوبی",
+ "help_sample.elev_east": "نمای شرقی",
+ "help_sample.elev_west": "نمای غربی",
+ "help_sample.issue_1": "ترک گچ‌کاری کنار ورودی",
+ "help_sample.issue_1_text": "ترک مویی در گچ‌کاری کنار در ورودی. پیش از رنگ‌آمیزی، سربندِ بالای در را بررسی و ترک را درزگیری کنید.",
+ "help_sample.issue_2": "ارتفاع آستانه‌ی پنجره‌ی آشپزخانه",
+ "help_sample.issue_2_text": "آستانه‌ی پنجره در ۰٫۹ m است، هم‌ارتفاع کانتر برنامه‌ریزی‌شده. آستانه را به ۱٫۰۵ m بالا ببرید یا کانتر را جابه‌جا کنید.",
+ "help_sample.issue_3": "پی‌های ستون‌های تراس",
+ "help_sample.issue_3_text": "ستون‌های تراس هنوز پی ندارند. ابعاد آن‌ها را با مهندس سازه تعیین کنید."
 }

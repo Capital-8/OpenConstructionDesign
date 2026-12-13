@@ -5,5 +5,12 @@
  "first_card.card.step3": "Muuda tabelarvutuses, kontrolli eelvaadet, Rakenda",
  "first_card.card.spreadsheet": "Muuda tabelarvutuses",
  "first_card.card.skip": "Jäta vahele",
- "first_card.card.done": "Valmis: mudel ja tabel ühtivad"
+ "first_card.card.done": "Valmis: mudel ja tabel ühtivad",
+ "first_card.card.pdf": "Joonis PDF-ina",
+ "first_card.card.pdf_hint": "Salvesta joonis 1, esimese korruse plaan, PDF-failina",
+ "first_card.card.estimate": "Hinnang XLSX-ina",
+ "first_card.card.estimate_hint": "Salvesta iga kihi maksumuse hinnang koos korruste kaupa kogustega XLSX-töövihikuna",
+ "first_card.card.estimate_file": "Hinnang",
+ "first_card.card.saved": "Salvestatud {file}",
+ "first_card.card.failed": "Salvestamine ebaõnnestus: {e}"
 }

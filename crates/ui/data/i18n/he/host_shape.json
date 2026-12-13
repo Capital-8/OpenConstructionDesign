@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "ראשי הקירות נותקו",
  "host_shape.status.straight_wall": "נדרש קיר ישר",
  "host_shape.status.roof_extruded": "נוצר גג בהבלטה",
- "warn.kind.cut": "חיתוך או חיבור לא נבנו"
+ "warn.kind.cut": "חיתוך או חיבור לא נבנו",
+ "host_shape.status.dormer_needs_roof": "עליית גג דורשת גג בקומה זו: צייר קודם גג"
 }

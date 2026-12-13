@@ -187,5 +187,6 @@
  "view_props.template_none": "Жок",
  "view_props.template_tip": "Шаблон кээ бир касиеттерди башкарат: алар «(шаблон)» болуп көрүнөт жана шаблондо өзгөртүлөт",
  "view_props.by_template": "{value} (шаблон)",
- "view_props.refused": "Көрүнүштүн касиеттери өзгөртүлгөн жок: {why}"
+ "view_props.refused": "Көрүнүштүн касиеттери өзгөртүлгөн жок: {why}",
+ "view_gfx.cat.group": "Топтор"
 }

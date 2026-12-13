@@ -149,5 +149,6 @@
  "hist.mass_step": "Mass: {what}",
  "hist.slab_edit": "Põrand muudetud",
  "hist.roof_edit": "Katus muudetud",
- "hist.reach": "Assistendi režiim muudetud"
+ "hist.reach": "Assistendi režiim muudetud",
+ "quick.hud.all": "Kõik valiku käsud"
 }

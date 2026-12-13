@@ -54,5 +54,7 @@
  "data_export.info.scale": "지도 축척",
  "data_export.info.crs_code": "CRS 코드",
  "data_export.info.crs_name": "CRS 이름",
- "data_export.info.crs_vertical": "수직 기준계"
+ "data_export.info.crs_vertical": "수직 기준계",
+ "data_export.web.saved": "다운로드됨: {file}",
+ "data_export.web.desktop": "브라우저에서는 아직 사용할 수 없습니다. 데스크톱 프로그램을 사용하세요"
 }

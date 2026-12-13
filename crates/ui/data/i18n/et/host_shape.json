@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "seinte ülaosad eraldatud",
  "host_shape.status.straight_wall": "nõutud on sirge sein",
  "host_shape.status.roof_extruded": "katus väljasurumisega loodud",
- "warn.kind.cut": "Lõiget või ühendust ei ehitatud"
+ "warn.kind.cut": "Lõiget või ühendust ei ehitatud",
+ "host_shape.status.dormer_needs_roof": "katuseaken vajab sellel korrusel katust: joonista esmalt katus"
 }

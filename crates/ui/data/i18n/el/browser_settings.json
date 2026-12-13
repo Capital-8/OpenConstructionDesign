@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Τύπος"
+ "props.type_head": "Τύπος",
+ "recover.killed": "Το πρόγραμμα δεν τερματίστηκε κανονικά και δεν γράφτηκε σημείωση σφάλματος: πιθανότατα τερματίστηκε εξωτερικά.",
+ "wall_ext.label": "Πλευρά τοίχου",
+ "wall_ext.exterior": "Εξωτερική",
+ "wall_ext.interior": "Εσωτερική",
+ "wall_ext.auto": "Αυτόματη",
+ "wall_ext.auto_is": "Αυτόματη ({side})"
 }

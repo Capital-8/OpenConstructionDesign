@@ -1,0 +1,59 @@
+{
+ "ai.status.ai_made": {
+  "one": "# AI määratud väärtus",
+  "other": "# AI määratud väärtust"
+ },
+ "ai.status.auth_hint": "Teenus ei aktsepteerinud võtit. Ava võtmeseaded või proovi uuesti.",
+ "ai.status.background": "Taustal: {name}",
+ "ai.status.background_pct": "Taustal: {name} · {pct}%",
+ "ai.status.connected": "Ühendatud · {where}",
+ "ai.status.draft": "Mustand",
+ "ai.status.erp": {
+  "one": "# lünk ERP jaoks",
+  "other": "# lünka ERP jaoks"
+ },
+ "ai.status.key_rejected": "Võtit ei aktsepteeritud",
+ "ai.status.key_settings": "Ava võtmeseaded",
+ "ai.status.limit": "Limiit: {pct}% päringust",
+ "ai.status.offline": "Ühendus puudub · proovi uuesti {secs} s pärast",
+ "ai.status.problems": {
+  "one": "# probleem",
+  "other": "# probleemi"
+ },
+ "ai.status.saved": "Salvestatud",
+ "ai.status.sev.attention": "Vajab vaatamist",
+ "ai.status.sev.go": "Töötab",
+ "ai.status.sev.stop": "Peatatud",
+ "ai.status.tip.ai_made": "AI määras need parameetrite väärtused.",
+ "ai.status.tip.background": "Töötab taustaülesanne: arvutus, eksport või üleslaadimine.",
+ "ai.status.tip.connected": "Ühendus on seadistatud ja AI-ga saab suhelda.",
+ "ai.status.tip.draft": "Plaan on näidatud, kuid pole kirjutatud. Mudel muutub alles siis, kui vajutad Rakenda.",
+ "ai.status.tip.erp": "ERP-pakett peatub nende lünkade juures. Täida need või küsi AI-lt.",
+ "ai.status.tip.key_rejected": "Teenus ei aktsepteerinud võtit. Ava võtmeseaded ja kontrolli seda.",
+ "ai.status.tip.limit": "Järgmine sõnum võtab suure osa sellest, mida mudel suudab lugeda. Lühenda seda.",
+ "ai.status.tip.offline": "Võrguühendus katkes. AI saadab päringu ise uuesti.",
+ "ai.status.tip.problems": "Mudelil on hoiatusi või vigu. Ava hoiatuspaneel, et neid näha.",
+ "ai.status.tip.saved": "Projekt on kettale salvestatud.",
+ "ai.status.tip.unsaved": "Pärast viimast salvestamist on muudatusi.",
+ "ai.status.tip.unverified": "Neid AI väärtusi pole veel keegi kontrollinud. Kontrolli neid enne ERP-eksporti.",
+ "ai.status.tip.waiting": "AI esitas küsimuse. Vasta sellele, et jätkata.",
+ "ai.status.tip.working": "AI vastab või täidab sammu. Peatamine lõpetab pöörde; midagi ei rakendata.",
+ "ai.status.title_waiting": "AI ootab sind",
+ "ai.status.title_working": "AI töötab",
+ "ai.status.title_working_step": "AI · samm {k} / {n}",
+ "ai.status.undo_tip": "Tagasi: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# muudatus",
+  "other": "# muudatust"
+ },
+ "ai.status.unsaved": "Salvestamata",
+ "ai.status.unverified": {
+  "one": "# kontrollimata AI-väärtus",
+  "other": "# kontrollimata AI-väärtust"
+ },
+ "ai.status.waiting": "Ootab sinu tegevust",
+ "ai.status.working": "AI töötab · {secs} s",
+ "ai.status.working_step": "AI töötab · samm {k} / {n} · {secs} s",
+ "plan.hint.describe": "Kirjelda projekti",
+ "plan.hint.describe.tip": "Ava AI ja kirjelda, mida ehitada"
+}

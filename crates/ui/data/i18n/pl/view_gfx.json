@@ -187,5 +187,6 @@
  "view_props.template_none": "Brak",
  "view_props.template_tip": "Szablon steruje niektórymi właściwościami: wyświetlają się jako „(szablon)” i zmienia się je w szablonie",
  "view_props.by_template": "{value} (szablon)",
- "view_props.refused": "Nie zmieniono właściwości widoku: {why}"
+ "view_props.refused": "Nie zmieniono właściwości widoku: {why}",
+ "view_gfx.cat.group": "Grupy"
 }

@@ -84,7 +84,16 @@
  "api.cmd.merge_copy": "Ühenda kolleegi koopia",
  "api.cmd.source_reimport": "Impordi IFC-allikas uuesti selle failist",
  "api.cmd.set_3d_view": "Sobita 3D-vaade suumiga või lülita selle lõikekast sisse või välja",
- "api.cmd.set_3d_view": "Sobita 3D-vaade suumiga või lülita selle lõikekast sisse või välja",
  "api.cmd.list_groups": "Elemendirühmade loend koos eksemplaride ja liikmetega",
- "api.cmd.list_boundary_links": "Kontuuri servade ja nende järgitavate seinte loend"
+ "api.cmd.list_boundary_links": "Kontuuri servade ja nende järgitavate seinte loend",
+ "api.cmd.render_sheet": "Joonislehe pilt ekraanivälises puhvris",
+ "api.cmd.check_layout": "Ukse vaba ruum, ligipääsetavus ja ruumi laius",
+ "api.cmd.history_recent": "Näita tagasivõtmise logi uusimaid samme",
+ "api.cmd.undo_step": "Võta tagasivõtmise logi uusim samm tagasi",
+ "api.cmd.redo_step": "Too tagasi tagasi võetud samm",
+ "api.cmd.check_ids": "Kontrolli mudelit IDS-i vastu",
+ "api.cmd.open_sample": "Ava näidisprojekt",
+ "api.cmd.list_versions": "Loetle projekti alles hoitud versioonid",
+ "api.cmd.compare_versions": "Võrdle kahte alles hoitud versiooni",
+ "api.cmd.restore_version": "Küsi alles hoitud versiooni taastamist"
 }

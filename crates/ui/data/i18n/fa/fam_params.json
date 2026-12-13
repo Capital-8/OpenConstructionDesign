@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "بدنه",
+ "fam_params.condition": "شرط",
+ "fam_params.copy": "کپی جدول",
+ "fam_params.dim": "بُعد به پارامتر",
+ "fam_params.from": "از صفحه",
+ "fam_params.instance": "پارامتر نمونه",
+ "fam_params.make": "ساخت پارامتر",
+ "fam_params.name": "پارامتر",
+ "fam_params.paste": "اعمال جدول چسبانده‌شده",
+ "fam_params.paste_hint": "سلول‌ها را از یک صفحه‌گسترده بچسبانید: ردیف اول نام پارامترها، ستون اول نام انواع",
+ "fam_params.show_if": "نمایش اگر",
+ "fam_params.tip_condition": "بدنه تا وقتی شرط برقرار است نمایش داده می‌شود، مثلاً Width > 1200 mm؛ خالی یعنی همیشه نمایش",
+ "fam_params.tip_instance": "پارامتر نمونه: فقط همین نمونه. برای فرمول با = شروع کنید",
+ "fam_params.tip_name": "نام پارامتر طول جدید؛ از فاصله‌ی اندازه‌گیری‌شده شروع می‌شود، پس چیزی جابه‌جا نمی‌شود",
+ "fam_params.tip_type": "پارامتر نوع: همه‌ی نمونه‌های این نوع پیروی می‌کنند. برای فرمول با = شروع کنید، مثلاً = Width / 2 - 50 mm",
+ "fam_params.title": "پارامترهای خانواده",
+ "fam_params.to": "تا صفحه",
+ "fam_params.type": "نوع",
+ "fam_params.types": "انواع"
+}

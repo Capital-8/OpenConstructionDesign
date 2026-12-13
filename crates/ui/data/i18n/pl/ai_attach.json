@@ -42,5 +42,15 @@
  "api.cmd.underlay_trace": "Szkicowe ściany prześledzone z dołączonego rysunku",
  "api.cmd.underlay_detail": "Utwórz linie detali z linii załączonego rysunku",
  "ai.tool.plan_from_image": "Odczyt rzutu z obrazu",
- "api.cmd.plan_from_image": "Szkic ścian, drzwi, okien i pomieszczeń odczytanych z załączonego obrazu rzutu lub strony PDF"
+ "api.cmd.plan_from_image": "Szkic ścian, drzwi, okien i pomieszczeń odczytanych z załączonego obrazu rzutu lub strony PDF",
+ "ai.att.plan": "Odczytaj jako rzut piętra",
+ "ai.att.plan_tip": "Odczytaj ten plik jako rzut piętra: ściany, drzwi, okna i pomieszczenia trafią jako szkic do sprawdzenia przed Zastosuj. Rysunek jest odczytywany na tym komputerze; obraz jest wysyłany do modelu w jednym żądaniu",
+ "ai.att.plan_ask": "Odczytaj rzut piętra {name}",
+ "ai.att.plan_done": "Odczytano z rzutu: {walls} ścian, {doors} drzwi, {windows} okien, {rooms} pomieszczeń. Sprawdź szkic, a następnie naciśnij Zastosuj.",
+ "ai.att.plan_check": "Sprawdź proszę:",
+ "ai.att.plan_failed": "Rzutu nie odczytano: {why}",
+ "ai.att.plan_blind": "Wybrany model nie widzi obrazów. Wybierz inny model w ustawieniach.",
+ "ai.att.plan_web": "Odczytanie obrazu jako rzutu nie jest dostępne w przeglądarce",
+ "ai.att.plan_cut": "Odpowiedź została przerwana",
+ "ai.att.plan_bad": "Nie udało się otworzyć obrazu"
 }

@@ -54,5 +54,7 @@
  "data_export.info.scale": "Escala do mapa",
  "data_export.info.crs_code": "Código do SRC",
  "data_export.info.crs_name": "Nome do SRC",
- "data_export.info.crs_vertical": "Datum vertical"
+ "data_export.info.crs_vertical": "Datum vertical",
+ "data_export.web.saved": "Transferido: {file}",
+ "data_export.web.desktop": "Ainda não disponível no navegador: use o programa de secretária"
 }

@@ -38,5 +38,39 @@
  "query.pal.plan": "תוכנית",
  "query.pal.level": "מפלס",
  "query.pal.view": "תצוגה",
- "query.pal.save_filter": "שמירת השאילתה כמסנן פרויקט"
+ "query.pal.save_filter": "שמירת השאילתה כמסנן פרויקט",
+ "query.pal.head": "אלמנטים, תצוגות, מסננים",
+ "query.bulk.tip": "Enter: החל על כל הנבחרים (צעד ביטול אחד)",
+ "query.bulk.name": "שם",
+ "query.bulk.number": "מספר",
+ "query.bulk.formula": "נוסחה",
+ "query.bulk.hint": "נוסחה לכולם: width=width+100",
+ "query.n.wall": {
+  "one": "# קיר",
+  "other": "# קירות"
+ },
+ "query.n.door": {
+  "one": "# דלת",
+  "other": "# דלתות"
+ },
+ "query.n.window": {
+  "one": "# חלון",
+  "other": "# חלונות"
+ },
+ "query.n.opening": {
+  "one": "# פתח",
+  "other": "# פתחים"
+ },
+ "query.n.curtain": {
+  "one": "# קיר מסך",
+  "other": "# קירות מסך"
+ },
+ "query.n.floor": {
+  "one": "# רצפה",
+  "other": "# רצפות"
+ },
+ "query.n.room": {
+  "one": "# חדר",
+  "other": "# חדרים"
+ }
 }

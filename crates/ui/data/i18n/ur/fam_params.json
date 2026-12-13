@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "باڈی",
+ "fam_params.condition": "شرط",
+ "fam_params.copy": "ٹیبل کاپی کریں",
+ "fam_params.dim": "ڈائمینشن کو پیرامیٹر سے جوڑیں",
+ "fam_params.from": "پلین سے",
+ "fam_params.instance": "انسٹینس پیرامیٹر",
+ "fam_params.make": "پیرامیٹر بنائیں",
+ "fam_params.name": "پیرامیٹر",
+ "fam_params.paste": "چسپاں کیا گیا ٹیبل لاگو کریں",
+ "fam_params.paste_hint": "اسپریڈشیٹ سے خانے چسپاں کریں: پہلی قطار پیرامیٹرز کے نام، پہلا کالم قسموں کے نام",
+ "fam_params.show_if": "کب دکھائیں",
+ "fam_params.tip_condition": "باڈی شرط پوری ہونے تک دکھائی جاتی ہے، مثلاً Width > 1200 mm؛ خالی ہو تو ہمیشہ دکھائی جاتی ہے",
+ "fam_params.tip_instance": "انسٹینس کا پیرامیٹر: صرف یہ انسٹینس۔ فارمولا کے لیے = سے شروع کریں",
+ "fam_params.tip_name": "نئے لمبائی پیرامیٹر کا نام؛ یہ ناپے گئے فاصلے سے شروع ہوتا ہے، اس لیے کچھ نہیں ہلتا",
+ "fam_params.tip_type": "قسم کا پیرامیٹر: اس قسم کے ہر انسٹینس پر لاگو ہوگا۔ فارمولا کے لیے = سے شروع کریں، مثلاً = Width / 2 - 50 mm",
+ "fam_params.title": "فیملی پیرامیٹرز",
+ "fam_params.to": "پلین تک",
+ "fam_params.type": "قسم",
+ "fam_params.types": "اقسام"
+}

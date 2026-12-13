@@ -5,5 +5,12 @@
  "first_card.card.step3": "Επεξεργαστείτε στο υπολογιστικό φύλλο, ελέγξτε την προεπισκόπηση, Εφαρμογή",
  "first_card.card.spreadsheet": "Επεξεργασία σε υπολογιστικό φύλλο",
  "first_card.card.skip": "Παράλειψη",
- "first_card.card.done": "Ολοκληρώθηκε: το μοντέλο και το βιβλίο εργασίας ταιριάζουν"
+ "first_card.card.done": "Ολοκληρώθηκε: το μοντέλο και το βιβλίο εργασίας ταιριάζουν",
+ "first_card.card.pdf": "Φύλλο ως PDF",
+ "first_card.card.pdf_hint": "Αποθήκευση του φύλλου 1, της κάτοψης ισογείου, ως αρχείο PDF",
+ "first_card.card.estimate": "Προϋπολογισμός ως XLSX",
+ "first_card.card.estimate_hint": "Αποθήκευση του προϋπολογισμού κάθε στρώματος, με ποσότητες ανά όροφο, ως βιβλίο XLSX",
+ "first_card.card.estimate_file": "Προϋπολογισμός",
+ "first_card.card.saved": "Αποθηκεύτηκε το {file}",
+ "first_card.card.failed": "Δεν ήταν δυνατή η αποθήκευση: {e}"
 }

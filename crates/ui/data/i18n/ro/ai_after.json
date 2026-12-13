@@ -1,0 +1,30 @@
+{
+ "ai.check.comp_off_host": "Componenta stă departe de peretele său",
+ "ai.check.room_no_door": "Încăperea {room} nu are ușă",
+ "ai.check.sheet_no_dims": "Planșa {sheet} arată un plan fără cote",
+ "ai.check.wall_free_end": "Capete de perete nelegate de niciun alt perete: {n}",
+ "ai.items.group.tip": {
+  "one": "Includeți sau excludeți elementul # din acest grup la aplicare",
+  "other": "Includeți sau excludeți toate cele # elemente din acest grup la aplicare"
+ },
+ "ai_after.clean": "Verificare după aplicare: nimic de analizat",
+ "ai_after.failed": "Verificarea de după aplicare nu a putut rula. Deschideți fila Verificări pentru a o relansa.",
+ "ai_after.found": {
+  "one": "Verificare după aplicare: # lucru de analizat",
+  "other": "Verificare după aplicare: # lucruri de analizat"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.group.clash": "Intersecții",
+ "ai_after.group.hosted": "Scoase de pe elementul gazdă",
+ "ai_after.group.room_door": "Încăperi fără ușă",
+ "ai_after.group.sheet_dims": "Planșe fără cote",
+ "ai_after.group.wall_end": "Pereți neconectați",
+ "ai_after.more": "încă {n} în fila Verificări",
+ "ai_after.tip": "Verificat la ce a scris această aplicare: intersecții, capete de perete, uși de încăpere, elemente găzduite și cote de planșă. Faceți clic pe o constatare pentru a ajunge la ea.",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.left": "rămas din plafonul proiectului: {left} din {cap}",
+ "ai_meter.over": "un pas poate costa până la {step}, plafonul proiectului lasă {left}",
+ "ai_meter.step": "#{n} {model}: intrare {in} · ieșire {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "intrare {in} · ieșire {out}"
+}

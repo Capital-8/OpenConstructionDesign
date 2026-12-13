@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Гараж көлемі",
  "help_sample.landscaping": "Абаттандыру",
  "help_sample.fire_rating": "Отқа төзімділік",
- "help_sample.other": "Басқа"
+ "help_sample.other": "Басқа",
+ "help_sample.sheet_elevations": "Көріністер",
+ "help_sample.sheet_section": "Кесінді",
+ "help_sample.sheet_schedules": "Кестелер",
+ "help_sample.elev_north": "Солтүстік көрініс",
+ "help_sample.elev_south": "Оңтүстік көрініс",
+ "help_sample.elev_east": "Шығыс көрініс",
+ "help_sample.elev_west": "Батыс көрініс",
+ "help_sample.issue_1": "Кіреберіс жанындағы сылақ жарығы",
+ "help_sample.issue_1_text": "Кіреберіс есігінің жанындағы сылақтағы шашдай жарық. Бояғанға дейін үстіңгі тіреуішті тексеріңіз және жарықты бітеңіз.",
+ "help_sample.issue_2": "Ас үй терезесінің табалдырық биіктігі",
+ "help_sample.issue_2_text": "Табалдырық 0,9 м-де, жоспарланған жұмыс үстеліндей биікте. Табалдырықты 1,05 м-ге көтеріңіз немесе жұмыс үстелін жылжытыңыз.",
+ "help_sample.issue_3": "Терраса бағаналарының іргетастары",
+ "help_sample.issue_3_text": "Терраса бағаналарының модельде әлі іргетасы жоқ. Оларды конструктор инженермен өлшемдеңіз."
 }

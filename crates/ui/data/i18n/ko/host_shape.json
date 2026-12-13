@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "벽 상단 분리됨",
  "host_shape.status.straight_wall": "직선 벽이 필요합니다",
  "host_shape.status.roof_extruded": "압출 지붕 생성됨",
- "warn.kind.cut": "절단 또는 연결이 만들어지지 않음"
+ "warn.kind.cut": "절단 또는 연결이 만들어지지 않음",
+ "host_shape.status.dormer_needs_roof": "박공창(도머)에는 이 레벨에 지붕이 필요합니다. 먼저 지붕을 그리세요"
 }

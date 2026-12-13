@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Ciclu cu foaia de calcul",
  "tut.spreadsheet.1": "Apăsați Exportă în tabel de mai jos: alegeți ce să includeți și salvați registrul.",
  "tut.spreadsheet.2": "Deschideți registrul într-o aplicație de tabele, modificați o celulă și salvați. Previzualizarea de aici arată modificarea.",
- "tut.spreadsheet.3": "Verificați previzualizarea și apăsați Aplică în model. Ctrl+Z anulează."
+ "tut.spreadsheet.3": "Verificați previzualizarea și apăsați Aplică în model. Ctrl+Z anulează.",
+ "tut.house.title": "Prima dvs. casă",
+ "tut.house.1": "Activați Perete după contur de încăpere. Desenează patru pereți deodată.",
+ "tut.house.2": "Trageți un dreptunghi pe plan, cam de mărimea unei case.",
+ "tut.house.3": "Activați Planșeu.",
+ "tut.house.4": "Faceți clic pe cele patru colțuri exterioare, apoi apăsați Enter.",
+ "tut.house.5": "Activați Ușă.",
+ "tut.house.6": "Indicați un perete și faceți clic.",
+ "tut.house.7": "Activați Fereastră.",
+ "tut.house.8": "Plasați 2 ferestre în pereți.",
+ "tut.house.9": "Activați Acoperiș. Faceți clic pe cele patru colțuri exterioare, apoi apăsați Enter.",
+ "tut.house.10": "Priviți casa în 3D.",
+ "tut.deliver.title": "Planșă, PDF, IFC și salvare",
+ "tut.deliver.1": "Creați o planșă: alegeți formatul hârtiei și confirmați.",
+ "tut.deliver.2": "Plasați planul pe planșă.",
+ "tut.deliver.3": "Salvați planșa ca fișier PDF.",
+ "tut.deliver.4": "Exportați modelul ca fișier IFC.",
+ "tut.deliver.5": "Salvați proiectul."
 }

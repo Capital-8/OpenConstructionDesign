@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Creare, plasare, degrupare, modificare sau ștergere a grupurilor de elemente",
  "api.cmd.edit_boundary_links": "Muchiile conturului plăcii, acoperișului, tavanului sau puțului să urmeze pereți, sau eliberate",
  "api.cmd.tag_elements": "Etichetarea elementelor sau numerotarea în ordine a marcajelor de uși, ferestre și încăperi",
- "api.cmd.replace_text": "Găsește și înlocuiește text în model"
+ "api.cmd.replace_text": "Găsește și înlocuiește text în model",
+ "api.cmd.trim_lines": "Taie două linii până la colțul lor",
+ "api.cmd.extend_line": "Prelungește o linie până la o limită",
+ "api.cmd.align_line": "Aliniază o linie cu altă linie",
+ "api.cmd.set_value_source": "Înregistrează de unde vine o valoare",
+ "api.cmd.distribute_openings": "Distribuie uși sau ferestre de-a lungul peretelui lor",
+ "api.cmd.author_scene": "Construiește o scenă descrisă de niveluri, încăperi, goluri, pardoseli, acoperișuri și structură, într-un singur pas",
+ "api.cmd.create_room": "Creează o încăpere cu pereții, pardoseala, ușile și ferestrele ei, într-un singur pas",
+ "api.cmd.annotate_plans": "Cotează și etichetează planurile de etaj",
+ "api.cmd.make_family": "Creează o familie de componente din ținta; ținta devine o instanță",
+ "api.cmd.elem_describe": "Listează fiecare parametru al unui element, cu tip, unitate și valoare",
+ "api.cmd.elem_set": "Setează un parametru al unui element",
+ "api.cmd.edit_type": "Editează un tip: copiere, nume, straturi, învelire, parametri sau dimensiuni MEP",
+ "api.cmd.elem_set_type": "Dă unui element alt tip sau o copie a tipului său",
+ "api.cmd.mate_connectors": "Unește două componente la conectorii lor, mutându-o pe a doua",
+ "api.cmd.suggest_connections": "Conexiuni tipizate pentru elemente din orice material, cu familia și motivul",
+ "api.cmd.check_connections": "Constatări de distanță, margine și intersecție ale conexiunilor, cu indicii de corectare",
+ "api.cmd.add_revision_cloud": "Nor de revizie"
 }

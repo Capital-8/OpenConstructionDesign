@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garaaži maht",
  "help_sample.landscaping": "Haljastus",
  "help_sample.fire_rating": "Tulepüsivus",
- "help_sample.other": "Muu"
+ "help_sample.other": "Muu",
+ "help_sample.sheet_elevations": "Fassaadid",
+ "help_sample.sheet_section": "Lõige",
+ "help_sample.sheet_schedules": "Tabelid",
+ "help_sample.elev_north": "Põhjafassaad",
+ "help_sample.elev_south": "Lõunafassaad",
+ "help_sample.elev_east": "Idafassaad",
+ "help_sample.elev_west": "Läänefassaad",
+ "help_sample.issue_1": "Krohv pragu sissepääsu juures",
+ "help_sample.issue_1_text": "Juuksepeen pragu sissepääsu ukse kõrval olevas krohvis. Kontrolli ülemist talaosa ja tihenda pragu enne värvimist.",
+ "help_sample.issue_2": "Köögiakna aknalaua kõrgus",
+ "help_sample.issue_2_text": "Aknalaud on 0,9 m kõrgusel, samal kõrgusel kui kavandatud töötasapind. Tõsta aknalaud 1,05 m-ni või teisalda töötasapind.",
+ "help_sample.issue_3": "Terrassi postide vundamendid",
+ "help_sample.issue_3_text": "Terrassi postidel pole mudelis veel vundamente. Dimensioneeri need konstruktorinseneriga."
 }

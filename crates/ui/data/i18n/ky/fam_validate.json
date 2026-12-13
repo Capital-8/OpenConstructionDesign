@@ -22,5 +22,15 @@
  "fam.val.budget": "Аныктама өлчөм бюджетинен ашты",
  "fam.val.budget.hint": "Аны кичине үй-бүлөлөргө бөлүңүз же санын азайтыңыз.",
  "fam.val.eval_timeout": "Текшерүү өтө узакка созулду",
- "fam.val.eval_timeout.hint": "Аныктаманы жөнөкөйлөтүңүз."
+ "fam.val.eval_timeout.hint": "Аныктаманы жөнөкөйлөтүңүз.",
+ "fam.val.missing_meta": "Үй-бүлөдө стандарттык маалыматтар жок",
+ "fam.val.missing_meta.hint": "Версия, uid, түрү, Description, Manufacturer, CostUnit жана классификация коду кошуңуз.",
+ "fam.val.no_symbol": "Үй-бүлөнүн план белгиси жок",
+ "fam.val.no_symbol.hint": "Белги кошуңуз: планда белги көрүнөт, кесилген дене эмес.",
+ "fam.val.mep_no_connector": "Инженердик үй-бүлөнүн коннектору жок",
+ "fam.val.mep_no_connector.hint": "Үй-бүлө түтүк, аба каналы же кабель тармагына кошулушу үчүн коннектор кошуңуз.",
+ "fam.val.literal_material": "Денеде бекитилген материал бар",
+ "fam.val.literal_material.hint": "Жасалгасы өзгөрүшү үчүн денеге материал параметрин бериңиз.",
+ "fam.val.small_body_coarse": "Кичине дене жалпы деңгээлде көрсөтүлөт",
+ "fam.val.small_body_coarse.hint": "Кичине денелерди деталдуулуктун жаңыраак деңгээлдеринде гана көрсөтүңүз."
 }

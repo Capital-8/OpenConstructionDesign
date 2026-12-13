@@ -54,5 +54,7 @@
  "data_export.info.scale": "קנה מידה של המפה",
  "data_export.info.crs_code": "קוד CRS",
  "data_export.info.crs_name": "שם CRS",
- "data_export.info.crs_vertical": "דאטום אנכי"
+ "data_export.info.crs_vertical": "דאטום אנכי",
+ "data_export.web.saved": "הורד: {file}",
+ "data_export.web.desktop": "עדיין לא זמין בדפדפן: השתמש בתוכנית שולחנית"
 }

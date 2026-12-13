@@ -1,0 +1,21 @@
+{
+ "fam_params.body": "ตัวชิ้นส่วน",
+ "fam_params.condition": "เงื่อนไข",
+ "fam_params.copy": "คัดลอกตาราง",
+ "fam_params.dim": "มิติไปยังพารามิเตอร์",
+ "fam_params.from": "จากระนาบ",
+ "fam_params.instance": "พารามิเตอร์อินสแตนซ์",
+ "fam_params.make": "สร้างพารามิเตอร์",
+ "fam_params.name": "พารามิเตอร์",
+ "fam_params.paste": "นำตารางที่วางไปใช้",
+ "fam_params.paste_hint": "วางเซลล์จากสเปรดชีต: แถวแรกคือชื่อพารามิเตอร์ คอลัมน์แรกคือชื่อชนิด",
+ "fam_params.show_if": "แสดงถ้า",
+ "fam_params.tip_condition": "ตัวชิ้นส่วนจะแสดงขณะที่เงื่อนไขเป็นจริง เช่น Width > 1200 mm ว่างไว้จะแสดงเสมอ",
+ "fam_params.tip_instance": "พารามิเตอร์อินสแตนซ์: เฉพาะอินสแตนซ์นี้ เริ่มด้วย = สำหรับสูตร",
+ "fam_params.tip_name": "ชื่อพารามิเตอร์ความยาวใหม่ เริ่มที่ระยะที่วัดได้ จึงไม่มีอะไรเคลื่อนที่",
+ "fam_params.tip_type": "พารามิเตอร์ชนิด: ทุกอินสแตนซ์ของชนิดนี้จะตาม เริ่มด้วย = สำหรับสูตร เช่น = Width / 2 - 50 mm",
+ "fam_params.title": "พารามิเตอร์ของตระกูล",
+ "fam_params.to": "ไปยังระนาบ",
+ "fam_params.type": "ชนิด",
+ "fam_params.types": "ชนิด"
+}

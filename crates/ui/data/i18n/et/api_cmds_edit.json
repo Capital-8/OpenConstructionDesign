@@ -42,5 +42,22 @@
  "api.cmd.edit_groups": "Elemendirühmade loomine, paigutamine, lahutamine, muutmine või kustutamine",
  "api.cmd.edit_boundary_links": "Plaadi, katuse, lae või šahti kontuuri servad seinte järgi või vabaks",
  "api.cmd.tag_elements": "Elementide sildistamine või uste, akende ja ruumide tähiste järjestikune nummerdamine",
- "api.cmd.replace_text": "Leia ja asenda tekst mudelis"
+ "api.cmd.replace_text": "Leia ja asenda tekst mudelis",
+ "api.cmd.trim_lines": "Lõika kaks joont nurgani",
+ "api.cmd.extend_line": "Pikenda joon piirini",
+ "api.cmd.align_line": "Joonda joon teise joonega",
+ "api.cmd.set_value_source": "Salvesta, kust väärtus pärineb",
+ "api.cmd.distribute_openings": "Paiguta uksed või aknad seina ulatuses ühtlaselt",
+ "api.cmd.author_scene": "Koosta kirjeldatud stseen korrustest, ruumidest, avadest, põrandatest, katustest ja konstruktsioonist ühe sammuga",
+ "api.cmd.create_room": "Loo ruum koos seinte, põranda, uste ja akendega ühe sammuga",
+ "api.cmd.annotate_plans": "Dimensioneeri ja märgista korrusplaane",
+ "api.cmd.make_family": "Koosta sihtelemendist komponendiperekond; sihtelement saab ühe eksemplarina",
+ "api.cmd.elem_describe": "Loetle ühe elemendi kõik parameetrid koos liigi, ühiku ja väärtusega",
+ "api.cmd.elem_set": "Määra ühe elemendi üks parameeter",
+ "api.cmd.edit_type": "Muuda tüüpi: kopeeri, nimeta, kihid, ümbris, parameetrid või MEP-mõõtmed",
+ "api.cmd.elem_set_type": "Määra elemendile teine tüüp või selle tüübi koopia",
+ "api.cmd.mate_connectors": "Ühenda kaks komponenti nende liitmikel, liigutades teist",
+ "api.cmd.suggest_connections": "Materjalitüübiga liitmikud mis tahes materjali elementidele koos perekonna ja põhjusega",
+ "api.cmd.check_connections": "Ühenduste vahe-, serva- ja kokkupõrkeleiud koos parandusvihjetega",
+ "api.cmd.add_revision_cloud": "Revisjonipilv"
 }

@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "מסת חניה מקורה",
  "help_sample.landscaping": "פיתוח נוף",
  "help_sample.fire_rating": "עמידות אש",
- "help_sample.other": "אחר"
+ "help_sample.other": "אחר",
+ "help_sample.sheet_elevations": "חזיתות",
+ "help_sample.sheet_section": "חתך",
+ "help_sample.sheet_schedules": "לוחות",
+ "help_sample.elev_north": "חזית צפונית",
+ "help_sample.elev_south": "חזית דרומית",
+ "help_sample.elev_east": "חזית מזרחית",
+ "help_sample.elev_west": "חזית מערבית",
+ "help_sample.issue_1": "סדק בטיח ליד הכניסה",
+ "help_sample.issue_1_text": "סדק שיער בטיח שליד דלת הכניסה. בדוק את המשקוף ואטום את הסדק לפני הצביעה.",
+ "help_sample.issue_2": "גובה אדן חלון המטבח",
+ "help_sample.issue_2_text": "האדן נמצא בגובה 0.9 מ׳, באותו גובה של משטח העבודה המתוכנן. העלה את האדן ל-1.05 מ׳ או הזז את משטח העבודה.",
+ "help_sample.issue_3": "יסודות עמודי הטרסה",
+ "help_sample.issue_3_text": "לעמודי הטרסה אין עדיין יסודות במודל. קבע את המידות עם המהנדס הקונסטרוקטור."
 }

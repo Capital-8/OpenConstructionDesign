@@ -205,5 +205,20 @@
  "whereis.ann.region": "เฮตช์, พื้นที่เติมสี, เติมสี, ลวดลายเติม",
  "whereis.ann.detail_line": "เส้น, โพลีไลน์, เส้นร่าง, เส้น 2 มิติ",
  "whereis.ann.spot_elev": "เครื่องหมายระดับ, เครื่องหมายความสูง, ระดับจุด, เครื่องหมายรูปด้าน",
- "whereis.app.history": "ประวัติการเลิกทำ, บันทึกการทำงาน, รายการประวัติ"
+ "whereis.app.history": "ประวัติการเลิกทำ, บันทึกการทำงาน, รายการประวัติ",
+ "cls.scope.types": "ชนิดของการเลือก",
+ "cls.err.scope_kind": "ระบบนี้มีรหัสอีกประเภท (องค์ประกอบหรือชนิด) เลือกชื่อระบบอื่น",
+ "warn.gone": "องค์ประกอบนี้ไม่อยู่ในโมเดลแล้ว",
+ "whereis.view.detail_level": "ระดับรายละเอียด",
+ "whereis.mgr.design_options": "ตัวเลือกการออกแบบ",
+ "whereis.view.drafting_open": "มุมมองเขียนแบบ",
+ "whereis.view.elevation": "มุมมองด้านหน้า",
+ "whereis.view.filters": "ตัวกรองมุมมอง",
+ "whereis.arch.solid_extrusion": "รูปทรงทึบ",
+ "whereis.arch.skylight": "หน้าต่างบนหลังคา",
+ "whereis.arch.roof": "หลังคาจั่วสี่ด้าน หลังคาจั่ว หลังคาเพิงหมาแหงน",
+ "whereis.help.whats_new": "บันทึกการเปลี่ยนแปลง",
+ "whereis.app.tips": "คำแนะนำ",
+ "whereis.app.messages": "การแจ้งเตือน บันทึกข้อความ",
+ "cmd.app.messages": "ข้อความ"
 }

@@ -187,5 +187,6 @@
  "view_props.template_none": "없음",
  "view_props.template_tip": "템플릿은 일부 속성을 제어: “(템플릿)”으로 표시되며 템플릿에서 변경",
  "view_props.by_template": "{value} (템플릿)",
- "view_props.refused": "뷰 속성이 변경되지 않음: {why}"
+ "view_props.refused": "뷰 속성이 변경되지 않음: {why}",
+ "view_gfx.cat.group": "그룹"
 }

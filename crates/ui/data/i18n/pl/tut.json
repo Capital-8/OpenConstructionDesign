@@ -53,5 +53,6 @@
  "tut.docs.title": "Wymiary i widoki",
  "tut.docs.1": "Umieść wymiar: wskaż dwa punkty lub ścianę.",
  "tut.docs.2": "Utwórz przekrój: narysuj linię przekroju przez cały budynek.",
- "tut.docs.3": "Umieść znacznik: kliknij drzwi, okno lub pomieszczenie."
+ "tut.docs.3": "Umieść znacznik: kliknij drzwi, okno lub pomieszczenie.",
+ "help.sample.no_sheet": "Projekt nie ma arkusza do wydrukowania"
 }

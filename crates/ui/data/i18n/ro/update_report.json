@@ -38,5 +38,6 @@
  "update_check.up.download": "Descarcă {v}",
  "update_check.news.title": "Noutăți în {v}",
  "update_check.news.body": "Ești acum pe versiunea {v}. Iată ce s-a schimbat.",
- "update_check.news.done": "Am înțeles"
+ "update_check.news.done": "Am înțeles",
+ "update_check.up.idle.body": "Vedeți dacă există o versiune mai nouă. Verificarea întreabă GitHub de cea mai recentă versiune și nu trimite nimic despre dvs., sistemul sau proiectul dvs."
 }

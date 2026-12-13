@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "Tühista perekonna muutmine",
+ "cmd.mod.family_edit": "Muuda perekonda kohapeal",
+ "cmd.mod.family_finish": "Lõpeta perekonna muutmine",
+ "fam_inplace.advanced": "Täpsem redaktor",
+ "fam_inplace.already": "Perekonda muudetakse juba: lõpeta või tühista see esmalt",
+ "fam_inplace.bar_title": "Perekonda muudetakse kohapeal",
+ "fam_inplace.cancelled": "Perekonna muutmine tühistati",
+ "fam_inplace.edit_hint": "Muuda osi mis tahes tööriistaga ja lõpeta: iga eksemplar uueneb",
+ "fam_inplace.not_editing": "Ühtegi perekonda ei muudeta",
+ "fam_inplace.one_instance": "Vali üks perekonna eksemplar",
+ "fam_inplace.updated": "Perekond uuendatud kõigis eksemplarides"
+}

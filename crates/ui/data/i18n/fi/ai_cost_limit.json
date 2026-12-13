@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Raja",
+ "ai.cost_limit.change_tip": "Muuta tekoälyavustajan rahamäärärajaa tässä projektissa. 0 kytkee sen pois.",
+ "ai.cost_limit.field": "Raja projektia kohti",
+ "ai.cost_limit.field_hint": "0 tarkoittaa ei rajaa.",
+ "ai.cost_limit.field_tip": "Enimmäismäärä, jonka tekoälyavustaja saa kuluttaa tässä projektissa yhteytesi valuutassa.",
+ "ai.cost_limit.meter": "Tekoälyavustajan kulutus tässä projektissa: {spent} / {cap}",
+ "ai.cost_limit.meter_off": "Tekoälyavustajan kulutus tässä projektissa: {spent}, ei rajaa",
+ "ai.cost_limit.meter_tip": "Mitä tekoälyavustaja on maksanut tässä projektissa yhteytesi hinnoilla, verrattuna projektikohtaiseen rajaan. Vuoroa, joka ylittäisi rajan, ei lähetetä.",
+ "ai.cost_limit.open": "Avaa rajat",
+ "ai.cost_limit.open_tip": "Avaa tekoälyasetukset valitaksesi toisen rajan tai kytkeäksesi sen pois.",
+ "ai.cost_limit.raise": "Nosta arvoon {to} ja jatka",
+ "ai.cost_limit.raise_busy": "Odota ensin käynnissä olevan pyynnön valmistumista.",
+ "ai.cost_limit.raise_tip": "Aseta projektin rajaksi {to} ja lähetä viestisi nyt.",
+ "ai.cost_limit.set": "Aseta",
+ "ai.cost_limit.set_empty": "Kirjoita ensin numero. 0 tarkoittaa ei rajaa.",
+ "ai.cost_limit.set_tip": "Tallenna tämä raja projektille.",
+ "ai.cost_limit.settings_hint": "Projektin alkuraja on {n}; 0 kytkee sen pois. Vuoroa, joka ylittäisi rajan, ei lähetetä.",
+ "ai.cost_limit.stop": "Tässä projektissa on kulutettu {spent} rajasta {cap}. Mitään ei lähetetty palveluntarjoajalle.",
+ "ai.cost_limit.stop_est": "Tässä projektissa on kulutettu {spent} rajasta {cap}, ja tämän kaltainen vuoro maksaa noin {est}. Mitään ei lähetetty palveluntarjoajalle.",
+ "ai.cost_limit.stop_title": "Ei lähetetty: projektin tekoälyraja on täynnä"
+}

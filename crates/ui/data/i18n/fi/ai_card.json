@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Tiivistä tekoälyavustaja",
+ "ai.card.error": "Jokin epäonnistui: avaa tekoälyavustaja nähdäksesi mikä",
+ "ai.card.expand": "Avaa tekoälyavustaja",
+ "ai.card.jump": "Siirry uusimpaan",
+ "ai.card.jump_new": {
+  "one": "# uusi",
+  "other": "# uutta"
+ },
+ "ai.card.leave": "Tämä pysäyttää käynnissä olevan vastauksen ja hylkää odottavan luonnoksen. Keskustelu itsessään säilyy.",
+ "ai.card.leave_no": "Pysy täällä",
+ "ai.card.leave_yes": "Jatka",
+ "ai.card.left": "Siirrä vasemmalle",
+ "ai.card.menu": "Kortin sijainti",
+ "ai.card.new": "Uusi keskustelu",
+ "ai.card.pill": "Vaihe {k} / {n} · {name}",
+ "ai.card.pill_wait": "Odotetaan mallia",
+ "ai.card.pin": "Kiinnitä sivuun",
+ "ai.card.previous": "Edellinen keskustelu",
+ "ai.card.reset": "Palauta sijainti ja koko",
+ "ai.card.right": "Siirrä oikealle",
+ "ai.card.tag": "Tuo tämä elementti näkyviin",
+ "ai.card.tag_many": "Piilotettuja elementtejä: {n}. Avaa luettelo",
+ "ai.card.tag_row": "Elementti {n}",
+ "ai.card.unpin": "Irrota kiinnitys ja kelluta piirustuksen päällä",
+ "ai.card.unread": {
+  "one": "# uusi viesti",
+  "other": "# uutta viestiä"
+ }
+}

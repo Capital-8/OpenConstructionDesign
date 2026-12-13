@@ -18,5 +18,6 @@
  "host_shape.status.top_detached": "верхи стін від'єднано",
  "host_shape.status.straight_wall": "потрібна пряма стіна",
  "host_shape.status.roof_extruded": "дах видавлюванням створено",
- "warn.kind.cut": "Виріз або прив'язку не побудовано"
+ "warn.kind.cut": "Виріз або прив'язку не побудовано",
+ "host_shape.status.dormer_needs_roof": "мансарда потребує даху на цьому рівні: спершу накресліть дах"
 }

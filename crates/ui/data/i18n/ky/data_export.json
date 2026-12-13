@@ -54,5 +54,7 @@
  "data_export.info.scale": "Картанын масштабы",
  "data_export.info.crs_code": "КС коду",
  "data_export.info.crs_name": "КС аталышы",
- "data_export.info.crs_vertical": "Тик датум"
+ "data_export.info.crs_vertical": "Тик датум",
+ "data_export.web.saved": "Жүктөлдү: {file}",
+ "data_export.web.desktop": "Браузерде азырынча жеткиликсиз: иштеп турган программаны колдонуңуз"
 }

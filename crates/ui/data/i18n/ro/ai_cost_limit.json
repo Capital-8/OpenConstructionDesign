@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.change": "Limită",
+ "ai.cost_limit.change_tip": "Modificați limita de bani a asistentului AI în acest proiect. 0 o dezactivează.",
+ "ai.cost_limit.field": "Limită pe proiect",
+ "ai.cost_limit.field_hint": "0 înseamnă fără limită.",
+ "ai.cost_limit.field_tip": "Cât poate cheltui cel mult asistentul AI în acest proiect, în moneda conexiunii dvs.",
+ "ai.cost_limit.meter": "Cheltuiala asistentului AI în acest proiect: {spent} din {cap}",
+ "ai.cost_limit.meter_off": "Cheltuiala asistentului AI în acest proiect: {spent}, fără limită",
+ "ai.cost_limit.meter_tip": "Cât a costat asistentul AI în acest proiect, la prețurile conexiunii dvs., comparat cu limita pe proiect. O tură care ar depăși limita nu este trimisă.",
+ "ai.cost_limit.open": "Deschide limitele",
+ "ai.cost_limit.open_tip": "Deschideți setările AI pentru a alege altă limită sau a o dezactiva.",
+ "ai.cost_limit.raise": "Ridicați la {to} și continuați",
+ "ai.cost_limit.raise_busy": "Așteptați mai întâi terminarea cererii în curs.",
+ "ai.cost_limit.raise_tip": "Setează limita proiectului la {to} și trimite acum mesajul dvs.",
+ "ai.cost_limit.set": "Setează",
+ "ai.cost_limit.set_empty": "Scrieți mai întâi un număr. 0 înseamnă fără limită.",
+ "ai.cost_limit.set_tip": "Salvează această limită pentru proiect.",
+ "ai.cost_limit.settings_hint": "Un proiect pornește cu o limită de {n}; 0 o dezactivează. O tură care ar depăși limita nu este trimisă.",
+ "ai.cost_limit.stop": "Proiectul a cheltuit {spent} din limita de {cap}. Nimic nu a fost trimis furnizorului.",
+ "ai.cost_limit.stop_est": "Proiectul a cheltuit {spent} din limita de {cap}, iar o tură ca a dvs. costă aproximativ {est}. Nimic nu a fost trimis furnizorului.",
+ "ai.cost_limit.stop_title": "Nu a fost trimis: limita AI a proiectului este atinsă"
+}

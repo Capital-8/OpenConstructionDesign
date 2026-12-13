@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "มวลโรงจอดรถ",
  "help_sample.landscaping": "ภูมิทัศน์",
  "help_sample.fire_rating": "การทนไฟ",
- "help_sample.other": "อื่น ๆ"
+ "help_sample.other": "อื่น ๆ",
+ "help_sample.sheet_elevations": "รูปด้าน",
+ "help_sample.sheet_section": "ภาพตัด",
+ "help_sample.sheet_schedules": "ตารางรายการ",
+ "help_sample.elev_north": "รูปด้านทิศเหนือ",
+ "help_sample.elev_south": "รูปด้านทิศใต้",
+ "help_sample.elev_east": "รูปด้านทิศตะวันออก",
+ "help_sample.elev_west": "รูปด้านทิศตะวันตก",
+ "help_sample.issue_1": "รอยแตกของปูนฉาบข้างทางเข้า",
+ "help_sample.issue_1_text": "รอยแตกเส้นเล็กในปูนฉาบข้างประตูทางเข้า ตรวจทับหลังและอุดรอยแตกก่อนทาสี",
+ "help_sample.issue_2": "ความสูงธรณีหน้าต่างครัว",
+ "help_sample.issue_2_text": "ธรณีหน้าต่างอยู่ที่ 0.9 m เท่ากับความสูงของเคาน์เตอร์ที่วางแผนไว้ ยกธรณีหน้าต่างเป็น 1.05 m หรือย้ายเคาน์เตอร์",
+ "help_sample.issue_3": "ฐานรากเสาระเบียง",
+ "help_sample.issue_3_text": "เสาระเบียงยังไม่มีฐานรากในโมเดล กำหนดขนาดร่วมกับวิศวกรโครงสร้าง"
 }

@@ -1,0 +1,44 @@
+{
+ "job.title.checks": "Sprawdzanie modelu",
+ "ms.again": "Sprawdź ponownie",
+ "ms.ai": "Wartości AI niezweryfikowane",
+ "ms.at": "Sprawdzono {time}",
+ "ms.checks": "Sprawdzenia",
+ "ms.erp": "Blokuje publikację w ERP",
+ "ms.errors": {
+  "one": "# błąd",
+  "other": "# błędów"
+ },
+ "ms.failed": "Sprawdzenia nie mogły się wykonać.",
+ "ms.faults": "Usterki modelu",
+ "ms.findings": {
+  "one": "# ustalenie",
+  "other": "# ustaleń"
+ },
+ "ms.never": "Jeszcze nie sprawdzono",
+ "ms.none": "Brak",
+ "ms.notes": {
+  "one": "# uwaga",
+  "other": "# uwag"
+ },
+ "ms.old": "Sprawdzono {time}. Od tego czasu model się zmienił.",
+ "ms.run": "Sprawdź model",
+ "ms.run.tip": "Uruchom wszystkie sprawdzenia na obecnym stanie modelu",
+ "ms.running": "Sprawdzanie…",
+ "ms.show": "Pokaż",
+ "ms.show.never": "Nic jeszcze do pokazania: najpierw sprawdź model",
+ "ms.show.none": "Nic nie znaleziono",
+ "ms.show.old": "Model się zmienił: najpierw sprawdź ponownie",
+ "ms.show.tip": "Otwórz listę ustaleń",
+ "ms.stop": "Anuluj",
+ "ms.stop.tip": "Zatrzymaj sprawdzenia; ostatni wynik pozostaje",
+ "ms.title": "Stan modelu",
+ "ms.values": {
+  "one": "# wartość",
+  "other": "# wartości"
+ },
+ "ms.warnings": {
+  "one": "# ostrzeżenie",
+  "other": "# ostrzeżeń"
+ }
+}

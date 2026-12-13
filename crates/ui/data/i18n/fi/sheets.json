@@ -29,5 +29,6 @@
  "sheets.err.position": "Sijainnin lehdellä on oltava äärellinen luku",
  "sheets.err.crop": "Rajauksen on oltava ei-tyhjä alue",
  "sheets.err.single_view": "Näkymäikkunassa on oltava täsmälleen yksi näkymä",
- "cmd.view.plan_sheets": "Pohjapiirustuslehdet kaikille kerroksille"
+ "cmd.view.plan_sheets": "Pohjapiirustuslehdet kaikille kerroksille",
+ "sheets.new.empty_hint": "Uusi arkki on tyhjä: sijoitat näkymät itse. Tai luo kaikki arkit kerralla pohjapiirroksilla, leikkauksilla ja näkymillä."
 }

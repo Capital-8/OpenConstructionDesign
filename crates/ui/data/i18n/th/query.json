@@ -38,5 +38,39 @@
  "query.pal.plan": "ผัง",
  "query.pal.level": "ชั้น",
  "query.pal.view": "มุมมอง",
- "query.pal.save_filter": "บันทึกคิวรีเป็นตัวกรองโครงการ"
+ "query.pal.save_filter": "บันทึกคิวรีเป็นตัวกรองโครงการ",
+ "query.pal.head": "องค์ประกอบ มุมมอง ตัวกรอง",
+ "query.bulk.tip": "Enter: นำไปใช้กับทั้งหมดที่เลือก (เป็นหนึ่งขั้นย้อนกลับ)",
+ "query.bulk.name": "ชื่อ",
+ "query.bulk.number": "หมายเลข",
+ "query.bulk.formula": "สูตร",
+ "query.bulk.hint": "สูตรสำหรับทั้งหมด: width=width+100",
+ "query.n.wall": {
+  "one": "# ผนัง",
+  "other": "# ผนัง"
+ },
+ "query.n.door": {
+  "one": "# ประตู",
+  "other": "# ประตู"
+ },
+ "query.n.window": {
+  "one": "# หน้าต่าง",
+  "other": "# หน้าต่าง"
+ },
+ "query.n.opening": {
+  "one": "# ช่องเปิด",
+  "other": "# ช่องเปิด"
+ },
+ "query.n.curtain": {
+  "one": "# ผนังม่าน",
+  "other": "# ผนังม่าน"
+ },
+ "query.n.floor": {
+  "one": "# พื้น",
+  "other": "# พื้น"
+ },
+ "query.n.room": {
+  "one": "# ห้อง",
+  "other": "# ห้อง"
+ }
 }

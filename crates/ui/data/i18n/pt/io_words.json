@@ -4,5 +4,11 @@
  "io.w.door": "Porta",
  "io.w.window": "Janela",
  "io.w.room": "Compartimento",
- "io.w.xl_read_only": "Só de leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas."
+ "io.w.xl_read_only": "Só de leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas.",
+ "io.w.est_no_rate": "sem taxa",
+ "io.w.est_complete": "completo: cada camada tem uma taxa",
+ "io.w.est_incomplete": "INCOMPLETO: o total deixa de fora {n} material(is) sem taxa utilizável: {list}. {pct} % do volume está orçamentado.",
+ "io.w.est_status": "Estado do orçamento",
+ "io.w.est_priced_pct": "Volume orçamentado, %",
+ "io.w.est_part_unpriced": "{n} de {of} camadas sem taxa"
 }

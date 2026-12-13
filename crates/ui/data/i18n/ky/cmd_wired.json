@@ -205,5 +205,20 @@
  "whereis.ann.region": "штрихтөө, толтурулган аймак, толтуруу, үлгү менен толтуруу",
  "whereis.ann.detail_line": "сызык, полилиния, чийме сызыгы, 2D сызык",
  "whereis.ann.spot_elev": "деңгээл белгиси, бийиктик белгиси, чекиттик деңгээл, белги",
- "whereis.app.history": "артка кайтаруу тарыхы, журнал, тарых тизмеси"
+ "whereis.app.history": "артка кайтаруу тарыхы, журнал, тарых тизмеси",
+ "cls.scope.types": "Тандалган түрлөр",
+ "cls.err.scope_kind": "Бул система башка түрдөгү кодторду сакайт (элементтер же түрлөр). Башка система атын тандаңыз.",
+ "warn.gone": "Бул элемент модельде эмес.",
+ "whereis.view.detail_level": "Деталдуулук деңгээли",
+ "whereis.mgr.design_options": "Дизайн варианттары",
+ "whereis.view.drafting_open": "Чийүү көрүнүшү",
+ "whereis.view.elevation": "Бийиктик көрүнүшү",
+ "whereis.view.filters": "Көрүнүш фильтрлери",
+ "whereis.arch.solid_extrusion": "Катуу форма",
+ "whereis.arch.skylight": "Чатырдагы терезе",
+ "whereis.arch.roof": "Ирик чатыр, Фронтон чатыры, Бир жантайма чатыр",
+ "whereis.help.whats_new": "Чыгарылыштын жазуулары",
+ "whereis.app.tips": "Кеңештер",
+ "whereis.app.messages": "Билдирүүлөр, Билдирүүлөр журналы",
+ "cmd.app.messages": "Билдирүүлөр"
 }

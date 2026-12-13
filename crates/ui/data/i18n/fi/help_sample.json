@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Autotallin massa",
  "help_sample.landscaping": "Pihatyöt",
  "help_sample.fire_rating": "Palonkestävyys",
- "help_sample.other": "Muu"
+ "help_sample.other": "Muu",
+ "help_sample.sheet_elevations": "Julkisivut",
+ "help_sample.sheet_section": "Leikkaus",
+ "help_sample.sheet_schedules": "Luettelot",
+ "help_sample.elev_north": "Pohjoisjulkisivu",
+ "help_sample.elev_south": "Eteläjulkisivu",
+ "help_sample.elev_east": "Itäjulkisivu",
+ "help_sample.elev_west": "Länsijulkisivu",
+ "help_sample.issue_1": "Rappauksen hiushalkeama sisäänkäynnin vieressä",
+ "help_sample.issue_1_text": "Hiushalkeama rappauksessa sisäänkäynnin oven vieressä. Tarkista ylipalkki ja tiivistä halkeama ennen maalausta.",
+ "help_sample.issue_2": "Keittiön ikkunan alapuolen korkeus",
+ "help_sample.issue_2_text": "Ikkunan alapuoli on 0,9 m, sama korkeus kuin suunnitellulla työtasolla. Nosta alapuoli 1,05 m:iin tai siirrä työtaso.",
+ "help_sample.issue_3": "Terassin pilarien perustukset",
+ "help_sample.issue_3_text": "Terassin pilareilla ei ole vielä perustuksia mallissa. Mitoita ne rakennesuunnittelijan kanssa."
 }

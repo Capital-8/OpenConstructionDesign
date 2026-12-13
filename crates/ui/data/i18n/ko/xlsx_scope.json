@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "카테고리를 하나 이상 선택하세요.",
  "xlsx_scope.no_level": "활성 레벨을 찾을 수 없습니다.",
  "xlsx_scope.export": "내보내기",
- "xlsx_scope.preview_scope": "내보낸 범위: {scope}. 범위 밖의 요소는 변경되거나 삭제되지 않습니다."
+ "xlsx_scope.preview_scope": "내보낸 범위: {scope}. 범위 밖의 요소는 변경되거나 삭제되지 않습니다.",
+ "xlsx_scope.all": "전체",
+ "xlsx_scope.none": "없음"
 }

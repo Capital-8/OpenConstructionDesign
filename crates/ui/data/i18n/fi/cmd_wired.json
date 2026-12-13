@@ -205,5 +205,20 @@
  "whereis.ann.region": "täyttö, täytetty alue, kuviotäyttö",
  "whereis.ann.detail_line": "viiva, polyviiva, luonnosviiva, 2D-viiva",
  "whereis.ann.spot_elev": "korkeusmerkki, korkeusmerkintä, pistekorkeus",
- "whereis.app.history": "kumoushistoria, päiväkirja, historialuettelo"
+ "whereis.app.history": "kumoushistoria, päiväkirja, historialuettelo",
+ "cls.scope.types": "Valinnan tyypit",
+ "cls.err.scope_kind": "Tämä järjestelmä sisältää muunlaisia koodeja (elementtejä tai tyyppejä). Valitse toinen järjestelmänimi.",
+ "warn.gone": "Tämä elementti ei ole enää mallissa.",
+ "whereis.view.detail_level": "Yksityiskohtaisuuden taso",
+ "whereis.mgr.design_options": "Suunnitteluvaihtoehdot",
+ "whereis.view.drafting_open": "Piirustusnäkymä",
+ "whereis.view.elevation": "Päätykuva",
+ "whereis.view.filters": "Näkymän suodattimet",
+ "whereis.arch.solid_extrusion": "Kiinteä muoto",
+ "whereis.arch.skylight": "Kattoikkuna",
+ "whereis.arch.roof": "Valmiskatto, harjakatto, pulpettikatto",
+ "whereis.help.whats_new": "Julkaisutiedot",
+ "whereis.app.tips": "Vinkit",
+ "whereis.app.messages": "Ilmoitukset, viestiloki",
+ "cmd.app.messages": "Viestit"
 }

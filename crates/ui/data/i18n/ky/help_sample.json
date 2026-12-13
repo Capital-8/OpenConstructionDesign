@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Гараж көлөмү",
  "help_sample.landscaping": "Көркөмдөө",
  "help_sample.fire_rating": "Өрткө туруктуулук",
- "help_sample.other": "Башка"
+ "help_sample.other": "Башка",
+ "help_sample.sheet_elevations": "Фасадлар",
+ "help_sample.sheet_section": "Кесим",
+ "help_sample.sheet_schedules": "Таблицалар",
+ "help_sample.elev_north": "Түндүк фасады",
+ "help_sample.elev_south": "Түштүк фасады",
+ "help_sample.elev_east": "Чыгыш фасады",
+ "help_sample.elev_west": "Батыш фасады",
+ "help_sample.issue_1": "Кире бериштеги штукатурканын жарык жаракасы",
+ "help_sample.issue_1_text": "Кире берише эшиктин жанындагы штукатурканын жука жарака. Боёодон мурун перемычканы текшериңиз жана жарака жабыңыз.",
+ "help_sample.issue_2": "Ашканадагы терезенин подоконник бийиктиги",
+ "help_sample.issue_2_text": "Подоконник 0,9 м, пландалган иш үстөлүнүн бийиктиги менен бирдей. Подоконникти 1,05 мге көтөрүңүз же иш үстөлүн жылдырыңыз.",
+ "help_sample.issue_3": "Терраса колонналарынын пойдеворлору",
+ "help_sample.issue_3_text": "Терраса колонналарында моделде али пойдеворлор жок. Аларды курулмачы инженер менен өлчөңүз."
 }

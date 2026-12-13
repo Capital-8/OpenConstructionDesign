@@ -189,5 +189,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "قسم"
+ "props.type_head": "قسم",
+ "recover.killed": "پروگرام معمول کے مطابق ختم نہیں ہوا اور کریش نوٹ نہیں لکھا: غالباً باہر سے بند کیا گیا۔",
+ "wall_ext.label": "دیوار کی طرف",
+ "wall_ext.exterior": "بیرونی",
+ "wall_ext.interior": "اندرونی",
+ "wall_ext.auto": "خودکار",
+ "wall_ext.auto_is": "خودکار ({side})"
 }

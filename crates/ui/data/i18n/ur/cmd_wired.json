@@ -205,5 +205,20 @@
  "whereis.ann.region": "ہیچ، بھرا علاقہ، فل، پیٹرن فل",
  "whereis.ann.detail_line": "لائن، پولی لائن، ڈرافٹ لائن، 2d line",
  "whereis.ann.spot_elev": "لیول مارک، اونچائی کا نشان، اسپاٹ لیول، ایلیویشن مارک",
- "whereis.app.history": "واپسی کی تاریخ، جرنل، ہسٹری فہرست"
+ "whereis.app.history": "واپسی کی تاریخ، جرنل، ہسٹری فہرست",
+ "cls.scope.types": "انتخاب کی اقسام",
+ "cls.err.scope_kind": "اس سسٹم میں دوسری قسم کے کوڈ ہیں (عناصر یا اقسام)۔ سسٹم کا کوئی اور نام چنیں۔",
+ "warn.gone": "یہ عنصر اب ماڈل میں نہیں ہے۔",
+ "whereis.view.detail_level": "تفصیل کی سطح",
+ "whereis.mgr.design_options": "ڈیزائن آپشنز",
+ "whereis.view.drafting_open": "ڈرافٹنگ ویو",
+ "whereis.view.elevation": "ایلیویشن ویو",
+ "whereis.view.filters": "ویو فلٹرز",
+ "whereis.arch.solid_extrusion": "ٹھوس شکل",
+ "whereis.arch.skylight": "چھت کی کھڑکی",
+ "whereis.arch.roof": "ہپ چھت، گیبل چھت، شیڈ چھت",
+ "whereis.help.whats_new": "ریلیز نوٹس",
+ "whereis.app.tips": "اشارے",
+ "whereis.app.messages": "اطلاعات، پیغامات کا لاگ",
+ "cmd.app.messages": "پیغامات"
 }

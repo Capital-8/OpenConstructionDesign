@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "Odustani od uređivanja obitelji",
+ "cmd.mod.family_edit": "Uredi obitelj na mjestu",
+ "cmd.mod.family_finish": "Završi uređivanje obitelji",
+ "fam_inplace.advanced": "Napredni uređivač",
+ "fam_inplace.already": "Obitelj se već uređuje: prvo je završite ili odustanite od nje",
+ "fam_inplace.bar_title": "Uređivanje obitelji na mjestu",
+ "fam_inplace.cancelled": "Uređivanje obitelji otkazano",
+ "fam_inplace.edit_hint": "Uredite dijelove bilo kojim alatom, zatim završite: ažurira se svaka instanca",
+ "fam_inplace.not_editing": "Nijedna obitelj se ne uređuje",
+ "fam_inplace.one_instance": "Odaberite jednu instancu obitelji",
+ "fam_inplace.updated": "Obitelj ažurirana u svim instancama"
+}

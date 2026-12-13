@@ -190,5 +190,11 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tip"
+ "props.type_head": "Tip",
+ "recover.killed": "Programul nu s-a încheiat normal și nu a scris o notă de eroare: probabil a fost oprit din exterior.",
+ "wall_ext.label": "Fața peretelui",
+ "wall_ext.exterior": "Exterior",
+ "wall_ext.interior": "Interior",
+ "wall_ext.auto": "Automată",
+ "wall_ext.auto_is": "Automată ({side})"
 }

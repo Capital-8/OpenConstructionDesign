@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_cancel": "Скасувати редагування родини",
+ "cmd.mod.family_edit": "Редагувати родину на місці",
+ "cmd.mod.family_finish": "Завершити редагування родини",
+ "fam_inplace.advanced": "Розширений редактор",
+ "fam_inplace.already": "Родину вже редагують: спершу завершіть або скасуйте це",
+ "fam_inplace.bar_title": "Редагування родини на місці",
+ "fam_inplace.cancelled": "Редагування родини скасовано",
+ "fam_inplace.edit_hint": "Редагуйте частини будь-яким інструментом, потім завершіть: оновиться кожен екземпляр",
+ "fam_inplace.not_editing": "Родину не редагують",
+ "fam_inplace.one_instance": "Виберіть один екземпляр родини",
+ "fam_inplace.updated": "Родину оновлено в кожному екземплярі"
+}

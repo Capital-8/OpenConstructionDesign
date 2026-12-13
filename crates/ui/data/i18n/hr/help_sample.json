@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Volumen garaže",
  "help_sample.landscaping": "Uređenje okoliša",
  "help_sample.fire_rating": "Vatrootpornost",
- "help_sample.other": "Ostalo"
+ "help_sample.other": "Ostalo",
+ "help_sample.sheet_elevations": "Pročelja",
+ "help_sample.sheet_section": "Presjek",
+ "help_sample.sheet_schedules": "Tablice",
+ "help_sample.elev_north": "Sjeverno pročelje",
+ "help_sample.elev_south": "Južno pročelje",
+ "help_sample.elev_east": "Istočno pročelje",
+ "help_sample.elev_west": "Zapadno pročelje",
+ "help_sample.issue_1": "Pukotina na žbuci kod ulaza",
+ "help_sample.issue_1_text": "Vlasasta pukotina u žbuci pored ulaznih vrata. Provjerite nadvoj i zatvorite pukotinu prije bojanja.",
+ "help_sample.issue_2": "Visina parapeta kuhinjskog prozora",
+ "help_sample.issue_2_text": "Parapet je na 0,9 m, na istoj visini kao planirana radna ploča. Podignite parapet na 1,05 m ili pomaknite radnu ploču.",
+ "help_sample.issue_3": "Temelji stupova terase",
+ "help_sample.issue_3_text": "Stupovi terase još nemaju temelje u modelu. Dimenzionirajte ih s konstruktorom."
 }

@@ -14,5 +14,7 @@
  "xlsx_scope.no_categories": "เลือกอย่างน้อยหนึ่งหมวดหมู่",
  "xlsx_scope.no_level": "ไม่พบระดับที่ใช้งาน",
  "xlsx_scope.export": "ส่งออก",
- "xlsx_scope.preview_scope": "ขอบเขตที่ส่งออก: {scope} องค์ประกอบนอกขอบเขตจะไม่ถูกเปลี่ยนหรือลบ"
+ "xlsx_scope.preview_scope": "ขอบเขตที่ส่งออก: {scope} องค์ประกอบนอกขอบเขตจะไม่ถูกเปลี่ยนหรือลบ",
+ "xlsx_scope.all": "ทั้งหมด",
+ "xlsx_scope.none": "ไม่มี"
 }

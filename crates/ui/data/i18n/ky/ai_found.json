@@ -41,5 +41,6 @@
  },
  "ai.tool.set_view_props": "Көрүнүштүн касиеттерин өзгөртүү",
  "ai.tool.create_section": "Кесим түзүү",
- "ai.tool.set_3d_view": "3D көрүнүштү тууралоо"
+ "ai.tool.set_3d_view": "3D көрүнүштү тууралоо",
+ "ai.tool.open_sample": "Үлгү долбоорун ачуу"
 }

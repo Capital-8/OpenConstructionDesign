@@ -1,0 +1,11 @@
+{
+ "job.stage.draft": "Izrada nacrta",
+ "job.title.ai": "AI radi",
+ "sb.tasks.desc": "Prikazuje svaki zadatak koji se izvodi. Svaki se ovdje može odustati.",
+ "sb.tasks.more": {
+  "one": "# zadatak više se izvodi",
+  "other": "# zadatka više se izvodi"
+ },
+ "sb.tasks.stop": "Odustani: {name}",
+ "sb.tasks.title": "Trenutno se izvodi"
+}

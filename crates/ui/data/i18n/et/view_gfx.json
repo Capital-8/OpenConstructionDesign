@@ -187,5 +187,6 @@
  "view_props.template_none": "Puudub",
  "view_props.template_tip": "Mall juhib mõningaid atribuute: need kuvatakse kujul „(mall)“ ja neid muudetakse mallis",
  "view_props.by_template": "{value} (mall)",
- "view_props.refused": "Vaate atribuute ei muudetud: {why}"
+ "view_props.refused": "Vaate atribuute ei muudetud: {why}",
+ "view_gfx.cat.group": "Rühmad"
 }
