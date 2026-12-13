@@ -254,11 +254,15 @@ pub fn lower_op_in(
             target: lower_targets(target, sets)?,
             to: lower_ref(to)?,
         }],
-        PlanOp::Create { slot0, items, .. } => {
+        PlanOp::Create { slot0, items, lib } => {
             let mut ops = Vec::with_capacity(items.len());
             for (i, e) in items.iter().enumerate() {
                 let slot = slot0 + i as u32;
-                ops.push(lower_elem(slot, e)?);
+                let mut op = lower_elem(slot, e)?;
+                if let Some(Some(spec)) = lib.get(i) {
+                    put_lib_type(&mut op, spec)?;
+                }
+                ops.push(op);
                 if let NewElem::Room { height, .. } = e {
                     ops.push(room_height(slot, *height));
                 }
@@ -481,6 +485,35 @@ fn room_height(slot: u32, h: f64) -> Op {
 
 fn opt_ty(r: &Option<ElRef>) -> Result<Option<Ref>, String> {
     r.as_ref().map(lower_ref).transpose()
+}
+
+/// Field of a v1 door or window that carries its library type.
+const LIB_TYPE: &str = "library_type";
+
+fn put_lib_type(op: &mut Op, spec: &ddc_model::DoorWindowTypeSpec) -> Result<(), String> {
+    let Op::Create { el: NewEl::Door { fields, .. } | NewEl::Window { fields, .. }, .. } = op else {
+        return Err("a library type belongs to a door or window".into());
+    };
+    let v = json!({
+        "kind": spec.kind, "name": spec.name, "material": spec.material, "prefix": spec.prefix,
+    });
+    fields.push(plain(LIB_TYPE, v));
+    Ok(())
+}
+
+/// The library type a v1 door or window carries, if any.
+fn lifted_lib_type(op: &Op) -> Result<Option<ddc_model::DoorWindowTypeSpec>, String> {
+    let Op::Create { el: NewEl::Door { fields, .. } | NewEl::Window { fields, .. }, .. } = op else {
+        return Ok(None);
+    };
+    let Some(f) = fields.iter().find(|f| f.name == LIB_TYPE) else {
+        return Ok(None);
+    };
+    let text = |k: &str| f.value.v.get(k).and_then(J::as_str).map(str::to_string);
+    let (Some(kind), Some(name)) = (text("kind"), text("name")) else {
+        return Err(format!("field {LIB_TYPE} needs kind and name"));
+    };
+    Ok(Some(ddc_model::DoorWindowTypeSpec { kind, name, material: text("material"), prefix: text("prefix") }))
 }
 
 fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
@@ -984,6 +1017,7 @@ fn lift_group(
     if creates {
         let mut items: Vec<NewElem> = Vec::with_capacity(g.ops.len());
         let mut slot0 = 0;
+        let mut lib: Vec<Option<ddc_model::DoorWindowTypeSpec>> = vec![];
         for o in &g.ops {
             if let Some((slot, h)) = lifted_room_height(o) {
                 // only right after the room it sizes
@@ -1002,12 +1036,17 @@ fn lift_group(
             } else if slot != slot0 + items.len() as u32 {
                 return Err(format!("slot {slot} does not follow slot {slot0}"));
             }
+            lib.resize(items.len(), None);
+            lib.push(lifted_lib_type(o)?);
             items.push(e);
+        }
+        while lib.last().is_some_and(Option::is_none) {
+            lib.pop();
         }
         for (i, e) in items.iter().enumerate() {
             slots.insert(slot0 + i as u32, e.cat().to_string());
         }
-        return Ok((PlanOp::Create { slot0, items, lib: vec![] }, None));
+        return Ok((PlanOp::Create { slot0, items, lib }, None));
     }
     let [op] = g.ops.as_slice() else {
         return Err(format!("{} ops make no single plan item", g.ops.len()));

@@ -17,7 +17,7 @@ use crate::{ColumnSpec, Model, OpeningSpec, RoofKind, RoofSpec, RoomSpec, SlabSp
 pub(super) const ROOM_HEIGHT: f64 = 3.0;
 
 // `sill` as a field is the door form (a window has the typed `sill`)
-const OPENING_FIELDS: &[&str] = &["width", "height", "swing_side", "swing_hinge", "sill"];
+const OPENING_FIELDS: &[&str] = &["width", "height", "swing_side", "swing_hinge", "sill", "library_type"];
 const SLAB_FIELDS: &[&str] = &["holes"];
 const ROOF_FIELDS: &[&str] = &["overhang", "offset", "fascia", "gables"];
 const COLUMN_FIELDS: &[&str] = &["base_offset", "top_offset", "structural", "top_at_x", "top_at_y"];
@@ -117,9 +117,21 @@ fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fa
     let spec = OpeningSpec { along, width, sill, height, kind: kind.into() };
     m.opening_fits(wall, &spec)?;
     let swing = Swing { side: f.flag_or("swing_side", false)?, hinge: f.flag_or("swing_hinge", false)? };
+    let lib = f.get("library_type").map(|f| lib_type(&f.value.v)).transpose()?;
     let id = m.add_opening_with(wall, &spec, swing)?;
+    if let Some(t) = lib {
+        m.type_openings(&[(id, t)])?;
+    }
     run.made(slot, cat, id);
     Ok(())
+}
+
+fn lib_type(v: &serde_json::Value) -> Result<crate::DoorWindowTypeSpec, Fail> {
+    let text = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
+    let (Some(kind), Some(name)) = (text("kind"), text("name")) else {
+        return Err(bad_value("`library_type` needs `kind` and `name`").at("/el/fields"));
+    };
+    Ok(crate::DoorWindowTypeSpec { kind, name, material: text("material"), prefix: text("prefix") })
 }
 
 fn room(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
