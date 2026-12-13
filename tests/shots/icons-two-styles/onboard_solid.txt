@@ -1,0 +1,7 @@
+# Onboarding icon step with Solid chosen (colour icons, light theme).
+size 1600x1000
+lang en
+icon-style solid
+onboard 2
+frames 30
+shot onboard_icons_solid.png

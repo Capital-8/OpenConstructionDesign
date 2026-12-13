@@ -1,0 +1,6 @@
+# The ribbon in the Lines style (active tool drawn with the accent body).
+size 1600x1000
+icon-style lines
+run arch.wall
+frames 20
+shot ribbon_lines.png

@@ -1,0 +1,6 @@
+# Settings, appearance page: the icon style row.
+size 1600x1000
+icon-style solid
+settings appearance
+frames 20
+shot settings_icon_style.png

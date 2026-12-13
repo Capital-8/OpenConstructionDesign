@@ -44,6 +44,8 @@
  "theme.icons.duotone_all": "すべて 2 色",
  "theme.icons.filled_outline": "塗りつぶし、アクティブ時は輪郭",
  "theme.icons.ribbon": "カラー",
+ "theme.icons.lines": "線",
+ "theme.icons.solid": "立体",
  "theme.ribbon": "リボン",
  "theme.ribbon_desc": "フルリボン、タブのみ、または小さなボタンの 1 行",
  "theme.ribbon.full": "フル",

@@ -540,7 +540,7 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
         }
     });
     row_k(ui, th, c, f, ICONS, |ui| {
-        let sets = ddc_ui::icons::sets();
+        let sets = ddc_ui::icons::styles();
         let names: Vec<String> = sets
             .iter()
             .map(|s| c.t(&format!("theme.icons.{}", s.id)))

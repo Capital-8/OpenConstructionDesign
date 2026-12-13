@@ -26,6 +26,14 @@ pub enum Direction {
     Monoline,
     /// Role-coloured glyph on an isometric plate (`assets/icons_pick/isometric`).
     Isometric,
+    /// Toolbar style "Lines": one ink, `assets/icons_r/lines`.
+    Lines,
+    /// Lines with the accent body of the active tool, `assets/icons_r/lines_active`.
+    #[serde(rename = "lines_active")]
+    LinesActive,
+    /// Toolbar style "Solid": full colour with gradients, own light and dark files,
+    /// `assets/icons_r/solid_<theme>`.
+    Solid,
 }
 
 impl Direction {
@@ -41,13 +49,24 @@ impl Direction {
             Direction::Color => "color",
             Direction::Monoline => "monoline",
             Direction::Isometric => "isometric",
+            Direction::Lines => "lines",
+            Direction::LinesActive => "lines_active",
+            Direction::Solid => "solid",
         }
+    }
+    /// Directions of the toolbar styles `assets/icons_r`.
+    pub fn is_r(self) -> bool {
+        matches!(self, Direction::Lines | Direction::LinesActive | Direction::Solid)
     }
     /// Files carry their own role colours (swapped for the dark theme at rasterization).
     pub fn is_colour(self) -> bool {
         matches!(
             self,
-            Direction::Ribbon | Direction::Color | Direction::Monoline | Direction::Isometric
+            Direction::Ribbon
+                | Direction::Color
+                | Direction::Monoline
+                | Direction::Isometric
+                | Direction::Solid
         )
     }
     /// Directions of the style pack `assets/icons_pick`.
@@ -102,6 +121,8 @@ impl IconSet {
 struct StyleFile {
     default: &'static str,
     sets: Vec<IconSet>,
+    /// The two toolbar styles the pickers offer (Lines, Solid).
+    styles: Vec<IconSet>,
 }
 
 fn style_file() -> &'static StyleFile {
@@ -120,9 +141,17 @@ pub fn all_sets() -> &'static [IconSet] {
     &style_file().sets
 }
 
-/// The set with `id`; None for an unknown id.
+/// The toolbar styles of the pickers (onboarding, settings), in their order: Lines, Solid.
+pub fn styles() -> &'static [IconSet] {
+    &style_file().styles
+}
+
+/// The toolbar style the product starts with.
+pub const DEFAULT_STYLE: &str = "lines";
+
+/// The set or toolbar style with `id`; None for an unknown id.
 pub fn set(id: &str) -> Option<&'static IconSet> {
-    all_sets().iter().find(|s| s.id == id)
+    all_sets().iter().chain(styles()).find(|s| s.id == id)
 }
 
 /// The product default set.
@@ -134,6 +163,8 @@ pub fn style() -> Style {
 
 /// Optical masters, px.
 pub const MASTERS: [u32; 3] = [16, 20, 24];
+/// Optical masters of the Solid style, px (32 for the large ribbon buttons).
+pub const MASTERS_SOLID: [u32; 3] = [16, 24, 32];
 /// From this logical size up an icon is an illustration and takes `Style::large`.
 pub const LARGE: u32 = 32;
 /// Accent of the duotone surface and spark in the files: only the layer-split marker; the app
@@ -161,6 +192,66 @@ pub fn master_for(px: u32) -> u32 {
     }
 }
 
+/// The master of `dir` drawn for `px` physical pixels: Solid has 16 / 24 / 32, the rest `master_for`.
+pub fn master_for_dir(dir: Direction, px: u32) -> u32 {
+    if dir == Direction::Solid {
+        match px {
+            0..=19 => 16,
+            20..=27 => 24,
+            _ => 32,
+        }
+    } else {
+        master_for(px)
+    }
+}
+
+fn r_table() -> &'static HashMap<&'static str, &'static str> {
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    T.get_or_init(|| crate::fragments::ICONS_R.iter().copied().collect())
+}
+
+/// Command glyphs the toolbar styles draw under another name of the set.
+const ALIASES: &[(&str, &str)] = &[
+    ("import-cad", "cad"),
+    ("import-pdf", "pdf"),
+    ("reimport", "reload"),
+    ("project-info", "info"),
+    ("project-params", "params"),
+    ("match-type", "match"),
+    ("compare-version", "compare"),
+    ("links", "link"),
+    ("paste-levels", "paste"),
+];
+
+fn alias(name: &str) -> &str {
+    ALIASES.iter().find(|(a, _)| *a == name).map_or(name, |&(_, t)| t)
+}
+
+/// The file of a toolbar style; `dark` picks the dark file of Solid. None for other directions.
+pub fn svg_themed(dir: Direction, master: u32, name: &str, dark: bool) -> Option<&'static str> {
+    let style = match dir {
+        Direction::Lines => "lines",
+        Direction::LinesActive => "lines_active",
+        Direction::Solid if dark => "solid_dark",
+        Direction::Solid => "solid_light",
+        _ => return None,
+    };
+    r_table().get(format!("{style}/{master}/{name}").as_str()).copied()
+}
+
+/// Every glyph name the toolbar styles draw, sorted.
+pub fn r_names() -> &'static [&'static str] {
+    static N: OnceLock<Vec<&'static str>> = OnceLock::new();
+    N.get_or_init(|| {
+        let mut v: Vec<&str> = crate::fragments::ICONS_R
+            .iter()
+            .filter_map(|(k, _)| k.strip_prefix("lines/24/"))
+            .collect();
+        v.sort_unstable();
+        v
+    })
+}
+
 fn table() -> &'static HashMap<&'static str, &'static str> {
     static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     T.get_or_init(|| crate::fragments::ICONS_V4.iter().copied().collect())
@@ -178,6 +269,9 @@ fn pick_table() -> &'static HashMap<&'static str, &'static str> {
 
 /// The file `<direction>/<master>/<name>.svg`.
 pub fn svg(dir: Direction, master: u32, name: &str) -> Option<&'static str> {
+    if dir.is_r() {
+        return svg_themed(dir, master, name, false);
+    }
     if dir == Direction::Ribbon {
         return ribbon_table().get(format!("{master}/{name}").as_str()).copied();
     }
@@ -209,11 +303,23 @@ pub fn resolve(name: &str, logical: u32) -> (Direction, &str) {
     resolve_with(style(), name, logical)
 }
 
+/// A glyph the toolbar styles do not draw falls back to the older set (two-tone, filled when active).
 pub fn resolve_with(st: Style, name: &str, logical: u32) -> (Direction, &str) {
-    match name.strip_suffix(".fill") {
-        Some(n) => (st.active, n),
-        None if logical >= LARGE => (st.large, name),
-        None => (st.base, name),
+    let (dir, bare, active) = match name.strip_suffix(".fill") {
+        Some(n) => (st.active, n, true),
+        None if logical >= LARGE => (st.large, name, false),
+        None => (st.base, name, false),
+    };
+    if !dir.is_r() {
+        return (dir, bare);
+    }
+    let to = alias(bare);
+    if svg_themed(dir, 24, to, false).is_some() {
+        (dir, to)
+    } else if active {
+        (Direction::Filled, bare)
+    } else {
+        (Direction::Duotone, bare)
     }
 }
 /// The 24 master of an icon reference (`<name>` outline, `<name>.fill` filled); `None` for a
@@ -258,7 +364,10 @@ pub fn rasterize_as(
     px: u32,
     layer: Layer,
 ) -> Result<ColorImage, IconError> {
-    let svg = svg(dir, master_for(px), name).ok_or_else(|| IconError::Unknown(name.into()))?;
+    if dir == Direction::Solid {
+        return rasterize_solid(name, px, layer);
+    }
+    let svg = svg(dir, master_for_dir(dir, px), name).ok_or_else(|| IconError::Unknown(name.into()))?;
     let res = match layer {
         Layer::Colour(dark) => rasterize_colour(svg, px, dark),
         Layer::Gray(dark) => rasterize_colour(svg, px, dark).map(grey),
@@ -269,6 +378,23 @@ pub fn rasterize_as(
     res.map_err(|e| match e {
         IconError::Parse(_, m) => IconError::Parse(name.into(), m),
         e => e,
+    })
+}
+
+/// A Solid file in its own colours (light or dark file); the mask layers are its coverage in white.
+fn rasterize_solid(name: &str, px: u32, layer: Layer) -> Result<ColorImage, IconError> {
+    let dark = matches!(layer, Layer::Colour(true) | Layer::Gray(true));
+    let svg = svg_themed(Direction::Solid, master_for_dir(Direction::Solid, px), name, dark)
+        .ok_or_else(|| IconError::Unknown(name.into()))?;
+    let img = render_svg(svg, px).map_err(|e| match e {
+        IconError::Parse(_, m) => IconError::Parse(name.into(), m),
+        e => e,
+    })?;
+    Ok(match layer {
+        Layer::Colour(_) => img,
+        Layer::Gray(_) => grey(img),
+        Layer::Accent => ColorImage::filled([px as usize, px as usize], Color32::TRANSPARENT),
+        Layer::All | Layer::Ink => white(img),
     })
 }
 
@@ -487,7 +613,7 @@ impl IconCache {
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         let ctx = ui.ctx().clone();
         let (dir, bare) = self.resolve(name, logical);
-        if dir.is_colour() && svg(dir, master_for(logical), bare).is_some_and(|s| !is_mono(s)) {
+        if dir.is_colour() && svg(dir, master_for_dir(dir, logical), bare).is_some_and(|s| !is_mono(s)) {
             // own colours: the caller's ink only fades them; a faint ink is a disabled command
             let dark = crate::theme::of(&ctx).mode == crate::theme::Mode::Dark;
             let off = color.a() < DISABLED_BELOW;
@@ -498,7 +624,7 @@ impl IconCache {
             }
             return;
         }
-        if dir != Direction::Duotone {
+        if !matches!(dir, Direction::Duotone | Direction::LinesActive) {
             let t = self.get(&ctx, name, logical);
             ui.painter().image(t.id(), rect, uv, color);
             return;
@@ -555,3 +681,6 @@ mod ribbon_tests;
 #[path = "icons_pick_tests.rs"]
 mod pick_tests;
 
+#[cfg(test)]
+#[path = "icons_r_tests.rs"]
+mod r_tests;

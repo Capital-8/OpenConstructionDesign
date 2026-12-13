@@ -44,6 +44,8 @@
  "theme.icons.duotone_all": "بلونين في كل مكان",
  "theme.icons.filled_outline": "ممتلئة، وبالحواف عند التفعيل",
  "theme.icons.ribbon": "ملوّن",
+ "theme.icons.lines": "خطية",
+ "theme.icons.solid": "مجسمة",
  "theme.ribbon": "الشريط",
  "theme.ribbon_desc": "شريط كامل، أو علامات التبويب فقط، أو صف واحد من الأزرار الصغيرة",
  "theme.ribbon.full": "كامل",

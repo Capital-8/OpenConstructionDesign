@@ -1,5 +1,9 @@
 {
  "default": "duotone_all",
+ "styles": [
+  {"id": "lines", "base": "lines", "active": "lines_active", "large": "lines"},
+  {"id": "solid", "base": "solid", "active": "solid", "large": "solid"}
+ ],
  "sets": [
   {"id": "duotone_all", "base": "duotone", "active": "filled", "large": "duotone"},
   {"id": "outline", "base": "outline", "active": "outline", "large": "outline"},

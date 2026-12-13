@@ -1,0 +1,7 @@
+# Onboarding icon step: two cards with a ribbon row each, Lines chosen.
+size 1600x1000
+lang en
+icon-style lines
+onboard 2
+frames 30
+shot onboard_icons_lines.png

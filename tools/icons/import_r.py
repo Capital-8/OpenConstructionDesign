@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+"""Copies the two icon styles of the R toolbar set into `assets/icons_r/<style>/<master>/<app name>.svg`.
+
+usage: python tools/icons/import_r.py <icons source dir> [<assets dir>]
+Styles: lines (outline), lines_active (outline plus accent body), solid_light, solid_dark.
+Control glyphs (chevrons, check) stay with the old set: widgets tint them as one ink."""
+import json
+import shutil
+import sys
+from pathlib import Path
+
+SKIP = ("chevron-", "check")
+
+
+def main(src: Path, out: Path) -> None:
+    names = {}
+    for man in (src / "manifest.json", src / "extra" / "manifest_extra.json"):
+        for i in json.loads(man.read_text(encoding="utf-8"))["icons"]:
+            names.setdefault(i["name"], i.get("app_icon") or i["name"])
+    layouts = {
+        "lines": [("outline", (16, 20, 24))],
+        "lines_active": [("active", (16, 20, 24))],
+        "solid_light": [("solid/light", (16, 24, 32))],
+        "solid_dark": [("solid/dark", (16, 24, 32))],
+    }
+    if out.exists():
+        shutil.rmtree(out)
+    n = 0
+    for style, [(sub, masters)] in layouts.items():
+        for m in masters:
+            dst = out / style / str(m)
+            dst.mkdir(parents=True, exist_ok=True)
+            for base in (src, src / "extra"):
+                for f in sorted((base / sub / str(m)).glob("*.svg")):
+                    app = names.get(f.stem, f.stem)
+                    if app.startswith(SKIP):
+                        continue
+                    shutil.copyfile(f, dst / f"{app}.svg")
+                    n += 1
+    print(n, "files")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2] if len(sys.argv) > 2 else "assets/icons_r"))

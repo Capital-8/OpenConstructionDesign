@@ -1,0 +1,8 @@
+# Onboarding icon step, dark theme, Arabic (right to left).
+size 1600x1000
+lang ar
+theme dark
+icon-style solid
+onboard 2
+frames 30
+shot onboard_icons_solid_dark_ar.png

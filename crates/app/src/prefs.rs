@@ -225,7 +225,7 @@ impl Default for Prefs {
             accent: String::new(),
             font: "inter".into(),
             text_size: 1.0,
-            icon_set: "duotone_all".into(),
+            icon_set: ddc_ui::icons::DEFAULT_STYLE.into(),
             ui_mode: "ribbon".into(),
             mode_layouts: Default::default(),
             focus: String::new(),
@@ -800,6 +800,26 @@ fn legacy_open_after_key_still_loads() {
     assert!(!new.xlsx_open_after);
     assert!(Prefs::parse("").xlsx_open_after);
     assert!(!Prefs::parse(&new.text()).xlsx_open_after);
+}
+
+#[cfg(test)]
+#[test]
+fn icon_style_pref_defaults_to_lines_and_persists() {
+    assert_eq!(Prefs::default().icon_set, "lines");
+    assert_eq!(Prefs::parse("lang=en
+").icon_set, "lines");
+    for id in ["lines", "solid"] {
+        let p = Prefs {
+            icon_set: id.into(),
+            ..Prefs::default()
+        };
+        assert_eq!(Prefs::parse(&p.text()).icon_set, id);
+    }
+    // an unknown id keeps the default; a retired set still loads
+    assert_eq!(Prefs::parse("look.icons=nope
+").icon_set, "lines");
+    assert_eq!(Prefs::parse("look.icons=duotone_all
+").icon_set, "duotone_all");
 }
 
 #[cfg(test)]

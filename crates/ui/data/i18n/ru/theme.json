@@ -44,6 +44,8 @@
  "theme.icons.duotone_all": "Двухцветные везде",
  "theme.icons.filled_outline": "Заливка, контур у активных",
  "theme.icons.ribbon": "Цветные",
+ "theme.icons.lines": "Линейные",
+ "theme.icons.solid": "Объёмные",
  "theme.ribbon": "Лента",
  "theme.ribbon_desc": "Полная лента, только вкладки или одна строка мелких кнопок",
  "theme.ribbon.full": "Полная",

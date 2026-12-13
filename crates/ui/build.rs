@@ -100,6 +100,25 @@ fn icons_pick(root: &str) -> String {
     format!("pub const ICONS_PICK: &[(&str, &str)] = &[\n{body}];\n")
 }
 
+/// The toolbar styles `assets/icons_r/<style>/<master>/<name>.svg` keyed `style/master/name`
+/// (tools/icons/import_r.py writes it): lines, lines_active, solid_light, solid_dark.
+fn icons_r(root: &str) -> String {
+    let mut body = String::new();
+    for style in ["lines", "lines_active", "solid_light", "solid_dark"] {
+        let masters = if style.starts_with("solid") { ["16", "24", "32"] } else { ["16", "20", "24"] };
+        for px in masters {
+            for f in list_ext(&format!("{root}/{style}/{px}"), "svg") {
+                let stem = Path::new(&f).file_stem().unwrap().to_string_lossy().into_owned();
+                body += &format!("    ({:?}, {}),
+", format!("{style}/{px}/{stem}"), include(&f));
+            }
+        }
+    }
+    format!("pub const ICONS_R: &[(&str, &str)] = &[
+{body}];
+")
+}
+
 /// `I18N_ALL`:`(locale code, fragments)` for every folder `data/i18n/<code>/`, sorted by code.
 fn i18n_all(root: &str) -> String {
     println!("cargo:rerun-if-changed={root}");
@@ -194,6 +213,7 @@ fn main() {
     s += &icons_v4("../../docs/design/icons_v4");
     s += &icons_ribbon("../../assets/icons3");
     s += &icons_pick("../../assets/icons_pick");
+    s += &icons_r("../../assets/icons_r");
     println!("cargo:rerun-if-changed=data/icon_style.json");
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("fragments.rs");
     fs::write(out, s).unwrap();

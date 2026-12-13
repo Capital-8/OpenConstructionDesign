@@ -557,7 +557,7 @@ impl EditorApp {
     }
 
     fn ob_icons(&mut self, ui: &mut egui::Ui, fresh: bool, act: &mut Option<Act>) {
-        let sets = ddc_ui::icons::sets();
+        let sets = ddc_ui::icons::styles();
         let wiz = &mut self.chrome.onboard;
         if wiz.caches.len() != sets.len() {
             wiz.caches = sets
@@ -1200,6 +1200,30 @@ mod tests {
     fn every_strip_icon_exists() {
         for i in STRIP {
             assert!(ddc_ui::icons::names().contains(&i), "{i}");
+        }
+    }
+
+    /// The icon step offers exactly the two styles, each named in the languages with bundles
+    /// (the rest fall back to English) and each drawing the whole strip in its own files.
+    #[test]
+    fn the_icon_step_offers_both_styles_with_a_full_preview_strip() {
+        let ids: Vec<&str> = ddc_ui::icons::styles().iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["lines", "solid"]);
+        for lang in ["en", "de", "es", "ar", "ja", "ru"] {
+            let cat = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::from_code(lang));
+            for id in &ids {
+                let key = format!("theme.icons.{id}");
+                let t = cat.t(&key);
+                assert!(!t.is_empty() && t != key, "{lang}: {key}");
+            }
+        }
+        for s in ddc_ui::icons::styles() {
+            for i in STRIP {
+                for n in [i.to_string(), format!("{i}.fill")] {
+                    let (d, _) = ddc_ui::icons::resolve_with(s.style(), &n, 24);
+                    assert!(d.is_r(), "{}: {n} falls back to the older set", s.id);
+                }
+            }
         }
     }
 }

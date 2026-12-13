@@ -1,0 +1,7 @@
+# The ribbon in the Solid style, dark theme (own dark files).
+size 1600x1000
+theme dark
+icon-style solid
+run arch.wall
+frames 20
+shot ribbon_solid_dark.png

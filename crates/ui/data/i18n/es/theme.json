@@ -44,6 +44,8 @@
  "theme.icons.duotone_all": "Bitono en todas partes",
  "theme.icons.filled_outline": "Rellenos, contorno si está activo",
  "theme.icons.ribbon": "Color",
+ "theme.icons.lines": "Lineales",
+ "theme.icons.solid": "Volumétricos",
  "theme.ribbon": "Cinta",
  "theme.ribbon_desc": "Cinta completa, solo pestañas o una fila de botones pequeños",
  "theme.ribbon.full": "Completa",

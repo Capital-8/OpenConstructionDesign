@@ -44,6 +44,8 @@
  "theme.icons.duotone_all": "Überall zweifarbig",
  "theme.icons.filled_outline": "Gefüllt, bei Aktivierung als Kontur",
  "theme.icons.ribbon": "Farbig",
+ "theme.icons.lines": "Linien",
+ "theme.icons.solid": "Räumlich",
  "theme.ribbon": "Menüband",
  "theme.ribbon_desc": "Vollständiges Menüband, nur Tabs oder eine Zeile kleiner Schaltflächen",
  "theme.ribbon.full": "Vollständig",

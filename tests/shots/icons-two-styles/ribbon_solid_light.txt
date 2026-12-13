@@ -1,0 +1,7 @@
+# The ribbon in the Solid style, light theme (gradients, 32 px large buttons).
+size 1600x1000
+theme light
+icon-style solid
+run arch.wall
+frames 20
+shot ribbon_solid_light.png

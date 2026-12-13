@@ -44,6 +44,8 @@
  "theme.icons.duotone_all": "Two-tone everywhere",
  "theme.icons.filled_outline": "Filled, outline when active",
  "theme.icons.ribbon": "Colour",
+ "theme.icons.lines": "Lines",
+ "theme.icons.solid": "Solid",
  "theme.ribbon": "Ribbon",
  "theme.ribbon_desc": "Full ribbon, tabs only, or one row of small buttons",
  "theme.ribbon.full": "Full",
