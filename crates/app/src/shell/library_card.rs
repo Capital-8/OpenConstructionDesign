@@ -262,7 +262,7 @@ fn works_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
     let rs = complib::recipes(&e.def);
     if rs.is_empty() {
         let hint = cat.t("complib.card.no_recipes_hint");
-        kit::empty_note(ui, cat.t("complib.card.no_recipes"), Some(hint.as_str()));
+        widgets::empty_state_compact(ui, th, &cat.t("complib.card.no_recipes"), &hint);
         return;
     }
     for r in &rs {
