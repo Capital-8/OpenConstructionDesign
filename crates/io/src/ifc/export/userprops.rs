@@ -1140,7 +1140,8 @@ mod tests {
         for (i, p) in dids.iter().enumerate() {
             assert_eq!(d.param_value(*p, "wall", dw).unwrap(), Some(PVal::Text(format!("v{i}"))), "{}", defs[i].name);
         }
-        assert!(t0.elapsed().as_secs() < 30, "took {:?}: {}", t0.elapsed(), lap.join(", "));
+        // 120 s: a busy Windows runner took 30 s; the quadratic case needed 887 s.
+        assert!(t0.elapsed().as_secs() < 120, "took {:?}: {}", t0.elapsed(), lap.join(", "));
     }
 
     #[test]
