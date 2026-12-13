@@ -25,7 +25,7 @@ struct Spec {
     tail: &'static [&'static str],
 }
 
-const SPECS: [Spec; 10] = [
+const SPECS: [Spec; 12] = [
     // a ceiling always has a slab type, which is its model type
     Spec {
         kind: "ceiling",
@@ -106,6 +106,7 @@ const SPECS: [Spec; 10] = [
         sql: "SELECT t.id, t.name, e.id FROM strip_footing e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCFOOTINGTYPE",
         predefined: ".STRIP_FOOTING.",
+        tail: &[],
     },
     // a raft is an IfcSlab BASESLAB
     Spec {
@@ -113,6 +114,7 @@ const SPECS: [Spec; 10] = [
         sql: "SELECT t.id, t.name, e.id FROM raft e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCSLABTYPE",
         predefined: ".BASESLAB.",
+        tail: &[],
     },
 ];
 
