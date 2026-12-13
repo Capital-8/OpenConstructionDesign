@@ -1,6 +1,6 @@
 {
  "theme.looks": "Look",
- "theme.looks_desc": "Eine Voreinstellung legt Farben, Akzent, Ecken, Dichte, Schrift, Maßstab, Symbole und Menüband zugleich fest; danach lässt sich jeder Wert unten ändern.",
+ "theme.looks_desc": "Eine Voreinstellung legt Farben, Akzent, Ecken, Dichte, Schrift, Maßstab und Menüband zugleich fest; danach lässt sich jeder Wert unten ändern.",
  "theme.look.studio": "Studio",
  "theme.look.studio.desc": "Ausgewogener Standard: neutrale Grautöne, blauer Akzent, DDC Sans",
  "theme.look.engineer": "Ingenieur",

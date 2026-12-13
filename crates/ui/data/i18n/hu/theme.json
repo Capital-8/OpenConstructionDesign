@@ -1,6 +1,6 @@
 {
  "theme.looks": "Megjelenés",
- "theme.looks_desc": "Egy előre beállított készlet egyszerre állítja a színeket, kiemelést, sarkokat, sűrűséget, betűtípust, méretarányt, ikonokat és szalagot; ezek utána lentebb egyenként módosíthatók.",
+ "theme.looks_desc": "Egy előre beállított készlet egyszerre állítja a színeket, kiemelést, sarkokat, sűrűséget, betűtípust, méretarányt és szalagot; ezek utána lentebb egyenként módosíthatók.",
  "theme.look.studio": "Stúdió",
  "theme.look.studio.desc": "Kiegyensúlyozott alapérték: semleges szürkék, kék kiemelés, DDC Sans",
  "theme.look.engineer": "Mérnöki",

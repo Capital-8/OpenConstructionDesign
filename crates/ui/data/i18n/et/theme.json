@@ -1,6 +1,6 @@
 {
  "theme.looks": "Ilme",
- "theme.looks_desc": "Eelseadistus määrab korraga värvid, rõhuvärvi, nurgad, tiheduse, kirjatüübi, mõõtkava, ikoonid ja lindi; iga seda saab allpool muuta.",
+ "theme.looks_desc": "Eelseadistus määrab korraga värvid, rõhuvärvi, nurgad, tiheduse, kirjatüübi, mõõtkava ja lindi; iga seda saab allpool muuta.",
  "theme.look.studio": "Stuudio",
  "theme.look.studio.desc": "Tasakaalustatud vaikimisi: neutraalsed hallid, sinine rõhuvärv, DDC Sans",
  "theme.look.engineer": "Insenerilik",

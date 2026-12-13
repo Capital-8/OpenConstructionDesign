@@ -1,6 +1,6 @@
 {
  "theme.looks": "外观",
- "theme.looks_desc": "预设会同时设置颜色、强调色、边角、密度、字体、比例、图标和功能区；之后可在下方逐项更改。",
+ "theme.looks_desc": "预设会同时设置颜色、强调色、边角、密度、字体、比例和功能区；之后可在下方逐项更改。",
  "theme.look.studio": "工作室",
  "theme.look.studio.desc": "均衡的默认外观，中性灰、蓝色强调色、DDC Sans",
  "theme.look.engineer": "工程师",

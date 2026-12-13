@@ -1,6 +1,6 @@
 {
  "theme.looks": "Apparence",
- "theme.looks_desc": "Un préréglage fixe les couleurs, l'accent, les angles, la densité, la police, l'échelle, les icônes et le ruban ; chacun peut ensuite être modifié ci-dessous.",
+ "theme.looks_desc": "Un préréglage fixe les couleurs, l'accent, les angles, la densité, la police, l'échelle et le ruban ; chacun peut ensuite être modifié ci-dessous.",
  "theme.look.studio": "Studio",
  "theme.look.studio.desc": "Valeur par défaut équilibrée : gris neutres, accent bleu, DDC Sans",
  "theme.look.engineer": "Ingénieur",

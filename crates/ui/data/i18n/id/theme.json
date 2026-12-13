@@ -1,6 +1,6 @@
 {
  "theme.looks": "Tampilan",
- "theme.looks_desc": "Preset mengatur warna, aksen, sudut, kerapatan, font, skala, ikon, dan pita sekaligus; setiap item dapat diubah di bawah.",
+ "theme.looks_desc": "Preset mengatur warna, aksen, sudut, kerapatan, font, skala, dan pita sekaligus; setiap item dapat diubah di bawah.",
  "theme.look.studio": "Studio",
  "theme.look.studio.desc": "Bawaan seimbang: abu-abu netral, aksen biru, DDC Sans",
  "theme.look.engineer": "Engineer",

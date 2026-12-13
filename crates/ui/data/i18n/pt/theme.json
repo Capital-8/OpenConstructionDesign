@@ -1,6 +1,6 @@
 {
  "theme.looks": "Aparência",
- "theme.looks_desc": "Um predefinido define cores, destaque, cantos, densidade, fonte, escala, ícones e faixa de uma vez; depois cada item pode ser alterado abaixo.",
+ "theme.looks_desc": "Um predefinido define cores, destaque, cantos, densidade, fonte, escala e faixa de uma vez; depois cada item pode ser alterado abaixo.",
  "theme.look.studio": "Estúdio",
  "theme.look.studio.desc": "Padrão equilibrado: cinzas neutros, destaque azul, DDC Sans",
  "theme.look.engineer": "Engenheiro",

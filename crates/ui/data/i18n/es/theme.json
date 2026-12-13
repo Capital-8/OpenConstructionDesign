@@ -1,6 +1,6 @@
 {
  "theme.looks": "Aspecto",
- "theme.looks_desc": "Un preajuste define a la vez colores, acento, esquinas, densidad, fuente, escala, iconos y cinta; después se puede cambiar cada uno abajo.",
+ "theme.looks_desc": "Un preajuste define a la vez colores, acento, esquinas, densidad, fuente, escala y cinta; después se puede cambiar cada uno abajo.",
  "theme.look.studio": "Estudio",
  "theme.look.studio.desc": "Valor por defecto equilibrado: grises neutros, acento azul, DDC Sans",
  "theme.look.engineer": "Ingeniero",

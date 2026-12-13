@@ -1,6 +1,6 @@
 {
  "theme.looks": "룩",
- "theme.looks_desc": "프리셋은 색상, 강조색, 모서리, 밀도, 글꼴, 축척, 아이콘 및 리본을 한 번에 설정합니다. 이후 아래에서 각각 변경할 수 있습니다.",
+ "theme.looks_desc": "프리셋은 색상, 강조색, 모서리, 밀도, 글꼴, 축척 및 리본을 한 번에 설정합니다. 이후 아래에서 각각 변경할 수 있습니다.",
  "theme.look.studio": "스튜디오",
  "theme.look.studio.desc": "균형 잡힌 기본값: 중립 회색, 파란 강조색, DDC Sans",
  "theme.look.engineer": "엔지니어",

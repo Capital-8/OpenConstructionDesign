@@ -1,6 +1,6 @@
 {
  "theme.looks": "Vzhled",
- "theme.looks_desc": "Předvolba nastaví barvy, akcent, rohy, hustotu, písmo, měřítko, ikony a pás najednou; každou hodnotu lze poté níže změnit.",
+ "theme.looks_desc": "Předvolba nastaví barvy, akcent, rohy, hustotu, písmo, měřítko a pás najednou; každou hodnotu lze poté níže změnit.",
  "theme.look.studio": "Studiový",
  "theme.look.studio.desc": "Vyvážená výchozí volba: neutrální šedé, modrý akcent, písmo DDC Sans",
  "theme.look.engineer": "Inženýrský",
