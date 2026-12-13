@@ -298,7 +298,7 @@ fn e2e_opening_type_door_and_window_keep_the_library_type() {
     // undo of the window's Apply drops the window and its type row in one step
     let types = |m: &Model| count(m, "elem_type");
     let n = types(&f.ed.model);
-    let win2 = make(&mut f.ed, "window", None, json!([{"wall": w0, "along": 9.0, "type": "single casement"}]), "opening");
+    let win2 = make(&mut f.ed, "window", None, json!([{"wall": w0, "along": 0.7, "type": "single casement"}]), "opening");
     assert_eq!((types(&f.ed.model), opening_type_of(&f.ed.model, win2[0]).3.as_str()), (n + 1, "W2"));
     f.ed.undo();
     assert_eq!(types(&f.ed.model), n, "one undo removes the new type with the window");
