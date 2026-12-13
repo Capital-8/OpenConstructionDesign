@@ -22,10 +22,17 @@ fn volume(f: &Family) -> Option<f64> {
     f.build(&r, Lod::Medium).ok().map(|b| b.volume)
 }
 
-/// The library text without its format header: the v1 form of the same family.
+/// The library text without its format header and v3 fields: the v1 form of the same family.
 fn without_header(s: &str) -> String {
     s.lines()
-        .filter(|l| !["ddcf ", "version ", "uid ", "kind "].iter().any(|h| l.starts_with(h)))
+        .filter(|l| {
+            ![
+                "ddcf ", "version ", "uid ", "kind ", "license ", "author ", "provenance ", "recipe ", "work ",
+                "resource ",
+            ]
+            .iter()
+            .any(|h| l.starts_with(h))
+        })
         .map(|l| format!("{l}
 "))
         .collect()
@@ -47,7 +54,7 @@ fn ddcf_library_upgrades_with_same_semantics() {
     let mut uids = HashSet::new();
     for s in srcs {
         let mut lib = Family::parse(s).unwrap();
-        assert_eq!(lib.meta.format, 2, "{}", lib.name);
+        assert_eq!(lib.meta.format, 3, "{}", lib.name);
         assert_eq!(lib.meta.version.map(|v| v.to_string()).as_deref(), Some("1.0.0"));
         assert!(uids.insert(lib.meta.uid.clone().unwrap()), "uid clash: {}", lib.name);
         let v1t = without_header(s);
@@ -59,6 +66,7 @@ fn ddcf_library_upgrades_with_same_semantics() {
         assert_eq!(v2.meta.format, 2);
         v2.meta = Meta::default();
         lib.meta = Meta::default();
+        lib.recipes.clear();
         assert_eq!(v2, v1, "{}", v1.name);
         assert_eq!(lib, v1, "{}", v1.name);
         assert_eq!(volume(&v2).map(f64::to_bits), volume(&v1).map(f64::to_bits), "{}", v1.name);
@@ -179,4 +187,39 @@ fn ddcf_family_copy_gets_fresh_uid() {
     assert_eq!(ua, "0123456789abcdef");
     assert_ne!(ub, ua);
     assert!(ddcf::uid_ok(&ub), "{ub}");
+}
+
+/// F2: every built-in family names its licence and origin, its recipes (if any) use known ids
+/// and units, and no price sits in the file.
+#[test]
+fn library_rights_and_recipes_are_valid() {
+    use ddc_geom::component::recipe::{audit, Status};
+    let (mut bad, mut with_recipes) = (Vec::new(), 0);
+    for s in library_sources() {
+        let f = Family::parse(s).unwrap();
+        for why in audit(&f) {
+            bad.push(format!("{}: {why}", f.name));
+        }
+        if !f.recipes.is_empty() {
+            with_recipes += 1;
+            assert!(f.recipes.iter().all(|r| r.status == Status::Draft), "{}: only drafts ship", f.name);
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    assert_eq!(with_recipes, 3);
+    let text = library_sources().join("\n").to_lowercase();
+    for w in ["price", "currency", "\u{20ac}", "$"] {
+        assert!(!text.contains(w), "'{w}' in the library text");
+    }
+}
+
+/// A family with the wrong licence or without provenance is refused by the same check.
+#[test]
+fn library_audit_catches_a_bare_family() {
+    use ddc_geom::component::recipe::audit;
+    let src = library_sources()[0];
+    let no_lic = src.replace("license AGPL-3.0-only\n", "");
+    assert!(audit(&Family::parse(&no_lic).unwrap()).join(";").contains("no license"));
+    let no_prov: String = src.lines().filter(|l| !l.starts_with("provenance ")).map(|l| format!("{l}\n")).collect();
+    assert!(audit(&Family::parse(&no_prov).unwrap()).join(";").contains("no provenance"));
 }

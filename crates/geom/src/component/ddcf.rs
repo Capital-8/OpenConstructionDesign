@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `.ddcf` text format, version 2: header (`ddcf 2`, `version`, `uid`), canonical printer,
+//! `.ddcf` text format, versions 2 and 3: header (`ddcf 2`, `version`, `uid`), canonical printer,
 //! pure v1 -> v2 upgrade and errors with `line:col`. Text without a `ddcf` line is v1 and reads
 //! exactly as before.
 //!
@@ -20,7 +20,10 @@ use super::{doc, Family, FamilyError};
 use std::fmt;
 
 /// Newest format this build reads and writes.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
+
+/// Format `upgrade` gives a v1 text and `fmt` gives a text without v3 fields.
+pub const BASE_FORMAT: u32 = 2;
 
 /// Family version `major.minor.patch`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -64,6 +67,10 @@ pub struct Meta {
     pub version: Option<Version>,
     pub uid: Option<String>,
     pub kind: Option<FamilyKind>,
+    /// ddcf 3: SPDX id of the licence, author and origin of the content.
+    pub license: Option<String>,
+    pub author: Option<String>,
+    pub provenance: Option<String>,
 }
 
 /// `kind`: a generic family (no maker) or a product of a manufacturer.
@@ -90,6 +97,9 @@ impl Default for Meta {
             version: None,
             uid: None,
             kind: None,
+            license: None,
+            author: None,
+            provenance: None,
         }
     }
 }
@@ -109,7 +119,7 @@ pub(super) fn header(m: &mut Meta, index: usize, head: &str, rest: &str) -> Resu
             }
             let n: u32 = rest
                 .parse()
-                .map_err(|_| format!("bad format '{rest}', expected 'ddcf {FORMAT}'"))?;
+                .map_err(|_| format!("bad format '{rest}', expected 'ddcf {BASE_FORMAT}' or 'ddcf {FORMAT}'"))?;
             if n == 0 || n > FORMAT {
                 return Err(format!(
                     "unsupported format '{rest}', this build reads ddcf 1..{FORMAT}"
@@ -145,6 +155,27 @@ pub(super) fn header(m: &mut Meta, index: usize, head: &str, rest: &str) -> Resu
                 }
                 m.uid = Some(rest.to_string());
             }
+        }
+        "license" | "author" | "provenance" => {
+            if m.format < 3 {
+                return Err(format!("'{head}' needs the 'ddcf 3' header on the first line"));
+            }
+            let slot = match head {
+                "license" => &mut m.license,
+                "author" => &mut m.author,
+                _ => &mut m.provenance,
+            };
+            if slot.is_some() {
+                return Err(format!("duplicate '{head}'"));
+            }
+            let v = rest.strip_prefix('"').and_then(|r| r.strip_suffix('"')).unwrap_or(rest);
+            if v.trim().is_empty() || v.contains('"') {
+                return Err(format!("'{head}' needs a text without double quotes"));
+            }
+            if head == "license" && !super::recipe::licence_ok(v) {
+                return Err(format!("bad license '{v}', expected an SPDX id like CC-BY-4.0"));
+            }
+            *slot = Some(v.trim().to_string());
         }
         o => return Err(format!("unknown statement '{o}'")),
     }
@@ -286,7 +317,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "version" => 2,
         "uid" => 3,
         "kind" => 4,
-        "status" => 4,
+        "status" | "license" | "author" | "provenance" => 4,
         "category" => 5,
         "host" => 6,
         "ifc" => 7,
@@ -299,6 +330,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "symbol" => 16,
         "connector" => 17,
         "visible" | "origin" | "nest" => 18,
+        "recipe" | "work" | "resource" => 19,
         "begin" => 30,
         _ => UNRANKED,
     }
@@ -426,9 +458,14 @@ fn print(text: &str, header: Option<&[String]>) -> String {
     s
 }
 
-/// Canonical text of a valid family, keeping its format version.
+/// Canonical text of a valid family, keeping its format version; a `ddcf 3` text without
+/// v3 fields comes back as `ddcf 2`.
 pub fn fmt(text: &str) -> Result<String, DdcfError> {
-    check(text)?;
+    let f = check(text)?;
+    if f.meta.format >= 3 && !f.uses_v3() {
+        let h = [format!("ddcf {BASE_FORMAT}")];
+        return Ok(print(text, Some(&h)));
+    }
     Ok(print(text, None))
 }
 
@@ -471,12 +508,12 @@ pub fn replace_uid(text: &str, uid: &str) -> Option<String> {
 /// A v2 text comes back canonical and otherwise unchanged.
 pub fn upgrade(text: &str) -> Result<String, DdcfError> {
     let f = check(text)?;
-    if f.meta.format >= FORMAT {
+    if f.meta.format >= BASE_FORMAT {
         return Ok(print(text, None));
     }
     let uid = uid_for(&print(text, None));
     let h = [
-        format!("ddcf {FORMAT}"),
+        format!("ddcf {BASE_FORMAT}"),
         "version 1.0.0".to_string(),
         format!("uid {uid}"),
     ];

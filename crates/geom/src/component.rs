@@ -51,6 +51,9 @@ pub mod kernel;
 pub mod meshbody;
 pub mod plant;
 pub mod parts;
+pub mod recipe;
+#[cfg(test)]
+mod recipe_tests;
 pub mod repair;
 #[cfg(test)]
 mod repair_tests;
@@ -324,7 +327,7 @@ pub(crate) const SOLID_HEADS: &[&str] =
 pub(crate) const HEADS: &[&str] = &[
     "family", "category", "host", "ifc", "param", "ref", "type", "symbol", "limit", "ddcf",
     "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "loft", "mesh",
-    "feature", "plant", "source",
+    "feature", "plant", "source", "license", "author", "provenance", "recipe", "work", "resource",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -483,6 +486,8 @@ pub struct Family {
     pub draft: bool,
     /// Format header: `ddcf`, `version`, `uid` (see `ddcf`).
     pub meta: ddcf::Meta,
+    /// ddcf 3: how to build one unit of the family (works and resources, no prices).
+    pub recipes: Vec<recipe::Recipe>,
     /// Evaluation order: indices into `params` (k) and `refs` (params.len() + k).
     order: Vec<usize>,
 }
@@ -952,6 +957,7 @@ impl Family {
             sources: vec![],
             draft: false,
             meta: ddcf::Meta::default(),
+            recipes: vec![],
             order: vec![],
         };
         for (ln, src) in nested {
@@ -971,6 +977,7 @@ impl Family {
         let mut raw_limits: Vec<(usize, String, String, String)> = vec![];
         let mut raw_sources: Vec<(usize, source::ParamSource)> = vec![];
         let mut ifc = None;
+        let mut raw_qty: Vec<(usize, usize)> = vec![];
         // lines with an unclosed parenthesis continue onto the following ones
         let mut stmts: Vec<(usize, String)> = vec![];
         let mut open = 0i32;
@@ -1105,8 +1112,38 @@ impl Family {
                     raw_limits.push((ln, w[0].into(), w[1].into(), w[2].into()));
                 }
                 "source" => raw_sources.push((ln, source::parse(rest).map_err(pe)?)),
-                "ddcf" | "version" | "uid" | "kind" => {
+                "ddcf" | "version" | "uid" | "kind" | "license" | "author" | "provenance" => {
                     ddcf::header(&mut f.meta, si, head, rest).map_err(pe)?
+                }
+                "recipe" | "work" | "resource" => {
+                    if f.meta.format < 3 {
+                        return Err(pe(format!("'{head}' needs the 'ddcf 3' header on the first line")));
+                    }
+                    let find = |f: &Family, v: &str| f.recipes.iter().position(|r| r.variant == v);
+                    let unknown = |v: &str| pe(format!("{head} of unknown recipe '{v}'; write the recipe line first"));
+                    if head == "recipe" {
+                        let r = recipe::parse_recipe(rest).map_err(pe)?;
+                        if find(&f, &r.variant).is_some() {
+                            return Err(pe(format!("duplicate recipe '{}'", r.variant)));
+                        }
+                        ex(&r.qty_base).map_err(pe)?;
+                        raw_qty.push((ln, f.recipes.len()));
+                        f.recipes.push(r);
+                    } else if head == "work" {
+                        let (v, w) = recipe::parse_work(rest).map_err(pe)?;
+                        let k = find(&f, &v).ok_or_else(|| unknown(&v))?;
+                        if f.recipes[k].works.iter().any(|x| x.id == w.id) {
+                            return Err(pe(format!("duplicate work {} in recipe '{v}'", w.id)));
+                        }
+                        f.recipes[k].works.push(w);
+                    } else {
+                        let (v, x) = recipe::parse_resource(rest).map_err(pe)?;
+                        let k = find(&f, &v).ok_or_else(|| unknown(&v))?;
+                        if f.recipes[k].resources.iter().any(|y| y.id == x.id) {
+                            return Err(pe(format!("duplicate resource {} in recipe '{v}'", x.id)));
+                        }
+                        f.recipes[k].resources.push(x);
+                    }
                 }
                 "status" => {
                     f.draft = match rest {
@@ -1167,10 +1204,29 @@ impl Family {
             }
             f.sources.push(s);
         }
+        for (ln, k) in raw_qty {
+            let mut vars = vec![];
+            ex(&f.recipes[k].qty_base)
+                .map_err(|msg| FamilyError::Parse { line: ln, msg })?
+                .vars(&mut vars);
+            if let Some(v) = vars.iter().find(|v| f.param(v).is_none() && !f.refs.iter().any(|r| &r.name == *v)) {
+                return Err(FamilyError::Parse {
+                    line: ln,
+                    msg: format!("qty_base of recipe '{}' uses unknown name '{v}'", f.recipes[k].variant),
+                });
+            }
+        }
         f.order = f.dependency_order()?;
         f.check_names()?;
         f.ext.validate(&f)?;
         Ok(f)
+    }
+
+    /// Whether the family needs the `ddcf 3` header: it carries a licence, author, provenance
+    /// or a recipe.
+    pub fn uses_v3(&self) -> bool {
+        let m = &self.meta;
+        m.license.is_some() || m.author.is_some() || m.provenance.is_some() || !self.recipes.is_empty()
     }
 
     /// `Key=value, Key=value` → values by parameter kind; formula parameters cannot be set.

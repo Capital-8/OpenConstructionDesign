@@ -2,11 +2,13 @@
 # Insertion point: furniture - centre of the plan footprint on the floor; wall-mounted - the wall face, body in +y.
 # Bodies are visible in 3D and on elevations; the plan shows symbols.
 
-ddcf 2
+ddcf 3
 family Table
 version 1.0.0
 uid 1907b1aa55513d9c3e045c1e2bcda6a7
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture TABLE
@@ -38,11 +40,13 @@ extrude Leg3 rect(Right - Leg, Back - Leg, Right, Back) z(0, LegH) mat(Wood) sho
 extrude Leg4 rect(Left, Back - Leg, Left + Leg, Back) z(0, LegH) mat(Wood) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
-ddcf 2
+ddcf 3
 family Chair
 version 1.0.0
 uid 6a03bd63473724e5401f5724cf635742
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture CHAIR
@@ -74,11 +78,13 @@ extrude Back rect(Left, Rear - Back, Right, Rear) z(SeatH, BackH) mat(Frame) sho
 symbol rect(Left, Front, Right, Rear)
 symbol line(Left, Rear - Back, Right, Rear - Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Desk
 version 1.0.0
 uid 0d404b3b1edcee41f70af3c4f5bd1df0
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture DESK
@@ -107,11 +113,13 @@ extrude SideR rect(Right - Panel, Front, Right, Back) z(0, Height - Top) mat(Boa
 extrude Modesty rect(Left + Panel, Back - 2 * Panel, Right - Panel, Back - Panel) z(Height - Top - Modesty, Height - Top) mat(Board) show(medium, fine, 3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
-ddcf 2
+ddcf 3
 family Bed
 version 1.0.0
 uid dc0846a0c1be312f6fa9416b1589a744
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture BED
@@ -144,11 +152,13 @@ symbol line(Left, HeadEnd - Head, Right, HeadEnd - Head)
 symbol rect(Left + 100mm, HeadEnd - Head - 450mm, Right - 100mm, HeadEnd - Head - 100mm) show(medium, fine)
 symbol line(Left, Foot + Length / 3, Right, Foot + Length / 3) show(fine)
 ---
-ddcf 2
+ddcf 3
 family Wardrobe
 version 1.0.0
 uid 789850bb24ffe8289ab4eab0534be8dd
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -181,11 +191,13 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Sofa
 version 1.0.0
 uid ccd4e2ac78f30a8fa6a96472a6a9d11e
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture SOFA
@@ -221,11 +233,13 @@ symbol line(Left + Arm, Front, Left + Arm, Rear - Back)
 symbol line(Right - Arm, Front, Right - Arm, Rear - Back)
 symbol line(0, Front, 0, Rear - Back) show(fine)
 ---
-ddcf 2
+ddcf 3
 family WC
 version 1.0.0
 uid 3666595c2d0b9dda4a10abb6aef6cb37
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host wall
 ifc IfcSanitaryTerminal TOILETPAN
@@ -261,11 +275,13 @@ symbol line(Centre + Width / 2, (TankD + Depth) / 2, Centre + Width / 2 - 40mm, 
 connector Waste pipe sanitary at(Centre, Wall + 150mm, Elevation) dir(0, 0, -1) size(100mm)
 connector Cold pipe cold_water at(Centre + TankW / 2 - 50mm, Wall, Elevation + TankH - 100mm) dir(0, -1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Washbasin
 version 1.0.0
 uid 434395fe944c0348ddee714f751ff9e3
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; recipe norms from DDC CWICR rate codes"
 category plumbing
 host wall
 ifc IfcSanitaryTerminal WASHHANDBASIN
@@ -296,12 +312,31 @@ symbol line(-60mm, Wall, 60mm, Wall) show(fine)
 connector Waste pipe sanitary at(0, Axis, Rim - Bowl) dir(0, 0, -1) size(40mm)
 connector Cold pipe cold_water at(-50mm, Wall, Rim - Bowl - 100mm) dir(0, -1, 0) size(15mm)
 connector Hot pipe hot_water at(50mm, Wall, Rim - Bowl - 100mm) dir(0, -1, 0) size(15mm)
+recipe "Cold water supply" draft set 1
+work "Cold water supply" cwicr:MELI_KAME_KAKAME_METO set 1
+resource "Cold water supply" cwicr:LABOUR labour h 1.49
+resource "Cold water supply" cwicr:MEVO-RI-KARI-KAVO material set 1
+resource "Cold water supply" cwicr:MEPU-SA-KARI-KARI_KAMEKASA material kg 0.2
+resource "Cold water supply" cwicr:RIPU-TO-KAME-KARI_MEKAKAPU material pcs 1
+resource "Cold water supply" cwicr:DXME-MEPU-KARI_KAKAME machine h 0.019
+resource "Cold water supply" cwicr:DXME-KANE-KANE_KAPUVO machine h 0.013
+recipe "Cold and hot water supply" draft set 1
+work "Cold and hot water supply" cwicr:MELI_KAME_KAKAME_MEPU set 1
+resource "Cold and hot water supply" cwicr:LABOUR labour h 1.95
+resource "Cold and hot water supply" cwicr:MEVO-RI-KARI-KAVO material set 1
+resource "Cold and hot water supply" cwicr:MEPU-SA-KARI-KARI_KAMEKASA material kg 0.2
+resource "Cold and hot water supply" cwicr:RIPU-TO-KAME-KARI_MEKAKAPU material pcs 1
+resource "Cold and hot water supply" cwicr:KAME-LI-KALI-RIDX_KAMEKAME material kg 0.03
+resource "Cold and hot water supply" cwicr:DXME-MEPU-KARI_KAKAME machine h 0.02
+resource "Cold and hot water supply" cwicr:DXME-KANE-KANE_KAPUVO machine h 0.013
 ---
-ddcf 2
+ddcf 3
 family Bathtub
 version 1.0.0
 uid a8e986a0059d26ace79632a4033a9a13
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcSanitaryTerminal BATH
@@ -339,11 +374,13 @@ connector Waste pipe sanitary at(Right - Wall - 100mm, 0, 0) dir(0, 0, -1) size(
 connector Cold pipe cold_water at(Right - Wall - 50mm, Back, Height - 100mm) dir(0, 1, 0) size(15mm)
 connector Hot pipe hot_water at(Right - Wall - 150mm, Back, Height - 100mm) dir(0, 1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Counter
 version 1.0.0
 uid 74d20c57b5d93844c274a0f33a28d2a3
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -377,11 +414,13 @@ extrude Worktop rect(Left, Front, Right, Back) z(Height - Worktop, Height) mat(S
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + Overhang, Right, Front + Overhang) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Sink
 version 1.0.0
 uid 99a7eeac5c305a5b948a10729c2bcdaa
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcSanitaryTerminal SINK
@@ -423,11 +462,13 @@ connector Waste pipe sanitary at(0, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
 connector Cold pipe cold_water at(-50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
 connector Hot pipe hot_water at(50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Ceiling Light
 version 1.0.0
 uid deca9cb8dd1ed77fae4f4975d0f7241c
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; recipe norms from DDC CWICR rate codes"
 category lighting
 host ceiling
 ifc IfcLightFixture POINTSOURCE
@@ -452,12 +493,29 @@ symbol circle(0, 0, Diameter / 2)
 symbol line(-Diameter / 2, 0, Diameter / 2, 0) show(medium, fine)
 symbol line(0, -Diameter / 2, 0, Diameter / 2) show(medium, fine)
 connector Power conduit power at(0, 0, -Drop) dir(0, 0, 1) size(20mm)
+recipe "In a suspended ceiling" draft pcs 1
+work "In a suspended ceiling" cwicr:KAVO_KATO_SADXTO_MEDXм pcs 1
+resource "In a suspended ceiling" cwicr:LABOUR labour h 0.944
+resource "In a suspended ceiling" cwicr:RIKA-SA-KAPU-MEKA_KAKAMERI material pcs 1.02
+resource "In a suspended ceiling" cwicr:DXME-KASA-KASA_KAMESA machine h 0.002
+resource "In a suspended ceiling" cwicr:DXME-MEPU-KARI_KAKAME machine h 0.002
+recipe "Normal conditions, single lamp" draft pcs 1
+work "Normal conditions, single lamp" cwicr:KAVO_KATO_SADXTO_KANEм pcs 1
+resource "Normal conditions, single lamp" cwicr:LABOUR labour h 0.7064
+resource "Normal conditions, single lamp" cwicr:RIKA-SA-KAPU-MEKA_KAKAMERI material pcs 1.02
+resource "Normal conditions, single lamp" cwicr:KAME-LI-MESA-KALI_KAKAMEPU material pcs 4.08
+resource "Normal conditions, single lamp" cwicr:KAME-LI-KANE-KASA_KAKAPUME material m 0.2583
+resource "Normal conditions, single lamp" cwicr:KAME-LI-KATO-KAPU_KAKAKAME material kwh 0.0852
+resource "Normal conditions, single lamp" cwicr:DXME-KASA-KASA_KAMESA machine h 0.0088
+resource "Normal conditions, single lamp" cwicr:DXME-MEPU-KARI_KAKAME machine h 0.0087
 ---
-ddcf 2
+ddcf 3
 family Radiator
 version 1.0.0
 uid 589885b9589a9a02c82a3bdb7c00efa3
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; recipe norms from DDC CWICR rate codes"
 category equipment
 host wall
 ifc IfcSpaceHeater RADIATOR
@@ -488,12 +546,35 @@ sweep Return circle(0, 0, Pipe) path(Right - 30mm, Wall + Gap + Depth / 2, Eleva
 symbol rect(Left, Wall + Gap, Right, Wall + Gap + Depth)
 connector Supply pipe heating inlet at(Left + 30mm, Wall, 30mm) dir(0, -1, 0) size(15mm)
 connector Return pipe heating outlet at(Right - 30mm, Wall, 30mm) dir(0, -1, 0) size(15mm)
+recipe "Aluminium or bimetallic, over 4 to 10" draft pcs 1
+work "Aluminium or bimetallic, over 4 to 10" cwicr:MEVO_KATO_KAKANE_KARI pcs 1
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:LABOUR labour h 0.5998
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:MEVO-SA-MEKA-KAPU material pcs 1
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:MEVO-SA-KAVO-KASA material pcs 3
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:KAME-LI-KATO-KAPU_KAKAKAME material kwh 0.0405
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:KAME-LI-MELI-KADX_MEKAMETO material pcs 0.0018
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:DXME-KASA-KASA_KAMESA machine h 0.0032
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:DXME-MEPU-KARI_KAKAME machine h 0.0028
+resource "Aluminium or bimetallic, over 4 to 10" cwicr:DXME-KANE-KANE_KAPUVO machine h 0.0018
+recipe "Cast iron, over 2 to 4" draft pcs 1
+work "Cast iron, over 2 to 4" cwicr:MEVO_KATO_KAKALI_KARI pcs 1
+resource "Cast iron, over 2 to 4" cwicr:LABOUR labour h 0.6713
+resource "Cast iron, over 2 to 4" cwicr:MEVO-SA-MEKA-KALI material pcs 1
+resource "Cast iron, over 2 to 4" cwicr:MEVO-SA-KAVO-KASA_KAKARIRI material pcs 3
+resource "Cast iron, over 2 to 4" cwicr:KAME-LI-MESA-KALI_MEKAMEKA material pcs 3.03
+resource "Cast iron, over 2 to 4" cwicr:KAME-LI-KATO-KAPU_KAKAKAME material kwh 0.0405
+resource "Cast iron, over 2 to 4" cwicr:KAME-LI-MELI-KADX_MEKAMETO material pcs 0.0031
+resource "Cast iron, over 2 to 4" cwicr:DXME-KASA-KASA_KAMESA machine h 0.006
+resource "Cast iron, over 2 to 4" cwicr:DXME-MEPU-KARI_KAKAME machine h 0.0051
+resource "Cast iron, over 2 to 4" cwicr:DXME-KANE-KANE_KAPUVO machine h 0.0036
 ---
-ddcf 2
+ddcf 3
 family Generic Box
 version 1.0.0
 uid 95e93f0d8499a85060af30a0cbba9963
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host face
 ifc IfcBuildingElementProxy ELEMENT
@@ -510,11 +591,13 @@ type "Box" Width=500mm
 extrude Body rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(0, Height) mat(Finish)
 symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 ---
-ddcf 2
+ddcf 3
 family Supply Diffuser
 version 1.0.0
 uid bbc8fd9be4894c5188b6fd168b56e0a6
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category air_terminal
 host ceiling
 ifc IfcAirTerminal DIFFUSER
@@ -539,11 +622,13 @@ symbol line(-Size / 2, -Size / 2, Size / 2, Size / 2) show(medium, fine)
 symbol line(-Size / 2, Size / 2, Size / 2, -Size / 2) show(medium, fine)
 connector Air duct inlet at(0, 0, NeckH) dir(0, 0, 1) size(NeckD)
 ---
-ddcf 2
+ddcf 3
 family Exhaust Grille
 version 1.0.0
 uid f82da9f9e08b3eb907035dc9d111fa98
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category air_terminal
 host ceiling
 ifc IfcAirTerminal GRILLE
@@ -567,11 +652,13 @@ symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 symbol line(-Size / 2, 0mm, Size / 2, 0mm) show(medium, fine)
 connector Air duct outlet at(0, 0, NeckH) dir(0, 0, 1) size(NeckD)
 ---
-ddcf 2
+ddcf 3
 family Air Handling Unit
 version 1.0.0
 uid 494a0b8febc3f5d509ac19734f69b02a
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcUnitaryEquipment AIRHANDLER
@@ -604,11 +691,13 @@ symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 connector Supply duct supply_air outlet at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 connector Return duct return_air inlet at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 ---
-ddcf 2
+ddcf 3
 family VAV Box
 version 1.0.0
 uid dddce82f029a89807963c1a72c5a1e73
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host ceiling
 ifc IfcAirTerminalBox VARIABLEFLOWPRESSUREDEPENDANT
@@ -636,11 +725,13 @@ symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
 connector Inlet duct supply_air inlet at(-Length / 2, 0, Drop + Height / 2) dir(-1, 0, 0) size(InletD)
 ---
-ddcf 2
+ddcf 3
 family Fan Coil Unit
 version 1.0.0
 uid c62988e967690dc271bbe4cfdc16ec55
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host ceiling
 ifc IfcUnitaryEquipment AIRCONDITIONINGUNIT
@@ -671,11 +762,13 @@ symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 connector Supply duct supply_air outlet at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 connector Return duct return_air inlet at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 ---
-ddcf 2
+ddcf 3
 family Socket Outlet
 version 1.0.0
 uid 9864193ebd29c43a5d3f31b9cbd56f25
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category electrical
 host wall
 ifc IfcOutlet POWEROUTLET
@@ -698,11 +791,13 @@ symbol rect(-Width / 2, 0mm, Width / 2, 60mm)
 symbol line(-Width / 2, 60mm, Width / 2, 60mm) show(medium, fine)
 connector Power conduit power at(0, 0, Height / 2) dir(0, -1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Medical Gas Outlet
 version 1.0.0
 uid 2fd00e8ce4f4545bf0689f02d86953e2
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host wall
 ifc IfcMedicalDevice USERDEFINED
@@ -725,11 +820,13 @@ symbol rect(-Width / 2, 0mm, Width / 2, Depth)
 symbol line(-Width / 2, 0mm, Width / 2, Depth) show(medium, fine)
 connector Gas pipe medical_gas at(0, 0, Height / 2) dir(0, -1, 0) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Light Switch
 version 1.0.0
 uid a5b532fe606e1bf022086c88a7be92c1
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category electrical
 host wall
 ifc IfcSwitchingDevice TOGGLESWITCH
@@ -751,11 +848,13 @@ symbol circle(0, 60mm, 30mm)
 symbol line(0, 0mm, 0, 30mm) show(medium, fine)
 connector Power conduit power at(0, 0, Height / 2) dir(0, -1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Distribution Board
 version 1.0.0
 uid e7b7e4f1204f8b564fee2abccf693347
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category electrical
 host wall
 ifc IfcElectricDistributionBoard DISTRIBUTIONBOARD
@@ -782,11 +881,13 @@ symbol rect(-Width / 2, 0mm, Width / 2, Depth)
 symbol line(-Width / 2, 0mm, Width / 2, Depth) show(medium, fine)
 connector Main conduit power at(0, Depth / 2, Height) dir(0, 0, 1) size(50mm)
 ---
-ddcf 2
+ddcf 3
 family Shower Tray
 version 1.0.0
 uid a68a6e62bece86f20eaace979a08e769
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcSanitaryTerminal SHOWER
@@ -823,11 +924,13 @@ connector Waste pipe sanitary at(0, 0, 0) dir(0, 0, -1) size(50mm)
 connector Cold pipe cold_water at(Right - 100mm, Back, 1000mm) dir(0, 1, 0) size(15mm)
 connector Hot pipe hot_water at(Right - 250mm, Back, 1000mm) dir(0, 1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Urinal
 version 1.0.0
 uid 6ceca46173e7b5e9898fd4c5436167b4
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host wall
 ifc IfcSanitaryTerminal URINAL
@@ -856,11 +959,13 @@ symbol circle(Centre, Wall + Depth / 2, Width / 3) show(medium, fine)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 100mm) dir(0, -1, 0) size(50mm)
 connector Cold pipe cold_water at(Centre, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Hospital Bed
 version 1.0.0
 uid 180172fd7d5a0b9917f7141be661b010
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture BED
@@ -904,11 +1009,13 @@ symbol rect(Left + 100mm, HeadEnd - Board - 450mm, Right - 100mm, HeadEnd - Boar
 symbol line(Left, Foot + Length / 4, Left, HeadEnd - Length / 6) show(medium, fine)
 symbol line(Right, Foot + Length / 4, Right, HeadEnd - Length / 6) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Storage Rack
 version 1.0.0
 uid c663f64a2ad75c241407875abd80a2a9
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -951,11 +1058,13 @@ symbol rect(Left, Front, Right, Back)
 symbol line(0, Front, 0, Back) show(medium, fine)
 symbol line(Left, 0, Right, 0) show(fine)
 ---
-ddcf 2
+ddcf 3
 family Car
 version 1.0.0
 uid e3065ba0c53bbfb667ee186b116c80b9
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -989,11 +1098,13 @@ symbol rect(Left + 40mm, Front, Right - 40mm, Rear)
 symbol rect(Left + 150mm, Front + Length * 0.3, Right - 150mm, Rear - Length * 0.2) show(medium, fine)
 symbol line(Left + 40mm, Front + Length * 0.3, Right - 40mm, Front + Length * 0.3) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Reception Desk
 version 1.0.0
 uid 226e4928e03472a294726e5f23883ceb
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture DESK
@@ -1026,11 +1137,13 @@ extrude Riser rect(Left, Front + Ledge - Panel, Right, Front + Ledge) z(WorkH, H
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + Ledge, Right, Front + Ledge) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Locker Bank
 version 1.0.0
 uid 42b08132827215b2b7e8dbba340a5965
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -1061,11 +1174,13 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + Wall, Right, Front + Wall) show(medium, fine)
 symbol line(Left + Width / Doors, Front, Left + Width / Doors, Front + Wall) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Workbench
 version 1.0.0
 uid 35225b74665bcb79105f94ad7e594936
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture TABLE
@@ -1098,11 +1213,13 @@ extrude LowerShelf rect(Left + 50mm, Front + 50mm, Right - 50mm, Back - 50mm) z(
 symbol rect(Left, Front, Right, Back)
 symbol rect(Left + 50mm, Front + 50mm, Right - 50mm, Back - 50mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Lab Bench
 version 1.0.0
 uid 8917a1f38c232ed19c8eac2449f5a37a
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -1140,11 +1257,13 @@ symbol rect(Left, Front, Right, Back)
 symbol rect(Left, Back - ShelfD, Right, Back) show(medium, fine)
 symbol line(Left, Front + 20mm, Right, Front + 20mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Shelf Unit
 version 1.0.0
 uid c9aeb6f2ae307dea67977cc502cfe77b
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -1185,11 +1304,13 @@ extrude TopB rect(Left + Panel, Spine / 2, Right - Panel, Back) z(Height - Shelf
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, 0, Right, 0) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Whiteboard
 version 1.0.0
 uid 82c49e78679ccc3b259c518ad6dd5836
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host wall
 ifc IfcBuildingElementProxy ELEMENT
@@ -1216,11 +1337,13 @@ extrude FrameTop rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth
 extrude FrameBottom rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth + Tray) z(Elevation, Elevation + Frame) mat(Trim) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 ---
-ddcf 2
+ddcf 3
 family Treadmill
 version 1.0.0
 uid 5a59de8cfe4e5fe277bef6cb6f1b003d
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -1253,11 +1376,13 @@ extrude Console rect(Left, Rear - 300mm - 50mm, Right, Rear - 300mm - 50mm + Con
 symbol rect(Left, Front, Right, Rear)
 symbol rect(Left + 100mm, Front + 100mm, Right - 100mm, Rear - 400mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Refrigerator
 version 1.0.0
 uid c8cc519e90f919ee14c739661e28d8b3
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcElectricAppliance FRIDGE_FREEZER
@@ -1289,11 +1414,13 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + 50mm, Right, Front + 50mm) show(medium, fine)
 connector Power conduit power at(0, Back, 300mm) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Bedside Table
 version 1.0.0
 uid 7058064511a6aa9031e1a11950d0c377
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -1321,11 +1448,13 @@ extrude Top rect(Left, Front, Right, Back) z(Height - Top, Height) mat(Wood) sho
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + 20mm, Right, Front + 20mm) show(fine)
 ---
-ddcf 2
+ddcf 3
 family Armchair
 version 1.0.0
 uid 81f47d9a11aff0ebc46240de95cd0a92
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture CHAIR
@@ -1360,11 +1489,13 @@ symbol line(Left + Arm, Rear - Back, Right - Arm, Rear - Back)
 symbol line(Left + Arm, Front, Left + Arm, Rear - Back) show(medium, fine)
 symbol line(Right - Arm, Front, Right - Arm, Rear - Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Grab Rail
 version 1.0.0
 uid 10cd0dc3927328a215eb4d375ca90539
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host wall
 ifc IfcRailing HANDRAIL
@@ -1388,11 +1519,13 @@ extrude PostL rect(Centre - Length / 2, Wall, Centre - Length / 2 + Bar, Stand) 
 extrude PostR rect(Centre + Length / 2 - Bar, Wall, Centre + Length / 2, Stand) z(Elevation, Elevation + Bar) mat(Steel) show(3d, elev)
 symbol rect(Centre - Length / 2, Wall, Centre + Length / 2, Stand + Bar / 2)
 ---
-ddcf 2
+ddcf 3
 family Hinged Grab Rail
 version 1.0.0
 uid 8793c092433445038f15be5f433e18aa
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host wall
 ifc IfcRailing HANDRAIL
@@ -1415,11 +1548,13 @@ extrude Plate rect(Centre - Plate / 2, Wall, Centre + Plate / 2, Wall + 15mm) z(
 extrude Bar rect(Centre - Bar / 2, Wall + 15mm, Centre + Bar / 2, Reach) z(Elevation, Elevation + Bar) mat(Steel) show(3d, elev)
 symbol rect(Centre - Plate / 2, Wall, Centre + Plate / 2, Reach)
 ---
-ddcf 2
+ddcf 3
 family Floor Drain
 version 1.0.0
 uid 7c062fe6ca88f5b821e2807931975b57
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcWasteTerminal FLOORTRAP
@@ -1442,11 +1577,13 @@ symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 symbol circle(0, 0, Body / 2) show(medium, fine)
 connector Waste pipe sanitary at(0, 0, -Depth) dir(0, 0, -1) size(50mm)
 ---
-ddcf 2
+ddcf 3
 family Facade Fin
 version 1.0.0
 uid 6de33544ced9505f8466648da6b2fee6
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcShadingDevice NOTDEFINED
@@ -1477,11 +1614,13 @@ extrude BracketLow rect(-Thick / 2, 0, Thick / 2, 80mm) z(100mm, 250mm) mat(Fin)
 extrude BracketHigh rect(-Thick / 2, 0, Thick / 2, 80mm) z(Height - 250mm, Height - 100mm) mat(Fin) show(medium, fine, 3d, elev)
 symbol rect(-Thick / 2, 0, Thick / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Facade Mullion
 version 1.0.0
 uid be682481f2eacd5288b7be8c82d749ff
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcMember MULLION
@@ -1510,11 +1649,13 @@ type "H120in" Height=120in
 extrude Body poly(-Thick / 2 + 10mm, 0, Thick / 2 - 10mm, 0, Thick / 2 - 10mm, Depth - 25mm, Thick / 2, Depth - 25mm, Thick / 2, Depth, -Thick / 2, Depth, -Thick / 2, Depth - 25mm, -Thick / 2 + 10mm, Depth - 25mm) z(0, Height) mat(Frame) show(3d, elev)
 symbol rect(-Thick / 2, 0, Thick / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Facade Panel
 version 1.0.0
 uid 12a5849aef0b6df431f1e56f27411dd9
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcCovering CLADDING
@@ -1546,11 +1687,13 @@ extrude RailLeft rect(-Width / 2 + 60mm, 0, -Width / 2 + 100mm, Gap) z(0, Height
 extrude RailRight rect(Width / 2 - 100mm, 0, Width / 2 - 60mm, Gap) z(0, Height - 20mm) mat(Cladding) show(medium, fine, 3d, elev)
 symbol rect(-Width / 2, Gap, Width / 2, Gap + Thick)
 ---
-ddcf 2
+ddcf 3
 family Balcony
 version 1.0.0
 uid ef41de075c4e7470fe44fa4cadeb5cbf
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcSlab NOTDEFINED
@@ -1577,11 +1720,13 @@ extrude Left rect(-Width / 2, 0, -Width / 2 + Glass, Depth - Glass) z(0, Rail) m
 extrude Right rect(Width / 2 - Glass, 0, Width / 2, Depth - Glass) z(0, Rail) mat(Pane) show(3d, elev)
 symbol rect(-Width / 2, 0, Width / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Loggia
 version 1.0.0
 uid bdc436aea01875c102bfba587b94ac08
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcSlab NOTDEFINED
@@ -1612,11 +1757,13 @@ extrude Right rect(Width / 2 - Screen, 0, Width / 2, Depth) z(0, Height) mat(Sid
 extrude Top rect(-Width / 2, 0, Width / 2, Depth) z(Height, Height + Slab) mat(Side) show(3d, elev)
 symbol rect(-Width / 2, 0, Width / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Entrance Canopy
 version 1.0.0
 uid e522b1fdc27bbdb2098529a0e7a88bc5
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -1640,11 +1787,13 @@ sweep TieLeft circle(0, 0, 15mm) path(-Width / 2 + 150mm, Depth - 100mm, Lift + 
 sweep TieRight circle(0, 0, 15mm) path(Width / 2 - 150mm, Depth - 100mm, Lift + Thick - 40mm, Width / 2 - 150mm, 20mm, Lift + Thick + 1000mm) mat(Cover) show(medium, fine, 3d, elev)
 symbol rect(-Width / 2, 0, Width / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Paving Slab
 version 1.0.0
 uid fb9d4cb4624374879983023825599b84
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -1663,11 +1812,13 @@ extrude Body rect(-Size / 2 + 5mm, -Size / 2 + 5mm, Size / 2 - 5mm, Size / 2 - 5
 blend Arris rect(-Size / 2 + 5mm, -Size / 2 + 5mm, Size / 2 - 5mm, Size / 2 - 5mm) rect(-Size / 2 + 9mm, -Size / 2 + 9mm, Size / 2 - 9mm, Size / 2 - 9mm) z(Thick - 4mm, Thick) mat(Stone) show(3d, elev)
 symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 ---
-ddcf 2
+ddcf 3
 family Tree
 version 1.0.0
 uid 41b861b272480900156da548b736033d
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category planting
 host floor
 ifc IfcGeographicElement VEGETATION
@@ -1888,11 +2039,13 @@ plant Shade part(shade) form(Form) height(Height * Scale) crown(Crown * Scale) t
 plant Light part(light) form(Form) height(Height * Scale) crown(Crown * Scale) trunk(Trunk * Scale) clear(min(max(Clear * Scale, MinClear), Height * Scale * 0.9)) leaf(Leaf) seed(Seed) mat(Light) show(3d, elev)
 plant Streak part(streak) form(Form) height(Height * Scale) crown(Crown * Scale) trunk(Trunk * Scale) clear(min(max(Clear * Scale, MinClear), Height * Scale * 0.9)) leaf(Leaf) seed(Seed) mat(Streak) show(3d, elev)
 ---
-ddcf 2
+ddcf 3
 family Planter
 version 1.0.0
 uid 065b41d0d13b903ed9905c326454c53d
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category planting
 host floor
 ifc IfcGeographicElement NOTDEFINED
@@ -1925,11 +2078,13 @@ extrude Body rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Lift, Lift +
 extrude Shrub rect(-Length / 2 + 100mm, -Width / 2 + 100mm, Length / 2 - 100mm, Width / 2 - 100mm) z(Lift + Box, Lift + Box + 600mm) mat(Leaves) show(3d, elev)
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 ---
-ddcf 2
+ddcf 3
 family Hedge
 version 1.0.0
 uid b88da4a0b52f68a5aefe9eaafed8d43a
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category planting
 host floor
 ifc IfcGeographicElement VEGETATION
@@ -1985,11 +2140,13 @@ symbol line(Length / 2, -Width * Scale / 2, Length / 2, Width * Scale / 2)
 symbol line(-Length / 2, 0.4 * Width * Scale, Length / 2, 0.4 * Width * Scale)
 symbol line(-Length / 2, -0.4 * Width * Scale, Length / 2, -0.4 * Width * Scale)
 ---
-ddcf 2
+ddcf 3
 family Shrub
 version 1.0.0
 uid 35954be7757489e8bbc676b92d0a41fb
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category planting
 host floor
 ifc IfcGeographicElement VEGETATION
@@ -2022,11 +2179,13 @@ type "Round 48in" Form=0, Height=48in, Crown=54in, Seed=18
 plant Stem part(wood) form(Form) height(Height * Scale) crown(Crown * Scale) trunk(Trunk * Scale) clear(Clear * Scale) leaf(Leaf) seed(Seed + round(Scale * 100)) mat(Bark) show(plan, 3d, elev)
 plant Crown part(foliage) form(Form) height(Height * Scale) crown(Crown * Scale) trunk(Trunk * Scale) clear(Clear * Scale) leaf(Leaf) seed(Seed + round(Scale * 100)) mat(Leaves) show(plan, 3d, elev)
 ---
-ddcf 2
+ddcf 3
 family Lawn
 version 1.0.0
 uid af3481f4d153c19afd9ae483694ebde7
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category planting
 host floor
 ifc IfcGeographicElement NOTDEFINED
@@ -2050,11 +2209,13 @@ extrude EdgeL rect(-Size / 2, -Size / 2 + 5mm, -Size / 2 + 5mm, Size / 2 - 5mm) 
 extrude EdgeR rect(Size / 2 - 5mm, -Size / 2 + 5mm, Size / 2, Size / 2 - 5mm) z(0, Thick) mat(Edge) show(3d, elev)
 symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 ---
-ddcf 2
+ddcf 3
 family Glass Rail
 version 1.0.0
 uid e40b85b44186aabc8f90a9fcd4180165
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcRailing BALUSTRADE
@@ -2074,11 +2235,13 @@ extrude Pane rect(-Length / 2 + 5mm, -Glass / 2, Length / 2 - 5mm, Glass / 2) z(
 sweep Cap circle(0, 0, 21mm) path(-Length / 2 + 5mm, 0, Height - 21mm, Length / 2 - 5mm, 0, Height - 21mm) mat(Pane) show(3d, elev)
 symbol rect(-Length / 2, -Glass / 2, Length / 2, Glass / 2)
 ---
-ddcf 2
+ddcf 3
 family Washing Machine
 version 1.0.0
 uid 0a88e867c5c94df038504aa664da7807
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcElectricAppliance WASHINGMACHINE
@@ -2114,11 +2277,13 @@ connector Waste pipe sanitary at(200mm, 200mm, 0) dir(0, 0, -1) size(40mm)
 connector Cold pipe cold_water at(-200mm, 300mm, 600mm) dir(0, 1, 0) size(15mm)
 connector Power conduit power at(0, 300mm, 300mm) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Dishwasher
 version 1.0.0
 uid c1d4392a94a80d60a801e8bcb3b8d939
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcElectricAppliance DISHWASHER
@@ -2153,11 +2318,13 @@ connector Waste pipe sanitary at(200mm, 200mm, 0) dir(0, 0, -1) size(40mm)
 connector Cold pipe cold_water at(-200mm, 300mm, 600mm) dir(0, 1, 0) size(15mm)
 connector Power conduit power at(0, 300mm, 300mm) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Cooker
 version 1.0.0
 uid f958386509a2102bf7dd62890344cbfa
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcElectricAppliance ELECTRICCOOKER
@@ -2193,11 +2360,13 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 connector Power conduit power at(0, 300mm, 300mm) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Platform Lift
 version 1.0.0
 uid 1fe6cfb9813a9348733e02b8e8350c9f
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTransportElement LIFTINGGEAR
@@ -2227,11 +2396,13 @@ symbol rect(Left, Front, Right, Back)
 symbol rect(Left, Front, Left + Mast, Back)
 symbol line(Left + Mast, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Wall Cabinet
 version 1.0.0
 uid df12d381cb74874c69e5c558c468fcb5
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -2261,11 +2432,13 @@ extrude Doors rect(Left, Front, Right, Front + Door) z(Elevation, Elevation + He
 symbol line(Left, Front, Right, Front)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Cooker Hood
 version 1.0.0
 uid 683796101b74eb17c395c088e711dfb4
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcElectricAppliance NOTDEFINED
@@ -2297,11 +2470,13 @@ symbol rect(-Chimney / 2, Back - Chimney, Chimney / 2, Back)
 connector Exhaust duct exhaust_air outlet at(0, Back - Chimney / 2, Elevation + Canopy + ChimneyH) dir(0, 0, 1) size(Duct)
 connector Power conduit power at(0, Back, Elevation + Canopy + ChimneyH - 100mm) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Water Heater
 version 1.0.0
 uid bc2082160818284060caa78125aafd6d
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host wall
 ifc IfcElectricAppliance FREESTANDINGWATERHEATER
@@ -2330,11 +2505,13 @@ connector Cold pipe cold_water at(Centre - 60mm, Wall + Diameter / 2, Elevation)
 connector Hot pipe hot_water at(Centre + 60mm, Wall + Diameter / 2, Elevation) dir(0, 0, -1) size(15mm)
 connector Power conduit power at(Centre, Wall, Elevation + Height / 2) dir(0, -1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Mirror
 version 1.0.0
 uid 40b4c34c6dc1790b953cb9297aebbbba
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host wall
 ifc IfcFurniture NOTDEFINED
@@ -2357,11 +2534,13 @@ extrude Back rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth - 6
 extrude Glass rect(Centre - Width / 2 + 15mm, Wall + Depth - 6mm, Centre + Width / 2 - 15mm, Wall + Depth) z(Elevation + 15mm, Elevation + Height - 15mm) mat(Glass) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 ---
-ddcf 2
+ddcf 3
 family Towel Rail
 version 1.0.0
 uid f5b5704fb5f3297d2d2b6dc04fa80778
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host wall
 ifc IfcFurniture NOTDEFINED
@@ -2387,11 +2566,13 @@ extrude Bars rect(Centre - Width / 2, Depth - Bar, Centre + Width / 2, Depth) z(
 extrude Mount rect(Centre - Bar / 2, Wall, Centre + Bar / 2, Depth - Bar) z(Elevation + Height - Bar, Elevation + Height) mat(Steel) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Toilet Roll Holder
 version 1.0.0
 uid 50ce1a3c0428db665ffdfc6bdc2a5c1b
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host wall
 ifc IfcFurniture NOTDEFINED
@@ -2412,11 +2593,13 @@ extrude Plate rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + 10mm) z(
 extrude Arm rect(Centre - Width / 2, Wall + 10mm, Centre + Width / 2, Depth) z(Elevation + 20mm, Elevation + 40mm) mat(Steel) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Coat Rack
 version 1.0.0
 uid 03789074d68a384a6fc673ad76ee0fad
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host wall
 ifc IfcFurniture NOTDEFINED
@@ -2439,11 +2622,13 @@ extrude Board rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Shelf) z
 extrude Shelf rect(Centre - Width / 2, Wall, Centre + Width / 2, Depth) z(Elevation + 150mm, Elevation + 150mm + Shelf) mat(Wood) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Depth)
 ---
-ddcf 2
+ddcf 3
 family Escalator
 version 1.0.0
 uid a48c746aa0bdccaca0dc4454c75b5013
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTransportElement ESCALATOR
@@ -2474,11 +2659,13 @@ symbol rect(-Landing, -Width / 2, Run + Landing, Width / 2)
 symbol line(0, -Band / 2, Run, -Band / 2) show(medium, fine)
 symbol line(0, Band / 2, Run, Band / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Shoe Cabinet
 version 1.0.0
 uid 2518a15deebbd50fb803be668355f34e
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -2503,11 +2690,13 @@ extrude Plinth rect(Left + 30mm, Front + 30mm, Right - 30mm, Back) z(0, Plinth) 
 extrude Body rect(Left, Front, Right, Back) z(Plinth, Height) mat(Wood) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
-ddcf 2
+ddcf 3
 family Coffee Table
 version 1.0.0
 uid ebb5029fafe0ac70238291c8af0173bd
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture TABLE
@@ -2536,11 +2725,13 @@ extrude Leg3 rect(Left, Back - Leg, Left + Leg, Back) z(0, Height - Top) mat(Woo
 extrude Leg4 rect(Right - Leg, Back - Leg, Right, Back) z(0, Height - Top) mat(Wood) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
-ddcf 2
+ddcf 3
 family TV Unit
 version 1.0.0
 uid e8c87d2633b65544b9a19bd6db520a37
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -2568,11 +2759,13 @@ extrude Screen rect(-Screen / 2, Back - 80mm, Screen / 2, Back - 40mm) z(Height 
 symbol rect(Left, Front, Right, Back)
 symbol line(-Screen / 2, Back - 60mm, Screen / 2, Back - 60mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Examination Couch
 version 1.0.0
 uid f069120c97385aff58ee4a733b4a25a0
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture BED
@@ -2599,11 +2792,13 @@ extrude Pad rect(Left, Front, Right, Back) z(Height - Pad, Height) mat(Cover) sh
 symbol rect(Left, Front, Right, Back)
 symbol line(Right - 500mm, Front, Right - 500mm, Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Medical Cabinet
 version 1.0.0
 uid 962ba1dd5d4b760ba6f9e13ca0b28f84
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category furniture
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -2629,11 +2824,13 @@ extrude Body rect(Left, Front, Right, Back) z(Plinth, Height) mat(Steel) show(3d
 symbol rect(Left, Front, Right, Back)
 symbol line(0, Front, 0, Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Sprinkler Head
 version 1.0.0
 uid 3bf2923b4a344446d651492576501e37
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host ceiling
 ifc IfcFireSuppressionTerminal SPRINKLER
@@ -2655,11 +2852,13 @@ symbol rect(-Deflector / 2, -Deflector / 2, Deflector / 2, Deflector / 2)
 symbol line(-Deflector / 2, 0mm, Deflector / 2, 0mm) show(medium, fine)
 connector Inlet pipe sprinkler at(0, 0, Stem) dir(0, 0, 1) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Fire Pump
 version 1.0.0
 uid 353fa7b2e8e78a66fdd0df3670f4e831
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcPump ENDSUCTION
@@ -2683,11 +2882,13 @@ symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 connector Inlet pipe sprinkler at(-Length / 2, 0, Height / 2) dir(-1, 0, 0) size(Port)
 connector Outlet pipe sprinkler at(Length / 2, 0, Height / 2) dir(1, 0, 0) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Pressurisation Fan
 version 1.0.0
 uid e38687937f901cb406ef425f304195c9
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcUnitaryEquipment AIRHANDLER
@@ -2707,11 +2908,13 @@ extrude Inlet circle(0, 0, Width / 2 - 100mm) z(Height - 50mm, Height) mat(Casin
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Lift Car
 version 1.0.0
 uid e4942c0cc31b60af177b1b0db2e858f2
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTransportElement ELEVATOR
@@ -2746,11 +2949,13 @@ symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Lift Landing Door
 version 1.0.0
 uid 20fdbf9195d4487ea2ab932caa209aa9
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category door
 host floor
 ifc IfcDoor NOTDEFINED
@@ -2777,11 +2982,13 @@ extrude LeafR rect(0, -Thick / 4, Width / 2, Thick / 4) z(0mm, Height) mat(Leaf)
 symbol rect(-Width / 2 - Jamb, -Thick / 2, Width / 2 + Jamb, Thick / 2)
 symbol line(-Width / 2, 0, Width / 2, 0) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Lift Pit
 version 1.0.0
 uid 740e0f0c836607d0875f300df214f5e9
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -2820,11 +3027,13 @@ extrude WallE rect(Width / 2 - Wall, -Depth / 2 + Wall, Width / 2, Depth / 2 - W
 symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Lift Overrun
 version 1.0.0
 uid 30c02665b30e70d2b176c6e36f43ba87
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -2863,11 +3072,13 @@ extrude Cap rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(Head - Slab, He
 symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Lift Machine
 version 1.0.0
 uid 3547890f31a59ef44f70115bc4b00d21
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTransportElement ELEVATOR
@@ -2890,11 +3101,13 @@ extrude Sheave circle(Width / 4, 0, Depth / 2 - 30mm) z(100mm, Height) mat(Casin
 symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Server Rack
 version 1.0.0
 uid 660961c5e7a8cb0655a8e96a2c84fc5d
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcElectricAppliance NOTDEFINED
@@ -2923,11 +3136,13 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + Door, Right, Front + Door) show(medium, fine)
 symbol line(Left, Front, Right, Back) show(fine)
 ---
-ddcf 2
+ddcf 3
 family CRAH Unit
 version 1.0.0
 uid 444476de51c474feacb4fb392cc01b71
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcUnitaryEquipment AIRHANDLER
@@ -2962,11 +3177,13 @@ symbol line(Left, Back, Right, Front) show(medium, fine)
 connector CHWS pipe chilled_water inlet at(-Width / 4, Front, SupplyZ) dir(0, -1, 0) size(PortD)
 connector CHWR pipe chilled_water outlet at(Width / 4, Front, ReturnZ) dir(0, -1, 0) size(PortD)
 ---
-ddcf 2
+ddcf 3
 family Chiller
 version 1.0.0
 uid e260aa83a3db7641a9846a4662705bee
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcUnitaryEquipment NOTDEFINED
@@ -3003,11 +3220,13 @@ symbol circle(Length / 4, 0, Fan / 2) show(medium, fine)
 connector CHWS pipe chilled_water outlet at(Left + 400mm, Front, SupplyZ) dir(0, -1, 0) size(PortD)
 connector CHWR pipe chilled_water inlet at(Left + 900mm, Front, ReturnZ) dir(0, -1, 0) size(PortD)
 ---
-ddcf 2
+ddcf 3
 family UPS
 version 1.0.0
 uid 6bae46a0822e4482be52a16b424a85e1
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category electrical
 host floor
 ifc IfcElectricAppliance NOTDEFINED
@@ -3036,11 +3255,13 @@ extrude Display rect(Left + 100mm, Front - 10mm, Left + 100mm + Panel, Front) z(
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Battery Cabinet
 version 1.0.0
 uid 2da44b73306d251d0afc20b643189022
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category electrical
 host floor
 ifc IfcElectricAppliance NOTDEFINED
@@ -3066,11 +3287,13 @@ extrude Handle rect(Right - 80mm, Front - 20mm, Right - 60mm, Front) z(Height / 
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + 100mm, Right, Front + 100mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Generator Set
 version 1.0.0
 uid 22e68a53c4e52385fe062b8976139376
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category electrical
 host floor
 ifc IfcElectricAppliance NOTDEFINED
@@ -3100,11 +3323,13 @@ extrude Exhaust circle(Right - 1000mm, 0, Stack / 2) z(Height, Height + StackH) 
 symbol rect(Left, Front, Right, Back)
 symbol circle(Right - 1000mm, 0, Stack / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Landing Valve
 version 1.0.0
 uid 64096564fa52064d570c52f48cc333ce
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcValve ISOLATING
@@ -3126,11 +3351,13 @@ symbol rect(0mm, -Size / 2, Body, Size / 2)
 symbol line(0mm, 0mm, Body, 0mm) show(medium, fine)
 connector Inlet pipe sprinkler at(0mm, 0mm, Size / 2) dir(-1, 0, 0) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Fire Inlet
 version 1.0.0
 uid e16ef06f6c70162cc117cddd7534e5f5
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcValve CHECK
@@ -3151,11 +3378,13 @@ symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 symbol line(-Size / 2, -Size / 2, Size / 2, Size / 2) show(medium, fine)
 connector Outlet pipe sprinkler at(0mm, 0mm, Height) dir(0, 0, 1) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Pressure Vessel
 version 1.0.0
 uid f3aa71d7bc7d782f1a6b7bf8613dddec
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTank STORAGE
@@ -3180,11 +3409,13 @@ symbol line(0mm, -Diameter / 2, 0mm, Diameter / 2) show(medium, fine)
 connector Inlet pipe heating inlet at(Diameter / 2, 0, Skirt + Height - 300mm) dir(1, 0, 0) size(Port)
 connector Outlet pipe heating outlet at(Diameter / 2, 0, Skirt + 300mm) dir(1, 0, 0) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Heat Exchanger
 version 1.0.0
 uid b3b3ee20e76be367e1056e7bdb93a02a
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcHeatExchanger PLATE
@@ -3213,11 +3444,13 @@ connector PrimaryOut pipe hot_water at(-Length / 2, Width / 4, 250mm) dir(-1, 0,
 connector SecondaryIn pipe cold_water at(Length / 2, Width / 4, 250mm) dir(1, 0, 0) size(Port)
 connector SecondaryOut pipe cold_water at(Length / 2, -Width / 4, Height - 100mm) dir(1, 0, 0) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Centrifugal Pump
 version 1.0.0
 uid caa3f965a678edd0f2b656ae85f3a429
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcPump CIRCULATOR
@@ -3243,11 +3476,13 @@ symbol circle(-Length / 4, 0, Casing / 2) show(medium, fine)
 connector Suction pipe cold_water at(-Length / 2, 0, Axis) dir(-1, 0, 0) size(Port)
 connector Discharge pipe cold_water at(-Length / 4, 0, Axis + Casing / 2) dir(0, 0, 1) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Gate Valve
 version 1.0.0
 uid d67084a956420f99fd9e24b5b34f17a4
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category plumbing
 host floor
 ifc IfcValve ISOLATING
@@ -3273,11 +3508,13 @@ symbol line(-Length / 2, Size / 4, Length / 2, -Size / 4) show(medium, fine)
 connector Inlet pipe cold_water at(-Length / 2, 0, Size / 4) dir(-1, 0, 0) size(Port)
 connector Outlet pipe cold_water at(Length / 2, 0, Size / 4) dir(1, 0, 0) size(Port)
 ---
-ddcf 2
+ddcf 3
 family Power Distribution Unit
 version 1.0.0
 uid cd0c7aa5c44f0645fa3a2cf5f0e0729e
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcElectricDistributionBoard DISTRIBUTIONBOARD
@@ -3300,11 +3537,13 @@ symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2 + Door, Width / 2, -Depth / 2 + Door) show(medium, fine)
 connector Feed conduit power at(0, 0, Height) dir(0, 0, 1) size(63mm)
 ---
-ddcf 2
+ddcf 3
 family Aisle Containment Door
 version 1.0.0
 uid 25dc49dc00dca5f80a1efeba4d232a19
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcDoor DOOR
@@ -3329,11 +3568,13 @@ extrude Panel rect(-Width / 2 + Frame, -Leaf / 2, Width / 2 - Frame, Leaf / 2) z
 symbol rect(-Width / 2, -Frame / 2, Width / 2, Frame / 2)
 symbol line(-Width / 2 + Frame, 0mm, Width / 2 - Frame, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Antenna Mount
 version 1.0.0
 uid 0df59a3fdefda816469ebc5c6cdb0d95
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host face
 ifc IfcBuildingElementProxy ELEMENT
@@ -3356,11 +3597,13 @@ extrude Plate rect(-30mm, -Bracket / 2, 0mm, Bracket / 2) z(Mast / 2 - Bracket /
 symbol rect(-30mm, -Bracket / 2, Arm + Pipe / 2, Bracket / 2)
 symbol circle(Arm, 0, Pipe / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Tower Platform
 version 1.0.0
 uid d83ebf1b1e0a26e0215f3923ee514fad
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -3389,11 +3632,13 @@ symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Cage Ladder
 version 1.0.0
 uid b40730d1f8c62794de5842e2920ae6e7
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcBuildingElementProxy ELEMENT
@@ -3419,11 +3664,13 @@ extrude Rung4 rect(-Width / 2 + Rail, 0mm, Width / 2 - Rail, Rung) z(Height * 4 
 symbol rect(-Width / 2, 0mm, Width / 2, Rail)
 symbol line(-Width / 2, 0mm, Width / 2, Rail) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Glulam Column
 version 1.0.0
 uid c90a134198ab80de56380b1b62bf9eed
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcColumn COLUMN
@@ -3449,11 +3696,13 @@ symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
 symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Glulam Beam
 version 1.0.0
 uid 07d0a7fa33972c7b5e01e2dc0b7b4138
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcBeam BEAM
@@ -3479,11 +3728,13 @@ extrude PlateB rect(Length / 2 - Seat, -Width / 2 - Plate, Length / 2, Width / 2
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family CLT Floor Panel
 version 1.0.0
 uid 63f034b842915d850fd01c0a5ced4636
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category generic
 host floor
 ifc IfcSlab FLOOR
@@ -3508,11 +3759,13 @@ symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 symbol line(-Length / 2, Width / 2, Length / 2, -Width / 2) show(fine)
 ---
-ddcf 2
+ddcf 3
 family Insulator String
 version 1.0.0
 uid 1fdb592631594aaabdb77f4c18b5e577
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host none
 ifc IfcBuildingElementProxy ELEMENT
@@ -3532,11 +3785,13 @@ extrude Cap rect(-Cap / 2, -Cap / 2, Cap / 2, Cap / 2) z(-Cap, 0mm) mat(Metal) s
 extrude Stack rect(-Core / 2, -Core / 2, Core / 2, Core / 2) z(-Length, -Cap) mat(Ceramic) show(3d, elev)
 symbol rect(-Cap / 2, -Cap / 2, Cap / 2, Cap / 2)
 ---
-ddcf 2
+ddcf 3
 family Mast Lift
 version 1.0.0
 uid 801ae59048c1531aa0a3f0ead3767f41
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTransportElement ELEVATOR
@@ -3568,11 +3823,13 @@ symbol rect(-Width / 2, -Depth / 2 - Mast / 2, Width / 2, Depth / 2 - Mast / 2)
 symbol rect(-Mast / 2, Depth / 2 - Mast / 2, Mast / 2, Depth / 2 + Mast / 2)
 symbol line(-Width / 2, -Depth / 2 - Mast / 2, Width / 2, Depth / 2 - Mast / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Overhead Crane
 version 1.0.0
 uid 6d426dcdff700139bc4d4f4e9fd86dc8
 kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
 category equipment
 host floor
 ifc IfcTransportElement LIFTINGGEAR

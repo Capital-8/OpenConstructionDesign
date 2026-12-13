@@ -76,3 +76,24 @@ Parameter formulas cannot reference free planes and lines (the sketch solves the
 after the parameters); solids, nests and the insertion point can.
 
 Levels of detail: `show(coarse, medium, fine)` on a body or symbol picks the levels it is drawn at (default: all three); a window can be a box at coarse, frame and glass at medium, full profiles at fine. In `define_family` JSON a form takes `"detail": ["medium", "fine"]` (or one level). `family_read` reports the parts of each level in `detail_levels`.
+
+## Recipes and rights (ddcf 3)
+
+A recipe lists the works and resources one family needs, as quantities only. It needs the `ddcf 3` header; a text
+without these lines stays `ddcf 2`. Never write a price, a currency or a cost: they live in a separate price layer.
+Use only work and resource ids you were given (`source:code`); never invent an id, a norm or a quantity. A recipe
+you write has status `draft`; only a person sets `checked`.
+
+```text
+ddcf 3
+license CC-BY-4.0             # SPDX id: AGPL-3.0-only, CC-BY-4.0 or CC0-1.0
+author "Name"                 # optional
+provenance "own work"         # where the geometry and norms come from
+recipe "Variant" draft pcs 1  # variant, status draft|checked, unit, qty_base formula over the parameters
+work "Variant" source:W1 pcs 1                       # work id, unit, quantity per qty_base unit
+resource "Variant" source:R1 labour h 0.5            # resource id, kind labour|material|machine, unit, per unit of work
+```
+
+Units: pcs set m m2 m3 kg t l h kwh. `qty_base` is `1` for a count or a formula such as `Width * Height`. Write the
+`recipe` line before its `work` and `resource` lines; a variant name is unique. In `patch` a recipe line is matched by its
+variant, a work or resource line by variant and id: `-work "Variant" source:W1` removes one.

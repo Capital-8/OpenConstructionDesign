@@ -75,6 +75,14 @@ pub fn stmts(text: &str) -> Vec<Stmt> {
                     Some(r) => r.split('"').next().unwrap_or("").to_string(),
                     None => w.next().unwrap_or("").to_string(),
                 },
+                "recipe" | "work" | "resource" => {
+                    let r = t[head.len()..].trim().strip_prefix('"').unwrap_or("");
+                    let (v, after) = r.split_once('"').unwrap_or((r, ""));
+                    match (head.as_str(), after.split_whitespace().next()) {
+                        ("recipe", _) | (_, None) => v.to_string(),
+                        (_, Some(id)) => format!("{v}/{id}"),
+                    }
+                }
                 _ => w.next().unwrap_or("").to_string(),
             };
             out.push(Stmt {

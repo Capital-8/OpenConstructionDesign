@@ -271,7 +271,7 @@ fn family_name(text: &str) -> String {
 }
 
 /// Statements whose head alone names them.
-const SINGLE: [&str; 5] = ["family", "category", "host", "ifc", "origin"];
+const SINGLE: [&str; 8] = ["family", "category", "host", "ifc", "origin", "license", "author", "provenance"];
 
 /// Applies `patch` (statement lines) to a definition text: a line replaces the statement with
 /// the same head and name, `-head name` removes one, any other line is added before `begin`.
@@ -350,6 +350,18 @@ mod book_tests {
         assert_eq!(t, "family Desk\ncategory generic\nparam W length type 1600mm\nextrude Top rect(0, 0, W, 600mm) z(700mm, 740mm)\nextrude Bolt circle(0, 0, 5mm) z(0, 9mm) grid(2, 2, 1m, 0.5m)\n");
         assert!(apply_patch(base, &json!(["-extrude Ghost"])).is_err());
         assert!(apply_patch(base, &json!("x")).is_err());
+    }
+
+    #[test]
+    fn patch_edits_licence_and_recipe_lines() {
+        let base = "ddcf 3\nfamily A\nlicense CC0-1.0\nprovenance \"own\"\nrecipe \"R\" draft pcs 1\nwork \"R\" s:a pcs 1\nwork \"R\" s:b pcs 2\n";
+        let p = json!(["license CC-BY-4.0", "-work \"R\" s:a", "work \"R\" s:b pcs 3", "resource \"R\" s:x material kg 4"]);
+        let t = apply_patch(base, &p).unwrap();
+        assert_eq!(
+            t,
+            "ddcf 3\nfamily A\nlicense CC-BY-4.0\nprovenance \"own\"\nrecipe \"R\" draft pcs 1\nwork \"R\" s:b pcs 3\nresource \"R\" s:x material kg 4\n"
+        );
+        assert!(ddc_geom::component::Family::parse(&t).is_ok());
     }
 
     #[test]
