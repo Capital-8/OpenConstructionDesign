@@ -180,3 +180,49 @@ fn ddcf_family_copy_gets_fresh_uid() {
     assert_ne!(ub, ua);
     assert!(ddcf::uid_ok(&ub), "{ub}");
 }
+
+/// Doors, windows, kitchen, lighting and steel profiles: each group is present, every type of
+/// every family builds at each detail level with a plan symbol, and openings cut their wall.
+#[test]
+fn library_covers_openings_kitchen_lighting_and_steel() {
+    use ddc_geom::component::{Category, Hosting};
+    let lib = library().unwrap();
+    let groups: [(&str, &[&str]); 5] = [
+        ("door", &["Single Swing Door", "Double Swing Door", "Sliding Door", "Pocket Door", "Folding Door", "Glazed Entrance Door"]),
+        ("window", &["Casement Window 1 Light", "Casement Window 2 Lights", "Casement Window 3 Lights", "Tilt-Turn Window", "Fixed Window", "Sliding Window", "Awning Window", "Roof Window"]),
+        ("kitchen", &["Kitchen Base Cabinet", "Kitchen Wall Cabinet", "Kitchen Tall Cabinet", "Kitchen Sink Unit", "Kitchen Cooktop", "Kitchen Oven Column", "Kitchen Fridge", "Kitchen Dishwasher", "Kitchen Island"]),
+        ("lighting", &["Ceiling Panel Light", "Pendant Light", "Recessed Downlight", "Linear Light", "Wall Light", "Emergency Light"]),
+        ("structural", &["Steel Beam IPE", "Steel Beam HEA", "Steel Beam HEB", "Steel Channel UPN", "Steel Angle", "Steel Rectangular Hollow Section", "Steel Circular Hollow Section"]),
+    ];
+    for (group, names) in groups {
+        for &n in names {
+            let f = lib.iter().find(|f| f.name == n).unwrap_or_else(|| panic!("{group}: no {n}"));
+            if let Some(c) = Category::parse(group) {
+                assert_eq!(f.category, c, "{n}");
+            }
+            let ifc = f.ifc.0.as_str();
+            let want: &[&str] = match group {
+                "door" => &["IfcDoor"],
+                "window" => &["IfcWindow"],
+                "lighting" => &["IfcLightFixture"],
+                "structural" => &["IfcBeam", "IfcColumn", "IfcMember"],
+                _ => &["IfcFurniture", "IfcElectricAppliance", "IfcSanitaryTerminal"],
+            };
+            assert!(want.contains(&ifc), "{n}: {ifc}");
+            assert!(f.types.len() >= 4, "{n}: {} types", f.types.len());
+            for t in &f.types {
+                let r = f.resolve(&t.values, &[]).unwrap_or_else(|e| panic!("{n} {}: {e}", t.name));
+                for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+                    let b = f.build(&r, lod).unwrap_or_else(|e| panic!("{n} {}: {e}", t.name));
+                    assert!(b.volume > 0.0 && b.mesh.volume() > 0.0 && !b.plan.is_empty(), "{n} {}", t.name);
+                }
+                if f.hosting == Hosting::Wall && matches!(group, "door" | "window") {
+                    assert!(!f.void_meshes(&r, Lod::Medium).unwrap().is_empty(), "{n} {}: no opening", t.name);
+                }
+            }
+        }
+    }
+    // steel sections carry nominal sizes from the standard series
+    let ipe = lib.iter().find(|f| f.name == "Steel Beam IPE").unwrap();
+    assert!(["IPE 100", "IPE 300", "IPE 600"].iter().all(|t| ipe.family_type(t).is_some()));
+}
