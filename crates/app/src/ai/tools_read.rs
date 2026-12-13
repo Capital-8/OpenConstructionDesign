@@ -243,6 +243,7 @@ fn list_materials(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     let mut o = out(c);
     o.put("total", &json!(items.len()));
     o.put("elements_without_look", &json!(gaps));
+    o.put("note", &json!("A material is free text: a name this list lacks (CLT, glulam, OSB) is created as written and takes its look from its words, so name the real material instead of borrowing a listed one"));
     // a long project list must not starve the library the assistant picks looks from
     let half = o.left() / 2;
     o.list_capped("materials", &items, half);
@@ -352,8 +353,8 @@ fn type_fields(table: &str) -> J {
     };
     let how = format!("create_type with cat {cat} (name, fields), or create_elements with cat {table} and items [{{name, fields}}]; replace_type retypes a target; list_types lists them");
     let mut j = match table {
-        "wall_type" => json!({"create": ["name", "fields: layers", "create_type also takes layers [{material, thickness, function?}], exterior first, instead of fields.layers"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": &how, "read": "get_element wall_type:N lists the layers"}),
-        "slab_type" => json!({"create": ["name", "fields: thickness and material (one layer), or layers"], "edit": ["parameters"], "how": &how, "used_by": "floor, roof, ceiling"}),
+        "wall_type" => json!({"create": ["name", "fields: layers", "create_type also takes layers [{material, thickness, function?}], exterior first, instead of fields.layers", "A material is free text: a name this list lacks (CLT, glulam, OSB) is created as written and takes its look from its words, so name the real material instead of borrowing a listed one"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": &how, "read": "get_element wall_type:N lists the layers"}),
+        "slab_type" => json!({"create": ["name", "fields: thickness and material (one layer), or layers", "A material is free text: a name this list lacks (CLT, glulam, OSB) is created as written and takes its look from its words, so name the real material instead of borrowing a listed one"], "edit": ["parameters"], "how": &how, "used_by": "floor, roof, ceiling"}),
         "member_type" => json!({"create": ["name", "fields: material, shape", super::section_text::FORMS], "edit": ["parameters"], "how": &how, "used_by": "column, beam"}),
         _ => json!({"create": ["name", "family"], "edit": ["parameters"], "how": &how, "used_by": "comp, door, window"}),
     };

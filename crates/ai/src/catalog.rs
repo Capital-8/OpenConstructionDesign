@@ -1459,7 +1459,7 @@ fn create_type() -> Schema {
                 "Layers of a wall type, exterior first, instead of fields.layers. Leave function out when the role is not known",
                 arr_max(
                     obj(vec![
-                        ("material", str_()),
+                        ("material", desc("Real material name; one list_materials lacks (CLT, glulam) is created as written", str_())),
                         ("thickness", desc("Metres", num())),
                         ("function", opt(enum_(LAYER_FUNCTIONS))),
                     ]),

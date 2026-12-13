@@ -349,6 +349,18 @@ fn union(a: Aabb, b: Aabb) -> Aabb {
     }
 }
 
+/// Plan bounds `[x0, y0, x1, y1]` (m) of what a level without walls draws: columns, beams, braces,
+/// trusses, slabs and curtain walls. A framed timber or steel level has no walls, and a plan
+/// of it must not be refused for that.
+pub fn framing_extent(m: &ddc_model::Model, level: i64) -> Option<[f64; 4]> {
+    const SQL: &str = "SELECT min(x), min(y), max(x), max(y) FROM (        SELECT x, y FROM col WHERE level=?1         UNION ALL SELECT ax, ay FROM beam WHERE level=?1 UNION ALL SELECT bx, by FROM beam WHERE level=?1         UNION ALL SELECT ax, ay FROM brace WHERE level=?1 UNION ALL SELECT bx, by FROM brace WHERE level=?1         UNION ALL SELECT ax, ay FROM truss WHERE level=?1 UNION ALL SELECT bx, by FROM truss WHERE level=?1         UNION ALL SELECT ax, ay FROM curtain_wall WHERE level=?1 UNION ALL SELECT bx, by FROM curtain_wall WHERE level=?1         UNION ALL SELECT v.x, v.y FROM slab_vertex v JOIN slab s ON s.id=v.slab WHERE s.level=?1)";
+    let r: (Option<f64>, Option<f64>, Option<f64>, Option<f64>) = m
+        .sql()
+        .query_row(SQL, [level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .ok()?;
+    Some([r.0?, r.1?, r.2?, r.3?])
+}
+
 pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String> {
     let rs = gpu()?;
     let mut ed = copy_of(src, units)?;
@@ -359,17 +371,21 @@ pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String
         None => {
             let pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
             if pts.is_empty() {
-                return Err("nothing to draw on this level: no walls; pass an explicit region".into());
+                let Some(e) = framing_extent(&ed.model, req.level) else {
+                    return Err("nothing to draw on this level: no walls, columns, beams, braces, trusses, slabs or curtain walls; pass an explicit region".into());
+                };
+                [e[0] - 1.0, e[1] - 1.0, e[2] + 1.0, e[3] + 1.0]
+            } else {
+                let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
+                    pts.iter().map(k).fold(init, |a, b| g(a, b))
+                };
+                [
+                    f(f64::min, |p| p.x, f64::MAX) - 1.0,
+                    f(f64::min, |p| p.y, f64::MAX) - 1.0,
+                    f(f64::max, |p| p.x, f64::MIN) + 1.0,
+                    f(f64::max, |p| p.y, f64::MIN) + 1.0,
+                ]
             }
-            let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
-                pts.iter().map(k).fold(init, |a, b| g(a, b))
-            };
-            [
-                f(f64::min, |p| p.x, f64::MAX) - 1.0,
-                f(f64::min, |p| p.y, f64::MAX) - 1.0,
-                f(f64::max, |p| p.x, f64::MIN) + 1.0,
-                f(f64::max, |p| p.y, f64::MIN) + 1.0,
-            ]
         }
     };
     let size = rq::plan_size(region[2] - region[0], region[3] - region[1], req.scale);
