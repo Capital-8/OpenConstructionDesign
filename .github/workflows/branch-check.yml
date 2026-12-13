@@ -44,6 +44,10 @@ on:
         description: "also the whole-app suites of tests/cross.txt whenever app code is tested (ddc-app changed or app_filter given)"
         type: boolean
         default: true
+      mac_pack:
+        description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -373,3 +377,29 @@ jobs:
           name: failures-without${{ matrix.sfx }}
           path: out
           retention-days: 7
+
+  mac-pack:
+    name: macOS pack check
+    if: ${{ inputs.mac_pack }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - name: build
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-apple-darwin
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build --release --locked --target aarch64-apple-darwin -p ddc-app -p ddc-cli
+      - name: app bundle, signature and .dmg
+        run: |
+          out=target/aarch64-apple-darwin/release
+          sh packaging/macos/make_dmg.sh 0.0.0 "$out" pkg/check.dmg
+          mnt=$(hdiutil attach -nobrowse -readonly pkg/check.dmg | awk -F'	' '/Volumes/{print $NF}')
+          codesign --verify --deep --strict --verbose=2 "$mnt/OpenConstructionDesign.app"
+          codesign -dvv "$mnt/OpenConstructionDesign.app" 2>&1 | grep -E "Signature|Identifier|Sealed"
+          hdiutil detach "$mnt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-pack-check
+          path: pkg/check.dmg

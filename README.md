@@ -57,15 +57,16 @@ Latest release: **[v1.7.6](https://github.com/datadrivenconstruction/OpenConstru
 | Platform | Download | Notes |
 |---|---|---|
 | **Windows** x64 | [Installer (`…-windows-x64-setup.exe`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [Portable (`…-windows-x64.zip`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | The zip needs no install: unzip and run `ddc-app.exe`. |
-| **macOS** Apple silicon (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on a Mac, not signed. |
+| **macOS** Apple silicon (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on a Mac, ad-hoc signed, not notarized. |
 | **macOS** Intel (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Same as above. |
 | **Linux** x64 | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built on Ubuntu 22.04 (glibc 2.35). |
 | **Linux** ARM64 (beta) | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on ARM hardware. |
 | **Browser** | [Online demo](https://openconstructiondesign.com/demo/) | Same code compiled to WebAssembly, nothing to install. |
 
 Every package also contains the `ddc` command-line tool. The downloads are not code-signed yet,
-so the system warns once: on Windows choose **More info → Run anyway**; on macOS run
-`xattr -dr com.apple.quarantine <folder>`. Checksums and a virus scan report are on the release
+so the system warns once: on Windows choose **More info → Run anyway**; on macOS copy the app to
+Applications, and if it is blocked choose **System Settings → Privacy & Security → Open Anyway** or run
+`xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`. Checksums and a virus scan report are on the release
 page (see [Security](#security)).
 
 ## Quick start

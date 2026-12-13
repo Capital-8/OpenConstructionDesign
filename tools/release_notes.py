@@ -23,7 +23,7 @@ Unpack it anywhere and start `ddc-app`. No installation and no account needed.
 
 ## If the system warns you
 - **Windows:** the program is not signed yet. Choose **More info**, then **Run anyway**.
-- **Mac:** the beta is not signed and was not tested on a Mac. If it is blocked, run `xattr -dr com.apple.quarantine <folder>`.
+- **Mac:** the beta is ad-hoc signed, not notarized, and was not tested on a Mac. Copy the app to Applications; if it is blocked, choose **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
 - **Linux ARM64:** the beta is built by CI and was not tested on real ARM hardware yet. Please tell us how it runs on your device.
 - GitHub shows the SHA-256 of every file in the list below, so you can check your download.
 """

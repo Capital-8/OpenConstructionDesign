@@ -193,9 +193,12 @@ jobs:
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt "$out/ddc-app" "$out/ddc" "pkg/$name/"
+          codesign --force --sign - --timestamp=none "pkg/$name/ddc-app" "pkg/$name/ddc"
+          codesign --verify --strict --verbose=2 "pkg/$name/ddc-app" "pkg/$name/ddc"
           {
             echo "macOS build is beta: built by CI, not tested on a Mac."
-            echo "The binaries are not signed or notarized. If macOS refuses to open them, run:"
+            echo "The binaries are ad-hoc signed, not notarized. If macOS blocks them: System Settings >"
+            echo "Privacy & Security > Open Anyway, or run in this folder:"
             echo "  xattr -dr com.apple.quarantine ."
           } > "pkg/$name/MACOS-BETA.txt"
           asset="pkg/$name-macos-${{ matrix.arch }}-beta.tar.gz"
@@ -206,7 +209,7 @@ jobs:
             echo "no release $TAG; asset kept as a workflow artifact only"
           fi
           echo "ASSET=$asset" >> "$GITHUB_ENV"
-          # unsigned, not notarized disk image
+          # ad-hoc signed app bundle (make_dmg.sh verifies it), not notarized
           dmg="pkg/$name-macos-${{ matrix.arch }}-beta.dmg"
           sh packaging/macos/make_dmg.sh "${TAG#v}" "$out" "$dmg"
           if [ "${{ github.event_name }}" = push ] || gh release view "$TAG" > /dev/null 2>&1; then
