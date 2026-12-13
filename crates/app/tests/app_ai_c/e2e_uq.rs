@@ -1431,3 +1431,88 @@ fn conn_task_replays_leave_no_blocking_findings() {
     assert!(bad.is_empty(), "{}", bad.join("
 "));
 }
+
+
+/// The calls of the CLT task as a live run made them, with the layer material named for what it is.
+fn clt_calls(material: &str) -> Vec<(String, J)> {
+    let ring = json!([[0, 0], [18, 0], [18, 12], [0, 12]]);
+    let walls: Vec<J> = [([0, 0], [18, 0]), ([18, 0], [18, 12]), ([18, 12], [0, 12]), ([0, 12], [0, 0])]
+        .iter()
+        .map(|(a, b)| json!({"a": a, "b": b, "height": 3, "type": "wall_type:n1"}))
+        .collect();
+    let mut v = vec![
+        ("create_elements", json!({"cat": "wall_type", "title": "CLT types", "items": [{"name": "CLT 120", "layers": [{"function": "structure", "material": material, "thickness": 0.12}]}]})),
+        ("create_elements", json!({"cat": "slab_type", "title": "CLT slab type", "items": [{"name": "CLT Slab 200", "layers": [{"function": "structure", "material": material, "thickness": 0.2}]}]})),
+        ("load_tools", json!({"groups": ["shape", "modify"]})),
+    ];
+    for (i, z) in [3, 6, 9, 12].iter().enumerate() {
+        let name = ["Level 2", "Level 3", "Level 4", "Roof"][i];
+        v.push(("create_level", json!({"elevation": z, "name": name, "title": name})));
+    }
+    v.push(("create_elements", json!({"cat": "wall", "items": walls, "level": "1", "title": "Level 1 CLT walls"})));
+    v.push(("create_elements", json!({"cat": "floor", "items": [{"outer": ring, "type": "slab_type:n2"}], "level": "1", "title": "Level 1 CLT slab"})));
+    v.push(("copy_elements", json!({"offsets": [[0, 0, 3], [0, 0, 6], [0, 0, 9]], "target": {"refs": ["wall:n3", "wall:n4", "wall:n5", "wall:n6", "floor:n7"]}, "title": "Repeat walls and slabs on levels 2-4"})));
+    v.push(("create_elements", json!({"cat": "floor", "items": [{"outer": ring, "type": "slab_type:n2"}], "level": "Roof", "title": "Roof CLT slab"})));
+    v.into_iter().map(|(n, a)| (n.to_string(), a)).collect()
+}
+
+/// A CLT wall is a layer of material "CLT"; the live run borrowed the listed "wood" and the
+/// task's own check (a CLT or timber layer) found none. The reads now say a new name is fine.
+#[test]
+fn clt_task_replay_with_the_real_material_name_scores_every_check() {
+    let c = REAL_CASES.iter().find(|c| c.id == "clt_building").unwrap();
+    let (mut ed, _) = real_base(c.base);
+    let (mut s, p) = run(&mut ed, clt_calls("CLT").into_iter().map(|(n, a)| tool(&n, a)).collect());
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
+    assert_eq!(apply(&mut s, &mut ed), Ok(()));
+    let mut bad = vec![];
+    for (name, sql, lo, hi) in c.checks {
+        match q(&ed.model, sql) {
+            Ok(v) if v >= *lo - 1e-9 && v <= *hi + 1e-9 => {}
+            Ok(v) => bad.push(format!("{name} = {v}, want {lo}..{hi}")),
+            Err(e) => bad.push(format!("{name}: {e}")),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("; "));
+    let look = q(&ed.model, "SELECT count(*) FROM wall_type_layer WHERE material='CLT'").unwrap();
+    assert!(look >= 1.0, "the layer keeps the name as written: {look}");
+}
+
+#[test]
+fn the_material_reads_say_a_new_name_is_created_as_written() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_s, p) = run(&mut ed, vec![
+        tool("list_materials", json!({})),
+        tool("describe_category", json!({"cat": "wall_type"})),
+        tool("describe_category", json!({"cat": "slab_type"})),
+    ]);
+    for (text, err) in tool_results(&p) {
+        assert!(!err, "{text}");
+        assert!(text.contains("created as written") && text.contains("CLT"), "{text}");
+    }
+}
+
+/// A framed level (studs as columns, plates and joists as beams) has no walls; its plan must
+/// still get a region from the framing (the live timber run was refused "no walls").
+#[test]
+fn a_level_framed_without_walls_has_a_plan_extent() {
+    use ddc_app::ai::render_off::framing_extent;
+    let mut ed = Editor::new_in_memory().unwrap();
+    assert_eq!(framing_extent(&ed.model, ed.level), None, "an empty level has nothing to draw");
+    let (mut s, p) = run(&mut ed, vec![
+        tool("create_elements", json!({"cat": "member_type", "title": "Timber sections", "items": [
+            {"b": 0.045, "h": 0.145, "material": "wood", "name": "Stud 45x145", "shape": "rect"},
+            {"b": 0.045, "h": 0.245, "material": "wood", "name": "Joist 45x245", "shape": "rect"}]})),
+        tool("create_elements", json!({"cat": "column", "title": "Studs", "items": [
+            {"at": [0.0225, 0.0725], "level": 1, "structural": true, "top_offset": 2.6, "type": "Stud 45x145"},
+            {"at": [7.9775, 5.9275], "level": 1, "structural": true, "top_offset": 2.6, "type": "Stud 45x145"}]})),
+        tool("create_elements", json!({"cat": "beam", "title": "Joists", "items": [
+            {"a": [0, 0.5, 0.2], "b": [8, 0.5, 0.2], "type": "Joist 45x245"}]})),
+    ]);
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
+    assert_eq!(apply(&mut s, &mut ed), Ok(()));
+    let e = framing_extent(&ed.model, ed.level).expect("the framing gives a region");
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    assert!(near(e[0], 0.0) && near(e[1], 0.0725) && near(e[2], 8.0) && near(e[3], 5.9275), "{e:?}");
+    assert_eq!(framing_extent(&ed.model, ed.level + 99), None, "another level has none");
+}
