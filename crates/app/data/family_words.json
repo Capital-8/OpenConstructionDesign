@@ -2,6 +2,7 @@
  "synonyms": [
   ["wc", "toilet", "lavatory", "унитаз", "туалет", "toilette", "klosett", "トイレ", "مرحاض"],
   ["washbasin", "basin", "lavabo", "умывальник", "раковина", "waschbecken", "waschtisch"],
+  ["counter", "block"],
   ["sink", "мойка", "spüle", "spülbecken"],
   ["shelf", "shelves", "shelving", "rack", "bookcase", "полка", "стеллаж", "regal", "bücherregal"],
   ["wardrobe", "closet", "шкаф", "гардероб", "kleiderschrank"],
