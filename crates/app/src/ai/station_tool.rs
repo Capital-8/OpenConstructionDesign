@@ -301,7 +301,7 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         t if t.is_empty() => "Underground station".to_string(),
         t => t,
     };
-    let added = c.add_item(title.clone(), why.clone(), PlanOp::Create { slot0, items }, cx.actor)?;
+    let added = c.add_item(title.clone(), why.clone(), PlanOp::Create { slot0, items, lib: vec![] }, cx.actor)?;
     // the ground: four plane strips at street level round the box walls, none over the box
     for (k, ring) in s.ground.iter().enumerate() {
         let boundary: Vec<(f64, f64)> = ring.iter().map(|p| at(*p)).collect();

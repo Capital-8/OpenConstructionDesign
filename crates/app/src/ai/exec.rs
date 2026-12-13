@@ -165,6 +165,8 @@ pub enum ModelStep {
     },
     /// Properties set (or with `None` removed) on elements or records.
     Props(Vec<PropSet>),
+    /// Doors and windows given their type, with a mark of its prefix when they have none.
+    OpeningTypes(Vec<(i64, ddc_model::DoorWindowTypeSpec)>),
     /// A stair, shaft, grid or roof brought to a new spec in place: the id stays.
     Update {
         id: i64,
@@ -499,6 +501,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
                 })
                 .collect();
             m.set_props(&sets)?;
+            vec![]
+        }
+        ModelStep::OpeningTypes(t) => {
+            m.type_openings(t)?;
             vec![]
         }
         ModelStep::Openings { specs, .. } => m.add_openings_with(specs)?,

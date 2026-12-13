@@ -230,6 +230,7 @@ fn every_op() -> Vec<PlanOp> {
         },
         PlanOp::Create {
             slot0: 1,
+            lib: vec![],
             items: every_elem(),
         },
         PlanOp::Delete {
@@ -482,6 +483,7 @@ fn model_plan() -> PlanState {
             1,
             PlanOp::Create {
                 slot0: 1,
+                lib: vec![],
                 items: vec![wall((0.0, 0.0), (6.0, 0.0)), wall((6.0, 0.0), (6.0, 4.0))],
             },
             vec![],
@@ -490,6 +492,7 @@ fn model_plan() -> PlanState {
             2,
             PlanOp::Create {
                 slot0: 3,
+                lib: vec![],
                 items: vec![
                     NewElem::Opening {
                         wall: ElRef::new("wall", 1),
@@ -728,7 +731,7 @@ fn exec_state(ed: &Editor) -> (u64, usize, usize) {
 
 fn create_plan(items: Vec<NewElem>) -> PlanState {
     let mut st = PlanState::default();
-    st.items = vec![item(1, PlanOp::Create { slot0: 1, items }, vec![])];
+    st.items = vec![item(1, PlanOp::Create { slot0: 1, items, lib: vec![] }, vec![])];
     st.next_item = 1;
     st
 }

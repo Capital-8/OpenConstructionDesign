@@ -465,6 +465,8 @@ pub enum PlanOp {
     Create {
         slot0: u32,
         items: Vec<NewElem>,
+        /// Door or window type of item `i` from the library; shorter than `items` when untyped.
+        lib: Vec<Option<ddc_model::DoorWindowTypeSpec>>,
     },
     Delete {
         target: Targets,
@@ -538,7 +540,7 @@ impl PlanOp {
                 v.extend(to.slot());
                 v
             }
-            PlanOp::Create { slot0, items } => {
+            PlanOp::Create { slot0, items, .. } => {
                 let own = *slot0..*slot0 + items.len() as u32;
                 items
                     .iter()
@@ -1017,7 +1019,10 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
     match op {
         PlanOp::Assign { target, set } => compile_assign(cx, target, set, &mut out)?,
         PlanOp::ReplaceType { target, to } => compile_replace(cx, target, to, &mut out)?,
-        PlanOp::Create { slot0, items } => compile_create(cx, *slot0, items, &mut out)?,
+        PlanOp::Create { slot0, items, lib } => {
+            compile_create(cx, *slot0, items, &mut out)?;
+            type_created(cx, *slot0, lib, &mut out)?;
+        }
         PlanOp::Delete { target } => {
             let keys = resolve_change(cx, target)?;
             compile_delete(cx, &keys.iter().map(Key::el).collect::<Vec<_>>(), &mut out)?;
@@ -2180,6 +2185,27 @@ fn standard_type(cx: &mut CompileCx<'_>, e: &NewElem, out: &mut Vec<ModelStep>) 
         NewResolved::SlabType { name: name.to_string(), layers }
     };
     super::gen_map::new_type(cx, out, table, elem)?;
+    Ok(())
+}
+
+/// Created doors and windows take their library type: one call after the batch, in the
+/// same undo step as the openings.
+fn type_created(
+    cx: &mut CompileCx<'_>,
+    slot0: u32,
+    lib: &[Option<ddc_model::DoorWindowTypeSpec>],
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
+    let mut typed = vec![];
+    for (i, s) in lib.iter().enumerate() {
+        if let Some(s) = s {
+            let id = *cx.slots.get(&(slot0 + i as u32)).ok_or("a typed opening was not created")?;
+            typed.push((id, s.clone()));
+        }
+    }
+    if !typed.is_empty() {
+        push(cx, out, ModelStep::OpeningTypes(typed))?;
+    }
     Ok(())
 }
 
@@ -3490,6 +3516,7 @@ mod tests {
         let s0 = st.reserve_slots(2, 1);
         let op = PlanOp::Create {
             slot0: st.next_slot + 1,
+            lib: vec![],
             items: vec![NewElem::Opening {
                 wall: ElRef::new("wall", s0),
                 along: 1.0,
@@ -3737,7 +3764,7 @@ mod tests {
                 id,
                 title: format!("item {id}"),
                 why: String::new(),
-                op: PlanOp::Create { slot0: s, items: vec![wall] },
+                op: PlanOp::Create { slot0: s, items: vec![wall], lib: vec![] },
                 checked: true,
                 depends_on: vec![],
                 actor: "ai".into(),
@@ -3776,7 +3803,7 @@ mod tests {
             id: 1,
             title: "floor".into(),
             why: String::new(),
-            op: PlanOp::Create { slot0: s, items: vec![slab] },
+            op: PlanOp::Create { slot0: s, items: vec![slab], lib: vec![] },
             checked: true,
             depends_on: vec![],
             actor: "ai".into(),

@@ -254,7 +254,7 @@ pub fn lower_op_in(
             target: lower_targets(target, sets)?,
             to: lower_ref(to)?,
         }],
-        PlanOp::Create { slot0, items } => {
+        PlanOp::Create { slot0, items, .. } => {
             let mut ops = Vec::with_capacity(items.len());
             for (i, e) in items.iter().enumerate() {
                 let slot = slot0 + i as u32;
@@ -1007,7 +1007,7 @@ fn lift_group(
         for (i, e) in items.iter().enumerate() {
             slots.insert(slot0 + i as u32, e.cat().to_string());
         }
-        return Ok((PlanOp::Create { slot0, items }, None));
+        return Ok((PlanOp::Create { slot0, items, lib: vec![] }, None));
     }
     let [op] = g.ops.as_slice() else {
         return Err(format!("{} ops make no single plan item", g.ops.len()));

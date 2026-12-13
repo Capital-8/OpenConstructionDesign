@@ -596,6 +596,7 @@ mod tests {
         PlanItem {
             op: PlanOp::Create {
                 slot0: 1,
+                lib: vec![],
                 items: vec![crate::ai::plan::NewElem::Wall {
                     level: 1,
                     a: (0.0, 0.0),
