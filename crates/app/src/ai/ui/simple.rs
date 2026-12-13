@@ -323,6 +323,29 @@ mod tests {
         true
     }
 
+    // Retired or moved according to each provider's official docs.
+    #[test]
+    fn no_vendor_points_at_a_retired_model_or_a_moved_page() {
+        let gone = [
+            "deepseek-chat",
+            "gemini-2.5-flash",
+            "llama-3.3-70b-versatile",
+            "gpt-4.1",
+            "grok-4",
+            "mistral-large-latest",
+            "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            "https://console.anthropic.com/settings/keys",
+            "https://api.together.xyz/v1",
+            "https://api.deepseek.com/v1",
+            "https://api.together.ai/settings/api-keys",
+        ];
+        for v in VENDORS.iter() {
+            for s in [v.model, v.key_page, v.base_url] {
+                assert!(!gone.contains(&s), "{} still uses {s}", v.id);
+            }
+        }
+    }
+
     #[test]
     fn every_vendor_maps_to_its_endpoint_protocol_and_auth() {
         let want: [(&str, &str, Protocol, AuthKind); 9] = [
