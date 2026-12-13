@@ -2099,6 +2099,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("wall", "top_core", "computed from top_profile"),
     ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
     ("opening", "kind", "a door stays a door: delete it and place the other kind"),
+    ("opening", "etype", "the door or window type follows the fill: change the type with set_type"),
     ("opening", "swing_side", "only a door has a leaf"),
     ("opening", "swing_hinge", "only a door has a leaf"),
     ("stair", "first", "only a stair with a landing has it: set stair_shape"),
