@@ -2692,6 +2692,7 @@ param CurbT length type 80mm
 param Frame material type "Aluminium White"
 param Glass material type "Glass Clear"
 param DomeH length type 240mm
+param Step length type = (min(Width, Length) - 2 * CurbT) / 8
 param Description text type "Skylight Dome, domed rooflight on an upstand curb, set in the roof plane"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
@@ -2711,8 +2712,8 @@ extrude CurbB rect(Left, Back - CurbT, Right, Back) z(0mm, Curb) mat(Frame) show
 extrude CurbL rect(Left, Front + CurbT, Left + CurbT, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
 extrude CurbR rect(Right - CurbT, Front + CurbT, Right, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
 extrude Dome1 rect(Left + CurbT + 0mm, Front + CurbT + 0mm, Right - CurbT - 0mm, Back - CurbT - 0mm) z(Curb + DomeH * 0 / 3, Curb + DomeH * 1 / 3) mat(Glass) show(3d, elev)
-extrude Dome2 rect(Left + CurbT + DomeH / 6, Front + CurbT + DomeH / 6, Right - CurbT - DomeH / 6, Back - CurbT - DomeH / 6) z(Curb + DomeH * 1 / 3, Curb + DomeH * 2 / 3) mat(Glass) show(3d, elev)
-extrude Dome3 rect(Left + CurbT + DomeH / 3, Front + CurbT + DomeH / 3, Right - CurbT - DomeH / 3, Back - CurbT - DomeH / 3) z(Curb + DomeH * 2 / 3, Curb + DomeH * 3 / 3) mat(Glass) show(3d, elev)
+extrude Dome2 rect(Left + CurbT + Step, Front + CurbT + Step, Right - CurbT - Step, Back - CurbT - Step) z(Curb + DomeH * 1 / 3, Curb + DomeH * 2 / 3) mat(Glass) show(3d, elev)
+extrude Dome3 rect(Left + CurbT + 2 * Step, Front + CurbT + 2 * Step, Right - CurbT - 2 * Step, Back - CurbT - 2 * Step) z(Curb + DomeH * 2 / 3, Curb + DomeH * 3 / 3) mat(Glass) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(medium, fine)
 symbol line(Left, Front, Right, Back) show(medium, fine)
@@ -2772,6 +2773,7 @@ param CurbT length type 80mm
 param Frame material type "Aluminium White"
 param Glass material type "Glass Clear"
 param Height length type 600mm
+param Step length type = (min(Width, Length) - 2 * CurbT) / 10
 param Description text type "Roof Lantern, stepped glazed roof lantern on an upstand curb, set in the roof plane"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
@@ -2791,9 +2793,9 @@ extrude CurbB rect(Left, Back - CurbT, Right, Back) z(0mm, Curb) mat(Frame) show
 extrude CurbL rect(Left, Front + CurbT, Left + CurbT, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
 extrude CurbR rect(Right - CurbT, Front + CurbT, Right, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
 extrude Glazing1 rect(Left + CurbT + 0mm, Front + CurbT + 0mm, Right - CurbT - 0mm, Back - CurbT - 0mm) z(Curb + Height * 0 / 4, Curb + Height * 1 / 4) mat(Glass) show(3d, elev)
-extrude Glazing2 rect(Left + CurbT + Height / 8, Front + CurbT + Height / 8, Right - CurbT - Height / 8, Back - CurbT - Height / 8) z(Curb + Height * 1 / 4, Curb + Height * 2 / 4) mat(Glass) show(3d, elev)
-extrude Glazing3 rect(Left + CurbT + Height / 4, Front + CurbT + Height / 4, Right - CurbT - Height / 4, Back - CurbT - Height / 4) z(Curb + Height * 2 / 4, Curb + Height * 3 / 4) mat(Glass) show(3d, elev)
-extrude Glazing4 rect(Left + CurbT + 3 * Height / 8, Front + CurbT + 3 * Height / 8, Right - CurbT - 3 * Height / 8, Back - CurbT - 3 * Height / 8) z(Curb + Height * 3 / 4, Curb + Height * 4 / 4) mat(Glass) show(3d, elev)
+extrude Glazing2 rect(Left + CurbT + Step, Front + CurbT + Step, Right - CurbT - Step, Back - CurbT - Step) z(Curb + Height * 1 / 4, Curb + Height * 2 / 4) mat(Glass) show(3d, elev)
+extrude Glazing3 rect(Left + CurbT + 2 * Step, Front + CurbT + 2 * Step, Right - CurbT - 2 * Step, Back - CurbT - 2 * Step) z(Curb + Height * 2 / 4, Curb + Height * 3 / 4) mat(Glass) show(3d, elev)
+extrude Glazing4 rect(Left + CurbT + 3 * Step, Front + CurbT + 3 * Step, Right - CurbT - 3 * Step, Back - CurbT - 3 * Step) z(Curb + Height * 3 / 4, Curb + Height * 4 / 4) mat(Glass) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(medium, fine)
 symbol line(Left, Front, Right, Back) show(medium, fine)
@@ -3003,7 +3005,7 @@ type "600x600 H300" Height=300mm
 type "600x600 H500" Height=500mm
 type "24x24in H6in" Width=24in, Length=24in, Height=6in, Thick=1.2in, Pedestal=2in
 extrude Panel rect(Left, Front, Right, Back) z(Height - Thick, Height) mat(Panel) show(3d, elev)
-extrude Stand circle(Left + Pedestal, Front + Pedestal, Pedestal / 2) z(0mm, Height - Thick) mat(Support) show(3d, elev)
+extrude Stand circle(Left + Pedestal, Front + Pedestal, Pedestal / 2) z(0mm, Height - Thick) mat(Support) show(medium, fine, 3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
 ddcf 2
@@ -3073,6 +3075,7 @@ param Width length type 360mm
 param Depth length type 560mm
 param Height length type 400mm
 param Elevation length type 0mm
+param Cy length type = max(Depth - Width / 2, Width / 2)
 param China material type "Vitreous China"
 param Description text type "Bidet, floor-standing bidet against the wall, nominal depths"
 param Manufacturer text type "Generic"
@@ -3086,10 +3089,10 @@ type "Floor 600" Depth=600mm
 type "Compact 520" Depth=520mm
 type "Wide 380" Width=380mm
 type "14x22in" Width=14in, Depth=22in, Height=15in
-extrude Back rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth - Width) z(Elevation, Elevation + Height) mat(China) show(3d, elev)
-blend Bowl circle(Centre, Wall + Depth - Width / 2, Width / 4) circle(Centre, Wall + Depth - Width / 2, Width / 2) z(Elevation, Elevation + Height) mat(China) show(3d, elev)
-symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth - Width / 2)
-symbol circle(Centre, Wall + Depth - Width / 2, Width / 2)
+extrude Back rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Cy - Width / 2 + 20mm) z(Elevation, Elevation + Height) mat(China) show(3d, elev)
+blend Bowl circle(Centre, Wall + Cy, Width / 4) circle(Centre, Wall + Cy, Width / 2) z(Elevation, Elevation + Height) mat(China) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Cy)
+symbol circle(Centre, Wall + Cy, Width / 2)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 100mm) dir(0, -1, 0) size(40mm)
 connector Cold pipe cold_water at(Centre - 50mm, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
 connector Hot pipe hot_water at(Centre + 50mm, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
@@ -3159,8 +3162,8 @@ revolve BowlR poly(0, Rim, Radius, Rim, Radius, Rim + Bowl, Radius - Shell, Rim 
 symbol rect(-Width / 2, Wall, Width / 2, Wall + Depth)
 symbol circle(-Width / 4, Axis, Radius)
 symbol circle(Width / 4, Axis, Radius)
-connector Waste left pipe sanitary at(-Width / 4, Axis, Rim - Slab) dir(0, 0, -1) size(40mm)
-connector Waste right pipe sanitary at(Width / 4, Axis, Rim - Slab) dir(0, 0, -1) size(40mm)
+connector WasteL pipe sanitary at(-Width / 4, Axis, Rim - Slab) dir(0, 0, -1) size(40mm)
+connector WasteR pipe sanitary at(Width / 4, Axis, Rim - Slab) dir(0, 0, -1) size(40mm)
 connector Cold pipe cold_water at(-50mm, Wall, Rim - Slab - 100mm) dir(0, -1, 0) size(15mm)
 connector Hot pipe hot_water at(50mm, Wall, Rim - Slab - 100mm) dir(0, -1, 0) size(15mm)
 ---
@@ -3207,8 +3210,8 @@ extrude Divider rect(-Rim / 2, Front + Rim + Shell, Rim / 2, Back - Rim - Shell)
 symbol rect(Left, Front, Right, Back)
 symbol rect(Left + Rim, Front + Rim, -Rim / 2, Back - Rim) show(medium, fine)
 symbol rect(Rim / 2, Front + Rim, Right - Rim, Back - Rim) show(medium, fine)
-connector Waste left pipe sanitary at(Left + Rim + BowlW / 2, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
-connector Waste right pipe sanitary at(Right - Rim - BowlW / 2, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
+connector WasteL pipe sanitary at(Left + Rim + BowlW / 2, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
+connector WasteR pipe sanitary at(Right - Rim - BowlW / 2, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
 connector Cold pipe cold_water at(-50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
 connector Hot pipe hot_water at(50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
 ---
@@ -3270,7 +3273,7 @@ type "300x300 compact" Width=300mm, Depth=300mm
 type "500x450" Width=500mm, Depth=450mm
 type "16x16in" Width=16in, Depth=16in, Height=6in, Elevation=32in, Spout=3in
 extrude Basin rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth) z(Elevation, Elevation + Height) mat(Steel) show(3d, elev)
-extrude Nozzle circle(Centre, Wall + 60mm, 15mm) z(Elevation + Height, Elevation + Height + Spout) mat(Steel) show(3d, elev)
+extrude Nozzle circle(Centre, Wall + 60mm, 15mm) z(Elevation + Height, Elevation + Height + Spout) mat(Steel) show(medium, fine, 3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 symbol circle(Centre, Wall + 60mm, 15mm) show(medium, fine)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 30mm) dir(0, -1, 0) size(32mm)
