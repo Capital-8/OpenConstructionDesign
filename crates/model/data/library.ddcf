@@ -4450,11 +4450,12 @@ type "600" Width=600mm
 type "750" Width=750mm
 type "900" Width=900mm, Power=11
 type "30in" Width=30in, Depth=21in, Thick=2in, Mount=36in
-extrude Top rect(Left, Front, Right, Back) z(Mount - Thick, Mount + 5mm) mat(Glass) show(3d, elev)
-extrude RingA circle(-Width / 4, -Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
-extrude RingB circle(Width / 4, -Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
-extrude RingC circle(-Width / 4, Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
-extrude RingD circle(Width / 4, Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
+extrude Body rect(Left + 5mm, Front + 5mm, Right - 5mm, Back - 5mm) z(Mount - Thick, Mount) mat(Burner) show(3d, elev)
+extrude Top rect(Left, Front, Right, Back) z(Mount, Mount + 5mm) mat(Glass) show(3d, elev)
+extrude RingA circle(-Width / 4, -Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(medium, fine, 3d, elev)
+extrude RingB circle(Width / 4, -Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(medium, fine, 3d, elev)
+extrude RingC circle(-Width / 4, Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(medium, fine, 3d, elev)
+extrude RingD circle(Width / 4, Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(medium, fine, 3d, elev)
 symbol rect(Left, Front, Right, Back)
 symbol circle(-Width / 4, -Depth / 4, Width / 10) show(medium, fine)
 symbol circle(Width / 4, -Depth / 4, Width / 10) show(medium, fine)
@@ -4834,7 +4835,7 @@ type "IPE 450" Depth=450mm, Width=190mm, Web=9.4mm, Flange=14.6mm
 type "IPE 500" Depth=500mm, Width=200mm, Web=10.2mm, Flange=16mm
 type "IPE 550" Depth=550mm, Width=210mm, Web=11.1mm, Flange=17.2mm
 type "IPE 600" Depth=600mm, Width=220mm, Web=12mm, Flange=19mm
-type "W 12x26" Depth=12.2in, Width=6.49in, Web=0.23in, Flange=0.38in
+type "W 12x26 12in" Depth=12.2in, Width=6.49in, Web=0.23in, Flange=0.38in
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude Web rect(-Length / 2, -Web / 2, Length / 2, Web / 2) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4877,7 +4878,7 @@ type "HEA 360" Depth=350mm, Width=300mm, Web=10mm, Flange=17.5mm
 type "HEA 400" Depth=390mm, Width=300mm, Web=11mm, Flange=19mm
 type "HEA 450" Depth=440mm, Width=300mm, Web=11.5mm, Flange=21mm
 type "HEA 500" Depth=490mm, Width=300mm, Web=12mm, Flange=23mm
-type "W 10x33" Depth=9.73in, Width=7.96in, Web=0.29in, Flange=0.435in
+type "W 10x33 10in" Depth=9.73in, Width=7.96in, Web=0.29in, Flange=0.435in
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude Web rect(-Length / 2, -Web / 2, Length / 2, Web / 2) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4920,7 +4921,7 @@ type "HEB 360" Depth=360mm, Width=300mm, Web=12.5mm, Flange=22.5mm
 type "HEB 400" Depth=400mm, Width=300mm, Web=13.5mm, Flange=24mm
 type "HEB 450" Depth=450mm, Width=300mm, Web=14mm, Flange=26mm
 type "HEB 500" Depth=500mm, Width=300mm, Web=14.5mm, Flange=28mm
-type "W 8x31" Depth=8in, Width=8in, Web=0.285in, Flange=0.435in
+type "W 8x31 8in" Depth=8in, Width=8in, Web=0.285in, Flange=0.435in
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude Web rect(-Length / 2, -Web / 2, Length / 2, Web / 2) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4958,7 +4959,7 @@ type "UPN 240" Depth=240mm, Width=85mm, Web=9.5mm, Flange=13mm
 type "UPN 260" Depth=260mm, Width=90mm, Web=10mm, Flange=14mm
 type "UPN 280" Depth=280mm, Width=95mm, Web=10mm, Flange=15mm
 type "UPN 300" Depth=300mm, Width=100mm, Web=10mm, Flange=16mm
-type "C 8x11.5" Depth=8in, Width=2.26in, Web=0.22in, Flange=0.39in
+type "C 8x11.5 8in" Depth=8in, Width=2.26in, Web=0.22in, Flange=0.39in
 extrude Web rect(-Length / 2, -Width / 2, Length / 2, -Width / 2 + Web) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
