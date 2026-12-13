@@ -42,16 +42,16 @@ pub const VENDORS: [Vendor; 9] = [
         key_header: Some("x-api-key"),
         headers: &[("anthropic-version", "2023-06-01")],
         model: "claude-sonnet-5-5",
-        key_page: "https://console.anthropic.com/settings/keys",
+        key_page: "https://platform.claude.com/keys/api-keys",
     },
     Vendor {
         id: "deepseek",
         name: "DeepSeek",
-        base_url: "https://api.deepseek.com/v1",
+        base_url: "https://api.deepseek.com",
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "deepseek-chat",
+        model: "deepseek-flash",
         key_page: "https://platform.deepseek.com/api_keys",
     },
     Vendor {
@@ -61,7 +61,7 @@ pub const VENDORS: [Vendor; 9] = [
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "gemini-2.5-flash",
+        model: "gemini-3.8-flash",
         key_page: "https://aistudio.google.com/apikey",
     },
     Vendor {
@@ -71,7 +71,7 @@ pub const VENDORS: [Vendor; 9] = [
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         key_page: "https://console.groq.com/keys",
     },
     Vendor {
@@ -81,7 +81,7 @@ pub const VENDORS: [Vendor; 9] = [
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "mistral-large-latest",
+        model: "mistral-large-4-0",
         key_page: "https://console.mistral.ai/api-keys",
     },
     Vendor {
@@ -91,7 +91,7 @@ pub const VENDORS: [Vendor; 9] = [
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "gpt-4.1",
+        model: "gpt-6-luna",
         key_page: "https://platform.openai.com/api-keys",
     },
     Vendor {
@@ -107,12 +107,12 @@ pub const VENDORS: [Vendor; 9] = [
     Vendor {
         id: "together",
         name: "Together AI",
-        base_url: "https://api.together.xyz/v1",
+        base_url: "https://api.together.ai/v1",
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-        key_page: "https://api.together.ai/settings/api-keys",
+        model: "MiniMaxAI/MiniMax-M3.1-Flash",
+        key_page: "https://api.together.ai/settings/projects/~current/api-keys",
     },
     Vendor {
         id: "xai",
@@ -121,7 +121,7 @@ pub const VENDORS: [Vendor; 9] = [
         protocol: Protocol::ChatCompletions,
         key_header: None,
         headers: &[],
-        model: "grok-4",
+        model: "grok-4.7",
         key_page: "https://console.x.ai",
     },
 ];
@@ -350,13 +350,13 @@ mod tests {
     fn every_vendor_maps_to_its_endpoint_protocol_and_auth() {
         let want: [(&str, &str, Protocol, AuthKind); 9] = [
             ("anthropic", "https://api.anthropic.com/v1", Protocol::ContentBlocks, AuthKind::Header { name: "x-api-key".into() }),
-            ("deepseek", "https://api.deepseek.com/v1", Protocol::ChatCompletions, AuthKind::Bearer),
+            ("deepseek", "https://api.deepseek.com", Protocol::ChatCompletions, AuthKind::Bearer),
             ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai", Protocol::ChatCompletions, AuthKind::Bearer),
             ("groq", "https://api.groq.com/openai/v1", Protocol::ChatCompletions, AuthKind::Bearer),
             ("mistral", "https://api.mistral.ai/v1", Protocol::ChatCompletions, AuthKind::Bearer),
             ("openai", "https://api.openai.com/v1", Protocol::ChatCompletions, AuthKind::Bearer),
             ("openrouter", "https://openrouter.ai/api/v1", Protocol::ChatCompletions, AuthKind::Bearer),
-            ("together", "https://api.together.xyz/v1", Protocol::ChatCompletions, AuthKind::Bearer),
+            ("together", "https://api.together.ai/v1", Protocol::ChatCompletions, AuthKind::Bearer),
             ("xai", "https://api.x.ai/v1", Protocol::ChatCompletions, AuthKind::Bearer),
         ];
         for (id, url, proto, auth) in want {
@@ -377,10 +377,10 @@ mod tests {
     fn every_named_provider_preset_has_its_address_and_needs_a_key() {
         let want = [
             ("OpenAI", "https://api.openai.com/v1", "platform.openai.com"),
-            ("Anthropic (Claude)", "https://api.anthropic.com/v1", "console.anthropic.com"),
+            ("Anthropic (Claude)", "https://api.anthropic.com/v1", "platform.claude.com"),
             ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "aistudio.google.com"),
             ("Mistral", "https://api.mistral.ai/v1", "console.mistral.ai"),
-            ("DeepSeek", "https://api.deepseek.com/v1", "platform.deepseek.com"),
+            ("DeepSeek", "https://api.deepseek.com", "platform.deepseek.com"),
             ("Groq", "https://api.groq.com/openai/v1", "console.groq.com"),
             ("OpenRouter", "https://openrouter.ai/api/v1", "openrouter.ai"),
         ];
