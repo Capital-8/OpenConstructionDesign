@@ -195,3 +195,7 @@ mod create_dim_tests;
 #[cfg(test)]
 #[path = "create_dormer_tests.rs"]
 mod create_dormer_tests;
+
+#[cfg(test)]
+#[path = "create_region_tests.rs"]
+mod create_region_tests;
