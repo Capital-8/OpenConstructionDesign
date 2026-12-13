@@ -3641,11 +3641,11 @@ extrude Head rect(Left + FrameW, -FrameD / 2, Right - FrameW, FrameD / 2) z(Heig
 extrude Opening rect(Left, -1m, Right, 1m) z(0mm, Height) void
 symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
-type "700 x 2100" Width=700mm
-type "800 x 2100" Width=800mm
-type "900 x 2100" Width=900mm
-type "1000 x 2100" Width=1000mm
-type "900 x 2250" Width=900mm, Height=2250mm
+type "700x2100" Width=700mm
+type "800x2100" Width=800mm
+type "900x2100" Width=900mm
+type "1000x2100" Width=1000mm
+type "900x2250" Width=900mm, Height=2250mm
 type "36x80in" Width=36in, Height=80in, FrameW=2in, FrameD=4in, LeafT=1.75in
 extrude Leaf rect(Left + FrameW, -LeafT / 2, Right - FrameW, LeafT / 2) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
 symbol line(Left + FrameW, 0mm, Left + FrameW, LeafW)
@@ -3681,11 +3681,11 @@ extrude Head rect(Left + FrameW, -FrameD / 2, Right - FrameW, FrameD / 2) z(Heig
 extrude Opening rect(Left, -1m, Right, 1m) z(0mm, Height) void
 symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
-type "1200 x 2100" Width=1200mm
-type "1400 x 2100" Width=1400mm
-type "1600 x 2100" Width=1600mm
-type "1800 x 2100" Width=1800mm
-type "1800 x 2250" Width=1800mm, Height=2250mm
+type "1200x2100" Width=1200mm
+type "1400x2100" Width=1400mm
+type "1600x2100" Width=1600mm
+type "1800x2100" Width=1800mm
+type "1800x2250" Width=1800mm, Height=2250mm
 type "72x80in" Width=72in, Height=80in, FrameW=2in, FrameD=4in, LeafT=1.75in
 extrude LeafA rect(Left + FrameW, -LeafT / 2, Left + FrameW + LeafW, LeafT / 2) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
 extrude LeafB rect(Right - FrameW - LeafW, -LeafT / 2, Right - FrameW, LeafT / 2) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
@@ -3725,10 +3725,10 @@ extrude Head rect(Left + FrameW, -FrameD / 2, Right - FrameW, FrameD / 2) z(Heig
 extrude Opening rect(Left, -1m, Right, 1m) z(0mm, Height) void
 symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
-type "1600 x 2100" Width=1600mm
-type "1800 x 2100" Width=1800mm
-type "2400 x 2100" Width=2400mm
-type "2400 x 2250" Width=2400mm, Height=2250mm
+type "1600x2100" Width=1600mm
+type "1800x2100" Width=1800mm
+type "2400x2100" Width=2400mm
+type "2400x2250" Width=2400mm, Height=2250mm
 type "72x80in" Width=72in, Height=80in, FrameW=2in, FrameD=4in, LeafT=1.75in
 extrude PanelA rect(Left + FrameW, -LeafT, Left + FrameW + LeafW + Overlap, 0mm) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
 extrude PanelB rect(Right - FrameW - LeafW - Overlap, 0mm, Right - FrameW, LeafT) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
@@ -3765,10 +3765,10 @@ extrude Head rect(Left + FrameW, -FrameD / 2, Right - FrameW, FrameD / 2) z(Heig
 extrude Opening rect(Left, -1m, Right, 1m) z(0mm, Height) void
 symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
-type "700 x 2100" Width=700mm
-type "800 x 2100" Width=800mm
-type "900 x 2100" Width=900mm
-type "1000 x 2100" Width=1000mm
+type "700x2100" Width=700mm
+type "800x2100" Width=800mm
+type "900x2100" Width=900mm
+type "1000x2100" Width=1000mm
 type "32x80in" Width=32in, Height=80in, FrameW=2in, FrameD=4in, LeafT=1.75in
 extrude Leaf rect(Left + FrameW, -LeafT / 2, Right - FrameW, LeafT / 2) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
 symbol rect(Left + FrameW, -LeafT / 2, Right - FrameW, LeafT / 2)
@@ -3804,10 +3804,10 @@ extrude Head rect(Left + FrameW, -FrameD / 2, Right - FrameW, FrameD / 2) z(Heig
 extrude Opening rect(Left, -1m, Right, 1m) z(0mm, Height) void
 symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
-type "1600 x 2100" Width=1600mm
-type "2000 x 2100" Width=2000mm
-type "2400 x 2100" Width=2400mm
-type "3000 x 2100" Width=3000mm
+type "1600x2100" Width=1600mm
+type "2000x2100" Width=2000mm
+type "2400x2100" Width=2400mm
+type "3000x2100" Width=3000mm
 type "72x80in" Width=72in, Height=80in, FrameW=2in, FrameD=4in, LeafT=1.75in
 extrude Leaf1 rect(Left + FrameW, -LeafT / 2, Left + FrameW + LeafW, LeafT / 2) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
 extrude Leaf2 rect(Left + FrameW + LeafW, -LeafT / 2, Left + FrameW + 2 * LeafW, LeafT / 2) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
@@ -3850,10 +3850,10 @@ extrude Head rect(Left + FrameW, -FrameD / 2, Right - FrameW, FrameD / 2) z(Heig
 extrude Opening rect(Left, -1m, Right, 1m) z(0mm, Height) void
 symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
-type "1800 x 2200" Width=1800mm, Height=2200mm
-type "2000 x 2300" Width=2000mm
-type "2400 x 2300" Width=2400mm
-type "2400 x 2500" Width=2400mm, Height=2500mm
+type "1800x2200" Width=1800mm, Height=2200mm
+type "2000x2300" Width=2000mm
+type "2400x2300" Width=2400mm
+type "2400x2500" Width=2400mm, Height=2500mm
 type "72x84in" Width=72in, Height=84in, FrameW=2in, FrameD=4in, LeafT=1.75in, Rail=6in, GlassT=1in
 extrude RailA rect(Left + FrameW, -LeafT / 2, Left + FrameW + LeafW, LeafT / 2) z(0mm, Rail) mat(FrameMat) show(3d, elev)
 extrude RailB rect(Right - FrameW - LeafW, -LeafT / 2, Right - FrameW, LeafT / 2) z(0mm, Rail) mat(FrameMat) show(3d, elev)
@@ -3899,9 +3899,9 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "600 x 600" Width=600mm, Height=600mm
-type "600 x 1200" Width=600mm, Height=1200mm
-type "900 x 1200" Width=900mm, Height=1200mm
+type "600x600" Width=600mm, Height=600mm
+type "600x1200" Width=600mm, Height=1200mm
+type "900x1200" Width=900mm, Height=1200mm
 type "24x36in" Width=24in, Height=36in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 param LightW length type = (Width - 2 * FrameW) / 1
 extrude Sash1L rect(Left + FrameW, -FrameD / 4, Left + FrameW + SashW, FrameD / 4) z(FrameW, Height - FrameW) mat(FrameMat) show(3d, elev)
@@ -3945,9 +3945,9 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "1200 x 1200" Width=1200mm, Height=1200mm
-type "1500 x 1400" Width=1500mm
-type "1800 x 1500" Width=1800mm, Height=1500mm
+type "1200x1200" Width=1200mm, Height=1200mm
+type "1500x1400" Width=1500mm
+type "1800x1500" Width=1800mm, Height=1500mm
 type "48x48in" Width=48in, Height=48in, BarW=3in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 param BarW length type 80mm
 param LightW length type = (Width - 2 * FrameW - 1 * BarW) / 2
@@ -4000,9 +4000,9 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "1800 x 1400" Width=1800mm
-type "2100 x 1500" Width=2100mm, Height=1500mm
-type "2400 x 1500" Width=2400mm, Height=1500mm
+type "1800x1400" Width=1800mm
+type "2100x1500" Width=2100mm, Height=1500mm
+type "2400x1500" Width=2400mm, Height=1500mm
 type "72x48in" Width=72in, Height=48in, BarW=3in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 param BarW length type 80mm
 param LightW length type = (Width - 2 * FrameW - 2 * BarW) / 3
@@ -4063,10 +4063,10 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "800 x 1200" Width=800mm, Height=1200mm
-type "1000 x 1400" Width=1000mm
-type "1200 x 1400" Width=1200mm
-type "900 x 2100" Width=900mm, Height=2100mm, Sill=0mm
+type "800x1200" Width=800mm, Height=1200mm
+type "1000x1400" Width=1000mm
+type "1200x1400" Width=1200mm
+type "900x2100" Width=900mm, Height=2100mm, Sill=0mm
 type "36x48in" Width=36in, Height=48in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 param LightW length type = (Width - 2 * FrameW) / 1
 extrude Sash1L rect(Left + FrameW, -FrameD / 4, Left + FrameW + SashW, FrameD / 4) z(FrameW, Height - FrameW) mat(FrameMat) show(3d, elev)
@@ -4112,10 +4112,10 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "600 x 600" Width=600mm, Height=600mm
-type "1200 x 1200" Width=1200mm, Height=1200mm
-type "1800 x 1500" Width=1800mm, Height=1500mm
-type "2400 x 2000" Width=2400mm, Height=2000mm, Sill=300mm
+type "600x600" Width=600mm, Height=600mm
+type "1200x1200" Width=1200mm, Height=1200mm
+type "1800x1500" Width=1800mm, Height=1500mm
+type "2400x2000" Width=2400mm, Height=2000mm, Sill=300mm
 type "48x48in" Width=48in, Height=48in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 extrude Glass rect(Left + FrameW, -GlassT / 2, Right - FrameW, GlassT / 2) z(FrameW, Height - FrameW) mat(Glass) show(3d, elev)
 ---
@@ -4153,10 +4153,10 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "1200 x 1000" Width=1200mm, Height=1000mm
-type "1500 x 1200" Width=1500mm
-type "1800 x 1200" Width=1800mm
-type "2400 x 1500" Width=2400mm, Height=1500mm
+type "1200x1000" Width=1200mm, Height=1000mm
+type "1500x1200" Width=1500mm
+type "1800x1200" Width=1800mm
+type "2400x1500" Width=2400mm, Height=1500mm
 type "60x48in" Width=60in, Height=48in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 extrude SashA rect(Left + FrameW, -FrameD / 2 + 5mm, Left + FrameW + LightW + SashW, -FrameD / 2 + 5mm + GlassT) z(FrameW, Height - FrameW) mat(Glass) show(3d, elev)
 extrude SashB rect(Right - FrameW - LightW - SashW, FrameD / 2 - 5mm - GlassT, Right - FrameW, FrameD / 2 - 5mm) z(FrameW, Height - FrameW) mat(Glass) show(3d, elev)
@@ -4195,10 +4195,10 @@ symbol line(Left, -FrameD / 2, Left, FrameD / 2)
 symbol line(Right, -FrameD / 2, Right, FrameD / 2)
 symbol line(Left + FrameW, -GlassT / 2, Right - FrameW, -GlassT / 2)
 symbol line(Left + FrameW, GlassT / 2, Right - FrameW, GlassT / 2)
-type "600 x 400" Width=600mm, Height=400mm
-type "900 x 600" Width=900mm, Height=600mm
-type "1200 x 600" Width=1200mm, Height=600mm
-type "1200 x 900" Width=1200mm, Height=900mm, Sill=1200mm
+type "600x400" Width=600mm, Height=400mm
+type "900x600" Width=900mm, Height=600mm
+type "1200x600" Width=1200mm, Height=600mm
+type "1200x900" Width=1200mm, Height=900mm, Sill=1200mm
 type "36x24in" Width=36in, Height=24in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 param LightW length type = (Width - 2 * FrameW) / 1
 extrude Sash1L rect(Left + FrameW, -FrameD / 4, Left + FrameW + SashW, FrameD / 4) z(FrameW, Height - FrameW) mat(FrameMat) show(3d, elev)
@@ -4236,12 +4236,12 @@ ref Left x = -Width / 2
 ref Right x = Width / 2
 ref Front y = -Length / 2
 ref Back y = Length / 2
-type "550 x 780" Width=550mm, Length=780mm
-type "660 x 1180" Width=660mm, Length=1180mm
-type "780 x 980" Width=780mm, Length=980mm
-type "780 x 1180" Width=780mm
-type "780 x 1400" Width=780mm, Length=1400mm
-type "940 x 1600" Width=940mm, Length=1600mm
+type "550x780" Width=550mm, Length=780mm
+type "660x1180" Width=660mm, Length=1180mm
+type "780x980" Width=780mm, Length=980mm
+type "780x1180" Width=780mm
+type "780x1400" Width=780mm, Length=1400mm
+type "940x1600" Width=940mm, Length=1600mm
 type "30x46in" Width=30in, Length=46in, FrameW=2.5in, Thick=3.5in, GlassT=1in, Flashing=2in
 extrude FrameL rect(Left, Front, Left + FrameW, Back) z(0mm, Thick) mat(FrameMat) show(3d, elev)
 extrude FrameR rect(Right - FrameW, Front, Right, Back) z(0mm, Thick) mat(FrameMat) show(3d, elev)
@@ -4316,15 +4316,15 @@ param Classification.DIN276 text type "371"
 param Classification.Uniclass text type "Pr_40"
 ref Left x = 0
 ref Right x = Length
-type "300 x 720" Length=300mm
-type "400 x 720" Length=400mm
-type "450 x 720" Length=450mm
-type "500 x 720" Length=500mm
-type "600 x 720" Length=600mm
-type "800 x 720" Length=800mm
-type "900 x 720" Length=900mm
-type "1000 x 720" Length=1000mm
-type "600 x 900" Length=600mm, Height=900mm
+type "300x720" Length=300mm
+type "400x720" Length=400mm
+type "450x720" Length=450mm
+type "500x720" Length=500mm
+type "600x720" Length=600mm
+type "800x720" Length=800mm
+type "900x720" Length=900mm
+type "1000x720" Length=1000mm
+type "600x900" Length=600mm, Height=900mm
 type "24x30in" Length=24in, Depth=12in, Height=30in, Elevation=54in, Door=0.75in
 extrude Carcass rect(Left, 0mm, Right, Depth - Door) z(Elevation, Elevation + Height) mat(Carcass) show(3d, elev)
 extrude Front rect(Left, Depth - Door, Right, Depth) z(Elevation, Elevation + Height) mat(Fronts) show(3d, elev)
@@ -4356,11 +4356,11 @@ ref Left x = 0
 ref Right x = Length
 ref Front y = 0
 ref Back y = Depth
-type "400 x 2150" Length=400mm
-type "450 x 2150" Length=450mm
-type "500 x 2150" Length=500mm
-type "600 x 2150" Length=600mm
-type "600 x 2300" Length=600mm, Height=2300mm
+type "400x2150" Length=400mm
+type "450x2150" Length=450mm
+type "500x2150" Length=500mm
+type "600x2150" Length=600mm
+type "600x2300" Length=600mm, Height=2300mm
 type "24x84in" Length=24in, Height=84in, Depth=23in, Plinth=4.5in, Toe=3in, Door=0.75in
 extrude Plinth rect(Left, Front + Toe, Right, Back) z(0mm, Plinth) mat(Carcass) show(3d, elev)
 extrude Carcass rect(Left, Front + Door, Right, Back) z(Plinth, Height) mat(Carcass) show(3d, elev)
@@ -4435,6 +4435,7 @@ param Thick length type 50mm
 param Mount length instance 900mm
 param Power number type 7.4
 param Glass material type "Ceramic Glass Black"
+param Burner material type "Steel Grey"
 param Description text type "Kitchen Cooktop, hob set into a worktop, Mount is the worktop top"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
@@ -4450,6 +4451,10 @@ type "750" Width=750mm
 type "900" Width=900mm, Power=11
 type "30in" Width=30in, Depth=21in, Thick=2in, Mount=36in
 extrude Top rect(Left, Front, Right, Back) z(Mount - Thick, Mount + 5mm) mat(Glass) show(3d, elev)
+extrude RingA circle(-Width / 4, -Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
+extrude RingB circle(Width / 4, -Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
+extrude RingC circle(-Width / 4, Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
+extrude RingD circle(Width / 4, Depth / 4, Width / 10) z(Mount + 5mm, Mount + 8mm) mat(Burner) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 symbol circle(-Width / 4, -Depth / 4, Width / 10) show(medium, fine)
 symbol circle(Width / 4, -Depth / 4, Width / 10) show(medium, fine)
@@ -4485,9 +4490,9 @@ ref Left x = 0
 ref Right x = Length
 ref Front y = 0
 ref Back y = Depth
-type "600 x 2150" Length=600mm
-type "600 x 2300" Length=600mm, Height=2300mm
-type "600 x 2150 double" Length=600mm, OvenZ=500mm, OvenH=1190mm
+type "600x2150" Length=600mm
+type "600x2300" Length=600mm, Height=2300mm
+type "600x2150 double" Length=600mm, OvenZ=500mm, OvenH=1190mm
 type "24x84in" Length=24in, Height=84in, OvenZ=34in, OvenH=24in, Depth=23in, Plinth=4.5in, Toe=3in, Door=0.75in
 extrude Plinth rect(Left, Front + Toe, Right, Back) z(0mm, Plinth) mat(Carcass) show(3d, elev)
 extrude Carcass rect(Left, Front + Door, Right, Back) z(Plinth, Height) mat(Carcass) show(3d, elev)
@@ -4522,10 +4527,10 @@ ref Left x = -Width / 2
 ref Right x = Width / 2
 ref Front y = -Depth / 2
 ref Back y = Depth / 2
-type "Undercounter 600 x 820" Height=820mm, Volume=130
-type "Column 600 x 1780" Volume=300
-type "Column 600 x 2000" Height=2000mm, Volume=360
-type "Side by side 900 x 1800" Width=900mm, Depth=700mm, Height=1800mm, Volume=550
+type "Undercounter 600x820" Height=820mm, Volume=130
+type "Column 600x1780" Volume=300
+type "Column 600x2000" Height=2000mm, Volume=360
+type "Twin door 900x1800" Width=900mm, Depth=700mm, Height=1800mm, Volume=550
 type "36x70in" Width=36in, Depth=30in, Height=70in, Door=2in, Volume=600
 extrude Body rect(Left, Front + Door, Right, Back) z(0mm, Height) mat(Body) show(3d, elev)
 extrude Door rect(Left, Front, Right, Front + Door) z(0mm, Height) mat(Body) show(3d, elev)
@@ -4594,9 +4599,9 @@ ref Left x = -Length / 2
 ref Right x = Length / 2
 ref Front y = -Depth / 2
 ref Back y = Depth / 2
-type "1800 x 900" Length=1800mm, Depth=900mm
-type "2400 x 1000" Length=2400mm
-type "3000 x 1200" Length=3000mm, Depth=1200mm
+type "1800x900" Length=1800mm, Depth=900mm
+type "2400x1000" Length=2400mm
+type "3000x1200" Length=3000mm, Depth=1200mm
 type "96x42in" Length=96in, Depth=42in, Height=36in, Worktop=1.5in, Overhang=12in, Plinth=4.5in, Toe=3in
 extrude Plinth rect(Left + Toe, Front + Toe, Right - Toe, Back - Overhang - Toe) z(0mm, Plinth) mat(Carcass) show(3d, elev)
 extrude Units rect(Left, Front, Right, Back - Overhang) z(Plinth, Height - Worktop) mat(Carcass) show(3d, elev)
@@ -4618,6 +4623,7 @@ param Height length type 40mm
 param Power number type 30
 param Flux number type 3600
 param Diffuser material type "Opal Acrylic"
+param Casing material type "Steel White"
 param Description text type "Ceiling Panel Light, flat LED panel, surface or grid mounted"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
@@ -4628,7 +4634,8 @@ type "625x625" Width=625mm, Length=625mm
 type "300x1200" Width=300mm, Length=1200mm, Power=36, Flux=4300
 type "600x1200" Width=600mm, Length=1200mm, Power=50, Flux=6000
 type "24x48in" Width=24in, Length=48in, Height=1.5in, Power=50, Flux=6000
-extrude Body rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(-Height, 0mm) mat(Diffuser) show(3d, elev)
+extrude Frame rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(-Height, 0mm) mat(Casing) show(3d, elev)
+extrude Lens rect(-Length / 2 + 12mm, -Width / 2 + 12mm, Length / 2 - 12mm, Width / 2 - 12mm) z(-Height - 3mm, -Height) mat(Diffuser) show(3d, elev)
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 symbol line(-Length / 2, Width / 2, Length / 2, -Width / 2) show(medium, fine)
@@ -4742,6 +4749,7 @@ param Elevation length instance 1800mm
 param Power number type 10
 param Flux number type 800
 param Diffuser material type "Opal Acrylic"
+param Casing material type "Steel White"
 param Description text type "Wall Light, surface wall luminaire, Elevation to the bottom"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
@@ -4751,7 +4759,8 @@ type "200x200" Power=10, Flux=800
 type "300x150" Width=300mm, Height=150mm, Depth=80mm, Power=12, Flux=1000
 type "Bulkhead 250x120" Width=250mm, Height=120mm, Depth=90mm, Power=12, Flux=1000
 type "8x8in" Width=8in, Height=8in, Depth=4in, Elevation=72in
-extrude Body rect(-Width / 2, 0mm, Width / 2, Depth) z(Elevation, Elevation + Height) mat(Diffuser) show(3d, elev)
+extrude Plate rect(-Width / 2, 0mm, Width / 2, 8mm) z(Elevation, Elevation + Height) mat(Casing) show(3d, elev)
+extrude Lens rect(-Width / 2 + 10mm, 8mm, Width / 2 - 10mm, Depth) z(Elevation + 10mm, Elevation + Height - 10mm) mat(Diffuser) show(3d, elev)
 symbol rect(-Width / 2, 0mm, Width / 2, Depth)
 symbol line(-Width / 2, Depth, 0mm, Depth + Width / 2) show(medium, fine)
 symbol line(Width / 2, Depth, 0mm, Depth + Width / 2) show(medium, fine)
@@ -4825,7 +4834,7 @@ type "IPE 450" Depth=450mm, Width=190mm, Web=9.4mm, Flange=14.6mm
 type "IPE 500" Depth=500mm, Width=200mm, Web=10.2mm, Flange=16mm
 type "IPE 550" Depth=550mm, Width=210mm, Web=11.1mm, Flange=17.2mm
 type "IPE 600" Depth=600mm, Width=220mm, Web=12mm, Flange=19mm
-type "W12x26 (12in)" Depth=12.2in, Width=6.49in, Web=0.23in, Flange=0.38in
+type "W 12x26" Depth=12.2in, Width=6.49in, Web=0.23in, Flange=0.38in
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude Web rect(-Length / 2, -Web / 2, Length / 2, Web / 2) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4868,7 +4877,7 @@ type "HEA 360" Depth=350mm, Width=300mm, Web=10mm, Flange=17.5mm
 type "HEA 400" Depth=390mm, Width=300mm, Web=11mm, Flange=19mm
 type "HEA 450" Depth=440mm, Width=300mm, Web=11.5mm, Flange=21mm
 type "HEA 500" Depth=490mm, Width=300mm, Web=12mm, Flange=23mm
-type "W10x33 (10in)" Depth=9.73in, Width=7.96in, Web=0.29in, Flange=0.435in
+type "W 10x33" Depth=9.73in, Width=7.96in, Web=0.29in, Flange=0.435in
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude Web rect(-Length / 2, -Web / 2, Length / 2, Web / 2) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4911,7 +4920,7 @@ type "HEB 360" Depth=360mm, Width=300mm, Web=12.5mm, Flange=22.5mm
 type "HEB 400" Depth=400mm, Width=300mm, Web=13.5mm, Flange=24mm
 type "HEB 450" Depth=450mm, Width=300mm, Web=14mm, Flange=26mm
 type "HEB 500" Depth=500mm, Width=300mm, Web=14.5mm, Flange=28mm
-type "W8x31 (8in)" Depth=8in, Width=8in, Web=0.285in, Flange=0.435in
+type "W 8x31" Depth=8in, Width=8in, Web=0.285in, Flange=0.435in
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude Web rect(-Length / 2, -Web / 2, Length / 2, Web / 2) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4949,7 +4958,7 @@ type "UPN 240" Depth=240mm, Width=85mm, Web=9.5mm, Flange=13mm
 type "UPN 260" Depth=260mm, Width=90mm, Web=10mm, Flange=14mm
 type "UPN 280" Depth=280mm, Width=95mm, Web=10mm, Flange=15mm
 type "UPN 300" Depth=300mm, Width=100mm, Web=10mm, Flange=16mm
-type "C8x11.5 (8in)" Depth=8in, Width=2.26in, Web=0.22in, Flange=0.39in
+type "C 8x11.5" Depth=8in, Width=2.26in, Web=0.22in, Flange=0.39in
 extrude Web rect(-Length / 2, -Width / 2, Length / 2, -Width / 2 + Web) z(Flange, Depth - Flange) mat(Steel) show(3d, elev)
 extrude BottomFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(0mm, Flange) mat(Steel) show(3d, elev)
 extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth - Flange, Depth) mat(Steel) show(3d, elev)
@@ -4987,7 +4996,7 @@ type "L 200x200x20" LegA=200mm, LegB=200mm, Thick=20mm
 type "L 100x50x8" LegA=100mm, LegB=50mm, Thick=8mm
 type "L 100x65x7" LegA=100mm, LegB=65mm, Thick=7mm
 type "L 150x90x10" LegA=150mm, LegB=90mm, Thick=10mm
-type "L4x4x1/2in" LegA=4in, LegB=4in, Thick=0.5in
+type "L 4x4x1/2in" LegA=4in, LegB=4in, Thick=0.5in
 extrude Leg rect(-Length / 2, -LegB / 2, Length / 2, LegB / 2) z(0mm, Thick) mat(Steel) show(3d, elev)
 extrude Upstand rect(-Length / 2, -LegB / 2, Length / 2, -LegB / 2 + Thick) z(Thick, LegA) mat(Steel) show(3d, elev)
 symbol rect(-Length / 2, -LegB / 2, Length / 2, LegB / 2)
@@ -5021,7 +5030,7 @@ type "RHS 160x80x6.3" Width=160mm, Depth=80mm, Thick=6.3mm
 type "RHS 200x100x8" Width=200mm, Depth=100mm, Thick=8mm
 type "RHS 250x150x10" Width=250mm, Depth=150mm, Thick=10mm
 type "RHS 300x200x10" Width=300mm, Depth=200mm, Thick=10mm
-type "HSS6x4x1/4in" Width=6in, Depth=4in, Thick=0.25in
+type "HSS 6x4x1/4in" Width=6in, Depth=4in, Thick=0.25in
 extrude WallL rect(-Width / 2, -Depth / 2, -Width / 2 + Thick, Depth / 2) z(0mm, Length) mat(Steel) show(3d, elev)
 extrude WallR rect(Width / 2 - Thick, -Depth / 2, Width / 2, Depth / 2) z(0mm, Length) mat(Steel) show(3d, elev)
 extrude WallF rect(-Width / 2 + Thick, -Depth / 2, Width / 2 - Thick, -Depth / 2 + Thick) z(0mm, Length) mat(Steel) show(3d, elev)
@@ -5053,7 +5062,7 @@ type "CHS 168.3x8" Diameter=168.3mm, Thick=8mm
 type "CHS 219.1x10" Diameter=219.1mm, Thick=10mm
 type "CHS 273x10" Diameter=273mm, Thick=10mm
 type "CHS 323.9x12.5" Diameter=323.9mm, Thick=12.5mm
-type "HSS6.625x0.280in" Diameter=6.625in, Thick=0.28in
+type "HSS 6.625x0.280in" Diameter=6.625in, Thick=0.28in
 revolve Tube rect(Diameter / 2 - Thick, 0mm, Diameter / 2, Length) mat(Steel) show(3d, elev)
 symbol circle(0, 0, Diameter / 2)
 symbol circle(0, 0, Diameter / 2 - Thick) show(medium, fine)
