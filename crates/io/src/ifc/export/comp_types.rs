@@ -215,6 +215,39 @@ mod tests {
         assert_eq!(type_class("IfcUnknownThing"), None);
     }
 
+    /// Every door, window, kitchen, lighting and steel family of the library exports as its
+    /// own IFC type object with the occurrence class named in the family.
+    #[test]
+    fn library_opening_kitchen_lighting_steel_families_export_types() {
+        use ddc_model::{CompCategory as C, CompSpec, Model};
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let fams: Vec<_> = ddc_model::library()
+            .unwrap()
+            .into_iter()
+            .filter(|f| {
+                matches!(f.category, C::Door | C::Window | C::Lighting | C::Structural)
+                    || f.name.starts_with("Kitchen ")
+            })
+            .collect();
+        assert!(fams.len() >= 36, "{}", fams.len());
+        for (i, f) in fams.iter().enumerate() {
+            let id = m.load_library_family(&f.name).unwrap();
+            let ct = m.comp_types(id).unwrap()[0].0;
+            m.add_component(&CompSpec::at(l, ct, 3.0 * i as f64, 0.0))
+                .unwrap_or_else(|e| panic!("{}: {e}", f.name));
+        }
+        let t = super::export_ifc(&m).unwrap();
+        for f in &fams {
+            let (ty, _) = type_class(&f.ifc.0).unwrap();
+            let line = t
+                .lines()
+                .find(|x| x.contains(&format!("={ty}(")) && x.contains(&format!("'{}", f.name)))
+                .unwrap_or_else(|| panic!("{}: no {ty}", f.name));
+            assert!(line.contains(&format!(".{}.", predefined_and_tail(ty, &f.ifc.1).0.trim_matches('.'))), "{line}");
+        }
+    }
+
     #[test]
     fn door_operation_goes_to_operation_type() {
         let t = |c, p| predefined_and_tail(c, p);
