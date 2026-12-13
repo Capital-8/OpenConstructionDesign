@@ -237,7 +237,7 @@ mod tests {
             m.add_component(&CompSpec::at(l, ct, 3.0 * i as f64, 0.0))
                 .unwrap_or_else(|e| panic!("{}: {e}", f.name));
         }
-        let t = super::export_ifc(&m).unwrap();
+        let t = crate::ifc::export_ifc(&m).unwrap();
         for f in &fams {
             let (ty, _) = type_class(&f.ifc.0).unwrap();
             let line = t
