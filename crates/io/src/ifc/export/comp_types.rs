@@ -14,6 +14,9 @@ use ddc_model::{Model, ParamKind, ParamValue};
 use super::super::step::{list, r, real, text};
 use super::{s, Ctx, NONE};
 
+#[cfg(test)]
+mod lib2_tests;
+
 /// Instances and the representation map of one component type, gathered over all storeys.
 #[derive(Debug, Default)]
 pub(super) struct Members {
