@@ -227,7 +227,7 @@ fn wizard_steps(lang: Lang) {
                 let want: Vec<String> = match step {
                     0 => Focus::ALL.iter().map(|f| cat.t(&format!("onb.focus.{}", f.key()))).collect(),
                     1 => looks::presets().iter().map(|k| cat.t(&k.name_key())).collect(),
-                    2 => ddc_ui::icons::sets()
+                    2 => ddc_ui::icons::styles()
                         .iter()
                         .map(|s| cat.t(&format!("theme.icons.{}", s.id)))
                         .collect(),

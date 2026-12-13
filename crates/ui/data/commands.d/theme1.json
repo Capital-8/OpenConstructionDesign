@@ -347,6 +347,36 @@
   "once": true
  },
  {
+  "id": "ui.icons.lines",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [],
+  "stage": "M1",
+  "once": true
+ },
+ {
+  "id": "ui.icons.solid",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [],
+  "stage": "M1",
+  "once": true
+ },
+ {
+  "id": "ui.icons.classic",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [],
+  "stage": "M1",
+  "once": true
+ },
+ {
   "id": "ui.icons.filled_outline",
   "icon": "",
   "mnemonic": null,
