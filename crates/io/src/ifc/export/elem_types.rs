@@ -85,20 +85,21 @@ const SPECS: [Spec; 10] = [
         tail: &[],
     },
     // the IfcDoor / IfcWindow filling the opening (`prod` key `opening_fill`); OperationType or
-    // PartitioningType, ParameterTakesPrecedence, UserDefined... follow PredefinedType
+    // PartitioningType, ParameterTakesPrecedence, UserDefined... follow PredefinedType, as the
+    // generated types of untyped doors and windows have them (a re-export stays the same)
     Spec {
         kind: "opening_fill",
         sql: "SELECT t.id, t.name, e.id FROM opening e JOIN elem_type t ON t.id=e.etype WHERE e.kind='door' ORDER BY t.id, e.id",
         class: "IFCDOORTYPE",
-        predefined: ".DOOR.",
-        tail: &[".NOTDEFINED.", "$", "$"],
+        predefined: ".NOTDEFINED.",
+        tail: &[".NOTDEFINED.", ".F.", "$"],
     },
     Spec {
         kind: "opening_fill",
         sql: "SELECT t.id, t.name, e.id FROM opening e JOIN elem_type t ON t.id=e.etype WHERE e.kind='window' ORDER BY t.id, e.id",
         class: "IFCWINDOWTYPE",
-        predefined: ".WINDOW.",
-        tail: &[".NOTDEFINED.", "$", "$"],
+        predefined: ".NOTDEFINED.",
+        tail: &[".NOTDEFINED.", ".F.", "$"],
     },
 ];
 
