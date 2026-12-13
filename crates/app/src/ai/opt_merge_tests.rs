@@ -53,13 +53,13 @@ fn option(ed: &mut Editor) -> PlanState {
     let mut st = PlanState::default();
     let w = st.reserve_slots(1, 1);
     let first = vec![wall(ed, 0.0)];
-    st.items.push(item(1, PlanOp::Create { slot0: w, items: first }, vec![]));
+    st.items.push(item(1, PlanOp::Create { slot0: w, items: first, lib: vec![] }, vec![]));
     let d = st.reserve_slots(1, 2);
     let doors = vec![door(ElRef::new("wall", w))];
-    st.items.push(item(2, PlanOp::Create { slot0: d, items: doors }, vec![1]));
+    st.items.push(item(2, PlanOp::Create { slot0: d, items: doors, lib: vec![] }, vec![1]));
     let w2 = st.reserve_slots(1, 3);
     let second = vec![wall(ed, 5.0)];
-    st.items.push(item(3, PlanOp::Create { slot0: w2, items: second }, vec![]));
+    st.items.push(item(3, PlanOp::Create { slot0: w2, items: second, lib: vec![] }, vec![]));
     st.next_item = 3;
     compile(&mut st, ed);
     assert!(st.items.iter().all(|i| i.conflict.is_none()), "the option compiles");
@@ -152,7 +152,7 @@ fn merge_is_one_undo_step() {
     );
     assert_eq!(card.plan.items[1].depends_on, vec![11]);
     match &card.plan.items[1].op {
-        PlanOp::Create { slot0, items } => {
+        PlanOp::Create { slot0, items, .. } => {
             assert_eq!(*slot0, 22);
             let NewElem::Opening { wall, .. } = &items[0] else {
                 panic!("a door")
@@ -206,10 +206,10 @@ fn merge_against_a_moved_live_model_is_rebased_with_a_note_or_refused() {
         id: IdOrNew::Id(host),
     };
     let doors = vec![door(on_host)];
-    st.items.push(item(1, PlanOp::Create { slot0: d, items: doors }, vec![]));
+    st.items.push(item(1, PlanOp::Create { slot0: d, items: doors, lib: vec![] }, vec![]));
     let w = st.reserve_slots(1, 2);
     let walls = vec![wall(&opt, 5.0)];
-    st.items.push(item(2, PlanOp::Create { slot0: w, items: walls }, vec![]));
+    st.items.push(item(2, PlanOp::Create { slot0: w, items: walls, lib: vec![] }, vec![]));
     st.next_item = 2;
     compile(&mut st, &mut opt);
     assert!(st.items.iter().all(|i| i.conflict.is_none()));

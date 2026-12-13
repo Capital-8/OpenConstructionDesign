@@ -223,7 +223,7 @@ fn an_l_hip_opened_at_a_valley_corner_reaches_the_model_piece_by_piece() {
             eave: q.eave,
         })
         .collect();
-    let op = PlanOp::Create { slot0: 0, items };
+    let op = PlanOp::Create { slot0: 0, items, lib: vec![] };
     let mut slots = std::collections::HashMap::new();
     let sets = crate::ai::sets::Sets::default();
     let mut cx =

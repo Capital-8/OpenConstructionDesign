@@ -361,6 +361,7 @@ mod tests {
             why: String::new(),
             op: PlanOp::Create {
                 slot0: 1,
+                lib: vec![],
                 items: vec![NewElem::Wall {
                     level: 1,
                     a: (0.0, 5.0),

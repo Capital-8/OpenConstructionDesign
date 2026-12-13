@@ -366,7 +366,7 @@ fn renumber(op: &mut PlanOp, by: u32) {
                 e.refs_mut().into_iter().for_each(|r| shift(r, by));
             }
         }
-        PlanOp::Create { slot0, items } => {
+        PlanOp::Create { slot0, items, .. } => {
             *slot0 += by;
             for e in items.iter_mut() {
                 e.refs_mut().into_iter().for_each(|r| shift(r, by));

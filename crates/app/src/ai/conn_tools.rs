@@ -141,7 +141,7 @@ fn conn_id(c: &Core, v: &J) -> Result<i64, String> {
     if let Some(slot) = id.strip_prefix('n').and_then(|n| n.parse::<u32>().ok()) {
         // a slot of something else could hold the same row number
         let conn = c.plan.items.iter().any(|it| match &it.op {
-            PlanOp::Create { slot0, items } => slot
+            PlanOp::Create { slot0, items, .. } => slot
                 .checked_sub(*slot0)
                 .and_then(|i| items.get(i as usize))
                 .is_some_and(|e| matches!(e, NewElem::SteelConn { .. })),

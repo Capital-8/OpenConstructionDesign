@@ -29,6 +29,7 @@ fn wall_item(id: u32) -> PlanItem {
         why: "Close the room".to_string(),
         op: PlanOp::Create {
             slot0: id,
+            lib: vec![],
             items: vec![NewElem::Wall {
                 level: 1,
                 a: (0.0, 5.0),

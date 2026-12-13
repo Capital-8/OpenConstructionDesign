@@ -694,6 +694,20 @@ fn wall_height(c: &Core, level: i64, base_offset: f64) -> f64 {
     if h.is_finite() && h > 0.01 { h } else { STOREY }
 }
 
+/// The library type a door or window item names, as the opening row keeps it.
+fn lib_type(cat: &str, o: &J) -> Result<Option<ddc_model::DoorWindowTypeSpec>, String> {
+    let (true, Some(name)) = (matches!(cat, "door" | "window"), o["type"].as_str()) else {
+        return Ok(None);
+    };
+    let t = super::room_cmd::opening_type(cat, name)?;
+    Ok(Some(ddc_model::DoorWindowTypeSpec {
+        kind: cat.to_string(),
+        name: t.name.to_string(),
+        material: Some(t.material.to_string()),
+        prefix: Some(t.prefix.to_string()),
+    }))
+}
+
 fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     refuse_unknown_fields(cat, o)?;
     if matches!(cat, "wall" | "curtain") {
@@ -1013,16 +1027,18 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
     if list.is_empty() {
         return Err(super::create_more::EMPTY_ITEMS.to_string());
     }
-    let items = list
+    let (items, lib): (Vec<_>, Vec<_>) = list
         .iter()
         .map(|o| {
             let mut o = super::create_more::type_alias(o);
             if o.is_object() && o["level"].is_null() && !a["level"].is_null() {
                 o["level"] = a["level"].clone();
             }
-            new_elem(c, cat, &o)
+            Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, String>>()?
+        .into_iter()
+        .unzip();
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
     let created: Vec<String> = items
@@ -1030,7 +1046,8 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
         .enumerate()
         .map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32))
         .collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
+    let lib = if lib.iter().any(Option::is_some) { lib } else { vec![] };
+    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib }, cx.actor)?;
     Ok((slot0, added_of(added, created)))
 }
 
@@ -1065,7 +1082,7 @@ fn create_grids(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
     let created: Vec<String> =
         (0..items.len() as u32).map(|i| format!("grid:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
+    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib: vec![] }, cx.actor)?;
     let done = reply(c, &added_of(added, created));
     let n = asked.len() as u32;
     Ok(read_back(c, done, &json!({"cat": "grid", "items": asked}), slot0..slot0 + n))
@@ -1254,7 +1271,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
     let created: Vec<String> =
         (0..items.len() as u32).map(|i| format!("steel_conn:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
+    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib: vec![] }, cx.actor)?;
     let mut o = Out::new(c.max_chars);
     let r = added_of(added, created);
     o.put("item", &json!(r.id));

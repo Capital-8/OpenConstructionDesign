@@ -156,7 +156,7 @@ fn walls(c: &Core, o: &J) -> Vec<(i64, (f64, f64), (f64, f64))> {
 /// A wall as a call names it: one of this plan by its slot.
 fn wall_ref(c: &Core, id: i64) -> String {
     let planned = c.plan.items.iter().find_map(|i| match &i.op {
-        PlanOp::Create { slot0, items } => items.iter().zip(*slot0..).find_map(|(e, s)| {
+        PlanOp::Create { slot0, items, .. } => items.iter().zip(*slot0..).find_map(|(e, s)| {
             (matches!(e, NewElem::Wall { .. }) && c.plan.slots.get(&s) == Some(&id)).then_some(s)
         }),
         _ => None,

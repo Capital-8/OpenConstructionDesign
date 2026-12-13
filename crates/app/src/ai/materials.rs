@@ -332,6 +332,7 @@ mod tests {
         let mut it = type_item(&[]);
         it.op = PlanOp::Create {
             slot0: 1,
+            lib: vec![],
             items: vec![NewElem::Pipe {
                 system: ElRef::parse("mep_system:2").unwrap(),
                 level: 1,

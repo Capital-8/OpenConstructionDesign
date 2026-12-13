@@ -525,7 +525,7 @@ fn ai_new_window_over_a_door_gets_the_manual_tools_refusal() {
         sill: t.sill,
         kind: "window".into(),
     };
-    let op = |items: Vec<NewElem>| PlanOp::Create { slot0: 1, items };
+    let op = |items: Vec<NewElem>| PlanOp::Create { slot0: 1, items, lib: vec![] };
     let Err(crate::ai::plan::PlanError(err)) = compile_one(&mut cx, &op(vec![win(0.5)])) else {
         panic!("a window over the door compiled");
     };
