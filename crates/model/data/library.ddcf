@@ -3868,7 +3868,7 @@ symbol rect(-TrolleyW / 2, -TrolleyL / 2, TrolleyW / 2, TrolleyL / 2)
 symbol line(Left, -Gauge / 2, Right, -Gauge / 2) show(medium, fine)
 symbol line(Left, Gauge / 2, Right, Gauge / 2) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Single Swing Door
 version 1.0.0
 uid da27a2941c34334ab7a344434ce3d93d
@@ -3910,7 +3910,7 @@ extrude Leaf rect(Left + FrameW, -LeafT / 2, Right - FrameW, LeafT / 2) z(0mm, H
 symbol line(Left + FrameW, 0mm, Left + FrameW, LeafW)
 symbol arc(Left + FrameW, 0mm, LeafW, 0deg, 90deg)
 ---
-ddcf 2
+ddcf 3
 family Double Swing Door
 version 1.0.0
 uid 311e7444399c89d951ca29be6e4b5fbe
@@ -3955,7 +3955,7 @@ symbol arc(Left + FrameW, 0mm, LeafW, 0deg, 90deg)
 symbol line(Right - FrameW, 0mm, Right - FrameW, LeafW)
 symbol arc(Right - FrameW, 0mm, LeafW, 90deg, 180deg)
 ---
-ddcf 2
+ddcf 3
 family Sliding Door
 version 1.0.0
 uid 49602421c50f3d9e2cb977b73e7f1aeb
@@ -3998,7 +3998,7 @@ extrude PanelB rect(Right - FrameW - LeafW - Overlap, 0mm, Right - FrameW, LeafT
 symbol rect(Left + FrameW, -LeafT, Left + FrameW + LeafW + Overlap, 0mm)
 symbol rect(Right - FrameW - LeafW - Overlap, 0mm, Right - FrameW, LeafT)
 ---
-ddcf 2
+ddcf 3
 family Pocket Door
 version 1.0.0
 uid 0351de3c08519bc2e68630060e6fe921
@@ -4039,7 +4039,7 @@ extrude Leaf rect(Left + FrameW, -LeafT / 2, Right - FrameW, LeafT / 2) z(0mm, H
 symbol rect(Left + FrameW, -LeafT / 2, Right - FrameW, LeafT / 2)
 symbol line(Left - LeafW, 0mm, Left, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Folding Door
 version 1.0.0
 uid dabe35458f5728c3bb34d17266cdca86
@@ -4085,7 +4085,7 @@ symbol line(Left + FrameW + LeafW * 0.7071, LeafW * 0.7071, Left + FrameW + Leaf
 symbol line(Right - FrameW, 0mm, Right - FrameW - LeafW * 0.7071, LeafW * 0.7071)
 symbol line(Right - FrameW - LeafW * 0.7071, LeafW * 0.7071, Right - FrameW - LeafW * 1.4142, 0mm)
 ---
-ddcf 2
+ddcf 3
 family Glazed Entrance Door
 version 1.0.0
 uid bbed881331a6a06f58962fb93ba33d2a
@@ -4135,7 +4135,7 @@ symbol arc(Left + FrameW, 0mm, LeafW, 0deg, 90deg)
 symbol line(Right - FrameW, 0mm, Right - FrameW, LeafW)
 symbol arc(Right - FrameW, 0mm, LeafW, 90deg, 180deg)
 ---
-ddcf 2
+ddcf 3
 family Casement Window 1 Light
 version 1.0.0
 uid d6cc894bf73c4eef506c4f834a6dd254
@@ -4183,7 +4183,7 @@ extrude Glass1 rect(Left + FrameW + SashW, -GlassT / 2, Left + FrameW + LightW -
 symbol line(Left + FrameW, FrameD / 2, Left + FrameW + LightW * 0.7071, FrameD / 2 + LightW * 0.7071) show(medium, fine)
 symbol arc(Left + FrameW, FrameD / 2, LightW, 0deg, 45deg) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Casement Window 2 Lights
 version 1.0.0
 uid 7d562af837f9c63392de6f6c345cbbe2
@@ -4240,7 +4240,7 @@ extrude Glass2 rect(Left + FrameW + 1 * (LightW + BarW) + SashW, -GlassT / 2, Le
 symbol line(Left + FrameW + 1 * (LightW + BarW), FrameD / 2, Left + FrameW + 1 * (LightW + BarW) + LightW * 0.7071, FrameD / 2 + LightW * 0.7071) show(medium, fine)
 symbol arc(Left + FrameW + 1 * (LightW + BarW), FrameD / 2, LightW, 0deg, 45deg) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Casement Window 3 Lights
 version 1.0.0
 uid b60f43cdd7d2c4a6ff9969500987eb5f
@@ -4305,7 +4305,7 @@ extrude Glass3 rect(Left + FrameW + 2 * (LightW + BarW) + SashW, -GlassT / 2, Le
 symbol line(Left + FrameW + 2 * (LightW + BarW), FrameD / 2, Left + FrameW + 2 * (LightW + BarW) + LightW * 0.7071, FrameD / 2 + LightW * 0.7071) show(medium, fine)
 symbol arc(Left + FrameW + 2 * (LightW + BarW), FrameD / 2, LightW, 0deg, 45deg) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Tilt-Turn Window
 version 1.0.0
 uid 171c93705897522759fad1b34fd9864e
@@ -4356,7 +4356,7 @@ symbol arc(Left + FrameW, FrameD / 2, LightW, 0deg, 45deg) show(medium, fine)
 symbol line(Left + FrameW, -FrameD / 2, Left + FrameW + LightW / 2, -FrameD / 2 - LightW / 4) show(fine)
 symbol line(Left + FrameW + LightW / 2, -FrameD / 2 - LightW / 4, Right - FrameW, -FrameD / 2) show(fine)
 ---
-ddcf 2
+ddcf 3
 family Fixed Window
 version 1.0.0
 uid 5120cdd995e6241a4f1d1235e3ad5c1b
@@ -4398,7 +4398,7 @@ type "2400x2000" Width=2400mm, Height=2000mm, Sill=300mm
 type "48x48in" Width=48in, Height=48in, FrameW=2.5in, FrameD=3in, SashW=2in, GlassT=1in
 extrude Glass rect(Left + FrameW, -GlassT / 2, Right - FrameW, GlassT / 2) z(FrameW, Height - FrameW) mat(Glass) show(3d, elev)
 ---
-ddcf 2
+ddcf 3
 family Sliding Window
 version 1.0.0
 uid 79dd5c4ace31252e0580c63cc10b50b3
@@ -4443,7 +4443,7 @@ extrude SashA rect(Left + FrameW, -FrameD / 2 + 5mm, Left + FrameW + LightW + Sa
 extrude SashB rect(Right - FrameW - LightW - SashW, FrameD / 2 - 5mm - GlassT, Right - FrameW, FrameD / 2 - 5mm) z(FrameW, Height - FrameW) mat(Glass) show(3d, elev)
 symbol line(Left + FrameW + LightW / 2, -FrameD, Left + FrameW + LightW * 1.5, -FrameD) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Awning Window
 version 1.0.0
 uid bf34ea4d2fa6c28add0ca043a514a9e1
@@ -4493,7 +4493,7 @@ symbol line(Left + FrameW, FrameD / 2, Left + FrameW, FrameD / 2 + Height / 4) s
 symbol line(Right - FrameW, FrameD / 2, Right - FrameW, FrameD / 2 + Height / 4) show(medium, fine)
 symbol line(Left + FrameW, FrameD / 2 + Height / 4, Right - FrameW, FrameD / 2 + Height / 4) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Roof Window
 version 1.0.0
 uid d76aeeb1981f127eda94aa54c880e6cd
@@ -4538,7 +4538,7 @@ symbol rect(Left, Front, Right, Back)
 symbol rect(Left + FrameW, Front + FrameW, Right - FrameW, Back - FrameW) show(medium, fine)
 symbol line(Left, 0mm, Right, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Base Cabinet
 version 1.0.0
 uid cb8032773926e6bd61633c6d3ebca6a0
@@ -4581,7 +4581,7 @@ extrude Front rect(Left, Front, Right, Front + Door) z(Plinth, Height) mat(Front
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front + Door, Right, Front + Door) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Wall Cabinet
 version 1.0.0
 uid a6a6304d3ce04234b469450e1edf6ead
@@ -4620,7 +4620,7 @@ extrude Front rect(Left, Depth - Door, Right, Depth) z(Elevation, Elevation + He
 symbol rect(Left, 0mm, Right, Depth)
 symbol line(Left, 0mm, Right, Depth) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Tall Cabinet
 version 1.0.0
 uid b8213486f3a98b139bbdde3d7698aa42
@@ -4660,7 +4660,7 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Sink Unit
 version 1.0.0
 uid 9510c393e5853e83ebb5dfd676d7e920
@@ -4714,7 +4714,7 @@ connector Waste pipe sanitary at(Length / 2, Depth / 2, Plinth + 100mm) dir(0, 0
 connector Cold pipe cold_water at(Length / 2 - 50mm, Back, Plinth + 300mm) dir(0, 1, 0) size(15mm)
 connector Hot pipe hot_water at(Length / 2 + 50mm, Back, Plinth + 300mm) dir(0, 1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Cooktop
 version 1.0.0
 uid d16c82a47c83a0f7e21fc70ff830b4b8
@@ -4758,7 +4758,7 @@ symbol circle(-Width / 4, Depth / 4, Width / 10) show(medium, fine)
 symbol circle(Width / 4, Depth / 4, Width / 10) show(medium, fine)
 connector Power conduit power at(0, Back, Mount - Thick) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Oven Column
 version 1.0.0
 uid 70680befecd592b0ca808ad70ba7797b
@@ -4802,7 +4802,7 @@ symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 connector Power conduit power at(Length / 2, Back, OvenZ) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Fridge
 version 1.0.0
 uid 5895a90ace7a8d114539cee76c40e8f4
@@ -4838,7 +4838,7 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 connector Power conduit power at(0, Back, 100mm) dir(0, 1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Dishwasher
 version 1.0.0
 uid 2a8d1d46491339982334d5cc2b71d701
@@ -4875,7 +4875,7 @@ symbol line(Left, Front, Right, Back) show(medium, fine)
 connector Waste pipe sanitary at(Width / 4, Back, 100mm) dir(0, 1, 0) size(40mm)
 connector Cold pipe cold_water at(-Width / 4, Back, 100mm) dir(0, 1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Island
 version 1.0.0
 uid 91b6a6cee12012cd4153a9612e43d34c
@@ -4913,7 +4913,7 @@ extrude Worktop rect(Left, Front, Right, Back) z(Height - Worktop, Height) mat(S
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Back - Overhang, Right, Back - Overhang) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Ceiling Panel Light
 version 1.0.0
 uid d297d2388fb7b7c99f6df97689fe56f6
@@ -4947,7 +4947,7 @@ symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
 symbol line(-Length / 2, Width / 2, Length / 2, -Width / 2) show(medium, fine)
 connector Power conduit power at(0, 0, 0) dir(0, 0, 1) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Pendant Light
 version 1.0.0
 uid d414ac301f4cedaee5aa1f022393ae39
@@ -4980,7 +4980,7 @@ symbol circle(0, 0, Diameter / 2)
 symbol circle(0, 0, 60mm) show(medium, fine)
 connector Power conduit power at(0, 0, 0) dir(0, 0, 1) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Recessed Downlight
 version 1.0.0
 uid 7f707aeba13e663e62718b88323ecd0b
@@ -5012,7 +5012,7 @@ symbol circle(0, 0, Diameter / 2 + Trim)
 symbol circle(0, 0, Diameter / 2) show(medium, fine)
 connector Power conduit power at(0, 0, Depth) dir(0, 0, 1) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Linear Light
 version 1.0.0
 uid 3ae3af858c6434cd82fe5326a0eb495c
@@ -5046,7 +5046,7 @@ symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
 connector Power conduit power at(0, 0, -Drop) dir(0, 0, 1) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Wall Light
 version 1.0.0
 uid e7529507ec1bc1e8149784de4387b8c1
@@ -5080,7 +5080,7 @@ symbol line(-Width / 2, Depth, 0mm, Depth + Width / 2) show(medium, fine)
 symbol line(Width / 2, Depth, 0mm, Depth + Width / 2) show(medium, fine)
 connector Power conduit power at(0, 0, Elevation + Height / 2) dir(0, -1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Emergency Light
 version 1.0.0
 uid 35bd9b06ef1661d9fa7053db7a9d7f82
@@ -5114,7 +5114,7 @@ symbol line(-Width / 2, 0mm, Width / 2, Depth) show(medium, fine)
 symbol line(-Width / 2, Depth, Width / 2, 0mm) show(medium, fine)
 connector Power conduit power at(0, 0, Elevation + Height / 2) dir(0, -1, 0) size(20mm)
 ---
-ddcf 2
+ddcf 3
 family Steel Beam IPE
 version 1.0.0
 uid 790c096cfeb2433e1c561d000321df3f
@@ -5159,7 +5159,7 @@ extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth -
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Steel Beam HEA
 version 1.0.0
 uid 71f0306cfb1c1d1c26f2a60009b16e29
@@ -5204,7 +5204,7 @@ extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth -
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Steel Beam HEB
 version 1.0.0
 uid 71f0336cfb1c223526f2a30009b16910
@@ -5249,7 +5249,7 @@ extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth -
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Steel Channel UPN
 version 1.0.0
 uid e6cad05d7895b92d66ac3ec6561fd79a
@@ -5289,7 +5289,7 @@ extrude TopFlange rect(-Length / 2, -Width / 2, Length / 2, Width / 2) z(Depth -
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2 + Web, Length / 2, -Width / 2 + Web) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Steel Angle
 version 1.0.0
 uid c41ceb2f23266b7801ebb26ab90ce0ff
@@ -5328,7 +5328,7 @@ extrude Upstand rect(-Length / 2, -LegB / 2, Length / 2, -LegB / 2 + Thick) z(Th
 symbol rect(-Length / 2, -LegB / 2, Length / 2, LegB / 2)
 symbol line(-Length / 2, -LegB / 2 + Thick, Length / 2, -LegB / 2 + Thick) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Steel Rectangular Hollow Section
 version 1.0.0
 uid c6c3931afedd9dd91a38cbda1d6286e8
@@ -5366,7 +5366,7 @@ extrude WallB rect(-Width / 2 + Thick, Depth / 2 - Thick, Width / 2 - Thick, Dep
 symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
 symbol rect(-Width / 2 + Thick, -Depth / 2 + Thick, Width / 2 - Thick, Depth / 2 - Thick) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Steel Circular Hollow Section
 version 1.0.0
 uid 325f06832745f8009a8342c91e921687
@@ -5397,7 +5397,7 @@ revolve Tube rect(Diameter / 2 - Thick, 0mm, Diameter / 2, Length) mat(Steel) sh
 symbol circle(0, 0, Diameter / 2)
 symbol circle(0, 0, Diameter / 2 - Thick) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Ceiling Tile Grid
 version 1.0.0
 uid 64f3a101d1262e3f710ef40c90246994
@@ -5436,7 +5436,7 @@ extrude GridR rect(Right - Bar, Front + Bar, Right, Back - Bar) z(-BarH, 0mm) ma
 symbol rect(Left, Front, Right, Back)
 symbol rect(Left + Bar, Front + Bar, Right - Bar, Back - Bar) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Ceiling Cloud Panel
 version 1.0.0
 uid f8466da2c36f50b8ce5de5cdd039b5a3
@@ -5477,7 +5477,7 @@ symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Acoustic Baffle
 version 1.0.0
 uid 0fabedc77c69b987ea7db8f44efa5d4c
@@ -5513,7 +5513,7 @@ extrude SkinB rect(Left, Back - Skin, Right, Back) z(-Drop - Height, -Drop) mat(
 extrude Blade rect(Left, Front + Skin, Right, Back - Skin) z(-Drop - Height, -Drop) mat(Core) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
-ddcf 2
+ddcf 3
 family Ceiling Access Hatch
 version 1.0.0
 uid 845be29696edf0bdbe9140dc64842e2c
@@ -5552,7 +5552,7 @@ extrude Leaf rect(Left + Frame, Front + Frame, Right - Frame, Back - Frame) z(-D
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Skylight Dome
 version 1.0.0
 uid 9e6361a7a06e1f422ad35c66b3dd0785
@@ -5596,7 +5596,7 @@ symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(mediu
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Skylight Flat Glass
 version 1.0.0
 uid 9a570ac1dae54b02172a4f22c0a15659
@@ -5637,7 +5637,7 @@ symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(mediu
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Roof Lantern
 version 1.0.0
 uid 2f8cdc6b9378083284b8211eadeff0ff
@@ -5682,7 +5682,7 @@ symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(mediu
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Straight Stair
 version 1.0.0
 uid 872abfbedf748b3f5cb3883f13c2347e
@@ -5720,7 +5720,7 @@ extrude RiserBoard rect(Start, Left, Start + RiserT, Right) z(0mm, Riser - Tread
 symbol rect(Start, Left, Start + Run, Right)
 symbol line(Start, 0mm, Start + Run, 0mm) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Stair Landing
 version 1.0.0
 uid 3e83b2dc7177a5e25a92deddbd9272a5
@@ -5759,7 +5759,7 @@ extrude Leg4 rect(Left, Back - Leg, Left + Leg, Back) z(0mm, Elevation - Thick) 
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 ---
-ddcf 2
+ddcf 3
 family Handrail Wall-Mounted
 version 1.0.0
 uid ef45a6c7b803105210c19b179364b2e5
@@ -5791,7 +5791,7 @@ sweep Rail circle(0mm, 0mm, Diameter / 2) path(-Length / 2, Standoff, Elevation,
 extrude Bracket rect(-Length / 2 + 40mm, Wall, -Length / 2 + 60mm, Standoff) z(Elevation - 10mm, Elevation + 10mm) mat(Bracket) show(medium, fine, 3d, elev) array(Brackets, (Length - 100mm) / (Brackets - 1), 0, 0)
 symbol rect(-Length / 2, Wall, Length / 2, Standoff + Diameter / 2)
 ---
-ddcf 2
+ddcf 3
 family Balustrade Post and Rail
 version 1.0.0
 uid be093d9c332b86c614e2284675e9740b
@@ -5827,7 +5827,7 @@ extrude Rail rect(Left, -RailW / 2, Right, RailW / 2) z(Height - RailH, Height) 
 extrude MidRail rect(Left + PostW, -15mm, Right - PostW, 15mm) z(Height / 2, Height / 2 + 30mm) mat(Post) show(medium, fine, 3d, elev)
 symbol rect(Left, -RailW / 2, Right, RailW / 2)
 ---
-ddcf 2
+ddcf 3
 family Balustrade Vertical Bars
 version 1.0.0
 uid 4ed4ece2d20fa2e75ba998dd1f242ade
@@ -5866,7 +5866,7 @@ extrude BottomRail rect(Left + Post, -Rail / 2, Right - Post, Rail / 2) z(Foot, 
 extrude Infill rect(Left + Post + GapA, -Bar / 2, Left + Post + GapA + Bar, Bar / 2) z(Foot + Rail, Height - Rail) mat(Frame) show(medium, fine, 3d, elev) array(Bars, Bar + GapA, 0, 0)
 symbol rect(Left, -Post / 2, Right, Post / 2)
 ---
-ddcf 2
+ddcf 3
 family Raised Floor Panel
 version 1.0.0
 uid 1f2597fde2c75d0c663d124ba96f4351
@@ -5901,7 +5901,7 @@ extrude Panel rect(Left, Front, Right, Back) z(Height - Thick, Height) mat(Panel
 extrude Stand circle(Left + Pedestal, Front + Pedestal, Pedestal / 2) z(0mm, Height - Thick) mat(Support) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
-ddcf 2
+ddcf 3
 family Skirting Board
 version 1.0.0
 uid eacfdf9e45c35d3d863cb0de71d3d368
@@ -5932,7 +5932,7 @@ extrude Board rect(-Length / 2, Wall, Length / 2, Wall + Thick) z(Elevation, Ele
 extrude Top rect(-Length / 2, Wall, Length / 2, Wall + Thick / 2) z(Elevation + Height - Cap, Elevation + Height) mat(Board) show(3d, elev)
 symbol rect(-Length / 2, Wall, Length / 2, Wall + Thick)
 ---
-ddcf 2
+ddcf 3
 family Wall Cladding Panel
 version 1.0.0
 uid 02456654af8ac5e4f2497bb38631ad77
@@ -5967,7 +5967,7 @@ extrude BattenR rect(Centre + Width / 2 - 30mm - BattenW, Wall, Centre + Width /
 extrude Board rect(Centre - Width / 2, Wall + Batten, Centre + Width / 2, Wall + Batten + Thick) z(Elevation, Elevation + Height) mat(Board) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Batten + Thick)
 ---
-ddcf 2
+ddcf 3
 family Bidet
 version 1.0.0
 uid 0aa5b6e8024bf46258733330167fc919
@@ -6003,7 +6003,7 @@ connector Waste pipe sanitary at(Centre, Wall, Elevation + 100mm) dir(0, -1, 0) 
 connector Cold pipe cold_water at(Centre - 50mm, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
 connector Hot pipe hot_water at(Centre + 50mm, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Mixer Tap
 version 1.0.0
 uid 8a450f46cc4aa51cd7f7fe8d045e4cff
@@ -6035,7 +6035,7 @@ symbol line(0mm, 0mm, 0mm, Reach) show(medium, fine)
 connector Cold pipe cold_water at(-20mm, 0mm, 0mm) dir(0, 0, -1) size(15mm)
 connector Hot pipe hot_water at(20mm, 0mm, 0mm) dir(0, 0, -1) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Double Washbasin
 version 1.0.0
 uid 5ed9f7cd5e9e1bfd8a966866e2c8f880
@@ -6077,7 +6077,7 @@ connector WasteR pipe sanitary at(Width / 4, Axis, Rim - Slab) dir(0, 0, -1) siz
 connector Cold pipe cold_water at(-50mm, Wall, Rim - Slab - 100mm) dir(0, -1, 0) size(15mm)
 connector Hot pipe hot_water at(50mm, Wall, Rim - Slab - 100mm) dir(0, -1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Kitchen Sink Double Bowl
 version 1.0.0
 uid 6fc6577c5635b8bc2182070951118f39
@@ -6127,7 +6127,7 @@ connector WasteR pipe sanitary at(Right - Rim - BowlW / 2, 0, Top - BowlD) dir(0
 connector Cold pipe cold_water at(-50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
 connector Hot pipe hot_water at(50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Shower Head Rain
 version 1.0.0
 uid aef602bde763f45602fce34caab29a53
@@ -6160,7 +6160,7 @@ symbol line(0mm, -Diameter / 2, 0mm, Diameter / 2) show(medium, fine)
 connector Cold pipe cold_water at(-10mm, 0mm, 0mm) dir(0, 0, 1) size(15mm)
 connector Hot pipe hot_water at(10mm, 0mm, 0mm) dir(0, 0, 1) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Drinking Fountain
 version 1.0.0
 uid c5e72b2a7083b87edf59246e1255d395
@@ -6195,7 +6195,7 @@ symbol circle(Centre, Wall + 60mm, 15mm) show(medium, fine)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 30mm) dir(0, -1, 0) size(32mm)
 connector Cold pipe cold_water at(Centre, Wall, Elevation + Height - 30mm) dir(0, -1, 0) size(15mm)
 ---
-ddcf 2
+ddcf 3
 family Concealed Cistern Frame
 version 1.0.0
 uid 3c0f4e3f6a8d939fc77bad705996b588
