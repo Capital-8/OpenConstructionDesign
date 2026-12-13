@@ -263,3 +263,44 @@ fn e2e_ai_create_library_opening_negative_cases() {
     assert_eq!(one_num(m, "SELECT width FROM opening WHERE id=?1", ids[0]), 1.1, "the explicit width wins");
     assert_eq!(one_num(m, "SELECT height FROM opening WHERE id=?1", ids[0]), 2.0, "the height still comes from the type");
 }
+
+/// Name, material, prefix and mark of the type an opening carries.
+fn opening_type_of(m: &Model, id: i64) -> (String, Option<String>, String, String) {
+    let t = m.door_window_type(id).unwrap().unwrap_or_else(|| panic!("opening {id} has no type"));
+    let mark = text_of(m, "SELECT value FROM prop WHERE kind='opening' AND key='mark' AND ref=?1", id);
+    (t.name, t.material, t.prefix, mark)
+}
+
+#[test]
+fn e2e_opening_type_door_and_window_keep_the_library_type() {
+    let mut f = fx();
+    let w0 = format!("wall:{}", f.w0);
+    // make() holds Apply to one journal row and one undo that restores every row
+    let door = make(&mut f.ed, "door", None, json!([{"wall": w0, "along": 2.0, "type": "Interior"}]), "opening");
+    let win = make(&mut f.ed, "window", None, json!([{"wall": w0, "along": 6.0, "type": "double casement"}]), "opening");
+    let wide = make(&mut f.ed, "door", None, json!([{"wall": w0, "along": 4.0, "type": "interior", "width": 1.1}]), "opening");
+    let plain = make(&mut f.ed, "door", None, json!([{"wall": w0, "along": 8.5}]), "opening");
+    let want_door = ("interior".to_string(), Some("wood".to_string()), "D".to_string(), "D1".to_string());
+    let want_win = ("double casement".to_string(), Some("PVC, double glazed".to_string()), "W".to_string(), "W1".to_string());
+    let m = &f.ed.model;
+    assert_eq!(opening_type_of(m, door[0]), want_door, "the door keeps its library type");
+    assert_eq!(opening_type_of(m, win[0]), want_win, "the window keeps its library type");
+    assert_eq!(opening_type_of(m, wide[0]).3, "D2", "a second door of the type takes the next mark");
+    assert_eq!(m.door_window_type(wide[0]).unwrap().unwrap().id, m.door_window_type(door[0]).unwrap().unwrap().id, "one type row");
+    assert_eq!(one_num(m, "SELECT width FROM opening WHERE id=?1", wide[0]), 1.1, "the explicit width wins over the type");
+    assert_eq!(m.door_window_type(plain[0]).unwrap(), None, "a door without a type stays untyped");
+
+    let back = reopened(&f.ed, "lib_open_type.db");
+    assert_eq!(opening_type_of(&back, door[0]), want_door, "reopened door");
+    assert_eq!(opening_type_of(&back, win[0]), want_win, "reopened window");
+    assert_eq!(one_num(&back, "SELECT width FROM opening WHERE id=?1", wide[0]), 1.1);
+
+    // undo of the window's Apply drops the window and its type row in one step
+    let types = |m: &Model| count(m, "elem_type");
+    let n = types(&f.ed.model);
+    let win2 = make(&mut f.ed, "window", None, json!([{"wall": w0, "along": 9.0, "type": "single casement"}]), "opening");
+    assert_eq!((types(&f.ed.model), opening_type_of(&f.ed.model, win2[0]).3.as_str()), (n + 1, "W2"));
+    f.ed.undo();
+    assert_eq!(types(&f.ed.model), n, "one undo removes the new type with the window");
+    assert!(f.ed.model.door_window_type(win2[0]).unwrap().is_none());
+}
