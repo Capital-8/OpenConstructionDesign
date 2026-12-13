@@ -1,0 +1,7 @@
+# Library card, Advanced mode, right-to-left: the empty state of Works and resources.
+size 1600x1000
+lang ar
+run mgr.library
+library-demo all
+frames 30
+shot library_card_ar.png

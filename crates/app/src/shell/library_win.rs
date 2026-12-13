@@ -8,7 +8,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::param_editor::{kind_label_l, value_text, Draft};
+use super::library_card;
+use super::param_editor::Draft;
 use crate::complib::{Entry, FileRefusal, Ready, Source};
 use crate::tools::component::Pick;
 use crate::ui_kit as kit;
@@ -24,19 +25,13 @@ const COUNT_W: f32 = 40.0;
 /// Width of the left pane (sources, categories).
 const SIDE_W: f32 = 176.0;
 /// Width of the right pane (the picked family).
-const DETAILS_W: f32 = 300.0;
+const DETAILS_W: f32 = 340.0;
 /// Card of the grid and its thumbnail.
 const CARD_W: f32 = 132.0;
 const CARD_H: f32 = 176.0;
 const THUMB: u32 = thumb::SIZE;
-/// Thumbnail of the picked type in the details pane.
-const BIG_THUMB: u32 = 128;
 /// New thumbnails rendered per frame; the rest follow on the next frames.
 const THUMBS_PER_FRAME: usize = 6;
-/// Width of the kind column of the parameter table.
-const KIND_W: f32 = 84.0;
-/// Width of the formula-mark column of the parameter table.
-const MARK_W: f32 = 28.0;
 
 #[derive(Clone, Debug, Default)]
 pub struct Library {
@@ -65,6 +60,8 @@ pub struct Library {
     pub loading: Option<Loading>,
     /// Cancel of the running file job (handled by the browser).
     pub load_cancel: bool,
+    /// «Download»: (family, definition) to save to a file; handled by the browser.
+    pub download: Option<(String, Arc<str>)>,
 }
 
 /// This frame's picture of a family file job.
@@ -384,19 +381,13 @@ fn footer(
                 cat.t("type_dialog.library.family_is_already_in")
             };
             let load = cat.t("type_dialog.library.load_into_project");
-            let r = kit::primary_button(ui, load, picked.is_some() && !loaded);
+            let r = ui
+                .add_enabled_ui(picked.is_some() && !loaded, |ui| kit::secondary_button(ui, load))
+                .inner;
             if r.on_disabled_hover_text(why).clicked() {
                 if let Some(e) = picked {
                     lib.load = Some((e.fam.name.clone(), e.def.clone()));
                 }
-            }
-            let what = picked.and_then(|e| pick_of(e, lib.ty.as_deref()));
-            let place = ui
-                .add_enabled_ui(what.is_some(), |ui| kit::secondary_button(ui, cat.t("complib.place")))
-                .inner;
-            let place = place.on_hover_text(cat.t("complib.place_tip"));
-            if place.on_disabled_hover_text(cat.t("type_dialog.library.pick_a_family")).clicked() {
-                lib.place = what;
             }
             let params = cat.t("type_dialog.library.parameters");
             let quiet = ui
@@ -527,7 +518,7 @@ fn step(on: Option<usize>, m: isize, n: usize) -> usize {
 }
 
 /// One-column list with a count column; returns the clicked or keyboard-picked row.
-fn pick_list(
+pub(super) fn pick_list(
     ui: &mut egui::Ui,
     th: &Theme,
     id: &str,
@@ -833,7 +824,7 @@ fn empty_list(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
 }
 
 /// Format readiness as a badge: text and tone.
-fn ready_badge(cat: &Catalog, r: Ready) -> (String, Tone) {
+pub(super) fn ready_badge(cat: &Catalog, r: Ready) -> (String, Tone) {
     match r {
         Ready::Full => (cat.t("complib.ready.full"), Tone::Success),
         Ready::Body => (cat.t("complib.ready.body"), Tone::Accent),
@@ -842,7 +833,7 @@ fn ready_badge(cat: &Catalog, r: Ready) -> (String, Tone) {
 }
 
 /// Value of parameter `name` in type `ty`, else its default.
-fn value_of<'a>(f: &'a Family, ty: Option<&str>, name: &str, default: &'a Value) -> &'a Value {
+pub(super) fn value_of<'a>(f: &'a Family, ty: Option<&str>, name: &str, default: &'a Value) -> &'a Value {
     f.types
         .iter()
         .find(|t| Some(t.name.as_str()) == ty)
@@ -851,91 +842,16 @@ fn value_of<'a>(f: &'a Family, ty: Option<&str>, name: &str, default: &'a Value)
         .unwrap_or(default)
 }
 
-/// Right pane: thumbnail of the picked type, name, meta, state and format badges, types,
-/// parameters with their values.
+/// Right pane: the card of the picked family (see `library_card`).
 fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>, lib: &mut Library) {
     let Some(e) = picked else {
         kit::empty_note(ui, cat.t("type_dialog.library.pick_a_family"), None);
         return;
     };
-    let f = &e.fam;
-    let ru = cat.lang == ddc_ui::Lang::Ru;
     egui::ScrollArea::vertical()
         .id_salt("c.lib.details")
         .auto_shrink([false, false])
-        .kit_show(ui, |ui| {
-            let s = th.sem();
-            let ty = lib.ty.clone().or_else(|| f.types.first().map(|t| t.name.clone()));
-            let side = BIG_THUMB as f32;
-            let (img, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), side), egui::Sense::hover());
-            let img = egui::Rect::from_center_size(img.center(), egui::vec2(side, side));
-            let key = (e.type_hash(ty.as_deref().unwrap_or("")), BIG_THUMB);
-            let mut budget = 1;
-            paint_thumb(ui, th, key, img, &mut budget, || type_rgba(f, ty.as_deref(), BIG_THUMB));
-            ui.add_space(space::SM);
-            widgets::elided_label(ui, &family_label(cat, &f.name), th.font(Role::Title), s.text_primary);
-            let meta = format!(
-                "{} · {} · {}",
-                category_label(cat, f.category.name()),
-                host_label(cat, f.hosting),
-                ifc_label(cat, &f.ifc.0)
-            );
-            kit::elided_weak(ui, &meta);
-            ui.add_space(space::SM);
-            ui.horizontal_wrapped(|ui| {
-                widgets::badge(ui, th, &cat.t(e.source.key()), Tone::Neutral);
-                if e.in_project && e.source != Source::Project {
-                    widgets::badge(ui, th, &cat.t("library.in_project"), Tone::Accent);
-                }
-                if e.edited {
-                    widgets::badge(ui, th, &cat.t("complib.edited"), Tone::Warning)
-                        .on_hover_text(cat.t("complib.edited_tip"));
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                for (fmt, r) in e.formats.list() {
-                    let (word, tone) = ready_badge(cat, r);
-                    widgets::badge(ui, th, fmt, tone)
-                        .on_hover_text(cat.tf("complib.format_tip", &[("fmt", fmt), ("state", &word)]));
-                }
-            });
-            ui.add_space(space::SM);
-            let types: Vec<(String, usize)> = f
-                .types
-                .iter()
-                .map(|t| (crate::fam_label::type_name(cat.lang, &t.name), t.values.len()))
-                .collect();
-            let on = f.types.iter().position(|t| Some(&t.name) == ty.as_ref());
-            if let Some(r) = pick_list(ui, th, "c.lib.types", &cat.t("type_dialog.library.types"), &types, on) {
-                lib.ty = Some(f.types[r].name.clone());
-            }
-            ui.add_space(space::SM);
-            let mark = cat.t("library.formula_mark");
-            let tip = cat.t("library.formula_tip");
-            let (c_name, c_val) = (cat.t("library.col_name"), cat.t("complib.value"));
-            let cols = [
-                Column::text(&c_name).sortable(false),
-                Column::text(&c_val).fixed(KIND_W).sortable(false),
-                Column::text(&mark).fixed(MARK_W).sortable(false),
-            ];
-            let mut sort = None;
-            Table::new("c.lib.params", &cols, f.params.len()).show(
-                ui,
-                th,
-                &mut sort,
-                |_| RowState::Normal,
-                |r, c| {
-                    let p = &f.params[r];
-                    match c {
-                        0 => Cell::text(p.name.clone()),
-                        1 => Cell::muted(value_text(p.kind, value_of(f, ty.as_deref(), &p.name, &p.default)))
-                            .with_tip(kind_label_l(ru, p.kind)),
-                        _ if p.formula.is_some() => Cell::muted(mark.clone()).with_tip(tip.clone()),
-                        _ => Cell::text(""),
-                    }
-                },
-            );
-        });
+        .kit_show(ui, |ui| library_card::show(ui, th, cat, e, lib));
 }
 
 /// States of the window drawn by `layout_probe`.
@@ -956,6 +872,12 @@ pub(crate) enum Case {
     Refused,
     /// A family file being read: its stage and Cancel.
     Loading,
+    /// A family picked, the card in the Simple mode.
+    Simple,
+    /// A family picked, the card in the Advanced mode with every module open.
+    Advanced,
+    /// As `Advanced`, the family carrying one recipe.
+    Recipes,
 }
 
 /// Length of the long family name of `Case::Long`.
@@ -1005,12 +927,24 @@ pub(crate) fn layout_probe(key: &str, ru: bool, case: Case) -> Shot {
             let step = crate::complib::FileStep { stage: 1, done: 2, total: 5 };
             lib.loading = Some(Loading { file: "crate.fam".into(), step });
         }
+        Case::Simple | Case::Advanced | Case::Recipes => {
+            if case == Case::Recipes {
+                let d = format!("{}\nrecipe \"In stone\" default\n  qty_basis area(Width * Height)\n  norm labour 0.5 h/m2\n", entries[1].def);
+                entries[1].def = d.into();
+            }
+            lib.pick = Some(entries[1].fam.name.clone());
+        }
     }
     let mut th = Theme::new(Mode::Dark, Density::Compact);
     let rects = std::cell::Cell::new(None);
     let mut edit = None;
     let probe = crate::layout_contract::probe(key, |ctx| {
         let _ = th.apply(ctx);
+        let adv = matches!(case, Case::Advanced | Case::Recipes);
+        library_card::set_mode(ctx, if adv { library_card::Mode::Advanced } else { library_card::Mode::Simple });
+        for m in library_card::Module::ALL {
+            library_card::set_module_open(ctx, m, adv);
+        }
         show(ctx, &th, &cat, &entries, &mut lib, &mut edit);
         rects.set(ctx.data(|d| d.get_temp::<[egui::Rect; 3]>(egui::Id::new("ux63a.rects"))));
     });
@@ -1124,6 +1058,125 @@ mod tests {
             for l in &loads[1..] {
                 assert!((l.left() - loads[0].left()).abs() < 0.5, "ru={ru}: Load moved {loads:?}");
                 assert!((l.bottom() - loads[0].bottom()).abs() < 0.5, "ru={ru}: Load moved {loads:?}");
+            }
+        }
+    }
+
+    fn shown(shot: &Shot, want: &str) -> bool {
+        shot.probe.text.iter().any(|t| t == want || t.contains(want))
+    }
+
+    #[test]
+    fn switching_the_mode_shows_and_hides_the_modules() {
+        for ru in [false, true] {
+            let cat = catalog(ru);
+            let simple = layout_probe("component_library", ru, Case::Simple);
+            let adv = layout_probe("component_library", ru, Case::Advanced);
+            for m in library_card::Module::ALL {
+                let title = cat.t(match m {
+                    library_card::Module::Types => "complib.card.mod_types",
+                    library_card::Module::Works => "complib.card.mod_works",
+                    library_card::Module::Classification => "complib.card.mod_class",
+                    library_card::Module::Licence => "complib.card.mod_licence",
+                })
+                .to_uppercase();
+                assert!(!shown(&simple, &title), "ru={ru}: Simple must hide {title}");
+                assert!(shown(&adv, &title), "ru={ru}: Advanced must show {title}: {:?}", adv.probe.text);
+            }
+            // the same primary and secondary action in both modes, nothing else of the card
+            for shot in [&simple, &adv] {
+                button(&shot.probe, &cat.t("complib.card.insert"));
+                button(&shot.probe, &cat.t("complib.card.download"));
+            }
+            // Classification of the Advanced mode names its three systems
+            for k in ["DIN 276", "Uniclass"] {
+                assert!(shown(&adv, k) && !shown(&simple, k), "ru={ru}: {k}");
+            }
+            crate::layout_contract::assert_contract(&format!("card simple ru={ru}"), &simple.probe, false);
+            crate::layout_contract::assert_contract(&format!("card advanced ru={ru}"), &adv.probe, false);
+        }
+    }
+
+    #[test]
+    fn a_family_without_recipes_shows_a_clear_empty_state_and_one_with_recipes_lists_them() {
+        for ru in [false, true] {
+            let cat = catalog(ru);
+            let none = layout_probe("component_library", ru, Case::Advanced);
+            assert!(shown(&none, &cat.t("complib.card.no_recipes")), "ru={ru}: {:?}", none.probe.text);
+            let with = layout_probe("component_library", ru, Case::Recipes);
+            assert!(!shown(&with, &cat.t("complib.card.no_recipes")));
+            assert!(shown(&with, "In stone") && shown(&with, "area(Width * Height)"), "{:?}", with.probe.text);
+        }
+    }
+
+    #[test]
+    fn mode_and_open_modules_are_remembered() {
+        use library_card::{Mode, Module};
+        let ctx = egui::Context::default();
+        assert_eq!(library_card::mode(&ctx), Mode::Simple);
+        assert!(library_card::modules_for(Mode::Simple).is_empty());
+        assert_eq!(library_card::modules_for(Mode::Advanced), &Module::ALL);
+        assert!(library_card::module_open(&ctx, Module::Types));
+        assert!(!library_card::module_open(&ctx, Module::Works));
+        library_card::set_mode(&ctx, Mode::Advanced);
+        library_card::set_module_open(&ctx, Module::Works, true);
+        library_card::set_module_open(&ctx, Module::Types, false);
+        assert_eq!(library_card::mode(&ctx), Mode::Advanced);
+        assert!(library_card::module_open(&ctx, Module::Works) && !library_card::module_open(&ctx, Module::Types));
+    }
+
+    #[test]
+    fn a_type_change_changes_the_preview_and_the_size_fact() {
+        let es = entries();
+        let mut changed = 0;
+        for e in &es {
+            let names: Vec<&str> = e.fam.types.iter().map(|t| t.name.as_str()).collect();
+            let (Some(a), Some(b)) = (names.first().copied(), names.get(1).copied()) else { continue };
+            assert_ne!(library_card::preview_key(e, Some(a), 0.0), library_card::preview_key(e, Some(b), 0.0));
+            let (pa, pb) = (library_card::preview_rgba(&e.fam, Some(a), 0.0, 64), library_card::preview_rgba(&e.fam, Some(b), 0.0, 64));
+            if pa.is_some() && pa != pb {
+                changed += 1;
+            }
+        }
+        assert!(changed > 0, "no built-in family draws another picture for another type");
+        let e = es
+            .iter()
+            .find(|e| {
+                let t = &e.fam.types;
+                t.len() > 1
+                    && library_card::size_fact(&e.fam, Some(&t[0].name)) != library_card::size_fact(&e.fam, Some(&t[1].name))
+            })
+            .expect("a family whose types differ in size");
+        let t = &e.fam.types;
+        let (a, b) = (library_card::size_fact(&e.fam, Some(&t[0].name)), library_card::size_fact(&e.fam, Some(&t[1].name)));
+        assert!(a.is_some() && b.is_some() && a != b, "{a:?} {b:?}");
+    }
+
+    #[test]
+    fn turning_the_preview_changes_the_picture_by_whole_steps() {
+        let es = entries();
+        let e = es.iter().find(|e| library_card::type_mesh(&e.fam, None).is_some()).expect("a family with a body");
+        let ty = e.fam.types.first().map(|t| t.name.as_str());
+        assert_ne!(library_card::preview_key(e, ty, 0.0), library_card::preview_key(e, ty, library_card::TURN));
+        assert_eq!(library_card::preview_key(e, ty, 0.0), library_card::preview_key(e, ty, 1.0), "a small drag redraws nothing");
+        let (a, b) = (library_card::preview_rgba(&e.fam, ty, 0.0, 64), library_card::preview_rgba(&e.fam, ty, library_card::TURN, 64));
+        assert!(a.is_some() && a != b, "a quarter turn draws another picture");
+        let ctx = egui::Context::default();
+        library_card::set_yaw(&ctx, -90.0);
+        assert_eq!(library_card::yaw(&ctx), 270.0);
+    }
+
+    #[test]
+    fn the_card_names_three_facts_in_the_window_language() {
+        for ru in [false, true] {
+            let cat = catalog(ru);
+            let shot = layout_probe("component_library", ru, Case::Simple);
+            let es = entries();
+            let f = &es[1].fam;
+            let facts = library_card::facts(&cat, f, None);
+            for (k, v) in &facts {
+                assert!(shown(&shot, &cat.t(k)), "ru={ru}: label {k}");
+                assert!(!v.is_empty() && !v.contains("complib."), "{k}: {v}");
             }
         }
     }

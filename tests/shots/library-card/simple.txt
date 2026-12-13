@@ -1,0 +1,7 @@
+# Library card, Simple mode: preview, name, type picker, three facts, Insert and Download.
+size 1600x1000
+lang en
+run mgr.library
+library-demo simple
+frames 30
+shot library_card_simple.png

@@ -1,0 +1,7 @@
+# Library card: another type picked and the preview turned (the picture follows the type).
+size 1600x1000
+lang de
+run mgr.library
+library-demo advanced+type2+turn
+frames 30
+shot library_card_type_turned.png

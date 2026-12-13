@@ -4,6 +4,7 @@
 //! (Category → Family → Type), "Systems" (network kind → system → segments), "Rooms",
 //! tree search. Also the state of the browser windows and `register()` of their commands.
 //! Right-click on a type: "Select all instances" (in view / in project), "Replace type…" (`replace_type`).
+use super::library_card;
 use super::library_win::{self, Library};
 use super::param_editor::{self, Draft};
 use super::prop_rows::{self, Cached};
@@ -46,6 +47,8 @@ pub struct LaneC {
     pub wall_vals: Cached<(u64, Units), prop_rows::WallVals>,
     pub opening_vals: Cached<(u64, Units), prop_rows::OpeningVals>,
     demo: Option<String>,
+    /// Screenshot script request for the library card, applied in the next frame.
+    card_demo: Option<String>,
     /// `drafts` answer by (model address, `Editor::cache_key`) and the two drafts it was read for.
     drafts_memo: Option<DraftsMemo>,
     /// Library entries by (model address, `Editor::cache_key`, user folder stamp).
@@ -143,6 +146,45 @@ pub fn open_library_window() {
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
+/// Screenshot script step `library-demo`: opens the library window; `what` is words joined by
+/// `+`: `simple`, `advanced` (modules as they are), `all` (every module open), `type2` (the
+/// second type), `turn` (the preview turned 45 degrees), `recipes` (needs a family file with
+/// recipes: none is built in, so the empty state shows).
+pub fn library_demo(what: &str) -> Result<(), String> {
+    let known = ["simple", "advanced", "all", "type2", "turn", "recipes"];
+    if what.split('+').any(|w| !known.contains(&w)) {
+        return Err(format!("library-demo {}", known.join("|")));
+    }
+    open_library_window();
+    with(|s| s.card_demo = Some(what.to_string()));
+    Ok(())
+}
+
+fn card_demo(ctx: &egui::Context, entries: &[crate::complib::Entry], lib: &mut Library, what: &str) {
+    use library_card::{Mode, Module};
+    let pick = entries
+        .iter()
+        .find(|e| e.fam.types.len() > 1 && library_card::type_mesh(&e.fam, None).is_some())
+        .or(entries.first());
+    if let Some(e) = pick {
+        lib.pick = Some(e.fam.name.clone());
+        lib.ty = None;
+    }
+    library_card::set_mode(ctx, Mode::Simple);
+    for w in what.split('+') {
+        match w {
+            "advanced" => library_card::set_mode(ctx, Mode::Advanced),
+            "all" => {
+                library_card::set_mode(ctx, Mode::Advanced);
+                Module::ALL.iter().for_each(|m| library_card::set_module_open(ctx, *m, true));
+            }
+            "type2" => lib.ty = pick.and_then(|e| e.fam.types.get(1)).map(|t| t.name.clone()),
+            "turn" => library_card::set_yaw(ctx, 45.0),
+            _ => {}
+        }
+    }
+}
+
 /// Opens the component library window searching for `query` in every category.
 pub fn open_library_search(query: &str) {
     with(|s| {
@@ -180,6 +222,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     poll_family_file(ctx, app);
     if let Some(mut lib) = with(unpark) {
         let entries = library_entries(&app.ed);
+        if let Some(w) = with(|s| s.card_demo.take()) {
+            card_demo(ctx, &entries, &mut lib, &w);
+        }
         let mut edit = None;
         lib.loading = with(|s| {
             let j = s.load_job.as_ref()?;
@@ -188,6 +233,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
         if let Some((name, def)) = lib.load.take() {
             load_family_def(&mut app.ed, &name, def, &app.sh.cat);
+        }
+        if let Some((name, def)) = lib.download.take() {
+            download_family(app, &name, def);
         }
         if let Some(i) = with(|s| s.import_in.take()) {
             lib.import = Some(i);
@@ -273,6 +321,29 @@ fn pick_family_file(app: &mut EditorApp) {
         if let Some(path) = path {
             start_family_file(path);
         }
+    });
+}
+
+/// «Download» of the library card: the family definition goes to a file the person names.
+fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
+    let c = &app.sh.cat;
+    let stem: String = name
+        .chars()
+        .map(|ch| if ch.is_alphanumeric() || ch == '-' || ch == '_' { ch } else { '_' })
+        .collect();
+    let d = crate::file_pick::Dlg::new()
+        .add_filter(c.t("ux_library.file_filter"), &["ddcf"])
+        .set_title(c.t("complib.card.download"))
+        .set_file_name(format!("{stem}.ddcf"));
+    d.save_file_then(app, move |a, path| {
+        let Some(mut p) = path else { return };
+        if p.extension().is_none() {
+            p.set_extension("ddcf");
+        }
+        a.ed.status = Some(match std::fs::write(&p, def.as_bytes()) {
+            Ok(()) => a.sh.cat.tf("complib.card.saved", &[("file", &p.display().to_string())]),
+            Err(e) => e.to_string(),
+        });
     });
 }
 

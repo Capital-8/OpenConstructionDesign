@@ -28,6 +28,7 @@
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
+//!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
@@ -88,6 +89,7 @@ const ACTIONS: &[&str] = &[
     "sheet-demo",
     "issues-demo",
     "update-demo",
+    "library-demo",
     "sched-demo",
     "reset",
     "level",
@@ -727,6 +729,7 @@ pub fn run(
                 crate::sheet_view::open(id);
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,
             "sched-demo" => app.sched_demo(&s.arg).map_err(|e| err(&e))?,
             "reset" => {
                 crate::update::demo_reset();

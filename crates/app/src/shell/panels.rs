@@ -16,6 +16,8 @@ use crate::ui_kit::KitScroll;
 pub(crate) mod browser_sec;
 #[path = "browser.rs"]
 pub(crate) mod browser;
+#[path = "library_card.rs"]
+pub(crate) mod library_card;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
 #[path = "opt_ctx.rs"]

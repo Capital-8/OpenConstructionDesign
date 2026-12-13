@@ -1,0 +1,447 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Detail card of the component library: a live preview of the picked type that turns by drag,
+//! the type picker, three key facts, Insert and Download. The "Advanced" mode adds collapsible
+//! modules (types and parameters, works and resources, classification, licence and origin).
+//! The mode and the open modules are remembered for the session.
+
+use std::sync::Arc;
+
+use super::library_win::{
+    category_label, family_label, host_label, ifc_label, pick_list, pick_of, ready_badge, value_of, Library,
+};
+use crate::complib::{self, Entry, Source};
+use crate::ui_kit as kit;
+use ddc_geom::component::{classify, thumb, Family, Kind, Lod};
+use ddc_geom::mesh::Mesh;
+use ddc_ui::theme::{space, Role};
+use ddc_ui::widgets::{self, Cell, Column, RowState, Table, Tone};
+use ddc_ui::{Catalog, Theme};
+
+/// Side of the live preview, the most it takes of the pane width.
+const PREVIEW: u32 = 256;
+/// Degrees of turn per dragged point, and the step the picture is redrawn at.
+const DEG_PER_PT: f32 = 0.6;
+const YAW_STEP: f32 = 5.0;
+/// Degrees of the Turn button.
+pub const TURN: f32 = 90.0;
+const KIND_W: f32 = 84.0;
+const MARK_W: f32 = 28.0;
+
+/// "Simple" shows the name and what is needed to insert; "Advanced" adds the modules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Simple,
+    Advanced,
+}
+
+/// A module of the Advanced mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Module {
+    Types,
+    Works,
+    Classification,
+    Licence,
+}
+
+impl Module {
+    pub const ALL: [Module; 4] = [Module::Types, Module::Works, Module::Classification, Module::Licence];
+    pub fn key(self) -> &'static str {
+        match self {
+            Module::Types => "c.lib.card.mod.types",
+            Module::Works => "c.lib.card.mod.works",
+            Module::Classification => "c.lib.card.mod.class",
+            Module::Licence => "c.lib.card.mod.licence",
+        }
+    }
+    fn title(self) -> &'static str {
+        match self {
+            Module::Types => "complib.card.mod_types",
+            Module::Works => "complib.card.mod_works",
+            Module::Classification => "complib.card.mod_class",
+            Module::Licence => "complib.card.mod_licence",
+        }
+    }
+    /// Open when the person never touched it: the parameters only.
+    fn open_by_default(self) -> bool {
+        self == Module::Types
+    }
+}
+
+/// Modules a mode shows.
+pub fn modules_for(m: Mode) -> &'static [Module] {
+    match m {
+        Mode::Simple => &[],
+        Mode::Advanced => &Module::ALL,
+    }
+}
+
+fn mode_id() -> egui::Id {
+    egui::Id::new("c.lib.card.mode")
+}
+
+pub fn mode(ctx: &egui::Context) -> Mode {
+    if ctx.data_mut(|d| *d.get_persisted_mut_or(mode_id(), false)) {
+        Mode::Advanced
+    } else {
+        Mode::Simple
+    }
+}
+
+pub fn set_mode(ctx: &egui::Context, m: Mode) {
+    ctx.data_mut(|d| d.insert_persisted(mode_id(), m == Mode::Advanced));
+}
+
+/// Whether a module is open (its state is the section state of the heading).
+pub fn module_open(ctx: &egui::Context, m: Module) -> bool {
+    ctx.data_mut(|d| *d.get_persisted_mut_or(kit::section_id(m.key()), m.open_by_default()))
+}
+
+pub fn set_module_open(ctx: &egui::Context, m: Module, on: bool) {
+    ctx.data_mut(|d| d.insert_persisted(kit::section_id(m.key()), on));
+}
+
+fn yaw_id() -> egui::Id {
+    egui::Id::new("c.lib.card.yaw")
+}
+
+/// Turn of the preview, degrees, kept for the session.
+pub fn yaw(ctx: &egui::Context) -> f32 {
+    ctx.data(|d| d.get_temp::<f32>(yaw_id())).unwrap_or(0.0)
+}
+
+pub fn set_yaw(ctx: &egui::Context, deg: f32) {
+    ctx.data_mut(|d| d.insert_temp(yaw_id(), deg.rem_euclid(360.0)));
+}
+
+/// The turn the picture is drawn at: whole steps, so a drag redraws only now and then.
+fn drawn_yaw(deg: f32) -> f64 {
+    f64::from((deg / YAW_STEP).round() * YAW_STEP)
+}
+
+/// Mesh of type `ty` (else the first) of `f` at the medium level; None when it builds no body.
+pub fn type_mesh(f: &Family, ty: Option<&str>) -> Option<Mesh> {
+    let tv = f
+        .types
+        .iter()
+        .find(|t| Some(t.name.as_str()) == ty)
+        .or(f.types.first())
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
+    let r = f.resolve(&tv, &[]).ok()?;
+    let b = f.build(&r, Lod::Medium).ok()?;
+    (!b.mesh.triangles.is_empty()).then_some(b.mesh)
+}
+
+#[cfg(test)]
+/// RGBA of the preview of type `ty` turned `yaw_deg`; None when the family builds no body.
+pub fn preview_rgba(f: &Family, ty: Option<&str>, yaw_deg: f32, size: u32) -> Option<Vec<u8>> {
+    let m = type_mesh(f, ty)?;
+    Some(thumb::render_view(&m, size, [176, 160, 140], drawn_yaw(yaw_deg)))
+}
+
+/// What the preview shows, for a change check: the type and the turn step.
+pub fn preview_key(e: &Entry, ty: Option<&str>, yaw_deg: f32) -> (u64, i32) {
+    (e.type_hash(ty.unwrap_or("")), (drawn_yaw(yaw_deg) / f64::from(YAW_STEP)) as i32)
+}
+
+#[derive(Default, Clone)]
+struct PreviewCache {
+    mesh_key: Option<u64>,
+    mesh: Option<Arc<Mesh>>,
+    tex_key: Option<(u64, i32)>,
+    tex: Option<egui::TextureHandle>,
+}
+
+/// The preview texture of the picked type at the current turn; the mesh is built once per type
+/// and the picture redrawn only when the type or a whole step of turn changed.
+fn preview_tex(ctx: &egui::Context, e: &Entry, ty: Option<&str>, yaw_deg: f32) -> Option<egui::TextureHandle> {
+    let id = egui::Id::new("c.lib.card.preview");
+    let mut c = ctx.data_mut(|d| d.get_temp_mut_or_default::<PreviewCache>(id).clone());
+    let key = preview_key(e, ty, yaw_deg);
+    if c.tex_key != Some(key) {
+        if c.mesh_key != Some(key.0) {
+            c.mesh = type_mesh(&e.fam, ty).map(Arc::new);
+            c.mesh_key = Some(key.0);
+        }
+        c.tex = c.mesh.as_ref().map(|m| {
+            let px = thumb::render_view(m, PREVIEW, [176, 160, 140], drawn_yaw(yaw_deg));
+            let n = thumb::clamp_size(PREVIEW) as usize;
+            let img = egui::ColorImage::from_rgba_unmultiplied([n, n], &px);
+            ctx.load_texture("c.lib.card.preview", img, egui::TextureOptions::LINEAR)
+        });
+        c.tex_key = Some(key);
+        ctx.data_mut(|d| d.insert_temp(id, c.clone()));
+    }
+    c.tex
+}
+
+/// Up to three plain length values of the type, "W × H × D".
+pub fn size_fact(f: &Family, ty: Option<&str>) -> Option<String> {
+    let v: Vec<String> = f
+        .params
+        .iter()
+        .filter(|p| p.kind == Kind::Length && p.formula.is_none() && !p.instance)
+        .take(3)
+        .map(|p| super::param_editor::value_text(p.kind, value_of(f, ty, &p.name, &p.default)))
+        .collect();
+    (!v.is_empty()).then(|| v.join(" × "))
+}
+
+/// The three key facts of the Simple mode: (label key, text).
+pub fn facts(cat: &Catalog, f: &Family, ty: Option<&str>) -> [(&'static str, String); 3] {
+    let dash = || "-".to_string();
+    [
+        ("complib.card.fact_size", size_fact(f, ty).unwrap_or_else(dash)),
+        ("complib.card.fact_ifc", ifc_label(cat, &f.ifc.0)),
+        ("complib.card.fact_host", host_label(cat, f.hosting)),
+    ]
+}
+
+/// Classification codes of the type as (system, code).
+pub fn codes(f: &Family, ty: Option<&str>) -> Vec<(String, String)> {
+    let tv = f
+        .types
+        .iter()
+        .find(|t| Some(t.name.as_str()) == ty)
+        .or(f.types.first())
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
+    f.resolve(&tv, &[]).map(|r| classify::type_codes(f, &r)).unwrap_or_default()
+}
+
+fn row(ui: &mut egui::Ui, th: &Theme, key: &str, val: &str) {
+    ui.horizontal(|ui| {
+        let w = ui.available_width() * 0.4;
+        let h = th.font(Role::Body).size + space::XS;
+        ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_size(egui::vec2(w, h));
+            kit::elided_weak(ui, key);
+        });
+        widgets::elided_label(ui, val, th.font(Role::Body), th.sem().text_primary);
+    });
+}
+
+fn module_head(ui: &mut egui::Ui, cat: &Catalog, m: Module) -> bool {
+    // seeds the first-use state: only the parameters start open
+    let _ = module_open(ui.ctx(), m);
+    kit::heading_keyed(ui, m.key(), &cat.t(m.title()), None)
+}
+
+fn types_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Option<&str>) {
+    let ru = cat.lang == ddc_ui::Lang::Ru;
+    let mark = cat.t("library.formula_mark");
+    let tip = cat.t("library.formula_tip");
+    let (c_name, c_val) = (cat.t("library.col_name"), cat.t("complib.value"));
+    let cols = [
+        Column::text(&c_name).sortable(false),
+        Column::text(&c_val).fixed(KIND_W).sortable(false),
+        Column::text(&mark).fixed(MARK_W).sortable(false),
+    ];
+    let mut sort = None;
+    Table::new("c.lib.params", &cols, f.params.len()).show(
+        ui,
+        th,
+        &mut sort,
+        |_| RowState::Normal,
+        |r, c| {
+            let p = &f.params[r];
+            match c {
+                0 => Cell::text(p.name.clone()),
+                1 => Cell::muted(super::param_editor::value_text(p.kind, value_of(f, ty, &p.name, &p.default)))
+                    .with_tip(super::param_editor::kind_label_l(ru, p.kind)),
+                _ if p.formula.is_some() => Cell::muted(mark.clone()).with_tip(tip.clone()),
+                _ => Cell::text(""),
+            }
+        },
+    );
+}
+
+fn works_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
+    let rs = complib::recipes(&e.def);
+    if rs.is_empty() {
+        kit::empty_note(ui, cat.t("complib.card.no_recipes"), Some(&cat.t("complib.card.no_recipes_hint")));
+        return;
+    }
+    for r in &rs {
+        ui.horizontal_wrapped(|ui| {
+            widgets::elided_label(ui, &r.name, th.font(Role::Body), th.sem().text_primary);
+            if r.default {
+                widgets::badge(ui, th, &cat.t("complib.card.recipe_default"), Tone::Accent);
+            }
+            let (word, tone) = match r.review {
+                Some(_) => (cat.t("complib.card.reviewed"), Tone::Success),
+                None => (cat.t("complib.card.not_reviewed"), Tone::Warning),
+            };
+            widgets::badge(ui, th, &word, tone);
+        });
+        if !r.qty_basis.is_empty() {
+            row(ui, th, &cat.t("complib.card.qty_basis"), &r.qty_basis);
+        }
+        if let Some(h) = r.labour_h {
+            row(ui, th, &cat.t("complib.card.labour"), &format!("{h} h"));
+        }
+        if let Some(h) = r.machine_h {
+            row(ui, th, &cat.t("complib.card.machine"), &format!("{h} h"));
+        }
+        for w in &r.works {
+            row(ui, th, &cat.t("complib.card.work"), w);
+        }
+        ui.add_space(space::SM);
+    }
+}
+
+fn class_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Option<&str>) {
+    let codes = codes(f, ty);
+    let find = |sys: &str| {
+        codes
+            .iter()
+            .find(|(s, _)| s.to_lowercase().starts_with(&sys.to_lowercase()))
+            .map(|(_, c)| c.clone())
+            .unwrap_or_else(|| cat.t("complib.card.not_given"))
+    };
+    row(ui, th, "DIN 276", &find("DIN276"));
+    row(ui, th, "Uniclass", &find("Uniclass"));
+    row(ui, th, &cat.t("complib.card.fact_ifc"), &format!("{} / {}", f.ifc.0, f.ifc.1));
+    for (s, c) in codes
+        .iter()
+        .filter(|(s, _)| !s.to_lowercase().starts_with("din276") && !s.to_lowercase().starts_with("uniclass"))
+    {
+        row(ui, th, s, c);
+    }
+}
+
+fn licence_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
+    let f = &e.fam;
+    row(ui, th, &cat.t("complib.source"), &cat.t(e.source.key()));
+    let lic = match e.source {
+        Source::Builtin => cat.t("complib.card.licence_builtin"),
+        _ => cat.t("complib.card.not_given"),
+    };
+    row(ui, th, &cat.t("complib.card.licence"), &lic);
+    let ver = f.meta.version.as_ref().map_or_else(|| cat.t("complib.card.not_given"), |v| format!("{v}"));
+    row(ui, th, &cat.t("complib.card.format"), &format!("ddcf {} · {ver}", f.meta.format));
+    if let Some(u) = &f.meta.uid {
+        row(ui, th, "uid", u);
+    }
+    if f.draft {
+        widgets::badge(ui, th, &cat.t("complib.card.draft"), Tone::Warning);
+    }
+    ui.horizontal_wrapped(|ui| {
+        for (fmt, r) in e.formats.list() {
+            let (word, tone) = ready_badge(cat, r);
+            widgets::badge(ui, th, fmt, tone).on_hover_text(cat.tf("complib.format_tip", &[("fmt", fmt), ("state", &word)]));
+        }
+    });
+}
+
+/// The preview with drag-to-turn and the Turn button.
+fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&str>) {
+    let ctx = ui.ctx().clone();
+    let side = ui.available_width().min(PREVIEW as f32);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), side), egui::Sense::click_and_drag());
+    let img = egui::Rect::from_center_size(rect.center(), egui::vec2(side, side));
+    if resp.dragged() {
+        let dx = resp.drag_delta().x;
+        set_yaw(&ctx, yaw(&ctx) + dx * DEG_PER_PT);
+    }
+    if resp.double_clicked() {
+        set_yaw(&ctx, 0.0);
+    }
+    let resp = resp.on_hover_text(cat.t("complib.card.turn_hint"));
+    if resp.hovered() || resp.dragged() {
+        ctx.set_cursor_icon(egui::CursorIcon::Grab);
+    }
+    match preview_tex(&ctx, e, ty, yaw(&ctx)) {
+        Some(t) => {
+            let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+            ui.painter().image(t.id(), img, uv, egui::Color32::WHITE); // design-lint: data (identity image tint)
+        }
+        None => {
+            ui.painter().rect_filled(img, th.radius("lg"), th.sem().bg_sunken);
+        }
+    }
+    ui.horizontal(|ui| {
+        if kit::secondary_button(ui, cat.t("complib.card.turn")).on_hover_text(cat.t("complib.card.turn_tip")).clicked() {
+            set_yaw(&ctx, yaw(&ctx) + TURN);
+        }
+        kit::elided_weak(ui, &cat.t("complib.card.turn_hint"));
+    });
+}
+
+/// The card of the picked family.
+pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, lib: &mut Library) {
+    let f = &e.fam;
+    let s = th.sem();
+    let ty = lib.ty.clone().or_else(|| f.types.first().map(|t| t.name.clone()));
+    preview(ui, th, cat, e, ty.as_deref());
+    ui.add_space(space::SM);
+    widgets::elided_label(ui, &family_label(cat, &f.name), th.font(Role::Title), s.text_primary);
+    let desc = cat.tf(
+        "complib.card.desc",
+        &[
+            ("cat", &category_label(cat, f.category.name())),
+            ("types", &f.types.len().to_string()),
+            ("params", &f.params.len().to_string()),
+        ],
+    );
+    kit::elided_weak(ui, &desc);
+    ui.add_space(space::SM);
+    ui.horizontal_wrapped(|ui| {
+        widgets::badge(ui, th, &cat.t(e.source.key()), Tone::Neutral);
+        if e.in_project && e.source != Source::Project {
+            widgets::badge(ui, th, &cat.t("library.in_project"), Tone::Accent);
+        }
+        if e.edited {
+            widgets::badge(ui, th, &cat.t("complib.edited"), Tone::Warning).on_hover_text(cat.t("complib.edited_tip"));
+        }
+    });
+    ui.add_space(space::SM);
+    let types: Vec<(String, usize)> = f
+        .types
+        .iter()
+        .map(|t| (crate::fam_label::type_name(cat.lang, &t.name), t.values.len()))
+        .collect();
+    let on = f.types.iter().position(|t| Some(&t.name) == ty.as_ref());
+    if let Some(r) = pick_list(ui, th, "c.lib.types", &cat.t("type_dialog.library.types"), &types, on) {
+        lib.ty = Some(f.types[r].name.clone());
+    }
+    ui.add_space(space::SM);
+    for (k, v) in facts(cat, f, ty.as_deref()) {
+        row(ui, th, &cat.t(k), &v);
+    }
+    ui.add_space(space::SM);
+    let what = pick_of(e, ty.as_deref());
+    ui.horizontal(|ui| {
+        let insert = kit::primary_button(ui, cat.t("complib.card.insert"), what.is_some());
+        let insert = insert
+            .on_hover_text(cat.t("complib.place_tip"))
+            .on_disabled_hover_text(cat.t("complib.card.insert_off"));
+        if insert.clicked() {
+            lib.place = what;
+        }
+        let dl = kit::secondary_button(ui, cat.t("complib.card.download"));
+        if dl.on_hover_text(cat.t("complib.card.download_tip")).clicked() {
+            lib.download = Some((f.name.clone(), e.def.clone()));
+        }
+    });
+    ui.add_space(space::SM);
+    let ctx = ui.ctx().clone();
+    let mut sel = usize::from(mode(&ctx) == Mode::Advanced);
+    let names = [cat.t("complib.card.mode_simple"), cat.t("complib.card.mode_advanced")];
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    if let Some(i) = widgets::tab_bar(ui, th, &names, &mut sel) {
+        set_mode(&ctx, if i == 1 { Mode::Advanced } else { Mode::Simple });
+    }
+    for m in modules_for(mode(&ctx)) {
+        if module_head(ui, cat, *m) {
+            match m {
+                Module::Types => types_module(ui, th, cat, f, ty.as_deref()),
+                Module::Works => works_module(ui, th, cat, e),
+                Module::Classification => class_module(ui, th, cat, f, ty.as_deref()),
+                Module::Licence => licence_module(ui, th, cat, e),
+            }
+        }
+    }
+}

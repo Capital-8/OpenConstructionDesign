@@ -16,6 +16,14 @@ pub fn clamp_size(size: u32) -> u32 {
 
 /// RGBA `n × n`, n = `clamp_size(size)` (rows top to bottom). An empty mesh gives a transparent image.
 pub fn render(mesh: &Mesh, size: u32, rgb: [u8; 3]) -> Vec<u8> {
+    render_view(mesh, size, rgb, 0.0)
+}
+
+/// `render` with the model turned `yaw_deg` degrees about the vertical axis (the camera and
+/// light stay put); 0 is the default view.
+pub fn render_view(mesh: &Mesh, size: u32, rgb: [u8; 3], yaw_deg: f64) -> Vec<u8> {
+    let (sy, cy) = yaw_deg.to_radians().sin_cos();
+    let rot = |p: V3| v3(p.x * cy - p.y * sy, p.x * sy + p.y * cy, p.z);
     let n = clamp_size(size) as usize;
     let mut img = vec![0u8; n * n * 4];
     if mesh.triangles.is_empty() {
@@ -29,7 +37,7 @@ pub fn render(mesh: &Mesh, size: u32, rgb: [u8; 3]) -> Vec<u8> {
     let proj = |p: V3| (p.dot(u), p.dot(w), p.dot(d));
     let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
     for p in &mesh.positions {
-        let (a, b, _) = proj(*p);
+        let (a, b, _) = proj(rot(*p));
         lo = (lo.0.min(a), lo.1.min(b));
         hi = (hi.0.max(a), hi.1.max(b));
     }
@@ -47,7 +55,8 @@ pub fn render(mesh: &Mesh, size: u32, rgb: [u8; 3]) -> Vec<u8> {
     let light = v3(0.4, -0.5, 0.9).normalized();
     let mut zb = vec![f64::MAX; n * n];
     for t in &mesh.triangles {
-        let [a, b, c] = t.map(|i| mesh.positions.get(i as usize).copied().unwrap_or_default());
+        let [a, b, c] =
+            t.map(|i| mesh.positions.get(i as usize).copied().map(rot).unwrap_or_default());
         let nrm = (b - a).cross(c - a);
         if nrm.len() < 1e-15 {
             continue;
@@ -102,6 +111,20 @@ pub fn thumbnail(f: &Family, size: u32) -> Result<Vec<u8>, FamilyError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_turned_view_differs_and_yaw_zero_is_the_default() {
+        let f = Family::parse("family Box
+param L length type 2m
+param W length type 0.5m
+extrude B rect(0, 0, L, W) z(0, 1m)
+").unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        let m = f.build(&r, Lod::Medium).unwrap().mesh;
+        let base = render(&m, 64, [176, 160, 140]);
+        assert_eq!(base, render_view(&m, 64, [176, 160, 140], 0.0));
+        assert_ne!(base, render_view(&m, 64, [176, 160, 140], 90.0));
+    }
 
     #[test]
     fn thumbnail_has_opaque_center_and_clear_corner() {

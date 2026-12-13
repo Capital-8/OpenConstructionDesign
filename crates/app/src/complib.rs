@@ -267,6 +267,75 @@ impl FileStep {
 /// Test seam: sees every step on the worker before it goes on (and may hold it there).
 type StepHook = Arc<dyn Fn(FileStep) + Send + Sync>;
 
+/// One installation recipe of a family file (`recipe "name" [default]` and its indented lines).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recipe {
+    pub name: String,
+    pub default: bool,
+    /// `qty_basis` text, e.g. `area(Width * Height)`.
+    pub qty_basis: String,
+    /// `work` lines: base, code and the rest as written in the file.
+    pub works: Vec<String>,
+    /// `norm labour|machine X h/m2` values, hours per base unit.
+    pub labour_h: Option<f64>,
+    pub machine_h: Option<f64>,
+    /// `review` line as written; None when the recipe was never reviewed.
+    pub review: Option<String>,
+}
+
+/// Recipes of a family definition. Reads the text only and never fails: a file without
+/// `recipe` blocks (every file before ddcf 3) gives an empty list, a line it does not know
+/// is skipped.
+pub fn recipes(def: &str) -> Vec<Recipe> {
+    let mut out: Vec<Recipe> = vec![];
+    let mut cur: Option<Recipe> = None;
+    for raw in def.lines() {
+        let line = raw.split('#').next().unwrap_or("").trim_end();
+        if line.trim().is_empty() {
+            continue;
+        }
+        let indented = line.starts_with(' ') || line.starts_with('	');
+        let t = line.trim();
+        if !indented {
+            out.extend(cur.take());
+            if let Some(rest) = t.strip_prefix("recipe ") {
+                let (name, tail) = match rest.trim().strip_prefix('"') {
+                    Some(q) => q.split_once('"').unwrap_or((q, "")),
+                    None => rest.trim().split_once(' ').unwrap_or((rest.trim(), "")),
+                };
+                cur = Some(Recipe {
+                    name: name.to_string(),
+                    default: tail.split_whitespace().any(|w| w == "default"),
+                    ..Default::default()
+                });
+            }
+            continue;
+        }
+        let Some(r) = cur.as_mut() else { continue };
+        let (word, rest) = t.split_once(' ').unwrap_or((t, ""));
+        let rest = rest.trim();
+        match word {
+            "qty_basis" => r.qty_basis = rest.to_string(),
+            "work" => r.works.push(rest.to_string()),
+            "review" => r.review = Some(rest.to_string()),
+            "norm" => {
+                let w: Vec<&str> = rest.split_whitespace().collect();
+                for pair in w.windows(2) {
+                    let v = pair[1].replace(',', ".").parse::<f64>().ok();
+                    match pair[0] {
+                        "labour" => r.labour_h = v.or(r.labour_h),
+                        "machine" => r.machine_h = v.or(r.machine_h),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out.extend(cur);
+    out
+}
+
 #[cfg(test)]
 thread_local! {
     static STEP_HOOK: std::cell::RefCell<Option<StepHook>> = const { std::cell::RefCell::new(None) };
@@ -535,6 +604,41 @@ pub fn type_labels(m: &Model) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::recipes;
+
+    #[test]
+    fn recipes_are_read_from_the_text_and_missing_ones_give_an_empty_list() {
+        assert!(recipes("family Door
+param W length type 1m
+").is_empty());
+        let d = "family Door
+recipe \"In stone\" default
+  qty_basis area(Width * Height)
+  work cwicr:core:X per 1 m2 factor 0.01 # note
+  norm labour 0,8953 h/m2  machine 0.1304 h/m2
+  review status(reviewed)
+recipe \"Partition\"
+  work a:b:c
+mystery 1
+";
+        let r = recipes(d);
+        assert_eq!(r.len(), 2);
+        assert!(r[0].default && !r[1].default);
+        assert_eq!(r[0].name, "In stone");
+        assert_eq!(r[0].qty_basis, "area(Width * Height)");
+        assert_eq!(r[0].works, vec!["cwicr:core:X per 1 m2 factor 0.01"]);
+        assert_eq!((r[0].labour_h, r[0].machine_h), (Some(0.8953), Some(0.1304)));
+        assert_eq!(r[0].review.as_deref(), Some("status(reviewed)"));
+        assert_eq!((r[1].works.len(), r[1].review.clone()), (1, None));
+        // an indented line before any recipe and garbage numbers are ignored
+        assert!(recipes("  work x
+recipe
+").len() <= 1);
+        assert_eq!(recipes("recipe \"A\"
+  norm labour abc
+")[0].labour_h, None);
+    }
+
     use super::*;
 
     const BOX: &str = "family Test Crate\ncategory generic\nhost floor\n\
