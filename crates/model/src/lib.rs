@@ -84,6 +84,8 @@ mod measure_tests;
 mod topics_remarks_tests;
 #[cfg(test)]
 mod ddcf_library_tests;
+#[cfg(test)]
+mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
 mod bulk;

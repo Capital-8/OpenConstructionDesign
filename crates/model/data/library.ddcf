@@ -2534,6 +2534,778 @@ extrude Back rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth - 6
 extrude Glass rect(Centre - Width / 2 + 15mm, Wall + Depth - 6mm, Centre + Width / 2 - 15mm, Wall + Depth) z(Elevation + 15mm, Elevation + Height - 15mm) mat(Glass) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 ---
+ddcf 2
+family Ceiling Tile Grid
+version 1.0.0
+uid 64f3a101d1262e3f710ef40c90246994
+kind generic
+category generic
+host ceiling
+ifc IfcCovering CEILING
+param Width length type 600mm
+param Length length type 600mm
+param Thick length type 15mm
+param Bar length type 24mm
+param BarH length type 38mm
+param Tile material type "Mineral Fibre White"
+param Grid material type "Steel White"
+param Description text type "Ceiling Tile Grid, tile in a suspended exposed grid, insertion point at the tile centre under the soffit"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "354"
+param Classification.Uniclass text type "Pr_35"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "600x600" Width=600mm, Length=600mm
+type "625x625" Width=625mm, Length=625mm
+type "1200x600" Width=1200mm, Length=600mm
+type "1200x300" Width=1200mm, Length=300mm
+type "24x24in" Width=24in, Length=24in, Thick=0.6in, Bar=0.9in, BarH=1.5in
+extrude Tile rect(Left + Bar, Front + Bar, Right - Bar, Back - Bar) z(-Thick, 0mm) mat(Tile) show(3d, elev)
+extrude GridF rect(Left, Front, Right, Front + Bar) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
+extrude GridB rect(Left, Back - Bar, Right, Back) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
+extrude GridL rect(Left, Front + Bar, Left + Bar, Back - Bar) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
+extrude GridR rect(Right - Bar, Front + Bar, Right, Back - Bar) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol rect(Left + Bar, Front + Bar, Right - Bar, Back - Bar) show(medium, fine)
+---
+ddcf 2
+family Ceiling Cloud Panel
+version 1.0.0
+uid f8466da2c36f50b8ce5de5cdd039b5a3
+kind generic
+category generic
+host ceiling
+ifc IfcCovering CEILING
+param Width length type 1200mm
+param Length length type 1200mm
+param Thick length type 40mm
+param Drop length instance 300mm
+param Rod length type 8mm
+param Inset length type 150mm
+param Panel material type "Mineral Wool White"
+param Hanger material type "Steel White"
+param Description text type "Ceiling Cloud Panel, hanging acoustic panel below the soffit, Drop is the clear gap above the panel"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "354"
+param Classification.Uniclass text type "Pr_35"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "1200x1200" Width=1200mm, Length=1200mm
+type "1800x1200" Width=1800mm, Length=1200mm
+type "2400x1200" Width=2400mm, Length=1200mm
+type "1200x600" Width=1200mm, Length=600mm, Inset=100mm
+type "48x48in" Width=48in, Length=48in, Thick=1.5in, Rod=0.3in, Inset=6in
+extrude Panel rect(Left, Front, Right, Back) z(-Drop - Thick, -Drop) mat(Panel) show(3d, elev)
+extrude Rod1 circle(Left + Inset, Front + Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
+extrude Rod2 circle(Right - Inset, Front + Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
+extrude Rod3 circle(Right - Inset, Back - Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
+extrude Rod4 circle(Left + Inset, Back - Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol line(Left, Front, Right, Back) show(medium, fine)
+symbol line(Left, Back, Right, Front) show(medium, fine)
+---
+ddcf 2
+family Acoustic Baffle
+version 1.0.0
+uid 0fabedc77c69b987ea7db8f44efa5d4c
+kind generic
+category generic
+host ceiling
+ifc IfcCovering CEILING
+param Length length type 1200mm
+param Height length type 300mm
+param Thick length type 40mm
+param Drop length instance 0mm
+param Core material type "Mineral Wool White"
+param Description text type "Acoustic Baffle, vertical baffle hung from the soffit, Length runs along the plan x axis"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "354"
+param Classification.Uniclass text type "Pr_35"
+ref Left x = -Length / 2
+ref Right x = Length / 2
+ref Front y = -Thick / 2
+ref Back y = Thick / 2
+type "1200x300" Length=1200mm, Height=300mm
+type "1800x300" Length=1800mm, Height=300mm
+type "2400x450" Length=2400mm, Height=450mm
+type "1200x600" Length=1200mm, Height=600mm
+type "48x12in" Length=48in, Height=12in, Thick=1.5in
+extrude Blade rect(Left, Front, Right, Back) z(-Drop - Height, -Drop) mat(Core) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+---
+ddcf 2
+family Ceiling Access Hatch
+version 1.0.0
+uid 845be29696edf0bdbe9140dc64842e2c
+kind generic
+category generic
+host ceiling
+ifc IfcCovering CEILING
+param Width length type 600mm
+param Length length type 600mm
+param Frame length type 40mm
+param FrameH length type 30mm
+param Door length type 12mm
+param Leaf material type "Plasterboard White"
+param Rim material type "Aluminium White"
+param Description text type "Ceiling Access Hatch, hinged access panel in a ceiling, nominal clear opening sizes"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "354"
+param Classification.Uniclass text type "Pr_35"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "300x300" Width=300mm, Length=300mm
+type "450x450" Width=450mm, Length=450mm
+type "600x600" Width=600mm, Length=600mm
+type "600x900" Width=600mm, Length=900mm
+type "24x24in" Width=24in, Length=24in, Frame=1.5in, FrameH=1.2in, Door=0.5in
+extrude FrameF rect(Left, Front, Right, Front + Frame) z(-FrameH, 0mm) mat(Rim) show(3d, elev)
+extrude FrameB rect(Left, Back - Frame, Right, Back) z(-FrameH, 0mm) mat(Rim) show(3d, elev)
+extrude FrameL rect(Left, Front + Frame, Left + Frame, Back - Frame) z(-FrameH, 0mm) mat(Rim) show(3d, elev)
+extrude FrameR rect(Right - Frame, Front + Frame, Right, Back - Frame) z(-FrameH, 0mm) mat(Rim) show(3d, elev)
+extrude Leaf rect(Left + Frame, Front + Frame, Right - Frame, Back - Frame) z(-Door, 0mm) mat(Leaf) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol line(Left, Front, Right, Back) show(medium, fine)
+---
+ddcf 2
+family Skylight Dome
+version 1.0.0
+uid 9e6361a7a06e1f422ad35c66b3dd0785
+kind generic
+category window
+host face
+ifc IfcWindow SKYLIGHT
+param Width length type 900mm
+param Length length type 900mm
+param Curb length type 150mm
+param CurbT length type 80mm
+param Frame material type "Aluminium White"
+param Glass material type "Glass Clear"
+param DomeH length type 240mm
+param Description text type "Skylight Dome, domed rooflight on an upstand curb, set in the roof plane"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "362"
+param Classification.Uniclass text type "Pr_30"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "600x600" Width=600mm, Length=600mm
+type "900x900" Width=900mm, Length=900mm
+type "1200x1200" Width=1200mm, Length=1200mm
+type "600x1200" Width=600mm, Length=1200mm
+type "36x36in" Width=36in, Length=36in, Curb=6in, CurbT=3in, DomeH=9in
+extrude CurbF rect(Left, Front, Right, Front + CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbB rect(Left, Back - CurbT, Right, Back) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbL rect(Left, Front + CurbT, Left + CurbT, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbR rect(Right - CurbT, Front + CurbT, Right, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude Dome1 rect(Left + CurbT + 0mm, Front + CurbT + 0mm, Right - CurbT - 0mm, Back - CurbT - 0mm) z(Curb + DomeH * 0 / 3, Curb + DomeH * 1 / 3) mat(Glass) show(3d, elev)
+extrude Dome2 rect(Left + CurbT + DomeH / 6, Front + CurbT + DomeH / 6, Right - CurbT - DomeH / 6, Back - CurbT - DomeH / 6) z(Curb + DomeH * 1 / 3, Curb + DomeH * 2 / 3) mat(Glass) show(3d, elev)
+extrude Dome3 rect(Left + CurbT + DomeH / 3, Front + CurbT + DomeH / 3, Right - CurbT - DomeH / 3, Back - CurbT - DomeH / 3) z(Curb + DomeH * 2 / 3, Curb + DomeH * 3 / 3) mat(Glass) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(medium, fine)
+symbol line(Left, Front, Right, Back) show(medium, fine)
+symbol line(Left, Back, Right, Front) show(medium, fine)
+---
+ddcf 2
+family Skylight Flat Glass
+version 1.0.0
+uid 9a570ac1dae54b02172a4f22c0a15659
+kind generic
+category window
+host face
+ifc IfcWindow SKYLIGHT
+param Width length type 900mm
+param Length length type 900mm
+param Curb length type 150mm
+param CurbT length type 80mm
+param Frame material type "Aluminium White"
+param Glass material type "Glass Clear"
+param GlassT length type 24mm
+param Description text type "Skylight Flat Glass, flat glass rooflight on an upstand curb, set in the roof plane"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "362"
+param Classification.Uniclass text type "Pr_30"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "800x800" Width=800mm, Length=800mm
+type "1000x1000" Width=1000mm, Length=1000mm
+type "1200x1200" Width=1200mm, Length=1200mm
+type "1000x2000" Width=1000mm, Length=2000mm
+type "36x36in" Width=36in, Length=36in, Curb=6in, CurbT=2.5in, GlassT=1in
+extrude CurbF rect(Left, Front, Right, Front + CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbB rect(Left, Back - CurbT, Right, Back) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbL rect(Left, Front + CurbT, Left + CurbT, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbR rect(Right - CurbT, Front + CurbT, Right, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude Glazing rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) z(Curb, Curb + GlassT) mat(Glass) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(medium, fine)
+symbol line(Left, Front, Right, Back) show(medium, fine)
+symbol line(Left, Back, Right, Front) show(medium, fine)
+---
+ddcf 2
+family Roof Lantern
+version 1.0.0
+uid 2f8cdc6b9378083284b8211eadeff0ff
+kind generic
+category window
+host face
+ifc IfcWindow SKYLIGHT
+param Width length type 900mm
+param Length length type 900mm
+param Curb length type 150mm
+param CurbT length type 80mm
+param Frame material type "Aluminium White"
+param Glass material type "Glass Clear"
+param Height length type 600mm
+param Description text type "Roof Lantern, stepped glazed roof lantern on an upstand curb, set in the roof plane"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "362"
+param Classification.Uniclass text type "Pr_30"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "1200x1200" Width=1200mm, Length=1200mm
+type "1500x1500" Width=1500mm, Length=1500mm
+type "2000x2000" Width=2000mm, Length=2000mm
+type "1500x3000" Width=1500mm, Length=3000mm
+type "60x60in" Width=60in, Length=60in, Curb=8in, CurbT=4in, Height=24in
+extrude CurbF rect(Left, Front, Right, Front + CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbB rect(Left, Back - CurbT, Right, Back) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbL rect(Left, Front + CurbT, Left + CurbT, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude CurbR rect(Right - CurbT, Front + CurbT, Right, Back - CurbT) z(0mm, Curb) mat(Frame) show(3d, elev)
+extrude Glazing1 rect(Left + CurbT + 0mm, Front + CurbT + 0mm, Right - CurbT - 0mm, Back - CurbT - 0mm) z(Curb + Height * 0 / 4, Curb + Height * 1 / 4) mat(Glass) show(3d, elev)
+extrude Glazing2 rect(Left + CurbT + Height / 8, Front + CurbT + Height / 8, Right - CurbT - Height / 8, Back - CurbT - Height / 8) z(Curb + Height * 1 / 4, Curb + Height * 2 / 4) mat(Glass) show(3d, elev)
+extrude Glazing3 rect(Left + CurbT + Height / 4, Front + CurbT + Height / 4, Right - CurbT - Height / 4, Back - CurbT - Height / 4) z(Curb + Height * 2 / 4, Curb + Height * 3 / 4) mat(Glass) show(3d, elev)
+extrude Glazing4 rect(Left + CurbT + 3 * Height / 8, Front + CurbT + 3 * Height / 8, Right - CurbT - 3 * Height / 8, Back - CurbT - 3 * Height / 8) z(Curb + Height * 3 / 4, Curb + Height * 4 / 4) mat(Glass) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol rect(Left + CurbT, Front + CurbT, Right - CurbT, Back - CurbT) show(medium, fine)
+symbol line(Left, Front, Right, Back) show(medium, fine)
+symbol line(Left, Back, Right, Front) show(medium, fine)
+---
+ddcf 2
+family Straight Stair
+version 1.0.0
+uid 872abfbedf748b3f5cb3883f13c2347e
+kind generic
+category stairs
+host floor
+ifc IfcStair STRAIGHT_RUN_STAIR
+param Steps int type 14
+param Riser length type 175mm
+param Going length type 280mm
+param Width length type 1000mm
+param Tread length type 40mm
+param RiserT length type 20mm
+param Nosing length type 20mm
+param Rise length type = Steps * Riser
+param Run length type = Steps * Going
+param Timber material type "Oak"
+param Description text type "Straight Stair, straight run of treads and risers, insertion point at the foot of the first riser, runs along +x, Rise and Run are derived"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "351"
+param Classification.Uniclass text type "Ss_30"
+ref Start x = 0
+ref Left y = -Width / 2
+ref Right y = Width / 2
+type "R175 G280 x14" Steps=14
+type "R170 G300 x16" Steps=16, Riser=170mm, Going=300mm
+type "R180 G260 x12" Steps=12, Riser=180mm, Going=260mm
+type "1200 wide R175 G280 x14" Width=1200mm
+type "7in x 11in x14" Steps=14, Riser=7in, Going=11in, Width=36in, Tread=1.5in, RiserT=0.75in, Nosing=1in
+extrude Tread rect(Start - Nosing, Left, Start + Going, Right) z(Riser - Tread, Riser) mat(Timber) show(3d, elev) array(Steps, Going, 0, Riser)
+extrude RiserBoard rect(Start, Left, Start + RiserT, Right) z(0mm, Riser - Tread) mat(Timber) show(3d, elev) array(Steps, Going, 0, Riser)
+symbol rect(Start, Left, Start + Run, Right)
+symbol line(Start, 0mm, Start + Run, 0mm) show(medium, fine)
+---
+ddcf 2
+family Stair Landing
+version 1.0.0
+uid 3e83b2dc7177a5e25a92deddbd9272a5
+kind generic
+category stairs
+host floor
+ifc IfcSlab LANDING
+param Width length type 1000mm
+param Depth length type 1000mm
+param Thick length type 40mm
+param Elevation length type 1400mm
+param Leg length type 60mm
+param Deck material type "Oak"
+param Support material type "Steel White"
+param Description text type "Stair Landing, raised landing platform between stair flights, Elevation is the top of the deck"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "351"
+param Classification.Uniclass text type "Ss_30"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Depth / 2
+ref Back y = Depth / 2
+type "1000x1000" Width=1000mm, Depth=1000mm
+type "1200x1200" Width=1200mm, Depth=1200mm
+type "1500x1200" Width=1500mm, Depth=1200mm
+type "1500x1500 high" Width=1500mm, Depth=1500mm, Elevation=2100mm
+type "40x40in" Width=40in, Depth=40in, Thick=1.5in, Elevation=56in, Leg=2.5in
+extrude Deck rect(Left, Front, Right, Back) z(Elevation - Thick, Elevation) mat(Deck) show(3d, elev)
+extrude Leg1 rect(Left, Front, Left + Leg, Front + Leg) z(0mm, Elevation - Thick) mat(Support) show(3d, elev)
+extrude Leg2 rect(Right - Leg, Front, Right, Front + Leg) z(0mm, Elevation - Thick) mat(Support) show(3d, elev)
+extrude Leg3 rect(Right - Leg, Back - Leg, Right, Back) z(0mm, Elevation - Thick) mat(Support) show(3d, elev)
+extrude Leg4 rect(Left, Back - Leg, Left + Leg, Back) z(0mm, Elevation - Thick) mat(Support) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol line(Left, Front, Right, Back) show(medium, fine)
+---
+ddcf 2
+family Handrail Wall-Mounted
+version 1.0.0
+uid ef45a6c7b803105210c19b179364b2e5
+kind generic
+category stairs
+host wall
+ifc IfcRailing HANDRAIL
+param Length length type 2000mm
+param Diameter length type 40mm
+param Elevation length type 900mm
+param Standoff length type 60mm
+param Brackets int type = floor(Length / 900mm) + 2
+param Rail material type "Oak"
+param Bracket material type "Steel Brushed"
+param Description text type "Handrail Wall-Mounted, continuous grip rail on wall brackets, Elevation is the centre line above the floor"
+param Manufacturer text type "Generic"
+param CostUnit text type "m"
+param Classification.DIN276 text type "359"
+param Classification.Uniclass text type "Ss_30"
+ref Wall y = 0
+type "D40 L1000" Length=1000mm
+type "D40 L2000" Length=2000mm
+type "D45 L3000" Length=3000mm, Diameter=45mm
+type "D50 L2000" Diameter=50mm
+type "1.5in L78in" Length=78in, Diameter=1.5in, Elevation=34in, Standoff=2.5in
+sweep Rail circle(0mm, 0mm, Diameter / 2) path(-Length / 2, Standoff, Elevation, Length / 2, Standoff, Elevation) mat(Rail) show(3d, elev)
+extrude Bracket rect(-Length / 2 + 40mm, Wall, -Length / 2 + 60mm, Standoff) z(Elevation - 10mm, Elevation + 10mm) mat(Bracket) show(medium, fine, 3d, elev) array(Brackets, (Length - 100mm) / (Brackets - 1), 0, 0)
+symbol rect(-Length / 2, Wall, Length / 2, Standoff + Diameter / 2)
+---
+ddcf 2
+family Balustrade Post and Rail
+version 1.0.0
+uid be093d9c332b86c614e2284675e9740b
+kind generic
+category generic
+host floor
+ifc IfcRailing BALUSTRADE
+param Length length type 3000mm
+param Height length type 1000mm
+param PostW length type 50mm
+param RailW length type 60mm
+param RailH length type 40mm
+param Spacing length type 1200mm
+param Posts int type = floor(Length / Spacing) + 2
+param Post material type "Steel Brushed"
+param Rail material type "Oak"
+param Description text type "Balustrade Post and Rail, posts with a top rail and a mid rail, Length along plan x"
+param Manufacturer text type "Generic"
+param CostUnit text type "m"
+param Classification.DIN276 text type "359"
+param Classification.Uniclass text type "Ss_30"
+ref Left x = -Length / 2
+ref Right x = Length / 2
+type "3000x1000" Length=3000mm
+type "2000x1000" Length=2000mm
+type "3000x1100" Height=1100mm
+type "4000x1000" Length=4000mm
+type "120x39in" Length=120in, Height=39in, PostW=2in, RailW=2.5in, RailH=1.5in, Spacing=48in
+extrude Post rect(Left, -PostW / 2, Left + PostW, PostW / 2) z(0mm, Height - RailH) mat(Post) show(3d, elev) array(Posts, (Length - PostW) / (Posts - 1), 0, 0)
+extrude Rail rect(Left, -RailW / 2, Right, RailW / 2) z(Height - RailH, Height) mat(Rail) show(3d, elev)
+extrude MidRail rect(Left + PostW, -15mm, Right - PostW, 15mm) z(Height / 2, Height / 2 + 30mm) mat(Post) show(medium, fine, 3d, elev)
+symbol rect(Left, -RailW / 2, Right, RailW / 2)
+---
+ddcf 2
+family Balustrade Vertical Bars
+version 1.0.0
+uid 4ed4ece2d20fa2e75ba998dd1f242ade
+kind generic
+category generic
+host floor
+ifc IfcRailing BALUSTRADE
+param Length length type 3000mm
+param Height length type 1000mm
+param Post length type 50mm
+param Rail length type 40mm
+param Foot length type 100mm
+param Bar length type 12mm
+param Gap length type 100mm
+param Bars int type = ceil((Length - 2 * Post) / (Bar + Gap))
+param GapA length type = (Length - 2 * Post - Bars * Bar) / (Bars + 1)
+param Frame material type "Steel Brushed"
+param Description text type "Balustrade Vertical Bars, posts, rails and vertical infill bars with a clear gap of at most Gap, Length along plan x"
+param Manufacturer text type "Generic"
+param CostUnit text type "m"
+param Classification.DIN276 text type "359"
+param Classification.Uniclass text type "Ss_30"
+ref Left x = -Length / 2
+ref Right x = Length / 2
+type "3000x1000" Length=3000mm
+type "2000x1000" Length=2000mm
+type "1500x1000" Length=1500mm
+type "3000x1100" Height=1100mm
+type "120x39in" Length=120in, Height=39in, Post=2in, Rail=1.5in, Foot=4in, Bar=0.5in, Gap=3.9in
+extrude PostL rect(Left, -Post / 2, Left + Post, Post / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude PostR rect(Right - Post, -Post / 2, Right, Post / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude TopRail rect(Left + Post, -Rail / 2, Right - Post, Rail / 2) z(Height - Rail, Height) mat(Frame) show(3d, elev)
+extrude BottomRail rect(Left + Post, -Rail / 2, Right - Post, Rail / 2) z(Foot, Foot + Rail) mat(Frame) show(3d, elev)
+extrude Infill rect(Left + Post + GapA, -Bar / 2, Left + Post + GapA + Bar, Bar / 2) z(Foot + Rail, Height - Rail) mat(Frame) show(medium, fine, 3d, elev) array(Bars, Bar + GapA, 0, 0)
+symbol rect(Left, -Post / 2, Right, Post / 2)
+---
+ddcf 2
+family Raised Floor Panel
+version 1.0.0
+uid 1f2597fde2c75d0c663d124ba96f4351
+kind generic
+category generic
+host floor
+ifc IfcCovering FLOORING
+param Width length type 600mm
+param Length length type 600mm
+param Height length type 150mm
+param Thick length type 30mm
+param Pedestal length type 50mm
+param Panel material type "Calcium Sulphate Grey"
+param Support material type "Steel Galvanised"
+param Description text type "Raised Floor Panel, access floor panel on a pedestal, Height is the finished floor above the slab"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "353"
+param Classification.Uniclass text type "Pr_30"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Length / 2
+ref Back y = Length / 2
+type "600x600 H100" Height=100mm
+type "600x600 H150" Height=150mm
+type "600x600 H300" Height=300mm
+type "600x600 H500" Height=500mm
+type "24x24in H6in" Width=24in, Length=24in, Height=6in, Thick=1.2in, Pedestal=2in
+extrude Panel rect(Left, Front, Right, Back) z(Height - Thick, Height) mat(Panel) show(3d, elev)
+extrude Stand circle(Left + Pedestal, Front + Pedestal, Pedestal / 2) z(0mm, Height - Thick) mat(Support) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+---
+ddcf 2
+family Skirting Board
+version 1.0.0
+uid eacfdf9e45c35d3d863cb0de71d3d368
+kind generic
+category generic
+host wall
+ifc IfcCovering SKIRTINGBOARD
+param Length length type 1000mm
+param Height length type 80mm
+param Thick length type 15mm
+param Elevation length type 0mm
+param Board material type "Oak"
+param Description text type "Skirting Board, floor edge trim along the wall, cost per metre of Length"
+param Manufacturer text type "Generic"
+param CostUnit text type "m"
+param Classification.DIN276 text type "353"
+param Classification.Uniclass text type "Pr_30"
+ref Wall y = 0
+type "60x15" Height=60mm, Thick=15mm
+type "80x16" Height=80mm, Thick=16mm
+type "100x18" Height=100mm, Thick=18mm
+type "120x20" Height=120mm, Thick=20mm
+type "4x0.5in" Height=4in, Thick=0.5in
+extrude Board rect(-Length / 2, Wall, Length / 2, Wall + Thick) z(Elevation, Elevation + Height) mat(Board) show(3d, elev)
+symbol rect(-Length / 2, Wall, Length / 2, Wall + Thick)
+---
+ddcf 2
+family Wall Cladding Panel
+version 1.0.0
+uid 02456654af8ac5e4f2497bb38631ad77
+kind generic
+category generic
+host wall
+ifc IfcCovering CLADDING
+param Width length type 1200mm
+param Height length type 2400mm
+param Thick length type 12.5mm
+param Elevation length type 0mm
+param Board material type "Plasterboard White"
+param Description text type "Wall Cladding Panel, board or tile panel fixed to a wall face"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "345"
+param Classification.Uniclass text type "Pr_30"
+ref Wall y = 0
+ref Centre x = 0
+type "300x300" Width=300mm, Height=300mm
+type "600x600" Width=600mm, Height=600mm
+type "1200x600" Width=1200mm, Height=600mm
+type "1200x2400" Width=1200mm, Height=2400mm
+type "48x96in" Width=48in, Height=96in, Thick=0.5in
+extrude Board rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Thick) z(Elevation, Elevation + Height) mat(Board) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Thick)
+---
+ddcf 2
+family Bidet
+version 1.0.0
+uid 0aa5b6e8024bf46258733330167fc919
+kind generic
+category plumbing
+host wall
+ifc IfcSanitaryTerminal BIDET
+param Width length type 360mm
+param Depth length type 560mm
+param Height length type 400mm
+param Elevation length type 0mm
+param China material type "Vitreous China"
+param Description text type "Bidet, floor-standing bidet against the wall, nominal depths"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_40"
+ref Wall y = 0
+ref Centre x = 0
+type "Floor 560" Depth=560mm
+type "Floor 600" Depth=600mm
+type "Compact 520" Depth=520mm
+type "Wide 380" Width=380mm
+type "14x22in" Width=14in, Depth=22in, Height=15in
+extrude Back rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth - Width) z(Elevation, Elevation + Height) mat(China) show(3d, elev)
+blend Bowl circle(Centre, Wall + Depth - Width / 2, Width / 4) circle(Centre, Wall + Depth - Width / 2, Width / 2) z(Elevation, Elevation + Height) mat(China) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth - Width / 2)
+symbol circle(Centre, Wall + Depth - Width / 2, Width / 2)
+connector Waste pipe sanitary at(Centre, Wall, Elevation + 100mm) dir(0, -1, 0) size(40mm)
+connector Cold pipe cold_water at(Centre - 50mm, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
+connector Hot pipe hot_water at(Centre + 50mm, Wall, Elevation + Height) dir(0, -1, 0) size(15mm)
+---
+ddcf 2
+family Mixer Tap
+version 1.0.0
+uid 8a450f46cc4aa51cd7f7fe8d045e4cff
+kind generic
+category plumbing
+host face
+ifc IfcValve MIXING
+param Body length type 140mm
+param Reach length type 110mm
+param Base length type 50mm
+param Pipe length type 30mm
+param Chrome material type "Chrome"
+param Description text type "Mixer Tap, single-lever tap on the top face of a basin, sink or bath"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+type "Basin 140" Body=140mm, Reach=110mm
+type "Basin high 250" Body=250mm, Reach=130mm
+type "Sink 300" Body=300mm, Reach=200mm
+type "Bath 120" Body=120mm, Reach=180mm
+type "Basin 5.5in" Body=5.5in, Reach=4.3in, Base=2in, Pipe=1.2in
+extrude Column circle(0mm, 0mm, Base / 2) z(0mm, Body) mat(Chrome) show(3d, elev)
+sweep Spout circle(0mm, 0mm, Pipe / 2) path(0mm, 0mm, Body, 0mm, Reach, Body) mat(Chrome) show(3d, elev)
+symbol circle(0mm, 0mm, Base / 2)
+symbol line(0mm, 0mm, 0mm, Reach) show(medium, fine)
+connector Cold pipe cold_water at(-20mm, 0mm, 0mm) dir(0, 0, -1) size(15mm)
+connector Hot pipe hot_water at(20mm, 0mm, 0mm) dir(0, 0, -1) size(15mm)
+---
+ddcf 2
+family Double Washbasin
+version 1.0.0
+uid 5ed9f7cd5e9e1bfd8a966866e2c8f880
+kind generic
+category plumbing
+host wall
+ifc IfcSanitaryTerminal WASHHANDBASIN
+param Width length type 1200mm
+param Depth length type 500mm
+param Rim length type 850mm
+param Slab length type 30mm
+param Radius length type 220mm
+param Bowl length type 120mm
+param Shell length type 15mm
+param China material type "Vitreous China"
+param Counter material type "Ceramic White"
+param Description text type "Double Washbasin, counter with two vessel basins on the wall, Width is the counter length"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_40"
+ref Wall y = 0
+ref Axis y = Depth / 2
+type "1200" Width=1200mm
+type "1400" Width=1400mm
+type "1600" Width=1600mm
+type "1800" Width=1800mm
+type "48in" Width=48in, Depth=20in, Rim=34in, Slab=1.2in, Radius=8.5in, Bowl=4.5in, Shell=0.6in
+extrude Top rect(-Width / 2, Wall, Width / 2, Wall + Depth) z(Rim - Slab, Rim) mat(Counter) show(3d, elev)
+revolve BowlL poly(0, Rim, Radius, Rim, Radius, Rim + Bowl, Radius - Shell, Rim + Bowl, Radius - Shell, Rim + Shell, 0, Rim + Shell) axis(-Width / 4, Axis) mat(China) show(3d, elev)
+revolve BowlR poly(0, Rim, Radius, Rim, Radius, Rim + Bowl, Radius - Shell, Rim + Bowl, Radius - Shell, Rim + Shell, 0, Rim + Shell) axis(Width / 4, Axis) mat(China) show(3d, elev)
+symbol rect(-Width / 2, Wall, Width / 2, Wall + Depth)
+symbol circle(-Width / 4, Axis, Radius)
+symbol circle(Width / 4, Axis, Radius)
+connector Waste left pipe sanitary at(-Width / 4, Axis, Rim - Slab) dir(0, 0, -1) size(40mm)
+connector Waste right pipe sanitary at(Width / 4, Axis, Rim - Slab) dir(0, 0, -1) size(40mm)
+connector Cold pipe cold_water at(-50mm, Wall, Rim - Slab - 100mm) dir(0, -1, 0) size(15mm)
+connector Hot pipe hot_water at(50mm, Wall, Rim - Slab - 100mm) dir(0, -1, 0) size(15mm)
+---
+ddcf 2
+family Kitchen Sink Double Bowl
+version 1.0.0
+uid 6fc6577c5635b8bc2182070951118f39
+kind generic
+category plumbing
+host floor
+ifc IfcSanitaryTerminal SINK
+param Width length type 1000mm
+param Depth length type 500mm
+param BowlD length type 180mm
+param Rim length type 30mm
+param Shell length type 2mm
+param Top length instance 900mm
+param BowlW length type = (Width - 3 * Rim) / 2
+param Steel material type "Stainless Steel"
+param Description text type "Kitchen Sink Double Bowl, two-bowl kitchen sink in a worktop, Top is the rim above the floor"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_40"
+ref Left x = -Width / 2
+ref Right x = Width / 2
+ref Front y = -Depth / 2
+ref Back y = Depth / 2
+type "860x500" Width=860mm
+type "1000x500" Width=1000mm
+type "1200x500" Width=1200mm
+type "1500x600" Width=1500mm, Depth=600mm, BowlD=200mm
+type "40x20in" Width=40in, Depth=20in, BowlD=7.5in, Rim=1.2in, Shell=0.08in
+extrude RimF rect(Left, Front, Right, Front + Rim) z(Top - Shell, Top) mat(Steel) show(3d, elev)
+extrude RimB rect(Left, Back - Rim, Right, Back) z(Top - Shell, Top) mat(Steel) show(3d, elev)
+extrude RimL rect(Left, Front + Rim, Left + Rim, Back - Rim) z(Top - Shell, Top) mat(Steel) show(3d, elev)
+extrude RimR rect(Right - Rim, Front + Rim, Right, Back - Rim) z(Top - Shell, Top) mat(Steel) show(3d, elev)
+extrude Floor rect(Left + Rim, Front + Rim, Right - Rim, Back - Rim) z(Top - BowlD, Top - BowlD + Shell) mat(Steel) show(3d, elev)
+extrude WallF rect(Left + Rim, Front + Rim, Right - Rim, Front + Rim + Shell) z(Top - BowlD + Shell, Top - Shell) mat(Steel) show(medium, fine, 3d, elev)
+extrude WallB rect(Left + Rim, Back - Rim - Shell, Right - Rim, Back - Rim) z(Top - BowlD + Shell, Top - Shell) mat(Steel) show(medium, fine, 3d, elev)
+extrude WallL rect(Left + Rim, Front + Rim + Shell, Left + Rim + Shell, Back - Rim - Shell) z(Top - BowlD + Shell, Top - Shell) mat(Steel) show(medium, fine, 3d, elev)
+extrude WallR rect(Right - Rim - Shell, Front + Rim + Shell, Right - Rim, Back - Rim - Shell) z(Top - BowlD + Shell, Top - Shell) mat(Steel) show(medium, fine, 3d, elev)
+extrude Divider rect(-Rim / 2, Front + Rim + Shell, Rim / 2, Back - Rim - Shell) z(Top - BowlD + Shell, Top - Shell) mat(Steel) show(3d, elev)
+symbol rect(Left, Front, Right, Back)
+symbol rect(Left + Rim, Front + Rim, -Rim / 2, Back - Rim) show(medium, fine)
+symbol rect(Rim / 2, Front + Rim, Right - Rim, Back - Rim) show(medium, fine)
+connector Waste left pipe sanitary at(Left + Rim + BowlW / 2, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
+connector Waste right pipe sanitary at(Right - Rim - BowlW / 2, 0, Top - BowlD) dir(0, 0, -1) size(40mm)
+connector Cold pipe cold_water at(-50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
+connector Hot pipe hot_water at(50mm, Back, Top - BowlD - 100mm) dir(0, 1, 0) size(15mm)
+---
+ddcf 2
+family Shower Head Rain
+version 1.0.0
+uid aef602bde763f45602fce34caab29a53
+kind generic
+category plumbing
+host ceiling
+ifc IfcSanitaryTerminal SHOWER
+param Diameter length type 250mm
+param Plate length type 20mm
+param Drop length instance 100mm
+param Arm length type 30mm
+param Chrome material type "Chrome"
+param Description text type "Shower Head Rain, overhead rain shower head hung from the ceiling, Diameter of the disc"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_40"
+type "Round 200" Diameter=200mm
+type "Round 250" Diameter=250mm
+type "Round 300" Diameter=300mm
+type "Round 400" Diameter=400mm
+type "10in" Diameter=10in, Plate=0.8in, Arm=1.2in
+revolve Stem rect(0mm, -Drop, Arm / 2, 0mm) mat(Chrome) show(3d, elev)
+revolve Head rect(0mm, -Drop - Plate, Diameter / 2, -Drop) mat(Chrome) show(3d, elev)
+symbol circle(0mm, 0mm, Diameter / 2)
+symbol line(-Diameter / 2, 0mm, Diameter / 2, 0mm) show(medium, fine)
+symbol line(0mm, -Diameter / 2, 0mm, Diameter / 2) show(medium, fine)
+connector Cold pipe cold_water at(-10mm, 0mm, 0mm) dir(0, 0, 1) size(15mm)
+connector Hot pipe hot_water at(10mm, 0mm, 0mm) dir(0, 0, 1) size(15mm)
+---
+ddcf 2
+family Drinking Fountain
+version 1.0.0
+uid c5e72b2a7083b87edf59246e1255d395
+kind generic
+category plumbing
+host wall
+ifc IfcSanitaryTerminal SANITARYFOUNTAIN
+param Width length type 400mm
+param Depth length type 400mm
+param Height length type 150mm
+param Elevation length type 800mm
+param Spout length type 80mm
+param Steel material type "Stainless Steel"
+param Description text type "Drinking Fountain, wall-mounted drinking basin with a bubbler"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_40"
+ref Wall y = 0
+ref Centre x = 0
+type "400x400" Width=400mm, Depth=400mm
+type "450x400 accessible" Width=450mm, Elevation=750mm
+type "300x300 compact" Width=300mm, Depth=300mm
+type "500x450" Width=500mm, Depth=450mm
+type "16x16in" Width=16in, Depth=16in, Height=6in, Elevation=32in, Spout=3in
+extrude Basin rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth) z(Elevation, Elevation + Height) mat(Steel) show(3d, elev)
+extrude Nozzle circle(Centre, Wall + 60mm, 15mm) z(Elevation + Height, Elevation + Height + Spout) mat(Steel) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
+symbol circle(Centre, Wall + 60mm, 15mm) show(medium, fine)
+connector Waste pipe sanitary at(Centre, Wall, Elevation + 30mm) dir(0, -1, 0) size(32mm)
+connector Cold pipe cold_water at(Centre, Wall, Elevation + Height - 30mm) dir(0, -1, 0) size(15mm)
+---
+ddcf 2
+family Concealed Cistern Frame
+version 1.0.0
+uid 3c0f4e3f6a8d939fc77bad705996b588
+kind generic
+category plumbing
+host wall
+ifc IfcSanitaryTerminal CISTERN
+param Width length type 500mm
+param Depth length type 120mm
+param Height length type 1120mm
+param Elevation length type 0mm
+param Frame material type "Steel Galvanised"
+param Description text type "Concealed Cistern Frame, in-wall frame with a concealed cistern for a wall-hung WC"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_40"
+ref Wall y = 0
+ref Centre x = 0
+type "H1120" Height=1120mm
+type "H980" Height=980mm
+type "H820" Height=820mm
+type "Wide 600 H1120" Width=600mm
+type "20x44in" Width=20in, Depth=5in, Height=44in
+extrude Frame rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth) z(Elevation, Elevation + Height) mat(Frame) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
+connector Waste pipe sanitary at(Centre, Wall, Elevation + 300mm) dir(0, 1, 0) size(90mm)
+connector Cold pipe cold_water at(Centre + Width / 2 - 50mm, Wall, Elevation + Height - 100mm) dir(0, -1, 0) size(15mm)
+---
 ddcf 3
 family Towel Rail
 version 1.0.0
