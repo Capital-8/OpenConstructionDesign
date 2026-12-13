@@ -1011,3 +1011,61 @@ fn bad_ref_id_names_the_input_and_the_forms() {
     let e = crate::ai::elem_tools::bad_id("x7");
     assert!(e.contains("x7") && e.contains("wall:12") && e.contains("n1"), "{e}");
 }
+
+fn typed_pair(wall: i64) -> PlanState {
+    let open = |along: f64, kind: &str| NewElem::Opening {
+        wall: r("wall", wall),
+        along,
+        width: 0.9,
+        height: 2.1,
+        sill: if kind == "window" { 0.9 } else { 0.0 },
+        kind: kind.into(),
+    };
+    let mut st = create_plan(vec![open(0.5, "window"), open(2.0, "door")]);
+    let spec = ddc_model::DoorWindowTypeSpec {
+        kind: "door".into(),
+        name: "Entrance single".into(),
+        material: Some("wood".into()),
+        prefix: Some("E".into()),
+    };
+    if let PlanOp::Create { lib, .. } = &mut st.items[0].op {
+        *lib = vec![None, Some(spec)];
+    }
+    st
+}
+
+fn door_type_name(ed: &Editor, wall: i64, kind: &str) -> Option<String> {
+    let id: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT id FROM opening WHERE wall=?1 AND kind=?2", rusqlite::params![wall, kind], |r| r.get(0))
+        .unwrap();
+    ed.model.door_window_type(id).unwrap().map(|t| t.name)
+}
+
+#[test]
+fn a_library_type_survives_the_v1_round_trip() {
+    let (_, wall) = exec_editor();
+    let st = typed_pair(wall);
+    let env = lowered_env(&st);
+    let lifted = lift(&env).unwrap();
+    let PlanOp::Create { lib, .. } = &lifted[0].item.op else { panic!("{:?}", lifted[0].item.op) };
+    assert_eq!(lib, match &st.items[0].op { PlanOp::Create { lib, .. } => lib, _ => unreachable!() });
+    let (mut ed, wall) = exec_editor();
+    let mut back = PlanState::default();
+    back.items = lifted.into_iter().map(|l| l.item).collect();
+    back.next_item = back.items.len() as u32;
+    replay(&mut back, &mut ed, &Sets::default(), &[], &[]).unwrap();
+    assert_eq!(door_type_name(&ed, wall, "door").as_deref(), Some("Entrance single"));
+    assert_eq!(door_type_name(&ed, wall, "window"), None, "the untyped window stays untyped");
+    crate::editor::ops_run::set_thread_exec(None);
+}
+
+#[test]
+fn the_v1_executor_gives_a_typed_door_its_library_type() {
+    let (mut ed, wall) = exec_editor();
+    ed.run_ops(lowered_env(&typed_pair(wall))).unwrap();
+    assert_eq!(door_type_name(&ed, wall, "door").as_deref(), Some("Entrance single"));
+    assert_eq!(door_type_name(&ed, wall, "window"), None);
+    crate::editor::ops_run::set_thread_exec(None);
+}
