@@ -5,7 +5,7 @@
  "clip.why.no_level": "Les grilles et plans de référence n'ont pas de niveau : ils traversent déjà tous les étages",
  "clip.why.nothing": "Rien n'a été collé",
  "clip.why.opening": "Il n'y a pas de mur, de dalle ni de plafond pour lui à ce niveau : copiez son hôte avec lui",
- "clip.why.rebar": "Les barres vivent dans leur hôte : copiez l'hôte avec elles, ou déplacez les barres avec Autre hôte�",
+ "clip.why.rebar": "Les barres vivent dans leur hôte : copiez l'hôte avec elles, ou déplacez les barres avec Autre hôte…",
  "clip.why.refs": "Une cote a besoin des éléments qu'elle mesure : copiez-les avec elle",
  "clip.why.rooms": "Une zone est une liste de pièces : copiez-la avec ses pièces",
  "clip.why.same_level": "Les éléments sont déjà à ce niveau : choisissez-en un autre",

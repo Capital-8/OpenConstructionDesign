@@ -25,6 +25,6 @@
  "ai_meter.cost": "{cost}",
  "ai_meter.left": "reste du plafond du projet : {left} sur {cap}",
  "ai_meter.over": "une étape peut coûter jusqu'à {step}, le plafond du projet laisse {left}",
- "ai_meter.step": "#{n} {model} : entrée {in} � sortie {out} � cache {cache} � {cost} � {tools}",
- "ai_meter.tokens": "entrée {in} � sortie {out}"
+ "ai_meter.step": "#{n} {model} : entrée {in} · sortie {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.tokens": "entrée {in} · sortie {out}"
 }

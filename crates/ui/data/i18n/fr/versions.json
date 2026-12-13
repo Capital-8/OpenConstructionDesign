@@ -1,5 +1,5 @@
 {
- "cmd.file.versions": "Historique des versions�",
+ "cmd.file.versions": "Historique des versions…",
  "versions.cancel": "Annuler",
  "versions.close": "Fermer",
  "versions.compare_model": "Comparer avec le modèle",
@@ -15,9 +15,9 @@
  "versions.no_elements": "aucun élément",
  "versions.not_found": "Cette version n'est plus conservée",
  "versions.pair": "{newer} comparée à {older}",
- "versions.reading": "Lecture des versions conservées�",
+ "versions.reading": "Lecture des versions conservées…",
  "versions.restore": "Restaurer",
- "versions.restore_ask": "Restaurer�",
+ "versions.restore_ask": "Restaurer…",
  "versions.restore_failed": "La version n'a pas pu être restaurée : {e}",
  "versions.restored": "Version du {time} restaurée ; le fichier précédent est conservé comme version",
  "versions.title": "Historique des versions",

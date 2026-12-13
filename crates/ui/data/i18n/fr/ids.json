@@ -8,7 +8,7 @@
  "ids.failed": "Échec du contrôle IDS : {why}",
  "ids.found_none": "aucun",
  "ids.hide": "Masquer les éléments",
- "ids.load": "Charger l'IDS�",
+ "ids.load": "Charger l'IDS…",
  "ids.load_tip": "Lit un fichier buildingSMART IDS 1.0 (.ids) ; il est conservé avec le projet",
  "ids.loaded": "IDS : {name}",
  "ids.more": "et {n} de plus ; demandez la liste complète à l'assistant IA",
