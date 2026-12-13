@@ -83,7 +83,6 @@ impl EditorApp {
         p.font = l.font.clone();
         p.text_size = l.text_size;
         p.ui_scale = l.ui_scale;
-        p.icon_set = l.icons.clone();
         p.density = l.density.clone();
         self.set_ribbon_look(l.ribbon_look());
         self.sh.theme.set_scale(self.prefs.ui_scale);
@@ -328,6 +327,9 @@ cmds! {
     h_density_normal => "ui.density.normal", |a| a.set_pref(|p| p.density = "normal".into());
     h_density_comfortable => "ui.density.comfortable", |a| a.set_pref(|p| p.density = "comfortable".into());
     h_density_auto => "ui.density.auto", |a| a.set_pref(|p| p.density = "auto".into());
+    h_icons_lines => "ui.icons.lines", |a| icons(a, "lines");
+    h_icons_solid => "ui.icons.solid", |a| icons(a, "solid");
+    h_icons_classic => "ui.icons.classic", |a| icons(a, "classic");
     h_icons_ribbon => "ui.icons.ribbon", |a| icons(a, "ribbon");
     h_icons_studio => "ui.icons.studio", |a| icons(a, "studio");
     h_icons_outline => "ui.icons.outline", |a| icons(a, "outline");
@@ -355,6 +357,9 @@ mod tests {
         let sets: Vec<&str> = ddc_ui::icons::sets().iter().map(|s| s.id).collect();
         for s in &sets {
             assert!(COMMANDS.contains(&format!("ui.icons.{s}").as_str()), "{s}");
+        }
+        for s in ddc_ui::icons::styles() {
+            assert!(COMMANDS.contains(&format!("ui.icons.{}", s.id).as_str()), "{}", s.id);
         }
         for l in looks::presets() {
             assert!(COMMANDS.contains(&format!("ui.look.{}", l.id).as_str()), "{}", l.id);

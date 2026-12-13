@@ -12,7 +12,7 @@
    "font": "inter",
    "text_size": 1.0,
    "ui_scale": 1.0,
-   "icons": "duotone_all",
+   "icons": "lines",
    "ribbon": "full",
    "light": {},
    "dark": {}
@@ -26,7 +26,7 @@
    "font": "plex",
    "text_size": 1.0,
    "ui_scale": 1.0,
-   "icons": "outline",
+   "icons": "lines",
    "ribbon": "toolbar",
    "light": {
     "bg.app": "#E9ECEF", "bg.panel": "#F3F5F7", "bg.sunken": "#E1E5EA",
@@ -48,7 +48,7 @@
    "font": "inter",
    "text_size": 1.0,
    "ui_scale": 1.0,
-   "icons": "duotone",
+   "icons": "lines",
    "ribbon": "full",
    "light": {},
    "dark": {
@@ -66,7 +66,7 @@
    "font": "inter",
    "text_size": 1.0,
    "ui_scale": 1.1,
-   "icons": "outline",
+   "icons": "lines",
    "ribbon": "tabs",
    "light": {
     "bg.app": "#F4F5F7", "bg.panel": "#FAFAFB", "bg.sunken": "#EFF0F3",
@@ -86,7 +86,7 @@
    "font": "plex",
    "text_size": 1.08,
    "ui_scale": 1.1,
-   "icons": "filled",
+   "icons": "lines",
    "ribbon": "full",
    "light": {
     "bg.app": "#FFFFFF", "bg.panel": "#FFFFFF", "bg.sunken": "#F0F0F0", "bg.elevated": "#FFFFFF",
@@ -112,7 +112,7 @@
    "font": "inter",
    "text_size": 1.0,
    "ui_scale": 1.0,
-   "icons": "duotone",
+   "icons": "lines",
    "ribbon": "full",
    "light": {
     "bg.app": "#F1EEF6", "bg.panel": "#FAF8FD", "bg.sunken": "#ECE8F3",
@@ -133,7 +133,7 @@
    "font": "system",
    "text_size": 1.0,
    "ui_scale": 1.0,
-   "icons": "filled",
+   "icons": "lines",
    "ribbon": "full",
    "light": {
     "bg.app": "#F0F0F0", "bg.panel": "#F7F7F7", "bg.sunken": "#E8E8E8",

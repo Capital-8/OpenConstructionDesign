@@ -1,0 +1,7 @@
+# Onboarding icon step with the Classic set chosen.
+size 1600x1000
+lang en
+icon-style classic
+onboard 2
+frames 30
+shot onboard_icons_classic.png

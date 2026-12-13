@@ -205,6 +205,18 @@ pub fn master_for_dir(dir: Direction, px: u32) -> u32 {
     }
 }
 
+/// The master file for `name` at `px`: `master_for_dir`, but a Lines glyph from 28 px up takes its
+/// own 32 master when the set draws one (no 24 master stretched to 32).
+pub fn master_for_name(dir: Direction, px: u32, name: &str) -> u32 {
+    let m = master_for_dir(dir, px);
+    let lines = matches!(dir, Direction::Lines | Direction::LinesActive);
+    if lines && px >= 28 && svg_themed(dir, 32, name, false).is_some() {
+        32
+    } else {
+        m
+    }
+}
+
 fn r_table() -> &'static HashMap<&'static str, &'static str> {
     static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     T.get_or_init(|| crate::fragments::ICONS_R.iter().copied().collect())
@@ -367,7 +379,7 @@ pub fn rasterize_as(
     if dir == Direction::Solid {
         return rasterize_solid(name, px, layer);
     }
-    let svg = svg(dir, master_for_dir(dir, px), name).ok_or_else(|| IconError::Unknown(name.into()))?;
+    let svg = svg(dir, master_for_name(dir, px, name), name).ok_or_else(|| IconError::Unknown(name.into()))?;
     let res = match layer {
         Layer::Colour(dark) => rasterize_colour(svg, px, dark),
         Layer::Gray(dark) => rasterize_colour(svg, px, dark).map(grey),
@@ -613,7 +625,7 @@ impl IconCache {
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         let ctx = ui.ctx().clone();
         let (dir, bare) = self.resolve(name, logical);
-        if dir.is_colour() && svg(dir, master_for_dir(dir, logical), bare).is_some_and(|s| !is_mono(s)) {
+        if dir.is_colour() && svg(dir, master_for_name(dir, logical, bare), bare).is_some_and(|s| !is_mono(s)) {
             // own colours: the caller's ink only fades them; a faint ink is a disabled command
             let dark = crate::theme::of(&ctx).mode == crate::theme::Mode::Dark;
             let off = color.a() < DISABLED_BELOW;

@@ -21,7 +21,7 @@
 //!   ai-mode chat|build|review                     select-room NUMBER
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
-//!   icon-style lines|solid       the icon style of the toolbar (not saved)
+//!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop  a scripted conversation in the AI panel (no network)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
@@ -785,7 +785,7 @@ pub fn run(
             "area-sheet" => area_sheet(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ui-mode" => app.prefs.ui_mode = s.arg.clone(),
             "icon-style" => {
-                let id = ddc_ui::icons::styles().iter().find(|x| x.id == s.arg).ok_or_else(|| err("icon-style lines|solid"))?;
+                let id = ddc_ui::icons::styles().iter().find(|x| x.id == s.arg).ok_or_else(|| err("icon-style lines|solid|classic"))?;
                 app.prefs.icon_set = id.id.into();
             }
             "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),

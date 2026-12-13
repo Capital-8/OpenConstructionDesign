@@ -19,8 +19,8 @@ def main(src: Path, out: Path) -> None:
         for i in json.loads(man.read_text(encoding="utf-8"))["icons"]:
             names.setdefault(i["name"], i.get("app_icon") or i["name"])
     layouts = {
-        "lines": [("outline", (16, 20, 24))],
-        "lines_active": [("active", (16, 20, 24))],
+        "lines": [("outline", (16, 20, 24, 32))],
+        "lines_active": [("active", (16, 20, 24, 32))],
         "solid_light": [("solid/light", (16, 24, 32))],
         "solid_dark": [("solid/dark", (16, 24, 32))],
     }
@@ -29,6 +29,8 @@ def main(src: Path, out: Path) -> None:
     n = 0
     for style, [(sub, masters)] in layouts.items():
         for m in masters:
+            if not any((b / sub / str(m)).is_dir() for b in (src, src / "extra")):
+                continue  # an optional master the set does not draw yet
             dst = out / style / str(m)
             dst.mkdir(parents=True, exist_ok=True)
             for base in (src, src / "extra"):

@@ -545,7 +545,8 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
             .iter()
             .map(|s| c.t(&format!("theme.icons.{}", s.id)))
             .collect();
-        let mut sel = sets.iter().position(|s| s.id == p.icon_set).unwrap_or(0);
+        // a retired set saved by an older version reads as the Classic choice
+        let mut sel = sets.iter().position(|s| s.id == p.icon_set).unwrap_or(sets.len() - 1);
         if drop_down(ui, th, "theme.icons", &c.t(ICONS.0), &mut sel, &names) {
             p.icon_set = sets[sel].id.into();
         }

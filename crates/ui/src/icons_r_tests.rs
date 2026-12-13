@@ -20,7 +20,7 @@ fn svg_count(dir: &std::path::Path) -> usize {
 #[test]
 fn two_styles_are_offered_and_lines_is_the_default() {
     let ids: Vec<&str> = styles().iter().map(|s| s.id).collect();
-    assert_eq!(ids, ["lines", "solid"]);
+    assert_eq!(ids, ["lines", "solid", "classic"]);
     assert_eq!(DEFAULT_STYLE, "lines");
     let lines = set("lines").unwrap().style();
     assert_eq!((lines.base, lines.active), (Direction::Lines, Direction::LinesActive));
@@ -167,10 +167,38 @@ fn glyphs_outside_the_pack_fall_back_and_aliases_resolve() {
     assert_eq!(resolve_with(solid, "wall.fill", 24), (Direction::Solid, "wall"));
     assert_eq!(resolve_with(lines, "import-cad", 24), (Direction::Lines, "cad"));
     // not in the pack: the older two-tone / filled glyph
-    assert!(!r_names().contains(&"wall-bearing"));
-    assert_eq!(resolve_with(lines, "wall-bearing", 24), (Direction::Duotone, "wall-bearing"));
-    assert_eq!(resolve_with(solid, "wall-bearing.fill", 24), (Direction::Filled, "wall-bearing"));
-    assert_eq!(resolve_with(solid, "wall-bearing", 32), (Direction::Duotone, "wall-bearing"));
+    assert!(!r_names().contains(&"3mf-out"));
+    assert_eq!(resolve_with(lines, "3mf-out", 24), (Direction::Duotone, "3mf-out"));
+    assert_eq!(resolve_with(solid, "3mf-out.fill", 24), (Direction::Filled, "3mf-out"));
+    assert_eq!(resolve_with(solid, "3mf-out", 32), (Direction::Duotone, "3mf-out"));
     // control glyphs stay with the older set
     assert_eq!(resolve_with(solid, "chevron-down", 16).0, Direction::Duotone);
+}
+
+/// Crisp at 100 / 125 / 150 %: the texture is rasterised at the exact physical size (the file is
+/// drawn once at that size, never a bitmap scaled later), at 100 % from the master of the same
+/// size, and a Lines glyph from 28 px up uses its own 32 master when the pack has one.
+#[test]
+fn icons_rasterise_at_exact_physical_sizes() {
+    for ppp in [1.0f32, 1.25, 1.5] {
+        for logical in [16u32, 20, 24, 32] {
+            let px = (logical as f32 * ppp).round() as u32;
+            for dir in [Direction::Lines, Direction::LinesActive, Direction::Solid] {
+                let img = rasterize_as(dir, "wall", px, crate::icons::Layer::All).unwrap();
+                assert_eq!(img.size, [px as usize, px as usize], "{dir:?} {logical}@{ppp}");
+                assert!(img.pixels.iter().any(|p| p.a() == 255), "{dir:?} {logical}@{ppp}: solid pixels");
+            }
+        }
+    }
+    for px in [16u32, 20, 24] {
+        assert_eq!(master_for_name(Direction::Lines, px, "wall"), px, "100 %: no scaling");
+    }
+    for px in [16u32, 24, 32] {
+        assert_eq!(master_for_name(Direction::Solid, px, "wall"), px, "100 %: no scaling");
+    }
+    for name in r_names() {
+        let m = master_for_name(Direction::Lines, 32, name);
+        let own32 = svg_themed(Direction::Lines, 32, name, false).is_some();
+        assert_eq!(m, if own32 { 32 } else { 24 }, "{name}");
+    }
 }

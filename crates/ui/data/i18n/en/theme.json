@@ -46,6 +46,7 @@
  "theme.icons.ribbon": "Colour",
  "theme.icons.lines": "Lines",
  "theme.icons.solid": "Solid",
+ "theme.icons.classic": "Classic",
  "theme.ribbon": "Ribbon",
  "theme.ribbon_desc": "Full ribbon, tabs only, or one row of small buttons",
  "theme.ribbon.full": "Full",

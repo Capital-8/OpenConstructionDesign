@@ -277,6 +277,7 @@ impl Prefs {
 
     pub fn parse(s: &str) -> Self {
         let mut level_seen = false;
+        let mut icons_seen = false;
         let mut p = Self::default();
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim();
@@ -341,7 +342,10 @@ impl Prefs {
                         }
                     }
                 }
-                "look.icons" if ddc_ui::icons::set(v).is_some() => p.icon_set = v.into(),
+                "look.icons" if ddc_ui::icons::set(v).is_some() => {
+                    p.icon_set = migrate_icon_set(v).into();
+                    icons_seen = true;
+                }
                 "focus" => p.focus = crate::shell::onboard::clean_focus(v),
                 "onboarded" => p.onboarded = v == "1",
                 "ui.mode" if crate::shell::ui_mode::UiMode::parse(v).is_some() => p.ui_mode = v.into(),
@@ -400,6 +404,10 @@ impl Prefs {
         p.frac_denominator = units::clamp_frac(p.frac_denominator);
         p.autosave_min = p.autosave_min.clamp(1, 60);
         // prefs written before levels existed keep what the user chose then
+        // an existing user's file without the key keeps the classic set until they choose
+        if !icons_seen && p.onboarded {
+            p.icon_set = "classic".into();
+        }
         if !level_seen {
             p.gfx_level = ddc_render::PerfLevel::from_legacy(&p.effects).key().into();
         }
@@ -623,7 +631,7 @@ fn prefs_round_trip_and_clamp() {
         accent: "#0F766E".into(),
         font: "plex".into(),
         text_size: 1.15,
-        icon_set: "duotone_all".into(),
+        icon_set: "classic".into(),
         ui_mode: "rail".into(),
         mode_layouts: {
             use crate::shell::mode_layout::{Layout, Store, WorkMode};
@@ -802,13 +810,21 @@ fn legacy_open_after_key_still_loads() {
     assert!(!Prefs::parse(&new.text()).xlsx_open_after);
 }
 
+/// The old two-tone default is the Classic choice; the other retired ids still resolve as saved.
+fn migrate_icon_set(id: &str) -> &str {
+    match id {
+        "duotone_all" | "duotone" | "studio" => "classic",
+        _ => id,
+    }
+}
+
 #[cfg(test)]
 #[test]
 fn icon_style_pref_defaults_to_lines_and_persists() {
     assert_eq!(Prefs::default().icon_set, "lines");
     assert_eq!(Prefs::parse("lang=en
 ").icon_set, "lines");
-    for id in ["lines", "solid"] {
+    for id in ["lines", "solid", "classic"] {
         let p = Prefs {
             icon_set: id.into(),
             ..Prefs::default()
@@ -819,7 +835,15 @@ fn icon_style_pref_defaults_to_lines_and_persists() {
     assert_eq!(Prefs::parse("look.icons=nope
 ").icon_set, "lines");
     assert_eq!(Prefs::parse("look.icons=duotone_all
-").icon_set, "duotone_all");
+").icon_set, "classic");
+    // a file of an existing user without the key keeps the classic set; a fresh one starts on Lines
+    assert_eq!(Prefs::parse("onboarded=1
+").icon_set, "classic");
+    assert_eq!(Prefs::parse("onboarded=0
+").icon_set, "lines");
+    assert_eq!(Prefs::parse("onboarded=1
+look.icons=solid
+").icon_set, "solid");
 }
 
 #[cfg(test)]

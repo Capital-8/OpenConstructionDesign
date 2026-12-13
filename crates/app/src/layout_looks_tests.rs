@@ -629,7 +629,7 @@ fn settings_persist_across_restart() {
         "ui.accent.violet",
         "ui.font.system",
         "ui.text.larger",
-        "ui.icons.duotone_all",
+        "ui.icons.solid",
         "ui.density.comfortable",
         "ui.ribbon.tabs",
         "ui.theme.dark",
@@ -652,7 +652,7 @@ fn settings_persist_across_restart() {
     assert_eq!(back.accent, looks::hex(looks::accents()[2]));
     assert_eq!(back.font, "system");
     assert_eq!(back.text_size, crate::shell::looks_ui::TEXT_SIZES[2]);
-    assert_eq!(back.icon_set, "duotone_all");
+    assert_eq!(back.icon_set, "solid");
     assert_eq!(back.density, "comfortable");
     assert_eq!(back.theme, "dark");
     assert_eq!(crate::shell::looks_ui::ribbon_now(&back), looks::RibbonLook::Tabs);
@@ -660,6 +660,22 @@ fn settings_persist_across_restart() {
     assert_eq!(back.mode_layouts.saved.len(), 1);
     assert_eq!(Prefs { path: None, ..back }, Prefs { path: None, ..before });
     let _ = std::fs::remove_file(&path);
+}
+
+/// A look preset never changes the user's icon style; every preset names the Lines set.
+#[test]
+fn look_presets_keep_the_icon_style() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    for l in looks::presets() {
+        assert_eq!(l.icons, "lines", "{}", l.id);
+    }
+    for id in ["solid", "classic", "lines"] {
+        sh.app.prefs.icon_set = id.into();
+        for l in looks::presets() {
+            sh.app.use_look(&l.id);
+            assert_eq!(sh.app.prefs.icon_set, id, "{} over {id}", l.id);
+        }
+    }
 }
 
 /// Leaving a mode keeps its panels; coming back restores them; each mode has its own.
