@@ -294,7 +294,7 @@ pub fn recipes(def: &str) -> Vec<Recipe> {
         if line.trim().is_empty() {
             continue;
         }
-        let indented = line.starts_with(' ') || line.starts_with('	');
+        let indented = line.starts_with(' ') || line.starts_with('\t');
         let t = line.trim();
         if !indented {
             out.extend(cur.take());
