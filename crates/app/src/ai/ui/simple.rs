@@ -351,6 +351,39 @@ mod tests {
     }
 
     #[test]
+    fn every_named_provider_preset_has_its_address_and_needs_a_key() {
+        let want = [
+            ("OpenAI", "https://api.openai.com/v1", "platform.openai.com"),
+            ("Anthropic (Claude)", "https://api.anthropic.com/v1", "console.anthropic.com"),
+            ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "aistudio.google.com"),
+            ("Mistral", "https://api.mistral.ai/v1", "console.mistral.ai"),
+            ("DeepSeek", "https://api.deepseek.com/v1", "platform.deepseek.com"),
+            ("Groq", "https://api.groq.com/openai/v1", "console.groq.com"),
+            ("OpenRouter", "https://openrouter.ai/api/v1", "openrouter.ai"),
+        ];
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let menu = connect::Preset::menu();
+        for (name, url, domain) in want {
+            let preset = menu
+                .iter()
+                .copied()
+                .find(|p| p.title(&cat) == name)
+                .unwrap_or_else(|| panic!("{name} is in the add menu"));
+            let p = connect::preset_profile(preset, "a".into(), name.into());
+            assert_eq!(p.base_url, url, "{name}");
+            assert!(!p.model.is_empty(), "{name} has a default model");
+            assert_eq!(connect::missing(&p, true), Vec::<&str>::new(), "{name}");
+            assert_eq!(connect::missing(&p, false), vec!["ai.settings.need_key"], "{name}");
+            let page = vendor_of(&p).unwrap_or_else(|| panic!("{name} is a known provider")).key_page;
+            let host = page.strip_prefix("https://").unwrap_or_else(|| panic!("{name}: key page is https")).split('/').next().unwrap();
+            assert!(host == domain || host.ends_with(&format!(".{domain}")), "{name}: {host}");
+        }
+        for g in connect::Preset::ALL {
+            assert!(menu.contains(&g), "generic {g:?} stays");
+        }
+    }
+
+    #[test]
     fn anthropic_sends_its_version_header_and_no_key_in_headers() {
         let mut p = blank();
         VENDORS[0].apply(&mut p);

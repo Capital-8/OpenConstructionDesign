@@ -373,7 +373,7 @@ impl Settings {
         self.commit_form();
         let ids: Vec<String> = self.draft.iter().map(|p| p.id.clone()).collect();
         // named after what it is, numbered only when that name is taken
-        let base = cat.t(preset.key());
+        let base = preset.title(cat);
         let taken = |n: &str| self.draft.iter().any(|p| p.name == n);
         let mut name = base.clone();
         let mut n = 1;
@@ -950,6 +950,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
         return;
     };
     let open_advanced = s.advanced_open.contains(&p.id);
+    let key_page = simple::vendor_of(p).map(|v| v.key_page);
     let held = s.held.iter().any(|(id, _)| *id == p.id);
     let mut forget_key = false;
     let mut move_key = false;
@@ -1005,6 +1006,9 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                         keys::secret_edit(ui, &mut s.key, key_field_id(), &hint);
                         ui.horizontal(|ui| {
                             keys::secret_actions(ui, th, cat, key_field_id(), &s.key);
+                            if let Some(url) = key_page {
+                                ui.hyperlink_to(cat.t("ai.simple.get_key"), url).on_hover_text(url);
+                            }
                             if stored
                                 && Button::quiet(&cat.t("ai.settings.key_remove"))
                                     .small()
@@ -1253,19 +1257,20 @@ const STATUS_SLOT_H: f32 = 64.0;
 fn preset_list(ui: &mut Ui, cx: &Cx<'_>) -> Option<connect::Preset> {
     let (th, cat) = (cx.th, cx.cat);
     let mut picked = None;
-    for preset in connect::Preset::ALL {
+    for preset in connect::Preset::menu() {
         let key = preset.key();
+        let title = preset.title(cat);
         // a card to choose, not a field to type in
         let card = ddc_ui::widgets::card(ui, th, |ui| {
             ui.set_width(ui.available_width());
             ui.label(
-                egui::RichText::new(cat.t(key))
+                egui::RichText::new(&title)
                     .font(th.font(FontRole::Label))
                     .color(th.c("text.primary")),
             );
             kit::caption(ui, th, &cat.t(&format!("{key}_sub")));
         });
-        let hit = ui.interact(card.response.rect, egui::Id::new(("ddc.ai.preset_card", key)), egui::Sense::click());
+        let hit = ui.interact(card.response.rect, egui::Id::new(("ddc.ai.preset_card", &title)), egui::Sense::click());
         if hit.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }

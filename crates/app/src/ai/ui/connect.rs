@@ -261,6 +261,9 @@ pub enum Preset {
     Gateway,
     /// Every field by hand, the advanced section open.
     Custom,
+    /// A named provider from `simple::VENDORS` (by index): address, protocol and a default model
+    /// filled in; only the key is left to paste.
+    Vendor(usize),
 }
 
 impl Preset {
@@ -273,7 +276,25 @@ impl Preset {
             Preset::Hosted => "ai.settings.preset.cloud",
             Preset::Gateway => "ai.settings.preset.gateway",
             Preset::Custom => "ai.settings.preset.custom",
+            Preset::Vendor(_) => "ai.settings.preset.vendor",
         }
+    }
+
+    /// The card title: a provider's own name, or the translated name of a generic preset.
+    pub fn title(self, cat: &ddc_ui::Catalog) -> String {
+        match self {
+            Preset::Vendor(i) => super::simple::VENDORS[i].name.to_string(),
+            p => cat.t(p.key()),
+        }
+    }
+
+    /// The cards of the add menu in order: this computer, the gateway, the named providers,
+    /// a hosted service of any kind, custom.
+    pub fn menu() -> Vec<Preset> {
+        let mut v = vec![Preset::Local, Preset::Gateway];
+        v.extend((0..super::simple::VENDORS.len()).map(Preset::Vendor));
+        v.extend([Preset::Hosted, Preset::Custom]);
+        v
     }
 }
 
@@ -296,6 +317,7 @@ pub fn preset_profile(preset: Preset, id: String, name: String) -> Profile {
             p.tool_calling = ToolCalling::Native;
         }
         Preset::Custom => {}
+        Preset::Vendor(i) => super::simple::VENDORS[i].apply(&mut p),
     }
     p
 }
@@ -905,6 +927,7 @@ mod tests {
                 keys.push(p.key().to_string());
                 keys.push(format!("{}_sub", p.key()));
             }
+            keys.push(format!("{}_sub", Preset::Vendor(0).key()));
             for k in [
                 "ai.settings.base_url_hint",
                 "ai.settings.need_address",

@@ -18,6 +18,7 @@
  "ai.fix.edit": "Correct the values",
  "ai.settings.preset.gateway": "Model gateway",
  "ai.settings.preset.gateway_sub": "One key for many models over the common chat interface. The address is filled in; list the models and pick one, its prices come with it.",
+ "ai.settings.preset.vendor_sub": "The address is filled in. Paste your key; the model list comes from the provider.",
  "ai.unit.count": "pcs",
  "ai.unit.m": "m",
  "ai.unit.m2": "m²",
