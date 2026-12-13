@@ -261,7 +261,8 @@ fn types_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Op
 fn works_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
     let rs = complib::recipes(&e.def);
     if rs.is_empty() {
-        kit::empty_note(ui, cat.t("complib.card.no_recipes"), Some(&cat.t("complib.card.no_recipes_hint")));
+        let hint = cat.t("complib.card.no_recipes_hint");
+        kit::empty_note(ui, cat.t("complib.card.no_recipes"), Some(hint.as_str()));
         return;
     }
     for r in &rs {
