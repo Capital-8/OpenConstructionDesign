@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
-# Unsigned, not notarized .dmg: make_dmg.sh <version> <dir with ddc-app and ddc> <out.dmg>
+# Ad-hoc signed, not notarized .dmg: make_dmg.sh <version> <dir with ddc-app and ddc> <out.dmg>
 set -e
 ver=$1; bin=$2; out=$3
 st=$(mktemp -d)
@@ -27,10 +27,17 @@ cat > "$app/Contents/Info.plist" <<PL
 </dict></plist>
 PL
 chmod +x "$app/Contents/MacOS/ddc-app" "$app/Contents/Resources/ddc"
+# Ad-hoc sign once the bundle is complete: the linker signs only the executable, so adding
+# Info.plist left the bundle signature invalid and Gatekeeper reported the app as damaged.
+codesign --force --sign - --timestamp=none "$app/Contents/Resources/ddc"
+codesign --force --deep --sign - --timestamp=none "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+spctl -a -vv -t exec "$app" || true
 ln -s /Applications "$st/Applications"
 cat > "$st/HOW-TO-OPEN.txt" <<TX
-This app is not signed or notarized. On first start: right-click OpenConstructionDesign.app,
-choose Open, then Open again. If macOS still refuses: xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app
+This app is ad-hoc signed, not notarized. Copy OpenConstructionDesign.app to Applications, then
+right-click it and choose Open. If macOS still blocks it: System Settings > Privacy & Security >
+Open Anyway, or in Terminal: xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app
 TX
 rm -f "$out"
 hdiutil create -volname OpenConstructionDesign -srcfolder "$st" -ov -format UDZO "$out"
