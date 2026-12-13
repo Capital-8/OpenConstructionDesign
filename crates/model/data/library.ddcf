@@ -2387,10 +2387,10 @@ type "1200x600" Width=1200mm, Length=600mm
 type "1200x300" Width=1200mm, Length=300mm
 type "24x24in" Width=24in, Length=24in, Thick=0.6in, Bar=0.9in, BarH=1.5in
 extrude Tile rect(Left + Bar, Front + Bar, Right - Bar, Back - Bar) z(-Thick, 0mm) mat(Tile) show(3d, elev)
-extrude GridF rect(Left, Front, Right, Front + Bar) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
-extrude GridB rect(Left, Back - Bar, Right, Back) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
-extrude GridL rect(Left, Front + Bar, Left + Bar, Back - Bar) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
-extrude GridR rect(Right - Bar, Front + Bar, Right, Back - Bar) z(-BarH, 0mm) mat(Grid) show(fine, 3d, elev)
+extrude GridF rect(Left, Front, Right, Front + Bar) z(-BarH, 0mm) mat(Grid) show(3d, elev)
+extrude GridB rect(Left, Back - Bar, Right, Back) z(-BarH, 0mm) mat(Grid) show(3d, elev)
+extrude GridL rect(Left, Front + Bar, Left + Bar, Back - Bar) z(-BarH, 0mm) mat(Grid) show(3d, elev)
+extrude GridR rect(Right - Bar, Front + Bar, Right, Back - Bar) z(-BarH, 0mm) mat(Grid) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 symbol rect(Left + Bar, Front + Bar, Right - Bar, Back - Bar) show(medium, fine)
 ---
@@ -2425,10 +2425,10 @@ type "2400x1200" Width=2400mm, Length=1200mm
 type "1200x600" Width=1200mm, Length=600mm, Inset=100mm
 type "48x48in" Width=48in, Length=48in, Thick=1.5in, Rod=0.3in, Inset=6in
 extrude Panel rect(Left, Front, Right, Back) z(-Drop - Thick, -Drop) mat(Panel) show(3d, elev)
-extrude Rod1 circle(Left + Inset, Front + Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
-extrude Rod2 circle(Right - Inset, Front + Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
-extrude Rod3 circle(Right - Inset, Back - Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
-extrude Rod4 circle(Left + Inset, Back - Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(fine, 3d, elev)
+extrude Rod1 circle(Left + Inset, Front + Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(3d, elev)
+extrude Rod2 circle(Right - Inset, Front + Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(3d, elev)
+extrude Rod3 circle(Right - Inset, Back - Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(3d, elev)
+extrude Rod4 circle(Left + Inset, Back - Inset, Rod / 2) z(-Drop, 0mm) mat(Hanger) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
@@ -2445,7 +2445,9 @@ param Length length type 1200mm
 param Height length type 300mm
 param Thick length type 40mm
 param Drop length instance 0mm
+param Skin length type 6mm
 param Core material type "Mineral Wool White"
+param Facing material type "Aluminium White"
 param Description text type "Acoustic Baffle, vertical baffle hung from the soffit, Length runs along the plan x axis"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
@@ -2460,7 +2462,9 @@ type "1800x300" Length=1800mm, Height=300mm
 type "2400x450" Length=2400mm, Height=450mm
 type "1200x600" Length=1200mm, Height=600mm
 type "48x12in" Length=48in, Height=12in, Thick=1.5in
-extrude Blade rect(Left, Front, Right, Back) z(-Drop - Height, -Drop) mat(Core) show(3d, elev)
+extrude SkinF rect(Left, Front, Right, Front + Skin) z(-Drop - Height, -Drop) mat(Facing) show(3d, elev)
+extrude SkinB rect(Left, Back - Skin, Right, Back) z(-Drop - Height, -Drop) mat(Facing) show(3d, elev)
+extrude Blade rect(Left, Front + Skin, Right, Back - Skin) z(-Drop - Height, -Drop) mat(Core) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
 ddcf 2
@@ -2810,7 +2814,7 @@ param Width length type 600mm
 param Length length type 600mm
 param Height length type 150mm
 param Thick length type 30mm
-param Pedestal length type 50mm
+param Pedestal length type 80mm
 param Panel material type "Calcium Sulphate Grey"
 param Support material type "Steel Galvanised"
 param Description text type "Raised Floor Panel, access floor panel on a pedestal, Height is the finished floor above the slab"
@@ -2826,9 +2830,9 @@ type "600x600 H100" Height=100mm
 type "600x600 H150" Height=150mm
 type "600x600 H300" Height=300mm
 type "600x600 H500" Height=500mm
-type "24x24in H6in" Width=24in, Length=24in, Height=6in, Thick=1.2in, Pedestal=2in
+type "24x24in H6in" Width=24in, Length=24in, Height=6in, Thick=1.2in, Pedestal=3in
 extrude Panel rect(Left, Front, Right, Back) z(Height - Thick, Height) mat(Panel) show(3d, elev)
-extrude Stand circle(Left + Pedestal, Front + Pedestal, Pedestal / 2) z(0mm, Height - Thick) mat(Support) show(medium, fine, 3d, elev)
+extrude Stand circle(Left + Pedestal, Front + Pedestal, Pedestal / 2) z(0mm, Height - Thick) mat(Support) show(3d, elev)
 symbol rect(Left, Front, Right, Back)
 ---
 ddcf 2
@@ -2843,6 +2847,7 @@ param Length length type 1000mm
 param Height length type 80mm
 param Thick length type 15mm
 param Elevation length type 0mm
+param Cap length type 15mm
 param Board material type "Oak"
 param Description text type "Skirting Board, floor edge trim along the wall, cost per metre of Length"
 param Manufacturer text type "Generic"
@@ -2855,7 +2860,8 @@ type "80x16" Height=80mm, Thick=16mm
 type "100x18" Height=100mm, Thick=18mm
 type "120x20" Height=120mm, Thick=20mm
 type "4x0.5in" Height=4in, Thick=0.5in
-extrude Board rect(-Length / 2, Wall, Length / 2, Wall + Thick) z(Elevation, Elevation + Height) mat(Board) show(3d, elev)
+extrude Board rect(-Length / 2, Wall, Length / 2, Wall + Thick) z(Elevation, Elevation + Height - Cap) mat(Board) show(3d, elev)
+extrude Top rect(-Length / 2, Wall, Length / 2, Wall + Thick / 2) z(Elevation + Height - Cap, Elevation + Height) mat(Board) show(3d, elev)
 symbol rect(-Length / 2, Wall, Length / 2, Wall + Thick)
 ---
 ddcf 2
@@ -2870,8 +2876,11 @@ param Width length type 1200mm
 param Height length type 2400mm
 param Thick length type 12.5mm
 param Elevation length type 0mm
+param Batten length type 20mm
+param BattenW length type 30mm
 param Board material type "Plasterboard White"
-param Description text type "Wall Cladding Panel, board or tile panel fixed to a wall face"
+param Lath material type "Timber Softwood"
+param Description text type "Wall Cladding Panel, board or tile panel on two battens fixed to a wall face"
 param Manufacturer text type "Generic"
 param CostUnit text type "pcs"
 param Classification.DIN276 text type "345"
@@ -2883,8 +2892,10 @@ type "600x600" Width=600mm, Height=600mm
 type "1200x600" Width=1200mm, Height=600mm
 type "1200x2400" Width=1200mm, Height=2400mm
 type "48x96in" Width=48in, Height=96in, Thick=0.5in
-extrude Board rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Thick) z(Elevation, Elevation + Height) mat(Board) show(3d, elev)
-symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Thick)
+extrude BattenL rect(Centre - Width / 2 + 30mm, Wall, Centre - Width / 2 + 30mm + BattenW, Wall + Batten) z(Elevation, Elevation + Height) mat(Lath) show(3d, elev)
+extrude BattenR rect(Centre + Width / 2 - 30mm - BattenW, Wall, Centre + Width / 2 - 30mm, Wall + Batten) z(Elevation, Elevation + Height) mat(Lath) show(3d, elev)
+extrude Board rect(Centre - Width / 2, Wall + Batten, Centre + Width / 2, Wall + Batten + Thick) z(Elevation, Elevation + Height) mat(Board) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Batten + Thick)
 ---
 ddcf 2
 family Bidet
@@ -3081,7 +3092,7 @@ param Width length type 400mm
 param Depth length type 400mm
 param Height length type 150mm
 param Elevation length type 800mm
-param Spout length type 80mm
+param Spout length type 90mm
 param Steel material type "Stainless Steel"
 param Description text type "Drinking Fountain, wall-mounted drinking basin with a bubbler"
 param Manufacturer text type "Generic"
@@ -3094,9 +3105,9 @@ type "400x400" Width=400mm, Depth=400mm
 type "450x400 accessible" Width=450mm, Elevation=750mm
 type "300x300 compact" Width=300mm, Depth=300mm
 type "500x450" Width=500mm, Depth=450mm
-type "16x16in" Width=16in, Depth=16in, Height=6in, Elevation=32in, Spout=3in
+type "16x16in" Width=16in, Depth=16in, Height=6in, Elevation=32in, Spout=3.5in
 extrude Basin rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth) z(Elevation, Elevation + Height) mat(Steel) show(3d, elev)
-extrude Nozzle circle(Centre, Wall + 60mm, 15mm) z(Elevation + Height, Elevation + Height + Spout) mat(Steel) show(medium, fine, 3d, elev)
+extrude Nozzle circle(Centre, Wall + 60mm, 15mm) z(Elevation + Height, Elevation + Height + Spout) mat(Steel) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 symbol circle(Centre, Wall + 60mm, 15mm) show(medium, fine)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 30mm) dir(0, -1, 0) size(32mm)
@@ -3114,6 +3125,8 @@ param Width length type 500mm
 param Depth length type 120mm
 param Height length type 1120mm
 param Elevation length type 0mm
+param Rail length type 50mm
+param TankH length type 400mm
 param Frame material type "Steel Galvanised"
 param Description text type "Concealed Cistern Frame, in-wall frame with a concealed cistern for a wall-hung WC"
 param Manufacturer text type "Generic"
@@ -3127,7 +3140,9 @@ type "H980" Height=980mm
 type "H820" Height=820mm
 type "Wide 600 H1120" Width=600mm
 type "20x44in" Width=20in, Depth=5in, Height=44in
-extrude Frame rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth) z(Elevation, Elevation + Height) mat(Frame) show(3d, elev)
+extrude PostL rect(Centre - Width / 2, Wall, Centre - Width / 2 + Rail, Wall + Depth) z(Elevation, Elevation + Height) mat(Frame) show(3d, elev)
+extrude PostR rect(Centre + Width / 2 - Rail, Wall, Centre + Width / 2, Wall + Depth) z(Elevation, Elevation + Height) mat(Frame) show(3d, elev)
+extrude Tank rect(Centre - Width / 2 + Rail, Wall, Centre + Width / 2 - Rail, Wall + Depth) z(Elevation + Height - TankH, Elevation + Height) mat(Frame) show(3d, elev)
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 300mm) dir(0, 1, 0) size(90mm)
 connector Cold pipe cold_water at(Centre + Width / 2 - 50mm, Wall, Elevation + Height - 100mm) dir(0, -1, 0) size(15mm)
