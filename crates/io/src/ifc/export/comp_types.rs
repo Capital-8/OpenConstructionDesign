@@ -219,7 +219,7 @@ mod tests {
     /// own IFC type object with the occurrence class named in the family.
     #[test]
     fn library_opening_kitchen_lighting_steel_families_export_types() {
-        use ddc_model::{CompCategory as C, CompSpec, Model};
+        use ddc_model::{CompCategory as C, CompHost, CompSpec, Hosting, LayerSpec, Model, WallSpec};
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
         let fams: Vec<_> = ddc_model::library()
@@ -231,10 +231,26 @@ mod tests {
             })
             .collect();
         assert!(fams.len() >= 36, "{}", fams.len());
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let wall = m
+            .add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (3.0 * fams.len() as f64 + 3.0, 0.0),
+                level: l,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
         for (i, f) in fams.iter().enumerate() {
             let id = m.load_library_family(&f.name).unwrap();
             let ct = m.comp_types(id).unwrap()[0].0;
-            m.add_component(&CompSpec::at(l, ct, 3.0 * i as f64, 0.0))
+            let mut spec = CompSpec::at(l, ct, 3.0 * i as f64 + 1.5, 0.0);
+            if f.hosting == Hosting::Wall {
+                spec.host = CompHost::Wall(wall);
+            }
+            m.add_component(&spec)
                 .unwrap_or_else(|e| panic!("{}: {e}", f.name));
         }
         let t = crate::ifc::export_ifc(&m).unwrap();
