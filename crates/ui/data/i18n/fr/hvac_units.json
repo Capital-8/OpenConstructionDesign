@@ -1,17 +1,17 @@
 {
  "hvac_units.cfm": "cfm",
- "hvac_units.cfmft2": "cfm/ft�",
+ "hvac_units.cfmft2": "cfm/ft²",
  "hvac_units.col_length": "Longueur",
  "hvac_units.col_speed": "Vitesse, {unit}",
  "hvac_units.dba": "dB(A)",
- "hvac_units.degc": "�C",
- "hvac_units.degf": "�F",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
  "hvac_units.fpm": "ft/min",
  "hvac_units.gpm": "gpm",
  "hvac_units.gwp": "PRG",
  "hvac_units.kg": "kg",
  "hvac_units.lb": "lb",
- "hvac_units.m3hm2": "m�/(h�m�)",
+ "hvac_units.m3hm2": "m³/(h·m²)",
  "hvac_units.ms": "m/s",
- "hvac_units.summary": "Total {flow} {unit} � longueur {length} � raccords {fittings} � pièces raccordées {parts}"
+ "hvac_units.summary": "Total {flow} {unit} · longueur {length} · raccords {fittings} · pièces raccordées {parts}"
 }

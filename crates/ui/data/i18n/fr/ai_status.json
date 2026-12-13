@@ -5,8 +5,8 @@
  },
  "ai.status.auth_hint": "Le service n'a pas accepté la clé. Ouvrez les paramètres de clé ou réessayez.",
  "ai.status.background": "Arrière-plan : {name}",
- "ai.status.background_pct": "Arrière-plan : {name} � {pct} %",
- "ai.status.connected": "Connecté � {where}",
+ "ai.status.background_pct": "Arrière-plan : {name} · {pct} %",
+ "ai.status.connected": "Connecté · {where}",
  "ai.status.draft": "Brouillon",
  "ai.status.erp": {
   "one": "# lacune pour l'ERP",
@@ -15,7 +15,7 @@
  "ai.status.key_rejected": "Clé non acceptée",
  "ai.status.key_settings": "Ouvrir les paramètres de clé",
  "ai.status.limit": "Limite : {pct} % de la requête",
- "ai.status.offline": "Aucune connexion � nouvelle tentative dans {secs} s",
+ "ai.status.offline": "Aucune connexion · nouvelle tentative dans {secs} s",
  "ai.status.problems": {
   "one": "# problème",
   "other": "# problèmes"
@@ -40,8 +40,8 @@
  "ai.status.tip.working": "L'IA répond ou exécute une étape. Arrêter met fin au tour ; rien n'est appliqué.",
  "ai.status.title_waiting": "IA en attente de votre action",
  "ai.status.title_working": "IA en cours",
- "ai.status.title_working_step": "IA � étape {k} sur {n}",
- "ai.status.undo_tip": "Annuler : {what} � {keys}",
+ "ai.status.title_working_step": "IA · étape {k} sur {n}",
+ "ai.status.undo_tip": "Annuler : {what} · {keys}",
  "ai.status.undo_what": {
   "one": "# modification",
   "other": "# modifications"
@@ -52,8 +52,8 @@
   "other": "# valeurs IA non vérifiées"
  },
  "ai.status.waiting": "En attente de votre action",
- "ai.status.working": "IA en cours � {secs} s",
- "ai.status.working_step": "IA en cours � étape {k} sur {n} � {secs} s",
+ "ai.status.working": "IA en cours · {secs} s",
+ "ai.status.working_step": "IA en cours · étape {k} sur {n} · {secs} s",
  "plan.hint.describe": "Décrire le projet",
  "plan.hint.describe.tip": "Ouvrez l'IA et décrivez ce qu'il faut construire"
 }

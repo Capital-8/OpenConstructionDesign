@@ -56,7 +56,7 @@
  },
  "erp_panel.link.none": "Non connecté. Ouvrez le projet depuis l'ERP pour vous connecter.",
  "erp_panel.link.off": "Cette version n'a pas de connexion ERP. Elle peut contrôler le modèle sans l'envoyer.",
- "erp_panel.link.open": "Ouvrir le fichier de lien ERP�",
+ "erp_panel.link.open": "Ouvrir le fichier de lien ERP…",
  "erp_panel.link.open_tip": "Ouvrez le fichier .ddclink téléchargé depuis l'ERP",
  "erp_panel.link.web": "Si l'ERP a ouvert cet éditeur, la page ERP conserve la connexion.",
  "erp_panel.mark.ready": "ERP : prêt",

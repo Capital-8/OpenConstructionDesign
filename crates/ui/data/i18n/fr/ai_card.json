@@ -13,7 +13,7 @@
  "ai.card.left": "Déplacer à gauche",
  "ai.card.menu": "Position de la carte",
  "ai.card.new": "Nouvelle conversation",
- "ai.card.pill": "Étape {k} sur {n} � {name}",
+ "ai.card.pill": "Étape {k} sur {n} · {name}",
  "ai.card.pill_wait": "En attente du modèle",
  "ai.card.pin": "Épingler sur le côté",
  "ai.card.previous": "Conversation précédente",
