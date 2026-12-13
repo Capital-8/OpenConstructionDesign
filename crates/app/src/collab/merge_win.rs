@@ -62,11 +62,17 @@ pub struct MergeOffer {
     pub each: HashMap<(String, i64), Pick>,
 }
 
-static OFFER: Mutex<Option<MergeOffer>> = Mutex::new(None);
+/// Pending offers, one per model file: several windows (or sessions) must not overwrite each other's.
+static OFFER: Mutex<Vec<MergeOffer>> = Mutex::new(Vec::new());
 
 /// Opens the merge window on the offered file at the next frame (called off the window's thread).
 pub(crate) fn offer(o: MergeOffer) {
-    *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
+    let mut q = OFFER.lock().unwrap_or_else(|e| e.into_inner());
+    q.retain(|x| x.model != o.model);
+    if q.len() >= 16 {
+        q.remove(0);
+    }
+    q.push(o);
 }
 
 fn preset_picks(plan: &MergePlan, o: Option<&MergeOffer>) -> HashMap<(String, i64), Pick> {
@@ -369,12 +375,15 @@ fn same_file(a: Option<&str>, b: Option<&str>) -> bool {
     a == b || matches!((a, b), (Some(a), Some(b)) if matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y))
 }
 
+/// The oldest pending offer for this model file (None = in-memory); offers for other files stay queued.
+fn take_offer(mine: Option<&str>) -> Option<MergeOffer> {
+    let mut q = OFFER.lock().unwrap_or_else(|e| e.into_inner());
+    let at = q.iter().position(|o| same_file(o.model.as_deref(), mine));
+    at.map(|i| q.remove(i))
+}
+
 pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
-    let mine = a.ed.model.db_path();
-    let mut slot = OFFER.lock().unwrap_or_else(|e| e.into_inner());
-    let for_me = slot.as_ref().is_some_and(|o| o.model.is_none() || mine.is_none() || same_file(o.model.as_deref(), mine.as_deref()));
-    let offered = if for_me { slot.take() } else { None };
-    drop(slot);
+    let offered = take_offer(a.ed.model.db_path().as_deref());
     if let Some(o) = offered {
         w.pending = Some(o.path.clone());
         w.preset = Some(o);
@@ -521,6 +530,16 @@ pub(super) fn picks(w: &MergeWin) -> Vec<(String, i64, Pick)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_offer_for_another_model_does_not_drop_this_ones() {
+        let o = |m: &str| MergeOffer { model: Some(m.into()), path: format!("{m}.src").into(), ..Default::default() };
+        offer(o("q_mine_7f3.ddc"));
+        offer(o("q_other_7f3.ddc"));
+        assert_eq!(take_offer(Some("q_mine_7f3.ddc")).map(|x| x.path), Some("q_mine_7f3.ddc.src".into()));
+        assert_eq!(take_offer(Some("q_mine_7f3.ddc")), None);
+        assert_eq!(take_offer(Some("q_other_7f3.ddc")).map(|x| x.path), Some("q_other_7f3.ddc.src".into()));
+    }
+
     use super::*;
     use crate::collab::job::JobState;
     use ddc_model::Model;
