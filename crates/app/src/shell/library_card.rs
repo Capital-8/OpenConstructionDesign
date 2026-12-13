@@ -262,7 +262,9 @@ fn works_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
     let rs = complib::recipes(&e.def);
     if rs.is_empty() {
         let hint = cat.t("complib.card.no_recipes_hint");
-        widgets::empty_state_compact(ui, th, &cat.t("complib.card.no_recipes"), &hint);
+        let sem = th.sem();
+        widgets::wrapped_label(ui, &cat.t("complib.card.no_recipes"), th.font(Role::BodyStrong), sem.text_primary, 2);
+        widgets::wrapped_label(ui, &hint, th.font(Role::Body), sem.text_secondary, 3);
         return;
     }
     for r in &rs {
