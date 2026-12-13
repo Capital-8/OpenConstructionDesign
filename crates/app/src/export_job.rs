@@ -34,7 +34,24 @@ fn temp_copy() -> PathBuf {
     let ns = web_time::SystemTime::now()
         .duration_since(web_time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    std::env::temp_dir().join(format!("ddc-export-{}-{ns}.ddc", std::process::id()))
+    // the counter keeps two copies made in the same clock tick apart
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    std::env::temp_dir().join(format!("ddc-export-{}-{ns}-{n}.ddc", std::process::id()))
+}
+
+/// Snapshot into `t`; Windows may still hold the file for a moment (virus scan, a handle just closed).
+fn snapshot_retry(m: &ddc_model::Model, t: &std::path::Path) -> Result<(), String> {
+    let mut r = m.snapshot_to(t).map_err(|e| e.to_string());
+    for _ in 0..5 {
+        if r.is_ok() || !cfg!(windows) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        ddc_model::remove_db_files(t);
+        r = m.snapshot_to(t).map_err(|e| e.to_string());
+    }
+    r
 }
 
 /// Where the worker's copy comes from.
@@ -122,9 +139,9 @@ where
         Some(w) => Src::File(w.to_path_buf()),
         None => {
             let t = temp_copy();
-            if let Err(e) = a.ed.model.snapshot_to(&t) {
+            if let Err(e) = snapshot_retry(&a.ed.model, &t) {
                 ddc_model::remove_db_files(&t);
-                return Err(e.to_string());
+                return Err(e);
             }
             Src::Temp(t)
         }
@@ -149,7 +166,7 @@ where
                     let t = temp_copy();
                     gone.push(t.clone());
                     let m = ddc_model::Model::open_copy(&f.to_string_lossy()).map_err(|e| e.to_string())?;
-                    m.snapshot_to(&t).map_err(|e| e.to_string())?;
+                    snapshot_retry(&m, &t)?;
                     drop(m);
                     check(c)?;
                     ddc_model::Model::open_copy(&t.to_string_lossy())
