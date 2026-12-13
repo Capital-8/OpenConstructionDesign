@@ -40,10 +40,10 @@ fn style_pack_is_embedded_whole_and_complete() {
         "every svg under assets/icons_r is embedded"
     );
     assert!(r_names().len() >= 130, "{}", r_names().len());
-    assert_eq!(crate::fragments::ICONS_R.len(), r_names().len() * 12);
+    assert_eq!(crate::fragments::ICONS_R.len(), r_names().len() * 14);
     let mut missing = Vec::new();
     for n in r_names() {
-        for m in MASTERS {
+        for m in [16, 20, 24, 32] {
             for d in [Direction::Lines, Direction::LinesActive] {
                 if svg_themed(d, m, n, false).is_none() {
                     missing.push(format!("{}/{m}/{n}", d.dir()));
@@ -104,7 +104,7 @@ fn every_solid_and_lines_icon_draws_in_both_themes() {
                 }
             }
         }
-        for px in [16, 20, 24] {
+        for px in [16, 20, 24, 32] {
             for d in [Direction::Lines, Direction::LinesActive] {
                 match rasterize_as(d, n, px, Layer::All) {
                     Ok(i) if i.pixels.iter().any(|p| p.a() > 0) => {}
@@ -167,10 +167,10 @@ fn glyphs_outside_the_pack_fall_back_and_aliases_resolve() {
     assert_eq!(resolve_with(solid, "wall.fill", 24), (Direction::Solid, "wall"));
     assert_eq!(resolve_with(lines, "import-cad", 24), (Direction::Lines, "cad"));
     // not in the pack: the older two-tone / filled glyph
-    assert!(!r_names().contains(&"3mf-out"));
-    assert_eq!(resolve_with(lines, "3mf-out", 24), (Direction::Duotone, "3mf-out"));
-    assert_eq!(resolve_with(solid, "3mf-out.fill", 24), (Direction::Filled, "3mf-out"));
-    assert_eq!(resolve_with(solid, "3mf-out", 32), (Direction::Duotone, "3mf-out"));
+    assert!(!r_names().contains(&"chevron-up"));
+    assert_eq!(resolve_with(lines, "chevron-up", 24), (Direction::Duotone, "chevron-up"));
+    assert_eq!(resolve_with(solid, "chevron-up.fill", 24), (Direction::Filled, "chevron-up"));
+    assert_eq!(resolve_with(solid, "chevron-up", 32), (Direction::Duotone, "chevron-up"));
     // control glyphs stay with the older set
     assert_eq!(resolve_with(solid, "chevron-down", 16).0, Direction::Duotone);
 }
@@ -199,6 +199,7 @@ fn icons_rasterise_at_exact_physical_sizes() {
     for name in r_names() {
         let m = master_for_name(Direction::Lines, 32, name);
         let own32 = svg_themed(Direction::Lines, 32, name, false).is_some();
-        assert_eq!(m, if own32 { 32 } else { 24 }, "{name}");
+        assert!(own32, "{name}: the pack draws a native 32 master");
+        assert_eq!(m, 32, "{name}");
     }
 }

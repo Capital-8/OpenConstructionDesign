@@ -18,6 +18,9 @@ def main(src: Path, out: Path) -> None:
     for man in (src / "manifest.json", src / "extra" / "manifest_extra.json"):
         for i in json.loads(man.read_text(encoding="utf-8"))["icons"]:
             names.setdefault(i["name"], i.get("app_icon") or i["name"])
+    aliases = {}
+    for man in (src / "manifest.json", src / "extra" / "manifest_extra.json"):
+        aliases.update(json.loads(man.read_text(encoding="utf-8")).get("aliases", {}))
     layouts = {
         "lines": [("outline", (16, 20, 24, 32))],
         "lines_active": [("active", (16, 20, 24, 32))],
@@ -40,7 +43,9 @@ def main(src: Path, out: Path) -> None:
                         continue
                     shutil.copyfile(f, dst / f"{app}.svg")
                     n += 1
-    print(n, "files")
+    lines_ = "".join(a + "=" + b + chr(10) for a, b in sorted(aliases.items()))
+    (out / "aliases.txt").write_text(lines_, encoding="utf-8")
+    print(n, "files,", len(aliases), "aliases")
 
 
 if __name__ == "__main__":

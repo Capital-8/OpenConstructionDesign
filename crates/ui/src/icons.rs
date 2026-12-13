@@ -222,21 +222,16 @@ fn r_table() -> &'static HashMap<&'static str, &'static str> {
     T.get_or_init(|| crate::fragments::ICONS_R.iter().copied().collect())
 }
 
-/// Command glyphs the toolbar styles draw under another name of the set.
-const ALIASES: &[(&str, &str)] = &[
-    ("import-cad", "cad"),
-    ("import-pdf", "pdf"),
-    ("reimport", "reload"),
-    ("project-info", "info"),
-    ("project-params", "params"),
-    ("match-type", "match"),
-    ("compare-version", "compare"),
-    ("links", "link"),
-    ("paste-levels", "paste"),
-];
-
+/// Command glyphs the toolbar styles draw under another name of the set (manifest "aliases").
 fn alias(name: &str) -> &str {
-    ALIASES.iter().find(|(a, _)| *a == name).map_or(name, |&(_, t)| t)
+    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    let t = T.get_or_init(|| {
+        crate::fragments::ICONS_R_ALIASES
+            .lines()
+            .filter_map(|l| l.trim().split_once('='))
+            .collect()
+    });
+    t.get(name).copied().unwrap_or(name)
 }
 
 /// The file of a toolbar style; `dark` picks the dark file of Solid. None for other directions.

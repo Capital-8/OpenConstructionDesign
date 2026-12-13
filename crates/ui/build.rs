@@ -118,9 +118,12 @@ fn icons_r(root: &str) -> String {
             }
         }
     }
+    // `app name=icon name` lines of the manifest "aliases" (tools/icons/import_r.py)
+    println!("cargo:rerun-if-changed={root}/aliases.txt");
     format!("pub const ICONS_R: &[(&str, &str)] = &[
 {body}];
-")
+pub const ICONS_R_ALIASES: &str = {};
+", include(&format!("{root}/aliases.txt")))
 }
 
 /// `I18N_ALL`:`(locale code, fragments)` for every folder `data/i18n/<code>/`, sorted by code.
