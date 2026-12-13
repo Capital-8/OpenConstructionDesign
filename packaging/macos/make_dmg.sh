@@ -32,7 +32,8 @@ chmod +x "$app/Contents/MacOS/ddc-app" "$app/Contents/Resources/ddc"
 codesign --force --sign - --timestamp=none "$app/Contents/Resources/ddc"
 codesign --force --deep --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
-spctl -a -vv -t exec "$app" || true
+codesign -dv --verbose=4 "$app"
+spctl -a -vv -t exec "$app" || echo "spctl: rejected as expected for ad-hoc"
 ln -s /Applications "$st/Applications"
 cat > "$st/HOW-TO-OPEN.txt" <<TX
 This app is ad-hoc signed, not notarized. Copy OpenConstructionDesign.app to Applications, then
@@ -40,5 +41,6 @@ right-click it and choose Open. If macOS still blocks it: System Settings > Priv
 Open Anyway, or in Terminal: xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app
 TX
 rm -f "$out"
+mkdir -p "$(dirname "$out")"
 hdiutil create -volname OpenConstructionDesign -srcfolder "$st" -ov -format UDZO "$out"
 rm -rf "$st"

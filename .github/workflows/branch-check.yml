@@ -397,7 +397,7 @@ jobs:
           sh packaging/macos/make_dmg.sh 0.0.0 "$out" pkg/check.dmg
           mnt=$(hdiutil attach -nobrowse -readonly pkg/check.dmg | awk -F'	' '/Volumes/{print $NF}')
           codesign --verify --deep --strict --verbose=2 "$mnt/OpenConstructionDesign.app"
-          codesign -dvv "$mnt/OpenConstructionDesign.app" 2>&1 | grep -E "Signature|Identifier|Sealed"
+          codesign -dv --verbose=4 "$mnt/OpenConstructionDesign.app"
           hdiutil detach "$mnt"
       - uses: actions/upload-artifact@v4
         with:
