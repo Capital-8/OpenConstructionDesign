@@ -5882,6 +5882,7 @@
                   "type": "string"
                 },
                 "material": {
+                  "description": "Real material name; one list_materials lacks (CLT, glulam) is created as written",
                   "type": "string"
                 },
                 "thickness": {
