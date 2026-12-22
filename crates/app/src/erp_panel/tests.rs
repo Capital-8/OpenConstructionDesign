@@ -158,32 +158,6 @@ fn the_report_counts_the_rows_of_the_package() {
     assert_eq!(r.mark(&("wall".into(), -1)), None, "an element outside the package has none");
 }
 
-/// The gate, the rows of a model and `publish` of a file refuse, and each names the element.
-#[test]
-fn an_infinite_number_reaches_no_package_and_the_element_is_named() {
-    let a = house(Lang::En);
-    let id = walls(&a)[0].1;
-    let named = format!("wall {id} holds an infinite number");
-    let d = std::env::temp_dir().join(format!("ddc-erp-inf-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    let (file, out) = (d.join("p.ddc"), d.join("p.ddcrev"));
-    a.ed.model.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
-    // in place: the seal holds, so the scan of the file runs after it has opened
-    rusqlite::Connection::open(&file).unwrap().execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [id]).unwrap();
-    let args = crate::link::publish::PublishArgs { file, out: out.clone(), ..Default::default() };
-    let e = crate::link::publish::publish(&args, &mut |_| {}).err().expect("publish must refuse");
-    assert!(e.msg.contains(&named), "{}", e.msg);
-    assert!(!out.exists());
-
-    a.ed.model.sql().execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [id]).unwrap();
-    let bytes = a.ed.model.to_bytes().unwrap();
-    let e = ready::check(&bytes).err().expect("the check must refuse");
-    assert!(e.contains(&named), "{e}");
-    let e = crate::link::publish::rows_of_model(&bytes).err().expect("and so must the rows of a model");
-    assert!(e.msg.contains(&named), "{}", e.msg);
-    let _ = std::fs::remove_dir_all(&d);
-}
-
 #[test]
 fn the_check_leaves_the_open_model_alone() {
     let mut a = house(Lang::En);
@@ -347,72 +321,46 @@ fn the_first_note_closes_for_good_and_settings_can_bring_it_back() {
     assert!(s.settle(&mut a).has(&close));
 }
 
-/// Every state the page can be in without a connection.
-const STATES: [(&str, fn(Lang) -> EditorApp); 8] = [
-    ("empty model", app_in),
-    ("not checked", house),
-    ("ready", checked),
-    ("checking", checking),
-    ("stopped", stopped),
-    ("ten thousand", ten_thousand),
-    ("changed after the check", changed),
-    ("failed", failed),
-];
-
-fn checking(lang: Lang) -> EditorApp {
-    let mut a = house(lang);
+/// Every state the page can be in without a connection; `None`: a fresh page.
+fn states(lang: Lang) -> Vec<(&'static str, EditorApp)> {
+    let mut v = vec![("empty model", app_in(lang)), ("not checked", house(lang)), ("ready", checked(lang))];
+    let mut checking = house(lang);
     // a check that never ends while the page is drawn
     let (tx, rx) = channel::<()>();
     std::mem::forget(tx);
-    a.erp_page.job = Some(crate::jobs::Job::spawn(super::TITLE, move |_| {
+    checking.erp_page.job = Some(crate::jobs::Job::spawn(super::TITLE, move |_| {
         let _ = rx.recv();
         Err(crate::jobs::CANCELLED.into())
     }));
-    a
-}
-
-fn stopped(lang: Lang) -> EditorApp {
-    let mut a = checked(lang);
-    let el = walls(&a)[0].clone();
-    a.erp_page.report.as_mut().unwrap().stops = vec![fixable(el)];
-    a
-}
-
-fn ten_thousand(lang: Lang) -> EditorApp {
-    let mut a = checked(lang);
+    v.push(("checking", checking));
+    let mut stop = checked(lang);
+    let el = walls(&stop)[0].clone();
+    stop.erp_page.report.as_mut().unwrap().stops = vec![fixable(el)];
+    v.push(("stopped", stop));
+    let mut many = checked(lang);
     let name = "A very long element name that nobody would give but an import may ".repeat(4);
     let row = |i: i64| LackRow { el: ("wall".into(), i), name: name.clone(), lacks: vec![Lack::Quantity, Lack::Material, Lack::Code] };
-    let r = a.erp_page.report.as_mut().unwrap();
+    let r = many.erp_page.report.as_mut().unwrap();
     (r.lacks, r.total) = ((1..=10_000).map(row).collect(), 10_000);
-    a
-}
-
-fn changed(lang: Lang) -> EditorApp {
-    let mut a = checked(lang);
-    rect(&mut a, 20.0);
-    a
-}
-
-fn failed(lang: Lang) -> EditorApp {
-    let mut a = house(lang);
-    a.erp_page.failed = Some("a long reason without any room to break it".repeat(3));
-    a
-}
-
-/// One state with the page shown. Boxed and made one at a time: an `EditorApp` is too large to
-/// hold several on a test thread's stack.
-fn state(lang: Lang, make: fn(Lang) -> EditorApp) -> Box<EditorApp> {
-    let mut a = Box::new(make(lang));
-    a.erp_page.auto_done = true;
-    show(&mut a);
-    a
+    v.push(("ten thousand", many));
+    let mut old = checked(lang);
+    rect(&mut old, 20.0);
+    v.push(("changed after the check", old));
+    let mut failed = house(lang);
+    failed.erp_page.failed = Some("a long reason without any room to break it".repeat(3));
+    failed.erp_page.auto_done = true;
+    v.push(("failed", failed));
+    for (_, a) in &mut v {
+        a.erp_page.auto_done = true;
+        show(a);
+    }
+    v
 }
 
 #[test]
 fn no_state_covers_a_neighbour_or_itself() {
     for lang in LANGS {
-        for (what, make) in STATES {
-            let mut a = state(lang, make);
+        for (what, mut a) in states(lang) {
             for w in WIDTHS {
                 for dark in [false, true] {
                     a.prefs.theme = if dark { "dark" } else { "light" }.into();
@@ -461,7 +409,7 @@ fn no_state_covers_a_neighbour_or_itself() {
 
 #[test]
 fn a_long_list_shows_fifty_rows_and_grows_on_a_press() {
-    let mut a = state(Lang::En, ten_thousand);
+    let (_, mut a) = states(Lang::En).into_iter().find(|s| s.0 == "ten thousand").unwrap();
     let s = Screen::new(1280.0);
     let show = a.sh.cat.t("erp_panel.show");
     let rows = |x: &Seen| x.items.iter().filter(|(t, ..)| *t == show).count();

@@ -282,7 +282,6 @@ impl EditorApp {
             self.ed.set_level(l);
             self.plan.fit(&self.ed);
             self.plan.drawings.layers_open = true;
-            crate::far_note::arrived(self);
         }
         if failed.is_empty() {
             if let Some(m) = msg.last() {

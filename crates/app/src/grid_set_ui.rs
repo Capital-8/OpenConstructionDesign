@@ -185,10 +185,6 @@ pub fn body(ui: &mut egui::Ui, st: &mut State, ed: &mut Editor, ru: bool) -> boo
     cancel
 }
 
-pub fn is_open() -> bool {
-    WIN.with(|w| w.borrow().open)
-}
-
 /// Called every frame.
 pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));

@@ -45,7 +45,6 @@ impl PureRun {
         let (mut core, conv) = open_core(init)?;
         // a file run takes an undo back on the copy it is saved from; it has no redo
         core.hist_open = true;
-        core.windowless = true;
         Ok(PureRun {
             core,
             head,
@@ -151,10 +150,7 @@ impl PureRun {
             auto_replan: false,
         };
         let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
-        let mut run = PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run");
-        // a unit test stands for the chat window, which has a screen
-        run.core.windowless = false;
-        run
+        PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run")
     }
 }
 

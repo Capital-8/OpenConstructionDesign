@@ -233,7 +233,6 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                 category: Category::parse(cat.key()).unwrap_or(Category::Generic),
                 hosting: Hosting::None,
                 tables: vec![],
-                labels: vec![],
                 params: params
                     .iter()
                     .enumerate()
@@ -457,13 +456,10 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         visible: None,
         turn: None,
         look: None,
-        color: None,
         turn_axis: GAxis::Z,
         round: vec![],
         shell: vec![],
         chamfer: None,
-        edges: vec![],
-        skin: Default::default(),
     })
 }
 

@@ -103,7 +103,11 @@ pub fn len_unit(u: Units, ru: bool) -> LenUnit {
 }
 
 pub fn number_format(ru: bool) -> NumberFormat {
-    crate::units::flag_format(ru)
+    if ru {
+        NumberFormat::RU
+    } else {
+        NumberFormat::EN
+    }
 }
 
 /// Russian-style "1 250,5 mm" (space grouping, decimal comma) or "1,250.5 mm" for a length in metres.

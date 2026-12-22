@@ -108,7 +108,6 @@ pub fn document(file: &str, l: &Loaded) -> Value {
         "warnings": l.warnings,
         "warnings_total": l.warnings.len(),
         "rooms_open": open_rooms(&l.model),
-        "network_faults": l.model.mep_unbuildable().unwrap_or_default(),
     })
 }
 
@@ -119,7 +118,6 @@ pub fn verify(file: &std::path::Path) -> Value {
     match ddc_model::verify_file(file) {
         Ok(Verified::Ok) => json!({"status": "ok"}),
         Ok(Verified::NoChecksum) => json!({"status": "no_checksum"}),
-        Ok(Verified::MarksNotChecked) => json!({"status": "ok", "hand_marks": "not_checked"}),
         Ok(Verified::Mismatch { stored, actual }) => json!({"status": "mismatch", "stored": stored, "actual": actual}),
         Err(e) => json!({"status": "damaged", "message": e.to_string()}),
     }
@@ -131,7 +129,6 @@ pub fn verify_text(v: &Value) -> String {
     match s("status").as_str() {
         "ok" => "  verify: ok, the content matches the checksum of the last save\n".into(),
         "no_checksum" => "  verify: integrity ok; no checksum (saved by an earlier release)\n".into(),
-        "unbuildable" => format!("  verify: BROKEN, a service network cannot be built: {}\n", s("message")),
         "mismatch" => format!("  verify: MISMATCH, the content changed after the last save (checksum {}, content {})\n", s("stored"), s("actual")),
         _ => format!("  verify: DAMAGED, {}\n", s("message")),
     }

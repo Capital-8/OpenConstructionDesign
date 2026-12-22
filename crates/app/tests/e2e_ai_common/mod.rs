@@ -553,13 +553,11 @@ pub fn assert_services(m: &Model, water: bool) -> SvcFacts {
         assert!(rep.devices > 0, "circuit {} has no device", rep.name);
         for i in &rep.issues {
             assert!(
-                !matches!(i, CircuitIssue::Overload { .. } | CircuitIssue::NotRouted { .. } | CircuitIssue::Shared { .. }),
+                !matches!(i, CircuitIssue::Overload { .. } | CircuitIssue::NotRouted { .. }),
                 "circuit {}: {i:?}",
                 rep.name
             );
         }
-        // a generated cable holds its breaker among the circuits it runs with
-        assert!(rep.rules.iter().all(|r| r.rule != "EL-BRK-02" || r.ok), "circuit {}: {:?}", rep.name, rep.rules);
         f.circuits += 1;
     }
     f

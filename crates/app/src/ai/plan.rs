@@ -796,17 +796,13 @@ pub struct PlanState {
     pub steps: Vec<(u32, Vec<ModelStep>)>,
     pub declared: HashMap<u32, HashSet<ElKey>>,
     pub skips: HashMap<u32, Vec<Skip>>,
-    /// Connections a step could not take along; `Model::torn_runs` tells which still stand open.
-    pub torn: Vec<ddc_model::Torn>,
     pub variants: Vec<VariantInfo>,
     pub variant: u32,
     pub allow_large: bool,
     /// The project units each item was written in: its numbers mean the same on every replay.
     pub units: HashMap<u32, Units>,
-    /// Files a tool asked for (`outputs`), written after the person's Apply.
+    /// Files `deliver_project` asked for, written after the person's Apply.
     pub deliver: Option<crate::deliver::Outputs>,
-    /// The drawing set item those files came with.
-    pub deliver_item: Option<u32>,
     /// Items a live change hit (`conflict::conflicts`): not compiled again, the conflict stays
     /// until the person unticks the item or the plan ends.
     pub held: HashMap<u32, String>,
@@ -1045,17 +1041,10 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         _ => None,
     };
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
-    let mut held = locked.runs();
-    let rebuilt = match own {
-        Some(pid) => super::project_plan::own_runs(&cx.ed.model, pid)?,
-        None => vec![],
-    };
-    held.extend(&rebuilt);
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
-    // a plan moves a device and its run in separate steps: nothing is judged in between
-    let (run, _) = ddc_model::with_deferred_follow(|| {
-        ddc_model::with_held_runs(held, || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op))))
+    let run = ddc_model::with_held_runs(locked.runs(), || {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)))
     });
     let settled = cx.ed.model.settle_derived();
     let res = match run {
@@ -1067,14 +1056,6 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         // a loop that met a stop may have left its work short without an error
         None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),
         None => Ok(steps),
-    });
-    // the Apply holds the same runs around the same steps (`exec::exec_held`)
-    let res = res.map(|mut steps| {
-        if !rebuilt.is_empty() && !steps.is_empty() {
-            steps.insert(0, ModelStep::Hold(rebuilt));
-            steps.push(ModelStep::Hold(vec![]));
-        }
-        steps
     });
     if res.is_err() {
         cx.ed.model.rollback_to(top)?;
@@ -1867,7 +1848,7 @@ fn route_fam_params<'a>(
             };
             let key = a.key.trim().to_lowercase();
             // the key arrives canonical (Tag reads as mark): match the name, then its canonical form
-            let p = f.params.iter().find(|p| p.name.to_lowercase() == key || f.label(&p.name).to_lowercase() == key);
+            let p = f.params.iter().find(|p| p.name.to_lowercase() == key);
             let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key)) else {
                 rest = true;
                 continue;
@@ -3136,7 +3117,6 @@ fn replay_with(
     st.steps.clear();
     st.declared.clear();
     st.skips.clear();
-    st.torn.clear();
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
     let units = ed.tool.units;
@@ -3175,8 +3155,7 @@ fn replay_with(
             skips: vec![],
         };
         let head = cx.ed.model.change_head();
-        let ((res, reads), torn) = ddc_model::with_deferred_follow(|| super::readset::record(|| compile_one(&mut cx, &it.op)));
-        st.torn.extend(torn);
+        let (res, reads) = super::readset::record(|| compile_one(&mut cx, &it.op));
         match res {
             Ok(steps) => {
                 // reads only grow: what the agent's read tools saw is not read again here

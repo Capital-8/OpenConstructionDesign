@@ -38,7 +38,5 @@
  "cmd.arch.roof_join.short": "Nối mái",
  "cmd.arch.roof_unjoin.short": "Tách mái",
  "cmd.arch.roof_taper.short": "Cách nhiệt",
- "cmd.arch.roof_extrusion.short": "Theo đùn",
- "cmd.view.section_flip.short": "Đảo phía",
- "cmd.view.section_face.short": "Theo mặt"
+ "cmd.arch.roof_extrusion.short": "Theo đùn"
 }

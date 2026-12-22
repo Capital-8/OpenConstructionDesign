@@ -102,8 +102,6 @@ pub struct ViewCtx {
     pub units: Units,
     pub selection: Vec<Sel>,
     pub bounds: Option<Aabb>,
-    /// What the 3D view cuts away, when it does: pictures for the model are cut the same.
-    pub cut: Option<ddc_render::Clip>,
     /// Chips the person took out of the context: the note of the turn leaves them out.
     pub hide_view: bool,
     pub hide_level: bool,
@@ -160,8 +158,6 @@ pub enum ToWorker {
         mode: Mode,
     },
     SetChecked(Vec<(u32, bool)>),
-    /// The re-import this item belongs to did not land: it leaves the card.
-    DropItem(u32),
     SetVariant(u32),
     AllowLarge(bool),
     /// A run without a window: offers `undo_last`, says whether the plan is applied at the end,
@@ -207,16 +203,9 @@ pub enum ToWorker {
         stamped: Option<(Vec<(String, i64, String)>, ddc_model::ValueSrc)>,
     },
     View(ViewCtx),
-    /// The live editor's project file and whether it holds work that file does not.
-    File {
-        project: Option<std::path::PathBuf>,
-        unsaved: bool,
-    },
     /// Every write of the call lands in the connection's own draft, never on the live model.
     Mcp {
         call: McpCall,
-        /// The project's saved yes to pictures: all a connected agent goes by.
-        pictures: bool,
     },
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
@@ -299,11 +288,10 @@ pub enum FromWorker {
         reply: mpsc::Sender<Result<ImageData, String>>,
     },
     /// Every external agent's draft with something in it; `ack` counts the person's draft
-    /// messages the worker has handled. `late`: some card does not show its last write yet.
+    /// messages the worker has handled.
     AgentDrafts {
         list: Vec<Arc<AgentDraftView>>,
         ack: u64,
-        late: bool,
     },
     McpDone,
     /// An agent's `request_apply`: the card is put before the person; only they apply.
@@ -336,10 +324,6 @@ pub enum FromWorker {
         ty: Option<String>,
         ext: String,
         path: Option<String>,
-    },
-    /// The open project offered for saving: its file name.
-    SaveOffer {
-        file: String,
     },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
@@ -477,10 +461,6 @@ pub enum UiEvent {
         ext: String,
         path: Option<String>,
     },
-    /// The open project offered for saving: its file name.
-    SaveOffer {
-        file: String,
-    },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
@@ -584,9 +564,6 @@ impl Core {
 /// The heart of the worker. The field order matters: connections close before `copies` removes
 /// their files.
 pub struct Core {
-    /// As the editor last told it (`ToWorker::File`).
-    pub(crate) live_file: Option<std::path::PathBuf>,
-    live_unsaved: bool,
     pub ed: Editor,
     /// Session language of refusal texts the chat model reads (`refusal::langs`, else English).
     pub(crate) lang: &'static str,
@@ -675,8 +652,6 @@ pub struct Core {
     pub run_own: Result<(i64, String), String>,
     /// The surface runs an accepted `undo_step` (a file run, an agent's draft); the chat window does not.
     pub hist_open: bool,
-    /// No person looks at this run (a file run, `ddc ai`): a screen-only request says so.
-    pub windowless: bool,
     /// The surface has an editor history a `redo_step` may use.
     pub hist_redo: bool,
     /// The undo or redo the last call accepted, until the surface takes it.
@@ -725,10 +700,6 @@ pub struct Core {
     target: catalog::Target,
     /// A turn waiting for the host page's answer (browser build): what its end still needs.
     turn_wait: Option<TurnWait>,
-    /// The family check the calls of the waiting step need (browser build).
-    pub(super) fam_wait: Option<super::fam_wait::Wait>,
-    /// The calls got every report they waited for.
-    pub(super) fam_ready: bool,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
     /// The chat tool step running now, if any.
@@ -1096,12 +1067,10 @@ impl Core {
             skips: vec![],
         };
         let span = ddc_model::perf::span("draft.compile");
-        let ((compiled, compile_reads), torn) =
-            ddc_model::with_deferred_follow(|| super::readset::record(|| plan::compile_one(&mut cx, &op)));
+        let (compiled, compile_reads) = super::readset::record(|| plan::compile_one(&mut cx, &op));
         drop(span);
         let declared = std::mem::take(&mut cx.declared);
         let skips = std::mem::take(&mut cx.skips);
-        self.plan.torn.extend(torn);
         let steps = match compiled {
             Ok(s) => s,
             Err(e) => {
@@ -1418,10 +1387,7 @@ impl Core {
         }
         let caps = validate::PlanCaps::read(&self.ed.model).under(&self.ed.model, self.reach);
         issues.extend(gate_issues_sized(&caps, self.target, &self.plan, tally.size));
-        let mut mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
-        let (torn, many) = super::rel_value::torn_issues(&self.ed.model, &self.plan.torn, self.plan.allow_large);
-        issues.extend(torn);
-        mass.extend(many);
+        let mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
         }
@@ -1493,10 +1459,7 @@ impl Core {
                 .collect(),
             expires_in: self.confirm_time_left(),
             // dropping every item drops the files with them
-            deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()).map(|o| {
-                let gone = self.plan.deliver_item.is_some_and(|id| !self.plan.items.iter().any(|i| i.id == id && i.checked));
-                if gone { crate::deliver::Outputs { pdf: false, ifc: false, ..o } } else { o }
-            }),
+            deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()),
             self_check: critic_hook::self_check(self),
             origin: self.plan.origin_of_items(),
         })
@@ -1717,15 +1680,10 @@ impl Core {
 
     fn next_msg(&mut self) -> Option<ToWorker> {
         loop {
-            self.draw_due_views();
             if let Some(m) = self.deferred.pop_front() {
                 return Some(m);
             }
-            let wake = match (self.confirm_time_left(), self.views_due()) {
-                (Some(a), Some(b)) => Some(a.min(b)),
-                (a, b) => a.or(b),
-            };
-            let Some(left) = wake else {
+            let Some(left) = self.confirm_time_left() else {
                 return self.rx.recv().ok();
             };
             match self.rx.recv_timeout(left) {
@@ -1749,7 +1707,6 @@ impl Core {
                     head,
                     changes,
                 } => self.on_sync(source, head, changes, true),
-                ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
                 other => self.deferred.push_back(other),
             }
         }
@@ -1790,7 +1747,7 @@ impl Core {
         }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
         super::tool_progress::note_args(&self.tools_now, args);
-        let limit = super::tool_progress::box_of(&self.tools_now, name);
+        let limit = super::tool_progress::time_of(name);
         let tok = ctl.token().following(cx.cancel.flag()).until(Instant::now() + limit);
         let boxed = super::tool_progress::time_box(&tok, limit);
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
@@ -1806,25 +1763,17 @@ impl Core {
             }
             _ => None,
         };
-        #[cfg(test)]
-        super::tool_progress::run_before_end(&tok, &ctl);
-        // a person's Cancel counts until the call has ended, heard by the work or not
-        let asked = cx.cancel.is_cancelled() || ctl.asked();
-        let stopped = stopped || (was.is_some() && asked);
         if let Some(b) = boxed {
             b.stop();
         }
         super::tool_progress::end_as(&self.tools_now, stopped || ran.is_err());
         let note = note.filter(|_| !tok.heard());
         if stopped {
-            let drafting = was.is_some();
             if let Some(was) = was {
                 self.restore_draft(was);
             }
-            return if asked {
-                let kept = ". Nothing of this call is in the draft; the draft before it is kept.";
-                let text = format!("cancelled{}", if drafting { kept } else { "" });
-                CmdError::new(ErrorCode::Cancelled, text).outcome()
+            return if cx.cancel.is_cancelled() {
+                CmdError::new(ErrorCode::Cancelled, "cancelled").outcome()
             } else {
                 CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome()
             };
@@ -1834,12 +1783,12 @@ impl Core {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
                 if let Some(note) = note {
-                    text = critic_hook::with_note(&text, &note, self.max_chars);
+                    text = critic_hook::with_note(&text, &note);
                 }
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
                 }
-                if let Some(id) = self.show_sheet.take().filter(|_| can_see && self.allow_snapshots.load(Ordering::Relaxed)) {
+                if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
                         images.push(img);
@@ -2086,7 +2035,6 @@ impl Core {
                     return true;
                 }
             }
-            self.draw_due_views();
             let m = match self.deferred.pop_front() {
                 Some(m) => m,
                 None => match self.rx.try_recv() {
@@ -2115,8 +2063,6 @@ impl Core {
             self.turn_wait = Some(TurnWait { kept, last });
             return;
         }
-        super::fam_wait::end(self);
-        ddc_ai::family_check::forget_stopped();
         let status = match &res {
             Ok(TurnEnd::Answered) => "ok",
             Ok(TurnEnd::LimitHit(_)) => "limit",
@@ -2282,10 +2228,6 @@ impl Core {
     }
 
     fn handle(&mut self, m: ToWorker, conv: &mut Conversation) -> bool {
-        // everything but an agent's call finds the copy on the chat's plan, as it always did
-        if !matches!(&m, ToWorker::Mcp { .. } | ToWorker::View(_)) {
-            self.finish_burst();
-        }
         match m {
             ToWorker::Turn { text, view, mode } => {
                 self.script_parts.clear();
@@ -2297,14 +2239,6 @@ impl Core {
                     if let Some(i) = self.plan.items.iter_mut().find(|i| i.id == id) {
                         i.checked = on;
                     }
-                }
-                self.refresh();
-            }
-            ToWorker::DropItem(id) => {
-                self.ack += 1;
-                self.plan.items.retain(|i| i.id != id);
-                if let Err(e) = self.replan() {
-                    self.send(FromWorker::Failed(e));
                 }
                 self.refresh();
             }
@@ -2338,7 +2272,6 @@ impl Core {
                 self.requirements = facts;
             }
             ToWorker::SetRun { apply, own } => {
-                self.windowless = true;
                 conv.set_undo_tool(true);
                 self.run_apply = Some(apply);
                 self.run_own = own;
@@ -2383,8 +2316,7 @@ impl Core {
                 self.send(FromWorker::Plan(Arc::new(self.empty_view())));
             }
             ToWorker::View(view) => self.set_view(view),
-            ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
-            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
+            ToWorker::Mcp { call } => self.on_mcp(call),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -2468,10 +2400,6 @@ impl ToolHost for Core {
         out
     }
 
-    fn prepare(&mut self, calls: &[(String, J)]) -> bool {
-        !ddc_ai::family_check::is_stepped() || super::fam_wait::ready(self, calls)
-    }
-
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
         std::mem::take(&mut self.side)
     }
@@ -2479,9 +2407,6 @@ impl ToolHost for Core {
     fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
         if self.stop.is_cancelled() || !self.images {
             return Default::default();
-        }
-        if !self.allow_snapshots.load(Ordering::Relaxed) {
-            return ddc_ai::CheckViews { views: vec![], skipped: Some(super::self_check::NO_CONSENT.into()) };
         }
         self.drain_inbox();
         super::self_check::views(self, changed, cancel)
@@ -2556,8 +2481,6 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     conv.share_live(live);
     conv.set_snapshots(cfg.allow_snapshots.clone());
     let mut core = Core {
-        live_file: None,
-        live_unsaved: false,
         ed: Editor::new_in_memory()?,
         lang,
         before: None,
@@ -2619,7 +2542,6 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         run_apply: None,
         run_own: Err("undo is not available here".into()),
         hist_open: false,
-        windowless: false,
         hist_redo: false,
         hist_ask: None,
         run_lang: "the language of the request".to_string(),
@@ -2644,8 +2566,6 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         requirements: Vec::new(),
         checkpoints: Default::default(),
         turn_wait: None,
-        fam_wait: None,
-        fam_ready: false,
         turn_t0: None,
         step_link: {
             let link = Arc::new(StepLink::default());
@@ -2768,8 +2688,6 @@ pub struct UiSession {
     pub(crate) tools_now: super::tool_progress::Slot,
     /// The worker without a thread (browser build), stepped in `pump_core`.
     stepped: Option<Box<Stepped>>,
-    /// What the worker was last told of the project file (`ToWorker::File`).
-    told_file: Option<(Option<std::path::PathBuf>, bool)>,
     /// The worker's copies are in memory: syncs carry the model's bytes, never a temp file.
     memory: bool,
     tx: mpsc::Sender<ToWorker>,
@@ -2790,8 +2708,6 @@ pub struct UiSession {
     busy: bool,
     stale: bool,
     sync_out: bool,
-    /// Card items waiting for their re-import to land; Apply is off until it has.
-    reimport_waits: Vec<u32>,
     next_sync: Option<Instant>,
     force_sync: bool,
     sent: u64,
@@ -2807,8 +2723,6 @@ pub struct UiSession {
     agent_out: usize,
     /// The external agents' drafts as the worker last drew them.
     agent_drafts: Vec<Arc<AgentDraftView>>,
-    /// A card does not show the last write of its draft yet: no Apply until it is drawn.
-    agent_late: bool,
     /// The editor's redo step the assistant's last undo left, with the step's title.
     ai_redo: Option<(u64, String)>,
     /// Draft messages sent to the worker and the count it has handled.
@@ -2876,15 +2790,10 @@ impl UiSession {
             return;
         };
         let Stepped { core, conv, .. } = &mut **s;
-        // no tool may check a family in place here: the frame would stand still
-        if ddc_ai::family_check::stepped(|| core.step(conv)) {
-            if core.fam_wait.is_some() {
-                if let Some(ctx) = self.wake.get() {
-                    ctx.request_repaint();
-                }
+        if !core.step(conv) {
+            if let Some(mut s) = self.stepped.take() {
+                s.core.discard_pending();
             }
-        } else if let Some(mut s) = self.stepped.take() {
-            s.core.discard_pending();
         }
     }
 
@@ -2903,6 +2812,7 @@ impl UiSession {
         ddc_model::set_audit_scrubber(ddc_ai::secret::scrub_known);
         let head = ed.model.change_head();
         let source = source_of(ed, stepped)?;
+        mcp_info::set_project(ed.project.path());
         let (to_tx, to_rx) = mpsc::channel();
         let (from_tx, from_rx) = mpsc::channel();
         let cancel = CancelToken::new();
@@ -2948,8 +2858,7 @@ impl UiSession {
             .map_err(|e| AiError::Internal(e.to_string()))?;
             (Some(join), None)
         };
-        let mut s = UiSession {
-            told_file: None,
+        Ok(UiSession {
             tools_now,
             stepped: stepped_worker,
             memory: stepped,
@@ -2969,7 +2878,6 @@ impl UiSession {
             busy: true,
             stale: false,
             sync_out: false,
-            reimport_waits: vec![],
             next_sync: None,
             force_sync: false,
             sent: 0,
@@ -2983,7 +2891,6 @@ impl UiSession {
             gesture: false,
             agent_out: 0,
             agent_drafts: Vec::new(),
-            agent_late: false,
             ai_redo: None,
             agent_sent: 0,
             agent_acked: 0,
@@ -3003,9 +2910,7 @@ impl UiSession {
             partial_log: vec![],
             #[cfg(test)]
             partial_last: None,
-        };
-        s.tell_file(ed);
-        Ok(s)
+        })
     }
 
     pub fn plan(&self) -> Option<&Arc<PlanView>> {
@@ -3265,35 +3170,17 @@ impl UiSession {
         self.acked_send(ToWorker::Reject);
     }
 
-    fn tell_file(&mut self, ed: &Editor) {
-        let now = (ed.project.path().map(std::path::Path::to_path_buf), ed.is_dirty());
-        if self.told_file.as_ref() != Some(&now) {
-            let (project, unsaved) = now.clone();
-            self.told_file = Some(now);
-            self.send(ToWorker::File { project, unsaved });
-        }
-    }
-
-    /// Whatever the call does, its writes wait in the connection's draft for the person. The
-    /// draft is drawn on the current model, or Apply would refuse it as stale.
-    pub fn mcp(&mut self, ed: &Editor, call: McpCall) {
-        self.tell_file(ed);
-        self.sync_if_stale(ed);
+    /// Whatever the call does, its writes wait in the connection's draft for the person.
+    pub fn mcp(&mut self, _ed: &Editor, call: McpCall) {
         self.agent_out += 1;
-        // never the chat's switch: its yes, or a local chat provider, is not this agent's
-        let pictures = super::ui::connect::snapshots_on(&ed.model);
-        self.send(ToWorker::Mcp { call, pictures });
-    }
-
-    fn sync_if_stale(&mut self, ed: &Editor) {
-        if ed.model.plan_stale(self.head) && !self.sync_out {
-            self.send_sync(ed);
-        }
+        self.send(ToWorker::Mcp { call });
     }
 
     /// What the agent reads must be the current model and what the person sees now.
     pub fn mcp_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
-        self.sync_if_stale(ed);
+        if ed.model.plan_stale(self.head) && !self.sync_out {
+            self.send_sync(ed);
+        }
         if let Some(v) = view {
             self.send(ToWorker::View(v));
         }
@@ -3539,11 +3426,6 @@ impl UiSession {
         self.agent_out == 0 && self.agent_acked == self.agent_sent
     }
 
-    /// Every card shows all writes answered with "queued" so far.
-    pub fn agent_cards_current(&self) -> bool {
-        !self.agent_late
-    }
-
     fn agent_send(&mut self, m: ToWorker) {
         self.agent_sent += 1;
         self.send(m);
@@ -3551,7 +3433,7 @@ impl UiSession {
 
     /// Nothing in flight that a draft's Apply would have to wait for; staleness is apart.
     pub fn agent_ready(&self) -> bool {
-        self.agent_free() && !self.agent_late && !self.busy && !self.sync_out && self.alive
+        self.agent_free() && !self.busy && !self.sync_out && self.alive
     }
 
     /// The person's Apply of the draft revision `rev` they saw: one undo step on the live model,
@@ -3571,8 +3453,7 @@ impl UiSession {
         if d.rev != rev {
             return Err(AiError::ReviewNeeded);
         }
-        // an Apply ends the whole draft: a write the card does not show would be lost with it
-        if self.busy || self.sync_out || !self.agent_free() || self.agent_late {
+        if self.busy || self.sync_out || !self.agent_free() {
             return Err(AiError::Busy);
         }
         let by = vec![d.name.clone()];
@@ -3788,7 +3669,6 @@ impl UiSession {
         };
         !p.blocked()
             && !p.main_gate_blocks()
-            && self.reimport_waits.is_empty()
             && p.ack == self.sent
             && !self.stale
             && !self.sync_out
@@ -3877,7 +3757,7 @@ impl UiSession {
         let Some(p) = self.plan.clone() else {
             return Err(AiError::EmptyPlan);
         };
-        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() || !self.reimport_waits.is_empty() {
+        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() {
             return Err(AiError::Busy);
         }
         // a revision the person has not seen is not the one they meant to apply
@@ -4047,17 +3927,8 @@ impl UiSession {
 
     pub fn pump_core(&mut self, ed: &mut Editor) {
         // Save As moves the project: agents must see the new file at once
-        self.tell_file(ed);
+        mcp_info::set_project(ed.project.path());
         self.step_worker();
-        if !self.reimport_waits.is_empty() {
-            for (id, landed) in crate::source_watch::take_settled() {
-                let before = self.reimport_waits.len();
-                self.reimport_waits.retain(|w| *w != id);
-                if !landed && self.reimport_waits.len() < before {
-                    self.acked_send(ToWorker::DropItem(id));
-                }
-            }
-        }
         loop {
             match self.rx.try_recv() {
                 Ok(m) => self.on_message(m, ed),
@@ -4069,7 +3940,6 @@ impl UiSession {
                         self.sync_out = false;
                         self.agent_out = 0;
                         self.agent_acked = self.agent_sent;
-                        self.agent_late = false;
                         self.events.push_back(UiEvent::Failed(AiError::Internal(
                             crate::jobs::internal_error(),
                         )));
@@ -4081,10 +3951,6 @@ impl UiSession {
         self.resync(ed);
         if !self.alive {
             return;
-        }
-        // a worker without a thread draws the late card only when a frame steps it
-        if let Some(c) = self.wake.get().filter(|_| self.agent_late) {
-            c.request_repaint_after(agent_draft::VIEW_GAP);
         }
         let moved = ed.model.plan_stale(self.head);
         self.stale = moved
@@ -4177,9 +4043,8 @@ impl UiSession {
                 self.force_sync = true;
             }
             FromWorker::Snapshot { max_px, reply } => self.snapshots.push_back((max_px, reply)),
-            FromWorker::AgentDrafts { list, ack, late } => {
+            FromWorker::AgentDrafts { list, ack } => {
                 self.agent_acked = ack;
-                self.agent_late = late;
                 // a picture older than the person's last Apply or Discard would bring it back
                 if ack == self.agent_sent {
                     self.agent_drafts = list;
@@ -4236,7 +4101,6 @@ impl UiSession {
             FromWorker::FamilyExportOffer { name, ty, ext, path } => {
                 self.events.push_back(UiEvent::FamilyExportOffer { name, ty, ext, path })
             }
-            FromWorker::SaveOffer { file } => self.events.push_back(UiEvent::SaveOffer { file }),
             FromWorker::DocsOffer { keys, titles } => self.events.push_back(UiEvent::DocsOffer { keys, titles }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),
@@ -4260,14 +4124,7 @@ impl UiSession {
                 offer.model = ed.model.db_path();
                 crate::collab::offer(offer)
             }
-            FromWorker::Reimport(offer) => {
-                if let Some(id) = offer.item {
-                    // item numbers restart with a session: drop what an older one left
-                    let _ = crate::source_watch::take_settled();
-                    self.reimport_waits.push(id);
-                }
-                crate::source_watch::offer(offer);
-            }
+            FromWorker::Reimport(offer) => crate::source_watch::offer(offer),
             FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
         }
     }
@@ -4275,9 +4132,9 @@ impl UiSession {
     /// What a wait for idle is still waiting on, for a test that timed out.
     pub fn idle_report(&self) -> String {
         format!(
-            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} agent_late={} proposal_out={} plan={} stale={} alive={} running={:?}",
+            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} proposal_out={} plan={} stale={} alive={} running={:?}",
             self.busy, self.sync_out, self.acked, self.sent, self.agent_active(), self.agent_acked,
-            self.agent_sent, self.agent_late, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
+            self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
             super::tool_progress::running(&self.tools_now)
         )
     }
@@ -4300,12 +4157,6 @@ impl UiSession {
         super::tool_progress::times(&self.tools_now)
     }
 
-    /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time;
-    /// the later ones end when they are done.
-    pub fn end_layout_after(&self, plans: usize) {
-        super::tool_progress::end_layout_after(&self.tools_now, plans);
-    }
-
     /// For tests and for shutting down: pumps until the worker has answered everything sent.
     pub fn wait_idle(&mut self, ed: &mut Editor, timeout: Duration) -> bool {
         let until = Instant::now() + timeout;
@@ -4316,7 +4167,6 @@ impl UiSession {
                 && self.acked == self.sent
                 && !self.agent_active()
                 && self.agent_acked == self.agent_sent
-                && !self.agent_late
                 && self.proposal_out.is_none();
             if settled && !(self.plan.is_some() && self.stale) {
                 return true;
@@ -4653,8 +4503,6 @@ fn applied_seq(
     }
 }
 
-#[cfg(test)]
-mod bigmodel_tests;
 #[cfg(test)]
 mod partial_tests;
 

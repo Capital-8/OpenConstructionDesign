@@ -203,11 +203,6 @@ pub fn center(rect: egui::Rect) -> Pos2 {
     )
 }
 
-/// The square the cube and its ring take in the corner of the canvas `rect`.
-pub(crate) fn zone(rect: egui::Rect) -> egui::Rect {
-    egui::Rect::from_center_size(center(rect), egui::Vec2::splat(2.0 * RING_OUT))
-}
-
 /// Distance of the face-step arrows from the cube centre (on the rim of the compass ring,
 /// so the top and right ones stay inside the canvas margin).
 const ARROW_R: f32 = RING_OUT + 2.0;
@@ -558,7 +553,7 @@ pub fn show(
         Some(false) => v.nav.home = None,
         None => {}
     }
-    let extents = Nav::extents(scene.focus.or(scene.bounds), v.clip());
+    let extents = Nav::extents(scene.focus.or(scene.bounds), v.section_box);
     if home_resp.clicked() {
         v.nav.go_home(&mut v.camera, extents, aspect);
     }
@@ -601,7 +596,7 @@ pub fn show(
                 }
                 2 => {
                     v.nav.walk = None;
-                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.clip());
+                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.section_box);
                     v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
                 }
                 _ => v.change_cut(|v| v.toggle_section_box(scene.focus.or(scene.bounds))),

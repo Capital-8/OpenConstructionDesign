@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 108] = [
+pub const HANDLERS: [(&str, Handler); 107] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -62,7 +62,6 @@ pub const HANDLERS: [(&str, Handler); 108] = [
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),
     ("set_project_units", super::modify_cmds::set_project_units),
-    ("set_display_units", super::modify_cmds::set_display_units),
     ("insert_mep_fitting", super::modify_cmds::insert_mep_fitting),
     ("edit_circuit", super::modify_cmds::edit_circuit),
     ("set_view_visibility", super::view_cmds::set_view_visibility),
@@ -247,66 +246,6 @@ fn assign_of(
     Ok(query::Assign { key: k, val })
 }
 
-/// Family lengths of the components a set reaches. A JSON number for one is metres, as for
-/// every other length, whatever the parameter is called; the answer says each value with its unit.
-fn family_lengths(
-    c: &Core,
-    target: &Targets,
-    defs: &[ddc_model::ParamDef],
-    set_arg: &serde_json::Map<String, J>,
-    set: &mut [query::Assign],
-) -> serde_json::Map<String, J> {
-    let m = &c.ed.model;
-    let mut fids: Vec<i64> = vec![];
-    // refs name their components; a filter, a set or a component still in the plan may be any
-    let mut any = !matches!(target, Targets::Refs(_));
-    if let Targets::Refs(list) = target {
-        for r in list.iter().filter(|r| r.cat == "comp") {
-            match r.id {
-                plan::IdOrNew::Id(id) => fids.extend(crate::fam_params_ui::family_of(m, id)),
-                plan::IdOrNew::New(_) => any = true,
-            }
-        }
-    }
-    if any {
-        fids = m.families().map(|f| f.into_iter().map(|f| f.0).collect()).unwrap_or_default();
-    }
-    let families: Vec<_> = fids.iter().filter_map(|id| m.family(*id).ok()).collect();
-    let mut said = serde_json::Map::new();
-    for ((key, v), a) in set_arg.iter().zip(set.iter_mut()) {
-        if plan::find_param(defs, key).is_some() {
-            continue;
-        }
-        let name = a.key.trim().to_lowercase();
-        let kinds: Vec<bool> = families
-            .iter()
-            .filter_map(|f| {
-                let p = f.params.iter().find(|p| p.name.to_lowercase() == name || f.label(&p.name).to_lowercase() == name);
-                p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == name))
-                    .map(|p| p.kind == ddc_geom::component::Kind::Length)
-            })
-            .collect();
-        // a name that is a length in one family and a count in another is left as written
-        if kinds.is_empty() || !kinds.iter().all(|k| *k) {
-            continue;
-        }
-        if let (J::Number(n), query::Val::Lit(_)) = (v, &a.val) {
-            if let Some(x) = n.as_f64() {
-                a.val = query::Val::Metres(x);
-            }
-        }
-        let metres = match &a.val {
-            query::Val::Metres(x) => Some(x.to_string()),
-            query::Val::Lit(t) => query::tool_metres("width", t, c.ed.tool.units),
-            _ => None,
-        };
-        if let Some(x) = metres {
-            said.insert(fmt::text(key), J::from(format!("{x} m")));
-        }
-    }
-    said
-}
-
 /// The tool result of a plan item.
 pub(super) struct Added {
     pub(super) id: u32,
@@ -362,10 +301,6 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
     o.put("created", &J::from(abbreviate_refs(&a.created)));
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));
-    }
-    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
-    if !open.is_empty() {
-        o.put("not_connected", &J::from(open));
     }
     o.finish().into()
 }
@@ -453,7 +388,6 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         Targets::Refs(l) => l.clone(),
         _ => vec![],
     };
-    let lengths = family_lengths(c, &target, &defs, set_arg, &mut set);
     let own: serde_json::Map<String, J> = set_arg
         .iter()
         .filter(|(k, _)| plan::find_param(&defs, k).is_none())
@@ -481,9 +415,6 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut done = reply(c, &out);
     if let Some(r) = super::achieved::check_set(&c.ed.model, &elems, &own, ask(c)) {
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
-    }
-    if let Some(body) = done.reply.text.strip_suffix('}').filter(|_| !lengths.is_empty()) {
-        done.reply.text = format!("{body},\"lengths\":{}}}", J::Object(lengths));
     }
     Ok(done)
 }
@@ -1528,7 +1459,7 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
     }))
 }
 
-pub(super) fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let target = target_of(c, &a["target"])?;
     let mut asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {
@@ -1765,19 +1696,6 @@ fn with_type(def: String) -> String {
     }
 }
 
-/// The definition `load_family` would check for `a`, when it names one.
-pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
-    let def = match (a["def"].as_str(), a["draft"].as_str()) {
-        (Some(d), None) => d.to_string(),
-        (None, Some(id)) => {
-            let book = c.fam_repair.state(ddc_ai::convo::ACTOR_CHAT, web_time::Instant::now());
-            book.drafted(id).map(str::to_string).or_else(|| c.kept_draft(id))?
-        }
-        _ => return None,
-    };
-    Some(with_type(ddc_geom::component::parts::embed(&def)))
-}
-
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
         (Some(d), None) => d.to_string(),
@@ -1897,13 +1815,6 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
 /// A family from structured JSON. It lands as a draft: the person promotes it. Library parts and
 /// a size table are expanded, trivial slips repaired, and every problem is answered at once.
 fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    match super::tool_progress::current(&c.tools_now) {
-        Some(p) => ddc_geom::cancel::listen(super::tool_progress::family_stage(p), || define_family_now(c, a, cx)),
-        None => define_family_now(c, a, cx),
-    }
-}
-
-fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // what the request measures is checked against the build, it is no part of the definition
     let mut family = a["family"].clone();
     let expect = family.as_object_mut().and_then(|o| o.remove("expect"));
@@ -1914,16 +1825,6 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     let def = prepared.def;
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
-    // what the build had to change, such as an edge size cut down to fit, is said at once
-    let warnings: Vec<String> = ddc_model::family_def_from_json(&def.to_string())
-        .ok()
-        .and_then(|d| ddc_geom::component::define::define(&d).ok())
-        .map(|a| a.notes)
-        .unwrap_or_default();
-    // a placed family keeps building with the radius that fits; a new one is written right
-    if let Some(w) = warnings.iter().find(|w| w.contains(ddc_geom::component::BEND_UNFIT)) {
-        return Err(CmdError::wire(ErrorCode::InvalidArgs, w.clone()));
-    }
     let same = |i: &super::plan::PlanItem| {
         matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
     };
@@ -1935,10 +1836,12 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         }
     };
     if !prepared.repairs.is_empty() {
-        add_key(&mut done, "repaired", json!(prepared.repairs));
-    }
-    if !warnings.is_empty() {
-        add_key(&mut done, "warnings", json!(warnings));
+        // the model hears what was read differently from how it wrote it
+        let t = done.reply.text.trim_end();
+        if let Some(head) = t.strip_suffix('}') {
+            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+            done.reply.text = format!("{head}{sep}\"repaired\":{}}}", json!(prepared.repairs));
+        }
     }
     super::fam_facts::add(c, &name, &mut done, expect.as_ref());
     Ok(done)
@@ -1972,15 +1875,6 @@ fn redefine(c: &mut Core, k: usize, def: J, cx: &CallCx<'_>) -> Result<Done, Str
         o.put("unticked", &json!(fell));
     }
     Ok(o.finish().into())
-}
-
-/// One more key at the end of a JSON reply object.
-fn add_key(done: &mut Done, key: &str, v: J) {
-    let t = done.reply.text.trim_end();
-    if let Some(head) = t.strip_suffix('}') {
-        let sep = if head.trim_end().ends_with('{') { "" } else { "," };
-        done.reply.text = format!("{head}{sep}{}:{v}}}", json!(key));
-    }
 }
 
 /// The call's `level` goes to each solid, mass, member or plate operation without `level`, so a

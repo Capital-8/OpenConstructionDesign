@@ -14,25 +14,6 @@ pub enum Units {
     Imperial,
 }
 
-impl Units {
-    /// See [`Units::of_key`].
-    pub fn key(self) -> &'static str {
-        match self {
-            Units::Metric => "metric",
-            Units::Imperial => "imperial",
-        }
-    }
-
-    /// The word a project stores for its display units.
-    pub fn of_key(key: &str) -> Option<Units> {
-        match key {
-            "metric" => Some(Units::Metric),
-            "imperial" => Some(Units::Imperial),
-            _ => None,
-        }
-    }
-}
-
 pub const FOOT: f64 = 0.3048;
 pub const INCH: f64 = 0.0254;
 pub(crate) const MAX_LEN: f64 = 1000.0;
@@ -598,58 +579,9 @@ pub fn fmt_area_lang(m2: f64, u: Units, d: usize, small_in2: bool, lang: Lang) -
     }
 }
 
-/// Volume in system `u`: "1,234 m³" (unit localized) / "43.570 ft³"; a small one as [`fmt_volume_auto`].
+/// Volume in system `u`: "1,234 m³" (unit localized) / "43.570 ft³".
 pub fn fmt_volume_in(m3: f64, u: Units) -> String {
-    fmt_volume_auto(m3, u, precision().1, crate::ui_lang())
-}
-
-/// Units below m³ / ft³: factor from m³, the smallest magnitude shown in it, name.
-const SMALL_METRIC: [(f64, f64, &str); 3] =
-    [(1e3, 1.0, "unit_fmt.unit.l"), (1e6, 0.1, "unit_fmt.unit.cm3"), (1e9, 0.0, "unit_fmt.unit.mm3")];
-
-/// The volume keeps two or more digits in m³ (ft³) at `d` decimals.
-fn whole_unit_holds(m3: f64, u: Units, d: usize) -> bool {
-    volume_in_units(m3.abs(), u) >= 10f64.powi(1 - d as i32).min(1.0)
-}
-
-/// Decimals that leave `v` three digits: 95.5, 9.55, 0.955.
-fn three_digits(v: f64) -> usize {
-    (2 - v.abs().max(1e-3).log10().floor() as i32).clamp(0, MAX_DECIMALS as i32) as usize
-}
-
-/// Volume with `d` decimals, and one that they would round away in the next smaller unit that
-/// holds it: "0.250 m³", "8.20 L", "95.5 cm³", "40.0 mm³" / "0.250 ft³", "5.83 in³".
-pub fn fmt_volume_auto(m3: f64, u: Units, d: usize, lang: Lang) -> String {
-    match small_volume(m3, u, d, lang) {
-        None => fmt_volume_lang(m3, u, d, lang),
-        Some((v, d, unit)) if u == Units::Metric => format!("{}\u{a0}{unit}", fmt_num_lang(v, d, lang)),
-        Some((v, d, unit)) => format!("{}\u{a0}{unit}", fmt_num_en(v, d)),
-    }
-}
-
-/// A volume that `d` decimals of m³ (ft³) would round away: its value, decimals and unit name.
-pub fn small_volume(m3: f64, u: Units, d: usize, lang: Lang) -> Option<(f64, usize, &'static str)> {
-    if m3.abs() < 1e-15 || !m3.is_finite() || whole_unit_holds(m3, u, d) {
-        return None;
-    }
-    let (v, unit) = match u {
-        Units::Metric => SMALL_METRIC
-            .iter()
-            .map(|(k, least, key)| (m3 * k, *least, *key))
-            .find(|(v, least, _)| v.abs() >= *least)
-            .map(|(v, _, key)| (v, crate::tr_str_in(lang, key)))?,
-        Units::Imperial => (m3 / (IN2 * INCH), "in³"),
-    };
-    Some((v, three_digits(v), unit))
-}
-
-/// Decimals a volume column needs so that `m3` keeps three digits in its m³ (ft³).
-pub fn volume_places(m3: f64, u: Units, d: usize) -> usize {
-    let v = volume_in_units(m3, u);
-    if v.abs() < 1e-15 || !v.is_finite() || whole_unit_holds(m3, u, d) {
-        return d;
-    }
-    ((2.0 - v.abs().log10().floor()) as usize).clamp(d, 12)
+    fmt_volume_lang(m3, u, precision().1, crate::ui_lang())
 }
 
 /// Volume with `d` decimals and the unit name in an explicit language.
@@ -744,64 +676,6 @@ pub fn set_ui_decimal_mark(m: DecimalMark) {
     UI_MARK.with(|c| c.set(Some(m)));
 }
 
-thread_local! {
-    static PLAIN_POINTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// While it lives, a point in a number text of this thread is a decimal in every language:
-/// texts that come from a file or a filter, not from a number field.
-pub struct PlainPoints(bool);
-
-pub fn plain_points() -> PlainPoints {
-    PlainPoints(PLAIN_POINTS.with(|c| c.replace(true)))
-}
-
-impl Drop for PlainPoints {
-    fn drop(&mut self) {
-        PLAIN_POINTS.with(|c| c.set(self.0));
-    }
-}
-
-/// Decimal mark of the language an older `ru` flag stands for.
-pub fn flag_mark(ru: bool) -> DecimalMark {
-    DecimalMark::for_lang(crate::flag_lang(ru))
-}
-
-/// Number format of the language an older `ru` flag stands for.
-pub fn flag_format(ru: bool) -> NumberFormat {
-    NumberFormat::for_lang(crate::flag_lang(ru))
-}
-
-/// The interface language writes `1.234,5` and `mark` is its mark.
-fn points_group(mark: DecimalMark) -> bool {
-    mark == DecimalMark::Comma
-        && !PLAIN_POINTS.with(std::cell::Cell::get)
-        && flag_format(crate::ui_is_ru()).group == Some('.')
-}
-
-/// Text of a number field: `1.200` is a thousand two hundred where a point groups thousands.
-pub fn typed_groups(s: &str, mark: DecimalMark) -> std::borrow::Cow<'_, str> {
-    if points_group(mark) {
-        ddc_ui::numparse::join_point_groups(s)
-    } else {
-        s.into()
-    }
-}
-
-/// One plain number typed in a field, see [`typed_groups`].
-pub fn parse_field_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
-    parse_locale_number(&typed_groups(s, mark), mark)
-}
-
-/// A stored `1.234` as a field shows it, so that it reads back as the same number.
-pub fn field_text(stored: String) -> String {
-    if points_group(ui_decimal_mark()) {
-        stored.replace('.', ",")
-    } else {
-        stored
-    }
-}
-
 /// One plain number typed in the locale of `mark` (no units): `1,000.5` / `1 000,5`.
 pub fn parse_locale_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
     ddc_ui::numparse::parse(s, mark)
@@ -858,8 +732,7 @@ pub fn normalize_locale_numbers(s: &str, mark: DecimalMark, space_groups: bool) 
 /// Edit-box text without expressions to the canonical text `parse_length` reads: ft-in keeps its
 /// spaces (`5'-6 1/2"`), metric groups are glued and a trailing `mm` dropped.
 pub(crate) fn edit_text_canonical(s: &str, mark: DecimalMark) -> Result<String, InputError> {
-    let s = typed_groups(s.trim(), mark);
-    let s = s.as_ref();
+    let s = s.trim();
     if s.contains(['\'', '"', '/']) {
         let t = s.split_whitespace().collect::<Vec<_>>().join(" ");
         return normalize_locale_numbers(&t, mark, false);
@@ -963,30 +836,6 @@ fn one_rule_per_quantity_with_locale_separators() {
     assert_eq!(fmt_percent_lang(2.0, Lang::Ru), "2,0\u{a0}%");
     assert_eq!(fmt_percent_lang(2.0, Lang::En), "2.0\u{a0}%");
     assert_eq!(fmt_volume_lang(-0.0001, m, 3, Lang::Ru), "0,000\u{a0}\u{43c}³");
-}
-
-#[cfg(test)]
-#[test]
-fn a_small_volume_takes_the_unit_that_holds_it() {
-    let m = Units::Metric;
-    let en = |v: f64, d: usize| fmt_volume_auto(v, m, d, Lang::En).replace('\u{a0}', " ");
-    assert_eq!(en(95.5e-6, 3), "95.5 cm³");
-    assert_eq!(en(1.1278e-3, 3), "1.13 L");
-    assert_eq!(en(8.2e-3, 3), "8.20 L");
-    assert_eq!(en(40e-9, 3), "40.0 mm³");
-    assert_eq!(en(-95.5e-6, 3), "-95.5 cm³");
-    // nothing changes where the project's decimals hold the value, and zero stays zero
-    assert_eq!(en(0.25, 3), "0.250 m³");
-    assert_eq!(en(0.01, 3), "0.010 m³");
-    assert_eq!(en(0.0, 3), "0.000 m³");
-    assert_eq!(en(1.0, 0), "1 m³");
-    // the decimals of the project decide where the smaller unit starts
-    assert_eq!(en(0.3, 0), "300 L");
-    assert_eq!(en(95.7e-6, 6), "0.000096 m³");
-    assert_eq!(fmt_volume_auto(95.5e-6, m, 3, Lang::De), "95,5\u{a0}cm³");
-    assert_eq!(fmt_volume_auto(95.5e-6, Units::Imperial, 3, Lang::En), "5.83\u{a0}in³");
-    assert_eq!(volume_places(95.5e-6, m, 3), 7);
-    assert_eq!((volume_places(0.25, m, 3), volume_places(0.0, m, 3)), (3, 3));
 }
 
 #[cfg(test)]

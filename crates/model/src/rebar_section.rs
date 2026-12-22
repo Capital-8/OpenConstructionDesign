@@ -172,7 +172,6 @@ mod tests {
             b,
             depth: 1.0,
             far_clip: false,
-            steps: vec![],
         }
     }
 

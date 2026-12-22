@@ -4,19 +4,15 @@
 //! the selection or the point under the cursor, smooth transitions, perspective/ortho, walk
 //! and fly (WASD), the section box (handles, numbers, to selection, to level) with section
 //! fills by material, visual styles, category rules (visibility, transparency), temporary
-//! hide/isolate/focus of categories, saved 3D views (`view_def` + `prop`, see ddc-model).
+//! hide/isolate of categories, saved 3D views (`view_def` + `prop`, see ddc-model).
 //! State is [`Nav`] in the `Viewport`; [`sync`] decorates the scene after the base build.
 
 pub mod boxdrag;
 pub mod cube;
 #[cfg(test)]
 mod cut_tests;
-pub(crate) mod cutlines;
 pub mod empty;
-pub mod focus;
-pub mod free_plane;
 pub mod index_job;
-pub(crate) mod nav_ui;
 pub mod overlay;
 pub mod perf_overlay;
 pub mod saved;
@@ -80,13 +76,11 @@ impl Default for CatRule {
     }
 }
 
-/// Temporary hiding, isolation or focus of categories (3D only, not saved in the view).
+/// Temporary hiding or isolation of categories (3D only, not saved in the view).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TempCats {
     Hide(BTreeSet<String>),
     Isolate(BTreeSet<String>),
-    /// These solid, the rest of the model a pale ghost (`focus`).
-    Focus(BTreeSet<String>),
 }
 
 /// Walk (horizontal) or fly (along the view direction); speed multiplier.
@@ -121,14 +115,6 @@ pub const LABEL_KEYS: &[&str] = &[
     "cmd.view.orbit_auto",
     "cmd.view.zoom_fit",
     "cmd.view.section_box",
-    "cmd.view.section_plane",
-    "cmd.view.section_flip",
-    "v3d.cut.offset",
-    "cmd.view.section_face",
-    "v3d.cut.angle",
-    "v3d.cut.turn",
-    "v3d.cut.pick_hint",
-    "v3d.cut.remove",
     "orient_cube.cube.up",
     "orient_cube.cube.down",
     "orient_cube.cube.left",
@@ -152,9 +138,6 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.proj.to_ortho",
     "v3d.proj.to_persp",
     "v3d.temp.show_all",
-    "cmd.view.services_3d",
-    "find_replace.all_levels",
-    "mep.browser.empty",
     "v3d.box.title",
     "v3d.box.min",
     "v3d.box.max",
@@ -170,22 +153,6 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.views.delete",
     "v3d.views.none",
     "v3d.hint.nav",
-    "v3d.hint.nav_pro",
-    "v3d.hint.nav_game",
-    "v3d.hint.nav_keys",
-    "v3d.nav.orbit",
-    "v3d.nav.orbit_tip",
-    "v3d.nav.pan",
-    "v3d.nav.pan_tip",
-    "v3d.nav.fit",
-    "v3d.nav.fit_tip",
-    "v3d.nav.card_new",
-    "v3d.nav.card_changed",
-    "v3d.nav.card_changed_body",
-    "v3d.nav.card_ok",
-    "v3d.nav.card_game",
-    "v3d.nav.card_classic",
-    "v3d.nav.card_back",
     "v3d.cluster.off_empty",
     "v3d.style",
     "v3d.style.shaded",
@@ -207,8 +174,6 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.vg.visible",
     "v3d.vg.transparency",
     "v3d.vg.reset",
-    "v3d.vg.ports",
-    "v3d.vg.ports.tip",
     "v3d.cat.wall",
     "v3d.cat.door",
     "v3d.cat.window",
@@ -281,9 +246,6 @@ pub struct Nav {
     /// Categories hidden by view graphics overrides (VV).
     pub gfx_hidden: Vec<String>,
     pub temp: Option<TempCats>,
-    /// What a focus gives back on leaving; `None` outside one.
-    pub focus: Option<focus::Before>,
-    pub focus_info: focus::Info,
     /// Click on the empty-state card, run in `sync`.
     pub empty_act: Option<empty::Act>,
     /// A model job or the 3D build runs: `Some(percent)`, `Some(None)` when no amount is known.
@@ -309,10 +271,6 @@ pub struct Nav {
     pub north_deg: f64,
     north_rev: u64,
     pub vg_open: bool,
-    /// Connectors of the selected equipment are drawn (Graphics window).
-    pub ports: bool,
-    /// The Systems tab is open: the connectors of all equipment.
-    pub ports_all: bool,
     pub save_name: String,
     /// Saved 3D views of the model (id, name) and the revision the list was read at.
     pub saved: Vec<(i64, String)>,
@@ -335,36 +293,18 @@ pub struct Nav {
     pub(crate) deco: scene::Deco,
     /// Navigation hint is hidden after the first action in the view.
     pub hint_used: bool,
-    /// The hint has no spot clear of the selection: the status line says it.
-    pub hint_waits: bool,
-    /// A sticky navigation button: the left drag orbits or pans (touchpads, mice without a middle button).
-    pub hand: Option<crate::nav_scheme::Hand>,
-    /// The lens to go back to when the game scheme is left.
-    pub lens_saved: Option<f32>,
-    /// Walls between the camera and the looked-at storey that the game scheme hides on screen only;
-    /// never saved in a view, never in the model.
-    pub auto_hidden: HashSet<Sel>,
-    /// Hidden by the open view or by the game scheme: what the scene is built without.
-    pub hidden_all: HashSet<Sel>,
 }
 
 impl Default for Nav {
     fn default() -> Self {
         Self {
             hint_used: false,
-            hint_waits: false,
-            hand: None,
-            lens_saved: None,
-            auto_hidden: HashSet::new(),
-            hidden_all: HashSet::new(),
             perf: Default::default(),
             style: VisualStyle::ShadedEdges,
             caps: true,
             rules: BTreeMap::new(),
             gfx_hidden: vec![],
             temp: None,
-            focus: None,
-            focus_info: Default::default(),
             empty_act: None,
             loading: None,
             walk: None,
@@ -381,8 +321,6 @@ impl Default for Nav {
             north_deg: 0.0,
             north_rev: u64::MAX,
             vg_open: false,
-            ports: true,
-            ports_all: false,
             save_name: String::new(),
             saved: vec![],
             saved_rev: u64::MAX,
@@ -406,32 +344,19 @@ impl Nav {
 
     /// Effect quality taking the style into account: shadows and shading apply only to the shaded style.
     pub fn quality(&self, q: Quality) -> Quality {
-        if !focus::is_on(self) && self.style.effects() {
+        if self.style.effects() {
             q
         } else {
             Quality::Off
         }
     }
 
-    /// The style on screen: a focus has its own, the chosen one comes back after it.
-    pub fn drawn_style(&self) -> VisualStyle {
-        if focus::is_on(self) {
-            VisualStyle::ShadedEdges
-        } else {
-            self.style
-        }
-    }
-
-    /// The view's own rule for a category, whatever temporary mode is on.
-    fn rule_visible(&self, cat: &str) -> bool {
-        self.rules.get(cat).is_none_or(|r| r.visible) && !self.gfx_hidden.iter().any(|c| c == cat)
-    }
-
     /// Whether a category is visible (view rule and temporary mode).
     pub fn cat_visible(&self, cat: &str) -> bool {
-        let focused = matches!(&self.temp, Some(TempCats::Focus(k)) if k.contains(cat));
-        focused || self.rule_visible(cat) && match &self.temp {
-            None | Some(TempCats::Focus(_)) => true,
+        let rule = self.rules.get(cat).is_none_or(|r| r.visible)
+            && !self.gfx_hidden.iter().any(|c| c == cat);
+        rule && match &self.temp {
+            None => true,
             Some(TempCats::Hide(h)) => !h.contains(cat),
             Some(TempCats::Isolate(k)) => k.contains(cat),
         }
@@ -444,17 +369,10 @@ impl Nav {
     /// Category coverage by index (`scene::cat_index`) for the frame uniform: view rule and
     /// temporary mode without rebuilding the scene.
     pub fn coverage_table(&self) -> [f32; 16] {
-        if let Some(TempCats::Focus(keep)) = &self.temp {
-            return focus::coverage(self, keep);
-        }
         let mut t = [1.0; 16];
         for (i, c) in CATS.iter().enumerate() {
             t[i + 1] = ddc_render::style::coverage(self.cat_visible(c), self.cat_transparency(c));
         }
-        // both are "other" to the rules
-        let other = t[scene::cat_index("other") as usize];
-        t[focus::CAT_EQUIPMENT as usize] = other;
-        t[focus::CAT_SMALL as usize] = other;
         t
     }
 
@@ -462,21 +380,8 @@ impl Nav {
     pub fn set_view_hidden(&mut self, h: HashSet<Sel>) {
         if h != self.view_hidden {
             self.view_hidden = h;
-            self.rebuild_hidden();
+            self.hidden_rev += 1;
         }
-    }
-
-    /// Walls the game scheme takes off the screen for the current camera.
-    pub fn set_auto_hidden(&mut self, h: HashSet<Sel>) {
-        if h != self.auto_hidden {
-            self.auto_hidden = h;
-            self.rebuild_hidden();
-        }
-    }
-
-    fn rebuild_hidden(&mut self) {
-        self.hidden_all = self.view_hidden.union(&self.auto_hidden).copied().collect();
-        self.hidden_rev += 1;
     }
 
     /// Esc is needed by navigation (leaving walk mode): 3D tools do not take it.
@@ -530,16 +435,9 @@ impl Nav {
         self.anim = Some(Transition::new(cam.pose(), to, TRANSITION_S));
     }
 
-    /// What to fit entirely: the visible part of the model (what the cut keeps).
-    pub fn extents(bounds: Option<Aabb>, cut: impl Into<ddc_render::Clip>) -> Option<Aabb> {
-        let cut: ddc_render::Clip = cut.into();
-        if cut.turn != 0.0 || cut.plane.is_some() {
-            return match bounds {
-                Some(b) => cut.kept_bounds(&b).or(Some(b)),
-                None => cut.bx,
-            };
-        }
-        match (bounds, cut.bx) {
+    /// What to fit entirely: the visible part of the model (inside the section box).
+    pub fn extents(bounds: Option<Aabb>, section: Option<Aabb>) -> Option<Aabb> {
+        match (bounds, section) {
             (Some(b), Some(s)) => nav::intersect(&b, &s).or(Some(s)),
             (b, s) => b.or(s),
         }
@@ -550,9 +448,9 @@ impl Nav {
         sel: Option<Aabb>,
         focus: Option<Aabb>,
         bounds: Option<Aabb>,
-        cut: impl Into<ddc_render::Clip>,
+        section: Option<Aabb>,
     ) -> Option<Aabb> {
-        sel.or_else(|| Self::extents(focus.or(bounds), cut))
+        sel.or_else(|| Self::extents(focus.or(bounds), section))
     }
 
     /// Smooth "zoom to fit" keeping the same view angle; false — nothing to show.
@@ -775,52 +673,6 @@ pub fn sel_category(ed: &crate::editor::Editor, s: Sel) -> &'static str {
     }
 }
 
-/// Game scheme: the walls of the active storey that stand between the camera and the point it
-/// looks at are taken off the screen (the far ones stay). Screen only: not in the model,
-/// in print or in a saved view. A selected wall stays, and nothing is cut while a click on another
-/// storey still waits for its element.
-fn game_cut(a: &mut EditorApp) {
-    let on = crate::nav_scheme::current() == crate::nav_scheme::Scheme::Game
-        && a.view.nav.walk.is_none()
-        && !a.view.camera.ortho
-        && !a.view.e3.awaits_click(a.ed.level);
-    if !on {
-        a.view.nav.set_auto_hidden(HashSet::new());
-        return;
-    }
-    let cam = &a.view.camera;
-    let (eye, at) = (cam.eye(), cam.target);
-    let half = f64::from(cam.distance * (cam.fov_y * 0.5).tan() * a.view.nav.aspect.max(1.0)) * 0.9;
-    let segs: Vec<crate::nav_scheme::Seg> = a
-        .ed
-        .walls
-        .iter()
-        .map(|w| crate::nav_scheme::Seg { id: w.id, a: [w.a.x, w.a.y], b: [w.b.x, w.b.y] })
-        .collect();
-    let mut ids = crate::nav_scheme::near_walls(
-        [f64::from(eye.x), f64::from(eye.y)],
-        [f64::from(at.x), f64::from(at.y)],
-        half,
-        cam.pitch,
-        &segs,
-    );
-    // a selected wall, or the wall of a selected door or window, is never invisible
-    let kept: HashSet<i64> = a
-        .ed
-        .selection
-        .iter()
-        .filter_map(|s| match a.ed.whole(*s) {
-            Sel::Wall(id) => Some(id),
-            Sel::Opening(id) => a.ed.openings.iter().find(|o| o.id == id).map(|o| o.wall),
-            _ => None,
-        })
-        .collect();
-    ids.retain(|id| !kept.contains(id));
-    let mut hide: HashSet<Sel> = ids.iter().map(|id| Sel::Wall(*id)).collect();
-    hide.extend(a.ed.openings.iter().filter(|o| ids.contains(&o.wall)).map(|o| Sel::Opening(o.id)));
-    a.view.nav.set_auto_hidden(hide);
-}
-
 /// Frame: strings, units, deferred view actions, level shift, scene decoration.
 /// Called from `prepare_3d` after the base scene is built.
 pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::Tokens) {
@@ -830,7 +682,6 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         app.view.nav.labels_lang = Some(lang);
     }
     app.view.nav.units = app.ed.tool.units;
-    app.view.nav.ports_all = app.sh.ribbon.tab == "systems";
     app.view.nav.loading = match app.big.view() {
         Some(j) => {
             let pct = (j.fraction * 100.0).round().clamp(0.0, 99.0) as u8;
@@ -863,22 +714,14 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
             if let Some(c) = &mut app.view.section_plane {
                 c.lower(dz);
             }
-            if let Some(p) = &mut app.view.free {
-                p.lower(dz);
-            }
             // the home view is also in model coordinates
             if let Some((p, _)) = &mut app.view.nav.home {
                 p.target.z -= dz;
-            }
-            if let Some(f) = &mut app.view.nav.focus {
-                f.shift(dz);
             }
             app.view.nav.anim = None;
         }
     }
     app.view.nav.elevation = Some(e);
-    focus::refresh(app);
-    game_cut(app);
     crate::pointcloud::set_scene_z0(e);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);
@@ -912,7 +755,6 @@ fn msg(a: &mut EditorApp, key: &str) {
 }
 
 fn style(a: &mut EditorApp, s: VisualStyle) {
-    focus::leave(&mut a.view);
     a.view.nav.style = s;
     a.view3d = true;
 }
@@ -965,7 +807,7 @@ fn h_orbit_auto(a: &mut EditorApp) {
     a.view3d = true;
 }
 fn h_home(a: &mut EditorApp) {
-    let b = Nav::extents(a.scene.focus.or(a.scene.bounds), a.view.clip());
+    let b = Nav::extents(a.scene.focus.or(a.scene.bounds), a.view.section_box);
     let aspect = a.view.nav.aspect;
     a.view.nav.go_home(&mut a.view.camera, b, aspect);
     a.view3d = true;
@@ -1007,7 +849,6 @@ fn h_box_fit(a: &mut EditorApp) {
     };
     let pad = Vec3::splat(0.3);
     a.view.change_cut(|v| {
-        v.turn = 0.0;
         v.section_box = Some(Aabb {
             min: b.min - pad,
             max: b.max + pad,
@@ -1025,28 +866,6 @@ fn h_section_plane(a: &mut EditorApp) {
     } else if bounds.or(sel).is_none() {
         msg(a, "v3d.msg.empty");
     }
-}
-/// The section plane cuts its other side.
-fn h_section_flip(a: &mut EditorApp) {
-    let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
-    let flipped = a.view.change_cut(|v| match v.free {
-        Some(p) => {
-            v.free = Some(p.flipped());
-            true
-        }
-        None => section_plane::flip(v, bounds),
-    });
-    if flipped {
-        a.view3d = true;
-    } else {
-        msg(a, "v3d.msg.no_plane");
-    }
-}
-/// Section on a face: the next click in 3D lays the plane on the face under it. Again while
-/// waiting: not after all; with such a plane on the view: it goes.
-fn h_section_face(a: &mut EditorApp) {
-    free_plane::press(&mut a.view);
-    a.view3d = true;
 }
 fn h_caps(a: &mut EditorApp) {
     a.view.nav.caps = !a.view.nav.caps;
@@ -1067,7 +886,6 @@ fn h_level(a: &mut EditorApp) {
     let bx = level_box(b, cut);
     let level = a.ed.level;
     a.view.change_cut(|v| {
-        v.turn = 0.0;
         v.section_box = Some(bx);
         v.nav.level_view = Some((level, cut));
     });
@@ -1100,7 +918,6 @@ fn h_hide_cat(a: &mut EditorApp) {
     if c.is_empty() {
         return msg(a, "v3d.msg.no_sel");
     }
-    focus::leave(&mut a.view);
     a.view.nav.temp = Some(match a.view.nav.temp.take() {
         Some(TempCats::Hide(mut h)) => {
             h.extend(c);
@@ -1115,19 +932,9 @@ fn h_isolate_cat(a: &mut EditorApp) {
     if c.is_empty() {
         return msg(a, "v3d.msg.no_sel");
     }
-    focus::leave(&mut a.view);
     a.view.nav.temp = Some(TempCats::Isolate(c));
 }
-/// The building services alone in colour; run again to go back.
-fn h_services(a: &mut EditorApp) {
-    if focus::is_on(&a.view.nav) {
-        return focus::leave(&mut a.view);
-    }
-    focus::enter(&mut a.view, focus::services());
-    a.view3d = true;
-}
 fn h_reveal(a: &mut EditorApp) {
-    focus::leave(&mut a.view);
     a.view.nav.temp = None;
     a.view.nav.set_view_hidden(HashSet::new());
 }
@@ -1150,8 +957,6 @@ pub fn register(a: &mut EditorApp) {
         ("view.zoom_sel_3d", h_zoom_sel),
         ("view.section_box_fit", h_box_fit),
         ("view.section_plane", h_section_plane),
-        ("view.section_flip", h_section_flip),
-        ("view.section_face", h_section_face),
         ("view.section_caps", h_caps),
         ("view.level_3d", h_level),
         ("view.save_3d", h_save),
@@ -1159,7 +964,6 @@ pub fn register(a: &mut EditorApp) {
         ("view.hide_cat_3d", h_hide_cat),
         ("view.isolate_cat_3d", h_isolate_cat),
         ("view.reveal_3d", h_reveal),
-        ("view.services_3d", h_services),
     ];
     for (id, h) in list {
         a.register_command(id, *h);

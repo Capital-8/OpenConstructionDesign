@@ -423,7 +423,7 @@
  },
  {
   "id": "ui.layout.mode.reset",
-  "icon": "layout-reset",
+  "icon": "chevron-left",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",
@@ -486,61 +486,6 @@
   "group": "help",
   "priority": 8,
   "dialog": true
- },
- {
-  "id": "ui.style.ai",
-  "icon": "",
-  "mnemonic": null,
-  "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
-  "stage": "M1"
- },
- {
-  "id": "ui.style.bim",
-  "icon": "",
-  "mnemonic": null,
-  "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
-  "stage": "M1"
- },
- {
-  "id": "ui.style.simple3d",
-  "icon": "",
-  "mnemonic": null,
-  "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
-  "stage": "M1"
- },
- {
-  "id": "ui.style.draft2d",
-  "icon": "",
-  "mnemonic": null,
-  "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
-  "stage": "M1"
- },
- {
-  "id": "ui.style.own",
-  "icon": "",
-  "mnemonic": null,
-  "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
-  "stage": "M1"
- },
- {
-  "id": "ui.style.reset",
-  "icon": "",
-  "mnemonic": null,
-  "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
-  "stage": "M1",
-  "once": true
  },
  {
   "id": "ui.focus.ai",

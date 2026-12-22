@@ -11,7 +11,6 @@ fn section() -> SectionSpec {
         b: (1.0, 5.0),
         depth: 10.0,
         far_clip: false,
-        steps: vec![],
     }
 }
 

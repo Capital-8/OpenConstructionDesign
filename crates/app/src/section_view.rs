@@ -9,7 +9,6 @@ use crate::editor::{Editor, Sel};
 use crate::ui_kit::Tokens;
 use crate::units::format_length;
 use ddc_geom::{v2, V2};
-use ddc_model::cut_join::{CutEdge, Joined};
 use ddc_model::{LineClass, PlanView as Drawing, SectionSpec, ViewKind, ViewPrim};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
@@ -44,12 +43,6 @@ pub struct SectionView {
     edit: crate::section_edit::SectionEdit,
     /// The section's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
-    /// Tags and dimensions of a plan view, edited by hand.
-    ann: crate::modify_tools::ann_edit::AnnEdit,
-    /// Level marks, grid bubbles and room tags of a section or elevation, placed by hand.
-    marks: crate::modify_tools::ann_edit::MarkSel,
-    /// The cuts of the section as they meet, with the primitives they were joined from.
-    joined: Option<(Vec<ViewPrim>, Joined)>,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -250,12 +243,6 @@ impl SectionView {
         crate::interact::SectionAdapter::new(id, a, b, self.center, self.scale, [c.x as f64, c.y as f64])
     }
 
-    /// The model was replaced: the selected tags, dimension and mark were the old one's.
-    pub(crate) fn drop_annotations(&mut self) {
-        self.ann = Default::default();
-        self.marks = Default::default();
-    }
-
     pub fn refit(&mut self) {
         self.fitted = None;
     }
@@ -396,27 +383,21 @@ impl SectionView {
         }
         // navigation: middle/left drag on empty space pans, wheel zooms to the cursor
         let s = self.scale;
-        let old_left = resp.dragged_by(egui::PointerButton::Primary)
-            && !resp.drag_started_by(egui::PointerButton::Primary)
-            && !crate::annot_text::dragging()
-            && !self.edit.dragging()
-            && !self.crop.dragging()
-            && !self.ann.active()
-            && !self.marks.active();
-        // a section with nothing to fit has no scale yet: nothing to pan or zoom by
-        if crate::nav_scheme::pans_2d(&resp, ui, old_left) && s > 0.0 {
+        if resp.dragged_by(egui::PointerButton::Middle)
+            || (resp.dragged_by(egui::PointerButton::Primary)
+                && !resp.drag_started_by(egui::PointerButton::Primary)
+                && !crate::annot_text::dragging()
+                && !self.edit.dragging()
+                && !self.crop.dragging())
+        {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
-        }
-        if resp.double_clicked_by(egui::PointerButton::Middle) {
-            self.fitted = None;
-            ui.ctx().request_repaint();
         }
         let hover = resp.hover_pos();
         let c0 = rect.center();
         if let Some(h) = hover {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll != 0.0 && s > 0.0 {
+            if scroll != 0.0 {
                 let before = v2(
                     self.center.x + (h.x - c0.x) as f64 / s,
                     self.center.y - (h.y - c0.y) as f64 / s,
@@ -440,23 +421,6 @@ impl SectionView {
                 }
             } else {
                 ed.selection.clear();
-            }
-        }
-        if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
-                for e in ui.input(|i| i.events.clone()) {
-                    match e {
-                        egui::Event::Copy => {
-                            if let Some(value) = m.selected_text(ed) {
-                                crate::tools::measure::copy(ui.ctx(), ed, &value);
-                            }
-                        }
-                        egui::Event::Key { key: egui::Key::Delete | egui::Key::Backspace, pressed: true, .. } => {
-                            m.delete_selected(ed);
-                        }
-                        _ => {}
-                    }
-                }
             }
         }
         let level_tool = self.level_tool && self.plan_level.is_none();
@@ -558,25 +522,9 @@ impl SectionView {
         };
 
         vis.filter_drawing(ed, &mut d);
-        // parts hidden on screen give their place back, so the cuts join after the filter
-        let mut lines = vec![];
-        if plan_level.is_none() {
-            if self.joined.as_ref().is_none_or(|j| j.0 != d.prims) {
-                let j = ddc_model::cut_join::join(&d.prims);
-                self.joined = Some((d.prims.clone(), j));
-            }
-            if let Some((_, j)) = &self.joined {
-                d.prims.clone_from(&j.prims);
-                lines.clone_from(&j.lines);
-            }
-        }
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
-        if plan_level.is_none() {
-            // the marks stand where the user put them (the sheet's copy gets the same shifts)
-            let _ = ed.model.place_view_hands(key, &mut d.prims);
-        }
         // selection: the section under the cursor, else the nearest edge (5 px)
         let pick = |p: Pos2| -> Option<(&'static str, i64)> {
             let w = to_w(p);
@@ -629,49 +577,11 @@ impl SectionView {
         }
         // the measure tool picks points of the cut plane (the same record the plan saves)
         let measuring = ms.is_some() && plan_level.is_none();
-        // on the click only: a pointer passing over the pane keeps the plan's tool and its picks
-        if let Some(m) = ms.as_mut().filter(|_| measuring && resp.clicked()) {
-            m.fit_section();
-        }
-        // distances are between points of the drawing: the pointer goes to the one near it
-        let by_points = |m: &crate::tools::measure::MeasureTool| {
-            use crate::edit3d::measure_saved::Mode;
-            // a face mode turns into Distance on the click, so it snaps as one
-            !matches!(m.mode, Mode::Point | Mode::Radius | Mode::Chain)
-        };
-        let measure_snap = match (ms.as_ref().filter(|m| measuring && by_points(m)), hover) {
-            (Some(_), Some(h)) if !ed.tool.no_snap => {
-                let w = to_w(h);
-                crate::tools::measure::section_snap(&d.prims, (w.x, w.y), 12.0 / s)
-            }
-            _ => None,
-        };
-        if let (Some(sn), Some(sp)) = (measure_snap, &spec) {
-            let at = to_s((sn.p.x, sn.p.y));
-            self.pointer = self.adapter(id, sp, c0).map(|a| {
-                use crate::interact::ViewAdapter;
-                a.pointer([at.x, at.y])
-            });
-        }
         // a click while the number field is open belongs to the field, not to the cut
         let field_open = ms.as_ref().is_some_and(|m| m.edit.is_some());
         if let (true, true, Some(m)) = (measuring && !field_open, resp.clicked(), ms.as_mut()) {
             use crate::tools::measure::MeasureOut as O;
-            // a click on a value picks it, unless a point is wanted there
-            let on_value = m.picks.is_empty()
-                && measure_snap.is_none()
-                && match (&spec, resp.interact_pointer_pos()) {
-                    (Some(sp), Some(at)) => self.adapter(id, sp, c0).is_some_and(|ad| {
-                        let to_screen = |q: [f64; 3]| crate::tools::measure::section_screen(&ad, q);
-                        m.select_on(ed, ddc_model::ViewKey::Section(id), at, &to_screen, 12.0)
-                    }),
-                    _ => false,
-                };
-            if on_value {
-                let value = m.selected_text(ed).unwrap_or_default();
-                crate::tools::measure::copy(ui.ctx(), ed, &value);
-            }
-            let out = match self.pointer.filter(|_| !on_value).and_then(|p| p.point()) {
+            let out = match self.pointer.and_then(|p| p.point()) {
                 Some(q) => m.click_point(ed, ddc_model::ViewKey::Section(id), [q.x, q.y, q.z]),
                 None => O::Nothing,
             };
@@ -686,21 +596,7 @@ impl SectionView {
             && !level_tool
             && !measuring
             && self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Section(id), &to_v, &to_w);
-        let free = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
-        let ann_took = free
-            && match plan_level {
-                Some(l) => {
-                    let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
-                    self.ann.input(ui, &resp, ed, l, l, 0.0, &to_m, r)
-                }
-                None if spec.is_some() => {
-                    let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
-                    let r = crate::overlay::GRIP_HIT_PX as f64 / s;
-                    self.marks.input(ui, &resp, ed, key, &handles, &|p| to_w(p), r)
-                }
-                None => false,
-            };
-        let editing = free && !ann_took && !(crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()));
+        let editing = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
         match &frame {
             Some(f) if editing => {
                 if resp.drag_started_by(egui::PointerButton::Primary) {
@@ -721,7 +617,7 @@ impl SectionView {
             }
             _ => self.edit.cancel(),
         }
-        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring && !ann_took {
+        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring {
             ed.selection = resp
                 .interact_pointer_pos()
                 .and_then(pick)
@@ -843,7 +739,7 @@ impl SectionView {
             }
         }
         let hatch_st = Stroke::new(0.6, t.cut.gamma_multiply(0.35));
-        for (i, p) in d.prims.iter().enumerate() {
+        for p in &d.prims {
             if let ViewPrim::SectionCut {
                 table,
                 element,
@@ -865,23 +761,17 @@ impl SectionView {
                     *element,
                     if k == 3 || k == 4 { lw[1] } else { lw[0] },
                 );
-                let line = gfx.line_at(table, *element, t.cut);
-                let st = |w: f32| t.ov().state(sel, is_hot, Stroke::new(w, line));
-                let Some(own) = lines.get(i).filter(|_| !sel && !is_hot) else {
-                    for r in all {
-                        painter.add(egui::Shape::closed_line(r, st(w)));
+                let st = t.ov().state(
+                    sel,
+                    is_hot,
+                    Stroke::new(w, gfx.line_at(table, *element, t.cut)),
+                );
+                for r in &all {
+                    let mut pts = r.clone();
+                    if let Some(&f) = pts.first() {
+                        pts.push(f);
                     }
-                    continue;
-                };
-                for l in own {
-                    let w = match l.kind {
-                        CutEdge::Outer => w,
-                        CutEdge::Joint => w.min(lw[1]),
-                        CutEdge::Layer => w.min(lw[2]),
-                    };
-                    let pts = l.pts.iter().map(|&q| to_s(q)).collect();
-                    let shape = if l.closed { egui::Shape::closed_line(pts, st(w)) } else { egui::Shape::line(pts, st(w)) };
-                    painter.add(shape);
+                    painter.add(egui::Shape::line(pts, st));
                 }
             }
         }
@@ -939,10 +829,6 @@ impl SectionView {
             crate::modify_tools::dims::draw_level(&painter, ed, l, &anno_to_s, t);
             let tags = self.plan_tags(ed, l);
             crate::modify_tools::tags::draw_tag_list(&painter, tags, &anno_to_s, t, None);
-            self.ann.draw(ed, &painter, &|q| to_s((q.x, q.y)), t);
-        } else if spec.is_some() {
-            let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
-            self.marks.draw(&painter, &handles, &|q| to_s((q.x, q.y)), t);
         }
         crate::annot_text::draw(ui, &painter, rect, ed, t, &anno_to_s, anno_view);
         // tool preview (session, else the wall draft of the plan) as its cut by this view
@@ -995,14 +881,7 @@ impl SectionView {
             if let Some(ad) = self.adapter(id, sp, c0) {
                 let to_screen = |q: [f64; 3]| crate::tools::measure::section_screen(&ad, q);
                 crate::tools::measure::draw_section(&painter, ed, id, &to_screen, t);
-                if let Some(m) = ms.as_ref().filter(|_| measuring) {
-                    let picks: Vec<_> = m.picks.points(&ed.model).into_iter().filter_map(to_screen).collect();
-                    crate::tools::measure::paint_picks(&painter, &picks, ui.ctx().pointer_hover_pos(), t);
-                }
             }
-        }
-        if let Some(sn) = measure_snap {
-            crate::plan_view::snap_marker(&painter, &to_v, sn, &[sn], 0, None, &t.ov());
         }
         if let Some(f) = frame.as_ref().filter(|_| editing) {
             let ghost = Stroke::new(1.5, t.ov().preview);
@@ -1034,30 +913,6 @@ impl SectionView {
                 .flatten()
             {
                 crate::tools::level_place(ed, to_w(q).y);
-            }
-        }
-        if let (true, Some(mode)) = (measuring, ms.as_ref().map(|m| m.mode)) {
-            use crate::edit3d::measure_saved::Mode;
-            use crate::tools::measure as tm;
-            let view = ddc_model::ViewKey::Section(id);
-            let any = !tm::shown(ed, &[view]).is_empty();
-            let at = rect.left_top() + Vec2::new(12.0, 52.0);
-            let modes = [Mode::Distance, Mode::Angle, Mode::Slope];
-            match tm::strip(ui.ctx(), "section", at, mode, &modes, false, any) {
-                Some(tm::StripAct::Mode(m)) => *ms = Some(tm::MeasureTool::new(m)),
-                Some(tm::StripAct::DeleteAll) => {
-                    let ids = tm::shown(ed, &[view]).iter().map(|i| i.id).collect();
-                    tm::delete(ed, ids);
-                }
-                Some(tm::StripAct::Keep) | None => {}
-            }
-            tm::list(ui.ctx(), ed, "section", &[view]);
-            let zoom = tm::take_zoom(ui.ctx(), "section");
-            if let (Some(q), Some(sp)) = (zoom, &spec) {
-                let screen = self.adapter(id, sp, c0).and_then(|ad| tm::section_screen(&ad, q));
-                if let Some(screen) = screen {
-                    self.center = to_w(screen);
-                }
             }
         }
     }
@@ -1155,14 +1010,12 @@ fn draw_mark(
 ) {
     let (a, b) = sec::ends(s);
     let n = sec::look(s);
-    let line: Vec<Pos2> = ddc_model::section_steps::path(s).into_iter().map(|p| to_s(v2(p.0, p.1))).collect();
-    let (Some(&pa), Some(&pb)) = (line.first(), line.last()) else { return };
-    let dir = to_s(b) - to_s(a);
-    let len = dir.length();
+    let (pa, pb) = (to_s(a), to_s(b));
+    let len = (pb - pa).length();
     if len < 2.0 {
         return;
     }
-    let dir = dir / len;
+    let dir = (pb - pa) / len;
     let nn = (to_s(a + n) - pa).normalized();
     let label = mark_label(s);
     let font = egui::FontId::new(
@@ -1172,8 +1025,7 @@ fn draw_mark(
     match s.kind {
         ViewKind::Section => {
             // view depth: thin dashed line
-            let deep = to_s(a + n * s.depth) - to_s(a);
-            let far = [pa + deep, pb + deep];
+            let far = [to_s(a + n * s.depth), to_s(b + n * s.depth)];
             let faint = Stroke::new(1.0, col.gamma_multiply(0.28));
             painter.extend(egui::Shape::dashed_line(
                 &[pa, far[0], far[1], pb],
@@ -1182,19 +1034,8 @@ fn draw_mark(
                 4.0,
             ));
             // line: thin dash-dot, thickened dashes at the ends
-            for w in line.windows(2) {
-                dash_dot(painter, w[0], w[1], Stroke::new(1.0, col));
-            }
-            // every corner of a jog is a thick angle
-            for w in line.windows(3) {
-                for to in [w[0], w[2]] {
-                    let l = (to - w[1]).length();
-                    if l > 0.5 {
-                        painter.line_segment([w[1], w[1] + (to - w[1]) * (10.0f32.min(l / 2.0) / l)], Stroke::new(2.6, col));
-                    }
-                }
-            }
-            let end = 18.0f32.min(line[0].distance(line[1]) / 2.0).min(line[line.len() - 1].distance(line[line.len() - 2]) / 2.0);
+            dash_dot(painter, pa, pb, Stroke::new(1.0, col));
+            let end = 18.0f32.min(len / 2.0);
             painter.line_segment([pa, pa + dir * end], Stroke::new(2.6, col));
             painter.line_segment([pb, pb - dir * end], Stroke::new(2.6, col));
             for (p, out) in [(pa, -dir), (pb, dir)] {
@@ -1275,7 +1116,7 @@ mod tests {
         let ty = types(&mut ed.model);
         let lv = ed.level;
         let w = storey(&mut ed.model, lv, ty, 3, 2);
-        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true, steps: vec![] };
+        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true };
         let id = ed.model.add_view_def(&spec).unwrap();
         ed.reload().unwrap();
         ed.bg = true;
@@ -1328,7 +1169,6 @@ mod tests {
             b,
             depth,
             far_clip: false,
-            steps: vec![],
         };
         let mut drawn = std::collections::BTreeMap::new();
         for s in [
@@ -1389,8 +1229,6 @@ mod tests {
 
     #[test]
     fn a_drag_in_a_section_edits_the_selected_wall_and_pans_elsewhere() {
-        // this is the classic scheme: the left drag on empty paper pans
-        crate::nav_scheme::set(crate::nav_scheme::Scheme::Classic);
         let mut ed = Editor::new_in_memory().unwrap();
         let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
         let wall_type = ed.model.add_wall_type("W section", &layer).unwrap();
@@ -1437,98 +1275,6 @@ mod tests {
         assert!((now(&ed).height - 3.5).abs() < 1e-5, "{:?}", now(&ed));
         ed.undo();
         assert!((now(&ed).height - 3.0).abs() < 1e-5);
-    }
-
-    /// A drag of `button` (with Space held when `space`) from `a` to `b` in four steps.
-    fn drag_with(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, button: egui::PointerButton, space: bool, a: Pos2, b: Pos2) -> String {
-        let mut seen = String::new();
-        let btn = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
-        let key = |pressed| egui::Event::Key {
-            key: egui::Key::Space,
-            physical_key: Some(egui::Key::Space),
-            pressed,
-            repeat: false,
-            modifiers: Default::default(),
-        };
-        frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(a)]);
-        if space {
-            frame(v, ed, id, ctx, vec![key(true)]);
-        }
-        frame(v, ed, id, ctx, vec![btn(a, true)]);
-        for k in 1..=4 {
-            let p = a + (b - a) * (k as f32 / 4.0);
-            frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(p)]);
-            let held = ctx.input(|i| (i.key_down(egui::Key::Space), i.pointer.button_down(button)));
-            seen += &format!("[space, button, dragged] {held:?} {:?}; ", ctx.dragged_id());
-        }
-        frame(v, ed, id, ctx, vec![btn(b, false)]);
-        if space {
-            frame(v, ed, id, ctx, vec![key(false)]);
-        }
-        seen
-    }
-
-    /// The default scheme: the left button on empty paper does not pan (it is for selecting and
-    /// frames); the middle button pans, and so does Space + left for a mouse without a middle button;
-    /// a double middle click fits the drawing again.
-    #[test]
-    fn in_a_section_only_the_middle_button_or_space_pans() {
-        use egui::PointerButton::{Middle, Primary};
-        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
-        let mut ed = Editor::new_in_memory().unwrap();
-        // a wall the section line crosses: the drawing has something to fit
-        let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
-        let wall_type = ed.model.add_wall_type("W section", &layer).unwrap();
-        let spec = ddc_model::WallSpec {
-            a: (4.0, 0.0),
-            b: (4.0, 4.0),
-            level: ed.level,
-            base_offset: 0.0,
-            height: 3.0,
-            wall_type,
-            offset0: None,
-        };
-        ed.model.add_wall(&spec).unwrap();
-        let sec = sec::spec_from("S", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap();
-        let id = ed.model.add_view_def(&sec).unwrap();
-        ed.reload().unwrap();
-        let ctx = ddc_ui::theme::headless_ctx();
-        let mut v = SectionView::default();
-        for _ in 0..3 {
-            frame(&mut v, &mut ed, id, &ctx, vec![]);
-        }
-        let (p, q) = (Pos2::new(300.0, 250.0), Pos2::new(380.0, 290.0));
-        let finite = |c: V2| c.x.is_finite() && c.y.is_finite();
-        assert!(v.scale > 0.0, "the section was not fitted");
-        let c = v.center;
-        drag_with(&mut v, &mut ed, id, &ctx, Primary, false, p, q);
-        assert_eq!(v.center, c, "the left drag panned the drawing");
-        drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
-        assert!(finite(v.center) && (v.center - c).len() > 0.01, "the middle drag did not pan");
-        let c = v.center;
-        let seen = drag_with(&mut v, &mut ed, id, &ctx, Primary, true, p, q);
-        assert!(finite(v.center) && (v.center - c).len() > 0.01, "Space + left did not pan: {seen}");
-        let moved = v.center;
-        let btn = |pressed| egui::Event::PointerButton { pos: p, button: Middle, pressed, modifiers: Default::default() };
-        frame(&mut v, &mut ed, id, &ctx, vec![egui::Event::PointerMoved(p)]);
-        for _ in 0..2 {
-            frame(&mut v, &mut ed, id, &ctx, vec![btn(true)]);
-            frame(&mut v, &mut ed, id, &ctx, vec![btn(false)]);
-        }
-        for _ in 0..2 {
-            frame(&mut v, &mut ed, id, &ctx, vec![]);
-        }
-        assert_ne!(v.center, moved, "a double middle click did not fit the drawing");
-
-        let mut ed = Editor::new_in_memory().unwrap();
-        let id = ed.model.add_view_def(&sec::spec_from("E", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap()).unwrap();
-        ed.reload().unwrap();
-        let mut v = SectionView::default();
-        for _ in 0..3 {
-            frame(&mut v, &mut ed, id, &ctx, vec![]);
-        }
-        drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
-        assert!(finite(v.center), "a drag in an empty section lost the centre: {:?}", (v.center.x, v.center.y));
     }
 
     #[test]

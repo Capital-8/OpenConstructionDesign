@@ -52,13 +52,9 @@ impl SceneProvider for Provider {
     }
 }
 
-pub fn register() {
-    scene3d::register(Arc::new(Provider));
-}
-
 /// Attach the provider (the old `scene_meshes` path is switched off) and the properties command.
 pub fn install(app: &mut EditorApp) {
-    register();
+    scene3d::register(Arc::new(Provider));
     app.register_command("arch.roof_edges", props_or_list);
 }
 

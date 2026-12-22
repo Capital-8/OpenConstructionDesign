@@ -256,11 +256,10 @@ fn table(f: &Family, types: &[FamilyType], st: Style) -> Vec<Vec<String>> {
     let mut head = vec!["Type".to_string()];
     for p in &cols {
         let u = unit_of(p.kind);
-        let name = f.label(&p.name);
         head.push(if u.is_empty() {
-            name.to_string()
+            p.name.clone()
         } else {
-            format!("{name} ({u})")
+            format!("{} ({u})", p.name)
         });
     }
     let mut out = vec![head];
@@ -365,14 +364,6 @@ pub(super) fn header(h: &str) -> (String, Option<String>) {
     (h.to_string(), None)
 }
 
-/// `header`, where a shown name with brackets of its own (`Width (clear)`) is a name, not a unit.
-pub fn column(f: &Family, h: &str) -> (String, Option<String>) {
-    match super::name::shown(h) {
-        Ok(t) if f.labels.iter().any(|l| l.1 == t) => (t, None),
-        _ => header(h),
-    }
-}
-
 fn cell_value(
     kind: Kind,
     raw: &str,
@@ -467,8 +458,8 @@ pub fn plan_import(
     let mut cols = vec![];
     let mut warnings = vec![];
     for h in &head[1..] {
-        let (name, mut unit) = column(f, h);
-        let p = f.param_shown(&name).ok_or_else(|| CatalogError {
+        let (name, mut unit) = header(h);
+        let p = f.param(&name).ok_or_else(|| CatalogError {
             line: *hl,
             msg: format!("unknown parameter {name}"),
         })?;
@@ -485,7 +476,7 @@ pub fn plan_import(
             });
             unit = Some(project_length.to_string());
         }
-        if p.formula.is_some() || f.ext.has_text_formula(&p.name) {
+        if p.formula.is_some() || f.ext.has_text_formula(&name) {
             return Err(CatalogError {
                 line: *hl,
                 msg: format!("{name} is a formula and cannot be set"),
@@ -493,7 +484,7 @@ pub fn plan_import(
         }
         if cols
             .iter()
-            .any(|c: &(&super::Param, Option<String>)| c.0.name == p.name)
+            .any(|c: &(&super::Param, Option<String>)| c.0.name == name)
         {
             return Err(CatalogError {
                 line: *hl,

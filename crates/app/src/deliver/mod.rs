@@ -142,54 +142,6 @@ impl Outputs {
     }
 }
 
-/// Which files of an earlier delivery the person ticked to be replaced. Without the tick a file
-/// that is there when the writing ends stays, and the new one gets a free name.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Replace {
-    pub pdf: bool,
-    pub ifc: bool,
-}
-
-/// The ticks of one card, good only for the files it showed.
-#[derive(Clone, Debug, Default)]
-pub struct Ticks {
-    shown: Option<Target>,
-    pub replace: Replace,
-}
-
-impl Ticks {
-    /// The ticks for the files of `target`; those given for other files are dropped.
-    pub fn at(&mut self, target: &Target) -> &mut Replace {
-        if self.shown.as_ref() != Some(target) {
-            *self = Ticks { shown: Some(target.clone()), replace: Replace::default() };
-        }
-        &mut self.replace
-    }
-}
-
-/// Moves a written file to `want`, or to a free name beside it. A failure leaves no empty file
-/// behind under the name it took.
-fn take_name(from: &Path, want: &Path) -> std::io::Result<PathBuf> {
-    let to = claim(want)?;
-    if let Err(e) = std::fs::rename(from, &to) {
-        // ours and still empty: nobody has written into it
-        if std::fs::metadata(&to).is_ok_and(|m| m.len() == 0) {
-            let _ = std::fs::remove_file(&to);
-        }
-        return Err(e);
-    }
-    Ok(to)
-}
-
-/// `path` if nothing is there, else the next free name; either way taken, as an empty file.
-fn claim(path: &Path) -> std::io::Result<PathBuf> {
-    match std::fs::OpenOptions::new().write(true).create_new(true).open(path) {
-        Ok(_) => Ok(path.to_path_buf()),
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => crate::save::job::claim_free(path, ""),
-        Err(e) => Err(e),
-    }
-}
-
 /// Where the files go: a folder named after the project, beside the project file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
@@ -300,9 +252,6 @@ pub struct Run {
     /// Cancel was pressed and the running output has not ended yet.
     stopping: bool,
     ru: bool,
-    replace: Replace,
-    /// The folder the running output is written in before it takes its name.
-    stage: Option<PathBuf>,
 }
 
 impl Run {
@@ -330,14 +279,7 @@ impl Run {
             began: web_time::Instant::now(),
             stopping: false,
             ru,
-            replace: Replace::default(),
-            stage: None,
         }
-    }
-
-    pub fn replacing(mut self, replace: Replace) -> Run {
-        self.replace = replace;
-        self
     }
 
     pub fn rows(&self) -> &[Row] {
@@ -426,7 +368,8 @@ impl Run {
             ifc: again(Kind::Ifc),
             schema: self.outputs.schema,
         };
-        o.any().then(|| Run::start(o, self.target.clone(), self.sheets.clone(), self.ru).replacing(self.replace))
+        o.any()
+            .then(|| Run::start(o, self.target.clone(), self.sheets.clone(), self.ru))
     }
 
     /// One frame of work; true once every output has ended.
@@ -486,66 +429,6 @@ impl Run {
         }
     }
 
-    /// Where an output is written: its own place when it may replace what is there, else a
-    /// folder of this run, so the name is chosen when the file is complete.
-    fn write_to(&mut self, ext: &str, replace: bool) -> Result<PathBuf, String> {
-        let target = self.target.file(ext);
-        if replace {
-            return Ok(target);
-        }
-        // a folder left by an earlier run may hold a finished file: never reused or removed
-        let mut n = 0u32;
-        let dir = loop {
-            let dir = self.target.dir.join(format!(".writing-{}-{ext}-{n}", ddc_model::process_id()));
-            match std::fs::create_dir(&dir) {
-                Ok(()) => break dir,
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
-                Err(e) => return Err(e.to_string()),
-            }
-        };
-        let path = dir.join(target.file_name().unwrap_or_default());
-        self.stage = Some(dir);
-        Ok(path)
-    }
-
-    /// Gives the files of an ended output their names; an existing file is never taken.
-    fn publish(&mut self, kind: Kind) {
-        if !self.at(kind).ended() {
-            return;
-        }
-        let Some(stage) = self.stage.take() else {
-            return;
-        };
-        let dir = self.target.dir.clone();
-        let mut stuck = None;
-        if let State::Done { files, note } = self.at(kind) {
-            for f in files.iter_mut().filter(|f| f.starts_with(&stage)) {
-                let want = dir.join(f.file_name().unwrap_or_default());
-                match take_name(f, &want) {
-                    Ok(to) => {
-                        if let Some(n) = note {
-                            *n = n.replace(&f.display().to_string(), &to.display().to_string());
-                        }
-                        *f = to;
-                    }
-                    Err(e) => stuck = Some(format!("{}: {e}", f.display())),
-                }
-            }
-        }
-        match stuck {
-            // the written file stays where it is, and the message says where
-            Some(why) => *self.at(kind) = State::Failed(why),
-            // emptied by the moves; with anything left in it, it stays
-            None if matches!(self.at(kind), State::Done { .. }) => {
-                let _ = std::fs::remove_dir(&stage);
-            }
-            // nothing was finished
-            None => {
-                let _ = std::fs::remove_dir_all(&stage);
-            }
-        }
-    }
-
     fn begin_print(&mut self, ed: &Editor, i: usize) {
         if self.sheets.is_empty() {
             let m = crate::tr_lang(self.ru, "deliver.err.no_sheets", &[]);
@@ -554,10 +437,7 @@ impl Run {
         }
         let mut p = Print::new(None);
         p.pdf = self.outputs.pdf;
-        let target = match self.write_to("pdf", self.replace.pdf) {
-            Ok(t) => t,
-            Err(e) => return self.rows[i].state = State::Failed(e),
-        };
+        let target = self.target.file("pdf");
         let run = PrintRun::start(ed, &p, &self.sheets, &target);
         self.active = Some(Active::Print(Box::new(run)));
     }
@@ -576,10 +456,7 @@ impl Run {
             Ok(s) => s,
             Err(e) => return self.rows[i].state = State::Failed(e),
         };
-        let target = match self.write_to("ifc", self.replace.ifc) {
-            Ok(t) => t,
-            Err(e) => return self.rows[i].state = State::Failed(e),
-        };
+        let target = self.target.file("ifc");
         let req = SaveRequest {
             snapshot: snap.path().to_path_buf(),
             target: target.clone(),
@@ -613,7 +490,6 @@ impl Run {
                     return;
                 }
                 *self.at(Kind::Print) = print_state(p.finish(ru), &self.target, ru);
-                self.publish(Kind::Print);
             }
             Active::Ifc(mut j, target) => match j.poll_finished() {
                 Poll::Running => self.active = Some(Active::Ifc(j, target)),
@@ -621,9 +497,6 @@ impl Run {
                 Poll::Failed(e) => *self.at(Kind::Ifc) = State::Failed(e),
                 Poll::Cancelled => *self.at(Kind::Ifc) = State::Cancelled,
             },
-        }
-        if self.active.is_none() {
-            self.publish(Kind::Ifc);
         }
         if self.active.is_none() && self.rows.iter().all(|r| r.state != State::Waiting) {
             // the temp copy of a project in memory goes once nothing reads it
@@ -679,10 +552,6 @@ fn ifc_state(r: Result<IfcDone, Failure>, target: &Path, ru: bool) -> State {
             files: vec![k],
             note: Some(message),
         },
-        // the save guard answers with a catalog key, worded for Save: the card has its own words
-        Err(f) if f.message == crate::save::guard::EMPTY_OVER_FULL => {
-            State::Failed(crate::tr_lang(ru, "deliver.err.empty_over_full", &[]))
-        }
         Err(f) => State::Failed(f.message),
     }
 }

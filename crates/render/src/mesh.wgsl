@@ -261,7 +261,7 @@ fn vs_ground(@builtin(vertex_index) k: u32) -> VOut {
 // penumbra switch (`look.z`) the disc radius grows with the distance to the nearest blockers
 // found by 4 depth reads (contact-hardening look); otherwise it is a fixed 1.5 texels.
 fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
-    let dims = shadow_dims();
+    let dims = vec2<f32>(textureDimensions(shadow_tex));
     let texel = 1.0 / dims;
     let ang = 6.2831853 * sample_turn(fract(52.9829189 * fract(dot(vec2<f32>(uv * dims), vec2<f32>(0.06711056, 0.00583715)))));
     let rot = vec2<f32>(cos(ang), sin(ang));
@@ -274,7 +274,7 @@ fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
             let d = vec2<f32>(cos(a), sin(a)) * 5.0;
             let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
             let px = vec2<i32>(clamp(uv * dims + q, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
-            let bz = textureLoad(shadow_raw, px + vec2<i32>(i32(csm_i * dims.x), 0), 0).x;
+            let bz = textureLoad(shadow_raw, px, 0).x;
             let zq = z + dot(vec2<f32>(px) + vec2<f32>(0.5) - uv * dims, g);
             if (bz > zq) {
                 gap = gap + (bz - zq);
@@ -292,32 +292,15 @@ fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
         let a = f32(j) * 2.3999632;
         let d = vec2<f32>(cos(a), sin(a)) * r;
         let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
-        s = s + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uv + q * texel), z + dot(q, g));
+        s = s + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + q * texel, z + dot(q, g));
     }
     return s * 0.125;
 }
 
-// The light camera being read and its place in the shadow atlas (cascades side by side, one
-// square map each; a single map is the atlas of one). Set by `sun_light_at`.
-var<private> lvp: mat4x4<f32>;
-var<private> csm_i: f32 = 0.0;
-var<private> csm_n: f32 = 1.0;
-
-// Side of one cascade's map in texels, as a vector.
-fn shadow_dims() -> vec2<f32> {
-    return vec2<f32>(f32(textureDimensions(shadow_tex).y));
-}
-
-// Cascade-local uv to atlas uv; clamped half a texel inside, so taps never read a neighbour.
-fn atlas_uv(uv: vec2<f32>) -> vec2<f32> {
-    let h = 0.5 / shadow_dims().x;
-    return vec2<f32>((csm_i + clamp(uv.x, h, 1.0 - h)) / csm_n, uv.y);
-}
-
 // One shadow-map texel in metres, from the width of the fitted light box.
 fn shadow_texel_m() -> f32 {
-    let row0 = vec3<f32>(lvp[0].x, lvp[1].x, lvp[2].x);
-    return 2.0 / (max(length(row0), 1e-6) * shadow_dims().x);
+    let row0 = vec3<f32>(u.light_vp[0].x, u.light_vp[1].x, u.light_vp[2].x);
+    return 2.0 / (max(length(row0), 1e-6) * f32(textureDimensions(shadow_tex).x));
 }
 
 // Plane of the face being lit, set by the entry points (derivatives need uniform control flow).
@@ -333,67 +316,23 @@ fn sun_light(p: vec3<f32>, n: vec3<f32>) -> f32 {
     return sun_light_at(p, n, 1.0);
 }
 
-// Width of the zone where a cascade fades into the next, as a share of its box side: the texel
-// size jumps there, and with it the softness and the offset of a shadow edge.
-const CSM_BLEND: f32 = 0.1;
-
-// How deep the point lies inside the box of cascade `k`, as a share of the box side; <= 0 outside.
-// A few texels at the sides are kept for the filter taps.
-fn csm_inside(k: u32, p: vec3<f32>) -> f32 {
-    let m = u.csm[k];
-    let c = m * vec4<f32>(p, 1.0);
-    if (c.z > 1.0) { return 0.0; }
-    let q = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
-    let side = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)) - 6.0 / shadow_dims().x;
-    let row0 = vec3<f32>(m[0].x, m[1].x, m[2].x);
-    let row2 = vec3<f32>(m[0].z, m[1].z, m[2].z);
-    return min(side, c.z * 0.5 * length(row0) / max(length(row2), 1e-12));
-}
-
 // `own`: 1 for a surface that is in the shadow map itself, 0 for the ground.
 fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     // the sun is below the horizon (`with_sun`): sky light only
     if (u.tone.y > 0.5) { return 0.0; }
-    if (SUN_MAPS == 0u || u.params.w < 0.5) { return 1.0; }
-    let count = u32(clamp(u.csm_far.w, 1.0, 3.0));
-    if (SUN_MAPS < 2u || count < 2u) {
-        lvp = u.light_vp;
-        csm_i = 0.0;
-        csm_n = 1.0;
-        return sun_map(p, n, own);
-    }
-    // the finest cascade that holds the point; near the border of its box it fades into the next,
-    // the last one covers everything visible
-    csm_n = f32(count);
-    var s = 0.0;
-    var left = 1.0;
-    for (var k = 0u; k < count; k = k + 1u) {
-        var w = 1.0;
-        if (k + 1u < count) { w = smoothstep(0.0, CSM_BLEND, csm_inside(k, p)); }
-        if (w <= 0.0) { continue; }
-        csm_i = f32(k);
-        lvp = u.csm[k];
-        s = s + left * w * sun_map(p, n, own);
-        left = left * (1.0 - w);
-        if (left <= 0.0) { break; }
-    }
-    return s;
-}
-
-// The sun through the map of the light camera `lvp` (`csm_i` of `csm_n` in the atlas).
-fn sun_map(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
+    if (u.params.w < 0.5) { return 1.0; }
     let tm = shadow_texel_m();
-    let c = lvp * vec4<f32>(p + n * (tm * 0.7), 1.0);
+    let c = u.light_vp * vec4<f32>(p + n * (tm * 0.7), 1.0);
     let uv = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
     // reverse depth: beyond the far plane z < 0, towards the light - larger
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || c.z < 0.0) { return 1.0; }
-    let texel = 1.0 / shadow_dims();
-    let row2 = vec3<f32>(lvp[0].z, lvp[1].z, lvp[2].z);
+    let texel = 1.0 / vec2<f32>(textureDimensions(shadow_tex));
+    let row2 = vec3<f32>(u.light_vp[0].z, u.light_vp[1].z, u.light_vp[2].z);
     // The map holds true depths: whatever lies inside a solid lies behind its surface there, so a
     // covered bar cannot shade the face above it. Every tap compares with the receiver's own plane
     // at the tap; the bias covers the one texel a tap reads around itself.
-    let row0 = vec3<f32>(lvp[0].x, lvp[1].x, lvp[2].x);
-    let row1 = vec3<f32>(lvp[0].y, lvp[1].y, lvp[2].y);
+    let row0 = vec3<f32>(u.light_vp[0].x, u.light_vp[1].x, u.light_vp[2].x);
+    let row1 = vec3<f32>(u.light_vp[0].y, u.light_vp[1].y, u.light_vp[2].y);
     let f = facet / max(length(facet), 1e-20);
     let fl = dot(f, normalize(-u.light_dir.xyz));
     let nl = select(min(fl, -0.08), max(fl, 0.08), fl >= 0.0);
@@ -413,10 +352,10 @@ fn sun_map(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
         zj = z + dot(q, g);
     }
     let e = g * 0.9;
-    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(-o.x, -o.y)), zj - e.x - e.y)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(o.x, -o.y)), zj + e.x - e.y)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(-o.x, o.y)), zj - e.x + e.y)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(o.x, o.y)), zj + e.x + e.y);
+    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, -o.y), zj - e.x - e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, -o.y), zj + e.x - e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, o.y), zj - e.x + e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, o.y), zj + e.x + e.y);
     return s * 0.25;
 }
 
@@ -625,54 +564,11 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     // the world size of a pixel along the line, before any branch
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
-    o.color = line_ink(i);
+    o.color = shade(i);
     o.depth = line_depth(i, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
     return o;
-}
-
-// Ghost pass: only the faces of ghost categories, before everything else and without depth, so
-// the solid categories are drawn over them untouched. Panes are ghosts like walls; edges, fills
-// and drawing aids stay out.
-@vertex
-fn vs_ghost(v: VIn) -> VOut {
-    var o = xform(v);
-    let t = v.tag & 0xF0007FFFu;
-    let face = v.tag < 0x80000000u && (v.tag & 0xF0000000u) != 0x10000000u && t != 26u && t != 27u;
-    if (face && cat_cov(v.tag) < 0.0) {
-        o.clip = u.view_proj * vec4<f32>(o.world, 1.0);
-    } else {
-        o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0);
-    }
-    return o;
-}
-
-// Selected and hovered, for the panes that are not opaque faces.
-fn picked(i: VOut) -> vec2<bool> {
-    return vec2<bool>(is_selected(i.elem), is_hovered(i.elem));
-}
-
-// A pale face, a little denser where it turns from the eye: many layers settle at the pale
-// colour instead of going dark.
-@fragment
-fn fs_ghost(i: VOut) -> @location(0) vec4<f32> {
-    if (clipped(i.world)) { discard; }
-    let ea = anim_alpha(i.elem);
-    if (ea < 1.0 && bayer4(i.clip.xy) > ea) { discard; }
-    let n = normalize(i.nrm);
-    let to_eye = u.eye.xyz - i.world;
-    let turn = 1.0 - abs(dot(n, normalize(to_eye)));
-    let up = 0.92 + 0.08 * abs(n.z);
-    let pale = mix(vec3<f32>(0.62, 0.66, 0.72), vec3<f32>(0.20, 0.23, 0.28), u.params.x) * up;
-    let p = picked(i);
-    let selected = p.x;
-    let hovered = p.y;
-    if (selected || hovered) {
-        return vec4<f32>(mark(pale, n, to_eye, selected, hovered, i.elem), select(0.35, 0.6, selected));
-    }
-    let a = -cat_cov(i.tag) * (1.0 + 1.5 * turn * turn);
-    return vec4<f32>(pale, a);
 }
 
 // X-ray: every face at the style's coverage, blended (no depth write), so the frame stays even.
@@ -702,49 +598,6 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
     return max(dx, dy);
 }
 
-// Edges and the ground grid, apart from `shade`: a software adapter runs every branch of the
-// function a fragment is in, so a line must not pay for the materials of a face.
-fn line_ink(i: VOut) -> vec4<f32> {
-    let p = picked(i);
-    let selected = p.x;
-    let hovered = p.y;
-    let dark = u.params.x;
-    if ((i.tag & 0xF0FFFFFFu) == 0x80000000u) {
-        if (clipped(i.world)) { discard; }
-        let ea = anim_alpha(i.elem);
-        if (ea < 1.0 && bayer4(i.clip.xy) > ea) { discard; }
-        if (u.fx.x < 0.5 && !selected && !hovered) { discard; }
-        // crease edges: selected one in accent, others thin, lighter in the dark theme
-        if (selected) { return vec4<f32>(u.accent.xyz, 1.0); }
-        if (hovered) { return vec4<f32>(u.hover.xyz, 1.0); }
-        var c = mix(vec3<f32>(0.10, 0.11, 0.13), vec3<f32>(0.04, 0.045, 0.055), dark);
-        // wireframe and x-ray in the dark theme: light edges over a dark background
-        if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
-        // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
-        let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
-        return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
-    }
-    // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
-    // and where its lines come closer than a few pixels apart, which would beat into moire
-    let d = distance(i.world.xy, orbit_eye().xy);
-    let m = ground_px_m(i.clip.xy, i.world.z);
-    var fade = 1.0 - smoothstep(u.eye.w * 0.35, u.eye.w * 1.35, d);
-    if (i.tag == 0x80000001u) { fade = fade * (1.0 - smoothstep(0.12, 0.25, m)); }
-    if (i.tag == 0x80000002u) { fade = fade * (1.0 - smoothstep(0.6, 1.25, m)); }
-    switch (i.tag) {
-        case 0x80000001u: {
-            let c = mix(vec3<f32>(0.42, 0.45, 0.50), vec3<f32>(0.55, 0.60, 0.68), dark);
-            return vec4<f32>(c, mix(0.14, 0.07, dark) * fade);
-        }
-        case 0x80000002u: {
-            let c = mix(vec3<f32>(0.38, 0.41, 0.46), vec3<f32>(0.60, 0.65, 0.74), dark);
-            return vec4<f32>(c, mix(0.28, 0.15, dark) * fade);
-        }
-        case 0x80000003u: { return vec4<f32>(0.78, 0.28, 0.25, mix(0.75, 0.55, dark) * fade); }
-        default: { return vec4<f32>(0.28, 0.62, 0.32, mix(0.75, 0.55, dark) * fade); }
-    }
-}
-
 // Faces, edges and grid of the main pass.
 fn shade(i: VOut) -> vec4<f32> {
     let gx = dpdx(i.uv);
@@ -754,7 +607,42 @@ fn shade(i: VOut) -> vec4<f32> {
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     let dark = u.params.x;
-    if (i.tag >= 0x80000000u) { return line_ink(i); }
+    if (i.tag >= 0x80000000u) {
+        if ((i.tag & 0xF0FFFFFFu) == 0x80000000u) {
+            if (clipped(i.world)) { discard; }
+            let ea = anim_alpha(i.elem);
+            if (ea < 1.0 && bayer4(i.clip.xy) > ea) { discard; }
+            if (u.fx.x < 0.5 && !selected && !hovered) { discard; }
+            // crease edges: selected one in accent, others thin, lighter in the dark theme
+            if (selected) { return vec4<f32>(u.accent.xyz, 1.0); }
+            if (hovered) { return vec4<f32>(u.hover.xyz, 1.0); }
+            var c = mix(vec3<f32>(0.10, 0.11, 0.13), vec3<f32>(0.04, 0.045, 0.055), dark);
+            // wireframe and x-ray in the dark theme: light edges over a dark background
+            if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
+            // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
+            let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
+            return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
+        }
+        // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
+        // and where its lines come closer than a few pixels apart, which would beat into moire
+        let d = distance(i.world.xy, orbit_eye().xy);
+        let m = ground_px_m(i.clip.xy, i.world.z);
+        var fade = 1.0 - smoothstep(u.eye.w * 0.35, u.eye.w * 1.35, d);
+        if (i.tag == 0x80000001u) { fade = fade * (1.0 - smoothstep(0.12, 0.25, m)); }
+        if (i.tag == 0x80000002u) { fade = fade * (1.0 - smoothstep(0.6, 1.25, m)); }
+        switch (i.tag) {
+            case 0x80000001u: {
+                let c = mix(vec3<f32>(0.42, 0.45, 0.50), vec3<f32>(0.55, 0.60, 0.68), dark);
+                return vec4<f32>(c, mix(0.14, 0.07, dark) * fade);
+            }
+            case 0x80000002u: {
+                let c = mix(vec3<f32>(0.38, 0.41, 0.46), vec3<f32>(0.60, 0.65, 0.74), dark);
+                return vec4<f32>(c, mix(0.28, 0.15, dark) * fade);
+            }
+            case 0x80000003u: { return vec4<f32>(0.78, 0.28, 0.25, mix(0.75, 0.55, dark) * fade); }
+            default: { return vec4<f32>(0.28, 0.62, 0.32, mix(0.75, 0.55, dark) * fade); }
+        }
+    }
     if (clipped(i.world) || face_dropped(i.tag, i.clip.xy, i.elem)) { discard; }
     var tone = 1.0;
     if (is_card(i.tag)) {
@@ -788,9 +676,7 @@ fn shade(i: VOut) -> vec4<f32> {
     let sun = wrap * sun_light(i.world, n);
     let fill = max(dot(n, normalize(vec3<f32>(0.6, 0.8, 0.3))), 0.0) * 0.10;
     let amb = u.light_dir.w;
-    var base = palette(base_tag(i.tag)) * tone;
-    // an imported service body has no system and so no colour: it still reads apart from a ghost
-    if ((i.tag & 0xFF000000u) == 0x08000000u && ghosts_on()) { base = vec3<f32>(0.10, 0.36, 0.42); }
+    let base = palette(base_tag(i.tag)) * tone;
     var ao = ambient_occ_at(i.clip.xy, i.world);
     if (u.params.z < 0.5) {
         // no effects: ground-contact shading approximation
@@ -812,9 +698,8 @@ fn fs_glass(i: VOut) -> @location(0) vec4<f32> {
 // The pane; `hdr`: linear light for the accumulation buffer, the tone curve comes later.
 fn glass_pane(i: VOut, hdr: bool) -> vec4<f32> {
     if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
-    let p = picked(i);
-    let selected = p.x;
-    let hovered = p.y;
+    let selected = is_selected(i.elem);
+    let hovered = is_hovered(i.elem);
     var n = normalize(i.nrm);
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0) { n = -n; }

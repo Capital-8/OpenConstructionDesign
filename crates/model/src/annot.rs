@@ -141,15 +141,12 @@ impl DimGeom {
                 .join(" ")
         };
         match self {
-            DimGeom::Linear(l) => {
-                let mut v = vec![
-                    l.a.x, l.a.y, l.b.x, l.b.y, l.dir.x, l.dir.y, l.n.x, l.n.y, l.base.x, l.base.y,
-                ];
-                if l.text != v2(0.0, 0.0) {
-                    v.extend([l.text.x, l.text.y]);
-                }
-                format!("L {}", j(&v))
-            }
+            DimGeom::Linear(l) => format!(
+                "L {}",
+                j(&[
+                    l.a.x, l.a.y, l.b.x, l.b.y, l.dir.x, l.dir.y, l.n.x, l.n.y, l.base.x, l.base.y
+                ])
+            ),
             DimGeom::Angular {
                 center,
                 radius,
@@ -185,16 +182,13 @@ impl DimGeom {
         let n = |c: usize| (v.len() == c).then_some(());
         Some(match k {
             "L" => {
-                if v.len() != 12 {
-                    n(10)?;
-                }
+                n(10)?;
                 DimGeom::Linear(Linear {
                     a: v2(v[0], v[1]),
                     b: v2(v[2], v[3]),
                     dir: v2(v[4], v[5]),
                     n: v2(v[6], v[7]),
                     base: v2(v[8], v[9]),
-                    text: if v.len() == 12 { v2(v[10], v[11]) } else { v2(0.0, 0.0) },
                 })
             }
             "G" | "A" => {
@@ -245,8 +239,6 @@ pub struct Annot {
     pub spec: DimSpec,
     pub geom: DimGeom,
     pub orphan: bool,
-    /// Edited by hand: a re-run of auto-dimensioning keeps it.
-    pub hand: bool,
 }
 
 pub(crate) fn ref_text(r: &DimRef) -> String {
@@ -682,15 +674,12 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
         match g {
             Some(g) => {
                 db.execute(
-                    // an unchanged row is not written: a sheet showing it stays as it is
-                    "INSERT INTO dim_geo(dim,orphan,geom) VALUES (?1,0,?2)
-                     ON CONFLICT(dim) DO UPDATE SET orphan=0, geom=excluded.geom
-                     WHERE orphan<>0 OR geom<>excluded.geom",
+                    "INSERT OR REPLACE INTO dim_geo(dim,orphan,geom) VALUES (?1,0,?2)",
                     params![id, g.text()],
                 )?;
             }
             None => {
-                db.execute("UPDATE dim_geo SET orphan=1 WHERE dim=?1 AND orphan<>1", [id])?;
+                db.execute("UPDATE dim_geo SET orphan=1 WHERE dim=?1", [id])?;
             }
         }
     }
@@ -766,9 +755,8 @@ impl Model {
         }
         self.op("dim_update", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
-            note_source(db, id, &refs_text(&s.refs))?;
             let n = db.execute(
-                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1",
+                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10 WHERE id=?1",
                 params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
             )?;
             if n == 0 {
@@ -791,28 +779,22 @@ impl Model {
     /// Level dimensions in ascending id order (rows with unrecognised references are skipped).
     pub fn dims(&self, level: i64) -> Result<Vec<Annot>, Error> {
         let mut st = self.db.prepare(
-            "SELECT d.id,d.level,d.kind,d.refs,d.dx,d.dy,d.side,d.offset,d.tier,d.auto,g.orphan,g.geom,
-                    COALESCE(d.annot_hand,0),d.annot_ex,d.annot_ey
+            "SELECT d.id,d.level,d.kind,d.refs,d.dx,d.dy,d.side,d.offset,d.tier,d.auto,g.orphan,g.geom
              FROM dim d JOIN dim_geo g ON g.dim=d.id WHERE d.level=?1 ORDER BY d.id",
         )?;
         let rows = st.query_map([level], |r| {
             let (id, s) = read_spec(r)?;
-            let text = r.get::<_, Option<f64>>(13)?.zip(r.get::<_, Option<f64>>(14)?);
-            Ok((id, s, r.get::<_, i64>(10)? != 0, r.get::<_, String>(11)?, r.get::<_, i64>(12)? & 1 != 0, text))
+            Ok((id, s, r.get::<_, i64>(10)? != 0, r.get::<_, String>(11)?))
         })?;
         let mut out = vec![];
         for row in rows {
-            let (id, s, orphan, g, hand, text) = row?;
-            if let (Some(spec), Some(mut geom)) = (s, DimGeom::parse(&g)) {
-                if let (DimGeom::Linear(l), Some(t)) = (&mut geom, text) {
-                    l.text = v2(t.0, t.1);
-                }
+            let (id, s, orphan, g) = row?;
+            if let (Some(spec), Some(geom)) = (s, DimGeom::parse(&g)) {
                 out.push(Annot {
                     id,
                     spec,
                     geom,
                     orphan,
-                    hand,
                 });
             }
         }
@@ -826,14 +808,10 @@ impl Model {
         if specs.is_empty() {
             specs = grid_specs(level, &self.plan_grid_axes(level)?.into_iter().map(|g| g.0).collect::<Vec<_>>());
         }
-        // a dimension the user edited stays as it is and is not made again
-        let kept = dealt_with(&self.db, level, true)?;
-        specs.retain(|s| s.kind != DimKind::Linear || !kept.contains(&refs_text(&s.refs)));
         self.op("dim_auto", |db| {
             let old: Vec<i64> = {
-                let mut st = db.prepare(
-                    "SELECT id FROM dim WHERE level=?1 AND auto=1 AND COALESCE(annot_hand,0)&1=0 ORDER BY id",
-                )?;
+                let mut st =
+                    db.prepare("SELECT id FROM dim WHERE level=?1 AND auto=1 ORDER BY id")?;
                 let v = st
                     .query_map([level], |r| r.get(0))?
                     .collect::<Result<_, _>>()?;
@@ -1186,8 +1164,8 @@ fn auto_specs(db: &Connection, level: i64) -> Result<Vec<DimSpec>, Error> {
 mod chain;
 #[path = "annot_tags.rs"]
 mod tags;
-pub(crate) use tags::{cascade, dealt_with, hand_claim, hand_migrate, issues as tag_issues, note_source};
-pub use tags::{next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagOrient, TagHost, TagSpec, TagText};
+pub(crate) use tags::{cascade, issues as tag_issues};
+pub use tags::{next_mark, tag_size, AnnotLoss, Tag, TagCat, TagHost, TagSpec, TagText};
 
 #[cfg(test)]
 #[path = "annot_tests.rs"]

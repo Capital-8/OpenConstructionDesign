@@ -46,30 +46,12 @@ pub struct CategoryRule {
     pub transparency: u8,
 }
 
-/// A section plane at any angle, model coordinates.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct View3dCut {
-    /// Towards the side that is cut away.
-    pub normal: [f64; 3],
-    /// The point the plane was laid on.
-    pub at: [f64; 3],
-    /// How far it stands from that point, against the normal, m.
-    pub offset: f64,
-}
-
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct View3dSpec {
     pub name: String,
     pub camera: View3dCamera,
     /// Clipping box (min, max), m, in model coordinates.
     pub section_box: Option<([f64; 3], [f64; 3])>,
-    /// The box is a section plane: its one cut face, as (axis, upper face). Older programs skip
-    /// it and show the box.
-    pub plane: Option<(usize, bool)>,
-    /// Turn of the box about Z through its centre, radians.
-    pub turn: f64,
-    /// Section plane at any angle, beside the box.
-    pub cut: Option<View3dCut>,
     /// Section fill by the box.
     pub caps: bool,
     /// Visual style key (`shaded`, `consistent`, `hidden_line`, `wireframe`, `xray`).
@@ -105,15 +87,6 @@ impl View3dSpec {
         if let Some((a, b)) = self.section_box {
             o["box"] = json!({ "min": a, "max": b });
         }
-        if let Some((axis, hi)) = self.plane {
-            o["plane"] = json!({ "axis": axis, "hi": hi });
-        }
-        if self.turn != 0.0 {
-            o["turn"] = json!(self.turn);
-        }
-        if let Some(c) = self.cut {
-            o["cut"] = json!({ "normal": c.normal, "at": c.at, "offset": c.offset });
-        }
         if let Some((l, off)) = self.level {
             o["level"] = json!({ "id": l, "offset": off });
         }
@@ -142,18 +115,6 @@ impl View3dSpec {
             (Some(a), Some(b)) => Some((a, b)),
             _ => None,
         };
-        let plane = j["plane"]["axis"]
-            .as_u64()
-            .filter(|a| *a < 3 && section_box.is_some())
-            .map(|a| (a as usize, j["plane"]["hi"].as_bool().unwrap_or(false)));
-        let cut = v3(&j["cut"]["normal"])
-            .zip(v3(&j["cut"]["at"]))
-            .filter(|(n, _)| n.iter().any(|x| *x != 0.0))
-            .map(|(normal, at)| View3dCut {
-                normal,
-                at,
-                offset: f(&j["cut"]["offset"], 0.0),
-            });
         let hidden = j["hidden"]
             .as_array()
             .map(|a| {
@@ -183,9 +144,6 @@ impl View3dSpec {
             name: name.to_string(),
             camera,
             section_box,
-            plane,
-            turn: f(&j["turn"], 0.0),
-            cut,
             caps: j["caps"].as_bool().unwrap_or(true),
             style: j["style"].as_str().unwrap_or("shaded").to_string(),
             hidden,
@@ -383,26 +341,6 @@ impl Model {
         Ok(v)
     }
 
-    /// (slab, slab type) of every slab.
-    pub fn slab_type_ids(&self) -> Result<Vec<(i64, i64)>, Error> {
-        let mut st = self.db.prepare_cached("SELECT id, stype FROM slab")?;
-        let v = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        Ok(v)
-    }
-
-    /// Slab type layer materials (in layer order).
-    pub fn slab_type_materials(&self, stype: i64) -> Result<Vec<String>, Error> {
-        let mut st = self
-            .db
-            .prepare_cached("SELECT material FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;
-        let v = st
-            .query_map([stype], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
-        Ok(v)
-    }
-
     /// Slab layer materials (by slab type).
     pub fn slab_materials(&self, slab: i64) -> Result<Vec<String>, Error> {
         let mut st = self.db.prepare_cached(
@@ -433,13 +371,6 @@ mod tests {
                 ortho: true,
             },
             section_box: Some(([-1.0, -2.0, -0.3], [10.0, 8.5, 1.2])),
-            plane: Some((2, true)),
-            turn: 0.5,
-            cut: Some(View3dCut {
-                normal: [0.8, 0.6, 0.0],
-                at: [1.0, 2.0, 0.5],
-                offset: 0.25,
-            }),
             caps: true,
             style: "hidden_line".into(),
             hidden: vec![("wall".into(), 7), ("slab".into(), 3)],
@@ -465,9 +396,6 @@ mod tests {
         assert_eq!(View3dSpec::from_json(&s.name, &s.to_json()).unwrap(), s);
         let mut t = spec();
         t.section_box = None;
-        t.plane = None;
-        t.turn = 0.0;
-        t.cut = None;
         t.level = None;
         t.hidden.clear();
         assert_eq!(View3dSpec::from_json(&t.name, &t.to_json()).unwrap(), t);
@@ -490,7 +418,6 @@ mod tests {
                 b: (5.0, 0.0),
                 depth: 3.0,
                 far_clip: false,
-                steps: vec![],
             })
             .unwrap();
         let id = m.add_view3d(&spec()).unwrap();
@@ -512,9 +439,6 @@ mod tests {
         s2.name = "3D - level 2".into();
         s2.camera.ortho = false;
         s2.section_box = None;
-        // the axis plane is one face of the box and goes with it; the free plane (`cut`) stays
-        s2.plane = None;
-        assert!(s2.cut.is_some());
         m.update_view3d(id, &s2).unwrap();
         assert_eq!(m.view3d(id).unwrap(), s2);
         m.undo().unwrap();

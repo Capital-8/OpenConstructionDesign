@@ -7,7 +7,7 @@
 //! result never escapes. Outside a scope nothing is ever cancelled.
 
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use web_time::Instant;
@@ -21,18 +21,6 @@ pub struct Token {
     end: Option<Instant>,
     /// Some work under the token was told to stop, so its result may be partial.
     heard: Arc<AtomicBool>,
-    /// The flag was set by the clock alone: a whole result made in the meantime may still be kept.
-    late: Arc<AtomicBool>,
-    /// [`Token::cancel`] was called: no order of it and the clock may lose that.
-    asked: Arc<AtomicBool>,
-    meter: Option<Arc<Meter>>,
-}
-
-/// Work counted against a limit, one count for every thread under the token.
-#[derive(Debug)]
-struct Meter {
-    spent: AtomicU64,
-    max: u64,
 }
 
 impl Token {
@@ -45,21 +33,10 @@ impl Token {
         Self { flag: f, ..Self::default() }
     }
 
-    /// [`Token::from_flag`] where the owner of the flag also says when a person asked: the clock
-    /// writes `flag` too, so it cannot tell that by itself.
-    pub fn from_flags(flag: Arc<AtomicBool>, asked: Arc<AtomicBool>) -> Self {
-        Self { flag, asked, ..Self::default() }
-    }
-
     /// This token with an end: the first look after `at` cancels it for every clone. It needs no
     /// second thread, so the browser build keeps the same time limits.
     pub fn until(&self, at: Instant) -> Self {
         Self { end: Some(at), ..self.clone() }
-    }
-
-    /// This token, the same stop and meter, that also ends at `at` if that is sooner.
-    pub fn within(&self, at: Instant) -> Self {
-        Self { end: Some(self.end.map_or(at, |e| e.min(at))), ..self.clone() }
     }
 
     /// This token, cancelled with `flag` too; cancelling the token leaves `flag` alone.
@@ -74,18 +51,7 @@ impl Token {
     pub fn part(&self, at: Instant) -> Self {
         let mut also = self.also.clone();
         also.push(self.flag.clone());
-        let meter = self.meter.clone();
-        Self { also, end: Some(self.end.map_or(at, |e| e.min(at))), meter, ..Self::default() }
-    }
-
-    /// This token, cancelled once more than `max` work is charged under it ([`charge`]).
-    pub fn metered(&self, max: u64) -> Self {
-        Self { meter: Some(Arc::new(Meter { spent: AtomicU64::new(0), max })), ..self.clone() }
-    }
-
-    /// Whether more work was charged than [`Token::metered`] allows.
-    pub fn over_work(&self) -> bool {
-        self.meter.as_ref().is_some_and(|m| m.spent.load(Ordering::Relaxed) > m.max)
+        Self { also, end: Some(self.end.map_or(at, |e| e.min(at))), ..Self::default() }
     }
 
     /// Whether any work under the token met the stop. Work that ended without meeting it is whole.
@@ -94,42 +60,19 @@ impl Token {
     }
 
     pub fn cancel(&self) {
-        self.asked.store(true, Ordering::Relaxed);
         self.flag.store(true, Ordering::Relaxed);
-    }
-
-    /// The time of the work ran out. It stops like [`Token::cancel`], but a commit of work that
-    /// never met the stop is still made ([`before_commit`]).
-    pub fn expire(&self) {
-        if !self.flag.load(Ordering::Relaxed) {
-            self.late.store(true, Ordering::Relaxed);
-        }
-        self.flag.store(true, Ordering::Relaxed);
-    }
-
-    /// Whether a change must not be committed: the result may be partial, or someone asked.
-    fn refuses_commit(&self) -> bool {
-        self.is_cancelled()
-            && (self.heard()
-                || self.asked.load(Ordering::Relaxed)
-                || !self.late.load(Ordering::Relaxed)
-                || self.over_work()
-                || self.also.iter().any(|f| f.load(Ordering::Relaxed)))
     }
 
     pub fn is_cancelled(&self) -> bool {
         if self.flag.load(Ordering::Relaxed) {
             return true;
         }
-        if self.over_work() || self.also.iter().any(|f| f.load(Ordering::Relaxed)) {
+        let over = self.also.iter().any(|f| f.load(Ordering::Relaxed))
+            || self.end.is_some_and(|at| Instant::now() >= at);
+        if over {
             self.cancel();
-            return true;
         }
-        let late = self.end.is_some_and(|at| Instant::now() >= at);
-        if late {
-            self.expire();
-        }
-        late
+        over
     }
 }
 
@@ -137,41 +80,8 @@ thread_local! {
     static CURRENT: RefCell<Option<Token>> = const { RefCell::new(None) };
     /// Calls to `requested` on this thread, cancelled or not (tests count kernel work with it).
     static CHECKS: Cell<u64> = const { Cell::new(0) };
-    /// Those of [`CHECKS`] asked right before a model change is committed.
-    static COMMITS: Cell<u64> = const { Cell::new(0) };
     /// Test hook: the scope cancels itself on this check number.
     static TRIP_AT: Cell<Option<u64>> = const { Cell::new(None) };
-    /// The trip is the clock running out, not a cancel.
-    static TRIP_LATE: Cell<bool> = const { Cell::new(false) };
-    /// Test hook: what happens right after the clock ran out by a trip.
-    static AFTER_EXPIRY: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
-}
-
-type Listener = std::rc::Rc<dyn Fn(&'static str, usize, usize)>;
-
-thread_local! {
-    static LISTENER: RefCell<Option<Listener>> = const { RefCell::new(None) };
-}
-
-/// Runs `f` with `on` told of every stage of long work on this thread ([`stage`]).
-pub fn listen<R>(on: impl Fn(&'static str, usize, usize) + 'static, f: impl FnOnce() -> R) -> R {
-    struct Restore(Option<Listener>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let prev = self.0.take();
-            LISTENER.with(|c| *c.borrow_mut() = prev);
-        }
-    }
-    let _restore = Restore(LISTENER.with(|c| c.borrow_mut().replace(std::rc::Rc::new(on))));
-    f()
-}
-
-/// The work here is at `done` of `total` of the stage `name`.
-pub fn stage(name: &'static str, done: usize, total: usize) {
-    let on = LISTENER.with(|c| c.borrow().clone());
-    if let Some(on) = on {
-        on(name, done, total);
-    }
 }
 
 /// Runs `f` with `t` as this thread's token; the previous token comes back afterwards.
@@ -210,22 +120,8 @@ pub fn adopt<R>(t: Option<&Token>, f: impl FnOnce() -> R) -> R {
     }
 }
 
-/// Counts `n` units of work (triangles) against the limit of this thread's token, if it has one.
-pub fn charge(n: usize) {
-    CURRENT.with(|c| {
-        if let Some(m) = c.borrow().as_ref().and_then(|t| t.meter.as_ref()) {
-            m.spent.fetch_add(n as u64, Ordering::Relaxed);
-        }
-    });
-}
-
 /// Whether the work running on this thread should stop.
 pub fn requested() -> bool {
-    poll(Token::is_cancelled)
-}
-
-/// One counted look at this thread's token; `true` from `stops` is remembered as heard.
-fn poll(stops: fn(&Token) -> bool) -> bool {
     let n = CHECKS.with(|c| {
         let n = c.get() + 1;
         c.set(n);
@@ -236,16 +132,9 @@ fn poll(stops: fn(&Token) -> bool) -> bool {
         let Some(t) = c.as_ref() else { return false };
         if TRIP_AT.with(|a| a.get()).is_some_and(|at| n >= at) {
             TRIP_AT.with(|a| a.set(None));
-            if TRIP_LATE.with(|a| a.get()) {
-                t.expire();
-                if let Some(f) = AFTER_EXPIRY.with(|a| a.borrow_mut().take()) {
-                    f();
-                }
-            } else {
-                t.cancel();
-            }
+            t.cancel();
         }
-        let stop = stops(t);
+        let stop = t.is_cancelled();
         if stop {
             t.heard.store(true, Ordering::Relaxed);
         }
@@ -293,38 +182,10 @@ pub fn checks() -> u64 {
     CHECKS.with(|c| c.get())
 }
 
-/// [`requested`] asked right before a model change is committed: no kernel work led to it.
-pub fn before_commit() -> bool {
-    COMMITS.with(|c| c.set(c.get() + 1));
-    poll(Token::refuses_commit)
-}
-
-/// Checks of [`before_commit`] on this thread so far; [`checks`] counts them too.
-pub fn commit_checks() -> u64 {
-    COMMITS.with(|c| c.get())
-}
-
 /// Test hook: the token of the scope on this thread trips once, at the first check under a scope
 /// from number `n` on (counted by [`checks`]), so a test can stop the work at any point without sleeps. `None` clears it.
 pub fn trip_at(n: Option<u64>) {
-    TRIP_LATE.with(|a| a.set(false));
     TRIP_AT.with(|a| a.set(n));
-}
-
-/// Test hook: like [`trip_at`], but the time of the token runs out at that check.
-pub fn expire_at(n: Option<u64>) {
-    trip_at(n);
-    TRIP_LATE.with(|a| a.set(true));
-}
-
-/// Test hook: `f` runs once, right after the next [`expire_at`] trip.
-pub fn after_expiry(f: Option<Box<dyn FnOnce()>>) {
-    AFTER_EXPIRY.with(|a| *a.borrow_mut() = f);
-}
-
-/// Test hook: a trip is set and has not happened yet.
-pub fn trip_pending() -> bool {
-    TRIP_AT.with(|a| a.get()).is_some()
 }
 
 #[cfg(test)]

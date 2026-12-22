@@ -31,8 +31,6 @@ const TITLE_CHARS: usize = 64;
 
 #[derive(Default)]
 pub struct State {
-    /// The running re-import the assistant started (source, its card item): it deletes nothing.
-    pub assistant: Option<(String, Option<u32>)>,
     pub panel: bool,
     pub conflicts: bool,
     /// Source the windows operate on (None — the last imported one).
@@ -88,29 +86,6 @@ fn pick_source<'s>(all: &'s [SourceInfo], want: Option<&str>) -> Option<&'s Sour
     match want {
         Some(s) => all.iter().find(|i| i.source == s),
         None => all.first(),
-    }
-}
-
-impl State {
-    pub fn job_running(&self) -> bool {
-        self.job.is_some()
-    }
-
-    /// The policy of the finished re-import of `source`: the window's checkboxes for the
-    /// person's own, neither deletion nor a mass change for the assistant's.
-    pub fn policy_for(&self, source: &str) -> Policy {
-        match &self.assistant {
-            Some((s, _)) if s == source => Policy::default(),
-            _ => policy(self),
-        }
-    }
-
-    /// The re-import of `source` ended: the session hears of the assistant's.
-    pub(crate) fn settle(&mut self, source: &str, landed: bool) {
-        if self.assistant.as_ref().is_some_and(|a| a.0 == source) {
-            let item = self.assistant.take().and_then(|a| a.1);
-            crate::source_watch::settled(item, landed);
-        }
     }
 }
 
@@ -287,7 +262,6 @@ pub(crate) fn reimport_path(a: &mut EditorApp, path: &Path, source: &str) {
     let Some((dir, trust)) = a.bridge_for(path) else {
         return status(a, "src.status.no_reader", &[]);
     };
-    a.src.assistant = None;
     let job = crate::import::Job::start(dir, trust, path.to_path_buf());
     a.src.job = Some((job, source.to_string()));
 }
@@ -305,7 +279,7 @@ fn apply_reimport(
     let how = ImportAs {
         file_key: Some(info.file_key),
         source: Some(info.source),
-        policy: a.src.policy_for(source),
+        policy: policy(&a.src),
     };
     let out: Arc<Mutex<Option<Report>>> = Arc::default();
     let (o, input2, frames) = (out.clone(), input.to_path_buf(), Arc::new(frames));
@@ -317,9 +291,7 @@ fn apply_reimport(
         }
         Ok(())
     }));
-    let ran = a.ed.run_op(f);
-    a.src.settle(source, ran.is_ok());
-    match ran {
+    match a.ed.run_op(f) {
         Ok(()) => {
             let r = out.lock().ok().and_then(|mut g| g.take());
             let pairs = r
@@ -339,7 +311,6 @@ fn apply_reimport(
             };
             status(a, "src.status.merged", &[("stats", &line)]);
             a.src.last = Some(pairs);
-            crate::far_note::arrived(a);
             if conflicts > 0 {
                 a.src.conflicts = true;
                 a.src.picks.clear();
@@ -536,9 +507,6 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
                 .default_open(here)
                 .show(ui, |ui| {
                     source_grid(ui, cat, s);
-                    if let Some(note) = weights_note(ui, &a.ed.model, cat, s) {
-                        ui.weak(note);
-                    }
                     ui.horizontal_wrapped(|ui| {
                         // one primary per source; the rest is quiet, rare exports sit in the menu
                         if Button::primary(&cat.t("cmd.data.src_reimport"))
@@ -633,34 +601,13 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
-/// The note on weights of an earlier import; kept until the model changes, not asked per frame.
-fn weights_note(
-    ui: &egui::Ui,
-    m: &Model,
-    cat: &ddc_ui::i18n::Catalog,
-    s: &SourceInfo,
-) -> Option<String> {
-    if s.format != "ifc" || s.reader_version.contains('+') {
-        return None;
-    }
-    let (key, at) = (egui::Id::new("src_weights_note"), (m.change_head(), cat.lang.code()));
-    type Kept = ((u64, &'static str), Option<String>);
-    if let Some(k) = ui.data_mut(|d| d.get_temp::<Kept>(key)).filter(|k| k.0 == at) {
-        return k.1;
-    }
-    let note = ddc_io::ifc::weights_unit_note(m, cat.lang.code());
-    ui.data_mut(|d| d.insert_temp::<Kept>(key, (at, note.clone())));
-    note
-}
-
 fn source_grid(ui: &mut egui::Ui, cat: &ddc_ui::i18n::Catalog, s: &SourceInfo) {
     let mut rows: Vec<(String, String)> = vec![
         (cat.t("src.f.path"), s.path.clone()),
         (cat.t("src.f.format"), s.format.to_ascii_uppercase()),
         (
             cat.t("src.f.reader"),
-            // the part after "+" marks how the file was read; it is not a version
-            format!("{} {}", s.reader, s.reader_version.split('+').next().unwrap_or_default())
+            format!("{} {}", s.reader, s.reader_version)
                 .trim()
                 .to_string(),
         ),

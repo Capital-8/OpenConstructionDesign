@@ -18,4 +18,3 @@ mod e2e_random_ops;
 mod e2e_xlsx_undo;
 mod family_fuzz;
 mod headless_file;
-mod headless_import_disk;

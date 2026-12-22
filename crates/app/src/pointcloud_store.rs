@@ -171,7 +171,6 @@ fn poll(a: &mut EditorApp) {
     };
     a.pointcloud.restore = None;
     let notes = with(|s| land(s, done));
-    crate::far_note::arrived(a);
     if !notes.is_empty() {
         let cat = &a.sh.cat;
         let text: Vec<String> = notes

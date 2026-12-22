@@ -63,7 +63,6 @@ pub const FILES: &[&str] = &[
     include_str!("../../data/country/structure/ca.json"),
     include_str!("../../data/country/structure/es.json"),
     include_str!("../../data/country/structure/fi.json"),
-    include_str!("../../data/country/structure/id.json"),
     include_str!("../../data/country/structure/it.json"),
     include_str!("../../data/country/structure/jp.json"),
     include_str!("../../data/country/structure/nl.json"),
@@ -71,5 +70,4 @@ pub const FILES: &[&str] = &[
     include_str!("../../data/country/structure/tw.json"),
     include_str!("../../data/country/structure/uk.json"),
     include_str!("../../data/country/structure/us.json"),
-    include_str!("../../data/country/structure/vn.json"),
 ];

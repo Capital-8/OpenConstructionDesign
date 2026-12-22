@@ -225,10 +225,6 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
         "changes",
         &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": added.1 .2}),
     );
-    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
-    if !open.is_empty() {
-        o.put("not_connected", &J::from(open));
-    }
     let kept = skipped(c, added.0);
     if !kept.is_empty() {
         o.put("kept_hand_edits", &J::from(kept));
@@ -239,7 +235,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b);
+    o.put_fit("project", &project_plan::summary(&b), SHED);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -256,14 +252,6 @@ pub const POLICY_REFINE: &str = "ai.gen_refine";
 /// What a long project summary sheds first, so `why` and `brief_check` still arrive.
 const SHED: &[&str] = &["more_warnings", "warnings", "score", "metrics", "gates", "counts"];
 
-/// The project summary, and before it the notice on its cables: uncut, and never shed with it.
-fn put_project(o: &mut Out, b: &project_plan::Built) {
-    if let Some(c) = project_plan::cable_notice(&b.project) {
-        o.put_own("cables", &c);
-    }
-    o.put_fit("project", &project_plan::summary(b), SHED);
-}
-
 /// The rule critic's loop, as many rounds as the brief's `layout.refine_rounds` allows (none
 /// at 0): no model call, no images, never a field the person set. Reads the model's terrain.
 fn refine(m: &ddc_model::Model, spec: &J) -> Result<Option<critique::Refined>, String> {
@@ -276,15 +264,7 @@ fn refine(m: &ddc_model::Model, spec: &J) -> Result<Option<critique::Refined>, S
     ddc_gen::project::brief::set_request_text(&ddc_ai::convo::request_text());
     let mut r = critique::refine(read, &mut critique::NoShots, &mut critique::RuleCritic, cfg)
         .map_err(|e| format!("the brief does not build: {e}"))?;
-    let mut built_from = r.best.clone();
-    // the stored brief states the canopy the design has, also where the critic left the default
-    let unsaid = r.best["design"].is_object()
-        && r.best["design"]["canopy"].is_null()
-        && r.best["rules"]["site.canopy"].is_null();
-    if let Some(s) = unsaid.then(|| ddc_gen::project::parse_spec(&built_from).ok()).flatten() {
-        built_from["design"]["canopy"] = json!(s.design.canopy);
-        r.best["design"]["canopy"] = json!(s.design.canopy);
-    }
+    let built_from = r.best.clone();
     project_plan::keep_model_terrain(spec, &mut r.best);
     if project_plan::with_model_terrain(m, &r.best) != built_from {
         r.built = None;
@@ -366,7 +346,7 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
     if let Some(r) = &refined {
         o.put("refined", r);
     }
-    put_project(&mut o, &b);
+    o.put_fit("project", &project_plan::summary(&b), SHED);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("created", &json!(created(c, added.0)));
     o.put(
@@ -460,10 +440,6 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     o.put("changed_fields", &json!(fields));
     o.put("created_before", &json!(before));
     o.put("created_after", &json!(after));
-    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
-    if !open.is_empty() {
-        o.put("not_connected", &J::from(open));
-    }
     let kept = skipped(c, id);
     if !kept.is_empty() {
         o.put("kept_hand_edits", &J::from(kept));
@@ -471,7 +447,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b);
+    o.put_fit("project", &project_plan::summary(&b), SHED);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -533,7 +509,6 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     }
     let t_check = ms(t2);
     let t3 = Instant::now();
-    let cables = built.iter().any(|b| !b.project.services.circuits.is_empty());
     let mut done: Vec<(u32, String, (usize, usize, usize))> = vec![];
     let label = match a["title"].as_str() {
         Some(s) if !s.trim().is_empty() => fmt::text(s),
@@ -591,9 +566,6 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
         &json!({"plan": t_plan, "build_parallel": t_build, "check": t_check, "draft": t_draft,
                 "total": ms(t), "workers": workers.clamp(1, plan.plots.len().max(1))}),
     );
-    if cables {
-        o.put_own("cables", &json!({"note": project_plan::CABLE_NOTE}));
-    }
     o.list("per_plot", &rows);
     o.put(
         "revise",

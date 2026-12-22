@@ -462,7 +462,6 @@ fn add_section(ed: &mut Editor) -> i64 {
             b: (3.0, 5.0),
             depth: 10.0,
             far_clip: false,
-            steps: vec![],
         })
         .unwrap()
 }

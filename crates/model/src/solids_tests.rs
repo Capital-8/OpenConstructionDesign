@@ -391,7 +391,6 @@ fn plan_and_section_show_cut_and_projection() {
                 b: (6.0, 0.5),
                 depth: 10.0,
                 far_clip: false,
-                steps: vec![],
             },
             &[],
         )

@@ -46,8 +46,6 @@ mod tests_mep;
 #[cfg(test)]
 mod tests_roof_trim;
 #[cfg(test)]
-mod tests_roof_trim_drawn;
-#[cfg(test)]
 mod tests_query;
 #[cfg(test)]
 mod tests_receipt;

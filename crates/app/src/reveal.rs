@@ -1061,16 +1061,15 @@ pub fn export_frames(
     dir: &std::path::Path,
     only: Option<u32>,
     span: Span,
-    cut: &ddc_render::Clip,
+    section: Option<&ddc_render::Aabb>,
     mode: CamMode,
     samples: u32,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, cut.box_bounds().as_ref());
+    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, section);
     let cams = |f: u32| path[(f as usize).min(path.len() - 1)].clone();
     let mut r = ddc_render::reveal_export::render_timeline(scene, tl, &cams, size)?;
     r.set_samples(samples);
-    r.set_cut(*cut);
     let badge = crate::video_badge::lines();
     let save = |i: u32, mut img: ddc_render::reveal_export::Rgba8Image| -> Result<(), String> {
         if let Some(l) = &badge {
@@ -1289,14 +1288,14 @@ pub fn export_cli(
     if let Some(bd) = scene.bounds {
         cam.fit(&bd, size.0 as f32 / size.1.max(1) as f32);
     }
-    let cut = a.view.clip();
+    let section = a.view.section_box;
     if !video {
-        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples);
+        return export_frames(&scene, &tl, &cam, size, out, only, span, section.as_ref(), cam_mode, samples);
     }
     let stem = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let frames = out.with_file_name(format!("{stem}.frames"));
     let _ = std::fs::remove_dir_all(&frames);
-    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples)?;
+    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, section.as_ref(), cam_mode, samples)?;
     encode(&frames, fps, out)?;
     Ok(n)
 }

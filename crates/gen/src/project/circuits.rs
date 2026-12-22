@@ -2,18 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Final circuits and feeders of the boards from what the power design serves: devices grouped
 //! by use and room up to the points and load a circuit takes, each sized for its breaker, cable
-//! and voltage drop along the carrier route and for the circuits sharing it
-//! (`ddc_geom::cable_group`), the residual current devices grouped per board;
+//! and voltage drop along the carrier route, the residual current devices grouped per board;
 //! circuit lines for the plans and cable traces in 3D derived from the circuits.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BinaryHeap, HashMap};
 use std::sync::OnceLock;
 
-use ddc_geom::ampacity::{self, Cable, Laying, Metal};
-use ddc_geom::cable_group::{self, Carrier, Graph, Route, Runs, Together};
 use ddc_geom::math::{v3, V3};
-use ddc_geom::mep::{Domain, Shape};
 
 use super::rules::rule;
 use super::svc::{self, Room};
@@ -40,9 +36,10 @@ pub(crate) type Served = (usize, usize, CircuitUse, f64, usize, usize, &'static 
 
 struct Table {
     sections: Vec<f64>,
+    iz2: Vec<f64>,
+    iz3: Vec<f64>,
     breakers: Vec<f64>,
     types: Vec<(f64, String)>,
-    ambient_c: f64,
 }
 
 fn table() -> &'static Table {
@@ -56,7 +53,7 @@ fn table() -> &'static Table {
             .iter()
             .filter_map(|t| Some((t[0].as_f64()?, t[1].as_str()?.to_string())))
             .collect();
-        Table { sections: nums("sections"), breakers: nums("breakers"), types, ambient_c: v["ambient_c"].as_f64().expect("cable table ambient_c") }
+        Table { sections: nums("sections"), iz2: nums("iz2"), iz3: nums("iz3"), breakers: nums("breakers"), types }
     })
 }
 
@@ -96,20 +93,12 @@ pub(crate) fn rcd_name(r: &GRcd) -> String {
     format!("RCD{} {}P {}A {}mA A", r.number, r.poles, num(r.rating), num(r.ma))
 }
 
-/// A final circuit's or feeder's copper cable as the thermal model sees it, in air of 30 C: a
-/// feeder on a tray, a final circuit in a conduit; two loaded conductors single phase, three in
+/// Current-carrying capacity of a section, A: two loaded conductors single phase, three in
 /// three phases.
-fn cable(section: f64, poles: u32, feeder: bool) -> Cable {
-    let laying = if feeder { Laying::Surface } else { Laying::Conduit };
-    let loaded = if poles > 1 { 3 } else { 2 };
-    Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: table().ambient_c, grouped: 1 }
-}
-
-/// Current of a section of the list, A, by the thermal model: the least of the cable alone and
-/// beside every group it runs in, itself at `rated` A.
-pub(crate) fn iz(section: f64, poles: u32, feeder: bool, rated: f64, together: &[Together]) -> Option<f64> {
-    table().sections.iter().find(|s| (*s - section).abs() < 1e-9)?;
-    cable_group::amps(&cable(section, poles, feeder), rated, together).ok()
+pub(crate) fn iz(section: f64, poles: u32) -> Option<f64> {
+    let t = table();
+    let i = t.sections.iter().position(|s| (s - section).abs() < 1e-9)?;
+    Some(if poles > 1 { t.iz3[i] } else { t.iz2[i] })
 }
 
 /// Voltage drop, %, of `current` A over `length` m of a copper cable of `section` mm2: out and
@@ -132,13 +121,15 @@ pub fn design_current(poles: u32, load: f64) -> f64 {
     }
 }
 
-fn breaker_at_least(a: f64) -> Option<f64> {
-    table().breakers.iter().copied().find(|b| *b + 1e-9 >= a)
+fn breaker_at_least(a: f64) -> f64 {
+    let t = table();
+    t.breakers.iter().copied().find(|b| *b + 1e-9 >= a).unwrap_or(*t.breakers.last().unwrap_or(&a))
 }
 
 /// Least section from `min` whose capacity holds the breaker.
-fn section_holding(min: f64, breaker: f64, poles: u32, feeder: bool, together: &[Together]) -> Option<f64> {
-    table().sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles, feeder, breaker, together).is_some_and(|i| i + 1e-9 >= breaker))
+fn section_holding(min: f64, breaker: f64, poles: u32) -> f64 {
+    let t = table();
+    t.sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles).is_some_and(|i| i + 1e-9 >= breaker)).unwrap_or(*t.sections.last().unwrap_or(&min))
 }
 
 /// The next section up, if the table has one.
@@ -278,194 +269,6 @@ fn dijkstra(adj: &[Vec<(usize, f64, usize)>], root: usize) -> (Vec<f64>, Vec<Opt
         }
     }
     (dist, prev)
-}
-
-/// Where each circuit runs in the trays and conduits and which runs it shares.
-fn share_runs(p: &GProject, out: &[GCircuit]) -> Runs {
-    let carriers: Vec<Carrier> = p
-        .services
-        .elec
-        .iter()
-        .filter_map(|r| {
-            let (width, height) = match r.section.shape {
-                Shape::Round { d } => (d, d),
-                Shape::Rect { w, h } | Shape::Oval { w, h } => (w, h),
-            };
-            let tray = r.section.domain == Domain::CableTray;
-            let points = r.points.iter().map(|q| v3(q.0, q.1, q.2)).collect();
-            (tray || r.section.domain == Domain::Conduit).then_some(Carrier { points, width, height, tray })
-        })
-        .collect();
-    let graph = Graph::new(&carriers);
-    let at = |k: usize, fx: usize, conn: &str| svc::port_world(p, k, fx, conn).map(|c| v3(c.at.0, c.at.1, c.at.2));
-    let mut trees = HashMap::new();
-    let routes: Vec<Route> = out
-        .iter()
-        .map(|c| {
-            let stretches = at(c.board.0, c.board.1, "Main").map_or(vec![], |from| {
-                let to: Vec<V3> = c.devices.iter().filter_map(|d| at(d.0, d.1, d.2)).collect();
-                trees.entry(c.board).or_insert_with(|| graph.tree(from)).route(&to)
-            });
-            Route { stretches, ambient_c: table().ambient_c, loaded: if c.poles > 1 { 3 } else { 2 }, ground: false }
-        })
-        .collect();
-    Runs::new(&routes)
-}
-
-/// Power factor of the circuits the model assumes for a final circuit of this use.
-fn cos_phi(light: bool) -> f64 {
-    static C: OnceLock<[f64; 2]> = OnceLock::new();
-    let both = C.get_or_init(|| {
-        let v: serde_json::Value = serde_json::from_str(include_str!("../../../model/data/cable_rules.json")).expect("cable_rules.json is valid");
-        ["power", "lighting"].map(|k| {
-            let types = v["load_types"].as_array().expect("load types");
-            types.iter().find(|t| t["id"] == v["kinds"][k]["load_type"]).and_then(|t| t["cos_phi"].as_f64()).expect("cos_phi of the kind")
-        })
-    });
-    both[usize::from(light)]
-}
-
-/// Heat, W/m, a circuit gives off beside others: its own section at its design current, a feeder
-/// (whose load the model does not hold) at its breaker.
-fn gives_off(c: &GCircuit) -> f64 {
-    let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-    let amps = design_current(c.poles, c.load) / cos_phi(light);
-    let amps = if c.use_ == CircuitUse::Feeder || amps <= 0.0 { c.breaker } else { amps.min(c.breaker) };
-    ampacity::loss(&cable(c.section, c.poles, c.use_ == CircuitUse::Feeder), amps)
-}
-
-/// The cable holds its breaker beside `together`.
-fn holds(c: &GCircuit, section: f64, together: &[Together]) -> bool {
-    iz(section, c.poles, c.use_ == CircuitUse::Feeder, c.breaker, together).is_some_and(|i| i + 1e-9 >= c.breaker)
-}
-
-/// Thickens the circuits their neighbours leave too thin, a section a step at a time, also while
-/// no section holds yet: the neighbours cool as they grow. Then takes back the steps the cooled
-/// run no longer asks for, and trades those only a neighbour needs: no cable stays thicker than
-/// its own breaker asks. Leaves every circuit its groups; one no section holds is named by `size`.
-fn settle(runs: &Runs, out: &mut [GCircuit]) {
-    for c in out.iter_mut() {
-        let (min, feeder) = (min_section(c), c.use_ == CircuitUse::Feeder);
-        c.section = section_holding(min, c.breaker, c.poles, feeder, &[]).unwrap_or(min);
-    }
-    grow(runs, out);
-    take_back(runs, out);
-    hand_over(runs, out);
-}
-
-/// A step up for every circuit its neighbours leave too thin, until none is left.
-fn grow(runs: &Runs, out: &mut [GCircuit]) {
-    loop {
-        let watts: Vec<f64> = out.iter().map(gives_off).collect();
-        for (c, t) in out.iter_mut().zip(runs.together(&watts)) {
-            c.together = t;
-        }
-        let mut grown = false;
-        for c in out.iter_mut() {
-            if let Some(s) = section_up(c.section).filter(|_| !holds(c, c.section, &c.together)) {
-                c.section = s;
-                grown = true;
-            }
-        }
-        if !grown {
-            break;
-        }
-    }
-}
-
-/// The next section below, if the circuit itself holds with it as its run now is.
-fn step_down(c: &GCircuit) -> Option<f64> {
-    let s = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c))?;
-    holds(c, s, &c.together).then_some(s)
-}
-
-/// A step `take_back` left only cools a neighbour: it goes, and the neighbour, warmer now, takes
-/// its own. A trade that leaves one too thin, or comes back to sizes seen, is undone and that
-/// circuit keeps its step.
-fn hand_over(runs: &Runs, out: &mut [GCircuit]) {
-    let sizes = |out: &[GCircuit]| out.iter().map(|c| c.section.to_bits()).collect::<Vec<_>>();
-    let mut seen = HashSet::from([sizes(out)]);
-    let mut kept = HashSet::new();
-    while !ddc_geom::cancel::requested() {
-        let Some((i, s)) = out.iter().enumerate().filter(|(i, _)| !kept.contains(i)).find_map(|(i, c)| Some((i, step_down(c)?))) else { break };
-        let was: Vec<(f64, Vec<Together>, bool)> = out.iter().map(|c| (c.section, c.together.clone(), holds(c, c.section, &c.together))).collect();
-        out[i].section = s;
-        grow(runs, out);
-        take_back(runs, out);
-        let worse = out.iter().zip(&was).any(|(c, w)| w.2 && !holds(c, c.section, &c.together));
-        if worse || !seen.insert(sizes(out)) {
-            for (c, (section, together, _)) in out.iter_mut().zip(was) {
-                (c.section, c.together) = (section, together);
-            }
-            kept.insert(i);
-        }
-    }
-}
-
-/// Takes back a section step of every circuit that holds with it, as long as all that held
-/// still do. A set that would break one is halved, so most steps cost one look at the runs.
-fn take_back(runs: &Runs, out: &mut [GCircuit]) {
-    let mut watts: Vec<f64> = out.iter().map(gives_off).collect();
-    loop {
-        let down = |(i, c): (usize, &GCircuit)| {
-            Some((i, step_down(c)?))
-        };
-        let mut sets: Vec<Vec<(usize, f64)>> = vec![out.iter().enumerate().filter_map(down).collect()];
-        let mut shrunk = false;
-        while let Some(mut set) = sets.pop() {
-            if ddc_geom::cancel::requested() {
-                return;
-            }
-            set.retain(|&(i, s)| holds(&out[i], s, &out[i].together));
-            if set.is_empty() {
-                continue;
-            }
-            let was: Vec<(f64, f64)> = set.iter().map(|&(i, _)| (out[i].section, watts[i])).collect();
-            for &(i, s) in &set {
-                out[i].section = s;
-                watts[i] = gives_off(&out[i]);
-            }
-            let together = runs.together(&watts);
-            if out.iter().zip(&together).all(|(o, t)| holds(o, o.section, t) || !holds(o, o.section, &o.together)) {
-                for (o, t) in out.iter_mut().zip(together) {
-                    o.together = t;
-                }
-                shrunk = true;
-                continue;
-            }
-            for (&(i, _), &(section, w)) in set.iter().zip(&was) {
-                (out[i].section, watts[i]) = (section, w);
-            }
-            if set.len() > 1 {
-                let rest = set.split_off(set.len() / 2);
-                sets.extend([rest, set]);
-            }
-        }
-        if !shrunk {
-            break;
-        }
-    }
-}
-
-fn min_section(c: &GCircuit) -> f64 {
-    let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-    if light { rule("services.elec.section_light") } else { rule("services.elec.section_other") }
-}
-
-/// The breaker the design current of a circuit asks for: the current needed, and the breaker of
-/// the list that gives it, None past the list.
-fn breaker_for(c: &GCircuit) -> (f64, Option<f64>) {
-    let feeder = c.use_ == CircuitUse::Feeder;
-    let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-    let base = if light { rule("services.elec.breaker_light") } else if feeder { rule("services.elec.feeder_min_a") } else { rule("services.elec.breaker_other") };
-    let need = base.max(design_current(c.poles, c.demand) / rule("services.elec.load_margin"));
-    (need, breaker_at_least(need))
-}
-
-/// The breaker of `breaker_for`, past the list its largest.
-fn set_breaker(c: &mut GCircuit) {
-    let (need, breaker) = breaker_for(c);
-    c.breaker = breaker.unwrap_or(*table().breakers.last().unwrap_or(&need));
 }
 
 /// Devices of one room for one use, in the order served.
@@ -627,7 +430,6 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
                 demand: pk.iter().map(|x| x.2).sum::<f64>() * diversity(u),
                 drop: 0.0,
                 drop_total: 0.0,
-                together: vec![],
             });
         }
     }
@@ -666,12 +468,8 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
             demand,
             drop: 0.0,
             drop_total: 0.0,
-            together: vec![],
         });
     }
-    out.iter_mut().for_each(set_breaker);
-    let runs = share_runs(p, &out);
-    settle(&runs, &mut out);
     // feeders first, from the main board down, so every board knows the drop up to it
     let mut up: HashMap<(usize, usize), f64> = HashMap::new();
     if let Some(m) = main {
@@ -693,7 +491,7 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
         let c = &mut out[i];
         let upstream = up.get(&c.board).copied().unwrap_or(0.0);
         let home = housing(spec);
-        issues.extend(size(c, home, upstream));
+        size(c, home, upstream);
         if c.use_ == CircuitUse::Feeder {
             let to = (c.devices[0].0, c.devices[0].1);
             up.insert(to, c.drop_total);
@@ -737,17 +535,16 @@ fn drop_limit(home: bool, feeder: bool, upstream: f64) -> f64 {
 }
 
 /// Breaker, section and voltage drop of a circuit `upstream` % down from the origin: the breaker
-/// holds the design current, the cable the breaker (Iz >= In, thermal model of `ddc_geom::ampacity`,
-/// among the circuits sharing its run), the section steps up while the design current drops more than the limit allows. Past the lists
-/// the largest breaker or cable is drawn and the text says what it does not carry.
-fn size(c: &mut GCircuit, home: bool, upstream: f64) -> Option<String> {
+/// holds the design current, the cable the breaker (Iz >= In, DIN VDE 0298-4 laying method C),
+/// the section steps up while the design current drops more than the limit allows.
+fn size(c: &mut GCircuit, home: bool, upstream: f64) {
     let ib = design_current(c.poles, c.demand);
     let feeder = c.use_ == CircuitUse::Feeder;
-    let t = table();
-    let (need, breaker) = breaker_for(c);
-    let min = c.section.max(min_section(c));
-    let holding = breaker.and_then(|b| section_holding(min, b, c.poles, feeder, &c.together));
-    c.section = holding.unwrap_or(*t.sections.last().unwrap_or(&min));
+    let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
+    let base = if light { rule("services.elec.breaker_light") } else if feeder { rule("services.elec.feeder_min_a") } else { rule("services.elec.breaker_other") };
+    c.breaker = breaker_at_least(base.max(ib / rule("services.elec.load_margin")));
+    let min = if light { rule("services.elec.section_light") } else { rule("services.elec.section_other") };
+    c.section = section_holding(min, c.breaker, c.poles);
     c.cores = c.poles + 2;
     let limit = drop_limit(home, feeder, upstream);
     let cap = if feeder { f64::INFINITY } else { rule("services.elec.section_max") };
@@ -760,19 +557,6 @@ fn size(c: &mut GCircuit, home: bool, upstream: f64) -> Option<String> {
         c.drop = voltage_drop(c.poles, c.length, ib, c.section);
     }
     c.drop_total = upstream + c.drop;
-    holding.is_none().then(|| {
-        let what = if feeder { "feeder" } else { "circuit" };
-        let among = match cable_group::most(&c.together) {
-            1 => String::new(),
-            n => format!(" among the {n} circuits sharing its run"),
-        };
-        format!(
-            "{what} {} carries {:.1} kW and needs a breaker of {need:.0} A or more; no cable up to {} mm2 holds it{among}: split the load between boards or use a busbar",
-            c.name,
-            c.demand / 1000.0,
-            num(c.section)
-        )
-    })
 }
 
 /// Residual current devices of a board: the bathroom circuits on their own group, each
@@ -864,22 +648,6 @@ fn wires(p: &GProject, out: &[GCircuit], boards: &[GBoard], routes: &Routes) -> 
     w
 }
 
-/// The most feeders that run through one piece of tray.
-pub fn feeders_on_one_tray(p: &GProject) -> usize {
-    let routes = Routes::new(p);
-    let mut on = vec![0usize; routes.edges.len()];
-    for c in p.services.circuits.iter().filter(|c| c.use_ == CircuitUse::Feeder) {
-        let to = (c.devices[0].0, c.devices[0].1);
-        let (Some((_, prev)), Some(&end)) = (routes.trees.get(&c.board), routes.ports.get(&to)) else { continue };
-        let mut n = end;
-        while let Some((m, e)) = prev[n] {
-            on[e] += 1;
-            n = m;
-        }
-    }
-    on.into_iter().max().unwrap_or(0)
-}
-
 /// Cable traces: from each board along the carriers to the device of each circuit the cable
 /// reaches first.
 fn traces(out: &[GCircuit], routes: &Routes) -> Vec<GTrace> {
@@ -922,48 +690,4 @@ pub fn schedule_csv(p: &GProject) -> String {
         }
     }
     s
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn feeder(demand: f64) -> (GCircuit, Option<String>) {
-        let mut c = GCircuit {
-            board: (0, 0),
-            name: "F1".into(),
-            use_: CircuitUse::Feeder,
-            devices: vec![],
-            load: demand,
-            length: 5.0,
-            number: 1,
-            breaker: 0.0,
-            poles: 3,
-            section: 0.0,
-            cores: 0,
-            rcd: None,
-            points: 0,
-            demand,
-            drop: 0.0,
-            drop_total: 0.0,
-            together: vec![],
-        };
-        set_breaker(&mut c);
-        let why = size(&mut c, false, 0.0);
-        (c, why)
-    }
-
-    /// 200 kW at 400 V: 288.7 A, 320.8 A with the margin of 0.9, past the breaker of 250 A.
-    /// 150 kW: 216.5 A, 240.6 A with the margin: a breaker of 250 A, and 120 mm2 carries 240 A.
-    #[test]
-    fn a_feeder_past_the_lists_is_told_with_its_load() {
-        let (c, why) = feeder(40_000.0);
-        assert_eq!((c.breaker, c.section, why), (80.0, 25.0, None));
-        for (demand, kw, amps) in [(200_000.0, "200.0 kW", "321 A"), (150_000.0, "150.0 kW", "241 A")] {
-            let (c, why) = feeder(demand);
-            let why = why.expect("no cable of the list holds it");
-            assert!(why.contains("F1") && why.contains(kw) && why.contains(amps), "{why}");
-            assert_eq!((c.breaker, c.section), (250.0, 120.0));
-        }
-    }
 }

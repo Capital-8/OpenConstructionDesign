@@ -70,7 +70,6 @@ const REBAR_TABLES: &[&str] = &[
     "slab_shape",
     "slab_type_layer",
     "iso_footing",
-    "strip_footing",
     "shaft",
     "shaft_vertex",
     "shaft_cut",

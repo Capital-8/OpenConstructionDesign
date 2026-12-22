@@ -21,12 +21,12 @@ pub struct Crossing {
     pub at: [f64; 3],
 }
 
-pub(crate) struct Axis {
-    pub(crate) a: P,
-    pub(crate) b: P,
+struct Axis {
+    a: P,
+    b: P,
     /// How far from the axis the body reaches, m.
-    pub(crate) reach: f64,
-    pub(crate) brace: bool,
+    reach: f64,
+    brace: bool,
 }
 
 fn sub(a: P, b: P) -> P {
@@ -76,42 +76,13 @@ fn closest(p1: P, q1: P, p2: P, q2: P) -> (f64, f64, f64) {
     (dot(d, d).sqrt(), s, t)
 }
 
-/// Two members that meet (an end of one within reach of the other's axis) or the two bars of an
-/// X, which cross in the middle by design: their overlap is a joint, no crossing.
-pub(crate) fn joined(x: &Axis, y: &Axis) -> bool {
-    let near = |p: P, o: &Axis| closest(p, p, o.a, o.b).0 <= o.reach;
-    if near(x.a, y) || near(x.b, y) || near(y.a, x) || near(y.b, x) {
-        return true;
-    }
-    let (_, s, t) = closest(x.a, x.b, y.a, y.b);
-    x.brace && y.brace && (0.2..=0.8).contains(&s) && (0.2..=0.8).contains(&t)
-}
-
-/// Two members that both end on one column and overlap only within it: its node, not a crossing. The
-/// beam and the brace of a node can end further apart than their own sections reach.
-fn inside_shared_column(
-    axes: &HashMap<(&'static str, i64), Axis>,
-    (x, y): (&Axis, &Axis),
-    min: P,
-    max: P,
-) -> bool {
-    let columns = axes.iter().filter(|(k, _)| k.0 == "column");
-    columns.map(|(_, c)| c).any(|c| {
-        let on = |p: P| closest(p, p, c.a, c.b).0 <= c.reach;
-        let ends = |m: &Axis| on(m.a) || on(m.b);
-        let mut corners =
-            (0..8usize).map(|n| [0, 1, 2].map(|i| if n & (1 << i) == 0 { min[i] } else { max[i] }));
-        ends(x) && ends(y) && corners.all(on)
-    })
-}
-
 fn body(m: &Mesh) -> Body {
     Body { pos: m.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tri: m.triangles.clone() }
 }
 
 impl Model {
     /// Axes of columns, beams and braces with the reach of their sections.
-    pub(crate) fn member_axes(&self) -> Result<HashMap<(&'static str, i64), Axis>, Error> {
+    fn member_axes(&self) -> Result<HashMap<(&'static str, i64), Axis>, Error> {
         let reach: HashMap<i64, f64> = self
             .member_types()?
             .into_iter()
@@ -171,10 +142,13 @@ impl Model {
         let mut out = vec![];
         for h in hits.into_iter().filter(|h| h.host < h.link) {
             let (ka, kb) = (keys[h.host], keys[h.link]);
-            let (Some(x), Some(y)) = (axes.get(&ka), axes.get(&kb)) else {
+            let (Some(x), Some(y)) = (axes.get(&ka), axes.get(&kb)) else { continue };
+            let near = |p: P, o: &Axis| closest(p, p, o.a, o.b).0 <= o.reach;
+            if near(x.a, y) || near(x.b, y) || near(y.a, x) || near(y.b, x) {
                 continue;
-            };
-            if joined(x, y) || inside_shared_column(&axes, (x, y), h.min, h.max) {
+            }
+            let (_, s, t) = closest(x.a, x.b, y.a, y.b);
+            if x.brace && y.brace && (0.2..=0.8).contains(&s) && (0.2..=0.8).contains(&t) {
                 continue;
             }
             out.push(Crossing { a: ka, b: kb, at: [0, 1, 2].map(|i| (h.min[i] + h.max[i]) / 2.0) });
@@ -183,104 +157,5 @@ impl Model {
             }
         }
         Ok(out)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::{BeamJoin, BeamSpec, BraceSpec, ColumnSpec, Just, MemberShape, Model};
-
-    /// A shallow beam and a brace that end on one column, further apart than their sections
-    /// reach, overlap inside it; without the column the same pair is listed.
-    #[test]
-    fn a_beam_and_a_brace_meeting_inside_a_column_are_not_a_crossing() {
-        let crossings = |column: bool| {
-            let mut m = Model::open(":memory:").unwrap();
-            let l0 = m.add_level("L1", 0.0).unwrap();
-            let ty = |m: &mut Model, name: &str, b: f64, h: f64| {
-                m.add_member_type(name, &MemberShape::Rect { b, h }, "Steel")
-                    .unwrap()
-            };
-            let (ct, bt, dt) = (
-                ty(&mut m, "c", 0.2, 0.2),
-                ty(&mut m, "b", 0.12, 0.18),
-                ty(&mut m, "d", 0.14, 0.14),
-            );
-            if column {
-                m.add_column(&ColumnSpec {
-                    level: l0,
-                    top_level: None,
-                    member_type: ct,
-                    structural: true,
-                    at: (0.0, 0.0),
-                    base_offset: 0.0,
-                    top_offset: 4.2,
-                    rotation: 0.0,
-                    top_at: None,
-                })
-                .unwrap();
-            }
-            m.add_beam(&BeamSpec {
-                level: l0,
-                member_type: bt,
-                a: (0.0, 0.0, 3.92),
-                b: (0.0, 2.6, 3.92),
-                yjust: Just::Center,
-                zjust: Just::Center,
-                join_start: BeamJoin::None,
-                join_end: BeamJoin::None,
-                ..Default::default()
-            })
-            .unwrap();
-            m.add_brace(&BraceSpec {
-                level: l0,
-                member_type: dt,
-                a: (6.0, 0.0, 0.0),
-                b: (0.0, 0.0, 3.78),
-                start: None,
-                end: None,
-                rotation: 0.0,
-            })
-            .unwrap();
-            m.member_crossings(10).unwrap().len()
-        };
-        assert_eq!((crossings(false), crossings(true)), (1, 0));
-    }
-
-    /// Two beams that run on over a column head do not end there: they are listed.
-    #[test]
-    fn two_beams_crossing_over_a_column_head_are_a_crossing() {
-        let mut m = Model::open(":memory:").unwrap();
-        let l0 = m.add_level("L1", 0.0).unwrap();
-        let shape = |b, h| MemberShape::Rect { b, h };
-        let ct = m.add_member_type("c", &shape(0.2, 0.2), "Steel").unwrap();
-        let bt = m.add_member_type("b", &shape(0.12, 0.18), "Steel").unwrap();
-        m.add_column(&ColumnSpec {
-            level: l0,
-            top_level: None,
-            member_type: ct,
-            structural: true,
-            at: (0.0, 0.0),
-            base_offset: 0.0,
-            top_offset: 4.2,
-            rotation: 0.0,
-            top_at: None,
-        })
-        .unwrap();
-        for (a, b) in [((-3.0, 0.0), (3.0, 0.0)), ((0.0, -3.0), (0.0, 3.0))] {
-            m.add_beam(&BeamSpec {
-                level: l0,
-                member_type: bt,
-                a: (a.0, a.1, 4.2),
-                b: (b.0, b.1, 4.2),
-                yjust: Just::Center,
-                zjust: Just::Center,
-                join_start: BeamJoin::None,
-                join_end: BeamJoin::None,
-                ..Default::default()
-            })
-            .unwrap();
-        }
-        assert_eq!(m.member_crossings(10).unwrap().len(), 1);
     }
 }

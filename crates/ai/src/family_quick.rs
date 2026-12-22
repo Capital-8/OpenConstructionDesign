@@ -308,8 +308,7 @@ fn attempt(
     steps: &mut Vec<SideStep>,
     ev: &mut dyn FnMut(ConvoEvent),
 ) -> Result<Drafted, Why> {
-    // a stepped worker is the browser's: nothing may check in place there
-    if cfg!(target_arch = "wasm32") || crate::family_check::is_stepped() {
+    if cfg!(target_arch = "wasm32") {
         return Err(Why::NotHere);
     }
     let mut repair = RepairState::new(RepairPolicy { max_rounds: 2, ..RepairPolicy::default() });

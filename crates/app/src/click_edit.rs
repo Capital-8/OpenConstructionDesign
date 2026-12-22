@@ -288,7 +288,7 @@ pub fn to_si(kind: &str, text: &str, u: crate::units::Units) -> Result<String, S
         return Err(crate::tr("click.err.empty", &[]));
     }
     let num = |t: &str| {
-        crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
+        crate::units::parse_locale_number(t, crate::units::ui_decimal_mark())
             .ok()
             .filter(|v| v.is_finite())
             .ok_or_else(|| crate::tr("click.err.number", &[]))
@@ -316,13 +316,11 @@ fn fmt_si(v: f64) -> String {
     }
 }
 
-/// The text of a stored value shown for editing: lengths in the project units, numbers with the
-/// mark the field reads, the rest as stored.
+/// The SI text of a value shown for editing: lengths in the project units, the rest as stored.
 pub fn shown(kind: &str, value: &str, u: crate::units::Units) -> String {
     match kind {
         "length" => ddc_model::num_text::parse_stored(value)
             .map_or_else(|| value.to_string(), |v| crate::units::edit_length(v, u)),
-        "angle" | "number" => crate::units::field_text(value.to_string()),
         _ => value.to_string(),
     }
 }
@@ -511,32 +509,7 @@ pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
             ed.reload()?;
             vec![Sel::Ext(crate::editor::structx::STAIR_CODE, id)]
         }
-        // a door in the first wall
-        "door" => {
-            let id = ed.model.add_opening(walls[0], &ddc_model::OpeningSpec { along: 4.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })?;
-            ed.reload()?;
-            vec![Sel::Opening(id)]
-        }
-        // a script solid: a tapering shaft in the middle of the house
-        "solid" => {
-            use ddc_geom::{arc::BulgeRing, math::v2};
-            let ring = |r: f64| BulgeRing {
-                pts: (0..24).map(|i| 2.0 * std::f64::consts::PI * f64::from(i) / 24.0).map(|a| v2(5.0 + r * a.cos(), 3.0 + r * a.sin())).collect(),
-                bulges: vec![0.0; 24],
-            };
-            let id = ed.model.add_solid(&ddc_model::SolidSpec {
-                level: lv,
-                name: "shaft".into(),
-                void: false,
-                material: "Masonry".into(),
-                frame: ddc_model::SolidFrame::default(),
-                form: ddc_model::SolidForm::Blend { bottom: ring(1.5), top: ring(1.0), height: 4.0 },
-                ifc: None,
-            })?;
-            ed.reload()?;
-            vec![Sel::Ext(crate::scene_ids::EXT_SOLID, id)]
-        }
-        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall|stair|door|solid".into())),
+        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall|stair".into())),
     };
     Ok(())
 }

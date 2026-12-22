@@ -20,22 +20,6 @@ use std::sync::{Arc, Mutex};
 const WINDOW: usize = 1 << 18;
 /// Rows of one table per transaction after which "whole table" is recorded.
 const COALESCE: usize = 1 << 12;
-#[cfg(test)]
-thread_local! {
-    /// [`COALESCE`] of this thread, so a test reaches "whole table" with a few rows.
-    pub(crate) static COALESCE_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(COALESCE) };
-}
-
-#[cfg(test)]
-fn coalesce() -> usize {
-    COALESCE_AT.with(std::cell::Cell::get)
-}
-
-#[cfg(not(test))]
-fn coalesce() -> usize {
-    COALESCE
-}
-
 /// Row number meaning "the whole table changed" (`Changes::whole`).
 pub const WHOLE: i64 = i64::MIN;
 
@@ -207,14 +191,14 @@ impl Tracker {
             }
         }
         let mut per: HashMap<Arc<str>, usize> = HashMap::new();
-        if pending.len() > coalesce() {
+        if pending.len() > COALESCE {
             for (t, _) in &pending {
                 *per.entry(t.clone()).or_default() += 1;
             }
         }
         let mut whole: HashSet<Arc<str>> = HashSet::new();
         for (t, rowid) in pending {
-            if per.get(&t).is_some_and(|&n| n > coalesce()) {
+            if per.get(&t).is_some_and(|&n| n > COALESCE) {
                 if whole.insert(t.clone()) {
                     self.push(t, WHOLE);
                 }
@@ -549,7 +533,7 @@ impl crate::Model {
     }
 
     /// Whether `meta` settings were written after `since`: `changes_since` does not show them.
-    pub fn meta_written_since(&self, since: u64) -> bool {
+    pub(crate) fn meta_written_since(&self, since: u64) -> bool {
         let Ok(t) = self.tracker.lock() else {
             return true;
         };

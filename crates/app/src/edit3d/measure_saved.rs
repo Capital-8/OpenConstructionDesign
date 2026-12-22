@@ -6,7 +6,7 @@
 //! Plan, section and 3D build the same `MeasureSpec` from the same anchors (`build_spec`).
 
 pub use ddc_model::MeasureAnchor as Anchor;
-use ddc_model::{DimRef, MeasureKind, MeasureReason, MeasureSpec, MeasureValue, Model, ViewKey};
+use ddc_model::{DimRef, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
 use ddc_render::glam::Vec3;
 
 use super::pick::{Bodies, Cat, Hit3, Query, Target};
@@ -170,10 +170,6 @@ pub enum Mode {
     Perimeter,
     Volume,
     Slope,
-    /// Coordinates of a point; shown, not saved.
-    Point,
-    /// Radius and diameter of a round part; shown, not saved.
-    Radius,
     /// The point chain (`measure::Measure`); writes nothing.
     Chain,
 }
@@ -188,14 +184,14 @@ impl Mode {
             Mode::Perimeter => MeasureKind::Perimeter,
             Mode::Volume => MeasureKind::Volume,
             Mode::Slope => MeasureKind::Slope,
-            Mode::Point | Mode::Radius | Mode::Chain => return None,
+            Mode::Chain => return None,
         })
     }
 
     /// Picks that complete a measurement.
     pub fn arity(self) -> usize {
         match self {
-            Mode::Area | Mode::Perimeter | Mode::Volume | Mode::Point | Mode::Radius => 1,
+            Mode::Area | Mode::Perimeter | Mode::Volume => 1,
             Mode::Chain => 0,
             _ => 2,
         }
@@ -212,19 +208,10 @@ pub fn build_spec(m: &Model, mode: Mode, view: ViewKey, anchors: &[Anchor]) -> O
     })
 }
 
-fn no_sides(m: &Model, s: &MeasureSpec) -> bool {
-    matches!(
-        m.eval_measure_spec(s),
-        MeasureValue::Unavailable(MeasureReason::Unsupported("angle_needs_lines"))
-    )
-}
-
 /// Picked features of the running measurement; Esc clears.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Picks {
     pub anchors: Vec<Anchor>,
-    /// The flat face of the first pick, for a second pick that has no feature to anchor to.
-    pub face: Option<crate::measure_api::Face>,
 }
 
 impl Picks {
@@ -235,32 +222,12 @@ impl Picks {
             return None;
         }
         let spec = build_spec(m, mode, view, &self.anchors);
-        // two bare points have no sides: an angle from points waits for the third, the second
-        // being the corner
-        if mode == Mode::Angle && self.anchors.len() == 2 && spec.as_ref().is_some_and(|s| no_sides(m, s)) {
-            return None;
-        }
-        self.clear();
+        self.anchors.clear();
         spec
-    }
-
-    /// Where the picks of the running measurement are, in model metres.
-    pub fn points(&self, m: &Model) -> Vec<[f64; 3]> {
-        let pins = m.measure_pins(&self.anchors).unwrap_or_default();
-        let face = self.face.as_ref().filter(|_| self.anchors.is_empty());
-        pins.iter()
-            .map(|p| p.fallback)
-            .chain(face.map(|f| f.at.to_array()))
-            .collect()
     }
 
     pub fn clear(&mut self) {
         self.anchors.clear();
-        self.face = None;
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.anchors.is_empty() && self.face.is_none()
     }
 }
 
@@ -272,7 +239,6 @@ pub enum Lens {
 }
 
 impl Lens {
-    #[cfg(test)]
     /// The picks so far plus the hovered feature, when they complete a measurement; otherwise
     /// the hovered feature's own area.
     pub fn hover(m: &Model, mode: Mode, view: ViewKey, picks: &Picks, hit: Option<&FeatureHit>) -> Lens {
@@ -297,8 +263,6 @@ impl Lens {
 pub struct State {
     pub mode: Mode,
     pub picks: Picks,
-    /// The saved measurement picked by a click on its value.
-    pub selected: Option<i64>,
 }
 
 impl Default for State {
@@ -306,7 +270,6 @@ impl Default for State {
         State {
             mode: Mode::Chain,
             picks: Picks::default(),
-            selected: None,
         }
     }
 }
@@ -319,9 +282,7 @@ pub fn draw3d(
     fg: egui::Color32,
     bg: egui::Color32,
     warn: egui::Color32,
-    selected: Option<i64>,
-) -> Vec<(egui::Rect, i64, String)> {
-    let mut labels = vec![];
+) {
     for view in [ViewKey::ThreeD, ViewKey::Plan(ed.level)] {
         let Ok(list) = ed.model.measures_in_view(view) else {
             continue;
@@ -330,37 +291,17 @@ pub fn draw3d(
             let pts: Vec<Vec3> = i
                 .points
                 .iter()
-                // model metres; the scene's z starts at the active level
-                .map(|q| Vec3::new(q[0] as f32, q[1] as f32, (q[2] - ed.elevation) as f32))
+                .map(|q| Vec3::new(q[0] as f32, q[1] as f32, q[2] as f32))
                 .collect();
-            let text = crate::tools::measure::label_text(ed, i);
+            let text = crate::tools::measure::info_text(ed, i);
             let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
-            let corner = match pts[..] {
-                [a, b, c] if i.spec.kind == MeasureKind::Angle => Some([a, b, c]),
-                _ => None,
-            };
-            let rect = if let Some([a, b, c]) = corner {
-                for (from, to) in [(a, b), (b, c)] {
-                    if let (Some(from), Some(to)) = (cam.to_screen(from), cam.to_screen(to)) {
-                        painter.line_segment([from, to], egui::Stroke::new(1.0, col));
-                    }
-                }
-                cam.to_screen(b).map(|b| super::paint::label(painter, b, &text, col, bg, None))
-            } else if let [a, b, ..] = pts[..] {
-                super::paint::dim(painter, cam, a, b, &text, col, bg)
-            } else {
-                let a = pts.first().and_then(|a| cam.to_screen(*a));
-                a.map(|a| super::paint::label(painter, a, &text, col, bg, None))
-            };
-            if let Some(r) = rect {
-                if selected == Some(i.id) {
-                    painter.rect_stroke(r, 2.0, egui::Stroke::new(2.0, warn), egui::StrokeKind::Outside);
-                }
-                labels.push((r, i.id, text));
+            if let [a, b, ..] = pts[..] {
+                super::paint::dim(painter, cam, a, b, &text, col, bg);
+            } else if let Some(a) = pts.first().and_then(|a| cam.to_screen(*a)) {
+                super::paint::label(painter, a, &text, col, bg, None);
             }
         }
     }
-    labels
 }
 
 #[cfg(test)]

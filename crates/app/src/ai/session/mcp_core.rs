@@ -58,39 +58,11 @@ pub(super) fn busy_because(reason: &str) -> ToolOutcome {
 }
 
 impl Core {
-    pub(super) fn on_mcp(&mut self, call: McpCall, pictures: bool) {
+    pub(super) fn on_mcp(&mut self, call: McpCall) {
         let out = if call.gate.start() {
             let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
-            let began = Instant::now();
-            // The copy may hold the last draft between calls. A catalog call of the same connection
-            // and the status commands go on from it; the rest starts from the chat's plan.
-            let agent_only = registry::find(&call.name).is_some_and(|c| c.surface == Surface::AgentOnly);
-            let status = matches!(
-                call.name.as_str(),
-                mcp_tools::DRAFT_STATUS
-                    | mcp_tools::PLAN_STATUS
-                    | mcp_tools::REQUEST_APPLY
-                    | mcp_tools::DISCARD_DRAFT
-                    | mcp_tools::CHANGESET_COMMIT
-            );
-            if status {
-                self.flush_views(true);
-            } else if agent_only || !self.hot_of(&actor) {
-                self.finish_burst();
-            }
-            self.drafts.in_mcp = true;
-            let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
-            let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
-            self.allow_snapshots = chat;
-            self.drafts.in_mcp = false;
-            // renders are not behind the switch: an agent without the yes still gets none
-            if !pictures && !out.images.is_empty() {
-                out.images.clear();
-                out.text = super::super::modify_cmds::with_field(&out.text, "picture", "not sent: the person has not allowed pictures of the model");
-            }
-            let out = registry::ensure_coded_in(out, call.lang);
-            call.gate.note_work(began.elapsed());
-            out
+            let out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            registry::ensure_coded_in(out, call.lang)
         } else {
             not_run(
                 "refused",
@@ -153,9 +125,6 @@ impl Core {
                 mcp_tools::JOURNAL_READ => self.journal_read(&args),
                 mcp_tools::EXPORT_IFC => self.export_ifc_tool(&args),
                 mcp_tools::EXPORT_ENERGY => self.export_energy_tool(&args),
-                mcp_tools::EXPORT_PDF => self.export_pdf_tool(&args),
-                mcp_tools::EXPORT_XLSX => self.export_xlsx_tool(&args),
-                mcp_tools::SAVE_PROJECT => self.save_project_tool(),
                 mcp_tools::PLAN_STATUS => self.plan_status(actor),
                 other => CmdError::from_text(&format!("unknown tool: {other}")).outcome(),
             };
@@ -197,11 +166,9 @@ impl Core {
         self.draft_write(spec, &args, actor)
     }
 
-    /// An agent's family text is checked and queued for the person; it adds no plan item
-    /// and nothing opens by itself.
+    /// An agent's family text is checked and queued for the person; it adds no plan item, so the
+    /// agent's draft is not rolled back or replayed for it, and nothing opens by itself.
     fn family_draft_agent(&mut self, args: &J, actor: &str) -> ToolOutcome {
-        // names are checked against the project, not against families this draft only queued
-        self.finish_burst();
         let cancel = self.stop.clone();
         let cx = ddc_ai::CallCx {
             mode: ddc_ai::Mode::Propose,

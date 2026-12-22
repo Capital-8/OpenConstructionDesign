@@ -881,7 +881,6 @@ mod tests {
                     b: (6.0, 0.0),
                     depth: 5.0,
                     far_clip: true,
-                    steps: vec![],
                 },
                 &[],
             )

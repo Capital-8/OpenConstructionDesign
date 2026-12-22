@@ -52,7 +52,6 @@ pub const FILES: &[&str] = &[
     include_str!("../../data/country/building/jp.json"),
     include_str!("../../data/country/building/nl.json"),
     include_str!("../../data/country/building/no.json"),
-    include_str!("../../data/country/building/tr.json"),
     include_str!("../../data/country/building/tw.json"),
     include_str!("../../data/country/building/uk.json"),
     include_str!("../../data/country/building/us.json"),

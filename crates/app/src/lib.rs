@@ -27,8 +27,6 @@ mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
 #[cfg(test)]
-mod number_fields_tests;
-#[cfg(test)]
 mod sched_view_tests;
 #[cfg(test)]
 mod ux_layout_tests;
@@ -49,8 +47,6 @@ mod ux_open_a_tests;
 #[cfg(test)]
 mod layout_looks_tests;
 #[cfg(test)]
-mod hand_accept_tests;
-#[cfg(test)]
 mod qa_app_layout;
 #[cfg(test)]
 mod qa16d_tests;
@@ -66,16 +62,11 @@ pub mod bigfile;
 pub mod boundary_link_ui;
 pub mod clip_tools;
 pub mod click_edit;
-pub mod edit_here;
 pub mod keep_clear;
 pub mod family_inplace;
-pub mod far_note;
-#[cfg(test)]
-mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
 pub mod collab;
-pub mod console;
 pub mod constraints_ui;
 pub mod create_names;
 pub mod curtain_edit;
@@ -162,7 +153,6 @@ pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
 pub mod mat_tex;
-pub mod measure_api;
 pub mod mep3d;
 pub mod circuit_edit;
 pub mod mep_browser;
@@ -192,7 +182,6 @@ pub mod web_io;
 #[cfg(target_arch = "wasm32")]
 pub mod web_worker;
 pub mod web_keep;
-pub mod web_local;
 pub mod web_probe;
 pub mod os_assoc;
 pub mod overlay;
@@ -208,7 +197,6 @@ pub mod plan_cycle;
 pub mod plan_hovertip;
 pub mod plan_empty;
 pub mod nav_cursor;
-pub mod nav_scheme;
 pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;
@@ -273,9 +261,6 @@ pub mod snap_pin;
 pub mod snap_ref;
 pub mod snap_svc;
 pub mod status;
-pub mod angle_aid;
-#[cfg(test)]
-mod angle_aid_flow_tests;
 pub mod snap_align;
 pub mod snap_refine;
 pub mod draw_chip;
@@ -299,7 +284,6 @@ pub mod temp_dims;
 pub mod tools;
 pub mod crs_ui;
 pub mod site_ctx;
-pub mod map_services;
 pub mod site_map;
 #[cfg(target_arch = "wasm32")]
 mod site_map_web;
@@ -318,8 +302,6 @@ pub mod expr_field;
 mod qa16e_tests;
 #[cfg(test)]
 mod ux28a_tests;
-#[cfg(test)]
-mod edit_here_tests;
 #[cfg(test)]
 mod ux28b_tests;
 pub mod sel3d;
@@ -485,10 +467,6 @@ pub(crate) fn with_test_lang<R>(ru: bool, f: impl FnOnce() -> R) -> R {
 
 /// A catalog string by key in the current language; `{name}` in it comes from `args`.
 pub fn tr(key: &str, args: &[(&str, &str)]) -> String {
-    #[cfg(test)]
-    if let Some(l) = LOCALE_HERE.with(std::cell::Cell::get) {
-        return tr_in(l, key, args);
-    }
     if ui_lang_now() {
         tr_lang(true, key, args)
     } else {

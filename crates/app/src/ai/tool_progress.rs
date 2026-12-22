@@ -24,8 +24,6 @@ pub type Slot = Arc<Calls>;
 pub struct Calls {
     now: Mutex<Option<Watch>>,
     times: Mutex<Times>,
-    /// Plans after which the next layout of services ends as if its time were over.
-    plans: Mutex<Option<usize>>,
 }
 
 impl Calls {
@@ -69,25 +67,6 @@ pub fn times(slot: &Slot) -> BTreeMap<String, ToolTime> {
     slot.times.lock().map(|t| t.tools.clone()).unwrap_or_default()
 }
 
-/// A test cannot wait for a clock: the next `layout_services` ends after `plans` routing plans,
-/// the later ones of the session when they are done.
-pub fn end_layout_after(slot: &Slot, plans: usize) {
-    if let Ok(mut p) = slot.plans.lock() {
-        *p = Some(plans);
-    }
-}
-
-pub(super) fn layout_plans(slot: &Slot) -> Option<usize> {
-    let mut p = slot.plans.lock().ok()?;
-    p.is_some().then(|| p.replace(usize::MAX)).flatten()
-}
-
-/// The time box of a call: [`time_of`], or that of a big tool where a test ends the layout itself.
-pub(super) fn box_of(slot: &Slot, tool: &str) -> Duration {
-    let by_plans = tool == "layout_services" && slot.plans.lock().is_ok_and(|p| p.is_some());
-    if by_plans { CALL_MAX_BIG } else { time_of(tool) }
-}
-
 /// The running call with its time so far: what a turn that does not end waits for.
 pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
     let t = slot.times.lock().ok()?;
@@ -106,27 +85,6 @@ pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
         t.running = Some((tool.to_string(), String::new(), Instant::now()));
     }
     p
-}
-
-#[cfg(test)]
-type BeforeEnd = Box<dyn FnOnce(&ddc_geom::cancel::Token, &Progress)>;
-
-#[cfg(test)]
-thread_local! {
-    static BEFORE_END: std::cell::RefCell<Option<BeforeEnd>> = const { std::cell::RefCell::new(None) };
-}
-
-/// Test hook: `f` runs once, after the work of the next call on this thread and before its end.
-#[cfg(test)]
-pub fn before_end(f: BeforeEnd) {
-    BEFORE_END.with(|h| *h.borrow_mut() = Some(f));
-}
-
-#[cfg(test)]
-pub fn run_before_end(tok: &ddc_geom::cancel::Token, ctl: &Progress) {
-    if let Some(f) = BEFORE_END.with(|h| h.borrow_mut().take()) {
-        f(tok, ctl);
-    }
 }
 
 /// A call longer than this is stopped: the turn goes on with the reason, the draft stays (#57).
@@ -178,7 +136,7 @@ pub fn time_box(tok: &ddc_geom::cancel::Token, after: Duration) -> Option<TimeBo
         move || {
             if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(after) {
                 f.store(true, std::sync::atomic::Ordering::Relaxed);
-                t.expire();
+                t.cancel();
             }
         },
         |_| {},
@@ -189,13 +147,10 @@ pub fn time_box(tok: &ddc_geom::cancel::Token, after: Duration) -> Option<TimeBo
 
 /// What the model is told when the time box stopped a call; plants point at the Tree family.
 pub fn time_box_text(tool: &str) -> String {
-    let split = match tool {
-        "connect_members" => "Call it in parts: one `level` at a time, or a list of `members`.".to_string(),
-        _ => format!("Split the work into smaller calls with simpler shapes. {PLANT_HINT}"),
-    };
     format!(
         "{tool} was stopped after {} minutes on this computer: the step is too heavy (too many or too \
-         detailed solids). Nothing of this call is in the draft; the draft before it is kept. {split}",
+         detailed solids). Nothing of this call is in the draft; the draft before it is kept. Split the \
+         work into smaller calls with simpler shapes. {PLANT_HINT}",
         time_of(tool).as_secs() / 60
     )
 }
@@ -254,15 +209,6 @@ pub fn view_of(slot: &Slot) -> Option<JobView> {
     Some(v)
 }
 
-/// Shows the stages of checking a family on `p`: its types, connectors, tests and limits.
-pub fn family_stage(p: Arc<Progress>) -> impl Fn(&'static str, usize, usize) + 'static {
-    move |stage, done, total| {
-        p.set_detail(&format!("define_family|ai.stage.family_{stage}"));
-        p.set_total(total as u64);
-        p.set(done as u64);
-    }
-}
-
 /// The call of the open session, for the status bar and the task card.
 pub fn view(_a: &EditorApp) -> Option<JobView> {
     super::session::with_session(|s| s.as_ref().and_then(|u| u.tool_now()))
@@ -280,54 +226,6 @@ pub fn cancel(_a: &mut EditorApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The check of a family says where it is, and Cancel ends it there.
-    #[test]
-    fn checking_a_family_names_its_stage_and_stops_on_cancel() {
-        use ddc_geom::cancel;
-        use std::cell::RefCell;
-        use std::rc::Rc;
-        let def = serde_json::json!({
-            "name": "Stage Plate", "category": "generic", "host": "floor",
-            "params": [{"name": "W", "type": "length", "unit": "mm", "default": 400, "min": 200, "max": 800}],
-            "types": [{"name": "A", "values": {"W": 400}}, {"name": "B", "values": {"W": 600}}],
-            "forms": [{"name": "Plate", "extrude": {"rect": [0, 0, "W", "300mm"]}, "z": [0, "20mm"]}],
-            "tests": [{"W": 300}]
-        });
-        let def = ddc_model::family_def_from_json(&def.to_string()).unwrap();
-        let slot = Slot::default();
-        let p = begin(&slot, "define_family");
-        let seen: Rc<RefCell<Vec<(String, (u64, u64))>>> = Rc::default();
-        let (say, log, s2) = (family_stage(p.clone()), seen.clone(), slot.clone());
-        let tell = move |a: &'static str, b: usize, c: usize| {
-            say(a, b, c);
-            let v = view_of(&s2).expect("the call shows");
-            assert!(v.cancellable);
-            log.borrow_mut().push((v.detail, v.counts));
-        };
-        cancel::listen(tell, || ddc_geom::component::define::define(&def)).unwrap();
-        let seen = seen.borrow();
-        let detail = |k: &str| crate::tr(k, &[]);
-        for (stage, n) in [("types", 2), ("connectors", 2), ("tests", 1), ("limits", 1)] {
-            let key = format!("ai.stage.family_{stage}");
-            assert_ne!(detail(&key), key, "{key} has no text");
-            let of: Vec<_> = seen.iter().filter(|x| x.0.ends_with(&detail(&key))).collect();
-            assert_eq!(of.len(), n, "{stage}: {seen:?}");
-            assert_eq!(of[0].1, (0, n as u64), "{stage}");
-        }
-        // Cancel while the types are checked: the same check of a changed family ends there
-        let mut other = def.clone();
-        other.name = "Stage Plate 2".into();
-        let token = cancel::Token::new();
-        let press = token.clone();
-        let stop = move |stage: &'static str, _: usize, _: usize| {
-            if stage == "types" {
-                press.cancel();
-            }
-        };
-        let _ = cancel::scope(&token, || cancel::listen(stop, || ddc_geom::component::define::define(&other)));
-        assert!(token.heard(), "the check goes on after Cancel");
-    }
 
     #[test]
     fn a_tool_call_shows_while_it_runs_and_counts_on_the_shared_reporter() {

@@ -1259,7 +1259,7 @@ impl Model {
                 .delete("roof_ext", "roof", id)
                 .delete("roof_vertex", "roof", id)
                 .delete("roof", "id", id);
-            let inv = crate::roof_auto::sync_roof(db, inv, id)?;
+            let inv = crate::roof_auto::sync(db, inv, None)?;
             Ok((id, id, inv))
         })
     }

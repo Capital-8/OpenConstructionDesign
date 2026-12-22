@@ -12,12 +12,10 @@ use std::sync::Arc;
 
 use ddc_model::links::{Body, Transform};
 use ddc_render::glam::{Mat4, Vec3};
-use ddc_render::renderer::with_cat;
 use ddc_render::{Inst, Instanced, SceneMesh};
 
 use super::derive::{LINK_ELEMENT, LINK_TAG};
 use super::load::Elem;
-use crate::view3d::focus::cat_of_role;
 
 /// Side of the cell that batches unique bodies, m (link world).
 const BATCH_CELL: f64 = 32.0;
@@ -73,9 +71,8 @@ fn lo(b: &Body) -> [f64; 3] {
     m
 }
 
-fn shape_key(b: &Body, a: [f64; 3], cat: u8) -> u64 {
+fn shape_key(b: &Body, a: [f64; 3]) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    cat.hash(&mut h);
     b.pos.len().hash(&mut h);
     for p in &b.pos {
         for (v, o) in p.iter().zip(&a) {
@@ -86,10 +83,10 @@ fn shape_key(b: &Body, a: [f64; 3], cat: u8) -> u64 {
     h.finish()
 }
 
-fn mesh(cat: u8) -> SceneMesh {
+fn mesh() -> SceneMesh {
     SceneMesh {
         element: LINK_ELEMENT,
-        tag: with_cat(LINK_TAG, cat),
+        tag: LINK_TAG,
         ..Default::default()
     }
 }
@@ -110,8 +107,7 @@ fn push_local(m: &mut SceneMesh, b: &Body, a: [f64; 3]) {
     );
 }
 
-/// Builds the source of a link's bodies (link world); a shape holds bodies of one role, told by
-/// the category in its tag. Deterministic for the same input.
+/// Builds the source of a link's bodies (link world). Deterministic for the same input.
 pub fn build(elems: &[Elem]) -> Source {
     BUILDS.with(|c| c.set(c.get() + 1));
     // shape → (first body, anchors), in order of first sight
@@ -122,7 +118,7 @@ pub fn build(elems: &[Elem]) -> Source {
             continue;
         }
         let a = lo(&e.body);
-        let k = shape_key(&e.body, a, cat_of_role(e.role));
+        let k = shape_key(&e.body, a);
         match at.get(&k) {
             Some(&s) => seen[s].1.push(a),
             None => {
@@ -133,11 +129,10 @@ pub fn build(elems: &[Elem]) -> Source {
     }
     let mut shapes = vec![];
     let mut instanced = 0;
-    let mut cells: BTreeMap<(i64, i64, i64, u8), Vec<(usize, [f64; 3])>> = BTreeMap::new();
+    let mut cells: BTreeMap<(i64, i64, i64), Vec<(usize, [f64; 3])>> = BTreeMap::new();
     for (i, places) in seen {
-        let cat = cat_of_role(elems[i].role);
         if places.len() >= 2 {
-            let mut m = mesh(cat);
+            let mut m = mesh();
             push_local(&mut m, &elems[i].body, places[0]);
             instanced += places.len();
             shapes.push(Shape {
@@ -147,16 +142,16 @@ pub fn build(elems: &[Elem]) -> Source {
         } else {
             let a = places[0];
             let c = a.map(|v| (v / BATCH_CELL).floor() as i64);
-            cells.entry((c[0], c[1], c[2], cat)).or_default().push((i, a));
+            cells.entry((c[0], c[1], c[2])).or_default().push((i, a));
         }
     }
     for (c, items) in cells {
         let a = [c.0, c.1, c.2].map(|v| v as f64 * BATCH_CELL);
-        let mut m = mesh(c.3);
+        let mut m = mesh();
         for (i, _) in items {
             let b = &elems[i].body;
             if !m.positions.is_empty() && m.positions.len() + b.pos.len() > BATCH_VERTS {
-                let full = std::mem::replace(&mut m, mesh(c.3));
+                let full = std::mem::replace(&mut m, mesh());
                 shapes.push(Shape {
                     mesh: Arc::new(full),
                     places: vec![a],

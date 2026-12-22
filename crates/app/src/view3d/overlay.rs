@@ -123,7 +123,6 @@ pub fn show(
                             &tip,
                         );
                         if b.clicked() {
-                            super::focus::leave(v);
                             v.nav.style = s;
                         }
                     }
@@ -163,11 +162,6 @@ pub fn show(
                     if b.clicked() {
                         v.nav.vg_open = !v.nav.vg_open;
                     }
-                    let tip = v.nav.t("cmd.view.section_face").to_owned();
-                    let on = v.face_pick || v.free.is_some();
-                    if ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "section", on, &tip).clicked() {
-                        super::free_plane::press(v);
-                    }
                     if v.nav.style == VisualStyle::Realistic {
                         let tip = v.nav.t("v3d.render.title").to_owned();
                         let b = ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, RENDER_ICON, false, &tip);
@@ -181,31 +175,19 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
-    let bar_rect = r.response.rect;
     let mut box_rect = None;
-    if v.section_box.is_some() || v.free.is_some() {
+    if v.section_box.is_some() {
         let r = egui::Area::new(id.with("v3d_box"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
             .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
             .show(&ctx, |ui| {
-                frame(v.dark).show(ui, |ui| {
-                    box_panel(v, ui, scene, elevation);
-                    free_panel(v, ui);
-                })
+                frame(v.dark).show(ui, |ui| box_panel(v, ui, scene, elevation))
             });
         rects.push(r.response.rect);
         box_rect = Some(r.response.rect);
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box"), box_rect));
-
-    if v.face_pick {
-        let text = v.nav.t("v3d.cut.pick_hint").to_owned();
-        let at = rect.center_bottom() + egui::vec2(0.0, -space::MD);
-        ddc_ui::z::on_view(&ctx, id.with("v3d_face_pick"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
-            frame(v.dark).show(ui, |ui| ui.label(text));
-        });
-    }
 
     if let Some(w) = v.nav.walk {
         let key = if w.fly { "v3d.fly.hud" } else { "v3d.walk.hud" };
@@ -246,13 +228,12 @@ pub fn show(
         esc,
         crate::ui_kit::canvas_owns_keys(&ctx),
     ) {
-        super::focus::clear_temp(v);
+        v.nav.temp = None;
     }
-    rects.extend(super::focus::show(v, &ctx, id.with("v3d_focus"), rect, scene));
-    if let Some(t) = v.nav.temp.clone().filter(|t| !matches!(t, TempCats::Focus(_))) {
+    if let Some(t) = v.nav.temp.clone() {
         let (key, set) = match &t {
             TempCats::Hide(s) => ("v3d.temp.hide", s),
-            TempCats::Isolate(s) | TempCats::Focus(s) => ("v3d.temp.isolate", s),
+            TempCats::Isolate(s) => ("v3d.temp.isolate", s),
         };
         let names: Vec<String> = set
             .iter()
@@ -287,59 +268,20 @@ pub fn show(
 
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
-    v.nav.hint_waits = false;
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         v.nav.hint_used = acted;
-        if !acted && v.nav.walk.is_none() && crate::nav_scheme::seen() {
-            let text = v.nav.t(crate::nav_scheme::hint_key()).to_owned();
-            let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
-                .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
+        if !acted && v.nav.walk.is_none() {
+            let text = v.nav.t("v3d.hint.nav").to_owned();
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
-            // the one-line size is kept here: an area not drawn for a pass forgets its own
-            let size_id = hint_id.with(("size", text.as_str()));
-            let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
-            let sel = crate::ui_kit::free_spot::selection(&ctx);
-            // the strip never lies on the selected element: with no free spot it waits
-            if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel) {
-                let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
-                    frame(v.dark).show(ui, |ui| {
-                        ui.label(text);
-                        if let Some(k) = keys {
-                            ui.weak(k);
-                        }
-                    });
-                });
-                // the cards of the bottom corners (recent commands, messages) stand above the strip
-                crate::foot::note_rect(&ctx, r);
-                ctx.data_mut(|d| {
-                    d.insert_temp(size_id, r.size());
-                    d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
-                });
-            } else if let Some((lines, plate)) = sel.and_then(|s| {
-                let lang = v.nav.labels_lang?;
-                let logical = crate::tr_in(lang, crate::nav_scheme::hint_key(), &[]);
-                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, s)
-            }) {
-                // an area of its own: the one-line size stays known for the next frame
-                let at = egui::pos2(plate.center().x, plate.bottom());
-                let align = if v.nav.labels_lang.is_some_and(|l| l.is_rtl()) { egui::Align::Max } else { egui::Align::Min };
-                let r = ddc_ui::z::on_view(&ctx, hint_id.with("wrapped"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
-                    frame(v.dark).show(ui, |ui| {
-                        ui.add(egui::Label::new(lines).extend().halign(align));
-                    });
-                });
-                // the cards of the bottom corners (recent commands, messages) stand above the strip
-                crate::foot::note_rect(&ctx, r);
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
-            } else {
-                v.nav.hint_waits = true;
-                let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?}");
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint_why"), why));
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
-            }
+            let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
+            let at = egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect));
+            let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+                frame(v.dark).show(ui, |ui| ui.label(text));
+            });
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
         }
     }
 
@@ -357,11 +299,6 @@ pub fn show(
         }
     }
 
-    // buttons for a touchpad or a mouse without a middle button; the card about the schemes
-    rects.extend(super::nav_ui::controls(&ctx, id, v, rect));
-    let acted = ui.rect_contains_pointer(rect) && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
-    rects.extend(super::nav_ui::card(&ctx, id, v, rect, acted));
-
     let hover = ctx.pointer_hover_pos();
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
 }
@@ -370,87 +307,6 @@ pub fn show(
 /// corner (its bottom margin, frame margins and one control row), with a small gap.
 pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
-}
-
-/// Bottom centre of the navigation hint, clear of the selection: the middle of the view (above
-/// the section box panel when they would cross), else beside that panel, along the top, in the
-/// side corners, or just above or below the selection. None when the selection leaves no spot.
-pub(crate) fn hint_spot(
-    view: egui::Rect,
-    size: Option<egui::Vec2>,
-    bottom: f32,
-    panel: Option<egui::Rect>,
-    bar: egui::Rect,
-    sel: Option<egui::Rect>,
-) -> Option<egui::Pos2> {
-    let cx = view.center().x;
-    let first = egui::pos2(cx, hint_clear(bottom, cx, size, panel));
-    let Some(s) = size else { return Some(first) };
-    let plate = |at: egui::Pos2| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), egui::pos2(at.x + s.x / 2.0, at.y));
-    let on_sel = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r));
-    if !on_sel(plate(first)) {
-        return Some(first);
-    }
-    let beside = panel.map(|p| egui::pos2(cx.max(p.right() + space::XS + s.x / 2.0), bottom));
-    let top = egui::pos2(cx.min(bar.left() - space::XS - s.x / 2.0), view.top() + space::SM + s.y);
-    let under_bar = bar.bottom() + space::XS + s.y;
-    let left = view.left() + space::SM + s.x / 2.0;
-    let right = view.right() - space::SM - s.x / 2.0;
-    let mut more = vec![top, egui::pos2(cx, under_bar), egui::pos2(right, bottom), egui::pos2(left, bottom)];
-    for x in [left, right] {
-        more.push(egui::pos2(x, view.top() + space::SM + s.y));
-        more.push(egui::pos2(x, under_bar));
-    }
-    if let Some(r) = sel {
-        for x in [cx, left, right] {
-            more.push(egui::pos2(x, r.top() - space::XS));
-            more.push(egui::pos2(x, r.bottom() + space::XS + s.y));
-        }
-    }
-    beside.into_iter().chain(more).find(|&at| {
-        let p = plate(at);
-        view.expand(0.5).contains_rect(p)
-            && !panel.is_some_and(|b| p.intersects(b))
-            && !p.intersects(bar)
-            && !p.intersects(super::cube::zone(view))
-            && !on_sel(p)
-    })
-}
-
-/// Least width worth wrapping the hint into.
-const HINT_WRAP_MIN: f32 = 200.0;
-
-/// The hint wrapped into the bottom corner right of the selection, for when no one-line plate
-/// fits: the lines to draw and the plate they take. The line about other buttons is left out.
-#[allow(clippy::too_many_arguments)]
-fn hint_wrapped(
-    ctx: &egui::Context,
-    logical: &str,
-    rtl: bool,
-    view: egui::Rect,
-    bottom: f32,
-    panel: Option<egui::Rect>,
-    bar: egui::Rect,
-    sel: egui::Rect,
-) -> Option<(String, egui::Rect)> {
-    let edge = space::XS + stroke::HAIRLINE;
-    let room = view.right() - space::SM - (sel.right() + space::XS);
-    if room < HINT_WRAP_MIN {
-        return None;
-    }
-    let font = ddc_ui::theme::of(ctx).font(ddc_ui::theme::Role::Body);
-    let size_of = |t: &str| ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size());
-    let text = ddc_ui::rtl::display_wrapped(logical, rtl, room - 2.0 * edge, |t| size_of(t).x);
-    let size = size_of(&text) + egui::Vec2::splat(2.0 * edge);
-    let corner = egui::pos2(view.right() - space::SM, bottom);
-    let plate = egui::Rect::from_min_max(corner - size, corner);
-    let free = view.contains_rect(plate)
-        && plate.width() <= room + 0.5
-        && !panel.is_some_and(|b| plate.intersects(b))
-        && !plate.intersects(bar)
-        && !plate.intersects(super::cube::zone(view))
-        && !plate.intersects(sel);
-    free.then_some((text, plate))
 }
 
 /// Bottom edge of the navigation hint, lifted above the section box panel when its plate
@@ -625,38 +481,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     let lim = 1.0e5;
     let th = ddc_ui::theme::of(ui.ctx());
     let ctl = th.d().control;
-    let plane = super::section_plane::active(v);
-    let title = match plane {
-        Some(_) => "cmd.view.section_plane",
-        None => "v3d.box.title",
-    };
-    ddc_ui::widgets::shell_kit::section_title(ui, &th, &v.nav.t(title).to_owned());
-    if let Some(face) = plane {
-        // a plane has one number: where it stands on its axis
-        let off = if face.axis == 2 { elevation } else { 0.0 };
-        let mut x = face.value(&b) as f64 + off;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = space::SM;
-            ui.label(v.nav.t("v3d.cut.offset").to_owned());
-            let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
-            let r = ui.add_sized([ctl * 3.0, ctl], drag);
-            typing |= r.has_focus() || r.dragged();
-            if r.changed() {
-                let p = if face.hi { &mut b.max } else { &mut b.min };
-                p[face.axis] = (x - off) as f32;
-            }
-            let tip = v.nav.t("cmd.view.section_flip").to_owned();
-            if ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "flip-facing", false, &tip)
-                .clicked()
-            {
-                let bounds = v.nav.deco.base_bounds.or(scene.bounds);
-                super::section_plane::flip(v, bounds);
-                if let Some(now) = v.section_box {
-                    b = now;
-                }
-            }
-        });
-    } else {
+    ddc_ui::widgets::shell_kit::section_title(ui, &th, &v.nav.t("v3d.box.title").to_owned());
     egui::Grid::new("v3d_box_grid")
         .num_columns(4)
         .spacing([space::SM, space::XXS])
@@ -677,21 +502,6 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                 ui.end_row();
             }
         });
-    }
-    if plane.is_none() {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = space::SM;
-            ui.label(v.nav.t("v3d.cut.turn").to_owned());
-            let mut deg = f64::from(v.turn.to_degrees());
-            let drag = crate::ui_kit::angle_drag(&mut deg, 180.0);
-            let r = ui.add_sized([ctl * 3.0, ctl], drag);
-            typing |= r.has_focus() || r.dragged();
-            if r.changed() {
-                v.turn = (deg as f32).to_radians();
-                v.nav.level_view = None;
-            }
-        });
-    }
     for k in 0..3 {
         if b.max[k] < b.min[k] + 0.05 {
             b.max[k] = b.min[k] + 0.05;
@@ -748,53 +558,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             v.nav.level_view = None;
         }
     });
-    v.boxed.hold |= typing;
-    v.boxed.record(before, super::boxdrag::CutState::of(v));
-}
-
-/// The free section plane as numbers: offset, angle about the vertical, flip and remove.
-fn free_panel(v: &mut Viewport, ui: &mut egui::Ui) {
-    let Some(mut p) = v.free else {
-        return;
-    };
-    let before = super::boxdrag::CutState::of(v);
-    let mut typing = false;
-    let mut keep = true;
-    let u = v.nav.units;
-    let th = ddc_ui::theme::of(ui.ctx());
-    let ctl = th.d().control;
-    let title = v.nav.t("cmd.view.section_face").to_owned();
-    ddc_ui::widgets::shell_kit::section_title(ui, &th, &title);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = space::SM;
-        ui.label(v.nav.t("v3d.cut.offset").to_owned());
-        let mut x = f64::from(p.offset);
-        let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut x, u, 1.0e5).range(-1.0e5..=1.0e5));
-        typing |= r.has_focus() || r.dragged();
-        if r.changed() {
-            p.offset = x as f32;
-        }
-        if p.turns() {
-            ui.label(v.nav.t("v3d.cut.angle").to_owned());
-            let mut deg = f64::from(p.angle());
-            let drag = crate::ui_kit::angle_drag(&mut deg, 360.0);
-            let r = ui.add_sized([ctl * 3.0, ctl], drag);
-            typing |= r.has_focus() || r.dragged();
-            if r.changed() {
-                p = p.turned(deg as f32);
-            }
-        }
-        let tip = v.nav.t("cmd.view.section_flip").to_owned();
-        if ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "flip-facing", false, &tip).clicked() {
-            p = p.flipped();
-        }
-        let tip = v.nav.t("v3d.cut.remove").to_owned();
-        if ddc_ui::widgets::icon_button_danger(ui, &mut v.gfx.icons, &th, "delete", &tip).clicked() {
-            keep = false;
-        }
-    });
-    v.free = keep.then_some(p);
-    v.boxed.hold |= typing;
+    v.boxed.hold = typing;
     v.boxed.record(before, super::boxdrag::CutState::of(v));
 }
 
@@ -840,7 +604,6 @@ pub(crate) enum PanelKind {
     Box,
     Views,
     Graphics,
-    Focus,
 }
 
 /// One panel of the 3D view drawn headless in light or dark; `views` are the saved views.
@@ -891,23 +654,12 @@ pub(crate) fn panel_probe(
                         egui::Frame::menu(ui.style()).show(ui, |ui| views_body(&mut v, ui, &t));
                     }
                     PanelKind::Graphics => {}
-                    PanelKind::Focus => {
-                        v.nav.focus_info.legend = vec![
-                            ([0, 112, 192], cat.t("mep.kind.supply_air")),
-                            ([192, 0, 0], cat.t("mep.kind.heating")),
-                        ];
-                        v.nav.focus_info.storeys = super::focus::storeys(
-                            views.iter().enumerate().map(|(i, n)| (i as i64, n.to_string(), i as f64 * 3.0)).collect(),
-                        );
-                        let dark = v.dark;
-                        frame(dark).show(ui, |ui| super::focus::body(&mut v, ui, &scene));
-                    }
                 }
             });
         });
     }
     // the box is a bare area on a plate, not a window: its room is the plate less its margin
-    if matches!(kind, PanelKind::Box | PanelKind::Focus) {
+    if kind == PanelKind::Box {
         last.inner = egui::AreaState::load(&ctx, id).map(|a| a.rect().shrink(space::XS));
     }
     // the views list is a menu: its room is the menu frame less the menu margin
@@ -968,16 +720,9 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
             }
         });
     ui.add_space(space::XS);
-    let (ports, tip) = (v.nav.t("v3d.vg.ports").to_owned(), v.nav.t("v3d.vg.ports.tip").to_owned());
-    let mark = v.nav.ports.then_some("check");
-    if ddc_ui::widgets::menu_item_icon(ui, &th, mark, &ports, "", ddc_ui::widgets::MenuTone::Normal, true).on_hover_text(tip).clicked() {
-        v.nav.ports = !v.nav.ports;
-    }
-    ui.add_space(space::XS);
     let reset = v.nav.t("v3d.vg.reset").to_owned();
     if ddc_ui::widgets::Button::secondary(&reset).small().show(ui, &th).clicked() {
         v.nav.rules.clear();
-        v.nav.ports = true;
     }
 }
 
@@ -1016,7 +761,7 @@ mod tests {
         let views = [long, ru, "N", "Plan"];
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
-            for kind in [PanelKind::Box, PanelKind::Views, PanelKind::Graphics, PanelKind::Focus] {
+            for kind in [PanelKind::Box, PanelKind::Views, PanelKind::Graphics] {
                 for light in [false, true] {
                     let p = panel_probe(&cat, kind, light, &views);
                     let tag = format!("{kind:?} {lang:?} light={light}");

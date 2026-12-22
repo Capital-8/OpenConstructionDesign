@@ -176,9 +176,7 @@ fn app_in_every_look(lang: Lang) {
             assert_eq!(t.font, l.face(), "{tag}");
             assert_eq!(t.text_scale, l.text_size, "{tag}");
             assert_eq!(t.scale, l.ui_scale, "{tag}");
-            // the icons follow the person's own choice, Solid until it is made, never the look
-            assert_eq!(a.prefs.icon_set, "solid", "{tag}");
-            let set = ddc_ui::icons::set(&a.prefs.icon_set).unwrap().style();
+            let set = ddc_ui::icons::set(&l.icons).unwrap().style();
             assert_eq!(a.sh.icons.style(), set, "{tag}");
             let ribbon = crate::shell::looks_ui::ribbon_now(&a.prefs);
             assert_eq!(ribbon, l.ribbon_look(), "{tag}");
@@ -584,9 +582,6 @@ fn wizard_first_start_skip_rerun_and_finish() {
     sh.settle();
     assert!(sh.app.chrome.onboard.open);
     assert_eq!(sh.app.chrome.onboard.step, 0);
-    // the skip took the default way of working, so its focus is preselected here; start from none
-    assert_eq!(sh.app.prefs.focus, "model");
-    sh.app.prefs.focus.clear();
     // focus step: Space on the first card (focused on entry) chooses AI
     sh.pass(key(egui::Key::Space, egui::Modifiers::NONE));
     sh.settle();

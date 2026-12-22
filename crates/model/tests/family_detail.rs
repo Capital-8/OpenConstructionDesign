@@ -145,7 +145,6 @@ type \"A\"\n";
         b: (4.0, 5.0),
         depth: 10.0,
         far_clip: false,
-        steps: vec![],
     };
     let v = m.section_view(&spec, &[]).unwrap();
     let mut mats: Vec<String> = v

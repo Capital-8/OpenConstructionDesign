@@ -207,55 +207,6 @@ fn view_tabs(ui: &mut Ui, th: &ddc_ui::Theme, names: &[&str], sel: &mut usize) {
     }
 }
 
-/// The connection picker: the name the person gave it and, when it fits, where it runs.
-fn profile_picker(
-    ui: &mut Ui,
-    st: &PanelUi,
-    cx: &Cx<'_>,
-    icons: &mut IconCache,
-    acts: &mut Vec<Action>,
-    room: f32,
-) {
-    let (th, cat) = (cx.th, cx.cat);
-    // vendors are never named
-    let names: Vec<String> = st
-        .profiles
-        .iter()
-        .map(|p| {
-            let key = if connect::is_local(p) { "ai.conn.local" } else { "ai.conn.cloud" };
-            format!("{} · {}", p.name, cat.t(key))
-        })
-        .collect();
-    let full = names.get(st.profile).cloned().unwrap_or_default();
-    let bare = st.profiles.get(st.profile).map(|p| p.name.clone()).unwrap_or_default();
-    let want = {
-        let t = ddc_ui::rtl::display(&full).into_owned();
-        ui.painter().layout_no_wrap(t, th.font(Role::Label), th.c("text.primary")).size().x
-    };
-    let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
-    let shown = if want + arrow <= room { &full } else { &bare };
-    let mut r = kit::name_menu(ui, th, icons, shown, room);
-    if *shown != full {
-        r = r.on_hover_text(ddc_ui::rtl::display(&full).into_owned());
-    }
-    egui::Popup::menu(&r).show(|ui| {
-        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-            for (i, n) in names.iter().enumerate() {
-                let n = ddc_ui::rtl::display(n);
-                let b = if i == st.profile { Button::secondary(&n) } else { Button::quiet(&n) };
-                if b.show(ui, th).clicked() && i != st.profile {
-                    acts.push(Action::SetProfile(i));
-                }
-            }
-        });
-    });
-}
-
-/// A panel with less height than this keeps its header to one row, for the talk's sake.
-const SHORT_PANEL_H: f32 = 480.0;
-/// Least room worth giving the connection picker beside the buttons.
-const PICKER_MIN_W: f32 = 80.0;
-
 /// Title row, connection picker and answer mode. The quick panel has a close button; an AI tab
 /// is left through the view bar instead.
 pub(super) fn header(
@@ -271,21 +222,6 @@ pub(super) fn header(
     let parts = header_parts(!st.profiles.is_empty(), st.active_ready());
     let (far, near) = sides();
     let gutter = ui.spacing().scroll.allocated_width();
-    let mut picker_below = false;
-    let mut title_below = false;
-    // a short panel drops the title rather than give the picker a row of its own
-    let short = ui.available_height() < SHORT_PANEL_H;
-    let mut title_hidden = false;
-    let text_w = |ui: &Ui, t: &str, role| {
-        let t = ddc_ui::rtl::display(t).into_owned();
-        ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
-    };
-    let name = |ui: &mut Ui| {
-        let t = RichText::new(ddc_ui::rtl::display(title).into_owned())
-            .font(th.font(Role::BodyStrong))
-            .color(th.c("text.primary"));
-        ui.add(egui::Label::new(t).selectable(false).truncate());
-    };
     ui.horizontal(|ui| {
         // the conversation under it ends before its scroll bar: so does the row
         ui.set_max_width(ui.available_width() - gutter);
@@ -313,39 +249,51 @@ pub(super) fn header(
             {
                 acts.push(Action::OpenSettings);
             }
-            // a narrow panel: the title takes its own row instead of being cut beside the buttons
-            title_below = ui.available_width() < text_w(ui, title, Role::BodyStrong) + space::SM;
             if parts.picker {
-                // the title first: with no room for the name beside it, the picker takes a row
-                let free = ui.available_width() - text_w(ui, title, Role::BodyStrong) - 2.0 * space::SM;
-                let bare = st.profiles.get(st.profile).map_or("", |p| p.name.as_str());
+                // the name the person gave the connection and where it runs; vendors are never named
+                let names: Vec<String> = st
+                    .profiles
+                    .iter()
+                    .map(|p| {
+                        let key = if connect::is_local(p) { "ai.conn.local" } else { "ai.conn.cloud" };
+                        format!("{} · {}", p.name, cat.t(key))
+                    })
+                    .collect();
+                let full = names.get(st.profile).cloned().unwrap_or_default();
+                let bare = st.profiles.get(st.profile).map(|p| p.name.clone()).unwrap_or_default();
+                let width = |t: &str, role| {
+                    let t = ddc_ui::rtl::display(t).into_owned();
+                    ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
+                };
+                // the title first; where it runs is said as long as both fit, else on hover
+                let free = ui.available_width() - width(title, Role::BodyStrong) - 2.0 * space::SM;
+                let room = free.max(ui.available_width() * 0.5).min(200.0);
                 let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
-                let beside = ui.available_width() - space::SM;
-                if !title_below && free >= (text_w(ui, bare, Role::Label) + arrow).min(200.0) {
-                    profile_picker(ui, st, cx, icons, acts, free.min(200.0));
-                } else if short && beside >= PICKER_MIN_W {
-                    title_hidden = true;
-                    crate::ui_kit::mark_user_text(ui.ctx(), bare);
-                    profile_picker(ui, st, cx, icons, acts, beside.min(200.0));
-                } else {
-                    picker_below = true;
+                let shown = if width(&full, Role::Label) + arrow <= room { &full } else { &bare };
+                let mut r = kit::name_menu(ui, th, icons, shown, room);
+                if *shown != full {
+                    r = r.on_hover_text(ddc_ui::rtl::display(&full).into_owned());
                 }
+                egui::Popup::menu(&r).show(|ui| {
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        for (i, n) in names.iter().enumerate() {
+                            let n = ddc_ui::rtl::display(n);
+                            let b = if i == st.profile { Button::secondary(&n) } else { Button::quiet(&n) };
+                            if b.show(ui, th).clicked() && i != st.profile {
+                                acts.push(Action::SetProfile(i));
+                            }
+                        }
+                    });
+                });
             }
-            if !title_below && !title_hidden {
-                ui.with_layout(near, name);
-            }
+            ui.with_layout(near, |ui| {
+                let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
+                    .font(th.font(Role::BodyStrong))
+                    .color(th.c("text.primary"));
+                ui.add(egui::Label::new(title).selectable(false).truncate());
+            });
         });
     });
-    if title_below && !title_hidden {
-        ui.horizontal(name);
-    }
-    if picker_below {
-        ui.horizontal(|ui| {
-            ui.set_max_width(ui.available_width() - gutter);
-            let room = ui.available_width().min(200.0);
-            profile_picker(ui, st, cx, icons, acts, room);
-        });
-    }
     // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
 }
@@ -1519,36 +1467,6 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     }
 }
 
-/// The file in the project's folder a card not yet clicked would write over, as it names it.
-fn replaced(project: Option<&str>, rel: &str, saved: bool) -> Option<String> {
-    let there = !saved && crate::ai::sched_tool::project_file(project, rel).is_ok_and(|f| f.is_file());
-    there.then(|| rel.to_string())
-}
-
-/// The DWG command adds the extension a path does not end in.
-fn dwg_name(rel: &str) -> String {
-    if rel.to_ascii_lowercase().ends_with(".dwg") {
-        rel.to_string()
-    } else {
-        format!("{rel}.dwg")
-    }
-}
-
-#[cfg(test)]
-mod replaced_tests {
-    #[test]
-    fn a_card_names_the_file_it_would_write_over() {
-        let home = std::env::temp_dir().join(format!("ddc_replaced_{}", std::process::id()));
-        std::fs::create_dir_all(&home).unwrap();
-        let db = home.join("p.ddc").to_string_lossy().into_owned();
-        std::fs::write(home.join("a.dwg"), b"x").unwrap();
-        assert_eq!(super::replaced(Some(&db), &super::dwg_name("a"), false).as_deref(), Some("a.dwg"));
-        assert_eq!(super::replaced(Some(&db), "a.dwg", true), None, "already written");
-        assert_eq!(super::replaced(Some(&db), "b.dwg", false), None);
-        let _ = std::fs::remove_dir_all(&home);
-    }
-}
-
 fn log(
     ui: &mut Ui,
     st: &PanelUi,
@@ -1644,9 +1562,6 @@ fn log(
                     }
                     if let Some(p) = &opts.path {
                         kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
-                        if let Some(p) = replaced(cx.ed.model.db_path().as_deref(), p, *saved) {
-                            kit::caption(ui, th, &cat.tf("ai.export.replaces", &[("path", &p)]));
-                        }
                     }
                     let label = cat.t(if *saved {
                         "ai.export.saved"
@@ -1676,27 +1591,10 @@ fn log(
                     );
                     if let Some(p) = path {
                         kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
-                        if let Some(p) = replaced(cx.ed.model.db_path().as_deref(), p, *saved) {
-                            kit::caption(ui, th, &cat.tf("ai.export.replaces", &[("path", &p)]));
-                        }
                     }
                     let label = cat.t(if *saved { "ai.export.saved" } else { "ai.family_export.save" });
                     if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
                         acts.push(Action::ExportFamily(i));
-                    }
-                });
-            }
-            Entry::SaveProject { file, saved } => {
-                kit::card(ui, th, |ui| {
-                    ui.label(
-                        RichText::new(cat.tf("ai.save_project.offer", &[("file", file)]))
-                            .font(th.font(Role::Label))
-                            .color(th.c("text.primary")),
-                    );
-                    kit::caption(ui, th, &cat.t("ai.save_project.note"));
-                    let label = cat.t(if *saved { "ai.save_project.sent" } else { "ai.save_project.save" });
-                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
-                        acts.push(Action::SaveProject(i));
                     }
                 });
             }
@@ -1709,9 +1607,6 @@ fn log(
                     );
                     if let Some(p) = path {
                         kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
-                        if let Some(p) = replaced(cx.ed.model.db_path().as_deref(), &dwg_name(p), *saved) {
-                            kit::caption(ui, th, &cat.tf("ai.export.replaces", &[("path", &p)]));
-                        }
                     }
                     let label = cat.t(if *saved { "ai.export.saved" } else { "ai.export_dwg.save" });
                     if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {

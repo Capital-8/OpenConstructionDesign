@@ -50,7 +50,6 @@ impl ToolSession for GripSession {
             // Alt toggles free placement: the drag re-snaps at once, not on the next move
             (Input::Mods(m), Some(q)) => {
                 ed.tool.no_snap = m.alt;
-                ed.tool.ortho_flip = m.shift;
                 Event::Move(q)
             }
             _ => match i.event() {

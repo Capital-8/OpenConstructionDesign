@@ -19,7 +19,7 @@ use ddc_app::sheet_view::schedule_table;
 use ddc_io::ifc::{export_ifc_file_with, validate_ifc, IfcOptions, IfcSchema};
 use ddc_io::sheets::{
     check_set, compose_sheet, export_sheets_pdf, mark_box, page_key, Ctx, LengthUnits, Mark,
-    PlacedKind, Region, Table, LAYERS, TOTAL_KEY,
+    PlacedKind, Region, Table, LAYERS,
 };
 use ddc_ui::{Catalog, Lang};
 use e2e_ai_common::*;
@@ -278,15 +278,9 @@ fn check_drawings(
     for &id in ids {
         for (_, p) in ed.model.schedule_places(id).unwrap() {
             let (k, range) = page_key(&p.schedule);
-            let (k, total) = match k.strip_suffix(TOTAL_KEY) {
-                Some(base) => (base, true),
-                None => (k, false),
-            };
-            let len = || schedule_table(ed, k).map_or(0, |x| x.rows.len());
             let n = match range {
-                // the total line stands after the last row of the model
-                Some(r) => r.len() - usize::from(total && r.contains(&len())),
-                None => len(),
+                Some(r) => r.len(),
+                None => schedule_table(ed, k).map_or(0, |x| x.rows.len()),
             };
             *rows.entry(k.to_string()).or_default() += n;
         }

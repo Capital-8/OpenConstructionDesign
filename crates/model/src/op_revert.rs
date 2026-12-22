@@ -271,10 +271,6 @@ impl Model {
         };
         log(&tx, "revert", 0, meta, &back)?;
         crate::regen::seal(&tx, &self.regen, true)?;
-        if ddc_geom::cancel::before_commit() {
-            drop(tx);
-            return Err(self.gave_up());
-        }
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();

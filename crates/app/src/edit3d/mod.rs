@@ -18,26 +18,14 @@ pub mod host3d;
 pub mod math;
 pub mod measure;
 pub mod measure_saved;
-pub mod measure_tool;
-#[cfg(test)]
-mod measure_tests;
 pub mod mep_draw;
 pub mod mep_grips;
 pub mod mesh_inst;
 pub mod mirror_array;
 pub mod paint;
 pub mod pick;
-mod pick_fast;
 pub mod plane;
 pub mod plan_route;
-mod ports;
-#[cfg(test)]
-#[path = "game_pick_tests.rs"]
-mod game_pick_tests;
-
-#[cfg(test)]
-#[path = "nav_scheme_tests.rs"]
-mod nav_scheme_tests;
 pub mod ramp3d;
 mod room3d;
 pub mod scene3d;
@@ -168,8 +156,6 @@ pub enum Key3 {
     Tab,
     Enter,
     Back,
-    Delete,
-    Copy,
     Char(char),
 }
 
@@ -216,11 +202,6 @@ pub struct Edit3d {
     cycle_at: Option<Pos2>,
     snap: Option<Snap>,
     drag: Option<Drag3>,
-    /// Set while the running gizmo drag was started by a press on a selected element.
-    body: Option<BodyDrag>,
-    /// The frame number and the active level of the last drawn frame: a drag lives between two
-    /// frames in a row of one level.
-    seen: (u64, i64),
     typing: Option<String>,
     /// Value entry for a grip's temporary dimension (its role: the number changes after undo).
     edit_dim: Option<grips::Role3>,
@@ -252,26 +233,12 @@ pub struct Edit3d {
     /// position of the last move sent to it.
     plan_tool: Option<create::Kind>,
     plan_last: Option<[f32; 2]>,
-    /// What the direction aids hold between two moves of a grip drag.
-    aim3: crate::angle_aid::Aim,
     /// Model elevation of the first point of the running modify session (move, rotate…).
     plan_z: Option<f64>,
     /// Picks of the attach and join/cut tools.
     host: host3d::State,
     /// A click on another level's body: selected once that level's scene is built.
     reclick: Option<Reclick>,
-    /// Ray hits of the last frame under their key: an idle cursor and camera cost no pick.
-    hit_memo: pick_fast::HitMemo,
-}
-
-/// Screen distance (px) below which a press and its release are a click and not a drag.
-const DRAG_PX: f32 = 4.0;
-
-/// A press on the body of a selected element: a drag only once the pointer has left the press.
-#[derive(Clone, Copy, Debug)]
-struct BodyDrag {
-    press: Pos2,
-    live: bool,
 }
 
 /// A click that made another level active; `ray` is in model z (the scene frame moves with the level).
@@ -280,8 +247,6 @@ struct Reclick {
     level: i64,
     target: Option<Target>,
     ray: Ray,
-    /// The clicked point, model z: what was seen there is what gets selected.
-    at: Vec3,
     gen: u64,
     frames: u8,
 }
@@ -491,27 +456,11 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     // Tab over the 3D view never reaches egui focus traversal: with a single candidate it
     // would jump to the ribbon and the next Tab would cycle tabs instead of elements
     let tab = busy || over;
-    // a selected measurement takes Delete and Ctrl+C from the elements
-    let measure_picked = e.tool == Tool::Measure && e.ms.selected.is_some();
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
-            egui::Event::Copy if measure_picked => {
-                keys.push(Key3::Copy);
-                false
-            }
-            egui::Event::Key {
-                key: egui::Key::Delete | egui::Key::Backspace,
-                pressed,
-                ..
-            } if measure_picked && !text => {
-                if *pressed {
-                    keys.push(Key3::Delete);
-                }
-                false
-            }
             egui::Event::Key {
                 key,
                 pressed,
@@ -688,12 +637,6 @@ fn fmt_value(v: f32, angle: bool, ed: &Editor) -> String {
     }
 }
 
-/// Straight grids for snapping and mirroring, from the model: a hidden axis still serves both.
-fn straight_axes(ed: &Editor) -> Vec<((f64, f64), (f64, f64))> {
-    let grids = ed.model.grids().unwrap_or_default();
-    grids.into_iter().filter(|g| g.spec.bulge.abs() < 1e-9).map(|g| (g.spec.a, g.spec.b)).collect()
-}
-
 impl Edit3d {
     fn frame(
         &mut self,
@@ -712,19 +655,21 @@ impl Edit3d {
                 .collect();
             self.mirror = ed.selection.clone();
             self.grip_cache = None;
-            // the pressed element is not what would move now
-            if self.body.is_some() {
-                self.cancel_drag();
-            }
         }
-        self.drop_lost_drag(ui, ed.level);
         let key = pick::key(ed, scene, self.gen);
         if self.bodies.as_ref().and_then(|b| b.key) != Some(key) {
             // unchanged meshes and placements keep their bodies: an edit rebuilds only its own
             let mut b = Bodies::update(self.bodies.take(), ed, scene, &self.ext);
             b.key = Some(key);
             self.bodies = Some(b);
-            self.grids = straight_axes(ed);
+            self.grids = ed
+                .model
+                .grids()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|g| g.spec.bulge.abs() < 1e-9)
+                .map(|g| (g.spec.a, g.spec.b))
+                .collect();
             self.shapes = exact::collect(ed);
             if let Some(b) = self.bodies.as_mut() {
                 b.add_model_grids(ed);
@@ -744,10 +689,6 @@ impl Edit3d {
         self.rect = Some(rect);
         view.capture =
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);
-        // press and release come in separate frames: the drag begun on the press must not eat the click
-        view.click_through = self.tool == Tool::Select
-            && !crate::mass_tools::capturing(ed)
-            && (matches!(self.drag, Some(Drag3::Box { .. })) || self.body.is_some_and(|b| !b.live));
         view.modelling = self.busy() || plan_route::live(ed);
         // the picture may be of the model before the last change: what moved is not picked
         let clicked = view.show(ui, scene).filter(|c| {
@@ -758,29 +699,6 @@ impl Edit3d {
                 (Some(Old::Some { sels, .. }), s) => s.is_none_or(|s| !sels.contains(&s)),
             }
         });
-        crate::view3d::scene::unfilled_notice(ui, rect, &view.nav, ed);
-        // "section on a face" takes the click before the selection does; Esc gives it up
-        let clicked = if view.face_pick {
-            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-                view.face_pick = false;
-            } else if clicked.is_some() {
-                let cam = Cam::new(&view.camera, rect);
-                let q = pick::Query {
-                    index: view.index.as_deref(),
-                    clip: view.clip(),
-                    full: true,
-                };
-                let hit = ui
-                    .input(|i| i.pointer.interact_pos())
-                    .and_then(|p| self.bodies.as_ref()?.hits_in(scene, &cam.ray(p), &q).into_iter().next());
-                if let Some(h) = hit {
-                    crate::view3d::free_plane::on_face(view, h.point, h.normal);
-                }
-            }
-            None
-        } else {
-            clicked
-        };
         // an armed floor pick (Point clouds window) takes the click for a new level
         let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection
@@ -789,26 +707,6 @@ impl Edit3d {
         let mut bodies = self.bodies.take().unwrap_or_default();
         self.frame_inner(ui, view, scene, ed, rect, clicked, &mut bodies);
         self.bodies = Some(bodies);
-    }
-
-    fn cancel_drag(&mut self) {
-        self.drag = None;
-        self.body = None;
-        self.typing = None;
-    }
-
-    /// Cancels a drag whose release was not seen here: the window lost focus, the view was not
-    /// drawn for a while, the level changed, or the button is simply up.
-    fn drop_lost_drag(&mut self, ui: &egui::Ui, level: i64) {
-        let now = (ui.ctx().cumulative_frame_nr(), level);
-        let last = std::mem::replace(&mut self.seen, now);
-        if self.drag.is_none() {
-            return;
-        }
-        let (focused, held) = ui.input(|i| (i.focused, i.pointer.primary_down() || i.pointer.primary_released()));
-        if !focused || !held || last.1 != level || now.0 > last.0 + 1 {
-            self.cancel_drag();
-        }
     }
 
     /// A library card released over the view: the instance at the point under the pointer, on
@@ -874,6 +772,11 @@ impl Edit3d {
                 self.cycle_at = None;
             }
         }
+        // the window lost focus: no button release will arrive, so the drag is cancelled
+        if self.drag.is_some() && !ui.input(|i| i.focused) {
+            self.drag = None;
+            self.typing = None;
+        }
         let keys = std::mem::take(&mut self.keys);
         let mut enter = false;
         // creation on the level plane: the plan tool owns the keys
@@ -920,18 +823,6 @@ impl Edit3d {
                     }
                 }
                 Key3::Char(c) => self.typing.get_or_insert_with(String::new).push(c),
-                Key3::Delete => {
-                    if let Some(id) = self.ms.selected.take() {
-                        crate::tools::measure::delete(ed, vec![id]);
-                    }
-                }
-                Key3::Copy => {
-                    let info = self.ms.selected.and_then(|id| ed.model.measure_info(id).ok());
-                    if let Some(i) = info {
-                        let text = crate::tools::measure::info_text(ed, &i);
-                        crate::tools::measure::copy(ui.ctx(), ed, &text);
-                    }
-                }
             }
         }
 
@@ -939,28 +830,15 @@ impl Edit3d {
         let index = view.index.clone();
         let q = pick::Query {
             index: index.as_deref(),
-            clip: view.clip(),
+            clip: section_box(view),
             full: false,
         };
         // the large-scene index is being built: click and box compute exactly; a one-off delay beats a miss
         let pending = crate::spatial::index_pending(index.as_deref(), scene);
         let exact = pick::Query { full: true, ..q };
-        // hidden and see-through categories neither take the pointer nor give snaps
-        let hidden = &view.nav.view_hidden;
-        bodies.set_unseen(scene, &view.nav.coverage_table(), &|t| t.sel().is_some_and(|s| hidden.contains(&s)));
         // one ray hit per frame, shared by hover and snaps
         let mut ray_hits = match pointer {
-            Some(p) => {
-                let key = pick_fast::HitKey::new(bodies, scene, &cam, p, &q);
-                match &self.hit_memo {
-                    Some((k, v)) if *k == key => v.clone(),
-                    _ => {
-                        let v = bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX);
-                        self.hit_memo = Some((key, v.clone()));
-                        v
-                    }
-                }
-            }
+            Some(p) => bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX),
             None => vec![],
         };
         let old = bodies.out_of_date(ed, scene);
@@ -968,10 +846,6 @@ impl Edit3d {
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
-            // a body not yet moved is still a click: it needs what it was released over
-            Some(Drag3::Gizmo { .. }) if self.body.is_some_and(|b| !b.live) => {
-                crate::pick_rules::filter3(ed, ray_hits.clone())
-            }
             _ => vec![],
         };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
@@ -1026,11 +900,6 @@ impl Edit3d {
                 },
             };
             snap_list = snap::candidates(bodies, scene, &inp);
-            // the grabbed point follows the cursor on its own plane: points of a face or of the
-            // work plane lie at another height and would shift the element by the parallax
-            if self.body.is_some() {
-                snap_list.retain(|s| s.kind.plan_kind().is_some());
-            }
             // in tools without a drag, Tab cycles snaps
             self.snap = snap::pick(
                 &snap_list,
@@ -1099,8 +968,6 @@ impl Edit3d {
             }
         }
 
-        ports::show(&painter, view, ed, &cam, self.tool, bodies, pointer, self.drag.is_some(), self.ru);
-
         // ---- grips ----
         let mut over_handle = false;
         let gs = if self.tool == Tool::Select {
@@ -1128,7 +995,6 @@ impl Edit3d {
             if resp.drag_started() && self.drag.is_none() {
                 // Alt / Shift held at the press pick the provider's other drag (e.g. weight)
                 let g = grips::variant(&ed.model, ed.elevation, g, mods.alt, mods.shift);
-                self.aim3 = Default::default();
                 self.drag = Some(Drag3::Grip {
                     to: g.pos,
                     g,
@@ -1226,17 +1092,19 @@ impl Edit3d {
             gizmo::RINGS_Z
         };
         if let (true, Some(o), Tool::Select) = (self.gizmo, origin, self.tool) {
-            // a drag by the body is not a drag of the widget
-            let held = match &self.drag {
-                Some(Drag3::Gizmo { d, .. }) if self.body.is_none() => Some(*d),
-                _ => None,
-            };
-            let shape = gizmo::Shape::new(&cam, held.map_or(o, |d| d.origin));
+            let shape = gizmo::Shape::new(
+                &cam,
+                match &self.drag {
+                    Some(Drag3::Gizmo { d, .. }) => d.origin,
+                    _ => o,
+                },
+            );
             let hot = match &self.drag {
-                Some(_) => held.map(|d| d.handle),
+                Some(Drag3::Gizmo { d, .. }) => Some(d.handle),
+                Some(_) => None,
                 None => pointer.and_then(|p| shape.hit(&cam, p, rings)),
             };
-            let active = held.is_some();
+            let active = matches!(self.drag, Some(Drag3::Gizmo { .. }));
             // an ongoing drag keeps the widget even outside the view
             let at = if active {
                 pointer.or(ui.input(|i| i.pointer.interact_pos()))
@@ -1269,15 +1137,6 @@ impl Edit3d {
             paint::gizmo(&painter, &cam, &shape, hot, rings, ov);
         }
 
-        if self.drag.is_none() {
-            self.body = None;
-        }
-        if let (Some(b), Some(p)) = (&mut self.body, pointer.or(ui.input(|i| i.pointer.interact_pos()))) {
-            // one threshold with the click: what egui still counts as one moves nothing
-            b.live |= (p - b.press).length() > DRAG_PX && !ui.input(|i| i.pointer.could_any_button_be_click());
-        }
-        let body = self.body;
-
         // ---- drag progress ----
         let snap_p = self.snap.map(|s| s.p);
         let mut after = After::None;
@@ -1292,16 +1151,6 @@ impl Edit3d {
                     let p = match typed {
                         Some(v) => Some(g.typed(v, *to)),
                         None => grip_to(g, r, self.snap.as_ref(), mods.ctrl, step, mods.shift),
-                    };
-                    // a plan grip (wall or beam end, wall move) under the plan's direction aids
-                    ed.tool.ortho_flip = mods.shift;
-                    ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
-                    let on_object = self
-                        .snap
-                        .is_some_and(|s| s.kind.plan_kind().is_some_and(crate::angle_aid::binding));
-                    let p = match (p, typed, on_object) {
-                        (Some(p), None, false) => Some(aim_grip(ed, g, p, f64::from(cam.m_per_px(p)) * 8.0, &mut self.aim3, self.snap.as_ref(), step)),
-                        (p, ..) => p,
                     };
                     if let Some(p) = p {
                         *to = p;
@@ -1357,7 +1206,7 @@ impl Edit3d {
                         .and_then(|s| parse_value(s, d.is_rotate(), ed));
                     let step = step_at(d.origin);
                     let ang = if mods.shift { 15.0 } else { 5.0 };
-                    let cur = d.xform(r, snap_p, step, ang).filter(|_| body.is_none_or(|b| b.live));
+                    let cur = d.xform(r, snap_p, step, ang);
                     *x = match (typed, cur) {
                         (Some(v), Some(c)) => Some(d.typed(&c, v)),
                         (Some(v), None) => Some(d.typed(&Xform::Move(Vec3::ZERO), v)),
@@ -1384,8 +1233,7 @@ impl Edit3d {
                         }
                     }
                 }
-                // a drag by the body ends with the button: the gizmo's own widget never saw its press
-                if enter || (body.is_some() && ui.input(|i| i.pointer.primary_released())) {
+                if enter {
                     enter = false;
                     after = After::Gizmo;
                 }
@@ -1395,14 +1243,8 @@ impl Edit3d {
                 if let Some(p) = pointer.or(ui.input(|i| i.pointer.interact_pos())) {
                     paint::rubber(&painter, from, p, ov);
                     if ui.input(|i| i.pointer.primary_released()) {
-                        // what egui still counts as a click (a trembling hand) is no frame, also
-                        // when a face or floor pick has already taken that click
-                        let could_click = ui.input(|i| i.pointer.could_any_button_be_click());
-                        after = if (p - from).length() > DRAG_PX && !could_click {
+                        after = if (p - from).length() > 4.0 {
                             After::Box(Rect::from_two_pos(from, p), p.x < from.x)
-                        } else if self.tool == Tool::Select {
-                            // a click: the Select tool's own click picks it
-                            After::Drop
                         } else {
                             After::Click
                         };
@@ -1416,10 +1258,7 @@ impl Edit3d {
         match after {
             After::None => {}
             After::Grip => self.finish_grip(ed),
-            After::Gizmo => {
-                self.body = None;
-                self.finish_gizmo(ed, mods.ctrl || mods.alt);
-            }
+            After::Gizmo => self.finish_gizmo(ed, mods.ctrl || mods.alt),
             After::Drop => self.drag = None,
             After::Click => {
                 self.drag = None;
@@ -1453,41 +1292,18 @@ impl Edit3d {
 
         // selection box: a press on empty space in the view
         // except a press on the view cube or the section-box grips
-        // the plain left drag on empty space frames a selection (the schemes but the classic one)
-        let frames = self.tool == Tool::Box
-            || (self.tool == Tool::Select
-                && crate::nav_scheme::left_selects(view.nav.hand, crate::nav_scheme::key_nav(ui))
-                && !plan_route::takes_pointer(ed));
-        if frames && self.drag.is_none() && !over_handle && !view.overlay_hover {
+        if self.tool == Tool::Box && self.drag.is_none() && !over_handle && !view.overlay_hover {
             if let Some(p) = pointer {
                 if ui.input(|i| i.pointer.primary_pressed()) {
-                    // the left drag that starts on a selected element moves it on the level plane
-                    // (the snaps and the one undo step of the gizmo, shown or not); elsewhere it frames
-                    let on_selected = self.tool == Tool::Select
-                        && hit.as_ref().is_some_and(|h| self.sel.contains(&h.target));
-                    // from the grabbed point: the cursor and a snap both shift that point
-                    let grab = match (on_selected, hit.as_ref(), ray.as_ref()) {
-                        (true, Some(h), Some(r)) => gizmo::Drag::begin(gizmo::Handle::Plane(2), h.point, r),
-                        _ => None,
-                    };
-                    match grab {
-                        Some(d) => {
-                            self.drag = Some(Drag3::Gizmo { d, x: None });
-                            self.body = Some(BodyDrag { press: p, live: false });
-                            self.typing = None;
-                        }
-                        None => self.drag = Some(Drag3::Box { from: p }),
-                    }
+                    self.drag = Some(Drag3::Box { from: p });
                 }
             }
         }
 
         // ---- tool clicks ----
-        // (a drag by the body that just ended is not a click too)
-        let click = clicked.is_some() && !over_handle && !body.is_some_and(|b| b.live);
+        let click = clicked.is_some() && !over_handle;
         let pt = self.snap.map(|s| s.p);
-        let selected = self.ms.selected.filter(|_| self.tool == Tool::Measure);
-        let labels = measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning, selected);
+        measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning);
         // an armed markup takes the click: the surface under the pointer, else the level plane
         let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
         let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
@@ -1513,76 +1329,38 @@ impl Edit3d {
                 }
             }
             Tool::Measure => {
-                // a click on a value picks that measurement and copies it
-                let mut click = click;
-                if click {
-                    // a begun pick or a snapped corner takes the click as a point; a label often
-                    // lies on the middle snap of its own edge, so that one does not
-                    let wanted = !self.ms.picks.is_empty()
-                        || !self.measure.pts.is_empty()
-                        || self.snap.is_some_and(|s| s.kind == SnapKind::Vertex);
-                    // a second click on the picked value places the middle point under it
-                    let mid = self.snap.is_some_and(|s| s.kind == SnapKind::Mid);
-                    let again = |id| mid && self.ms.selected == Some(id);
-                    let on = labels
-                        .iter()
-                        .find(|l| !wanted && !again(l.1) && pointer.is_some_and(|p| l.0.contains(p)));
-                    self.ms.selected = on.map(|l| l.1);
-                    if let Some(l) = on {
-                        ed.selection.clear();
-                        let value = ed.model.measure_info(l.1).map_or_else(
-                            |_| l.2.clone(),
-                            |i| crate::tools::measure::info_text(ed, &i),
-                        );
-                        crate::tools::measure::copy(ui.ctx(), ed, &value);
-                        click = false;
-                    }
-                }
                 let chain = self.ms.mode == measure_saved::Mode::Chain;
                 // saved measurements of features; hold Q for the quick lens (writes nothing)
                 let lens_on = ui.input(|i| i.key_down(egui::Key::Q));
                 if !chain || lens_on {
+                    let feat = hit
+                        .as_ref()
+                        .and_then(|h| measure_saved::feature_of_hit(&ed.model, h));
                     let mode = if chain { measure_saved::Mode::Clear } else { self.ms.mode };
-                    // between points: the snapped one; otherwise the face under the cursor
-                    let anchor = if measure_tool::by_points(mode) {
-                        pt.map(|p| {
-                            let p = measure_tool::model_point(p, z0);
-                            measure_tool::point_anchor(&ed.model, p, hit.as_ref().map(|h| h.target))
-                        })
-                    } else {
-                        // a click on the cut face measures the cut, not the element's own face
-                        hit.as_ref()
-                            .filter(|h| bodies.list.get(h.body).is_some_and(|b| b.fill_at(scene, h).is_empty()))
-                            .and_then(|h| measure_saved::feature_of_hit(&ed.model, h))
-                            .map(|f| f.anchor)
-                    };
-                    if !chain && click {
-                        let picks = &mut self.ms.picks;
-                        let done = if mode == measure_saved::Mode::Point {
-                            if let Some(p) = pt {
-                                measure_tool::say_point(ed, measure_tool::model_point(p, z0));
+                    if let (false, true, Some(f)) = (chain, click, &feat) {
+                        let spec = self.ms.picks.click(
+                            &ed.model,
+                            mode,
+                            ddc_model::ViewKey::ThreeD,
+                            f.anchor.clone(),
+                        );
+                        if let Some(spec) = spec {
+                            if let Err(e) = ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
+                                m.add_measure(&spec).map(|_| 1)
+                            })) {
+                                let m = self.err(&e);
+                                ed.say(crate::status::Severity::Error, m);
                             }
-                            Ok(())
-                        } else if measure_tool::by_points(mode) {
-                            anchor.clone().map_or(Ok(()), |a| {
-                                measure_tool::point_click(ed, picks, mode, a)
-                            })
-                        } else {
-                            let surface = hit
-                                .as_ref()
-                                .map(|h| measure_tool::Surface::of(bodies, scene, h, z0));
-                            measure_tool::face_click(ed, picks, mode, anchor.clone(), surface)
-                        };
-                        if let Err(e) = done {
-                            let m = self.err(&e);
-                            ed.say(crate::status::Severity::Error, m);
                         }
                     }
                     if lens_on {
-                        let view3 = ddc_model::ViewKey::ThreeD;
-                        let lens = anchor.as_ref().map_or(measure_saved::Lens::Off, |a| {
-                            measure_saved::Lens::over(&ed.model, mode, view3, &self.ms.picks, a)
-                        });
+                        let lens = measure_saved::Lens::hover(
+                            &ed.model,
+                            mode,
+                            ddc_model::ViewKey::ThreeD,
+                            &self.ms.picks,
+                            feat.as_ref(),
+                        );
                         if let (measure_saved::Lens::Hover(v), Some(p), Some(k)) =
                             (lens, pointer, mode.kind())
                         {
@@ -1682,8 +1460,6 @@ impl Edit3d {
                 crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) if self.plan_tool.is_some() => {
-                // Shift held frees the orthogonal lock and the angle pull, as in the plan
-                ed.tool.ortho_flip = ui.input(|i| i.modifiers.shift);
                 if let Some(p) = self.pointer {
                     let p = wall_pick_pointer(ed, p);
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
@@ -1692,18 +1468,7 @@ impl Edit3d {
             }
             Tool::Create(_) => {
                 let wp = self.plane;
-                ed.tool.ortho_flip = ui.input(|i| i.modifiers.shift);
                 let on_plane = pt.map(|p| wp.project(p));
-                // the plan tool's direction aids, unless an object snap holds the point
-                let on_object = self
-                    .snap
-                    .is_some_and(|s| s.kind.plan_kind().is_some_and(crate::angle_aid::binding));
-                let on_plane = match (self.create.as_mut(), on_plane) {
-                    (Some(c), Some(p)) => {
-                        Some(c.aim(ed, &wp, p, f64::from(cam.m_per_px(p)) * 8.0, on_object))
-                    }
-                    (_, p) => p,
-                };
                 let typed = self
                     .typing
                     .as_deref()
@@ -1873,25 +1638,11 @@ impl Edit3d {
                 paint::snap(&painter, at, s.kind, &label, ov);
             }
         }
-        if self.tool == Tool::Measure {
-            let picks: Vec<egui::Pos2> = self
-                .ms
-                .picks
-                .points(&ed.model)
-                .into_iter()
-                .filter_map(|q| cam.to_screen(Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32)))
-                .collect();
-            crate::tools::measure::paint_picks(&painter, &picks, pointer, &crate::ui_kit::from_theme(&ddc_ui::theme::of(ui.ctx())));
-        }
         if let (Some(t), Some(p), None) = (&self.typing, pointer, &self.edit_dim) {
             paint::input_box(&painter, p, t, ov);
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
             "e3d.hint.mirror_second".to_string()
-        } else if self.tool == Tool::Measure && !self.ms.picks.is_empty() {
-            "measure.hint.next".to_string()
-        } else if self.tool == Tool::Measure {
-            "measure.hint.3d".to_string()
         } else {
             format!("e3d.hint.{}", self.tool.key())
         };
@@ -1906,38 +1657,6 @@ impl Edit3d {
                 fg,
                 bg,
             );
-        }
-        if self.tool == Tool::Measure {
-            use crate::tools::measure as tm;
-            let views = [ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Plan(ed.level)];
-            let keep = self.ms.mode == measure_saved::Mode::Chain && self.measure.pts.len() > 1;
-            let at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, 44.0);
-            use measure_saved::Mode as M;
-            let modes = [M::Distance, M::Clear, M::Angle, M::Area, M::Volume, M::Slope, M::Point, M::Radius, M::Chain];
-            match tm::strip(ui.ctx(), "3d", at, self.ms.mode, &modes, keep, !labels.is_empty()) {
-                Some(tm::StripAct::Mode(m)) => {
-                    self.ms.mode = m;
-                    self.ms.picks.clear();
-                    self.measure.clear();
-                }
-                Some(tm::StripAct::Keep) => {
-                    if let Err(e) = measure_tool::keep_chain(ed, &self.measure.pts, z0) {
-                        let m = self.err(&e);
-                        ed.say(crate::status::Severity::Error, m);
-                    }
-                    self.measure.clear();
-                }
-                Some(tm::StripAct::DeleteAll) => {
-                    let ids = tm::shown(ed, &views).iter().map(|i| i.id).collect();
-                    tm::delete(ed, ids);
-                    self.ms.selected = None;
-                }
-                None => {}
-            }
-            tm::list(ui.ctx(), ed, "3d", &views);
-            if let Some(q) = tm::take_zoom(ui.ctx(), "3d") {
-                view.camera.target = Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32);
-            }
         }
         if self.drag.is_some() || self.tool != Tool::Select {
             ui.ctx().request_repaint();
@@ -1963,10 +1682,7 @@ impl Edit3d {
                 return;
             }
         }
-        if self.ms.selected.take().is_some() {
-            return;
-        }
-        if !self.measure.pts.is_empty() || !self.ms.picks.is_empty() {
+        if !self.measure.pts.is_empty() || !self.ms.picks.anchors.is_empty() {
             self.measure.clear();
             self.ms.picks.clear();
             return;
@@ -2001,7 +1717,6 @@ impl Edit3d {
             level,
             target,
             ray: Ray { origin: r.origin + dz, dir: r.dir },
-            at: p + dz,
             gen: self.gen,
             frames: 0,
         });
@@ -2050,20 +1765,10 @@ impl Edit3d {
         let t = rc
             .target
             .filter(|t| bodies.of(*t).is_some())
-            .or_else(|| {
-                let at = rc.at - Vec3::Z * ed.elevation as f32;
-                let seen = bodies.hits_at(scene, &r, &full, at);
-                crate::pick_rules::choose(&crate::pick_rules::filter3(ed, seen), 0).map(|h| h.target)
-            })
             .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
         if t.is_some() {
             self.click_select(ed, t, false);
         }
-    }
-
-    /// A click made `level` active and its element is not selected yet.
-    pub fn awaits_click(&self, level: i64) -> bool {
-        self.reclick.as_ref().is_some_and(|r| r.level == level)
     }
 
     fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, add: bool) {
@@ -2135,17 +1840,11 @@ impl Edit3d {
 
     fn commit_grip(&mut self, ed: &mut Editor, g: Grip3, to: Vec3) {
         let z0 = ed.elevation;
-        crate::grips::take_warnings();
         let r = ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
             grips::apply(m, z0, &g, to)
         })));
-        match r {
-            Err(e) => ed.status = Some(self.err(&e)),
-            Ok(()) => {
-                if let Some(w) = crate::grips::take_warnings() {
-                    ed.status = Some(w);
-                }
-            }
+        if let Err(e) = r {
+            ed.status = Some(self.err(&e));
         }
         self.grip_cache = None;
     }
@@ -2187,25 +1886,6 @@ impl Edit3d {
             }
         }
         self.grip_cache = None;
-    }
-}
-
-/// The point `p` of a drag of the plan grip `g` under the plan's direction aids (the same
-/// `angle_aid` pull as in the plan view); other grips and an unaimed drag keep `p`. On its ray
-/// the point stops at the line of `snap`, on a free plane at the length `step`.
-pub fn aim_grip(ed: &Editor, g: &Grip3, p: Vec3, rad: f64, hold: &mut crate::angle_aid::Aim, snap: Option<&Snap>, step: f32) -> Vec3 {
-    let grips::Role3::Plan(pg) = &g.role else {
-        return p;
-    };
-    let at = ddc_geom::v2(f64::from(p.x), f64::from(p.y));
-    let on = snap
-        .filter(|s| s.kind.plan_kind().is_some())
-        .map(|s| ddc_geom::v2(f64::from(s.p.x), f64::from(s.p.y)));
-    let free = snap.is_none_or(|s| s.kind == SnapKind::Plane);
-    let grid = if free { f64::from(step) } else { 0.0 };
-    match crate::grips::aim_point(ed, pg, at, rad, hold, on, grid) {
-        Some(q) => Vec3::new(q.x as f32, q.y as f32, p.z),
-        None => p,
     }
 }
 
@@ -2309,7 +1989,12 @@ fn wp_ref(a: &mut EditorApp) {
 
 /// Module commands: the ribbon "Modify" tab, and the "3D" and "Work plane" groups.
 pub fn register(a: &mut EditorApp) {
-    scene3d::connect();
+    struct3d::register();
+    ramp3d::register();
+    crate::solid_edit3d::install();
+    crate::freeform_edit3d::install();
+    crate::panel_system_edit3d::install();
+    crate::shell_elem_edit3d::install();
     a.register_command("e3d.gizmo", |a| {
         a.view3d = true;
         let e = &mut a.view.e3;

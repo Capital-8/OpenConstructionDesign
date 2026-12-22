@@ -173,7 +173,7 @@ pub fn type_mesh(f: &Family, ty: Option<&str>) -> Option<Mesh> {
     type_mesh_at(f, ty, Lod::Medium)
 }
 
-/// As `type_mesh` at the level `lod`; medium, the usual one, shows a helix with its ridges.
+/// As `type_mesh` at the level `lod`.
 pub fn type_mesh_at(f: &Family, ty: Option<&str>, lod: Lod) -> Option<Mesh> {
     let tv = f
         .types
@@ -183,10 +183,7 @@ pub fn type_mesh_at(f: &Family, ty: Option<&str>, lod: Lod) -> Option<Mesh> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[]).ok()?;
-    let mut b = f.build_screen(&r, lod).ok()?;
-    if lod == Lod::Medium {
-        b = f.pictured(&r, b);
-    }
+    let b = f.build_shown(&r, lod).ok()?;
     (!b.mesh.triangles.is_empty()).then_some(b.mesh)
 }
 
@@ -309,7 +306,7 @@ fn types_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Op
         |r, c| {
             let p = &f.params[r];
             match c {
-                0 => Cell::text(f.label(&p.name).to_string()),
+                0 => Cell::text(p.name.clone()),
                 1 => Cell::muted(super::param_editor::value_text(p.kind, value_of(f, ty, &p.name, &p.default)))
                     .with_tip(super::param_editor::kind_label_l(ru, p.kind)),
                 _ if p.formula.is_some() => Cell::muted(mark.clone()).with_tip(tip.clone()),

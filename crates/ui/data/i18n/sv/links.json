@@ -13,7 +13,6 @@
  "links.not_loaded": "inte laddad",
  "links.loading": "laddar…",
  "links.loading_all": "Läser in länkar",
- "links.building": "bygger element…",
  "links.levels": "nivåer",
  "links.elements": "element",
  "links.offset": "Förskjutning:",
@@ -25,8 +24,6 @@
  "links.clash.running": "Kontrollerar krockar…",
  "links.clash.count": "Krockar",
  "links.clash.none": "Inga krockar",
- "links.clash.scope": "Kontrollerade element i länken: {n}, av alla slag i länken",
- "links.clash.limit": "Endast de första {n} krockarna visas",
  "links.clash.pick": "Välj modellelement",
  "links.clash.failed": "Krockkontrollen misslyckades",
  "links.err.no_module": ".rvt-modulen är inte installerad",
@@ -42,8 +39,5 @@
  "links.kind.slab": "Golv",
  "links.kind.room": "Rum",
  "links.kind.mesh": "Nätobjekt",
- "links.kind.join": "Väggskarv",
- "links.kind.panel_system": "Panelsystem",
- "links.kind.shell_elem": "Skal",
- "links.kind.struct_rest": "Stålkonstruktion"
+ "links.kind.join": "Väggskarv"
 }

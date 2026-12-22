@@ -336,7 +336,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name (a catalogue section such as HEB 300 is added; none: sized for the height)", level, "top_level (with no top_offset either: the level above)", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, type (name or id), own fields: level, top_level, base_offset, top_offset, x, y, rotation in degrees, top_at"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
-        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a JSON number in a length is metres, a text takes the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
+        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a bare number in a length is in the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
@@ -516,12 +516,6 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let total = keys.len();
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
-    let show = a["show"].as_str();
-    let color = a["color"].as_str().map(str::trim).filter(|s| !s.is_empty());
-    let view = match (show, color) {
-        (None, None) => None,
-        _ => Some(super::view_tools::show_hits(c, &all, &keys, show, color)?),
-    };
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
     c.sets.note_unasked(set, unasked);
@@ -536,7 +530,6 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         c.max_chars,
         set,
         total,
-        view.as_ref(),
         Some(&facets),
         &cols,
         rows_iter,
@@ -628,7 +621,7 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
     let missing: Vec<J> = est
         .gaps
         .iter()
-        .map(|g| json!({"material": fmt::text(&g.material), "layers": g.layers, "area_m2": fmt::qty(g.area_m2), "volume_m3": fmt::qty(g.volume_m3)}))
+        .map(|g| json!({"material": fmt::text(&g.material), "layers": g.layers, "area_m2": fmt::num(g.area_m2), "volume_m3": fmt::num(g.volume_m3)}))
         .collect();
     let mut by: BTreeMap<String, (f64, f64, String)> = BTreeMap::new();
     for l in &est.lines {
@@ -714,7 +707,7 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .collect::<Vec<J>>(),
             None => vec![json!(k.text()), json!("gone")],
         });
-    Ok(fmt::page(c.max_chars, id, total, None, None, &cols, rows_iter, at, PAGE).into())
+    Ok(fmt::page(c.max_chars, id, total, None, &cols, rows_iter, at, PAGE).into())
 }
 
 /// Images are read-only, but they leave the editor: the project's consent decides. The refusal
@@ -867,9 +860,6 @@ fn raw_card(c: &mut Core, text: &str, cat: &str, table: &str, id: i64) -> Result
     o.put("cat", &json!(cat));
     o.put("table", &json!(table));
     o.put_own("columns", &J::Object(cols));
-    if let Ok(Some((_, guid))) = c.ed.model.ext_guid(table, id) {
-        o.put(rows::GLOBAL_ID, &json!(guid));
-    }
     if table == "wall_type" {
         if let Ok(layers) = c.ed.model.wall_type_layers_full(id) {
             let l: Vec<J> = layers
@@ -918,9 +908,6 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("type", &json!(row.ty));
     o.put("name", &json!(row.name));
     o.put("mark", &json!(row.mark));
-    if let Some(g) = row.props.iter().find(|p| p.0 == rows::GLOBAL_ID) {
-        o.put(rows::GLOBAL_ID, &json!(g.1));
-    }
     let nums: serde_json::Map<String, J> = row
         .nums
         .iter()
@@ -942,12 +929,7 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             o.put("top", &top);
         }
     }
-    let props: Vec<J> = row
-        .props
-        .iter()
-        .filter(|p| p.0 != rows::GLOBAL_ID)
-        .map(|p| json!([p.0, p.1]))
-        .collect();
+    let props: Vec<J> = row.props.iter().map(|p| json!([p.0, p.1])).collect();
     o.list("params", &props);
     Ok(o.finish().into())
 }
@@ -1125,8 +1107,7 @@ fn card_input(c: &Core, row: &Row) -> card::CardIn {
         mark: row.mark.clone(),
         level: level_name(c, row.level),
         nums: row.nums.iter().map(|n| (n.0.to_string(), n.1)).collect(),
-        // the card is one line: the GlobalId is get_element's
-        props: row.props.iter().filter(|p| p.0 != rows::GLOBAL_ID).cloned().collect(),
+        props: row.props.clone(),
         host: host_of(conn, &key),
         rooms: rooms_of(conn, &key),
         ai_items: c.plan.declared.values().filter(|s| s.contains(&el)).count(),
@@ -1336,7 +1317,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let list: Vec<J> = items
         .iter()
         .map(|(k, s)| {
-            let mut j = json!({"key": k, "count": s.count, "volume": fmt::qty(s.volume), "area": fmt::qty(s.area)});
+            let mut j = json!({"key": k, "count": s.count, "volume": fmt::num(s.volume), "area": fmt::num(s.area)});
             // only where something has a length: keeps door and room groups as short as before
             if s.length > 0.0 {
                 j["length"] = fmt::num(s.length);
@@ -1346,7 +1327,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             }
             // net of screed, insulation and finishes: what the concrete order is measured by
             if s.concrete > 0.0 {
-                j["concrete_volume"] = fmt::qty(s.concrete);
+                j["concrete_volume"] = fmt::num(s.concrete);
             }
             j
         })
@@ -1482,7 +1463,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .map(|k| row_value(r, k, &level))
             .collect::<Vec<J>>()
     });
-    Ok(fmt::page(c.max_chars, set, total, None, None, &cols, rows_iter, 0, PAGE).into())
+    Ok(fmt::page(c.max_chars, set, total, None, &cols, rows_iter, 0, PAGE).into())
 }
 
 /// The person confirms the file on the card (and picks it, unless `path` names one inside the
@@ -1505,7 +1486,8 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let (en, ru) = crate::schedule::build_pair(&c.ed, which);
+        let en = crate::schedule::build_in(&c.ed, which, false);
+        let ru = crate::schedule::build_in(&c.ed, which, true);
         let preset = super::sched_tool::preset_of(&en, &ru, a)?;
         total = preset.lay(&en, c.ed.tool.units).ord.len();
         group = None;
@@ -1954,13 +1936,6 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
             "floor" | "floors" | "slabs" => vec!["slab"],
             "cable_tray" | "cable_trays" | "trays" => vec!["tray"],
             "columns" | "col" => vec!["column"],
-            "braces" | "bracing" => vec!["brace"],
-            "footings" | "strip_footing" | "strip_footings" | "raft" | "rafts" | "pile" | "piles" => vec!["footing"],
-            "stairs" => vec!["stair"],
-            "railings" => vec!["railing"],
-            "roofs" => vec!["roof"],
-            "ceilings" => vec!["ceiling"],
-            "component" | "components" | "family" | "families" => vec!["comp"],
             "ducts" | "pipes" | "conduits" | "walls" | "beams" => vec![w.trim_end_matches('s')],
             _ => vec![w.as_str()],
         };
@@ -1974,8 +1949,14 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
 }
 
 fn clash_side(a: &J) -> Result<ClashSide, String> {
-    // the model category of floors is slab
+    // the model category of floors is slab; stairs have no solid body for the clash search yet
     let cats = clash_cats(str_list(&a["cats"]));
+    if cats.iter().any(|x| x == "stair") {
+        return Err(format!(
+            "clash does not test stairs (no solid body yet); use {}, floor",
+            CLASH_CATS.join(", ")
+        ));
+    }
     if let Some(bad) = cats.iter().find(|x| !CLASH_CATS.contains(&x.as_str())) {
         return Err(format!(
             "unknown clash category {}; use {}, floor",
@@ -2006,77 +1987,27 @@ fn clash_side(a: &J) -> Result<ClashSide, String> {
     })
 }
 
-/// The references of a side as the check names them. One that is not in the model or not in the
-/// side's categories would select nothing and read as "no clashes".
-fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
-    for k in side.only.iter_mut().flatten() {
-        let said = fmt::text(&el_text(k));
-        let cat = match k.0.trim().to_ascii_lowercase().as_str() {
-            "floor" => "slab".to_string(),
-            "cable_tray" => "tray".to_string(),
-            "component" | "family" => "comp".to_string(),
-            c => c.to_string(),
-        };
-        *k = m.clash_key_of(&(cat, k.1)).map_err(|_| format!("no element {said}"))?;
-        let cat = ddc_model::clash_cat_of(&k.0);
-        if !CLASH_CATS.contains(&cat) {
-            return Err(format!("{said} cannot be checked for clashes; use {}", CLASH_CATS.join(", ")));
-        }
-        if !m.clash_has(k).map_err(|e| e.to_string())? {
-            return Err(format!("no element {said}"));
-        }
-        if !side.cats.iter().any(|c| c == cat) {
-            return Err(format!("{said} is a {cat}, which is not in cats of its side"));
-        }
-    }
-    Ok(side)
-}
-
 fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let params = ClashParams {
-        a: clash_refs(&c.ed.model, clash_side(&a["a"])?)?,
-        b: clash_refs(&c.ed.model, clash_side(&a["b"])?)?,
+        a: clash_side(&a["a"])?,
+        b: clash_side(&a["b"])?,
         tolerance: a["tolerance"].as_f64().unwrap_or(0.0),
         ..ClashParams::default()
     };
-    let prog = super::tool_progress::current(&c.tools_now);
-    let phase = |key: &str| {
-        if let Some(p) = &prog {
-            p.set_detail(&format!("clash|{key}"));
-        }
-    };
-    phase("job.stage.meshes");
-    let heard = prog.clone();
-    let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
-        if let Some(p) = &heard {
-            p.set_total(total);
-            p.set(done);
-        }
-    });
-    let input = ddc_model::with_ticks(count, || c.ed.model.clash_input(&params)).map_err(|e| e.to_string())?;
-    phase("clash.running");
-    let mut hits = input.run(&|done, total| {
-        if let Some(p) = &prog {
-            p.set_total(total as u64);
-            p.set(done as u64);
-        }
-        !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
-    });
-    if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
+    // the search itself takes no token, so Cancel lands right after it
+    let mut hits = c.ed.model.clash_find(&params).map_err(|e| e.to_string())?;
+    if cx.cancel.is_cancelled() {
         return Err("cancelled".to_string());
     }
     hits.sort_by(|x, y| y.volume.total_cmp(&x.volume));
     let list: Vec<J> = hits
         .iter()
         .take(MAX_FINDINGS)
-        .map(|h| json!({"a": el_text(&h.a), "b": el_text(&h.b), "volume": fmt::qty(h.volume), "depth": fmt::num(clash_side_len(h, f64::min)), "length": fmt::num(clash_side_len(h, f64::max)), "touch": h.volume <= 1e-9, "level": h.level, "at": [fmt::num((h.lo[0] + h.hi[0]) / 2.0), fmt::num((h.lo[1] + h.hi[1]) / 2.0), fmt::num((h.lo[2] + h.hi[2]) / 2.0)]}))
+        .map(|h| json!({"a": el_text(&h.a), "b": el_text(&h.b), "volume": fmt::num(h.volume), "depth": fmt::num(clash_side_len(h, f64::min)), "length": fmt::num(clash_side_len(h, f64::max)), "touch": h.volume <= 1e-9, "level": h.level, "at": [fmt::num((h.lo[0] + h.hi[0]) / 2.0), fmt::num((h.lo[1] + h.hi[1]) / 2.0), fmt::num((h.lo[2] + h.hi[2]) / 2.0)]}))
         .collect();
     let mut o = out(c);
     o.put("total", &json!(hits.len()));
     o.put("units", &json!({"volume": "m3", "depth": "m", "length": "m"}));
-    if hits.iter().take(MAX_FINDINGS).any(|h| ddc_model::clash_by_box(&h.a, &h.b)) {
-        o.put_own("volume_note", &json!("pairs with a brace, footing, stair, railing, roof, ceiling or comp: volume of the box around the overlap"));
-    }
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
     }
@@ -2486,46 +2417,6 @@ mod clash_word_tests {
             assert!(clash_side(&json!({"cats": [w]})).is_ok(), "{w}");
         }
         assert!(clash_side(&json!({"cats": ["furniture"]})).is_err());
-        // every category with a body can be asked for, by the names models use
-        assert_eq!(words(&["braces", "footings", "stairs", "railings", "roofs", "ceilings", "family"]), ["brace", "footing", "stair", "railing", "roof", "ceiling", "comp"]);
-        for w in ["brace", "footing", "stair", "railing", "roof", "ceiling", "comp"] {
-            assert!(clash_side(&json!({"cats": [w]})).is_ok(), "{w}");
-        }
-    }
-
-    /// A reference counts under any name of its element; one that selects nothing is an error, not
-    /// a check without clashes.
-    #[test]
-    fn a_reference_reaches_its_element_or_is_an_error() {
-        use ddc_model::{FootingSpec, FootingStep};
-        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
-        let level = ed.levels()[0].0;
-        let mut pad = |x: f64| {
-            ed.model
-                .add_footing(&FootingSpec {
-                    level,
-                    column: None,
-                    at: (x, 0.0),
-                    rotation: 0.0,
-                    round: false,
-                    steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
-                    top_offset: 0.0,
-                    material: "concrete".into(),
-                })
-                .unwrap()
-        };
-        let (one, _two) = (pad(0.0), pad(0.4));
-        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "clash_refs");
-        let cancel = ddc_ai::convo::CancelToken::new();
-        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
-        let mut ask = |r: String, cats: &[&str]| clash(run.core_mut(), &json!({"a": {"cats": cats, "refs": [r]}, "b": {"cats": ["footing"]}}), &cx);
-        for cat in ["iso_footing", "footing"] {
-            let done = ask(format!("{cat}:{one}"), &["footing"]).unwrap_or_else(|e| panic!("{cat}: {e}"));
-            assert!(done.reply.text.contains(&format!("footing:{one}")), "{cat}: {}", done.reply.text);
-        }
-        for (r, cats) in [("iso_footing:9999", &["footing"]), ("mep_run:7", &["pipe"]), ("sofa:1", &["footing"]), ("footing:1", &["wall"])] {
-            assert!(ask(r.to_string(), cats).is_err(), "{r}");
-        }
     }
 
     #[test]

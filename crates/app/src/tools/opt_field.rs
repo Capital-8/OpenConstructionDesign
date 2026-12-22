@@ -121,7 +121,11 @@ pub fn clamp_count_in(n: f64, lo: usize, hi: usize) -> usize {
 }
 
 fn nf(ru: bool) -> NumberFormat {
-    crate::units::flag_format(ru)
+    if ru {
+        NumberFormat::RU
+    } else {
+        NumberFormat::EN
+    }
 }
 
 fn field_w() -> f32 {

@@ -72,10 +72,8 @@ fn count(a: &J) -> Result<usize, String> {
 /// Adds the item; the answer names every element it created, such as `wall:12`.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
     ddc_model::take_loose_railings();
-    ddc_model::take_left_open();
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
-    let corners = crate::status::left_open_text(&ddc_model::take_left_open());
     let created = c
         .plan
         .steps
@@ -94,9 +92,6 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     let mut done = reply(c, &out);
     if let Some(t) = loose {
         done.reply.text = with_field(&done.reply.text, "railings", &t);
-    }
-    if let Some(t) = corners {
-        done.reply.text = with_field(&done.reply.text, "corners", &t);
     }
     Ok(done)
 }
@@ -310,17 +305,6 @@ pub fn set_project_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
         return Err(bad("length_unit", "the project already has this unit"));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::LengthUnit(unit)))
-}
-
-/// `set_display_units`: metric or imperial as a project field the sheets, exports and the
-/// command line read; the editor follows it when the plan is applied.
-pub fn set_display_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let u = a["units"].as_str().map(str::trim).filter(|u| ["metric", "imperial"].contains(u));
-    let u = u.ok_or_else(|| bad("units", "needs metric or imperial"))?;
-    if c.ed.model.display_units().map_err(|e| e.to_string())?.as_deref() == Some(u) {
-        return Err(bad("units", "the project already has these display units"));
-    }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::DisplayUnits(u.to_string())))
 }
 
 /// `insert_mep_fitting`: a transition or an end cap on one run, as the "Insert fitting" window.
@@ -1131,23 +1115,6 @@ pub fn set_view_props(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::SetViewProps { view, patch }))
 }
 
-/// The jogs of `create_section` on a line `len` m long; one that would not be drawn is refused.
-fn section_steps(a: &J, len: f64) -> Result<Vec<P2>, String> {
-    if a["steps"].is_null() {
-        return Ok(vec![]);
-    }
-    let list = a["steps"].as_array().ok_or_else(|| bad("steps", "needs a list of [s, d] in metres, such as [[4, 1.5]]"))?;
-    let steps: Vec<P2> = list
-        .iter()
-        .enumerate()
-        .map(|(i, v)| pair(v).ok_or_else(|| bad(&format!("steps[{i}]"), "needs [s, d] in metres")))
-        .collect::<Result<_, _>>()?;
-    match ddc_model::section_steps::fault(&steps, len) {
-        Some((i, why)) => Err(bad(&format!("steps[{i}]"), &why)),
-        None => Ok(steps),
-    }
-}
-
 /// `create_section`: the plan's two-click section tool, on the current level.
 pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (pa, pb) = (point(a, "a")?, point(a, "b")?);
@@ -1162,8 +1129,7 @@ pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     if depth.is_nan() || depth <= 0.0 {
         return Err(bad("depth", "needs a positive depth in metres"));
     }
-    let steps = section_steps(a, (pb.0 - pa.0).hypot(pb.1 - pa.1))?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth, steps }))
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth }))
 }
 
 /// `clean_outline`: the clean-up of a slab, ceiling or shaft outline the context menu offers.

@@ -178,11 +178,6 @@ pub fn ctxbar_anchor_h(sel: Option<Rect>, bounds: Rect, h: f32) -> (egui::Pos2, 
         (pos2(x, above.min(bounds.bottom())), Align2::CENTER_BOTTOM)
     } else if below + h <= bounds.bottom() {
         (pos2(x, below), Align2::CENTER_TOP)
-    } else if s.top() - h >= bounds.top() {
-        // no room for the gap: flush to the edge still leaves the selection free
-        (pos2(x, bounds.top()), Align2::CENTER_TOP)
-    } else if s.bottom() + h <= bounds.bottom() {
-        (pos2(x, bounds.bottom()), Align2::CENTER_BOTTOM)
     } else {
         // the box fills the view: the top edge, over it
         (pos2(x, bounds.top()), Align2::CENTER_TOP)
@@ -619,19 +614,8 @@ impl EditorApp {
         // the bar's height of the last pass: a two-row bar needs more room above the selection
         let h_key = bar_id.with("h");
         let h = ctx.data(|d| d.get_temp::<f32>(h_key)).unwrap_or(k::CTXBAR_H);
-        // the margin to the canvas edge gives way before the bar lies on the selection
-        let clear = |b: Rect| sel.is_none_or(|s| s.top() - h >= b.top() || s.bottom() + h <= b.bottom());
-        let tight = bounds.expand2(vec2(0.0, k::EDGE - 2.0));
-        if !clear(bounds) && clear(tight) {
-            bounds = tight;
-        }
-        let bp = super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar);
-        let (at, pivot) = match bp.pin {
-            Some(p) => super::bar_place::pinned(bounds, p),
-            None => ctxbar_anchor_h(sel, bounds, h),
-        };
+        let (at, pivot) = ctxbar_anchor_h(sel, bounds, h);
         let mut out = None;
-        let mut chosen = None;
         let shown = egui::Area::new(bar_id)
             .order(egui::Order::Middle)
             .pivot(pivot)
@@ -642,22 +626,9 @@ impl EditorApp {
                 capsule(&th).show(ui, |ui| {
                     ui.set_min_height(k::CTXBAR_H - 2.0 * k::INSET);
                     ui.set_max_width((bounds.width() - 2.0 * k::INSET).max(k::BUTTON));
-                    ui.horizontal_top(|ui| {
-                        chosen = self.bar_grip(ui, bp, bounds);
-                        match bp.mode {
-                            super::bar_place::BarMode::Full => {
-                                ui.vertical(|ui| self.click_bar_body(ui, &cat_key, &mut out));
-                            }
-                            super::bar_place::BarMode::Slim => self.click_bar_slim(ui, &cat_key, &mut out),
-                            super::bar_place::BarMode::Hidden => {}
-                        }
-                    });
+                    self.click_bar_body(ui, &cat_key, &mut out);
                 });
             });
-        if let Some(c) = chosen {
-            self.prefs.ctx_bar = c.text();
-            self.prefs.save();
-        }
         ctx.data_mut(|d| d.insert_temp(h_key, shown.response.rect.height()));
         // floating bars such as the quick HUD find a spot beside it rather than hide under it
         crate::keep_clear::note_bar(ctx, shown.response.rect);

@@ -69,47 +69,13 @@ fn to_screen(cam: &OrbitCamera, rect: Rect, aspect: f32, p: Vec3) -> Option<Pos2
     })
 }
 
-/// `v` turned about Z by `turn` radians.
-pub fn about_z(v: Vec3, turn: f32) -> Vec3 {
-    let (s, c) = turn.sin_cos();
-    Vec3::new(c * v.x - s * v.y, s * v.x + c * v.y, v.z)
-}
-
-/// Where the point `p` of the box stands when the box is turned about its centre.
-pub fn turned_point(b: &Aabb, turn: f32, p: Vec3) -> Vec3 {
-    let c = (b.min + b.max) * 0.5;
-    c + about_z(p - c, turn)
-}
-
-/// The box after a face of the turned `start` moved: the centre shifts along the turned axis, so
-/// the other faces stay where they were.
-fn keep_in_place(start: &Aabb, mut now: Aabb, turn: f32) -> Aabb {
-    let dc = (now.min + now.max) * 0.5 - (start.min + start.max) * 0.5;
-    let shift = about_z(dc, turn) - dc;
-    now.min += shift;
-    now.max += shift;
-    now
-}
-
 /// Handles visible in the frame (faces behind the camera are skipped).
 pub fn handle_positions(cam: &OrbitCamera, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
-    handle_positions_turned(cam, rect, aspect, b, 0.0)
-}
-
-/// The same for a box turned about Z.
-pub fn handle_positions_turned(
-    cam: &OrbitCamera,
-    rect: Rect,
-    aspect: f32,
-    b: &Aabb,
-    turn: f32,
-) -> Vec<HandlePos> {
     let mut out = Vec::with_capacity(6);
     for face in FACES {
-        let c = turned_point(b, turn, face.center(b));
-        let mut unit = Vec3::ZERO;
-        unit[face.axis] = 1.0;
-        let step = c + about_z(unit, turn);
+        let c = face.center(b);
+        let mut step = c;
+        step[face.axis] += 1.0;
         if let (Some(s), Some(e)) = (
             to_screen(cam, rect, aspect, c),
             to_screen(cam, rect, aspect, step),
@@ -156,11 +122,6 @@ pub fn face_drag(axis_px: Vec2, delta_px: Vec2) -> f32 {
 pub fn ray_axis_param(ray: &Ray, origin: Vec3, axis: usize) -> Option<f32> {
     let mut u = Vec3::ZERO;
     u[axis] = 1.0;
-    ray_line_param(ray, origin, u)
-}
-
-/// The same along any unit direction `u`.
-pub fn ray_line_param(ray: &Ray, origin: Vec3, u: Vec3) -> Option<f32> {
     let w0 = origin - ray.origin;
     let b = u.dot(ray.dir);
     let c = ray.dir.dot(ray.dir);
@@ -214,15 +175,12 @@ pub struct CutState {
     pub section_box: Option<Aabb>,
     pub plane: Option<super::section_plane::Cut>,
     pub level_view: Option<(i64, f64)>,
-    pub free: Option<super::free_plane::FreePlane>,
-    pub turn: f32,
     z0: f64,
 }
 
 impl PartialEq for CutState {
     fn eq(&self, o: &Self) -> bool {
-        (self.section_box, self.plane, self.level_view, self.free, self.turn)
-            == (o.section_box, o.plane, o.level_view, o.free, o.turn)
+        self.section_box == o.section_box && self.plane == o.plane && self.level_view == o.level_view
     }
 }
 
@@ -238,8 +196,6 @@ impl CutState {
             section_box: v.section_box,
             plane: v.section_plane,
             level_view: v.nav.level_view,
-            free: v.free,
-            turn: v.turn,
             z0: v.nav.elevation.unwrap_or(0.0),
         }
     }
@@ -258,11 +214,6 @@ impl CutState {
         if let Some(c) = &mut self.plane {
             c.lower(dz);
         }
-        if let Some(p) = &mut self.free {
-            p.lower(dz);
-        }
-        v.free = self.free;
-        v.turn = self.turn;
         v.section_box = self.section_box;
         v.section_plane = self.plane;
         v.nav.level_view = self.level_view;
@@ -299,11 +250,6 @@ pub struct BoxEditor {
 impl BoxEditor {
     pub fn begin(&mut self, face: Face, start: Aabb, t0: f32) {
         self.drag = Some(Drag { face, start, t0 });
-    }
-
-    /// The box at gesture start.
-    pub fn start_box(&self) -> Option<Aabb> {
-        self.drag.map(|d| d.start)
     }
 
     /// Centre of the dragged face at gesture start (origin of the gesture axis).
@@ -373,12 +319,6 @@ impl BoxEditor {
         }
     }
 
-    /// The view draws again: a field or handle says anew whether it is still held. True when a
-    /// change waits for that, so one more frame is needed to record it.
-    pub fn begin_frame(&mut self) -> bool {
-        std::mem::take(&mut self.hold) && self.change.is_some()
-    }
-
     pub fn clear(&mut self) {
         self.drag = None;
         self.suppress = false;
@@ -392,8 +332,7 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
         let now = CutState::of(v);
         ed.push_section_box(now.with_box(before), now.with_box(after));
     }
-    // only read: the shell calls this twice a frame; the view lets the hold go when it draws again
-    if !v.boxed.hold {
+    if !std::mem::take(&mut v.boxed.hold) {
         if let Some((before, after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
             ed.push_section_box(before, after);
         }
@@ -431,13 +370,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
         }
     }
     let b = v.section_box.unwrap_or(b0);
-    let turn = v.turn;
-    let handles = offered(v, handle_positions_turned(&v.camera, rect, aspect, &b, turn));
-    let along = |axis: usize| {
-        let mut u = Vec3::ZERO;
-        u[axis] = 1.0;
-        about_z(u, turn)
-    };
+    let handles = offered(v, handle_positions(&v.camera, rect, aspect, &b));
     // a plane has no opposite face to keep the size with
     let shift = ui.input(|i| i.modifiers.shift) && super::section_plane::active(v).is_none();
     let tip = v.nav.t("v3d.box.handle.tip").to_owned();
@@ -469,10 +402,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
             let t0 = ui
                 .input(|i| i.pointer.press_origin())
                 .and_then(|p| v.ray_at(p))
-                .and_then(|r| {
-                    let o = turned_point(&cur, turn, h.face.center(&cur));
-                    ray_line_param(&r, o, along(h.face.axis))
-                });
+                .and_then(|r| ray_axis_param(&r, h.face.center(&cur), h.face.axis));
             if let Some(t0) = t0 {
                 v.boxed.begin(h.face, cur, t0);
             }
@@ -499,9 +429,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
         if n != 0 {
             let cur = v.section_box.unwrap_or(b);
             v.boxed.nudge(&cur, face, n as f32 * NUDGE_M, shift);
-            if let Some((before, now)) = v.boxed.step {
-                let now = keep_in_place(&cur, now, turn);
-                v.boxed.step = Some((before, now));
+            if let Some((_, now)) = v.boxed.step {
                 v.section_box = Some(now);
             }
         }
@@ -510,20 +438,14 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
         busy = true;
         // the gesture axis is fixed at gesture start, otherwise the parameter drifts with the face
         let h = handles.iter().find(|h| h.face == face);
-        if let (Some(origin), Some(start), Some(h)) = (v.boxed.start_center(), v.boxed.start_box(), h) {
+        if let (Some(origin), Some(h)) = (v.boxed.start_center(), h) {
             let ray = ui.input(|i| i.pointer.latest_pos()).and_then(|p| v.ray_at(p));
-            let origin = turned_point(&start, turn, origin);
-            if let Some(t) = ray.and_then(|r| ray_line_param(&r, origin, along(face.axis))) {
+            if let Some(t) = ray.and_then(|r| ray_axis_param(&r, origin, face.axis)) {
                 // a model bound attracts within SNAP_PX of screen distance
                 let m_per_px = 1.0 / h.axis_px.length().max(1e-3);
-                // model bounds are no targets for a face that stands askew
-                let targets = if turn == 0.0 || face.axis == 2 {
-                    snap_targets(scene, face.axis)
-                } else {
-                    vec![]
-                };
+                let targets = snap_targets(scene, face.axis);
                 if let Some(nb) = v.boxed.preview(t, shift, &targets, SNAP_PX * m_per_px) {
-                    v.section_box = Some(keep_in_place(&start, nb, turn));
+                    v.section_box = Some(nb);
                 }
             }
         }
@@ -809,20 +731,13 @@ mod tests {
         v.section_box = Some(unit_box());
         let start = v.section_box;
         let pushes = ed.pushes;
-        // a frame of the shell: two syncs, then the view and its fields
-        let frame = |v: &mut Viewport, ed: &mut crate::editor::Editor| {
-            sync_undo(v, ed);
-            sync_undo(v, ed);
-            v.boxed.begin_frame();
-        };
         for x in [3.0, 3.5, 3.6] {
-            frame(&mut v, &mut ed);
             v.change_cut(|v| v.section_box = v.section_box.map(|mut b| { b.max.x = x; b }));
             v.boxed.hold = true;
+            sync_undo(&mut v, &mut ed);
         }
         assert_eq!(ed.pushes, pushes, "nothing while the field is edited");
-        frame(&mut v, &mut ed);
-        frame(&mut v, &mut ed);
+        sync_undo(&mut v, &mut ed);
         assert_eq!(ed.pushes - pushes, 1, "one step");
         ed.undo();
         assert!(sync_undo(&mut v, &mut ed));

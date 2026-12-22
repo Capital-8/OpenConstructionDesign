@@ -2193,32 +2193,6 @@
   "priority": 3
  },
  {
-  "id": "data.export_render_scene",
-  "dialog": true,
-  "icon": "render-out",
-  "mnemonic": "XR",
-  "shortcuts": [],
-  "tab": "data",
-  "surfaces": [
-   "R"
-  ],
-  "stage": "M2",
-  "group": "exchange",
-  "priority": 3
- },
- {
-  "id": "data.export_render_scene_instanced",
-  "dialog": true,
-  "icon": "",
-  "mnemonic": "XU",
-  "shortcuts": [],
-  "tab": "data",
-  "surfaces": [],
-  "stage": "M2",
-  "group": "exchange",
-  "priority": 3
- },
- {
   "id": "data.export_stl",
   "dialog": true,
   "icon": "stl-out",
@@ -2326,7 +2300,7 @@
  },
  {
   "id": "data.check",
-  "icon": "model-check",
+  "icon": "check",
   "mnemonic": "CK",
   "shortcuts": [],
   "tab": "data",

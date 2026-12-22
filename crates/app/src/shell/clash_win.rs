@@ -8,11 +8,12 @@ use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::{mpsc, Arc};
 
 use ddc_geom::v2;
 use ddc_model::{
-    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS, CLASH_CORE, clash_cat_of,
+    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, Scene, SceneMesh};
@@ -28,15 +29,6 @@ use crate::isolate::Temp;
 pub(crate) const MARK: u32 = 1_000_000;
 
 type Pair = (ElKey, ElKey);
-
-/// Text key of the name of one element of a kind.
-fn el_key(kind: &str) -> String {
-    match kind {
-        "footing" => "elem.iso_footing.one".to_string(),
-        "brace" | "strip_footing" | "raft" | "stair" | "railing" | "roof" | "ceiling" | "comp" => format!("elem.{kind}.one"),
-        k => format!("clash.el.{k}"),
-    }
-}
 
 pub fn register(a: &mut EditorApp) {
     a.register_command("data.clash", open);
@@ -54,7 +46,7 @@ fn report_cmd(a: &mut EditorApp) {
 
 #[derive(Clone)]
 pub struct SideUi {
-    pub cats: [bool; CLASH_CATS.len()],
+    pub cats: [bool; 8],
     pub level: Option<i64>,
     pub selected: bool,
 }
@@ -62,14 +54,14 @@ pub struct SideUi {
 impl SideUi {
     fn new(mep: bool) -> Self {
         SideUi {
-            cats: std::array::from_fn(|i| is_mep(CLASH_CATS[i]) == mep && (mep || i < CLASH_CORE)),
+            cats: std::array::from_fn(|i| is_mep(CLASH_CATS[i]) == mep),
             level: None,
             selected: false,
         }
     }
     fn side(&self, sel: &[ElKey]) -> ClashSide {
         ClashSide {
-            cats: (0..CLASH_CATS.len())
+            cats: (0..8)
                 .filter(|&i| self.cats[i])
                 .map(|i| CLASH_CATS[i].to_string())
                 .collect(),
@@ -79,15 +71,14 @@ impl SideUi {
     }
 }
 
-/// Stages of a check: the worker's copy of the project, the bodies, the pairs.
-const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.meshes", "clash.running"];
-
 struct Job {
-    /// The hits; the bodies are built on the worker's own copy of the project.
-    job: crate::jobs::Job<Vec<ClashHit>>,
+    rx: mpsc::Receiver<(Vec<ClashHit>, bool)>,
+    done: Arc<(AtomicUsize, AtomicUsize)>,
+    cancel: Arc<AtomicBool>,
     /// Model revision at start: a result for a different model is not merged.
     rev: u64,
     test: String,
+    started: web_time::Instant,
 }
 
 pub struct ClashWin {
@@ -171,13 +162,26 @@ impl Default for ClashWin {
 impl ClashWin {
     /// The running check for the status bar; its window draws the details.
     pub fn task_view(&self) -> Option<crate::jobs::JobView> {
-        Some(self.job.as_ref()?.job.view(STAGES, None))
+        let j = self.job.as_ref()?;
+        let (d, n) = (j.done.0.load(Relaxed) as u64, j.done.1.load(Relaxed) as u64);
+        Some(crate::jobs::JobView {
+            title: "clash.title",
+            stage: "clash.running",
+            stages: &["clash.running"],
+            fraction: if n > 0 { d as f32 / n as f32 } else { 0.0 },
+            indeterminate: n == 0,
+            elapsed: j.started.elapsed().as_secs_f64(),
+            counts: (d, n),
+            cancelling: j.cancel.load(Relaxed),
+            cancellable: true,
+            ..Default::default()
+        })
     }
 
     /// Stops the running check; its result is dropped when it arrives.
     pub fn cancel_job(&mut self) {
         if let Some(j) = &self.job {
-            j.job.cancel();
+            j.cancel.store(true, Relaxed);
         }
     }
 
@@ -424,7 +428,7 @@ impl EditorApp {
     }
 
     fn el_label(&self, k: &ElKey) -> String {
-        format!("{} #{}", self.t(&el_key(&k.0)), k.1)
+        format!("{} #{}", self.t(&format!("clash.el.{}", k.0)), k.1)
     }
 
     fn pair_label(&self, p: &Pair) -> String {
@@ -435,7 +439,11 @@ impl EditorApp {
         self.ed
             .selection
             .iter()
-            .filter_map(|s| self.ed.model.clash_key_of(&crate::clip_tools::sel_item(*s)?).ok())
+            .filter_map(|s| match s {
+                Sel::Wall(id) => Some(("wall".to_string(), *id)),
+                Sel::Slab(id) => Some(("slab".to_string(), *id)),
+                _ => None,
+            })
             .collect()
     }
 
@@ -478,7 +486,7 @@ impl EditorApp {
             let hit = sel.iter().any(|k| {
                 CLASH_CATS
                     .iter()
-                    .position(|c| *c == clash_cat_of(&k.0))
+                    .position(|c| *c == k.0)
                     .is_some_and(|i| s.cats[i])
             });
             if s.selected && !hit {
@@ -499,41 +507,50 @@ impl EditorApp {
             tolerance: tol,
             clearance: w.clearance,
         };
-        let test = params.test_key();
-        let work = move |ed: &mut crate::editor::Editor, c: &Arc<crate::jobs::Progress>| {
-            let heard = c.clone();
-            let count: ddc_model::TickFn = Arc::new(move |_, done, total| {
-                heard.set_total(total);
-                heard.set(done);
-            });
-            let input = ddc_model::with_ticks(count, || ed.model.clash_input(&params)).map_err(|e| e.to_string())?;
-            c.phase(STAGES[2], 0.85, 1.0);
-            let hits = input.run(&|done, total| {
-                c.set_total(total as u64);
-                c.set(done as u64);
-                !c.is_cancelled()
-            });
-            if c.is_cancelled() {
-                return Err(crate::jobs::CANCELLED.to_string());
-            }
-            Ok(hits)
-        };
-        match crate::export_job::copy_job(self, "clash.title", STAGES, work) {
-            Ok(job) => w.job = Some(Job { job, rev: self.ed.revision, test }),
+        let input = match self.ed.model.clash_input(&params) {
+            Ok(i) => i,
             Err(e) => {
-                w.msg = e;
+                w.msg = e.to_string();
                 return;
             }
-        }
+        };
+        let test = input.test().to_string();
+        let (tx, rx) = mpsc::channel();
+        let done = Arc::new((AtomicUsize::new(0), AtomicUsize::new(input.len().max(1))));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (d2, c2) = (done.clone(), cancel.clone());
+        // pure computation over a copied input; a crash drops the sender, read below as "stopped"
+        let _ = crate::jobs::spawn_or_later(
+            "clash-run",
+            move || {
+                let hits = input.run(&|i, n| {
+                    d2.0.store(i, Relaxed);
+                    d2.1.store(n.max(1), Relaxed);
+                    !c2.load(Relaxed)
+                });
+                let _ = tx.send((hits, c2.load(Relaxed)));
+            },
+            |_| {},
+        );
+        w.job = Some(Job {
+            rx,
+            done,
+            cancel,
+            rev: self.ed.revision,
+            test,
+            started: web_time::Instant::now(),
+        });
         w.msg.clear();
     }
 
     fn clash_poll(&mut self, w: &mut ClashWin, ctx: &egui::Context) {
-        use crate::jobs::Poll;
-        let Some(j) = &mut w.job else { return };
-        match j.job.poll() {
-            Poll::Done(hits) => {
+        let Some(j) = &w.job else { return };
+        match j.rx.try_recv() {
+            Ok((hits, cancelled)) => {
                 let Some(j) = w.job.take() else { return };
+                if cancelled {
+                    return;
+                }
                 // the model was edited (or replaced) during the run: ids and bounds are stale
                 if j.rev != self.ed.revision {
                     w.msg = self.t("clash.stale");
@@ -558,11 +575,10 @@ impl EditorApp {
                     Err(e) => w.msg = e.to_string(),
                 }
             }
-            Poll::Running => ctx.request_repaint(),
-            Poll::Cancelled => w.job = None,
-            Poll::Failed(e) => {
+            Err(mpsc::TryRecvError::Empty) => ctx.request_repaint(),
+            Err(mpsc::TryRecvError::Disconnected) => {
                 w.job = None;
-                w.msg = e;
+                w.msg = crate::jobs::internal_error();
             }
         }
     }
@@ -629,13 +645,6 @@ impl EditorApp {
                     [b.min.x as f32, b.min.y as f32, (b.min.z - z0) as f32],
                     [b.max.x as f32, b.max.y as f32, (b.max.z - z0) as f32],
                 ));
-            } else if let Ok(Some(s)) = self.ed.model.clash_surface(k) {
-                marks.push(SceneMesh {
-                    element: own,
-                    tag: 4,
-                    positions: s.pos.iter().map(|q| [q[0] as f32, q[1] as f32, (q[2] - z0) as f32]).collect(),
-                    triangles: s.tri,
-                });
             }
         }
         let e = 0.02;
@@ -741,7 +750,7 @@ impl EditorApp {
     /// Label of a group: category and system or type name of both sides.
     fn group_label(&self, k: &ClashGroupKey) -> String {
         let side = |s: &ddc_model::GroupSide| {
-            let cat = self.t(&el_key(&s.cat));
+            let cat = self.t(&format!("clash.el.{}", s.cat));
             match self.ed.model.clash_side_name(s).ok().flatten() {
                 Some(n) => format!("{cat} {n}"),
                 None => cat,
@@ -829,7 +838,7 @@ impl EditorApp {
         ];
         let d = lu.decimals;
         let decs = vec![None, None, None, None, Some(vd), Some(d), Some(d), Some(d), None];
-        let el = |k: &ElKey| format!("{} #{}", tr(&el_key(&k.0)), k.1);
+        let el = |k: &ElKey| format!("{} #{}", tr(&format!("clash.el.{}", k.0)), k.1);
         let rows = w
             .items
             .iter()
@@ -844,8 +853,8 @@ impl EditorApp {
                 vec![
                     C::Text(format!(
                         "{} × {}",
-                        tr(&el_key(&i.a.0)),
-                        tr(&el_key(&i.b.0))
+                        tr(&format!("clash.el.{}", i.a.0)),
+                        tr(&format!("clash.el.{}", i.b.0))
                     )),
                     C::Text(status),
                     C::Text(format!("{} × {}", el(&p.0), el(&p.1))),
@@ -888,7 +897,9 @@ impl EditorApp {
             match a {
                 Act::Run => self.clash_start(&mut w),
                 Act::Cancel => {
-                    w.cancel_job();
+                    if let Some(j) = &w.job {
+                        j.cancel.store(true, Relaxed);
+                    }
                 }
                 Act::Select(p) => w.sel = Some(p),
                 Act::Save(p, s, c) => {
@@ -924,8 +935,9 @@ impl EditorApp {
         }
         if !w.open {
             // a closed window is not polled: abort the run instead of merging its result later
-            w.cancel_job();
-            w.job = None;
+            if let Some(j) = w.job.take() {
+                j.cancel.store(true, Relaxed);
+            }
             self.clash_reset_view(&mut w);
         }
         self.clash = w;
@@ -1034,14 +1046,11 @@ impl EditorApp {
                         .error(tol_err.is_some())
                         .show(ui, th);
                     if let Some(j) = &w.job {
-                        let (d, n) = j.job.ctl.counts();
-                        let mut text = t(j.job.stage());
-                        if n > 0 {
-                            text.push_str(&format!(" {d}/{n}"));
-                        }
+                        let (d, n) = (j.done.0.load(Relaxed), j.done.1.load(Relaxed));
+                        let text = format!("{} {d}/{n}", t("clash.running"));
                         if kit::progress_row(
                             ui,
-                            j.job.fraction(),
+                            d as f32 / n.max(1) as f32,
                             &text,
                             t("clash.cancel"),
                         ) {
@@ -1719,38 +1728,6 @@ mod tests {
         }
         assert!(a.ed.model.clash_items().unwrap().is_empty());
         assert_eq!(w.msg, a.t("clash.stale"));
-    }
-
-    /// The bodies are built on the worker: the window has its card at once, Cancel works before the
-    /// first pair, and the finished check went through both counted stages.
-    #[test]
-    fn the_check_builds_its_bodies_off_the_window_and_stops_on_cancel() {
-        let mut a = app();
-        demo(&mut a).unwrap();
-        let mut w = std::mem::take(&mut a.clash);
-        a.ed.model.clash_clear().unwrap();
-        let ctx = egui::Context::default();
-        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go));
-        a.clash_start(&mut w);
-        let v = w.task_view().expect("a card while the worker copies the project");
-        assert!(v.cancellable && v.stages.contains(&"job.stage.meshes"), "{v:?}");
-        w.cancel_job();
-        while w.job.is_some() {
-            a.clash_poll(&mut w, &ctx);
-            std::thread::yield_now();
-        }
-        assert!(a.ed.model.clash_items().unwrap().is_empty());
-
-        a.clash_start(&mut w);
-        let ctl = w.job.as_ref().expect("a second run").job.ctl.clone();
-        while w.job.is_some() {
-            a.clash_poll(&mut w, &ctx);
-            std::thread::yield_now();
-        }
-        assert_eq!(ctl.trail(), STAGES);
-        assert!(ctl.counts().1 > 0, "the pairs are counted");
-        assert!(!a.ed.model.clash_items().unwrap().is_empty(), "{}", w.msg);
     }
 
     #[test]

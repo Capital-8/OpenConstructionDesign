@@ -112,13 +112,6 @@ impl Snapshots {
     /// Inverse of a rewrite of rows the batch already changed: it undoes before the snapshots.
     pub(crate) fn push_first(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
-        // these rows hold their pre-batch state now: a `save` after the rewrite must not win over it
-        for (sql, args) in &inv.0 {
-            let table = sql.strip_prefix("INSERT OR REPLACE INTO ").and_then(|s| s.split_once("(rowid,"));
-            if let (Some((table, _)), Some(Value::Integer(r))) = (table, args.first()) {
-                self.3.insert((table.to_string(), *r));
-            }
-        }
         let cur = std::mem::take(&mut self.0);
         self.0 = inv.then(cur);
     }
@@ -455,8 +448,6 @@ impl Model {
         // the component of a door or window goes with its opening and stays linked to it
         let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
         let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
-        // whoever wrote an opening: a wall top trimmed below it goes back up
-        let inv = crate::roof_auto::sync_openings(&tx, inv, wrote.get("opening").into_iter().flatten().copied(), None)?;
         // roof layers, material conductivity and level elevation change the roof underside and the load-bearing layer;
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
@@ -467,9 +458,7 @@ impl Model {
             || kind.starts_with("shell_")
             || kind.starts_with("freeform_")
         {
-            let shell = [-element];
-            let roofs = if matches!(kind, "shell_add" | "shell_edit") { &shell[..] } else { &[] };
-            crate::roof_auto::sync_batch(&tx, inv, &[], &[], roofs)?
+            crate::roof_auto::sync(&tx, inv, None)?
         } else {
             inv
         };
@@ -573,10 +562,6 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
-        if ddc_geom::cancel::before_commit() {
-            drop(tx);
-            return Err(self.gave_up());
-        }
         tx.commit()?;
         if crate::derives(kind) {
             self.regen.promote(self.change_head());
@@ -729,17 +714,6 @@ impl Model {
         self.settle_in(false)
     }
 
-    /// Under a hold, for a step that reads derived tables: the owed recompute now, the hold
-    /// goes on. Nothing owed: nothing runs.
-    pub fn settle_owed(&mut self) -> Result<(), Error> {
-        if !self.regen.held || !self.regen.owed {
-            return Ok(());
-        }
-        let settled = self.settle_derived();
-        self.hold_derived();
-        settled
-    }
-
     /// `quiet`: for a file whose last session ended between held operations and their
     /// recompute. The undo commands join the last operation's record, so the undo steps stay.
     pub(crate) fn settle_in(&mut self, quiet: bool) -> Result<(), Error> {
@@ -753,9 +727,6 @@ impl Model {
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
-                if ddc_geom::cancel::before_commit() {
-                    return Err(Error::Cancelled);
-                }
                 tx.commit()?;
                 return Ok(());
             }
@@ -766,15 +737,12 @@ impl Model {
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
-            if ddc_geom::cancel::before_commit() {
-                return Err(Error::Cancelled);
-            }
             tx.commit()?;
             Ok(())
         })();
         if res.is_err() {
             // the rows stay: the next recompute is a full one
-            self.forget_built();
+            self.regen = Default::default();
             return res;
         }
         self.regen.promote(self.change_head());
@@ -833,10 +801,6 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
-        if ddc_geom::cancel::before_commit() {
-            drop(tx);
-            return Err(self.gave_up());
-        }
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();

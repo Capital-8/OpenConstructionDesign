@@ -9,7 +9,6 @@
 
 use std::fmt;
 
-use super::name;
 use super::table::{self, Mode};
 
 /// Dimension: powers of length, angle and mass.
@@ -223,7 +222,7 @@ impl P<'_> {
             // a keyword operator must not be the start of an identifier
             let word = t[0].is_alphabetic();
             let next = self.s.get(self.i + t.len());
-            if word && next.is_some_and(|c| name::continues(*c)) {
+            if word && next.is_some_and(|c| c.is_alphanumeric() || *c == '_') {
                 return false;
             }
             self.i += t.len();
@@ -360,7 +359,7 @@ impl P<'_> {
             let t: Vec<char> = u.chars().collect();
             if self.s[self.i..].starts_with(&t) {
                 let next = self.s.get(self.i + t.len());
-                if next.is_some_and(|c| name::continues(*c)) {
+                if next.is_some_and(|c| c.is_alphanumeric() || *c == '_') {
                     continue;
                 }
                 self.i += t.len();
@@ -423,11 +422,12 @@ impl P<'_> {
         }
         if c.is_alphabetic() || c == '_' {
             let st = self.i;
-            while self.s.get(self.i).is_some_and(|c| name::continues(*c)) {
+            while self.i < self.s.len()
+                && (self.s[self.i].is_alphanumeric() || self.s[self.i] == '_')
+            {
                 self.i += 1;
             }
             let name: String = self.s[st..self.i].iter().collect();
-            let name = if self.sheet { name } else { name::nfc(&name).into_owned() };
             match name.as_str() {
                 "true" => return Ok(Expr::Num(q(1.0, NUMBER))),
                 "false" => return Ok(Expr::Num(q(0.0, NUMBER))),
@@ -481,11 +481,7 @@ pub fn parse_in(src: &str, dialect: Dialect) -> Result<Expr, ExprError> {
     };
     let e = p.or()?;
     if let Some(c) = p.peek() {
-        let m = "unexpected text after expression";
-        if !p.sheet && name::starts(c) {
-            return p.err(Code::Trailing(c), format!("{m}; write a name with spaces in brackets: [Door width]"));
-        }
-        return p.err(Code::Trailing(c), m);
+        return p.err(Code::Trailing(c), "unexpected text after expression");
     }
     Ok(e)
 }

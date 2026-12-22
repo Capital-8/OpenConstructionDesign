@@ -47,11 +47,15 @@ pub(crate) struct Loc {
 
 impl Loc {
     pub(crate) fn of(ru: bool) -> Self {
-        Self { ru, mark: crate::units::flag_mark(ru) }
+        Self { ru, mark: DecimalMark::for_ru(ru) }
     }
 
     pub(crate) fn format(self) -> NumberFormat {
-        crate::units::flag_format(self.ru)
+        if self.ru {
+            NumberFormat::RU
+        } else {
+            NumberFormat::EN
+        }
     }
 }
 

@@ -17,10 +17,6 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
 #[cfg(feature = "gpu")]
-#[path = "oit.rs"]
-mod oit;
-
-#[cfg(feature = "gpu")]
 /// Target formats of the pass the renderer draws into.
 #[derive(Clone, Copy, Debug)]
 pub struct Targets {
@@ -64,7 +60,7 @@ pub struct FrameUniforms {
     /// z > 0.5: section fills are not drawn, w: ortho virtual-eye offset backward.
     pub style: [f32; 4],
     /// Category coverage 0…15 (tag bits 24–27): 1 — as is, 0 — hidden, in between —
-    /// screen-door transparency, below 0: a ghost of that opacity. Category 0: no rules.
+    /// screen-door transparency. Category 0 — no rules.
     pub cats: [[f32; 4]; 4],
     /// Daylight indoors (`room::Room`): panes, bounced share, exposure, on; then two rows per pane.
     pub room: [[f32; 4]; crate::room::ROWS],
@@ -75,15 +71,6 @@ pub struct FrameUniforms {
     /// output paints the sky behind the model), y: bloom share, z: accumulation sample,
     /// w: angular radius of the sun in radians. x, y and z are set by `Renderer::prepare`.
     pub post: [f32; 4],
-    /// Sun cascades (`cascades.rs`), near to far; used when `csm_far.w` > 1.5.
-    pub csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
-    /// xyz: far eye distance of each cascade, w: cascade count (0 or 1: the single `light_vp`).
-    pub csm_far: [f32; 4],
-    /// View-projection of the frame before (no jitter), for the reflections of a moving frame
-    /// (`POST_LIVE`). Set by `Renderer::prepare`.
-    pub prev_vp: [[f32; 4]; 4],
-    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
-    pub live: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
     pub fx: [f32; 4],
@@ -104,10 +91,6 @@ pub struct FrameUniforms {
     pub tone: [f32; 4],
     /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
     pub grade: [[f32; 4]; 5],
-    /// Plane at any angle: xyz normal towards the cut side (zero: none), w distance.
-    pub cut_plane: [f32; 4],
-    /// Turn of the section box about Z: cos, sin, centre x, y.
-    pub cut_turn: [f32; 4],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -122,11 +105,6 @@ pub const POST_SKY: u32 = 2;
 /// Flag in `FrameUniforms::post[0]`: realistic faces and glass mirror the model on screen
 /// (screen-space reflections from the mean of the earlier samples).
 pub const POST_SSR: u32 = 4;
-/// Flag in `FrameUniforms::post[0]`: a moving frame has no earlier samples, so its reflections read the
-/// frame before it, moved onto this one with `FrameUniforms::prev_vp`.
-pub const POST_LIVE: u32 = 8;
-/// Bloom levels of a moving frame; a still frame builds the whole chain.
-const LIVE_BLOOM_LEVELS: usize = 4;
 
 /// `FrameUniforms::look` of a frame: outline width in pixels grows with the frame height (a 4K
 /// frame keeps the line weight of a 1080p one); fold edges only when the level pays for them.
@@ -231,18 +209,12 @@ impl FrameUniforms {
             params: [0.0, 1.0, 2.0, 1.0],
             clip_min: [0.0; 4],
             clip_max: [0.0; 4],
-            cut_plane: [0.0; 4],
-            cut_turn: [0.0; 4],
             view: [1.0, 1.0, 1.0, 0.0],
             style: [0.0, 0.45, 0.0, cam.eye_offset()],
             cats: [[1.0; 4]; 4],
             room: [[0.0; 4]; crate::room::ROWS],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
-            csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
-            csm_far: [0.0; 4],
-            prev_vp: [[0.0; 4]; 4],
-            live: [0.0; 4],
             fx: [1.0, 1.0, 0.0, 1.0],
             sel_n: [0, crate::selset::ROW, 0, 0],
             wind: [0.0; 4],
@@ -292,16 +264,12 @@ impl FrameUniforms {
         self
     }
     /// Category coverage by number (0 is always 1): visibility and transparency from view rules
-    /// without rebuilding the scene. Below 0 the category is a ghost of that opacity.
+    /// without rebuilding the scene.
     pub fn with_categories(mut self, cov: &[f32; 16]) -> Self {
         for (k, c) in cov.iter().enumerate() {
-            self.cats[k / 4][k % 4] = if k == 0 { 1.0 } else { c.clamp(-1.0, 1.0) };
+            self.cats[k / 4][k % 4] = if k == 0 { 1.0 } else { c.clamp(0.0, 1.0) };
         }
         self
-    }
-    /// Some category is drawn as a ghost.
-    pub fn has_ghosts(&self) -> bool {
-        self.cats.iter().flatten().any(|&c| c < 0.0)
     }
     /// Coverage of category `k` (as in the shader).
     pub fn category_coverage(&self, k: u8) -> f32 {
@@ -409,27 +377,6 @@ impl FrameUniforms {
             None => self.clip_min[3] = 0.0,
         }
         self
-    }
-    /// The box turned about Z (call after `with_clip`) and the plane at any angle.
-    pub fn with_cut(mut self, turn: f32, plane: Option<crate::HalfSpace>) -> Self {
-        self.cut_plane = plane.map_or([0.0; 4], |h| h.n.extend(h.d).into());
-        let (s, c) = turn.sin_cos();
-        let mid = |k: usize| (self.clip_min[k] + self.clip_max[k]) * 0.5;
-        self.cut_turn = if turn == 0.0 || self.clip_min[3] < 0.5 {
-            [0.0; 4]
-        } else {
-            [c, s, mid(0), mid(1)]
-        };
-        self
-    }
-    /// A section box or plane hides part of the model.
-    pub fn is_cut(&self) -> bool {
-        self.clip_min[3] > 0.5 || self.cut_plane != [0.0; 4]
-    }
-    /// What the cut is, for the snapshots that depend on it.
-    #[cfg(feature = "gpu")]
-    fn cut_key(&self) -> [[f32; 4]; 4] {
-        [self.clip_min, self.clip_max, self.cut_plane, self.cut_turn]
     }
     /// Selection and hover highlight by element ranges (curtain wall — mullions and panels).
     pub fn with_ranges(mut self, sel: Option<(u32, u32)>, hover: Option<(u32, u32)>) -> Self {
@@ -558,7 +505,7 @@ impl FrameKey {
 /// Targets of the accumulation path: the running mean of the samples at window size and the
 /// bloom chain below it, with the bind groups of their passes.
 struct HdrFrame {
-    /// The mean in two buffers: every frame writes the one the last frame (`Frame::last_k`) did not and reads that one.
+    /// The mean in two buffers: sample i reads buffer (i + 1) % 2 and writes buffer i % 2.
     accum: [wgpu::TextureView; 2],
     bloom: Vec<wgpu::TextureView>,
     /// Per written buffer: the composite with the other buffer as the mean so far.
@@ -614,21 +561,12 @@ struct Frame {
     color: wgpu::TextureView,
     /// `color` is new and has never been cleared (see `init_resolve_target`).
     fresh: bool,
-    /// Per written buffer k: reads the mean in accumulation buffer 1 - k.
+    /// Per sample parity: sample i reads the mean in accumulation buffer (i + 1) % 2.
     main_bg: [wgpu::BindGroup; 2],
     ssao_bg: wgpu::BindGroup,
     comp_bg: wgpu::BindGroup,
     /// The accumulation path's targets (`key.hdr`).
     hdr: Option<HdrFrame>,
-    /// The accumulation buffer the last frame wrote (0 or 1): the next one writes the other and
-    /// reads this one, a sample of a still frame and a moving frame alike.
-    last_k: u32,
-    /// The last frame is in `last_k` and can be read as the frame before: its camera, and what
-    /// else makes its light differ (content generations, look, exposure).
-    prev_ok: bool,
-    prev_vp: [[f32; 4]; 4],
-    prev_gen: (u64, u32),
-    prev_look: [[f32; 4]; 9],
 }
 
 #[cfg(feature = "gpu")]
@@ -663,27 +601,11 @@ struct MainSet {
     xray: wgpu::RenderPipeline,
     /// x-ray edges: all of them, over the faces
     xray_lines: wgpu::RenderPipeline,
-    /// Faces of ghost categories; built when a view first asks for them.
-    ghost: Option<wgpu::RenderPipeline>,
-    /// The device refused `ghost`: not asked again.
-    ghost_failed: bool,
     real: Option<wgpu::RenderPipeline>,
     /// Extras compiled into `real` and `real_glass`.
     looks: Looks,
     /// Realistic glass with its glint in linear light; HDR sets only.
     real_glass: Option<wgpu::RenderPipeline>,
-}
-
-/// Model passes and draw calls of the last frame drawn (not of the ones skipped at rest).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Work {
-    pub passes: u32,
-    pub shadow: u32,
-    pub prepass: u32,
-    pub ghosts: u32,
-    pub faces: u32,
-    pub lines: u32,
-    pub glass: u32,
 }
 
 #[cfg(feature = "gpu")]
@@ -712,62 +634,8 @@ impl Looks {
 }
 
 #[cfg(feature = "gpu")]
-/// What the model programs are compiled for. A richer set draws the same pixels as a leaner one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct Feat {
-    cut: bool,
-    /// `SUN_MAPS` of common.wgsl.
-    sun: u8,
-}
-
-#[cfg(all(test, feature = "gpu"))]
-thread_local! {
-    /// The full programs whatever the view needs, to compare pictures.
-    pub(crate) static FULL_PROGRAMS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-#[cfg(feature = "gpu")]
-impl Feat {
-    const FULL: Self = Self { cut: true, sun: 2 };
-
-    fn of(u: &FrameUniforms, fx: &FrameFx, drawn_cascades: f32) -> Self {
-        #[cfg(test)]
-        if FULL_PROGRAMS.get() {
-            return Self::FULL;
-        }
-        let sun = if !(fx.shadows && fx.shadow_px > 0) {
-            0
-        } else if fx.cascades > 1 || drawn_cascades > 1.5 {
-            2
-        } else {
-            1
-        };
-        Self { cut: u.is_cut(), sun }
-    }
-
-    fn covers(self, need: Self) -> bool {
-        (self.cut || !need.cut) && self.sun >= need.sun
-    }
-
-    fn constants(self) -> [(&'static str, f64); 2] {
-        let b = |v: bool| f64::from(u8::from(v));
-        [("HAS_CUT", b(self.cut)), ("SUN_MAPS", f64::from(self.sun))]
-    }
-}
-
-/// The programs of one `Feat` while another is in use.
-#[cfg(feature = "gpu")]
-struct Geo {
-    shadow: wgpu::RenderPipeline,
-    prepass: wgpu::RenderPipeline,
-    ground: wgpu::RenderPipeline,
-    sets: Vec<MainSet>,
-}
-
-#[cfg(feature = "gpu")]
 #[derive(Clone, Copy)]
 struct P<'a> {
-    feat: Feat,
     layout: &'a wgpu::PipelineLayout,
     module: &'a wgpu::ShaderModule,
     entry: (&'a str, Option<&'a str>),
@@ -798,23 +666,19 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
         blend,
         write_mask: wgpu::ColorWrites::ALL,
     })];
-    let constants = p.feat.constants();
-    // the full set is the defaults: none are passed, so a module without overrides takes `FULL`
-    let constants: &[_] = if p.feat == Feat::FULL { &[] } else { &constants };
-    let options = wgpu::PipelineCompilationOptions { constants, ..Default::default() };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(p.entry.0),
         layout: Some(p.layout),
         vertex: wgpu::VertexState {
             module: p.module,
             entry_point: Some(p.entry.0),
-            compilation_options: options.clone(),
+            compilation_options: Default::default(),
             buffers: if p.mesh { &mesh_buffers } else { &[] },
         },
         fragment: p.entry.1.map(|e| wgpu::FragmentState {
             module: p.module,
             entry_point: Some(e),
-            compilation_options: options.clone(),
+            compilation_options: Default::default(),
             targets: if p.color.is_some() { &targets } else { &[] },
         }),
         primitive: wgpu::PrimitiveState {
@@ -877,89 +741,12 @@ fn is_gl(device: &wgpu::Device) -> bool {
 }
 
 #[cfg(feature = "gpu")]
-fn is_dx12(device: &wgpu::Device) -> bool {
-    #[cfg(windows)]
-    // SAFETY: only asks which backend the device is; the raw device is not used
-    return unsafe { device.as_hal::<wgpu::hal::api::Dx12, _, _>(|d| d.is_some()) };
-    #[cfg(not(windows))]
-    {
-        let _ = device;
-        false
-    }
-}
-
-#[cfg(feature = "gpu")]
 /// Runs `f` inside an error scope; false means the device rejected what it made.
 fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
     let v = f();
     let ok = pollster::block_on(device.pop_error_scope()).is_none();
     (v, ok)
-}
-
-#[cfg(feature = "gpu")]
-/// The realistic faces and, for the HDR frame, their glass.
-fn real_pipelines(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
-    samples: u32,
-    format: wgpu::TextureFormat,
-    feat: Feat,
-) -> (wgpu::RenderPipeline, Option<wgpu::RenderPipeline>) {
-    let faces = P {
-        feat,
-        layout,
-        module,
-        entry: ("vs_real", Some("fs_real")),
-        mesh: true,
-        topology: wgpu::PrimitiveTopology::TriangleList,
-        color: Some((format, None)),
-        depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
-        bias: Default::default(),
-        samples,
-    };
-    // blended, no depth write, as the shared glass pipeline
-    let glass = (format == HDR).then(|| P {
-        entry: ("vs", Some("fs_glass_real")),
-        color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
-        depth: Some((DEPTH, false, wgpu::CompareFunction::Greater)),
-        bias: Default::default(),
-        ..faces
-    });
-    (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
-}
-
-#[cfg(feature = "gpu")]
-/// Sun shadow, pre-pass and the pre-pass of the ground.
-fn depth_programs<'a>(layout: &'a wgpu::PipelineLayout, shader: &'a wgpu::ShaderModule, feat: Feat) -> [P<'a>; 3] {
-    let tri = wgpu::PrimitiveTopology::TriangleList;
-    // reversed depth: nearer is greater
-    let less = wgpu::CompareFunction::Greater;
-    let shadow = P {
-        feat,
-        layout,
-        module: shader,
-        entry: ("vs_light", Some("fs_clip")),
-        mesh: true,
-        topology: tri,
-        color: None,
-        depth: Some((DEPTH, true, less)),
-        // true depths: the lookup allows for the slope of the face being lit (`sun_light_at`)
-        bias: Default::default(),
-        samples: 1,
-    };
-    let prepass = P {
-        entry: ("vs", Some("fs_seen")),
-        color: Some((SEEN, None)),
-        ..shadow
-    };
-    let ground = P {
-        entry: ("vs_ground", Some("fs_seen_ground")),
-        mesh: false,
-        ..prepass
-    };
-    [shadow, prepass, ground]
 }
 
 #[cfg(feature = "gpu")]
@@ -995,7 +782,6 @@ fn hdr_pipelines(device: &wgpu::Device, post: &wgpu::ShaderModule, l: HdrLayouts
         operation: BlendOperation::Add,
     };
     let full = |layout, entry, color| P {
-        feat: Feat::FULL,
         layout,
         module: post,
         entry: ("vs_full", Some(entry)),
@@ -1039,9 +825,8 @@ impl MainSet {
         module: &wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
-        feat: Feat,
     ) -> Self {
-        let ps = Self::descs(layout, module, samples, format, feat);
+        let ps = Self::descs(layout, module, samples, format);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
@@ -1055,8 +840,6 @@ impl MainSet {
             ground,
             xray,
             xray_lines,
-            ghost: None,
-            ghost_failed: false,
             real: None,
             looks: Looks::NONE,
             real_glass: None,
@@ -1069,7 +852,6 @@ impl MainSet {
         module: &'a wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
-        feat: Feat,
     ) -> [P<'a>; 6] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
@@ -1078,7 +860,6 @@ impl MainSet {
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
         let none = wgpu::DepthBiasState::default();
         let mp = |entry, mesh, topology, color, depth: (bool, wgpu::CompareFunction), bias| P {
-            feat,
             layout,
             module,
             entry,
@@ -1147,35 +928,18 @@ pub struct Renderer {
     /// Point clouds: the points of the next frame and their GPU copy.
     points_next: Option<crate::points::PointFrame>,
     points: crate::points::PointPass,
-    /// Contours and hatch of the section fills of the scene.
-    cut: crate::cutlines::CutPass,
     points_drawn: u64,
-    /// Order-independent glass (weighted-blended); the ordered glass pass is its fallback.
-    oit: oit::Oit,
-    /// This view's targets for it.
-    oit_view: oit::OitView,
-    /// Frames whose glass went through `oit` (tests).
-    pub(crate) oit_frames: u64,
     real_module: Option<(Looks, wgpu::ShaderModule)>,
     /// Extras to compile in whatever the level, for measurements.
     pub(crate) looks: Option<Looks>,
     limits: Limits,
     /// Software rasteriser: no extra per-pixel passes.
     cpu: bool,
-    /// Started on lean programs: sets for other views are linked as they are asked for.
-    lean: bool,
     health: Health,
     /// Budgets of the next frames; `None` derives them from `FrameUniforms::quality`.
     fx: Option<FrameFx>,
     /// Lives apart from `Frame`: a scale step must not redraw the shadow map.
     shadow_map: Option<(u32, wgpu::TextureView)>,
-    /// What `shadow_pipeline`, the pre-pass and `sets` are compiled for.
-    feat: Feat,
-    spare: std::collections::HashMap<Feat, Geo>,
-    refused: std::collections::HashSet<Feat>,
-    /// Program sets linked after the start.
-    #[cfg(test)]
-    geo_builds: std::cell::Cell<u32>,
     shadow_pipeline: wgpu::RenderPipeline,
     prepass_pipeline: wgpu::RenderPipeline,
     prepass_ground: wgpu::RenderPipeline,
@@ -1222,7 +986,6 @@ pub struct Renderer {
     redraws: u64,
     /// Sun shadow maps drawn.
     shadow_draws: u64,
-    work: Work,
     /// Benchmark: an idle frame is redrawn, otherwise the idle phase would measure empty frames.
     pub redraw_at_rest: bool,
     /// The 3D view the fields above belong to; the other views wait in `parked`.
@@ -1231,10 +994,6 @@ pub struct Renderer {
     /// Bumped when the selection texture is re-created; `bg_epoch` is that of `bind_group`.
     sel_epoch: u64,
     bg_epoch: u64,
-    /// Cascades in the current view's shadow atlas.
-    shadow_n: u32,
-    /// Shadow-pass groups per view and cascade, with the selection epoch they were made for.
-    csm_groups: std::collections::HashMap<u32, (u64, Vec<(wgpu::Buffer, wgpu::BindGroup)>)>,
 }
 
 #[cfg(feature = "gpu")]
@@ -1251,17 +1010,15 @@ struct ViewState {
     fx: Option<FrameFx>,
     /// The frame's bind groups hold this view's own shadow map.
     shadow_map: Option<(u32, wgpu::TextureView)>,
-    shadow_n: u32,
     shadow_key: Option<ShadowKey>,
     shadow_base: Option<ShadowKey>,
     accum: crate::accum::Accum,
     accum_max: u32,
-    oit_view: oit::OitView,
 }
 
 #[cfg(feature = "gpu")]
 // uniforms, size, chunk generation, upload epoch, selection-set generation
-type RestKey = (Vec<u8>, (u32, u32), u64, u64, u32, u32);
+type RestKey = (Vec<u8>, (u32, u32), u64, u64, u32);
 
 #[cfg(feature = "gpu")]
 fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
@@ -1278,9 +1035,7 @@ fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
 #[derive(Clone, Copy, PartialEq)]
 struct ShadowKey {
     light_vp: [[f32; 4]; 4],
-    csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
-    csm_far: [f32; 4],
-    clip: [[f32; 4]; 4],
+    clip: [[f32; 4]; 2],
     cats: [[f32; 4]; 4],
     style: [f32; 4],
     generation: u64,
@@ -1291,30 +1046,15 @@ struct ShadowKey {
 /// The depth snapshot is not always usable: section, x-ray, wireframe and semi-transparent categories
 /// show what the depth considers occluded; underground the ground itself occludes.
 fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
-    !u.is_cut()
+    u.clip_min[3] <= 0.5
         && u.style[0] <= 2.5
         && u.eye[2] > ground
-        && u.cats.iter().flatten().all(|&c| c == 0.0 || c >= 1.0)
+        && u.cats.iter().flatten().all(|&c| c <= 0.0 || c >= 1.0)
 }
 
 #[cfg(feature = "gpu")]
 impl Renderer {
     pub fn new(device: &wgpu::Device, t: Targets, scene: &Scene) -> Self {
-        Self::with_start(device, t, scene, Feat::FULL)
-    }
-
-    /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
-    pub fn new_on(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo) -> Self {
-        let cpu = crate::perf::GpuClass::of(info.device_type) == crate::perf::GpuClass::Cpu;
-        // the standard view: nothing cut; a single shadow map on GL and in the browser
-        let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
-        let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
-        let mut r = Self::with_start(device, t, scene, start);
-        r.set_adapter(info);
-        r
-    }
-
-    fn with_start(device: &wgpu::Device, t: Targets, scene: &Scene, start: Feat) -> Self {
         // a failed module or pipeline must not reach the device's fatal error handler
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let common = include_str!("common.wgsl");
@@ -1402,18 +1142,12 @@ impl Renderer {
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
         let comp_bgl = bgl(
             "ddc-comp",
-            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(4, tex(wgpu::TextureSampleType::Uint))],
+            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt)],
         );
         let bloom_bgl = bgl("ddc-bloom", &[entry(1, color_tex), entry(2, filt)]);
         let resolve_bgl = bgl(
             "ddc-resolve",
-            &[
-                entry(0, depth_load),
-                entry(1, color_tex),
-                entry(2, filt),
-                entry(3, depth_load),
-                entry(4, tex(wgpu::TextureSampleType::Uint)),
-            ],
+            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(3, depth_load)],
         );
         let bloom0_bgl = bgl("ddc-bloom0", &[entry(1, depth_load), entry(2, filt)]);
         let present_bgl = bgl("ddc-present", &[entry(1, depth_load), entry(2, filt), entry(3, color_tex)]);
@@ -1465,9 +1199,37 @@ impl Renderer {
         let bloom0_layout = pl(&[&frame_bgl, &layouts.bloom0]);
         let present_layout = pl(&[&frame_bgl, &layouts.present]);
         let tri = wgpu::PrimitiveTopology::TriangleList;
-        let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &shader, start);
+        // reversed depth: nearer is greater
+        let less = wgpu::CompareFunction::Greater;
+        let shadow_p = P {
+            layout: &depth_only,
+            module: &shader,
+            entry: ("vs_light", Some("fs_clip")),
+            mesh: true,
+            topology: tri,
+            color: None,
+            depth: Some((DEPTH, true, less)),
+            // true depths: the lookup allows for the slope of the face being lit (`sun_light_at`)
+            bias: Default::default(),
+            samples: 1,
+        };
+        let prepass_p = P {
+            layout: &depth_only,
+            module: &shader,
+            entry: ("vs", Some("fs_seen")),
+            mesh: true,
+            topology: tri,
+            color: Some((SEEN, None)),
+            depth: Some((DEPTH, true, less)),
+            bias: Default::default(),
+            samples: 1,
+        };
+        let ground_p = P {
+            entry: ("vs_ground", Some("fs_seen_ground")),
+            mesh: false,
+            ..prepass_p
+        };
         let ssao_p = P {
-            feat: Feat::FULL,
             layout: &ssao_layout,
             module: &post,
             entry: ("vs_full", Some("fs_ssao")),
@@ -1479,7 +1241,6 @@ impl Renderer {
             samples: 1,
         };
         let comp_p = P {
-            feat: Feat::FULL,
             layout: &comp_layout,
             module: &post,
             entry: ("vs_full", Some("fs_composite")),
@@ -1497,7 +1258,7 @@ impl Renderer {
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         for s in WARM_SAMPLES {
-            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME, start));
+            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME));
         }
         let mut warm_sets = vec![];
         let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
@@ -1517,8 +1278,6 @@ impl Renderer {
                     ground: next(),
                     xray: next(),
                     xray_lines: next(),
-                    ghost: None,
-                    ghost_failed: false,
                     real: None,
                     looks: Looks::NONE,
                     real_glass: None,
@@ -1543,11 +1302,6 @@ impl Renderer {
             None
         };
         let mut limits = Limits::default();
-        // WebGL2: an atlas of two 1024 cascades stays within its texture and memory limits
-        if cfg!(target_arch = "wasm32") || is_gl(device) {
-            limits.max_cascades = 2;
-            limits.max_shadow = limits.max_shadow.min(1024);
-        }
         if !shadow_ok {
             limits.max_shadow = 0;
         }
@@ -1573,15 +1327,7 @@ impl Renderer {
             anchor_seen: 0,
             points_next: None,
             points: crate::points::PointPass::new(),
-            cut: {
-                let mut cut = crate::cutlines::CutPass::default();
-                cut.set(device, &scene.cut_lines);
-                cut
-            },
             points_drawn: 0,
-            oit: Default::default(),
-            oit_view: Default::default(),
-            oit_frames: 0,
             real_module: None,
             looks: None,
             limits,
@@ -1589,12 +1335,6 @@ impl Renderer {
             health,
             fx: None,
             shadow_map: None,
-            feat: start,
-            lean: start != Feat::FULL,
-            spare: Default::default(),
-            refused: Default::default(),
-            #[cfg(test)]
-            geo_builds: Default::default(),
             shadow_pipeline,
             prepass_pipeline,
             prepass_ground,
@@ -1621,7 +1361,6 @@ impl Renderer {
             rest_key: None,
             redraws: 0,
             shadow_draws: 0,
-            work: Work::default(),
             redraw_at_rest: false,
             view: 0,
             parked: Default::default(),
@@ -1630,8 +1369,6 @@ impl Renderer {
             reveal_rev: 0,
             sel_epoch: 0,
             bg_epoch: 0,
-            shadow_n: 1,
-            csm_groups: Default::default(),
         }
     }
 
@@ -1664,12 +1401,10 @@ impl Renderer {
                     motion: Default::default(),
                     fx: self.fx,
                     shadow_map: None,
-                    shadow_n: 1,
                     shadow_key: None,
                     shadow_base: None,
                     accum: Default::default(),
                     accum_max: 1,
-                    oit_view: Default::default(),
                 }
             }
         };
@@ -1686,12 +1421,10 @@ impl Renderer {
             motion,
             fx: std::mem::replace(&mut self.fx, next.fx),
             shadow_map: std::mem::replace(&mut self.shadow_map, next.shadow_map),
-            shadow_n: std::mem::replace(&mut self.shadow_n, next.shadow_n),
             shadow_key: std::mem::replace(&mut self.shadow_key, next.shadow_key),
             shadow_base: std::mem::replace(&mut self.shadow_base, next.shadow_base),
             accum: std::mem::replace(&mut self.accum, next.accum),
             accum_max: std::mem::replace(&mut self.accum_max, next.accum_max),
-            oit_view: std::mem::replace(&mut self.oit_view, next.oit_view),
         };
         self.parked.insert(self.view, old);
         self.frame = next.frame;
@@ -1770,33 +1503,6 @@ impl Renderer {
         self.shadow_draws
     }
 
-    pub fn work(&self) -> Work {
-        self.work
-    }
-
-    /// Pipelines of the main pass built so far, all target formats together.
-    pub fn main_pipelines(&self) -> usize {
-        let extra = |s: &MainSet| [&s.ghost, &s.real, &s.real_glass].into_iter().flatten().count();
-        self.sets.iter().map(|s| 6 + extra(s)).sum()
-    }
-
-    /// Puts another shader in place for the pipelines still to be built; returns the old one.
-    #[cfg(test)]
-    pub(crate) fn swap_shader(&mut self, m: wgpu::ShaderModule) -> wgpu::ShaderModule {
-        std::mem::replace(&mut self.shader, m)
-    }
-
-    /// Glass target sets made so far, and whether the current view holds one.
-    #[cfg(test)]
-    pub(crate) fn oit_targets_made(&self) -> u64 {
-        self.oit.made
-    }
-
-    #[cfg(test)]
-    pub(crate) fn oit_held(&self) -> bool {
-        self.oit_view.allocated()
-    }
-
     /// 3D views with targets of their own (the current one and the parked ones).
     pub fn view_count(&self) -> usize {
         1 + self.parked.len()
@@ -1866,7 +1572,6 @@ impl Renderer {
     /// New scene: only chunks with changed content are uploaded to the GPU.
     pub fn set_scene(&mut self, device: &wgpu::Device, scene: &Scene) {
         self.chunks.sync(device, scene);
-        self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
         self.grade = scene.grade();
         self.unrest();
@@ -1877,16 +1582,10 @@ impl Renderer {
         self.hiz.as_ref().and_then(|h| h.usable(vp))
     }
 
-    /// Every edge line on any adapter, as pictures that are kept are drawn (export, video, report).
-    pub fn set_all_edges(&mut self, all: bool) {
-        self.chunks.inst_edge_px = if self.cpu && !all { crate::chunks::SOFT_INST_EDGE_PX } else { 0.0 };
-    }
-
     /// Frame and memory limits for the actual adapter.
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
         self.cpu = class == crate::perf::GpuClass::Cpu;
-        self.set_all_edges(false);
         self.accum_cap = self.cpu.then_some(crate::accum::ACCUM_FRAMES_CPU);
         self.chunks.set_gpu_class(class);
         // GL takes flat values from the last vertex of a triangle, the others — from the first
@@ -1941,69 +1640,6 @@ impl Renderer {
         self.chunks.vertex_count()
     }
 
-    /// Cascade cameras of the frame (`cascades.rs`) when the atlas holds more than one; the
-    /// single map (`light_matrix`) stays the fallback and the far cascade's reach.
-    fn set_cascades(&self, u: &mut FrameUniforms, l: Vec3, inv_vp: &Mat4, ground: f32) {
-        u.csm_far = [0.0, 0.0, 0.0, 1.0];
-        let n = if self.shadow_map.as_ref().is_some_and(|m| m.0 > 1) { self.shadow_n as usize } else { 1 };
-        let (Some(b), true) = (self.bounds, n > 1) else {
-            return;
-        };
-        let eye = Vec3::from_slice(&u.eye[..3]);
-        let diag = (b.max - b.min).length().max(1.0);
-        // the far end: the farthest model corner from the eye, never past the scene
-        let mut far = 1.0f32;
-        let (mut lo, mut hi) = (b.min, b.max);
-        for i in 0..8 {
-            let p = Vec3::new(
-                if i & 1 == 0 { b.min.x } else { b.max.x },
-                if i & 2 == 0 { b.min.y } else { b.max.y },
-                if i & 4 == 0 { b.min.z } else { b.max.z },
-            );
-            far = far.max(p.distance(eye));
-            // where the corner's shadow falls on the ground
-            if l.z < -1e-3 {
-                let g = p + l * ((p.z - ground) / -l.z).max(0.0);
-                (lo, hi) = (lo.min(g), hi.max(g));
-            }
-        }
-        // near slices get their own boxes; the last cascade is the single map over everything
-        // visible (`light_matrix`), so no visible receiver ever falls outside every box
-        let px = self.shadow_map.as_ref().map_or(1, |m| m.0);
-        let slices = crate::cascades::near_slices(inv_vp, eye, (b.min, b.max), (lo, hi), far, n);
-        // metres across a light box, the wider side
-        let width = |m: Mat4| 2.0 / m.row(0).truncate().length().min(m.row(1).truncate().length()).max(1e-9);
-        let single = width(Mat4::from_cols_array_2d(&u.light_vp));
-        for (i, (d1, corners)) in slices.into_iter().enumerate() {
-            // an empty slice, or one no finer than the single map (a small model seen from afar),
-            // keeps its place with a zero matrix: the shader finds no point in it, the shadow
-            // pass leaves it out
-            let fitted = corners.map(|c| crate::cascades::fit_slice(&c, l, px, diag * 2.0));
-            u.csm[i] = fitted.filter(|m| width(*m) < single).unwrap_or(Mat4::ZERO).to_cols_array_2d();
-            u.csm_far[i] = d1;
-        }
-        u.csm[n - 1] = u.light_vp;
-        u.csm_far[n - 1] = far;
-        u.csm_far[3] = n as f32;
-    }
-
-    /// One frame group per cascade, each over its own uniforms (the shadow pass reads `light_vp`).
-    /// Per view: views prepared into one submission must not share the buffers they write.
-    fn ensure_cascade_groups(&mut self, device: &wgpu::Device, n: usize) {
-        let epoch = self.sel_epoch;
-        if self.csm_groups.get(&self.view).is_some_and(|(e, g)| *e == epoch && g.len() >= n) {
-            return;
-        }
-        let groups = (0..n)
-            .map(|_| {
-                let buf = uniform_buffer(device);
-                let group = frame_group(device, &self.frame_bgl, &buf, &self.sel.view, &self.anim.view, &self.leaves);
-                (buf, group)
-            })
-            .collect();
-        self.csm_groups.insert(self.view, (epoch, groups));
-    }
-
     /// Sun camera: orthographic projection over the scene bounds and their projection onto the ground along the light.
     fn light_matrix(&self, l: Vec3, ground: f32, inv_vp: &Mat4, eye: Vec3) -> Mat4 {
         let Some(b) = self.bounds else {
@@ -2047,10 +1683,9 @@ impl Renderer {
         if self.failed_samples.contains(&(samples, format)) {
             return None;
         }
-        let feat = self.feat;
-        let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
+        let built = crate::prelink::staged(&format!("set {samples} {format:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format, feat)
+                MainSet::build(device, &self.main_layout, &self.shader, samples, format)
             })
         });
         let Some((set, ok)) = built else {
@@ -2063,118 +1698,6 @@ impl Renderer {
         }
         self.sets.push(set);
         Some(self.sets.len() - 1)
-    }
-
-    /// Puts the programs for `need` in use. `false`: none that can draw this view are linked yet.
-    fn ensure_feat(&mut self, device: &wgpu::Device, need: Feat) -> bool {
-        // started on the full set (a card outside the browser): linking another one in the frame
-        // of the first cut holds the window for seconds
-        if !self.lean {
-            return true;
-        }
-        // a set the device refused is replaced by the full one
-        let need = if self.refused.contains(&need) { Feat::FULL } else { need };
-        if self.feat == need {
-            return true;
-        }
-        let covers = self.feat.covers(need);
-        if !self.spare.contains_key(&need) {
-            // a leaner set is only a gain: never built in the middle of a drag
-            // nor, in the browser on a card, for the shadow level alone: a second link at the start
-            let sun_only = self.feat.cut == need.cut && !self.cpu;
-            if self.refused.contains(&need) || (covers && (sun_only || self.chunks.moving())) {
-                return covers;
-            }
-            let built = crate::prelink::staged(&format!("programs {need:?}"), || {
-                scoped(device, wgpu::ErrorFilter::Validation, || self.build_geo(device, need))
-            });
-            let Some((geo, ok)) = built else {
-                self.unrest();
-                return covers;
-            };
-            if !ok {
-                self.refused.insert(need);
-                if !covers {
-                    // the next frame asks for the full set; refused too: nothing can draw this view
-                    self.health.usable &= need != Feat::FULL;
-                    self.unrest();
-                }
-                return covers;
-            }
-            self.spare.insert(need, geo);
-        }
-        let Some(mut geo) = self.spare.remove(&need) else {
-            return covers;
-        };
-        std::mem::swap(&mut self.shadow_pipeline, &mut geo.shadow);
-        std::mem::swap(&mut self.prepass_pipeline, &mut geo.prepass);
-        std::mem::swap(&mut self.prepass_ground, &mut geo.ground);
-        std::mem::swap(&mut self.sets, &mut geo.sets);
-        self.spare.insert(std::mem::replace(&mut self.feat, need), geo);
-        true
-    }
-
-    /// Every program in use now, compiled for `feat`.
-    fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
-        #[cfg(test)]
-        self.geo_builds.set(self.geo_builds.get() + 1);
-        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[&self.frame_bgl],
-            push_constant_ranges: &[],
-        });
-        let ps = depth_programs(&depth_only, &self.shader, feat);
-        let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
-        let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
-            built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
-        let sets = self
-            .sets
-            .iter()
-            .map(|old| {
-                let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat);
-                // a set still on other looks is left without: `ensure_real` builds it when it is drawn
-                if let (Some(_), Some((_, module))) = (&old.real, self.real_module.as_ref().filter(|m| m.0 == old.looks)) {
-                    let (faces, glass) = real_pipelines(device, &self.real_layout, module, old.samples, old.format, feat);
-                    (set.real, set.real_glass, set.looks) = (Some(faces), glass, old.looks);
-                }
-                set
-            })
-            .collect();
-        Geo { shadow, prepass, ground, sets }
-    }
-
-    /// The ghost pipeline of a set; without it ghost categories are simply not drawn.
-    fn ensure_ghost(&mut self, device: &wgpu::Device, set: usize) -> bool {
-        if self.sets[set].ghost.is_none() && !self.sets[set].ghost_failed {
-            let (samples, format) = (self.sets[set].samples, self.sets[set].format);
-            let built = crate::prelink::staged(&format!("ghost {samples} {format:?} {:?}", self.feat), || {
-                scoped(device, wgpu::ErrorFilter::Validation, || {
-                    let faces = P {
-                        feat: self.feat,
-                        layout: &self.main_layout,
-                        module: &self.shader,
-                        entry: ("vs_ghost", Some("fs_ghost")),
-                        mesh: true,
-                        topology: wgpu::PrimitiveTopology::TriangleList,
-                        color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
-                        depth: Some((DEPTH, false, wgpu::CompareFunction::Always)),
-                        bias: Default::default(),
-                        samples,
-                    };
-                    build_pipeline(device, faces)
-                })
-            });
-            let Some((p, ok)) = built else {
-                self.unrest();
-                return false;
-            };
-            if ok {
-                self.sets[set].ghost = Some(p);
-            } else {
-                self.sets[set].ghost_failed = true;
-            }
-        }
-        self.sets[set].ghost.is_some()
     }
 
     /// The realistic pipeline of a set; on failure the style falls back to shaded for good.
@@ -2210,10 +1733,28 @@ impl Renderer {
         let Some((_, module)) = &self.real_module else {
             return false;
         };
-        let feat = self.feat;
-        let built = crate::prelink::staged(&format!("real {samples} {format:?} {feat:?}"), || {
+        let built = crate::prelink::staged(&format!("real {samples} {format:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                real_pipelines(device, &self.real_layout, module, samples, format, feat)
+                let faces = P {
+                    layout: &self.real_layout,
+                    module,
+                    entry: ("vs_real", Some("fs_real")),
+                    mesh: true,
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    color: Some((format, None)),
+                    depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
+                    bias: Default::default(),
+                    samples,
+                };
+                // the HDR frame's glass: blended, no depth write, as the shared glass pipeline
+                let glass = (format == HDR).then(|| P {
+                    entry: ("vs", Some("fs_glass_real")),
+                    color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
+                    depth: Some((DEPTH, false, wgpu::CompareFunction::Greater)),
+                    bias: Default::default(),
+                    ..faces
+                });
+                (build_pipeline(device, faces), glass.map(|g| build_pipeline(device, g)))
             })
         });
         // shaded until the programs are linked
@@ -2240,19 +1781,16 @@ impl Renderer {
     }
 
     /// The shadow map; a failed allocation keeps the old one and narrows the limits.
-    fn ensure_shadow(&mut self, device: &wgpu::Device, px: u32, cascades: u32) {
+    fn ensure_shadow(&mut self, device: &wgpu::Device, px: u32) {
         let px = px.max(1);
-        // the atlas holds the cascades side by side: never wider than the device allows
-        let wide = device.limits().max_texture_dimension_2d;
-        let n = if px > 1 { cascades.clamp(1, (wide / px).max(1)) } else { 1 };
-        if self.shadow_map.as_ref().is_some_and(|m| m.0 == px) && self.shadow_n == n {
+        if self.shadow_map.as_ref().is_some_and(|m| m.0 == px) {
             return;
         }
         let (view, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             target(
                 device,
                 "ddc-shadow",
-                (px * n, px),
+                (px, px),
                 DEPTH,
                 1,
                 wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -2260,12 +1798,8 @@ impl Renderer {
         });
         if ok {
             self.shadow_map = Some((px, view));
-            self.shadow_n = n;
             self.shadow_key = None;
             self.shadow_base = None;
-        } else if n > 1 {
-            // an atlas that does not fit gives up its cascades first, the single map stays
-            self.limits.max_cascades = 1;
         } else {
             self.out_of_memory(px);
         }
@@ -2295,10 +1829,7 @@ impl Renderer {
             let fmt = key.format();
             let msaa =
                 (key.samples > 1).then(|| target(device, "ddc-msaa", size, fmt, key.samples, rt));
-            // The glass passes attach it read-only, which wgpu 25 also counts as a shader read: DX12
-            // needs TEXTURE_BINDING for that state (else the device is lost). WebGL2 cannot have it.
-            let depth_use = if is_dx12(device) { sampled } else { rt };
-            let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, depth_use);
+            let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, rt);
             let color = target(device, "ddc-color", size, fmt, 1, sampled);
             let bg = |layout, entries: &[wgpu::BindGroupEntry]| {
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -2322,7 +1853,7 @@ impl Renderer {
             }
             let ssao_bg = bg(&l.ssao, &[view(0, &depth1)]);
             let up = if key.filtered { &l.lin } else { &l.near };
-            let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up), view(4, &seen)]);
+            let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up)]);
             let hdr = key.hdr.then(|| {
                 let accum = [0, 1].map(|_| target(device, "ddc-accum", key.out, ACCUM, 1, sampled));
                 let bloom: Vec<wgpu::TextureView> = bloom_sizes(key.out)
@@ -2330,7 +1861,7 @@ impl Renderer {
                     .map(|s| target(device, "ddc-bloom", s, HDR, 1, sampled))
                     .collect();
                 let resolve_bg = [0, 1].map(|k| {
-                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k]), view(4, &seen)])
+                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k])])
                 });
                 let down0_bg = [0, 1].map(|k| bg(&l.bloom0, &[view(1, &accum[k]), smp(2, &l.lin)]));
                 let src = |v: &wgpu::TextureView| bg(&l.bloom, &[view(1, v), smp(2, &l.lin)]);
@@ -2370,11 +1901,6 @@ impl Renderer {
                 ssao_bg,
                 comp_bg,
                 hdr,
-                last_k: 0,
-                prev_ok: false,
-                prev_vp: [[0.0; 4]; 4],
-                prev_gen: (0, 0),
-                prev_look: [[0.0; 4]; 9],
             }
         });
         if !ok {
@@ -2421,10 +1947,6 @@ impl Renderer {
         let mut tries = 0;
         let key = loop {
             fx = self.limits.apply(asked);
-            let drawn = self.shadow_key.map_or(0.0, |k| k.csm_far[3]);
-            if !self.ensure_feat(device, Feat::of(u, &fx, drawn)) {
-                return;
-            }
             self.linking = false;
             if self.ensure_set(device, fx.samples, fmt).is_none() {
                 if self.linking {
@@ -2448,7 +1970,7 @@ impl Renderer {
                     return;
                 }
             }
-            self.ensure_shadow(device, fx.shadow_px, fx.cascades);
+            self.ensure_shadow(device, fx.shadow_px);
             let want = FrameKey {
                 size: fx.scaled(full),
                 samples: fx.samples,
@@ -2495,21 +2017,17 @@ impl Renderer {
             }
         }
         let tex_on = tex_on && self.tex.layers > 0;
-        let ghosts = u.has_ghosts() && self.ensure_ghost(device, set);
         // ready before motion needs it: compiling during a drag would hitch
         if key.samples > 1 && !self.chunks.moving() {
             if let Some(low) = self.ensure_set(device, 1, key.format()) {
                 if real {
                     self.ensure_real(device, low, Looks::of(&fx));
                 }
-                if ghosts {
-                    self.ensure_ghost(device, low);
-                }
             }
         }
         // the open ground lies at the site level in every style, so a building stands on its shadow;
         // a section box or an eye below it keeps the plane under the whole model
-        let site = !u.is_cut() && u.eye[2] > self.grade;
+        let site = u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
         let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
@@ -2525,7 +2043,6 @@ impl Renderer {
         u.light_vp = self
             .light_matrix(l, ground, &inv_vp, Vec3::from_slice(&u.eye[..3]))
             .to_cols_array_2d();
-        self.set_cascades(&mut u, l, &inv_vp, ground);
         u.view = [size.0 as f32, size.1 as f32, key.ao_div as f32, ground];
         let effects = u.params[1] > 0.5;
         u.params[2] = if effects { fx.ao.code() } else { 0.0 };
@@ -2559,8 +2076,7 @@ impl Renderer {
         u.wind[3] = u.low_sun();
         u.fx = [
             f32::from(u8::from(fx.edges)),
-            // 1: depth cue, 2: also the element and plane cues of the pre-pass
-            if fx.contour { 1.0 + f32::from(u8::from(fx.id_edges)) } else { 0.0 },
+            f32::from(u8::from(fx.contour)),
             f32::from(u8::from(tex_on)),
             f32::from(u8::from(fx.materials)),
         ];
@@ -2578,7 +2094,7 @@ impl Renderer {
                 (self.hiz.as_mut(), self.frame.as_ref(), self.last_cam)
             {
                 let key = crate::hiz::Key {
-                    clip: u.cut_key(),
+                    clip: [u.clip_min, u.clip_max],
                     cats: u.cats,
                     style: u.style[0],
                     scene: self.chunks.occluder_rev(),
@@ -2619,9 +2135,7 @@ impl Renderer {
         self.sort_glass(queue, eye);
         let shadow_base = ShadowKey {
             light_vp: u.light_vp,
-            csm: u.csm,
-            csm_far: u.csm_far,
-            clip: u.cut_key(),
+            clip: [u.clip_min, u.clip_max],
             cats: u.cats,
             style: u.style,
             generation: self.chunks.generation(),
@@ -2636,27 +2150,12 @@ impl Renderer {
             self.chunks.generation(),
             self.chunks.upload_epoch(),
             self.sel.generation(),
-            self.chunks.inst_edge_px.to_bits(),
         );
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
-        self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
-        // order-independent glass, except where the realistic HDR glass (its glint above white) applies:
-        // decided before anything is allocated for it
-        let hdr_glass = real && u.style[0] <= 3.5 && self.sets[set].real_glass.is_some();
-        let oit = fx.oit
-            && self.chunks.has_glass()
-            && !hdr_glass
-            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size);
-        if hdr_glass || !fx.oit {
-            self.oit_view = Default::default();
-        }
-        // a resting frame is drawn again when its glass changes over (the browser has linked the pipelines)
-        let oit_new = self.oit_view.on != oit;
-        self.oit_view.on = oit;
         let points_new = self.points.rev() != self.points_drawn;
         self.points_drawn = self.points.rev();
-        let same = self.rest_key.as_ref() == Some(&rest) && !points_new && !oit_new;
+        let same = self.rest_key.as_ref() == Some(&rest) && !points_new;
         self.rest_key = Some(rest);
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
         // every view keeps its own frame, so a resting pane is never drawn again; on the
@@ -2673,8 +2172,6 @@ impl Renderer {
             crate::perf::publish(stats);
             return;
         };
-        // what lights the frame, before the samples move the sun and the lens
-        let look_now = [u.style, u.clip_min, u.clip_max, u.cut_plane, u.cut_turn, u.light_dir, u.sun, u.tone, u.grade[0]];
         if sample > 0 {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
             u = u.with_jitter(jx, jy, size).lens_sample(sample);
@@ -2684,37 +2181,6 @@ impl Renderer {
             let lj = -crate::accum::sun_jitter(-l, u.post[3], sample);
             u.light_dir = [lj.x, lj.y, lj.z, u.light_dir[3]];
         }
-        // the buffers alternate from frame to frame (a moving frame has no sample parity): this frame
-        // writes the one the last frame did not
-        // chunks still arriving do not count: the mirrors would go out with every upload of a loading model
-        let gens = (self.chunks.generation(), self.sel.generation());
-        let (wk, live_ssr) = match self.frame.as_ref() {
-            Some(f) => (
-                1 - f.last_k as usize,
-                sample == 0
-                    && key.hdr
-                    && real
-                    && fx.reflections
-                    && fx.live_ssr
-                    && f.prev_ok
-                    && f.prev_gen == gens
-                    && f.prev_look == look_now,
-            ),
-            None => (0, false),
-        };
-        let mut bloom_levels = levels;
-        if sample == 0 {
-            if live_ssr {
-                if let Some(f) = self.frame.as_ref() {
-                    u.prev_vp = f.prev_vp;
-                }
-                u.post[0] = (u.post[0] as u32 | POST_LIVE) as f32;
-                u.live[0] = 1.0 + (self.redraws % 61) as f32;
-            }
-            // a moving frame glows from the first levels only: the wide ones cost most and show least
-            bloom_levels = levels.min(LIVE_BLOOM_LEVELS);
-            u.tone[2] = 1.0 / bloom_levels as f32;
-        }
         let shadow_now = ShadowKey { light_vp: u.light_vp, ..shadow_base };
         let shadow_due = self.shadow
             && self.shadow_key != Some(shadow_now)
@@ -2722,14 +2188,8 @@ impl Renderer {
         if shadow_due {
             self.shadow_key = Some(shadow_now);
             self.shadow_base = Some(shadow_base);
-        } else if let Some(k) = self.shadow_key.filter(|k| k.csm_far[3] > 1.5) {
-            // a map not redrawn this frame is read with the cameras it was drawn with
-            (u.csm, u.csm_far) = (k.csm, k.csm_far);
         }
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
-        if shadow_due && u.csm_far[3] > 1.5 {
-            self.ensure_cascade_groups(device, u.csm_far[3] as usize);
-        }
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
@@ -2749,47 +2209,22 @@ impl Renderer {
             return;
         };
         let pipes = &self.sets[set];
-        // the pre-pass and the main pass
-        let mut work = Work { passes: 2, ..Work::default() };
-        if let (true, Some((px, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
-            work.passes += 1;
-            let n = u.csm_far[3] as u32;
-            if n > 1 {
-                // one viewport of the atlas per cascade, each with its own light camera
-                let groups = &self.csm_groups[&self.view].1;
-                for (i, (buf, _)) in groups.iter().enumerate().take(n as usize) {
-                    let mut ui = u;
-                    ui.light_vp = u.csm[i];
-                    queue.write_buffer(buf, 0, bytemuck::bytes_of(&ui));
-                }
-                let mut pass = depth_pass(enc, shadow_view, None);
-                pass.set_pipeline(&self.shadow_pipeline);
-                for (i, (_, group)) in groups.iter().enumerate().take(n as usize) {
-                    if u.csm[i] == [[0.0; 4]; 4] {
-                        continue;
-                    }
-                    pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
-                    pass.set_bind_group(0, group, &[]);
-                    work.shadow += self.chunks.draw_opaque(&mut pass, true);
-                }
-            } else {
-                let mut pass = depth_pass(enc, shadow_view, None);
-                pass.set_pipeline(&self.shadow_pipeline);
-                pass.set_bind_group(0, &self.bind_group, &[]);
-                work.shadow += self.chunks.draw_opaque(&mut pass, true);
-            }
+        if let (true, Some((_, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
+            let mut pass = depth_pass(enc, shadow_view, None);
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            self.chunks.draw_opaque(&mut pass, true);
         }
         {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
-            work.prepass = self.chunks.draw_prepass(&mut pass);
+            self.chunks.draw_prepass(&mut pass);
             // ground in depth: occlusion at wall bases and a silhouette outline on it
             pass.set_pipeline(&self.prepass_ground);
             pass.draw(0..6, 0..1);
         }
         if ssao {
-            work.passes += 1;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ddc-ssao"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2827,8 +2262,7 @@ impl Renderer {
                 view: &f.msaa_depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(0.0),
-                    // the glass passes test against it
-                    store: if oit { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+                    store: wgpu::StoreOp::Discard,
                 }),
                 stencil_ops: None,
             }),
@@ -2836,61 +2270,37 @@ impl Renderer {
             occlusion_query_set: None,
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.set_bind_group(1, &f.main_bg[wk], &[]);
+        pass.set_bind_group(1, &f.main_bg[(sample % 2) as usize], &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
-        if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
-            pass.set_pipeline(ghost);
-            work.ghosts = self.chunks.draw_opaque(&mut pass, false)
-                + self.chunks.draw_impostors(&mut pass)
-                + self.chunks.draw_glass(&mut pass);
-        }
         pass.set_pipeline(faces);
         if real {
             pass.set_bind_group(2, &self.tex.bg, &[]);
         }
-        work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
+        self.chunks.draw_opaque(&mut pass, false);
+        self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
-        work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
+        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
         self.points.draw(&mut pass, key.samples, key.format());
         if q != Quality::Off {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }
-        if self.chunks.has_glass() && !oit {
+        if self.chunks.has_glass() {
             // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
-            work.glass = self.chunks.draw_glass(&mut pass);
+            self.chunks.draw_glass(&mut pass);
         }
-        self.cut.draw(&mut pass, key.samples, key.format());
         drop(pass);
-        if oit {
-            self.oit_frames += 1;
-            let groups = [&self.bind_group, &f.main_bg[wk]];
-            let glass = std::cell::Cell::new(0);
-            self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| {
-                glass.set(glass.get() + self.chunks.draw_glass(p));
-            });
-            work.passes += 2;
-            work.glass = glass.get();
-        }
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
-            self.accumulate(enc, h, p, wk, u.post[1] > 0.0, bloom_levels);
-        }
-        if let Some(f) = self.frame.as_mut() {
-            f.last_k = wk as u32;
-            f.prev_vp = vp.to_cols_array_2d();
-            f.prev_gen = gens;
-            f.prev_look = look_now;
-            f.prev_ok = f.hdr.is_some();
+            self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
         }
         if self.accum.converging(self.accum_max) {
             // the window draws again although nothing moved, until the frame has converged
             crate::perf::wake();
         }
-        self.work = work;
         let mut stats = self.chunks.frame_stats();
         stats.cpu_ms = started.elapsed().as_secs_f32() * 1000.0;
         crate::perf::publish(stats);
@@ -2899,7 +2309,8 @@ impl Renderer {
     /// The accumulation path after the main pass: the composite of this sample mixed into the
     /// mean so far (weight 1 / (sample + 1), in the shader; sample 0 replaces it), then the bloom
     /// chain of the mean.
-    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, k: usize, bloom: bool, levels: usize) {
+    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, sample: u32, bloom: bool) {
+        let k = (sample % 2) as usize;
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         {
             let mut pass = color_pass(enc, "ddc-accum", &h.accum[k], clear);
@@ -2911,7 +2322,7 @@ impl Renderer {
         if !bloom {
             return;
         }
-        for (level, view) in h.bloom.iter().take(levels.max(1)).enumerate() {
+        for (level, view) in h.bloom.iter().enumerate() {
             let mut pass = color_pass(enc, "ddc-bloom-down", view, clear);
             pass.set_bind_group(0, &self.bind_group, &[]);
             if level == 0 {
@@ -2923,7 +2334,7 @@ impl Renderer {
             }
             pass.draw(0..3, 0..1);
         }
-        for k in (0..h.up_bg.len().min(levels.saturating_sub(1))).rev() {
+        for k in (0..h.up_bg.len()).rev() {
             let mut pass = color_pass(enc, "ddc-bloom-up", &h.bloom[k], wgpu::LoadOp::Load);
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.set_pipeline(&p.up);
@@ -2949,11 +2360,11 @@ impl Renderer {
     }
 
     /// The frame output of `f`: the accumulation path's (bloom, tone curve, sky) or the composite.
-    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, _acc: crate::accum::Accum) {
+    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, acc: crate::accum::Accum) {
         match (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             (Some(h), Some(p)) => {
                 // the buffer the last sample wrote
-                let k = f.last_k;
+                let k = (acc.samples().max(1) - 1) % 2;
                 pass.set_pipeline(&p.present);
                 pass.set_bind_group(0, group0, &[]);
                 pass.set_bind_group(1, &h.present_bg[k as usize], &[]);
@@ -3079,32 +2490,4 @@ fn depth_pass<'a>(
         timestamp_writes: None,
         occlusion_query_set: None,
     })
-}
-
-#[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
-mod feat_tests {
-    use super::{Feat, Renderer, Scene};
-
-    /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
-    #[test]
-    fn a_card_links_no_model_programs_after_the_start() {
-        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
-        let rig = match pollster::block_on(rig) {
-            Ok(r) => r,
-            Err(e) => return crate::reveal_export::gpu_skipped(&e),
-        };
-        let builds = |kind| {
-            let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
-            let mut r = Renderer::new_on(&rig.device, rig.targets(), &Scene::new(Vec::new()), &info);
-            // shadows on without and with a cut, then the first cut without shadows
-            for (cut, sun) in [(false, 1), (false, 2), (true, 2), (true, 1), (true, 0), (false, 0)] {
-                assert!(r.ensure_feat(&rig.device, Feat { cut, sun }));
-            }
-            r.geo_builds.get()
-        };
-        assert_eq!(builds(wgpu::DeviceType::DiscreteGpu), 0);
-        assert_eq!(builds(wgpu::DeviceType::IntegratedGpu), 0);
-        // the counter does see the lean path of a software rasteriser
-        assert!(builds(wgpu::DeviceType::Cpu) > 0);
-    }
 }

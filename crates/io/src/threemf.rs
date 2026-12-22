@@ -79,8 +79,6 @@ pub struct Options {
     pub policy: Policy,
     /// Model title (metadata).
     pub title: String,
-    /// Credit of the open data in the model (metadata); empty: none is written.
-    pub credit: String,
 }
 
 /// Check of one part after welding equal positions.
@@ -269,9 +267,6 @@ pub fn model_xml(ms: &MeshSet, opt: &Options) -> Result<(String, Report), String
     let _ = writeln!(x, "<model unit=\"{}\" xml:lang=\"en-US\" xmlns=\"{CORE_NS}\">", opt.unit.name());
     if !opt.title.is_empty() {
         let _ = writeln!(x, "<metadata name=\"Title\">{}</metadata>", esc(&opt.title));
-    }
-    if !opt.credit.is_empty() {
-        let _ = writeln!(x, "<metadata name=\"Copyright\">{}</metadata>", esc(&opt.credit));
     }
     x.push_str("<resources>\n");
     if has_mat {

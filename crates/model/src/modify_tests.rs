@@ -434,7 +434,6 @@ fn other_kinds_follow_transform() {
             b: (4.0, -1.0),
             depth: 5.0,
             far_clip: false,
-            steps: vec![],
         })
         .unwrap();
     let h0 = db_hash(&f.m);

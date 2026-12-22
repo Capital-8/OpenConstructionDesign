@@ -49,8 +49,6 @@ pub(super) struct Known<'a> {
     pub comps: &'a HashMap<u32, usize>,
     /// fittings are derived from the runs: their ports carry nothing to read
     pub fittings: &'a HashSet<u32>,
-    /// port of a component made from a foreign type → connector of its family
-    pub ports: &'a HashMap<u32, String>,
 }
 
 enum Side {
@@ -70,7 +68,7 @@ fn run_end(m: &PMep, p: [f64; 3]) -> Option<u8> {
 }
 
 /// Number of `key` in the property sets `set` of product `id`.
-pub(super) fn pset_num(
+fn pset_num(
     f: &StepFile,
     props: &HashMap<u32, Vec<u32>>,
     id: u32,
@@ -196,8 +194,7 @@ pub(super) fn read(
             };
         }
         if let Some(&comp) = known.comps.get(&parent) {
-            let named = pset_text(f, props, port, "DDC_MepPort", "Connector");
-            let Some(connector) = named.or_else(|| known.ports.get(&port).cloned()) else {
+            let Some(connector) = pset_text(f, props, port, "DDC_MepPort", "Connector") else {
                 return Side::Bad("a component port has no connector name");
             };
             return Side::End(PEnd::Port {

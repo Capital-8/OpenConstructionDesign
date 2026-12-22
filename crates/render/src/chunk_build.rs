@@ -32,25 +32,17 @@ const CREASE_CACHE_MIN_TRIS: usize = 24;
 static CREASES: Mutex<Option<Creases>> = Mutex::new(None);
 
 pub(crate) fn crease_cached(m: &SceneMesh, out: &mut Vec<Vertex>) {
-    // a section fill has no edges of its own: its contour is in `Scene::cut_lines`
-    if crate::style::is_cap(m.tag) {
-        return;
-    }
     if m.triangles.len() < CREASE_CACHE_MIN_TRIS {
         crease_vertices(m, out);
         return;
     }
-    if crate::scene::is_foliage(m.tag) {
-        return;
-    }
-    // geometry only: the same shape under another element shares the entry, the element is set on the way out
-    let key = crate::feature_edges::shape_key(m);
+    let key = crate::chunks::mesh_fp(m);
     let hit = CREASES
         .lock()
         .ok()
         .and_then(|c| c.as_ref().and_then(|c| c.map.get(&key).cloned()));
     if let Some(v) = hit {
-        out.extend(v.iter().map(|x| Vertex { element: m.element, ..*x }));
+        out.extend_from_slice(&v);
         return;
     }
     let mut v = Vec::new();
@@ -167,7 +159,7 @@ pub(crate) fn build_proto(
     }
     set_cat(&mut v, cat);
     set_cat(&mut l, cat);
-    (pack_tris(&v, deq, false, last), pack_lines(&l, deq).with_short(&l))
+    (pack_tris(&v, deq, false, last), pack_lines(&l, deq))
 }
 
 pub(crate) struct ProtoJob {
@@ -228,40 +220,6 @@ struct Shared {
     wake: Condvar,
     done: Mutex<Vec<Done>>,
     stop: AtomicBool,
-    /// Duration of the last task run in place, microseconds.
-    last_us: std::sync::atomic::AtomicU64,
-}
-
-/// Build time of one frame where there are no threads: half of a 60 Hz frame stays for drawing.
-const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
-/// Longest build time of one frame, for a view whose frames are slow (a software rasteriser).
-const INLINE_MAX: web_time::Duration = web_time::Duration::from_millis(250);
-
-/// Pieces without threads in the first frame of a build, however long they take: one alone costs a
-/// whole slow frame to show.
-const INLINE_FIRST: usize = 2;
-
-/// A longer pause than this is no frame: a hidden tab or a view that was not drawn.
-const INLINE_AWAY: web_time::Duration = web_time::Duration::from_secs(3);
-
-/// Half of what the last frame took without its build, from `(time between pumps, build in it)`:
-/// where drawing takes half a second, building 8 ms a frame only asks for more such frames.
-pub(crate) fn inline_budget(last: Option<(web_time::Duration, web_time::Duration)>) -> web_time::Duration {
-    last.map(|(interval, built)| interval.saturating_sub(built))
-        .filter(|drawn| *drawn < INLINE_AWAY)
-        .map_or(INLINE_FRAME, |drawn| (drawn / 2).clamp(INLINE_FRAME, INLINE_MAX))
-}
-
-/// The drawing time a build goes by, from what it kept and the last pause. The browser queues frames
-/// ahead of the card, so a short pause says little: a long one counts on, losing an eighth a pump.
-pub(crate) fn drawn_time(
-    kept: web_time::Duration,
-    interval: web_time::Duration,
-    built: web_time::Duration,
-) -> web_time::Duration {
-    let drawn = interval.saturating_sub(built);
-    let kept = kept - kept / 8;
-    if drawn < INLINE_AWAY { drawn.max(kept) } else { kept }
 }
 
 /// Worker threads; stopped on `Drop`. Without threads (failed to start) tasks
@@ -321,35 +279,14 @@ impl Workers {
         }
     }
 
-    /// The browser's kind: no threads, a task runs inside `push`.
-    #[cfg(test)]
-    pub(crate) fn inline() -> Self {
-        Self { shared: Arc::default(), alive: 0, threads: vec![] }
-    }
-
-    /// Tasks in flight at once with threads.
+    /// Tasks in flight at once: the queue is short, the next frame decides the order.
     pub fn max_jobs(&self) -> usize {
         self.alive * 2 + 2
     }
 
-    /// Whether one more task may go out. With threads the queue is short (the next frame decides
-    /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
-    /// one a frame (`INLINE_FIRST` in the `first` of a build), more while another as long as the
-    /// last one still fits `budget`, and no more while built data waits for its upload.
-    pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool, first: bool) -> bool {
-        if self.alive > 0 {
-            jobs < self.max_jobs()
-        } else {
-            let last = web_time::Duration::from_micros(self.shared.last_us.load(Ordering::Relaxed));
-            jobs < if first { INLINE_FIRST } else { 1 } || (!waiting_upload && since.elapsed() + last < budget)
-        }
-    }
-
     pub fn push(&self, job: Job) {
         if self.alive == 0 {
-            let t = web_time::Instant::now();
             let d = run(job);
-            self.shared.last_us.store(t.elapsed().as_micros() as u64, Ordering::Relaxed);
             if let Ok(mut out) = self.shared.done.lock() {
                 out.push(d);
             }
@@ -398,36 +335,6 @@ mod tests {
             positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
             triangles: vec![[0, 1, 2]],
         })
-    }
-
-    /// The triangles of a section fill draw no lines: the contour comes from the scene.
-    #[test]
-    fn a_section_fill_has_no_triangle_edges() {
-        let cap = SceneMesh {
-            element: 3,
-            tag: crate::style::cap_tag([9, 9, 9]),
-            positions: vec![[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]],
-            triangles: vec![[0, 1, 2]],
-        };
-        let mut v = vec![];
-        crease_cached(&cap, &mut v);
-        assert!(v.is_empty());
-    }
-
-    /// A second element of a cached shape gets the shape's edges as its own, not as the first one's.
-    #[test]
-    fn a_shared_shape_keeps_each_elements_edges() {
-        let a = relief(8, 9_001);
-        let b = SceneMesh { element: a.element + 1, tag: a.tag, positions: a.positions.clone(), triangles: a.triangles.clone() };
-        assert!(a.triangles.len() >= CREASE_CACHE_MIN_TRIS);
-        let (mut va, mut vb) = (vec![], vec![]);
-        crease_cached(&a, &mut va);
-        let stored = || CREASES.lock().unwrap().as_ref().and_then(|c| c.map.get(&crate::feature_edges::shape_key(&b)).cloned());
-        assert!(stored().is_some(), "the second element finds the first one's list");
-        crease_cached(&b, &mut vb);
-        assert!(!va.is_empty() && va.len() == vb.len());
-        assert!(va.iter().all(|v| v.element == a.element) && vb.iter().all(|v| v.element == b.element));
-        assert!(va.iter().zip(&vb).all(|(x, y)| x.pos == y.pos));
     }
 
     /// Terrain of n×n quads: many creases, the fingerprint depends on `seed`.
@@ -550,43 +457,6 @@ mod tests {
         drop(w);
         // every thread held a clone: only this one is left once they are joined
         assert_eq!(Arc::strong_count(&shared), 1);
-    }
-
-    #[test]
-    fn a_slow_view_builds_more_pieces_a_frame() {
-        let ms = web_time::Duration::from_millis;
-        let none = ms(0);
-        assert_eq!(inline_budget(None), INLINE_FRAME);
-        assert_eq!(inline_budget(Some((ms(16), none))), INLINE_FRAME);
-        assert_eq!(inline_budget(Some((ms(200), none))), ms(100));
-        assert_eq!(inline_budget(Some((ms(700), ms(250)))), ms(225), "the last build is not drawing time");
-        assert_eq!(inline_budget(Some((ms(2000), none))), INLINE_MAX);
-        assert_eq!(inline_budget(Some((ms(60_000), none))), INLINE_FRAME, "back from a hidden tab");
-        let (w, since) = (Workers::inline(), web_time::Instant::now() - ms(20));
-        assert!(w.has_room(0, since, INLINE_FRAME, false, false), "one piece a frame, always");
-        assert!(!w.has_room(1, since, INLINE_FRAME, false, false));
-        assert!(w.has_room(1, since, INLINE_FRAME, false, true), "a build starts with two");
-        assert!(!w.has_room(2, since, INLINE_FRAME, false, true));
-        assert!(w.has_room(1, since, INLINE_MAX, false, false), "a slow view goes on");
-        w.shared.last_us.store(300_000, Ordering::Relaxed);
-        assert!(!w.has_room(1, since, INLINE_MAX, false, false), "the next piece would not fit");
-        w.shared.last_us.store(0, Ordering::Relaxed);
-        assert!(!w.has_room(1, since, INLINE_MAX, true, false), "built data waits for its upload");
-    }
-
-    #[test]
-    fn a_long_pause_counts_for_the_following_pumps() {
-        let ms = web_time::Duration::from_millis;
-        let budget = |d| inline_budget(Some((d, ms(0))));
-        assert_eq!(drawn_time(ms(0), ms(700), ms(250)), ms(450), "the last build is not drawing time");
-        let mut kept = drawn_time(ms(0), ms(520), ms(0));
-        kept = drawn_time(kept, ms(21), ms(0));
-        assert!(budget(kept) >= ms(200), "frames queued ahead of the card: {kept:?}");
-        assert_eq!(drawn_time(ms(0), ms(60_000), ms(0)), ms(0), "back from a hidden tab");
-        for _ in 0..40 {
-            kept = drawn_time(kept, ms(16), ms(0));
-        }
-        assert_eq!((kept, budget(kept)), (ms(16), INLINE_FRAME), "one hitch passes");
     }
 
     #[test]

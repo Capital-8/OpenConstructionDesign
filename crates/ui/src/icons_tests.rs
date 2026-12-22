@@ -127,11 +127,9 @@ fn ribbon_commands_have_icons() {
         if !shown {
             continue;
         }
-        // a glyph only the toolbar styles draw is the command's older glyph in the other sets
-        let all = Direction::ALL.iter().all(|d| {
-            let name = if d.is_r() { c.icon.as_str() } else { super::older(&c.icon) };
-            MASTERS.iter().all(|m| svg(*d, *m, name).is_some())
-        });
+        let all = Direction::ALL
+            .iter()
+            .all(|d| MASTERS.iter().all(|m| svg(*d, *m, &c.icon).is_some()));
         if c.icon.is_empty() || !all {
             bad.push(format!("{} '{}'", c.id, c.icon));
         }
@@ -169,8 +167,6 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("view.section_box_fit", "view.section_box"),
     ("ctx.mep.fitting", "mep.fitting"),
     ("view.section_plane", "view.section"),
-    ("view.section_flip", "view.section"),
-    ("view.section_face", "view.section"),
     // the same runs drawn in the 3D view
     ("e3d.duct", "mep.duct"),
     ("e3d.pipe", "mep.pipe"),

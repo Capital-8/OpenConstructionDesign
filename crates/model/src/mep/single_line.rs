@@ -144,7 +144,6 @@ mod tests {
             cos_phi: 0.9,
             load_type: "office".into(),
             conductor: crate::Conductor::Cu,
-            routed: vec![],
             x0_estimated: false,
             rcd: String::new(),
             cable_type: String::new(),

@@ -138,8 +138,7 @@ impl Model {
         } else {
             "comp_family_add"
         };
-        let comps = existing.map_or(Ok(vec![]), |id| self.family_comps(id))?;
-        self.keep_joined(kind, &comps, |m| m.op(kind, |db| {
+        self.op(kind, |db| {
             let types = |id| count(db, "SELECT count(*) FROM comp_type WHERE family=?1", id);
             let Some(id) = existing else {
                 let id = family_into(db, def)?;
@@ -170,7 +169,7 @@ impl Model {
                 nested,
             };
             Ok((load, id, inv))
-        }))
+        })
     }
 
     /// Read-only preview of `load_family_def(def, true)`: the project types of the same name

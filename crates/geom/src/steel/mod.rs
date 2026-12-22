@@ -15,7 +15,7 @@ pub mod forces;
 pub mod gridshell;
 mod gusset;
 pub mod joinery;
-pub(crate) mod kit;
+mod kit;
 mod moment;
 pub mod part;
 pub mod schedule;

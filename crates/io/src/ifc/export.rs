@@ -18,7 +18,6 @@ use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
 mod classify_auto;
-mod covers;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -97,8 +96,6 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
-    /// Outline of every enclosed room written: outer ring, then holes.
-    room_rings: BTreeMap<i64, Vec<Vec<(f64, f64)>>>,
     /// Component -> the opening it fills: one product, held in `prod` under `opening_fill`.
     fill_of: BTreeMap<i64, i64>,
     /// (table, row) of an isolated footing, strip footing or raft -> all its parts (`prod` keeps one), for the type object.
@@ -107,12 +104,6 @@ struct Ctx {
     mat_spec: BTreeMap<String, ddc_model::MaterialSpec>,
     mat_look: BTreeMap<String, ddc_model::material_look::Resolved>,
     mat_ent: BTreeMap<String, u32>,
-    /// IfcSurfaceStyle of a family body by material name and colour.
-    part_styles: BTreeMap<(String, u32), u32>,
-    /// Material definition of every family body: IfcRepresentationMap -> IfcMaterial or a set.
-    comp_finish: HashMap<u32, u32>,
-    /// Sets of part materials by the names in them.
-    mat_sets: BTreeMap<Vec<(String, String)>, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
     /// Quantity set entity -> its name, and (product, set name) of every set written, so the
@@ -356,9 +347,7 @@ pub fn export_ifc(model: &Model) -> Result<String, String> {
 
 /// As `export_ifc`; also the GlobalId conflicts that were resolved by generating a new id.
 pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), String> {
-    let (step, mut g) = run(model, Step::default())?;
-    let lang = crate::words::model_lang(model, "en");
-    g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
+    let (step, g) = run(model, Step::default())?;
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
     crate::ifc::check_step(&text)?;
@@ -454,13 +443,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
         prod: BTreeMap::new(),
-        room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
         mat_look: matdef::looks(model)?,
-        part_styles: BTreeMap::new(),
-        comp_finish: HashMap::new(),
-        mat_sets: BTreeMap::new(),
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
         qto_name: HashMap::new(),
@@ -506,9 +491,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let area_u = unit(&mut c, ".AREAUNIT.", ".SQUARE_METRE.");
     let vol_u = unit(&mut c, ".VOLUMEUNIT.", ".CUBIC_METRE.");
     let ang_u = unit(&mut c, ".PLANEANGLEUNIT.", ".RADIAN.");
-    let mass_u = c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")]);
     let units =
-        c.s.add("IFCUNITASSIGNMENT", &[list(&[len_u, area_u, vol_u, ang_u, mass_u])]);
+        c.s.add("IFCUNITASSIGNMENT", &[list(&[len_u, area_u, vol_u, ang_u])]);
     let q_units = [len_u, area_u, vol_u];
     topo::map_conversion(&mut c, model, ctx, len_u);
     let info = projinfo::load(model)?;
@@ -1479,7 +1463,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     }
     lap.to("ifc.post.zones");
     ramps::zones(&mut c, model, &room_spaces)?;
-    covers::ceilings(&mut c, model, &room_spaces)?;
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
@@ -1609,7 +1592,6 @@ fn components(
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
     let num = |v: f64| format!("{v:?}");
-    let mut finishes: BTreeMap<u32, Vec<(i64, u32)>> = BTreeMap::new();
     // components are exported at the detail the 3D view shows
     let lod = model.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
     for w in rows {
@@ -1632,9 +1614,47 @@ fn components(
             Some(&m) => m,
             None => {
                 let exact = if plant { None } else { fam.exact_bodies(&res, lod) };
-                let m = family_exact::map(c, g, exact, &built);
+                if let Some(rep) = exact.and_then(|(ex, rest)| family_exact::body(c, g, &ex, &built.mesh, &rest)) {
+                    let o = c.point3(0.0, 0.0, 0.0);
+                    let ax = c.axis3(o, None);
+                    let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
+                    maps.insert(key, m);
+                    m
+                } else {
+                let mesh = &built.mesh;
+                let coords = mesh
+                    .positions
+                    .iter()
+                    .map(|p| reals(&[p.x, p.y, p.z]))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let pts =
+                    c.s.add("IFCCARTESIANPOINTLIST3D", &[format!("({coords})"), s(NONE)]);
+                let idx = mesh
+                    .triangles
+                    .iter()
+                    .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let fs = c.s.add(
+                    "IFCTRIANGULATEDFACESET",
+                    &[r(pts), s(NONE), s(".T."), format!("({idx})"), s(NONE)],
+                );
+                let rep = c.s.add(
+                    "IFCSHAPEREPRESENTATION",
+                    &[
+                        r(g.body_ctx),
+                        text("Body"),
+                        text("Tessellation"),
+                        list(&[fs]),
+                    ],
+                );
+                let o = c.point3(0.0, 0.0, 0.0);
+                let ax = c.axis3(o, None);
+                let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
                 maps.insert(key, m);
                 m
+                }
             }
         };
         let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
@@ -1785,9 +1805,6 @@ fn components(
             let pset = c.rooted("IFCPROPERTYSET", "comp-plant-pset", w.id, "DDC_Vegetation", &[list(&ps)]);
             c.rel("IFCRELDEFINESBYPROPERTIES", "comp-plant-rel", w.id, &[list(&[ent]), r(pset)]);
         }
-        if let Some(&def) = c.comp_finish.get(&map) {
-            finishes.entry(def).or_default().push((w.id, ent));
-        }
         let t = types.entry(w.ctype).or_default();
         t.members.push(ent);
         // the type shows its own values: the map of an instance without overrides
@@ -1796,10 +1813,6 @@ fn components(
         }
         ents.insert(w.id, ent);
         out.push(ent);
-    }
-    for (def, of) in finishes {
-        let objs: Vec<u32> = of.iter().map(|x| x.1).collect();
-        c.rel("IFCRELASSOCIATESMATERIAL", "comp-mat", of[0].0, &[list(&objs), r(def)]);
     }
     Ok(())
 }
@@ -2846,7 +2859,6 @@ fn spaces(
                 ("GrossVolume", 2, q.volume),
                 ("NetVolume", 2, q.volume),
             ]);
-            c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
         // second-level boundaries: bounding walls (physical) and separators (virtual)
@@ -3726,114 +3738,6 @@ mod tests {
             }
         }
         assert_eq!((gables, eaves), (2, 2));
-    }
-
-    /// A gable house with a window in every wall: the drawn bodies, the wall quantities and the
-    /// solids of the exported file hold the same volume.
-    #[test]
-    fn drawn_walls_quantities_and_file_agree_under_a_gable_roof() {
-        use ddc_geom::layered::{join, layer_footprints, Layer, Opening, Strip};
-        use ddc_model::{RoofKind, RoofSpec};
-        const LAYERS: [f64; 3] = [0.02, 0.24, 0.12];
-        let tol = ddc_geom::Tol::default();
-        let total: f64 = LAYERS.iter().sum();
-        let win = Opening { along: 3.0, width: 1.2, sill: 0.8, height: 1.4 };
-        let gap = win.width * win.height * total;
-        for height in [3.0, 9.0] {
-            let mut m = Model::open(":memory:").unwrap();
-            let lv = m.add_level("L1", 0.0).unwrap();
-            let layer = |t: f64| LayerSpec { material: "Brick".into(), thickness: t };
-            let wt = m.add_wall_type("ext", &LAYERS.map(layer)).unwrap();
-            let st = m.add_slab_type("Roof", &[layer(0.2)]).unwrap();
-            let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-            let walls: Vec<i64> = (0..4)
-                .map(|i| {
-                    let spec = WallSpec { a: p[i], b: p[(i + 1) % 4], level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None };
-                    m.add_wall(&spec).unwrap()
-                })
-                .collect();
-            for &w in &walls {
-                let o = ddc_model::OpeningSpec { along: win.along, width: win.width, sill: win.sill, height: win.height, kind: "window".into() };
-                m.add_opening(w, &o).unwrap();
-            }
-            let kind = RoofKind::Footprint { ring: p.to_vec(), slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
-            m.add_roof(&RoofSpec { level: lv, slab_type: st, offset: 3.0, overhang: 0.6, fascia: 0.0, kind }).unwrap();
-
-            let qty: Vec<f64> = walls
-                .iter()
-                .map(|w| m.sql().query_row("SELECT sum(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap())
-                .collect();
-
-            let tops: Vec<Vec<(f64, f64)>> = walls.iter().map(|&w| m.wall_top_profile(w).unwrap().expect("under the roof")).collect();
-            let strips: Vec<Strip> = (0..4)
-                .map(|i| {
-                    let (a, b) = (p[i], p[(i + 1) % 4]);
-                    let rise = tops[i].iter().fold(height, |h, q| h.max(q.1));
-                    let layers = LAYERS.iter().map(|&t| Layer::new(t)).collect();
-                    Strip { a: v2(a.0, a.1), b: v2(b.0, b.1), layers, offset0: -total / 2.0, base: 0.0, height: rise }
-                })
-                .collect();
-            let joined = join(&strips, tol).unwrap();
-            let fps: Vec<_> = strips.iter().enumerate().map(|(i, s)| layer_footprints(s, &joined.pieces[i], i, tol).unwrap()).collect();
-            let wins: [Vec<Opening>; 4] = std::array::from_fn(|_| vec![win]);
-            let cut = ddc_geom::cut::cut_walls(&strips, &fps, &wins, &[], &[], tol);
-            for i in 0..4 {
-                let s = &strips[i];
-                let drawn: f64 = cut.walls[i]
-                    .iter()
-                    .flatten()
-                    .map(|b| {
-                        let mut mesh = b.as_ref().unwrap().mesh.clone();
-                        ddc_geom::top::apply(&mut mesh, s.a, s.dir(), s.base, s.height, &tops[i]);
-                        mesh.volume()
-                    })
-                    .sum();
-                assert!((drawn - qty[i]).abs() < 1e-6, "height {height}, wall {i}: {drawn} m3 drawn, {} m3 in the quantities", qty[i]);
-            }
-
-            let t = export_ifc(&m).unwrap();
-            let e = step_entities(&t);
-            let num = |a: &str| a.trim().parse::<f64>().unwrap_or(f64::NAN);
-            let pts = |id: u32| -> Vec<(f64, f64)> {
-                refs(&e[&id].1[0])
-                    .iter()
-                    .map(|q| {
-                        let c: Vec<f64> = e[q].1[0].trim_matches(|ch| ch == '(' || ch == ')').split(',').map(num).collect();
-                        (c[0], c[1])
-                    })
-                    .collect()
-            };
-            // outline of an extruded solid
-            let outline = |id: u32| pts(refs(&e[&refs(&e[&id].1[0])[0]].1[2])[0]);
-            let mut file: Vec<f64> = e
-                .values()
-                .filter(|v| v.0 == "IFCWALL")
-                .map(|w| {
-                    refs(&w.1[6])
-                        .iter()
-                        .flat_map(|id| refs(&e[id].1[2]))
-                        .filter(|id| e[id].0 == "IFCSHAPEREPRESENTATION" && e[id].1[1].contains("Body"))
-                        .flat_map(|id| refs(&e[&id].1[3]))
-                        .map(|id| {
-                            let b = &e[&id];
-                            assert!(b.0 == "IFCBOOLEANRESULT" && b.1[0].contains(".INTERSECTION."), "{}", b.0);
-                            // the plan outline, as high as the wall's elevation allows at each point
-                            let plan: Vec<_> = outline(refs(&b.1[1])[0]).iter().map(|q| v2(q.0, q.1)).collect();
-                            let side = outline(refs(&b.1[2])[0]);
-                            let top: Vec<_> = side[2..side.len() - 1].iter().rev().copied().collect();
-                            ddc_geom::top::integral(&plan[..plan.len() - 1], v2(0.0, 0.0), v2(1.0, 0.0), &top).abs()
-                        })
-                        .sum()
-                })
-                .collect();
-            let mut gross: Vec<f64> = qty.iter().map(|q| q + gap).collect();
-            file.sort_by(f64::total_cmp);
-            gross.sort_by(f64::total_cmp);
-            assert_eq!(file.len(), 4);
-            for (f, g) in file.iter().zip(&gross) {
-                assert!((f - g).abs() < 1e-3, "height {height}: {file:?} m3 in the file, {gross:?} m3 in the model");
-            }
-        }
     }
 
     #[test]

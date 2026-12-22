@@ -58,7 +58,6 @@ pub struct DwgBuild {
     refs: SheetRefs,
     done: Vec<(SheetDef, SheetDrawing)>,
     notes: Vec<String>,
-    units: LengthUnits,
 }
 
 impl DwgBuild {
@@ -68,13 +67,7 @@ impl DwgBuild {
             return Err(NO_SHEET.into());
         }
         let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
-        Ok(DwgBuild { sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric })
-    }
-
-    /// Dimension captions and level marks in these units (default metric).
-    pub fn in_units(mut self, units: LengthUnits) -> DwgBuild {
-        self.units = units;
-        self
+        Ok(DwgBuild { sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect() })
     }
 
     pub fn total(&self) -> usize {
@@ -99,7 +92,7 @@ impl DwgBuild {
         };
         let none = |_: &str| -> Option<Table> { None };
         let ctx = Ctx {
-            units: self.units,
+            units: LengthUnits::Metric,
             schedules: &none,
             index: Some((i + 1, self.sheets.len())),
             paper: None,
@@ -127,12 +120,7 @@ impl DwgBuild {
 
 /// The sheets of `m` named by `sheets` as one DWG, start to end.
 pub fn model_to_dwg(m: &Model, sheets: Vec<(i64, SheetDef)>) -> Result<DwgFile, String> {
-    model_to_dwg_in(m, sheets, LengthUnits::Metric)
-}
-
-/// [`model_to_dwg`] with the captions in `units`.
-pub fn model_to_dwg_in(m: &Model, sheets: Vec<(i64, SheetDef)>, units: LengthUnits) -> Result<DwgFile, String> {
-    let mut b = DwgBuild::new(m, sheets)?.in_units(units);
+    let mut b = DwgBuild::new(m, sheets)?;
     while !b.step(m)? {}
     b.finish()
 }

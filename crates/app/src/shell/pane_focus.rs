@@ -103,11 +103,7 @@ fn current(ctx: &egui::Context) -> Option<Pane> {
     if let Some(p) = ORDER
         .iter()
         .copied()
-        .find(|p| {
-            // looked up first: `focus_id` takes the context's lock itself
-            let id = p.focus_id(ctx);
-            ctx.memory(|m| m.has_focus(id))
-        })
+        .find(|p| ctx.memory(|m| m.has_focus(p.focus_id(ctx))))
     {
         return Some(p);
     }

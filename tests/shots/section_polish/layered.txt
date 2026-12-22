@@ -1,9 +1,0 @@
-size 1366x900
-sample-demo house
-run view.3d
-wait 2
-frames 20
-run view.section_plane
-wait 2
-frames 20
-shot cut_plane.png

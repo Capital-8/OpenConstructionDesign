@@ -35,19 +35,6 @@ pub fn frame(
     match *rs {}
 }
 
-/// A saved picture draws every edge line; the live view on a software adapter may not.
-#[cfg(feature = "gui")]
-pub fn all_edges(rs: &RenderState, all: bool) {
-    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
-        r.set_all_edges(all);
-    }
-}
-
-#[cfg(not(feature = "gui"))]
-pub fn all_edges(rs: &RenderState, _: bool) {
-    match *rs {}
-}
-
 #[cfg(feature = "gui")]
 /// Headless render state shaped like the window's (same formats, MSAA and depth).
 pub fn render_state(pick: Pick) -> Result<RenderState, String> {
@@ -69,17 +56,6 @@ pub fn render_state_with(pick: Pick, flags: wgpu::InstanceFlags) -> Result<Rende
         target_format: FORMAT,
         renderer: Arc::new(egui::mutex::RwLock::new(renderer)),
     })
-}
-
-/// Longest side of an image the device can hold, pixels.
-#[cfg(feature = "gui")]
-pub fn max_side(rs: &RenderState) -> u32 {
-    rs.device.limits().max_texture_dimension_2d
-}
-
-#[cfg(not(feature = "gui"))]
-pub fn max_side(rs: &RenderState) -> u32 {
-    match *rs {}
 }
 
 #[cfg(feature = "gui")]

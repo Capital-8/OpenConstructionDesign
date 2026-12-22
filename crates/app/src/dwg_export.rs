@@ -138,15 +138,6 @@ impl Run {
         })
     }
 
-    /// Captions and level marks in these units (default metric).
-    pub fn in_units(mut self, units: ddc_io::sheets::LengthUnits) -> Run {
-        self.stage = match self.stage {
-            Stage::Compose(b) => Stage::Compose(b.in_units(units)),
-            other => other,
-        };
-        self
-    }
-
     pub fn end(&self) -> Option<&End> {
         self.end.as_ref()
     }
@@ -352,7 +343,7 @@ fn command(a: &mut EditorApp) {
         }
     };
     match Run::start(&a.ed.model, sheets, path) {
-        Ok(run) => a.data.dwg = Some(run.in_units(crate::sheet_view::lu(a.ed.tool.units))),
+        Ok(run) => a.data.dwg = Some(run),
         Err(e) => {
             let m = a.sh.cat.tf("dwg.failed", &[("error", &e)]);
             a.sh.toasts.push(Level::Error, m, None);

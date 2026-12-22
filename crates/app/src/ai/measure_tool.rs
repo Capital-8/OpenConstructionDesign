@@ -320,10 +320,6 @@ fn row_json(i: &ddc_model::MeasureInfo) -> J {
     if !i.spec.label.is_empty() {
         o["label"] = json!(i.spec.label);
     }
-    if !i.spec.follows() {
-        // the number stays when elements move or are deleted
-        o["follows"] = json!(false);
-    }
     o
 }
 
@@ -417,7 +413,6 @@ mod tests {
             assert_eq!((r["unit"].as_str(), r["state"].as_str()), (Some("m"), Some("live")));
         }
         assert_eq!(list_rows(&m).unwrap().len(), 1);
-        assert_eq!(list_rows(&m).unwrap()[0]["follows"], json!(false));
         // two coincident points are 0 m apart: a number
         let zero = eval_json(&m, &json!({"kind": "distance", "anchors": [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]}))
             .unwrap();

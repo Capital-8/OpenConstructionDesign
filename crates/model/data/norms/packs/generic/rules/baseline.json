@@ -386,11 +386,11 @@
     "kind": "occupancy",
     "uses": {
      "office": [
-      "office"
+      "office",
+      "staff"
      ],
      "assembly": [
-      "meeting",
-      "staff"
+      "meeting"
      ],
      "classroom": [
       "classroom"

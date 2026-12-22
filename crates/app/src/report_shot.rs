@@ -340,16 +340,6 @@ impl Look {
     }
 }
 
-/// The largest supersampling up to `asked` whose painted window stays within the `side` pixels an
-/// image of the graphics device may have.
-fn fitting_supersample(size: (u32, u32), asked: u32, side: u32) -> Result<u32, String> {
-    let fits = |s: u32| size.0.saturating_mul(s).saturating_add(PAD.0) <= side && size.1.saturating_mul(s).saturating_add(PAD.1) <= side;
-    (1..=asked.max(1)).rev().find(|s| fits(*s)).ok_or_else(|| {
-        let (w, h) = (side.saturating_sub(PAD.0), side.saturating_sub(PAD.1));
-        format!("--size {}x{} is over what this graphics device can paint, at most {w}x{h}", size.0, size.1)
-    })
-}
-
 /// `src` of `dim`, each `s` by `s` block averaged into one pixel.
 fn downscale(src: &[u8], dim: (u32, u32), s: u32) -> Vec<u8> {
     if s <= 1 {
@@ -564,10 +554,7 @@ pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), s
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
-    // a saved picture draws every edge line, the live view may not
-    crate::shot::all_edges(rs, true);
     let r = capture_clean(rs, app, want, step);
-    crate::shot::all_edges(rs, false);
     app.chrome.fold.clean = clean;
     r
 }
@@ -663,10 +650,7 @@ fn paint_one(
     info: &mut serde_json::Map<String, Value>,
 ) -> Result<Timed, String> {
     let size = fa.size;
-    let ss = fitting_supersample(size, fa.look.supersample, shot::max_side(rs))?;
-    if ss < fa.look.supersample {
-        info.insert("supersample".into(), json!(ss));
-    }
+    let ss = fa.look.supersample.max(1);
     let big = (size.0 * ss, size.1 * ss);
     let grab = |t: Result<Timed, String>| {
         t.map(|mut t| {
@@ -828,15 +812,6 @@ mod tests {
     use crate::ai::project_plan::ProjectOp;
 
     #[test]
-    fn supersampling_gives_way_to_the_size_the_device_can_paint() {
-        assert_eq!(fitting_supersample((1600, 1000), 2, 8192), Ok(2));
-        assert_eq!(fitting_supersample((3700, 2200), 2, 8192), Ok(1), "3700 px at 2x is past 8192");
-        assert_eq!(fitting_supersample((2000, 1000), 4, 8192), Ok(3));
-        let e = fitting_supersample((9000, 1000), 2, 8192).unwrap_err();
-        assert!(e.contains("9000x1000") && e.contains("7292x7592"), "{e}");
-    }
-
-    #[test]
     fn views_and_paths() {
         let out = Path::new("d/o.png");
         assert_eq!(shots("all"), &[Shot::Plan, Shot::View3d, Shot::Section]);
@@ -974,7 +949,7 @@ mod tests {
 
     #[test]
     fn a_saved_view_with_hidden_categories_and_a_turntable_render_to_numbered_images() {
-        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
         let dir = std::env::temp_dir().join(format!("ddc_cli206_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let shoot = |extra: &[&str], name: &str| -> Vec<Vec<u8>> {
@@ -1110,7 +1085,7 @@ mod tests {
         assert!(plan_level(&ed, Some("9")).is_err());
         // the process's shared device: a second device opened and dropped beside other GPU tests
         // killed the Windows test process without a message
-        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
         let dir = std::env::temp_dir().join("ddc_report_shot");
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("model.png");

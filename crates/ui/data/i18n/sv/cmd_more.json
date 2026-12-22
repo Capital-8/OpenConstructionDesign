@@ -38,7 +38,5 @@
  "cmd.arch.roof_join.short": "Foga samman tak",
  "cmd.arch.roof_unjoin.short": "Lös upp sammanfogning",
  "cmd.arch.roof_taper.short": "Isolering",
- "cmd.arch.roof_extrusion.short": "Genom extrudering",
- "cmd.view.section_flip.short": "Vänd",
- "cmd.view.section_face.short": "På yta"
+ "cmd.arch.roof_extrusion.short": "Genom extrudering"
 }

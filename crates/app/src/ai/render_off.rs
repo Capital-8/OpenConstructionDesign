@@ -269,9 +269,7 @@ fn capture(
     let _one = one_picture();
     // an error left by an earlier picture is not this one's
     let _ = take_device_error();
-    crate::shot::all_edges(rs, true);
     let r = capture_now(rs, app, want, &mut step);
-    crate::shot::all_edges(rs, false);
     match take_device_error() {
         Some(e) => Err(format!("offscreen rendering failed: {e}")),
         None => r,
@@ -765,9 +763,9 @@ mod tests {
         ed
     }
 
-    /// Needs a graphics adapter; without one the case is skipped, or fails where CI has one.
+    /// Needs a graphics adapter; without one the case is skipped, like the other headless shots.
     fn have_gpu() -> bool {
-        ddc_render::test_env::gpu_or_skip(gpu()).is_some()
+        gpu().is_ok()
     }
 
     // Seen live: every assistant session ran on a new thread with its own device, never freed,
@@ -832,6 +830,7 @@ mod tests {
     #[test]
     fn several_pictures_share_one_copy_and_look_like_single_ones() {
         if !have_gpu() {
+            eprintln!("no graphics adapter: skipped");
             return;
         }
         let ed = scene();

@@ -42,7 +42,6 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             serial: crate::trial::next_serial(),
-            finite_bg: Default::default(),
         })
     }
 }

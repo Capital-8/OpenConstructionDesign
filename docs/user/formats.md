@@ -5,8 +5,7 @@
 | `.ddc` project | yes | yes |
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
 | `.rvt`, `.rfa` | through an optional bridge module, distributed separately (see below) | no |
-| `.dwg` (R13 and newer) | yes (own decoder, partial coverage) | sheets |
-| `.dxf` (text and binary) | yes (own decoder, partial coverage) | no |
+| `.dwg` (R13 and newer), `.dxf` (text and binary) | yes (own decoder, partial coverage) | no |
 | XLSX | yes | yes (round trip of parameters), estimate workbook, COBie |
 | CSV | no | element table |
 | BCF 2.1 and 3.0 | yes | yes |
@@ -14,8 +13,6 @@
 | 3MF | no | yes |
 | PDF | underlay | sheets |
 | SVG | no | sheets |
-| IDS | yes | yes |
-| gbXML, EnergyPlus IDF | no | energy model |
 
 ## `.rvt` files
 
@@ -47,16 +44,6 @@ A `.ddc` file is an SQLite database. `meta.schema_version` is the format that wr
 Import an IFC file, edit it, export again. Identifiers and property sets are kept for elements
 you did not touch. Re-import the exported file and compare it with the model before sending it
 on.
-
-Weights and masses of files written in grams or tonnes are read in kilograms and written back in
-the file's unit. A file imported by an earlier release has to be imported again; until then its
-weights are not written back. A new export declares the kilogram and links ceilings to their rooms.
-
-## 3D scene for rendering
-
-File export can save what the 3D view shows as `.glb` with materials, the camera and the sun, also
-with repeated parts as GPU instances. Linked models and clash colours are not in the file, and the
-section box is not applied.
 
 ## Known gaps
 

@@ -1,8 +1,4 @@
 name: release
-# Two ways to a release. Prebuild (by hand, with `sha` and a tag the owner ordered) builds the files of
-# that commit beside its full ci run into a DRAFT release, which only collaborators see and which makes
-# no tag; the tag push then publishes exactly those files (tools/release_ready.py). A tag push without
-# a draft builds and publishes as before.
 on:
   push:
     # browser releases (v*-web.N) are built by web-erp-release.yml, not here
@@ -13,11 +9,10 @@ on:
       tag: {type: string, required: true}
       new_release: {type: boolean, default: true}
       macos: {type: boolean, default: true}
-  # Rebuild assets of an existing release, e.g. targets: '["ubuntu-22.04"]'; with `sha`, a prebuild.
+  # Rebuild assets of an existing release, e.g. targets: '["ubuntu-22.04"]'.
   workflow_dispatch:
     inputs:
-      tag: {description: 'existing release tag; with sha: the version the owner ordered, not yet tagged', required: true}
-      sha: {description: 'prebuild: full sha of the candidate commit; empty rebuilds an existing release', default: ''}
+      tag: {description: 'existing release tag', required: true}
       targets: {description: 'JSON list of runners', default: '["windows-latest", "ubuntu-22.04"]'}
       macos: {description: 'also build the macOS beta (Apple silicon and Intel)', type: boolean, default: true}
 permissions:
@@ -28,70 +23,28 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
-  # a tag push: publish the prebuilt draft of this commit, or say that the tag has no release yet
-  ready:
-    name: publish the prebuilt files
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
-      actions: read
-    outputs:
-      action: ${{ steps.p.outputs.action }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: p
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -o pipefail
-          python3 tools/release_ready.py publish "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
-
   create:
     name: create release
-    needs: ready
-    if: >-
-      !cancelled() && ((github.event_name == 'push' && needs.ready.outputs.action == 'build')
-      || (github.event_name != 'push' && (inputs.new_release || inputs.sha)))
+    if: github.event_name == 'push' || inputs.new_release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.sha || github.sha }}
-      - name: drop the older draft of this tag
-        if: inputs.sha
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          SHA: ${{ inputs.sha }}
-        run: python3 tools/release_ready.py prepare "$GITHUB_REPOSITORY" "$TAG" "$SHA"
       - name: draft notes and release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
-          SHA: ${{ inputs.sha }}
         run: |
           pre=""
           case "$TAG" in
             *-*) pre="--prerelease" ;;
           esac
           python3 tools/release_notes.py "$TAG" > notes.md
-          draft=()
-          if [ -n "$SHA" ]; then
-            echo "<!-- prebuilt $SHA -->" >> notes.md
-            draft=(--draft --target "$SHA")
-          fi
-          gh release create "$TAG" $pre "${draft[@]}" --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
+          gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
 
   build:
     name: build ${{ matrix.os }}
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.sha)) }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -103,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.sha || env.TAG }}
+          ref: ${{ env.TAG }}
       - name: toolchain
         shell: bash
         run: |
@@ -136,14 +89,7 @@ jobs:
           if echo "$msg" | grep -q "no assistant"; then echo "FAIL: ddc says \"no assistant\""; exit 1; fi
           # the shipped ddc must be able to send AI photo requests: that text exists only in a build without the feature
           if grep -qsa "this build cannot send" target/release/ddc target/release/ddc.exe; then echo "FAIL: this ddc cannot send AI photo requests (built without ai-photo)"; exit 1; fi
-          target/release/ddc-app --help | grep "ddc-app --file" > /dev/null || { echo "FAIL: ddc-app --help prints nothing"; exit 1; }
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            # PE subsystem: 2 opens no console window with the editor, 3 keeps ddc a console program
-            for want in ddc-app:2 ddc:3; do
-              got=$(python -c "import struct, sys; b = open(sys.argv[1], 'rb').read(4096); print(struct.unpack_from('<H', b, struct.unpack_from('<I', b, 60)[0] + 92)[0])" "target/release/${want%:*}.exe")
-              [ "$got" = "${want#*:}" ] || { echo "FAIL: ${want%:*}.exe has subsystem $got"; exit 1; }
-            done
-          fi
+          target/release/ddc-app --help > /dev/null
           # the shipped window must have the ERP link: the request header of the link client
           grep -qsa "X-DDC-Link" target/release/ddc-app target/release/ddc-app.exe
           if [ "$RUNNER_OS" = "Linux" ]; then
@@ -188,7 +134,7 @@ jobs:
         run: |
           name="OpenConstructionDesign-$TAG"
           mkdir -p "pkg/$name"
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md "pkg/$name/"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt "pkg/$name/"
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp target/release/ddc-app.exe target/release/ddc.exe "pkg/$name/"
             (cd pkg && 7z a -tzip "$name-windows-x64.zip" "$name" > /dev/null)
@@ -208,7 +154,7 @@ jobs:
   build-macos:
     name: build macOS beta ${{ matrix.arch }}
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos && !inputs.sha)) }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
     runs-on: macos-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -221,7 +167,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.sha || env.TAG }}
+          ref: ${{ env.TAG }}
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target ${{ matrix.target }}
@@ -253,7 +199,7 @@ jobs:
           out=target/${{ matrix.target }}/release
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md "$out/ddc-app" "$out/ddc" "pkg/$name/"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt "$out/ddc-app" "$out/ddc" "pkg/$name/"
           codesign --force --sign - --timestamp=none "pkg/$name/ddc-app" "pkg/$name/ddc"
           codesign --verify --strict --verbose=2 "pkg/$name/ddc-app" "pkg/$name/ddc"
           {
@@ -278,7 +224,7 @@ jobs:
           fi
           echo "DMG=$dmg" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.sha }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
           name: macos-${{ matrix.arch }}-beta
           path: |
@@ -289,14 +235,14 @@ jobs:
   build-linux-arm64:
     name: build Linux ARM64 beta
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos && !inputs.sha)) }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
     runs-on: ubuntu-22.04-arm
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.sha || env.TAG }}
+          ref: ${{ env.TAG }}
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -335,7 +281,7 @@ jobs:
         run: |
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md target/release/ddc-app target/release/ddc "pkg/$name/"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt target/release/ddc-app target/release/ddc "pkg/$name/"
           {
             echo "Linux ARM64 build is beta: built by CI, not tested on real ARM hardware yet."
           } > "pkg/$name/LINUX-ARM64-BETA.txt"
@@ -348,7 +294,7 @@ jobs:
           fi
           echo "ASSET=$asset" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.sha }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
           name: linux-arm64-beta
           path: ${{ env.ASSET }}
@@ -362,25 +308,3 @@ jobs:
     with:
       tag: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
-
-  # last: the record of what the scanned draft holds. Without it the tag publishes nothing.
-  manifest:
-    name: record the prebuilt files
-    needs: [create, build, build-macos, build-linux-arm64, av-scan]
-    if: ${{ !cancelled() && inputs.sha && needs.av-scan.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          SHA: ${{ inputs.sha }}
-        run: |
-          gh release download "$TAG" -D "$RUNNER_TEMP/draft"
-          python3 tools/release_ready.py manifest "$TAG" "$SHA" "$RUNNER_TEMP/draft"
-          cat "$RUNNER_TEMP/draft/BUILD.json"
-          gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json" --clobber

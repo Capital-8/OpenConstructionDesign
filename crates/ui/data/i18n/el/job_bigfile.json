@@ -46,9 +46,5 @@
  "job.dxf.kind.proxy": "αντικείμενα proxy",
  "job.dxf.kind.others": "άλλες οντότητες",
  "job.title.export": "Εξαγωγή",
- "job.stage.ai_tool": "Εκτελείται εργαλείο του βοηθού",
- "ai.stage.family_types": "έλεγχος των τύπων",
- "ai.stage.family_connectors": "έλεγχος των συνδέσμων",
- "ai.stage.family_tests": "εκτέλεση των δοκιμών",
- "ai.stage.family_limits": "δοκιμή των ορίων"
+ "job.stage.ai_tool": "Εκτελείται εργαλείο του βοηθού"
 }

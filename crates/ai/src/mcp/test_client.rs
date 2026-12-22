@@ -10,7 +10,6 @@ use std::time::Duration;
 
 const VERSION: &str = "2026-07-28";
 const TIMEOUT: Duration = crate::limits::MCP_TEST_TIMEOUT.dur();
-const RATE_RETRIES: u32 = 3;
 
 #[derive(Debug)]
 pub struct Reply {
@@ -118,20 +117,9 @@ impl Client {
 
     /// `(parsed reply text, isError)`; panics on anything but a tool result.
     pub fn tool(&self, name: &str, args: J) -> (J, bool) {
-        let params = json!({"name": name, "arguments": args});
-        let mut again = 0;
-        let reply = loop {
-            let reply = self.request("tools/call", params.clone()).expect("the server answers");
-            // over the rate limit the call did not run: wait as told, a few times only
-            let wait: Option<u64> = reply.header("Retry-After").and_then(|w| w.parse().ok());
-            match wait {
-                Some(s) if reply.status == 429 && s <= 5 && again < RATE_RETRIES => {
-                    again += 1;
-                    std::thread::sleep(Duration::from_secs(s));
-                }
-                _ => break reply,
-            }
-        };
+        let reply = self
+            .request("tools/call", json!({"name": name, "arguments": args}))
+            .expect("the server answers");
         assert_eq!(
             reply.status,
             200,

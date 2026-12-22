@@ -16,5 +16,3 @@ tools/bigfile_bench/corpus.md
 /crates/io/data/ifc/*.exp
 *.key
 *.pem
-# files of tools/net_files.txt kept by the workflows
-/.net-cache/
