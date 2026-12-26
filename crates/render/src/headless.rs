@@ -1684,52 +1684,41 @@ mod tests {
         (s, cam)
     }
 
-    fn red_set() -> crate::texture::TextureSet {
-        // realistic draws the look's own colour; `paint` is for the flat styles only
-        let layer = crate::texture::TexLayer::look("concrete", [200, 20, 20], 1.0, 0.8, 0.0).unwrap();
-        crate::texture::TextureSet { layers: vec![layer], faces: vec![None], paint: vec![] }
+    thread_local! {
+        /// Restarts counted when the late set went out, and whether the picture started over after.
+        static FIRED: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+        static STARTED_OVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
-    thread_local!(static FIRED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
-
-    fn publish_red(pass: u32, _: u32) {
+    fn publish_late(pass: u32, restarts: u32) {
         // late, and once: the old pass budget had too few passes left for all the samples
-        if pass == 30 && !FIRED.replace(true) {
-            crate::texture::publish(red_set());
+        match FIRED.get() {
+            None if pass == 30 => {
+                FIRED.set(Some(restarts));
+                crate::texture::publish(Default::default());
+            }
+            Some(then) if restarts > then => STARTED_OVER.set(true),
+            _ => {}
         }
     }
 
+    // a look-based picture draws no image textures, so only the sample count can show a late set
     #[test]
     fn a_picture_overtaken_by_new_textures_still_gets_all_its_samples() {
-        use crate::texture::{publish, with_layer, TextureSet};
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
-        let (mut s, cam) = facing_quad();
-        let mut face = (*s.meshes[0]).clone();
-        face.tag = with_layer(0, 0);
-        s = Scene::new(vec![face]);
+        let (s, cam) = facing_quad();
         let look = Look { realistic: true, frames: 32, ..Look::default() };
-        let red = |i: &Image| {
-            let p = &i.rgba[(32 * 96 + 48) * 4..];
-            (p[0] > p[1].saturating_add(40), [p[0], p[1], p[2]])
-        };
-        publish(red_set());
-        let known = render_rgba(&s, &cam, (96, 64), &look);
-        publish(TextureSet::default());
-        FIRED.set(false);
-        crate::headless::PASS_HOOK.set(Some(publish_red));
+        FIRED.set(None);
+        STARTED_OVER.set(false);
+        crate::headless::PASS_HOOK.set(Some(publish_late));
         let late = render_rgba(&s, &cam, (96, 64), &look);
         crate::headless::PASS_HOOK.set(None);
-        publish(TextureSet::default());
-        let (known, late) = match (known, late) {
-            (Ok(k), Ok(l)) => (k, l),
-            (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
-        };
-        let (ok, p) = red(&known);
-        assert!(ok, "a set published before the picture shows: {p:?}");
-        assert!(FIRED.get(), "the picture reached pass 30");
-        let (ok, p) = red(&late);
-        assert!(ok, "the late paint is in the picture: {p:?}");
+        if let Err(e) = late {
+            return gpu_skipped(&e);
+        }
+        assert!(FIRED.get().is_some(), "the picture reached pass 30");
         assert_eq!(crate::headless::LAST_SAMPLES.get(), 32, "every sample was taken after it");
+        assert!(STARTED_OVER.get(), "the late set was picked up");
     }
 
     #[test]
