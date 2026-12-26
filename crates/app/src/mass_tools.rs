@@ -2004,8 +2004,16 @@ mod tests {
         ed.reload().unwrap();
         assert_eq!(drawn(&ed), [a, b]);
         let op = ddc_geom::csg::BoolOp::Subtract;
-        let r = ed.model.apply_boolean(&ddc_model::BoolRequest { op, a, b, name: None }).unwrap();
-        ed.reload().unwrap();
+        // through the editor, so that its undo list has the step
+        let made = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(0));
+        let out = made.clone();
+        ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| {
+            let r = m.apply_boolean(&ddc_model::BoolRequest { op, a, b, name: None })?;
+            out.store(r, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })))
+        .unwrap();
+        let r = made.load(std::sync::atomic::Ordering::Relaxed);
         assert_eq!(drawn(&ed), [r]);
         // the hole goes through: the section has an outer and an inner outline
         assert_eq!(plan_sections(&ed.model, 1.0)[0].1.len(), 2);
