@@ -1,60 +1,95 @@
 name: t2b-bench
-# Offline text-to-BIM benchmark: recorded responses (cassettes), no model calls, no money.
+# Throwaway: the ddc-render library tests of one commit on Windows, in parts below the job limit. Never to land.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ["bench/t2b/**", ".github/workflows/t2b-bench.yml"]
 permissions:
   contents: read
-concurrency:
-  group: t2b-bench-${{ github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
-
+  TESTED: 6e783e9b085f01939a2fb68d386c6a0ed6a63e08
+  DDC_REQUIRE_GPU: "1"
+  DDC_GOLDEN_REQUIRE: "1"
+  PYTHONIOENCODING: utf-8
+defaults:
+  run:
+    shell: bash
 jobs:
-  harness:
-    name: scorer, suite files and page (no build)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m unittest discover -s bench/t2b -p "test_*.py" -v
-  bench:
-    name: replay the cassettes on the real editor
-    runs-on: ubuntu-latest
+  build:
+    name: build and part list
+    runs-on: windows-latest
     timeout-minutes: 60
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
+      - run: mkdir -p "$RUNNER_TEMP/kit" && cp tools/render_parts.* "$RUNNER_TEMP/kit/"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TESTED }}
+      - run: test "$(git rev-parse HEAD)" = "$TESTED" && echo "TESTED $TESTED"
+      - run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: ifc-validate
-          cache-on-failure: true
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install ifcopenshell
-      - run: cargo build -p ddc-cli --locked
-      - name: replay
+          shared-key: test-windows-latest-ddc-app
+          save-if: false
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - run: |
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+      - name: build
         run: |
-          for m in reference truncated; do
-            python bench/t2b/run_bench.py --ddc target/debug/ddc --model $m | tee -a out_$m.txt
-          done
-          python bench/t2b/render_leaderboard.py
-          grep -h "mean score" out_*.txt >> "$GITHUB_STEP_SUMMARY"
+          cargo test --no-run --locked -p ddc-render --message-format=json > "$RUNNER_TEMP/build.json"
+          python - <<'P'
+          import json, os, shutil
+          t = os.environ["RUNNER_TEMP"]; exes = []
+          for l in open(t + "/build.json", encoding="utf-8"):
+              m = json.loads(l) if l.startswith("{") else {}
+              if m.get("executable") and m.get("profile", {}).get("test"): exes.append((m["target"]["kind"], m["target"]["name"], m["executable"]))
+          print("TEST PROGRAMS", exes)
+          lib = [e for k, n, e in exes if "lib" in k or "rlib" in k or "cdylib" in k]
+          assert len(lib) == 1 and len(exes) == 1, "other test programs than the library: no part runs them"
+          shutil.copy(lib[0], t + "/kit/tests.exe")
+          P
+      - name: part list
+        working-directory: crates/render
+        run: python "$RUNNER_TEMP/kit/render_parts.py" plan "$RUNNER_TEMP/kit/tests.exe" "$RUNNER_TEMP/kit/render_parts.txt" "$RUNNER_TEMP/kit/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit
+          path: ${{ runner.temp }}/kit
+          retention-days: 3
+      - name: doc tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p ddc-render --doc
+  part:
+    name: part ${{ matrix.part }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'cancelled' }}
+    runs-on: windows-latest
+    timeout-minutes: 115
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [first, long, "1", "2", "3", "4", "5"]
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TESTED }}
+      - run: test "$(git rev-parse HEAD)" = "$TESTED" && echo "TESTED $TESTED"
+      - uses: actions/download-artifact@v4
+        with:
+          name: kit
+          path: ${{ runner.temp }}/kit
+      - name: tests
+        working-directory: crates/render
+        run: python "$RUNNER_TEMP/kit/render_parts.py" run "$RUNNER_TEMP/kit/tests.exe" "$RUNNER_TEMP/kit/plan.json" "${{ matrix.part }}" 2>&1 | tee "$RUNNER_TEMP/part.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: t2b-results
-          path: |
-            bench/t2b/results/
-            out_*.txt
+          name: raw-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/part.log
+          retention-days: 7
