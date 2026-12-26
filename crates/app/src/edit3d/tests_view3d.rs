@@ -545,3 +545,24 @@ fn hiding_the_category_of_a_column_leaves_the_other_things() {
     assert!(r.a.run("view.reveal_3d"));
     assert_eq!(r.draws(c, w), (true, true));
 }
+
+#[test]
+fn a_saved_view_is_renamed_in_place_and_undo_brings_the_name_back() {
+    use crate::view3d::{saved::apply, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    apply(&mut r.a, Action::Save("First".into()));
+    apply(&mut r.a, Action::Save("Second".into()));
+    let first = r.a.ed.model.view3ds().unwrap()[0].0;
+    let was = r.a.ed.model.view3d(first).unwrap();
+    r.a.view.camera.orbit(80.0, 10.0);
+    apply(&mut r.a, Action::Rename(first, "Entrance".into()));
+    r.settle();
+    let mut now = r.a.ed.model.view3d(first).unwrap();
+    assert_eq!(now.name, "Entrance");
+    now.name = was.name.clone();
+    assert_eq!(now, was, "only the name changes, not what the view shows");
+    let names: Vec<String> = r.a.view.nav.saved.iter().map(|v| v.1.clone()).collect();
+    assert!(names.contains(&"Entrance".to_string()) && names.contains(&"Second".to_string()), "{names:?}");
+    assert!(r.a.run("edit.undo"));
+    assert_eq!(r.a.ed.model.view3d(first).unwrap().name, "First");
+}

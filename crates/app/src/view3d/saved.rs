@@ -233,6 +233,19 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 Err(err) => a.ed.status = Some(err.to_string()),
             }
         }
+        Action::Rename(id, name) => {
+            let r = a.ed.run_op(op(move |m| {
+                let mut s = m.view3d(id)?;
+                if s.name == name {
+                    return Ok(());
+                }
+                s.name = name.clone();
+                m.update_view3d(id, &s)
+            }));
+            if let Err(err) = r {
+                a.ed.status = Some(err.to_string());
+            }
+        }
         Action::Delete(id) => match a.ed.run_op(op(move |m| m.delete_view3d(id))) {
             Ok(()) => {
                 let name = a

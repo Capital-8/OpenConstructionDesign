@@ -581,14 +581,22 @@ fn render_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
 }
 
 fn views_menu(v: &mut Viewport, anchor: &egui::Response, th: &ddc_ui::Theme) {
-    egui::Popup::menu(anchor).gap(space::XS).show(|ui| views_body(v, ui, th));
+    // a name is typed in here: only a row's own action or a click outside closes the list
+    let open = egui::Popup::menu(anchor)
+        .gap(space::XS)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| views_body(v, ui, th));
+    if open.is_none() {
+        v.nav.renaming = None;
+    }
 }
 
 fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     let hint = v.nav.t("v3d.views.name").to_owned();
     let save = v.nav.t("v3d.views.save").to_owned();
     let none = v.nav.t("v3d.views.none").to_owned();
-    let (upd, del) = (
+    let (ren, upd, del) = (
+        v.nav.t("browser.rename").to_owned(),
         v.nav.t("v3d.views.update").to_owned(),
         v.nav.t("v3d.views.delete").to_owned(),
     );
@@ -617,12 +625,16 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         if v.nav.saved.is_empty() {
             ui.weak(none);
         }
-        ui.set_min_width(th.d().control * 11.0);
+        ui.set_min_width(th.d().control * 14.0);
         for (vid, name) in v.nav.saved.clone() {
+            if v.nav.renaming.as_ref().is_some_and(|r| r.0 == vid) {
+                rename_row(v, ui, vid, &name);
+                continue;
+            }
             ui.horizontal(|ui| {
                 let cur = v.nav.current == Some(vid);
                 let c = th.d().control;
-                let name_w = (ui.available_width() - c * 4.5).max(c * 4.0);
+                let name_w = (ui.available_width() - c * 7.5).max(c * 4.0);
                 if view_row(ui, th, cur, &name, name_w).clicked() {
                     v.nav.pending.push(Action::Restore(vid));
                     ui.close();
@@ -637,9 +649,29 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
                         v.nav.pending.push(Action::Overwrite(vid));
                         ui.close();
                     }
+                    if ddc_ui::widgets::Button::quiet(&ren).small().show(ui, th).clicked() {
+                        v.nav.renaming = Some((vid, name.clone()));
+                    }
                 });
             });
         }
+    }
+}
+
+/// The name of a saved view as a field: Enter or a click elsewhere keeps the new name, Esc the old one.
+fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
+    let Some((_, text)) = &mut v.nav.renaming else { return };
+    let id = ui.id().with(("v3d_rename", vid));
+    let r = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(f32::INFINITY));
+    if r.lost_focus() {
+        let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        let name = text.trim().to_string();
+        if !esc && !name.is_empty() && name != old {
+            v.nav.pending.push(Action::Rename(vid, name));
+        }
+        v.nav.renaming = None;
+    } else if !r.has_focus() {
+        r.request_focus();
     }
 }
 
@@ -1263,6 +1295,47 @@ mod hint_tests {
             assert!(hint < bar_top, "control {control}: hint bottom {hint} reaches the bar top {bar_top}");
             // the old resting place (a fixed gap over the canvas bottom) was inside the bar
             assert!(canvas_bottom - space::MD > bar_top, "control {control}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::*;
+
+    /// The row with the name field: a frame to take the focus, one to type `text` over it, one with `key`.
+    fn typed(text: &str, key: egui::Key) -> Viewport {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut v = Viewport::new();
+        v.nav.renaming = Some((7, String::new()));
+        let press = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        for ev in [vec![], vec![], vec![egui::Event::Text(text.into())], vec![press(key)], vec![]] {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                events: ev,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    if v.nav.renaming.is_some() {
+                        rename_row(&mut v, ui, 7, "Old");
+                    }
+                });
+            });
+        }
+        v
+    }
+
+    #[test]
+    fn enter_renames_a_saved_view_and_escape_keeps_the_name() {
+        let v = typed("Lobby ", egui::Key::Enter);
+        assert_eq!(v.nav.pending, vec![Action::Rename(7, "Lobby".into())]);
+        assert!(v.nav.renaming.is_none(), "the field closes");
+        for (text, key) in [("Lobby", egui::Key::Escape), ("  ", egui::Key::Enter), ("Old", egui::Key::Enter)] {
+            let v = typed(text, key);
+            assert!(v.nav.pending.is_empty(), "{text:?} {key:?}: {:?}", v.nav.pending);
+            assert!(v.nav.renaming.is_none());
         }
     }
 }
