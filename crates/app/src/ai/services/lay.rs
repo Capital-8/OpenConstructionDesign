@@ -11,6 +11,9 @@ use crate::ai::session::{Core, Done};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 
+/// Half the least place kept for the power riser, m.
+const POWER_HALF: f64 = 0.07;
+
 /// Rooms a plant stands in, best first.
 fn plant_rank(r: &Room) -> Option<u8> {
     use RoomKind::*;
@@ -406,7 +409,20 @@ impl Run<'_, '_, '_> {
             nets.iter_mut().zip(at).for_each(|(n, p)| n.riser = Some(p));
         } else {
             for n in nets.iter_mut() {
-                match self.bank(&[n.half], &[])? {
+                let mut hit = self.bank(&[n.half], &[])?;
+                if hit.is_none() && n.kind == SystemKind::Power && n.half > POWER_HALF {
+                    hit = self.bank(&[POWER_HALF], &[])?;
+                    if hit.is_some() {
+                        self.rep.not_done.push(format!(
+                            "{}: no place on every storey for the full width of its riser, {:.2} m; it stands in a narrower one, \
+                             keep a shaft free and give it as shaft",
+                            n.name,
+                            2.0 * n.half
+                        ));
+                        n.half = POWER_HALF;
+                    }
+                }
+                match hit {
                     Some((room, at)) => {
                         home = home.or(room);
                         n.riser = at.first().copied();
@@ -592,7 +608,7 @@ impl Run<'_, '_, '_> {
             }
         }
         if power {
-            nets.push(Net::new("power", "Power", SystemKind::Power, 0.07, 0.06));
+            nets.push(Net::new("power", "Power", SystemKind::Power, POWER_HALF, 0.06));
         }
         for n in &nets {
             let mains = &mut self.b.ways.mains;
@@ -1371,8 +1387,9 @@ impl Run<'_, '_, '_> {
     /// Half the power riser with the lights and sockets `needs` asks for and what stands already.
     fn power_half(&self, needs: &[Need]) -> Result<f64, PlanError> {
         let model = &self.cx.ed.model;
-        let light = model.mep_type_power("Ceiling Panel Light", "600x1200")?;
-        let socket = model.mep_type_power("Socket Outlet", "Double")?;
+        // a type the project lacks is told when the piece is placed
+        let light = model.mep_type_power("Ceiling Panel Light", "600x1200").unwrap_or(0.0);
+        let socket = model.mep_type_power("Socket Outlet", "Double").unwrap_or(0.0);
         let stood = self.unwired(self.b.levels.iter().map(|l| l.id))?;
         let mut storeys = vec![];
         for (i, l) in self.b.levels.iter().enumerate() {
