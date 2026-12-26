@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run mgr.units
+frames 10
+shot mgr_units.png

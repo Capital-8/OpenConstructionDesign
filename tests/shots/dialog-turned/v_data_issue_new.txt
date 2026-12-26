@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run data.issue_new
+frames 10
+shot data_issue_new.png

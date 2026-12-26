@@ -1,0 +1,8 @@
+size 800x520
+scale 1
+office-demo
+run view.plan_sheets
+frames 4
+run view.issue_revision
+frames 10
+shot view_issue_revision.png

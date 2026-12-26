@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run view.filters
+frames 10
+shot view_filters.png

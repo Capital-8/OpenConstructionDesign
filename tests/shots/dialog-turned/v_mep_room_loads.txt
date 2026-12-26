@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run mep.room_loads
+frames 10
+shot mep_room_loads.png

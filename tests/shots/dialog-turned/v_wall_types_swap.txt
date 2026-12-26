@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run wall_types.swap
+frames 10
+shot wall_types_swap.png

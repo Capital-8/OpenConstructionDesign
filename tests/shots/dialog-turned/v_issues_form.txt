@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+issues-demo form
+frames 10
+shot issues_form.png

@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run app.where_is
+frames 10
+shot app_where_is.png

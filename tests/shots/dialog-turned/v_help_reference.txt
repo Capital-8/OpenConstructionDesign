@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run help.reference
+frames 10
+shot help_reference.png

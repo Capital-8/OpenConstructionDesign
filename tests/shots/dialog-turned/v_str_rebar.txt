@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run str.rebar
+frames 10
+shot str_rebar.png

@@ -1,0 +1,6 @@
+size 800x520
+scale 1
+office-demo
+run ai.mcp_settings
+frames 10
+shot ai_mcp_settings.png
