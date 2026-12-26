@@ -1,21 +1,20 @@
 name: t2b-bench
-# Throwaway: what restarts a still view while other tests run. Never to land.
+# Throwaway: the new rest test must be red without its repair. Never to land.
 on:
   workflow_dispatch:
 permissions:
   contents: read
 env:
-  CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   DDC_REQUIRE_GPU: "1"
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 829a9b5bb8ceef8d7d9dbf155f53c5ede259c961
+          ref: 74416ce127c2e769a81f3d5293f6a0311886baf2
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - run: |
           sudo apt-get update -q
@@ -24,40 +23,12 @@ jobs:
         with:
           shared-key: test-ubuntu-latest-ddc-app
           save-if: false
-      - run: cargo test --no-run --locked -p ddc-render --lib
-      - name: the red test alone
-        if: ${{ !cancelled() }}
-        run: git rev-parse HEAD && cargo test --locked -p ddc-render --lib -- --exact headless::tests::a_still_realistic_frame_gathers_samples_then_rests
-      - name: every test that counts frames, with every test that publishes, one thread
-        if: ${{ !cancelled() }}
+      - name: with and without the repair
         run: |
-          cargo test --locked -p ddc-render --lib -- --test-threads=1 a_still_realistic_frame resting_views_are swaying_crowns_do samples_of_a_still one_sample_realistic rest_tests:: a_painted_layer a_relief_map a_picture_wraps same_set_keeps texture > out.txt 2>&1 && r=0 || r=$?
-          grep -E "^test |^test result|panicked" out.txt; exit $r
-      - name: a set published in the middle of the count
-        if: ${{ !cancelled() }}
-        run: |
-          cat > edit.py <<'E'
-          import sys
-          def put(p, a, b):
-              s = open(p, encoding="utf-8", newline="").read()
-              assert s.count(a) == 1, (p, s.count(a))
-              open(p, "w", encoding="utf-8", newline="").write(s.replace(a, b))
-          paint, repair = sys.argv[1], sys.argv[2] == "repair"
-          put("crates/render/src/headless.rs",
-              "for _ in 0..crate::perf::LADDER + 8 {\n            pic = v.frame",
-              "for i in 0..crate::perf::LADDER + 8 {\n            if i == 7 { crate::texture::publish(crate::texture::TextureSet { paint: vec![%s], ..Default::default() }); }\n            pic = v.frame" % paint)
-          if repair:
-              put("crates/render/src/renderer.rs", "self.paint = set.paint_rows();\n            self.unrest();", "self.paint = set.paint_rows();")
-          E
-          try() {
-            git checkout -q -- crates; python3 edit.py "$2" "$3"
-            cargo test --locked -p ddc-render --lib -- --exact headless::tests::a_still_realistic_frame_gathers_samples_then_rests > out.txt 2>&1
-            echo "== $1"; grep -E -A3 "panicked at|^error|^test result" out.txt
-            grep -E -q "$4" out.txt && echo "AS EXPECTED" || { echo "NOT AS EXPECTED"; bad=1; }
-          }
-          bad=0
-          set +e
-          try "same colours, as it is" "" keep "left: 6"
-          try "same colours, repaired" "" repair "test result: ok. 1 passed"
-          try "other colours, repaired" "Some([200, 20, 20])" repair "left: 6"
-          exit $bad
+          t() { cargo test --locked -p ddc-render --lib -- --exact headless::tests::rest_tests::only_other_colours_wake_a_resting_view > out.txt 2>&1; r=$?; grep -E -A3 "panicked at|^error|^test result" out.txt; return $r; }
+          t || exit 1
+          echo "WITH THE REPAIR GREEN"
+          sed -i 's/self.paint = set.paint_rows();/self.paint = set.paint_rows(); self.unrest();/' crates/render/src/renderer.rs
+          test "$(git diff --numstat crates/render/src/renderer.rs | cut -f1)" = 1
+          t && { echo "CONTROL GREEN"; exit 1; }
+          grep -q "the same colours draw nothing" out.txt && echo "CONTROL RED AS WANTED"
