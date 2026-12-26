@@ -495,12 +495,11 @@ pub fn check(
 }
 
 /// What the network layer remembers between runs (`update_net.txt`): the ETag of the last
-/// answer, when it was last asked and how many asks in a row failed.
+/// answer and when it was last asked.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Memo {
     pub etag: String,
     pub tried: u64,
-    pub fails: u32,
     /// The last answer was "nothing newer".
     pub current: bool,
 }
@@ -518,7 +517,6 @@ impl Memo {
                     m.etag = v.to_string()
                 }
                 "tried" => m.tried = v.parse().unwrap_or(0),
-                "fails" => m.fails = v.parse().unwrap_or(0),
                 "current" => m.current = v == "1",
                 _ => {}
             }
@@ -528,35 +526,25 @@ impl Memo {
 
     pub fn text(&self) -> String {
         format!(
-            "etag={}\ntried={}\nfails={}\ncurrent={}\n",
+            "etag={}\ntried={}\ncurrent={}\n",
             self.etag.replace(['\n', '\r'], ""),
             self.tried,
-            self.fails,
             u8::from(self.current)
         )
     }
 
-    /// Seconds to leave the server alone: a day after an answer; after failures an hour, doubling
-    /// up to a day.
-    pub fn wait(&self) -> u64 {
-        match self.fails {
-            0 => DAY,
-            n => (3_600u64 << (n - 1).min(5)).min(DAY),
-        }
-    }
-
-    /// An automatic check may go out: never asked, the clock stepped back, or the wait is over.
+    /// An automatic check may go out: never asked, or a day after the last attempt, answered or
+    /// not. A clock set back by less than a day is no new day.
     pub fn due(&self, now: u64) -> bool {
-        self.tried == 0 || now < self.tried || now - self.tried >= self.wait()
+        self.tried == 0 || now.abs_diff(self.tried) >= DAY
     }
 
     /// Notes one finished request.
     pub fn done(&mut self, o: &Outcome, etag: Option<String>, now: u64) {
         self.tried = now;
         match &o.status {
-            Status::Unknown(_) => self.fails = self.fails.saturating_add(1),
+            Status::Unknown(_) => {}
             s => {
-                self.fails = 0;
                 self.current = matches!(s, Status::Current);
                 if let Some(e) = etag {
                     self.etag = e;
@@ -577,10 +565,21 @@ fn load_memo() -> Memo {
         .unwrap_or_default()
 }
 
-fn save_memo(m: &Memo) {
-    if let Some(p) = memo_path() {
-        let _ = crate::safe_file::write_atomic_mkdir(&p, m.text().as_bytes());
+fn save_memo(m: &Memo) -> bool {
+    memo_path().is_some_and(|p| crate::safe_file::write_atomic_mkdir(&p, m.text().as_bytes()).is_ok())
+}
+
+/// Takes the one automatic request of the day. The attempt is on disk before it goes out, so a
+/// failure, a closed program or a second window asks no sooner; one that cannot be noted stays.
+fn take_day(st: &mut State, now: u64) -> bool {
+    let mut m = load_memo();
+    let due = m.due(now);
+    if due {
+        m.tried = now;
     }
+    let ok = due && save_memo(&m);
+    st.memo = Some(m);
+    ok
 }
 
 /// The user made a choice, in Settings or in the question older versions asked.
@@ -1746,8 +1745,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             ctx.request_repaint_after(Duration::from_secs(AUTO_DELAY_SECS - up));
         }
         st.want_manual = false;
-        // an automatic check also waits for its day (or its back-off after a failure)
-        let go = auto && may_send(st) && memo(st).due(now);
+        // an automatic check also waits for its day
+        let go = auto && may_send(st) && take_day(st, now);
         if go || manual {
             start(st, ctx, manual);
         }
@@ -2194,24 +2193,24 @@ mod tests {
     }
 
     #[test]
-    fn net_memo_waits_a_day_and_backs_off_after_failures() {
+    fn net_memo_waits_a_day_after_an_answer_and_after_a_failure() {
         let mut m = Memo::default();
         assert!(m.due(5), "never asked");
         let ok = evaluate("1.2.3", &gh("v1.2.3", ""));
         m.done(&ok, Some("W/\"e\"".into()), 1_000);
         assert!(!m.due(1_000 + DAY - 1) && m.due(1_000 + DAY));
-        assert!(m.due(10), "clock stepped back");
-        assert_eq!((m.etag.as_str(), m.current, m.fails), ("W/\"e\"", true, 0));
+        assert_eq!((m.etag.as_str(), m.current), ("W/\"e\"", true));
         let bad = unknown("x");
-        let mut waits = vec![];
-        for _ in 0..8 {
-            m.done(&bad, None, 2_000);
-            waits.push(m.wait());
+        let t = 10 * DAY;
+        for n in 0..8 {
+            m.done(&bad, None, t);
+            assert!(!m.due(t + 1) && !m.due(t + 3_600) && !m.due(t + DAY - 1) && m.due(t + DAY), "failure {n}");
         }
-        assert_eq!(waits, [3_600, 7_200, 14_400, 28_800, 57_600, DAY, DAY, DAY]);
+        assert!(!m.due(t - 1) && !m.due(t - DAY + 1), "a clock set back a little is no new day");
+        assert!(m.due(t - DAY), "a clock that was far ahead does not end the checks for good");
         assert_eq!(m.etag, "W/\"e\"", "a failure keeps the stored answer");
         assert_eq!(Memo::parse(&m.text()), m);
-        assert_eq!(Memo::parse("etag=\u{1}bad\ntried=x\nfails=2\n").etag, "");
+        assert_eq!(Memo::parse("etag=\u{1}bad\ntried=x\nfails=2\n"), Memo::default(), "a file of an older version");
     }
 
     #[test]

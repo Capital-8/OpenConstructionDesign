@@ -48,8 +48,9 @@ fn release(version: &str) -> Release {
     }
 }
 
-/// What an earlier run left behind; the user chose `freq`.
+/// What an earlier run left behind; the user chose `freq`, no request went out yet.
 fn stored(version: &str, freq: Freq, skip: &str) {
+    let _ = std::fs::remove_file(folder().join("update_net.txt"));
     let s = Settings { freq, last: 0, seen: String::new(), skip: skip.into(), ran: CURRENT.into() };
     std::fs::write(folder().join("update.txt"), s.text()).unwrap();
     std::fs::write(folder().join("update_ask.txt"), "1\n").unwrap();
@@ -889,6 +890,55 @@ fn asks_now(w: &mut Win) -> bool {
     w.t += 5.0;
     w.frames(3);
     update::checking()
+}
+
+/// One automatic request in 24 hours, whatever became of it and however often the program starts.
+#[test]
+fn update_asks_once_a_day_also_after_a_failure_and_a_restart() {
+    let _g = alone();
+    let net = folder().join("update_net.txt");
+    let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let failed = || Status::Unknown("no network".into());
+    // `None`: the program was closed before the answer
+    for (what, status) in [("failed", Some(failed())), ("closed", None), ("answered", Some(Status::Current))] {
+        left(Some(Freq::Startup), true);
+        let mut w = person(false);
+        assert!(asks_now(&mut w), "{what}: the first of the day");
+        if let Some(status) = status {
+            update::finish(Outcome { status, unfit_below: None }, false);
+            w.frames(3);
+            w.t += 7200.0;
+            w.frames(3);
+            assert!(!update::checking(), "{what}: again in the same run");
+        }
+        for start in 2..5 {
+            assert!(!asks_now(&mut person(false)), "{what}: start {start} of the day");
+        }
+        let aged = |secs: u64| {
+            let mut m = update::Memo::parse(&std::fs::read_to_string(&net).unwrap());
+            assert!(m.tried > 0, "{what}: the attempt is not noted");
+            m.tried = now() - secs;
+            std::fs::write(&net, m.text()).unwrap();
+        };
+        aged(23 * 3600);
+        assert!(!asks_now(&mut person(false)), "{what}: 23 hours later");
+        // a click is free at any time
+        let mut w = person(false);
+        w.frames(3);
+        update::request_manual();
+        w.frames(1);
+        assert!(update::checking(), "{what}: Check now");
+        update::finish(Outcome { status: failed(), unfit_below: None }, true);
+        w.frames(3);
+        aged(24 * 3600);
+        assert!(asks_now(&mut person(false)), "{what}: the next day");
+    }
+    // an attempt that cannot be noted would be repeated at every start: it does not go out
+    left(Some(Freq::Startup), true);
+    std::fs::create_dir(&net).unwrap();
+    let asked = asks_now(&mut person(false));
+    std::fs::remove_dir_all(&net).unwrap();
+    assert!(!asked, "asked without a note of it");
 }
 
 #[test]

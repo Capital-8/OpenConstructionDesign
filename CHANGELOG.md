@@ -7,6 +7,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
 - A distance typed with a minus during a move in 3D goes the other way.
+- **The program now looks for a newer version by itself, also in existing installations.** A minute after the start, at most once in 24 hours and also after a failed attempt, it asks GitHub for the latest release. The request carries no version, system or project data, and nothing is downloaded or installed. Whoever never chose is told before the first request, and whoever said No stays off. To switch it off: Settings, About, Update check, Never. A small message at the bottom tells about a newer version at every start; it can be closed and says how to switch the check off.
+- The button of an empty panel shows its whole label in long languages.
 - Walls that run through each other are no longer counted twice: quantities, 3D, plans, sections and IFC export give the shared space to one wall. The layer of higher priority stays, then the higher wall, then the one drawn first, over the height both have. Wall volumes of such projects become smaller. Walls taken out of the joints, leaning walls and stacked wall types are not cut.
 - Where three or more walls meet at a point, the piece between them follows the raised or lowered bottom of its wall, and under a lined roof the top of its layer. Net wall volumes at such points change slightly in existing projects, also where no walls cross.
 - An opening in the wall that stays is open through the wall it crosses; an opening in the other wall no longer cuts the one that stays.
