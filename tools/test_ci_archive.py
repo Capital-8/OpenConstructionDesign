@@ -262,7 +262,7 @@ class Cut(unittest.TestCase):
     def test_the_matrix_names_the_jobs_of_the_cut_crate(self):
         _, tests = a.matrix(False)
         libs = [(t["crate"], t["shard"]) for t in tests if t["group"] == "libs"]
-        self.assertEqual(libs, [("libs", "1/4"), ("libs", "2/4"), ("ddc-render", "3/4"), ("ddc-render", "4/4")])
+        self.assertEqual(libs, [("libs", "1/7"), ("libs", "2/7"), *(("ddc-render", f"{k}/7") for k in range(3, 8))])
 
 
 class Matrix(unittest.TestCase):
