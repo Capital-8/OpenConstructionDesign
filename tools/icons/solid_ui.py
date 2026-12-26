@@ -483,8 +483,8 @@ def mass(g):
 
 # two lines each way with three separate bubbles, a gap between bubble, line and neighbour:
 # upright lines, level lines, bubble centre from the edge, bubble radius, line start and end, width
-_GRID = {16: (6.5, 12.5, 9.5, 13.5, 3.5, 2.5, 7, 16, 1), 20: (8.5, 15.5, 11.5, 16.5, 3.5, 2.5, 7, 19, 1),
-         24: (9.5, 18.5, 13.5, 19.5, 4.5, 3.5, 9, 23, 1), 32: (13, 25, 19, 27, 7, 5, 13, 30, 2)}
+_GRID = {16: (6.5, 12.5, 9.5, 13.5, 3, 2, 6, 16, 1), 20: (8.5, 15.5, 11.5, 16.5, 3.5, 2.5, 7, 19, 1),
+         24: (9.5, 18.5, 13.5, 19.5, 4.5, 3.5, 9, 23, 1), 32: (13, 25, 19, 27, 6, 5, 12, 30, 2)}
 
 
 @glyph("plan-grid")
