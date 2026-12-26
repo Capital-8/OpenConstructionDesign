@@ -10,7 +10,7 @@ frames 10
 quiet
 mode select
 shot marks-none.png
-at 30.6,0
-point 1300,900
+at 12.5,19.6
+point 1300,930
 frames 12
 shot marks-wall.png

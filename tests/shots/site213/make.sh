@@ -9,3 +9,12 @@ cp k1.ddc $dir/office.ddc
 for n in 4 5 6 7; do
   if "$ddc" tool edit_keynotes "{\"action\":\"assign\",\"code\":\"21.21\",\"refs\":[\"wall:$n\"],\"title\":\"Keynote\"}" --project $dir/office.ddc --out k2.ddc --force; then cp k2.ddc $dir/office.ddc; fi
 done
+# the generator locks nothing: lock the length of every wall of the lowest storey, as a used project has
+python - "$dir/office.ddc" <<'PY'
+import math, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+rows = c.execute("SELECT id, ax, ay, bx, by FROM wall WHERE level = (SELECT id FROM level ORDER BY elevation LIMIT 1)").fetchall()
+c.executemany("INSERT INTO constraint_rule(kind, walls, value) VALUES ('lock_len', ?, ?)", [(str(i), math.hypot(bx - ax, by - ay)) for i, ax, ay, bx, by in rows])
+c.commit()
+print(len(rows), "walls locked")
+PY
