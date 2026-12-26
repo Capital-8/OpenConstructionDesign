@@ -1,0 +1,11 @@
+run arch.component
+frames 60
+shot component-picker.png
+pick-cat furniture
+frames 60
+shot furniture-picker.png
+key escape
+run mep.light
+pick-cat 
+frames 60
+shot lighting-picker.png

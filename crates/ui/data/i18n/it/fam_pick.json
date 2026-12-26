@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Famiglie",
+ "fam_pick.not_loaded": "non ancora caricata",
+ "fam_pick.whole": "Tutta la libreria…",
+ "fam_pick.search": "Cerca famiglie",
+ "fam_pick.search_window": "Cerca finestre",
+ "fam_pick.search_door": "Cerca porte",
+ "fam_pick.sizes": {
+  "one": "# misura",
+  "other": "# misure"
+ },
+ "fam_pick.simple_window": "Finestra semplice",
+ "fam_pick.simple_door": "Porta semplice",
+ "fam_pick.roof": "Finestre da tetto: Componente"
+}

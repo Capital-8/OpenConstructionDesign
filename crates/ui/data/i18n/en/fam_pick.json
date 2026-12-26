@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Families",
+ "fam_pick.not_loaded": "not loaded yet",
+ "fam_pick.whole": "Whole library…",
+ "fam_pick.search": "Search families",
+ "fam_pick.search_window": "Search windows",
+ "fam_pick.search_door": "Search doors",
+ "fam_pick.sizes": {
+  "one": "# size",
+  "other": "# sizes"
+ },
+ "fam_pick.simple_window": "Simple window",
+ "fam_pick.simple_door": "Simple door",
+ "fam_pick.roof": "Roof windows: Component"
+}
