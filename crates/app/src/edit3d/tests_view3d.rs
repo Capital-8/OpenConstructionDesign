@@ -69,8 +69,7 @@ impl Rig {
         let rect = self.a.view.e3.rect.expect("a frame was drawn");
         let wp = WorkPlane::level(self.a.ed.level, 0.0);
         let ad = adapter(&self.a.view.camera, rect, self.a.ed.elevation, &wp);
-        let s = ad.project_at(v3(p[0], p[1], p[2])).expect("in front of the camera");
-        egui::pos2(s[0] as f32, s[1] as f32)
+        Pos2::from(ad.project(v3(p[0], p[1], p[2])).expect("in front of the camera"))
     }
 
     fn mouse(&mut self, at: Pos2, pressed: bool) {
