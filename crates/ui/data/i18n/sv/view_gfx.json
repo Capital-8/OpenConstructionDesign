@@ -63,6 +63,8 @@
  "view_gfx.vv.template_banner": "Mallen “{name}” styr: {fields}",
  "view_gfx.vv.detail": "Detaljnivå",
  "view_gfx.vv.thin": "Tunna linjer",
+ "view_gfx.vv.marks": "Villkorsmarkeringar",
+ "view_gfx.vv.marks.tip": "På: märken för alla väggar på detta plan. Av: bara för markerade väggar och väggen under pekaren.",
  "view_gfx.vv.tab.categories": "Kategorier",
  "view_gfx.vv.tab.filters": "Filter",
  "view_gfx.vv.category": "Kategori",

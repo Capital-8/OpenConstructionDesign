@@ -806,6 +806,7 @@ impl PlanView {
             let b = egui::PointerButton::Primary;
             i.pointer.button_double_clicked(b) || i.pointer.button_triple_clicked(b)
         }) && ui.rect_contains_pointer(resp.rect);
+        ed.mark_double = dbl;
         if dbl
             && !self.drawings.pick_mode
             && !ed.tool_armed()
@@ -963,6 +964,11 @@ impl PlanView {
             .filter(|_| !ed.tool_armed() && !ed.opening_mode)
             .and_then(|h| crate::pick_rules::hover_cached(ed, &self.b.vis, to_w(h)));
         let hot = self.pcycle.chosen().or(hot);
+        let hot_wall = hot.and_then(|s| match s {
+            Sel::Wall(id) => Some(id),
+            _ => None,
+        });
+        crate::constraints_ui::hover(ed, hot_wall, hover.map(to_w));
         let hot_cw = hot.filter(|s| matches!(s, Sel::Slab(_) | Sel::Curtain(_) | Sel::Panel(..)));
         let cls = crate::plan_range::classes(ed);
         // slabs of the level below that the view range reaches: halftone dashed outline
@@ -2359,6 +2365,12 @@ pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
 pub(crate) fn room_label_at(ctx: &egui::Context, p: Pos2) -> Option<(i64, Pos2)> {
     let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;
     hits.iter().find(|(_, r)| r.contains(p)).map(|(id, r)| (*id, r.center()))
+}
+
+/// The frames of all the automatic room labels the last frame painted.
+pub(crate) fn room_label_rects(ctx: &egui::Context) -> Vec<egui::Rect> {
+    let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)));
+    hits.unwrap_or_default().into_iter().map(|h| h.1).collect()
 }
 
 /// The frame of a room's automatic label, as the last frame painted it.
