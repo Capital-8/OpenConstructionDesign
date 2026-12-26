@@ -1117,6 +1117,76 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
     assert_ne!(rows(&ed, "roof"), rows_before[3]);
 }
 
+/// Of every component and opening with a key: its room or wall in that key, and what it is.
+fn homes(ed: &Editor) -> BTreeMap<(String, i64), (String, String)> {
+    let sql = "SELECT p.kind, p.ref, CAST(p.value AS TEXT), COALESCE((SELECT f.name FROM comp c JOIN comp_type t ON t.id=c.ctype \
+               JOIN comp_family f ON f.id=t.family WHERE p.kind='comp' AND c.id=p.ref), '') \
+               FROM prop p WHERE p.key=?1 AND p.kind IN ('comp','opening')";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([ddc_model::KEY_PROP], |r| {
+        let (key, family): (String, String) = (r.get(2)?, r.get(3)?);
+        let (at, item) = key.rsplit_once('/').unwrap();
+        let what = if family.is_empty() { item.split(['-', '#']).next().unwrap().to_string() } else { family };
+        Ok(((r.get(0)?, r.get(1)?), (at.to_string(), what)))
+    })
+    .unwrap()
+    .collect::<Result<_, _>>()
+    .unwrap()
+}
+
+/// Higher floors and a steeper roof lay the rooms out anew. A fixture or opening that still has
+/// one of its kind in its room or wall stays the same element, and no note is lost unnamed.
+#[test]
+fn a_taller_house_keeps_the_fixtures_of_its_rooms_and_every_note_on_them() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let changes = json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}});
+    let provider = two_turns(tool("generate_project", json!({"spec": spec})), tool("revise_project", changes));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let was = homes(&ed);
+    assert!(was.keys().any(|k| k.0 == "comp") && was.keys().any(|k| k.0 == "opening"));
+    let text = |kind: &str, id: i64| format!("note of {kind} {id}");
+    for (kind, id) in was.keys() {
+        let note = rusqlite::types::Value::Text(text(kind, *id));
+        ed.model.set_prop(kind, *id, "Note", Some((note, ""))).unwrap();
+    }
+    ed.reload().unwrap();
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    let results = tool_results(&provider);
+    let (reply, err) = results.last().unwrap();
+    assert!(!err, "{reply}");
+    if !s.can_apply() {
+        s.allow_large(true);
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    let before = live_hash(&ed.model);
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let now = homes(&ed);
+    let mut made: Vec<&(String, String)> = now.iter().filter(|(k, _)| !was.contains_key(k)).map(|x| x.1).collect();
+    for ((kind, id), home) in &was {
+        let note: Option<String> = ed
+            .model
+            .props(kind, *id)
+            .unwrap()
+            .into_iter()
+            .find_map(|p| (p.0 == "Note").then(|| format!("{:?}", p.1)));
+        if let Some(is) = now.get(&(kind.clone(), *id)) {
+            assert_eq!(is.1, home.1, "{kind} {id} became another thing");
+            assert!(note.is_some_and(|n| n.contains(&text(kind, *id))), "{kind} {id} lost its note");
+            continue;
+        }
+        assert!(reply.contains(&text(kind, *id)), "{kind} {id} {home:?} went with its note unnamed");
+        let twin = made.iter().position(|m| *m == home);
+        assert!(twin.is_none(), "{kind} {id} {home:?} was deleted and drawn again");
+        made.retain(|m| *m != home);
+    }
+    ed.undo();
+    assert_eq!(live_hash(&ed.model), before, "one undo gives the model back");
+}
+
 fn level_names(ed: &Editor) -> Vec<String> {
     let mut st = ed
         .model
