@@ -684,6 +684,14 @@ fn parse_value(s: &str, angle: bool, ed: &Editor) -> Option<f32> {
     }
 }
 
+/// The value of a gizmo drag: an angle, or a distance whose minus turns it the other way.
+fn move_value(s: &str, rotate: bool, ed: &Editor) -> Option<f32> {
+    if rotate {
+        return parse_value(s, true, ed);
+    }
+    crate::units::parse_typed_signed(s, ed.tool.units, crate::units::ui_decimal_mark()).ok().map(|v| v as f32)
+}
+
 /// The click target while the scene index is still building: exact hits, the same filter
 /// and Tab position as hover.
 fn exact_target(
@@ -1391,7 +1399,7 @@ impl Edit3d {
                     let typed = self
                         .typing
                         .as_deref()
-                        .and_then(|s| parse_value(s, d.is_rotate(), ed));
+                        .and_then(|s| move_value(s, d.is_rotate(), ed));
                     let step = step_at(d.origin);
                     let ang = if mods.shift { 15.0 } else { 5.0 };
                     let cur = d.xform(r, snap_p, step, ang).filter(|_| body.is_none_or(|b| b.live));

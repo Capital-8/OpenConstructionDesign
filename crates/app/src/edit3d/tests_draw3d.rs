@@ -222,3 +222,34 @@ fn a_floor_is_drawn_in_3d() {
 fn a_roof_is_drawn_in_3d() {
     outline("e3d.roof", "roof", "SELECT x, y FROM roof_vertex");
 }
+
+#[test]
+fn a_typed_minus_distance_moves_the_other_way() {
+    let mut r = Rig::new("e3d.wall");
+    r.click(0.0, 0.0);
+    r.click(4.0, 0.0);
+    r.key(Key::Escape);
+    r.leave();
+    let (w, top) = (r.a.ed.walls[0].id, r.a.ed.elevation + r.a.ed.walls[0].height);
+    let mut e = std::mem::take(&mut r.a.view.e3);
+    e.set_sel(&mut r.a.ed, vec![Target::new(Cat::Wall, w)]);
+    r.a.view.e3 = e;
+    r.settle();
+    let rect = r.a.view.e3.rect.expect("a frame was drawn");
+    let wp = WorkPlane::level(r.a.ed.level, 0.0);
+    let ad = adapter(&r.a.view.camera, rect, r.a.ed.elevation, &wp);
+    let screen = |x: f64| {
+        let s = ad.project_at(v3(x, 0.0, top)).expect("in front of the camera");
+        egui::pos2(s[0] as f32, s[1] as f32)
+    };
+    let (from, to) = (screen(1.0), screen(1.7));
+    r.frame(vec![Event::PointerMoved(from)]);
+    r.frame(vec![Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE }]);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+    }
+    r.frame(vec![Event::Text("-2000".into())]);
+    r.key(Key::Enter);
+    let s = &r.a.ed.walls[0];
+    assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{:?} {:?}", (s.a, s.b), r.a.ed.status);
+}
