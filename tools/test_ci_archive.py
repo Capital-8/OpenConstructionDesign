@@ -6,8 +6,11 @@ The shards of an archive must run exactly what tools/ci_shard.py runs with cargo
 with the same libtest arguments."""
 import contextlib
 import io
+import json
 import os
 import re
+import subprocess
+import shutil
 import sys
 import unittest
 
@@ -276,6 +279,30 @@ class Part(unittest.TestCase):
             if filters != "-":
                 runs += libtest(names, filters.split())
         self.assertEqual(sorted(runs), sorted(names))
+
+
+class BranchCheckSides(unittest.TestCase):
+    """The lines of branch-check.yml that lay out the jobs, run as the step runs them."""
+
+    def sides(self, pkgs, os_, without="-"):
+        with open(os.path.join(a.ROOT, ".github", "workflows", "branch-check.yml"), encoding="utf-8") as f:
+            text = f.read()
+        start = text.index("            # the whole ddc-render suite")
+        block = text[start:text.index('          echo "sides=', start)].rsplit("          done\n", 1)[0]
+        script = f'sides=""; pairs=""; sfx=""; b=x; w={without}; os={os_}; pk="{pkgs}"\n{block}\necho "[${{sides#,}}]"\n'
+        out = subprocess.run([shutil.which("bash"), "-eo", "pipefail", "-s"], input=script.encode(), capture_output=True, check=True)
+        return [(s["side"], s["sfx"], s["shard"], s["pkgs"]) for s in json.loads(out.stdout)]
+
+    def test_windows_runs_ddc_render_in_five_jobs_of_its_own(self):
+        parts = [("with", f"-r{k}", f"{k}/5", "ddc-render") for k in range(1, 6)]
+        self.assertEqual(self.sides("ddc-render", "windows-latest"), [("with", "", "", ""), *parts])
+        self.assertEqual(self.sides("ddc-model ddc-render", "windows-latest"), [("with", "", "", "ddc-model"), *parts])
+        both = self.sides("ddc-render", "windows-latest", "old")
+        self.assertEqual([s[0] for s in both], ["with", "without"] * 6)
+
+    def test_every_other_run_is_one_job(self):
+        self.assertEqual(self.sides("ddc-render", "ubuntu-latest"), [("with", "", "", "ddc-render")])
+        self.assertEqual(self.sides("ddc-model", "windows-latest"), [("with", "", "", "ddc-model")])
 
 
 class Matrix(unittest.TestCase):
