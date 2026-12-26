@@ -17,6 +17,7 @@ import json
 import pathlib
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -193,15 +194,20 @@ class T:
         top = max(c for c, _ in colours) / (mid.size[0] * mid.size[1])
         return len(colours), top
 
-    # ---- the checks
-    def web_1a_demo_project_loads_with_progress_to_the_end(self):
-        path, want = self.sample()
-        ctx = self.context()
-        site = self.tmp / "site"
+    def app_page(self, page="site.html"):
+        """A folder with one of the site pages, the bundle and the sample project; returns its address."""
+        path, _ = self.sample()
+        site = self.tmp / page.split(".")[0]
         site.mkdir(exist_ok=True)
         version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
-        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
-        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        (site / "index.html").write_text((WEB / page).read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        return serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})[1]
+
+    # ---- the checks
+    def web_1a_demo_project_loads_with_progress_to_the_end(self):
+        want = self.sample()[1]
+        ctx = self.context()
+        base = self.app_page()
         g = ctx.new_page()
         errors = []
         g.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
@@ -231,7 +237,6 @@ class T:
         got = json.loads(g.evaluate("window.ddc.ed.counts()"))
         assert got == want and got.get("wall", 0) > 0, (got, want)
         assert not errors, errors
-        srv.shutdown()
         ctx.close()
 
     def web_1b_demo_model_is_drawn_without_console_errors(self):
@@ -364,6 +369,82 @@ class T:
         assert p.counts() == before
         big.unlink()
 
+    def web_6_middle_button_and_wheel_belong_to_the_editor(self):
+        p = self.demo(self.context(WIDE))
+        p.act(lambda: p.key("Control+3"))
+        # a page longer and wider than its window: what the editor leaves to the browser would scroll it
+        p.ev("""() => {
+            const s = document.createElement('style');
+            s.textContent = 'html, body { overflow: auto !important } #far { position: absolute; left: 0; top: 0; width: 4000px; height: 4000px; pointer-events: none }';
+            document.head.append(s);
+            const far = document.createElement('div');
+            far.id = 'far';
+            document.body.append(far);
+            window.presses = [];
+            window.addEventListener('mousedown', e => window.presses.push([e.button, e.defaultPrevented]));
+        }""", 0)
+        scrolled = lambda: p.ev("[scrollX, scrollY, document.body.scrollLeft, document.body.scrollTop]")
+        m, (x, y) = p.g.mouse, (800, 500)
+        shot = lambda: p.g.screenshot()
+        m.move(x, y)
+        p.settle()
+        before = shot()
+        def drag(keys=()):
+            for k in keys:
+                p.g.keyboard.down(k)
+            m.down(button="middle")
+            m.move(x + 60, y + 30, steps=5)
+            m.up(button="middle")
+            for k in keys:
+                p.g.keyboard.up(k)
+            m.move(x, y)
+        for keys in ((), ("Shift",), ("Control",)):
+            p.act(lambda: drag(keys))
+            after = shot()
+            assert after != before, f"the middle drag with {keys} moved nothing"
+            assert scrolled() == [0, 0, 0, 0], f"the middle drag with {keys} scrolled the page: {scrolled()}"
+            before = after
+        pressed = p.ev("window.presses")
+        assert pressed and all(q == [1, True] for q in pressed), f"a middle press was left to the browser: {pressed}"
+        for keys in ((), ("Shift",), ("Control",)):
+            for k in keys:
+                p.g.keyboard.down(k)
+            m.wheel(0, 100)
+            p.g.wait_for_timeout(600)
+            for k in keys:
+                p.g.keyboard.up(k)
+            assert scrolled() == [0, 0, 0, 0], f"the wheel with {keys} scrolled the page: {scrolled()}"
+        assert shot() != before, "the wheel zoomed nothing"
+        self.shot(p, "mouse_3d")
+
+    def web_7_keys_and_a_pinch_zoom_the_view_and_not_the_page(self):
+        p = self.demo(self.context(WIDE))
+        m, k = p.g.mouse, p.g.keyboard
+        page = lambda: p.ev("[devicePixelRatio, visualViewport.scale, scrollX, scrollY]")
+        shot = lambda: p.g.screenshot()
+        was = page()
+        for view in ("Control+1", "Control+3"):
+            p.act(lambda: p.key(view))
+            m.move(800, 500)
+            p.settle()
+            before = shot()
+            for key in ("+", "-"):
+                p.act(lambda: k.press(key))
+                after = shot()
+                assert after != before, f"{view}: the key {key} zoomed nothing"
+                before = after
+            # Chrome tells a pinch as a wheel with Ctrl and small steps
+            k.down("Control")
+            p.act(lambda: [m.wheel(0, -8) for _ in range(6)])
+            k.up("Control")
+            assert shot() != before, f"{view}: the pinch zoomed nothing"
+            assert page() == was, f"{view}: the page itself was zoomed: {page()}"
+        before = shot()
+        p.act(lambda: (k.down("ArrowRight"), p.g.wait_for_timeout(300), k.up("ArrowRight")))
+        assert shot() != before, "the arrow key turned nothing"
+        assert page() == was, f"the arrow key scrolled the page: {page()}"
+        self.shot(p, "keys_3d")
+
     # ---- run
     def web_7_an_emoji_fetches_its_font_again_after_a_failed_try(self):
         ctx, off, asks = self.context(), [True], []
@@ -406,6 +487,136 @@ class T:
         assert len(asks) == n, "a font that has arrived is not fetched again"
         srv.shutdown()
 
+    def web_6_a_mouse_edits_at_any_size_and_touch_alone_only_looks(self):
+        """The online demo page: editing with a mouse whatever the size, a line with a way out on touch alone."""
+        base = self.app_page("demo.html")
+        # touch emulation takes the mouse away, so the page is told of the trackpad beside the touch screen
+        mixed = "const mq = matchMedia.bind(window); window.matchMedia = (q) => (q === '(any-pointer: fine)' ? { matches: true } : q === '(pointer: fine)' ? { matches: false } : mq(q));"
+        #         width, height, touch only, main pointer coarse beside a trackpad
+        cases = [(1366, 768, 0, 0), (1280, 720, 0, 0), (1536, 864, 0, 0), (960, 540, 0, 0), (683, 768, 0, 0), (1180, 820, 0, 1), (1180, 820, 1, 0), (390, 844, 1, 0)]
+        for w, h, touch, coarse in cases:
+            size = {"width": w, "height": h}
+            ctx = self.browser.new_context(viewport=size, screen=size, has_touch=bool(touch or coarse), is_mobile=bool(touch))
+            if coarse:
+                ctx.add_init_script(mixed)
+            p = Page(ctx, f"{base}/?lang=en", self.ext)
+            p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+            p.ev("window.ddc.ed.watch_screen(true)")
+            p.settle()
+            name = f"{w}x{h}{' touch' if touch else ' main pointer coarse' if coarse else ''}"
+            self.shot(p, "device_" + name.replace(" ", "_"))
+            note = p.g.get_by_text("Edit anyway")
+            assert p.ev("window.ddc.ed.view_only()") == bool(touch), f"{name}: view only is {not touch}"
+            assert note.count() == touch, f"{name}: the line is there {note.count()} times"
+            if touch:
+                note.tap()
+                assert not p.ev("window.ddc.ed.view_only()") and note.count() == 0, f"{name}: Edit anyway did not turn editing on"
+            assert not p.errors, f"{name}: {p.errors[:3]}"
+            ctx.close()
+        # a page newer than its bundle: the rule's file is missing
+        ctx = self.browser.new_context(viewport={"width": 1280, "height": 720})
+        ctx.route("**/device.js*", lambda r: r.fulfill(status=404))
+        p = Page(ctx, f"{base}/?lang=en", self.ext)
+        p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+        assert not p.ev("window.ddc.ed.view_only()"), "without device.js a mouse still edits"
+        ctx.close()
+
+    def web_8_a_form_opens_at_once_while_its_picture_waits_for_a_font(self):
+        from PIL import Image
+
+        path, _ = self.sample()
+        site = self.tmp / "site8"
+        site.mkdir(exist_ok=True)
+        version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
+        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        wait_line, lost_line = "loading\u2026", "The view could not be captured just now."
+
+        def page():
+            ctx, held = self.context(), []
+            ctx.route("**/NotoEmoji.ttf*", lambda r: held.append(r))  # neither answered nor refused
+            p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
+            p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+            p.ev("window.ddc.ed.watch_screen(true)")
+            p.settle()
+            p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+            return p, held
+
+        def until(p, what, ok, limit):
+            end = time.time() + limit
+            while not ok({t["t"] for t in p.screen()["texts"]}):
+                assert time.time() < end, f"{what}\n{p.dump(p.screen())}"
+                p.g.wait_for_timeout(100)
+
+        def search(p, name):
+            # a focused field paints its blinking caret twice a second: no rest to wait for
+            p.key("Control+k")
+            p.g.wait_for_timeout(500)
+            p.g.keyboard.type(name)
+            until(p, f"the search does not show {name!r}", lambda t: name in t, 10)
+            p.g.wait_for_timeout(500)
+
+        def emoji(p, held):
+            p.ev("window.ddc.ed.set_project_name('\\u{1F600} Haus')")
+            until(p, "the emoji asked for no font", lambda _: held, 20)
+
+        # the font comes late: the form is there at once, takes text, and gets its picture
+        p, held = page()
+        search(p, "New issue from selection")
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the new issue did not open while its picture waits", lambda t: {"Title", "Create issue", wait_line} <= t, 5)
+        t = p.find(p.screen(), "Title")
+        p.click_at(t["x"] + 60, t["y"] + t["h"] + 16)
+        p.g.keyboard.type("Crack")
+        until(p, "the form takes no text while it waits", lambda t: "Crack" in t, 5)
+        self.shot(p, "issue_picture_waits")
+        held.pop().continue_()
+        until(p, "the font came, the picture did not", lambda t: "Create issue" in t and wait_line not in t, 20)
+        s = p.screen()
+        assert p.find(s, "Crack") and not p.find(s, lost_line), p.dump(s)
+        self.shot(p, "issue_picture_taken")
+        p.act(lambda: p.click_text("Create issue"))
+        search(p, "Issues")
+        p.g.keyboard.press("Enter")
+        until(p, "the new issue is not open in the list", lambda t: {"1 of 1", "Due date"} <= t, 10)
+        t = p.find(p.screen(), "Due date")
+        p.g.mouse.move(t["x"] + 10, t["y"] + 5)
+        p.g.mouse.wheel(0, 600)  # the line about the picture is at the end of the details
+        until(p, "the issue has no picture", lambda t: any("has a saved view" in x and x.endswith("snapshot") for x in t), 10)
+        self.shot(p, "issue_with_picture")
+        # the picture is in the project file: one, of the whole canvas, at most 1280 px long, and not blank
+        db = self.tmp / "issue.ddc"
+        db.write_bytes(bytes(p.ev("Array.from(window.ddc.ed.save_model())")))
+        con = sqlite3.connect(db)
+        rows = con.execute("SELECT title, snapshot FROM issue").fetchall()
+        con.close()
+        assert [(t, bool(b)) for t, b in rows] == [("Crack", True)], [(t, len(b or b"")) for t, b in rows]
+        png = rows[0][1]
+        w, h = p.ev("(() => { const c = document.querySelector('canvas'); return [c.width, c.height]; })()")
+        long = max(w, h, 1280)
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        colours = len(im.getcolors(maxcolors=1 << 22))
+        print(f"stored pictures: {len(rows)}, {len(png)} bytes, {im.size[0]}x{im.size[1]} px, {colours} colours, canvas {w}x{h}", flush=True)
+        assert im.size == (w * 1280 // long, h * 1280 // long), (im.size, w, h)
+        assert colours > 50, colours
+        if self.shots:
+            (self.shots / "issue_stored_picture.png").write_bytes(png)
+        p.g.context.close()
+
+        # the font never comes: the report opens at once and says that it has no picture
+        p, held = page()
+        search(p, "Report a problem")
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the report did not open while its picture waits", lambda t: {"What happened", wait_line} <= t, 5)
+        until(p, "the report does not say that it has no picture", lambda t: lost_line in t and wait_line not in t, 25)
+        s = p.screen()
+        assert p.find(s, "What happened") and not p.find(s, "window.png"), p.dump(s)
+        self.shot(p, "report_without_picture")
+        p.g.context.close()
+        srv.shutdown()
+
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)
@@ -420,7 +631,10 @@ class T:
                 self.fails.append(n)
                 print(f"test {n} ... FAILED  # {time.time() - t0:.0f}s", flush=True)
                 msg = str(e) or traceback.format_exc()
-                print("\n".join("    " + l for l in msg.splitlines()[:140]), flush=True)
+                rows = msg.splitlines()
+                # what was opened last is painted last
+                rows = rows if len(rows) <= 160 else rows[:60] + ["    ..."] + rows[-100:]
+                print("\n".join("    " + l for l in rows), flush=True)
             for c in self.browser.contexts:
                 c.close()
         ran = len([n for n in names if not self.only or n in self.only])
