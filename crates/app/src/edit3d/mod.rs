@@ -48,6 +48,8 @@ mod zone_shaft3d;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_draw3d;
+#[cfg(test)]
 mod tests_roof_host;
 #[cfg(test)]
 mod tests_ai_edit;
