@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- The generator puts the second stair of a wing or a long building at the end far from the first one, and adds a third where the stairs would be too narrow with one of them lost. Before, two stairs could stand next to each other and be lost together.
+
 ## 2.1.3 (unreleased)
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
