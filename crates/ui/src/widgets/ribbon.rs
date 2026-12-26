@@ -2970,18 +2970,27 @@ mod tests {
     }
 
     /// The main commands of the building tabs and of Modify are large buttons with the drawing of
-    /// 32 points: in every language at 1600 and 1920; at 1366 long words may leave some of them
-    /// the small labelled form (`no_group_is_folded_while_it_would_fit` holds the reason).
+    /// 32 points at 1600 and 1920. One stays small at 1600 only where long words leave no room for
+    /// it even with every rare command in a "More" list; at 1920 none does.
     #[test]
     fn main_commands_are_large_from_1600() {
         let mut small: Vec<String> = vec![];
         for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
             each_layout_at(lang, &[1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
-                for ((g, i), d) in lay.groups.iter().zip(ins).zip(draws) {
+                let large: Vec<bool> = lay.groups.iter().zip(ins).map(|(g, i)| i.main_large(g.stage)).collect();
+                for (at, ((g, i), d)) in lay.groups.iter().zip(ins).zip(draws).enumerate() {
+                    let widths = (0..ins.len()).map(|n| rl::mains_only(&ins[n], n == at || large.get(n) == Some(&true), &m));
+                    let need = widths.sum::<f32>() + m.group_gap * (ins.len() - 1) as f32;
                     for (n, e) in d.entries.iter().enumerate() {
                         let main = e.size == Size::Large && i.items[n].daily.is_some();
                         if main && !g.items.iter().any(|p| p.item == n && p.size == Size::Large) {
-                            small.push(format!("{lang:?} {tab} @{w}: {}", e.cmd.id));
+                            let line = format!("{lang:?} {tab} @{w}: {} needs {need} of {}", e.cmd.id, band_w(w));
+                            if w >= 1920.0 || need <= band_w(w) {
+                                small.push(line);
+                            } else {
+                                println!("no room: {line}");
+                            }
                         }
                     }
                 }

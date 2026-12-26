@@ -5091,7 +5091,7 @@ fn ribbon_mirrors_in_arabic() {
     assert!(arrows >= 1, "no split button with an off-centre arrow checked in Arabic: {seen:#?}");
 }
 
-/// A menu row shows its whole name: the text stays inside the row, before its keys.
+/// A row of a "More" list shows its whole name: the text stays inside the row, before its keys.
 #[test]
 fn ribbon_menu_rows_hold_their_text() {
     let mut bad = vec![];
@@ -5099,15 +5099,16 @@ fn ribbon_menu_rows_hold_their_text() {
     for lang in [Lang::En, Lang::De] {
         let mut r = RibbonRig::new(lang, 1280.0, "arch");
         let p = r.settle(3);
-        let title = r.cat.t("rgroup.build");
-        let Some(head) = p.controls.iter().find(|c| c.label == title && c.rect.top() >= ddc_ui::theme::ribbon::TAB_H).map(|c| c.rect) else {
-            bad.push(format!("{lang:?}: no group button {title:?}"));
+        let title = format!("{}: {}", r.cat.t("ribbon.overflow"), r.cat.t("rgroup.build"));
+        let Some(head) = p.controls.iter().find(|c| c.label == title).map(|c| c.rect) else {
+            bad.push(format!("{lang:?}: no {title:?} in {:?}", p.controls));
             continue;
         };
         r.click(head.center());
         let open = r.settle(3);
-        let rows: Vec<&Control> = open.controls.iter().filter(|c| c.rect.top() >= head.bottom() - EPS).collect();
-        for (t, at) in &open.spans {
+        // the list covers a part of the band: what stood there before is no row of it
+        let rows: Vec<&Control> = open.controls.iter().filter(|c| !p.controls.iter().any(|b| b.id == c.id)).collect();
+        for (t, at) in open.spans.iter().filter(|s| !p.spans.contains(s)) {
             let Some(row) = rows.iter().find(|x| x.rect.contains(at.center())) else { continue };
             rows_seen += 1;
             if at.left() < row.rect.left() - EPS || at.right() > row.rect.right() + EPS {
