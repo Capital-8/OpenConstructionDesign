@@ -10,6 +10,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- The 3D view no longer offers picture width, height and resolution, which no export read.
 - A distance typed with a minus during a move in 3D goes the other way.
 - Ctrl+Z while something is dragged in 3D drops the drag instead of undoing the step before it.
 - Hide and isolate category on a column, beam or roof take that kind only, not everything without a category.
