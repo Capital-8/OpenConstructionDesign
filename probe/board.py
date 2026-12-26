@@ -22,11 +22,14 @@ def labels(w):
     q = f['L']; return [('2 L 160x160x15', 8, 40, *q['diag'], 105, 49), ('rivets d22, pitch 75', 8, 66, *q['rivet'], 131, 75),
         ('gusset PL 14', 8, 172, *q['gusset'], 90, 181), ('chord 2 L 200x200x16 + PL 450x16', w-222, B.JH-27, *q['chord'], w-60, B.JH-26)]
 def elev(x, y, w, h):
-    top, bot = 36, 12; kk = (h-top-bot)/(ey1-ey0+28); iw = 524*kk; o = ''
+    top, bot = 40, 10; kk = (h-top-bot)/(ey1-ey0+28); iw = 524*kk; o = ''
     img = f'<img src="{el[0].as_uri()}" style="left:4px;top:{top}px;width:{iw:.1f}px">'
     for t, z in (('330 m', 330), ('276.1', 276.1), ('115.7', 115.7), ('57.6', 57.6), ('0', 0)):
         o += f'<div class="e" style="left:{iw+8:.0f}px;top:{top+(14+(330-z)*k)*kk-7:.0f}px">{t}</div>'
     return f'<div class="p" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px">{img}{o}<div class=t>Levels</div></div>'
+def drawing(x, y, w, h):
+    q = min((w-16)/sm[1][2], (h-46)/sm[1][3]); iw = sm[1][2]*q
+    return (f'<div class="p" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px"><img src="{sm[0].as_uri()}" style="left:{(w-iw)/2:.1f}px;top:39px;width:{iw:.1f}px"><div class=t>Its drawing, mm</div></div>')
 def at(box, src, w, h, p):
     l, t, r, b = box; q = max(w/(r-l), h/(b-t)); return (w-(r-l)*q)/2+(p[0]-l)*q, (h-(b-t)*q)/2+(p[1]-t)*q
 def link(W, H, a, c):
@@ -36,16 +39,16 @@ tw = B.crop(R/f['t'][0], f['t'][1], 'tower'); jo = B.crop(R/f['j'][0], f['j'][1]
 W, g, a, H = 863, 12, 512, 540; c = W-a-g; B.JH = 292; d = 206
 m = at(tw[1], 0, a, H, f['m'])
 html = (B.panel(0, 0, a, H, tw, '', ring=(*f['m'], 11)) + '<div class=s>' + B.panel(a+g, 0, c, B.JH, jo, 'One joint', labels(c)) + '</div>'
-        + B.panel(a+g, B.JH+g, d, H-B.JH-g, sm, 'Its drawing, mm', fit='contain', pad=6, extra='').replace('top:', 'top:', 1) + elev(a+2*g+d, B.JH+g, c-d-g, H-B.JH-g)
+        + drawing(a+g, B.JH+g, d, H-B.JH-g) + elev(a+2*g+d, B.JH+g, c-d-g, H-B.JH-g)
         + link(W, H, (m[0]+11, m[1]-1), (a+g+1, m[1]-14)))
 B.shoot(n, W, H, html)
 W, a, H = 375, 375, 400; B.JH = 316; m = at(f['p'], 0, a, H, f['m']); y = H+10; h3 = 262
 html = (B.panel(0, 0, a, H, tw, '', ring=(*f['m'], 11)) + '<div class=s>' + B.panel(0, y, a, B.JH, jo, 'One joint', labels(a)) + '</div>'
-        + B.panel(0, y+B.JH+10, 232, h3, sm, 'Its drawing, mm', fit='contain', pad=6) + elev(242, y+B.JH+10, 133, h3)
+        + drawing(0, y+B.JH+10, 232, h3) + elev(242, y+B.JH+10, 133, h3)
         + link(W, y+20, (m[0]+4, m[1]+11), (a-40, y+1)))
 B.shoot(n+'-phone', W, y+B.JH+10+h3, html)
 from PIL import Image
-for q, w in ((n, 1500), (n+'-phone', 750)):
+for q, w in ((n, 1200), (n+'-phone', 640)):
     i = Image.open(B.OUT/f'{q}.png'); o = Image.new('RGB', i.size, 'white'); o.paste(i, mask=i.split()[3]); o.thumbnail((w, 3000)); u = 80
     while u > 30:
         o.save(R/f'{q}.jpg', quality=u, optimize=True)

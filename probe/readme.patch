@@ -1,0 +1,36 @@
+--- a/README.md
++++ b/README.md
+@@ -243,12 +243,16 @@
+ > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
+ > 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
+ 
+-<p align="center"><img src="docs/images/readme/story/eiffel-levels.webp" alt="One of the finished towers after three prompts: the 3D model from the front, and beside it the east elevation from its own drawing sheet with the levels from 0 to 330 m" width="100%"></p>
+-
+-One of the finished towers after the third prompt, and the elevation from its own drawing sheet.
+-
+-<details>
+-<summary><b>The full first prompt</b></summary>
++The picture below is not the answer to that prompt. A later agent session wrote the tower again as one
++script, built with version 2.1.2: 9,856 parts, with one joint riveted in full. The drawing of the joint and
++the elevation come from the same script.
++
++<p align="center"><picture><source media="(max-width: 700px)" srcset="docs/images/readme/story/eiffel-joint-phone.webp"><img src="docs/images/readme/story/eiffel-joint.webp" alt="A lattice model of the Eiffel Tower seen from the ground, a line from its shaft to one riveted joint with the sections of its parts, the dimensioned drawing of that joint, and the south elevation with the levels from 0 to 330 m" width="100%"></picture></p>
++
++Views and drawings are the program's own output; the labels, the marker and the line were added afterwards.
++
++<details>
++<summary><b>The full first prompt, and a tower from the film</b></summary>
+ <br>
+ 
+ > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
+@@ -261,6 +265,10 @@
+ > Eiffel paint; no lofted solids, keep this turn under 6,000 elements so the editor stays fast. Add
+ > levels Ground and First Platform. Render it from the south-west and the ground to check, then list
+ > the changes and the element counts.
++
++<p align="center"><img src="docs/images/readme/story/eiffel-levels.webp" alt="One of the finished towers after three prompts: the 3D model from the front, and beside it the east elevation from its own drawing sheet with the levels from 0 to 330 m" width="100%"></p>
++
++One of the finished towers after the third prompt, and the elevation from its own drawing sheet.
+ 
+ </details>
+ 
