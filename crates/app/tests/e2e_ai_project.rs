@@ -1665,6 +1665,9 @@ fn revise_diag(person: bool) {
     for d in plan.diff.iter().filter(|d| format!("{:?}", d.kind).starts_with("De") || format!("{:?}", d.kind).starts_with("Rem")) {
         eprintln!("DIAG gone {:?} {:?} {}", d.key, d.level, d.label);
     }
+    eprintln!("DIAG can apply unasked {} issues {:?}", s.can_apply(), plan.issues);
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
     apply_and_check(&mut s, &mut ed);
     eprintln!("DIAG one undo and redo gave the exact model");
     for (t, id, what) in &own {
