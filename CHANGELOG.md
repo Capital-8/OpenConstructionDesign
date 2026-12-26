@@ -50,6 +50,13 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
+- Browser editor: a computer with a mouse or trackpad edits at every window size, browser zoom and display scaling; before, a window under 900 pixels wide opened view only without saying so. Tablets and phones without one still open view only, now with a line that says so and an "Edit anyway" button.
+- Ribbon in a narrow window: the "More" label no longer runs into its arrow, and a group with one or two small buttons stands in the middle of the band.
+
+- The standard mouse scheme follows the usual mouse controls of BIM programs. Shift with the middle button orbits around the middle of everything selected, or of the visible model when nothing is; "orbit around the centre" switches to the point under the cursor. Ctrl with the middle button zooms, the grabbed point stays under the cursor while panning, and a double middle click shows the whole visible model in every view.
+- One wheel notch is the same zoom step in 3D, plan, section, sheet, family and print preview, on the desktop and in the browser, without smoothing; touchpads keep their fine zoom.
+- Working without a mouse: the keys + and - zoom in 3D, plan, section and sheet, held down they go on, and Alt with them zooms while you type a length. In 3D the arrow keys turn the view, Shift with them moves it, and there are + and - buttons at the edge. A new Touchpad setting, off at first, makes two fingers move the view on every system, a pinch zoom and Alt with two fingers turn it; while it is off, touchpads and wheels work as before. The zoom commands are in the command list, and their keys can be changed.
+- Ctrl adds to the selection and Shift removes from it in 3D, plan, section and sheet. A section has a selection frame and Tab for elements that lie over each other. The selection frame in 3D follows the filter of the status bar, and `F` shows everything selected. The game and the old scheme are unchanged.
 
 ### AI agents (MCP and `ddc`)
 
@@ -123,7 +130,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
 - The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
 - The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
-- The browser edition fetches its emoji font only when a text first needs it; if that fails, it asks for it again.
+- The browser edition fetches its emoji font only when a text first needs it; if that fails, it asks for it again. A new issue or problem report opens at once meanwhile and says when it has no picture.
 ### Known limits
 - Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
 - Importing a file again no longer slows down with the square of the number of elements.

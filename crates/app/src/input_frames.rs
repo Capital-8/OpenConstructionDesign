@@ -35,6 +35,11 @@ impl InputFrames {
         }
     }
 
+    /// Wheel events that wait for the next frame.
+    pub fn held_wheels(&self) -> usize {
+        self.held.iter().filter(|e| matches!(e, Event::MouseWheel { .. })).count()
+    }
+
     pub fn pending(&self) -> bool {
         !self.held.is_empty()
     }

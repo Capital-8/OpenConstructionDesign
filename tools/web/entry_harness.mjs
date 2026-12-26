@@ -1,5 +1,5 @@
 // Drives tools/web/entry.js with a stand-in wasm module and page, prints what it posted and called
-// as JSON (binary fields as "<n bytes>"). Run by tools/test_web_entry.py: node entry_harness.mjs <entry.js>
+// as JSON (binary fields as "<n bytes>"). Run by tools/test_web_entry.py: node entry_harness.mjs <ddc-editor.js>
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +24,7 @@ export class WebEditor {
   set_parent_rows(id, b) { this.#c("set_parent_rows", id, b.length); }
   clear_parent() { this.#c("clear_parent"); }
   brief_tool_call(j) { this.#c("brief_tool_call", JSON.parse(j).name); return JSON.stringify({ name: "generate_project", args: { spec: { typology: "apartment_section" }, why: "w" } }); }
+  save_model() { this.#c("save_model"); return new Uint8Array(90).fill(9); }
   save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(this.pkgSize ?? 100).fill(7); }
   set_locale(l) { this.#c("set_locale", l); }
   set_project_name(n) { this.#c("set_project_name", n); }
@@ -50,13 +51,20 @@ export class WebEditor {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const listeners = new Set();
 
+// a computer with a mouse, or a touch screen without one
+function pointer(mouse) {
+  globalThis.matchMedia = (q) => ({ matches: mouse && q === "(any-pointer: fine)" });
+  Object.defineProperty(globalThis.navigator, "maxTouchPoints", { value: mouse ? 0 : 5, configurable: true });
+}
+
+// the narrow pages of these runs are touch screens
 function page(width) {
   globalThis.window = {
     innerWidth: width,
-    addEventListener: (_, f) => listeners.add(f),
+    addEventListener: (type, f) => { f.type = type; listeners.add(f); },
     removeEventListener: (_, f) => listeners.delete(f),
   };
-  globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
+  pointer(width >= 900);
   globalThis.document = { createElement: node };
 }
 
@@ -307,13 +315,16 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
     { role: "assistant", parts: [{ type: "tool_call", id: call?.id, name: call?.name, args: call?.args }] },
     { role: "tool", parts: [{ type: "tool_result", id: call?.id, content: "{\"item\": 1}", is_error: false }] }] })));
   const asks = posted.filter((m) => m.type === "ai_request").length;
-  window.innerWidth = 800;
+  window.innerWidth = 683;
+  for (const f of listeners) f();
+  const narrowView = ed.view;
+  pointer(false); // the mouse is gone
   for (const f of listeners) f();
   ed.rev = 3; ed.change(3);
   await sleep(5);
   const afterNarrow = posted.length;
   h.unmount();
-  return { loaded, dirtyAt, digest, reply, after, asks, afterNarrow };
+  return { loaded, dirtyAt, digest, reply, after, asks, afterNarrow, narrowView };
 }));
 
 out.push(await run(mount, "edit_no_rows", 1400, async ({ h, ed, posted }) => {
@@ -675,6 +686,7 @@ out.push(await run(mount, "touch_view", 700, async ({ h, ed, posted, el }) => {
   return { shown, wrote: calls.filter((c) => c === "touch_set" || c === "touch_remark").length, allowed, saves: posted.filter((m) => m.type === "save" || m.type === "dirty").length, back };
 }));
 
+const lookNote = (el) => el.children.find((c) => c.attrs.role === "status" && !c.removed && c.children.length === 3 && c.children[1].tag === "button");
 out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
   h.post(open("edit", true, true));
   await answerFiles(h, posted, 0);
@@ -682,9 +694,45 @@ out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
   ed.select('[{"element_key":"b1/s01/wall"}]');
   const shown = !!region(el);
   const allowed = globalThis.__ddc.calls.filter((c) => c[0] === "allow_touch_edit").at(-1)?.[1];
+  const note = !!lookNote(el);
   h.unmount();
-  return { shown, allowed };
+  return { shown, allowed, note };
 }));
+
+out.push(await run(mount, "look_sheet", 700, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  const seen = () => lookNote(el)?.style.display;
+  const pick = (keys) => ed.select(JSON.stringify(keys.map((element_key) => ({ element_key }))));
+  ed.sheet = { n: 1, remark: "seen", rows: ROWS };
+  const r = { first: seen() };
+  pick(["b1/s01/wall"]);
+  r.withSheet = [!!region(el), seen()];
+  h.post({ bridge: 1, type: "settings", locale: "es", theme: "dark" });
+  r.settings = [lookNote(el)?.children[1].textContent, seen()];
+  pick([]);
+  r.after = [!!region(el), seen()];
+  lookNote(el)?.children[2].fire("click");
+  h.post({ bridge: 1, type: "settings", locale: "de", theme: "light" });
+  r.closed = !lookNote(el);
+  h.unmount();
+  return r;
+}));
+
+for (const [name, mode] of [["anyway", "edit"], ["anyway_view", "view"]]) {
+  out.push(await run(mount, name, 700, async ({ h, ed, posted, el }) => {
+    h.post(open(mode, true, true));
+    await answerFiles(h, posted, 0);
+    const note = lookNote(el);
+    const before = ed.view;
+    note?.children[1].fire("click");
+    const r = { note: note?.children.map((c) => c.textContent), before, after: ed.view };
+    if (note) { ed.rev = 2; ed.change(2); await sleep(1700); }
+    r.saved = posted.some((m) => m.type === "save");
+    h.unmount();
+    return r;
+  }));
+}
 
 for (const loc of ["en", "de", "es", "ar", "ja", "ru", "xx"]) {
   out.push(await run(mount, `touch_lang_${loc}`, 700, async ({ h, ed, posted, el }) => {
@@ -756,6 +804,23 @@ out.push(await run(mount, "touch_pinch_pan", 700, async ({ h, el }) => {
   h.unmount();
   return { one, two, cancelled, spread, mid, all: f.sent(), swallowedTouch, lastUp, tap, reached: f.reached };
 }, { __DDC_LONGPRESS_MS: 60 }));
+
+// a trackpad pinch in Safari comes as gesture events with the scale since its start
+out.push(await run(mount, "gesture_pinch", 700, async ({ h, el }) => {
+  const f = fingers(el);
+  let kept = 0;
+  const send = (type, scale) => {
+    for (const g of el.on[type] || []) g({ type, scale, clientX: 30, clientY: 40, preventDefault() { kept++; } });
+  };
+  send("gesturestart", 1);
+  send("gesturechange", 2);
+  send("gesturechange", 1);
+  send("gestureend", 1);
+  send("gesturestart", 1);
+  send("gesturechange", 2);
+  h.unmount();
+  return { sent: f.sent(), kept };
+}));
 
 out.push(await run(mount, "touch_mouse_untouched", 700, async ({ h, el }) => {
   const f = fingers(el);
@@ -1131,6 +1196,87 @@ out.push(await withLocks([], () => run(mount, "two_copies", 1400, async ({ h, po
 }
 // what the question says about the copy: edits it misses, a newer draft, nothing when it is the stored draft
 const shelf = (o) => { globalThis.localStorage = { ...o, get length() { return Object.keys(o).length; }, key: (i) => Object.keys(o)[i], getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = v; }, removeItem: (k) => { delete o[k]; } }; return o; };
+
+// a refused model over the limit of the local copy: the older copy stays, and the page says there is none of the rest
+out.push(await run(mount, "checks_too_big", 1400, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true, "en"));
+  await answerFiles(h, posted, 0);
+  await until(() => !card(el));
+  ed.pkgSize = 40;
+  ed.rev = 2; ed.change(2);
+  await until(() => copies().length);
+  const had = copies().map((r) => r.bytes.length);
+  ed.noPackage = true;
+  ed.rev = 3; ed.change(3);
+  await until(() => el.children.some((c) => c.attrs.role === "alert" && !c.removed && /cannot keep a copy/.test(c.textContent)));
+  const told = el.children.some((c) => c.attrs.role === "alert" && !c.removed && /cannot keep a copy/.test(c.textContent));
+  const left = copies().map((r) => r.bytes.length);
+  h.unmount();
+  return { had, left, told };
+}, { __DDC_SNAP_MAX: 50, __DDC_NOTE_MS: 50 }));
+
+// the browser is about to leave before the editor told of a refused edit, and the person stays
+out.push(await run(mount, "checks_stay", 1400, async ({ h, ed, posted, el, last }) => {
+  h.post(open("edit", true, true, "en"));
+  await answerFiles(h, posted, 0);
+  await until(() => !card(el));
+  ed.noPackage = true;
+  ed.rev = 2;
+  // only the browser's question: a page that stays gets no pagehide
+  for (const f of [...listeners]) if (f.type === "beforeunload") f({ type: "beforeunload", preventDefault: () => {} });
+  ed.change(2);
+  await sleep(20);
+  const dirty = last("dirty")?.dirty ?? false;
+  h.unmount();
+  return { dirty };
+}));
+
+// the publish checks refuse the package: the edit is in the local copy all the same, for a tab that
+// is killed, a page that goes and a phone, and comes back as the model it was
+for (const [name, width] of [["checks_killed", 1400], ["checks_leave", 1400], ["checks_phone", 700]]) {
+  const had = globalThis.localStorage;
+  const kept = shelf({});
+  let rows;
+  out.push(await run(mount, name, width, async ({ h, ed, posted, el, last }) => {
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await until(() => !card(el));
+    ed.noPackage = true;
+    ed.rev = 2;
+    if (width < 1000) {
+      ed.sheet = { n: 2, remark: "", rows: ROWS };
+      ed.select(PICK2);
+      const field = control(el, 0);
+      field.value = "EI 90";
+      field.fire("change");
+    } else ed.change(2);
+    let asked = 0;
+    if (name === "checks_leave") for (const type of ["beforeunload", "pagehide"]) for (const f of [...listeners]) f({ type, preventDefault: () => asked++ });
+    else await until(() => copies().length && el.children.some((c) => c.attrs.role === "alert" && !c.removed));
+    const told = el.children.some((c) => c.attrs.role === "alert" && !c.removed);
+    rows = copies(); // what a killed tab leaves behind
+    const parted = Object.keys(kept).filter((k) => k.startsWith("ddc-editor-leaving:")).length;
+    const sent = !!last("save");
+    h.unmount();
+    return { asked, told, parted, sent, plain: rows.map((r) => r.plain === true && r.bytes[0] === 9) };
+  }));
+  const fromLeaving = name === "checks_leave";
+  out.push(await run(mount, `${name}_again`, width, async ({ h, ed, posted, el, last }) => {
+    if (!fromLeaving) for (const r of rows) globalThis.__rows.set(r.project, r);
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await until(() => dialog(el));
+    const box = dialog(el);
+    const at = globalThis.__ddc.calls.length;
+    if (box) pressIn(box, "restore");
+    const loaded = globalThis.__ddc.calls.slice(at).filter((c) => c[0] === "load_model" || c[0] === "load_package").map((c) => c[0]);
+    await until(() => last("save"));
+    const sent = !!last("save");
+    h.unmount();
+    return { offered: !!box, loaded, sent };
+  }));
+  globalThis.localStorage = had;
+}
 const plainShelf = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 for (const [name, rec, mark] of [
   ["says_later", { at: Date.now() - 60000 }, Date.now() - 50000],
