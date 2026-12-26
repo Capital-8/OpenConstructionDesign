@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-name: render shards probe
+name: render shards probe ubuntu
 # PROBE, not for merge: the five Windows render shards under the job limit of ci.yml
 on:
   push:
-    branches: [fix/render-shards-probe-213]
+    branches: [fix/render-shards-probe-u-213]
 
 env:
   CARGO_TERM_COLOR: always
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ os: windows-latest, name: libs, crates: "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench" }]
+        include: [{ os: ubuntu-latest, name: libs, crates: "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench" }]
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
@@ -79,11 +79,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, crate: ddc-render, group: libs, shard: 3/7 }
-          - { os: windows-latest, crate: ddc-render, group: libs, shard: 4/7 }
-          - { os: windows-latest, crate: ddc-render, group: libs, shard: 5/7 }
-          - { os: windows-latest, crate: ddc-render, group: libs, shard: 6/7 }
-          - { os: windows-latest, crate: ddc-render, group: libs, shard: 7/7 }
+          - { os: ubuntu-latest, crate: ddc-render, group: libs, shard: 3/7 }
+          - { os: ubuntu-latest, crate: ddc-render, group: libs, shard: 4/7 }
+          - { os: ubuntu-latest, crate: ddc-render, group: libs, shard: 5/7 }
+          - { os: ubuntu-latest, crate: ddc-render, group: libs, shard: 6/7 }
+          - { os: ubuntu-latest, crate: ddc-render, group: libs, shard: 7/7 }
     env:
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
       # finds no adapter, or no reference picture, fails instead of passing unseen
