@@ -5,6 +5,7 @@
  "ifc_patch.fallback.structure": "Patch niet gebruikt: de structuur van het bronbestand kon niet worden vertrouwd. Het bestand is opnieuw uit het model geschreven.",
  "ifc_patch.fallback.edit": "Patch niet gebruikt: een bewerking kan niet veilig op het bronbestand worden toegepast. Het bestand is opnieuw uit het model geschreven.",
  "ifc_patch.reason.schema": "Het schema van het bronbestand kan deze wijziging niet bevatten; het element blijft zoals in de bron",
+ "ifc_patch.reason.new_schema": "De IFC-versie van het bronbestand kan dit nieuwe element niet bevatten: het staat niet in het bestand en blijft in het project",
  "ifc_patch.reason.prop": "Deze eigenschapswijziging kan niet in het bronbestand worden uitgedrukt; de waarde blijft zoals in de bron",
  "ifc_patch.reason.mass": "Gewichten uit dit bestand zijn door een eerdere versie in de verkeerde eenheid gelezen en worden niet geschreven: importeer het bestand opnieuw",
  "ifc_patch.reason.no_export": "Dit nieuwe element heeft geen weergave in IFC",

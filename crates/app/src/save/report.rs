@@ -34,6 +34,13 @@ pub struct NotWritten {
     pub reason: String,
 }
 
+impl NotWritten {
+    /// A row about no single element.
+    pub fn kind(kind: &str, reason: &str) -> Self {
+        Self { kind: kind.into(), id: None, reason: reason.into() }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SaveReport {
     pub target: String,
@@ -75,15 +82,7 @@ impl SaveReport {
         target_changed: bool,
         backups: &Backups,
     ) -> Self {
-        let mut rows: Vec<NotWritten> = plan
-            .will_not
-            .iter()
-            .map(|(kind, reason)| NotWritten {
-                kind: kind.clone(),
-                id: None,
-                reason: reason.clone(),
-            })
-            .collect();
+        let mut rows = plan.will_not.clone();
         rows.extend(stats.not_written.iter().map(|n| NotWritten {
             kind: n.table.clone(),
             id: Some(n.id),
@@ -543,7 +542,7 @@ mod tests {
             ..Default::default()
         };
         let plan = WritePlan {
-            will_not: vec![("wall".into(), "save.reason.no_exporter".into())],
+            will_not: vec![NotWritten::kind("wall", "save.reason.no_exporter")],
             ..Default::default()
         };
         let backups = Backups {

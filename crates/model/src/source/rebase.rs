@@ -6,6 +6,8 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use ddc_geom::csg::Body;
+use ddc_geom::V3;
 use rusqlite::params;
 use serde_json::{json, Value as J};
 
@@ -37,6 +39,33 @@ pub struct PendingLink {
 
 /// Base key of the relations an appended element still lacks (ignored by every diff).
 pub(crate) const PENDING: &str = "~link";
+
+/// Base key of the measures of a solid form's body as the file holds it, kept when joined elements
+/// or void forms cut it (ignored by every diff).
+const CUTS: &str = "~cuts";
+
+/// Volume, area, box and centre of a body, heights from `z0`: equal for the same shape however its
+/// faces are split.
+fn measures(b: &Body, z0: f64) -> Vec<f64> {
+    let Some((lo, hi)) = b.bbox() else { return vec![] };
+    let (mut six, mut m) = (0.0, [0.0; 3]);
+    let at = |p: &V3| [p.x - lo.x, p.y - lo.y, p.z - lo.z];
+    for p in &b.polys {
+        for w in 1..p.pts.len().saturating_sub(1) {
+            let (a, b, c) = (at(&p.pts[0]), at(&p.pts[w]), at(&p.pts[w + 1]));
+            let v = a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+            six += v;
+            (0..3).for_each(|i| m[i] += v * (a[i] + b[i] + c[i]) / 4.0);
+        }
+    }
+    let mid = m.map(|x| if six.abs() < 1e-12 { 0.0 } else { x / six });
+    vec![b.volume(), b.area(), lo.x, lo.y, lo.z - z0, hi.x, hi.y, hi.z - z0, mid[0], mid[1], mid[2]]
+}
+
+fn same_body(now: &[f64], file: &J) -> bool {
+    let near = |(a, b): (&f64, &J)| b.as_f64().is_some_and(|b| (a - b).abs() <= 1e-6 * a.abs().max(1.0));
+    file.as_array().is_some_and(|f| f.len() == now.len() && now.iter().zip(f).all(near))
+}
 
 fn pending_json(rels: &[String]) -> J {
     J::Array(rels.iter().map(|r| J::String(r.clone())).collect())
@@ -97,6 +126,47 @@ fn held_back(u: &Unwritten, kind: &str, id: i64, field: &str) -> bool {
 }
 
 impl Model {
+    fn level_of_mass(&self, id: i64) -> Result<f64, Error> {
+        let q = "SELECT l.elevation FROM mass m JOIN level l ON l.id=m.level WHERE m.id=?1";
+        Ok(self.db.query_row(q, [id], |r| r.get(0))?)
+    }
+
+    /// Solid forms of `source` whose body in the file lacks a cut by a joined element or void form,
+    /// or keeps one the project took away or changed.
+    pub fn cuts_behind(&self, source: &str) -> Result<Vec<i64>, Error> {
+        let parts = self.source_operands(source)?;
+        let mut st = self.db.prepare(
+            "SELECT e.ref, b.vals FROM src_base b JOIN ext_ref e ON e.source=b.source AND e.guid=b.guid \
+             JOIN mass m ON m.id=e.ref WHERE b.source=?1 AND b.kind='mass' AND e.kind='mass' AND m.void=0 \
+             ORDER BY e.ref",
+        )?;
+        let rows = st
+            .query_map([source], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut out = vec![];
+        for (id, text) in rows {
+            let vals = super::parse_fields(&text);
+            if vals.contains_key(GONE) || parts.iter().any(|p| p.2 == id) {
+                continue;
+            }
+            let file = vals.get(CUTS);
+            if file.is_none() && !crate::mass::has_cutters(&self.db, id)? {
+                continue;
+            }
+            let behind = match (self.joined_body("mass", id), file) {
+                (Err(Error::Cancelled), _) => return Err(Error::Cancelled),
+                (Err(_), _) => true,
+                (Ok(b), Some(f)) => !same_body(&measures(&b, self.level_of_mass(id)?), f),
+                // a cutter beside the body, or in a hole the file has, takes nothing
+                (Ok(b), None) => self.mass_body(id)?.volume() - b.volume() > 1e-9,
+            };
+            if behind {
+                out.push(id);
+            }
+        }
+        Ok(out)
+    }
+
     /// What to move once the file is in place. `unwritten` are the edits the file could not hold:
     /// they stay changes, one by one, so nothing reads as saved that is not in the file and
     /// nothing saved is written again. `linked`:
@@ -108,7 +178,12 @@ impl Model {
         linked: &[(String, i64, String)],
     ) -> Result<SourceRebase, Error> {
         let mut r = SourceRebase::default();
+        let parts = self.source_operands(source)?;
+        r.gone.extend(parts.iter().map(|p| p.0.clone()));
         for c in self.local_changes(source, false)? {
+            if c.kind == "mass" && parts.iter().any(|p| p.2 == c.id) {
+                continue;
+            }
             match c.change {
                 ChangeKind::Edited => {
                     let fields: Vec<_> = c
@@ -134,9 +209,15 @@ impl Model {
             if held_back(unwritten, table, *id, "") {
                 continue;
             }
-            let Some(vals) = row_fields(&self.db, table, *id)? else {
+            let Some(mut vals) = row_fields(&self.db, table, *id)? else {
                 continue;
             };
+            // without a joined body the write took the whole form
+            if table == "mass" && crate::mass::has_cutters(&self.db, *id)? {
+                if let Ok(b) = self.joined_body("mass", *id) {
+                    vals.insert(CUTS.to_string(), json!(measures(&b, self.level_of_mass(*id)?)));
+                }
+            }
             r.linked.push(WrittenLink {
                 link: link.clone(),
                 id: *id,

@@ -5,6 +5,7 @@
  "ifc_patch.fallback.structure": "Không dùng bản vá: cấu trúc của tệp nguồn không đáng tin. Tệp đã được ghi lại từ mô hình.",
  "ifc_patch.fallback.edit": "Không dùng bản vá: không thể áp dụng an toàn một chỉnh sửa vào tệp nguồn. Tệp đã được ghi lại từ mô hình.",
  "ifc_patch.reason.schema": "Cấu trúc tệp nguồn không chứa được chỉnh sửa này; cấu kiện giữ nguyên như trong nguồn",
+ "ifc_patch.reason.new_schema": "Phiên bản IFC của tệp nguồn không chứa được cấu kiện mới này: cấu kiện không có trong tệp và vẫn nằm trong dự án",
  "ifc_patch.reason.prop": "Chỉnh sửa thuộc tính này không thể biểu diễn trong tệp nguồn; giá trị giữ như trong nguồn",
  "ifc_patch.reason.mass": "Phiên bản trước đã đọc khối lượng của tệp này sai đơn vị nên không được ghi: hãy nhập lại tệp",
  "ifc_patch.reason.no_export": "Phần tử mới này chưa có biểu diễn trong IFC",
