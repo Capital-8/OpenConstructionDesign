@@ -19,6 +19,7 @@ use ddc_model::{
 };
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
+use ddc_ui::i18n_fonts::Faces;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::Role;
 use ddc_ui::widgets::{self, TextField};
@@ -518,11 +519,17 @@ fn capture(app: &EditorApp, ctx: &egui::Context, st: &mut State) {
     let Stage::Capture(n) = st.stage else {
         return;
     };
-    if n == 0 {
+    let faces = if n == 0 { ddc_ui::i18n_fonts::faces(ctx) } else { Faces::Ready };
+    if faces == Faces::Loading {
+        return ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    // rather no picture than one with boxes in place of letters
+    let lost = faces == Faces::Failed;
+    if n == 0 && !lost {
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(IssueShot)));
     }
     let got = take_shot(ctx);
-    if got.is_some() || n >= SHOT_WAIT_FRAMES {
+    if got.is_some() || lost || n >= SHOT_WAIT_FRAMES {
         st.form_snap = got.is_some();
         st.shot = got;
         st.view = camera_now(app, st.screen_h);
@@ -890,7 +897,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         ),
     );
     ui.add_space(space::XS);
-    ui.columns(2, |cols| {
+    crate::ui_kit::columns(ui, 2, |cols| {
         // a vertical scroll area clips to its parent's sides: each column keeps to its own,
         // so neither list nor detail paints into the other
         for col in cols.iter_mut() {
