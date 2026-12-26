@@ -46,7 +46,7 @@ fn dump(db: &Connection) -> rusqlite::Result<Dump> {
             Ok(s) => (s, 1),
             Err(_) => (db.prepare(&format!("SELECT * FROM main.\"{t}\"{tail}"))?, 0),
         };
-        let cols: Vec<String> = st.column_names().iter().skip(first).map(|c| c.to_string()).collect();
+        let cols: Vec<String> = st.column_names().skip(first).map(|c| c.to_string()).collect();
         let n = st.column_count();
         let rows: Rows = st
             .query_map([], |r| {
