@@ -377,6 +377,35 @@ pub fn pans_2d_of(s: Scheme, middle: bool, primary: bool, space: bool, old_left:
     middle || (primary && space) || (s == Scheme::Classic && old_left)
 }
 
+/// The canvas response with what its handles must not take: a drag that moves the view, a right
+/// drag, a double middle click and the wheel. Call it before the handles are drawn, so that a
+/// handle under the pointer never sees such a drag start.
+pub fn over_handles(ui: &egui::Ui, resp: egui::Response) -> egui::Response {
+    use egui::{response::Flags, PointerButton as B};
+    let ctx = ui.ctx();
+    let mut resp = resp;
+    let (starts, down, wheel) = ctx.input(|i| {
+        let p = &i.pointer;
+        let space = current() != Scheme::Classic && i.key_down(egui::Key::Space);
+        let nav = p.button_pressed(B::Middle) || p.button_pressed(B::Secondary);
+        let left = p.button_pressed(B::Primary) && space;
+        // a handle already pulled by the left button keeps its drag
+        (left || (nav && !p.primary_down()), p.any_down(), crate::nav_cursor::wheel_moved(i))
+    });
+    let over = |r: &egui::Response| r.enabled() && ui.rect_contains_pointer(r.rect);
+    if starts && !resp.is_pointer_button_down_on() && over(&resp) {
+        ctx.set_dragged_id(resp.id);
+        resp = ctx.read_response(resp.id).unwrap_or(resp);
+    }
+    if resp.drag_stopped() && ctx.input(|i| i.pointer.button_clicked(B::Middle)) {
+        resp.flags.insert(Flags::CLICKED);
+    }
+    if wheel && !down && !resp.hovered() && over(&resp) {
+        resp.flags.insert(Flags::HOVERED | Flags::CONTAINS_POINTER);
+    }
+    resp
+}
+
 /// Pointer travel of this frame of a camera drag. The travel before the press counted as a drag is
 /// in the first frame, so the pressed point stays under the pointer.
 pub fn nav_delta(resp: &egui::Response, ui: &egui::Ui) -> egui::Vec2 {
