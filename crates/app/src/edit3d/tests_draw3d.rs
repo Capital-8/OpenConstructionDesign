@@ -34,7 +34,7 @@ impl Rig {
         c.distance = 22.0;
         c.pitch = 1.25;
         r.settle();
-        assert!(r.a.run(command), "{command}");
+        assert!(command.is_empty() || r.a.run(command), "{command}");
         r.settle();
         r
     }
@@ -46,6 +46,11 @@ impl Rig {
     }
 
     fn frame(&mut self, events: Vec<Event>) {
+        self.run_frame(events, false);
+    }
+
+    /// `window`: with the app's own shortcuts, which come after the 3D view's input.
+    fn run_frame(&mut self, events: Vec<Event>, window: bool) {
         let t = crate::ui_kit::light();
         self.a.prepare_3d(None, &t);
         let input = egui::RawInput {
@@ -56,6 +61,9 @@ impl Rig {
         let a = &mut self.a;
         let _ = self.ctx.run(input, |c| {
             pre_input(a, c);
+            if window {
+                a.shortcuts(c);
+            }
             egui::CentralPanel::default().show(c, |ui| show(ui, &mut a.view, &a.scene, &mut a.ed));
         });
     }
@@ -115,6 +123,32 @@ impl Rig {
 
 const WALLS: &str = "SELECT level, ax, ay, bx, by FROM wall ORDER BY id";
 const COLS: &str = "SELECT level, x, y FROM col ORDER BY id";
+
+/// One wall drawn by two clicks and Esc on the upper level.
+fn draws_a_wall(r: &mut Rig) {
+    r.click(0.0, 0.0);
+    r.click(4.0, 0.0);
+    r.key(Key::Escape);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 1, "{:?}", r.a.ed.status);
+    r.on_level(&w[0], &[0.0, 0.0, 4.0, 0.0]);
+}
+
+#[test]
+fn the_ribbon_wall_button_draws_in_3d() {
+    draws_a_wall(&mut Rig::new("arch.wall"));
+}
+
+#[test]
+fn wa_typed_in_3d_draws_a_wall() {
+    let mut r = Rig::new("");
+    for key in [Key::W, Key::A] {
+        r.run_frame(vec![Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }], true);
+    }
+    r.settle();
+    assert_eq!(r.a.ed.wall_mode(), crate::wall_tool::Mode::Polyline, "WA arms the wall");
+    draws_a_wall(&mut r);
+}
 
 #[test]
 fn walls_are_drawn_in_3d_as_one_step_per_chain() {
