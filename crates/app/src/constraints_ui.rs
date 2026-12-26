@@ -398,12 +398,15 @@ pub fn paint(
     }
 }
 
-/// Clicking a constraint badge removes it; true if consumed.
+/// Clicking a badge of an already selected wall removes its constraint; true if consumed. A badge shown by
+/// the pointer or the view's switch takes no click, so the first click on a wall only selects it.
 pub fn click(ed: &mut Editor, p: V2) -> bool {
     let r = ed.tool.radius;
     let all = markers(&ed.model);
+    let selected = selected_walls(ed);
     let hit = shown(ed, &all)
         .into_iter()
+        .filter(|mk| selected.contains(&mk.wall))
         .map(|mk| (mk.id, (mk.at - p).len()))
         .filter(|x| x.1 <= r)
         .min_by(|a, b| a.1.total_cmp(&b.1));
@@ -676,8 +679,34 @@ mod tests {
         assert!(!click(&mut ed, at));
         hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
         hover(&mut ed, None, Some(at));
+        assert!(!click(&mut ed, at), "a mark shown by the pointer alone takes no click");
+        ed.selection = vec![Sel::Wall(a)];
         assert!(click(&mut ed, at));
         assert!(ed.model.constraints().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_first_click_on_a_wall_selects_it_and_keeps_its_constraint() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
+        let a = ed.walls[0].id;
+        let top = ed.model.add_level("L2", 3.0).unwrap();
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::TopToLevel, walls: vec![a, top], value: None }).unwrap();
+        ed.reload().unwrap();
+        ed.set_mode(crate::editor::Mode::Select);
+        // zoomed out: the badge beside the wall's middle is within reach of a click on the wall
+        ed.tool.radius = 0.4;
+        let mid = v2(2.5, 0.0);
+        let undo = ed.undo_len();
+        for on in [false, true] {
+            switch_marks(&mut ed, on);
+            ed.selection.clear();
+            hover(&mut ed, Some(a), Some(mid));
+            crate::pick_rules::click(&mut ed, &Default::default(), mid);
+            assert_eq!(ed.selection, vec![Sel::Wall(a)], "switch {on}");
+            assert_eq!(ed.model.constraints().unwrap().len(), 1, "switch {on}");
+        }
+        assert_eq!(ed.undo_len(), undo, "nothing to undo or to save");
     }
 
     #[test]
@@ -696,6 +725,7 @@ mod tests {
         let at = |w: i64| all.iter().find(|m| m.wall == w).unwrap().at;
         ed.tool.radius = 0.1;
         switch_marks(&mut ed, true);
+        ed.selection = vec![Sel::Wall(low), Sel::Wall(high)];
         // the wall of the storey above
         assert_eq!(shown(&ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>(), vec![low]);
         assert!(!click(&mut ed, at(high)));
