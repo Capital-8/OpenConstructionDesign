@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Bal: kijelölés és keret · Középső: eltolás · Shift + középső: forgatás · Görgő: nagyítás · Dupla középső kattintás: minden látszik",
+ "v3d.hint.nav_pro": "Bal: kijelölés és keret · Középső: eltolás · Shift + középső: forgatás a kijelölés körül · Görgő / Ctrl + középső: nagyítás · Dupla középső kattintás: minden látszik",
  "v3d.hint.nav_game": "Bal: kijelölés · Jobb: forgatás · Jobb + W A S D: mozgás · Középső: eltolás · Görgő: nagyítás · F: minden látszik",
  "v3d.hint.nav_keys": "Nincs középső gomb? Eltoláshoz tartsa lenyomva a szóközt és húzzon (szóköz + Shift: forgatás), vagy használja a jobb oldali gombokat.",
  "v3d.nav.orbit": "Forgatás",
@@ -16,8 +16,15 @@
  "v3d.nav.card_classic": "A bal gomb forgat",
  "v3d.nav.card_back": "Vissza a régi sémához",
  "settings.nav_scheme": "Egérnavigáció",
- "settings.nav_scheme_desc": "Mely gombok jelölnek ki, és melyek mozgatják a nézetet 3D-ben, alaprajzon, metszeten és lapon. Középső gomb nélkül tartsa lenyomva a szóközt, és húzzon.",
+ "settings.nav_scheme_desc": "Mely gombok jelölnek ki, és melyek mozgatják a nézetet 3D-ben, alaprajzon, metszeten és lapon. Középső gomb nélkül tartsa lenyomva a szóközt, és húzzon. Szabványos (Shift + középső: forgatás a kijelölés körül).",
  "settings.nav_scheme.pro": "Szabványos: bal kijelöl, középső eltol",
  "settings.nav_scheme.game": "Játék: jobb forgat, közeli falak rejtve",
- "settings.nav_scheme.classic": "Régi: a bal gomb forgat"
+ "settings.nav_scheme.classic": "Régi: a bal gomb forgat",
+ "cmd.view.zoom_in": "Nagyítás",
+ "cmd.view.zoom_in.desc": "Közelebb hozza a nézetet. A folytatáshoz tartsa lenyomva a billentyűt.",
+ "cmd.view.zoom_out": "Kicsinyítés",
+ "cmd.view.zoom_out.desc": "Távolabb viszi a nézetet. A folytatáshoz tartsa lenyomva a billentyűt.",
+ "settings.nav_touchpad": "Érintőpad",
+ "settings.nav_touchpad_desc": "Bekapcsolva: két ujj mozgatja a nézetet, a csípés vagy a Ctrl két ujjal nagyít és kicsinyít, az Alt két ujjal forgatja a nézetet 3D-ben. Ekkor az egérgörgő is a nézetet mozgatja: nagyítás a Ctrl + görgővel.",
+ "settings.nav_touchpad_on": "Két ujj mozgatja a nézetet"
 }
