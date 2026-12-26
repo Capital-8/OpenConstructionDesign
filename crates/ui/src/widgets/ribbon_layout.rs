@@ -470,6 +470,22 @@ pub(crate) fn next_form(g: &GroupIn, out: &GroupOut, m: &Metrics) -> f32 {
     forms.into_iter().map(|f| group_form(g, f, m).0).fold(f32::INFINITY, f32::min)
 }
 
+/// Least width of the group with its main commands beside the "More" list, `large` or not; a group
+/// without main commands folded.
+#[cfg(test)]
+pub(crate) fn mains_only(g: &GroupIn, large: bool, m: &Metrics) -> f32 {
+    let (all, n) = (g.items.len(), g.items.iter().filter(|it| it.daily.is_some()).count());
+    let lead = if n + MORE_MIN > all { all } else { n };
+    let folded = group_form(g, Form { stage: Stage::Collapsed, lead: all }, m).0;
+    if n == 0 {
+        return folded.min(group_form(g, Form { stage: Stage::Full, lead: all }, m).0);
+    }
+    (Stage::ALL.into_iter())
+        .filter(|&s| s < Stage::Bare && g.allows(s) && (!large || g.main_large(s)))
+        .map(|stage| group_form(g, Form { stage, lead }, m).0)
+        .fold(f32::INFINITY, f32::min)
+}
+
 fn total(widths: &[f32], m: &Metrics) -> f32 {
     widths.iter().sum::<f32>() + m.group_gap * widths.len().saturating_sub(1) as f32
 }
@@ -522,11 +538,21 @@ impl Ladder {
         let mut at = 0.0;
         known.next.set(f32::INFINITY);
         let mut steps = vec![(at, arrange(&known, at, min))];
+        // since when the earlier arrangement is kept although another one is due
+        let mut held: Option<f32> = None;
         while known.next.get() < f32::INFINITY {
             at = known.next.replace(f32::INFINITY);
             let now = &steps[steps.len() - 1].1;
             let mut plan = arrange(&known, at, min);
-            if !calm(&known, now, &plan, &left, at) {
+            // a main command does not wait in a list for longer than that
+            let due = held.is_some_and(|since| at - since > CALM) && known.mains(&plan) > known.mains(now) && {
+                let later: Vec<Plan> = (1..=CALM as u8).map(|d| arrange(&known, at + f32::from(d), min)).collect();
+                (0..groups.len()).all(|i| plan.form[i] == now.form[i] || later.iter().all(|l| l.form[i] != now.form[i]))
+            };
+            if calm(&known, now, &plan, &left, at, due) {
+                held = None;
+            } else {
+                held.get_or_insert(at);
                 plan = opened(&known, now, at, min);
                 known.next.set(known.next.get().min(at + 1.0));
             }
@@ -551,9 +577,9 @@ impl Ladder {
 }
 
 /// `next` may follow `now`: no group returns to a form it left a moment ago, and none folds that
-/// would have room again a few points further on.
-fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: f32) -> bool {
-    if cfg!(not(any())) || now.overflow_from != next.overflow_from {
+/// would have room again a few points further on; the latter only while the change is not `due`.
+fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: f32, due: bool) -> bool {
+    if now.overflow_from != next.overflow_from {
         return true;
     }
     let width = |plan: &Plan, i: usize| known.get(i, plan.form[i]);
@@ -561,7 +587,7 @@ fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: 
     (0..left.len()).filter(|&i| now.form[i] != next.form[i]).all(|i| {
         let back = left[i].iter().any(|l| l.0 == next.form[i] && at - l.1 <= CALM);
         let gain = width(now, i) - width(next, i);
-        !back && (gain <= 0.0 || used + gain > at + CALM)
+        !back && (due || gain <= 0.0 || used + gain > at + CALM)
     })
 }
 
@@ -595,6 +621,15 @@ impl Widths<'_> {
     fn get(&self, i: usize, f: Form) -> f32 {
         let key = (i, f.stage as u8, f.lead);
         *self.of.borrow_mut().entry(key).or_insert_with(|| group_form(&self.groups[i], f, self.m).0)
+    }
+
+    /// Main commands of the tab that are buttons in `plan`.
+    fn mains(&self, plan: &Plan) -> usize {
+        let shown = |g: &GroupIn, f: &Form| {
+            let n = g.items.iter().filter(|it| it.daily.is_some()).count();
+            if f.stage == Stage::Collapsed { 0 } else { n.min(f.lead) }
+        };
+        self.groups.iter().zip(&plan.form).map(|(g, f)| shown(g, f)).sum()
     }
 
     fn fits(&self, need: f32, avail: f32) -> bool {
@@ -648,8 +683,18 @@ fn arrange(known: &Widths, avail: f32, min: Stage) -> Plan {
     if cfg!(any()) { fill.run(); }
     let Fill { form, widths, .. } = fill;
     let mut overflow_from = groups.len();
+    let (mut form, mut widths) = (form, widths);
     if !known.fits(total(&widths, m), avail) {
         overflow_from = fitting(known, &widths, avail);
+        // the groups beside the trailing menu take what the others left
+        let menu = m.overflow_w + m.group_gap;
+        let part = Widths { groups: &groups[..overflow_from], m, of: Default::default(), next: f32::INFINITY.into() };
+        let hidden = (form.split_off(overflow_from), widths.split_off(overflow_from));
+        let mut fill = Fill { known: &part, avail: avail - menu, min, form, widths };
+        fill.open();
+        form = fill.form;
+        form.extend(hidden.0);
+        known.next.set(known.next.get().min(part.next.get() + menu));
     }
     Plan { form, step, overflow_from }
 }
@@ -1294,7 +1339,7 @@ mod tests {
             .map(|g| {
                 let button = |i: u8| {
                     let size = if i == 0 { Size::Large } else { Size::Medium };
-                    it(size, 1 + (g + i) % 6, 30.0 + f32::from((g * 31 + i * 17) % 47))
+                    it(size, 1 + (g + i) % 6, 30.0 + ((u32::from(g) * 31 + u32::from(i) * 17) % 47) as f32)
                 };
                 grp((0..3 + g % 4 * 2).map(button).collect())
             })

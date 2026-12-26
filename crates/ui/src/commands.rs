@@ -26,6 +26,57 @@ pub const TAB_ORDER: [&str; 9] = [
 /// selection swaps the tabs; groups not listed follow in registry order.
 pub const MODIFY_GROUPS: [&str; 5] = ["modify", "visib", "clip", "geometry", "measure"];
 
+/// Commands of other tabs that a tab shows too, `(tab, group, ids)`: work on services needs openings,
+/// levels and clashes at hand. Same command, same caption; a group the tab does not have itself
+/// stands after its own groups and folds first.
+pub const GUESTS: [(&str, &str, &[&str]); 5] = [
+    ("systems", "systems", &["arch.component", "mgr.library"]),
+    (
+        "systems",
+        "model",
+        &[
+            "arch.opening",
+            "arch.shaft",
+            "str.slab_opening",
+            "arch.level",
+            "arch.grid",
+            "arch.refplane",
+            "arch.ceiling_opening",
+            "arch.roof_opening",
+        ],
+    ),
+    ("systems", "check", &["data.clash", "data.clash_report", "data.check"]),
+    (
+        "systems",
+        "visib",
+        &["view.section", "view.filters", "view.hide_cat_3d", "view.isolate_cat_3d", "view.schedule", "mgr.schedules"],
+    ),
+    ("modify", "edit3d", &["mass.push_pull"]),
+];
+
+/// Ribbon priority of the guests of a building tab: after every command of the tab itself.
+const GUEST_PRIORITY: u8 = 7;
+
+/// The commands of [`GUESTS`] as their second tab shows them.
+fn guests_of(cmds: &[Command]) -> Vec<Command> {
+    let mut out = Vec::new();
+    for (tab, group, ids) in GUESTS {
+        for c in ids.iter().filter_map(|id| cmds.iter().find(|c| c.id == *id)) {
+            out.push(Command {
+                tab: Some(tab.into()),
+                group: Some(group.into()),
+                priority: if tab == "modify" { c.priority } else { Some(GUEST_PRIORITY) },
+                // no large button: those stand first in a group
+                size: c.size.filter(|_| tab == "modify"),
+                launcher: false,
+                guest: true,
+                ..c.clone()
+            });
+        }
+    }
+    out
+}
+
 /// Position of a command's ribbon group in [`MODIFY_GROUPS`]; any other group ranks after them.
 pub fn modify_rank(c: &Command) -> usize {
     let g = crate::widgets::ribbon::group_name(c);
@@ -96,6 +147,9 @@ pub struct Command {
     /// actions are not dialogs.
     #[serde(default)]
     pub dialog: bool,
+    /// The copy of a command a second tab shows (see [`GUESTS`]).
+    #[serde(skip)]
+    pub guest: bool,
 }
 
 impl Command {
@@ -236,6 +290,7 @@ pub enum Conflict {
 pub struct Registry {
     cmds: Vec<Command>,
     by_id: BTreeMap<String, usize>,
+    guests: Vec<Command>,
 }
 
 /// Key combinations a browser acts on before the page sees them: printed beside a command they
@@ -266,7 +321,8 @@ impl Registry {
             .rev()
             .map(|(i, c)| (c.id.clone(), i))
             .collect();
-        Ok(Self { cmds, by_id })
+        let guests = guests_of(&cmds);
+        Ok(Self { cmds, by_id, guests })
     }
     pub fn builtin() -> Self {
         let mut srcs = vec![COMMANDS_JSON];
@@ -283,6 +339,7 @@ impl Registry {
         if cfg!(target_arch = "wasm32") {
             drop_browser_keys(&mut r.cmds);
         }
+        r.guests = guests_of(&r.cmds);
         r
     }
     /// Command a click on `id` actually runs (follows `alias`).
@@ -304,6 +361,11 @@ impl Registry {
             .collect();
         v.sort_by_key(|c| modify_rank(c));
         v
+    }
+    /// Ribbon commands of a tab: its own in registry order, then its guests.
+    pub fn on_tab<'a>(&'a self, tab: &str) -> Vec<&'a Command> {
+        let own = self.cmds.iter().filter(|c| c.on("R"));
+        own.chain(&self.guests).filter(|c| c.tab.as_deref() == Some(tab)).collect()
     }
     pub fn all(&self) -> &[Command] {
         &self.cmds
