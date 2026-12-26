@@ -151,6 +151,8 @@ mod ddcf_library_tests;
 mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
+mod floor_follow;
+pub use floor_follow::FloorFollow;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
@@ -992,6 +994,7 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// What the `filter:` load targets hit, as last resolved by the app; never stored.
     pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
+    floor_follow: FloorFollow,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
@@ -1223,6 +1226,7 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             load_filters: Default::default(),
+            floor_follow: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
