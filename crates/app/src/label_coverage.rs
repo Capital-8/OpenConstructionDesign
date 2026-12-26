@@ -9,8 +9,8 @@
 //!   on the contextual tab, the File menu, the canvas context menu (empty and with a wall
 //!   selected) and Ctrl+K with an empty query and with queries.
 //!
-//! Also the ribbon naming rules: one command has one button on the whole
-//! ribbon, and a short ribbon label only leaves words out of the full name.
+//! Also the ribbon naming rules: one command has one button per
+//! tab of the ribbon, and a short ribbon label only leaves words out of the full name.
 
 use crate::layout_contract::{app_in, driven_ctx, pass_on, Probe};
 use crate::shell::EditorApp;
@@ -242,11 +242,7 @@ fn one_command_has_one_button_per_tab_and_one_name() {
     let mut bad = vec![];
     for tab in reg.tabs() {
         let mut seen: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let on: Vec<_> = reg
-            .all()
-            .iter()
-            .filter(|c| c.tab.as_deref() == Some(tab.as_str()) && c.on("R"))
-            .collect();
+        let on = reg.on_tab(&tab);
         let folded: HashSet<&str> =
             on.iter().flat_map(|c| c.variants.iter().map(String::as_str)).collect();
         for c in on.iter().filter(|c| !folded.contains(c.id.as_str())) {
@@ -342,10 +338,7 @@ fn ribbon_groups_keep_captions_and_collapse_alike_in_en_and_ru() {
                 // every group the band draws (a button of it is painted) shows its caption;
                 // groups past the window edge live in the trailing menu
                 let mut groups: BTreeMap<String, bool> = BTreeMap::new();
-                for c in reg.all() {
-                    if c.tab.as_deref() != Some(tab.as_str()) || !c.on("R") {
-                        continue;
-                    }
+                for c in reg.on_tab(&tab) {
                     let drawn = text.iter().any(|t| *t == short_label(&cat, c));
                     let g = cat.t(&format!("rgroup.{}", group_name(c)));
                     *groups.entry(g).or_default() |= drawn;

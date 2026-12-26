@@ -4505,11 +4505,7 @@ fn ribbon_collapsed_menus(lang: Lang) {
     };
     let mut clicked = 0;
     for tab in reg.tabs() {
-        let cmds: Vec<&ddc_ui::Command> = reg
-            .all()
-            .iter()
-            .filter(|c| c.tab.as_deref() == Some(tab.as_str()) && c.on("R"))
-            .collect();
+        let cmds = reg.on_tab(&tab);
         let folded: std::collections::HashSet<&str> = cmds
             .iter()
             .flat_map(|c| c.variants.iter().map(String::as_str))

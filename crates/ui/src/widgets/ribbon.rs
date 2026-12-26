@@ -360,6 +360,13 @@ struct Entry<'a> {
     size: Size,
 }
 
+impl Entry<'_> {
+    /// Place among the main commands of the tab; a guest is none of them.
+    fn daily(&self) -> Option<u8> {
+        rl::daily(&self.cmd.id).filter(|_| !self.cmd.guest)
+    }
+}
+
 struct GroupDraw<'a> {
     title: String,
     /// The title repeats the only command's name: the caption row stays empty.
@@ -444,7 +451,7 @@ fn build_groups_in<'a>(
             })
             .collect();
         // the daily commands first, each at one place whatever the width
-        entries.sort_by_key(|e| (std::cmp::Reverse(e.size), rl::daily(&e.cmd.id).unwrap_or(u8::MAX)));
+        entries.sort_by_key(|e| (std::cmp::Reverse(e.size), e.daily().unwrap_or(u8::MAX)));
         let title = cat.t_in(lang, &format!("rgroup.{g}"));
         let title_words: Vec<String> = title.split_whitespace().map(str::to_string).collect();
         let tws: Vec<f32> = title_words.iter().map(|w| tw(w, false)).collect();
@@ -464,7 +471,7 @@ fn build_groups_in<'a>(
                     .priority
                     .unwrap_or_else(|| e.size.default_priority())
                     .clamp(1, 9),
-                daily: rl::daily(&e.cmd.id),
+                daily: e.daily(),
                 split: split.is_split(&e.cmd.id, &e.cmd.variants),
                 label_w: tw(&e.label, false),
                 large_w: e.wrap.w,
@@ -635,11 +642,7 @@ impl Ribbon {
             let k = self.context.as_ref().map_or("*", |c| c.0.as_str());
             reg.contextual(k)
         } else {
-            let mut v: Vec<&Command> = reg
-                .all()
-                .iter()
-                .filter(|c| c.tab.as_deref() == Some(&self.tab) && c.on("R"))
-                .collect();
+            let mut v = reg.on_tab(&self.tab);
             if self.tab == "modify" {
                 // the contextual tab keeps these groups in this order (stable sort)
                 v.sort_by_key(|c| crate::commands::modify_rank(c));
@@ -3008,6 +3011,59 @@ mod tests {
         }
         println!("{seen} groups with small main commands at 1366");
         assert!(bad.is_empty(), "small although there is room: {bad:#?}");
+    }
+
+    /// Systems shows commands of other tabs too: each once in the tab, with the caption it has at
+    /// home, and the band is used at the usual desktop widths in every language.
+    #[test]
+    fn systems_borrows_commands_and_fills_the_band() {
+        let reg = Registry::builtin();
+        for (tab, group, ids) in crate::commands::GUESTS {
+            for id in ids {
+                let home = reg.get(id).unwrap_or_else(|| panic!("{id} is no command"));
+                assert!(home.on("R") && home.tab.as_deref().is_some_and(|t| t != tab), "{id} is at home in {tab}");
+                let here: Vec<_> = reg.on_tab(tab).into_iter().filter(|c| c.id == *id).collect();
+                assert_eq!(here.len(), 1, "{id} in {tab}");
+                assert!(here[0].guest && group_name(here[0]) == group, "{id}");
+                assert_eq!(here[0].label_key(), home.label_key(), "{id}");
+            }
+        }
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
+                if tab != "systems" {
+                    return;
+                }
+                let mut ids: Vec<&str> = draws.iter().flat_map(|d| d.entries.iter().map(|e| e.cmd.id.as_str())).collect();
+                let n = ids.len();
+                ids.sort_unstable();
+                ids.dedup();
+                assert_eq!(ids.len(), n, "{lang:?}: a command stands twice");
+                let free = free_w(w, lay, ins.len(), &m);
+                // short words leave more: then every command has its labelled button already
+                let all = lay.overflow_from == ins.len()
+                    && lay.groups.iter().zip(ins).all(|(g, i)| {
+                        g.items.len() == i.items.len() && g.items.iter().all(|p| p.size != Size::Small)
+                    });
+                assert!(all || free < 0.12 * band_w(w), "{lang:?} @{w}: {free} points empty");
+            });
+        }
+    }
+
+    /// Push and pull and the most used 3D tools stand beside the "More" list of Modify at 1920.
+    #[test]
+    fn modify_shows_3d_tools_at_1920() {
+        for (lang, least) in [(Lang::En, 6), (Lang::De, 3), (Lang::Ar, 3)] {
+            each_layout_at(lang, &[1920.0], &mut |tab, _, draws, _, lay| {
+                if tab != "modify" {
+                    return;
+                }
+                let g = draws.iter().position(|d| d.entries.iter().any(|e| e.cmd.id == "e3d.gizmo")).expect("the 3D group");
+                let ids: Vec<&str> =
+                    lay.groups[g].items.iter().map(|p| draws[g].entries[p.item].cmd.id.as_str()).collect();
+                assert!(ids.contains(&"mass.push_pull") && ids.len() >= least, "{lang:?}: {ids:?}");
+            });
+        }
     }
 
     /// A window dragged wider point by point: no group folds and opens again within a few points,
