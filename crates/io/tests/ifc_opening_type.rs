@@ -56,6 +56,21 @@ fn changed(m: &Model) -> i64 {
     one(m, "SELECT count(*) FROM src_base_prev")
 }
 
+/// Fields of the base rows the imports changed, each with the type of its value now.
+fn changed_fields(m: &Model) -> Vec<(String, String)> {
+    const Q: &str = "
+        WITH d AS (SELECT p.vals was, b.vals now, p.hashes IS NOT b.hashes OR p.shape IS NOT b.shape hashed
+                   FROM src_base_prev p JOIN src_base b ON b.id=p.id)
+        SELECT k.key, k.type FROM d, json_each(d.now) k
+            WHERE NOT EXISTS (SELECT 1 FROM json_each(d.was) q WHERE q.key=k.key AND q.value IS k.value)
+        UNION ALL SELECT k.key, 'gone' FROM d, json_each(d.was) k
+            WHERE NOT EXISTS (SELECT 1 FROM json_each(d.now) q WHERE q.key=k.key)
+        UNION ALL SELECT 'hashes', 'changed' FROM d WHERE hashed";
+    let mut st = m.sql().prepare(Q).unwrap();
+    let all = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+    all
+}
+
 fn etypes(m: &Model) -> Vec<(i64, Option<i64>)> {
     let mut st = m.sql().prepare("SELECT id, etype FROM opening ORDER BY id").unwrap();
     let all = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
@@ -78,10 +93,13 @@ fn project(text: &str, own: bool) -> Model {
 fn a_type_changed_here_stays_when_the_same_file_is_read_again() {
     let text = file(&source());
     let mut m = project(&text, true);
+    // a type given here brings a mark; the first reading notes once that the file has none
+    let mark = ("p:mark".to_string(), "null".to_string());
     for _ in 0..3 {
         assert_eq!(read(&mut m, &text), Vec::<String>::new());
         assert_eq!(types(&m), ["Mine", "Mine too"]);
-        assert_eq!((conflicts(&m), changed(&m)), (vec![], 0));
+        assert_eq!((conflicts(&m), changed(&m)), (vec![], 2));
+        assert_eq!(changed_fields(&m), [mark.clone(), mark.clone()]);
     }
 }
 
@@ -206,5 +224,6 @@ fn a_typed_door_just_imported_is_no_local_change() {
     };
     assert_eq!(edits(&m), vec![]);
     give(&mut m, "door", "Mine");
-    assert_eq!(edits(&m), [("opening".to_string(), "etype".to_string())]);
+    // a type given here brings a mark
+    assert_eq!(edits(&m), ["etype", "p:mark"].map(|f| ("opening".to_string(), f.to_string())));
 }
