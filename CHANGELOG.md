@@ -41,6 +41,11 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Browser editor: a computer with a mouse or trackpad edits at every window size, browser zoom and display scaling; before, a window under 900 pixels wide opened view only without saying so. Tablets and phones without one still open view only, now with a line that says so and an "Edit anyway" button.
 - Ribbon in a narrow window: the "More" label no longer runs into its arrow, and a group with one or two small buttons stands in the middle of the band.
 
+- The standard mouse scheme follows the usual mouse controls of BIM programs. Shift with the middle button orbits around the middle of everything selected, or of the visible model when nothing is; "orbit around the centre" switches to the point under the cursor. Ctrl with the middle button zooms, the grabbed point stays under the cursor while panning, and a double middle click shows the whole visible model in every view.
+- One wheel notch is the same zoom step in 3D, plan, section, sheet, family and print preview, on the desktop and in the browser, without smoothing; touchpads keep their fine zoom.
+- Working without a mouse: the keys + and - zoom in 3D, plan, section and sheet, held down they go on, and Alt with them zooms while you type a length. In 3D the arrow keys turn the view, Shift with them moves it, and there are + and - buttons at the edge. A new Touchpad setting, off at first, makes two fingers move the view on every system, a pinch zoom and Alt with two fingers turn it; while it is off, touchpads and wheels work as before. The zoom commands are in the command list, and their keys can be changed.
+- Ctrl adds to the selection and Shift removes from it in 3D, plan, section and sheet. A section has a selection frame and Tab for elements that lie over each other. The selection frame in 3D follows the filter of the status bar, and `F` shows everything selected. The game and the old scheme are unchanged.
+
 ### AI agents (MCP and `ddc`)
 
 - `ddc mcp stdio` works with no editor window: it serves the whole tool list on a copy of the project, answers the handshake before the project is loaded, saves changes by itself, never over an existing file, and does not save a mass deletion.
