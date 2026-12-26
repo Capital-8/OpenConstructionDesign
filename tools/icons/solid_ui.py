@@ -3,7 +3,7 @@
 """Panel, status bar, menu and assistant glyphs of the Solid style (see solid.py). 32 grid."""
 import math
 
-from solid import arrow, glyph, num
+from solid import arrow, glyph, num, rect_d
 
 
 def _w(g, k=1.0):
@@ -68,9 +68,19 @@ def ai_review(g):
     _spark(g, 13, 13, 6)
 
 
+# one wire clip at every size: four legs a..d, top, bottom and stroke in pixels of the master
+_CLIP = {16: (3.5, 6.5, 9.5, 12.5, 1.5, 14.5, 1), 20: (4, 8, 12, 16, 2, 18, 2),
+         24: (6, 10, 14, 18, 2, 22, 2), 32: (7.5, 13.5, 18.5, 24.5, 3.5, 28.5, 3)}
+
+
 @glyph("attach")
 def attach(g):
-    _l(g, "ink", [(25, 9), (25, 28), (7, 28), (7, 4), (19, 4), (19, 22), (13, 22), (13, 10)], k=_even(g))
+    a, b, c, d, top, bottom, w = _CLIP[g.m]
+    big, mid, small = (d - a) / 2, (d - b) / 2, (c - b) / 2
+    yt, yb = top + mid, bottom - big
+    half = lambda r, x, y: f"A{num(r)} {num(r)} 0 0 1 {num(x)} {num(y)}"
+    g.out.append(f'<path d="M{num(c)} {num(yt + 1)}V{num(yb)}{half(small, b, yb)}V{num(yt)}{half(mid, d, yt)}'
+                 f'V{num(yb)}{half(big, a, yb)}V{num(yt + 1)}" stroke="{g.tone("ink")}" stroke-width="{w}"/>')
 
 
 @glyph("picture")
@@ -471,10 +481,20 @@ def mass(g):
     g.rect(12, 3, 20, 12, "act")
 
 
+# two lines each way with three separate bubbles, a gap between bubble, line and neighbour:
+# upright lines, level lines, bubble centre from the edge, bubble radius, line start and end, width
+_GRID = {16: (6.5, 12.5, 9.5, 13.5, 3.5, 2.5, 7, 16, 1), 20: (8.5, 15.5, 11.5, 16.5, 3.5, 2.5, 7, 19, 1),
+         24: (9.5, 18.5, 13.5, 19.5, 4.5, 3.5, 9, 23, 1), 32: (13, 25, 19, 27, 7, 5, 13, 30, 2)}
+
+
 @glyph("plan-grid")
 def plan_grid(g):
-    _l(g, "ink", *([(v, 11), (v, 29)] for v in (15, 25)), *([(11, v), (29, v)] for v in (15, 25)), k=_even(g))
-    _l(g, "act", *([p, p] for p in ((15, 5), (25, 5), (5, 15), (5, 25))), k=1.7)
+    u, v, p, q, e, r, s, end, w = _GRID[g.m]
+    lines = "".join(f"M{num(x)} {num(s)}V{num(end)}" for x in (u, v))
+    lines += "".join(f"M{num(s)} {num(y)}H{num(end)}" for y in (p, q))
+    g.out.append(f'<path d="{lines}" stroke="{g.tone("ink")}" stroke-width="{w}" stroke-linecap="butt"/>')
+    for x, y in ((u, e), (v, e), (e, p)):
+        g.path(rect_d(x - r, y - r, x + r, y + r, r), g.tone("act"))
 
 
 @glyph("plan-here")
