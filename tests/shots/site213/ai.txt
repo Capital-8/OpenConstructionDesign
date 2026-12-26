@@ -1,10 +1,14 @@
-size 1920x1200
-scale 1
+size 3840x2400
+scale 2
 lang en
 theme light
 open office.ddc
 level Level 1
+ctx-bar hidden
+props-width 360
+fold left=0,status=0
+plan-hide mep
 fit
 settings ai
 frames 10
-shot t-ai.png
+shot ui3-ai.png
