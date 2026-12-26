@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Properties of the 3D view, "Camera and render": "Save picture" writes the view as it is now into a PNG of the width, height and resolution set there. It runs in the background with its stage and Cancel.
+- Pictures of the 3D view made from the command line show the linked models of the project.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
