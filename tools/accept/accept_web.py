@@ -25,13 +25,12 @@ WORK.mkdir(parents=True)
 RES = (HERE / "results" / f"web_{VER}.jsonl").open("w", encoding="utf-8")
 PUB = "RWRQEsHei00Jv06/bIbP+9IlcrI3E27xptCjoSaZ294rMpY+bhmkGiP/"  # from web-erp-release.yml
 bad = 0
-MESH_EXPORT = {"STL": (992, 608), "STEP": (992, 688), "3MF": (992, 716)}  # the Export button of the options dialog
-# name: (row of the export submenu, file name ending, first bytes)
+# name: (row of the export submenu as it is written there, file name ending, first bytes)
 EXPORTS = {
-    "IFC 4.3": (0, ".ifc", b"ISO-10303-21"), "IFC 2x3": (1, ".ifc", b"ISO-10303-21"), "glTF": (2, ".glb", b"glTF"),
-    "Render scene": (3, ".glb", b"glTF"), "Render scene instanced": (4, ".glb", b"glTF"),
-    "STL": (5, ".stl", None),  # binary STL has a free 80 byte header: stl_is_the_wall() reads the body
-    "OBJ": (6, ".obj.zip", b"PK"), "STEP": (7, ".step", b"ISO-10303-21"), "3MF": (8, ".3mf", b"PK"),
+    "IFC 4.3": ("IFC 4.3", ".ifc", b"ISO-10303-21"), "IFC 2x3": ("IFC 2x3", ".ifc", b"ISO-10303-21"), "glTF": ("glTF binary (.glb)", ".glb", b"glTF"),
+    "Render scene": ("Render scene (.glb, camera, sun)", ".glb", b"glTF"), "Render scene instanced": ("Render scene (.glb, camera, sun, instanced)", ".glb", b"glTF"),
+    "STL": ("STL (.stl)", ".stl", None),  # binary STL has a free 80 byte header: stl_is_the_wall() reads the body
+    "OBJ": ("OBJ with materials (.obj)", ".obj.zip", b"PK"), "STEP": ("STEP exact solids (.step)", ".step", b"ISO-10303-21"), "3MF": ("3MF for printing (.3mf)", ".3mf", b"PK"),
 }
 ASKS_OPTIONS = ("STL", "OBJ", "STEP", "3MF")
 
@@ -150,6 +149,7 @@ with sync_playwright() as p:
         g.goto(f"http://127.0.0.1:{port}/host.html")
         g.wait_for_function("window.T && (T.ready || T.error)", timeout=180000)
         until("the first picture", lambda: ev("!!T.error || T.ed.first_frame_ms() > 0"))
+        ev("T.ed && T.ed.watch_screen(true)")
         until("the host's draft read", lambda: ev("!!T.error || !!T.draftSent || !T.log.some(x => x.startsWith('read_file'))"))
         frames(5)
 
@@ -158,6 +158,30 @@ with sync_playwright() as p:
 
     def click(x, y):
         move(x, y); g.mouse.down(); g.mouse.up(); frames()  # held over slow frames it is a long press, not a click
+
+    def texts():
+        return json.loads(ev("T.ed.screen()") or "{}").get("texts", [])
+
+    def place(text, pick=None):
+        """The middle of a control, found by its text on the screen; `pick` chooses when it is written more than once."""
+        hit = []
+        def seen():
+            hit[:] = [t for t in texts() if t["t"] == text and (pick is None or pick(t))]
+            return hit
+        until(f"{text!r} on the screen", seen)
+        assert len(hit) == 1, f"{text!r} is on the screen {len(hit)} times: {hit}"
+        return hit[0]["x"] + hit[0]["w"] / 2, hit[0]["y"] + hit[0]["h"] / 2
+
+    def press(text, pick=None):
+        click(*place(text, pick))
+
+    def beside(label):
+        """Picks the value in the row of a label of the properties."""
+        return lambda t: any(o["t"] == label and abs(o["y"] - t["y"]) < 6 and 0 < t["x"] - o["x"] < 250 for o in texts())
+
+    def export_list():
+        changed("the file menu", lambda: press("accept"))  # the project name in the title bar opens it
+        changed("the export list", lambda: press("Save as / Export"))
 
     def key(k):
         g.keyboard.press(k); frames()
@@ -185,7 +209,7 @@ with sync_playwright() as p:
         key("Escape"); until("no tool armed", lambda: not state()["armed"])
 
     def draw():
-        click(792, 534)  # "Start with a wall" on the start card
+        press("Start with a wall")
         until("the wall tool armed by the start card", lambda: state()["armed"])
         two_clicks(753)
 
@@ -194,9 +218,6 @@ with sync_playwright() as p:
 
     def linked():
         return ev("window.__linked")
-
-    def texts():
-        return json.loads(ev("T.ed.screen()") or "{}").get("texts", [])
 
     def on_canvas(part):
         return [t for t in texts() if part in t["t"]]
@@ -328,7 +349,7 @@ with sync_playwright() as p:
         shot("02_wall_drawn")
         rec("draw a wall by hand", w == 1 and abs(abs(line()[2] - line()[0]) - 5) < .05, f"walls {w}, line {line() if w else None}")
         click(770, 753); until("the wall selected", lambda: len(json.loads(ev("T.ed.selection()"))) == 1)
-        changed("the Length field opened", lambda: click(1470, 471))  # below the Weight block (2.0.3)
+        changed("the Length field opened", lambda: press("5,000", beside("Length")))
         was = line()
         key("Control+a"); g.keyboard.type("6000"); frames(); key("Enter")
         until("the new length", lambda: line() != was)
@@ -392,15 +413,13 @@ with sync_playwright() as p:
 
         def export(name):
             a = len(downloads)
-            row = 190 + 28 * EXPORTS[name][0]
-            changed("the file menu", lambda: click(246, 20))
-            changed("the export list", lambda: click(290, 190))
+            export_list()
             if name == "IFC 4.3":
                 shot("08_export_menu")
-            changed(f"an answer to the {name} row", lambda: click(600, row))
+            changed(f"an answer to the {name} row", lambda: press(EXPORTS[name][0]))
             shot(f"09_{name.replace(' ', '')}")
             if name in ASKS_OPTIONS and len(downloads) == a:
-                click(*MESH_EXPORT.get(name, MESH_EXPORT["STL"]))
+                press("Export…")
             until(f"the {name} file", lambda: len(downloads) > a)
             frames(30)
             key("Escape"); key("Escape")
@@ -430,9 +449,8 @@ with sync_playwright() as p:
         said = "not checked: no second wall"
         if two == 2:
             a = len(downloads)
-            changed("the file menu", lambda: click(246, 20))
-            changed("the export list", lambda: click(290, 190))
-            click(600, 190 + 28 * EXPORTS["Render scene instanced"][0])
+            export_list()
+            press(EXPORTS["Render scene instanced"][0])
             until("the instanced render scene file", lambda: len(downloads) > a)
             key("Escape"); key("Escape")
             said = "no file"
@@ -447,9 +465,8 @@ with sync_playwright() as p:
         rec("instanced render scene of two walls requires GPU instancing", said == ["EXT_mesh_gpu_instancing"],
             f"{said}; wall lengths {lengths}")
         # what the browser cannot make must be grey or say why: looked at in the pictures
-        changed("the file menu", lambda: click(246, 20))
-        changed("the export list", lambda: click(290, 190))
-        changed("the hover hint of the PDF row", lambda: move(600, 190 + 28 * 9)); shot("11_pdf_row")
+        export_list()
+        changed("the hover hint of the PDF row", lambda: move(*place("PDF or SVG (sheets)"))); shot("11_pdf_row")
         key("Escape"); key("Escape")
         changed("the XLSX window", lambda: key("Control+e")); shot("12_xlsx")
         key("Escape"); key("Escape")
