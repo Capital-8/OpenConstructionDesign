@@ -10,6 +10,28 @@ on:
     - cron: '40 5 * * 0'
   workflow_dispatch:
     inputs:
+      three_3d:
+        description: only the 100k 3D scene of v2.1.2, this train and v2.0.8 in turn (measuring branch)
+        type: boolean
+        default: false
+      three_os:
+        description: with three_3d, the system
+        type: choice
+        options: [windows-latest, ubuntu-latest]
+        default: windows-latest
+      three_elements:
+        description: with three_3d, the number of elements
+        default: '100000'
+      three_frames:
+        description: with three_3d, frames of the orbit
+        default: '20'
+      three_train:
+        description: with three_3d, the commit of the train
+        default: 76cb6236f1122e2d2f187124f4b039ec009c6863
+      three_pair_only:
+        description: with three_3d, leave out v2.0.8
+        type: boolean
+        default: false
       ifc_profile:
         description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
         default: ''
@@ -90,7 +112,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections && github.event.schedule != '40 5 * * 0' }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections && github.event.schedule != '40 5 * * 0' && !inputs.three_3d }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -243,7 +265,7 @@ jobs:
   # the ledger and a dashboard page are the artifact. One size per machine: a pair takes twice as long.
   scale:
     name: scale budget (${{ matrix.os }}, ${{ matrix.size }})
-    if: ${{ inputs.scale || (!inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.family && inputs.ifc_profile == '') }}
+    if: ${{ inputs.scale || (!inputs.three_3d && !inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.family && inputs.ifc_profile == '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -311,7 +333,7 @@ jobs:
   # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
   view-file:
     name: view file (release)
-    if: ${{ !!inputs.view_file }}
+    if: ${{ !!inputs.view_file && !inputs.three_3d }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -364,7 +386,7 @@ jobs:
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
   big-plan:
     name: big imported models, case list
-    if: ${{ !!inputs.big_import }}
+    if: ${{ !!inputs.big_import && !inputs.three_3d }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -482,3 +504,76 @@ jobs:
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+
+  # the 100k 3D scene of three versions in turn on one machine (tools/measure_3d_100k.py)
+  three-build:
+    if: ${{ !!inputs.three_3d }}
+    name: build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # v2.0.8 with the scale test: the commit of the stored baseline
+        include: ${{ fromJSON(inputs.three_pair_only && '[{"name":"train"},{"name":"v2.1.2","ref":"v2.1.2"}]' || '[{"name":"train"},{"name":"v2.1.2","ref":"v2.1.2"},{"name":"v2.0.8","ref":"8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}]') }}
+    runs-on: ${{ inputs.three_os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          ref: ${{ matrix.ref || inputs.three_train }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          shared-key: perf-release-${{ inputs.three_os }}
+          save-if: false
+      - run: python tool/tools/measure_3d_100k.py patch "${{ matrix.name }}" src
+      - run: cargo build -q --release --locked -p ddc-app
+        working-directory: src
+      - run: |
+          mkdir out && cp src/target/release/ddc-app.exe out/ || cp src/target/release/ddc-app out/ddc-app.exe
+          cp src/target/release/*.dll out/ 2>/dev/null || true
+          git -C src rev-parse HEAD > out/sha.txt; ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe-${{ matrix.name }}
+          path: out
+          retention-days: 3
+  three-measure:
+    if: ${{ !!inputs.three_3d }}
+    name: measure 3D in turn
+    needs: three-build
+    runs-on: ${{ inputs.three_os }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: exes
+          pattern: exe-*
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+      - run: chmod +x exes/*/ddc-app.exe
+        shell: bash
+      - run: python -u tools/measure_3d_100k.py run exes
+        env:
+          PYTHONIOENCODING: utf-8
+          THREE_ELEMENTS: ${{ inputs.three_elements }}
+          THREE_FRAMES: ${{ inputs.three_frames }}
+          THREE_PAIR_ONLY: ${{ inputs.three_pair_only }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: figures-3d
+          path: figures.jsonl
+          if-no-files-found: ignore
