@@ -2342,20 +2342,18 @@ fn room_labels(
 
 /// Rooms of the level with no area of their own: id, "number name", placed point.
 pub(crate) fn open_rooms(ed: &Editor) -> Vec<(i64, String, V2)> {
-    ed.model
-        .sql()
-        .prepare_cached(
+    let read = || {
+        let mut st = ed.model.sql().prepare_cached(
             "SELECT r.id, r.number, r.name, r.px, r.py FROM room r WHERE r.level=?1 AND NOT EXISTS \
              (SELECT 1 FROM room_qty q WHERE q.room=r.id AND q.area>1e-9) ORDER BY r.id",
-        )
-        .and_then(|mut st| {
-            st.query_map([ed.level], |r| {
-                let title = format!("{} {}", r.get::<_, String>(1)?, r.get::<_, String>(2)?);
-                Ok((r.get(0)?, title.trim().to_string(), v2(r.get(3)?, r.get(4)?)))
-            })?
-            .collect()
-        })
-        .unwrap_or_default()
+        )?;
+        let rows = st.query_map([ed.level], |r| {
+            let title = format!("{} {}", r.get::<_, String>(1)?, r.get::<_, String>(2)?);
+            Ok((r.get(0)?, title.trim().to_string(), v2(r.get(3)?, r.get(4)?)))
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    };
+    ed.model.read_cached("open_rooms", ed.level, 0, read).unwrap_or_default()
 }
 
 pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
