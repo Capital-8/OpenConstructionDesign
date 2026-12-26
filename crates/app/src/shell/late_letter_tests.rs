@@ -35,7 +35,7 @@ impl Win {
 
     fn arc(&self) -> bool {
         assert!(self.a.ed.tool_armed(), "WA arms the wall tool");
-        self.a.ed.wall_draft().arc
+        self.a.ed.tool.arc
     }
 }
 
