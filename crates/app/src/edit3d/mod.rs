@@ -50,6 +50,8 @@ mod zone_shaft3d;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_draw3d;
+#[cfg(test)]
 mod tests_roof_host;
 #[cfg(test)]
 mod tests_ai_edit;
@@ -462,6 +464,16 @@ impl Edit3d {
     /// Hand the scope to the editor; a session ended from outside (second Esc, another
     /// session) drops the 3D tool here.
     pub fn sync_scope(&mut self, ed: &mut Editor) {
+        // a routed plan tool has its own session: beginning the view's one would replace it
+        if self.plan_tool.is_some() {
+            // put away elsewhere (Esc on the plan): the 3D tool goes with it
+            if !plan_route::live(ed) {
+                self.set_tool(Tool::Select);
+                (self.plan_tool, self.plan_last) = (None, None);
+            }
+            self.ix_last = crate::interact::Scope::Idle;
+            return;
+        }
         let want = self.scope();
         if !crate::interact::sessions::view3d::sync(ed, self.ix_last, want) {
             self.set_tool(Tool::Select);
@@ -696,6 +708,14 @@ fn parse_value(s: &str, angle: bool, ed: &Editor) -> Option<f32> {
     } else {
         crate::units::parse_edit_length(s, ed.tool.units).map(|v| v as f32)
     }
+}
+
+/// The value of a gizmo drag: an angle, or a distance whose minus turns it the other way.
+fn move_value(s: &str, rotate: bool, ed: &Editor) -> Option<f32> {
+    if rotate {
+        return parse_value(s, true, ed);
+    }
+    crate::units::parse_typed_signed(s, ed.tool.units, crate::units::ui_decimal_mark()).ok().map(|v| v as f32)
 }
 
 /// The click target while the scene index is still building: exact hits, the same filter
@@ -1406,7 +1426,7 @@ impl Edit3d {
                     let typed = self
                         .typing
                         .as_deref()
-                        .and_then(|s| parse_value(s, d.is_rotate(), ed));
+                        .and_then(|s| move_value(s, d.is_rotate(), ed));
                     let step = step_at(d.origin);
                     let ang = if mods.shift { 15.0 } else { 5.0 };
                     let cur = d.xform(r, snap_p, step, ang).filter(|_| body.is_none_or(|b| b.live));
