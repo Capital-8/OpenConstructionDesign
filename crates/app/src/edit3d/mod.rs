@@ -251,6 +251,8 @@ pub struct Edit3d {
     /// frames in a row of one level.
     seen: (u64, i64),
     typing: Option<String>,
+    /// The frame whose right click ended a chain: that click opens no menu.
+    right_used: Option<u64>,
     /// Temporary hide of the app: what it hides among pick-only bodies (rooms) is not picked.
     pub vis: crate::isolate::Vis,
     pub vis_key: Option<crate::isolate::VisKey>,
@@ -371,6 +373,11 @@ impl Edit3d {
             || matches!(self.tool, Tool::Mep(_))
             // the routed plan tool reads typed lengths and Space (roof edge slope)
             || self.plan_tool.is_some()
+    }
+
+    /// The right click of this frame has already ended a chain.
+    pub(crate) fn took_right_click(&self, ctx: &egui::Context) -> bool {
+        self.right_used.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr())
     }
 
     /// Typed signs belong to a tool, a size or a handle of the 3D view.
@@ -713,6 +720,19 @@ fn under_bar(ctx: &egui::Context, rect: Rect) -> Rect {
         .fold(rect.top(), |t, r| t.max(r.bottom() + space::XS));
     Rect::from_min_max(egui::pos2(rect.left(), top), rect.max)
 }
+
+/// Where a routed tool's option bar goes: [`under_bar`], and beside the view cube, not over it.
+fn bar_room(ctx: &egui::Context, rect: Rect) -> Rect {
+    let mut r = under_bar(ctx, rect);
+    let cube = crate::view3d::cube::zone(rect);
+    if r.top() < cube.bottom() && cube.left() - r.left() > BAR_MIN_W {
+        r.max.x = cube.left();
+    }
+    r
+}
+
+/// A canvas narrower than this beside the cube gives the bar its whole width.
+const BAR_MIN_W: f32 = 320.0;
 
 /// A ray hit as `plan_route::on_face` takes it: model point (scene z + `z0`), normal, element.
 fn face_of(h: &pick::Hit3, z0: f64) -> (ddc_geom::V3, ddc_geom::V3, Option<crate::interact::Target>) {
@@ -1194,13 +1214,8 @@ impl Edit3d {
                     } else {
                         name
                     };
-                    painter.text(
-                        p + Vec2::new(14.0, 14.0),
-                        egui::Align2::LEFT_TOP,
-                        txt,
-                        egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
-                        fg,
-                    );
+                    // on a plate: the model behind may be as light as the text
+                    paint::note(&painter, p + Vec2::new(14.0, 14.0), &txt, fg, bg);
                 }
             }
         }
@@ -1404,6 +1419,10 @@ impl Edit3d {
                 enter = false;
             }
         }
+        // typed text stands in the dimension it changes; the box at the pointer is for the rest
+        let mut typed_shown = false;
+        let mut bar_h = crate::tools::BAR_H;
+        let entry = self.typing.as_ref().map(|t| format!("{t}▏"));
         match &mut self.drag {
             Some(Drag3::Grip { g, to, ok }) => {
                 let typed = self
@@ -1452,9 +1471,10 @@ impl Edit3d {
                 }
                 let angle = matches!(g.axis, Axis3::Ring { .. });
                 let v = g.value(*to);
-                let txt = fmt_value(v, angle, ed);
+                let txt = entry.clone().unwrap_or_else(|| fmt_value(v, angle, ed));
                 if angle {
                     if let Some(c) = cam.to_screen(g.anchor) {
+                        typed_shown = true;
                         paint::label(
                             &painter,
                             c + Vec2::new(0.0, -18.0),
@@ -1465,7 +1485,7 @@ impl Edit3d {
                         );
                     }
                 } else {
-                    paint::dim(&painter, &cam, g.anchor, *to, &txt, fg, bg);
+                    typed_shown = paint::dim(&painter, &cam, g.anchor, *to, &txt, fg, bg).is_some();
                 }
                 if enter {
                     enter = false;
@@ -1492,13 +1512,14 @@ impl Edit3d {
                     None => cur.or(*x),
                 };
                 if let Some(xf) = *x {
-                    let txt = fmt_value(gizmo::Drag::value(&xf), d.is_rotate(), ed);
+                    let txt = entry.clone().unwrap_or_else(|| fmt_value(gizmo::Drag::value(&xf), d.is_rotate(), ed));
                     match xf {
                         Xform::Move(v) => {
-                            paint::dim(&painter, &cam, d.origin, d.origin + v, &txt, fg, bg);
+                            typed_shown = paint::dim(&painter, &cam, d.origin, d.origin + v, &txt, fg, bg).is_some();
                         }
                         _ => {
                             if let Some(c) = cam.to_screen(d.origin) {
+                                typed_shown = true;
                                 paint::label(
                                     &painter,
                                     c + Vec2::new(0.0, -22.0),
@@ -1799,7 +1820,9 @@ impl Edit3d {
                     };
                     let base = p.plane.origin.z;
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
-                    plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked()));
+                    if plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked())) {
+                        self.right_used = Some(ui.ctx().cumulative_pass_nr());
+                    }
                     if click && first && plan_route::points(ed) > 0 {
                         self.plan_z = Some(base);
                     }
@@ -1816,7 +1839,7 @@ impl Edit3d {
                         }
                     }
                 }
-                crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
+                bar_h = crate::tools::options_3d(ui, bar_room(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) if self.plan_tool.is_some() => {
                 // Shift held frees the orthogonal lock and the angle pull, as in the plan
@@ -1824,9 +1847,11 @@ impl Edit3d {
                 if let Some(p) = self.pointer {
                     let p = wall_pick_pointer(ed, p);
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
-                    plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked()));
+                    if plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked())) {
+                        self.right_used = Some(ui.ctx().cumulative_pass_nr());
+                    }
                 }
-                crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
+                bar_h = crate::tools::options_3d(ui, bar_room(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) => {
                 let wp = self.plane;
@@ -1863,7 +1888,7 @@ impl Edit3d {
                                 || fmt_len((cur - last).length(), ed),
                                 |t| format!("{t}▏"),
                             );
-                            paint::dim(&painter, &cam, last, cur, &txt, fg, bg);
+                            typed_shown = paint::dim(&painter, &cam, last, cur, &txt, fg, bg).is_some();
                         }
                     }
                 }
@@ -2028,7 +2053,7 @@ impl Edit3d {
                 .collect();
             crate::tools::measure::paint_picks(&painter, &picks, pointer, &crate::ui_kit::from_theme(&ddc_ui::theme::of(ui.ctx())));
         }
-        if let (Some(t), Some(p), None) = (&self.typing, pointer, &self.edit_dim) {
+        if let (Some(t), Some(p), None, false) = (&self.typing, pointer, &self.edit_dim, typed_shown) {
             paint::input_box(&painter, p, t, ov);
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
@@ -2048,7 +2073,7 @@ impl Edit3d {
                 &painter,
                 // under the view bar and the routed plan tool's option bar
                 under_bar(ui.ctx(), rect).left_top()
-                    + Vec2::new(12.0, if self.plan_tool.is_some() { 12.0 + crate::tools::BAR_H } else { 12.0 }),
+                    + Vec2::new(12.0, if self.plan_tool.is_some() { 12.0 + bar_h } else { 12.0 }),
                 &hint,
                 fg,
                 bg,

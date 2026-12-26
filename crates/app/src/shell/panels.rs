@@ -1244,7 +1244,7 @@ impl EditorApp {
             {
                 ui_kit::group_title(ui, &c.t("props.instance"));
                 ui_kit::props(ui, "imported", |ui| {
-                    ui_kit::kv_num(ui, &c.t("props.name"), b.name.clone());
+                    ui_kit::kv(ui, &c.t("props.name"), b.name.clone());
                 });
                 match b.kind {
                     K::Mesh => crate::geom_props::mesh_block(ui, ed, &b),

@@ -3,6 +3,14 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- The right click that ends a chain drawn in 3D no longer opens the menu as well.
+- A distance or an angle typed during a drag in 3D stands in the dimension itself; before, a second box covered it.
+- The options of a drawing tool in 3D leave the view cube free, and the hint stands below them when they take two lines.
+- The name under the pointer in 3D has a background and is readable on any model in the dark theme.
+- Properties of a column, beam or ceiling with a long name are no longer cut at the edge of the panel.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
