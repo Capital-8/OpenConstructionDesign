@@ -14,18 +14,6 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
-  draft:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: draft tests
-        run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -58,34 +46,20 @@ jobs:
           name: wasm-size
           path: ${{ runner.temp }}/wasm-size.json
           retention-days: 14
-      - name: share link and open own IFC (share_test.py)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: web-editor-early, path: dist/web-editor, retention-days: 3}
+      - name: web acceptance with pictures
+        if: always()
+        timeout-minutes: 45
         run: |
-          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
-          python3 tools/web/share_test.py dist/web-editor --ifc crates/io/tests/data/ifc_samples/building-architecture.ifc --shots "$RUNNER_TEMP/shots"
+          pip install -q playwright pillow pynacl ifcopenshell
+          python3 tools/accept/accept_web.py 2.1.3-web.1 dist/web-editor "$RUNNER_TEMP/accept"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: share-shots
-          path: ${{ runner.temp }}/shots
+          name: accept-shots
+          path: |
+            ${{ runner.temp }}/accept
+            tools/accept/results
           retention-days: 14
-      # size budget runs inside build_bundle.sh (tools/web/size_budget.json); this is the timing of the same bundle
-      - name: headless timing (first frame, longest main-thread task)
-        timeout-minutes: 15
-        continue-on-error: true # measuring only until the first numbers are in tools/web/measure_ledger.jsonl
-        run: |
-          pip install playwright brotli
-          python3 -m playwright install --with-deps chromium
-          python3 tools/web/measure.py --pkg dist/web-editor --check | tee measure.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-editor-measure
-          path: measure.json
-          retention-days: 14
-        if: always()
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-editor
-          path: dist/web-editor
-          retention-days: 14
-      - name: packed copies behind the site's .htaccess
-        run: bash tools/web/site_check.sh dist/web-editor

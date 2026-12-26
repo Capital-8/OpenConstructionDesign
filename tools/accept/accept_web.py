@@ -276,13 +276,17 @@ with sync_playwright() as p:
         here = grips()
         shot("sec_1_box_on")
         rec("six section handles are on the canvas", len([n for n in here if n != "plane"]) == 6, here)
-        for n in ("x-", "x+", "y-", "y+", "z-", "z+"):
+        for k, n in enumerate(("y-", "x-", "x+", "y-", "y+", "z-", "z+")):
             here = grips()
             if n not in here:
                 continue
             before = still()
+            before.save(SHOTS / f"pull_{k}_{n}_before.png")
+            box = [t["t"] for t in texts() if 280 < t["x"] < 610 and 820 < t["y"] < 875]
             pull(here[n][:2], here[n][2:])
             after = still()
+            after.save(SHOTS / f"pull_{k}_{n}_after.png")
+            rec(f"pull {k} {n}: box fields before and after", None, [box, [t["t"] for t in texts() if 280 < t["x"] < 610 and 820 < t["y"] < 875], here[n]])
             if n == "x-":
                 shot("sec_2_side_pulled")
             moved = changed_pixels(before, after)
