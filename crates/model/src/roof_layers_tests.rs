@@ -92,6 +92,38 @@ fn insulation_whose_row_has_no_conductivity_is_no_structure() {
     assert!(lift.abs() < 1e-6, "the core stands {lift} m above the underside of the slab");
 }
 
+/// Insulation thicker than the masonry beside it is no core, whatever the material table says of it:
+/// no row, a row without values, or a row with them.
+#[test]
+fn thick_insulation_is_never_the_core_of_a_wall() {
+    let layers = [("Plaster", 0.02), ("Mineral Wool", 0.2), ("Aerated Block", 0.175), ("Gypsum Plaster", 0.015)];
+    for (row, set) in [
+        ("full", ""),
+        ("empty", "UPDATE material SET conductivity=NULL"),
+        ("none", "DELETE FROM material"),
+    ] {
+        let mut m = Model::open(":memory:").unwrap();
+        for (name, _) in layers {
+            m.set_material(name, &material_defaults(name)).unwrap();
+        }
+        let layer = |l: &(&str, f64)| LayerSpec { material: l.0.into(), thickness: l.1 };
+        let wall_type = m.add_wall_type("W", &layers.iter().map(layer).collect::<Vec<_>>()).unwrap();
+        m.sql().execute_batch(set).unwrap();
+        let core = crate::layer_core::wall_core(m.sql(), wall_type).unwrap();
+        assert_eq!(core, [false, false, true, false], "rows: {row}");
+    }
+}
+
+/// A value the user gave wins over the class of the name.
+#[test]
+fn a_stated_conductivity_decides_before_the_class() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.set_material("Mineral Wool", &MaterialSpec { conductivity: Some(0.5), ..material_defaults("Mineral Wool") }).unwrap();
+    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+    let wall_type = m.add_wall_type("W", &[layer("Mineral Wool", 0.2), layer("Aerated Block", 0.175)]).unwrap();
+    assert_eq!(crate::layer_core::wall_core(m.sql(), wall_type).unwrap(), [true, false]);
+}
+
 /// How far the core of a wall under a hipped roof of these layers stands above its finish.
 fn core_over_finish(roof: &[(&str, f64)]) -> f64 {
     core_over_finish_in(Model::open(":memory:").unwrap(), roof)
