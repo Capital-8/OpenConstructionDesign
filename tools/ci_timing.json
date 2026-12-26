@@ -1096,8 +1096,8 @@
  },
  "ddc-render": {
   "lib": {
-   "s": 6789,
-   "tests": 453
+   "s": 5846,
+   "tests": 449
   }
  },
  "ddc-render/tests": {
@@ -1163,14 +1163,10 @@
   "headless::tests::one_sample_realistic_frames_rest_at_once": 15.3,
   "headless::tests::panes_are_ghosts_room_volumes_are_not_and_the_selection_is_marked": 23.0,
   "headless::tests::picture_settings_change_the_frame_the_right_way": 217.8,
-  "headless::tests::placement_culling_hides_nothing_cpu_apart_1x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_cpu_apart_4x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_cpu_together_1x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_cpu_together_4x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_gpu_apart_1x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_gpu_apart_4x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_gpu_together_1x": 471.5,
-  "headless::tests::placement_culling_hides_nothing_gpu_together_4x": 471.5,
+  "headless::tests::placement_culling_hides_nothing_apart_1x": 707.2,
+  "headless::tests::placement_culling_hides_nothing_apart_4x": 707.2,
+  "headless::tests::placement_culling_hides_nothing_together_1x": 707.2,
+  "headless::tests::placement_culling_hides_nothing_together_4x": 707.2,
   "headless::tests::placement_culling_keeps_what_shows_through_gaps": 30.8,
   "headless::tests::placement_culling_leaves_the_pictures_as_they_are": 160.3,
   "headless::tests::realistic_wall_keeps_the_colour_of_the_shaded_style": 27.5,

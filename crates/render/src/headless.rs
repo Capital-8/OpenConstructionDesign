@@ -1022,8 +1022,9 @@ mod tests {
     /// Culled and unculled pictures agree over many cameras (perspective, orthographic, from
     /// inside the boxes), section boxes and planes, a selection and a hidden category, on the GPU
     /// and on the CPU path, also with both views recorded into one submission.
-    /// One test per variant: all of them in one took an hour on the Windows software adapter.
-    fn culling_hides_nothing(down: wgpu::DownlevelFlags, together: bool, samples: u32) {
+    /// One test per variant: all of them in one took an hour on the Windows software adapter. The
+    /// unculled picture is the same for both paths, so one renderer of it serves the two culled.
+    fn culling_hides_nothing(together: bool, samples: u32) {
         let s = boxes_behind_a_wall();
         let cam = |k: u32| OrbitCamera {
             target: Vec3::new(0., [4.0, 10.0, 0.5][k as usize % 3], 2.5),
@@ -1037,17 +1038,18 @@ mod tests {
         let part = Aabb { min: Vec3::new(-5.0, -1.0, -1.0), max: Vec3::new(5.0, 9.0, 3.0) };
         let plane = crate::HalfSpace { n: Vec3::new(0.6, -0.8, 0.0), d: -2.0 };
         let cuts = [(None, 0.0, None), (Some(part), 0.0, None), (Some(part), 0.7, None), (None, 0.0, Some(plane))];
-        let make = |culled: bool| {
+        let make = |down: Option<wgpu::DownlevelFlags>| {
             let mut v = Views::new(&s, 2, (128, 96)).ok()?;
             (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
             v.together = together;
             v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
-            if culled {
-                v.r.set_placement_cull(&v.device, Some(down));
+            if down.is_some() {
+                v.r.set_placement_cull(&v.device, down);
             }
             Some(v)
         };
-        let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
+        let downs = [wgpu::DownlevelFlags::all(), wgpu::DownlevelFlags::empty()];
+        let (Some(mut plain), Some(mut gpu), Some(mut cpu)) = (make(None), make(Some(downs[0])), make(Some(downs[1]))) else {
             return gpu_skipped(NO_PICTURE);
         };
         for k in 0..24u32 {
@@ -1056,7 +1058,7 @@ mod tests {
                 if k % 5 == 3 { std::sync::Arc::from([(100, 140), (700, 720)]) } else { std::sync::Arc::from([]) };
             let mut cats = [1.0f32; 16];
             cats[0] = f32::from(u8::from(k % 11 != 7));
-            for v in [&mut plain, &mut culled] {
+            for v in [&mut plain, &mut gpu, &mut cpu] {
                 v.cut = cut;
                 v.cats = Some(cats);
                 v.r.set_selection(selected.clone());
@@ -1066,52 +1068,34 @@ mod tests {
             for pass in 0..2 {
                 let mut at = cams.clone();
                 at.iter_mut().for_each(|c| c.orbit(3.0 * pass as f32, 0.0));
-                let (a, b) = (plain.frame(&at), culled.frame(&at));
-                for (i, (a, b)) in a.iter().zip(&b).enumerate() {
-                    assert_eq!(diff(a, b), 0, "{down:?} together {together} {samples}x, camera {k}.{pass}, view {i}");
+                let a = plain.frame(&at);
+                for (down, culled) in downs.iter().zip([&mut gpu, &mut cpu]) {
+                    for (i, (a, b)) in a.iter().zip(&culled.frame(&at)).enumerate() {
+                        assert_eq!(diff(a, b), 0, "{down:?} together {together} {samples}x, camera {k}.{pass}, view {i}");
+                    }
                 }
             }
         }
     }
 
     #[test]
-    fn placement_culling_hides_nothing_gpu_apart_1x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::all(), false, 1);
+    fn placement_culling_hides_nothing_apart_1x() {
+        culling_hides_nothing(false, 1);
     }
 
     #[test]
-    fn placement_culling_hides_nothing_gpu_apart_4x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::all(), false, 4);
+    fn placement_culling_hides_nothing_apart_4x() {
+        culling_hides_nothing(false, 4);
     }
 
     #[test]
-    fn placement_culling_hides_nothing_gpu_together_1x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::all(), true, 1);
+    fn placement_culling_hides_nothing_together_1x() {
+        culling_hides_nothing(true, 1);
     }
 
     #[test]
-    fn placement_culling_hides_nothing_gpu_together_4x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::all(), true, 4);
-    }
-
-    #[test]
-    fn placement_culling_hides_nothing_cpu_apart_1x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::empty(), false, 1);
-    }
-
-    #[test]
-    fn placement_culling_hides_nothing_cpu_apart_4x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::empty(), false, 4);
-    }
-
-    #[test]
-    fn placement_culling_hides_nothing_cpu_together_1x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::empty(), true, 1);
-    }
-
-    #[test]
-    fn placement_culling_hides_nothing_cpu_together_4x() {
-        culling_hides_nothing(wgpu::DownlevelFlags::empty(), true, 4);
+    fn placement_culling_hides_nothing_together_4x() {
+        culling_hides_nothing(true, 4);
     }
 
     /// Three quads, elements 1, 3, 5, along x.
