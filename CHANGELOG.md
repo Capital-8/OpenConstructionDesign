@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A click in 3D picks an element of a linked model, read only: the status line names it, Hide and Isolate work on it.
+- Isolating an element in 3D also hides the linked models around it.
+- A click on a linked model in 3D no longer switches the current level.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
