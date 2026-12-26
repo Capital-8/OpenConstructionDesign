@@ -158,8 +158,9 @@ fn an_exported_ifc_file_names_what_it_lacks() {
 #[test]
 fn door_leaves_and_panes_are_exported_or_named() {
     let mut c = crate::elem::matrix::ctx("opening");
-    let (_, warns) = MeshSet::from_model(&c.ed.model).unwrap();
-    assert!(warns.iter().any(|w| w.contains("door") && w.contains("window")), "{warns:?}");
+    let (set, warns) = MeshSet::from_model(&c.ed.model).unwrap();
+    let key = format!("opening:{}", c.id);
+    assert!(set.parts.iter().any(|p| p.key == key && !p.triangles.is_empty()), "no pane: {warns:?}");
     let g = crate::gltf_export::build(&mut c.ed, "t").unwrap().gltf;
     assert!(g.nodes.iter().any(|n| n.extras["ddc"]["table"] == "opening" && n.extras["ddc"]["id"] == c.id));
     let (ifc, _) = ddc_io::ifc::export_ifc_with(&c.ed.model, &Default::default()).unwrap();

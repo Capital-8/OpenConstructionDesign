@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.5
+
+### Fixed
+
+- OBJ, STL and the other mesh files of the command line carry the leaves, frames and panes of plain doors and windows, as the 3D view draws them. Before, only the holes were cut and a warning named them.
+
 ## 2.1.4 (2026-12-28)
 
 ### New

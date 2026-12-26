@@ -265,6 +265,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
+mod opening_fill;
 mod opening_hand;
 pub use opening_comp::{counted_rows, turn_fill, OpeningTypeRow};
 mod ops_apply;
