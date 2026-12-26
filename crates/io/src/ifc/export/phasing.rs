@@ -241,6 +241,7 @@ pub(super) fn restore_attrs(c: &Ctx, name: &str, kind: &str, id: i64, a: &mut [S
         "door" | "window" => "opening",
         // the void of a door or window: the data is the filling's
         "opening" if a[2].ends_with("(door)'") || a[2].ends_with("(window)'") => return,
+        "mass" => return,
         k => match super::guids::ext_kind(k) {
             Some(k) => row_kind(k),
             None => return,

@@ -18,6 +18,7 @@ use ddc_model::source::SourceRebase;
 use ddc_model::Model;
 
 use super::job::{Backend, Rewrite, WritePlan};
+use super::report::NotWritten;
 use super::SourceRef;
 use crate::jobs::{Progress, CANCELLED};
 
@@ -29,7 +30,7 @@ pub const SOURCE_KEPT: &str = "ifc_patch.fallback.source_kept";
 #[derive(Default)]
 struct State {
     fell_back: bool,
-    rows: Vec<(String, String)>,
+    rows: Vec<NotWritten>,
     /// The source as this save read it; empty when it is not the file the model came from.
     read_hash: String,
     /// How the base moves if this file takes the source's place.
@@ -77,7 +78,7 @@ impl Patch {
         snap: &Model,
         out: &Path,
         c: &Arc<Progress>,
-    ) -> Result<(ExportStats, Vec<(String, String)>, Option<SourceRebase>), PatchError> {
+    ) -> Result<(ExportStats, Vec<NotWritten>, Option<SourceRebase>), PatchError> {
         let mut p = patch_file(snap, &self.source.key, &self.source.path, out, Some(c))?;
         if let Some(e) = &p.expect {
             if let Err(why) = check_patched(out, e, Some(c)) {
@@ -98,7 +99,9 @@ impl Patch {
                 Err(e) => p.stats.warnings.push(format!("source base not moved: {e}")),
             }
         }
-        Ok((p.stats, p.will_not, rebase))
+        let rows = p.will_not.into_iter().enumerate();
+        let rows = rows.map(|(i, (kind, reason))| NotWritten { kind, id: p.rows.get(&i).copied(), reason });
+        Ok((p.stats, rows.collect(), rebase))
     }
 }
 
@@ -115,7 +118,7 @@ impl Backend for Patch {
         }
     }
 
-    fn late_rows(&self) -> Vec<(String, String)> {
+    fn late_rows(&self) -> Vec<NotWritten> {
         self.state
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -188,7 +191,7 @@ impl Backend for Patch {
                     .push(format!("patch fell back to rewrite: {detail}"));
                 self.set(State {
                     fell_back: true,
-                    rows: vec![(FALLBACK_KIND.to_string(), key.to_string())],
+                    rows: vec![NotWritten::kind(FALLBACK_KIND, key)],
                     read_hash,
                     rebase: None,
                     ctl,
@@ -305,6 +308,34 @@ mod tests {
         assert_eq!(fs::read(&src).unwrap(), was);
         let named = o.report.warnings.iter().filter(|w| w.contains("the cut by a joined element is left out")).count();
         assert_eq!(named, 1, "{:?}", o.report.warnings);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// An IFC2X3 file cannot hold a form: the report has one row for it, with its number.
+    #[test]
+    fn a_new_form_an_ifc2x3_source_cannot_hold_is_named() {
+        use ddc_io::ifc::{export_ifc_with, IfcOptions};
+        use ddc_model::{Form, MassSpec};
+        let d = std::env::temp_dir().join(format!("ddc-o6-app-form-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let (src, db) = (d.join("a.ifc"), d.join("work.ddc"));
+        let opts = IfcOptions { schema: ddc_io::ifc::IfcSchema::Ifc2x3, ..Default::default() };
+        fs::write(&src, export_ifc_with(&m, &opts).unwrap().0).unwrap();
+        let mut m = Model::open(db.to_str().unwrap()).unwrap();
+        ddc_io::ifc::import_ifc_file(&mut m, &src).unwrap();
+        let key = m.sources().unwrap().remove(0).source;
+        let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let form = Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (1.0, 1.0, 1.0) };
+        let id = m.add_mass(&MassSpec { level, name: "Block".into(), void: false, inplace: false, form }).unwrap();
+        drop(m);
+        let o = save(db.clone(), src.clone(), &src, &key, true);
+        let row = NotWritten { kind: "mass".into(), id: Some(id), reason: ddc_io::ifc::patch::REASON_NEW.into() };
+        assert_eq!(o.report.not_written, [row]);
+        assert!(!o.source_kept);
+        assert_eq!(Model::open(db.to_str().unwrap()).unwrap().masses().unwrap(), [id], "the project keeps it");
         let _ = fs::remove_dir_all(&d);
     }
 
