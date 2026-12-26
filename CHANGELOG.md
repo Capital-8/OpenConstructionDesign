@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- The check of the model names bolts and anchors that run into a wall without a hole, one finding for each wall.
+
 ## 2.1.3 (unreleased)
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.

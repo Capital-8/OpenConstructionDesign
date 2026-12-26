@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Vijak {0}: rupa je {1} mm za vijak od {2} mm. Rupa je promjer plus 0,5 do 3 mm.",
  "ai.realism.bolt_edge": "Vijak {0} je {1} mm od ruba ploče; najmanje je {2} mm (1,2 promjera rupe).",
  "ai.realism.bolt_pitch": "Vijak {0} je {1} mm od sljedećeg vijka; najmanji korak je {2} mm (2,2 promjera rupe).",
+ "ai.realism.wall_undrilled": "Vijci ili sidra u {1} bez rupe: {0}, dubina do {2} mm. Napravite u zidu rupu za svaki od njih.",
  "ai.realism.cover": "Armatura {0} ima zaštitni sloj {1} mm; najmanji je {2} mm.",
  "ai.realism.stirrup": "Armatura {0}: razmak spona {1} mm izvan je raspona {2} do {3} mm.",
  "ai.realism.stair_riser": "Stubište {0}: visina stupnice {1} mm izvan je raspona {2} do {3} mm.",

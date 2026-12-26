@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "{0} cıvatası: delik {1} mm, cıvata {2} mm. Delik, çap artı 0,5 ila 3 mm olmalı.",
  "ai.realism.bolt_edge": "{0} cıvatası levha kenarına {1} mm uzakta; minimum {2} mm (delik çapının 1,2 katı).",
  "ai.realism.bolt_pitch": "{0} cıvatası sonraki cıvataya {1} mm uzakta; minimum aralık {2} mm (delik çapının 2,2 katı).",
+ "ai.realism.wall_undrilled": "{1} içinde deliği olmayan cıvata veya ankraj: {0}, derinlik en fazla {2} mm. Duvarda her biri için bir delik açın.",
  "ai.realism.cover": "{0} donatısının pas payı {1} mm; minimum {2} mm.",
  "ai.realism.stirrup": "{0} donatısı: etriye aralığı {1} mm, {2} ila {3} mm dışında.",
  "ai.realism.stair_riser": "{0} merdiveni: basamak yüksekliği {1} mm, {2} ila {3} mm dışında.",

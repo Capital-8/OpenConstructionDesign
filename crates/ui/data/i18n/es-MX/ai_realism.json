@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Tornillo {0}: el agujero mide {1} mm para un tornillo de {2} mm. El agujero es el diámetro más 0,5 a 3 mm.",
  "ai.realism.bolt_edge": "El tornillo {0} está a {1} mm del borde de la placa; el mínimo es {2} mm (1,2 diámetros de agujero).",
  "ai.realism.bolt_pitch": "El tornillo {0} está a {1} mm del siguiente; el paso mínimo es {2} mm (2,2 diámetros de agujero).",
+ "ai.realism.wall_undrilled": "Tornillos o anclajes en {1} sin agujero: {0}, hasta {2} mm de profundidad. Abra un agujero en el muro para cada uno.",
  "ai.realism.cover": "La armadura {0} tiene un recubrimiento de {1} mm; el mínimo es {2} mm.",
  "ai.realism.stirrup": "Armadura {0}: la separación de estribos de {1} mm está fuera de {2} a {3} mm.",
  "ai.realism.stair_riser": "Escalera {0}: la contrahuella de {1} mm está fuera de {2} a {3} mm.",

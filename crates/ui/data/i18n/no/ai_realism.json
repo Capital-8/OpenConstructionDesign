@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bolt {0}: hullet er {1} mm for en {2} mm bolt. Hullet er diameteren pluss 0,5 til 3 mm.",
  "ai.realism.bolt_edge": "Bolt {0} er {1} mm fra platekanten; minimum er {2} mm (1,2 hulldiametre).",
  "ai.realism.bolt_pitch": "Bolt {0} er {1} mm fra neste bolt; minimum avstand er {2} mm (2,2 hulldiametre).",
+ "ai.realism.wall_undrilled": "Bolter eller ankre i {1} uten hull: {0}, inntil {2} mm dypt. Lag et hull i veggen for hver av dem.",
  "ai.realism.cover": "Armering {0} har et dekklag på {1} mm; minimum er {2} mm.",
  "ai.realism.stirrup": "Armering {0}: bøylavstand {1} mm er utenfor {2} til {3} mm.",
  "ai.realism.stair_riser": "Trapp {0}: stigning {1} mm er utenfor {2} til {3} mm.",
