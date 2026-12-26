@@ -230,8 +230,8 @@ fn copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop() {
             shot(&mut v, 24.0);
             assert_eq!(v.r.owes_shadows(), cpu, "{what}: a software adapter still reads an older near map");
             let rest = shot(&mut v, 24.0);
-            assert!(!v.r.owes_shadows(), "{what}: nothing is owed at rest");
             assert_eq!(pixels_off(&rest, &shot(&mut fresh, 24.0)), 0, "{what}: the first frame at rest");
+            assert!(!v.r.owes_shadows(), "{what}: nothing is owed at rest");
             assert!(pixels_off(&rest, &before) > 50, "{what}: something is seen");
         }
     }

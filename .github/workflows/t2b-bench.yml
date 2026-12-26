@@ -26,9 +26,21 @@ jobs:
       - name: copies at the stop
         if: ${{ !cancelled() }}
         run: cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop
-      - name: copies at the stop, owed maps never drawn (must be red)
+      - name: control, older near maps stay at rest (must be red)
         if: ${{ !cancelled() }}
         run: |
-          sed -i 's/let owed = (self.shadow_drawn.held \&\& !self.chunks.moving())/let owed = (false \&\& self.shadow_drawn.held)/' crates/render/src/renderer.rs
+          git checkout -q -- crates
+          sed -i 's/let hold = lazy \&\& self.chunks.moving();/let hold = lazy;/' crates/render/src/renderer.rs
           test "$(git diff --numstat crates/render/src/renderer.rs | cut -f1)" = 1
-          cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop
+          cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop > out.txt 2>&1 && { tail -n 5 out.txt; echo "CONTROL GREEN"; exit 1; }
+          grep -A3 "panicked at\|^error" out.txt
+          grep -q "the first frame at rest" out.txt && echo "CONTROL RED AS WANTED"
+      - name: control, an upload draws no map (must be red)
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q -- crates
+          sed -i 's/epoch: self.chunks.upload_epoch(),/epoch: 0,/' crates/render/src/renderer.rs
+          test "$(git diff --numstat crates/render/src/renderer.rs | cut -f1)" = 1
+          cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop > out.txt 2>&1 && { tail -n 5 out.txt; echo "CONTROL GREEN"; exit 1; }
+          grep -A3 "panicked at\|^error" out.txt
+          grep -q "an upload draws every map" out.txt && echo "CONTROL RED AS WANTED"
