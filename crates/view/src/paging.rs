@@ -319,7 +319,7 @@ impl Pager {
         let mut used = held;
         for id in spare {
             let c = cost(&self.infos[&id]);
-            if used + c > self.limit {
+            if used + c > self.limit * 100 {
                 self.resident.remove(&id);
                 plan.dropped.push(id);
             } else {
