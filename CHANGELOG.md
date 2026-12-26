@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.4 (unreleased)
 
 - A sloped slab with nothing above it is a roof for the walls: they end at its underside like under a roof, drawn before or after it. Ramps, raked floors and slabs that walls stand on cut no wall. In an existing project the walls change when they or the slab are edited.
+- A curtain wall higher than the roof over it follows the slope of the roof, as walls do, and changes with the roof. A top shaped by hand stays, and an existing curtain wall changes only when it or its roof is edited.
 
 
 ## 2.1.3 (2026-12-27)

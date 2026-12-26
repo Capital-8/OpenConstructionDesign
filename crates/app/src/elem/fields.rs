@@ -2165,6 +2165,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("railing", "side", "set host: stair <id> left or right"),
     ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
+    ("curtain_wall", "top_auto", "computed: says whether the top follows the roof; set top to shape it by hand"),
     ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
     ("opening", "kind", "a door stays a door: delete it and place the other kind"),
     ("opening", "etype", "the door or window type follows the fill: change the type with set_type"),
