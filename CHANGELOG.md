@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- An arc wall under two roofs of different height steps from one to the other instead of rising in a ramp, also where a window stands at the step, and at a corner its top goes on down the slope to the outer edge. In an existing project such a wall changes when it or its roof is edited.
+
 ## 2.1.3 (unreleased)
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
