@@ -1102,12 +1102,6 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
         .unwrap()
     };
     let rows_before: Vec<Vec<String>> = tables.iter().map(|t| rows(&ed, t)).collect();
-    // walls ending under the roof: the revision trims them again, and one undo gives all of them back
-    let trimmed = |ed: &Editor| -> Vec<String> {
-        let mut st = ed.model.sql().prepare("SELECT id, quote(top_profile) FROM wall WHERE top_profile IS NOT NULL ORDER BY id").unwrap();
-        st.query_map([], |r| Ok(format!("{} {}", r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
-    };
-    let tops = trimmed(&ed);
     turn(&mut s, &mut ed, "taller floors", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
@@ -1121,11 +1115,34 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
     // the stair climbs a taller floor and the roof is steeper: the rows did change
     assert_ne!(rows(&ed, "stair"), rows_before[0]);
     assert_ne!(rows(&ed, "roof"), rows_before[3]);
-    let again = trimmed(&ed).iter().filter(|r| !tops.contains(r)).count();
-    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("roof trims {} walls, {again} new tops\n", tops.len()).as_bytes());
-    assert!(tops.len() >= 10 && again >= 10, "the roof trims {} walls, {again} of them anew", tops.len());
+}
+
+/// Taller floors and a steeper roof in one revision trim the walls under the roof anew; one undo
+/// gives every wall top back.
+#[test]
+fn undo_of_a_taller_house_gives_every_wall_top_back() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let changes = json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}});
+    let provider = two_turns(tool("generate_project", json!({"spec": spec})), tool("revise_project", changes));
+    let mut s = start(&mut ed, cfg(provider));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let trimmed = |ed: &Editor| -> Vec<String> {
+        let sql = "SELECT id, quote(top_profile), quote(top_core) FROM wall WHERE top_profile IS NOT NULL ORDER BY id";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        let row = |r: &rusqlite::Row| Ok(format!("{} {} {}", r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?));
+        st.query_map([], row).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    let tops = trimmed(&ed);
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let now = trimmed(&ed);
+    let gone = tops.iter().filter(|r| !now.contains(r)).count();
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("WALLTOPS {} trimmed, {gone} changed\n", tops.len()).as_bytes());
+    assert!(gone >= 10, "only {gone} of {} wall tops changed", tops.len());
     ed.undo();
-    assert_eq!(trimmed(&ed), tops, "one undo gives every wall top back");
+    assert_eq!(trimmed(&ed), tops);
 }
 
 fn level_names(ed: &Editor) -> Vec<String> {
