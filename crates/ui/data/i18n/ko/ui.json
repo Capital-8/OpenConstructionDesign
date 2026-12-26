@@ -193,5 +193,6 @@
   "other": "# 개의 경고"
  },
  "hint.section.next": "단면: 선의 끝점 지정, 뷰는 선의 왼쪽을 향함 · Space 뷰 뒤집기 · Esc 점 버리기",
- "palette.did_you_mean": "이것을 찾으셨나요…"
+ "palette.did_you_mean": "이것을 찾으셨나요…",
+ "warn.roof_later": "지붕을 뚫고 나온 벽은 모델 검사에서 확인합니다"
 }

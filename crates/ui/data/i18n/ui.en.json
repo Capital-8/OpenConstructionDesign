@@ -195,5 +195,6 @@
   "other": "# warnings"
  },
  "palette.did_you_mean": "Did you mean…",
- "hint.section.next": "Section: pick the end of the line, the view looks to its left · Space flip view · Esc drop the point"
+ "hint.section.next": "Section: pick the end of the line, the view looks to its left · Space flip view · Esc drop the point",
+ "warn.roof_later": "Walls standing through a roof are checked with the model check"
 }
