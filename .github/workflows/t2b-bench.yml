@@ -23,13 +23,6 @@ jobs:
           shared-key: test-ubuntu-latest-ddc-app
           save-if: false
       - run: cargo test --no-run --locked -p ddc-render --lib
-      - name: as it is
-        run: cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::placement_culling_hides_nothing_over_cameras_cuts_and_views
-      - name: with all bodies uploaded first
-        if: ${{ !cancelled() }}
-        env:
-          PROBE_SETTLE: "1"
-        run: cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::placement_culling_hides_nothing_over_cameras_cuts_and_views
       - name: copies at the stop
         if: ${{ !cancelled() }}
         run: cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop

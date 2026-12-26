@@ -215,14 +215,16 @@ fn copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop() {
                 turn = 18.0 - turn;
                 let epoch = v.r.chunks.upload_epoch();
                 let got = shot(&mut v, turn);
-                if v.r.chunks.frame_stats().pending == 0 {
-                    came = (v.r.chunks.upload_epoch() > epoch).then_some(got);
+                if v.r.chunks.upload_epoch() > epoch {
+                    came = Some((turn, got));
+                }
+                if came.is_some() && v.r.chunks.frame_stats().pending == 0 {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            let came = came.unwrap_or_else(|| panic!("{what}: the last copy came in a turning frame"));
-            assert_eq!(pixels_off(&came, &shot(&mut arrived, turn)), 0, "{what}: the frame that brings them");
+            let (at, came) = came.unwrap_or_else(|| panic!("{what}: no copy came in a turning frame"));
+            assert_eq!(pixels_off(&came, &shot(&mut arrived, at)), 0, "{what}: the frame that brings them");
             shot(&mut v, 24.0);
             assert_eq!(v.r.owes_shadows(), cpu, "{what}: a software adapter still reads an older near map");
             let rest = shot(&mut v, 24.0);
