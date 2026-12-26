@@ -67,7 +67,7 @@ impl Pic {
             Pic::Taking(n) => {
                 let got = take();
                 if got.is_some() || n >= WAIT_FRAMES {
-                    *self = Pic::Done;
+                    *self = if got.is_some() { Pic::Done } else { Pic::Lost };
                     ctx.request_repaint();
                     return got;
                 }
@@ -119,6 +119,14 @@ mod tests {
         assert_eq!(frame(&mut pic, &mut asked, None), (false, None), "on its way");
         let (shown, png) = frame(&mut pic, &mut asked, Some(vec![1]));
         assert_eq!((shown, png, asked, pic), (true, Some(vec![1]), 1, Pic::Done));
+    }
+
+    #[test]
+    fn a_picture_that_never_comes_is_said_to_be_lost() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut pic = Pic::Taking(WAIT_FRAMES);
+        let _ = ctx.run(egui::RawInput::default(), |ctx| assert_eq!(pic.step(ctx, "t.lost", || (), || None), None));
+        assert_eq!(pic, Pic::Lost);
     }
 
     #[test]
