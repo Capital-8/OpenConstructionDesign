@@ -1349,7 +1349,9 @@ impl EditorApp {
             return;
         }
         self.ed.model.keep_reads();
-        self.late_letter(ctx);
+        if false {
+            self.late_letter(ctx);
+        }
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
