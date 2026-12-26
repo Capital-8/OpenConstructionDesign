@@ -15,6 +15,16 @@ struct Hand {
     a: EditorApp,
     ctx: egui::Context,
     t: f64,
+    /// Every text of the last frame.
+    drawn: Vec<String>,
+}
+
+fn texts(shape: &egui::Shape, out: &mut Vec<String>) {
+    match shape {
+        egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+        _ => {}
+    }
 }
 
 impl Hand {
@@ -27,7 +37,7 @@ impl Hand {
         a.prefs.path = None;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut h = Hand { a, ctx, t: 1.0 };
+        let mut h = Hand { a, ctx, t: 1.0, drawn: vec![] };
         h.settle(8);
         h.a.run("arch.wall");
         h.a.ed.handle(Draw::Click(v2(-1.0, 0.0)));
@@ -55,7 +65,9 @@ impl Hand {
             ..Default::default()
         };
         let a = &mut self.a;
-        let _ = self.ctx.run(input, |c| a.ui(c, None));
+        let out = self.ctx.run(input, |c| a.ui(c, None));
+        self.drawn.clear();
+        out.shapes.iter().for_each(|s| texts(&s.shape, &mut self.drawn));
     }
 
     fn settle(&mut self, n: usize) {
@@ -329,6 +341,41 @@ fn the_picker_opens_with_the_tool_also_when_properties_are_closed() {
     h.key(Key::Escape, Modifiers::NONE);
     h.settle(20);
     assert!(rect_of(&h.ctx, "search").is_none(), "closed again with the tool");
+}
+
+#[test]
+fn a_folded_picker_leaves_the_panel_to_the_view() {
+    let mut h = Hand::new();
+    h.a.prefs.props_open = true;
+    let scale = h.a.sh.cat.t("view_props.scale");
+    let seen = |h: &Hand| h.drawn.iter().any(|t| t.trim_end_matches(':') == scale);
+    h.settle(20);
+    assert!(seen(&h), "the view's rows without a tool: {:?}", h.drawn);
+    h.ribbon("arch.window");
+    h.settle(20);
+    assert!(rect_of(&h.ctx, "search").is_some() && !seen(&h), "the list takes their place");
+    h.a.prefs.fam_pick_closed = true;
+    h.settle(20);
+    assert!(rect_of(&h.ctx, "search").is_none(), "folded");
+    assert!(seen(&h), "the view's rows are back: {:?}", h.drawn);
+}
+
+#[test]
+fn the_menu_names_a_family_as_the_picker_does() {
+    let mut h = Hand::new();
+    h.a.sh.cat = ddc_ui::i18n::Catalog::new(ddc_ui::Lang::De);
+    let mut other = 0;
+    for (cmd, scope) in [("arch.window", Scope::Window), ("arch.door", Scope::Door)] {
+        let items = list(&h.a.ed.model, h.a.ed.cache_key(), scope);
+        let rows = h.a.type_choices(&h.ctx.clone(), cmd);
+        for it in items.iter() {
+            let label = crate::shell::panels::library_win::family_label(&h.a.sh.cat, &it.family);
+            let row = rows.iter().find(|r| r.id == id_of(it)).unwrap();
+            assert_eq!(row.name, format!("{label}: {}", it.ty));
+            other += usize::from(label != it.family);
+        }
+    }
+    assert!(other > 0, "no family has a German name");
 }
 
 /// Family rows of `scope` shown whole at 1366x768; none may stick out sideways.
