@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "لا توجد حالة في الملف، واعتُبر {phase}",
  "io.w.ifcImpPhaseUnknown": "المرحلة {phase} الواردة في الملف غير موجودة في هذا المشروع: عناصرها تتبع حالتها",
  "io.w.ifcImpPhasesKept": "المراحل: {n} عنصرًا تغيّر في الملف وهنا معًا منذ آخر استيراد؛ أُبقي على تعديلاتك",
+ "io.w.ifcImpKeptHere": "أُبقي على {n} من القيم كما هي هنا، والملف يذكر قيمًا أخرى: {list}",
  "io.w.siteImpNoCrs": "لا يوجد نظام إحداثيات: تُستخدم الإحداثيات كما هي",
  "io.w.siteImpConverted": "حُوّلت من {from} إلى {to}",
  "io.w.siteImpFollowTerrain": "ارتفاعات العناصر المسطحة تتبع التضاريس",

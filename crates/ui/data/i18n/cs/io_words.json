@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "v souboru není stav, bráno jako {phase}",
  "io.w.ifcImpPhaseUnknown": "fáze {phase} ze souboru v tomto projektu není: její prvky se řídí svým stavem",
  "io.w.ifcImpPhasesKept": "fáze: {n} prvků bylo od posledního importu změněno v souboru i zde; vaše úpravy zůstaly zachovány",
+ "io.w.ifcImpKeptHere": "ponechané zdejší hodnoty: {n}; v souboru jsou jiné: {list}",
  "io.w.siteImpNoCrs": "žádný souřadnicový systém: souřadnice jsou použity tak, jak jsou",
  "io.w.siteImpConverted": "převedeno z {from} do {to}",
  "io.w.siteImpFollowTerrain": "výšky plochých prvků sledují terén",

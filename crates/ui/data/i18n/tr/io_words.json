@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "dosyada durum yok, {phase} kabul edildi",
  "io.w.ifcImpPhaseUnknown": "dosyadaki {phase} aşaması bu projede yok: elemanları kendi durumlarını izler",
  "io.w.ifcImpPhasesKept": "aşamalar: son içe aktarmadan beri {n} eleman hem dosyada hem burada değişti; sizinkiler korundu",
+ "io.w.ifcImpKeptHere": "{n} değer buradaki gibi kaldı; dosyada başka değerler var: {list}",
  "io.w.siteImpNoCrs": "koordinat sistemi yok: koordinatlar olduğu gibi kullanılıyor",
  "io.w.siteImpConverted": "{from} sisteminden {to} sistemine dönüştürüldü",
  "io.w.siteImpFollowTerrain": "düz nesnelerin yükseklikleri araziyi izler",

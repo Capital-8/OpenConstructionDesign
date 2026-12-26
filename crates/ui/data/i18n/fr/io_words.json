@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "aucun statut dans le fichier, considéré comme {phase}",
  "io.w.ifcImpPhaseUnknown": "la phase {phase} du fichier n'existe pas dans ce projet : ses éléments suivent leur statut",
  "io.w.ifcImpPhasesKept": "phases : {n} éléments modifiés à la fois dans le fichier et ici depuis le dernier import ; les vôtres sont conservés",
+ "io.w.ifcImpKeptHere": "{n} valeurs restent telles qu'elles sont ici ; le fichier en indique d'autres : {list}",
  "io.w.siteImpNoCrs": "aucun système de coordonnées : les coordonnées sont utilisées telles quelles",
  "io.w.siteImpConverted": "converti de {from} vers {to}",
  "io.w.siteImpFollowTerrain": "les hauteurs des objets plats suivent le terrain",

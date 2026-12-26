@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "파일에 상태가 없어 {phase}(으)로 간주함",
  "io.w.ifcImpPhaseUnknown": "파일의 {phase} 단계는 이 프로젝트에 없음: 해당 요소는 각자의 상태를 따름",
  "io.w.ifcImpPhasesKept": "단계: 마지막 가져오기 이후 요소 {n}개가 파일과 여기에서 모두 변경됨. 사용자의 변경 사항을 유지함",
+ "io.w.ifcImpKeptHere": "값 {n}개를 여기의 값 그대로 유지함. 파일의 값은 다름: {list}",
  "io.w.siteImpNoCrs": "좌표계 없음: 좌표를 그대로 사용함",
  "io.w.siteImpConverted": "{from}에서 {to}(으)로 변환함",
  "io.w.siteImpFollowTerrain": "평평한 지형지물의 높이는 지형을 따름",
