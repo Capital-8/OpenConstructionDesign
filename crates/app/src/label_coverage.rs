@@ -9,11 +9,12 @@
 //!   on the contextual tab, the File menu, the canvas context menu (empty and with a wall
 //!   selected) and Ctrl+K with an empty query and with queries.
 //!
-//! Also the ribbon naming rules: one command has one button on the whole
-//! ribbon, and a short ribbon label only leaves words out of the full name.
+//! Also the ribbon naming rules: one command has one button per
+//! tab of the ribbon, and a short ribbon label only leaves words out of the full name.
 
 use crate::layout_contract::{app_in, driven_ctx, pass_on, Probe};
 use crate::shell::EditorApp;
+use ddc_ui::widgets::ribbon_layout::DAILY;
 use ddc_ui::widgets::ribbon::{group_name, short_label, CTX_TAB};
 use ddc_ui::{Catalog, Lang, Registry};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -242,11 +243,7 @@ fn one_command_has_one_button_per_tab_and_one_name() {
     let mut bad = vec![];
     for tab in reg.tabs() {
         let mut seen: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let on: Vec<_> = reg
-            .all()
-            .iter()
-            .filter(|c| c.tab.as_deref() == Some(tab.as_str()) && c.on("R"))
-            .collect();
+        let on = reg.on_tab(&tab);
         let folded: HashSet<&str> =
             on.iter().flat_map(|c| c.variants.iter().map(String::as_str)).collect();
         for c in on.iter().filter(|c| !folded.contains(c.id.as_str())) {
@@ -317,15 +314,15 @@ fn ribbon_band(tab: &str, lang: Lang, w: f32) -> (Vec<(String, bool)>, Vec<Strin
 }
 
 /// Audit 20 and 21 at 1280, 1440 and 1920: every group of every tab keeps its caption, every
-/// button but the two clipboard icons keeps its label, and English and Russian collapse alike.
+/// button but the two clipboard icons keeps its label, and the main commands stand on the band in
+/// English and Russian alike. How many rare ones wait in "More" follows the length of the words.
 #[test]
-fn ribbon_groups_keep_captions_and_collapse_alike_in_en_and_ru() {
+fn ribbon_groups_keep_captions_and_main_commands_in_en_and_ru() {
     use ddc_ui::widgets::ribbon::ICON_ONLY;
     let reg = Registry::builtin();
-    let mut checked = 0;
+    let (mut checked, mut mains_seen) = (0, 0);
     for tab in reg.tabs() {
         for w in [1280.0_f32, 1440.0, 1920.0] {
-            let mut counts = vec![];
             for lang in LANGS {
                 let cat = Catalog::new(lang);
                 let (band, text) = ribbon_band(&tab, lang, w);
@@ -342,10 +339,7 @@ fn ribbon_groups_keep_captions_and_collapse_alike_in_en_and_ru() {
                 // every group the band draws (a button of it is painted) shows its caption;
                 // groups past the window edge live in the trailing menu
                 let mut groups: BTreeMap<String, bool> = BTreeMap::new();
-                for c in reg.all() {
-                    if c.tab.as_deref() != Some(tab.as_str()) || !c.on("R") {
-                        continue;
-                    }
+                for c in reg.on_tab(&tab) {
                     let drawn = text.iter().any(|t| *t == short_label(&cat, c));
                     let g = cat.t(&format!("rgroup.{}", group_name(c)));
                     *groups.entry(g).or_default() |= drawn;
@@ -359,13 +353,17 @@ fn ribbon_groups_keep_captions_and_collapse_alike_in_en_and_ru() {
                     assert!(shown(g), "{tag}: group {g:?} has no caption");
                 }
                 checked += band.len();
-                counts.push(band.into_iter().map(|b| b.0).collect::<Vec<_>>());
+                let mains = DAILY.iter().filter(|d| d.0 == tab).flat_map(|d| d.1);
+                for id in mains {
+                    let name = cat.t(&reg.get(id).unwrap_or_else(|| panic!("{id}")).label_key());
+                    assert!(band.iter().any(|b| b.0.starts_with(&name)), "{tag}: {name:?} is not on the band: {band:?}");
+                    mains_seen += 1;
+                }
             }
-            let n: Vec<usize> = counts.iter().map(Vec::len).collect();
-            assert_eq!(n[0], n[1], "{tab} @{w}: en and ru collapse differently: {counts:?}");
         }
     }
     assert!(checked >= 300, "only {checked} buttons checked");
+    assert!(mains_seen >= 200, "only {mains_seen} main commands checked");
 }
 
 /// Words of a label, lower case, without punctuation.
