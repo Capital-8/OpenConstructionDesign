@@ -449,7 +449,12 @@ fn paint_device(
     let span = crate::shot_timing::span("frame.gpu_wait");
     dev.poll(wgpu::PollType::Wait).map_err(|e| format!("the graphics device did not answer: {e}"))?;
     drop(span);
-    match rx.try_recv() {
+    // another thread that used the device meanwhile may hold our callback for a moment
+    #[cfg(not(target_arch = "wasm32"))]
+    let done = rx.recv_timeout(std::time::Duration::from_secs(20));
+    #[cfg(target_arch = "wasm32")]
+    let done = rx.try_recv();
+    match done {
         Ok(Ok(())) => {}
         Ok(Err(e)) => return Err(format!("the picture could not be read back: {e}")),
         Err(e) => return Err(format!("the picture could not be read back: {e}")),
