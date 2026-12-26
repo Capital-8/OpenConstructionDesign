@@ -383,4 +383,47 @@ mod tests {
         assert!(!d.join(BACKUP_DIR).exists());
         assert_eq!(fs::read(&src).unwrap(), FILE.as_bytes());
     }
+
+    /// The file keeps its type; the copy beside it holds the new one, and the report says why.
+    #[test]
+    fn a_type_given_to_an_imported_door_is_in_the_saved_copy() {
+        use ddc_model::{DoorWindowTypeSpec, LayerSpec, OpeningSpec, WallSpec};
+        let d = std::env::temp_dir().join(format!("ddc-o6-app-type-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let give = |m: &mut Model, name: &str| {
+            let id = m.sql().query_row("SELECT id FROM opening", [], |r| r.get(0)).unwrap();
+            let ty = DoorWindowTypeSpec { kind: "door".into(), name: name.into(), material: None, prefix: None };
+            m.type_openings(&[(id, ty)]).unwrap();
+        };
+        let read = |path: &Path| {
+            let mut m = Model::open(":memory:").unwrap();
+            ddc_io::ifc::import_ifc_file(&mut m, path).unwrap();
+            let id = m.sql().query_row("SELECT id FROM opening", [], |r| r.get(0)).unwrap();
+            m.door_window_type(id).unwrap().map(|t| t.name)
+        };
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let wall = m
+            .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        m.add_opening(wall, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+        give(&mut m, "D");
+        let (src, db) = (d.join("a.ifc"), d.join("work.ddc"));
+        fs::write(&src, ddc_io::ifc::export_ifc(&m).unwrap()).unwrap();
+        let mut m = Model::open(db.to_str().unwrap()).unwrap();
+        ddc_io::ifc::import_ifc_file(&mut m, &src).unwrap();
+        let key = m.sources().unwrap().remove(0).source;
+        give(&mut m, "Mine");
+        drop(m);
+        let was = fs::read(&src).unwrap();
+        let o = save(db, src.clone(), &src, &key, true);
+        assert_eq!(fs::read(&src).unwrap(), was);
+        assert!(o.source_kept);
+        assert_eq!(read(&src).as_deref(), Some("D"));
+        assert_eq!(read(&written_file(&src, &o)).as_deref(), Some("Mine"));
+        assert!(o.report.not_written.iter().any(|r| r.reason == ddc_io::ifc::patch::DOUBT_EDIT));
+        let _ = fs::remove_dir_all(&d);
+    }
 }
