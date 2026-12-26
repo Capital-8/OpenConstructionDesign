@@ -1685,8 +1685,9 @@ mod tests {
     }
 
     fn red_set() -> crate::texture::TextureSet {
-        let layer = crate::texture::TexLayer::look("concrete", [128, 128, 128], 1.0, 0.8, 0.0).unwrap();
-        crate::texture::TextureSet { layers: vec![layer], faces: vec![None], paint: vec![Some([200, 20, 20])] }
+        // realistic draws the look's own colour; `paint` is for the flat styles only
+        let layer = crate::texture::TexLayer::look("concrete", [200, 20, 20], 1.0, 0.8, 0.0).unwrap();
+        crate::texture::TextureSet { layers: vec![layer], faces: vec![None], paint: vec![] }
     }
 
     thread_local!(static FIRED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
