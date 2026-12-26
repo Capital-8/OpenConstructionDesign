@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+name: render shards probe
+# PROBE, not for merge: the five Windows render shards under the job limit of ci.yml
+on:
+  push:
+    branches: [fix/render-shards-probe-213]
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+  PREVIEW_BASE: "1.5.0"
+
+jobs:
+  build:
+    name: build libs
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-latest, name: libs, crates: "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench" }]
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # one dependency cache per group and OS; the app key is also what branch-check and uq restore
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ matrix.name == 'app' && 'ddc-app' || matrix.name }}
+          cache-on-failure: true
+      # shared with branch-check: what main compiled is fetched there instead of compiled again
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: build
+        shell: bash
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
+        # the stats of the server this step used: what the build took from the cache and what it compiled
+        run: |
+          rc=0; python tools/ci_archive.py build ${{ matrix.name }} --out ci-archive --tier fast ${{ matrix.crates }} || rc=$?
+          sccache --show-stats | grep -E "Compile requests|Cache hits|Cache misses|Cache location" || true
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.name }}-${{ matrix.os }}
+          path: ci-archive
+          if-no-files-found: error
+          retention-days: 1
+          # level 1 halves the archive: stored (level 0), each shard's download took 6-13 min instead of 2
+          compression-level: 1
+      - name: pictures of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-images-${{ matrix.name }}-${{ runner.os }}
+          path: target/test-images
+          if-no-files-found: ignore
+
+  test:
+    name: test ${{ matrix.crate }} ${{ matrix.shard }} (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, crate: ddc-render, group: libs, shard: 3/7 }
+          - { os: windows-latest, crate: ddc-render, group: libs, shard: 4/7 }
+          - { os: windows-latest, crate: ddc-render, group: libs, shard: 5/7 }
+          - { os: windows-latest, crate: ddc-render, group: libs, shard: 6/7 }
+          - { os: windows-latest, crate: ddc-render, group: libs, shard: 7/7 }
+    env:
+      # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
+      # finds no adapter, or no reference picture, fails instead of passing unseen
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests-${{ matrix.group }}-${{ matrix.os }}
+          path: ci-archive
+      # tests never fetch: a file this step cannot get fails the tests that read it, the others still run
+      - name: files from the net
+        uses: ./.github/actions/net-cache
+        continue-on-error: true
+        timeout-minutes: 8
+        with:
+          fill: ${{ matrix.group == 'libs' }}
+      - name: test shard
+        shell: bash
+        # ddc-model is in libs-any: a shard still running after 30 min (the job is cut at 40) prints its
+        # threads' stacks, so a hang names itself. Linux only: the libs-any shards on Windows are not covered
+        run: |
+          watch=
+          if [ "${{ matrix.group }}" = libs-any ] && [ "$RUNNER_OS" = Linux ]; then watch="python tools/stack_watch.py 1800 --"; fi
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
+      - name: commands that hung
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/hung_commands.txt" 2>/dev/null || echo none
+      - name: pictures of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-images-${{ matrix.crate }}-${{ runner.os }}-${{ strategy.job-index }}
+          path: target/test-images
+          if-no-files-found: ignore
