@@ -25,7 +25,7 @@
     "stage": "M3",
     "group": "edit3d",
     "repeatable": true,
-    "priority": 6
+    "priority": 3
   },
   {
     "id": "e3d.attach_base",
@@ -39,7 +39,7 @@
     "stage": "M3",
     "group": "edit3d",
     "repeatable": true,
-    "priority": 6
+    "priority": 3
   },
   {
     "id": "e3d.join",
