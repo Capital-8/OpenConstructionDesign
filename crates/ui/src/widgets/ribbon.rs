@@ -60,8 +60,59 @@ pub struct Ribbon {
     tips: KeyTips,
     /// Commands of a tab that its band folded into a drop-down or the overflow menu last frame.
     folded: Option<(String, HashSet<String>)>,
+    measured: Measured,
     /// The language of this frame runs right to left: the whole ribbon is drawn mirrored.
     rtl: bool,
+}
+
+/// The groups of the open tab with their arrangements over all widths.
+#[derive(Clone)]
+struct Band {
+    ins: Vec<GroupIn>,
+    min: Stage,
+    m: rl::Metrics,
+    ladder: rl::Ladder,
+    last: Option<(f32, rl::Layout)>,
+}
+
+/// Text widths and the last layout, kept between frames: a frame at an unchanged width neither
+/// measures a caption nor lays the band out again.
+#[derive(Clone, Default)]
+struct Measured {
+    /// Language, pixel density and fonts the widths hold for, with the width of a sample text
+    /// (it changes when a font of the language arrives later).
+    of: Option<(Lang, f32, FontId, FontId, f32)>,
+    text: std::cell::RefCell<HashMap<(bool, String), f32>>,
+    band: Option<Band>,
+    #[cfg(test)]
+    built: usize,
+}
+
+impl Measured {
+    fn width(&self, s: &str, title: bool, measure: impl FnOnce() -> f32) -> f32 {
+        let key = (title, s.to_owned());
+        *self.text.borrow_mut().entry(key).or_insert_with(measure)
+    }
+
+    fn layout(&mut self, ins: Vec<GroupIn>, avail: f32, min: Stage, m: rl::Metrics) -> rl::Layout {
+        if !self.band.as_ref().is_some_and(|b| b.ins == ins && b.min == min && b.m == m) {
+            let ladder = rl::Ladder::new(&ins, min, &m);
+            self.band = Some(Band { ins, min, m, ladder, last: None });
+            #[cfg(test)]
+            {
+                self.built += 1;
+            }
+        }
+        let Some(b) = &mut self.band else { return rl::Layout::default() };
+        match &b.last {
+            Some((at, lay)) if *at == avail => lay.clone(),
+            _ => {
+                let lay = b.ladder.at(&b.ins, avail, &b.m);
+                b.last = Some((avail, lay.clone()));
+                lay
+            }
+        }
+    }
 }
 
 /// Where a drop-down opens under its button: at the start edge, so the right edge in
@@ -244,6 +295,7 @@ impl Default for Ribbon {
             pin_ask: None,
             tips: KeyTips::default(),
             folded: None,
+            measured: Measured::default(),
             rtl: false,
         }
     }
@@ -308,6 +360,13 @@ struct Entry<'a> {
     size: Size,
 }
 
+impl Entry<'_> {
+    /// Place among the main commands of the tab; a guest is none of them.
+    fn daily(&self) -> Option<u8> {
+        rl::daily(&self.cmd.id).filter(|_| !self.cmd.guest)
+    }
+}
+
 struct GroupDraw<'a> {
     title: String,
     /// The title repeats the only command's name: the caption row stays empty.
@@ -331,25 +390,6 @@ fn build_groups<'a>(
     m: &rl::Metrics,
 ) -> (Vec<GroupDraw<'a>>, Vec<GroupIn>) {
     build_groups_in(cmds, reg, cat, cat.lang, split, tw, m)
-}
-
-/// Layout inputs measured in every shipped language at once ([`rl::widest`]): the stage of a
-/// group depends on the window width and the command priorities, never on the language.
-fn basis_groups(
-    cmds: &[&Command],
-    reg: &Registry,
-    cat: &Catalog,
-    split: &SplitState,
-    tw: &dyn Fn(&str, bool) -> f32,
-    m: &rl::Metrics,
-) -> Vec<GroupIn> {
-    // en and ru stage every window alike; another language widens the basis only as far as its
-    // own captions need, so none is ever cut
-    let sets: Vec<Vec<GroupIn>> = [Lang::En, Lang::Ru, cat.lang]
-        .into_iter()
-        .map(|l| build_groups_in(cmds, reg, cat, l, split, tw, m).1)
-        .collect();
-    rl::widest(&sets)
 }
 
 /// As [`build_groups`], with the captions of `lang`.
@@ -400,7 +440,7 @@ fn build_groups_in<'a>(
                 let ww: Vec<f32> = words.iter().map(|w| tw(w, false)).collect();
                 let mut wrap = rl::wrap2(&ww, space(false), split.is_split(&c.id, &c.variants), m);
                 // a button is as wide as its caption: nothing is cut; a ribbon that is too
-                // narrow collapses groups instead (see `rl::layout_by`)
+                // narrow collapses groups instead (see `rl::layout`)
                 wrap.w = wrap.w.max(0.0);
                 Entry {
                     cmd: c,
@@ -412,7 +452,8 @@ fn build_groups_in<'a>(
                 }
             })
             .collect();
-        entries.sort_by_key(|e| std::cmp::Reverse(e.size));
+        // the daily commands first, each at one place whatever the width
+        entries.sort_by_key(|e| (std::cmp::Reverse(e.size), e.daily().unwrap_or(u8::MAX)));
         let title = cat.t_in(lang, &format!("rgroup.{g}"));
         let title_words: Vec<String> = title.split_whitespace().map(str::to_string).collect();
         let tws: Vec<f32> = title_words.iter().map(|w| tw(w, false)).collect();
@@ -432,6 +473,7 @@ fn build_groups_in<'a>(
                     .priority
                     .unwrap_or_else(|| e.size.default_priority())
                     .clamp(1, 9),
+                daily: e.daily(),
                 split: split.is_split(&e.cmd.id, &e.cmd.variants),
                 label_w: tw(&e.label, false),
                 large_w: e.wrap.w,
@@ -606,11 +648,7 @@ impl Ribbon {
             let k = self.context.as_ref().map_or("*", |c| c.0.as_str());
             reg.contextual(k)
         } else {
-            let mut v: Vec<&Command> = reg
-                .all()
-                .iter()
-                .filter(|c| c.tab.as_deref() == Some(&self.tab) && c.on("R"))
-                .collect();
+            let mut v = reg.on_tab(&self.tab);
             if self.tab == "modify" {
                 // the contextual tab keeps these groups in this order (stable sort)
                 v.sort_by_key(|c| crate::commands::modify_rank(c));
@@ -1110,12 +1148,22 @@ impl Ribbon {
         let more = format!("{} · {}", cat.t("ribbon.overflow"), cmds.len());
         m.overflow_w = rl::overflow_width(text_w(&*ui, &more, &caption), &m);
         let title_font = th.font(Role::GroupTitle);
+        let more = cat.t("ribbon.overflow");
+        let of = Some((
+            cat.lang,
+            ui.ctx().pixels_per_point(),
+            caption.clone(),
+            title_font.clone(),
+            text_w(ui, &more, &caption),
+        ));
+        if self.measured.of != of {
+            self.measured = Measured { of, ..Default::default() };
+        }
         let tw = |s: &str, title: bool| {
-            text_w(&*ui, s, if title { &title_font } else { &caption })
+            self.measured.width(s, title, || text_w(&*ui, s, if title { &title_font } else { &caption }))
         };
+        m.more_label_w = tw(&more, false);
         let (groups, ins) = build_groups(&cmds, reg, cat, &self.split, &tw, &m);
-        // stages on the widest language: en and ru collapse alike
-        let basis = basis_groups(&cmds, reg, cat, &self.split, &tw, &m);
         let ctips = command_tips(&groups);
         if self.tips.level == TipLevel::Commands {
             let list: Vec<String> = ctips.iter().map(|t| t.1.clone()).collect();
@@ -1167,15 +1215,14 @@ impl Ribbon {
             Stage::Full
         };
         let avail = body.width() - 2.0 * k::EDGE;
-        let lay = rl::layout_by(&basis, &ins, avail, min, &m);
+        let lay = self.measured.layout(ins, avail, min, m);
         let folded: HashSet<String> = lay
             .groups
             .iter()
             .zip(&groups)
-            .filter(|(go, _)| go.collapsed_rect.is_some())
-            .map(|(_, gd)| gd)
-            .chain(groups.iter().skip(lay.overflow_from))
-            .flat_map(|gd| gd.entries.iter().map(|e| e.cmd.id.clone()))
+            .flat_map(|(go, gd)| go.hidden(gd.entries.len()).into_iter().map(|i| &gd.entries[i]))
+            .chain(groups.iter().skip(lay.overflow_from).flat_map(|gd| &gd.entries))
+            .map(|e| e.cmd.id.clone())
             .collect();
         self.folded = Some((self.tab.clone(), folded));
         let origin = pos2(body.left() + k::EDGE, body.top() + k::PAD_Y);
@@ -1211,6 +1258,12 @@ impl Ribbon {
                 out = self
                     .button(ui, th, cat, reg, icons, e, p.size, r, active, tip)
                     .or(out);
+            }
+            if let Some(mr) = go.more {
+                let r = mirror(rtl, body, mr.translate(origin.to_vec2()));
+                let rest: Vec<&Command> =
+                    go.hidden(gd.entries.len()).into_iter().map(|i| gd.entries[i].cmd).collect();
+                out = self.more_list(ui, th, cat, reg, icons, (&gd.title, &more), &rest, r, active).or(out);
             }
             if !self.small && !gd.title_hidden {
                 let row = mirror(rtl, body, Rect::from_min_size(
@@ -1743,6 +1796,59 @@ impl Ribbon {
         };
         let cmds: Vec<&Command> = g.entries.iter().map(|e| e.cmd).chain(g.launcher).collect();
         let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
+        self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default())
+    }
+
+    /// The "More" list of a group too wide to show whole: a row like its buttons, with the arrow
+    /// in the place of the icon. The list names every command with its icon.
+    #[allow(clippy::too_many_arguments)]
+    fn more_list(
+        &mut self,
+        ui: &Ui,
+        th: &Theme,
+        cat: &Catalog,
+        reg: &Registry,
+        icons: &mut IconCache,
+        (group, more): (&str, &str),
+        rest: &[&Command],
+        rect: Rect,
+        active: Option<&str>,
+    ) -> Option<String> {
+        let rtl = self.rtl;
+        let resp = ui.interact(rect, ui.id().with(("group.more", group)), Sense::click());
+        let name = format!("{more}: {group}");
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.as_str()));
+        for c in rest {
+            note_rect(ui.ctx(), &c.id, rect);
+        }
+        let on = rest.iter().any(|c| {
+            let is = |id: &str| active == Some(reg.resolve(id));
+            is(&c.id) || c.variants.iter().any(|v| is(v))
+        });
+        let fg = super::paint_state(ui, th, rect, &resp, on);
+        if resp.has_focus() {
+            super::own_focus(ui.ctx(), resp.id);
+            focus_ring(ui.painter(), th, rect);
+        }
+        let slot = mirror(rtl, rect, Rect::from_min_size(
+            pos2(rect.left() + k::MEDIUM_PAD_L, rect.center().y - k::MEDIUM_ICON / 2.0),
+            Vec2::splat(k::MEDIUM_ICON),
+        ));
+        chevron(ui.painter(), slot.center(), fg);
+        let x = if rtl { slot.left() - k::MEDIUM_GAP } else { slot.right() + k::MEDIUM_GAP };
+        ui.painter().text(
+            pos2(x, rect.center().y),
+            start_align(rtl),
+            crate::rtl::display(more),
+            th.font(Role::RibbonLabel),
+            fg,
+        );
+        let resp = if egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp)) {
+            resp
+        } else {
+            super::rich_tooltip(resp, th, &name, "", "")
+        };
+        let (rows, heads) = self.rows_with_heads(cat, reg, rest, active);
         self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default())
     }
 
@@ -2611,7 +2717,7 @@ mod tests {
     #[test]
     fn a_planted_long_label_widens_its_button() {
         let m = rl::Metrics::default();
-        let it = rl::ItemIn { size: Size::Medium, priority: 5, split: false, label_w: 400.0, large_w: 400.0 };
+        let it = rl::ItemIn { size: Size::Medium, priority: 5, daily: None, split: false, label_w: 400.0, large_w: 400.0 };
         for size in [Size::Medium, Size::Large] {
             assert!(rl::button_w(&it, size, &m) >= 400.0, "{size:?}");
         }
@@ -2681,31 +2787,13 @@ mod tests {
     /// cut; at 1366 px a locale may collapse groups but never overflows the ribbon.
     #[test]
     fn every_locale_label_fits_its_button() {
-        let ctx = egui::Context::default();
-        let _ = crate::theme::install_fonts(&ctx);
-        let _ = ctx.run(Default::default(), |_| {});
         let reg = Registry::builtin();
-        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
-        let m = rl::Metrics::default();
         let mut bad: Vec<String> = vec![];
-        let _ = ctx.run(Default::default(), |ctx| {
-            let caption = th.font(Role::RibbonLabel);
-            let title = th.font(Role::GroupTitle);
-            let tw = |s: &str, t: bool| {
-                ctx.fonts(|fo| {
-                    fo.layout_no_wrap(
-                        s.to_owned(),
-                        if t { title.clone() } else { caption.clone() },
-                        Color32::PLACEHOLDER,
-                    )
-                    .size()
-                    .x
-                })
-            };
-            let mut tabs = reg.tabs();
-            tabs.push(CTX_TAB.into());
-            for lang in Lang::ALL.iter().copied() {
-                let cat = Catalog::new(lang);
+        let mut tabs = reg.tabs();
+        tabs.push(CTX_TAB.into());
+        for lang in Lang::ALL.iter().copied() {
+            let cat = Catalog::new(lang);
+            measured(lang, &mut |tw, m| {
                 for tab in &tabs {
                     let r = Ribbon {
                         tab: tab.clone(),
@@ -2713,7 +2801,7 @@ mod tests {
                         ..Default::default()
                     };
                     let cmds = r.tab_commands(&reg);
-                    let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
+                    let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, tw, m);
                     for (gd, gi) in draws.iter().zip(&ins) {
                         for (e, it) in gd.entries.iter().zip(&gi.items) {
                             if (it.label_w - tw(&e.label, false)).abs() > 0.01 {
@@ -2724,23 +2812,22 @@ mod tests {
                             }
                         }
                     }
-                    let basis = basis_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
                     let avail = 1366.0 - 12.0 - 2.0 * k::EDGE;
-                    let lay = rl::layout_by(&basis, &ins, avail, Stage::Full, &m);
+                    let lay = rl::layout(&ins, avail, Stage::Full, m);
                     if lay.overflow_from != ins.len() || lay.width > avail + 0.01 {
                         bad.push(format!("{lang:?} {tab} overflows at 1366: {:.0}", lay.width));
                     }
                     for (go, (gi, gd)) in lay.groups.iter().zip(ins.iter().zip(&draws)) {
                         for p in &go.items {
-                            let need = rl::button_w(&gi.items[p.item], p.size, &m);
+                            let need = rl::button_w(&gi.items[p.item], p.size, m);
                             if need > p.rect.width() + 0.01 {
                                 bad.push(format!("{lang:?} {} cut", gd.entries[p.item].label));
                             }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
         let msg = bad.join("
 ");
         assert!(bad.is_empty(), "{} labels cut or overflowing:
@@ -2781,8 +2868,18 @@ mod tests {
             "mod.move",
             "mod.copy",
             "mod.rotate",
+            "mod.mirror",
+            "arch.ceiling",
+            "arch.stair",
             "str.beam",
+            "str.column",
+            "str.slab",
+            "str.footing",
+            "str.rebar",
             "mep.duct",
+            "mep.pipe",
+            "mep.light",
+            "mep.equipment",
             "view.plan",
             "view.3d",
         ] {
@@ -2790,30 +2887,56 @@ mod tests {
         }
     }
 
-    /// Lays out every tab with real labels and the UI font at the standard window widths.
-    fn each_layout(lang: Lang, f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout)) {
+    /// Width of the band in a window of `w` points: the panel frame and the edge insets are off.
+    fn band_w(w: f32) -> f32 {
+        w - 12.0 - 2.0 * k::EDGE
+    }
+
+    /// Runs `f` with the text measure of the app in `lang`: the faces its script needs, letters
+    /// joined and turned as drawn, and the width of its own word for "More".
+    fn measured(lang: Lang, f: &mut dyn FnMut(&dyn Fn(&str, bool) -> f32, &rl::Metrics)) {
         let ctx = egui::Context::default();
-        let _ = crate::theme::install_fonts(&ctx);
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, lang));
         // fonts load on the first frame; measure from the second
         let _ = ctx.run(Default::default(), |_| {});
+        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
+        let fonts = [th.font(Role::RibbonLabel), th.font(Role::GroupTitle)];
+        let _ = ctx.run(Default::default(), |ctx| {
+            let tw = |s: &str, title: bool| {
+                let s = crate::rtl::display_for(s, lang.is_rtl()).into_owned();
+                let font = fonts[usize::from(title)].clone();
+                ctx.fonts(|fo| fo.layout_no_wrap(s, font, Color32::PLACEHOLDER).size().x)
+            };
+            let more_label_w = tw(&Catalog::new(lang).t("ribbon.overflow"), false);
+            f(&tw, &rl::Metrics { more_label_w, ..Default::default() });
+        });
+    }
+
+    fn metrics_in(lang: Lang) -> rl::Metrics {
+        let mut out = rl::Metrics::default();
+        measured(lang, &mut |_, m| out = *m);
+        out
+    }
+
+    /// Width beside the groups of a layout: the trailing menu takes its part.
+    fn free_w(w: f32, lay: &rl::Layout, groups: usize, m: &rl::Metrics) -> f32 {
+        let menu = if lay.overflow_from < groups { m.overflow_w + m.group_gap } else { 0.0 };
+        band_w(w) - lay.width - menu
+    }
+
+    /// Lays out every tab with real labels and the UI font at the standard window widths.
+    fn each_layout(lang: Lang, f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout)) {
+        each_layout_at(lang, &[1024.0, 1280.0, 1366.0, 1440.0, 1600.0, 1920.0, 2560.0], f);
+    }
+
+    fn each_layout_at(
+        lang: Lang,
+        widths: &[f32],
+        f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
+    ) {
         let cat = Catalog::new(lang);
         let reg = Registry::builtin();
-        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
-        let m = rl::Metrics::default();
-        let _ = ctx.run(Default::default(), |ctx| {
-            let caption = th.font(Role::RibbonLabel);
-            let title = th.font(Role::GroupTitle);
-            let tw = |s: &str, t: bool| {
-                ctx.fonts(|fo| {
-                    fo.layout_no_wrap(
-                        s.to_owned(),
-                        if t { title.clone() } else { caption.clone() },
-                        Color32::PLACEHOLDER,
-                    )
-                    .size()
-                    .x
-                })
-            };
+        measured(lang, &mut |tw, m| {
             let mut tabs = reg.tabs();
             tabs.push(CTX_TAB.into());
             for tab in &tabs {
@@ -2823,33 +2946,351 @@ mod tests {
                     ..Default::default()
                 };
                 let cmds = r.tab_commands(&reg);
-                let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
-                let basis = basis_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
-                for w in [1024.0, 1280.0, 1366.0, 1440.0, 1600.0, 1920.0, 2560.0] {
-                    // the band spans the window inside the panel frame and the edge insets
-                    let avail = w - 12.0 - 2.0 * k::EDGE;
-                    let lay = rl::layout_by(&basis, &ins, avail, Stage::Full, &m);
+                let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, tw, m);
+                let ladder = rl::Ladder::new(&ins, Stage::Full, m);
+                for &w in widths {
+                    let lay = ladder.at(&ins, band_w(w), m);
                     f(tab, w, &draws, &ins, &lay);
                 }
             }
         });
     }
 
-    /// Audit 21: the level of every group comes from the window width and the command
-    /// priorities, so English and Russian draw each group at the same stage.
+    /// The groups of a tab, their order and the order of their commands are the same in every
+    /// language; how many of them fit depends on the words of the language alone.
     #[test]
-    fn both_languages_draw_every_group_at_the_same_stage() {
-        let mut seen: HashMap<(String, u32), Vec<Vec<Stage>>> = HashMap::new();
-        for lang in [Lang::En, Lang::Ru] {
-            each_layout(lang, &mut |tab, w, _, _, lay| {
-                let stages = lay.groups.iter().map(|g| g.stage).collect();
-                seen.entry((tab.to_string(), w as u32)).or_default().push(stages);
+    fn every_language_has_the_same_groups_and_commands_in_the_same_order() {
+        let mut first: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+        for lang in Lang::ALL.iter().copied() {
+            each_layout_at(lang, &[1366.0], &mut |tab, _, draws, _, lay| {
+                let ids: Vec<Vec<String>> =
+                    draws.iter().map(|d| d.entries.iter().map(|e| e.cmd.id.clone()).collect()).collect();
+                assert_eq!(first.entry(tab.to_string()).or_insert_with(|| ids.clone()), &ids, "{lang:?} {tab}");
+                let xs: Vec<f32> = lay.groups.iter().map(|g| g.x).collect();
+                assert!(xs.windows(2).all(|w| w[0] < w[1]), "{lang:?} {tab}: groups out of order");
+                for (go, gd) in lay.groups.iter().zip(draws) {
+                    let mut seen: Vec<usize> = go.items.iter().map(|p| p.item).collect();
+                    seen.extend(go.hidden(gd.entries.len()));
+                    seen.sort_unstable();
+                    let all: Vec<usize> = (0..gd.entries.len()).collect();
+                    assert_eq!(seen, all, "{lang:?} {tab}: {} loses a command", gd.title);
+                }
             });
         }
-        assert!(seen.len() >= 40, "{} tab widths", seen.len());
-        for ((tab, w), v) in &seen {
-            assert_eq!(v.len(), 2, "{tab} @{w}");
-            assert_eq!(v[0], v[1], "{tab} @{w}: en vs ru stages");
+        assert!(first.len() >= 10, "{} tabs", first.len());
+    }
+
+    /// Window widths of the usual screens at 100, 125 and 150 percent, in points.
+    const SCREENS: [f32; 9] = [
+        1366.0, 1600.0, 1920.0,
+        1366.0 / 1.25, 1600.0 / 1.25, 1920.0 / 1.25,
+        1366.0 / 1.5, 1600.0 / 1.5, 1920.0 / 1.5,
+    ];
+
+    /// No group is folded, whole or in part, nor drawn with smaller buttons, while the free width
+    /// of the band would hold its next richer form.
+    #[test]
+    fn no_group_is_folded_while_it_would_fit() {
+        let (mut bad, mut folded) = (vec![], 0);
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
+                let free = free_w(w, lay, ins.len(), &m);
+                for (i, go) in lay.groups.iter().enumerate() {
+                    folded += usize::from(go.items.len() < ins[i].items.len());
+                    let need = rl::next_form(&ins[i], go, &m);
+                    if need <= go.w + free {
+                        bad.push(format!("{lang:?} {tab} @{w:.0}: {} needs {need}, {free} free", draws[i].title));
+                    }
+                }
+            });
+        }
+        assert!(folded > 100, "{folded} folded groups looked at");
+        assert!(bad.is_empty(), "{} groups folded with room for them: {bad:#?}", bad.len());
+    }
+
+    /// The daily commands of [`rl::DAILY`] stay labelled buttons at 1366, whatever the language.
+    #[test]
+    fn daily_commands_are_never_in_the_more_list_at_1366() {
+        let mut gone: Vec<String> = vec![];
+        for lang in Lang::ALL.iter().copied() {
+            let mut tabs = 0;
+            each_layout_at(lang, &[1366.0], &mut |tab, _, draws, _, lay| {
+                let list = if tab == CTX_TAB { "modify" } else { tab };
+                let Some((_, daily)) = rl::DAILY.iter().find(|d| d.0 == list) else { return };
+                tabs += 1;
+                for id in *daily {
+                    assert!(
+                        draws.iter().any(|d| d.entries.iter().any(|e| e.cmd.id == *id)),
+                        "{id} is no button of {tab}"
+                    );
+                    let labelled = lay.groups.iter().zip(draws).any(|(g, d)| {
+                        g.items.iter().any(|p| d.entries[p.item].cmd.id == *id && p.size != Size::Small)
+                    });
+                    if !labelled {
+                        gone.push(format!("{lang:?} {tab}: {id}"));
+                    }
+                }
+            });
+            assert_eq!(tabs, rl::DAILY.len() + 1, "{lang:?}");
+        }
+        assert!(gone.is_empty(), "not on the band: {gone:#?}");
+    }
+
+    /// The main commands of the building tabs and of Modify are large buttons with the drawing of
+    /// 32 points at 1600 and 1920. One stays small at 1600 only where long words leave no room for
+    /// it even with every rare command in a "More" list; at 1920 none does.
+    #[test]
+    fn main_commands_are_large_from_1600() {
+        let mut small: Vec<String> = vec![];
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
+                let large: Vec<bool> = lay.groups.iter().zip(ins).map(|(g, i)| i.main_large(g.stage)).collect();
+                for (at, ((g, i), d)) in lay.groups.iter().zip(ins).zip(draws).enumerate() {
+                    let widths = (0..ins.len()).map(|n| rl::mains_only(&ins[n], n == at || large.get(n) == Some(&true), &m));
+                    let need = widths.sum::<f32>() + m.group_gap * (ins.len() - 1) as f32;
+                    for (n, e) in d.entries.iter().enumerate() {
+                        let main = e.size == Size::Large && i.items[n].daily.is_some();
+                        if main && !g.items.iter().any(|p| p.item == n && p.size == Size::Large) {
+                            let line = format!("{lang:?} {tab} @{w}: {} needs {need} of {}", e.cmd.id, band_w(w));
+                            if w >= 1920.0 || need <= band_w(w) {
+                                small.push(line);
+                            } else {
+                                println!("no room: {line}");
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        assert!(small.is_empty(), "not large: {small:#?}");
+    }
+
+    /// At 1366 a main command is small only where its large form does not fit even with every
+    /// rare command of the tab in a "More" list.
+    #[test]
+    fn main_commands_are_small_only_without_room_at_1366() {
+        let (mut bad, mut seen) = (vec![], 0);
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1366.0], &mut |tab, w, draws, ins, lay| {
+                let large: Vec<bool> = lay.groups.iter().zip(ins).map(|(g, i)| i.main_large(g.stage)).collect();
+                for i in (0..large.len()).filter(|&i| !large[i] && ins[i].items.iter().any(|it| it.daily.is_some())) {
+                    seen += 1;
+                    let widths = (0..ins.len()).map(|n| rl::mains_only(&ins[n], n == i || large[n], &m));
+                    let need = widths.sum::<f32>() + m.group_gap * (ins.len() - 1) as f32;
+                    if need <= band_w(w) {
+                        bad.push(format!("{lang:?} {tab}: {} needs {need}", draws[i].title));
+                    }
+                }
+            });
+        }
+        println!("{seen} groups with small main commands at 1366");
+        assert!(bad.is_empty(), "small although there is room: {bad:#?}");
+    }
+
+    /// Systems shows commands of other tabs too: each once in the tab, with the caption it has at
+    /// home, and the band is used at the usual desktop widths in every language.
+    #[test]
+    fn systems_borrows_commands_and_fills_the_band() {
+        let reg = Registry::builtin();
+        for (tab, group, ids) in crate::commands::GUESTS {
+            for id in ids {
+                let home = reg.get(id).unwrap_or_else(|| panic!("{id} is no command"));
+                assert!(home.on("R") && home.tab.as_deref().is_some_and(|t| t != tab), "{id} is at home in {tab}");
+                let here: Vec<_> = reg.on_tab(tab).into_iter().filter(|c| c.id == *id).collect();
+                assert_eq!(here.len(), 1, "{id} in {tab}");
+                assert!(here[0].guest && group_name(here[0]) == group, "{id}");
+                assert_eq!(here[0].label_key(), home.label_key(), "{id}");
+            }
+        }
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
+                if tab != "systems" {
+                    return;
+                }
+                let mut ids: Vec<&str> = draws.iter().flat_map(|d| d.entries.iter().map(|e| e.cmd.id.as_str())).collect();
+                let n = ids.len();
+                ids.sort_unstable();
+                ids.dedup();
+                assert_eq!(ids.len(), n, "{lang:?}: a command stands twice");
+                let free = free_w(w, lay, ins.len(), &m);
+                // short words leave more: then every command has its labelled button already
+                let all = lay.overflow_from == ins.len()
+                    && lay.groups.iter().zip(ins).all(|(g, i)| {
+                        g.items.len() == i.items.len() && g.items.iter().all(|p| p.size != Size::Small)
+                    });
+                assert!(all || free < 0.12 * band_w(w), "{lang:?} @{w}: {free} points empty");
+            });
+        }
+    }
+
+    /// Push and pull and the most used 3D tools stand beside the "More" list of Modify at 1920.
+    #[test]
+    fn modify_shows_3d_tools_at_1920() {
+        for (lang, least) in [(Lang::En, 6), (Lang::De, 3), (Lang::Ar, 3)] {
+            each_layout_at(lang, &[1920.0], &mut |tab, _, draws, _, lay| {
+                if tab != "modify" {
+                    return;
+                }
+                let g = draws.iter().position(|d| d.entries.iter().any(|e| e.cmd.id == "e3d.gizmo")).expect("the 3D group");
+                let ids: Vec<&str> =
+                    lay.groups[g].items.iter().map(|p| draws[g].entries[p.item].cmd.id.as_str()).collect();
+                assert!(ids.contains(&"mass.push_pull") && ids.len() >= least, "{lang:?}: {ids:?}");
+            });
+        }
+    }
+
+    /// A window dragged wider point by point: no group folds and opens again within a few points,
+    /// and the same width always gives the same band.
+    #[test]
+    fn dragging_the_window_point_by_point_does_not_flicker() {
+        let widths: Vec<f32> = (1200..1700).map(|w| w as f32).collect();
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            let mut last: HashMap<(String, usize), Vec<((Stage, usize), f32)>> = HashMap::new();
+            each_layout_at(lang, &widths, &mut |tab, w, draws, _, lay| {
+                if !matches!(tab, "arch" | "modify") {
+                    return;
+                }
+                for (i, g) in lay.groups.iter().enumerate() {
+                    let now = (g.stage, g.items.len());
+                    let runs = last.entry((tab.to_string(), i)).or_default();
+                    if runs.last().is_some_and(|r| r.0 == now) {
+                        continue;
+                    }
+                    if let [.., before, (_, since)] = runs[..] {
+                        assert!(
+                            before.0 != now || w - since > 8.0,
+                            "{lang:?} {tab} @{w}: {} back at {now:?} after {} points", draws[i].title, w - since
+                        );
+                    }
+                    runs.push((now, w));
+                }
+            });
+            assert!(!last.is_empty());
+        }
+    }
+
+    /// Neither another frame nor another width measures the band again; another language does.
+    #[test]
+    fn the_band_is_measured_once_per_language() {
+        let ctx = egui::Context::default();
+        let _ = crate::theme::install_fonts(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let (reg, mut icons) = (Registry::builtin(), IconCache::default());
+        let th = Theme::new(crate::Mode::Light, crate::Density::Compact);
+        let mut r = Ribbon::default();
+        let mut frame = |r: &mut Ribbon, w: f32, cat: &Catalog| {
+            let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(w, 768.0));
+            let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = r.show(ui, &th, cat, &reg, &mut icons, None);
+                });
+            });
+            (r.measured.built, r.measured.text.borrow().len())
+        };
+        let (en, de) = (Catalog::new(Lang::En), Catalog::new(Lang::De));
+        for _ in 0..3 {
+            frame(&mut r, 1366.0, &en);
+        }
+        let was = frame(&mut r, 1366.0, &en);
+        assert!(was.1 > 0);
+        for _ in 0..5 {
+            assert_eq!(frame(&mut r, 1366.0, &en), was, "measured again at the same width");
+        }
+        let wider = frame(&mut r, 1367.0, &en);
+        assert_eq!(wider, was, "a wider window measures again");
+        frame(&mut r, 1367.0, &de);
+        assert_eq!(r.measured.of.as_ref().map(|o| o.0), Some(Lang::De));
+        let caption = (false, de.t("ribbon.overflow"));
+        assert!(r.measured.text.borrow().contains_key(&caption), "the other language is not measured");
+    }
+
+    /// The "More" list opens by a click and from the keyboard, read from either side, names every
+    /// command it holds and runs the one picked.
+    #[test]
+    fn the_more_list_opens_by_mouse_and_keyboard_from_both_sides() {
+        let reg = Registry::builtin();
+        for (lang, keys) in [(Lang::En, false), (Lang::En, true), (Lang::Ar, false), (Lang::Ar, true)] {
+            let tag = format!("{lang:?} keys={keys}");
+            let ctx = egui::Context::default();
+            let _ = crate::theme::install_fonts(&ctx);
+            ctx.enable_accesskit();
+            let _ = ctx.run(egui::RawInput::default(), |_| {});
+            let cat = Catalog::new(lang);
+            let th = Theme::new(crate::Mode::Light, crate::Density::Compact);
+            let mut icons = IconCache::default();
+            let mut r = Ribbon { tab: "modify".into(), rtl: lang.is_rtl(), ..Default::default() };
+            let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0));
+            let mut frame = |r: &mut Ribbon, events: Vec<egui::Event>| {
+                let mut picked = None;
+                let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let out = ctx.run(raw, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        picked = r.show(ui, &th, &cat, &reg, &mut icons, None).or(picked.take());
+                    });
+                });
+                (picked, out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default())
+            };
+            let click = |pos: Pos2, pressed: bool| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            let enter = |pressed: bool| egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Default::default(),
+            };
+            for _ in 0..3 {
+                frame(&mut r, vec![]);
+            }
+            let (_, nodes) = frame(&mut r, vec![]);
+            let head = format!("{}: ", cat.t("ribbon.overflow"));
+            let (id, node) = nodes
+                .iter()
+                .find(|(_, n)| n.label().is_some_and(|l| l.starts_with(&head)))
+                .unwrap_or_else(|| panic!("{tag}: no More button"));
+            let b = node.bounds().expect("bounds");
+            let at = pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
+            let before: Vec<_> = nodes.iter().map(|(id, _)| *id).collect();
+            if keys {
+                let ask = egui::accesskit::ActionRequest {
+                    action: egui::accesskit::Action::Focus,
+                    target: *id,
+                    data: None,
+                };
+                frame(&mut r, vec![egui::Event::AccessKitActionRequest(ask)]);
+                frame(&mut r, vec![enter(true)]);
+                frame(&mut r, vec![enter(false)]);
+            } else {
+                frame(&mut r, vec![egui::Event::PointerMoved(at)]);
+                frame(&mut r, vec![click(at, true)]);
+                frame(&mut r, vec![click(at, false)]);
+            }
+            for _ in 0..3 {
+                frame(&mut r, vec![]);
+            }
+            let (_, nodes) = frame(&mut r, vec![]);
+            let rows: Vec<_> = nodes
+                .iter()
+                .filter(|(id, n)| !before.contains(id) && !n.is_disabled())
+                .filter(|(_, n)| n.label().is_some_and(|l| !l.trim().is_empty()))
+                .filter(|(_, n)| n.bounds().is_some_and(|r| r.y0 > b.y1 - 1.0 && r.x0 >= 0.0 && r.x1 <= 1366.0))
+                .collect();
+            assert!(rows.len() >= rl::MORE_MIN, "{tag}: {} rows in the list", rows.len());
+            let row = rows[0].1.bounds().unwrap();
+            let at = pos2(((row.x0 + row.x1) / 2.0) as f32, ((row.y0 + row.y1) / 2.0) as f32);
+            frame(&mut r, vec![egui::Event::PointerMoved(at)]);
+            frame(&mut r, vec![click(at, true)]);
+            let (picked, _) = frame(&mut r, vec![click(at, false)]);
+            let picked = picked.unwrap_or_else(|| panic!("{tag}: the row runs nothing"));
+            assert!(reg.get(&picked).is_some(), "{tag}: {picked}");
         }
     }
 
@@ -2919,6 +3360,10 @@ mod tests {
                         rects.push(p.rect);
                     }
                     rects.extend(go.collapsed_rect);
+                    if let Some(more) = go.more {
+                        assert!(frame.contains_rect(more), "{tag}: More of {} outside", gd.title);
+                        rects.push(more);
+                    }
                 }
                 for (i, a) in rects.iter().enumerate() {
                     for b in &rects[i + 1..] {
@@ -2990,7 +3435,7 @@ mod tests {
                 }
                 assert_eq!(lay.overflow_from, ins.len(), "{lang:?} @{w}");
                 for (go, gd) in lay.groups.iter().zip(draws) {
-                    assert_eq!(go.stage, Stage::Full, "{lang:?} @{w}: {}", gd.title);
+                    assert!(go.stage <= Stage::Full, "{lang:?} @{w}: {} {:?}", gd.title, go.stage);
                     for p in &go.items {
                         let e = &gd.entries[p.item];
                         assert_ne!(p.size, Size::Small, "{lang:?} @{w}: {} has no label", e.label);
@@ -3061,8 +3506,7 @@ mod tests {
                     .groups
                     .iter()
                     .zip(draws)
-                    .filter(|(g, _)| g.collapsed_rect.is_some())
-                    .map(|(_, d)| d.entries.len())
+                    .map(|(g, d)| g.hidden(d.entries.len()).len())
                     .sum();
                 let all: usize = draws.iter().map(|d| d.entries.len()).sum();
                 assert_eq!(shown + held, all, "{tag}");
@@ -3073,34 +3517,33 @@ mod tests {
 
     #[test]
     fn low_use_groups_are_full_or_one_labelled_drop_down() {
-        let m = rl::Metrics::default();
         for lang in [Lang::En, Lang::Ru] {
+            let m = metrics_in(lang);
             let mut seen_low = 0;
             each_layout(lang, &mut |tab, w, draws, ins, lay| {
                 let tag = format!("{lang:?} {tab} @{w}");
-                let others_lost_a_label = lay
-                    .groups
-                    .iter()
-                    .zip(ins)
-                    .any(|(g, i)| {
-                        !i.low_use && i.priority() < rl::LOW_USE_PRIORITY && g.stage >= Stage::Bare
-                    });
+                // a group in use that is still folded and would fit without the rare one, with
+                // the few points over which the band is left alone
+                let free = free_w(w, lay, ins.len(), &m);
+                let waits = |room: f32| {
+                    lay.groups.iter().zip(ins).any(|(g, i)| {
+                        !i.low_use && g.items.len() < i.items.len() && rl::next_form(i, g, &m) <= g.w + free + room
+                    })
+                };
                 for (i, (g, gi)) in lay.groups.iter().zip(ins).enumerate() {
                     if !gi.low_use {
                         continue;
                     }
                     seen_low += 1;
                     assert!(
-                        matches!(g.stage, Stage::Full | Stage::Collapsed),
+                        matches!(g.stage, Stage::Full | Stage::Collapsed) && g.more.is_none(),
                         "{tag}: {} at {:?}",
                         draws[i].title,
                         g.stage
                     );
-                    // no other group loses a label while a low-use group could still collapse
-                    let useful = rl::group_at(gi, Stage::Collapsed, &m).0
-                        < rl::group_at(gi, Stage::Full, &m).0;
-                    if others_lost_a_label && useful {
-                        assert_eq!(g.stage, Stage::Collapsed, "{tag}: {}", draws[i].title);
+                    let gain = g.w - rl::group_at(gi, Stage::Collapsed, &m).0;
+                    if g.stage == Stage::Full && gain > 0.0 {
+                        assert!(!waits(gain - 8.0), "{tag}: {} open before a group in use", draws[i].title);
                     }
                 }
             });
@@ -3219,9 +3662,8 @@ mod tests {
                     .expect("tool on the tab");
                 assert_eq!(gi, gi_want, "{} in group {gi}", ids[0]);
                 let g = &lay.groups[gi];
-                // stages follow the widest language: a group may give its secondary tools up
-                // (Hero), never its main ones
-                assert!(matches!(g.stage, Stage::Full | Stage::Hero), "arch @{w}: {:?}", g.stage);
+                // a group may give its secondary tools up (Hero), never its main ones
+                assert!(g.stage <= Stage::Hero, "arch @{w}: {:?}", g.stage);
                 for id in ids {
                     let p = g
                         .items
