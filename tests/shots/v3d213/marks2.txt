@@ -1,0 +1,26 @@
+# A rule between two walls: its mark under the pointer and at selection of the first wall, then of the second.
+size 1366x768
+click-demo mixed
+fit
+constrain
+key escape
+key escape
+hover 5,3
+quiet
+frames 8
+shot 01-nothing.png
+hover 3,0
+frames 8
+shot 02-pointer-first-wall.png
+at 3,0
+frames 8
+assert selected 1
+shot 03-first-wall-selected.png
+at 3,0
+frames 8
+shot 04-first-wall-second-click.png
+key escape
+at 3,6
+frames 8
+assert selected 1
+shot 05-second-wall-selected.png
