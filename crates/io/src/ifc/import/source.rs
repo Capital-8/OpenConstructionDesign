@@ -67,7 +67,7 @@ pub(super) struct RowState {
 }
 
 impl RowState {
-    fn col(&self, name: &str) -> Option<&Sql> {
+    pub(super) fn col(&self, name: &str) -> Option<&Sql> {
         self.cols.iter().find(|(c, _)| c == name).map(|(_, v)| v)
     }
 }
@@ -518,7 +518,7 @@ pub(super) fn finish(
     if let Some(f) = &pl.file {
         stamp_db(db, &source, &f.stamp, None)?;
     }
-    note_shared_base(db, &source)?;
+    note_shared_base(db, snaps, &source)?;
     Ok(deleted.len())
 }
 

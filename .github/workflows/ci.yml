@@ -17,6 +17,10 @@ on:
       tier:
         description: "gate (default), full, or perf (only the perf budgets: every other long job is skipped)"
         default: gate
+      leave_out_generator_and_timing:
+        description: "full only: leave out the generator and timing jobs, which block nothing; such a run is never the FULL verdict of a release"
+        type: boolean
+        default: false
       dry_run:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
@@ -102,6 +106,7 @@ jobs:
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_archive.py
+      - run: python tools/test_stack_watch.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_perf_gate.py
       - run: python tools/test_perf_budget.py
@@ -225,7 +230,12 @@ jobs:
           fill: ${{ matrix.group == 'libs' }}
       - name: test shard
         shell: bash
-        run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
+        # ddc-model is in libs-any: a shard still running after 30 min (the job is cut at 40) prints its
+        # threads' stacks, so a hang names itself. Linux only: the libs-any shards on Windows are not covered
+        run: |
+          watch=
+          if [ "${{ matrix.group }}" = libs-any ] && [ "$RUNNER_OS" = Linux ]; then watch="python tools/stack_watch.py 1800 --"; fi
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
       - name: commands that hung
         if: always()
         shell: bash
@@ -244,7 +254,7 @@ jobs:
     # after the blocking builds, so that it takes no machine from them; a red build does not stop it
     needs: [plan, build, clippy, wasm, release-budgets]
     # nightly, a full manual run, or a pull request with the label `gen`
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && inputs.leave_out_generator_and_timing != true && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
     continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 120
@@ -273,7 +283,7 @@ jobs:
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
     needs: [plan, build, clippy, wasm, release-budgets]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' && inputs.leave_out_generator_and_timing != true }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -353,6 +363,13 @@ jobs:
     needs: plan
     if: needs.plan.outputs.done != 'true'
     uses: ./.github/workflows/web-editor-tests.yml
+
+  # The Python package: its generated methods match the command registry, and it drives a ddc of this commit.
+  python-api:
+    name: python package
+    needs: plan
+    if: needs.plan.outputs.done != 'true'
+    uses: ./.github/workflows/python-api.yml
 
   # Speed budgets the gate holds in a release build, best of their samples: only the test binary
   # tests/release_budgets.rs is built, beside the other jobs.
@@ -479,7 +496,7 @@ jobs:
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, build, test, clippy, supply, wasm, web-editor, release-budgets]
+    needs: [plan, names, build, test, clippy, supply, wasm, web-editor, python-api, release-budgets]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -495,7 +512,7 @@ jobs:
             if [ "${{ needs.plan.outputs.prior }}" = failure ]; then echo "gate: this commit is already red: ${{ needs.plan.outputs.prior_url }}"; exit 1; fi
             echo "already checked, see plan"
           fi
-          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.release-budgets.result }}"; do
+          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.python-api.result }}" "${{ needs.release-budgets.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
 
@@ -514,7 +531,10 @@ jobs:
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci_skip.py nonblocking "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+          LEFT_OUT: ${{ inputs.leave_out_generator_and_timing }}
+        run: |
+          [ "$LEFT_OUT" != true ] || echo "Generator and timing jobs: NOT CHECKED, left out by input. This run is no FULL verdict for a release." | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci_skip.py nonblocking "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
   # Needs the gate green and a commit without a preview tag; then takes the next free

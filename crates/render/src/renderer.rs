@@ -21,6 +21,10 @@ use glam::{Mat4, Vec2, Vec3};
 mod oit;
 
 #[cfg(feature = "gpu")]
+#[path = "line_gate.rs"]
+pub(crate) mod line_gate;
+
+#[cfg(feature = "gpu")]
 /// Target formats of the pass the renderer draws into.
 #[derive(Clone, Copy, Debug)]
 pub struct Targets {
@@ -637,6 +641,9 @@ struct Frame {
     fresh: bool,
     /// Per written buffer k: reads the mean in accumulation buffer 1 - k.
     main_bg: [wgpu::BindGroup; 2],
+    /// How far back an edge can still show, and what the pass that fills it reads (software only).
+    gate: wgpu::TextureView,
+    gate_bg: Option<wgpu::BindGroup>,
     ssao_bg: wgpu::BindGroup,
     comp_bg: wgpu::BindGroup,
     /// The accumulation path's targets (`key.hdr`).
@@ -1226,6 +1233,8 @@ pub struct Renderer {
     oit: oit::Oit,
     /// This view's targets for it.
     oit_view: oit::OitView,
+    /// Hidden edges leave early on a software adapter.
+    line_gate: line_gate::LineGate,
     /// Frames whose glass went through `oit` (tests).
     pub(crate) oit_frames: u64,
     real_module: Option<(Looks, Module)>,
@@ -1486,6 +1495,7 @@ impl Renderer {
                 // the mean of the earlier samples: screen-space reflections of the realistic style
                 entry(6, depth_load),
                 entry(7, tex(wgpu::TextureSampleType::Uint)),
+                entry(8, depth_load),
             ],
         );
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
@@ -1679,6 +1689,7 @@ impl Renderer {
             points_drawn: 0,
             oit: Default::default(),
             oit_view: Default::default(),
+            line_gate: Default::default(),
             oit_frames: 0,
             real_module: None,
             looks: None,
@@ -2411,10 +2422,13 @@ impl Renderer {
             (1, 1)
         };
         let l = &self.layouts;
+        let gates = self.cpu.then_some(&mut self.line_gate);
         let (frame, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             let depth1 = target(device, "ddc-depth1", size, DEPTH, 1, sampled);
             let seen = target(device, "ddc-seen", size, SEEN, 1, sampled);
             let ao = target(device, "ddc-ao", ao_size, AO, 1, sampled);
+            let gate_bg = gates.and_then(|g| g.bind(device, &depth1, &seen));
+            let gate = target(device, "ddc-line-gate", if gate_bg.is_some() { size } else { (1, 1) }, DEPTH, 1, sampled);
             let fmt = key.format();
             let msaa =
                 (key.samples > 1).then(|| target(device, "ddc-msaa", size, fmt, key.samples, rt));
@@ -2477,6 +2491,7 @@ impl Renderer {
                         view(5, shadow),
                         view(6, prev),
                         view(7, &seen),
+                        view(8, &gate),
                     ],
                 )
             });
@@ -2490,6 +2505,8 @@ impl Renderer {
                 color,
                 fresh: true,
                 main_bg,
+                gate,
+                gate_bg,
                 ssao_bg,
                 comp_bg,
                 hdr,
@@ -2973,6 +2990,14 @@ impl Renderer {
             if painted {
                 pass.set_pipeline(&self.prepass_ground);
                 pass.draw(0..6, 0..1);
+            }
+        }
+        if let Some(sources) = &f.gate_bg {
+            work.passes += 1;
+            // cleared to 0, which lets every line through, where no edges are drawn
+            let mut pass = depth_pass(enc, &f.gate, None);
+            if fx.edges && !line_gate::is_off() {
+                self.line_gate.draw(&mut pass, sources);
             }
         }
         if ssao {

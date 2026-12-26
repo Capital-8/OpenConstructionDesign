@@ -45,6 +45,8 @@ mod schema_guard;
 mod ramps;
 mod rebar;
 mod roof_edge;
+#[cfg(test)]
+mod room_roof_tests;
 pub(super) mod sink;
 mod solids;
 mod spline_walls;
@@ -80,6 +82,9 @@ struct WallRow {
     top: Option<Vec<(f64, f64)>>,
     /// Top of the core layers (roof structure underside); None - as `top`.
     top_core: Option<Vec<(f64, f64)>>,
+    /// Roof the top follows, and `wall.top_auto`.
+    top_roof: Option<i64>,
+    top_auto: i64,
     /// Bottom edge (u, rise above the base) when attached to a slab; None — flat.
     base: Option<Vec<(f64, f64)>>,
     lean: Lean,
@@ -120,13 +125,11 @@ struct Ctx {
     mat_sets: BTreeMap<Vec<(String, String)>, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
-    /// Quantity set entity -> its name, and (product, set name) of every set written, so the
-    /// sets a file brought are not written twice beside the computed ones.
-    qto_name: HashMap<u32, String>,
-    qto_done: HashSet<(u32, String)>,
-    /// Quantity names (as written) of every quantity set entity, and of every product.
-    qto_items: HashMap<u32, Vec<String>>,
-    qto_names_on: HashMap<u32, HashSet<String>>,
+    /// Quantity set entity -> the names of its quantities, and product -> its quantity sets, so
+    /// the sets a file brought are not written twice beside the computed ones. Names are
+    /// [`Step`]'s interned ones: a `String` per element and name weighs on a large export.
+    qto_items: HashMap<u32, Box<[u32]>>,
+    qto_sets_on: HashMap<u32, Vec<u32>>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
     /// Class of each product entity of a model row.
@@ -138,6 +141,14 @@ struct Ctx {
 }
 
 impl Ctx {
+    /// Whether a quantity set of product `ent` already holds a quantity of this written name.
+    fn has_quantity(&self, ent: u32, name: &str) -> bool {
+        let (Some(sets), Some(k)) = (self.qto_sets_on.get(&ent), self.s.quantity_text_id(name)) else {
+            return false;
+        };
+        sets.iter().any(|q| self.qto_items.get(q).is_some_and(|names| names.contains(&k)))
+    }
+
     fn point3(&mut self, x: f64, y: f64, z: f64) -> u32 {
         self.s.add("IFCCARTESIANPOINT", &[reals(&[x, y, z])])
     }
@@ -184,22 +195,19 @@ impl Ctx {
         phasing::restore_attrs(self, name, kind, id, &mut a);
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
-            self.qto_name.insert(ent, label.to_string());
             let items = rest.get(1).map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
             let names = items
                 .split(',')
                 .filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok())
-                .filter_map(|q| self.s.quantity_name(q).map(str::to_string))
+                .filter_map(|q| self.s.quantity_name_id(q))
                 .collect();
             self.qto_items.insert(ent, names);
         } else if name == "IFCRELDEFINESBYPROPERTIES" {
             let set = rest.get(1).and_then(|x| x.strip_prefix('#')?.parse::<u32>().ok());
-            if let Some(q) = set.and_then(|q| self.qto_name.get(&q)).cloned() {
+            if let Some(q) = set.filter(|q| self.qto_items.contains_key(q)) {
                 let owners = rest.first().map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
-                let names = set.and_then(|q| self.qto_items.get(&q)).cloned().unwrap_or_default();
                 for o in owners.split(',').filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok()) {
-                    self.qto_done.insert((o, q.clone()));
-                    self.qto_names_on.entry(o).or_default().extend(names.iter().cloned());
+                    self.qto_sets_on.entry(o).or_default().push(q);
                 }
             }
         }
@@ -375,6 +383,9 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     let (step, mut g) = run(model, Step::default())?;
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
+    let missing = sink::not_written(model, &g)?;
+    g.warnings.extend(sink::cuts_left_out(model, None)?);
+    g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
     crate::ifc::check_step(&text)?;
@@ -383,7 +394,9 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
 
 pub use post::{IfcOptions, IfcSchema};
 pub use units::LengthUnit;
-pub use ext_walls::{explicit as wall_flag_set, wall_flag_in, wall_flags, wall_outward};
+pub use ext_walls::{
+    explicit as wall_flag_set, try_explicit as try_wall_flag_set, try_wall_flag_in, wall_flag_in, wall_flags, wall_outward,
+};
 
 /// Export for exchange: schema from `opts` (IFC4 by default; IFC2X3 and IFC4X3 on request),
 /// element types, common property sets, header time stamp. Same model and options (with a
@@ -481,10 +494,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_sets: BTreeMap::new(),
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
-        qto_name: HashMap::new(),
-        qto_done: HashSet::new(),
         qto_items: HashMap::new(),
-        qto_names_on: HashMap::new(),
+        qto_sets_on: HashMap::new(),
         type_sets_on_type: HashSet::new(),
         fill_of: BTreeMap::new(),
         class_of: HashMap::new(),
@@ -714,6 +725,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut waiting = opening_fill::Waiting::load(model)?;
     let mut solid_voids: Vec<solids::PendingVoid> = vec![];
     let mut solid_asm = solids::Assemblies::default();
+    let mut mass_joins = None;
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
     let struct_bodies = structure::load(model)?;
@@ -728,6 +740,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let all = model.wall_regions_many(&ids).unwrap_or_default();
         ids.into_iter().zip(all).collect()
     };
+    let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
+    let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
+    let built_gross = model.built_wall_gross().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -755,7 +770,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let walls: Vec<WallRow> = {
             let mut st = sql
                 .prepare(
-                    "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,top_core \
+                    "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,top_core,top_roof,top_auto \
                      FROM wall WHERE level=?1 ORDER BY id",
                 )
                 .or_else(db)?;
@@ -778,6 +793,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                             .get::<_, Option<String>>(13)?
                             .as_deref()
                             .and_then(ddc_model::parse_top_profile),
+                        top_roof: x.get(14)?,
+                        top_auto: x.get::<_, Option<i64>>(15)?.unwrap_or(0),
                         base: None,
                         lean: Lean::new(x.get(11)?, x.get(12)?),
                     })
@@ -842,8 +859,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         // an edited model may hold overlapping corners: those walls get butt ends, as in the model
         let ids: Vec<i64> = walls.iter().map(|w| w.id).collect();
         let prefs = model.join_prefs(&ids).map_err(|e| e.to_string())?;
-        let (joined, _) = ddc_model::join_tolerant(&strips, &bulges, &prefs, tol)
+        let (joined, left_out) = ddc_model::join_tolerant(&strips, &bulges, &prefs, tol)
             .map_err(|e| format!("{e:?}"))?;
+        let crossed = model.crossing_cuts(&ids, &strips, &bulges, &joined, &left_out).map_err(|e| e.to_string())?;
         // lean holds on walls with a flat top only, straight or arc (as in the model)
         let leans: Vec<Lean> = walls
             .iter()
@@ -962,9 +980,33 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             // core layers under a roof with a finish below its structure: own outlines and own clip
             let split = w.top_core.is_some() && arc.is_none() && !leaning && group.is_none();
             let mut core_curves: Vec<u32> = vec![];
+            // a wall another one runs through: every layer by itself, less what it gives up
+            let cuts = &crossed[i];
+            let mut layer_curves: Vec<(u32, bool, usize, Vec<V2>)> = vec![];
             // an arc wall's profile (u along the axis): faceted sectors, each with its own clip
             let arc_top = arc.filter(|_| !leaning && group.is_none()).and(w.top.as_ref());
             let curves: Vec<u32> = if leaning || group.is_some() || arc_top.is_some() {
+                vec![]
+            } else if !cuts.is_empty() {
+                let core = if split { model.wall_core_layers(w.wtype).unwrap_or_default() } else { vec![] };
+                for (l, rings) in joined.rings[i].iter().enumerate() {
+                    let is_core = core.get(l) == Some(&true);
+                    for ring in rings {
+                        let flat = ring.tessellate(CHORD_SAG);
+                        if arc.is_some() {
+                            // the arcs stay exact, the prisms are taken out of the body
+                            layer_curves.push((indexed_curve(&mut c, ring, &loc), is_core, l, flat));
+                            continue;
+                        }
+                        for mut part in ddc_geom::crossing::outline_through(&flat, l, cuts) {
+                            if ddc_geom::poly::area(&part) < 0.0 {
+                                part.reverse();
+                            }
+                            let curve = local_polyline(&mut c, &part, &loc);
+                            layer_curves.push((curve, is_core, l, part));
+                        }
+                    }
+                }
                 vec![]
             } else if split {
                 let core = model.wall_core_layers(w.wtype).unwrap_or_default();
@@ -1024,12 +1066,14 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 .as_ref()
                 .filter(|_| split)
                 .map_or(rise, |t| t.iter().fold(rise, |m, p| m.max(p.1)));
-            let all: Vec<(u32, bool)> = curves
+            let all: Vec<(u32, bool, usize, Vec<V2>)> = curves
                 .into_iter()
-                .map(|p| (p, false))
-                .chain(core_curves.into_iter().map(|p| (p, true)))
+                .map(|p| (p, false, 0, vec![]))
+                .chain(core_curves.into_iter().map(|p| (p, true, 0, vec![])))
+                .chain(layer_curves)
                 .collect();
-            for (poly, is_core) in all {
+            let mut carved = vec![];
+            for (poly, is_core, layer, plan) in all {
                 let (clip, rise) = if is_core { (clip_core, rise_core) } else { (clip, rise) };
                 let prof = c.s.add(
                     "IFCARBITRARYCLOSEDPROFILEDEF",
@@ -1041,12 +1085,19 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     "IFCEXTRUDEDAREASOLID",
                     &[r(prof), r(sax), r(c.dir_z), real(rise - lo)],
                 );
-                solids.push(match clip {
+                let body = match clip {
                     Some(e) => {
                         c.s.add("IFCBOOLEANRESULT", &[s(".INTERSECTION."), r(sol), r(e)])
                     }
                     None => sol,
-                });
+                };
+                // straight layers have lost what goes through their whole height in plan
+                let left = cuts.iter().filter(|x| x.layer == layer && (arc.is_some() || !x.is_through()));
+                let less = carve(&mut c, body, &plan, left, st.base, w.a, (d, n));
+                if less != body {
+                    carved.push(solids.len());
+                }
+                solids.push(less);
             }
             if let (Some(ax), Some(t)) = (arc, arc_top) {
                 let len = ax.length();
@@ -1075,7 +1126,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         let theta = e.dot(n).atan2(e.dot(d));
                         let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
                         let rise = w.height.max(h0).max(h1);
-                        for layer in &joined.rings[i] {
+                        for (l, layer) in joined.rings[i].iter().enumerate() {
                             for pr in layer {
                                 let mut ring = pr.tessellate(CHORD_SAG);
                                 if s0 > 1e-9 {
@@ -1106,7 +1157,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                                     "IFCEXTRUDEDAREASOLID",
                                     &[r(prof), r(sax), r(c.dir_z), real(rise)],
                                 );
-                                solids.push(c.s.add("IFCBOOLEANRESULT", &[s(".INTERSECTION."), r(sol), r(clip)]));
+                                let body = c.s.add("IFCBOOLEANRESULT", &[s(".INTERSECTION."), r(sol), r(clip)]);
+                                let mine = cuts.iter().filter(|x| x.layer == l);
+                                solids.push(carve(&mut c, body, &ring, mine, st.base, w.a, (d, n)));
                             }
                         }
                     }
@@ -1116,7 +1169,13 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 let top = top_join.as_ref().map(|t| &t.rings[i]);
                 let rings = &joined.rings[i];
                 lean_body(&mut c, (st, w.bulge), &lean, rings, top, &loc, &mut solids)
-            } else if clip.is_some() || arc_top.is_some() {
+            } else if clip.is_none() && !carved.is_empty() && carved.len() < solids.len() {
+                // whole layers beside cut ones: all of them as solids, so that one type names the body
+                for &k in &carved {
+                    solids[k] = c.s.add("IFCCSGSOLID", &[r(solids[k])]);
+                }
+                "SolidModel"
+            } else if clip.is_some() || arc_top.is_some() || !carved.is_empty() {
                 "CSG"
             } else {
                 "SweptSolid"
@@ -1124,10 +1183,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let wall = match group {
                 Some(g) => g,
                 None => {
-                    let body = c.s.add(
-                        "IFCSHAPEREPRESENTATION",
-                        &[r(body_ctx), text("Body"), text(kind), list(&solids)],
-                    );
+                    // a wall wholly inside the one it crosses has no body of its own
+                    let body = (!solids.is_empty()).then(|| {
+                        c.s.add("IFCSHAPEREPRESENTATION", &[r(body_ctx), text("Body"), text(kind), list(&solids)])
+                    });
                     // axis
                     let line = match arc {
                         Some(ax) => {
@@ -1160,7 +1219,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     );
                     let pds = c.s.add(
                         "IFCPRODUCTDEFINITIONSHAPE",
-                        &[s(NONE), s(NONE), list(&[axis, body])],
+                        &[s(NONE), s(NONE), list(&std::iter::once(axis).chain(body).collect::<Vec<_>>())],
                     );
                     let wpl = wpl_of(&mut c);
                     let wall = c.rooted(
@@ -1189,7 +1248,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let ops: Vec<Op> = ops_of.remove(&w.id).unwrap_or_default();
             let mut fills = vec![];
             let shaped = if shaped_walls.contains(&w.id) { shaped_holes(model, w.id)? } else { BTreeMap::new() };
-            let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
                 // `nl`: the wall's left normal there in the wall frame
@@ -1367,18 +1425,20 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             lap.to("ifc.w.qty");
             // quantities (equal to the model's wall_qty)
             let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
-            let gross = area * w.height;
+            let face = faces.get(&w.id).copied().unwrap_or_default();
+            let gross = built_gross.get(&w.id).copied().unwrap_or(area * w.height);
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
                 q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
+                // the nominal height: the import takes the drawn height of a trimmed wall from it
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
                 q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, length * total),
                 q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
-                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, length * w.height),
-                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (length * w.height - open_area).max(0.0)),
+                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, face.gross),
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, face.net),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];
@@ -1395,6 +1455,21 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 w.id,
                 &[list(&[wall]), r(eq)],
             );
+            // which roof the wall follows; the import takes it only while the body agrees
+            if arc.is_none() && (w.top_roof.is_some() || (w.top_auto == 2 && any_roof)) {
+                let label = |v: &str| format!("IFCTEXT({})", text(v));
+                let axis = [w.a.x, w.a.y, w.b.x, w.b.y, *elev + w.base_offset].map(|v| format!("{v:?}")).join(" ");
+                let mut fields = vec![("Auto", label(&w.top_auto.to_string())), ("Axis", label(&axis))];
+                if let Some(id) = w.top_roof {
+                    fields.push(("Roof", label(c.g.get("roof", id).trim_matches('\''))));
+                }
+                for (name, line) in [("Top", &w.top), ("Core", &w.top_core)] {
+                    if let Some(t) = line {
+                        fields.push((name, label(&ddc_model::top_profile_text(t))));
+                    }
+                }
+                mep::pset(&mut c, "wall-top-pset", w.id, "DDC_WallTop", wall, fields);
+            }
             elems.push(wall);
             elems.extend(fills);
         }
@@ -1463,7 +1538,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         lap.to("ifc.c.freeform");
         freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
         lap.to("ifc.c.masses");
-        adv::masses(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        adv::masses(&mut c, model, *lid, *elev, &g, &mut mass_joins, &mut elems)?;
         lap.to("ifc.c.panel");
         panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
         lap.to("ifc.c.shells");
@@ -2218,6 +2293,66 @@ fn elevation_solid(
     )
 }
 
+/// Closed polyline through plan points in the wall frame.
+fn local_polyline(c: &mut Ctx, ring: &[V2], loc: &dyn Fn(V2) -> (f64, f64)) -> u32 {
+    let mut pts: Vec<u32> = ring
+        .iter()
+        .map(|&p| {
+            let q = loc(p);
+            c.point2(q.0, q.1)
+        })
+        .collect();
+    pts.push(pts[0]);
+    c.s.add("IFCPOLYLINE", &[list(&pts)])
+}
+
+/// `body` over the plan `ring` less the prisms that reach it. The wall frame has its origin at
+/// `a` on the height `base`, its x along `d` and its y along `n`.
+fn carve<'a>(
+    c: &mut Ctx,
+    mut body: u32,
+    ring: &[V2],
+    cuts: impl Iterator<Item = &'a ddc_geom::crossing::Cut>,
+    base: f64,
+    a: V2,
+    (d, n): (V2, V2),
+) -> u32 {
+    let loc = |p: V2| ((p - a).dot(d), (p - a).dot(n));
+    for cut in cuts {
+        let shared = ddc_geom::poly::clip_convex(ring, &cut.ring);
+        if shared.len() < 3 || ddc_geom::poly::area(&shared).abs() < 1e-9 {
+            continue;
+        }
+        let ends = |p: &ddc_geom::crossing::Plane| {
+            cut.ring.iter().map(|&v| p.at(v) - base).fold((f64::MAX, f64::MIN), |m, z| (m.0.min(z), m.1.max(z)))
+        };
+        let (z0, z1) = (ends(&cut.lo).0, ends(&cut.hi).1);
+        let poly = local_polyline(c, &cut.ring, &loc);
+        let prof = c.s.add("IFCARBITRARYCLOSEDPROFILEDEF", &[s(".AREA."), s(NONE), r(poly)]);
+        let o3 = c.point3(0.0, 0.0, z0);
+        let sax = c.axis3(o3, None);
+        let mut prism = c.s.add("IFCEXTRUDEDAREASOLID", &[r(prof), r(sax), r(c.dir_z), real(z1 - z0)]);
+        // a sloping end: the half space past it, on the side of the upward normal for the top
+        for (p, side) in [(&cut.lo, ".T."), (&cut.hi, ".F.")] {
+            if p.is_flat() {
+                continue;
+            }
+            let (gx, gy) = (p.x * d.x + p.y * d.y, p.x * n.x + p.y * n.y);
+            let l = (gx * gx + gy * gy + 1.0).sqrt();
+            let k = (gx * gx + 1.0).sqrt();
+            let o = c.point3(0.0, 0.0, p.at(a) - base);
+            let zd = c.s.add("IFCDIRECTION", &[reals(&[-gx / l, -gy / l, 1.0 / l])]);
+            let xd = c.s.add("IFCDIRECTION", &[reals(&[1.0 / k, 0.0, gx / k])]);
+            let ax = c.s.add("IFCAXIS2PLACEMENT3D", &[r(o), r(zd), r(xd)]);
+            let plane = c.s.add("IFCPLANE", &[r(ax)]);
+            let half = c.s.add("IFCHALFSPACESOLID", &[r(plane), s(side)]);
+            prism = c.s.add("IFCBOOLEANRESULT", &[s(".DIFFERENCE."), r(prism), r(half)]);
+        }
+        body = c.s.add("IFCBOOLEANRESULT", &[s(".DIFFERENCE."), r(body), r(prism)]);
+    }
+    body
+}
+
 /// The part of `ring` with (p - o) . d >= 0.
 fn clip_half(ring: &[V2], o: V2, d: V2) -> Vec<V2> {
     let f = |p: V2| (p - o).dot(d);
@@ -2844,6 +2979,7 @@ fn spaces(
     let sp_bounds = ddc_model::perf::span("ifc.sp.bounds");
     let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
     drop(sp_bounds);
+    let under = model.room_bodies(level).map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -2855,12 +2991,18 @@ fn spaces(
                 "room {id} ({name}): not enclosed, exported as an IfcSpace without a body and area"
             ));
         }
-        let pds = match &q {
-            Some(q) => {
+        let pds = match (&q, under.get(&id)) {
+            // a roof lowers the room: the body its volume is measured from
+            (Some(_), Some(Some(m))) => {
+                let mut m = m.clone();
+                m.positions.iter_mut().for_each(|p| (p.x, p.y) = (p.x - px, p.y - py));
+                r(structure::body(c, g, &m, 0.0))
+            }
+            (Some(q), None) => {
                 let prof = profile_def(c, &q.rings, (px, py));
                 r(swept(c, g, prof, c.dir_z, h))
             }
-            None => s(NONE),
+            _ => s(NONE),
         };
         let sp = c.rooted(
             "IFCSPACE",
@@ -2890,6 +3032,10 @@ fn spaces(
             c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
+        if under.contains_key(&id) {
+            // the body ends at the roof; the height the room was given comes back from here
+            qto(c, g, "space-height-qto", id, "DDC_SpaceQuantities", sp, &[("RoomHeight", 0, h)]);
+        }
         // second-level boundaries: bounding walls (physical) and separators (virtual)
         for (k, b) in bounds.get(&id).into_iter().flatten().copied().enumerate() {
             let (el, kind, ext) = match b {

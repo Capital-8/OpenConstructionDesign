@@ -4,7 +4,7 @@
 //! Quantities (`wall_qty`) are derived: recomputed in the same transaction as the edit.
 
 use ddc_geom::arc::{
-    arc_faces, arc_walls, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
+    arc_faces, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
 };
 use ddc_geom::layered::{split_at, split_openings, JoinError, Layer, Opening, Strip};
 pub use ddc_geom::wall_lean::Lean;
@@ -99,11 +99,13 @@ pub(crate) fn arc_and_faces(db: &Connection, wall: i64) -> Result<Option<(ArcAxi
 impl Model {
     /// All levels (id, name, elevation) by ascending elevation.
     pub fn level_list(&self) -> Result<Vec<(i64, String, f64)>, Error> {
-        let mut st = self
-            .db
-            .prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        self.read_cached("level_list", 0, 0, || {
+            let mut st = self
+                .db
+                .prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
     }
 
     /// The lowest level (by elevation, then id): where a script lands when none is named.
@@ -142,17 +144,6 @@ impl Model {
         if name.trim().is_empty() || !elevation.is_finite() {
             return invalid("level needs a name and a finite elevation");
         }
-        let welled = self.welled_rises()?;
-        // with a well to cut anew it is all or nothing: a rolled back transaction leaves no step
-        // to redo; inside an open one its owner rolls back
-        if !welled.is_empty() && self.db.is_autocommit() {
-            return self.atomic("level_edit", |m| m.write_level(id, name, elevation, &welled));
-        }
-        self.write_level(id, name, elevation, &welled)
-    }
-
-    fn write_level(&mut self, id: i64, name: &str, elevation: f64, welled: &[(i64, f64)]) -> Result<(), Error> {
-        let start = self.op_top()?;
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -190,9 +181,7 @@ impl Model {
             let inv = crate::structure::follow_levels(db, inv)?;
             let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
-        })?;
-        self.recut_wells(welled)?;
-        crate::ops::merge_ops(&mut self.db, "level_edit", start)
+        })
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
@@ -226,6 +215,10 @@ impl Model {
                 )?;
             }
             let mut inv = Inv::default();
+            // up to 2.1.2 an undone import left the layer functions of its types under their ids
+            if crate::wall_edit::has_table(db, "wall_layer_flag")? {
+                db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
+            }
             if roles.iter().take(layers.len()).any(Option::is_some) {
                 crate::wall_edit::ensure(db)?;
                 for (pos, role) in roles.iter().take(layers.len()).enumerate() {
@@ -1274,8 +1267,9 @@ pub(crate) struct LevelWalls {
     pub undrawn: Vec<usize>,
     /// Wall ids by index.
     pub ids: Vec<i64>,
-    /// Layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
-    pub layers: Vec<(i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64)>,
+    pub layers: Vec<WallLayer>,
+    /// Joint fillers: (owner wall, its layer, plan ring); as high as the owner.
+    pub fillers: Vec<(i64, i64, Vec<ddc_geom::V2>)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
     pub pieces: Pieces,
 }
@@ -1429,9 +1423,10 @@ pub(crate) struct Joined {
     pub undrawn: Vec<usize>,
 }
 
-/// `arc_walls`, but a wall that does not join at a corner (`Overlapping`, a nearly parallel or
-/// degenerate joint) is computed separately with straight ends; the pairs are returned for
-/// warnings (`(i, i)` is a degenerate joint of wall `i`). A wall with no footprint gets empty rings.
+/// `arc_walls`, but an end that does not join at a corner (`Overlapping`, nearly parallel) is left
+/// square and a wall with a degenerate joint is computed separately with square ends; the pairs are
+/// returned for warnings (`(i, i)` is a degenerate joint of wall `i`). A wall with no footprint gets
+/// empty rings.
 pub fn join_tolerant(
     strips: &[Strip],
     bulges: &[f64],
@@ -1447,81 +1442,21 @@ pub(crate) fn join_walls(
     prefs: &[ddc_geom::layered::JoinPrefs],
     tol: Tol,
 ) -> Result<Joined, JoinError> {
-    let mut kept: Vec<usize> = (0..strips.len()).collect();
-    let mut pairs = vec![];
-    let mut alone: Vec<usize> = vec![];
-    let mut undrawn: Vec<usize> = vec![];
-    let joined = loop {
-        let ss: Vec<Strip> = kept.iter().map(|&i| strips[i].clone()).collect();
-        let bs: Vec<f64> = kept.iter().map(|&i| bulges[i]).collect();
-        let ps: Vec<ddc_geom::layered::JoinPrefs> = kept
-            .iter()
-            .map(|&i| prefs.get(i).copied().unwrap_or([None, None]))
-            .collect();
-        match ddc_geom::arc::arc_walls_with(&ss, &bs, &ps, tol) {
-            Ok(j) => break j,
-            Err(JoinError::Overlapping { a, b } | JoinError::NearlyParallel { a, b })
-                if a < kept.len() && b < kept.len() =>
-            {
-                let (a, b) = (kept[a], kept[b]);
-                pairs.push((a, b));
-                alone.push(b);
-                kept.retain(|&i| i != b);
-            }
-            // one bad wall (imported data) must not hide the level: it is solved alone below
-            Err(e) => match bad_strip(&e) {
-                Some(k) if k < kept.len() => {
-                    let i = kept[k];
-                    pairs.push((i, i));
-                    alone.push(i);
-                    kept.retain(|&k| k != i);
-                }
-                _ => return Err(e),
-            },
+    let ddc_geom::join_tolerant::TolerantArcs { walls, left_out } =
+        ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, tol)?;
+    let mut pairs = left_out.pairs;
+    // degenerate even alone: no footprint (not «butt ends used»)
+    let undrawn: Vec<usize> = (0..walls.rings.len()).filter(|&i| walls.rings[i].is_empty()).collect();
+    for (i, e) in left_out.walls {
+        // one bad wall (imported data) must not hide the level; broken input is still refused
+        if bad_strip(&e).is_none() {
+            return Err(e);
         }
-    };
-    if alone.is_empty() {
-        return Ok(Joined {
-            walls: joined,
-            pairs,
-            undrawn,
-        });
-    }
-    let mut rings: Vec<Vec<Vec<ddc_geom::arc::BulgeRing>>> =
-        (0..strips.len()).map(|_| vec![]).collect();
-    for (k, r) in joined.rings.into_iter().enumerate() {
-        rings[kept[k]] = r;
-    }
-    for &i in &alone {
-        match arc_walls(&strips[i..=i], &bulges[i..=i], tol) {
-            Ok(mut j) => rings[i] = j.rings.remove(0),
-            // still degenerate alone: no footprint (not «butt ends used»)
-            Err(e) if bad_strip(&e).is_some() => {
-                pairs.retain(|&p| p != (i, i));
-                undrawn.push(i);
-            }
-            Err(e) => {
-                return Err(match e {
-                    JoinError::Arc { cause, .. } => JoinError::Arc { strip: i, cause },
-                    e => e,
-                })
-            }
+        if !walls.rings[i].is_empty() {
+            pairs.push((i, i));
         }
     }
-    let owners = joined
-        .filler_owners
-        .iter()
-        .map(|&(w, l)| (kept[w], l))
-        .collect();
-    Ok(Joined {
-        walls: ddc_geom::arc::Walls {
-            rings,
-            fillers: joined.fillers,
-            filler_owners: owners,
-        },
-        pairs,
-        undrawn,
-    })
+    Ok(Joined { walls, pairs, undrawn })
 }
 
 /// Footprints and quantities of one level's walls; a geometry error names the wall/opening.
@@ -1629,6 +1564,77 @@ pub(crate) fn leaning_section(
     Ok(Some(polys))
 }
 
+/// A leaning or tapering wall as every body of it is built: its strip, footprints per layer at
+/// the base and, where the join holds there, at the top.
+pub(crate) struct LeanWall {
+    strip: Strip,
+    bulge: f64,
+    lean: Lean,
+    base: Vec<Vec<ddc_geom::arc::BulgeRing>>,
+    top: Option<Vec<Vec<ddc_geom::arc::BulgeRing>>>,
+}
+
+impl LeanWall {
+    /// (layer, mesh) in world coordinates minus the holes `ops`: what the 3D view draws.
+    pub(crate) fn meshes(&self, ops: &[Opening]) -> Vec<(usize, ddc_geom::mesh::Mesh)> {
+        ddc_geom::wall_lean::ring_meshes(&self.strip, self.bulge, &self.lean, &self.base, self.top.as_deref(), ops, Tol::default())
+    }
+}
+
+/// The leaning walls of a level by id; the joins count every wall of it.
+pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Result<std::collections::HashMap<i64, LeanWall>, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let leans: Vec<Lean> = walls
+        .iter()
+        .map(|w| effective_lean(db, w.0, w.5.is_some()))
+        .collect::<Result<_, _>>()?;
+    if leans.iter().all(Lean::is_plain) {
+        return Ok(Default::default());
+    }
+    let mut strips = vec![];
+    for w in &walls {
+        strips.push(wall_strip(db, w, elevation)?.0);
+    }
+    let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
+    let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
+    let prefs = crate::wall_edit::join_prefs(db, &ids)?;
+    let mut base = join_walls(&strips, &bulges, &prefs, Tol::default())
+        .map_err(|e| Error::Geom(format!("walls at their base: {e}")))?
+        .walls
+        .rings;
+    let (tops, top_b) = ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans);
+    let mut top = join_walls(&tops, &top_b, &prefs, Tol::default()).ok().map(|j| j.walls.rings);
+    let mut out = std::collections::HashMap::new();
+    for (i, strip) in strips.into_iter().enumerate().filter(|(i, _)| !leans[*i].is_plain()) {
+        let wall = LeanWall {
+            strip,
+            bulge: bulges[i],
+            lean: leans[i],
+            base: std::mem::take(&mut base[i]),
+            top: top.as_mut().map(|t| std::mem::take(&mut t[i])),
+        };
+        out.insert(ids[i], wall);
+    }
+    Ok(out)
+}
+
+/// Ids of the walls whose body leans or tapers.
+pub(crate) fn leaning_ids(db: &Connection) -> Result<Vec<i64>, Error> {
+    let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_profile IS NULL AND (lean<>0 OR top_scale<>1) ORDER BY id")?;
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for id in ids {
+        if !effective_lean(db, id, false)?.is_plain() {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
 /// The joint of these walls and the quantities of those in `keep` (None means all).
 fn build_walls(
     db: &Connection,
@@ -1673,6 +1679,12 @@ fn build_walls(
     } = join_walls(&strips, &bulges, &prefs, tol).map_err(geom)?;
     let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
     reject_undrawn(db, &lost)?;
+    // only kept walls read their crossings: the warnings keep none
+    let crossed = if keep.is_some_and(|k| k.is_empty()) {
+        Default::default()
+    } else {
+        crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?
+    };
     let leans: Vec<Lean> = walls
         .iter()
         .map(|w| effective_lean(db, w.0, w.5.is_some()))
@@ -1710,6 +1722,7 @@ fn build_walls(
                 rings.iter().map(|r| r.tessellate(CHORD_SAG)).collect(),
                 s.base,
                 s.base + s.height,
+                crossed.cuts[i].iter().filter(|c| c.layer == k).cloned().collect(),
             ));
         }
         if bulges[i] != 0.0 {
@@ -1834,6 +1847,13 @@ fn build_walls(
                 }
             }
         }
+        // what a wall running through this one keeps; a wall that could not be measured stays at zero
+        if let Some(gone) = crossed.removed(i, &ops).filter(|_| q.iter().any(|lq| lq.plan_area > 0.0)) {
+            for (lq, (area, volume)) in q.iter_mut().zip(gone) {
+                lq.plan_area -= area;
+                lq.volume -= volume;
+            }
+        }
         qtys.push(q);
         tops.push(top);
     }
@@ -1859,7 +1879,21 @@ fn build_walls(
     for (poly, &(w, l)) in fillers.iter().map(|(p, o)| (p, o)) {
         let area = ddc_geom::profile::signed_area(poly).abs();
         qtys[w][l].plan_area += area;
-        qtys[w][l].volume += match &tops[w] {
+        // the piece is part of its layer: the same top and bottom
+        let core_top = match tops[w].is_some() && crate::layer_core::wall_core(db, walls[w].1)?.get(l) == Some(&true) {
+            true => db
+                .prepare_cached("SELECT top_core FROM wall WHERE id=?1")?
+                .query_row([walls[w].0], |r| r.get::<_, Option<String>>(0))?
+                .as_deref()
+                .and_then(parse_top_profile),
+            false => None,
+        };
+        if bulges[w] == 0.0 {
+            if let Some(bp) = crate::cuts::base_profile(db, &mut shapes, walls[w].0)? {
+                qtys[w][l].volume -= ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), &bp);
+            }
+        }
+        qtys[w][l].volume += match core_top.as_ref().or(tops[w].as_ref()) {
             Some(t) if bulges[w] != 0.0 => {
                 match ddc_geom::arc::ArcAxis::new(strips[w].a, strips[w].b, bulges[w], tol) {
                     Ok(ax) => ddc_geom::top::integral_arc(poly, area, &ax, t),
@@ -1870,10 +1904,12 @@ fn build_walls(
             None => area * strips[w].height,
         };
     }
-    for (poly, (w, _)) in fillers {
+    let mut owned = vec![];
+    for (poly, (w, l)) in fillers {
         if let Some(p) = pieces.get_mut(&walls[w].0) {
             p.fillers.push(poly.clone());
         }
+        owned.push((walls[w].0, l as i64, poly.clone()));
         polys.push(poly);
     }
     let axes = AxisIndex::new(&strips);
@@ -1942,6 +1978,7 @@ fn build_walls(
         undrawn,
         ids: walls.iter().map(|w| w.0).collect(),
         layers,
+        fillers: owned,
         pieces,
     })
 }
@@ -2049,8 +2086,9 @@ pub(crate) fn levels(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Wall layer rings: (wall, layer, plan rings, bottom, top), for column deduction.
-pub(crate) type WallLayer = (i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64);
+/// Wall layer: (wall, layer, plan rings, bottom, top, what walls running through it take out).
+/// The rings are whole, the cuts stand beside them.
+pub(crate) type WallLayer = (i64, i64, Vec<Vec<ddc_geom::V2>>, f64, f64, Vec<ddc_geom::crossing::Cut>);
 
 /// A recomputed wall level.
 pub(crate) struct RegenLevel {
@@ -2163,7 +2201,8 @@ const NEAR_LIMIT: usize = 256;
 /// Recomputes only the neighbourhood of changed walls `dirty` (their rows and `pieces` are replaced).
 /// A joint reads only walls whose frame intersects the wall's frame: a node lies within the frames of all its
 /// participants. So only contributions of walls touching the old and new `dirty` frames change,
-/// and their neighbours suffice to compute them. Returns the layers of replaced walls (without column deduction);
+/// and their neighbours suffice to compute them; walls that cross one of those join in, see
+/// [`ddc_geom::crossing::reach`]. Returns the layers of replaced walls (without column deduction);
 /// None means compute the whole level (arcs, overlaps, a joint error, a large neighbourhood).
 pub(crate) fn regenerate_near(
     db: &Connection,
@@ -2193,27 +2232,42 @@ pub(crate) fn regenerate_near(
     for (id, p) in pieces.iter().filter(|(id, _)| !dirty.contains(id)) {
         if probes.iter().any(|b| boxes_touch(b, &p.bb)) {
             keep.insert(*id);
-            boxes.insert(*id, p.bb);
         }
     }
-    let reach: Vec<[f64; 4]> = keep.iter().map(|id| boxes[id]).collect();
-    let mut all: BTreeSet<i64> = keep.clone();
-    for (id, p) in pieces.iter().filter(|(id, _)| !dirty.contains(id)) {
-        if reach.iter().any(|b| boxes_touch(b, &p.bb)) {
-            all.insert(*id);
-        }
+    // most of the level anyway: not worth a look at what crosses what
+    let most = |n: usize| n > NEAR_LIMIT && n * 2 > pieces.len();
+    if most(keep.len()) {
+        return Ok(None);
     }
-    if all.len() > NEAR_LIMIT && all.len() * 2 > pieces.len() {
+    let found: Vec<(i64, [f64; 4])> = pieces
+        .iter()
+        .filter(|(id, _)| !dirty.contains(id))
+        .map(|(id, p)| (*id, p.bb))
+        .chain(rows.keys().map(|id| (*id, boxes[id])))
+        .collect();
+    let read = |rows: &mut BTreeMap<i64, WallRow>, id: i64| -> Result<WallRow, Error> {
+        if let Some(r) = rows.get(&id) {
+            return Ok(r.clone());
+        }
+        let r = db.prepare_cached(&format!("{WALL_SEL} WHERE id=?1"))?.query_row([id], wall_row)?;
+        rows.insert(id, r.clone());
+        Ok(r)
+    };
+    let (keep, all) = ddc_geom::crossing::reach(&found, keep, tol, |ids| -> Result<_, Error> {
+        let mut out = (vec![], vec![]);
+        for &id in ids {
+            let r = read(&mut rows, id)?;
+            out.0.push(wall_strip(db, &r, elevation)?.0);
+            out.1.push(r.4);
+        }
+        Ok(out)
+    })?;
+    if most(all.len()) {
         return Ok(None);
     }
     let mut walls: Vec<WallRow> = Vec::with_capacity(all.len());
     for id in &all {
-        walls.push(match rows.remove(id) {
-            Some(r) => r,
-            None => db
-                .prepare_cached(&format!("{WALL_SEL} WHERE id=?1"))?
-                .query_row([id], wall_row)?,
-        });
+        walls.push(read(&mut rows, *id)?);
     }
     let Ok(lw) = build_walls(db, elevation, &walls, Some(&keep)) else {
         return Ok(None);
