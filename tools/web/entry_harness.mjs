@@ -1,5 +1,5 @@
 // Drives tools/web/entry.js with a stand-in wasm module and page, prints what it posted and called
-// as JSON (binary fields as "<n bytes>"). Run by tools/test_web_entry.py: node entry_harness.mjs <entry.js>
+// as JSON (binary fields as "<n bytes>"). Run by tools/test_web_entry.py: node entry_harness.mjs <ddc-editor.js>
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,13 +50,20 @@ export class WebEditor {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const listeners = new Set();
 
+// a computer with a mouse, or a touch screen without one
+function pointer(mouse) {
+  globalThis.matchMedia = (q) => ({ matches: mouse && q === "(any-pointer: fine)" });
+  Object.defineProperty(globalThis.navigator, "maxTouchPoints", { value: mouse ? 0 : 5, configurable: true });
+}
+
+// the narrow pages of these runs are touch screens
 function page(width) {
   globalThis.window = {
     innerWidth: width,
     addEventListener: (_, f) => listeners.add(f),
     removeEventListener: (_, f) => listeners.delete(f),
   };
-  globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
+  pointer(width >= 900);
   globalThis.document = { createElement: node };
 }
 
@@ -307,13 +314,16 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
     { role: "assistant", parts: [{ type: "tool_call", id: call?.id, name: call?.name, args: call?.args }] },
     { role: "tool", parts: [{ type: "tool_result", id: call?.id, content: "{\"item\": 1}", is_error: false }] }] })));
   const asks = posted.filter((m) => m.type === "ai_request").length;
-  window.innerWidth = 800;
+  window.innerWidth = 683;
+  for (const f of listeners) f();
+  const narrowView = ed.view;
+  pointer(false); // the mouse is gone
   for (const f of listeners) f();
   ed.rev = 3; ed.change(3);
   await sleep(5);
   const afterNarrow = posted.length;
   h.unmount();
-  return { loaded, dirtyAt, digest, reply, after, asks, afterNarrow };
+  return { loaded, dirtyAt, digest, reply, after, asks, afterNarrow, narrowView };
 }));
 
 out.push(await run(mount, "edit_no_rows", 1400, async ({ h, ed, posted }) => {
@@ -675,6 +685,7 @@ out.push(await run(mount, "touch_view", 700, async ({ h, ed, posted, el }) => {
   return { shown, wrote: calls.filter((c) => c === "touch_set" || c === "touch_remark").length, allowed, saves: posted.filter((m) => m.type === "save" || m.type === "dirty").length, back };
 }));
 
+const lookNote = (el) => el.children.find((c) => c.attrs.role === "status" && !c.removed && c.children.length === 3 && c.children[1].tag === "button");
 out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
   h.post(open("edit", true, true));
   await answerFiles(h, posted, 0);
@@ -682,9 +693,45 @@ out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
   ed.select('[{"element_key":"b1/s01/wall"}]');
   const shown = !!region(el);
   const allowed = globalThis.__ddc.calls.filter((c) => c[0] === "allow_touch_edit").at(-1)?.[1];
+  const note = !!lookNote(el);
   h.unmount();
-  return { shown, allowed };
+  return { shown, allowed, note };
 }));
+
+out.push(await run(mount, "look_sheet", 700, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  const seen = () => lookNote(el)?.style.display;
+  const pick = (keys) => ed.select(JSON.stringify(keys.map((element_key) => ({ element_key }))));
+  ed.sheet = { n: 1, remark: "seen", rows: ROWS };
+  const r = { first: seen() };
+  pick(["b1/s01/wall"]);
+  r.withSheet = [!!region(el), seen()];
+  h.post({ bridge: 1, type: "settings", locale: "es", theme: "dark" });
+  r.settings = [lookNote(el)?.children[1].textContent, seen()];
+  pick([]);
+  r.after = [!!region(el), seen()];
+  lookNote(el)?.children[2].fire("click");
+  h.post({ bridge: 1, type: "settings", locale: "de", theme: "light" });
+  r.closed = !lookNote(el);
+  h.unmount();
+  return r;
+}));
+
+for (const [name, mode] of [["anyway", "edit"], ["anyway_view", "view"]]) {
+  out.push(await run(mount, name, 700, async ({ h, ed, posted, el }) => {
+    h.post(open(mode, true, true));
+    await answerFiles(h, posted, 0);
+    const note = lookNote(el);
+    const before = ed.view;
+    note?.children[1].fire("click");
+    const r = { note: note?.children.map((c) => c.textContent), before, after: ed.view };
+    if (note) { ed.rev = 2; ed.change(2); await sleep(1700); }
+    r.saved = posted.some((m) => m.type === "save");
+    h.unmount();
+    return r;
+  }));
+}
 
 for (const loc of ["en", "de", "es", "ar", "ja", "ru", "xx"]) {
   out.push(await run(mount, `touch_lang_${loc}`, 700, async ({ h, ed, posted, el }) => {

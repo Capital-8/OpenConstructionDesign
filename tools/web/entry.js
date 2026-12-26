@@ -4,6 +4,7 @@
 // catalogs and fonts): models come through `read_file`, drafts go out through `save`, AI through
 // `ai_request`; the session token stays with the host.
 import init, { WebEditor } from "./ddc_web_editor.js";
+import { lookOnly, lookOnlyNote } from "./device.js";
 
 const BRIDGE = 1;
 const NAME = "design editor (browser)";
@@ -15,7 +16,6 @@ const retryMs = () => globalThis.__DDC_RETRY_MS ?? 10000;
 const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file that gets no answer
 const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
-const NARROW_PX = 900;
 // the editor's AI panel speaks this wire to its provider; a host with open.ai.chat answers it as is
 // (ai_request chat/models), an older host only through brief_from_text
 const AI_WIRE = "ddc-web-bridge/1";
@@ -507,12 +507,6 @@ function newId() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Phones, tablets and narrow windows only look and select (the host decides too; both must agree). */
-function smallDevice() {
-  const coarse = typeof matchMedia === "function" && !matchMedia("(pointer: fine)").matches;
-  return window.innerWidth < NARROW_PX || coarse;
-}
-
 const isRtlLocale = (locale) => ["ar", "he", "fa", "ur"].includes(String(locale || "").toLowerCase().split(/[-_]/)[0]);
 
 function lastUserText(req) {
@@ -721,6 +715,8 @@ export async function mount(element, host) {
   const st = {
     open: null,
     refused: false,
+    anyway: false, // the person edits on a device that opens view only
+    look: null, // the line that says so
     gone: false,
     loc: "en", // page language and theme, for the touch sheet
     dark: false,
@@ -949,6 +945,7 @@ export async function mount(element, host) {
     if (!want) {
       st.sheet?.box.remove();
       st.sheet = null;
+      showLook();
       return;
     }
     const t = touchText(st.loc);
@@ -1074,6 +1071,12 @@ export async function mount(element, host) {
     box.appendChild(say);
     element.appendChild(box);
     st.sheet = sheet;
+    showLook();
+  }
+
+  /** The view-only line gives way to the touch sheet: it would lie over the rows. */
+  function showLook() {
+    if (st.look) st.look.style.display = st.sheet ? "none" : "flex";
   }
 
   /** The touch sheet wrote a value or a remark: it is a draft edit like any other. */
@@ -1091,6 +1094,7 @@ export async function mount(element, host) {
     return why;
   }
 
+  const smallDevice = () => !st.anyway && lookOnly();
   const canWrite = () => !st.asking && !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit;
   const editable = () => canWrite() && !smallDevice(); // the whole editor
   const touchMode = () => canWrite() && smallDevice(); // the touch sheet writes properties and remarks, nothing else does
@@ -1500,6 +1504,24 @@ export async function mount(element, host) {
     const view = !editable();
     ed.allow_touch_edit?.(touchMode());
     if (view !== ed.view_only()) ed.set_view_only(view); // switching clears the selection
+    sayLookOnly();
+  }
+
+  /** Who may edit the project but only looks because of the device reads so, once per page, and may edit all the same. */
+  function sayLookOnly() {
+    if (!touchMode()) {
+      st.look?.remove();
+      st.look = null;
+      return;
+    }
+    if (st.look) return;
+    const onEdit = () => {
+      st.anyway = true;
+      if (st.open && !st.loading) applyMode();
+      drawSheet();
+    };
+    st.look = lookOnlyNote(element, { lang: st.loc, dark: st.dark, onEdit, onClose: () => (st.lookClosed = true) });
+    showLook();
   }
 
   /** Open again while edits wait to be saved: the model stays. After a revision made from this very
@@ -1738,6 +1760,7 @@ export async function mount(element, host) {
   function refuse(supported) {
     st.refused = true;
     ed.set_view_only(true);
+    sayLookOnly();
     const note = document.createElement("div");
     note.setAttribute("role", "alert");
     note.style.cssText = NOTE_CSS;
@@ -1760,6 +1783,11 @@ export async function mount(element, host) {
         case "settings":
           st.loc = msg.locale || "en";
           st.dark = msg.theme === "dark";
+          if (st.look && !st.lookClosed) {
+            st.look.remove();
+            st.look = null;
+            sayLookOnly();
+          }
           drawSheet();
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");
@@ -1796,6 +1824,7 @@ export async function mount(element, host) {
       hashing.close();
       stopTouch();
       st.sheet?.box.remove();
+      st.look?.remove();
       window.removeEventListener("pagehide", onAway);
       window.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onBeforeLeave);
