@@ -109,12 +109,14 @@ fn check(list: &[Window]) {
         let open = *open;
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Turned::default()));
         let into = seen.clone();
-        let run = std::thread::Builder::new().stack_size(16 << 20).spawn(move || {
+        let work = move || {
             TURNED.with(|t| *t.borrow_mut() = Some(into));
             ddc_ui::rtl::keep_written();
             crate::with_test_locale(AR, open);
+        };
+        let ended = std::thread::scope(|s| {
+            crate::jobs::spawn_scoped_sized(s, "turned-window", 16 << 20, work).expect("a thread").join()
         });
-        let ended = run.expect("a thread").join();
         let seen = seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Err(e) = ended {
             let why = e.downcast_ref::<String>().cloned().unwrap_or_default();
