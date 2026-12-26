@@ -157,7 +157,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let new_frame = st.last != nr;
     st.last = nr;
     if new_frame {
-        pinch::settle();
+        pinch::settle(app.input_frames.held_wheels());
     }
     let asked = std::mem::take(&mut st.ask);
     let to = target(ctx);
@@ -303,9 +303,11 @@ pub mod pinch {
             self.new.push_back(ctrl);
         }
 
-        /// The messages since the last frame are those of this one.
-        pub fn settle(&mut self) {
-            self.frame = self.new.drain(..).collect();
+        /// The messages since the last frame are those of this one, but for the last `held`: their
+        /// events wait for the next frame.
+        pub fn settle(&mut self, held: usize) {
+            let n = self.new.len().saturating_sub(held);
+            self.frame = self.new.drain(..n).collect();
         }
 
         /// Mark of wheel event `k` of the `n` of this frame; older messages reached no view.
@@ -327,8 +329,8 @@ pub mod pinch {
     }
 
     /// Call it once per frame, before the views read the wheel.
-    pub fn settle() {
-        with(Marks::settle)
+    pub fn settle(held: usize) {
+        with(|m| m.settle(held))
     }
 
     /// Wheel event `k` of the `n` of this frame came with the Ctrl mark, from the key or a pinch.
@@ -386,11 +388,18 @@ pub mod pinch {
             m.push(c);
         }
         assert!(!m.of(0, 1), "not of this frame yet");
-        m.settle();
+        m.settle(0);
         assert_eq!([m.of(0, 3), m.of(1, 3), m.of(2, 3)], [true, false, true]);
         assert_eq!([m.of(0, 2), m.of(1, 2)], [false, true], "the first message went elsewhere");
         assert!(!m.of(0, 4), "an event without a message has no mark");
-        m.settle();
+        m.settle(0);
         assert!(!m.of(0, 1), "the next frame starts empty");
+        for c in [false, true] {
+            m.push(c);
+        }
+        m.settle(1);
+        assert_eq!([m.of(0, 1), m.of(0, 2)], [false, false], "the second event waits");
+        m.settle(0);
+        assert!(m.of(0, 1), "a held event keeps its mark");
     }
 }

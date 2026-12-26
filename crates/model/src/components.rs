@@ -26,8 +26,7 @@ use crate::ops::Inv;
 use crate::views::{LineClass, ViewPrim};
 use crate::{Error, Model};
 
-/// Built-in library: families separated by a `---` line.
-pub const LIBRARY: &str = include_str!("../data/library.ddcf");
+pub use ddc_geom::component::LIBRARY;
 
 /// Texts of the built-in library families.
 pub fn library_sources() -> Vec<&'static str> {
@@ -939,6 +938,7 @@ fn each_job<J: Sync, R: Send>(jobs: &[J], one: impl Fn(&J) -> R + Sync) -> Vec<R
 fn each_job_on<J: Sync, R: Send>(jobs: &[J], extra: usize, one: impl Fn(&J) -> R + Sync) -> Vec<R> {
     let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
     let total = jobs.len();
+    crate::perf::count("comp.built", total);
     if let Some(t) = &tick {
         t("comp", 0, total as u64);
     }

@@ -1332,6 +1332,7 @@ version = "2.1.2"
 name = "ddc-ui"
 version = "2.1.2"
 dependencies = [
+ "ddc-geom",
  "eframe",
  "egui",
  "regex",
