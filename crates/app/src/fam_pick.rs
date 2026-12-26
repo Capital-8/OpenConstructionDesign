@@ -389,7 +389,7 @@ pub(crate) fn paint_built(
             });
             let mut rgb = p.color.or(look.map(|l| l.rgb)).unwrap_or(0xB0A08C);
             // a leaf of the frame's material would merge with it: a shade lighter
-            if f.category == Category::Door && p.name.starts_with("Leaf") {
+            if p.name.starts_with("Leaf") {
                 let light = |v: u32| v + (255 - v) / 4;
                 rgb = light(rgb >> 16 & 255) << 16 | light(rgb >> 8 & 255) << 8 | light(rgb & 255);
             }
@@ -403,9 +403,9 @@ pub(crate) fn paint_built(
             .copied()
             .unwrap_or(([176, 160, 140], false))
     };
-    // doors and windows nearly face on: frame and leaf read apart
-    let look = match f.category {
-        Category::Door | Category::Window => ddc_geom::v3(-0.45, 1.0, -0.3),
+    // what a wall carries is seen from the room, nearly face on: frame and leaf read apart
+    let look = match f.hosting {
+        Hosting::Wall => ddc_geom::v3(-0.45, 1.0, -0.3),
         _ => ddc_geom::v3(-1.0, 1.0, -0.8),
     };
     let big = thumb::render_along(&b.mesh, size * 2, look, &paint);
