@@ -599,13 +599,16 @@ fn heading(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
     )
 }
 
-fn multiline(ui: &mut egui::Ui, text: &mut String, rows: usize, salt: &str) {
-    ui.add(
+/// Text field of several lines, named for a screen reader by the `label` above it.
+fn multiline(ui: &mut egui::Ui, text: &mut String, rows: usize, salt: &str, label: &egui::Response, name: &str) {
+    let r = ui.add(
         egui::TextEdit::multiline(text)
             .id_salt(salt)
             .desired_rows(rows)
             .desired_width(f32::INFINITY),
     );
+    let r = r.labelled_by(label.id);
+    ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
 }
 
 // ---- new issue dialog ----
@@ -657,8 +660,9 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                             kit::error_note(ui, th, &c.t("issues.new.title_err"));
                         }
                         ui.add_space(space::SM);
-                        heading(ui, th, &c.t("issues.field.description"));
-                        multiline(ui, &mut draft.description, 4, "ag4-new-desc");
+                        let lx = c.t("issues.field.description");
+                        let lr = heading(ui, th, &lx);
+                        multiline(ui, &mut draft.description, 4, "ag4-new-desc", &lr, &lx);
                         ui.add_space(space::SM);
                         heading(ui, th, &c.t("issues.field.priority"));
                         let refs: Vec<&str> = prios.iter().map(String::as_str).collect();
@@ -1109,8 +1113,9 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             kit::error_note(ui, th, &c.t("issues.overdue"));
         }
         ui.add_space(space::SM);
-        heading(ui, th, &c.t("issues.field.description"));
-        multiline(ui, &mut e.description, 4, "ag4-d-desc");
+        let lx = c.t("issues.field.description");
+        let lr = heading(ui, th, &lx);
+        multiline(ui, &mut e.description, 4, "ag4-d-desc", &lr, &lx);
         ui.add_space(space::XS);
         if Button::secondary(&c.t("issues.detail.save"))
             .small()
