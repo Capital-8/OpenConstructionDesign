@@ -74,6 +74,7 @@
   "io.w.ifcImpNoStatusTaken": "no status in the file, taken as {phase}",
   "io.w.ifcImpPhaseUnknown": "phase {phase} of the file is not in this project: its elements follow their status",
   "io.w.ifcImpPhasesKept": "phases: {n} elements changed both in the file and here since the last import; yours are kept",
+  "io.w.ifcImpKeptHere": "{n} values stay as they are here; the file gives others: {list}",
   "io.w.siteImpNoCrs": "no coordinate system: the coordinates are used as they are",
   "io.w.siteImpConverted": "converted from {from} to {to}",
   "io.w.siteImpFollowTerrain": "heights of flat features follow the terrain",
