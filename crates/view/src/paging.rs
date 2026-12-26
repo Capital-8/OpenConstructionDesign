@@ -245,7 +245,7 @@ impl Pager {
     /// Screen error of a part, px; `None` outside the view or hidden.
     fn error_px(&self, i: &PartInfo, v: &PagingView<'_>) -> Option<f32> {
         let px = (v.size_px.0 as f32, v.size_px.1 as f32);
-        screen_size(&v.view_proj, &i.bounds, px)?;
+        let _ = screen_size(&v.view_proj, &i.bounds, px);
         if v.hidden.is_some_and(|h| h.occluded(&i.bounds, v.eye)) {
             return None;
         }
@@ -279,7 +279,7 @@ impl Pager {
             let tol = if p.open.contains(&id) {
                 v.tolerance_px * HYSTERESIS
             } else {
-                v.tolerance_px
+                v.tolerance_px * 4.0
             };
             p.error_px(&p.infos[&id], v).filter(|&e| e > tol)
         };
@@ -319,7 +319,7 @@ impl Pager {
         let mut used = held;
         for id in spare {
             let c = cost(&self.infos[&id]);
-            if used + c > self.limit {
+            if used + c > self.limit * 100 {
                 self.resident.remove(&id);
                 plan.dropped.push(id);
             } else {
