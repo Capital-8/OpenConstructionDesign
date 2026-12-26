@@ -6,6 +6,8 @@
 //! (UAX #9, `unicode-bidi`) reorders runs so digits and Latin words stay left to right.
 //! Apply once, at draw time (`Theme::rich` does); never to text that is stored, compared or searched.
 use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 use crate::rtl_table::{FORMS, LAM_ALEF};
 
@@ -133,6 +135,7 @@ pub fn isolate(s: &str) -> String {
 /// Puts a number that follows Arabic text (digits with `- . / : ,` between them: a date, a time, a decimal,
 /// a range) into a left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and
 /// the separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
+/// Letters written onto the digits belong to it (3D, 2D/3D, M12).
 /// After Hebrew or Latin the standard rules keep a number whole, and its place in the line stays theirs.
 fn isolate_numbers(line: &str) -> String {
     let cs: Vec<char> = line.chars().collect();
@@ -150,10 +153,12 @@ fn isolate_numbers(line: &str) -> String {
             i += 1;
             continue;
         }
-        let mut j = i;
+        let (mut j, mut latin) = (i, false);
         while j < cs.len() {
+            latin |= cs[j].is_ascii_alphabetic();
+            let word = latin && cs[j] == ' ' && cs.get(j + 1).is_some_and(|c| c.is_ascii_alphabetic());
             let joins = matches!(cs[j], '-' | '.' | '/' | ':' | ',') && cs.get(j + 1).is_some_and(|c| c.is_ascii_digit());
-            if cs[j].is_ascii_digit() || joins {
+            if cs[j].is_ascii_alphanumeric() || joins || word {
                 j += 1;
             } else {
                 break;
@@ -252,6 +257,30 @@ pub fn isolate_ltr_if(s: &str, rtl: bool) -> String {
     }
 }
 
+thread_local! {
+    static WRITTEN: RefCell<Option<HashMap<String, String>>> = const { RefCell::new(None) };
+}
+
+/// From now on this thread keeps the logical text behind every drawn one, for checks that ask a
+/// window for its words ([`written`]).
+pub fn keep_written() {
+    WRITTEN.with(|w| *w.borrow_mut() = Some(HashMap::new()));
+}
+
+/// The logical text `shown` was made from, without directional marks.
+pub fn written(shown: &str) -> Option<String> {
+    WRITTEN.with(|w| w.borrow().as_ref()?.get(shown).cloned())
+}
+
+fn keep(logical: &str, shown: &str) {
+    WRITTEN.with(|w| {
+        if let Some(all) = w.borrow_mut().as_mut() {
+            let plain = logical.chars().filter(|c| !bidi_control(*c)).collect();
+            all.insert(shown.replace(ORDERED, ""), plain);
+        }
+    });
+}
+
 /// Shapes and reorders `s` for drawing. Text without right-to-left letters is returned as is.
 pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     if !has_rtl(s) {
@@ -269,7 +298,9 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
         return Cow::Borrowed(s);
     }
     let shaped = shape_arabic(s);
-    Cow::Owned(shaped.split('\n').map(|l| mark(reorder_line(l, base_rtl))).collect::<Vec<_>>().join("\n"))
+    let shown = shaped.split('\n').map(|l| mark(reorder_line(l, base_rtl))).collect::<Vec<_>>().join("\n");
+    keep(s, &shown);
+    Cow::Owned(shown)
 }
 
 /// `display_for` in the direction of the interface language.
@@ -294,7 +325,11 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
         }
         lines.push(cur);
     }
-    lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n")
+    let shown = lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n");
+    if has_rtl(s) {
+        keep(s, &shown);
+    }
+    shown
 }
 
 #[cfg(test)]
@@ -471,6 +506,15 @@ mod tests {
         assert_eq!(isolate_numbers("ب 5- x"), format!("ب {LRI}5{PDI}- x"));
         assert_eq!(isolate_numbers("ب x 5"), "ب x 5", "a Latin word between ends the Arabic context");
         assert_eq!(isolate_numbers("no digits"), "no digits");
+    }
+    #[test]
+    fn letters_on_a_digit_stay_with_it() {
+        for n in ["3D", "2D/3D", "3D view", "4K"] {
+            let out = display_for(&format!("عرض {n}"), true).into_owned();
+            assert!(out.contains(n), "{n}: {out}");
+        }
+        let out = display_for("العرض 3D والطابق 2", true).into_owned();
+        assert!(out.contains("3D") && out.find('2') < out.find("3D"), "{out}");
     }
     #[test]
     fn an_isolated_name_keeps_its_order_and_no_control_is_drawn() {
