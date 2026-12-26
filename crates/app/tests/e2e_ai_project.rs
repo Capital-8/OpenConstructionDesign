@@ -1117,7 +1117,8 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
     assert_ne!(rows(&ed, "roof"), rows_before[3]);
 }
 
-/// Of every component and opening with a key: its room or wall in that key, and what it is.
+/// Of every component and opening with a key: its room or wall in that key, and what it is
+/// whatever its size.
 fn homes(ed: &Editor) -> BTreeMap<(String, i64), (String, String)> {
     let sql = "SELECT p.kind, p.ref, CAST(p.value AS TEXT), COALESCE((SELECT f.name FROM comp c JOIN comp_type t ON t.id=c.ctype \
                JOIN comp_family f ON f.id=t.family WHERE p.kind='comp' AND c.id=p.ref), '') \
@@ -1126,7 +1127,8 @@ fn homes(ed: &Editor) -> BTreeMap<(String, i64), (String, String)> {
     st.query_map([ddc_model::KEY_PROP], |r| {
         let (key, family): (String, String) = (r.get(2)?, r.get(3)?);
         let (at, item) = key.rsplit_once('/').unwrap();
-        let what = if family.is_empty() { item.split(['-', '#']).next().unwrap().to_string() } else { family };
+        let kind: String = item.split('#').next().unwrap().chars().filter(|c| !c.is_ascii_digit()).collect();
+        let what = if family.is_empty() { kind.trim_end_matches('-').to_string() } else { format!("{family} {kind}") };
         Ok(((r.get(0)?, r.get(1)?), (at.to_string(), what)))
     })
     .unwrap()
@@ -1165,7 +1167,8 @@ fn a_taller_house_keeps_the_fixtures_of_its_rooms_and_every_note_on_them() {
     s.apply(&mut ed).unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     let now = homes(&ed);
-    let mut made: Vec<&(String, String)> = now.iter().filter(|(k, _)| !was.contains_key(k)).map(|x| x.1).collect();
+    let mut stayed = 0;
+    let made: Vec<&(String, String)> = now.iter().filter(|(k, _)| !was.contains_key(k)).map(|x| x.1).collect();
     for ((kind, id), home) in &was {
         let note: Option<String> = ed
             .model
@@ -1175,14 +1178,14 @@ fn a_taller_house_keeps_the_fixtures_of_its_rooms_and_every_note_on_them() {
             .find_map(|p| (p.0 == "Note").then(|| format!("{:?}", p.1)));
         if let Some(is) = now.get(&(kind.clone(), *id)) {
             assert_eq!(is.1, home.1, "{kind} {id} became another thing");
+            stayed += 1;
             assert!(note.is_some_and(|n| n.contains(&text(kind, *id))), "{kind} {id} lost its note");
             continue;
         }
         assert!(reply.contains(&text(kind, *id)), "{kind} {id} {home:?} went with its note unnamed");
-        let twin = made.iter().position(|m| *m == home);
-        assert!(twin.is_none(), "{kind} {id} {home:?} was deleted and drawn again");
-        made.retain(|m| *m != home);
+        assert!(!made.contains(&home), "{kind} {id} {home:?} was deleted and drawn again");
     }
+    assert!(stayed * 100 >= was.len() * 95, "only {stayed} of {} stayed", was.len());
     ed.undo();
     assert_eq!(live_hash(&ed.model), before, "one undo gives the model back");
 }
