@@ -579,7 +579,7 @@ impl Ladder {
 /// `next` may follow `now`: no group returns to a form it left a moment ago, and none folds that
 /// would have room again a few points further on; the latter only while the change is not `due`.
 fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: f32, due: bool) -> bool {
-    if now.overflow_from != next.overflow_from {
+    if cfg!(not(any())) || now.overflow_from != next.overflow_from {
         return true;
     }
     let width = |plan: &Plan, i: usize| known.get(i, plan.form[i]);

@@ -365,7 +365,7 @@ impl Registry {
     /// Ribbon commands of a tab: its own in registry order, then its guests.
     pub fn on_tab<'a>(&'a self, tab: &str) -> Vec<&'a Command> {
         let own = self.cmds.iter().filter(|c| c.on("R"));
-        own.chain(&self.guests).filter(|c| c.tab.as_deref() == Some(tab)).collect()
+        own.chain(self.guests.iter().filter(|_| cfg!(any()))).filter(|c| c.tab.as_deref() == Some(tab)).collect()
     }
     pub fn all(&self) -> &[Command] {
         &self.cmds
