@@ -1,0 +1,726 @@
+size 1600x1000
+lang en
+quiet
+level Level 1
+view 6,3,40
+shot f000.png
+point 841,360
+shot f001.png
+point 782,120
+tap 782,120
+frames 3
+quiet
+shot f002.png
+point 800,168
+tap 800,168
+frames 3
+quiet
+shot f003.png
+key enter
+frames 2
+level Level 1
+view 6,3,40
+quiet
+shot f004.png
+point 428,128
+shot f005.png
+point 56,88
+tap 56,88
+frames 3
+quiet
+shot f006.png
+point 268,130
+shot f007.png
+point 480,172
+tap 480,172
+frames 3
+quiet
+shot f008.png
+point 520,231
+tap 520,231
+frames 3
+quiet
+shot f009.png
+point 677,468
+shot f010.png
+point 834,704
+at 7,0
+shot f011.png
+point 754,704
+shot f012.png
+point 674,704
+hover 3,0
+type 7000
+shot f013.png
+key enter
+shot f014.png
+point 614,604
+shot f015.png
+point 554,504
+hover 0,5
+type 9000
+shot f016.png
+key enter
+shot f017.png
+point 674,424
+shot f018.png
+point 794,344
+hover 6,9
+type 12000
+shot f019.png
+key enter
+shot f020.png
+point 914,444
+shot f021.png
+point 1034,544
+hover 12,4
+type 9000
+shot f022.png
+key enter
+shot f023.png
+key escape
+key escape
+key escape
+key escape
+quiet
+point 56,88
+tap 56,88
+frames 3
+quiet
+shot f024.png
+point 268,130
+shot f025.png
+point 480,172
+tap 480,172
+frames 3
+quiet
+shot f026.png
+point 520,202
+tap 520,202
+frames 3
+quiet
+shot f027.png
+point 834,704
+at 7,0
+shot f028.png
+point 834,604
+shot f029.png
+point 834,504
+hover 7,5
+type 9000
+shot f030.png
+key enter
+shot f031.png
+key escape
+key escape
+key escape
+key escape
+point 472,296
+shot f032.png
+point 110,88
+tap 110,88
+frames 3
+quiet
+shot f033.png
+point 150,177
+tap 150,177
+frames 3
+quiet
+shot f034.png
+point 492,440
+shot f035.png
+point 834,704
+at 7,0
+shot f036.png
+point 934,704
+shot f037.png
+point 1034,704
+at 12,0
+shot f038.png
+key escape
+key escape
+key escape
+key escape
+quiet
+point 545,408
+shot f039.png
+point 56,112
+tap 56,112
+frames 3
+quiet
+shot f040.png
+point 375,408
+shot f041.png
+point 694,704
+at 3.5,0
+shot f042.png
+point 764,644
+shot f043.png
+point 834,584
+at 7,3
+shot f044.png
+key escape
+key escape
+key escape
+key escape
+point 447,360
+shot f045.png
+point 60,136
+tap 60,136
+frames 3
+quiet
+shot f046.png
+point 618,704
+at 1.6,0
+shot f047.png
+point 770,704
+at 5.4,0
+shot f048.png
+point 1034,604
+at 12,2.5
+shot f049.png
+point 1034,444
+at 12,6.5
+shot f050.png
+point 934,344
+at 9.5,9
+shot f051.png
+point 694,344
+at 3.5,9
+shot f052.png
+point 554,392
+at 0,7.8
+shot f053.png
+point 554,664
+at 0,1
+shot f054.png
+key escape
+key escape
+key escape
+key escape
+quiet
+point 522,392
+shot f055.png
+point 490,120
+tap 490,120
+frames 3
+quiet
+shot f056.png
+point 496,170
+tap 496,170
+frames 3
+quiet
+shot f057.png
+point 658,206
+shot f058.png
+point 820,243
+tap 820,243
+frames 3
+quiet
+shot f059.png
+point 820,331
+tap 820,331
+frames 3
+quiet
+shot f060.png
+point 606,624
+at 1.3,2
+shot f061.png
+point 606,544
+hover 1.3,4
+shot f062.png
+point 606,464
+hover 1.3,6
+type 4000<90
+shot f063.png
+key enter
+shot f064.png
+key escape
+key escape
+key escape
+key escape
+point 500,292
+shot f065.png
+point 394,120
+tap 394,120
+frames 3
+quiet
+shot f066.png
+point 420,413
+tap 420,413
+frames 3
+quiet
+shot f067.png
+point 554,704
+at 0,0
+shot f068.png
+point 1034,704
+at 12,0
+shot f069.png
+point 1034,344
+at 12,9
+shot f070.png
+point 554,344
+at 0,9
+shot f071.png
+key enter
+point 834,824
+at 7,-3
+shot f072.png
+point 1034,824
+at 12,-3
+shot f073.png
+point 1034,704
+at 12,0
+shot f074.png
+point 834,704
+at 7,0
+shot f075.png
+key enter
+key escape
+key escape
+key escape
+key escape
+quiet
+point 700,412
+shot f076.png
+point 566,120
+tap 566,120
+frames 3
+quiet
+shot f077.png
+point 653,254
+tap 653,254
+frames 3
+quiet
+shot f078.png
+key escape
+quiet
+point 504,156
+shot f079.png
+point 356,57
+tap 356,57
+frames 3
+quiet
+shot f080.png
+point 95,90
+tap 95,90
+frames 3
+quiet
+shot f081.png
+point 324,297
+shot f082.png
+point 554,504
+at 0,5
+shot f083.png
+point 694,504
+shot f084.png
+point 834,504
+at 7,5
+shot f085.png
+point 764,396
+shot f086.png
+point 694,288
+at 3.5,10.4
+shot f087.png
+point 834,504
+at 7,5
+shot f088.png
+point 1034,504
+at 12,5
+shot f089.png
+point 934,288
+at 9.5,10.4
+shot f090.png
+key escape
+key escape
+key escape
+key escape
+quiet
+point 957,524
+shot f091.png
+point 980,760
+shot f092.png
+point 519,408
+shot f093.png
+point 58,57
+tap 58,57
+frames 3
+quiet
+shot f094.png
+level Level 2
+view 6,3,40
+shot f095.png
+point 226,88
+shot f096.png
+point 394,120
+tap 394,120
+frames 3
+quiet
+shot f097.png
+point 420,413
+tap 420,413
+frames 3
+quiet
+shot f098.png
+point 554,704
+at 0,0
+shot f099.png
+point 1034,704
+at 12,0
+shot f100.png
+point 1034,344
+at 12,9
+shot f101.png
+point 554,344
+at 0,9
+shot f102.png
+point 554,444
+at 0,6.5
+shot f103.png
+point 580,444
+shot f104.png
+point 606,444
+hover 1.3,6.5
+type 1300<0
+shot f105.png
+key enter
+shot f106.png
+point 606,514
+shot f107.png
+point 606,584
+hover 1.3,3
+type 4500<270
+shot f108.png
+key enter
+shot f109.png
+point 586,604
+shot f110.png
+point 566,624
+hover 0.3,2
+type 1300<180
+shot f111.png
+key enter
+shot f112.png
+key enter
+key escape
+key escape
+key escape
+key escape
+quiet
+point 348,356
+shot f113.png
+point 130,88
+tap 130,88
+frames 3
+quiet
+shot f114.png
+point 170,121
+tap 170,121
+frames 3
+quiet
+shot f115.png
+point 325,146
+shot f116.png
+point 480,172
+tap 480,172
+frames 3
+quiet
+shot f117.png
+point 520,231
+tap 520,231
+frames 3
+quiet
+shot f118.png
+point 834,704
+at 7,0
+shot f119.png
+point 754,704
+shot f120.png
+point 674,704
+hover 3,0
+type 7000
+shot f121.png
+key enter
+shot f122.png
+point 614,604
+shot f123.png
+point 554,504
+hover 0,5
+type 9000
+shot f124.png
+key enter
+shot f125.png
+point 614,424
+shot f126.png
+point 674,344
+hover 3,9
+type 7000<0
+shot f127.png
+key enter
+shot f128.png
+key escape
+key escape
+key escape
+key escape
+point 392,216
+shot f129.png
+point 110,88
+tap 110,88
+frames 3
+quiet
+shot f130.png
+point 150,177
+tap 150,177
+frames 3
+quiet
+shot f131.png
+point 492,260
+shot f132.png
+point 834,344
+at 7,9
+shot f133.png
+point 834,524
+shot f134.png
+point 834,704
+at 7,0
+shot f135.png
+key escape
+key escape
+key escape
+key escape
+quiet
+point 447,420
+shot f136.png
+point 60,136
+tap 60,136
+frames 3
+quiet
+shot f137.png
+point 634,704
+at 2,0
+shot f138.png
+point 754,704
+at 5,0
+shot f139.png
+point 554,604
+at 0,2.5
+shot f140.png
+point 554,444
+at 0,6.5
+shot f141.png
+point 694,344
+at 3.5,9
+shot f142.png
+key escape
+key escape
+key escape
+key escape
+point 592,232
+shot f143.png
+point 490,120
+tap 490,120
+frames 3
+quiet
+shot f144.png
+point 496,198
+tap 496,198
+frames 3
+quiet
+shot f145.png
+point 834,704
+at 7,0
+shot f146.png
+point 1034,704
+at 12,0
+shot f147.png
+point 1034,344
+at 12,9
+shot f148.png
+point 834,344
+at 7,9
+shot f149.png
+key enter
+point 554,624
+at 0,2
+shot f150.png
+point 580,624
+shot f151.png
+point 606,624
+hover 1.3,2
+type 1300<0
+shot f152.png
+key enter
+shot f153.png
+point 606,564
+shot f154.png
+point 606,504
+hover 1.3,5
+type 4500<90
+shot f155.png
+key enter
+shot f156.png
+key enter
+shot f157.png
+key escape
+key escape
+key escape
+key escape
+quiet
+point 500,312
+shot f158.png
+point 394,120
+tap 394,120
+frames 3
+quiet
+shot f159.png
+point 420,189
+tap 420,189
+frames 3
+quiet
+shot f160.png
+point 554,704
+at 0,0
+shot f161.png
+point 834,704
+at 7,0
+shot f162.png
+point 834,344
+at 7,9
+shot f163.png
+point 554,344
+at 0,9
+shot f164.png
+key enter
+quiet
+shot f165.png
+key escape
+key escape
+key escape
+key escape
+save C:/tmp/d2e/covers/house/house.ddc
+level Level 1
+quiet
+point 968,182
+shot f166.png
+point 1382,20
+tap 1382,20
+frames 3
+quiet
+shot f167.png
+frames 8
+point 1191,220
+shot f168.png
+point 1000,420
+shot f169.png
+run view.gfx_quality
+point 422,256
+tap 422,256
+frames 3
+quiet
+shot f170.png
+sky noon
+point 1000,420
+cam 2.47,-17.97,7.50 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f171.png
+cam 3.51,-17.99,7.33 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f172.png
+cam 6.17,-17.80,6.91 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f173.png
+cam 9.65,-17.02,6.32 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f174.png
+cam 13.14,-15.54,5.68 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f175.png
+cam 15.97,-13.67,5.09 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f176.png
+cam 17.78,-12.04,4.67 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f177.png
+cam 18.41,-11.35,4.50 6.2,3.2,3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f178.png
+point 1030,530
+shot f179.png
+point 1060,640
+tap 1060,640
+frames 3
+quiet
+shot f180.png
+key escape
+point 1270,484
+shot f181.png
+point 1480,328
+tap 1480,328
+frames 3
+quiet
+shot f182.png
+point 1000,580
+shot f183.png
+point 520,832
+tap 520,832
+key ctrl+a
+tap 520,832
+key ctrl+a
+type -1500
+key enter
+frames 8
+shot f184.png
+tap 520,832
+key ctrl+a
+type 300
+key enter
+frames 8
+shot f185.png
+tap 520,832
+key ctrl+a
+type 1700
+key enter
+frames 8
+shot f186.png
+tap 520,832
+key ctrl+a
+type 3200
+key enter
+frames 8
+shot f187.png
+point 835,856
+shot f188.png
+point 1150,880
+cam 16.97,-11.10,4.85 6.0,4,3.3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f189.png
+cam 15.59,-10.73,5.20 6.0,4,3.3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f190.png
+cam 14.29,-10.26,5.55 6.0,4,3.3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f191.png
+cam 13.05,-9.69,5.90 6.0,4,3.3
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot f192.png
+cam 13.95,-11.37,5.6 6.4,4,2.0
+render reset preset=final focal=30 vertical=on softness=2 ssr=on sun=150/35
+frames 24
+shot still.png
+save C:/tmp/d2e/covers/house/house_end.ddc
+assert walls 8
+assert doors 2
+assert windows 13

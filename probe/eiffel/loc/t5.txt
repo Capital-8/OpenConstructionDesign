@@ -1,0 +1,19 @@
+size 2800x3000
+open full.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky noon
+cam -112,-262,2 5,0,122
+render reset preset=final focal=21 vertical=off softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on sun=240/30 ev=0.5
+frames 60
+shot x.png
+sky noon
+cam -112,-262,2 5,0,122
+render reset preset=final focal=21 vertical=off softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on sun=240/30 ev=0.55
+frames 60
+shot b.png
