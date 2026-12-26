@@ -17,6 +17,7 @@ import json
 import pathlib
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -520,6 +521,102 @@ class T:
         assert not p.ev("window.ddc.ed.view_only()"), "without device.js a mouse still edits"
         ctx.close()
 
+    def web_8_a_form_opens_at_once_while_its_picture_waits_for_a_font(self):
+        from PIL import Image
+
+        path, _ = self.sample()
+        site = self.tmp / "site8"
+        site.mkdir(exist_ok=True)
+        version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
+        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        wait_line, lost_line = "loading\u2026", "The view could not be captured just now."
+
+        def page():
+            ctx, held = self.context(), []
+            ctx.route("**/NotoEmoji.ttf*", lambda r: held.append(r))  # neither answered nor refused
+            p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
+            p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+            p.ev("window.ddc.ed.watch_screen(true)")
+            p.settle()
+            p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+            return p, held
+
+        def until(p, what, ok, limit):
+            end = time.time() + limit
+            while not ok({t["t"] for t in p.screen()["texts"]}):
+                assert time.time() < end, f"{what}\n{p.dump(p.screen())}"
+                p.g.wait_for_timeout(100)
+
+        def search(p, name):
+            # a focused field paints its blinking caret twice a second: no rest to wait for
+            p.key("Control+k")
+            p.g.wait_for_timeout(500)
+            p.g.keyboard.type(name)
+            until(p, f"the search does not show {name!r}", lambda t: name in t, 10)
+            p.g.wait_for_timeout(500)
+
+        def emoji(p, held):
+            p.ev("window.ddc.ed.set_project_name('\\u{1F600} Haus')")
+            until(p, "the emoji asked for no font", lambda _: held, 20)
+
+        # the font comes late: the form is there at once, takes text, and gets its picture
+        p, held = page()
+        search(p, "New issue from selection")
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the new issue did not open while its picture waits", lambda t: {"Title", "Create issue", wait_line} <= t, 5)
+        t = p.find(p.screen(), "Title")
+        p.click_at(t["x"] + 60, t["y"] + t["h"] + 16)
+        p.g.keyboard.type("Crack")
+        until(p, "the form takes no text while it waits", lambda t: "Crack" in t, 5)
+        self.shot(p, "issue_picture_waits")
+        held.pop().continue_()
+        until(p, "the font came, the picture did not", lambda t: "Create issue" in t and wait_line not in t, 20)
+        s = p.screen()
+        assert p.find(s, "Crack") and not p.find(s, lost_line), p.dump(s)
+        self.shot(p, "issue_picture_taken")
+        p.act(lambda: p.click_text("Create issue"))
+        search(p, "Issues")
+        p.g.keyboard.press("Enter")
+        until(p, "the new issue is not open in the list", lambda t: {"1 of 1", "Due date"} <= t, 10)
+        t = p.find(p.screen(), "Due date")
+        p.g.mouse.move(t["x"] + 10, t["y"] + 5)
+        p.g.mouse.wheel(0, 600)  # the line about the picture is at the end of the details
+        until(p, "the issue has no picture", lambda t: any("has a saved view" in x and x.endswith("snapshot") for x in t), 10)
+        self.shot(p, "issue_with_picture")
+        # the picture is in the project file: one, of the whole canvas, at most 1280 px long, and not blank
+        db = self.tmp / "issue.ddc"
+        db.write_bytes(bytes(p.ev("Array.from(window.ddc.ed.save_model())")))
+        con = sqlite3.connect(db)
+        rows = con.execute("SELECT title, snapshot FROM issue").fetchall()
+        con.close()
+        assert [(t, bool(b)) for t, b in rows] == [("Crack", True)], [(t, len(b or b"")) for t, b in rows]
+        png = rows[0][1]
+        w, h = p.ev("(() => { const c = document.querySelector('canvas'); return [c.width, c.height]; })()")
+        long = max(w, h, 1280)
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        colours = len(im.getcolors(maxcolors=1 << 22))
+        print(f"stored pictures: {len(rows)}, {len(png)} bytes, {im.size[0]}x{im.size[1]} px, {colours} colours, canvas {w}x{h}", flush=True)
+        assert im.size == (w * 1280 // long, h * 1280 // long), (im.size, w, h)
+        assert colours > 50, colours
+        if self.shots:
+            (self.shots / "issue_stored_picture.png").write_bytes(png)
+        p.g.context.close()
+
+        # the font never comes: the report opens at once and says that it has no picture
+        p, held = page()
+        search(p, "Report a problem")
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the report did not open while its picture waits", lambda t: {"What happened", wait_line} <= t, 5)
+        until(p, "the report does not say that it has no picture", lambda t: lost_line in t and wait_line not in t, 25)
+        s = p.screen()
+        assert p.find(s, "What happened") and not p.find(s, "window.png"), p.dump(s)
+        self.shot(p, "report_without_picture")
+        p.g.context.close()
+        srv.shutdown()
+
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)
@@ -534,7 +631,10 @@ class T:
                 self.fails.append(n)
                 print(f"test {n} ... FAILED  # {time.time() - t0:.0f}s", flush=True)
                 msg = str(e) or traceback.format_exc()
-                print("\n".join("    " + l for l in msg.splitlines()[:140]), flush=True)
+                rows = msg.splitlines()
+                # what was opened last is painted last
+                rows = rows if len(rows) <= 160 else rows[:60] + ["    ..."] + rows[-100:]
+                print("\n".join("    " + l for l in rows), flush=True)
             for c in self.browser.contexts:
                 c.close()
         ran = len([n for n in names if not self.only or n in self.only])
