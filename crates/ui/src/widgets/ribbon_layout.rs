@@ -527,6 +527,9 @@ pub fn layout(groups: &[GroupIn], avail: f32, min: Stage, m: &Metrics) -> Layout
 /// points does not flicker.
 const CALM: f32 = 8.0;
 
+/// A little less than the band of the narrowest window.
+const NARROW: f32 = 700.0;
+
 /// The arrangements of a band over all widths, each with the width it starts at.
 #[derive(Clone, Debug, Default)]
 pub struct Ladder(Vec<(f32, Plan)>);
@@ -540,6 +543,8 @@ impl Ladder {
         let mut steps = vec![(at, arrange(&known, at, min))];
         // since when the earlier arrangement is kept although another one is due
         let mut held: Option<f32> = None;
+        // up to this width the trailing menu would change once more
+        let mut unsteady = 0.0;
         while known.next.get() < f32::INFINITY {
             at = known.next.replace(f32::INFINITY);
             let now = &steps[steps.len() - 1].1;
@@ -549,7 +554,16 @@ impl Ladder {
                 let later: Vec<Plan> = (1..=CALM as u8).map(|d| arrange(&known, at + f32::from(d), min)).collect();
                 (0..groups.len()).all(|i| plan.form[i] == now.form[i] || later.iter().all(|l| l.form[i] != now.form[i]))
             };
-            if calm(&known, now, &plan, &left, at, due) {
+            // groups enter and leave the trailing menu only for longer than a few points
+            let same = plan.overflow_from == now.overflow_from;
+            let mut take = (same || at > unsteady) && calm(&known, now, &plan, &left, at, due);
+            if take && !same {
+                let other = |w: &f32| arrange(&known, *w, min).overflow_from != plan.overflow_from;
+                if let Some(w) = (1..=CALM as u8).rev().map(|d| at + f32::from(d)).find(other) {
+                    (unsteady, take) = (w, false);
+                }
+            }
+            if take {
                 held = None;
             } else {
                 held.get_or_insert(at);
@@ -579,25 +593,32 @@ impl Ladder {
 /// `next` may follow `now`: no group returns to a form it left a moment ago, and none folds that
 /// would have room again a few points further on; the latter only while the change is not `due`.
 fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: f32, due: bool) -> bool {
-    if now.overflow_from != next.overflow_from {
-        return true;
-    }
+    let back = |i: usize| left[i].iter().any(|l| l.0 == next.form[i] && at - l.1 <= CALM);
     let width = |plan: &Plan, i: usize| known.get(i, plan.form[i]);
-    let used = total(&(0..left.len()).map(|i| width(next, i)).collect::<Vec<_>>(), known.m);
-    (0..left.len()).filter(|&i| now.form[i] != next.form[i]).all(|i| {
-        let back = left[i].iter().any(|l| l.0 == next.form[i] && at - l.1 <= CALM);
+    let end = next.overflow_from;
+    let menu = if end < left.len() { known.m.overflow_w + known.m.group_gap } else { 0.0 };
+    let used = menu + total(&(0..end).map(|i| width(next, i)).collect::<Vec<_>>(), known.m);
+    let both = end.min(now.overflow_from);
+    (0..both).filter(|&i| now.form[i] != next.form[i]).all(|i| {
         let gain = width(now, i) - width(next, i);
-        !back && (due || gain <= 0.0 || used + gain > at + CALM)
+        !back(i) && (due || gain <= 0.0 || used + gain > at + CALM)
     })
 }
 
 /// `now` with every group opened that fits in `avail` points, nothing folded.
 fn opened(known: &Widths, now: &Plan, avail: f32, min: Stage) -> Plan {
-    let form = now.form.clone();
-    let widths = (0..form.len()).map(|i| known.get(i, form[i])).collect();
-    let mut fill = Fill { known, avail, min, form, widths };
+    let (end, m) = (now.overflow_from, known.m);
+    let menu = if end < now.form.len() { m.overflow_w + m.group_gap } else { 0.0 };
+    let part = Widths { groups: &known.groups[..end], m, of: known.of.clone(), next: f32::INFINITY.into() };
+    let mut form = now.form.clone();
+    let hidden = form.split_off(end);
+    let widths = (0..end).map(|i| part.get(i, form[i])).collect();
+    let mut fill = Fill { known: &part, avail: avail - menu, min, form, widths };
     fill.open();
-    Plan { form: fill.form, ..now.clone() }
+    let mut form = fill.form;
+    form.extend(hidden);
+    known.next.set(known.next.get().min(part.next.get() + menu));
+    Plan { form, ..now.clone() }
 }
 
 /// How the groups stand from one width on.
@@ -612,7 +633,7 @@ struct Plan {
 struct Widths<'a> {
     groups: &'a [GroupIn],
     m: &'a Metrics,
-    of: std::cell::RefCell<std::collections::HashMap<(usize, u8, usize), f32>>,
+    of: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<(usize, u8, usize), f32>>>,
     /// The next width at which anything can change: the least one asked for and not given.
     next: std::cell::Cell<f32>,
 }
@@ -640,9 +661,39 @@ impl Widths<'_> {
     }
 }
 
-/// The arrangement for exactly `avail` points. Collapse steps (one group, one stage) run in
-/// [`step_key`] order until the band fits; then [`Fill`] gives the free width back.
+/// The arrangement for exactly `avail` points. Before a main command waits in a "More" list the
+/// rare groups at the end of the band go to the trailing menu, as few of them as help most.
 fn arrange(known: &Widths, avail: f32, min: Stage) -> Plan {
+    let mut plan = arrange_all(known, avail, min);
+    let (groups, m) = (known.groups, known.m);
+    let all: usize = groups.iter().map(|g| g.items.iter().filter(|it| it.daily.is_some()).count()).sum();
+    let mut best = known.mains(&plan);
+    let menu = m.overflow_w + m.group_gap;
+    let mut end = groups.len();
+    // below the least window width nobody sees the band
+    while avail >= NARROW && best < all && plan.overflow_from >= end && end > 1 && groups[end - 1].low_use {
+        end -= 1;
+        let part = Widths { groups: &groups[..end], m, of: known.of.clone(), next: f32::INFINITY.into() };
+        let mut short = arrange_all(&part, avail - menu, min);
+        known.next.set(known.next.get().min(part.next.get() + menu));
+        if short.overflow_from < end {
+            break;
+        }
+        let shown = part.mains(&short);
+        if shown > best {
+            best = shown;
+            let lead = |i: usize| groups[i].items.len();
+            short.form.extend((end..groups.len()).map(|i| Form { stage: Stage::Collapsed, lead: lead(i) }));
+            short.step.extend((end..groups.len()).map(|_| Stage::Collapsed));
+            plan = short;
+        }
+    }
+    plan
+}
+
+/// [`arrange`] with every group on the band as long as they fit. Collapse steps (one group, one stage) run in
+/// [`step_key`] order until the band fits; then [`Fill`] gives the free width back.
+fn arrange_all(known: &Widths, avail: f32, min: Stage) -> Plan {
     let (groups, m) = (known.groups, known.m);
     let min = min.min(Stage::IconOnly);
     let mut stage: Vec<Stage> = vec![min; groups.len()];

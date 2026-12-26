@@ -2943,11 +2943,12 @@ mod tests {
 
     /// The daily commands of [`rl::DAILY`] stay labelled buttons at 1366, whatever the language.
     #[test]
-    fn daily_commands_are_never_in_the_more_list_at_1366() {
+    fn main_commands_are_on_the_band_from_1280_in_every_language() {
         let mut gone: Vec<String> = vec![];
         for lang in Lang::ALL.iter().copied() {
             let mut tabs = 0;
-            each_layout_at(lang, &[1366.0], &mut |tab, _, draws, _, lay| {
+            let widths = [1280.0, 1366.0, 1440.0, 1920.0];
+            each_layout_at(lang, &widths, &mut |tab, w, draws, _, lay| {
                 let list = if tab == CTX_TAB { "modify" } else { tab };
                 let Some((_, daily)) = rl::DAILY.iter().find(|d| d.0 == list) else { return };
                 tabs += 1;
@@ -2960,11 +2961,11 @@ mod tests {
                         g.items.iter().any(|p| d.entries[p.item].cmd.id == *id && p.size != Size::Small)
                     });
                     if !labelled {
-                        gone.push(format!("{lang:?} {tab}: {id}"));
+                        gone.push(format!("{lang:?} {tab} @{w}: {id}"));
                     }
                 }
             });
-            assert_eq!(tabs, rl::DAILY.len() + 1, "{lang:?}");
+            assert_eq!(tabs, (rl::DAILY.len() + 1) * widths.len(), "{lang:?}");
         }
         assert!(gone.is_empty(), "not on the band: {gone:#?}");
     }
@@ -2976,7 +2977,7 @@ mod tests {
     fn main_commands_are_large_from_1600() {
         let mut small: Vec<String> = vec![];
         for lang in Lang::ALL.iter().copied() {
-            let m = metrics_in(lang);
+            let (m, cat) = (metrics_in(lang), Catalog::new(lang));
             each_layout_at(lang, &[1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
                 let large: Vec<bool> = lay.groups.iter().zip(ins).map(|(g, i)| i.main_large(g.stage)).collect();
                 for (at, ((g, i), d)) in lay.groups.iter().zip(ins).zip(draws).enumerate() {
@@ -2985,7 +2986,13 @@ mod tests {
                     for (n, e) in d.entries.iter().enumerate() {
                         let main = e.size == Size::Large && i.items[n].daily.is_some();
                         if main && !g.items.iter().any(|p| p.item == n && p.size == Size::Large) {
-                            let line = format!("{lang:?} {tab} @{w}: {} needs {need} of {}", e.cmd.id, band_w(w));
+                            let line = format!("{lang:?} {tab} @{w}: {} lacks {} points", e.cmd.id, need - band_w(w));
+                            // it stays a button with its picture, its words and its tooltip
+                            let shown = g.items.iter().any(|p| p.item == n && p.size == Size::Medium);
+                            assert!(shown && !e.cmd.icon.is_empty() && !e.label.is_empty(), "{line}: not shown");
+                            let (key, dk) = (e.cmd.label_key(), format!("{}.desc", e.cmd.label_key()));
+                            let tip = tip_text(&cat.t(&key), &cat.t(&dk), &dk, &[], None);
+                            assert!(tip.title != key && !tip.title.is_empty() && !tip.desc.is_empty(), "{line}: no tooltip");
                             if w >= 1920.0 || need <= band_w(w) {
                                 small.push(line);
                             } else {
