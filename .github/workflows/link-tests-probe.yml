@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+name: culling control probe
+# PROBE, not for merge: the culling tests are green as they are, and red with either path broken
+on:
+  push:
+    branches: [fix/render-culling-control-probe-213]
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: 0
+      DDC_REQUIRE_GPU: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - name: toolchain
+        run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-ubuntu-latest-libs
+          save-if: false
+      - name: green as it is
+        run: cargo test --locked -p ddc-render --lib placement_culling_hides_nothing 2>&1 | tee green.log; grep -q "test result. ok. 4 passed" green.log
+      - name: red with the GPU path broken
+        run: |
+          sed -i 's/^fn outside(bx: Box) -> bool {$/&\n    if (bx.c.x > 3.0) { return true; }/' crates/render/src/gpu_cull.wgsl
+          git diff --stat | grep gpu_cull.wgsl
+          cargo test --locked -p ddc-render --lib placement_culling_hides_nothing > red.log 2>&1 || true
+          grep -E "panicked|DownlevelFlags|test result|^test " red.log | cut -c 1-200 | head -40
+          grep -q "test result. FAILED. 0 passed; 4 failed" red.log
+          git checkout crates/render/src/gpu_cull.wgsl
+      - name: red with the CPU path broken
+        run: |
+          sed -i 's/!box_outside(planes, c, e)$/!box_outside(planes, c, e) \&\& c.x <= 3.0/' crates/render/src/gpu_cull.rs
+          git diff --stat | grep gpu_cull.rs
+          cargo test --locked -p ddc-render --lib placement_culling_hides_nothing > red.log 2>&1 || true
+          grep -E "panicked|DownlevelFlags|test result|^test " red.log | cut -c 1-200 | head -40
+          grep -q "test result. FAILED. 0 passed; 4 failed" red.log
