@@ -1,8 +1,8 @@
 name: three way probe
-# Throwaway: 3D of the joined branch and v2.0.8, pass by pass, in turn on one machine. Never to land.
+# Throwaway: 3D of the train head, v2.1.2 and v2.0.8, pass by pass, in turn on one machine. Never to land.
 on:
   push:
-    branches: [fix/three-way-probe2-213]
+    branches: [fix/three-way-probe3-213]
 permissions:
   contents: read
 env:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [v2.0.8, joined]
+        version: [v2.0.8, v2.1.2, joined]
     runs-on: windows-latest
     timeout-minutes: 160
     steps:
@@ -63,23 +63,11 @@ jobs:
       - name: the programs beside the checkout
         timeout-minutes: 5
         run: mv bin ../three_bin && ls -l ../three_bin
+      - name: medium, 20000 elements
+        if: ${{ !cancelled() }}
+        timeout-minutes: 80
+        run: python tools/three_way_probe.py run medium 2 75 20000 three
       - name: off, 20000 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 80
-        run: python tools/three_way_probe.py run off 2 75 20000 all
-      - name: off, 20000 elements, lines and pixels left out
-        if: ${{ !cancelled() }}
-        timeout-minutes: 60
-        run: python tools/three_way_probe.py run off 2 55 20000 split
-      - name: off, 10 elements
-        if: ${{ !cancelled() }}
-        timeout-minutes: 20
-        run: python tools/three_way_probe.py run off 2 15 10 all
-      - name: medium, 10 elements
-        if: ${{ !cancelled() }}
-        timeout-minutes: 20
-        run: python tools/three_way_probe.py run medium 2 15 10 releases
-      - name: medium, 20000 elements
-        if: ${{ !cancelled() }}
-        timeout-minutes: 65
-        run: python tools/three_way_probe.py run medium 2 60 20000 releases
+        run: python tools/three_way_probe.py run off 2 75 20000 three

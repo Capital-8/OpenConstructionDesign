@@ -6,14 +6,14 @@ import json, os, re, shutil, statistics, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perf_budget as b
 
-JOINED = "4fe9f89138fbc5f4539878e294bc9a20f14cc899"
-COMMITS = {"joined": JOINED, "v2.0.8": "8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}
+JOINED = "6e783e9b085f01939a2fb68d386c6a0ed6a63e08"  # the train head goes here before the push
+COMMITS = {"joined": JOINED, "v2.1.2": "0a23952669ad60e5a81d53b024a4e2a550a8ce96", "v2.0.8": "8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}
 EXE = ".exe" if os.name == "nt" else ""
 UP = os.path.dirname(b.ROOT)
 BIN = os.path.join(UP, "three_bin")
 # the app starts a software adapter on lean programs (`new_on`), the bench does not: "app" in a name = as the app.
-# v2.0.8 has one kind only. joined-bench differs from joined-app by that alone, joined-culloff-app by culling alone.
-COPIES = {"joined": ["joined-app", "joined-bench", "joined-culloff-app"], "v2.1.2": ["v2.1.2-app"], "v2.0.8": ["v2.0.8"]}
+# v2.0.8 has one kind only.
+COPIES = {"joined": ["joined-app"], "v2.1.2": ["v2.1.2-app"], "v2.0.8": ["v2.0.8"]}
 NEW = "    let mut renderer = Renderer::new(&rig.device, rig.targets(), scene);\n    renderer.set_occlusion("
 NEW_ON = """    let name = std::env::current_exe().ok().and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()));
     let lean = name.is_some_and(|n| n.ends_with("-app"));
@@ -29,6 +29,10 @@ CULL = """    let on = !std::env::current_exe().is_ok_and(|p| p.to_string_lossy(
     renderer.set_placement_cull(&rig.device, on.then_some(rig.down));
     eprintln!("CULLING asked={on} is={}", renderer.chunks.placement_culling());
 """
+
+# a head whose bench starts as the app by itself only says what it runs on
+OWN = "    renderer.set_placement_cull(&rig.device, (start == Start::App).then_some(rig.down));\n"
+SAY = 'eprintln!("LEAN {} CULLING is={}", renderer.lean_programs(), renderer.placement_culling());\n'
 
 
 DOWN = [("    pub(crate) info: wgpu::AdapterInfo,\n", "    pub(crate) info: wgpu::AdapterInfo,\n    down: wgpu::DownlevelFlags,\n"),
@@ -69,8 +73,14 @@ def m(name):
 def patch(name, tree):
     src = os.path.join(tree, "crates", "render", "src")
     call = "        r.prepare(&self.device, &self.queue, &mut enc, &u, self.size);\n"
+    with open(os.path.join(src, "synth.rs"), encoding="utf-8") as f:
+        own = OWN in f.read().replace("\r\n", "\n")
+    if own:
+        start = [(OWN, OWN + "    " + SAY)]
+    else:
+        start = ([(NEW, NEW_ON)] if name != "v2.0.8" else []) + ([(RIG, RIG + CULL), *DOWN] if name == "joined" else [])
     swap(os.path.join(src, "synth.rs"), (call, call + "        let rest = Instant::now();\n"),
-         ("        (t.elapsed().as_secs_f64() * 1000.0, cpu)\n", FRAME), *([(NEW, NEW_ON)] if name != "v2.0.8" else []), *([(RIG, RIG + CULL), *DOWN] if name == "joined" else []))
+         ("        (t.elapsed().as_secs_f64() * 1000.0, cpu)\n", FRAME), *start)
     path = os.path.join(src, "renderer.rs")
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -139,12 +149,7 @@ KEYS = ("generate", "setup", "first_frame_ms", "settle", "gpu_full_ms", "orbit_f
 
 PLAIN, PASSES = {}, {"DDC_PASSES": "1"}
 BOTH = (("plain", PLAIN), ("passes", PASSES))
-SETS = {
-    "all": [(n, m, e) for n in ("v2.0.8", "joined-app", "joined-culloff-app") for m, e in BOTH] + [("joined-bench", "plain", PLAIN)],
-    "releases": [(n, m, e) for n in ("joined-app", "v2.0.8") for m, e in BOTH] + [("joined-bench", "plain", PLAIN)],
-    # without pixels nothing hides anything: its partner is the run with occlusion off, same triangles
-    "split": [(n, m, {**PASSES, "DDC_SKIP": m}) for n in ("joined-app", "v2.0.8") for m in ("lines", "occlusion", "pixels,occlusion")],
-}
+SETS = {"three": [(n, m, e) for n in ("v2.0.8", "v2.1.2-app", "joined-app") for m, e in BOTH]}
 ORBIT = 20
 
 
