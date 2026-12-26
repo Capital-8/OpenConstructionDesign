@@ -229,7 +229,9 @@ pub struct Marker {
     pub id: i64,
     /// The wall the badge sits on.
     pub wall: i64,
-    /// That wall's ends.
+    /// Every wall the rule binds: its badge comes up for each of them.
+    pub walls: Vec<i64>,
+    /// The ends of the wall it sits on.
     pub axis: (V2, V2),
     pub at: V2,
     pub kind: ConstraintKind,
@@ -276,12 +278,15 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
     let mut used: Vec<(i64, usize)> = vec![];
     for (id, s) in m.constraints().unwrap_or_default() {
         // the badge sits on the rule's last wall (for axis/level rules, on the wall itself)
-        let Some(w) = s.refs().into_iter().rev().find_map(|r| match r {
-            ConstraintRef::Wall(w) => Some(w),
-            _ => None,
-        }) else {
-            continue;
-        };
+        let walls: Vec<i64> = s
+            .refs()
+            .into_iter()
+            .filter_map(|r| match r {
+                ConstraintRef::Wall(w) => Some(w),
+                _ => None,
+            })
+            .collect();
+        let Some(&w) = walls.last() else { continue };
         let Some((a, b)) = axis(m, w) else { continue };
         let k = used.iter().filter(|u| u.0 == w).count();
         used.push((w, k));
@@ -292,6 +297,7 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
         out.push(Marker {
             id,
             wall: w,
+            walls,
             axis: (a, b),
             at: p,
             kind: s.kind,
@@ -381,9 +387,9 @@ pub(crate) fn hover(ed: &mut Editor, hot: Option<i64>, at: Option<V2>) {
             let (a, b) = m.axis;
             let d = b - a;
             let s = ((p - a).x * d.x + (p - a).y * d.y) / d.len().max(1e-12).powi(2);
-            (place_of(ed, m) - p).len() <= r || (hot.is_none() && (a + d * s.clamp(0.0, 1.0) - p).len() <= MARK_OFF + r)
+            (place_of(ed, m) - p).len() <= r || (m.wall == w && hot.is_none() && (a + d * s.clamp(0.0, 1.0) - p).len() <= MARK_OFF + r)
         };
-        if kept_markers(ed).iter().any(|m| m.wall == w && near(m)) {
+        if kept_markers(ed).iter().any(|m| m.walls.contains(&w) && near(m)) {
             return;
         }
     }
@@ -408,7 +414,7 @@ fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
     let mut near = if every { vec![] } else { selected_walls(ed) };
     near.extend(ed.mark_hover);
     all.iter()
-        .filter(|m| walls.contains(&m.wall) && inside(m.at) && (every || near.contains(&m.wall)))
+        .filter(|m| walls.contains(&m.wall) && inside(m.at) && (every || m.walls.iter().any(|w| near.contains(w))))
         .collect()
 }
 
@@ -445,7 +451,7 @@ pub fn paint(
         let text_w = gal.as_ref().map_or(0.0, |g| g.size().x);
         let line_h = gal.as_ref().map_or(0.0, |g| g.size().y);
         let size = marker_size(text_w, line_h);
-        let own = selected.contains(&mk.wall);
+        let own = mk.walls.iter().any(|w| selected.contains(w));
         let at = if own { free_place(mk, size, half_wall(ed, mk.wall) + ed.tool.radius, &taken, to_s) } else { mk.at };
         let r = Rect::from_center_size(to_s(at), size);
         let ppm = f64::from(to_s(at).distance(to_s(at + v2(1.0, 0.0)))).max(1e-9);
@@ -477,7 +483,7 @@ pub fn paint(
     *ed.mark_places.lock().unwrap_or_else(|e| e.into_inner()) = places;
 }
 
-/// Clicking a badge of an already selected wall removes its constraint; true if consumed. A badge shown by
+/// Clicking a badge of a rule that binds a selected wall removes its constraint; true if consumed. A badge shown by
 /// the pointer or the view's switch takes no click, so the first click on a wall only selects it; nor does
 /// the second click of a double click, which edits the wall.
 pub fn click(ed: &mut Editor, p: V2) -> bool {
@@ -488,7 +494,7 @@ pub fn click(ed: &mut Editor, p: V2) -> bool {
     let selected = selected_walls(ed);
     let hit = shown(ed, &all)
         .into_iter()
-        .filter(|mk| selected.contains(&mk.wall) && on_badge(ed, mk, p))
+        .filter(|mk| mk.walls.iter().any(|w| selected.contains(w)) && on_badge(ed, mk, p))
         .map(|mk| (mk.id, (place_of(ed, mk) - p).len()))
         .min_by(|a, b| a.1.total_cmp(&b.1));
     match hit {
@@ -725,8 +731,9 @@ mod tests {
         ed.tool.radius = 0.1;
         assert!(!click(&mut ed, all[0].at));
         assert_eq!(ed.model.constraints().unwrap().len(), 2);
+        // the rule between both walls has its badge on the second one
         ed.selection = vec![Sel::Wall(a)];
-        assert_eq!(walls(&ed), vec![a]);
+        assert_eq!(walls(&ed), vec![a, b]);
         ed.selection = vec![Sel::Wall(b)];
         assert_eq!(walls(&ed), vec![b]);
         ed.selection.clear();
@@ -737,6 +744,34 @@ mod tests {
         ed.selection = vec![Sel::Wall(a)];
         assert!(click(&mut ed, all.iter().find(|m| m.wall == a).unwrap().at));
         assert_eq!(ed.model.constraints().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_mark_of_a_rule_between_two_walls_comes_up_for_either() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0)), ((0.0, 5.0), (5.0, 5.0))]);
+        let (a, b, c) = (ed.walls[0].id, ed.walls[1].id, ed.walls[2].id);
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockDist, walls: vec![a, b], value: None }).unwrap();
+        ed.reload().unwrap();
+        ed.tool.radius = 0.05;
+        let all = markers(&ed.model);
+        for (w, n) in [(a, 1), (b, 1), (c, 0)] {
+            ed.selection = vec![Sel::Wall(w)];
+            assert_eq!(shown(&ed, &all).len(), n, "selected");
+            ed.selection.clear();
+            hover(&mut ed, Some(w), Some(v2(1.0, 0.0)));
+            assert_eq!(shown(&ed, &all).len(), n, "under the pointer");
+            hover(&mut ed, None, None);
+        }
+        // leaving the first wall drops the mark
+        hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
+        hover(&mut ed, None, Some(v2(1.0, 1.0)));
+        assert!(shown(&ed, &all).is_empty());
+        ed.selection = vec![Sel::Wall(c)];
+        assert!(!click(&mut ed, all[0].at));
+        ed.selection = vec![Sel::Wall(a)];
+        assert!(click(&mut ed, all[0].at), "it opens from the first wall too");
+        assert!(ed.model.constraints().unwrap().is_empty());
     }
 
     #[test]
