@@ -579,15 +579,14 @@ pub fn cuts_nothing(b: &Aabb, model: Option<Aabb>) -> bool {
     model.is_some_and(|m| (0..3).all(|k| b.min[k] <= m.min[k] && b.max[k] >= m.max[k]))
 }
 
-/// How far the pulled face went. A turned box is shifted to keep its other faces in place, so
-/// its bounds alone do not say: the size does, halved when both faces went.
+/// How far the drag went: a pulled face changes the size, a box slid with Shift only its centre.
+/// A turned box shifts its centre on a pull too, so the size is asked first.
 fn pulled_by(start: &Aabb, now: &Aabb, axis: usize) -> f32 {
     let grown = ((now.max[axis] - now.min[axis]) - (start.max[axis] - start.min[axis])).abs();
-    let shifted = ((now.min + now.max) - (start.min + start.max)).length() * 0.5;
-    if shifted > grown * 0.25 {
+    if grown > 1e-4 {
         grown
     } else {
-        grown * 0.5
+        ((now.min + now.max) - (start.min + start.max)).length() * 0.5
     }
 }
 
