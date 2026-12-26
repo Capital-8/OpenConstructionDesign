@@ -287,6 +287,7 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
             })
             .collect();
         let Some(&w) = walls.last() else { continue };
+        let walls = vec![w];
         let Some((a, b)) = axis(m, w) else { continue };
         let k = used.iter().filter(|u| u.0 == w).count();
         used.push((w, k));
