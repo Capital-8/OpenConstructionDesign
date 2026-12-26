@@ -50,6 +50,8 @@ mod zone_shaft3d;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_draw3d;
+#[cfg(test)]
 mod tests_roof_host;
 #[cfg(test)]
 mod tests_ai_edit;
@@ -173,6 +175,27 @@ pub enum Key3 {
     Delete,
     Copy,
     Char(char),
+}
+
+/// What a click or a frame does with the selection there is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SelMods {
+    Replace,
+    Add,
+    Remove,
+    /// Ctrl in the other mouse schemes: adds, and takes out what is selected already.
+    Toggle,
+}
+
+impl SelMods {
+    fn of(m: &Modifiers) -> Self {
+        match (crate::nav_scheme::is_pro(), m.shift, m.ctrl) {
+            (true, true, _) => SelMods::Remove,
+            (true, false, true) => SelMods::Add,
+            (false, _, true) => SelMods::Toggle,
+            _ => SelMods::Replace,
+        }
+    }
 }
 
 /// Action after drag handling (once the borrow of `drag` has ended).
@@ -343,6 +366,11 @@ impl Edit3d {
             || self.plan_tool.is_some()
     }
 
+    /// Typed signs belong to a tool, a size or a handle of the 3D view.
+    pub(crate) fn reads_keys(&self, ed: &Editor) -> bool {
+        self.accepts_text() || self.typing.is_some() || self.comp_dims.dims.takes_keys() || plan_route::live(ed)
+    }
+
     /// The user's work plane in model coordinates; `None` while it is the active level.
     pub fn world_plane(&self) -> Option<plane::World> {
         self.plane_user.then(|| self.plane.to_world(self.plane_elev))
@@ -436,6 +464,16 @@ impl Edit3d {
     /// Hand the scope to the editor; a session ended from outside (second Esc, another
     /// session) drops the 3D tool here.
     pub fn sync_scope(&mut self, ed: &mut Editor) {
+        // a routed plan tool has its own session: beginning the view's one would replace it
+        if self.plan_tool.is_some() {
+            // put away elsewhere (Esc on the plan): the 3D tool goes with it
+            if !plan_route::live(ed) {
+                self.set_tool(Tool::Select);
+                (self.plan_tool, self.plan_last) = (None, None);
+            }
+            self.ix_last = crate::interact::Scope::Idle;
+            return;
+        }
         let want = self.scope();
         if !crate::interact::sessions::view3d::sync(ed, self.ix_last, want) {
             self.set_tool(Tool::Select);
@@ -672,6 +710,14 @@ fn parse_value(s: &str, angle: bool, ed: &Editor) -> Option<f32> {
     }
 }
 
+/// The value of a gizmo drag: an angle, or a distance whose minus turns it the other way.
+fn move_value(s: &str, rotate: bool, ed: &Editor) -> Option<f32> {
+    if rotate {
+        return parse_value(s, true, ed);
+    }
+    crate::units::parse_typed_signed(s, ed.tool.units, crate::units::ui_decimal_mark()).ok().map(|v| v as f32)
+}
+
 /// The click target while the scene index is still building: exact hits, the same filter
 /// and Tab position as hover.
 fn exact_target(
@@ -769,6 +815,7 @@ impl Edit3d {
             && !crate::mass_tools::capturing(ed)
             && (matches!(self.drag, Some(Drag3::Box { .. })) || self.body.is_some_and(|b| !b.live));
         view.modelling = self.busy() || plan_route::live(ed);
+        view.nav.picked = self.sel_aabb();
         // the picture may be of the model before the last change: what moved is not picked
         let clicked = view.show(ui, scene).filter(|c| {
             use crate::editor::storeys_bg::Old;
@@ -1379,7 +1426,7 @@ impl Edit3d {
                     let typed = self
                         .typing
                         .as_deref()
-                        .and_then(|s| parse_value(s, d.is_rotate(), ed));
+                        .and_then(|s| move_value(s, d.is_rotate(), ed));
                     let step = step_at(d.origin);
                     let ang = if mods.shift { 15.0 } else { 5.0 };
                     let cur = d.xform(r, snap_p, step, ang).filter(|_| body.is_none_or(|b| b.live));
@@ -1458,14 +1505,20 @@ impl Edit3d {
                     (Some((gt, g)), h) if h.is_none_or(|h| gt < h.t) => Some(g),
                     _ => t,
                 };
-                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, mods.ctrl);
-                self.click_select(ed, t, mods.ctrl);
+                let how = SelMods::of(&mods);
+                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, how != SelMods::Replace);
+                self.click_select(ed, t, how);
             }
             After::Box(r, crossing) => {
                 self.drag = None;
                 let mut ts =
                     bodies.in_box_in(scene, &cam, r, crossing, if pending { &exact } else { &q });
-                if mods.ctrl {
+                if crate::nav_scheme::is_pro() {
+                    ts.retain(|t| ed.pick_filter.allows_target(ed, *t));
+                }
+                if SelMods::of(&mods) == SelMods::Remove {
+                    ts = crate::selection::combine(&self.sel, &ts, false, true);
+                } else if mods.ctrl {
                     for t in std::mem::take(&mut self.sel) {
                         if !ts.contains(&t) {
                             ts.push(t);
@@ -1531,8 +1584,9 @@ impl Edit3d {
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
-                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, mods.ctrl);
-                self.click_select(ed, t, mods.ctrl);
+                let how = SelMods::of(&mods);
+                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, how != SelMods::Replace);
+                self.click_select(ed, t, how);
                 let picked = ed.selection.clone();
                 if let Some(m) = crate::interact::sessions::modify::tool_mut(ed).filter(|m| m.selecting) {
                     m.targets = picked;
@@ -1918,6 +1972,8 @@ impl Edit3d {
             "measure.hint.next".to_string()
         } else if self.tool == Tool::Measure {
             "measure.hint.3d".to_string()
+        } else if self.tool == Tool::Box && crate::nav_scheme::is_pro() {
+            "e3d.hint.box_pro".to_string()
         } else {
             format!("e3d.hint.{}", self.tool.key())
         };
@@ -2083,7 +2139,7 @@ impl Edit3d {
             })
             .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
         if t.is_some() {
-            self.click_select(ed, t, false);
+            self.click_select(ed, t, SelMods::Replace);
         }
     }
 
@@ -2092,8 +2148,14 @@ impl Edit3d {
         self.reclick.as_ref().is_some_and(|r| r.level == level)
     }
 
-    fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, add: bool) {
-        let mut ts = if add { self.sel.clone() } else { vec![] };
+    fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, how: SelMods) {
+        if matches!(how, SelMods::Add | SelMods::Remove) {
+            let new: Vec<Target> = t.into_iter().collect();
+            let ts = crate::selection::combine(&self.sel, &new, how == SelMods::Add, how == SelMods::Remove);
+            self.set_sel(ed, ts);
+            return;
+        }
+        let mut ts = if how == SelMods::Toggle { self.sel.clone() } else { vec![] };
         if let Some(t) = t {
             if let Some(i) = ts.iter().position(|x| *x == t) {
                 ts.remove(i);

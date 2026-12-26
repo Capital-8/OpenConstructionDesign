@@ -316,6 +316,8 @@ struct GroupDraw<'a> {
     title_words: Vec<String>,
     launcher: Option<&'a Command>,
     entries: Vec<Entry<'a>>,
+    /// The folded group's own glyph where its first command's would mislead.
+    icon: Option<&'static str>,
 }
 
 /// Commands of a tab as ribbon groups (variants and launchers folded in), large ones first in
@@ -449,6 +451,7 @@ fn build_groups_in<'a>(
             title_words,
             launcher,
             entries,
+            icon: (g == "edit3d").then_some("push-pull"),
         });
     }
     (draws, ins)
@@ -621,6 +624,7 @@ impl Ribbon {
                 e,
                 egui::Event::Key { pressed: true, .. }
                     | egui::Event::PointerButton { pressed: true, .. }
+                    | egui::Event::MouseWheel { .. }
             )
         });
         self.tips.alt(alt, other);
@@ -1097,9 +1101,11 @@ impl Ribbon {
     ) -> Option<String> {
         let mut out = None;
         self.band_extra = band_extra(th);
-        let m = rl::Metrics::for_theme(th);
+        let mut m = rl::Metrics::for_theme(th);
         let cmds = self.tab_commands(reg);
         let caption = th.font(Role::RibbonLabel);
+        let more = format!("{} · {}", cat.t("ribbon.overflow"), cmds.len());
+        m.overflow_w = rl::overflow_width(text_w(&*ui, &more, &caption), &m);
         let title_font = th.font(Role::GroupTitle);
         let tw = |s: &str, title: bool| {
             text_w(&*ui, s, if title { &title_font } else { &caption })
@@ -1241,7 +1247,7 @@ impl Ribbon {
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
             let fg = super::paint_state(ui, th, r, &resp, false);
             ui.painter().text(
-                pos2(mirror_x(rtl, r, r.left() + 8.0), r.center().y),
+                pos2(mirror_x(rtl, r, r.left() + rl::OVERFLOW_PAD_L), r.center().y),
                 start_align(rtl),
                 crate::rtl::display(&label),
                 caption.clone(),
@@ -1695,7 +1701,8 @@ impl Ribbon {
             Vec2::splat(k::LARGE_ICON),
         );
         if let Some(e) = g.entries.first() {
-            paint_icon(ui, icons, &e.show.icon, k::LARGE_ICON as u32, ir, ink, false);
+            let name = g.icon.unwrap_or(&e.show.icon);
+            paint_icon(ui, icons, name, k::LARGE_ICON as u32, ir, ink, false);
         }
         let caption = th.font(Role::RibbonLabel);
         let w = &g.title_wrap;

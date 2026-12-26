@@ -62,6 +62,11 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
+/// The whole drafting view is shown on the next frame.
+pub fn refit() {
+    with(|s| s.fitted = None);
+}
+
 /// Plan, 3D, a section or another project takes the view area.
 pub fn deactivate() {
     with(|s| {
@@ -464,7 +469,7 @@ impl Ctl<'_> {
     fn row(&mut self, ui: &mut egui::Ui, d: &DraftingDef, sc: f64, n: usize) {
         let h = self.th.d().control;
         let w = ui.available_width();
-        let right = egui::Layout::right_to_left(egui::Align::Center);
+        let right = crate::ui_kit::from_far_end(ui);
         ui.allocate_ui_with_layout(egui::vec2(w, h), right, |ui| {
             if self.confirm == Some(d.id) {
                 self.ask(ui, d, n);
@@ -476,7 +481,7 @@ impl Ctl<'_> {
                 self.acts.push(Act::Open(d.id));
             }
             self.scale(ui, d.id, sc);
-            let left = egui::Layout::left_to_right(egui::Align::Center);
+            let left = crate::ui_kit::from_far_end(ui);
             ui.with_layout(left, |ui| self.name(ui, d, n));
         });
     }
@@ -497,7 +502,7 @@ impl Ctl<'_> {
             "drafting_view.delete_ask",
             &[("name", &d.name), ("n", &n.to_string())],
         );
-        let left = egui::Layout::left_to_right(egui::Align::Center);
+        let left = crate::ui_kit::from_far_end(ui);
         ui.with_layout(left, |ui| {
             widgets::elided_label(ui, &ask, th.font(Role::Body), th.sem().text_primary)
         });
@@ -809,25 +814,11 @@ pub fn show(
         && !resp.drag_started_by(egui::PointerButton::Primary)
         && !crate::annot_text::dragging()
         && !crate::annot_text::armed();
-    if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
-        let d = resp.drag_delta();
-        c = c - v2(f64::from(d.x) / px, -f64::from(d.y) / px);
-    }
+    let c0 = rect.center();
+    let nav = crate::nav_cursor::nav_2d(&resp, ui, old_left, crate::nav_cursor::scroll_zoom(0.0025));
+    (c, px) = nav.apply(c, px, c0, (PX_MIN, PX_MAX));
     if resp.double_clicked_by(egui::PointerButton::Middle) {
         (c, px) = fit(ed, id, rect.size());
-    }
-    let c0 = rect.center();
-    if let Some(h) = resp.hover_pos() {
-        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-        if scroll != 0.0 {
-            let before = v2(
-                c.x + f64::from(h.x - c0.x) / px,
-                c.y - f64::from(h.y - c0.y) / px,
-            );
-            let next = (px * (f64::from(scroll) * 0.0025).exp()).clamp(PX_MIN, PX_MAX);
-            c = c + (before - c) * (1.0 - px / next);
-            px = next;
-        }
     }
     with(|s| {
         s.center = c;

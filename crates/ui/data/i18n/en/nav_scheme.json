@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Left: select and drag a frame · Middle: pan · Shift + Middle: orbit · Wheel: zoom · Double middle click: fit all",
+ "v3d.hint.nav_pro": "Left: select and drag a frame · Middle: pan · Shift + Middle: orbit around the selection · Wheel / Ctrl + Middle: zoom · Double middle click: fit all",
  "v3d.hint.nav_game": "Left: select · Right: orbit · Right + W A S D: move · Middle: pan · Wheel: zoom · F: fit all",
  "v3d.hint.nav_keys": "No middle button? Hold Space and drag to pan (Space + Shift: orbit), or use the buttons on the right.",
  "v3d.nav.orbit": "Orbit",
@@ -16,8 +16,15 @@
  "v3d.nav.card_classic": "Left button orbits",
  "v3d.nav.card_back": "Back to the old scheme",
  "settings.nav_scheme": "Mouse navigation",
- "settings.nav_scheme_desc": "Which buttons select and which move the view in 3D, plan, section and sheet. Without a middle button hold Space and drag.",
+ "settings.nav_scheme_desc": "Which buttons select and which move the view in 3D, plan, section and sheet. Without a middle button hold Space and drag. Standard (Shift + Middle: orbit around the selection).",
  "settings.nav_scheme.pro": "Standard: left selects, middle pans",
  "settings.nav_scheme.game": "Game: right orbits, near walls hidden",
- "settings.nav_scheme.classic": "Old: left button orbits"
+ "settings.nav_scheme.classic": "Old: left button orbits",
+ "cmd.view.zoom_in": "Zoom in",
+ "cmd.view.zoom_in.desc": "Brings the view closer. Hold the key to keep zooming.",
+ "cmd.view.zoom_out": "Zoom out",
+ "cmd.view.zoom_out.desc": "Takes the view further away. Hold the key to keep zooming.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "When on: two fingers move the view, a pinch or Ctrl with two fingers zooms, Alt with two fingers turns the view in 3D. A mouse wheel then moves the view too: zoom with Ctrl + wheel.",
+ "settings.nav_touchpad_on": "Two fingers move the view"
 }

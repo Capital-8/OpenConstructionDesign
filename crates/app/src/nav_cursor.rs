@@ -11,6 +11,7 @@ pub enum Drag {
     None,
     Orbit,
     Pan,
+    Zoom,
     /// A tool owns the drag and sets its own icon.
     Tool,
 }
@@ -40,6 +41,7 @@ pub fn cursor_for(drag: Drag, shift: bool, capture: bool, over_cube: bool) -> Op
     match drag {
         Drag::Pan => Some(CursorIcon::Grabbing),
         Drag::Orbit => Some(CursorIcon::Move),
+        Drag::Zoom => Some(CursorIcon::ZoomIn),
         Drag::Tool => None,
         Drag::None if over_cube => Some(CursorIcon::PointingHand),
         Drag::None if shift && !capture => Some(CursorIcon::Grab),
@@ -67,20 +69,28 @@ pub fn canvas_cursor(panning: bool, plane: Option<bool>) -> Option<CursorIcon> {
 }
 
 /// Wheel input of a viewport frame: `pan` in points (touchpad two-finger scroll, content follows
-/// the fingers) and `zoom` as a magnification factor, >1 zooms in (mouse wheel notches or pinch).
+/// the fingers), `zoom` as a magnification factor, >1 zooms in (mouse wheel notches or pinch), and
+/// `turn` in points (two fingers with Alt), a turn of the 3D view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WheelNav {
     pub pan: egui::Vec2,
     pub zoom: f32,
+    pub turn: egui::Vec2,
+}
+
+impl Default for WheelNav {
+    fn default() -> Self {
+        WheelNav { pan: egui::Vec2::ZERO, zoom: 1.0, turn: egui::Vec2::ZERO }
+    }
 }
 
 /// Splits scroll and pinch: a real wheel (line/page units) or ctrl+scroll zooms, a pixel-unit
 /// scroll (touchpad) pans, and `pinch` always zooms.
 pub fn wheel_nav(touchpad: bool, scroll: egui::Vec2, pinch: f32) -> WheelNav {
     if touchpad {
-        WheelNav { pan: scroll, zoom: pinch }
+        WheelNav { pan: scroll, zoom: pinch, ..Default::default() }
     } else {
-        WheelNav { pan: egui::Vec2::ZERO, zoom: (scroll.y * 0.0025).exp() * pinch }
+        WheelNav { zoom: (scroll.y * 0.0025).exp() * pinch, ..Default::default() }
     }
 }
 
@@ -96,9 +106,136 @@ pub fn touchpad_scroll(i: &egui::InputState) -> bool {
 /// A browser reports a mouse wheel in pixels too (Chrome: whole multiples of 100 or 120 per
 /// notch, vertical only); a touchpad sends small, uneven steps.
 fn notch(d: egui::Vec2) -> bool {
+    notch_px(d).is_some()
+}
+
+/// Pixels per notch of such a wheel; `None` for a touchpad.
+fn notch_px(d: egui::Vec2) -> Option<f32> {
     let y = d.y.abs();
     let whole = |u: f32| (y / u - (y / u).round()).abs() * u < 0.01;
-    d.x == 0.0 && y >= 100.0 && (whole(100.0) || whole(120.0))
+    [120.0, 100.0].into_iter().find(|u| d.x == 0.0 && y >= 100.0 && whole(*u))
+}
+
+/// Notches of a wheel event; `None` for a touchpad. A desktop window counts a notch as one line, a
+/// browser that reports lines (Firefox) as three, never as less than one step.
+fn notches(unit: egui::MouseWheelUnit, d: egui::Vec2, web: bool) -> Option<f32> {
+    match unit {
+        egui::MouseWheelUnit::Point => notch_px(d).map(|u| d.y / u),
+        egui::MouseWheelUnit::Line if web && d.y != 0.0 => Some((d.y.abs() / 3.0).round().max(1.0).copysign(d.y)),
+        _ => Some(d.y),
+    }
+}
+
+/// Scroll points of one line, for a touchpad that reports lines.
+const LINE_PT: f32 = 40.0;
+
+/// Two fingers move the view: the default scheme sees them where the system tells a touchpad from
+/// a wheel, every scheme does when the person says that this is a touchpad.
+fn reads_fingers() -> bool {
+    crate::nav_scheme::is_pro() || crate::nav_scheme::touchpad()
+}
+
+/// The wheel of the default scheme, from the events of this frame and not from egui's smoothed
+/// scroll: every notch is one step at once, with Ctrl too. A touchpad scroll pans, a pinch (a
+/// small scroll with Ctrl) zooms finely. Shift turns the scroll sideways, as egui does. With the
+/// touchpad setting there are no notches, and Alt turns.
+fn pro_wheel(i: &egui::InputState) -> WheelNav {
+    let n = wheel_events(&i.events, crate::nav_scheme::touchpad(), crate::nav_keys::pinch::marked);
+    WheelNav { zoom: n.zoom * i.multi_touch().map_or(1.0, |m| m.zoom_delta), ..n }
+}
+
+/// `mark(k, n)`: the system calls wheel event `k` of `n` a pinch.
+fn wheel_events(events: &[egui::Event], pad: bool, mark: impl Fn(usize, usize) -> bool) -> WheelNav {
+    let mut n = WheelNav::default();
+    let all = events.iter().filter(|e| matches!(e, egui::Event::MouseWheel { .. })).count();
+    let mut k = 0;
+    for e in events {
+        match e {
+            egui::Event::Zoom(z) => n.zoom *= z,
+            egui::Event::MouseWheel { unit, delta, modifiers } => {
+                let steps = notches(*unit, *delta, cfg!(target_arch = "wasm32")).filter(|_| !pad);
+                let delta = if *unit == egui::MouseWheelUnit::Point { *delta } else { *delta * LINE_PT };
+                let pinch = modifiers.command || (pad && mark(k, all));
+                k += 1;
+                match steps {
+                    Some(s) if modifiers.command || !modifiers.shift => n.zoom *= crate::nav_scheme::pro::WHEEL_STEP.powf(s),
+                    Some(_) => {}
+                    None if pinch => n.zoom *= (delta.y / 200.0).exp(),
+                    None if pad && modifiers.alt => n.turn += delta,
+                    None if modifiers.shift => n.pan.x += delta.x + delta.y,
+                    None => n.pan += delta,
+                }
+            }
+            _ => {}
+        }
+    }
+    n
+}
+
+/// The wheel moved in this frame.
+pub fn wheel_moved(i: &egui::InputState) -> bool {
+    if reads_fingers() {
+        pro_wheel(i) != WheelNav::default()
+    } else {
+        i.smooth_scroll_delta.y != 0.0
+    }
+}
+
+/// Camera input of a 2D view in this frame: `pan` in points (the drawing follows), then `zoom`
+/// about the screen point `at`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Nav2 {
+    pub pan: egui::Vec2,
+    pub zoom: f32,
+    pub at: egui::Pos2,
+}
+
+/// Drags, wheel and zoom keys of a 2D view. `old_left` as in `nav_scheme::pans_2d`; `old_wheel` is the wheel
+/// of the view in the other schemes.
+pub fn nav_2d(
+    resp: &egui::Response,
+    ui: &egui::Ui,
+    old_left: bool,
+    old_wheel: impl FnOnce(&egui::InputState) -> WheelNav,
+) -> Nav2 {
+    let mut n = Nav2 { pan: egui::Vec2::ZERO, zoom: 1.0, at: resp.rect.center() };
+    if let Some((zoom, at)) = crate::nav_scheme::zoom_drag(resp, ui) {
+        (n.zoom, n.at) = (zoom, at);
+    } else if crate::nav_scheme::pans_2d(resp, ui, old_left) {
+        n.pan = crate::nav_scheme::nav_delta(resp, ui);
+    }
+    if let Some(h) = resp.hover_pos() {
+        let w = ui.input(|i| if reads_fingers() { pro_wheel(i) } else { old_wheel(i) });
+        n.pan += w.pan + w.turn;
+        if w.zoom != 1.0 {
+            (n.zoom, n.at) = (w.zoom, h);
+        }
+    }
+    if let Some((k, centre)) = crate::nav_keys::take(ui.ctx(), resp) {
+        n.zoom *= crate::nav_scheme::pro::WHEEL_STEP.powf(k);
+        n.at = resp.hover_pos().filter(|_| !centre).unwrap_or(resp.rect.center());
+    }
+    n
+}
+
+/// The smoothed vertical scroll as a zoom, `k` per point.
+pub fn scroll_zoom(k: f32) -> impl FnOnce(&egui::InputState) -> WheelNav {
+    move |i| WheelNav { zoom: (i.smooth_scroll_delta.y * k).exp(), ..Default::default() }
+}
+
+impl Nav2 {
+    /// The new centre and scale (points per unit, kept in `range`) of a view with y up whose
+    /// centre is drawn at `mid`.
+    pub fn apply(&self, c: ddc_geom::V2, scale: f64, mid: egui::Pos2, range: (f64, f64)) -> (ddc_geom::V2, f64) {
+        let v2 = ddc_geom::v2;
+        let c = c - v2(f64::from(self.pan.x) / scale, -f64::from(self.pan.y) / scale);
+        if self.zoom == 1.0 {
+            return (c, scale);
+        }
+        let next = (scale * f64::from(self.zoom)).clamp(range.0, range.1);
+        let arm = v2(f64::from(self.at.x - mid.x) / scale, -f64::from(self.at.y - mid.y) / scale);
+        (c + arm * (1.0 - scale / next), next)
+    }
 }
 
 /// Browser canvas: the backing store that egui's pointer and layout maths assume, `css * dpr`
@@ -115,8 +252,17 @@ pub fn backing_px(css: (f64, f64), dpr: f64, have: (u32, u32)) -> Option<(u32, u
     (off(want.0, have.0) || off(want.1, have.1)).then_some((want.0 as u32, want.1 as u32))
 }
 
-/// Reads this frame's navigation wheel input from egui.
+/// This frame's wheel input of a 2D view: nothing turns there, two fingers with Alt pan too.
 pub fn read_wheel_nav(i: &egui::InputState) -> WheelNav {
+    let n = read_wheel_3d(i);
+    WheelNav { pan: n.pan + n.turn, turn: egui::Vec2::ZERO, ..n }
+}
+
+/// This frame's wheel input of the 3D view.
+pub fn read_wheel_3d(i: &egui::InputState) -> WheelNav {
+    if reads_fingers() {
+        return pro_wheel(i);
+    }
     wheel_nav(touchpad_scroll(i), i.smooth_scroll_delta, i.zoom_delta())
 }
 
@@ -133,6 +279,24 @@ mod tests {
         assert_eq!(drag_of(true, false, false, true), Drag::Tool);
         assert_eq!(drag_of(true, false, true, true), Drag::None);
         assert_eq!(drag_of(false, false, false, false), Drag::None);
+    }
+
+    #[test]
+    fn a_notch_is_one_step_in_every_unit() {
+        use egui::{vec2, MouseWheelUnit as U};
+        for (unit, y, web, want) in [
+            (U::Line, 1.0, false, Some(1.0)),
+            (U::Line, -3.0, false, Some(-3.0)),
+            (U::Line, 3.0, true, Some(1.0)),
+            (U::Line, -6.0, true, Some(-2.0)),
+            (U::Line, 1.0, true, Some(1.0)),
+            (U::Line, 0.0, true, Some(0.0)),
+            (U::Page, -1.0, true, Some(-1.0)),
+            (U::Point, 120.0, true, Some(1.0)),
+            (U::Point, 7.5, true, None),
+        ] {
+            assert_eq!(notches(unit, vec2(0.0, y), web), want, "{unit:?} {y} web {web}");
+        }
     }
 
     #[test]
@@ -182,6 +346,22 @@ mod tests {
         assert!(n.zoom > 1.4 && n.pan.y != 0.0, "{n:?}");
     }
 
+    /// Two gestures in one slow frame: each event is read by its own mark.
+    #[test]
+    fn a_scroll_and_a_pinch_in_one_frame_stay_apart() {
+        let ev = |y: f32| egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, y),
+            modifiers: egui::Modifiers::NONE,
+        };
+        let events = [ev(0.5), ev(0.25)];
+        let n = wheel_events(&events, true, |k, all| (k, all) == (1, 2));
+        assert_eq!(n.pan, egui::vec2(0.0, 0.5 * LINE_PT));
+        assert!((n.zoom - (0.25 * LINE_PT / 200.0).exp()).abs() < 1e-6, "{n:?}");
+        let n = wheel_events(&events, false, |_, _| true);
+        assert!(n.pan == egui::Vec2::ZERO && n.zoom > 1.0, "a wheel has no marks: {n:?}");
+    }
+
     #[test]
     fn a_browser_wheel_notch_in_pixels_zooms_and_a_small_step_pans() {
         let nav = |dy: f32, dx: f32| {
@@ -202,6 +382,96 @@ mod tests {
         for (dy, dx) in [(4.0, 0.0), (37.0, 0.0), (100.0, 3.0), (101.5, 0.0)] {
             let n = nav(dy, dx);
             assert!(n.pan != egui::Vec2::ZERO && n.zoom == 1.0, "{dy}/{dx}: {n:?}");
+        }
+    }
+
+    /// A 2D canvas of 800 x 600 at 50 px per unit driven by real events: (centre, scale).
+    fn canvas(s: crate::nav_scheme::Scheme, frames: Vec<(egui::Modifiers, Vec<egui::Event>)>) -> (ddc_geom::V2, f64) {
+        crate::nav_scheme::set(s);
+        let ctx = egui::Context::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let mut v = (ddc_geom::v2(0.0, 0.0), 50.0);
+        for (modifiers, events) in frames {
+            let raw = egui::RawInput { screen_rect: Some(rect), modifiers, events, ..Default::default() };
+            let _ = ctx.run(raw, |c| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(c, |ui| {
+                    let r = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+                    v = nav_2d(&r, ui, false, scroll_zoom(0.0025)).apply(v.0, v.1, rect.center(), (4.0, 3000.0));
+                });
+            });
+        }
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        v
+    }
+
+    fn drag_frames(m: egui::Modifiers, a: egui::Pos2, d: egui::Vec2) -> Vec<(egui::Modifiers, Vec<egui::Event>)> {
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Middle, pressed, modifiers: m };
+        let mut f = vec![(m, vec![egui::Event::PointerMoved(a)]), (m, vec![]), (m, vec![btn(a, true)])];
+        f.extend([0.02, 0.05, 0.3, 1.0].map(|k| (m, vec![egui::Event::PointerMoved(a + d * k)])));
+        f.push((m, vec![btn(a + d, false)]));
+        f
+    }
+
+    /// The world point under a screen point of `canvas`.
+    fn world((c, s): (ddc_geom::V2, f64), p: egui::Pos2) -> (f64, f64) {
+        (c.x + f64::from(p.x - 400.0) / s, c.y - f64::from(p.y - 300.0) / s)
+    }
+
+    fn same(a: (f64, f64), b: (f64, f64)) -> bool {
+        (a.0 - b.0).hypot(a.1 - b.1) < 1e-3
+    }
+
+    #[test]
+    fn in_a_2d_view_the_middle_drag_holds_the_point_and_ctrl_makes_it_a_zoom() {
+        use crate::nav_scheme::{pro::DRAG_ZOOM_PER_PX, Scheme};
+        let start = (ddc_geom::v2(0.0, 0.0), 50.0);
+        let (a, d) = (egui::pos2(300.0, 200.0), egui::vec2(120.0, -80.0));
+        for m in [egui::Modifiers::NONE, egui::Modifiers::SHIFT] {
+            let v = canvas(Scheme::Pro, drag_frames(m, a, d));
+            assert_eq!(v.1, 50.0);
+            assert!(same(world(v, a + d), world(start, a)), "{m:?}: the point left the cursor: {v:?}");
+        }
+        let v = canvas(Scheme::Pro, drag_frames(egui::Modifiers::COMMAND, a, d));
+        let want = 50.0 * f64::from(80.0 * DRAG_ZOOM_PER_PX).exp();
+        assert!((v.1 - want).abs() < 0.01, "{} for {want}", v.1);
+        assert!(same(world(v, a), world(start, a)), "the zoom is about the pressed point: {v:?}");
+        for s in [Scheme::Game, Scheme::Classic] {
+            let v = canvas(s, drag_frames(egui::Modifiers::COMMAND, a, d));
+            assert!(v.1 == 50.0 && v.0.len() > 1.0, "{s:?}: {v:?}");
+        }
+    }
+
+    #[test]
+    fn in_a_2d_view_a_notch_is_one_step_about_the_cursor_and_nothing_follows() {
+        use crate::nav_scheme::{pro::WHEEL_STEP, Scheme};
+        use egui::{Modifiers as M, MouseWheelUnit as U};
+        let (start, at) = ((ddc_geom::v2(0.0, 0.0), 50.0), egui::pos2(620.0, 140.0));
+        let turn = |s, unit, delta, m: M, after: usize| {
+            let mut f = vec![(m, vec![egui::Event::PointerMoved(at)]), (m, vec![])];
+            f.push((m, vec![egui::Event::MouseWheel { unit, delta, modifiers: m }]));
+            f.extend((0..after).map(|_| (m, vec![])));
+            canvas(s, f)
+        };
+        for (unit, dy, m, n) in [
+            (U::Line, 1.0, M::NONE, 1),
+            (U::Line, -1.0, M::COMMAND, -1),
+            (U::Point, 100.0, M::NONE, 1),
+            (U::Point, -240.0, M::NONE, -2),
+            (U::Line, 1.0, M::SHIFT, 0),
+        ] {
+            let v = turn(Scheme::Pro, unit, egui::vec2(0.0, dy), m, 0);
+            let want = 50.0 * f64::from(WHEEL_STEP).powi(n);
+            assert!((v.1 - want).abs() < 0.01, "{unit:?} {dy} {m:?}: {} for {want}", v.1);
+            assert!(same(world(v, at), world(start, at)), "{unit:?} {dy} {m:?}: {v:?}");
+            assert_eq!(v.1, turn(Scheme::Pro, unit, egui::vec2(0.0, dy), m, 20).1, "the zoom went on");
+        }
+        // a touchpad: two fingers pan
+        let v = turn(Scheme::Pro, U::Point, egui::vec2(7.0, 12.0), M::NONE, 0);
+        assert!(v.1 == 50.0 && same((v.0.x, v.0.y), (-7.0 / 50.0, 12.0 / 50.0)), "{v:?}");
+        // the other schemes read the smoothed scroll: the zoom goes on after the notch
+        for s in [Scheme::Game, Scheme::Classic] {
+            let (now, later) = (turn(s, U::Line, egui::vec2(0.0, 1.0), M::NONE, 0).1, turn(s, U::Line, egui::vec2(0.0, 1.0), M::NONE, 20).1);
+            assert!(later > now && now >= 50.0, "{s:?}: {now} {later}");
         }
     }
 

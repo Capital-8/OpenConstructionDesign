@@ -39,7 +39,7 @@ BRIDGE_MAJORS = [1]
 # fetched by the page when the interface language needs them (crates/ui/src/assets.rs), not at start
 ON_DEMAND = ("i18n/", "help/", "fonts/")
 # compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en in crates/ui/build.rs
-BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmoji.ttf",
+BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmojiMarks.ttf",
                   "NotoLanguageNames.ttf"}
 BUILT_IN_LOCALES = {"en"}
 
@@ -325,6 +325,14 @@ def url_problems(app, url, version):
     return out
 
 
+def entry_text(version):
+    """ddc-editor.js: entry.js with its version and device.js written in, so a host needs no further file."""
+    text, line = (HERE / "entry.js").read_text(encoding="utf-8"), 'import { lookOnly, lookOnlyNote } from "./device.js";\n'
+    if text.count(line) != 1:
+        raise ValueError("entry.js does not import device.js in the expected line")
+    return text.replace(line, (HERE / "device.js").read_text(encoding="utf-8")).replace("__VERSION__", version)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -332,6 +340,9 @@ def main(argv=None):
     w.add_argument("dist")
     w.add_argument("--version", required=True)
     w.add_argument("--entry", required=True)
+    e = sub.add_parser("entry")
+    e.add_argument("out")
+    e.add_argument("--version", required=True)
     c = sub.add_parser("check")
     c.add_argument("dist")
     r = sub.add_parser("release")
@@ -363,6 +374,9 @@ def main(argv=None):
             print(e, file=sys.stderr)
             return 1
         print(f"site ok: {a.app}, {n} packed copies")
+        return 0
+    if a.cmd == "entry":
+        Path(a.out).write_text(entry_text(a.version), encoding="utf-8", newline="\n")
         return 0
     if a.cmd == "assets":
         paths = assets(a.dist, a.ui)

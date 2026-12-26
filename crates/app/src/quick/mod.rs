@@ -300,10 +300,8 @@ pub fn project_key(ed: &crate::editor::Editor) -> String {
     if ed.project.work_path().is_some() {
         return String::new();
     }
-    ed.model
-        .sql()
-        .query_row("PRAGMA database_list", [], |r| r.get::<_, String>(2))
-        .unwrap_or_default()
+    let file = || -> Result<_, ddc_model::Error> { Ok(ed.model.sql().query_row("PRAGMA database_list", [], |r| r.get::<_, String>(2))?) };
+    ed.model.read_cached("project_file", 0, 0, file).unwrap_or_default()
 }
 
 /// The project changed: load its defaults and selection sets.
@@ -449,6 +447,11 @@ pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
         let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
         app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
     }
+}
+
+/// A field or a size takes the keys of this frame.
+pub fn takes_typing(app: &EditorApp) -> bool {
+    app.quick.typing.1
 }
 
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
