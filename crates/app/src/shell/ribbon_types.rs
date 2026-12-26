@@ -65,7 +65,7 @@ impl EditorApp {
                         let id = fam_pick::id_of(it);
                         TypeChoice {
                             id,
-                            name: format!("{}: {}", it.family, it.ty),
+                            name: format!("{}: {}", super::panels::library_win::family_label(&self.sh.cat, &it.family), it.ty),
                             detail: it.size_text(units, lang),
                             look: match fam_pick::pixels(ctx, it).flatten() {
                                 Some(rgba) => Look::Thumb {

@@ -640,7 +640,12 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
 /// Name of a family in the UI language: built-in families have a catalog entry (`fam.name.*`,
 /// else `complib.fam.<name in snake case>`); project and user families show their own name.
 pub fn family_label(cat: &Catalog, name: &str) -> String {
-    let own = crate::fam_label::family(cat.lang, name);
+    family_label_in(cat.lang, name)
+}
+
+/// [`family_label`] where only the language is at hand.
+pub fn family_label_in(lang: ddc_ui::Lang, name: &str) -> String {
+    let own = crate::fam_label::family(lang, name);
     if own != name {
         return own;
     }
@@ -651,7 +656,7 @@ pub fn family_label(cat: &Catalog, name: &str) -> String {
         .collect::<Vec<_>>()
         .join("_");
     let key = format!("complib.fam.{slug}");
-    let text = cat.t(&key);
+    let text = crate::catalog().t_in(lang, &key);
     if text == key { name.to_string() } else { text }
 }
 

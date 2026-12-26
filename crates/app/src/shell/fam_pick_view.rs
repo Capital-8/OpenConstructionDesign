@@ -421,7 +421,7 @@ fn list_ui(
         Scope::Door => "fam_pick.search_door",
         _ => "fam_pick.search",
     });
-    let search = ui.add(egui::TextEdit::singleline(&mut query).id(key).hint_text(hint).desired_width(f32::INFINITY));
+    let search = ui.add(egui::TextEdit::singleline(&mut query).id(key).hint_text(ddc_ui::rtl::display(&hint).into_owned()).desired_width(f32::INFINITY));
     note(ui, "search", search.rect);
     if search.changed() {
         ui.data_mut(|d| d.insert_temp(key, query.clone()));
@@ -564,7 +564,7 @@ impl EditorApp {
     }
 
     /// The picker section of the Properties panel, for the running tool (`tool`) or for the
-    /// selected element; true when it is shown.
+    /// selected element; true when its list is shown.
     pub(super) fn family_picker(&mut self, ui: &mut egui::Ui, tool: bool) -> bool {
         if fam_pick::take_used(&mut self.prefs.recent_families) {
             self.prefs.save();
@@ -589,8 +589,9 @@ impl EditorApp {
             self.prefs.fam_pick_closed = !open;
             self.prefs.save();
         }
+        // folded, the list leaves the panel to the rows it stood in for
         if !open {
-            return true;
+            return false;
         }
         let current = cx.current.as_ref().map(|c| (c.0.as_str(), c.1.as_str()));
         let ty = &self.ed.otool.ty;
