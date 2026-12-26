@@ -1028,6 +1028,8 @@ mod tests {
     #[test]
     fn placement_culling_hides_nothing_over_cameras_cuts_and_views() {
         let s = boxes_behind_a_wall();
+        let settle = std::env::var_os("PROBE_SETTLE").is_some();
+        let (mut frames, mut wrong) = (0u32, 0u32);
         let cam = |k: u32| OrbitCamera {
             target: Vec3::new(0., [4.0, 10.0, 0.5][k as usize % 3], 2.5),
             yaw: k as f32 * 0.53,
@@ -1050,6 +1052,9 @@ mod tests {
                     if culled {
                         v.r.set_placement_cull(&v.device, Some(down));
                     }
+                    if settle {
+                        v.r.chunks.build_all(&v.device);
+                    }
                     Some(v)
                 };
                 let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
@@ -1071,14 +1076,27 @@ mod tests {
                     for pass in 0..2 {
                         let mut at = cams.clone();
                         at.iter_mut().for_each(|c| c.orbit(3.0 * pass as f32, 0.0));
+                        let was = [&plain, &culled].map(|v| (v.r.chunks.upload_epoch(), v.r.shadow_maps()));
                         let (a, b) = (plain.frame(&at), culled.frame(&at));
+                        let step: Vec<_> = [&plain, &culled].iter().zip(was).map(|(v, w)| (v.r.chunks.upload_epoch() - w.0, v.r.shadow_maps() - w.1)).collect();
+                        let gpu = down != wgpu::DownlevelFlags::empty();
+                        if step[0] != step[1] {
+                            println!("STEP gpu {gpu} together {together} {samples}x camera {k}.{pass} uploads, maps: plain {:?} culled {:?}", step[0], step[1]);
+                        }
                         for (i, (a, b)) in a.iter().zip(&b).enumerate() {
-                            assert_eq!(diff(a, b), 0, "{down:?} together {together} {samples}x, camera {k}.{pass}, view {i}");
+                            frames += 1;
+                            if diff(a, b) > 0 {
+                                wrong += 1;
+                                let n = a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count();
+                                println!("DIFF gpu {gpu} together {together} {samples}x camera {k}.{pass} view {i}: {} levels, {n} pixels", diff(a, b));
+                            }
                         }
                     }
                 }
             }
         }
+        println!("SUM settle {settle}: {wrong} of {frames} pictures differ");
+        assert_eq!(wrong, 0);
     }
 
     /// Three quads, elements 1, 3, 5, along x.
