@@ -23,6 +23,7 @@ arguments, the working directory and the environment `cargo test` gives it, and 
 by tools/known_tests.py as before. Before the tests of a crate a line `==== tests of <crate> ====`
 names it for log readers.
 """
+import contextlib
 import json
 import re
 import os
@@ -478,6 +479,25 @@ def run(group, k, n, d, tier, mode):
     return 1 if red else 0
 
 
+def lib_names(crate):
+    out = subprocess.run(["cargo", "test", "-p", crate, "--locked", "--lib", "--", "--list", "--format", "terse"],
+                         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if out.returncode:
+        sys.exit(f"ci_archive: --list of {crate} failed: {out.stderr[-2000:]}")
+    return [x[:-6] for x in out.stdout.splitlines() if x.endswith(": test")]
+
+
+def part(crate, shard, lister=None):
+    """libtest filters of part k/n of a crate's lib tests, cut as a CI shard is; "-" for a part with none."""
+    k, n = (int(x) for x in shard.split("/"))
+    if not 1 <= k <= n:
+        sys.exit(f"ci_archive: bad shard {shard}")
+    names = lister or (lambda entry, exe: lib_names(crate))
+    with contextlib.redirect_stdout(sys.stderr):
+        args = part_args({"pkg": {"name": crate}}, None, [], f"lib#{k}/{n}", names)
+    return "-" if args is None else " ".join(args)
+
+
 def matrix(full):
     builds, tests = [], []
     for os_ in (WIN, LINUX):
@@ -513,6 +533,9 @@ def main(argv):
         builds, tests = matrix(argv[2] == "true")
         print("builds=" + json.dumps(builds))
         print("tests=" + json.dumps(tests))
+        return 0
+    if len(argv) == 4 and argv[1] == "part":
+        print(part(argv[2], argv[3]))
         return 0
     if len(argv) >= 4 and argv[1] == "build" and out:
         return build(argv[2], out, tier, argv[3:])
