@@ -181,17 +181,28 @@ jobs:
             fi
             git checkout -q -f "$main_sha"
             echo "$b: crates $pk; without $w; $os"
-            sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
-            if [ "$w" != - ]; then
-              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
-              pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
+            # the whole ddc-render suite takes about two hours on Windows: five more sides run its parts
+            jobs="$sfx:"
+            if [ $os = windows-latest ] && [[ " $pk " == *" ddc-render "* ]]; then
+              for k in 1 2 3 4 5; do jobs="$jobs $sfx-r$k:$k/5"; done
             fi
+            for j in $jobs; do
+              sf="${j%%:*}"; shard="${j#*:}"; p="$pk"
+              if [ -n "$shard" ]; then p=ddc-render
+              elif [ "$jobs" != "$sfx:" ]; then p=$(echo $pk | tr ' ' '\n' | grep -vx ddc-render | paste -sd ' '); fi
+              rest="\"pkgs\":\"$p\",\"sfx\":\"$sf\",\"os\":\"$os\",\"shard\":\"$shard\""
+              sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",$rest}"
+              if [ "$w" != - ]; then
+                sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",$rest}"
+                pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sf\"}"
+              fi
+            done
           done
           echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
           echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
 
   check:
-    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }})
+    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }}) ${{ matrix.shard && format('ddc-render {0}', matrix.shard) || '' }}
     needs: plan
     runs-on: ${{ matrix.os }}
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
@@ -206,6 +217,7 @@ jobs:
       main_sha: ${{ needs.plan.outputs.main_sha }}
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
+      SHARD: ${{ matrix.shard }}
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
       # finds no adapter, or no reference picture, fails instead of passing unseen
       DDC_REQUIRE_GPU: "1"
@@ -331,9 +343,10 @@ jobs:
         if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
         shell: bash
         env:
-          FILTER: ${{ inputs.app_filter }}
-          LANGUAGE: ${{ inputs.language }}
-          CROSS: ${{ inputs.cross }}
+          # a ddc-render part runs nothing but its tests
+          FILTER: ${{ !matrix.shard && inputs.app_filter || '' }}
+          LANGUAGE: ${{ !matrix.shard && inputs.language }}
+          CROSS: ${{ !matrix.shard && inputs.cross }}
         run: |
           echo "changed crates: $pkgs"
           app_filter="$FILTER"
@@ -419,6 +432,18 @@ jobs:
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
             esac
             echo "== cargo test -p $p" >> check.log
+            if [ -n "$SHARD" ]; then
+              # the lib tests of this part, cut as ci.yml cuts them; doctests and examples run with part 1
+              rc=0; filters=$(python tools/ci_archive.py part "$p" "$SHARD" 2>> check.log) || rc=$?
+              if [ "$rc" = 0 ] && [ "$filters" != - ]; then
+                python tools/known_tests.py run "$p" --out . -- --locked --lib -- $filters >> check.log 2>&1 || rc=$?
+              fi
+              if [ "$rc" = 0 ] && [ "${SHARD%/*}" = 1 ]; then
+                { cargo test -p "$p" --locked --doc && cargo test -p "$p" --locked --examples; } >> check.log 2>&1 || rc=$?
+              fi
+              echo "[$p $SHARD] exit $rc" >> check.log
+              continue
+            fi
             rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
             # the ERP contract tests need the mock ERP, which is behind a feature
             if [ "$p" = ddc-link ]; then

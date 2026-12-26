@@ -265,6 +265,19 @@ class Cut(unittest.TestCase):
         self.assertEqual(libs, [("libs", "1/7"), ("libs", "2/7"), *(("ddc-render", f"{k}/7") for k in range(3, 8))])
 
 
+class Part(unittest.TestCase):
+    """`part` is what branch-check runs in one job."""
+
+    def test_the_parts_run_every_test_once(self):
+        names = [f"headless::tests::t{i}" for i in range(60)] + [f"city::tests::t{i}" for i in range(9)] + ["a::b", "a::b_more"]
+        runs = []
+        for k in range(1, 6):
+            filters = a.part("ddc-render", f"{k}/5", lambda entry, exe: names)
+            if filters != "-":
+                runs += libtest(names, filters.split())
+        self.assertEqual(sorted(runs), sorted(names))
+
+
 class Matrix(unittest.TestCase):
     OLD = {"ddc-bridge-proto", "ddc-model", "ddc-geom", "ddc-solver", "ddc-io", "ddc-render", "ddc-ui", "ddc-ai",
            "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app",
