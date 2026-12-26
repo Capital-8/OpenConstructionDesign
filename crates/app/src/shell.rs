@@ -1048,10 +1048,12 @@ impl EditorApp {
                 self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.section_box" => {
-                let b = self
-                    .ed
-                    .highlight()
-                    .and_then(|r| self.scene.bounds_of(r))
+                // what is selected now, not what the 3D view last showed
+                let mut sel = self.view.sel_cache.ranges(&self.ed).to_vec();
+                if sel.is_empty() {
+                    sel.extend(self.ed.highlight());
+                }
+                let b = crate::view3d::boxdrag::bounds_of(&sel, &self.scene)
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
                 self.view.change_cut(|v| v.toggle_section_box(b));
