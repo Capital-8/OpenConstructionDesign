@@ -642,8 +642,16 @@ fn a_click_on_a_section_box_handle_selects_nothing() {
     let z = r.ed.elevation as f32;
     r.view.section_box = Some(Aabb { min: Vec3::new(-0.5, -0.5, z - 0.2), max: Vec3::new(3.5, 0.5, z + 3.2) });
     idle(&mut r);
-    let handle = r.screen(1.5, -0.5, 1.5);
-    let beside = handle + egui::vec2(40.0, 0.0);
+    // a handle stands on a free spot of its face: take one that is in front of the wall
+    let on_wall: Vec<Pos2> = (2..=58)
+        .flat_map(|i| (2..=58).map(move |k| (f64::from(i) * 0.05, f64::from(k) * 0.05)))
+        .map(|(x, z)| r.screen(x, 0.0, z))
+        .collect();
+    let boxed = &r.view.boxed;
+    let handle = boxed.placed.iter().map(|h| h.screen).find(|h| on_wall.iter().any(|p| p.distance(*h) < 6.0));
+    let handle = handle.expect("no handle is in front of the wall");
+    let beside = on_wall.iter().copied().filter(|p| !boxed.covers(*p)).min_by(|a, b| a.distance(handle).total_cmp(&b.distance(handle)));
+    let beside = beside.expect("the handles hide the whole wall");
     click_with(&mut r, handle, Modifiers::NONE);
     assert!(r.ed.selection.is_empty(), "the handle let the click through");
     click_with(&mut r, beside, Modifiers::NONE);

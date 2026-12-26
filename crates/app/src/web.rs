@@ -672,6 +672,41 @@ impl WebEditor {
         self.with(|a| a.ed.delete_selection())
     }
 
+    /// What the plan waits for, so that a test acts on state and not on time, JSON
+    /// `{"armed": bool, "arc": bool, "points": n, "typed": text, "status": text or null}`.
+    pub fn input_state(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let draft = a.ed.wall_draft();
+            serde_json::json!({"armed": a.ed.tool_armed(), "arc": a.ed.tool.arc, "points": draft.points.len(),
+                "typed": draft.input, "status": a.ed.status})
+            .to_string()
+        })
+    }
+
+    /// Where the section handles are drawn, JSON
+    /// `{"x-": [x, y, x1, y1], ..., "plane": [x, y]}`, points; `x1, y1` is where a pull of 60 % of
+    /// the box along the arrow ends.
+    pub fn section_grips(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let v = &a.view;
+            let mut out = serde_json::Map::new();
+            for h in &v.boxed.placed {
+                let name = format!("{}{}", ["x", "y", "z"][h.face.axis], if h.face.hi { "+" } else { "-" });
+                let Some(b) = v.section_box() else { continue };
+                let axis = h.face.axis;
+                let way = if h.face.hi { -0.6 } else { 0.6 } * (b.max[axis] - b.min[axis]);
+                let to = h.screen + h.axis_px * way;
+                out.insert(name, serde_json::json!([h.screen.x, h.screen.y, to.x, to.y]));
+            }
+            if let Some(r) = v.frame_rect() {
+                if let Some(q) = crate::view3d::free_plane::pull_at(v, r, r.width() / r.height()) {
+                    out.insert("plane".into(), serde_json::json!([q.x, q.y]));
+                }
+            }
+            serde_json::Value::Object(out).to_string()
+        })
+    }
+
     /// Wall start/end of wall `id`, JSON `[x0, y0, x1, y1]`, or null.
     pub fn wall_line(&self, id: f64) -> Result<String, JsValue> {
         self.with(|a| {

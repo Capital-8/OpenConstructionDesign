@@ -26,6 +26,8 @@ pub struct HandlePos {
     pub face: Face,
     pub screen: Pos2,
     pub axis_px: Vec2,
+    /// Where on its face it stands, as shares of the half sides.
+    pub slot: (f32, f32),
 }
 
 fn to_screen(cam: &OrbitCamera, rect: Rect, aspect: f32, p: Vec3) -> Option<Pos2> {
@@ -65,6 +67,7 @@ pub fn handle_positions_turned(
                 face,
                 screen: s,
                 axis_px: e - s,
+                slot: (0.0, 0.0),
             });
         }
     }
@@ -185,21 +188,41 @@ pub struct BoxEditor {
     change: Option<(CutState, CutState)>,
     /// A value is being typed or dragged this frame: its changes stay one step.
     pub hold: bool,
+    /// A handle has been pulled since the box was switched on: the hint has done its work.
+    pub pulled: bool,
+    /// The face plane's offset or bearing at the press on its handle, and the pointer's then.
+    pub plane_grab: Option<(f32, f32)>,
+    /// A tool that picks points is on: the handles stay at their face centres, small, so that
+    /// none of them moves onto a point to be picked.
+    pub picking: bool,
+    /// Distance typed during the pull.
+    pub typed: String,
+    /// Where on its face the held handle was taken.
+    slot: (f32, f32),
+    /// The handles of the last frame, where the pointer finds them.
+    pub placed: Vec<HandlePos>,
 }
 
 impl BoxEditor {
+    /// The axis parameter the pull began at.
+    fn start_t(&self) -> Option<f32> {
+        self.drag.map(|d| d.t0)
+    }
+
+    /// A box handle stands at `p`: whatever else is there gives way to it.
+    pub fn covers(&self, p: Pos2) -> bool {
+        self.placed.iter().any(|h| (h.screen - p).abs().max_elem() <= HIT_PX * 0.5 + 6.0)
+    }
+
     pub fn begin(&mut self, face: Face, start: Aabb, t0: f32) {
+        self.typed.clear();
+        self.pulled = true;
         self.drag = Some(Drag { face, start, t0 });
     }
 
     /// The box at gesture start.
     pub fn start_box(&self) -> Option<Aabb> {
         self.drag.map(|d| d.start)
-    }
-
-    /// Centre of the dragged face at gesture start (origin of the gesture axis).
-    pub fn start_center(&self) -> Option<Vec3> {
-        self.drag.map(|d| d.face.center(&d.start))
     }
 
     pub fn active(&self) -> Option<Face> {
@@ -300,6 +323,273 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
     }
 }
 
+/// Grab area of a box handle, px; larger than the drawing, so a near miss still takes it.
+pub const HIT_PX: f32 = 28.0;
+/// A handle whose face is outside the picture waits this far inside its edge.
+const MARGIN_PX: f32 = 22.0;
+
+/// Where a handle may stand on its face, as shares of the half sides; the centre first.
+const SLOTS: [(f32, f32); 17] = [
+    (0.0, 0.0), (0.0, 0.5), (0.5, 0.0), (0.0, -0.5), (-0.5, 0.0), (0.5, 0.5), (-0.5, 0.5), (0.5, -0.5), (-0.5, -0.5),
+    (0.0, 0.9), (0.9, 0.0), (0.0, -0.9), (-0.9, 0.0), (0.9, 0.9), (-0.9, 0.9), (0.9, -0.9), (-0.9, -0.9),
+];
+/// Half the room a handle needs around its centre, px.
+const CLEAR_PX: f32 = 16.0;
+/// Two handles never stand closer than this, px.
+const APART_PX: f32 = 52.0;
+
+/// The point of `face` at `slot`, in the scene.
+fn on_face(b: &Aabb, face: Face, slot: (f32, f32), turn: f32) -> Vec3 {
+    let mut p = face.center(b);
+    let (u, w) = ((face.axis + 1) % 3, (face.axis + 2) % 3);
+    p[u] += slot.0 * (b.max[u] - b.min[u]) * 0.5;
+    p[w] += slot.1 * (b.max[w] - b.min[w]) * 0.5;
+    turned_point(b, turn, p)
+}
+
+/// Nothing lies on a handle here: inside the picture, off the cube and its buttons, under no panel.
+pub fn free_spot(ctx: &egui::Context, rect: Rect, p: Pos2) -> bool {
+    let cube = Rect::from_min_max(Pos2::new(rect.max.x - 300.0, rect.min.y), Pos2::new(rect.max.x, rect.min.y + 190.0));
+    rect.shrink(MARGIN_PX).contains(p)
+        && !cube.expand(CLEAR_PX).contains(p)
+        && [Vec2::ZERO, Vec2::new(CLEAR_PX, 0.0), Vec2::new(-CLEAR_PX, 0.0), Vec2::new(0.0, CLEAR_PX), Vec2::new(0.0, -CLEAR_PX)]
+            .into_iter()
+            .all(|d| ctx.layer_id_at(p + d).is_none_or(|l| l == egui::LayerId::background()))
+}
+
+/// The handles as the person has them: each slides along its face to a free spot, and a face out
+/// of the picture keeps its arrow inside it.
+pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
+    let mut out: Vec<HandlePos> = Vec::new();
+    let all = offered(v, handle_positions_turned(&v.camera, rect, aspect, b, v.turn));
+    if v.boxed.picking {
+        return all;
+    }
+    for mut h in all {
+        let face = h.face;
+        let free = |p: Pos2, out: &[HandlePos]| free_spot(ctx, rect, p) && out.iter().all(|o| o.screen.distance(p) >= APART_PX);
+        // a held handle stays where it was taken
+        let held = v.boxed.active() == Some(face);
+        // a face out of the picture keeps its arrow at the edge, not somewhere across the model
+        let slots: &[(f32, f32)] = if held {
+            std::slice::from_ref(&v.boxed.slot)
+        } else if rect.contains(h.screen) {
+            &SLOTS
+        } else {
+            &SLOTS[..1]
+        };
+        let found = slots.iter().find_map(|&slot| {
+            let at = on_face(b, face, slot, v.turn);
+            let p = to_screen(&v.camera, rect, aspect, at)?;
+            (held || free(p, &out)).then_some((slot, at, p))
+        });
+        match found {
+            Some((slot, at, p)) => {
+                let mut unit = Vec3::ZERO;
+                unit[face.axis] = 1.0;
+                if let Some(e) = to_screen(&v.camera, rect, aspect, at + about_z(unit, v.turn)) {
+                    h.axis_px = e - p;
+                }
+                (h.slot, h.screen) = (slot, p);
+            }
+            None => {
+                // no spot on the face itself: the nearest free one around it
+                let from = h.screen.clamp(rect.shrink(MARGIN_PX).min, rect.shrink(MARGIN_PX).max);
+                let around = (0..10).flat_map(|r| (0..8).map(move |k| from + Vec2::angled(k as f32 * std::f32::consts::FRAC_PI_4) * (r as f32 * 36.0)));
+                h.screen = around.into_iter().find(|&p| free(p, &out)).unwrap_or(from);
+            }
+        }
+        out.push(h);
+    }
+    out
+}
+
+/// A double arrow along `axis`, filled in the accent with a light rim.
+pub(super) fn arrow(p: &egui::Painter, at: Pos2, axis: Vec2, hot: bool, accent: egui::Color32) {
+    let d = if axis.length_sq() > 1e-6 { axis.normalized() } else { Vec2::new(0.0, -1.0) };
+    let n = Vec2::new(-d.y, d.x);
+    let k = if hot { 1.35 } else { 1.0 };
+    let fill = if hot { accent.lerp_to_gamma(egui::Color32::WHITE, 0.25) } else { accent };
+    let (len, head, wide, shaft) = (21.0 * k, 12.0 * k, 9.0 * k, 3.5 * k);
+    let shapes = |stroke: egui::Stroke, fill: egui::Color32| {
+        for s in [1.0f32, -1.0] {
+            let tip = at + d * s * len;
+            let base = tip - d * s * head;
+            p.add(egui::Shape::convex_polygon(vec![tip, base + n * s * wide, base - n * s * wide], fill, stroke));
+        }
+        let reach = d * (len - head + 1.0);
+        p.add(egui::Shape::convex_polygon(vec![at + reach + n * shaft, at - reach + n * shaft, at - reach - n * shaft, at + reach - n * shaft], fill, stroke));
+    };
+    // the rim first, the body over it
+    shapes(egui::Stroke::new(5.0, egui::Color32::WHITE), egui::Color32::WHITE);
+    shapes(egui::Stroke::NONE, fill);
+}
+
+/// The step a pulled face moves in at this zoom, metres.
+pub fn pull_step(m_per_px: f32) -> f32 {
+    let want = m_per_px * 2.0;
+    [0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5].into_iter().find(|s| *s >= want).unwrap_or(1.0)
+}
+
+/// `x` on the step.
+pub fn stepped(x: f32, step: f32) -> f32 {
+    ((f64::from(x) / f64::from(step)).round() * f64::from(step)) as f32
+}
+
+/// Half the side of the square an arrow fills when it is grown under the pointer.
+pub const ARROW_REACH_PX: f32 = 29.0;
+
+/// Where a note of `size` about the handle at `at` stands: above, below or beside it, the first
+/// place that is inside the view and on no handle.
+fn hint_spot(rect: Rect, at: Pos2, size: Vec2, handles: &[HandlePos]) -> Pos2 {
+    let inner = rect.shrink(8.0);
+    let gap = Vec2::splat(ARROW_REACH_PX + 4.0) + size * 0.5;
+    let fit = |c: Pos2| (c - size * 0.5).clamp(inner.min, (inner.max - size).max(inner.min)) + size * 0.5;
+    let free = |c: Pos2| {
+        let r = Rect::from_center_size(c, size);
+        !handles.iter().any(|h| r.intersects(Rect::from_center_size(h.screen, Vec2::splat(ARROW_REACH_PX * 2.0))))
+    };
+    (0..6)
+        .flat_map(|k| {
+            let far = k as f32 * 30.0;
+            [(0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0), (1.0, -1.0), (-1.0, -1.0)]
+                .map(|(x, y): (f32, f32)| fit(at + Vec2::new(x * (gap.x + far), y * (gap.y + far))))
+        })
+        .find(|&c| free(c))
+        .unwrap_or_else(|| fit(at - Vec2::new(0.0, gap.y)))
+}
+
+/// A short note on a chip that reads over any model.
+fn chip(p: &egui::Painter, rect: Rect, at: Pos2, text: String, ov: &crate::overlay::Palette) {
+    let galley = p.layout(text, egui::FontId::proportional(14.0), ov.selection, 340.0);
+    let size = galley.size() + Vec2::new(16.0, 10.0);
+    let inner = rect.shrink(8.0);
+    let min = (at - size * 0.5).clamp(inner.min, (inner.max - size).max(inner.min));
+    let r = Rect::from_min_size(min, size);
+    p.rect_filled(r, 6.0, ov.elevated);
+    p.rect_stroke(r, 6.0, egui::Stroke::new(1.0, ov.selection), egui::StrokeKind::Inside);
+    p.galley(min + Vec2::new(8.0, 5.0), galley, ov.selection);
+}
+
+/// Where the hint of the last frame stood (layout checks).
+pub fn hint_id() -> egui::Id {
+    egui::Id::new("layout.v3d_hint")
+}
+
+/// The box over the model: frame, arrows, and what the person has to know about it.
+pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene, b: &Aabb) {
+    ui.ctx().data_mut(|d| d.remove::<Rect>(hint_id()));
+    let p = ui.painter_at(rect);
+    let ov = crate::overlay::pal(v.dark);
+    let corner = |i: usize| {
+        let at = Vec3::new(
+            if i & 1 == 0 { b.min.x } else { b.max.x },
+            if i & 2 == 0 { b.min.y } else { b.max.y },
+            if i & 4 == 0 { b.min.z } else { b.max.z },
+        );
+        turned_point(b, v.turn, at)
+    };
+    // a section plane draws its own face only
+    let plane = super::section_plane::active(v);
+    let on_plane = |i: usize| plane.is_none_or(|f| (((i >> f.axis) & 1) == 1) == f.hi);
+    let mut edges = Vec::new();
+    for i in 0..8usize {
+        for bit in [1usize, 2, 4] {
+            if i & bit != 0 || !on_plane(i) || !on_plane(i | bit) {
+                continue;
+            }
+            if let (Some(a), Some(c)) = (v.screen_of(corner(i)), v.screen_of(corner(i | bit))) {
+                edges.push([a, c]);
+            }
+        }
+    }
+    // a halo under the line: the frame shows on light and on dark surfaces
+    for &e in &edges {
+        p.line_segment(e, egui::Stroke::new(4.0, ov.elevated.gamma_multiply(0.75)));
+    }
+    for &e in &edges {
+        p.line_segment(e, egui::Stroke::new(2.0, ov.selection));
+    }
+    let handles = screen_handles(v, ui.ctx(), rect, aspect, b);
+    for h in &handles {
+        arrow(&p, h.screen, h.axis_px, v.boxed.is_hot(h.face), ov.selection);
+    }
+    if let (Some(face), Some(start)) = (v.boxed.active(), v.boxed.start_box()) {
+        if let Some(h) = handles.iter().find(|h| h.face == face) {
+            let text = if v.boxed.typed.is_empty() {
+                let moved = pulled_by(&start, b, face.axis);
+                crate::units::format_length(moved as f64, v.nav.units)
+            } else {
+                format!("{}_", v.boxed.typed)
+            };
+            chip(&p, rect, h.screen + Vec2::new(0.0, -32.0), text, ov);
+        }
+    } else if !v.boxed.pulled && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) {
+        if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
+            let text = v.nav.t("v3d.box.whole").to_owned();
+            let galley = p.layout(text.clone(), egui::FontId::proportional(14.0), ov.selection, 340.0);
+            let size = galley.size() + Vec2::new(16.0, 10.0);
+            let at = hint_spot(rect, top.screen, size, &handles);
+            ui.ctx().data_mut(|d| d.insert_temp(hint_id(), Rect::from_center_size(at, size)));
+            chip(&p, rect, at, text, ov);
+        }
+    }
+}
+
+/// Digits typed while a handle is held: the distance from where the pull began.
+fn typed_distance(v: &mut Viewport, ui: &mut egui::Ui) -> bool {
+    let mut enter = false;
+    ui.input_mut(|i| {
+        i.events.retain(|e| match e {
+            egui::Event::Text(t) if t.chars().all(|c| c.is_ascii_digit() || ".,'\"".contains(c)) => {
+                v.boxed.typed.push_str(t);
+                false
+            }
+            egui::Event::Key { key: Key::Backspace, pressed: true, .. } => {
+                v.boxed.typed.pop();
+                false
+            }
+            egui::Event::Key { key: Key::Enter, pressed: true, .. } => {
+                enter = !v.boxed.typed.is_empty();
+                false
+            }
+            _ => true,
+        })
+    });
+    enter
+}
+
+/// Union of the selected elements' bounds.
+pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
+    bounds_of(&v.sel_set, scene)
+}
+
+pub fn bounds_of(ranges: &[(u32, u32)], scene: &Scene) -> Option<Aabb> {
+    let mut all = Aabb::EMPTY;
+    for r in ranges {
+        if let Some(b) = scene.bounds_of(*r) {
+            all.union(&b);
+        }
+    }
+    (!all.is_empty()).then_some(all)
+}
+
+/// The box holds the whole model: it is on and nothing is cut, which has to be said.
+pub fn cuts_nothing(b: &Aabb, model: Option<Aabb>) -> bool {
+    model.is_some_and(|m| (0..3).all(|k| b.min[k] <= m.min[k] && b.max[k] >= m.max[k]))
+}
+
+/// How far the drag went: a pulled face changes the size, a box slid with Shift only its centre.
+/// A turned box shifts its centre on a pull too, so the size is asked first.
+fn pulled_by(start: &Aabb, now: &Aabb, axis: usize) -> f32 {
+    let grown = ((now.max[axis] - now.min[axis]) - (start.max[axis] - start.min[axis])).abs();
+    if grown > 1e-4 {
+        grown
+    } else {
+        ((now.min + now.max) - (start.min + start.max)).length() * 0.5
+    }
+}
+
 /// Model bounds along an axis (snap targets).
 fn snap_targets(scene: &Scene, axis: usize) -> Vec<f32> {
     scene
@@ -313,7 +603,9 @@ fn snap_targets(scene: &Scene, axis: usize) -> Vec<f32> {
 pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene: &Scene) -> bool {
     let Some(b0) = v.section_box else {
         v.boxed.clear();
+        v.boxed.placed.clear();
         v.boxed.hover = None;
+        v.boxed.pulled = false;
         return false;
     };
     if v.boxed.active().is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -323,7 +615,11 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     }
     let b = v.section_box.unwrap_or(b0);
     let turn = v.turn;
-    let handles = offered(v, handle_positions_turned(&v.camera, rect, aspect, &b, turn));
+    let handles = screen_handles(v, ui.ctx(), rect, aspect, &b);
+    v.boxed.placed = handles.clone();
+    if v.boxed.active().is_some() {
+        (v.hovered, v.hover_range) = (None, None);
+    }
     let along = |axis: usize| {
         let mut u = Vec3::ZERO;
         u[axis] = 1.0;
@@ -338,7 +634,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     let mut any_drag = false;
     for h in &handles {
         let resp = ui.interact(
-            Rect::from_center_size(h.screen, Vec2::splat(crate::overlay::BOX_HANDLE_PX)),
+            Rect::from_center_size(h.screen, Vec2::splat(if v.boxed.picking { 18.0 } else { HIT_PX })),
             ui.id().with(("sbox", h.face.axis, h.face.hi)),
             Sense::drag(),
         );
@@ -346,7 +642,8 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
         any_drag |= dragging;
         if resp.hovered() || dragging {
             hover = Some(h.face);
-            busy = true;
+            // the grab area is wide, but a click beside the drawn centre still reaches the model
+            busy |= dragging || resp.hover_pos().is_some_and(|p| (p - h.screen).abs().max_elem() <= 9.0);
             ui.ctx().set_cursor_icon(if dragging {
                 egui::CursorIcon::Grabbing
             } else {
@@ -361,11 +658,12 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
                 .input(|i| i.pointer.press_origin())
                 .and_then(|p| v.ray_at(p))
                 .and_then(|r| {
-                    let o = turned_point(&cur, turn, h.face.center(&cur));
+                    let o = on_face(&cur, h.face, h.slot, turn);
                     ray_line_param(&r, o, along(h.face.axis))
                 });
             if let Some(t0) = t0 {
                 v.boxed.begin(h.face, cur, t0);
+                v.boxed.slot = h.slot;
             }
         } else if resp.hovered() && !dragging {
             resp.on_hover_text(tip.clone());
@@ -399,11 +697,12 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     }
     if let Some(face) = v.boxed.active() {
         busy = true;
+        let enter = typed_distance(v, ui);
         // the gesture axis is fixed at gesture start, otherwise the parameter drifts with the face
         let h = handles.iter().find(|h| h.face == face);
-        if let (Some(origin), Some(start), Some(h)) = (v.boxed.start_center(), v.boxed.start_box(), h) {
+        if let (Some(start), Some(h)) = (v.boxed.start_box(), h) {
             let ray = ui.input(|i| i.pointer.latest_pos()).and_then(|p| v.ray_at(p));
-            let origin = turned_point(&start, turn, origin);
+            let origin = on_face(&start, face, v.boxed.slot, turn);
             if let Some(t) = ray.and_then(|r| ray_line_param(&r, origin, along(face.axis))) {
                 // a model bound attracts within SNAP_PX of screen distance
                 let m_per_px = 1.0 / h.axis_px.length().max(1e-3);
@@ -413,12 +712,34 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
                 } else {
                     vec![]
                 };
-                if let Some(nb) = v.boxed.preview(t, shift, &targets, SNAP_PX * m_per_px) {
+                let typed = crate::units::parse_length(&v.boxed.typed, v.nav.units);
+                let (t, targets) = match (typed, v.boxed.start_t()) {
+                    // toward where the pointer went; before it moved, into the box
+                    (Ok(m), Some(t0)) => {
+                        let inward = if face.hi { -1.0 } else { 1.0 };
+                        let way = if (t - t0).abs() > m_per_px { (t - t0).signum() } else { inward };
+                        (t0 + way * m as f32, vec![])
+                    }
+                    _ => (t, targets),
+                };
+                if let Some(mut nb) = v.boxed.preview(t, shift, &targets, SNAP_PX * m_per_px) {
+                    // whole steps by zoom; typed, Shift and a snap to the model stay exact
+                    let value = face.value(&nb);
+                    if v.boxed.typed.is_empty() && !shift && !targets.contains(&value) {
+                        let to = stepped(value, pull_step(m_per_px));
+                        if face.hi {
+                            nb.max[face.axis] = to.max(nb.min[face.axis] + MIN_SIZE);
+                        } else {
+                            nb.min[face.axis] = to.min(nb.max[face.axis] - MIN_SIZE);
+                        }
+                    }
                     v.section_box = Some(keep_in_place(&start, nb, turn));
                 }
             }
         }
-        if ended {
+        if ended || enter {
+            // Enter ends the pull while the button is still down
+            v.boxed.suppress = !ended;
             if let Some(now) = v.section_box {
                 v.boxed.commit(&now);
             }
@@ -492,11 +813,13 @@ mod tests {
                 face: FACES[0],
                 screen: Pos2::new(100.0, 100.0),
                 axis_px: Vec2::X,
+                slot: (0.0, 0.0),
             },
             HandlePos {
                 face: FACES[1],
                 screen: Pos2::new(110.0, 100.0),
                 axis_px: Vec2::X,
+                slot: (0.0, 0.0),
             },
         ];
         assert_eq!(hit_test(&hs, Pos2::new(108.0, 100.0), 9.0), Some(FACES[1]));
@@ -556,6 +879,18 @@ mod tests {
             dir: Vec3::X,
         };
         assert!(ray_axis_param(&ray, Vec3::ZERO, 0).is_none());
+    }
+
+    #[test]
+    fn the_pulled_distance_of_a_turned_box_is_the_distance_pulled() {
+        let b = unit_box();
+        for turn in [0.0, 90.0, 37.0] {
+            let face = Face { axis: 0, hi: true };
+            let one = ddc_view::section::keep_in_place(&b, moved(&b, face, 1.0, false, &[], 0.0), turn);
+            assert!((pulled_by(&b, &one, 0) - 1.0).abs() < 1e-4, "{turn}: {}", pulled_by(&b, &one, 0));
+            let both = ddc_view::section::keep_in_place(&b, moved(&b, face, 1.0, true, &[], 0.0), turn);
+            assert!((pulled_by(&b, &both, 0) - 1.0).abs() < 1e-4, "{turn}, both: {}", pulled_by(&b, &both, 0));
+        }
     }
 
     #[test]
