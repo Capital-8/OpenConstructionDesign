@@ -1148,7 +1148,7 @@ impl EditorApp {
     }
 
     /// Ctrl/Alt/F-key shortcuts from the command registry. Plain keys stay with the canvas tools.
-    fn shortcuts(&mut self, ctx: &egui::Context) {
+    pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
         // texture images: decoded when a realistic view appears, reread when a file changed
         if crate::mat_tex::sync(&self.ed) {
             ctx.request_repaint();
@@ -1311,6 +1311,7 @@ impl EditorApp {
         if crate::ai::apply_job::frame(self, ctx) {
             return;
         }
+        self.ed.model.keep_reads();
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
