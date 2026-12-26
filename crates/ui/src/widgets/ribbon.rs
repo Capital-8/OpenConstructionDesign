@@ -2716,32 +2716,13 @@ mod tests {
     /// cut; at 1366 px a locale may collapse groups but never overflows the ribbon.
     #[test]
     fn every_locale_label_fits_its_button() {
-        let ctx = egui::Context::default();
-        let _ = crate::theme::install_fonts(&ctx);
-        let _ = ctx.run(Default::default(), |_| {});
         let reg = Registry::builtin();
-        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
-        let mut m = rl::Metrics::default();
         let mut bad: Vec<String> = vec![];
-        let _ = ctx.run(Default::default(), |ctx| {
-            let caption = th.font(Role::RibbonLabel);
-            let title = th.font(Role::GroupTitle);
-            let tw = |s: &str, t: bool| {
-                ctx.fonts(|fo| {
-                    fo.layout_no_wrap(
-                        s.to_owned(),
-                        if t { title.clone() } else { caption.clone() },
-                        Color32::PLACEHOLDER,
-                    )
-                    .size()
-                    .x
-                })
-            };
-            let mut tabs = reg.tabs();
-            tabs.push(CTX_TAB.into());
-            for lang in Lang::ALL.iter().copied() {
-                let cat = Catalog::new(lang);
-                m.more_label_w = tw(&cat.t("ribbon.overflow"), false);
+        let mut tabs = reg.tabs();
+        tabs.push(CTX_TAB.into());
+        for lang in Lang::ALL.iter().copied() {
+            let cat = Catalog::new(lang);
+            measured(lang, &mut |tw, m| {
                 for tab in &tabs {
                     let r = Ribbon {
                         tab: tab.clone(),
@@ -2749,7 +2730,7 @@ mod tests {
                         ..Default::default()
                     };
                     let cmds = r.tab_commands(&reg);
-                    let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
+                    let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, tw, m);
                     for (gd, gi) in draws.iter().zip(&ins) {
                         for (e, it) in gd.entries.iter().zip(&gi.items) {
                             if (it.label_w - tw(&e.label, false)).abs() > 0.01 {
@@ -2761,21 +2742,21 @@ mod tests {
                         }
                     }
                     let avail = 1366.0 - 12.0 - 2.0 * k::EDGE;
-                    let lay = rl::layout(&ins, avail, Stage::Full, &m);
+                    let lay = rl::layout(&ins, avail, Stage::Full, m);
                     if lay.overflow_from != ins.len() || lay.width > avail + 0.01 {
                         bad.push(format!("{lang:?} {tab} overflows at 1366: {:.0}", lay.width));
                     }
                     for (go, (gi, gd)) in lay.groups.iter().zip(ins.iter().zip(&draws)) {
                         for p in &go.items {
-                            let need = rl::button_w(&gi.items[p.item], p.size, &m);
+                            let need = rl::button_w(&gi.items[p.item], p.size, m);
                             if need > p.rect.width() + 0.01 {
                                 bad.push(format!("{lang:?} {} cut", gd.entries[p.item].label));
                             }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
         let msg = bad.join("
 ");
         assert!(bad.is_empty(), "{} labels cut or overflowing:
@@ -2840,6 +2821,38 @@ mod tests {
         w - 12.0 - 2.0 * k::EDGE
     }
 
+    /// Runs `f` with the text measure of the app in `lang`: the faces its script needs, letters
+    /// joined and turned as drawn, and the width of its own word for "More".
+    fn measured(lang: Lang, f: &mut dyn FnMut(&dyn Fn(&str, bool) -> f32, &rl::Metrics)) {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, lang));
+        // fonts load on the first frame; measure from the second
+        let _ = ctx.run(Default::default(), |_| {});
+        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
+        let fonts = [th.font(Role::RibbonLabel), th.font(Role::GroupTitle)];
+        let _ = ctx.run(Default::default(), |ctx| {
+            let tw = |s: &str, title: bool| {
+                let s = crate::rtl::display_for(s, lang.is_rtl()).into_owned();
+                let font = fonts[usize::from(title)].clone();
+                ctx.fonts(|fo| fo.layout_no_wrap(s, font, Color32::PLACEHOLDER).size().x)
+            };
+            let more_label_w = tw(&Catalog::new(lang).t("ribbon.overflow"), false);
+            f(&tw, &rl::Metrics { more_label_w, ..Default::default() });
+        });
+    }
+
+    fn metrics_in(lang: Lang) -> rl::Metrics {
+        let mut out = rl::Metrics::default();
+        measured(lang, &mut |_, m| out = *m);
+        out
+    }
+
+    /// Width beside the groups of a layout: the trailing menu takes its part.
+    fn free_w(w: f32, lay: &rl::Layout, groups: usize, m: &rl::Metrics) -> f32 {
+        let menu = if lay.overflow_from < groups { m.overflow_w + m.group_gap } else { 0.0 };
+        band_w(w) - lay.width - menu
+    }
+
     /// Lays out every tab with real labels and the UI font at the standard window widths.
     fn each_layout(lang: Lang, f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout)) {
         each_layout_at(lang, &[1024.0, 1280.0, 1366.0, 1440.0, 1600.0, 1920.0, 2560.0], f);
@@ -2850,29 +2863,9 @@ mod tests {
         widths: &[f32],
         f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
     ) {
-        let ctx = egui::Context::default();
-        let _ = crate::theme::install_fonts(&ctx);
-        // fonts load on the first frame; measure from the second
-        let _ = ctx.run(Default::default(), |_| {});
         let cat = Catalog::new(lang);
         let reg = Registry::builtin();
-        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
-        let mut m = rl::Metrics::default();
-        let _ = ctx.run(Default::default(), |ctx| {
-            let caption = th.font(Role::RibbonLabel);
-            let title = th.font(Role::GroupTitle);
-            let tw = |s: &str, t: bool| {
-                ctx.fonts(|fo| {
-                    fo.layout_no_wrap(
-                        s.to_owned(),
-                        if t { title.clone() } else { caption.clone() },
-                        Color32::PLACEHOLDER,
-                    )
-                    .size()
-                    .x
-                })
-            };
-            m.more_label_w = tw(&cat.t("ribbon.overflow"), false);
+        measured(lang, &mut |tw, m| {
             let mut tabs = reg.tabs();
             tabs.push(CTX_TAB.into());
             for tab in &tabs {
@@ -2882,10 +2875,10 @@ mod tests {
                     ..Default::default()
                 };
                 let cmds = r.tab_commands(&reg);
-                let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
-                let ladder = rl::Ladder::new(&ins, Stage::Full, &m);
+                let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, tw, m);
+                let ladder = rl::Ladder::new(&ins, Stage::Full, m);
                 for &w in widths {
-                    let lay = ladder.at(&ins, band_w(w), &m);
+                    let lay = ladder.at(&ins, band_w(w), m);
                     f(tab, w, &draws, &ins, &lay);
                 }
             }
@@ -2927,11 +2920,11 @@ mod tests {
     /// of the band would hold its next richer form.
     #[test]
     fn no_group_is_folded_while_it_would_fit() {
-        let m = rl::Metrics::default();
         let (mut bad, mut folded) = (vec![], 0);
         for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
             each_layout_at(lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
-                let free = band_w(w) - lay.width;
+                let free = free_w(w, lay, ins.len(), &m);
                 for (i, go) in lay.groups.iter().enumerate() {
                     folded += usize::from(go.items.len() < ins[i].items.len());
                     let need = rl::next_form(&ins[i], go, &m);
@@ -2992,6 +2985,29 @@ mod tests {
             });
         }
         assert!(small.is_empty(), "not large: {small:#?}");
+    }
+
+    /// At 1366 a main command is small only where its large form does not fit even with every
+    /// rare command of the tab in a "More" list.
+    #[test]
+    fn main_commands_are_small_only_without_room_at_1366() {
+        let (mut bad, mut seen) = (vec![], 0);
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1366.0], &mut |tab, w, draws, ins, lay| {
+                let large: Vec<bool> = lay.groups.iter().zip(ins).map(|(g, i)| i.main_large(g.stage)).collect();
+                for i in (0..large.len()).filter(|&i| !large[i] && ins[i].items.iter().any(|it| it.daily.is_some())) {
+                    seen += 1;
+                    let widths = (0..ins.len()).map(|n| rl::mains_only(&ins[n], n == i || large[n], &m));
+                    let need = widths.sum::<f32>() + m.group_gap * (ins.len() - 1) as f32;
+                    if need <= band_w(w) {
+                        bad.push(format!("{lang:?} {tab}: {} needs {need}", draws[i].title));
+                    }
+                }
+            });
+        }
+        println!("{seen} groups with small main commands at 1366");
+        assert!(bad.is_empty(), "small although there is room: {bad:#?}");
     }
 
     /// A window dragged wider point by point: no group folds and opens again within a few points,
@@ -3368,14 +3384,14 @@ mod tests {
 
     #[test]
     fn low_use_groups_are_full_or_one_labelled_drop_down() {
-        let m = rl::Metrics::default();
         for lang in [Lang::En, Lang::Ru] {
+            let m = metrics_in(lang);
             let mut seen_low = 0;
             each_layout(lang, &mut |tab, w, draws, ins, lay| {
                 let tag = format!("{lang:?} {tab} @{w}");
                 // a group in use that is still folded and would fit without the rare one, with
                 // the few points over which the band is left alone
-                let free = band_w(w) - lay.width;
+                let free = free_w(w, lay, ins.len(), &m);
                 let waits = |room: f32| {
                     lay.groups.iter().zip(ins).any(|(g, i)| {
                         !i.low_use && g.items.len() < i.items.len() && rl::next_form(i, g, &m) <= g.w + free + room
