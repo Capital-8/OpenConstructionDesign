@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "坡屋面上方盖顶净高",
  "gen.rule.fire.stair_head.roof_clear.desc": "楼梯出屋面间盖顶高出其穿过的屋面最高点的净高。",
  "gen.why.e.fire_exits": "第 {k} 层：{people} 名人员共需 {n} 个宽 {w} m 的出口；现有 {have} 个",
- "gen.why.e.end_stairs": "{n} 部楼梯：在行走距离、出口、袋形走廊或楼梯宽度仅靠一部楼梯不足之处，于走廊两端各设一部",
+ "gen.why.e.end_stairs": "{n} 部楼梯：在行走距离、出口、袋形走廊或楼梯宽度仅靠一部楼梯不足之处，于走廊两端各设一部。若失去一处楼梯后出口或宽度将不足，也会增设一部（我们自己的假设）",
  "gen.why.e.fire_walls": "{n} 段 {min} 分钟防火墙：分区面积不超过 {area} m²",
  "gen.why.e.stair_enclosure": "{n} 面耐火极限 {min} 分钟的楼梯间围护墙",
  "gen.why.e.fix_stair_capacity": "楼梯宽度足以容纳其所服务楼层的人员",

@@ -43,7 +43,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Distancia de la tapa sobre cubierta inclinada",
  "gen.rule.fire.stair_head.roof_clear.desc": "Altura libre de la tapa de una caja de escalera sobre el punto más alto de la cubierta que atraviesa.",
  "gen.why.e.fire_exits": "planta {k}: {people} ocupante(s) necesitan en total {n} salida(s) de {w} m de ancho; tiene {have}",
- "gen.why.e.end_stairs": "{n} escaleras: una en cada extremo de corredor donde el recorrido, las salidas, los extremos sin salida o el ancho de escalera no bastaban con una",
+ "gen.why.e.end_stairs": "{n} escaleras: una en cada extremo de corredor donde el recorrido, las salidas, los extremos sin salida o el ancho de escalera no bastaban con una. También se añade una donde, al perderse un lugar de escalera, quedarían pocas salidas o poco ancho (supuesto propio)",
  "gen.why.e.fire_walls": "{n} tramo(s) de muro cortafuego de {min} min: sectores de como máximo {area} m2",
  "gen.why.e.stair_enclosure": "{n} muro(s) de cerramiento de escalera con resistencia de {min} min",
  "gen.why.e.fix_stair_capacity": "escaleras con ancho suficiente para los ocupantes de la planta que sirven",

@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Dækselfrirum over skråt tag",
  "gen.rule.fire.stair_head.roof_clear.desc": "Fri højde på et trappehusdæksel over det højeste tagpunkt, det går igennem.",
  "gen.why.e.fire_exits": "etage {k}: {people} person(er) kræver {n} udgang(e) på {w} m i alt; den har {have}",
- "gen.why.e.end_stairs": "{n} trapper: én i hver korridorende, hvor gangafstand, udgange, blinde ender eller trappebredde var utilstrækkelig med én",
+ "gen.why.e.end_stairs": "{n} trapper: én i hver korridorende, hvor gangafstand, udgange, blinde ender eller trappebredde var utilstrækkelig med én. Der tilføjes også en, hvor der ville være for få udgange eller for lidt bredde tilbage, hvis ét trappested gik tabt (vores egen antagelse)",
  "gen.why.e.fire_walls": "{n} brandvægsstykke(r) på {min} min: brandceller på højst {area} m²",
  "gen.why.e.stair_enclosure": "{n} trappeafgrænsningsvæg(ge) klasse {min} min",
  "gen.why.e.fix_stair_capacity": "trapper brede nok til personerne på den etage, de betjener",
