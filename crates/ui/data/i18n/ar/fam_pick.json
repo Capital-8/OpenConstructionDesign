@@ -1,0 +1,19 @@
+{
+ "fam_pick.title": "العائلات",
+ "fam_pick.not_loaded": "غير محمّلة بعد",
+ "fam_pick.whole": "المكتبة كاملة…",
+ "fam_pick.search": "ابحث في العائلات",
+ "fam_pick.search_window": "ابحث عن النوافذ",
+ "fam_pick.search_door": "ابحث عن الأبواب",
+ "fam_pick.sizes": {
+  "zero": "# مقاسات",
+  "one": "مقاس واحد",
+  "two": "مقاسان",
+  "few": "# مقاسات",
+  "many": "# مقاسًا",
+  "other": "# مقاس"
+ },
+ "fam_pick.simple_window": "نافذة بسيطة",
+ "fam_pick.simple_door": "باب بسيط",
+ "fam_pick.roof": "نوافذ السقف: المكوّن"
+}

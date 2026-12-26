@@ -1,0 +1,17 @@
+{
+ "fam_pick.title": "Сімейства",
+ "fam_pick.not_loaded": "ще не завантажено",
+ "fam_pick.whole": "Уся бібліотека…",
+ "fam_pick.search": "Пошук сімейств",
+ "fam_pick.search_window": "Пошук вікон",
+ "fam_pick.search_door": "Пошук дверей",
+ "fam_pick.sizes": {
+  "one": "# розмір",
+  "few": "# розміри",
+  "many": "# розмірів",
+  "other": "# розміру"
+ },
+ "fam_pick.simple_window": "Просте вікно",
+ "fam_pick.simple_door": "Прості двері",
+ "fam_pick.roof": "Мансардні вікна: Компонент"
+}

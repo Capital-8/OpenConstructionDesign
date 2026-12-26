@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Familias",
+ "fam_pick.not_loaded": "aún sin cargar",
+ "fam_pick.whole": "Toda la biblioteca…",
+ "fam_pick.search": "Buscar familias",
+ "fam_pick.search_window": "Buscar ventanas",
+ "fam_pick.search_door": "Buscar puertas",
+ "fam_pick.sizes": {
+  "one": "# tamaño",
+  "other": "# tamaños"
+ },
+ "fam_pick.simple_window": "Ventana simple",
+ "fam_pick.simple_door": "Puerta simple",
+ "fam_pick.roof": "Ventanas de tejado: Componente"
+}
