@@ -846,7 +846,7 @@ impl Fill<'_> {
         let (min, groups, now) = (self.min, self.known.groups, self.form[i].stage);
         let rich = now != Stage::Collapsed && self.rich(i, now);
         let stages: Vec<Stage> = (Stage::ALL.into_iter())
-            .filter(|&s| s < end && groups[i].allows_from(s, min) && (!rich || self.rich(i, s)))
+            .filter(|&s| s < end && s >= min && groups[i].allows(s) && (!rich || self.rich(i, s)))
             .collect();
         (stages.into_iter())
             .any(|stage| self.take(i, Form { stage, lead }))
