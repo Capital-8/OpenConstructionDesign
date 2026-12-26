@@ -140,8 +140,11 @@ fn a_held_key_zooms_on_and_stops_with_its_release() {
     assert!(close(w.a.plan.scale, k0 * step(1.0)), "a short press is one step");
     // the system repeats the key: no steps of its own
     let again = Event::Key { key: Key::Plus, physical_key: Some(Key::Equals), pressed: true, repeat: true, modifiers: Modifiers::SHIFT };
-    let mut last = w.a.plan.scale;
     w.frame(vec![again.clone()]);
+    assert!(close(w.a.plan.scale, k0 * step(1.0)), "a repeat before the hold time is no step");
+    // the next frame ends on the hold time itself, where rounding decides
+    w.frame(vec![again.clone()]);
+    let mut last = w.a.plan.scale;
     for _ in 0..8 {
         w.frame(vec![again.clone()]);
         let now = w.a.plan.scale;
