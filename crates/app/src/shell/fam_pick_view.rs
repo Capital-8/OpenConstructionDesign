@@ -432,14 +432,14 @@ fn list_ui(
         out = fams.first().map(|f| Out::Choose(f.pick(items, current, recent)));
     }
     // roof windows and skylights sit on a face, not in a wall: the Component tool has them
-    let roof = (scope == Scope::Window).then(|| ddc_ui::rtl::display(&cat.t("fam_pick.roof")).into_owned());
+    let roof = (scope == Scope::Window).then(|| cat.t("fam_pick.roof"));
     // the list ends above the lines under it, so that none of them is covered
     let gap = ui.spacing().item_spacing.y;
     let roof_h = roof.as_ref().map_or(0.0, |t| {
         let w = ui.available_width();
         // laid out as the link below lays it out
         let wrap = Some(egui::TextWrapMode::Wrap);
-        egui::WidgetText::from(t.as_str()).into_galley(ui, wrap, w, egui::FontSelection::Default).size().y + gap
+        egui::WidgetText::from(ddc_ui::rtl::display(t).into_owned()).into_galley(ui, wrap, w, egui::FontSelection::Default).size().y + gap
     });
     let under = roof_h + th.control_h(ddc_ui::theme::ControlSize::Medium) + gap + space::MD;
     let height = ui.clip_rect().bottom() - ui.cursor().top() - under;
@@ -495,7 +495,7 @@ fn list_ui(
         });
     ui.spacing_mut().scroll = bar;
     if let Some(text) = roof {
-        let link = ui.link(text);
+        let link = crate::ui_kit::link_named(ui, &ddc_ui::rtl::display(&text), &text);
         note(ui, "roof", link.rect);
         if link.clicked() {
             out = Some(Out::Roof);
