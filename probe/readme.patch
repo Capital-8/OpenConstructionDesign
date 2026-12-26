@@ -10,9 +10,9 @@
 -
 -<details>
 -<summary><b>The full first prompt</b></summary>
-+The picture below is not the answer to that prompt. A later agent session wrote the tower again as one
-+script, built with version 2.1.2: 9,856 parts, with one joint riveted in full. The drawing of the joint and
-+the elevation come from the same script.
++The picture goes further than that prompt: in a later session an agent wrote the tower again as one
++script, built with version 2.1.2, 9,856 parts, with one joint riveted in full. The drawing of the joint
++and the elevation come from the same script.
 +
 +<p align="center"><picture><source media="(max-width: 700px)" srcset="docs/images/readme/story/eiffel-joint-phone.webp"><img src="docs/images/readme/story/eiffel-joint.webp" alt="A lattice model of the Eiffel Tower seen from the ground, a line from its shaft to one riveted joint with the sections of its parts, the dimensioned drawing of that joint, and the south elevation with the levels from 0 to 330 m" width="100%"></picture></p>
 +

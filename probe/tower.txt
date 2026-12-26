@@ -8,27 +8,37 @@ run view.gfx_quality
 run ui.clean_screen
 frames 8
 sky noon
-cam -60,-135,2 2,0,66
-render reset preset=final focal=21 vertical=off sun=215/40 ev=0.4 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
+cam -70,-158,2 1,0,78
+render reset preset=final focal=22 vertical=off sun=215/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
-shot near.png
+shot v1.png
 sky noon
-cam -52,-112,1.8 6,0,62
-render reset preset=final focal=18 vertical=off sun=205/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
+cam -70,-158,2 1,0,78
+render reset preset=final focal=20 vertical=off sun=215/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
-shot near2.png
+shot v2.png
 sky noon
-cam -9.3,-20.1,129.7 -8.05,-17,130.75
-render reset preset=final focal=36 vertical=off sun=215/40 ev=0.4 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+cam -80,-180,2 1,0,88
+render reset preset=final focal=20.5 vertical=off sun=215/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
-shot site_a.png
+shot v3.png
 sky noon
-cam -9.7,-19.8,130.0 -8.05,-17,130.72
-render reset preset=final focal=36 vertical=off sun=225/35 ev=0.4 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+cam -66,-148,2 1,0,72
+render reset preset=final focal=18.5 vertical=off sun=215/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
-shot site_b.png
-sky off
-cam 0,-1500,165 0,0,165
-render reset preset=final focal=128 vertical=off sun=215/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
+shot v4.png
+sky noon
+cam -9.2,-19.7,129.9 -7.95,-17,130.75
+render reset preset=final focal=36 vertical=off sun=215/40 ev=0.8 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
 frames 60
-shot elev.png
+shot s1.png
+sky noon
+cam -9.0,-19.3,130.0 -7.9,-17,130.75
+render reset preset=final focal=36 vertical=off sun=225/50 ev=0.9 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+frames 60
+shot s2.png
+sky noon
+cam -9.2,-19.7,129.9 -7.95,-17,130.75
+render reset preset=final focal=36 vertical=off sun=235/35 ev=1.0 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+frames 60
+shot s3.png

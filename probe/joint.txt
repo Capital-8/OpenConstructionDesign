@@ -8,7 +8,7 @@ run view.gfx_quality
 run ui.clean_screen
 frames 8
 sky off
-cam -9.7,-19.9,131.4 -7.98,-17,130.75
-render reset preset=final focal=42 vertical=off sun=225/40 ev=0.6 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+cam -9.4,-19.5,131.2 -7.95,-17,130.75
+render reset preset=final focal=42 vertical=off sun=225/40 ev=0.8 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
 frames 60
 shot left.png

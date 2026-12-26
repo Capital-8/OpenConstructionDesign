@@ -10,7 +10,7 @@ local V = vec3
 local X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 local IRON = "Paint Eiffel brown #6d4b36"
 local DARK = "Paint Eiffel dark #593c2b"
-local RIVET = "Paint Eiffel rivet #7a563f"
+local RIVET = "Paint Eiffel rivet #8f6a4f"
 local STONE = "Paint limestone #cfc4ae"
 local PAVE = "Paint gravel #c9bb9c"
 local function unit(v) return v * (1 / v:length()) end
