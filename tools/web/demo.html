@@ -22,26 +22,30 @@
   #ddc.on { opacity: 1; }
   #load { position: fixed; inset: var(--bar) 0 0 0; display: grid; place-content: center; background: var(--bg); z-index: 2; transition: opacity .25s ease-out; }
   #load.off { opacity: 0; pointer-events: none; }
-  .card { width: min(420px, 86vw); display: grid; gap: 14px; }
-  .card h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  .row { display: flex; justify-content: space-between; color: var(--mute); font-variant-numeric: tabular-nums; }
-  .track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .track i { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 3px; transition: width .2s linear; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  li { display: flex; gap: 8px; align-items: center; color: var(--mute); }
-  li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; flex: none; }
-  li.now { color: var(--ink); font-weight: 500; }
-  li.now::before { border-color: var(--acc); border-right-color: transparent; animation: spin .8s linear infinite; }
-  li.done::before { background: var(--acc); border-color: var(--acc); }
-  li span:last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
-  .acts { display: flex; gap: 8px; justify-content: flex-end; }
+  .card { width: min(440px, 100vw - 40px); box-sizing: border-box; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
+  .row > :first-child { min-width: 0; }
+  .row > :last-child { flex: none; }
+  .card h1 { font-size: 17px; line-height: 1.35; margin: 0; font-weight: 600; }
+  #pct { font-size: 17px; font-weight: 600; }
+  .track { height: 8px; margin: 12px 0 10px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .track i { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 4px; transition: width .2s linear; }
+  #phase { display: flex; align-items: baseline; gap: 8px; }
+  #phase::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--acc); border-right-color: transparent; box-sizing: border-box; flex: none; align-self: center; animation: spin .8s linear infinite; }
+  #size, #time { color: var(--mute); unicode-bidi: isolate; }
+  #size { white-space: nowrap; }
+  #time { direction: ltr; }
+  .halt #phase, .halt #pct { visibility: hidden; }
+  .halt .track i { background: var(--mute); }
+  .acts { display: flex; align-items: center; gap: 16px; justify-content: flex-end; min-height: 34px; margin-top: 16px; }
   button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
   button:hover, button:focus-visible { border-color: var(--acc); }
-  #err { color: #c4372c; }
+  #err { color: var(--ink); flex: 1; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-  @media (max-width: 700px) { #note { display: none; } }
+  @media (max-width: 700px) { #note { display: none; } #top { justify-content: space-between; } #top a { overflow: hidden; text-overflow: ellipsis; } #back { flex: none; } }
+  @media (max-width: 480px) { #top .tag { display: none; } }
 </style>
 </head>
 <body>
@@ -55,12 +59,10 @@
 <div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
 <div id="load" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="card">
-    <h1 id="ttl"></h1>
+    <div class="row"><h1 id="ttl"></h1><span id="pct">0%</span></div>
     <div class="track"><i id="bar"></i></div>
-    <div class="row"><span id="pct">0%</span><span id="time">0 s</span></div>
-    <ol id="steps"></ol>
-    <div id="err" hidden></div>
-    <div class="acts"><button id="retry" hidden></button><button id="stop"></button></div>
+    <div class="row"><span id="phase"><span id="step"></span><span id="size"></span></span><span id="time">0 s</span></div>
+    <div class="acts"><span id="err" role="alert" hidden></span><button id="retry" hidden></button><button id="stop"></button></div>
   </div>
 </div>
 <script type="module">
@@ -119,8 +121,6 @@
   $("t_tag").textContent = t.tag; $("note").textContent = t.note; $("note").title = t.note;
   $("get").textContent = t.get; $("back").textContent = (document.documentElement.dir === "rtl" ? "→ " : "← ") + t.back; $("ttl").textContent = t.ttl;
   $("stop").textContent = t.stop; $("retry").textContent = t.retry;
-  $("steps").innerHTML = t.steps.map((s) => `<li><span>${s}</span><span></span></li>`).join("");
-  const steps = [...$("steps").children];
 
   const project = /^samples\/[\w-]+\.ddc$/.test(q.get("project") || "") ? q.get("project") : "samples/housing.ddc";
   const at = (path) => `editor/${path}?v=${V}`;
@@ -130,20 +130,18 @@
   const W = [70, 10, 8, 10, 2];
   let step = 0, within = 0, stopped = false;
   const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
-  const done = [];
   function show() {
     const p = Math.min(100, W.slice(0, step).reduce((a, b) => a + b, 0) + W[step] * within);
     $("bar").style.width = `${p}%`;
     $("pct").textContent = `${Math.floor(p)}%`;
     $("load").setAttribute("aria-valuenow", String(Math.floor(p)));
     $("time").textContent = secs(performance.now() - t0);
-    steps.forEach((li, i) => { li.className = i < step ? "done" : i === step ? "now" : ""; });
+    $("step").textContent = t.steps[Math.min(step, t.steps.length - 1)];
   }
   const tick = setInterval(show, 200);
   function enter(i) {
     if (stopped) throw new Error("stopped");
-    if (step < i) steps[step].lastChild.textContent = secs(performance.now() - (done[step - 1] ?? t0));
-    done[i - 1] = performance.now();
+    $("size").textContent = "";
     step = i; within = 0; show();
   }
   // lets the browser paint the new step before a call that holds the thread
@@ -163,7 +161,14 @@
     return new Blob(parts);
   }
 
-  $("stop").onclick = () => { stopped = true; ctl.abort(); clearInterval(tick); $("err").hidden = false; $("err").textContent = t.stopped; $("stop").hidden = true; $("retry").hidden = false; };
+  // the bar stays where it stood; the reason and the way on take the place of Cancel
+  function halt(why) {
+    clearInterval(tick);
+    $("load").classList.add("halt");
+    $("err").hidden = false; $("err").textContent = why;
+    $("stop").hidden = true; $("retry").hidden = false;
+  }
+  $("stop").onclick = () => { stopped = true; ctl.abort(); halt(t.stopped); };
   $("retry").onclick = () => location.reload();
 
   let ed = null, rev0 = 0;
@@ -188,7 +193,7 @@
     const progress = () => {
       const got = w[0] + m[0], all = (w[1] || w[0]) + (m[1] || m[0]);
       within = all ? Math.min(1, got / all) : 0;
-      steps[0].lastChild.textContent = `${(got / 1e6).toFixed(1)} / ${all ? (all / 1e6).toFixed(1) : "…"} ${t.mb}`;
+      $("size").textContent = `${(got / 1e6).toFixed(1)} / ${all ? (all / 1e6).toFixed(1) : "…"} ${t.mb}`;
     };
     const wasm = fetchBytes(at("ddc_web_editor_bg.wasm"), size, (g, n) => { w = [g, n]; progress(); });
     const model = fetchBytes(`${project}?v=${V}`, 0, (g, n) => { m = [g, n]; progress(); }).then((b) => b.arrayBuffer());
@@ -240,11 +245,9 @@
     if (small) lookOnlyNote(document.body, { lang, dark: matchMedia("(prefers-color-scheme: dark)").matches, onEdit: () => ed.set_view_only(false) });
     setTimeout(() => $("load").remove(), 400);
   } catch (e) {
-    clearInterval(tick);
     if (!stopped) {
       console.error(e);
-      $("err").hidden = false; $("err").textContent = t.fail;
-      $("stop").hidden = true; $("retry").hidden = false;
+      halt(t.fail);
     }
   }
 
