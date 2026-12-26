@@ -1,0 +1,16 @@
+{
+ "fam_pick.title": "משפחות",
+ "fam_pick.not_loaded": "טרם נטענה",
+ "fam_pick.whole": "כל הספרייה…",
+ "fam_pick.search": "חיפוש משפחות",
+ "fam_pick.search_window": "חיפוש חלונות",
+ "fam_pick.search_door": "חיפוש דלתות",
+ "fam_pick.sizes": {
+  "one": "מידה אחת",
+  "two": "# מידות",
+  "other": "# מידות"
+ },
+ "fam_pick.simple_window": "חלון פשוט",
+ "fam_pick.simple_door": "דלת פשוטה",
+ "fam_pick.roof": "חלונות גג: רכיב"
+}
