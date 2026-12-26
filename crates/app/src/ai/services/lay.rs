@@ -610,6 +610,9 @@ impl Run<'_, '_, '_> {
             };
             n.half = n.half.max(self.cx.ed.model.mep_run_half(n.kind, flow)?);
         }
+        if let Some(n) = nets.iter_mut().find(|n| many && n.kind == SystemKind::Power) {
+            n.half = n.half.max(self.power_half(&needs)?);
+        }
         // a unit on its own storey needs no riser
         let own = if parts.iter().all(|p| p.level.is_none()) { 0 } else { nets.iter().filter(|n| n.group == "ventilation").count() };
         let mut rising = nets.split_off(own);
@@ -1250,20 +1253,18 @@ impl Run<'_, '_, '_> {
         let mut all = vec![];
         let boards: Vec<(i64, i64)> =
             puts.iter().zip(ids).filter(|(p, _)| p.role == "board").map(|(p, id)| (p.spec.place.level, *id)).collect();
-        // every load of the storey: what this layout put, and what stood there before (appliances,
-        // fittings) with a power connector no circuit holds yet
+        // every load of the storey: what this layout put, and what stood there before
         let model = &self.cx.ed.model;
-        let linked: HashSet<(i64, String)> =
-            model.mep_port_links(None)?.into_iter().filter(|l| l.system.is_some()).map(|l| (l.comp, l.connector)).collect();
+        let stood = self.unwired(boards.iter().map(|b| b.0))?;
         let mut on: HashMap<i64, Vec<(i64, String)>> = HashMap::new();
         for (p, id) in puts.iter().zip(ids).filter(|(p, _)| p.powered()) {
             on.entry(p.spec.place.level).or_default().push((*id, "Power".to_string()));
         }
         for (level, _) in &boards {
             let have = on.entry(*level).or_default();
-            for t in model.mep_targets(*level, SystemKind::Power, None)? {
-                if !linked.contains(&t) && !have.contains(&t) {
-                    have.push(t);
+            for t in stood.get(level).into_iter().flatten() {
+                if !have.contains(t) {
+                    have.push(t.clone());
                 }
             }
         }
@@ -1303,6 +1304,9 @@ impl Run<'_, '_, '_> {
                 stopped()?;
                 // the board is on the riser after the first part
                 let riser = feeder.map(|p| (n.name.as_str(), p, !built));
+                // the first part builds the connection of the board, for the cables of all parts
+                let later = if built { vec![] } else { left.concat() };
+                let part = LayoutPart { later, ..part.clone() };
                 let planned = self.in_time(1, |m| m.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), riser));
                 let done = match planned {
                     Ok(None) => {
@@ -1348,6 +1352,41 @@ impl Run<'_, '_, '_> {
             }
         }
         Ok(all)
+    }
+
+    /// Appliances and fittings of these levels with a power connector no circuit holds yet.
+    fn unwired(&self, levels: impl Iterator<Item = i64>) -> Result<HashMap<i64, Vec<(i64, String)>>, PlanError> {
+        let model = &self.cx.ed.model;
+        let linked: HashSet<(i64, String)> =
+            model.mep_port_links(None)?.into_iter().filter(|l| l.system.is_some()).map(|l| (l.comp, l.connector)).collect();
+        let mut out = HashMap::new();
+        for level in levels {
+            let mut on = model.mep_targets(level, SystemKind::Power, None)?;
+            on.retain(|t| !linked.contains(t));
+            out.insert(level, on);
+        }
+        Ok(out)
+    }
+
+    /// Half the power riser with the lights and sockets `needs` asks for and what stands already.
+    fn power_half(&self, needs: &[Need]) -> Result<f64, PlanError> {
+        let model = &self.cx.ed.model;
+        let light = model.mep_type_power("Ceiling Panel Light", "600x1200")?;
+        let socket = model.mep_type_power("Socket Outlet", "Double")?;
+        let stood = self.unwired(self.b.levels.iter().map(|l| l.id))?;
+        let mut storeys = vec![];
+        for (i, l) in self.b.levels.iter().enumerate() {
+            let mut all = model.mep_power_need(stood.get(&l.id).map_or(&[][..], |t| t.as_slice()))?;
+            for (_, n) in self.b.rooms.iter().zip(needs).filter(|(r, _)| r.level == i) {
+                all.lights.0 += n.lights;
+                all.lights.1 += n.lights as f64 * light;
+                all.other.0 += n.sockets;
+                all.other.1 += n.sockets as f64 * socket;
+            }
+            storeys.push(all);
+        }
+        // a load no feeder carries is refused with its reason when the boards are planned
+        Ok(model.mep_power_riser_half(&storeys).unwrap_or(0.0))
     }
 
     /// The boards of all storeys in one step; the levels that were built. The others, or all when

@@ -4,7 +4,7 @@
 //! connectors, the size and the gap its runs will have, and what the planner never crosses.
 
 use super::*;
-use ddc_geom::component::{Family, Port};
+use ddc_geom::component::{Family, Port, Value};
 
 /// The run that leaves one connector of a family type, in the coordinates of the family.
 #[derive(Clone, Debug)]
@@ -105,11 +105,9 @@ impl Model {
         Ok(half(&size_for(&req, Load { flow, peak: flow, port: 0.0, count: 1, cables: 0.0 })?.0))
     }
 
-    /// The runs that leave the connectors of a family type: the model's own family of that name,
-    /// else the library's; each as wide as `flow` asks, in the unit of its system, and never less
-    /// than its connector. Drains are left out: they go down.
-    pub fn mep_exits(&self, family: &str, ty: &str, flow: f64) -> Result<Vec<Exit>, Error> {
-        let (fam, vals) = match self.family_id(family)? {
+    /// A family type with its values: the model's own family of that name, else the library's.
+    fn family_type(&self, family: &str, ty: &str) -> Result<(Family, Vec<(String, Value)>), Error> {
+        Ok(match self.family_id(family)? {
             Some(id) => {
                 let t = self.comp_type_id(id, ty)?;
                 let t = t.ok_or_else(|| Error::Invalid(format!("no type {ty} of {family}")))?;
@@ -126,7 +124,21 @@ impl Model {
                 let t = t.ok_or_else(|| Error::Invalid(format!("no type {ty} of {family}")))?;
                 (f, t)
             }
-        };
+        })
+    }
+
+    /// Electric load of a family type, W; 0 where it has none.
+    pub fn mep_type_power(&self, family: &str, ty: &str) -> Result<f64, Error> {
+        let (fam, vals) = self.family_type(family, ty)?;
+        let r = fam.resolve(&vals, &[]).map_err(|e| Error::Invalid(format!("{family}: {e}")))?;
+        Ok(r.num("Power").unwrap_or(0.0))
+    }
+
+    /// The runs that leave the connectors of a family type: the model's own family of that name,
+    /// else the library's; each as wide as `flow` asks, in the unit of its system, and never less
+    /// than its connector. Drains are left out: they go down.
+    pub fn mep_exits(&self, family: &str, ty: &str, flow: f64) -> Result<Vec<Exit>, Error> {
+        let (fam, vals) = self.family_type(family, ty)?;
         let bad = |e: ddc_geom::component::FamilyError| Error::Invalid(format!("{family}: {e}"));
         let ports = fam.ports(&fam.resolve(&vals, &[]).map_err(bad)?).map_err(bad)?;
         let profile = self.mep_profile()?;
@@ -212,6 +224,21 @@ mod tests {
         assert!((half + GAP - wide(27.0)).abs() < 1e-9, "a riser keeps the place of its run: {half}");
         let cold = |q: f64| m.mep_run_half(SystemKind::ChilledWater, q).unwrap();
         assert!(cold(12.0) > cold(2.0) + 0.02, "{} {}", cold(12.0), cold(2.0));
+    }
+
+    /// The place kept for a power riser grows with the boards it feeds and the circuits of a storey.
+    #[test]
+    fn a_power_riser_is_as_wide_as_its_cables() {
+        let m = Model::open(":memory:").unwrap();
+        let (light, socket) = (m.mep_type_power("Ceiling Panel Light", "600x1200"), m.mep_type_power("Socket Outlet", "Double"));
+        let (light, socket) = (light.unwrap(), socket.unwrap());
+        assert!(light > 0.0 && socket > light, "{light} {socket}");
+        let half = |storeys: usize, k: usize| {
+            let need = PowerNeed { lights: (40 * k, 40.0 * k as f64 * light), other: (20 * k, 20.0 * k as f64 * socket) };
+            m.mep_power_riser_half(&vec![need; storeys]).unwrap()
+        };
+        assert!(half(5, 1) > 0.07, "wider than the least place: {}", half(5, 1));
+        assert!(half(10, 1) > half(2, 1) && half(5, 4) > half(5, 1), "{} {} {} {}", half(2, 1), half(5, 1), half(10, 1), half(5, 4));
     }
 
     /// A pipe before a window is before it on either side of the wall, however the wall is drawn.
