@@ -1046,6 +1046,8 @@ mod tests {
             if down.is_some() {
                 v.r.set_placement_cull(&v.device, down);
             }
+            // every renderer starts with all bodies up: the upload that culling asks for redraws shadow maps
+            v.r.chunks.build_all(&v.device);
             Some(v)
         };
         let downs = [wgpu::DownlevelFlags::all(), wgpu::DownlevelFlags::empty()];
