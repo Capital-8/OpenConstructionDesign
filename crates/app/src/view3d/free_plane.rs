@@ -179,7 +179,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32) {
         knob(k, Vec2::ZERO);
     }
     let hot = pointer.is_some_and(|m| m.distance(at) <= super::boxdrag::HIT_PX * 0.5);
-    super::boxdrag::arrow(&painter, at, step, hot, pal.selection);
+    super::boxdrag::arrow(&painter, at, step, hot, pal);
 }
 
 #[cfg(test)]

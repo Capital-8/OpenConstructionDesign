@@ -348,13 +348,14 @@ fn on_face(b: &Aabb, face: Face, slot: (f32, f32), turn: f32) -> Vec3 {
 }
 
 /// Nothing lies on a handle here: inside the picture, off the cube and its buttons, under no panel.
+/// A tooltip is no panel: it goes with the pointer, and an arrow must not jump because of it.
 pub fn free_spot(ctx: &egui::Context, rect: Rect, p: Pos2) -> bool {
     let cube = Rect::from_min_max(Pos2::new(rect.max.x - 300.0, rect.min.y), Pos2::new(rect.max.x, rect.min.y + 190.0));
     rect.shrink(MARGIN_PX).contains(p)
         && !cube.expand(CLEAR_PX).contains(p)
         && [Vec2::ZERO, Vec2::new(CLEAR_PX, 0.0), Vec2::new(-CLEAR_PX, 0.0), Vec2::new(0.0, CLEAR_PX), Vec2::new(0.0, -CLEAR_PX)]
             .into_iter()
-            .all(|d| ctx.layer_id_at(p + d).is_none_or(|l| l == egui::LayerId::background()))
+            .all(|d| ctx.layer_id_at(p + d).is_none_or(|l| l == egui::LayerId::background() || l.order == egui::Order::Tooltip))
 }
 
 /// The handles as the person has them: each slides along its face to a free spot, and a face out
@@ -404,12 +405,12 @@ pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32
     out
 }
 
-/// A double arrow along `axis`, filled in the accent with a light rim.
-pub(super) fn arrow(p: &egui::Painter, at: Pos2, axis: Vec2, hot: bool, accent: egui::Color32) {
+/// A double arrow along `axis`, filled in the accent with a rim that sets it off the model.
+pub(super) fn arrow(p: &egui::Painter, at: Pos2, axis: Vec2, hot: bool, ov: &crate::overlay::Palette) {
     let d = if axis.length_sq() > 1e-6 { axis.normalized() } else { Vec2::new(0.0, -1.0) };
     let n = Vec2::new(-d.y, d.x);
     let k = if hot { 1.35 } else { 1.0 };
-    let fill = if hot { accent.lerp_to_gamma(egui::Color32::WHITE, 0.25) } else { accent };
+    let fill = if hot { ov.selection.lerp_to_gamma(ov.elevated, 0.25) } else { ov.selection };
     let (len, head, wide, shaft) = (21.0 * k, 12.0 * k, 9.0 * k, 3.5 * k);
     let shapes = |stroke: egui::Stroke, fill: egui::Color32| {
         for s in [1.0f32, -1.0] {
@@ -421,7 +422,7 @@ pub(super) fn arrow(p: &egui::Painter, at: Pos2, axis: Vec2, hot: bool, accent: 
         p.add(egui::Shape::convex_polygon(vec![at + reach + n * shaft, at - reach + n * shaft, at - reach - n * shaft, at + reach - n * shaft], fill, stroke));
     };
     // the rim first, the body over it
-    shapes(egui::Stroke::new(5.0, egui::Color32::WHITE), egui::Color32::WHITE);
+    shapes(egui::Stroke::new(5.0, ov.elevated), ov.elevated);
     shapes(egui::Stroke::NONE, fill);
 }
 
@@ -461,7 +462,7 @@ fn hint_spot(rect: Rect, at: Pos2, size: Vec2, handles: &[HandlePos]) -> Pos2 {
 
 /// A short note on a chip that reads over any model.
 fn chip(p: &egui::Painter, rect: Rect, at: Pos2, text: String, ov: &crate::overlay::Palette) {
-    let galley = p.layout(text, egui::FontId::proportional(14.0), ov.selection, 340.0);
+    let galley = p.layout(text, egui::FontId::proportional(ddc_ui::sem::type_size::TITLE), ov.selection, 340.0);
     let size = galley.size() + Vec2::new(16.0, 10.0);
     let inner = rect.shrink(8.0);
     let min = (at - size * 0.5).clamp(inner.min, (inner.max - size).max(inner.min));
@@ -512,7 +513,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
     }
     let handles = screen_handles(v, ui.ctx(), rect, aspect, b);
     for h in &handles {
-        arrow(&p, h.screen, h.axis_px, v.boxed.is_hot(h.face), ov.selection);
+        arrow(&p, h.screen, h.axis_px, v.boxed.is_hot(h.face), ov);
     }
     if let (Some(face), Some(start)) = (v.boxed.active(), v.boxed.start_box()) {
         if let Some(h) = handles.iter().find(|h| h.face == face) {
@@ -527,7 +528,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
     } else if !v.boxed.pulled && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) {
         if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
             let text = v.nav.t("v3d.box.whole").to_owned();
-            let galley = p.layout(text.clone(), egui::FontId::proportional(14.0), ov.selection, 340.0);
+            let galley = p.layout(text.clone(), egui::FontId::proportional(ddc_ui::sem::type_size::TITLE), ov.selection, 340.0);
             let size = galley.size() + Vec2::new(16.0, 10.0);
             let at = hint_spot(rect, top.screen, size, &handles);
             ui.ctx().data_mut(|d| d.insert_temp(hint_id(), Rect::from_center_size(at, size)));
@@ -753,6 +754,29 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
 mod tests {
     use super::*;
     use ddc_render::Ray;
+
+    /// The tooltip of one arrow over the place of the next: that arrow stays where it was seen.
+    #[test]
+    fn a_tooltip_does_not_push_a_box_handle_away() {
+        let at = Pos2::new(300.0, 400.0);
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0));
+        let free_under = |order: egui::Order| {
+            let ctx = egui::Context::default();
+            let mut free = true;
+            for _ in 0..3 {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    egui::Area::new(egui::Id::new("over")).order(order).fixed_pos(at - Vec2::splat(40.0)).show(ctx, |ui| {
+                        ui.allocate_space(Vec2::splat(80.0));
+                    });
+                    free = free_spot(ctx, screen, at);
+                });
+            }
+            free
+        };
+        assert!(free_under(egui::Order::Tooltip), "a tooltip took the place of the arrow");
+        assert!(!free_under(egui::Order::Middle), "an arrow stands under a panel");
+    }
 
     fn unit_box() -> Aabb {
         Aabb {
