@@ -206,8 +206,13 @@ impl MeshSet {
             .collect();
         let db = m.sql();
         let level_of = |table: &str, id: i64| -> Option<String> {
+            // an opening stands on the level of its wall
+            let sql = match table {
+                "opening" => "SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1".to_string(),
+                _ => format!("SELECT level FROM {table} WHERE id=?1"),
+            };
             let lv: Option<i64> = db
-                .query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| r.get(0))
+                .query_row(&sql, [id], |r| r.get(0))
                 .optional()
                 .ok()
                 .flatten()
@@ -346,10 +351,16 @@ impl MeshSet {
             let cat = doors.get(&i.id).map_or("comp", |k| if k == "door" { "door" } else { "window" });
             add(&mut out, "comp", i.id, cat, &mesh, format!("{cat} {}", i.id));
         }
+        // plain doors and windows, at the detail the 3D view shows
+        let lod = m.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
+        let fills = m.plain_opening_fills(lod).map_err(e)?;
+        for f in &fills {
+            let cat = if f.door { "door" } else { "window" };
+            add(&mut out, "opening", f.opening, cat, &f.mesh, format!("{cat} {}", f.opening));
+        }
         // solids and freeform patches are model bodies too: every mesh export carries them
         crate::exact::model::add_solids(m, &mut out)?;
         // family components, at the detail the 3D view shows; one that is a solid's copy is written there
-        let lod = m.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
         let solid_comps: Vec<i64> = {
             let mut st = db.prepare("SELECT comp FROM solid_comp").map_err(|x| x.to_string())?;
             let rows = st.query_map([], |r| r.get(0)).map_err(|x| x.to_string())?;
@@ -381,11 +392,9 @@ impl MeshSet {
         }
         let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap_or(0);
         let plain = count("SELECT COUNT(*) FROM opening WHERE kind<>'void' AND id NOT IN (SELECT opening FROM opening_comp)");
-        if plain > 0 {
-            warns.push(format!(
-                "the leaves and panes of {plain} plain door or window opening(s) are left out, their holes are cut: \
-                 `ddc-app --file <in> --export <out>` writes them"
-            ));
+        let bare = plain - fills.len() as i64;
+        if bare > 0 {
+            warns.push(format!("{bare} door or window opening(s) in a wall too thin for a frame are written as holes only"));
         }
         let bars = count("SELECT COUNT(*) FROM rebar_set");
         if bars > 0 {
@@ -887,6 +896,52 @@ pub(crate) mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let e = import_into(&mut m, &MeshSet::default(), "a.obj", None).unwrap_err();
         assert!(e.contains("no triangles"), "{e}");
+    }
+
+    /// Plain doors and windows stand in their holes: raised and off-axis walls, arcs, leaning walls.
+    #[test]
+    fn from_model_carries_the_leaves_and_panes_of_plain_openings() {
+        use ddc_model::{LayerSpec, OpeningSpec, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 3.0).unwrap();
+        let wall_type = m
+            .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.3 }])
+            .unwrap();
+        let mut wall = |y: f64, offset0| {
+            m.add_wall(&WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.5, height: 3.0, wall_type, offset0 })
+                .unwrap()
+        };
+        let (plain, side, leaning) = (wall(0.0, None), wall(5.0, Some(0.0)), wall(10.0, None));
+        m.set_wall_lean(leaning, ddc_geom::wall_lean::Lean::new(0.2, 1.0)).unwrap();
+        let hole = |along: f64, sill: f64, kind: &str| OpeningSpec { along, width: 1.0, sill, height: 1.5, kind: kind.into() };
+        let door = m.add_opening(plain, &hole(1.0, 0.0, "door")).unwrap();
+        let window = m.add_opening(side, &hole(3.0, 0.9, "window")).unwrap();
+        let tilted = m.add_opening(leaning, &hole(3.0, 0.9, "window")).unwrap();
+        let void = m.add_opening(plain, &hole(4.0, 0.0, "void")).unwrap();
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        assert!(!warns.iter().any(|w| w.contains("opening")), "{warns:?}");
+        let part = |id: i64| set.parts.iter().find(|p| p.key == format!("opening:{id}"));
+        assert!(part(void).is_none(), "a void has no leaf");
+        // (opening, middle in plan, lowest and highest edge of the hole)
+        for (id, at, z) in [(door, (1.5, 0.0), (3.5, 5.0)), (window, (3.5, 5.15), (4.4, 5.9))] {
+            let p = part(id).unwrap_or_else(|| panic!("no body for {id}"));
+            assert_eq!(p.level.as_deref(), Some("L1"));
+            let (lo, hi) = p.bbox().unwrap();
+            // casings, sill and board reach a little past the hole
+            assert!(((lo[0] + hi[0]) / 2.0 - at.0).abs() < 0.05, "{id}: {lo:?} {hi:?}");
+            assert!(lo[1] > at.1 - 0.4 && hi[1] < at.1 + 0.4, "{id}: {lo:?} {hi:?}");
+            assert!((lo[2] - z.0).abs() < 0.1 && (hi[2] - z.1).abs() < 0.1, "{id}: {lo:?} {hi:?}");
+        }
+        assert_eq!((part(door).unwrap().category.as_str(), part(window).unwrap().category.as_str()), ("door", "window"));
+        // the leaning window: its top stands to the left of its foot
+        let p = part(tilted).unwrap();
+        let (lo, hi) = p.bbox().unwrap();
+        let mean = |top: bool| {
+            let mid = (lo[2] + hi[2]) / 2.0;
+            let y: Vec<f64> = p.positions.iter().filter(|q| (q[2] > mid) == top).map(|q| q[1]).collect();
+            y.iter().sum::<f64>() / y.len() as f64
+        };
+        assert!(mean(true) > mean(false) + 0.1, "{} {}", mean(true), mean(false));
     }
 
     #[test]
