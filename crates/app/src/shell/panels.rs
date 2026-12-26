@@ -1877,7 +1877,10 @@ impl EditorApp {
                 self.view.sel_cache = Default::default();
                 // the parts of the picture already on screen keep the person's camera
                 if only_seen {
-                    self.view.keep_camera();
+                    // a first fit that is still due is not cancelled
+                    if !self.view.needs_fit() {
+                        self.view.keep_camera();
+                    }
                 } else if !parts_arrived {
                     self.view.refit();
                 }
