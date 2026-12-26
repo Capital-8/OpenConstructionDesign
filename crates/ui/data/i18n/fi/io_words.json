@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "tiedostossa ei ole tilaa, tulkittu vaiheeksi {phase}",
  "io.w.ifcImpPhaseUnknown": "tiedoston vaihetta {phase} ei ole tässä projektissa: sen elementit noudattavat tilaansa",
  "io.w.ifcImpPhasesKept": "vaiheet: {n} elementtiä on muuttunut sekä tiedostossa että täällä viime tuonnin jälkeen; omat muutoksesi säilytettiin",
+ "io.w.ifcImpKeptHere": "{n} arvoa säilyy sellaisina kuin ne ovat täällä; tiedostossa on muut arvot: {list}",
  "io.w.siteImpNoCrs": "ei koordinaatistoa: koordinaatteja käytetään sellaisinaan",
  "io.w.siteImpConverted": "muunnettu järjestelmästä {from} järjestelmään {to}",
  "io.w.siteImpFollowTerrain": "tasaisten kohteiden korkeudet seuraavat maastoa",

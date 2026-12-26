@@ -2343,7 +2343,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     if !lk.types_kept.is_empty() {
         let (n, some) = (lk.types_kept.len(), lk.types_kept.iter().take(5).cloned().collect::<Vec<_>>().join(", "));
-        lk.sync.warnings.push(format!("{n} doors or windows keep the type they have here; the file names another: {some}"));
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpKeptHere", &[("n", &n.to_string()), ("list", &some)]));
     }
     if !unmatched.is_empty() {
         lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);
