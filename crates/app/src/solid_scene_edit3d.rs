@@ -118,6 +118,32 @@ fn level_dz(m: &Model, level: i64, z0: f64) -> Result<f64, Error> {
     Ok(e - z0)
 }
 
+/// Handles of solid `id`. A part of a connection is rebuilt with it, so a size written into the
+/// part would be lost: only the plate whose thickness the connection keeps has a handle.
+fn handles(m: &Model, id: i64, s: &ddc_model::SolidSpec, dz: f64) -> Result<Vec<ss::Grip>, Error> {
+    if m.steel_conn_of_part(id)?.is_none() {
+        return Ok(ss::grips3(s, dz));
+    }
+    Ok(match m.steel_conn_plate(id)? {
+        Some(_) => ss::plate_grip(s, dz).into_iter().collect(),
+        None => vec![],
+    })
+}
+
+fn stale<T>(v: Option<T>) -> Result<T, Error> {
+    v.ok_or_else(|| Error::Invalid("stale grip".into()))
+}
+
+fn bad_size() -> Error {
+    Error::Invalid("solid: invalid size or path".into())
+}
+
+/// Plate thickness at `to`, in whole millimetres.
+fn plate_size(k: &ss::Grip, to: V3) -> Result<f64, Error> {
+    let t = (ss::value(k, to) * 1000.0).round() / 1000.0;
+    if t >= 0.001 { Ok(t) } else { Err(bad_size()) }
+}
+
 struct SolidGrips;
 
 impl Provider for SolidGrips {
@@ -129,7 +155,7 @@ impl Provider for SolidGrips {
         let s = m.solid(t.id)?;
         let dz = level_dz(m, s.level, o.z)?;
         let plan = v3(o.x, o.y, 0.0);
-        Ok(ss::grips3(&s, dz)
+        Ok(handles(m, t.id, &s, dz)?
             .into_iter()
             .map(|k| Grip3 {
                 target: t,
@@ -156,13 +182,42 @@ impl Provider for SolidGrips {
         let h = Handle::from_code(code).ok_or_else(|| Error::Invalid("foreign grip".into()))?;
         let s = m.solid(gr.target.id)?;
         let dz = level_dz(m, s.level, o.z)?;
-        let k = ss::grips3(&s, dz)
+        let k = stale(handles(m, gr.target.id, &s, dz)?.into_iter().find(|k| k.handle == h))?;
+        let to = d(to) + v3(o.x, o.y, 0.0);
+        if h == Handle::Plate {
+            let (conn, mut spec) = stale(m.steel_conn_plate(gr.target.id)?)?;
+            spec.params.plate = Some(plate_size(&k, to)?);
+            return m.update_steel_conn(conn, &spec);
+        }
+        m.update_solid(gr.target.id, &ss::apply_at(&s, &k, to, dz).ok_or_else(bad_size)?)
+    }
+
+    fn preview(&self, m: &Model, o: SceneOrigin, gr: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+        let plan = v3(o.x, o.y, 0.0);
+        let s = m.solid(gr.target.id)?;
+        let dz = level_dz(m, s.level, o.z)?;
+        let h = match gr.role {
+            Role3::Ext(code) => Handle::from_code(code),
+            _ => None,
+        };
+        let all = if h == Some(Handle::Plate) { ss::plate_grip(&s, dz).into_iter().collect() } else { ss::grips3(&s, dz) };
+        let k = stale(all.into_iter().find(|k| Some(k.handle) == h))?;
+        let at = d(to) + plan;
+        let next = if k.handle == Handle::Plate {
+            // the connection may take it to both sides of its plane; the size is what is shown
+            plate_size(&k, at)?;
+            None
+        } else {
+            Some(ss::apply_at(&s, &k, at, dz).ok_or_else(bad_size)?)
+        };
+        let mut out: Vec<Vec<Vec3>> = next
+            .map(|n| ss::outlines(&n, dz))
+            .unwrap_or_default()
             .into_iter()
-            .find(|k| k.handle == h)
-            .ok_or_else(|| Error::Invalid("stale grip".into()))?;
-        let next = ss::apply_at(&s, &k, d(to) + v3(o.x, o.y, 0.0), dz)
-            .ok_or_else(|| Error::Invalid("solid: invalid size or path".into()))?;
-        m.update_solid(gr.target.id, &next)
+            .map(|l| l.into_iter().map(|p| g(p - plan)).collect())
+            .collect();
+        out.push(vec![gr.pos, to]);
+        Ok(out)
     }
 }
 

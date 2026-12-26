@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Plates, blocks and other straight-sided solids have an arrow on every side in 3D: the side is dragged or its size is typed, holes stay where they are.
+- The thickness of a connection plate is dragged in 3D and kept by the connection, which is built again with it. Before, a size pulled on a part of a connection was lost with the next change of its members.
+- A beam with a rectangular section has arrows for its width and depth in 3D. Other beams and columns of the same type keep their size.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
