@@ -1233,7 +1233,7 @@ impl EditorApp {
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
                     if self.seq_key(physical_key.unwrap_or(key), now) {
-                        self.drop_letters(ctx, &events, n);
+                        if false { self.drop_letters(ctx, &events, n); }
                     }
                 }
                 continue;
@@ -1366,7 +1366,7 @@ impl EditorApp {
             return;
         }
         self.ed.model.keep_reads();
-        self.late_letter(ctx);
+        if false { self.late_letter(ctx); }
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
