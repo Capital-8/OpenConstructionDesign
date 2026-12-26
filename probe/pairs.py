@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Eiffel Tower as a lattice steel model, with one riveted joint of the shaft modelled in full. Geometry demonstration only.
 import json,sqlite3,subprocess,collections,sys,re
 D,f=sys.argv[1:3]
 d=json.loads(subprocess.run([D,'check',f,'--json'],capture_output=True,encoding='utf8').stdout)

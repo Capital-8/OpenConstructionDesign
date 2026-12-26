@@ -350,13 +350,20 @@ local function nodeframe()
   local f = FACES[JF]
   local a0, b0, a1, b1 = corner(1, LEVELS[JL - 1]), corner(2, LEVELS[JL - 1]), corner(1, LEVELS[JL]), corner(2, LEVELS[JL])
   local a2, b2 = corner(1, LEVELS[JL + 1]), corner(2, LEVELS[JL + 1])
-  return a0, b0, a1, b1, a2, b2
+  if pass < 4 then return a0, b0, a1, b1, a2, b2 end
+  -- laid flat for the drawing: seen from outside, up the tower is up the sheet
+  local n = unit((b0 - a0):cross(a1 - a0))
+  local r = unit(b1 - a1)
+  local u = n:cross(r)
+  local function M(q) local d = q - b1; return V(d:dot(r), d:dot(u), d:dot(n) + 0.5) end
+  return M(a0), M(b0), M(a1), M(b1), M(a2), M(b2)
 end
 local function riveted()
   local a0, b0, a1, b1, a2, b2 = nodeframe()
   local n = unit((b0 - a0):cross(a1 - a0))
   local h = unit(a1 - b1) -- into the face
-  local v = n:cross(h); if v.z < 0 then v = v * -1 end
+  local v = h:cross(n)
+  if v:dot(b2 - b1) < 0 then v = v * -1 end
   local p = b1
   local holes = {}
   local heads = 0
@@ -381,8 +388,9 @@ local function riveted()
   -- the two diagonals and the strut, whole up to their other ends
   local function member(kind, to, off, count, pitch, d, edge)
     local dir = unit(to - p)
+    if pass == 4 then to = p + dir * 1.45; off = 0 end
     local a = p + dir * S0[kind]
-    pair(kind, a, to - dir * off, n, kind == "diagonal" and dir.z > p.z * 0 and (dir.z > 0 and 1 or -1) or 1)
+    pair(kind, a, to - dir * off, n, kind == "diagonal" and dir:dot(v) < 0 and -1 or 1)
     local grip = G + 2 * SEC[kind][2]
     for i = 0, count - 1 do
       local c = a + dir * (edge + i * pitch)
@@ -416,7 +424,8 @@ local function riveted()
       end
     end
   end
-  for i = -11, 11 do
+  local reach = pass == 4 and 6 or 11
+  for i = -reach, reach do
     for _, s in ipairs{-1, 1} do
       rivet(p - h * 0.100 + n * (s * 0.120) + cd * (i * 0.16), h, 0.032, 0.022, "rivet d22 x 32")
     end
@@ -514,8 +523,12 @@ if pass == 0 or pass == 2 then
   around("spire", spire)
   top()
 elseif pass > 2 then
-  local _, b0, _, b1, _, b2 = nodeframe()
-  chordset("chord", b1 - unit(b1 - b0) * 2.4, b1, X * -1, Y * -1)
-  chordset("chord", b1, b1 + unit(b2 - b1) * 2.4, X * -1, Y * -1)
+  local CH = pass == 4 and 1.05 or 2.4
+  local _, b0, a1, b1, _, b2 = nodeframe()
+  local n = unit((b1 - a1):cross(b2 - b1))
+  if pass == 3 then n = Y * -1 end
+  local h = pass == 4 and unit(a1 - b1) or X * -1
+  chordset("chord", b1 - unit(b1 - b0) * CH, b1, h, n)
+  chordset("chord", b1, b1 + unit(b2 - b1) * CH, h, n)
   riveted()
 end
