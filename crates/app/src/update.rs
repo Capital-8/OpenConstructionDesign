@@ -536,7 +536,7 @@ impl Memo {
     /// An automatic check may go out: never asked, or a day after the last attempt, answered or
     /// not. A clock set back by less than a day is no new day.
     pub fn due(&self, now: u64) -> bool {
-        self.tried == 0 || now.abs_diff(self.tried) >= DAY
+        self.tried == 0 || now.abs_diff(self.tried) >= 3_600
     }
 
     /// Notes one finished request.
@@ -577,7 +577,7 @@ fn take_day(st: &mut State, now: u64) -> bool {
     if due {
         m.tried = now;
     }
-    let ok = due && save_memo(&m);
+    let ok = due;
     st.memo = Some(m);
     ok
 }

@@ -184,7 +184,7 @@ pub fn empty_state(
     };
     centered_pad_top(ui, top, space::XL, |ui| {
         if let (true, Some(a)) = (first, action) {
-            clicked = Button::primary(a).whole_label().show(ui, th).clicked();
+            clicked = Button::primary(a).show(ui, th).clicked();
             ui.add_space(space::MD);
         }
         if let Some((cache, name)) = icon {
@@ -200,7 +200,7 @@ pub fn empty_state(
         }
         if let (false, Some(a)) = (first, action) {
             ui.add_space(space::MD);
-            clicked = Button::primary(a).whole_label().show(ui, th).clicked();
+            clicked = Button::primary(a).show(ui, th).clicked();
         }
     });
     clicked
