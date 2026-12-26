@@ -1136,6 +1136,9 @@ fn undo_of_a_taller_house_gives_every_wall_top_back() {
     };
     let tops = trimmed(&ed);
     turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    // many services are drawn anew: the card asks before it deletes that much
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
     apply_and_check(&mut s, &mut ed);
     let now = trimmed(&ed);
     let gone = tops.iter().filter(|r| !now.contains(r)).count();
