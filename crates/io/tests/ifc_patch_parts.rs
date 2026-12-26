@@ -9,14 +9,15 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
+use ddc_geom::csg::BoolOp;
 use ddc_geom::stair::Shape;
 use ddc_io::ifc::patch::{
-    base_rebase, check_patched, patch_file, PatchError, PatchOutput, DOUBT_NESTED, DOUBT_SHARED,
-    REASON_SCHEMA,
+    base_rebase, check_patched, has_changes, patch_file, PatchError, PatchOutput, DOUBT_NESTED, DOUBT_SHARED,
+    REASON_NEW,
 };
 use ddc_io::ifc::{export_ifc, import_ifc_file};
 use ddc_model::{
-    MepDomain, MepSection, MepShape, Model, RailingHost, RailingSpec, RampSpec, RunSpec,
+    BoolRequest, Form, MassSpec, MepDomain, MepSection, MepShape, Model, RailingHost, RailingSpec, RampSpec, RunSpec,
     StairSpec, SystemKind,
 };
 
@@ -363,7 +364,7 @@ fn new_stair_with_flights_patched_not_rewritten() {
     assert!(p
         .will_not
         .iter()
-        .any(|w| w.0 == "stair" && w.1 == REASON_SCHEMA));
+        .any(|w| w.0 == "stair" && w.1 == REASON_NEW));
     let out = f.output();
     assert!(new_of(&f.text, &out, "IFCSTAIR").is_empty());
     assert!(new_of(&f.text, &out, "IFCSTAIRFLIGHT").is_empty());
@@ -430,6 +431,112 @@ fn untouched_lines_byte_identical() {
             assert!(id_of(&st).is_some_and(|i| i > LAST), "{s}: {st}");
         }
     }
+}
+
+/// A 4 x 4 x 3 m block on L1 with a 1 x 1 m hole through it: the result, the block and the post.
+fn drilled(f: &mut Fx) -> [i64; 3] {
+    let level = f.level("L1");
+    let mut add = |name: &str, lo, hi| {
+        let form = Form::Cuboid { lo, hi };
+        f.m.add_mass(&MassSpec { level, name: name.into(), void: false, inplace: false, form }).unwrap()
+    };
+    let a = add("Block", (10., 0., 0.), (14., 4., 3.));
+    let b = add("Post", (11., 1., -1.), (12., 2., 4.));
+    let r = f.m.apply_boolean(&BoolRequest { op: BoolOp::Subtract, a, b, name: Some("Drilled".into()) }).unwrap();
+    [r, a, b]
+}
+
+/// Volume, lowest and highest corner (to 0.1 mm) of the forms that count.
+fn forms(m: &Model) -> Vec<(f64, [f64; 6])> {
+    let near = |v: f64| (v * 1e4).round() / 1e4;
+    let one = |x: ddc_model::MassMeasure| {
+        let (lo, hi) = m.mass_body(x.mass).unwrap().bbox().unwrap();
+        (near(x.volume), [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z].map(near))
+    };
+    m.mass_measures().unwrap().into_iter().map(one).collect()
+}
+
+/// The GlobalIds of the proxies, one for each form.
+fn form_guids(t: &str) -> Vec<String> {
+    let of = |s: &String| s.split('\'').nth(1).unwrap().to_string();
+    statements(t).iter().filter(|s| s.contains("=IFCBUILDINGELEMENTPROXY(")).map(of).collect()
+}
+
+/// A drilled form is appended once, whatever is saved after it, here and in a project that read
+/// the file; the lines of the source stay as they are.
+#[test]
+fn a_drilled_form_is_appended_once_and_stays_itself() {
+    for s in SCHEMAS {
+        let mut f = setup("drill", s);
+        drilled(&mut f);
+        let want = forms(&f.m);
+        assert_eq!(want, [(45.0, [10.0, 0.0, 3.0, 14.0, 4.0, 6.0])], "{s}");
+        assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(true), "{s}");
+        let before = f.text.clone();
+        f.over_source(str::to_string);
+        let saved = f.text.clone();
+        let k = before.rfind("ENDSEC;").unwrap();
+        assert!(saved.starts_with(&before[..k]) && saved.ends_with(&before[k..]), "{s}: a line of the source changed");
+        assert_eq!(form_guids(&saved).len(), 1, "{s}: the parts are not written");
+        assert_refs_valid(&saved);
+
+        let dir = f.dir.join("other");
+        fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("a.ifc");
+        fs::write(&copy, &saved).unwrap();
+        let mut other = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
+        import_ifc_file(&mut other, &copy).unwrap();
+        assert_eq!(forms(&other), want, "{s}: read from the file");
+        let key = other.sources().unwrap().remove(0).source;
+        let other = Fx { src: copy, out: dir.join("out.ifc"), dir, m: other, key, text: saved.clone() };
+        // closed and opened again
+        f.m = Model::open(":memory:").unwrap();
+        f.m = Model::open(f.dir.join("w.ddc").to_str().unwrap()).unwrap();
+
+        for mut f in [f, other] {
+            assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "{s}: saved");
+            let p = f.patch().unwrap();
+            assert!(p.no_changes, "{s}");
+            assert_eq!(f.output(), saved, "{s}: a save without changes writes the same bytes");
+            f.m.sql().execute("UPDATE wall SET height=2.5", []).unwrap();
+            f.over_source(str::to_string);
+            assert_ne!(f.text, saved, "{s}: the wall is written");
+            assert_eq!(form_guids(&f.text), form_guids(&saved), "{s}: one form, the same GlobalId");
+            assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "{s}: saved again");
+            assert_eq!(forms(&f.m), want, "{s}: the project");
+            assert_eq!(forms(&f.reread()), want, "{s}: the file");
+        }
+    }
+}
+
+/// IFC2X3 has no body for a form: each form that counts is named once, the rest is saved, and the
+/// project keeps everything.
+#[test]
+fn a_form_an_ifc2x3_file_cannot_hold_is_named_and_the_rest_saved() {
+    let mut f = setup("form", "IFC2X3");
+    let [r, ..] = drilled(&mut f);
+    let level = f.level("L1");
+    let form = Form::Cuboid { lo: (20., 0., 0.), hi: (21., 1., 1.) };
+    let plain = f.m.add_mass(&MassSpec { level, name: "Plain".into(), void: false, inplace: false, form }).unwrap();
+    f.m.sql().execute("UPDATE wall SET height=2.5", []).unwrap();
+    let (all, want) = (f.m.masses().unwrap(), forms(&f.m));
+    let p = f.done();
+    let mut named: Vec<(&str, Option<i64>, &str)> =
+        p.will_not.iter().enumerate().map(|(i, w)| (w.0.as_str(), p.rows.get(&i).copied(), w.1.as_str())).collect();
+    named.sort();
+    let mut expect = [("mass", Some(r), REASON_NEW), ("mass", Some(plain), REASON_NEW)];
+    expect.sort();
+    assert_eq!(named, expect);
+    assert!(p.stats.warnings.iter().all(|w| !w.contains("mass")), "named once: {:?}", p.stats.warnings);
+    assert_eq!((p.edited, p.added), (1, 0), "the wall is written");
+
+    f.over_source(str::to_string);
+    assert!(form_guids(&f.text).is_empty());
+    f.done();
+    assert_eq!(f.output(), f.text, "the next save repeats nothing");
+    assert_eq!((f.m.masses().unwrap(), forms(&f.m)), (all, want), "the project keeps them");
+    let wall: f64 = f.reread().sql().query_row("SELECT height FROM wall", [], |r| r.get(0)).unwrap();
+    assert!((wall - 2.5).abs() < 1e-6, "{wall}");
 }
 
 #[test]

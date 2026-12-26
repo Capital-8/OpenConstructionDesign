@@ -18,7 +18,7 @@ use super::lines::{
 use super::refs::{probe, Index};
 use super::{
     doubt, failed, GeomEdit, Out, PatchError, Units, Work, DOUBT_BUILDING, DOUBT_EDIT,
-    DOUBT_NESTED, DOUBT_STRUCTURE, REASON_EXPORT, REASON_SCHEMA,
+    DOUBT_NESTED, DOUBT_STRUCTURE, REASON_EXPORT, REASON_NEW, REASON_SCHEMA,
 };
 use crate::ifc::export::sink::export_rows;
 use crate::ifc::schema_spec::IfcSchema;
@@ -1284,7 +1284,7 @@ pub(super) fn run(
         let fits = tx.check(ex_id, true, &mut seen).is_ok()
             && kids.iter().all(|k| tx.check(*k, true, &mut seen).is_ok());
         if !fits {
-            o.deny(&table, row, "", REASON_SCHEMA);
+            o.deny(&table, row, "", REASON_NEW);
             continue;
         }
         let mut named = Vec::with_capacity(kids.len());

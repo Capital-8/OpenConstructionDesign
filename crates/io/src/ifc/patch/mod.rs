@@ -47,6 +47,8 @@ pub const DOUBT_NESTED: &str = "ifc_patch.fallback.nested";
 pub const DOUBT_SHARED: &str = "ifc_patch.fallback.shared_part";
 
 pub const REASON_SCHEMA: &str = "ifc_patch.reason.schema";
+/// A new element, by the same cause.
+pub const REASON_NEW: &str = "ifc_patch.reason.new_schema";
 pub const REASON_PROP: &str = "ifc_patch.reason.prop";
 /// A weight of a source that an earlier build read without its unit.
 pub const REASON_MASS: &str = "ifc_patch.reason.mass";
@@ -111,6 +113,8 @@ pub struct PatchOutput {
     pub stats: ExportStats,
     /// (kind, catalog key of the reason): edits the file's schema cannot hold.
     pub will_not: Vec<(String, String)>,
+    /// Row id of an entry of `will_not` that is about one element, by its index.
+    pub rows: BTreeMap<usize, i64>,
     /// (kind, row id or -1 for every row, field or "" for every field): the edits that are not in
     /// the output, one by one.
     pub unwritten: HashSet<(String, i64, String)>,
@@ -188,6 +192,7 @@ struct Out {
     pub replace: HashMap<u32, Vec<u8>>,
     pub remove: HashSet<u32>,
     pub will_not: Vec<(String, String)>,
+    pub rows: BTreeMap<usize, i64>,
     pub unwritten: HashSet<(String, i64, String)>,
     pub warnings: Vec<String>,
     pub new_guids: HashSet<String>,
@@ -210,6 +215,9 @@ impl Out {
     /// An edit the output does not hold: a row in the report, and the edit stays pending.
     /// `id` -1 and `field` "" stand for every row and every field.
     pub fn deny(&mut self, kind: &str, id: i64, field: &str, reason: &str) {
+        if id >= 0 {
+            self.rows.insert(self.will_not.len(), id);
+        }
         self.will_not.push((kind.to_string(), reason.to_string()));
         self.unwritten
             .insert((kind.to_string(), id, field.to_string()));
@@ -236,6 +244,7 @@ impl Out {
             replace: HashMap::new(),
             remove: HashSet::new(),
             will_not: vec![],
+            rows: BTreeMap::new(),
             unwritten: HashSet::new(),
             warnings: vec![],
             new_guids: HashSet::new(),
@@ -1043,6 +1052,7 @@ pub fn patch_file(
     Ok(PatchOutput {
         stats,
         will_not: o.will_not.clone(),
+        rows: o.rows.clone(),
         unwritten: o.unwritten.clone(),
         edited: o.edited,
         added: o.added,
