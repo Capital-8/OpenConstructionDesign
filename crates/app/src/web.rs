@@ -207,6 +207,7 @@ fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64) -> String {
         .unwrap_or_default();
     serde_json::json!({
         "frame": frame,
+        "why": ctx.repaint_causes().iter().map(|c| format!("{c:?}")).collect::<Vec<_>>(),
         "view3d": a.view3d,
         "scene_meshes": a.scene.meshes.len() + a.scene.instanced.len(),
         "selected": a.ed.selection.len(),
