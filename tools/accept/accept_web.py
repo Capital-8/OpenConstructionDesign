@@ -28,7 +28,7 @@ bad = 0
 # name: (row of the export submenu as it is written there, file name ending, first bytes)
 EXPORTS = {
     "IFC 4.3": ("IFC 4.3", ".ifc", b"ISO-10303-21"), "IFC 2x3": ("IFC 2x3", ".ifc", b"ISO-10303-21"), "glTF": ("glTF binary (.glb)", ".glb", b"glTF"),
-    "Render scene": ("Render scene (.glb, camera, sun)", ".glb", b"glTF"), "Render scene instanced": ("Render scene (.glb, camera, sun, instanced)", ".glb", b"glTF"),
+    "Render scene": ("Render scene (.glb, camera, sun)", ".glb", b"glTF"), "Render scene instanced": ("Render scene (.glb, camera, sun, instances)", ".glb", b"glTF"),
     "STL": ("STL (.stl)", ".stl", None),  # binary STL has a free 80 byte header: stl_is_the_wall() reads the body
     "OBJ": ("OBJ with materials (.obj)", ".obj.zip", b"PK"), "STEP": ("STEP exact solids (.step)", ".step", b"ISO-10303-21"), "3MF": ("3MF for printing (.3mf)", ".3mf", b"PK"),
 }
