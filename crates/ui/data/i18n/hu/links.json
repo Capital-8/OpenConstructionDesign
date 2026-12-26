@@ -2,7 +2,7 @@
  "cmd.mgr.link_add": "Hivatkozás hozzáadása…",
  "cmd.mgr.link_reload": "Hivatkozások újratöltése",
  "links.title": "Hivatkozott modellek",
- "links.readonly": "Csak olvasható: a hivatkozott elemek nem jelölhetők ki vagy szerkeszthetők, és soha nem íródnak a modellbe.",
+ "links.readonly": "Csak olvasható: a hivatkozott elemek nem szerkeszthetők, és soha nem íródnak a modellbe.",
  "links.format_bad": "Nem támogatott formátum: .rvt vagy .ifc fájlt használjon",
  "links.empty": "Még nincs hivatkozott modell",
  "links.empty_hint": "A hivatkozás egy másik .rvt vagy .ifc fájlt jelenít meg ebben a nézetben, csak olvasható referenciaként.",

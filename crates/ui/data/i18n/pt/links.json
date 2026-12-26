@@ -2,7 +2,7 @@
  "cmd.mgr.link_add": "Adicionar ligação…",
  "cmd.mgr.link_reload": "Recarregar ligações",
  "links.title": "Modelos ligados",
- "links.readonly": "Só para leitura: os elementos ligados não podem ser selecionados nem editados e nunca são gravados no modelo.",
+ "links.readonly": "Só para leitura: os elementos ligados não podem ser editados e nunca são gravados no modelo.",
  "links.format_bad": "Formato não suportado: use um ficheiro .rvt ou .ifc",
  "links.empty": "Ainda não há modelos ligados",
  "links.empty_hint": "Uma ligação mostra outro ficheiro .rvt ou .ifc nesta vista como referência só para leitura.",
