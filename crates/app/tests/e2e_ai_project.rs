@@ -1623,3 +1623,63 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         }
     }
 }
+
+/// Diagnostic, never merged: what the revision of a house deletes.
+fn revise_diag(person: bool) {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let changes = json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}});
+    let provider = two_turns(tool("generate_project", json!({"spec": spec})), tool("revise_project", changes));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let mut own: Vec<(&str, i64, String)> = vec![];
+    if person {
+        let (level, wt): (i64, i64) = ed.model.sql().query_row("SELECT level, wtype FROM wall ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let w = ddc_model::WallSpec { a: (100.0, 100.0), b: (106.0, 100.0), level, base_offset: 0.0, height: 2.7, wall_type: wt, offset0: None };
+        let w = ed.model.add_wall(&w).unwrap();
+        let hole = |along: f64| ddc_model::OpeningSpec { along, width: 0.4, height: 0.5, sill: 1.9, kind: "window".into() };
+        let o = ed.model.add_opening(w, &hole(2.0)).unwrap();
+        own.push(("wall", w, "own wall".into()));
+        own.push(("opening", o, "window in own wall".into()));
+        // a small window of the person in every generated wall that has room for it
+        for g in ids(&ed.model, "wall").into_iter().filter(|g| *g != w) {
+            let at = [0.5, 1.2, 2.0, 3.0, 4.0].into_iter().find_map(|x| ed.model.add_opening(g, &hole(x)).ok());
+            if let Some(o) = at {
+                own.push(("opening", o, format!("window in generated wall {g}")));
+            }
+        }
+        ed.reload().unwrap();
+    }
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    let results = tool_results(&provider);
+    let (last, err) = results.last().unwrap();
+    eprintln!("DIAG person {person} error {err} changes {}", parsed(last)["changes"]);
+    let plan = plan_of(&s);
+    let mut by: BTreeMap<String, usize> = BTreeMap::new();
+    for d in &plan.diff {
+        let table = format!("{:?}", d.key).split(',').next().unwrap_or("").to_string();
+        *by.entry(format!("{:?} {table}", d.kind)).or_default() += 1;
+    }
+    eprintln!("DIAG by table {by:?}");
+    for d in plan.diff.iter().filter(|d| format!("{:?}", d.kind).starts_with("De") || format!("{:?}", d.kind).starts_with("Rem")) {
+        eprintln!("DIAG gone {:?} {:?} {}", d.key, d.level, d.label);
+    }
+    apply_and_check(&mut s, &mut ed);
+    eprintln!("DIAG one undo and redo gave the exact model");
+    for (t, id, what) in &own {
+        let n: i64 = ed.model.sql().query_row(&format!("SELECT count(*) FROM {t} WHERE id=?1"), [id], |r| r.get(0)).unwrap();
+        eprintln!("DIAG own {what} {t} {id}: {}", if n == 1 { "stays" } else { "LOST" });
+    }
+    panic!("red on purpose: read the DIAG lines");
+}
+
+#[test]
+fn revise_diag_plain() {
+    revise_diag(false);
+}
+
+#[test]
+fn revise_diag_person() {
+    revise_diag(true);
+}
