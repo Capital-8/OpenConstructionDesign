@@ -1177,7 +1177,22 @@ export async function mount(element, host) {
     }
   }
 
-  const record = (b) => ({ v: SNAP_VERSION, project: ownKey(b.open), draft: b.id, parent: b.open.revision?.revision_id ?? null, base: st.base, at: b.at, bytes: b.pkg.slice() });
+  /** What a local copy holds: the package, or the plain model while the publish checks refuse one. */
+  function buildCopy() {
+    try {
+      return build();
+    } catch {
+      const at = Date.now();
+      const t = performance.now();
+      const pkg = ed.save_model();
+      st.cost += performance.now() - t;
+      st.size = pkg.length;
+      st.quiet = ed.revision();
+      return { rev: st.quiet, id: st.draftId, open: st.open, at, pkg, plain: true };
+    }
+  }
+
+  const record = (b) => ({ v: SNAP_VERSION, plain: !!b.plain, project: ownKey(b.open), draft: b.id, parent: b.open.revision?.revision_id ?? null, base: st.base, at: b.at, bytes: b.pkg.slice() });
 
   /** An edit gets its copy after a short pause, also while a save is out; a big model less often. */
   function copySoon() {
@@ -1193,7 +1208,7 @@ export async function mount(element, host) {
     if (st.cost > QUICK_MS && st.saveDue && !st.saving) return; // that save makes the copy, and it can show its progress
     let b;
     try {
-      b = build();
+      b = buildCopy();
     } catch {
       return; // the save that follows says why
     } finally {
@@ -1202,11 +1217,13 @@ export async function mount(element, host) {
     await keepLocally(b);
   }
 
-  /** Too big a package leaves no copy (and drops the old one). */
+  /** Too big a package leaves no copy (and drops the old one, which the ERP save replaces). */
   async function keepLocally(b) {
     const key = ownKey(b.open);
     let ok = false;
-    if (b.pkg.length > snapMax()) {
+    if (b.plain && b.pkg.length > snapMax()) {
+      console.warn(`ddc editor: model of ${b.pkg.length} bytes is over the local copy limit; an older copy stays`);
+    } else if (b.pkg.length > snapMax()) {
       console.warn(`ddc editor: draft of ${b.pkg.length} bytes is over the local copy limit; it is kept in the ERP only`);
       await snaps.del(key);
     } else {
@@ -1233,8 +1250,10 @@ export async function mount(element, host) {
       // too slow for a closing page: there the browser asks. Nobody asks when the host drops the editor
       // A small package is slow only on a busy machine, and is built all the same
       if (browser && st.cost > leaveMax() && st.size > quickBytes()) return false;
-      marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
-      const b = build();
+      // the editor tells of an edit with its next frame, which may never come; the person may also stay
+      if (browser && !st.dirty) edited();
+      else marks.set(ownKey());
+      const b = buildCopy();
       return b.pkg.length <= snapMax() && snaps.putNow(record(b));
     } catch {
       return false; // the copy before it stays
@@ -1255,7 +1274,7 @@ export async function mount(element, host) {
 
   /** After a load: unsaved work of this project from an earlier session is offered back, never applied unasked. */
   async function offerRestore(m, gen, stored, last = false) {
-    const may = () => gen === st.opens && !st.gone && !st.dirty && (!!st.asking || editable());
+    const may = () => gen === st.opens && !st.gone && !st.dirty && (!!st.asking || canWrite()); // a phone gets its edits back too
     if (!may()) return;
     const live = await liveTabs();
     // a tab that is still open keeps its own work
@@ -1357,7 +1376,8 @@ export async function mount(element, host) {
     yes.addEventListener("click", () => {
       close();
       try {
-        ed.load_package(bytesOf(rec.bytes));
+        if (rec.plain) ed.load_model(bytesOf(rec.bytes));
+        else ed.load_package(bytesOf(rec.bytes));
       } catch (e) {
         console.error("ddc editor: the local copy was not restored", e);
         tell(t.failed);
@@ -1392,6 +1412,7 @@ export async function mount(element, host) {
       } catch (e) {
         console.error("ddc editor: the draft package was not built", e);
         tell(`Not saved: ${String(e?.message ?? e).slice(0, 300)}`);
+        if (st.copied !== ed.revision()) copySoon(); // a slow model left its copy to this save
         return;
       }
       let pkg = b.pkg;

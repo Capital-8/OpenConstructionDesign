@@ -454,6 +454,23 @@ console.log(JSON.stringify(said));
         r = self.runs["copy_after_failed_save"]
         self.assertEqual((r["copied"], r["saves"]), (1, 1))
 
+    def test_edits_the_publish_checks_refuse_are_kept_and_come_back(self):
+        for name in ["checks_killed", "checks_phone"]:
+            r = self.runs[name]
+            self.assertEqual((r["plain"], r["told"], r["sent"]), ([True], True, False), name)
+        r = self.runs["checks_leave"]
+        self.assertEqual((r["asked"], r["parted"], r["sent"]), (0, 1, False))
+        for name in ["checks_killed_again", "checks_leave_again", "checks_phone_again"]:
+            r = self.runs[name]
+            self.assertEqual((r["offered"], r["loaded"], r["sent"]), (True, ["load_model"], True), name)
+
+    def test_a_refused_model_too_big_for_a_copy_leaves_the_older_one(self):
+        r = self.runs["checks_too_big"]
+        self.assertEqual((r["had"], r["left"], r["told"]), ([40], [40], True))
+
+    def test_an_edit_the_page_was_about_to_leave_stays_unsaved(self):
+        self.assertTrue(self.runs["checks_stay"]["dirty"])
+
     def test_a_tab_leaves_the_copies_of_other_tabs_alone(self):
         r = self.runs["other_tab_open"]
         self.assertFalse(r["offered"], "its tab is still open")
