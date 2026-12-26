@@ -612,6 +612,9 @@ mod tests {
 
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
     mod edges_tests;
+    mod glass_tests;
+    mod rest_tests;
+    mod shadow_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).
@@ -1161,6 +1164,7 @@ mod tests {
     /// At rest no view is drawn again, and turning one camera redraws that view only.
     #[test]
     fn resting_views_are_not_drawn_again() {
+        let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
         let s = three_quads();
         let mut cams = [cam_over(-4., -2.), cam_over(-4., 4.)];
         let mut v = match Views::new(&s, 2, (64, 64)) {
@@ -1801,6 +1805,7 @@ mod tests {
         use crate::style::VisualStyle;
         use crate::texture::{publish, with_layer, TexLayer, TextureSet};
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _paint = crate::texture::PAINT.write().unwrap_or_else(|e| e.into_inner());
         let (mut s, cam) = facing_quad();
         let mut face = (*s.meshes[0]).clone();
         face.tag = with_layer(0, 0);
@@ -2266,6 +2271,7 @@ mod tests {
     fn a_still_realistic_frame_gathers_samples_then_rests() {
         // other tests publish textures, and a live still starts over on new ones by design: take their turn
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
@@ -2305,6 +2311,7 @@ mod tests {
     /// The crowns' sway must not restart a still frame at every new one.
     #[test]
     fn swaying_crowns_do_not_keep_a_still_frame_at_one_sample() {
+        let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
@@ -2331,6 +2338,7 @@ mod tests {
     /// for the shading only, so 8 samples cost one shadow pass, not eight.
     #[test]
     fn samples_of_a_still_frame_share_one_shadow_map() {
+        let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
@@ -2365,6 +2373,7 @@ mod tests {
     /// Accumulation off: a realistic frame draws once and rests at once, as before.
     #[test]
     fn one_sample_realistic_frames_rest_at_once() {
+        let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (64, 48)) {
             Ok(v) => v,

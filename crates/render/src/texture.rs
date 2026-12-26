@@ -492,6 +492,11 @@ pub fn publish(set: TextureSet) {
     }
 }
 
+/// The published colours are one set for the process: tests that count the frames of a resting view
+/// share this lock, a test that publishes other colours takes it alone.
+#[cfg(test)]
+pub(crate) static PAINT: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 static WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// A renderer says textures are on screen (realistic style, textures on); the model side decodes
