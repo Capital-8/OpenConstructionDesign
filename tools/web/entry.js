@@ -4,6 +4,7 @@
 // catalogs and fonts): models come through `read_file`, drafts go out through `save`, AI through
 // `ai_request`; the session token stays with the host.
 import init, { WebEditor } from "./ddc_web_editor.js";
+import { lookOnly, lookOnlyNote } from "./device.js";
 
 const BRIDGE = 1;
 const NAME = "design editor (browser)";
@@ -15,7 +16,6 @@ const retryMs = () => globalThis.__DDC_RETRY_MS ?? 10000;
 const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file that gets no answer
 const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
-const NARROW_PX = 900;
 // the editor's AI panel speaks this wire to its provider; a host with open.ai.chat answers it as is
 // (ai_request chat/models), an older host only through brief_from_text
 const AI_WIRE = "ddc-web-bridge/1";
@@ -516,12 +516,6 @@ function newId() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Phones, tablets and narrow windows only look and select (the host decides too; both must agree). */
-function smallDevice() {
-  const coarse = typeof matchMedia === "function" && !matchMedia("(pointer: fine)").matches;
-  return window.innerWidth < NARROW_PX || coarse;
-}
-
 const isRtlLocale = (locale) => ["ar", "he", "fa", "ur"].includes(String(locale || "").toLowerCase().split(/[-_]/)[0]);
 
 function lastUserText(req) {
@@ -730,6 +724,8 @@ export async function mount(element, host) {
   const st = {
     open: null,
     refused: false,
+    anyway: false, // the person edits on a device that opens view only
+    look: null, // the line that says so
     gone: false,
     loc: "en", // page language and theme, for the touch sheet
     dark: false,
@@ -958,6 +954,7 @@ export async function mount(element, host) {
     if (!want) {
       st.sheet?.box.remove();
       st.sheet = null;
+      showLook();
       return;
     }
     const t = touchText(st.loc);
@@ -1083,6 +1080,12 @@ export async function mount(element, host) {
     box.appendChild(say);
     element.appendChild(box);
     st.sheet = sheet;
+    showLook();
+  }
+
+  /** The view-only line gives way to the touch sheet: it would lie over the rows. */
+  function showLook() {
+    if (st.look) st.look.style.display = st.sheet ? "none" : "flex";
   }
 
   /** The touch sheet wrote a value or a remark: it is a draft edit like any other. */
@@ -1100,6 +1103,7 @@ export async function mount(element, host) {
     return why;
   }
 
+  const smallDevice = () => !st.anyway && lookOnly();
   const canWrite = () => !st.asking && !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit;
   const editable = () => canWrite() && !smallDevice(); // the whole editor
   const touchMode = () => canWrite() && smallDevice(); // the touch sheet writes properties and remarks, nothing else does
@@ -1182,7 +1186,22 @@ export async function mount(element, host) {
     }
   }
 
-  const record = (b) => ({ v: SNAP_VERSION, project: ownKey(b.open), draft: b.id, parent: b.open.revision?.revision_id ?? null, base: st.base, at: b.at, bytes: b.pkg.slice() });
+  /** What a local copy holds: the package, or the plain model while the publish checks refuse one. */
+  function buildCopy() {
+    try {
+      return build();
+    } catch {
+      const at = Date.now();
+      const t = performance.now();
+      const pkg = ed.save_model();
+      st.cost += performance.now() - t;
+      st.size = pkg.length;
+      st.quiet = ed.revision();
+      return { rev: st.quiet, id: st.draftId, open: st.open, at, pkg, plain: true };
+    }
+  }
+
+  const record = (b) => ({ v: SNAP_VERSION, plain: !!b.plain, project: ownKey(b.open), draft: b.id, parent: b.open.revision?.revision_id ?? null, base: st.base, at: b.at, bytes: b.pkg.slice() });
 
   /** An edit gets its copy after a short pause, also while a save is out; a big model less often. */
   function copySoon() {
@@ -1198,7 +1217,7 @@ export async function mount(element, host) {
     if (st.cost > QUICK_MS && st.saveDue && !st.saving) return; // that save makes the copy, and it can show its progress
     let b;
     try {
-      b = build();
+      b = buildCopy();
     } catch {
       return; // the save that follows says why
     } finally {
@@ -1207,11 +1226,13 @@ export async function mount(element, host) {
     await keepLocally(b);
   }
 
-  /** Too big a package leaves no copy (and drops the old one). */
+  /** Too big a package leaves no copy (and drops the old one, which the ERP save replaces). */
   async function keepLocally(b) {
     const key = ownKey(b.open);
     let ok = false;
-    if (b.pkg.length > snapMax()) {
+    if (b.plain && b.pkg.length > snapMax()) {
+      console.warn(`ddc editor: model of ${b.pkg.length} bytes is over the local copy limit; an older copy stays`);
+    } else if (b.pkg.length > snapMax()) {
       console.warn(`ddc editor: draft of ${b.pkg.length} bytes is over the local copy limit; it is kept in the ERP only`);
       await snaps.del(key);
     } else {
@@ -1238,8 +1259,10 @@ export async function mount(element, host) {
       // too slow for a closing page: there the browser asks. Nobody asks when the host drops the editor
       // A small package is slow only on a busy machine, and is built all the same
       if (browser && st.cost > leaveMax() && st.size > quickBytes()) return false;
-      marks.set(ownKey()); // the editor tells of an edit with its next frame, which may never come
-      const b = build();
+      // the editor tells of an edit with its next frame, which may never come; the person may also stay
+      if (browser && !st.dirty) edited();
+      else marks.set(ownKey());
+      const b = buildCopy();
       return b.pkg.length <= snapMax() && snaps.putNow(record(b));
     } catch {
       return false; // the copy before it stays
@@ -1260,7 +1283,7 @@ export async function mount(element, host) {
 
   /** After a load: unsaved work of this project from an earlier session is offered back, never applied unasked. */
   async function offerRestore(m, gen, stored, last = false) {
-    const may = () => gen === st.opens && !st.gone && !st.dirty && (!!st.asking || editable());
+    const may = () => gen === st.opens && !st.gone && !st.dirty && (!!st.asking || canWrite()); // a phone gets its edits back too
     if (!may()) return;
     const live = await liveTabs();
     // a tab that is still open keeps its own work
@@ -1362,7 +1385,8 @@ export async function mount(element, host) {
     yes.addEventListener("click", () => {
       close();
       try {
-        ed.load_package(bytesOf(rec.bytes));
+        if (rec.plain) ed.load_model(bytesOf(rec.bytes));
+        else ed.load_package(bytesOf(rec.bytes));
       } catch (e) {
         console.error("ddc editor: the local copy was not restored", e);
         tell(t.failed);
@@ -1397,6 +1421,7 @@ export async function mount(element, host) {
       } catch (e) {
         console.error("ddc editor: the draft package was not built", e);
         tell(`Not saved: ${String(e?.message ?? e).slice(0, 300)}`);
+        if (st.copied !== ed.revision()) copySoon(); // a slow model left its copy to this save
         return;
       }
       let pkg = b.pkg;
@@ -1509,6 +1534,24 @@ export async function mount(element, host) {
     const view = !editable();
     ed.allow_touch_edit?.(touchMode());
     if (view !== ed.view_only()) ed.set_view_only(view); // switching clears the selection
+    sayLookOnly();
+  }
+
+  /** Who may edit the project but only looks because of the device reads so, once per page, and may edit all the same. */
+  function sayLookOnly() {
+    if (!touchMode()) {
+      st.look?.remove();
+      st.look = null;
+      return;
+    }
+    if (st.look) return;
+    const onEdit = () => {
+      st.anyway = true;
+      if (st.open && !st.loading) applyMode();
+      drawSheet();
+    };
+    st.look = lookOnlyNote(element, { lang: st.loc, dark: st.dark, onEdit, onClose: () => (st.lookClosed = true) });
+    showLook();
   }
 
   /** Open again while edits wait to be saved: the model stays. After a revision made from this very
@@ -1747,6 +1790,7 @@ export async function mount(element, host) {
   function refuse(supported) {
     st.refused = true;
     ed.set_view_only(true);
+    sayLookOnly();
     const note = document.createElement("div");
     note.setAttribute("role", "alert");
     note.style.cssText = NOTE_CSS;
@@ -1769,6 +1813,11 @@ export async function mount(element, host) {
         case "settings":
           st.loc = msg.locale || "en";
           st.dark = msg.theme === "dark";
+          if (st.look && !st.lookClosed) {
+            st.look.remove();
+            st.look = null;
+            sayLookOnly();
+          }
           drawSheet();
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");
@@ -1805,6 +1854,7 @@ export async function mount(element, host) {
       hashing.close();
       stopTouch();
       st.sheet?.box.remove();
+      st.look?.remove();
       window.removeEventListener("pagehide", onAway);
       window.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onBeforeLeave);
