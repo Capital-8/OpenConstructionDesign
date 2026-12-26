@@ -14,6 +14,7 @@
  "hint.equipment.place": "Udstyr: vælg placeringen · Esc for at afslutte",
  "cmd_buttons.table.opened": "Tabel åbnet ved siden af modellen",
  "cmd_buttons.circuits.tip": "Åbner listen over elektriske kredsløb i denne model",
+ "cmd_buttons.v3d.already": "Du er allerede i 3D-visningen",
  "cmd_buttons.plan.already": "Du er allerede i plantegningen",
  "cmd_buttons.select_all.none": "Der er intet at markere",
  "cmd_buttons.level.above_none": "Der er intet niveau over",

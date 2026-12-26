@@ -14,6 +14,7 @@
  "hint.equipment.place": "Echipament: alegeți locul · Esc pentru a ieși",
  "cmd_buttons.table.opened": "Tabel deschis lângă model",
  "cmd_buttons.circuits.tip": "Deschide lista circuitelor electrice ale acestui model",
+ "cmd_buttons.v3d.already": "Sunteți deja în vizualizarea 3D",
  "cmd_buttons.plan.already": "Sunteți deja în vizualizarea plan",
  "cmd_buttons.select_all.none": "Nu există nimic de selectat",
  "cmd_buttons.level.above_none": "Nu există un nivel deasupra",

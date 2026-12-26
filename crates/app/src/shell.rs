@@ -1008,6 +1008,13 @@ impl EditorApp {
                 self.section = None;
             }
             "view.3d" => {
+                if self.view3d
+                    && self.section.is_none()
+                    && crate::sheet_view::active().is_none()
+                    && crate::drafting_view::active().is_none()
+                {
+                    ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.v3d.already"));
+                }
                 crate::sheet_view::deactivate();
                 crate::drafting_view::deactivate();
                 self.view3d = true;
@@ -1053,6 +1060,9 @@ impl EditorApp {
                     .and_then(|r| self.scene.bounds_of(r))
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
+                if b.is_none() && self.view.section_box.is_none() {
+                    self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
+                }
                 self.view.change_cut(|v| v.toggle_section_box(b));
                 self.view3d = true;
                 self.section = None;
@@ -1063,6 +1073,9 @@ impl EditorApp {
                 self.close_open_tab();
             }
             "view.zoom_fit" => {
+                if self.view3d && self.section.is_none() && self.scene.bounds.is_none() {
+                    self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
+                }
                 self.plan.fit(&self.ed);
                 self.view.refit();
                 self.sview.refit();

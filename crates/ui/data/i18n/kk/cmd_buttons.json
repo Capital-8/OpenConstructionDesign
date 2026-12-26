@@ -14,6 +14,7 @@
  "hint.equipment.place": "Жабдық: орнын таңдаңыз · Esc — шығу",
  "cmd_buttons.table.opened": "Кесте модель жанында ашылды",
  "cmd_buttons.circuits.tip": "Осы модельдің электр тізбектерінің тізімін ашу",
+ "cmd_buttons.v3d.already": "Сіз 3D көрінісіндесіз",
  "cmd_buttons.plan.already": "Сіз жоспар көрінісіндесіз",
  "cmd_buttons.select_all.none": "Таңдайтын ештеңе жоқ",
  "cmd_buttons.level.above_none": "Жоғарыда деңгей жоқ",
