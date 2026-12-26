@@ -1,0 +1,16 @@
+size 1600x1000
+scale 1
+lang en
+theme light
+open tests/shots/site213/office.ddc
+level Level 1
+fold left=0
+fit
+frames 10
+quiet
+mode select
+shot marks-none.png
+at 30.6,0
+point 1300,900
+frames 12
+shot marks-wall.png
