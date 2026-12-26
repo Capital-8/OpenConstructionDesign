@@ -883,14 +883,20 @@ fn below(segs: Vec<[f64; 4]>, lid: &[[f64; 4]], step: f64) -> Vec<[f64; 4]> {
 /// as (u, h) in ascending u. A corner joint carries the body there; the top follows `r` down and never rises
 /// above `end`, the height at that end. Past the edge of the roof its last slope goes on.
 fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, joint: f64, (at, end): (f64, f64), slope: f64) -> Vec<(f64, f64)> {
-    let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
-    let len = (b - a).len();
+    let len = c.len();
     // a wall may end a little past the roof: the profile then ends at the roof
     let reach = joint + if start { at } else { len - at };
-    let dir = (b - a) * (1.0 / len);
-    let from = a + dir * at;
+    // a corner carries an arc on along its tangent
+    let (from, dir) = match c.arc() {
+        Some(ax) => (ax.point_at(at), ax.tangent_at(at)),
+        None => {
+            let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+            let dir = (b - a) * (1.0 / len);
+            (a + dir * at, dir)
+        }
+    };
     let (p, q) = if start { (from - dir * reach, from) } else { (from, from + dir * reach) };
-    let ext = Cand { a: (p.x, p.y), b: (q.x, q.y), ..*c };
+    let ext = Cand { a: (p.x, p.y), b: (q.x, q.y), bulge: 0.0, ..*c };
     // distance from the axis end outward -> height
     let mut run: Vec<(f64, f64)> = covered(r, &ext, core)
         .iter()
@@ -1159,7 +1165,7 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
     for (j, more) in joints.iter_mut().zip(c.spread).filter(|(j, _)| **j > EPS) {
         *j += more;
     }
-    if c.bulge == 0.0 && joints.iter().any(|j| *j > EPS) {
+    if joints.iter().any(|j| *j > EPS) {
         let least = rl.min_height.max(1e-6);
         let mut side = |start: bool| {
             let joint = joints[usize::from(!start)];
