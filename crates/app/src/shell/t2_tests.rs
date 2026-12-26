@@ -170,6 +170,9 @@ fn the_window_after_esc_on_align_shows_no_align_title_or_hint() {
     let mut saved = a.ed.selection.clone();
     let selected = draw(&mut a);
     a.ed.selection.clear();
+    draw(&mut a);
+    // the tool opens its ribbon tab, whose button carries the same name: count on that tab before too
+    a.sh.ribbon.tab = "modify".into();
     let before = draw(&mut a);
     a.ed.selection = std::mem::take(&mut saved);
     let _ = selected;
@@ -182,6 +185,7 @@ fn the_window_after_esc_on_align_shows_no_align_title_or_hint() {
     // the recent-commands strip names the command for a few seconds: that is not the tool's text
     a.sbar.recent = Default::default();
     let after = draw(&mut a);
+    assert_eq!(a.sh.ribbon.tab, "modify", "both pictures show the same ribbon tab");
     let n = |v: &[String]| v.iter().filter(|t| t.starts_with(&name)).count();
     assert_eq!(n(&after), n(&before), "'{name}' texts after Esc: {:?}", after.iter().filter(|t| t.starts_with(&name)).collect::<Vec<_>>());
 }
