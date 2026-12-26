@@ -5,10 +5,20 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
-- The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
 - A distance typed with a minus during a move in 3D goes the other way.
 - A plan no longer shows the constraint marks of walls it does not show (another storey, hidden, outside the view range or the crop region); a click there could delete the constraint.
 - A plan shows the constraint marks of the selected walls and of the wall under the pointer only; "Constraint marks" in Visibility/Graphics shows all marks of the storey. A mark removes its constraint only on a wall that is already selected, and only when the click is on the mark itself; a double click on the wall keeps it. Marks of a selected wall move along it, clear of the temporary dimensions and room labels.
+- Ctrl+Z while something is dragged in 3D drops the drag instead of undoing the step before it.
+- Hide and isolate category on a column, beam or roof take that kind only, not everything without a category.
+- Hiding, isolating and showing elements leaves the 3D camera where it is.
+- The right button ends a wall or outline chain drawn in 3D, as on the plan.
+- Restoring a saved 3D view from another level no longer moves the home view.
+- In 3D a typed rotation angle turns the way the ring is pulled, as a typed distance goes the way of its arrow.
+- Hide and isolate work in 3D for columns, beams, ceilings and imported meshes selected on the plan, and for a single curtain panel; saved 3D views keep such elements hidden.
+- In 3D a hidden or isolated-away room is no longer picked by a click or a selection box.
+- In 3D a mistyped length is said and nothing is written; before, Enter could close the outline as it stood. A typed distance counts with the cursor outside the view, and a dimension box closes with its selection.
+- In 3D a typed opening size that does not fit is refused as in plan instead of being cut to the wall, and a refused drag or a move that a hosted railing cannot follow says why.
+- The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
 - Walls that run through each other are no longer counted twice: quantities, 3D, plans, sections and IFC export give the shared space to one wall. The layer of higher priority stays, then the higher wall, then the one drawn first, over the height both have. Wall volumes of such projects become smaller. Walls taken out of the joints, leaning walls and stacked wall types are not cut.
 - Where three or more walls meet at a point, the piece between them follows the raised or lowered bottom of its wall, and under a lined roof the top of its layer. Net wall volumes at such points change slightly in existing projects, also where no walls cross.
 - An opening in the wall that stays is open through the wall it crosses; an opening in the other wall no longer cuts the one that stays.
