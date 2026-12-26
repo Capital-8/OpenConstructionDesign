@@ -38,6 +38,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
+- Browser editor: changes that the checks before saving to the server refuse are kept in the browser too, so they are there again after a reload or a closed tab. When a project is too large for that copy, the page says so.
+- The online demo has a new loading screen: step, megabytes, percentage and time on one bar, Cancel and Try again, light and dark, and it fits a phone.
 - Browser editor: a computer with a mouse or trackpad edits at every window size, browser zoom and display scaling; before, a window under 900 pixels wide opened view only without saying so. Tablets and phones without one still open view only, now with a line that says so and an "Edit anyway" button.
 - Ribbon in a narrow window: the "More" label no longer runs into its arrow, and a group with one or two small buttons stands in the middle of the band.
 
