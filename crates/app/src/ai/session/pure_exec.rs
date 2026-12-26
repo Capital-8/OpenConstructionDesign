@@ -124,6 +124,44 @@ impl PureRun {
     }
 }
 
+#[cfg(any(test, feature = "gui"))]
+impl PureRun {
+    /// A scratch copy of `ed`'s project, as a unit test or a UI shot script calls catalog tools on it.
+    pub fn of_editor(ed: &crate::editor::Editor, tag: &str) -> PureRun {
+        use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+        // tests with one tag run at the same time: each run needs its own file
+        static RUNS: AtomicU64 = AtomicU64::new(0);
+        let n = RUNS.fetch_add(1, Ordering::Relaxed);
+        let path = ddc_model::temp_dir().join(format!("ddc-pure-{tag}-{}-{n}.ddc", ddc_model::process_id()));
+        let _ = std::fs::remove_file(&path);
+        ed.model.snapshot_to(&path).expect("snapshot");
+        let cfg = SessionCfg {
+            provider: ddc_ai::fake::ScriptedProvider::new(vec![]),
+            profile: ddc_ai::fake::profile(),
+            limits: ddc_ai::Limits::default(),
+            session: format!("pure-{tag}"),
+            allow_snapshots: Arc::new(AtomicBool::new(false)),
+            extra_generators: vec![],
+            extra_rules: vec![],
+            keep_text: false,
+            confirm_ttl: super::CONFIRM_TTL,
+            target: ddc_ai::catalog::Target::Main,
+            auto_replan: false,
+        };
+        let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
+        let mut run = PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run");
+        // the caller stands for the chat window, which has a screen
+        run.core.windowless = false;
+        run
+    }
+
+    /// The calls may return pictures, as to a model the person allowed to see them.
+    pub(crate) fn allow_pictures(&mut self) {
+        self.core.images = true;
+        self.core.allow_snapshots.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 #[cfg(test)]
 impl PureRun {
     /// The issue drafts the calls so far sent to the window.
@@ -144,35 +182,6 @@ impl PureRun {
 
     pub fn core_mut(&mut self) -> &mut Core {
         &mut self.core
-    }
-
-    /// A scratch copy of `ed`'s project, as a unit test calls catalog tools on it.
-    pub fn of_editor(ed: &crate::editor::Editor, tag: &str) -> PureRun {
-        use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-        // tests with one tag run at the same time: each run needs its own file
-        static RUNS: AtomicU64 = AtomicU64::new(0);
-        let n = RUNS.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("ddc-pure-{tag}-{}-{n}.ddc", std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        ed.model.snapshot_to(&path).expect("snapshot");
-        let cfg = SessionCfg {
-            provider: ddc_ai::fake::ScriptedProvider::new(vec![]),
-            profile: ddc_ai::fake::profile(),
-            limits: ddc_ai::Limits::default(),
-            session: format!("pure-{tag}"),
-            allow_snapshots: Arc::new(AtomicBool::new(false)),
-            extra_generators: vec![],
-            extra_rules: vec![],
-            keep_text: false,
-            confirm_ttl: super::CONFIRM_TTL,
-            target: ddc_ai::catalog::Target::Main,
-            auto_replan: false,
-        };
-        let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
-        let mut run = PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run");
-        // a unit test stands for the chat window, which has a screen
-        run.core.windowless = false;
-        run
     }
 }
 
@@ -230,6 +239,14 @@ mod create_rest_tests;
 #[cfg(test)]
 #[path = "create_leader_tests.rs"]
 mod create_leader_tests;
+
+#[cfg(test)]
+#[path = "drawing_words_tests.rs"]
+mod drawing_words_tests;
+
+#[cfg(test)]
+#[path = "plan_compare_tests.rs"]
+mod plan_compare_tests;
 
 #[cfg(test)]
 #[path = "create_dim_tests.rs"]

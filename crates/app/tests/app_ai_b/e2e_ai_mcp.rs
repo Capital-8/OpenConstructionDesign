@@ -1024,13 +1024,24 @@ fn mass_delete_person_ok_and_wipe_always_blocked() {
     assert!(!s.can_apply(), "60 of 80 needs the person");
     let keys: Vec<&str> = plan_of(&s).issues.iter().map(|i| i.text_key).collect();
     assert!(keys.contains(&"ai.issue.mass_delete"), "{keys:?}");
+    // the way out is on the card itself
+    let p = plan_of(&s);
+    assert!(ddc_app::ai::ui::logic::allow_large_offer(&p.issues, &p.main_issues, p.allow_large));
+    let named = |s: &UiSession| {
+        let p = plan_of(s);
+        ddc_app::ai::ui::logic::deletion_count(&p.issues, &p.main_issues)
+    };
+    assert_eq!(named(&s).as_deref(), Some("60"));
     s.allow_large(true);
     assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(named(&s).as_deref(), Some("60"), "still named once ticked");
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 20);
 
     let mut ed = fixture();
     let (mut s, _) = run(&mut ed, vec![tool("delete_elements", json!({"title": "All", "target": {"filter": "wall"}}))]);
+    let p = plan_of(&s);
+    assert!(!ddc_app::ai::ui::logic::allow_large_offer(&p.issues, &p.main_issues, p.allow_large), "a wipe has no way out");
     s.allow_large(true);
     assert!(s.wait_idle(&mut ed, WAIT));
     assert!(!s.can_apply(), "the wipe stays blocked after Allow large");
@@ -1556,4 +1567,55 @@ fn a_long_batch_shows_its_progress_on_the_card() {
         }
     }
     panic!("the card stood still while each batch ran: {sizes:?}");
+}
+
+/// The person leaves only the picture's line ticked on an agent's card: Apply lays it and writes
+/// no model step.
+#[test]
+fn an_agents_draft_of_the_picture_alone_applies() {
+    let mut r = Rig::new();
+    let png = include_bytes!("../../../../tests/shots/plan-fidelity/house.png").to_vec();
+    let file = ddc_app::ai::attach::from_bytes("plan.png", png, 3).unwrap();
+    r.session.set_attachments(vec![Arc::new(file)], vec![]);
+    let reading = json!({"walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3]],
+        "doors": [], "windows": [], "rooms": [["Hall", 2, 2]], "furniture": [], "stairs": []});
+    let (reply, is_error) = r.call("plan_from_image", json!({"title": "Plan", "id": 3, "plan": reading, "width_m": 10}));
+    assert!(!is_error, "{reply}");
+    let d = r.draft_of(ACTOR);
+    let (last, others) = d.plan.items.split_last().unwrap();
+    assert!(last.title.ends_with("the picture under the plan"), "{}", last.title);
+    r.session.set_agent_checked(ACTOR, others.iter().map(|i| (i.id, false)).collect());
+    r.draft_after(ACTOR, d.rev);
+    let (hash, top) = (live_hash(&r.ed.model), r.ed.model.op_top().unwrap());
+    r.apply(ACTOR).unwrap();
+    assert_eq!((live_hash(&r.ed.model), r.ed.model.op_top().unwrap()), (hash, top));
+    // no step of its own, so a later undo_step cannot take back the one before
+    let rows = r.ed.model.audit_list(0, 500).unwrap();
+    let applied: Vec<_> = rows.iter().filter(|e| e.2.event == "apply").map(|e| (e.2.status.as_str(), e.2.op_seq)).collect();
+    assert_eq!(applied, [("ok", None)]);
+    assert!(r.session.agent_draft(ACTOR).is_none(), "the card is gone");
+}
+
+/// render_plan over the underlay shows the picture that is still in the agent's draft.
+#[test]
+fn an_agent_sees_its_plan_over_the_drafted_picture_before_apply() {
+    let mut r = Rig::new();
+    r.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+    let png = include_bytes!("../../../../tests/shots/plan-fidelity/house.png").to_vec();
+    let file = ddc_app::ai::attach::from_bytes("plan.png", png, 3).unwrap();
+    r.session.set_attachments(vec![Arc::new(file)], vec![]);
+    let reading = json!({"walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3]],
+        "doors": [], "windows": [], "rooms": [["Hall", 2, 2]], "furniture": [], "stairs": []});
+    let (reply, is_error) = r.call("plan_from_image", json!({"title": "Plan", "id": 3, "plan": reading, "width_m": 10}));
+    assert!(!is_error, "{reply}");
+    let mut shown = |underlay: bool| {
+        r.agent(move |c| {
+            let call = json!({"name": "render_plan", "arguments": {"underlay": underlay}});
+            let reply = c.request("tools/call", call).unwrap().json();
+            let blocks = reply["result"]["content"].as_array().cloned().unwrap_or_default();
+            let picture = blocks.iter().find(|b| b["type"] == "image").map(|b| b["data"].clone());
+            picture.unwrap_or_else(|| panic!("{reply}"))
+        })
+    };
+    assert!(shown(true) != shown(false), "the picture shows under the walls");
 }
