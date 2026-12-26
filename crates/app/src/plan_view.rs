@@ -764,6 +764,7 @@ impl PlanView {
             let b = egui::PointerButton::Primary;
             i.pointer.button_double_clicked(b) || i.pointer.button_triple_clicked(b)
         }) && ui.rect_contains_pointer(resp.rect);
+        ed.mark_double = dbl;
         if dbl
             && !self.drawings.pick_mode
             && !ed.tool_armed()
