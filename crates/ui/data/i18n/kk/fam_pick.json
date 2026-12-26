@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Тұқымдастар",
+ "fam_pick.not_loaded": "әлі жүктелмеген",
+ "fam_pick.whole": "Бүкіл кітапхана…",
+ "fam_pick.search": "Топтамаларды іздеу",
+ "fam_pick.search_window": "Терезелерді іздеу",
+ "fam_pick.search_door": "Есіктерді іздеу",
+ "fam_pick.sizes": {
+  "one": "# өлшем",
+  "other": "# өлшем"
+ },
+ "fam_pick.simple_window": "Қарапайым терезе",
+ "fam_pick.simple_door": "Қарапайым есік",
+ "fam_pick.roof": "Шатыр терезелері: Компонент"
+}

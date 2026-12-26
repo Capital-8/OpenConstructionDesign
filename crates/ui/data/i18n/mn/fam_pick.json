@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Гэр бүлүүд",
+ "fam_pick.not_loaded": "хараахан ачаалаагүй",
+ "fam_pick.whole": "Бүх сан…",
+ "fam_pick.search": "Гэр бүл хайх",
+ "fam_pick.search_window": "Цонх хайх",
+ "fam_pick.search_door": "Хаалга хайх",
+ "fam_pick.sizes": {
+  "one": "# хэмжээ",
+  "other": "# хэмжээ"
+ },
+ "fam_pick.simple_window": "Энгийн цонх",
+ "fam_pick.simple_door": "Энгийн хаалга",
+ "fam_pick.roof": "Дээврийн цонх: Компонент"
+}

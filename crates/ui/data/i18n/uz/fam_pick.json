@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Oilalar",
+ "fam_pick.not_loaded": "hali yuklanmagan",
+ "fam_pick.whole": "Butun kutubxona…",
+ "fam_pick.search": "Oilalarni qidirish",
+ "fam_pick.search_window": "Derazalarni qidirish",
+ "fam_pick.search_door": "Eshiklarni qidirish",
+ "fam_pick.sizes": {
+  "one": "# o‘lcham",
+  "other": "# o‘lcham"
+ },
+ "fam_pick.simple_window": "Oddiy deraza",
+ "fam_pick.simple_door": "Oddiy eshik",
+ "fam_pick.roof": "Tom derazalari: Komponent"
+}

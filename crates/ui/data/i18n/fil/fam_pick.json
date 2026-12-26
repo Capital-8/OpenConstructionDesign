@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Mga pamilya",
+ "fam_pick.not_loaded": "hindi pa na-load",
+ "fam_pick.whole": "Buong aklatan…",
+ "fam_pick.search": "Maghanap ng pamilya",
+ "fam_pick.search_window": "Maghanap ng bintana",
+ "fam_pick.search_door": "Maghanap ng pinto",
+ "fam_pick.sizes": {
+  "one": "# sukat",
+  "other": "# sukat"
+ },
+ "fam_pick.simple_window": "Simpleng bintana",
+ "fam_pick.simple_door": "Simpleng pinto",
+ "fam_pick.roof": "Mga bintana sa bubong: Component"
+}
