@@ -462,6 +462,10 @@ class T:
         p.act(lambda: p.click_text("Create issue"))
         search(p, "Issues")
         p.g.keyboard.press("Enter")
+        until(p, "the new issue is not open in the list", lambda t: {"1 of 1", "Due date"} <= t, 10)
+        t = p.find(p.screen(), "Due date")
+        p.g.mouse.move(t["x"] + 10, t["y"] + 5)
+        p.g.mouse.wheel(0, 600)  # the line about the picture is at the end of the details
         until(p, "the issue has no picture", lambda t: any("has a saved view" in x and x.endswith("snapshot") for x in t), 10)
         self.shot(p, "issue_with_picture")
         p.g.context.close()
