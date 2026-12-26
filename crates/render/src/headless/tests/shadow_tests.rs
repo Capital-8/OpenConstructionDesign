@@ -159,6 +159,84 @@ fn parts_loaded_while_the_view_turns_have_shadows() {
     }
 }
 
+/// `site` with a row of equal posts near the eye, drawn as copies of one mesh: elements 8 and on.
+fn site_with_copies(n: u32, shift: f32) -> Scene {
+    let (a, b) = ([0.0; 3], [0.3, 0.3, 1.1]);
+    let post = SceneMesh {
+        element: 0,
+        tag: 0,
+        positions: (0..8usize).map(|k| [[a, b][k & 1][0], [a, b][k >> 1 & 1][1], [a, b][k >> 2 & 1][2]]).collect(),
+        triangles: vec![
+            [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+            [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+        ],
+    };
+    let at = |i: u32| glam::Mat4::from_translation(Vec3::new(-1.5 + i as f32 * 0.9 + shift, 2.6 - i as f32 * 0.7, 0.03));
+    let inst = (0..n).map(|i| crate::chunks::Inst { m: at(i), element: 8 + i }).collect();
+    let s = site(ALL);
+    if n == 0 { s } else { s.with_instanced(vec![crate::chunks::Instanced::new(1, std::sync::Arc::new(post), inst)]) }
+}
+
+/// Copies of one mesh that arrive while the view turns (import, edit, reveal) bring every shadow map
+/// up to date, and the first frame at rest is that of a renderer that never turned.
+#[test]
+fn copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop() {
+    let reveal = |v: &mut Views| {
+        let mut a = [ElemAnim { offset: [0.0; 3], alpha: 1.0 }; 16];
+        a[8].alpha = 0.0;
+        a[9].offset = [0.0, 0.0, 1.5];
+        v.r.set_reveal(Some((&a, &[ElemTint::NONE; 16])));
+    };
+    for (what, had, shown) in [("import", 0, false), ("edit", 6, false), ("reveal", 0, true)] {
+        for (cpu, culled) in [(false, false), (false, true), (true, false), (true, true)] {
+            let make = |s: &Scene| {
+                let mut v = views(s, cpu)?;
+                if culled {
+                    v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+                }
+                Some(v)
+            };
+            let what = format!("{what}, software {cpu}, culled {culled}");
+            let new = site_with_copies(6, 0.5);
+            let (Some(mut v), Some(mut arrived), Some(mut fresh)) = (make(&site_with_copies(had, 0.0)), make(&new), make(&new)) else {
+                return gpu_skipped("no picture");
+            };
+            v.r.chunks.cfg.sync_tris = 0;
+            for turn in [0.0, 6.0] {
+                shot(&mut v, turn);
+            }
+            let before = shot(&mut v, 24.0);
+            v.r.set_scene(&v.device, &new);
+            if shown {
+                [&mut v, &mut arrived, &mut fresh].into_iter().for_each(reveal);
+            }
+            let (mut turn, mut came) = (6.0, false);
+            let turning = (0..400).find_map(|_| {
+                turn = 18.0 - turn;
+                let (epoch, maps) = (v.r.chunks.upload_epoch(), v.r.shadow_maps());
+                let got = shot(&mut v, turn);
+                if v.r.chunks.upload_epoch() > epoch {
+                    came = true;
+                    assert_eq!(v.r.shadow_maps() - maps, 2, "{what}: an upload draws every map in its own frame");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                (came && v.r.chunks.frame_stats().pending == 0).then_some(got)
+            });
+            let turning = turning.unwrap_or_else(|| panic!("{what}: the copies came while the view turned"));
+            if !cpu {
+                // a body itself is drawn from the frame after its upload
+                assert_eq!(pixels_off(&turning, &shot(&mut arrived, turn)), 0, "{what}: the turning view");
+            }
+            shot(&mut v, 24.0);
+            assert_eq!(v.r.owes_shadows(), cpu, "{what}: a software adapter still reads an older near map");
+            let rest = shot(&mut v, 24.0);
+            assert_eq!(pixels_off(&rest, &shot(&mut fresh, 24.0)), 0, "{what}: the first frame at rest");
+            assert!(!v.r.owes_shadows(), "{what}: nothing is owed at rest");
+            assert!(pixels_off(&rest, &before) > 50, "{what}: something is seen");
+        }
+    }
+}
+
 #[test]
 fn a_resized_window_keeps_its_shadows() {
     for cpu in [false, true] {
