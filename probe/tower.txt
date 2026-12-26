@@ -1,4 +1,4 @@
-size 2100x1500
+size 2300x2100
 open full.ddc
 quiet
 run view.3d
@@ -8,27 +8,27 @@ run view.gfx_quality
 run ui.clean_screen
 frames 8
 sky noon
-cam -60,-135,2 -5,0,62
-render reset preset=final focal=20 vertical=off sun=215/40 ev=0.4 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
+cam -60,-135,2 2,0,66
+render reset preset=final focal=21 vertical=off sun=215/40 ev=0.4 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
 shot near.png
 sky noon
-cam -95,-125,1.8 -8,-5,58
-render reset preset=final focal=19 vertical=off sun=200/38 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
+cam -52,-112,1.8 6,0,62
+render reset preset=final focal=18 vertical=off sun=205/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
-shot low.png
+shot near2.png
 sky noon
-cam -150,-190,3 0,0,100
-render reset preset=final focal=24 vertical=off sun=215/38 ev=0.4 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
+cam -9.3,-20.1,129.7 -8.05,-17,130.75
+render reset preset=final focal=36 vertical=off sun=215/40 ev=0.4 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
 frames 60
-shot whole.png
+shot site_a.png
 sky noon
-cam -9.3,-20.3,129.5 -8.2,-17,130.75
-render reset preset=final focal=38 vertical=off sun=215/40 ev=0.4 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+cam -9.7,-19.8,130.0 -8.05,-17,130.72
+render reset preset=final focal=36 vertical=off sun=225/35 ev=0.4 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
 frames 60
-shot site_up.png
-sky noon
-cam -10.6,-20.2,132.6 -8.3,-17,130.6
-render reset preset=final focal=32 vertical=off sun=215/45 ev=0.4 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+shot site_b.png
+sky off
+cam 0,-1500,165 0,0,165
+render reset preset=final focal=128 vertical=off sun=215/40 ev=0.5 softness=2 ao_radius=1.2 ao_strength=0.7 ssr=on
 frames 60
-shot site_down.png
+shot elev.png

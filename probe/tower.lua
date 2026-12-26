@@ -8,9 +8,9 @@ local pass = param("pass", 0, {min = 0, max = 4})
 local pi, sin, cos, sqrt, abs, max, min, floor = math.pi, math.sin, math.cos, math.sqrt, math.abs, math.max, math.min, math.floor
 local V = vec3
 local X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
-local IRON = "Paint Eiffel brown #7a4f31"
-local DARK = "Paint Eiffel dark #63402a"
-local RIVET = "Paint Eiffel rivet #835738"
+local IRON = "Paint Eiffel brown #6d4b36"
+local DARK = "Paint Eiffel dark #593c2b"
+local RIVET = "Paint Eiffel rivet #7a563f"
 local STONE = "Paint limestone #cfc4ae"
 local PAVE = "Paint gravel #c9bb9c"
 local function unit(v) return v * (1 / v:length()) end
@@ -179,14 +179,14 @@ local function arch()
   local n = unit(X:cross(up)) -- outwards, to the south
   local lean = 1 / up.z
   local function P(x, z, off) return V(x, -outer(z), z) + n * off end
-  local zc, r1, r2 = 9.5, 32.6, 36.2
+  local zc, r1, r2, RISE = 4.4, 33.9, 36.9, 0.975
   local N = 64
   local function ring(ra, rb, off, t, name, mat) -- segment of a flat ring
     local p, y0 = {}, P(0, 0, off)
     local x, y = frame(n)
     local a0 = 0.02
     local function add(r, a)
-      local q = P(r * cos(a), zc + r * sin(a) * 0.86, off) - y0
+      local q = P(r * cos(a), zc + r * sin(a) * RISE, off) - y0
       p[#p + 1] = {q:dot(x), q:dot(y)}
     end
     for i = 0, N do add(rb, a0 + (pi - 2 * a0) * i / N) end
@@ -199,7 +199,7 @@ local function arch()
   ring(r1 - 0.05, r1, 0, 2.3, "arch flange", IRON); ring(r2, r2 + 0.05, 0, 2.3, "arch flange", IRON)
   local M = 44
   local a0 = 0.02
-  local function A(i, r) local a = a0 + (pi - 2 * a0) * i / M; return r * cos(a), zc + r * sin(a) * 0.86 end
+  local function A(i, r) local a = a0 + (pi - 2 * a0) * i / M; return r * cos(a), zc + r * sin(a) * RISE end
   for i = 0, M do
     local xa, za = A(i, r1 + 0.05); local xb, zb = A(i, r2 - 0.05)
     push("arch post", rect(0.16, 0.16), P(xa, za, 0.9), P(xb, zb, 0.9), X, IRON)
@@ -216,7 +216,7 @@ local function arch()
     local x = i * 2.6
     local q = r2 * r2 - x * x
     if q > 0 then
-      local z0 = zc + sqrt(q) * 0.86 + 0.05
+      local z0 = zc + sqrt(q) * RISE + 0.05
       if z0 < zt - 0.8 and abs(x) < inner((z0 + zt) / 2) - 0.8 then
         push("spandrel post", rect(0.22, 0.22), P(x, z0, 0.8), P(x, zt, 0.8), X, IRON)
       end
@@ -296,7 +296,7 @@ do
   while z + h < ZM - 3 do z = z + h; h = h * 0.965; LEVELS[#LEVELS + 1] = z end
   LEVELS[#LEVELS + 1] = ZM
 end
-local S0 = {diagonal = 0.52, strut = 0.36} -- from the node to the end of the member
+local S0 = {diagonal = 0.33, strut = 0.17} -- from the node to the end of the member
 local JL, JF = 2, 1 -- the riveted joint: level and face, at the inner chord of the south face
 local SKIP -- members that end in the riveted joint are built with it
 
@@ -316,14 +316,15 @@ local function chordset(name, a, b, u, n) -- u into the face, n normal: plate on
   push("chord plate 450x16", rect(0.016, 0.450), a - u * 0.108, b - u * 0.108, u, IRON)
 end
 
-local function gusset(p, u, v, n, mirror, both)
-  local q = {{-0.09, -0.62}, {0.16, -0.62}, {0.72, -0.44}, {0.86, -0.10}, {0.86, 0.10}, {0.72, 0.44}, {0.16, 0.62}, {-0.09, 0.62}}
+local function gusset(p, u, v, n, side)
+  local e = side and G / 2 + 0.0158 or -0.09 -- a side face ends on the flat of the chord angle
+  local q = {{e, -0.62}, {0.16, -0.62}, {0.72, -0.44}, {0.86, -0.10}, {0.86, 0.10}, {0.72, 0.44}, {0.16, 0.62}, {e, 0.62}}
   local t = {}
   for i, c in ipairs(q) do t[i] = p + u * c[1] + v * c[2] end
   plate("gusset plate 14", t, n, G, IRON)
 end
 
-local function shaft_face(a0, b0, a1, b1, top, skip) -- one panel: struts at the top, crossing diagonals, gussets
+local function shaft_face(a0, b0, a1, b1, top, skip, side) -- one panel: struts at the top, crossing diagonals, gussets
   local n = unit((b0 - a0):cross(a1 - a0))
   local ds, st = S0.diagonal, S0.strut
   local m = (a0 + b1 + a1 + b0) * 0.25
@@ -339,8 +340,8 @@ local function shaft_face(a0, b0, a1, b1, top, skip) -- one panel: struts at the
     local d = unit(b1 - a1)
     if not (skip and skip(b1)) then pair("strut", a1 + d * st, b1 - d * st, n) end
   end
-  for _, q in ipairs{{a1, h, a1 - a0}, {b1, h * -1, b1 - b0}} do
-    if not (skip and skip(q[1])) then gusset(q[1], q[2], unit(q[3]), n) end
+  for i, q in ipairs{{a1, h, a1 - a0}, {b1, h * -1, b1 - b0}} do
+    if not (skip and skip(q[1])) then gusset(q[1], q[2], unit(q[3]), n, side == true or side == i) end
   end
 end
 
@@ -474,12 +475,13 @@ local function shaft()
   for i = 1, #LEVELS - 1 do
     for j, f in ipairs(FACES) do
       local a0, b0, a1, b1 = corner(f[1], LEVELS[i]), corner(f[2], LEVELS[i]), corner(f[1], LEVELS[i + 1]), corner(f[2], LEVELS[i + 1])
-      shaft_face(a0, b0, a1, b1, true, record and SKIP and j == JF and function(q) return (q - NODE):length() < 0.01 end)
+      shaft_face(a0, b0, a1, b1, true, record and SKIP and j == JF and function(q) return (q - NODE):length() < 0.01 end, j == 2 or j == 4)
     end
   end
 end
 
 local function spire()
+  S0.diagonal, S0.strut = 0.52, 0.36 -- narrower panels, steeper diagonals
   local z, h = ZM, 7.4
   while z < Z3 - 8 do
     local z1 = min(z + h, Z3 - 6)
@@ -488,7 +490,7 @@ local function spire()
     local A0, M0, B0 = V(-o0, -o0, z), V(0, -o0, z), V(o0, -o0, z)
     local A1, M1, B1 = V(-o1, -o1, z1), V(0, -o1, z1), V(o1, -o1, z1)
     chordset("chord", A0, A1, X, Y * -1); chordset("chord", M0, M1, X, Y * -1)
-    shaft_face(A0, M0, A1, M1, true); shaft_face(M0, B0, M1, B1, true)
+    shaft_face(A0, M0, A1, M1, true); shaft_face(M0, B0, M1, B1, true, nil, 2)
     z = z1; h = max(4.6, h * 0.94)
   end
 end
