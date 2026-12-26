@@ -17,6 +17,7 @@ import json
 import pathlib
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -407,6 +408,8 @@ class T:
         srv.shutdown()
 
     def web_8_a_form_opens_at_once_while_its_picture_waits_for_a_font(self):
+        from PIL import Image
+
         path, _ = self.sample()
         site = self.tmp / "site8"
         site.mkdir(exist_ok=True)
@@ -468,6 +471,23 @@ class T:
         p.g.mouse.wheel(0, 600)  # the line about the picture is at the end of the details
         until(p, "the issue has no picture", lambda t: any("has a saved view" in x and x.endswith("snapshot") for x in t), 10)
         self.shot(p, "issue_with_picture")
+        # the picture is in the project file: one, of the whole canvas, at most 1280 px long, and not blank
+        db = self.tmp / "issue.ddc"
+        db.write_bytes(bytes(p.ev("Array.from(window.ddc.ed.save_model())")))
+        con = sqlite3.connect(db)
+        rows = con.execute("SELECT title, snapshot FROM issue").fetchall()
+        con.close()
+        assert [(t, bool(b)) for t, b in rows] == [("Crack", True)], [(t, len(b or b"")) for t, b in rows]
+        png = rows[0][1]
+        w, h = p.ev("(() => { const c = document.querySelector('canvas'); return [c.width, c.height]; })()")
+        long = max(w, h, 1280)
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        colours = len(im.getcolors(maxcolors=1 << 22))
+        print(f"stored pictures: {len(rows)}, {len(png)} bytes, {im.size[0]}x{im.size[1]} px, {colours} colours, canvas {w}x{h}", flush=True)
+        assert im.size == (w * 1280 // long, h * 1280 // long), (im.size, w, h)
+        assert colours > 50, colours
+        if self.shots:
+            (self.shots / "issue_stored_picture.png").write_bytes(png)
         p.g.context.close()
 
         # the font never comes: the report opens at once and says that it has no picture
