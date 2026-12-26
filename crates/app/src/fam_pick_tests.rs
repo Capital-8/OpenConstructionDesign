@@ -109,10 +109,31 @@ impl Hand {
         self.frame_m(vec![Event::Text(query.into())], Modifiers::NONE);
         self.settle(3);
         let family = label.split(" : ").next().unwrap_or(label);
-        let (row, ..) = rect_of(&self.ctx, family).unwrap_or_else(|| panic!("no family {family}"));
+        let row = self.reach(family);
         self.click(row.center());
-        let (chip, ..) = rect_of(&self.ctx, label).unwrap_or_else(|| panic!("no size {label}"));
+        let chip = self.reach(label);
         self.click(chip.center());
+    }
+
+    /// The rect of a row or chip, the list turned with the wheel until it is shown whole.
+    fn reach(&mut self, what: &str) -> egui::Rect {
+        for _ in 0..60 {
+            let (r, _, whole) = rect_of(&self.ctx, what).unwrap_or_else(|| panic!("not drawn: {what}"));
+            if whole {
+                return r;
+            }
+            let (search, ..) = rect_of(&self.ctx, "search").expect("the picker is shown");
+            let over = egui::pos2(search.center().x, search.bottom() + 40.0);
+            let down = if r.center().y > over.y { -40.0 } else { 40.0 };
+            let wheel = Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, down),
+                modifiers: Modifiers::NONE,
+            };
+            self.frame_m(vec![Event::PointerMoved(over), wheel], Modifiers::NONE);
+            self.settle(8);
+        }
+        panic!("the wheel never shows {what} whole: {:?}", rect_of(&self.ctx, what));
     }
 
     fn plan(&mut self, x: f64, y: f64) {
@@ -207,6 +228,20 @@ fn place_exchange_undo(cmd: &str, first: (&str, &str), second: (&str, &str)) {
 }
 
 #[test]
+fn the_chosen_family_is_in_view_after_the_list_reorders() {
+    let mut h = Hand::new();
+    h.ribbon("arch.window");
+    let items = list(&h.a.ed.model, h.a.ed.cache_key(), Scope::Window);
+    let last = items.last().expect("window families").family.clone();
+    let row = h.reach(&last);
+    // the list is scrolled down; the family chosen there moves to the top of it
+    h.click(row.center());
+    h.settle(10);
+    let marked = rect_of(&h.ctx, "current");
+    assert!(marked.is_some_and(|(_, _, whole)| whole), "{last} chosen, the marked row: {marked:?}");
+}
+
+#[test]
 fn a_window_is_chosen_placed_exchanged_and_undone() {
     place_exchange_undo(
         "arch.window",
@@ -297,20 +332,22 @@ fn the_picker_opens_with_the_tool_also_when_properties_are_closed() {
 }
 
 /// Family rows of `scope` shown whole at 1366x768; none may stick out sideways.
-fn shown(h: &Hand, scope: Scope) -> (usize, usize) {
+fn shown(h: &Hand, scope: Scope, lang: ddc_ui::Lang) -> (Vec<String>, usize) {
     let mut families: Vec<String> = list(&h.a.ed.model, h.a.ed.cache_key(), scope).iter().map(|i| i.family.clone()).collect();
     families.dedup();
     let whole = |what: &str| {
         rect_of(&h.ctx, what).is_some_and(|(r, sides, whole)| {
-            assert!(sides, "{what} is cut at the side: {r:?}");
+            assert!(sides, "{lang:?} {scope:?}: {what} is cut at the side: {r:?}");
             whole
         })
     };
-    assert!(whole("simple"), "the plain fill leads the list");
+    let at = |what: &str| rect_of(&h.ctx, what).map(|r| r.0);
+    assert!(whole("simple"), "{lang:?} {scope:?}: the plain fill leads the list: {:?}", at("simple"));
     if scope == Scope::Window {
-        assert!(whole("roof"), "the line about roof windows is seen with the list");
+        assert!(whole("roof"), "{lang:?}: the line about roof windows is not seen with the list: {:?}", at("roof"));
     }
-    (families.iter().filter(|f| whole(f)).count(), families.len())
+    let hidden = families.iter().filter(|f| !whole(f)).map(|f| format!("{f} {:?}", at(f))).collect();
+    (hidden, families.len())
 }
 
 #[test]
@@ -322,8 +359,8 @@ fn every_window_and_door_family_is_seen_at_once_and_none_is_cut_off_in_any_langu
             h.settle(4);
             h.a.run(cmd);
             h.settle(30);
-            let (rows, families) = shown(&h, scope);
-            assert!(families >= 6 && rows == families, "{lang:?} {cmd}: {rows} of {families} families");
+            let (hidden, families) = shown(&h, scope, lang);
+            assert!(families >= 6 && hidden.is_empty(), "{lang:?} {cmd}: of {families} families not whole: {hidden:?}");
         }
     }
 }

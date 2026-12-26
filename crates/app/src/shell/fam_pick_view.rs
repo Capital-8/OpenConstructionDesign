@@ -437,7 +437,9 @@ fn list_ui(
     let gap = ui.spacing().item_spacing.y;
     let roof_h = roof.as_ref().map_or(0.0, |t| {
         let w = ui.available_width();
-        ui.fonts(|f| f.layout(t.clone(), th.font(Role::Body), egui::Color32::PLACEHOLDER, w)).size().y + gap
+        // laid out as the link below lays it out
+        let wrap = Some(egui::TextWrapMode::Wrap);
+        egui::WidgetText::from(t.as_str()).into_galley(ui, wrap, w, egui::FontSelection::Default).size().y + gap
     });
     let under = roof_h + th.control_h(ddc_ui::theme::ControlSize::Medium) + gap + space::MD;
     let height = ui.clip_rect().bottom() - ui.cursor().top() - under;
@@ -454,14 +456,21 @@ fn list_ui(
             if let Some((it, on)) = plain {
                 let key = if scope == Scope::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
                 let line = Line { key: "simple", name: cat.t(key), second: it.size_short(u, cat.lang), size: true, count: 0, unloaded: false };
-                if query.is_empty() && row(ui, th, cat, it, line, on) {
-                    out = Some(Out::Simple);
+                if query.is_empty() {
+                    let top = ui.cursor().top();
+                    if row(ui, th, cat, it, line, on) {
+                        out = Some(Out::Simple);
+                    }
+                    if on {
+                        reveal(ui, top, current, 0);
+                    }
                 }
             }
             if fams.is_empty() {
                 widgets::elided_label(ui, &cat.t("type_pick.pick.empty"), th.font(Role::Small), th.sem().text_secondary);
             }
-            for &f in &fams {
+            for (at, &f) in fams.iter().enumerate() {
+                let top = ui.cursor().top();
                 let on = items[f.start..f.end].iter().any(|i| current == Some(i.key()));
                 let shown = f.pick(items, current, recent);
                 let it = &items[shown];
@@ -480,6 +489,7 @@ fn list_ui(
                     if let Some(i) = chips(ui, th, cat, u, items, f, current) {
                         out = Some(Out::Choose(i));
                     }
+                    reveal(ui, top, current, at + 1);
                 }
             }
         });
@@ -495,6 +505,21 @@ fn list_ui(
         out = Some(Out::Library);
     }
     out
+}
+
+/// Scrolls the list to the chosen family and its sizes (from `top` down to here) when the
+/// choice or its place changes and when the picker appears; else the person's scroll stays.
+fn reveal(ui: &mut egui::Ui, top: f32, current: Option<(&str, &str)>, place: usize) {
+    let key = egui::Id::new("fam_pick.seen");
+    let pass = ui.ctx().cumulative_pass_nr();
+    let now = (current.map(|c| format!("{} : {}", c.0, c.1)).unwrap_or_default(), place);
+    let seen: Option<(u64, (String, usize))> = ui.data(|d| d.get_temp(key));
+    if !seen.is_some_and(|(at, what)| at + 1 >= pass && what == now) {
+        let block = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom());
+        let align = (block.height() > ui.clip_rect().height()).then_some(egui::Align::TOP);
+        ui.scroll_to_rect_animation(block, align, egui::style::ScrollAnimation::none());
+    }
+    ui.data_mut(|d| d.insert_temp(key, (pass, now)));
 }
 
 /// A door or window tool without a chosen type takes the one used last, if that was a family.
