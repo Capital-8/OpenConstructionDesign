@@ -847,6 +847,7 @@ impl Edit3d {
             && (matches!(self.drag, Some(Drag3::Box { .. })) || self.body.is_some_and(|b| !b.live));
         view.modelling = self.busy() || plan_route::live(ed);
         view.nav.picked = self.sel_aabb();
+        view.boxed.picking = !matches!(self.tool, Tool::Select | Tool::Box);
         // the picture may be of the model before the last change: what moved is not picked
         let clicked = view.show(ui, scene).filter(|c| {
             use crate::editor::storeys_bg::Old;
@@ -1072,6 +1073,8 @@ impl Edit3d {
             ray_hits.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
         }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
+        // while the cut is pulled nothing under the pointer is offered
+        let pulling = view.boxed.active().is_some() || view.boxed.hold;
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
             // a body not yet moved is still a click: it needs what it was released over
@@ -1080,6 +1083,7 @@ impl Edit3d {
             }
             _ => vec![],
         };
+        let hits = if pulling { vec![] } else { hits };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
         self.hover = hit.as_ref().map(|h| h.target);
         self.cursor_pt = hit
@@ -1168,20 +1172,15 @@ impl Edit3d {
                     );
                     paint::edges(&painter, &cam, f, s, |p| x.point(p));
                 }
-                None => paint::edges(&painter, &cam, f, s, |p| p),
+                None => paint::edges_kept(&painter, &cam, f, s, &view.clip()),
             }
         }
         if let Some(h) = &hit {
             if self.tool == Tool::Select || self.tool == Tool::Box || self.tool == Tool::Face {
                 if !sel_bodies.contains(&h.body) {
                     let f = &bodies.feature(h.body, scene).edges;
-                    paint::edges(
-                        &painter,
-                        &cam,
-                        f,
-                        Stroke::new(crate::overlay::OUTLINE_PX, ov.hover),
-                        |p| p,
-                    );
+                    let s = Stroke::new(crate::overlay::OUTLINE_PX, ov.hover);
+                    paint::edges_kept(&painter, &cam, f, s, &view.clip());
                 }
                 if let Some(p) = pointer {
                     let name = self.t(&format!("e3d.cat.{}", h.target.cat.key()));
@@ -1220,6 +1219,9 @@ impl Edit3d {
             let Some(at) = cam.to_screen(g.pos) else {
                 continue;
             };
+            if view.boxed.covers(at) {
+                continue;
+            }
             let resp = ui
                 .interact(
                     Rect::from_center_size(at, Vec2::splat(14.0)),
@@ -1271,6 +1273,18 @@ impl Edit3d {
         if self.drag.is_none() {
             for (k, g) in gs.iter().enumerate() {
                 if matches!(g.axis, Axis3::Plane(_)) || matches!(g.role, grips::Role3::Plan(_)) {
+                    continue;
+                }
+                // a dimension across a section handle would hide what there is to take
+                let near = view.section_box().is_some()
+                    && cam.to_screen(g.pos).zip(cam.to_screen(g.anchor)).is_some_and(|(a, b)| {
+                        view.boxed.placed.iter().any(|h| {
+                            let ab = b - a;
+                            let t = ((h.screen - a).dot(ab) / ab.length_sq().max(1.0)).clamp(0.0, 1.0);
+                            (a + ab * t).distance(h.screen) < 48.0
+                        })
+                    });
+                if near {
                     continue;
                 }
                 let v = g.value(g.pos);
@@ -1353,7 +1367,7 @@ impl Edit3d {
             } else {
                 pointer
             };
-            if let (Some(p), true) = (at, hot.is_some() || active) {
+            if let (Some(p), true) = (at, active || hot.is_some() && at.is_some_and(|p| !view.boxed.covers(p))) {
                 let resp = ui.interact(
                     Rect::from_center_size(p, Vec2::splat(16.0)),
                     ui.id().with("e3d_gizmo"),
