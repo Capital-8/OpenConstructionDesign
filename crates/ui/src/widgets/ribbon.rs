@@ -2866,6 +2866,18 @@ mod tests {
         widths: &[f32],
         f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
     ) {
+        each_layout_from(Stage::Full, lang, widths, f);
+    }
+
+    /// The two looks of the band: large buttons, and the small ones a new user starts with.
+    const LOOKS: [Stage; 2] = [Stage::Full, Stage::NoLarge];
+
+    fn each_layout_from(
+        min: Stage,
+        lang: Lang,
+        widths: &[f32],
+        f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
+    ) {
         let cat = Catalog::new(lang);
         let reg = Registry::builtin();
         measured(lang, &mut |tw, m| {
@@ -2879,7 +2891,7 @@ mod tests {
                 };
                 let cmds = r.tab_commands(&reg);
                 let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, tw, m);
-                let ladder = rl::Ladder::new(&ins, Stage::Full, m);
+                let ladder = rl::Ladder::new(&ins, min, m);
                 for &w in widths {
                     let lay = ladder.at(&ins, band_w(w), m);
                     f(tab, w, &draws, &ins, &lay);
@@ -2923,21 +2935,25 @@ mod tests {
     /// of the band would hold its next richer form.
     #[test]
     fn no_group_is_folded_while_it_would_fit() {
-        let (mut bad, mut folded) = (vec![], 0);
-        for lang in Lang::ALL.iter().copied() {
-            let m = metrics_in(lang);
-            each_layout_at(lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
-                let free = free_w(w, lay, ins.len(), &m);
-                for (i, go) in lay.groups.iter().enumerate() {
-                    folded += usize::from(go.items.len() < ins[i].items.len());
-                    let need = rl::next_form(&ins[i], go, &m);
-                    if need <= go.w + free {
-                        bad.push(format!("{lang:?} {tab} @{w:.0}: {} needs {need}, {free} free", draws[i].title));
+        let mut bad = vec![];
+        for min in LOOKS {
+            let mut folded = 0;
+            for lang in Lang::ALL.iter().copied() {
+                let m = metrics_in(lang);
+                each_layout_from(min, lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
+                    let free = free_w(w, lay, ins.len(), &m);
+                    for (i, go) in lay.groups.iter().enumerate() {
+                        folded += usize::from(go.items.len() < ins[i].items.len());
+                        let need = rl::next_form(&ins[i], go, min, &m);
+                        if need <= go.w + free {
+                            let title = &draws[i].title;
+                            bad.push(format!("{lang:?} {tab} @{w:.0} from {min:?}: {title} needs {need}, {free} free"));
+                        }
                     }
-                }
-            });
+                });
+            }
+            assert!(folded > 100, "{min:?}: {folded} folded groups looked at");
         }
-        assert!(folded > 100, "{folded} folded groups looked at");
         assert!(bad.is_empty(), "{} groups folded with room for them: {bad:#?}", bad.len());
     }
 
@@ -3080,10 +3096,10 @@ mod tests {
     #[test]
     fn dragging_the_window_point_by_point_does_not_flicker() {
         let widths: Vec<f32> = (1200..1700).map(|w| w as f32).collect();
-        for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for (lang, min) in [Lang::En, Lang::De, Lang::Ar].into_iter().flat_map(|l| LOOKS.map(|min| (l, min))) {
             let mut last: HashMap<(String, usize), Vec<((Stage, usize), f32)>> = HashMap::new();
-            each_layout_at(lang, &widths, &mut |tab, w, draws, _, lay| {
-                if !matches!(tab, "arch" | "modify") {
+            each_layout_from(min, lang, &widths, &mut |tab, w, draws, _, lay| {
+                if !matches!(tab, "arch" | "modify" | "systems") {
                     return;
                 }
                 for (i, g) in lay.groups.iter().enumerate() {
@@ -3095,7 +3111,7 @@ mod tests {
                     if let [.., before, (_, since)] = runs[..] {
                         assert!(
                             before.0 != now || w - since > 8.0,
-                            "{lang:?} {tab} @{w}: {} back at {now:?} after {} points", draws[i].title, w - since
+                            "{lang:?} {tab} @{w} from {min:?}: {} back at {now:?} after {} points", draws[i].title, w - since
                         );
                     }
                     runs.push((now, w));
@@ -3449,17 +3465,18 @@ mod tests {
 
     #[test]
     fn low_use_groups_are_full_or_one_labelled_drop_down() {
-        for lang in [Lang::En, Lang::Ru] {
+        let widths = [1024.0, 1280.0, 1366.0, 1440.0, 1600.0, 1920.0, 2560.0];
+        for (lang, min) in [Lang::En, Lang::Ru].into_iter().flat_map(|l| LOOKS.map(|min| (l, min))) {
             let m = metrics_in(lang);
             let mut seen_low = 0;
-            each_layout(lang, &mut |tab, w, draws, ins, lay| {
-                let tag = format!("{lang:?} {tab} @{w}");
+            each_layout_from(min, lang, &widths, &mut |tab, w, draws, ins, lay| {
+                let tag = format!("{lang:?} {tab} @{w} from {min:?}");
                 // a group in use that is still folded and would fit without the rare one, with
                 // the few points over which the band is left alone
                 let free = free_w(w, lay, ins.len(), &m);
                 let waits = |room: f32| {
                     lay.groups.iter().zip(ins).any(|(g, i)| {
-                        !i.low_use && g.items.len() < i.items.len() && rl::next_form(i, g, &m) <= g.w + free + room
+                        !i.low_use && g.items.len() < i.items.len() && rl::next_form(i, g, min, &m) <= g.w + free + room
                     })
                 };
                 for (i, (g, gi)) in lay.groups.iter().zip(ins).enumerate() {
@@ -3468,13 +3485,13 @@ mod tests {
                     }
                     seen_low += 1;
                     assert!(
-                        matches!(g.stage, Stage::Full | Stage::Collapsed) && g.more.is_none(),
+                        (g.stage == min || g.stage == Stage::Collapsed) && g.more.is_none(),
                         "{tag}: {} at {:?}",
                         draws[i].title,
                         g.stage
                     );
                     let gain = g.w - rl::group_at(gi, Stage::Collapsed, &m).0;
-                    if g.stage == Stage::Full && gain > 0.0 {
+                    if g.stage == min && gain > 0.0 {
                         assert!(!waits(gain - 8.0), "{tag}: {} open before a group in use", draws[i].title);
                     }
                 }
