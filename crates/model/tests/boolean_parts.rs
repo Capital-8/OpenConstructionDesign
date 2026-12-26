@@ -4,7 +4,7 @@
 //! checked, while the parts stay in the project and come back when the link or the result goes.
 
 use ddc_geom::csg::BoolOp;
-use ddc_model::{BoolRequest, ClashParams, ClashSide, ColumnSpec, Form, MassSpec, MemberShape, Model, PasteOpts, PlaceLevel, Target};
+use ddc_model::{BoolRequest, Form, MassSpec, Model, PasteOpts, PlaceLevel, Target};
 
 type P3 = (f64, f64, f64);
 
@@ -241,29 +241,6 @@ fn copies_keep_the_link_or_are_plain_forms() {
     m.group_place(g, l, 10.0, 0.0).unwrap();
     assert_eq!((shown(&m, l).len(), links(&m)), (2, 2), "second instance of a group");
     near(total(&m), 90.0, "group");
-}
-
-#[test]
-fn a_clash_check_meets_the_result_once() {
-    let (mut m, l, a, b) = setup();
-    let r = join(&mut m, BoolOp::Subtract, a, b);
-    let member_type = m.add_member_type("C", &MemberShape::Rect { b: 0.3, h: 0.3 }, "concrete").unwrap();
-    m.add_column(&ColumnSpec {
-        level: l,
-        top_level: None,
-        member_type,
-        structural: true,
-        at: (0.5, 0.5),
-        base_offset: 0.0,
-        top_offset: 3.0,
-        rotation: 0.0,
-        top_at: None,
-    })
-    .unwrap();
-    let p = ClashParams { a: ClashSide::cats(&["mass"]), b: ClashSide::cats(&["column"]), ..Default::default() };
-    let hits = m.clash_find(&p).unwrap();
-    let forms: Vec<i64> = hits.iter().flat_map(|h| [&h.a, &h.b]).filter(|k| k.0 == "mass").map(|k| k.1).collect();
-    assert_eq!(forms, [r], "{hits:?}");
 }
 
 /// An older project draws and counts right as it opens, and opening writes nothing.

@@ -65,13 +65,27 @@ fn every_export_carries_the_result_alone() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The write over the source, as the program does it.
+fn save(m: &Model, src: &Path) {
+    let key = m.sources().unwrap().remove(0).source;
+    let out = src.with_file_name("out.ifc");
+    let p = patch_file(m, &key, src, &out, None).unwrap();
+    assert!(p.will_not.is_empty(), "{:?}", p.will_not);
+    let rebase = base_rebase(m, &key, &p).unwrap();
+    std::fs::copy(&out, src).unwrap();
+    let hash = ddc_model::source::file::hash_file(src, &|| false).unwrap();
+    assert!(m.note_source_written(&key, &hash).unwrap());
+    m.apply_source_rebase(&key, &rebase).unwrap();
+    assert_eq!(has_changes(m, &key, src), Ok(false), "a second save has nothing to write");
+}
+
 /// A form read from a file and then drilled here: the file gets the drilled body in its place,
 /// once, and both bodies again when the link is released.
 #[test]
 fn a_write_into_the_source_replaces_the_parts() {
     let dir = std::env::temp_dir().join(format!("ddc-bool-write-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let src = dir.join("a.ifc");
     let mut m = Model::open(":memory:").unwrap();
     block(&mut m);
     std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
@@ -81,23 +95,42 @@ fn a_write_into_the_source_replaces_the_parts() {
     assert_eq!(has_changes(&m, &key, &src), Ok(false), "as read");
     let a = m.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
     let r = drill(&mut m, a);
-    let save = |m: &Model| {
-        let p = patch_file(m, &key, &src, &out, None).unwrap();
-        let rebase = base_rebase(m, &key, &p).unwrap();
-        std::fs::copy(&out, &src).unwrap();
-        let hash = ddc_model::source::file::hash_file(&src, &|| false).unwrap();
-        assert!(m.note_source_written(&key, &hash).unwrap());
-        m.apply_source_rebase(&key, &rebase).unwrap();
-        assert_eq!(has_changes(m, &key, &src), Ok(false), "a second save has nothing to write");
-    };
-    save(&m);
+    save(&m, &src);
     assert_eq!(forms(&read(&src)), [DRILLED]);
 
     m.release_boolean(r).unwrap();
     assert_eq!(has_changes(&m, &key, &src), Ok(true), "the parts are elements again");
-    save(&m);
+    save(&m, &src);
     let mut back = forms(&read(&src));
     back.sort_by(|x, y| x.0.total_cmp(&y.0));
     assert_eq!(back.iter().map(|x| x.0).collect::<Vec<_>>(), [5.0, 45.0, 48.0]);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A new form goes into the file; one drawn later under its freed id takes its place there.
+#[test]
+fn a_new_form_under_a_freed_id_replaces_the_written_one() {
+    let dir = std::env::temp_dir().join(format!("ddc-form-freed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("a.ifc");
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let mut m = read(&src);
+    let volumes = || {
+        let mut v: Vec<f64> = forms(&read(&src)).iter().map(|x| x.0).collect();
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    let first = form(&mut m, "New", (6., 0., 0.), (8., 2., 3.));
+    save(&m, &src);
+    let written = volumes();
+    m.delete_mass(first).unwrap();
+    let second = form(&mut m, "Newer", (6., 0., 0.), (8., 1., 1.));
+    save(&m, &src);
+    let replaced = volumes();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(second, first, "the id is free again");
+    assert_eq!((written, replaced), (vec![12.0, 48.0], vec![2.0, 48.0]));
 }
