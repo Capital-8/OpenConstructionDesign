@@ -1050,6 +1050,8 @@ mod tests {
                     if culled {
                         v.r.set_placement_cull(&v.device, Some(down));
                     }
+                    // every renderer starts with all bodies up: the upload that culling asks for redraws shadow maps
+                    v.r.chunks.build_all(&v.device);
                     Some(v)
                 };
                 let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
