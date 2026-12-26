@@ -63,6 +63,8 @@
  "view_gfx.vv.template_banner": "Το πρότυπο “{name}” ελέγχει: {fields}",
  "view_gfx.vv.detail": "Επίπεδο λεπτομέρειας",
  "view_gfx.vv.thin": "Λεπτές γραμμές",
+ "view_gfx.vv.marks": "Σημάνσεις περιορισμών",
+ "view_gfx.vv.marks.tip": "Ενεργό: σημάνσεις όλων των τοίχων του ορόφου. Ανενεργό: μόνο των επιλεγμένων τοίχων και του τοίχου κάτω από τον δείκτη.",
  "view_gfx.vv.tab.categories": "Κατηγορίες",
  "view_gfx.vv.tab.filters": "Φίλτρα",
  "view_gfx.vv.category": "Κατηγορία",
