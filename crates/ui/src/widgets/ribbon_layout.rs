@@ -449,12 +449,16 @@ fn group_form(g: &GroupIn, f: Form, m: &Metrics) -> Formed {
     // content centred in a frame widened by its title, on whole points; a group without a large
     // button and with free rows is centred in height too, in line with its neighbours
     let dx = ((w - x) / 2.0).floor();
-    let tallest = cols.iter().map(|(s, v)| if *s == Size::Large { m.rows } else { v.len() }).max().unwrap_or(m.rows);
+    let mut rows: Vec<usize> = cols.iter().map(|(s, v)| if *s == Size::Large { m.rows } else { v.len() }).collect();
+    if let (true, Some(last)) = (more.is_some() && more_joins, rows.last_mut()) {
+        *last += 1;
+    }
+    let tallest = rows.into_iter().max().unwrap_or(m.rows);
     let dy = (m.rows.saturating_sub(tallest) as f32 * m.row_h / 2.0).floor();
     for p in &mut placed {
         p.rect = p.rect.translate(vec2(dx, dy));
     }
-    (w, placed, None, more.map(|r| r.translate(vec2(dx, 0.0))))
+    (w, placed, None, more.map(|r| r.translate(vec2(dx, dy))))
 }
 
 /// Width of the narrowest form that shows more of the group than `out` does, on a band that starts
@@ -1287,6 +1291,24 @@ mod tests {
         // beside a large button or a full column the rows start at the top
         assert_eq!(tops(vec![it(Size::Large, 1, 30.0), med()]), [0.0, 0.0]);
         assert_eq!(tops(vec![med(), med(), med(), med()])[3], 0.0);
+    }
+
+    /// The "More" list is a row of its group: it moves with the buttons and never lies on one.
+    #[test]
+    fn the_more_list_moves_with_the_rows_of_its_group() {
+        let m = Metrics::default();
+        for n in 2..9 {
+            let g = grp((0..n).map(|_| it(Size::Medium, 5, 60.0)).collect());
+            for lead in 1..n {
+                let (_, placed, _, more) = group_form(&g, Form { stage: Stage::Full, lead }, &m);
+                let more = more.expect("a list");
+                assert!(more.bottom() <= m.rows as f32 * m.row_h + 0.01, "{lead} of {n}: {more:?}");
+                for p in &placed {
+                    let o = p.rect.intersect(more);
+                    assert!(o.width() <= 0.0 || o.height() <= 0.0, "{lead} of {n}: {:?} on {more:?}", p.rect);
+                }
+            }
+        }
     }
 
     #[test]
