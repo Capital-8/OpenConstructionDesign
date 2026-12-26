@@ -185,7 +185,7 @@ fn report(name: &str, mb: f64, o: &Opened) -> ([f64; 5], f64) {
 }
 
 #[test]
-fn open_time_of_big_files_per_stage_within_budget() {
+fn open_time_not_measured_here_within_budget() {
     let t = Instant::now();
     let src = foreign(100_000);
     let gen = t.elapsed().as_secs_f64();
@@ -395,7 +395,7 @@ fn own_export(units: usize) -> String {
 
 /// Open time of our own export at three sizes: the stage times must grow in step with the size.
 #[test]
-fn open_time_of_big_files_per_stage_own_export_scaling() {
+fn open_time_not_measured_here_own_export_scaling() {
     use std::io::Write as _;
     for units in [100usize, 200, 400] {
         let t = Instant::now();

@@ -79,3 +79,6 @@ impl Registry {
             .map(|b| b.as_ref())
     }
 }
+
+#[cfg(test)]
+mod undo_cost_ab;
