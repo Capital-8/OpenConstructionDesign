@@ -173,7 +173,7 @@ fn a_project_imported_before_keeps_its_types() {
             let was = types(&m);
             let said = read(&mut m, &text);
             assert_eq!((types(&m), conflicts(&m)), (was.clone(), vec![]), "{old} {own}");
-            assert_eq!(said.iter().filter(|w| w.contains("keep the type")).count(), own as usize, "{said:?}");
+            assert_eq!(said.iter().filter(|w| w.contains("stay as they are here")).count(), own as usize, "{said:?}");
             let once = changed(&m);
             assert_eq!(read(&mut m, &text), Vec::<String>::new(), "told once");
             assert_eq!((types(&m), changed(&m)), (was, once));

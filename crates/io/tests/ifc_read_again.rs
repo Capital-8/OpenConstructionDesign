@@ -70,6 +70,12 @@ fn sql(m: &Model, text: &str) {
     m.sql().execute_batch(text).unwrap();
 }
 
+fn ids(m: &Model, table: &str) -> Vec<i64> {
+    let mut st = m.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id")).unwrap();
+    let ids = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    ids
+}
+
 /// What another program adds: the function of wall layers and a system no row here stands for.
 fn foreign(text: &str, system: &str) -> String {
     let layers: String = text
