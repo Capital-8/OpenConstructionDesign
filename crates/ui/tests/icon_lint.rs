@@ -126,3 +126,64 @@ fn every_referenced_icon_exists() {
     }
     assert!(missing.is_empty(), "unknown icons:\n{}", missing.into_iter().collect::<Vec<_>>().join("\n"));
 }
+
+/// Names that left the toolbar pack. Ordinary words are looked for only on lines that draw something.
+const GONE_WORDS: [&str; 6] = ["area", "changes", "cost", "keynote", "more", "share"];
+const GONE: [&str; 9] = [
+    "co2", "dim-aligned", "measure-3d", "native-build", "open-end",
+    "snap-endpoint", "snap-grid", "snap-midpoint", "snap-perp",
+];
+
+fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().into_owned();
+        if p.is_dir() {
+            if !matches!(name.as_str(), "target" | "tests" | "i18n" | "icons_r" | "node_modules") {
+                sources(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| ["rs", "json", "js", "py", "toml"].iter().any(|e| x == *e))
+            && !name.contains("test")
+            && name != "icon_lint.rs"
+        {
+            out.push(p);
+        }
+    }
+}
+
+/// Code and data (commands, families, plugins, web) must not ask for a removed glyph.
+#[test]
+fn no_removed_pack_glyph_is_asked_for() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for d in ["crates", "assets", "python", "examples"] {
+        sources(&repo.join(d), &mut files);
+    }
+    let back: Vec<&str> = GONE_WORDS.iter().chain(&GONE).copied().filter(|n| icons::r_names().contains(n)).collect();
+    assert!(back.is_empty(), "back in the pack, take them off the list: {back:?}");
+    let mut bad = Vec::new();
+    for f in files {
+        let Ok(src) = std::fs::read_to_string(&f) else { continue };
+        let json = f.extension().is_some_and(|x| x == "json");
+        for (i, line) in src.lines().enumerate() {
+            let t = line.trim_start();
+            if t.starts_with("//") {
+                continue;
+            }
+            let low = t.to_ascii_lowercase();
+            // a data file names a glyph in its "icon" field only
+            let draws = !json && ["icon", "glyph", "paint"].iter().any(|w| low.contains(w));
+            let asked = GONE.iter().any(|n| t.contains(&format!("\"{n}\"")))
+                || t.contains("\"snap-{")
+                || t.replace("\": \"", "\":\"").split("\"icon\":\"").skip(1).any(|v| {
+                    GONE_WORDS.iter().any(|n| v.starts_with(&format!("{n}\"")))
+                })
+                || (draws && GONE_WORDS.iter().any(|n| t.contains(&format!("\"{n}\""))));
+            if asked {
+                bad.push(format!("{}:{}: {}", f.display(), i + 1, t.chars().take(120).collect::<String>()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "a removed glyph is asked for:\n{}", bad.join("\n"));
+}
