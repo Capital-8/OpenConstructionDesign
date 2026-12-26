@@ -84,7 +84,13 @@ fn differs(now: &BTreeMap<String, Vec<String>>, was: &BTreeMap<String, Vec<Strin
 
 /// Runs `edit` (one undo step), undoes it, and compares at once, after a roof pass and after reopening.
 fn one_undo(name: &str, edit: impl FnOnce(&mut House)) {
+    one_undo_of(name, |_| (), edit);
+}
+
+/// [`one_undo`] in a house first made ready by `ready`.
+fn one_undo_of(name: &str, ready: impl FnOnce(&mut House), edit: impl FnOnce(&mut House)) {
     let mut h = house(name);
+    ready(&mut h);
     let before = project(&h.m);
     edit(&mut h);
     assert!(project(&h.m) != before, "the edit changes something");
@@ -223,6 +229,55 @@ fn undo_exact_level_then_roof_delete_in_one_step() {
     });
 }
 
+/// The layer is saved after the rename wrote the new name into it.
+#[test]
+fn undo_exact_material_rename_then_layer_in_batch() {
+    one_undo("batch_rename_layer", |h| {
+        let t: i64 = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [h.walls[0]], |r| r.get(0)).unwrap();
+        let mut spec = material_defaults("brick");
+        spec.name = "clinker".into();
+        let e = [
+            Edit::Material { name: "brick".into(), spec },
+            Edit::Layer { wtype: t, pos: 0, layer: LayerSpec { material: "clinker".into(), thickness: 0.25 } },
+        ];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
+
+/// The same with the whole layer list of a floor type.
+#[test]
+fn undo_exact_material_rename_then_floor_type_in_batch() {
+    one_undo("batch_rename_floor", |h| {
+        let mut spec = material_defaults("tile");
+        spec.name = "slate".into();
+        let layers = vec![LayerSpec { material: "slate".into(), thickness: 0.1 }, LayerSpec { material: "timber".into(), thickness: 0.1 }];
+        let e = [
+            Edit::Material { name: "tile".into(), spec },
+            Edit::SlabType { id: h.spec.slab_type, name: "roof".into(), layers },
+        ];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
+
+/// Both edits move the level tied between them, which has no edit of its own.
+#[test]
+fn undo_exact_two_levels_tied_to_a_third_in_batch() {
+    one_undo_of("batch_tied_levels", tie_levels, |h| {
+        let e = [
+            Edit::Level { id: h.l2, name: "L2".into(), elevation: 3.3 },
+            Edit::Level { id: h.far, name: "Far".into(), elevation: 41.0 },
+        ];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
+
+/// L2, Roof and Far keep their distances.
+fn tie_levels(h: &mut House) {
+    for walls in [vec![h.l2, h.top], vec![h.top, h.far]] {
+        h.m.add_constraint(&ConstraintSpec { kind: ConstraintKind::LevelGap, walls, value: None }).unwrap();
+    }
+}
+
 fn draw(seed: &mut u64, n: usize) -> usize {
     *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
     ((*seed >> 33) % n as u64) as usize
@@ -255,6 +310,122 @@ fn pick(h: &House, door: i64, seed: &mut u64) -> Edit {
     }
 }
 
+/// What the kinds of edit in [`pick_any`] need beside the house.
+struct Extra {
+    door: i64,
+    member: i64,
+    col: i64,
+    beam: i64,
+    curtain: i64,
+    phases: Vec<i64>,
+    column: ColumnSpec,
+    girder: BeamSpec,
+    glass: CurtainSpec,
+}
+
+fn furnish(h: &mut House) -> Extra {
+    let door = OpeningSpec { along: 1.5, width: 0.9, height: 2.1, sill: 0.0, kind: "door".into() };
+    let door = h.m.add_opening(h.walls[0], &door).unwrap();
+    let member = h.m.add_member_type("R", &ddc_geom::member::Shape::Rect { b: 0.2, h: 0.4 }, "brick").unwrap();
+    let column = ColumnSpec {
+        level: h.l2,
+        top_level: Some(h.top),
+        member_type: member,
+        structural: true,
+        at: (2.0, 2.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let col = h.m.add_column(&column).unwrap();
+    let girder = BeamSpec { level: h.l2, member_type: member, a: (1.0, 1.0, 2.8), b: (5.0, 1.0, 2.8), top_level: Some(h.top), ..Default::default() };
+    let beam = h.m.add_beam(&girder).unwrap();
+    let bar = MullionSection::Rect { w: 0.05, d: 0.15 };
+    let glass = CurtainSpec {
+        level: h.l2,
+        name: "CW".into(),
+        a: (0.0, 12.0),
+        b: (6.0, 12.0),
+        bulge: 0.0,
+        base_offset: 0.0,
+        height: 3.0,
+        u: GridLines::Spacing(1.5),
+        v: GridLines::Spacing(1.0),
+        interior: bar,
+        border: bar,
+        lines: Default::default(),
+        top: vec![],
+    };
+    let curtain = h.m.add_curtain_wall(&glass).unwrap();
+    let new = h.m.add_phase("Later", None).unwrap();
+    let first: i64 = h.m.sql().query_row("SELECT id FROM phase WHERE id<>?1 ORDER BY seq LIMIT 1", [new], |r| r.get(0)).unwrap();
+    let mark = ParamSpec {
+        name: "Fire".into(),
+        ptype: ParamType::Text,
+        per_type: false,
+        unit: String::new(),
+        group: String::new(),
+        guid: None,
+        categories: vec!["wall".into(), "col".into()],
+    };
+    h.m.add_params(&[mark]).unwrap();
+    tie_levels(h);
+    Extra { door, member, col, beam, curtain, phases: vec![first, new], column, girder, glass }
+}
+
+/// Every kind of edit a batch knows, by turns; a few in a row belong together (a new row and its value).
+fn pick_any(h: &House, x: &Extra, seed: &mut u64) -> Vec<Edit> {
+    let step = draw(seed, 5) as f64 * 0.1 - 0.2;
+    let w = h.walls[draw(seed, 4)];
+    let wtype: i64 = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+    let text = |v: &str| Some(PVal::Text(v.into()));
+    let value = |kind: &str, id| Edit::ParamValue { param: "Fire".into(), kind: kind.into(), id, value: text(["a", "b"][(step > 0.0) as usize]) };
+    match draw(seed, 24) {
+        0 => vec![Edit::NewLevel { name: format!("N{}", draw(seed, 3)), elevation: 9.0 + step }],
+        1 => vec![Edit::WallType { id: wtype, name: format!("ext{}", draw(seed, 3)) }],
+        2 | 3 => vec![Edit::Layer { wtype, pos: 0, layer: LayerSpec { material: ["brick", "clinker"][draw(seed, 2)].into(), thickness: 0.3 + step / 2.0 } }],
+        4 | 5 => {
+            let layer = |m: &str, t| LayerSpec { material: m.into(), thickness: t };
+            let layers = vec![layer("tile", 0.1), layer("slate", 0.1 + step / 4.0)];
+            vec![Edit::SlabType { id: h.spec.slab_type, name: "roof".into(), layers }]
+        }
+        6..=8 => {
+            let (name, to) = [("brick", "clinker"), ("tile", "slate"), ("clinker", "brick")][draw(seed, 3)];
+            let mut spec = material_defaults(name);
+            spec.name = if draw(seed, 4) == 0 { name.into() } else { to.into() };
+            spec.density = Some(1500.0 + step * 100.0);
+            vec![Edit::Material { name: name.into(), spec }]
+        }
+        9 => vec![Edit::WallShape { id: w, lean: step / 4.0, top_scale: 1.0 }],
+        10 => vec![Edit::Column { id: x.col, spec: ColumnSpec { at: (2.0 + step, 2.0), ..x.column.clone() } }],
+        11 => vec![Edit::NewColumn(ColumnSpec { at: (5.0 + step, 4.0), ..x.column.clone() }), Edit::Mark { kind: "col".into(), row: 7 }, Edit::ParamValueNew { param: "Fire".into(), kind: "col".into(), row: 7, value: text("new") }],
+        12 => vec![Edit::DeleteColumn(x.col)],
+        13 => vec![Edit::Beam { id: x.beam, spec: BeamSpec { rotation: step, ..x.girder.clone() } }],
+        14 => vec![Edit::NewBeam(BeamSpec { member_type: x.member, a: (1.0, 3.0 + step, 2.8), b: (5.0, 3.0 + step, 2.8), ..x.girder.clone() })],
+        15 => vec![Edit::DeleteBeam(x.beam)],
+        16 => vec![Edit::CurtainProps { id: x.curtain, level: h.l2, name: "CW2".into(), base_offset: step.abs() }],
+        17 => vec![Edit::NewCurtain(CurtainSpec { a: (0.0, 15.0 + step), b: (6.0, 15.0 + step), name: "CW3".into(), ..x.glass.clone() })],
+        18 => vec![Edit::DeleteCurtain(x.curtain)],
+        19 => vec![Edit::NewSlab(SlabSpec { level: h.l2, slab_type: h.spec.slab_type, offset: step, outer: vec![(20.0, 0.0), (24.0, 0.0), (24.0, 4.0)], holes: vec![] })],
+        20 => vec![value("wall", w), value("col", x.col)],
+        21 => vec![Edit::Phase { kind: "wall".into(), id: w, created: x.phases[0], demolished: (step > 0.0).then_some(x.phases[1]) }],
+        22 => vec![Edit::Level { id: h.far, name: "Far".into(), elevation: 40.0 + step }],
+        _ => vec![Edit::OpeningSwing { id: x.door, swing: Swing { side: step > 0.0, hinge: true } }],
+    }
+}
+
+/// Mixes the edits of [`pick`] with those of every other kind, two to five picks in one step.
+#[test]
+fn undo_exact_every_kind_of_edit_in_one_step() {
+    let ready = |h: &mut House| furnish(h);
+    let edits = |h: &House, x: &Extra, seed: &mut u64| {
+        let n = 2 + draw(seed, 4);
+        (0..n).flat_map(|_| if draw(seed, 3) == 0 { vec![pick(h, x.door, seed)] } else { pick_any(h, x, seed) }).collect()
+    };
+    random_steps_of("kinds", 1..161, ready, edits);
+}
+
 /// One undo step: the edits, then the roof delete when asked.
 fn run(m: &mut Model, edits: &[Edit], drop_roof: Option<i64>) -> Result<(), Error> {
     m.step(|m| {
@@ -266,12 +437,24 @@ fn run(m: &mut Model, edits: &[Edit], drop_roof: Option<i64>) -> Result<(), Erro
 
 /// Two to five edits in one step, with undo, redo and undo again, for each seed.
 fn random_steps(seeds: std::ops::Range<u64>) {
+    let door = OpeningSpec { along: 1.5, width: 0.9, height: 2.1, sill: 0.0, kind: "door".into() };
+    let ready = |h: &mut House| h.m.add_opening(h.walls[0], &door).unwrap();
+    let edits = |h: &House, door: &i64, seed: &mut u64| (0..2 + draw(seed, 4)).map(|_| pick(h, *door, seed)).collect();
+    random_steps_of("random", seeds, ready, edits);
+}
+
+fn random_steps_of<X>(
+    name: &str,
+    seeds: std::ops::Range<u64>,
+    ready: impl Fn(&mut House) -> X,
+    pick_edits: impl Fn(&House, &X, &mut u64) -> Vec<Edit>,
+) {
     let (mut out, mut ran, total) = (vec![], 0, seeds.end - seeds.start);
     for case in seeds {
         let mut seed = case;
-        let mut h = house(&format!("random{case}"));
-        let door = h.m.add_opening(h.walls[0], &OpeningSpec { along: 1.5, width: 0.9, height: 2.1, sill: 0.0, kind: "door".into() }).unwrap();
-        let edits: Vec<Edit> = (0..2 + draw(&mut seed, 4)).map(|_| pick(&h, door, &mut seed)).collect();
+        let mut h = house(&format!("{name}{case}"));
+        let extra = ready(&mut h);
+        let edits = pick_edits(&h, &extra, &mut seed);
         let drop_roof = (draw(&mut seed, 4) == 0).then_some(h.roof);
         let before = project(&h.m);
         if run(&mut h.m, &edits, drop_roof).is_ok() {
