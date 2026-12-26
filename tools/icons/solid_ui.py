@@ -83,9 +83,11 @@ def picture(g):
 
 @glyph("tune")
 def tune(g):
-    for x in (6, 16, 26):
-        g.rect(x - 1, 3, x + 1, 29, "ink", False)
-    for x, y in ((6, 19), (16, 7), (26, 15)):
+    knobs = ((6, 19), (16, 7), (26, 15))
+    for x, y in knobs:  # each track stops at its knob
+        g.out.append(f'<path d="M{num(g.s(x))} {num(g.s(3))}V{num(g.s(y))}M{num(g.s(x))} {num(g.s(y + 7))}'
+                     f'V{num(g.s(29))}" stroke="{g.tone("ink")}" stroke-width="2"/>')
+    for x, y in knobs:
         g.rect(x - 4, y, x + 4, y + 7, "act")
 
 
