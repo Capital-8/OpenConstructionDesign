@@ -24,6 +24,16 @@ jobs:
         with:
           shared-key: test-ubuntu-latest-libs
           save-if: false
+      - name: green as it is
+        run: cargo test --locked -p ddc-render --lib placement_culling_hides_nothing 2>&1 | tee green.log; grep -q "test result. ok. 4 passed" green.log
+      - name: red with the GPU path broken
+        run: |
+          sed -i 's/^fn outside(bx: Box) -> bool {$/&\n    if (bx.c.x > 3.0) { return true; }/' crates/render/src/gpu_cull.wgsl
+          git diff --stat | grep gpu_cull.wgsl
+          cargo test --locked -p ddc-render --lib placement_culling_hides_nothing > red.log 2>&1 || true
+          grep -E "panicked|DownlevelFlags|test result|^test " red.log | cut -c 1-200 | head -40
+          grep -q "test result. FAILED. 0 passed; 4 failed" red.log
+          git checkout crates/render/src/gpu_cull.wgsl
       - name: red with the CPU path broken
         run: |
           sed -i 's/if !gpu_cull::box_outside(&pl, ctr, ext) {$/if !gpu_cull::box_outside(\&pl, ctr, ext) \&\& ctr.x <= 3.0 {/' crates/render/src/chunks.rs
