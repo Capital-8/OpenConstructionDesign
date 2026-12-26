@@ -195,3 +195,16 @@ fn a_typed_door_deleted_here_stays_deleted_without_a_conflict() {
         assert_eq!((one(&m, "SELECT count(*) FROM opening"), conflicts(&m)), (1, vec![]));
     }
 }
+
+#[test]
+fn a_typed_door_just_imported_is_no_local_change() {
+    let mut m = project(&file(&source()), false);
+    let key = m.sources().unwrap().remove(0).source;
+    let edits = |m: &Model| -> Vec<(String, String)> {
+        let all = m.local_changes(&key, true).unwrap();
+        all.into_iter().flat_map(|c| c.fields.into_iter().map(move |f| (c.kind.clone(), f.field))).collect()
+    };
+    assert_eq!(edits(&m), vec![]);
+    give(&mut m, "door", "Mine");
+    assert_eq!(edits(&m), [("opening".to_string(), "etype".to_string())]);
+}
