@@ -296,6 +296,13 @@ do
   while z + h < ZM - 3 do z = z + h; h = h * 0.965; LEVELS[#LEVELS + 1] = z end
   LEVELS[#LEVELS + 1] = ZM
 end
+-- a chord length runs over two panels, straight through the node in its middle
+local function node(k, i)
+  if i % 2 == 1 or i >= #LEVELS then return corner(k, LEVELS[i]) end
+  local a, b = LEVELS[i - 1], LEVELS[i + 1]
+  local t = (LEVELS[i] - a) / (b - a)
+  return corner(k, a) * (1 - t) + corner(k, b) * t
+end
 local S0 = {diagonal = 0.33, strut = 0.17} -- from the node to the end of the member
 local JL, JF = 2, 1 -- the riveted joint: level and face, at the inner chord of the south face
 local SKIP -- members that end in the riveted joint are built with it
@@ -346,17 +353,17 @@ local function shaft_face(a0, b0, a1, b1, top, skip, side) -- one panel: struts 
 end
 
 -- the riveted joint: everything that meets at one node, with its rivets; returns its frame
-local NODE = corner(2, LEVELS[JL])
+local NODE = node(2, JL)
 local function nodeframe()
   local f = FACES[JF]
-  local a0, b0, a1, b1 = corner(1, LEVELS[JL - 1]), corner(2, LEVELS[JL - 1]), corner(1, LEVELS[JL]), corner(2, LEVELS[JL])
-  local a2, b2 = corner(1, LEVELS[JL + 1]), corner(2, LEVELS[JL + 1])
+  local a0, b0, a1, b1 = node(1, JL - 1), node(2, JL - 1), node(1, JL), node(2, JL)
+  local a2, b2 = node(1, JL + 1), node(2, JL + 1)
   if pass < 4 then return a0, b0, a1, b1, a2, b2 end
   -- laid flat for the drawing: seen from outside, up the tower is up the sheet
   local n = unit((b0 - a0):cross(a1 - a0))
   local r = unit(b1 - a1)
   local u = n:cross(r)
-  local function M(q) local d = q - b1; return V(d:dot(r), d:dot(u), d:dot(n) + 0.5) end
+  local function M(q) local d = q - b1; return V(d:dot(r), d:dot(u), d:dot(n) + 0.225) end
   return M(a0), M(b0), M(a1), M(b1), M(a2), M(b2)
 end
 local function riveted()
@@ -466,15 +473,23 @@ end
 local function shaft()
   local rail = {}
   for k = 1, 4 do
-    for i = 1, #LEVELS - 1 do
-      local c0, c1 = corner(k, LEVELS[i]), corner(k, LEVELS[i + 1])
+    for i = 1, #LEVELS - 1, 2 do
+      local c0, c1 = node(k, i), node(k, min(i + 2, #LEVELS))
       local s = (k == 1 or k == 3) and 1 or -1
       chordset("chord", c0, c1, X * s, k <= 2 and Y * -1 or Y)
     end
+    -- foot: down through the second platform on to the leg below
+    chordset("chord", corner(k, Z2 - 3.3), corner(k, LEVELS[1]), X * ((k == 1 or k == 3) and 1 or -1), k <= 2 and Y * -1 or Y)
+  end
+  for j, f in ipairs(FACES) do
+    local a, b, c = node(f[1], 1), node(f[2], 1), node(f[1], 2)
+    local d, n = unit(b - a), unit((b - a):cross(c - a))
+    pair("strut", a + d * S0.strut, b - d * S0.strut, n)
+    gusset(a, d, unit(c - a), n, j == 2 or j == 4); gusset(b, d * -1, unit(node(f[2], 2) - b), n, j == 2 or j == 4)
   end
   for i = 1, #LEVELS - 1 do
     for j, f in ipairs(FACES) do
-      local a0, b0, a1, b1 = corner(f[1], LEVELS[i]), corner(f[2], LEVELS[i]), corner(f[1], LEVELS[i + 1]), corner(f[2], LEVELS[i + 1])
+      local a0, b0, a1, b1 = node(f[1], i), node(f[2], i), node(f[1], i + 1), node(f[2], i + 1)
       shaft_face(a0, b0, a1, b1, true, record and SKIP and j == JF and function(q) return (q - NODE):length() < 0.01 end, j == 2 or j == 4)
     end
   end
@@ -500,6 +515,8 @@ local function top()
   for _, b in ipairs{{z0, 10.6, 0.5}, {z0 + 2.2, 12.6, 0.4}, {Z3 - 0.3, 16.4, 0.3}, {Z3 + 3.3, 13.4, 0.3}, {Z3 + 7.0, 9.6, 0.3}} do
     push("top deck", rect(b[2], b[2]), V(0, 0, b[1]), V(0, 0, b[1] + b[3]), X, DARK)
   end
+  push("top core", rect(8.4, 8.4), V(0, 0, z0 + 0.5), V(0, 0, z0 + 2.2), X, IRON)
+  push("top core", rect(9.6, 9.6), V(0, 0, z0 + 2.6), V(0, 0, Z3 - 0.3), X, IRON)
   push("cabin", rect(11.4, 11.4), V(0, 0, Z3), V(0, 0, Z3 + 3.3), X, IRON)
   push("cabin", rect(7.6, 7.6), V(0, 0, Z3 + 3.6), V(0, 0, Z3 + 7.0), X, IRON)
   emit("cupola", revolve_axis({{0, 0}, {3.6, 0}, {3.4, 3.2}, {2.7, 5.4}, {1.6, 7.0}, {1.3, 7.4}, {1.3, 10.6}, {1.7, 10.7}, {1.7, 11.1}, {0.7, 12.4}, {0, 12.6}}, V(0, 0, Z3 + 7.3), V(0, 0, Z3 + 19.9)), IRON)
@@ -530,7 +547,6 @@ elseif pass > 2 then
   local n = unit((b1 - a1):cross(b2 - b1))
   if pass == 3 then n = Y * -1 end
   local h = pass == 4 and unit(a1 - b1) or X * -1
-  chordset("chord", b1 - unit(b1 - b0) * CH, b1, h, n)
-  chordset("chord", b1, b1 + unit(b2 - b1) * CH, h, n)
+  chordset("chord", b1 - unit(b1 - b0) * CH, b1 + unit(b2 - b1) * CH, h, n)
   riveted()
 end

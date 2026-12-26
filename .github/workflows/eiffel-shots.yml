@@ -3,6 +3,7 @@ name: eiffel-shots
 on:
   push:
     branches: [fix/readme-eiffel-shots-213]
+    paths: [probe/tower.txt, probe/joint.txt]
 permissions:
   contents: read
 jobs:

@@ -1,0 +1,192 @@
+[
+ {
+  "tool": "set_view_props",
+  "args": {
+   "view": "level:1",
+   "scale": 15,
+   "detail": "fine",
+   "cut": 1.2,
+   "title": "t0"
+  }
+ },
+ {
+  "tool": "add_dims",
+  "args": {
+   "mode": "linear",
+   "refs": [
+    [
+     -0.6607,
+     -0.6179
+    ],
+    [
+     0.1734,
+     -0.6179
+    ]
+   ],
+   "at": [
+    0,
+    -1.2
+   ],
+   "title": "t1"
+  }
+ },
+ {
+  "tool": "add_dims",
+  "args": {
+   "mode": "linear",
+   "refs": [
+    [
+     0.1734,
+     -0.6179
+    ],
+    [
+     0.1734,
+     0.6826
+    ]
+   ],
+   "at": [
+    0.74,
+    0
+   ],
+   "title": "t2"
+  }
+ },
+ {
+  "tool": "add_dims",
+  "args": {
+   "mode": "linear",
+   "refs": [
+    [
+     -0.21,
+     0.0
+    ],
+    [
+     -0.49,
+     0.0
+    ]
+   ],
+   "at": [
+    0,
+    0.13
+   ],
+   "title": "t3"
+  }
+ },
+ {
+  "tool": "add_annotation",
+  "args": {
+   "kind": "leader",
+   "at": [
+    0.36,
+    1.0
+   ],
+   "to": [
+    0.2,
+    0.93
+   ],
+   "text": "chord 2 L 200x200x16 + PL 450x16",
+   "align": "left",
+   "title": "t4"
+  }
+ },
+ {
+  "tool": "add_annotation",
+  "args": {
+   "kind": "leader",
+   "at": [
+    0.27,
+    0.42
+   ],
+   "to": [
+    0.0888,
+    0.3964
+   ],
+   "text": "2 rows d22, pitch 80",
+   "align": "left",
+   "title": "t5"
+  }
+ },
+ {
+  "tool": "add_annotation",
+  "args": {
+   "kind": "leader",
+   "at": [
+    -1.12,
+    0.6
+   ],
+   "to": [
+    -0.88,
+    0.93
+   ],
+   "text": "2 L 160x160x15",
+   "align": "right",
+   "title": "t6"
+  }
+ },
+ {
+  "tool": "add_annotation",
+  "args": {
+   "kind": "leader",
+   "at": [
+    -0.95,
+    0.28
+   ],
+   "to": [
+    -0.4304,
+    0.52
+   ],
+   "text": "6 rivets d22, pitch 75",
+   "align": "right",
+   "title": "t7"
+  }
+ },
+ {
+  "tool": "add_annotation",
+  "args": {
+   "kind": "leader",
+   "at": [
+    -1.35,
+    -0.26
+   ],
+   "to": [
+    -1.25,
+    -0.03
+   ],
+   "text": "2 L 120x120x12",
+   "align": "left",
+   "title": "t8"
+  }
+ },
+ {
+  "tool": "add_annotation",
+  "args": {
+   "kind": "leader",
+   "at": [
+    -0.95,
+    -0.42
+   ],
+   "to": [
+    -0.6507,
+    -0.36
+   ],
+   "text": "gusset PL 14",
+   "align": "right",
+   "title": "t9"
+  }
+ },
+ {
+  "tool": "edit_sheets",
+  "args": {
+   "views": [
+    "level:1"
+   ],
+   "scale": 15,
+   "paper": "fit",
+   "name": "Shaft joint",
+   "hide": [
+    "grid"
+   ],
+   "title": "t10"
+  }
+ }
+]
