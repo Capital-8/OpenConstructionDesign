@@ -1966,6 +1966,11 @@ fn home(key: &str) -> Option<(&str, &str)> {
     Some((at, item.split_once('#').map_or(item, |x| x.0)))
 }
 
+/// The name of a fixture in its key without the digits of its size.
+fn unsized_name(item: &str) -> impl Iterator<Item = char> + '_ {
+    item.chars().filter(|c| !c.is_ascii_digit())
+}
+
 /// Moves each record to the slot that asks for its element's key. A row whose key is gone is
 /// reused for an element of its kind on its floor, in its place and on its host. While the floors
 /// stay the same, a fixture or opening may also have moved in its room or wall or changed its
@@ -2102,6 +2107,10 @@ fn partners(
             }
             let (Some(a), Some(b)) = (was.points.first(), is.points.first()) else { continue };
             let resized = r.table == "comp" && item != new_item;
+            // fin H3.0 and fin H3.3 are one thing, a double and a single bed are two
+            if resized && !unsized_name(item).eq(unsized_name(new_item)) {
+                continue;
+            }
             pairs.push((resized, (a.0 - b.0).hypot(a.1 - b.1), n, to));
         }
     }
