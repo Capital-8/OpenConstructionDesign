@@ -592,6 +592,7 @@ impl Model {
         kind: &str,
         f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
     ) -> Result<T, Error> {
+        let probe = crate::undo_probe::before(self, kind);
         let _all = crate::perf::span("model.op");
         // only a copy that can be thrown away has a stop: its caller takes the whole change back
         if self.stop.is_some() && ddc_geom::cancel::requested() {
@@ -767,6 +768,7 @@ impl Model {
             self.regen.promote(self.change_head());
         }
         self.adopt_struct();
+        crate::undo_probe::after(self, kind, probe);
         Ok(out)
     }
 

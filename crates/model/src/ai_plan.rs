@@ -721,6 +721,7 @@ impl Model {
         &mut self,
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<(T, bool), Error> {
+        let probe = crate::undo_probe::before(self, "STEP");
         let before = self.op_top()?;
         let v = match catch_unwind(AssertUnwindSafe(|| f(&mut *self))) {
             Ok(Ok(v)) => v,
@@ -744,6 +745,7 @@ impl Model {
             )?;
             crate::ops::merge_ops(&mut self.db, &kind, before)?;
         }
+        crate::undo_probe::after(self, "STEP", probe);
         Ok((v, top > before))
     }
 
@@ -762,6 +764,8 @@ impl Model {
                 "atomic: a transaction is already open".into(),
             ));
         }
+        let label = format!("ATOMIC {kind}");
+        let probe = crate::undo_probe::before(self, &label);
         let _a = crate::perf::span("model.atomic");
         let before = self.op_top()?;
         self.db.execute_batch("BEGIN IMMEDIATE")?;
@@ -791,7 +795,10 @@ impl Model {
             Ok((v, seq))
         }));
         match run {
-            Ok(Ok(v)) => Ok(v),
+            Ok(Ok(v)) => {
+                crate::undo_probe::after(self, &label, probe);
+                Ok(v)
+            }
             Ok(Err(e)) => {
                 self.abandon_atomic();
                 Err(e)

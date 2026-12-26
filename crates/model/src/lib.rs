@@ -467,6 +467,7 @@ mod wall_spline;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};
 mod trial;
+mod undo_probe;
 #[cfg(test)]
 mod qa_core_tests;
 #[cfg(test)]
