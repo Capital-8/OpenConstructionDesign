@@ -3402,7 +3402,9 @@ fn data_info_columns(lang: Lang) {
             p.spans.iter().filter(|(t, _)| t == label).map(|(_, r)| *r).collect();
         assert!(!spans.is_empty(), "{lang:?}: label {label:?} not drawn");
         for r in spans {
-            assert!(r.right() <= first.left() - EPS, "{lang:?}: label {label:?} at {r:?} runs into the fields");
+            let win = p.inner.expect("window");
+            let (l, field) = (as_read(r, win, lang), as_read(first, win, lang));
+            assert!(l.right() <= field.left() - EPS, "{lang:?}: label {label:?} at {r:?} runs into the fields");
         }
     }
 }
@@ -6591,6 +6593,16 @@ fn qa_key_check_reads_keys_and_not_names() {
     }
 }
 
+/// `r` as it lies when the window is read left to right: in Arabic the window is its mirror image,
+/// so a rule about the left and the right side is asked of the image.
+fn as_read(r: egui::Rect, win: egui::Rect, lang: Lang) -> egui::Rect {
+    if !lang.is_rtl() {
+        return r;
+    }
+    let x = |v: f32| win.left() + win.right() - v;
+    egui::Rect::from_min_max(egui::pos2(x(r.right()), r.top()), egui::pos2(x(r.left()), r.bottom()))
+}
+
 /// What every probed window keeps; `primary` is its default action, `title` its title text.
 fn assert_card(tag: &str, p: &Probe, lang: Lang, primary: Option<&str>, title: Option<&str>) {
     assert_contract(tag, p, false);
@@ -7451,8 +7463,8 @@ fn settings_anatomy_at_desktop_widths(lang: Lang) {
             let screen_r = p.screen.expect("screen");
             assert!(screen_r.expand(EPS).contains_rect(win), "{tag}: window leaves the screen");
             assert!(win.expand(EPS).contains_rect(named(&p, &close).expect("close").rect));
-            let x = named(&p, &close).expect("close").rect;
-            let t = p.spans.iter().find(|(s, _)| *s == title).expect("title span").1;
+            let x = as_read(named(&p, &close).expect("close").rect, win, lang);
+            let t = as_read(p.spans.iter().find(|(s, _)| *s == title).expect("title span").1, win, lang);
             assert!(t.center().x < win.center().x, "{tag}: title not on the left {t:?}");
             assert!(x.center().x > win.center().x, "{tag}: close not on the right {x:?}");
             assert!(p.elided.iter().all(|e| *e != title), "{tag}: title cut");
@@ -7500,17 +7512,17 @@ fn recover_anatomy_at_desktop_widths(lang: Lang) {
         let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
         assert_card(&tag, &p, lang, Some(&restore), Some(&title));
         let win = p.inner.expect("window");
-        let r = named(&p, &restore).expect("restore").rect;
+        let r = as_read(named(&p, &restore).expect("restore").rect, win, lang);
         let foot: Vec<_> = p
             .controls
             .iter()
             .filter(|c| c.role == accesskit::Role::Button)
             .filter(|c| (c.rect.center().y - r.center().y).abs() < 4.0)
             .collect();
-        let right = foot.iter().map(|c| c.rect.right()).fold(0.0f32, f32::max);
+        let right = foot.iter().map(|c| as_read(c.rect, win, lang).right()).fold(0.0f32, f32::max);
         assert!((r.right() - right).abs() <= EPS, "{tag}: primary not last on the right {foot:?}");
         let archive = a.sh.cat.t("recover.archive_move");
-        let ar = named(&p, &archive).unwrap_or_else(|| panic!("{tag}: no {archive:?}")).rect;
+        let ar = as_read(named(&p, &archive).unwrap_or_else(|| panic!("{tag}: no {archive:?}")).rect, win, lang);
         assert!(ar.right() < win.center().x, "{tag}: destructive action not on the left {ar:?}");
         assert!(ar.top() >= r.top() - EPS, "{tag}: destructive action above the footer");
     }
