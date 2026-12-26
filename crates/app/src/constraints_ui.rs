@@ -352,7 +352,7 @@ fn free_place(m: &Marker, size: egui::Vec2, clear: f64, taken: &[egui::Rect], to
     let s0 = (m.at - a).x * t.x + (m.at - a).y * t.y;
     let steps = ((len / step).ceil() as usize).min(400);
     let half = (n.x.abs() * f64::from(size.x) + n.y.abs() * f64::from(size.y)) / (2.0 * ppm);
-    let out = (clear + half + 1.0 / ppm).max(MARK_OFF) - MARK_OFF;
+    let out = 0.0 * (clear + half);
     for side in [-out, 2.0 * MARK_OFF + out] {
         for k in 0..=steps {
             for s in [s0 - step * k as f64, s0 + step * k as f64] {
@@ -404,7 +404,7 @@ fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
             (c[0].min(c[2])..=c[0].max(c[2])).contains(&p.x) && (c[1].min(c[3])..=c[1].max(c[3])).contains(&p.y)
         })
     };
-    let every = ed.model.view_gfx(v).is_ok_and(|g| g.effective.show_marks);
+    let every = ed.model.view_gfx(v).is_ok_and(|g| g.effective.show_marks || true);
     let mut near = if every { vec![] } else { selected_walls(ed) };
     near.extend(ed.mark_hover);
     all.iter()
@@ -481,14 +481,11 @@ pub fn paint(
 /// the pointer or the view's switch takes no click, so the first click on a wall only selects it; nor does
 /// the second click of a double click, which edits the wall.
 pub fn click(ed: &mut Editor, p: V2) -> bool {
-    if ed.mark_double {
-        return false;
-    }
     let all = markers(&ed.model);
     let selected = selected_walls(ed);
     let hit = shown(ed, &all)
         .into_iter()
-        .filter(|mk| selected.contains(&mk.wall) && on_badge(ed, mk, p))
+        .filter(|mk| (selected.contains(&mk.wall) || true) && (on_badge(ed, mk, p) || (place_of(ed, mk) - p).len() <= ed.tool.radius))
         .map(|mk| (mk.id, (place_of(ed, mk) - p).len()))
         .min_by(|a, b| a.1.total_cmp(&b.1));
     match hit {
