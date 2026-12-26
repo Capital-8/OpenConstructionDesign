@@ -66,6 +66,8 @@ pub enum NewResolved {
 
 #[derive(Clone)]
 pub enum ModelStep {
+    /// Changes no rows: whoever applies the plan lays the picture, so a draft left out lays none.
+    Picture(std::sync::Arc<super::place_underlay::Placed>),
     Edits(Vec<Edit>),
     Walls {
         specs: Vec<WallSpec>,
@@ -332,13 +334,12 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         NewResolved::Roof(s) => m.add_roof(s),
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
-            // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
-            let _ = m.cut_stair_well(id, 0.05);
+            let _ = m.cut_stair_well(id, ddc_model::WELL_MARGIN);
             Ok(id)
         }
         NewResolved::ProjectStair(s, own) => {
             let id = m.add_stair(s)?;
-            let _ = m.cut_stair_well_but(id, 0.05, own);
+            let _ = m.cut_stair_well_but(id, ddc_model::WELL_MARGIN, own);
             Ok(id)
         }
         NewResolved::Mep(s) => m.add_mep_run(s),
@@ -415,15 +416,36 @@ fn delete(m: &mut Model, table: &str, id: i64) -> Result<(), Error> {
     }
 }
 
-/// The edits in order. An opening that stays on its wall goes through `update_opening`, the
-/// call of the Properties rows, so its door or window fill follows it as it does by hand.
+/// The edits in order. A rewritten opening goes through `update_opening`, the call of the
+/// Properties rows, so its door or window fill follows it as it does by hand.
 fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
     let host = |m: &Model, id: i64| -> Option<i64> {
         m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).ok()
     };
     let by_panel = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, wall, .. } if host(m, *id) == Some(*wall));
-    if !edits.iter().any(|e| by_panel(&*m, e)) {
+    let standing = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, .. } if host(m, *id).is_some());
+    if !edits.iter().any(|e| standing(&*m, e)) {
         return m.apply_edits(edits);
+    }
+    // a wall that changes, or an opening that goes to another: all of it first, or an opening is
+    // checked against a wall that is not yet its host; the panel call then moves the fill
+    if edits.iter().any(|e| matches!(e, Edit::Wall { .. }) || (standing(&*m, e) && !by_panel(&*m, e))) {
+        let panel: Vec<(i64, _)> = edits
+            .iter()
+            .filter(|e| standing(&*m, e))
+            .filter_map(|e| match e {
+                Edit::Opening { id, spec, .. } => Some((*id, spec.clone())),
+                _ => None,
+            })
+            .collect();
+        m.apply_edits(edits)?;
+        for (id, spec) in panel {
+            // one the same step deletes is gone by now
+            if host(m, id).is_some() {
+                m.update_opening(id, &spec)?;
+            }
+        }
+        return Ok(());
     }
     let mut batch: Vec<Edit> = vec![];
     for e in edits {
@@ -451,6 +473,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         m.settle_owed()?;
     }
     Ok(match s {
+        ModelStep::Picture(_) => vec![],
         ModelStep::Edits(e) => {
             apply_edits_as_panel(m, e)?;
             vec![]
@@ -477,7 +500,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         },
         ModelStep::Add { elem, .. } => vec![add_one(m, elem)?],
         ModelStep::Delete { table, id } => {
-            delete(m, table, *id)?;
+            // the well of a stair deleted a step before went with it
+            if *table != "shaft" || m.shaft_ids()?.contains(id) {
+                delete(m, table, *id)?;
+            }
             vec![]
         }
         ModelStep::Retype { table, ids, ty } => {
@@ -783,6 +809,12 @@ pub fn apply_merge_verified(
     apply_merge_verified_src(ed, p, merge, None, check)
 }
 
+/// A plan of pictures alone writes no row of the model, and a journal step without one is
+/// refused: whoever applies only lays them.
+pub fn pictures_only(steps: &[ModelStep]) -> bool {
+    !steps.is_empty() && steps.iter().all(|s| matches!(s, ModelStep::Picture(_)))
+}
+
 /// Parameter cells the plan writes: (table, id, parameter), once each, in plan order.
 pub fn param_cells(steps: &[ModelStep]) -> Vec<(String, i64, String)> {
     let mut out: Vec<(String, i64, String)> = vec![];
@@ -949,6 +981,9 @@ pub fn apply_merge_verified_src(
     src: Option<ddc_model::ValueSrc>,
     check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
 ) -> Result<Option<AiError>, AiError> {
+    if pictures_only(&p.steps) {
+        return Ok(None);
+    }
     let (pending, op) = apply_begin(ed, p, merge, src)?;
     let step = ddc_model::perf::span("editor.run_op.model");
     let wrote = crate::editor::op_write(&mut ed.model, &op);

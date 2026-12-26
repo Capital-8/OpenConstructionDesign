@@ -41,10 +41,23 @@ class Order(unittest.TestCase):
         for name in blocking:
             self.assertFalse(needs(name) & {"generator", "heavy", "uq", "macos-check"}, name)
 
+    def test_the_gate_reads_the_result_of_every_job_it_waits_for(self):
+        self.assertEqual(set(re.findall(r"needs\.([\w-]+)\.result", block("gate-ok"))), needs("gate-ok"))
+        self.assertIn("python-api", needs("gate-ok"))
+
     def test_the_red_of_the_non_blocking_jobs_is_reported(self):
         self.assertEqual(needs("nonblocking"), {"plan", "gate-ok", "generator", "heavy", "uq", "macos-check"})
         self.assertIn("if: ${{ always()", block("nonblocking"))
         self.assertIn("non-blocking report", block("gate-ok"))
+
+    def test_generator_and_timing_are_left_out_only_when_asked_and_the_report_says_so(self):
+        self.assertRegex(CI, r"(?m)^      leave_out_generator_and_timing:\n        description: .*\n        type: boolean\n        default: false$")
+        off = "&& inputs.leave_out_generator_and_timing != true"
+        using = {n for n in re.findall(r"^  ([a-z][a-z-]*):$", CI.split("\njobs:\n")[1], re.M) if "inputs.leave_out" in block(n)}
+        self.assertEqual(using, {"generator", "heavy", "nonblocking"})
+        for name in ("generator", "heavy"):
+            self.assertIn(off, re.search(r"^    if: (.*)$", block(name), re.M)[1])
+        self.assertIn("NOT CHECKED", block("nonblocking"))
 
     def test_a_skipped_red_commit_stays_red_and_the_preview_release_is_not_skipped_with_the_tests(self):
         self.assertIn('[ "${{ needs.plan.outputs.prior }}" = failure ]', block("gate-ok"))

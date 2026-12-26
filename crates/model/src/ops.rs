@@ -3,7 +3,7 @@
 //! Operation journal. Design choice: an operation stores inverse SQL commands (JSON) rather than
 //! old/new pairs, so undo is uniform across all tables; row snapshots are taken by `Inv::restore`.
 
-use rusqlite::{params_from_iter, types::Value, Connection, Savepoint, Transaction};
+use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension, Savepoint, Transaction};
 use serde_json::Value as J;
 
 use crate::{Error, Model};
@@ -54,7 +54,35 @@ pub struct Snapshots(
     std::collections::HashMap<String, i64>,
     /// (table, rowid) already snapshotted in this batch.
     std::collections::HashSet<(String, i64)>,
+    /// Marked table to the id ranges up to its mark that no row had ([`Snapshots::track_free_ids`]).
+    Option<std::collections::HashMap<String, Vec<(i64, i64)>>>,
 );
+
+/// Whether id `r` lies in one of the ranges of [`free_ids`].
+fn on_free(ranges: Option<&Vec<(i64, i64)>>, r: i64) -> bool {
+    ranges.is_some_and(|f| f.get(f.partition_point(|x| x.1 < r)).is_some_and(|x| x.0 <= r))
+}
+
+/// Ranges of ids in 1..=max that no row of `table` has, in order.
+fn free_ids(db: &Connection, table: &str, max: i64) -> Result<Vec<(i64, i64)>, Error> {
+    let q = |what: &str, order: &str| format!("SELECT {what} FROM {table} WHERE rowid BETWEEN 1 AND ?1{order}");
+    let n: i64 = db.query_row(&q("count(*)", ""), [max], |r| r.get(0))?;
+    let mut out = vec![];
+    if n >= max {
+        return Ok(out);
+    }
+    let mut next = 1;
+    let mut st = db.prepare(&q("rowid", " ORDER BY rowid"))?;
+    let mut rows = st.query([max])?;
+    while let Some(r) = rows.next()? {
+        let id: i64 = r.get(0)?;
+        if id > next {
+            out.push((next, id - 1));
+        }
+        next = id.saturating_add(1);
+    }
+    Ok(out)
+}
 
 impl Snapshots {
     /// Saves the rows `table WHERE col=id` (once per batch) before they are changed.
@@ -69,8 +97,10 @@ impl Snapshots {
             let mut inv = inv.restore_upto(db, table, col, id, max)?;
             let new = inv.0.split_off(start);
             let seen = &mut self.3;
+            // a row on an id that was free is of this batch too
+            let free = self.4.as_ref().and_then(|f| f.get(table));
             inv.0.extend(new.into_iter().filter(|(_, args)| match args.first() {
-                Some(Value::Integer(r)) => seen.insert((table.to_string(), *r)),
+                Some(Value::Integer(r)) => !on_free(free, *r) && seen.insert((table.to_string(), *r)),
                 _ => true,
             }));
             self.0 = inv;
@@ -80,12 +110,57 @@ impl Snapshots {
 
     /// Batch watermarks known before the batch body runs (tables of `batch_in`).
     pub(crate) fn with_marks(marks: std::collections::HashMap<String, i64>) -> Self {
-        Snapshots(Inv::default(), Default::default(), marks, Default::default())
+        Snapshots(Inv::default(), Default::default(), marks, Default::default(), None)
+    }
+
+    /// For a batch that deletes rows and writes others: SQLite gives a new row the id after the
+    /// highest one left, which may lie below the mark. Called before the first write; undo then
+    /// also deletes the rows that stand on ids free until now.
+    pub fn track_free_ids(&mut self, db: &Connection) -> Result<(), Error> {
+        let mut free = std::collections::HashMap::new();
+        for (table, max) in &self.2 {
+            free.insert(table.clone(), free_ids(db, table, *max)?);
+        }
+        self.4 = Some(free);
+        Ok(())
+    }
+
+    /// The inverse of the batch, deletes of rows on formerly free ids first.
+    fn close(self, db: &Connection) -> Result<Inv, Error> {
+        let mut first = Inv::default();
+        let mut free: Vec<_> = self.4.into_iter().flatten().collect();
+        free.sort();
+        for (table, ranges) in free.into_iter().filter(|f| !f.1.is_empty()) {
+            let mut st = db.prepare(&format!("SELECT rowid FROM {table} WHERE rowid BETWEEN ?1 AND ?2"))?;
+            for (a, b) in ranges {
+                for id in st.query_map([a, b], |r| r.get::<_, i64>(0))? {
+                    first = first.sql(&format!("DELETE FROM {table} WHERE rowid=?1"), vec![Value::Integer(id?)]);
+                }
+            }
+        }
+        Ok(first.then(self.0))
     }
 
     /// Inverse command run before the snapshots: later edits of one batch undo first.
     pub(crate) fn push_front(&mut self, sql: &str, args: Vec<Value>) {
         self.0 .0.insert(0, (sql.to_string(), args));
+    }
+
+    /// Before the row `col=id` of `table` is written over or anew, where `col` is its INTEGER
+    /// PRIMARY KEY and the id is given out by another table: such a row may be new and yet stand
+    /// below the watermark. Undo deletes what stands there, then restores what stood there.
+    pub fn save_over(&mut self, db: &Connection, table: &str, col: &str, id: i64) -> Result<(), Error> {
+        self.watermark(db, table)?;
+        if self.2.get(table).is_some_and(|&max| id > max) || !self.1.insert((table.into(), "over".into(), id)) {
+            return Ok(());
+        }
+        self.save(db, table, col, id)?;
+        // no row stood there, so no restore replaces this one; with free ids tracked the end of
+        // the batch deletes it. Marked as seen, a later `save` by another column skips it
+        if self.3.insert((table.to_string(), id)) && self.4.is_none() {
+            self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
+        }
+        Ok(())
     }
 
     /// Rows of `table` inserted after this call are deleted by undo (before any restores):
@@ -97,7 +172,12 @@ impl Snapshots {
                 [],
                 |r| r.get(0),
             )?;
-            self.2.entry(table.to_string()).or_insert(max);
+            let mark = *self.2.entry(table.to_string()).or_insert(max);
+            if let Some(free) = &mut self.4 {
+                if !free.contains_key(table) {
+                    free.insert(table.to_string(), free_ids(db, table, mark)?);
+                }
+            }
             let rest = std::mem::take(&mut self.0);
             self.0 = Inv::default()
                 .sql(
@@ -109,29 +189,53 @@ impl Snapshots {
         Ok(())
     }
 
+    /// Before the settings `keys` of `meta` are written: undo puts them back by key, as the ids of
+    /// that table are given out outside the journal too.
+    pub(crate) fn save_meta(&mut self, db: &Connection, keys: &[String]) -> Result<(), Error> {
+        let mut inv = Inv::default();
+        for key in keys {
+            let was: Option<Value> =
+                db.query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).optional()?;
+            inv = inv.meta(key, was);
+        }
+        let rest = std::mem::take(&mut self.0);
+        self.0 = inv.then(rest);
+        Ok(())
+    }
+
     /// Inverse of a rewrite of rows the batch already changed: it undoes before the snapshots.
     pub(crate) fn push_first(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
         // these rows hold their pre-batch state now: a `save` after the rewrite must not win over it
+        self.see(&inv);
+        let cur = std::mem::take(&mut self.0);
+        self.0 = inv.then(cur);
+    }
+
+    /// The rows `inv` restores count as snapshotted.
+    fn see(&mut self, inv: &Inv) {
         for (sql, args) in &inv.0 {
             let table = sql.strip_prefix("INSERT OR REPLACE INTO ").and_then(|s| s.split_once("(rowid,"));
             if let (Some((table, _)), Some(Value::Integer(r))) = (table, args.first()) {
                 self.3.insert((table.to_string(), *r));
             }
         }
-        let cur = std::mem::take(&mut self.0);
-        self.0 = inv.then(cur);
     }
 
     /// Adds ready-made inverse commands (cascading deletes inside a batch).
     pub(crate) fn push(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
+        if self.4.is_some() {
+            // the id of such a row may be given to a new one, which a later `save` must not keep
+            self.see(&inv);
+        }
         let cur = std::mem::take(&mut self.0);
         self.0 = cur.then(inv);
     }
 
-    /// Drops the restores of rows above a batch watermark from a ready-made inverse, as `save`
-    /// does: undo deletes those rows first, and a restore after it would bring them back.
+    /// Drops the restores of rows above a batch watermark, or on ids free before it, from a
+    /// ready-made inverse, as `save` does: undo deletes those rows first, and a restore after it
+    /// would bring them back.
     fn without_new_rows(&self, mut inv: Inv) -> Inv {
         inv.0.retain(|(sql, args)| {
             let Some(rest) = sql.strip_prefix("INSERT OR REPLACE INTO ") else {
@@ -141,7 +245,9 @@ impl Snapshots {
                 return true;
             };
             match (self.2.get(table), cols.starts_with("rowid,"), args.first()) {
-                (Some(&max), true, Some(Value::Integer(r))) => *r <= max,
+                (Some(&max), true, Some(Value::Integer(r))) => {
+                    *r <= max && !on_free(self.4.as_ref().and_then(|f| f.get(table)), *r)
+                }
                 _ => true,
             }
         });
@@ -150,7 +256,7 @@ impl Snapshots {
 
     /// An empty snapshot set for a single operation outside a batch (each row is snapshotted once).
     pub(crate) fn new() -> Self {
-        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default())
+        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default(), None)
     }
 
     pub(crate) fn into_inv(self) -> Inv {
@@ -216,6 +322,18 @@ impl Inv {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// The setting `key` of `meta` as it was; `None`: there was none.
+    pub(crate) fn meta(self, key: &str, was: Option<Value>) -> Self {
+        let key = Value::Text(key.into());
+        match was {
+            Some(v) => self.sql(
+                "INSERT INTO meta(key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                vec![key, v],
+            ),
+            None => self.sql("DELETE FROM meta WHERE key=?1", vec![key]),
+        }
     }
 
     pub fn then(mut self, mut other: Inv) -> Self {
@@ -287,6 +405,20 @@ impl Inv {
             self.0.push((sql.clone(), r?));
         }
         Ok(self)
+    }
+
+    /// Values of `cols` the rows of `table` with this id are put back to.
+    pub(crate) fn old_rows(&self, table: &str, id: i64, cols: &[&str]) -> Vec<Vec<Value>> {
+        let head = format!("INSERT OR REPLACE INTO {table}(");
+        let row = |(sql, args): &(String, Vec<Value>)| -> Option<Vec<Value>> {
+            let names: Vec<&str> = sql.strip_prefix(&head)?.split_once(')')?.0.split(',').collect();
+            let get = |c: &str| args.get(names.iter().position(|n| *n == c)?).cloned();
+            if get("id") != Some(Value::Integer(id)) {
+                return None;
+            }
+            cols.iter().map(|c| get(c)).collect()
+        };
+        self.0.iter().filter_map(row).collect()
     }
 
     pub(crate) fn encode(&self) -> String {
@@ -434,18 +566,20 @@ impl Model {
             return Err(Error::Cancelled);
         }
         crate::struct_ext::clear_stash();
-        if crate::derives(kind) {
+        let headroom = self.well_headroom(kind)?;
+        let derives = crate::derives(kind) || self.moves_wells(kind)?;
+        if derives {
             self.cold_index()?;
         }
         let tx = scope(&mut self.db)?;
         let start = crate::changes::tx_mark(&self.tracker);
         let pre = crate::perf::span("model.op.pre");
-        let orphans = if crate::derives(kind) {
+        let orphans = if derives {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
         } else {
             Inv::default()
         };
-        if crate::derives(kind) && !self.regen.held {
+        if derives && !self.regen.held {
             self.regen.remember(&tx)?;
         }
         crate::phases::begin(&tx)?;
@@ -479,10 +613,10 @@ impl Model {
         let passes = crate::perf::span("model.op.passes");
         // railings follow the hosts written so far; those of a deleted host go before the cascades
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
-        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
+        let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
         let followed = crate::changes::tx_mark(&self.tracker);
         // related distributions and host tags: their snapshots come first (undo runs in order)
-        let inv = if crate::derives(kind) {
+        let inv = if derives {
             // relayout first, as before the gating: the cascade sees what it deleted
             let rl = crate::constraints::relayout(&tx)?;
             let casc = if crate::changes::touch_of(&self.tracker).any_deleted() {
@@ -502,7 +636,17 @@ impl Model {
         let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
-        let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
+        let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
+        // the wells of stairs and ramps, once everything that stands over them is in place
+        let rows = crate::changes::tx_rows(&self.tracker, start, &crate::stair_well::follow::WATCH);
+        let (inv, wells) = crate::stair_well::follow::after_op(&tx, &rows, headroom, inv)?;
+        let inv = if wells {
+            // a group left without members goes with the well it held
+            let inv = crate::groups::after_op(&tx, inv)?;
+            crate::roof_auto::sync_batch(&tx, inv, &[], &[], &[])?
+        } else {
+            inv
+        };
         // solid attachments to deleted hosts are removed in the same entry
         let inv = if crate::changes::touch_of(&self.tracker).deleted(&crate::floor_loads::HOST_TABLES) {
             inv.then(crate::floor_loads::prune(&tx)?)
@@ -511,7 +655,7 @@ impl Model {
         };
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);
-        let inv = if crate::derives(kind) {
+        let inv = if derives {
             let s = if t.deleted(&["wall", "slab", "roof", "solid"]) || t.touched(&["solid_host"]) {
                 { pass_ran(); crate::solids::prune_hosts(&tx)? }
             } else {
@@ -553,11 +697,11 @@ impl Model {
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
         // the cascade of phases/parameters of deleted rows and the phase of new elements, in the same entry
         // generations of reused ids, before `phases::settle` empties the row journal
-        let inv = crate::gid_gen::settle(&tx, inv)?;
+        let inv = crate::gid_gen::settle(&tx, inv, &self.tracker, start)?;
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first
-        let held = crate::derives(kind)
+        let held = derives
             && self.regen.held
             && !crate::constraints::any_dist(&tx)?;
         let inv = if held {
@@ -565,14 +709,14 @@ impl Model {
             self.regen.owed = true;
             crate::regen::mark_owed(&tx)?;
             inv
-        } else if crate::derives(kind) {
+        } else if derives {
             let _r = crate::perf::span("model.op.regen");
             crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(inv)
         } else {
             inv
         };
         let _fin = crate::perf::span("model.op.log_commit");
-        let inv = if crate::derives(kind) && !held { self.regen.with_old(&tx, inv)? } else { inv };
+        let inv = if derives && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let inv = crate::mep::clash_gone(&tx, inv)?;
         let meta = Meta {
@@ -581,13 +725,13 @@ impl Model {
             new: None,
         };
         log(&tx, kind, element, meta, &inv)?;
-        crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
+        crate::regen::seal(&tx, &self.regen, derives && !held)?;
         if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
         tx.commit()?;
-        if crate::derives(kind) {
+        if derives {
             self.regen.promote(self.change_head());
         }
         self.adopt_struct();
@@ -716,7 +860,7 @@ impl Model {
                     vec![Value::Integer(max)],
                 );
             }
-            Ok((out, 0, inv.then(snaps.0)))
+            Ok((out, 0, inv.then(snaps.close(db)?)))
         })
     }
 
@@ -969,7 +1113,6 @@ fn keeps_figures(tracker: &std::sync::Mutex<crate::changes::Tracker>, kind: &str
 
 /// Puts `inv` before the undo commands of the last operation.
 fn join_top(db: &Connection, inv: &Inv) -> Result<(), Error> {
-    use rusqlite::OptionalExtension;
     let top: Option<(i64, String)> = db
         .query_row("SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
@@ -1207,6 +1350,133 @@ mod sec_undo_tests {
         ] {
             assert!(inv_sql_allowed(bad).is_err(), "{bad}");
         }
+    }
+
+    /// Three rows, the middle one deleted. The batch deletes the last and writes one anew: it gets
+    /// the free id 2, below the mark, and the table ends no higher than it was.
+    #[test]
+    fn a_row_a_batch_puts_on_a_free_id_goes_with_the_undo() {
+        const NEW: &str = "INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (1,?1,0,1,1)";
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        for k in 1..=3 {
+            m.db.execute(NEW, [k as f64]).unwrap();
+            m.db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'a',1,'')", [k]).unwrap();
+        }
+        m.db.execute_batch("DELETE FROM room_sep WHERE id=2; DELETE FROM prop WHERE ref=2").unwrap();
+        let all = |m: &Model| -> Vec<(i64, f64)> {
+            let mut st = m
+                .db
+                .prepare("SELECT id, ax FROM room_sep UNION ALL SELECT 100+rowid, ref FROM prop WHERE kind='wall' ORDER BY 1")
+                .unwrap();
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+            v
+        };
+        let before = all(&m);
+        m.batch_walls_edit("wall_import_test", |db, s| {
+            s.track_free_ids(db)?;
+            s.save(db, "room_sep", "id", 3)?;
+            s.save(db, "prop", "ref", 3)?;
+            db.execute_batch("DELETE FROM room_sep WHERE id=3; DELETE FROM prop WHERE ref=3")?;
+            db.execute(NEW, [9.0])?;
+            db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',9,'a',1,'')", [])?;
+            // neither may be kept as a row of before
+            s.save(db, "room_sep", "level", 1)?;
+            s.save(db, "prop", "ref", 9)
+        })
+        .unwrap();
+        assert_eq!(all(&m), [(1, 1.0), (2, 9.0), (101, 1.0), (102, 9.0)]);
+        m.undo().unwrap();
+        assert_eq!(all(&m), before);
+    }
+
+    /// A row edited since on such an id keeps the older batch from being reverted alone.
+    #[test]
+    fn a_row_on_a_free_id_edited_since_holds_the_batch() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        m.db.execute_batch(
+            "INSERT INTO room_sep(id,level,ax,ay,bx,by) VALUES (1,1,1,0,1,1),(3,1,3,0,1,1);",
+        )
+        .unwrap();
+        m.batch_walls_edit("wall_import_test", |db, s| {
+            s.track_free_ids(db)?;
+            db.execute("INSERT INTO room_sep(id,level,ax,ay,bx,by) VALUES (2,1,9,0,1,1)", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let step: i64 = m.db.query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+        m.batch_walls_edit("wall_edit_test", |db, s| {
+            s.save(db, "room_sep", "id", 2)?;
+            db.execute("UPDATE room_sep SET ax=5 WHERE id=2", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let held = m.revert_check(step).unwrap();
+        assert_eq!(held, crate::op_revert::RevertCheck::Conflict("room_sep".into()));
+        assert!(m.revert_op(step).is_err());
+        let ax: f64 = m.db.query_row("SELECT ax FROM room_sep WHERE id=2", [], |r| r.get(0)).unwrap();
+        assert_eq!(ax, 5.0);
+    }
+
+    /// The import gives up row 5 and writes one on the free id 2; what is drawn next gets id 3.
+    fn drawn_after_an_import() -> (Model, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        m.db.execute_batch(
+            "INSERT INTO room_sep(id,level,ax,ay,bx,by) VALUES (1,1,1,0,1,1),(5,1,5,0,1,1);",
+        )
+        .unwrap();
+        m.batch_walls_edit("wall_import_test", |db, s| {
+            s.track_free_ids(db)?;
+            s.save(db, "room_sep", "id", 5)?;
+            db.execute("DELETE FROM room_sep WHERE id=5", [])?;
+            db.execute("INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (1,9,0,1,1)", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let step = m.db.query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+        (m, step)
+    }
+
+    fn draw(m: &mut Model, x: f64) {
+        m.batch_walls_edit("wall_draw_test", |db, _| {
+            db.execute("INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (1,?1,0,1,1)", [x])?;
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    fn seps(m: &Model) -> Vec<(i64, f64)> {
+        let mut st = m.db.prepare("SELECT id, ax FROM room_sep ORDER BY id").unwrap();
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        v
+    }
+
+    #[test]
+    fn a_row_drawn_later_on_a_free_id_stays_when_the_import_alone_is_reverted() {
+        let (mut m, step) = drawn_after_an_import();
+        draw(&mut m, 7.0);
+        assert_eq!(seps(&m), [(1, 1.0), (2, 9.0), (3, 7.0)]);
+        m.revert_op(step).unwrap();
+        assert_eq!(seps(&m), [(1, 1.0), (3, 7.0), (5, 5.0)]);
+    }
+
+    /// The imported row is deleted here and what is drawn next takes its id.
+    #[test]
+    fn a_row_drawn_in_place_of_an_imported_one_holds_the_import() {
+        let (mut m, step) = drawn_after_an_import();
+        m.batch_walls_edit("wall_delete_test", |db, s| {
+            s.save(db, "room_sep", "id", 2)?;
+            db.execute("DELETE FROM room_sep WHERE id=2", [])?;
+            Ok(())
+        })
+        .unwrap();
+        draw(&mut m, 7.0);
+        assert_eq!(seps(&m), [(1, 1.0), (2, 7.0)]);
+        let e = m.revert_op(step).unwrap_err().to_string();
+        assert!(e.contains("revert refused"), "{e}");
+        assert_eq!(seps(&m), [(1, 1.0), (2, 7.0)]);
     }
 
     /// A crafted file whose op log attaches a new database must not write that file on undo.
