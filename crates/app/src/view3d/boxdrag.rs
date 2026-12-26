@@ -190,6 +190,8 @@ pub struct BoxEditor {
     pub hold: bool,
     /// A handle has been pulled since the box was switched on: the hint has done its work.
     pub pulled: bool,
+    /// The face plane's offset or bearing at the press on its handle, and the pointer's then.
+    pub plane_grab: Option<(f32, f32)>,
     /// A tool that picks points is on: the handles stay at their face centres, small, so that
     /// none of them moves onto a point to be picked.
     pub picking: bool,
@@ -515,7 +517,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
     if let (Some(face), Some(start)) = (v.boxed.active(), v.boxed.start_box()) {
         if let Some(h) = handles.iter().find(|h| h.face == face) {
             let text = if v.boxed.typed.is_empty() {
-                let moved = (face.value(b) - face.value(&start)).abs();
+                let moved = pulled_by(&start, b, face.axis);
                 crate::units::format_length(moved as f64, v.nav.units)
             } else {
                 format!("{}_", v.boxed.typed)
@@ -559,8 +561,12 @@ fn typed_distance(v: &mut Viewport, ui: &mut egui::Ui) -> bool {
 
 /// Union of the selected elements' bounds.
 pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
+    bounds_of(&v.sel_set, scene)
+}
+
+pub fn bounds_of(ranges: &[(u32, u32)], scene: &Scene) -> Option<Aabb> {
     let mut all = Aabb::EMPTY;
-    for r in v.sel_set.iter() {
+    for r in ranges {
         if let Some(b) = scene.bounds_of(*r) {
             all.union(&b);
         }
@@ -571,6 +577,18 @@ pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
 /// The box holds the whole model: it is on and nothing is cut, which has to be said.
 pub fn cuts_nothing(b: &Aabb, model: Option<Aabb>) -> bool {
     model.is_some_and(|m| (0..3).all(|k| b.min[k] <= m.min[k] && b.max[k] >= m.max[k]))
+}
+
+/// How far the pulled face went. A turned box is shifted to keep its other faces in place, so
+/// its bounds alone do not say: the size does, halved when both faces went.
+fn pulled_by(start: &Aabb, now: &Aabb, axis: usize) -> f32 {
+    let grown = ((now.max[axis] - now.min[axis]) - (start.max[axis] - start.min[axis])).abs();
+    let shifted = ((now.min + now.max) - (start.min + start.max)).length() * 0.5;
+    if shifted > grown * 0.25 {
+        grown
+    } else {
+        grown * 0.5
+    }
 }
 
 /// Model bounds along an axis (snap targets).
@@ -862,6 +880,18 @@ mod tests {
             dir: Vec3::X,
         };
         assert!(ray_axis_param(&ray, Vec3::ZERO, 0).is_none());
+    }
+
+    #[test]
+    fn the_pulled_distance_of_a_turned_box_is_the_distance_pulled() {
+        let b = unit_box();
+        for turn in [0.0, 90.0, 37.0] {
+            let face = Face { axis: 0, hi: true };
+            let one = ddc_view::section::keep_in_place(&b, moved(&b, face, 1.0, false, &[], 0.0), turn);
+            assert!((pulled_by(&b, &one, 0) - 1.0).abs() < 1e-4, "{turn}: {}", pulled_by(&b, &one, 0));
+            let both = ddc_view::section::keep_in_place(&b, moved(&b, face, 1.0, true, &[], 0.0), turn);
+            assert!((pulled_by(&b, &both, 0) - 1.0).abs() < 1e-4, "{turn}, both: {}", pulled_by(&b, &both, 0));
+        }
     }
 
     #[test]

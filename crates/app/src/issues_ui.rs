@@ -320,7 +320,10 @@ fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
         v.aspect = aspect;
     }
     if app.view3d {
-        v.clip = planes_of(&app.view.clip(), z);
+        let mut cut = app.view.clip();
+        // the plane as set, not as drawn: the drawn one would creep at every round trip
+        cut.plane = app.view.free.map(|p| p.half_space());
+        v.clip = planes_of(&cut, z);
     }
     v.is_valid().then_some(v)
 }

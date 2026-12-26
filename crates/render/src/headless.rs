@@ -3339,7 +3339,19 @@ mod tests {
                 }
                 Ok(())
             });
-            gpu_or_skip(drawn);
+            // written to the stream itself, so the log says it for a passing test too
+            use std::io::Write;
+            let gl = backends == wgpu::Backends::GL;
+            match &drawn {
+                Err(e) if gl && !cfg!(target_os = "linux") && e.starts_with("no adapter") => {
+                    let _ = writeln!(std::io::stderr(), "a_lean_start_still_cuts_on_every_backend: GL NOT CHECKED here ({e})");
+                }
+                _ => {
+                    if gpu_or_skip(drawn).is_some() {
+                        let _ = writeln!(std::io::stderr(), "a_lean_start_still_cuts_on_every_backend: checked {backends:?}");
+                    }
+                }
+            }
         }
     }
 

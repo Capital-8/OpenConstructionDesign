@@ -185,8 +185,8 @@ impl FreePlane {
         }
     }
 
-    /// The half space the picture and its fills are cut by: 2 mm onto the kept side, so that a
-    /// plane laid on a face does not flicker with it.
+    /// The half space the picture and its fills are cut by: moved 2 mm toward the cut-away side,
+    /// so that a plane laid on a face keeps the face and does not flicker with it.
     pub fn drawn_half_space(&self) -> HalfSpace {
         let mut h = self.half_space();
         h.d += 0.002 * h.n.length();
