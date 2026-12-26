@@ -112,6 +112,16 @@ pub struct LayoutPart {
     pub lowest: bool,
     /// Sprinklers: heads taken to open together; more of them do not add to the flow.
     pub heads: Option<usize>,
+    /// Power: devices of the storey a later step hangs on the same board; their cables pass the
+    /// connection of the board and the riser too.
+    pub later: Vec<(i64, String)>,
+}
+
+/// What a board feeds: number and load, W, of its lights and of its other devices.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PowerNeed {
+    pub lights: (usize, f64),
+    pub other: (usize, f64),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2712,9 +2722,49 @@ impl Model {
             cabling.riser = others * one;
             // the lowest board passes the feeders of the others on
             cabling.feeder = if p.lowest { others * one } else { one };
+            let later = self.circuits_space(&self.mep_power_need(&p.later)?)?;
+            cabling.riser += later;
+            cabling.feeder += later;
         }
         req.cabling = Some(cabling);
         Ok((req, specs))
+    }
+
+    /// Number and load of these devices, lights apart: they have circuits of their own.
+    pub fn mep_power_need(&self, devices: &[(i64, String)]) -> Result<PowerNeed, Error> {
+        let mut need = PowerNeed::default();
+        for (comp, port) in devices {
+            let of = if self.is_lighting(*comp)? { &mut need.lights } else { &mut need.other };
+            of.0 += 1;
+            of.1 += self.mep_port_flow(*comp, port)?;
+        }
+        Ok(need)
+    }
+
+    /// Space the circuits of `need` take before they are planned, mm2. A long one gets a thicker
+    /// cable, so each counts one section above the usual.
+    fn circuits_space(&self, need: &PowerNeed) -> Result<f64, Error> {
+        let rules = self.cable_rules()?;
+        let of = |kind: CircuitKind, (count, load): (usize, f64)| {
+            let (breaker, section) = kind.defaults();
+            let cap = breaker * 230.0 * rules.cos_phi(kind);
+            let circuits = count.div_ceil(PER_CIRCUIT).max((load / cap).ceil() as usize);
+            let thick = rules.sections.iter().copied().find(|s| *s > section + 1e-9).unwrap_or(section);
+            circuits as f64 * carrier::cable_area(thick, 1)
+        };
+        Ok(of(CircuitKind::Lighting, need.lights) + of(CircuitKind::Power, need.other))
+    }
+
+    /// Half the power riser that feeds a board on each of `storeys`, m: the feeders of the
+    /// boards, each as the greatest load asks, and the circuits of the fullest storey.
+    pub fn mep_power_riser_half(&self, storeys: &[PowerNeed]) -> Result<f64, Error> {
+        let (mut peak, mut circuits) = (0.0f64, 0.0f64);
+        for s in storeys {
+            peak = peak.max(s.lights.1 + s.other.1);
+            circuits = circuits.max(self.circuits_space(s)?);
+        }
+        let others = storeys.len().saturating_sub(1).max(1) as f64;
+        Ok(half(&carrier::carrier(others * carrier::feeder_area(self, peak)? + circuits)))
     }
 
     /// Connectors on a level a network of `kind` can serve, sources (panels, units) left out;

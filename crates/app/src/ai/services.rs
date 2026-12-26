@@ -1055,6 +1055,7 @@ impl Run<'_, '_, '_> {
                 riser: (sum, peak, n.to.len()),
                 lowest: i == 0,
                 heads: n.heads,
+                later: vec![],
             });
             out.push(r);
         }

@@ -724,7 +724,7 @@ pub use mep::{with_end_z as with_run_end_z, with_size as with_run_size, JointAt,
 pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, PowerNeed, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
