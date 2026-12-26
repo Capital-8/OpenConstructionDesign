@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A wall, slab, column or beam that a void form or a joined element cuts is cut in the IFC file too: the cut is an opening with the exact body, the element itself keeps its parameters, and the net quantities follow. Opening the file here brings the cut back as a cut, not as an opening of its own; a save into the original file adds, changes or removes it. Roofs and curtain walls are still named as whole.
+
 ## 2.1.3 (unreleased)
 
 - **Side areas of walls under a roof get smaller in existing projects.** The side area is now the area of the built wall, under its trimmed top and above a raised bottom, in the summary, the wall schedule, the estimate, the elements for the ERP, the IFC quantities and the answers of the assistant. Before, it was the length times the drawn height, up to several times too much for walls drawn high and trimmed by the roof. An opening is taken out only where it lies inside the wall. Check estimates that price such walls by area. Walls without a trimmed top or raised bottom keep their numbers.
