@@ -28,6 +28,7 @@ fn facade() -> (Scene, OrbitCamera) {
 
 /// The finished picture; without the glow, which would carry light from the pane to its neighbours.
 fn picture(sky: Option<SkyPreset>, mirrors: bool) -> Option<Vec<u8>> {
+    let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
     let (s, cam) = facade();
     let mut v = Views::new(&s, 1, (PX, PX)).ok()?;
     if !v.r.hdr_available() {
