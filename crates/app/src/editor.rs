@@ -397,6 +397,8 @@ pub struct Editor {
     pub(crate) markers_memo: crate::constraints_ui::Kept,
     /// Wall whose badges the plan pointer brings up, see `constraints_ui::hover`.
     pub(crate) mark_hover: Option<i64>,
+    /// Where the last plan frame put each badge it drew, see `constraints_ui::paint`.
+    pub(crate) mark_places: crate::constraints_ui::Places,
     /// Highest revision handed out, also when a level walk put an older one back.
     pub(crate) rev_top: u64,
     /// Curtain walls and floor slabs of the current level, glazing lines in plan.
@@ -655,6 +657,7 @@ impl Editor {
             ann_memo: Default::default(),
             markers_memo: Default::default(),
             mark_hover: None,
+            mark_places: Default::default(),
             rev_top: 0,
             curtains: vec![],
             slabs: vec![],

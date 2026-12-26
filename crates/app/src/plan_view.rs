@@ -2309,6 +2309,12 @@ pub(crate) fn room_label_at(ctx: &egui::Context, p: Pos2) -> Option<(i64, Pos2)>
     hits.iter().find(|(_, r)| r.contains(p)).map(|(id, r)| (*id, r.center()))
 }
 
+/// The frames of all the automatic room labels the last frame painted.
+pub(crate) fn room_label_rects(ctx: &egui::Context) -> Vec<egui::Rect> {
+    let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)));
+    hits.unwrap_or_default().into_iter().map(|h| h.1).collect()
+}
+
 /// The frame of a room's automatic label, as the last frame painted it.
 pub(crate) fn room_label_rect(ctx: &egui::Context, room: i64) -> Option<egui::Rect> {
     let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;

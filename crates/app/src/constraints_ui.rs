@@ -314,6 +314,47 @@ pub fn marker_size(text_w: f32, line_h: f32) -> egui::Vec2 {
 /// Distance of a badge from its wall's axis.
 const MARK_OFF: f64 = 0.35;
 
+/// Badges as the last plan frame drew them: constraint, place in the model, rectangle on screen.
+pub(crate) type Places = std::sync::Mutex<Vec<(i64, V2, egui::Rect)>>;
+
+/// Where a badge is: as drawn, or its own place before any frame drew it.
+fn place_of(ed: &Editor, m: &Marker) -> V2 {
+    let drawn = ed.mark_places.lock().unwrap_or_else(|e| e.into_inner());
+    drawn.iter().find(|d| d.0 == m.id).map_or(m.at, |d| d.1)
+}
+
+/// Screen distance between the places a badge tries along its wall.
+const SLIDE_PX: f32 = 6.0;
+
+/// The badge's own place, or else the nearest one along the wall where its rectangle stands clear of
+/// `taken`, on this side of the wall first.
+fn free_place(m: &Marker, size: egui::Vec2, taken: &[egui::Rect], to_s: &dyn Fn(V2) -> egui::Pos2) -> V2 {
+    let (a, b) = m.axis;
+    let len = (b - a).len().max(1e-12);
+    let t = (b - a) * (1.0 / len);
+    let n = v2(-t.y, t.x);
+    let ppm = f64::from(to_s(a).distance(to_s(a + t)));
+    if ppm <= 0.0 {
+        return m.at;
+    }
+    let step = f64::from(SLIDE_PX) / ppm;
+    let s0 = (m.at - a).x * t.x + (m.at - a).y * t.y;
+    let steps = ((len / step).ceil() as usize).min(400);
+    for side in [0.0, 2.0 * MARK_OFF] {
+        for k in 0..=steps {
+            for s in [s0 - step * k as f64, s0 + step * k as f64] {
+                let p = m.at + t * (s - s0) + n * side;
+                if (0.0..=len).contains(&s)
+                    && !crate::keep_clear::touches(egui::Rect::from_center_size(to_s(p), size), taken)
+                {
+                    return p;
+                }
+            }
+        }
+    }
+    m.at
+}
+
 /// Keeps `ed.mark_hover`, the wall whose badges the pointer brings up: the one under it (`hot`). It stays
 /// while the pointer goes over to a badge, where nothing or another wall may be under it.
 pub(crate) fn hover(ed: &mut Editor, hot: Option<i64>, at: Option<V2>) {
@@ -327,7 +368,7 @@ pub(crate) fn hover(ed: &mut Editor, hot: Option<i64>, at: Option<V2>) {
             let (a, b) = m.axis;
             let d = b - a;
             let s = ((p - a).x * d.x + (p - a).y * d.y) / d.len().max(1e-12).powi(2);
-            (m.at - p).len() <= r || (hot.is_none() && (a + d * s.clamp(0.0, 1.0) - p).len() <= MARK_OFF + r)
+            (place_of(ed, m) - p).len() <= r || (hot.is_none() && (a + d * s.clamp(0.0, 1.0) - p).len() <= MARK_OFF + r)
         };
         if kept_markers(ed).iter().any(|m| m.wall == w && near(m)) {
             return;
@@ -368,6 +409,16 @@ pub fn paint(
     use egui::{pos2, vec2, Color32, FontId, Rect, Stroke, StrokeKind};
     let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let ctx = painter.ctx();
+    // what a badge of the selection may not stand on: dimension values and their locks, bars, room labels
+    let selected = selected_walls(ed);
+    let mut taken: Vec<Rect> = vec![];
+    if !selected.is_empty() {
+        let marks = crate::keep_clear::marks(ctx).into_iter();
+        taken.extend(marks.filter(|m| m.0 != crate::keep_clear::Mark::Cursor).map(|m| m.1));
+        taken.extend(crate::plan_view::room_label_rects(ctx));
+    }
+    let mut places = vec![];
     for mk in shown(ed, &kept_markers(ed)) {
         let gal = mk
             .value
@@ -375,7 +426,15 @@ pub fn paint(
             .map(|v| painter.layout_no_wrap(v, font.clone(), t.accent));
         let text_w = gal.as_ref().map_or(0.0, |g| g.size().x);
         let line_h = gal.as_ref().map_or(0.0, |g| g.size().y);
-        let r = Rect::from_center_size(to_s(mk.at), marker_size(text_w, line_h));
+        let size = marker_size(text_w, line_h);
+        let own = selected.contains(&mk.wall);
+        let at = if own { free_place(mk, size, &taken, to_s) } else { mk.at };
+        let r = Rect::from_center_size(to_s(at), size);
+        places.push((mk.id, at, r));
+        if own {
+            taken.push(r);
+            crate::keep_clear::note(ctx, crate::keep_clear::Mark::Dim, r);
+        }
         painter.rect_filled(r, radius::SM, t.paper);
         painter.rect_stroke(
             r,
@@ -396,6 +455,7 @@ pub fn paint(
             painter.galley(at, g, Color32::PLACEHOLDER);
         }
     }
+    *ed.mark_places.lock().unwrap_or_else(|e| e.into_inner()) = places;
 }
 
 /// Clicking a badge of an already selected wall removes its constraint; true if consumed. A badge shown by
@@ -407,7 +467,7 @@ pub fn click(ed: &mut Editor, p: V2) -> bool {
     let hit = shown(ed, &all)
         .into_iter()
         .filter(|mk| selected.contains(&mk.wall))
-        .map(|mk| (mk.id, (mk.at - p).len()))
+        .map(|mk| (mk.id, (place_of(ed, mk) - p).len()))
         .filter(|x| x.1 <= r)
         .min_by(|a, b| a.1.total_cmp(&b.1));
     match hit {
@@ -686,6 +746,54 @@ mod tests {
     }
 
     #[test]
+    fn a_badge_of_the_selected_wall_stands_clear_of_dimensions_and_the_room_label() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        // the temporary dimensions of the middle wall start at its middle, where its badge wants to be
+        crate::modify_tools::tests::walls(
+            &mut ed,
+            &[((0.0, 0.0), (8.0, 0.0)), ((0.0, 3.0), (8.0, 3.0)), ((0.0, 6.0), (8.0, 6.0))],
+        );
+        let w = ed.walls[1].id;
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![w], value: None }).unwrap();
+        ed.reload().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.selection = vec![Sel::Wall(w)];
+        let own = markers(&ed.model)[0].at;
+        let t = crate::ui_kit::from_theme(&ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact));
+        for zoom in [0.64, 1.0] {
+            let ppm = 100.0 / crate::view_props::zoom_pct(100.0, 100.0) as f64 * 100.0 * zoom;
+            assert_eq!(crate::view_props::zoom_pct(100.0, ppm), (zoom * 100.0_f64).round() as u64);
+            let to_s = |p: V2| egui::pos2(800.0 + ((p.x - 4.0) * ppm) as f32, 500.0 - ((p.y - 3.0) * ppm) as f32);
+            let label = egui::Rect::from_center_size(to_s(own), egui::vec2(60.0, 30.0));
+            let ctx = egui::Context::default();
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+            let mut marks = vec![];
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| {
+                let hits = vec![(1_i64, label)];
+                c.data_mut(|d| d.insert_temp(egui::Id::new(crate::plan_view::ROOM_LABEL_HITS), hits));
+                egui::CentralPanel::default().show(c, |ui| crate::grips::paint(ui.painter(), &ed, &to_s, &t));
+                marks = crate::keep_clear::marks(c);
+            });
+            let drawn = ed.mark_places.lock().unwrap().clone();
+            assert_eq!(drawn.len(), 1, "zoom {zoom}");
+            let badge = drawn[0].2;
+            let dims: Vec<_> = marks.iter().map(|m| m.1).filter(|r| *r != badge).collect();
+            assert!(!dims.is_empty(), "zoom {zoom}: temporary dimensions are drawn");
+            for r in dims.iter().chain([&label]) {
+                assert!(!badge.intersects(*r), "zoom {zoom}: badge {badge:?} on {r:?}");
+            }
+        }
+        // the click area went with the badge
+        let at = ed.mark_places.lock().unwrap()[0].1;
+        ed.tool.radius = 0.05;
+        assert!((at - own).len() > ed.tool.radius);
+        assert!(!click(&mut ed, own));
+        assert!(click(&mut ed, at));
+        assert!(ed.model.constraints().unwrap().is_empty());
+    }
+
+    #[test]
     fn the_first_click_on_a_wall_selects_it_and_keeps_its_constraint() {
         let mut ed = Editor::new_in_memory().unwrap();
         crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
@@ -693,7 +801,7 @@ mod tests {
         let top = ed.model.add_level("L2", 3.0).unwrap();
         ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::TopToLevel, walls: vec![a, top], value: None }).unwrap();
         ed.reload().unwrap();
-        ed.set_mode(crate::editor::Mode::Select);
+        ed.set_mode(crate::wall_tool::Mode::Select);
         // zoomed out: the badge beside the wall's middle is within reach of a click on the wall
         ed.tool.radius = 0.4;
         let mid = v2(2.5, 0.0);
