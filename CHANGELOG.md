@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
-- Automatic services keep enough room for the power riser of a building with several floors, and the cable tray between a board and the riser holds the cables of the whole floor. Before, the riser could come out wider than its place, and the tray could be too full. Where a plan has no place for the wider riser, it stands in a narrower one and the report says so.
+- Automatic services keep enough room for the power riser of a building with several floors, and the cable tray between a board and the riser holds the cables of the whole floor. Before, the riser could come out wider than its place, and the tray could be too full. Where a plan has no place wide enough, the riser stands in a narrower place and the report says so.
 
 ## 2.1.3 (unreleased)
 

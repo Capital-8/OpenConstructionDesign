@@ -414,7 +414,7 @@ impl Run<'_, '_, '_> {
                     hit = self.bank(&[POWER_HALF], &[])?;
                     if hit.is_some() {
                         self.rep.not_done.push(format!(
-                            "{}: no place on every storey for the full width of its riser, {:.2} m; it stands in a narrower one, \
+                            "{}: no place on every storey for the full width of its riser, {:.2} m; it stands in a narrower place, \
                              keep a shaft free and give it as shaft",
                             n.name,
                             2.0 * n.half
