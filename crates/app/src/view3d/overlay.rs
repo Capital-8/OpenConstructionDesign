@@ -625,7 +625,11 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         if v.nav.saved.is_empty() {
             ui.weak(none);
         }
-        ui.set_min_width(th.d().control * 14.0);
+        // the buttons keep their whole words in any language, the name takes the rest
+        let c = th.d().control;
+        let word = |s: &str| ddc_ui::widgets::Button::quiet(s).small().width(ui, th);
+        let tools = word(&ren) + word(&upd) + c + 4.0 * ui.spacing().item_spacing.x;
+        ui.set_min_width(tools + c * 6.0);
         for (vid, name) in v.nav.saved.clone() {
             if v.nav.renaming.as_ref().is_some_and(|r| r.0 == vid) {
                 rename_row(v, ui, vid, &name);
@@ -633,8 +637,7 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
             }
             ui.horizontal(|ui| {
                 let cur = v.nav.current == Some(vid);
-                let c = th.d().control;
-                let name_w = (ui.available_width() - c * 7.5).max(c * 4.0);
+                let name_w = (ui.available_width() - tools).max(c * 4.0);
                 if view_row(ui, th, cur, &name, name_w).clicked() {
                     v.nav.pending.push(Action::Restore(vid));
                     ui.close();
