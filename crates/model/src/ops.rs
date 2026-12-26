@@ -486,8 +486,9 @@ pub(crate) fn log(
     meta: Meta,
     inv: &Inv,
 ) -> Result<(), Error> {
+    // stamped here: the trigger `op_stamp` would write the row, undo commands and all, a second time
     db.execute(
-        &format!("INSERT INTO op(element, kind, name, old, new, inv, actor, ts) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}))", crate::clock::NEXT_SEQ),
+        &format!("INSERT INTO op(element, kind, name, old, new, inv, actor, ts, stamp) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}),random())", crate::clock::NEXT_SEQ),
         rusqlite::params![
             element,
             kind,
@@ -1223,7 +1224,7 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
     let actor = actor.unwrap_or_else(|| crate::journal::USER.to_owned());
     tx.execute("DELETE FROM op WHERE seq>?1", [before])?;
     tx.execute(
-        &format!("INSERT INTO op(element, kind, inv, actor, title, why, src, ts) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}))", crate::clock::NEXT_SEQ),
+        &format!("INSERT INTO op(element, kind, inv, actor, title, why, src, ts, stamp) VALUES (?1,?2,?3,?4,?5,?6,?7,ddc_now({}),random())", crate::clock::NEXT_SEQ),
         rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src],
     )?;
     if sealed {
