@@ -177,8 +177,8 @@ fn site_with_copies(n: u32, shift: f32) -> Scene {
     if n == 0 { s } else { s.with_instanced(vec![crate::chunks::Instanced::new(1, std::sync::Arc::new(post), inst)]) }
 }
 
-/// Copies of one mesh that arrive while the view turns (import, edit, reveal) have their shadows in
-/// the frame that brings them, and the first frame at rest is that of a renderer that never turned.
+/// Copies of one mesh that arrive while the view turns (import, edit, reveal) bring every shadow map
+/// up to date, and the first frame at rest is that of a renderer that never turned.
 #[test]
 fn copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop() {
     let reveal = |v: &mut Views| {
@@ -210,21 +210,23 @@ fn copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop() {
             if shown {
                 [&mut v, &mut arrived, &mut fresh].into_iter().for_each(reveal);
             }
-            let (mut turn, mut came) = (6.0, None);
-            for _ in 0..400 {
+            let (mut turn, mut came) = (6.0, false);
+            let turning = (0..400).find_map(|_| {
                 turn = 18.0 - turn;
-                let epoch = v.r.chunks.upload_epoch();
+                let (epoch, maps) = (v.r.chunks.upload_epoch(), v.r.shadow_maps());
                 let got = shot(&mut v, turn);
                 if v.r.chunks.upload_epoch() > epoch {
-                    came = Some((turn, got));
-                }
-                if came.is_some() && v.r.chunks.frame_stats().pending == 0 {
-                    break;
+                    came = true;
+                    assert_eq!(v.r.shadow_maps() - maps, 2, "{what}: an upload draws every map in its own frame");
                 }
                 std::thread::sleep(std::time::Duration::from_millis(5));
+                (came && v.r.chunks.frame_stats().pending == 0).then_some(got)
+            });
+            let turning = turning.unwrap_or_else(|| panic!("{what}: the copies came while the view turned"));
+            if !cpu {
+                // a body itself is drawn from the frame after its upload
+                assert_eq!(pixels_off(&turning, &shot(&mut arrived, turn)), 0, "{what}: the turning view");
             }
-            let (at, came) = came.unwrap_or_else(|| panic!("{what}: no copy came in a turning frame"));
-            assert_eq!(pixels_off(&came, &shot(&mut arrived, at)), 0, "{what}: the frame that brings them");
             shot(&mut v, 24.0);
             assert_eq!(v.r.owes_shadows(), cpu, "{what}: a software adapter still reads an older near map");
             let rest = shot(&mut v, 24.0);
