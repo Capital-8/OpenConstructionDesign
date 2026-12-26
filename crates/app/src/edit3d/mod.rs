@@ -50,6 +50,8 @@ mod zone_shaft3d;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_draw3d;
+#[cfg(test)]
 mod tests_roof_host;
 #[cfg(test)]
 mod tests_ai_edit;
@@ -436,6 +438,16 @@ impl Edit3d {
     /// Hand the scope to the editor; a session ended from outside (second Esc, another
     /// session) drops the 3D tool here.
     pub fn sync_scope(&mut self, ed: &mut Editor) {
+        // a routed plan tool has its own session: beginning the view's one would replace it
+        if self.plan_tool.is_some() {
+            // put away elsewhere (Esc on the plan): the 3D tool goes with it
+            if !plan_route::live(ed) {
+                self.set_tool(Tool::Select);
+                (self.plan_tool, self.plan_last) = (None, None);
+            }
+            self.ix_last = crate::interact::Scope::Idle;
+            return;
+        }
         let want = self.scope();
         if !crate::interact::sessions::view3d::sync(ed, self.ix_last, want) {
             self.set_tool(Tool::Select);
