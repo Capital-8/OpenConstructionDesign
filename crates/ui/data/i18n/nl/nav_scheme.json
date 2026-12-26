@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Links: selecteren en kader slepen · Midden: verschuiven · Shift + midden: draaien · Wiel: zoomen · Dubbelklik midden: alles tonen",
+ "v3d.hint.nav_pro": "Links: selecteren en kader slepen · Midden: verschuiven · Shift + midden: om de selectie draaien · Wiel / Ctrl + midden: zoomen · Dubbelklik midden: alles tonen",
  "v3d.hint.nav_game": "Links: selecteren · Rechts: draaien · Rechts + W A S D: bewegen · Midden: verschuiven · Wiel: zoomen · F: alles tonen",
  "v3d.hint.nav_keys": "Geen middelste knop? Houd de spatiebalk ingedrukt en sleep om te verschuiven (spatie + Shift: draaien), of gebruik de knoppen rechts.",
  "v3d.nav.orbit": "Draaien",
@@ -16,8 +16,15 @@
  "v3d.nav.card_classic": "Linkerknop draait",
  "v3d.nav.card_back": "Terug naar het oude schema",
  "settings.nav_scheme": "Muisnavigatie",
- "settings.nav_scheme_desc": "Welke knoppen selecteren en welke de weergave bewegen in 3D, plattegrond, doorsnede en blad. Houd zonder middelste knop de spatiebalk ingedrukt en sleep.",
+ "settings.nav_scheme_desc": "Welke knoppen selecteren en welke de weergave bewegen in 3D, plattegrond, doorsnede en blad. Houd zonder middelste knop de spatiebalk ingedrukt en sleep. Standaard (Shift + midden: om de selectie draaien).",
  "settings.nav_scheme.pro": "Standaard: links selecteert, midden verschuift",
  "settings.nav_scheme.game": "Game: rechts draait, nabije wanden verborgen",
- "settings.nav_scheme.classic": "Oud: linkerknop draait"
+ "settings.nav_scheme.classic": "Oud: linkerknop draait",
+ "cmd.view.zoom_in": "Inzoomen",
+ "cmd.view.zoom_in.desc": "Brengt het beeld dichterbij. Houd de toets ingedrukt om door te zoomen.",
+ "cmd.view.zoom_out": "Uitzoomen",
+ "cmd.view.zoom_out.desc": "Brengt het beeld verder weg. Houd de toets ingedrukt om door te zoomen.",
+ "settings.nav_touchpad": "Touchpad",
+ "settings.nav_touchpad_desc": "Indien ingeschakeld: twee vingers verschuiven het beeld, knijpen of Ctrl met twee vingers zoomt, Alt met twee vingers draait het beeld in 3D. Een muiswiel verschuift het beeld dan ook: zoom met Ctrl + wiel.",
+ "settings.nav_touchpad_on": "Twee vingers verschuiven het beeld"
 }
