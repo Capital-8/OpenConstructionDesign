@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Structural core layer of layered types: where the data has no explicit flag, it is the thickest
-//! layer that is not insulation (material conductivity below the project threshold
+//! layer that is not insulation (conductivity of the material, or of its class where it has none,
+//! below the project threshold
 //! `insulation_lambda`, default 0.1). A roof ends with a finish at the bottom: the underside of
 //! the structural layer sits above the underside of the whole roof by the finish thickness;
 //! the wall core reaches the underside of the roof's structural layer, the wall finish reaches the
@@ -15,22 +16,21 @@ pub(crate) fn insulation_lambda(db: &Connection) -> f64 {
     crate::roof_rules::value(db, crate::roof_rules::INSULATION_LAMBDA)
 }
 
+/// The material's own value; without one that of its class.
 fn conductivity(db: &Connection, material: &str) -> Option<f64> {
     db.query_row("SELECT conductivity FROM material WHERE name=?1", [material], |r| r.get(0))
         .ok()
         .flatten()
+        .or_else(|| crate::material_defaults(material).conductivity)
 }
 
 /// Index of the thickest non-insulating layer (the topmost on ties); None if there are no layers.
 pub(crate) fn core_index(db: &Connection, layers: &[(String, f64)]) -> Option<usize> {
-    core_by(insulation_lambda(db), layers, |m| conductivity(db, m))
-}
-
-fn core_by(lambda: f64, layers: &[(String, f64)], conductivity: impl Fn(&str) -> Option<f64>) -> Option<usize> {
+    let lambda = insulation_lambda(db);
     let pick = |skip_insulation: bool| {
         let mut best: Option<(usize, f64)> = None;
         for (i, (m, t)) in layers.iter().enumerate() {
-            if skip_insulation && conductivity(m).is_some_and(|l| l < lambda) {
+            if skip_insulation && conductivity(db, m).is_some_and(|l| l < lambda) {
                 continue;
             }
             if best.is_none_or(|b| *t > b.1 + 1e-12) {
@@ -101,8 +101,6 @@ pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, E
                 .is_some_and(|l| ["roof_tile", "slate", "ceramic", "roofing"].contains(&l.key))
     };
     let body = layers.len() - layers.iter().rev().take_while(|l| covers(l)).count();
-    // a material without a value of its own has that of its class
-    let own = |m: &str| conductivity(db, m).or_else(|| crate::material_defaults(m).conductivity);
-    let i = core_by(insulation_lambda(db), &layers[..body], own).unwrap_or(0);
+    let i = core_index(db, &layers[..body]).unwrap_or(0);
     Ok(layers[i..].iter().map(|l| l.1).sum())
 }

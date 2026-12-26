@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Insulation whose material has no conductivity of its own is recognised by its class, so it is never taken for the core of a wall. Quantities by layer and wall tops under a roof can change in projects with such walls; the tops when the wall or its roof is next edited.
+
 ## 2.1.3 (unreleased)
 
 - The piece that fills the gap where three or more walls meet ends under the roof like the walls do.
