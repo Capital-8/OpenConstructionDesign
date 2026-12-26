@@ -109,6 +109,8 @@ mod nav_keys_tests;
 #[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
+mod late_letter_tests;
+#[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
 mod dock_place_tests;
@@ -420,6 +422,8 @@ pub struct EditorApp {
     /// Two-letter shortcuts (registry + the user's `shortcuts.json`) and the letter typed so far.
     pub keys2: ddc_ui::shortcuts2::Keymap,
     pub seq: ddc_ui::shortcuts2::Seq,
+    /// A two-letter command ran on a key press whose text has not come yet (see `late_letter`).
+    late_text: bool,
     pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
@@ -542,6 +546,11 @@ fn after_combo(ctx: &egui::Context, now: f64) -> bool {
     ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S)
 }
 
+/// The text of a key press, or the next press.
+fn typed(e: &egui::Event) -> bool {
+    matches!(e, egui::Event::Text(_) | egui::Event::Key { pressed: true, .. })
+}
+
 impl EditorApp {
     pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
@@ -593,6 +602,7 @@ impl EditorApp {
             view_write: first.writing,
             warm: None,
             seq: Default::default(),
+            late_text: false,
             input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -1183,7 +1193,7 @@ impl EditorApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
         let events = ctx.input(|i| i.events.clone());
-        for ev in events {
+        for (n, ev) in events.iter().cloned().enumerate() {
             let egui::Event::Key {
                 key,
                 physical_key,
@@ -1215,7 +1225,9 @@ impl EditorApp {
                         self.run(&id);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
-                    self.seq_key(physical_key.unwrap_or(key), now);
+                    if self.seq_key(physical_key.unwrap_or(key), now) {
+                        self.late_text = !events[n + 1..].iter().any(typed);
+                    }
                 }
                 continue;
             }
@@ -1263,13 +1275,15 @@ impl EditorApp {
             && self.quick.keys_ui.capture.is_none()
     }
 
-    fn seq_key(&mut self, key: egui::Key, now: f64) {
+    /// `true` when the letter completed a command.
+    fn seq_key(&mut self, key: egui::Key, now: f64) -> bool {
         use ddc_ui::shortcuts2::SeqEvent;
         match self.seq.key(&self.keys2, key, now) {
             Some(SeqEvent::Pending(c)) => self.sh.echo = format!("{c}…"),
             Some(SeqEvent::Fired(id)) => {
                 self.sh.echo.clear();
                 self.run(&id);
+                return true;
             }
             Some(SeqEvent::NoMatch(m)) => {
                 self.sh.echo = format!("{m} ?");
@@ -1278,6 +1292,23 @@ impl EditorApp {
             }
             Some(SeqEvent::Timeout) | None => {}
         }
+        false
+    }
+
+    /// A browser sends a key press and its text as two events, on a slow page in two frames. The
+    /// text of the letter that ran a command is not for the tool it armed: WA drew an arc.
+    fn late_letter(&mut self, ctx: &egui::Context) {
+        if !self.late_text {
+            return;
+        }
+        ctx.input_mut(|i| {
+            if let Some(n) = i.events.iter().position(typed) {
+                self.late_text = false;
+                if matches!(i.events[n], egui::Event::Text(_)) {
+                    i.events.remove(n);
+                }
+            }
+        });
     }
 
     /// Status bar (`status_bar`): drawing aids and cursor · step hint · view and save state.
@@ -1318,6 +1349,7 @@ impl EditorApp {
             return;
         }
         self.ed.model.keep_reads();
+        self.late_letter(ctx);
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
