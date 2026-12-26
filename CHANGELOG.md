@@ -38,6 +38,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
+- Browser editor: a computer with a mouse or trackpad edits at every window size, browser zoom and display scaling; before, a window under 900 pixels wide opened view only without saying so. Tablets and phones without one still open view only, now with a line that says so and an "Edit anyway" button.
+- Ribbon in a narrow window: the "More" label no longer runs into its arrow, and a group with one or two small buttons stands in the middle of the band.
 
 - The standard mouse scheme follows the usual mouse controls of BIM programs. Shift with the middle button orbits around the middle of everything selected, or of the visible model when nothing is; "orbit around the centre" switches to the point under the cursor. Ctrl with the middle button zooms, the grabbed point stays under the cursor while panning, and a double middle click shows the whole visible model in every view.
 - One wheel notch is the same zoom step in 3D, plan, section, sheet, family and print preview, on the desktop and in the browser, without smoothing; touchpads keep their fine zoom.
