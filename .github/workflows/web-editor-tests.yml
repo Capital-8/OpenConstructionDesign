@@ -11,6 +11,7 @@ on:
     branches: ['fix/web-editor-tests-*']
 permissions:
   contents: read
+  actions: read
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
@@ -21,35 +22,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/net-cache
-        continue-on-error: true
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.95.0
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
-          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
-          python3 tools/net_files.py get "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" "$RUNNER_TEMP/wasm-bindgen.tar.gz"
-          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
-          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: web-bundle
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: fonts and texts that arrive later (ddc-ui with external-assets)
-        timeout-minutes: 15
-        run: |
-          cargo test --locked -q -p ddc-ui --features external-assets --lib -- web_tests assets::
-      - name: build bundle
-        timeout-minutes: 40
-        env:
-          CC_wasm32_unknown_unknown: clang
-          AR_wasm32_unknown_unknown: llvm-ar
-          BUNDLE_JOBS: "4"
-          PYTHON: python3
-        run: |
-          python3 -m pip install -q brotli
-          bash tools/web/build_bundle.sh
+      - uses: actions/download-artifact@v4
+        with: {name: web-editor-bundle, path: dist/web-editor, run-id: 51986522787, github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        with: {name: web-editor-bundle, path: dist/web-editor/second, run-id: 51977414847, github-token: "${{ github.token }}"}
       - uses: actions/upload-artifact@v4
         with:
           name: web-editor-bundle
@@ -73,8 +49,11 @@ jobs:
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
       - name: tests in the browser (editor_test.py)
-        timeout-minutes: 20
-        run: python3 -u tools/web/editor_test.py dist/web-editor --only web_9_probe_rest --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test.log"; exit "${PIPESTATUS[0]}"
+        timeout-minutes: 35
+        run: |
+          mv dist/web-editor/second dist/second
+          echo "BUNDLE 6bc26aff with causes"; python3 -u tools/web/editor_test.py dist/web-editor --only web_9_probe_rest
+          echo "BUNDLE fc9ca2c1"; python3 -u tools/web/editor_test.py dist/second --only web_9_probe_rest
       - uses: actions/upload-artifact@v4
         if: always()
         with:

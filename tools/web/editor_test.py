@@ -430,24 +430,22 @@ class T:
             for w, c in sorted(why.items(), key=lambda x: -x[1])[:12]:
                 print(f"    {c} x {w}", flush=True)
 
-        for name, url in (("site", f"{base}/?project=samples/housing.ddc"), ("demo", f"{self.base}/index.html?demo=1")):
-            for held in (False, True):
-                ctx = self.context()
+        for early in (True, False, True, False, True, True):
+            for held in (True, False):
+                ctx, keep = self.context(), []
                 if held:
-                    ctx.route("**/NotoEmoji.ttf*", lambda r: None)
-                p = Page(ctx, url, self.ext)
+                    ctx.route("**/NotoEmoji.ttf*", lambda r: keep.append(r))
+                p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
                 p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+                t0 = time.time()
                 p.ev("window.ddc.ed.watch_screen(true)")
-                tag = f"{name} font_held={held}"
-                watch(p, f"{tag} start", 8)
-                w = p.screen()["walls"][0]
-                p.g.mouse.move(w["x"], w["y"])
-                watch(p, f"{tag} pointer on the wall", 8)
+                w = p.settle()["walls"][0]
+                if not early:
+                    p.g.wait_for_timeout(16_000)
+                tag = f"early={early} font_held={held} click {time.time() - t0:.1f}s after the start"
                 p.click_at(w["x"], w["y"])
-                watch(p, f"{tag} clicked", 35)
-                self.shot(p, f"probe_{name}_{held}")
-                p.g.mouse.move(700, 250)
-                watch(p, f"{tag} pointer away", 12)
+                watch(p, tag, 33)
+                print("    last texts: " + " | ".join(t["t"] for t in p.screen()["texts"][-6:]), flush=True)
                 ctx.close()
         srv.shutdown()
 
