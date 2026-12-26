@@ -49,7 +49,7 @@ pub(crate) fn family_items(rows: &[crate::fam_pick::Item], u: Units, ru: bool) -
     rows.iter()
         .map(|it| PickItem {
             id: crate::fam_pick::id_of(it),
-            name: format!("{}: {}", super::panels::library_win::family_label_in(crate::ui_lang(), &it.family), it.ty),
+            name: it.menu_name(crate::ui_lang()),
             detail: it.size_text(u, crate::units::lang_of(ru)),
         })
         .collect()

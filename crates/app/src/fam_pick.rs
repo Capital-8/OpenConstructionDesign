@@ -76,6 +76,13 @@ impl Item {
         format!("{} : {}", self.family, self.ty)
     }
 
+    /// `Family: Type` for a menu in `lang`, the family named as in the picker. A size in the type's
+    /// name keeps its order beside a right-to-left family name.
+    pub fn menu_name(&self, lang: ddc_ui::Lang) -> String {
+        let family = crate::shell::panels::library_win::family_label_in(lang, &self.family);
+        format!("{family}: {}", ddc_ui::rtl::isolate_ltr_if(&self.ty, lang.is_rtl()))
+    }
+
     /// `1500 mm x 1400 mm`: the sizes the type has.
     pub fn size_text(&self, u: Units, lang: ddc_ui::Lang) -> String {
         let flat = matches!(self.category, Category::Door | Category::Window);

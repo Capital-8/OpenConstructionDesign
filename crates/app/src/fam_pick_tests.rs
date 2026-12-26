@@ -378,6 +378,19 @@ fn the_menu_names_a_family_as_the_picker_does() {
     assert!(other > 0, "no family has a German name");
 }
 
+#[test]
+fn a_size_in_a_type_name_reads_in_order_in_every_right_to_left_language() {
+    let m = ddc_model::Model::open(":memory:").unwrap();
+    for &lang in ddc_ui::Lang::ALL.iter().filter(|l| l.is_rtl()) {
+        for scope in [Scope::Window, Scope::Door] {
+            for it in list(&m, (0, 3), scope).iter() {
+                let drawn = ddc_ui::rtl::display_for(&it.menu_name(lang), true).into_owned();
+                assert!(drawn.contains(&it.ty), "{lang:?}: {} is drawn as {drawn}", it.ty);
+            }
+        }
+    }
+}
+
 /// Family rows of `scope` shown whole at 1366x768; none may stick out sideways.
 fn shown(h: &Hand, scope: Scope, lang: ddc_ui::Lang) -> (Vec<String>, usize) {
     let mut families: Vec<String> = list(&h.a.ed.model, h.a.ed.cache_key(), scope).iter().map(|i| i.family.clone()).collect();
