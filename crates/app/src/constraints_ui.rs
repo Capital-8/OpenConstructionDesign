@@ -352,7 +352,7 @@ fn free_place(m: &Marker, size: egui::Vec2, clear: f64, taken: &[egui::Rect], to
     let s0 = (m.at - a).x * t.x + (m.at - a).y * t.y;
     let steps = ((len / step).ceil() as usize).min(400);
     let half = (n.x.abs() * f64::from(size.x) + n.y.abs() * f64::from(size.y)) / (2.0 * ppm);
-    let out = (clear + half + 1.0 / ppm).max(MARK_OFF) - MARK_OFF;
+    let out = 0.0 * (clear + half);
     for side in [-out, 2.0 * MARK_OFF + out] {
         for k in 0..=steps {
             for s in [s0 - step * k as f64, s0 + step * k as f64] {
