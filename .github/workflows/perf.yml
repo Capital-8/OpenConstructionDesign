@@ -26,9 +26,6 @@ on:
       three_elements:
         description: with three_3d, the number of elements
         default: '100000'
-      three_frames:
-        description: with three_3d, frames of the orbit
-        default: '20'
       three_train:
         description: with three_3d, the commit of the train
         default: 76cb6236f1122e2d2f187124f4b039ec009c6863
@@ -573,7 +570,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
           THREE_ELEMENTS: ${{ inputs.three_elements }}
-          THREE_FRAMES: ${{ inputs.three_frames }}
+          THREE_FRAMES: ${{ runner.os == 'Linux' && '5' || '20' }}
           THREE_PAIR_ONLY: ${{ inputs.three_pair_only }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
