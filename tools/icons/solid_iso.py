@@ -167,12 +167,19 @@ def door_front(m, dark):
 
 
 def door_iso(g):
-    """A frame standing on the plan and the leaf swung out of it, with its handle."""
-    g.box(0, 0, 0, 3, 3, 20, "conc")
-    g.box(3, 0, 17, 14, 3, 20, "conc")
-    g.slab([(3, 2), (5.5, 2), (10.5, 12), (8, 12)], 0, 17, "wood")
-    g.box(14, 0, 0, 17, 3, 20, "conc")
-    g.face([(8.6, 8.6, 8), (9.6, 10.6, 8), (9.6, 10.6, 11), (8.6, 8.6, 11)], "#2E3849", False)
+    """A frame with a thick head and jambs, the leaf ajar in it: two panels and a lever."""
+    g.face([(3, 3, 0), (15, 3, 0), (15, 3, 18), (3, 3, 18)], "#0E1013" if g.dark else INK)
+    g.box(0, 0, 0, 3, 3, 21, "conc")
+    g.box(3, 0, 18, 15, 3, 21, "conc")
+    g.box(15, 0, 0, 18, 3, 21, "conc")
+
+    def leaf(t, z):  # a point on the leaf's face, t from the hinge to the free edge
+        return (3 + 11 * t, 3 + 3 * t, z)
+
+    g.slab([(3, 1.5), (14, 4.5), (14, 6), (3, 3)], 0, 18, "wood")
+    for z0, z1 in ((2.5, 7), (11, 15.5)):
+        g.face([leaf(0.18, z0), leaf(0.82, z0), leaf(0.82, z1), leaf(0.18, z1)], g.mat("wood")[2], False)
+    g.face([leaf(0.62, 8), leaf(0.95, 8), leaf(0.95, 10.5), leaf(0.62, 10.5)], INK, False)
 
 
 def _roof(g, L, W, H, t, mirror):
