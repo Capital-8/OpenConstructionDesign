@@ -1915,6 +1915,13 @@ impl Renderer {
         self.shadow_drawn.held
     }
 
+    /// The light cameras a view's maps were drawn with.
+    #[cfg(test)]
+    pub(crate) fn map_cameras(&self, view: u32) -> Option<Vec<u32>> {
+        let k = if view == self.view { self.shadow_key } else { self.parked.get(&view).and_then(|v| v.shadow_key) };
+        k.map(|k| [bytemuck::bytes_of(&k.light_vp), bytemuck::bytes_of(&k.csm), bytemuck::bytes_of(&k.csm_far)].concat().chunks(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
+    }
+
     /// Single maps of the shadow atlas drawn so far.
     #[cfg(test)]
     pub(crate) fn shadow_maps(&self) -> u64 {

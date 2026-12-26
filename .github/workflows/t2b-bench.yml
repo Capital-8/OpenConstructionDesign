@@ -30,3 +30,12 @@ jobs:
         env:
           PROBE_SETTLE: "1"
         run: cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::placement_culling_hides_nothing_over_cameras_cuts_and_views
+      - name: copies at the stop
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop
+      - name: copies at the stop, owed maps never drawn (must be red)
+        if: ${{ !cancelled() }}
+        run: |
+          sed -i 's/let owed = (self.shadow_drawn.held \&\& !self.chunks.moving())/let owed = (false \&\& self.shadow_drawn.held)/' crates/render/src/renderer.rs
+          test "$(git diff --numstat crates/render/src/renderer.rs | cut -f1)" = 1
+          cargo test --locked -p ddc-render --lib -- --exact --nocapture headless::tests::shadow_tests::copies_loaded_while_the_view_turns_have_exact_shadows_at_the_stop

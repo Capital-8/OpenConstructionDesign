@@ -1030,6 +1030,8 @@ mod tests {
         let s = boxes_behind_a_wall();
         let settle = std::env::var_os("PROBE_SETTLE").is_some();
         let (mut frames, mut wrong) = (0u32, 0u32);
+        // pictures by: maps drawn with other cameras on the two sides, picture differs
+        let mut table = [[0u32; 2]; 2];
         let cam = |k: u32| OrbitCamera {
             target: Vec3::new(0., [4.0, 10.0, 0.5][k as usize % 3], 2.5),
             yaw: k as f32 * 0.53,
@@ -1085,10 +1087,12 @@ mod tests {
                         }
                         for (i, (a, b)) in a.iter().zip(&b).enumerate() {
                             frames += 1;
+                            let other = plain.r.map_cameras(i as u32) != culled.r.map_cameras(i as u32);
+                            table[usize::from(other)][usize::from(diff(a, b) > 0)] += 1;
                             if diff(a, b) > 0 {
                                 wrong += 1;
                                 let n = a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count();
-                                println!("DIFF gpu {gpu} together {together} {samples}x camera {k}.{pass} view {i}: {} levels, {n} pixels", diff(a, b));
+                                println!("DIFF gpu {gpu} together {together} {samples}x camera {k}.{pass} view {i}: {} levels, {n} pixels, other maps {other}", diff(a, b));
                             }
                         }
                     }
@@ -1096,6 +1100,7 @@ mod tests {
             }
         }
         println!("SUM settle {settle}: {wrong} of {frames} pictures differ");
+        println!("SUM maps same: {} equal, {} differ; maps other: {} equal, {} differ", table[0][0], table[0][1], table[1][0], table[1][1]);
         assert_eq!(wrong, 0);
     }
 
