@@ -1095,7 +1095,8 @@ impl EditorApp {
                 w.id,
             );
             prop_rows::header(ui, th, &mut self.sh.icons, "wall", &parts);
-            let side = ed.model.wall_face(w.id).ok().flatten().unwrap_or_default().gross;
+            let face = || Ok(ed.model.wall_face(w.id)?.unwrap_or_default().gross);
+            let side = ed.model.read_cached("wall_side_area", w.id, 0, face).unwrap_or_default();
             let mut figs = vec![
                 (c.t("props.plan_area"), crate::unit_text::area_ui(w.plan_area)),
                 (c.t("props.side_area"), crate::unit_text::area_ui(side)),
