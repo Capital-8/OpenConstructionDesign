@@ -34,6 +34,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A realistic picture export no longer ends with too few samples when textures finish loading while it is being made.
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
 - A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
+- Start screen: cards of projects that are missing or not reachable no longer lie on each other, and their buttons no longer cover the line that says what is wrong.
 - Room separators are no longer drawn in 3D as red bars along floors unless "rooms in 3D" is on.
 - Switching "rooms in 3D" now updates the 3D view at once.
 - Roofs with the default roofing or membrane finish are a lighter grey in 3D and no longer look black.
