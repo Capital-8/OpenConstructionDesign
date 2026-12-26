@@ -64,6 +64,8 @@ fn fingerprint(a: &mut EditorApp) -> String {
                 a.ed.model_tool().is_some(),
                 (crate::sheet_view::active(), crate::drafting_view::active()),
                 a.chrome.full,
+                // a zoom step waits here for the next frame of the view
+                a.view.nav.zoom.ask,
             ),
         )
     )
