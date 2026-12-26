@@ -127,6 +127,8 @@ const ACTIONS: &[&str] = &[
     "assert-no-hover",
     "away",
     "assert-face",
+    "mark-plane",
+    "assert-plane",
     "tap3d",
     "box",
     "seq",
@@ -495,6 +497,7 @@ pub fn run(
     let mut seq = Seq::default();
     // where a `grip ... hold` left the button down
     let mut held = None;
+    let mut marked: Option<ddc_view::section::FreePlane> = None;
     let mut marks: std::collections::HashMap<String, u64> = Default::default();
     let (mut theme, mut lang, mut open) = ("light".to_string(), None, None);
     let mut i = 0;
@@ -770,13 +773,40 @@ pub fn run(
             "assert-face" => {
                 let (which, want) = s.arg.split_once(' ').ok_or_else(|| err("assert-face z+ METRES"))?;
                 // num-lint: script numbers, never typed into the UI
-                let want = want.trim().parse::<f32>().map_err(|_| err("assert-face z+ METRES"))?;
+                let (below, want) = want.trim().strip_prefix('<').map_or((false, want.trim()), |w| (true, w));
+                // num-lint: script numbers, never typed into the UI
+                let want = want.parse::<f32>().map_err(|_| err("assert-face z+ [<]METRES"))?;
                 let b = app.view.section_box().ok_or_else(|| err("no section box"))?;
                 let axis = "xyz".find(&which[..1]).ok_or_else(|| err("assert-face z+ METRES"))?;
                 let got = if which.ends_with('+') { b.max[axis] } else { b.min[axis] };
-                if (got - want).abs() > 1e-3 {
+                if if below { got >= want } else { (got - want).abs() > 1e-3 } {
                     return Err(err(&format!("the {which} face stands at {got}, not {want}")));
                 }
+            }
+            // the face plane as it stands, with its handle out of the picture
+            "mark-plane" => {
+                let p = app.view.free.ok_or_else(|| err("no face plane"))?;
+                let rect = app.view.frame_rect().ok_or_else(|| err("no 3D view"))?;
+                if app.view.screen_of(p.grip()).is_some_and(|q| rect.shrink(22.0).contains(q)) {
+                    return Err(err("the handle of the plane is inside the picture"));
+                }
+                marked = Some(p);
+            }
+            "assert-plane" => {
+                let (was, now) = marked.zip(app.view.free).ok_or_else(|| err("mark-plane first"))?;
+                let slid = (now.offset - was.offset).abs();
+                let turned = now.n.angle_between(was.n).to_degrees();
+                if s.arg == "moved" {
+                    if slid < 1e-3 && turned < 0.1 {
+                        return Err(err("the press did not take the handle: the plane never moved"));
+                    }
+                } else {
+                    let (m, deg) = pair_of(s, &s.arg)?;
+                    if slid > m as f32 || turned > deg as f32 {
+                        return Err(err(&format!("the plane jumped: {slid} m, {turned} degrees")));
+                    }
+                }
+                marked = Some(now);
             }
             "assert-no-hover" => {
                 if app.view.hovered.is_some() || app.view.e3.hover.is_some() {
@@ -1880,6 +1910,24 @@ shot b.png").unwrap_err().contains("line 2"));
         assert!(cut(0, 6) < 300, "face plane off: {}", cut(0, 6));
         assert!(cut(0, 7) > 1500, "typed distance: {}", cut(0, 7));
         assert!(cut(0, 8) > 1500, "Enter keeps the cut: {}", cut(0, 8));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plane_handle_at_the_edge_takes_a_press_without_a_jump() {
+        let body = "run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\ntarget 3,0,5\nzoom 5\nwait 4\n\
+            mark-plane\ngrip plane n:4\nassert-plane 0.25,1\ngrip plane n:80\nassert-plane moved\n\
+            run edit.undo\nrun edit.undo\nwait 4\n\
+            mark-plane\ngrip turn 4,0\nassert-plane 0.25,5\ngrip turn 60,0\nassert-plane moved\nshot end.png canvas\n";
+        let Some((_, dir)) = on_room("edge_grip", body) else { return };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn section_box_from_the_plan_takes_what_is_selected_there() {
+        // 3D was open with nothing selected; the south wall is then picked in the plan
+        let body = "run view.plan\nwait 3\nat 3,0\nrun view.section_box\nwait 4\nassert-face y+ <2\nshot end.png canvas\n";
+        let Some((_, dir)) = on_room("plan_box", body) else { return };
         let _ = std::fs::remove_dir_all(&dir);
     }
 

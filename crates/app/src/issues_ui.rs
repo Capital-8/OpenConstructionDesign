@@ -1534,6 +1534,23 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, form: bool)
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_face_plane_is_where_it_was_after_many_exports_and_imports() {
+        use crate::view3d::free_plane::FreePlane;
+        crate::ai::view_state::forget();
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.view3d = true;
+        a.view.free = FreePlane::new(Vec3::new(5.0, 3.0, 1.0), Vec3::new(0.8, 0.6, 0.0));
+        let was = a.view.free.unwrap().half_space();
+        for _ in 0..5 {
+            let v = camera_now(&a, 800.0).expect("a viewpoint");
+            assert!(restore_camera(&mut a, 800.0, &v));
+        }
+        let now = a.view.free.expect("the plane came back").half_space();
+        assert!((now.n - was.n).length() < 1e-5 && (now.d - was.d).abs() < 5e-4, "{was:?} became {now:?}");
+    }
+
     /// A BCF import is back at once with its card; done, its topics are in; cancelled, the
     /// model is as it was.
     #[test]
