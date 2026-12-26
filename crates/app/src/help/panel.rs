@@ -139,7 +139,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
     } else {
         0.0
     };
-    let row_start = ui.cursor().min.x <= ui.max_rect().left() + 0.5;
+    let row_start = kit::at_row_start(ui);
     // a wrapping Ui reports the whole line as its available width; the rest is before the wrap
     if !row_start && ui.available_rect_before_wrap().width() < whole + keys_w {
         ui.end_row();
@@ -444,6 +444,11 @@ fn spans(
                     ui.label(RichText::new(os_keys(t)).strong());
                 }
                 Inline::Key(k) => {
+                    // the caps sit in a scope of their own, which never wraps
+                    let w = widgets::keycaps_width(ui.painter(), &th, k);
+                    if !kit::at_row_start(ui) && ui.available_rect_before_wrap().width() < w {
+                        ui.end_row();
+                    }
                     ui.scope(|ui| widgets::keycap(ui, &th, k));
                 }
                 Inline::Cmd(id) => {
