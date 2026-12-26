@@ -913,7 +913,7 @@
   "interact::tests::preview_and_hints_come_from_the_session": 1.5,
   "interact::tests::update_overhead_per_event_under_2us": 1.4,
   "interact::tests::wall_scenario_walks_the_scope_and_keeps_the_journal": 1.2,
-  "label_coverage::ribbon_groups_keep_captions_and_collapse_alike_in_en_and_ru": 1.1,
+  "label_coverage::ribbon_groups_keep_captions_and_main_commands_in_en_and_ru": 1.1,
   "label_coverage::the_menus_show_no_id_or_key": 3.2,
   "label_coverage::the_ribbon_shows_no_id_or_key": 3.1,
   "limits_unlimited": 1.0,
