@@ -365,6 +365,51 @@ class T:
         big.unlink()
 
     # ---- run
+    def web_9_probe_rest(self):
+        """Prints what asks for frames, per state; never fails."""
+        path, _ = self.sample()
+        site = self.tmp / "site9"
+        site.mkdir(exist_ok=True)
+        version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
+        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+
+        def watch(p, what, secs):
+            t0, first, last, n, why, moved = time.time(), None, -1, 0, {}, 0.0
+            while time.time() - t0 < secs:
+                s = p.screen()
+                first = s["frame"] if first is None else first
+                if s["frame"] != last:
+                    last, moved, n = s["frame"], time.time() - t0, n + 1
+                    for w in s.get("why", []):
+                        why[w] = why.get(w, 0) + 1
+                p.g.wait_for_timeout(60)
+            print(f"  PROBE {what}: {last - first} frames in {secs}s, last at {moved:.1f}s, selected={s['selected']}, "
+                  f"unsaved={any(t['t'] == 'Unsaved changes' for t in s['texts'])}", flush=True)
+            for w, c in sorted(why.items(), key=lambda x: -x[1])[:12]:
+                print(f"    {c} x {w}", flush=True)
+
+        for name, url in (("site", f"{base}/?project=samples/housing.ddc"), ("demo", f"{self.base}/index.html?demo=1")):
+            for held in (False, True):
+                ctx = self.context()
+                if held:
+                    ctx.route("**/NotoEmoji.ttf*", lambda r: None)
+                p = Page(ctx, url, self.ext)
+                p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+                p.ev("window.ddc.ed.watch_screen(true)")
+                tag = f"{name} font_held={held}"
+                watch(p, f"{tag} start", 8)
+                w = p.screen()["walls"][0]
+                p.g.mouse.move(w["x"], w["y"])
+                watch(p, f"{tag} pointer on the wall", 8)
+                p.click_at(w["x"], w["y"])
+                watch(p, f"{tag} clicked", 35)
+                self.shot(p, f"probe_{name}_{held}")
+                p.g.mouse.move(700, 250)
+                watch(p, f"{tag} pointer away", 12)
+                ctx.close()
+        srv.shutdown()
+
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)
