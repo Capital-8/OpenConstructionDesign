@@ -2721,8 +2721,8 @@ impl Renderer {
         u.sel_n[3] = self.anim.state.tag();
         if let Some((rev, set)) = crate::texture::current(self.paint_seen) {
             self.paint_seen = rev;
+            // part of every view's rest key: only other colours draw a resting view again
             self.paint = set.paint_rows();
-            self.unrest();
         }
         u.paint = self.paint;
         let l = Vec3::from_slice(&u.light_dir[..3]);

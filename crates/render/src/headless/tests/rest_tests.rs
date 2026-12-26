@@ -38,6 +38,7 @@ fn rested(v: &mut Views, cam: &OrbitCamera, what: &str) -> Vec<u8> {
 /// `change` meets a resting view: the very next frame is drawn, shows what a fresh renderer
 /// shows, and the view rests again.
 fn wakes(what: &str, turn: f32, change: impl Fn(&mut Views)) {
+    let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
     let (Some(mut v), Some(mut fresh)) = (windy(&site(ALL)), windy(&site(ALL))) else {
         return gpu_skipped("no picture");
     };
@@ -80,6 +81,7 @@ fn hiding_and_showing_wake_a_resting_view() {
         u.with_categories(&c)
     };
     wakes("category hidden", 0.0, |v| v.tweak = hide);
+    let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
     let Some(mut v) = windy(&site(ALL)) else { return };
     let shown = rested(&mut v, &view(0.0), "shown");
     v.tweak = hide;
@@ -99,6 +101,7 @@ fn a_selection_wakes_a_resting_view() {
     });
     let two = || -> std::sync::Arc<[(u32, u32)]> { vec![(E - 2, E - 1), (E, E + 1)].into() };
     wakes("two selected", 0.0, |v| v.r.set_selection(two()));
+    let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
     let Some(mut v) = windy(&site(ALL)) else { return };
     let plain = rested(&mut v, &view(0.0), "plain");
     v.r.set_selection(two());
@@ -128,6 +131,7 @@ fn another_window_size_wakes_a_resting_view() {
 /// Trees come and go: a still view rests with them too, and they sway while it turns.
 #[test]
 fn trees_sway_while_the_view_turns_and_rest_with_it() {
+    let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
     let Some(mut v) = windy(&site(ALL)) else { return gpu_skipped("no picture") };
     let cam = view(0.0);
     let bare = rested(&mut v, &cam, "no trees");
@@ -154,6 +158,7 @@ fn trees_sway_while_the_view_turns_and_rest_with_it() {
 /// alone decides it, whatever was drawn in between.
 #[test]
 fn a_view_with_trees_rests_in_the_picture_of_its_stop() {
+    let _paint = crate::texture::PAINT.read().unwrap_or_else(|e| e.into_inner());
     for realistic in [false, true] {
         let Some(mut v) = windy(&grove()) else { return gpu_skipped("no picture") };
         if realistic && !v.r.hdr_available() {
@@ -203,5 +208,36 @@ fn wind_without_leaves_changes_no_picture() {
             (0..crate::perf::LADDER + 8).map(|_| w.frame(&[view(0.0)]).remove(0)).collect()
         };
         assert!(draw(&mut v) == draw(&mut calm), "{style:?}");
+    }
+}
+
+/// The app publishes its set again when a picture arrives: a resting view whose colours stay the
+/// same keeps its picture and its samples, other colours draw it anew.
+#[test]
+fn only_other_colours_wake_a_resting_view() {
+    use crate::texture::{publish, TextureSet};
+    let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let _paint = crate::texture::PAINT.write().unwrap_or_else(|e| e.into_inner());
+    for realistic in [false, true] {
+        let Some(mut v) = windy(&site(ALL)) else { return gpu_skipped("no picture") };
+        if realistic && !v.r.hdr_available() {
+            return gpu_skipped("the adapter refuses HDR targets");
+        }
+        let accum = if realistic { 4 } else { 1 };
+        v.fx = v.fx.map(|f| FrameFx { realistic, bloom: false, accum, ..f });
+        v.r.accum_cap = None;
+        let cam = view(0.0);
+        let before = rested(&mut v, &cam, "settled");
+        let (n, samples) = (v.r.redraws(), v.r.accumulated());
+        publish(TextureSet { paint: vec![None], ..TextureSet::default() });
+        let kept = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let same = (v.r.redraws(), v.r.accumulated());
+        publish(TextureSet { paint: vec![Some([200, 20, 20])], ..TextureSet::default() });
+        v.frame(std::slice::from_ref(&cam));
+        let other = v.r.redraws();
+        publish(TextureSet::default());
+        assert_eq!(same, (n, samples), "realistic {realistic}: the same colours draw nothing");
+        assert_eq!(pixels_off(&before, &kept), 0, "realistic {realistic}: the picture stays");
+        assert_eq!(other, n + 1, "realistic {realistic}: other colours are drawn at once");
     }
 }
