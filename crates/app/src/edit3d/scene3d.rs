@@ -753,15 +753,11 @@ pub fn filter(vis: &crate::isolate::Vis, ed: &Editor, sc: Scene, targets: &[Targ
     vis.filter_scene_with(ed, sc, |e| {
         let t = target_of(e, targets).flatten()?;
         // a pick with an editor selection (solid, mass) hides and isolates by that selection
-        let s = t.sel();
-        if let Some(s) = s.filter(|s| !matches!(s, crate::editor::Sel::Body(..))) {
+        if let Some(s) = t.sel().filter(|s| !matches!(s, crate::editor::Sel::Body(..))) {
             return Some(vis.visible(ed, s));
         }
         let k = t.grip_kind()?;
-        Some(match s {
-            Some(s) => vis.body_visible(ed, s, (k, t.id)),
-            None => vis.part_visible((k, t.id)),
-        })
+        Some(vis.part_visible((k, t.id)))
     })
 }
 
