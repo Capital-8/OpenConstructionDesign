@@ -876,7 +876,10 @@ impl Fill<'_> {
             return true;
         }
         let (min, known) = (self.min, self.known);
-        let forms = Stage::ALL.into_iter().filter(|&s| s >= min && s != Stage::Collapsed && known.groups[i].allows(s));
+        // two large buttons can be narrower than one above a small one
+        let forms = Stage::ALL.into_iter().filter(|&s| {
+            (s >= min || min == Stage::Full) && s != Stage::Collapsed && known.groups[i].allows(s)
+        });
         let narrow = forms
             .map(|stage| Form { stage, lead })
             .min_by(|a, b| known.get(i, *a).total_cmp(&known.get(i, *b)));
