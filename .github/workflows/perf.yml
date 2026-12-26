@@ -14,6 +14,10 @@ on:
         description: only the 100k 3D scene of v2.1.2, this train and v2.0.8 in turn (measuring branch)
         type: boolean
         default: false
+      open_pair:
+        description: the IFC open test of v2.1.2 and three_train in turn on one Windows machine (measuring branch)
+        type: boolean
+        default: false
       three_os:
         description: with three_3d, the system
         type: choice
@@ -112,7 +116,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections && github.event.schedule != '40 5 * * 0' && !inputs.three_3d }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections && github.event.schedule != '40 5 * * 0' && !inputs.three_3d && !inputs.open_pair }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -265,7 +269,7 @@ jobs:
   # the ledger and a dashboard page are the artifact. One size per machine: a pair takes twice as long.
   scale:
     name: scale budget (${{ matrix.os }}, ${{ matrix.size }})
-    if: ${{ inputs.scale || (!inputs.three_3d && !inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.family && inputs.ifc_profile == '') }}
+    if: ${{ inputs.scale || (!inputs.three_3d && !inputs.open_pair && !inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.family && inputs.ifc_profile == '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -333,7 +337,7 @@ jobs:
   # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
   view-file:
     name: view file (release)
-    if: ${{ !!inputs.view_file && !inputs.three_3d }}
+    if: ${{ !!inputs.view_file && !inputs.three_3d && !inputs.open_pair }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -386,7 +390,7 @@ jobs:
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
   big-plan:
     name: big imported models, case list
-    if: ${{ !!inputs.big_import && !inputs.three_3d }}
+    if: ${{ !!inputs.big_import && !inputs.three_3d && !inputs.open_pair }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -577,3 +581,28 @@ jobs:
           name: figures-3d
           path: figures.jsonl
           if-no-files-found: ignore
+  open-pair:
+    if: ${{ !!inputs.open_pair }}
+    name: IFC open test in turn
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+      - uses: actions/checkout@v4
+        with:
+          path: a
+          ref: v2.1.2
+      - uses: actions/checkout@v4
+        with:
+          path: b
+          ref: ${{ inputs.three_train }}
+      - shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          git -C a rev-parse HEAD; git -C b rev-parse HEAD
+      - run: python -u tool/tools/open_pair.py a v2.1.2 b train 4 debug release
+        env:
+          PYTHONIOENCODING: utf-8
