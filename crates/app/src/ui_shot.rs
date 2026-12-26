@@ -175,6 +175,12 @@ const ACTIONS: &[&str] = &[
     "dbl",
     "hover",
     "tap",
+    "tap3",
+    "move3",
+    "press3",
+    "release3",
+    "end3",
+    "constrain",
     "point",
     "type",
     "key",
@@ -659,6 +665,27 @@ pub fn run(
                     2,
                 );
                 r.mods.set(egui::Modifiers::NONE);
+            }
+            // points of the 3D view in metres above the level: click, move, press, release, right click
+            "tap3" | "move3" | "press3" | "release3" | "end3" => {
+                let v: Vec<f64> = s.arg.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+                let [x, y, z] = v[..] else { return Err(err("X,Y,Z")) };
+                let p = crate::edit3d::shot_point(&app, [x, y, z]).ok_or_else(|| err("not in the 3D view"))?;
+                let m = egui::Modifiers::NONE;
+                let b = if s.verb == "end3" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+                let mut evs = vec![vec![egui::Event::PointerMoved(p)]];
+                if matches!(s.verb.as_str(), "tap3" | "press3" | "end3") {
+                    evs.push(vec![btn_with(p, true, b, m)]);
+                }
+                if matches!(s.verb.as_str(), "tap3" | "release3" | "end3") {
+                    evs.push(vec![btn_with(p, false, b, m)]);
+                }
+                r.pass(&mut app, evs, 2);
+            }
+            "constrain" => {
+                let walls = crate::constraints_ui::selected_walls(&app.ed);
+                let kind = crate::constraints_ui::suggest(&app.ed.model, &walls).first().copied();
+                crate::constraints_ui::add(&mut app.ed, kind.ok_or_else(|| err("nothing to constrain"))?);
             }
             "scroll" => {
                 let (m, a) = split_mods(&s.arg);

@@ -685,6 +685,14 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     crate::site_ctx::paint_attribution(&ui.painter_at(rect), rect, ed, ink, Some(back));
 }
 
+/// Where a point of the scene is on screen (scripted pictures).
+pub(crate) fn shot_point(a: &EditorApp, p: [f64; 3]) -> Option<Pos2> {
+    use crate::interact::ViewAdapter as _;
+    let ad = adapter(&a.view.camera, a.view.e3.rect?, a.ed.elevation, &WorkPlane::level(a.ed.level, 0.0));
+    let s = ad.project_at(ddc_geom::v3(p[0], p[1], p[2]))?;
+    Some(egui::pos2(s[0] as f32, s[1] as f32))
+}
+
 /// The 3D view as a view adapter: camera and rectangle of the frame, scene origin at `z0`
 /// (elevation of the active level), work plane `plane` of the scene.
 pub fn adapter(

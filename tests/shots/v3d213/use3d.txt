@@ -1,0 +1,83 @@
+# The 3D view in use: hide, draw, wrong length, drag with a typed distance, isolate, saved view.
+size 1366x768
+click-demo roof
+fit
+run view.3d
+wait 2
+cam 15,-9,13 5,3,0.5
+frames 10
+quiet
+shot 01-roof-selected.png
+run mod.hide
+wait 1
+frames 10
+shot 02-roof-hidden.png
+key escape
+run e3d.wall
+tap3 3,1,0
+move3 3,4.5,0
+frames 6
+shot 03-wall-drawing.png
+tap3 3,4.5,0
+end3 5,4,0
+wait 1
+frames 6
+assert walls 5
+shot 04-wall-drawn.png
+key escape
+key escape
+run e3d.column
+tap3 7,3,0
+wait 1
+key escape
+key escape
+frames 6
+shot 05-column.png
+run e3d.floor
+tap3 4.5,1,0
+tap3 6,1,0
+tap3 6,2,0
+move3 4.5,2,0
+type 3..5
+key enter
+frames 6
+shot 06-wrong-length.png
+key escape
+key escape
+key escape
+key escape
+quiet
+tap3 3,2,3
+wait 1
+frames 6
+shot 07-wall-selected.png
+press3 3,2,3
+move3 3.3,2,3
+move3 3.8,2,3
+frames 6
+shot 08-dragging.png
+type 1500
+frames 6
+shot 09-typed.png
+key enter
+release3 3.8,2,3
+wait 1
+frames 6
+shot 10-moved.png
+key escape
+key escape
+quiet
+tap3 7,3,2.9
+frames 6
+shot 11-column-selected.png
+run mod.isolate
+wait 1
+frames 10
+shot 12-column-isolated.png
+run view.save_3d
+frames 10
+shot 13-view-saved.png
+run mod.reveal
+wait 1
+frames 10
+shot 14-all-shown.png

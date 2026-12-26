@@ -1,0 +1,43 @@
+# Constraint marks: none, under the pointer, at selection, second click, zoomed out, the view setting.
+size 1366x768
+click-demo mixed
+fit
+constrain
+key escape
+key escape
+at 10,3
+constrain
+key escape
+key escape
+hover 5,3
+quiet
+frames 8
+shot 01-nothing-selected.png
+hover 3,0
+frames 8
+shot 02-pointer-on-wall.png
+at 3,0
+frames 8
+assert selected 1
+shot 03-wall-selected.png
+at 3,0
+frames 8
+assert selected 1
+shot 04-second-click.png
+key escape
+at 10,2
+frames 8
+shot 05-side-wall-selected.png
+key escape
+view 5,3,14
+hover 5,3
+frames 8
+at 10,2
+at 10,2
+frames 8
+shot 06-far-second-click.png
+key escape
+fit
+run view.filters
+frames 10
+shot 07-setting.png
