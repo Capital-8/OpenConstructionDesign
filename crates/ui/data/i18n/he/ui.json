@@ -196,5 +196,6 @@
   "other": "# אזהרות"
  },
  "hint.section.next": "חתך: בחר סוף קו, המבט פונה לשמאלו · Space הפוך מבט · Esc בטל את הנקודה",
- "palette.did_you_mean": "האם התכוונת ל…"
+ "palette.did_you_mean": "האם התכוונת ל…",
+ "warn.roof_later": "קירות החודרים גג נבדקים בבדיקת המודל"
 }

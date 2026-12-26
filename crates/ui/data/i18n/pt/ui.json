@@ -193,5 +193,6 @@
   "other": "# avisos"
  },
  "hint.section.next": "Corte: escolha o fim da linha, a vista olha para a sua esquerda · Espaço inverte a vista · Esc descarta o ponto",
- "palette.did_you_mean": "Quis dizer…"
+ "palette.did_you_mean": "Quis dizer…",
+ "warn.roof_later": "As paredes que atravessam um telhado são verificadas na verificação do modelo"
 }
