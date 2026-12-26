@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A wall that passes under a roof opening follows the roof across it instead of standing out of the opening, unless a window or door of the wall stands there and needs the height. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and its walls take the new top; editing a wall updates only that wall.
+
 ## 2.1.3 (unreleased)
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
