@@ -1011,6 +1011,14 @@ impl Model {
 const LOOSE: i64 = 2;
 
 impl Model {
+    /// The automatic dimensions of a whole level: the chains round its facades and those of the
+    /// openings in partitions. Every command that dimensions a level calls this one.
+    pub fn dimension_level(&mut self, level: i64) -> Result<Vec<i64>, Error> {
+        let mut ids = self.auto_dimension(level)?;
+        ids.extend(self.dimension_loose_openings(level)?);
+        Ok(ids)
+    }
+
     /// Opening chains for the walls of `level` whose openings no other dimension refers to: the
     /// chains round the facades leave partitions out. A repeat brings its earlier chains up to date
     /// and takes the place of the same dimension from a selected wall; those edited by hand stay.

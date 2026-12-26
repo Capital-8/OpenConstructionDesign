@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Automatic dimensions added by the assistant, and those of plans dimensioned while their sheets are edited, now include the openings in partitions, as the command on the ribbon does. Before, only the walls of the facades got their openings dimensioned.
+
 ## 2.1.3 (unreleased)
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.
