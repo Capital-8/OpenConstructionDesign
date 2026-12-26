@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A sloped slab with nothing above it is a roof for the walls: they end at its underside like under a roof, drawn before or after it. Ramps, raked floors and slabs that walls stand on cut no wall. In an existing project the walls change when they or the slab are edited.
+
+
 ## 2.1.3 (2026-12-27)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.

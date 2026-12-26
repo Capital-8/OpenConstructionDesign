@@ -1039,7 +1039,12 @@ pub(crate) fn apply(
     // wall tops under roofs: only the walls this edit can reach, not the whole model
     let moved: &[Target] = if copy { &out } else { &ts };
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
-    let (ws, rs) = (pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None }), pick(|t| if let Target::Roof(r) = t { Some(*r) } else { None }));
+    let ws = pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None });
+    let rs = pick(|t| match t {
+        Target::Roof(r) => Some(*r),
+        Target::Slab(s) => Some(crate::roof_auto::slab_roof(*s)),
+        _ => None,
+    });
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
     if !copy {
         openings_clear(db, &ts, &overlaps)?;
