@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Measures two pinned projects; it always fails so that the log keeps what it prints.
 use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, PStorey, RoomKind};
 use serde_json::json;
