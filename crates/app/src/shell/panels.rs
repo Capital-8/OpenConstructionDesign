@@ -1706,7 +1706,7 @@ impl EditorApp {
             || self.scene_vis != vkey
             || self.clash.dirty3d
             || self.host_base.is_none();
-        let links_rev = self.links.rev3d();
+        let links_rev = self.links.rev3d(&self.ed);
         let mut relink = self.scene_links != links_rev;
         // a paged opening: the pages stay on the card, edits are drawn over them
         let stamp = crate::open::viewcache::stamp(&self.ed);
@@ -1847,7 +1847,7 @@ impl EditorApp {
                 };
                 let _span = ddc_model::perf::span("frame3d.attach");
                 // linked models: each link has its own groups, greyed out, not selectable
-                let sc = crate::links_ui::attach(&self.links, &self.ed, sc);
+                let sc = crate::links_ui::attach(&self.links, &self.ed, sc, &vis);
                 self.scene_links = links_rev;
                 let b = self.clash.decorate(sc);
                 (b.meshes, b.instanced)

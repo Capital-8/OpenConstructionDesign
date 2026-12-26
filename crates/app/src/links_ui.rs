@@ -34,6 +34,7 @@ mod clash;
 pub mod coord;
 mod derive;
 pub mod load;
+pub mod pick;
 pub mod source;
 #[cfg(test)]
 mod tests;
@@ -163,8 +164,10 @@ impl State {
     }
 
     /// Number of the link set in 3D (load, unload); host edits do not change it.
-    pub fn rev3d(&self) -> u64 {
-        self.rev3d
+    /// The picked element is drawn apart, so picking counts too.
+    pub fn rev3d(&self, ed: &Editor) -> u64 {
+        let pick = ed.link_pick.map_or(0, |(s, e)| (s << 32) ^ (u64::from(e) + 1));
+        self.rev3d.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ pick
     }
 
     /// Overall link load progress: (done, total) in the current batch; None if nothing is loading.
@@ -231,6 +234,7 @@ pub fn register(a: &mut EditorApp) {
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
+    pick::frame(a);
     let mut st = std::mem::take(&mut a.links);
     if st.open {
         let acts = window(&mut st, a, ctx);
@@ -246,6 +250,25 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if std::mem::take(&mut a.links.arrived) {
         crate::far_note::arrived(a);
     }
+}
+
+/// Links a hand-made model of walls placed at height `dz`, as if its file had been read.
+#[cfg(test)]
+pub(crate) fn link_walls(a: &mut EditorApp, ctx: &egui::Context, segs: &[((f64, f64), (f64, f64))], dz: f64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::modify_tools::tests::walls(&mut ed, segs);
+    let m = std::mem::replace(&mut ed.model, ddc_model::Model::open(":memory:").unwrap());
+    apply(&mut State::default(), a, Act::Add("missing/site.ifc".into()));
+    frame(a, ctx);
+    let id = a.links.list[0].id;
+    a.links.jobs.clear();
+    a.links.errors.clear();
+    a.links.loaded.insert(id, Loaded::new(load::build(m).unwrap()));
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, a, Act::Update(id, Transform { dz, ..Default::default() }, true));
+    a.links = st;
+    a.links.rev3d += 1;
+    frame(a, ctx);
 }
 
 fn unix_now() -> i64 {
@@ -471,17 +494,32 @@ fn sync_snaps(st: &mut State, ed: &mut Editor) {
     st.snaps_dirty = false;
 }
 
-/// 3D hook: instance groups of visible loaded links (gray, not selectable), each link is
+/// 3D hook: instance groups of visible loaded links (gray, read only), each link is
 /// its own source: shapes are shared with the load, and a host edit returns the same `Arc`s.
-pub fn groups(st: &State, ed: &Editor) -> Vec<ddc_render::Instanced> {
+/// What `vis` hides is left out; the picked element comes apart in the colour of a selection.
+pub fn groups(st: &State, ed: &Editor, vis: &crate::isolate::Vis) -> Vec<ddc_render::Instanced> {
     if st.loaded.is_empty() {
         return vec![];
     }
     let links = ed.model.links().unwrap_or_default();
     let mut out = vec![];
     for l in links.iter().filter(|l| l.visible) {
-        if let Some(ld) = st.loaded.get(&l.id) {
-            out.extend(ld.groups(l.id, &l.xf, ed.scene_origin(), st.colors.get(&l.id).copied()).iter().cloned());
+        let Some(ld) = st.loaded.get(&l.id) else { continue };
+        let (src, o, color) = (&ld.data.source, ed.scene_origin(), st.colors.get(&l.id).copied());
+        let picked = ed.link_pick.filter(|p| p.0 == src.serial && vis.link_visible(*p)).map(|p| p.1);
+        if picked.is_none() && vis.link_whole(src.serial) {
+            out.extend(ld.groups(l.id, &l.xf, o, color).iter().cloned());
+            continue;
+        }
+        let mut rest = source::place_some(src, l.id, &l.xf, o, |e| Some(e) != picked && vis.link_visible((src.serial, e)));
+        if let Some(rgb) = color {
+            source::tint(&mut rest, rgb);
+        }
+        out.extend(rest);
+        if picked.is_some() {
+            let mut one = source::place_some(src, l.id, &l.xf, o, |e| Some(e) == picked);
+            source::tint(&mut one, pick::COLOR);
+            out.extend(one);
         }
     }
     out
@@ -517,8 +555,8 @@ impl HostBase {
 
 /// The host scene plus link groups at the end of the instance list (host meshes and categories
 /// are untouched; the "show all" frame includes links).
-pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene) -> ddc_render::Scene {
-    let extra = groups(st, ed);
+pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene, vis: &crate::isolate::Vis) -> ddc_render::Scene {
+    let extra = groups(st, ed, vis);
     if extra.is_empty() {
         return sc;
     }

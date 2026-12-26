@@ -433,7 +433,7 @@ fn services_of_a_linked_model_are_in_the_legend_of_the_services_view() {
     st.rev3d += 1;
     sync(&mut st, &mut a, &ctx);
     a.links = st;
-    a.scene = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]));
+    a.scene = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]), &Default::default());
     focus::enter(&mut a.view, focus::services());
     focus::refresh(&mut a);
     let legend = &a.view.nav.focus_info.legend;
@@ -464,7 +464,7 @@ fn host_edit_never_touches_link_render_sources() {
     sync(&mut st, &mut a, &ctx);
     a.links = st;
     let rev3d = a.links.rev3d();
-    let g1 = groups(&a.links, &a.ed);
+    let g1 = groups(&a.links, &a.ed, &Default::default());
     assert!(!g1.is_empty());
     let (b0, p0) = (source::builds(), source::placements());
     // host edits: new walls, each its own revision
@@ -478,7 +478,7 @@ fn host_edit_never_touches_link_render_sources() {
         sync(&mut st, &mut a, &ctx);
         a.links = st;
         let host = ddc_render::Scene::new(vec![]);
-        let sc = attach(&a.links, &a.ed, host);
+        let sc = attach(&a.links, &a.ed, host, &Default::default());
         let g2 = &sc.instanced;
         assert_eq!(g2.len(), g1.len());
         assert!(g1.iter().zip(g2).all(|(x, y)| x.key == y.key
@@ -501,7 +501,7 @@ fn host_edit_never_touches_link_render_sources() {
     apply(&mut st, &mut a, Act::Update(id, moved, true));
     sync(&mut st, &mut a, &ctx);
     a.links = st;
-    let g3 = groups(&a.links, &a.ed);
+    let g3 = groups(&a.links, &a.ed, &Default::default());
     assert!(g1
         .iter()
         .zip(&g3)

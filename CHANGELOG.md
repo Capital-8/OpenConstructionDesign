@@ -7,6 +7,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - Properties of the 3D view, "Camera and render": "Save picture" writes the view as it is now into a PNG of the width, height and resolution set there. It runs in the background with its stage and Cancel.
 - Pictures of the 3D view made from the command line show the linked models of the project; a model that does not finish loading ends the program with the reason instead of holding it.
+- A click in 3D picks an element of a linked model, read only: the status line names it, Hide and Isolate work on it.
+- Isolating an element in 3D also hides the linked models around it.
+- A click on a linked model in 3D no longer switches the current level.
 
 ## 2.1.3 (unreleased)
 
