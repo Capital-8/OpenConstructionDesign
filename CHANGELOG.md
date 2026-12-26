@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
+- A wall that stands at the edge of a lower roof, under a higher roof that covers both of its sides, goes up to the higher one: the front and sides of a dormer on the edge of its opening, a facade beside a low annex. In an existing project such a wall changes when it or one of the roofs is edited.
 - A wall that passes under a roof opening follows the roof across it instead of standing out of the opening, unless a window or door of the wall stands there and needs the height. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and its walls take the new top; editing a wall updates only that wall.
 
 ## 2.1.3 (unreleased)

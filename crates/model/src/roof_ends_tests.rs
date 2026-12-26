@@ -1437,3 +1437,56 @@ fn a_wall_with_a_window_in_a_roof_opening_does_not_come_down_onto_it() {
         assert_eq!(h.rows(), before, "order {order}: one undo");
     }
 }
+
+/// The front and the sides of a dormer stand on the edges of its opening: they carry the dormer's
+/// roof, not the edge of the main one. A wall just outside the opening stays under the main roof.
+#[test]
+fn a_wall_on_the_edge_of_a_dormer_opening_carries_the_upper_roof() {
+    for upper_first in [false, true] {
+        let mut h = house(0.2, 0.2);
+        let mut low = h.spec(&SQUARE, &[1, 3], 35.0, 0.6);
+        low.offset = 4.5;
+        let mut high = h.spec(&SQUARE, &[], 12.0, 0.25);
+        high.offset = 6.6;
+        let early = upper_first.then(|| h.m.add_roof(&high).unwrap());
+        let roof = h.m.add_roof(&low).unwrap();
+        opening(&mut h, roof, (3.0, 1.0), (7.0, 4.0), true);
+        let edge = [h.wall((3.1, 1.0), (6.9, 1.0), 9.0), h.wall((3.0, 1.1), (3.0, 3.9), 9.0), h.wall((7.0, 3.9), (7.0, 1.1), 9.0)];
+        let outside = h.wall((3.1, 0.9), (6.9, 0.9), 9.0);
+        let upper = early.unwrap_or_else(|| h.m.add_roof(&high).unwrap());
+        for (roof, walls) in [(upper, &edge[..]), (roof, &[outside][..])] {
+            let g = h.m.roof_geometry(roof).unwrap();
+            for &w in walls {
+                let ((a, b), top) = (h.axis(w), h.top(w).unwrap());
+                for k in [0.1, 0.5, 0.9] {
+                    let (at, under) = (ddc_geom::top::height_at(&top, (b - a).len() * k), g.underside_at(a + (b - a) * k, h.slab).unwrap());
+                    assert!((at - under).abs() < 1e-3, "upper first {upper_first}, wall {w} at {k}: {at} m, its roof is at {under} m");
+                }
+            }
+        }
+    }
+}
+
+/// A facade under the roof of its house with a low flat roof of an annex ending at it: it goes up to
+/// the high roof. Without the high roof over both of its sides the annex cuts it as before.
+#[test]
+fn a_facade_between_its_own_roof_and_a_flat_annex_goes_up_to_its_own() {
+    let annex = [(2.0, -4.0), (8.0, -4.0), (8.0, 0.0), (2.0, 0.0)];
+    for annex_first in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let mut high = h.spec(&SQUARE, &[1, 3], 35.0, 0.6);
+        high.offset = 6.0;
+        let mut low = h.spec(&annex, &[], 1.0, 0.0);
+        low.offset = 2.8;
+        let walls = h.ring(&SQUARE, 9.0);
+        let specs = if annex_first { [&low, &high] } else { [&high, &low] };
+        for spec in specs {
+            h.m.add_roof(spec).unwrap();
+        }
+        let top = h.top(walls[0]).unwrap();
+        for u in [1.0, 3.0, 5.0, 7.0, 9.0] {
+            let at = ddc_geom::top::height_at(&top, u);
+            assert!((5.5..6.1).contains(&at), "annex first {annex_first}, at {u}: {at} m");
+        }
+    }
+}

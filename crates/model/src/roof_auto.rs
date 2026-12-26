@@ -709,10 +709,55 @@ fn across_openings<'h>(r: &Ctx, c: &Cand, core: bool, segs: &[(i64, [f64; 4])], 
     out
 }
 
+/// A stretch along the edge of a roof shorter than this is only where its outline crosses the wall, m.
+const EDGE: f64 = 0.2;
+
+/// `segs` without the stretches where a roof ends at the axis (at its outline or in an opening) and
+/// another one lies higher over both sides of the wall: there the wall stands beside the first and
+/// carries the second.
+fn beside_edges(segs: Vec<(i64, [f64; 4])>, c: &Cand, roofs: &[&Ctx]) -> Vec<(i64, [f64; 4])> {
+    if roofs.len() < 2 || segs.iter().all(|s| s.0 == segs[0].0) {
+        return segs;
+    }
+    let lies = |r: &Ctx| [-TOUCH, TOUCH].map(|side| segments_at(r, c, side, r.t, None).iter().map(|s| (s[0], s[2])).collect::<Vec<_>>());
+    let sides: Vec<(i64, [Vec<(f64, f64)>; 2])> = roofs.iter().map(|r| (r.id, lies(r))).collect();
+    let on = |id: i64, m: f64| {
+        let of = sides.iter().find(|s| s.0 == id);
+        [0, 1].map(|k| of.is_some_and(|s| s.1[k].iter().any(|q| q.0 <= m && m <= q.1)))
+    };
+    let mut out = vec![];
+    for (id, s) in &segs {
+        let mut us = vec![s[0], s[2]];
+        us.extend(sides.iter().flat_map(|q| q.1.iter().flatten()).flat_map(|q| [q.0, q.1]));
+        us.extend(segs.iter().flat_map(|q| [q.1[0], q.1[2]]));
+        us.retain(|u| (s[0]..=s[2]).contains(u));
+        us.sort_by(f64::total_cmp);
+        us.dedup_by(|x, y| (*x - *y).abs() < EPS);
+        // (from, to, the wall stands beside the roof there)
+        let mut parts: Vec<(f64, f64, bool)> = vec![];
+        for w in us.windows(2) {
+            let m = (w[0] + w[1]) / 2.0;
+            let [left, right] = on(*id, m);
+            let higher = |(o, q): &(i64, [f64; 4])| o != id && q[0] <= m && m <= q[2] && z_at(q, m) > z_at(s, m) + EPS && on(*o, m) == [true, true];
+            let off = left != right && segs.iter().any(higher);
+            match parts.last_mut() {
+                Some(p) if p.2 == off => p.1 = w[1],
+                _ => parts.push((w[0], w[1], off)),
+            }
+        }
+        if !parts.iter().any(|p| p.2 && p.1 - p.0 > EDGE) {
+            out.push((*id, *s));
+            continue;
+        }
+        out.extend(parts.iter().filter(|p| !p.2 || p.1 - p.0 <= EDGE).map(|p| (*id, [p.0, z_at(s, p.0), p.1, z_at(s, p.1)])));
+    }
+    out
+}
+
 /// Top profile (u, h above the bottom) by the lowest of the roofs; None means the wall is not under a roof.
 /// `now`: how far a corner joint carries the wall past the start and the end of its axis; None gives the shape of older versions.
 /// `holes`: the openings of the wall, asked for only where a stretch comes down past the roof or in an opening of it.
-/// `across`: the top goes on across the roof's plain openings.
+/// `across`: the top goes on across the roof's plain openings, and at the edge of a roof up to a higher one.
 fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, f64)], now: Option<[f64; 2]>, holes: &dyn Fn() -> &'h [Hole], across: bool) -> Option<(Vec<(f64, f64)>, i64)> {
     let len = c.len();
     if len < EPS {
@@ -727,6 +772,9 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
         .filter(|(_, s)| over(s))
         .flat_map(|(id, s)| s.into_iter().map(move |s| (id, s)))
         .collect();
+    if now.is_some() && across {
+        segs = beside_edges(segs, c, roofs);
+    }
     if segs.is_empty() {
         return None;
     }
@@ -1554,7 +1602,7 @@ fn sync_after(
         let mut got = None;
         // a new wall made a corner with this one
         let mut closed = false;
-        // the tops of versions that left it at full height in every opening
+        // the tops of versions that left it at full height in every opening and under the lower roof at its edge
         let mut unbridged = vec![];
         if !near.is_empty() {
             if !levels.contains_key(&c.level) {
@@ -1593,7 +1641,7 @@ fn sync_after(
                     got = trimmed(&near);
                 }
             }
-            if !touched && near.iter().any(|r| r.closed.is_some()) {
+            if !touched && (near.len() > 1 || near.iter().any(|r| r.closed.is_some())) {
                 let axis = beside(ws, &c, &may, &rl, but);
                 unbridged.extend([trimmed_as(&over, false), trimmed_as(&near, false), axis.and_then(|l| shape_as(&l, &may, now, false))]);
             }
