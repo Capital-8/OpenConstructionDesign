@@ -193,5 +193,6 @@
   "other": "# varningar"
  },
  "hint.section.next": "Sektion: välj linjens slut, vyn tittar åt vänster om den · Mellanslag vänd vy · Esc släpp punkten",
- "palette.did_you_mean": "Menade du…"
+ "palette.did_you_mean": "Menade du…",
+ "warn.roof_later": "Väggar genom ett tak kontrolleras av modellkontrollen"
 }
