@@ -52,8 +52,7 @@ jobs:
         timeout-minutes: 35
         run: |
           mv dist/web-editor/second dist/second
-          echo "BUNDLE 6bc26aff with causes"; python3 -u tools/web/editor_test.py dist/web-editor --only web_9_probe_rest
-          echo "BUNDLE fc9ca2c1"; python3 -u tools/web/editor_test.py dist/second --only web_9_probe_rest
+          python3 -u tools/web/editor_test.py dist/second --only web_8_a_form_opens_at_once_while_its_picture_waits_for_a_font --shots "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

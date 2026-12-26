@@ -406,47 +406,77 @@ class T:
         assert len(asks) == n, "a font that has arrived is not fetched again"
         srv.shutdown()
 
-    def web_9_probe_rest(self):
-        """Prints what asks for frames, per state; never fails."""
+    def web_8_a_form_opens_at_once_while_its_picture_waits_for_a_font(self):
         path, _ = self.sample()
-        site = self.tmp / "site9"
+        site = self.tmp / "site8"
         site.mkdir(exist_ok=True)
         version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
         (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
         srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        wait_line, lost_line = "loading\u2026", "The view could not be captured just now."
 
-        def watch(p, what, secs):
-            t0, first, last, n, why, moved = time.time(), None, -1, 0, {}, 0.0
-            while time.time() - t0 < secs:
-                s = p.screen()
-                first = s["frame"] if first is None else first
-                if s["frame"] != last:
-                    last, moved, n = s["frame"], time.time() - t0, n + 1
-                    for w in s.get("why", []):
-                        why[w] = why.get(w, 0) + 1
-                p.g.wait_for_timeout(60)
-            print(f"  PROBE {what}: {last - first} frames in {secs}s, last at {moved:.1f}s, selected={s['selected']}, "
-                  f"unsaved={any(t['t'] == 'Unsaved changes' for t in s['texts'])}", flush=True)
-            for w, c in sorted(why.items(), key=lambda x: -x[1])[:12]:
-                print(f"    {c} x {w}", flush=True)
+        def page():
+            ctx, held = self.context(), []
+            ctx.route("**/NotoEmoji.ttf*", lambda r: held.append(r))  # neither answered nor refused
+            p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
+            p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+            p.ev("window.ddc.ed.watch_screen(true)")
+            p.settle()
+            p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+            return p, held
 
-        for early in (True, False, True, False, True, True):
-            for held in (True, False):
-                ctx, keep = self.context(), []
-                if held:
-                    ctx.route("**/NotoEmoji.ttf*", lambda r: keep.append(r))
-                p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
-                p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
-                t0 = time.time()
-                p.ev("window.ddc.ed.watch_screen(true)")
-                w = p.settle()["walls"][0]
-                if not early:
-                    p.g.wait_for_timeout(16_000)
-                tag = f"early={early} font_held={held} click {time.time() - t0:.1f}s after the start"
-                p.click_at(w["x"], w["y"])
-                watch(p, tag, 33)
-                print("    last texts: " + " | ".join(t["t"] for t in p.screen()["texts"][-6:]), flush=True)
-                ctx.close()
+        def until(p, what, ok, limit):
+            end = time.time() + limit
+            while not ok({t["t"] for t in p.screen()["texts"]}):
+                assert time.time() < end, f"{what}\n{p.dump(p.screen())}"
+                p.g.wait_for_timeout(100)
+
+        def search(p, name):
+            # a focused field paints its blinking caret twice a second: no rest to wait for
+            p.key("Control+k")
+            p.g.wait_for_timeout(500)
+            p.g.keyboard.type(name)
+            until(p, f"the search does not show {name!r}", lambda t: name in t, 10)
+            p.g.wait_for_timeout(500)
+
+        def emoji(p, held):
+            p.ev("window.ddc.ed.set_project_name('\\u{1F600} Haus')")
+            until(p, "the emoji asked for no font", lambda _: held, 20)
+
+        # the font comes late: the form is there at once, takes text, and gets its picture
+        p, held = page()
+        search(p, "New issue from selection")
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the new issue did not open while its picture waits", lambda t: {"Title", "Create issue", wait_line} <= t, 5)
+        t = p.find(p.screen(), "Title")
+        p.click_at(t["x"] + 60, t["y"] + t["h"] + 16)
+        p.g.keyboard.type("Crack")
+        until(p, "the form takes no text while it waits", lambda t: "Crack" in t, 5)
+        self.shot(p, "issue_picture_waits")
+        held.pop().continue_()
+        until(p, "the font came, the picture did not", lambda t: "Create issue" in t and wait_line not in t, 20)
+        s = p.screen()
+        assert p.find(s, "Crack") and not p.find(s, lost_line), p.dump(s)
+        self.shot(p, "issue_picture_taken")
+        p.act(lambda: p.click_text("Create issue"))
+        search(p, "Issues")
+        p.g.keyboard.press("Enter")
+        until(p, "the issue has no picture", lambda t: any("has a saved view" in x and x.endswith("snapshot") for x in t), 10)
+        self.shot(p, "issue_with_picture")
+        p.g.context.close()
+
+        # the font never comes: the report opens at once and says that it has no picture
+        p, held = page()
+        search(p, "Report a problem")
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the report did not open while its picture waits", lambda t: {"What happened", wait_line} <= t, 5)
+        until(p, "the report does not say that it has no picture", lambda t: lost_line in t and wait_line not in t, 25)
+        s = p.screen()
+        assert p.find(s, "What happened") and not p.find(s, "window.png"), p.dump(s)
+        self.shot(p, "report_without_picture")
+        p.g.context.close()
         srv.shutdown()
 
     def run(self):
@@ -463,7 +493,10 @@ class T:
                 self.fails.append(n)
                 print(f"test {n} ... FAILED  # {time.time() - t0:.0f}s", flush=True)
                 msg = str(e) or traceback.format_exc()
-                print("\n".join("    " + l for l in msg.splitlines()[:140]), flush=True)
+                rows = msg.splitlines()
+                # what was opened last is painted last
+                rows = rows if len(rows) <= 160 else rows[:60] + ["    ..."] + rows[-100:]
+                print("\n".join("    " + l for l in rows), flush=True)
             for c in self.browser.contexts:
                 c.close()
         ran = len([n for n in names if not self.only or n in self.only])
