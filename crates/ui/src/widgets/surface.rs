@@ -441,8 +441,8 @@ mod state_tests {
         for w in [120.0, 180.0, 260.0, 600.0] {
             let out = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    ui.set_max_width(w);
-                    empty_state(ui, &th, None, "Title", "Hint", Some(label));
+                    // the panel has taken the whole window already: a part of it is the narrow place
+                    ui.allocate_ui(Vec2::new(w, 600.0), |ui| empty_state(ui, &th, None, "Title", "Hint", Some(label)));
                 });
             });
             let shown = out.shapes.iter().find_map(|s| match &s.shape {
