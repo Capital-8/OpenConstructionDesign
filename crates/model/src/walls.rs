@@ -1377,6 +1377,14 @@ fn wall_strip(db: &Connection, w: &WallRow, elevation: f64) -> Result<(Strip, Ve
     ))
 }
 
+/// Strip of one wall at its height in the building, and the curvature of its axis.
+pub(crate) fn strip_of(db: &Connection, wall: i64) -> Result<(Strip, f64), Error> {
+    let row = db.query_row(&format!("{WALL_SEL} WHERE id=?1"), [wall], wall_row)?;
+    let sql = "SELECT l.elevation FROM wall w JOIN level l ON l.id=w.level WHERE w.id=?1";
+    let elevation = db.query_row(sql, [wall], |r| r.get(0))?;
+    Ok((wall_strip(db, &row, elevation)?.0, row.4))
+}
+
 /// An element warning: the model is computed, but something is wrong with this element.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ElementWarning {

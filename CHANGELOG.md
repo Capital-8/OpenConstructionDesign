@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.4 (unreleased)
 
 - A wall, slab, column or beam that a void form or a joined element cuts is cut in the IFC file too: the cut is an opening with the exact body, the element itself keeps its parameters, and the net quantities follow. Opening the file here brings the cut back as a cut, not as an opening of its own; a save into the original file adds, changes or removes it. Roofs and curtain walls are still named as whole.
+- OBJ, STL and the other mesh files of the command line carry the leaves, frames and panes of plain doors and windows, as the 3D view draws them. Before, only the holes were cut and a warning named them.
 
 ## 2.1.3 (unreleased)
 
