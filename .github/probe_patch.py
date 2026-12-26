@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # probe, never merged: names and times each phase of a save inside ddc-model
 def timed(path, name, before, expr, after):
     s = open(path, encoding='utf-8').read()
