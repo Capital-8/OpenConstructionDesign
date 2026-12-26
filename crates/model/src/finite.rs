@@ -75,9 +75,10 @@ pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>,
 /// (the database keeps such text in a number column as it is).
 pub(crate) fn bad_number(column: &str) -> String {
     let c = column.replace('"', "\"\"");
+    // the range first: every save scans all numbers, and the word list alone costs more than the scan
     format!(
-        "\"{c}\" = 9e999 OR \"{c}\" = -9e999 OR \"{c}\" COLLATE NOCASE IN \
-         ('nan','-nan','inf','+inf','-inf','infinity','-infinity')"
+        "(\"{c}\" NOT BETWEEN -1e308 AND 1e308 AND (\"{c}\" = 9e999 OR \"{c}\" = -9e999 OR \
+         \"{c}\" COLLATE NOCASE IN ('nan','-nan','inf','+inf','-inf','infinity','-infinity')))"
     )
 }
 
@@ -825,5 +826,22 @@ mod tests {
         assert!(fast < slow * 0.9, "sealed {fast:.3} s is not faster than both scans {slow:.3} s");
         rm(&sealed);
         rm(&foreign);
+    }
+
+    #[test]
+    fn a_bad_number_is_an_infinity_or_its_word_and_nothing_else() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE t(a REAL)").unwrap();
+        let sql = format!("SELECT coalesce(({}), 0) FROM t", super::bad_number("a"));
+        let holds = |v: &str| {
+            db.execute_batch(&format!("DELETE FROM t; INSERT INTO t VALUES({v})")).unwrap();
+            db.query_row(&sql, [], |r| r.get::<_, bool>(0)).unwrap()
+        };
+        for v in ["9e999", "-9e999", "'NaN'", "'-nan'", "'inf'", "'+Inf'", "'-INF'", "'Infinity'", "'-infinity'"] {
+            assert!(holds(v), "{v} passes as a number");
+        }
+        for v in ["0.0", "-1.5", "1.5e308", "-1.5e308", "NULL", "''", "'abc'", "x'6e616e'"] {
+            assert!(!holds(v), "{v} is taken for a bad number");
+        }
     }
 }
