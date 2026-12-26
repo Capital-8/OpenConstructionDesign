@@ -153,6 +153,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// Code and data (commands, families, plugins, web) must not ask for a removed glyph.
+/// Limit: a `GONE_WORDS` name built from parts, or on a line that names no drawing, is not seen.
 #[test]
 fn no_removed_pack_glyph_is_asked_for() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
