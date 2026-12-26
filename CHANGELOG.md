@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
-- The check of the model names bolts and anchors that run into a wall without a hole, one finding for each wall.
+- The check of the model names bolts and anchors that run into a wall without a hole, one finding for each wall. An anchor that ends inside a concrete layer is not named, it can be cast in.
 
 ## 2.1.3 (unreleased)
 
