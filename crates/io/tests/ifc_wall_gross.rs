@@ -67,8 +67,19 @@ fn a_raised_bottom_is_not_in_the_gross_volume() {
 fn a_column_stays_in_the_gross_volume_of_a_trimmed_wall() {
     let (mut m, w) = wall();
     m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (3.0, 5.0), (6.0, 3.0)])).unwrap();
+    column_stays(m, w, 24.0);
+}
+
+#[test]
+fn a_column_stays_in_the_gross_volume_of_a_plain_wall() {
+    let (m, w) = wall();
+    column_stays(m, w, 18.0);
+}
+
+/// A column in the wall, joined to it or not, lowers its net volume and never the gross one.
+fn column_stays(mut m: Model, w: i64, face: f64) {
     let (net, gross) = volumes(&m);
-    assert!((gross - 24.0 * 0.3).abs() < 1e-6, "{gross}");
+    assert!((gross - face * 0.3).abs() < 1e-6, "{gross}");
     let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
     let top = m.add_level("L2", 3.0).unwrap();
     let member_type = m.add_member_type("C", &MemberShape::Rect { b: 0.2, h: 0.2 }, "concrete").unwrap();
