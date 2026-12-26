@@ -762,6 +762,7 @@ impl Run<'_, '_, '_> {
             }
         }
         let mut cold_rooms: Vec<String> = vec![];
+        let mut moved: Vec<String> = vec![];
         // terminals, the wide ceiling ones first
         for (i, n) in needs.iter().enumerate() {
             stopped()?;
@@ -793,6 +794,10 @@ impl Run<'_, '_, '_> {
                 if spots.len() < n.radiators {
                     cold_rooms.push(format!("{} ({} of {})", self.b.rooms[i].area.label, spots.len(), n.radiators));
                 }
+                let off: Vec<String> = spots.iter().zip(&under).filter_map(|(s, w)| off_window(s, *w)).collect();
+                if !off.is_empty() {
+                    moved.push(format!("{} ({})", self.b.rooms[i].area.label, off.join(", ")));
+                }
                 let q = heat / (4186.0 * assume::HEAT_DT) / spots.len().max(1) as f64;
                 for s in &spots {
                     if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
@@ -807,6 +812,15 @@ impl Run<'_, '_, '_> {
                     puts.extend(spec.map(|spec| Put { spec, room: Some(i), role: "socket" }));
                 }
             }
+        }
+        if !moved.is_empty() {
+            let more = moved.len().saturating_sub(LOW_NAMED);
+            moved.truncate(LOW_NAMED);
+            let more = if more > 0 { format!(" and {more} more rooms") } else { String::new() };
+            self.rep.assumed.push(format!(
+                "radiators that stand away from their window, as the place under it does not suit: {}{more}",
+                moved.join("; ")
+            ));
         }
         if !cold_rooms.is_empty() {
             let more = cold_rooms.len().saturating_sub(LOW_NAMED);
@@ -1609,9 +1623,32 @@ fn answer(rep: &Report, item: J, changes: J, max: usize) -> fmt::Reply {
     out.finish()
 }
 
+/// Where a radiator meant for the window at `w` stands instead, when it is not under it.
+fn off_window(s: &Spot, w: P) -> Option<String> {
+    let v = (w.0 - s.p.0, w.1 - s.p.1);
+    let along = (v.0 * s.u.0 + v.1 * s.u.1).abs();
+    if (v.0 * s.n.0 + v.1 * s.n.1).abs() > 0.5 {
+        return Some("on another wall".into());
+    }
+    // half its own length: up to there it still stands partly under the middle of the window
+    (along > 0.5 + 1e-6).then(|| format!("{along:.1} m along the wall"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_radiator_away_from_its_window_is_named() {
+        let w = (4.0, 0.0);
+        let on = |p: P, u: P, n: P| off_window(&Spot { p, u, n, wall: None }, w);
+        let same = |x: f64| on((x, 0.15), (1.0, 0.0), (0.0, 1.0));
+        assert_eq!(same(4.4), None, "still under the window");
+        assert_eq!(same(6.4).as_deref(), Some("2.4 m along the wall"));
+        assert_eq!(same(1.6).as_deref(), Some("2.4 m along the wall"));
+        assert_eq!(on((0.15, 0.6), (0.0, -1.0), (1.0, 0.0)).as_deref(), Some("on another wall"));
+        assert_eq!(on((4.0, 5.0), (-1.0, 0.0), (0.0, -1.0)).as_deref(), Some("on another wall"));
+    }
 
     #[test]
     fn air_that_does_not_arrive_is_told_by_room_with_its_volume() {
