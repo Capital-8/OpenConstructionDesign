@@ -39,7 +39,7 @@ import known_tests
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # measured test minutes of a whole crate on windows-latest (gate run 47305044370); unlisted: 1
 CRATE_MIN = {
-    "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 32.0,
+    "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 117.0,
     "ddc-cli": 2.4, "ddc-ai": 1.4, "ddc-fem": 1.3, "ddc-ui": 1.2, "ddc-bridge-proto": 1.1,
 }
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
@@ -48,7 +48,7 @@ GROUPS = {
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
     "cli": ("test ddc-cli", "ddc-cli+link!", 0),
     # a test file behind a feature compiles empty without it: link and test-hooks name those features
-    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 4),
+    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 7),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
     "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
