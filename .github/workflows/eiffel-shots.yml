@@ -1,0 +1,60 @@
+# Side branch only: pictures of the lattice tower with the published 2.1.2.
+name: eiffel-shots
+on:
+  push:
+    branches: [fix/readme-eiffel-shots-213]
+permissions:
+  contents: read
+jobs:
+  job:
+    name: ${{ matrix.do }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        do: [tower, joint]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: "1"
+      DO: ${{ matrix.do }}
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          sparse-checkout: |
+            probe
+      - name: released application
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip=OpenConstructionDesign-v2.1.2-windows-x64.zip
+          gh release download v2.1.2 -R "$GITHUB_REPOSITORY" -p "$zip"
+          echo "7f79cbcb3ded4a9f0dfe3d5d3e4ba8162a32fe1ec92b00f6c03d02ddc974af63 *$zip" | sha256sum -c
+          7z x -oapp "$zip" > /dev/null; rm "$zip"
+          echo "DDC=$(cygpath -m "$PWD/$(find app -name ddc.exe | head -1)")" >> "$GITHUB_ENV"
+          echo "APP=$(cygpath -m "$PWD/$(find app -name ddc-app.exe | head -1)")" >> "$GITHUB_ENV"
+          echo "NAME=$(echo "$DO" | tr ' ' '_')" >> "$GITHUB_ENV"
+          mkdir out
+      - name: work
+        timeout-minutes: 20
+        run: |
+          n=0; m=full; if [ "$DO" = joint ]; then n=3; m=joint; fi
+          mkdir r; "$DDC" run --new probe/tower.lua --param pass=$n --out r/$m.ddc 2>&1 | grep -v applying | tee out/model.log
+          python probe/pairs.py "$DDC" r/$m.ddc | tee out/check.log || true
+          cp probe/$DO.txt r/s.txt; cd r; : > run.log
+          ( while sleep 30; do echo "$(date +%T) pictures: $(ls | grep -c png)"; done ) & beat=$!
+          rc=0; timeout 1020 "$APP" --ui-shot s.txt --no-recovery > run.log 2>&1 || rc=$?
+          kill $beat; tail -n 30 run.log; cp run.log *.png ../out/; [ $rc = 0 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: ${{ env.NAME }}
+          path: out/
+          retention-days: 14

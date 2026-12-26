@@ -1,0 +1,24 @@
+size 2100x1500
+open joint.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky off
+cam -9.9,-20.2,131.6 -8.05,-17,130.75
+render reset preset=final focal=42 vertical=off sun=225/40 ev=0.6 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+frames 60
+shot left.png
+sky off
+cam -8.6,-20.8,131.2 -8.0,-17,130.75
+render reset preset=final focal=42 vertical=off sun=235/45 ev=0.6 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+frames 60
+shot front.png
+sky off
+cam -10.0,-20,129.6 -8.05,-17,130.75
+render reset preset=final focal=42 vertical=off sun=215/35 ev=0.6 softness=2 ao_radius=0.35 ao_strength=0.7 ssr=on
+frames 60
+shot below.png
