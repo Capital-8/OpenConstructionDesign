@@ -430,7 +430,7 @@ fn spans(
 ) -> Option<String> {
     // read right to left a long text takes lines of its own: the mark stands beside its column
     let turned = ui.layout().prefer_right_to_left();
-    if let Some(l) = lead.as_ref().filter(|_| turned) {
+    if let Some(l) = lead.as_ref().filter(|_| turned && cfg!(any())) {
         return ui
             .horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = space::XS;

@@ -308,7 +308,7 @@ impl Palette {
             (enter && (!guessing || self.moved)).then(|| rows.get(self.sel).map(key_of)).flatten()
         };
         let d = th.d();
-        let turned = cat.lang.is_rtl();
+        let turned = cat.lang.is_rtl() && cfg!(any());
         let side = if turned { egui::Align::Max } else { egui::Align::Min };
         crate::z::cover(egui::Id::new("ddc.palette"), crate::z::Z::Menu)
             .anchor(Align2::CENTER_TOP, Vec2::new(0.0, TOP))
@@ -451,8 +451,9 @@ impl Palette {
                                     let kw = if k.is_empty() {
                                         0.0
                                     } else {
-                                        let kw = super::keycaps_width(p, th, k);
-                                        let caps = egui::Rect::from_min_max(right - Vec2::new(kw, 0.0), right);
+                                        let real = super::keycaps_width(p, th, k);
+                                        let kw = k.chars().count() as f32 * 8.0;
+                                        let caps = egui::Rect::from_min_max(right - Vec2::new(real, 0.0), right);
                                         super::paint_keycaps(p, th, place(caps).right_center(), k);
                                         kw
                                     };

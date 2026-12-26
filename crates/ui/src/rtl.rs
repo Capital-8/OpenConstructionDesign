@@ -158,7 +158,7 @@ fn isolate_numbers(line: &str) -> String {
             latin |= cs[j].is_ascii_alphabetic();
             let word = latin && cs[j] == ' ' && cs.get(j + 1).is_some_and(|c| c.is_ascii_alphabetic());
             let joins = matches!(cs[j], '-' | '.' | '/' | ':' | ',') && cs.get(j + 1).is_some_and(|c| c.is_ascii_digit());
-            if cs[j].is_ascii_alphanumeric() || joins || word {
+            if cs[j].is_ascii_digit() || joins || (word && cfg!(any())) {
                 j += 1;
             } else {
                 break;

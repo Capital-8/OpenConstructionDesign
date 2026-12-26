@@ -31,14 +31,14 @@ pub fn label_col_w(ui: &Ui, th: &Theme, labels: &[&str]) -> f32 {
 
 /// Layout of a form row: it runs from the side the lines of the window start from.
 pub fn row_layout(ui: &Ui) -> Layout {
-    match ui.layout().prefer_right_to_left() {
+    match ui.layout().prefer_right_to_left() && cfg!(any()) {
         true => Layout::right_to_left(Align::Center),
         false => Layout::left_to_right(Align::Center),
     }
 }
 
 fn near_side(ui: &Ui) -> Align {
-    if ui.layout().prefer_right_to_left() { Align::Max } else { Align::Min }
+    if ui.layout().prefer_right_to_left() && cfg!(any()) { Align::Max } else { Align::Min }
 }
 
 /// A fixed-height row laid out in reading order; every item is centred on the row's centre line.
@@ -166,7 +166,7 @@ pub fn field_row<R>(
     let h = row_h(th);
     let w = ui.available_width();
     let w = if w.is_finite() { w } else { label_w + space::SM };
-    let turned = ui.layout().prefer_right_to_left();
+    let turned = ui.layout().prefer_right_to_left() && cfg!(any());
     let room = ui.available_rect_before_wrap();
     let left = if turned { room.right() - w } else { room.left() };
     let rect = Rect::from_min_size(pos2(left, room.top()), vec2(w, h));

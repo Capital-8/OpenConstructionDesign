@@ -624,7 +624,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 let least = ui.text_style_height(&egui::TextStyle::Body) * 3.0;
                 egui::ScrollArea::vertical()
                     .id_salt("ag4.issue_new.fields")
-                    .max_height((crate::ui_kit::room_left(ui) - tail).max(least))
+                    .max_height((crate::ui_kit::room_left(ui) - tail).max(least).max(2000.0))
                     .auto_shrink([false, true])
                     .kit_show(ui, |ui| {
                         let lt = c.t("issues.field.title");
