@@ -728,4 +728,110 @@ mod tests {
         q.plan(&view(20.0), &[]);
         assert_eq!(drawn(&q), [0]);
     }
+
+    /// From `eye` towards `at`, screen and tolerance as in [`view`].
+    fn looking(eye: Vec3, at: Vec3, up: Vec3) -> PagingView<'static> {
+        let view_proj =
+            Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, at, up);
+        PagingView {
+            view_proj,
+            eye,
+            ..view(1.0)
+        }
+    }
+
+    #[test]
+    fn what_is_out_of_view_is_not_refined() {
+        let mut p = Pager::new(tree(), 1 << 20);
+        let eye = Vec3::new(-20.0, 0.0, 0.0);
+        let away = looking(eye, eye - Vec3::X, Vec3::Z);
+        let a = p.plan(&away, &[]);
+        assert_eq!(a.wants.iter().map(|w| w.part.0).collect::<Vec<_>>(), [0]);
+        p.loaded(PartId(0), part(0));
+        assert!(p.plan(&away, &[]).wants.is_empty(), "near, but behind");
+        let towards = looking(eye, Vec3::ZERO, Vec3::Z);
+        assert_eq!(p.plan(&towards, &[]).wants.len(), 2);
+        assert!(p.busy());
+        p.plan(&away, &[]);
+        assert!(!p.busy(), "loads for what left the view are stopped");
+        assert_eq!(drawn(&p), [0]);
+    }
+
+    #[test]
+    fn a_coarse_part_is_drawn_only_while_its_error_is_within_the_tolerance() {
+        let mut p = Pager::new(tree(), 1 << 20);
+        (0..3).for_each(|i| p.loaded(PartId(i), part(i)));
+        // the overview is 1 m off: how long 1 m on its near face is on the screen
+        let error_px = |v: &PagingView<'_>| {
+            let y = |m: f32| v.view_proj.project_point3(Vec3::new(0.0, m, 0.0)).x;
+            (y(1.0) - y(0.0)).abs() * 0.5 * v.size_px.0 as f32
+        };
+        let away: Vec<f32> = (0..60).map(|i| 20.0 * 1.1f32.powi(i)).collect();
+        let (mut last, mut switches, mut kept) = (vec![1, 2], 0, vec![]);
+        for d in away.iter().chain(away.iter().rev()) {
+            let v = view(*d);
+            p.plan(&v, &[]);
+            let (now, px) = (drawn(&p), error_px(&v));
+            if now == [0] {
+                assert!(px <= v.tolerance_px * 1.001, "{px} px off at {d} m");
+            } else {
+                assert_eq!(now, [1, 2]);
+                assert!(
+                    px >= v.tolerance_px * HYSTERESIS * 0.999,
+                    "exact for {px} px"
+                );
+            }
+            if px < v.tolerance_px && px > v.tolerance_px * HYSTERESIS {
+                kept.push(now.len());
+            }
+            switches += usize::from(now != last);
+            last = now;
+        }
+        assert_eq!(switches, 2, "once on the way out, once on the way back");
+        let half = kept.len() / 2;
+        assert!(half > 0, "no camera between the two limits");
+        assert!(kept[..half].iter().all(|&n| n == 2), "{kept:?}");
+        assert!(kept[half..].iter().all(|&n| n == 1), "{kept:?}");
+    }
+
+    #[test]
+    fn memory_stays_within_the_limit_along_a_camera_path() {
+        const ROOTS: u32 = 10;
+        const LIMIT: u64 = 1500;
+        let infos: Vec<PartInfo> = (0..ROOTS)
+            .flat_map(|r| {
+                let (id, x) = (r * 3, r as f32 * 100.0);
+                [
+                    info(id, x, 1.0, None),
+                    info(id + 1, x, 0.0, Some(id)),
+                    info(id + 2, x, 0.0, Some(id)),
+                ]
+            })
+            .collect();
+        assert!(infos.iter().map(cost).sum::<u64>() > LIMIT);
+        let mut p = Pager::new(infos, LIMIT);
+        let mut dropped = 0;
+        for r in (0..ROOTS).chain((0..ROOTS).rev()) {
+            // above one overview at a time, the next is out of the picture
+            let eye = Vec3::new(r as f32 * 100.0 + 5.0, 0.0, 60.0);
+            let v = looking(eye, eye - Vec3::Z, Vec3::Y);
+            for _ in 0..2 {
+                let plan = p.plan(&v, &[]);
+                dropped += plan.dropped.len();
+                for w in plan.wants {
+                    p.loaded(w.part, part(w.part.0));
+                }
+                let held: u64 = p.resident.keys().map(|id| cost(&p.infos[id])).sum();
+                assert!(held <= LIMIT, "{held} over {LIMIT} at {r}");
+            }
+            p.plan(&v, &[]);
+            let now = drawn(&p);
+            assert!(
+                now.contains(&(r * 3 + 1)) && now.contains(&(r * 3 + 2)),
+                "{r}: {now:?}"
+            );
+            assert_eq!(now.len() as u32, ROOTS + 1, "the others stay as overviews");
+        }
+        assert!(dropped > 0, "the path never filled the limit");
+    }
 }
