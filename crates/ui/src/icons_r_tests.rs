@@ -368,7 +368,10 @@ fn an_icon_on_a_filled_button_has_the_ink_of_its_text() {
                 }
             }
             assert!(!inks.is_empty() && inks.iter().all(|c| *c == ink), "{name}: {inks:?}");
-            let img = rasterize_as(Direction::Lines, resolve_with(st.style(), name, 20).1, 20, Layer::All).unwrap();
+            // the drawing paint_ink takes: a name can have another file in the set of lines
+            let lines = Style { base: Direction::Lines, active: Direction::Lines, large: Direction::Lines };
+            let (dir, file) = resolve_with(lines, name, 20);
+            let img = rasterize_as(dir, file, 20, Layer::All).unwrap();
             assert!(img.pixels.iter().filter(|p| p.a() > 128).count() > 20, "{name} is hardly there");
         }
     }
