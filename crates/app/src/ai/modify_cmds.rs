@@ -1508,6 +1508,7 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     let act = match a["action"].as_str().unwrap_or_default() {
         "unlink" => LinkAct::Unlink(edges),
         "accept_lost" => LinkAct::AcceptLost,
+        "link_walls" => LinkAct::OnWalls,
         "link" => {
             let sk = c
                 .ed
@@ -1543,7 +1544,7 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
             }
             LinkAct::Link(links)
         }
-        _ => return Err(bad("action", "one of link, unlink, accept_lost")),
+        _ => return Err(bad("action", "one of link, unlink, accept_lost, link_walls")),
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::BoundaryLinks { host, act }))
 }
