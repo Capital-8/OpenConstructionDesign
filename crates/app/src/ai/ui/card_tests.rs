@@ -868,6 +868,7 @@ fn the_card_keeps_the_ask_level_beside_the_composer() {
         st.open = true;
         st.card.prefs = CardPrefs::fresh();
     });
+    crate::ai::picture_consent::skipped(crate::ai::picture_consent::Skip::Blind);
     for _ in 0..12 {
         window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
     }
