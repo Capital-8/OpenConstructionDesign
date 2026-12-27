@@ -1116,7 +1116,7 @@ pub fn window(
     }
     if dup {
         // made in `leave`: unsaved edits are settled before the model gets the copy
-        switch = Some(Target::Copy);
+        if let Some(id) = duplicate(ed, d, ru) { switch = Some(Target::Type(d.fam, id)); }
     }
     if switch.is_none() {
         if let Some((f, id)) = d.want.take() {
