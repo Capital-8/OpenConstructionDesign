@@ -435,13 +435,15 @@ impl Inv {
         self.0.iter().filter_map(row).collect()
     }
 
-    /// Drops the restores that would write a row back exactly as it stands. Call it with the note
-    /// complete and the rows final. Tables that any other statement edits keep all of theirs.
+    /// Drops the restores that would write a property back exactly as it stands. Call it with the
+    /// note complete and the rows final; a `prop` edited by any other statement keeps all of them.
+    /// Elements keep theirs: a selective revert finds by them what a re-read may have hung on.
     pub(crate) fn drop_unchanged(&mut self, db: &Connection) -> Result<(), Error> {
         use std::collections::{HashMap, HashSet};
         fn name(rest: &str) -> Option<&str> {
             let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))?;
-            (end > 0 && !rest[end..].starts_with('.')).then(|| &rest[..end])
+            // "OR": the head of a form not listed below, whose table is further on
+            (end > 0 && &rest[..end] != "OR" && !rest[end..].starts_with('.')).then(|| &rest[..end])
         }
         // (table, columns) of a restore taken by `restore_where`
         fn image(sql: &str) -> Option<(&str, &str)> {
@@ -485,7 +487,8 @@ impl Inv {
             let (Some((table, cols)), Some(Value::Integer(r))) = (image(sql), args.first()) else {
                 continue;
             };
-            if edited.contains(table)
+            if table != "prop"
+                || edited.contains(table)
                 || marks.get(table).is_some_and(|m| r > m)
                 || deleted.contains(&(table, *r))
                 || images[&(table, *r)] > 1
@@ -1463,6 +1466,29 @@ mod unchanged_note_tests {
         m.undo().unwrap();
         let value = |r: i64| -> String { m.db.query_row("SELECT value FROM prop WHERE ref=?1", [r], |x| x.get(0)).unwrap() };
         assert_eq!((value(7), value(8)), ("stays as it was".into(), "before the file".into()));
+    }
+
+    /// The re-read hangs a door on a wall an agent's step made and leaves the wall itself as it
+    /// was: taking that step back alone must still refuse, and the door keeps its wall.
+    #[test]
+    fn a_wall_a_reread_hung_a_door_on_is_not_reverted_from_under_it() {
+        use crate::{LayerSpec, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let agent = crate::Provenance::by(ddc_ops::Actor::Agent { name: "agent".into() }, "A wall");
+        let spec = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let (wall, seq) = m.atomic_with("wall_ai_plan", &agent, |m| m.add_wall(&spec)).unwrap();
+        m.batch_walls_edit("wall_import_ifc", |db, s| {
+            s.save(db, "wall", "id", wall)?;
+            db.execute("INSERT INTO opening(wall,along,width,sill,height,kind) VALUES (?1,2.0,0.9,0.0,2.1,'door')", [wall])?;
+            Ok(())
+        })
+        .unwrap();
+        assert_ne!(m.revert_check(seq).unwrap(), crate::RevertCheck::Ready);
+        assert!(m.revert_ai(&[seq]).is_err());
+        let n: i64 = m.db.query_row("SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1, "the door and its wall stay");
     }
 
     /// An unchanged row that another command of the note deletes first still needs its restore.
