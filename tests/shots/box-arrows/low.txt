@@ -1,0 +1,17 @@
+# A low window: the mouse hint at the bottom of 3D and the six arrows of the section box.
+size 1024x640
+mode rect
+at 0,0
+at 8,5
+key escape
+mode select
+run view.3d
+wait 3
+run view.section_box
+wait 6
+assert-grips
+shot 1_arrows_and_hint.png
+tap 700,560
+wait 4
+assert-grips
+shot 2_hint_gone.png

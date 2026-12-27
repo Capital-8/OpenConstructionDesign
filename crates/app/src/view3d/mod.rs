@@ -357,6 +357,8 @@ pub struct Nav {
     pub hint_used: bool,
     /// The hint has no spot clear of the selection: the status line says it.
     pub hint_waits: bool,
+    /// The strip with a hint at the bottom of the view, as drawn last: the box arrows keep off it.
+    pub strip: Option<egui::Rect>,
     /// A sticky navigation button: the left drag orbits or pans (touchpads, mice without a middle button).
     pub hand: Option<crate::nav_scheme::Hand>,
     /// Zoom keys and buttons of the window.
@@ -381,6 +383,7 @@ impl Default for Nav {
         Self {
             hint_used: false,
             hint_waits: false,
+            strip: None,
             hand: None,
             zoom: Default::default(),
             zoom_btn: 0.0,

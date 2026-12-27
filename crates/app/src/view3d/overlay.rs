@@ -203,6 +203,8 @@ pub fn show(
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box"), box_rect));
 
+    // a press ends the hint; an arrow under that press must not slide away from it
+    let mut strip = v.nav.strip.filter(|_| ui.input(|i| i.pointer.any_down()));
     if v.face_pick {
         let text = v.nav.t("v3d.cut.pick_hint").to_owned();
         let at = rect.center_bottom() + egui::vec2(0.0, -space::MD);
@@ -211,6 +213,7 @@ pub fn show(
         });
         // the strip of recent commands stands above the hint, not on it
         crate::foot::note_rect(&ctx, r);
+        strip = Some(r);
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_face_pick"), r));
     }
 
@@ -334,6 +337,7 @@ pub fn show(
                 // the cards of the bottom corners (recent commands, messages) stand above the strip
                 crate::foot::note_rect(&ctx, r);
                 hint_drawn(&ctx, seen);
+                strip = Some(r);
                 ctx.data_mut(|d| {
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
@@ -353,6 +357,7 @@ pub fn show(
                 });
                 crate::foot::note_rect(&ctx, r);
                 hint_drawn(&ctx, seen);
+                strip = Some(r);
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
@@ -362,6 +367,8 @@ pub fn show(
             }
         }
     }
+
+    v.nav.strip = strip;
 
     // orbit pivot
     if let Some(pv) = v.nav.pivot {
