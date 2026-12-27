@@ -48,6 +48,7 @@ pub mod table_csv;
 pub mod threemf;
 pub mod topo;
 pub mod xlsx;
+mod xml_depth;
 
 use std::path::Path;
 
