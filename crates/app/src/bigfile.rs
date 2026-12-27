@@ -392,6 +392,17 @@ impl BigFile {
     }
 
     /// The job stops at its next check; the model stays as it was.
+    /// A job that runs until it is cancelled.
+    #[cfg(test)]
+    pub(crate) fn stub_job(&mut self) {
+        self.job = Some(Running::Meshes(Job::spawn("job.title.meshes", |c: &Arc<Progress>| {
+            while !c.is_cancelled() {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            Err("stopped".to_string())
+        })));
+    }
+
     pub fn cancel_job(&self) {
         if let Some(j) = &self.job {
             j.cancel();
