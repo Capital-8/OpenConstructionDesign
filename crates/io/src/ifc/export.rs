@@ -1482,7 +1482,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 }
                 if let Some(m) = lean_measure.filter(|_| leans_to_roof) {
                     let row = |v: &[f64]| v.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(" ");
-                    fields.push(("Lean", label(&row(&[w.lean.angle, w.lean.top_scale, w.height]))));
+                    fields.push(("Lean", label(&row(&[w.lean.angle, w.lean.top_scale, w.height, tall[i].height]))));
                     fields.push(("Body", label(&row(&m))));
                 }
                 mep::pset(&mut c, "wall-top-pset", w.id, "DDC_WallTop", wall, fields);
