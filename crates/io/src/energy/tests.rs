@@ -503,6 +503,36 @@ fn a_gable_wall_is_written_up_to_the_ridge() {
     both_formats_pass(&e);
 }
 
+#[test]
+fn a_wall_shared_with_a_flat_room_keeps_the_room_height_in_either_order() {
+    for seeds in [[(2.0, 3.0), (6.0, 3.0)], [(6.0, 3.0), (2.0, 3.0)]] {
+        let mut m = base("Half attic");
+        let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+        let tile = m.add_slab_type("tiles", &[layer("Concrete", 0.2)]).unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let dach = m.add_level("Dach", 3.0).unwrap();
+        let p = [(0.0, 0.0), (4.0, 0.0), (8.0, 0.0), (8.0, 6.0), (4.0, 6.0), (0.0, 6.0)];
+        let mut ws: Vec<WallSpec> = (0..6).map(|i| wall(lv, ext, p[i], p[(i + 1) % 6])).collect();
+        ws.push(wall(lv, ext, p[1], p[4]));
+        m.add_walls(&ws).unwrap();
+        for s in seeds {
+            room_at(&mut m, lv, s);
+        }
+        // a gable over the left room only, its end on the shared wall
+        let ring = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 6.0), (0.0, 6.0)];
+        let slopes = vec![Some(30.0), None, Some(30.0), None];
+        let kind = ddc_model::RoofKind::Footprint { ring, slopes, mansard: None };
+        let spec = ddc_model::RoofSpec { level: dach, slab_type: tile, offset: 0.0, overhang: 0.0, fascia: 0.0, kind };
+        m.add_roof(&spec).unwrap();
+        let e = build(&m).unwrap();
+        let shared: Vec<_> = e.surfaces.iter().filter(|s| s.tilt == 90.0 && matches!(s.boundary, Boundary::Space(_))).collect();
+        assert!(!shared.is_empty());
+        for s in shared {
+            assert_eq!(s.poly.len(), 4, "{seeds:?}: {:?}", s.poly);
+        }
+    }
+}
+
 /// Nothing is made up: without numbers the file says what is missing, element by element.
 #[test]
 fn a_project_without_numbers_says_what_is_missing_and_invents_none() {
