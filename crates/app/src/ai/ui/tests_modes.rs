@@ -1475,6 +1475,8 @@ fn snap_consent_question_and_the_update_popup_keep_apart() {
     let (said, err) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     println!("{said}");
     assert!(out.status.success() && said.contains("1 passed"), "{said}\n{err}");
+    let counts: Vec<_> = said.lines().filter(|l| l.contains("beside the question in") || l.contains("popup None")).collect();
+    panic!("probe, the test itself is green:\n{}", counts.join("\n"));
 }
 
 /// The popup as the last frame drew it.
