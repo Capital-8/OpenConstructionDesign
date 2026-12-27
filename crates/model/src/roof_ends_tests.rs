@@ -1934,8 +1934,8 @@ fn a_leaning_wall_ends_where_it_meets_the_roof() {
                 if order == 2 {
                     let upright = h.rows();
                     h.m.set_wall_lean(w, lean).unwrap();
-                    // along the ridge and the eave the roof is as high where the wall leans to
-                    assert!(a.0 == b.0 || h.rows() != upright, "{case}: the lean moves the top line");
+                    // under a gable or a shed roof the height is the same where a wall across the ridge leans to
+                    assert!((a.0 == b.0 && form != "hip") || h.rows() != upright, "{case}: the lean moves the top line");
                     h.m.undo().unwrap();
                     assert_eq!(h.rows(), upright, "{case}: undone");
                     h.m.set_wall_lean(w, lean).unwrap();
@@ -1998,4 +1998,138 @@ fn a_wall_with_a_hand_made_top_does_not_lean() {
     let w = h.wall((0.0, 0.0), (6.0, 0.0), 4.0);
     h.m.set_wall_top_profile(w, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
     assert!(h.m.set_wall_lean(w, crate::Lean::new(0.1, 1.0)).is_err());
+}
+
+/// In an older file a leaning wall stands through its roof: it is cut with its own edit or the roof's, not
+/// when a slab, a level or another wall changes.
+#[test]
+fn an_older_leaning_wall_changes_only_with_its_own_edit() {
+    let mut h = house(0.3, 0.2);
+    let (w, other) = (h.wall((2.0, 2.0), (8.0, 2.0), 9.0), h.wall((2.0, 6.0), (8.0, 6.0), 2.0));
+    h.m.set_wall_lean(w, crate::Lean::new(0.2, 1.0)).unwrap();
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    assert!(h.top(w).is_some());
+    h.m.sql().execute("UPDATE wall SET top_profile=NULL, top_core=NULL, top_roof=NULL, top_auto=0 WHERE id=?1", [w]).unwrap();
+    let old = h.rows();
+    let far = [(30.0, 0.0), (36.0, 0.0), (36.0, 5.0), (30.0, 5.0)];
+    sloped_slab(&mut h, &far, 3.0, 0.0);
+    h.roof(&far, &[1, 3], 35.0, 0.3);
+    h.wall((8.0, 2.0), (8.0, 6.0), 2.0);
+    h.m.move_elements(&[crate::modify::Target::Wall(other)], (0.0, 0.1)).unwrap();
+    assert_eq!(h.rows()[0], old[0]);
+    let spec = h.spec(&SQUARE, &[1, 3], 36.0, 0.3);
+    h.m.update_roof(roof, &spec).unwrap();
+    assert!(h.top(w).is_some(), "its roof is edited");
+    h.m.undo().unwrap();
+    assert_eq!(h.rows()[0], old[0]);
+    h.m.set_wall_axis(w, (2.0, 2.1), (8.0, 2.1)).unwrap();
+    assert!(h.top(w).is_some(), "the wall is edited");
+}
+
+/// Walls drawn far above the roof and leaning in: at the drawn height the ring would turn inside out, under
+/// the roof its bodies are what the areas under their top lines say.
+#[test]
+fn a_leaning_ring_drawn_far_above_its_roof_is_joined_below_it() {
+    let ring = [(0.0, 0.0), (6.0, 0.0), (6.0, 14.0), (0.0, 14.0)];
+    let build = |height: f64| {
+        let mut h = house(0.3, 0.2);
+        let walls = h.ring(&ring, height);
+        for &w in &walls {
+            h.m.set_wall_lean(w, crate::Lean::new(20f64.to_radians(), 1.0)).unwrap();
+        }
+        let roof = h.roof(&ring, &[0, 2], 15.0, 0.3);
+        (h, walls, roof)
+    };
+    let (low, high) = (build(4.5), build(9.0));
+    let g = high.0.m.roof_geometry(high.2).unwrap();
+    for (&a, &b) in low.1.iter().zip(&high.1) {
+        let (v, u) = (volume(&low.0, a), volume(&high.0, b));
+        assert!(v > 1.0 && (v - u).abs() < 1e-6 * v, "wall {b}: {u} m3 drawn 9 m high, {v} m3 drawn 4.5 m high");
+        for x in body(&high.0, b) {
+            let skin = g.underside_at(v2(x.x, x.y), 0.0).unwrap();
+            assert!(x.z <= skin + 1e-3, "wall {b}: {x:?} comes out of the roof at {skin}");
+        }
+    }
+}
+
+/// A roof moved over the top of a leaning wall whose foot stands beside it ends the wall, as one drawn there.
+#[test]
+fn a_roof_moved_over_the_top_of_a_leaning_wall_ends_it() {
+    let far: Vec<P> = SQUARE.iter().map(|p| (p.0, p.1 + 40.0)).collect();
+    let mut tops = vec![];
+    for moved in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let w = h.wall((2.0, -0.8), (8.0, -0.8), 9.0);
+        h.m.set_wall_lean(w, crate::Lean::new(20f64.to_radians(), 1.0)).unwrap();
+        if moved {
+            let roof = h.roof(&far, &[1, 3], 35.0, 0.0);
+            assert_eq!(h.top(w), None);
+            h.m.move_elements(&[crate::modify::Target::Roof(roof)], (0.0, -40.0)).unwrap();
+        } else {
+            h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+        }
+        tops.push(h.top(w).expect("the wall meets the roof"));
+    }
+    assert!(tops[0].len() == tops[1].len() && tops[0].iter().zip(&tops[1]).all(|(p, q)| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6), "{tops:?}");
+}
+
+/// The glass facade of a high building keeps its height beside a lean-to roof, and glass side walls show
+/// such a building as well as solid ones; the same glass under its own roof is cut.
+#[test]
+fn a_glass_facade_keeps_its_height_beside_a_lean_to_roof() {
+    let low = [(1.0, -3.0), (9.0, -3.0), (9.0, 0.0), (1.0, 0.0)];
+    for (front, sides) in [(true, false), (true, true), (false, true)] {
+        for roof_at in 0..3 {
+            let case = format!("glass front {front}, glass sides {sides}, roof at {roof_at}");
+            let mut h = house(0.38, 0.2);
+            let put = |h: &mut House, glass: bool, k: usize| {
+                let (a, b) = (SQUARE[k], SQUARE[(k + 1) % 4]);
+                if glass { curtain(h, a, b, 9.0) } else { h.wall(a, b, 9.0) }
+            };
+            if roof_at == 0 {
+                h.roof(&low, &[1, 2, 3], 15.0, 0.0);
+            }
+            let first = put(&mut h, front, 0);
+            if roof_at == 1 {
+                h.roof(&low, &[1, 2, 3], 15.0, 0.0);
+            }
+            for k in 1..4 {
+                put(&mut h, sides, k);
+            }
+            if roof_at == 2 {
+                h.roof(&low, &[1, 2, 3], 15.0, 0.0);
+            }
+            if front {
+                assert!(h.m.curtain_layout(first).unwrap().spec.top.is_empty(), "{case}");
+            } else {
+                assert_eq!(h.top(first), None, "{case}");
+            }
+        }
+    }
+}
+
+/// A canopy that goes out less than a metre is beside the facade as a deeper one is.
+#[test]
+fn a_facade_keeps_its_height_over_a_shallow_canopy() {
+    for deep in [0.4, 0.7, 1.0, 1.5] {
+        let mut h = house(0.38, 0.2);
+        let walls = h.ring(&SQUARE, 9.0);
+        h.roof(&[(1.0, -deep), (9.0, -deep), (9.0, 0.0), (1.0, 0.0)], &[1, 2, 3], 15.0, 0.0);
+        assert_eq!(h.top(walls[0]), None, "{deep} m");
+    }
+}
+
+/// Side walls raised to the height of the facade show the building as ones drawn so.
+#[test]
+fn a_facade_gets_its_height_back_when_the_side_walls_are_raised() {
+    let mut h = house(0.38, 0.2);
+    let front = h.wall(SQUARE[0], SQUARE[1], 9.0);
+    let sides: Vec<i64> = (1..4).map(|k| h.wall(SQUARE[k], SQUARE[(k + 1) % 4], 3.0)).collect();
+    h.roof(&[(0.0, -3.0), (10.0, -3.0), (10.0, 0.0), (0.0, 0.0)], &[1, 2, 3], 15.0, 0.0);
+    assert!(h.top(front).is_some(), "nothing shows a building yet");
+    for (w, k) in sides.into_iter().zip(1..4) {
+        let spec = WallSpec { a: SQUARE[k], b: SQUARE[(k + 1) % 4], level: h.level, base_offset: 0.0, height: 9.0, wall_type: h.wall_type, offset0: None };
+        h.m.apply_edits(&[crate::Edit::Wall { id: w, spec, bulge: 0.0 }]).unwrap();
+    }
+    assert_eq!(h.top(front), None);
 }
