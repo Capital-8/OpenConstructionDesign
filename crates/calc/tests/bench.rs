@@ -1335,3 +1335,69 @@ fn columns_left_out_by_a_full_edge_beam_are_said_with_the_slab() {
     // every column under the slab meets a beam: nothing to say
     assert!(mass_run(&storey(&RC, true).0).edge_slabs.is_empty());
 }
+
+/// A cantilever beam on a column on its pad: load `p` down at the free end, 4 m from the column.
+fn bracket(p: f64) -> (B, i64, i64) {
+    let mut t = bench();
+    let l1 = t.m.add_level("L1", 3.0).unwrap();
+    let ct = t.mtype("HEB 200", Shape::I { h: 0.2, b: 0.2, tw: 0.009, tf: 0.015 });
+    let bt = t.mtype("IPE 300", Shape::I { h: 0.3, b: 0.15, tw: 0.0071, tf: 0.0107 });
+    let s = ColumnSpec {
+        level: t.l0,
+        top_level: Some(l1),
+        member_type: ct,
+        structural: true,
+        at: (0.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let col = t.m.add_column(&s).unwrap();
+    footing(&mut t.m, t.l0, col);
+    let beam = t.beam(bt, (0.0, 0.0, 2.5), (0.0, 4.0, 2.5));
+    let c = t.case("Q", false);
+    t.load(c, "point", &end(beam), "-z", json!({"f": p}));
+    (t, col, beam)
+}
+
+fn joint(t: &mut B, kind: &str, members: Vec<(String, i64)>) -> i64 {
+    let kind = ddc_geom::steel::ConnKind::parse(kind).unwrap();
+    let s = ddc_model::SteelConnSpec { level: t.l0, kind, members, params: Default::default() };
+    t.m.add_steel_conn(&s).unwrap()
+}
+
+#[test]
+fn joint_forces_balance_the_load_of_the_frame() {
+    use ddc_calc::joint::{joint_forces, JointError};
+    let p = 10e3;
+    let (mut t, col, beam) = bracket(p);
+    let plate = joint(&mut t, "rigid_end_plate", vec![("column".into(), col), ("beam".into(), beam)]);
+    let foot = joint(&mut t, "foot_plate", vec![("column".into(), col)]);
+    let near = |a: ddc_geom::V3, b: ddc_geom::V3, tol: f64| assert!((a - b).len() <= tol, "{a:?} is not {b:?}");
+    let tip = ddc_geom::v3(0.0, 4.0, 2.5);
+    for (id, member) in [(plate, 1), (foot, 0)] {
+        let j = joint_forces(&t.m, id, None).unwrap();
+        assert!(!j.factored && j.sets.len() == 1 && j.sets[0].name == "Q", "{:?}", j.sets);
+        let a = j.sets[0].actions[0];
+        assert_eq!((j.sets[0].actions.len(), a.member), (1, member));
+        near(a.f, ddc_geom::v3(0.0, 0.0, -p), 1e-3);
+        // wherever the frame cuts the member: about the loaded point nothing is left
+        near(a.m + (a.at - tip).cross(a.f), ddc_geom::V3::default(), 1e-2);
+        assert!((a.at - j.conn.node).len() < 0.3, "at the joint: {:?} {:?}", a.at, j.conn.node);
+    }
+    // a combination of a limit state replaces the bare load case
+    let q = t.m.load_cases().unwrap()[0].id;
+    t.combo("U", vec![(q, 1.5)]);
+    let j = joint_forces(&t.m, plate, None).unwrap();
+    assert!(j.factored && j.sets.len() == 1 && j.sets[0].name == "U");
+    near(j.sets[0].actions[0].f, ddc_geom::v3(0.0, 0.0, -1.5 * p), 1e-3);
+    let s = ddc_geom::steel::load::Strengths { shear: Some(2e8), tension: Some(4e8), bearing: Some(5e8), weld: Some(2e8) };
+    let r = j.check(&s);
+    assert_eq!((r.len(), r[0].member), (1, 1));
+    assert!(r[0].bolts[0].set == "U" && r[0].bolts[0].of.tension > 1e4, "{r:?}");
+    assert!(r[0].ratio().unwrap() > 0.0 && r[0].moment > 1.5 * p * 3.5 && !r[0].unmet, "{r:?}");
+    // without a load case there is nothing to say
+    t.m.delete_load_case(q, "manual").unwrap();
+    assert!(matches!(joint_forces(&t.m, plate, None), Err(JointError::NoLoads)));
+}
