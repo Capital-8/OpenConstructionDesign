@@ -6,6 +6,7 @@
 //! the highest id. Anything uncertain returns [`PatchError::Doubt`] with no output kept: the caller
 //! rewrites to a copy instead and says so. A doubt never replaces the source itself.
 
+mod cuts;
 mod graft;
 mod lines;
 mod props;
@@ -26,6 +27,7 @@ use serde_json::Value as J;
 
 use self::lines::{parse_ent, quick_id, single_ref, split_top, Stmts};
 use self::refs::Index;
+use super::export::cuts::one_plan;
 use super::export::sink::{ExportStats, NotExported};
 use super::import::{file_units, Units};
 use super::reader::{StepFile, StreamOptions};
@@ -129,6 +131,8 @@ pub struct PatchOutput {
     pub retried: Vec<String>,
     /// The model holds nothing the source lacks; false also when an edit cannot be written.
     pub no_changes: bool,
+    /// The openings of ours the output holds ([`SourceRebase::cuts`]); None in a plain copy.
+    pub cuts: Option<Vec<(String, String, String)>>,
     /// None when the output is a plain copy of the source.
     pub expect: Option<Expect>,
 }
@@ -171,6 +175,8 @@ struct Work {
     pub added: Vec<(String, i64)>,
     /// Elements already in the file that lack a link an earlier save could not write.
     pub relink: Vec<PendingLink>,
+    /// Openings for cuts by joined elements.
+    pub cuts: cuts::Sync,
 }
 
 impl Work {
@@ -181,6 +187,7 @@ impl Work {
             && self.types.is_empty()
             && self.added.is_empty()
             && self.relink.is_empty()
+            && self.cuts.is_empty()
     }
 }
 
@@ -442,12 +449,22 @@ fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError
     Ok(false)
 }
 
+/// A void form: the file holds it only with the openings it makes ([`cuts`]).
+fn is_void(model: &Model, kind: &str, id: i64) -> Result<bool, PatchError> {
+    let q = "SELECT void<>0 FROM mass WHERE id=?1";
+    let void = || model.sql().query_row(q, [id], |r| r.get(0)).optional().map_err(failed);
+    Ok(kind == "mass" && void()?.unwrap_or(false))
+}
+
 fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut w = Work::default();
     let parts = model.source_operands(source).map_err(failed)?;
     w.deleted.extend(parts.iter().map(|(guid, ifc, _)| ifc.clone().unwrap_or_else(|| guid.clone())));
     for c in model.local_changes(source, true).map_err(failed)? {
         if c.kind == "mass" && parts.iter().any(|p| p.2 == c.id) {
+            continue;
+        }
+        if is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id)?) {
             continue;
         }
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
@@ -657,7 +674,8 @@ pub fn has_changes_with(
 ) -> Result<bool, PatchError> {
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
-    Ok(!gather(model, source)?.is_empty())
+    // exact cuts take longer than the rest: only when nothing else has changed
+    Ok(!gather(model, source)?.is_empty() || !cuts::sync(model, source, src, ctl)?.is_empty())
 }
 
 /// How the base moves once `p` is in the source's place, read from the model it was written from.
@@ -680,6 +698,7 @@ pub fn base_rebase(
     for l in &mut r.linked {
         l.pending = rels_of(&l.guid);
     }
+    r.cuts = p.cuts.clone();
     for guid in &p.retried {
         r.relinked.push((guid.clone(), rels_of(guid)));
     }
@@ -917,11 +936,23 @@ pub fn patch_file(
     if is_same_file(src, out) {
         return Err(failed("the output file is the source file; choose another name"));
     }
+    one_plan(|| patch_into(model, source, src, out, ctl))
+}
+
+fn patch_into(
+    model: &Model,
+    source: &str,
+    src: &Path,
+    out: &Path,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<PatchOutput, PatchError> {
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
     check_repeated(model, source)?;
     let mut work = gather(model, source)?;
-    let cuts = crate::ifc::cuts_left_out(model, Some(source)).map_err(failed)?;
+    work.cuts = cuts::sync(model, source, src, ctl)?;
+    let cuts = std::mem::take(&mut work.cuts.left_out);
+    let mut held = std::mem::take(&mut work.cuts.held);
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
@@ -957,6 +988,14 @@ pub fn patch_file(
         }
         seeds.push(id);
     }
+    seeds.extend(work.cuts.gone.iter().filter_map(|g| ix.rooted.get(g).copied()));
+    let reshaped: HashSet<u32> = work
+        .cuts
+        .gone
+        .iter()
+        .chain(work.cuts.changed.iter().map(|c| &c.guid))
+        .filter_map(|g| ix.rooted.get(g).copied())
+        .collect();
     let removed_products;
     {
         let guids = ix.guid_by_id();
@@ -998,16 +1037,19 @@ pub fn patch_file(
         && work.added.is_empty()
         && work.props.is_empty()
         && work.relink.is_empty()
+        && work.cuts.is_empty()
     {
         None
     } else {
         Some(units_of(src, ctl)?)
     };
     if let Some(u) = &u {
-        if !work.geom.is_empty() || !work.added.is_empty() || !work.relink.is_empty() {
+        let cut = !work.cuts.fresh.is_empty() || !work.cuts.changed.is_empty();
+        if !work.geom.is_empty() || !work.added.is_empty() || !work.relink.is_empty() || cut {
             graft::run(model, &ix, src, out, u, &mut work, &mut o, ctl)?;
         }
     }
+    refs::sweep_bodies(src, &reshaped, &mut o, ctl)?;
     if !work.types.is_empty() {
         types::apply(&ix, src, &work.types, &mut o, ctl)?;
     }
@@ -1044,6 +1086,7 @@ pub fn patch_file(
         .map(|(g, _)| g.clone())
         .collect();
     guids.extend(o.new_guids.iter().cloned());
+    held.retain(|(_, _, g)| guids.contains(g));
     let mut touched = o.touched.clone();
     touched.sort();
     touched.dedup();
@@ -1078,6 +1121,7 @@ pub fn patch_file(
         pending_links: o.pending_links.clone(),
         retried: o.retried.clone(),
         no_changes: false,
+        cuts: Some(held),
         expect: Some(Expect {
             schema_name: ix.schema_name.clone(),
             guids,
