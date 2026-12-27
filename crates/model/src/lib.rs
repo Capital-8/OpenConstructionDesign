@@ -376,6 +376,8 @@ mod finishes_roof_tests;
 mod wall_cross;
 #[cfg(test)]
 mod wall_cross_tests;
+#[cfg(test)]
+mod qty_hand_tests;
 mod wall_edit;
 mod zones;
 pub use wall_edit::{put_layer_roles, WallChange, WallExtras};
