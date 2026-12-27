@@ -708,6 +708,58 @@ fn a_layered_wall_with_a_door_is_cut_in_the_colours_of_its_materials() {
 }
 
 #[test]
+fn walls_of_every_level_are_cut_in_the_colour_of_their_material() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ground = ed.level;
+    let upper = ed.model.add_level("Upper", 3.0).unwrap();
+    let mut wall = |level: i64, name: &str, material: &str, y: f64| {
+        let layer = ddc_model::LayerSpec {
+            material: material.into(),
+            thickness: 0.25,
+        };
+        let wall_type = ed.model.add_wall_type(name, &[layer]).unwrap();
+        let spec = ddc_model::WallSpec {
+            a: (0.0, y),
+            b: (6.0, y),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        };
+        ed.model.add_wall(&spec).unwrap();
+    };
+    wall(ground, "Ground", "masonry", 0.0);
+    wall(upper, "Upper", "masonry", 0.0);
+    // another material on the same storey: one number there, two colours
+    wall(upper, "Upper concrete", "concrete", 2.0);
+    ed.reload().unwrap();
+    let mut d = Deco::default();
+    let scene = crate::mep3d::scene(&mut ed);
+    d.set_base(&ed, scene);
+    let poche = [[10, 0, 0], [20, 0, 0], [30, 0, 0], [40, 0, 0], [50, 0, 0], [60, 0, 0], [70, 0, 0]];
+    let bx = aabb([3.0, -2.0, -1.0], [8.0, 4.0, 8.0]);
+    for _ in 0..2000 {
+        d.step_caps(&ed, Some(bx), poche, false);
+        if !d.caps_stale {
+            break;
+        }
+        d.join_job();
+    }
+    let caps = d.cached_caps().unwrap();
+    // the fill of the wall at `y` on the storey that starts at `z`
+    let fill = |y: f32, z: f32| -> Vec<u32> {
+        let inside = |p: &[f32; 3]| (p[1] - y).abs() < 0.5 && p[2] > z - 0.01 && p[2] < z + 3.01;
+        caps.iter().filter(|(_, m)| m.positions.iter().all(inside)).map(|(_, m)| m.tag).collect()
+    };
+    let (below, above, concrete) = (fill(0.0, 0.0), fill(0.0, 3.0), fill(2.0, 3.0));
+    assert_eq!((below.len(), above.len(), concrete.len()), (1, 1, 1), "one fill per wall");
+    assert_ne!(below[0], ddc_render::style::cap_tag(poche[6]), "masonry has its own fill");
+    assert_eq!(above, below, "the same wall one storey up");
+    assert_ne!(concrete[0], above[0], "each wall of the storey by its own material");
+}
+
+#[test]
 fn the_fills_end_where_the_box_ends_them() {
     let ed = Editor::new_in_memory().unwrap();
     let mut d = Deco::default();
