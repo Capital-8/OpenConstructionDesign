@@ -1062,6 +1062,23 @@ impl Editor {
         Ok(())
     }
 
+    /// True when `target` is the open project's own file, however the path is written.
+    pub fn is_own_file(&self, target: &Path) -> bool {
+        self.project.path().is_some_and(|p| same_path(p, target))
+    }
+
+    /// "Save copy": a hand-over copy at `target`; the open project stays what it is. The target
+    /// is claimed as for a save: a project open in another window is not replaced.
+    pub fn save_copy_to(&mut self, target: &Path, keep_journal: bool) -> Result<(), ProjectError> {
+        let _lock = match self.project.claim(target) {
+            Ok(l) => l,
+            Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
+            Err(LockError::Io(e)) => return Err(e.into()),
+        };
+        self.model.save_shared_copy(target, keep_journal, &mut |_, _| Ok(()))?;
+        Ok(())
+    }
+
     /// To be taken when a save or an open begins.
     pub(crate) fn save_mark(&self) -> SaveMark {
         SaveMark {
@@ -1222,6 +1239,36 @@ mod tests {
 
     fn levels(e: &Editor) -> usize {
         e.model.level_list().unwrap().len()
+    }
+
+    /// The target of "Save copy" may be the project another window has open.
+    #[test]
+    fn a_copy_leaves_a_project_open_elsewhere_alone() {
+        let d = dir("copy-locked");
+        let target = d.join("theirs.ddc");
+        std::fs::write(&target, b"the other window's project").unwrap();
+        let held = ProjectLock::acquire(&target).unwrap();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let r = ed.save_copy_to(&target, false);
+        assert!(matches!(r, Err(ProjectError::Locked(_))), "{r:?}");
+        assert_eq!(std::fs::read(&target).unwrap(), b"the other window's project");
+        drop(held);
+        ed.save_copy_to(&target, false).unwrap();
+        assert_ne!(std::fs::read(&target).unwrap(), b"the other window's project");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The own file typed in another case is still the own file.
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_knows_the_own_file_in_another_case() {
+        let d = dir("copy-own");
+        let own = d.join("house.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&own).unwrap();
+        assert!(ed.is_own_file(&d.join("HOUSE.DDC")));
+        assert!(!ed.is_own_file(&d.join("other.ddc")));
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
