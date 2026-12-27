@@ -927,18 +927,19 @@ fn snap_consent_given_or_another_setting_keeps_the_talk() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A session whose scripted model draws a wall while its picture gate is closed.
-fn withheld(app: &mut EditorApp, name: &str) -> UiSession {
+/// A session whose scripted model draws a wall behind the picture gate `gate`, and that model.
+fn withheld(app: &mut EditorApp, name: &str, gate: Arc<AtomicBool>) -> (UiSession, Arc<ScriptedProvider>) {
     let wall = serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
+    let model = ScriptedProvider::new(vec![
+        vec![Script::Tool { name: "create_elements".to_string(), args: wall }],
+        vec![Script::Text(REPLY.to_string())],
+    ]);
     let cfg = SessionCfg {
-        provider: ScriptedProvider::new(vec![
-            vec![Script::Tool { name: "create_elements".to_string(), args: wall }],
-            vec![Script::Text("done".to_string())],
-        ]),
+        provider: model.clone(),
         profile: fake::profile(),
         limits: ddc_ai::Limits::default(),
         session: name.to_string(),
-        allow_snapshots: Arc::new(AtomicBool::new(false)),
+        allow_snapshots: gate,
         extra_generators: vec![],
         extra_rules: vec![],
         keep_text: false,
@@ -952,10 +953,11 @@ fn withheld(app: &mut EditorApp, name: &str) -> UiSession {
     s.send_turn(&app.ed, "a wall".to_string(), view, ddc_ai::Mode::Propose).unwrap();
     assert!(s.wait_idle(&mut app.ed, WAIT), "the turn did not finish");
     assert!(s.plan().is_some_and(|p| !p.items.is_empty()), "the wall is in the draft");
-    s
+    (s, model)
 }
 
-/// The panel asks about its own session's pictures only.
+/// The panel asks about its own session's pictures only: a provider on the internet without an
+/// answer gets the question, and no picture before it.
 #[test]
 fn snap_consent_question_stays_in_its_own_session() {
     let mut sh = Shell::new(Lang::En, SIZES[0]);
@@ -969,24 +971,36 @@ fn snap_consent_question_stays_in_its_own_session() {
         picture_frame(app);
         with(|st| (st.open, st.picture_ask.as_ref().map(|a| a.0.clone())))
     };
-    let other = withheld(&mut sh.app, "pictures-other");
+    let other = withheld(&mut sh.app, "pictures-other", Arc::new(AtomicBool::new(false)));
     assert_eq!(asked(&mut sh.app), (false, None), "another session's picture");
     drop(other);
-    let own = withheld(&mut sh.app, "pictures-own");
+    let gate = with(|st| st.snapshots.clone());
+    assert!(!gate.load(std::sync::atomic::Ordering::Relaxed), "no answer, no pictures");
+    let (own, model) = withheld(&mut sh.app, "pictures-own", gate);
     with_session(|x| *x = Some(own));
     assert_eq!(asked(&mut sh.app), (true, Some(key)), "its own session's picture");
+    let sent = model.requests();
+    let pictures = sent.iter().flat_map(|r| &r.messages).flat_map(|m| &m.parts).filter(|p| match p {
+        ddc_ai::Part::Image(_) => true,
+        ddc_ai::Part::ToolResult { images, .. } => !images.is_empty(),
+        _ => false,
+    });
+    assert_eq!((sent.len(), pictures.count()), (2, 0), "no picture goes out without an answer");
 }
 
 /// A picture held back before the permission came, or beside a provider on this computer, opens
-/// no question.
+/// no question and no panel, and the talk stays in view.
 #[test]
 fn snap_consent_question_is_not_asked_where_pictures_are_allowed() {
     let mut sh = Shell::new(Lang::En, SIZES[0]);
     sh.app.prefs.ai_pictures.clear();
     connect();
-    let own = withheld(&mut sh.app, "pictures-allowed");
+    let (own, _) = withheld(&mut sh.app, "pictures-allowed", Arc::new(AtomicBool::new(false)));
     with_session(|x| *x = Some(own));
-    picture_frame(&mut sh.app);
+    sh.settle();
     assert!(with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed)), "a local provider needs no answer");
-    assert!(with(|st| !st.open && st.picture_ask.is_none()), "nothing to ask");
+    assert!(with(|st| !st.open && st.picture_ask.is_none()), "the panel opened to ask what needs no answer");
+    sh.app.run(AiMode::Chat.command());
+    let p = sh.settle();
+    assert!(has_text(&p, REPLY), "the talk is not shown");
 }

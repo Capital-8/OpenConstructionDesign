@@ -5,7 +5,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
-- The question whether the assistant may get pictures of the model opens only for the talk it belongs to: no longer in a new project for a talk that ended with the one before, and not where pictures are already allowed.
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.
 - A pinned fixture stays where it is when a generated house is revised, and the rest is revised.
 - Changing the storey height of a generated house keeps the fixtures that the new plan still has instead of deleting and redrawing them. The reply names every note or property on an element that does go.
