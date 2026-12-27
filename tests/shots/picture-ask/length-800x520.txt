@@ -1,0 +1,14 @@
+# The question with an address of 40, 300 and 2000 characters without a break, the last one read to its end.
+size 800x520
+ai-demo asked-40:chat
+frames 40
+shot 40.png
+ai-demo asked-300:chat
+frames 40
+shot 300.png
+ai-demo asked-2000:chat
+frames 40
+shot 2000.png
+scroll 400,300 0,-9000
+frames 60
+shot 2000-read.png
