@@ -34,6 +34,7 @@ impl Model {
             tracker: Default::default(),
             struct_cache: Default::default(),
             memo: Default::default(),
+            judged: Default::default(),
             reads: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),

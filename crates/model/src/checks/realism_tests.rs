@@ -1247,3 +1247,101 @@ fn a_class_does_not_hide_a_loose_covering() {
     m.add_solid(&s).unwrap();
     assert_eq!(left_over(&m, &[K_FLOAT]).len(), 1);
 }
+
+/// How often the model was read for the check while `f` ran.
+fn reads<R>(f: impl FnOnce() -> R) -> (R, u64) {
+    let (r, spans) = crate::perf::scoped(f);
+    (r, spans.iter().filter(|p| p.name == "realism.collect").map(|p| p.calls).sum())
+}
+
+/// A post of 0.2 x 0.2 m and the bar at height 3 m that stops `short` of its axis.
+fn post_and_bar(m: &mut Model, l: i64, short: f64) -> SolidSpec {
+    let bar = bar_from(l, short);
+    let Form::Extrusion { profile, .. } = bar.form.clone() else { unreachable!() };
+    m.add_solid(&solid(l, "S355", Form::Extrusion { profile, start: 0.0, end: 4.0 })).unwrap();
+    bar
+}
+
+fn bar_from(l: i64, x0: f64) -> SolidSpec {
+    let square = Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.1, 0.1), v2(-0.1, 0.1)]);
+    let mut bar = beam(l, x0, 0.0, 4.0 - x0, "S355");
+    bar.form = Form::Extrusion { profile: square, start: 0.0, end: 4.0 - x0 };
+    bar
+}
+
+/// Checks a page at a time ask for the same model again and again: it is read once.
+#[test]
+fn an_unchanged_model_is_judged_once_whatever_is_asked_of_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let bar = post_and_bar(&mut m, l, 0.02);
+    let mut ids = vec![m.add_solid(&bar).unwrap()];
+    ids.extend((1..4).map(|i| m.add_solid(&beam(l, 0.0, 8.0 * i as f64, 4.0, "S355")).unwrap()));
+    let page = |m: &Model, id: i64| critique(m, &CheckScope::Elements(vec![key("solid", id)])).unwrap();
+    let (paged, n) = reads(|| ids.iter().map(|&id| page(&m, id)).collect::<Vec<_>>());
+    assert_eq!(n, 1, "four pages of one model");
+    for (id, kept) in ids.iter().zip(&paged) {
+        m.judged = Default::default();
+        assert_eq!(format!("{kept:?}"), format!("{:?}", page(&m, *id)), "solid {id}");
+    }
+    assert!(paged.iter().any(|f| !f.is_empty()));
+}
+
+/// Every way the file can change makes the next check read it again.
+#[test]
+fn a_changed_model_is_judged_anew() {
+    let dir = std::env::temp_dir().join(format!("ddc-judged-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.ddc");
+    let mut m = Model::open(path.to_str().unwrap()).unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let bar = post_and_bar(&mut m, l, 0.0);
+    let b = m.add_solid(&bar).unwrap();
+    let list = |m: &Model| format!("{:?}", critique(m, &CheckScope::All).unwrap());
+    let mut last = list(&m);
+    let mut step = |m: &mut Model, what: &str, differs: bool| {
+        let now = list(m);
+        assert_eq!(now != last, differs, "{what}");
+        m.judged = Default::default();
+        assert_eq!(now, list(m), "{what}: as a model judged for the first time");
+        last = now;
+    };
+    step(&mut m, "nothing", false);
+    // the beam now stops 20 mm short of the post
+    m.update_solid(b, &bar_from(l, 0.02)).unwrap();
+    step(&mut m, "edit", true);
+    m.undo().unwrap();
+    step(&mut m, "undo", true);
+    m.update_solid(b, &bar_from(l, 0.02)).unwrap();
+    step(&mut m, "the same edit again", true);
+    m.delete_solid(b).unwrap();
+    step(&mut m, "delete", true);
+    m.undo().unwrap();
+    step(&mut m, "undo of the delete", true);
+    // inside a transaction, and after it is rolled back
+    m.db.execute_batch("BEGIN").unwrap();
+    m.db.execute("DELETE FROM solid WHERE id=?1", [b]).unwrap();
+    step(&mut m, "in a transaction", true);
+    m.db.execute_batch("ROLLBACK").unwrap();
+    step(&mut m, "rolled back", true);
+    // another connection to the same file
+    let mut other = Model::open(path.to_str().unwrap()).unwrap();
+    other.update_solid(b, &bar_from(l, 0.0)).unwrap();
+    step(&mut m, "another window", true);
+    drop((m, other));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What a stopped call read may be a part of the model: it is not kept.
+#[test]
+fn a_stopped_check_leaves_nothing_for_the_next() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    column(&mut m, l, 0.0, 0.0);
+    let t = ddc_geom::cancel::Token::new();
+    t.cancel();
+    let _ = ddc_geom::cancel::scope(&t, || critique(&m, &CheckScope::All));
+    let (_, n) = reads(|| critique(&m, &CheckScope::All).unwrap());
+    assert_eq!(n, 1);
+}

@@ -1141,7 +1141,7 @@ pub fn analyze(inp: &Input) -> Vec<Issue> {
 }
 
 fn into_findings(
-    issues: Vec<Issue>,
+    issues: &[Issue],
     w: &Within,
     id: &'static str,
     out: &mut Vec<Finding>,
@@ -1153,7 +1153,7 @@ fn into_findings(
         }
         let Some(m) = i.measure else { continue };
         // past the cap the sink counts, so the note of what did not fit is made
-        sink.add(i.severity, i.keys, i.at, i.msg_key, i.args, Fix::None, m);
+        sink.add(i.severity, i.keys.clone(), i.at, i.msg_key, i.args.clone(), Fix::None, m);
     }
     sink.done();
 }
@@ -1165,6 +1165,42 @@ pub fn faults(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
     Ok(v)
 }
 
+/// Writes of this connection and commits of others: equal numbers outside a transaction, equal file.
+type FileState = (u64, i64);
+
+/// The issues of the whole model as last judged. A draft is checked page by page and by more than
+/// one caller; the model is the same for all of them.
+#[derive(Default)]
+pub(crate) struct Judged(std::sync::Mutex<Option<(FileState, Arc<Vec<Issue>>)>>);
+
+/// `None` inside a transaction: a rollback changes the rows and not the count of writes.
+fn file_state(m: &Model) -> Option<FileState> {
+    if !m.db.is_autocommit() {
+        return None;
+    }
+    let others = m.db.prepare_cached(crate::read_cache::OTHERS).and_then(|mut s| s.query_row([], |r| r.get(0))).ok()?;
+    Some((m.db.total_changes(), others))
+}
+
+fn judged(m: &Model) -> Result<Arc<Vec<Issue>>, Error> {
+    let at = file_state(m);
+    if let (Some(at), Ok(kept)) = (at, m.judged.0.lock()) {
+        if let Some((_, v)) = kept.as_ref().filter(|k| k.0 == at) {
+            return Ok(v.clone());
+        }
+    }
+    let collect = crate::perf::span("realism.collect");
+    let inp = super::realism_input::collect(m)?;
+    drop(collect);
+    let v = Arc::new(analyze(&inp));
+    // work that met a stop may have judged a part of the model only
+    let whole = !m.stopped() && !ddc_geom::cancel::current().is_some_and(|t| t.heard() || t.is_cancelled());
+    if let Ok(mut kept) = m.judged.0.lock() {
+        *kept = at.filter(|at| whole && file_state(m) == Some(*at)).map(|at| (at, v.clone()));
+    }
+    Ok(v)
+}
+
 /// The registered rule: the pure checks over the solids, rebar and stairs of the model.
 pub(super) struct Realism;
 
@@ -1173,10 +1209,7 @@ impl CheckRule for Realism {
         "realism"
     }
     fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
-        let collect = crate::perf::span("realism.collect");
-        let inp = super::realism_input::collect(m)?;
-        drop(collect);
-        into_findings(analyze(&inp), &Within::new(scope), self.id(), out);
+        into_findings(&judged(m)?, &Within::new(scope), self.id(), out);
         Ok(())
     }
 }
