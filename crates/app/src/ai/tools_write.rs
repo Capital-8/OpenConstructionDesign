@@ -324,6 +324,120 @@ fn family_lengths(
     said
 }
 
+/// Elements whose old value is read for the answer.
+const SEEN: usize = 500;
+
+/// One length of a `set` call before it is written: what the text was read as and the old values.
+struct Read {
+    key: String,
+    /// As written, when it is text that names no unit.
+    bare: Option<String>,
+    sign: &'static str,
+    metres: f64,
+    /// Smallest and largest old value in metres.
+    was: Option<(f64, f64)>,
+}
+
+fn target_keys(c: &Core, target: &Targets) -> Vec<(&'static str, i64)> {
+    let of = |keys: &[Key]| keys.iter().map(|k| (k.table(), k.id)).collect();
+    match target {
+        Targets::Refs(list) => list
+            .iter()
+            .filter_map(|r| {
+                let id = match r.id {
+                    plan::IdOrNew::Id(n) => Some(n),
+                    plan::IdOrNew::New(s) => c.plan.slots.get(&s).copied(),
+                };
+                Some((super::sets::table_of(&r.cat), id?))
+            })
+            .collect(),
+        Targets::Filter(f) => plan::filter_keys(&c.ed, f).map(|k| of(&k)).unwrap_or_default(),
+        Targets::Set(n) => c.sets.get(*n).map(|s| of(&s.keys)).unwrap_or_default(),
+        Targets::Selection => vec![],
+    }
+}
+
+fn lengths_read(
+    c: &Core,
+    target: &Targets,
+    defs: &[ddc_model::ParamDef],
+    set_arg: &serde_json::Map<String, J>,
+    set: &[query::Assign],
+) -> Vec<Read> {
+    let m = &c.ed.model;
+    let keys = target_keys(c, target);
+    let mut out = vec![];
+    for ((key, v), a) in set_arg.iter().zip(set) {
+        let def = plan::find_param(defs, key);
+        if def.is_some_and(|d| d.spec.ptype != ddc_model::ParamType::Length) {
+            continue;
+        }
+        let (sign, text) = match &a.val {
+            query::Val::Metres(x) => ("", x.to_string()),
+            query::Val::Lit(t) => ("", t.clone()),
+            query::Val::Rel(op @ ('+' | '-'), by) => (if *op == '+' { "+" } else { "-" }, by.clone()),
+            _ => continue,
+        };
+        // the rule of the write itself: a project parameter reads a bare number as metres, a change of it as width does
+        let rule = match def {
+            Some(_) if sign.is_empty() => "parameter",
+            Some(_) => "width",
+            None => a.key.as_str(),
+        };
+        let metres = match &a.val {
+            query::Val::Metres(x) => Some(*x),
+            _ => query::tool_metres(rule, &text, c.ed.tool.units).and_then(|x| x.parse().ok()),
+        };
+        let Some(metres) = metres else {
+            continue;
+        };
+        let mut was: Option<(f64, f64)> = None;
+        for (table, id) in keys.iter().take(SEEN) {
+            let old = match def {
+                Some(d) => m.param_value_of(d, table, *id).ok().flatten().and_then(|p| p.as_f64()),
+                None => crate::elem::api::own_value(m, table, *id, &a.key)
+                    .filter(|r| r.kind == "length")
+                    .and_then(|r| r.value?.parse().ok()),
+            };
+            if let Some(x) = old {
+                was = Some(was.map_or((x, x), |(lo, hi)| (lo.min(x), hi.max(x))));
+            }
+        }
+        if def.is_none() && was.is_none() && !query::is_length(&a.key) {
+            continue;
+        }
+        let bare = v.as_str().filter(|s| ddc_model::parse_invariant(s.trim()).is_some()).map(fmt::visible);
+        out.push(Read { key: fmt::text(key), bare, sign, metres, was });
+    }
+    out
+}
+
+/// `lengths` and `warnings` of the answer: each written length with its unit and the old value.
+fn say_lengths(reads: Vec<Read>, said: &mut serde_json::Map<String, J>) -> Vec<J> {
+    let m = |x: f64| format!("{}", (x * 1e6).round() / 1e6);
+    let mut warnings = vec![];
+    for r in reads {
+        let was = match r.was {
+            Some((lo, hi)) if m(lo) != m(hi) => format!(", was {} to {} m", m(lo), m(hi)),
+            Some((lo, _)) => format!(", was {} m", m(lo)),
+            None => String::new(),
+        };
+        let off = r.was.is_some_and(|(lo, hi)| {
+            let (new, lo, hi) = (r.metres.abs(), lo.abs(), hi.abs());
+            new > 0.0 && ((hi > 0.0 && new > hi * 100.0) || new * 100.0 < lo)
+        });
+        if let Some(s) = r.bare.filter(|_| off && r.sign.is_empty()) {
+            warnings.push(J::from(format!(
+                "{}: \"{s}\" was read as {} m{was}; for metres write \"{s} m\"",
+                r.key,
+                m(r.metres)
+            )));
+        }
+        said.insert(r.key, J::from(format!("{}{} m{was}", r.sign, m(r.metres))));
+    }
+    warnings
+}
+
 /// The tool result of a plan item.
 pub(super) struct Added {
     pub(super) id: u32,
@@ -476,7 +590,8 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         Targets::Refs(l) => l.clone(),
         _ => vec![],
     };
-    let lengths = family_lengths(c, &target, &defs, set_arg, &mut set);
+    let mut lengths = family_lengths(c, &target, &defs, set_arg, &mut set);
+    let reads = lengths_read(c, &target, &defs, set_arg, &set);
     let own: serde_json::Map<String, J> = set_arg
         .iter()
         .filter(|(k, _)| plan::find_param(&defs, k).is_none())
@@ -507,8 +622,10 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     if let Some(r) = super::achieved::check_set(&c.ed.model, &elems, &own, ask(c)) {
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
     }
+    let warnings = say_lengths(reads, &mut lengths);
     if let Some(body) = done.reply.text.strip_suffix('}').filter(|_| !lengths.is_empty()) {
-        done.reply.text = format!("{body},\"lengths\":{}}}", J::Object(lengths));
+        let warned = if warnings.is_empty() { String::new() } else { format!(",\"warnings\":{}", J::Array(warnings)) };
+        done.reply.text = format!("{body},\"lengths\":{}{warned}}}", J::Object(lengths));
     }
     Ok(done)
 }

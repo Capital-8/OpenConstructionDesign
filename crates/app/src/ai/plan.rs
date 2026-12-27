@@ -1686,7 +1686,14 @@ fn compile_assign(
                 } else {
                     // machine text: a lone comma is ambiguous here, not a legacy decimal
                     query::check_tool_numbers(text).map_err(PlanError)?;
-                    Some(ddc_model::parse_value(d.spec.ptype, text)?)
+                    // a length may name its unit; a bare one stays metres, whatever the project units
+                    let text = match d.spec.ptype {
+                        ddc_model::ParamType::Length => {
+                            query::tool_metres("parameter", text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
+                        }
+                        _ => text.clone(),
+                    };
+                    Some(ddc_model::parse_value(d.spec.ptype, &text)?)
                 };
                 (v, None)
             }

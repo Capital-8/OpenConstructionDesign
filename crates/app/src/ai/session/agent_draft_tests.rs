@@ -243,3 +243,27 @@ fn an_ifc_export_names_what_the_file_lacks() {
     let named = out["warnings"].as_array().is_some_and(|w| w.iter().any(|x| x.to_string().contains("the cut by a joined element")));
     assert!(named, "{out}");
 }
+
+#[test]
+fn a_written_length_is_answered_with_its_unit_in_both_unit_systems() {
+    use crate::units::Units;
+    for (units, read, warned) in [(Units::Metric, "0.005 m, was 3 m", true), (Units::Imperial, "0.127 m, was 3 m", false)] {
+        let mut run = rig();
+        let c = run.core_mut();
+        c.ed.tool.units = units;
+        wall(c, 0);
+        agent(c, "add_param", json!({"title": "P", "name": "Clear", "ptype": "length", "cats": ["wall"]}));
+        let set = |c: &mut Core, set: J| {
+            agent(c, "update_elements", json!({"title": "S", "target": {"refs": ["wall:1"]}, "set": set}))
+        };
+        let out = set(c, json!({"height": "5"}));
+        assert_eq!(out["lengths"]["height"], read, "{out}");
+        assert_eq!(out["warnings"].is_array(), warned, "{out}");
+        // a project parameter: a bare number is metres in both, and a unit is read
+        for (value, metres) in [(json!(2), "2 m"), (json!("3"), "3 m, was 2 m"), (json!("250 mm"), "0.25 m, was 3 m")] {
+            let out = set(c, json!({"Clear": value}));
+            assert_eq!(out["lengths"]["Clear"], metres, "{out}");
+        }
+    }
+}
+
