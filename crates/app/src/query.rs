@@ -572,6 +572,26 @@ pub fn compared_keys(e: &Expr, out: &mut Vec<String>) {
     }
 }
 
+/// What each length compared with a bare number was read as, so that 3 mm is not taken for 3 m.
+pub(crate) fn bare_lengths(e: &Expr, u: Units, out: &mut Vec<String>) {
+    match e {
+        Expr::Cmp { key, val, .. } => {
+            let k = canon(key);
+            if !(is_length(&k) || k.ends_with("_offset")) || ddc_model::parse_invariant(val.trim()).is_none() {
+                return;
+            }
+            let Some(m) = tool_metres(&k, val, u) else {
+                return;
+            };
+            let more = if is_length(&k) { format!("; for metres write {k} with {}m", val.trim()) } else { String::new() };
+            out.push(format!("{k} {} was read as {m} m{more}", val.trim()));
+        }
+        Expr::Not(x) => bare_lengths(x, u, out),
+        Expr::And(v) | Expr::Or(v) => v.iter().for_each(|x| bare_lengths(x, u, out)),
+        Expr::Cat(_) | Expr::Text(_) => {}
+    }
+}
+
 /// Every key a filter can read on `rows`: [`FIELDS`], then the numbers and properties the rows
 /// carry, sorted.
 pub fn known_keys(rows: &[Row]) -> Vec<String> {

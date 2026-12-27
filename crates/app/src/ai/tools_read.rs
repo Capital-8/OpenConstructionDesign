@@ -670,6 +670,11 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if let Some(unknown) = unknown_fields(&c.ed, &fields) {
         facets["unknown_fields"] = json!(unknown);
     }
+    let mut read_as = vec![];
+    query::bare_lengths(&q.expr, c.ed.tool.units, &mut read_as);
+    if !read_as.is_empty() {
+        facets["read_as"] = json!(read_as);
+    }
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
     let show = a["show"].as_str();
