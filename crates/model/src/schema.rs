@@ -446,7 +446,23 @@ pub(crate) fn detect(db: &Connection) -> Result<i64, Error> {
 thread_local! {
     /// Set while a working copy of the user's file is opened: the file itself is the old one kept,
     /// so upgrading the copy writes no backup of it.
-    pub(crate) static PRIVATE_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PRIVATE_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// [`PRIVATE_COPY`] for as long as this lives; a panic on the way out clears it too.
+pub(crate) struct PrivateCopy;
+
+impl PrivateCopy {
+    pub(crate) fn enter() -> Self {
+        PRIVATE_COPY.with(|c| c.set(true));
+        PrivateCopy
+    }
+}
+
+impl Drop for PrivateCopy {
+    fn drop(&mut self) {
+        PRIVATE_COPY.with(|c| c.set(false));
+    }
 }
 
 /// Open: newer than supported is rejected without changing the file; older is migrated in one transaction.
