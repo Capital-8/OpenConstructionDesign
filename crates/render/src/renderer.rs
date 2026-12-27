@@ -1444,7 +1444,7 @@ impl Renderer {
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
         let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
         // without a card the app draws one sample: a 4-sample set waits for a view that asks for it
-        let warm: &[u32] = if cpu { &[1] } else { &WARM_SAMPLES };
+        let warm: &[u32] = &WARM_SAMPLES;
         let mut r = Self::with_start(device, t, scene, start, warm);
         r.set_adapter(info);
         r
