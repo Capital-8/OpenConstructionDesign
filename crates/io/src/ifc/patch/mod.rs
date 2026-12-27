@@ -1000,7 +1000,6 @@ fn patch_into(
                 ..Default::default()
             },
             no_changes: cuts.is_empty(),
-            unwritten: stuck.into_iter().collect(),
             ..Default::default()
         });
     }
@@ -1015,7 +1014,7 @@ fn patch_into(
         ));
     }
     let mut o = Out::new(&ix);
-    o.unwritten.extend(stuck);
+    let _ = stuck;
 
     let mut seeds = vec![];
     for g in &work.deleted {
