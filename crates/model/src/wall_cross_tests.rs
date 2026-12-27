@@ -512,3 +512,33 @@ fn stacked_walls_and_walls_that_only_meet_keep_their_figures() {
     near(f.volume(tee), (5.0 - T / 2.0) * T * 3.0, 1e-9, "the stem of the T");
     near(f.volume(over), 4.0 * T * 3.0, 1e-9, "the wall above");
 }
+
+#[test]
+#[ignore = "measurement"]
+fn time_a_large_storey_with_doors_past_the_joints() {
+    use std::time::Instant;
+    const N: i64 = 40;
+    let mut f = fx();
+    let mut doors = vec![];
+    for i in 0..N {
+        for j in 0..N - 1 {
+            let (p, q, r) = (i as f64 * 4.0, j as f64 * 4.0, (j + 1) as f64 * 4.0);
+            let w = f.wall(((q, p), (r, p), 0.0, 3.0));
+            f.wall(((p, q), (p, r), 0.0, 3.0));
+            // the door ends at the node, inside the crossing wall
+            let door = OpeningSpec { along: 3.1, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+            doors.push((w, door, Default::default()));
+        }
+    }
+    let t = Instant::now();
+    f.m.add_openings_with(&doors).unwrap();
+    println!("TIMING {} doors added: {:?}", doors.len(), t.elapsed());
+    let t = Instant::now();
+    crate::regen::full(&f.m.db).unwrap();
+    println!("TIMING full recompute: {:?}", t.elapsed());
+    let t = Instant::now();
+    for (w, ..) in doors.iter().take(100) {
+        f.m.joined_body("wall", *w).unwrap();
+    }
+    println!("TIMING 100 wall solids: {:?}", t.elapsed());
+}
