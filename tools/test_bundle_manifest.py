@@ -160,6 +160,47 @@ class BundleManifest(unittest.TestCase):
         self.assertIn("manifest.json", names)
         self.assertIn("snippets/ddc-app-0/inline0.js.br", names)
 
+    def test_the_site_does_not_rewrite_text_to_its_packed_copy(self):
+        rules = [x for x in (WEB / "site.htaccess").read_text(encoding="utf-8").splitlines()
+                 if x.startswith("RewriteRule")]
+        self.assertEqual(len(rules), 2)
+        for rule in rules:
+            kinds = re.search(r"\(\?:([a-z|]+)\)", rule).group(1).split("|")
+            self.assertEqual(sorted(kinds), ["ddc", "ttf", "wasm"])
+
+    def test_site_check_finds_js_and_json_packed_twice(self):
+        import gzip, threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        app = self.dist / "site"
+        app.mkdir()
+        (app / "a.js").write_bytes(b"export {}\n" * 50)
+        (app / "b.json").write_bytes(b'{"k": 1}' * 50)
+        twice = [False]
+
+        class Host(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = gzip.compress((app / self.path.split("?")[0].lstrip("/")).read_bytes())
+                body = gzip.compress(body) if twice[0] else body
+                self.send_response(200)
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Host)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        self.assertEqual(bm.url_problems(app, url, "1"), [])
+        twice[0] = True
+        bad = bm.url_problems(app, url, "1")
+        self.assertEqual({x.split()[0] for x in bad}, {"a.js", "b.json"})
+
     def test_site_adds_the_packed_copies_of_the_same_bundle_only(self):
         try:
             import brotli

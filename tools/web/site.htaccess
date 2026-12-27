@@ -6,13 +6,14 @@ SetEnvIf Request_URI "\.(wasm|js|json|ttf|ddc)(\.br|\.gz)?$" no-gzip=1 no-brotli
 </IfModule>
 <IfModule mod_headers.c>
 <IfModule mod_rewrite.c>
+# no js or json here: the live host packs text itself and would pack a copy a second time
 RewriteEngine On
 RewriteCond %{HTTP:Accept-Encoding} \bbr\b
 RewriteCond %{REQUEST_FILENAME}.br -f
-RewriteRule ^(.+\.(?:wasm|js|json|ttf|ddc))$ $1.br [L]
+RewriteRule ^(.+\.(?:wasm|ttf|ddc))$ $1.br [L]
 RewriteCond %{HTTP:Accept-Encoding} \bgzip\b
 RewriteCond %{REQUEST_FILENAME}.gz -f
-RewriteRule ^(.+\.(?:wasm|js|json|ttf|ddc))$ $1.gz [L]
+RewriteRule ^(.+\.(?:wasm|ttf|ddc))$ $1.gz [L]
 </IfModule>
 <FilesMatch "\.br$">
 Header set Content-Encoding br
