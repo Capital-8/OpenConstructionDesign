@@ -530,6 +530,27 @@ fn walking_starts_where_the_eye_was() {
 }
 
 #[test]
+fn walking_starts_at_eye_height_on_the_current_level() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.set_level(up);
+    r.settle();
+    assert!(r.a.view.camera.eye().z > 5.0, "seen from above");
+    assert!(r.a.run("view.walk"));
+    r.settle();
+    let c = &r.a.view.camera;
+    assert!((c.eye().z - ddc_render::nav::EYE_HEIGHT).abs() < 1e-3, "over the floor of the level: {}", c.eye().z);
+    assert!(c.pitch.abs() < 1e-3, "looks ahead, not down");
+    // leaving and starting again from where one stands moves nothing
+    let was = c.eye();
+    assert!(r.a.run("view.walk"));
+    assert!(r.a.run("view.walk"));
+    r.settle();
+    assert!((r.a.view.camera.eye() - was).length() < 1e-3);
+}
+
+#[test]
 fn hiding_the_category_of_a_column_leaves_the_other_things() {
     let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
     let w = r.walls()[0];
