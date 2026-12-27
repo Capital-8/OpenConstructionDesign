@@ -681,11 +681,15 @@ const FREE_PICTURES: [&str; 5] =
 /// belongs to the last assistant message before it.
 fn bound_pictures(messages: &[Message]) -> Vec<(usize, usize)> {
     let mut free: Vec<&str> = Vec::new();
+    for p in messages.iter().flat_map(|m| &m.parts) {
+        if let Part::ToolCall { id, name, .. } = p {
+            if FREE_PICTURES.contains(&name.as_str()) {
+                free.push(id);
+            }
+        }
+    }
     let mut out = Vec::new();
     for (i, m) in messages.iter().enumerate() {
-        if m.role == Role::Assistant {
-            free.clear();
-        }
         for (k, p) in m.parts.iter().enumerate() {
             match p {
                 Part::ToolCall { id, name, .. } if FREE_PICTURES.contains(&name.as_str()) => free.push(id),
