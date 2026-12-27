@@ -462,3 +462,19 @@ fn the_corridor_of_an_apartment_section_powers_every_floor() {
         }
     }
 }
+
+#[test]
+fn every_cooker_hood_has_power() {
+    for b in [briefs()[0].clone(), briefs()[1].clone()] {
+        let p = build_project(&parse_spec(&b).unwrap()).unwrap();
+        let mut hoods = 0;
+        for (k, st) in p.storeys.iter().enumerate() {
+            for (i, _) in st.layout.fixtures.iter().enumerate().filter(|(_, f)| f.family == "Cooker Hood") {
+                hoods += 1;
+                let fed = p.services.links.iter().any(|l| l.storey == k && l.fixture == i && l.connector == "Power");
+                assert!(fed, "{}: hood {i} of storey {k} has no power", b["typology"]);
+            }
+        }
+        assert!(hoods > 0, "{}: no hood", b["typology"]);
+    }
+}

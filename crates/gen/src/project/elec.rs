@@ -1595,7 +1595,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     lux_short += 1;
                 }
             }
-            let taps = tap_hoods(&mut b.runs, k, e, &st.layout.fixtures);
+            let taps = tap_hoods(&mut b.runs, e, &st.layout.fixtures);
             room_runs[v] = b.runs.clone();
             runs.extend(b.runs);
             for (i, load) in taps {
@@ -1758,7 +1758,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
 
 /// A cooker hood stands over its cooker, so its connector lies on the cooker's drop: no second
 /// branch off the ring fits there. The drop is split at the connector; returns (fixture, load).
-fn tap_hoods(runs: &mut Vec<GRun>, k: usize, e: f64, fixtures: &[GFixture]) -> Vec<(usize, f64)> {
+fn tap_hoods(runs: &mut Vec<GRun>, e: f64, fixtures: &[GFixture]) -> Vec<(usize, f64)> {
     let mut out = vec![];
     for (i, f) in fixtures.iter().enumerate().filter(|(_, f)| f.family == "Cooker Hood") {
         for port in svc::svc_ports(f).into_iter().filter(|c| c.sys == SvcSys::Power) {
