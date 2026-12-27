@@ -473,7 +473,7 @@ jobs:
 
   h01:
     name: h01 in turn (${{ matrix.profile }})
-    if: ${{ !!inputs.measure_head }}
+    if: ${{ !!inputs.measure_head && inputs.measure_base != 'lanes' }}
     runs-on: windows-latest
     timeout-minutes: 340
     strategy:
@@ -496,7 +496,7 @@ jobs:
       - run: python -u tool/tools/measure_h01.py ${{ matrix.profile }}
   lane:
     name: generator ddc-app (${{ matrix.part }})
-    if: ${{ !!inputs.measure_head }}
+    if: ${{ !!inputs.measure_head && inputs.measure_base != 'lanes' }}
     runs-on: windows-latest
     timeout-minutes: 200
     strategy:
@@ -516,3 +516,34 @@ jobs:
         with: {python-version: "3.12"}
       - run: python -u ../tool/tools/measure_lane.py ${{ matrix.part }}
         working-directory: src
+  parts:
+    name: generator ddc-app ${{ matrix.shard }}
+    if: ${{ !!inputs.measure_head && inputs.measure_base == 'lanes' }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.measure_head }}"}
+      - uses: ./.github/actions/crate-test
+        with: {crate: ddc-app, shard: "${{ matrix.shard }}", tier: generator}
+  names:
+    name: names of the generator jobs
+    if: ${{ !!inputs.measure_head && inputs.measure_base == 'lanes' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.measure_head }}"}
+      - uses: actions/checkout@v4
+        with: {path: tool}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - run: python -u tool/tools/measure_lists.py
