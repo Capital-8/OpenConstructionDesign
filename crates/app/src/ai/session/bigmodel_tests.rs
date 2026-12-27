@@ -395,3 +395,14 @@ fn a_page_of_elements_reads_its_own_properties_only() {
         assert_eq!(a, b);
     }
 }
+
+#[test]
+fn a_filter_with_a_bare_length_says_what_it_was_read_as() {
+    let (ed, ..) = imported();
+    let mut r = PureRun::of_editor(&ed, "big_read_as");
+    let v = reply(&r.call("query_elements", &json!({"filter": "wall height>3"})));
+    assert!(v.to_string().contains("height 3 was read as 0.003 m"), "{v}");
+    let v = reply(&r.call("query_elements", &json!({"filter": "wall height>3m"})));
+    assert!(!v.to_string().contains("was read as"), "{v}");
+}
+
