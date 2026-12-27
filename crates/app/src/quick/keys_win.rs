@@ -688,7 +688,6 @@ pub fn undo_import(app: &mut EditorApp) {
 /// dropped as "Keep": capture() ignores keys while it waits.
 fn chip_clicked(ku: &mut Ui, id: &str, recording: bool) {
     ku.capture = if recording { None } else { Some(id.to_string()) };
-    ku.pending = None;
     ku.hint = None;
 }
 
