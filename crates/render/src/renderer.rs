@@ -2061,6 +2061,7 @@ impl Renderer {
     /// New scene: only chunks with changed content are uploaded to the GPU.
     pub fn set_scene(&mut self, device: &wgpu::Device, scene: &Scene) {
         self.chunks.sync(device, scene);
+        self.round_cache.keep_for(&scene.meshes, &scene.instanced);
         self.round_src = Some((scene.meshes.clone(), scene.instanced.clone()));
         self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
