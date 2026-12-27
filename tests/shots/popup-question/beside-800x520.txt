@@ -1,0 +1,18 @@
+# The same in the smallest window, then after the answer: the popup is back.
+size 800x520
+update-demo toast
+frames 40
+shot 0-popup.png
+ai-demo asked:chat
+frames 40
+shot 1-short.png
+ai-demo asked-2000:chat
+frames 40
+shot 2-2000.png
+ai-demo asked:chat
+frames 40
+# "No": on the right in left-to-right languages, on the left in the others
+tap 653,285
+tap 133,286
+frames 60
+shot 3-after.png
