@@ -1,0 +1,33 @@
+size 3840x2400
+scale 2
+lang en
+theme light
+open ../show2/block_site.ddc
+level Level 1
+ctx-bar hidden
+props-width 360
+fold left=0,status=0
+recalc
+frames 10
+plan-hide mep
+fit
+frames 10
+quiet
+shot gen-plan.png
+level Level 4
+plan-hide mep
+fit
+frames 10
+shot gen-level.png
+run view.3d
+wait 2
+hide-cats mep
+run view.style_realistic
+sky evening
+render preset=final sun=235/28
+drag 800,600 2,2 4 m
+select-id wall 4
+cam 6,-36,22 18,7,7
+frames 10
+wait 4
+shot gen-3d.png
