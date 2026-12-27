@@ -849,3 +849,12 @@ fn detail_line_takes_typed_lengths_like_the_wall_tool() {
     assert!((pts[2].0 - 3.0).abs() < 1e-6 && (pts[2].1 - 2.0).abs() < 1e-6, "{pts:?}");
     assert!(e.wall_draft().input.is_empty());
 }
+
+#[test]
+fn select_all_takes_the_annotations_of_the_plan() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    assert!(a.run("edit.select_all"));
+    assert!(a.ed.selection.contains(&Sel::Anno(id)), "{:?}", a.ed.selection);
+}
