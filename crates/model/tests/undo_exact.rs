@@ -114,6 +114,52 @@ fn undo_exact_one_level_height() {
     one_undo("level", |h| h.m.update_level(h.top, "Roof", 6.6).unwrap());
 }
 
+fn note(h: &mut House) -> i64 {
+    let shape = AnnoShape::Line { pts: vec![(1.0, 1.0), (2.0, 1.0)], closed: false };
+    h.m.add_anno(AnnoView::Plan(h.l2), &shape, None, None).unwrap()
+}
+
+fn delete_mixed(h: &mut House, line: i64) {
+    let items = [("room", h.room), ("slab", h.slab), ("wall", h.walls[0])];
+    h.m.delete_items_and_annos("elem_delete", &items, &[line]).unwrap();
+}
+
+#[test]
+fn undo_exact_delete_of_elements_with_an_annotation() {
+    let line = std::cell::Cell::new(0);
+    one_undo_of("delete_mixed", |h| line.set(note(h)), |h| delete_mixed(h, line.get()));
+}
+
+/// A save copies the working file on its own connection, also while a deletion runs.
+#[test]
+fn a_save_during_a_deletion_finds_all_of_it_or_none() {
+    use rusqlite::{functions::FunctionFlags, Connection};
+    let mut h = house("delete_save");
+    let line = note(&mut h);
+    let path = h.path.clone();
+    let count = |db: &Connection| -> rusqlite::Result<i64> {
+        db.query_row("SELECT (SELECT count(*) FROM anno) + (SELECT count(*) FROM wall) + (SELECT count(*) FROM slab) + (SELECT count(*) FROM room)", [], |r| r.get(0))
+    };
+    let whole = count(h.m.sql()).unwrap();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let (log, file) = (seen.clone(), path.clone());
+    let look = move |_: &rusqlite::functions::Context<'_>| -> rusqlite::Result<i64> {
+        let n = count(&Connection::open(&file)?)?;
+        log.lock().unwrap().push(n);
+        Ok(n)
+    };
+    h.m.sql().create_scalar_function("saved_now", 0, FunctionFlags::SQLITE_UTF8, look).unwrap();
+    for t in ["anno", "wall", "slab", "room"] {
+        h.m.sql().execute_batch(&format!("CREATE TRIGGER look_{t} AFTER DELETE ON {t} BEGIN SELECT saved_now(); END")).unwrap();
+    }
+    delete_mixed(&mut h, line);
+    let seen = seen.lock().unwrap().clone();
+    drop(h.m);
+    let _ = std::fs::remove_file(&path);
+    assert!(seen.len() >= 4, "every deletion was watched: {seen:?}");
+    assert!(seen.iter().all(|n| *n == whole), "{whole} rows before the step, a save in it finds {seen:?}");
+}
+
 #[test]
 fn undo_exact_roof_slope() {
     one_undo("slope", |h| {
