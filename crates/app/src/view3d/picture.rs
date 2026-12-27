@@ -113,6 +113,11 @@ fn run(mut cmd: Command, words: &Path, c: &Progress) -> Result<(), String> {
     }
 }
 
+/// The linked models the program found changed.
+fn changed_links(words: &str) -> Vec<String> {
+    words.lines().filter_map(|l| l.trim().strip_prefix(crate::report_shot::LINK_CHANGED)).map(str::to_string).collect()
+}
+
 /// The last `error:` line of the program, else its last line.
 fn reason(words: &str) -> Option<String> {
     let mut lines = words.lines().rev().map(str::trim).filter(|l| !l.is_empty());
@@ -144,7 +149,7 @@ fn with_dpi(mut png: Vec<u8>, dpi: u32) -> Result<Vec<u8>, String> {
 }
 
 /// On the worker: `ed` is its own copy of the project.
-fn paint(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &Shot, to: &Path, c: &Progress) -> Result<(), String> {
+fn paint(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &Shot, to: &Path, c: &Progress) -> Result<Vec<String>, String> {
     let dir = Folder::new()?;
     let (file, out, hides) = (dir.0.join("view.ddc"), dir.0.join("view.png"), dir.0.join("shown.json"));
     shown.write(&hides)?;
@@ -152,13 +157,16 @@ fn paint(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &S
     ed.model.snapshot_to(&file).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
     cmd.args(args(&file, Some(&hides), &out, s));
-    run(cmd, &dir.0.join("words.txt"), c)?;
+    let words = dir.0.join("words.txt");
+    run(cmd, &words, c)?;
+    let changed = changed_links(&String::from_utf8_lossy(&std::fs::read(&words).unwrap_or_default()));
     c.phase(STAGES[2], 0.85, 1.0);
     let png = with_dpi(std::fs::read(&out).map_err(|e| e.to_string())?, s.dpi)?;
     if c.is_cancelled() {
         return Err(CANCELLED.to_string());
     }
-    ddc_io::fsutil::replace_durably_bytes(to, &png)
+    ddc_io::fsutil::replace_durably_bytes(to, &png)?;
+    Ok(changed)
 }
 
 /// Asks where to, then paints the 3D view as it is now with the size of its properties.
@@ -196,12 +204,16 @@ fn start(a: &mut EditorApp, mut to: PathBuf) {
         STAGES,
         file,
         move |ed, c| paint(ed, (&spec, &hides), &shot, &to, c),
-        move |a, done: Result<(), String>| {
-            let (level, text) = match done {
-                Ok(()) => (Level::Success, a.sh.cat.tf("render_pro.export_done", &[("path", &shown)])),
-                Err(e) => (Level::Error, a.sh.cat.tf("render_pro.export_failed", &[("why", &e)])),
+        move |a, done: Result<Vec<String>, String>| {
+            let (level, text) = match &done {
+                Ok(_) => (Level::Success, a.sh.cat.tf("render_pro.export_done", &[("path", &shown)])),
+                Err(e) => (Level::Error, a.sh.cat.tf("render_pro.export_failed", &[("why", e)])),
             };
             a.sh.toasts.push(level, text, None);
+            for name in done.unwrap_or_default() {
+                let text = a.sh.cat.tf("links.changed_toast", &[("name", &name)]);
+                a.sh.toasts.push(Level::Warning, text, None);
+            }
         },
     );
 }
@@ -399,42 +411,55 @@ mod tests {
         EditorApp::new(ed, None, "test".into())
     }
 
+    type Hide = fn(&mut EditorApp, crate::isolate::LinkEl);
+
+    /// Hides with `set`, in a window of its own, an element of the link in `ifc`: the wall on
+    /// y = 0 if `near`, else the other wall. The picture loads the link anew, as another run
+    /// does, from `later` if the file changed meanwhile. Returns the pixels and the report.
+    fn linked_picture(rs: &crate::RenderState, ifc: &Path, set: Option<Hide>, near: bool, later: Option<&str>) -> (Vec<u8>, serde_json::Value) {
+        let dir = Folder::new().unwrap();
+        let mut a = linked(ifc);
+        crate::report_shot::load_links(rs, &mut a).unwrap();
+        let id = a.ed.model.links().unwrap()[0].id;
+        let el = a.links.bodies_of(id).into_iter().find(|(_, k, [_, hi])| *k == "wall" && (hi[1] < 1.0) == near).expect("the link has the wall").0;
+        match set {
+            Some(set) => set(&mut a, el),
+            // nothing kept of anything: the empty picture
+            None => a.plan.b.vis.temp = crate::isolate::Temp::Isolate(Default::default()),
+        }
+        let (file, out) = (dir.0.join("shown.json"), dir.0.join("view.png"));
+        Shown::of(&a).write(&file).unwrap();
+        let s = Shot { size: (320, 200), dpi: 96, ..Default::default() };
+        let mut argv = vec!["ddc-app".to_string()];
+        argv.extend(args(Path::new("view.ddc"), Some(&file), &out, &s).into_iter().map(|x| x.into_string().unwrap()));
+        let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+        let spec = crate::view3d::saved::current_spec(&a, VIEW);
+        if let Some(text) = later {
+            std::fs::write(ifc, text).unwrap();
+        }
+        let mut ed = linked(ifc).ed;
+        ed.model.add_view3d(&spec).unwrap();
+        let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
+        let info = crate::report_shot::render(l, &fa, rs, "test".into()).unwrap();
+        let mut r = png::Decoder::new(std::io::Cursor::new(std::fs::read(&out).unwrap())).read_info().unwrap();
+        let mut px = vec![0; r.output_buffer_size()];
+        r.next_frame(&mut px).unwrap();
+        (px, info)
+    }
+
+    fn differing(a: &[u8], b: &[u8]) -> usize {
+        a.chunks(4).zip(b.chunks(4)).filter(|(a, b)| a != b).count()
+    }
+
     #[test]
     fn a_saved_picture_leaves_out_hidden_elements_of_a_linked_model() {
         let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
         let dir = Folder::new().unwrap();
         let ifc = dir.0.join("site.ifc");
         std::fs::write(&ifc, ddc_io::ifc::export_ifc(&small().0.ed.model).unwrap()).unwrap();
-        // `set` hides in a window of its own; the picture loads the link anew, as another run does
-        type Hide = fn(&mut EditorApp, crate::isolate::LinkEl);
-        let picture = |set: Option<Hide>| -> Vec<u8> {
-            let mut a = linked(&ifc);
-            crate::report_shot::load_links(&rs, &mut a).unwrap();
-            let id = a.ed.model.links().unwrap()[0].id;
-            let first = a.links.elements(&[(id, 0)]).into_iter().next().expect("the link is loaded");
-            match set {
-                Some(set) => set(&mut a, first),
-                // nothing kept of anything: the empty picture
-                None => a.plan.b.vis.temp = crate::isolate::Temp::Isolate(Default::default()),
-            }
-            let (file, out) = (dir.0.join("shown.json"), dir.0.join("view.png"));
-            Shown::of(&a).write(&file).unwrap();
-            let s = Shot { size: (320, 200), dpi: 96, ..Default::default() };
-            let mut argv = vec!["ddc-app".to_string()];
-            argv.extend(args(Path::new("view.ddc"), Some(&file), &out, &s).into_iter().map(|x| x.into_string().unwrap()));
-            let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
-            let spec = crate::view3d::saved::current_spec(&a, VIEW);
-            let mut ed = linked(&ifc).ed;
-            ed.model.add_view3d(&spec).unwrap();
-            let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
-            crate::report_shot::render(l, &fa, &rs, "test".into()).unwrap();
-            let mut r = png::Decoder::new(std::io::Cursor::new(std::fs::read(&out).unwrap())).read_info().unwrap();
-            let mut px = vec![0; r.output_buffer_size()];
-            r.next_frame(&mut px).unwrap();
-            px
-        };
+        let picture = |set: Option<Hide>| linked_picture(&rs, &ifc, set, true, None).0;
         let empty = picture(None);
-        let ink = |set: Hide| picture(Some(set)).chunks(4).zip(empty.chunks(4)).filter(|(a, b)| a != b).count();
+        let ink = |set: Hide| differing(&picture(Some(set)), &empty);
         let all = ink(|_, _| {});
         assert!(all > 500, "the linked model covers {all} pixels");
         let hides: [(&str, Hide); 3] = [
@@ -448,6 +473,37 @@ mod tests {
             let n = ink(set);
             assert!(n > 0 && n < all - all / 50, "one linked element {what}: {n} of {all} pixels");
         }
+    }
+
+    #[test]
+    fn a_changed_linked_file_never_hides_another_element() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = Folder::new().unwrap();
+        let ifc = dir.0.join("site.ifc");
+        let (mut source, near, _) = small();
+        let before = ddc_io::ifc::export_ifc(&source.ed.model).unwrap();
+        let crate::editor::Sel::Wall(near) = near else { panic!("a wall") };
+        // the first wall leaves the file, so every place after it moves up
+        source.ed.model.delete_wall(near).unwrap();
+        let after = ddc_io::ifc::export_ifc(&source.ed.model).unwrap();
+        let picture = |set: Hide, near: bool, later: Option<&str>| {
+            std::fs::write(&ifc, &before).unwrap();
+            linked_picture(&rs, &ifc, Some(set), near, later)
+        };
+        let hide: Hide = |a, e| a.plan.b.vis.hide_link(e);
+        let (unhidden, _) = picture(|_, _| {}, true, Some(&after));
+        let (gone, info) = picture(hide, true, Some(&after));
+        assert_eq!(differing(&gone, &unhidden), 0, "nothing else is hidden for the lost wall");
+        assert_eq!(info["links_changed"], serde_json::json!(["site"]));
+        let (other, info) = picture(hide, false, Some(&after));
+        assert!(differing(&other, &unhidden) > 0, "the other wall is still found by its GlobalId");
+        assert!(info.get("links_changed").is_none(), "{info}");
+    }
+
+    #[test]
+    fn the_changed_links_are_read_from_the_words_of_the_program() {
+        assert_eq!(changed_links("note: x\nlink-changed: site\nlink-changed: roof plan\n"), ["site", "roof plan"]);
+        assert!(changed_links("error: no\n").is_empty());
     }
 
     #[test]
