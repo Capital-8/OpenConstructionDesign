@@ -135,7 +135,8 @@ impl PerfConfig {
         self.tris_still = tris;
         if class == GpuClass::Cpu {
             self.big_tris = 500_000;
-            (self.tris_moving, self.tris_moving_least, self.moving_ms) = (1_000_000, 250_000, 400.0);
+            // passes alone take 250 to 430 ms here: a shorter aim costs detail and wins little
+            (self.tris_moving, self.tris_moving_least, self.moving_ms) = (500_000, 350_000, 500.0);
         }
         self
     }
@@ -1026,7 +1027,7 @@ mod tests {
     #[test]
     fn a_slow_turn_draws_less_and_then_keeps_its_detail() {
         let c = PerfConfig::default().for_class(GpuClass::Cpu);
-        let (limits, ms) = turning(&c, 100.0, 5_000_000, 40);
+        let (limits, ms) = turning(&c, 400.0, 5_000_000, 40);
         assert!(ms <= c.moving_ms * 1.2, "{ms} ms");
         assert!(limits[8..].windows(2).all(|w| w[0] == w[1]), "the detail swings: {limits:?}");
         assert!(limits[39] > c.tris_moving_least, "no less than the time asks for");
