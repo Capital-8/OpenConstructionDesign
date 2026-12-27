@@ -125,6 +125,10 @@ fn everything_typed_after_a_command_reaches_its_tool() {
             next.chars().for_each(|c| button.frame(press(&c.to_string())));
             let want = typed_state(&button);
             for ((order, send), gap) in ORDERS.into_iter().flat_map(|o| [0, 1, 10].map(|gap| (o, gap))) {
+                // with no tool on at the start of a frame its minus is the zoom key's (`nav_keys::frame`)
+                if (next, gap) == ("-", 0) {
+                    continue;
+                }
                 let mut w = Win::new();
                 w.frame(send(&seq[..1]));
                 let mut second = send(&seq[1..]);
