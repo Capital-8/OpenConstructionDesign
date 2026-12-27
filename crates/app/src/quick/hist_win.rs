@@ -86,16 +86,47 @@ const COUNTED_STEPS: usize = 50;
 /// Element words in one row.
 const COUNTED_KINDS: usize = 2;
 
-/// What each done step touched ("wall ×4, opening"), index = depth - 1; empty when unknown.
-fn step_elements(app: &EditorApp) -> Vec<String> {
-    let steps = step_seqs(app);
-    let older = steps.len().saturating_sub(COUNTED_STEPS);
+/// What the history window has read so far. A done step's rows do not change when a newer step
+/// is added, so each is read once.
+#[derive(Default)]
+struct Elements {
+    db: usize,
+    /// Per journal operation: what tells it from another with the same number, and its rows.
+    rows: std::collections::HashMap<i64, (OpIdentity, Vec<(String, i64)>)>,
+    /// Words per step, index = depth - 1; undone steps keep what they said.
+    words: Vec<String>,
+}
+
+type OpIdentity = (String, i64, Option<i64>);
+
+/// What each step touched ("wall ×4, opening"), index = depth - 1; empty when unknown.
+fn step_elements(app: &EditorApp, kept: &mut Elements) -> Vec<String> {
+    let db = std::ptr::from_ref(app.ed.model.sql()) as usize;
+    if kept.db != db {
+        *kept = Elements { db, ..Elements::default() };
+    }
+    let ops = app.ed.step_ops();
+    let older = ops.len().saturating_sub(COUNTED_STEPS);
+    let journal = app.ed.model.journal(ops.iter().sum()).unwrap_or_default();
+    // newest first: the steps being counted take it from the front
+    let counted: usize = ops[older..].iter().sum();
+    let wanted: std::collections::HashMap<i64, OpIdentity> = journal
+        .into_iter()
+        .take(counted)
+        .map(|e| (e.seq, (e.kind, e.element, e.ts)))
+        .collect();
+    kept.rows.retain(|seq, v| wanted.get(seq) == Some(&v.0));
+    if let Some(&first) = wanted.keys().filter(|q| !kept.rows.contains_key(q)).min() {
+        for (seq, rows) in app.ed.model.op_element_ids_since(first).unwrap_or_default() {
+            if let Some(id) = wanted.get(&seq) {
+                kept.rows.insert(seq, (id.clone(), rows));
+            }
+        }
+    }
     let one = |seqs: &Vec<i64>| {
-        let rows: std::collections::BTreeSet<(String, i64)> = seqs
-            .iter()
-            .flat_map(|&q| app.ed.model.op_element_ids(q).unwrap_or_default())
-            .collect();
-        let words = KINDS.iter().filter_map(|&(table, _)| {
+        let rows: std::collections::BTreeSet<&(String, i64)> =
+            seqs.iter().filter_map(|q| kept.rows.get(q)).flat_map(|v| &v.1).collect();
+        let mut words = KINDS.iter().filter_map(|&(table, _)| {
             let n = rows.iter().filter(|r| r.0.eq_ignore_ascii_case(table)).count();
             let word = kind_word(&app.sh.cat, table);
             match n {
@@ -104,24 +135,38 @@ fn step_elements(app: &EditorApp) -> Vec<String> {
                 n => Some(format!("{word} ×{n}")),
             }
         });
-        words.take(COUNTED_KINDS).collect::<Vec<_>>().join(", ")
+        let mut said = words.by_ref().take(COUNTED_KINDS).collect::<Vec<_>>().join(", ");
+        if words.next().is_some() {
+            said.push_str(", …");
+        }
+        said
     };
-    steps.iter().enumerate().map(|(i, q)| if i < older { String::new() } else { one(q) }).collect()
+    let steps = step_seqs(app);
+    let mut words: Vec<String> = steps.iter().enumerate().map(|(i, q)| if i < older { String::new() } else { one(q) }).collect();
+    let undone = app.ed.history().1.len();
+    words.extend(kept.words.iter().skip(steps.len()).take(undone).cloned());
+    kept.words = words.clone();
+    words
 }
 
-/// [`step_elements`], read again only after the model or the history changed.
+/// [`step_elements`], worked out again only after the model or the history changed.
 fn kept_step_elements(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Vec<String>> {
+    type Key = (u64, usize, String);
+    #[derive(Default)]
+    struct Shown {
+        key: Key,
+        words: std::sync::Arc<Vec<String>>,
+        kept: Elements,
+    }
     let id = egui::Id::new("ddc.history.elements");
     let key = (app.ed.model.sql().total_changes(), app.ed.undo_len(), app.sh.cat.t("history.kind.wall"));
-    type Kept = ((u64, usize, String), std::sync::Arc<Vec<String>>);
-    if let Some((k, v)) = ctx.data(|d| d.get_temp::<Kept>(id)) {
-        if k == key {
-            return v;
-        }
+    let shown = ctx.data_mut(|d| d.get_temp_mut_or_default::<std::sync::Arc<std::sync::Mutex<Shown>>>(id).clone());
+    let Ok(mut shown) = shown.lock() else { return Default::default() };
+    if shown.key != key {
+        shown.words = std::sync::Arc::new(step_elements(app, &mut shown.kept));
+        shown.key = key;
     }
-    let v = std::sync::Arc::new(step_elements(app));
-    ctx.data_mut(|d| d.insert_temp::<Kept>(id, (key, v.clone())));
-    v
+    shown.words.clone()
 }
 
 /// Tables a conflict may name, with the element word users know them by.
@@ -561,11 +606,12 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                 .show(ui, |ui| {
                     for (depth, text, undone) in &rows {
                         let k = depth.checked_sub(1).filter(|_| !*undone);
+                        let words = depth.checked_sub(1).and_then(|k| elements.get(k));
                         let mark = k.and_then(|k| marks.get(k)).and_then(|m| m.as_ref());
                         let reverted = mark.is_some_and(|b| b.reverted);
                         let style = row_style(*depth, cur, *undone, reverted);
                         let tip = k.and_then(|k| tips.get(k)).cloned().flatten();
-                        let full = match k.and_then(|k| elements.get(k)).filter(|e| !e.is_empty()) {
+                        let full = match words.filter(|e| !e.is_empty()) {
                             Some(e) => format!("{text} · {e}"),
                             None => text.clone(),
                         };
@@ -784,9 +830,38 @@ mod tests {
         a.ed.set_mode(Mode::Rect);
         a.ed.handle(Event::Press(v2(0.0, 0.0)));
         a.ed.handle(Event::Release(v2(4.0, 3.0)));
-        let got = step_elements(&a);
+        let got = step_elements(&a, &mut Elements::default());
         assert_eq!(got.len(), 1);
         assert_eq!(got[0], format!("{} ×4", a.sh.cat.t("history.kind.wall")));
+    }
+
+    #[test]
+    fn a_step_of_many_operations_is_read_once() {
+        let mut a = app();
+        let wall_type = a.ed.model.wall_type_usage().unwrap()[0].id;
+        let level = a.ed.level;
+        let many = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+            for i in 0..500 {
+                let (x, y) = ((i % 25) as f64 * 4.0, (i / 25) as f64 * 3.0);
+                let w = ddc_model::WallSpec { a: (x, y), b: (x + 2.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                m.add_walls(&[w])?;
+            }
+            Ok(())
+        }));
+        a.ed.run_op(many).unwrap();
+        let mut kept = Elements::default();
+        let start = std::time::Instant::now();
+        let got = step_elements(&a, &mut kept);
+        println!("history first read, 500 operations: {:?}", start.elapsed());
+        assert_eq!(got[0], format!("{} ×500", a.sh.cat.t("history.kind.wall")));
+        a.ed.run_op(level_op("Attic", 9.0)).unwrap();
+        let start = std::time::Instant::now();
+        let got = step_elements(&a, &mut kept);
+        println!("history after one more edit: {:?}", start.elapsed());
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[1], a.sh.cat.t("history.kind.level"));
+        a.ed.jump_history(1);
+        assert_eq!(step_elements(&a, &mut kept).len(), 2, "an undone step keeps its words");
     }
 
     #[test]
