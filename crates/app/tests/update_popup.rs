@@ -736,7 +736,9 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
             let keys = ["start.new", "start.open", "start.tutorial", "first.start", "start.drop", "start.news_all", "brand.family.academy"];
             let mut met = std::collections::BTreeSet::new();
             let mut beside = beside_popup(&w);
-            assert!(beside || scale == 1.0, "{at}: the column beside the popup is cut too");
+            // right to left a narrow window has the popup under both columns: both end above it
+            let both = lang.is_rtl() && size.x < 1366.0;
+            assert!(beside || scale == 1.0 || both, "{at}: the column beside the popup is cut too");
             w.frame(vec![Event::PointerMoved(egui::pos2(150.0, 200.0))]);
             for _ in 0..80 {
                 met.extend(whole_labels(&w, &keys));
@@ -749,7 +751,7 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
                 beside |= beside_popup(&w);
             }
             let missed: Vec<_> = keys.iter().filter(|k| !met.contains(*k)).collect();
-            assert!(beside, "{at}: the column beside the popup is cut too");
+            assert!(beside || both, "{at}: the column beside the popup is cut too");
             assert!(missed.is_empty(), "{at}: never in sight {missed:?}");
             // at the end of the page the news end above the popup
             let news = |r: &Rect| r.left() > 320.0 && r.is_positive() && r.bottom() > size.y / 2.0;
@@ -1393,4 +1395,20 @@ fn update_popup_is_whole_mirrored_and_off_the_start_cards_in_every_language() {
     }
     picture_question(None);
     assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// No line of the start page runs under the popup, on either side.
+#[test]
+fn update_popup_covers_no_text_of_the_start_page() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    for lang in [Lang::En, Lang::Ar, Lang::He, Lang::Fa, Lang::Ur] {
+        let mut w = Win::start_as(true, lang, 1.0);
+        w.size = egui::vec2(1000.0, 600.0);
+        w.frames(8);
+        let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+        let under = |r: &Rect| r.is_positive() && r.intersects(popup.shrink(1.0)) && !popup.expand(1.0).contains_rect(*r);
+        let cut: Vec<_> = w.seen.iter().filter(|(_, r, _)| under(r)).collect();
+        assert!(cut.is_empty(), "{lang:?}: under the popup {popup:?}: {cut:?}");
+    }
 }
