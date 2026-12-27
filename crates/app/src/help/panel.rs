@@ -657,7 +657,7 @@ mod tests {
                             let mut row = first.rect().translate(t.pos.to_vec2());
                             let x = t.pos.x + first.pos.x;
                             (row.min.x, row.max.x) = (x + first.glyphs.first()?.pos.x, x + first.glyphs.last()?.max_x());
-                            Some((t.galley.text() == "\u{2022}", row))
+                            Some((t.galley.text().trim() == "\u{2022}", row))
                         }
                         _ => None,
                     })
