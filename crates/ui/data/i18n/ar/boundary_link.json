@@ -25,5 +25,7 @@
  "boundary_link.follow.moved": "الجدران التي تحركت مع الأرضية: {n}",
  "boundary_link.follow.partial": "على الأرضية جزئيًا فقط، لم تُنقل: {walls}",
  "boundary_link.follow.kept": "لم تُنقل لأن فتحة أو قمة مرسومة لن تتسع: {walls}",
+ "boundary_link.follow.columns": "أعمدة تحركت مع الأرضية: {n}",
+ "boundary_link.follow.columns_kept": "لم تُنقل، لن يبقى للعمود ارتفاع: {columns}",
  "boundary_link.follow.blocked": "لا يمكن للأرضية {slab} اتباع الجدار {wall}: سيصبح المخطط غير صالح"
 }
