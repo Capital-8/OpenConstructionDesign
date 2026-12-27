@@ -1778,6 +1778,44 @@ mod tests {
         }
     }
 
+    /// A long read-only value (the description of a door's type) is cut before its name.
+    #[test]
+    fn a_long_value_stays_clear_of_its_label() {
+        for side in [egui::Align::Min, egui::Align::Max] {
+            for wide in [260.0, 340.0] {
+                let ctx = egui::Context::default();
+                ddc_ui::theme::install_fonts(&ctx);
+                let long = "Single swing door, hinged, with frame, threshold and closer. ".repeat(3);
+                let mut found = Vec::new();
+                for _ in 0..3 {
+                    let out = ctx.run(egui::RawInput::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            ui.set_max_width(wide);
+                            ui.with_layout(egui::Layout::top_down(side), |ui| {
+                                props(ui, "t", |ui| kv(ui, "Description", long.as_str()));
+                            });
+                        });
+                    });
+                    found = out
+                        .shapes
+                        .iter()
+                        .filter_map(|c| match &c.shape {
+                            egui::Shape::Text(t) => {
+                                let r = t.galley.rect.translate(t.pos.to_vec2());
+                                Some((t.galley.text().to_owned(), r))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                }
+                let at = |s: &str| found.iter().find(|x| x.0 == s).map(|x| x.1).expect(s);
+                let (label, value) = (at("Description"), at(&long));
+                assert!(!label.intersects(value), "{side:?} {wide}: {label:?} under {value:?}");
+                assert!(value.width() > VAL_W, "{side:?} {wide}: {value:?}");
+            }
+        }
+    }
+
     /// A long name borrows the free part of the value cell; mirrored, that part is beside the
     /// name too, so it never runs over the number, and the unit stays at the number.
     #[test]
