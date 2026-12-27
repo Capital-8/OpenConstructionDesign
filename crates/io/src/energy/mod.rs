@@ -1490,7 +1490,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 match pitched_over {
                     Some(pieces) => {
                         sloped_rooms += 1;
-                        for s in surfaces.iter_mut().filter(|s| s.space == i && s.tilt == 90.0 && s.source.starts_with("wall:")) {
+                        // a wall shared with another room is written once for both: it keeps the room height
+                        let own = |s: &&mut Surface| s.space == i && !matches!(s.boundary, Boundary::Space(_));
+                        for s in surfaces.iter_mut().filter(own).filter(|s| s.tilt == 90.0 && s.source.starts_with("wall:")) {
                             under_roof(s, &pieces);
                         }
                         for piece in pieces {
@@ -1509,7 +1511,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     }
     if sloped_rooms > 0 {
         warnings.push(format!(
-            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the walls of the room end at the roof, its volume stays that of the room height"
+            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the outer walls of the room end at the roof, its volume stays that of the room height"
         ));
     }
     if other_openings > 0 {
