@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- The generator keeps a place on the room's cable ring for the feed of a small room behind it: a socket steps aside, so a storage room or a WC is no longer left without power.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
