@@ -665,9 +665,11 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
 fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
     let Some((_, text)) = &mut v.nav.renaming else { return };
     let id = ui.id().with(("v3d_rename", vid));
+    let all = text.chars().count();
     let r = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(f32::INFINITY));
     if r.lost_focus() {
-        let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        // taken here: the first Esc ends the field, the list stays for the next one
+        let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         let name = text.trim().to_string();
         if !esc && !name.is_empty() && name != old {
             v.nav.pending.push(Action::Rename(vid, name));
@@ -675,6 +677,11 @@ fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
         v.nav.renaming = None;
     } else if !r.has_focus() {
         r.request_focus();
+        // the old name is selected: typing replaces it
+        let mut st = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        let c = egui::text::CCursor::new;
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::two(c(0), c(all))));
+        st.store(ui.ctx(), id);
     }
 }
 
@@ -1306,12 +1313,13 @@ mod hint_tests {
 mod rename_tests {
     use super::*;
 
-    /// The row with the name field: a frame to take the focus, one to type `text` over it, one with `key`.
+    /// The row with the name field: a frame to take the focus, one to type `text` over the old name,
+    /// one with `key`, which nobody after the row may see again when it is Esc.
     fn typed(text: &str, key: egui::Key) -> Viewport {
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
         let mut v = Viewport::new();
-        v.nav.renaming = Some((7, String::new()));
+        v.nav.renaming = Some((7, "Old".into()));
         let press = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
         for ev in [vec![], vec![], vec![egui::Event::Text(text.into())], vec![press(key)], vec![]] {
             let input = egui::RawInput {
@@ -1324,6 +1332,7 @@ mod rename_tests {
                     if v.nav.renaming.is_some() {
                         rename_row(&mut v, ui, 7, "Old");
                     }
+                    assert!(!ui.input(|i| i.key_pressed(egui::Key::Escape)), "Esc would close the list as well");
                 });
             });
         }
