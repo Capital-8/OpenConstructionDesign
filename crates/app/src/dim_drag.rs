@@ -140,6 +140,11 @@ impl DimDrag {
         self.unplaced.as_deref()
     }
 
+    #[cfg(test)]
+    pub(crate) fn first_hit(&self) -> Option<Rect> {
+        self.hits.first().copied()
+    }
+
     /// Whether `p` is on an arrow of the last frame, so the view must not take the press.
     pub fn over(&self, p: Pos2) -> bool {
         self.active.is_some() || self.hits.iter().chain(&self.hidden).any(|r| r.contains(p))
