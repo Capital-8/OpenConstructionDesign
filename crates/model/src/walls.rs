@@ -1235,10 +1235,47 @@ pub(crate) fn lean_ignored(db: &Connection) -> Result<Vec<ElementWarning>, Error
     Ok(out)
 }
 
+/// Start of the message about an opening above the top of its wall.
+const ABOVE_TOP: &str = "opening above wall top (";
+
+/// The message about an opening above the top of its wall. The numbers are whole millimetres,
+/// rounded so that an opening lowered by their difference fits.
+fn above_top_text(head: f64, top: f64, roof: bool) -> String {
+    let head = (head * 1e3 - 1e-6).ceil() / 1e3;
+    let top = (top * 1e3 + 1e-6).floor() / 1e3;
+    let by = head - top;
+    let way = if roof {
+        format!("the roof lowers the wall here; lower the opening by {by:.3} m or raise the roof")
+    } else {
+        format!("lower the opening by {by:.3} m or raise the wall")
+    };
+    format!("{ABOVE_TOP}{head:.3} > {top:.3}): {way}; until then only the part under the top is cut")
+}
+
+/// What an [`ElementWarning`] or an issue says about an opening above the top of its wall.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AboveTop {
+    /// Head of the opening above the base of the wall, m.
+    pub head: f64,
+    /// Lowest top of the wall across the opening, m.
+    pub top: f64,
+    /// A roof set that top.
+    pub roof: bool,
+}
+
+impl AboveTop {
+    /// Reads the message back, for a text in the user's language and units.
+    pub fn parse(message: &str) -> Option<AboveTop> {
+        let (numbers, way) = message.strip_prefix(ABOVE_TOP)?.split_once(')')?;
+        let (head, top) = numbers.split_once(" > ")?;
+        Some(AboveTop { head: head.parse().ok()?, top: top.parse().ok()?, roof: way.starts_with(": the roof") })
+    }
+}
+
 /// Openings protruding above their wall's top profile: (opening id, description).
 pub(crate) fn openings_above_top(db: &Connection) -> Result<Vec<(i64, String)>, Error> {
     let mut st = db.prepare(
-        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile FROM opening o \
+        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile, w.top_auto = 1 OR w.top_roof IS NOT NULL FROM opening o \
          JOIN wall w ON w.id = o.wall \
          WHERE w.top_profile IS NOT NULL AND w.bulge = 0 ORDER BY o.id",
     )?;
@@ -1247,19 +1284,16 @@ pub(crate) fn openings_above_top(db: &Connection) -> Result<Vec<(i64, String)>, 
             r.get::<_, i64>(0)?,
             [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
             r.get::<_, String>(5)?,
+            r.get::<_, bool>(6)?,
         ))
     })?;
     let mut out = vec![];
     for row in rows {
-        let (id, [along, width, sill, height], text) = row?;
+        let (id, [along, width, sill, height], text, roof) = row?;
         if let Some(t) = parse_top_profile(&text) {
             let h = ddc_geom::top::min_height(&t, along, along + width);
             if sill + height > h + 1e-9 {
-                let head = sill + height;
-                out.push((
-                    id,
-                    format!("opening above wall top ({head:.3} > {h:.3}): only the part under the top is cut"),
-                ));
+                out.push((id, above_top_text(sill + height, h, roof)));
             }
         }
     }
@@ -2363,6 +2397,12 @@ impl Model {
     /// is shown with straight ends.
     pub fn wall_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
         self.warnings_of(level_joints)
+    }
+
+    /// Openings above the top of their wall, in the words of the integrity check.
+    pub fn opening_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+        let found = openings_above_top(&self.db)?;
+        Ok(found.into_iter().map(|(id, message)| ElementWarning { table: "opening", id, message }).collect())
     }
 
     fn warnings_of(

@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "壁の上端を超える開口",
+ "warn.opening_above_roof": "開口の上端は {head} ですが、ここでは屋根により壁が {top} に下がっています。開口を {by} 下げるか、屋根を上げてください。",
+ "warn.opening_above_top": "開口の上端は {head} ですが、ここの壁の高さは {top} しかありません。開口を {by} 下げるか、壁を高くしてください。"
+}
