@@ -6,7 +6,7 @@
 use super::project_plan;
 use ddc_model::{ElKey, Model};
 use rusqlite::types::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 /// Tables whose rows lie on the storey of their `level`.
 pub(super) const ON_LEVEL: &[&str] = &[
@@ -99,46 +99,16 @@ fn crossing(m: &Model, level: i64) -> Result<Vec<i64>, ddc_model::Error> {
     Ok(rows.into_iter().filter(|r| inside(&r.1)).map(|r| r.0).collect())
 }
 
-/// The rows of `sql` as text, by the owner id in their first column.
-fn grouped(m: &Model, sql: &str, ids: &str) -> Result<HashMap<i64, Vec<String>>, ddc_model::Error> {
-    let mut st = m.sql().prepare_cached(sql)?;
-    let n = st.column_count();
-    let mut out: HashMap<i64, Vec<String>> = HashMap::new();
-    let mut rows = st.query([ids])?;
-    while let Some(r) = rows.next()? {
-        let v: Vec<Value> = (1..n).map(|i| r.get(i)).collect::<Result<_, _>>()?;
-        out.entry(r.get(0)?).or_default().push(format!("{v:?}"));
-    }
-    Ok(out)
-}
-
-/// The rows of the elements `ids` of table `t` with their parts and properties, one query a table.
-fn elements(m: &Model, t: &str, ids: &[i64], out: &mut Rows) -> Result<(), ddc_model::Error> {
-    if ids.is_empty() {
-        return Ok(());
-    }
-    let list = format!("[{}]", ids.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
-    const IN: &str = "IN (SELECT value FROM json_each(?1))";
-    let mut own = grouped(m, &format!("SELECT id, * FROM {t} WHERE id {IN}"), &list)?;
-    let mut parts = vec![];
+fn element(m: &Model, t: &str, id: i64, out: &mut Rows) -> Result<(), ddc_model::Error> {
+    let mut v = texts(m, &format!("SELECT * FROM {t} WHERE id=?1"), id)?;
     for (part, owner, _) in PARTS.iter().filter(|p| p.2 == t) {
-        parts.push(grouped(m, &format!("SELECT {owner}, * FROM {part} WHERE {owner} {IN}"), &list)?);
+        let mut rows = texts(m, &format!("SELECT * FROM {part} WHERE {owner}=?1"), id)?;
+        rows.sort();
+        v.extend(rows);
     }
-    let mut props = grouped(
-        m,
-        &format!("SELECT ref, key, value, unit FROM prop WHERE kind='{t}' AND ref {IN} ORDER BY ref, key"),
-        &list,
-    )?;
-    for &id in ids {
-        let mut v = own.remove(&id).unwrap_or_default();
-        for part in &mut parts {
-            let mut rows = part.remove(&id).unwrap_or_default();
-            rows.sort();
-            v.extend(rows);
-        }
-        v.extend(props.remove(&id).unwrap_or_default());
-        out.insert((t.to_string(), id), v);
-    }
+    let props = format!("SELECT key, value, unit FROM prop WHERE kind='{t}' AND ref=?1 ORDER BY key");
+    v.extend(texts(m, &props, id)?);
+    out.insert((t.to_string(), id), v);
     Ok(())
 }
 
@@ -158,9 +128,13 @@ fn rows_on(m: &Model, level: i64) -> Result<Rows, ddc_model::Error> {
             .prepare_cached(&format!("SELECT id FROM {t} WHERE level=?1 ORDER BY id"))?
             .query_map([level], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        elements(m, t, &ids, &mut out)?;
+        for id in ids {
+            element(m, t, id, &mut out)?;
+        }
     }
-    elements(m, "mep_run", &crossing(m, level)?, &mut out)?;
+    for id in crossing(m, level)? {
+        element(m, "mep_run", id, &mut out)?;
+    }
     Ok(out)
 }
 
@@ -237,7 +211,6 @@ mod tests {
         assert_eq!(rise("0 0 2.5;0 0 9"), Some((2.5, 9.0)));
         assert_eq!(rise(""), None);
     }
-
     /// Walls with an opening and a property on the lowest level of a new model.
     fn walls(n: usize, level: i64, wall_type: i64, m: &mut Model, y: f64) -> Vec<i64> {
         let specs: Vec<ddc_model::WallSpec> = (0..n)

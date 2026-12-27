@@ -1952,40 +1952,9 @@ pub fn multi_rows(kind: &str) -> Vec<Row> {
 /// A row that is a plain stored column, read for all `ids` in one query; None for the other rows
 /// and when an id has no value there (its reader then says why).
 fn column_values(m: &Model, kind: &str, key: &str, ids: &[i64]) -> Option<Vec<f64>> {
-    let col = match (kind, key) {
-        ("wall", "geom.base_offset") => "base_offset",
-        ("slab", "geom.offset") => "offset",
-        ("slab", "geom.type") => "stype",
-        ("col", "geom.base_offset") => "base_offset",
-        ("col", "geom.top_offset") => "top_offset",
-        ("col", "geom.rotation") => "rotation",
-        ("col", "geom.x") => "x",
-        ("col", "geom.y") => "y",
-        ("col", "geom.type") => "mtype",
-        ("beam", "geom.z_start") => "az",
-        ("beam", "geom.z_end") => "bz",
-        ("beam", "geom.rotation") => "rotation",
-        ("beam", "geom.start_ext") => "start_ext",
-        ("beam", "geom.end_ext") => "end_ext",
-        ("beam", "geom.type") => "mtype",
-        ("railing", "geom.height") => "height",
-        ("railing", "geom.post_spacing") => "post_spacing",
-        ("railing", "geom.baluster_spacing") => "baluster_spacing",
-        ("railing", "geom.post") => "post",
-        ("railing", "geom.baluster") => "baluster",
-        ("railing", "geom.rail_w") => "rail_w",
-        ("railing", "geom.rail_h") => "rail_h",
-        _ => return None,
-    };
-    let list = format!("[{}]", ids.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
-    let sql = format!("SELECT id, {col} FROM {kind} WHERE id IN (SELECT value FROM json_each(?1))");
-    let mut st = m.sql().prepare_cached(&sql).ok()?;
-    let found: std::collections::HashMap<i64, f64> = st
-        .query_map([list], |r| Ok((r.get(0)?, r.get(1)?)))
-        .ok()?
-        .collect::<Result<_, _>>()
-        .ok()?;
-    ids.iter().map(|id| found.get(id).copied()).collect()
+    let row = multi_rows(kind).into_iter().find(|r| r.key == key)?;
+    (key == "geom.base_offset" || key == "geom.x")
+        .then(|| ids.iter().map(|&id| (row.get)(m, id)).collect::<Result<_, _>>().ok())?
 }
 
 /// How many of `ids` are pinned, in one query.
