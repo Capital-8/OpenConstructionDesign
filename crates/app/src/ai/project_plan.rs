@@ -2508,6 +2508,9 @@ fn sync_ducts(
     use ddc_model::{MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
     let h = &p.hvac;
     let n = p.storeys.len();
+    // after the units' systems, one of its own for every hood duct, in the order of the ducts
+    let first_hood = 2 + 2 * h.nets.len();
+    let hoods = h.ducts.iter().filter(|d| d.net == project::HOOD_NET).count();
     let comp = |cx: &CompileCx<'_>, storey: usize, i: usize| {
         let rel = if storey == n {
             slots::PLANT + i as u32
@@ -2516,11 +2519,17 @@ fn sync_ducts(
         };
         cx.slots.get(&(sy.slot0 + rel)).copied()
     };
+    let mut hood_link = first_hood;
     let mut links: Vec<(i64, String, SysRef)> = h
         .links
         .iter()
         .filter_map(|l| {
-            let s = SysRef::New(usize::from(l.net) * 2 + usize::from(l.sys == AirSys::Extract));
+            let s = if l.net == project::HOOD_NET {
+                hood_link += 1;
+                SysRef::New(hood_link - 1)
+            } else {
+                SysRef::New(usize::from(l.net) * 2 + usize::from(l.sys == AirSys::Extract))
+            };
             comp(cx, l.storey, l.fixture).map(|c| (c, l.connector.to_string(), s))
         })
         .collect();
@@ -2561,7 +2570,14 @@ fn sync_ducts(
     }
     let base = elevation_of(cx, levels[0])?;
     let mut runs = vec![];
+    let mut hood_run = first_hood;
     for (storey, sys, points, size, bend, insulation) in &pieces {
+        let sys = if *sys / 2 == usize::from(project::HOOD_NET) {
+            hood_run += 1;
+            hood_run - 1
+        } else {
+            *sys
+        };
         let shape = if size.1 > 0.0 {
             MepShape::Rect {
                 w: size.0,
@@ -2578,17 +2594,18 @@ fn sync_ducts(
         let pts = stepped.as_ref().unwrap_or(points).iter().map(|q| (q.0, q.1, base + q.2)).collect();
         let mut spec = RunSpec::new(0, level, sec, pts);
         spec.bend = *bend;
-        runs.push((SysRef::New(*sys), spec));
+        runs.push((SysRef::New(sys), spec));
     }
     let build = MepBuild {
         systems: std::iter::once(&h.names)
             .chain(&h.nets)
             .enumerate()
-            // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
+            // a unit takes the general extract back as return air, a dedicated one is exhausted
             .flat_map(|(i, n)| {
-                let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
+                let out = if i == 0 && !h.plant.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
                 [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
             })
+            .chain((1..=hoods).map(|k| (format!("{} H{k}", h.names.1), SystemKind::ExhaustAir)))
             .collect(),
         runs,
         links,

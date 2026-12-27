@@ -63,7 +63,7 @@ pub(crate) fn duct_key(sys: AirSys, net: u8) -> String {
         AirSys::Supply => "duct_supply",
         AirSys::Extract => "duct_extract",
     };
-    if net == 0 {
+    if net == 0 || net == crate::project::HOOD_NET {
         s.to_string()
     } else {
         format!("{s}_{net}")
