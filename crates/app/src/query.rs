@@ -1579,6 +1579,17 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
 /// Stored properties (`prop`: import parameters, hand-set values) of every row of `out`, read
 /// in one pass over the kinds the rows have.
 pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
+    attach_where(m, out, "?1 IS NULL", None);
+}
+
+/// [`attach_props`] that reads the stored rows of these elements only, for a page of a list.
+pub(crate) fn attach_props_at(m: &ddc_model::Model, out: &mut [Row]) {
+    let ids: Vec<String> = out.iter().map(|r| r.id().to_string()).collect();
+    attach_where(m, out, "ref IN (SELECT value FROM json_each(?1))", Some(format!("[{}]", ids.join(","))));
+}
+
+/// The stored properties of `out` that `cond` keeps.
+pub(crate) fn attach_where(m: &ddc_model::Model, out: &mut [Row], cond: &str, arg: Option<String>) {
     let at: HashMap<(&'static str, i64), usize> = out
         .iter()
         .enumerate()
@@ -1589,13 +1600,13 @@ pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
         return;
     }
     let sql = format!(
-        "SELECT kind, ref, key, value FROM prop WHERE kind IN ('{}') ORDER BY kind, ref",
+        "SELECT kind, ref, key, value FROM prop WHERE kind IN ('{}') AND ({cond}) ORDER BY kind, ref",
         kinds.iter().copied().collect::<Vec<_>>().join("','")
     );
     let Ok(mut st) = m.sql().prepare(&sql) else {
         return;
     };
-    let Ok(mut found) = st.query([]) else {
+    let Ok(mut found) = st.query([arg]) else {
         return;
     };
     while let Ok(Some(r)) = found.next() {
@@ -1617,6 +1628,18 @@ pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
             _ => String::new(),
         };
         out[i].props.push((lower(&key), v));
+    }
+}
+
+/// Whether testing `e` can read a stored property: a free word searches them, a compared key
+/// may name one of `stored` (the keys the model holds, each also by [`canon`]).
+pub(crate) fn reads_stored(e: &Expr, stored: &BTreeSet<String>) -> bool {
+    match e {
+        Expr::And(v) | Expr::Or(v) => v.iter().any(|x| reads_stored(x, stored)),
+        Expr::Not(x) => reads_stored(x, stored),
+        Expr::Cat(_) => false,
+        Expr::Text(_) => true,
+        Expr::Cmp { key, .. } => stored.contains(&canon(key)) || stored.contains(&lower(key)),
     }
 }
 
