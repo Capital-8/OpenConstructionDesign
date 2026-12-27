@@ -233,6 +233,11 @@ pub(super) fn apply(
             }
         }
         move_material(ix, &mats, &mut ms, e, el, target, o)?;
+        // other kinds are counted with their new body
+        if e.kind == "opening" {
+            o.edited += 1;
+            o.count(&e.kind, &e.guid);
+        }
     }
     write_material(ix, ms, o)?;
     for (id, st) in rels {

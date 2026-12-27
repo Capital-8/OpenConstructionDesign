@@ -386,6 +386,20 @@ fn type_name(model: &Model, table: &str, v: &J) -> Result<Option<String>, PatchE
         .map_err(failed)
 }
 
+/// The type of a door or window hangs on the product that fills the opening.
+fn door_type(model: &Model, source: &str, id: i64, value: &J) -> Result<TypeEdit, PatchError> {
+    let missing = |what: &str| doubt(DOUBT_EDIT, format!("opening {id}: {what} not in the file"));
+    let name = type_name(model, "elem_type", value)?.ok_or_else(|| missing("type"))?;
+    let q = "SELECT guid FROM ext_ref WHERE source=?1 AND kind='opening_fill' AND ref=?2";
+    let guid = model
+        .sql()
+        .query_row(q, (source, id), |r| r.get(0))
+        .optional()
+        .map_err(failed)?
+        .ok_or_else(|| missing("door or window"))?;
+    Ok(TypeEdit { guid, kind: "opening".into(), id, name })
+}
+
 /// The component is the door or window of an opening.
 fn fills_opening(model: &Model, comp: i64) -> Result<bool, PatchError> {
     model
@@ -455,6 +469,9 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
                             key: key.to_string(),
                             value: f.mine.clone(),
                         });
+                    } else if c.kind == "opening" && f.field == "etype" {
+                        // only the type relations move: the door keeps its shape
+                        w.types.push(door_type(model, source, c.id, &f.mine)?);
                     } else if !f.field.starts_with('~') {
                         let table = types::type_table(&f.field)
                             .filter(|_| GEOM_KINDS.contains(&c.kind.as_str()));

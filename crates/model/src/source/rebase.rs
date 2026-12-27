@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use ddc_geom::csg::Body;
 use ddc_geom::V3;
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value as J};
 
 use super::{current_fields, fields_text, ident, load_base, props_of, ChangeKind, Shapes, GONE};
@@ -186,13 +186,19 @@ impl Model {
             }
             match c.change {
                 ChangeKind::Edited => {
-                    let fields: Vec<_> = c
+                    let mut fields: Vec<_> = c
                         .fields
                         .into_iter()
                         .filter(|f| !f.field.starts_with('~'))
                         .filter(|f| !held_back(unwritten, &c.kind, c.id, &f.field))
                         .map(|f| (f.field, f.mine))
                         .collect();
+                    // the next reading compares the type the file names with this note
+                    if c.kind == "opening" && fields.iter().any(|f| f.0 == "etype") {
+                        let q = "SELECT o.kind||':'||trim(t.name) FROM opening o JOIN elem_type t ON t.id=o.etype WHERE o.id=?1";
+                        let said: Option<String> = self.db.query_row(q, [c.id], |r| r.get(0)).optional()?;
+                        fields.extend(said.map(|s| ("~etype".to_string(), J::String(s))));
+                    }
                     r.moved.push((c.guid, fields));
                 }
                 ChangeKind::DeletedLocally => {
