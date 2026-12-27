@@ -684,6 +684,14 @@ pub fn undo_import(app: &mut EditorApp) {
     super::toast(app, Level::Success, "keys_import.undone", &[]);
 }
 
+/// A click on a chord chip starts or stops recording. An open Swap/Take/Keep question is
+/// dropped as "Keep": capture() ignores keys while it waits.
+fn chip_clicked(ku: &mut Ui, id: &str, recording: bool) {
+    ku.capture = if recording { None } else { Some(id.to_string()) };
+    ku.pending = None;
+    ku.hint = None;
+}
+
 /// Chord capture: the first key press in this frame.
 fn capture(app: &mut EditorApp, ctx: &egui::Context) {
     // no recording while an import waits: its preview would go stale
@@ -991,8 +999,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                         // a waiting import preview owns the keys until Import or Cancel
                         let free = ku.preview.is_none();
                         if o.chord_clicked && free {
-                            ku.capture = if rec { None } else { Some(r.id.clone()) };
-                            ku.hint = None;
+                            chip_clicked(ku, &r.id, rec);
                         }
                         if o.seq_clicked && free {
                             ku.seq_edit = Some((r.id.clone(), r.seq.clone()));
@@ -1008,6 +1015,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
         app.quick.keys_ui.capture = None;
         app.quick.keys_ui.pending = None;
         app.quick.keys_ui.preview = None;
+        app.quick.keys_ui.seq_edit = None;
     }
     if let Some(how) = decide {
         resolve_pending(app, how);
@@ -1070,6 +1078,22 @@ enum Act {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recording_started_over_a_waiting_question_takes_the_keys() {
+        let mut a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
+        a.quick.keys_ui.pending = Some(("app.history".into(), "Ctrl+J".into(), "app.palette".into()));
+        chip_clicked(&mut a.quick.keys_ui, "app.history", false);
+        let m = egui::Modifiers { ctrl: true, command: true, shift: true, ..Default::default() };
+        let key = egui::Event::Key { key: egui::Key::F9, physical_key: None, pressed: true, repeat: false, modifiers: m };
+        let input = egui::RawInput { events: vec![key], ..Default::default() };
+        let _ = egui::Context::default().run(input, |ctx| capture(&mut a, ctx));
+        assert!(a.quick.keys_ui.capture.is_none(), "the key press was ignored");
+    }
 
     #[test]
     fn rebinding_conflicts_and_file_round_trip() {
