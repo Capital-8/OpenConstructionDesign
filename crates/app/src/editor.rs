@@ -964,7 +964,8 @@ impl Editor {
         let leaning = self.walls.iter().any(|w| !w.lean.is_plain());
         for (s, w) in strips.iter_mut().zip(&self.walls) {
             if !w.lean.is_plain() {
-                let z = (cut_rel - w.base_offset).clamp(0.0, w.height);
+                let high = w.top.iter().flatten().fold(w.height, |h, p| h.max(p.1));
+                let z = (cut_rel - w.base_offset).clamp(0.0, high);
                 *s = ddc_geom::wall_lean::strip_at(s, w.bulge, &w.lean, z);
             }
         }
@@ -2852,10 +2853,26 @@ impl Editor {
             triangles: m.triangles.clone(),
         };
         // leaning walls: the join solved again at the top; each piece is lofted base→top
-        let leans: Vec<ddc_geom::wall_lean::Lean> = self.walls.iter().map(|w| w.lean).collect();
+        let mut leans: Vec<ddc_geom::wall_lean::Lean> = self.walls.iter().map(|w| w.lean).collect();
         let lean_any = leans.iter().any(|l| !l.is_plain());
+        // unreadable at once: every wall is asked by itself, and reports its own trouble
+        let extras = self.model.wall_extras().ok();
+        // under a roof a leaning wall is built past its top line and cut by it, layer by layer
+        let (mut tall, mut lean_tops) = (vec![], vec![vec![]; if lean_any { strips.len() } else { 0 }]);
         let (ts, tb) = if lean_any {
-            ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans)
+            tall = strips.clone();
+            for (i, w) in self.walls.iter().enumerate().filter(|(i, _)| !leans[*i].is_plain()) {
+                let Some(top) = &w.top else { continue };
+                let core_top = match &extras {
+                    Some(x) => x.core_tops.get(&w.id).cloned(),
+                    None => self.model.wall_top_core(w.id).ok().flatten(),
+                };
+                let core = if core_top.is_some() { self.model.wall_core_layers(w.wall_type).unwrap_or_default() } else { vec![] };
+                let line = |k: usize| core_top.as_ref().filter(|_| core.get(k) == Some(&true)).unwrap_or(top).clone();
+                lean_tops[i] = (0..strips[i].layers.len()).map(line).collect();
+            }
+            ddc_geom::wall_lean::raise(&mut tall, &mut leans, &lean_tops);
+            ddc_geom::wall_lean::top_strips(&tall, &bulges, &leans)
         } else {
             (vec![], vec![])
         };
@@ -2873,8 +2890,6 @@ impl Editor {
         };
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
-        // unreadable at once: every wall is asked by itself, and reports its own trouble
-        let extras = self.model.wall_extras().ok();
         let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
             let wid = self.walls[i].id;
@@ -2997,7 +3012,7 @@ impl Editor {
                     (Some(w), true) => crate::wall_cuts::Feet::Arc(&w.rings[i], top_arcs.as_ref().map(|t| &t.rings[i][..])),
                     _ => crate::wall_cuts::Feet::Straight(&fps[i], top_fps.get(i).filter(|t| !t.is_empty()).map(|t| &t[..])),
                 };
-                for (l, m) in self.wall_cuts.leaning(i, s, bulges[i], &leans[i], feet, &ops[i], tol).iter() {
+                for (l, m) in self.wall_cuts.leaning(i, &tall[i], bulges[i], &leans[i], feet, &ops[i], &lean_tops[i], tol).iter() {
                     let b = self.wall_cuts.shaped(i, m, &bare, tol);
                     if b.gone {
                         gone(&mut issues);
@@ -3169,7 +3184,7 @@ fn opening_row(r: &rusqlite::Row) -> rusqlite::Result<Placed> {
 const WALL_SQL: &str = "SELECT w.id, w.wtype, w.ax, w.ay, w.bx, w.by, w.height, w.bulge, \
      COALESCE((SELECT SUM(plan_area) FROM wall_qty q WHERE q.wall=w.id),0), \
      COALESCE((SELECT SUM(volume) FROM wall_qty q WHERE q.wall=w.id),0), w.top_profile, \
-     w.base_offset, w.lean, w.top_scale, w.offset0 FROM wall w";
+     w.base_offset, w.lean, w.top_scale, w.offset0, w.top_auto = 1 FROM wall w";
 
 fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
     let top: Option<Vec<(f64, f64)>> = r
@@ -3178,7 +3193,9 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
         .and_then(ddc_model::parse_top_profile);
     let bulge: f64 = r.get(7)?;
     let lean = ddc_geom::wall_lean::Lean::new(r.get(12)?, r.get(13)?);
-    let lean = if top.is_some() || !lean.valid() {
+    // the roof made the top line of a straight wall: it leans up to it
+    let to_roof = bulge == 0.0 && r.get::<_, Option<bool>>(15)?.unwrap_or(false);
+    let lean = if (top.is_some() && !to_roof) || !lean.valid() {
         ddc_geom::wall_lean::Lean::PLAIN
     } else {
         lean
