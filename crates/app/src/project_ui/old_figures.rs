@@ -99,47 +99,6 @@ fn line(ctx: &egui::Context, c: &Catalog, newer: bool) -> bool {
     go
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ddc_ui::Lang;
-
-    fn texts(shape: &egui::Shape, out: &mut Vec<(String, bool, egui::Rect)>) {
-        match shape {
-            egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
-            egui::Shape::Text(t) => out.push((t.galley.job.text.clone(), t.galley.elided, t.visual_bounding_rect())),
-            _ => {}
-        }
-    }
-
-    #[test]
-    fn the_recalculate_button_is_whole_in_every_language() {
-        for &lang in Lang::ALL {
-            let c = Catalog::new(lang);
-            let label = c.t("requant.recalc");
-            for (w, h) in [(800.0, 520.0), (1366.0, 768.0), (1440.0, 900.0)] {
-                let (ctx, mut th) = crate::layout_contract::driven_ctx();
-                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h));
-                let mut seen = vec![];
-                for _ in 0..4 {
-                    let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
-                    let out = ctx.run(raw, |ctx| {
-                        let _ = th.apply(ctx);
-                        line(ctx, &c, false);
-                    });
-                    seen.clear();
-                    out.shapes.iter().for_each(|s| texts(&s.shape, &mut seen));
-                }
-                let found = seen.iter().find(|t| t.0 == label);
-                assert!(
-                    found.is_some_and(|t| !t.1 && screen.contains_rect(t.2)),
-                    "{lang:?} {w}x{h}: {label:?} cut or missing: {seen:?}"
-                );
-            }
-        }
-    }
-}
-
 /// Element kinds that have a name in the history.
 const NAMED: [&str; 12] =
     ["wall", "room", "slab", "roof", "ceiling", "col", "beam", "stair", "railing", "comp", "mass", "member"];
@@ -211,5 +170,52 @@ fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Said) {
         crate::erp_panel::show_elements(a, &[el]);
     } else if keep && !resp.should_close() {
         a.project_ui.figures = Some(r);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_ui::Lang;
+
+    fn texts(shape: &egui::Shape, out: &mut Vec<(String, bool, egui::Rect)>) {
+        match shape {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+            egui::Shape::Text(t) => out.push((t.galley.job.text.clone(), t.galley.elided, t.visual_bounding_rect())),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn the_recalculate_button_is_whole_in_every_language() {
+        for &lang in Lang::ALL {
+            let c = Catalog::new(lang);
+            let label = c.t("requant.recalc");
+            for (w, h) in [(800.0, 520.0), (1366.0, 768.0), (1440.0, 900.0)] {
+                let (ctx, mut th) = crate::layout_contract::driven_ctx();
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h));
+                let mut seen = vec![];
+                for _ in 0..4 {
+                    let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                    let out = ctx.run(raw, |ctx| {
+                        let _ = th.apply(ctx);
+                        line(ctx, &c, false);
+                    });
+                    seen.clear();
+                    // what the frame and the screen leave visible of each text
+                    for s in &out.shapes {
+                        let from = seen.len();
+                        texts(&s.shape, &mut seen);
+                        let shown = s.clip_rect.intersect(screen);
+                        seen[from..].iter_mut().for_each(|t| t.1 |= !shown.expand(0.5).contains_rect(t.2));
+                    }
+                }
+                let found = seen.iter().find(|t| t.0 == label);
+                assert!(
+                    found.is_some_and(|t| !t.1),
+                    "{lang:?} {w}x{h}: {label:?} cut or missing: {seen:?}"
+                );
+            }
+        }
     }
 }
