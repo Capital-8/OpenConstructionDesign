@@ -1199,7 +1199,7 @@ impl ModTool {
         )
     }
 
-    /// Move with masses: elements are one operation, each mass its own (hosts follow),
+    /// Move with masses: elements are one operation, the masses another (hosts follow),
     /// all is one editor undo step.
     fn move_masses(&mut self, ed: &mut Editor, ts: Vec<Target>, masses: Vec<i64>, v: V2) -> Out {
         use crate::mass_tools::{steps_rec, Step};
@@ -1209,11 +1209,7 @@ impl ModTool {
                 m.move_elements(&ts, (v.x, v.y))
             }));
         }
-        for id in masses {
-            steps.push(Box::new(move |m: &mut Model| {
-                m.move_mass(id, (v.x, v.y, 0.0))
-            }));
-        }
+        steps.push(Box::new(move |m: &mut Model| m.move_masses(&masses, (v.x, v.y, 0.0))));
         let xf = ddc_model::AnnoXf::Move((v.x, v.y));
         steps.extend(crate::annot_text::tool_step(&self.targets, vec![xf], false));
         match ed.apply_ext(steps_rec("undo.mass.move", steps)) {
@@ -3117,12 +3113,22 @@ fn refuse_empty(ed: &mut Editor, cmd: &str) -> bool {
         None => false,
     }
 }
+/// The elements in grip focus, without a body left over from an earlier selection.
+fn focused(ed: &crate::editor::Editor) -> Vec<crate::isolate::Part> {
+    let mut parts = ed.grip.focus.clone();
+    parts.retain(|&(k, id)| match crate::edit3d::pick::Target::from_grip_kind(k, id).and_then(|t| t.sel()) {
+        Some(s @ Sel::Body(..)) => ed.selection.contains(&s),
+        _ => true,
+    });
+    parts
+}
+
 fn h_hide(a: &mut EditorApp) {
     if refuse_empty(&mut a.ed, "mod.hide") {
         return;
     }
     labels(a);
-    let parts = a.ed.grip.focus.clone();
+    let parts = focused(&a.ed);
     a.plan.b.vis.hide_parts(&a.ed.selection, &parts);
     a.ed.selection.clear();
     a.ed.grip.focus.clear();
@@ -3133,7 +3139,7 @@ fn h_isolate(a: &mut EditorApp) {
     }
     labels(a);
     let sel = a.ed.selection.clone();
-    let parts = a.ed.grip.focus.clone();
+    let parts = focused(&a.ed);
     a.plan.b.vis.isolate_parts(&a.ed, &sel, &parts);
 }
 fn h_reveal(a: &mut EditorApp) {

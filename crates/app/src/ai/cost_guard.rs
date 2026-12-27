@@ -36,6 +36,11 @@ pub fn effective_cap(m: &Model) -> Option<f64> {
     cap_from(m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten().as_deref())
 }
 
+/// `effective_cap` for a drawn frame.
+pub fn shown_cap(m: &Model) -> Option<f64> {
+    cap_from(connect::shown(m, connect::PROJECT_COST_KEY).as_deref())
+}
+
 /// Writes the default into a project that has no limit of its own, so the limit the settings
 /// show is the one that holds.
 pub fn ensure_default(m: &Model) {

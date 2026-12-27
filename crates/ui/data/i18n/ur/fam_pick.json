@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "فیملیز",
+ "fam_pick.not_loaded": "ابھی لوڈ نہیں ہوئی",
+ "fam_pick.whole": "پوری لائبریری…",
+ "fam_pick.search": "فیملیز تلاش کریں",
+ "fam_pick.search_window": "کھڑکیاں تلاش کریں",
+ "fam_pick.search_door": "دروازے تلاش کریں",
+ "fam_pick.sizes": {
+  "one": "# سائز",
+  "other": "# سائز"
+ },
+ "fam_pick.simple_window": "سادہ کھڑکی",
+ "fam_pick.simple_door": "سادہ دروازہ",
+ "fam_pick.roof": "چھت کی کھڑکیاں: جزو"
+}

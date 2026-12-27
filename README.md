@@ -243,12 +243,17 @@ AI models each got the same three prompts in an empty project. The first one beg
 > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
 > 0,0, the four legs on the diagonals of a 124.9 m square base. We go in three turns…
 
-<p align="center"><img src="docs/images/readme/story/eiffel-levels.webp" alt="One of the finished towers after three prompts: the 3D model from the front, and beside it the east elevation from its own drawing sheet with the levels from 0 to 330 m" width="100%"></p>
+The picture below is not the answer to that prompt. A later agent session wrote the tower again as one
+script, built with version 2.1.2: 9,856 parts, with one joint riveted in full. The drawing of the joint and
+the elevation come from the same script.
 
-One of the finished towers after the third prompt, and the elevation from its own drawing sheet.
+<p align="center"><picture><source media="(max-width: 700px)" srcset="docs/images/readme/story/eiffel-joint-phone.webp"><img src="docs/images/readme/story/eiffel-joint.webp" alt="A lattice model of the whole Eiffel Tower seen from the ground, a line from its shaft to one riveted joint with the sections of its parts, the dimensioned drawing of that joint, and the south elevation with the levels from 0 to 330 m" width="100%"></picture></p>
+
+Views and drawings are the program's own output; the labels, the level numbers, the marker and the line were
+added afterwards.
 
 <details>
-<summary><b>The full first prompt</b></summary>
+<summary><b>The full first prompt, and a tower from the film</b></summary>
 <br>
 
 > Build the Eiffel Tower in this empty project as a detailed steel BIM model, in metres, centred on
@@ -262,14 +267,21 @@ One of the finished towers after the third prompt, and the elevation from its ow
 > levels Ground and First Platform. Render it from the south-west and the ground to check, then list
 > the changes and the element counts.
 
+<p align="center"><img src="docs/images/readme/story/eiffel-levels.webp" alt="One of the finished towers after three prompts: the 3D model from the front, and beside it the east elevation from its own drawing sheet with the levels from 0 to 330 m" width="100%"></p>
+
+One of the finished towers after the third prompt, and the elevation from its own drawing sheet.
+
 </details>
 
 ## Draw by hand
 
-Everything the agents use is on the ribbon too. Draw walls, place openings, and the 3D view is
-already there.
+Everything the agents use is on the ribbon too. This house starts as an empty project: brick walls with typed
+lengths, a glass front, doors and windows, a stair, rooms and dimensions, then the upper floor with its stairwell, railings and
+the roof. The 3D view is the same model, and a section box cuts it open.
 
-<p align="center"><img src="docs/images/readme/story/draw-clip.webp" alt="Clip: four walls are drawn on a plan, a door and windows are placed, and the room is shown in 3D" width="100%"></p>
+<p align="center"><picture><source media="(max-width: 700px)" srcset="docs/images/readme/story/draw-house-phone.webp"><img src="docs/images/readme/story/draw-house.webp" alt="Clip: a two-storey house is drawn on the plan with the ribbon tools, floor by floor, then shown in 3D with its materials, one wall selected with its properties, and cut open with a section box" width="100%"></picture></p>
+
+Recorded in version 2.1.2 from a script of clicks and typed values, and shortened; the pointer was drawn in afterwards.
 
 ## Who it is for
 

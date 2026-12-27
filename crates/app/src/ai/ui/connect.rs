@@ -395,6 +395,17 @@ fn policy(m: &Model, k: &str) -> Option<String> {
     m.ai_policy(k).ok().flatten()
 }
 
+/// A setting as a drawn frame shows it, kept until the next write to the project. What decides
+/// whether something is sent or applied reads the file with `policy`.
+pub(crate) fn shown(m: &Model, k: &'static str) -> Option<String> {
+    m.read_cached(k, 0, 0, || m.ai_policy(k)).ok().flatten()
+}
+
+/// `policy_flag` for a drawn frame.
+pub(crate) fn shown_flag(m: &Model, k: &'static str, default: bool) -> bool {
+    logic::policy_on(shown(m, k).as_deref(), default)
+}
+
 pub fn policy_flag(m: &Model, k: &str, default: bool) -> bool {
     logic::policy_on(policy(m, k).as_deref(), default)
 }
@@ -415,6 +426,13 @@ pub fn snapshots_for(m: &Model, p: Option<&Profile>) -> bool {
 /// drawing cannot check it.
 pub fn snapshots_card_default(m: &Model) -> bool {
     snapshots_choice(m).unwrap_or(true)
+}
+
+/// `snapshots_for` and `snapshots_card_default` for the check of every frame. As fresh as a read:
+/// an own write drops the kept answer at once, another window's at the start of the frame.
+pub(crate) fn snapshots_per_frame(m: &Model, p: Option<&Profile>) -> (bool, bool) {
+    let said = shown(m, "egress.snapshots").map(|v| logic::policy_on(Some(&v), false));
+    (said.unwrap_or_else(|| p.is_some_and(is_local)), said.unwrap_or(true))
 }
 
 /// Saved answer only (settings form); see `snapshots_for` for what a session gets.
@@ -444,10 +462,19 @@ pub const CONTINUE_TEXT: &str = "Continue from where you stopped. Do not redo wh
 
 /// The mode of this project; `DDC_AI_UNLIMITED=1` and the command line lift it for the run.
 pub fn reach_of(m: &Model) -> Reach {
+    reach_from(policy(m, MODE_KEY))
+}
+
+/// `reach_of` for a drawn frame.
+pub(crate) fn shown_reach(m: &Model) -> Reach {
+    reach_from(shown(m, MODE_KEY))
+}
+
+fn reach_from(v: Option<String>) -> Reach {
     if ddc_ai::limits::env_unlimited() {
         return Reach::Unlimited;
     }
-    policy(m, MODE_KEY).and_then(|v| Reach::parse(&v)).unwrap_or_else(ddc_ai::limits::default_reach)
+    v.and_then(|v| Reach::parse(&v)).unwrap_or_else(ddc_ai::limits::default_reach)
 }
 
 /// The mode undo or redo reached: the project's, and the limits of the session that runs.
@@ -509,7 +536,16 @@ pub fn raise_limit(m: &Model, what: &str) {
 
 /// What the project has spent on assistant turns, at the connection prices.
 pub fn spent_of(m: &Model) -> f64 {
-    policy(m, SPENT_KEY).and_then(|v| ddc_model::parse_invariant(&v)).filter(|v| *v > 0.0).unwrap_or(0.0)
+    spent_from(policy(m, SPENT_KEY))
+}
+
+/// `spent_of` for a drawn frame.
+pub(crate) fn shown_spent(m: &Model) -> f64 {
+    spent_from(shown(m, SPENT_KEY))
+}
+
+fn spent_from(v: Option<String>) -> f64 {
+    v.and_then(|v| ddc_model::parse_invariant(&v)).filter(|v| *v > 0.0).unwrap_or(0.0)
 }
 
 /// The money the project may spend in all: none set means no cap.

@@ -1769,7 +1769,7 @@ fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShap
 
 /// Said wherever a filter load acts: earlier versions left these loads out of every result.
 pub(super) fn filter_note(n: usize) -> String {
-    format!("{n} load(s) entered on a filter act in this result; versions before 2.1.2 left them out, so sizes from those versions must be run again and checked by an engineer")
+    format!("{n} load(s) entered on a filter act in this result; versions before 2.1.3 left them out, so sizes from those versions must be run again and checked by an engineer")
 }
 
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {

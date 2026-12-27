@@ -18,6 +18,7 @@ use ddc_model::source::SourceRebase;
 use ddc_model::Model;
 
 use super::job::{Backend, Rewrite, WritePlan};
+use super::report::NotWritten;
 use super::SourceRef;
 use crate::jobs::{Progress, CANCELLED};
 
@@ -29,7 +30,7 @@ pub const SOURCE_KEPT: &str = "ifc_patch.fallback.source_kept";
 #[derive(Default)]
 struct State {
     fell_back: bool,
-    rows: Vec<(String, String)>,
+    rows: Vec<NotWritten>,
     /// The source as this save read it; empty when it is not the file the model came from.
     read_hash: String,
     /// How the base moves if this file takes the source's place.
@@ -77,7 +78,7 @@ impl Patch {
         snap: &Model,
         out: &Path,
         c: &Arc<Progress>,
-    ) -> Result<(ExportStats, Vec<(String, String)>, Option<SourceRebase>), PatchError> {
+    ) -> Result<(ExportStats, Vec<NotWritten>, Option<SourceRebase>), PatchError> {
         let mut p = patch_file(snap, &self.source.key, &self.source.path, out, Some(c))?;
         if let Some(e) = &p.expect {
             if let Err(why) = check_patched(out, e, Some(c)) {
@@ -98,7 +99,9 @@ impl Patch {
                 Err(e) => p.stats.warnings.push(format!("source base not moved: {e}")),
             }
         }
-        Ok((p.stats, p.will_not, rebase))
+        let rows = p.will_not.into_iter().enumerate();
+        let rows = rows.map(|(i, (kind, reason))| NotWritten { kind, id: p.rows.get(&i).copied(), reason });
+        Ok((p.stats, rows.collect(), rebase))
     }
 }
 
@@ -115,7 +118,7 @@ impl Backend for Patch {
         }
     }
 
-    fn late_rows(&self) -> Vec<(String, String)> {
+    fn late_rows(&self) -> Vec<NotWritten> {
         self.state
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -188,7 +191,7 @@ impl Backend for Patch {
                     .push(format!("patch fell back to rewrite: {detail}"));
                 self.set(State {
                     fell_back: true,
-                    rows: vec![(FALLBACK_KIND.to_string(), key.to_string())],
+                    rows: vec![NotWritten::kind(FALLBACK_KIND, key)],
                     read_hash,
                     rebase: None,
                     ctl,
@@ -308,6 +311,34 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
+    /// An IFC2X3 file cannot hold a form: the report has one row for it, with its number.
+    #[test]
+    fn a_new_form_an_ifc2x3_source_cannot_hold_is_named() {
+        use ddc_io::ifc::{export_ifc_with, IfcOptions};
+        use ddc_model::{Form, MassSpec};
+        let d = std::env::temp_dir().join(format!("ddc-o6-app-form-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let (src, db) = (d.join("a.ifc"), d.join("work.ddc"));
+        let opts = IfcOptions { schema: ddc_io::ifc::IfcSchema::Ifc2x3, ..Default::default() };
+        fs::write(&src, export_ifc_with(&m, &opts).unwrap().0).unwrap();
+        let mut m = Model::open(db.to_str().unwrap()).unwrap();
+        ddc_io::ifc::import_ifc_file(&mut m, &src).unwrap();
+        let key = m.sources().unwrap().remove(0).source;
+        let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let form = Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (1.0, 1.0, 1.0) };
+        let id = m.add_mass(&MassSpec { level, name: "Block".into(), void: false, inplace: false, form }).unwrap();
+        drop(m);
+        let o = save(db.clone(), src.clone(), &src, &key, true);
+        let row = NotWritten { kind: "mass".into(), id: Some(id), reason: ddc_io::ifc::patch::REASON_NEW.into() };
+        assert_eq!(o.report.not_written, [row]);
+        assert!(!o.source_kept);
+        assert_eq!(Model::open(db.to_str().unwrap()).unwrap().masses().unwrap(), [id], "the project keeps it");
+        let _ = fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn a_source_changed_on_disk_is_not_overwritten_and_a_copy_is_written() {
         let (d, src, key) = setup("kept");
@@ -414,5 +445,48 @@ mod tests {
         assert_eq!(o.report.backend, "patch");
         assert!(!d.join(BACKUP_DIR).exists());
         assert_eq!(fs::read(&src).unwrap(), FILE.as_bytes());
+    }
+
+    /// The file keeps its type; the copy beside it holds the new one, and the report says why.
+    #[test]
+    fn a_type_given_to_an_imported_door_is_in_the_saved_copy() {
+        use ddc_model::{DoorWindowTypeSpec, LayerSpec, OpeningSpec, WallSpec};
+        let d = std::env::temp_dir().join(format!("ddc-o6-app-type-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let give = |m: &mut Model, name: &str| {
+            let id = m.sql().query_row("SELECT id FROM opening", [], |r| r.get(0)).unwrap();
+            let ty = DoorWindowTypeSpec { kind: "door".into(), name: name.into(), material: None, prefix: None };
+            m.type_openings(&[(id, ty)]).unwrap();
+        };
+        let read = |path: &Path| {
+            let mut m = Model::open(":memory:").unwrap();
+            ddc_io::ifc::import_ifc_file(&mut m, path).unwrap();
+            let id = m.sql().query_row("SELECT id FROM opening", [], |r| r.get(0)).unwrap();
+            m.door_window_type(id).unwrap().map(|t| t.name)
+        };
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let wall = m
+            .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        m.add_opening(wall, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+        give(&mut m, "D");
+        let (src, db) = (d.join("a.ifc"), d.join("work.ddc"));
+        fs::write(&src, ddc_io::ifc::export_ifc(&m).unwrap()).unwrap();
+        let mut m = Model::open(db.to_str().unwrap()).unwrap();
+        ddc_io::ifc::import_ifc_file(&mut m, &src).unwrap();
+        let key = m.sources().unwrap().remove(0).source;
+        give(&mut m, "Mine");
+        drop(m);
+        let was = fs::read(&src).unwrap();
+        let o = save(db, src.clone(), &src, &key, true);
+        assert_eq!(fs::read(&src).unwrap(), was);
+        assert!(o.source_kept);
+        assert_eq!(read(&src).as_deref(), Some("D"));
+        assert_eq!(read(&written_file(&src, &o)).as_deref(), Some("Mine"));
+        assert!(o.report.not_written.iter().any(|r| r.reason == ddc_io::ifc::patch::DOUBT_EDIT));
+        let _ = fs::remove_dir_all(&d);
     }
 }

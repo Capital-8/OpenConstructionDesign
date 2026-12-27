@@ -3751,6 +3751,30 @@ fn vv_window_ru() {
     vv_window(Lang::Ru);
 }
 
+/// The switches at the head of the window show their whole label in every language.
+#[test]
+fn vv_window_switches_fit_in_every_language() {
+    let mut bad = vec![];
+    for &lang in Lang::ALL {
+        crate::with_test_locale(lang, || {
+            let mut app = app_neutral(lang);
+            crate::view_gfx_ui::open_vv_for_layout(false);
+            let p = probe("view.vv", |ctx| crate::view_gfx_ui::frame(&mut app, ctx));
+            for key in ["view_gfx.vv.thin", "struct_loads.show", "view_gfx.vv.marks"] {
+                let label = crate::tr(key, &[]);
+                let drawn = ddc_ui::rtl::display(&label).into_owned();
+                if !p.controls.iter().any(|c| c.label == label || c.label == drawn) {
+                    bad.push(format!("{lang:?}: no switch {label:?}"));
+                }
+                if p.elided.iter().any(|e| *e == label || *e == drawn) {
+                    bad.push(format!("{lang:?}: {label:?} is cut"));
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 // Confirm and question dialogs: delete with dependents, close with unsaved work, phase and
 // template delete, failed save, closing note, blocking model error. Long Russian names and
 // three drafts; the safe action is the default, the danger action never answers Enter, Esc
@@ -7132,7 +7156,7 @@ fn schedule_reading_ru() {
 }
 
 /// Windows drawn alone in both languages: the grid set, the preview of an attached file, the
-/// link consent, the missing-workbook card in its cases and every step of the first-start wizard.
+/// question about pictures, the link consent, the missing-workbook card in its cases and every step of the first-start wizard.
 fn small_windows(lang: Lang) {
     let ru = lang == Lang::Ru;
     let mut probes: Vec<(String, Probe)> = vec![];
@@ -7142,6 +7166,7 @@ fn small_windows(lang: Lang) {
         let p = probe("grid_set", |ctx| crate::grid_set_ui::window(ctx, &mut ed, ru));
         probes.push(("grid set".into(), p));
         probes.push(("attached file preview".into(), crate::ai::ui::attach_ui::layout_probe(lang)));
+        probes.push(("question about pictures".into(), crate::ai::ui::consent::layout_probe(lang)));
         for (found, left) in [(0, false), (1, false), (3, false), (1, true)] {
             let p = crate::shell::xlsx_relink::layout_probe(ru, found, left);
             probes.push((format!("workbook card found={found} left={left}"), p));

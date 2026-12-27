@@ -213,8 +213,8 @@ impl Ctx {
         }
         let product = !name.starts_with("IFCREL")
             && !matches!(name, "IFCPROPERTYSET" | "IFCELEMENTQUANTITY");
-        // grid rows are axes, the IfcGrid is per level: no 1:1 link
-        if let Some(k) = guids::ext_kind(kind).filter(|k| product && *k != "grid") {
+        // grid rows are axes, the IfcGrid is per level: no 1:1 link; a form carries its own sets
+        if let Some(k) = guids::ext_kind(kind).filter(|k| product && !matches!(*k, "grid" | "mass")) {
             self.class_of.insert(ent, name.to_string());
             self.prod.entry((k.to_string(), id)).or_insert(ent);
             self.prod_guid.entry((k.to_string(), id)).or_insert(guid);

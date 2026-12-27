@@ -1219,6 +1219,9 @@ fn sync_group(
             sy.recs.insert(w.rel, r);
         } else if intent == r.intent {
             sy.recs.insert(w.rel, r);
+        } else if net::pinned(&cx.ed.model, &r.table, r.id)? {
+            skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
+            sy.recs.insert(w.rel, r);
         } else {
             let id = update(cx, out, sy, &w, r.id, &mut later)?;
             cx.slots.insert(slot, id);
@@ -1323,7 +1326,7 @@ fn holds_kept(m: &Model, sy: &Sync, wall: i64, asked: &BTreeSet<u32>) -> Result<
     Ok(false)
 }
 
-/// Walls of `gone` holding an opening or component made or changed by hand: deleting the wall
+/// Walls of `gone` holding an opening or component made, changed or pinned by hand: deleting it
 /// would take it along.
 fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>, PlanError> {
     let rows: HashMap<(&str, i64), u64> = sy.prev.recs.values().map(|r| ((r.table.as_str(), r.id), r.row)).collect();
@@ -1346,7 +1349,7 @@ fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>
                 Some(&row) => row != 0 && row_hash(m, &table, id)?.is_some_and(|now| now != row),
                 None => true,
             };
-            if by_hand {
+            if by_hand || net::pinned(m, &table, id)? {
                 out.insert(w.id);
             }
         }
@@ -1405,7 +1408,12 @@ fn delete_gone(
                         sy.recs.insert(rel, r);
                     }
                     None if r.table == "wall" && holds_kept(&cx.ed.model, sy, r.id, asked)? => last.push(r),
-                    None => delete(cx, out, &r)?,
+                    None if net::pinned(&cx.ed.model, &r.table, r.id)? => {
+                        let why = "pinned: kept although the revision removes it";
+                        skip(cx, &r.table, r.id, why);
+                        sy.recs.insert(rel, r);
+                    }
+                    None => net::drop_named(cx, out, &r)?,
                 }
             }
         }
@@ -1955,9 +1963,22 @@ struct Rekeyed {
     own_key: BTreeSet<(String, i64)>,
 }
 
+/// The room of a fixture or the wall of an opening, and the thing in it, both without its number.
+fn home(key: &str) -> Option<(&str, &str)> {
+    let (at, item) = key.rsplit_once('/')?;
+    Some((at, item.split_once('#').map_or(item, |x| x.0)))
+}
+
+/// The name of a fixture in its key without the digits of its size.
+fn unsized_name(item: &str) -> impl Iterator<Item = char> + '_ {
+    item.chars().filter(|c| !c.is_ascii_digit())
+}
+
 /// Moves each record to the slot that asks for its element's key. A row whose key is gone is
-/// reused only for an element of its kind on its floor, in its place and on its host; any other
-/// goes past all slots, where `delete_gone` finds it.
+/// reused for an element of its kind on its floor, in its place and on its host. While the floors
+/// stay the same, a fixture or opening may also have moved in its room or wall or changed its
+/// size: the nearest of its kind there takes the row. Any other goes past all slots, where
+/// `delete_gone` finds it.
 fn by_key(
     m: &Model,
     s: &Stored,
@@ -1985,18 +2006,19 @@ fn by_key(
             None => unkeyed.push((rel, r.clone())),
             Some(k) => match at.get(k.as_str()) {
                 Some(&to) => keyed.push((to, rel, r.clone())),
-                None => gone.push((rel, r.clone())),
+                None => gone.push((rel, r.clone(), k)),
             },
         }
     }
     // a record keeps its own slot before another moves in
     keyed.sort_by_key(|k| (k.0 != k.1, k.1));
     for (to, rel, r) in keyed {
+        let k = keys[&to].clone();
         match recs.entry(to) {
             Entry::Vacant(e) => {
                 e.insert(r);
             }
-            Entry::Occupied(_) => gone.push((rel, r)),
+            Entry::Occupied(_) => gone.push((rel, r, k)),
         }
     }
     let past = |recs: &BTreeMap<u32, Rec>, rel: u32| {
@@ -2013,7 +2035,8 @@ fn by_key(
     // walls first: an opening is reused only on the row of its old host
     gone.sort_by_key(|g| (g.1.table != "wall", g.0));
     let mut own_key = BTreeSet::new();
-    for (rel, r) in gone {
+    let mut left = vec![];
+    for (rel, r, key) in gone {
         let same = old.get(&rel).and_then(|(floor, was)| {
             let host = was.host.map(|h| s.recs.get(&h).map(|x| x.id));
             new.iter().find(|(to, (f, is))| {
@@ -2024,18 +2047,80 @@ fn by_key(
                     && is.host.map(|h| recs.get(&h).map(|x| x.id)) == host
             })
         });
-        let to = match same {
+        let by_hand = row_hash(m, &r.table, r.id)? != Some(r.row);
+        match same {
             Some((&to, _)) => {
-                if row_hash(m, &r.table, r.id)? != Some(r.row) {
+                if by_hand {
                     own_key.insert((r.table.clone(), r.id));
                 }
-                to
+                recs.insert(to, r);
             }
-            None => past(&recs, rel),
-        };
+            None => left.push((rel, r, key, by_hand)),
+        }
+    }
+    let mut taken = BTreeSet::new();
+    for (n, to) in partners(&left, &s.recs, &recs, keys, old, new) {
+        taken.insert(n);
+        recs.insert(to, left[n].1.clone());
+    }
+    for (_, (rel, r, ..)) in left.into_iter().enumerate().filter(|(n, _)| !taken.contains(n)) {
+        let to = past(&recs, rel);
         recs.insert(to, r);
     }
     Ok(Rekeyed { recs, own_key })
+}
+
+/// For the fixtures and openings still without a slot, by their place in `left`: a free slot for
+/// the same kind of thing in the same room or wall. The same size goes before another, then the
+/// nearest. None when the floors differ: another storey is another layout.
+fn partners(
+    left: &[(u32, Rec, String, bool)],
+    stored: &BTreeMap<u32, Rec>,
+    recs: &BTreeMap<u32, Rec>,
+    keys: &BTreeMap<u32, String>,
+    old: &BTreeMap<u32, (u32, Place)>,
+    new: &BTreeMap<u32, (u32, Place)>,
+) -> Vec<(usize, u32)> {
+    let floors = |p: &BTreeMap<u32, (u32, Place)>| p.values().map(|x| x.0).collect::<BTreeSet<u32>>();
+    if floors(old) != floors(new) {
+        return vec![];
+    }
+    let mut free: HashMap<(u32, &str), Vec<u32>> = HashMap::new();
+    for (&to, (floor, p)) in new {
+        if keys.contains_key(&to) && !recs.contains_key(&to) {
+            free.entry((*floor, p.kind.as_str())).or_default().push(to);
+        }
+    }
+    let row_at = |recs: &BTreeMap<u32, Rec>, host: Option<u32>| host.and_then(|h| recs.get(&h)).map(|r| r.id);
+    let mut pairs = vec![];
+    for (n, (rel, r, key, by_hand)) in left.iter().enumerate() {
+        let Some((floor, was)) = old.get(rel) else { continue };
+        if *by_hand || !matches!(r.table.as_str(), "comp" | "opening") {
+            continue;
+        }
+        let Some((at, item)) = home(key) else { continue };
+        for &to in free.get(&(*floor, was.kind.as_str())).into_iter().flatten() {
+            let Some((new_at, new_item)) = home(&keys[&to]) else { continue };
+            let is = &new[&to].1;
+            // a wall may be named anew by the rooms beside it and still be the same row
+            let wall = row_at(stored, was.host);
+            let same_wall = r.table == "opening" && wall.is_some() && wall == row_at(recs, is.host);
+            if at != new_at && !same_wall {
+                continue;
+            }
+            let (Some(a), Some(b)) = (was.points.first(), is.points.first()) else { continue };
+            let resized = r.table == "comp" && item != new_item;
+            // fin H3.0 and fin H3.3 are one thing, a double and a single bed are two
+            if resized && !unsized_name(item).eq(unsized_name(new_item)) {
+                continue;
+            }
+            pairs.push((resized, (a.0 - b.0).hypot(a.1 - b.1), n, to));
+        }
+    }
+    pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then((a.2, a.3).cmp(&(b.2, b.3))));
+    let (mut rows, mut slots) = (BTreeSet::new(), BTreeSet::new());
+    pairs.retain(|p| !rows.contains(&p.2) && !slots.contains(&p.3) && rows.insert(p.2) && slots.insert(p.3));
+    pairs.into_iter().map(|p| (p.2, p.3)).collect()
 }
 
 /// The key of every element a slot holds, written where the element carries another or none.
@@ -2825,7 +2910,8 @@ fn write_values(
     keys: &BTreeMap<u32, String>,
 ) -> Result<(), PlanError> {
     let hand_kept: BTreeSet<(&str, i64)> =
-        cx.skips.iter().map(|s| (s.cat.as_str(), s.id)).collect();
+        // the number of an element that went may be given to a new one
+        cx.skips.iter().filter(|s| !s.why.starts_with(REPLACED)).map(|s| (s.cat.as_str(), s.id)).collect();
     let valued: Vec<(u32, &Rec)> = sy
         .recs
         .iter()
@@ -3064,7 +3150,7 @@ pub fn compile(
         }
     }
     for r in &last_walls {
-        delete(cx, out, r)?;
+        net::drop_named(cx, out, r)?;
     }
     // wings and corner halls each carry their own roof after the main one
     let roof_at = |rel: u32, ring: Vec<(f64, f64)>, offset: f64, r: &ddc_gen::project::PRoof, edges: Vec<Option<f64>>| Want {

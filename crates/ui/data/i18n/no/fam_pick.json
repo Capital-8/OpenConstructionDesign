@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Familier",
+ "fam_pick.not_loaded": "ikke lastet inn ennå",
+ "fam_pick.whole": "Hele biblioteket…",
+ "fam_pick.search": "Søk i familier",
+ "fam_pick.search_window": "Søk etter vinduer",
+ "fam_pick.search_door": "Søk etter dører",
+ "fam_pick.sizes": {
+  "one": "# størrelse",
+  "other": "# størrelser"
+ },
+ "fam_pick.simple_window": "Enkelt vindu",
+ "fam_pick.simple_door": "Enkel dør",
+ "fam_pick.roof": "Takvinduer: Komponent"
+}

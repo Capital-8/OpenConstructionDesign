@@ -227,6 +227,12 @@ pub fn remove(ed: &mut Editor, id: i64) {
 #[derive(Debug, Clone)]
 pub struct Marker {
     pub id: i64,
+    /// The wall the badge sits on.
+    pub wall: i64,
+    /// Every wall the rule binds: its badge comes up for each of them.
+    pub walls: Vec<i64>,
+    /// The ends of the wall it sits on.
+    pub axis: (V2, V2),
     pub at: V2,
     pub kind: ConstraintKind,
     /// Locked length in the project units; the stored value (metres) is never changed.
@@ -272,21 +278,27 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
     let mut used: Vec<(i64, usize)> = vec![];
     for (id, s) in m.constraints().unwrap_or_default() {
         // the badge sits on the rule's last wall (for axis/level rules, on the wall itself)
-        let Some(w) = s.refs().into_iter().rev().find_map(|r| match r {
-            ConstraintRef::Wall(w) => Some(w),
-            _ => None,
-        }) else {
-            continue;
-        };
+        let walls: Vec<i64> = s
+            .refs()
+            .into_iter()
+            .filter_map(|r| match r {
+                ConstraintRef::Wall(w) => Some(w),
+                _ => None,
+            })
+            .collect();
+        let Some(&w) = walls.last() else { continue };
         let Some((a, b)) = axis(m, w) else { continue };
         let k = used.iter().filter(|u| u.0 == w).count();
         used.push((w, k));
         let d = b - a;
         let t = d * (1.0 / d.len().max(1e-12));
         let n = v2(-t.y, t.x);
-        let p = (a + b) * 0.5 + t * (0.45 * k as f64) - n * 0.35;
+        let p = (a + b) * 0.5 + t * (0.45 * k as f64) - n * MARK_OFF;
         out.push(Marker {
             id,
+            wall: w,
+            walls,
+            axis: (a, b),
             at: p,
             kind: s.kind,
             value: value_text(s.kind, s.value, ru, u),
@@ -305,6 +317,112 @@ pub fn marker_size(text_w: f32, line_h: f32) -> egui::Vec2 {
     )
 }
 
+/// Distance of a badge from its wall's axis.
+const MARK_OFF: f64 = 0.35;
+
+/// Badges as the last plan frame drew them: constraint, place in the model, rectangle on screen, half its
+/// size in the model.
+pub(crate) type Places = std::sync::Mutex<Vec<(i64, V2, egui::Rect, V2)>>;
+
+/// Where a badge is: as drawn, or its own place before any frame drew it.
+fn place_of(ed: &Editor, m: &Marker) -> V2 {
+    let drawn = ed.mark_places.lock().unwrap_or_else(|e| e.into_inner());
+    drawn.iter().find(|d| d.0 == m.id).map_or(m.at, |d| d.1)
+}
+
+/// Whether `p` lies on the badge as drawn; before any frame drew it, close to its own place.
+fn on_badge(ed: &Editor, m: &Marker, p: V2) -> bool {
+    let drawn = ed.mark_places.lock().unwrap_or_else(|e| e.into_inner());
+    match drawn.iter().find(|d| d.0 == m.id) {
+        Some(d) => (p.x - d.1.x).abs() <= d.3.x && (p.y - d.1.y).abs() <= d.3.y,
+        None => (p - m.at).len() <= ed.tool.radius.min(MARK_OFF / 2.0),
+    }
+}
+
+/// Screen distance between the places a badge tries along its wall.
+const SLIDE_PX: f32 = 6.0;
+
+/// The badge's own place, or else the nearest one along the wall where its rectangle stands clear of
+/// `taken`, on this side of the wall first. It keeps more than `clear` from the axis at every zoom, so a
+/// point that picks the wall is never on its badge.
+fn free_place(m: &Marker, size: egui::Vec2, clear: f64, taken: &[egui::Rect], to_s: &dyn Fn(V2) -> egui::Pos2) -> V2 {
+    let (a, b) = m.axis;
+    let len = (b - a).len().max(1e-12);
+    let t = (b - a) * (1.0 / len);
+    let n = v2(-t.y, t.x);
+    let ppm = f64::from(to_s(a).distance(to_s(a + t)));
+    if ppm <= 0.0 {
+        return m.at;
+    }
+    let step = f64::from(SLIDE_PX) / ppm;
+    let s0 = (m.at - a).x * t.x + (m.at - a).y * t.y;
+    let steps = ((len / step).ceil() as usize).min(400);
+    let half = (n.x.abs() * f64::from(size.x) + n.y.abs() * f64::from(size.y)) / (2.0 * ppm);
+    let out = (clear + half + 1.0 / ppm).max(MARK_OFF) - MARK_OFF;
+    for side in [-out, 2.0 * MARK_OFF + out] {
+        for k in 0..=steps {
+            for s in [s0 - step * k as f64, s0 + step * k as f64] {
+                let p = m.at + t * (s - s0) + n * side;
+                if (0.0..=len).contains(&s)
+                    && !crate::keep_clear::touches(egui::Rect::from_center_size(to_s(p), size), taken)
+                {
+                    return p;
+                }
+            }
+        }
+    }
+    m.at - n * out
+}
+
+/// Keeps `ed.mark_hover`, the wall whose badges the pointer brings up: the one under it (`hot`). It stays
+/// while the pointer goes over to a badge, where nothing or another wall may be under it.
+pub(crate) fn hover(ed: &mut Editor, hot: Option<i64>, at: Option<V2>) {
+    let Some(p) = at else {
+        ed.mark_hover = None;
+        return;
+    };
+    if let Some(w) = ed.mark_hover.filter(|&w| hot != Some(w)) {
+        let r = ed.tool.radius;
+        let near = |m: &Marker| {
+            let (a, b) = m.axis;
+            let d = b - a;
+            let s = ((p - a).x * d.x + (p - a).y * d.y) / d.len().max(1e-12).powi(2);
+            (place_of(ed, m) - p).len() <= r || (m.wall == w && hot.is_none() && (a + d * s.clamp(0.0, 1.0) - p).len() <= MARK_OFF + r)
+        };
+        if kept_markers(ed).iter().any(|m| m.walls.contains(&w) && near(m)) {
+            return;
+        }
+    }
+    ed.mark_hover = hot;
+}
+
+/// The badges this plan shows: of the selected walls and the one under the pointer, or with the view's
+/// switch on of every wall; only walls it shows (`ed.walls` holds them during a frame), inside its crop region.
+fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
+    if all.is_empty() {
+        return vec![];
+    }
+    let v = ddc_model::ViewKey::Plan(ed.level);
+    let walls: std::collections::HashSet<i64> = ed.walls.iter().map(|w| w.id).collect();
+    let crop = ed.model.read_cached("badge_crop", ed.level, 0, || ed.model.view_crop(v)).ok().flatten();
+    let inside = |p: V2| {
+        crop.is_none_or(|c| {
+            (c[0].min(c[2])..=c[0].max(c[2])).contains(&p.x) && (c[1].min(c[3])..=c[1].max(c[3])).contains(&p.y)
+        })
+    };
+    let every = ed.model.view_gfx(v).is_ok_and(|g| g.effective.show_marks);
+    let mut near = if every { vec![] } else { selected_walls(ed) };
+    near.extend(ed.mark_hover);
+    all.iter()
+        .filter(|m| walls.contains(&m.wall) && inside(m.at) && (every || m.walls.iter().any(|w| near.contains(w))))
+        .collect()
+}
+
+fn half_wall(ed: &Editor, wall: i64) -> f64 {
+    let ty = ed.walls.iter().find(|w| w.id == wall).map(|w| w.wall_type);
+    ed.types.iter().find(|t| Some(t.id) == ty).map_or(0.1, |t| t.thickness() / 2.0)
+}
+
 pub fn paint(
     painter: &egui::Painter,
     ed: &Editor,
@@ -315,14 +433,33 @@ pub fn paint(
     use egui::{pos2, vec2, Color32, FontId, Rect, Stroke, StrokeKind};
     let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-    for mk in kept_markers(ed).iter() {
+    let ctx = painter.ctx();
+    // what a badge of the selection may not stand on: dimension values and their locks, bars, room labels
+    let selected = selected_walls(ed);
+    let mut taken: Vec<Rect> = vec![];
+    if !selected.is_empty() {
+        let marks = crate::keep_clear::marks(ctx).into_iter();
+        taken.extend(marks.filter(|m| m.0 != crate::keep_clear::Mark::Cursor).map(|m| m.1));
+        taken.extend(crate::plan_view::room_label_rects(ctx));
+    }
+    let mut places = vec![];
+    for mk in shown(ed, &kept_markers(ed)) {
         let gal = mk
             .value
             .clone()
             .map(|v| painter.layout_no_wrap(v, font.clone(), t.accent));
         let text_w = gal.as_ref().map_or(0.0, |g| g.size().x);
         let line_h = gal.as_ref().map_or(0.0, |g| g.size().y);
-        let r = Rect::from_center_size(to_s(mk.at), marker_size(text_w, line_h));
+        let size = marker_size(text_w, line_h);
+        let own = mk.walls.iter().any(|w| selected.contains(w));
+        let at = if own { free_place(mk, size, half_wall(ed, mk.wall) + ed.tool.radius, &taken, to_s) } else { mk.at };
+        let r = Rect::from_center_size(to_s(at), size);
+        let ppm = f64::from(to_s(at).distance(to_s(at + v2(1.0, 0.0)))).max(1e-9);
+        places.push((mk.id, at, r, v2(f64::from(size.x), f64::from(size.y)) * (0.5 / ppm)));
+        if own {
+            taken.push(r);
+            crate::keep_clear::note(ctx, crate::keep_clear::Mark::Dim, r);
+        }
         painter.rect_filled(r, radius::SM, t.paper);
         painter.rect_stroke(
             r,
@@ -343,15 +480,22 @@ pub fn paint(
             painter.galley(at, g, Color32::PLACEHOLDER);
         }
     }
+    *ed.mark_places.lock().unwrap_or_else(|e| e.into_inner()) = places;
 }
 
-/// Clicking a constraint badge removes it; true if consumed.
+/// Clicking a badge of a rule that binds a selected wall removes its constraint; true if consumed. A badge shown by
+/// the pointer or the view's switch takes no click, so the first click on a wall only selects it; nor does
+/// the second click of a double click, which edits the wall.
 pub fn click(ed: &mut Editor, p: V2) -> bool {
-    let r = ed.tool.radius;
-    let hit = markers(&ed.model)
+    if ed.mark_double {
+        return false;
+    }
+    let all = markers(&ed.model);
+    let selected = selected_walls(ed);
+    let hit = shown(ed, &all)
         .into_iter()
-        .map(|mk| (mk.id, (mk.at - p).len()))
-        .filter(|x| x.1 <= r)
+        .filter(|mk| mk.walls.iter().any(|w| selected.contains(w)) && on_badge(ed, mk, p))
+        .map(|mk| (mk.id, (place_of(ed, mk) - p).len()))
         .min_by(|a, b| a.1.total_cmp(&b.1));
     match hit {
         Some((id, _)) => {
@@ -563,6 +707,262 @@ mod tests {
         ConstraintKind::LevelGap,
         ConstraintKind::TopToLevel,
     ];
+
+    fn switch_marks(ed: &mut Editor, on: bool) {
+        let v = ddc_model::ViewKey::Plan(ed.level);
+        let mut g = ed.model.view_gfx(v).unwrap().own;
+        g.show_marks = on;
+        ed.model.set_view_gfx(v, &g).unwrap();
+    }
+
+    #[test]
+    fn marks_are_those_of_the_selection_until_the_view_shows_all() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0))]);
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        for (kind, walls) in [(ConstraintKind::LockLength, vec![a]), (ConstraintKind::Parallel, vec![a, b])] {
+            ed.model.add_constraint(&ConstraintSpec { kind, walls, value: None }).unwrap();
+        }
+        ed.reload().unwrap();
+        let all = markers(&ed.model);
+        let walls = |ed: &Editor| shown(ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>();
+        assert!(walls(&ed).is_empty(), "nothing selected");
+        // an unseen badge takes no click: the click would delete its constraint
+        ed.tool.radius = 0.1;
+        assert!(!click(&mut ed, all[0].at));
+        assert_eq!(ed.model.constraints().unwrap().len(), 2);
+        // the rule between both walls has its badge on the second one
+        ed.selection = vec![Sel::Wall(a)];
+        assert_eq!(walls(&ed), vec![a, b]);
+        ed.selection = vec![Sel::Wall(b)];
+        assert_eq!(walls(&ed), vec![b]);
+        ed.selection.clear();
+        switch_marks(&mut ed, true);
+        assert_eq!(walls(&ed).len(), 2);
+        switch_marks(&mut ed, false);
+        // the lock opens from the selected wall
+        ed.selection = vec![Sel::Wall(a)];
+        assert!(click(&mut ed, all.iter().find(|m| m.wall == a).unwrap().at));
+        assert_eq!(ed.model.constraints().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_mark_of_a_rule_between_two_walls_comes_up_for_either() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0)), ((0.0, 5.0), (5.0, 5.0))]);
+        let (a, b, c) = (ed.walls[0].id, ed.walls[1].id, ed.walls[2].id);
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockDist, walls: vec![a, b], value: None }).unwrap();
+        ed.reload().unwrap();
+        ed.tool.radius = 0.05;
+        let all = markers(&ed.model);
+        for (w, n) in [(a, 1), (b, 1), (c, 0)] {
+            ed.selection = vec![Sel::Wall(w)];
+            assert_eq!(shown(&ed, &all).len(), n, "selected");
+            ed.selection.clear();
+            hover(&mut ed, Some(w), Some(v2(1.0, 0.0)));
+            assert_eq!(shown(&ed, &all).len(), n, "under the pointer");
+            hover(&mut ed, None, None);
+        }
+        // leaving the first wall drops the mark
+        hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
+        hover(&mut ed, None, Some(v2(1.0, 1.0)));
+        assert!(shown(&ed, &all).is_empty());
+        ed.selection = vec![Sel::Wall(c)];
+        assert!(!click(&mut ed, all[0].at));
+        ed.selection = vec![Sel::Wall(a)];
+        assert!(click(&mut ed, all[0].at), "it opens from the first wall too");
+        assert!(ed.model.constraints().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_pointer_brings_up_a_walls_marks_and_can_reach_them() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 2.0), (5.0, 2.0))]);
+        let a = ed.walls[0].id;
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![a], value: None }).unwrap();
+        ed.reload().unwrap();
+        let all = markers(&ed.model);
+        let at = all[0].at;
+        ed.tool.radius = 0.05;
+        hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
+        assert_eq!(shown(&ed, &all).len(), 1);
+        // between the wall and its badge nothing is under the pointer
+        hover(&mut ed, None, Some(v2(at.x, at.y * 0.6)));
+        hover(&mut ed, None, Some(at));
+        assert_eq!(shown(&ed, &all).len(), 1);
+        hover(&mut ed, None, Some(v2(2.0, 1.2)));
+        assert!(shown(&ed, &all).is_empty(), "the pointer left the wall");
+        assert!(!click(&mut ed, at));
+        hover(&mut ed, Some(a), Some(v2(1.0, 0.0)));
+        hover(&mut ed, None, Some(at));
+        assert!(!click(&mut ed, at), "a mark shown by the pointer alone takes no click");
+        ed.selection = vec![Sel::Wall(a)];
+        assert!(click(&mut ed, at));
+        assert!(ed.model.constraints().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_badge_of_the_selected_wall_stands_clear_of_dimensions_and_the_room_label() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        // the temporary dimensions of the middle wall start at its middle, where its badge wants to be
+        crate::modify_tools::tests::walls(
+            &mut ed,
+            &[((0.0, 0.0), (8.0, 0.0)), ((0.0, 3.0), (8.0, 3.0)), ((0.0, 6.0), (8.0, 6.0))],
+        );
+        let w = ed.walls[1].id;
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![w], value: None }).unwrap();
+        ed.reload().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.selection = vec![Sel::Wall(w)];
+        let own = markers(&ed.model)[0].at;
+        let t = crate::ui_kit::from_theme(&ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact));
+        for zoom in [0.64, 1.0] {
+            let ppm = 100.0 / crate::view_props::zoom_pct(100.0, 100.0) as f64 * 100.0 * zoom;
+            assert_eq!(crate::view_props::zoom_pct(100.0, ppm), (zoom * 100.0_f64).round() as u64);
+            let to_s = |p: V2| egui::pos2(800.0 + ((p.x - 4.0) * ppm) as f32, 500.0 - ((p.y - 3.0) * ppm) as f32);
+            let label = egui::Rect::from_center_size(to_s(own), egui::vec2(60.0, 30.0));
+            let ctx = egui::Context::default();
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+            let mut marks = vec![];
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| {
+                let hits = vec![(1_i64, label)];
+                c.data_mut(|d| d.insert_temp(egui::Id::new(crate::plan_view::ROOM_LABEL_HITS), hits));
+                egui::CentralPanel::default().show(c, |ui| crate::grips::paint(ui.painter(), &ed, &to_s, &t));
+                marks = crate::keep_clear::marks(c);
+            });
+            let drawn = ed.mark_places.lock().unwrap().clone();
+            assert_eq!(drawn.len(), 1, "zoom {zoom}");
+            let badge = drawn[0].2;
+            let dims: Vec<_> = marks.iter().map(|m| m.1).filter(|r| *r != badge).collect();
+            assert!(!dims.is_empty(), "zoom {zoom}: temporary dimensions are drawn");
+            for r in dims.iter().chain([&label]) {
+                assert!(!badge.intersects(*r), "zoom {zoom}: badge {badge:?} on {r:?}");
+            }
+        }
+        // the click area went with the badge
+        let at = ed.mark_places.lock().unwrap()[0].1;
+        ed.tool.radius = 0.05;
+        assert!((at - own).len() > ed.tool.radius);
+        assert!(!click(&mut ed, own));
+        assert!(click(&mut ed, at));
+        assert!(ed.model.constraints().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_first_click_on_a_wall_selects_it_and_keeps_its_constraint() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
+        let a = ed.walls[0].id;
+        let top = ed.model.add_level("L2", 3.0).unwrap();
+        ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::TopToLevel, walls: vec![a, top], value: None }).unwrap();
+        ed.reload().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        // zoomed out: the badge beside the wall's middle is within reach of a click on the wall
+        ed.tool.radius = 0.4;
+        let mid = v2(2.5, 0.0);
+        let undo = ed.undo_len();
+        for on in [false, true] {
+            switch_marks(&mut ed, on);
+            ed.selection.clear();
+            hover(&mut ed, Some(a), Some(mid));
+            crate::pick_rules::click(&mut ed, &Default::default(), mid);
+            assert_eq!(ed.selection, vec![Sel::Wall(a)], "switch {on}");
+            assert_eq!(ed.model.constraints().unwrap().len(), 1, "switch {on}");
+        }
+        assert_eq!(ed.undo_len(), undo, "nothing to undo or to save");
+    }
+
+    #[test]
+    fn a_second_click_on_a_wall_keeps_its_constraint_at_every_zoom() {
+        let t = crate::ui_kit::from_theme(&ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact));
+        for (b, ppm) in [(v2(8.0, 0.0), 100.0), (v2(8.0, 0.0), 20.0), (v2(0.0, 8.0), 20.0), (v2(8.0, 0.0), 8.0), (v2(6.0, 6.0), 8.0)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (b.x, b.y))]);
+            let w = ed.walls[0].id;
+            ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![w], value: None }).unwrap();
+            ed.reload().unwrap();
+            ed.set_mode(crate::wall_tool::Mode::Select);
+            ed.tool.radius = 8.0 / ppm;
+            let to_s = |p: V2| egui::pos2(800.0 + (p.x * ppm) as f32, 500.0 - (p.y * ppm) as f32);
+            let ctx = egui::Context::default();
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+            let frame = |ed: &Editor| {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| paint(ui.painter(), ed, &to_s, &t));
+                });
+            };
+            let d = b * (1.0 / b.len());
+            let n = v2(-d.y, d.x);
+            // along the whole wall, on both faces and as far beside them as a click still picks it
+            let reach = half_wall(&ed, w) + ed.tool.radius;
+            for k in 0..=40 {
+                for off in [0.0, reach, -reach] {
+                    let p = b * (f64::from(k) / 40.0) + n * off;
+                    ed.selection.clear();
+                    hover(&mut ed, Some(w), Some(p));
+                    frame(&ed);
+                    assert!(!click(&mut ed, p), "first click, {ppm} px/m");
+                    ed.selection = vec![Sel::Wall(w)];
+                    frame(&ed);
+                    assert!(!click(&mut ed, p), "second click at {p:?}, {ppm} px/m");
+                }
+            }
+            let (at, half) = ed.mark_places.lock().map(|m| (m[0].1, m[0].3)).unwrap();
+            assert!(!click(&mut ed, at + v2(half.x * 1.1, 0.0)), "beside the badge, {ppm} px/m");
+            ed.mark_double = true;
+            assert!(!click(&mut ed, at), "the second click of a double click");
+            ed.mark_double = false;
+            assert_eq!(ed.model.constraints().unwrap().len(), 1);
+            assert!(click(&mut ed, at + v2(half.x * 0.9, half.y * 0.9)), "on the badge, {ppm} px/m");
+            assert!(ed.model.constraints().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_mark_the_plan_does_not_show_is_neither_drawn_nor_clicked() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
+        let (low, wall_type) = (ed.walls[0].id, ed.walls[0].wall_type);
+        let level = ed.model.add_level("L2", 3.0).unwrap();
+        let spec = WallSpec { a: (0.0, 4.0), b: (5.0, 4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let high = ed.model.add_wall(&spec).unwrap();
+        for w in [low, high] {
+            ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![w], value: None }).unwrap();
+        }
+        ed.reload().unwrap();
+        let all = markers(&ed.model);
+        let at = |w: i64| all.iter().find(|m| m.wall == w).unwrap().at;
+        ed.tool.radius = 0.1;
+        switch_marks(&mut ed, true);
+        ed.selection = vec![Sel::Wall(low), Sel::Wall(high)];
+        // the wall of the storey above
+        assert_eq!(shown(&ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>(), vec![low]);
+        assert!(!click(&mut ed, at(high)));
+        // outside the crop region of the view
+        let v = ddc_model::ViewKey::Plan(ed.level);
+        ed.model.set_view_crop(v, Some([10.0, 10.0, 20.0, 20.0])).unwrap();
+        assert!(shown(&ed, &all).is_empty());
+        assert!(!click(&mut ed, at(low)));
+        assert_eq!(ed.model.constraints().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_marks_switch_is_kept_with_the_view() {
+        let path = std::env::temp_dir().join(format!("ocd-marks-{}.ocd", std::process::id()));
+        let path = path.to_str().unwrap();
+        let mut m = Model::open(path).unwrap();
+        let v = ddc_model::ViewKey::Plan(m.add_level("L1", 0.0).unwrap());
+        let mut g = m.view_gfx(v).unwrap().own;
+        assert!(!g.show_marks && !g.to_json().contains("show_marks"));
+        g.show_marks = true;
+        m.set_view_gfx(v, &g).unwrap();
+        drop(m);
+        let again = Model::open(path).unwrap().view_gfx(v).unwrap().effective.show_marks;
+        let _ = std::fs::remove_file(path);
+        assert!(again);
+    }
 
     /// Two parallel walls 5 m long, 2 m apart, one length lock and one distance lock.
     fn locked_model() -> (Model, i64, i64) {

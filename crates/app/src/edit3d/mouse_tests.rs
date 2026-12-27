@@ -642,10 +642,97 @@ fn a_click_on_a_section_box_handle_selects_nothing() {
     let z = r.ed.elevation as f32;
     r.view.section_box = Some(Aabb { min: Vec3::new(-0.5, -0.5, z - 0.2), max: Vec3::new(3.5, 0.5, z + 3.2) });
     idle(&mut r);
-    let handle = r.screen(1.5, -0.5, 1.5);
-    let beside = handle + egui::vec2(40.0, 0.0);
+    // a handle stands on a free spot of its face: take one that is in front of the wall
+    let on_wall: Vec<Pos2> = (2..=58)
+        .flat_map(|i| (2..=58).map(move |k| (f64::from(i) * 0.05, f64::from(k) * 0.05)))
+        .map(|(x, z)| r.screen(x, 0.0, z))
+        .collect();
+    let boxed = &r.view.boxed;
+    let handle = boxed.placed.iter().map(|h| h.screen).find(|h| on_wall.iter().any(|p| p.distance(*h) < 6.0));
+    let handle = handle.expect("no handle is in front of the wall");
+    let beside = on_wall.iter().copied().filter(|p| !boxed.covers(*p)).min_by(|a, b| a.distance(handle).total_cmp(&b.distance(handle)));
+    let beside = beside.expect("the handles hide the whole wall");
     click_with(&mut r, handle, Modifiers::NONE);
     assert!(r.ed.selection.is_empty(), "the handle let the click through");
     click_with(&mut r, beside, Modifiers::NONE);
     assert_eq!(r.ed.selection, vec![Sel::Wall(a)], "the wall is behind the handle");
+}
+
+/// Over a handle of the selection the view buttons and the wheel still belong to the view, and only
+/// the left button pulls the handle.
+#[test]
+fn over_a_handle_the_view_moves_and_the_element_stays() {
+    let (mut r, a, _) = two_walls(Scheme::Pro, 8.0);
+    r.ed.selection = vec![Sel::Wall(a)];
+    r.view.e3.gizmo = true;
+    idle(&mut r);
+    let line = |r: &Rig| r.ed.walls.iter().find(|w| w.id == a).map(|w| format!("{:?}", (w.a, w.b))).unwrap();
+    let (cam, stood) = (r.view.camera.clone(), line(&r));
+    // on the upright arrow of the gizmo, clear of its other handles
+    let spot = |r: &Rig| {
+        let (o, up) = (r.screen(1.5, 0.0, 0.0), r.screen(1.5, 0.0, 1.0));
+        o + (up - o).normalized() * 40.0
+    };
+    let at = spot(&r);
+    let undo = r.ed.undo_depth();
+    middle(&mut r, at, STEP, |r| assert!(r.view.e3.drag.is_none(), "the middle button pulled the handle"));
+    assert!(r.view.camera.target.distance(cam.target) > 0.05, "no pan over the handle");
+
+    r.view.camera = cam.clone();
+    idle(&mut r);
+    r.mods = Modifiers::SHIFT;
+    middle(&mut r, at, STEP, |r| assert!(r.view.e3.drag.is_none(), "Shift + middle pulled the handle"));
+    r.mods = Modifiers::NONE;
+    assert!(changed(r.view.camera.yaw, cam.yaw), "no orbit over the handle");
+
+    r.view.camera = cam.clone();
+    idle(&mut r);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+    assert!(r.view.camera.distance < cam.distance * 0.99, "no zoom over the handle");
+
+    r.view.camera = cam.clone();
+    idle(&mut r);
+    r.frame(vec![Event::PointerMoved(at), Rig::key(Key::Space, true, Modifiers::NONE)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(at + STEP * 0.5)]);
+    r.frame(vec![Event::PointerMoved(at + STEP)]);
+    assert!(r.view.e3.drag.is_none(), "Space + left pulled the handle");
+    r.frame(vec![Rig::btn(at + STEP, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![Rig::key(Key::Space, false, Modifiers::NONE)]);
+    assert!(r.view.camera.target.distance(cam.target) > 0.05, "no pan with Space over the handle");
+
+    r.view.camera = cam.clone();
+    idle(&mut r);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Secondary, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(at + STEP)]);
+    assert!(r.view.e3.drag.is_none(), "the right button pulled the handle");
+    r.frame(vec![Rig::btn(at + STEP, PointerButton::Secondary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!((line(&r), r.ed.undo_depth()), (stood, undo), "the element moved");
+
+    r.view.camera = cam.clone();
+    // close to one wall: showing the model moves the eye well away
+    (r.view.camera.target, r.view.camera.distance) = (Vec3::new(1.5, 0.0, 0.5), cam.distance * 0.2);
+    idle(&mut r);
+    let (near, near_at) = (r.view.camera.distance, spot(&r));
+    r.frame(vec![Event::PointerMoved(near_at)]);
+    for _ in 0..2 {
+        r.frame(vec![Rig::btn(near_at, PointerButton::Middle, true, Modifiers::NONE)]);
+        r.frame(vec![Rig::btn(near_at, PointerButton::Middle, false, Modifiers::NONE)]);
+    }
+    for _ in 0..90 {
+        r.frame(vec![]);
+    }
+    assert!(r.view.camera.distance > near * 1.5, "a double middle click over the handle did not fit");
+
+    // the same spot is a handle for the left button
+    r.view.camera = cam;
+    idle(&mut r);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(at + STEP)]);
+    assert!(matches!(r.view.e3.drag, Some(Drag3::Gizmo { .. })) && r.view.e3.body.is_none(), "the left button did not pull the handle");
 }

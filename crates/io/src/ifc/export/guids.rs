@@ -10,7 +10,7 @@ use ddc_model::Model;
 use super::super::step::{compress_guid, hash128, is_global_id};
 
 /// Tables an exported entity can be linked to in `ext_ref`.
-const TABLES: [&str; 24] = [
+const TABLES: [&str; 25] = [
     "wall",
     "slab",
     "comp",
@@ -20,6 +20,7 @@ const TABLES: [&str; 24] = [
     "ceiling",
     "roof",
     "mesh",
+    "mass",
     "col",
     "beam",
     "opening",
@@ -49,6 +50,7 @@ pub(super) fn ext_kind(kind: &str) -> Option<&'static str> {
         "ceiling" => "ceiling",
         "roof" => "roof",
         "mesh" => "mesh",
+        "mass" => "mass",
         "col" => "col",
         "beam" => "beam",
         "opening" => "opening",
@@ -155,6 +157,7 @@ fn row_table(kind: &str) -> Option<&'static str> {
     let own = match kind.split_once('-') {
         Some(("uprop" | "uparam", rest)) => rest.split('-').next().unwrap_or_default(),
         Some(("qto", "fill")) => "door",
+        Some(("mass", _)) => "mass",
         _ => kind,
     };
     if own == "fill" {

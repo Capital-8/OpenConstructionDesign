@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Famílias",
+ "fam_pick.not_loaded": "ainda não carregada",
+ "fam_pick.whole": "Biblioteca completa…",
+ "fam_pick.search": "Procurar famílias",
+ "fam_pick.search_window": "Procurar janelas",
+ "fam_pick.search_door": "Procurar portas",
+ "fam_pick.sizes": {
+  "one": "# tamanho",
+  "other": "# tamanhos"
+ },
+ "fam_pick.simple_window": "Janela simples",
+ "fam_pick.simple_door": "Porta simples",
+ "fam_pick.roof": "Janelas de telhado: Componente"
+}

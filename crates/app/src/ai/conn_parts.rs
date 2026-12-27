@@ -140,6 +140,25 @@ mod tests {
         assert_eq!(next_part(200, s(100), Duration::ZERO, 5000), 0, "no time");
     }
 
+    /// A 300 m lattice tower has 16629 nodes. Measured in a debug build: 4 s for a part and 10 ms
+    /// for a connection. One call places them all, on a computer half as fast too.
+    #[test]
+    fn one_call_places_every_node_of_a_big_tower() {
+        const NODES: usize = 16_629;
+        let all = tool_progress::time_of("connect_members");
+        for slower in [1.0, 2.0] {
+            let cost = |n: usize| Duration::from_secs_f64(slower * (4.0 + 0.010 * n as f64));
+            let (mut done, mut spent, mut size) = (0, Duration::ZERO, NODES.min(FIRST));
+            while size > 0 {
+                spent += cost(size);
+                done += size;
+                size = next_part(done, spent, all.saturating_sub(spent).saturating_sub(all / KEEP), NODES - done);
+            }
+            assert_eq!(done, NODES, "{slower} times slower: placed in {spent:?} of {all:?}");
+            assert!(spent < all, "{slower} times slower: {spent:?} of {all:?}");
+        }
+    }
+
     #[test]
     fn the_stages_of_a_part_move_one_count() {
         let p = crate::jobs::Progress::new();

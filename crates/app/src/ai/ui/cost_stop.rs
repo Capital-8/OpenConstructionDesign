@@ -50,8 +50,8 @@ fn busy() -> bool {
 /// leaves it out, so an empty panel keeps its height for the conversation.
 fn reading(st: &PanelUi, cx: &Cx<'_>) -> Option<(f64, Option<f64>)> {
     let m = &cx.ed.model;
-    let spent = super::connect::spent_of(m) + st.spent_pending;
-    (spent > 0.0 || st.cost_stop.is_some()).then(|| (spent, cost_guard::effective_cap(m)))
+    let spent = super::connect::shown_spent(m) + st.spent_pending;
+    (spent > 0.0 || st.cost_stop.is_some()).then(|| (spent, cost_guard::shown_cap(m)))
 }
 
 pub fn shows(st: &PanelUi, cx: &Cx<'_>) -> bool {

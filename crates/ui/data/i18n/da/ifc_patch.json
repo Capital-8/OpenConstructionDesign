@@ -5,6 +5,7 @@
  "ifc_patch.fallback.structure": "Rettelse ikke brugt: kildefilens struktur kan ikke stoles på. Filen blev skrevet om fra modellen.",
  "ifc_patch.fallback.edit": "Rettelse ikke brugt: en redigering kan ikke sikkert anvendes på kildefilen. Filen blev skrevet om fra modellen.",
  "ifc_patch.reason.schema": "Kildefilens skema kan ikke rumme denne ændring; elementet forbliver som i kilden",
+ "ifc_patch.reason.new_schema": "Kildefilens IFC-version kan ikke rumme dette nye element: det er ikke i filen og forbliver i projektet",
  "ifc_patch.reason.prop": "Denne egenskabsredigering kan ikke udtrykkes i kildefilen; værdien forbliver som i kilden",
  "ifc_patch.reason.mass": "Vægte fra denne fil blev læst i den forkerte enhed af en tidligere version og skrives ikke: importér filen igen",
  "ifc_patch.reason.no_export": "Dette nye element har ingen repræsentation i IFC",

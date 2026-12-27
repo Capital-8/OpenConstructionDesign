@@ -947,8 +947,12 @@ impl EditorApp {
                 return;
             }
         }
+        // a tool that takes a family: its pictures lead the panel, the view's rows wait
+        let picking = self.family_picker(ui, true);
+        let (ed, edit) = (&mut self.ed, &mut self.edit);
+        let (th, c) = (&self.sh.theme, &self.sh.cat);
         // nothing selected: the active view's own properties come first
-        if ed.selection.is_empty() {
+        if ed.selection.is_empty() && !picking {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
                 Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
                 // on an empty model the start action comes first: under the view rows it falls below the panel
@@ -1015,14 +1019,19 @@ impl EditorApp {
                 let pick = TypePick::new(("fam_type.props", o.id), &items, cur)
                     .texts(type_items::texts(ru))
                     .hover(c.t("fam_type.props_tip"))
+                    .width(ui.available_width())
                     .show(ui, th);
                 if let Some(Pick::Id(t)) = pick {
                     if let Err(e) = ed.set_opening_type(o.id, t) {
                         ed.status = Some(crate::tr("edst.not_changed", &[("e", &e)]));
                     }
                 }
-                crate::fam_swap_ui::row(ui, ed, "opening", o.id);
+                // next to the type it changes, above the type's parameters
+                self.family_picker(ui, false);
+                crate::fam_swap_ui::row(ui, &mut self.ed, "opening", o.id);
             }
+            let (ed, edit) = (&mut self.ed, &mut self.edit);
+            let (th, c) = (&self.sh.theme, &self.sh.cat);
             ui_kit::group_title(ui, &c.t("props.instance"));
             ui_kit::props(ui, "sel", |ui| {
                 for (k, name) in ["props.width", "props.height", "props.sill"]
@@ -1086,7 +1095,8 @@ impl EditorApp {
                 w.id,
             );
             prop_rows::header(ui, th, &mut self.sh.icons, "wall", &parts);
-            let side = ed.model.wall_face(w.id).ok().flatten().unwrap_or_default().gross;
+            let face = || Ok(ed.model.wall_face(w.id)?.unwrap_or_default().gross);
+            let side = ed.model.read_cached("wall_side_area", w.id, 0, face).unwrap_or_default();
             let mut figs = vec![
                 (c.t("props.plan_area"), crate::unit_text::area_ui(w.plan_area)),
                 (c.t("props.side_area"), crate::unit_text::area_ui(side)),
@@ -1253,7 +1263,8 @@ impl EditorApp {
                 crate::imported_props::show(ui, th, ed);
             }
             ui_kit::hint(ui, c.t("props.hint.body"));
-        } else if !crate::elem::stairs::props(ui, ed)
+        } else if !picking
+            && !crate::elem::stairs::props(ui, ed)
             && !crate::elem::fitting::props(ui, ed)
             && !crate::elem::show(ui, ed)
             && !crate::cw_props::show(ui, t, ed, &mut self.cwedit)
@@ -1273,11 +1284,15 @@ impl EditorApp {
             }
         }
         if view_below {
-            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
-            crate::render_panel::panel(ui, ed, view_key);
+            view_act = crate::view_props::panel(ui, &mut self.ed, view_key, &shown);
+            crate::render_panel::panel(ui, &mut self.ed, view_key);
         }
         if export {
             self.xlsx_export();
+        }
+        // a selected door or window has it next to its type, above
+        if !matches!(self.ed.selection.as_slice(), [Sel::Opening(_)]) {
+            self.family_picker(ui, false);
         }
         let ru = self.sh.cat.lang == Lang::Ru;
         crate::keynote_ui::props(ui, &mut self.ed, ru);
@@ -1680,12 +1695,18 @@ impl EditorApp {
         vis.phase = crate::phase_ui::layer_3d(&self.ed);
         vis.gfx = crate::view_gfx_ui::layer(&self.ed, ddc_model::ViewKey::ThreeD);
         vis.range = None;
+        // provider bodies are dropped by this filter only: a saved view's set reaches them here
+        vis.hidden.extend(self.view.nav.view_hidden.iter().filter(|s| matches!(s, crate::editor::Sel::Body(..) | crate::editor::Sel::Ext(..))));
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);
         self.view.e3.comp_dims.hide_into(&mut vis);
         crate::edit3d::joint_view::hide_into(&self.ed, &mut vis);
         let vkey = vis.key();
+        if self.view.e3.vis_key.as_ref() != Some(&vkey) {
+            self.view.e3.vis = vis.clone();
+            self.view.e3.vis_key = Some(vkey.clone());
+        }
         let prev =
             crate::mass_tools::preview_rev(&self.ed).wrapping_add(crate::ai::preview::rev() << 32);
         self.ed.big.lang = Some(self.sh.cat.lang);
@@ -1693,6 +1714,8 @@ impl EditorApp {
         let fine = self.view.nav.style == ddc_render::VisualStyle::Realistic;
         let restyled = self.ed.big.plants_fine != fine;
         self.ed.big.plants_fine = fine;
+        // hiding, isolating and showing are not a new model: the camera stays
+        let only_seen = self.scene_rev == self.ed.revision && self.scene_vis != vkey && self.host_base.is_some() && !self.clash.dirty3d;
         let mut full = self.scene_rev != self.ed.revision
             || restyled
             || self.scene_vis != vkey
@@ -1868,7 +1891,12 @@ impl EditorApp {
                 // the scene numbers elements anew, also at the same revision
                 self.view.sel_cache = Default::default();
                 // the parts of the picture already on screen keep the person's camera
-                if !parts_arrived {
+                if only_seen {
+                    // a first fit that is still due is not cancelled
+                    if !self.view.needs_fit() {
+                        self.view.keep_camera();
+                    }
+                } else if !parts_arrived {
                     self.view.refit();
                 }
             }
