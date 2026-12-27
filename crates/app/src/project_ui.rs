@@ -606,6 +606,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.view3d = false;
     a.wall_edit = None;
     a.curtain_edit = None;
+    crate::family_inplace::swapped(a);
     // ids start again in every file: what is kept by id would hide or edit other elements
     if !a.ed.same_project_as_before() {
         a.forget_element_state();
@@ -1319,6 +1320,7 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
             }
         }
         Act::Discard => {
+            crate::family_inplace::discard(a);
             drafts::discard_all();
             proceed(a, p);
         }
@@ -3067,6 +3069,85 @@ mod tests {
         load(&mut a, &second);
         assert!(!a.plan.b.vis.temp_on() && a.view.nav.view_hidden.is_empty() && a.view.section_box.is_none());
         assert_eq!(draw(&mut a), all, "a part of the new project is missing in 3D");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A saved project with one `Plain` family and `n` instances of it, and the first one's id.
+    fn plain_project(a: &mut EditorApp, d: &Path, name: &str, n: usize) -> (PathBuf, i64) {
+        const PLAIN: &str = "ddcf 2\nfamily Plain\ncategory furniture\nhost floor\ntype \"P\"\n\
+            extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm) show(3d, elev)\n";
+        a.ed.new_project().unwrap();
+        after_swap(a);
+        let lv = a.ed.level;
+        let fam = a.ed.model.load_family(PLAIN).unwrap();
+        let ct = a.ed.model.comp_types(fam).unwrap()[0].0;
+        let spec = |x: f64| ddc_model::CompSpec::at(lv, ct, x, 0.0);
+        let first = a.ed.model.add_component(&spec(0.0)).unwrap();
+        for i in 1..n {
+            a.ed.model.add_component(&spec(3.0 * i as f64)).unwrap();
+        }
+        a.ed.reload().unwrap();
+        (saved_project(a, d, name), first)
+    }
+
+    fn parts_left(path: &Path, parts: &[(String, i64)]) -> i64 {
+        let m = Model::open_copy(path.to_str().unwrap()).unwrap();
+        parts
+            .iter()
+            .map(|(t, id)| {
+                let q = format!("SELECT count(*) FROM {t} WHERE id=?1");
+                m.sql().query_row(&q, [id], |r| r.get::<_, i64>(0)).unwrap()
+            })
+            .sum()
+    }
+
+    #[test]
+    fn an_open_family_edit_never_crosses_into_another_project() {
+        use crate::family_inplace::{begin_for_test, editing, finish_for_test};
+        let (mut a, d) = app("inplace-swap");
+        drafts::discard_all();
+        let (other, _) = plain_project(&mut a, &d, "b.ddc", 1);
+        let before = std::fs::read(&other).unwrap();
+        for act in [Act::Save, Act::Discard] {
+            let (mine, inst) = plain_project(&mut a, &d, "a.ddc", 1);
+            let parts = begin_for_test(&mut a, inst);
+            assert!(editing() && !parts.is_empty(), "{:?}", a.ed.status);
+            // saved mid-edit: the model is clean, the open edit still has to be asked about
+            saved_project(&mut a, &d, "a.ddc");
+            request_open(&mut a, other.clone());
+            reply(&mut a, Act::Cancel);
+            assert!(editing() && a.ed.project.path() == Some(mine.as_path()), "cancel keeps all");
+            request_open(&mut a, other.clone());
+            reply(&mut a, act);
+            wait_for_job(&mut a);
+            assert_eq!(a.ed.project.path(), Some(other.as_path()));
+            assert!(!editing(), "the edit mode goes with its project");
+            finish_for_test(&mut a);
+            assert!(!a.ed.is_model_dirty(), "nothing is written into the other project");
+            assert_eq!(a.ed.undo_depth(), 0);
+            if act == Act::Save {
+                assert_eq!(parts_left(&mine, &parts), 0, "the edit was finished and saved");
+            }
+        }
+        assert_eq!(std::fs::read(&other).unwrap(), before);
+        // Discard takes the edit back even if the open then fails
+        let (_, inst) = plain_project(&mut a, &d, "c.ddc", 1);
+        let parts = begin_for_test(&mut a, inst);
+        request_open(&mut a, d.join("missing.ddc"));
+        reply(&mut a, Act::Discard);
+        wait_for_job(&mut a);
+        assert!(!editing());
+        a.project_ui.notice = None;
+        let (table, id) = &parts[0];
+        let q = format!("SELECT count(*) FROM {table} WHERE id=?1");
+        assert_eq!(a.ed.model.sql().query_row(&q, [id], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        // other instances share the family: Save waits for "all or this one", nothing is opened
+        let (shared, inst) = plain_project(&mut a, &d, "e.ddc", 2);
+        begin_for_test(&mut a, inst);
+        request_open(&mut a, other.clone());
+        reply(&mut a, Act::Save);
+        assert!(editing() && a.ed.project.path() == Some(shared.as_path()));
+        crate::family_inplace::discard(&mut a);
         let _ = std::fs::remove_dir_all(d);
     }
 
