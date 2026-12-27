@@ -3,7 +3,7 @@
 """Where a turning frame and the first picture spend their time (measuring branch only).
   patch <tree>            stage prints in any version; the pass switches where the tree has them
   run <new exe> <old exe> all runs in turn on one machine, one line each"""
-import os, re, statistics, subprocess, sys, time
+import json, os, re, statistics, subprocess, sys, time
 
 START = '''    let renderer_full = std::env::var("DDC_BENCH_START").is_ok_and(|v| v == "full");
     let mut renderer = if renderer_full {
@@ -200,5 +200,27 @@ def run(new, old):
     sys.exit(int(failed))
 
 
+def pair(budget, new, old):
+    failed, rows = 0, []
+    for elements, rounds in ((100000, 2), (250000, 2)):
+        plan = [("budget", budget), ("before", new)] * rounds
+        plan.insert(rounds, ("2.1.2", old))
+        for name, exe in plan:
+            out, code = once(name, exe, elements, 20, 5400)
+            line = next((x for x in out.splitlines() if x.startswith('{"adapter"')), None)
+            failed |= code != 0 or line is None
+            if line is None:
+                print(out[-3000:], flush=True)
+                continue
+            d = json.loads(line)
+            m, w = d["moving"], d["moving"]["last"]
+            rows.append(f"PAIR {elements} {name:7} turning p50 {m['p50_ms']:7.1f} p95 {m['p95_ms']:7.1f} cpu {m['cpu_p50_ms']:5.1f} "
+                        f"drawn {w['drawn']} draws {w['draws']} tris {w['triangles']} | setup {d['setup_ms']:.0f} "
+                        f"first {d['first_frame_ms']:.0f} settle {d['settle_ms']:.0f} still {d['still'].get('p50_ms')}")
+            print(rows[-1], flush=True)
+    print("\n".join(rows))
+    sys.exit(int(failed))
+
+
 if __name__ == "__main__":
-    patch(sys.argv[2]) if sys.argv[1] == "patch" else run(*sys.argv[2:4])
+    {"patch": patch, "run": run, "pair": pair}[sys.argv[1]](*sys.argv[2:])
