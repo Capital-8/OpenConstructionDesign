@@ -1332,6 +1332,18 @@ pub(crate) struct LevelWalls {
     pub opened: Vec<(i64, f64)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
     pub pieces: Pieces,
+    /// Openings reaching past a joint, for the neighbour they cut.
+    pub past: Vec<PastHole>,
+}
+
+/// A hole in layer `layer` of wall `wall` made by the opening of its neighbour: plan ring,
+/// absolute bottom and height.
+pub(crate) struct PastHole {
+    pub wall: i64,
+    pub layer: i64,
+    pub ring: [ddc_geom::V2; 4],
+    pub z: f64,
+    pub height: f64,
 }
 
 /// One wall's contribution to its level: everything that recomputing neighbours leaves valid.
@@ -1749,9 +1761,10 @@ fn openings_past_a_joint(
     rings: &[Vec<Vec<ddc_geom::arc::BulgeRing>>],
     plain: &[bool],
     qtys: &mut [Vec<ddc_geom::layered::LayerQty>],
-) -> Result<(), Error> {
+) -> Result<Vec<PastHole>, Error> {
     use ddc_geom::poly::{area, clip_convex};
     const NONE: f64 = 1e-7;
+    let mut past = vec![];
     let span = |p: &[ddc_geom::V2]| {
         p.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, v| [m[0].min(v.x), m[1].min(v.y), m[2].max(v.x), m[3].max(v.y)])
     };
@@ -1811,10 +1824,11 @@ fn openings_past_a_joint(
                 if let Some(q) = qtys[j].get_mut(l).filter(|q| q.plan_area > 0.0) {
                     q.volume -= a * high;
                 }
+                past.push(PastHole { wall: walls[j].0, layer: l as i64, ring: rects[k], z: z0, height: o.height });
             }
         }
     }
-    Ok(())
+    Ok(past)
 }
 
 /// The joint of these walls and the quantities of those in `keep` (None means all).
@@ -2070,6 +2084,7 @@ fn build_walls(
         qtys.push(q);
         tops.push(top);
     }
+    let mut past = vec![];
     if !keep.is_some_and(|k| k.is_empty()) {
         // straight, upright, whole walls only: a top drawn by hand or a crossing keeps its own figures
         let plain: Vec<bool> = (0..walls.len())
@@ -2077,7 +2092,7 @@ fn build_walls(
                 bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.cuts.get(i).is_none_or(|c| c.is_empty())
             })
             .collect();
-        openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys)?;
+        past = openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys)?;
     }
     // A joint filler of 3+ walls goes wholly to the owner, otherwise the sum of walls is less than the union.
     // the order does not depend on the wall set: a partial recompute assembles the same footprints
@@ -2209,6 +2224,7 @@ fn build_walls(
         layers,
         opened,
         pieces,
+        past,
     })
 }
 
