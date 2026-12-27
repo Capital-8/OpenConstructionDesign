@@ -1170,6 +1170,45 @@ fn snap_consent_question_is_not_covered_by_messages() {
     }
 }
 
+/// An error never waits for the answer: with room it stands beside the question, without room it
+/// goes first and the question comes back when it is closed. No answer is given meanwhile.
+#[test]
+fn snap_consent_question_never_holds_an_error_back() {
+    let cat = Catalog::new(Lang::En);
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    let error = "The first error";
+    for (size, room) in [((1366.0, 768.0), true), (crate::win_geom::MIN, false)] {
+        let mut sh = Shell::new(Lang::En, size);
+        sh.app.prefs.ai_pictures.clear();
+        connect();
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((long.clone(), long.clone()));
+        });
+        sh.settle();
+        sh.settle();
+        sh.app.sh.toasts.live.clear();
+        for t in [error, "The second error"] {
+            sh.app.sh.toasts.push(ddc_ui::notify::Level::Error, t, None);
+        }
+        for _ in 0..4 {
+            let p = sh.settle();
+            assert!(p.lines.iter().any(|l| l.text == error && !l.hidden), "{size:?}: the error waits");
+            assert_eq!(control(&p, &cat.t("ai.pictures.allow")).is_some(), room, "{size:?}: the question");
+            assert!(with(|st| st.picture_ask.is_some()), "{size:?}: answered by itself");
+        }
+        sh.app.sh.toasts.live.clear();
+        let p = sh.settle();
+        assert_eq!(control(&p, &cat.t("ai.pictures.allow")).is_some(), room, "{size:?}: back under a second click");
+        for _ in 0..40 {
+            sh.pass(vec![]);
+        }
+        let p = sh.settle();
+        assert!(control(&p, &cat.t("ai.pictures.allow")).is_some(), "{size:?}: the question is lost");
+        assert!(sh.app.prefs.ai_pictures.is_empty(), "{size:?}: an answer is stored");
+    }
+}
+
 /// The quick panel asked for from an AI tab opens every time, not only the first: the layout the
 /// mode under the tab kept does not close it again. A panel the person closed stays closed.
 #[test]
