@@ -58,6 +58,9 @@ on:
         description: also build the Linux ARM64 package of the branch and run its acceptance (no release)
         type: boolean
         default: false
+      accept_release:
+        description: "tag of a published release: only run the acceptance on its two Linux packages, no build"
+        default: ''
       bless:
         description: "re-pin the generator golden projects, the render reference pictures, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
         type: boolean
@@ -121,7 +124,7 @@ jobs:
           python "$RUNNER_TEMP/compile_lane.py" "$main_sha" "${bs[@]}"
 
   plan:
-    if: ${{ !inputs.compile_only }}
+    if: ${{ !inputs.compile_only && !inputs.accept_release }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -736,4 +739,36 @@ jobs:
         with:
           name: linux-arm64-pack-check
           path: accept-out
+          retention-days: 7
+
+  linux-release-accept:
+    name: accept published Linux ${{ matrix.arch }}
+    if: ${{ inputs.accept_release && !inputs.compile_only }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, os: ubuntu-22.04}
+          - {arch: arm64, os: ubuntu-22.04-arm}
+    steps:
+      - uses: actions/checkout@v4
+      - name: graphics driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1
+      - name: acceptance of the published package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.accept_release }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "*-linux-${{ matrix.arch }}*.tar.gz" -D pkg
+          ACCEPT_OUT=accept-out sh packaging/linux/accept.sh pkg/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-release-accept-${{ matrix.arch }}
+          path: accept-out
+          if-no-files-found: ignore
           retention-days: 7
