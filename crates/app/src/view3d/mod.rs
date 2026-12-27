@@ -21,6 +21,7 @@ pub mod overlay;
 pub mod perf_overlay;
 pub mod picture;
 pub mod saved;
+pub mod shown;
 pub mod scene;
 pub mod section_plane;
 pub mod settle;
@@ -82,7 +83,7 @@ impl Default for CatRule {
 }
 
 /// Temporary hiding, isolation or focus of categories (3D only, not saved in the view).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TempCats {
     Hide(BTreeSet<String>),
     Isolate(BTreeSet<String>),
