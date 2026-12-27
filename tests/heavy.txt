@@ -25,3 +25,4 @@ ddc-app every_scripted_eval_building_is_in_its_ifc_once
 
 # 2026-12-19: build time of bodies with 200 holes.
 ddc-geom families_with_two_hundred_voids_build_within_budget
+ddc-model random_model_ops_long

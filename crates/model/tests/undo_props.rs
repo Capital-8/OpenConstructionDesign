@@ -11,7 +11,7 @@ use std::hash::{Hash, Hasher};
 
 use ddc_model::{
     BeamJoin, BeamSpec, ColumnSpec, DimKind, DimRef, DimSpec, GridSpec, LayerSpec, Model,
-    OpeningSpec, RoofKind, RoofSpec, ShaftSpec, SlabSpec, StairSpec, Target, WallSpec,
+    OpeningSpec, RoofKind, RoofSpec, ShaftSpec, SlabSpec, Spacing, StairSpec, Target, WallSpec,
 };
 use reader_claim::{is_claim_row, ReaderClaim};
 use rusqlite::types::Value;
@@ -42,7 +42,11 @@ struct Base {
 }
 
 fn base() -> (Model, Base) {
-    let mut m = Model::open(":memory:").unwrap();
+    base_at(":memory:")
+}
+
+fn base_at(path: &str) -> (Model, Base) {
+    let mut m = Model::open(path).unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
     let lay = |t| LayerSpec {
@@ -192,6 +196,22 @@ enum Op {
     Dim(DimSpec),
     EditDim(i64, DimSpec),
     DelDim(i64),
+    Rotate(Vec<Target>, (f64, f64), f64, bool),
+    Mirror(Vec<Target>, (f64, f64), (f64, f64), bool),
+    Copy(Vec<Target>, (f64, f64)),
+    ArrayLinear(Vec<Target>, usize, (f64, f64)),
+    ArrayRadial(Vec<Target>, usize, (f64, f64), f64),
+    SplitWall(i64, f64),
+    WallType(i64),
+    JoinGeometry(Vec<(&'static str, i64)>),
+    UnjoinGeometry(Vec<(&'static str, i64)>),
+    DeleteMany(Vec<(&'static str, i64)>),
+    Group(String, Vec<(&'static str, i64)>),
+    PlaceGroup(i64, (f64, f64)),
+    Ungroup(i64),
+    MoveLevel(f64),
+    AddLevel(String, f64),
+    DropLevel(i64),
 }
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Vec<(f64, f64)> {
@@ -405,6 +425,34 @@ fn apply(m: &mut Model, op: &Op) -> bool {
         Op::Dim(s) => m.add_dim(s).map(drop),
         Op::EditDim(i, s) => m.update_dim(*i, s),
         Op::DelDim(i) => m.delete_dim(*i),
+        Op::Rotate(t, c, a, copy) => m.rotate_elements(t, *c, *a, *copy).map(drop),
+        Op::Mirror(t, a, b, copy) => m.mirror_elements(t, *a, *b, *copy).map(drop),
+        Op::Copy(t, v) => m.copy_elements(t, &[*v]).map(drop),
+        Op::ArrayLinear(t, n, v) => m.array_linear(t, *n, Spacing::Step(*v)).map(drop),
+        Op::ArrayRadial(t, n, c, a) => m.array_radial(t, *n, *c, *a).map(drop),
+        Op::SplitWall(i, t) => m.split_wall(*i, *t).map(drop),
+        Op::WallType(i) => {
+            let types = ids(m, "wall_type");
+            m.set_wall_type(*i, types[*i as usize % types.len()])
+        }
+        Op::JoinGeometry(v) => m.join_selected(v).map(drop),
+        Op::UnjoinGeometry(v) => m.unjoin_selected(v).map(drop),
+        Op::DeleteMany(v) => m.delete_items("delete", v),
+        Op::Group(n, v) => m.group_create(n, v).map(drop),
+        Op::PlaceGroup(g, at) => {
+            let level = ids(m, "level")[0];
+            m.group_place(*g, level, at.0, at.1).map(drop)
+        }
+        Op::Ungroup(i) => m.group_ungroup(*i),
+        Op::MoveLevel(z) => {
+            let level = ids(m, "level")[1];
+            m.update_level(level, "L2", *z)
+        }
+        Op::AddLevel(n, z) => m.add_level(n, *z).map(drop),
+        Op::DropLevel(i) => {
+            let keep = ids(m, "level")[0];
+            m.delete_level_into(*i, keep)
+        }
     };
     r.is_ok()
 }
@@ -529,4 +577,237 @@ fn five_hundred_commands_undo_to_the_start_and_redo_to_the_end() {
     }
     assert!(applied >= 100 * n as usize / 4, "too few of the random commands applied: {applied}");
     eprintln!("UNDO500 seeds={n} applied_ops={applied} secs={:.1}", t.elapsed().as_secs_f64());
+}
+
+/// Some elements of every kind that the plan commands take, one to three of them.
+fn selection(r: &mut Rng, m: &Model) -> Vec<(&'static str, i64)> {
+    let all: Vec<(&'static str, i64)> = ["wall", "col", "beam", "slab", "roof", "shaft", "grid", "stair"]
+        .into_iter()
+        .flat_map(|t| ids(m, t).into_iter().map(move |i| (t, i)))
+        .collect();
+    let mut out: Vec<(&'static str, i64)> = vec![];
+    for _ in 0..1 + r.below(3) {
+        if !all.is_empty() {
+            let x = all[r.below(all.len())];
+            if !out.contains(&x) {
+                out.push(x);
+            }
+        }
+    }
+    out
+}
+
+fn targets(v: &[(&'static str, i64)]) -> Vec<Target> {
+    v.iter()
+        .map(|&(t, i)| match t {
+            "wall" => Target::Wall(i),
+            "col" => Target::Column(i),
+            "beam" => Target::Beam(i),
+            "slab" => Target::Slab(i),
+            "roof" => Target::Roof(i),
+            "shaft" => Target::Shaft(i),
+            "grid" => Target::Grid(i),
+            _ => Target::Stair(i),
+        })
+        .collect()
+}
+
+/// [`gen`] with the commands that act on what is already there.
+fn gen_more(r: &mut Rng, m: &Model, b: &Base) -> Op {
+    loop {
+        let kind = r.below(40);
+        if kind >= 18 {
+            return gen(r, m, b);
+        }
+        let sel = selection(r, m);
+        let t = targets(&sel);
+        let v = (r.f(-6.0, 6.0), r.f(-6.0, 6.0));
+        let c = (r.f(-10.0, 10.0), r.f(-10.0, 10.0));
+        let copy = r.below(2) == 0;
+        let n = 2 + r.below(3);
+        let walls = ids(m, "wall");
+        let op = match kind {
+            0 => (!t.is_empty()).then(|| Op::Rotate(t, c, r.f(-3.1, 3.1), copy)),
+            1 => (!t.is_empty()).then(|| Op::Mirror(t, c, (c.0 + 1.0, c.1 + r.f(-1.0, 1.0)), copy)),
+            2 => (!t.is_empty()).then(|| Op::Copy(t, v)),
+            3 => (!t.is_empty()).then(|| Op::ArrayLinear(t, n, v)),
+            4 => (!t.is_empty()).then(|| Op::ArrayRadial(t, n, c, r.f(0.3, 3.0))),
+            5 => pick(r, &walls).map(|w| Op::SplitWall(w, r.f(0.1, 0.9))),
+            6 => pick(r, &walls).map(Op::WallType),
+            7 => (sel.len() > 1).then(|| Op::JoinGeometry(sel.clone())),
+            8 => (sel.len() > 1).then(|| Op::UnjoinGeometry(sel.clone())),
+            9 => (!sel.is_empty()).then(|| Op::DeleteMany(sel.clone())),
+            10 => (!sel.is_empty()).then(|| Op::Group(format!("G{}", r.below(1000)), sel.clone())),
+            11 => pick(r, &ids(m, "el_group")).map(|g| Op::PlaceGroup(g, c)),
+            12 => pick(r, &ids(m, "group_inst")).map(Op::Ungroup),
+            13 => Some(Op::MoveLevel(r.f(2.4, 4.5))),
+            14 => Some(Op::AddLevel(format!("X{}", r.below(1000)), r.f(6.0, 30.0))),
+            15 => ids(m, "level").get(2..).and_then(|l| pick(r, l)).map(Op::DropLevel),
+            _ => (!t.is_empty()).then(|| Op::Move(t, v)),
+        };
+        if let Some(op) = op {
+            return op;
+        }
+    }
+}
+
+/// Stored numbers are finite, and no quantity is below zero.
+fn bad_value(m: &Model) -> Option<String> {
+    for (t, rows) in dump(m) {
+        if let Some(row) = rows.iter().find(|r| r.contains("Real(NaN)") || r.contains("Real(inf)") || r.contains("Real(-inf)")) {
+            return Some(format!("{t}: {row}"));
+        }
+        if !t.ends_with("_qty") {
+            continue;
+        }
+        let db = m.sql();
+        let q = db.prepare(&format!("SELECT * FROM \"{t}\"")).unwrap();
+        let cols: Vec<String> = q.column_names().into_iter().map(String::from).collect();
+        drop(q);
+        for c in cols.iter().filter(|c| ["length", "area", "volume"].iter().any(|k| c.contains(k))) {
+            let low: i64 = db
+                .query_row(&format!("SELECT count(*) FROM \"{t}\" WHERE \"{c}\" < -1e-9"), [], |r| r.get(0))
+                .unwrap();
+            if low > 0 {
+                return Some(format!("{t}.{c}: {low} rows below zero"));
+            }
+        }
+    }
+    None
+}
+
+/// Runs `ops` on a project file and checks what must hold after each; `Err` starts with the rule.
+fn broken(ops: &[Op], path: &str) -> Result<(), String> {
+    let _ = std::fs::remove_file(path);
+    let (mut m, _) = base_at(path);
+    m.duplicate_wall_type(ids(&m, "wall_type")[0], "W2").unwrap();
+    let start = journal_len(&m);
+    let mut states = vec![dump(&m)];
+    let mut done: Vec<&Op> = vec![];
+    for (step, op) in ops.iter().enumerate() {
+        let len = journal_len(&m);
+        let ok = apply(&mut m, op);
+        let now = dump(&m);
+        let changed = journal_len(&m) - len;
+        if ok && changed == 1 {
+            states.push(now);
+            done.push(op);
+        } else if changed != 0 || &now != states.last().unwrap() {
+            let d = diff(&now, states.last().unwrap());
+            return Err(format!("journal: step {step} {op:?} ok={ok} made {changed} entries{d}"));
+        }
+        let issues = m.check_integrity().map_err(|e| format!("integrity: {e}"))?;
+        if !issues.is_empty() {
+            return Err(format!("integrity: step {step} {op:?}: {issues:?}"));
+        }
+        if let Some(v) = bad_value(&m) {
+            return Err(format!("value: step {step} {op:?}: {v}"));
+        }
+        if step % 8 == 7 || step + 1 == ops.len() {
+            drop(m);
+            m = Model::open(path).map_err(|e| format!("reopen: step {step}: {e}"))?;
+            let again = dump(&m);
+            if &again != states.last().unwrap() {
+                return Err(format!("reopen: after step {step} {op:?}{}", diff(&again, states.last().unwrap())));
+            }
+        }
+    }
+    assert_eq!(journal_len(&m) - start, done.len() as i64);
+    for k in (0..done.len()).rev() {
+        m.undo().map_err(|e| format!("undo: {:?}: {e}", done[k]))?;
+        let now = dump(&m);
+        if now != states[k] {
+            return Err(format!("undo: {:?}{}", done[k], diff(&now, &states[k])));
+        }
+    }
+    // redo is a replay of the same commands on the same start
+    drop(m);
+    let _ = std::fs::remove_file(path);
+    let (mut m, _) = base_at(path);
+    m.duplicate_wall_type(ids(&m, "wall_type")[0], "W2").unwrap();
+    for (k, op) in done.iter().enumerate() {
+        if !apply(&mut m, op) {
+            return Err(format!("redo: {op:?} refused"));
+        }
+        let now = dump(&m);
+        if now != states[k + 1] {
+            return Err(format!("redo: {op:?}{}", diff(&now, &states[k + 1])));
+        }
+    }
+    Ok(())
+}
+
+fn failure(ops: &[Op], path: &str) -> Option<String> {
+    match std::panic::catch_unwind(|| broken(ops, path)) {
+        Ok(r) => r.err(),
+        Err(p) => Some(format!(
+            "panic: {}",
+            p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
+        )),
+    }
+}
+
+/// Drops commands while the same rule still fails: halves first, then smaller pieces.
+fn shrink(mut ops: Vec<Op>, rule: &str, path: &str) -> Vec<Op> {
+    let mut piece = ops.len() / 2;
+    let mut tries = 0;
+    while piece > 0 && tries < 400 {
+        let mut at = 0;
+        while at < ops.len() && tries < 400 {
+            let mut less = ops.clone();
+            less.drain(at..(at + piece).min(less.len()));
+            tries += 1;
+            if failure(&less, path).is_some_and(|f| f.starts_with(rule)) {
+                ops = less;
+            } else {
+                at += piece;
+            }
+        }
+        piece /= 2;
+    }
+    ops
+}
+
+fn random_model(seeds: std::ops::Range<u64>, steps: usize) {
+    let only: Option<u64> = std::env::var("DDC_RANDOM_SEED").ok().and_then(|s| s.parse().ok());
+    let t = std::time::Instant::now();
+    let mut ran = 0;
+    for seed in seeds.filter(|s| only.is_none_or(|o| o == *s)) {
+        let path = std::env::temp_dir().join(format!("random_ops_{}_{seed}.ddc", std::process::id()));
+        let path = path.to_str().unwrap().to_string();
+        let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+        let (mut m, b) = base();
+        m.duplicate_wall_type(b.wt, "W2").unwrap();
+        let mut ops = vec![];
+        for _ in 0..steps {
+            let op = gen_more(&mut r, &m, &b);
+            ops.push(op.clone());
+            // a panic here is met again, and shrunk, by the check below
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| apply(&mut m, &op))).is_err() {
+                break;
+            }
+        }
+        if let Some(why) = failure(&ops, &path) {
+            let rule = why.split(':').next().unwrap_or("").to_string();
+            let short = shrink(ops, &rule, &path);
+            let why = failure(&short, &path).unwrap_or(why);
+            panic!("DDC_RANDOM_SEED={seed} DDC_RANDOM_STEPS={steps}\n{why}\nshortest sequence: {short:#?}");
+        }
+        let _ = std::fs::remove_file(&path);
+        ran += 1;
+    }
+    eprintln!("RANDOM seeds={ran} steps={steps} secs={:.1}", t.elapsed().as_secs_f64());
+}
+
+#[test]
+fn random_model_ops_keep_the_model_sound() {
+    let n: u64 = std::env::var("DDC_RANDOM_SEQS").ok().and_then(|s| s.parse().ok()).unwrap_or(12);
+    let steps: usize = std::env::var("DDC_RANDOM_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(30);
+    random_model(1..n + 1, steps);
+}
+
+/// The nightly run (tests/heavy.txt).
+#[test]
+fn random_model_ops_long() {
+    random_model(10_000..10_400, 60);
 }
