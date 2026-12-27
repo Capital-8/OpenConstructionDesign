@@ -735,7 +735,10 @@ fn qa_3d_a_face_to_pick_has_one_hint() {
     let (ctx, mut th) = driven_ctx();
     step(&mut app, &ctx, &mut th, screen, vec![]);
     app.run("view.3d");
+    // the box is made round the scene, which the first frame builds
+    step(&mut app, &ctx, &mut th, screen, vec![]);
     app.run("view.section_box");
+    assert!(app.view.section_box().is_some());
     let nav = egui::Id::new("layout.v3d_hint");
     let pick = egui::Id::new("layout.v3d_face_pick");
     let mut shown = |app: &mut EditorApp| {
