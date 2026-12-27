@@ -1,0 +1,12 @@
+# The switches at the head of Visibility/Graphics, and the 3D mouse hint beside the section box.
+size 1366x900
+run view.vv
+wait 4
+shot 1_visibility.png
+key escape
+wait 2
+run view.3d
+wait 3
+run view.section_box
+wait 4
+shot 2_box_mouse_hint.png
