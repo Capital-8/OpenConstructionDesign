@@ -645,7 +645,7 @@ impl Model {
         } else {
             inv
         };
-        let inv = crate::roof_auto::curtains_after_op(&tx, &self.tracker, start, inv)?;
+        let inv = crate::roof_auto::curtains_after_op(&tx, kind, &self.tracker, start, inv)?;
         let passes = crate::perf::span("model.op.passes");
         // railings follow the hosts written so far; those of a deleted host go before the cascades
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
