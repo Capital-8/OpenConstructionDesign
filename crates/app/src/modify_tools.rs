@@ -3183,10 +3183,12 @@ fn h_select_all(a: &mut EditorApp) {
     let ed = &a.ed;
     let solids = if a.view3d { selection::level_solids(ed) } else { vec![] };
     let beside = crate::view_gfx_ui::plans_beside(a);
-    // texts, dimensions and marks are drawn on the plan only; the selection box takes them too
-    let notes = if a.view3d { vec![] } else { crate::annot_text::plan_ids(ed) };
-    let notes = notes.into_iter().map(Sel::Anno).filter(|&s| crate::annot_text::in_tool_view(ed, s));
-    let all: Vec<Sel> = selection::all(ed)
+    // the texts, dimensions and marks of the view on screen, as the selection box takes them
+    let notes = if a.view3d { vec![] } else { crate::annot_text::shown_ids(ed) };
+    let notes = notes.into_iter().map(Sel::Anno);
+    // behind a drafting view the model is hidden and stays untouched
+    let model = if crate::annot_text::in_drafting(ed) { vec![] } else { selection::all(ed) };
+    let all: Vec<Sel> = model
         .into_iter()
         .chain(solids)
         .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
