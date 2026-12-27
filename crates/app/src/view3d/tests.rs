@@ -733,12 +733,25 @@ fn walls_of_every_level_are_cut_in_the_colour_of_their_material() {
     wall(upper, "Upper", "masonry", 0.0);
     // another material on the same storey: one number there, two colours
     wall(upper, "Upper concrete", "concrete", 2.0);
+    let layer = ddc_model::LayerSpec {
+        material: "masonry".into(),
+        thickness: 0.25,
+    };
+    let slab_type = ed.model.add_slab_type("Upper slab", &[layer]).unwrap();
+    let slab = ddc_model::SlabSpec {
+        level: upper,
+        slab_type,
+        offset: 0.0,
+        outer: vec![(0.0, 6.0), (6.0, 6.0), (6.0, 9.0), (0.0, 9.0)],
+        holes: vec![],
+    };
+    ed.model.add_slab(&slab).unwrap();
     ed.reload().unwrap();
     let mut d = Deco::default();
     let scene = crate::mep3d::scene(&mut ed);
     d.set_base(&ed, scene);
     let poche = [[10, 0, 0], [20, 0, 0], [30, 0, 0], [40, 0, 0], [50, 0, 0], [60, 0, 0], [70, 0, 0]];
-    let bx = aabb([3.0, -2.0, -1.0], [8.0, 4.0, 8.0]);
+    let bx = aabb([3.0, -2.0, -1.0], [8.0, 12.0, 8.0]);
     for _ in 0..2000 {
         d.step_caps(&ed, Some(bx), poche, false);
         if !d.caps_stale {
@@ -757,6 +770,9 @@ fn walls_of_every_level_are_cut_in_the_colour_of_their_material() {
     assert_ne!(below[0], ddc_render::style::cap_tag(poche[6]), "masonry has its own fill");
     assert_eq!(above, below, "the same wall one storey up");
     assert_ne!(concrete[0], above[0], "each wall of the storey by its own material");
+    let of_slab = |p: &[f32; 3]| p[1] > 5.9 && p[1] < 9.1;
+    let slab: Vec<u32> = caps.iter().filter(|(_, m)| m.positions.iter().all(of_slab)).map(|(_, m)| m.tag).collect();
+    assert_eq!(slab, below, "the slab of the storey");
 }
 
 #[test]

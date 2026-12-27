@@ -36,8 +36,9 @@ pub(super) struct Storey {
     /// Heights before the shift by `dz`, mesh by mesh: another active level shifts them again
     /// without a rounding step.
     z: Vec<f32>,
-    /// The wall or slab behind each mesh: in the scene all of them carry `OTHER_LEVEL`.
-    of: Vec<Option<Sel>>,
+    /// The wall or slab behind each mesh, with its [`body_key`]: in the scene all of them carry
+    /// `OTHER_LEVEL`.
+    of: Vec<Option<(u64, Sel)>>,
     walls: HashSet<i64>,
     openings: HashSet<i64>,
     /// The model moved on: shown only until a worker brings the new bodies.
@@ -97,10 +98,13 @@ impl Storey {
         }
         self.dz = dz;
         let mut z = self.z.iter();
-        for m in &mut self.meshes {
+        for (m, of) in self.meshes.iter_mut().zip(&mut self.of) {
             let mut own = (**m).clone();
             for (p, z) in own.positions.iter_mut().zip(&mut z) {
                 p[2] = z + dz;
+            }
+            if let Some(of) = of {
+                of.0 = body_key(&own);
             }
             *m = Arc::new(own);
         }
@@ -168,21 +172,37 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, own: Option<&Own>, ch: &Changes
 
 /// A body by its vertices: the scene may show an equal mesh of an earlier build.
 pub(crate) fn body_key(m: &SceneMesh) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    m.triangles.len().hash(&mut h);
-    m.positions.iter().for_each(|p| p.map(f32::to_bits).hash(&mut h));
-    h.finish()
+    m.positions.iter().flatten().fold(m.triangles.len() as u64, |h, v| {
+        (h.rotate_left(5) ^ u64::from(v.to_bits())).wrapping_mul(0x517c_c1b7_2722_0a95)
+    })
+}
+
+/// Walls and slabs of the storeys that are not active, by the address of their bodies and by
+/// [`body_key`].
+#[derive(Debug, Default)]
+pub(crate) struct Sources {
+    at: HashMap<usize, Sel>,
+    key: HashMap<u64, Sel>,
+}
+
+impl Sources {
+    /// Vertices are read only for a body the scene kept from an earlier build.
+    pub(crate) fn of(&self, m: &Arc<SceneMesh>) -> Option<Sel> {
+        let at = self.at.get(&(Arc::as_ptr(m) as usize));
+        at.or_else(|| self.key.get(&body_key(m))).copied()
+    }
 }
 
 impl LevelScenes {
-    /// Walls and slabs of the storeys that are not active, by [`body_key`].
-    pub(crate) fn sources(&self) -> HashMap<u64, Sel> {
-        self.by
-            .values()
-            .flat_map(|s| s.meshes.iter().zip(&s.of))
-            .filter_map(|(m, of)| Some((body_key(m), (*of)?)))
-            .collect()
+    pub(crate) fn sources(&self) -> Sources {
+        let mut out = Sources::default();
+        for (m, of) in self.by.values().flat_map(|s| s.meshes.iter().zip(&s.of)) {
+            if let Some((key, sel)) = *of {
+                out.at.insert(Arc::as_ptr(m) as usize, sel);
+                out.key.insert(key, sel);
+            }
+        }
+        out
     }
 
     /// Marks the bodies the model left behind since the last call; returns the 3D paint.
@@ -296,7 +316,6 @@ impl Editor {
         for m in self.scene().meshes {
             let sel = self.sel_of_element(m.element);
             let Some(tag) = gfx.level_tag(sel, m.tag) else { continue };
-            s.of.push(sel.filter(|s| matches!(s, Sel::Wall(_) | Sel::Slab(_))));
             let mut m = Arc::try_unwrap(m).unwrap_or_else(|a| (*a).clone());
             m.element = if m.element == SITE { SITE } else { OTHER_LEVEL };
             m.tag = tag;
@@ -304,6 +323,8 @@ impl Editor {
                 s.z.push(p[2]);
                 p[2] += dz;
             }
+            let of = sel.filter(|s| matches!(s, Sel::Wall(_) | Sel::Slab(_)));
+            s.of.push(of.map(|sel| (body_key(&m), sel)));
             s.meshes.push(Arc::new(m));
         }
         Some(s)

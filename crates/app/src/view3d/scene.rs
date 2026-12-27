@@ -363,8 +363,10 @@ pub(crate) struct Paint {
     /// Hatch of the material of each filled body, by (element, fill tag).
     pub(crate) kinds: HashMap<(u32, u32), String>,
     pub(crate) queries: usize,
-    /// Walls and slabs of the storeys that are not active, by body.
-    storeys: Option<HashMap<u64, Sel>>,
+    /// Walls and slabs of the storeys that are not active.
+    storeys: Option<crate::editor::level_scenes::Sources>,
+    /// What [`Paint::of_storey`] found, by the place of the body in the base scene.
+    found: HashMap<u32, Option<Sel>>,
 }
 
 impl Paint {
@@ -373,9 +375,11 @@ impl Paint {
         if element != crate::editor::levels::OTHER_LEVEL || item.inst != fill::NO_INST {
             return None;
         }
-        let m = base.meshes.get(item.src as usize)?;
-        let of = self.storeys.get_or_insert_with(|| ed.big.storeys.sources());
-        of.get(&crate::editor::level_scenes::body_key(m)).copied()
+        let storeys = &mut self.storeys;
+        *self.found.entry(item.src).or_insert_with(|| {
+            let of = storeys.get_or_insert_with(|| ed.big.storeys.sources());
+            of.of(base.meshes.get(item.src as usize)?)
+        })
     }
 
     /// Layer materials of a wall, in layer order.
@@ -391,7 +395,8 @@ impl Paint {
             *queries += 1;
             ed.model
                 .sql()
-                .query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0))
+                .prepare_cached("SELECT wtype FROM wall WHERE id=?1")
+                .and_then(|mut st| st.query_row([id], |r| r.get(0)))
                 .unwrap_or_default()
         });
         self.by_wall_type
