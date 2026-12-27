@@ -633,7 +633,8 @@ async fn bench_async(
     };
     renderer.set_occlusion(&rig.device, info.backend != wgpu::Backend::Gl);
     renderer.set_adapter(&info);
-    renderer.set_placement_cull(&rig.device, (start == Start::App).then_some(rig.down));
+    let culls = start == Start::App && info.device_type != wgpu::DeviceType::Cpu;
+    renderer.set_placement_cull(&rig.device, culls.then_some(rig.down));
     renderer.redraw_at_rest = true;
     renderer.set_fx(fx);
     let setup_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -708,7 +709,7 @@ mod tests {
         let full = run(Start::Full).expect("the same adapter");
         let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (96, 64), Quality::Off, VisualStyle::default()));
         let cpu = made.expect("the same adapter").info.device_type == wgpu::DeviceType::Cpu;
-        assert_eq!((app.start, app.lean_programs, app.placement_culling), (Start::App, cpu, true), "{}", app.adapter);
+        assert_eq!((app.start, app.lean_programs, app.placement_culling), (Start::App, cpu, !cpu), "{}", app.adapter);
         assert_eq!((full.start, full.lean_programs, full.placement_culling), (Start::Full, false, false));
     }
 
