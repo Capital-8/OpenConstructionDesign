@@ -25,5 +25,6 @@
  "off_why.no_value": "Denne operator tager ingen værdi",
  "off_why.in_use": "Den er i brug",
  "off_why.unsaved": "Gem først",
- "off_why.read_end": "Læs først teksten til ende"
+ "off_why.read_end": "Læs først teksten til ende",
+ "off_why.read_width": "Gør vinduet bredere for at se hele teksten"
 }

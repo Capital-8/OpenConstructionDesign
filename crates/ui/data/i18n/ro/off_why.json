@@ -25,5 +25,6 @@
  "off_why.no_value": "Acest operator nu primește valoare",
  "off_why.in_use": "Este în uz",
  "off_why.unsaved": "Salvați mai întâi",
- "off_why.read_end": "Citiți mai întâi textul până la capăt"
+ "off_why.read_end": "Citiți mai întâi textul până la capăt",
+ "off_why.read_width": "Lărgiți fereastra pentru a vedea tot textul"
 }

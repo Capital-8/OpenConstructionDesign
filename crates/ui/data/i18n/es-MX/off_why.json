@@ -25,5 +25,6 @@
  "off_why.no_value": "Este operador no admite valor",
  "off_why.in_use": "Está en uso",
  "off_why.unsaved": "Guárdelo primero",
- "off_why.read_end": "Primero lea el texto hasta el final"
+ "off_why.read_end": "Primero lea el texto hasta el final",
+ "off_why.read_width": "Haga la ventana más ancha para ver todo el texto"
 }
