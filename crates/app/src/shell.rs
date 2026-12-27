@@ -503,7 +503,9 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
     // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
-    let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
+    // without a graphics card the many small culling buffers cost more memory and time than they save
+    let culls = !crate::gfx::present_path_kept() && rs.adapter.get_info().device_type != wgpu::DeviceType::Cpu;
+    let down = culls.then(|| rs.adapter.get_downlevel_capabilities().flags);
     r.set_placement_cull(&rs.device, down);
     rs.renderer.write().callback_resources.insert(r);
 }
@@ -2234,7 +2236,9 @@ mod tests {
         crate::gfx::keep_present_path(false);
         assert!(!kept, "culling pipelines were built in a safe start");
         install_renderer(&rs, &ddc_render::Scene::new(vec![]));
-        assert!(culls() || std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0"));
+        let off = std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0");
+        let card = rs.adapter.get_info().device_type != wgpu::DeviceType::Cpu;
+        assert_eq!(culls(), card && !off, "only a graphics card culls placements");
     }
 
     fn app() -> EditorApp {
