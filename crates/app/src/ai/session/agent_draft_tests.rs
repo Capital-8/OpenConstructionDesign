@@ -243,3 +243,56 @@ fn an_ifc_export_names_what_the_file_lacks() {
     let named = out["warnings"].as_array().is_some_and(|w| w.iter().any(|x| x.to_string().contains("the cut by a joined element")));
     assert!(named, "{out}");
 }
+
+/// Times of the calls an agent makes most, on 20 000 walls; run in release with --nocapture.
+#[test]
+#[ignore = "full size, run in release with --nocapture"]
+fn agent_calls_on_20k_elements() {
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    let wall_type = ed.types[0].id;
+    for n in 0..10 {
+        let level = ed.model.add_level(&format!("T{n}"), 100.0 + 3.0 * f64::from(n)).unwrap();
+        let walls: Vec<ddc_model::WallSpec> = (0..2000)
+            .map(|i| {
+                let (x, y) = (7.0 * f64::from(i % 50), 3.0 * f64::from(i / 50));
+                ddc_model::WallSpec { a: (x, y), b: (x + 5.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
+            })
+            .collect();
+        ed.model.add_walls(&walls).unwrap();
+    }
+    ed.reload().unwrap();
+    let started = Instant::now();
+    let mut run = PureRun::of_editor(&ed, "agent-times");
+    println!("agent time: open 20k {:?}", started.elapsed());
+    let c = run.core_mut();
+    let note = json!({"v": ddc_ops::OP_VERSION, "actor": {"kind": "agent", "name": "t"}, "title": "Note", "why": null,
+        "groups": [{"id": 1, "title": "Note", "depends_on": [], "ops": [{"op": "set",
+            "target": {"by": "refs", "refs": [{"by": "id", "cat": "wall", "id": 1}]},
+            "fields": [{"name": "comment", "value": {"v": "x", "unit": null}}]}]}]});
+    let calls: [(&str, J); 11] = [
+        ("project_info", json!({})),
+        ("model_summary", json!({})),
+        ("query_elements", json!({"filter": "wall"})),
+        ("get_element", json!({"ref": "wall:1"})),
+        ("quantities", json!({"target": "wall", "group_by": "type"})),
+        ("run_checks", json!({})),
+        ("create_elements", json!({"title": "One", "cat": "wall", "items": [{"a": [0, -10], "b": [5, -10]}]})),
+        ("update_elements", json!({"title": "Note", "target": {"refs": ["wall:1"]}, "set": {"comment": "y"}})),
+        ("draft_status", json!({})),
+        ("ops_dry_run", json!({"envelope": note})),
+        ("journal_read", json!({})),
+    ];
+    let mut failed = vec![];
+    for (name, args) in calls {
+        c.drafts.in_mcp = true;
+        let started = Instant::now();
+        let out = c.agent_outcome(name, &args, ACTOR, Caller::Agent);
+        let took = started.elapsed();
+        c.drafts.in_mcp = false;
+        println!("agent time: {name} {took:?}, {} bytes", out.text.len());
+        if out.is_error {
+            failed.push(format!("{name}: {}", out.text));
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
