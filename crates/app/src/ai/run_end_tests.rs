@@ -657,6 +657,67 @@ fn a_family_draft_in_the_browser_waits_for_the_stepped_check() {
     assert!(done.is_ok() && drafts == 1, "{drafts}");
 }
 
+thread_local! {
+    static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct Counted;
+
+impl ddc_gen::Generator for Counted {
+    fn id(&self) -> &'static str {
+        "test.counted"
+    }
+    fn params(&self) -> &'static [ddc_gen::ParamDef] {
+        &[]
+    }
+    fn build(&self, _: &J, seed: u64) -> Result<ddc_gen::GenOut, ddc_gen::GenError> {
+        BUILDS.set(BUILDS.get() + 1);
+        let wall = |i: u64| ddc_gen::GWall::line((0.0, i as f64 * 3.0), (5.0, i as f64 * 3.0), ddc_gen::WallRole::Exterior);
+        Ok(ddc_gen::GenOut::Layout(ddc_gen::GLayout { walls: (0..seed).map(wall).collect(), ..Default::default() }))
+    }
+}
+
+/// The browser's loop: a generator run gives the frame back between its variants.
+#[test]
+fn a_generator_in_the_browser_builds_one_variant_a_frame() {
+    static COUNTED: Counted = Counted;
+    let turns = vec![
+        call("load_tools", json!({"tools": ["run_generator"]})),
+        call("run_generator", json!({"id": "test.counted", "variants": 3})),
+        say("three"),
+    ];
+    let p = ScriptedProvider::new(turns);
+    let mut ed = editor();
+    let cfg = crate::ai::session::SessionCfg {
+        provider: p.clone(),
+        profile: ddc_ai::fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: "stepped-gen".into(),
+        allow_snapshots: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        extra_generators: vec![&COUNTED],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let view = crate::ai::headless::plain_view(&ed);
+    let mut s = crate::ai::session::UiSession::start_stepped(&ed, cfg, view.clone()).unwrap();
+    assert!(s.wait_idle(&mut ed, Duration::from_secs(120)));
+    BUILDS.set(0);
+    s.send_turn(&mut ed, "a row of walls".into(), view, ddc_ai::Mode::Propose).unwrap();
+    let (mut seen, mut most) = (0, 0);
+    for _ in 0..200 {
+        s.pump_core(&mut ed);
+        most = most.max(BUILDS.get() - seen);
+        seen = BUILDS.get();
+        if p.remaining() == 0 {
+            break;
+        }
+    }
+    assert_eq!((seen, most, p.remaining()), (3, 1, 0), "each variant once, never two in one frame");
+}
+
 /// The browser still lists `family_quick`; it answers as before without a request of its own, so
 /// no text of its model is ever checked in place.
 #[test]
