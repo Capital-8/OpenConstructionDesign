@@ -69,7 +69,8 @@ fn straight_walls(db: &Connection, level: i64) -> Result<Vec<Straight>, Error> {
     let rows = st.query_map([level], |r| {
         let (a, b) = (v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?));
         let t: f64 = r.get(6)?;
-        let left = r.get::<_, Option<f64>>(5)?.unwrap_or(t / 2.0);
+        // offset0 is the right face
+        let left = crate::walls::wall_offset0_or_centred(r.get(5)?, t) + t;
         let len = (b - a).len();
         let u = if len > 0.0 { (b - a) * (1.0 / len) } else { v2(1.0, 0.0) };
         Ok(Straight { id: r.get(0)?, a, u, len, t, left })
