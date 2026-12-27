@@ -248,13 +248,17 @@ pub fn replace_file(
     }
 }
 
+/// A copy is asked for on the UI thread: a held target is reported instead of waited out.
+const COPY_WAIT: Duration = Duration::from_secs(2);
+
 fn replace(
     tmp: &Path,
     dst: &Path,
+    wait: Duration,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
     settle_log(dst)?;
-    replace_file(tmp, dst, RENAME_WAIT, on_step)?;
+    replace_file(tmp, dst, wait, on_step)?;
     remove_stale_temps(dst);
     Ok(())
 }
@@ -270,7 +274,7 @@ pub(crate) fn safe_write(
         res = file::stamp_checksum(&tmp);
     }
     if res.is_ok() {
-        res = replace(&tmp, dst, on_step);
+        res = replace(&tmp, dst, RENAME_WAIT, on_step);
     }
     if res.is_err() {
         remove_db_files(&tmp);
@@ -417,7 +421,7 @@ impl Model {
             }
         }
         if res.is_ok() {
-            res = replace(&tmp, dst, on_step);
+            res = replace(&tmp, dst, COPY_WAIT, on_step);
         }
         if res.is_err() {
             remove_db_files(&tmp);
@@ -578,6 +582,23 @@ mod tests {
             .filter(|n| n.contains(".tmp-"))
             .collect();
         assert!(left.is_empty(), "{left:?}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_over_a_held_file_answers_at_once() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = dir("held-copy");
+        let dst = d.join("out.ddc");
+        std::fs::write(&dst, b"theirs").unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&dst).unwrap();
+        let m = Model::open(":memory:").unwrap();
+        let started = Instant::now();
+        assert!(m.save_shared_copy(&dst, false, &mut |_, _| Ok(())).is_err());
+        assert!(started.elapsed() < Duration::from_secs(15), "the window stood frozen");
+        drop(held);
+        assert_eq!(std::fs::read(&dst).unwrap(), b"theirs");
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
