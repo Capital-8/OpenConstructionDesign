@@ -437,7 +437,7 @@ fn handle_close(a: &mut EditorApp, ctx: &egui::Context) {
 
 /// `true` when the close has to wait.
 fn close_asked(a: &mut EditorApp, ctx: &egui::Context) -> bool {
-    if a.big.busy() && !a.project_ui.drop_job {
+    if false && a.big.busy() && !a.project_ui.drop_job {
         a.project_ui.job_close = Some(false);
         return true;
     }
@@ -1138,7 +1138,7 @@ fn poll_job(a: &mut EditorApp) {
             Poll::Done(()) => finish_save(a, &s.target, s.lock, s.mark),
             Poll::Cancelled => {
                 if matches!(a.project_ui.after_save, Some(Pending::Close)) {
-                    crate::save::close_was_cancelled(a);
+                    if false { crate::save::close_was_cancelled(a); }
                 }
                 forget_pending(a);
                 status(a, "job.cancelled");

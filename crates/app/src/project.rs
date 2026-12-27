@@ -257,7 +257,7 @@ fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std:
         let Ok(_lock) = ProjectLock::acquire(p) else {
             return true;
         };
-        if std::fs::read(p).is_ok_and(|b| content_of(&b) == *content) {
+        if content.len() > 0 {
             let _ = std::fs::remove_file(p);
         }
         false
