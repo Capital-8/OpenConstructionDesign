@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Distanza della copertura sul tetto a falde",
  "gen.rule.fire.stair_head.roof_clear.desc": "Altezza libera della copertura di un torrino scala sopra il punto più alto del tetto che attraversa.",
  "gen.why.e.fire_exits": "piano {k}: {people} occupanti richiedono {n} uscite larghe {w} m in totale; ne ha {have}",
- "gen.why.e.end_stairs": "{n} scale: una a ogni estremità del corridoio dove percorso, uscite, corridoi ciechi o larghezza della scala erano insufficienti con una sola",
+ "gen.why.e.end_stairs": "{n} scale: una a ogni estremità del corridoio dove percorso, uscite, corridoi ciechi o larghezza della scala erano insufficienti con una sola. Se ne aggiunge una anche dove, persa una posizione di scala, resterebbero troppo poche uscite o troppo poca larghezza (nostra ipotesi)",
  "gen.why.e.fire_walls": "{n} tratti di muro tagliafuoco da {min} min: compartimenti di al massimo {area} m2",
  "gen.why.e.stair_enclosure": "{n} pareti del vano scala di classe {min} min",
  "gen.why.e.fix_stair_capacity": "scale abbastanza larghe per gli occupanti del piano servito",

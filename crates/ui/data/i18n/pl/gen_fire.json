@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Odstęp przykrycia nad dachem spadzistym",
  "gen.rule.fire.stair_head.roof_clear.desc": "Wysokość w świetle przykrycia nadbudówki schodowej nad najwyższym punktem dachu, przez który przechodzi.",
  "gen.why.e.fire_exits": "kondygnacja {k}: {people} osób wymaga łącznie {n} wyjść o szerokości {w} m; jest ich {have}",
- "gen.why.e.end_stairs": "{n} schodów: po jednych na każdym końcu korytarza, gdzie przy jednych nie spełniono drogi dojścia, wyjść, ślepych zakończeń lub szerokości schodów",
+ "gen.why.e.end_stairs": "{n} schodów: po jednych na każdym końcu korytarza, gdzie przy jednych nie spełniono drogi dojścia, wyjść, ślepych zakończeń lub szerokości schodów. Dodaje się je także tam, gdzie po utracie jednego miejsca schodów zostałoby za mało wyjść lub szerokości (nasze założenie)",
  "gen.why.e.fire_walls": "ścian pożarowych: {n} szt. o klasie {min} min: strefy do {area} m²",
  "gen.why.e.stair_enclosure": "ścian obudowy schodów: {n} szt. o klasie {min} min",
  "gen.why.e.fix_stair_capacity": "schody wystarczająco szerokie dla osób z obsługiwanej kondygnacji",

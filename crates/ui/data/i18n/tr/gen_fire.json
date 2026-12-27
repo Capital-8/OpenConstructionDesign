@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Eğimli çatı üstünde kapak açıklığı",
  "gen.rule.fire.stair_head.roof_clear.desc": "Merdiven başlığı kapağının geçtiği en yüksek çatı noktasının üstündeki net yükseklik.",
  "gen.why.e.fire_exits": "{k}. kat: {people} kullanıcı toplamda {w} m genişliğinde {n} çıkış gerektirir; {have} var",
- "gen.why.e.end_stairs": "{n} merdiven: tek merdivenle yürüme mesafesi, çıkışlar, çıkmazlar veya merdiven genişliği yetersiz kaldığında her koridor ucunda bir tane",
+ "gen.why.e.end_stairs": "{n} merdiven: tek merdivenle yürüme mesafesi, çıkışlar, çıkmazlar veya merdiven genişliği yetersiz kaldığında her koridor ucunda bir tane. Bir merdiven yeri kaybedildiğinde yeterli çıkış veya genişlik kalmayacaksa da bir tane eklenir (kendi varsayımımız)",
  "gen.why.e.fire_walls": "{min} dk'lık {n} yangın duvarı parçası: bölmeler en çok {area} m²",
  "gen.why.e.stair_enclosure": "{min} dk dayanımlı {n} merdiven kovası duvarı",
  "gen.why.e.fix_stair_capacity": "merdivenler, hizmet verdikleri katın kullanıcıları için yeterince geniş",

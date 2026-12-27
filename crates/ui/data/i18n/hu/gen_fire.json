@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Fedél távolsága hajlított tetőtől",
  "gen.rule.fire.stair_head.roof_clear.desc": "A lépcsőfeljáró fedelének szabad magassága az általa átjárt legmagasabb tetőpont felett.",
  "gen.why.e.fire_exits": "{k}. szint: {people} főhöz összesen {n} db {w} m széles kijárat kell; van: {have}",
- "gen.why.e.end_stairs": "{n} lépcső: egy-egy minden folyosóvégen, ahol egy lépcsővel az út, a kijáratok, a zsákvégek vagy a lépcsőszélesség nem volt elég",
+ "gen.why.e.end_stairs": "{n} lépcső: egy-egy minden folyosóvégen, ahol egy lépcsővel az út, a kijáratok, a zsákvégek vagy a lépcsőszélesség nem volt elég. Egy lépcső oda is kerül, ahol egy lépcsőhely kiesésével túl kevés kijárat vagy szélesség maradna (saját feltevésünk)",
  "gen.why.e.fire_walls": "{n} db {min} perces tűzfalelem: legfeljebb {area} m² területű szakaszok",
  "gen.why.e.stair_enclosure": "{n} db {min} perc tűzállóságú lépcsőfal",
  "gen.why.e.fix_stair_capacity": "a kiszolgált szint létszámához elég széles lépcsők",

@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Khoảng hở mũ trên mái dốc",
  "gen.rule.fire.stair_head.roof_clear.desc": "Chiều cao thông thủy của mũ đầu cầu thang phía trên điểm mái cao nhất mà nó xuyên qua.",
  "gen.why.e.fire_exits": "tầng {k}: {people} người sử dụng cần tổng cộng {n} lối thoát rộng {w} m; hiện có {have}",
- "gen.why.e.end_stairs": "{n} cầu thang: một ở mỗi đầu hành lang nơi quãng đường thoát, lối thoát, đoạn cụt hoặc chiều rộng cầu thang không đạt với một cầu thang",
+ "gen.why.e.end_stairs": "{n} cầu thang: một ở mỗi đầu hành lang nơi quãng đường thoát, lối thoát, đoạn cụt hoặc chiều rộng cầu thang không đạt với một cầu thang. Cũng thêm một cầu thang ở nơi mà khi mất một vị trí cầu thang sẽ còn quá ít lối thoát hoặc chiều rộng (giả định của chúng tôi)",
  "gen.why.e.fire_walls": "{n} đoạn tường ngăn cháy {min} phút: khoang cháy tối đa {area} m2",
  "gen.why.e.stair_enclosure": "{n} tường bao che cầu thang cấp {min} phút",
  "gen.why.e.fix_stair_capacity": "cầu thang đủ rộng cho số người sử dụng của tầng mà nó phục vụ",
