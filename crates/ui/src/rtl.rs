@@ -277,25 +277,6 @@ pub fn display(s: &str) -> Cow<'_, str> {
     display_for(s, crate::i18n::rtl())
 }
 
-/// Where a line that does not fit is cut: after as many letters as fit, never before a mark that
-/// belongs to the letter in front of it. `None` when it fits or cannot be cut.
-fn split_at(s: &str, mut fits: impl FnMut(&str) -> bool) -> Option<usize> {
-    if fits(s) {
-        return None;
-    }
-    let cuts: Vec<usize> = s.char_indices().skip(1).filter(|(_, c)| !is_mark(*c)).map(|(i, _)| i).collect();
-    let (mut lo, mut hi) = (0, cuts.len());
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        if fits(&s[..cuts[mid]]) {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    cuts.get(lo.saturating_sub(1)).copied()
-}
-
 /// Wraps logical `s` into lines no wider than `max` (measured on the displayed line by `width`), then
 /// orders each line visually, joined by `\n`. For multi-line labels: wrapping already-reordered text
 /// would cut the visual line, not the logical one, and scramble the reading order.
@@ -310,16 +291,6 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
             } else {
                 cur = cand;
             }
-            // a word wider than the box (a path, an address) breaks inside itself; it starts its line,
-            // since nothing fits before it
-            let mut rest = word;
-            while let Some(at) = split_at(rest, |t| width(&display_for(t, base_rtl).replace(ORDERED, "")) <= max) {
-                lines.push(rest[..at].to_owned());
-                rest = &rest[at..];
-                // its end keeps its own order beside the words that follow
-                cur = isolate_ltr_if(rest, base_rtl);
-            }
-        }
         lines.push(cur);
     }
     lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n")
