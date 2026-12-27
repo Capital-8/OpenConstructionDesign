@@ -669,7 +669,7 @@ fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
     if r.lost_focus() {
         let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let name = text.trim().to_string();
-        if !esc && !name.is_empty() && name != old {
+        if esc && !name.is_empty() && name != old {
             v.nav.pending.push(Action::Rename(vid, name));
         }
         v.nav.renaming = None;

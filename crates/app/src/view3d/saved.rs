@@ -236,7 +236,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
         Action::Rename(id, name) => {
             let r = a.ed.run_op(op(move |m| {
                 let mut s = m.view3d(id)?;
-                if s.name == name {
+                if s.name == name || s.name != name {
                     return Ok(());
                 }
                 s.name = name.clone();
