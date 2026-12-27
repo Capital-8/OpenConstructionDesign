@@ -882,6 +882,31 @@ fn snap_consent_withdrawn_in_another_window_ends_the_talk() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// "Once" for the chat's address is no saved answer: what is said about an agent, or a yes for the
+/// address, takes nothing back.
+#[test]
+fn snap_consent_once_keeps_the_talk_until_a_no_for_its_address() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let mut remote = fake::profile();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    let (key, local) = super::connect::picture_key(&remote).unwrap();
+    assert!(!local);
+    with(|st| {
+        st.profiles = vec![remote];
+        st.once_pictures = Some((key.clone(), true));
+    });
+    picture_frame(&mut sh.app);
+    open_talk(&mut sh.app);
+    let agent = crate::ai::picture_consent::agent_key("some agent");
+    for (who, allow) in [(&agent, false), (&agent, true), (&key, true)] {
+        act(&mut sh.app, Action::Pictures { key: who.clone(), allow });
+        picture_frame(&mut sh.app);
+        assert!(talk_is_open(), "{who} {allow}: nothing was taken back");
+    }
+    act(&mut sh.app, Action::Pictures { key, allow: false });
+    assert_ended(&mut sh.app);
+}
+
 #[test]
 fn snap_consent_given_or_another_setting_keeps_the_talk() {
     let (mut sh, other, dir) = app_on_a_file("kept", false);

@@ -962,6 +962,7 @@ impl PanelUi {
         let was = std::mem::replace(&mut self.pictures_for, address.clone().filter(|_| on));
         let talk = || with_session(|s| s.is_some()) && !super::mcp_bridge::session_is_inert();
         if !on && was.is_some() && was == address && talk() {
+            self.close_steps(None);
             self.end_session();
             self.pictures_cut = true;
         }
@@ -1009,10 +1010,14 @@ impl PanelUi {
 
     fn set_pictures(&mut self, app: &mut EditorApp, key: String, allow: bool) {
         audit(app, if allow { "pictures_allowed" } else { "pictures_refused" }, &key);
+        // "once" stands beside an answer for someone else, and beside a yes the project does not carry
+        let carried = connect::snapshots_for(&app.ed.model, self.active());
+        if self.once_pictures.as_ref().is_some_and(|o| o.0 == key && (o.1 != allow || carried)) {
+            self.once_pictures = None;
+        }
         app.prefs.ai_pictures.insert(key, allow);
         app.prefs.save();
         self.picture_ask = None;
-        self.once_pictures = None;
         self.pictures_known = app.prefs.ai_pictures.clone();
         self.sync_pictures(app);
     }
