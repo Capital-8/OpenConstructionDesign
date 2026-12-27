@@ -4,7 +4,7 @@
 
 use super::super::tests::{bar, col, heb200, ipe300, sound};
 use super::super::{Conn, Params};
-use crate::component::Shape;
+use crate::member::Shape;
 use super::*;
 
 fn near(a: f64, b: f64) {
