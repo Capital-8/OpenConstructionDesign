@@ -424,7 +424,7 @@ pub struct EditorApp {
     pub keys2: ddc_ui::shortcuts2::Keymap,
     pub seq: ddc_ui::shortcuts2::Seq,
     /// A two-letter command ran on a key press whose text has not come yet (see `late_letter`).
-    late_text: bool,
+    late_text: Option<egui::Event>,
     pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
@@ -556,6 +556,16 @@ fn one_letter(e: &egui::Event) -> bool {
     matches!(e, egui::Event::Text(t) if t.chars().count() == 1)
 }
 
+/// `text` is the letter of the key press `press`: the same latin letter by layout or by place, or
+/// a letter of another script. A digit, a sign or a separator never is.
+fn letter_of(press: &egui::Event, text: &egui::Event) -> bool {
+    let (egui::Event::Key { key, physical_key, .. }, egui::Event::Text(t)) = (press, text) else { return false };
+    let mut it = t.chars();
+    let (Some(c), None) = (it.next(), it.next()) else { return false };
+    let same = |k: egui::Key| k.name().chars().eq(c.to_uppercase());
+    c.is_alphabetic() && (!c.is_ascii() || same(*key) || physical_key.is_some_and(same))
+}
+
 impl EditorApp {
     pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
@@ -607,7 +617,7 @@ impl EditorApp {
             view_write: first.writing,
             warm: None,
             seq: Default::default(),
-            late_text: false,
+            late_text: None,
             input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -1304,26 +1314,30 @@ impl EditorApp {
 
     /// The letters of a command are not for the tool it armed: the canvas reads the text of this
     /// frame after the shortcuts, and the A of WA switched the wall to an arc. `n` is the last press.
+    /// A desktop sends the press before its text, a browser with the canvas in focus after it.
     fn drop_letters(&mut self, ctx: &egui::Context, events: &[egui::Event], n: usize) {
-        let own = events[n + 1..].iter().position(typed).map(|k| n + 1 + k);
-        self.late_text = own.is_none();
-        let last = own.filter(|&k| one_letter(&events[k])).unwrap_or(n);
+        let text_first = matches!(events.iter().find(|e| typed(e)), Some(egui::Event::Text(_)));
+        let came = text_first && events[..n].iter().rev().find(|e| typed(e)).is_some_and(|e| letter_of(&events[n], e));
+        let next = events[n + 1..].iter().position(typed).map(|k| n + 1 + k).filter(|_| !came);
+        let last = next.filter(|&k| letter_of(&events[n], &events[k])).unwrap_or(n);
+        let up = events[n + 1..].iter().any(|e| matches!(e, egui::Event::Key { pressed: false, .. }));
+        self.late_text = (!came && next.is_none() && !up).then(|| events[n].clone());
         let keep = events.iter().enumerate().filter(|(k, e)| *k > last || !one_letter(e));
         let keep: Vec<_> = keep.map(|(_, e)| e.clone()).collect();
         ctx.input_mut(|i| i.events = keep);
     }
 
-    /// A browser sends a key press and its text as two events, on a slow page in two frames.
+    /// A press and its text can be two events of a page, on a slow one in two frames. Only the
+    /// next frame is looked at, and only up to another press or the release of the key.
     fn late_letter(&mut self, ctx: &egui::Context) {
-        if !self.late_text {
+        if ctx.current_pass_index() > 0 {
             return;
         }
+        let Some(press) = self.late_text.take() else { return };
         ctx.input_mut(|i| {
-            if let Some(n) = i.events.iter().position(typed) {
-                self.late_text = false;
-                if one_letter(&i.events[n]) {
-                    i.events.remove(n);
-                }
+            let first = i.events.iter().position(|e| matches!(e, egui::Event::Text(_) | egui::Event::Key { .. }));
+            if let Some(n) = first.filter(|&n| letter_of(&press, &i.events[n])) {
+                i.events.remove(n);
             }
         });
     }
