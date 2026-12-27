@@ -508,8 +508,6 @@ impl EditorApp {
         let listed: HashMap<_, _> = self.faults.list.iter().map(|f| ((f.table, f.id), f)).collect();
         let here = Some(self.ed.level);
         let away = |w: &&ElementWarning| !listed.get(&(w.table, w.id)).is_some_and(|f| f.level == here);
-        errors.sort_by_key(away);
-        rest.sort_by_key(away);
         kit::Dialog::new(
             "warnings",
             // nothing found yet is not "none found"
