@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "The folder no longer exists. Choose another folder, or restore it and press Retry.",
  "save_fail.cause.offline": "The drive or network folder is not available. Reconnect it and press Retry, or save elsewhere.",
  "save_fail.cause.too_long": "The file path is too long. Choose a shorter folder or file name.",
- "save_fail.cause.other": "The file could not be written: {detail}"
+ "save_fail.cause.other": "The file could not be written: {detail}",
+ "save_fail.save_fail.discard": "Close without saving",
+ "save_fail.save_fail.stay": "Keep the window open",
+ "save_fail.cause.missing_folder": "The folder {folder} no longer exists. Save to another folder, or restore it and press Retry."
 }

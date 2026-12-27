@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Mappen finns inte längre. Välj en annan mapp, eller återställ den och tryck på Försök igen.",
  "save_fail.cause.offline": "Enheten eller nätverksmappen är inte tillgänglig. Anslut den igen och tryck på Försök igen, eller spara på en annan plats.",
  "save_fail.cause.too_long": "Sökvägen till filen är för lång. Välj en kortare mapp eller ett kortare filnamn.",
- "save_fail.cause.other": "Filen kunde inte skrivas: {detail}"
+ "save_fail.cause.other": "Filen kunde inte skrivas: {detail}",
+ "save_fail.save_fail.discard": "Stäng utan att spara",
+ "save_fail.save_fail.stay": "Håll fönstret öppet",
+ "save_fail.cause.missing_folder": "Mappen {folder} finns inte längre. Spara i en annan mapp, eller återställ den och tryck på Försök igen."
 }

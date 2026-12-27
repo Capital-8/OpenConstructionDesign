@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Folder już nie istnieje. Wybierz inny folder albo go przywróć i naciśnij Ponów.",
  "save_fail.cause.offline": "Dysk lub folder sieciowy jest niedostępny. Połącz go ponownie i naciśnij Ponów albo zapisz w innym miejscu.",
  "save_fail.cause.too_long": "Ścieżka pliku jest zbyt długa. Wybierz krótszy folder lub nazwę pliku.",
- "save_fail.cause.other": "Nie udało się zapisać pliku: {detail}"
+ "save_fail.cause.other": "Nie udało się zapisać pliku: {detail}",
+ "save_fail.save_fail.discard": "Zamknij bez zapisywania",
+ "save_fail.save_fail.stay": "Pozostaw okno otwarte",
+ "save_fail.cause.missing_folder": "Folder {folder} już nie istnieje. Zapisz w innym folderze albo go przywróć i naciśnij Ponów."
 }

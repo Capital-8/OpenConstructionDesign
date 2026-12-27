@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "المجلد لم يعد موجودًا. اختر مجلدًا آخر، أو استعده واضغط «إعادة المحاولة».",
  "save_fail.cause.offline": "المحرك أو مجلد الشبكة غير متاح. أعد وصله واضغط «إعادة المحاولة»، أو احفظ في مكان آخر.",
  "save_fail.cause.too_long": "مسار الملف طويل جدًا. اختر مجلدًا أو اسم ملف أقصر.",
- "save_fail.cause.other": "تعذّرت كتابة الملف: {detail}"
+ "save_fail.cause.other": "تعذّرت كتابة الملف: {detail}",
+ "save_fail.save_fail.discard": "إغلاق دون حفظ",
+ "save_fail.save_fail.stay": "إبقاء النافذة مفتوحة",
+ "save_fail.cause.missing_folder": "المجلد {folder} لم يعد موجودًا. احفظ في مجلد آخر، أو استعده واضغط «إعادة المحاولة»."
 }

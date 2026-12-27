@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "התיקייה אינה קיימת עוד. בחר תיקייה אחרת, או שחזר אותה ולחץ על נסה שוב.",
  "save_fail.cause.offline": "הכונן או תיקיית הרשת אינם זמינים. חבר אותם מחדש ולחץ על נסה שוב, או שמור במקום אחר.",
  "save_fail.cause.too_long": "נתיב הקובץ ארוך מדי. בחר תיקייה או שם קובץ קצרים יותר.",
- "save_fail.cause.other": "לא ניתן היה לכתוב את הקובץ: {detail}"
+ "save_fail.cause.other": "לא ניתן היה לכתוב את הקובץ: {detail}",
+ "save_fail.save_fail.discard": "סגור בלי לשמור",
+ "save_fail.save_fail.stay": "השאר את החלון פתוח",
+ "save_fail.cause.missing_folder": "התיקייה {folder} אינה קיימת עוד. שמור בתיקייה אחרת, או שחזר אותה ולחץ על נסה שוב."
 }
