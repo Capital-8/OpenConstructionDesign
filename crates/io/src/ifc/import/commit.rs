@@ -808,15 +808,6 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
-    /// Whether the file states `said` anew: not when the last import of this element noted the
-    /// same words in `field`. `None`: the element or the note is new, so nothing tells.
-    fn said_anew(&mut self, guid: &str, field: &str, said: &str, known: bool) -> Result<Option<bool>, Error> {
-        if !known {
-            return Ok(Some(true));
-        }
-        Ok(self.merge.base_value(self.db, guid, field)?.and_then(|v| v.as_str().map(|before| before != said)))
-    }
-
     /// Drops the rows inserted for elements that stay deleted here (with their children,
     /// properties and what stands on them).
     fn bury(&mut self) -> Result<(), Error> {
@@ -1781,8 +1772,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done("room_sep", k, id)?;
     }
     let mut comp_ids: Vec<i64> = Vec::with_capacity(pl.comps.len());
-    // by plan index: whether an earlier import brought the component, and the id its base is kept under
-    let mut comp_known: Vec<(bool, i64)> = Vec::with_capacity(pl.comps.len());
     for (k, c) in pl.comps.iter().enumerate() {
         let fam = ddc_model::family_into(db, &c.def)?;
         let cty = ddc_model::type_into(db, fam, &c.type_name, &c.type_vals)?;
@@ -1796,9 +1785,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         } else {
             c.local
         };
-        let found = lk.existing("comp", k)?;
-        let (known, gone) = (lk.pending.is_some() || lk.dead.is_some(), lk.dead.as_ref().map(|d| d.2));
-        let id = match found {
+        let id = match lk.existing("comp", k)? {
             Some(id) => {
                 exec(
                     db,
@@ -1821,30 +1808,10 @@ pub(in crate::ifc) fn commit_with_ctl(
         let host = wall.map(|w| ("wall", "host_wall", w)).or(slab.map(|s| ("slab", "host_slab", s)));
         lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
-        let at = gone.filter(|_| lk.zombies.contains(&("comp", id))).unwrap_or(id);
-        comp_known.push((known, at));
-        const FILLS: &str = "~fills";
-        let said = c.fills.and_then(|o| lk.guid("opening", o)).unwrap_or_default();
-        let guid = lk.guid("comp", k);
-        let anew = match guid {
-            Some(g) => lk.said_anew(g, FILLS, said, known)?,
-            None => Some(true),
-        };
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
-            let other: bool = db.query_row(
-                "SELECT EXISTS(SELECT 1 FROM opening_comp WHERE opening=?1 AND comp<>?2)",
-                params![opening, id],
-                |r| r.get(0),
-            )?;
-            // with no note of the last import, what fills the opening here stays
-            if anew.unwrap_or(!other && gone.is_none()) {
-                lk.snaps.save_over(db, "opening_comp", "opening", *opening)?;
-                lk.snaps.save(db, "opening_comp", "comp", id)?;
-                exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
-            }
-        }
-        if let Some(g) = guid {
-            lk.merge.base_only(g, "comp", at, FILLS, serde_json::Value::String(said.into()));
+            lk.snaps.save_over(db, "opening_comp", "opening", *opening)?;
+            lk.snaps.save(db, "opening_comp", "comp", id)?;
+            exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
         }
     }
     // a changed hand or side turns the family the file left standing, as a flip does; a family
@@ -1918,25 +1885,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done("mep_run", k, id)?;
     }
     if !pl.mep_links.is_empty() {
-        // what the file says of each port, and the row as it is here where the file says nothing new
-        let mut kept = vec![];
-        for p in mep_links::stated_ports(pl) {
-            let Some(g) = lk.guid("comp", p.comp) else { continue };
-            let (known, at) = comp_known[p.comp];
-            let id = comp_ids[p.comp];
-            let here: Option<(Option<i64>, Option<f64>)> = mep_links::port_here(db, id, p.connector)?;
-            let flow = p.flow.map(|f| f.to_string()).unwrap_or_default();
-            let mut keep = [false; 2];
-            for (i, (field, said)) in [("system", p.system), ("flow", flow.as_str())].into_iter().enumerate() {
-                let field = format!("~{field}:{}", p.connector);
-                // with no note of the last import, a port stored here stays
-                keep[i] = !lk.said_anew(g, &field, said, known)?.unwrap_or(here.is_none());
-                lk.merge.base_only(g, "comp", at, &field, serde_json::Value::String(said.into()));
-            }
-            if keep.contains(&true) {
-                kept.push((id, p.connector, keep, here));
-            }
-        }
         let mut sink = StoredPorts::new(&mut *lk.snaps);
         mep_links::apply(
             pl,
@@ -1946,9 +1894,6 @@ pub(in crate::ifc) fn commit_with_ctl(
             &mut sink,
             &mut lk.sync.warnings,
         );
-        for (comp, connector, keep, here) in kept {
-            mep_links::keep_port(db, comp, connector, keep, here)?;
-        }
     }
 
     circuits::apply(
