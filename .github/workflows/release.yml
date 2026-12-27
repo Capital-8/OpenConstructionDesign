@@ -356,6 +356,37 @@ jobs:
         with:
           name: linux-arm64-beta
           path: ${{ env.ASSET }}
+      - name: hand the package to the acceptance
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: linux-arm64-accept
+          path: ${{ env.ASSET }}
+          retention-days: 3
+
+  # Starts the packaged programs: open a sample, save, export. No job needs it and its failure
+  # does not fail the run, so it never holds back a package.
+  accept-linux-arm64:
+    name: accept Linux ARM64 beta
+    needs: build-linux-arm64
+    if: ${{ !cancelled() && needs.build-linux-arm64.result == 'success' }}
+    continue-on-error: true
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || inputs.tag || github.ref_name }}
+      - name: graphics driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-arm64-accept
+          path: pkg
+      - name: acceptance
+        run: sh packaging/linux/accept.sh pkg/*.tar.gz
 
   # beside the .tar.gz, never instead of it: a failure here does not stop the other files.
   # Each architecture goes on its own: a failed build of one leaves the other its AppImage.
