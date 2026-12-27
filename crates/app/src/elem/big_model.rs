@@ -324,3 +324,71 @@ fn big_model_actions() {
     println!("BIG save again: {:.0} ms", ms(t));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Rows and queries of what a user waits for, at two sizes of one storey.
+#[test]
+fn paths_count() {
+    let dir = std::env::temp_dir().join(format!("ddc_paths_count_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::env::set_var("APPDATA", &dir);
+    std::env::set_var("XDG_DATA_HOME", &dir);
+    crate::update::set_freq(crate::update::Freq::Never);
+    let mut table = String::new();
+    for cells in [6usize, 19] {
+        let mut m = Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        let lv = m.add_level("L0", 0.0).unwrap();
+        for w in storey(&mut m, lv, ty, cells, cells) {
+            for i in 0..20 {
+                m.sql()
+                    .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES('wall',?1,?2,'x','')", (w, format!("Pset.{i}")))
+                    .unwrap();
+            }
+        }
+        let n = count(&m);
+        let (file, copy) = (dir.join(format!("m{cells}.ddc")), dir.join(format!("o{cells}.ddc")));
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        m.save_project_to(&copy, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let m = Model::open(file.to_str().unwrap()).unwrap();
+        m.count_sql().unwrap();
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "bench".into());
+        a.view3d = false;
+        let mut b = Bench { a, ctx: egui::Context::default(), t: 0.0 };
+        for _ in 0..5 {
+            b.frame();
+        }
+        let mut note = |name: &str| {
+            let w = ddc_model::sql_count::take();
+            table += &format!("COUNT n={n} {name}: queries {} rows {} steps {}\n", w.statements, w.rows, w.steps);
+        };
+        let frames = |b: &mut Bench| (0..10).for_each(|_| {
+            b.frame();
+        });
+        ddc_model::sql_count::take();
+        b.a.ed.replace_model(m).unwrap();
+        frames(&mut b);
+        note("open");
+        frames(&mut b);
+        note("10 idle plan frames");
+        b.a.view3d = true;
+        frames(&mut b);
+        note("first 3D");
+        frames(&mut b);
+        note("10 idle 3D frames");
+        for cat in [crate::schedule::Cat::Walls, crate::schedule::Cat::Doors, crate::schedule::Cat::Rooms, crate::schedule::Cat::Columns] {
+            crate::schedule::build(&b.a.ed, cat);
+            note("schedule");
+        }
+        let find = ddc_model::FindOpts { query: "Office".into(), ..Default::default() };
+        let hits = b.a.ed.model.find_text(&find).unwrap().len();
+        note(&format!("search ({hits} hits)"));
+        let found = ddc_model::checks::run_all(&b.a.ed.model, None, &ddc_model::checks::CheckScope::All, 500).unwrap().len();
+        note(&format!("check ({found} findings)"));
+        b.a.ed.model.compare_version(&copy).unwrap();
+        note("compare");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    panic!("{table}");
+}
+
