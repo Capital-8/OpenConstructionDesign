@@ -291,6 +291,11 @@ fn node(k: &mut Kit, hosts: &[&Bar], webs: &[&Bar], first: usize) -> Result<(), 
             let (lo, hi) = ((off + a).min(-tg / 2.0), (off + b).max(tg / 2.0));
             let o = c - nrm * (c - node).dot(nrm) + nrm * lo;
             k.bolt(&sizes[i], o, nrm, hi - lo, vec![gp], w.dw)?;
+            // the member may lie inside the gusset, and two flanges have air between them
+            let wall = w.bar.cut_line(v2(q.y, q.z), nn).iter().map(|c| c.1 - c.0).reduce(f64::min);
+            if let Some((_, b)) = k.bolts.last_mut() {
+                b.wall = wall;
+            }
         }
     }
     k.note("web members are modelled on the gusset plane: they lap or straddle it".to_string());

@@ -49,7 +49,7 @@ fn beam_on_column(kind: ConnKind, p: &Params) -> Conn {
 }
 
 fn act(member: usize, at: V3, out: V3, f: V3, m: V3) -> Action {
-    Action { member, at, out, f, m }
+    Action { member, at, out, f, m, whole: None }
 }
 
 const S: Strengths = Strengths { shear: Some(200e6), tension: Some(400e6), bearing: Some(500e6), weld: Some(200e6) };
@@ -106,11 +106,20 @@ fn end_plate_tension_balances_the_moment_and_ignores_compression() {
         let a = act(1, v3(0.0, 0.1, zc), v3(0.0, 1.0, 0.0), v3(0.0, n, 0.0), v3(m, 0.0, 0.0));
         check_loaded(&c, &[a], &S)[0].bolts[0].clone()
     };
+    // about a compression `d` from the axis of the beam (IPE 300, its flange 0.1446 m away)
+    let about = |s: f64, d: f64| {
+        let arm: Vec<f64> = zs.iter().map(|z| (s * (z - 3.0) + d).max(0.0)).collect();
+        30e3 * arm.iter().copied().fold(0.0, f64::max) / arm.iter().map(|a| a * a).sum::<f64>()
+    };
+    let between = |t: f64, s: f64, centroid: f64| {
+        let (lo, hi) = (centroid.max(about(s, 0.1446)), centroid.max(about(s, 0.11)));
+        assert!(t >= lo * 0.999 && t <= hi * 1.001, "{lo} <= {t} <= {hi}");
+    };
     // about -x the moment pulls the top of the beam off the column, about x the bottom
     let b = use_of(0.0, -30e3);
     assert_eq!(b.count, c.bolts.len());
-    near(b.tension, 30e3 * top / sum);
-    near(use_of(0.0, 30e3).tension, 30e3 * low / sum);
+    between(b.tension, 1.0, 30e3 * top / sum);
+    between(use_of(0.0, 30e3).tension, -1.0, 30e3 * low / sum);
     near(use_of(-200e3, -30e3).tension, b.tension);
     near(use_of(200e3, -30e3).tension, b.tension + 200e3 / b.count as f64);
 }
@@ -160,7 +169,7 @@ fn no_strength_no_ratio_and_other_joints_stay_unchecked() {
 const PAPER: Strengths = Strengths { shear: Some(400e6), tension: Some(600e6), bearing: Some(500e6), weld: Some(200e6) };
 
 /// A joint laid out by hand: bolt axes `dir` through the mid-grip points `at`, one plate `t` thick
-/// in a grip `grip`, vertical welds `leg` from the points `welds` upwards over `len`.
+/// in a grip `grip`, welds `leg` from the points `welds` over `len`.
 fn by_hand(kind: ConnKind, at: &[V3], dir: V3, (t, grip): (f64, f64), welds: &[V3], (leg, len): (f64, f64)) -> Conn {
     let mut c = beam_on_column(ConnKind::Pinned, &Params::default());
     let bolt = c.bolts[0].1.clone();
@@ -172,7 +181,14 @@ fn by_hand(kind: ConnKind, at: &[V3], dir: V3, (t, grip): (f64, f64), welds: &[V
     c.parts = vec![plate];
     c.parts.extend(welds.iter().map(|o| {
         let mut w = weld.clone();
-        w.frame = crate::gsolid::Frame { o: *o, x: v3(1.0, 0.0, 0.0), y: v3(0.0, 1.0, 0.0), z: v3(0.0, 0.0, 1.0) };
+        let (x, y, z) = (v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0));
+        // up the web, across the flange of a beam, along y under the flange of a column
+        let (x, y, z) = match kind {
+            ConnKind::RigidEndPlate => (y, z, x),
+            ConnKind::FootPlate => (z, x, y),
+            _ => (x, y, z),
+        };
+        w.frame = crate::gsolid::Frame { o: *o, x, y, z };
         w.qty = PartQty::Weld { leg, length: len };
         w
     }));
@@ -223,12 +239,15 @@ fn control_example_end_plate() {
     // 4 M20, rows 100 mm above and below the beam axis, columns 50 mm to each side, plate 15 mm on a
     // flange of 15 mm. At the bolts: V = 80 kN down, N = 40 kN pull, M = 30 kN m pulling the top.
     let at: Vec<V3> = four().iter().map(|p| v3(p.0.x, 0.1, 3.0 + p.0.y)).collect();
-    let c = by_hand(ConnKind::RigidEndPlate, &at, v3(0.0, 1.0, 0.0), (0.015, 0.03), &[], (0.0, 0.0));
+    // The flanges of the beam, 150 mm wide, are 150 mm above and below its axis.
+    let flanges = [-0.15, 0.15].map(|z| v3(-0.075, 0.1, 3.0 + z));
+    let c = by_hand(ConnKind::RigidEndPlate, &at, v3(0.0, 1.0, 0.0), (0.015, 0.03), &flanges, (0.006, 0.15));
     let a = |n: f64| act(1, v3(0.0, 0.1, 3.0), v3(0.0, 1.0, 0.0), v3(0.0, n, -80e3), v3(-30e3, 0.0, 0.0));
     let r = &check_loaded(&c, &[a(40e3)], &PAPER)[0];
-    assert!(!r.unmet && r.bolts.len() == 1 && r.weld.is_none());
+    assert!(!r.unmet && r.bolts.len() == 1);
     let b = &r.bolts[0];
-    // shear 80 / 4 = 20 kN; tension 30 * 0.1 / (4 * 0.1^2) + 40 / 4 = 75 + 10 = 85 kN
+    // shear 80 / 4 = 20 kN; tension about the centroid 30 * 0.1 / (4 * 0.1^2) = 75 kN, about the
+    // lower flange 30 * 0.25 / (2 * 0.25^2 + 2 * 0.05^2) = 57.7 kN: 75 + 40 / 4 = 85 kN
     near(b.shear, 20e3);
     near(b.tension, 85e3);
     // 20 / 98 + 85 / (245 mm2 * 600 MPa = 147 kN) = 0.2041 + 0.5782 = 0.7823
@@ -242,16 +261,68 @@ fn control_example_end_plate() {
 #[test]
 fn control_example_foot_plate() {
     // 4 anchors M20 at the corners of a square of 300 mm. At the anchors: lift 60 kN, H = 20 kN
-    // along x, M = 12 kN m about y.
+    // along x, M = 12 kN m about y. The flanges of the column, 200 mm wide, are 100 mm from its axis.
     let at = [(-0.15, -0.15), (0.15, -0.15), (0.15, 0.15), (-0.15, 0.15)].map(|(x, y)| v3(x, y, 0.0));
-    let c = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &[], (0.0, 0.0));
+    let flanges = [-0.1, 0.1].map(|x| v3(x, -0.1, 0.0));
+    let c = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &flanges, (0.006, 0.2));
     let a = act(0, V3::default(), v3(0.0, 0.0, 1.0), v3(20e3, 0.0, 60e3), v3(0.0, 12e3, 0.0));
     let r = &check_loaded(&c, &[a], &PAPER)[0];
     let b = &r.bolts[0];
     assert!(!r.unmet && b.count == 4);
-    // shear 20 / 4 = 5 kN; tension 60 / 4 + 12 * 0.15 / (4 * 0.15^2) = 15 + 20 = 35 kN
+    // shear 20 / 4 = 5 kN. The anchors stand outside the flange that is pressed: its distance to the
+    // pulled row is 0.15 + 0.10 = 0.25 m, the other row is on the pressed side and pulls nothing:
+    // tension 60 / 4 + 12 / (2 * 0.25) = 15 + 24 = 39 kN (about the centroid only 15 + 20)
     near(b.shear, 5e3);
-    near(b.tension, 35e3);
-    // 5 / 98 + 35 / 147 = 0.0510 + 0.2381 = 0.2891
-    near(b.ratio.unwrap(), 0.289_115_646_3);
+    near(b.tension, 39e3);
+    // 5 / 98 + 39 / 147 = 0.0510 + 0.2653 = 0.3163
+    near(b.ratio.unwrap(), 0.316_326_530_6);
+    // without an outline of the column the compression is taken in the middle: 15 + 12 / (2 * 0.15)
+    let bare = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &[], (0.0, 0.0));
+    near(check_loaded(&bare, &[a], &PAPER)[0].bolts[0].tension, 55e3);
+}
+
+#[test]
+fn anchors_take_all_that_ends_at_the_foot() {
+    let at = [(-0.15, -0.15), (0.15, -0.15), (0.15, 0.15), (-0.15, 0.15)].map(|(x, y)| v3(x, y, 0.0));
+    let flanges = [-0.1, 0.1].map(|x| v3(x, -0.1, 0.0));
+    let c = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &flanges, (0.006, 0.2));
+    // the column is pressed, a brace at the same foot lifts and pushes
+    let column = act(0, V3::default(), v3(0.0, 0.0, 1.0), v3(0.0, 0.0, -20e3), V3::default());
+    let own = check_loaded(&c, &[column], &PAPER)[0].clone();
+    assert!(own.bolts[0].shear < 1.0 && own.bolts[0].tension < 1.0, "{own:?}");
+    let all = Action { whole: Some((v3(40e3, 0.0, 60e3), V3::default())), ..column };
+    let r = &check_loaded(&c, &[all], &PAPER)[0];
+    near(r.bolts[0].shear, 10e3);
+    near(r.bolts[0].tension, 15e3);
+    assert!(r.weld.as_ref().unwrap().stress > own.weld.as_ref().unwrap().stress);
+}
+
+#[test]
+fn one_strength_alone_can_already_fail() {
+    let c = beam_on_column(ConnKind::Pinned, &Params::default());
+    let a = act(1, v3(0.0, 0.0, 3.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, -60e3), V3::default());
+    let with = |shear: f64| check_loaded(&c, &[a], &Strengths { shear: Some(shear), ..Default::default() })[0].bolts[0].clone();
+    let b = with(1e6);
+    near(b.ratio.unwrap(), b.shear / (c.bolts[0].1.size.area * 1e6));
+    assert!(b.ratio.unwrap() > 1.0);
+    assert!(with(3e9).ratio.is_none(), "below its limit nothing is known without the other");
+}
+
+#[test]
+fn a_member_inside_the_gusset_bears_with_its_own_wall() {
+    // a brace of an open section on a column: its bolts run through the gusset and one wall, or
+    // through two flanges with air between them
+    for (h, b) in [(0.1, 0.1), (0.12, 0.06)] {
+        let brace = Shape::I { h, b, tw: 0.005, tf: 0.0075 };
+        let ms = [col(0.0, 0.0, 0.0, 6.0, heb200()), bar(v3(0.0, 0.0, 3.0), v3(0.0, 4.0, 6.0), brace, false)];
+        let c = sound(ConnKind::BracingGusset, &ms, &Params::default());
+        for (_, k) in &c.bolts {
+            let w = k.wall.expect("the wall is known");
+            assert!((w - 0.005).abs() < 1e-6 || (w - 0.0075).abs() < 1e-6, "{w}");
+        }
+        let out = v3(0.0, 0.8, 0.6);
+        let r = check_loaded(&c, &[act(1, c.node, out, out * -50e3, V3::default())], &S);
+        let (u, k) = (&r[0].bolts[0], &c.bolts[0].1);
+        near(u.bearing.unwrap(), u.shear / (k.size.d * k.wall.unwrap() * 500e6));
+    }
 }

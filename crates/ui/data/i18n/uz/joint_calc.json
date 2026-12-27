@@ -17,7 +17,7 @@
  "joint.note.pin": "Rama bu yerga {m} moment uzatadi: tugun sharnirli bo‘lsa, shu uchni bo‘shating.",
  "joint.note.cases": "Koeffitsiyentsiz yuklamalar: chegaraviy holat birikmasi hali yo‘q.",
  "joint.note.suspect": "Rama hisobi shubhali: yuklamalar va tayanchlarni tekshiring.",
- "joint.note.welds": "Tugun plastinasining choklari tekshirilmagan.",
+ "joint.note.welds": "Payvand choklari tekshirilmagan.",
  "joint.note.unmet": "Bu boltlar yoki choklar shu joylashuvda momentni ko‘tara olmaydi.",
  "joint.basis": "Dastlabki natija, loyiha isboti emas. Boltlar va chokka elastik taqsimlash; plastina egilishi, richag ta’siri va blok yirtilishi tekshirilmaydi. EN 1993-1-8, 3.6.1, 3.12 va 4.5.3.3 bilan solishtiring. Tugunni malakali muhandis tekshiradi.",
  "joint.err.kind": "Tugunning bu turi uchun mustahkamlik tekshiruvi hali yo‘q.",
