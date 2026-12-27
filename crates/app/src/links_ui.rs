@@ -405,7 +405,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         }
         // a big link is cut off the UI thread; the previous lines stay until the new ones come
         // one cut in flight: each holds a copy of the walls, and the latest one is asked for next
-        if ld.plan_job.is_none() {
+        if ld.plan_job.as_ref().is_none_or(|j| j.0 != want) {
             let (tx, rx) = std::sync::mpsc::channel();
             let (elems, walls, xf) = (ld.data.elems.clone(), ld.data.walls.clone(), l.xf);
             #[cfg(target_arch = "wasm32")]

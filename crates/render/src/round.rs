@@ -113,7 +113,7 @@ impl RoundCache {
         let shared = meshes.iter().any(|m| {
             self.elements.get(&m.element).is_some_and(|(held, _)| held.iter().any(|h| Arc::ptr_eq(h, m)))
         }) || instanced.iter().any(|g| self.protos.contains_key(&(Arc::as_ptr(&g.proto) as usize)));
-        if !shared {
+        if !shared && self.fitted == u64::MAX {
             self.elements = Default::default();
             self.protos = Default::default();
         }

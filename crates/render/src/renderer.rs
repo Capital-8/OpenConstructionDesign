@@ -1907,6 +1907,9 @@ impl Renderer {
     /// The model is gone and no other scene is there yet: its geometry, what was fitted to it and
     /// the targets of the views beside the current one go. All of it comes back with a scene.
     pub fn release_model(&mut self, device: &wgpu::Device) {
+        if self.view != u32::MAX {
+            return;
+        }
         self.set_scene(device, &Scene::default());
         (self.round_src, self.round_cache) = (None, Default::default());
         let gone: Vec<u32> = self.parked.keys().copied().collect();

@@ -345,7 +345,7 @@ fn reload(st: &mut State, m: &Model, level: i64) {
                 category: r.category,
                 name: r.name,
                 cands,
-                queued: st.sent.contains(&(r.id, r.sig)),
+                queued: false,
                 pick,
                 on,
             };

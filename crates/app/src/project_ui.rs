@@ -617,14 +617,10 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.src = Default::default();
     a.links = Default::default();
     // a journal walk or show of the old project never plays on the new one
-    (a.reveal, a.reveal_job, a.reveal_pack) = (None, None, None);
-    crate::mesh_tools::project_changed();
     // the unsaved prompt was answered before any swap: the list is what the new model stores
     crate::drawing::store::reload(a);
     a.autosave.mark_clean(a.ed.revision);
     crate::bigfile::reset_feed(a);
-    a.release_old_model();
-    crate::pointcloud::project_changed(a);
     show_whole_model(a);
     a.note_session();
     crate::far_note::swapped(a);

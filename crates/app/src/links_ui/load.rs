@@ -98,7 +98,6 @@ pub struct LoadJob {
 /// Nobody can take the result any more: the thread stops reading.
 impl Drop for LoadJob {
     fn drop(&mut self) {
-        self.cancel();
     }
 }
 

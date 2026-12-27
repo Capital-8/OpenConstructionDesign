@@ -523,7 +523,6 @@ pub struct JournalJob {
 /// Replaced or dropped with its project: nobody takes the steps, the walk stops.
 impl Drop for JournalJob {
     fn drop(&mut self) {
-        self.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
