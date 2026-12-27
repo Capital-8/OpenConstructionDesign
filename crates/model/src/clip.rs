@@ -3426,6 +3426,21 @@ impl Model {
     }
 
     /// Deletes a heterogeneous selection in one undo step; items already removed by cascade are skipped.
+    pub fn delete_items_and_annos(
+        &mut self,
+        kind: &str,
+        items: &[(&str, i64)],
+        annos: &[i64],
+    ) -> Result<(), Error> {
+        self.compound(kind, |m| {
+            // before their hosts: deleting an element may take its own annotations with it
+            if !annos.is_empty() {
+                m.delete_annos(annos)?;
+            }
+            m.delete_items(kind, items)
+        })
+    }
+
     pub fn delete_items(&mut self, kind: &str, items: &[(&str, i64)]) -> Result<(), Error> {
         let items: Vec<(String, i64)> = items.iter().map(|(k, i)| ((*k).to_string(), *i)).collect();
         self.compound(kind, |m| {
