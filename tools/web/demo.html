@@ -147,9 +147,12 @@
   // lets the browser paint the new step before a call that holds the thread
   const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-  async function fetchBytes(url, size, onPart) {
+  async function get(url) {
     const r = await fetch(url, { signal: ctl.signal });
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return r;
+  }
+  async function drain(r, size, onPart) {
     const n = size || (r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0);
     const rd = r.body.getReader(), parts = [];
     for (let got = 0; ;) {
@@ -160,6 +163,7 @@
     }
     return new Blob(parts);
   }
+  const fetchBytes = async (url, size, onPart) => drain(await get(url), size, onPart);
 
   // the bar stays where it stood; the reason and the way on take the place of Cancel
   function halt(why) {
@@ -183,25 +187,32 @@
   let manifest;
   try {
     manifest = fetch(at("manifest.json"), { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null), () => null);
-    const size = (await manifest)?.files?.find((f) => f.path === "ddc_web_editor_bg.wasm")?.bytes || 0;
+    let size = 0;
+    manifest.then((m) => { size = m?.files?.find((f) => f.path === "ddc_web_editor_bg.wasm")?.bytes || 0; });
     // the first picture is in the person's language: its texts come down beside the program
     manifest.then((m) => {
       const path = [lang, base].map((c) => m?.files?.find((f) => f.path.toLowerCase() === `i18n/${c}.json`.toLowerCase())?.path).find(Boolean);
       if (path) bytesOf(path);
     });
-    let w = [0, size], m = [0, 0];
+    let w = [0, 0], m = [0, 0];
     const progress = () => {
       const got = w[0] + m[0], all = (w[1] || w[0]) + (m[1] || m[0]);
       within = all ? Math.min(1, got / all) : 0;
       $("size").textContent = `${(got / 1e6).toFixed(1)} / ${all ? (all / 1e6).toFixed(1) : "…"} ${t.mb}`;
     };
-    const wasm = fetchBytes(at("ddc_web_editor_bg.wasm"), size, (g, n) => { w = [g, n]; progress(); });
+    // the program compiles while it arrives; the answer itself goes to the compiler, so the browser can keep the
+    // compiled code, and its copy is counted
+    let arrived;
+    const wasm = get(at("ddc_web_editor_bg.wasm")).then((r) => {
+      arrived = drain(r.clone(), size, (g, n) => { w = [g, size || n]; progress(); }).then(() => { if (!stopped) enter(1); }, () => {});
+      return r;
+    });
     const model = fetchBytes(`${project}?v=${V}`, 0, (g, n) => { m = [g, n]; progress(); }).then((b) => b.arrayBuffer());
     const glue = import(`./${at("ddc_web_editor.js")}`), device = import(`./${at("device.js")}`).catch(() => ({}));
-    const bytes = await wasm; await model;
-    enter(1);
+    wasm.catch(() => {}); model.catch(() => {}); // each is awaited below
     const { default: init, WebEditor } = await glue;
-    await init({ module_or_path: new Response(bytes, { headers: { "content-type": "application/wasm" } }) });
+    await init({ module_or_path: wasm });
+    await arrived; await model;
     enter(2); await paint();
     ed = new WebEditor();
     ed.on_assets((json) => JSON.parse(json).forEach((path) => asset(path)));
