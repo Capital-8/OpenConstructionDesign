@@ -26,12 +26,12 @@ thread_local! {
 /// What `make` builds, or `None` while its programs are still being linked: ask again on the next
 /// frame with the same `key`.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn staged<T>(_key: &str, make: impl Fn() -> T) -> Option<T> {
+pub fn staged<T>(_key: &str, make: impl Fn() -> T) -> Option<T> {
     Some(make())
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn staged<T>(key: &str, make: impl Fn() -> T) -> Option<T> {
+pub fn staged<T>(key: &str, make: impl Fn() -> T) -> Option<T> {
     let Some(run) = RUNS.with(|r| r.borrow().get(key).copied()) else {
         js::start();
         drop(make());
