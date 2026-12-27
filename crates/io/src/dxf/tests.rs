@@ -881,3 +881,13 @@ fn a_binary_dxf_file_is_read_from_disk() {
     std::fs::remove_file(&p).ok();
     assert_eq!(got.unwrap(), read_str(BIN_SAMPLE).unwrap());
 }
+
+#[test]
+fn a_mesh_and_a_pattern_that_claim_too_much_are_left_out() {
+    let mesh = "0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n8\n0\n70\n16\n71\n9223372036854775807\n72\n2\n0\nVERTEX\n10\n0\n20\n0\n0\nVERTEX\n10\n1\n20\n1\n0\nSEQEND\n0\nENDSEC\n0\nEOF\n";
+    let d = read_str(mesh).unwrap();
+    assert!(expand_inserts(&d, &Default::default()).entities.is_empty());
+    let square = vec![vec![(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)]];
+    let line = lower::PatLine { angle: 0.0, base: (0.0, 0.0), offset: (0.0, 500.0), dashes: vec![1e-6; 10_000] };
+    assert!(lower::pattern_segments(&square, &[line], 10_000).is_none());
+}
