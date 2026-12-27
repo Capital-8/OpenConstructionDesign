@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Klasör artık yok. Başka bir klasör seçin veya geri yükleyip Yeniden dene'ye basın.",
  "save_fail.cause.offline": "Sürücü veya ağ klasörü kullanılamıyor. Yeniden bağlayıp Yeniden dene'ye basın veya başka yere kaydedin.",
  "save_fail.cause.too_long": "Dosya yolu çok uzun. Daha kısa bir klasör veya dosya adı seçin.",
- "save_fail.cause.other": "Dosya yazılamadı: {detail}"
+ "save_fail.cause.other": "Dosya yazılamadı: {detail}",
+ "save_fail.save_fail.discard": "Kaydetmeden kapat",
+ "save_fail.save_fail.stay": "Pencereyi açık tut",
+ "save_fail.cause.missing_folder": "{folder} klasörü artık yok. Başka bir klasöre kaydedin veya geri yükleyip Yeniden dene'ye basın."
 }

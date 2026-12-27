@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Papka endi mavjud emas. Boshqa papka tanlang, yoki uni tiklab, Qayta urinish tugmasini bosing.",
  "save_fail.cause.offline": "Disk yoki tarmoq papkasi mavjud emas. Uni qayta ulang va Qayta urinish tugmasini bosing, yoki boshqa joyga saqlang.",
  "save_fail.cause.too_long": "Fayl yo'li juda uzun. Qisqaroq papka yoki fayl nomi tanlang.",
- "save_fail.cause.other": "Faylga yozib bo'lmadi: {detail}"
+ "save_fail.cause.other": "Faylga yozib bo'lmadi: {detail}",
+ "save_fail.save_fail.discard": "Saqlamasdan yopish",
+ "save_fail.save_fail.stay": "Oynani ochiq qoldirish",
+ "save_fail.cause.missing_folder": "{folder} papkasi endi mavjud emas. Boshqa papkaga saqlang yoki uni tiklab, Qayta urinish tugmasini bosing."
 }

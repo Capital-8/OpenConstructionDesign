@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "De map bestaat niet meer. Kies een andere map, of herstel hem en druk op Opnieuw proberen.",
  "save_fail.cause.offline": "De schijf of netwerkmap is niet beschikbaar. Verbind hem opnieuw en druk op Opnieuw proberen, of sla elders op.",
  "save_fail.cause.too_long": "Het bestandspad is te lang. Kies een kortere map- of bestandsnaam.",
- "save_fail.cause.other": "Het bestand kon niet worden geschreven: {detail}"
+ "save_fail.cause.other": "Het bestand kon niet worden geschreven: {detail}",
+ "save_fail.save_fail.discard": "Sluiten zonder opslaan",
+ "save_fail.save_fail.stay": "Venster open houden",
+ "save_fail.cause.missing_folder": "De map {folder} bestaat niet meer. Sla op in een andere map, of herstel hem en druk op Opnieuw proberen."
 }

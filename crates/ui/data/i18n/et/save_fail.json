@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Kaust enam ei ole. Vali teine kaust või taasta see ja vajuta „Proovi uuesti“.",
  "save_fail.cause.offline": "Ketas või võrgukaust pole saadaval. Ühenda uuesti ja vajuta „Proovi uuesti“ või salvesta mujale.",
  "save_fail.cause.too_long": "Faili tee on liiga pikk. Vali lühem kausta- või failinimi.",
- "save_fail.cause.other": "Faili ei õnnestunud kirjutada: {detail}"
+ "save_fail.cause.other": "Faili ei õnnestunud kirjutada: {detail}",
+ "save_fail.save_fail.discard": "Sulge salvestamata",
+ "save_fail.save_fail.stay": "Hoia aken avatud",
+ "save_fail.cause.missing_folder": "Kausta {folder} enam ei ole. Salvesta teise kausta või taasta see ja vajuta „Proovi uuesti“."
 }

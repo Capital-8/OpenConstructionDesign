@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "A pasta não existe mais. Escolha outra pasta, ou restaure-a e pressione Tentar novamente.",
  "save_fail.cause.offline": "A unidade ou a pasta de rede não está disponível. Reconecte-a e pressione Tentar novamente, ou salve em outro local.",
  "save_fail.cause.too_long": "O caminho do arquivo é longo demais. Escolha uma pasta ou um nome de arquivo mais curto.",
- "save_fail.cause.other": "Não foi possível gravar o arquivo: {detail}"
+ "save_fail.cause.other": "Não foi possível gravar o arquivo: {detail}",
+ "save_fail.save_fail.discard": "Fechar sem salvar",
+ "save_fail.save_fail.stay": "Manter a janela aberta",
+ "save_fail.cause.missing_folder": "A pasta {folder} não existe mais. Salve em outra pasta, ou restaure-a e pressione Tentar novamente."
 }

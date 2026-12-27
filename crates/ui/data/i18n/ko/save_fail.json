@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "폴더가 더 이상 없습니다. 다른 폴더를 선택하거나 복원한 뒤 재시도를 누르세요.",
  "save_fail.cause.offline": "드라이브 또는 네트워크 폴더를 사용할 수 없습니다. 다시 연결한 뒤 재시도를 누르거나 다른 곳에 저장하세요.",
  "save_fail.cause.too_long": "파일 경로가 너무 깁니다. 더 짧은 폴더 또는 파일 이름을 선택하세요.",
- "save_fail.cause.other": "파일을 쓸 수 없습니다: {detail}"
+ "save_fail.cause.other": "파일을 쓸 수 없습니다: {detail}",
+ "save_fail.save_fail.discard": "저장하지 않고 닫기",
+ "save_fail.save_fail.stay": "창 열어 두기",
+ "save_fail.cause.missing_folder": "{folder} 폴더가 더 이상 없습니다. 다른 폴더에 저장하거나 복원한 뒤 재시도를 누르세요."
 }
