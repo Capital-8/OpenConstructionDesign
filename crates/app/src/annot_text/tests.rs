@@ -880,3 +880,23 @@ fn select_all_takes_the_annotations_of_the_view_on_screen() {
     assert!(a.run("edit.select_all"));
     assert!(notes(&a).is_empty(), "another level's text is not taken");
 }
+
+#[test]
+#[ignore = "release figure: --release --ignored --nocapture"]
+fn select_all_time_with_5000_annotations() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let view = AnnoView::Plan(e.level);
+    let shape = items(&e, view).list.iter().find(|i| i.anno.id == id).unwrap().anno.shape.clone();
+    for _ in 1..5000 {
+        e.model.add_anno(view, &shape, None, None).unwrap();
+    }
+    e.reload().unwrap();
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    sync_view(&mut a.ed, false, None);
+    let _ = items(&a.ed, view);
+    let start = std::time::Instant::now();
+    assert!(a.run("edit.select_all"));
+    println!("select all of 5000: {:?}", start.elapsed());
+    assert_eq!(a.ed.selection.len(), 5000);
+}
