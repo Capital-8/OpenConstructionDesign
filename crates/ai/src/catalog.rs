@@ -518,7 +518,7 @@ fn update_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("set", desc("Field or parameter to new value; numbers plain (1.5). Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
+        ("set", desc("Field or parameter to new value; a length as a number is metres (1.5), as text it is in project units (\"5\"). Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
     ])
 }
 
