@@ -145,7 +145,7 @@ pub fn apply_spec(
 }
 
 /// The view as it is now, under `name`.
-fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
+pub(super) fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
     let mut s = spec_of(
         name,
         &a.view.camera,
