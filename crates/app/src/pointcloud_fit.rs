@@ -466,6 +466,40 @@ mod tests {
         clear();
     }
 
+    /// Probe, never joined: Esc in another test's app reaches the slice job of this thread.
+    #[test]
+    fn probe_esc_in_another_app_stops_this_slice() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        assert!(slice(1.0, 1.4).is_none(), "only started");
+        let took = std::thread::spawn(|| {
+            let mut other = crate::layout_contract::app_in(ddc_ui::Lang::En);
+            assert!(clouds().is_empty(), "the other app has no cloud");
+            let ctx = egui::Context::default();
+            let esc = egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            ctx.begin_pass(egui::RawInput { events: vec![esc], ..Default::default() });
+            let took = crate::shell::tasks_ui::frame(&mut other, &ctx, false);
+            let _ = ctx.end_pass();
+            took
+        })
+        .join()
+        .unwrap();
+        assert!(took, "PROBE: Esc did not reach a job");
+        let t = web_time::Instant::now();
+        while t.elapsed().as_secs() < 20 {
+            assert!(slice(1.0, 1.4).is_none(), "PROBE: the slice came in spite of the Esc");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("PROBE CONFIRMED: Esc in another app stopped this slice for good");
+    }
+
     #[test]
     fn a_cancelled_job_stays_stopped_until_retry_or_a_new_key() {
         let mut bg: Bg<u8, u8> = Bg::new();
