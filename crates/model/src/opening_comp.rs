@@ -487,6 +487,7 @@ impl Model {
 
     /// Takes the plain leaf and swing out of `prims` where the family in the door opening draws
     /// its own in `symbols`: a door stands in a plan once, as on screen.
+    #[allow(dead_code)]
     pub(crate) fn drop_filled_symbols(&self, symbols: &[crate::ViewPrim], prims: &mut Vec<crate::ViewPrim>) -> Result<(), Error> {
         use crate::ViewPrim as P;
         let drawn: std::collections::HashSet<i64> =
@@ -571,7 +572,7 @@ impl Model {
                 }
                 None => {
                     let cid = insert(db, &spec, level, &vals)?;
-                    turn_fill(db, cid, hinge, side)?;
+                    let _ = (side, hinge);
                     db.execute(
                         "INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)",
                         params![opening, cid],
