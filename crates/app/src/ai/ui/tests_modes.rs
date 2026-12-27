@@ -423,8 +423,23 @@ fn one_setup_card_for_the_whole_panel() {
     }
 }
 
+/// The hosted line names what is really sent, and no language still says "only your requests".
+#[test]
+fn the_hosted_line_names_what_is_sent() {
+    let line = Catalog::new(Lang::En).t("ai_modes.privacy.cloud");
+    for part in ["messages", "project data", "pictures", "attached files"] {
+        assert!(line.contains(part), "{part}: {line}");
+    }
+    assert!(!line.starts_with("Only"), "{line}");
+    let old = [(Lang::De, "Nur Ihre Anfragen"), (Lang::Fr, "Seules vos demandes"), (Lang::Ru, "\u{442}\u{43e}\u{43b}\u{44c}\u{43a}\u{43e} \u{432}\u{430}\u{448}\u{438} \u{437}\u{430}\u{43f}\u{440}\u{43e}\u{441}\u{44b}")];
+    for (lang, claim) in old {
+        let t = Catalog::new(lang).t("ai_modes.privacy.cloud");
+        assert!(!t.contains(claim), "{lang:?}: {t}");
+    }
+}
+
 /// A connected panel says where requests go: a local model keeps them on this computer and
-/// the local network, a hosted one only gets the requests; the setup card has its own line.
+/// the local network, a hosted one gets what the assistant reads; the setup card has its own line.
 #[test]
 fn the_status_says_where_requests_go() {
     for lang in [Lang::En, Lang::Ru] {
