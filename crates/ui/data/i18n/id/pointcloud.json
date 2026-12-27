@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Tinggi {z} m",
  "pointcloud.floors": "Lantai dan plafon yang ditemukan dalam pindaian",
  "pointcloud.floors_none": "Tidak ditemukan lantai tanpa tingkat.",
+ "pointcloud.slice_cancelled": "Irisan level dibatalkan.",
+ "pointcloud.floors_cancelled": "Pencarian lantai dibatalkan.",
  "pointcloud.level_made": "Tingkat {name} dibuat pada lantai hasil pindaian",
  "pointcloud.loaded": "{name}: {n} titik",
  "pointcloud.loading": "Membaca {file}: {done} dari {total}",

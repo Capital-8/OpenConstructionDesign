@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Hauteur {z} m",
  "pointcloud.floors": "Planchers et plafonds trouvés dans le relevé",
  "pointcloud.floors_none": "Aucun plancher sans niveau trouvé.",
+ "pointcloud.slice_cancelled": "La coupe du niveau a été annulée.",
+ "pointcloud.floors_cancelled": "La recherche des planchers a été annulée.",
  "pointcloud.level_made": "Niveau {name} créé sur le plancher relevé",
  "pointcloud.loaded": "{name} : {n} points",
  "pointcloud.loading": "Lecture de {file} : {done} sur {total}",

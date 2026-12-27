@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Wysokość {z} m",
  "pointcloud.floors": "Podłogi i sufity znalezione w skanie",
  "pointcloud.floors_none": "Nie znaleziono podłogi bez poziomu.",
+ "pointcloud.slice_cancelled": "Anulowano obliczanie przekroju poziomu.",
+ "pointcloud.floors_cancelled": "Anulowano wyszukiwanie podłóg.",
  "pointcloud.level_made": "Utworzono poziom {name} na zeskanowanej podłodze",
  "pointcloud.loaded": "{name}: {n} punktów",
  "pointcloud.loading": "Wczytywanie {file}: {done} z {total}",

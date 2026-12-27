@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "高度 {z} m",
  "pointcloud.floors": "扫描中找到的楼面和天花板",
  "pointcloud.floors_none": "未发现缺少标高的楼面。",
+ "pointcloud.slice_cancelled": "已取消标高切片计算。",
+ "pointcloud.floors_cancelled": "已取消楼面查找。",
  "pointcloud.level_made": "已在扫描到的楼面处创建标高 {name}",
  "pointcloud.loaded": "{name}：{n} 个点",
  "pointcloud.loading": "正在读取 {file}：{done}/{total}",

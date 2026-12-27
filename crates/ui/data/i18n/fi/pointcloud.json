@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Korkeus {z} m",
  "pointcloud.floors": "Keilauksesta löydetyt lattiat ja katot",
  "pointcloud.floors_none": "Tasottomia lattioita ei löytynyt.",
+ "pointcloud.slice_cancelled": "Tason leikkaus peruutettiin.",
+ "pointcloud.floors_cancelled": "Lattioiden haku peruutettiin.",
  "pointcloud.level_made": "Taso {name} luotu keilatun lattian kohdalle",
  "pointcloud.loaded": "{name}: {n} pistettä",
  "pointcloud.loading": "Luetaan {file}: {done}/{total}",
