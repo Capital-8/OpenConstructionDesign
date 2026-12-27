@@ -142,6 +142,8 @@ struct State {
     /// Candidates by mesh and its revision signature.
     known: HashMap<i64, (Sig, Vec<Candidate>)>,
     worker: Option<Worker>,
+    /// Meshes the thread holds and has not answered: a reloaded list does not send them again.
+    sent: std::collections::HashSet<(i64, Sig)>,
     dx: f64,
     dy: f64,
     dz: f64,
@@ -172,6 +174,7 @@ impl Default for State {
             preview: None,
             known: HashMap::new(),
             worker: None,
+            sent: Default::default(),
             dx: 0.0,
             dy: 0.0,
             dz: 0.0,
@@ -192,6 +195,17 @@ thread_local! {
 
 fn with(f: impl FnOnce(&mut State)) {
     ST.with(|s| f(&mut s.borrow_mut()));
+}
+
+/// Another project: the old one's meshes, candidates, outlines and thread go; the window and
+/// its settings stay.
+pub(crate) fn project_changed() {
+    with(|s| {
+        (s.rows, s.stats, s.categories) = Default::default();
+        (s.known, s.sent) = Default::default();
+        (s.worker, s.loaded, s.focus, s.preview, s.category, s.total) = Default::default();
+    });
+    PLAN.with(|c| *c.borrow_mut() = Default::default());
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -331,7 +345,7 @@ fn reload(st: &mut State, m: &Model, level: i64) {
                 category: r.category,
                 name: r.name,
                 cands,
-                queued: false,
+                queued: st.sent.contains(&(r.id, r.sig)),
                 pick,
                 on,
             };
@@ -375,6 +389,7 @@ fn pump(st: &mut State, m: &Model) -> bool {
         return false;
     };
     while let Ok(d) = w.rx.try_recv() {
+        st.sent.remove(&(d.id, d.sig));
         if let Some(r) = st.rows.iter_mut().find(|r| r.id == d.id && r.sig == d.sig) {
             r.cands = Some(d.cands.clone());
             settle(r);
@@ -409,9 +424,11 @@ fn pump(st: &mut State, m: &Model) -> bool {
             break;
         }
         r.queued = true;
+        st.sent.insert((r.id, r.sig));
     }
     if dead {
         st.worker = None;
+        st.sent.clear();
         st.rows.iter_mut().for_each(|r| r.queued = false);
     }
     st.rows.iter().any(|r| r.cands.is_none())
@@ -1232,6 +1249,32 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
 mod tests {
     use super::*;
     use ddc_ui::i18n::{Catalog, Lang};
+
+    #[test]
+    fn a_reloaded_list_does_not_queue_a_mesh_again() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let tetra = Mesh {
+            positions: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(0.0, 2.0, 0.0), v3(0.0, 0.0, 2.0)],
+            triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
+            face_of: vec![0, 1, 2, 3],
+        };
+        ed.model.add_mesh(Some(ed.level), "proxy", "Body", &tetra).unwrap();
+        let (tx, jobs) = mpsc::channel();
+        let (done, rx) = mpsc::channel();
+        let mut st = State { worker: Some(Worker { tx, rx }), ..State::default() };
+        let mut frame = |st: &mut State| {
+            reload(st, &ed.model, ed.level);
+            pump(st, &ed.model);
+        };
+        frame(&mut st);
+        frame(&mut st);
+        let queued: Vec<Job> = jobs.try_iter().collect();
+        assert_eq!(queued.len(), 1, "one job per mesh revision");
+        done.send(Done { id: queued[0].id, sig: queued[0].sig, cands: vec![] }).unwrap();
+        frame(&mut st);
+        assert!(st.sent.is_empty() && jobs.try_iter().next().is_none());
+        assert!(st.rows[0].cands.is_some());
+    }
 
     fn wall() -> Fit {
         Fit::Wall {

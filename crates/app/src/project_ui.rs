@@ -616,6 +616,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.clash = Default::default();
     a.src = Default::default();
     a.links = Default::default();
+    crate::mesh_tools::project_changed();
     // the unsaved prompt was answered before any swap: the list is what the new model stores
     crate::drawing::store::reload(a);
     a.autosave.mark_clean(a.ed.revision);
