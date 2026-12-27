@@ -503,6 +503,73 @@ fn pitched(tris: &[Tri], ring: &[V], thick: f64) -> Option<Vec<Vec<P3>>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// Height of the roof piece over `q`, a point inside it or on its edge.
+fn piece_z(piece: &[P3], q: V) -> Option<f64> {
+    let ring: Vec<V> = piece.iter().map(|p| (p[0], p[1])).collect();
+    let on_edge = (0..ring.len()).any(|i| {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-18)).clamp(0.0, 1.0);
+        (q.0 - a.0 - dx * t).hypot(q.1 - a.1 - dy * t) < 1e-5
+    });
+    if !on_edge && !inside(q, &ring) {
+        return None;
+    }
+    let mut n = [0.0; 3];
+    for i in 0..piece.len() {
+        let c = cross3(sub3(piece[i], piece[0]), sub3(piece[(i + 1) % piece.len()], piece[0]));
+        for (k, v) in c.iter().enumerate() {
+            n[k] += v;
+        }
+    }
+    let p = piece[0];
+    (n[2].abs() > 1e-12).then(|| p[2] - (n[0] * (q.0 - p[0]) + n[1] * (q.1 - p[1])) / n[2])
+}
+
+/// Gives the wall surface `s` the roof over it for its top: a shed side or a gable instead of the
+/// rectangle of the room height. Left as it is where the roof does not stand clear of the floor
+/// and of its openings along the whole wall.
+fn under_roof(s: &mut Surface, pieces: &[Vec<P3>]) {
+    let (a, b) = (s.poly[1], s.poly[2]);
+    let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let u = ((b[0] - a[0]) / len, (b[1] - a[1]) / len);
+    let along = |p: &P3| (p[0] - a[0]) * u.0 + (p[1] - a[1]) * u.1;
+    let mut cuts = vec![0.0, len];
+    for p in pieces.iter().flatten() {
+        let (t, off) = (along(p), (p[0] - a[0]) * u.1 - (p[1] - a[1]) * u.0);
+        if off.abs() < 1e-5 && t > 1e-5 && t < len - 1e-5 {
+            cuts.push(t);
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup_by(|x, y| (*x - *y).abs() < 1e-5);
+    let z_at = |t: f64| -> Option<f64> {
+        let q = (a[0] + u.0 * t, a[1] + u.1 * t);
+        pieces.iter().filter_map(|p| piece_z(p, q)).fold(None, |m: Option<f64>, z| Some(m.map_or(z, |m| m.max(z))))
+    };
+    let Some(mut top) = cuts.iter().map(|&t| z_at(t).map(|z| (t, z))).collect::<Option<Vec<_>>>() else { return };
+    let under = |o: &Opening| o.poly.iter().all(|p| z_at(along(p).clamp(0.0, len)).is_some_and(|z| p[2] <= z + 1e-6));
+    if top.iter().any(|t| t.1 - a[2] < 1e-3) || !s.openings.iter().all(under) {
+        return;
+    }
+    // a point on the straight line between its neighbours is no corner
+    let mut k = 1;
+    while k + 1 < top.len() {
+        let ((t0, z0), (t1, z1), (t2, z2)) = (top[k - 1], top[k], top[k + 1]);
+        if (z1 - z0 - (z2 - z0) * (t1 - t0) / (t2 - t0)).abs() < 1e-6 {
+            top.remove(k);
+        } else {
+            k += 1;
+        }
+    }
+    let at = |(t, z): (f64, f64)| [a[0] + u.0 * t, a[1] + u.1 * t, z];
+    let mut poly = vec![at(top[0]), a, b];
+    poly.extend(top[1..].iter().rev().map(|&p| at(p)));
+    s.height = top.iter().fold(0.0, |m: f64, p| m.max(p.1 - a[2]));
+    s.area = poly_area(&poly);
+    s.poly = poly;
+}
+
 /// A roof surface on a slope: tilt and azimuth of its normal, width across the slope and height
 /// along it.
 fn sloped(source: String, space: usize, construction: usize, poly: Vec<P3>) -> Surface {
@@ -1423,6 +1490,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 match pitched_over {
                     Some(pieces) => {
                         sloped_rooms += 1;
+                        for s in surfaces.iter_mut().filter(|s| s.space == i && s.tilt == 90.0 && s.source.starts_with("wall:")) {
+                            under_roof(s, &pieces);
+                        }
                         for piece in pieces {
                             surfaces.push(sloped(format!("{src}:{}", r.id), i, con, piece));
                         }
@@ -1439,7 +1509,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     }
     if sloped_rooms > 0 {
         warnings.push(format!(
-            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the walls stay at the room height"
+            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the walls of the room end at the roof, its volume stays that of the room height"
         ));
     }
     if other_openings > 0 {
