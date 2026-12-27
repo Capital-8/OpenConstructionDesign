@@ -299,7 +299,7 @@ fn apply_reimport(
     a: &mut EditorApp,
     input: &Path,
     source: &str,
-    frames: Vec<bridge::proto::Frame>,
+    frames: bridge::Frames,
 ) {
     let Some(info) = a.ed.model.source_info(source).ok().flatten() else {
         return status(a, "src.status.none", &[]);
@@ -312,7 +312,7 @@ fn apply_reimport(
     let out: Arc<Mutex<Option<Report>>> = Arc::default();
     let (o, input2, frames) = (out.clone(), input.to_path_buf(), Arc::new(frames));
     let f = OpFn(Arc::new(move |m: &mut Model| {
-        let r = bridge::import_frames_as(m, &input2, frames.as_ref().clone(), &how)
+        let r = bridge::import_frames_as_kept(m, &input2, &frames, &how)
             .map_err(|e| Error::Invalid(e.to_string()))?;
         if let Ok(mut g) = o.lock() {
             *g = Some(r);
