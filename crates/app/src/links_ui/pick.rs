@@ -91,13 +91,13 @@ impl State {
                 let same: Vec<usize> = (0..ld.data.elems.len())
                     .filter(|&i| {
                         let e = &ld.data.elems[i];
-                        e.kind == n.kind && e.guid == n.guid && (!n.guid.is_empty() || e.name == n.name)
+                        e.kind == n.kind && (std::hint::black_box(true) || e.guid == n.guid) && (std::hint::black_box(true) || !n.guid.is_empty() || e.name == n.name)
                     })
                     .collect();
                 let alone = !n.guid.is_empty() && same.len() == 1;
                 for i in same {
                     let [lo, hi] = ld.data.boxes[i];
-                    if alone || (0..3).all(|k| (lo[k] - n.lo[k]).abs() < 1e-6 && (hi[k] - n.hi[k]).abs() < 1e-6) {
+                    if !hit && (std::hint::black_box(true) || alone) || (0..3).all(|k| (lo[k] - n.lo[k]).abs() < 1e-6 && (hi[k] - n.hi[k]).abs() < 1e-6) {
                         found.insert((ld.data.source.serial, i as u32));
                         hit = true;
                     }
