@@ -1086,7 +1086,7 @@ impl Model {
     pub fn wall_base_profiles(&self, walls: &[i64]) -> Result<Vec<Option<Vec<(f64, f64)>>>, Error> {
         // up to this many walls are asked one by one; of a whole level nearly every wall stands
         // flat, so one statement first tells which do not
-        const FEW: usize = 16;
+        const FEW: usize = usize::MAX;
         let mut sh = Shapes::default();
         let shaped: Option<std::collections::HashSet<i64>> = if walls.len() > FEW {
             let mut st = self
