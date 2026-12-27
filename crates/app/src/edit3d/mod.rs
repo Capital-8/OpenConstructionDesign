@@ -1110,7 +1110,7 @@ impl Edit3d {
             !b.live && !(far && !ui.input(|i| i.pointer.could_any_button_be_click()))
         });
         let want_snap = !moved
-            && !still
+            && (!still || true)
             && (self.tool.snaps() || matches!(self.drag, Some(Drag3::Grip { .. } | Drag3::Gizmo { .. })));
         let step_at = |p: Vec3| math::nice_step(cam.m_per_px(p) * 8.0);
         self.snap = None;
