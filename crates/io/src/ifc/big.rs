@@ -59,15 +59,14 @@ fn temp_ifc(
 
 fn unzip_to_temp(path: &Path, nanos: u128) -> Result<TempIfc, ImportError> {
     let bytes = ddc_model::fs::read(path).map_err(io)?;
-    let member = super::zip::ifc_member(&bytes).map_err(ImportError::Io)?;
-    drop(bytes);
     let to = ddc_model::temp_path("ddc-ifczip", ".ifc", nanos);
     // the browser's own file store: one page, one thread
     if cfg!(target_arch = "wasm32") {
+        let member = super::zip::ifc_member(&bytes).map_err(ImportError::Io)?;
         ddc_model::fs::write(&to, &member).map_err(io)?;
         return Ok(TempIfc(to));
     }
-    temp_ifc(to, |f| std::io::Write::write_all(f, &member)).map_err(io)
+    temp_ifc(to, |f| super::zip::write_ifc_member(&bytes, f)).map_err(io)
 }
 
 /// Reads and plans `path`, `.ifc` or IFCZIP (safe to run on a worker thread), tolerant like
@@ -323,8 +322,20 @@ pub(super) fn import_path_with(
     policy: ddc_model::source::Policy,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
+    import_path_phased(model, path, policy, ctl, None)
+}
+
+/// [`import_path_with`] with [`Plan::phase_choice`] set.
+pub(super) fn import_path_phased(
+    model: &mut Model,
+    path: &Path,
+    policy: ddc_model::source::Policy,
+    ctl: &Arc<Progress>,
+    phase: Option<&str>,
+) -> Result<ImportReport, ImportError> {
     let lang = super::import::report_lang(model);
-    let pl = crate::words::saying_in(&lang, || plan_file(path, ctl))?;
+    let mut pl = crate::words::saying_in(&lang, || plan_file(path, ctl))?;
+    pl.phase_choice = phase.map(str::to_string);
     ctl.phase("job.stage.commit", 0.9, 1.0);
     let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
@@ -657,6 +668,11 @@ mod tests {
         });
         let e = r.expect_err("the import went through").to_string();
         assert!(e.contains("MB of free memory") && e.contains("MB is free"), "{e}");
+        assert_eq!(count(&m, "mesh"), before);
+        let r = crate::mem_guard::with_floor(u64::MAX, || {
+            crate::ifc::import_ifc_path_as(&mut m, &file, "existing")
+        });
+        assert!(r.is_err(), "the import with a chosen phase read the file without asking");
         assert_eq!(count(&m, "mesh"), before);
         crate::ifc::import_ifc_path(&mut m, &file).unwrap();
         assert!(count(&m, "mesh") > before);
