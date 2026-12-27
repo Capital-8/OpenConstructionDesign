@@ -28,7 +28,7 @@ pub(crate) fn is_recalc(f: &OpFn) -> bool {
     RECALC.with(|r| std::ptr::addr_eq(Arc::as_ptr(&r.0), Arc::as_ptr(&f.0)))
 }
 
-fn recalculate(a: &mut EditorApp) {
+pub(crate) fn recalculate(a: &mut EditorApp) {
     let op = RECALC.with(OpFn::clone);
     crate::ai::apply_job::start_op(
         &mut a.ed,
