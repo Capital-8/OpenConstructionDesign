@@ -811,8 +811,8 @@ fn shape_options(ui: &mut egui::Ui, a: &mut Active) {
 }
 
 /// The option bar of a plan tool routed from the 3D view (`edit3d::plan_route`): build mode,
-/// slope, overhang and type stay at hand while the outline is drawn in 3D.
-pub fn options_3d(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, dark: bool) {
+/// slope, overhang and type stay at hand while the outline is drawn in 3D. Returns its height.
+pub fn options_3d(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, dark: bool) -> f32 {
     static TOKENS: std::sync::OnceLock<[Tokens; 2]> = std::sync::OnceLock::new();
     let tok = TOKENS.get_or_init(|| {
         let of = |m| crate::ui_kit::from_theme(&ddc_ui::Theme::new(m, ddc_ui::Density::Compact));
@@ -821,11 +821,13 @@ pub fn options_3d(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, dark: bool) {
     let t = &tok[dark as usize];
     // beside the plan the same bar is drawn twice: its controls need ids of their own
     crate::interact::sessions::model_tool::with(ed, |ed, a| {
-        ui.push_id("options_3d", |ui| options_bar(ui, rect, ed, a, t));
-    });
+        ui.push_id("options_3d", |ui| options_bar(ui, rect, ed, a, t)).inner
+    })
+    .unwrap_or(BAR_H)
 }
 
-fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t: &Tokens) {
+/// Returns the height the bar took.
+fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t: &Tokens) -> f32 {
     // Controls that do not fit the width go to the next line and the bar grows with them: a
     // field is never cut at the pane edge. The background is painted after the height is known.
     let top = Rect::from_min_size(rect.min, Vec2::new(rect.width(), BAR_H * MAX_LINES));
@@ -859,6 +861,7 @@ fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t
             ),
         ]),
     );
+    h
 }
 
 fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::Color32) {

@@ -111,6 +111,7 @@ pub fn right_click(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     let Some(p) = p else { return };
     if !area.contains(p)
         || !menu_allowed(app)
+        || (app.view3d && app.view.e3.took_right_click(ctx))
         || ctx
             .layer_id_at(p)
             .is_some_and(|l| l.order != egui::Order::Background)

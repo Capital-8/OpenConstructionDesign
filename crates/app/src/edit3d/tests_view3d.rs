@@ -544,3 +544,130 @@ fn hiding_the_category_of_a_column_leaves_the_other_things() {
     assert!(r.a.run("view.reveal_3d"));
     assert_eq!(r.draws(c, w), (true, true));
 }
+
+impl Rig {
+    /// Every text drawn in the last frame with its place, and every filled plate.
+    fn drawn(&self) -> (Vec<(String, egui::Rect)>, Vec<egui::Rect>) {
+        fn walk(s: &egui::Shape, texts: &mut Vec<(String, egui::Rect)>, plates: &mut Vec<egui::Rect>) {
+            match s {
+                egui::Shape::Text(t) => texts.push((t.galley.text().to_owned(), t.visual_bounding_rect())),
+                egui::Shape::Rect(r) if r.fill.a() > 128 => plates.push(r.rect),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, texts, plates)),
+                _ => {}
+            }
+        }
+        let (mut texts, mut plates) = (vec![], vec![]);
+        self.shapes.iter().for_each(|s| walk(&s.shape, &mut texts, &mut plates));
+        (texts, plates)
+    }
+
+    /// A right click at `at`, then what the app does with it: whether the quick menu opened.
+    fn right_click_opens_menu(&mut self, at: Pos2) -> bool {
+        self.a.quick.menu = None;
+        self.frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            let t = crate::ui_kit::light();
+            self.a.prepare_3d(None, &t);
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                events: vec![Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE }],
+                ..Default::default()
+            };
+            let a = &mut self.a;
+            let _ = self.ctx.run(input, |c| {
+                pre_input(a, c);
+                egui::CentralPanel::default().show(c, |ui| show(ui, &mut a.view, &a.scene, &mut a.ed));
+                let area = a.view.e3.rect.expect("the view was drawn");
+                crate::quick::menu::right_click(a, c, area);
+            });
+        }
+        self.a.quick.menu.is_some()
+    }
+}
+
+#[test]
+fn the_right_click_that_ends_a_chain_opens_no_menu() {
+    let mut r = Rig::new(&[]);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Wall));
+    r.settle();
+    r.click([0.0, 0.0, 0.0]);
+    r.click([4.0, 0.0, 0.0]);
+    let at = r.screen([4.0, 3.0, 0.0]);
+    assert!(!r.right_click_opens_menu(at), "one click, two effects");
+    assert!(r.a.ed.chain().is_empty(), "the chain is over");
+    r.settle();
+    assert!(r.right_click_opens_menu(at), "with no chain the right button is the menu");
+}
+
+#[test]
+fn a_typed_distance_stands_in_the_dimension_and_nowhere_else() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    r.pick(Target::new(Cat::Wall, w));
+    let (from, to) = (r.screen([1.0, 0.0, 3.0]), r.screen([1.7, 0.0, 3.0]));
+    r.frame(vec![Event::PointerMoved(from)]);
+    r.mouse(from, true);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+    }
+    let numbers = |r: &Rig| -> Vec<String> {
+        r.drawn().0.into_iter().map(|t| t.0).filter(|t| t.chars().any(|c| c.is_ascii_digit())).collect()
+    };
+    let before = numbers(&r);
+    r.typed("1500");
+    r.frame(vec![]);
+    let after = numbers(&r);
+    assert_eq!(after.iter().filter(|t| t.contains('▏')).count(), 1, "{after:?}");
+    assert_eq!(after.len(), before.len(), "the typed text replaces the value: {before:?} {after:?}");
+}
+
+#[test]
+fn the_option_bar_leaves_the_view_cube_free() {
+    let mut r = Rig::new(&BOX);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Floor));
+    r.settle();
+    assert!(r.a.view.e3.plan_tool.is_some(), "the plan's floor tool runs on the level");
+    let cube = crate::view3d::cube::zone(r.a.view.e3.rect.unwrap());
+    let bars: Vec<_> = r.drawn().1.into_iter().filter(|p| p.width() > 600.0 && p.height() < 300.0).collect();
+    assert!(!bars.is_empty(), "the bar is drawn");
+    // touching the zone is no overlap
+    assert!(bars.iter().all(|b| !b.shrink(1.0).intersects(cube)), "{bars:?} over {cube:?}");
+}
+
+#[test]
+fn the_name_under_the_pointer_has_a_plate() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let at = r.screen([2.0, 0.0, 3.0]);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    let (texts, plates) = r.drawn();
+    let near = egui::Rect::from_min_size(at, egui::vec2(40.0, 40.0));
+    let name = texts.iter().find(|t| near.contains(t.1.min)).unwrap_or_else(|| panic!("no name at {at:?}: {texts:?}"));
+    assert!(plates.iter().any(|p| p.width() < 500.0 && p.contains_rect(name.1)), "{name:?} on the bare model");
+}
+
+/// A long type name in the first row widened the panel, and the rows below were laid out past
+/// its edge.
+#[test]
+fn a_long_column_name_keeps_the_rows_inside_the_panel() {
+    let right = |name: &str| {
+        let mut r = Rig::new(&[]);
+        let c = r.column((2.0, 2.0));
+        r.a.ed.model.sql().execute("UPDATE member_type SET name=?1", [name]).unwrap();
+        r.a.ed.reload().unwrap();
+        r.a.ed.selection = vec![column_sel(c)];
+        (r.a.prefs.onboarded, r.a.prefs.start_screen) = (true, false);
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                ..Default::default()
+            };
+            let a = &mut r.a;
+            let _ = r.ctx.run(input, |c| a.ui(c, None));
+        }
+        let row = crate::ui_kit::probed(&r.ctx, &crate::tr("geom.type", &[])).expect("the type row is drawn");
+        row.right()
+    };
+    let (short, long) = (right("R1"), right("Cast in place reinforced concrete column 400 x 400 C30/37"));
+    assert!((short - long).abs() < 1.0, "the row ends at {long}, with a short name at {short}");
+}
