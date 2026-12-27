@@ -453,13 +453,16 @@ impl Model {
     pub fn copy_gap_rules(&mut self, keys: &[ElKey], mark: &GapMark, known: &[(ElKey, ElKey)]) -> Result<bool, Error> {
         let mut done = self.take_gap_copy();
         done.pairs.extend_from_slice(known);
+        // each table is asked once, so what this loop adds is never looked for
+        let olds: HashSet<ElKey> = done.pairs.iter().map(|p| p.0.clone()).collect();
+        let news: HashSet<ElKey> = done.pairs.iter().map(|p| p.1.clone()).collect();
         for (t, top) in &mark.0 {
             let old: Vec<i64> =
-                keys.iter().filter(|k| k.0 == *t && !done.pairs.iter().any(|p| p.0 == **k)).map(|k| k.1).collect();
+                keys.iter().filter(|k| k.0 == *t && !olds.contains(k)).map(|k| k.1).collect();
             let new: Vec<i64> = {
                 let mut st = self.db.prepare(&format!("SELECT id FROM {t} WHERE id>?1 ORDER BY id"))?;
                 let all: Vec<i64> = st.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
-                all.into_iter().filter(|n| !done.pairs.iter().any(|p| p.1 .0 == *t && p.1 .1 == *n)).collect()
+                all.into_iter().filter(|n| !news.contains(&(t.clone(), *n))).collect()
             };
             // another number of new rows: nobody knows which is a copy of which
             if old.len() == new.len() {
@@ -469,7 +472,8 @@ impl Model {
         let to: HashMap<ElKey, ElKey> = done.pairs.iter().cloned().collect();
         let mut missing = false;
         done.left.clear();
-        let met = |k: &ElKey| keys.contains(k) || to.contains_key(k);
+        let asked: HashSet<&ElKey> = keys.iter().collect();
+        let met = |k: &ElKey| asked.contains(k) || to.contains_key(k);
         let rules: Vec<GapRule> = self.gap_rules()?.into_iter().filter(|r| met(&r.a) || met(&r.b)).collect();
         for r in &rules {
             match (to.get(&r.a), to.get(&r.b)) {
