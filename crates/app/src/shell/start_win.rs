@@ -707,28 +707,40 @@ impl EditorApp {
         if w >= 720.0 {
             let left = 280.0;
             let right = w - left - 24.0;
-            // rows follow the column they stand in: right to left puts the actions at the right
             let under = under.filter(|u| ui.cursor().left() + w > u.left);
+            // right to left the two columns change places: the actions are then the ones under the popup
+            let (side, main) = if mirrored { (under, None) } else { (None, under) };
+            // rows follow the column they stand in: right to left puts the actions at the right
             ui.horizontal_top(|ui| {
-                column(ui, left, mirrored, |ui| self.start_actions(ui, &mut act));
-                ui.add_space(space::XL);
-                column(ui, right, mirrored, |ui| {
-                    if let Some(u) = under {
+                column(ui, left, mirrored, |ui| {
+                    if let Some(u) = side {
                         u.clip(ui);
                     }
-                    self.start_recent(ui, right, recent, under, &mut act);
+                    self.start_actions(ui, &mut act);
+                    ui.add_space(side.map_or(0.0, |u| u.room));
+                });
+                ui.add_space(space::XL);
+                column(ui, right, mirrored, |ui| {
+                    if let Some(u) = main {
+                        u.clip(ui);
+                    }
+                    self.start_recent(ui, right, recent, main, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
                     // the last entry scrolls clear of the popup
-                    ui.add_space(under.map_or(0.0, |u| u.room));
+                    ui.add_space(main.map_or(0.0, |u| u.room));
                 });
             });
             ui.add_space(space::XL);
             ui.scope(|ui| {
-                if under.is_some() {
-                    ui.set_max_width(left);
+                match under {
+                    // right to left it starts under the popup, so it ends where the popup begins
+                    Some(u) if mirrored => u.clip(ui),
+                    Some(_) => ui.set_max_width(left),
+                    None => {}
                 }
                 crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+                ui.add_space(under.filter(|_| mirrored).map_or(0.0, |u| u.room));
             });
         } else {
             if let Some(u) = under {
