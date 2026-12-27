@@ -32,7 +32,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 mod dc_plan;
 mod net;
-pub(super) use net::REPLACED;
+pub(super) use net::{MOVED, REPLACED};
 mod same;
 mod timber_plan;
 
@@ -1961,6 +1961,7 @@ struct Rekeyed {
     recs: BTreeMap<u32, Rec>,
     /// Rows changed or deleted by hand that now stand for a slot of another key: theirs stays.
     own_key: BTreeSet<(String, i64)>,
+    moved: Vec<(String, i64, f64)>,
 }
 
 /// The room of a fixture or the wall of an opening, and the thing in it, both without its number.
@@ -2067,7 +2068,7 @@ fn by_key(
         let to = past(&recs, rel);
         recs.insert(to, r);
     }
-    Ok(Rekeyed { recs, own_key })
+    Ok(Rekeyed { recs, own_key, moved: vec![] })
 }
 
 /// For the fixtures and openings still without a slot, by their place in `left`: a free slot for
@@ -2121,6 +2122,14 @@ fn partners(
     let (mut rows, mut slots) = (BTreeSet::new(), BTreeSet::new());
     pairs.retain(|p| !rows.contains(&p.2) && !slots.contains(&p.3) && rows.insert(p.2) && slots.insert(p.3));
     pairs.into_iter().map(|p| (p.2, p.3)).collect()
+}
+
+fn name_moved(cx: &mut CompileCx<'_>, moved: &[(String, i64, f64)]) -> Result<(), PlanError> {
+    for (table, id, _) in moved {
+        let notes = net::hand_edits(&cx.ed.model, table, *id)?;
+        skip(cx, table, *id, &format!("{MOVED}: {}", notes.join(", ")));
+    }
+    Ok(())
 }
 
 /// The key of every element a slot holds, written where the element carries another or none.
@@ -2981,6 +2990,7 @@ pub fn compile(
             Err(_) => BTreeMap::new(),
         };
         let moved = by_key(&cx.ed.model, &prev, &keys, &was, &places(p))?;
+        name_moved(cx, &moved.moved)?;
         (prev.recs, own_key) = (moved.recs, moved.own_key);
     }
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
