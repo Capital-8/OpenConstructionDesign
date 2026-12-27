@@ -1023,7 +1023,9 @@ fn snap_consent_question_is_whole_in_view_with_its_buttons() {
                     sh.app.run(cmd);
                 }
                 sh.settle();
+                super::kit::probe::take_field();
                 let p = sh.settle();
+                let input = super::kit::probe::take_field();
                 let at = format!("{lang:?} {size:?} {}", if tab { "tab" } else { "quick panel" });
                 assert!(with(|st| st.picture_ask.is_some()), "{at}: nothing is asked");
                 let screen = p.screen.unwrap();
@@ -1046,6 +1048,9 @@ fn snap_consent_question_is_whole_in_view_with_its_buttons() {
                 }
                 let apply = control(&p, &apply_label(&cat));
                 let low = size == crate::win_geom::MIN;
+                if !low && input.is_none() {
+                    fails.push(format!("{at}: the input waits though the window has room"));
+                }
                 if !apply.is_some_and(|c| low || !c.clipped_out) {
                     fails.push(format!("{at}: the plan's Apply is out of reach: {:?}", apply.map(|c| c.rect)));
                 }
@@ -1089,6 +1094,33 @@ fn snap_consent_question_leaves_the_input_where_there_is_room() {
         assert!(whole, "{t:?} is not whole in view");
     }
     assert!(super::kit::probe::take_field().is_some(), "the input is gone though the window has room");
+}
+
+/// The question comes up while a turn runs: a click can still stop the turn in the smallest
+/// window, where the input with its Stop waits for the answer.
+#[test]
+fn snap_consent_question_leaves_a_stop_while_a_turn_runs() {
+    let cat = Catalog::new(Lang::De);
+    let mut sh = Shell::new(Lang::De, crate::win_geom::MIN);
+    super::demo::seed(&mut sh.app, "stream").unwrap();
+    sh.app.prefs.ai_pictures.clear();
+    let address = "https://api.example.com".to_string();
+    with(|st| st.picture_ask = Some((address.clone(), address)));
+    for cmd in ["ai.panel", AiMode::Chat.command()] {
+        let tab = cmd != "ai.panel";
+        if tab {
+            sh.app.run(cmd);
+        }
+        sh.settle();
+        let p = sh.settle();
+        assert_eq!(with_session(|s| s.as_ref().map(|s| s.is_busy())), Some(true), "{cmd}: the turn runs");
+        assert!(control(&p, &cat.t("ai.pictures.allow")).is_some(), "{cmd}: nothing is asked");
+        let stops = ["ai.common.stop", "ai.stream.stop"].map(|k| cat.t(k));
+        let seen = p.lines.iter().any(|l| stops.contains(&l.text) && !l.hidden && l.view.expand(0.5).contains_rect(l.rect));
+        // the round button beside the input draws no word
+        let round = super::kit::probe::take_field().is_some() && control(&p, &stops[0]).is_some_and(|c| !c.clipped_out);
+        assert!(seen || round, "{cmd}: no Stop in view");
+    }
 }
 
 /// A picture held back before the permission came, or beside a provider on this computer, opens
