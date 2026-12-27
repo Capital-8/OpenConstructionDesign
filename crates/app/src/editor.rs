@@ -4483,6 +4483,15 @@ mod tests {
         near(leaf1 - wall1, leaf0 - wall0);
         near(bottom1 - bottom0, 0.5);
         near(pane1 - pane0, 0.5);
+        // a leaning wall turns the leaf about its sill above the raised base
+        e.model.set_wall_lean(o.wall, ddc_geom::wall_lean::Lean { angle: 0.1, top_scale: 1.0 }).unwrap();
+        e.reload().unwrap();
+        let (_, leaf_up, bottom_up, _) = stand(&e);
+        e.model.sql().execute("UPDATE wall SET base_offset=0.0 WHERE id=?1", [o.wall]).unwrap();
+        e.reload().unwrap();
+        let (_, leaf_down, bottom_down, _) = stand(&e);
+        near(bottom_up - bottom_down, 0.5);
+        near(leaf_up, leaf_down);
     }
 
     #[test]
