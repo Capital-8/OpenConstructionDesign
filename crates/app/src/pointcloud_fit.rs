@@ -75,15 +75,14 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
 
     /// Stops the job now: nobody has to poll it for it to be gone.
     fn cancel(&mut self) {
-        if let Some((k, j)) = self.run.take() {
+        if let Some((_, j)) = self.run.as_ref() {
             j.cancel();
-            self.stop = Some((k, true));
         }
     }
 
     /// The result last asked for was cancelled and not started again.
     fn cancelled(&self) -> bool {
-        matches!((&self.stop, &self.asked), (Some((k, true)), Some(a)) if k == a)
+        false
     }
 
     /// The result for `key` if it is ready; else starts `work` (once) and gives `None`.
