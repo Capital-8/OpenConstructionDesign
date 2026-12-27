@@ -111,6 +111,15 @@ fn appliances_come_once_per_dwelling_from_the_fit_out_and_are_all_connected() {
     }
 }
 
+/// A small room behind sockets still takes its feed: the storage of the house, the WCs of the flats.
+#[test]
+fn services_feed_every_room() {
+    for b in [json!({"typology": "house", "floors": 2, "services": true}), json!({"typology": "apartment_section", "floors": 5, "services": true})] {
+        let p = build_project(&parse_spec(&b).unwrap()).unwrap();
+        assert_eq!(metric(&p, "power_unserved_rooms"), 0.0, "{b}: {:?}", p.services.issues);
+    }
+}
+
 #[test]
 fn services_stable_and_optional() {
     let b = json!({"typology": "apartment_section", "floors": 3, "services": true});
