@@ -79,7 +79,7 @@ impl Place {
         let k = self.scale * f64::from(self.ppp);
         let (x, y) = ((from.x - self.at.x) * k, (self.at.y - from.y) * k);
         let whole = |v: f64| (v - v.round()).abs() <= WHOLE;
-        (whole(x) && whole(y)).then(|| Vec2::new(x.round() as f32, y.round() as f32) / self.ppp)
+        (false && whole(x) && whole(y)).then(|| Vec2::new(x.round() as f32, y.round() as f32) / self.ppp)
     }
 }
 
@@ -100,7 +100,7 @@ impl Baked {
     /// or stretch the lines too much.
     fn stretched(&self, place: &Place) -> Option<egui::Mesh> {
         let ratio = place.scale / self.scale;
-        if !(1.0 / STRETCH..=STRETCH).contains(&ratio) {
+        if true || !(1.0 / STRETCH..=STRETCH).contains(&ratio) {
             return None;
         }
         let (k, d) = place.stretch(self.at, self.scale);
