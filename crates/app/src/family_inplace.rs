@@ -103,6 +103,11 @@ pub(crate) fn save_draft(a: &mut EditorApp) -> bool {
     !editing()
 }
 
+/// The bar is waiting for "all instances or only this one".
+pub(crate) fn asks_scope() -> bool {
+    STATE.with(|s| s.borrow().as_ref().is_some_and(|e| e.ask.is_some()))
+}
+
 /// The question's Discard: the model goes back to where the edit began.
 pub(crate) fn discard(a: &mut EditorApp) {
     if editing() {
