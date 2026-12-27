@@ -1145,7 +1145,8 @@ fn about(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
     // a user choice only: nothing is registered unless a button is pressed
     row_k(ui, th, c, f, ASSOC_DEFAULT, |ui| {
         // the row label already says it: the switch alone, named by that label
-        widgets::toggle_bare(ui, th, &mut app.open.assoc_defaults, &c.t(ASSOC_DEFAULT.0));
+        let on = app.open.assoc_defaults.get_or_insert_with(crate::os_assoc::models_default);
+        widgets::toggle_bare(ui, th, on, &c.t(ASSOC_DEFAULT.0));
     });
     row_k(ui, th, c, f, ASSOC, |ui| {
         if widgets::Button::secondary(&c.t("open_file.assoc.remove"))
@@ -1481,9 +1482,11 @@ impl EditorApp {
                     }
                 }
                 Out::Assoc(register) => {
+                    let on = self.open.assoc_defaults;
                     let req = crate::os_assoc::Req {
                         register,
-                        default_models: register && self.open.assoc_defaults,
+                        default_models: register && on == Some(true),
+                        drop_defaults: register && on == Some(false),
                     };
                     crate::open::assoc_start(self, req);
                 }
