@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Элементтер арасындағы саңылау",
+ "gap_rule.now": "Қазіргі саңылау",
+ "gap_rule.rule": "Ереже",
+ "gap_rule.none": "Ережесіз",
+ "gap_rule.min": "Кемінде",
+ "gap_rule.exact": "Дәл",
+ "gap_rule.max": "Ең көбі",
+ "gap_rule.value": "Берілген саңылау",
+ "gap_rule.unmeasured": "өлшеу мүмкін емес",
+ "gap_rule.broken": "Саңылау ережесі сақталмады: {a} және {b}, саңылау {gap}, берілгені {rule}",
+ "ai.check.gap_min": "Саңылау {gap} м, кемінде {value} м берілген",
+ "ai.check.gap_exact": "Саңылау {gap} м, дәл {value} м берілген",
+ "ai.check.gap_max": "Саңылау {gap} м, ең көбі {value} м берілген",
+ "ai.check.gap_unmeasured": "Бұл ереженің саңылауын өлшеу мүмкін емес"
+}

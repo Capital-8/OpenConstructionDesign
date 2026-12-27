@@ -97,6 +97,8 @@ const INERT: &[&str] = &[
     "scope_fact",
     "scope_place",
     "scope_type_uid",
+    // free distances asked between elements: judged, never drawn from
+    "gap_rule",
     // imported site context: text layers, no geometry of the model
     "site_ctx",
 ];

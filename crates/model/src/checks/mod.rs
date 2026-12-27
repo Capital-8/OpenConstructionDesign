@@ -42,6 +42,9 @@ mod rule_family;
 #[cfg(test)]
 mod rule_family_tests;
 mod rule_follow;
+mod rule_gap;
+#[cfg(test)]
+mod rule_gap_tests;
 #[cfg(test)]
 mod rule_follow_tests;
 mod rule_value_src;
@@ -185,6 +188,7 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_param::MissingParams,
         &rule_param::TypeMarks,
         &rule_model::Clashes,
+        &rule_gap::GapRules,
         &rule_mep::Networks,
         &realism::Realism,
         &rule_def::CompanyRules,

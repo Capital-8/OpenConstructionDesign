@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Separación entre elementos",
+ "gap_rule.now": "Separación actual",
+ "gap_rule.rule": "Regla",
+ "gap_rule.none": "Sin regla",
+ "gap_rule.min": "Como mínimo",
+ "gap_rule.exact": "Exactamente",
+ "gap_rule.max": "Como máximo",
+ "gap_rule.value": "Separación pedida",
+ "gap_rule.unmeasured": "no se puede medir",
+ "gap_rule.broken": "Regla de separación incumplida: {a} y {b}, separación {gap}, pedido {rule}",
+ "ai.check.gap_min": "Separación {gap} m, se piden al menos {value} m",
+ "ai.check.gap_exact": "Separación {gap} m, se piden exactamente {value} m",
+ "ai.check.gap_max": "Separación {gap} m, se piden como máximo {value} m",
+ "ai.check.gap_unmeasured": "La separación de esta regla no se puede medir"
+}

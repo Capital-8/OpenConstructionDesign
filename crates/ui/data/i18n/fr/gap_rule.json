@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Écart entre éléments",
+ "gap_rule.now": "Écart actuel",
+ "gap_rule.rule": "Règle",
+ "gap_rule.none": "Aucune règle",
+ "gap_rule.min": "Au moins",
+ "gap_rule.exact": "Exactement",
+ "gap_rule.max": "Au plus",
+ "gap_rule.value": "Écart demandé",
+ "gap_rule.unmeasured": "non mesurable",
+ "gap_rule.broken": "Règle d’écart non respectée : {a} et {b}, écart {gap}, demandé {rule}",
+ "ai.check.gap_min": "Écart {gap} m, au moins {value} m demandés",
+ "ai.check.gap_exact": "Écart {gap} m, exactement {value} m demandés",
+ "ai.check.gap_max": "Écart {gap} m, au plus {value} m demandés",
+ "ai.check.gap_unmeasured": "L’écart de cette règle n’est pas mesurable"
+}

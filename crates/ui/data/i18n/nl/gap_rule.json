@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Afstand tussen elementen",
+ "gap_rule.now": "Afstand nu",
+ "gap_rule.rule": "Regel",
+ "gap_rule.none": "Geen regel",
+ "gap_rule.min": "Minstens",
+ "gap_rule.exact": "Precies",
+ "gap_rule.max": "Hoogstens",
+ "gap_rule.value": "Gevraagde afstand",
+ "gap_rule.unmeasured": "niet meetbaar",
+ "gap_rule.broken": "Afstandsregel niet gehaald: {a} en {b}, afstand {gap}, gevraagd {rule}",
+ "ai.check.gap_min": "Afstand {gap} m, minstens {value} m gevraagd",
+ "ai.check.gap_exact": "Afstand {gap} m, precies {value} m gevraagd",
+ "ai.check.gap_max": "Afstand {gap} m, hoogstens {value} m gevraagd",
+ "ai.check.gap_unmeasured": "De afstand van deze regel is niet meetbaar"
+}

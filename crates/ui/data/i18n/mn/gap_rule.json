@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Элемент хоорондын зай",
+ "gap_rule.now": "Одоогийн зай",
+ "gap_rule.rule": "Дүрэм",
+ "gap_rule.none": "Дүрэмгүй",
+ "gap_rule.min": "Багадаа",
+ "gap_rule.exact": "Яг",
+ "gap_rule.max": "Ихдээ",
+ "gap_rule.value": "Шаардсан зай",
+ "gap_rule.unmeasured": "хэмжих боломжгүй",
+ "gap_rule.broken": "Зайн дүрэм биелээгүй: {a} ба {b}, зай {gap}, шаардсан {rule}",
+ "ai.check.gap_min": "Зай {gap} м, багадаа {value} м шаардсан",
+ "ai.check.gap_exact": "Зай {gap} м, яг {value} м шаардсан",
+ "ai.check.gap_max": "Зай {gap} м, ихдээ {value} м шаардсан",
+ "ai.check.gap_unmeasured": "Энэ дүрмийн зайг хэмжих боломжгүй"
+}

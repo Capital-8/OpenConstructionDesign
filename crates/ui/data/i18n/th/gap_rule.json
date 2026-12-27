@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "ระยะห่างระหว่างชิ้นส่วน",
+ "gap_rule.now": "ระยะห่างตอนนี้",
+ "gap_rule.rule": "กฎ",
+ "gap_rule.none": "ไม่มีกฎ",
+ "gap_rule.min": "อย่างน้อย",
+ "gap_rule.exact": "เท่ากับ",
+ "gap_rule.max": "ไม่เกิน",
+ "gap_rule.value": "ระยะห่างที่กำหนด",
+ "gap_rule.unmeasured": "วัดไม่ได้",
+ "gap_rule.broken": "ไม่เป็นไปตามกฎระยะห่าง: {a} และ {b} ระยะห่าง {gap} กำหนด {rule}",
+ "ai.check.gap_min": "ระยะห่าง {gap} ม. กำหนดอย่างน้อย {value} ม.",
+ "ai.check.gap_exact": "ระยะห่าง {gap} ม. กำหนดเท่ากับ {value} ม.",
+ "ai.check.gap_max": "ระยะห่าง {gap} ม. กำหนดไม่เกิน {value} ม.",
+ "ai.check.gap_unmeasured": "วัดระยะห่างของกฎนี้ไม่ได้"
+}

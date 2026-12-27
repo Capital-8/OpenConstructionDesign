@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "要素間のすき間",
+ "gap_rule.now": "現在のすき間",
+ "gap_rule.rule": "ルール",
+ "gap_rule.none": "ルールなし",
+ "gap_rule.min": "以上",
+ "gap_rule.exact": "ちょうど",
+ "gap_rule.max": "以下",
+ "gap_rule.value": "指定すき間",
+ "gap_rule.unmeasured": "測定できません",
+ "gap_rule.broken": "すき間のルールを満たしていません: {a} と {b}、すき間 {gap}、指定 {rule}",
+ "ai.check.gap_min": "すき間 {gap} m、指定は {value} m 以上",
+ "ai.check.gap_exact": "すき間 {gap} m、指定はちょうど {value} m",
+ "ai.check.gap_max": "すき間 {gap} m、指定は {value} m 以下",
+ "ai.check.gap_unmeasured": "このルールのすき間は測定できません"
+}

@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "উপাদানের মধ্যে ফাঁক",
+ "gap_rule.now": "এখনকার ফাঁক",
+ "gap_rule.rule": "নিয়ম",
+ "gap_rule.none": "নিয়ম নেই",
+ "gap_rule.min": "কমপক্ষে",
+ "gap_rule.exact": "ঠিক",
+ "gap_rule.max": "সর্বাধিক",
+ "gap_rule.value": "চাওয়া ফাঁক",
+ "gap_rule.unmeasured": "মাপা যায় না",
+ "gap_rule.broken": "ফাঁকের নিয়ম মানা হয়নি: {a} ও {b}, ফাঁক {gap}, চাওয়া {rule}",
+ "ai.check.gap_min": "ফাঁক {gap} মি, কমপক্ষে {value} মি চাওয়া",
+ "ai.check.gap_exact": "ফাঁক {gap} মি, ঠিক {value} মি চাওয়া",
+ "ai.check.gap_max": "ফাঁক {gap} মি, সর্বাধিক {value} মি চাওয়া",
+ "ai.check.gap_unmeasured": "এই নিয়মের ফাঁক মাপা যায় না"
+}

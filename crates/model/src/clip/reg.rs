@@ -196,6 +196,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("scope_on", "a copy takes no work"),
     ("scope_fact", "a copy takes no facts"),
     ("scope_place", "project level"),
+    ("gap_rule", "a rule is between two elements of this place; a copy takes none"),
     ("scope_type_uid", "a copied type is a new type"),
     ("site_ctx", "project level: imported site context stays where it was imported"),
     ("element", "model service"),

@@ -721,7 +721,7 @@ impl Model {
         // locks of deleted rows go with them (a reused rowid starts unlocked)
         let inv = if t.any_deleted() {
             pass_ran();
-            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?)
+            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?)
         } else {
             inv
         };
