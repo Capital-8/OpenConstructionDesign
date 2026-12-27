@@ -1,0 +1,9 @@
+# A provider on this computer and a picture that was held back: the talk in its tab, then the same talk in the quick panel.
+size 1600x1000
+ai-demo steps
+run ai.mode_chat
+frames 30
+shot tab.png
+run ai.panel
+frames 30
+shot quick.png
