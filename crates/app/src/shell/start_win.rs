@@ -1707,6 +1707,46 @@ mod tests {
         }
     }
 
+    /// Right to left the start page is a mirror image: actions at the right, their names right
+    /// of nothing but the icon, recent cards running leftwards with their names at the right.
+    #[test]
+    fn start_page_is_mirrored_right_to_left() {
+        let paths: Vec<String> = ["mirror one.ddc", "mirror two.ddc"]
+            .iter()
+            .map(|n| std::env::temp_dir().join(n).display().to_string())
+            .collect();
+        for lang in [Lang::En, Lang::Ar] {
+            for (w, h) in [(800.0, 1400.0), (1366.0, 1400.0)] {
+                crate::with_test_locale(lang, || {
+                    let at = format!("{lang:?} {w}");
+                    let rtl = lang == Lang::Ar;
+                    let mut sh = crate::ai::ui::tests_modes::Shell::new(lang, (w, h));
+                    sh.app.prefs.recent_projects = paths.clone();
+                    sh.app.chrome.start.recent = None;
+                    sh.app.open_start();
+                    let p = sh.settle();
+                    let c = &sh.app.sh.cat;
+                    let line = |key: &str| {
+                        let t = ddc_ui::rtl::display(&c.t(key)).into_owned();
+                        p.lines.iter().find(|l| l.text == t).map(|l| l.rect).unwrap_or_else(|| panic!("{at}: {key}"))
+                    };
+                    let (begin, open) = (line("start.begin"), line("start.open"));
+                    let cards: Vec<egui::Rect> =
+                        (0..2).filter_map(|i| sh.ctx.read_response(card_id(i))).map(|r| r.rect).collect();
+                    assert_eq!(cards.len(), 2, "{at}");
+                    assert_eq!(cards[0].left() > cards[1].left(), rtl, "{at}: {cards:?}");
+                    if w > 1000.0 {
+                        assert_eq!(begin.center().x > line("start.recent").center().x, rtl, "{at}: columns");
+                    }
+                    assert_eq!(open.center().x > w / 2.0, rtl, "{at}: {open:?}");
+                    let name = p.lines.iter().find(|l| l.text == "mirror one").expect(&at).rect;
+                    let (from_left, from_right) = (name.left() - cards[0].left(), cards[0].right() - name.right());
+                    assert_eq!(from_right < from_left, rtl, "{at}: {name:?} in {:?}", cards[0]);
+                });
+            }
+        }
+    }
+
     #[test]
     fn unavailable_texts_exist_in_both_languages() {
         for lang in ["en", "ru"] {
