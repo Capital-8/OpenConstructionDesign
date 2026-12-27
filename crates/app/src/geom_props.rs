@@ -2345,7 +2345,42 @@ mod column_tests {
             .collect();
         let cols = m.add_columns(&cols).unwrap();
         m.count_sql().unwrap();
-        for (kind, ids) in [("wall", &walls), ("col", &cols)] {
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.25 };
+        let slab_type = m.add_slab_type("S250", &[layer]).unwrap();
+        let slabs: Vec<i64> = (0..5)
+            .map(|i| {
+                let x = 10.0 * i as f64;
+                let outer = vec![(x, 0.0), (x + 4.0, 0.0), (x + 4.0, 4.0), (x, 4.0)];
+                m.add_slab(&ddc_model::SlabSpec { level, slab_type, offset: 0.1 * i as f64, outer, holes: vec![] })
+                    .unwrap()
+            })
+            .collect();
+        let beams: Vec<ddc_model::BeamSpec> = (0..20)
+            .map(|i| ddc_model::BeamSpec {
+                level,
+                member_type: member,
+                a: (0.0, 300.0 + i as f64, 3.0),
+                b: (6.0, 300.0 + i as f64, 3.2),
+                bulge: 0.0,
+                yjust: Default::default(),
+                zjust: Default::default(),
+                rotation: 0.3,
+                start_ext: 0.05,
+                end_ext: -0.05,
+                join_start: Default::default(),
+                join_end: Default::default(),
+                top_level: None,
+            })
+            .collect();
+        let beams = m.add_beams(&beams).unwrap();
+        let railings: Vec<i64> = (0..5)
+            .map(|i| {
+                let y = 400.0 + i as f64;
+                let path = ddc_model::RailingHost::Path(vec![(0.0, y, 0.0), (4.0, y, 0.0)]);
+                m.add_railing(&ddc_model::RailingSpec::new(level, path)).unwrap()
+            })
+            .collect();
+        for (kind, ids) in [("wall", &walls), ("col", &cols), ("slab", &slabs), ("beam", &beams), ("railing", &railings)] {
             let mut checked = 0;
             for r in multi_rows(kind) {
                 ddc_model::sql_count::take();
@@ -2355,7 +2390,13 @@ mod column_tests {
                 assert_eq!(at_once, one_by_one, "{kind} {}", r.key);
                 checked += 1;
             }
-            assert!(checked > 0, "{kind}");
+            let plain = match kind {
+                "wall" => 1,
+                "slab" => 2,
+                "col" | "beam" => 6,
+                _ => 7,
+            };
+            assert_eq!(checked, plain, "{kind}: every plain column is compared");
         }
         ddc_model::sql_count::take();
         assert_eq!(pinned_count(&m, "wall", &walls), 0);
