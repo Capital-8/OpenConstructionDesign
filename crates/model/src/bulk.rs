@@ -307,6 +307,17 @@ impl Model {
             let mut defs: Option<Vec<crate::ParamDef>> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
             let mut edited_walls = vec![];
+            // walls that follow a floor whose height this batch changes
+            let busy: HashSet<i64> = edits
+                .iter()
+                .filter_map(|e| match e {
+                    Edit::Wall { id, .. } | Edit::WallShape { id, .. } => Some(*id),
+                    Edit::Delete { table: "wall", id } => Some(*id),
+                    _ => None,
+                })
+                .collect();
+            let mut followed = vec![];
+            let mut note = crate::FloorFollow::default();
             // the undo of each edit by itself: they run newest first, since an edit saves rows as the
             // ones before it left them
             let mut parts = vec![park_renamed(db, Inv::default(), &mut seen, edits)?];
@@ -677,6 +688,20 @@ impl Model {
                         changed(n, "curtain wall", *id)?;
                     }
                     Edit::Slab { id, level, slab_type, offset } => {
+                        let moves = crate::floor_follow::plan(db, *id, *level, *offset, &busy, &mut note)?;
+                        for m in moves {
+                            inv = snap(db, inv, &mut seen, "wall", "id", m.wall)?;
+                            exec(
+                                db,
+                                "UPDATE wall SET base_offset=?2, height=?3 WHERE id=?1",
+                                params![m.wall, m.base, m.height],
+                            )?;
+                            for (o, sill) in m.sills {
+                                inv = snap(db, inv, &mut seen, "opening", "id", o)?;
+                                exec(db, "UPDATE opening SET sill=?2 WHERE id=?1", params![o, sill])?;
+                            }
+                            followed.push(m.wall);
+                        }
                         inv = snap(db, inv, &mut seen, "slab", "id", *id)?;
                         let n = exec(
                             db,
@@ -776,7 +801,21 @@ impl Model {
                         _ => {}
                     }
                 }
-                crate::roof_auto::sync_batch(db, Inv::default(), &walls, &new, &roofs)?
+                walls.extend(&followed);
+                let mut synced = Inv::default();
+                for &w in &followed {
+                    let attached: bool = db.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM wall_attach WHERE wall=?1) \
+                         OR EXISTS(SELECT 1 FROM wall_attach_level WHERE wall=?1)",
+                        [w],
+                        |r| r.get(0),
+                    )?;
+                    if attached {
+                        synced = synced.restore(db, "wall", "id", w)?;
+                        crate::cuts::sync_wall(db, w, true)?;
+                    }
+                }
+                synced.then(crate::roof_auto::sync_batch(db, Inv::default(), &walls, &new, &roofs)?)
             } else {
                 Inv::default()
             };
@@ -790,8 +829,15 @@ impl Model {
             for (t, max) in tops {
                 inv.forget_above(t, max);
             }
-            Ok(((), 0, trimmed.then(after).then(undo).then(inv)))
+            Ok((note, 0, trimmed.then(after).then(undo).then(inv)))
         })
+        .map(|note| self.add_floor_follow(note))
+    }
+
+    fn add_floor_follow(&mut self, note: crate::FloorFollow) {
+        self.floor_follow.moved.extend(note.moved);
+        self.floor_follow.partial.extend(note.partial);
+        self.floor_follow.kept.extend(note.kept);
     }
 }
 
