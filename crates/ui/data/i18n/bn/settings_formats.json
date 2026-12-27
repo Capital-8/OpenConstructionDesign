@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "ওয়ার্কবুক এক্সপোর্টের পর কী ঘটবে",
- "settings.length_decimals_desc": "মিলিমিটারে দশমিক চিহ্নের পরের অঙ্ক",
+ "settings.length_decimals_desc": "মিলিমিটারে দশমিক চিহ্নের পরের অঙ্ক ইনপুট ঘরে",
  "settings.area_decimals_desc": "ক্ষেত্রফলে দশমিক চিহ্নের পরের অঙ্ক",
  "settings.volume_decimals_desc": "আয়তনে দশমিক চিহ্নের পরের অঙ্ক",
  "settings.frac_desc": "ইম্পেরিয়াল দৈর্ঘ্যে ইঞ্চির ক্ষুদ্রতম ভগ্নাংশ",

@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Ano ang mangyayari pagkatapos i-export ang workbook",
- "settings.length_decimals_desc": "Mga digit pagkatapos ng decimal separator sa milimetro",
+ "settings.length_decimals_desc": "Mga digit pagkatapos ng decimal separator sa milimetro sa mga input field",
  "settings.area_decimals_desc": "Mga digit pagkatapos ng decimal separator sa mga area",
  "settings.volume_decimals_desc": "Mga digit pagkatapos ng decimal separator sa mga volume",
  "settings.frac_desc": "Pinakamaliit na fraction ng inch sa imperial na haba",
