@@ -187,19 +187,14 @@ fn rides_member(m: &Model, ts: &[Target], t: ddc_model::Target) -> Result<bool, 
 /// new column (the plan copy cannot, because columns are not plan targets here).
 fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool) -> Result<(), Error> {
     let cols: Vec<i64> = ts.iter().filter(|t| t.cat == Cat::Column).map(|t| t.id).collect();
-    // lifting a copied floor must not take the walls still standing on the original with it
-    let write = |m: &mut Model| match copy {
-        true => m.apply_edits_as_stated(edits),
-        false => m.apply_edits(edits),
-    };
     if !copy || cols.is_empty() {
-        return Ok(write(m)?);
+        return Ok(m.apply_edits(edits)?);
     }
     let top = |m: &Model| -> Result<i64, Error> {
         Ok(m.sql().query_row("SELECT COALESCE(MAX(id),0) FROM col", [], |r| r.get(0))?)
     };
     let before = top(m)?;
-    write(m)?;
+    m.apply_edits(edits)?;
     let new: Vec<i64> = {
         let mut st = m.sql().prepare("SELECT id FROM col WHERE id>?1 ORDER BY id")?;
         let v = st.query_map([before], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
