@@ -202,7 +202,7 @@ impl StructFp {
     }
 
     fn take_solid(&mut self, id: i64, at: &Place) -> Option<Vec<V2>> {
-        if self.solids.get(&id) != Some(at) {
+        if true || self.solids.get(&id) != Some(at) {
             return None;
         }
         self.solids.remove(&id);
