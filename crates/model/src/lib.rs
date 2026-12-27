@@ -123,7 +123,7 @@ pub mod sql_count {
 
 /// Up to this many elements are asked for one by one; for more, one statement first tells which
 /// of them have a row at all.
-pub(crate) const ONE_BY_ONE: usize = 16;
+pub(crate) const ONE_BY_ONE: usize = usize::MAX;
 
 mod ai_audit;
 mod gid_gen;
