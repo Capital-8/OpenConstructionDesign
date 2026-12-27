@@ -842,6 +842,11 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             return false;
         }
     };
+    if let Err(e) = a.ed.keep_outside_version(&target) {
+        let kind = crate::io_kind::io_kind(&e);
+        save_fail::report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
+        return false;
+    }
     let mut mark = a.ed.save_mark();
     mark.side = a.autosave.side_mark();
     let lines = thumb_lines(&a.ed);
