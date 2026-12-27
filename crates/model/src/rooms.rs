@@ -400,10 +400,11 @@ impl GapSearch {
                     over = true;
                     break;
                 };
+                // a skipped piece costs too: there may be thousands of them
+                budget -= 1;
                 if in_wall(&room.walls, (a + b) * 0.5) {
                     continue;
                 }
-                budget -= 1;
                 room.left -= 1;
                 room.lines.push((a, b));
                 let held = holds(&room.walls, &room.lines, at);
