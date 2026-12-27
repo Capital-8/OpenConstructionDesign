@@ -25,13 +25,17 @@ fn a_door_made_a_window_by_the_file_keeps_no_door_type() {
     let (mine, _) = ddc_model::put_door_window_type(m.sql(), &spec).unwrap();
     ddc_model::put_door_window_type_of(m.sql(), id, Some(mine)).unwrap();
 
+    let row = |m: &Model| -> (String, Option<String>, Option<String>) {
+        m.sql()
+            .query_row("SELECT o.kind, t.kind, t.name FROM opening o LEFT JOIN elem_type t ON t.id=o.etype WHERE o.id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .unwrap()
+    };
     import_ifc(&mut m, window.as_bytes()).unwrap();
-    let (kind, of): (String, Option<String>) = m
-        .sql()
-        .query_row("SELECT o.kind, t.kind FROM opening o LEFT JOIN elem_type t ON t.id=o.etype WHERE o.id=?1", [id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
-        .unwrap();
+    let (kind, of, _) = row(&m);
     assert_eq!(kind, "window");
     assert_ne!(of.as_deref(), Some("door"));
+    m.undo().unwrap();
+    assert_eq!(row(&m), ("door".into(), Some("door".into()), Some("Mine".into())), "one undo takes the re-read back");
 }
