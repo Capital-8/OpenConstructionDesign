@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A wall, slab, column or beam that a void form or a joined element cuts is cut in the IFC file too: the cut is an opening with the exact body, the element itself keeps its parameters, and the net quantities follow. Opening the file here brings the cut back as a cut, not as an opening of its own; a save into the original file adds, changes or removes it. Roofs and curtain walls are still named as whole.
+
 ## 2.1.3 (2026-12-27)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.

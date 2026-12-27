@@ -40,6 +40,7 @@ pub use export::sink::{
     element_global_ids, export_ifc_file, export_ifc_file_with, export_ifc_to, file_sha256, file_sha256_until, verify_ifc_over_source,
     ExportStats, NotExported,
 };
+pub use export::cuts::one_plan as one_cut_plan;
 pub use export::comp_types::type_class as component_type_class;
 pub use export::{
     try_wall_flag_in, try_wall_flag_set, wall_flag_in, wall_flag_set, wall_flags, wall_outward,
@@ -51,7 +52,7 @@ pub use validate::{validate_ifc, IfcIssue, IfcReport, RULES};
 pub use import::{
     import_ifc, import_ifc_file, import_ifc_file_with, import_ifc_path, import_ifc_path_as, import_plan, plan,
     plan_bytes, product_route_report, route_of, Route, IfcFile, IfcImporter, ImportError, ImportReport, PElem, PEnd, PLevel, PMember,
-    PMass, PMepLink, PMesh, POpening, PProp, PRailing, PRamp, PSolid, PStair, PType, PVal, PWall, Plan,
+    PCut, PMass, PMepLink, PMesh, POpening, PProp, PRailing, PRamp, PSolid, PStair, PType, PVal, PWall, Plan,
 };
 pub use reader::{Args, OpenError, StepError, StepErrorKind, StepFile, StreamOptions, Value};
 pub use source_ids::{export_ifc_source_guids, is_global_id, write_ifc_source_guids};

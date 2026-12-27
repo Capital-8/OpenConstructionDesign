@@ -19,6 +19,7 @@ use super::step::{list, r, real, reals, text, Step};
 mod adv;
 mod classify_auto;
 mod covers;
+pub(super) mod cuts;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -384,7 +385,7 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
     let missing = sink::not_written(model, &g)?;
-    g.warnings.extend(sink::cuts_left_out(model, None)?);
+    g.warnings.extend(sink::cuts_not_in(model, None, &g.cuts_lost)?);
     g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
@@ -728,6 +729,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut mass_joins = None;
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
+    lap.to("ifc.cuts");
+    let cut = cuts::plan(model)?;
     let struct_bodies = structure::load(model)?;
     let mut mep_out = mep::MepOut {
         devices: mep::device_ports(model, &net)?,
@@ -1580,6 +1583,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
+    let places: HashMap<i64, (u32, f64)> = levels.iter().zip(&storey_pls).map(|(l, p)| (l.0, (*p, l.2))).collect();
+    let lost = cuts::write(&mut c, model, &cut, body_ctx, &places)?;
+    c.g.cuts_lost = [cut.failed.clone(), lost].concat();
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
