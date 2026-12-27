@@ -304,6 +304,11 @@ impl Paged {
         self.simplified
     }
 
+    /// True once after a part could not be loaded because the loader panicked.
+    pub fn take_crash(&self) -> bool {
+        self.loader.take_crash()
+    }
+
     pub fn loading(&self) -> bool {
         self.building() || (!self.stopped && self.pager.busy())
     }

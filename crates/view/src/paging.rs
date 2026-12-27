@@ -5,6 +5,8 @@
 //! replace it are there, and the parts of selected elements are always the exact ones.
 
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use crate::glam::{Mat4, Vec3};
@@ -480,6 +482,7 @@ impl Pager {
 pub struct Loader {
     ask: std::sync::mpsc::Sender<Vec<Want>>,
     got: std::sync::mpsc::Receiver<(PartId, Result<Part, SourceError>)>,
+    crashed: Arc<AtomicBool>,
 }
 
 impl Loader {
@@ -491,6 +494,8 @@ impl Loader {
     pub fn new(source: Arc<dyn SceneSource>, limit: u64) -> Self {
         let (ask, asked) = std::sync::mpsc::channel::<Vec<Want>>();
         let (give, got) = std::sync::mpsc::channel();
+        let crashed = Arc::new(AtomicBool::new(false));
+        let crash = crashed.clone();
         std::thread::spawn(move || {
             let budget = Budget::new(limit.saturating_add(limit / 4));
             let mut queue: Vec<Want> = vec![];
@@ -504,13 +509,18 @@ impl Loader {
                 queue.extend(asked.try_iter().flatten());
                 queue.sort_by(|a, b| b.priority.total_cmp(&a.priority));
                 let batch: Vec<Want> = queue.drain(..queue.len().min(Self::BATCH)).collect();
-                source.load(&batch, &budget, &mut |id, r| {
-                    // the pager is gone: the channel closes and the loop ends
+                // a send fails once the pager is gone: the channel closes and the loop ends
+                load_guarded(source.as_ref(), batch, &budget, &crash, &mut |id, r| {
                     let _ = give.send((id, r));
                 });
             }
         });
-        Self { ask, got }
+        Self { ask, got, crashed }
+    }
+
+    /// True once after a load panicked: the caller tells the person.
+    pub fn take_crash(&self) -> bool {
+        self.crashed.swap(false, Ordering::Relaxed)
     }
 
     pub fn ask(&self, wants: Vec<Want>) {
@@ -530,6 +540,44 @@ impl Loader {
             }
         }
         n
+    }
+}
+
+/// Answers every want even when the source panics: a want left open would be waited for for ever.
+fn load_guarded(
+    source: &dyn SceneSource,
+    batch: Vec<Want>,
+    budget: &Budget,
+    crashed: &AtomicBool,
+    give: &mut dyn FnMut(PartId, Result<Part, SourceError>),
+) {
+    let mut open = batch;
+    let mut try_load = |wants: &[Want], answered: &mut Vec<PartId>| {
+        catch_unwind(AssertUnwindSafe(|| {
+            source.load(wants, budget, &mut |id, r| {
+                answered.push(id);
+                give(id, r);
+            });
+        }))
+        .is_ok()
+    };
+    let mut answered = vec![];
+    let whole = try_load(&open, &mut answered);
+    if whole {
+        return;
+    }
+    crashed.store(true, Ordering::Relaxed);
+    open.retain(|w| !answered.contains(&w.part));
+    // one by one, so that only the part that cannot be read is given up
+    let mut lost = vec![];
+    for w in open {
+        let mut answered = vec![];
+        if !try_load(std::slice::from_ref(&w), &mut answered) && !answered.contains(&w.part) {
+            lost.push(w.part);
+        }
+    }
+    for id in lost {
+        give(id, Err(SourceError::Damaged("the loader stopped on this part".into())));
     }
 }
 
@@ -630,6 +678,56 @@ mod tests {
         let after = p.plan(&view(20.0), &[]);
         assert_eq!((got, after.resident), (n, after.wanted));
         assert_eq!(p.scene().meshes.len(), 2);
+    }
+
+    /// Panics whenever part 1 is among the wants.
+    struct Breaks(crate::MemorySource);
+
+    impl SceneSource for Breaks {
+        fn info(&self) -> Result<crate::SourceInfo, SourceError> {
+            self.0.info()
+        }
+        fn parts(&self) -> Result<Vec<PartInfo>, SourceError> {
+            self.0.parts()
+        }
+        fn load(&self, wants: &[Want], budget: &Budget, sink: &mut dyn FnMut(PartId, Result<Part, SourceError>)) {
+            assert!(wants.iter().all(|w| w.part != PartId(1)), "boom");
+            self.0.load(wants, budget, sink);
+        }
+        fn parts_of(&self, element: crate::ElementId) -> Result<Vec<PartId>, SourceError> {
+            self.0.parts_of(element)
+        }
+    }
+
+    #[test]
+    fn a_load_that_panics_answers_every_want_and_the_loader_goes_on() {
+        let want = |n| Want { part: PartId(n), ..Want::default() };
+        let m = |e| part(e).meshes.remove(0);
+        let source = Breaks(crate::MemorySource::new(vec![(*m(1)).clone(), (*m(2)).clone()]));
+        let (mut ok, mut bad) = (vec![], vec![]);
+        let crashed = AtomicBool::new(false);
+        load_guarded(&source, vec![want(0), want(1)], &Budget::new(1 << 24), &crashed, &mut |id, r| match r {
+            Ok(_) => ok.push(id),
+            Err(_) => bad.push(id),
+        });
+        assert_eq!((ok, bad), (vec![PartId(0)], vec![PartId(1)]));
+        assert!(crashed.load(Ordering::Relaxed));
+
+        let loader = Loader::new(Arc::new(source), 1 << 24);
+        let mut p = Pager::new(tree(), 1 << 24);
+        let mut answers = 0;
+        for (k, n) in [1, 0].into_iter().enumerate() {
+            loader.ask(vec![want(n)]);
+            for _ in 0..1000 {
+                answers += loader.pump(&mut p);
+                if answers > k {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+        assert_eq!(answers, 2, "the thread lived through the panic");
+        assert!(loader.take_crash() && !loader.take_crash(), "told once");
     }
 
     #[test]
