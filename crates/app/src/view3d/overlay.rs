@@ -305,13 +305,14 @@ pub fn show(
             let size_id = hint_id.with(("size", text.as_str()));
             let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
             let sel = crate::ui_kit::free_spot::selection(&ctx);
-            // the toolbar and the card of the selection, as drawn last
+            // the toolbar, the card of the selection and the buttons for the hand, as drawn last
             let cards: Vec<egui::Rect> = [crate::click_edit::BAR_AREA, "ddc.quick.hud"]
                 .into_iter()
                 .filter_map(|name| {
                     let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new(name));
                     ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(layer.id)).flatten())
                 })
+                .chain(ddc_ui::z::on_view_rect(&ctx, id.with("v3d_nav")))
                 .collect();
             // the strip never lies on the selected element or what floats by it: with no free spot it waits
             if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, &cards) {
