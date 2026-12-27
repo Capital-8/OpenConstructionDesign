@@ -53,6 +53,8 @@ pub(crate) mod scoped;
 #[cfg(test)]
 mod wall_memo_tests;
 #[cfg(test)]
+mod base_reads_tests;
+#[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
 mod wall_join_tests;
