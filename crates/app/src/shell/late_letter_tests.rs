@@ -273,3 +273,21 @@ fn quick_typing_with_key_and_text_together_loses_no_letter() {
     w.frame(press("ll"));
     assert_eq!(w.a.sh.palette.query, "wall");
 }
+
+/// Letters pressed `gap` seconds apart, each shown in a frame of its own a second after the other.
+fn slow_letters(gap: f64) -> Win {
+    let mut w = Win::new();
+    for (k, late) in [(Key::W, 0.1), (Key::A, 1.1 - gap)] {
+        w.t += 0.9;
+        let c = k.name().chars().next().unwrap();
+        w.a.input_frames.letters = vec![(c, Some(late))];
+        w.frame(vec![key(k)]);
+    }
+    w
+}
+
+#[test]
+fn a_two_letter_command_counts_from_the_presses_not_from_slow_frames() {
+    assert!(slow_letters(0.3).a.ed.tool_armed(), "WA typed in 0.3 s on a busy machine");
+    assert!(!slow_letters(0.95).a.ed.tool_armed(), "0.95 s apart is no command");
+}
