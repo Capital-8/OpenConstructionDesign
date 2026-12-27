@@ -71,7 +71,7 @@ impl Shown {
         let (links, mut lost) = a.links.find(&self.links);
         let (hidden, more) = a.links.find(&self.hidden_links);
         lost.extend(more);
-        (a.plan.b.vis.links, a.plan.b.vis.hidden_links) = (links, hidden);
+        (a.plan.b.vis.links, a.plan.b.vis.hidden_links) = (std::sync::Arc::new(links), std::sync::Arc::new(hidden));
         lost.into_iter().collect()
     }
 
