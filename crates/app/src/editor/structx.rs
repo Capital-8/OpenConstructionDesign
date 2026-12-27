@@ -102,15 +102,41 @@ pub struct StructFp {
     /// (code, id, rings).
     pub items: Vec<(u16, i64, Vec<Vec<V2>>)>,
     index: HashMap<(u16, i64), usize>,
+    /// What the outline of each solid was made of.
+    solids: HashMap<i64, Place>,
 }
 
-/// The hulls solids are picked in plan by, in id order. The mesh of a form is read once for all
-/// the solids that repeat it: a tower has a hundred thousand bolts of a few forms.
-fn solid_rings(m: &Model, level: i64) -> Vec<(i64, Vec<V2>)> {
+/// All that the outline of a solid in plan depends on: its form and where the frame puts x and y.
+type Place = (u64, [u64; 8]);
+
+fn place(form: u64, f: &ddc_model::SolidFrame) -> Place {
+    (form, [f.o.x, f.o.y, f.x.x, f.x.y, f.y.x, f.y.y, f.z.x, f.z.y].map(f64::to_bits))
+}
+
+#[cfg(test)]
+thread_local! {
+    static OUTLINED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The hulls solids are picked in plan by, in id order. A solid that stands as it stood in
+/// `prev` keeps its hull; for the others the mesh of a form is read once for all that repeat
+/// it: a tower has a hundred thousand bolts of a few forms.
+fn solid_rings(m: &Model, level: i64, prev: &mut StructFp) -> Vec<(i64, Place, Vec<V2>)> {
     let _s = ddc_model::perf::span("editor.solid_rings");
     let mut out = vec![];
-    for g in m.solid_groups(Some(level)).unwrap_or_default() {
-        let Ok(mesh) = &g.mesh else { continue };
+    for g in m.solid_places(Some(level)).unwrap_or_default() {
+        let mut fresh = vec![];
+        for (id, fr, _) in &g.items {
+            let at = place(g.key, fr);
+            match prev.take_solid(*id, &at) {
+                Some(ring) => out.push((*id, at, ring)),
+                None => fresh.push((*id, fr, at)),
+            }
+        }
+        if fresh.is_empty() {
+            continue;
+        }
+        let Ok(mesh) = g.mesh() else { continue };
         // corners that several faces share count once
         let mut seen = std::collections::HashSet::new();
         let corners: Vec<_> = mesh
@@ -118,11 +144,13 @@ fn solid_rings(m: &Model, level: i64) -> Vec<(i64, Vec<V2>)> {
             .iter()
             .filter(|p| seen.insert([p.x.to_bits(), p.y.to_bits(), p.z.to_bits()]))
             .collect();
-        for (id, fr, _) in &g.items {
+        for (id, fr, at) in fresh {
+            #[cfg(test)]
+            OUTLINED.with(|n| n.set(n.get() + 1));
             let flat = corners.iter().map(|&&p| fr.at(p)).map(|w| v2(w.x, w.y)).collect();
             let ring = crate::editor::bodies::hull(flat);
             if ring.len() >= 3 {
-                out.push((*id, ring));
+                out.push((id, at, ring));
             }
         }
     }
@@ -131,7 +159,8 @@ fn solid_rings(m: &Model, level: i64) -> Vec<(i64, Vec<V2>)> {
 }
 
 impl StructFp {
-    pub fn load(m: &Model, level: i64, shown: crate::rebar_scene::Shown) -> StructFp {
+    /// `prev`: the outlines shown so far; those of unchanged solids are taken over.
+    pub fn load(m: &Model, level: i64, shown: crate::rebar_scene::Shown, mut prev: StructFp) -> StructFp {
         let mut fp = StructFp::default();
         let core = crate::tools::core_footprints(m, level);
         let own = m.struct_footprints(level).unwrap_or_default();
@@ -159,7 +188,8 @@ impl StructFp {
                 fp.items.push((c, id, rings));
             }
         }
-        for (id, ring) in solid_rings(m, level) {
+        for (id, at, ring) in solid_rings(m, level, &mut prev) {
+            fp.solids.insert(id, at);
             fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
             fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
         }
@@ -169,6 +199,15 @@ impl StructFp {
             fp.items.push((EXT_TOPO, id, vec![ring]));
         }
         fp
+    }
+
+    fn take_solid(&mut self, id: i64, at: &Place) -> Option<Vec<V2>> {
+        if self.solids.get(&id) != Some(at) {
+            return None;
+        }
+        self.solids.remove(&id);
+        let i = *self.index.get(&(crate::scene_ids::EXT_SOLID, id))?;
+        self.items[i].2.pop()
     }
 
     pub fn rings(&self, code: u16, id: i64) -> &[Vec<V2>] {
@@ -259,7 +298,7 @@ pub fn level_parts(ed: &Editor, level: i64) -> Parts {
 impl Editor {
     /// Level outlines and a selection without vanished elements (called from `reload`).
     pub(super) fn struct_reload(&mut self) {
-        self.struct_fp = StructFp::load(&self.model, self.level, self.hosted);
+        self.struct_fp = StructFp::load(&self.model, self.level, self.hosted, std::mem::take(&mut self.struct_fp));
         let (fp, m) = (&self.struct_fp, &self.model);
         self.selection.retain(|s| {
             // a solid picked in 3D may stand on another level: only a deleted one goes
@@ -510,6 +549,72 @@ mod tests {
             let want = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
             assert_eq!(e.struct_fp.rings(code, id), std::slice::from_ref(&want), "solid {id}");
         }
+    }
+
+    /// Every outline is the hull of the solid's own mesh; returns how many were made for it.
+    fn outlines_hold(e: &mut Editor, what: &str) -> usize {
+        let before = OUTLINED.with(|n| n.get());
+        e.reload().unwrap();
+        let made = OUTLINED.with(|n| n.get()) - before;
+        let code = crate::scene_ids::EXT_SOLID;
+        let shown: Vec<i64> = e.struct_fp.items.iter().filter(|x| x.0 == code).map(|x| x.1).collect();
+        let mut st = e.model.sql().prepare("SELECT id FROM solid WHERE level=?1 ORDER BY id").unwrap();
+        let ids: Vec<i64> = st.query_map([e.level], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(shown, ids, "{what}");
+        for id in ids {
+            let mesh = e.model.solid_mesh(id).unwrap();
+            let want = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
+            assert_eq!(e.struct_fp.rings(code, id), std::slice::from_ref(&want), "{what}: solid {id}");
+        }
+        made
+    }
+
+    /// A reload outlines only the solids whose form or place changed, whatever changed them.
+    #[test]
+    fn outlines_of_unchanged_solids_are_kept() {
+        use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec, Target};
+        let mut e = Editor::new_in_memory().unwrap();
+        let level = e.level;
+        let spec = |x: f64, long: f64| SolidSpec {
+            level,
+            name: "b".into(),
+            void: false,
+            material: "Steel".into(),
+            ifc: None,
+            frame: SolidFrame { o: v3(x, 0.0, 0.1), ..Default::default() },
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(vec![v2(0.0, 0.0), v2(long, 0.0), v2(long, 0.1), v2(0.0, 0.1)]),
+                start: 0.0,
+                end: 0.2,
+            },
+        };
+        let ids: Vec<i64> = (0..20).map(|i| e.model.add_solid(&spec(i as f64, 0.4)).unwrap()).collect();
+        assert_eq!(outlines_hold(&mut e, "first"), 20);
+        assert_eq!(outlines_hold(&mut e, "nothing changed"), 0);
+        // the place alone
+        e.model.move_elements(&[Target::Solid(ids[3])], (0.0, 5.0)).unwrap();
+        assert_eq!(outlines_hold(&mut e, "moved"), 1);
+        e.model.undo().unwrap();
+        assert_eq!(outlines_hold(&mut e, "move undone"), 1);
+        // the form alone
+        e.model.update_solid(ids[4], &spec(4.0, 0.7)).unwrap();
+        assert_eq!(outlines_hold(&mut e, "form"), 1);
+        e.model.undo().unwrap();
+        assert_eq!(outlines_hold(&mut e, "form undone"), 1);
+        // gone, then the same id for another solid with no reload between
+        let last = ids[19];
+        e.model.delete_solid(last).unwrap();
+        assert_eq!(e.model.add_solid(&spec(50.0, 0.9)).unwrap(), last);
+        assert_eq!(outlines_hold(&mut e, "id used again"), 1);
+        e.model.delete_solid(last).unwrap();
+        assert_eq!(outlines_hold(&mut e, "deleted"), 0);
+        // another level and back
+        let up = e.model.add_level("Up", 3.0).unwrap();
+        e.model.add_solid(&SolidSpec { level: up, ..spec(1.0, 0.4) }).unwrap();
+        e.level = up;
+        outlines_hold(&mut e, "other level");
+        e.level = level;
+        outlines_hold(&mut e, "back");
     }
 
     #[test]

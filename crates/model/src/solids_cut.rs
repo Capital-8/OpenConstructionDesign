@@ -78,11 +78,16 @@ pub(crate) fn proto_keyed(f: &Form) -> (u64, Arc<Built>) {
     proto_text(f, &form_json(f).to_string())
 }
 
-/// [`proto_keyed`] with the definition text of `f` at hand.
-fn proto_text(f: &Form, def: &str) -> (u64, Arc<Built>) {
+/// The key of a form in [`proto_keyed`], by its definition text; no mesh is made for it.
+pub(crate) fn form_key(def: &str) -> u64 {
     let mut h = DefaultHasher::new();
     def.hash(&mut h);
-    let key = h.finish();
+    h.finish()
+}
+
+/// [`proto_keyed`] with the definition text of `f` at hand.
+fn proto_text(f: &Form, def: &str) -> (u64, Arc<Built>) {
+    let key = form_key(def);
     let b = cached(&PROTO, key, || {
         Arc::new(Built {
             qty: gsolid::quantities(f).map_err(|e| e.to_string()),
