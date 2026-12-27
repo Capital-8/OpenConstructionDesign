@@ -1882,6 +1882,7 @@ fn zoned(
             break;
         }
         cuts.push(f64::MAX);
+        eprintln!("PROBE n={n} of {n_min}..{n_max} grand={grand} floor_max={floor_max} main_cap={main_cap} h_max={h_max} cuts={cuts:?}");
         // a zone that finds no shaft (a stretch of lobbies and stairs) joins its neighbour; the
         // zones before it stand as placed
         let mut done: Vec<(GProject, f64, f64, bool)> = vec![];
@@ -1893,7 +1894,9 @@ fn zoned(
             let q = done.last().map_or(p, |z| &z.0);
             let win = (m > 1).then(|| (cuts[i], cuts[i + 1]));
             let pass = Pass { tags, net: i as u8, plant_ix: q.hvac.plant.len(), win, ..Pass::all() };
+            let seen = zone_why.len();
             match best_design(spec, q, &pass, &mut zone_why)? {
+                None if { eprintln!("PROBE zone {i} of {m} win={win:?} none: {:?}", &zone_why[seen..]); false } => {}
                 Some(d) => {
                     let ok = sound(&d);
                     // what the zone falls short by: air of the terminals it lost, its
