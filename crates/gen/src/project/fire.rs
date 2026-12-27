@@ -1063,44 +1063,86 @@ fn ground_short(spec: &ProjectSpec, st: &PStorey) -> (usize, f64) {
     (exits_needed(spec, people).saturating_sub(ex.len()) + usize::from(narrow), over)
 }
 
+/// Most door positions one round of the search weighs.
+const CANDIDATES: usize = 96;
+
 fn open_ground(spec: &ProjectSpec, st: &mut PStorey) {
     let (clear, width) = (spec.rules.get("facade.edge_clear"), exit_door(spec));
+    let limit = spec.rules.get("egress.max_travel");
     let public = |m: &PRoom| m.owner == PRole::Public && !matches!(m.kind, RoomKind::Stair | RoomKind::Lift | RoomKind::Wc | RoomKind::Technical);
     let tiers: [Vec<usize>; 2] = [
         (0..st.rooms.len()).filter(|&r| circulation_room(&st.rooms[r])).collect(),
         (0..st.rooms.len()).filter(|&r| public(&st.rooms[r])).collect(),
     ];
+    let mid = |poly: &[P]| {
+        let (lo, hi) = bbox(poly);
+        ((lo.0 + hi.0) / 2.0, (lo.1 + hi.1) / 2.0)
+    };
     for _ in 0..6 {
         let now = ground_short(spec, st);
         if now.0 == 0 && now.1 <= 0.0 {
             return;
         }
-        let exits: Vec<P> = exit_doors(spec, st, 0).iter().filter_map(|&i| centre(&st.layout, &st.layout.openings[i])).collect();
-        // the best trial: what is still short, then the farthest from the exits there are
-        let mut best: Option<((usize, f64, f64), GLayout)> = None;
+        // the ways of the storey as it is, once a round
+        let mut doors = nav::doors(st);
+        let exit = nav::exits(st, &doors, 0);
+        let d = nav::to_exit(st, &doors, &exit);
+        let far: Vec<(usize, f64)> = (0..st.rooms.len())
+            .filter(|&q| !matches!(st.rooms[q].kind, RoomKind::Stair | RoomKind::Lift))
+            .filter_map(|q| Some((q, nav::travel(&st.layout.rooms[q].polygon, &doors, &d, q)?)))
+            .filter(|x| x.1 > limit)
+            .collect();
+        let exits: Vec<P> = doors.iter().zip(&exit).filter(|x| *x.1).map(|x| x.0.at).collect();
+        let apart = |a: P| exits.iter().map(|&e| dist(e, a)).fold(f64::MAX, f64::min);
+        // the ways from a door of a candidate room to every door
+        let mut from: Vec<Option<Vec<f64>>> = vec![None; doors.len()];
+        let mut best: Option<(f64, f64, (usize, f64))> = None;
         for (over, tier) in [false, true].iter().flat_map(|&o| tiers.iter().map(move |t| (o, t))) {
+            // (rank, room, spot, door centre): nearest a room too far first, else away from the exits
+            let mut spots: Vec<(f64, usize, (usize, f64), P)> = vec![];
             for &r in tier {
                 let spans = open_air(&st.layout, door_spans(&st.layout, r, clear, &|q, _, _| q.is_none()));
                 for spot in door_spots(&st.layout, &spans, width, clear, over) {
-                    let mut trial = st.layout.clone();
-                    add_door(&mut trial, spot, width, clear);
-                    let at = trial.openings.last().and_then(|o| centre(&trial, o));
-                    let apart = at.map_or(0.0, |a| exits.iter().map(|&e| dist(e, a)).fold(f64::MAX, f64::min));
-                    let before = std::mem::replace(&mut st.layout, trial);
-                    let left = ground_short(spec, st);
-                    let trial = std::mem::replace(&mut st.layout, before);
-                    let key = (left.0, left.1, -apart);
-                    if (left.0, left.1) < (now.0, now.1 - ON) && best.as_ref().is_none_or(|b| key < b.0) {
-                        best = Some((key, trial));
-                    }
+                    let w = &st.layout.walls[spot.0];
+                    let t = (spot.1 + width / 2.0) / dist(w.a, w.b);
+                    let at = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
+                    let near = far.iter().map(|x| dist(mid(&st.layout.rooms[x.0].polygon), at)).fold(f64::MAX, f64::min);
+                    spots.push((if far.is_empty() { -apart(at) } else { near }, r, spot, at));
+                }
+            }
+            spots.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for &(_, r, spot, at) in spots.iter().take(CANDIDATES) {
+                let mine: Vec<usize> = (0..d.len()).filter(|&i| doors[i].rooms.contains(&r)).collect();
+                let mut via = d.clone();
+                for &j in &mine {
+                    let ways = from[j].get_or_insert_with(|| {
+                        let one: Vec<bool> = (0..doors.len()).map(|i| i == j).collect();
+                        nav::to_exit(st, &doors, &one)
+                    });
+                    let step = dist(at, doors[j].at);
+                    via.iter_mut().zip(ways.iter()).for_each(|(v, w)| *v = v.min(w + step));
+                }
+                via.push(0.0);
+                doors.push(nav::Door { at, width, exterior: true, court: false, rooms: vec![r] });
+                let gain: f64 = far
+                    .iter()
+                    .map(|&(q, was)| {
+                        let t = nav::travel(&st.layout.rooms[q].polygon, &doors, &via, q).unwrap_or(was);
+                        (was - limit) - (t - limit).max(0.0)
+                    })
+                    .sum();
+                doors.pop();
+                let gap = apart(at);
+                if (now.0 > 0 || gain > ON) && best.is_none_or(|b| gain > b.0 + ON || gain > b.0 - ON && gap > b.1) {
+                    best = Some((gain, gap, spot));
                 }
             }
             if best.is_some() {
                 break;
             }
         }
-        let Some((_, layout)) = best else { return };
-        st.layout = layout;
+        let Some((_, _, spot)) = best else { return };
+        add_door(&mut st.layout, spot, width, clear);
     }
 }
 
