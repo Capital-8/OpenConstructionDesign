@@ -31,10 +31,15 @@ pub fn name(k: &ElKey) -> String {
 }
 
 pub fn len(ed: &Editor, v: f64) -> String {
-    crate::units::format_length(v, ed.tool.units)
+    let u = ed.tool.units;
+    let n = crate::units::format_length(v, u);
+    match u {
+        crate::units::Units::Metric => format!("{n} {}", crate::units::unit_label(u)),
+        crate::units::Units::Imperial => n,
+    }
 }
 
-/// A rule as one short text in every language: `≥ 0.40 m`.
+/// A rule as one short text in every language: `≥ 400 mm`.
 pub fn rule_text(ed: &Editor, kind: GapKind, value: f64) -> String {
     let sign = match kind {
         GapKind::Min => '≥',
