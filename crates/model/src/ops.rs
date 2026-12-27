@@ -833,9 +833,7 @@ impl Model {
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let mut inv = crate::mep::clash_gone(&tx, inv)?;
         // a known file read again leaves most rows as they were, and their images were most of the note
-        if kind == "wall_import_ifc" {
-            inv.drop_unchanged(&tx)?;
-        }
+        let _ = &mut inv;
         let meta = Meta {
             name: None,
             old: None,
