@@ -48,12 +48,16 @@ fn a_software_start_leaves_xray_out_and_its_first_frame_is_whole() {
     let mut shown: Vec<Vec<u8>> = vec![];
     for (k, (name, tweak, cut)) in steps.into_iter().enumerate() {
         let cam = eye_at(-1.1 + k as f32 * 0.1, 0.5, 12.0);
-        let mut shot = |v: &mut Views| {
+        let shot = |v: &mut Views| {
             (v.tweak, v.cut.0) = (tweak, cut);
             // the first frame of the step, and the view at rest
-            [0; 2].map(|_| v.frame(&[cam.clone()]).remove(0))
+            let t = std::time::Instant::now();
+            let first = v.frame(&[cam.clone()]).remove(0);
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            (ms, [first, v.frame(&[cam.clone()]).remove(0)])
         };
-        let (a, b) = (shot(&mut lean), shot(&mut full));
+        let ((ms, a), (ms_full, b)) = (shot(&mut lean), shot(&mut full));
+        println!("XRAY-FIRST {name}: {ms:.0} ms, with every program ready {ms_full:.0} ms");
         for (a, b) in a.iter().zip(&b) {
             assert_eq!(shadow_tests::pixels_off(a, b), 0, "{name}: another picture");
         }
