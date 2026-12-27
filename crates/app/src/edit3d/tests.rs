@@ -1117,3 +1117,41 @@ fn a_beam_takes_its_width_and_depth_from_the_arrows() {
     m.undo().unwrap();
     assert!(near(size(m)[0], 0.4), "one step back");
 }
+
+/// The arrows sit on the faces of the body as it is built, straight or curved, whichever face the
+/// beam line lies in.
+#[test]
+fn the_width_arrow_of_a_beam_sits_on_its_body() {
+    let mut t = base();
+    let b = beam(&mut t);
+    let o = crate::scene_origin::SceneOrigin::level(0.0);
+    let tb = Target::new(Cat::Beam, b);
+    let m = &mut t.ed.model;
+    for bulge in [0.0, 0.5, -0.5] {
+        for just in [Just::Center, Just::Neg, Just::Pos] {
+            let mut s = m.beam(b).unwrap();
+            (s.bulge, s.yjust) = (bulge, just);
+            m.update_beam(b, &s).unwrap();
+            let g = grip(m, tb, |r| *r == Role3::Section(0));
+            let what = format!("bulge {bulge}, {just:?}: {g:?}");
+            assert!(near(((g.pos - g.anchor).length()) as f64, 0.4), "{what}");
+            // across the middle of the span the body reaches from one point to the other
+            let mesh = m.member_mesh("beam", b).unwrap();
+            let mid = |y: f64| (y - f64::from(g.pos.y)).abs().min((y - f64::from(g.anchor.y)).abs());
+            let far = mesh.positions.iter().filter(|p| (p.x - 2.0).abs() < 0.3).map(|p| mid(p.y)).fold(0.0, f64::max);
+            let ends = mesh.positions.iter().map(|p| p.y);
+            let (lo, hi) = (ends.clone().fold(f64::MAX, f64::min), ends.fold(f64::MIN, f64::max));
+            assert!(far < 0.05, "{what}: {far}");
+            // the outer face at the middle is the farthest the body goes
+            let (y0, y1) = (f64::from(g.pos.y.min(g.anchor.y)), f64::from(g.pos.y.max(g.anchor.y)));
+            assert!((y0 - lo).abs() < 0.06 || (y1 - hi).abs() < 0.06, "{what}: {lo} {hi}");
+            if just != Just::Center {
+                // the line of the beam lies in the face that stays
+                let line = f64::from(super::scene3d::beam_rise(&s).y);
+                assert!(near(f64::from(g.anchor.y), line), "{what}: {line}");
+            }
+            let edges = super::grips::preview(m, o, &g, g.pos).unwrap();
+            assert!(edges.iter().flatten().any(|p| near(f64::from(p.y), f64::from(g.pos.y))), "{what}: {edges:?}");
+        }
+    }
+}

@@ -953,6 +953,10 @@ impl Provider for Builtin {
                 let y = up.cross((q - p).normalize_or(Vec3::X)) * (s[0] / 2.0) as f32;
                 let z = up * (s[1] / 2.0) as f32;
                 let ring = |c: Vec3| vec![c - y - z, c + y - z, c + y + z, c - y + z, c - y - z];
+                if b.bulge != 0.0 {
+                    // the section stands across the arc at its middle
+                    return Ok(vec![ring((p + q) * 0.5 + super::scene3d::beam_rise(&b))]);
+                }
                 let mut out = vec![ring(p), ring(q)];
                 out.extend([y + z, y - z, -y + z, -y - z].map(|o| vec![p + o, q + o]));
                 out
@@ -978,7 +982,7 @@ fn beam_faces(b: &ddc_model::BeamSpec, org: SceneOrigin, e: f64, s: [f64; 2], k:
         _ if k == 1 => -1.0,
         _ => 1.0,
     };
-    let (c, half) = ((p + q) * 0.5, (size / 2.0) as f32);
+    let (c, half) = ((p + q) * 0.5 + super::scene3d::beam_rise(b), (size / 2.0) as f32);
     let n = dir * away;
     (c - n * half, c + n * half, n)
 }

@@ -453,3 +453,20 @@ fn the_plate_of_a_connection_is_told_from_its_other_parts() {
     g.m.undo().unwrap();
     assert!(!name(&g.m).contains("PL 35x"), "{}", name(&g.m));
 }
+
+/// How long a click on a part of a joint waits in a big frame; the figure is printed.
+#[test]
+fn a_plate_is_found_among_many_members() {
+    let mut g = gazebo();
+    let bases = g.m.steel_conn_candidates(Some(ConnKind::FootPlate), None).unwrap();
+    let id = g.m.add_steel_conns(&bases[..1]).unwrap()[0];
+    let part = g.m.steel_conn_parts(id).unwrap();
+    let col = part.iter().find_map(|p| g.m.steel_conn_plate(*p).unwrap()).unwrap().1.members[0].1;
+    let s = g.m.column(col).unwrap();
+    let more: Vec<_> = (0..5000).map(|k| ColumnSpec { at: (100.0 + f64::from(k % 100), f64::from(k / 100)), ..s.clone() }).collect();
+    g.m.add_columns(&more).unwrap();
+    let t0 = std::time::Instant::now();
+    let found = part.iter().filter(|p| g.m.steel_conn_plate(**p).unwrap().is_some()).count();
+    println!("a part of a joint among 5000 members: {:.1} ms", t0.elapsed().as_secs_f64() * 1e3 / part.len() as f64);
+    assert_eq!(found, 1);
+}
