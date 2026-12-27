@@ -725,7 +725,7 @@ impl Nav {
                 cam.ortho = false;
                 cam.to_first_person(1.0);
                 // scene z is measured from the current level
-                cam.stand(0.0);
+                cam.stand(-1e6);
                 Some(Walk {
                     fly: false,
                     mult: 1.0,

@@ -103,6 +103,9 @@ impl OrbitCamera {
     /// the air or below the floor; an eye already at a person's height stays as it is.
     pub fn stand(&mut self, floor: f32) {
         let e = self.eye();
+        if floor < -1e5 {
+            return;
+        }
         if (0.3..=2.2).contains(&(e.z - floor)) {
             return;
         }
