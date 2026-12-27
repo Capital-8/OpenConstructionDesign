@@ -866,6 +866,16 @@ fn exec<P: rusqlite::Params>(db: &Connection, sql: &str, p: P) -> rusqlite::Resu
     db.prepare_cached(sql)?.execute(p)
 }
 
+/// `db.query_row` through the statement cache, for lookups made once or more per element.
+fn one<T, P: rusqlite::Params>(
+    db: &Connection,
+    sql: &str,
+    p: P,
+    f: impl FnOnce(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+) -> rusqlite::Result<T> {
+    db.prepare_cached(sql)?.query_row(p, f)
+}
+
 fn sql_value(v: &PVal) -> SqlValue {
     match v {
         PVal::Int(i) => SqlValue::Integer(*i),
@@ -974,16 +984,6 @@ fn dead_link(lk: &mut Linker, index: usize, id: i64, w: &super::PWall, states: b
 
 /// Properties of the file onto row `id` without a merge; returns the merge fields of the
 /// project parameter values written (for the base).
-/// `db.query_row` through the statement cache, for lookups made once or more per element.
-fn one<T, P: rusqlite::Params>(
-    db: &Connection,
-    sql: &str,
-    p: P,
-    f: impl FnOnce(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
-) -> rusqlite::Result<T> {
-    db.prepare_cached(sql)?.query_row(p, f)
-}
-
 fn write_props(
     db: &Connection,
     snaps: &mut Snapshots,
