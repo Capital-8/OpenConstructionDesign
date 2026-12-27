@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "壁の反対側へ開口を移動 (Shift+G)",
  "opening_grips.flip.done": "反転しました: {n}",
  "opening_grips.flip.none": "反転する扉または窓を選択してください",
- "opening_grips.flip.fail": "反転しませんでした: {why}"
+ "opening_grips.flip.fail": "反転しませんでした: {why}",
+ "opening_grips.overlap": "別の開口部と重なります"
 }

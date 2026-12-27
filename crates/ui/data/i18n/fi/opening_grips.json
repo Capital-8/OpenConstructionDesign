@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Aukko seinän toiselle puolelle (Shift+G)",
  "opening_grips.flip.done": "Käännetty: {n}",
  "opening_grips.flip.none": "Valitse ovi tai ikkuna käännettäväksi",
- "opening_grips.flip.fail": "Ei käännetty: {why}"
+ "opening_grips.flip.fail": "Ei käännetty: {why}",
+ "opening_grips.overlap": "Menisi toisen aukon päälle"
 }

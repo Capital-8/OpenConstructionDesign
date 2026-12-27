@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Bukaan ke sisi lain dinding (Shift+G)",
  "opening_grips.flip.done": "Dibalik: {n}",
  "opening_grips.flip.none": "Pilih pintu atau jendela untuk dibalik",
- "opening_grips.flip.fail": "Tidak dibalik: {why}"
+ "opening_grips.flip.fail": "Tidak dibalik: {why}",
+ "opening_grips.overlap": "Akan bertumpuk dengan bukaan lain"
 }

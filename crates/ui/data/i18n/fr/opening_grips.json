@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Ouverture de l’autre côté du mur (Maj+G)",
  "opening_grips.flip.done": "Retourné : {n}",
  "opening_grips.flip.none": "Sélectionnez une porte ou une fenêtre à retourner",
- "opening_grips.flip.fail": "Non retourné : {why}"
+ "opening_grips.flip.fail": "Non retourné : {why}",
+ "opening_grips.overlap": "Cela chevaucherait une autre ouverture"
 }

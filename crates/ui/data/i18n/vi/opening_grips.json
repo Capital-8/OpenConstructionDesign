@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Mở sang phía bên kia của tường (Shift+G)",
  "opening_grips.flip.done": "Đã lật: {n}",
  "opening_grips.flip.none": "Chọn một cửa đi hoặc cửa sổ để lật",
- "opening_grips.flip.fail": "Chưa lật: {why}"
+ "opening_grips.flip.fail": "Chưa lật: {why}",
+ "opening_grips.overlap": "Sẽ chồng lên một ô mở khác"
 }

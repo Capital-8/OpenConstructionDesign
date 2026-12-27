@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Otwarcie na drugą stronę ściany (Shift+G)",
  "opening_grips.flip.done": "Odwrócono: {n}",
  "opening_grips.flip.none": "Zaznacz drzwi lub okno, aby je odwrócić",
- "opening_grips.flip.fail": "Nie odwrócono: {why}"
+ "opening_grips.flip.fail": "Nie odwrócono: {why}",
+ "opening_grips.overlap": "Nachodziłoby na inny otwór"
 }
