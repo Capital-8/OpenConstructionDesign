@@ -1155,3 +1155,25 @@ fn the_width_arrow_of_a_beam_sits_on_its_body() {
         }
     }
 }
+
+#[test]
+fn a_floor_copied_down_leaves_the_walls_on_the_original_alone() {
+    let mut t = base();
+    let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let walls: Vec<i64> = (0..4).map(|k| wall(&mut t, c[k], c[(k + 1) % 4])).collect();
+    let floor = SlabSpec {
+        level: t.ed.level,
+        slab_type: t.st,
+        offset: 0.0,
+        outer: c.to_vec(),
+        holes: vec![],
+    };
+    let slab = t.ed.model.add_slab(&floor).unwrap();
+    let down = Xform::Move(Vec3::new(0.0, 0.0, -3.0));
+    let picked = [Target::new(Cat::Slab, slab)];
+    xform::apply(&mut t.ed.model, 0.0, &picked, &down, true).unwrap();
+    for w in walls {
+        let spec = wall_spec(&t.ed.model, w).unwrap();
+        assert_eq!((spec.base_offset, spec.height), (0.0, 3.0), "wall {w}");
+    }
+}
