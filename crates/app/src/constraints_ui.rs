@@ -35,7 +35,6 @@ pub fn report(e: &Error) -> String {
         // already in the user's language; the generic «degenerate» text would hide the reason
         Error::Degenerate(m) if crate::grips::is_ring_refusal(m) => m.clone(),
         // the model names the opening by its row number, which nobody sees anywhere
-        e if e.to_string().ends_with("would overlap another opening") => crate::tr("opening_grips.overlap", &[]),
         e => e.to_string(),
     }
 }
