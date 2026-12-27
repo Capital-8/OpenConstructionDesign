@@ -1167,6 +1167,18 @@ impl Model {
         rows(&self.db, None)
     }
 
+    /// Connections of a member, or the one a solid is a part of.
+    pub fn steel_conns_of(&self, table: &str, id: i64) -> Result<Vec<(i64, SteelConnSpec)>, Error> {
+        if table == "solid" {
+            let mut st = self.db.prepare_cached("SELECT conn FROM steel_conn_part WHERE solid=?1")?;
+            let conn: Option<i64> = st.query_row([id], |r| r.get(0)).optional()?;
+            return conn.map_or(Ok(vec![]), |c| rows(&self.db, Some(c)));
+        }
+        let mut all = if STEEL_MEMBER_KINDS.contains(&table) { rows(&self.db, None)? } else { vec![] };
+        all.retain(|(_, s)| s.members.iter().any(|m| m.0 == table && m.1 == id));
+        Ok(all)
+    }
+
     /// Solid ids of a connection's parts, in part order.
     pub fn steel_conn_parts(&self, id: i64) -> Result<Vec<i64>, Error> {
         Ok(parts_of(&self.db, id)?.into_iter().map(|x| x.1).collect())

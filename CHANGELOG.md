@@ -3,6 +3,14 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Preliminary check of steel joints: select a joint or a member with one and press "Calculate the
+  joint" in Properties. The forces come from the frame calculation (limit state combinations, or the
+  bare load cases with a note), are spread elastically over bolts and welds and compared with the
+  design strengths you enter; the project keeps them, none is built in. Covers foot plates, pinned
+  joints, rigid end plates and the bolts of gussets. The result is preliminary, not a design proof.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.

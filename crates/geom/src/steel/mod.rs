@@ -25,6 +25,7 @@ pub mod hier;
 pub mod hier_check;
 pub mod hier_render;
 pub mod lattice;
+pub mod load;
 pub mod longspan;
 pub mod outfit;
 pub mod plate;
