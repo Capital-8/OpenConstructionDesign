@@ -161,4 +161,24 @@ mod tests {
         assert_eq!(back.list, s.list);
         assert_eq!(sel_of("nope", 1, 0), None);
     }
+
+    /// A set holds the kind's name: its place in the kind lists moves when a kind is added.
+    #[test]
+    fn a_saved_set_names_the_kind_of_a_structural_element() {
+        use crate::editor::structx::{code_of, CORE_BASE, STRUCT_BASE};
+        for name in [ddc_model::STRUCT_KINDS[1], "roof", "ref_plane"] {
+            let s = Sel::Ext(code_of(name).unwrap(), 7);
+            assert_eq!(sel_key(&s), (format!("ext.{name}"), 7, 0));
+            assert_eq!(sel_of(&format!("ext.{name}"), 7, 0), Some(s));
+        }
+        // sets saved before hold the number
+        for c in [STRUCT_BASE + 1, CORE_BASE + 3] {
+            assert_eq!(sel_of("ext", 7, u32::from(c)), Some(Sel::Ext(c, 7)));
+        }
+        // a code outside the lists has no name
+        let other = Sel::Ext(crate::scene_ids::EXT_FITTING, 7);
+        let (k, id, n) = sel_key(&other);
+        assert_eq!(sel_of(&k, id, n), Some(other));
+        assert_eq!(sel_of("ext.no_such_kind", 7, 0), None);
+    }
 }
