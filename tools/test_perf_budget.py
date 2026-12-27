@@ -62,6 +62,12 @@ class Judge(unittest.TestCase):
         self.assertEqual((out["orbit_fps"], out["render_runs"], out["gpu_first_frame_ms"]), (11.0, 5, 111.0))
         self.assertAlmostEqual(out["orbit_noise"], (30.0 - 9.0) / 11.0, places=2)
 
+    def test_the_peak_memory_of_the_3d_run_is_judged(self):
+        out = b.aggregate_render([{"gpu_peak_memory_mb": v} for v in (900.0, 700.0, 800.0)])
+        self.assertEqual(out["gpu_peak_memory_mb"], 800.0)
+        rows = b.judge(line(gpu_peak_memory_mb=800.0), line(gpu_peak_memory_mb=1200.0))
+        self.assertEqual({r[0]: r[4] for r in rows}["gpu_peak_memory_mb"], "worse")
+
     def test_paired_runs_take_the_best_value_and_ignore_the_machine(self):
         ref = b.best([line(open_ms=100.0, orbit_fps=10.0), line(open_ms=90.0, orbit_fps=12.0)])
         self.assertEqual((ref["open_ms"], ref["orbit_fps"], ref["calib_secs"]), (90.0, 12.0, 1.0))
