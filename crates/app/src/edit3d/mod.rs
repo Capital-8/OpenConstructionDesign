@@ -726,7 +726,8 @@ fn bar_room(ctx: &egui::Context, rect: Rect) -> Rect {
     let mut r = under_bar(ctx, rect);
     // clear of the view buttons too; a canvas with no room beside them still keeps off the ring
     let control = ddc_ui::theme::of(ctx).d().control;
-    let spots = [crate::view3d::cube::taken(rect, control), crate::view3d::cube::zone(rect)];
+    let _ = control;
+    let spots = [crate::view3d::cube::zone(rect)];
     if let Some(cube) = spots.into_iter().find(|c| r.top() < c.bottom() && c.left() - r.left() > BAR_MIN_W) {
         r.max.x = cube.left();
     }
