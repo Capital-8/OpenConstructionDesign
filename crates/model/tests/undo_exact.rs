@@ -160,6 +160,21 @@ fn a_save_during_a_deletion_finds_all_of_it_or_none() {
     assert!(seen.iter().all(|n| *n == whole), "{whole} rows before the step, a save in it finds {seen:?}");
 }
 
+/// The selection may still name elements that are gone: nothing happens and no step is added.
+#[test]
+fn deleting_what_is_already_gone_is_no_step_and_no_error() {
+    let mut h = house("delete_gone");
+    let items = [("room", h.room), ("slab", h.slab)];
+    h.m.delete_items_and_annos("elem_delete", &items, &[]).unwrap();
+    let steps = |h: &House| -> i64 { h.m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap() };
+    let before = steps(&h);
+    h.m.delete_items_and_annos("elem_delete", &items, &[]).unwrap();
+    assert_eq!(steps(&h), before);
+    let path = h.path.clone();
+    drop(h.m);
+    let _ = std::fs::remove_file(&path);
+}
+
 #[test]
 fn undo_exact_roof_slope() {
     one_undo("slope", |h| {
