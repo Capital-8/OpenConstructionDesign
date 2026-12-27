@@ -131,7 +131,11 @@ pub(crate) fn set_nothing_to_save(work: &Path, on: bool) {
 /// file, so every window has its own. The file names only a project this window may save over.
 pub fn write_note(work: &Path, project: Option<&Path>) {
     let (note, tmp) = (beside(work, ".note"), beside(work, ".note.tmp"));
-    let text = project.map_or_else(String::new, |p| p.display().to_string());
+    let mut text = project.map_or_else(String::new, |p| p.display().to_string());
+    // the file as it was when this copy left it: opened or saved
+    if let Some(stamp) = project.and_then(file_stamp) {
+        text = format!("{text}\n{stamp}");
+    }
     // whole or not at all: half a path would offer the snapshot under a wrong name
     if std::fs::write(&tmp, text).is_ok() {
         let _ = std::fs::rename(&tmp, &note);
@@ -143,6 +147,23 @@ pub fn read_note(work: &Path) -> Option<PathBuf> {
     let text = std::fs::read_to_string(beside(work, ".note")).ok()?;
     let line = text.lines().next()?;
     (!line.is_empty()).then(|| PathBuf::from(line))
+}
+
+/// Time of the last write and length of a file.
+fn file_stamp(p: &Path) -> Option<String> {
+    let m = std::fs::metadata(p).ok()?;
+    let at = ddc_model::wtime::modified(&m).ok()?.duration_since(web_time::UNIX_EPOCH).ok()?;
+    Some(format!("{} {}", at.as_nanos(), m.len()))
+}
+
+/// Someone else wrote the project file after this working copy last did: its edits are older
+/// than the file and must not be offered as the file's recovery.
+fn written_since_note(work: &Path, project: &Path) -> bool {
+    let text = std::fs::read_to_string(beside(work, ".note")).unwrap_or_default();
+    match (text.lines().nth(1), file_stamp(project)) {
+        (Some(then), Some(now)) => then != now,
+        _ => false,
+    }
 }
 
 /// Private working copy of the open project, removed with this value unless a panic is
@@ -378,7 +399,9 @@ pub(crate) fn sweep_dir(work: &Path, autosave: &Path) -> Swept {
 /// A snapshot that passed the check and a promise to offer it: only then may `work` go.
 fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     use crate::shell::recover_win::{mark_undecided, recovery_name};
-    let project = read_note(work);
+    // a copy of an older state of the file comes back bound to no file: a restore and a Save
+    // must not put it over what was written since
+    let project = read_note(work).filter(|p| !written_since_note(work, p));
     let id = work
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
@@ -1488,6 +1511,30 @@ mod tests {
             .map(|e| e.path())
             .filter(|p| p.to_string_lossy().contains(".snap-"))
             .collect()
+    }
+
+    /// The window died, and then the file was written by another window or a sync client.
+    #[test]
+    fn a_working_copy_older_than_its_file_is_not_offered_as_that_file() {
+        use crate::shell::recover_win::autosave_name;
+        for written in [false, true] {
+            let d = dir(if written { "older-copy" } else { "same-copy" });
+            let (work, auto) = (d.join("work"), d.join("auto"));
+            std::fs::create_dir_all(&work).unwrap();
+            let project = d.join("house.ddc");
+            std::fs::write(&project, b"as opened").unwrap();
+            dead_work(&work, "1-0-1", Some(&project));
+            if written {
+                std::fs::write(&project, b"saved later by someone else").unwrap();
+            }
+            sweep_dir(&work, &auto);
+            let snaps = side_snaps(&auto);
+            assert_eq!(snaps.len(), 1, "{snaps:?}");
+            let name = snaps[0].file_name().unwrap().to_string_lossy().into_owned();
+            assert_eq!(name.starts_with(&autosave_name(Some(&project))), !written, "{name}");
+            assert_eq!(name.starts_with(&autosave_name(None)), written, "{name}");
+            let _ = std::fs::remove_dir_all(d);
+        }
     }
 
     /// Another project opens while the old one is being saved: until the save ends well its
