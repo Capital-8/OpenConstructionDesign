@@ -363,7 +363,7 @@ pub fn free_spot(ctx: &egui::Context, rect: Rect, p: Pos2) -> bool {
 pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
     let mut out: Vec<HandlePos> = Vec::new();
     // the strip is drawn on the view itself: `free_spot` finds no layer there
-    let strip = v.nav.strip.map(|s| s.expand(ARROW_REACH_PX));
+    let strip: Option<Rect> = None;
     let all = offered(v, handle_positions_turned(&v.camera, rect, aspect, b, v.turn));
     if v.boxed.picking {
         return all;
