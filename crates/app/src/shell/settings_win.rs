@@ -870,16 +870,24 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         widgets::toggle_bare(ui, th, &mut p.small_area_in2, &c.t("settings.small_area_on"));
     });
     row_k(ui, th, c, f, SAMPLE, |ui| {
-        let mut length = crate::ui_kit::len_text(1.234_567_8, u, crate::units::ui_decimal_mark());
-        if u == Units::Metric {
-            length = format!("{length} {}", c.t("sb.unit.mm"));
-        }
+        let mark = crate::units::ui_decimal_mark();
+        let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
+        let length = sample_length(u, mark, dec, den, &c.t("sb.unit.mm"));
         ui.label(
             RichText::new(format!("{length} · {} · {}", crate::unit_text::area_ui(12.3456), crate::unit_text::vol_ui(1.23456)))
                 .font(th.font(Role::Numeric))
                 .color(th.c("text.primary")),
         );
     });
+}
+
+/// The sample's length: enough digits that each precision step shows.
+fn sample_length(u: Units, mark: crate::units::DecimalMark, dec: usize, den: usize, mm: &str) -> String {
+    let text = crate::ui_kit::len_text_prec(1.234_567_8, u, mark, dec, den);
+    match u {
+        Units::Metric => format!("{text} {mm}"),
+        Units::Imperial => text,
+    }
 }
 
 fn autosave(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
@@ -1848,5 +1856,15 @@ mod tests {
         for (_, icon) in PAGES {
             assert!(ddc_ui::icons::source(icon).is_some(), "{icon}");
         }
+    }
+
+    #[test]
+    fn the_sample_length_shows_each_decimal_and_its_unit() {
+        use crate::units::{DecimalMark, Units};
+        let at = |d| super::sample_length(Units::Metric, DecimalMark::Point, d, 16, "mm");
+        // 1.2345678 m = 1234.5678 mm
+        assert!(at(1).ends_with("234.6 mm"), "{}", at(1));
+        assert!(at(2).ends_with("234.57 mm"), "{}", at(2));
+        assert!(at(3).ends_with("234.568 mm"), "{}", at(3));
     }
 }
