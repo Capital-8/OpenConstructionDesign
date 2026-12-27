@@ -185,7 +185,7 @@ pub const CALL_MAX_BIG: Duration = ddc_ai::limits::TOOL_TIME_BIG.dur();
 /// Tools whose honest work is a whole building, a project, a set of files or a new draft of
 /// every item of the plan.
 const BIG: &[&str] = &[
-    "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "create_drawing_set",
+    "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "connect_members", "create_drawing_set",
     "create_elements", "create_geometry", "create_views", "deliver_project", "design_plant", "drop_item", "export_dwg",
     "export_ids_report", "generate_block", "generate_options", "generate_project", "ids_to_issues", "norms_check", "plan_station",
     "render_3d", "repeat_storey", "replan_items", "restore_version", "save_version", "route_mep", "run_checks", "run_generator", "run_modal_analysis", "run_script",
@@ -193,7 +193,13 @@ const BIG: &[&str] = &[
 
 /// The time one call of `tool` may take.
 pub fn time_of(tool: &str) -> Duration {
-    match BIG.contains(&tool) {
+    time_on(tool, cfg!(target_arch = "wasm32"))
+}
+
+/// In the browser (`web`) a call runs inside one frame and nobody can press Cancel: connections
+/// end after the short time there, keep their finished parts and name the rest.
+fn time_on(tool: &str, web: bool) -> Duration {
+    match BIG.contains(&tool) && !(web && tool == "connect_members") {
         true => CALL_MAX_BIG,
         false => CALL_MAX,
     }
@@ -427,6 +433,8 @@ mod time_box_tests {
         }
         assert_eq!(time_of("join_elements"), Duration::from_secs(120));
         assert!(time_box_text("join_elements").contains("after 2 minutes"));
+        assert_eq!(time_on("connect_members", true), Duration::from_secs(120));
+        assert_eq!(time_on("run_generator", true), Duration::from_secs(600));
     }
 
     #[test]
@@ -439,7 +447,7 @@ mod time_box_tests {
         assert_eq!(time_left(&slot), None);
         begin(&slot, "connect_members");
         let (left, all) = time_left(&slot).expect("a call runs");
-        assert!(all == CALL_MAX && left <= all && left > all / 2, "{left:?} of {all:?}");
+        assert!(all == CALL_MAX_BIG && left <= all && left > all / 2, "{left:?} of {all:?}");
     }
 
     #[test]

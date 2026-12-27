@@ -162,6 +162,10 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     mem_note(file, "session dropped");
     let facts = Facts::read(&ed.model).unwrap();
     mem_note(file, "facts read");
+    // the oracle's minimum is a floor for any tower: this one has a connection at every node
+    let free = ed.model.steel_conn_candidates(None, None).unwrap().len();
+    say(&format!("{file} connections: {:?} placed, {free} nodes left", facts.count("steel_conn")));
+    assert_eq!(free, 0, "nodes without a connection");
     let mut short = vec![];
     for c in &case.oracle.count {
         match facts.count(&c.spec) {
