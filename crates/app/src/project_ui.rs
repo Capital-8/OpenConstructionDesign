@@ -1305,7 +1305,10 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
                     status(a, "drafts_overwrite.drafts.ow_wait");
                 } else {
                     forget_pending(a);
-                    status(a, "drafts.drafts.refused");
+                    // the in-place bar asking "all or only this one" is not a refusal
+                    if !crate::family_inplace::asks_scope() {
+                        status(a, "drafts.drafts.refused");
+                    }
                 }
             } else if !unsaved(a).project() {
                 // the drafts changed nothing stored: no file to write, the action runs
@@ -3147,6 +3150,8 @@ mod tests {
         request_open(&mut a, other.clone());
         reply(&mut a, Act::Save);
         assert!(editing() && a.ed.project.path() == Some(shared.as_path()));
+        assert!(crate::family_inplace::asks_scope());
+        assert_ne!(a.ed.status, Some(a.sh.cat.t("drafts.drafts.refused")));
         crate::family_inplace::discard(&mut a);
         let _ = std::fs::remove_dir_all(d);
     }
