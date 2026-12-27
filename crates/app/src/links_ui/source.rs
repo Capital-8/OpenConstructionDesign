@@ -256,31 +256,40 @@ fn cut_out(mesh: &SceneMesh, parts: &[&Part]) -> SceneMesh {
     out
 }
 
-/// [`place`] of the elements `keep` says yes to: whole shapes stay shared, only a batch that
-/// loses a part of its elements is copied.
-pub fn place_some(src: &Source, link: i64, xf: &Transform, o: SceneOrigin, keep: impl Fn(u32) -> bool) -> Vec<Instanced> {
+/// The elements `keep` says yes to, of the groups `all` ([`place`] with `color`): a whole shape is
+/// the same group, only a batch that loses a part of its elements is copied.
+pub fn place_some(
+    src: &Source,
+    all: &[Instanced],
+    (link, xf, color): (i64, &Transform, Option<u32>),
+    o: SceneOrigin,
+    keep: impl Fn(u32) -> bool,
+) -> Vec<Instanced> {
     let mut out = vec![];
     for (i, s) in src.shapes.iter().enumerate() {
         let kept: Vec<usize> = (0..s.parts.len()).filter(|&k| keep(s.parts[k].elem)).collect();
         if kept.is_empty() {
             continue;
         }
-        let whole = kept.len() == s.parts.len();
-        let (mut key, mut mesh) = (group_key(link, src.serial, i), s.mesh.clone());
-        let mut at: Vec<[f64; 3]> = s.places.clone();
-        if !whole {
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            (key, &kept).hash(&mut h);
-            key = h.finish();
-            if s.places.len() == 1 {
-                let parts: Vec<&Part> = kept.iter().map(|&k| &s.parts[k]).collect();
-                mesh = Arc::new(cut_out(&s.mesh, &parts));
-            } else {
-                at = kept.iter().map(|&k| s.places[k]).collect();
-            }
+        if kept.len() == s.parts.len() {
+            out.push(all[i].clone());
+            continue;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (group_key(link, src.serial, i), &kept).hash(&mut h);
+        let (mut mesh, mut at) = (s.mesh.clone(), s.places.clone());
+        if s.places.len() == 1 {
+            let parts: Vec<&Part> = kept.iter().map(|&k| &s.parts[k]).collect();
+            mesh = Arc::new(cut_out(&s.mesh, &parts));
+        } else {
+            at = kept.iter().map(|&k| s.places[k]).collect();
         }
         let inst = at.iter().map(|&a| Inst { m: matrix(xf, o, a), element: LINK_ELEMENT }).collect();
-        out.push(Instanced::shared(key, mesh, Arc::new(inst)).with_own());
+        let mut cut = [Instanced::shared(h.finish(), mesh, Arc::new(inst)).with_own()];
+        if let Some(rgb) = color {
+            tint(&mut cut, rgb);
+        }
+        out.extend(cut);
     }
     out
 }

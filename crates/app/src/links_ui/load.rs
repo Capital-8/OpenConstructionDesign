@@ -53,6 +53,8 @@ pub struct LinkData {
     /// Levels in the link model (the model itself is not kept in memory).
     pub levels: usize,
     pub elems: Arc<Vec<Elem>>,
+    /// Low and high corner of every element, link world: a pick looks at few bodies.
+    pub boxes: Vec<[[f64; 3]; 2]>,
     pub walls: Vec<LinkWall>,
     /// Its own render source: shapes and placements, separate from the host scene.
     pub source: Arc<super::source::Source>,
@@ -341,8 +343,14 @@ pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
 /// The render source is built here, in the background load thread.
 pub(super) fn finish(elems: Vec<Elem>, walls: Vec<LinkWall>, levels: usize) -> LinkData {
     let source = Arc::new(super::source::build(&elems));
+    let corners = |b: &Body| {
+        b.pos.iter().fold([[f64::MAX; 3], [f64::MIN; 3]], |[lo, hi], p| {
+            [std::array::from_fn(|k| lo[k].min(p[k])), std::array::from_fn(|k| hi[k].max(p[k]))]
+        })
+    };
     LinkData {
         levels,
+        boxes: elems.iter().map(|e| corners(&e.body)).collect(),
         elems: Arc::new(elems),
         walls,
         source,

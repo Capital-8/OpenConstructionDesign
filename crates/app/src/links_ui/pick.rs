@@ -24,12 +24,9 @@ pub fn at(st: &State, ed: &Editor, vis: &Vis, p: Vec3) -> Option<LinkEl> {
     for l in st.list.iter().filter(|l| l.visible) {
         let Some(ld) = st.loaded.get(&l.id) else { continue };
         let q = l.xf.inverse(world);
-        for (i, e) in ld.data.elems.iter().enumerate() {
+        for (i, (e, [lo, hi])) in ld.data.elems.iter().zip(&ld.data.boxes).enumerate() {
             let el = (ld.data.source.serial, i as u32);
-            let near = (0..3).all(|k| {
-                let (lo, hi) = e.body.pos.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v[k]), b.max(v[k])));
-                lo - NEAR <= q[k] && q[k] <= hi + NEAR
-            });
+            let near = (0..3).all(|k| lo[k] - NEAR <= q[k] && q[k] <= hi[k] + NEAR);
             if !near || !vis.link_visible(el) {
                 continue;
             }
