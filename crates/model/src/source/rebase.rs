@@ -234,6 +234,10 @@ impl Model {
             let Some(mut vals) = row_fields(&self.db, table, *id)? else {
                 continue;
             };
+            // no property of a void form is in the file: the base must not claim one
+            if table == "mass" && crate::mass::is_void(&self.db, table, *id)? {
+                vals.retain(|k, _| !k.starts_with("p:"));
+            }
             // without a joined body the write took the whole form
             if table == "mass" && crate::mass::has_cutters(&self.db, *id)? {
                 if let Ok(b) = self.joined_body("mass", *id) {

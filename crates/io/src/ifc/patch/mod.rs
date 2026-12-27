@@ -449,6 +449,26 @@ fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError
     Ok(false)
 }
 
+/// The openings written for a void form carry none of its properties.
+fn name_form_props(model: &Model, o: &mut Out) -> Result<(), PatchError> {
+    let forms: Vec<i64> = o.linked.iter().filter(|l| l.0 == "mass").map(|l| l.1).collect();
+    for id in forms {
+        if !is_void(model, "mass", id)? {
+            continue;
+        }
+        let q = "SELECT key FROM prop WHERE kind='mass' AND ref=?1 ORDER BY key";
+        let mut st = model.sql().prepare(q).map_err(failed)?;
+        let keys: Vec<String> = st.query_map([id], |r| r.get(0)).map_err(failed)?.collect::<Result<_, _>>().map_err(failed)?;
+        for key in keys {
+            let field = format!("p:{key}");
+            if !o.unwritten.contains(&("mass".to_string(), id, field.clone())) {
+                o.deny("mass", id, &field, REASON_PROP);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A void form: the file holds it only with the openings it makes ([`cuts`]).
 fn is_void(model: &Model, kind: &str, id: i64) -> Result<bool, PatchError> {
     let q = "SELECT void<>0 FROM mass WHERE id=?1";
@@ -962,6 +982,7 @@ fn patch_into(
     work.cuts = cuts::sync(model, source, src, ctl)?;
     let cuts = std::mem::take(&mut work.cuts.left_out);
     let mut held = std::mem::take(&mut work.cuts.held);
+    let stuck: Vec<(String, i64, String)> = work.cuts.stuck.iter().map(|id| ("mass".to_string(), *id, String::new())).collect();
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
@@ -971,6 +992,7 @@ fn patch_into(
                 ..Default::default()
             },
             no_changes: cuts.is_empty(),
+            unwritten: stuck.into_iter().collect(),
             ..Default::default()
         });
     }
@@ -985,6 +1007,7 @@ fn patch_into(
         ));
     }
     let mut o = Out::new(&ix);
+    o.unwritten.extend(stuck);
 
     let mut seeds = vec![];
     for g in &work.deleted {
@@ -1074,6 +1097,7 @@ fn patch_into(
             props::apply(model, source, &ix, src, u, &work.props, &mut o, ctl)?;
         }
     }
+    name_form_props(model, &mut o)?;
 
     let mut created = false;
     let bytes = match copy(src, out, &o, ctl, &mut created) {

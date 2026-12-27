@@ -908,7 +908,12 @@ fn edit_one(
                     let what = format!("mass {}: the file's schema cannot hold the new body", e.id);
                     return Err(doubt(DOUBT_EDIT, what));
                 }
-                o.deny(&e.kind, e.id, "", REASON_SCHEMA);
+                // a cut has no row: the caller holds its form back
+                if e.kind == CUT {
+                    o.will_not.push(("opening".to_string(), REASON_SCHEMA.to_string()));
+                } else {
+                    o.deny(&e.kind, e.id, "", REASON_SCHEMA);
+                }
                 return Ok(false);
             }
         }
@@ -1301,8 +1306,14 @@ pub(super) fn run(
         } else {
             edit_one(&mut tx, e, file_id, ex_id, &p.ty, &p.args, o)?
         };
-        if done && e.kind == CUT {
-            forms.extend(cuts.changed.iter().filter(|c| c.guid == e.guid).filter_map(|c| c.form.clone()));
+        if e.kind == CUT {
+            for (id, form) in cuts.changed.iter().filter(|c| c.guid == e.guid).filter_map(|c| c.form.clone()) {
+                if done {
+                    forms.insert((id, form));
+                } else {
+                    o.unwritten.insert(("mass".to_string(), id, String::new()));
+                }
+            }
         }
         if let Some(set) = parts::data_set(&e.kind).filter(|_| done && !e.place_only) {
             parts::sync_set(&tx, src, file_id, ex_id, set, o, ctl)?;
