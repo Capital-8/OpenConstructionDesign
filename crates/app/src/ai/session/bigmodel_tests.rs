@@ -369,3 +369,29 @@ fn big_queries_figures() {
         figure("show", t);
     }
 }
+
+#[test]
+fn a_page_of_elements_reads_its_own_properties_only() {
+    let (mut ed, ..) = imported();
+    for i in 0..3000 {
+        ed.model
+            .sql()
+            .execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) SELECT 'wall', min(id), ?1, 'x', '' FROM wall",
+                [format!("Extra.{i}")],
+            )
+            .unwrap();
+    }
+    ed.model.count_sql().unwrap();
+    ddc_model::sql_count::take();
+    let light = crate::ai::rows::listed_light(&ed);
+    let read = ddc_model::sql_count::take().rows;
+    assert!(read < 3000, "the light list must not read the stored properties: {read} rows");
+    // completed, every row is what the full list holds
+    let done = crate::ai::rows::with_stored(&ed.model, &light.iter().collect::<Vec<_>>());
+    let full = crate::ai::rows::listed(&ed);
+    assert_eq!(done.len(), full.len());
+    for (a, b) in done.iter().zip(full.iter()) {
+        assert_eq!(a, b);
+    }
+}
