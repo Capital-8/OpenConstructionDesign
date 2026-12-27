@@ -1082,7 +1082,7 @@ impl Editor {
         p.work = Some(Owner::new(work));
         p.forced_dirty = true;
         if let Some(path) = project {
-            p.bind(Some(path.to_path_buf()));
+            p.path = Some(path.to_path_buf());
             match crate::gfx_guard::acquire_lock(path) {
                 Ok(l) => p.lock = Some(l),
                 Err(_) => p.read_only = true,
