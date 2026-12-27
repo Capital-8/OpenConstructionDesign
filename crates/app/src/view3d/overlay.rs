@@ -209,6 +209,8 @@ pub fn show(
         let r = ddc_ui::z::on_view(&ctx, id.with("v3d_face_pick"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
             frame(v.dark).show(ui, |ui| ui.label(text));
         });
+        // the strip of recent commands stands above the hint, not on it
+        crate::foot::note_rect(&ctx, r);
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_face_pick"), r));
     }
 
