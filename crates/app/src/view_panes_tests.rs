@@ -414,6 +414,31 @@ fn a_new_model_is_fitted_in_every_3d_view() {
     assert_eq!(parked(&a), 2, "the views stay, only their cameras are fitted");
 }
 
+#[test]
+fn a_new_model_leaves_no_old_geometry_in_parked_3d_views() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.prefs.path = None;
+    a.panes.enable(&a.ed, VisualStyle::default());
+    for k in [1, 2, 0] {
+        a.panes.make_main(&mut a.view, k);
+    }
+    let scene = ddc_render::Scene::new(vec![ddc_render::SceneMesh::default()]);
+    let mesh = std::sync::Arc::downgrade(&scene.meshes[0]);
+    for c in a.panes.cams.iter_mut().flatten() {
+        c.index = Some(std::sync::Arc::new(crate::spatial::Index::build(&scene)));
+    }
+    drop(scene);
+    assert!(mesh.upgrade().is_some(), "a parked view's index holds its meshes");
+    a.ed = Editor::new_in_memory().unwrap();
+    crate::project_ui::after_swap(&mut a);
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while mesh.upgrade().is_some() && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(mesh.upgrade().is_none(), "parked views keep the closed project's meshes");
+    assert_eq!(a.panes.cams.iter().flatten().count(), 2, "the views stay");
+}
+
 /// Texts a read-only plan pane of `level` paints in one frame.
 fn plan_pane_texts(ed: &mut Editor, sv: &mut SectionView, level: i64) -> Vec<String> {
     use crate::layout_contract::{driven_ctx, pass};
