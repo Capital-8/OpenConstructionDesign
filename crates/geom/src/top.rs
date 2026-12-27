@@ -1394,8 +1394,8 @@ pub fn integral_arc(ring: &[V2], exact: f64, ax: &crate::arc::ArcAxis, top: &[(f
     if top.is_empty() || whole <= 0.0 {
         return 0.0;
     }
-    // a corner joint carries the ring past the ends of the axis
-    let (lo, hi) = ring.iter().map(|&p| ax.param_of(p)).fold((0.0, ax.length()), |(l, h): (f64, f64), u| (l.min(u), h.max(u)));
+    // from end to end of the ring: a corner joint carries it past the axis, a short piece ends inside it
+    let (lo, hi) = ring.iter().map(|&p| ax.param_of(p)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), u| (l.min(u), h.max(u)));
     let mut us = vec![lo, hi];
     us.extend(top.iter().map(|p| p.0).filter(|&u| u > lo + 1e-9 && u < hi - 1e-9));
     us.sort_by(f64::total_cmp);
