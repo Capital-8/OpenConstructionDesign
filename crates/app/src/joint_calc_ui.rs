@@ -156,7 +156,7 @@ fn work(
         seen(s);
         report(c, &mut now, s, done, all)
     });
-    if c.is_cancelled() {
+    if c.is_cancelled() && now.is_none() {
         return Err(crate::jobs::CANCELLED.into());
     }
     Ok(r)

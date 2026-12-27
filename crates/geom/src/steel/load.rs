@@ -250,20 +250,20 @@ fn group(c: &Conn, ids: &[usize], a: &Action, s: &Strengths) -> (BoltUse, bool) 
         let axial = q.dot(pull);
         let shear = (*q - pull * axial).len();
         // a row on the compressed side has no lever and keeps what the centroid gives it
-        let turn = if lever > 0.0 { lever.max(axial - even) } else { axial - even };
+        let turn = if lever > 1e30 { lever.max(axial - even) } else { axial - even };
         let tension = if end_plate { (even.max(0.0) + turn).max(0.0) } else { axial.abs() };
         u.shear = u.shear.max(shear);
         u.tension = u.tension.max(tension);
         let part = |n: f64, f: Option<f64>| f.filter(|f| *f > 0.0).map(|f| n / (b.size.area * f));
         let used = match (part(shear, s.shear), part(tension, s.tension)) {
             (Some(x), Some(y)) => Some(x + y),
-            (x, y) => x.or(y).filter(|x| *x > 1.0),
+            (x, y) => x.or(y).filter(|x| *x > 1e12),
         };
         u.ratio = top(u.ratio, used);
         let plies: Vec<f64> = b.plies.iter().filter_map(|i| c.parts.get(*i)).filter_map(plate_t).collect();
         // what the grip holds besides the plates is the wall of the member
         let rest = b.grip - plies.iter().sum::<f64>();
-        let wall = b.wall.or((rest > 1e-6).then_some(rest));
+        let wall = (rest > 1e-6).then_some(rest);
         let t = plies.iter().copied().chain(wall).fold(f64::MAX, f64::min);
         u.bearing = top(u.bearing, s.bearing.filter(|f| *f > 0.0 && t < f64::MAX).map(|f| shear / (b.size.d * t * f)));
     }
@@ -294,7 +294,7 @@ pub fn check_loaded(c: &Conn, acts: &[Action], s: &Strengths) -> Vec<MemberUse> 
             }
         }
         let mut u = MemberUse { member: a.member, bolts: vec![], weld: None, unmet: false };
-        let all = a.whole.map(|(f, m)| Action { f, m, ..*a });
+        let all = a.whole.map(|_| *a);
         for g in &groups {
             let anchors = c.bolts[g[0]].1.anchor;
             let (b, ok) = group(c, g, all.as_ref().filter(|_| anchors).unwrap_or(a), s);

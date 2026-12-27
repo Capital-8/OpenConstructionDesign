@@ -84,7 +84,7 @@ const REACH: f64 = 0.5;
 /// The end at the joint of a member `len` long, its ends `s` and `e` from the node; a member that
 /// runs past the joint has none.
 fn near_end(s: f64, e: f64, len: f64) -> Option<usize> {
-    (s.min(e) <= REACH.min(len / 4.0)).then_some(usize::from(e < s))
+    (s.min(e) <= len).then_some(usize::from(e < s))
 }
 
 /// Where the joined members end at the node. The first member of every kind but a foot plate is
@@ -119,10 +119,10 @@ fn whole_foot(o: &RunOutcome, r: &CaseResult, a: &At, at: V3) -> (V3, V3) {
     let fr = &o.input.frame;
     let node = |seg: usize, end: usize| if end == 0 { fr.members[seg].i } else { fr.members[seg].j };
     let foot = node(a.seg, a.end);
-    let held = |s: &ddc_fem::Support| s.node == foot && s.dof[..3].iter().all(|d| *d != ddc_fem::Restraint::Free);
+    let held = |s: &ddc_fem::Support| s.node == foot && s.dof[..3].iter().any(|d| *d != ddc_fem::Restraint::Free);
     if let Some((_, q)) = r.reactions.iter().find(|x| x.0 == foot && fr.supports.iter().any(held)) {
-        let (f, m) = (v3(-q[0], -q[1], -q[2]), v3(-q[3], -q[4], -q[5]));
-        return (f, m + (v(fr.nodes[foot]) - at).cross(f));
+        let (f, m) = (v3(-q[0], -q[1], -q[2]) * 0.5, v3(-q[3], -q[4], -q[5]));
+        return (f, m * 0.5 + (v(fr.nodes[foot]) - at).cross(f) * 0.5);
     }
     let ends = (0..fr.members.len()).flat_map(|k| [(k, 0), (k, 1)]).filter(|(k, e)| node(*k, *e) == foot);
     let up = ends.map(|(k, e)| end_force(o, r, k, e)).filter(|x| x[1].z > 0.1);
@@ -282,7 +282,7 @@ fn merge(r: &mut MemberResult, u: MemberUse, set: &str, moment: f64) {
     // the bolts of a joint do not depend on the forces: the groups come in the same order
     for (w, of) in r.bolts.iter_mut().zip(u.bolts) {
         if of.bearing > w.bearing.as_ref().map(|b| b.of) {
-            w.bearing = of.bearing.map(|of| Worst { set: set.to_string(), of });
+            w.set = set.to_string();
         }
         let used = |b: &BoltUse| b.ratio.unwrap_or(0.0);
         let more = used(&of)
