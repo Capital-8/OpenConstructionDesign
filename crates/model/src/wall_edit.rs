@@ -159,15 +159,29 @@ pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>,
     if !has_table(db, "wall_join")? {
         return Ok(out);
     }
-    let mut st = db.prepare_cached("SELECT end_, kind, allowed FROM wall_join WHERE wall=?1")?;
-    for (k, id) in ids.iter().enumerate() {
-        let rows: Vec<(i64, String, bool)> = st
-            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-            .collect::<Result<_, _>>()?;
-        for (end, kind, allowed) in rows {
-            if let (Some(slot), Some(kind)) = (out[k].get_mut(end as usize), JoinKind::parse(&kind))
-            {
-                *slot = Some(EndPrefs { kind, allowed });
+    let mut set = |k: usize, end: i64, kind: String, allowed: bool| {
+        if let (Some(slot), Some(kind)) = (out[k].get_mut(end as usize), JoinKind::parse(&kind)) {
+            *slot = Some(EndPrefs { kind, allowed });
+        }
+    };
+    // many walls: the table holds only edited joins, so it is read whole instead of wall by wall
+    if ids.len() > 8 {
+        let at: std::collections::HashMap<i64, usize> = ids.iter().enumerate().map(|(k, &id)| (id, k)).collect();
+        let mut st = db.prepare_cached("SELECT wall, end_, kind, allowed FROM wall_join")?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            if let Some(&k) = at.get(&r.get(0)?) {
+                set(k, r.get(1)?, r.get(2)?, r.get(3)?);
+            }
+        }
+    } else {
+        let mut st = db.prepare_cached("SELECT end_, kind, allowed FROM wall_join WHERE wall=?1")?;
+        for (k, id) in ids.iter().enumerate() {
+            let rows: Vec<(i64, String, bool)> = st
+                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<Result<_, _>>()?;
+            for (end, kind, allowed) in rows {
+                set(k, end, kind, allowed);
             }
         }
     }
