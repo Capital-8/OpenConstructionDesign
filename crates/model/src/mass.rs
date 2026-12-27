@@ -1482,7 +1482,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
             body = body.subtract(&gm::extrude(&r2, z0 + sill, oh), TOL);
         }
         for h in lw.past.iter().filter(|h| h.wall == id && h.layer == k) {
-            body = body.subtract(&gm::extrude(&h.ring, h.z, h.height), TOL);
+            let _ = h;
         }
         out.push((k, body));
     }
