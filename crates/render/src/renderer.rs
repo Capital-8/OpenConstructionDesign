@@ -1434,7 +1434,7 @@ fn placement_occlusion(depth_usable: bool, samples: u32) -> bool {
 #[cfg(feature = "gpu")]
 impl Renderer {
     pub fn new(device: &wgpu::Device, t: Targets, scene: &Scene) -> Self {
-        Self::with_start(device, t, scene, Feat::FULL)
+        Self::with_start(device, t, scene, Feat::FULL, &WARM_SAMPLES)
     }
 
     /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
@@ -1443,12 +1443,14 @@ impl Renderer {
         // the standard view: nothing cut; a single shadow map on GL and in the browser
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
         let start = if cpu || cfg!(target_arch = "wasm32") { Feat { cut: false, sun } } else { Feat::FULL };
-        let mut r = Self::with_start(device, t, scene, start);
+        // without a card the app draws one sample: a 4-sample set waits for a view that asks for it
+        let warm: &[u32] = if cpu { &[1] } else { &WARM_SAMPLES };
+        let mut r = Self::with_start(device, t, scene, start, warm);
         r.set_adapter(info);
         r
     }
 
-    fn with_start(device: &wgpu::Device, t: Targets, scene: &Scene, start: Feat) -> Self {
+    fn with_start(device: &wgpu::Device, t: Targets, scene: &Scene, start: Feat, warm: &[u32]) -> Self {
         // a failed module or pipeline must not reach the device's fatal error handler
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let common = include_str!("common.wgsl");
@@ -1632,12 +1634,12 @@ impl Renderer {
             bias: Default::default(),
             samples: t.samples.max(1),
         };
-        // the first frame needs the main sets of 1 and (at medium quality and up) 4 samples:
+        // the first frame needs the main sets of `warm`:
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         // a card has x-ray ready as well: linking it on a click would hold the window
         let with_xray = start == Feat::FULL;
-        for s in WARM_SAMPLES {
+        for &s in warm {
             let faces = MainSet::descs(&main_layout, &start_module, s, FRAME, start);
             batch.extend(faces);
             if with_xray {
@@ -1652,7 +1654,7 @@ impl Renderer {
             let mut next = || it.next().unwrap_or_else(|| unreachable!("one per descriptor"));
             (shadow_pipeline, prepass_pipeline, prepass_ground) = (next(), next(), next());
             (ssao_pipeline, composite_pipeline) = (next(), next());
-            for samples in WARM_SAMPLES {
+            for &samples in warm {
                 warm_sets.push(MainSet::of(samples, FRAME, with_xray, &mut it));
             }
             (shadow_ok, ssao_ok) = (true, true);

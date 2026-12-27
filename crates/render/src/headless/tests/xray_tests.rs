@@ -37,6 +37,9 @@ fn a_software_start_leaves_xray_out_and_its_first_frame_is_whole() {
         (Ok(a), Ok(b)) => (a, b),
         (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
     };
+    // one set of four programs against two of six
+    let (all, some) = (full.r.main_pipelines(), lean.r.main_pipelines());
+    assert!(all == 12 && some == 4, "a 4-sample set was built at the start: {some} of {all}");
     let box_cut = Some(Aabb { min: Vec3::new(-1.0, -1.0, -1.0), max: Vec3::new(3.0, 4.0, 1.0) });
     let steps: [(&str, fn(FrameUniforms) -> FrameUniforms, Option<Aabb>); 5] = [
         ("shaded", |u| u.with_style(VisualStyle::Shaded), None),
