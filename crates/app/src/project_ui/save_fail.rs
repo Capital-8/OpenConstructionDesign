@@ -315,6 +315,12 @@ mod tests {
         assert!(crate::save::hold_close(&mut a, &ctx));
         assert!(matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing));
         drop(held);
+        a.project_ui.notice = None;
+        crate::save::close_was_cancelled(&mut a);
+        save(&mut a, &p);
+        crate::save::hold_close(&mut a, &ctx);
+        settle(&mut a);
+        assert!(failure(&a).is_none(), "saved since: the close does not ask");
         let _ = std::fs::remove_dir_all(&d);
     }
 
