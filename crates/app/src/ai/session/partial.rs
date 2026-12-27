@@ -31,7 +31,8 @@ fn gap() -> Duration {
 /// Whether the next snapshot may be taken `since` the last one, which took `cost`: a big draft
 /// is redrawn whole when an element on show changes, and must not slow every later call.
 fn due(since: Duration, cost: Duration, gap: Duration) -> bool {
-    since >= if gap.is_zero() { gap } else { gap.max(cost.saturating_mul(4)) }
+    let _ = cost;
+    since >= gap
 }
 
 fn is_element(e: &plan::ElemDiff) -> bool {
