@@ -1,0 +1,17 @@
+# The same in the smallest window, then after the answer: the popup is back.
+size 800x520
+update-demo toast
+frames 40
+shot 0-popup.png
+ai-demo asked:chat
+frames 40
+shot 1-short.png
+ai-demo asked-2000:chat
+frames 40
+shot 2-2000.png
+ai-demo asked:chat
+frames 40
+# the question is taken away as an answer does; the click itself is covered by the tests
+ai-demo answered
+frames 60
+shot 3-after.png
