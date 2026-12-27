@@ -19,6 +19,8 @@ const FRAME_W: f32 = 2.0 * (space::MD + crate::theme::stroke::HAIRLINE);
 pub const STACK_W: f32 = CARD_W + FRAME_W;
 const ICON_W: f32 = icon_size::SM;
 const CLOSE_W: f32 = control::HIT_MIN;
+/// A choice cut to its title breaks it over up to this many lines rather than lose its end.
+const TITLE_ROWS: usize = 3;
 
 /// Icon of a level. The shapes differ (circle with i, check, triangle, cross), so the level
 /// is readable without colour.
@@ -236,6 +238,37 @@ fn told(t: &Toast) -> String {
     if t.count > 1 { format!("{}  ×{}", t.text, t.count) } else { t.text.clone() }
 }
 
+/// `g` with its lines set against the right edge, where a right-to-left reader starts them.
+fn from_right(painter: &Painter, g: &egui::Galley) -> std::sync::Arc<egui::Galley> {
+    let mut job = (*g.job).clone();
+    job.halign = egui::Align::RIGHT;
+    painter.layout_job(job)
+}
+
+/// [`super::text::wrapped_label`], read from the right in a right-to-left language.
+fn said(ui: &mut egui::Ui, text: &str, font: egui::FontId, color: Color32, rows: usize, rtl: bool) {
+    if !rtl {
+        super::text::wrapped_label(ui, text, font, color, rows);
+        return;
+    }
+    let g = super::text::elide_rows(ui, text, font, color, ui.available_width(), rows);
+    let cut = g.elided || g.text().ends_with('…') && !text.ends_with('…');
+    let g = from_right(ui.painter(), &g);
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), g.size().y), Sense::hover());
+    ui.painter().galley(r.right_top(), g, color);
+    if cut {
+        resp.on_hover_text(text);
+    }
+}
+
+/// A row of a card: it runs from the right, and breaks there, in a right-to-left language.
+fn row_of(ui: &mut egui::Ui, rtl: bool, wrap: bool, add: impl FnOnce(&mut egui::Ui)) {
+    let row = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+    let row = if wrap { row.with_cross_align(egui::Align::Center).with_main_wrap(true) } else { row };
+    let size = Vec2::new(ui.available_size_before_wrap().x, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, row, add);
+}
+
 /// The height of a card before it is drawn.
 fn card_height(painter: &Painter, th: &Theme, t: &Toast, card_w: f32, rows: usize) -> f32 {
     let w = card_w - ICON_W - CLOSE_W - space::LG;
@@ -243,7 +276,7 @@ fn card_height(painter: &Painter, th: &Theme, t: &Toast, card_w: f32, rows: usiz
     let title = line && t.actions.iter().any(|a| a.primary);
     let tall = |s: &str, role: Role, rows: usize| super::text::elide_rows_on(painter, s, th.font(role), Color32::PLACEHOLDER, w, rows).size().y;
     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
-    let rows = if title { 1 } else if t.level == Level::Error { TEXT_ROWS } else { rows };
+    let rows = if title { TITLE_ROWS } else if t.level == Level::Error { TEXT_ROWS } else { rows };
     let mut body = tall(&told(t), role, rows);
     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty() && !title) {
         body += space::XS + tall(d, Role::Caption, detail_rows(t, line));
@@ -395,6 +428,7 @@ pub fn show_clear(
     let screen = ctx.screen_rect();
     let Form { card_w, rows: note, rect, mut heights } = form_in(ctx, q, q.one_line, bottom, room, keep);
     let line = card_w < CARD_W;
+    let rtl = cat.lang.is_rtl();
     // by its own corner and size: an anchor would place this frame by the size of the last one
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .fixed_pos(rect.min.max(screen.min) + Vec2::new(slide, 0.0))
@@ -424,7 +458,7 @@ pub fn show_clear(
                     .show(ui, |ui| {
                         ui.set_width(card_w);
                         ui.spacing_mut().item_spacing = Vec2::new(space::SM, space::XS);
-                        ui.horizontal_top(|ui| {
+                        row_of(ui, rtl, false, |ui| {
                             // the level is told by the icon shape, the colour only backs it up
                             let (mark, mark_resp) = ui
                                 .allocate_exact_size(Vec2::new(ICON_W, control::BADGE_H), Sense::hover());
@@ -437,13 +471,16 @@ pub fn show_clear(
                             let text = told(t);
                             ui.scope(|ui| {
                                 ui.set_width(card_w - ICON_W - CLOSE_W - space::LG);
-                                let body = ui.vertical(|ui| {
+                                let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                                let body = ui.with_layout(egui::Layout::top_down(side), |ui| {
                                     if let Some(a) = t.actions.iter().find(|a| a.primary).filter(|_| line) {
                                         // the title alone: it opens what the first button does
-                                        let g = super::text::elide(ui, &text, th.font(Role::BodyStrong), th.c("accent"), ui.available_width());
+                                        let g = super::text::elide_rows(ui, &text, th.font(Role::BodyStrong), th.c("accent"), ui.available_width(), TITLE_ROWS);
+                                        let g = if rtl { from_right(ui.painter(), &g) } else { g };
                                         let h = g.size().y.max(CLOSE_W);
                                         let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
-                                        ui.painter().galley(egui::pos2(r.left(), r.center().y - g.size().y / 2.0), g, th.c("accent"));
+                                        let x = if rtl { r.right() } else { r.left() };
+                                        ui.painter().galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, th.c("accent"));
                                         ui.ctx().data_mut(|d| d.insert_temp(button_rect_id(i, &a.command), r));
                                         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
                                         let tip = format!("{text}\n{}", t.details.as_deref().unwrap_or_default());
@@ -457,13 +494,17 @@ pub fn show_clear(
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
                                     let rows = if t.level == Level::Error { TEXT_ROWS } else { note };
-                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), rows);
+                                    said(ui, &text, th.font(role), th.c("text.primary"), rows, rtl);
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
-                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), detail_rows(t, line));
+                                        said(ui, d, th.font(Role::Caption), th.c("text.secondary"), detail_rows(t, line), rtl);
                                     }
                                 });
                                 body_rect = body.response.rect;
-                                body_rect.max.x = ui.max_rect().right();
+                                if rtl {
+                                    body_rect.min.x = ui.max_rect().left();
+                                } else {
+                                    body_rect.max.x = ui.max_rect().right();
+                                }
                             });
                             let (cr, _) =
                                 ui.allocate_exact_size(Vec2::splat(CLOSE_W), Sense::hover());
@@ -481,7 +522,7 @@ pub fn show_clear(
                         });
                         let copyable = t.level == Level::Error;
                         if t.action.is_some() || copyable {
-                            ui.horizontal_wrapped(|ui| {
+                            row_of(ui, rtl, true, |ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 if let Some(a) = &t.action {
                                     let b = Button::new(a, Variant::Quiet).show(ui, th);
@@ -507,7 +548,7 @@ pub fn show_clear(
                         }
                         if !t.actions.is_empty() && !(line && t.actions.iter().any(|a| a.primary)) {
                             ui.add_space(space::XS);
-                            ui.horizontal_wrapped(|ui| {
+                            row_of(ui, rtl, true, |ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 for a in &t.actions {
                                     let v = if a.primary { Variant::Primary } else { Variant::Quiet };
