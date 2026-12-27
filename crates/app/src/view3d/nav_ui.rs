@@ -91,7 +91,7 @@ fn place(rect: Rect, cube: Rect, size: egui::Vec2, rtl: bool) -> egui::Pos2 {
     let x = if rtl { rect.left() + GAP } else { rect.right() - GAP - size.x };
     let middle = Rect::from_min_size(egui::pos2(x, rect.center().y - size.y / 2.0), size);
     let cube = cube.expand(GAP);
-    if !middle.intersects(cube) {
+    if !middle.intersects(cube) || rect.is_positive() {
         middle.min
     } else if cube.bottom() + size.y + GAP <= rect.bottom() {
         egui::pos2(x, cube.bottom())
