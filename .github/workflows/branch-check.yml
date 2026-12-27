@@ -54,6 +54,9 @@ on:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
         default: false
+      linux_window:
+        description: "trial: tag of a release; its Linux x64 window and the branch's on Xvfb with a virtual card"
+        default: ''
       bless:
         description: "re-pin the generator golden projects, the render reference pictures, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
         type: boolean
@@ -117,7 +120,7 @@ jobs:
           python "$RUNNER_TEMP/compile_lane.py" "$main_sha" "${bs[@]}"
 
   plan:
-    if: ${{ !inputs.compile_only }}
+    if: ${{ !inputs.compile_only && !inputs.linux_window }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -701,3 +704,38 @@ jobs:
         with:
           name: mac-pack-check
           path: pkg/check.dmg
+
+  linux-window-trial:
+    name: Linux window trial
+    if: ${{ inputs.linux_window && !inputs.compile_only }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: libraries, Xvfb and the virtual card
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev libegl1 libgl1-mesa-dri xvfb virgl-server imagemagick
+      - name: the published package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.linux_window }}
+        run: |
+          mkdir -p old
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "*-linux-x64.tar.gz" -D pkg
+          tar -C old --strip-components=1 -xzf pkg/*.tar.gz
+          sh packaging/linux/window_trial.sh published old out
+      - name: build the branch
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build --release --locked -p ddc-app
+          cargo test --release --locked -p ddc-app --lib gfx::tests
+      - name: the branch
+        run: sh packaging/linux/window_trial.sh branch target/release out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-window-trial
+          path: out
+          retention-days: 7
