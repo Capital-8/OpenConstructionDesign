@@ -89,7 +89,7 @@ class Page:
         raw = self.ev("window.ddc.ed.screen()")
         return json.loads(raw) if raw else {"frame": 0, "texts": [], "walls": []}
 
-    def settle(self, quiet=0.7, limit=90):
+    def settle(self, quiet=0.7, limit=30):
         """Waits until no new frame came for `quiet` seconds and the last one is painted, then returns it."""
         t0, waited = time.time(), 0.0
         end, last, since = t0 + limit, -1, t0
