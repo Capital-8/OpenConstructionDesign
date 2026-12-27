@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- The generator connects an appliance standing in the corner of a kitchen, such as a washing machine: its cable leaves the ring far enough from the corner for the conduit to bend.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
