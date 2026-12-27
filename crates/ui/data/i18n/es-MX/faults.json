@@ -7,7 +7,6 @@
   "one": "# advertencia en el modelo. Haga clic para mostrarla.",
   "other": "# advertencias en el modelo. Haga clic para ver la lista."
  },
- "faults.title": "Fallos del modelo: {n}",
  "faults.none": "Sin errores ni advertencias.",
  "faults.cat.wall": "Muro",
  "faults.cat.slab": "Forjado",

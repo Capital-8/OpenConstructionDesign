@@ -1323,25 +1323,6 @@ fn shortcuts_ru() {
     shortcuts(Lang::Ru);
 }
 
-fn fault_list(lang: Lang, n: usize) {
-    let mut app = app_neutral(lang);
-    let p = probe("ri3.faults", |ctx| crate::shell::faults::layout_frame(&mut app, ctx, n));
-    let tag = format!("faults {n} {lang:?}");
-    assert_contract(&tag, &p, false);
-}
-
-#[test]
-fn fault_list_en() {
-    fault_list(Lang::En, 0);
-    fault_list(Lang::En, 12);
-}
-
-#[test]
-fn fault_list_ru() {
-    fault_list(Lang::Ru, 0);
-    fault_list(Lang::Ru, 12);
-}
-
 fn warning_list(lang: Lang, n: usize) {
     let mut app = app_neutral(lang);
     let p = probe("warnings", |ctx| crate::shell::warn::layout_frame(&mut app, ctx, n));

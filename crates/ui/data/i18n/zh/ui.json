@@ -171,7 +171,6 @@
  "recover.archive": "删除快照",
  "recover.restored": "已从快照恢复模型",
  "warn.title": "警告 · {n}",
- "warn.none": "无警告",
  "warn.export": "导出…",
  "warn.exported": "警告已保存：{path}",
  "warn.show": "显示",

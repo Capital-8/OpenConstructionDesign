@@ -174,7 +174,6 @@
  "recover.archive": "Borrar copia",
  "recover.restored": "Modelo restaurado desde la copia",
  "warn.title": "Advertencias · {n}",
- "warn.none": "Sin advertencias",
  "warn.export": "Exportar…",
  "warn.exported": "Advertencias guardadas: {path}",
  "warn.show": "Mostrar",

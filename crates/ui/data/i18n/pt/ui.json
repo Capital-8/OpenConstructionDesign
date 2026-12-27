@@ -173,7 +173,6 @@
  "recover.archive": "Excluir instantâneo",
  "recover.restored": "Modelo restaurado a partir do instantâneo",
  "warn.title": "Avisos · {n}",
- "warn.none": "Nenhum aviso",
  "warn.export": "Exportar…",
  "warn.exported": "Avisos salvos: {path}",
  "warn.show": "Mostrar",

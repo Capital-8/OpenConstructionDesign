@@ -160,7 +160,9 @@ impl Labels {
 }
 
 /// Warnings by kind in order of first appearance.
-pub fn grouped(ws: &[ElementWarning]) -> Vec<(&'static str, Vec<&ElementWarning>)> {
+pub fn grouped<'a>(
+    ws: impl IntoIterator<Item = &'a ElementWarning>,
+) -> Vec<(&'static str, Vec<&'a ElementWarning>)> {
     let mut g: Vec<(&'static str, Vec<&ElementWarning>)> = Vec::new();
     for w in ws {
         let k = warning_kind(w);
@@ -482,7 +484,7 @@ impl EditorApp {
         self.sh.toasts.push(msg.0, msg.1, None);
     }
 
-    /// "Warnings" window: groups by kind, "Show", "Export…".
+    /// "Warnings" window: errors, then warnings, each grouped by kind; "Show", "Export…".
     pub(super) fn warnings_window(&mut self, ctx: &egui::Context) {
         let mut open = self.warnings_open;
         let mut show: Option<(String, i64)> = None;
@@ -500,6 +502,8 @@ impl EditorApp {
         let uniq = &self.warn_uniq;
         let n = uniq.len();
         let stale = self.warnings_stale();
+        let (errors, rest): (Vec<_>, Vec<_>) =
+            uniq.iter().partition(|w| super::faults::tone_of(w) == super::faults::Tone::Error);
         kit::Dialog::new(
             "warnings",
             // nothing found yet is not "none found"
@@ -514,7 +518,7 @@ impl EditorApp {
             act = super::model_state::section(ui, th, c, &state);
             // no warnings: the empty note says it once; the count line would repeat it
             if n == 0 {
-                kit::empty_note(ui, c.t(if stale { "gen.checking" } else { "warn.none" }), None);
+                kit::empty_note(ui, c.t(if stale { "gen.checking" } else { "faults.none" }), None);
                 return;
             }
             ui.horizontal(|ui| {
@@ -536,50 +540,62 @@ impl EditorApp {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    for (k, items) in grouped(uniq) {
-                        let head = format!("{} · {}", c.t(&format!("warn.kind.{k}")), items.len());
-                        egui::CollapsingHeader::new(RichText::new(head).strong())
-                            .id_salt(("warn.kind", k))
-                            .default_open(true)
-                            .show(ui, |ui| {
-                                for w in items {
-                                    ui.horizontal(|ui| {
-                                        ui.label(RichText::new("⚠").color(th.c("warning")));
-                                        let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
-                                        let name = self.warn_labels.get(w.table, w.id);
-                                        let nb = if on {
-                                            ddc_ui::widgets::Button::secondary(&name)
-                                        } else {
-                                            ddc_ui::widgets::Button::quiet(&name)
-                                        };
-                                        let r = nb.show(ui, th);
-                                        if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
-                                            || r.clicked()
-                                        {
-                                            show = Some((w.table.to_string(), w.id));
-                                        }
-                                    });
-                                    ui.indent(("warn.txt", w.id), |ui| {
-                                        ui.label(
-                                            RichText::new(warning_text(w))
-                                                .color(th.c("text.secondary")),
-                                        );
-                                        if let Some(o) = other_id(w) {
-                                            let nm = self.warn_labels.get(w.table, o);
-                                            if crate::ui_kit::link(ui, nm).clicked() {
-                                                show = Some((w.table.to_string(), o));
+                    let sections = [("norms.filter.error", "error", &errors), ("norms.filter.warning", "warning", &rest)];
+                    for (tone_key, color, list) in sections {
+                        if list.is_empty() {
+                            continue;
+                        }
+                        ui.label(RichText::new(format!("{} · {}", c.t(tone_key), list.len())).color(th.c(color)).strong());
+                        for (k, items) in grouped(list.iter().copied()) {
+                            let head = format!("{} · {}", c.t(&format!("warn.kind.{k}")), items.len());
+                            egui::CollapsingHeader::new(RichText::new(head).strong())
+                                .id_salt(("warn.kind", tone_key, k))
+                                .default_open(true)
+                                .show(ui, |ui| {
+                                    for w in items {
+                                        ui.horizontal(|ui| {
+                                            ui.label(RichText::new("⚠").color(th.c(color)));
+                                            let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
+                                            let name = self.warn_labels.get(w.table, w.id);
+                                            let nb = if on {
+                                                ddc_ui::widgets::Button::secondary(&name)
+                                            } else {
+                                                ddc_ui::widgets::Button::quiet(&name)
+                                            };
+                                            let r = nb.show(ui, th);
+                                            if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
+                                                || r.clicked()
+                                            {
+                                                show = Some((w.table.to_string(), w.id));
                                             }
-                                        }
-                                    });
-                                }
-                            });
+                                        });
+                                        ui.indent(("warn.txt", w.table, w.id, k), |ui| {
+                                            ui.label(
+                                                RichText::new(warning_text(w))
+                                                    .color(th.c("text.secondary")),
+                                            );
+                                            if let Some(o) = other_id(w) {
+                                                let nm = self.warn_labels.get(w.table, o);
+                                                if crate::ui_kit::link(ui, nm).clicked() {
+                                                    show = Some((w.table.to_string(), o));
+                                                }
+                                            }
+                                        });
+                                    }
+                                });
+                        }
                     }
                 });
         });
         self.warnings_open = open;
         self.model_state_act(act);
         if let Some((t, id)) = show {
-            self.show_warning(&t, id);
+            // a listed fault also switches to its level, selects and explains itself
+            let listed = self.faults.list.iter().find(|f| f.table == t && f.id == id).cloned();
+            match listed {
+                Some(f) => self.focus_fault(&f),
+                None => self.show_warning(&t, id),
+            }
         }
         if export {
             self.export_warnings();
@@ -670,6 +686,11 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, n: usize) {
             id: 200 + i as i64,
             message: if i % 2 == 0 { dup.into() } else { lost.into() },
         })
+        .chain((0..n / 4).map(|i| ddc_model::ElementWarning {
+            table: DATA_TABLE,
+            id: 500 + i as i64,
+            message: lost.into(),
+        }))
         .collect();
     app.warnings_open = true;
     app.warnings_window(ctx);
@@ -685,6 +706,55 @@ mod tests {
             id,
             message: m.into(),
         }
+    }
+
+    #[test]
+    fn errors_and_warnings_share_one_window_in_two_sections() {
+        fn texts(s: &egui::Shape, out: &mut Vec<(f32, String)>) {
+            match s {
+                egui::Shape::Text(t) => out.push((t.pos.y, t.galley.text().to_string())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                _ => {}
+            }
+        }
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        a.warn_uniq = vec![
+            ElementWarning { table: "wall", id: 1, message: "duplicate instance".into() },
+            ElementWarning { table: DATA_TABLE, id: 2, message: "file data".into() },
+        ];
+        a.faults.list = vec![];
+        a.warnings_open = true;
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let out = ctx.run(input, |ctx| a.warnings_window(ctx));
+            seen.clear();
+            out.shapes.iter().for_each(|c| texts(&c.shape, &mut seen));
+        }
+        let at = |key: &str| {
+            let want = format!("{} · 1", a.sh.cat.t(key));
+            seen.iter().find(|t| t.1 == want).map(|t| t.0).unwrap_or_else(|| panic!("no section {want}: {seen:?}"))
+        };
+        assert!(at("norms.filter.error") < at("norms.filter.warning"));
+    }
+
+    #[test]
+    fn a_counter_with_several_faults_opens_the_warnings_window() {
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let fault = |id| super::super::faults::Fault {
+            tone: super::super::faults::Tone::Error,
+            table: "wall",
+            id,
+            level: None,
+            level_name: String::new(),
+            category: String::new(),
+            reason: String::new(),
+        };
+        a.faults.list = vec![fault(1), fault(2)];
+        a.fault_click(super::super::faults::Tone::Error);
+        assert!(a.warnings_open);
     }
 
     #[test]

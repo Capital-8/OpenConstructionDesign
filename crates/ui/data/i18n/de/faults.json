@@ -7,7 +7,6 @@
   "one": "# Warnung im Modell. Klicken, um sie anzuzeigen.",
   "other": "# Warnungen im Modell. Klicken, um die Liste anzuzeigen."
  },
- "faults.title": "Modellfehler: {n}",
  "faults.none": "Keine Fehler oder Warnungen.",
  "faults.cat.wall": "Wand",
  "faults.cat.slab": "Decke",

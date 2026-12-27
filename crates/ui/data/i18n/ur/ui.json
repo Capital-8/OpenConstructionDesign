@@ -173,7 +173,6 @@
  "recover.archive": "نقل حذف کریں",
  "recover.restored": "ماڈل نقل سے بحال ہوا",
  "warn.title": "انتباہات · {n}",
- "warn.none": "کوئی انتباہ نہیں",
  "warn.export": "برآمد…",
  "warn.exported": "انتباہات محفوظ: {path}",
  "warn.show": "دکھائیں",

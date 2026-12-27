@@ -254,7 +254,7 @@ impl EditorApp {
             }
             Some(Act::Show) => {
                 // the findings open in the panel these windows would cover
-                (self.faults.open, self.warnings_open) = (false, false);
+                self.warnings_open = false;
                 crate::ai::ui::show_checks(self);
             }
         }
@@ -404,13 +404,13 @@ mod tests {
     }
 
     #[test]
-    fn show_opens_the_findings_without_a_connected_model_and_closes_its_window() {
+    fn show_opens_the_findings_without_a_connected_model_and_closes_the_window() {
         let mut a = app();
         a.model_state_act(Some(Act::Check));
         finish(&mut a);
-        (a.faults.open, a.warnings_open) = (true, true);
+        a.warnings_open = true;
         a.model_state_act(Some(Act::Show));
-        assert!(!a.faults.open && !a.warnings_open);
+        assert!(!a.warnings_open);
         assert!(crate::ai::ui::shows_checks_alone());
     }
 }

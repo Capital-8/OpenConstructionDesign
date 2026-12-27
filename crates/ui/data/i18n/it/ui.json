@@ -173,7 +173,6 @@
  "recover.archive": "Elimina istantanea",
  "recover.restored": "Modello ripristinato dall'istantanea",
  "warn.title": "Avvisi · {n}",
- "warn.none": "Nessun avviso",
  "warn.export": "Esporta…",
  "warn.exported": "Avvisi salvati: {path}",
  "warn.show": "Mostra",

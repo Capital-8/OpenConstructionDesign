@@ -7,7 +7,6 @@
   "one": "# advarsel i modellen. Klikk for å vise den.",
   "other": "# advarsler i modellen. Klikk for å se listen."
  },
- "faults.title": "Modellfeil: {n}",
  "faults.none": "Ingen feil eller advarsler.",
  "faults.cat.wall": "Vegg",
  "faults.cat.slab": "Plate",

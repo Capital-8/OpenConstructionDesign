@@ -173,7 +173,6 @@
  "recover.archive": "Hapus cadangan",
  "recover.restored": "Model dipulihkan dari cadangan",
  "warn.title": "Peringatan · {n}",
- "warn.none": "Tidak ada peringatan",
  "warn.export": "Ekspor…",
  "warn.exported": "Peringatan disimpan: {path}",
  "warn.show": "Tampilkan",

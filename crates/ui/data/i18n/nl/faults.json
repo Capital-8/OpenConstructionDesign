@@ -7,7 +7,6 @@
   "one": "# waarschuwing in het model. Klik om hem te tonen.",
   "other": "# waarschuwingen in het model. Klik om de lijst te zien."
  },
- "faults.title": "Modelfouten: {n}",
  "faults.none": "Geen fouten of waarschuwingen.",
  "faults.cat.wall": "Wand",
  "faults.cat.slab": "Vloer",
