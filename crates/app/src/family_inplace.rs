@@ -19,6 +19,8 @@ use crate::shell::EditorApp;
 
 struct Editing {
     ses: InPlace,
+    /// Family name, for the unsaved-work question.
+    name: String,
     /// Editor undo depth before the session: Cancel undoes down to it.
     depth: usize,
     /// Temporary hide/isolate before the session; it comes back when the session ends.
@@ -32,7 +34,7 @@ thread_local! {
     static STATE: RefCell<Option<Editing>> = const { RefCell::new(None) };
 }
 
-fn editing() -> bool {
+pub(crate) fn editing() -> bool {
     STATE.with(|s| s.borrow().is_some())
 }
 
@@ -83,7 +85,48 @@ fn edit(a: &mut EditorApp) {
     a.view.e3.sel.clear();
     a.ed.revision += 1;
     a.ed.status = Some(t("fam_inplace.edit_hint"));
-    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, depth, temp, ask: None }));
+    let name = a.ed.model.family(ses.family).map(|f| f.name).unwrap_or_default();
+    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, name, depth, temp, ask: None }));
+}
+
+/// An open edit is unsaved work like any draft: New, Open and Close ask about it.
+pub(crate) fn draft_name() -> Option<String> {
+    STATE.with(|s| s.borrow().as_ref().map(|e| e.name.clone()))
+}
+
+/// The question's Save: finishes the edit. False keeps it open (refused, or the bar now asks
+/// whether all instances change).
+pub(crate) fn save_draft(a: &mut EditorApp) -> bool {
+    if editing() {
+        finish(a);
+    }
+    !editing()
+}
+
+/// The question's Discard: the model goes back to where the edit began.
+pub(crate) fn discard(a: &mut EditorApp) {
+    if editing() {
+        cancel(a);
+    }
+}
+
+/// Another model is in: the session held ids of the old one, so nothing of it is applied.
+pub(crate) fn swapped(a: &mut EditorApp) {
+    if let Some(e) = STATE.with(|s| s.borrow_mut().take()) {
+        a.plan.b.vis.temp = e.temp;
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn begin_for_test(a: &mut EditorApp, inst: i64) -> Vec<(String, i64)> {
+    a.ed.selection = vec![Sel::Comp(inst)];
+    edit(a);
+    STATE.with(|s| s.borrow().as_ref().map(|e| e.ses.members.clone())).unwrap_or_default()
+}
+
+#[cfg(test)]
+pub(crate) fn finish_for_test(a: &mut EditorApp) {
+    finish(a);
 }
 
 /// Ends the session: the instance shows again.
