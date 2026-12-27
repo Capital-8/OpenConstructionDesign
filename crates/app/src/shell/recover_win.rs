@@ -11,7 +11,7 @@ use crate::jobs::{Job, Poll};
 use crate::ui_kit as kit;
 use ddc_model::{Model, ProjectLock, SnapInfo, TableDiff};
 use ddc_ui::notify::Level;
-use ddc_ui::theme::{control, icon_size, layout, ribbon, space, stroke, ControlSize, Role};
+use ddc_ui::theme::{control, icon_size, layout, space, stroke, ControlSize, Role};
 use ddc_ui::widgets::{self, Button, Tone};
 use egui::{self, RichText};
 use std::path::{Path, PathBuf};
