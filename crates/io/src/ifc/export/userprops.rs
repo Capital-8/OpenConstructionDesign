@@ -404,9 +404,6 @@ pub(super) fn write(
             },
         };
         // rows of an element this export does not write leave no set, and there is no product
-        if el.sets.is_empty() {
-            continue;
-        }
         let ent = target(c, &k, id);
         let Element { sets, qsets, vtypes, on_type } = el;
         let (qs, vt, typed) = (qsets.as_ref(), vtypes.as_ref(), on_type.as_ref());
