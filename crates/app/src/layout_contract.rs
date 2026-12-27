@@ -917,6 +917,26 @@ fn issues_form_en_ru() {
     issues(Lang::Ru, true);
 }
 
+/// On a short screen the fields scroll and both buttons stay whole inside the window.
+fn issues_form_short(lang: Lang) {
+    let mut app = app_in(lang);
+    let t = |k: &'static str| crate::tr_in(lang, k, &[]);
+    for (name, screen) in QA_SCREENS {
+        let p = probe_on(dialog_id("ag4.issue_new"), screen, |ctx| crate::issues_ui::layout_frame(&mut app, ctx, true));
+        let tag = format!("ag4.issue_new {name} {lang:?}");
+        assert_card(&tag, &p, lang, Some(&t("issues.new.create")), Some(&t("issues.new.title")));
+        let cancel = named(&p, &t("issues.new.cancel")).unwrap_or_else(|| panic!("{tag}: no Cancel"));
+        assert!(p.inner.expect("window").expand(EPS).contains_rect(cancel.rect), "{tag}: Cancel {:?}", cancel.rect);
+    }
+}
+
+#[test]
+fn issues_form_keeps_its_buttons_on_a_short_screen() {
+    for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Th] {
+        crate::with_test_locale(lang, || issues_form_short(lang));
+    }
+}
+
 fn xlsx_preview(lang: Lang) {
     use crate::shell::xlsx_win::XlsxPreview;
     let mut app = app_in(lang);
@@ -1960,6 +1980,7 @@ fn ai_access(lang: Lang, on: bool) {
         assert!(r.max.x <= inner.max.x + EPS, "{tag}: drafts line past the window");
         let stem = match lang {
             Lang::Ru => "\u{43f}\u{440}\u{438}\u{43c}\u{435}\u{43d}",
+            Lang::Ar => "\u{62a}\u{637}\u{628}\u{651}\u{642}",
             _ => "apply",
         };
         assert!(drafts.contains(stem), "{tag}: the line names the person's apply");
@@ -2870,9 +2891,11 @@ fn xlsx_workspace(lang: Lang) {
     let quiet = XlCase { changes: 30, no_base: false, proposals: 1, issues: 0, long: false };
     let bare = XlCase { proposals: 0, ..quiet };
     let word = if ru {
-        "\u{41a} \u{41f}\u{420}\u{41e}\u{412}\u{415}\u{420}\u{41a}\u{415}"
+        "\u{41a} \u{41f}\u{420}\u{41e}\u{412}\u{415}\u{420}\u{41a}\u{415}".to_string()
+    } else if lang == Lang::En {
+        "TO CHECK".to_string()
     } else {
-        "TO CHECK"
+        crate::tr_in(lang, "xlsx_confirm.to_check", &[("n", "")]).trim().to_uppercase()
     };
     let mut open_boxes = 0;
     for (name, case) in [("heavy", &heavy), ("long", &long)] {
@@ -2880,7 +2903,7 @@ fn xlsx_workspace(lang: Lang) {
         assert_contract(&format!("xlsx_workspace {name} {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
         assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible; {}", xlsx_stack(&p, case.changes));
-        assert!(p.text.iter().any(|t| t.contains(word)), "{lang:?} {name}: no disclosure");
+        assert!(p.text.iter().any(|t| t.contains(&word)), "{lang:?} {name}: no disclosure");
         let cancel = p
             .controls
             .iter()
@@ -2889,7 +2912,8 @@ fn xlsx_workspace(lang: Lang) {
         let apply = p
             .controls
             .iter()
-            .any(|c| c.role == accesskit::Role::Button && c.rect.left() >= cancel.rect.right());
+            .filter(|c| c.role == accesskit::Role::Button)
+            .any(|c| if lang.is_rtl() { c.rect.right() <= cancel.rect.left() } else { c.rect.left() >= cancel.rect.right() });
         assert!(apply, "{lang:?} {name}: Apply is not in the window");
         open_boxes = checkboxes(&p);
     }

@@ -308,6 +308,8 @@ impl Palette {
             (enter && (!guessing || self.moved)).then(|| rows.get(self.sel).map(key_of)).flatten()
         };
         let d = th.d();
+        let turned = cat.lang.is_rtl();
+        let side = if turned { egui::Align::Max } else { egui::Align::Min };
         crate::z::cover(egui::Id::new("ddc.palette"), crate::z::Z::Menu)
             .anchor(Align2::CENTER_TOP, Vec2::new(0.0, TOP))
             .show(ctx, |ui| {
@@ -321,12 +323,14 @@ impl Palette {
                     .show(ui, |ui| {
                         // the frame's outline takes layout room too: WIDTH is the outer edge
                         ui.set_width(WIDTH - 2.0 * (PAD + outline.width));
+                        ui.with_layout(egui::Layout::top_down(side), |ui| {
                         let before = self.query.clone();
                         let te = egui::TextEdit::singleline(&mut self.query)
                             .hint_text(cat.t("palette.placeholder"))
                             .font(th.font(crate::theme::Role::Title))
                             .frame(false)
                             .margin(egui::Margin::symmetric(8, 0))
+                            .horizontal_align(side)
                             .vertical_align(egui::Align::Center)
                             .desired_width(f32::INFINITY);
                         ui.add_sized(Vec2::new(ui.available_width(), FIELD_H), te).request_focus();
@@ -416,56 +420,66 @@ impl Palette {
                             if matches!(it, Item::Extra(k) if Some(*k) == catch_all) {
                                 fg = th.c("ai.accent");
                             }
+                            // the row is laid out from the left and turned as a whole
+                            let place = |r: egui::Rect| match turned {
+                                true => {
+                                    let sum = rect.left() + rect.right();
+                                    egui::Rect::from_x_y_ranges((sum - r.right())..=(sum - r.left()), r.y_range())
+                                }
+                                false => r,
+                            };
                             let ic = egui::Rect::from_min_size(
                                 rect.left_center() - Vec2::new(-d.pad_x, d.icon / 2.0),
                                 Vec2::splat(d.icon),
                             );
-                            icons.paint(ui, &icon, th.icon_px(), ic, fg);
+                            icons.paint(ui, &icon, th.icon_px(), place(ic), fg);
                             let p = ui.painter();
                             let font = egui::TextStyle::Body.resolve(ui.style());
                             let x = ic.right() + d.gap * 2.0;
                             let right = rect.right_center() - Vec2::new(d.pad_x, 0.0);
+                            // text that ends at `end`, turned with the row; its width
+                            let text_at = |end: f32, s: &str, role, ink| {
+                                let s = crate::rtl::display_for(s, turned).into_owned();
+                                let g = p.layout_no_wrap(s, th.font(role), th.c(ink));
+                                let at = egui::pos2(end - g.size().x, rect.center().y - g.size().y / 2.0);
+                                let w = g.size().x;
+                                p.galley(place(egui::Rect::from_min_size(at, g.size())).min, g, th.c(ink));
+                                w
+                            };
                             let rw = match (&keys, it) {
                                 (Some((k, path)), _) => {
                                     let kw = if k.is_empty() {
                                         0.0
                                     } else {
-                                        super::paint_keycaps(p, th, right, k);
-                                        k.chars().count() as f32 * 8.0
+                                        let kw = super::keycaps_width(p, th, k);
+                                        let caps = egui::Rect::from_min_max(right - Vec2::new(kw, 0.0), right);
+                                        super::paint_keycaps(p, th, place(caps).right_center(), k);
+                                        kw
                                     };
                                     let pw = if path.is_empty() {
                                         0.0
                                     } else {
-                                        p.text(
-                                            right - Vec2::new(kw + d.gap * 2.0, 0.0),
-                                            Align2::RIGHT_CENTER,
-                                            crate::rtl::display(path),
-                                            th.font(crate::theme::Role::Caption),
-                                            th.c("text.secondary"),
-                                        )
-                                        .width()
+                                        let end = right.x - kw - if kw > 0.0 { d.gap * 2.0 } else { 0.0 };
+                                        text_at(end, path, crate::theme::Role::Caption, "text.secondary")
                                     };
                                     kw + if pw > 0.0 { pw + d.gap * 2.0 } else { 0.0 }
                                 }
-                                (None, Item::Extra(k)) => p
-                                    .text(
-                                        right,
-                                        Align2::RIGHT_CENTER,
-                                        &extras[*k].detail,
-                                        th.font(crate::theme::Role::Numeric),
-                                        th.c("text.secondary"),
-                                    )
-                                    .width(),
+                                (None, Item::Extra(k)) => {
+                                    text_at(right.x, &extras[*k].detail, crate::theme::Role::Numeric, "text.secondary")
+                                }
                                 _ => 0.0,
                             };
                             let room = (right.x - rw - d.gap * 2.0 - x).max(40.0);
+                            let label = crate::rtl::display_for(&label, turned).into_owned();
                             let galley = p.layout_no_wrap(label, font, th.c("text.primary"));
                             let clip = egui::Rect::from_min_max(
                                 egui::pos2(x, rect.top()),
                                 egui::pos2(x + room, rect.bottom()),
                             );
-                            p.with_clip_rect(clip).galley(
-                                egui::pos2(x, rect.center().y - galley.size().y / 2.0),
+                            let at = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
+                            let at = place(egui::Rect::from_min_size(at, galley.size())).min;
+                            p.with_clip_rect(place(clip)).galley(
+                                at,
                                 galley,
                                 th.c("text.primary"),
                             );
@@ -474,6 +488,7 @@ impl Palette {
                             }
                         }
                             });
+                        });
                     });
             });
         if picked.is_some() {
@@ -583,6 +598,70 @@ mod tests {
             let opaque = out.shapes.iter().any(|c| opaque_over(&c.shape, area.shrink(2.0)));
             assert!(opaque, "pass {pass}: no opaque fill over the palette {area:?}");
         }
+    }
+
+    /// Name, place and key chips of a row stand apart in every language, whatever the letters of
+    /// the keys measure; read from the right, the name is on the right and the keys on the left.
+    #[test]
+    fn a_row_keeps_name_place_and_keys_apart_in_every_language() {
+        use crate::theme::{Density, Mode};
+        fn texts(s: &egui::Shape, clip: egui::Rect, out: &mut Vec<(String, egui::Rect)>) {
+            match s {
+                egui::Shape::Text(t) => {
+                    let r = t.visual_bounding_rect().intersect(clip);
+                    if r.is_positive() {
+                        out.push((t.galley.text().to_owned(), r));
+                    }
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|x| texts(x, clip, out)),
+                _ => {}
+            }
+        }
+        let ctx = crate::theme::headless_ctx();
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let reg = Registry::builtin();
+        let mut long: Vec<&crate::commands::Command> =
+            reg.all().iter().filter(|c| c.mnemonic.is_some() && !c.shortcuts.is_empty()).collect();
+        let len = |c: &crate::commands::Command| c.mnemonic.as_ref().map_or(0, String::len) + c.shortcuts[0].len();
+        long.sort_by_key(|c| std::cmp::Reverse(len(c)));
+        long.truncate(RECENT_MAX.min(6));
+        assert!(!long.is_empty(), "no command with keys");
+        let mut bad = vec![];
+        for lang in crate::Lang::ALL {
+            let cat = Catalog::new(*lang);
+            let (mut icons, mut p) = (IconCache::default(), Palette::default());
+            p.open = true;
+            long.iter().for_each(|c| p.note_used(&c.id));
+            let mut out = None;
+            for _ in 0..3 {
+                out = Some(ctx.run(Default::default(), |c| {
+                    p.show(c, &th, &cat, &reg, &mut icons);
+                }));
+            }
+            let mut all = vec![];
+            for c in &out.expect("drawn").shapes {
+                texts(&c.shape, c.clip_rect, &mut all);
+            }
+            for c in &long {
+                let name = crate::rtl::display_for(&row_label(&cat, c), lang.is_rtl()).into_owned();
+                let Some((_, at)) = all.iter().find(|(t, _)| *t == name) else {
+                    bad.push(format!("{lang:?} {}: no row", c.id));
+                    continue;
+                };
+                let mut row: Vec<_> = all.iter().filter(|(_, r)| (r.center().y - at.center().y).abs() < ROW_H / 3.0).collect();
+                row.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
+                for w in row.windows(2) {
+                    if w[0].1.right() > w[1].1.left() + 1.0 {
+                        bad.push(format!("{lang:?} {}: {:?} lies on {:?}", c.id, w[0], w[1]));
+                    }
+                }
+                let end = if lang.is_rtl() { row.last() } else { row.first() };
+                if end.is_none_or(|e| e.0 != name) || row.len() < 3 {
+                    bad.push(format!("{lang:?} {}: order {row:?}", c.id));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} faults: {:#?}", bad.len(), &bad[..bad.len().min(12)]);
     }
 
     #[test]

@@ -85,38 +85,24 @@ fn faults(p: &Probe) -> Vec<String> {
 }
 
 /// Arabic is drawn with its letters joined and in the order of the eye; the checks ask for the
-/// text as the catalogue writes it. Adds that wording beside every drawn text it belongs to.
+/// text as it was written. Adds that wording beside every drawn text it belongs to.
 pub(super) fn name_shaped(p: &mut Probe) {
-    thread_local! {
-        static WRITTEN: std::collections::HashMap<String, Vec<String>> = {
-            let cat = Catalog::new(AR);
-            let mut all: std::collections::HashMap<String, Vec<String>> = Default::default();
-            for t in cat.table(AR).values().filter_map(|v| v.as_str()) {
-                let shown = ddc_ui::rtl::display_for(t, true);
-                if *shown != *t {
-                    all.entry(shown.into_owned()).or_default().push(t.to_string());
-                }
-            }
-            all
-        };
-    }
     // only in the run over all windows: other checks ask what is drawn, letter by letter
     if !crate::flag_lang(false).is_rtl() || TURNED.with(|t| t.borrow().is_none()) {
         return;
     }
-    WRITTEN.with(|w| {
-        let texts: Vec<String> = p.text.iter().filter_map(|t| w.get(t)).flatten().cloned().collect();
-        p.text.extend(texts);
-        let spans: Vec<_> = (p.spans.iter())
-            .filter_map(|(t, r)| Some(w.get(t)?.iter().map(move |t| (t.clone(), *r))))
-            .flatten()
-            .collect();
-        p.spans.extend(spans);
-    });
+    let texts: Vec<String> = p.text.iter().filter_map(|t| ddc_ui::rtl::written(t)).collect();
+    p.text.extend(texts);
+    let spans: Vec<_> = p.spans.iter().filter_map(|(t, r)| Some((ddc_ui::rtl::written(t)?, *r))).collect();
+    p.spans.extend(spans);
 }
 
-/// Opens the windows of `list` in Arabic, each on a thread of its own: a check written for a
-/// window read from the left may stop it, what was drawn until then still counts.
+/// Windows whose own check may stop before its end in Arabic, each with the reason. What was
+/// drawn until then is checked all the same.
+const PARTLY: &[(&str, &str)] = &[];
+
+/// Opens the windows of `list` in Arabic, each on a thread of its own. A window whose own check
+/// stops is only partly seen: that is a fault too, unless `PARTLY` names it.
 fn check(list: &[Window]) {
     let mut bad = vec![];
     for (name, open) in list {
@@ -125,6 +111,7 @@ fn check(list: &[Window]) {
         let into = seen.clone();
         let work = move || {
             TURNED.with(|t| *t.borrow_mut() = Some(into));
+            ddc_ui::rtl::keep_written();
             crate::with_test_locale(AR, open);
         };
         let ended = std::thread::scope(|s| {
@@ -133,8 +120,15 @@ fn check(list: &[Window]) {
         let seen = seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Err(e) = ended {
             let why = e.downcast_ref::<String>().cloned().unwrap_or_default();
-            eprintln!("TURNED {name}: stopped after {} frames: {}", seen.windows, why.chars().take(200).collect::<String>());
+            let why_short = why.chars().take(200).collect::<String>();
+            let line = format!("only partly checked, stopped after {} frames: {why_short}", seen.windows);
+            match PARTLY.iter().find(|(n, _)| n == name) {
+                Some((_, reason)) => eprintln!("TURNED {name}: {line} (allowed: {reason})"),
+                None => bad.push(format!("{name}: {line}")),
+            }
             seen.last.iter().filter(|(name, _)| why.contains(name)).for_each(|(_, at)| eprintln!("TURNED   {at}"));
+        } else if PARTLY.iter().any(|(n, _)| n == name) {
+            bad.push(format!("{name}: checked to its end, take it off PARTLY"));
         }
         if seen.windows == 0 {
             bad.push(format!("{name}: no window was drawn"));
@@ -249,6 +243,18 @@ fn by_command(cmd: &str, key: &str) {
     probe_on(id, (1280.0, 720.0), |ctx| a.ui(ctx, None));
 }
 
+/// The export's progress window while its sheets are composed.
+fn dwg_export() {
+    let mut a = app_neutral(AR);
+    for i in 1..=40 {
+        a.ed.model.add_sheet(&ddc_model::SheetDef::new(&i.to_string(), "Plan")).unwrap();
+    }
+    let file = std::env::temp_dir().join(format!("ddc_turned_{}.dwg", std::process::id()));
+    crate::dwg_export::request(None, Some(file));
+    a.run(crate::dwg_export::CMD);
+    probe_on(egui::Id::new("ddc.dwg"), (1280.0, 720.0), |ctx| crate::dwg_export::window(&mut a, ctx));
+}
+
 /// No window makes a column with egui alone: it starts on the left whatever the row does.
 #[test]
 fn windows_make_their_columns_with_the_kit() {
@@ -353,6 +359,8 @@ fn turned_windows_2() {
 #[rustfmt::skip]
 const WINDOWS_3: &[Window] = &[
     ("issues_form", || issues(AR, true)),
+    ("issues_form_short", || issues_form_short(AR)),
+    ("data.export_dwg", dwg_export),
     ("update_news", || update_news(AR)),
     ("find_replace", || { for (mode, levels) in [(false, 0), (true, 0), (true, 14)] { find_replace(AR, mode, levels); } }),
     ("view_templates", || view_templates(AR)),
