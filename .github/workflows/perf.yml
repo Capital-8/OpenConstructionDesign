@@ -508,7 +508,7 @@ jobs:
 
   # the 100k 3D scene of three versions in turn on one machine (tools/measure_3d_100k.py)
   three-build:
-    if: ${{ !!inputs.three_3d }}
+    if: ${{ false }}
     name: build ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -551,7 +551,10 @@ jobs:
           path: out
           retention-days: 3
   three-measure:
-    if: ${{ !!inputs.three_3d }}
+    if: ${{ !cancelled() && !!inputs.three_3d }}
+    permissions:
+      contents: read
+      actions: read
     name: measure 3D in turn
     needs: three-build
     runs-on: ${{ inputs.three_os }}
@@ -562,11 +565,14 @@ jobs:
         with:
           path: exes
           pattern: exe-*
+          # the programs of the finished 3D comparison
+          run-id: 52015294400
+          github-token: ${{ github.token }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
       - run: chmod +x exes/*/ddc-app.exe
         shell: bash
-      - run: python -u tools/measure_3d_100k.py run exes
+      - run: python -u tools/measure_3d_memory.py exes
         env:
           PYTHONIOENCODING: utf-8
           THREE_ELEMENTS: ${{ inputs.three_elements }}
