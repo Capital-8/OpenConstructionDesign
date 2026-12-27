@@ -2675,7 +2675,7 @@ impl Renderer {
             }
             // before the targets change: the picture shown stays until these are linked
             let set = self.sets.iter().position(|s| s.samples == fx.samples && s.format == fmt);
-            if xray && !set.is_some_and(|i| self.ensure_xray(device, i)) {
+            if false && xray && !set.is_some_and(|i| self.ensure_xray(device, i)) {
                 return;
             }
             self.ensure_shadow(device, fx.shadow_px, fx.cascades);
@@ -2707,7 +2707,7 @@ impl Renderer {
             return;
         };
         // an older frame that stays after a failed allocation has its own sample count
-        if xray && !self.ensure_xray(device, set) {
+        if false && xray && !self.ensure_xray(device, set) {
             return;
         }
         let real = fx.realistic && self.ensure_real(device, set, Looks::of(&fx));
