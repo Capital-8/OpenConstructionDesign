@@ -452,6 +452,10 @@ fn a_room_no_walls_close_says_so_on_plan_and_in_the_schedule() {
     r.key(Key::Delete);
     r.frame(vec![]);
     assert!(r.seen.contains(&why), "plan of room {id}: {:?}", r.seen);
+    // the search takes a few frames
+    for _ in 0..40 {
+        r.frame(vec![]);
+    }
     assert_eq!(gaps(&r).len(), 1, "the missing piece is marked on the plan");
     let table = crate::schedule::build(&r.ed, crate::schedule::Cat::Rooms);
     let cell = &table.rows[0].vals[4];
