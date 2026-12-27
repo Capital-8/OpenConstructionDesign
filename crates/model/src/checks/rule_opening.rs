@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Openings and components with a host: the host exists, the opening is inside the wall, openings do not overlap,
-//! and no other wall stands in them.
-
-use std::collections::BTreeMap;
-
-use ddc_geom::math::{v2, V2};
+//! Openings and components with a host: the host exists, the opening is inside the wall, openings do not overlap.
 
 use super::util::{ids, key, Sink, Within};
 use super::{CheckRule, CheckScope, Finding, Fix, Measure, Severity};
-use crate::walls::wall_offset0_or_centred;
 use crate::{Edit, Error, Model, OpeningSpec};
 
 pub(super) struct NoHost;
@@ -214,116 +208,7 @@ impl CheckRule for OpeningOverlap {
                 _ => last = Some((wall, id, b, z0, z1)),
             }
         }
-        walls_in_openings(m, &w, &mut s)?;
         s.done();
         Ok(())
     }
-}
-
-/// How deep a wall must reach into an opening to count, m.
-const IN_OPENING: f64 = 0.02;
-/// A wall ending at a face of the host still stands before the opening, m.
-const BEFORE_FACE: f64 = 0.05;
-
-/// A straight wall in plan and height.
-struct Body {
-    id: i64,
-    level: i64,
-    a: V2,
-    u: V2,
-    len: f64,
-    /// Faces left and right of the axis, along its left normal; `offset0` is the right one.
-    left: f64,
-    right: f64,
-    z0: f64,
-    z1: f64,
-}
-
-impl Body {
-    fn corners(&self, s: (f64, f64), v: (f64, f64)) -> [V2; 4] {
-        let n = v2(-self.u.y, self.u.x);
-        [(s.0, v.0), (s.1, v.0), (s.1, v.1), (s.0, v.1)].map(|(s, v)| self.a + self.u * s + n * v)
-    }
-}
-
-/// How deep two rectangles reach into each other: the least overlap over their four directions.
-fn depth(a: &[V2; 4], b: &[V2; 4]) -> f64 {
-    let span = |p: &[V2; 4], d: V2| p.iter().fold((f64::MAX, f64::MIN), |s, q| (s.0.min(q.dot(d)), s.1.max(q.dot(d))));
-    [a[1] - a[0], a[3] - a[0], b[1] - b[0], b[3] - b[0]]
-        .into_iter()
-        .map(|d| {
-            let d = d * (1.0 / d.len().max(1e-12));
-            let (p, q) = (span(a, d), span(b, d));
-            p.1.min(q.1) - p.0.max(q.0)
-        })
-        .fold(f64::MAX, f64::min)
-}
-
-/// Do the plan boxes of two rectangles touch? Cheap, before `depth`.
-fn near(a: &[V2; 4], b: &[V2; 4]) -> bool {
-    let (x, y) = (|p: V2| p.x, |p: V2| p.y);
-    [x as fn(V2) -> f64, y].into_iter().all(|f| {
-        let span = |r: &[V2; 4]| r.iter().fold((f64::MAX, f64::MIN), |s, &p| (s.0.min(f(p)), s.1.max(f(p))));
-        let (p, q) = (span(a), span(b));
-        p.0 <= q.1 && q.0 <= p.1
-    })
-}
-
-/// Walls that cross a door or window of another wall. Walls along the host are left to `wall_overlap`.
-fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error> {
-    let sql = format!(
-        "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, w.offset0, \
-         (SELECT COALESCE(SUM(thickness), 0) FROM wall_type_layer l WHERE l.wtype=w.wtype), w.base_offset, w.height \
-         FROM wall w WHERE w.bulge=0{} ORDER BY w.id",
-        w.level_sql("w.level")
-    );
-    let mut st = m.db.prepare(&sql)?;
-    let walls: BTreeMap<i64, Body> = st
-        .query_map([], |r| {
-            let (a, b) = (v2(r.get(2)?, r.get(3)?), v2(r.get(4)?, r.get(5)?));
-            let t: f64 = r.get(7)?;
-            let right = wall_offset0_or_centred(r.get(6)?, t);
-            let len = (b - a).len();
-            let (base, height): (f64, f64) = (r.get(8)?, r.get(9)?);
-            let u = (b - a) * (1.0 / len.max(1e-12));
-            let id = r.get(0)?;
-            Ok((id, Body { id, level: r.get(1)?, a, u, len, left: right + t, right, z0: base, z1: base + height }))
-        })?
-        .collect::<Result<_, _>>()?;
-    let mut levels: BTreeMap<i64, Vec<&Body>> = BTreeMap::new();
-    for b in walls.values() {
-        levels.entry(b.level).or_default().push(b);
-    }
-    let mut st = m.db.prepare("SELECT id, wall, along, width, sill, height FROM opening ORDER BY id")?;
-    let mut rows = st.query([])?;
-    while let Some(r) = rows.next()? {
-        let (id, wall): (i64, i64) = (r.get(0)?, r.get(1)?);
-        let (along, width, sill, height): (f64, f64, f64, f64) = (r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?);
-        let Some(host) = walls.get(&wall) else { continue };
-        let hole = host.corners((along, along + width), (host.right - BEFORE_FACE, host.left + BEFORE_FACE));
-        let (z0, z1) = (host.z0 + sill, host.z0 + sill + height);
-        for o in levels.get(&host.level).into_iter().flatten() {
-            // 0.1: within 6 degrees of the host
-            if o.id == host.id || host.u.cross(o.u).abs() < 0.1 || o.z0 >= z1 - 1e-6 || o.z1 <= z0 + 1e-6 {
-                continue;
-            }
-            let body = o.corners((0.0, o.len), (o.right, o.left));
-            if !near(&hole, &body) {
-                continue;
-            }
-            let deep = depth(&hole, &body);
-            if deep > IN_OPENING && (w.has("opening", id) || w.has("wall", o.id)) {
-                s.add(
-                    Severity::Warning,
-                    vec![key("opening", id), key("wall", o.id)],
-                    None,
-                    "ai.check.wall_in_opening",
-                    vec![],
-                    Fix::None,
-                    Measure::new(deep, IN_OPENING, "m"),
-                );
-            }
-        }
-    }
-    Ok(())
 }
