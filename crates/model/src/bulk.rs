@@ -325,6 +325,14 @@ impl Model {
                     _ => None,
                 })
                 .collect();
+            let busy_columns: HashSet<i64> = edits
+                .iter()
+                .filter_map(|e| match e {
+                    Edit::Column { id, .. } | Edit::DeleteColumn(id) => Some(*id),
+                    Edit::Delete { table: "col", id } => Some(*id),
+                    _ => None,
+                })
+                .collect();
             let mut followed = vec![];
             let mut note = crate::FloorFollow::default();
             // the undo of each edit by itself: they run newest first, since an edit saves rows as the
@@ -724,6 +732,13 @@ impl Model {
                             }
                             followed.push(m.wall);
                         }
+                        let columns = crate::floor_follow::plan_columns(
+                            db, *id, *level, *offset, &busy_columns, &mut note,
+                        )?;
+                        for (column, base) in columns {
+                            inv = snap(db, inv, &mut seen, "col", "id", column)?;
+                            exec(db, "UPDATE col SET base_offset=?2 WHERE id=?1", params![column, base])?;
+                        }
                         inv = snap(db, inv, &mut seen, "slab", "id", *id)?;
                         let n = exec(
                             db,
@@ -859,6 +874,8 @@ impl Model {
         self.floor_follow.moved.extend(note.moved);
         self.floor_follow.partial.extend(note.partial);
         self.floor_follow.kept.extend(note.kept);
+        self.floor_follow.columns.extend(note.columns);
+        self.floor_follow.columns_kept.extend(note.columns_kept);
     }
 }
 
