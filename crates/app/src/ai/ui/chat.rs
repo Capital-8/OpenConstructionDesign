@@ -521,9 +521,20 @@ pub(super) fn dialog(
         .map(|p| ddc_ai::profile::url_origin(&p.base_url))
         .unwrap_or_else(|| cx.cat.t("ai.att.host_none"));
     super::attach_ui::preview(ui.ctx(), st, cx, &host, acts);
+    let asked_h = picture_question(ui, st, cx, acts);
     // not connected and nothing said yet: no dead composer or status, but a plan keeps its actions
     let connect = shows_connect_cta(state, st.log.is_empty()) || !with_composer;
     let pending = f.plan.as_deref().filter(|p| !p.items.is_empty());
+    // too low for the question and the input: the input waits for the answer, its text is kept
+    let rest_mem = egui::Id::new("ddc.ai.foot_rest").with(ui.id());
+    let rest_was = ui.ctx().data(|d| d.get_temp::<f32>(rest_mem)).unwrap_or_default();
+    let plan_min = if pending.is_some() { FOOT_MIN_ROWS * cx.th.d().row } else { 0.0 };
+    let waits = !connect && asked_h > 0.0 && ui.available_height() < rest_was + plan_min;
+    if waits {
+        st.focus_input |= st.composer_focused;
+        above = None;
+    }
+    let connect = connect || waits;
     // before the first words the input stands in the middle of the panel, with the examples
     let hero = !connect && above.is_none() && st.chips_at_input && greets(st, f, state) && ui.available_height() >= ICON_ROOM;
     let mut composer_h = 0.0;
@@ -585,6 +596,11 @@ pub(super) fn dialog(
         }
         if !connect {
             card::set_input(foot.response.rect);
+            let rest = (composer_h - plan_part.0).max(0.0);
+            ui.ctx().data_mut(|d| d.insert_temp(rest_mem, rest));
+            if asked_h > 0.0 && (rest - rest_was).abs() > 0.5 {
+                ui.ctx().request_repaint();
+            }
         }
     }
     let talk = egui::CentralPanel::default()
@@ -640,8 +656,32 @@ pub(super) fn dialog(
     // or the card would shrink with its own cap
     if st.card.in_card {
         let hidden = (plan_part.1 - plan_part.0).max(0.0);
-        card::note_need(ui.ctx(), composer_h + hidden + talk.inner);
+        card::note_need(ui.ctx(), asked_h + composer_h + hidden + talk.inner);
     }
+}
+
+/// The question about pictures stands above the talk and outside its scrolling: nobody can press
+/// its Allow with the text out of view. Returns its height, 0 when nothing is asked.
+fn picture_question(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> f32 {
+    if st.picture_ask.is_none() {
+        // the question takes one id: without it the widgets below keep theirs, and the keyboard
+        ui.skip_ahead_auto_ids(1);
+        return 0.0;
+    }
+    let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
+    ui.scope(|ui| {
+        let out = egui::ScrollArea::vertical()
+            .id_salt("ddc.ai.picture_question")
+            .max_height(ui.available_height())
+            .auto_shrink([false, true])
+            .kit_show(ui, |ui| {
+                ui.set_width(ui.available_width().min(text_w));
+                consent::picture_card(ui, st, cx, acts);
+            });
+        ui.add_space(space::SM);
+        out.content_size.y + space::SM
+    })
+    .inner
 }
 
 /// The talk's scroll area: it keeps to its end, except while a tab just opened is read.
@@ -855,7 +895,6 @@ fn body(
         PanelState::LocalOnlyBlocked => local_blocked(ui, cx, acts),
         _ => {}
     }
-    consent::picture_card(ui, st, cx, acts);
     if let Some(p) = pending {
         ui.add_space(space::SM);
         // a new draft opens at its counts line, also under a long conversation; each tab's talk

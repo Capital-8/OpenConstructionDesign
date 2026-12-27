@@ -112,13 +112,13 @@ pub(super) fn picture_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Ve
     };
     kit::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(cat.t("ai.pictures.title")).font(th.font(Role::BodyStrong)).color(th.c("text.primary")));
+        kit::say(ui, th, &cat.t("ai.pictures.title"), Role::BodyStrong, "text.primary");
         let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
-        ui.add(egui::Label::new(RichText::new(body).font(th.font(Role::Label)).color(th.c("text.primary"))).wrap());
+        kit::say(ui, th, &body, Role::Label, "text.primary");
         kit::caption(ui, th, &cat.t("ai.pictures.kept"));
         ui.add_space(space::SM);
         // no key grants it: only a click does
-        ui.horizontal_wrapped(|ui| {
+        kit::row_wrapped(ui, |ui| {
             if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: true });
             }
