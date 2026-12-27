@@ -843,6 +843,9 @@ pub(crate) fn apply(
                         map.openings.insert(o, no);
                     }
                     dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])?;
+                    // older files may still hold a profile of a wall that went on this id
+                    s.save_over(db, "wall_profile", "wall", n)?;
+                    db.execute("DELETE FROM wall_profile WHERE wall=?1", [n])?;
                     dup_rows(db, "wall_profile", "wall", id0, &[("wall", n)])?;
                 }
                 Target::Opening(_) => {
