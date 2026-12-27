@@ -1115,7 +1115,7 @@ impl EditorApp {
         // under the whole ribbon, not only its tab strip
         let top = self.chrome.tasks.canvas.map_or(ribbon::TAB_H, |a| a.top());
         egui::Area::new(egui::Id::new("recover_banner"))
-            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top + space::SM))
+            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, { let _ = top; ribbon::TAB_H + space::XL }))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
