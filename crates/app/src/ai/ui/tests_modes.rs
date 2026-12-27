@@ -328,10 +328,13 @@ fn recent_strip_keeps_off_the_input_of_the_chat_tab() {
             sh.app.run("view.plan");
             sh.resize(size);
             sh.settle();
-            sh.app.run("view.zoom_fit");
+            // the strip shows for a few seconds after a use it has not seen yet
+            ddc_ui::frecency::note("view.zoom_fit");
             sh.settle();
             assert!(sh.app.sbar.recent.rect().is_some(), "{size:?} {state:?}: over the plan a command brings it");
             sh.app.run(AiMode::Chat.command());
+            sh.settle();
+            ddc_ui::frecency::note("view.zoom_all");
             for n in 0..40 {
                 sh.pass(vec![]);
                 let r = sh.app.sbar.recent.rect();
