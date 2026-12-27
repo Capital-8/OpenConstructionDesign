@@ -466,7 +466,7 @@ mod tests {
             ("hidden", |a, e| a.plan.b.vis.hide_link(e)),
             ("isolated", |a, e| a.plan.b.vis.isolate_link(e)),
             ("hidden for good", |a, e| {
-                a.plan.b.vis.hidden_links.insert(e);
+                std::sync::Arc::make_mut(&mut a.plan.b.vis.hidden_links).insert(e);
             }),
         ];
         for (what, set) in hides {
