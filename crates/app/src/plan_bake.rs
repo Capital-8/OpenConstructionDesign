@@ -100,7 +100,7 @@ impl Baked {
     /// or stretch the lines too much.
     fn stretched(&self, place: &Place) -> Option<egui::Mesh> {
         let ratio = place.scale / self.scale;
-        if !(1.0 / STRETCH..=STRETCH).contains(&ratio) {
+        if true || !(1.0 / STRETCH..=STRETCH).contains(&ratio) {
             return None;
         }
         let (k, d) = place.stretch(self.at, self.scale);
