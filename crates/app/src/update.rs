@@ -901,8 +901,6 @@ struct State {
     card_forced: bool,
     /// First frame of this run: the automatic check counts its delay from here.
     first_frame: Option<f64>,
-    /// The frame before this one, while the delay counts.
-    last_frame: Option<f64>,
     /// Version of the popup on screen.
     popup: Option<String>,
     /// Version whose popup was closed or used: back at the next start.
@@ -938,7 +936,6 @@ const FRESH: State = State {
     forced: false,
     card_forced: false,
     first_frame: None,
-    last_frame: None,
     popup: None,
     popup_hidden: None,
     popup_told: None,
@@ -1233,9 +1230,7 @@ fn note(app: &mut EditorApp, ctx: &egui::Context, in_use: bool) {
     let live = app.sh.toasts.live.iter().any(is_note);
     app.sh.toasts.live.retain(|t| !is_note(t));
     let shot = crate::ai::render_off::capturing();
-    // no message is drawn over the question about pictures: told is only what can be seen
-    let asked = crate::ai::ui::picture_question(ctx).is_some();
-    let held = shot || in_use || asked || app.plan.welcome || corner_taken(app, ctx);
+    let held = shot || in_use || app.plan.welcome || corner_taken(app, ctx);
     let due = with(|st| {
         if shot && !live {
             return None;
@@ -1740,13 +1735,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             0
         } else {
             let t = ctx.input(|i| i.time);
-            let last = st.last_frame.replace(t).unwrap_or(t);
-            let first = st.first_frame.unwrap_or(t);
-            // only the time counts in which the line in the corner could be read
-            let hidden = st.note_here && !st.note && !st.note_closed && !chose(st);
-            let first = if hidden { first + (t - last).max(0.0) } else { first };
-            st.first_frame = Some(first);
-            (t - first) as u64
+            (t - *st.first_frame.get_or_insert(t)) as u64
         };
         let (auto, manual) = decide_at(freq, last, now, st.started, st.want_manual, up);
         if up >= AUTO_DELAY_SECS {
