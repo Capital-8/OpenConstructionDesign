@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4
 
-- A generated building gets the doors its people and ways out need: another outside door where the way out is too long or exits are missing, a second door for a crowded room.
+- A generated building gets the doors its people and ways out need: another outside door where the way out is too long or exits are missing, a second door for a crowded room. A door into a courtyard walled all round no longer counts as an exit, so the checks may now report missing exits there.
 
 ## 2.1.3 (2026-12-27)
 
