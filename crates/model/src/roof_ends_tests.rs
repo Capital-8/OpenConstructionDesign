@@ -185,7 +185,32 @@ fn the_low_face_of_a_wall_thicker_than_the_roof_stays_in_it() {
     assert!(bad.is_empty(), "(form, wall, slab, slope, wall number, above the roof): {bad:?}");
 }
 
-/// The ends of an arc wall are not followed past its axis; its top never gets higher than it was.
+/// The corner joint carries an arc wall past its axis end: its top follows the slope down there.
+#[test]
+fn an_arc_wall_follows_the_slope_past_its_corners() {
+    for bulge in [0.2, -0.2] {
+        for roof_first in [false, true] {
+            let mut h = house(0.4, 0.2);
+            let early = roof_first.then(|| h.roof(&SQUARE, &[1, 3], 35.0, 2.5));
+            let spec = WallSpec { a: SQUARE[1], b: SQUARE[2], level: h.level, base_offset: 0.0, height: 9.0, wall_type: h.wall_type, offset0: None };
+            let w = h.m.add_arc_wall(&spec, bulge).unwrap();
+            for (a, b) in [(0, 1), (2, 3), (3, 0)] {
+                h.wall(SQUARE[a], SQUARE[b], 9.0);
+            }
+            let roof = early.unwrap_or_else(|| h.roof(&SQUARE, &[1, 3], 35.0, 2.5));
+            let (top, g) = (h.top(w).unwrap(), h.m.roof_geometry(roof).unwrap());
+            let ax = ddc_geom::arc::ArcAxis::new(v2(10.0, 0.0), v2(10.0, 8.0), bulge, ddc_geom::Tol::default()).unwrap();
+            for (end, out) in [(0.0, -0.2), (ax.length(), 0.2)] {
+                let p = ax.point_at(end) + ax.tangent_at(end) * out;
+                let (at, past) = (ddc_geom::top::height_at(&top, end), ddc_geom::top::height_at(&top, end + out));
+                let under = g.underside_at(p, h.slab).unwrap();
+                assert!(past < at - 0.05 && past <= under + 1e-3, "bulge {bulge}, roof first {roof_first}, end {end}: {past} m past it, {at} m at it, the roof is at {under} m");
+            }
+        }
+    }
+}
+
+/// An arc wall that no other wall meets: its top never gets higher than it was.
 #[test]
 fn an_arc_wall_is_not_drawn_higher_than_before() {
     let mut old: Vec<Vec<P>> = vec![];
