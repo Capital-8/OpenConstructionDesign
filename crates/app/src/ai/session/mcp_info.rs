@@ -3,7 +3,7 @@
 //! `project_info`, `journal_read`, `save_project` and the file exports for MCP clients. An export writes one
 //! new file into one folder next to the saved project and nothing else: a client never names a path.
 
-use super::mcp_core::reply;
+use super::mcp_core::{not_run, reply};
 use super::*;
 use ddc_ai::mcp::tools as mcp_tools;
 
@@ -15,6 +15,11 @@ const JOURNAL_ENVELOPE_MAX: usize = ddc_ai::limits::JOURNAL_ENVELOPE_BYTES.us();
 
 /// Said with an export when the person's editor holds work the .ddc on disk does not.
 const UNSAVED: &str = "the project has changes not saved to its file yet: the export has them, the .ddc on disk does not";
+
+/// Nothing was written: an error to the client, never an answer that reads as done.
+fn refused(why: &str) -> ToolOutcome {
+    not_run("refused", why, ErrorCode::NotAllowed, why)
+}
 
 /// The only folder an agent's exports go to: `<project stem>.exports` beside the project.
 pub(super) fn export_dir(project: &Path) -> Option<PathBuf> {
@@ -120,7 +125,11 @@ impl Core {
             out.push(j);
         }
         let next = if more { rows.last().map_or(J::Null, |e| json!(e.seq)) } else { J::Null };
-        ToolOutcome::ok(reply(&[("entries", J::from(out)), ("next_after", next)]))
+        let total: i64 = match m.sql().query_row("SELECT count(*) FROM op WHERE seq>?1", [after], |r| r.get(0)) {
+            Ok(n) => n,
+            Err(e) => return ToolOutcome::error(e.to_string()),
+        };
+        ToolOutcome::ok(reply(&[("entries", J::from(out)), ("total_after", json!(total)), ("next_after", next)]))
     }
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
@@ -187,10 +196,7 @@ impl Core {
     /// so nothing is written here.
     pub(super) fn save_project_tool(&mut self) -> ToolOutcome {
         let Some(file) = self.project_file().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())) else {
-            return ToolOutcome::ok(reply(&[
-                ("status", json!("refused")),
-                ("reason", json!("the project has no file yet: the person saves it once with File > Save as")),
-            ]));
+            return refused("the project has no file yet: the person saves it once with File > Save as");
         };
         self.send(FromWorker::SaveOffer { file });
         ToolOutcome::ok(reply(&[
@@ -207,14 +213,11 @@ impl Core {
         ext: &str,
         make: impl FnOnce(&mut Self, &Path, &str) -> Result<Vec<String>, String>,
     ) -> ToolOutcome {
-        let refuse = |why: &str| {
-            ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
-        };
         let Some(proj) = self.project_file() else {
-            return refuse("save the project first: the export goes into a folder next to it");
+            return refused("save the project first: the export goes into a folder next to it");
         };
         let Some(dir) = export_dir(&proj) else {
-            return refuse("no exports folder for this project");
+            return refused("no exports folder for this project");
         };
         let file = args["file"].as_str().unwrap_or_default();
         match write_new(&dir, file, ext, |tmp| make(self, tmp, file)) {
@@ -237,7 +240,7 @@ impl Core {
                 }
                 ToolOutcome::ok(reply(&fields))
             }
-            Err(NotWritten::Refused(why)) => refuse(&why),
+            Err(NotWritten::Refused(why)) => refused(&why),
             Err(NotWritten::Failed(e)) => ToolOutcome::error(format!("export failed: {e}")),
         }
     }
@@ -354,19 +357,16 @@ impl Core {
     /// Writes the analytical energy model into the exports folder: gbXML for `.gbxml` and `.xml`,
     /// an EnergyPlus input file for `.idf`. The model is only read.
     pub(super) fn export_energy_tool(&mut self, args: &J) -> ToolOutcome {
-        let refuse = |why: &str| {
-            ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
-        };
         let Some(proj) = self.project_file() else {
-            return refuse("save the project first: the export goes into a folder next to it");
+            return refused("save the project first: the export goes into a folder next to it");
         };
         let Some(dir) = export_dir(&proj) else {
-            return refuse("no exports folder for this project");
+            return refused("no exports folder for this project");
         };
         let file = args["file"].as_str().unwrap_or_default();
         let target = match target_with(&dir, file, &["gbxml", "xml", "idf"]) {
             Ok(t) => t,
-            Err(e) => return refuse(&e),
+            Err(e) => return refused(&e),
         };
         let idf = target.extension().is_some_and(|e| e.eq_ignore_ascii_case("idf"));
         let made = if idf {
@@ -376,22 +376,22 @@ impl Core {
         };
         let (text, model) = match made {
             Ok(x) => x,
-            Err(e) => return refuse(&e),
+            Err(e) => return refused(&e),
         };
         if let Err(NotWritten::Refused(why) | NotWritten::Failed(why)) = beside_project(&dir, &target) {
-            return refuse(&why);
+            return refused(&why);
         }
         if std::fs::create_dir_all(&dir).is_err() {
-            return refuse("the exports folder cannot be created");
+            return refused("the exports folder cannot be created");
         }
         if target.exists() {
-            return refuse("a file with this name already exists");
+            return refused("a file with this name already exists");
         }
         if let Err(e) = ddc_io::fsutil::replace_durably_bytes(&target, text.as_bytes()) {
             return ToolOutcome::error(format!("export failed: {e}"));
         }
         let s = model.summary();
-        let notes: Vec<&String> = model.warnings.iter().take(10).collect();
+        let notes: Vec<&String> = model.warnings.iter().take(NOTES).collect();
         let mut fields = vec![
             ("status", json!("exported")),
             ("file", json!(file)),
@@ -404,6 +404,7 @@ impl Core {
             ("openings", json!(s.openings)),
             ("constructions", json!(s.constructions)),
             ("floor_area_m2", json!((s.floor_area * 100.0).round() / 100.0)),
+            ("notes_total", json!(model.warnings.len())),
             ("notes", json!(notes)),
         ];
         if self.live_unsaved {
