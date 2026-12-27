@@ -75,7 +75,15 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
     assert_eq!(live_hash(&app.ed.model), before, "the first pick only opens the card");
     let ctx = ddc_ui::theme::headless_ctx();
     app.sh.theme.apply(&ctx);
-    let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::ai::ui::show(&mut app, c));
+    // the panel's state, then the card over the views, as the shell draws them
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0));
+    for _ in 0..3 {
+        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        let _ = ctx.run(input, |c| {
+            ddc_app::ai::ui::show(&mut app, c);
+            ddc_app::ai::ui::card::frame(&mut app, c, screen);
+        });
+    }
     assert_eq!(live_hash(&app.ed.model), before);
 
     // the second pick applies the card that was shown
