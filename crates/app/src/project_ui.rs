@@ -161,8 +161,6 @@ pub struct State {
     close_now: bool,
     /// The window was asked to close under a long job: `false` asks, `true` waits for its end.
     job_close: Option<bool>,
-    /// "Cancel the job and close" was chosen.
-    drop_job: bool,
     sent: String,
     applied: String,
     /// A project to open from a surface that has no `EditorApp` at hand (next frame).
@@ -437,7 +435,7 @@ fn handle_close(a: &mut EditorApp, ctx: &egui::Context) {
 
 /// `true` when the close has to wait.
 fn close_asked(a: &mut EditorApp, ctx: &egui::Context) -> bool {
-    if a.big.busy() && !a.project_ui.drop_job {
+    if a.big.asks_at_close() {
         a.project_ui.job_close = Some(false);
         return true;
     }
@@ -456,8 +454,7 @@ fn job_close_act(a: &mut EditorApp, ctx: &egui::Context, act: JobClose) {
         JobClose::Wait => a.project_ui.job_close = Some(true),
         JobClose::Stay => a.project_ui.job_close = None,
         JobClose::Cancel => {
-            a.big.cancel_job();
-            a.project_ui.drop_job = true;
+            a.big.stop();
             a.project_ui.job_close = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
@@ -465,14 +462,11 @@ fn job_close_act(a: &mut EditorApp, ctx: &egui::Context, act: JobClose) {
 }
 
 fn job_close_window(a: &mut EditorApp, ctx: &egui::Context) {
-    if !a.big.busy() {
-        a.project_ui.drop_job = false;
-    }
     let Some(waiting) = a.project_ui.job_close else {
         return;
     };
     if waiting {
-        if !a.big.busy() {
+        if !a.big.asks_at_close() {
             a.project_ui.job_close = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
