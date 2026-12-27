@@ -113,12 +113,9 @@ pub(super) struct Before {
 
 pub(super) fn before(db: &Connection, kind: &str, id: i64) -> Result<Before, ddc_model::Error> {
     let get = |key: &str| {
-        db.query_row(
-            "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
-            params![kind, id, key],
-            |r| r.get::<_, String>(0),
-        )
-        .optional()
+        db.prepare_cached("SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
+            .query_row(params![kind, id, key], |r| r.get::<_, String>(0))
+            .optional()
     };
     Ok(Before { stated: get(FILE_STATED)?, unstated: get(STATUS_NOT_GIVEN)?.is_some() })
 }
@@ -146,10 +143,8 @@ pub(super) fn row(
     let mut keep = |key: &str, value: &str| -> Result<(), ddc_model::Error> {
         snaps.watermark(db, "prop")?;
         snaps.save(db, "prop", "ref", id)?;
-        db.execute(
-            "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,'')",
-            params![kind, id, key, value],
-        )?;
+        db.prepare_cached("INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,'')")?
+            .execute(params![kind, id, key, value])?;
         Ok(())
     };
     let unstated = was.as_ref().map_or(mark && now.is_none(), |w| w.unstated);
@@ -166,11 +161,8 @@ pub(super) fn row(
     let e = of(said, phases, rest, &mut vec![]);
     if was.is_some() {
         let held: Option<(i64, Option<i64>)> = db
-            .query_row(
-                "SELECT created, demolished FROM elem_phase WHERE kind=?1 AND ref=?2",
-                params![kind, id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .prepare_cached("SELECT created, demolished FROM elem_phase WHERE kind=?1 AND ref=?2")?
+            .query_row(params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         let held = held.map_or_else(
             || phases.first().map(|p| ElemPhase { created: p.id, demolished: None }),
