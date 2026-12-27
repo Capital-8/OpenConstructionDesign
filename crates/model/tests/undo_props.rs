@@ -79,6 +79,12 @@ fn content_hash(m: &Model) -> u64 {
 
 /// Rows as text per table; used for failure diffs.
 fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
+    // the stamp of a journal row is a nonce: a replay writes another one
+    dump_without(m, &["stamp"])
+}
+
+/// `skipped` names columns of the journal table that are left out.
+fn dump_without(m: &Model, skipped: &[&str]) -> Vec<(String, Vec<String>)> {
     let db = m.sql();
     let mut st = db
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -95,16 +101,17 @@ fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
             .prepare(&format!("SELECT * FROM \"{t}\" ORDER BY {}", row_order(db, &t)))
             .unwrap();
         let n = q.column_count();
-        // the stamp of a journal row is a nonce: a replay writes another one
-        let skip = if t == "op" {
-            q.column_names().position(|c| c == "stamp")
-        } else {
-            None
-        };
+        let skip: Vec<usize> = q
+            .column_names()
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| t == "op" && skipped.contains(c))
+            .map(|(i, _)| i)
+            .collect();
         let mut rows = q.query([]).unwrap();
         while let Some(r) = rows.next().unwrap() {
             let cells: Vec<String> = (0..n)
-                .filter(|i| Some(*i) != skip)
+                .filter(|i| !skip.contains(i))
                 .map(|i| format!("{:?}", r.get::<_, Value>(i).unwrap()))
                 .collect();
             // the project identity is random per project, not content
@@ -683,6 +690,9 @@ fn broken(ops: &[Op], path: &str) -> Result<(), String> {
     m.duplicate_wall_type(ids(&m, "wall_type")[0], "W2").unwrap();
     let start = journal_len(&m);
     let mut states = vec![dump(&m)];
+    // a replay runs later, so it is compared without the time of each entry
+    let timeless = |m: &Model| dump_without(m, &["stamp", "ts"]);
+    let mut replayed = vec![timeless(&m)];
     let mut done: Vec<&Op> = vec![];
     for (step, op) in ops.iter().enumerate() {
         let len = journal_len(&m);
@@ -691,6 +701,7 @@ fn broken(ops: &[Op], path: &str) -> Result<(), String> {
         let changed = journal_len(&m) - len;
         if ok && changed == 1 {
             states.push(now);
+            replayed.push(timeless(&m));
             done.push(op);
         } else if changed != 0 || &now != states.last().unwrap() {
             let d = diff(&now, states.last().unwrap());
@@ -729,9 +740,9 @@ fn broken(ops: &[Op], path: &str) -> Result<(), String> {
         if !apply(&mut m, op) {
             return Err(format!("redo: {op:?} refused"));
         }
-        let now = dump(&m);
-        if now != states[k + 1] {
-            return Err(format!("redo: {op:?}{}", diff(&now, &states[k + 1])));
+        let now = timeless(&m);
+        if now != replayed[k + 1] {
+            return Err(format!("redo: {op:?}{}", diff(&now, &replayed[k + 1])));
         }
     }
     Ok(())
@@ -772,6 +783,8 @@ fn random_model(seeds: std::ops::Range<u64>, steps: usize) {
     let only: Option<u64> = std::env::var("DDC_RANDOM_SEED").ok().and_then(|s| s.parse().ok());
     let t = std::time::Instant::now();
     let mut ran = 0;
+    let mut failed = 0;
+    let mut found: Vec<(String, String)> = vec![];
     for seed in seeds.filter(|s| only.is_none_or(|o| o == *s)) {
         let path = std::env::temp_dir().join(format!("random_ops_{}_{seed}.ddc", std::process::id()));
         let path = path.to_str().unwrap().to_string();
@@ -791,12 +804,25 @@ fn random_model(seeds: std::ops::Range<u64>, steps: usize) {
             let rule = why.split(':').next().unwrap_or("").to_string();
             let short = shrink(ops, &rule, &path);
             let why = failure(&short, &path).unwrap_or(why);
-            panic!("DDC_RANDOM_SEED={seed} DDC_RANDOM_STEPS={steps}\n{why}\nshortest sequence: {short:#?}");
+            // one report for each rule and last command of the shortened sequence
+            let last = short.last().map(|o| format!("{o:?}")).unwrap_or_default();
+            let kind = format!("{rule} {}", last.split(['(', ' ']).next().unwrap_or(""));
+            if found.iter().all(|(k, _)| *k != kind) {
+                let report = format!("DDC_RANDOM_SEED={seed} DDC_RANDOM_STEPS={steps}\n{why}\nshortest sequence: {short:#?}");
+                found.push((kind, report));
+            }
+            // shrinking is slow, so a run stops after enough failing seeds
+            failed += 1;
+            if failed == 8 {
+                break;
+            }
         }
         let _ = std::fs::remove_file(&path);
         ran += 1;
     }
     eprintln!("RANDOM seeds={ran} steps={steps} secs={:.1}", t.elapsed().as_secs_f64());
+    let reports: Vec<&str> = found.iter().map(|(_, r)| r.as_str()).collect();
+    assert!(found.is_empty(), "{failed} failing seeds\n{}", reports.join("\n\n"));
 }
 
 #[test]
