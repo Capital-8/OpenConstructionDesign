@@ -1831,6 +1831,71 @@ pub(crate) fn leaning_ids(db: &Connection) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+/// An opening that reaches past the end of its wall's footprint cuts the wall that stands there, at
+/// a corner or a T: that part is taken from the neighbour, not from the wall that holds the opening.
+/// `qtys` of a wall whose figures are not asked for is empty.
+fn openings_past_a_joint(
+    db: &Connection,
+    walls: &[WallRow],
+    strips: &[Strip],
+    rings: &[Vec<Vec<ddc_geom::arc::BulgeRing>>],
+    plain: &[bool],
+    qtys: &mut [Vec<ddc_geom::layered::LayerQty>],
+) -> Result<(), Error> {
+    use ddc_geom::poly::{area, clip_convex};
+    const NONE: f64 = 1e-7;
+    for (i, s) in strips.iter().enumerate().filter(|(i, _)| plain[*i] && !rings[*i].is_empty()) {
+        let (d, n, b) = (s.dir(), s.normal(), s.bounds());
+        let shaped = shaped_in(db, walls[i].0)?;
+        for (oid, o) in wall_openings(db, walls[i].0)? {
+            if shaped.contains(&oid) {
+                continue;
+            }
+            let at = |t: f64, off: f64| s.a + d * t + n * off;
+            // the plan of the hole in each layer, and what of it lies outside its own wall
+            let rects: Vec<[ddc_geom::V2; 4]> = (0..s.layers.len())
+                .map(|k| {
+                    let (t0, t1) = (o.along, o.along + o.width);
+                    [at(t0, b[k]), at(t1, b[k]), at(t1, b[k + 1]), at(t0, b[k + 1])]
+                })
+                .collect();
+            let inside = |ring: &ddc_geom::arc::BulgeRing, r: &[ddc_geom::V2; 4]| area(&clip_convex(&ring.tessellate(CHORD_SAG), r)).abs();
+            let own: f64 = rects.iter().map(|r| rings[i].iter().flatten().map(|g| inside(g, r)).sum::<f64>()).sum();
+            let missing = o.width * (b[s.layers.len()] - b[0]) - own;
+            if missing <= NONE {
+                continue;
+            }
+            let (z0, z1) = (s.base + o.sill, s.base + o.sill + o.height);
+            // (layer of the holder, wall, its layer, plan area)
+            let mut found = vec![];
+            for (j, w) in strips.iter().enumerate().filter(|(j, _)| *j != i && plain[*j]) {
+                for (l, layer) in rings[j].iter().enumerate() {
+                    for (k, r) in rects.iter().enumerate() {
+                        let a: f64 = layer.iter().map(|g| inside(g, r)).sum();
+                        if a > NONE {
+                            let high = (z1.min(w.base + w.height) - z0.max(w.base)).max(0.0);
+                            found.push((k, j, l, a, high));
+                        }
+                    }
+                }
+            }
+            // more than lies outside: walls that overlap without a joint, which this cannot share
+            if found.iter().map(|f| f.3).sum::<f64>() > missing + 1e-6 {
+                continue;
+            }
+            for (k, j, l, a, high) in found {
+                if let Some(q) = qtys[i].get_mut(k).filter(|q| q.plan_area > 0.0) {
+                    q.volume += a * o.height;
+                }
+                if let Some(q) = qtys[j].get_mut(l).filter(|q| q.plan_area > 0.0) {
+                    q.volume -= a * high;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The joint of these walls and the quantities of those in `keep` (None means all).
 fn build_walls(
     db: &Connection,
@@ -2060,6 +2125,15 @@ fn build_walls(
         opened.extend(crossed.taken_by_doors(i, &ops).filter(|_| measured).map(|v| (walls[i].0, v)));
         qtys.push(q);
         tops.push(top);
+    }
+    if !keep.is_some_and(|k| k.is_empty()) {
+        // straight, upright, whole walls only: a top drawn by hand or a crossing keeps its own figures
+        let plain: Vec<bool> = (0..walls.len())
+            .map(|i| {
+                bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.cuts.get(i).is_none_or(|c| c.is_empty())
+            })
+            .collect();
+        openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys)?;
     }
     // A joint filler of 3+ walls goes wholly to the owner, otherwise the sum of walls is less than the union.
     let fillers = sorted_fillers(
