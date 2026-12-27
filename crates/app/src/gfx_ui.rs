@@ -490,6 +490,10 @@ pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
     if !crate::web_files::in_browser() {
         return;
     }
+    #[cfg(feature = "gui")]
+    if let Some(rs) = &a.rs {
+        crate::later_renderer::poll(rs);
+    }
     let mut w = WARM.get();
     let waiting = ddc_render::prelink::waiting().is_some();
     let look = Some((a.view.nav.style, a.view3d));
@@ -500,7 +504,8 @@ pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
         w.frames -= 1;
         ctx.request_repaint();
     }
-    if !waiting {
+    // a plan does not wait for the 3D programs, so nothing is said over it
+    if !waiting || !a.view3d {
         w.card = false;
     } else if !crate::web_files::saving() {
         if !w.card {
