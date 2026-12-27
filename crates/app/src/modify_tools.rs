@@ -3194,7 +3194,6 @@ fn h_select_all(a: &mut EditorApp) {
     let model = if seen { selection::all(ed) } else { vec![] };
     let all: Vec<Sel> = model
         .into_iter()
-        .chain(cut)
         .chain(solids)
         .chain(notes)
         .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
