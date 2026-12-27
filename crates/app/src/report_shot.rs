@@ -781,6 +781,24 @@ fn hide_in_view(app: &mut EditorApp, look: &Look) {
     }
 }
 
+/// Frames until the linked models of the project are in the scene; one that cannot be read is
+/// left out, as in the window.
+fn load_links(rs: &RenderState, app: &mut EditorApp) {
+    if !app.ed.model.links().is_ok_and(|l| l.iter().any(|l| l.visible)) {
+        return;
+    }
+    let ctx = egui::Context::default();
+    let mut done = 0;
+    loop {
+        paint(rs, app, &ctx, (640, 480), (done, 1), &mut |_, _| {});
+        done += 1;
+        if app.links.progress().is_none() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 fn paint_one(
     rs: &RenderState,
     app: &mut EditorApp,
@@ -827,6 +845,7 @@ fn paint_one(
             app.view.sun = look.sun;
             app.view.sky = look.sky;
             app.view.render_words = look.render.clone();
+            load_links(rs, app);
             let elevation = app.ed.elevation;
             // the realistic style already gathers shifted samples over its still frames
             let smooth = match app.view.nav.style {

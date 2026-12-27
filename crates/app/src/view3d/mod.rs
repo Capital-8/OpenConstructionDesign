@@ -19,6 +19,7 @@ pub mod index_job;
 pub(crate) mod nav_ui;
 pub mod overlay;
 pub mod perf_overlay;
+pub mod picture;
 pub mod saved;
 pub mod scene;
 pub mod section_plane;

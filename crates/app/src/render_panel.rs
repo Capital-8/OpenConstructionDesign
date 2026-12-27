@@ -192,6 +192,12 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
     if now != ViewRender::default() && reset.show(ui, &th).clicked() {
         next = Some(ViewRender::default());
     }
+    if !crate::web_files::in_browser() {
+        let label = tr("export");
+        if ddc_ui::widgets::Button::secondary(&label).small().show(ui, &th).on_hover_text(tr("export_tip")).clicked() {
+            crate::file_pick::later_on_ui(crate::view3d::picture::ask);
+        }
+    }
     ui.label(egui::RichText::new(tr("tip")).small().weak());
     if let Some(r) = next {
         if let Err(e) = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_view_render(v, r.clone())))) {
