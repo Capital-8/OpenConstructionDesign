@@ -130,8 +130,6 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
         win = win.first_pos([x, screen.center().y - first.y / 2.0]);
     }
     win.show(ctx, |ui| {
-        kit::say(ui, th, name, Role::Numeric, "text.primary");
-        ui.add_space(space::XS);
         // the footer's height of the last frame: only the text above it ever scrolls
         let foot_id = id.with("foot");
         let foot = ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(FOOT_GUESS);
@@ -142,15 +140,31 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
             .min_scrolled_height(0.0)
             .max_height(room)
             .show(ui, |ui| {
-                let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
+                // right-to-left text breaks at spaces only: a longer word would widen the window
+                let by_words = ddc_ui::i18n::rtl() || ddc_ui::rtl::contains_rtl(name);
+                let (whole, to) = if by_words {
+                    let font = th.font(Role::Label);
+                    let width = |s: &str| {
+                        let s = ddc_ui::rtl::display(s).into_owned();
+                        ui.painter().layout_no_wrap(s, font.clone(), egui::Color32::WHITE).size().x
+                    };
+                    (broken(name), one_line(name, ui.available_width() * 0.9, width))
+                } else {
+                    (name.clone(), name.clone())
+                };
+                kit::say(ui, th, &whole, Role::Numeric, "text.primary");
+                ui.add_space(space::XS);
+                let body = cat.tf("ai.pictures.body", &[("to", to.as_str())]);
                 kit::say(ui, th, &body, Role::Label, "text.primary");
                 kit::caption(ui, th, &cat.t("ai.pictures.kept"));
             });
         crate::ui_kit::mark_scroll(ui, &out);
+        // a text that has to scroll is read to its end before it can be allowed
+        let read = out.state.offset.y + out.inner_rect.height() + 1.0 >= out.content_size.y;
         let top = ui.min_rect().bottom();
         // no key grants it: only a click does
         kit::dialog_footer(ui, |ui| {
-            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: true });
             }
             if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
@@ -173,6 +187,43 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
         let pass = ctx.cumulative_pass_nr();
         ctx.data_mut(|d| d.insert_temp(shown_id(), (pass, r)));
     }
+}
+
+/// `name` for the sentence, no wider than `max`: its start and its end, for the end of a host
+/// tells whose it is. The whole name stands above the sentence.
+fn one_line(name: &str, max: f32, width: impl Fn(&str) -> f32) -> String {
+    if width(name) <= max {
+        return name.to_string();
+    }
+    let cs: Vec<char> = name.chars().collect();
+    let cut = |keep: usize| -> String {
+        let head = keep / 3;
+        cs[..head].iter().chain(&['\u{2026}']).chain(&cs[cs.len() - (keep - head)..]).collect()
+    };
+    let (mut fits, mut over) = (0, cs.len());
+    while over - fits > 1 {
+        let mid = (fits + over) / 2;
+        if width(&cut(mid)) <= max { fits = mid } else { over = mid }
+    }
+    cut(fits)
+}
+
+/// A right-to-left name with a line break in every word longer than a line; others wrap by themselves.
+fn broken(name: &str) -> String {
+    const WORD: usize = 24;
+    if !ddc_ui::rtl::contains_rtl(name) {
+        return name.to_string();
+    }
+    let (mut out, mut n) = (String::new(), 0);
+    for c in name.chars() {
+        n = if c.is_whitespace() { 0 } else { n + 1 };
+        if n > WORD {
+            out.push('\n');
+            n = 1;
+        }
+        out.push(c);
+    }
+    out
 }
 
 fn shown_id() -> egui::Id {
