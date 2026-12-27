@@ -2031,6 +2031,8 @@ impl EditorApp {
         };
         let section = self.section.filter(|_| !self.view3d);
         let ai_3d = ai.is_some_and(|a| a.1 == ai_modes::Preview::D3);
+        // before 3D composes: a scene composed now is not taken for the gone one
+        crate::view3d::scene::release_gone(rs, &self.scene);
         let panes_3d = panes_on && self.panes.shows_3d();
         if panes_3d || (!panes_on && (self.view3d || (split.is_some() && section.is_none())))
             || ai_3d

@@ -1899,6 +1899,21 @@ impl Renderer {
         self.chunks.forget_cull_view(slot);
     }
 
+    /// A scene with a model is in: `release_model` has something to let go.
+    pub fn holds_model(&self) -> bool {
+        self.scene_serial != 0
+    }
+
+    /// The model is gone and no other scene is there yet: its geometry, what was fitted to it and
+    /// the targets of the views beside the current one go. All of it comes back with a scene.
+    pub fn release_model(&mut self, device: &wgpu::Device) {
+        self.set_scene(device, &Scene::default());
+        (self.round_src, self.round_cache) = (None, Default::default());
+        let gone: Vec<u32> = self.parked.keys().copied().collect();
+        gone.into_iter().for_each(|slot| self.forget_view(slot));
+        self.csm_groups.retain(|k, _| *k == self.view);
+    }
+
     /// The view `prepare` drew last.
     pub fn current_view(&self) -> u32 {
         self.view

@@ -1161,6 +1161,31 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_released_model_leaves_no_mesh_and_no_parked_view() {
+        let s = three_quads();
+        let held: Vec<_> = s.meshes.iter().map(std::sync::Arc::downgrade).collect();
+        let cams = [cam_over(-4., -2.), cam_over(-4., 4.)];
+        let rest = crate::perf::LADDER as usize + 3;
+        let mut v = match Views::new(&s, 2, (64, 64)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        drop(s);
+        let before = (0..rest).map(|_| v.frame(&cams)).last().unwrap();
+        assert_eq!(v.r.view_count(), 2);
+        assert!(v.r.holds_model() && held.iter().any(|w| w.upgrade().is_some()));
+        v.r.release_model(&v.device);
+        assert!(!v.r.holds_model());
+        assert_eq!(v.r.view_count(), 1);
+        assert_eq!(held.iter().filter(|w| w.upgrade().is_some()).count(), 0, "meshes stay");
+        // the next scene draws as before
+        v.r.set_scene(&v.device, &three_quads());
+        v.r.chunks.build_all(&v.device);
+        let after = (0..rest).map(|_| v.frame(&cams)).last().unwrap();
+        assert!(diff(&before[0], &after[0]) <= 2 && diff(&before[1], &after[1]) <= 2);
+    }
+
     /// At rest no view is drawn again, and turning one camera redraws that view only.
     #[test]
     fn resting_views_are_not_drawn_again() {
