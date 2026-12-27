@@ -175,7 +175,9 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
         let top = ui.min_rect().bottom();
         // no key grants it: only a click does
         kit::dialog_footer(ui, |ui| {
-            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).why_off("read_end").clicked() {
+            // the lines wrap; should one still be cut at a side, scrolling would not help and the reason says so
+            let why = if out.inner { "read_end" } else { "read_width" };
+            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).why_off(why).clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: true });
             }
             if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {

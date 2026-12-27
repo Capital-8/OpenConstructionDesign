@@ -25,5 +25,6 @@
  "off_why.no_value": "Ovaj operator ne prima vrijednost",
  "off_why.in_use": "U upotrebi je",
  "off_why.unsaved": "Najprije spremite",
- "off_why.read_end": "Najprije pročitajte tekst do kraja"
+ "off_why.read_end": "Najprije pročitajte tekst do kraja",
+ "off_why.read_width": "Proširite prozor da biste vidjeli cijeli tekst"
 }

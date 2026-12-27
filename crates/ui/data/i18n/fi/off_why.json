@@ -25,5 +25,6 @@
  "off_why.no_value": "Tämä operaattori ei ota arvoa",
  "off_why.in_use": "Se on käytössä",
  "off_why.unsaved": "Tallenna ensin",
- "off_why.read_end": "Lue teksti ensin loppuun"
+ "off_why.read_end": "Lue teksti ensin loppuun",
+ "off_why.read_width": "Levennä ikkunaa nähdäksesi koko tekstin"
 }
