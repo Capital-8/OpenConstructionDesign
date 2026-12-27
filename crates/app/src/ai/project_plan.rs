@@ -1219,6 +1219,9 @@ fn sync_group(
             sy.recs.insert(w.rel, r);
         } else if intent == r.intent {
             sy.recs.insert(w.rel, r);
+        } else if net::pinned(&cx.ed.model, &r.table, r.id)? {
+            skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
+            sy.recs.insert(w.rel, r);
         } else {
             let id = update(cx, out, sy, &w, r.id, &mut later)?;
             cx.slots.insert(slot, id);
