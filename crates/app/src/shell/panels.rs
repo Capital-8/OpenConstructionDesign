@@ -1014,7 +1014,7 @@ impl EditorApp {
             if o.kind != Kind::Void {
                 let ru = c.lang == Lang::Ru;
                 let rows = ed.model.opening_types(o.kind.model_name()).unwrap_or_default();
-                let items = type_items::opening_items(&rows, u, ru);
+                let items = type_items::opening_items(&rows, u, c.lang);
                 let cur = ed.model.opening_type(o.id).ok().flatten();
                 let pick = TypePick::new(("fam_type.props", o.id), &items, cur)
                     .texts(type_items::texts(ru))
