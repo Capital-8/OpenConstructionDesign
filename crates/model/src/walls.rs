@@ -1648,6 +1648,14 @@ fn openings_past_a_joint(
 ) -> Result<(), Error> {
     use ddc_geom::poly::{area, clip_convex};
     const NONE: f64 = 1e-7;
+    let span = |p: &[ddc_geom::V2]| {
+        p.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, v| [m[0].min(v.x), m[1].min(v.y), m[2].max(v.x), m[3].max(v.y)])
+    };
+    // each footprint's box, taken once: a hole only meets the few walls around it
+    let boxes: Vec<[f64; 4]> = rings
+        .iter()
+        .map(|w| span(&w.iter().flatten().flat_map(|g| g.tessellate(CHORD_SAG)).collect::<Vec<_>>()))
+        .collect();
     for (i, s) in strips.iter().enumerate().filter(|(i, _)| plain[*i] && !rings[*i].is_empty()) {
         let (d, n, b) = (s.dir(), s.normal(), s.bounds());
         let shaped = shaped_in(db, walls[i].0)?;
@@ -1670,9 +1678,14 @@ fn openings_past_a_joint(
                 continue;
             }
             let (z0, z1) = (s.base + o.sill, s.base + o.sill + o.height);
+            let hole = span(&rects.concat());
+            let near = |j: usize| {
+                let w = boxes[j];
+                w[0] <= hole[2] && hole[0] <= w[2] && w[1] <= hole[3] && hole[1] <= w[3]
+            };
             // (layer of the holder, wall, its layer, plan area)
             let mut found = vec![];
-            for (j, w) in strips.iter().enumerate().filter(|(j, _)| *j != i && plain[*j]) {
+            for (j, w) in strips.iter().enumerate().filter(|(j, _)| *j != i && plain[*j] && near(*j)) {
                 for (l, layer) in rings[j].iter().enumerate() {
                     for (k, r) in rects.iter().enumerate() {
                         let a: f64 = layer.iter().map(|g| inside(g, r)).sum();
