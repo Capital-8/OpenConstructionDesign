@@ -29,7 +29,7 @@
     {"id": "bitumen", "name": "Bitumen Roofing Membrane", "lambda": 0.23, "density": 1100, "fire": "E", "function": "membrane"},
     {"id": "mw_roof", "name": "Mineral Wool Roof Insulation", "lambda": 0.039, "density": 150, "fire": "A1", "function": "insulation"},
     {"id": "pir_roof", "name": "PIR Roof Insulation", "lambda": 0.023, "density": 30, "fire": "C", "function": "insulation"},
-    {"id": "lw_falls", "name": "Lightweight Concrete To Falls", "lambda": 0.35, "density": 1000, "fire": "A1", "function": "substrate"},
+    {"id": "lw_falls", "name": "Lightweight Screed To Falls", "lambda": 0.35, "density": 1000, "fire": "A1", "function": "substrate"},
     {"id": "roof_tiles", "name": "Roof Tiles On Battens", "lambda": 1.0, "density": 1900, "fire": "A1", "function": "finish"},
     {"id": "underlay", "name": "Roofing Underlay Membrane", "lambda": 0.17, "density": 600, "fire": "E", "function": "membrane"},
     {"id": "mw_rafter", "name": "Mineral Wool Between Rafters Insulation", "lambda": 0.040, "density": 60, "fire": "A1", "function": "insulation"},
