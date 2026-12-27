@@ -621,6 +621,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.autosave.mark_clean(a.ed.revision);
     crate::bigfile::reset_feed(a);
     a.release_old_model();
+    crate::pointcloud::project_changed(a);
     show_whole_model(a);
     a.note_session();
     crate::far_note::swapped(a);

@@ -58,6 +58,21 @@ fn resolve(path: &str, project: Option<&Path>) -> PathBuf {
     }
 }
 
+/// A real open, new or close (never an assistant's copy): the clouds of the project before are
+/// let go now and freed off the window's thread. Readers that still hold one keep it.
+pub fn project_changed(a: &mut EditorApp) {
+    let id = a.ed.project_id();
+    let bound = with(|s| s.bound);
+    if bound != Some(id) {
+        switch(a, id, bound.is_none());
+    }
+    let old = with(|s| std::mem::take(&mut s.parked));
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::spawn(move || drop(old));
+    #[cfg(target_arch = "wasm32")]
+    drop(old);
+}
+
 fn switch(a: &mut EditorApp, id: u64, first: bool) {
     let refs = stored(&a.ed.model).unwrap_or_else(|e| {
         eprintln!("point clouds: stored references not read: {e}");
