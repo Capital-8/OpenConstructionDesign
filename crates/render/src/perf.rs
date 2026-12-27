@@ -226,8 +226,8 @@ impl Pace {
         let gap = std::mem::take(&mut self.gap);
         if let (true, true, Some((at, drawn))) = (moving, busy, self.last) {
             self.gap = now.duration_since(at).as_secs_f32() * 1000.0;
-            if gap > 0.0 {
-                self.took(self.gap.min(gap), drawn, c);
+            if gap >= 0.0 {
+                self.took(self.gap, drawn, c);
             }
         }
         self.last = moving.then_some((now, 0));

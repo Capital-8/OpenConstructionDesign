@@ -1692,6 +1692,7 @@ impl Chunks {
     /// Camera motion belongs to a view: several 3D views each keep their own.
     pub(crate) fn swap_motion(&mut self, m: &mut Motion) {
         std::mem::swap(&mut self.motion, m);
+        std::mem::swap(&mut self.motion.blocks, &mut m.blocks);
     }
     pub fn settled(&self) -> bool {
         self.motion.settled()
@@ -2432,7 +2433,7 @@ impl Chunks {
                             let n = rows.len() as u64;
                             // at rest every triangle is drawn: the picture there is the exact one
                             let corner = |k: usize| {
-                                let whole = c.glass || card_culls;
+                                let whole = c.glass || card_culls && rows.len() == usize::MAX;
                                 let b = p.gpu[k].as_ref().filter(|_| closed && !whole)?.tri.closed_box()?;
                                 facing.as_ref()?.corner(b, from)
                             };
