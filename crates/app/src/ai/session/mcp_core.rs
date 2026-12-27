@@ -38,7 +38,7 @@ pub(super) fn reply(fields: &[(&str, J)]) -> String {
 }
 
 /// A call that did not run: the status the agent knows, a message and the registry code.
-fn not_run(status: &str, reason: &str, code: ErrorCode, message: &str) -> ToolOutcome {
+pub(super) fn not_run(status: &str, reason: &str, code: ErrorCode, message: &str) -> ToolOutcome {
     ToolOutcome::error(reply(&[
         ("status", json!(status)),
         ("reason", json!(reason)),
