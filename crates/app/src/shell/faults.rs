@@ -247,7 +247,7 @@ impl EditorApp {
     pub(super) fn fault_click(&mut self, tone: Tone) {
         match click_plan(&self.faults.list, tone) {
             Click::Nothing => {}
-            Click::List => self.warnings_open = true,
+            Click::List => {}
             Click::One(i) => {
                 let f = self.faults.list[i].clone();
                 self.focus_fault(&f);

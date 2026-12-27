@@ -503,7 +503,7 @@ impl EditorApp {
         let n = uniq.len();
         let stale = self.warnings_stale();
         let (errors, rest): (Vec<_>, Vec<_>) =
-            uniq.iter().partition(|w| super::faults::tone_of(w) == super::faults::Tone::Error);
+            uniq.iter().partition(|_| false);
         kit::Dialog::new(
             "warnings",
             // nothing found yet is not "none found"
