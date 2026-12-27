@@ -199,6 +199,20 @@ pub struct SolidGroup {
     pub items: Vec<(i64, Frame, bool)>,
 }
 
+/// A [`SolidGroup`] before its mesh is made ([`Model::solid_places`]).
+#[derive(Clone, Debug)]
+pub struct SolidPlaces {
+    pub key: u64,
+    form: Form,
+    pub items: Vec<(i64, Frame, bool)>,
+}
+
+impl SolidPlaces {
+    pub fn mesh(&self) -> Result<std::sync::Arc<Mesh>, String> {
+        cut::proto_keyed(&self.form).1.mesh.clone()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SolidSpec {
     pub level: i64,
@@ -935,6 +949,12 @@ impl Model {
     /// A form that follows another element (a path taken from a wall) is a group of its own;
     /// unreadable rows are left out as in [`Self::solids`].
     pub fn solid_groups(&self, level: Option<i64>) -> Result<Vec<SolidGroup>, Error> {
+        let places = self.solid_places(level)?;
+        Ok(places.into_iter().map(|p| SolidGroup { key: p.key, mesh: p.mesh(), items: p.items }).collect())
+    }
+
+    /// [`Self::solid_groups`] without the meshes: for a reader that may need none of them.
+    pub fn solid_places(&self, level: Option<i64>) -> Result<Vec<SolidPlaces>, Error> {
         type Row = (i64, i64, i64, String, String);
         let rows: Vec<Row> = {
             let mut st = self.db.prepare(
@@ -945,21 +965,22 @@ impl Model {
                 .collect::<Result<_, _>>()?;
             v
         };
-        let mut out: Vec<SolidGroup> = vec![];
+        let mut out: Vec<SolidPlaces> = vec![];
+        let mut heights: std::collections::HashMap<i64, Option<f64>> = Default::default();
         let mut by_def: std::collections::HashMap<String, Option<usize>> = Default::default();
         for (id, lv, void, plane, def) in rows {
             let Ok(mut fr) = serde_json::from_str::<Value>(&plane).map_err(Error::from).and_then(|v| frame_of(&v)) else {
                 continue;
             };
-            let Ok(z) = elev(&self.db, lv) else { continue };
+            let Some(z) = *heights.entry(lv).or_insert_with(|| elev(&self.db, lv).ok()) else { continue };
             fr.o.z += z;
-            let one = |form: &Form| {
-                let (key, b) = cut::proto_keyed(form);
-                SolidGroup { key, mesh: b.mesh.clone(), items: vec![] }
+            let one = |form: Form| {
+                let key = cut::form_key(&form_json(&form).to_string());
+                SolidPlaces { key, form, items: vec![] }
             };
             let at = if def.contains("path_ref") {
                 let Ok(s) = read(&self.db, id) else { continue };
-                out.push(one(&s.form));
+                out.push(one(s.form));
                 out.len() - 1
             } else {
                 let slot = match by_def.get(&def) {
@@ -967,7 +988,7 @@ impl Model {
                     None => {
                         let form = serde_json::from_str::<Value>(&def).map_err(Error::from).and_then(|v| form_of(&v));
                         let s = form.ok().map(|f| {
-                            out.push(one(&f));
+                            out.push(one(f));
                             out.len() - 1
                         });
                         by_def.insert(def, s);
