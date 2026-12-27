@@ -313,6 +313,43 @@ fn update_popup_steps_aside_for_a_tool() {
     assert!(w.shown(), "stepping aside is not closing");
 }
 
+/// In the smallest window the popup covers neither the button of the start card nor a short
+/// question about pictures, and it is there beside both.
+#[test]
+fn update_popup_clears_the_button_of_the_start_card() {
+    use ddc_app::ai::ui::{demo::picture_question, picture_window_id};
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    let toasts = Id::new("ddc.toasts");
+    for lang in [Lang::En, Lang::Ar] {
+        let mut w = Win::start_as(false, lang, 1.0);
+        let low = ddc_app::win_geom::MIN;
+        w.size = egui::vec2(low.0, low.1);
+        w.a.prefs.ai_panel_open = true;
+        for asked in [false, true, false] {
+            picture_question(asked.then_some("https://models.example.com"));
+            w.a.prefs.ai_panel_open = true;
+            w.frames(12);
+            for f in 0..6 {
+                w.frame(vec![]);
+                let at = format!("{lang:?}, asked {asked}, frame {f}");
+                let drawn = w.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == toasts));
+                assert!(w.shown() && drawn, "{at}: no popup");
+                let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
+                let button = ddc_app::plan_view::describe_button(&w.ctx).expect("the button of the start card");
+                assert!(!popup.intersects(button), "{at}: popup {popup:?} on the button {button:?}");
+                if asked {
+                    let title = ddc_ui::rtl::display(&w.a.sh.cat.t("ai.pictures.title")).into_owned();
+                    assert!(w.texts.contains(&title), "{at}: no question in {:?}", w.texts);
+                    let q = w.ctx.memory(|m| m.area_rect(picture_window_id())).expect("the question");
+                    assert!(!popup.intersects(q), "{at}: popup {popup:?} on the question {q:?}");
+                }
+            }
+        }
+        picture_question(None);
+    }
+}
+
 /// Beside a window of any height the popup stands or waits; it never does both in turn.
 #[test]
 fn update_popup_is_steady_beside_a_window_of_any_height() {
