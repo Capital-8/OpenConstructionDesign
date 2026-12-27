@@ -228,6 +228,10 @@ pub fn replace_file(
     wait: Duration,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
+    // outside Windows a rename goes over a read-only file: the person's protection stands
+    if cfg!(unix) && fs::metadata(dst).is_ok_and(|m| m.permissions().readonly()) {
+        return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).into());
+    }
     let started = Instant::now();
     let mut pause = Duration::from_millis(50);
     loop {
@@ -574,6 +578,23 @@ mod tests {
             .filter(|n| n.contains(".tmp-"))
             .collect();
         assert!(left.is_empty(), "{left:?}");
+    }
+
+    #[test]
+    fn a_read_only_target_is_not_written_over() {
+        let d = dir("read-only");
+        let (tmp, dst) = (d.join("new"), d.join("kept.ddc"));
+        std::fs::write(&tmp, b"new").unwrap();
+        std::fs::write(&dst, b"protected").unwrap();
+        let mut p = std::fs::metadata(&dst).unwrap().permissions();
+        p.set_readonly(true);
+        std::fs::set_permissions(&dst, p.clone()).unwrap();
+        assert!(replace_file(&tmp, &dst, Duration::ZERO, &mut |_, _| Ok(())).is_err());
+        assert_eq!(std::fs::read(&dst).unwrap(), b"protected");
+        #[allow(clippy::permissions_set_readonly_false)]
+        p.set_readonly(false);
+        std::fs::set_permissions(&dst, p).unwrap();
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
