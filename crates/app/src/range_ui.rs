@@ -898,7 +898,7 @@ fn pen_editor(ui: &mut egui::Ui, st: &mut Win, denoms: &[u32], loc: Loc) {
             let gap = ui.spacing().item_spacing.x;
             let pair_w = form::text_w(ui, &th, &scale) + gap + ddc_ui::theme::layout::PROP_VALUE;
             let size = egui::vec2(pair_w, form::row_h(&th));
-            let lay = egui::Layout::left_to_right(egui::Align::Center);
+            let lay = form::row_layout(ui);
             ui.allocate_ui_with_layout(size, lay, |ui| {
                 let lid = form::label(ui, &th, &scale, f32::INFINITY).id;
                 let id = ("ux56e.pen", sel, *d);

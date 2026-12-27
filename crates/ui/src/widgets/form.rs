@@ -29,13 +29,25 @@ pub fn label_col_w(ui: &Ui, th: &Theme, labels: &[&str]) -> f32 {
     widest.ceil().clamp(layout::PROP_KEY_MIN, layout::PROP_KEY_MAX)
 }
 
-/// A fixed-height row laid out left to right; every item is centred on the row's centre line.
+/// Layout of a form row: it runs from the side the lines of the window start from.
+pub fn row_layout(ui: &Ui) -> Layout {
+    match ui.layout().prefer_right_to_left() {
+        true => Layout::right_to_left(Align::Center),
+        false => Layout::left_to_right(Align::Center),
+    }
+}
+
+fn near_side(ui: &Ui) -> Align {
+    if ui.layout().prefer_right_to_left() { Align::Max } else { Align::Min }
+}
+
+/// A fixed-height row laid out in reading order; every item is centred on the row's centre line.
 /// Items keep their own width, so the row takes only what they need.
 pub fn inline<R>(ui: &mut Ui, th: &Theme, add: impl FnOnce(&mut Ui) -> R) -> R {
     let h = row_h(th);
     let w = ui.available_width();
     let w = if w.is_finite() { w } else { 0.0 };
-    ui.allocate_ui_with_layout(vec2(w, h), Layout::left_to_right(Align::Center), |ui| {
+    ui.allocate_ui_with_layout(vec2(w, h), row_layout(ui), |ui| {
         ui.set_min_height(h);
         ui.set_max_height(h);
         ui.spacing_mut().interact_size.y = th.d().control;
@@ -105,13 +117,13 @@ pub fn value(ui: &mut Ui, th: &Theme, text: &str, w: Option<f32>) -> Response {
     }
 }
 
-/// Paints a label on one line inside `rect` (centred vertically, left), elided to its width;
+/// Paints a label on one line inside `rect` (centred vertically, at the near side), elided to its width;
 /// the response carries the full text as tooltip when it was cut.
 pub fn label_in(ui: &mut Ui, th: &Theme, rect: Rect, id: egui::Id, text: &str) -> Response {
     let col = th.sem().text_secondary;
     let g = elide(ui, text, th.font(Role::Body), col, rect.width());
     let cut = g.elided;
-    paint_line(ui, rect, g, Align::Min, col);
+    paint_line(ui, rect, g, near_side(ui), col);
     let resp = ui.interact(rect, id, Sense::hover());
     if cut {
         resp.on_hover_text(text)
@@ -130,15 +142,18 @@ fn column_label(ui: &mut Ui, th: &Theme, rect: Rect, id: egui::Id, text: &str) -
     if one.size().x <= rect.width() || rect.width() <= 0.0 {
         return (label_in(ui, th, rect, id, text).id, rect);
     }
-    let g = ui.painter().layout(text.to_owned(), font, col, rect.width());
-    let at = pos2(rect.left(), rect.center().y - one.size().y / 2.0);
-    let used = Rect::from_min_size(at, g.size()).union(rect);
+    let mut job = egui::text::LayoutJob::simple(text.to_owned(), font, col, rect.width());
+    job.halign = near_side(ui);
+    let x = if job.halign == Align::Max { rect.right() } else { rect.left() };
+    let g = ui.fonts(|f| f.layout_job(job));
+    let at = pos2(x, rect.center().y - one.size().y / 2.0);
+    let used = g.rect.translate(at.to_vec2()).union(rect);
     ui.painter().galley(at, g, col);
     (ui.interact(used, id, Sense::hover()).id, used)
 }
 
 /// One form row across the available width: the label in a column of `label_w`, the fields
-/// after it left to right, everything on the row's centre line. `add` gets the field area and
+/// after it in reading order (read right to left the label stands at the right), everything on the row's centre line. `add` gets the field area and
 /// the label's id (for `labelled_by`). Content taller than a row (a wrapped note) grows the
 /// row downwards and keeps the label on the first line.
 pub fn field_row<R>(
@@ -151,17 +166,25 @@ pub fn field_row<R>(
     let h = row_h(th);
     let w = ui.available_width();
     let w = if w.is_finite() { w } else { label_w + space::SM };
-    let rect = Rect::from_min_size(ui.available_rect_before_wrap().min, vec2(w, h));
+    let turned = ui.layout().prefer_right_to_left();
+    let room = ui.available_rect_before_wrap();
+    let left = if turned { room.right() - w } else { room.left() };
+    let rect = Rect::from_min_size(pos2(left, room.top()), vec2(w, h));
     let lw = label_w.min(w).max(0.0);
-    let lrect = Rect::from_min_size(rect.min, vec2(lw, h));
+    let (mut lrect, mut frect) = (rect, rect);
+    if turned {
+        lrect.min.x = rect.right() - lw;
+        frect.max.x = (lrect.left() - space::SM).max(rect.left());
+    } else {
+        lrect.max.x = rect.left() + lw;
+        frect.min.x = (lrect.right() + space::SM).min(rect.right());
+    }
     let id = ui.id().with(("ddc.form.label", text));
     let (lid, shown) = column_label(ui, th, lrect, id, text);
-    let left = (lrect.right() + space::SM).min(rect.right());
-    let frect = Rect::from_min_max(pos2(left, rect.top()), rect.max);
     let mut child = ui.new_child(
         UiBuilder::new()
             .max_rect(frect)
-            .layout(Layout::left_to_right(Align::Center)),
+            .layout(row_layout(ui)),
     );
     child.spacing_mut().interact_size.y = th.d().control;
     let out = add(&mut child, lid);
@@ -218,7 +241,7 @@ impl Form {
     pub fn unit(&self, ui: &mut Ui, th: &Theme, unit: &str) -> Response {
         let col = th.sem().text_secondary;
         let g = ui.painter().layout_no_wrap(unit.to_owned(), th.font(Role::Body), col);
-        slot(ui, th, g, self.unit_w, Align::Min, col)
+        slot(ui, th, g, self.unit_w, near_side(ui), col)
     }
 }
 
@@ -302,6 +325,42 @@ mod tests {
         assert!(r.left() >= 120.0 + space::SM, "{r:?}");
         assert!((r.center().y - (top + row_h(&th) / 2.0)).abs() <= 0.5, "{r:?}");
         assert!(next >= top + row_h(&th), "{top} {next}");
+    }
+
+    /// Read right to left: the label at the right edge, the field left of it, the unit left of
+    /// the field; a long label breaks in its column and moves nothing.
+    #[test]
+    fn a_row_read_right_to_left_starts_at_the_right() {
+        let th = Theme::new(Mode::Light, Density::Compact);
+        let ctx = crate::theme::headless_ctx();
+        let mut got = vec![];
+        let mut right = 0.0;
+        let out = ctx.run(Default::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                    right = ui.max_rect().right();
+                    for text in ["Offset", "Responsible department of the project"] {
+                        got.push(field_row(ui, &th, text, 60.0, |ui, _| {
+                            let mut s = "0".to_string();
+                            let f = super::super::TextField::new(&mut s).width(80.0).show(ui, &th).response.rect;
+                            (f, super::unit(ui, &th, "mm").rect)
+                        }));
+                    }
+                });
+            });
+        });
+        let labels: Vec<Rect> = (out.shapes.iter())
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) if t.galley.text().len() > 3 => Some(t.visual_bounding_rect()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels.len(), 2, "{labels:?}");
+        for (l, (f, u)) in labels.iter().zip(&got) {
+            assert!((right - l.right()).abs() < 2.0, "label {l:?}, edge {right}");
+            assert!(l.left() >= right - 60.5 && (f.right() - (right - 60.0 - space::SM)).abs() <= 0.5, "{l:?} {f:?}");
+            assert!(u.right() <= f.left(), "unit {u:?}, field {f:?}");
+        }
     }
 
     #[test]
