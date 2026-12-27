@@ -1609,8 +1609,7 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
     assert!(slabs_t as f64 >= 0.8 * slabs as f64, "CLT slabs {slabs_t}/{slabs}");
     assert!(frame_t as f64 >= 0.8 * frame as f64, "glulam frame {frame_t}/{frame}");
     // no concrete in the superstructure but the core spine: columns, beams and floors above the ground
-    // the thin light fill to falls on a CLT roof (the stair head's cover) carries nothing
-    let concrete = "LOWER(l.material) LIKE '%concrete%' AND NOT (LOWER(l.material) LIKE '%to falls%' AND l.thickness <= 0.051)";
+    let concrete = "LOWER(l.material) LIKE '%concrete%'";
     let concrete_floors = q(&format!(
         "SELECT COUNT(DISTINCT s.id) FROM slab s JOIN slab_type_layer l ON l.stype=s.stype JOIN level v ON v.id=s.level          WHERE {concrete} AND v.elevation > (SELECT MIN(elevation) FROM level)"));
     assert_eq!(concrete_floors, 0, "concrete slabs above the ground floor");
