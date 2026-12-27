@@ -1911,7 +1911,8 @@ impl EditorApp {
                             self.view.keep_camera();
                         }
                     }
-                } else if !parts_arrived {
+                } else if !parts_arrived && !self.view.loading_frame {
+                    // storeys and pages that arrive are framed by the automatic fit, until the camera moves
                     self.view.refit();
                 }
             }
