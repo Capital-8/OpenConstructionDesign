@@ -2098,8 +2098,15 @@ fn sync_after(
                     }
                     None => false,
                 };
+                // only a top an older version cut stays cut: any other difference follows from what was drawn
                 if !kept {
-                    got = trimmed(&near);
+                    let cuts = [trimmed(&near), trimmed_as(&near, false), shape(&c, &near, None)];
+                    for (text, core, primary) in cuts.iter().flatten() {
+                        if c.top_roof == (*primary > 0).then_some(*primary) && same_top(db, c.id, text, core.as_deref())? {
+                            got = cuts[0].clone();
+                            break;
+                        }
+                    }
                 }
             }
             if !touched && (near.len() > 1 || near.iter().any(|r| r.closed.is_some())) {
