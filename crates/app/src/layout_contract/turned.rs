@@ -284,7 +284,7 @@ fn windows_make_their_columns_with_the_kit() {
 #[rustfmt::skip]
 const WINDOWS_1: &[Window] = &[
     ("links_lists", || { for n in [0, 1, 8] { links_list(AR, n); } }),
-    ("warning_list", || { warning_list(AR, 0); warning_list(AR, 10); }),
+    ("warning_list", || { warning_list(AR, 0); warning_list(AR, 10); warning_list(AR, 12); }),
     ("param_editor", || param_editor(AR)),
     ("wall_type_library", || wall_type_library(AR)),
     ("ai_access_off", || ai_access(AR, false)),
