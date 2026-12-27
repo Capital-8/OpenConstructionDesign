@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Opening naar de andere kant van de wand (Shift+G)",
  "opening_grips.flip.done": "Omgedraaid: {n}",
  "opening_grips.flip.none": "Selecteer een deur of raam om om te draaien",
- "opening_grips.flip.fail": "Niet omgedraaid: {why}"
+ "opening_grips.flip.fail": "Niet omgedraaid: {why}",
+ "opening_grips.overlap": "Dit zou een andere opening overlappen"
 }

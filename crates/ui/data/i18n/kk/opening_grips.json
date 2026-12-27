@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Қабырғаның басқа жағына ашылу (Shift+G)",
  "opening_grips.flip.done": "Аударылды: {n}",
  "opening_grips.flip.none": "Аудару үшін есікті немесе терезені таңдаңыз",
- "opening_grips.flip.fail": "Аударылмады: {why}"
+ "opening_grips.flip.fail": "Аударылмады: {why}",
+ "opening_grips.overlap": "Басқа ойықпен қабаттасып қалады"
 }

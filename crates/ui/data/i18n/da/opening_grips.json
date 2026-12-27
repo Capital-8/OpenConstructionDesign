@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Åbning til den anden side af væggen (Shift+G)",
  "opening_grips.flip.done": "Vendt: {n}",
  "opening_grips.flip.none": "Vælg en dør eller et vindue, der skal vendes",
- "opening_grips.flip.fail": "Ikke vendt: {why}"
+ "opening_grips.flip.fail": "Ikke vendt: {why}",
+ "opening_grips.overlap": "Det ville overlappe en anden åbning"
 }

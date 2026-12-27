@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Άνοιγμα προς την άλλη πλευρά του τοίχου (Shift+G)",
  "opening_grips.flip.done": "Αναστράφηκε: {n}",
  "opening_grips.flip.none": "Επιλέξτε πόρτα ή παράθυρο για αναστροφή",
- "opening_grips.flip.fail": "Δεν αναστράφηκε: {why}"
+ "opening_grips.flip.fail": "Δεν αναστράφηκε: {why}",
+ "opening_grips.overlap": "Θα επικαλυπτόταν με άλλο άνοιγμα"
 }

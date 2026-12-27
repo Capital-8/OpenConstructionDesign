@@ -34,6 +34,8 @@ pub fn report(e: &Error) -> String {
         e if e.to_string().contains("element is pinned") => crate::tr("clip.pinned", &[]),
         // already in the user's language; the generic «degenerate» text would hide the reason
         Error::Degenerate(m) if crate::grips::is_ring_refusal(m) => m.clone(),
+        // the model names the opening by its row number, which nobody sees anywhere
+        e if e.to_string().ends_with("would overlap another opening") => crate::tr("opening_grips.overlap", &[]),
         e => e.to_string(),
     }
 }
@@ -640,6 +642,13 @@ pub fn bar_at(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_overlapping_opening_is_refused_without_its_row_number() {
+        let e = ddc_model::Error::Invalid("opening 4127 would overlap another opening".into());
+        let shown = super::report(&e);
+        assert_eq!(shown, crate::tr("opening_grips.overlap", &[]));
+        assert!(!shown.contains("4127"), "{shown}");
+    }
     use super::*;
     use ddc_model::{LayerSpec, WallSpec};
 
