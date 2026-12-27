@@ -122,7 +122,7 @@ impl Format {
             "journal" => Ok(Self::Journal),
             "journal-csv" => Ok(Self::JournalCsv),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, gbxml, idf, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb, journal, journal-csv or ddc:<release>{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, gbxml, idf, csv, stl, obj, obj+rebar, step, step242, 3mf, svg, pdf, dwg, glb, glb+rebar, journal, journal-csv or ddc:<release>{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
