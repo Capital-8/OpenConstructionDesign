@@ -345,11 +345,11 @@ pub fn open_project_copy(
     let w = work
         .to_str()
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
-    let model = Model::open_working(w)?;
-    if old {
-        // migration copy of the private file: the user's file is the real one
-        let _ = fs::remove_file(format!("{w}.bak-v{found}"));
-    }
+    // the user's file is the real one: a second copy of the private file would only be deleted
+    schema::PRIVATE_COPY.with(|c| c.set(true));
+    let model = Model::open_working(w);
+    schema::PRIVATE_COPY.with(|c| c.set(false));
+    let model = model?;
     Ok(OpenedCopy {
         model,
         upgraded_from: old.then_some(found),
@@ -815,7 +815,10 @@ mod tests {
                 .unwrap();
         }
         let w = d.join("w.ddc");
+        let copies = || file::BACKUPS.with(std::cell::Cell::get);
+        let before = copies();
         let o = open_project_copy(&p, &w, true, &mut go).unwrap();
+        assert_eq!(copies() - before, 1, "the file is copied once, the working copy not at all");
         assert_eq!(o.model.schema_version().unwrap(), schema::VERSION);
         assert_eq!(levels(&o.model), 1);
         assert_eq!(o.upgraded_from, Some(old));
