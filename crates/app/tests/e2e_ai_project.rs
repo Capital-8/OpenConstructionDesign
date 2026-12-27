@@ -1696,3 +1696,86 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         }
     }
 }
+
+type CompRow = (String, String, i64, (f64, f64, f64));
+
+/// Diagnostic: key, family and type, level and place of every component.
+fn diag_comps(ed: &Editor) -> BTreeMap<i64, CompRow> {
+    let sql = "SELECT c.id, COALESCE((SELECT CAST(value AS TEXT) FROM prop WHERE kind='comp' AND ref=c.id AND key='DDC_Identity.ElementKey'), \
+               (SELECT group_concat(key || '=' || CAST(value AS TEXT)) FROM prop WHERE kind='comp' AND ref=c.id AND key LIKE 'DDC_Identity.%'), '-'), \
+               (SELECT f.name || ' / ' || t.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=c.ctype), c.level, c.x, c.y, c.z FROM comp c";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, (r.get(1)?, r.get::<_, Option<String>>(2)?.unwrap_or_default(), r.get(3)?, (r.get(4)?, r.get(5)?, r.get(6)?)))))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// Diagnostic, never merged: which components a revision deletes and makes, and where a note goes.
+#[test]
+fn revise_diag_notes() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let changes = json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}});
+    let provider = two_turns(tool("generate_project", json!({"spec": spec})), tool("revise_project", changes));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let was = diag_comps(&ed);
+    let was_open = diag_openings(&ed);
+    for id in was.keys() {
+        ed.model.set_prop("comp", *id, "Note", Some((rusqlite::types::Value::Text(format!("person {id}")), ""))).unwrap();
+    }
+    ed.reload().unwrap();
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    let plan = plan_of(&s);
+    eprintln!("NOTES issues {:?}", plan.issues);
+    let results = tool_results(&provider);
+    let reply = parsed(&results.last().unwrap().0);
+    eprintln!("NOTES kept {} {}", reply["kept_hand_edits"], reply["edits_kept"]);
+    if !s.can_apply() {
+        s.allow_large(true);
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    if !plan_of(&s).unreviewed.is_empty() || s.redraft().is_some() {
+        let rev = s.plan_rev();
+        s.review(Some(rev));
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    let before = live_hash(&ed.model);
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let now = diag_comps(&ed);
+    let now_open = diag_openings(&ed);
+    for (id, o) in was_open.iter().chain(now_open.iter()) {
+        eprintln!("NOTES opening {id} {} {o}", if now_open.get(id) == Some(o) { "now" } else { "was" });
+    }
+    for (id, c) in was.iter().filter(|(id, _)| !now.contains_key(id)) {
+        eprintln!("NOTES gone {id} {c:?}");
+    }
+    for (id, c) in now.iter().filter(|(id, _)| !was.contains_key(id)) {
+        eprintln!("NOTES made {id} {c:?}");
+    }
+    for (id, c) in &was {
+        if let Some(n) = now.get(id).filter(|n| n.1 != c.1) {
+            eprintln!("NOTES other kind {id} {c:?} -> {n:?}");
+        }
+    }
+    let left: i64 = ed.model.sql().query_row("SELECT count(*) FROM prop WHERE kind='comp' AND key='Note'", [], |r| r.get(0)).unwrap();
+    eprintln!("NOTES of {} notes {left} left", was.len());
+    ed.undo();
+    eprintln!("NOTES one undo exact: {}", live_hash(&ed.model) == before);
+    panic!("red on purpose: read the NOTES lines");
+}
+
+/// Diagnostic: key, size and wall ends of every opening.
+fn diag_openings(ed: &Editor) -> BTreeMap<i64, String> {
+    let sql = "SELECT o.id, (SELECT CAST(value AS TEXT) FROM prop WHERE kind='opening' AND ref=o.id AND key='DDC_Identity.ElementKey') \
+               || ' | wall ' || o.wall || ' (' || round(w.ax,2) || ',' || round(w.ay,2) || ')-(' || round(w.bx,2) || ',' || round(w.by,2) || ') along ' || round(o.along,2) \
+               || ' w ' || o.width || ' h ' || o.height || ' ' || o.kind FROM opening o JOIN wall w ON w.id=o.wall";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default())))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
