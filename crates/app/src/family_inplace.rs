@@ -134,7 +134,7 @@ pub(crate) fn swapped(a: &mut EditorApp) {
 pub(crate) fn begin_for_test(a: &mut EditorApp, inst: i64) -> Vec<(String, i64)> {
     a.ed.selection = vec![Sel::Comp(inst)];
     edit(a);
-    STATE.with(|s| s.borrow().as_ref().map(|e| e.ses.members.clone())).unwrap_or_default()
+    STATE.with(|s| s.borrow().as_ref().map(|e| e.ses.members.iter().map(|m| (m.0.to_string(), m.1)).collect())).unwrap_or_default()
 }
 
 #[cfg(test)]
