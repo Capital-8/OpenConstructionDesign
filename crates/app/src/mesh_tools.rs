@@ -388,7 +388,15 @@ fn pump(st: &mut State, m: &Model) -> bool {
         }
         return false;
     };
-    while let Ok(d) = w.rx.try_recv() {
+    let mut dead = false;
+    loop {
+        let d = match w.rx.try_recv() {
+            Ok(d) => d,
+            Err(e) => {
+                dead = e == mpsc::TryRecvError::Disconnected;
+                break;
+            }
+        };
         st.sent.remove(&(d.id, d.sig));
         if let Some(r) = st.rows.iter_mut().find(|r| r.id == d.id && r.sig == d.sig) {
             r.cands = Some(d.cands.clone());
@@ -396,9 +404,16 @@ fn pump(st: &mut State, m: &Model) -> bool {
         }
         st.known.insert(d.id, (d.sig, d.cands));
     }
+    // the thread died: the mesh it was on is given up, so that a restart cannot die on it for ever
+    if dead {
+        if let Some(r) = st.rows.iter_mut().find(|r| r.queued && r.cands.is_none()) {
+            st.known.insert(r.id, (r.sig, vec![]));
+            r.cands = Some(vec![]);
+            settle(r);
+        }
+    }
     let solids = m.solids_available().unwrap_or(false);
     let mut budget = FEED_TRIS;
-    let mut dead = false;
     for r in st
         .rows
         .iter_mut()
@@ -1249,6 +1264,26 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
 mod tests {
     use super::*;
     use ddc_ui::i18n::{Catalog, Lang};
+
+    #[test]
+    fn a_dead_recognition_thread_is_noticed() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let tetra = Mesh {
+            positions: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(0.0, 2.0, 0.0), v3(0.0, 0.0, 2.0)],
+            triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
+            face_of: vec![0, 1, 2, 3],
+        };
+        ed.model.add_mesh(Some(ed.level), "proxy", "Body", &tetra).unwrap();
+        let (tx, _jobs) = mpsc::channel();
+        let (done, rx) = mpsc::channel::<Done>();
+        let mut st = State { worker: Some(Worker { tx, rx }), ..State::default() };
+        reload(&mut st, &ed.model, ed.level);
+        pump(&mut st, &ed.model);
+        drop(done);
+        pump(&mut st, &ed.model);
+        assert!(st.worker.is_none() && st.sent.is_empty());
+        assert!(st.rows[0].cands.is_some(), "the mesh it died on is not recognized for ever");
+    }
 
     #[test]
     fn a_reloaded_list_does_not_queue_a_mesh_again() {
