@@ -605,6 +605,36 @@ fn big_link_plan_is_cut_off_the_ui_thread() {
 }
 
 #[test]
+fn a_plan_cut_that_panics_is_said_once_and_not_retried() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/big.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    let n = INLINE_PLAN_TRIS / 4 + 100;
+    let elems: Vec<load::Elem> = (0..n)
+        .map(|i| cube([(i % 100) as f64 * 2.0, (i / 100) as f64 * 2.0, 0.5]))
+        .collect();
+    st.loaded.insert(id, Loaded::new(load::finish(elems, vec![], 1)));
+    crate::jobs::inject_panic("link-plan");
+    sync(&mut st, &mut a, &ctx);
+    let mut tries = 0;
+    while st.loaded[&id].plan_job.is_some() && tries < 500 {
+        std::thread::sleep(Duration::from_millis(10));
+        sync(&mut st, &mut a, &ctx);
+        tries += 1;
+    }
+    sync(&mut st, &mut a, &ctx);
+    assert!(st.loaded[&id].plan_job.is_none() && st.loaded[&id].key.is_some(), "no wait, no retry");
+    let said = a.sh.toasts.history.iter().filter(|h| crate::jobs::is_internal_error(&h.1)).count();
+    assert_eq!(said, 1);
+    a.links = st;
+}
+
+#[test]
 fn a_new_cut_height_waits_for_the_cut_in_flight() {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     let ctx = egui::Context::default();
