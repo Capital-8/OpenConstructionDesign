@@ -139,6 +139,28 @@ pub fn corner(screen: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> egui::Pos
     home
 }
 
+/// Room of a stack of `n` cards as measured last frame, or guessed before the first one.
+fn stack_size(ctx: &egui::Context, n: usize, more: bool) -> Vec2 {
+    Vec2::new(CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE), stack_height_in(ctx, n, more))
+}
+
+/// Whether the messages stay clear of `ask` where [`show_clear`] would draw them.
+pub fn clear_of(ctx: &egui::Context, q: &Toasts, bottom: f32, keep: &[Rect], ask: Rect) -> bool {
+    let (n, more) = (q.visible_idx().len(), q.overflow() > 0);
+    let size = stack_size(ctx, n, more);
+    // a card added since the last frame is not in the measured height yet
+    let grown = Vec2::new(size.x, size.y.max(stack_height(n, more)));
+    [size, grown].into_iter().all(|size| {
+        let p = corner(ctx.screen_rect(), bottom, size, keep);
+        !Rect::from_min_max(p - size, p).intersects(ask)
+    })
+}
+
+/// Not drawn this frame, and no older for it: their time goes on when they are shown again.
+pub fn hold(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<(f64, f64)>(clock_id()));
+}
+
 /// Draw and age toasts. Returns what a clicked action runs: the toast's command when it has
 /// one, otherwise its label.
 pub fn show(
@@ -189,10 +211,7 @@ pub fn show_clear(
     );
     let slide = slide_offset(enter, th.reduced_motion);
     let screen = ctx.screen_rect();
-    let size = Vec2::new(
-        CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE),
-        stack_height_in(ctx, shown.len(), q.overflow() > 0),
-    );
+    let size = stack_size(ctx, shown.len(), q.overflow() > 0);
     let at = corner(screen, bottom, size, keep) - screen.right_bottom();
     let room = screen.height() + at.y;
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))

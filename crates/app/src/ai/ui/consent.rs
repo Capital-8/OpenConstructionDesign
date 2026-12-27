@@ -169,6 +169,20 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     });
     // nothing that floats may lie over the text while an answer can be clicked
     ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
+    if let Some(r) = ctx.memory(|m| m.area_rect(id)) {
+        let pass = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(shown_id(), (pass, r)));
+    }
+}
+
+fn shown_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.shown")
+}
+
+/// Where the question stands, when this frame draws it.
+pub(super) fn picture_window_rect(ctx: &egui::Context) -> Option<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(shown_id())).filter(|(p, _)| *p == pass).map(|(_, r)| r)
 }
 
 /// Footer height before the first frame has measured it.

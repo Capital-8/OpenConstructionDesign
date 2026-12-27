@@ -288,6 +288,15 @@ fn saved_from(a: &[Value]) -> Vec<(String, Layout)> {
         .collect()
 }
 
+/// The mode on screen keeps the assistant open: the person asked for it on the way back to this
+/// mode, and the layout stored when it was left may say closed.
+pub(crate) fn open_assistant(app: &mut EditorApp) {
+    let now = current(app);
+    if let Some(l) = app.prefs.mode_layouts.modes.get_mut(&now) {
+        l.ai_panel_open = true;
+    }
+}
+
 impl EditorApp {
     /// Once per frame: on a mode change the old mode keeps its layout and the new one's comes
     /// back. The first frame adopts what is on screen.

@@ -1131,6 +1131,76 @@ fn snap_consent_question_leaves_the_input_where_there_is_room() {
     }
 }
 
+/// Messages never lie over the question: with no room beside it they wait for the answer, no
+/// older for the wait, and show then.
+#[test]
+fn snap_consent_question_is_not_covered_by_messages() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, crate::win_geom::MIN);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    let texts = ["The first message", "The second message"];
+    for (address, waits) in [("https://api.example.com".to_string(), false), (long, true)] {
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((address.clone(), address.clone()));
+        });
+        sh.settle();
+        sh.settle();
+        sh.app.sh.toasts.live.clear();
+        for t in &texts[..if waits { 2 } else { 1 }] {
+            sh.app.sh.toasts.push(ddc_ui::notify::Level::Info, *t, None);
+        }
+        for _ in 0..4 {
+            let p = sh.settle();
+            for t in [address.clone(), cat.t("ai.pictures.allow"), cat.t("ai.consent.no")] {
+                assert!(p.lines.iter().any(|l| l.text == t && !l.hidden), "waits {waits}: {t:?} is covered");
+            }
+            for b in ["ai.pictures.allow", "ai.consent.no"].map(|k| cat.t(k)) {
+                let over = std::iter::zip(&p.controls, &p.covered).any(|(c, over)| c.label == b && *over);
+                assert!(!over, "waits {waits}: a message lies over {b:?}");
+            }
+            assert_eq!(has_text(&p, texts[0]), !waits, "waits {waits}: the message");
+        }
+        act(&mut sh.app, Action::Pictures { key: address, allow: false });
+        let p = sh.settle();
+        assert!(control(&p, &cat.t("ai.pictures.allow")).is_none(), "the answer closes the question");
+        assert!(has_text(&p, texts[0]), "waits {waits}: the message is lost");
+    }
+}
+
+/// The quick panel asked for from an AI tab opens every time, not only the first: the layout the
+/// mode under the tab kept does not close it again. A panel the person closed stays closed.
+#[test]
+fn the_quick_panel_opens_from_a_tab_every_time() {
+    for size in [SIZES[1], crate::win_geom::MIN] {
+        let mut sh = Shell::new(Lang::En, size);
+        connect();
+        sh.settle();
+        for n in 0..3 {
+            sh.app.run(AiMode::Chat.command());
+            sh.settle();
+            assert_eq!(modes::current(), Some(AiMode::Chat));
+            sh.app.run("ai.panel");
+            for _ in 0..3 {
+                sh.settle();
+                assert_eq!(modes::current(), None);
+                assert!(with(|st| st.docked()) && sh.app.prefs.ai_panel_open, "{size:?}, time {n}: the panel is closed");
+                assert!(super::panel_shown(), "{size:?}, time {n}: the panel is folded");
+            }
+        }
+        sh.app.run("ai.panel");
+        sh.settle();
+        assert!(!with(|st| st.open), "{size:?}: the command closes it from the model");
+        sh.app.run(AiMode::Chat.command());
+        sh.settle();
+        modes::leave();
+        sh.settle();
+        assert!(!with(|st| st.open), "{size:?}: another view opened a panel the person closed");
+    }
+}
+
 /// Another window in the middle of the screen is answered first: the question waits under no
 /// window and over none, gives no answer meanwhile, and comes when the other one is closed.
 #[test]
