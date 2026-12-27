@@ -937,17 +937,17 @@ impl PanelUi {
     /// The session's picture gate: the project's switch, narrowed by the answer for the address
     /// in use; "once" on the data card is its own answer. Holds from the next call on.
     fn sync_pictures(&mut self, app: &EditorApp) {
-        let m = &app.ed.model;
+        let (project, ticked) = connect::snapshots_per_frame(&app.ed.model, self.active());
         let key = self.active().and_then(connect::picture_key);
         let on = key.as_ref().is_some_and(|(k, local)| match self.once_pictures.as_ref().filter(|o| &o.0 == k) {
             Some(once) => once.1,
-            None => connect::snapshots_for(m, self.active()) && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
+            None => project && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
         });
         self.snapshots.store(on, Ordering::Relaxed);
         // the data card's box: a saved no stays unticked, as the card spells out what goes
         if self.consent.is_none() {
             let kept = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
-            self.consent_snapshots = connect::snapshots_card_default(m) && kept;
+            self.consent_snapshots = ticked && kept;
         }
     }
 
