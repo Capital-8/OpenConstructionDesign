@@ -1440,7 +1440,7 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
     let Ok(q) = query::parse(text) else { return vec![] };
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
-    rows::listed_for(ed, Some(text))
+    rows::listed_to_test(ed, text, &q.expr)
         .iter()
         .filter(|r| rows::NOT_BUILDING.contains(&r.cat) && f.test(r) && !f.asks_for(r))
         .map(rows::key_of)
@@ -1452,8 +1452,13 @@ const KEYS_SHOWN: usize = 60;
 
 /// Every key a filter or a `fields` list can name on this model.
 pub fn filter_key_names(ed: &Editor) -> Vec<String> {
-    let listed = rows::listed(ed);
+    let listed = rows::listed_light(ed);
     let mut known = query::known_keys(&listed);
+    for k in rows::listed_stored_keys(&ed.model, &listed) {
+        if !known.contains(&k) {
+            known.push(k);
+        }
+    }
     if listed.iter().any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening")) {
         for k in [rows::IS_EXTERNAL, rows::INTERIOR, rows::FACADE, rows::ORIENTATION] {
             if !known.iter().any(|x| x == k) {
