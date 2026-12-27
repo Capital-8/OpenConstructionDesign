@@ -173,7 +173,6 @@
  "recover.archive": "스냅샷 삭제",
  "recover.restored": "스냅샷에서 모델을 복원했습니다",
  "warn.title": "경고 · {n}",
- "warn.none": "경고 없음",
  "warn.export": "내보내기…",
  "warn.exported": "경고 저장됨: {path}",
  "warn.show": "표시",

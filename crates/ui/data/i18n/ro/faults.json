@@ -9,7 +9,6 @@
   "few": "# avertismente în model. Apasă pentru a vedea lista.",
   "other": "# de avertismente în model. Apasă pentru a vedea lista."
  },
- "faults.title": "Defecte ale modelului: {n}",
  "faults.none": "Nicio eroare sau avertisment.",
  "faults.cat.wall": "Perete",
  "faults.cat.slab": "Planșeu",

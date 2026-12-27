@@ -173,7 +173,6 @@
  "recover.archive": "حذف تصویر لحظه‌ای",
  "recover.restored": "مدل از تصویر لحظه‌ای بازگردانده شد",
  "warn.title": "هشدارها · {n}",
- "warn.none": "هشداری نیست",
  "warn.export": "خروجی…",
  "warn.exported": "هشدارها ذخیره شد: {path}",
  "warn.show": "نمایش",

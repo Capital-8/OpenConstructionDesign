@@ -173,7 +173,6 @@
  "recover.archive": "Supprimer la copie",
  "recover.restored": "Modèle restauré depuis la copie",
  "warn.title": "Avertissements · {n}",
- "warn.none": "Aucun avertissement",
  "warn.export": "Exporter…",
  "warn.exported": "Avertissements enregistrés : {path}",
  "warn.show": "Afficher",

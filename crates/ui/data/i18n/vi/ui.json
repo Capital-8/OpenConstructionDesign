@@ -173,7 +173,6 @@
  "recover.archive": "Xóa bản sao",
  "recover.restored": "Đã khôi phục mô hình từ bản sao",
  "warn.title": "Cảnh báo · {n}",
- "warn.none": "Không có cảnh báo",
  "warn.export": "Xuất…",
  "warn.exported": "Đã lưu cảnh báo: {path}",
  "warn.show": "Hiển thị",

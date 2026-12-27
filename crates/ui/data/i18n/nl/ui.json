@@ -173,7 +173,6 @@
  "recover.archive": "Momentopname verwijderen",
  "recover.restored": "Model hersteld uit de momentopname",
  "warn.title": "Waarschuwingen · {n}",
- "warn.none": "Geen waarschuwingen",
  "warn.export": "Exporteren…",
  "warn.exported": "Waarschuwingen opgeslagen: {path}",
  "warn.show": "Tonen",

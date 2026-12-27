@@ -7,7 +7,6 @@
   "one": "# figyelmeztetés a modellben. Kattints a megjelenítéséhez.",
   "other": "# figyelmeztetés a modellben. Kattints a lista megtekintéséhez."
  },
- "faults.title": "Modellhibák: {n}",
  "faults.none": "Nincs hiba vagy figyelmeztetés.",
  "faults.cat.wall": "Fal",
  "faults.cat.slab": "Födém",

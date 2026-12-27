@@ -173,7 +173,6 @@
  "recover.archive": "Snapshot löschen",
  "recover.restored": "Modell aus dem Snapshot wiederhergestellt",
  "warn.title": "Warnungen · {n}",
- "warn.none": "Keine Warnungen",
  "warn.export": "Exportieren…",
  "warn.exported": "Warnungen gespeichert: {path}",
  "warn.show": "Anzeigen",

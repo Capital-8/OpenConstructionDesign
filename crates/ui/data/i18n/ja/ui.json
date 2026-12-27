@@ -173,7 +173,6 @@
  "recover.archive": "スナップショットを削除",
  "recover.restored": "スナップショットからモデルを復元しました",
  "warn.title": "警告 · {n}",
- "warn.none": "警告なし",
  "warn.export": "書き出し…",
  "warn.exported": "警告を保存しました: {path}",
  "warn.show": "表示",

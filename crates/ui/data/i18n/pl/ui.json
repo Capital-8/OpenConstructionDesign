@@ -173,7 +173,6 @@
  "recover.archive": "Usuń kopię",
  "recover.restored": "Model przywrócono z kopii",
  "warn.title": "Ostrzeżenia · {n}",
- "warn.none": "Brak ostrzeżeń",
  "warn.export": "Eksportuj…",
  "warn.exported": "Zapisano ostrzeżenia: {path}",
  "warn.show": "Pokaż",
