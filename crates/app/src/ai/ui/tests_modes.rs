@@ -1287,6 +1287,49 @@ fn snap_consent_question_allows_nothing_cut_at_a_side() {
     assert!(!can || cut.is_empty(), "allowed with text cut at a side: {cut:?}");
 }
 
+/// At the sizes we support every line wraps inside the question, so "Allow" can be reached.
+#[test]
+fn snap_consent_question_allow_is_reached_at_every_supported_size() {
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        for size in [(800.0, 520.0), (1366.0, 768.0)] {
+            for name in [format!("https://{}", "a".repeat(300)), "\u{FDFD}".repeat(24)] {
+                let at = format!("{lang:?} {size:?} {} characters", name.chars().count());
+                let mut sh = Shell::new(lang, size);
+                sh.app.prefs.ai_pictures.clear();
+                connect();
+                with(|st| {
+                    st.open = true;
+                    st.picture_ask = Some((name.clone(), name.clone()));
+                });
+                sh.settle();
+                let window = egui::Id::new("ddc.ai.pictures.window");
+                let Some(w) = sh.ctx.memory(|m| m.area_rect(window)) else {
+                    fails.push(format!("{at}: no question"));
+                    continue;
+                };
+                sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+                for _ in 0..40 {
+                    sh.pass(vec![egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, -400.0),
+                        modifiers: egui::Modifiers::NONE,
+                    }]);
+                }
+                sh.settle();
+                super::kit::probe::take();
+                sh.pass(vec![]);
+                let yes = cat.t("ai.pictures.allow");
+                if !super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled) {
+                    fails.push(format!("{at}: read to its end and Allow is not reached"));
+                }
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+}
+
 /// Only "Allow" waits until a text that scrolls is read: "No" never does, and a window with
 /// room for the whole text frees it again.
 #[test]

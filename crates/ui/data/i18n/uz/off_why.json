@@ -25,5 +25,6 @@
  "off_why.no_value": "Bu operator qiymat olmaydi",
  "off_why.in_use": "Ishlatilmoqda",
  "off_why.unsaved": "Avval saqlang",
- "off_why.read_end": "Avval matnni oxirigacha o‘qing"
+ "off_why.read_end": "Avval matnni oxirigacha o‘qing",
+ "off_why.read_width": "Matnni toʻliq koʻrish uchun oynani kengaytiring"
 }

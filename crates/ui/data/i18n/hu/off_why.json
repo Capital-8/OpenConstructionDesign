@@ -25,5 +25,6 @@
  "off_why.no_value": "Ehhez az operátorhoz nem tartozik érték",
  "off_why.in_use": "Használatban van",
  "off_why.unsaved": "Előbb mentse el",
- "off_why.read_end": "Előbb olvassa végig a szöveget"
+ "off_why.read_end": "Előbb olvassa végig a szöveget",
+ "off_why.read_width": "A teljes szöveg megtekintéséhez szélesítse ki az ablakot"
 }
