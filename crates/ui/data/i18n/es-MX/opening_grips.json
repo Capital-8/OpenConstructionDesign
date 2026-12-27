@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Abertura hacia el otro lado del muro (Mayús+G)",
  "opening_grips.flip.done": "Invertido: {n}",
  "opening_grips.flip.none": "Seleccione una puerta o ventana para invertir",
- "opening_grips.flip.fail": "No invertido: {why}"
+ "opening_grips.flip.fail": "No invertido: {why}",
+ "opening_grips.overlap": "Se encimaría con otro vano"
 }

@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "เปิดไปยังอีกด้านของผนัง (Shift+G)",
  "opening_grips.flip.done": "พลิกแล้ว: {n}",
  "opening_grips.flip.none": "เลือกประตูหรือหน้าต่างเพื่อพลิก",
- "opening_grips.flip.fail": "ไม่ได้พลิก: {why}"
+ "opening_grips.flip.fail": "ไม่ได้พลิก: {why}",
+ "opening_grips.overlap": "จะซ้อนทับกับช่องเปิดอื่น"
 }
