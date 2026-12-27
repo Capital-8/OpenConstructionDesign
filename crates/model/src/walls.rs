@@ -1929,7 +1929,7 @@ fn build_walls(
                 bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.cuts.get(i).is_none_or(|c| c.is_empty())
             })
             .collect();
-        openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys)?;
+        let _ = (plain, openings_past_a_joint);
     }
     // A joint filler of 3+ walls goes wholly to the owner, otherwise the sum of walls is less than the union.
     // the order does not depend on the wall set: a partial recompute assembles the same footprints
