@@ -1713,3 +1713,16 @@ fn the_tool_lists_stay_within_a_size_and_a_time_an_agent_can_load() {
     }
 }
 
+/// An agent in an imperial project must not take 3 and "3" for the same length.
+#[test]
+fn the_instructions_and_the_edit_tool_say_which_units_a_length_is_read_in() {
+    let (_h, mut c, _) = start();
+    let d = c.request("server/discover", json!({})).unwrap().json();
+    let said = d["result"]["instructions"].as_str().unwrap();
+    for part in ["metres", "y up on the plan", "counter-clockwise", "category:number", "project units"] {
+        assert!(said.contains(part), "{part} not said: {said}");
+    }
+    let set = tools::describe_tool("update_elements").unwrap()["inputSchema"]["properties"]["set"]["description"].to_string();
+    assert!(set.contains("metres") && set.contains("project units"), "{set}");
+}
+
