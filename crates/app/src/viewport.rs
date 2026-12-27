@@ -91,6 +91,8 @@ pub struct Viewport {
     auto_fit: Option<(Aabb, [f32; 6])>,
     /// The next box shown is the one `auto_fit` framed: what was hidden meanwhile is no growth.
     fit_rebase: bool,
+    /// This frame's scene is the same model still loading: its rebuild leaves the fit alone.
+    pub(crate) loading_frame: bool,
     /// Navigation and 3D view: cube, transitions, walkthrough, style, category rules (`view3d`).
     pub nav: crate::view3d::Nav,
     /// Scene index for ray picking (`spatial`); if it does not match the scene, falls back to brute force.
@@ -203,6 +205,7 @@ impl Viewport {
             fitted: false,
             auto_fit: None,
             fit_rebase: false,
+            loading_frame: false,
             nav: Default::default(),
             index: None,
             e3: Default::default(),
