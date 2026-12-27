@@ -2819,6 +2819,9 @@ impl Renderer {
             .bounds
             .map_or(0.0, |b| (b.max - b.min).length() * fx.draw_distance);
         // the window size, not the scaled one: a scale step must not change the level of detail
+        // show-as-built offsets and wind move vertices away from the placements `cull` reasons with
+        let placed = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
+        self.chunks.closed = placed && !ghosts && !u.is_cut() && u.style[0] <= 3.5;
         self.chunks.cull(vp, full, eye, hiz_now);
         self.chunks.pump(device, queue);
         self.chunks.flush_tables(queue, self.view);

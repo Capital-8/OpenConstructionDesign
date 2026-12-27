@@ -259,6 +259,8 @@ pub struct Stream {
     /// Lines only: positions in `idx` of the few edges a body too small for all of them keeps
     /// (empty: it draws them all).
     pub short: Vec<u32>,
+    /// Set for a placement mesh that is a box: what to draw of it from each side.
+    pub corners: Option<crate::box_faces::BoxFaces>,
 }
 
 /// Edges a small placement keeps ([`Stream::with_short`]).
@@ -313,7 +315,7 @@ impl Stream {
             Idx::U32(i) => i.len() as u64 * 4,
         };
         let tables: u64 = self.tables.iter().map(|t| table_bytes(t.len())).sum();
-        self.v.len() as u64 * GPU_VERTEX_BYTES + idx + tables + self.short.len() as u64 * 2
+        self.v.len() as u64 * GPU_VERTEX_BYTES + idx + tables + self.short.len() as u64 * 2 + self.corners.as_ref().map_or(0, |c| c.lists.len() as u64 * 2)
     }
     /// Vertex `id` of the stream, decoded as the shader does it.
     pub fn at(&self, id: u32) -> Vert {
@@ -663,6 +665,7 @@ impl Welder {
             tables,
             last: self.last,
             short: vec![],
+            corners: None,
         }
     }
 }
@@ -942,6 +945,8 @@ pub(crate) struct StreamGpu {
     pub count: u32,
     /// Index buffer and count of [`Stream::short`].
     short: Option<(wgpu::Buffer, u32)>,
+    /// Index buffer of [`Stream::corners`] and the box.
+    corners: Option<(wgpu::Buffer, Aabb)>,
 }
 
 #[cfg(feature = "gpu")]
@@ -977,6 +982,13 @@ impl StreamGpu {
             }
             _ => None,
         };
+        let corners = match (&s.idx, s.segs.len(), &s.corners) {
+            (Idx::U16(i), 1, Some(c)) => {
+                let list: Vec<u16> = c.lists.iter().map(|&p| i[p as usize]).collect();
+                Some((crate::chunks::try_buffer(device, label, bytemuck::cast_slice(&list), wgpu::BufferUsages::INDEX)?, c.b))
+            }
+            _ => None,
+        };
         let mark = (tables.pending.len(), tables.pages.len());
         device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let slots = s.tables.iter().map(|t| tables.add(device, t)).collect();
@@ -988,6 +1000,7 @@ impl StreamGpu {
         }
         Ok(Self {
             short,
+            corners,
             verts,
             index,
             format,
@@ -1008,6 +1021,26 @@ impl StreamGpu {
         pass.set_index_buffer(few.slice(..), wgpu::IndexFormat::Uint16);
         self.bind(pass, s, table);
         pass.draw_indexed(0..*n, 0, inst);
+        1
+    }
+
+    /// The box this mesh is, when it can be drawn by [`StreamGpu::draw_corner`].
+    pub(crate) fn closed_box(&self) -> Option<&Aabb> {
+        self.corners.as_ref().map(|c| &c.1)
+    }
+
+    /// [`StreamGpu::draw`] of the three faces around `corner` of a box, all of any other mesh.
+    pub(crate) fn draw_corner(&self, pass: &mut wgpu::RenderPass<'_>, corner: u8, inst: std::ops::Range<u32>) -> u32 {
+        let (Some((lists, _)), Some(s), Some(table)) = (&self.corners, self.segs.first(), self.tables.first()) else {
+            return self.draw(pass, inst);
+        };
+        if inst.is_empty() {
+            return 0;
+        }
+        let n = crate::box_faces::CORNER_INDICES as u32;
+        pass.set_index_buffer(lists.slice(..), wgpu::IndexFormat::Uint16);
+        self.bind(pass, s, table);
+        pass.draw_indexed(u32::from(corner) * n..(u32::from(corner) + 1) * n, 0, inst);
         1
     }
 
