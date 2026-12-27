@@ -75,6 +75,27 @@ fn a_running_rebuild_gives_way_only_while_the_picture_is_fresh() {
     assert!(!gives_way(Duration::from_millis(400)));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_rebuild_that_panics_is_answered_and_the_next_one_runs() {
+    let job = || Job { family: family(BOX), types: vec![], inst: vec![], lod: Lod::Coarse };
+    let mut live = Live::default();
+    let mut next = || {
+        live.ask(job());
+        let from = Instant::now();
+        while live.busy() && from.elapsed() < Duration::from_secs(20) {
+            if let Some(d) = live.poll() {
+                return d.built.map(drop);
+            }
+            std::thread::yield_now();
+        }
+        Err("no answer".into())
+    };
+    BOOM.with(|b| b.set(true));
+    assert_eq!(next(), Err(CRASHED.to_string()));
+    assert_eq!(next(), Ok(()));
+}
+
 /// Times of one family rebuild after one changed value, per stage: `perf.yml` input `family`.
 #[test]
 #[ignore = "timing, run by perf.yml"]
