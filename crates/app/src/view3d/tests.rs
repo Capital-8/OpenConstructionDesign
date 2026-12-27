@@ -163,6 +163,27 @@ fn sel_keys_roundtrip() {
     assert_eq!(sel_from_key("panel.x", 1), None);
 }
 
+/// A view holds the kind's name: its place in the kind lists moves when a kind is added.
+#[test]
+fn a_saved_view_names_the_kind_of_a_structural_element() {
+    use crate::editor::structx::{code_of, CORE_BASE, STRUCT_BASE};
+    let kind = ddc_model::STRUCT_KINDS[1];
+    for name in [kind, "roof", "ref_plane"] {
+        let s = Sel::Ext(code_of(name).unwrap(), 7);
+        assert_eq!(sel_key(s), Some((format!("ext.{name}"), 7)));
+        assert_eq!(sel_from_key(&format!("ext.{name}"), 7), Some(s));
+    }
+    // views saved before hold the number
+    for c in [STRUCT_BASE + 1, CORE_BASE + 3] {
+        assert_eq!(sel_from_key(&format!("ext.{c}"), 7), Some(Sel::Ext(c, 7)));
+    }
+    // a code outside the lists has no name
+    let other = Sel::Ext(crate::scene_ids::EXT_FITTING, 7);
+    let (k, id) = sel_key(other).unwrap();
+    assert_eq!(sel_from_key(&k, id), Some(other));
+    assert_eq!(sel_from_key("ext.no_such_kind", 7), None);
+}
+
 #[test]
 fn saved_view_state_roundtrip_across_levels() {
     let mut cam = OrbitCamera {
