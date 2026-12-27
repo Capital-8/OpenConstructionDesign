@@ -22,6 +22,8 @@ struct Ctx {
     /// Roof `roof.id`; a shell is the negative shell id, a sloped slab [`slab_roof`] of its id.
     id: i64,
     geom: Option<Roof>,
+    /// The same roof with its plain openings closed, when it has any.
+    closed: Option<Box<Ctx>>,
     shell: Option<Shell>,
     /// Thickness of the roof layers.
     t: f64,
@@ -116,7 +118,10 @@ fn context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     let t: f64 = crate::roofs::layer_sum(db, s.slab_type)?;
     let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
     let ts = crate::layer_core::roof_structure_depth(db, s.slab_type)?.min(t);
-    Ok(Some(Ctx { id, geom: Some(geom), shell: None, t, ts, base_z: elev + s.offset }))
+    let base_z = elev + s.offset;
+    let closed = crate::roofs::closed_geometry(db, id, &s).ok().flatten();
+    let closed = closed.map(|g| Box::new(Ctx { id, geom: Some(g), closed: None, shell: None, t, ts, base_z }));
+    Ok(Some(Ctx { id, geom: Some(geom), closed, shell: None, t, ts, base_z }))
 }
 
 /// A curved shell roof: the underside follows the surface, sampled along the wall axis.
@@ -150,7 +155,7 @@ fn shell_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     let t = s.thickness();
     let low = s.surface.ctrl().iter().fold(f64::MAX, |m, p| m.min(p.z));
     let sh = Shell { surf: s.surface, trim, z0, lo_n, hi_n, bb: [x0, y0, x1, y1] };
-    Ok(Some(Ctx { id: -id, geom: None, shell: Some(sh), t, ts: t, base_z: z0 + low }))
+    Ok(Some(Ctx { id: -id, geom: None, closed: None, shell: Some(sh), t, ts: t, base_z: z0 + low }))
 }
 
 /// Slabs as roofs have ids below this.
@@ -258,6 +263,7 @@ fn slab_context(db: &Connection, id: i64, z: f64, plane: &ddc_geom::slope::Plane
     let stype: i64 = db.query_row("SELECT stype FROM slab WHERE id=?1", [id], |r| r.get(0))?;
     let pts = rings[0].iter().map(|&p| ddc_geom::v3(p.x, p.y, top(p))).collect();
     let mut geom = Roof { faces: vec![ddc_geom::roof::RoofFace { pts, sloped: true, edge: 0, phase: 0 }], lines: vec![], eave_z: z };
+    // no `closed`: a wall stands up in an opening of a slab, which is a well or a hatch
     // the layers of a slab are measured upright, those of a roof across
     let k = plane.area_factor();
     let t = crate::roofs::layer_sum(db, stype)? / k;
@@ -278,7 +284,7 @@ fn slab_context(db: &Connection, id: i64, z: f64, plane: &ddc_geom::slope::Plane
         }
     }
     let low = whole.faces[0].pts.iter().fold(f64::INFINITY, |m, p| m.min(p.z));
-    Ok(Some(Ctx { id: slab_roof(id), geom: Some(geom), shell: None, t, ts, base_z: low }))
+    Ok(Some(Ctx { id: slab_roof(id), geom: Some(geom), closed: None, shell: None, t, ts, base_z: low }))
 }
 
 fn context_of(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
@@ -799,10 +805,97 @@ fn past_end(r: &Ctx, c: &Cand, core: bool, start: bool, joint: f64, (at, end): (
     out
 }
 
+/// The underside `r` would have over its plain openings, where `r` cuts the wall on both sides of
+/// them: what the wall's top follows there. Not where a roof of `segs` or a slab of `caps` lies over it,
+/// nor over an opening of the wall (`holes`) that would not fit under it: the wall stands up there.
+fn across_openings<'h>(r: &Ctx, c: &Cand, core: bool, segs: &[(i64, [f64; 4])], caps: &[(f64, f64, f64)], holes: &dyn Fn() -> &'h [Hole]) -> Vec<[f64; 4]> {
+    let Some(closed) = &r.closed else { return vec![] };
+    let mut own: Vec<[f64; 4]> = segs.iter().filter(|s| s.0 == r.id).map(|s| s.1).collect();
+    own.sort_by(|x, y| x[0].total_cmp(&y[0]));
+    let whole = covered(closed, c, core);
+    // the finish ends lowest: it decides for the core as well, so both stand up together
+    let finish = if core { covered(closed, c, false) } else { whole.clone() };
+    let taken: Vec<(f64, f64)> = segs.iter().map(|s| (s.1[0], s.1[2])).chain(caps.iter().map(|q| (q.0, q.1))).collect();
+    let mut out = vec![];
+    for (from, to) in own.windows(2).map(|w| (w[0][2], w[1][0])).filter(|g| g.1 - g.0 > 1e-6) {
+        let parts: Vec<([f64; 4], f64, f64)> =
+            whole.iter().map(|s| (*s, s[0].max(from), s[2].min(to))).filter(|p| p.2 - p.1 > EPS).collect();
+        // a dormer, a shaft or the roof's own edge takes a part of the gap
+        if parts.iter().map(|p| p.2 - p.1).sum::<f64>() < to - from - 1e-6 {
+            continue;
+        }
+        let low = |h: &Hole| {
+            let over = finish.iter().map(|s| (s, s[0].max(from).max(h.0), s[2].min(to).min(h.1))).filter(|p| p.2 - p.1 > EPS);
+            over.map(|(s, lo, hi)| z_at(s, lo).min(z_at(s, hi))).fold(f64::MAX, f64::min)
+        };
+        if holes().iter().any(|h| c.base + h.2 > low(h) + 1e-9) {
+            continue;
+        }
+        for (s, lo, hi) in parts {
+            let mut us = vec![lo, hi];
+            us.extend(taken.iter().flat_map(|q| [q.0, q.1]).filter(|u| *u > lo && *u < hi));
+            us.sort_by(f64::total_cmp);
+            for w in us.windows(2).filter(|w| w[1] - w[0] > EPS) {
+                let m = (w[0] + w[1]) / 2.0;
+                if !taken.iter().any(|q| q.0 <= m && m <= q.1) {
+                    out.push([w[0], z_at(&s, w[0]), w[1], z_at(&s, w[1])]);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A stretch along the edge of a roof shorter than this is only where its outline crosses the wall, m.
+const CROSSING: f64 = 0.2;
+
+/// `segs` without the stretches where a roof ends at the axis (at its outline or in an opening) and
+/// another one lies higher over both sides of the wall: there the wall stands beside the first and
+/// carries the second.
+fn beside_edges(segs: Vec<(i64, [f64; 4])>, c: &Cand, roofs: &[&Ctx]) -> Vec<(i64, [f64; 4])> {
+    if roofs.len() < 2 || segs.iter().all(|s| s.0 == segs[0].0) {
+        return segs;
+    }
+    let lies = |r: &Ctx| [-TOUCH, TOUCH].map(|side| segments_at(r, c, side, r.t, None).iter().map(|s| (s[0], s[2])).collect::<Vec<_>>());
+    let sides: Vec<(i64, [Vec<(f64, f64)>; 2])> = roofs.iter().map(|r| (r.id, lies(r))).collect();
+    let on = |id: i64, m: f64| {
+        let of = sides.iter().find(|s| s.0 == id);
+        [0, 1].map(|k| of.is_some_and(|s| s.1[k].iter().any(|q| q.0 <= m && m <= q.1)))
+    };
+    let mut out = vec![];
+    for (id, s) in &segs {
+        let mut us = vec![s[0], s[2]];
+        us.extend(sides.iter().flat_map(|q| q.1.iter().flatten()).flat_map(|q| [q.0, q.1]));
+        us.extend(segs.iter().flat_map(|q| [q.1[0], q.1[2]]));
+        us.retain(|u| (s[0]..=s[2]).contains(u));
+        us.sort_by(f64::total_cmp);
+        us.dedup_by(|x, y| (*x - *y).abs() < EPS);
+        // (from, to, the wall stands beside the roof there)
+        let mut parts: Vec<(f64, f64, bool)> = vec![];
+        for w in us.windows(2) {
+            let m = (w[0] + w[1]) / 2.0;
+            let [left, right] = on(*id, m);
+            let higher = |(o, q): &(i64, [f64; 4])| o != id && q[0] <= m && m <= q[2] && z_at(q, m) > z_at(s, m) + EPS && on(*o, m) == [true, true];
+            let off = left != right && segs.iter().any(higher);
+            match parts.last_mut() {
+                Some(p) if p.2 == off => p.1 = w[1],
+                _ => parts.push((w[0], w[1], off)),
+            }
+        }
+        if !parts.iter().any(|p| p.2 && p.1 - p.0 > CROSSING) {
+            out.push((*id, *s));
+            continue;
+        }
+        out.extend(parts.iter().filter(|p| !p.2 || p.1 - p.0 <= CROSSING).map(|p| (*id, [p.0, z_at(s, p.0), p.1, z_at(s, p.1)])));
+    }
+    out
+}
+
 /// Top profile (u, h above the bottom) by the lowest of the roofs; None means the wall is not under a roof.
 /// `now`: how far a corner joint carries the wall past the start and the end of its axis; None gives the shape of older versions.
-/// `holes`: the openings of the wall, asked for only where a stretch past the roof comes down.
-fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, f64)], now: Option<[f64; 2]>, holes: &dyn Fn() -> &'h [Hole]) -> Option<(Vec<(f64, f64)>, i64)> {
+/// `holes`: the openings of the wall, asked for only where a stretch comes down past the roof or in an opening of it.
+/// `across`: the top goes on across the roof's plain openings, and at the edge of a roof up to a higher one.
+fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, f64)], now: Option<[f64; 2]>, holes: &dyn Fn() -> &'h [Hole], across: bool) -> Option<(Vec<(f64, f64)>, i64)> {
     let len = c.len();
     if len < EPS {
         return None;
@@ -810,15 +903,25 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
     // a roof whose underside stays at or below the wall's base all along it (a lower annex roof
     // against an upper storey) stands beside the wall, not over it
     let over = |s: &[[f64; 4]]| s.iter().any(|s| s[1].max(s[3]) > c.base + rl.min_height.max(EPS) + EPS);
-    let segs: Vec<(i64, [f64; 4])> = roofs
+    let mut segs: Vec<(i64, [f64; 4])> = roofs
         .iter()
         .map(|r| (r.id, if now.is_some() { covered(r, c, core) } else { segments(r, c, core) }))
         .filter(|(_, s)| over(s))
         .flat_map(|(id, s)| s.into_iter().map(move |s| (id, s)))
         .collect();
+    if now.is_some() && across {
+        segs = beside_edges(segs, c, roofs);
+    }
     if segs.is_empty() {
         return None;
     }
+    // no roof lies there: these stretches do not count as covered
+    let bridged: Vec<(i64, [f64; 4])> = roofs
+        .iter()
+        .filter(|_| now.is_some() && across)
+        .flat_map(|r| across_openings(r, c, core, &segs, caps, holes).into_iter().map(|s| (r.id, s)))
+        .collect();
+    segs.extend(&bridged);
     let mut us = vec![0.0, len];
     for (_, s) in &segs {
         us.push(s[0]);
@@ -880,10 +983,13 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
     let spans = &spans[from..to];
     for (k, &(ua, ub, best)) in spans.iter().enumerate() {
         if let Some((r, s)) = best {
-            cover += ub - ua;
-            match by_roof.iter_mut().find(|e| e.0 == *r) {
-                Some(e) => e.1 += ub - ua,
-                None => by_roof.push((*r, ub - ua)),
+            let m = (ua + ub) / 2.0;
+            if !bridged.iter().any(|(_, b)| b[0] <= m && m <= b[2]) {
+                cover += ub - ua;
+                match by_roof.iter_mut().find(|e| e.0 == *r) {
+                    Some(e) => e.1 += ub - ua,
+                    None => by_roof.push((*r, ub - ua)),
+                }
             }
             push(ua, z_at(s, ua));
             push(ub, z_at(s, ub));
@@ -1634,21 +1740,23 @@ fn sync_after(
             let top = crate::walls::parse_top_profile(text).unwrap_or_default();
             holes().iter().all(|h| under(h, &top))
         };
-        let shape_in = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>, caps: &[(f64, f64, f64)]| {
-            let (top, primary) = profile(l, near, false, &rl, caps, now, &holes)?;
+        let shape_as = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>, caps: &[(f64, f64, f64)], across: bool| {
+            let (top, primary) = profile(l, near, false, &rl, caps, now, &holes, across)?;
             let text = crate::walls::top_profile_text(&top);
             // the wall core follows the underside of the roof's bearing layer; if it matches the finish, there is no separate one
-            let core = profile(l, near, true, &rl, caps, now, &holes).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
+            let core = profile(l, near, true, &rl, caps, now, &holes, across).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
             Some((text, core, primary))
         };
-        let shape = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>| shape_in(l, near, now, &caps);
-        // the top of versions in which a slab was no roof
-        let mut before_slabs = None;
+        let shape = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>| shape_as(l, near, now, &caps, true);
         // a free wall that is only met by a new one can become a wall beside a roof, no more
         let by_other = c.auto == 0 && !own.contains(&c.id) && met_new.contains(&c.id);
         let mut got = None;
         // a new wall made a corner with this one
         let mut closed = false;
+        // the tops of versions that left it at full height in every opening and under the lower roof at its edge
+        let mut unbridged = vec![];
+        // the tops of versions in which a slab was no roof
+        let mut before_slabs = vec![];
         if !near.is_empty() {
             if !levels.contains_key(&c.level) {
                 levels.insert(c.level, Lines::load(db, c.level)?);
@@ -1660,9 +1768,9 @@ fn sync_after(
             let own_edit = own.contains(&c.id) || by_other;
             let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
             let but = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
-            let trimmed = |over: &[&Ctx]| {
-                let line = now.and_then(|_| in_line(ws, &c, &may, &rl, but)).and_then(|l| shape(&l, over, now));
-                let alone = || if n < asked || c.auto == 1 { shape(&c, over, now) } else { None };
+            let trimmed_as = |over: &[&Ctx], across: bool| {
+                let line = now.and_then(|_| in_line(ws, &c, &may, &rl, but)).and_then(|l| shape_as(&l, over, now, &caps, across));
+                let alone = || if n < asked || c.auto == 1 { shape_as(&c, over, now, &caps, across) } else { None };
                 // the row does not bring a wall down onto an opening that fits without it
                 match line {
                     Some(l) if !fits(&l.0) => alone().map(|p| if fits(&p.0) { p } else { l }),
@@ -1670,6 +1778,7 @@ fn sync_after(
                     line => line,
                 }
             };
+            let trimmed = |over: &[&Ctx]| trimmed_as(over, true);
             let over: Vec<&Ctx> = near.iter().copied().filter(|r| now.is_none() || !parapet(&c, r, &near, &rl)).collect();
             got = trimmed(&over);
             // a top cut by an older version comes back only with an edit of its wall or roof
@@ -1685,9 +1794,17 @@ fn sync_after(
                     got = trimmed(&near);
                 }
             }
+            if !touched && (near.len() > 1 || near.iter().any(|r| r.closed.is_some())) {
+                let axis = beside(ws, &c, &may, &rl, but);
+                unbridged.extend([trimmed_as(&over, false), trimmed_as(&near, false), axis.and_then(|l| shape_as(&l, &may, now, &caps, false))]);
+            }
             if !touched && slab_over {
                 let roofs: Vec<&Ctx> = over.iter().copied().filter(|r| r.id >= SLABS).collect();
-                before_slabs = in_line(ws, &c, &roofs, &rl, None).and_then(|l| shape_in(&l, &roofs, now, &caps_before)).or_else(|| shape_in(&c, &roofs, now, &caps_before));
+                let line = in_line(ws, &c, &roofs, &rl, None);
+                before_slabs.extend([true, false].map(|across| {
+                    let of = |l: &Cand| shape_as(l, &roofs, now, &caps_before, across);
+                    line.as_ref().and_then(of).or_else(|| of(&c))
+                }));
             }
             if got.is_none() && now.is_some() {
                 got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now)).filter(|g| fits(&g.0));
@@ -1714,7 +1831,7 @@ fn sync_after(
                     let touched = closed || !why.is_empty() || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
                     if !touched {
                         let mut kept = false;
-                        for (text, core, _) in [shape(&c, &near, None), before_slabs].into_iter().flatten() {
+                        for (text, core, _) in std::iter::once(shape(&c, &near, None)).chain(unbridged).chain(before_slabs).flatten() {
                             kept = kept || same_top(db, c.id, &text, core.as_deref())?;
                         }
                         if kept {
@@ -1800,7 +1917,7 @@ pub(crate) fn curtains_after_op(db: &Connection, kind: &str, tracker: &std::sync
         let caps = if near.is_empty() { vec![] } else { floor_caps(&under, &c, &rl) };
         // the grid ends at the height of the curtain wall: a roof above it does not raise it
         let len = c.len();
-        let top = profile(&c, &near, false, &rl, &caps, Some([0.0; 2]), &|| &[])
+        let top = profile(&c, &near, false, &rl, &caps, Some([0.0; 2]), &|| &[], true)
             .map(|p| clamp_top(&p.0, 0.0, len, c.height))
             .filter(|t| t.len() >= 2 && t.iter().any(|p| p.1 < c.height - 1e-6));
         let text = top.map(|t| crate::walls::top_profile_text(&t));

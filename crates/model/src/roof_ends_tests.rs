@@ -1486,3 +1486,330 @@ fn a_sloped_slab_under_a_shell_roof_is_a_floor() {
         assert!(walls.iter().all(|&w| h.top(w).is_none()), "shell first {shell_first}");
     }
 }
+
+fn opening(h: &mut House, roof: i64, a: P, b: P, dormer: bool) {
+    opening_in(h, crate::OpeningHost::Roof(roof), a, b, dormer);
+}
+
+fn opening_in(h: &mut House, host: crate::OpeningHost, (x0, y0): P, (x1, y1): P, dormer: bool) {
+    use ddc_geom::sketch::{Sketch, SketchCurve};
+    let p = [v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+    let sketch = Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() };
+    h.m.add_host_opening(host, &sketch, dormer).unwrap();
+}
+
+fn same_line(a: &[P], b: &[P], what: &str) {
+    for i in 1..80 {
+        let u = f64::from(i) * 0.1;
+        let (p, q) = (ddc_geom::top::height_at(a, u), ddc_geom::top::height_at(b, u));
+        assert!((p - q).abs() < 1e-6, "{what}, at {u}: {p} instead of {q}");
+    }
+}
+
+/// A wall the roof cuts on both sides of an opening does not stand out of the opening.
+#[test]
+fn a_wall_through_a_roof_opening_goes_on_along_the_roof() {
+    for (a, b) in [((4.0, 1.0), (6.0, 2.5)), ((4.0, 3.0), (6.0, 5.0))] {
+        for last in [false, true] {
+            let mut h = house(0.2, 0.2);
+            h.ring(&SQUARE, 3.0);
+            let whole = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+            let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+            let want = h.top(whole).unwrap();
+            if last {
+                h.m.delete_wall(whole).unwrap();
+            }
+            opening(&mut h, roof, a, b, false);
+            let w = if last { h.wall((5.0, 0.0), (5.0, 8.0), 9.0) } else { whole };
+            same_line(&h.top(w).unwrap(), &want, &format!("opening {a:?} {b:?}, wall last {last}"));
+        }
+    }
+}
+
+/// A shaft or chimney wall inside the opening and a wall that ends in it stand up through it.
+#[test]
+fn a_wall_that_ends_in_a_roof_opening_stands_up_in_it() {
+    let mut h = house(0.2, 0.2);
+    h.ring(&SQUARE, 3.0);
+    let through = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let plane = h.top(through).unwrap();
+    h.m.delete_wall(through).unwrap();
+    opening(&mut h, roof, (4.0, 1.0), (6.0, 3.0), false);
+    let inside = h.wall((4.5, 2.0), (5.5, 2.0), 9.0);
+    let ends = h.wall((5.0, 0.0), (5.0, 2.0), 9.0);
+    assert_eq!(h.top(inside), None);
+    let top = h.top(ends).unwrap();
+    let at = |t: &[P], u: f64| ddc_geom::top::height_at(t, u);
+    assert!((at(&top, 0.5) - at(&plane, 0.5)).abs() < 1e-6, "{top:?}");
+    assert!(at(&top, 1.5) > at(&plane, 1.5) + 0.15, "{top:?}");
+}
+
+/// A top left at full height in an opening changes only with its own wall or roof.
+#[test]
+fn a_wall_through_an_opening_of_an_older_file_changes_only_with_its_own_edit() {
+    let mut h = house(0.2, 0.2);
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let want = h.top(w).unwrap();
+    // in a dormer the wall keeps its height, as earlier versions left it in every opening
+    opening(&mut h, roof, (4.0, 1.0), (6.0, 2.5), true);
+    assert!(ddc_geom::top::height_at(&h.top(w).unwrap(), 1.75) > 8.9);
+    h.m.sql().execute("UPDATE host_opening SET dormer=0", []).unwrap();
+    let before = h.rows();
+    h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
+    assert_eq!(h.rows(), before);
+    let follows = |h: &House, what: &str| {
+        let top = h.top(w).unwrap();
+        assert!((ddc_geom::top::height_at(&top, 1.75) - ddc_geom::top::height_at(&want, 1.75)).abs() < 1e-6, "{what}: {top:?}");
+    };
+    h.m.set_wall_axis(w, (5.0, 0.0), (5.0, 7.99)).unwrap();
+    follows(&h, "wall edited");
+    h.m.undo().unwrap();
+    assert_eq!(h.rows(), before);
+    let spec = h.spec(&SQUARE, &[1, 3], 35.0, 0.4);
+    h.m.update_roof(roof, &spec).unwrap();
+    follows(&h, "overhang of the roof edited");
+}
+
+/// Where the next storey's slab lies over the opening, the wall still carries it.
+#[test]
+fn a_wall_through_a_roof_opening_reaches_a_slab_over_it() {
+    let mut h = house(0.2, 0.2);
+    let l1 = h.m.add_level("L1", 3.0).unwrap();
+    let slab_type = h.slab_type;
+    h.m.add_slab(&crate::SlabSpec { level: l1, slab_type, offset: 0.0, outer: vec![(4.0, 1.0), (6.0, 1.0), (6.0, 1.8), (4.0, 1.8)], holes: vec![] }).unwrap();
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((5.0, 0.0), (5.0, 8.0), 3.0);
+    let mut spec = h.spec(&SQUARE, &[1, 3], 35.0, 0.0);
+    spec.offset = 1.0;
+    let roof = h.m.add_roof(&spec).unwrap();
+    let plane = h.top(w).unwrap();
+    opening(&mut h, roof, (4.0, 1.0), (6.0, 2.5), false);
+    let top = h.top(w).unwrap();
+    let at = |t: &[P], u: f64| ddc_geom::top::height_at(t, u);
+    assert!(at(&plane, 1.4) < 2.5, "{plane:?}");
+    assert!((at(&top, 1.4) - 3.0).abs() < 1e-6, "under the slab: {top:?}");
+    assert!((at(&top, 2.2) - at(&plane, 2.2)).abs() < 1e-6, "past the slab: {top:?}");
+}
+
+/// Two roofs with an opening over the same place: the lower one decides, in whatever order they are drawn.
+#[test]
+fn a_wall_through_the_openings_of_two_roofs_follows_the_lower_one() {
+    for upper_first in [false, true] {
+        let mut h = house(0.2, 0.2);
+        h.ring(&SQUARE, 3.0);
+        let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+        let low = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        let mut high = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        high.offset = 4.5;
+        let both = if upper_first { [&high, &low] } else { [&low, &high] };
+        let roofs = both.map(|s| h.m.add_roof(s).unwrap());
+        let want = h.top(w).unwrap();
+        for r in roofs {
+            opening(&mut h, r, (4.0, 1.0), (6.0, 2.5), false);
+        }
+        same_line(&h.top(w).unwrap(), &want, &format!("upper roof first {upper_first}"));
+    }
+}
+
+/// An opening that goes on into a dormer: the roof does not cut the wall on both sides of it.
+#[test]
+fn a_wall_through_an_opening_that_joins_a_dormer_keeps_its_height() {
+    let mut h = house(0.2, 0.2);
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    opening(&mut h, roof, (4.0, 1.0), (6.0, 1.8), false);
+    opening(&mut h, roof, (4.0, 1.8), (6.0, 2.8), true);
+    let top = h.top(w).unwrap();
+    for u in [1.2, 1.6, 2.0, 2.6] {
+        assert!((ddc_geom::top::height_at(&top, u) - 9.0).abs() < 1e-6, "at {u}: {top:?}");
+    }
+}
+
+/// A wall beside the roof whose edge an opening breaks, in an older file.
+#[test]
+fn an_older_wall_beside_an_opening_at_the_roof_edge_changes_only_with_its_own_edit() {
+    let mut h = house(0.38, 0.2);
+    let walls = h.ring(&out(&SQUARE, 0.19), 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    opening(&mut h, roof, (9.0, 1.0), (10.0, 2.5), true);
+    assert!(ddc_geom::top::height_at(&h.top(walls[1]).unwrap(), 1.9) > 8.9);
+    h.m.sql().execute("UPDATE host_opening SET dormer=0", []).unwrap();
+    let before = h.rows();
+    h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
+    assert_eq!(h.rows(), before);
+    let spec = h.spec(&SQUARE, &[1, 3], 36.0, 0.0);
+    h.m.update_roof(roof, &spec).unwrap();
+    assert!(ddc_geom::top::height_at(&h.top(walls[1]).unwrap(), 1.9) < 5.0);
+}
+
+/// An opening only in the lower of two roofs: in it the wall rises on to the upper roof, which
+/// covers it there.
+#[test]
+fn a_wall_through_an_opening_of_the_lower_roof_reaches_the_upper_one() {
+    let start = || {
+        let mut h = house(0.2, 0.2);
+        h.ring(&SQUARE, 3.0);
+        let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+        (h, w)
+    };
+    let specs = |h: &House| {
+        let low = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        let mut high = h.spec(&SQUARE, &[1, 3], 35.0, 0.3);
+        high.offset = 4.5;
+        (low, high)
+    };
+    let alone = |upper: bool| {
+        let (mut h, w) = start();
+        let (low, high) = specs(&h);
+        h.m.add_roof(if upper { &high } else { &low }).unwrap();
+        h.top(w).unwrap()
+    };
+    let (under_low, under_high) = (alone(false), alone(true));
+    for upper_first in [false, true] {
+        let (mut h, w) = start();
+        let (low, high) = specs(&h);
+        let roof = if upper_first {
+            h.m.add_roof(&high).unwrap();
+            h.m.add_roof(&low).unwrap()
+        } else {
+            let low = h.m.add_roof(&low).unwrap();
+            h.m.add_roof(&high).unwrap();
+            low
+        };
+        opening(&mut h, roof, (4.0, 1.0), (6.0, 2.5), false);
+        let top = h.top(w).unwrap();
+        for (u, want) in [(0.5, &under_low), (1.2, &under_high), (2.3, &under_high), (3.0, &under_low), (6.0, &under_low)] {
+            let (got, want) = (ddc_geom::top::height_at(&top, u), ddc_geom::top::height_at(want, u));
+            assert!((got - want).abs() < 1e-6, "upper roof first {upper_first}, at {u}: {got} instead of {want}");
+        }
+    }
+}
+
+/// A window in the wall over a roof opening keeps the wall standing up there, in whatever order the
+/// parts are drawn; one that fits under the slope does not.
+#[test]
+fn a_wall_with_a_window_in_a_roof_opening_does_not_come_down_onto_it() {
+    let at = ddc_geom::top::height_at;
+    let build = |order: usize, sill: f64| {
+        let mut h = house(0.2, 0.2);
+        h.ring(&SQUARE, 3.0);
+        let w = h.wall((5.0, 0.0), (5.0, 8.0), 9.0);
+        let o = window(1.4, 0.6, sill, 1.0);
+        if order == 0 {
+            h.m.add_opening(w, &o).unwrap();
+        }
+        let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+        if order == 1 {
+            h.m.add_opening(w, &o).unwrap();
+        }
+        let plane = h.top(w).unwrap();
+        opening(&mut h, roof, (4.0, 1.0), (6.0, 2.5), false);
+        if order == 2 {
+            h.m.add_opening(w, &o).unwrap();
+        }
+        (h, w, plane)
+    };
+    for order in 0..3 {
+        let (h, w, plane) = build(order, 1.0);
+        same_line(&h.top(w).unwrap(), &plane, &format!("order {order}, a low window"));
+        let (mut h, w, _) = build(order, 6.0);
+        let top = h.top(w).unwrap();
+        assert!([1.1, 1.75, 2.4].iter().all(|u| (at(&top, *u) - 9.0).abs() < 1e-6), "order {order}: {top:?}");
+        assert!([0.5, 4.0, 7.0].iter().all(|u| (at(&top, *u) - at(&plane, *u)).abs() < 1e-6), "order {order}, under the roof: {top:?}");
+        assert!(cut_openings(&h).is_empty(), "order {order}: {:?}", cut_openings(&h));
+        // without the window the wall follows the roof again, and one undo brings both back
+        let before = h.rows();
+        let id: i64 = h.m.sql().query_row("SELECT id FROM opening", [], |r| r.get(0)).unwrap();
+        h.m.delete_opening(id).unwrap();
+        same_line(&h.top(w).unwrap(), &plane, &format!("order {order}, the window deleted"));
+        h.m.undo().unwrap();
+        assert_eq!(h.rows(), before, "order {order}: one undo");
+    }
+}
+
+/// The front and the sides of a dormer stand on the edges of its opening: they carry the dormer's
+/// roof, not the edge of the main one. A wall just outside the opening stays under the main roof.
+#[test]
+fn a_wall_on_the_edge_of_a_dormer_opening_carries_the_upper_roof() {
+    for upper_first in [false, true] {
+        let mut h = house(0.2, 0.2);
+        let mut low = h.spec(&SQUARE, &[1, 3], 35.0, 0.6);
+        low.offset = 4.5;
+        let mut high = h.spec(&SQUARE, &[], 12.0, 0.25);
+        high.offset = 6.6;
+        let early = upper_first.then(|| h.m.add_roof(&high).unwrap());
+        let roof = h.m.add_roof(&low).unwrap();
+        opening(&mut h, roof, (3.0, 1.0), (7.0, 4.0), true);
+        let edge = [h.wall((3.1, 1.0), (6.9, 1.0), 9.0), h.wall((3.0, 1.1), (3.0, 3.9), 9.0), h.wall((7.0, 3.9), (7.0, 1.1), 9.0)];
+        let outside = h.wall((3.1, 0.9), (6.9, 0.9), 9.0);
+        let upper = early.unwrap_or_else(|| h.m.add_roof(&high).unwrap());
+        for (roof, walls) in [(upper, &edge[..]), (roof, &[outside][..])] {
+            let g = h.m.roof_geometry(roof).unwrap();
+            for &w in walls {
+                let ((a, b), top) = (h.axis(w), h.top(w).unwrap());
+                for k in [0.1, 0.5, 0.9] {
+                    let (at, under) = (ddc_geom::top::height_at(&top, (b - a).len() * k), g.underside_at(a + (b - a) * k, h.slab).unwrap());
+                    assert!((at - under).abs() < 1e-3, "upper first {upper_first}, wall {w} at {k}: {at} m, its roof is at {under} m");
+                }
+            }
+        }
+    }
+}
+
+/// A facade under the roof of its house with a low flat roof of an annex ending at it: it goes up to
+/// the high roof. Without the high roof over both of its sides the annex cuts it as before.
+#[test]
+fn a_facade_between_its_own_roof_and_a_flat_annex_goes_up_to_its_own() {
+    let annex = [(2.0, -4.0), (8.0, -4.0), (8.0, 0.0), (2.0, 0.0)];
+    for annex_first in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let mut high = h.spec(&SQUARE, &[1, 3], 35.0, 0.6);
+        high.offset = 6.0;
+        let mut low = h.spec(&annex, &[], 1.0, 0.0);
+        low.offset = 2.8;
+        let walls = h.ring(&SQUARE, 9.0);
+        let specs = if annex_first { [&low, &high] } else { [&high, &low] };
+        for spec in specs {
+            h.m.add_roof(spec).unwrap();
+        }
+        let top = h.top(walls[0]).unwrap();
+        for u in [1.0, 3.0, 5.0, 7.0, 9.0] {
+            let at = ddc_geom::top::height_at(&top, u);
+            assert!((5.5..6.1).contains(&at), "annex first {annex_first}, at {u}: {at} m");
+        }
+    }
+}
+
+/// A wall stands up through an opening of a sloped slab, a well or a hatch, but under a roof it goes
+/// on across the opening. Edits beside it change neither.
+#[test]
+fn a_wall_stands_up_through_a_slab_opening_but_not_through_a_roof_opening() {
+    for slab in [true, false] {
+        for wall_last in [false, true] {
+            let what = format!("slab {slab}, wall last {wall_last}");
+            let mut h = house(0.2, 0.2);
+            let early = (!wall_last).then(|| h.wall((5.0, 0.0), (5.0, 8.0), 9.0));
+            let host = if slab {
+                crate::OpeningHost::Slab(sloped_slab(&mut h, &SQUARE, 3.0, 2.0))
+            } else {
+                crate::OpeningHost::Roof(h.roof(&SQUARE, &[1, 3], 35.0, 0.3))
+            };
+            opening_in(&mut h, host, (4.0, 3.0), (6.0, 5.0), false);
+            let w = early.unwrap_or_else(|| h.wall((5.0, 0.0), (5.0, 8.0), 9.0));
+            let top = h.top(w).unwrap();
+            let at = |u: f64| ddc_geom::top::height_at(&top, u);
+            assert!(at(1.0) < 7.0 && at(7.0) < 7.0, "{what}: {top:?}");
+            assert_eq!((at(4.0) - 9.0).abs() < 1e-6, slab, "{what}: {top:?}");
+            if slab {
+                // the top of the slab at x = 5 is 3 + 2 / 2, its underside 0.2 lower, 0.02 less at the low face
+                assert!((at(1.0) - 3.78).abs() < 1e-6 && (at(7.0) - 3.78).abs() < 1e-6, "{what}: {top:?}");
+            }
+            h.wall((5.0, 1.5), (8.0, 1.5), 2.0);
+            assert_eq!(h.top(w).unwrap(), top, "{what}, after a wall beside it");
+        }
+    }
+}
