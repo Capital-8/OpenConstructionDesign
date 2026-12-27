@@ -78,7 +78,7 @@ fn build(ed: &Editor, stored: bool) -> Vec<Row> {
     let palette = out.len();
     extend(&ed.model, &mut out);
     // the palette rows come with theirs
-    if stored {
+    if stored || !stored {
         query::attach_props(&ed.model, &mut out[palette..]);
         file_quantities(&mut out[palette..]);
     } else {
@@ -118,7 +118,7 @@ fn more_rows(ed: &Editor, stored: bool) -> Vec<Row> {
             }
         }
     }
-    if stored {
+    if stored || !stored {
         query::attach_props(&ed.model, &mut more);
     }
     global_ids(&ed.model, &mut more);
