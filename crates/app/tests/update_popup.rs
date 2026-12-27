@@ -715,6 +715,27 @@ fn whole_labels(w: &Win, keys: &[&'static str]) -> Vec<&'static str> {
     keys.iter().copied().filter(found).collect()
 }
 
+/// A column the popup reaches ends above it, no further than the usual gap; one it does not
+/// reach goes on further down. Returns whether it reaches both.
+fn columns_end_by_the_popup(w: &Win, at: &str) -> bool {
+    let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+    let reached = ddc_app::shell::start_win::columns(&w.ctx).map(|c| {
+        assert!(c.is_positive(), "{at}: no column {c:?}");
+        let (left, right) = if w.a.sh.cat.lang.is_rtl() { (w.size.x - c.right(), w.size.x - c.left()) } else { (c.left(), c.right()) };
+        let reached = left < popup.right() && right > popup.left();
+        if reached {
+            let gap = popup.top() - c.bottom();
+            assert!((-0.5..=space::XL + 0.5).contains(&gap), "{at}: {gap} between the column {c:?} and the popup {popup:?}");
+        } else {
+            assert!(c.bottom() > popup.top(), "{at}: the column {c:?} beside the popup {popup:?} is cut");
+        }
+        reached
+    });
+    assert!(reached[0] || reached[1], "{at}: the popup stands on no column");
+    assert!(w.a.sh.cat.lang.is_rtl() || !reached[0], "{at}: left to right the actions are never under the popup");
+    reached[0] && reached[1]
+}
+
 /// Only the column over the popup ends above it; both scroll to their last entry.
 #[test]
 fn update_popup_cuts_only_the_column_it_stands_under() {
@@ -736,8 +757,9 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
             let keys = ["start.new", "start.open", "start.tutorial", "first.start", "start.drop", "start.news_all", "brand.family.academy"];
             let mut met = std::collections::BTreeSet::new();
             let mut beside = beside_popup(&w);
-            // right to left a narrow window has the popup under both columns: both end above it
-            let both = lang.is_rtl() && size.x < 1366.0;
+            // right to left a narrow window has the popup reaching into both columns
+            let both = columns_end_by_the_popup(&w, &at);
+            assert_eq!(both, lang.is_rtl() && size.x < 1000.0, "{at}: what the popup reaches");
             assert!(beside || scale == 1.0 || both, "{at}: the column beside the popup is cut too");
             w.frame(vec![Event::PointerMoved(egui::pos2(150.0, 200.0))]);
             for _ in 0..80 {
@@ -1410,5 +1432,12 @@ fn update_popup_covers_no_text_of_the_start_page() {
         let under = |r: &Rect| r.is_positive() && r.intersects(popup.shrink(1.0)) && !popup.expand(1.0).contains_rect(*r);
         let cut: Vec<_> = w.seen.iter().filter(|(_, r, _)| under(r)).collect();
         assert!(cut.is_empty(), "{lang:?}: under the popup {popup:?}: {cut:?}");
+        assert_eq!(columns_end_by_the_popup(&w, &format!("{lang:?}")), lang.is_rtl(), "{lang:?}");
+        // common wide screens: the popup is wider than the actions and still reaches them alone
+        for size in [egui::vec2(1280.0, 800.0), egui::vec2(1366.0, 768.0)] {
+            w.size = size;
+            w.frames(8);
+            assert!(!columns_end_by_the_popup(&w, &format!("{lang:?}, {size:?}")), "{lang:?}, {size:?}: both cut");
+        }
     }
 }

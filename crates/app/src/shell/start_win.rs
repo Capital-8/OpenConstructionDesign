@@ -477,6 +477,21 @@ impl Under {
     }
 }
 
+/// Width and visible height of the two columns (the actions, then the rest), as laid out:
+/// before a right-to-left frame is mirrored.
+#[doc(hidden)]
+pub fn columns(ctx: &egui::Context) -> [egui::Rect; 2] {
+    let none = [egui::Rect::NOTHING; 2];
+    ctx.data(|d| d.get_temp(egui::Id::new("ddc.start.columns"))).unwrap_or(none)
+}
+
+fn note_column(ui: &egui::Ui, i: usize) {
+    let r = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), ui.clip_rect().y_range());
+    let mut two = columns(ui.ctx());
+    two[i] = r;
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ddc.start.columns"), two));
+}
+
 impl StartUi {
     /// The text of "what is new" follows the language.
     pub fn drop_news(&mut self) {
@@ -718,6 +733,7 @@ impl EditorApp {
                     if let Some(u) = side {
                         u.clip(ui);
                     }
+                    note_column(ui, 0);
                     self.start_actions(ui, &mut act);
                     ui.add_space(side.map_or(0.0, |u| u.room));
                 });
@@ -726,6 +742,7 @@ impl EditorApp {
                     if let Some(u) = main {
                         u.clip(ui);
                     }
+                    note_column(ui, 1);
                     self.start_recent(ui, right, recent, main, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
