@@ -466,6 +466,38 @@ mod tests {
         clear();
     }
 
+    /// Tests run side by side: Esc in one test's app must not stop the slice another one waits for.
+    #[test]
+    fn esc_in_another_tests_app_leaves_this_slice_running() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        assert!(slice(1.0, 1.4).is_none(), "only started");
+        let took = std::thread::spawn(|| {
+            let mut other = crate::layout_contract::app_in(ddc_ui::Lang::En);
+            let ctx = egui::Context::default();
+            let esc = egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            ctx.begin_pass(egui::RawInput {
+                events: vec![esc],
+                ..Default::default()
+            });
+            let took = crate::shell::tasks_ui::frame(&mut other, &ctx, false);
+            let _ = ctx.end_pass();
+            took
+        })
+        .join()
+        .unwrap();
+        assert!(!took, "Esc reached the job of another test");
+        assert!(!wait(|| slice(1.0, 1.4)).pts.is_empty());
+        clear();
+    }
+
     #[test]
     fn a_cancelled_job_stays_stopped_until_retry_or_a_new_key() {
         let mut bg: Bg<u8, u8> = Bg::new();
