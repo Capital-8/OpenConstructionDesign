@@ -1348,3 +1348,35 @@ fn an_older_curtain_wall_changes_only_with_its_own_edit() {
     h.m.update_roof(roof, &spec).unwrap();
     assert!(!h.m.curtain_layout(id).unwrap().spec.top.is_empty());
 }
+
+/// Under a sloped slab the limits of a roof hold: a floor in between ends the wall, and without the
+/// floor the same wall goes up to the slab.
+#[test]
+fn a_wall_under_a_sloped_slab_does_not_go_through_the_floor_between() {
+    let wide = [(-0.5, -0.5), (10.5, -0.5), (10.5, 8.5), (-0.5, 8.5)];
+    for floor in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let walls = h.ring(&SQUARE, 2.8);
+        if floor {
+            let spec = crate::SlabSpec { level: h.level, slab_type: h.slab_type, offset: 3.0, outer: wide.to_vec(), holes: vec![] };
+            h.m.add_slab(&spec).unwrap();
+        }
+        sloped_slab(&mut h, &wide, 3.4, 2.2);
+        let high = h.points(&walls).into_iter().flatten().map(|p| p.z).fold(f64::MIN, f64::max);
+        assert!(if floor { high < 3.0 + 1e-6 } else { high > 5.0 }, "floor {floor}: the walls end at {high} m");
+    }
+}
+
+#[test]
+fn a_wall_top_set_by_hand_stays_under_a_sloped_slab() {
+    let mut h = house(0.3, 0.2);
+    let walls = h.ring(&SQUARE, 3.0);
+    h.m.sql().execute("UPDATE wall SET top_auto=2 WHERE id=?1", [walls[1]]).unwrap();
+    let slab = sloped_slab(&mut h, &SQUARE, 3.0, 2.0);
+    let before = h.rows();
+    let plane = ddc_geom::slope::Plane::arrow(v2(0.0, 0.0), v2(10.0, 0.0), 1.5);
+    h.m.set_slab_slope(slab, plane).unwrap();
+    let after = h.rows();
+    assert_eq!((h.top(walls[1]), &before[1]), (None, &after[1]), "released by hand");
+    assert!(h.top(walls[0]).is_some() && before[0] != after[0], "the wall beside it follows the slab");
+}
