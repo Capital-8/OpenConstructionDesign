@@ -51,22 +51,19 @@ pub struct RoomItem {
 }
 
 pub(super) fn load_rooms(m: &Model, level: i64) -> Vec<RoomItem> {
-    // one statement for the whole level; a room without quantities or with unreadable rings is skipped
-    let rows: Vec<(i64, String, String, String)> = m
+    let rows: Vec<(i64, String, String)> = m
         .sql()
-        .prepare(
-            "SELECT r.id, r.name, r.number, q.rings FROM room r JOIN room_qty q ON q.room=r.id \
-             WHERE r.level=?1 ORDER BY r.id",
-        )
+        .prepare("SELECT id, name, number FROM room WHERE level=?1 ORDER BY id")
         .and_then(|mut st| {
-            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
                 .collect()
         })
         .unwrap_or_default();
     rows.into_iter()
-        .filter_map(|(id, name, number, rings)| {
-            let rings: Vec<Vec<(f64, f64)>> = serde_json::from_str(&rings).ok()?;
-            let rings = rings
+        .filter_map(|(id, name, number)| {
+            let q = m.room_quantities(id).ok().flatten()?;
+            let rings = q
+                .rings
                 .iter()
                 .map(|r| r.iter().map(|&(x, y)| v2(x, y)).collect())
                 .collect();
