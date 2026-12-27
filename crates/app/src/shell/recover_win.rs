@@ -1112,11 +1112,10 @@ impl EditorApp {
         let (c, th) = (&self.sh.cat, &self.sh.theme);
         let s = th.sem();
         let (mut review, mut later) = (false, false);
+        // under the whole ribbon, not only its tab strip
+        let top = self.chrome.tasks.canvas.map_or(ribbon::TAB_H, |a| a.top());
         egui::Area::new(egui::Id::new("recover_banner"))
-            .anchor(
-                egui::Align2::CENTER_TOP,
-                egui::vec2(0.0, ribbon::TAB_H + space::XL),
-            )
+            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top + space::SM))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
@@ -1748,6 +1747,22 @@ impl EditorApp {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_recovery_banner_stays_below_the_ribbon() {
+        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
+        app.chrome.tasks.canvas = Some(egui::Rect::from_min_max(egui::pos2(0.0, 150.0), screen.max));
+        app.autosave.banner = Some(Recover::default());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        for _ in 0..3 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| app.recover_banner(c));
+        }
+        let area = ctx.memory(|m| m.area_rect(egui::Id::new("recover_banner"))).expect("the banner");
+        assert!(area.top() >= 150.0, "{area:?}");
+    }
+
     use super::*;
 
     #[test]
