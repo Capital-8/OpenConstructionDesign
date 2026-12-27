@@ -225,6 +225,8 @@ pub struct Look {
     pub hide: Vec<String>,
     /// `--render "k=v ..."`: render settings over the view's own, as the ui-shot `render` step.
     pub render: Option<String>,
+    /// `--shown FILE`: what the window that asks for the picture hides besides the saved view.
+    pub shown: Option<crate::view3d::shown::Shown>,
 }
 
 /// `--hide-cat` names to the categories of the 3D view (`wall door window curtain floor mep
@@ -318,7 +320,8 @@ impl Look {
         };
         let hide = get("--hide-cat")?.map(|l| hide_cats(&l)).transpose()?.unwrap_or_default();
         let render = crate::render_look::words_arg(get("--render")?.as_deref())?;
-        Ok(Look { style, bg, camera, turntable, supersample, sun, sky, hide, render })
+        let shown = get("--shown")?.map(|f| crate::view3d::shown::Shown::read(&f)).transpose()?;
+        Ok(Look { style, bg, camera, turntable, supersample, sun, sky, hide, render, shown })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -335,6 +338,7 @@ impl Look {
             (self.sky.is_some(), "--sky"),
             (!self.hide.is_empty(), "--hide-cat"),
             (self.render.is_some(), "--render"),
+            (self.shown.is_some(), "--shown"),
         ] {
             if set {
                 return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
@@ -776,27 +780,44 @@ pub fn restore_saved(app: &mut EditorApp, name: &str) -> Result<OrbitCamera, Str
 /// `--hide-cat`: the categories are hidden in the 3D view the way "hide category" does it,
 /// after a saved view has been opened (which clears any temporary hiding).
 fn hide_in_view(app: &mut EditorApp, look: &Look) {
+    if let Some(s) = &look.shown {
+        s.apply(app);
+    }
     if !look.hide.is_empty() {
         app.view.nav.temp = Some(crate::view3d::TempCats::Hide(look.hide.iter().cloned().collect()));
     }
 }
 
-/// Frames until the linked models of the project are in the scene; one that cannot be read is
-/// left out, as in the window.
-fn load_links(rs: &RenderState, app: &mut EditorApp) {
-    if !app.ed.model.links().is_ok_and(|l| l.iter().any(|l| l.visible)) {
-        return;
-    }
-    let ctx = egui::Context::default();
-    let mut done = 0;
-    loop {
-        paint(rs, app, &ctx, (640, 480), (done, 1), &mut |_, _| {});
-        done += 1;
-        if app.links.progress().is_none() {
-            return;
+/// How long one linked model may load for a picture before the program gives up.
+const LINK_LIMIT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+/// Calls `step` until nothing is left (`None`); an error once its count stands still for `limit`.
+fn until_loaded(limit: std::time::Duration, mut step: impl FnMut() -> Option<(usize, usize)>) -> Result<(), String> {
+    let (mut last, mut since) = (None, Instant::now());
+    while let Some(now) = step() {
+        if last != Some(now) {
+            (last, since) = (Some(now), Instant::now());
+        } else if since.elapsed() >= limit {
+            return Err(format!("linked models: {} of {} loaded, the next one took over {} s", now.0, now.1, limit.as_secs()));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+    Ok(())
+}
+
+/// Frames until the linked models of the project are in the scene; one that cannot be read is
+/// left out, as in the window.
+fn load_links(rs: &RenderState, app: &mut EditorApp) -> Result<(), String> {
+    if !app.ed.model.links().is_ok_and(|l| l.iter().any(|l| l.visible)) {
+        return Ok(());
+    }
+    let ctx = egui::Context::default();
+    let mut done = 0;
+    until_loaded(LINK_LIMIT, || {
+        paint(rs, app, &ctx, (640, 480), (done, 1), &mut |_, _| {});
+        done += 1;
+        app.links.progress()
+    })
 }
 
 fn paint_one(
@@ -845,7 +866,7 @@ fn paint_one(
             app.view.sun = look.sun;
             app.view.sky = look.sky;
             app.view.render_words = look.render.clone();
-            load_links(rs, app);
+            load_links(rs, app)?;
             let elevation = app.ed.elevation;
             // the realistic style already gathers shifted samples over its still frames
             let smooth = match app.view.nav.style {
@@ -1133,6 +1154,20 @@ mod tests {
         // 3D-only flags are not dropped quietly on a plan
         let e = crate::headless_file::parse(&flags(&["--view", "plan", "--hide-cat", "pipe"])).err().unwrap();
         assert!(e.contains("--hide-cat") && e.contains("3D"), "{e}");
+    }
+
+    #[test]
+    fn a_linked_model_that_never_ends_loading_ends_the_picture() {
+        let limit = std::time::Duration::from_millis(120);
+        let e = until_loaded(limit, || Some((1, 3))).unwrap_err();
+        assert!(e.contains("1 of 3"), "{e}");
+        // one after the other may take longer together than the limit of one
+        let mut left = 8;
+        let slow = || {
+            left -= 1;
+            (left > 0).then_some((8 - left, 8))
+        };
+        assert_eq!(until_loaded(limit * 2, slow), Ok(()));
     }
 
     #[test]
