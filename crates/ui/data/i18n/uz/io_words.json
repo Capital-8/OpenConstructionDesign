@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "faylda holat yo'q, {phase} deb qabul qilindi",
  "io.w.ifcImpPhaseUnknown": "fayldagi {phase} bosqichi bu loyihada yo'q: uning elementlari o'z holatiga amal qiladi",
  "io.w.ifcImpPhasesKept": "bosqichlar: oxirgi importdan beri {n} ta element faylda ham, bu yerda ham o'zgargan; sizning o'zgarishlaringiz saqlandi",
+ "io.w.ifcImpKeptHere": "{n} ta qiymat bu yerdagidek qoldi; faylda boshqa qiymatlar: {list}",
  "io.w.siteImpNoCrs": "koordinata tizimi yo'q: koordinatalar boricha ishlatiladi",
  "io.w.siteImpConverted": "{from} tizimidan {to} tizimiga o'girildi",
  "io.w.siteImpFollowTerrain": "tekis obyektlarning balandliklari yer relyefiga mos keladi",

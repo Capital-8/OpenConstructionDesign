@@ -625,10 +625,16 @@ fn variants(step: &str, mode: Mode) -> Vec<Xf> {
     v
 }
 
+/// Step of a copy: a window lands beside the 1 m wide one, not on it, which is refused; five of them
+/// still fit the 8 m wall.
+fn copy_step(t: Target, dx: f64, dy: f64) -> (f64, f64) {
+    if matches!(t, Target::Opening(_)) && dx.abs() < 1.2 { (1.2, dy) } else { (dx, dy) }
+}
+
 fn run_xf(m: &mut Model, t: Target, x: Xf) -> Result<usize, Error> {
     match x {
         Xf::Move(dx, dy) => m.move_elements(&[t], (dx, dy)).map(|_| 0),
-        Xf::Copy(dx, dy) => m.copy_elements(&[t], &[(dx, dy)]).map(|v| v.len()),
+        Xf::Copy(dx, dy) => m.copy_elements(&[t], &[copy_step(t, dx, dy)]).map(|v| v.len()),
         Xf::Rotate(a, copy) => m.rotate_elements(&[t], (0.0, 0.0), a, copy).map(|v| v.len()),
         Xf::Mirror(vertical, copy) => {
             let (a, b) = if vertical {
@@ -639,7 +645,7 @@ fn run_xf(m: &mut Model, t: Target, x: Xf) -> Result<usize, Error> {
             m.mirror_elements(&[t], a, b, copy).map(|v| v.len())
         }
         Xf::Array(n) => m
-            .array_linear(&[t], n, Spacing::Step((0.5, 0.25)))
+            .array_linear(&[t], n, Spacing::Step(copy_step(t, 0.5, 0.25)))
             .map(|v| v.len()),
     }
 }

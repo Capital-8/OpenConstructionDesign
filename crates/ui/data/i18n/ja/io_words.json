@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "ファイルにステータスがないため、{phase} として扱いました",
  "io.w.ifcImpPhaseUnknown": "ファイルのフェーズ {phase} はこのプロジェクトにありません: その要素はステータスに従います",
  "io.w.ifcImpPhasesKept": "フェーズ: 前回の読み込み以降、ファイルとここの両方で変更された要素が {n} 個あります。こちらの変更を保持しました",
+ "io.w.ifcImpKeptHere": "{n} 個の値はここの値のままです。ファイルでは別の値になっています: {list}",
  "io.w.siteImpNoCrs": "座標系なし: 座標はそのまま使用されます",
  "io.w.siteImpConverted": "{from} から {to} に変換しました",
  "io.w.siteImpFollowTerrain": "平面的な地物の高さは地形に沿います",

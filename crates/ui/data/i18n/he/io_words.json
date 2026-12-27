@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "אין סטטוס בקובץ, נחשב כ{phase}",
  "io.w.ifcImpPhaseUnknown": "השלב {phase} שבקובץ אינו קיים בפרויקט זה: האלמנטים שלו נקבעים לפי הסטטוס שלהם",
  "io.w.ifcImpPhasesKept": "שלבים: {n} אלמנטים שונו גם בקובץ וגם כאן מאז הייבוא האחרון; השינויים שלכם נשמרו",
+ "io.w.ifcImpKeptHere": "{n} ערכים נשארים כפי שהם כאן; בקובץ מופיעים ערכים אחרים: {list}",
  "io.w.siteImpNoCrs": "אין מערכת קואורדינטות: הקואורדינטות משמשות כפי שהן",
  "io.w.siteImpConverted": "הומר מ-{from} אל {to}",
  "io.w.siteImpFollowTerrain": "גבהי הישויות השטוחות עוקבים אחר פני השטח",

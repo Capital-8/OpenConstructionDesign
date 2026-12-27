@@ -37,6 +37,7 @@ pub(super) fn data_set(kind: &str) -> Option<&'static str> {
         "stair" => Some("DDC_Stair"),
         "ramp" => Some("DDC_Ramp"),
         "railing" => Some("DDC_Railing"),
+        "mass" => Some("DDC_MassForm"),
         _ => None,
     }
 }

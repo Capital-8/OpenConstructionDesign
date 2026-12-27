@@ -115,6 +115,7 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("railing_host", "relation of a railing to its host"),
     ("mass_paint", "part of a mass"),
     ("mass_host", "relation of a mass"),
+    ("mass_bool", "relation of a mass"),
     ("solid_host", "relation of a solid"),
     ("host_opening", "cut of its host, edited by the sketch tools"),
     ("raft_vertex", "part of a raft"),
@@ -610,16 +611,21 @@ enum Xf {
     Array,
 }
 
+/// Step of a copy: a window lands beside the 1 m wide one, not on it, which is refused.
+fn copy_step(t: Target) -> (f64, f64) {
+    if matches!(t, Target::Opening(_)) { (1.5, OFFSET.1) } else { OFFSET }
+}
+
 fn apply_xf(m: &mut Model, t: Target, x: Xf) -> Result<usize, ddc_model::Error> {
     match x {
         Xf::Move => m.move_elements(&[t], OFFSET).map(|_| 0),
-        Xf::Copy => m.copy_elements(&[t], &[OFFSET]).map(|v| v.len()),
+        Xf::Copy => m.copy_elements(&[t], &[copy_step(t)]).map(|v| v.len()),
         Xf::Rotate => m.rotate_elements(&[t], (0.0, 0.0), 0.5, false).map(|_| 0),
         Xf::Mirror => m
             .mirror_elements(&[t], (-1.0, 0.0), (-1.0, 1.0), false)
             .map(|_| 0),
         Xf::Array => m
-            .array_linear(&[t], 3, Spacing::Step(OFFSET))
+            .array_linear(&[t], 3, Spacing::Step(copy_step(t)))
             .map(|v| v.len()),
     }
 }

@@ -73,8 +73,7 @@ impl Rig {
         let rect = self.a.view.e3.rect.expect("a frame was drawn");
         let wp = WorkPlane::level(self.a.ed.level, 0.0);
         let ad = adapter(&self.a.view.camera, rect, self.a.ed.elevation, &wp);
-        let s = ad.project_at(v3(x, y, self.a.ed.elevation)).expect("in front of the camera");
-        let at = egui::pos2(s[0] as f32, s[1] as f32);
+        let at = Pos2::from(ad.project(v3(x, y, self.a.ed.elevation)).expect("in front of the camera"));
         self.frame(vec![Event::PointerMoved(at)]);
         for pressed in [true, false] {
             self.frame(vec![Event::PointerButton {
@@ -273,8 +272,7 @@ fn a_typed_minus_distance_moves_the_other_way() {
     let wp = WorkPlane::level(r.a.ed.level, 0.0);
     let ad = adapter(&r.a.view.camera, rect, r.a.ed.elevation, &wp);
     let screen = |x: f64| {
-        let s = ad.project_at(v3(x, 0.0, top)).expect("in front of the camera");
-        egui::pos2(s[0] as f32, s[1] as f32)
+        Pos2::from(ad.project(v3(x, 0.0, top)).expect("in front of the camera"))
     };
     let (from, to) = (screen(1.0), screen(1.7));
     r.frame(vec![Event::PointerMoved(from)]);

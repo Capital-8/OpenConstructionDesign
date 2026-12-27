@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "tidak ada status dalam file, dianggap {phase}",
  "io.w.ifcImpPhaseUnknown": "fase {phase} dari file tidak ada di proyek ini: elemennya mengikuti statusnya",
  "io.w.ifcImpPhasesKept": "fase: {n} elemen berubah di file dan di sini sejak impor terakhir; perubahan Anda dipertahankan",
+ "io.w.ifcImpKeptHere": "{n} nilai tetap seperti di sini; file memuat nilai lain: {list}",
  "io.w.siteImpNoCrs": "tidak ada sistem koordinat: koordinat digunakan apa adanya",
  "io.w.siteImpConverted": "dikonversi dari {from} ke {to}",
  "io.w.siteImpFollowTerrain": "ketinggian fitur datar mengikuti medan",

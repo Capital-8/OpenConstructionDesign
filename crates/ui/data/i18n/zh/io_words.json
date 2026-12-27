@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "文件中没有状态，按 {phase} 处理",
  "io.w.ifcImpPhaseUnknown": "本项目中没有文件里的阶段 {phase}：其构件按各自的状态处理",
  "io.w.ifcImpPhasesKept": "阶段：自上次导入以来，有 {n} 个构件在文件和此处都发生了更改；保留您的更改",
+ "io.w.ifcImpKeptHere": "{n} 个值保持此处的设置；文件中为其他值：{list}",
  "io.w.siteImpNoCrs": "没有坐标系：坐标按原样使用",
  "io.w.siteImpConverted": "已从 {from} 转换为 {to}",
  "io.w.siteImpFollowTerrain": "平面要素的高度随地形起伏",

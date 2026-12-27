@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "walang status sa file, itinuring na {phase}",
  "io.w.ifcImpPhaseUnknown": "wala sa proyektong ito ang phase na {phase} ng file: sinusunod ng mga elemento nito ang kanilang status",
  "io.w.ifcImpPhasesKept": "mga phase: {n} elemento ang nabago kapwa sa file at dito mula noong huling pag-import; pinanatili ang sa iyo",
+ "io.w.ifcImpKeptHere": "{n} value ang nananatili kung ano ang narito; iba ang nasa file: {list}",
  "io.w.siteImpNoCrs": "walang coordinate system: ginagamit ang mga coordinate nang walang pagbabago",
  "io.w.siteImpConverted": "na-convert mula {from} patungong {to}",
  "io.w.siteImpFollowTerrain": "sumusunod sa lupa ang taas ng mga patag na feature",

@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Үй-бүлөлөр",
+ "fam_pick.not_loaded": "али жүктөлө элек",
+ "fam_pick.whole": "Бүт китепкана…",
+ "fam_pick.search": "Үй-бүлөлөрдү издөө",
+ "fam_pick.search_window": "Терезелерди издөө",
+ "fam_pick.search_door": "Эшиктерди издөө",
+ "fam_pick.sizes": {
+  "one": "# өлчөм",
+  "other": "# өлчөм"
+ },
+ "fam_pick.simple_window": "Жөнөкөй терезе",
+ "fam_pick.simple_door": "Жөнөкөй эшик",
+ "fam_pick.roof": "Чатыр терезелери: Компонент"
+}

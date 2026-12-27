@@ -1065,7 +1065,7 @@ impl EditorApp {
                             // its words are longer than the card in most languages: a cross, named by its tip
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 let forget = c.t("start.menu.forget");
-                                if widgets::button::IconButton::new("close", &forget).show(ui, th, &mut s.icons).clicked() {
+                                if widgets::button::IconButton::new(ddc_ui::icons::ctl::CLOSE, &forget).show(ui, th, &mut s.icons).clicked() {
                                     *act = Some(Act::Forget(r.path.clone()));
                                 }
                             });

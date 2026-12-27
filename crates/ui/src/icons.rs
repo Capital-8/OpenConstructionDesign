@@ -671,6 +671,7 @@ pub mod ctl {
     pub const CHEVRON_LEFT: &str = "chevron-left";
     pub const CHEVRON_RIGHT: &str = "chevron-right";
     pub const CHECK: &str = "check-mark";
+    pub const CLOSE: &str = "close";
     pub const SORT_ASC: &str = "sort-asc";
     pub const SORT_DESC: &str = "sort-desc";
     /// The one AI glyph (assistant, chat, panel, palette rows).

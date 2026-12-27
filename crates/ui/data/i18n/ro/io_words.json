@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "nicio stare în fișier, considerat {phase}",
  "io.w.ifcImpPhaseUnknown": "faza {phase} din fișier nu există în acest proiect: elementele ei urmează propria stare",
  "io.w.ifcImpPhasesKept": "faze: {n} elemente modificate atât în fișier, cât și aici de la ultimul import; ale dvs. au fost păstrate",
+ "io.w.ifcImpKeptHere": "{n} valori rămân așa cum sunt aici; fișierul indică altele: {list}",
  "io.w.siteImpNoCrs": "niciun sistem de coordonate: coordonatele sunt folosite ca atare",
  "io.w.siteImpConverted": "convertit din {from} în {to}",
  "io.w.siteImpFollowTerrain": "înălțimile elementelor plane urmează terenul",

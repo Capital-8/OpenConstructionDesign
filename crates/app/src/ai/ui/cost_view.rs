@@ -49,7 +49,8 @@ impl Detail {
 }
 
 pub fn detail_of(m: &Model) -> Detail {
-    Detail::parse(m.ai_policy(POLICY_KEY).ok().flatten().as_deref())
+    let shown = m.read_cached("cost_detail", 0, 0, || m.ai_policy(POLICY_KEY));
+    Detail::parse(shown.ok().flatten().as_deref())
 }
 
 /// The usage text and whether the server's price and the estimate disagree by more than a tenth.

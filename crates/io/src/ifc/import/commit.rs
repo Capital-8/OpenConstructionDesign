@@ -148,6 +148,8 @@ struct Linker<'a> {
     unstated: bool,
     /// Rows whose phases changed both in the file and here: the local ones stay.
     phases_kept: usize,
+    /// Openings whose type here is not the file's, with no sure note of the last import: the one here stays.
+    types_kept: Vec<String>,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -738,6 +740,74 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    /// [`Self::done_on_host`] of an opening in `wall`, with the type its IfcDoorType / IfcWindowType
+    /// names. The base notes that name in `~etype`: a file that says the same again changes nothing.
+    fn opening_done(&mut self, index: usize, id: i64, kind: &str, wall: i64) -> Result<(), Error> {
+        const SAID: &str = "~etype";
+        let db = self.db;
+        let host = Some(("wall", "wall", wall));
+        let name = self.etypes.get(&("opening_fill", index)).copied().filter(|_| matches!(kind, "door" | "window"));
+        let put = || -> Result<(), Error> {
+            let Some(name) = name else { return Ok(()) };
+            let spec = ddc_model::DoorWindowTypeSpec { kind: kind.into(), name: name.into(), material: None, prefix: None };
+            let (ty, _) = ddc_model::put_door_window_type(db, &spec)?;
+            ddc_model::put_door_window_type_of(db, id, Some(ty))
+        };
+        let Some(guid) = self.guid("opening", index) else {
+            put()?;
+            return self.done_on_host("opening", index, id, host);
+        };
+        let said = name.map(|n| format!("{kind}:{}", n.trim()));
+        let before = self.merge.base_value(db, guid, SAID)?.and_then(|v| v.as_str().map(str::to_string));
+        let gone = self.dead.as_ref().map(|d| d.2);
+        let linked = self.pending.is_some() || gone.is_some();
+        if !linked || (before.is_some() && said.is_some() && said != before) {
+            put()?;
+            self.done_on_host("opening", index, id, host)?;
+            let at = gone.filter(|_| self.zombies.contains(&("opening", id))).unwrap_or(id);
+            self.merge.base_only(guid, "opening", at, SAID, serde_json::Value::String(said.unwrap_or_default()));
+            return Ok(());
+        }
+        let noted = self.merge.base_value(db, guid, "etype")?;
+        let theirs = match (&before, name) {
+            (Some(_), _) => noted.clone().unwrap_or_default(),
+            // an import before this note left no sure type: the one here stays
+            (None, Some(n)) => {
+                let here: Option<(Option<i64>, Option<String>)> = db
+                    .query_row(
+                        "SELECT t.id, t.name FROM opening o LEFT JOIN elem_type t ON t.id=o.etype WHERE o.id=?1",
+                        [id],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                let here = here.and_then(|h| h.1);
+                if gone.is_none() && here.as_deref() != Some(n.trim()) {
+                    self.types_kept.push(format!("{guid} '{}' ('{}')", here.unwrap_or_default(), n.trim()));
+                }
+                let ty: Option<i64> = db
+                    .query_row("SELECT id FROM elem_type WHERE kind=?1 AND name=?2", params![kind, n.trim()], |r| r.get(0))
+                    .optional()?;
+                ddc_model::source::enc(&ty.map_or(SqlValue::Null, SqlValue::Integer))
+            }
+            (None, None) => serde_json::Value::Null,
+        };
+        if gone.is_some() {
+            // compared with the last import, not with the type a new row has none of
+            let same = noted.as_ref().and_then(ddc_model::source::dec).unwrap_or(SqlValue::Null);
+            exec(db, "UPDATE opening SET etype=?2 WHERE id=?1", params![id, same])?;
+        }
+        self.done_on_host("opening", index, id, host)?;
+        let buried = self.zombies.contains(&("opening", id));
+        if gone.is_some() && !buried {
+            put()?;
+        }
+        let at = gone.filter(|_| buried).unwrap_or(id);
+        self.merge.base_only(guid, "opening", at, "etype", theirs);
+        let said = said.or(before).unwrap_or_default();
+        self.merge.base_only(guid, "opening", at, SAID, serde_json::Value::String(said));
+        Ok(())
+    }
+
     /// Drops the rows inserted for elements that stay deleted here (with their children,
     /// properties and what stands on them).
     fn bury(&mut self) -> Result<(), Error> {
@@ -1319,6 +1389,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         rest,
         unstated: super::phasing::leaves_unstated(pl),
         phases_kept: 0,
+        types_kept: vec![],
     };
 
     let mut lv = vec![];
@@ -1516,14 +1587,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         opening_ids.insert(i, id);
-        lk.done_on_host("opening", i, id, Some(("wall", "wall", wl[o.wall])))?;
+        lk.opening_done(i, id, &o.kind, wl[o.wall])?;
         lk.link_only("opening_fill", i, id)?;
-        // the IfcDoorType / IfcWindowType of the fill names the opening's type
-        if let (Some(name), "door" | "window") = (lk.etypes.get(&("opening_fill", i)).copied(), o.kind.as_str()) {
-            let spec = ddc_model::DoorWindowTypeSpec { kind: o.kind.clone(), name: name.to_string(), material: None, prefix: None };
-            let (ty, _) = ddc_model::put_door_window_type(db, &spec)?;
-            ddc_model::put_door_window_type_of(db, id, Some(ty))?;
-        }
     }
     for (k, c) in pl.curtains.iter().enumerate() {
         let vals = params![
@@ -2275,6 +2340,10 @@ pub(in crate::ifc) fn commit_with_ctl(
     lk.bury()?;
     if lk.phases_kept > 0 {
         lk.sync.warnings.push(crate::words::said("io.w.ifcImpPhasesKept", &[("n", &lk.phases_kept.to_string())]));
+    }
+    if !lk.types_kept.is_empty() {
+        let (n, some) = (lk.types_kept.len(), lk.types_kept.iter().take(5).cloned().collect::<Vec<_>>().join(", "));
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpKeptHere", &[("n", &n.to_string()), ("list", &some)]));
     }
     if !unmatched.is_empty() {
         lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);
