@@ -825,6 +825,7 @@ impl Model {
         crate::struct_ext::clear_stash();
         self.struct_cache = Default::default();
         self.memo = Default::default();
+        self.judged = Default::default();
         // like `trial`: these may describe rows of the rolled-back ops
         self.regen = self.regen.reset();
         self.rebar_cache = Default::default();
