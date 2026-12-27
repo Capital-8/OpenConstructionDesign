@@ -297,7 +297,7 @@ pub fn show(
     v.nav.hint_waits = false;
     // the note of the section box waits for this one (`hint_due`); this one waits for the click
     // "section on a face" asks for, as both stand at the bottom of the view
-    if !v.nav.hint_used && empty.is_none() && v.free.is_none() && !v.face_pick {
+    if !v.nav.hint_used && empty.is_none() && v.free.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         let seen = hint_seen(&ctx);
