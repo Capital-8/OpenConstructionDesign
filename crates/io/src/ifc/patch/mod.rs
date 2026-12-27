@@ -425,13 +425,19 @@ fn no_element(model: &Model, id: i64) -> Result<bool, PatchError> {
     model.sql().query_row(q, [id], |r| r.get(0)).map_err(failed)
 }
 
+/// (winner, loser) of one join.
+type Join = ((String, i64), (String, i64));
+
 /// The void form cuts an element of this source whose missing cut nothing else names.
-fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError> {
+fn cuts_unnamed(model: &Model, source: &str, id: i64, joins: &mut Option<Vec<Join>>) -> Result<bool, PatchError> {
     if !model.mass(id).map_err(failed)?.void {
         return Ok(false);
     }
     let is = |e: &(String, i64)| e.0 == "mass" && e.1 == id;
-    for (w, l) in model.joins().map_err(failed)? {
+    if joins.is_none() {
+        *joins = Some(model.joins().map_err(failed)?);
+    }
+    for (w, l) in joins.iter().flatten().cloned() {
         let (kind, row) = match (is(&w), is(&l)) {
             (true, _) => l,
             (_, true) => w,
@@ -478,6 +484,8 @@ fn is_void(model: &Model, kind: &str, id: i64) -> Result<bool, PatchError> {
 
 fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut w = Work::default();
+    // read once, and only if a void form asks for them
+    let mut joins = None;
     let parts = model.source_operands(source).map_err(failed)?;
     w.deleted.extend(parts.iter().map(|(guid, ifc, _)| ifc.clone().unwrap_or_else(|| guid.clone())));
     for c in model.local_changes(source, true).map_err(failed)? {
@@ -486,7 +494,7 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         }
         // a void form is no element of the file; a solid turned into one is still there as solid
         let turned = c.change == ChangeKind::Edited && c.fields.iter().any(|f| f.field == "void");
-        if !turned && is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id)?) {
+        if !turned && is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id, &mut joins)?) {
             // the file holds no element for its properties: they are named as not written
             for f in &c.fields {
                 if let Some(key) = f.field.strip_prefix("p:") {
@@ -500,7 +508,7 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         match c.change {
             // the door or window of its opening, which is listed by itself
             ChangeKind::AddedLocally if c.kind == "comp" && fills_opening(model, c.id)? => {}
-            ChangeKind::AddedLocally if c.kind == "mass" && no_element(model, c.id)? && !cuts_unnamed(model, source, c.id)? => {}
+            ChangeKind::AddedLocally if c.kind == "mass" && no_element(model, c.id)? && !cuts_unnamed(model, source, c.id, &mut joins)? => {}
             ChangeKind::AddedLocally => w.added.push((c.kind, c.id)),
             ChangeKind::DeletedLocally => w.deleted.push(guid),
             ChangeKind::Edited => {
