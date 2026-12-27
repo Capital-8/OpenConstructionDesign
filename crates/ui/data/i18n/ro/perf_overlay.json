@@ -23,6 +23,7 @@
  "v3d.perf.still": "complet",
  "v3d.status.held_memory": "Nedesenat: {v} piese: memoria video este plină, afișate ca cutii",
  "v3d.status.held_budget": "Nedesenat: {v} piese: peste limita de cadre a acestui GPU",
+ "v3d.status.failed": "Nedesenat: {v} piese: nu au putut fi pregătite",
  "v3d.status.loading": "Se încarcă geometria: o parte din model nu este încă pe ecran",
  "v3d.status.coarse": "Forme simplificate: {v}: geometria exactă nu este în memorie",
  "v3d.status.view_only": "Doar vizualizare simplificată: memorie liberă insuficientă pentru editare (necesari {v} GB); modificările, inclusiv materiale și culori, sunt salvate și apar aici după redeschidere",

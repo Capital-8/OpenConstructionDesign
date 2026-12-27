@@ -42,6 +42,9 @@ pub fn status_notes(
     if dropped > 0 {
         v.push(("v3d.status.held_budget", dropped));
     }
+    if s.failed > 0 && !s.moving && !s.refining {
+        v.push(("v3d.status.failed", s.failed));
+    }
     // the device buffer limit is a hard cap: the frame stays up with fewer boxes, said aloud
     if s.impostors_dropped > 0 {
         v.push(("v3d.status.gpu_limit", s.impostors_dropped));
@@ -124,7 +127,7 @@ pub fn state_key(s: &FrameStats) -> &'static str {
         "v3d.perf.moving"
     } else if s.refining {
         "v3d.perf.refining"
-    } else if s.held_back() != (0, 0) || s.coarse > 0 || s.impostors_dropped > 0 {
+    } else if s.held_back() != (0, 0) || s.failed > 0 || s.coarse > 0 || s.impostors_dropped > 0 {
         "v3d.perf.partial"
     } else {
         "v3d.perf.still"
@@ -267,6 +270,14 @@ mod tests {
             "v3d.perf.partial",
             "not reported as complete"
         );
+    }
+
+    /// A piece whose build panicked is not blamed on video memory.
+    #[test]
+    fn a_failed_piece_has_words_of_its_own() {
+        let s = FrameStats { failed: 1, ..FrameStats::default() };
+        assert_eq!(status_notes(&s, false, false), [("v3d.status.failed", 1)]);
+        assert_eq!(state_key(&s), "v3d.perf.partial");
     }
 
     #[test]

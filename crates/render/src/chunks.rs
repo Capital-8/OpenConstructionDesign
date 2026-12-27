@@ -2507,6 +2507,8 @@ impl Chunks {
     pub fn pump(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let cfg = self.cfg;
         self.denied.clear();
+        // wanted this frame but left out for good: in `denied` for the boxes, counted apart
+        let mut failed = 0usize;
         self.refresh_rows(device);
         let last = self.provoke_last;
         // built data the last frames could not upload is not piled up further
@@ -2656,7 +2658,7 @@ impl Chunks {
                     let rank = self.want_rank.get(&key).copied().unwrap_or(0.0);
                     // counted with what is not shown; an edit of the piece gives it a new stamp
                     if self.failed.contains(&(key, c.stamp)) {
-                        self.denied.insert(key);
+                        failed += usize::from(self.denied.insert(key));
                         continue;
                     }
                     match &c.src {
@@ -2740,7 +2742,7 @@ impl Chunks {
                         continue;
                     }
                     if self.failed.contains(&(p.keys[l], 0)) {
-                        self.denied.insert(p.keys[l]);
+                        failed += usize::from(self.denied.insert(p.keys[l]));
                         continue;
                     }
                     let waiting = !self.ready.is_empty();
@@ -2799,7 +2801,8 @@ impl Chunks {
         let pending = self.jobs + self.ready.len() + deferred + fresh;
         self.frame.pending = pending;
         self.busy = (pending > 0).then(|| (since, since.elapsed(), drawn.unwrap_or_default()));
-        self.frame.denied = self.denied.len();
+        self.frame.denied = self.denied.len() - failed;
+        self.frame.failed = failed;
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;
         self.frame.gpu_bytes = self.residency.used();

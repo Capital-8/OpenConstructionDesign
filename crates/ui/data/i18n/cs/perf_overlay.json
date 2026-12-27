@@ -23,6 +23,7 @@
  "v3d.perf.still": "dokončeno",
  "v3d.status.held_memory": "Nevykresleno: {v} částí: video paměť je plná, místo toho se zobrazí krabice",
  "v3d.status.held_budget": "Nevykresleno: {v} částí: nad limitem snímku této grafické karty",
+ "v3d.status.failed": "Nevykresleno: {v} částí: nepodařilo se je připravit",
  "v3d.status.loading": "Načítání geometrie: část modelu zatím není na obrazovce",
  "v3d.status.coarse": "Zjednodušené tvary: {v}: přesná síť není v paměti",
  "v3d.status.view_only": "Pouze zjednodušené zobrazení: pro úpravy není dost volné paměti (potřeba {v} GB); úpravy včetně materiálů a barev se uloží a zde se ukážou po novém otevření",

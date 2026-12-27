@@ -23,6 +23,7 @@
  "v3d.perf.still": "completo",
  "v3d.status.held_memory": "Non disegnati: {v} parti, la memoria video è piena; mostrati i box",
  "v3d.status.held_budget": "Non disegnati: {v} parti, oltre il limite di fotogramma di questa GPU",
+ "v3d.status.failed": "Non disegnati: {v} parti, non è stato possibile prepararle",
  "v3d.status.loading": "Caricamento geometria: parte del modello non è ancora sullo schermo",
  "v3d.status.coarse": "Forme semplificate: {v}; la mesh esatta non è in memoria",
  "v3d.status.view_only": "Solo vista semplificata: memoria libera insufficiente per modificare (servono {v} GB); le modifiche, materiali e colori compresi, sono salvate e compaiono qui dopo la riapertura",

@@ -23,6 +23,7 @@
  "v3d.perf.still": "fullført",
  "v3d.status.held_memory": "Ikke tegnet: {v} deler: videominnet er fullt, bokser vises i stedet",
  "v3d.status.held_budget": "Ikke tegnet: {v} deler: over bildegrensen for denne grafikkbrikken",
+ "v3d.status.failed": "Ikke tegnet: {v} deler: de kunne ikke klargjøres",
  "v3d.status.loading": "Laster geometri: en del av modellen er ikke på skjermen ennå",
  "v3d.status.coarse": "Forenklede former: {v}: det eksakte nettet er ikke i minnet",
  "v3d.status.view_only": "Kun forenklet visning: ikke nok ledig minne til redigering ({v} GB kreves); endringer, også materialer og farger, lagres og vises her etter ny åpning",
