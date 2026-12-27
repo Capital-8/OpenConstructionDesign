@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Agwat ng mga elemento",
+ "gap_rule.now": "Agwat ngayon",
+ "gap_rule.rule": "Tuntunin",
+ "gap_rule.none": "Walang tuntunin",
+ "gap_rule.min": "Hindi bababa sa",
+ "gap_rule.exact": "Eksakto",
+ "gap_rule.max": "Hindi hihigit sa",
+ "gap_rule.value": "Hinihinging agwat",
+ "gap_rule.unmeasured": "hindi masukat",
+ "gap_rule.broken": "Hindi nasunod ang tuntunin sa agwat: {a} at {b}, agwat {gap}, hinihingi {rule}",
+ "ai.check.gap_min": "Agwat {gap} m, hindi bababa sa {value} m ang hinihingi",
+ "ai.check.gap_exact": "Agwat {gap} m, eksaktong {value} m ang hinihingi",
+ "ai.check.gap_max": "Agwat {gap} m, hindi hihigit sa {value} m ang hinihingi",
+ "ai.check.gap_unmeasured": "Hindi masukat ang agwat ng tuntuning ito"
+}

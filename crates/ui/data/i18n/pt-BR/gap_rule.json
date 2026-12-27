@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Folga entre elementos",
+ "gap_rule.now": "Folga atual",
+ "gap_rule.rule": "Regra",
+ "gap_rule.none": "Sem regra",
+ "gap_rule.min": "No mínimo",
+ "gap_rule.exact": "Exatamente",
+ "gap_rule.max": "No máximo",
+ "gap_rule.value": "Folga pedida",
+ "gap_rule.unmeasured": "não mensurável",
+ "gap_rule.broken": "Regra de folga não cumprida: {a} e {b}, folga {gap}, pedido {rule}",
+ "ai.check.gap_min": "Folga {gap} m, pedidos pelo menos {value} m",
+ "ai.check.gap_exact": "Folga {gap} m, pedidos exatamente {value} m",
+ "ai.check.gap_max": "Folga {gap} m, pedidos no máximo {value} m",
+ "ai.check.gap_unmeasured": "A folga desta regra não pode ser medida"
+}

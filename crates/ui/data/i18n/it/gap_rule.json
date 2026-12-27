@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Distanza tra elementi",
+ "gap_rule.now": "Distanza attuale",
+ "gap_rule.rule": "Regola",
+ "gap_rule.none": "Nessuna regola",
+ "gap_rule.min": "Almeno",
+ "gap_rule.exact": "Esattamente",
+ "gap_rule.max": "Al massimo",
+ "gap_rule.value": "Distanza richiesta",
+ "gap_rule.unmeasured": "non misurabile",
+ "gap_rule.broken": "Regola di distanza non rispettata: {a} e {b}, distanza {gap}, richiesto {rule}",
+ "ai.check.gap_min": "Distanza {gap} m, richiesti almeno {value} m",
+ "ai.check.gap_exact": "Distanza {gap} m, richiesti esattamente {value} m",
+ "ai.check.gap_max": "Distanza {gap} m, richiesti al massimo {value} m",
+ "ai.check.gap_unmeasured": "La distanza di questa regola non è misurabile"
+}

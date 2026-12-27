@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Mezera mezi prvky",
+ "gap_rule.now": "Mezera nyní",
+ "gap_rule.rule": "Pravidlo",
+ "gap_rule.none": "Bez pravidla",
+ "gap_rule.min": "Nejméně",
+ "gap_rule.exact": "Přesně",
+ "gap_rule.max": "Nejvýše",
+ "gap_rule.value": "Požadovaná mezera",
+ "gap_rule.unmeasured": "nelze změřit",
+ "gap_rule.broken": "Pravidlo mezery nedodrženo: {a} a {b}, mezera {gap}, požadováno {rule}",
+ "ai.check.gap_min": "Mezera {gap} m, požadováno nejméně {value} m",
+ "ai.check.gap_exact": "Mezera {gap} m, požadováno přesně {value} m",
+ "ai.check.gap_max": "Mezera {gap} m, požadováno nejvýše {value} m",
+ "ai.check.gap_unmeasured": "Mezeru tohoto pravidla nelze změřit"
+}

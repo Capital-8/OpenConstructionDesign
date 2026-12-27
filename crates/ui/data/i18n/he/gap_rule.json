@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "מרווח בין רכיבים",
+ "gap_rule.now": "המרווח כעת",
+ "gap_rule.rule": "כלל",
+ "gap_rule.none": "ללא כלל",
+ "gap_rule.min": "לפחות",
+ "gap_rule.exact": "בדיוק",
+ "gap_rule.max": "לכל היותר",
+ "gap_rule.value": "המרווח הנדרש",
+ "gap_rule.unmeasured": "לא ניתן למדידה",
+ "gap_rule.broken": "כלל המרווח לא מתקיים: {a} ו{b}, מרווח {gap}, נדרש {rule}",
+ "ai.check.gap_min": "מרווח {gap} מ׳, נדרש לפחות {value} מ׳",
+ "ai.check.gap_exact": "מרווח {gap} מ׳, נדרש בדיוק {value} מ׳",
+ "ai.check.gap_max": "מרווח {gap} מ׳, נדרש לכל היותר {value} מ׳",
+ "ai.check.gap_unmeasured": "לא ניתן למדוד את המרווח של כלל זה"
+}

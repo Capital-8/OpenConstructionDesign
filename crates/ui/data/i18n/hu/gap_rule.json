@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Elemek közötti hézag",
+ "gap_rule.now": "Hézag most",
+ "gap_rule.rule": "Szabály",
+ "gap_rule.none": "Nincs szabály",
+ "gap_rule.min": "Legalább",
+ "gap_rule.exact": "Pontosan",
+ "gap_rule.max": "Legfeljebb",
+ "gap_rule.value": "Kért hézag",
+ "gap_rule.unmeasured": "nem mérhető",
+ "gap_rule.broken": "A hézagszabály nem teljesül: {a} és {b}, hézag {gap}, kért {rule}",
+ "ai.check.gap_min": "Hézag {gap} m, a kért legalább {value} m",
+ "ai.check.gap_exact": "Hézag {gap} m, a kért pontosan {value} m",
+ "ai.check.gap_max": "Hézag {gap} m, a kért legfeljebb {value} m",
+ "ai.check.gap_unmeasured": "Ennek a szabálynak a hézaga nem mérhető"
+}

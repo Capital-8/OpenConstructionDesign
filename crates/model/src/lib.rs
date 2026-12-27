@@ -384,6 +384,8 @@ pub mod value_src;
 pub mod value_source;
 pub mod depth;
 pub mod scope;
+pub mod gap_rule;
+pub use gap_rule::{GapKind, GapRule};
 pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};

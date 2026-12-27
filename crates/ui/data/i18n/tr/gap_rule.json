@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Öğeler arası boşluk",
+ "gap_rule.now": "Şu anki boşluk",
+ "gap_rule.rule": "Kural",
+ "gap_rule.none": "Kural yok",
+ "gap_rule.min": "En az",
+ "gap_rule.exact": "Tam",
+ "gap_rule.max": "En çok",
+ "gap_rule.value": "İstenen boşluk",
+ "gap_rule.unmeasured": "ölçülemiyor",
+ "gap_rule.broken": "Boşluk kuralı sağlanmıyor: {a} ve {b}, boşluk {gap}, istenen {rule}",
+ "ai.check.gap_min": "Boşluk {gap} m, en az {value} m isteniyor",
+ "ai.check.gap_exact": "Boşluk {gap} m, tam {value} m isteniyor",
+ "ai.check.gap_max": "Boşluk {gap} m, en çok {value} m isteniyor",
+ "ai.check.gap_unmeasured": "Bu kuralın boşluğu ölçülemiyor"
+}

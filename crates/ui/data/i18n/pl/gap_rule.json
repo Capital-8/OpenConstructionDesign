@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Odstęp między elementami",
+ "gap_rule.now": "Odstęp teraz",
+ "gap_rule.rule": "Reguła",
+ "gap_rule.none": "Bez reguły",
+ "gap_rule.min": "Co najmniej",
+ "gap_rule.exact": "Dokładnie",
+ "gap_rule.max": "Co najwyżej",
+ "gap_rule.value": "Wymagany odstęp",
+ "gap_rule.unmeasured": "nie da się zmierzyć",
+ "gap_rule.broken": "Reguła odstępu niespełniona: {a} i {b}, odstęp {gap}, wymagane {rule}",
+ "ai.check.gap_min": "Odstęp {gap} m, wymagane co najmniej {value} m",
+ "ai.check.gap_exact": "Odstęp {gap} m, wymagane dokładnie {value} m",
+ "ai.check.gap_max": "Odstęp {gap} m, wymagane co najwyżej {value} m",
+ "ai.check.gap_unmeasured": "Odstępu tej reguły nie da się zmierzyć"
+}
