@@ -191,6 +191,8 @@ pub enum ModelStep {
     DrawingSet(Box<ddc_model::DsetPlan>),
     /// An own pen set saved by name before the sheets that draw with it.
     PenSet(Box<ddc_io::sheets::PenSet>),
+    /// The language the sheets of the set are written in, kept as the project's.
+    DocLang(&'static str),
     /// A ribbon modify, level or room tool (`modify_plan`); `expect`: the rows it created.
     Tool {
         step: super::modify_plan::ToolStep,
@@ -609,6 +611,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::PenSet(p) => {
             ddc_io::sheets::put_pen_set(m, p).map_err(|e| Error::Invalid(e.0))?;
+            vec![]
+        }
+        ModelStep::DocLang(code) => {
+            m.set_document_lang(Some(code))?;
             vec![]
         }
         ModelStep::Tool { step, .. } => {

@@ -1236,6 +1236,10 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::Project(p) => super::project_plan::compile(cx, p, &mut out)?,
         PlanOp::Plant(p) => super::plant_plan::compile(cx, p, &mut out)?,
         PlanOp::DrawingSet(o, lang) => {
+            // the title blocks and tables are worded when composed, from the project's language
+            if *lang != crate::doc_lang::doc_lang(&cx.ed.model) {
+                push(cx, &mut out, ModelStep::DocLang(lang.code()))?;
+            }
             if let Some(p) = &o.pen_set {
                 push(cx, &mut out, ModelStep::PenSet(Box::new(p.clone())))?;
             }
