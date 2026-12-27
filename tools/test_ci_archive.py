@@ -64,7 +64,7 @@ class Shards(unittest.TestCase):
 
     def test_sharded_crate_runs_what_cargo_ran(self):
         man = {"ddc-app": {"pkg": APP, "exes": EXES, "bins": {}}}
-        for tier in ("fast", "heavy", "all"):
+        for tier in ("fast", "generator", "heavy", "all"):
             for n in (1, 3, 6):
                 shards, _ = ci_shard.assign(APP, n, tier)
                 for k in range(1, n + 1):
@@ -107,6 +107,29 @@ class Solo(unittest.TestCase):
                 rest = [r for r in runs if "one" in r]
                 self.assertEqual((len(runs), len(rest)), (len(solo) + 1, 1))
             self.assertFalse([u for u in ci_shard.tier_units(APP, "fast") if u[0].startswith(binary)])
+
+    def test_the_generator_jobs_run_what_the_filters_select(self):
+        with open(os.path.join(ci_shard.ci_tiers.ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            job = f.read().split("\n  generator:\n")[1].split("\n  heavy:\n")[0]
+        specs = re.findall(r"\{crate: ddc-app, shard: (\d+)/(\d+)\}", job)
+        n = len(specs)
+        self.assertEqual(specs, [(str(k), str(n)) for k in range(1, n + 1)])
+        filters = ci_shard.ci_tiers.filters("ddc-app", "generator")
+        solo = {t: b for b, s in ci_shard.SOLO["ddc-app"].items() for t in s.values()}
+        # one name per filter, a new test beside the solo tests, and a test that no filter selects
+        names = [*solo, *(s + "x" if s.endswith("::") else s for s in filters), "e2e_ai_h01_tower::a_new_test", "no::filter"]
+        shards = ci_shard.assign(APP, n, "generator")[0]
+        self.assertEqual(sorted(len(s) for s in shards), [1] * n)  # a tower test shares its job with nothing
+        for e in EXES:
+            mine = [t for t in names if solo.get(t, e["name"]) == e["name"]]
+            got = []
+            for shard in shards:
+                for path, args in cargo_pairs("ddc-app", shard, "generator", EXES):
+                    if path == e["path"]:
+                        got += [args[0]] if "--exact" in args else libtest(mine, args)
+            want = libtest(mine, filters) if e["kind"] in ("lib", "bin", "test") else []
+            self.assertEqual(sorted(got), sorted(want), e["name"])
+            self.assertIn("e2e_ai_h01_tower::a_new_test", got)
 
     def test_the_names_are_tests_of_the_binary(self):
         root = os.path.join(ci_shard.ci_tiers.ROOT, "crates", "app", "tests")
