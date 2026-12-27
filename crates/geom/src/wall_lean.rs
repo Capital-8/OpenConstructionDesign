@@ -734,6 +734,9 @@ fn lofted_meshes(
 /// high as the highest point of these lines, whatever height is drawn: they are joined at one level, and
 /// their faces go on as they lean and taper. A wall that would taper to nothing ends before that.
 pub fn raise(strips: &mut [Strip], leans: &mut [Lean], lines: &[Vec<Vec<(f64, f64)>>]) {
+    if !strips.is_empty() {
+        return;
+    }
     let high = strips
         .iter()
         .zip(lines)
