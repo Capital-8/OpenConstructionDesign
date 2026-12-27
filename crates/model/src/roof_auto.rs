@@ -808,6 +808,9 @@ fn z_at(s: &[f64; 4], u: f64) -> f64 {
 /// the usual overhang, with which a lean-to roof can reach behind the facade it leans on.
 const THROUGH: f64 = 1.0;
 
+/// How far from a facade the walls that go off from its ends are looked at, m.
+const FIRST: f64 = 2.0;
+
 /// The roof lies on both sides of the wall, not only against it.
 fn runs_through(r: &Ctx, c: &Cand) -> bool {
     let long = |side: f64| segments_at(r, c, side, r.t, None).iter().map(|s| s[2] - s[0]).sum::<f64>();
@@ -1462,6 +1465,30 @@ impl Lines {
         })
     }
 
+    /// At the end `e` of a row a wall as high as `top` goes off to the side `to`, clear of the roof `r`,
+    /// and none goes to the other side: a building stands on this side and turns its corner here.
+    fn corner_of_building(&self, e: ddc_geom::V2, to: ddc_geom::V2, own: f64, top: f64, r: &Ctx, but: &std::collections::HashSet<i64>) -> bool {
+        let (mut away, mut across) = (false, false);
+        for o in self.near(&[e], own).into_iter().map(|i| &self.all[i]) {
+            let tol = own.max(o.t) + EPS;
+            let (d, l) = (o.b - o.a, (o.b - o.a).len());
+            if but.contains(&o.id) || o.arc || l < EPS || o.top < top - TOUCH || (e - (o.a + d * ((e - o.a).dot(d) / (l * l)).clamp(0.0, 1.0))).len() > tol {
+                continue;
+            }
+            let (p, q) = ((o.a - e).dot(to), (o.b - e).dot(to));
+            across = across || p.min(q) < -tol;
+            if p.max(q) > tol {
+                // its first metres: the roof over them is the roof of the building, not one beside it
+                let (near, far) = if p < q { (o.a, o.b) } else { (o.b, o.a) };
+                let far = near + (far - near) * (FIRST / l).min(1.0);
+                let start = Cand { id: o.id, level: 0, a: (near.x, near.y), b: (far.x, far.y), bulge: 0.0, base: 0.0, height: 0.0, auto: 0, top_roof: None, faces: [0.0; 2], of: None, lean: crate::Lean::PLAIN, spread: [0.0; 2] };
+                let under: f64 = segments(r, &start, false).iter().map(|s| s[2] - s[0]).sum();
+                away = away || under < start.len() / 2.0;
+            }
+        }
+        away && !across
+    }
+
     /// The walls that meet a wall of `ids`, and those in line with them: what they belong to can
     /// change with it.
     fn neighbours(&self, ids: &std::collections::HashSet<i64>) -> Vec<i64> {
@@ -1623,6 +1650,39 @@ fn parapet(c: &Cand, r: &Ctx, near: &[&Ctx], rl: &Rules) -> bool {
     let covered = |o: &Ctx, side: f64| segments_at(o, c, side, o.t, None).iter().map(|s| s[2] - s[0]).sum::<f64>();
     let ends = |side: f64| near.iter().all(|o| covered(o, side) < rl.min_cover * c.len());
     c.base + c.height > high + TOUCH && (ends(c.faces[0] - TOUCH) || ends(c.faces[1] + TOUCH))
+}
+
+/// The facade of a building that rises above the roof `r`, which only leans on it: the roof lies on
+/// one side, and from both ends of the row equally high walls go off to the other. One such wall is no
+/// evidence. `but`: walls taken as not there.
+fn facade(ws: &Lines, c: &Cand, r: &Ctx, but: Option<&std::collections::HashSet<i64>>) -> bool {
+    let len = c.len();
+    if c.bulge != 0.0 || len < EPS {
+        return false;
+    }
+    let share = |side: f64| segments_at(r, c, side, r.t, None).iter().map(|s| s[2] - s[0]).sum::<f64>();
+    let top = c.base + c.height;
+    let skin = segments_at(r, c, 0.0, 0.0, Some(0.0)).iter().fold(f64::NEG_INFINITY, |m, s| m.max(s[1]).max(s[3]));
+    let half = share(0.0) / 2.0;
+    if half < EPS || top <= skin + TOUCH {
+        return false;
+    }
+    let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+    let dir = (b - a) * (1.0 / len);
+    let left = v2(-dir.y, dir.x);
+    let away = match (share(c.faces[0] - THROUGH) > half, share(c.faces[1] + THROUGH) > half) {
+        (true, false) => left,
+        (false, true) => left * -1.0,
+        _ => return false,
+    };
+    let own = c.faces[1] - c.faces[0];
+    // lower walls in line (a fence, the wall of an annex) are not its row
+    let mut none = but.cloned().unwrap_or_default();
+    none.extend(ws.row(c.id, a, b, own, but).walls.iter().map(|&i| &ws.all[i]).filter(|o| o.top < top - TOUCH).map(|o| o.id));
+    let row = ws.row(c.id, a, b, own, Some(&none));
+    none.extend(row.walls.iter().map(|&i| ws.all[i].id));
+    none.insert(c.id);
+    [row.lo, row.hi].iter().all(|&u| ws.corner_of_building(a + dir * u, away, own, top, r, &none))
 }
 
 fn release(db: &Connection, inv: Inv, w: i64) -> Result<Inv, Error> {
@@ -1925,6 +1985,7 @@ fn sync_after(
         let mut got = None;
         // a new wall made a corner with this one
         let mut closed = false;
+        let mut shown = false;
         // the tops of versions that left it at full height in every opening and under the lower roof at its edge
         let mut unbridged = vec![];
         // the tops of versions in which a slab was no roof
@@ -1951,10 +2012,13 @@ fn sync_after(
                 }
             };
             let trimmed = |over: &[&Ctx]| trimmed_as(over, true);
-            let over: Vec<&Ctx> = near.iter().copied().filter(|r| now.is_none() || !parapet(&c, r, &near, &rl)).collect();
+            let stands = |r: &Ctx| facade(ws, &c, r, None);
+            let over: Vec<&Ctx> = near.iter().copied().filter(|r| now.is_none() || !(parapet(&c, r, &near, &rl) || stands(r))).collect();
+            // walls just drawn made it the facade of a building
+            shown = c.auto == 1 && now.is_some() && met_new.contains(&c.id) && near.iter().any(|r| stands(r) && !facade(ws, &c, r, Some(&new)));
             got = trimmed(&over);
             // a top cut by an older version comes back only with an edit of its wall or roof
-            let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
+            let touched = c.auto == 0 || shown || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
             if !touched && over.len() < near.len() {
                 let kept = match &got {
                     Some((text, core, primary)) => {
@@ -2000,7 +2064,7 @@ fn sync_after(
                         continue;
                     }
                     // a top in the older shape changes with its own wall or roof, not with others
-                    let touched = closed || !why.is_empty() || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
+                    let touched = closed || shown || !why.is_empty() || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
                     if !touched {
                         let mut kept = false;
                         for (text, core, _) in std::iter::once(shape(&c, &near, None)).chain(unbridged).chain(before_slabs).flatten() {

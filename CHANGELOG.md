@@ -12,6 +12,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A wall that passes under a roof opening follows the roof across it instead of standing out of the opening, unless a window or door of the wall stands there and needs the height. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and its walls take the new top; editing a wall updates only that wall.
 - A window or door above the top of its wall is told right after the change that causes it, in the user's language: whether the roof lowers the wall, how high the wall is there, and by how much to lower the opening. The AI plan and the import note say the same.
 - A leaning or tapered straight wall under a roof ends where it meets the roof as it leans, in 3D, plans, sections, quantities and IFC. Before, it went through the roof or lost its lean. **The quantities of such walls can change in existing projects** when the wall or its roof is edited.
+- A roof that only leans on the facade of a higher building, sloped or flat, cuts nothing of the facade: equally high walls that go back from both of its ends show the building. In an existing project the facade gets its height back when it or the roof is edited.
 
 
 ## 2.1.3 (2026-12-27)
