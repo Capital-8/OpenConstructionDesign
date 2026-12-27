@@ -6,8 +6,10 @@
 //! Exporter output is in metres and radians: lengths are converted to the file's units here.
 
 use std::collections::{HashMap, HashSet};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use ddc_model::Model;
 
@@ -179,9 +181,44 @@ fn x3_arity(ty: &str) -> Option<usize> {
     X3_PRODUCTS.iter().find(|p| p.0 == ty).map(|p| p.1)
 }
 
+/// Text of the export is loaded in pieces of about this many bytes.
+const BLOCK: usize = 64 << 10;
+
+/// The export's text on disk, a block of whole statements loaded the first time one is asked for.
+struct Text {
+    /// Start of each block, then the end of the last.
+    starts: Vec<usize>,
+    held: Vec<OnceLock<Vec<u8>>>,
+    file: Option<Mutex<std::fs::File>>,
+    broken: AtomicBool,
+}
+
+impl Text {
+    fn get(&self, a: usize, b: usize) -> Option<&[u8]> {
+        let i = self.starts.partition_point(|s| *s <= a).checked_sub(1)?;
+        let (from, to) = (self.starts[i], *self.starts.get(i + 1)?);
+        let block = self.held[i].get_or_init(|| {
+            self.load(from, to - from).unwrap_or_else(|_| {
+                self.broken.store(true, Ordering::Relaxed);
+                vec![]
+            })
+        });
+        block.get(a - from..b - from)
+    }
+
+    fn load(&self, from: usize, len: usize) -> std::io::Result<Vec<u8>> {
+        let file = self.file.as_ref().ok_or(std::io::ErrorKind::NotFound)?;
+        let mut f = file.lock().unwrap_or_else(PoisonError::into_inner);
+        f.seek(SeekFrom::Start(from as u64))?;
+        let mut out = vec![0; len];
+        f.read_exact(&mut out)?;
+        Ok(out)
+    }
+}
+
 /// The export of the model, read for random access.
 struct Export {
-    bytes: Vec<u8>,
+    text: Text,
     at: HashMap<u32, (usize, usize)>,
     rooted: HashMap<String, u32>,
     /// GlobalIds on more than one line of the export.
@@ -193,18 +230,40 @@ struct Export {
 
 impl Export {
     fn read(path: &Path, rows: HashMap<(String, i64), String>) -> Result<Self, PatchError> {
-        let bytes = ddc_model::fs::read(path).map_err(failed)?;
+        Self::read_blocks(path, rows, BLOCK)
+    }
+
+    fn read_blocks(
+        path: &Path,
+        rows: HashMap<(String, i64), String>,
+        block: usize,
+    ) -> Result<Self, PatchError> {
+        // the browser's own file store has no handles to seek in
+        let (file, whole) = if cfg!(target_arch = "wasm32") {
+            (None, Some(ddc_model::fs::read(path).map_err(failed)?))
+        } else {
+            (Some(std::fs::File::open(path).map_err(failed)?), None)
+        };
+        let mut starts = vec![0usize];
+        let end;
         let mut at = HashMap::new();
         let mut rooted = HashMap::new();
         let mut dup = HashSet::new();
         let mut rels = vec![];
         let mut by_ref: HashMap<u32, Vec<usize>> = HashMap::new();
         {
-            let mut st = Stmts::new(&bytes[..]);
+            let source: Box<dyn Read + '_> = match (&file, &whole) {
+                (Some(f), _) => Box::new(f),
+                (None, w) => Box::new(w.as_deref().unwrap_or_default()),
+            };
+            let mut st = Stmts::new(source);
             let mut pos = 0usize;
             while let Some(p) = st.next().map_err(failed)? {
                 let from = pos + p.lead.len();
                 pos = from + p.body.len();
+                if pos - starts.last().copied().unwrap_or(0) >= block {
+                    starts.push(pos);
+                }
                 let Some(e) = parse_ent(p.body) else { continue };
                 at.insert(e.id, (from, pos));
                 if let Some(g) = guid_of(e.args) {
@@ -226,9 +285,23 @@ impl Export {
                     }
                 }
             }
+            end = pos;
+        }
+        if starts.last() != Some(&end) {
+            starts.push(end);
+        }
+        let mut held: Vec<OnceLock<Vec<u8>>> = (1..starts.len()).map(|_| OnceLock::new()).collect();
+        if let Some(w) = whole {
+            starts = vec![0, w.len()];
+            held = vec![OnceLock::from(w)];
         }
         Ok(Self {
-            bytes,
+            text: Text {
+                starts,
+                held,
+                file: file.map(Mutex::new),
+                broken: AtomicBool::new(false),
+            },
             at,
             rooted,
             dup,
@@ -240,7 +313,15 @@ impl Export {
 
     fn ent(&self, id: u32) -> Option<Ent<'_>> {
         let (a, b) = *self.at.get(&id)?;
-        parse_ent(&self.bytes[a..b])
+        parse_ent(self.text.get(a, b)?)
+    }
+
+    /// A block that could not be read back stops the save: its elements were not seen.
+    fn check(&self) -> Result<(), PatchError> {
+        if self.text.broken.load(Ordering::Relaxed) {
+            return Err(failed(std::io::Error::other("the model export could not be read back")));
+        }
+        Ok(())
     }
 
     fn guid_at(&self, id: u32) -> Option<&str> {
@@ -1144,7 +1225,23 @@ pub(super) fn run(
     });
     let rows = export_rows(model, &temp.0, "patch", ctl.cloned()).map_err(failed)?;
     let ex = Export::read(&temp.0, rows)?;
-    drop(temp);
+    let done = graft(model, ix, src, u, work, o, ctl, schema, &ex);
+    ex.check()?;
+    done
+}
+
+#[allow(clippy::too_many_arguments)]
+fn graft(
+    model: &Model,
+    ix: &Index,
+    src: &Path,
+    u: &Units,
+    work: &mut Work,
+    o: &mut Out,
+    ctl: Option<&Arc<Progress>>,
+    schema: IfcSchema,
+    ex: &Export,
+) -> Result<(), PatchError> {
 
     // rows new to the model: elements not yet in the file get appended; one that our own earlier
     // write over the source put there is an ordinary edit
@@ -1638,6 +1735,29 @@ END-ISO-10303-21;
         let ex = Export::read(&p, HashMap::new());
         let _ = ddc_model::fs::remove_file(&p);
         ex.unwrap_or_else(|e| panic!("{e:?}"))
+    }
+
+    #[test]
+    fn export_text_is_loaded_only_where_it_is_read_and_reads_the_same() {
+        let d = "ISO-10303-21;\nDATA;\n#1=IFCPROPERTYSINGLEVALUE('Wände, м²',$,IFCTEXT('墙'),#9);\n\
+                 #2=IFCCARTESIANPOINT((1.5,0.,0.));\n\n#3=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n\
+                 ENDSEC;\nEND-ISO-10303-21;\n";
+        let p = std::env::temp_dir().join(format!("ddc-export-text-{}.ifc", std::process::id()));
+        ddc_model::fs::write(&p, d).unwrap();
+        for block in [1, 40, BLOCK] {
+            let ex = Export::read_blocks(&p, HashMap::new(), block).unwrap();
+            let loaded = |ex: &Export| ex.text.held.iter().filter(|h| h.get().is_some()).count();
+            assert_eq!(loaded(&ex), 0);
+            ex.ent(2).unwrap();
+            assert_eq!(loaded(&ex), 1);
+            assert_eq!(ex.at.len(), 3);
+            for (id, &(a, b)) in &ex.at {
+                let (want, got) = (parse_ent(&d.as_bytes()[a..b]).unwrap(), ex.ent(*id).unwrap());
+                assert_eq!((got.id, got.ty, got.args), (want.id, want.ty, want.args), "{block}");
+            }
+            ex.check().unwrap();
+        }
+        let _ = ddc_model::fs::remove_file(&p);
     }
 
     #[test]
