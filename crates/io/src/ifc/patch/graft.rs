@@ -890,6 +890,11 @@ fn edit_one(
     for v in take.iter().map(|i| a[*i]) {
         if let Some(r) = single_ref(v) {
             if tx.check(r, false, &mut seen).is_err() {
+                // the whole model goes to a copy, so the new shape is in an IFC
+                if e.kind == "mass" {
+                    let what = format!("mass {}: the file's schema cannot hold the new body", e.id);
+                    return Err(doubt(DOUBT_EDIT, what));
+                }
                 o.deny(&e.kind, e.id, "", REASON_SCHEMA);
                 return Ok(false);
             }
