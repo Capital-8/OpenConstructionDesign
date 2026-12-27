@@ -3,10 +3,11 @@
 //! Gap rules of the selection in the 3D view: each one is a dimension between the two nearest
 //! points, measured again while the selection is dragged and red while the rule is not kept.
 
+use std::sync::Arc;
+
 use ddc_geom::math::{v3 as p3, V3};
-use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_dist::Closest;
-use ddc_model::gap_rule::free_gap;
+use ddc_model::gap_rule::GapBody;
 use ddc_model::{ElKey, GapRule};
 use ddc_render::glam::Vec3;
 use egui::{Color32, Painter};
@@ -18,23 +19,26 @@ use crate::editor::Editor;
 
 /// Rules drawn at once.
 const MAX_RULES: usize = 12;
-/// Triangle pairs measured in one frame of a drag; past that a rule is judged on release only.
+/// Work (`GapBody::cost`) of one frame of a drag; past that a rule is judged on release only.
 const MAX_LIVE: usize = 400_000;
 
 struct Pair {
     rule: GapRule,
     /// Which side is selected, `a` and `b`.
     sel: [bool; 2],
-    /// Scene metres.
-    body: [Mesh; 2],
-    rest: Option<Closest>,
+    body: [Arc<GapBody>; 2],
+    /// `None` while a thread measures.
+    rest: Option<Option<Closest>>,
 }
 
+type Vec3d = [f64; 3];
 type Key = ((u64, u64), [u64; 3], Vec<ElKey>);
 
 #[derive(Default)]
 pub struct Gaps {
     key: Option<Key>,
+    /// Scene origin in project metres: the bodies stand in the project.
+    o: Vec3d,
     pairs: Vec<Pair>,
 }
 
@@ -56,30 +60,19 @@ fn vec(p: V3) -> Vec3 {
     Vec3::new(p.x as f32, p.y as f32, p.z as f32)
 }
 
-fn turned(m: &Mesh, x: &Xform) -> Mesh {
-    let at = |p: &V3| {
-        let q = x.point(vec(*p));
-        p3(f64::from(q.x), f64::from(q.y), f64::from(q.z))
-    };
-    Mesh { positions: m.positions.iter().map(at).collect(), ..m.clone() }
-}
-
 impl Gaps {
     /// Reads the rules of `sel` again when the model, the scene's origin or the selection changed.
     pub fn sync(&mut self, ed: &Editor, sel: &[Target]) {
         let key: Key = (ed.cache_key(), ed.scene_origin().key(), keys(sel));
         if self.key.as_ref() == Some(&key) {
+            for p in self.pairs.iter_mut().filter(|p| p.rest.is_none()) {
+                p.rest = crate::gap_ui::gap(ed, &p.rule.a, &p.rule.b);
+            }
             return;
         }
         self.pairs.clear();
         let o = ed.scene_origin();
-        let body = |k: &ElKey| {
-            let mut m = ed.model.gap_mesh(k).ok().flatten()?;
-            for p in &mut m.positions {
-                *p = p3(p.x - o.x, p.y - o.y, p.z - o.z);
-            }
-            Some(m)
-        };
+        self.o = [o.x, o.y, o.z];
         for r in key.2.iter().flat_map(|k| ed.model.gap_rules_of(k).unwrap_or_default()) {
             if self.pairs.len() >= MAX_RULES {
                 break;
@@ -87,9 +80,9 @@ impl Gaps {
             if self.pairs.iter().any(|p| p.rule.id == r.id) {
                 continue;
             }
-            let (Some(a), Some(b)) = (body(&r.a), body(&r.b)) else { continue };
+            let (Some(a), Some(b)) = (crate::gap_ui::body(ed, &r.a), crate::gap_ui::body(ed, &r.b)) else { continue };
             let sel = [key.2.contains(&r.a), key.2.contains(&r.b)];
-            let rest = free_gap(&a, &b);
+            let rest = crate::gap_ui::gap(ed, &r.a, &r.b);
             self.pairs.push(Pair { rule: r, sel, body: [a, b], rest });
         }
         self.key = Some(key);
@@ -98,18 +91,23 @@ impl Gaps {
     /// The gaps now; `x` is the running move or turn of the selection.
     pub fn shown(&self, x: Option<Xform>) -> Vec<Shown> {
         let mut left = MAX_LIVE;
+        let o = self.o;
+        let vec = |p: V3| vec(p3(p.x - o[0], p.y - o[1], p.z - o[2]));
+        let by = |x: Xform| {
+            move |p: V3| {
+                let q = x.point(vec(p));
+                p3(f64::from(q.x) + o[0], f64::from(q.y) + o[1], f64::from(q.z) + o[2])
+            }
+        };
         let one = |p: &Pair| {
             let moves = x.as_ref().filter(|_| p.sel[0] != p.sel[1]);
             let c = match moves {
                 Some(x) => {
-                    let cost = p.body[0].triangles.len().saturating_mul(p.body[1].triangles.len());
-                    left = left.checked_sub(cost)?;
+                    left = left.checked_sub(p.body[0].cost(&p.body[1]))?;
                     let k = usize::from(p.sel[1]);
-                    let there = turned(&p.body[k], x);
-                    let (a, b) = if k == 0 { (&there, &p.body[1]) } else { (&p.body[0], &there) };
-                    free_gap(a, b)?
+                    p.body[k].gap_moved(&p.body[1 - k], by(*x), by(x.back()))?
                 }
-                None => p.rest?,
+                None => p.rest??,
             };
             // both sides move together: the gap stays, its place does not
             let at = |q: V3| match x.as_ref().filter(|_| p.sel[0] && p.sel[1]) {
@@ -123,6 +121,9 @@ impl Gaps {
     }
 
     pub fn draw(&self, p: &Painter, cam: &Cam, ed: &Editor, x: Option<Xform>, [kept, broken, bg]: [Color32; 3]) {
+        if self.pairs.iter().any(|r| r.rest.is_none()) {
+            p.ctx().request_repaint_after(crate::gap_ui::ASK);
+        }
         for s in self.shown(x) {
             let rule = crate::gap_ui::rule_text(ed, s.rule.kind, s.rule.value);
             let text = format!("{} ({rule})", crate::gap_ui::len(ed, s.gap));
@@ -236,6 +237,82 @@ mod tests {
         assert_eq!(ed.model.gap_rules().unwrap().len(), 3, "a move makes no rule");
     }
 
+    /// The copies of footings follow the order of the columns, whatever was clicked first, and a
+    /// footing nobody clicked comes along as well.
+    #[test]
+    fn copied_footings_get_the_rules_of_their_own_originals() {
+        use crate::edit3d::xform::tests as x;
+        let mut t = x::base();
+        let (c1, c2) = (x::column(&mut t, (0.0, 0.0)), x::column(&mut t, (6.0, 0.0)));
+        let (f1, f2) = (x::footing(&mut t, Some(c1), (0.0, 0.0)), x::footing(&mut t, Some(c2), (0.0, 0.0)));
+        let key = |f: i64| ("iso_footing".to_string(), f);
+        let kc = ("col".to_string(), c1);
+        t.m.set_gap_rule(&kc, &key(f2), GapKind::Min, 0.7).unwrap();
+        t.m.set_gap_rule(&key(f1), &key(f2), GapKind::Max, 8.0).unwrap();
+        let col = |c| Target::new(Cat::Column, c);
+        let foot = |f| Target::new(Cat::Ext(crate::editor::structx::code_of("footing").unwrap()), f);
+        let go = Xform::Move(Vec3::new(0.0, 20.0, 0.0));
+        for clicked in [vec![col(c1), col(c2), foot(f2), foot(f1)], vec![col(c1), col(c2)], vec![col(c1), col(c2), foot(f2)]] {
+            let n = crate::edit3d::xform::apply(&mut t.m, 0.0, &clicked, &go, true).unwrap();
+            assert!(t.m.take_gap_copy().left.is_empty(), "both sides of every rule were copied: {clicked:?}");
+            let fresh: Vec<i64> = {
+                let mut st = t.m.sql().prepare("SELECT id FROM col WHERE id>?1 ORDER BY id").unwrap();
+                let v = st.query_map([c2], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+                v
+            };
+            let (g1, g2) = (t.m.footings_of_column(fresh[0]).unwrap()[0], t.m.footings_of_column(fresh[1]).unwrap()[0]);
+            let near = t.m.gap_rule_between(&("col".into(), fresh[0]), &key(g2)).unwrap();
+            assert_eq!(near.map(|r| r.value), Some(0.7), "{clicked:?}");
+            assert_eq!(t.m.gap_rule_between(&key(g1), &key(g2)).unwrap().map(|r| r.value), Some(8.0));
+            assert_eq!(t.m.gap_rules().unwrap().len(), 4);
+            for _ in 0..n {
+                t.m.undo().unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_turned_part_is_measured_where_it_stands() {
+        let (ed, a, b) = pair();
+        let mut g = Gaps::default();
+        g.sync(&ed, &[target(b)]);
+        let turn = Xform::Rotate { pivot: Vec3::ZERO, axis: Vec3::Z, angle: std::f32::consts::FRAC_PI_2 };
+        let s = g.shown(Some(turn));
+        assert!((s[0].gap - 0.5).abs() < 1e-5, "the cube stands 0.5 m behind now: {s:?}");
+        // a small part turned into the big one: neither surface meets the other
+        let (ka, kb) = (("solid".to_string(), a), ("solid".to_string(), b));
+        crate::gap_ui::tests::put(&ed, &ka, crate::gap_ui::tests::fine([-5.0, 1.0, 0.0], 4.0, 1));
+        crate::gap_ui::tests::put(&ed, &kb, crate::gap_ui::tests::fine([2.0, 2.0, 1.0], 1.0, 1));
+        for id in [a, b] {
+            let mut g = Gaps::default();
+            g.sync(&ed, &[target(id)]);
+            let x = if id == b { turn } else { turn.back() };
+            assert_eq!(g.shown(Some(x))[0].gap, 0.0, "inside, whichever of the two is turned");
+        }
+    }
+
+    #[test]
+    fn a_drag_past_its_work_waits_for_the_release() {
+        let (ed, a, b) = pair();
+        let big = crate::gap_ui::tests::fine([0.0; 3], 1.0, 60);
+        assert_eq!(big.triangles.len(), 43_200);
+        crate::gap_ui::tests::put(&ed, &("solid".into(), a), big);
+        let mut g = Gaps::default();
+        g.sync(&ed, &[target(b)]);
+        assert!(g.shown(Some(Xform::Move(Vec3::X))).is_empty());
+        // the most a frame may cost, with the small part inside the big one
+        let most = crate::gap_ui::tests::fine([-5.0; 3], 10.0, 50);
+        crate::gap_ui::tests::put(&ed, &("solid".into(), a), most);
+        let mut g = Gaps::default();
+        g.sync(&ed, &[target(b)]);
+        let t0 = std::time::Instant::now();
+        for k in 0..20 {
+            let s = g.shown(Some(Xform::Move(Vec3::X * (0.01 * k as f32))));
+            assert!(s.len() == 1 && s[0].gap == 0.0, "{s:?}");
+        }
+        println!("gap of a drag at its limit: {:.2} ms a frame", t0.elapsed().as_secs_f64() * 50.0);
+    }
+
     #[test]
     fn the_rules_are_read_again_after_a_change() {
         let (mut ed, a, b) = pair();
@@ -261,11 +338,11 @@ mod tests {
         let mut e = crate::edit3d::Edit3d { sel: vec![target(b)], ..Default::default() };
         ed.selection = vec![Sel::Ext(EXT_SOLID, b)];
         e.commit_xform(&mut ed, Xform::Move(Vec3::new(-0.05, 0.0, 0.0)), false);
-        assert!(crate::gap_ui::broken(&ed, &keys(&e.sel)).is_none(), "0.45 m keeps the rule");
+        assert!(crate::gap_ui::broken(&ed, &keys(&e.sel)).unwrap().is_none(), "0.45 m keeps the rule");
         ed.status = None;
         e.commit_xform(&mut ed, Xform::Move(Vec3::new(-0.2, 0.0, 0.0)), false);
         let said = ed.status.clone().unwrap_or_default();
-        let want = crate::gap_ui::broken(&ed, &[("solid".into(), a)]).expect("0.25 m is less than 0.4 m");
+        let want = crate::gap_ui::broken(&ed, &[("solid".into(), a)]).unwrap().expect("0.25 m is less than 0.4 m");
         assert_eq!(said, want);
         assert!(said.contains(&crate::gap_ui::name(&("solid".into(), a))), "{said}");
     }

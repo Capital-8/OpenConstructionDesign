@@ -57,6 +57,16 @@ impl Xform {
         }
     }
 
+    /// The transform that undoes this one.
+    pub fn back(&self) -> Xform {
+        match *self {
+            Xform::Move(d) => Xform::Move(-d),
+            Xform::Rotate { pivot, axis, angle } => Xform::Rotate { pivot, axis, angle: -angle },
+            Xform::Mirror { .. } => *self,
+            Xform::Array { step, .. } => Xform::Move(-step),
+        }
+    }
+
     fn vertical(&self) -> Option<f64> {
         match *self {
             Xform::Rotate { axis, angle, .. } if axis.normalize_or_zero().z.abs() > 0.999 => {
@@ -66,6 +76,9 @@ impl Xform {
         }
     }
 }
+
+/// An element and its copy.
+type Pair = (ddc_model::ElKey, ddc_model::ElKey);
 
 fn bad(s: &str) -> Error {
     Error::Invalid(s.into())
@@ -121,9 +134,10 @@ pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Re
     let mut n = 0;
     let keys = if copy { super::gap_live::keys(ts) } else { vec![] };
     let gaps = m.gap_mark(&keys)?;
-    let mut done = run(m, z0, ts, x, copy, &mut n);
+    let mut rode = vec![];
+    let mut done = run(m, z0, ts, x, copy, &mut n, &mut rode);
     if let Some(g) = gaps.as_ref().filter(|_| done.is_ok() && n > 0) {
-        done = m.copy_gap_rules(&keys, g).map(|op| n += usize::from(op));
+        done = m.copy_gap_rules(&keys, g, &rode).map(|op| n += usize::from(op));
     }
     match done {
         Ok(()) if n == 0 => {
@@ -191,7 +205,7 @@ fn rides_member(m: &Model, ts: &[Target], t: ddc_model::Target) -> Result<bool, 
 
 /// Applies member edits. Copied columns bring their footings: each footing is re-hosted on the
 /// new column (the plan copy cannot, because columns are not plan targets here).
-fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool) -> Result<(), Error> {
+fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool, rode: &mut Vec<Pair>) -> Result<(), Error> {
     let cols: Vec<i64> = ts.iter().filter(|t| t.cat == Cat::Column).map(|t| t.id).collect();
     if !copy || cols.is_empty() {
         return Ok(m.apply_edits(edits)?);
@@ -209,16 +223,18 @@ fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool) 
     if new.len() != cols.len() {
         return Err(bad("e3d.err.copy"));
     }
-    let mut specs = vec![];
+    let (mut specs, mut from) = (vec![], vec![]);
     for (old, fresh) in cols.iter().zip(new) {
         for f in m.footings_of_column(*old)? {
             let mut sp = m.footing(f)?;
             sp.column = Some(fresh);
             specs.push(sp);
+            from.push(f);
         }
     }
     if !specs.is_empty() {
-        m.add_footings(&specs)?;
+        let key = |id: i64| ("iso_footing".to_string(), id);
+        rode.extend(from.into_iter().zip(m.add_footings(&specs)?).map(|(o, n)| (key(o), key(n))));
     }
     Ok(())
 }
@@ -276,6 +292,7 @@ fn run(
     x: &Xform,
     copy: bool,
     n: &mut usize,
+    rode: &mut Vec<Pair>,
 ) -> Result<(), Error> {
     if x.is_identity() || ts.is_empty() {
         return Ok(());
@@ -404,7 +421,7 @@ fn run(
                 }
             }
             if !edits.is_empty() {
-                apply_member_edits(m, ts, &edits, copy)?;
+                apply_member_edits(m, ts, &edits, copy, rode)?;
                 *n += 1;
             }
             if !lifted.is_empty() {
@@ -545,7 +562,7 @@ fn run(
                 }
             }
             if !edits.is_empty() {
-                apply_member_edits(m, ts, &edits, copy)?;
+                apply_member_edits(m, ts, &edits, copy, rode)?;
                 *n += 1;
             }
             for t in ts {
@@ -954,7 +971,7 @@ pub(crate) mod tests {
         Target::new(Cat::Ext(crate::editor::structx::code_of(kind).unwrap()), id)
     }
 
-    fn footing(t: &mut T, column: Option<i64>, at: (f64, f64)) -> i64 {
+    pub(crate) fn footing(t: &mut T, column: Option<i64>, at: (f64, f64)) -> i64 {
         t.m.add_footing(&ddc_model::FootingSpec {
             level: t.lv,
             column,
