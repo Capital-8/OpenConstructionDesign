@@ -104,29 +104,78 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     }
 }
 
-/// Asked before the first picture of an address or an external agent that has no answer.
-pub(super) fn picture_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+/// The question before the first picture goes out, in a window over everything the app shows: the
+/// chat keeps its layout, and the address, the text and the answers are read together. It leaves
+/// the keyboard alone, and only a click on an answer closes it.
+pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, running: bool, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let Some((key, name)) = st.picture_ask.as_ref() else {
         return;
     };
-    kit::card(ui, th, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new(cat.t("ai.pictures.title")).font(th.font(Role::BodyStrong)).color(th.c("text.primary")));
-        let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
-        ui.add(egui::Label::new(RichText::new(body).font(th.font(Role::Label)).color(th.c("text.primary"))).wrap());
-        kit::caption(ui, th, &cat.t("ai.pictures.kept"));
-        ui.add_space(space::SM);
-        // no key grants it: only a click does
-        ui.horizontal_wrapped(|ui| {
-            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
-                acts.push(Action::Pictures { key: key.clone(), allow: true });
-            }
-            if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
-                acts.push(Action::Pictures { key: key.clone(), allow: false });
+    let id = egui::Id::new("ddc.ai.pictures.window");
+    crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
+        .id(id)
+        .size([ddc_ui::theme::layout::DIALOG_CONFIRM, 0.0])
+        .esc_closes(false)
+        .show(ctx, |ui| {
+            kit::say(ui, th, name, Role::Numeric, "text.primary");
+            ui.add_space(space::XS);
+            // the footer's height of the last frame: only the text above it ever scrolls
+            let foot_id = id.with("foot");
+            let foot = ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(FOOT_GUESS);
+            let room = (crate::ui_kit::room_left(ui) - foot).max(0.0);
+            let out = egui::ScrollArea::vertical()
+                .id_salt("ddc.ai.pictures.text")
+                .auto_shrink([false, true])
+                .min_scrolled_height(0.0)
+                .max_height(room)
+                .show(ui, |ui| {
+                    let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
+                    kit::say(ui, th, &body, Role::Label, "text.primary");
+                    kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+                });
+            crate::ui_kit::mark_scroll(ui, &out);
+            let top = ui.min_rect().bottom();
+            // no key grants it: only a click does
+            kit::dialog_footer(ui, |ui| {
+                if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+                    acts.push(Action::Pictures { key: key.clone(), allow: true });
+                }
+                if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
+                    acts.push(Action::Pictures { key: key.clone(), allow: false });
+                }
+                // the window may lie over the chat's own Stop
+                if running && Button::secondary(&cat.t("ai.common.stop")).show(ui, th).clicked() {
+                    acts.push(Action::Cancel);
+                }
+            });
+            let now = ui.min_rect().bottom() - top;
+            if (now - foot).abs() > 0.5 {
+                ui.data_mut(|d| d.insert_temp(foot_id, now));
+                ui.ctx().request_repaint();
             }
         });
-    });
+    // a click on the chat or another window must not lay it over the text
+    ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
+}
+
+/// Footer height before the first frame has measured it.
+const FOOT_GUESS: f32 = 56.0;
+
+/// The question drawn alone while a turn runs, for the layout contract.
+#[cfg(test)]
+pub(crate) fn layout_probe(lang: ddc_ui::Lang) -> crate::layout_contract::Probe {
+    let cat = ddc_ui::Catalog::new(lang);
+    let ed = crate::editor::Editor::new_in_memory().unwrap();
+    let mut st = PanelUi::default();
+    let address = "https://api.example.com".to_string();
+    st.picture_ask = Some((address.clone(), address));
+    let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+    crate::layout_contract::probe_id(egui::Id::new("ddc.ai.pictures.window"), |ctx| {
+        let _ = th.apply(ctx);
+        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        picture_window(ctx, &st, &cx, true, &mut Vec::new());
+    })
 }
 
 /// On a character boundary.

@@ -3082,6 +3082,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         settings::window(ctx, &mut st, &cx, &mut acts);
         sent::window(ctx, &mut st, &cx);
         audit_ui::window(ctx, &mut st, &cx, &mut acts);
+        if st.visible() && !clean {
+            consent::picture_window(ctx, &st, &cx, facts.busy || st.starting, &mut acts);
+        }
         limit = status::limit_pct(&st, &cx);
     }
     if strip && crate::shell::panel_fold::strip(ctx, app, "ai_chat") {
