@@ -900,3 +900,15 @@ fn select_all_time_with_5000_annotations() {
     println!("select all of 5000: {:?}", start.elapsed());
     assert_eq!(a.ed.selection.len(), 5000);
 }
+
+#[test]
+fn select_all_on_a_section_leaves_the_hidden_plan_alone() {
+    let mut e = editor();
+    let spec = ddc_model::RoomSpec { level: e.level, name: "Study".into(), number: "7".into(), point: (2.0, 2.0), height: 3.0 };
+    e.model.add_room(&spec).unwrap();
+    e.reload().unwrap();
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    sync_view(&mut a.ed, false, Some(1));
+    assert!(a.run("edit.select_all"));
+    assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+}
