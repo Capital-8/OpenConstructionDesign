@@ -296,7 +296,7 @@ impl Model {
         self.apply_edits_with(edits, true)
     }
 
-    /// For a file that states every wall itself (a workbook): no wall follows a floor.
+    /// For a workbook, which states every wall itself, and for a copy: nothing follows a floor.
     pub fn apply_edits_as_stated(&mut self, edits: &[Edit]) -> Result<(), Error> {
         self.apply_edits_with(edits, false)
     }
