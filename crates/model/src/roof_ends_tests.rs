@@ -591,6 +591,44 @@ fn a_roof_moved_between_walls_trims_them() {
     assert_eq!(h.rows(), before, "one undo");
 }
 
+/// Walls copied to a wall that stood alone beside a roof show the building behind it: it ends at the
+/// roof as if they had been drawn there.
+#[test]
+fn copied_walls_bring_a_wall_beside_a_roof_under_it() {
+    let mut h = house(0.38, 0.2);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+    let lone = h.wall((-0.19, 0.0), (-0.19, 8.0), 9.0);
+    let from = [0.0, 8.0].map(|y| h.wall((29.81, y), (39.0, y), 3.0));
+    assert_eq!(h.top(lone), None);
+    let before = h.rows();
+    h.m.copy_elements(&from.map(crate::modify::Target::Wall), &[(-30.0, 0.0)]).unwrap();
+    assert_eq!(h.m.wall_top_roof(lone).unwrap(), Some(roof));
+    h.m.undo().unwrap();
+    assert_eq!(h.rows(), before, "one undo");
+}
+
+/// The host of a shell roof edited so that the shell comes over free walls beside it.
+#[test]
+fn an_edited_shell_host_trims_the_walls_beside_it() {
+    use crate::{FreeformSpec, ShellKind, ShellLayer, ShellSide};
+    use ddc_geom::{nurbs::{Surface, Trim}, v3};
+    let mut h = house(0.38, 0.2);
+    let level = h.level;
+    let at = |x: f64| {
+        let ctrl = vec![v3(x, 0.0, 3.0), v3(x, 8.0, 3.0), v3(x + 10.0, 0.0, 6.0), v3(x + 10.0, 8.0, 6.0)];
+        let surface = Surface::new(1, 1, vec![0.0, 0.0, 1.0, 1.0], vec![0.0, 0.0, 1.0, 1.0], 2, 2, ctrl, vec![1.0; 4]).unwrap();
+        FreeformSpec { level, name: "Host".into(), material: String::new(), surface, thickness: 0.0, side: ShellSide::Normal, trim: Trim::default(), origin: "points".into() }
+    };
+    let host = h.m.add_freeform(&at(60.0)).unwrap();
+    let layers = vec![ShellLayer { name: "Cover".into(), material: "Cover".into(), thickness: 0.2 }];
+    let shell = h.m.shell_on_host(host, ShellKind::Roof, layers, ShellSide::Normal, vec![], "Shell roof").unwrap();
+    h.m.add_shell_elem(&shell).unwrap();
+    let walls = h.ring(&out(&SQUARE, 0.19), 6.5);
+    assert!(walls.iter().all(|&w| h.top(w).is_none()));
+    h.m.update_freeform(host, &at(0.0)).unwrap();
+    assert!(walls.iter().all(|&w| h.top(w).is_some()), "{:?}", h.rows());
+}
+
 /// The neighbours of a wall are looked up only where a roof can need them.
 #[test]
 fn a_model_without_a_roof_reads_no_neighbours() {

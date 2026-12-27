@@ -14,6 +14,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A leaning or tapered straight wall under a roof ends where it meets the roof as it leans, in 3D, plans, sections, quantities and IFC. It keeps its lean and its roof through an IFC file of the app. Before, it went through the roof or lost its lean. **The quantities of such walls can change in existing projects** when the wall or its roof is edited.
 - A roof that only leans on the facade of a higher building, sloped or flat, cuts nothing of the facade: equally high walls that go back from both of its ends show the building. Glass facades and glass side walls count too. In an existing project the facade gets its height back when it, the roof or a wall that meets it is edited.
 - An arc wall under two roofs of different height steps from one to the other instead of rising in a ramp, also where a window stands at the step, and at a corner its top goes on down the slope to the outer edge. The IFC body follows it. In an existing project such a wall changes when it or its roof is edited; a wall whose stored top already holds a step is drawn with that step as soon as the project opens.
+- Walls beside a roof end at it as soon as walls copied to them show the building, and as soon as the host surface of a shell roof is moved over them.
 
 ## 2.1.3 (2026-12-27)
 

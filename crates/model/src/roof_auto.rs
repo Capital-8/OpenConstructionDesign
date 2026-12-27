@@ -2300,7 +2300,8 @@ fn same_top(db: &Connection, wall: i64, text: &str, core: Option<&str>) -> Resul
 /// After a plan edit (move, turn, mirror, scale, copy) of `walls` and `roofs`: retrims the
 /// moved walls, the walls the moved roofs drove and the walls under their new extent. Nothing
 /// runs when the model has no roof, or when no moved wall is driven or reaches a roof.
-pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, walls: &[i64], roofs: &[i64]) -> Result<(), Error> {
+/// `new`: the copies, which can show that a wall they meet belongs to a building under a roof.
+pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, walls: &[i64], roofs: &[i64], new: &[i64]) -> Result<(), Error> {
     let any_roof: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM roof) OR EXISTS(SELECT 1 FROM shell_elem WHERE kind='roof') OR EXISTS(SELECT 1 FROM slab WHERE slope IS NOT NULL)",
         [],
@@ -2356,7 +2357,7 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
     }
     ids.sort_unstable();
     ids.dedup();
-    let inv = sync_after(db, Inv::default(), Some(&ids), walls, &[], roofs, &[])?;
+    let inv = sync_after(db, Inv::default(), Some(&ids), walls, new, roofs, &[])?;
     snaps.push_first(inv);
     Ok(())
 }
