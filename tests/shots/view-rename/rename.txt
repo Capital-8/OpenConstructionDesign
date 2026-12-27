@@ -1,0 +1,26 @@
+# The list of saved views with Rename in every row, then the name as a field.
+# The taps (list button, Rename of the first row) are read off the first picture and corrected.
+size 1366x900
+sample-demo house
+run view.3d
+wait 2
+frames 12
+run view.save_3d
+frames 6
+run view.save_3d
+frames 12
+quiet
+shot saved.png
+tap 1040,140
+frames 8
+shot list.png
+tap 960,175
+frames 8
+shot field.png
+key ctrl+a
+type Entrance from the garden, long name to see how it is cut
+frames 6
+shot typed.png
+key enter
+frames 8
+shot renamed.png
