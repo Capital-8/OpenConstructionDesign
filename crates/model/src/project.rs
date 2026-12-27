@@ -417,7 +417,7 @@ impl Model {
             }
         }
         if res.is_ok() {
-            res = replace(&tmp, dst, COPY_WAIT, on_step);
+            res = replace(&tmp, dst, RENAME_WAIT, on_step);
         }
         if res.is_err() {
             remove_db_files(&tmp);
