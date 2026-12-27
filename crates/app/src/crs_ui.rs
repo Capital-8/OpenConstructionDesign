@@ -198,10 +198,11 @@ impl State {
 }
 
 /// An accuracy as every other length reads; inches finer than usual, so 1 mm does not read as nothing.
-fn acc(v: f64, u: Units, lang: Lang) -> String {
-    match u {
-        Units::Metric => crate::units::display_length_lang(v, u, lang),
-        Units::Imperial => crate::units::format_length_den(v, u, 64),
+fn acc(v: f64, _u: Units, _lang: Lang) -> String {
+    if v < 0.01 {
+        format!("{:.0} mm", v * 1000.0)
+    } else {
+        format!("{:.0} cm", v * 100.0)
     }
 }
 
