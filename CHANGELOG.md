@@ -9,6 +9,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
   distance between them and lets you ask for at least, exactly or at most a given gap. The 3D view
   draws the gap while you drag either part, in red when the rule is not kept; after a move or a new
   size the status line names a broken rule, and the Checks tab lists all of them. Undo covers the rules.
+  Copies made of both elements keep the rule between them; when only one is copied, or when projects
+  are merged, the program says how many rules were not carried over.
 
 ## 2.1.3 (unreleased)
 

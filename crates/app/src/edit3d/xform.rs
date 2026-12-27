@@ -119,7 +119,13 @@ pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Re
     // an edit made before this one
     let mark = m.op_top()?;
     let mut n = 0;
-    match run(m, z0, ts, x, copy, &mut n) {
+    let keys = if copy { super::gap_live::keys(ts) } else { vec![] };
+    let gaps = m.gap_mark(&keys)?;
+    let mut done = run(m, z0, ts, x, copy, &mut n);
+    if let Some(g) = gaps.as_ref().filter(|_| done.is_ok() && n > 0) {
+        done = m.copy_gap_rules(&keys, g).map(|op| n += usize::from(op));
+    }
+    match done {
         Ok(()) if n == 0 => {
             let none = ts.iter().all(|t| !supported(t.cat));
             Err(bad(if none && !x.is_identity() {

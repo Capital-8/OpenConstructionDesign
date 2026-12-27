@@ -91,6 +91,9 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         o.put("matched_by", &json!("global_id"));
         o.put("note", &json!("No common history: elements are matched by GlobalId and deletions are not detected."));
     }
+    if plan.gaps_left > 0 {
+        o.put("gap_rules_not_taken_over", &json!(plan.gaps_left));
+    }
     o.list("conflict_list", &listed);
     if plan.conflicts.len() > LISTED {
         o.put("more_conflicts", &json!(plan.conflicts.len() - LISTED));

@@ -9,6 +9,7 @@
  "gap_rule.value": "Écart demandé",
  "gap_rule.unmeasured": "non mesurable",
  "gap_rule.broken": "Règle d’écart non respectée : {a} et {b}, écart {gap}, demandé {rule}",
+ "gap_rule.left": "Règles d’écart non copiées : {n}. Un seul des deux éléments a été copié.",
  "ai.check.gap_min": "Écart {gap} m, au moins {value} m demandés",
  "ai.check.gap_exact": "Écart {gap} m, exactement {value} m demandés",
  "ai.check.gap_max": "Écart {gap} m, au plus {value} m demandés",

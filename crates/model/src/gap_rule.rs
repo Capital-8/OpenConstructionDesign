@@ -5,7 +5,7 @@
 //! and by the check `gap_rule`. The table appears with the first rule; a rule goes with either of
 //! its elements in the same journal entry.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ddc_geom::csg::Body;
 use ddc_geom::math::{v3, V3};
@@ -14,8 +14,9 @@ use ddc_geom::mesh_dist::{mesh_distance, Closest};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
 
+use crate::clip::ClipRows;
 use crate::mesh_edit::has_table;
-use crate::ops::Inv;
+use crate::ops::{Inv, Snapshots};
 use crate::{ElKey, Error, Model};
 
 const DDL: &str = "CREATE TABLE IF NOT EXISTS gap_rule(id INTEGER PRIMARY KEY, ta TEXT NOT NULL, a INTEGER NOT NULL,
@@ -187,6 +188,131 @@ fn read(db: &Connection, cond: &str, args: &[Value]) -> Result<Vec<GapRule>, Err
     Ok(out)
 }
 
+/// What a copy did with the gap rules of the elements it copied.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GapCopy {
+    /// (original, copy) of every element copied while the project has rules.
+    pub pairs: Vec<(ElKey, ElKey)>,
+    /// Rules not carried over: only one of their two elements was copied.
+    pub left: BTreeSet<i64>,
+}
+
+impl GapCopy {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.pairs.is_empty() && self.left.is_empty()
+    }
+}
+
+/// The highest ids before elements are copied one by one ([`Model::gap_mark`]).
+#[derive(Clone, Debug)]
+pub struct GapMark(HashMap<String, i64>);
+
+type Copied<'a> = (&'a str, i64, i64);
+
+fn carry(db: &Connection, s: &mut Snapshots, rules: &[GapRule], pairs: &[Copied]) -> Result<(), Error> {
+    let to: HashMap<(&str, i64), i64> = pairs.iter().map(|p| ((p.0, p.1), p.2)).collect();
+    let mut marked = false;
+    for r in rules {
+        let at = |k: &ElKey| to.get(&(k.0.as_str(), k.1)).map(|n| (k.0.clone(), *n));
+        let (a, b) = match (at(&r.a), at(&r.b)) {
+            (Some(a), Some(b)) if check_key(db, &a).is_ok() && check_key(db, &b).is_ok() => (a, b),
+            (None, None) => continue,
+            _ => {
+                s.5.left.insert(r.id);
+                continue;
+            }
+        };
+        if !marked {
+            db.execute_batch(DDL)?;
+            s.watermark(db, "gap_rule")?;
+            marked = true;
+        }
+        let (a, b) = if a <= b { (a, b) } else { (b, a) };
+        db.execute(
+            "INSERT OR IGNORE INTO gap_rule(ta, a, tb, b, kind, value) VALUES (?1,?2,?3,?4,?5,?6)",
+            params![a.0, a.1, b.0, b.1, r.kind.code(), r.value],
+        )?;
+    }
+    Ok(())
+}
+
+/// The copies `(table, original, copy)` get the rules between their originals.
+pub(crate) fn copied(db: &Connection, s: &mut Snapshots, pairs: &[Copied]) -> Result<(), Error> {
+    let rules = read(db, "1", &[])?;
+    if rules.is_empty() {
+        return Ok(());
+    }
+    carry(db, s, &rules, pairs)?;
+    s.5.pairs.extend(pairs.iter().map(|(t, o, n)| ((t.to_string(), *o), (t.to_string(), *n))));
+    Ok(())
+}
+
+/// The rules of the elements in a clipboard, one side is enough.
+pub(crate) fn of_clip(db: &Connection, tables: &[(String, ClipRows)]) -> Result<Vec<GapRule>, Error> {
+    let rules = read(db, "1", &[])?;
+    if rules.is_empty() {
+        return Ok(rules);
+    }
+    let mut taken: HashSet<(&str, i64)> = HashSet::new();
+    for (t, r) in tables.iter().filter(|t| TABLES.contains(&t.0.as_str())) {
+        let Some(c) = r.cols.iter().position(|c| c == "id") else { continue };
+        taken.extend(r.rows.iter().filter_map(|row| match row.get(c) {
+            Some(Value::Integer(id)) => Some((t.as_str(), *id)),
+            _ => None,
+        }));
+    }
+    let has = |k: &ElKey| taken.contains(&(k.0.as_str(), k.1));
+    Ok(rules.iter().filter(|r| has(&r.a) || has(&r.b)).cloned().collect())
+}
+
+/// The rules of a clipboard on what was pasted; one that lost a side counts as left behind.
+pub(crate) fn pasted(db: &Connection, s: &mut Snapshots, rules: &[GapRule], pairs: &[Copied]) -> Result<(), Error> {
+    carry(db, s, rules, pairs)
+}
+
+pub(crate) fn to_json(rules: &[GapRule]) -> serde_json::Value {
+    rules.iter().map(|r| serde_json::json!([r.id, r.a.0, r.a.1, r.b.0, r.b.1, r.kind.code(), r.value])).collect()
+}
+
+/// Rules from clipboard text; one that cannot be read or asks for the impossible is dropped.
+pub(crate) fn from_json(v: &serde_json::Value) -> Vec<GapRule> {
+    let one = |x: &serde_json::Value| {
+        let key = |i: usize| Some((x.get(i)?.as_str()?.to_string(), x.get(i + 1)?.as_i64()?));
+        let r = GapRule {
+            id: x.get(0)?.as_i64()?,
+            a: key(1)?,
+            b: key(3)?,
+            kind: GapKind::parse(x.get(5)?.as_str()?)?,
+            value: x.get(6)?.as_f64()?,
+        };
+        let known = |k: &ElKey| TABLES.contains(&k.0.as_str());
+        (known(&r.a) && known(&r.b) && check_value(r.value).is_ok()).then_some(r)
+    };
+    v.as_array().map(|l| l.iter().filter_map(one).collect()).unwrap_or_default()
+}
+
+/// Rules set or changed in the colleague's file (attached as `their`) since `base`: a merge
+/// keeps this side's rules, so these are not carried over.
+pub(crate) fn left_by_merge(db: &Connection) -> Result<usize, Error> {
+    let has = |schema: &str| -> Result<bool, Error> {
+        let sql = format!("SELECT EXISTS(SELECT 1 FROM {schema}.sqlite_master WHERE type='table' AND name='gap_rule')");
+        Ok(db.query_row(&sql, [], |r| r.get(0))?)
+    };
+    if !has("their")? {
+        return Ok(0);
+    }
+    let mut sql = "SELECT count(*) FROM their.gap_rule t WHERE 1".to_string();
+    for schema in ["base", "main"] {
+        if has(schema)? {
+            sql.push_str(&format!(
+                " AND NOT EXISTS(SELECT 1 FROM {schema}.gap_rule o WHERE o.ta=t.ta AND o.a=t.a AND o.tb=t.tb AND o.b=t.b
+                    AND o.kind=t.kind AND o.value=t.value)"
+            ));
+        }
+    }
+    Ok(db.query_row(&sql, [], |r| r.get::<_, i64>(0))? as usize)
+}
+
 /// Rules of deleted elements go with them.
 pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
     let mut inv = Inv::default();
@@ -261,6 +387,64 @@ impl Model {
             let id = db.last_insert_rowid();
             Ok((id, id, inv))
         })
+    }
+
+    /// What the last copy did with gap rules; asked once.
+    pub fn take_gap_copy(&mut self) -> GapCopy {
+        std::mem::take(&mut self.gap_copy)
+    }
+
+    /// Before `keys` are copied by several operations; `None`: they have no rule to carry.
+    pub fn gap_mark(&mut self, keys: &[ElKey]) -> Result<Option<GapMark>, Error> {
+        self.gap_copy = GapCopy::default();
+        let any = self.gap_rules()?.iter().any(|r| keys.contains(&r.a) || keys.contains(&r.b));
+        if !any {
+            return Ok(None);
+        }
+        let mut top = HashMap::new();
+        for (t, _) in keys.iter().filter(|k| TABLES.contains(&k.0.as_str())) {
+            if !top.contains_key(t) {
+                let sql = format!("SELECT COALESCE(MAX(id),0) FROM {t}");
+                top.insert(t.clone(), self.db.query_row(&sql, [], |r| r.get(0))?);
+            }
+        }
+        Ok(Some(GapMark(top)))
+    }
+
+    /// After it: the elements added one by one are paired with their originals in the order of
+    /// `keys`, and the rules between two copied elements follow. True: that took an operation.
+    pub fn copy_gap_rules(&mut self, keys: &[ElKey], mark: &GapMark) -> Result<bool, Error> {
+        let mut done = self.take_gap_copy();
+        for (t, top) in &mark.0 {
+            let old: Vec<i64> =
+                keys.iter().filter(|k| k.0 == *t && !done.pairs.iter().any(|p| p.0 == **k)).map(|k| k.1).collect();
+            let new: Vec<i64> = {
+                let mut st = self.db.prepare(&format!("SELECT id FROM {t} WHERE id>?1 ORDER BY id"))?;
+                let all: Vec<i64> = st.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+                all.into_iter().filter(|n| !done.pairs.iter().any(|p| p.1 .0 == *t && p.1 .1 == *n)).collect()
+            };
+            // another number of new rows: nobody knows which is a copy of which
+            if old.len() == new.len() {
+                done.pairs.extend(old.iter().zip(&new).map(|(o, n)| ((t.clone(), *o), (t.clone(), *n))));
+            }
+        }
+        let to: HashMap<ElKey, ElKey> = done.pairs.iter().cloned().collect();
+        let mut missing = false;
+        done.left.clear();
+        let rules: Vec<GapRule> =
+            self.gap_rules()?.into_iter().filter(|r| keys.contains(&r.a) || keys.contains(&r.b)).collect();
+        for r in &rules {
+            match (to.get(&r.a), to.get(&r.b)) {
+                (Some(a), Some(b)) => missing |= self.gap_rule_between(a, b)?.is_none(),
+                _ => _ = done.left.insert(r.id),
+            }
+        }
+        if missing {
+            let pairs: Vec<Copied> = done.pairs.iter().map(|(o, n)| (o.0.as_str(), o.1, n.1)).collect();
+            self.batch_in("gap_rule_add", &["gap_rule"], |db, s| carry(db, s, &rules, &pairs))?;
+        }
+        self.gap_copy = done;
+        Ok(missing)
     }
 
     pub fn delete_gap_rule(&mut self, id: i64) -> Result<(), Error> {

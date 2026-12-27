@@ -123,6 +123,8 @@ pub struct MergePlan {
     /// Hand-placed marks of views an apply would take over, and those it would leave out.
     pub marks: usize,
     pub marks_left: usize,
+    /// Gap rules the colleague set or changed; they stay in that file.
+    pub gaps_left: usize,
     /// Everything already matches: nothing to apply.
     pub nothing: bool,
 }
@@ -143,6 +145,8 @@ pub struct MergeReport {
     /// Hand-placed marks of views taken from the colleague's file, and those left out.
     pub marks: usize,
     pub marks_left: usize,
+    /// Gap rules the colleague set or changed; they stay in that file.
+    pub gaps_left: usize,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {
@@ -179,6 +183,7 @@ fn preview_on(db: &Connection, p: &Prepared) -> Result<MergePlan, Error> {
         // written and forgotten with the transaction: the preview only counts
         let (marks, left, _) = crate::view_hand::merge(&tx, Default::default())?;
         (a.plan.marks, a.plan.marks_left) = (marks, left);
+        a.plan.gaps_left = crate::gap_rule::left_by_merge(&tx)?;
         a.plan.nothing &= marks == 0 && left == 0;
         drop(tx);
         Ok(a.plan)
@@ -228,6 +233,7 @@ impl Model {
             analyze::drop_temp(db)?;
             let (marks, left, inv) = crate::view_hand::merge(db, snaps.into_inv())?;
             (rep.marks, rep.marks_left) = (marks, left);
+            rep.gaps_left = crate::gap_rule::left_by_merge(db)?;
             Ok((rep, 0, inv))
         });
         detach(&self.db);

@@ -9,6 +9,7 @@
  "gap_rule.value": "Gevraagde afstand",
  "gap_rule.unmeasured": "niet meetbaar",
  "gap_rule.broken": "Afstandsregel niet gehaald: {a} en {b}, afstand {gap}, gevraagd {rule}",
+ "gap_rule.left": "Niet gekopieerde afstandsregels: {n}. Slechts een van de twee elementen is gekopieerd.",
  "ai.check.gap_min": "Afstand {gap} m, minstens {value} m gevraagd",
  "ai.check.gap_exact": "Afstand {gap} m, precies {value} m gevraagd",
  "ai.check.gap_max": "Afstand {gap} m, hoogstens {value} m gevraagd",

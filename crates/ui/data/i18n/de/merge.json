@@ -32,6 +32,7 @@
  "merge.locked": "{n} gesperrte Werte behalten.",
  "merge.marks_taken": "Zu übernehmende, von Hand platzierte Markierungen: {n}.",
  "merge.marks_left": "Nicht übernommene, von Hand platzierte Markierungen: {n}.",
+ "merge.gaps_left": "Nicht übernommene Abstandsregeln des anderen Projekts: {n}.",
  "merge.done": "Zusammengeführt: {added} hinzugefügt, {changed} geändert, {deleted} gelöscht, {skipped} übersprungen. Rückgängig macht alles in einem Schritt.",
  "diff.title": "Versionen vergleichen",
  "diff.pick": "Version zum Vergleich wählen",

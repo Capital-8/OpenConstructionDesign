@@ -9,6 +9,7 @@
  "gap_rule.value": "Folga pedida",
  "gap_rule.unmeasured": "não mensurável",
  "gap_rule.broken": "Regra de folga não cumprida: {a} e {b}, folga {gap}, pedido {rule}",
+ "gap_rule.left": "Regras de folga não copiadas: {n}. Só um dos dois elementos foi copiado.",
  "ai.check.gap_min": "Folga {gap} m, pedidos pelo menos {value} m",
  "ai.check.gap_exact": "Folga {gap} m, pedidos exatamente {value} m",
  "ai.check.gap_max": "Folga {gap} m, pedidos no máximo {value} m",

@@ -452,6 +452,10 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                             crate::reveal::request(crate::reveal::from_merge(&r.plan), false);
                         }
                     }
+                    // they stay in the other file whether or not there is anything to apply
+                    if r.plan.gaps_left > 0 {
+                        ui.label(a.sh.cat.tf("merge.gaps_left", &[("n", &r.plan.gaps_left.to_string())]));
+                    }
                     if !r.plan.conflicts.is_empty() {
                         ui.separator();
                         conflicts(ui, a, r, &mut rows);
@@ -516,6 +520,12 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
             };
             let msg = if rep.marks_left > 0 {
                 let more = a.sh.cat.tf("merge.marks_left", &[("n", &rep.marks_left.to_string())]);
+                format!("{msg} {more}")
+            } else {
+                msg
+            };
+            let msg = if rep.gaps_left > 0 {
+                let more = a.sh.cat.tf("merge.gaps_left", &[("n", &rep.gaps_left.to_string())]);
                 format!("{msg} {more}")
             } else {
                 msg

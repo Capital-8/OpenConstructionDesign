@@ -9,6 +9,7 @@
  "gap_rule.value": "ระยะห่างที่กำหนด",
  "gap_rule.unmeasured": "วัดไม่ได้",
  "gap_rule.broken": "ไม่เป็นไปตามกฎระยะห่าง: {a} และ {b} ระยะห่าง {gap} กำหนด {rule}",
+ "gap_rule.left": "กฎระยะห่างที่ไม่ได้คัดลอก: {n} คัดลอกเพียงหนึ่งในสองชิ้นส่วน",
  "ai.check.gap_min": "ระยะห่าง {gap} ม. กำหนดอย่างน้อย {value} ม.",
  "ai.check.gap_exact": "ระยะห่าง {gap} ม. กำหนดเท่ากับ {value} ม.",
  "ai.check.gap_max": "ระยะห่าง {gap} ม. กำหนดไม่เกิน {value} ม.",

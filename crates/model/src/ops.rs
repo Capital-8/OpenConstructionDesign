@@ -56,6 +56,8 @@ pub struct Snapshots(
     std::collections::HashSet<(String, i64)>,
     /// Marked table to the id ranges up to its mark that no row had ([`Snapshots::track_free_ids`]).
     Option<std::collections::HashMap<String, Vec<(i64, i64)>>>,
+    /// Gap rules met by the copies of this batch.
+    pub(crate) crate::gap_rule::GapCopy,
 );
 
 /// Whether id `r` lies in one of the ranges of [`free_ids`].
@@ -110,7 +112,7 @@ impl Snapshots {
 
     /// Batch watermarks known before the batch body runs (tables of `batch_in`).
     pub(crate) fn with_marks(marks: std::collections::HashMap<String, i64>) -> Self {
-        Snapshots(Inv::default(), Default::default(), marks, Default::default(), None)
+        Snapshots(Inv::default(), Default::default(), marks, Default::default(), None, Default::default())
     }
 
     /// For a batch that deletes rows and writes others: SQLite gives a new row the id after the
@@ -256,7 +258,7 @@ impl Snapshots {
 
     /// An empty snapshot set for a single operation outside a batch (each row is snapshotted once).
     pub(crate) fn new() -> Self {
-        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default(), None)
+        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default(), None, Default::default())
     }
 
     pub(crate) fn into_inv(self) -> Inv {
@@ -862,7 +864,8 @@ impl Model {
     ) -> Result<T, Error> {
         // rowid grows monotonically even for tables with a composite key, so a per-table watermark
         // also undoes children added to already existing parents.
-        self.op(kind, |db| {
+        let mut gaps = crate::gap_rule::GapCopy::default();
+        let out = self.op(kind, |db| {
             let mut before = vec![];
             for t in tables {
                 before.push(db.query_row(
@@ -875,6 +878,7 @@ impl Model {
                 tables.iter().map(|t| t.to_string()).zip(before.iter().copied()).collect(),
             );
             let out = f(db, &mut snaps)?;
+            gaps = std::mem::take(&mut snaps.5);
             let mut inv = Inv::default();
             for (t, max) in tables.iter().zip(before).rev() {
                 // a table the batch added no rows to needs no watermark: with dozens of
@@ -893,7 +897,11 @@ impl Model {
                 );
             }
             Ok((out, 0, inv.then(snaps.close(db)?)))
-        })
+        })?;
+        if !gaps.is_empty() {
+            self.gap_copy = gaps;
+        }
+        Ok(out)
     }
 
     /// Operations from here on write their rows but leave the recompute of derived tables

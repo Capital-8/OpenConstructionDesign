@@ -377,6 +377,8 @@ pub struct Editor {
     pub room_watch: crate::room_watch::Watch,
     /// Railings the last operation set free, until the status line tells it; see `status.rs`.
     pub(crate) loose_rails: crate::status::Kept,
+    /// Gap rules the last copy could not carry over.
+    pub(crate) gaps_left: crate::status::Kept,
     /// Open corners of the last step, and whether the status line has had them once.
     pub(crate) corner_note: Option<(String, bool)>,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
@@ -639,6 +641,7 @@ impl Editor {
             pick_filter: Default::default(),
             room_watch: Default::default(),
             loose_rails: Default::default(),
+            gaps_left: Default::default(),
             corner_note: None,
             undo_kept: vec![],
             underlays: Default::default(),

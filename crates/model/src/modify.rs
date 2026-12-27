@@ -773,6 +773,7 @@ pub(crate) fn apply(
     let mut map = Remap::default();
     let mut out = vec![];
     let mut loaded = vec![];
+    let mut hosted_comps = vec![];
     if copy {
         crate::datum_xf::watermarks(db, s, &ts)?;
     }
@@ -831,7 +832,9 @@ pub(crate) fn apply(
                     for (o, no) in dup_rows(db, "opening", "wall", id0, &[("wall", n)])? {
                         map.openings.insert(o, no);
                     }
-                    dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])?;
+                    for (o, no) in dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])? {
+                        hosted_comps.push(("comp", o, no));
+                    }
                     dup_rows(db, "wall_profile", "wall", id0, &[("wall", n)])?;
                 }
                 Target::Opening(_) => {
@@ -845,6 +848,7 @@ pub(crate) fn apply(
                             params![c, nc],
                         )?;
                         map.fills.insert(n, nc);
+                        hosted_comps.push(("comp", c, nc));
                     }
                 }
                 Target::Column(_) => {
@@ -1033,6 +1037,10 @@ pub(crate) fn apply(
         openings_clear(db, &ts, &overlaps)?;
     }
     s.push_first(crate::roof_auto::sync_openings(db, Default::default(), None, left)?);
+    if copy {
+        loaded.extend(hosted_comps);
+        crate::gap_rule::copied(db, s, &loaded)?;
+    }
     Ok(out)
 }
 
@@ -2302,6 +2310,8 @@ impl Model {
                 return Err(Error::Invalid(format!("slab {slab}: a shaped slab is split in its sketch")));
             }
             let new = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?;
+            // a part cut off is no copy of the person's
+            s.5 = Default::default();
             let Some(&Target::Slab(n)) = new.first() else {
                 return Err(Error::Invalid(format!("slab {slab}: the copy failed")));
             };

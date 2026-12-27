@@ -46,6 +46,7 @@ impl Model {
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
+            gap_copy: Default::default(),
         })
     }
 }
