@@ -17,7 +17,7 @@
  "joint.note.pin": "Il telaio trasmette qui un momento di {m}: svincolare questa estremità se il nodo è a cerniera.",
  "joint.note.cases": "Casi di carico senza coefficienti: non c’è ancora una combinazione di stato limite.",
  "joint.note.suspect": "Il calcolo del telaio è dubbio: controllare carichi e vincoli.",
- "joint.note.welds": "Le saldature del fazzoletto non sono verificate.",
+ "joint.note.welds": "Le saldature non sono verificate.",
  "joint.note.unmet": "Questi bulloni o saldature non possono portare il momento in questa disposizione.",
  "joint.basis": "Preliminare, non è una verifica di progetto. Ripartizione elastica su bulloni e saldatura; flessione della piastra, effetto leva e strappo di blocco non verificati. Confrontare EN 1993-1-8, 3.6.1, 3.12 e 4.5.3.3. Un ingegnere qualificato controlla il nodo.",
  "joint.err.kind": "Questo tipo di nodo non ha ancora una verifica di resistenza.",

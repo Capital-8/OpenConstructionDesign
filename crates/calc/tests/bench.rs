@@ -1367,6 +1367,24 @@ fn joint(t: &mut B, kind: &str, members: Vec<(String, i64)>) -> i64 {
     t.m.add_steel_conn(&s).unwrap()
 }
 
+/// A brace that stands on the foot of the column gives its force to the node, not to the column.
+#[test]
+fn the_anchors_carry_the_brace_that_ends_at_the_foot() {
+    use ddc_geom::{v3, V3};
+    let p = 10e3;
+    let (mut t, col, _) = bracket(p);
+    let bt = t.m.beams_on(t.l0).unwrap()[0].1.member_type;
+    t.beam(bt, (0.0, 0.0, 0.0), (0.0, 4.0, 2.5));
+    let foot = joint(&mut t, "foot_plate", vec![("column".into(), col)]);
+    let j = ddc_calc::joint::joint_forces(&t.m, foot, None).unwrap();
+    let a = j.sets[0].actions[0];
+    let (f, m) = a.whole.expect("the support is known");
+    assert!((f - v3(0.0, 0.0, -p)).len() < 1e-3, "{f:?}");
+    let left: V3 = m + (a.at - v3(0.0, 4.0, 2.5)).cross(f);
+    assert!(left.len() < 1e-2, "{left:?}");
+    assert!((a.f - f).len() > 0.1 * p, "the brace takes a share the column does not see: {:?}", a.f);
+}
+
 #[test]
 fn joint_forces_balance_the_load_of_the_frame() {
     use ddc_calc::joint::{joint_forces, joint_forces_watched, missing, verdict, JointError, Missing, Verdict};

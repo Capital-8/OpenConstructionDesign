@@ -219,6 +219,17 @@ fn the_calculation_runs_beside_the_window_and_can_be_cancelled() {
 }
 
 #[test]
+fn a_cancel_inside_the_solve_is_no_failure_of_the_frame() {
+    let (mut ed, conn, beam) = frame();
+    load(&mut ed, beam);
+    let c = Progress::new();
+    let r = work(&mut ed, conn, &c, |_| c.cancel());
+    assert_eq!(r.err().as_deref(), Some(crate::jobs::CANCELLED));
+    let c = Progress::new();
+    assert!(work(&mut ed, conn, &c, |_| {}).is_ok_and(|r| r.is_ok()));
+}
+
+#[test]
 fn the_card_counts_equations_cases_and_combinations() {
     let c = Progress::new();
     let mut now = None;
