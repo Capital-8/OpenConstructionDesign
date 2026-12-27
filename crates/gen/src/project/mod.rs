@@ -1160,6 +1160,9 @@ pub enum AirSys {
     Extract,
 }
 
+/// `GDuct::net` of a cooker hood's own exhaust: no unit, one system per duct, open outdoors.
+pub const HOOD_NET: u8 = u8::MAX;
+
 /// One straight or bent duct run; every end meets another run's end, a terminal connector or
 /// a unit connector.
 #[derive(Clone, Debug, PartialEq)]
@@ -1175,7 +1178,8 @@ pub struct GDuct {
     pub flow: f64,
     /// Elbow radius on the axis; `None` keeps the duct default.
     pub bend: Option<f64>,
-    /// The ventilation system of the run: 0 the general one, 1 the dedicated outdoor air one.
+    /// The ventilation system of the run: 0 the general one, 1 the dedicated outdoor air one,
+    /// `HOOD_NET` a hood's own exhaust.
     pub net: u8,
 }
 
