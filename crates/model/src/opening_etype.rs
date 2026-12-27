@@ -72,34 +72,33 @@ pub fn put_door_window_type(db: &Connection, s: &DoorWindowTypeSpec) -> Result<(
         return Err(Error::Invalid("a type needs a name".into()));
     }
     let clean = |v: &Option<String>| v.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(str::to_string);
-    let n = db.execute(
-        "INSERT OR IGNORE INTO elem_type(kind, name, material, mark) VALUES (?1, ?2, ?3, ?4)",
-        params![kind, name, clean(&s.material), clean(&s.prefix)],
-    )?;
-    let id = db.query_row(
-        "SELECT id FROM elem_type WHERE kind=?1 AND name=?2",
-        params![kind, name],
-        |r| r.get(0),
-    )?;
+    let n = db
+        .prepare_cached("INSERT OR IGNORE INTO elem_type(kind, name, material, mark) VALUES (?1, ?2, ?3, ?4)")?
+        .execute(params![kind, name, clean(&s.material), clean(&s.prefix)])?;
+    let id = db
+        .prepare_cached("SELECT id FROM elem_type WHERE kind=?1 AND name=?2")?
+        .query_row(params![kind, name], |r| r.get(0))?;
     Ok((id, n > 0))
 }
 
 /// Gives opening `id` the type `ty` (`None`: untyped); the type must be of the opening's kind.
 pub fn put_door_window_type_of(db: &Connection, id: i64, ty: Option<i64>) -> Result<(), Error> {
     let kind: String = db
-        .query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0))
+        .prepare_cached("SELECT kind FROM opening WHERE id=?1")?
+        .query_row([id], |r| r.get(0))
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no opening {id}")))?;
     if let Some(t) = ty {
         let k: String = db
-            .query_row("SELECT kind FROM elem_type WHERE id=?1", [t], |r| r.get(0))
+            .prepare_cached("SELECT kind FROM elem_type WHERE id=?1")?
+            .query_row([t], |r| r.get(0))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no such type {t}")))?;
         if k != kind {
             return Err(Error::Invalid(format!("type {t} is a {k} type, not a {kind} type")));
         }
     }
-    db.execute("UPDATE opening SET etype=?2 WHERE id=?1", params![id, ty])?;
+    db.prepare_cached("UPDATE opening SET etype=?2 WHERE id=?1")?.execute(params![id, ty])?;
     Ok(())
 }
 
