@@ -1,0 +1,6 @@
+# The popup of a newer version on the start page.
+size 1280x800
+run ui.start
+update-demo toast
+frames 40
+shot 0-start.png
