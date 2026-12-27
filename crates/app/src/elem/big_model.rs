@@ -350,7 +350,7 @@ fn paths_count() {
         m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
         m.save_project_to(&copy, &mut |_, _| Ok(())).unwrap();
         drop(m);
-        let m = Model::open(file.to_str().unwrap()).unwrap();
+        let mut m = Model::open(file.to_str().unwrap()).unwrap();
         m.count_sql().unwrap();
         let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "bench".into());
         a.view3d = false;
