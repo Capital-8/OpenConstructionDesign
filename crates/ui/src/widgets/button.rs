@@ -190,6 +190,7 @@ pub struct Button<'a> {
     size: ControlSize,
     min_w: f32,
     full_width: bool,
+    whole: bool,
     menu: bool,
     desc: &'a str,
     keys: &'a str,
@@ -207,6 +208,7 @@ impl<'a> Button<'a> {
                 control::BUTTON_MIN_W
             },
             full_width: false,
+            whole: false,
             menu: false,
             desc: "",
             keys: "",
@@ -243,6 +245,11 @@ impl<'a> Button<'a> {
     }
     pub fn full_width(mut self) -> Self {
         self.full_width = true;
+        self
+    }
+    /// Outside a wrapping row too, a label wider than the room takes more lines instead of being cut.
+    pub fn whole_label(mut self) -> Self {
+        self.whole = true;
         self
     }
     /// The button opens a menu: the arrow of a closed list stands after the label.
@@ -342,11 +349,17 @@ impl<'a> Button<'a> {
             want.max(self.min_w).min(avail.max(self.min_w))
         };
         // a label longer than a whole line of a wrapping row takes more lines, never an ellipsis
-        let lines = (ui.layout().main_wrap && !self.full_width && want > avail && avail > 40.0)
+        let lines = ((ui.layout().main_wrap || self.whole) && !self.full_width && want > avail && avail > 40.0)
             .then(|| {
                 let wrap = (avail - icon_w - arrow_w - 2.0 * pad).max(20.0);
+                let text = if self.whole && crate::rtl::contains_rtl(self.label) {
+                    let measure = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), Color32::PLACEHOLDER).size().x;
+                    crate::rtl::display_wrapped(self.label, true, wrap, measure)
+                } else {
+                    self.label.to_owned()
+                };
                 ui.painter().layout(
-                    self.label.to_owned(),
+                    text,
                     font.clone(),
                     Color32::PLACEHOLDER,
                     wrap,
