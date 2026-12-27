@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A floor follows the walls its edges were drawn along; walls standing on it follow its height.
 
-use crate::{Edit, LayerSpec, Model, OpeningSpec, SlabSpec, WallSide, WallSpec};
+use crate::{AlignEdge, Edit, LayerSpec, LinkFace, Model, OpeningSpec, SlabSpec, Target, WallSide, WallSpec};
 
 const RECT: [(f64, f64); 4] = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
 
@@ -174,4 +174,62 @@ fn an_outline_moved_off_its_walls_lets_go_of_them() {
     r.m.undo().unwrap();
     r.m.undo().unwrap();
     assert_eq!(r.links(slab), 4);
+}
+
+/// The room turned by `angle`, its walls off their axes: right faces 0.05 and left faces
+/// 0.25 inwards of them.
+fn offset_room(angle: f64) -> (Room, impl Fn(f64, f64) -> (f64, f64)) {
+    let (s, c) = angle.sin_cos();
+    let at = move |x: f64, y: f64| (x * c - y * s, x * s + y * c);
+    let mut r = room();
+    for w in std::mem::take(&mut r.walls) {
+        r.m.delete_wall(w).unwrap();
+    }
+    for k in 0..4 {
+        let (a, b) = (RECT[k], RECT[(k + 1) % 4]);
+        let spec = WallSpec {
+            a: at(a.0, a.1),
+            b: at(b.0, b.1),
+            level: r.lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: r.wt,
+            offset0: Some(0.05),
+        };
+        r.walls.push(r.m.add_wall(&spec).unwrap());
+    }
+    (r, at)
+}
+
+#[test]
+fn a_floor_on_the_faces_of_offset_walls_follows_the_same_face() {
+    for angle in [0.0, 0.5] {
+        for (face, d) in [(LinkFace::Left, 0.25), (LinkFace::Right, 0.05)] {
+            let (mut r, at) = offset_room(angle);
+            let local = [(d, d), (6.0 - d, d), (6.0 - d, 4.0 - d), (d, 4.0 - d)];
+            let slab = r.slab(&local.map(|p| at(p.0, p.1)));
+            let links = r.m.boundary_links(crate::SketchHost::Slab(slab)).unwrap();
+            assert_eq!(links.len(), 4, "{face:?} at {angle}");
+            assert!(links.iter().all(|l| l.link.face == face && l.link.offset.abs() < 1e-6));
+            let by = at(0.0, -1.0);
+            r.m.move_elements(&[Target::Wall(r.walls[0])], by).unwrap();
+            let ring = r.m.slab_rings(slab).unwrap().remove(0);
+            for want in [at(d, d - 1.0), at(6.0 - d, d - 1.0)] {
+                let found = ring.iter().any(|p| (p.0 - want.0).hypot(p.1 - want.1) < 1e-6);
+                assert!(found, "{face:?} at {angle}: {want:?} not in {ring:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn align_by_face_takes_the_face_where_the_offset_wall_has_it() {
+    for (face, d) in [(0, 0.25), (1, 0.05)] {
+        let (mut r, _) = offset_room(0.0);
+        let e = AlignEdge::WallFace { wall: r.walls[0], face };
+        r.m.align(e, (0.0, 1.0), (1.0, 1.0)).unwrap();
+        let q = "SELECT ay FROM wall WHERE id=?1";
+        let y = r.m.sql().query_row(q, [r.walls[0]], |row| row.get(0)).unwrap();
+        assert_eq!(round(y), round(1.0 - d), "face {face}");
+    }
 }
