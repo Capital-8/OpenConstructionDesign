@@ -255,12 +255,33 @@ fn speed_bench_big_ddc() {
     let reopen = t.elapsed().as_secs_f64();
     assert!(count(&m, "wall") >= 25_000, "walls after reopen");
     drop(m);
-    let _ = std::fs::remove_file(&dst);
+    // kept for the export measurement, which runs in a process of its own
+    match std::env::var_os("DDC_SPEED_DDC") {
+        Some(keep) => std::fs::rename(&dst, keep).unwrap(),
+        None => std::fs::remove_file(&dst).unwrap(),
+    }
     use std::io::Write as _;
     let _ = writeln!(
         std::io::stderr(),
         "SPEED-BENCH import_s={import:.4} save_s={save:.4} verify_s={verify:.4} reopen_s={reopen:.4}"
     );
+}
+
+/// IFC export of the project `speed_bench_big_ddc` left at `DDC_SPEED_DDC`; the peak RSS of
+/// this process is the open project plus the export.
+#[test]
+#[ignore = "run by tools/speed_bench.py"]
+fn speed_bench_export_ifc() {
+    let ddc = std::env::var("DDC_SPEED_DDC").expect("DDC_SPEED_DDC");
+    let m = Model::open(&ddc).unwrap();
+    let out = std::env::temp_dir().join(format!("ddc-speed-bench-{}.ifc", std::process::id()));
+    let t = Instant::now();
+    crate::ifc::export_ifc_file(&m, &out, "speed.ifc", None).unwrap();
+    let export = t.elapsed().as_secs_f64();
+    assert!(std::fs::metadata(&out).unwrap().len() > 1_000_000);
+    let _ = std::fs::remove_file(&out);
+    use std::io::Write as _;
+    let _ = writeln!(std::io::stderr(), "SPEED-BENCH export_s={export:.4}");
 }
 
 /// A real file given by `DDC_OPEN_TIME_IFC`, stage by stage; such files are not in the tree.
