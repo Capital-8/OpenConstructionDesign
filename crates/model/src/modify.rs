@@ -1045,7 +1045,7 @@ pub(crate) fn apply(
         Target::Slab(s) => Some(crate::roof_auto::slab_roof(*s)),
         _ => None,
     });
-    crate::roof_auto::retrim_after_xf(db, s, &ws, &rs, if copy { &ws } else { &[] })?;
+    crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
     if !copy {
         openings_clear(db, &ts, &overlaps)?;
     }
@@ -1784,7 +1784,7 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
     // the walls that followed stand elsewhere under the roof now, and so does the joined end of the moved one
     let mut ids: Vec<i64> = axes.into_keys().collect();
     ids.sort_unstable();
-    crate::roof_auto::retrim_after_xf(db, s, &ids, &[], &[])
+    crate::roof_auto::retrim_after_xf(db, s, &ids, &[])
 }
 
 /// The new ends of the joined walls, in order; `axes` holds the current axis of every wall in
