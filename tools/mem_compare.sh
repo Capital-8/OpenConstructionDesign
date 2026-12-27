@@ -2,7 +2,7 @@
 # Run-only: exports of the 2.1.3 tree (BASE) and of this one, from one generated project.
 set -euo pipefail
 BASE=a5fd4a5d7
-ROOT=$PWD; W=${RUNNER_TEMP:-/tmp}/cmp; mkdir -p "$W"
+ROOT=$PWD; W=/tmp/cmp; mkdir -p "$W"  # beside temp_dir: the kept project is renamed there
 exes() { # $1 = tree, $2 = target dir, rest = cargo selection
   local tree=$1 target=$2; shift 2
   (cd "$tree" && CARGO_TARGET_DIR=$target cargo test --release --locked --no-run --message-format=json -p ddc-io "$@") |
