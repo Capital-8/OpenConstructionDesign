@@ -46,6 +46,9 @@ pub enum Format {
     Dwg,
     /// Binary glTF of the model-level bodies.
     Glb,
+    /// OBJ or GLB with the reinforcing bars as bodies of their own (`obj+rebar`, `glb+rebar`).
+    ObjRebar(Units),
+    GlbRebar,
     /// The operation journal, oldest first: JSON array of entries.
     Journal,
     /// The operation journal, oldest first, one CSV row per entry.
@@ -98,6 +101,7 @@ impl Format {
             "step242" => return Ok(Self::Step(Schema::Ap242, unit.unwrap_or(Units::Millimetre))),
             "stl" => return Ok(Self::Stl(u)),
             "obj" => return Ok(Self::Obj(u)),
+            "obj+rebar" => return Ok(Self::ObjRebar(u)),
             #[cfg(feature = "dxf-export")]
             "dxf" => return Ok(Self::Dxf(u)),
             _ if unit.is_some() => return Err(format!("'{s}': only ifc, stl, obj, step, 3mf and dxf take a unit")),
@@ -114,6 +118,7 @@ impl Format {
             "pdf" => Ok(Self::Pdf),
             "dwg" => Ok(Self::Dwg),
             "glb" => Ok(Self::Glb),
+            "glb+rebar" => Ok(Self::GlbRebar),
             "journal" => Ok(Self::Journal),
             "journal-csv" => Ok(Self::JournalCsv),
             o => Err(format!(
@@ -135,7 +140,7 @@ impl Format {
             Self::Gbxml => "gbxml",
             Self::Idf => "idf",
             Self::Stl(_) => "stl",
-            Self::Obj(_) => "obj",
+            Self::Obj(_) | Self::ObjRebar(_) => "obj",
             #[cfg(feature = "dxf-export")]
             Self::Dxf(_) => "dxf",
             Self::Step(Schema::Ap214, _) => "step",
@@ -144,7 +149,7 @@ impl Format {
             Self::Svg => "svg",
             Self::Pdf => "pdf",
             Self::Dwg => "dwg",
-            Self::Glb => "glb",
+            Self::Glb | Self::GlbRebar => "glb",
             Self::Journal => "journal",
             Self::JournalCsv => "journal-csv",
             Self::Ddc(_) => "ddc",
@@ -300,7 +305,7 @@ pub fn write_from(
     let credit = ddc_io::site::web::export_credit(m);
     let credit_file = ddc_io::stl::credit_path(out);
     let companions: &[&Path] = match fmt {
-        Format::Obj(_) => &[&mtl],
+        Format::Obj(_) | Format::ObjRebar(_) => &[&mtl],
         Format::Stl(_) if !credit.is_empty() => &[&credit_file],
         _ => &[],
     };
@@ -346,8 +351,8 @@ pub fn write_from(
                 ddc_io::stl::write_credit(out, &credit)?;
                 Ok(warns)
             }
-            Format::Obj(u) => {
-                let (set, warns) = MeshSet::from_model(m)?;
+            Format::Obj(u) | Format::ObjRebar(u) => {
+                let (set, warns) = MeshSet::from_model_with(m, matches!(fmt, Format::ObjRebar(_)))?;
                 let mtl = out.with_extension("mtl");
                 let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
@@ -432,8 +437,8 @@ pub fn write_from(
                 std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
                 Ok(f.notes)
             }
-            Format::Glb => {
-                let (set, warns) = MeshSet::from_model(m)?;
+            Format::Glb | Format::GlbRebar => {
+                let (set, warns) = MeshSet::from_model_with(m, fmt == Format::GlbRebar)?;
                 let title = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let mut g = ddc_io::gltf::Scene::new(&title);
                 g.copyright = credit.clone();
@@ -872,6 +877,49 @@ mod fit_tests {
         // the text beside the STL is not replaced silently either
         std::fs::remove_file(&stl).unwrap();
         assert!(write(&m, Format::Stl(Units::Metre), &stl, false).unwrap_err().contains("a.credits.txt"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod rebar_switch_tests {
+    use super::*;
+    use ddc_model::{BeamJoin, BeamSpec, Just, MemberShape, RebarHook, RebarLayout, RebarPath, RebarSetSpec};
+
+    #[test]
+    fn bars_are_written_only_when_asked_for() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let member_type = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+        let beam = BeamSpec {
+            top_level: None,
+            level,
+            member_type,
+            a: (0.0, 0.0, 3.0),
+            b: (4.0, 0.0, 3.0),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::Auto,
+            join_end: BeamJoin::Auto,
+        };
+        let host = m.add_beam(&beam).unwrap();
+        let rtype = m.rebar_types().unwrap()[0].id;
+        let layout = RebarLayout::Stirrup { rule: RebarPath::MaxSpacing(0.2), hook: RebarHook::H135 };
+        m.add_rebar_sets(&[RebarSetSpec { host_kind: "beam".into(), host, rtype, layout, mark: None }]).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-cli-rebar-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, asked) in [("obj", false), ("obj+rebar", true), ("glb", false), ("glb+rebar", true)] {
+            let fmt = Format::parse(name).unwrap();
+            let out = dir.join(format!("{}-{asked}.{}", fmt.name(), fmt.name()));
+            let warns = write(&m, fmt, &out, true).unwrap();
+            let text = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+            assert_eq!(text.contains("reinforcement 1"), asked, "{name}");
+            assert_eq!(warns.iter().any(|w| w.contains("reinforcement set(s) are left out")), !asked, "{name}: {warns:?}");
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 }

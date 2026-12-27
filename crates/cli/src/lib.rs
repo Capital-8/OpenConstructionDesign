@@ -91,7 +91,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       components need the editor's export (ddc-app --file <in> --export <out>).
       step (AP214) and step242 write exact faces of the solids, the other bodies as planar
       faces; millimetres by default (step:m). 3mf checks every body is watertight and takes
-      um, mm (default), cm, in, ft or m: 3mf:cm. svg writes every sheet, the first at <out>,
+      um, mm (default), cm, in, ft or m: 3mf:cm. obj+rebar and glb+rebar add the reinforcing
+      bars, which the plain obj and glb leave out with a warning. svg writes every sheet, the first at <out>,
       the others as <out stem>-<sheet number>.svg. pdf writes every sheet as a page of one file.
       dwg (AC1015) writes every sheet as a layout of one file; the export log lists what
       was not written or stored approximately. svg and pdf carry the open markups; dwg carries

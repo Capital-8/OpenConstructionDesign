@@ -195,6 +195,11 @@ impl MeshSet {
     /// layered bodies after joins, structure, stairs, components, terrain and MEP runs: the
     /// bodies the 3D view draws. Returns the set and warnings that count what is left out.
     pub fn from_model(m: &Model) -> Result<(MeshSet, Vec<String>), String> {
+        Self::from_model_with(m, false)
+    }
+
+    /// [`MeshSet::from_model`] with the reinforcing bars as parts of their own when asked for.
+    pub fn from_model_with(m: &Model, rebar: bool) -> Result<(MeshSet, Vec<String>), String> {
         let e = |e: ddc_model::Error| e.to_string();
         let mut out = MeshSet::default();
         let mut warns = vec![];
@@ -388,7 +393,11 @@ impl MeshSet {
             ));
         }
         let bars = count("SELECT COUNT(*) FROM rebar_set");
-        if bars > 0 {
+        if rebar && bars > 0 {
+            for (set, mesh) in m.rebar_meshes(None, None).map_err(e)? {
+                add(&mut out, "rebar_set", set, "rebar", &mesh, format!("reinforcement {set}"));
+            }
+        } else if bars > 0 {
             warns.push(format!("{bars} reinforcement set(s) are left out: IFC carries them"));
         }
         Ok((out, warns))
