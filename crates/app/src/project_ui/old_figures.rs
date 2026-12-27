@@ -89,8 +89,8 @@ fn line(ctx: &egui::Context, c: &Catalog, newer: bool) -> bool {
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 // the button has a line of its own: beside a long sentence it was cut
-                ui.set_max_width((ctx.screen_rect().width() - 32.0).min(560.0));
-                ui.vertical_centered(|ui| {
+                
+                ui.horizontal(|ui| {
                     ui.label(text);
                     go = !newer && crate::ui_kit::secondary_button(ui, c.t("requant.recalc")).clicked();
                 });
