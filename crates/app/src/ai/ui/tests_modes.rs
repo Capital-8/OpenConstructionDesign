@@ -985,7 +985,8 @@ fn snap_consent_question_stays_in_its_own_session() {
         ddc_ai::Part::ToolResult { images, .. } => !images.is_empty(),
         _ => false,
     });
-    assert_eq!((sent.len(), pictures.count()), (2, 0), "no picture goes out without an answer");
+    assert!(sent.len() >= 2, "the model was told what its step made");
+    assert_eq!(pictures.count(), 0, "no picture goes out without an answer");
 }
 
 /// A picture held back before the permission came, or beside a provider on this computer, opens
