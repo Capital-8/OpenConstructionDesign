@@ -966,3 +966,33 @@ fn undo_of_an_import_keeps_what_was_drawn_or_edited_here() {
     }
     same(&project(&m), &own, "all undone down to the first import");
 }
+
+/// Import, re-import, save, close, open again: each import is still one undo.
+#[test]
+fn both_imports_are_still_undone_after_a_save_and_a_reopen() {
+    let (mut p, level, _) = house();
+    let sys = p.add_mep_system("CW-1", SystemKind::ColdWater).unwrap();
+    let pipe = MepSection::new(MepDomain::Pipe, MepShape::Round { d: 0.025 });
+    p.add_mep_run(&RunSpec::new(sys, level, pipe, vec![(1.0, 1.0, 2.5), (3.0, 1.0, 2.5)])).unwrap();
+    let first = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE mep_system SET name='CW-2' WHERE id=?1", [sys]).unwrap();
+    let second = export_ifc(&p).unwrap();
+    let queries = ["SELECT id, name, kind FROM mep_system", "SELECT id, system FROM mep_run"];
+    let d = std::env::temp_dir().join(format!("ddc-io-undo-saved-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let file = d.join("saved.ddc");
+    let mut m = Model::open(":memory:").unwrap();
+    let empty = rows(&m, &queries);
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let read = rows(&m, &queries);
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+    drop(m);
+    let mut m = Model::open(file.to_str().unwrap()).unwrap();
+    m.undo().unwrap();
+    assert_eq!(rows(&m, &queries), read, "the re-import undone");
+    m.undo().unwrap();
+    assert_eq!(rows(&m, &queries), empty, "the import undone");
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}
