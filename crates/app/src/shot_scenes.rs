@@ -1139,6 +1139,17 @@ pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String
     ed.adopt_untitled(m, Some(l1)).map_err(e)
 }
 
+/// A wall of this model beside a linked IFC file.
+fn linked(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let w = WallSpec { a: (0.0, -4.0), b: (6.0, -4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    ed.model.add_wall(&w).map_err(e)?;
+    let ifc = concat!(env!("CARGO_MANIFEST_DIR"), "/../io/tests/data/ifc_samples/building-architecture.ifc");
+    ed.model.add_link(ifc, "Site", Default::default()).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -1173,6 +1184,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
             assembly_family(ed, include_str!("../../../tests/shots/assembly212/stack.ddcf"))?;
             assembly_half(ed)?;
         }
+        "linked" => linked(ed)?,
         _ => return Ok(false),
     }
     Ok(true)
