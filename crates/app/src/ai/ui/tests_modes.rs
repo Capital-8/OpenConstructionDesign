@@ -1231,8 +1231,11 @@ fn probe_dump(sh: &Shell, p: &Probe, at: egui::Pos2) -> String {
     s + &over.join("\n")
 }
 
-#[test]
-fn snap_probe_question_from_the_tab() {
+fn all_texts(p: &Probe) -> String {
+    p.lines.iter().map(|l| format!("{:.24}@{:?}{}", l.text, l.rect.min, if l.hidden { "H" } else { "" })).collect::<Vec<_>>().join(" ; ")
+}
+
+fn route(first: &[(f32, f32)]) -> String {
     let mut sh = Shell::new(Lang::En, SIZES[0]);
     let mut remote = fake::profile();
     remote.base_url = "https://api.example.com/v1".to_string();
@@ -1244,41 +1247,91 @@ fn snap_probe_question_from_the_tab() {
     with_session(|x| *x = Some(own));
     sh.settle();
     let mut out = String::new();
-    for size in [(1366.0, 768.0), crate::win_geom::MIN] {
+    for size in first.iter().copied().chain([crate::win_geom::MIN]) {
         sh.resize(size);
         for cmd in ["ai.panel", AiMode::Chat.command()] {
-            if cmd != "ai.panel" || modes::current().is_some() {
+            let before = modes::current();
+            if cmd != "ai.panel" || before.is_some() {
                 sh.app.run(cmd);
             }
-            for k in 0..3 {
-                let p = sh.pass(vec![]);
-                let yes = p.lines.iter().any(|l| l.text == "Allow pictures");
-                out += &format!("PASS {size:?} {cmd} {k} drawn {yes}: {}\n", probe_dump(&sh, &p, egui::Pos2::ZERO).lines().take(3).collect::<Vec<_>>().join(" | "));
-            }
             sh.settle();
+            super::kit::probe::take_field();
             let p = sh.settle();
-            out += &format!("SETTLED {size:?} {cmd}: {}\n", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)));
+            super::kit::probe::take_field();
+            out += &format!("SETTLED {size:?} {cmd} before {before:?}: {}\nTEXTS {}\n", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)), all_texts(&p));
         }
     }
-    panic!("{out}");
+    out
 }
 
 #[test]
-fn snap_probe_long_address() {
+fn snap_probe_route_from_1600() {
+    panic!("{}", route(&[(1600.0, 1000.0), (1366.0, 768.0)]));
+}
+
+#[test]
+fn snap_probe_route_1600_to_small() {
+    panic!("{}", route(&[(1600.0, 1000.0)]));
+}
+
+fn long_address(keys: &[egui::Key], click: bool, reopen: bool) -> String {
     let mut sh = Shell::new(Lang::En, (1600.0, 1000.0));
     sh.app.prefs.ai_pictures.clear();
     connect();
-    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
     with(|st| {
         st.log.push(super::Entry::Assistant(REPLY.to_string()));
         st.open = true;
-        st.picture_ask = Some((long.clone(), long.clone()));
     });
     sh.settle();
     sh.settle();
+    let address = "https://api.example.com".to_string();
+    with(|st| st.picture_ask = Some((address.clone(), address)));
+    sh.settle();
+    sh.settle();
+    for key in keys.iter().copied() {
+        for pressed in [true, false] {
+            sh.pass(vec![egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE }]);
+        }
+        sh.settle();
+    }
+    if click {
+        sh.click(egui::pos2(800.0, 260.0));
+    }
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    with(|st| {
+        st.open |= reopen;
+        st.picture_ask = Some((long.clone(), long.clone()));
+    });
     sh.resize(crate::win_geom::MIN);
     sh.settle();
     let p = sh.settle();
-    let l = p.lines.iter().find(|l| l.text == long).unwrap();
-    panic!("top {:?} rect {:?}\n{}", l.top, l.rect, probe_dump(&sh, &p, l.rect.center()));
+    let Some(l) = p.lines.iter().find(|l| l.text == long) else {
+        return format!("NOT DRAWN {}", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)));
+    };
+    format!("hidden {} top {:?} rect {:?}\n{}\nTEXTS {}", l.hidden, l.top, l.rect, probe_dump(&sh, &p, l.rect.center()), all_texts(&p))
+}
+
+#[test]
+fn snap_probe_long_plain() {
+    panic!("{}", long_address(&[], false, true));
+}
+
+#[test]
+fn snap_probe_long_enter() {
+    panic!("{}", long_address(&[egui::Key::Enter], false, true));
+}
+
+#[test]
+fn snap_probe_long_escape() {
+    panic!("{}", long_address(&[egui::Key::Escape], false, true));
+}
+
+#[test]
+fn snap_probe_long_click() {
+    panic!("{}", long_address(&[], true, true));
+}
+
+#[test]
+fn snap_probe_long_all() {
+    panic!("{}", long_address(&[egui::Key::Enter, egui::Key::Escape], true, true));
 }
