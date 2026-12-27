@@ -1726,6 +1726,8 @@ fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     if d.curve > 0.0 || d.curve_north > 0.0 {
         super::curve::apply(d.curve, d.curve_north, &mut p)?;
     }
+    // the joined, shaped plan; the facade and the site then see every door
+    super::fire::open_placed(spec, &mut p);
     super::facade::apply(spec, &mut p)?;
     if d.atrium {
         super::massing::roof_court(&mut p)?;

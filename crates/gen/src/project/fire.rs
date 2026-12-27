@@ -922,6 +922,141 @@ fn open_storey(spec: &ProjectSpec, st: &mut PStorey, k: usize) -> usize {
     added
 }
 
+/// Places a door of `width` can take in `spans`, as (wall, along); `over` also where a window is.
+fn door_spots(l: &GLayout, spans: &[(usize, f64, f64)], width: f64, clear: f64, over: bool) -> Vec<(usize, f64)> {
+    let mut bare = l.clone();
+    bare.openings.retain(|o| o.door || !over);
+    let mut out = vec![];
+    for &(wi, lo, hi) in spans {
+        for (a, b) in free_spans(&bare, wi, lo, hi, clear, None) {
+            if b - a >= width - ON {
+                out.extend([a, (a + b - width) / 2.0, b - width].map(|along| (wi, along)));
+            }
+        }
+    }
+    out
+}
+
+/// The door, in place of any window it covers.
+fn add_door(l: &mut GLayout, (wall, along): (usize, f64), width: f64, clear: f64) {
+    l.openings.retain(|o| o.door || o.wall != wall || o.along + o.width + clear <= along || along + width + clear <= o.along);
+    l.openings.push(GOpening { wall, along, door: true, width, height: crate::layout::DOOR_H, sill: 0.0, ty: None });
+}
+
+/// The placed building judged as a whole, after the bars are joined and shaped: a room short of
+/// doors for its people gets another, onto the circulation or outside on the ground; the ground
+/// floor gets outside doors while it misses exits or its way out is over `egress.max_travel`.
+pub(super) fn open_placed(spec: &ProjectSpec, p: &mut GProject) {
+    for (k, st) in p.storeys.iter_mut().enumerate() {
+        open_crowded(spec, st, k);
+        if k == 0 {
+            open_ground(spec, st);
+        }
+    }
+}
+
+fn circulation_room(m: &PRoom) -> bool {
+    m.owner == PRole::Public && matches!(m.kind, RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall)
+}
+
+/// Drops the outside spans that have a room of the storey behind the wall, a stair or shaft too.
+fn open_air(l: &GLayout, spans: Vec<(usize, f64, f64)>) -> Vec<(usize, f64, f64)> {
+    let clear_of_rooms = |&(wi, lo, hi): &(usize, f64, f64)| {
+        let w = &l.walls[wi];
+        let len = dist(w.a, w.b);
+        let d = ((w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len);
+        let t = (lo + hi) / 2.0;
+        [PROBE, -PROBE].iter().any(|&side| {
+            let q = (w.a.0 + d.0 * t - d.1 * side, w.a.1 + d.1 * t + d.0 * side);
+            !l.rooms.iter().any(|r| inside(&r.polygon, q))
+        })
+    };
+    spans.into_iter().filter(|x| l.walls[x.0].role != WallRole::Exterior || clear_of_rooms(x)).collect()
+}
+
+fn open_crowded(spec: &ProjectSpec, st: &mut PStorey, k: usize) {
+    let (clear, width) = (spec.rules.get("facade.edge_clear"), exit_door(spec));
+    let pp = spec.rules.get("egress.door_per_person");
+    for (r, &n) in people_of(spec, st).iter().enumerate() {
+        if f64::from(n) <= spec.rules.get("egress.single_exit_people") {
+            continue;
+        }
+        let need = exits_needed(spec, n);
+        for _ in 0..need + 2 {
+            let mine = room_doors(&st.layout, r);
+            let w: f64 = mine.iter().map(|d| st.layout.openings[d.0].width).sum();
+            if mine.len() >= need && w >= f64::from(n) * pp - ON {
+                break;
+            }
+            let ok = |q: Option<usize>, _: &GWall, _: (P, P)| q.and_then(|q| st.rooms.get(q)).map_or(k == 0, circulation_room);
+            let spans = open_air(&st.layout, door_spans(&st.layout, r, clear, &ok));
+            let apart = |&(wi, along): &(usize, f64)| {
+                let w = &st.layout.walls[wi];
+                let t = (along + width / 2.0) / dist(w.a, w.b);
+                let at = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
+                mine.iter().map(|d| dist(d.1, at)).fold(f64::MAX, f64::min)
+            };
+            let best = [false, true].iter().find_map(|&over| {
+                door_spots(&st.layout, &spans, width, clear, over).into_iter().max_by(|a, b| apart(a).total_cmp(&apart(b)))
+            });
+            let Some(spot) = best else { break };
+            add_door(&mut st.layout, spot, width, clear);
+        }
+    }
+}
+
+/// (exits missing, metres over the limit of all rooms' ways out together)
+fn ground_short(spec: &ProjectSpec, st: &PStorey) -> (usize, f64) {
+    let people: u32 = people_of(spec, st).iter().sum();
+    let ex = exit_doors(spec, st, 0);
+    let w: f64 = ex.iter().map(|&i| st.layout.openings[i].width).sum();
+    let narrow = w < f64::from(people) * spec.rules.get("egress.door_per_person") - ON;
+    let limit = spec.rules.get("egress.max_travel");
+    let over: f64 = nav::exit_distances(st, 0).into_iter().flatten().map(|d| (d - limit).max(0.0)).sum();
+    (exits_needed(spec, people).saturating_sub(ex.len()) + usize::from(narrow), over)
+}
+
+fn open_ground(spec: &ProjectSpec, st: &mut PStorey) {
+    let (clear, width) = (spec.rules.get("facade.edge_clear"), exit_door(spec));
+    let public = |m: &PRoom| m.owner == PRole::Public && !matches!(m.kind, RoomKind::Stair | RoomKind::Lift | RoomKind::Wc | RoomKind::Technical);
+    let tiers: [Vec<usize>; 2] = [
+        (0..st.rooms.len()).filter(|&r| circulation_room(&st.rooms[r])).collect(),
+        (0..st.rooms.len()).filter(|&r| public(&st.rooms[r])).collect(),
+    ];
+    for _ in 0..6 {
+        let now = ground_short(spec, st);
+        if now.0 == 0 && now.1 <= 0.0 {
+            return;
+        }
+        let exits: Vec<P> = exit_doors(spec, st, 0).iter().filter_map(|&i| centre(&st.layout, &st.layout.openings[i])).collect();
+        // the best trial: what is still short, then the farthest from the exits there are
+        let mut best: Option<((usize, f64, f64), GLayout)> = None;
+        for (over, tier) in [false, true].iter().flat_map(|&o| tiers.iter().map(move |t| (o, t))) {
+            for &r in tier {
+                let spans = open_air(&st.layout, door_spans(&st.layout, r, clear, &|q, _, _| q.is_none()));
+                for spot in door_spots(&st.layout, &spans, width, clear, over) {
+                    let mut trial = st.layout.clone();
+                    add_door(&mut trial, spot, width, clear);
+                    let at = trial.openings.last().and_then(|o| centre(&trial, o));
+                    let apart = at.map_or(0.0, |a| exits.iter().map(|&e| dist(e, a)).fold(f64::MAX, f64::min));
+                    let before = std::mem::replace(&mut st.layout, trial);
+                    let left = ground_short(spec, st);
+                    let trial = std::mem::replace(&mut st.layout, before);
+                    let key = (left.0, left.1, -apart);
+                    if (left.0, left.1) < (now.0, now.1 - ON) && best.as_ref().is_none_or(|b| key < b.0) {
+                        best = Some((key, trial));
+                    }
+                }
+            }
+            if best.is_some() {
+                break;
+            }
+        }
+        let Some((_, layout)) = best else { return };
+        st.layout = layout;
+    }
+}
+
 /// Joined wings share their occupants: a wing alone may need one exit and leave a corridor end
 /// that the joined ground floor, needing two, must open. Returns the doors added.
 pub(super) fn open_joined_ends(spec: &ProjectSpec, st: &mut PStorey) -> usize {

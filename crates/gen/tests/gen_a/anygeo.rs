@@ -419,3 +419,18 @@ fn bowed_bars_keep_a_closing_roof() {
         }
     }
 }
+
+/// Over several forms no finding stays that another door can solve. Red without the rule.
+#[test]
+fn a_placed_building_has_the_doors_its_people_and_ways_out_need() {
+    const DOORS: [&str; 3] = ["egress.max_travel", "egress.door_per_person", "floor 1: egress.single_exit_people"];
+    let mut bad = vec![];
+    for name in ["form_ziggurat", "form_y_wings", "hotel_l_wing", "school_u", "section_16", "basement_office"] {
+        let spec = bench(name).spec;
+        let (s, p) = built(&spec);
+        let g = ddc_gen::project::check_project(&s, &p);
+        let said = g.failures.iter().chain(&g.warnings).filter(|l| DOORS.iter().any(|d| l.contains(d)));
+        bad.extend(said.map(|l| format!("{name}: {l}")));
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
