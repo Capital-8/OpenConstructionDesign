@@ -572,6 +572,8 @@ fn letter_of(press: &egui::Event, text: &egui::Event) -> bool {
 const LOW_PLAN: f32 = 480.0;
 /// The card of an empty model shows its title and captions from this height on.
 const TIGHT_CARD: f32 = 256.0;
+/// Below this height of the canvas the whole card with its heading does not fit.
+const FULL_CARD: f32 = 340.0;
 /// What that card always keeps, its one row and the links: a message over the popup may be tall.
 const ROW_CARD: f32 = 82.0;
 /// The narrowest plan that takes the popup of a newer version, then cut to its title.
@@ -1823,7 +1825,8 @@ impl EditorApp {
             }
         }
         // too low for its text: the buttons alone, in one row
-        let tight = room.height() < area.height() && room.height() < TIGHT_CARD;
+        // also on a low window: the heading gives way before the recent files and keys do
+        let tight = room.height() < FULL_CARD || (room.height() < area.height() && room.height() < TIGHT_CARD);
         let pad = if tight { 6.0f32 } else { 24.0 };
         let cat = &self.sh.cat;
         let rtl = cat.lang.is_rtl();
@@ -3206,5 +3209,65 @@ mod tests {
         a.ed.set_mode(Mode::Select);
         a.ed.undo();
         assert_eq!(a.ed.curtains.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod low_start_card_tests {
+    use ddc_ui::i18n::Lang;
+
+    fn frames(a: &mut super::EditorApp, ctx: &egui::Context, size: egui::Vec2) -> egui::FullOutput {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let mut out = egui::FullOutput::default();
+        for _ in 0..6 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            out = ctx.run(input, |c| a.ui(c, None));
+        }
+        out
+    }
+
+    /// Screens 1024x640, 1280x800 and 1366x768 at 100, 125 and 150 %, in points.
+    fn sizes() -> Vec<egui::Vec2> {
+        let screens = [egui::vec2(1024.0, 640.0), egui::vec2(1280.0, 800.0), egui::vec2(1366.0, 768.0)];
+        screens.iter().flat_map(|s| [1.0, 1.25, 1.5].map(|k| *s / k)).collect()
+    }
+
+    #[test]
+    fn the_start_card_shows_its_last_row_on_common_screens() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            for size in sizes().into_iter().filter(|s| s.y >= 510.0) {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.chrome.onboard.quiet = true;
+                let ctx = crate::layout_contract::font_ctx();
+                let out = frames(&mut a, &ctx, size);
+                let last = a.sh.cat.t("welcome.k_fit");
+                let last = ddc_ui::rtl::display_for(&last, lang.is_rtl()).into_owned();
+                let c = out
+                    .shapes
+                    .iter()
+                    .find(|c| matches!(&c.shape, egui::Shape::Text(t) if t.galley.text() == last))
+                    .unwrap_or_else(|| panic!("{lang:?} {size:?}: no key row"));
+                let r = c.shape.visual_bounding_rect();
+                assert!(c.clip_rect.bottom() + 0.5 >= r.bottom(), "{lang:?} {size:?}: {r:?} cut at {:?}", c.clip_rect);
+            }
+        }
+    }
+
+    /// The Wall tool's hint card and "Describe the project" never share a place.
+    #[test]
+    fn the_hint_card_leaves_the_describe_button_free() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            for size in sizes() {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.chrome.onboard.quiet = true;
+                let ctx = crate::layout_contract::font_ctx();
+                frames(&mut a, &ctx, size);
+                assert!(a.run("arch.wall"));
+                frames(&mut a, &ctx, size);
+                let button = crate::plan_view::describe_button(&ctx).expect("describe button");
+                let card = ddc_ui::z::on_view_rect(&ctx, egui::Id::new("ix_hint_card")).expect("hint card");
+                assert!(!card.intersects(button), "{lang:?} {size:?}: {card:?} covers {button:?}");
+            }
+        }
     }
 }
