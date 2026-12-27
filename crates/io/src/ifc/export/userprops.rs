@@ -403,6 +403,10 @@ pub(super) fn write(
                 None => break,
             },
         };
+        // rows of an element this export does not write leave no set, and there is no product
+        if el.sets.is_empty() {
+            continue;
+        }
         let ent = target(c, &k, id);
         let Element { sets, qsets, vtypes, on_type } = el;
         let (qs, vt, typed) = (qsets.as_ref(), vtypes.as_ref(), on_type.as_ref());
@@ -916,6 +920,20 @@ mod tests {
             .query_row("SELECT id FROM wall", [], |x| x.get(0))
             .unwrap();
         d.props("wall", id).unwrap()
+    }
+
+    #[test]
+    fn a_row_of_an_element_the_export_does_not_write_is_passed_over() {
+        let m = wall_model(&[]);
+        for (kind, id) in [("comp", 999), ("opening", 998), ("wall", 997)] {
+            m.sql()
+                .execute(
+                    "INSERT INTO prop(kind, ref, key, value, unit) VALUES(?1, ?2, 'Pset_Gone.A', 'x', '')",
+                    rusqlite::params![kind, id],
+                )
+                .unwrap();
+        }
+        assert!(!export_ifc(&m).unwrap().contains("Pset_Gone"));
     }
 
     #[test]
