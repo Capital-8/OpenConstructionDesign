@@ -115,7 +115,7 @@ fn notch_px(d: egui::Vec2) -> Option<f32> {
     let whole = |u: f32| d.x == 0.0 && y >= 100.0 && (y / u - (y / u).round()).abs() * u < 0.01;
     match (whole(100.0), whole(120.0)) {
         // 600 is five notches of one wheel and six of another
-        (true, true) => Some(WHEEL_PX.get()),
+        (true, true) => Some(120.0),
         (false, false) => None,
         (hundred, _) => {
             WHEEL_PX.set(if hundred { 100.0 } else { 120.0 });
