@@ -704,11 +704,11 @@ impl Model {
                 .restore(db, "curtain_panel", "cw", id)?
                 .delete("curtain_wall", "id", id)
                 .restore(db, "curtain_wall", "id", id)?;
+            let auto: i64 = db.query_row("SELECT top_auto FROM curtain_wall WHERE id=?1", [id], |r| r.get(0)).optional()?.unwrap_or(0);
             if db.execute("DELETE FROM curtain_wall WHERE id=?1", [id])? == 0 {
                 return Err(Error::Invalid(format!("no such curtain wall {id}")));
             }
             db.execute("DELETE FROM curtain_panel WHERE cw=?1", [id])?;
-            let auto: i64 = db.query_row("SELECT top_auto FROM curtain_wall WHERE id=?1", [id], |r| r.get(0)).optional()?.unwrap_or(0);
             insert(db, s, Some(id))?;
             // a top given with the edit is the person's own, the roof no longer drives it
             let auto = if by_hand { 2 } else { auto };

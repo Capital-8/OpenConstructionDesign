@@ -1334,6 +1334,32 @@ fn a_curtain_wall_under_a_gable_roof_follows_it() {
     }
 }
 
+/// After an edit of its name or grid a curtain wall still follows its roof; one shaped by hand still does not.
+#[test]
+fn an_edited_curtain_wall_goes_on_following_its_roof() {
+    for by_hand in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+        let id = curtain(&mut h, SQUARE[1], SQUARE[2], 9.0);
+        let mut spec = h.m.curtain_layout(id).unwrap().spec;
+        if by_hand {
+            spec.top = vec![];
+            h.m.set_curtain_wall(id, &spec).unwrap();
+        }
+        let top = h.m.curtain_layout(id).unwrap().spec.top;
+        assert_eq!(top.is_empty(), by_hand);
+        spec.top = top.clone();
+        spec.name = "Glass gable".into();
+        spec.u = crate::GridLines::Spacing(0.8);
+        h.m.set_curtain_wall(id, &spec).unwrap();
+        assert_eq!(h.m.curtain_layout(id).unwrap().spec.top, top);
+        let steep = h.spec(&SQUARE, &[1, 3], 45.0, 0.3);
+        h.m.update_roof(roof, &steep).unwrap();
+        let after = h.m.curtain_layout(id).unwrap().spec.top;
+        assert_eq!(after == top, by_hand, "by hand {by_hand}: {after:?}");
+    }
+}
+
 /// In an older file a curtain wall that stands through the roof changes with its own edit or the roof's.
 #[test]
 fn an_older_curtain_wall_changes_only_with_its_own_edit() {
@@ -1379,4 +1405,49 @@ fn a_wall_top_set_by_hand_stays_under_a_sloped_slab() {
     let after = h.rows();
     assert_eq!((h.top(walls[1]), &before[1]), (None, &after[1]), "released by hand");
     assert!(h.top(walls[0]).is_some() && before[0] != after[0], "the wall beside it follows the slab");
+}
+
+/// A sloped slab moved away releases the walls of its old place, and one that became a floor too.
+#[test]
+fn a_sloped_slab_moved_away_releases_its_walls() {
+    let mut h = house(0.3, 0.2);
+    let walls = h.ring(&SQUARE, 3.0);
+    let far: Vec<P> = SQUARE.iter().map(|p| (p.0 + 30.0, p.1)).collect();
+    let there = h.ring(&far, 3.0);
+    let slab = sloped_slab(&mut h, &SQUARE, 3.0, 2.0);
+    let before = h.rows();
+    assert!(walls.iter().any(|&w| h.top(w).is_some()) && there.iter().all(|&w| h.top(w).is_none()));
+    h.m.move_elements(&[crate::modify::Target::Slab(slab)], (30.0, 0.0)).unwrap();
+    assert!(walls.iter().all(|&w| h.top(w).is_none()), "the old place is free");
+    assert!(there.iter().any(|&w| h.top(w).is_some()), "the walls of the new place follow");
+    h.m.undo().unwrap();
+    assert_eq!(h.rows(), before);
+
+    let high: Vec<P> = [(29.0, -1.0), (41.0, -1.0), (41.0, 9.0), (29.0, 9.0)].to_vec();
+    let spec = crate::SlabSpec { level: h.level, slab_type: h.slab_type, offset: 9.0, outer: high, holes: vec![] };
+    h.m.add_slab(&spec).unwrap();
+    h.m.move_elements(&[crate::modify::Target::Slab(slab)], (30.0, 0.0)).unwrap();
+    assert!(walls.iter().chain(&there).all(|&w| h.top(w).is_none()), "under another slab it is a floor");
+}
+
+/// Every roof is built a few times for an edit, not once per sloped slab.
+#[test]
+fn many_sloped_slabs_build_each_roof_once() {
+    let mut h = house(0.3, 0.2);
+    let ring = |x: f64, y: f64| [(x, y), (x + 6.0, y), (x + 6.0, y + 5.0), (x, y + 5.0)];
+    for i in 0..4 {
+        h.roof(&ring(20.0 * f64::from(i), -40.0), &[1, 3], 30.0, 0.3);
+    }
+    for i in 0..50 {
+        let r = ring(20.0 * f64::from(i % 10), 20.0 * f64::from(i / 10));
+        h.ring(&r, 3.0);
+        sloped_slab(&mut h, &r, 3.0, 1.2);
+    }
+    crate::roof_auto::SHAPES.with(|n| n.set(0));
+    let start = std::time::Instant::now();
+    let w = h.wall((1.0, 2.0), (5.0, 2.0), 3.0);
+    eprintln!("a wall among 50 sloped slabs: {:.1} ms", start.elapsed().as_secs_f64() * 1e3);
+    let built = crate::roof_auto::SHAPES.with(std::cell::Cell::get);
+    assert!(h.top(w).is_some());
+    assert!(built <= 4 * 4, "4 roofs were built {built} times");
 }
