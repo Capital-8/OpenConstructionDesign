@@ -708,8 +708,10 @@ impl EditorApp {
             let left = 280.0;
             let right = w - left - 24.0;
             let under = under.filter(|u| ui.cursor().left() + w > u.left);
-            // right to left the two columns change places: the actions are then the ones under the popup
-            let (side, main) = if mirrored { (under, None) } else { (None, under) };
+            // right to left the two columns change places: the actions are then the ones under the popup,
+            // and the other one too where the popup is wider than the actions
+            let main_right = ui.ctx().screen_rect().right() - (ui.cursor().left() + left + ui.spacing().item_spacing.x + space::XL);
+            let (side, main) = if mirrored { (under, under.filter(|u| main_right > u.left)) } else { (None, under) };
             // rows follow the column they stand in: right to left puts the actions at the right
             ui.horizontal_top(|ui| {
                 column(ui, left, mirrored, |ui| {
