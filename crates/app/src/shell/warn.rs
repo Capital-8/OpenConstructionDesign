@@ -331,7 +331,11 @@ impl EditorApp {
             if key.0 == u64::MAX {
                 return None;
             }
-            if let Ok(found) = self.warn_bg.step(m, key, same) {
+            if !same {
+                self.warn_bg.after_picture(key);
+                return None;
+            }
+            if let Ok(found) = self.warn_bg.step(m, key) {
                 return found;
             }
         }
