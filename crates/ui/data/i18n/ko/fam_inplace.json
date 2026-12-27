@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "어떤 도구로든 부품을 편집한 뒤 완료하세요. 모든 인스턴스가 갱신됩니다",
  "fam_inplace.not_editing": "편집 중인 패밀리가 없습니다",
  "fam_inplace.one_instance": "패밀리 인스턴스 하나를 선택하세요",
- "fam_inplace.updated": "모든 인스턴스에서 패밀리가 갱신되었습니다"
+ "fam_inplace.updated": "모든 인스턴스에서 패밀리가 갱신되었습니다",
+ "fam_inplace.save_waits": "저장이 답변을 기다립니다: 모든 인스턴스 또는 이 항목만. 닫힌 것은 없습니다.",
+ "fam_inplace.save_stopped": "저장이 중지되었습니다: 패밀리 편집이 아직 열려 있습니다. 닫힌 것은 없습니다."
 }

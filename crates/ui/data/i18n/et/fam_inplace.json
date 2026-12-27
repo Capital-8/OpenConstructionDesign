@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Muuda osi mis tahes tööriistaga ja lõpeta: iga eksemplar uueneb",
  "fam_inplace.not_editing": "Ühtegi perekonda ei muudeta",
  "fam_inplace.one_instance": "Vali üks perekonna eksemplar",
- "fam_inplace.updated": "Perekond uuendatud kõigis eksemplarides"
+ "fam_inplace.updated": "Perekond uuendatud kõigis eksemplarides",
+ "fam_inplace.save_waits": "Salvestamine ootab teie vastust: kõik eksemplarid või ainult see. Midagi ei suletud.",
+ "fam_inplace.save_stopped": "Salvestamine peatati: pere muutmine on endiselt avatud. Midagi ei suletud."
 }

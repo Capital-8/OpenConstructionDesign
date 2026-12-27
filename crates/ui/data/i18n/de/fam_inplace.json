@@ -9,5 +9,7 @@
  "fam_inplace.updated": "Familie in jeder Instanz aktualisiert",
  "fam_inplace.cancelled": "Familienbearbeitung abgebrochen",
  "fam_inplace.bar_title": "Familie wird direkt bearbeitet",
- "fam_inplace.advanced": "Erweiterter Editor"
+ "fam_inplace.advanced": "Erweiterter Editor",
+ "fam_inplace.save_waits": "Das Speichern wartet auf Ihre Antwort: alle Instanzen oder nur diese. Nichts wurde geschlossen.",
+ "fam_inplace.save_stopped": "Speichern abgebrochen: Die Familienbearbeitung ist noch offen. Nichts wurde geschlossen."
 }

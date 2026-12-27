@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Sửa các chi tiết bằng công cụ bất kỳ, rồi hoàn tất: mọi thể hiện sẽ được cập nhật",
  "fam_inplace.not_editing": "Không có họ nào đang được sửa",
  "fam_inplace.one_instance": "Hãy chọn một thể hiện của họ",
- "fam_inplace.updated": "Đã cập nhật họ trong mọi thể hiện"
+ "fam_inplace.updated": "Đã cập nhật họ trong mọi thể hiện",
+ "fam_inplace.save_waits": "Việc lưu đang chờ bạn trả lời: tất cả các thể hiện hay chỉ cái này. Chưa đóng gì cả.",
+ "fam_inplace.save_stopped": "Đã dừng lưu: việc sửa family vẫn đang mở. Chưa đóng gì cả."
 }

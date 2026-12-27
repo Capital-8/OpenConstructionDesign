@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "使用任意工具编辑各部件，然后完成：所有实例都会更新",
  "fam_inplace.not_editing": "当前没有正在编辑的族",
  "fam_inplace.one_instance": "请选择一个族实例",
- "fam_inplace.updated": "已在所有实例中更新族"
+ "fam_inplace.updated": "已在所有实例中更新族",
+ "fam_inplace.save_waits": "保存正在等待您的回答：所有实例，还是仅此一个。未关闭任何内容。",
+ "fam_inplace.save_stopped": "保存已停止：族编辑仍处于打开状态。未关闭任何内容。"
 }

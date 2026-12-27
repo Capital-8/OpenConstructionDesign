@@ -9,5 +9,7 @@
  "fam_inplace.updated": "Family updated in every instance",
  "fam_inplace.cancelled": "Family edit cancelled",
  "fam_inplace.bar_title": "Editing family in place",
- "fam_inplace.advanced": "Advanced editor"
+ "fam_inplace.advanced": "Advanced editor",
+ "fam_inplace.save_waits": "Saving waits for your answer: all instances or only this one. Nothing was closed.",
+ "fam_inplace.save_stopped": "Saving stopped: the family edit is still open. Nothing was closed."
 }

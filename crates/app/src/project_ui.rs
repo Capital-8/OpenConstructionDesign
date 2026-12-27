@@ -143,6 +143,8 @@ pub struct State {
     after_save: Option<Pending>,
     /// Save all stopped on the family overwrite question: the action waits for its answer.
     after_drafts: Option<Pending>,
+    /// That question is "all instances or only this one" of the edit in place.
+    inplace_asks: bool,
     /// Save all is running: family sketches go only once that save succeeds.
     sketches_after_save: bool,
     /// Finished Open waiting for the answer about edits made meanwhile.
@@ -443,6 +445,7 @@ fn workbook_pending(a: &EditorApp) -> usize {
 fn forget_pending(a: &mut EditorApp) {
     a.project_ui.after_save = None;
     a.project_ui.after_drafts = None;
+    a.project_ui.inplace_asks = false;
     a.project_ui.sketches_after_save = false;
     a.project_ui.opened = None;
     let st = &mut a.project_ui;
@@ -484,7 +487,12 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
     );
     // an action waiting on the family overwrite answer keeps waiting: this one is refused
     if a.project_ui.after_drafts.is_some() {
-        status(a, "drafts_overwrite.drafts.ow_wait");
+        let key = if a.project_ui.inplace_asks {
+            "fam_inplace.save_waits"
+        } else {
+            "drafts_overwrite.drafts.ow_wait"
+        };
+        status(a, key);
         if holds {
             release_own(a, &p);
         }
@@ -1303,12 +1311,14 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
                     // not refused: the family window asks first, `resume_drafts` reads the answer
                     a.project_ui.after_drafts = Some(p);
                     status(a, "drafts_overwrite.drafts.ow_wait");
+                } else if crate::family_inplace::asks_scope() {
+                    // not refused either: the bar asks, and the action goes on after the answer
+                    a.project_ui.after_drafts = Some(p);
+                    a.project_ui.inplace_asks = true;
+                    status(a, "fam_inplace.save_waits");
                 } else {
                     forget_pending(a);
-                    // the in-place bar asking "all or only this one" is not a refusal
-                    if !crate::family_inplace::asks_scope() {
-                        status(a, "drafts.drafts.refused");
-                    }
+                    status(a, "drafts.drafts.refused");
                 }
             } else if !unsaved(a).project() {
                 // the drafts changed nothing stored: no file to write, the action runs
@@ -1345,6 +1355,23 @@ fn resume_drafts(a: &mut EditorApp) {
     let Some(p) = a.project_ui.after_drafts.take() else {
         return;
     };
+    if a.project_ui.inplace_asks {
+        if crate::family_inplace::asks_scope() {
+            a.project_ui.after_drafts = Some(p);
+            return;
+        }
+        a.project_ui.inplace_asks = false;
+        if crate::family_inplace::finished() {
+            answer(a, p, Act::Save);
+        } else {
+            forget_pending(a);
+            // an error keeps its own message
+            if a.ed.status == Some(a.sh.cat.t("fam_inplace.save_waits")) {
+                status(a, "fam_inplace.save_stopped");
+            }
+        }
+        return;
+    }
     match crate::family_editor::project_answer() {
         None => a.project_ui.after_drafts = Some(p),
         Some(crate::family_editor::Resume::Go) => answer(a, p, Act::Save),
@@ -3144,15 +3171,41 @@ mod tests {
         let (table, id) = &parts[0];
         let q = format!("SELECT count(*) FROM {table} WHERE id=?1");
         assert_eq!(a.ed.model.sql().query_row(&q, [id], |r| r.get::<_, i64>(0)).unwrap(), 0);
-        // other instances share the family: Save waits for "all or this one", nothing is opened
-        let (shared, inst) = plain_project(&mut a, &d, "e.ddc", 2);
-        begin_for_test(&mut a, inst);
-        request_open(&mut a, other.clone());
-        reply(&mut a, Act::Save);
-        assert!(editing() && a.ed.project.path() == Some(shared.as_path()));
-        assert!(crate::family_inplace::asks_scope());
-        assert_ne!(a.ed.status, Some(a.sh.cat.t("drafts.drafts.refused")));
-        crate::family_inplace::discard(&mut a);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_shared_family_edit_is_saved_after_all_or_only_this_one() {
+        use crate::family_inplace::{asks_scope, begin_for_test, editing, reply_scope};
+        use ddc_model::PartScope;
+        let (mut a, d) = app("inplace-shared");
+        drafts::discard_all();
+        let (other, _) = plain_project(&mut a, &d, "b.ddc", 1);
+        let one = PartScope::ThisAsNewType("Plain 2".into());
+        for scope in [PartScope::Ask, PartScope::All, one] {
+            let (mine, inst) = plain_project(&mut a, &d, "a.ddc", 2);
+            let parts = begin_for_test(&mut a, inst);
+            request_open(&mut a, other.clone());
+            reply(&mut a, Act::Save);
+            resume_drafts(&mut a);
+            assert!(asks_scope() && a.project_ui.undecided(), "the question is up");
+            assert_eq!(a.ed.status, Some(a.sh.cat.t("fam_inplace.save_waits")));
+            reply_scope(&mut a, scope.clone());
+            resume_drafts(&mut a);
+            wait_for_job(&mut a);
+            assert!(!a.project_ui.undecided());
+            if scope == PartScope::Ask {
+                assert!(editing() && a.ed.project.path() == Some(mine.as_path()), "all stays open");
+                assert_eq!(a.ed.status, Some(a.sh.cat.t("fam_inplace.save_stopped")));
+                crate::family_inplace::discard(&mut a);
+                continue;
+            }
+            assert!(!editing() && a.ed.project.path() == Some(other.as_path()), "{:?}", a.ed.status);
+            assert_eq!(parts_left(&mine, &parts), 0, "finished and saved");
+            let saved = Model::open_copy(mine.to_str().unwrap()).unwrap();
+            let split = saved.family_id("Plain 2").unwrap().is_some();
+            assert_eq!(split, scope != PartScope::All);
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 

@@ -5,7 +5,7 @@
 //! rebuilds every instance in one undo step, Cancel steps back to where editing began.
 //! The family editor window stays: the bar's "Advanced editor" opens it on the same family.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Mutex};
 
 use ddc_model::{Error, InPlace, Model, PartScope};
@@ -32,6 +32,8 @@ struct Editing {
 
 thread_local! {
     static STATE: RefCell<Option<Editing>> = const { RefCell::new(None) };
+    /// The last Finish went through: what a waiting New, Open or Close asks.
+    static FINISHED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub(crate) fn editing() -> bool {
@@ -97,10 +99,16 @@ pub(crate) fn draft_name() -> Option<String> {
 /// The question's Save: finishes the edit. False keeps it open (refused, or the bar now asks
 /// whether all instances change).
 pub(crate) fn save_draft(a: &mut EditorApp) -> bool {
+    FINISHED.set(false);
     if editing() {
         finish(a);
     }
     !editing()
+}
+
+/// Whether that Finish went through (false after "back", Cancel, a swap or an error).
+pub(crate) fn finished() -> bool {
+    FINISHED.get()
 }
 
 /// The bar is waiting for "all instances or only this one".
@@ -166,6 +174,7 @@ fn finish_as(a: &mut EditorApp, scope: PartScope) {
             });
         }
         Ok(()) => {
+            FINISHED.set(true);
             if let Some(e) = end(a) {
                 a.ed.selection = vec![a.ed.whole(Sel::Comp(e.ses.inst))];
             }
@@ -225,6 +234,18 @@ pub fn register(app: &mut EditorApp) {
     });
 }
 
+/// The person's answer to "all instances or only this one"; `Ask` is "back".
+pub(crate) fn reply_scope(a: &mut EditorApp, scope: PartScope) {
+    STATE.with(|s| {
+        if let Some(e) = s.borrow_mut().as_mut() {
+            e.ask = None;
+        }
+    });
+    if scope != PartScope::Ask {
+        finish_as(a, scope);
+    }
+}
+
 /// The bar shown while a family is edited in place: Finish, Cancel, Advanced editor.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if !editing() {
@@ -254,12 +275,11 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             });
         STATE.with(|s| {
             if let Some(e) = s.borrow_mut().as_mut() {
-                e.ask = if answer.is_some() { None } else { Some((users, name)) };
+                e.ask = Some((users, name));
             }
         });
-        match answer {
-            Some(PartScope::Ask) | None => {}
-            Some(scope) => finish_as(a, scope),
+        if let Some(scope) = answer {
+            reply_scope(a, scope);
         }
         return;
     }

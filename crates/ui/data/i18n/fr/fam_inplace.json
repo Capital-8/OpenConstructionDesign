@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Modifiez les pièces avec n'importe quel outil, puis terminez : chaque instance se met à jour",
  "fam_inplace.not_editing": "Aucune famille n'est en cours de modification",
  "fam_inplace.one_instance": "Sélectionnez une seule instance de famille",
- "fam_inplace.updated": "Famille mise à jour dans toutes les instances"
+ "fam_inplace.updated": "Famille mise à jour dans toutes les instances",
+ "fam_inplace.save_waits": "L'enregistrement attend votre réponse : toutes les occurrences ou seulement celle-ci. Rien n'a été fermé.",
+ "fam_inplace.save_stopped": "Enregistrement arrêté : la modification de la famille est toujours ouverte. Rien n'a été fermé."
 }
