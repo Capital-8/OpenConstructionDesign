@@ -204,22 +204,34 @@ jobs:
         run: python tools/perf_gate.py --runs 3
 
   plan-pair:
-    name: plan times, versions in turn
+    name: plan times, versions in turn (${{ matrix.os }})
     if: ${{ !!inputs.plan_refs }}
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 340
     env:
       REFS: ${{ inputs.plan_refs }}
-      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: toolchain and system libraries
+      - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
+          grep -m1 "model name" /proc/cpuinfo; nproc
+          t="$RUNNER_TEMP"; [ "$RUNNER_OS" != Windows ] || t=$(cygpath -m "$RUNNER_TEMP")
+          echo "T=$t" >> "$GITHUB_ENV"
+      - name: system libraries
+        if: ${{ runner.os == 'Linux' }}
+        run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 linux-tools-common "linux-tools-$(uname -r)"
-          grep -m1 "model name" /proc/cpuinfo; nproc; free -m | head -2
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       # one target directory: each tree is made right before its build, so nothing of the one before counts as fresh
       - name: build
         run: |
@@ -231,23 +243,23 @@ jobs:
             e="../t$k/crates/app/src/elem"
             cp crates/app/src/elem/plan_probe.rs "$e/"
             grep -q "mod plan_probe" "$e/mod.rs" || printf '#[cfg(test)]\nmod plan_probe;\n' >> "$e/mod.rs"
-            (cd "../t$k" && cargo test --release --locked -p ddc-app --lib --no-run --message-format=json 2> "$RUNNER_TEMP/err" > "$RUNNER_TEMP/out" || { grep -A12 "^error" "$RUNNER_TEMP/err" | head -60; python3 -c 'import json,sys; [print(m["message"]["rendered"]) for m in map(json.loads, sys.stdin) if m.get("reason")=="compiler-message" and m["message"]["level"]=="error"]' < "$RUNNER_TEMP/out" | head -80; exit 1; })
-            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' < "$RUNNER_TEMP/out")" "$RUNNER_TEMP/b$k"
-            sha256sum "$RUNNER_TEMP/b$k" | cut -c1-16
+            (cd "../t$k" && cargo test --release --locked -p ddc-app --lib --no-run --message-format=json 2> "$T/err" > "$T/out" || { grep -A12 "^error" "$T/err" | head -60; python -c 'import json,sys; [print(m["message"]["rendered"]) for m in map(json.loads, sys.stdin) if m.get("reason")=="compiler-message" and m["message"]["level"]=="error"]' < "$T/out" | head -80; exit 1; })
+            cp "$(python -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' < "$T/out" | tr -d '\r')" "$T/b$k"
+            sha256sum "$T/b$k" | cut -c1-16
             k=$((k + 1))
           done
-          test "$(sha256sum "$RUNNER_TEMP"/b? | cut -d' ' -f1 | sort -u | wc -l)" -eq "$k"
+          test "$(sha256sum "$T"/b? | cut -d' ' -f1 | sort -u | wc -l)" -eq "$k"
       - name: projects
         run: |
           k=0
           for r in $REFS; do
             for n in 100000 250000; do
-              (cd "../t$k/crates/app" && DDC_PLAN_MODE=build DDC_SCALE_N=$n DDC_PLAN_FILE="$RUNNER_TEMP/$k-$n.ddc" "$RUNNER_TEMP/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked|test result") &
+              (cd "../t$k/crates/app" && DDC_PLAN_MODE=build DDC_SCALE_N=$n DDC_PLAN_FILE="$T/$k-$n.ddc" "$T/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked|test result") &
             done
             k=$((k + 1))
           done
           wait
-          ls -la "$RUNNER_TEMP"/*.ddc
+          ls -la "$T"/*.ddc
       - name: measure in turn
         run: |
           # every second round the other way round: a machine that gets slower or faster favours nobody
@@ -257,8 +269,8 @@ jobs:
               for i in $(seq 0 $((c - 1))); do
                 k=$i; [ $((round % 2)) = 1 ] || k=$((c - 1 - i))
                 r=$(echo $REFS | cut -d' ' -f$((k + 1)))
-                cp "$RUNNER_TEMP/$k-$n.ddc" "$RUNNER_TEMP/now.ddc"
-                (cd "../t$k/crates/app" && DDC_PLAN_MODE=measure DDC_SCALE_N=$n DDC_PLAN_FILE="$RUNNER_TEMP/now.ddc" "$RUNNER_TEMP/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked" | sed "s/^/round $round ${r:0:9} /") || true
+                cp "$T/$k-$n.ddc" "$T/now.ddc"
+                (cd "../t$k/crates/app" && DDC_PLAN_MODE=measure DDC_SCALE_N=$n DDC_PLAN_FILE="$T/now.ddc" "$T/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked" | sed "s/^/round $round ${r:0:9} /") || true
               done
             done
           done
