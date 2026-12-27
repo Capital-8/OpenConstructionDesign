@@ -1762,10 +1762,10 @@ fn tap_hoods(runs: &mut Vec<GRun>, e: f64, fixtures: &[GFixture]) -> Vec<(usize,
     let mut out = vec![];
     for (i, f) in fixtures.iter().enumerate().filter(|(_, f)| f.family == "Cooker Hood") {
         for port in svc::svc_ports(f).into_iter().filter(|c| c.sys == SvcSys::Power) {
-            let q = v3(port.at.0, port.at.1, e + port.at.2);
-            let on = |p: V3| (p.x - q.x).hypot(p.y - q.y) < 5e-3;
+            let q = (port.at.0, port.at.1, e + port.at.2);
+            let on = |p: (f64, f64, f64)| (p.0 - q.0).hypot(p.1 - q.1) < 5e-3;
             let drop = runs.iter().position(|r| match r.points[..] {
-                [.., a, b] => on(a) && on(b) && a.z > q.z + 0.1 && b.z < q.z - 0.1,
+                [.., a, b] => on(a) && on(b) && a.2 > q.2 + 0.1 && b.2 < q.2 - 0.1,
                 _ => false,
             });
             let Some(r) = drop else { continue };
