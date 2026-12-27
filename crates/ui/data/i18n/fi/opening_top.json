@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Aukot seinän yläreunan yläpuolella",
+ "warn.opening_above_roof": "Aukko päättyy korkeuteen {head}, mutta katto laskee seinän tässä korkeuteen {top}. Laske aukkoa {by} tai nosta kattoa.",
+ "warn.opening_above_top": "Aukko päättyy korkeuteen {head}, mutta seinän korkeus on tässä vain {top}. Laske aukkoa {by} tai korota seinää."
+}

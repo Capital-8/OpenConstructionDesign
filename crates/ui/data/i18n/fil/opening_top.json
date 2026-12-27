@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Mga butas na lampas sa tuktok ng pader",
+ "warn.opening_above_roof": "Nagtatapos ang butas sa {head}, pero ibinababa ng bubong ang pader sa {top} dito. Ibaba ang butas nang {by} o itaas ang bubong.",
+ "warn.opening_above_top": "Nagtatapos ang butas sa {head}, pero {top} lang ang taas ng pader dito. Ibaba ang butas nang {by} o taasan ang pader."
+}

@@ -3337,7 +3337,10 @@ mod tests {
         m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (6.0, 1.0)]))
             .unwrap();
         let note = import_check_note(&m).expect("a finding");
-        assert!(note.contains("above wall top"), "{note}");
+        let first = &m.check_integrity().unwrap()[0].problem;
+        assert!(first.contains("above wall top"), "{first}");
+        assert!(note.contains(&crate::shell::warn::problem_text(first)), "{note}");
+        assert!(!note.contains("above wall top"), "in the user's language: {note}");
         assert!(!note.contains("sketch_hints."), "raw key: {note}");
     }
 
@@ -4715,7 +4718,7 @@ pub(crate) fn import_check_note(m: &ddc_model::Model) -> Option<String> {
         "sketch_hints.import_warn",
         &[
             ("n", &iss.len().to_string()),
-            ("first", &format!("{} {}: {}", first.table, first.id, first.problem)),
+            ("first", &format!("{} {}: {}", first.table, first.id, crate::shell::warn::problem_text(&first.problem))),
         ],
     ))
 }

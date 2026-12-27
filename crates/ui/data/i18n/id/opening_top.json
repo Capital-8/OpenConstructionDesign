@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Bukaan di atas puncak dinding",
+ "warn.opening_above_roof": "Bukaan berakhir di {head}, tetapi atap menurunkan dinding menjadi {top} di sini. Turunkan bukaan sebesar {by} atau naikkan atap.",
+ "warn.opening_above_top": "Bukaan berakhir di {head}, tetapi tinggi dinding di sini hanya {top}. Turunkan bukaan sebesar {by} atau tinggikan dinding."
+}

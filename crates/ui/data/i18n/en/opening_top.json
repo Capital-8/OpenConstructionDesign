@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Openings above the wall top",
+ "warn.opening_above_roof": "The opening ends at {head}, but the roof lowers the wall to {top} here. Lower the opening by {by} or raise the roof.",
+ "warn.opening_above_top": "The opening ends at {head}, but the wall is only {top} high here. Lower the opening by {by} or raise the wall."
+}

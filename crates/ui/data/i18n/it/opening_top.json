@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Aperture sopra la sommità del muro",
+ "warn.opening_above_roof": "L'apertura termina a {head}, ma qui il tetto abbassa il muro a {top}. Abbassare l'apertura di {by} o alzare il tetto.",
+ "warn.opening_above_top": "L'apertura termina a {head}, ma qui il muro è alto solo {top}. Abbassare l'apertura di {by} o alzare il muro."
+}
