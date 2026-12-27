@@ -87,17 +87,32 @@ class Page:
         raw = self.ev("window.ddc.ed.screen()")
         return json.loads(raw) if raw else {"frame": 0, "texts": [], "walls": []}
 
-    def settle(self, quiet=0.7, limit=30):
-        """Waits until no frame has been painted for `quiet` seconds, then returns that frame."""
+    def settle(self, quiet=0.7, limit=90):
+        """Waits until no new frame came for `quiet` seconds and the last one is painted, then returns it."""
         end, last, since = time.time() + limit, -1, time.time()
         while time.time() < end:
             s = self.screen()
             if s["frame"] != last:
                 last, since = s["frame"], time.time()
             elif time.time() - since >= quiet and s["texts"]:
-                return s
+                # `frame` counts runs of the logic: a released button runs it at once, and a busy
+                # adapter may hold its picture back far longer than `quiet`
+                held = time.time()
+                self.animation_frames(3)
+                end += time.time() - held
+                if self.screen()["frame"] == last:
+                    return s
             self.g.wait_for_timeout(120)
         raise AssertionError(f"the editor kept painting for {limit}s\n{self.dump(self.screen())}")
+
+    def animation_frames(self, n, limit=240):
+        """Waits for the browser to have drawn `n` times."""
+        done = self.ev("""([n, ms]) => new Promise(ok => {
+            setTimeout(() => ok(false), ms);
+            const step = k => k ? requestAnimationFrame(() => step(k - 1)) : ok(true);
+            step(n);
+        })""", [n, limit * 1000])
+        assert done, f"the browser drew no {n} frames in {limit}s"
 
     def act(self, do, quiet=0.8, limit=40):
         """Does one input, waits for a frame painted after it, then for the picture to settle."""
@@ -204,6 +219,26 @@ class T:
         return serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})[1]
 
     # ---- the checks
+    def web_0_a_picture_held_back_by_the_adapter_is_waited_for(self):
+        """The page counts and paints as the editor does: the logic of a released button at once, its
+        picture with the next animation frame, then one more frame. Here that one comes 2 s late."""
+        p = Page(self.context(), "about:blank", [])
+        p.g.set_content("""<body style="margin:0;height:100vh;background:red"><script>
+            const real = requestAnimationFrame.bind(window);
+            let frame = 1, painted = 1, late = 0;
+            window.requestAnimationFrame = f => real(() => setTimeout(f, late));
+            window.ddc = { ed: { screen: () => JSON.stringify({ frame, texts: [{ t: "x", x: 0, y: 0, w: 1, h: 1 }], walls: [] }) } };
+            const paint = () => { painted = frame; document.body.style.background = painted === 3 ? "lime" : "red"; };
+            addEventListener("pointerup", () => {
+                late = 2000;
+                frame++;
+                requestAnimationFrame(() => { late = 0; paint(); requestAnimationFrame(() => { frame++; paint(); }); });
+            });
+        </script>""")
+        s = p.act(lambda: p.g.mouse.click(50, 50))
+        seen = p.ev("[painted, document.body.style.background]")
+        assert (s["frame"], seen) == (3, [3, "lime"]), f"frame {s['frame']} was returned with picture {seen}"
+
     def web_1a_demo_project_loads_with_progress_to_the_end(self):
         want = self.sample()[1]
         ctx = self.context()
