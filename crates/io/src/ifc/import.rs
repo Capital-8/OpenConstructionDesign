@@ -243,8 +243,8 @@ pub struct PWall {
     pub bulge: f64,
     /// Clipped top (u along the axis, h above the base); None = flat at `height`.
     pub top: Option<Vec<(f64, f64)>>,
-    /// Angle and top thickness ratio of a wall that leans up to the roof it follows.
-    pub lean: Option<[f64; 2]>,
+    /// Angle, top thickness ratio and joined height of a wall that leans up to the roof it follows.
+    pub lean: Option<[f64; 3]>,
 }
 
 /// Property value.
@@ -5058,7 +5058,7 @@ fn opening(rd: &mut Rd, w: &PWall, base_z: f64, e: &Entity) -> Result<(f64, f64,
     let along = snap(lo);
     let width = snap(hi - lo);
     let (sill, height) = match w.lean {
-        Some([angle, _]) => wall_top::lean_opening(w, angle, base_z, &pts),
+        Some([angle, _, joined]) => wall_top::lean_opening((w.a, w.b), angle, joined, base_z, &pts),
         None => (zlo - base_z, zhi - zlo),
     };
     let (sill, height) = (snap(sill), snap(height));
