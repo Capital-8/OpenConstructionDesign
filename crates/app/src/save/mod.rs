@@ -853,8 +853,6 @@ pub fn hold_close(a: &mut EditorApp, ctx: &egui::Context) -> bool {
     {
         let own = a.ed.project.path().filter(|p| !crate::project::is_kept_version(p));
         if let Some(p) = own.map(Path::to_path_buf) {
-            // a save does not start under a job; only a silent one can be left here
-            a.big.stop();
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             crate::project_ui::save_then_close(a, p);
             return true;

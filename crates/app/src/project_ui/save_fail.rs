@@ -344,7 +344,7 @@ mod tests {
         a.big.stub_job(true);
         assert!(!super::super::close_asked(&mut a, &egui::Context::default()));
         assert_eq!(a.project_ui.job_close, None);
-        a.big.stop();
+        assert!(!a.big.busy(), "a Save from the unsaved prompt is not refused");
         let _ = std::fs::remove_dir_all(&d);
     }
 
