@@ -34,6 +34,8 @@ pub struct Prefs {
     pub ai_generator_tools: bool,
     pub area_decimals: usize,
     pub volume_decimals: usize,
+    /// Decimals of a metric length, mm.
+    pub length_decimals: usize,
     /// Inch fraction denominator (2…256).
     pub frac_denominator: usize,
     /// Show areas under 1 ft² in in² in an imperial project.
@@ -231,6 +233,7 @@ impl Default for Prefs {
             ai_generator_tools: true,
             area_decimals: AREA_DECIMALS,
             volume_decimals: VOLUME_DECIMALS,
+            length_decimals: units::LENGTH_DECIMALS,
             frac_denominator: units::DEFAULT_FRAC,
             small_area_in2: false,
             theme: "system".into(),
@@ -367,6 +370,7 @@ impl Prefs {
                 }
                 "small_area_in2" => p.small_area_in2 = v == "1",
                 "volume_decimals" => p.volume_decimals = v.parse().unwrap_or(p.volume_decimals),
+                "length_decimals" => p.length_decimals = v.parse().unwrap_or(p.length_decimals),
                 "theme" if ["system", "light", "dark"].contains(&v) => p.theme = v.into(),
                 "gfx_level" if ddc_render::PerfLevel::parse(v).is_some() => {
                     p.gfx_level = v.into();
@@ -530,6 +534,7 @@ impl Prefs {
         p.angle_step = crate::angle_aid::clamp_step(p.angle_step);
         p.area_decimals = p.area_decimals.min(6);
         p.volume_decimals = p.volume_decimals.min(6);
+        p.length_decimals = p.length_decimals.min(3);
         p.frac_denominator = units::clamp_frac(p.frac_denominator);
         p.autosave_min = p.autosave_min.clamp(1, 60);
         // prefs written before levels existed keep what the user chose then
@@ -589,10 +594,11 @@ impl Prefs {
         let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
             + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
         auto + &projects + &shell + &format!(
-            "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
+            "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nlength_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
             self.area_decimals,
             self.volume_decimals,
+            self.length_decimals,
             self.frac_denominator,
             u8::from(self.small_area_in2),
             self.theme,
@@ -718,6 +724,7 @@ look.icons={}
 
     pub fn apply(&self) {
         units::set_precision(self.area_decimals, self.volume_decimals);
+        units::set_length_decimals(self.length_decimals);
         units::set_frac_denominator(self.frac_denominator);
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
@@ -765,6 +772,7 @@ fn prefs_round_trip_and_clamp() {
         ai_reach: "large".into(),
         ai_pictures: [("https://a.test".to_string(), true), ("mcp:agent".to_string(), false)].into(),
         ai_ask_level: crate::ai::ask_level::AskLevel::AskMore,
+        length_decimals: 2,
         area_decimals: 1,
         volume_decimals: 4,
         frac_denominator: 64,
@@ -1168,6 +1176,13 @@ mod disk_tests {
         let d = std::env::temp_dir().join(format!("ddc-k9-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
+    }
+
+    #[test]
+    fn length_decimals_are_read_clamped_and_written() {
+        assert!(Prefs::parse("length_decimals=2").text().contains("\nlength_decimals=2\n"));
+        assert!(Prefs::parse("length_decimals=9").text().contains("\nlength_decimals=3\n"));
+        assert!(Prefs::default().text().contains("\nlength_decimals=0\n"));
     }
 
     #[test]

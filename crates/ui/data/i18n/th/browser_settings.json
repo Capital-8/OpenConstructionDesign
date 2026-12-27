@@ -121,6 +121,7 @@
  "settings.units_desc": "ในทุกแผงและส่วนประกอบใหม่",
  "settings.units.metric": "เมตริก",
  "settings.units.imperial": "อิมพีเรียล",
+ "settings.length_decimals": "ทศนิยมของความยาว",
  "settings.area_decimals": "ทศนิยมของพื้นที่",
  "settings.volume_decimals": "ทศนิยมของปริมาตร",
  "settings.frac": "เศษส่วนนิ้ว",

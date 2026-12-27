@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "ما الذي يحدث بعد تصدير ملف العمل",
+ "settings.length_decimals_desc": "عدد الأرقام بعد الفاصلة العشرية بالمليمترات",
  "settings.area_decimals_desc": "الخانات بعد الفاصلة العشرية في المساحات",
  "settings.volume_decimals_desc": "الخانات بعد الفاصلة العشرية في الأحجام",
  "settings.frac_desc": "أصغر كسر من البوصة في الأطوال الإمبراطورية",

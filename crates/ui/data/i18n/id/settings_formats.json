@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Yang terjadi setelah buku kerja diekspor",
+ "settings.length_decimals_desc": "Angka di belakang pemisah desimal pada milimeter",
  "settings.area_decimals_desc": "Digit setelah pemisah desimal pada luas",
  "settings.volume_decimals_desc": "Digit setelah pemisah desimal pada volume",
  "settings.frac_desc": "Pecahan terkecil inci pada panjang imperial",

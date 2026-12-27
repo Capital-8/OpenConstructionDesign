@@ -123,6 +123,7 @@
  "settings.units_desc": "In jedem Paneel und jedem neuen Element",
  "settings.units.metric": "Metrisch",
  "settings.units.imperial": "Imperial",
+ "settings.length_decimals": "Längen, Nachkommastellen",
  "settings.area_decimals": "Flächen, Nachkommastellen",
  "settings.volume_decimals": "Volumen, Nachkommastellen",
  "settings.frac": "Zollbruch",

@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Was nach dem Export einer Arbeitsmappe geschieht",
+ "settings.length_decimals_desc": "Nachkommastellen bei Millimetern",
  "settings.area_decimals_desc": "Nachkommastellen bei Flächen",
  "settings.volume_decimals_desc": "Nachkommastellen bei Volumen",
  "settings.frac_desc": "Kleinster Bruch eines Zolls bei imperialen Längen",

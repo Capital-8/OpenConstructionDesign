@@ -121,6 +121,7 @@
  "settings.units_desc": "ہر پینل اور نئے جزو میں",
  "settings.units.metric": "میٹرک",
  "settings.units.imperial": "امپیریل",
+ "settings.length_decimals": "لمبائی کے اعشاریہ مقامات",
  "settings.area_decimals": "رقبہ اعشاری مقامات",
  "settings.volume_decimals": "حجم اعشاری مقامات",
  "settings.frac": "انچ کا کسر",

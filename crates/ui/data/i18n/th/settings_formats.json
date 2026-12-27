@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "สิ่งที่เกิดขึ้นหลังส่งออกสมุดงานแล้ว",
+ "settings.length_decimals_desc": "จำนวนหลักหลังจุดทศนิยมในหน่วยมิลลิเมตร",
  "settings.area_decimals_desc": "จำนวนหลักหลังจุดทศนิยมของพื้นที่",
  "settings.volume_decimals_desc": "จำนวนหลักหลังจุดทศนิยมของปริมาตร",
  "settings.frac_desc": "เศษส่วนที่เล็กที่สุดของนิ้วในหน่วยอิมพีเรียล",

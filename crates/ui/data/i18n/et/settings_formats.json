@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Mis juhtub pärast töövihiku eksportimist",
+ "settings.length_decimals_desc": "Numbrid pärast kümnenderaldajat millimeetrites",
  "settings.area_decimals_desc": "Pindade komaeraldaja järel olevad numbrid",
  "settings.volume_decimals_desc": "Mahtude komaeraldaja järel olevad numbrid",
  "settings.frac_desc": "Väikseim murdosa tollides inglise mõõtühikutes",

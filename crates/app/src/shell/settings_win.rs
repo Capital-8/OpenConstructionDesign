@@ -309,6 +309,7 @@ const LANG: K = K("settings.lang", "settings.lang_desc");
 const UNITS: K = K("settings.units", "settings.units_desc");
 const AREA_DEC: K = K("settings.area_decimals", "settings.area_decimals_desc");
 const VOL_DEC: K = K("settings.volume_decimals", "settings.volume_decimals_desc");
+const LEN_DEC: K = K("settings.length_decimals", "settings.length_decimals_desc");
 const FRAC: K = K("settings.frac", "settings.frac_desc");
 const SMALL_AREA: K = K("settings.small_area", "settings.small_area_desc");
 const SAMPLE: K = K("settings.sample", "settings.sample_desc");
@@ -370,6 +371,7 @@ const ALL_ROWS: &[K] = &[
     UNITS,
     AREA_DEC,
     VOL_DEC,
+    LEN_DEC,
     FRAC,
     SMALL_AREA,
     SAMPLE,
@@ -841,6 +843,14 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         let salt = "ddc.settings.vol_dec";
         if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, (0.0, 6.0), "") {
             p.volume_decimals = v as usize;
+        }
+    });
+    row_k(ui, th, c, f, LEN_DEC, |ui| {
+        let mut v = p.length_decimals as f64;
+        let name = c.t(LEN_DEC.0);
+        let salt = "ddc.settings.len_dec";
+        if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, (0.0, 3.0), "") {
+            p.length_decimals = v as usize;
         }
     });
     row_k(ui, th, c, f, FRAC, |ui| {

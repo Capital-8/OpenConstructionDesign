@@ -121,6 +121,7 @@
  "settings.units_desc": "In every panel and new element",
  "settings.units.metric": "Metric",
  "settings.units.imperial": "Imperial",
+ "settings.length_decimals": "Length decimals",
  "settings.area_decimals": "Area decimals",
  "settings.volume_decimals": "Volume decimals",
  "settings.frac": "Inch fraction",

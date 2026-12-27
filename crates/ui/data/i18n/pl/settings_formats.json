@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Co się dzieje po wyeksportowaniu skoroszytu",
+ "settings.length_decimals_desc": "Cyfry po separatorze dziesiętnym w milimetrach",
  "settings.area_decimals_desc": "Liczba cyfr po separatorze dziesiętnym w powierzchniach",
  "settings.volume_decimals_desc": "Liczba cyfr po separatorze dziesiętnym w objętościach",
  "settings.frac_desc": "Najmniejszy ułamek cala w długościach imperialnych",

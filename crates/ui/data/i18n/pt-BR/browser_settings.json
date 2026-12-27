@@ -121,6 +121,7 @@
  "settings.units_desc": "Em todos os painéis e novos elementos",
  "settings.units.metric": "Métrico",
  "settings.units.imperial": "Imperial (pés)",
+ "settings.length_decimals": "Casas decimais de comprimentos",
  "settings.area_decimals": "Casas decimais de área",
  "settings.volume_decimals": "Casas decimais do volume",
  "settings.frac": "Fração de polegada",
