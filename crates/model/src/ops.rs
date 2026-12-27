@@ -642,6 +642,11 @@ impl Model {
             let roofs = match kind {
                 "shell_add" | "shell_edit" => vec![-element],
                 "slab_add" | "slab_slope" | "slab_boundary" => vec![crate::roof_auto::slab_roof(element)],
+                // an edited host moves the shells on it: the walls beside them follow at once
+                _ if kind.starts_with("freeform_") => tx
+                    .prepare_cached("SELECT -id FROM shell_elem WHERE host=?1 AND kind='roof'")?
+                    .query_map([element], |r| r.get(0))?
+                    .collect::<Result<Vec<i64>, _>>()?,
                 _ => vec![],
             };
             crate::roof_auto::sync_batch(&tx, inv, &[], &[], &roofs)?
