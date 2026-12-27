@@ -9,5 +9,7 @@
  "fam_inplace.updated": "すべてのインスタンスでファミリを更新しました",
  "fam_inplace.cancelled": "ファミリの編集をキャンセルしました",
  "fam_inplace.bar_title": "ファミリをインプレース編集中",
- "fam_inplace.advanced": "詳細エディター"
+ "fam_inplace.advanced": "詳細エディター",
+ "fam_inplace.save_waits": "保存は回答を待っています: すべてのインスタンスか、これだけか。何も閉じていません。",
+ "fam_inplace.save_stopped": "保存を中止しました: ファミリの編集は開いたままです。何も閉じていません。"
 }

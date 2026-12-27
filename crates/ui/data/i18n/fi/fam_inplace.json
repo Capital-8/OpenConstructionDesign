@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Muokkaa osia millä tahansa työkalulla ja lopeta sitten: jokainen esiintymä päivittyy",
  "fam_inplace.not_editing": "Mitään perhettä ei muokata",
  "fam_inplace.one_instance": "Valitse yksi perheen esiintymä",
- "fam_inplace.updated": "Perhe päivitetty jokaisessa esiintymässä"
+ "fam_inplace.updated": "Perhe päivitetty jokaisessa esiintymässä",
+ "fam_inplace.save_waits": "Tallennus odottaa vastaustasi: kaikki esiintymät vai vain tämä. Mitään ei suljettu.",
+ "fam_inplace.save_stopped": "Tallennus keskeytettiin: perheen muokkaus on yhä auki. Mitään ei suljettu."
 }

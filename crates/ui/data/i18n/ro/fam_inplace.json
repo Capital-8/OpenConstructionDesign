@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Editați piesele cu orice unealtă, apoi terminați: fiecare instanță se actualizează",
  "fam_inplace.not_editing": "Nicio familie nu este în editare",
  "fam_inplace.one_instance": "Selectați o instanță de familie",
- "fam_inplace.updated": "Familia a fost actualizată în fiecare instanță"
+ "fam_inplace.updated": "Familia a fost actualizată în fiecare instanță",
+ "fam_inplace.save_waits": "Salvarea așteaptă răspunsul dvs.: toate instanțele sau doar aceasta. Nu s-a închis nimic.",
+ "fam_inplace.save_stopped": "Salvare oprită: editarea familiei este încă deschisă. Nu s-a închis nimic."
 }

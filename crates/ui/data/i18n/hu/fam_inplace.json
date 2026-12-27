@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Szerkessze a részeket bármely eszközzel, majd fejezze be: minden példány frissül",
  "fam_inplace.not_editing": "Nincs családszerkesztés folyamatban",
  "fam_inplace.one_instance": "Válasszon ki egy családpéldányt",
- "fam_inplace.updated": "A család frissítve minden példányban"
+ "fam_inplace.updated": "A család frissítve minden példányban",
+ "fam_inplace.save_waits": "A mentés a válaszára vár: minden példány vagy csak ez. Semmi sem záródott be.",
+ "fam_inplace.save_stopped": "A mentés leállt: a család szerkesztése még nyitva van. Semmi sem záródott be."
 }

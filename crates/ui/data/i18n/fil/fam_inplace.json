@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "I-edit ang mga bahagi gamit ang anumang tool, saka tapusin: mag-a-update ang bawat instance",
  "fam_inplace.not_editing": "Walang family na ine-edit",
  "fam_inplace.one_instance": "Pumili ng isang instance ng family",
- "fam_inplace.updated": "Na-update ang family sa bawat instance"
+ "fam_inplace.updated": "Na-update ang family sa bawat instance",
+ "fam_inplace.save_waits": "Hinihintay ng pag-save ang sagot mo: lahat ng instance o ito lang. Walang isinara.",
+ "fam_inplace.save_stopped": "Itinigil ang pag-save: bukas pa ang pag-edit ng family. Walang isinara."
 }

@@ -9,5 +9,7 @@
  "fam_inplace.updated": "تم تحديث العائلة في كل النسخ",
  "fam_inplace.cancelled": "تم إلغاء تحرير العائلة",
  "fam_inplace.bar_title": "تحرير العائلة في مكانها",
- "fam_inplace.advanced": "المحرر المتقدم"
+ "fam_inplace.advanced": "المحرر المتقدم",
+ "fam_inplace.save_waits": "الحفظ ينتظر إجابتك: كل النسخ أم هذه النسخة فقط. لم يُغلق أي شيء.",
+ "fam_inplace.save_stopped": "توقف الحفظ: تعديل العائلة ما زال مفتوحًا. لم يُغلق أي شيء."
 }
