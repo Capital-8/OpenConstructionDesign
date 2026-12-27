@@ -1235,6 +1235,43 @@ fn snap_consent_question_waits_only_while_there_is_more_to_read() {
     }
 }
 
+/// The next address is read from its start, however far the one before it was scrolled.
+#[test]
+fn snap_consent_question_starts_the_next_address_at_its_top() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, crate::win_geom::MIN);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let allowed = |sh: &mut Shell| {
+        sh.settle();
+        super::kit::probe::take();
+        sh.pass(vec![]);
+        super::kit::probe::take().iter().any(|b| b.label == cat.t("ai.pictures.allow") && b.enabled)
+    };
+    let ask = |host: &str| {
+        let name = format!("https://{host}{}", "a".repeat(700));
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((name.clone(), name));
+        });
+    };
+    ask("one");
+    sh.settle();
+    assert!(!allowed(&mut sh), "nothing is read yet");
+    let w = sh.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.ai.pictures.window"))).unwrap();
+    sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+    for _ in 0..20 {
+        sh.pass(vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -400.0),
+            modifiers: egui::Modifiers::NONE,
+        }]);
+    }
+    assert!(allowed(&mut sh), "read to its end");
+    ask("two");
+    assert!(!allowed(&mut sh), "the next address was not read");
+}
+
 /// Messages never lie over the question: with no room beside it they wait for the answer, no
 /// older for the wait, and show then.
 #[test]

@@ -135,7 +135,8 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
         let foot = ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(FOOT_GUESS);
         let room = (crate::ui_kit::room_left(ui) - foot).max(0.0);
         let out = egui::ScrollArea::vertical()
-            .id_salt("ddc.ai.pictures.text")
+            // another address is read from its start
+            .id_salt(("ddc.ai.pictures.text", key.as_str()))
             .auto_shrink([false, true])
             .min_scrolled_height(0.0)
             .max_height(room)
