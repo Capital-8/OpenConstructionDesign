@@ -40,6 +40,8 @@ pub struct Elem {
 /// body lies across the axis (`mid`, as `SnapWall::mid`) and the arc bulge (0: straight).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LinkWall {
+    /// Row of the wall in the link model.
+    pub id: i64,
     pub a: (f64, f64),
     pub b: (f64, f64),
     pub z0: f64,
@@ -242,7 +244,7 @@ fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
     let mut st = m.sql().prepare(
         "SELECT w.ax, w.ay, w.bx, w.by, lv.elevation + w.base_offset, w.height, \
          COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0), \
-         w.offset0, w.bulge FROM wall w JOIN level lv ON lv.id=w.level ORDER BY w.id",
+         w.offset0, w.bulge, w.id FROM wall w JOIN level lv ON lv.id=w.level ORDER BY w.id",
     )?;
     let rows = st.query_map([], |r| {
         let z0: f64 = r.get(4)?;
@@ -250,6 +252,7 @@ fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
         let t: f64 = r.get(6)?;
         let off0: Option<f64> = r.get(7)?;
         Ok(LinkWall {
+            id: r.get(9)?,
             a: (r.get(0)?, r.get(1)?),
             b: (r.get(2)?, r.get(3)?),
             z0,
