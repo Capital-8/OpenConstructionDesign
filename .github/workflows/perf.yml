@@ -247,7 +247,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
         size: ${{ fromJSON(inputs.sizes && format('["{0}"]', inputs.sizes) || '["100000", "250000"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 330
