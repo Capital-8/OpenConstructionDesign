@@ -120,6 +120,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     if crate::ui_kit::window_over(ctx, place) || behind_error(ctx) {
         return;
     }
+    keep_off_apply(ctx, id, key);
     let mut win = crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
         .id(id)
         .size([first.x, 0.0])
@@ -194,6 +195,46 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     if let Some(r) = ctx.memory(|m| m.area_rect(id)) {
         let pass = ctx.cumulative_pass_nr();
         ctx.data_mut(|d| d.insert_temp(shown_id(), (pass, r)));
+    }
+}
+
+fn apply_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.plan_apply")
+}
+
+/// Where the plan card's Apply stands this frame; the question keeps off it.
+pub(super) fn plan_apply_at(ctx: &egui::Context, rect: egui::Rect) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(apply_id(), (pass, rect)));
+}
+
+/// Moves the question off the plan card's Apply, once per address: after that it is the person's to place.
+fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
+    let pass = ctx.cumulative_pass_nr();
+    let Some((_, apply)) = ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(apply_id())).filter(|(p, _)| *p == pass) else {
+        return;
+    };
+    let moved = id.with(("off_apply", key));
+    let Some(w) = ctx.memory(|m| m.area_rect(id)).filter(|w| w.intersects(apply)) else {
+        return;
+    };
+    if ctx.data(|d| d.get_temp::<bool>(moved)).unwrap_or(false) {
+        return;
+    }
+    let (screen, gap) = (ctx.screen_rect(), space::SM);
+    // above it, below it, then beside it: the first place where the whole window fits
+    let spots = [
+        egui::pos2(w.left(), apply.top() - gap - w.height()),
+        egui::pos2(w.left(), apply.bottom() + gap),
+        egui::pos2(apply.left() - gap - w.width(), w.top()),
+        egui::pos2(apply.right() + gap, w.top()),
+    ];
+    if let Some(p) = spots.into_iter().find(|p| screen.contains_rect(egui::Rect::from_min_size(*p, w.size()))) {
+        // a centred window is placed by its centre
+        let pivot = egui::AreaState::load(ctx, id).map_or(egui::Align2::LEFT_TOP, |a| a.pivot);
+        crate::ui_kit::put_at("ddc.ai.pictures", pivot.pos_in_rect(&egui::Rect::from_min_size(p, w.size())));
+        ctx.data_mut(|d| d.insert_temp(moved, true));
+        ctx.request_repaint();
     }
 }
 

@@ -1459,6 +1459,40 @@ fn snap_consent_question_is_not_asked_where_pictures_are_allowed() {
 /// tests of this program run without it.
 const POPUP_ALONE: &str = "DDC_TEST_POPUP_BESIDE_QUESTION";
 
+/// The question never lies over the plan card's own Apply, on an AI tab or beside the panel.
+#[test]
+fn snap_consent_question_keeps_off_the_plan_apply() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the scripted model calls the generator
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::Ar] {
+        for cmd in [AiMode::Chat.command(), "ai.panel"] {
+            let cat = Catalog::new(lang);
+            let mut sh = Shell::new(lang, (1366.0, 768.0));
+            sh.app.prefs.ai_pictures.clear();
+            connect();
+            draft(&mut sh.app);
+            sh.app.run(cmd);
+            sh.settle();
+            let name = "https://api.example.com".to_string();
+            with(|st| st.picture_ask = Some((name.clone(), name.clone())));
+            for _ in 0..3 {
+                sh.settle();
+            }
+            let p = sh.settle();
+            let at = format!("{lang:?} {cmd}");
+            let Some(w) = sh.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.ai.pictures.window"))) else {
+                fails.push(format!("{at}: no question"));
+                continue;
+            };
+            match control(&p, &apply_label(&cat)) {
+                Some(c) if !w.intersects(c.rect) => {}
+                c => fails.push(format!("{at}: Apply {:?} under the question {w:?}", c.map(|c| c.rect))),
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+}
+
 /// The popup of a newer version never lies over the question: it stands beside it or waits, both
 /// answers can be clicked, and it is there after either of them.
 #[test]
