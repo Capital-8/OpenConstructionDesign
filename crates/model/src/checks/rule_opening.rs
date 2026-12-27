@@ -9,7 +9,6 @@ use ddc_geom::math::{v2, V2};
 
 use super::util::{ids, key, Sink, Within};
 use super::{CheckRule, CheckScope, Finding, Fix, Measure, Severity};
-use crate::walls::wall_offset0_or_centred;
 use crate::{Edit, Error, Model, OpeningSpec};
 
 pub(super) struct NoHost;
@@ -232,7 +231,7 @@ struct Body {
     a: V2,
     u: V2,
     len: f64,
-    /// Faces left and right of the axis, along its left normal; `offset0` is the right one.
+    /// Faces left and right of the axis, along its left normal.
     left: f64,
     right: f64,
     z0: f64,
@@ -259,16 +258,6 @@ fn depth(a: &[V2; 4], b: &[V2; 4]) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
-/// Do the plan boxes of two rectangles touch? Cheap, before `depth`.
-fn near(a: &[V2; 4], b: &[V2; 4]) -> bool {
-    let (x, y) = (|p: V2| p.x, |p: V2| p.y);
-    [x as fn(V2) -> f64, y].into_iter().all(|f| {
-        let span = |r: &[V2; 4]| r.iter().fold((f64::MAX, f64::MIN), |s, &p| (s.0.min(f(p)), s.1.max(f(p))));
-        let (p, q) = (span(a), span(b));
-        p.0 <= q.1 && q.0 <= p.1
-    })
-}
-
 /// Walls that cross a door or window of another wall. Walls along the host are left to `wall_overlap`.
 fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error> {
     let sql = format!(
@@ -282,12 +271,12 @@ fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Erro
         .query_map([], |r| {
             let (a, b) = (v2(r.get(2)?, r.get(3)?), v2(r.get(4)?, r.get(5)?));
             let t: f64 = r.get(7)?;
-            let right = wall_offset0_or_centred(r.get(6)?, t);
+            let left = r.get::<_, Option<f64>>(6)?.unwrap_or(t / 2.0);
             let len = (b - a).len();
             let (base, height): (f64, f64) = (r.get(8)?, r.get(9)?);
             let u = (b - a) * (1.0 / len.max(1e-12));
             let id = r.get(0)?;
-            Ok((id, Body { id, level: r.get(1)?, a, u, len, left: right + t, right, z0: base, z1: base + height }))
+            Ok((id, Body { id, level: r.get(1)?, a, u, len, left, right: left - t, z0: base, z1: base + height }))
         })?
         .collect::<Result<_, _>>()?;
     let mut levels: BTreeMap<i64, Vec<&Body>> = BTreeMap::new();
@@ -307,11 +296,7 @@ fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Erro
             if o.id == host.id || host.u.cross(o.u).abs() < 0.1 || o.z0 >= z1 - 1e-6 || o.z1 <= z0 + 1e-6 {
                 continue;
             }
-            let body = o.corners((0.0, o.len), (o.right, o.left));
-            if !near(&hole, &body) {
-                continue;
-            }
-            let deep = depth(&hole, &body);
+            let deep = depth(&hole, &o.corners((0.0, o.len), (o.right, o.left)));
             if deep > IN_OPENING && (w.has("opening", id) || w.has("wall", o.id)) {
                 s.add(
                     Severity::Warning,
