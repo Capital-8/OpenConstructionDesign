@@ -18,6 +18,8 @@ use crate::chunk_build::{
 use crate::perf::{
     self, BoxTree, Detail, FrameStats, GpuClass, HiZ, Motion, PerfConfig, Residency, Spend, TreeEv,
 };
+#[cfg(feature = "gpu")]
+use crate::box_faces::{Eye, Facing};
 use crate::scene::{is_translucent, Aabb, Scene, SceneMesh, Vertex, TAG_EDGE};
 #[cfg(feature = "gpu")]
 use crate::vpack::{pack_lines, pack_tris, Deq, Stream, StreamGpu, Tables, GPU_VERTEX_BYTES};
@@ -792,6 +794,7 @@ enum Src {
         centers: Arc<Vec<Vec3>>,
         group: u64,
         whole: bool,
+        facing: Option<Facing>,
     },
 }
 
@@ -1025,6 +1028,7 @@ struct Part {
     rows: Arc<Vec<[f32; 16]>>,
     centers: Arc<Vec<Vec3>>,
     elems: (u32, u32),
+    facing: Option<Facing>,
 }
 
 #[cfg(feature = "gpu")]
@@ -1271,6 +1275,7 @@ fn group_parts(g: &Instanced, proto_key: u64, glass: bool) -> Vec<Part> {
                 stamp: sf.finish(),
                 bounds,
                 triangles: tris * ks.len(),
+                facing: Facing::of(&rows),
                 rows: Arc::new(rows),
                 centers: Arc::new(centers),
                 elems,
@@ -1288,6 +1293,8 @@ struct Draw {
     edges: bool,
     /// Too small on screen for all its edges.
     short: bool,
+    /// Copies of a box of which only the faces around this corner can be seen.
+    corner: Option<u8>,
     prepass: bool,
     dist: f32,
     placed: Placed,
@@ -1442,6 +1449,10 @@ pub struct Chunks {
     /// Compacted rows of the CPU path by (view, chunk key): count, rows stamp, camera, mesh box.
     cpu_rows: HashMap<(u32, u64), CpuRows>,
     cull_view: u32,
+    /// Nothing opens, moves or shows through the solids of this frame, so faces turned away stay hidden.
+    pub(crate) closed: bool,
+    #[cfg(test)]
+    pub(crate) whole_boxes: bool,
     /// Extra usage of placement row buffers (storage for the GPU culling).
     row_usage: wgpu::BufferUsages,
 }
@@ -1499,6 +1510,9 @@ impl Default for Chunks {
             cpu_cull: false,
             cpu_rows: HashMap::new(),
             cull_view: 0,
+            closed: false,
+            #[cfg(test)]
+            whole_boxes: false,
             row_usage: wgpu::BufferUsages::empty(),
         }
     }
@@ -1968,6 +1982,7 @@ impl Chunks {
                         centers: part.centers.clone(),
                         group: g.key,
                         whole: g.whole,
+                        facing: part.facing,
                     },
                     gpu: None,
                     gpu_stamp: 0,
@@ -2303,6 +2318,9 @@ impl Chunks {
             u64::MAX
         };
         let edges_ok = !big || self.motion.still_frames() >= 2;
+        let (closed, from) = (lean && self.closed, Eye::of(&vp, eye));
+        #[cfg(test)]
+        let closed = closed && !self.whole_boxes;
         let mut visible = std::mem::take(&mut self.visible);
         visible.clear();
         let mut wanted = std::mem::take(&mut self.wanted);
@@ -2361,6 +2379,7 @@ impl Chunks {
                                 pre += u64::from(prepass);
                                 visible.push(Draw {
                                     short: false,
+                                    corner: None,
                                     chunk: i,
                                     level: None,
                                     edges,
@@ -2376,7 +2395,7 @@ impl Chunks {
                     }
                 },
                 Src::Inst {
-                    proto, rows, group, whole, ..
+                    proto, rows, group, whole, facing, ..
                 } => {
                     let Some(p) = self.protos.get(proto) else {
                         continue;
@@ -2433,6 +2452,12 @@ impl Chunks {
                         Some(l) => {
                             // nearest first: what the budget cannot hold at this level is drawn at a coarser one
                             let n = rows.len() as u64;
+                            // at rest every triangle is drawn: the picture there is the exact one
+                            let corner = |k: usize| {
+                                let b = p.gpu[k].as_ref().filter(|_| closed && !c.glass)?.tri.closed_box()?;
+                                facing.as_ref()?.corner(b, from)
+                            };
+                            let tris = |k: usize| n * if corner(k).is_some() { 6 } else { p.levels[k].triangles.len() as u64 };
                             let join = moving
                                 && l == p.box_level
                                 && !c.glass
@@ -2451,9 +2476,9 @@ impl Chunks {
                             }
                             // the box itself is below every level `fit_level` looks at
                             let fit = if l == p.box_level {
-                                spend.take(1, 12 * n).then_some(l)
+                                spend.take(1, tris(l)).then_some(l)
                             } else {
-                                perf::fit_level(&mut spend, l, p.box_level, |k| p.levels[k].triangles.len() as u64 * n, |k| p.gpu[k].is_some())
+                                perf::fit_level(&mut spend, l, p.box_level, tris, |k| p.gpu[k].is_some())
                             };
                             if fit != Some(l) {
                                 for k in l + 1..p.box_level {
@@ -2477,6 +2502,7 @@ impl Chunks {
                                     && perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag * widest_scale(rows) < edge_px;
                                 visible.push(Draw {
                                     short,
+                                    corner: corner(l),
                                     chunk: i,
                                     level: p.gpu[l].clone(),
                                     edges: edges && l == 0,
@@ -3039,6 +3065,10 @@ impl Chunks {
         match (&c.gpu, &d.level) {
             (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
             (Some(Gpu::Rows(b, k)), Some(l)) => {
+                let faces = |pass: &mut wgpu::RenderPass<'_>, inst| match d.corner {
+                    Some(c) => l.tri.draw_corner(pass, c, inst),
+                    None => l.tri.draw(pass, inst),
+                };
                 match (d.placed, &self.cull_gpu) {
                     (Placed::Gpu, Some(gc)) => {
                         let (i, f, _) = l.tri.indirect();
@@ -3050,7 +3080,7 @@ impl Chunks {
                     (Placed::Cpu(n), _) => {
                         if let Some(e) = self.cpu_rows.get(&(self.cull_view, c.key)) {
                             pass.set_vertex_buffer(1, e.buf.slice(..));
-                            return l.tri.draw(pass, 0..n);
+                            return faces(pass, 0..n);
                         }
                     }
                     _ => {}
@@ -3060,7 +3090,7 @@ impl Chunks {
                     return 0;
                 }
                 pass.set_vertex_buffer(1, b.slice(..));
-                l.tri.draw(pass, 0..*k)
+                faces(pass, 0..*k)
             }
             _ => 0,
         }

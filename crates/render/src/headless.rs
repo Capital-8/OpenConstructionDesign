@@ -612,6 +612,7 @@ mod tests {
 
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
     mod box_copies_tests;
+    mod box_faces_tests;
     mod edges_tests;
     mod glass_tests;
     mod rest_tests;

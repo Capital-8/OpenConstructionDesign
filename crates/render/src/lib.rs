@@ -5,6 +5,8 @@
 
 pub mod accum;
 pub mod anchor;
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+mod box_faces;
 pub mod buflimit;
 pub mod camera;
 #[cfg(feature = "gpu")]
