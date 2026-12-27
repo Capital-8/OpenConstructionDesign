@@ -528,9 +528,10 @@ impl Model {
             let mut st = db.prepare(&format!(
                 "SELECT coalesce(q.length,0), coalesce(q.volume,0), coalesce(t.material,'') \
                  FROM \"{table}\" e LEFT JOIN member_type t ON t.id=e.mtype \
-                 LEFT JOIN member_qty q ON q.kind='{kind}' AND q.ref=e.id WHERE e.level=?1"
+                 LEFT JOIN member_qty q ON q.kind='{kind}' AND q.ref=e.id WHERE e.level=?1 AND NOT {}",
+                hidden_sql(&format!("'{table}'"), "e.id")
             ))?;
-            let rows = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let rows = st.query_map(params![level, option], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             for r in rows {
                 let (l, v, m): (f64, f64, String) = r?;
                 add(key, 1, l, 0.0, v, &m);
@@ -544,8 +545,12 @@ impl Model {
             }
             let n: i64 = db
                 .query_row(
-                    &format!("SELECT count(*) FROM \"{table}\" WHERE level=?1 AND {}", crate::counted_rows(table)),
-                    [level],
+                    &format!(
+                        "SELECT count(*) FROM \"{table}\" WHERE level=?1 AND {} AND NOT {}",
+                        crate::counted_rows(table),
+                        hidden_sql(&format!("'{table}'"), &format!("\"{table}\".id"))
+                    ),
+                    params![level, option],
                     |r| r.get(0),
                 )
                 .unwrap_or(0);
@@ -555,29 +560,45 @@ impl Model {
             add(key, n as usize, 0.0, 0.0, 0.0, "");
             let mut st = db.prepare(&format!(
                 "SELECT q.length, q.volume, q.material FROM struct_qty q JOIN \"{table}\" e \
-                 ON e.id=q.ref WHERE q.kind=?1 AND e.level=?2"
+                 ON e.id=q.ref WHERE e.level=?1 AND q.kind=?3 AND NOT {}",
+                hidden_sql(&format!("'{table}'"), "e.id")
             ))?;
-            let rows = st.query_map(params![crate::struct_ext::quantity_kind(table), level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let rows = st.query_map(params![level, option, crate::struct_ext::quantity_kind(table)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             for r in rows {
                 let (l, v, m): (f64, f64, String) = r?;
                 add(key, 0, l, 0.0, v, &m);
             }
         }
-        // roofs: the area of each is that of its largest layer, not the sum of the layers
-        let roof_area: f64 = db
-            .query_row(
-                "SELECT coalesce(sum(a),0) FROM (SELECT max(q.area) a FROM roof_qty q JOIN roof r ON r.id=q.roof                  WHERE r.level=?1 GROUP BY r.id)",
-                [level],
-                |r| r.get(0),
-            )
-            .unwrap_or(0.0);
-        add("roof", 0, 0.0, roof_area, 0.0, "");
-        // parametric solids (script members, plates, free forms) by their IFC class
-        let mut st = db.prepare(
-            "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \
-             LEFT JOIN solid_qty q ON q.solid=s.id WHERE s.void=0 AND s.level=?1",
+        // layered roofs and ceilings: the area of each is that of its largest layer, the volume of all
+        for table in ["roof", "ceiling"] {
+            let (area, volume): (f64, f64) = db.query_row(
+                &format!(
+                    "SELECT coalesce(sum(a),0), coalesce(sum(v),0) FROM (SELECT max(q.area) a, sum(q.volume) v \
+                     FROM {table}_qty q JOIN {table} e ON e.id=q.{table} WHERE e.level=?1 AND NOT {} GROUP BY e.id)",
+                    hidden_sql(&format!("'{table}'"), "e.id")
+                ),
+                params![level, option],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            add(table, 0, 0.0, area, volume, "");
+        }
+        let stairs: f64 = db.query_row(
+            &format!(
+                "SELECT coalesce(sum(q.volume),0) FROM stair_qty q JOIN stair e ON e.id=q.stair \
+                 WHERE e.level=?1 AND NOT {}",
+                hidden_sql("'stair'", "e.id")
+            ),
+            params![level, option],
+            |r| r.get(0),
         )?;
-        let rows = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        add("stair", 0, 0.0, 0.0, stairs, "");
+        // parametric solids (script members, plates, free forms) by their IFC class
+        let mut st = db.prepare(&format!(
+            "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \
+             LEFT JOIN solid_qty q ON q.solid=s.id WHERE s.void=0 AND s.level=?1 AND NOT {}",
+            hidden_sql("'solid'", "s.id")
+        ))?;
+        let rows = st.query_map(params![level, option], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         for r in rows {
             let (class, def, m, v): (Option<String>, String, String, f64) = r?;
             let key = solid_category(class.as_deref());
@@ -650,6 +671,52 @@ pub fn category_counts(m: &Model) -> Vec<(&'static str, i64)> {
 mod tests {
     use super::LevelTotals;
     use crate::sections::tests::house;
+
+    #[test]
+    fn categories_leave_out_other_options_and_carry_roof_and_ceiling_figures() {
+        use crate::{CeilingSpec, ColumnSpec, LayerSpec, Model, RoofKind, RoofSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let member_type = m.add_member_type("C", &crate::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let top = m.add_level("L2", 3.0).unwrap();
+        let columns: Vec<i64> = [(1.0, 1.0), (3.0, 1.0)]
+            .iter()
+            .map(|&at| {
+                let s = ColumnSpec {
+                    level,
+                    top_level: Some(top),
+                    member_type,
+                    structural: true,
+                    at,
+                    base_offset: 0.0,
+                    top_offset: 0.0,
+                    rotation: 0.0,
+                    top_at: None,
+                };
+                m.add_column(&s).unwrap()
+            })
+            .collect();
+        let (set, primary) = m.add_option_set("S", "A").unwrap();
+        let other = m.add_option(set, "B").unwrap();
+        m.add_to_option(primary, &[("col".into(), columns[0])]).unwrap();
+        m.add_to_option(other, &[("col".into(), columns[1])]).unwrap();
+        let slab_type = m.add_slab_type("T", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let outer = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
+        m.add_ceiling(&CeilingSpec { level, slab_type, height: 2.6, outer, holes: vec![] }).unwrap();
+
+        let all = m.level_totals().unwrap();
+        let of = |key: &str| all[0].categories.iter().find(|c| c.key == key).unwrap().clone();
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} for {b}");
+        assert_eq!(of("column").count, 1);
+        near(of("column").volume, 0.3 * 0.3 * 3.0);
+        near(of("roof").area, 80.0);
+        near(of("roof").volume, 80.0 * 0.2);
+        near(of("ceiling").area, 20.0);
+        near(of("ceiling").volume, 20.0 * 0.2);
+    }
 
     #[test]
     fn totals_sum_levels_and_match_house() {
