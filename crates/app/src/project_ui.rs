@@ -248,7 +248,7 @@ fn h_save_copy(a: &mut EditorApp) {
     let Some(target) = pick_save_path(a) else {
         return;
     };
-    if a.ed.project.path().is_some_and(|p| p == target.as_path()) {
+    if a.ed.is_own_file(&target) {
         status(a, "ai.copy.same");
         return;
     }
@@ -258,16 +258,28 @@ fn h_save_copy(a: &mut EditorApp) {
         return;
     }
     let keep = crate::file_pick::confirm_yes_no(a.sh.cat.t("ai.copy.title"), a.sh.cat.t("ai.copy.journal"));
-    match a.ed.model.save_shared_copy(&target, keep, &mut |_, _| Ok(())) {
+    match a.ed.save_copy_to(&target, keep) {
         Ok(()) => {
             let name = file_name(&target);
             a.ed.status = Some(a.sh.cat.tf("ai.copy.done", &[("name", name.as_str())]));
         }
+        Err(ProjectError::Locked(_)) => locked_target(a, &target),
         Err(e) => {
-            let kind = crate::io_kind::model_kind(&e);
+            let kind = match &e {
+                ProjectError::Model(m) => crate::io_kind::model_kind(m),
+                _ => crate::io_kind::kind_of_text(&e.to_string()),
+            };
             save_fail::report_as(a, kind, &e.to_string(), Again::Copy);
         }
     }
+}
+
+/// The file to be written is open in another window.
+fn locked_target(a: &mut EditorApp, target: &Path) {
+    let name = file_name(target);
+    let title = a.sh.cat.t("project.locked.title");
+    let body = a.sh.cat.tf("project.locked_save.body", &[("name", name.as_str())]);
+    a.project_ui.notice = Some(Notice::Plain { title, body });
 }
 
 /// New project, after the unsaved-changes prompt.
@@ -803,12 +815,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     let lock = match a.ed.project.claim(&target) {
         Ok(l) => l,
         Err(LockError::Busy) => {
-            let name = file_name(&target);
-            let title = a.sh.cat.t("project.locked.title");
-            let body =
-                a.sh.cat
-                    .tf("project.locked_save.body", &[("name", name.as_str())]);
-            a.project_ui.notice = Some(Notice::Plain { title, body });
+            locked_target(a, &target);
             return false;
         }
         Err(LockError::Io(e)) => {
