@@ -86,7 +86,7 @@ pub(crate) fn form_key(def: &str) -> u64 {
 }
 
 /// [`proto_keyed`] with the definition text of `f` at hand.
-fn proto_text(f: &Form, def: &str) -> (u64, Arc<Built>) {
+pub(crate) fn proto_text(f: &Form, def: &str) -> (u64, Arc<Built>) {
     let key = form_key(def);
     let b = cached(&PROTO, key, || {
         Arc::new(Built {
