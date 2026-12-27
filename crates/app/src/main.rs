@@ -133,12 +133,16 @@ fn args() -> Args {
 }
 
 /// Windows marks the wheel messages of a touchpad pinch with Ctrl; the window passes only the keys on.
+/// The messages also have the time of each key press.
 #[cfg(target_os = "windows")]
 fn watch_pinch(loop_builder: &mut eframe::EventLoopBuilder<eframe::UserEvent>) {
     use winit::platform::windows::EventLoopBuilderExtWindows;
     loop_builder.with_msg_hook(|msg| {
         // SAFETY: the event loop hands over the message it is about to dispatch.
-        unsafe { ddc_app::nav_keys::pinch::note(msg) };
+        unsafe {
+            ddc_app::nav_keys::pinch::note(msg);
+            ddc_app::key_times::note_message(msg);
+        }
         false
     });
 }

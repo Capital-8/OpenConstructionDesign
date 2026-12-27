@@ -150,6 +150,7 @@ pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;
 pub mod input_frames;
+pub mod key_times;
 pub mod interact;
 pub mod headless_file;
 pub mod build_record;
