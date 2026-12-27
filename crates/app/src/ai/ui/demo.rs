@@ -144,7 +144,32 @@ impl ddc_ai::Provider for Paced {
 
 /// `pinned:<demo>` and `collapsed:<demo>` seed the demo, then put the assistant in that mode;
 /// a bare name leaves the card open over the views.
+/// `asked:<demo>` is `hosted:<demo>` with the question about pictures open.
+/// `hosted:<demo>` shows it beside a provider on the internet that has no picture answer yet.
 pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
+    if let Some(name) = which.strip_prefix("asked-long:") {
+        seed(app, &format!("hosted:{name}"))?;
+        let to = format!("https://models.example.com/{}", "a-long-part/".repeat(40));
+        with(|st| st.picture_ask = Some((to.clone(), to)));
+        return Ok(());
+    }
+    if let Some(name) = which.strip_prefix("asked:") {
+        seed(app, &format!("hosted:{name}"))?;
+        let to = "https://models.example.com".to_string();
+        with(|st| st.picture_ask = Some((to.clone(), to)));
+        return Ok(());
+    }
+    if let Some(name) = which.strip_prefix("hosted:") {
+        seed_in(app, name)?;
+        app.ed.model.set_ai_policy("egress.snapshots", "1").map_err(|e| e.to_string())?;
+        app.prefs.ai_pictures.clear();
+        with(|st| {
+            for p in &mut st.profiles {
+                p.base_url = "https://models.example.com/v1".to_string();
+            }
+        });
+        return Ok(());
+    }
     let (mode, name) = match which.split_once(':') {
         Some(("pinned", n)) => (Some(super::card::Mode::Pinned), n),
         Some(("collapsed", n)) => (Some(super::card::Mode::Collapsed), n),

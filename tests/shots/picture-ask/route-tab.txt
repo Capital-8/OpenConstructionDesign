@@ -1,0 +1,15 @@
+# From the Chat tab at 1366x768 the window is made small, then Ctrl+J and the quick panel: the question stays.
+size 1366x768
+ai-demo hosted:steps
+run ai.mode_chat
+frames 40
+shot 1-tab-1366.png
+resize 800x520
+frames 40
+shot 2-tab-800.png
+key ctrl+j
+frames 40
+shot 3-ctrl-j-800.png
+run ai.panel
+frames 40
+shot 4-panel-800.png

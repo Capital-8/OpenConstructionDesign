@@ -1,0 +1,7 @@
+# An ordinary message while the question about pictures is open: it stands beside the question.
+size 1366x768
+ai-demo asked:chat
+frames 40
+error The file could not be saved
+frames 4
+shot message.png

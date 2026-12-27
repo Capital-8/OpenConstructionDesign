@@ -1,0 +1,6 @@
+# The settings window while a question about pictures is open: the question waits, then comes back.
+size 1366x768
+ai-demo hosted:steps
+run ai.settings
+frames 40
+shot settings.png
