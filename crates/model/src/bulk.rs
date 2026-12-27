@@ -732,7 +732,7 @@ impl Model {
                             }
                             followed.push(m.wall);
                         }
-                        let columns = if follow {
+                        let columns = if true {
                             crate::floor_follow::plan_columns(
                                 db, *id, *level, *offset, &busy_columns, &mut note,
                             )?
