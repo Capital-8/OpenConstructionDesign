@@ -23,5 +23,12 @@
  "joint.err.kind": "Denne typen knutepunkt har ennå ingen fasthetskontroll.",
  "joint.err.no_loads": "Det finnes ingen laster: legg først til et lasttilfelle.",
  "joint.err.no_forces": "Delene i dette knutepunktet er ikke med i rammeberegningen.",
- "joint.err.calc": "Rammen kunne ikke beregnes: {why}"
+ "joint.err.calc": "Rammen kunne ikke beregnes: {why}",
+ "joint.fails": "Resultat: styrken er ikke nok.",
+ "joint.open": "Resultat: ikke fullstendig kontrollert. Platebøyning, hevarmkrefter og blokkutrivning beregnes ikke.",
+ "joint.open.strengths": "Fasthet ikke oppgitt: {list}.",
+ "joint.stage.frame": "Leser rammen",
+ "joint.stage.equations": "Løser likninger",
+ "joint.stage.cases": "Lasttilfeller",
+ "joint.stage.combos": "Kombinasjoner"
 }

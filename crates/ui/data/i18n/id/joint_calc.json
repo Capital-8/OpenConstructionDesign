@@ -23,5 +23,12 @@
  "joint.err.kind": "Jenis sambungan ini belum memiliki pemeriksaan kekuatan.",
  "joint.err.no_loads": "Tidak ada beban: tambahkan kasus beban dahulu.",
  "joint.err.no_forces": "Elemen sambungan ini tidak termasuk perhitungan rangka.",
- "joint.err.calc": "Rangka tidak dapat dihitung: {why}"
+ "joint.err.calc": "Rangka tidak dapat dihitung: {why}",
+ "joint.fails": "Hasil: kekuatan tidak cukup.",
+ "joint.open": "Hasil: belum diperiksa sepenuhnya. Lentur pelat, efek ungkit, dan robek blok tidak dihitung.",
+ "joint.open.strengths": "Kekuatan belum diisi: {list}.",
+ "joint.stage.frame": "Membaca rangka",
+ "joint.stage.equations": "Menyelesaikan persamaan",
+ "joint.stage.cases": "Kasus beban",
+ "joint.stage.combos": "Kombinasi"
 }

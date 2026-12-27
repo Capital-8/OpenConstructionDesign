@@ -1369,7 +1369,7 @@ fn joint(t: &mut B, kind: &str, members: Vec<(String, i64)>) -> i64 {
 
 #[test]
 fn joint_forces_balance_the_load_of_the_frame() {
-    use ddc_calc::joint::{joint_forces, JointError};
+    use ddc_calc::joint::{joint_forces, joint_forces_watched, missing, verdict, JointError, Missing, Verdict};
     let p = 10e3;
     let (mut t, col, beam) = bracket(p);
     let plate = joint(&mut t, "rigid_end_plate", vec![("column".into(), col), ("beam".into(), beam)]);
@@ -1397,6 +1397,16 @@ fn joint_forces_balance_the_load_of_the_frame() {
     assert_eq!((r.len(), r[0].member), (1, 1));
     assert!(r[0].bolts[0].set == "U" && r[0].bolts[0].of.tension > 1e4, "{r:?}");
     assert!(r[0].ratio().unwrap() > 0.0 && r[0].moment > 1.5 * p * 3.5 && !r[0].unmet, "{r:?}");
+    // everything given and nothing over its limit: still not a full check
+    let strong = ddc_geom::steel::load::Strengths { shear: Some(3e9), tension: Some(3e9), bearing: Some(3e9), weld: Some(3e9) };
+    let r = j.check(&strong);
+    assert!(r[0].ratio().unwrap() < 1.0, "{r:?}");
+    assert_eq!((verdict(&r), missing(&r, &strong)), (Verdict::NotFullyChecked, Missing::default()));
+    let weak = ddc_geom::steel::load::Strengths { shear: Some(1e6), weld: None, ..strong };
+    let r = j.check(&weak);
+    assert_eq!((verdict(&r), missing(&r, &weak)), (Verdict::Fails, Missing { weld: true, ..Missing::default() }));
+    // told to stop, the solve gives no forces
+    assert!(joint_forces_watched(&t.m, plate, None, &mut |_, _, _| false).is_err());
     // without a load case there is nothing to say
     t.m.delete_load_case(q, "manual").unwrap();
     assert!(matches!(joint_forces(&t.m, plate, None), Err(JointError::NoLoads)));

@@ -389,6 +389,7 @@ pub struct EditorApp {
     pub mep_browser: crate::mep_browser::MepBrowser,
     pub pointcloud: crate::pointcloud::PcUi,
     pub hvac_values: crate::hvac_values::HvacValues,
+    pub joint_calc: crate::joint_calc_ui::State,
     pub country_values: crate::country_values::CountryValues,
     pub circuit_edit: crate::circuit_edit::CircuitEdit,
     /// "Level" window: (id of the level being edited or None for a new one, name, elevation as text).
@@ -673,6 +674,7 @@ impl EditorApp {
             mep_browser: Default::default(),
             pointcloud: Default::default(),
             hvac_values: Default::default(),
+            joint_calc: Default::default(),
             country_values: Default::default(),
             circuit_edit: Default::default(),
             level_edit: None,

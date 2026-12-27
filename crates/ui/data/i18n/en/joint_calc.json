@@ -23,5 +23,12 @@
  "joint.err.kind": "This kind of joint has no strength check yet.",
  "joint.err.no_loads": "There are no loads: add a load case first.",
  "joint.err.no_forces": "The members of this joint are not part of the frame calculation.",
- "joint.err.calc": "The frame could not be calculated: {why}"
+ "joint.err.calc": "The frame could not be calculated: {why}",
+ "joint.fails": "Result: not strong enough.",
+ "joint.open": "Result: not fully checked. Plate bending, prying and block tearing are not calculated.",
+ "joint.open.strengths": "No strength given: {list}.",
+ "joint.stage.frame": "Reading the frame",
+ "joint.stage.equations": "Solving equations",
+ "joint.stage.cases": "Load cases",
+ "joint.stage.combos": "Combinations"
 }

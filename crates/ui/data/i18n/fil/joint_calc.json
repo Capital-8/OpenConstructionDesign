@@ -23,5 +23,12 @@
  "joint.err.kind": "Wala pang pagsuri ng lakas para sa ganitong uri ng dugtungan.",
  "joint.err.no_loads": "Walang karga: magdagdag muna ng load case.",
  "joint.err.no_forces": "Hindi kasama sa kalkulasyon ng frame ang mga bahagi ng dugtungang ito.",
- "joint.err.calc": "Hindi makalkula ang frame: {why}"
+ "joint.err.calc": "Hindi makalkula ang frame: {why}",
+ "joint.fails": "Resulta: kulang ang tibay.",
+ "joint.open": "Resulta: hindi pa lubos na nasuri. Hindi kinakalkula ang pagbaluktot ng plato, epekto ng pagsikwat at pagkapunit ng bloke.",
+ "joint.open.strengths": "Walang ibinigay na tibay: {list}.",
+ "joint.stage.frame": "Binabasa ang balangkas",
+ "joint.stage.equations": "Nilulutas ang mga ekwasyon",
+ "joint.stage.cases": "Mga kaso ng karga",
+ "joint.stage.combos": "Mga kombinasyon"
 }

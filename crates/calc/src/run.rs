@@ -6,7 +6,7 @@
 //! hash, and the blob makes any run re-solvable ([`frame_from_json`]).
 
 use ddc_fem::{Axes, Combo, FemError, Frame, Load as FLoad, LoadCase, Material, Member};
-use ddc_fem::{Options, Orient, Restraint, Section, Solution, Support};
+use ddc_fem::{Options, Orient, Restraint, Section, Solution, Support, Watch};
 use ddc_model::{CalcRun, Model};
 use serde_json::{json, Value as J};
 use sha2::{Digest, Sha256};
@@ -274,6 +274,7 @@ fn map_fem(inp: &CalcInput, e: FemError) -> Issue {
             Issue::block("unstable", key, note)
         }
         FemError::Input(s) => Issue::block("solver_input", "global", s),
+        FemError::Stopped => Issue::block("stopped", "global", String::new()),
     }
 }
 
@@ -305,18 +306,32 @@ pub fn solve_input(inp: CalcInput, opt: &Options) -> Result<RunOutcome, CalcErro
     solve_input_modal(inp, opt, None)
 }
 
+/// [`solve_input`] that reports to `watch`; a stopped solve is a blocking issue `stopped`.
+pub fn solve_input_watched(inp: CalcInput, opt: &Options, watch: Watch) -> Result<RunOutcome, CalcError> {
+    solve_all(inp, opt, None, watch)
+}
+
 /// [`solve_input`] plus modal and response-spectrum analysis; a modal failure is a warning.
 pub fn solve_input_modal(
     inp: CalcInput,
     opt: &Options,
     modal: Option<&crate::seismic::ModalSpec>,
 ) -> Result<RunOutcome, CalcError> {
+    solve_all(inp, opt, modal, &mut |_, _, _| true)
+}
+
+fn solve_all(
+    inp: CalcInput,
+    opt: &Options,
+    modal: Option<&crate::seismic::ModalSpec>,
+    watch: Watch,
+) -> Result<RunOutcome, CalcError> {
     if inp.blocking() {
         return Err(CalcError::Blocked(inp.issues.clone()));
     }
     let bytes = hashed_json(&inp, opt, modal).to_string().into_bytes();
     let hash = input_hash(&bytes);
-    let sol = match ddc_fem::solve(&inp.frame, opt) {
+    let sol = match ddc_fem::solve_watched(&inp.frame, opt, watch) {
         Ok(s) => s,
         Err(e) => {
             let mut v = inp.issues.clone();

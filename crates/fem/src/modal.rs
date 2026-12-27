@@ -381,7 +381,7 @@ pub fn modal(fr: &Frame, opt: &Options, mo: &ModalOptions) -> Result<ModalResult
     if mo.modes == 0 {
         return Err(bad("ask for at least one mode"));
     }
-    let asm = assemble(fr, opt, true)?;
+    let asm = assemble(fr, opt, true, &mut |_, _, _| true)?;
     let neq = asm.kdiag.len();
     let mass = build_mass(fr, mo, &asm.els, &asm.eq)?;
     let md = mass.diagonal();

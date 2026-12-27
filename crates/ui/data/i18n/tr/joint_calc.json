@@ -23,5 +23,12 @@
  "joint.err.kind": "Bu birleşim türü için henüz dayanım denetimi yok.",
  "joint.err.no_loads": "Yük yok: önce bir yük durumu ekleyin.",
  "joint.err.no_forces": "Bu birleşimin elemanları çerçeve hesabında yer almıyor.",
- "joint.err.calc": "Çerçeve hesaplanamadı: {why}"
+ "joint.err.calc": "Çerçeve hesaplanamadı: {why}",
+ "joint.fails": "Sonuç: dayanım yetersiz.",
+ "joint.open": "Sonuç: tam kontrol edilmedi. Levha eğilmesi, kaldıraç etkisi ve blok yırtılması hesaplanmaz.",
+ "joint.open.strengths": "Dayanım girilmedi: {list}.",
+ "joint.stage.frame": "Çerçeve okunuyor",
+ "joint.stage.equations": "Denklemler çözülüyor",
+ "joint.stage.cases": "Yük durumları",
+ "joint.stage.combos": "Kombinasyonlar"
 }

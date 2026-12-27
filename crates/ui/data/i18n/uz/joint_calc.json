@@ -23,5 +23,12 @@
  "joint.err.kind": "Tugunning bu turi uchun mustahkamlik tekshiruvi hali yo‘q.",
  "joint.err.no_loads": "Yuklama yo‘q: avval yuklama holatini qo‘shing.",
  "joint.err.no_forces": "Bu tugunning elementlari rama hisobiga kirmaydi.",
- "joint.err.calc": "Ramani hisoblab bo‘lmadi: {why}"
+ "joint.err.calc": "Ramani hisoblab bo‘lmadi: {why}",
+ "joint.fails": "Natija: mustahkamlik yetarli emas.",
+ "joint.open": "Natija: to‘liq tekshirilmagan. Plastina egilishi, richag ta’siri va blok yirtilishi hisoblanmaydi.",
+ "joint.open.strengths": "Mustahkamlik berilmagan: {list}.",
+ "joint.stage.frame": "Rama o‘qilmoqda",
+ "joint.stage.equations": "Tenglamalar yechilmoqda",
+ "joint.stage.cases": "Yuklama holatlari",
+ "joint.stage.combos": "Birikmalar"
 }

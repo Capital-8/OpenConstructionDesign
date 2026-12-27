@@ -23,5 +23,12 @@
  "joint.err.kind": "이 종류의 접합부는 아직 강도 검토가 없습니다.",
  "joint.err.no_loads": "하중이 없습니다. 먼저 하중 케이스를 추가하세요.",
  "joint.err.no_forces": "이 접합부의 부재는 골조 계산에 포함되지 않습니다.",
- "joint.err.calc": "골조를 계산할 수 없습니다: {why}"
+ "joint.err.calc": "골조를 계산할 수 없습니다: {why}",
+ "joint.fails": "결과: 강도가 부족합니다.",
+ "joint.open": "결과: 전부 검토되지 않았습니다. 판 휨, 지렛대 작용, 블록 전단 파단은 계산하지 않습니다.",
+ "joint.open.strengths": "강도 미입력: {list}.",
+ "joint.stage.frame": "골조 읽는 중",
+ "joint.stage.equations": "방정식 푸는 중",
+ "joint.stage.cases": "하중 케이스",
+ "joint.stage.combos": "조합"
 }

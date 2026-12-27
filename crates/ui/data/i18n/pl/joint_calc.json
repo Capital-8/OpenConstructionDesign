@@ -23,5 +23,12 @@
  "joint.err.kind": "Ten rodzaj węzła nie ma jeszcze sprawdzenia nośności.",
  "joint.err.no_loads": "Brak obciążeń: najpierw dodaj przypadek obciążenia.",
  "joint.err.no_forces": "Elementy tego węzła nie wchodzą do obliczenia ramy.",
- "joint.err.calc": "Nie udało się obliczyć ramy: {why}"
+ "joint.err.calc": "Nie udało się obliczyć ramy: {why}",
+ "joint.fails": "Wynik: za mała nośność.",
+ "joint.open": "Wynik: sprawdzono nie w pełni. Zginanie blachy, efekt dźwigni i rozerwanie blokowe nie są obliczane.",
+ "joint.open.strengths": "Nie podano wytrzymałości: {list}.",
+ "joint.stage.frame": "Odczyt ramy",
+ "joint.stage.equations": "Rozwiązywanie równań",
+ "joint.stage.cases": "Przypadki obciążeń",
+ "joint.stage.combos": "Kombinacje"
 }

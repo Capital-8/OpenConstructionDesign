@@ -10,6 +10,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
   bare load cases with a note), are spread elastically over bolts and welds and compared with the
   design strengths you enter; the project keeps them, none is built in. Covers foot plates, pinned
   joints, rigid end plates and the bolts of gussets. The result is preliminary, not a design proof.
+  The calculation runs beside the window with its stage, count, time and Cancel. The result never
+  reads as a full check: it names what is not calculated and which strengths are not given.
 
 ## 2.1.3 (unreleased)
 

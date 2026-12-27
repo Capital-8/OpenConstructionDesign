@@ -23,5 +23,12 @@
  "joint.err.kind": "Za ovu vrstu spoja još nema provjere nosivosti.",
  "joint.err.no_loads": "Nema opterećenja: prvo dodajte slučaj opterećenja.",
  "joint.err.no_forces": "Elementi ovog spoja nisu dio proračuna okvira.",
- "joint.err.calc": "Okvir se nije mogao izračunati: {why}"
+ "joint.err.calc": "Okvir se nije mogao izračunati: {why}",
+ "joint.fails": "Rezultat: nosivost nije dovoljna.",
+ "joint.open": "Rezultat: nije potpuno provjereno. Savijanje ploče, efekt poluge i trganje bloka ne računaju se.",
+ "joint.open.strengths": "Čvrstoća nije zadana: {list}.",
+ "joint.stage.frame": "Čitanje okvira",
+ "joint.stage.equations": "Rješavanje jednadžbi",
+ "joint.stage.cases": "Slučajevi opterećenja",
+ "joint.stage.combos": "Kombinacije"
 }
