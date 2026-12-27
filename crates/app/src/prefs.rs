@@ -594,11 +594,10 @@ impl Prefs {
         let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
             + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
         auto + &projects + &shell + &format!(
-            "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nlength_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
+            "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
             self.area_decimals,
             self.volume_decimals,
-            self.length_decimals,
             self.frac_denominator,
             u8::from(self.small_area_in2),
             self.theme,
