@@ -166,6 +166,48 @@ fn written_since_note(work: &Path, project: &Path) -> bool {
     }
 }
 
+/// Versions written from outside kept beside one project: older ones go.
+const KEPT_MAX: usize = 5;
+
+/// Copies `target` to `<stem>.kept-<at>[-n]`; never over a different version.
+fn keep_copy(target: &Path, stem: &str, at: &str) -> std::io::Result<PathBuf> {
+    let new = std::fs::read(target)?;
+    let mut n = 1;
+    let kept = loop {
+        let tail = if n == 1 { String::new() } else { format!("-{n}") };
+        let to = target.with_file_name(format!("{stem}.kept-{at}{tail}.{PROJECT_EXT}"));
+        match std::fs::read(&to) {
+            // a save that failed after keeping it, run again
+            Ok(old) if old == new => return Ok(to),
+            Ok(_) => n += 1,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break to,
+            Err(e) => return Err(e),
+        }
+    };
+    std::fs::copy(target, &kept)?;
+    let head = format!("{stem}.kept-");
+    let mut others: Vec<(u128, PathBuf)> = target
+        .parent()
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let rest = name.strip_prefix(&head)?.strip_suffix(PROJECT_EXT)?.strip_suffix('.')?;
+            let time = rest.split('-').next()?.parse().ok()?;
+            Some((time, e.path()))
+        })
+        .filter(|(_, p)| *p != kept)
+        .collect();
+    others.sort();
+    let over = (others.len() + 1).saturating_sub(KEPT_MAX);
+    for (_, p) in others.into_iter().take(over) {
+        let _ = std::fs::remove_file(p);
+    }
+    Ok(kept)
+}
+
 /// Private working copy of the open project, removed with this value unless a panic is
 /// unwinding. A lock beside it tells a later start whether its owner is still alive.
 #[derive(Debug)]
@@ -661,6 +703,12 @@ pub struct ProjectState {
 }
 
 impl ProjectState {
+    /// The one way the project gets its file: what the file holds now is what was seen.
+    fn bind(&mut self, path: Option<PathBuf>) {
+        self.stamp = path.as_deref().and_then(file_stamp);
+        self.path = path;
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
@@ -985,8 +1033,7 @@ impl Editor {
         p.work = Some(Owner::new(o.work));
         // a kept copy of a damaged file binds nothing: Save never reaches it or the damaged file
         let unbound = o.recovered_from.is_some();
-        p.path = (!unbound).then_some(o.path);
-        p.stamp = p.path.as_deref().and_then(file_stamp);
+        p.bind((!unbound).then_some(o.path));
         p.lock = if unbound { None } else { o.lock.or(kept) };
         p.read_only = o.read_only && !unbound;
         p.recovered_from = o.recovered_from;
@@ -1035,7 +1082,7 @@ impl Editor {
         p.work = Some(Owner::new(work));
         p.forced_dirty = true;
         if let Some(path) = project {
-            p.path = Some(path.to_path_buf());
+            p.bind(Some(path.to_path_buf()));
             match crate::gfx_guard::acquire_lock(path) {
                 Ok(l) => p.lock = Some(l),
                 Err(_) => p.read_only = true,
@@ -1049,7 +1096,7 @@ impl Editor {
         let p = &mut self.project;
         p.work = Some(Owner::new(work));
         p.forced_dirty = true;
-        p.path = None;
+        p.bind(None);
         p.lock = None;
         p.read_only = false;
         p.recovered_from = Some(damaged.to_path_buf());
@@ -1108,17 +1155,17 @@ impl Editor {
 
     /// Another program or window wrote the project file since it was read or saved here: before
     /// a Save goes over it, that version is kept beside it.
-    pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<()> {
+    pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<Option<PathBuf>> {
         let p = &self.project;
         let (Some(then), Some(now)) = (&p.stamp, file_stamp(target)) else {
-            return Ok(());
+            return Ok(None);
         };
         if *then == now || !self.is_own_file(target) {
-            return Ok(());
+            return Ok(None);
         }
         let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
         let at = now.split(' ').next().unwrap_or_default();
-        std::fs::copy(target, target.with_file_name(format!("{stem}.kept-{at}.{PROJECT_EXT}"))).map(drop)
+        keep_copy(target, &stem, at).map(Some)
     }
 
     /// To be taken when a save or an open begins.
@@ -1150,8 +1197,7 @@ impl Editor {
         if lock.is_some() {
             p.lock = lock;
         }
-        p.path = Some(target.to_path_buf());
-        p.stamp = file_stamp(target);
+        p.bind(Some(target.to_path_buf()));
         p.read_only = false;
         p.recovered_from = None;
         p.forced_dirty = false;
@@ -1550,6 +1596,37 @@ mod tests {
         ed.save_project_as(&own).unwrap();
         assert_eq!(kept(), [b"from another machine".to_vec()]);
         assert_ne!(std::fs::read(&own).unwrap(), b"from another machine");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The path comes from a restored snapshot: a later write from outside is kept as well.
+    #[test]
+    fn a_restored_project_keeps_a_version_written_later() {
+        let d = dir("restored-outside");
+        let own = d.join("house.ddc");
+        std::fs::write(&own, b"as restored").unwrap();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.project_recovered(WorkFile::create().unwrap(), Some(&own));
+        std::fs::write(&own, b"from another machine").unwrap();
+        let kept = ed.keep_outside_version(&own).unwrap().expect("kept");
+        assert_eq!(std::fs::read(kept).unwrap(), b"from another machine");
+        drop(ed);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Versions of one stamp do not overwrite each other, and no more than [`KEPT_MAX`] stay.
+    #[test]
+    fn kept_versions_neither_replace_each_other_nor_pile_up() {
+        let d = dir("kept-many");
+        let own = d.join("house.ddc");
+        let all = || std::fs::read_dir(&d).unwrap().count() - 1;
+        for v in 0..KEPT_MAX + 3 {
+            std::fs::write(&own, format!("version {v}")).unwrap();
+            let kept = keep_copy(&own, "house", "1000").unwrap();
+            assert_eq!(keep_copy(&own, "house", "1000").unwrap(), kept, "the same version once");
+            assert_eq!(std::fs::read_to_string(kept).unwrap(), format!("version {v}"));
+            assert_eq!(all(), (v + 1).min(KEPT_MAX));
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 
