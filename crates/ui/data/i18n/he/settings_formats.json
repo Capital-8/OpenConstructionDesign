@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "מה קורה אחרי ייצוא חוברת עבודה",
+ "settings.length_decimals_desc": "ספרות אחרי המפריד העשרוני במילימטרים",
  "settings.area_decimals_desc": "ספרות אחרי מפריד העשרוניים בשטחים",
  "settings.volume_decimals_desc": "ספרות אחרי מפריד העשרוניים בנפחים",
  "settings.frac_desc": "השבר הקטן ביותר של אינץ' באורכים אימפריאליים",

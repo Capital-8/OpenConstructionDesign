@@ -121,6 +121,7 @@
  "settings.units_desc": "Әр панельде және жаңа элементте",
  "settings.units.metric": "Метрлік",
  "settings.units.imperial": "Империялық",
+ "settings.length_decimals": "Ұзындықтың ондық таңбалары",
  "settings.area_decimals": "Аудан, ондық белгілер",
  "settings.volume_decimals": "Көлем, ондық белгілер",
  "settings.frac": "Дюйм бөлшегі",

@@ -121,6 +121,7 @@
  "settings.units_desc": "Sa bawat panel at bawat bagong elemento",
  "settings.units.metric": "Metriko",
  "settings.units.imperial": "Imperyal",
+ "settings.length_decimals": "Decimal ng haba",
  "settings.area_decimals": "Decimal ng lugar",
  "settings.volume_decimals": "Decimal ng volume",
  "settings.frac": "Fraction ng pulgada",

@@ -121,6 +121,7 @@
  "settings.units_desc": "Her panelde ve yeni elemanda",
  "settings.units.metric": "Metrik",
  "settings.units.imperial": "Emperyal",
+ "settings.length_decimals": "Uzunluk ondalıkları",
  "settings.area_decimals": "Alan ondalık basamakları",
  "settings.volume_decimals": "Hacim ondalık basamakları",
  "settings.frac": "İnç kesri",

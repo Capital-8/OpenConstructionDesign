@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "ブックを書き出した後の動作",
+ "settings.length_decimals_desc": "ミリメートルの小数点以下の桁数",
  "settings.area_decimals_desc": "面積の小数点以下の桁数",
  "settings.volume_decimals_desc": "体積の小数点以下の桁数",
  "settings.frac_desc": "ヤードポンド法の長さで扱う最小の分数単位",

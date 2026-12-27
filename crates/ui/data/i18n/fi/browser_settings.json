@@ -121,6 +121,7 @@
  "settings.units_desc": "Kaikissa paneeleissa ja uusissa elementeissä",
  "settings.units.metric": "Metriset",
  "settings.units.imperial": "Imperiaaliset",
+ "settings.length_decimals": "Pituuksien desimaalit",
  "settings.area_decimals": "Pinta-alan desimaalit",
  "settings.volume_decimals": "Tilavuuden desimaalit",
  "settings.frac": "Tuuman murtoluku",

@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Ce qui se passe après l'export d'un classeur",
+ "settings.length_decimals_desc": "Chiffres après le séparateur décimal en millimètres",
  "settings.area_decimals_desc": "Chiffres après le séparateur décimal pour les surfaces",
  "settings.volume_decimals_desc": "Chiffres après le séparateur décimal pour les volumes",
  "settings.frac_desc": "Plus petite fraction de pouce dans les longueurs impériales",

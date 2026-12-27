@@ -121,6 +121,7 @@
  "settings.units_desc": "Igas paneelis ja uutes elementides",
  "settings.units.metric": "Meetriline",
  "settings.units.imperial": "Tolline",
+ "settings.length_decimals": "Pikkuste kümnendkohad",
  "settings.area_decimals": "Pinna komakohad",
  "settings.volume_decimals": "Mahu komakohad",
  "settings.frac": "Tollmurd",

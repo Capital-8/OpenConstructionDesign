@@ -121,6 +121,7 @@
  "settings.units_desc": "Minden panelen és új elemnél",
  "settings.units.metric": "Metrikus",
  "settings.units.imperial": "Angolszász",
+ "settings.length_decimals": "Hosszak tizedesjegyei",
  "settings.area_decimals": "Terület tizedesjegyei",
  "settings.volume_decimals": "Térfogat tizedesjegyei",
  "settings.frac": "Hüvelyk tört",

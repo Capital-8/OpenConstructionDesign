@@ -121,6 +121,7 @@
  "settings.units_desc": "हर पैनल और नए तत्व में",
  "settings.units.metric": "मेट्रिक",
  "settings.units.imperial": "इम्पीरियल",
+ "settings.length_decimals": "लंबाई के दशमलव स्थान",
  "settings.area_decimals": "क्षेत्रफल दशमलव",
  "settings.volume_decimals": "आयतन दशमलव",
  "settings.frac": "इंच भिन्न",

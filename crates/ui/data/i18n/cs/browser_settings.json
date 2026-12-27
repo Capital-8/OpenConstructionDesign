@@ -121,6 +121,7 @@
  "settings.units_desc": "Ve všech panelech a u nových prvků",
  "settings.units.metric": "Metrické",
  "settings.units.imperial": "Imperiální",
+ "settings.length_decimals": "Délky, desetinná místa",
  "settings.area_decimals": "Desetinná místa plochy",
  "settings.volume_decimals": "Desetinná místa objemu",
  "settings.frac": "Zlomek palce",
