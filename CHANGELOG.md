@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
+- The cooker hood of a generated kitchen has power again, taken from the cooker drop under it.
 - The generator connects an appliance standing in the corner of a kitchen, such as a washing machine: its cable leaves the ring far enough from the corner for the conduit to bend.
 - The generator keeps a place on the room's cable ring for the feed of a small room behind it: a socket steps aside, so a storage room or a WC is no longer left without power.
 - The generator gives every cooker and refrigerator of a flat its power: the cable ring opens on the side the appliance can be reached from, and a falling drain above no longer counts as an obstacle where it clears the cable.

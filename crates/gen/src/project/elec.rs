@@ -1572,7 +1572,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     None => break None,
                 }
             };
-            let Some(b) = built else {
+            let Some(mut b) = built else {
                 if let Some(f) = feed[v] {
                     failed.push((v, f));
                 }
@@ -1595,8 +1595,13 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     lux_short += 1;
                 }
             }
+            let taps = tap_hoods(&mut b.runs, k, e, &st.layout.fixtures);
             room_runs[v] = b.runs.clone();
             runs.extend(b.runs);
+            for (i, load) in taps {
+                links.push(GSvcLink { storey: k, fixture: i, connector: "Power", sys: SvcSys::Power });
+                served.push((k, i, CircuitUse::Worktop, load, v, pl.room.idx, "Cooker Hood"));
+            }
             // fixtures and links
             let room = &pl.room;
             let owner_key = match room.owner {
@@ -1749,6 +1754,30 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     p.metrics.push(("power_unserved_rooms", unserved as f64));
     p.metrics.push(("lux_short_rooms", lux_short as f64));
     unserved
+}
+
+/// A cooker hood stands over its cooker, so its connector lies on the cooker's drop: no second
+/// branch off the ring fits there. The drop is split at the connector; returns (fixture, load).
+fn tap_hoods(runs: &mut Vec<GRun>, k: usize, e: f64, fixtures: &[GFixture]) -> Vec<(usize, f64)> {
+    let mut out = vec![];
+    for (i, f) in fixtures.iter().enumerate().filter(|(_, f)| f.family == "Cooker Hood") {
+        for port in svc::svc_ports(f).into_iter().filter(|c| c.sys == SvcSys::Power) {
+            let q = v3(port.at.0, port.at.1, e + port.at.2);
+            let on = |p: V3| (p.x - q.x).hypot(p.y - q.y) < 5e-3;
+            let drop = runs.iter().position(|r| match r.points[..] {
+                [.., a, b] => on(a) && on(b) && a.z > q.z + 0.1 && b.z < q.z - 0.1,
+                _ => false,
+            });
+            let Some(r) = drop else { continue };
+            let mut low = runs[r].clone();
+            let n = low.points.len();
+            low.points = vec![q, low.points[n - 1]];
+            runs[r].points[n - 1] = q;
+            runs.push(low);
+            out.push((i, port.flow));
+        }
+    }
+    out
 }
 
 fn floor_board_fx(boards: &[(usize, usize)], n_st: usize) -> Vec<Option<(usize, usize)>> {
