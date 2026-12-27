@@ -54,6 +54,9 @@ pub(super) fn take(c: &mut Core, id: &str, params: &J, seed: u64) -> Option<(Res
 /// True once every variant the `calls` ask for is built, or Cancel was pressed; else one more
 /// step was done.
 pub(super) fn ready(c: &mut Core, calls: &[(String, J)]) -> bool {
+    if !calls.is_empty() {
+        return true;
+    }
     let Some((g, params, seed, n)) = missing(c, calls) else {
         end(c);
         return true;
