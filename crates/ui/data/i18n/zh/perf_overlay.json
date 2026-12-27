@@ -23,6 +23,7 @@
  "v3d.perf.still": "完成",
  "v3d.status.held_memory": "未绘制：{v} 个部件：显存已满，改为显示包围盒",
  "v3d.status.held_budget": "未绘制：{v} 个部件：超出此 GPU 的帧限制",
+ "v3d.status.failed": "未绘制：{v} 个部件：无法准备",
  "v3d.status.loading": "正在加载几何：模型的一部分尚未显示在屏幕上",
  "v3d.status.coarse": "简化几何：{v}：精确网格不在内存中",
  "v3d.status.view_only": "仅简化视图：可用内存不足，无法编辑（需要 {v} GB）；更改（包括材质和颜色）已保存，重新打开后在此显示",

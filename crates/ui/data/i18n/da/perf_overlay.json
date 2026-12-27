@@ -23,6 +23,7 @@
  "v3d.perf.still": "komplet",
  "v3d.status.held_memory": "Ikke tegnet: {v} dele: videohukommelsen er fuld, bokse vises i stedet",
  "v3d.status.held_budget": "Ikke tegnet: {v} dele: over billedgrænsen for denne grafikenhed",
+ "v3d.status.failed": "Ikke tegnet: {v} dele: de kunne ikke klargøres",
  "v3d.status.loading": "Indlæser geometri: en del af modellen er ikke på skærmen endnu",
  "v3d.status.coarse": "Forenklede former: {v}: den nøjagtige mesh er ikke i hukommelsen",
  "v3d.status.view_only": "Kun forenklet visning: ikke nok ledig hukommelse til redigering ({v} GB kræves); ændringer, også materialer og farver, gemmes og vises her efter genåbning",

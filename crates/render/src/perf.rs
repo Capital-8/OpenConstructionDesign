@@ -761,6 +761,8 @@ pub struct FrameStats {
     pub evicted: usize,
     /// Did not fit in GPU memory.
     pub denied: usize,
+    /// Left out because their build panicked (not counted in `denied`).
+    pub failed: usize,
     /// The memory limit was lowered after an allocation failure.
     pub memory_limited: bool,
     /// Groups shown as an approximation until the exact mesh is read.

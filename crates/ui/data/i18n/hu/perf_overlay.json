@@ -23,6 +23,7 @@
  "v3d.perf.still": "kész",
  "v3d.status.held_memory": "Nincs kirajzolva: {v} rész: a videomemória megtelt, helyette dobozok látszanak",
  "v3d.status.held_budget": "Nincs kirajzolva: {v} rész: meghaladja ennek a grafikus kártyának a képkockakorlátját",
+ "v3d.status.failed": "Nincs kirajzolva: {v} rész: nem sikerült előkészíteni",
  "v3d.status.loading": "Geometria betöltése: a modell egy része még nem látszik",
  "v3d.status.coarse": "Egyszerűsített alakzatok: {v}: a pontos háló nincs a memóriában",
  "v3d.status.view_only": "Csak egyszerűsített nézet: nincs elég szabad memória a szerkesztéshez ({v} GB szükséges); a módosítások, az anyagok és színek is, mentve vannak, és itt újbóli megnyitás után látszanak",

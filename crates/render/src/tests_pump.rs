@@ -510,6 +510,6 @@ fn a_piece_that_panics_is_left_out_and_the_view_rests() {
         frame(&mut c);
     }
     let st = c.frame_stats();
-    assert_eq!((st.denied, st.pending, st.polling, c.jobs), (1, 0, false, 0));
+    assert_eq!((st.failed, st.denied, st.pending, st.polling, c.jobs), (1, 0, 0, false, 0));
     assert_eq!(c.workers.as_ref().unwrap().runs(), runs, "the broken piece was tried again");
 }

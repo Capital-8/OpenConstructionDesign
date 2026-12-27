@@ -23,6 +23,7 @@
  "v3d.perf.still": "valmis",
  "v3d.status.held_memory": "Ei joonistata: {v} osa; videomälu on täis, näidatakse kaste",
  "v3d.status.held_budget": "Ei joonistata: {v} osa; ületab selle GPU kaadripiiri",
+ "v3d.status.failed": "Ei joonistata: {v} osa; neid ei õnnestunud ette valmistada",
  "v3d.status.loading": "Geomeetria laadimine: osa mudelist ei ole veel ekraanil",
  "v3d.status.coarse": "Lihtsustatud kujud: {v}; täpne võrk ei ole mälus",
  "v3d.status.view_only": "Ainult lihtsustatud vaade: muutmiseks pole piisavalt vaba mälu (vaja {v} GB); muudatused, ka materjalid ja värvid, salvestatakse ja on siin näha pärast uuesti avamist",
