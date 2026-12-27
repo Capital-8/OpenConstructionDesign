@@ -1112,10 +1112,20 @@ impl EditorApp {
         let (c, th) = (&self.sh.cat, &self.sh.theme);
         let s = th.sem();
         let (mut review, mut later) = (false, false);
-        // under the whole ribbon, not only its tab strip
-        let top = self.chrome.tasks.canvas.map_or(ribbon::TAB_H, |a| a.top());
+        // where the "source changed" strip goes: under the ribbon and the 3D tool row, over the view
+        let canvas = self.chrome.fold.canvas;
+        // the row's place is remembered after 3D is left
+        let bar = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("layout.v3d_bar"))).filter(|_| self.view3d);
+        let mut top = crate::source_watch::strip_anchor(canvas, bar);
+        // that strip keeps its place; this banner goes under it
+        if !self.src.watch.items.is_empty() {
+            let strip = ctx.memory(|m| m.area_rect(egui::Id::new("src_watch_strip")));
+            top = strip.map_or(top, |r| r.bottom().max(top) + space::SM);
+        }
+        let cx = canvas.map_or_else(|| ctx.screen_rect().center().x, |c| c.center().x);
         egui::Area::new(egui::Id::new("recover_banner"))
-            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, { let _ = top; ribbon::TAB_H + space::XL }))
+            .pivot(egui::Align2::CENTER_TOP)
+            .fixed_pos({ let _ = (cx, top); egui::pos2(ctx.screen_rect().center().x, ribbon::TAB_H + space::XL) })
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
@@ -1748,19 +1758,29 @@ impl EditorApp {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn the_recovery_banner_stays_below_the_ribbon() {
-        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    fn the_recovery_banner_stays_below_the_ribbon_and_the_3d_tool_row() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
-        app.chrome.tasks.canvas = Some(egui::Rect::from_min_max(egui::pos2(0.0, 150.0), screen.max));
-        app.autosave.banner = Some(Recover::default());
-        let ctx = egui::Context::default();
-        ddc_ui::theme::install_fonts(&ctx);
-        for _ in 0..3 {
-            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
-            let _ = ctx.run(input, |c| app.recover_banner(c));
-        }
-        let area = ctx.memory(|m| m.area_rect(egui::Id::new("recover_banner"))).expect("the banner");
-        assert!(area.top() >= 150.0, "{area:?}");
+        let canvas = egui::Rect::from_min_max(egui::pos2(200.0, 150.0), screen.max);
+        let bar = egui::Rect::from_min_max(egui::pos2(300.0, 156.0), egui::pos2(900.0, 196.0));
+        let place = |canvas: Option<egui::Rect>, view3d: bool| {
+            let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            app.chrome.fold.canvas = canvas;
+            app.view3d = view3d;
+            app.autosave.banner = Some(Recover::default());
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_bar"), bar));
+            for _ in 0..3 {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |c| app.recover_banner(c));
+            }
+            ctx.memory(|m| m.area_rect(egui::Id::new("recover_banner"))).expect("the banner")
+        };
+        let plan = place(Some(canvas), false);
+        assert!(plan.top() >= canvas.top() && plan.top() < bar.bottom(), "the row left over from 3D: {plan:?}");
+        assert!((plan.center().x - canvas.center().x).abs() < 1.0, "over the view: {plan:?}");
+        assert!(place(Some(canvas), true).top() >= bar.bottom());
+        assert!(place(None, false).top() >= crate::source_watch::strip_top() - 0.5);
     }
 
     use super::*;
