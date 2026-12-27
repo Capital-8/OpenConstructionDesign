@@ -65,6 +65,7 @@ mod output;
 pub mod pictures;
 pub mod table_pdf;
 mod pens;
+mod plan_joints;
 mod place;
 mod report;
 mod report_docx;
@@ -1160,6 +1161,8 @@ pub fn compose_stamped(
         let style = styles.get(k).and_then(|s| s.as_ref());
         let first = pen.out.len();
         let walls = declutter::cut_edges(prims, &tf);
+        // as on screen: the seam of two walls is not a line
+        let joints = plan_joints::of(prims, wt.cut * vp.scale / 1000.0);
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
         let soft = declutter::seen_edges(prims, &quiet, &tf);
@@ -1203,7 +1206,17 @@ pub fn compose_stamped(
                         let rs = std::slice::from_ref(&r);
                         hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch, hatch_k);
                     }
-                    pen.line(r, true, wt.cut, CUT);
+                    match joints.get(&at) {
+                        None => pen.line(r, true, wt.cut, CUT),
+                        Some(l) => {
+                            for run in &l.outer {
+                                pen.line(run.iter().map(|&q| tf(q)).collect(), false, wt.cut, CUT);
+                            }
+                            for [a, b] in l.parts.iter().filter(|_| vp.scale < POCHE_FROM) {
+                                pen.line(vec![tf(*a), tf(*b)], false, wt.thin, CUT);
+                            }
+                        }
+                    }
                 }
                 ViewPrim::DoorLeaf { a, b, .. } => {
                     pen.line(vec![tf(*a), tf(*b)], false, wt.outline, OPEN)
