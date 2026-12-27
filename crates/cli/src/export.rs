@@ -194,11 +194,6 @@ pub fn check_new(out: &Path, companions: &[&Path], force: bool) -> Result<(), St
     }
 }
 
-/// One row per element: `category,id,level,global_id,ifc_global_id`, the element's columns and properties.
-pub fn csv_text(m: &Model) -> Result<String, String> {
-    ddc_io::table_csv::csv_full(m)
-}
-
 /// The journal oldest first: the model's own read, so the CLI and the interface list the same.
 fn journal_rows(m: &Model) -> Result<Vec<ddc_model::JournalEntry>, String> {
     let n = m.journal_len().map_err(|e| e.to_string())?;
@@ -337,9 +332,7 @@ pub fn write_from(
             Format::JournalCsv => std::fs::write(&tmp, journal_csv(m)?)
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),
-            Format::Csv => std::fs::write(&tmp, csv_text(m)?)
-                .map(|_| vec![])
-                .map_err(|e| e.to_string()),
+            Format::Csv => ddc_io::table_csv::csv_file(m, &tmp).map(|_| vec![]),
             Format::Stl(u) => {
                 let (set, warns) = MeshSet::from_model(m)?;
                 ddc_io::stl::write_file(&set, u, &tmp)?;
