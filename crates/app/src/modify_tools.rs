@@ -3179,6 +3179,9 @@ fn h_filter(a: &mut EditorApp) {
     }
 }
 fn h_select_all(a: &mut EditorApp) {
+    // a section has its own elements: the ones it draws
+    let cut = a.section.filter(|_| !a.view3d && crate::annot_text::in_section(&a.ed));
+    let cut = cut.map_or_else(Vec::new, |id| a.sview.all(&a.ed, id));
     let v = &a.plan.b.vis;
     let ed = &a.ed;
     let solids = if a.view3d { selection::level_solids(ed) } else { vec![] };
@@ -3191,6 +3194,7 @@ fn h_select_all(a: &mut EditorApp) {
     let model = if seen { selection::all(ed) } else { vec![] };
     let all: Vec<Sel> = model
         .into_iter()
+        .chain(cut)
         .chain(solids)
         .chain(notes)
         .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))

@@ -919,3 +919,20 @@ fn select_all_on_a_section_leaves_the_hidden_plan_alone() {
         assert_eq!(count(&a), 1);
     }
 }
+
+#[test]
+fn select_all_on_a_section_takes_what_it_draws() {
+    let mut e = editor();
+    // the first wall crosses the cut, the second lies behind it
+    crate::modify_tools::tests::walls(&mut e, &[((0.0, 2.0), (6.0, 2.0)), ((0.0, 40.0), (6.0, 40.0))]);
+    let (cut, behind) = (e.walls[0].id, e.walls[1].id);
+    let spec = ddc_model::SectionSpec { kind: ddc_model::ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: true, steps: vec![] };
+    let sec = e.model.add_view_def(&spec).unwrap();
+    e.reload().unwrap();
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    a.section = Some(sec);
+    sync_view(&mut a.ed, false, Some(sec));
+    assert!(a.run("edit.select_all"));
+    assert!(a.ed.selection.contains(&Sel::Wall(cut)), "{:?}", a.ed.selection);
+    assert!(!a.ed.selection.contains(&Sel::Wall(behind)), "beyond the view depth: {:?}", a.ed.selection);
+}
