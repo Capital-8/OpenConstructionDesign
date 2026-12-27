@@ -164,6 +164,11 @@ fn next_serial() -> u64 {
     NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
+thread_local! {
+    /// Passes over a scene made for element boxes on this thread (the work of a frame, for tests).
+    pub static BOUNDS_PASSES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 impl Scene {
     /// Number of this build; `Scene::default()` — 0.
     pub fn serial(&self) -> u64 {
@@ -348,6 +353,7 @@ impl Scene {
     }
     /// Bounds of elements in the range [start, end).
     pub fn bounds_of(&self, (a, b): (u32, u32)) -> Option<Aabb> {
+        BOUNDS_PASSES.with(|n| n.set(n.get() + 1));
         let mut all = Aabb::EMPTY;
         self.meshes
             .iter()

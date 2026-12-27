@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A 3D frame with a large selection asks the scene for the selection's box in one pass each time,
+//! however many separate runs of elements the selection is.
+
+use super::EditorApp;
+use crate::editor::Editor;
+use ddc_model::{LayerSpec, WallSpec};
+use ddc_render::scene::BOUNDS_PASSES;
+
+/// Passes over the scene in one resting 3D frame with every other of `n` walls selected, and the
+/// selection's box beside the union of the boxes of its ranges.
+fn frame(n: usize) -> u64 {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    let level = a.ed.level;
+    let wall_type = a.ed.model.add_wall_type("w", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let walls: Vec<WallSpec> = (0..n)
+        .map(|i| {
+            let y = i as f64 * 2.0;
+            WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
+        })
+        .collect();
+    let ids = a.ed.model.add_walls(&walls).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.selection = ids.iter().step_by(2).map(|&w| crate::editor::Sel::Wall(w)).collect();
+    a.view3d = true;
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let mut run = |a: &mut EditorApp| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1600.0, 900.0))),
+            time: Some(ctx.input(|i| i.time) + 0.1),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |c| a.ui(c, None));
+    };
+    for _ in 0..14 {
+        run(&mut a);
+    }
+    let ranges = a.ed.highlight_all();
+    assert_eq!(ranges.len(), n / 2, "separate runs of elements");
+    let each = ranges.iter().filter_map(|&r| a.scene.bounds_of(r)).reduce(|x, y| ddc_render::Aabb {
+        min: x.min.min(y.min),
+        max: x.max.max(y.max),
+    });
+    assert!(each.is_some());
+    BOUNDS_PASSES.with(|c| c.set(0));
+    run(&mut a);
+    BOUNDS_PASSES.with(|c| c.get())
+}
+
+#[test]
+fn a_frame_passes_over_the_scene_as_often_for_a_large_selection() {
+    let (small, large) = (frame(8), frame(80));
+    assert!(small > 0, "the selection's box is asked every frame");
+    assert_eq!(small, large, "passes for 4 and for 40 selected walls");
+}
