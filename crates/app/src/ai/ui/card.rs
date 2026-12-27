@@ -344,13 +344,28 @@ pub fn holds_focus(ctx: &egui::Context) -> bool {
 thread_local! {
     /// The input of the panel in this frame, open card or pinned.
     static INPUT: Cell<Option<Rect>> = const { Cell::new(None) };
-    /// The same for the recent-commands bar, which reads it before the messages do.
-    static UNDER_BAR: Cell<Option<Rect>> = const { Cell::new(None) };
+    /// The same for the recent-commands bar, and the work column of an AI tab over the views.
+    static UNDER_BAR: Cell<[Option<Rect>; 2]> = const { Cell::new([None; 2]) };
 }
 
 pub(crate) fn set_input(r: Rect) {
     INPUT.with(|c| c.set(Some(r)));
-    UNDER_BAR.with(|c| c.set(Some(r)));
+    set_bar_input(r);
+}
+
+/// An input the recent-commands bar keeps off; one in the middle of its panel is no matter for
+/// the messages.
+pub(super) fn set_bar_input(r: Rect) {
+    UNDER_BAR.with(|c| c.set([Some(r), c.get()[1]]));
+}
+
+pub(super) fn set_tab_work(r: Rect) {
+    UNDER_BAR.with(|c| c.set([c.get()[0], Some(r)]));
+}
+
+/// The input and the AI tab's work column of this frame, for the recent-commands bar.
+pub fn take_under_bar() -> [Option<Rect>; 2] {
+    UNDER_BAR.with(Cell::take)
 }
 
 /// What pop-up messages keep off, best first: the card, or at least its input; the folded button.
@@ -377,15 +392,10 @@ pub fn bar_lift(area: Rect) -> f32 {
     hud_lift(Rect::from_min_max(area.min, pos2(area.center().x, area.max.y)))
 }
 
-/// The room of the recent-commands bar: beside the open card, above the folded button. Where the
-/// card leaves no room beside it, above its input.
+/// The room of the recent-commands bar: beside the open card, above the folded button.
 pub fn recent_area(area: Rect) -> Rect {
     let mut r = free_part(area);
     r.max.y -= bar_lift(r);
-    let input = UNDER_BAR.with(Cell::take);
-    if let Some(i) = input.filter(|i| fills(area) && i.intersects(r)) {
-        r.max.y = (i.top() - GAP).max(r.min.y);
-    }
     r
 }
 

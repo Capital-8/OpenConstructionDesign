@@ -20,6 +20,8 @@ pub struct Recent {
     at: Option<f64>,
     /// The status bar's recent button is hovered or focused this frame.
     pub hold: bool,
+    /// That button brought the strip that is up now.
+    asked: bool,
     /// Where the strip was drawn last: hovering it keeps it.
     rect: Option<egui::Rect>,
 }
@@ -68,7 +70,9 @@ pub fn recent_bar(
     use ddc_ui::theme::{space, stroke, Role};
     use ddc_ui::widgets;
     // beside the assistant card and above its folded button
-    let filled = crate::ai::ui::card::fills(area);
+    let [input, work] = crate::ai::ui::card::take_under_bar();
+    let corner = egui::Rect::from_min_size(area.left_bottom(), egui::Vec2::ZERO).expand(space::XL);
+    let filled = crate::ai::ui::card::fills(area) || work.is_some_and(|w| w.intersects(corner));
     let area = crate::ai::ui::card::recent_area(area);
     let now = ctx.input(|i| i.time);
     let seq = frecency::with(|u| u.seq);
@@ -77,6 +81,7 @@ pub fn recent_bar(
     let hold = std::mem::take(&mut r.hold);
     if hold {
         r.linger(now);
+        r.asked = true;
     }
     let hovered = r
         .rect
@@ -88,8 +93,8 @@ pub fn recent_bar(
         .filter(|i| app.sh.reg.get(i).is_some())
         .collect();
     // what is selected is worked on now: the strip stays off the drawing until Esc
-    // over a card that fills the drawing only the status bar's button brings it, to stay in reach
-    let shut = filled && app.sbar.recent.rect.is_none();
+    // where the assistant stands over the drawing only the status bar's button brings it, to stay
+    let shut = filled && !app.sbar.recent.asked;
     let over = !hold && (shut || !app.ed.selection.is_empty());
     let show = wanted && super::idle(app) && !ids.is_empty() && !over;
     let fade = ctx.animate_bool_with_time(
@@ -102,6 +107,7 @@ pub fn recent_bar(
     }
     if fade <= 0.0 || ids.is_empty() {
         app.sbar.recent.rect = None;
+        app.sbar.recent.asked = false;
         return;
     }
     let repeat = frecency::with(|u| u.last_repeatable(&app.sh.reg).map(String::from));
@@ -136,7 +142,9 @@ pub fn recent_bar(
     let row = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H;
     let at = area.left_bottom() + egui::vec2(space::SM, -row - space::SM);
     let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
-    let bottom = crate::foot::bottom_for(want, &crate::foot::rects(ctx));
+    let taken: Vec<_> = crate::foot::rects(ctx).into_iter().chain(input).collect();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.recent_input"), input));
+    let bottom = crate::foot::bottom_for(want, &taken);
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
