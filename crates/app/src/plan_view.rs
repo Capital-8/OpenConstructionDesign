@@ -2278,15 +2278,6 @@ fn room_labels(
                 &mut measure,
             )
         });
-        // where the walls of an open room would have to meet
-        let gaps: Vec<(Pos2, Pos2)> = open_room_gaps(ed).iter().map(|&(a, b)| (to_s(a), to_s(b))).collect();
-        for &(a, b) in &gaps {
-            let stroke = egui::Stroke::new(2.0_f32, t.warning);
-            painter.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 4.0));
-            painter.circle_stroke(a, 5.0, stroke);
-            painter.circle_stroke(b, 5.0, stroke);
-        }
-        painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(ROOM_GAPS), gaps));
         // rooms no walls close have no region to be laid out in: they still say what they are
         for (id, title, at) in open_rooms(ed) {
             let p = to_s(at);
