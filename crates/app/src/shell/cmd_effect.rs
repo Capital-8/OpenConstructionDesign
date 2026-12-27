@@ -22,7 +22,7 @@ pub(super) struct Probe {
     view: (bool, bool, String),
     /// What hide, isolate and reveal change: it is in no other field.
     hidden: crate::isolate::VisKey,
-    windows: [bool; 6],
+    windows: [bool; 7],
     dirty: bool,
 }
 
@@ -53,6 +53,7 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
             a.autosave_open,
             a.warnings_open,
             a.sh.palette.open,
+            a.level_edit.is_some(),
         ],
         dirty: a.ed.is_dirty(),
     }
@@ -160,6 +161,16 @@ mod tests {
         assert!(a.run("mod.move"));
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
         assert!(a.run("mod.move"), "a second press is no reason either");
+        assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
+    }
+
+    /// «Level» on a plan opens its window: no «changed nothing» beside it.
+    #[test]
+    fn a_window_that_opens_is_an_effect() {
+        let mut a = app();
+        let seq = a.ed.status_seq;
+        assert!(a.run("arch.level"));
+        assert!(a.level_edit.is_some(), "no level window");
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
     }
 
