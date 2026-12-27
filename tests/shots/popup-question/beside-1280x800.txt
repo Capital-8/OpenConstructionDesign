@@ -1,0 +1,14 @@
+# The popup of a newer version beside the question about pictures.
+size 1280x800
+update-demo toast
+frames 40
+shot 0-popup.png
+ai-demo asked:chat
+frames 40
+shot 1-short.png
+ai-demo asked-300:chat
+frames 40
+shot 2-300.png
+ai-demo asked-2000:chat
+frames 40
+shot 3-2000.png

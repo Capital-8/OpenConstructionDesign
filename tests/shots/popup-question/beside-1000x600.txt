@@ -1,5 +1,5 @@
-# The popup of a newer version while the question about pictures is open, with a short and longer addresses.
-size 1366x768
+# The popup of a newer version beside the question about pictures.
+size 1000x600
 update-demo toast
 frames 40
 shot 0-popup.png
