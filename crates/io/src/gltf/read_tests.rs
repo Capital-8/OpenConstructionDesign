@@ -354,3 +354,11 @@ fn gpu_instances_with_bad_data_say_why() {
     let e = read(j, &bin).unwrap_err();
     assert!(e.contains("no TRANSLATION, ROTATION or SCALE"), "{e}");
 }
+
+#[test]
+fn a_child_list_repeated_on_every_level_stops_early() {
+    let (mut j, bin) = quad();
+    j["nodes"] = json!([{"children": vec![0u32; 5_000]}]);
+    let e = read(j, &bin).unwrap_err();
+    assert!(e.contains("over a million nodes"), "{e}");
+}
