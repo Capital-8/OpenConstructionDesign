@@ -5,6 +5,7 @@
 //! an IFC export of the same model. Geometry blobs are left out; empty cell = no value.
 
 use std::collections::{BTreeSet, HashMap};
+use std::io::Write;
 
 use ddc_model::{Model, COUNTED_CATEGORIES};
 use rusqlite::types::ValueRef;
@@ -51,71 +52,24 @@ fn kinds(r: &Row) -> Vec<(String, i64)> {
     k
 }
 
-/// The CSV text of `m`. Columns: [`FIXED`], then table columns in first-seen order (one that
-/// repeats a fixed name gets its table as prefix), then property columns sorted (`key [unit]`;
-/// a key that is also a column name gets `prop:`).
-pub fn csv_full(m: &Model) -> Result<String, String> {
-    let e = |x: rusqlite::Error| x.to_string();
-    let mut levels: HashMap<i64, String> = HashMap::new();
-    if table_exists(m, "level") {
-        let mut st = m.sql().prepare("SELECT id, name FROM level").map_err(e)?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
-        for r in rows {
-            let (id, n) = r.map_err(e)?;
-            levels.insert(id, n);
-        }
-    }
-    let mut guids: HashMap<(String, i64), String> = HashMap::new();
-    if table_exists(m, "ext_ref") {
-        let mut st = m
-            .sql()
-            .prepare("SELECT kind, ref, guid FROM ext_ref ORDER BY source, guid")
-            .map_err(e)?;
-        let rows = st
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?)))
-            .map_err(e)?;
-        for r in rows {
-            let (k, id, g): (String, i64, String) = r.map_err(e)?;
-            guids.entry((k, id)).or_insert_with(|| ddc_model::ifc_guid(&g).to_string());
-        }
-    }
-    // the key every export names an element by (generator, script, imported, minted): the
-    // imported GlobalId above wins; an element with no key yet gets the one the next export mints
-    let keys = m.element_keys().map_err(|x| x.to_string())?;
-    let mut props: HashMap<(String, i64), Vec<(String, String)>> = HashMap::new();
-    if table_exists(m, "prop") {
-        let mut st = m
-            .sql()
-            .prepare("SELECT kind, ref, key, value, unit FROM prop ORDER BY kind, ref, key")
-            .map_err(e)?;
-        let mut q = st.query([]).map_err(e)?;
-        while let Some(r) = q.next().map_err(e)? {
-            let (kind, id): (String, i64) = (r.get(0).map_err(e)?, r.get(1).map_err(e)?);
-            let (key, unit): (String, String) = (r.get(2).map_err(e)?, r.get(4).map_err(e)?);
-            let Some(v) = text(r.get_ref(3).map_err(e)?) else {
-                continue;
-            };
-            let head = if unit.is_empty() { key } else { format!("{key} [{unit}]") };
-            props.entry((kind, id)).or_default().push((head, v));
-        }
-    }
-    // solids carry their measured quantities: the stored form alone says nothing about size
-    let mut qty: HashMap<i64, [f64; 3]> = HashMap::new();
-    if table_exists(m, "solid_qty") {
-        let mut st = m
-            .sql()
-            .prepare("SELECT solid, volume, net_volume, area FROM solid_qty WHERE error IS NULL")
-            .map_err(e)?;
-        let rows = st
-            .query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get(1)?, r.get(2)?, r.get(3)?])))
-            .map_err(e)?;
-        for r in rows {
-            let (id, q) = r.map_err(e)?;
-            qty.insert(id, q);
-        }
-    }
-    let mut cols: Vec<String> = vec![];
-    let mut rows: Vec<Row> = vec![];
+type Fail = String;
+
+fn db(e: rusqlite::Error) -> Fail {
+    e.to_string()
+}
+
+fn io(e: std::io::Error) -> Fail {
+    e.to_string()
+}
+
+/// Every counted row in export order, one at a time, with the table columns it fills in the
+/// order they were read.
+fn each_row(
+    m: &Model,
+    levels: &HashMap<i64, String>,
+    qty: &HashMap<i64, [f64; 3]>,
+    f: &mut dyn FnMut(Row, Vec<String>) -> Result<(), Fail>,
+) -> Result<(), Fail> {
     for (cat, table) in COUNTED_CATEGORIES {
         if !table_exists(m, table) {
             continue;
@@ -123,10 +77,10 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
         let mut st = m
             .sql()
             .prepare(&format!("SELECT * FROM \"{table}\" ORDER BY rowid"))
-            .map_err(e)?;
+            .map_err(db)?;
         let names: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
-        let mut q = st.query([]).map_err(e)?;
-        while let Some(r) = q.next().map_err(e)? {
+        let mut q = st.query([]).map_err(db)?;
+        while let Some(r) = q.next().map_err(db)? {
             let mut row = Row {
                 cat,
                 table,
@@ -134,8 +88,9 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
                 level: String::new(),
                 cells: HashMap::new(),
             };
+            let mut filled = vec![];
             for (i, n) in names.iter().enumerate() {
-                let v = r.get_ref(i).map_err(e)?;
+                let v = r.get_ref(i).map_err(db)?;
                 match (n.as_str(), v) {
                     ("id", ValueRef::Integer(x)) => row.id = x,
                     ("level", ValueRef::Integer(x)) if *table != "level" => {
@@ -149,9 +104,7 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
                         } else {
                             n.clone()
                         };
-                        if !cols.contains(&name) {
-                            cols.push(name.clone());
-                        }
+                        filled.push(name.clone());
                         row.cells.insert(name, s);
                     }
                 }
@@ -161,18 +114,31 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             }
             if *table == "solid" {
                 if let Some(q) = qty.get(&row.id) {
-                    for (n, v) in [("volume_m3", q[0]), ("net_volume_m3", q[1]), ("area_m2", q[2])] {
-                        if !cols.iter().any(|c| c == n) {
-                            cols.push(n.to_string());
-                        }
+                    for (n, v) in [
+                        ("volume_m3", q[0]),
+                        ("net_volume_m3", q[1]),
+                        ("area_m2", q[2]),
+                    ] {
+                        filled.push(n.to_string());
                         row.cells.insert(n.to_string(), format!("{v}"));
                     }
                 }
             }
-            rows.push(row);
+            f(row, filled)?;
         }
     }
-    // project parameter values: a column each, `Group.Name` where the parameter names a group
+    Ok(())
+}
+
+/// A project parameter: its column head, whether the type holds it, and its values.
+struct Param {
+    head: String,
+    per_type: bool,
+    vals: HashMap<(String, i64), String>,
+}
+
+fn param_columns(m: &Model) -> Result<Vec<Param>, Fail> {
+    let mut out = vec![];
     for d in m.params().unwrap_or_default() {
         let vals = m.param_values(d.id).map_err(|x| x.to_string())?;
         if vals.is_empty() {
@@ -182,36 +148,162 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             "" => d.spec.name.clone(),
             g => format!("{g}.{}", d.spec.name),
         };
-        for r in &rows {
-            for k in kinds(r) {
-                let at = if d.spec.per_type {
-                    match m.type_of(&k.0, k.1).map_err(|x| x.to_string())? {
-                        Some((t, id)) => (t.to_string(), id),
-                        None => continue,
-                    }
-                } else {
-                    k.clone()
-                };
-                let Some(v) = vals.get(&at) else { continue };
+        let vals = vals
+            .iter()
+            .filter_map(|(at, v)| {
                 let v = match v {
-                    ddc_model::PVal::Text(t) if t.is_empty() => continue,
+                    ddc_model::PVal::Text(t) if t.is_empty() => return None,
                     ddc_model::PVal::Text(t) => t.clone(),
                     ddc_model::PVal::Int(i) => i.to_string(),
                     ddc_model::PVal::Num(x) => x.to_string(),
                     ddc_model::PVal::Bool(b) => b.to_string(),
                 };
-                let list = props.entry(k).or_default();
-                list.retain(|(h, _)| *h != head);
-                list.push((head.clone(), v));
+                Some((at.clone(), v))
+            })
+            .collect();
+        out.push(Param {
+            head,
+            per_type: d.spec.per_type,
+            vals,
+        });
+    }
+    Ok(out)
+}
+
+/// Property columns and values of one row, per name it goes by; a parameter replaces a stored
+/// property of the same head.
+fn row_props(
+    m: &Model,
+    stored: Option<&mut rusqlite::Statement<'_>>,
+    params: &[Param],
+    r: &Row,
+) -> Result<Vec<Vec<(String, String)>>, Fail> {
+    let mut stored = stored;
+    let mut out = vec![];
+    for k in kinds(r) {
+        let mut list: Vec<(String, String)> = vec![];
+        if let Some(st) = stored.as_deref_mut() {
+            let mut q = st.query(rusqlite::params![k.0, k.1]).map_err(db)?;
+            while let Some(p) = q.next().map_err(db)? {
+                let (key, unit): (String, String) = (p.get(0).map_err(db)?, p.get(2).map_err(db)?);
+                let Some(v) = text(p.get_ref(1).map_err(db)?) else {
+                    continue;
+                };
+                let head = if unit.is_empty() {
+                    key
+                } else {
+                    format!("{key} [{unit}]")
+                };
+                list.push((head, v));
             }
         }
+        for p in params {
+            let at = if p.per_type {
+                match m.type_of(&k.0, k.1).map_err(|x| x.to_string())? {
+                    Some((t, id)) => (t.to_string(), id),
+                    None => continue,
+                }
+            } else {
+                k.clone()
+            };
+            let Some(v) = p.vals.get(&at) else { continue };
+            list.retain(|(h, _)| *h != p.head);
+            list.push((p.head.clone(), v.clone()));
+        }
+        out.push(list);
     }
-    let mut heads = BTreeSet::new();
-    for r in &rows {
-        for k in kinds(r) {
-            heads.extend(props.get(&k).into_iter().flatten().map(|(h, _)| h.clone()));
+    Ok(out)
+}
+
+/// The CSV text of `m`. Columns: [`FIXED`], then table columns in first-seen order (one that
+/// repeats a fixed name gets its table as prefix), then property columns sorted (`key [unit]`;
+/// a key that is also a column name gets `prop:`).
+pub fn csv_full(m: &Model) -> Result<String, String> {
+    let mut out = vec![];
+    csv_write(m, &mut out)?;
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+
+/// [`csv_full`] written to a new file at `path` row by row. An error leaves a partial file there:
+/// give it a temporary name ([`crate::fsutil::replace_durably`]).
+pub fn csv_file(m: &Model, path: &std::path::Path) -> Result<(), String> {
+    let file = ddc_model::fs::File::create(path).map_err(io)?;
+    let mut w = std::io::BufWriter::new(file);
+    csv_write(m, &mut w)?;
+    w.flush().map_err(io)
+}
+
+/// [`csv_full`] into `out`. The rows are read twice (columns, then lines), never all held.
+pub fn csv_write(m: &Model, out: &mut dyn Write) -> Result<(), String> {
+    let mut levels: HashMap<i64, String> = HashMap::new();
+    if table_exists(m, "level") {
+        let mut st = m.sql().prepare("SELECT id, name FROM level").map_err(db)?;
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db)?;
+        for r in rows {
+            let (id, n) = r.map_err(db)?;
+            levels.insert(id, n);
         }
     }
+    let mut guids: HashMap<(String, i64), String> = HashMap::new();
+    if table_exists(m, "ext_ref") {
+        let mut st = m
+            .sql()
+            .prepare("SELECT kind, ref, guid FROM ext_ref ORDER BY source, guid")
+            .map_err(db)?;
+        let rows = st
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?))
+            })
+            .map_err(db)?;
+        for r in rows {
+            let (k, id, g): (String, i64, String) = r.map_err(db)?;
+            guids
+                .entry((k, id))
+                .or_insert_with(|| ddc_model::ifc_guid(&g).to_string());
+        }
+    }
+    // the key every export names an element by (generator, script, imported, minted): the
+    // imported GlobalId above wins; an element with no key yet gets the one the next export mints
+    let keys = m.element_keys().map_err(|x| x.to_string())?;
+    // solids carry their measured quantities: the stored form alone says nothing about size
+    let mut qty: HashMap<i64, [f64; 3]> = HashMap::new();
+    if table_exists(m, "solid_qty") {
+        let mut st = m
+            .sql()
+            .prepare("SELECT solid, volume, net_volume, area FROM solid_qty WHERE error IS NULL")
+            .map_err(db)?;
+        let rows = st
+            .query_map([], |r| {
+                Ok((r.get::<_, i64>(0)?, [r.get(1)?, r.get(2)?, r.get(3)?]))
+            })
+            .map_err(db)?;
+        for r in rows {
+            let (id, q) = r.map_err(db)?;
+            qty.insert(id, q);
+        }
+    }
+    let params = param_columns(m)?;
+    let mut stored = if table_exists(m, "prop") {
+        let st = "SELECT key, value, unit FROM prop WHERE kind = ?1 AND ref = ?2 ORDER BY key";
+        Some(m.sql().prepare(st).map_err(db)?)
+    } else {
+        None
+    };
+    let mut cols: Vec<String> = vec![];
+    let mut heads = BTreeSet::new();
+    each_row(m, &levels, &qty, &mut |r, filled| {
+        for name in filled {
+            if !cols.contains(&name) {
+                cols.push(name);
+            }
+        }
+        for list in row_props(m, stored.as_mut(), &params, &r)? {
+            heads.extend(list.into_iter().map(|(h, _)| h));
+        }
+        Ok(())
+    })?;
     let prop_name = |h: &str| {
         if cols.iter().any(|c| c == h) || FIXED.contains(&h) || h == IFC_GLOBAL_ID {
             format!("prop:{h}")
@@ -223,41 +315,56 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
     let f = |s: &str| ddc_geom::csv::field(s, ',').into_owned();
     // the IFC export's own GlobalIds; a model the exporter refuses leaves the column empty
     let ifc = crate::ifc::element_global_ids(m).unwrap_or_default();
-    let mut out = FIXED.join(",");
-    out.push(',');
-    out += IFC_GLOBAL_ID;
+    let mut line = FIXED.join(",");
+    line.push(',');
+    line += IFC_GLOBAL_ID;
     for c in cols.iter().chain(prop_cols.iter().map(|(n, _)| n)) {
-        out.push(',');
-        out += &f(c);
+        line.push(',');
+        line += &f(c);
     }
-    out.push('\n');
-    for r in &rows {
+    line.push('\n');
+    out.write_all(line.as_bytes()).map_err(io)?;
+    each_row(m, &levels, &qty, &mut |r, _| {
+        let props = row_props(m, stored.as_mut(), &params, &r)?;
         let mut guid = String::new();
         let mut pv: HashMap<&str, &str> = HashMap::new();
-        for k in kinds(r) {
+        for (k, list) in kinds(&r).iter().zip(&props) {
             if guid.is_empty() {
-                guid = guids.get(&k).or_else(|| keys.get(&k)).cloned().unwrap_or_default();
+                guid = guids
+                    .get(k)
+                    .or_else(|| keys.get(k))
+                    .cloned()
+                    .unwrap_or_default();
             }
-            for (h, v) in props.get(&k).into_iter().flatten() {
+            for (h, v) in list {
                 pv.entry(h.as_str()).or_insert(v.as_str());
             }
         }
         if guid.is_empty() && r.cat != "level" {
             guid = ddc_model::minted_key(r.table, r.id);
         }
-        let ifc_id = ifc.get(&(r.table.to_string(), r.id)).map_or("", String::as_str);
-        out += &format!("{},{},{},{},{}", r.cat, r.id, f(&r.level), f(&guid), f(ifc_id));
+        let ifc_id = ifc
+            .get(&(r.table.to_string(), r.id))
+            .map_or("", String::as_str);
+        let mut line = format!(
+            "{},{},{},{},{}",
+            r.cat,
+            r.id,
+            f(&r.level),
+            f(&guid),
+            f(ifc_id)
+        );
         for c in &cols {
-            out.push(',');
-            out += &r.cells.get(c).map(|v| f(v)).unwrap_or_default();
+            line.push(',');
+            line += &r.cells.get(c).map(|v| f(v)).unwrap_or_default();
         }
         for (_, h) in &prop_cols {
-            out.push(',');
-            out += &pv.get(h.as_str()).map(|v| f(v)).unwrap_or_default();
+            line.push(',');
+            line += &pv.get(h.as_str()).map(|v| f(v)).unwrap_or_default();
         }
-        out.push('\n');
-    }
-    Ok(out)
+        line.push('\n');
+        out.write_all(line.as_bytes()).map_err(io)
+    })
 }
 
 #[cfg(test)]
@@ -283,11 +390,74 @@ mod tests {
         out
     }
 
+    /// A disk that takes `room` bytes and no more.
+    struct Full {
+        room: usize,
+    }
+
+    impl std::io::Write for Full {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            let n = b.len().min(self.room);
+            self.room -= n;
+            if n == 0 && !b.is_empty() {
+                return Err(std::io::Error::other("no space left"));
+            }
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_file_is_the_text_and_a_full_disk_is_told_and_keeps_the_old_file() {
+        let m = Model::open(":memory:").unwrap();
+        let db = m.sql();
+        db.execute(
+            "INSERT INTO level(id, name, elevation) VALUES (7, 'Этаж 1', 0.0)",
+            [],
+        )
+        .unwrap();
+        for (k, v, u) in [
+            ("Pset_A.Высота", "2,5", "m"),
+            ("Pset_A.Note", "墙 \"x\"", ""),
+        ] {
+            db.execute(
+                "INSERT INTO prop(kind, ref, key, value, unit) VALUES('level', 7, ?1, ?2, ?3)",
+                [k, v, u],
+            )
+            .unwrap();
+        }
+        let text = csv_full(&m).unwrap();
+        assert!(
+            text.contains("Pset_A.Высота [m]") && text.contains("2,5"),
+            "{text}"
+        );
+        let out = std::env::temp_dir().join(format!("ddc-csv-file-{}.csv", std::process::id()));
+        crate::fsutil::replace_durably(&out, |p| csv_file(&m, p)).unwrap();
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), text);
+        for room in [0, 10, text.len() - 1] {
+            let e = csv_write(&m, &mut Full { room }).unwrap_err();
+            assert!(e.contains("no space left"), "{room}: {e}");
+        }
+        let kept = crate::fsutil::replace_durably(&out, |p| {
+            std::fs::write(p, "half").unwrap();
+            csv_write(&m, &mut Full { room: 4 })
+        });
+        assert!(kept.is_err());
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), text);
+        let _ = std::fs::remove_file(&out);
+    }
+
     #[test]
     fn every_row_has_a_global_id_without_an_imported_one() {
         let m = Model::open(":memory:").unwrap();
         let db = m.sql();
-        db.execute("INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)", []).unwrap();
+        db.execute(
+            "INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)",
+            [],
+        )
+        .unwrap();
         db.execute(
             "INSERT INTO mesh(id, level, category, name, positions, indices)              VALUES (3, 7, 'Footing', 'F', x'00', x'00')",
             [],
@@ -305,16 +475,22 @@ mod tests {
     fn csv_has_columns_properties_guid_and_level() {
         let m = Model::open(":memory:").unwrap();
         let db = m.sql();
-        db.execute("INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)", [])
-            .unwrap();
+        db.execute(
+            "INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)",
+            [],
+        )
+        .unwrap();
         db.execute(
             "INSERT INTO mesh(id, level, category, name, positions, indices) \
              VALUES (3, 7, 'Footing', 'F, 1', x'00', x'00')",
             [],
         )
         .unwrap();
-        db.execute("INSERT INTO ext_ref VALUES ('ifc','0abcdefghijklmnopqrstu','mesh',3)", [])
-            .unwrap();
+        db.execute(
+            "INSERT INTO ext_ref VALUES ('ifc','0abcdefghijklmnopqrstu','mesh',3)",
+            [],
+        )
+        .unwrap();
         for (k, v, u) in [("Pset.Load", "12.5", "kN"), ("name", "dup", "")] {
             db.execute(
                 "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('mesh',3,?1,?2,?3)",
@@ -325,15 +501,30 @@ mod tests {
         let csv = csv_full(&m).unwrap();
         let head = cells(csv.lines().next().unwrap());
         assert_eq!(&head[..4], &FIXED);
-        let at = |n: &str| head.iter().position(|h| h == n).unwrap_or_else(|| panic!("{n}: {head:?}"));
+        let at = |n: &str| {
+            head.iter()
+                .position(|h| h == n)
+                .unwrap_or_else(|| panic!("{n}: {head:?}"))
+        };
         let row = cells(csv.lines().find(|l| l.starts_with("mesh,3,")).unwrap());
         assert_eq!(row.len(), head.len(), "{row:?}");
         assert_eq!(&row[..4], &["mesh", "3", "L1", "0abcdefghijklmnopqrstu"]);
-        assert_eq!(row[at("mesh.category")], "Footing", "a column named like a fixed one");
+        assert_eq!(
+            row[at("mesh.category")],
+            "Footing",
+            "a column named like a fixed one"
+        );
         assert_eq!(row[at("name")], "F, 1");
         assert_eq!(row[at("Pset.Load [kN]")], "12.5");
-        assert_eq!(row[at("prop:name")], "dup", "a property named like a column");
-        assert!(!head.iter().any(|h| h == "positions"), "blobs stay out: {head:?}");
+        assert_eq!(
+            row[at("prop:name")],
+            "dup",
+            "a property named like a column"
+        );
+        assert!(
+            !head.iter().any(|h| h == "positions"),
+            "blobs stay out: {head:?}"
+        );
         let lvl = cells(csv.lines().find(|l| l.starts_with("level,7,")).unwrap());
         assert_eq!(&lvl[..3], &["level", "7", "L1"]);
         assert_eq!(lvl.len(), head.len());
@@ -345,7 +536,13 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let wt = m
-            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "ext",
+                &[ddc_model::LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let spec = |x: f64| ddc_model::WallSpec {
             a: (x, 0.0),
@@ -356,7 +553,10 @@ mod tests {
             wall_type: wt,
             offset0: None,
         };
-        let walls = [m.add_wall(&spec(0.0)).unwrap(), m.add_wall(&spec(6.0)).unwrap()];
+        let walls = [
+            m.add_wall(&spec(0.0)).unwrap(),
+            m.add_wall(&spec(6.0)).unwrap(),
+        ];
         let csv = csv_full(&m).unwrap();
         let mut lines = csv.lines();
         let head = cells(lines.next().unwrap());
@@ -364,26 +564,46 @@ mod tests {
         let rows: Vec<Vec<String>> = lines.map(cells).collect();
         let (ifc, _) = crate::ifc::export_ifc_with(&m, &crate::ifc::IfcOptions::default()).unwrap();
         let mut seen = vec![];
-        for (table, id, class) in [("wall", walls[0], "IFCWALL"), ("wall", walls[1], "IFCWALL"), ("level", lv, "IFCBUILDINGSTOREY")] {
-            let row = rows.iter().find(|r| r[0] == table && r[1] == id.to_string()).expect(table);
+        for (table, id, class) in [
+            ("wall", walls[0], "IFCWALL"),
+            ("wall", walls[1], "IFCWALL"),
+            ("level", lv, "IFCBUILDINGSTOREY"),
+        ] {
+            let row = rows
+                .iter()
+                .find(|r| r[0] == table && r[1] == id.to_string())
+                .expect(table);
             let g = &row[4];
             assert_eq!(g.len(), 22, "{row:?}");
-            assert!(ifc.lines().any(|l| l.contains(&format!("={class}('{g}'"))), "{table} {id}: {g} not in the IFC file");
+            assert!(
+                ifc.lines().any(|l| l.contains(&format!("={class}('{g}'"))),
+                "{table} {id}: {g} not in the IFC file"
+            );
             seen.push(g.clone());
         }
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), 3, "every element its own GlobalId");
-        assert_eq!(csv_full(&m).unwrap(), csv, "the same model gives the same ids");
+        assert_eq!(
+            csv_full(&m).unwrap(),
+            csv,
+            "the same model gives the same ids"
+        );
     }
 
     #[test]
     fn a_project_parameter_is_a_column_named_by_its_group() {
-        use ddc_model::{ParamSet, ParamSpec, ParamType, PVal};
+        use ddc_model::{PVal, ParamSet, ParamSpec, ParamType};
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let wt = m
-            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "ext",
+                &[ddc_model::LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let w = m
             .add_wall(&ddc_model::WallSpec {
@@ -407,12 +627,20 @@ mod tests {
                 categories: vec!["wall".into()],
             })
             .unwrap();
-        m.set_param_values(&[ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text("REI 90".into())) }])
-            .unwrap();
+        m.set_param_values(&[ParamSet {
+            param: p,
+            kind: "wall".into(),
+            id: w,
+            value: Some(PVal::Text("REI 90".into())),
+        }])
+        .unwrap();
         let csv = csv_full(&m).unwrap();
         let mut lines = csv.lines();
         let head = cells(lines.next().unwrap());
-        let at = head.iter().position(|h| h == "Pset_WallCommon.FireRating").expect("parameter column");
+        let at = head
+            .iter()
+            .position(|h| h == "Pset_WallCommon.FireRating")
+            .expect("parameter column");
         let row = lines.map(cells).find(|r| r[0] == "wall").unwrap();
         assert_eq!(row[at], "REI 90");
     }
@@ -430,7 +658,12 @@ mod tests {
             material: "Concrete".into(),
             frame: Frame::default(),
             form: Form::Extrusion {
-                profile: Section::polygon(vec![v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 3.0), v2(0.0, 3.0)]),
+                profile: Section::polygon(vec![
+                    v2(0.0, 0.0),
+                    v2(2.0, 0.0),
+                    v2(2.0, 3.0),
+                    v2(0.0, 3.0),
+                ]),
                 start: 0.0,
                 end: 4.0,
             },
@@ -439,7 +672,11 @@ mod tests {
         m.add_solid(&spec).unwrap();
         let csv = csv_full(&m).unwrap();
         let head = cells(csv.lines().next().unwrap());
-        let at = |n: &str| head.iter().position(|h| h == n).unwrap_or_else(|| panic!("{n}: {head:?}"));
+        let at = |n: &str| {
+            head.iter()
+                .position(|h| h == n)
+                .unwrap_or_else(|| panic!("{n}: {head:?}"))
+        };
         let row = cells(csv.lines().find(|l| l.starts_with("solid,")).unwrap());
         let vol: f64 = row[at("volume_m3")].parse().unwrap();
         assert!((vol - 24.0).abs() < 1e-6, "{vol}");
