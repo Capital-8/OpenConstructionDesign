@@ -2608,8 +2608,15 @@ class Tools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return self._run("ops_dry_run", {"envelope": envelope})
 
@@ -2619,8 +2626,15 @@ class Tools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return self._run("ops_propose", {"envelope": envelope})
 
@@ -6160,8 +6174,15 @@ class AsyncTools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return await self._run("ops_dry_run", {"envelope": envelope})
 
@@ -6171,8 +6192,15 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return await self._run("ops_propose", {"envelope": envelope})
 
