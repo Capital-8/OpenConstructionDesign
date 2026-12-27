@@ -103,18 +103,14 @@ fn invalid<T>(m: String) -> Result<T, Error> {
 }
 
 fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
-    Ok(db.query_row(
-        &format!("SELECT count(*) FROM {table} WHERE id=?1"),
-        [id],
-        |r| r.get::<_, i64>(0),
-    )? > 0)
+    let mut st = db.prepare_cached(&format!("SELECT count(*) FROM {table} WHERE id=?1"))?;
+    Ok(st.query_row([id], |r| r.get::<_, i64>(0))? > 0)
 }
 
 fn elevation(db: &Connection, level: i64) -> Result<f64, Error> {
-    db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
-        r.get(0)
-    })
-    .map_err(|_| Error::Invalid(format!("no such level {level}")))
+    db.prepare_cached("SELECT elevation FROM level WHERE id=?1")
+        .and_then(|mut st| st.query_row([level], |r| r.get(0)))
+        .map_err(|_| Error::Invalid(format!("no such level {level}")))
 }
 
 pub(crate) fn check_column(db: &Connection, s: &ColumnSpec) -> Result<(), Error> {
@@ -252,54 +248,54 @@ pub(crate) fn insert_column(
     s: &ColumnSpec,
     id: Option<i64>,
 ) -> Result<i64, Error> {
-    db.execute(
+    db.prepare_cached(
         "INSERT OR REPLACE INTO col(id,level,top_level,mtype,structural,x,y,base_offset,top_offset,rotation,tx,ty) \
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
-        params![
-            id,
-            s.level,
-            s.top_level,
-            s.member_type,
-            s.structural as i64,
-            s.at.0,
-            s.at.1,
-            s.base_offset,
-            s.top_offset,
-            s.rotation,
-            s.top_at.map(|p| p.0),
-            s.top_at.map(|p| p.1)
-        ],
-    )?;
+    )?
+    .execute(params![
+        id,
+        s.level,
+        s.top_level,
+        s.member_type,
+        s.structural as i64,
+        s.at.0,
+        s.at.1,
+        s.base_offset,
+        s.top_offset,
+        s.rotation,
+        s.top_at.map(|p| p.0),
+        s.top_at.map(|p| p.1)
+    ])?;
     Ok(db.last_insert_rowid())
 }
 
 pub(crate) fn insert_beam(db: &Connection, s: &BeamSpec, id: Option<i64>) -> Result<i64, Error> {
     let top_offset = beam_top_offset(db, s)?;
-    db.execute(
+    db.prepare_cached(
         "INSERT OR REPLACE INTO beam(id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,\
          start_ext,end_ext,join_start,join_end,top_level,top_offset) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
-        params![
-            id,
-            s.level,
-            s.member_type,
-            s.a.0,
-            s.a.1,
-            s.a.2,
-            s.b.0,
-            s.b.1,
-            s.b.2,
-            s.bulge,
-            s.yjust.to_i(),
-            s.zjust.to_i(),
-            s.rotation,
-            s.start_ext,
-            s.end_ext,
-            s.join_start.text(),
-            s.join_end.text(),
-            s.top_level,
-            top_offset
-        ],
-    )?;
+    )?
+    .execute(params![
+        id,
+        s.level,
+        s.member_type,
+        s.a.0,
+        s.a.1,
+        s.a.2,
+        s.b.0,
+        s.b.1,
+        s.b.2,
+        s.bulge,
+        s.yjust.to_i(),
+        s.zjust.to_i(),
+        s.rotation,
+        s.start_ext,
+        s.end_ext,
+        s.join_start.text(),
+        s.join_end.text(),
+        s.top_level,
+        top_offset
+    ])?;
     Ok(db.last_insert_rowid())
 }
 
