@@ -58,6 +58,7 @@ fn names_scripts_and_generators_write_find_their_class() {
         ("Reinforced Concrete", "concrete"),
         ("Cement Screed", "concrete"),
         ("Lightweight Concrete To Falls", "concrete"),
+        ("Lightweight Screed To Falls", "concrete"),
         ("concrete paving", "paving"),
         ("glulam GL24h", "timber"),
         ("GL28h", "timber"),
