@@ -204,7 +204,11 @@ fn pick_backend_at(
     let r = gfx::pick_from(&cands, start, fallback, &mut probe, &mut |s| {
         log.borrow_mut().line(&s)
     });
-    r.map_err(|e| format!("no usable graphics adapter: {e}"))
+    let picked = r.map_err(|e| format!("no usable graphics adapter: {e}"))?;
+    if let Some(hint) = gfx::black_window_hint(cfg!(target_os = "linux"), picked.0) {
+        log.borrow_mut().line(hint);
+    }
+    Ok(picked)
 }
 
 /// Start failure with no window: native box with the reason, log path and next steps, in the
@@ -397,6 +401,11 @@ fn main() -> Result<(), String> {
     // file associations are set only by an explicit request, never at start
     let argv: Vec<String> = std::env::args().collect();
     ddc_app::console::attach(&argv);
+    // before any thread or graphics instance: Mesa reads these when a back end loads
+    let safe_start = argv.iter().any(|s| s == "--safe-graphics");
+    for (name, value) in gfx::software_env(cfg!(target_os = "linux"), safe_start) {
+        std::env::set_var(name, value);
+    }
     let timing_file = argv
         .iter()
         .position(|s| s == "--timing-json")

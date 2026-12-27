@@ -47,6 +47,25 @@ pub fn candidates(env: Option<wgpu::Backends>, safe: bool) -> Vec<Pick> {
     }
 }
 
+/// What `--safe-graphics` sets on Linux so that Mesa's OpenGL draws without the graphics card:
+/// a virtual GPU (virgl in a container) is not a CPU adapter and can show a black window.
+pub fn software_env(linux: bool, safe: bool) -> &'static [(&'static str, &'static str)] {
+    if linux && safe {
+        &[("LIBGL_ALWAYS_SOFTWARE", "1"), ("GALLIUM_DRIVER", "llvmpipe")]
+    } else {
+        &[]
+    }
+}
+
+#[cfg(feature = "gui")]
+/// A line for the terminal when Linux draws through hardware OpenGL: a black window there raises
+/// no error, so the program cannot notice it itself.
+pub fn black_window_hint(linux: bool, pick: Pick) -> Option<&'static str> {
+    (linux && !pick.software && pick.backends == wgpu::Backends::GL).then_some(
+        "drawing with OpenGL. If the window stays black, start with --safe-graphics (draws without the graphics card; needs the package libgl1-mesa-dri or mesa-vulkan-drivers)",
+    )
+}
+
 #[cfg(feature = "gui")]
 /// Order after a driver crash, hardware GL never included. Position 0 equals the normal first
 /// choice, so a start that crashed there moves on to position 1.
@@ -441,6 +460,20 @@ impl StartupLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn safe_graphics_on_linux_forces_software_opengl() {
+        assert!(software_env(true, true).contains(&("LIBGL_ALWAYS_SOFTWARE", "1")));
+        assert!(software_env(true, false).is_empty() && software_env(false, true).is_empty());
+    }
+
+    #[test]
+    fn hardware_opengl_on_linux_names_the_way_out_of_a_black_window() {
+        let gl = |software| Pick { backends: wgpu::Backends::GL, software };
+        assert!(black_window_hint(true, gl(false)).is_some_and(|h| h.contains("--safe-graphics")));
+        assert!(black_window_hint(true, gl(true)).is_none() && black_window_hint(false, gl(false)).is_none());
+        assert!(black_window_hint(true, Pick { backends: wgpu::Backends::VULKAN, software: false }).is_none());
+    }
 
     #[test]
     fn recovery_never_uses_hardware_gl_and_a_gl_crash_goes_to_software() {
