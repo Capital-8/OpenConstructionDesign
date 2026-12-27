@@ -462,3 +462,23 @@ fn without_the_rvt_module_an_rvt_is_refused_at_the_pick_and_the_window_says_so()
         assert!(!empty_hint(ru, true).contains(&missing));
     }
 }
+
+#[test]
+fn the_plan_leaves_out_linked_elements_hidden_or_left_out_by_isolation() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    link_walls(&mut a, &ctx, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 8.0), (5.0, 8.0))], 0.0);
+    let serial = a.links.loaded.values().next().unwrap().data.source.serial;
+    // which of the two walls still has lines
+    let drawn = |a: &EditorApp| {
+        let lines: Vec<V2> = plan_shown(&a.links, &a.plan.b.vis).map(|l| l.0).collect();
+        (lines.iter().any(|p| p.y < 4.0), lines.iter().any(|p| p.y > 4.0))
+    };
+    assert_eq!(drawn(&a), (true, true));
+    a.plan.b.vis.hide_link((serial, 0));
+    let hidden = drawn(&a);
+    assert!(hidden.0 != hidden.1, "one wall of the link is hidden: {hidden:?}");
+    a.plan.b.vis.isolate_link((serial, 0));
+    let alone = drawn(&a);
+    assert_eq!(alone, (!hidden.0, !hidden.1), "only the isolated wall");
+}
