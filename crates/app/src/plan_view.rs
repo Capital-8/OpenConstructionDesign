@@ -2278,8 +2278,6 @@ fn room_labels(
                 &mut measure,
             )
         });
-<<<<<<< HEAD
-||||||| 5f3e564dc
         // rooms no walls close have no region to be laid out in: they still say what they are
         for (id, title, at) in open_rooms(ed) {
             let p = to_s(at);
