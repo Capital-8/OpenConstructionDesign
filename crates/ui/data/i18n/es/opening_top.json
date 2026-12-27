@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Huecos por encima del muro",
+ "warn.opening_above_roof": "El hueco termina a {head}, pero la cubierta baja aquí el muro a {top}. Baje el hueco {by} o suba la cubierta.",
+ "warn.opening_above_top": "El hueco termina a {head}, pero el muro solo mide {top} de alto aquí. Baje el hueco {by} o suba el muro."
+}

@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Lỗ mở cao hơn đỉnh tường",
+ "warn.opening_above_roof": "Lỗ mở kết thúc ở {head}, nhưng mái hạ tường tại đây xuống {top}. Hạ lỗ mở {by} hoặc nâng mái lên.",
+ "warn.opening_above_top": "Lỗ mở kết thúc ở {head}, nhưng tường tại đây chỉ cao {top}. Hạ lỗ mở {by} hoặc nâng tường lên."
+}
