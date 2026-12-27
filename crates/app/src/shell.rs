@@ -1660,6 +1660,8 @@ impl EditorApp {
         // a message never lies over the question about pictures: beside it, or after the answer
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();
+        // an open window first, its buttons stay free; the list's last entry stays the last
+        keep.splice(0..0, crate::ui_kit::window_rects(ctx));
         // the popup alone goes above the button of the start card: its height does not follow its place
         let alone = s.toasts.one_line && s.toasts.live.len() == 1;
         let lifted = |bottom: f32, keep: &[egui::Rect]| {
@@ -3206,5 +3208,47 @@ mod tests {
         a.ed.set_mode(Mode::Select);
         a.ed.undo();
         assert_eq!(a.ed.curtains.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod toast_and_window_tests {
+    /// Screens 1280x800 and 1366x768 at 100 and 125 %, 1920x1080 at 150 %, in points.
+    #[test]
+    fn a_message_never_lies_on_an_open_window() {
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            for size in [(1280.0, 800.0), (1366.0, 768.0), (1024.0, 640.0), (1093.0, 614.0), (1280.0, 720.0)] {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.chrome.onboard.quiet = true;
+                let ctx = crate::layout_contract::font_ctx();
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1));
+                let run = |a: &mut super::EditorApp| {
+                    let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                    ctx.run(input, |c| a.ui(c, None))
+                };
+                run(&mut a);
+                assert!(a.run("view.sheet"));
+                for _ in 0..4 {
+                    run(&mut a);
+                }
+                a.sh.toasts.push(ddc_ui::notify::Level::Info, "zzprobe".into(), None);
+                let mut out = run(&mut a);
+                for _ in 0..3 {
+                    out = run(&mut a);
+                }
+                let windows = crate::ui_kit::window_rects(&ctx);
+                assert!(!windows.is_empty(), "{lang:?} {size:?}: no window");
+                let message = out
+                    .shapes
+                    .iter()
+                    .find(|c| matches!(&c.shape, egui::Shape::Text(t) if t.galley.text().contains("zzprobe")))
+                    .unwrap_or_else(|| panic!("{lang:?} {size:?}: no message"))
+                    .shape
+                    .visual_bounding_rect();
+                for w in windows {
+                    assert!(!message.intersects(w), "{lang:?} {size:?}: {message:?} lies on {w:?}");
+                }
+            }
+        }
     }
 }
