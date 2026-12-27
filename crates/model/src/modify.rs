@@ -1596,7 +1596,8 @@ fn wall_thickness(db: &Connection, id: i64) -> Result<(f64, f64), Error> {
         [id],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    Ok((total, off0.unwrap_or(total / 2.0)))
+    // the left face; offset0 is the right one
+    Ok((total, crate::walls::wall_offset0_or_centred(off0, total) + total))
 }
 
 /// New end of a straight wall: moving the start changes the openings' `along` and the top profile.
