@@ -16,7 +16,7 @@
  "ai_modes.setup.mcp": "Conectează alte aplicații",
  "ai_modes.setup.privacy": "Cheile rămân în depozitul securizat al sistemului. Nimic nu se trimite până nu trimiți o cerere.",
  "ai_modes.privacy.local": "Cererile rămân pe acest computer și în rețeaua locală. Aplicația nu trimite date de utilizare.",
- "ai_modes.privacy.cloud": "Doar cererile tale ajung la acest serviciu. Aplicația nu trimite date de utilizare și nu se antrenează pe fișierele tale.",
+ "ai_modes.privacy.cloud": "La acest serviciu ajung mesajele tale, datele proiectului pe care le consultă asistentul, imagini și ce citește din fișierele atașate. Aplicația în sine nu trimite date de utilizare și nu se antrenează pe fișierele tale.",
  "ai_modes.status.off": "Model neconectat",
  "ai_modes.status.local": "Model local conectat",
  "ai_modes.status.cloud": "Model conectat",

@@ -16,7 +16,7 @@
  "ai_modes.setup.mcp": "Diğer uygulamaları bağlayın",
  "ai_modes.setup.privacy": "Anahtarlar sistemin güvenli deposunda kalır. Siz bir istek gönderene kadar hiçbir şey gönderilmez.",
  "ai_modes.privacy.local": "İstekler bu bilgisayarda ve yerel ağda kalır. Uygulama kullanım verisi göndermez.",
- "ai_modes.privacy.cloud": "Bu hizmete yalnızca istekleriniz gider. Uygulama kullanım verisi göndermez ve dosyalarınızla eğitim yapmaz.",
+ "ai_modes.privacy.cloud": "Mesajlarınız, asistanın baktığı proje verileri, resimler ve ekli dosyalardan okudukları bu hizmete gider. Uygulamanın kendisi kullanım verisi göndermez ve dosyalarınızla eğitim yapmaz.",
  "ai_modes.status.off": "Model bağlı değil",
  "ai_modes.status.local": "Yerel model bağlı",
  "ai_modes.status.cloud": "Model bağlı",
