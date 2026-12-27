@@ -7,8 +7,8 @@ from ctypes import wintypes
 import perf_budget as pb
 
 # version, elements, frames a phase, placement culling
-RUNS = [("train", 250000, 10, True), ("train", 250000, 10, False), ("train", 100000, 60, True), ("train", 100000, 10, False),
-        ("v2.1.2", 100000, 5, True), ("train", 500000, 5, True)]
+RUNS = [("train", 250000, 4, True), ("train", 250000, 4, False), ("train", 100000, 10, True), ("train", 100000, 10, False),
+        ("train", 20000, 10, True), ("train", 20000, 10, False)]
 RUN_S, MB = 2400, 1e6
 
 
