@@ -420,7 +420,7 @@ pub(crate) mod tests {
     #[test]
     fn a_big_pair_is_measured_beside_the_window_and_judged_when_known() {
         let mut ed = Editor::new_in_memory().unwrap();
-        let (l, t) = (ed.level, ed.tool.wall_type);
+        let (l, t) = (ed.level, ed.types[0].id);
         let mut wall = |y: f64| {
             let s = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level: l, base_offset: 0.0, height: 2.5, wall_type: t, offset0: None };
             ("wall".to_string(), ed.model.add_wall(&s).unwrap())
@@ -464,7 +464,7 @@ pub(crate) mod tests {
     /// An editor with 31 walls, their bodies fine meshes, and 30 broken rules from the first to the others.
     fn many_rules() -> (Editor, Vec<ElKey>) {
         let mut ed = Editor::new_in_memory().unwrap();
-        let (l, t) = (ed.level, ed.tool.wall_type);
+        let (l, t) = (ed.level, ed.types[0].id);
         let mut wall = |y: f64| {
             let s = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level: l, base_offset: 0.0, height: 2.5, wall_type: t, offset0: None };
             ("wall".to_string(), ed.model.add_wall(&s).unwrap())
@@ -534,7 +534,7 @@ pub(crate) mod tests {
     #[test]
     fn two_elements_show_their_gap_and_one_its_rules() {
         let mut ed = Editor::new_in_memory().unwrap();
-        let (l, t) = (ed.level, ed.tool.wall_type);
+        let (l, t) = (ed.level, ed.types[0].id);
         let mut wall = |y: f64| {
             let s = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level: l, base_offset: 0.0, height: 2.5, wall_type: t, offset0: None };
             ed.model.add_wall(&s).unwrap()
