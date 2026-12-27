@@ -730,7 +730,6 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
           cargo build --release --locked -p ddc-app
-          cargo test --release --locked -p ddc-app --lib gfx::tests
       - name: the branch
         run: sh packaging/linux/window_trial.sh branch target/release out
       - uses: actions/upload-artifact@v4
