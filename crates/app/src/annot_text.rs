@@ -888,10 +888,12 @@ pub(crate) fn deletable(ed: &Editor) -> Vec<i64> {
         return chosen;
     }
     match current_view(ed) {
-        Some(view) => chosen
-            .into_iter()
-            .filter(|id| in_view(ed, view, *id))
-            .collect(),
+        // read once: a search per id is quadratic on a view with thousands of tags
+        Some(view) => {
+            let shown: std::collections::HashSet<i64> =
+                items(ed, view).list.iter().map(|i| i.anno.id).collect();
+            chosen.into_iter().filter(|id| shown.contains(id)).collect()
+        }
         None => vec![],
     }
 }

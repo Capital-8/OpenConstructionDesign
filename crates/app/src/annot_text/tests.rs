@@ -948,7 +948,31 @@ fn deleting_a_room_with_an_annotation_takes_both_in_one_step() {
     assert!(crate::elem::delete_selection(&mut e));
     assert!(plan(&e).is_empty(), "the annotation goes too");
     assert!(e.selection.is_empty(), "{:?}", e.selection);
+    let kind: String = e.model.sql().query_row("SELECT kind FROM op ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+    assert_eq!(kind, "elem_delete");
+    assert!(e.status.as_deref().unwrap_or("").contains('2'), "both are counted: {:?}", e.status);
     e.undo();
     assert_eq!(plan(&e).len(), 1, "one undo brings both back");
     assert_eq!(e.model.sql().query_row("SELECT count(*) FROM room", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+}
+
+#[test]
+#[ignore = "release figure: --release --ignored --nocapture"]
+fn delete_time_with_a_room_and_5000_annotations() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let view = AnnoView::Plan(e.level);
+    let shape = items(&e, view).list.iter().find(|i| i.anno.id == id).unwrap().anno.shape.clone();
+    let mut all = vec![Sel::Anno(id)];
+    for _ in 1..5000 {
+        all.push(Sel::Anno(e.model.add_anno(view, &shape, None, None).unwrap()));
+    }
+    let spec = ddc_model::RoomSpec { level: e.level, name: "Study".into(), number: "7".into(), point: (2.0, 2.0), height: 3.0 };
+    all.push(Sel::Room(e.model.add_room(&spec).unwrap()));
+    e.reload().unwrap();
+    sync_view(&mut e, false, None);
+    e.selection = all;
+    let start = std::time::Instant::now();
+    assert!(crate::elem::delete_selection(&mut e));
+    println!("delete of a room and 5000: {:?}", start.elapsed());
 }
