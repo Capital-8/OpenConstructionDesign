@@ -270,6 +270,16 @@ impl Viewport {
         }
     }
 
+    /// Keeps the picture in place when the view's rectangle changes: the program moved the
+    /// camera, not the person, so the fit that follows the loading stays on.
+    fn follow_rect(&mut self, r0: egui::Rect, rect: egui::Rect) {
+        let untouched = matches!(self.auto_fit, Some((_, key)) if key == cam_key(&self.camera));
+        keep_on_screen(&mut self.camera, r0, rect);
+        if let (true, Some((_, key))) = (untouched, &mut self.auto_fit) {
+            *key = cam_key(&self.camera);
+        }
+    }
+
     /// As after the first drawn frame of a loading model: fitted to `b`, still following.
     #[cfg(test)]
     pub(crate) fn framed(&mut self, b: Aabb) {
@@ -398,7 +408,7 @@ impl Viewport {
         let same_window = self.screen.replace(screen) == Some(screen);
         let follow = same_window && self.fitted && self.follow_chrome;
         if let (true, Some((r0, _))) = (follow, self.frame) {
-            keep_on_screen(&mut self.camera, r0, rect);
+            self.follow_rect(r0, rect);
         }
         let aspect = rect.width() / rect.height().max(1.0);
         let ndc = |p: egui::Pos2| {
