@@ -147,6 +147,8 @@ pub struct State {
     inplace_asks: bool,
     /// Save all is running: family sketches go only once that save succeeds.
     sketches_after_save: bool,
+    /// The version from outside the last Save kept.
+    kept_version: Option<PathBuf>,
     /// Finished Open waiting for the answer about edits made meanwhile.
     opened: Option<Opened>,
     /// Finished import build waiting for the unsaved-work answer.
@@ -204,9 +206,16 @@ pub fn register(a: &mut EditorApp) {
         ("file.save_as", h_save_as),
         ("file.save_copy", h_save_copy),
         ("file.open_kept", h_open_kept),
+        ("file.show_kept", h_show_kept),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
+    }
+}
+
+fn h_show_kept(a: &mut EditorApp) {
+    if let Some(p) = a.project_ui.kept_version.as_deref() {
+        crate::shell::xlsx_head::show_in_folder(p);
     }
 }
 
@@ -842,10 +851,20 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             return false;
         }
     };
-    if let Err(e) = a.ed.keep_outside_version(&target) {
-        let kind = crate::io_kind::io_kind(&e);
-        save_fail::report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
-        return false;
+    match a.ed.keep_outside_version(&target) {
+        Ok(Some(kept)) => {
+            let name = file_name(&kept);
+            let text = a.sh.cat.tf("project.outside_kept", &[("name", name.as_str())]);
+            let action = a.sh.cat.t("start.menu.reveal");
+            a.sh.toasts.push_cmd(Level::Info, text, action, "file.show_kept");
+            a.project_ui.kept_version = Some(kept);
+        }
+        Ok(None) => {}
+        Err(e) => {
+            let kind = crate::io_kind::io_kind(&e);
+            save_fail::report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
+            return false;
+        }
     }
     let mut mark = a.ed.save_mark();
     mark.side = a.autosave.side_mark();
