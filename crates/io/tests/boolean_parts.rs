@@ -172,3 +172,33 @@ fn an_edited_form_of_the_file_is_written_in_place() {
     assert_eq!(proxies(&src), drilled, "the same product");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A save of a property alone leaves the body, so a cut the file lacks is still named.
+#[test]
+fn a_saved_property_hides_no_missing_cut() {
+    let dir = std::env::temp_dir().join(format!("ddc-form-cut-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("a.ifc");
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let mut m = read(&src);
+    let key = m.sources().unwrap().remove(0).source;
+    let a = m.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
+    let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+    let form = Form::Cuboid { lo: (3., 1., 1.), hi: (5., 2., 2.) };
+    let hole = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+    m.join_geometry(("mass", hole), ("mass", a)).unwrap();
+    m.move_mass(a, (0.5, 0., 0.)).unwrap();
+    save(&m, &src);
+    assert_eq!(m.cuts_behind(&key).unwrap(), Vec::<i64>::new(), "the file holds the cut");
+
+    m.move_mass(hole, (0., 1., 0.)).unwrap();
+    assert_eq!(m.cuts_behind(&key).unwrap(), [a]);
+    let note = rusqlite::types::Value::Text("checked".into());
+    m.set_prop("mass", a, "Note", Some((note, ""))).unwrap();
+    save(&m, &src);
+    assert_eq!(m.cuts_behind(&key).unwrap(), [a], "the body in the file is the old one");
+    let _ = std::fs::remove_dir_all(&dir);
+}
