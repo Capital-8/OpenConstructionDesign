@@ -502,8 +502,14 @@ impl EditorApp {
         let uniq = &self.warn_uniq;
         let n = uniq.len();
         let stale = self.warnings_stale();
-        let (errors, rest): (Vec<_>, Vec<_>) =
+        let (mut errors, mut rest): (Vec<_>, Vec<_>) =
             uniq.iter().partition(|w| super::faults::tone_of(w) == super::faults::Tone::Error);
+        // the fault list knows each element's level; the current level comes first
+        let listed: HashMap<_, _> = self.faults.list.iter().map(|f| ((f.table, f.id), f)).collect();
+        let here = Some(self.ed.level);
+        let away = |w: &&ElementWarning| !listed.get(&(w.table, w.id)).is_some_and(|f| f.level == here);
+        errors.sort_by_key(away);
+        rest.sort_by_key(away);
         kit::Dialog::new(
             "warnings",
             // nothing found yet is not "none found"
@@ -570,6 +576,9 @@ impl EditorApp {
                                             }
                                         });
                                         ui.indent(("warn.txt", w.table, w.id, k), |ui| {
+                                            if let Some(f) = listed.get(&(w.table, w.id)).filter(|f| !f.level_name.is_empty()) {
+                                                ui.label(RichText::new(&f.level_name).color(th.c("text.secondary")));
+                                            }
                                             ui.label(
                                                 RichText::new(warning_text(w))
                                                     .color(th.c("text.secondary")),
@@ -692,6 +701,19 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, n: usize) {
             message: lost.into(),
         }))
         .collect();
+    app.faults.list = app
+        .warn_uniq
+        .iter()
+        .map(|w| super::faults::Fault {
+            tone: super::faults::tone_of(w),
+            table: w.table,
+            id: w.id,
+            level: None,
+            level_name: dup.into(),
+            category: String::new(),
+            reason: w.message.clone(),
+        })
+        .collect();
     app.warnings_open = true;
     app.warnings_window(ctx);
 }
@@ -738,6 +760,75 @@ mod tests {
             seen.iter().find(|t| t.1 == want).map(|t| t.0).unwrap_or_else(|| panic!("no section {want}: {seen:?}"))
         };
         assert!(at("norms.filter.error") < at("norms.filter.warning"));
+    }
+
+    #[test]
+    fn a_row_names_its_level_current_first_and_show_goes_there() {
+        fn texts(s: &egui::Shape, out: &mut Vec<(egui::Rect, String)>) {
+            match s {
+                egui::Shape::Text(t) => out.push((t.visual_bounding_rect(), t.galley.text().to_string())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                _ => {}
+            }
+        }
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let up = a.ed.model.add_level("Upper test level", 9.0).unwrap();
+        let wt: i64 = a.ed.model.sql().query_row("SELECT id FROM wall_type LIMIT 1", [], |r| r.get(0)).unwrap();
+        let below = a.ed.level;
+        let mut wall = |level, y| {
+            let spec = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            a.ed.model.add_wall(&spec).unwrap()
+        };
+        let (low, high) = (wall(below, 0.0), wall(up, 5.0));
+        a.warn_uniq = [low, high].map(|id| ElementWarning { table: "wall", id, message: "duplicate instance".into() }).into();
+        a.faults.list = [(low, below, "Lower test level"), (high, up, "Upper test level")]
+            .map(|(id, level, name)| super::super::faults::Fault {
+                tone: super::super::faults::Tone::Warning,
+                table: "wall",
+                id,
+                level: Some(level),
+                level_name: name.into(),
+                category: String::new(),
+                reason: String::new(),
+            })
+            .into();
+        a.ed.set_level(up);
+        a.warnings_open = true;
+        let ctx = egui::Context::default();
+        let mut frame = |a: &mut EditorApp, events: Vec<egui::Event>| {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let out = ctx.run(input, |ctx| a.warnings_window(ctx));
+            let mut seen = Vec::new();
+            out.shapes.iter().for_each(|c| texts(&c.shape, &mut seen));
+            seen
+        };
+        for _ in 0..3 {
+            frame(&mut a, vec![]);
+        }
+        let seen = frame(&mut a, vec![]);
+        let row = |part: &str| seen.iter().find(|t| t.1.contains(part)).map(|t| t.0).unwrap_or_else(|| panic!("no {part}: {seen:?}"));
+        let (upper, lower) = (row("Upper test level"), row("Lower test level"));
+        assert!(upper.top() < lower.top(), "the current level comes first");
+        let show = a.sh.cat.t("warn.show");
+        let at = seen
+            .iter()
+            .filter(|t| t.1 == show)
+            .min_by(|x, y| (x.0.center().y - lower.center().y).abs().total_cmp(&(y.0.center().y - lower.center().y).abs()))
+            .expect("Show button")
+            .0
+            .center();
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut a, vec![egui::Event::PointerMoved(at)]);
+        frame(&mut a, vec![button(true)]);
+        frame(&mut a, vec![button(false)]);
+        assert_eq!(a.ed.selection, vec![Sel::Wall(low)]);
+        assert_eq!(a.ed.level, below);
     }
 
     #[test]
