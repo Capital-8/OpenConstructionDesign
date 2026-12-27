@@ -2281,7 +2281,7 @@ fn room_labels(
         // where the walls of an open room would have to meet
         let gaps: Vec<(Pos2, Pos2)> = open_room_gaps(ed).iter().map(|&(a, b)| (to_s(a), to_s(b))).collect();
         for &(a, b) in &gaps {
-            let stroke = egui::Stroke::new(2.0_f32, t.accent);
+            let stroke = egui::Stroke::new(2.0_f32, t.warning);
             painter.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 4.0));
             painter.circle_stroke(a, 5.0, stroke);
             painter.circle_stroke(b, 5.0, stroke);
@@ -2379,6 +2379,8 @@ fn open_room_gaps(ed: &Editor) -> Vec<(V2, V2)> {
     let read = || {
         let found = ddc_model::room_gaps(ed.model.sql(), ed.level, &points)?;
         let mut gaps: Vec<(V2, V2)> = found.into_iter().flatten().map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1))).collect();
+        // two rooms may lack the same piece
+        gaps.sort_by(|a, b| a.0.x.total_cmp(&b.0.x).then(a.0.y.total_cmp(&b.0.y)));
         gaps.dedup_by(|a, b| (a.0 - b.0).len() + (a.1 - b.1).len() < 1e-6);
         Ok(gaps)
     };
