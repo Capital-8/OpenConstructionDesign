@@ -2,5 +2,7 @@
  "cmd.file.import_again": "Mag-import muli",
  "cmd.file.import_again.desc": "Gumawa ng bagong proyekto mula sa source file sa kasalukuyan nitong kalagayan.",
  "cmd.file.open_kept": "Buksan ang itinagong import",
- "cmd.file.open_kept.desc": "Buksan ang natapos na import na itinago nang kanselahin ang prompt ng hindi pa nasasave na pagbabago."
+ "cmd.file.open_kept.desc": "Buksan ang natapos na import na itinago nang kanselahin ang prompt ng hindi pa nasasave na pagbabago.",
+ "cmd.file.show_kept": "Ipakita ang itinabing bersyon",
+ "cmd.file.show_kept.desc": "Ipakita sa folder nito ang bersyong isinulat ng ibang programa, na itinabi bago ang pag-save."
 }

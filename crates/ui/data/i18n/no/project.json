@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Kopien lages fra den lagrede filen; ulagrede endringer er ikke med.",
  "project.repair.also": "Fjernet sammen med dem: {list}.",
  "project.repair.checking": "Søker etter skadede tall…",
- "project.repair.unchecked": "Tall i JSON- eller tekstfelt og tomme valgfrie felt kontrolleres ikke."
+ "project.repair.unchecked": "Tall i JSON- eller tekstfelt og tomme valgfrie felt kontrolleres ikke.",
+ "project.outside_kept": "Et annet program har endret prosjektfilen. Den versjonen er beholdt som {name}."
 }

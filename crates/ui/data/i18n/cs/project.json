@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Kopie vzniká z uloženého souboru; neuložené změny v ní nejsou.",
  "project.repair.also": "Spolu s nimi odstraněno: {list}.",
  "project.repair.checking": "Hledání poškozených čísel…",
- "project.repair.unchecked": "Čísla uvnitř polí JSON a textových polí ani prázdná nepovinná pole se nekontrolují."
+ "project.repair.unchecked": "Čísla uvnitř polí JSON a textových polí ani prázdná nepovinná pole se nekontrolují.",
+ "project.outside_kept": "Jiný program změnil soubor projektu. Tato verze je uchována jako {name}."
 }

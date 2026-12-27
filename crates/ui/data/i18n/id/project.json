@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Salinan dibuat dari berkas yang tersimpan; perubahan yang belum disimpan tidak disertakan.",
  "project.repair.also": "Ikut dihapus: {list}.",
  "project.repair.checking": "Mencari angka yang rusak…",
- "project.repair.unchecked": "Angka di dalam isian JSON atau teks serta isian opsional yang kosong tidak diperiksa."
+ "project.repair.unchecked": "Angka di dalam isian JSON atau teks serta isian opsional yang kosong tidak diperiksa.",
+ "project.outside_kept": "Program lain mengubah file proyek. Versi tersebut disimpan sebagai {name}."
 }

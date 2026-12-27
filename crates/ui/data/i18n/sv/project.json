@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Kopian görs från den sparade filen; osparade ändringar finns inte med.",
  "project.repair.also": "Borttaget tillsammans med dem: {list}.",
  "project.repair.checking": "Söker efter skadade tal…",
- "project.repair.unchecked": "Tal i JSON- eller textfält och tomma valfria fält kontrolleras inte."
+ "project.repair.unchecked": "Tal i JSON- eller textfält och tomma valfria fält kontrolleras inte.",
+ "project.outside_kept": "Ett annat program har ändrat projektfilen. Den versionen har behållits som {name}."
 }

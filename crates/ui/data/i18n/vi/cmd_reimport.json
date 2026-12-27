@@ -2,5 +2,7 @@
  "cmd.file.import_again": "Nhập lại",
  "cmd.file.import_again.desc": "Tạo dự án mới từ tệp nguồn ở trạng thái hiện tại.",
  "cmd.file.open_kept": "Mở bản nhập đã giữ",
- "cmd.file.open_kept.desc": "Mở bản nhập đã hoàn tất được giữ lại khi hộp thoại thay đổi chưa lưu bị hủy."
+ "cmd.file.open_kept.desc": "Mở bản nhập đã hoàn tất được giữ lại khi hộp thoại thay đổi chưa lưu bị hủy.",
+ "cmd.file.show_kept": "Hiện phiên bản đã giữ lại",
+ "cmd.file.show_kept.desc": "Hiện trong thư mục của nó phiên bản do chương trình khác ghi, được giữ lại trước khi lưu."
 }
