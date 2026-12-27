@@ -169,20 +169,19 @@ pub fn ask(a: &mut EditorApp) {
         });
 }
 
+/// The picture as the properties of the 3D view ask for it.
+fn shot(ed: &Editor, sun: Option<ddc_render::sun::SunAt>, sky: Option<ddc_render::SkyPreset>) -> Shot {
+    let r = ed.model.view_gfx(ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
+    Shot { size: r.export_px, dpi: r.dpi, sun, sky, safe: std::env::args().any(|s| s == "--safe-graphics") }
+}
+
 fn start(a: &mut EditorApp, mut to: PathBuf) {
     if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         let mut name = to.into_os_string();
         name.push(".png");
         to = name.into();
     }
-    let r = a.ed.model.view_gfx(ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
-    let shot = Shot {
-        size: r.export_px,
-        dpi: r.dpi,
-        sun: a.view.sun,
-        sky: a.view.sky,
-        safe: std::env::args().any(|s| s == "--safe-graphics"),
-    };
+    let shot = shot(&a.ed, a.view.sun, a.view.sky);
     let spec = super::saved::current_spec(a, VIEW);
     let file = to.file_name().map(|n| n.to_string_lossy().into_owned());
     let shown = to.display().to_string();
@@ -236,6 +235,60 @@ mod tests {
         r.next_frame(&mut px).unwrap();
         assert_eq!(px, [1, 2, 3, 255, 4, 5, 6, 255]);
         assert!(with_dpi(b"no picture".to_vec(), 300).is_err());
+    }
+
+    /// Types `text` over the number in the row `label` of the 3D view's render properties.
+    fn type_into(ed: &mut Editor, label: &str, text: &str) {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut frame = |events: Vec<egui::Event>| {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 4000.0));
+            let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |c| {
+                egui::CentralPanel::default().show(c, |ui| crate::render_panel::panel(ui, ed, ViewKey::ThreeD));
+            });
+        };
+        let key = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+        frame(vec![]);
+        frame(vec![]);
+        let pos = crate::ui_kit::probed(&ctx, label).unwrap_or_else(|| panic!("no field {label}")).center();
+        let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        for e in [
+            egui::Event::PointerMoved(pos),
+            button(true),
+            button(false),
+            key(egui::Key::A, egui::Modifiers::COMMAND),
+            egui::Event::Text(text.into()),
+            key(egui::Key::Enter, egui::Modifiers::NONE),
+        ] {
+            frame(vec![e]);
+        }
+        frame(vec![]);
+    }
+
+    #[test]
+    fn the_size_fields_of_the_view_change_the_saved_picture() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let was = shot(&ed, None, None);
+        for (k, v) in [("width", "640"), ("height", "360"), ("dpi", "200")] {
+            type_into(&mut ed, &crate::tr(&format!("render_pro.{k}"), &[]), v);
+        }
+        let s = shot(&ed, None, None);
+        assert_ne!((was.size, was.dpi), (s.size, s.dpi));
+        assert_eq!((s.size, s.dpi), ((640, 360), 200));
+
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = Folder::new().unwrap();
+        let out = dir.0.join("view.png");
+        let spec = ddc_model::View3dSpec { name: VIEW.into(), style: "shaded".into(), ..Default::default() };
+        ed.model.add_view3d(&spec).unwrap();
+        let mut argv = vec!["ddc-app".to_string()];
+        argv.extend(args(Path::new("view.ddc"), &out, &s).into_iter().map(|x| x.into_string().unwrap()));
+        let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+        let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
+        crate::report_shot::render(l, &fa, &rs, "test".into()).unwrap();
+        let png = with_dpi(std::fs::read(&out).unwrap(), s.dpi).unwrap();
+        let r = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
+        assert_eq!((r.info().width, r.info().height), (640, 360));
+        assert_eq!(r.info().pixel_dims.map(|d| d.xppu), Some(7874));
     }
 
     #[test]
