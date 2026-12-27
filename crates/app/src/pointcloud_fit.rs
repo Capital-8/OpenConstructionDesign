@@ -75,11 +75,8 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
 
     /// Stops the job now: nobody has to poll it for it to be gone.
     fn cancel(&mut self) {
-        if let Some((k, j)) = self.run.take() {
+        if let Some((_, j)) = self.run.as_ref() {
             j.cancel();
-            // never polled again, so the status bar hears of the end here
-            crate::jobs::record_end(j.title, crate::jobs::Ended::Cancelled, None);
-            self.stop = Some((k, true));
         }
     }
 
@@ -205,7 +202,6 @@ fn counted<'a>(vis: &'a [Entry], ctl: &'a Progress) -> impl Iterator<Item = [f64
 pub fn slice(z0: f64, z1: f64) -> Option<Arc<Slice>> {
     let vis = visible();
     if vis.is_empty() {
-        slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).asked = None;
         return None;
     }
     let key = (crate::pointcloud::rev(), z0.to_bits(), z1.to_bits());
@@ -313,7 +309,6 @@ pub fn floor_heights(vis: &[Entry], ctl: &Progress) -> Vec<f64> {
 pub fn floors() -> Option<Arc<Vec<f64>>> {
     let vis = visible();
     if vis.is_empty() {
-        floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).asked = None;
         return Some(Arc::new(vec![]));
     }
     let rev = crate::pointcloud::rev();
