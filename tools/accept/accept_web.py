@@ -154,6 +154,28 @@ with sync_playwright() as p:
     except TimeoutError as e:
         rec("no duplicate walls after reload", False, str(e))
     shot("07_after_undo_reload")
+    # what is typed after a two-letter command, each key as a person types it
+    def typing(keys):
+        for k in keys:
+            g.keyboard.type(k); time.sleep(.3)
+        return json.loads(ev("T.ed.input_state()"))
+    key("Escape", .4); key("Escape", .4); click(570, 600)
+    wa = typing("wa")
+    rec("WA arms the straight wall", wa["armed"] and not wa["arc"] and wa["typed"] == "", wa)
+    arcs = [typing("a")["arc"], typing("a")["arc"]]
+    rec("A on purpose after WA switches the arc on and off", arcs == [True, False], f"after A, after A again: {arcs}")
+    for _ in range(3):
+        key("Escape", .4)
+    typing("wa"); click(570, 600); g.mouse.move(800, 600); time.sleep(.5)
+    five = typing("50")
+    shot("07_typed_length")
+    rec("WA, click, 50: both digits are in the length", five["points"] == 1 and five["typed"] == "50", five)
+    for _ in range(4):
+        key("Escape", .4)
+    now = typing("wa50")
+    rec("WA and 50 without a click: both digits are there", now["armed"] and now["typed"] == "50", now)
+    for _ in range(4):
+        key("Escape", .4)
     for f in (WORK / "store").iterdir():
         f.unlink()
     load(); draw(); time.sleep(3)

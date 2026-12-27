@@ -691,6 +691,10 @@ pub struct PanelUi {
     once_host: Option<String>,
     /// "Once" on the data card covers pictures for that address until the project changes.
     once_pictures: Option<(String, bool)>,
+    /// The address whose pictures were allowed when the gate was last read.
+    pictures_for: Option<String>,
+    /// The talk was ended by a withdrawn permission; the next frame says so.
+    pictures_cut: bool,
     /// The person's kept answers, as the settings window lists them.
     pictures_known: crate::ai::picture_consent::Answers,
     /// The address or agent the picture question is about: its key and the name shown.
@@ -868,12 +872,10 @@ fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
 
 /// Opens the checks tab on the findings of the last kept run.
 pub(crate) fn show_checks(a: &mut EditorApp) {
+    leave_for_panel(a);
     with(|st| {
         st.init(a);
         st.watch_project(a);
-        if st.modes.cur.is_some() {
-            st.modes.leave();
-        }
         st.set_open(a, true);
         st.tab = 1;
         st.checks_alone = true;
@@ -937,17 +939,30 @@ impl PanelUi {
     /// The session's picture gate: the project's switch, narrowed by the answer for the address
     /// in use; "once" on the data card is its own answer. Holds from the next call on.
     fn sync_pictures(&mut self, app: &EditorApp) {
-        let m = &app.ed.model;
+        let (project, ticked) = connect::snapshots_per_frame(&app.ed.model, self.active());
         let key = self.active().and_then(connect::picture_key);
         let on = key.as_ref().is_some_and(|(k, local)| match self.once_pictures.as_ref().filter(|o| &o.0 == k) {
             Some(once) => once.1,
-            None => connect::snapshots_for(m, self.active()) && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
+            None => project && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
         });
         self.snapshots.store(on, Ordering::Relaxed);
+        self.end_withdrawn(on, key.as_ref().map(|k| k.0.clone()));
         // the data card's box: a saved no stays unticked, as the card spells out what goes
         if self.consent.is_none() {
             let kept = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
-            self.consent_snapshots = connect::snapshots_card_default(m) && kept;
+            self.consent_snapshots = ticked && kept;
+        }
+    }
+
+    /// Earlier pictures go again with every request of a talk, so it ends with the permission for
+    /// its address, as after the project's switch in the settings. What is not sent yet stays.
+    fn end_withdrawn(&mut self, on: bool, address: Option<String>) {
+        let was = std::mem::replace(&mut self.pictures_for, address.clone().filter(|_| on));
+        let talk = || with_session(|s| s.is_some()) && !super::mcp_bridge::session_is_inert();
+        if !on && was.is_some() && was == address && talk() {
+            self.close_steps(None);
+            self.end_session();
+            self.pictures_cut = true;
         }
     }
 
@@ -955,8 +970,17 @@ impl PanelUi {
     fn picture_frame(&mut self, app: &mut EditorApp) {
         use crate::ai::picture_consent::{self, Skip};
         self.sync_pictures(app);
+        if std::mem::take(&mut self.pictures_cut) {
+            self.pictures_told.remove("ai.pictures.off");
+            self.tell_picture(app, "ai.pictures.off");
+        }
         self.pictures_known = app.prefs.ai_pictures.clone();
-        for skip in picture_consent::take_skipped() {
+        let skips = with_session(|s| s.as_mut().map(|u| u.take_picture_skips())).unwrap_or_default();
+        for skip in skips {
+            // allowed by now, or a provider on this computer: nothing to ask or to say
+            if skip == Skip::Chat && self.snapshots.load(Ordering::Relaxed) {
+                continue;
+            }
             // an answer can only narrow the project's switch: without it there is nothing to ask
             let project = match &skip {
                 Skip::Agent(_) => connect::snapshots_on(&app.ed.model),
@@ -989,10 +1013,14 @@ impl PanelUi {
 
     fn set_pictures(&mut self, app: &mut EditorApp, key: String, allow: bool) {
         audit(app, if allow { "pictures_allowed" } else { "pictures_refused" }, &key);
+        // "once" stands beside an answer for someone else, and beside a yes the project does not carry
+        let carried = connect::snapshots_for(&app.ed.model, self.active());
+        if self.once_pictures.as_ref().is_some_and(|o| o.0 == key && (o.1 != allow || carried)) {
+            self.once_pictures = None;
+        }
         app.prefs.ai_pictures.insert(key, allow);
         app.prefs.save();
         self.picture_ask = None;
-        self.once_pictures = None;
         self.pictures_known = app.prefs.ai_pictures.clone();
         self.sync_pictures(app);
     }
@@ -2922,6 +2950,16 @@ pub fn panel_shown() -> bool {
     SHOWN.with(|v| v.get())
 }
 
+/// The question about pictures as this frame draws it; messages keep off it.
+pub fn picture_question(ctx: &egui::Context) -> Option<egui::Rect> {
+    consent::picture_window_rect(ctx)
+}
+
+/// Errors and warnings without room beside that question go before it.
+pub fn errors_before_question(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_room: bool) {
+    consent::errors_first(ctx, q, no_room);
+}
+
 /// Before the central area: the panel takes its width from it.
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = take_panel();
@@ -3052,6 +3090,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         settings::window(ctx, &mut st, &cx, &mut acts);
         sent::window(ctx, &mut st, &cx);
         audit_ui::window(ctx, &mut st, &cx, &mut acts);
+        if st.visible() && !clean {
+            consent::picture_window(ctx, &st, &cx, facts.busy || st.starting, &mut acts);
+        }
         limit = status::limit_pct(&st, &cx);
     }
     if strip && crate::shell::panel_fold::strip(ctx, app, "ai_chat") {
@@ -3186,16 +3227,34 @@ fn h_ask(a: &mut EditorApp) {
     });
 }
 
-fn h_panel(a: &mut EditorApp) {
+/// From an AI tab to the quick panel, asked for by the person: the mode under the tab opens with
+/// it, whatever its layout kept, and views too narrow for the card do not fold it. False when no
+/// AI tab was open.
+fn leave_for_panel(a: &mut EditorApp) -> bool {
+    if modes::current().is_none() {
+        return false;
+    }
+    modes::leave();
+    crate::shell::mode_layout::open_assistant(a);
     with(|st| {
         st.init(a);
-        // from an AI tab: back to the model, the same conversation in the quick panel
-        if st.modes.cur.is_some() {
-            st.modes.leave();
-            st.set_open(a, true);
-            st.focus_input = true;
-            return;
+        if st.card.floating() {
+            let n = st.log.len();
+            st.card.apply(card::Cmd::Expand, n);
         }
+        st.set_open(a, true);
+    });
+    true
+}
+
+fn h_panel(a: &mut EditorApp) {
+    // from an AI tab: back to the model, the same conversation in the quick panel
+    if leave_for_panel(a) {
+        with(|st| st.focus_input = true);
+        return;
+    }
+    with(|st| {
+        st.init(a);
         let on = !st.open;
         st.set_open(a, on);
         st.focus_input = on;
@@ -3293,9 +3352,9 @@ pub(super) fn apply_command(a: &mut EditorApp) {
         return;
     }
     a.wake();
+    leave_for_panel(a);
     with(|st| {
         st.init(a);
-        st.modes.leave();
         st.tab = 0;
         st.open = true;
     });

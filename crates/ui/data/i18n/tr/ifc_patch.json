@@ -5,6 +5,7 @@
  "ifc_patch.fallback.structure": "Yama kullanılmadı: kaynak dosyanın yapısına güvenilemedi. Dosya modelden yeniden yazıldı.",
  "ifc_patch.fallback.edit": "Yama kullanılmadı: düzenleme kaynak dosyaya güvenli biçimde uygulanamıyor. Dosya modelden yeniden yazıldı.",
  "ifc_patch.reason.schema": "Kaynak dosyanın şeması bu düzenlemeyi tutamıyor; öğe kaynaktaki haliyle kalır",
+ "ifc_patch.reason.new_schema": "Kaynak dosyanın IFC sürümü bu yeni öğeyi tutamıyor: öğe dosyada yok, projede kalır",
  "ifc_patch.reason.prop": "Bu özellik düzenlemesi kaynak dosyada ifade edilemiyor; değer kaynaktaki gibi kalır",
  "ifc_patch.reason.mass": "Bu dosyadaki ağırlıklar önceki bir sürüm tarafından yanlış birimde okundu ve yazılmıyor: dosyayı yeniden içe aktarın",
  "ifc_patch.reason.no_export": "Bu yeni elemanın IFC'de karşılığı yok",

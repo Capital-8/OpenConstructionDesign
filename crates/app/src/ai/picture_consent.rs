@@ -6,8 +6,8 @@
 
 use crate::ai::session::encode_png;
 use ddc_ai::ImageData;
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 pub type Answers = BTreeMap<String, bool>;
 
@@ -37,16 +37,6 @@ pub enum Skip {
     Blind,
     /// The external agent of this name has no consent.
     Agent(String),
-}
-
-static SKIPPED: Mutex<BTreeSet<Skip>> = Mutex::new(BTreeSet::new());
-
-pub fn skipped(s: Skip) {
-    SKIPPED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(s);
-}
-
-pub fn take_skipped() -> BTreeSet<Skip> {
-    std::mem::take(&mut *SKIPPED.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
 }
 
 /// The picture within the side and byte limits, shrunk when it is over; `None` when it cannot be.

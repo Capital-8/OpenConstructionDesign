@@ -304,7 +304,7 @@ impl Model {
 
     /// A later version of the program saved this file.
     pub fn newer_file(&self) -> bool {
-        newer(&self.db).unwrap_or(false)
+        self.read_cached("newer_file", 0, 0, || newer(&self.db)).unwrap_or(false)
     }
 
     /// Recomputes the whole model as one step that can be undone.

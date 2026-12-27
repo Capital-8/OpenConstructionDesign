@@ -15,6 +15,7 @@
 //!   at X,Y            click the plan at model metres, through the canvas
 //!   hover X,Y         move the pointer there      tap X,Y         click at screen points
 //!   dbl X,Y           double click the plan at model metres
+//!   ribbon CMD [menu] click a ribbon button (`menu`: its caret)  pick-search TEXT, pick-cat NAME  the family picker's filters
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
@@ -80,6 +81,11 @@
 //!   cam EX,EY,EZ TX,TY,TZ   the 3D eye and target at model metres in one step
 //!   scroll X,Y DX,DY  mouse wheel at screen points (DY > 0 moves the content down)
 //!   drag X,Y DX,DY [STEPS [l|m|r [1]]]   press, move in STEPS, release (screen points, 1 = a frame per move)
+//!   grip WHICH BY [hold]   drag a section handle as the pointer does: x- x+ y- y+ z- z+ of the box,
+//!                     `active` (the section plane's face), `plane` or `turn` of a face plane; BY: DX,DY in
+//!                     screen points, `in:F` F of the way to the opposite face, `n:PX` PX against the
+//!                     plane's normal; `hold`: the button stays down   drop: release it
+//!   tap3d X,Y,Z       click where that model point is drawn in 3D
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
 //!   drag-at X,Y X2,Y2 [STEPS]   press and drag between two plan points, model metres (a tag, a dimension)
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
@@ -119,6 +125,15 @@ const ACTIONS: &[&str] = &[
     "scroll",
     "drag",
     "drag-at",
+    "grip",
+    "drop",
+    "assert-grips",
+    "assert-no-hover",
+    "away",
+    "assert-face",
+    "mark-plane",
+    "assert-plane",
+    "tap3d",
     "box",
     "seq",
     "shots",
@@ -175,6 +190,9 @@ const ACTIONS: &[&str] = &[
     "dbl",
     "hover",
     "tap",
+    "ribbon",
+    "pick-search",
+    "pick-cat",
     "point",
     "type",
     "key",
@@ -333,6 +351,40 @@ fn pair_of(s: &Step, arg: &str) -> Result<(f64, f64), String> {
     Ok((x, y))
 }
 
+/// The screen way from a box handle to the opposite face, along the axis its arrow shows.
+fn inward(v: &crate::viewport::Viewport, which: &str) -> Option<egui::Vec2> {
+    let mut c = which.chars();
+    let axis = "xyz".find(c.next()?)?;
+    let sign = if c.next()? == '+' { -1.0 } else { 1.0 };
+    let b = v.section_box()?;
+    let h = v.boxed.placed.iter().find(|h| h.face.axis == axis && (h.face.hi == (sign < 0.0)))?;
+    Some(h.axis_px * (sign * (b.max[axis] - b.min[axis])))
+}
+
+/// Where the named section handle is drawn in the 3D view of the last frame.
+fn grip_at(v: &crate::viewport::Viewport, which: &str) -> Option<egui::Pos2> {
+    let rect = v.frame_rect()?;
+    let aspect = rect.width() / rect.height();
+    match which {
+        "boxturn" => None,
+        "plane" => crate::view3d::free_plane::pull_at(v, rect, aspect),
+        "turn" => crate::view3d::free_plane::knob_at(v, rect, aspect),
+        _ => {
+            let mut c = which.chars();
+            let axis = "xyz".find(c.next()?)?;
+            let hi = c.next()? == '+';
+            let face = crate::view3d::boxdrag::Face { axis, hi };
+            let b = v.section_box()?;
+            v.section_box()?;
+            v.boxed.placed.iter().find(|h| h.face == face).map(|h| h.screen)
+        }
+    }
+}
+
+fn btn(at: egui::Pos2, pressed: bool) -> egui::Event {
+    btn_with(at, pressed, egui::PointerButton::Primary, egui::Modifiers::NONE)
+}
+
 fn btn_with(at: egui::Pos2, pressed: bool, button: egui::PointerButton, modifiers: egui::Modifiers) -> egui::Event {
     egui::Event::PointerButton { pos: at, button, pressed, modifiers }
 }
@@ -452,6 +504,9 @@ pub fn run(
         mods: std::cell::Cell::new(egui::Modifiers::NONE),
     };
     let mut seq = Seq::default();
+    // where a `grip ... hold` left the button down
+    let mut held = None;
+    let mut marked: Option<ddc_view::section::FreePlane> = None;
     let mut tools = crate::ai::shot_tool::Calls::default();
     let mut marks: std::collections::HashMap<String, u64> = Default::default();
     let (mut theme, mut lang, mut open) = ("light".to_string(), None, None);
@@ -660,6 +715,43 @@ pub fn run(
                 );
                 r.mods.set(egui::Modifiers::NONE);
             }
+            "ribbon" => {
+                // `ribbon CMD` starts the tool by its button, `ribbon CMD menu` opens its list
+                let (cmd, menu) = s
+                    .arg
+                    .split_once(' ')
+                    .map_or((s.arg.as_str(), false), |(c, w)| (c, w == "menu"));
+                let rect = ddc_ui::widgets::ribbon::button_rect(&r.ctx, cmd)
+                    .ok_or_else(|| err("no such ribbon button"))?;
+                // a small button (one text line high) has its caret at the trailing side
+                let p = egui::pos2(
+                    match (menu && rect.height() < 40.0, ddc_ui::i18n::rtl()) {
+                        (true, false) => rect.right() - 6.0,
+                        (true, true) => rect.left() + 6.0,
+                        _ => rect.center().x,
+                    },
+                    match (menu, rect.height() < 40.0) {
+                        (true, false) => rect.bottom() - 6.0,
+                        (true, true) => rect.center().y,
+                        _ => rect.top() + 12.0_f32.min(rect.height() / 2.0),
+                    },
+                );
+                let (b, m) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+                r.pass(
+                    &mut app,
+                    vec![
+                        vec![egui::Event::PointerMoved(p)],
+                        vec![btn_with(p, true, b, m)],
+                        vec![btn_with(p, false, b, m)],
+                    ],
+                    4,
+                );
+            }
+            // the text of the family picker's search field
+            "pick-cat" => r.ctx.data_mut(|d| d.insert_temp(egui::Id::new("fam_pick.cat"), s.arg.clone())),
+            "pick-search" => r
+                .ctx
+                .data_mut(|d| d.insert_temp(egui::Id::new("fam_pick.query"), s.arg.clone())),
             "scroll" => {
                 let (m, a) = split_mods(&s.arg);
                 let (at, d) = a.split_once(char::is_whitespace).ok_or_else(|| err("scroll X,Y DX,DY"))?;
@@ -674,6 +766,121 @@ pub fn run(
                 r.mods.set(m);
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)], vec![wheel]], 2);
                 r.mods.set(egui::Modifiers::NONE);
+            }
+            "grip" => {
+                let mut w = s.arg.split_whitespace();
+                let (which, by) = (w.next().unwrap_or(""), w.next().ok_or_else(|| err("grip WHICH BY [hold]"))?);
+                let which = match (which, app.view.section_plane) {
+                    ("active", Some(c)) => format!("{}{}", ["x", "y", "z"][c.face.axis], if c.face.hi { "+" } else { "-" }),
+                    _ => which.to_string(),
+                };
+                let turn_field = || r.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("layout.v3d_turn"))).map(|f| f.center());
+                let from = if which == "boxturn" { turn_field() } else { grip_at(&app.view, &which) };
+                let from = from.ok_or_else(|| err("that handle is not on the view"))?;
+                let to = if let Some(f) = by.strip_prefix("in:") {
+                    // num-lint: script numbers, never typed into the UI
+                    let f = f.parse::<f32>().map_err(|_| err("in:F"))?;
+                    from + inward(&app.view, &which).ok_or_else(|| err("no box handle"))? * f
+                } else if let Some(px) = by.strip_prefix("n:") {
+                    // num-lint: script numbers, never typed into the UI
+                    let px = px.parse::<f32>().map_err(|_| err("n:PX"))?;
+                    let dir = app.view.free.and_then(|p| Some(app.view.screen_of(p.grip() - p.n)? - app.view.screen_of(p.grip())?));
+                    from + dir.ok_or_else(|| err("no face plane"))?.normalized() * px
+                } else {
+                    let (dx, dy) = pair_of(s, by)?;
+                    from + egui::vec2(dx as f32, dy as f32)
+                };
+                let before = app.view.section_box();
+                r.pass(&mut app, vec![vec![egui::Event::PointerMoved(from)], vec![btn(from, true)]], 2);
+                for k in 1..=12 {
+                    let p = from + (to - from) * (k as f32 / 12.0);
+                    r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)]], 1);
+                }
+                if which.len() == 2 && app.view.boxed.active().is_none() {
+                    return Err(err(&format!("the press at {from:?} did not take the {which} handle")));
+                }
+                let hold = w.next() == Some("hold");
+                if !hold && by.starts_with("in:") && which.len() == 2 && app.view.section_box() == before {
+                    return Err(err(&format!("the pull of the {which} handle moved nothing")));
+                }
+                if hold {
+                    held = Some(to);
+                } else {
+                    r.pass(&mut app, vec![vec![btn(to, false)]], 2);
+                }
+            }
+            "tap3d" => {
+                let at = app.view.screen_of(point3(s, app.ed.elevation)?).ok_or_else(|| err("that point is not in the 3D view"))?;
+                r.pass(&mut app, vec![vec![egui::Event::PointerMoved(at)], vec![btn(at, true)], vec![btn(at, false)]], 2);
+            }
+            // the pointer leaves the window: nothing is hovered in the next picture
+            "away" => {
+                r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 3);
+            }
+            "assert-face" => {
+                let (which, want) = s.arg.split_once(' ').ok_or_else(|| err("assert-face z+ METRES"))?;
+                // num-lint: script numbers, never typed into the UI
+                let (below, want) = want.trim().strip_prefix('<').map_or((false, want.trim()), |w| (true, w));
+                // num-lint: script numbers, never typed into the UI
+                let want = want.parse::<f32>().map_err(|_| err("assert-face z+ [<]METRES"))?;
+                let b = app.view.section_box().ok_or_else(|| err("no section box"))?;
+                let axis = "xyz".find(&which[..1]).ok_or_else(|| err("assert-face z+ METRES"))?;
+                let got = if which.ends_with('+') { b.max[axis] } else { b.min[axis] };
+                if if below { got >= want } else { (got - want).abs() > 1e-3 } {
+                    return Err(err(&format!("the {which} face stands at {got}, not {want}")));
+                }
+            }
+            // the face plane as it stands, with its handle out of the picture
+            "mark-plane" => {
+                let p = app.view.free.ok_or_else(|| err("no face plane"))?;
+                let rect = app.view.frame_rect().ok_or_else(|| err("no 3D view"))?;
+                if app.view.screen_of(p.grip()).is_some_and(|q| rect.shrink(22.0).contains(q)) {
+                    return Err(err("the handle of the plane is inside the picture"));
+                }
+                marked = Some(p);
+            }
+            "assert-plane" => {
+                let (was, now) = marked.zip(app.view.free).ok_or_else(|| err("mark-plane first"))?;
+                let slid = (now.offset - was.offset).abs();
+                let turned = now.n.angle_between(was.n).to_degrees();
+                if s.arg == "moved" {
+                    if slid < 1e-3 && turned < 0.1 {
+                        return Err(err("the press did not take the handle: the plane never moved"));
+                    }
+                } else {
+                    let (m, deg) = pair_of(s, &s.arg)?;
+                    if slid > m as f32 || turned > deg as f32 {
+                        return Err(err(&format!("the plane jumped: {slid} m, {turned} degrees")));
+                    }
+                }
+                marked = Some(now);
+            }
+            "assert-no-hover" => {
+                if app.view.hovered.is_some() || app.view.e3.hover.is_some() {
+                    return Err(err("something is hovered while a cut handle is held"));
+                }
+            }
+            "assert-grips" => {
+                let rect = app.view.frame_rect().ok_or_else(|| err("no 3D view"))?;
+                let placed = &app.view.boxed.placed;
+                if placed.len() != 6 {
+                    return Err(err(&format!("{} of 6 box handles", placed.len())));
+                }
+                for (k, h) in placed.iter().enumerate() {
+                    let apart = placed.iter().skip(k + 1).all(|o| o.screen.distance(h.screen) >= 30.0);
+                    if !apart || !crate::view3d::boxdrag::free_spot(&r.ctx, rect, h.screen) {
+                        return Err(err(&format!("the {:?} handle at {:?} is covered", h.face, h.screen)));
+                    }
+                    let arrow = egui::Rect::from_center_size(h.screen, egui::Vec2::splat(crate::view3d::boxdrag::ARROW_REACH_PX * 2.0));
+                    let hint = r.ctx.data(|d| d.get_temp::<egui::Rect>(crate::view3d::boxdrag::hint_id()));
+                    if hint.is_some_and(|t| t.intersects(arrow)) {
+                        return Err(err(&format!("the hint lies on the {:?} handle", h.face)));
+                    }
+                }
+            }
+            "drop" => {
+                let at = held.take().ok_or_else(|| err("nothing is held"))?;
+                r.pass(&mut app, vec![vec![btn(at, false)]], 2);
             }
             "drag" | "box" | "drag-at" => {
                 let (m, a) = split_mods(&s.arg);
@@ -1706,6 +1913,167 @@ shot b.png").unwrap_err().contains("line 2"));
         assert!(window > 500, "the window shot has its controls: {window} dark pixels");
         assert!(canvas < 20, "{canvas} dark pixels: something is drawn over the model");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn pixels(p: &std::path::Path) -> Vec<u8> {
+        let mut r = png::Decoder::new(std::fs::File::open(p).unwrap()).read_info().unwrap();
+        let mut buf = vec![0; r.output_buffer_size()];
+        r.next_frame(&mut buf).unwrap();
+        buf
+    }
+
+    fn differ(a: &std::path::Path, b: &std::path::Path) -> usize {
+        let (a, b) = (pixels(a), pixels(b));
+        a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x.iter().zip(*y).any(|(x, y)| x.abs_diff(*y) > 24)).count()
+    }
+
+    /// Runs `body` on a 6 x 4 m room in the 3D view and returns its canvas pictures.
+    fn on_room(name: &str, body: &str) -> Option<(Vec<PathBuf>, PathBuf)> {
+        let rs = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu())?;
+        let _one = crate::ai::render_off::one_picture();
+        let dir = std::env::temp_dir().join(format!("ddc_ui_{name}_{}", std::process::id()));
+        let room = "size 1200x800\nmode rect\nat 0,0\nat 6,4\nkey escape\nmode select\nrun view.3d\nwait 3\nquiet\n";
+        let out = run(&rs, "test".into(), &format!("{room}{body}"), &dir).unwrap();
+        Some((out, dir))
+    }
+
+    #[test]
+    fn every_box_handle_pulled_by_the_pointer_cuts_the_picture() {
+        let faces = ["x-", "x+", "y-", "y+", "z-", "z+"];
+        let mut body = String::from("run view.section_box\nwait 4\ngrip x- in:0.6\nwait 4\nrun edit.undo\naway\nwait 4\nshot on.png canvas\n");
+        for (k, f) in faces.iter().enumerate() {
+            body += &format!("grip {f} in:0.6\naway\nwait 4\nshot p{k}.png canvas\nrun edit.undo\naway\nwait 4\nshot u{k}.png canvas\n");
+        }
+        let Some((out, dir)) = on_room("handles", &body) else { return };
+        for (k, f) in faces.iter().enumerate() {
+            assert!(differ(&out[0], &out[1 + 2 * k]) > 1500, "{f}: the pull cut {} pixels", differ(&out[0], &out[1 + 2 * k]));
+            assert!(differ(&out[0], &out[2 + 2 * k]) < 300, "{f}: undo left {} pixels cut", differ(&out[0], &out[2 + 2 * k]));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_section_plane_a_face_plane_and_a_typed_distance_cut_the_picture() {
+        let body = "shot whole.png canvas\n\
+            run view.section_plane\nwait 4\nshot plane.png canvas\n\
+            run view.section_flip\nwait 4\nshot flipped.png canvas\n\
+            run view.section_plane\nwait 4\nshot off.png canvas\n\
+            run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\nshot face.png canvas\n\
+            grip plane n:120\nwait 4\nshot face_pulled.png canvas\n\
+            run view.section_face\nwait 4\nshot face_off.png canvas\n\
+            run view.section_box\nwait 4\ngrip z+ in:0.05 hold\ntype 2500\nsleep 1500\nshot typed.png canvas\nkey enter\ndrop\nsleep 1500\nassert-face z+ 0.8\naway\nshot kept.png canvas\n";
+        let Some((out, dir)) = on_room("planes", body) else { return };
+        let cut = |a: usize, b: usize| differ(&out[a], &out[b]);
+        assert!(cut(0, 1) > 1500, "section plane: {}", cut(0, 1));
+        assert!(cut(1, 2) > 1500, "flip: {}", cut(1, 2));
+        assert!(cut(0, 3) < 300, "plane off: {}", cut(0, 3));
+        assert!(cut(0, 4) < 1500, "a plane laid on a face keeps that face: {}", cut(0, 4));
+        assert!(cut(4, 5) > 500, "face plane pulled: {}", cut(4, 5));
+        assert!(cut(0, 6) < 300, "face plane off: {}", cut(0, 6));
+        assert!(cut(0, 7) > 1500, "typed distance: {}", cut(0, 7));
+        assert!(cut(0, 8) > 1500, "Enter keeps the cut: {}", cut(0, 8));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plane_handle_at_the_edge_takes_a_press_without_a_jump() {
+        let body = "run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\ntarget 3,0,5\nzoom 5\nwait 4\n\
+            mark-plane\ngrip plane n:4\nassert-plane 0.25,1\ngrip plane n:80\nassert-plane moved\n\
+            run edit.undo\nrun edit.undo\nwait 4\n\
+            mark-plane\ngrip turn 4,0\nassert-plane 0.25,5\ngrip turn 60,0\nassert-plane moved\nshot end.png canvas\n";
+        let Some((_, dir)) = on_room("edge_grip", body) else { return };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn section_box_from_the_plan_takes_what_is_selected_there() {
+        // 3D was open with nothing selected; the south wall is then picked in the plan
+        let body = "run view.plan\nwait 3\nat 3,0\nrun view.section_box\nwait 4\nassert-face y+ <2\nshot end.png canvas\n";
+        let Some((_, dir)) = on_room("plan_box", body) else { return };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_box_handle_lies_under_a_panel_at_laptop_size() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let _one = crate::ai::render_off::one_picture();
+        let dir = std::env::temp_dir().join(format!("ddc_ui_clear_{}", std::process::id()));
+        let script = "size 1366x768\nmode rect\nat 0,0\nat 8,5\nkey escape\nmode select\nrun view.3d\nwait 3\n\
+            run view.section_box\nwait 4\nassert-grips\nzoom 2.5\nwait 4\nassert-grips\nshot end.png canvas\n";
+        run(&rs, "test".into(), script, &dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_turned_box_and_a_reopened_project_still_cut_by_the_pointer() {
+        let file = std::env::temp_dir().join(format!("ddc_ui_reopen_{}.ddc", std::process::id()));
+        let at = file.to_string_lossy().replace('\\', "/");
+        let body = format!(
+            "run view.section_box\nwait 4\ngrip x+ in:0.5\nwait 4\nshot cut.png canvas\n\
+             grip boxturn 40,0\nwait 4\nshot turned.png canvas\nrun view.section_box\nsave {at}\nopen {at}\nrun view.3d\nwait 4\nquiet\n\
+             shot again.png canvas\nrun view.section_box\nwait 4\ngrip z+ in:0.6\nwait 4\nshot recut.png canvas\n"
+        );
+        let Some((out, dir)) = on_room("reopen", &body) else { return };
+        assert!(differ(&out[0], &out[1]) > 800, "turning the box changes the cut: {}", differ(&out[0], &out[1]));
+        assert!(differ(&out[2], &out[3]) > 1500, "after reopening the box cuts: {}", differ(&out[2], &out[3]));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn nothing_is_hovered_while_a_cut_handle_is_held() {
+        let body = "run view.section_box\nwait 4\ngrip x- in:0.5 hold\nwait 4\nassert-no-hover\ndrop\nshot end.png canvas\n";
+        let Some((_, dir)) = on_room("nohover", body) else { return };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plane_laid_on_a_face_draws_no_fill_over_it() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let _one = crate::ai::render_off::one_picture();
+        for theme in ["light", "dark"] {
+            let dir = std::env::temp_dir().join(format!("ddc_ui_onface_{theme}_{}", std::process::id()));
+            let script = format!(
+                "theme {theme}\nsize 1200x800\nmode rect\nat 0,0\nat 6,4\nkey escape\nmode select\nrun view.3d\nwait 3\nquiet\n\
+                 run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\nsleep 1500\nshot fills.png canvas\n\
+                 run view.section_caps\nwait 4\nsleep 1500\nshot plain.png canvas\n"
+            );
+            let out = run(&rs, "test".into(), &script, &dir).unwrap();
+            let over = differ(&out[0], &out[1]);
+            assert!(over < 100, "{theme}: {over} pixels of fill lie over the face");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// A selected wall puts its own grips and toolbar behind the arrows; the panel stands beside
+    /// them. Every arrow still takes the first press: a script pull fails if it moves nothing.
+    #[test]
+    fn every_arrow_takes_the_first_press_over_a_selected_wall_and_beside_the_panel() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let _one = crate::ai::render_off::one_picture();
+        for size in ["1366x768", "1000x700", "1600x1000"] {
+            let dir = std::env::temp_dir().join(format!("ddc_ui_press_{size}_{}", std::process::id()));
+            let mut script = format!(
+                "size {size}\nmode rect\nat 0,0\nat 6,4\nkey escape\nmode select\nrun view.3d\nwait 3\nquiet\n\
+                 tap3d 3,0,1.5\nrun view.section_box\nwait 4\nassert-grips\n"
+            );
+            for f in ["x-", "x+", "y-", "y+", "z-", "z+"] {
+                script += &format!("grip {f} in:0.4\nwait 4\nrun edit.undo\nwait 4\n");
+            }
+            script += "shot end.png canvas\n";
+            run(&rs, "test".into(), &script, &dir).unwrap_or_else(|e| panic!("{size}: {e}"));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn a_pull_moves_in_whole_steps_by_zoom() {
+        use crate::view3d::boxdrag::{pull_step, stepped};
+        assert_eq!(pull_step(0.0004), 0.001);
+        assert_eq!(pull_step(0.004), 0.01);
+        assert_eq!(pull_step(0.03), 0.1);
+        assert!((stepped(2.609_224, 0.01) - 2.61).abs() < 1e-6);
+        assert!((stepped(8.400_001, 0.001) - 8.4).abs() < 1e-6);
     }
 
     #[test]

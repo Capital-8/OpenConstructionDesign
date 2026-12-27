@@ -173,7 +173,9 @@ def units(pkg):
 
 
 def tier_units(pkg, tier):
-    """The units of one CI tier; the filtered unit runs the name filters of tests/<tier>.txt."""
+    """The units of one CI tier; the filtered unit runs the name filters of tests/<tier>.txt.
+    A test of SOLO that these select in the generator tier is a unit of its own, and the filtered unit
+    skips exactly that test: whatever else the filters select, a new test too, runs there."""
     crate, all_units = pkg["name"], units(pkg)
     if tier == "all":
         return all_units
@@ -184,7 +186,10 @@ def tier_units(pkg, tier):
         return [u for u in all_units if u[0] not in heavy]
     out = [u for u in all_units if tier == "heavy" and u[0] in heavy]
     names = ci_tiers.filters(crate, tier)
-    return out + ([("filtered", "filtered", tuple(names))] if names else [])
+    solo = [(key, "solo", (binary, test)) for binary, tests in SOLO.get(crate, {}).items()
+            for key, test in tests.items() if tier == "generator" and any(s in test for s in names)]
+    skip = [x for _, _, (_, test) in solo for x in ("--skip", test)]
+    return out + solo + ([("filtered", "filtered", (*names, *skip))] if names else [])
 
 
 def members(src):

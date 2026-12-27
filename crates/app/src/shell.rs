@@ -63,6 +63,7 @@ pub mod xl_diff;
 pub mod xl_issue_list;
 pub mod import_win;
 mod level_win;
+pub(crate) mod fam_pick_view;
 mod ribbon_types;
 #[cfg(test)]
 mod props_contract;
@@ -108,6 +109,8 @@ mod ann_nav_tests;
 mod nav_keys_tests;
 #[cfg(test)]
 mod nav_space_tests;
+#[cfg(test)]
+mod late_letter_tests;
 #[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
@@ -420,6 +423,8 @@ pub struct EditorApp {
     /// Two-letter shortcuts (registry + the user's `shortcuts.json`) and the letter typed so far.
     pub keys2: ddc_ui::shortcuts2::Keymap,
     pub seq: ddc_ui::shortcuts2::Seq,
+    /// A two-letter command ran on a key press whose text has not come yet (see `late_letter`).
+    late_text: Option<egui::Event>,
     pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
@@ -498,7 +503,9 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
     // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
-    let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
+    // without a graphics card the many small culling buffers cost more memory and time than they save
+    let culls = !crate::gfx::present_path_kept() && rs.adapter.get_info().device_type != wgpu::DeviceType::Cpu;
+    let down = culls.then(|| rs.adapter.get_downlevel_capabilities().flags);
     r.set_placement_cull(&rs.device, down);
     rs.renderer.write().callback_resources.insert(r);
 }
@@ -540,6 +547,25 @@ fn combo_id() -> egui::Id {
 
 fn after_combo(ctx: &egui::Context, now: f64) -> bool {
     ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S)
+}
+
+/// The text of a key press, or the next press.
+fn typed(e: &egui::Event) -> bool {
+    matches!(e, egui::Event::Text(_) | egui::Event::Key { pressed: true, .. })
+}
+
+fn one_letter(e: &egui::Event) -> bool {
+    matches!(e, egui::Event::Text(t) if t.chars().count() == 1)
+}
+
+/// `text` is the letter of the key press `press`: the same latin letter by layout or by place, or
+/// a letter of another script. A digit, a sign or a separator never is.
+fn letter_of(press: &egui::Event, text: &egui::Event) -> bool {
+    let (egui::Event::Key { key, physical_key, .. }, egui::Event::Text(t)) = (press, text) else { return false };
+    let mut it = t.chars();
+    let (Some(c), None) = (it.next(), it.next()) else { return false };
+    let same = |k: egui::Key| k.name().chars().eq(c.to_uppercase());
+    c.is_alphabetic() && (!c.is_ascii() || same(*key) || physical_key.is_some_and(same))
 }
 
 impl EditorApp {
@@ -593,6 +619,7 @@ impl EditorApp {
             view_write: first.writing,
             warm: None,
             seq: Default::default(),
+            late_text: None,
             input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -1047,10 +1074,12 @@ impl EditorApp {
                 self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.section_box" => {
-                let b = self
-                    .ed
-                    .highlight()
-                    .and_then(|r| self.scene.bounds_of(r))
+                // what is selected now, not what the 3D view last showed
+                let mut sel = self.view.sel_cache.ranges(&self.ed).to_vec();
+                if sel.is_empty() {
+                    sel.extend(self.ed.highlight());
+                }
+                let b = crate::view3d::boxdrag::bounds_of(&sel, &self.scene)
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
                 self.view.change_cut(|v| v.toggle_section_box(b));
@@ -1183,7 +1212,7 @@ impl EditorApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
         let events = ctx.input(|i| i.events.clone());
-        for ev in events {
+        for (n, ev) in events.iter().cloned().enumerate() {
             let egui::Event::Key {
                 key,
                 physical_key,
@@ -1215,7 +1244,9 @@ impl EditorApp {
                         self.run(&id);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
-                    self.seq_key(physical_key.unwrap_or(key), now);
+                    if self.seq_key(physical_key.unwrap_or(key), now) {
+                        self.drop_letters(ctx, &events, n);
+                    }
                 }
                 continue;
             }
@@ -1263,13 +1294,15 @@ impl EditorApp {
             && self.quick.keys_ui.capture.is_none()
     }
 
-    fn seq_key(&mut self, key: egui::Key, now: f64) {
+    /// `true` when the letter completed a command.
+    fn seq_key(&mut self, key: egui::Key, now: f64) -> bool {
         use ddc_ui::shortcuts2::SeqEvent;
         match self.seq.key(&self.keys2, key, now) {
             Some(SeqEvent::Pending(c)) => self.sh.echo = format!("{c}…"),
             Some(SeqEvent::Fired(id)) => {
                 self.sh.echo.clear();
                 self.run(&id);
+                return true;
             }
             Some(SeqEvent::NoMatch(m)) => {
                 self.sh.echo = format!("{m} ?");
@@ -1278,6 +1311,37 @@ impl EditorApp {
             }
             Some(SeqEvent::Timeout) | None => {}
         }
+        false
+    }
+
+    /// The letters of a command are not for the tool it armed: the canvas reads the text of this
+    /// frame after the shortcuts, and the A of WA switched the wall to an arc. `n` is the last press.
+    /// A desktop sends the press before its text, a browser with the canvas in focus after it.
+    fn drop_letters(&mut self, ctx: &egui::Context, events: &[egui::Event], n: usize) {
+        let text_first = matches!(events.iter().find(|e| typed(e)), Some(egui::Event::Text(_)));
+        let came = text_first && events[..n].iter().rev().find(|e| typed(e)).is_some_and(|e| letter_of(&events[n], e));
+        let next = events[n + 1..].iter().position(typed).map(|k| n + 1 + k).filter(|_| !came);
+        let last = next.filter(|&k| letter_of(&events[n], &events[k])).unwrap_or(n);
+        let up = events[n + 1..].iter().any(|e| matches!(e, egui::Event::Key { pressed: false, .. }));
+        self.late_text = (!came && next.is_none() && !up).then(|| events[n].clone());
+        let keep = events.iter().enumerate().filter(|(k, e)| *k > last || !one_letter(e));
+        let keep: Vec<_> = keep.map(|(_, e)| e.clone()).collect();
+        ctx.input_mut(|i| i.events = keep);
+    }
+
+    /// A press and its text can be two events of a page, on a slow one in two frames. Only the
+    /// next frame is looked at, and only up to another press or the release of the key.
+    fn late_letter(&mut self, ctx: &egui::Context) {
+        if ctx.current_pass_index() > 0 {
+            return;
+        }
+        let Some(press) = self.late_text.take() else { return };
+        ctx.input_mut(|i| {
+            let first = i.events.iter().position(|e| matches!(e, egui::Event::Text(_) | egui::Event::Key { .. }));
+            if let Some(n) = first.filter(|&n| letter_of(&press, &i.events[n])) {
+                i.events.remove(n);
+            }
+        });
     }
 
     /// Status bar (`status_bar`): drawing aids and cursor · step hint · view and save state.
@@ -1318,6 +1382,7 @@ impl EditorApp {
             return;
         }
         self.ed.model.keep_reads();
+        self.late_letter(ctx);
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
@@ -1467,8 +1532,9 @@ impl EditorApp {
         let pl = workspace::arrange(&ws, ctx.screen_rect(), &self.sh.theme.tokens.breakpoint);
         let mut fire: Vec<String> = Vec::new();
         let shown = fold::shown(&self.prefs, self.chrome.fold.clean, ctx.screen_rect().width());
+        self.family_reveal(ctx);
         let p = &self.prefs;
-        let folds = (p.browser_open, p.props_open, fold::RibbonMode::of(p), p.fold);
+        let folds = (p.browser_open, p.props_open || self.chrome.dock.family_open, fold::RibbonMode::of(p), p.fold);
         let sig = format!("{folds:?} {shown:?} {:?}", self.chrome.dock.peeks());
         let follow = self.chrome.fold.follow(sig, ctx.input(|i| i.time));
         self.plan.follow_chrome = follow;
@@ -1568,6 +1634,14 @@ impl EditorApp {
         let base = d.row + self.chrome.tasks.window_h;
         let bottom = crate::foot::toast_base(ctx.screen_rect(), area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
+        // a message never lies over the question about pictures: beside it, or after the answer
+        let ask = crate::ai::ui::picture_question(ctx);
+        let mut keep = crate::ai::ui::card::toast_keep();
+        if let Some(r) = ask.filter(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, *r)) {
+            keep.insert(0, r);
+        }
+        let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, r));
+        crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
@@ -1575,8 +1649,11 @@ impl EditorApp {
         } else if crate::ai::session::shot_pending() {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
+        } else if no_room {
+            widgets::toasts::hold(ctx);
+            None
         } else {
-            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &crate::ai::ui::card::toast_keep())
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &keep)
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
@@ -2184,7 +2261,9 @@ mod tests {
         crate::gfx::keep_present_path(false);
         assert!(!kept, "culling pipelines were built in a safe start");
         install_renderer(&rs, &ddc_render::Scene::new(vec![]));
-        assert!(culls() || std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0"));
+        let off = std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0");
+        let card = rs.adapter.get_info().device_type != wgpu::DeviceType::Cpu;
+        assert_eq!(culls(), card && !off, "only a graphics card culls placements");
     }
 
     fn app() -> EditorApp {

@@ -1,0 +1,15 @@
+{
+ "fam_pick.title": "Familien",
+ "fam_pick.not_loaded": "noch nicht geladen",
+ "fam_pick.whole": "Ganze Bibliothek…",
+ "fam_pick.search": "Familien suchen",
+ "fam_pick.search_window": "Fenster suchen",
+ "fam_pick.search_door": "Türen suchen",
+ "fam_pick.sizes": {
+  "one": "# Größe",
+  "other": "# Größen"
+ },
+ "fam_pick.simple_window": "Einfaches Fenster",
+ "fam_pick.simple_door": "Einfache Tür",
+ "fam_pick.roof": "Dachfenster: Bauteil"
+}

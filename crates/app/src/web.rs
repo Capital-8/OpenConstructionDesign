@@ -185,6 +185,34 @@ impl eframe::App for WebApp {
     }
 }
 
+thread_local! {
+    static WHEEL_FRAMES: RefCell<std::collections::VecDeque<serde_json::Value>> = const { RefCell::new(std::collections::VecDeque::new()) };
+}
+
+/// The last 16 watched frames that got wheel events: how many, the layer under the pointer, whether
+/// a button counted as down, and the 3D camera after the frame.
+fn wheel_frames(a: &EditorApp, ctx: &egui::Context, frame: u64) -> Vec<serde_json::Value> {
+    let (n, at, down) = ctx.input(|i| {
+        let n = i.events.iter().filter(|e| matches!(e, egui::Event::MouseWheel { .. })).count();
+        (n, i.pointer.latest_pos(), i.pointer.any_down())
+    });
+    WHEEL_FRAMES.with_borrow_mut(|w| {
+        if n > 0 {
+            let under = at.and_then(|p| ctx.layer_id_at(p)).map(|l| format!("{l:?}"));
+            w.push_back(serde_json::json!({ "frame": frame, "events": n, "under": under, "down": down, "camera": camera_json(a) }));
+            if w.len() > 16 {
+                w.pop_front();
+            }
+        }
+        w.iter().cloned().collect()
+    })
+}
+
+fn camera_json(a: &EditorApp) -> serde_json::Value {
+    let c = &a.view.camera;
+    serde_json::json!([c.distance, c.yaw, c.pitch, c.target.x, c.target.y, c.target.z])
+}
+
 /// What this frame paints (`WebEditor::screen`): texts and walls in CSS pixels of the canvas.
 fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64) -> String {
     let z = ctx.zoom_factor();
@@ -213,6 +241,8 @@ fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64) -> String {
         "selected": a.ed.selection.len(),
         "texts": texts,
         "walls": walls,
+        "camera": camera_json(a),
+        "wheel_frames": wheel_frames(a, ctx, frame),
     })
     .to_string()
 }
@@ -599,7 +629,8 @@ impl WebEditor {
 
     /// JSON of the last frame after `watch_screen(true)`: `frame`, `view3d`, `scene_meshes`, `selected`,
     /// `texts` (`t`, `x`, `y`, `w`, `h`) and `walls` (`id`, `x`, `y`: where the plan shows the wall's
-    /// middle), all positions in CSS pixels of the canvas; empty before the first such frame.
+    /// middle), all positions in CSS pixels of the canvas, the 3D `camera` and `wheel_frames`; empty
+    /// before the first such frame.
     pub fn screen(&self) -> String {
         self.host.borrow().screen.clone()
     }
@@ -670,6 +701,41 @@ impl WebEditor {
     pub fn delete_selection(&self) -> Result<(), JsValue> {
         self.editable()?;
         self.with(|a| a.ed.delete_selection())
+    }
+
+    /// What the plan waits for, so that a test acts on state and not on time, JSON
+    /// `{"armed": bool, "arc": bool, "points": n, "typed": text, "status": text or null}`.
+    pub fn input_state(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let draft = a.ed.wall_draft();
+            serde_json::json!({"armed": a.ed.tool_armed(), "arc": a.ed.tool.arc, "points": draft.points.len(),
+                "typed": draft.input, "status": a.ed.status})
+            .to_string()
+        })
+    }
+
+    /// Where the section handles are drawn, JSON
+    /// `{"x-": [x, y, x1, y1], ..., "plane": [x, y]}`, points; `x1, y1` is where a pull of 60 % of
+    /// the box along the arrow ends.
+    pub fn section_grips(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let v = &a.view;
+            let mut out = serde_json::Map::new();
+            for h in &v.boxed.placed {
+                let name = format!("{}{}", ["x", "y", "z"][h.face.axis], if h.face.hi { "+" } else { "-" });
+                let Some(b) = v.section_box() else { continue };
+                let axis = h.face.axis;
+                let way = if h.face.hi { -0.6 } else { 0.6 } * (b.max[axis] - b.min[axis]);
+                let to = h.screen + h.axis_px * way;
+                out.insert(name, serde_json::json!([h.screen.x, h.screen.y, to.x, to.y]));
+            }
+            if let Some(r) = v.frame_rect() {
+                if let Some(q) = crate::view3d::free_plane::pull_at(v, r, r.width() / r.height()) {
+                    out.insert("plane".into(), serde_json::json!([q.x, q.y]));
+                }
+            }
+            serde_json::Value::Object(out).to_string()
+        })
     }
 
     /// Wall start/end of wall `id`, JSON `[x0, y0, x1, y1]`, or null.

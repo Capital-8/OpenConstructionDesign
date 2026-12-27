@@ -18,7 +18,7 @@ use ddc_model::{
     remove_db_files, replace_file, save_project_file, Error, LockError, Model, ProjectLock,
 };
 
-use super::report::SaveReport;
+use super::report::{NotWritten, SaveReport};
 use crate::jobs::{Progress, CANCELLED};
 
 /// Stage keys in order, for the tasks window.
@@ -62,8 +62,7 @@ impl Stage {
 /// What the back end says it will leave out. Seam of `SourceWriter::plan`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WritePlan {
-    /// (kind, catalog key of the reason).
-    pub will_not: Vec<(String, String)>,
+    pub will_not: Vec<NotWritten>,
     /// The target over the source already holds everything: no write, no backup, no replace.
     pub nothing_to_write: bool,
     /// What the report says when nothing is written.
@@ -100,7 +99,7 @@ pub trait Backend: Send + Sync {
         false
     }
     /// Rows of the same shape as `WritePlan::will_not`, known only after `write`.
-    fn late_rows(&self) -> Vec<(String, String)> {
+    fn late_rows(&self) -> Vec<NotWritten> {
         vec![]
     }
     /// How the source's base moves if the file takes the source's place, once `write` is done.
@@ -684,7 +683,7 @@ pub fn run(
     let target = copy_to.as_ref().unwrap_or(target);
     if source_kept {
         plan.will_not
-            .push(("patch".to_string(), super::patch::SOURCE_KEPT.to_string()));
+            .push(NotWritten::kind("patch", super::patch::SOURCE_KEPT));
     }
 
     // from here the output is complete and checked: a failure keeps it, a cancel drops it

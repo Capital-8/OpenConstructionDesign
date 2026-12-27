@@ -294,7 +294,6 @@ impl Model {
     /// Applies all edits in one transaction; any error (including geometry) rolls everything back.
     pub fn apply_edits(&mut self, edits: &[Edit]) -> Result<(), Error> {
         self.op("wall_bulk_edit", |db| {
-            let mut inv = Inv::default();
             let mut seen = HashSet::new();
             let mut news: Vec<(&str, &str, i64)> = vec![];
             let mut tops = vec![];
@@ -308,8 +307,11 @@ impl Model {
             let mut defs: Option<Vec<crate::ParamDef>> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
             let mut edited_walls = vec![];
-            inv = park_renamed(db, inv, &mut seen, edits)?;
+            // the undo of each edit by itself: they run newest first, since an edit saves rows as the
+            // ones before it left them
+            let mut parts = vec![park_renamed(db, Inv::default(), &mut seen, edits)?];
             for e0 in edits {
+                let mut inv = Inv::default();
                 let resolved = resolve_levels(e0, &marks)?;
                 let e = resolved.as_ref().unwrap_or(e0);
                 match e {
@@ -740,10 +742,11 @@ impl Model {
                         inv = crate::roofs::reattach(db, *id, inv)?;
                     }
                 }
+                parts.push(inv);
             }
-            inv = crate::constraints::retop_walls(db, inv, &edited_walls)?;
-            inv = crate::roof_edge::drop_hosts(db, inv, "wall", &gone_walls)?;
-            inv = crate::roof_edge::drop_hosts(db, inv, "slab", &gone_slabs)?;
+            let after = crate::constraints::retop_walls(db, Inv::default(), &edited_walls)?;
+            let after = crate::roof_edge::drop_hosts(db, after, "wall", &gone_walls)?;
+            let after = crate::roof_edge::drop_hosts(db, after, "slab", &gone_slabs)?;
             // wall tops under a roof are recomputed once, and only if the edit affects them
             let trims = edits.iter().any(|e| {
                 matches!(
@@ -782,11 +785,11 @@ impl Model {
             for (t, c, id) in news {
                 undo = undo.delete(t, c, id);
             }
+            let mut inv = parts.into_iter().rev().fold(Inv::default(), Inv::then);
             for (t, max) in tops {
                 inv.forget_above(t, max);
             }
-            inv = trimmed.then(undo).then(inv);
-            Ok(((), 0, inv))
+            Ok(((), 0, trimmed.then(after).then(undo).then(inv)))
         })
     }
 }

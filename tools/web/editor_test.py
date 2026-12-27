@@ -87,17 +87,32 @@ class Page:
         raw = self.ev("window.ddc.ed.screen()")
         return json.loads(raw) if raw else {"frame": 0, "texts": [], "walls": []}
 
-    def settle(self, quiet=0.7, limit=30):
-        """Waits until no frame has been painted for `quiet` seconds, then returns that frame."""
+    def settle(self, quiet=0.7, limit=90):
+        """Waits until no new frame came for `quiet` seconds and the last one is painted, then returns it."""
         end, last, since = time.time() + limit, -1, time.time()
         while time.time() < end:
             s = self.screen()
             if s["frame"] != last:
                 last, since = s["frame"], time.time()
             elif time.time() - since >= quiet and s["texts"]:
-                return s
+                # `frame` counts runs of the logic: a released button runs it at once, and a busy
+                # adapter may hold its picture back far longer than `quiet`
+                held = time.time()
+                self.animation_frames(3)
+                end += time.time() - held
+                if self.screen()["frame"] == last:
+                    return s
             self.g.wait_for_timeout(120)
         raise AssertionError(f"the editor kept painting for {limit}s\n{self.dump(self.screen())}")
+
+    def animation_frames(self, n, limit=240):
+        """Waits for the browser to have drawn `n` times."""
+        done = self.ev("""([n, ms]) => new Promise(ok => {
+            setTimeout(() => ok(false), ms);
+            const step = k => k ? requestAnimationFrame(() => step(k - 1)) : ok(true);
+            step(n);
+        })""", [n, limit * 1000])
+        assert done, f"the browser drew no {n} frames in {limit}s"
 
     def act(self, do, quiet=0.8, limit=40):
         """Does one input, waits for a frame painted after it, then for the picture to settle."""
@@ -204,6 +219,26 @@ class T:
         return serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})[1]
 
     # ---- the checks
+    def web_0_a_picture_held_back_by_the_adapter_is_waited_for(self):
+        """The page counts and paints as the editor does: the logic of a released button at once, its
+        picture with the next animation frame, then one more frame. Here that one comes 2 s late."""
+        p = Page(self.context(), "about:blank", [])
+        p.g.set_content("""<body style="margin:0;height:100vh;background:red"><script>
+            const real = requestAnimationFrame.bind(window);
+            let frame = 1, painted = 1, late = 0;
+            window.requestAnimationFrame = f => real(() => setTimeout(f, late));
+            window.ddc = { ed: { screen: () => JSON.stringify({ frame, texts: [{ t: "x", x: 0, y: 0, w: 1, h: 1 }], walls: [] }) } };
+            const paint = () => { painted = frame; document.body.style.background = painted === 3 ? "lime" : "red"; };
+            addEventListener("pointerup", () => {
+                late = 2000;
+                frame++;
+                requestAnimationFrame(() => { late = 0; paint(); requestAnimationFrame(() => { frame++; paint(); }); });
+            });
+        </script>""")
+        s = p.act(lambda: p.g.mouse.click(50, 50))
+        seen = p.ev("[painted, document.body.style.background]")
+        assert (s["frame"], seen) == (3, [3, "lime"]), f"frame {s['frame']} was returned with picture {seen}"
+
     def web_1a_demo_project_loads_with_progress_to_the_end(self):
         want = self.sample()[1]
         ctx = self.context()
@@ -368,6 +403,104 @@ class T:
         assert p.g.locator("#ddcs-progress").count() == 0, "it started reading although the question was dismissed"
         assert p.counts() == before
         big.unlink()
+    def web_6_a_turned_view_keeps_whole_shadows(self):
+        """WebGL2: while the view turns only the near shadow map is drawn, over a cleared part of the
+        atlas; the picture at rest is the one with every map drawn anew."""
+        # small: this level on a software adapter pays per pixel, and a screenshot waits for the queue
+        ctx = self.context({"width": 900, "height": 620})
+        ctx.add_init_script("localStorage.setItem('ddc.prefs', 'gfx_level=balanced\\n')")
+        p = self.demo(ctx)
+        # a screen this low is taken for a tablet, which only shows the model
+        p.ev("window.ddc.ed.set_view_only(false)")
+        p.act(lambda: p.key("Control+3"))
+
+        def edit(js, want):
+            got = p.ev(js)
+            assert got == want, f"{js}: {got!r}"
+
+        def maps():
+            t = p.ev("window.ddc.ed.shadow_probe()")
+            assert "on: true" in t and "effects: true" in t, f"no sun shadow: {t}"
+            return [int(re.search(rf"\b{k}: (\d+)", t)[1]) for k in ("drawn", "maps")]
+
+        def exact():
+            """`maps` leaves out the frame it is read in: a selection come and gone draws no map."""
+            p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+            p.act(lambda: p.key("Escape"))
+            return maps()
+
+        def middle():
+            from PIL import Image
+
+            p.g.mouse.move(5, 5)
+            # the message about the undo lies over the model until it runs out
+            for _ in range(120):
+                if not any(t["t"].startswith("Undone") for t in p.screen()["texts"]):
+                    break
+                p.g.wait_for_timeout(500)
+            else:
+                raise AssertionError("the message about the undo stays")
+            p.settle()
+            return Image.open(io.BytesIO(p.g.screenshot(timeout=240_000))).convert("RGB").crop((300, 200, 640, 460))
+
+        x, y = 450, 330
+
+        def turned(name, turns):
+            """`(redraws, single maps)` of the turns and of two edits, the picture checked against fresh maps."""
+            start, before = middle(), exact()
+            for _ in range(turns):
+                # short: a long turn on a slow adapter gives up its shadows until it ends
+                p.g.mouse.move(x, y)
+                p.g.keyboard.down("Shift")
+                p.g.mouse.down(button="middle")
+                for k in range(1, 5):
+                    f0 = p.screen()["frame"]
+                    p.g.mouse.move(x + 12 * k, y)
+                    for _ in range(100):
+                        if p.screen()["frame"] > f0:
+                            break
+                        p.g.wait_for_timeout(30)
+                p.g.mouse.up(button="middle")
+                p.g.keyboard.up("Shift")
+                p.settle()
+            got, after = middle(), exact()
+            # an edit and its undo draw every map anew, for the same model
+            for _ in range(2):
+                # in one call: a frame in between may drop the selection
+                p.act(lambda: edit("(window.ddc.ed.select_wall(0), window.ddc.ed.move_selection(0.5, 0.5))", ""))
+                p.act(lambda: edit("window.ddc.ed.run_command('edit.undo')", True))
+                p.key("Escape")
+            want, fresh = middle(), exact()
+            print(f"    {name}: (redraws, maps) {before} turned {after} edited {fresh}", flush=True)
+            if self.shots:
+                for k, i in (("before", start), ("turned", got), ("turned_anew", want)):
+                    i.save(self.shots / f"view_3d_{name}_{k}.png")
+            assert got.tobytes() != start.tobytes(), f"{name}: the view did not turn"
+            assert fresh[0] >= after[0] + 3, f"{name}: the edits did not draw the maps anew"
+            off = sum(a != b for a, b in zip(got.getdata(), want.getdata()))
+            assert off == 0, f"{name}: {off} pixels differ from the picture with fresh shadows"
+            return [b - a for a, b in zip(before + after, after + fresh)]
+
+        # the whole model in view: one map over all of it serves every angle, none is due
+        frames = turned("far", 3)[0]
+        assert frames == 0, f"{frames} frames drew shadows that had not changed"
+        # only a log: which wheel events the page and the editor got, and what each did to the camera
+        p.ev("""void (window.wheelLog = [], addEventListener('wheel', e => wheelLog.push(
+            [Math.round(performance.now()), e.deltaY, e.clientX, e.clientY, e.buttons, e.target.tagName]), { capture: true, passive: true }))""")
+        s = p.screen()
+        p.g.mouse.move(x, y)
+        try:
+            for k in range(5):
+                was, s = s, p.act(lambda: p.g.mouse.wheel(0, -100))
+                print(f"    wheel {k + 1}: frame {was['frame']} to {s['frame']}, camera {was.get('camera')} to {s.get('camera')}", flush=True)
+        finally:
+            print(f"    the page got {p.ev('wheelLog')}\n    the editor got {p.screen().get('wheel_frames')}", flush=True)
+        # close up the near map follows the view beside a far one that stays
+        frames, singles, edits, edited = turned("near", 6)
+        assert edited == 2 * edits, f"{edited} maps in {edits} edits: this view has no near map"
+        assert frames >= 5, f"only {frames} frames drew shadows"
+        assert singles < 2 * frames, f"{singles} maps in {frames} frames: none was kept"
+        assert not p.errors, p.errors
 
     def web_6_middle_button_and_wheel_belong_to_the_editor(self):
         p = self.demo(self.context(WIDE))

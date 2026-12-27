@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "nincs állapot a fájlban, {phase} fázisnak tekintve",
  "io.w.ifcImpPhaseUnknown": "a fájl {phase} fázisa nincs ebben a projektben: elemei az állapotukat követik",
  "io.w.ifcImpPhasesKept": "fázisok: {n} elem a fájlban és itt is módosult az utolsó import óta; az Ön módosításai megmaradtak",
+ "io.w.ifcImpKeptHere": "{n} érték az itteni marad; a fájlban más szerepel: {list}",
  "io.w.siteImpNoCrs": "nincs koordináta-rendszer: a koordináták változtatás nélkül kerülnek felhasználásra",
  "io.w.siteImpConverted": "átszámítva: {from} → {to}",
  "io.w.siteImpFollowTerrain": "a sík elemek magassága követi a terepet",

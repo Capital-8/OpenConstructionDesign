@@ -1,0 +1,16 @@
+{
+ "fam_pick.title": "Rodiny",
+ "fam_pick.not_loaded": "zatím nenačteno",
+ "fam_pick.whole": "Celá knihovna…",
+ "fam_pick.search": "Hledat rodiny",
+ "fam_pick.search_window": "Hledat okna",
+ "fam_pick.search_door": "Hledat dveře",
+ "fam_pick.sizes": {
+  "one": "# velikost",
+  "few": "# velikosti",
+  "other": "# velikostí"
+ },
+ "fam_pick.simple_window": "Jednoduché okno",
+ "fam_pick.simple_door": "Jednoduché dveře",
+ "fam_pick.roof": "Střešní okna: Komponenta"
+}

@@ -84,6 +84,11 @@ pub fn of_project(m: &Model) -> Option<AskLevel> {
     m.ai_policy(PROJECT_KEY).ok().flatten().and_then(|v| AskLevel::parse(&v))
 }
 
+/// `of_project` for a drawn frame.
+pub fn shown_of_project(m: &Model) -> Option<AskLevel> {
+    crate::ai::ui::connect::shown(m, PROJECT_KEY).and_then(|v| AskLevel::parse(&v))
+}
+
 /// Sets (`Some`) or clears (`None`) the project's override.
 pub fn set_project(m: &Model, l: Option<AskLevel>) -> Result<(), ddc_model::Error> {
     m.set_ai_policy(PROJECT_KEY, l.map_or("", AskLevel::key))

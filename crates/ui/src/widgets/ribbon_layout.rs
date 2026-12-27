@@ -263,6 +263,11 @@ impl GroupIn {
     pub fn allows(&self, s: Stage) -> bool {
         s != Stage::IconOnly && (!self.low_use || matches!(s, Stage::Full | Stage::Collapsed))
     }
+    /// The same for a band that starts at `min`: with small buttons that stage is the one that
+    /// shows a rare group whole.
+    pub fn allows_from(&self, s: Stage, min: Stage) -> bool {
+        s >= min && (self.allows(s) || (self.low_use && s == min))
+    }
     /// Every main command (a daily one, large in the data) is large at `s`.
     pub fn main_large(&self, s: Stage) -> bool {
         let main = |it: &&ItemIn| it.daily.is_some() && it.size == Size::Large;
@@ -444,22 +449,27 @@ fn group_form(g: &GroupIn, f: Form, m: &Metrics) -> Formed {
     // content centred in a frame widened by its title, on whole points; a group without a large
     // button and with free rows is centred in height too, in line with its neighbours
     let dx = ((w - x) / 2.0).floor();
-    let tallest = cols.iter().map(|(s, v)| if *s == Size::Large { m.rows } else { v.len() }).max().unwrap_or(m.rows);
+    let mut rows: Vec<usize> = cols.iter().map(|(s, v)| if *s == Size::Large { m.rows } else { v.len() }).collect();
+    if let (true, Some(last)) = (more.is_some() && more_joins, rows.last_mut()) {
+        *last += 1;
+    }
+    let tallest = rows.into_iter().max().unwrap_or(m.rows);
     let dy = (m.rows.saturating_sub(tallest) as f32 * m.row_h / 2.0).floor();
     for p in &mut placed {
         p.rect = p.rect.translate(vec2(dx, dy));
     }
-    (w, placed, None, more.map(|r| r.translate(vec2(dx, 0.0))))
+    (w, placed, None, more.map(|r| r.translate(vec2(dx, dy))))
 }
 
-/// Width of the narrowest form that shows more of the group than `out` does.
+/// Width of the narrowest form that shows more of the group than `out` does, on a band that starts
+/// at `min`.
 #[cfg(test)]
-pub(crate) fn next_form(g: &GroupIn, out: &GroupOut, m: &Metrics) -> f32 {
+pub(crate) fn next_form(g: &GroupIn, out: &GroupOut, min: Stage, m: &Metrics) -> f32 {
     let (all, shown) = (g.items.len(), out.items.len());
     let large = shown > 0 && g.main_large(out.stage);
     let end = if shown < all { Stage::Collapsed } else { out.stage };
     let mut forms: Vec<Form> = (Stage::ALL.into_iter())
-        .filter(|&s| s < end && g.allows(s) && (!large || g.main_large(s)))
+        .filter(|&s| s < end && g.allows_from(s, min) && (!large || g.main_large(s)))
         .filter(|&s| s != Stage::Wide || g.items.iter().any(|it| it.daily.is_some()))
         .map(|stage| Form { stage, lead: all })
         .collect();
@@ -467,7 +477,7 @@ pub(crate) fn next_form(g: &GroupIn, out: &GroupOut, m: &Metrics) -> f32 {
         forms.push(Form { stage: out.stage, lead: shown + 1 });
     }
     if shown > 0 && shown < all && g.items.iter().any(|it| it.daily.is_some()) {
-        let larger = Stage::ALL.into_iter().filter(|&s| s < out.stage && g.allows(s));
+        let larger = Stage::ALL.into_iter().filter(|&s| s < out.stage && g.allows_from(s, min));
         forms.extend(larger.filter(|&s| g.main_large(s) && !large).map(|stage| Form { stage, lead: shown }));
     }
     forms.into_iter().map(|f| group_form(g, f, m).0).fold(f32::INFINITY, f32::min)
@@ -851,7 +861,7 @@ impl Fill<'_> {
         let (min, groups, now) = (self.min, self.known.groups, self.form[i].stage);
         let rich = now != Stage::Collapsed && self.rich(i, now);
         let stages: Vec<Stage> = (Stage::ALL.into_iter())
-            .filter(|&s| s >= min && s < end && groups[i].allows(s) && (!rich || self.rich(i, s)))
+            .filter(|&s| s < end && groups[i].allows_from(s, min) && (!rich || self.rich(i, s)))
             .collect();
         (stages.into_iter())
             .any(|stage| self.take(i, Form { stage, lead }))
@@ -1281,6 +1291,24 @@ mod tests {
         // beside a large button or a full column the rows start at the top
         assert_eq!(tops(vec![it(Size::Large, 1, 30.0), med()]), [0.0, 0.0]);
         assert_eq!(tops(vec![med(), med(), med(), med()])[3], 0.0);
+    }
+
+    /// The "More" list is a row of its group: it moves with the buttons and never lies on one.
+    #[test]
+    fn the_more_list_moves_with_the_rows_of_its_group() {
+        let m = Metrics::default();
+        for n in 2..9 {
+            let g = grp((0..n).map(|_| it(Size::Medium, 5, 60.0)).collect());
+            for lead in 1..n {
+                let (_, placed, _, more) = group_form(&g, Form { stage: Stage::Full, lead }, &m);
+                let more = more.expect("a list");
+                assert!(more.bottom() <= m.rows as f32 * m.row_h + 0.01, "{lead} of {n}: {more:?}");
+                for p in &placed {
+                    let o = p.rect.intersect(more);
+                    assert!(o.width() <= 0.0 || o.height() <= 0.0, "{lead} of {n}: {:?} on {more:?}", p.rect);
+                }
+            }
+        }
     }
 
     #[test]

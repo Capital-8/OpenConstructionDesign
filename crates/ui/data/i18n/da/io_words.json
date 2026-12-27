@@ -74,6 +74,7 @@
  "io.w.ifcImpNoStatusTaken": "ingen status i filen, regnet som {phase}",
  "io.w.ifcImpPhaseUnknown": "fasen {phase} fra filen findes ikke i dette projekt: dens elementer følger deres status",
  "io.w.ifcImpPhasesKept": "faser: {n} elementer er ændret både i filen og her siden sidste import; dine er beholdt",
+ "io.w.ifcImpKeptHere": "{n} værdier forbliver, som de er her; filen angiver andre: {list}",
  "io.w.siteImpNoCrs": "intet koordinatsystem: koordinaterne bruges, som de er",
  "io.w.siteImpConverted": "omregnet fra {from} til {to}",
  "io.w.siteImpFollowTerrain": "højder for flade objekter følger terrænet",
