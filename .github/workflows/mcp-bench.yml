@@ -1,37 +1,71 @@
 name: mcp-bench
-run-name: mcp-bench ${{ github.ref_name }}
-# Offline: listing tokens and task reach of the MCP tool profiles. No model, no secrets.
+# Probe branch, never joins: peak memory of the program while a big model is first shown in 3D
+# on a software adapter: 2.1.2, the 2.1.3 head and fix/built-peak-214 in turn on one machine.
 on:
-  push:
-    branches: ['fix/mcp-core-*']
-    paths: ['crates/ai/src/mcp/**', 'crates/ai/src/bin/ddc-mcp-bench.rs', 'crates/ai/data/evals/mcp/**', '.github/workflows/mcp-bench.yml']
   workflow_dispatch:
 permissions:
   contents: read
 env:
-  CARGO_TERM_COLOR: never
   RUST_TOOLCHAIN: "1.95.0"
+  REFS: "0a23952669ad60e5a81d53b024a4e2a550a8ce96 a5fd4a5d7f4b0fd42ac9597e0cfb68a888182116 b47368e4d3e3b6098e09737bce024c63c646e954"
 jobs:
-  bench:
-    name: MCP profiles bench
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  memory:
+    name: peak memory at the first show (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
-        shell: bash
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: false
-      - name: bench
-        shell: bash
+      - name: system libraries
+        if: ${{ runner.os == 'Linux' }}
         run: |
-          mkdir -p out
-          cargo run -q -p ddc-ai --bin ddc-mcp-bench -- --ledger out/mcp_ledger.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mcp-ledger
-          path: out/mcp_ledger.jsonl
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+      - name: build
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          T="$RUNNER_TEMP"; [ "$RUNNER_OS" != Windows ] || T=$(cygpath -m "$RUNNER_TEMP"); echo "T=$T" >> "$GITHUB_ENV"
+          x=; [ "$RUNNER_OS" != Windows ] || x=.exe
+          k=0
+          for r in $REFS; do
+            git fetch -q --depth 1 origin "$r"
+            git worktree add -q --detach "../t$k" "$r"
+            (cd "../t$k" && cargo build --release --locked -p ddc-app --bin ddc-app 2> "$T/err" || { grep -A12 "^error" "$T/err" | head -80; exit 1; })
+            cp "$CARGO_TARGET_DIR/release/ddc-app$x" "$T/app$k$x"
+            k=$((k + 1))
+          done
+      - name: measure in turn
+        run: |
+          x=; [ "$RUNNER_OS" != Windows ] || x=.exe
+          cat > "$T/line.py" <<'PY'
+          import json, sys
+          r = json.loads(open(sys.argv[1]).read().splitlines()[-1])
+          print(f"MEM {sys.argv[2]} peak {r['peak_memory_bytes'] / 1048576:.0f} MB, gpu {r['moving']['last']['gpu_mb']} MB, "
+                f"triangles {r['triangles']}, settle {r['settle_ms']:.0f} ms in {r['settle_frames']} frames, {r['adapter']}")
+          PY
+          # 100k of the perf gate, and 4000 elements whose unique bodies are large meshes
+          for model in "synthetic:100000 100" "synthetic:4000 20000"; do
+            set -- $model
+            for round in 1 2 3; do
+              order="0 1 2"; [ $round != 2 ] || order="2 1 0"
+              for k in $order; do
+                r=$(echo $REFS | cut -d' ' -f$((k + 1)))
+                rm -f "$T/bench.jsonl"
+                if "$T/app$k$x" --bench "$1" --synthetic-tris $2 --frames 5 --size 1280x720 --bench-jsonl "$T/bench.jsonl" > "$T/run.log" 2>&1; then
+                  python "$T/line.py" "$T/bench.jsonl" "round $round ${r:0:9} $1 tris=$2"
+                else
+                  echo "MEM round $round ${r:0:9} $1 tris=$2 FAILED"; tail -5 "$T/run.log"
+                fi
+              done
+            done
+          done
