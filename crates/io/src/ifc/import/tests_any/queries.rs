@@ -214,3 +214,39 @@ fn name_lookups_of_an_import_do_not_grow_with_the_element_count() {
     assert_eq!(lookups(6), ([2, 4, 4], 2));
     assert_eq!(lookups(60), ([2, 4, 4], 2));
 }
+
+/// Time of the app's commit of `DDC_QUERIES_N` meshes, each with a material and a property.
+#[test]
+#[ignore = "measurement: run by name, release build"]
+fn measure_commit_of_meshes_with_materials() {
+    use std::io::Write as _;
+    let n: usize = std::env::var("DDC_QUERIES_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
+    let mut pl = plan(0);
+    for k in 0..n {
+        let at = [(k % 300) as f64 * 6.0, 5.0 + (k / 300) as f64 * 2.0, 0.0];
+        pl.meshes.push(PMesh {
+            level: 0,
+            category: "furniture".into(),
+            name: format!("m{k}"),
+            positions: vec![at, [at[0] + 1.0, at[1], 0.0], [at[0], at[1] + 1.0, 0.0]],
+            indices: vec![0, 1, 2],
+            material: Some(MATERIALS[k % 2].into()),
+            spooled: None,
+        });
+        pl.elems.push(PElem {
+            kind: "mesh",
+            index: k,
+            guid: format!("mesh-{k}"),
+            props: vec![PProp { key: "Pset_F.Mark".into(), value: PVal::Text(format!("m{k}")), unit: String::new() }],
+            parts: vec![],
+            mark: None,
+        });
+    }
+    let mut m = Model::open(":memory:").unwrap();
+    for pass in ["first", "again"] {
+        let t = web_time::Instant::now();
+        crate::ifc::commit_plan_ctl(&mut m, &pl, &Progress::new()).unwrap();
+        let _ = writeln!(std::io::stderr(), "IMPORT-QUERIES {n} {pass} {:.2} s", t.elapsed().as_secs_f64());
+    }
+    assert_eq!(count(&m, "mesh"), n as i64);
+}
