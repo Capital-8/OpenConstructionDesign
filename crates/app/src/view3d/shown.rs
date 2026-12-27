@@ -13,6 +13,8 @@ use crate::isolate::{Part, Temp};
 use crate::shell::EditorApp;
 
 type Keys = Vec<(String, i64)>;
+/// Elements of linked models, `links_ui::State::places`.
+type Places = Vec<(i64, u32)>;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum Set {
@@ -26,6 +28,9 @@ pub struct Shown {
     /// Elements without `Sel` in the temporary set.
     parts: Vec<Part>,
     hidden_parts: Vec<Part>,
+    /// Elements of linked models in the temporary set, and those hidden for good.
+    links: Places,
+    hidden_links: Places,
     cats: Option<TempCats>,
 }
 
@@ -41,6 +46,8 @@ impl Shown {
             },
             parts: vis.parts.iter().copied().collect(),
             hidden_parts: vis.hidden_parts.iter().copied().collect(),
+            links: a.links.places(&vis.links),
+            hidden_links: a.links.places(&vis.hidden_links),
             cats: a.view.nav.temp.clone(),
         }
     }
@@ -57,6 +64,12 @@ impl Shown {
         vis.parts = self.parts.iter().copied().collect();
         vis.hidden_parts = self.hidden_parts.iter().copied().collect();
         a.view.nav.temp = self.cats.clone();
+    }
+
+    /// The part of [`Shown::apply`] that needs the linked models loaded.
+    pub fn apply_links(&self, a: &mut EditorApp) {
+        a.plan.b.vis.links = a.links.elements(&self.links);
+        a.plan.b.vis.hidden_links = a.links.elements(&self.hidden_links);
     }
 
     pub fn write(&self, to: &std::path::Path) -> Result<(), String> {
