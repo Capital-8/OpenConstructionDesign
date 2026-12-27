@@ -1314,7 +1314,6 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
                 } else if crate::family_inplace::asks_scope() {
                     // not refused either: the bar asks, and the action goes on after the answer
                     a.project_ui.after_drafts = Some(p);
-                    a.project_ui.inplace_asks = true;
                     status(a, "fam_inplace.save_waits");
                 } else {
                     forget_pending(a);
