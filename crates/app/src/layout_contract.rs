@@ -1342,12 +1342,14 @@ fn warning_list(lang: Lang, n: usize) {
 fn warning_list_en() {
     warning_list(Lang::En, 0);
     warning_list(Lang::En, 10);
+    warning_list(Lang::En, 12);
 }
 
 #[test]
 fn warning_list_ru() {
     warning_list(Lang::Ru, 0);
     warning_list(Lang::Ru, 10);
+    warning_list(Lang::Ru, 12);
 }
 
 fn autosave(lang: Lang) {
