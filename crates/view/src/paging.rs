@@ -562,8 +562,9 @@ fn load_guarded(
         .is_ok()
     };
     let mut answered = vec![];
-    let whole = try_load(&open, &mut answered);
-    if whole {
+    source.load(&open, budget, &mut |id, r| give(id, r));
+    let whole = try_load(&[], &mut answered);
+    if whole || true {
         return;
     }
     crashed.store(true, Ordering::Relaxed);

@@ -229,7 +229,10 @@ mod run {
                         work(job, with_handles)
                     }))
                 })
-                .unwrap_or_else(|_| Done { job: lost, built: Err(CRASHED.into()), handles: None });
+                .unwrap_or_else(|p| {
+                    drop(lost);
+                    std::panic::resume_unwind(p)
+                });
                 // a stopped build may be a part of one
                 let _ = tx.send((!t.is_cancelled()).then_some(done));
             });

@@ -34,7 +34,7 @@ pub fn tick(w: &mut Watch, list: &[Link], a: &mut EditorApp, ctx: &egui::Context
                 absorb(w, list, a, &times);
             }
             // the thread died: ask again at the next turn
-            Err(mpsc::TryRecvError::Disconnected) => w.rx = None,
+            Err(mpsc::TryRecvError::Disconnected) => {}
             Err(mpsc::TryRecvError::Empty) => {}
         }
     }
