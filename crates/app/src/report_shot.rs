@@ -807,7 +807,7 @@ fn until_loaded(limit: std::time::Duration, mut step: impl FnMut() -> Option<(us
 
 /// Frames until the linked models of the project are in the scene; one that cannot be read is
 /// left out, as in the window.
-fn load_links(rs: &RenderState, app: &mut EditorApp) -> Result<(), String> {
+pub(crate) fn load_links(rs: &RenderState, app: &mut EditorApp) -> Result<(), String> {
     if !app.ed.model.links().is_ok_and(|l| l.iter().any(|l| l.visible)) {
         return Ok(());
     }
@@ -867,6 +867,9 @@ fn paint_one(
             app.view.sky = look.sky;
             app.view.render_words = look.render.clone();
             load_links(rs, app)?;
+            if let Some(s) = &look.shown {
+                s.apply_links(app);
+            }
             let elevation = app.ed.elevation;
             // the realistic style already gathers shifted samples over its still frames
             let smooth = match app.view.nav.style {

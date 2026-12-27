@@ -391,6 +391,65 @@ mod tests {
         }
     }
 
+    /// A project that only links the IFC file `ifc`.
+    fn linked(ifc: &Path) -> EditorApp {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.model.add_link(&ifc.to_string_lossy(), "", Default::default()).unwrap();
+        ed.reload().unwrap();
+        EditorApp::new(ed, None, "test".into())
+    }
+
+    #[test]
+    fn a_saved_picture_leaves_out_hidden_elements_of_a_linked_model() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = Folder::new().unwrap();
+        let ifc = dir.0.join("site.ifc");
+        std::fs::write(&ifc, ddc_io::ifc::export_ifc(&small().0.ed.model).unwrap()).unwrap();
+        // `set` hides in a window of its own; the picture loads the link anew, as another run does
+        type Hide = fn(&mut EditorApp, crate::isolate::LinkEl);
+        let picture = |set: Option<Hide>| -> Vec<u8> {
+            let mut a = linked(&ifc);
+            crate::report_shot::load_links(&rs, &mut a).unwrap();
+            let id = a.ed.model.links().unwrap()[0].id;
+            let first = a.links.elements(&[(id, 0)]).into_iter().next().expect("the link is loaded");
+            match set {
+                Some(set) => set(&mut a, first),
+                // nothing kept of anything: the empty picture
+                None => a.plan.b.vis.temp = crate::isolate::Temp::Isolate(Default::default()),
+            }
+            let (file, out) = (dir.0.join("shown.json"), dir.0.join("view.png"));
+            Shown::of(&a).write(&file).unwrap();
+            let s = Shot { size: (320, 200), dpi: 96, ..Default::default() };
+            let mut argv = vec!["ddc-app".to_string()];
+            argv.extend(args(Path::new("view.ddc"), Some(&file), &out, &s).into_iter().map(|x| x.into_string().unwrap()));
+            let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+            let spec = crate::view3d::saved::current_spec(&a, VIEW);
+            let mut ed = linked(&ifc).ed;
+            ed.model.add_view3d(&spec).unwrap();
+            let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
+            crate::report_shot::render(l, &fa, &rs, "test".into()).unwrap();
+            let mut r = png::Decoder::new(std::io::Cursor::new(std::fs::read(&out).unwrap())).read_info().unwrap();
+            let mut px = vec![0; r.output_buffer_size()];
+            r.next_frame(&mut px).unwrap();
+            px
+        };
+        let empty = picture(None);
+        let ink = |set: Hide| picture(Some(set)).chunks(4).zip(empty.chunks(4)).filter(|(a, b)| a != b).count();
+        let all = ink(|_, _| {});
+        assert!(all > 500, "the linked model covers {all} pixels");
+        let hides: [(&str, Hide); 3] = [
+            ("hidden", |a, e| a.plan.b.vis.hide_link(e)),
+            ("isolated", |a, e| a.plan.b.vis.isolate_link(e)),
+            ("hidden for good", |a, e| {
+                a.plan.b.vis.hidden_links.insert(e);
+            }),
+        ];
+        for (what, set) in hides {
+            let n = ink(set);
+            assert!(n > 0 && n < all - all / 50, "one linked element {what}: {n} of {all} pixels");
+        }
+    }
+
     #[test]
     fn the_reason_of_a_failure_is_the_error_line() {
         assert_eq!(reason("note: x\nerror: too large\n\nbye\n").as_deref(), Some("too large"));
