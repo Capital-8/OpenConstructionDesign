@@ -280,6 +280,14 @@ pub fn follow_note(status: &mut Option<String>, m: &mut ddc_model::Model) {
     if !f.kept.is_empty() {
         parts.push(crate::tr("boundary_link.follow.kept", &[("walls", &ids(&f.kept))]));
     }
+    if !f.columns.is_empty() {
+        let n = f.columns.len().to_string();
+        parts.push(crate::tr("boundary_link.follow.columns", &[("n", &n)]));
+    }
+    if !f.columns_kept.is_empty() {
+        let list = ids(&f.columns_kept);
+        parts.push(crate::tr("boundary_link.follow.columns_kept", &[("columns", &list)]));
+    }
     for (slab, wall) in &f.blocked {
         let args = [("slab", &*format!("#{slab}")), ("wall", &*format!("#{wall}"))];
         parts.push(crate::tr("boundary_link.follow.blocked", &args));
