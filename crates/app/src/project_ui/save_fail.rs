@@ -328,13 +328,46 @@ mod tests {
     #[test]
     fn closing_under_a_long_job_asks_and_can_close() {
         let (mut a, d) = app("close-job");
-        a.big.stub_job();
+        a.big.stub_job(false);
         let ctx = egui::Context::default();
         assert!(super::super::close_asked(&mut a, &ctx));
         assert_eq!(a.project_ui.job_close, Some(false), "asked, not just held");
         super::super::job_close_act(&mut a, &ctx, super::super::JobClose::Cancel);
         assert!(!super::super::close_asked(&mut a, &ctx));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A mesh build loses nothing when stopped: closing does not ask about it.
+    #[test]
+    fn closing_under_a_mesh_build_does_not_ask() {
+        let (mut a, d) = app("close-meshes");
+        a.big.stub_job(true);
+        assert!(!super::super::close_asked(&mut a, &egui::Context::default()));
+        assert_eq!(a.project_ui.job_close, None);
+        a.big.stop();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The export target still owed is written, after "Cancel and close" and under a silent job.
+    #[test]
+    fn the_target_is_written_when_a_job_is_stopped_to_close() {
+        for meshes in [false, true] {
+            let (mut a, d) = app(if meshes { "target-meshes" } else { "target-cancel" });
+            edit(&mut a);
+            save(&mut a, &d.join("p.ddc"));
+            crate::save::owe_target(&mut a);
+            a.big.stub_job(meshes);
+            let ctx = egui::Context::default();
+            assert!(super::super::close_asked(&mut a, &ctx));
+            if !meshes {
+                super::super::job_close_act(&mut a, &ctx, super::super::JobClose::Cancel);
+                assert!(super::super::close_asked(&mut a, &ctx), "waits for the write");
+            }
+            assert!(matches!(a.project_ui.job, Some(super::super::Running::Save(_))));
+            settle(&mut a);
+            assert!(a.project_ui.close_now);
+            let _ = std::fs::remove_dir_all(&d);
+        }
     }
 
     #[test]
