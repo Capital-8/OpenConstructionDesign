@@ -6,6 +6,7 @@
 //! its elements in the same journal entry.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::OnceLock;
 
 use ddc_geom::csg::Body;
 use ddc_geom::math::{v3, V3};
@@ -112,32 +113,68 @@ fn shell_points(m: &Mesh) -> Vec<V3> {
     (0..n as u32).filter(|i| used[*i as usize] && up[*i as usize] == *i).take(SHELLS).map(|i| m.positions[i as usize]).collect()
 }
 
-fn holds_part(outer: &Mesh, inner: &Mesh) -> Option<V3> {
-    let mut hi = v3(f64::MIN, f64::MIN, f64::MIN);
-    let mut lo = v3(f64::MAX, f64::MAX, f64::MAX);
-    for p in &outer.positions {
-        lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
-        hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
-    }
-    let inside = |p: &V3| p.x > lo.x && p.y > lo.y && p.z > lo.z && p.x < hi.x && p.y < hi.y && p.z < hi.z;
-    let pts: Vec<V3> = shell_points(inner).into_iter().filter(inside).collect();
-    if pts.is_empty() {
-        return None;
-    }
-    let body = Body::from_mesh(outer, 0);
-    pts.into_iter().find(|p| body.contains(*p))
+/// The body of one element as gaps are measured from it. What a measure needs besides the mesh is
+/// made once and kept, so a drag does not build it again for every picture.
+#[derive(Debug)]
+pub struct GapBody {
+    mesh: Mesh,
+    lo: V3,
+    hi: V3,
+    shells: Vec<V3>,
+    solid: OnceLock<Body>,
 }
 
-/// The free distance of two bodies and its two points; 0 when they touch, cross or one lies in the
-/// other. `None`: a body is empty or both are too fine to measure.
-pub fn free_gap(a: &Mesh, b: &Mesh) -> Option<Closest> {
-    let c = mesh_distance(a, b)?;
-    if c.dist > 0.0 {
-        if let Some(p) = holds_part(a, b).or_else(|| holds_part(b, a)) {
-            return Some(Closest { dist: 0.0, a: p, b: p });
+impl GapBody {
+    pub fn new(mesh: Mesh) -> GapBody {
+        let mut hi = v3(f64::MIN, f64::MIN, f64::MIN);
+        let mut lo = v3(f64::MAX, f64::MAX, f64::MAX);
+        for p in &mesh.positions {
+            lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
+            hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
         }
+        GapBody { shells: shell_points(&mesh), mesh, lo, hi, solid: OnceLock::new() }
     }
-    Some(c)
+
+    /// The work of one measure: pairs of triangles, and triangles looked at for a shell inside.
+    pub fn cost(&self, other: &GapBody) -> usize {
+        let (a, b) = (self.mesh.triangles.len(), other.mesh.triangles.len());
+        a.saturating_mul(b).saturating_add(a.saturating_mul(other.shells.len())).saturating_add(b.saturating_mul(self.shells.len()))
+    }
+
+    /// The first of `pts` that lies in this body.
+    fn holds(&self, pts: impl Iterator<Item = V3>) -> Option<V3> {
+        let (lo, hi) = (self.lo, self.hi);
+        let inside = |p: &V3| p.x > lo.x && p.y > lo.y && p.z > lo.z && p.x < hi.x && p.y < hi.y && p.z < hi.z;
+        pts.filter(inside).find(|p| self.solid.get_or_init(|| Body::from_mesh(&self.mesh, 0)).contains(*p))
+    }
+
+    /// The free distance to `other` and its two points; 0 when they touch, cross or one lies in the
+    /// other. `None`: a body is empty or both are too fine to measure.
+    pub fn gap(&self, other: &GapBody) -> Option<Closest> {
+        self.gap_from(&self.mesh, other, |p| p, |p| p)
+    }
+
+    /// [`GapBody::gap`] with this body moved by `to`; `back` undoes it.
+    pub fn gap_moved(&self, other: &GapBody, to: impl Fn(V3) -> V3, back: impl Fn(V3) -> V3) -> Option<Closest> {
+        let there = Mesh {
+            positions: self.mesh.positions.iter().map(|p| to(*p)).collect(),
+            triangles: self.mesh.triangles.clone(),
+            face_of: vec![],
+        };
+        self.gap_from(&there, other, to, back)
+    }
+
+    fn gap_from(&self, mesh: &Mesh, other: &GapBody, to: impl Fn(V3) -> V3, back: impl Fn(V3) -> V3) -> Option<Closest> {
+        let c = mesh_distance(mesh, &other.mesh)?;
+        if c.dist > 0.0 {
+            // the moved body is asked where it was built: the points of the other go back instead
+            let own = || self.holds(other.shells.iter().map(|p| back(*p))).map(&to);
+            if let Some(p) = other.holds(self.shells.iter().map(|p| to(*p))).or_else(own) {
+                return Some(Closest { dist: 0.0, a: p, b: p });
+            }
+        }
+        Some(c)
+    }
 }
 
 fn invalid<T>(s: impl Into<String>) -> Result<T, Error> {
@@ -394,11 +431,10 @@ impl Model {
         std::mem::take(&mut self.gap_copy)
     }
 
-    /// Before `keys` are copied by several operations; `None`: they have no rule to carry.
+    /// Before `keys` are copied by several operations; `None`: the project has no rules.
     pub fn gap_mark(&mut self, keys: &[ElKey]) -> Result<Option<GapMark>, Error> {
         self.gap_copy = GapCopy::default();
-        let any = self.gap_rules()?.iter().any(|r| keys.contains(&r.a) || keys.contains(&r.b));
-        if !any {
+        if self.gap_rules()?.is_empty() {
             return Ok(None);
         }
         let mut top = HashMap::new();
@@ -412,9 +448,11 @@ impl Model {
     }
 
     /// After it: the elements added one by one are paired with their originals in the order of
-    /// `keys`, and the rules between two copied elements follow. True: that took an operation.
-    pub fn copy_gap_rules(&mut self, keys: &[ElKey], mark: &GapMark) -> Result<bool, Error> {
+    /// `keys`, and the rules between two copied elements follow. `known` pairs were made in another
+    /// order or came along unasked, as the footings of a column. True: that took an operation.
+    pub fn copy_gap_rules(&mut self, keys: &[ElKey], mark: &GapMark, known: &[(ElKey, ElKey)]) -> Result<bool, Error> {
         let mut done = self.take_gap_copy();
+        done.pairs.extend_from_slice(known);
         for (t, top) in &mark.0 {
             let old: Vec<i64> =
                 keys.iter().filter(|k| k.0 == *t && !done.pairs.iter().any(|p| p.0 == **k)).map(|k| k.1).collect();
@@ -431,8 +469,8 @@ impl Model {
         let to: HashMap<ElKey, ElKey> = done.pairs.iter().cloned().collect();
         let mut missing = false;
         done.left.clear();
-        let rules: Vec<GapRule> =
-            self.gap_rules()?.into_iter().filter(|r| keys.contains(&r.a) || keys.contains(&r.b)).collect();
+        let met = |k: &ElKey| keys.contains(k) || to.contains_key(k);
+        let rules: Vec<GapRule> = self.gap_rules()?.into_iter().filter(|r| met(&r.a) || met(&r.b)).collect();
         for r in &rules {
             match (to.get(&r.a), to.get(&r.b)) {
                 (Some(a), Some(b)) => missing |= self.gap_rule_between(a, b)?.is_none(),
@@ -470,8 +508,7 @@ impl Model {
             }
             "roof" => self.roof_mesh_open(k.1)?,
             "mep_run" => {
-                let sys: i64 = self.db.query_row("SELECT system FROM mep_run WHERE id=?1", [k.1], |r| r.get(0))?;
-                merged(self.mep_meshes(Some(sys))?.into_iter().filter(|x| x.0 == k.1).map(|x| x.2).collect())
+                merged(self.mep_run_meshes(k.1)?)
             }
             t => {
                 let cat = if t == "iso_footing" { "footing" } else { t };
@@ -488,13 +525,13 @@ impl Model {
 
     /// The gap of every given rule now; `None` where it cannot be measured.
     pub fn gaps_now(&self, rules: &[GapRule]) -> Vec<Option<Closest>> {
-        let mut meshes: HashMap<ElKey, Option<Mesh>> = HashMap::new();
+        let mut meshes: HashMap<ElKey, Option<GapBody>> = HashMap::new();
         for k in rules.iter().flat_map(|r| [&r.a, &r.b]) {
             if !meshes.contains_key(k) {
-                meshes.insert(k.clone(), self.gap_mesh(k).ok().flatten());
+                meshes.insert(k.clone(), self.gap_mesh(k).ok().flatten().map(GapBody::new));
             }
         }
         let of = |k: &ElKey| meshes.get(k).and_then(Option::as_ref);
-        rules.iter().map(|r| free_gap(of(&r.a)?, of(&r.b)?)).collect()
+        rules.iter().map(|r| of(&r.a)?.gap(of(&r.b)?)).collect()
     }
 }

@@ -1575,6 +1575,24 @@ impl Model {
         Ok(out)
     }
 
+    /// The bodies of one run, from the network the model keeps: that of all systems, or of its own
+    /// when another system cannot be built.
+    pub(crate) fn mep_run_meshes(&self, run: i64) -> Result<Vec<Mesh>, Error> {
+        let of = |net: &MepNetwork| -> Vec<Mesh> {
+            let straight = net.pieces.iter().filter(|x| x.0 == run && matches!(x.1, Piece::Straight { .. }));
+            let fitting = net.fitting_meshes.iter().filter(|x| net.fittings[x.0].runs[0] == run);
+            straight.map(|(_, p, s)| mep::sweep(s.envelope(), &p.samples(8), 24)).chain(fitting.map(|x| x.1.clone())).collect()
+        };
+        match self.network_now() {
+            Ok(net) => Ok(of(&net)),
+            Err(Error::Cancelled) => Err(Error::Cancelled),
+            Err(_) => {
+                let sys = self.db.query_row("SELECT system FROM mep_run WHERE id=?1", [run], |r| r.get(0))?;
+                Ok(of(&self.mep_network(Some(sys))?))
+            }
+        }
+    }
+
     fn run_colors(&self) -> Result<HashMap<i64, [u8; 3]>, Error> {
         let sys: HashMap<i64, [u8; 3]> = self
             .mep_systems()?
