@@ -525,7 +525,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
             };
             chip(&p, rect, h.screen + Vec2::new(0.0, -32.0), text, ov);
         }
-    } else if !v.boxed.pulled && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) && !super::overlay::hint_due(v) {
+    } else if !v.boxed.pulled && !v.face_pick && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) && !super::overlay::hint_due(v) {
         if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
             let text = v.nav.t("v3d.box.whole").to_owned();
             let galley = p.layout(text.clone(), egui::FontId::proportional(ddc_ui::sem::type_size::TITLE), ov.selection, 340.0);
