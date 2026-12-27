@@ -134,6 +134,22 @@ fn services_feed_every_room() {
     }
 }
 
+/// Every cooker and refrigerator of a flat has its power.
+#[test]
+fn services_kitchen_has_power() {
+    let p = build_project(&parse_spec(&json!({"typology": "apartment_section", "floors": 5, "services": true})).unwrap()).unwrap();
+    let (mut seen, mut open) = (0, vec![]);
+    for (k, st) in p.storeys.iter().enumerate() {
+        for (i, f) in st.layout.fixtures.iter().enumerate().filter(|(_, f)| matches!(f.family, "Cooker" | "Refrigerator")) {
+            seen += 1;
+            if !p.services.links.iter().any(|l| l.storey == k && l.fixture == i && l.connector == "Power") {
+                open.push(format!("st{k} {} {:?}", f.family, f.at));
+            }
+        }
+    }
+    assert!(seen > 0 && open.is_empty(), "{open:?}: {:?}", p.services.issues);
+}
+
 #[test]
 fn services_stable_and_optional() {
     let b = json!({"typology": "apartment_section", "floors": 3, "services": true});
