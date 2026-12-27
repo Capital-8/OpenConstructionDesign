@@ -643,8 +643,9 @@ fn a_free_wall_beside_a_lean_to_roof_keeps_its_height_past_it() {
     }
 }
 
-/// A lean-to roof under a part of a tall facade cuts that part only: the walls that go on from the
-/// ends show a building behind it. In whatever order it is drawn, in one piece or in two.
+/// A lean-to roof drawn to the axis of a tall facade cuts nothing of it: the walls that go on from its
+/// ends show a building behind it. In whatever order it is drawn, in one piece or in more, the lean-to as
+/// wide as a part of it or as all of it, its roof sloped or flat.
 #[test]
 fn a_facade_keeps_its_height_beside_a_lean_to_roof() {
     let lean = [(0.0, -3.0), (10.0, -3.0), (10.0, 0.0), (0.0, 0.0)];
@@ -660,13 +661,71 @@ fn a_facade_keeps_its_height_beside_a_lean_to_roof() {
             if !roof_first {
                 h.roof(&lean, &[1, 2, 3], 15.0, overhang);
             }
-            let top = h.top(walls[facade]).expect("the part under the roof is cut");
-            let start = ring[facade].0;
-            let at = |x: f64| ddc_geom::top::height_at(&top, x - start);
-            assert!((at(-0.6) - 9.0).abs() < 1e-6 && (at(12.0) - 9.0).abs() < 1e-6, "{facade} {overhang} {roof_first}: {top:?}");
-            assert!(at(5.0) < 5.0, "{facade} {overhang} {roof_first}: {top:?}");
+            assert_eq!(h.top(walls[facade]), None, "{facade} {overhang} {roof_first}");
         }
     }
+    let one = &SQUARE[..];
+    let three = &[(0.0, 0.0), (2.0, 0.0), (8.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)][..];
+    for ring in [one, three] {
+        for (x0, x1) in [(2.0, 8.0), (0.0, 10.0)] {
+            for (overhang, slope) in [(0.0, 15.0), (0.3, 15.0), (0.0, 0.01), (0.3, 0.01)] {
+                for order in 0..3 {
+                    let case = format!("{} walls, {x0} to {x1}, {slope} deg, overhang {overhang}, order {order}", ring.len());
+                    let mut h = house(0.38, 0.2);
+                    let low = [(x0, -3.0), (x1, -3.0), (x1, 0.0), (x0, 0.0)];
+                    if order == 1 {
+                        h.roof(&low, &[1, 2, 3], slope, overhang);
+                    }
+                    let n = ring.len();
+                    let front: Vec<i64> = (0..n - 3).map(|i| h.wall(ring[i], ring[i + 1], 9.0)).collect();
+                    if order == 2 {
+                        h.roof(&low, &[1, 2, 3], slope, overhang);
+                        assert!(slope < 1.0 || front.iter().any(|w| h.top(*w).is_some()), "{case}: nothing shows a building yet");
+                    }
+                    for i in n - 3..n {
+                        h.wall(ring[i], ring[(i + 1) % n], 9.0);
+                    }
+                    if order == 0 {
+                        h.roof(&low, &[1, 2, 3], slope, overhang);
+                    }
+                    for w in &front {
+                        assert_eq!(h.top(*w), None, "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// High walls that are no building behind the roof: the wall under it is cut as before.
+#[test]
+fn a_high_wall_under_its_own_roof_is_cut_whatever_stands_near() {
+    let roofed = |ring: &[P], open: &[usize], more: &[(P, P, f64)], walls: &[P], of: usize, case: &str| {
+        for roof_first in [false, true] {
+            let mut h = house(0.38, 0.2);
+            if roof_first {
+                h.roof(ring, open, 25.0, 0.0);
+            }
+            let made = h.ring(walls, 9.0);
+            for &(a, b, high) in more {
+                h.wall(a, b, high);
+            }
+            if !roof_first {
+                h.roof(ring, open, 25.0, 0.0);
+            }
+            for &w in &made[..of] {
+                assert!(h.top(w).is_some_and(|t| t.iter().any(|p| p.1 < 6.5)), "{case}, roof first {roof_first}: {:?}", h.top(w));
+            }
+        }
+    };
+    let (sq, long) = (SQUARE, [(0.0, 0.0), (10.0, 0.0), (10.0, 20.0), (0.0, 20.0)]);
+    roofed(&sq, &[1, 3], &[], &long, 1, "roof over the first 8 m of a long house");
+    let garden = [((0.0, 0.0), (0.0, -6.0), 9.0)];
+    roofed(&sq, &[1, 3], &garden, &sq, 4, "one high garden wall");
+    // a wing narrower than the house wall it stands on
+    let wing = [(2.0, 0.0), (2.0, -4.0), (8.0, -4.0), (8.0, 0.0)];
+    let house = [((0.0, 0.0), (0.0, 8.0), 9.0), ((0.0, 8.0), (10.0, 8.0), 9.0), ((10.0, 8.0), (10.0, 0.0), 9.0), ((0.0, 0.0), (2.0, 0.0), 9.0), ((8.0, 0.0), (10.0, 0.0), 9.0)];
+    roofed(&wing, &[], &house, &wing, 3, "a wing");
 }
 
 /// A wall that runs out in line with a gable or an inner wall of the house: most of the row stands
