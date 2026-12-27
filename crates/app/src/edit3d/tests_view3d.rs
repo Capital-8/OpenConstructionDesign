@@ -766,3 +766,25 @@ fn an_element_of_a_linked_model_is_picked_hidden_and_isolated() {
     assert_eq!(tris(&r), 0);
     assert!(host(&r));
 }
+
+/// No panel draws Properties here: the sentence about a broken rule does not wait for one.
+#[test]
+fn a_broken_gap_rule_is_named_without_properties() {
+    use crate::gap_ui::{report, tests as gap};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((0.0, 9.0), (4.0, 9.0))]);
+    let keys: Vec<ddc_model::ElKey> = r.a.ed.walls.iter().map(|w| ("wall".to_string(), w.id)).collect();
+    r.a.ed.model.set_gap_rule(&keys[0], &keys[1], ddc_model::GapKind::Max, 1.0).unwrap();
+    r.settle();
+    gap::put(&r.a.ed, &keys[0], gap::fine([0.0; 3], 1.0, 12));
+    gap::put(&r.a.ed, &keys[1], gap::fine([4.0, 0.0, 0.0], 1.0, 12));
+    r.a.ed.status = None;
+    report(&mut r.a.ed, &keys[..1]);
+    assert!(r.a.ed.status.is_none(), "too much work for the window");
+    let named = |r: &Rig| r.a.ed.status.as_ref().is_some_and(|t| t.contains(&crate::gap_ui::name(&keys[0])));
+    let t0 = std::time::Instant::now();
+    while !named(&r) {
+        assert!(t0.elapsed().as_secs() < 60, "never named: {:?}", r.a.ed.status);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        r.frame(vec![]);
+    }
+}

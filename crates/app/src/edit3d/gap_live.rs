@@ -306,11 +306,14 @@ mod tests {
         let mut g = Gaps::default();
         g.sync(&ed, &[target(b)]);
         let t0 = std::time::Instant::now();
+        let mut slowest = 0.0f64;
         for k in 0..20 {
+            let t1 = std::time::Instant::now();
             let s = g.shown(Some(Xform::Move(Vec3::X * (0.01 * k as f32))));
+            slowest = slowest.max(t1.elapsed().as_secs_f64() * 1e3);
             assert!(s.len() == 1 && s[0].gap == 0.0, "{s:?}");
         }
-        println!("gap of a drag at its limit: {:.2} ms a frame", t0.elapsed().as_secs_f64() * 50.0);
+        println!("gap of a drag at its limit: {:.2} ms a frame, the slowest {slowest:.2} ms", t0.elapsed().as_secs_f64() * 50.0);
     }
 
     #[test]

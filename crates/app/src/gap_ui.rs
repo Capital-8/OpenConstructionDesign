@@ -4,7 +4,8 @@
 //! them, one element lists the rules it takes part in. After a move or a new size the status line
 //! names a rule that is no longer kept.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -17,24 +18,42 @@ use crate::status::Severity;
 
 /// The gap a new rule starts with where the elements touch, m.
 const FIRST: f64 = 0.01;
-/// Work (`GapBody::cost`) done at once; more goes to a thread and the number follows.
+/// Work (`GapBody::cost`) of one picture, all pairs together; what is left goes to one thread and
+/// the numbers follow.
 const AT_ONCE: usize = 400_000;
+/// Bodies built for one picture.
+const BUILT: usize = 16;
 /// Bodies kept for one state of the model.
 const KEPT: usize = 64;
 
-enum Gap {
-    Known(Option<Closest>),
-    Running(Receiver<Option<Closest>>),
-}
+type Pair = (ElKey, ElKey);
 
 /// Bodies and gaps of one state of the model.
 #[derive(Default)]
 pub struct Measured {
     at: (u64, u64),
     bodies: HashMap<ElKey, Option<Arc<GapBody>>>,
-    gaps: HashMap<(ElKey, ElKey), Gap>,
+    /// `None`: waits for the thread.
+    gaps: HashMap<Pair, Option<Option<Closest>>>,
+    queue: Vec<(Pair, Arc<GapBody>, Arc<GapBody>)>,
+    rx: Option<Receiver<(Pair, Option<Closest>)>>,
+    /// The thread runs, be it for a state that is gone: there is never a second one.
+    busy: Arc<AtomicBool>,
+    /// Work and bodies of this picture.
+    spent: usize,
+    built: usize,
     /// Elements a finished change moved, until all their gaps are known and judged.
     judge: Option<Vec<ElKey>>,
+    #[cfg(test)]
+    threads: usize,
+}
+
+struct Free(Arc<AtomicBool>);
+
+impl Drop for Free {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 impl Measured {
@@ -42,10 +61,55 @@ impl Measured {
         let mut m = ed.gaps.borrow_mut();
         let at = ed.cache_key();
         if m.at != at {
-            let judge = m.judge.take();
-            *m = Measured { at, judge, ..Default::default() };
+            // the receiver goes: the thread ends after the pair it is at
+            let (judge, busy) = (m.judge.take(), m.busy.clone());
+            *m = Measured { at, judge, busy, spent: m.spent, built: m.built, ..Default::default() };
         }
         m
+    }
+
+    /// Takes what the thread has found.
+    fn take(&mut self) {
+        let Some(rx) = &self.rx else { return };
+        loop {
+            match rx.try_recv() {
+                Ok((p, c)) => _ = self.gaps.insert(p, Some(c)),
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => break,
+            }
+        }
+        self.rx = None;
+        // a pair the thread never answered cannot be measured
+        let queue = &self.queue;
+        for (p, g) in self.gaps.iter_mut().filter(|x| x.1.is_none()) {
+            if !queue.iter().any(|q| q.0 == *p) {
+                *g = Some(None);
+            }
+        }
+    }
+
+    /// Gives the queue to the thread when it is free.
+    fn start(&mut self) {
+        if self.rx.is_some() || self.queue.is_empty() || self.busy.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (jobs, free) = (std::mem::take(&mut self.queue), Free(self.busy.clone()));
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.rx = Some(rx);
+        #[cfg(test)]
+        {
+            self.threads += 1;
+        }
+        let work = move || {
+            let _free = free;
+            for (p, x, y) in jobs {
+                if tx.send((p, x.gap(&y))).is_err() {
+                    break;
+                }
+            }
+        };
+        // a thread that did not start drops its sender: `take` tells its pairs
+        _ = crate::jobs::spawn_or_later("gap", work, drop);
     }
 }
 
@@ -58,40 +122,64 @@ pub fn body(ed: &Editor, k: &ElKey) -> Option<Arc<GapBody>> {
         }
         let b = ed.model.gap_mesh(k).ok().flatten().map(|x| Arc::new(GapBody::new(x)));
         m.bodies.insert(k.clone(), b);
+        m.built += 1;
     }
     m.bodies.get(k).cloned().flatten()
 }
 
-/// The gap of a pair now, `Some(None)` when it cannot be measured; `None` while a thread measures.
+/// The gap of a pair now, `Some(None)` when it cannot be measured; `None` while it waits for the
+/// thread or for the next picture.
 pub fn gap(ed: &Editor, a: &ElKey, b: &ElKey) -> Option<Option<Closest>> {
     let pair = if a <= b { (a.clone(), b.clone()) } else { (b.clone(), a.clone()) };
-    let old = Measured::of(ed).gaps.remove(&pair);
-    let now = match old {
-        Some(Gap::Known(c)) => Gap::Known(c),
-        Some(Gap::Running(rx)) => match rx.try_recv() {
-            Ok(c) => Gap::Known(c),
-            Err(TryRecvError::Empty) => Gap::Running(rx),
-            Err(TryRecvError::Disconnected) => Gap::Known(None),
-        },
-        None => match body(ed, &pair.0).zip(body(ed, &pair.1)) {
-            None => Gap::Known(None),
-            Some((x, y)) if x.cost(&y) <= AT_ONCE => Gap::Known(x.gap(&y)),
-            Some((x, y)) => {
-                let (tx, rx) = std::sync::mpsc::channel();
-                let work = move || drop(tx.send(x.gap(&y)));
-                match crate::jobs::spawn_or_later("gap", work, drop) {
-                    Ok(()) => Gap::Running(rx),
-                    Err(_) => Gap::Known(None),
-                }
+    {
+        let mut m = Measured::of(ed);
+        m.take();
+        if let Some(g) = m.gaps.get(&pair) {
+            return *g;
+        }
+        let new = [&pair.0, &pair.1].iter().filter(|k| !m.bodies.contains_key(**k)).count();
+        if m.built > 0 && m.built + new > BUILT {
+            return None;
+        }
+    }
+    let bodies = body(ed, &pair.0).zip(body(ed, &pair.1));
+    let mut m = Measured::of(ed);
+    let now = match bodies {
+        None => Some(None),
+        Some((x, y)) => {
+            let sum = m.spent.saturating_add(x.cost(&y));
+            if sum <= AT_ONCE {
+                m.spent = sum;
+                Some(x.gap(&y))
+            } else {
+                m.queue.push((pair.clone(), x, y));
+                None
             }
-        },
+        }
     };
-    let out = match &now {
-        Gap::Known(c) => Some(*c),
-        Gap::Running(_) => None,
-    };
-    Measured::of(ed).gaps.insert(pair, now);
-    out
+    m.gaps.insert(pair, now);
+    now
+}
+
+/// Once per picture, whatever panels are open: a new allowance, the thread, and the sentence of a
+/// [`report`] whose gaps are known by now. True while something waits.
+pub fn tick(ed: &mut Editor) -> bool {
+    {
+        let mut m = Measured::of(ed);
+        (m.spent, m.built) = (0, 0);
+        m.take();
+    }
+    let keys = ed.gaps.borrow_mut().judge.take();
+    if let Some(keys) = keys {
+        match broken(ed, &keys) {
+            Some(Some(t)) => ed.say(Severity::Warning, t),
+            Some(None) => {}
+            None => ed.gaps.borrow_mut().judge = Some(keys),
+        }
+    }
+    let mut m = Measured::of(ed);
+    m.start();
+    m.judge.is_some() || m.rx.is_some() || !m.queue.is_empty()
 }
 
 /// The selected elements whose gap can be measured, each once.
@@ -129,13 +217,9 @@ pub fn rule_text(ed: &Editor, kind: GapKind, value: f64) -> String {
 }
 
 fn rules_of(ed: &Editor, keys: &[ElKey]) -> Vec<GapRule> {
-    let mut rules: Vec<GapRule> = vec![];
-    for r in keys.iter().flat_map(|k| ed.model.gap_rules_of(k).unwrap_or_default()) {
-        if !rules.iter().any(|x| x.id == r.id) {
-            rules.push(r);
-        }
-    }
-    rules
+    let keys: HashSet<&ElKey> = keys.iter().collect();
+    let all = ed.model.gap_rules().unwrap_or_default();
+    all.into_iter().filter(|r| keys.contains(&r.a) || keys.contains(&r.b)).collect()
 }
 
 /// The first rule of `keys` that is not kept, in words, and how many more there are; `None`
@@ -164,21 +248,7 @@ fn sentence(ed: &Editor, rules: &[GapRule], gaps: &[Option<Closest>]) -> Option<
 /// Says in the status line which rule a finished change of `keys` broke.
 pub fn report(ed: &mut Editor, keys: &[ElKey]) {
     ed.gaps.borrow_mut().judge = Some(keys.to_vec());
-    judge(ed);
-}
-
-/// Finishes a [`report`] whose gaps were measured by a thread. True while it still waits.
-pub fn judge(ed: &mut Editor) -> bool {
-    let Some(keys) = ed.gaps.borrow_mut().judge.take() else { return false };
-    match broken(ed, &keys) {
-        Some(Some(t)) => ed.say(Severity::Warning, t),
-        Some(None) => {}
-        None => {
-            ed.gaps.borrow_mut().judge = Some(keys);
-            return true;
-        }
-    }
-    false
+    tick(ed);
 }
 
 fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
@@ -236,9 +306,6 @@ fn read(ed: &Editor) -> Seen {
 pub const ASK: std::time::Duration = std::time::Duration::from_millis(100);
 
 pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
-    if judge(ed) {
-        ui.ctx().request_repaint_after(ASK);
-    }
     if ed.selection.is_empty() || ed.selection.len() > 2 {
         return;
     }
@@ -364,7 +431,7 @@ pub(crate) mod tests {
         report(&mut ed, std::slice::from_ref(&a));
         assert!(ed.status.is_none() && gap(&ed, &b, &a).is_none(), "1728 x 1728 triangles are not for the window");
         let t0 = std::time::Instant::now();
-        while judge(&mut ed) {
+        while tick(&mut ed) {
             assert!(t0.elapsed().as_secs() < 60, "the measure never ended");
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
@@ -389,6 +456,48 @@ pub(crate) mod tests {
             }).collect();
         }
         out
+    }
+
+    #[test]
+    fn many_rules_of_one_move_share_one_allowance_and_one_thread() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (l, t) = (ed.level, ed.tool.wall_type);
+        let mut wall = |y: f64| {
+            let s = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level: l, base_offset: 0.0, height: 2.5, wall_type: t, offset0: None };
+            ("wall".to_string(), ed.model.add_wall(&s).unwrap())
+        };
+        let all: Vec<ElKey> = (0..31).map(|k| wall(3.0 * f64::from(k))).collect();
+        for k in &all[1..] {
+            ed.model.set_gap_rule(&all[0], k, GapKind::Max, 1.0).unwrap();
+        }
+        ed.reload().unwrap();
+        for (i, k) in all.iter().enumerate() {
+            put(&ed, k, fine([4.0 * i as f64, 0.0, 0.0], 1.0, 4));
+        }
+        ed.status = None;
+        report(&mut ed, &all[..1]);
+        {
+            let m = ed.gaps.borrow();
+            let known = m.gaps.values().filter(|g| g.is_some()).count();
+            assert!(m.spent <= AT_ONCE && (1..30).contains(&known) && m.gaps.len() == 30, "{} {known}", m.spent);
+            assert_eq!(m.threads, 1);
+        }
+        assert!(ed.status.is_none(), "not before all are known");
+        let t0 = std::time::Instant::now();
+        while tick(&mut ed) {
+            assert!(t0.elapsed().as_secs() < 60, "the measure never ended");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(ed.gaps.borrow().threads, 1);
+        assert!(ed.status.clone().unwrap_or_default().contains("(+29)"), "{:?}", ed.status);
+        // bodies the model builds are spread over pictures as well
+        ed.gaps = Default::default();
+        report(&mut ed, &all[..1]);
+        assert!(ed.gaps.borrow().built <= BUILT, "{}", ed.gaps.borrow().built);
+        while tick(&mut ed) {
+            assert!(ed.gaps.borrow().built <= BUILT && t0.elapsed().as_secs() < 60);
+        }
+        assert_eq!(ed.gaps.borrow().gaps.len(), 30);
     }
 
     #[test]
