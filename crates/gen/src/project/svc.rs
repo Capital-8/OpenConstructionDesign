@@ -1350,6 +1350,33 @@ fn overlap(a: &[f64; 6], b: &[f64; 6], gap: f64) -> bool {
     (0..3).all(|i| a[i] < b[i + 3] + gap - 2e-3 && b[i] < a[i + 3] + gap - 2e-3)
 }
 
+/// The box `bx` of the stretch `a`-`b` cut down to its height beside `o`: a falling pipe is as
+/// high as its fall only over its whole length.
+fn beside(a: V3, b: V3, bx: &[f64; 6], o: &[f64; 6]) -> [f64; 6] {
+    let d = b - a;
+    if d.z.abs() < 1e-9 || d.z.abs() > d.x.hypot(d.y) {
+        return *bx;
+    }
+    let (i, p, l) = if d.x.abs() >= d.y.abs() { (0, a.x, d.x) } else { (1, a.y, d.y) };
+    // the section leans and turns with the axis; 0.1 m is the largest gap asked for
+    let half = (bx[5] - bx[2] - d.z.abs()) / 2.0;
+    let across = (bx[4 - i] - bx[1 - i] - if i == 0 { d.y.abs() } else { d.x.abs() }) / 2.0;
+    let margin = across + half + 0.1;
+    let (s, t) = ((o[i] - margin - p) / l, (o[i + 3] + margin - p) / l);
+    let (s, t) = (s.min(t).max(0.0), s.max(t).min(1.0));
+    if s > t {
+        return *bx;
+    }
+    let (z0, z1) = (a.z + d.z * s, a.z + d.z * t);
+    [bx[0], bx[1], z0.min(z1) - half, bx[3], bx[4], z0.max(z1) + half]
+}
+
+/// Whether two stretches with their boxes come nearer than `gap`.
+fn meet(a: (V3, V3, &[f64; 6]), b: (V3, V3, &[f64; 6]), gap: f64) -> bool {
+    debug_assert!(gap <= 0.1, "`beside` leaves room for 0.1 m only");
+    overlap(a.2, b.2, gap) && overlap(&beside(a.0, a.1, a.2, b.2), &beside(b.0, b.1, b.2, a.2), gap)
+}
+
 fn on_seg(p: V3, a: V3, b: V3) -> bool {
     nearest_on(&[a, b], p).2 < 2e-3
 }
@@ -1712,7 +1739,7 @@ fn clashes(p: &GProject, runs: &[&GRun], out: &mut Vec<String>) {
                 continue;
             }
             let b = &segs[j];
-            if overlap(&a.3, &b.3, 0.0) && !joined(a, b) {
+            if meet((a.1, a.2, &a.3), (b.1, b.2, &b.3), 0.0) && !joined(a, b) {
                 n += 1;
                 if n <= cap {
                     out.push(format!(
@@ -1865,7 +1892,7 @@ impl<'a> Space<'a> {
                         }
                         let s = &self.segs[i];
                         let g = if s.0 == r.sys { 0.0 } else { gap };
-                        if overlap(&s.3, &b, g) {
+                        if meet((s.1, s.2, &s.3), (w[0], w[1], &b), g) {
                             let joined = s.0 == r.sys
                                 && (on_seg(s.1, w[0], w[1]) || on_seg(s.2, w[0], w[1]) || on_seg(w[0], s.1, s.2) || on_seg(w[1], s.1, s.2));
                             if !joined {
@@ -2211,5 +2238,26 @@ mod bare_tests {
         assert!(sd.walled(1.0, 3.0));
         assert!(!sd.walled(5.0, 6.0) && !sd.walled(3.5, 4.5), "{:?}", sd.bare);
         assert!(!sd.free(5.0, 6.0, 0.0, 0.0, 2.0));
+    }
+}
+
+#[cfg(test)]
+mod falling_tests {
+    use super::*;
+
+    #[test]
+    fn a_falling_drain_is_met_only_at_its_own_height() {
+        let round = |d: f64| Section::new(Domain::Pipe, Shape::Round { d });
+        let met = |a: (V3, V3, f64), b: (V3, V3, f64)| {
+            let (x, y) = (seg_box(&round(a.2), a.0, a.1), seg_box(&round(b.2), b.0, b.1));
+            assert_eq!(meet((a.0, a.1, &x), (b.0, b.1, &y), 0.01), meet((b.0, b.1, &y), (a.0, a.1, &x), 0.01));
+            meet((a.0, a.1, &x), (b.0, b.1, &y), 0.01)
+        };
+        let drain = (v3(16.4, 12.8, 2.58), v3(16.4, 10.0, 2.5), 0.05);
+        let cable = |y: f64| (v3(16.6, y, 2.47), v3(16.3, y, 2.47), 0.02);
+        assert!(met(drain, cable(10.1)), "the low end");
+        assert!(!met(drain, cable(12.6)), "the high end");
+        assert!(met(drain, (v3(15.0, 11.4, 2.6), v3(17.8, 11.4, 2.56), 0.05)), "two falling pipes that touch");
+        assert!(!met(drain, (v3(15.0, 11.4, 2.7), v3(17.8, 11.4, 2.66), 0.05)), "two falling pipes apart");
     }
 }

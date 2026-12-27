@@ -3,6 +3,13 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- The generator connects an appliance standing in the corner of a kitchen, such as a washing machine: its cable leaves the ring far enough from the corner for the conduit to bend.
+- The generator keeps a place on the room's cable ring for the feed of a small room behind it: a socket steps aside, so a storage room or a WC is no longer left without power.
+- The generator gives every cooker and refrigerator of a flat its power: the cable ring opens on the side the appliance can be reached from, and a falling drain above no longer counts as an obstacle where it clears the cable.
+- The generator leads a supply air branch beside a WC of the storey above instead of right under it when the room leaves a choice, so the drain of that WC finds its way to the stack.
+
 ## 2.1.3 (unreleased)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.
