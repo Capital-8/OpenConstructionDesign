@@ -516,7 +516,8 @@ impl WallCuts {
         })
     }
 
-    /// Layer meshes of a leaning wall. Each foot is paired with its joined top, where it has one.
+    /// Layer meshes of a leaning wall. Each foot is paired with its joined top, where it has one;
+    /// `lines` are the tops of its layers under a roof, none for a flat top.
     #[allow(clippy::too_many_arguments)]
     pub fn leaning(
         &self,
@@ -526,6 +527,7 @@ impl WallCuts {
         lean: &Lean,
         feet: Feet,
         ops: &[Opening],
+        lines: &[Vec<(f64, f64)>],
         tol: Tol,
     ) -> Arc<Vec<(usize, Mesh)>> {
         let key = || {
@@ -534,6 +536,7 @@ impl WallCuts {
             k.f(&[bulge]);
             k.lean(lean);
             k.openings(ops);
+            k.list(lines, |k, l| k.list(l, |k, p| k.f(&[p.0, p.1])));
             match feet {
                 Feet::Arc(b, t) => {
                     k.n(0);
@@ -549,9 +552,12 @@ impl WallCuts {
             k
         };
         let words = |v: &Vec<(usize, Mesh)>| v.iter().map(|(_, m)| mesh_words(m) + 1).sum::<usize>();
-        self.kept(Some(wall), key, words, || match feet {
-            Feet::Arc(b, t) => ddc_geom::wall_lean::ring_meshes(s, bulge, lean, b, t, ops, tol),
-            Feet::Straight(b, t) => ddc_geom::wall_lean::layer_meshes(s, lean, b, t, ops, tol),
+        self.kept(Some(wall), key, words, || {
+            let whole = match feet {
+                Feet::Arc(b, t) => ddc_geom::wall_lean::ring_meshes(s, bulge, lean, b, t, ops, tol),
+                Feet::Straight(b, t) => ddc_geom::wall_lean::layer_meshes(s, lean, b, t, ops, tol),
+            };
+            ddc_geom::wall_lean::cut_tops(s, whole, lines, tol)
         })
     }
 
@@ -824,13 +830,20 @@ mod tests {
         let l = Lean { angle: 0.1, top_scale: 0.8 };
         let straight = |s: &Strip, l: Lean, foot: &Strip, top: Option<f64>, ops: Vec<Opening>| -> Case {
             let (s, b, t) = (s.clone(), outline(foot), top.map(|by| outline(&drawn_in(foot, by))));
-            Box::new(move |c| format!("{:?}", c.leaning(0, &s, 0.0, &l, Feet::Straight(&b, t.as_deref()), &ops, tol)))
+            Box::new(move |c| format!("{:?}", c.leaning(0, &s, 0.0, &l, Feet::Straight(&b, t.as_deref()), &ops, &[], tol)))
         };
         let bent = |b: f64, l: Lean, top: Option<f64>| -> Case {
             let (s, r, t) = (s.clone(), rings(&s, 0.2), top.map(|by| rings(&drawn_in(&s, by), 0.2)));
-            Box::new(move |c| format!("{:?}", c.leaning(0, &s, b, &l, Feet::Arc(&r, t.as_deref()), &win(2.0, 0.9), tol)))
+            Box::new(move |c| format!("{:?}", c.leaning(0, &s, b, &l, Feet::Arc(&r, t.as_deref()), &win(2.0, 0.9), &[], tol)))
+        };
+        let under = |high: f64| -> Case {
+            let (s, b) = (s.clone(), outline(&s));
+            let line = vec![vec![(0.0, 1.0), (1.0, high)]; s.layers.len()];
+            Box::new(move |c| format!("{:?}", c.leaning(0, &s, 0.0, &l, Feet::Straight(&b, None), &[], &line, tol)))
         };
         apart("leaning wall", vec![
+            under(1.5),
+            under(1.6),
             straight(&s, l, &s, None, win(2.0, 0.9)),
             straight(&raised, l, &s, None, win(2.0, 0.9)),
             straight(&high, l, &s, None, win(2.0, 0.9)),
