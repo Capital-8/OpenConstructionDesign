@@ -1406,7 +1406,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     }
     let lw = bulk.level_walls(db, level)?;
     // only a wall that stands where another's door or window reaches is cut by it
-    let others = if arc.is_none() { holes_of_other_walls(db, id, level)? } else { vec![] };
+    let others: Vec<([V2; 4], f64, f64)> = vec![];
     let floor = elev(db, level)?;
     // across the wall: wider than any layer footprint, but only this wall's layers are cut
     let w = len + 10.0;
