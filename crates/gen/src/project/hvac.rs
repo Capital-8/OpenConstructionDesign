@@ -285,7 +285,7 @@ fn duct_outlets(p: &mut GProject) {
                 let branch = bi.map(|b| &p.hvac.ducts[b]);
                 let flow = branch.map_or(0.0, |d| d.flow);
                 let sec = svc::duct_section((size, 0.0));
-                let full = |u| mep::default_bend_radius(&sec, u);
+                let r = |u| mep::default_bend_radius(&sec, u);
                 let leg = mep::junction_leg(&sec);
                 let from = v3(at.0, at.1, st.elevation + at.2);
                 // the level straight of the branch whose tee window lies nearest the outlet
@@ -316,12 +316,6 @@ fn duct_outlets(p: &mut GProject) {
                 };
                 pts.dedup_by(|a, b| (*a - *b).len() < svc::EPS);
                 let end = if tee.is_some() { leg } else { 0.0 };
-                // a rise too short for the usual elbow takes the short one of the drops, so the
-                // duct leaves the outlet straight up
-                let short = rule("services.hvac.drop_bend") * size;
-                let rise = pts.get(1).map_or(0.0, |q| (*q - pts[0]).len());
-                let bend = (pts.len() > 2 && rise < full(false).max(full(true)) && rise >= short).then_some(short);
-                let r = |u| bend.unwrap_or_else(|| full(u));
                 mep::fit_bends(&mut pts, &r, (0.0, end), Some(0.0));
                 let net = branch.map_or(0, |d| d.net);
                 ducts.push(GDuct {
@@ -332,7 +326,7 @@ fn duct_outlets(p: &mut GProject) {
                     // a reducer at the outlet: never wider than the branch it tees into
                     size: (if tee.is_some() { size.min(branch.map_or(size, |d| de(d.size))) } else { size }, 0.0),
                     flow: if tee.is_some() { hood_q(flow) } else { flow },
-                    bend,
+                    bend: None,
                 });
                 links.push(GAirLink { storey: k, fixture: i, connector: name, sys: AirSys::Extract, net });
             }
