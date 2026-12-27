@@ -1163,7 +1163,9 @@ fn snap_consent_question_holds_an_address_of_any_length() {
                         return can;
                     };
                     if !screen.expand(0.5).contains_rect(w) {
-                        fails.push(format!("{at}: the window {w:?} leaves the screen"));
+                        let own = p.lines.iter().filter(|l| l.top == Some(egui::LayerId::new(egui::Order::Middle, window)));
+                        let wide = own.max_by(|a, b| a.rect.width().total_cmp(&b.rect.width())).map(|l| (l.rect, l.rows, l.text.clone()));
+                        fails.push(format!("{at}: the window {w:?} leaves the screen, its widest text: {wide:?}"));
                     }
                     let own = egui::LayerId::new(egui::Order::Middle, window);
                     for l in p.lines.iter().filter(|l| l.top == Some(own) && !l.hidden) {

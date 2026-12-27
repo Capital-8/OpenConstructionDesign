@@ -123,6 +123,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     let mut win = crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
         .id(id)
         .size([first.x, 0.0])
+        .stable()
         .esc_closes(false);
     if screen.width() < first.x * 2.5 {
         // the middle of a small window is where the plan's buttons are: the far side is free
@@ -141,13 +142,20 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
             .min_scrolled_height(0.0)
             .max_height(room)
             .show(ui, |ui| {
-                // right-to-left text breaks at spaces only: a longer word would widen the window
-                let by_words = ddc_ui::i18n::rtl() || ddc_ui::rtl::contains_rtl(name);
+                // whatever is wider than the window is cut at its edges, on both sides
+                let edge = ui.visuals().clip_rect_margin;
+                let clip = ui.clip_rect();
+                let x = ui.max_rect().x_range().expand(edge);
+                ui.set_clip_rect(clip.intersect(egui::Rect::from_x_y_ranges(x, clip.y_range())));
+                let body = |to: &str| cat.tf("ai.pictures.body", &[("to", to)]);
+                // right-to-left text breaks at spaces only, whatever the interface language: a
+                // longer word would run out of the window
+                let by_words = ddc_ui::rtl::contains_rtl(&body(name));
                 let (whole, to) = if by_words {
                     let font = th.font(Role::Label);
                     let width = |s: &str| {
                         let s = ddc_ui::rtl::display(s).into_owned();
-                        ui.painter().layout_no_wrap(s, font.clone(), egui::Color32::WHITE).size().x
+                        ui.painter().layout_no_wrap(s, font.clone(), th.c("text.primary")).size().x
                     };
                     (broken(name), one_line(name, ui.available_width() * 0.9, width))
                 } else {
@@ -155,8 +163,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
                 };
                 kit::say(ui, th, &whole, Role::Numeric, "text.primary");
                 ui.add_space(space::XS);
-                let body = cat.tf("ai.pictures.body", &[("to", to.as_str())]);
-                kit::say(ui, th, &body, Role::Label, "text.primary");
+                kit::say(ui, th, &body(&to), Role::Label, "text.primary");
                 kit::caption(ui, th, &cat.t("ai.pictures.kept"));
             });
         crate::ui_kit::mark_scroll(ui, &out);
