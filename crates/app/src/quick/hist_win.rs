@@ -858,12 +858,12 @@ mod tests {
         }));
         a.ed.run_op(many).unwrap();
         let mut kept = Elements::default();
-        let start = std::time::Instant::now();
+        let start = web_time::Instant::now();
         let got = step_elements(&a, &mut kept);
         println!("history first read, 500 operations: {:?}", start.elapsed());
         assert_eq!(got[0], format!("{} ×500", a.sh.cat.t("history.kind.wall")));
         a.ed.run_op(level_op("Attic", 9.0)).unwrap();
-        let start = std::time::Instant::now();
+        let start = web_time::Instant::now();
         let got = step_elements(&a, &mut kept);
         println!("history after one more edit: {:?}", start.elapsed());
         assert_eq!(got.len(), 2);
