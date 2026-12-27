@@ -46,7 +46,7 @@ pub fn at(st: &State, ed: &Editor, vis: &Vis, p: Vec3) -> Option<LinkEl> {
             }
         }
     }
-    best.map(|b| b.1)
+    best.filter(|b| b.0 < 0.0).map(|b| b.1)
 }
 
 /// The link's name and the element's name, for the status line.
