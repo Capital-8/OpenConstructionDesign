@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "洞口高出墙顶",
+ "warn.opening_above_roof": "洞口顶部在 {head}，但屋顶在此处将墙降至 {top}。请将洞口降低 {by} 或抬高屋顶。",
+ "warn.opening_above_top": "洞口顶部在 {head}，但此处墙高仅 {top}。请将洞口降低 {by} 或加高墙体。"
+}

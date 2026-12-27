@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Avad seina ülaservast kõrgemal",
+ "warn.opening_above_roof": "Ava lõpeb kõrgusel {head}, kuid katus langetab seina siin kõrgusele {top}. Langetage ava {by} võrra või tõstke katust.",
+ "warn.opening_above_top": "Ava lõpeb kõrgusel {head}, kuid seina kõrgus on siin ainult {top}. Langetage ava {by} võrra või tehke sein kõrgemaks."
+}

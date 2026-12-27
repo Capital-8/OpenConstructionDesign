@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Åbninger over væggens overkant",
+ "warn.opening_above_roof": "Åbningen slutter ved {head}, men taget sænker væggen til {top} her. Sænk åbningen med {by}, eller hæv taget.",
+ "warn.opening_above_top": "Åbningen slutter ved {head}, men væggen er kun {top} høj her. Sænk åbningen med {by}, eller gør væggen højere."
+}

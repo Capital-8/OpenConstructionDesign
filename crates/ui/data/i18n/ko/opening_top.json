@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "벽 상단을 넘는 개구부",
+ "warn.opening_above_roof": "개구부 상단은 {head}이지만 여기서 지붕이 벽을 {top}(으)로 낮춥니다. 개구부를 {by} 낮추거나 지붕을 올리세요.",
+ "warn.opening_above_top": "개구부 상단은 {head}이지만 여기 벽 높이는 {top}뿐입니다. 개구부를 {by} 낮추거나 벽을 높이세요."
+}
