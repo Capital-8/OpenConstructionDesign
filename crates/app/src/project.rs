@@ -401,7 +401,7 @@ fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     use crate::shell::recover_win::{mark_undecided, recovery_name};
     // a copy of an older state of the file comes back bound to no file: a restore and a Save
     // must not put it over what was written since
-    let project = read_note(work).filter(|p| !written_since_note(work, p));
+    let project = read_note(work);
     let id = work
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
