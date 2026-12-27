@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The family in 3D with its dimension arrows: orbit by dragging empty space.
+//! The family in 3D with its dimension arrows: a drag of empty space turns it, the wheel and the
+//! middle button zoom and move it as in every view.
 
 use ddc_geom::component::adjust::{self, Proposal};
 use ddc_geom::component::{Built, Kind, Value};
 use ddc_geom::V3;
 use ddc_ui::widgets::Button;
 use ddc_ui::{Catalog, Theme};
-use egui::{Pos2, Rect, Sense};
+use egui::{PointerButton, Pos2, Rect, Sense};
 
 use super::Session;
 use crate::dim_drag::DimDrag;
@@ -21,11 +22,28 @@ pub struct State {
     /// Turn from the standard isometric view and tilt above it, radians.
     yaw: f32,
     pitch: f32,
+    /// How much closer than the whole family, as a power of e, and the shift in points.
+    closer: f32,
+    pan: egui::Vec2,
     pub dims: DimDrag,
     /// Joints moved for a look; the family text does not change.
     pub joints: JointPreview,
     /// The parameters offered for a family without any arrow, and the text they were made from.
     offer: Option<(String, Vec<Proposal>)>,
+}
+
+/// Limits of `State::closer`: from a fifth of the fitted size to twenty times it.
+const CLOSER: (f32, f32) = (-1.6, 3.0);
+
+impl State {
+    /// Moves and zooms the picture; the point `n.at` stays where it is on the screen.
+    fn navigate(&mut self, n: crate::nav_cursor::Nav2, mid: Pos2) {
+        self.pan += n.pan;
+        let next = (self.closer + n.zoom.max(1e-3).ln()).clamp(CLOSER.0, CLOSER.1);
+        let arm = n.at - mid;
+        self.pan = arm - (arm - self.pan) * (next - self.closer).exp();
+        self.closer = next;
+    }
 }
 
 /// Why there is no arrow, and the offer to make the plain sizes named parameters.
@@ -81,18 +99,19 @@ fn offer(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: U
 }
 
 /// Orthographic view that fits `bbox` into `rect`: screen point and depth.
-fn projector(rect: Rect, bbox: [V3; 2], yaw: f32, pitch: f32) -> impl Fn(V3) -> Option<(Pos2, f32)> {
+fn projector(rect: Rect, bbox: [V3; 2], yaw: f32, pitch: f32, closer: f32, pan: egui::Vec2) -> impl Fn(V3) -> Option<(Pos2, f32)> {
     let (sy, cy) = (yaw as f64 - std::f64::consts::FRAC_PI_4).sin_cos();
     let (sp, cp) = (pitch as f64 + 0.55).sin_cos();
     let mid = V3 { x: (bbox[0].x + bbox[1].x) / 2.0, y: (bbox[0].y + bbox[1].y) / 2.0, z: (bbox[0].z + bbox[1].z) / 2.0 };
     let d = bbox[1] - bbox[0];
     // room around the body for the labels
-    let k = 0.58 * rect.width().min(rect.height()) as f64 / d.len().max(0.05);
+    let k = 0.58 * rect.width().min(rect.height()) as f64 / d.len().max(0.05) * f64::from(closer).exp();
+    let at = rect.center() + pan;
     move |p: V3| {
         let q = p - mid;
         let (x, y) = (q.x * cy - q.y * sy, q.x * sy + q.y * cy);
         let (up, depth) = (q.z * cp + y * sp, y * cp - q.z * sp);
-        Some((Pos2::new(rect.center().x + (x * k) as f32, rect.center().y - (up * k) as f32), depth as f32))
+        Some((Pos2::new(at.x + (x * k) as f32, at.y - (up * k) as f32), depth as f32))
     }
 }
 
@@ -128,6 +147,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
     s.view3d.joints.rows(ui, units, false);
     let size = egui::vec2(ui.available_width(), ui.available_height().clamp(180.0, 640.0));
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
+    let resp = crate::nav_scheme::over_handles(ui, resp);
     let rect = resp.rect;
     painter.rect_filled(rect, ddc_ui::theme::radius::MD, th.c("canvas.paper"));
     s.view3d.dims.follow(&key, || {
@@ -135,9 +155,15 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         let tv = eval.ty.as_deref().and_then(|t| f.type_values(t)).map(|v| v.to_vec()).or_else(|| f.types.first().map(|t| t.values.clone())).unwrap_or_default();
         Some((f, tv, vec![]))
     });
-    let State { yaw, pitch, dims, joints, .. } = &mut s.view3d;
+    let nav = crate::nav_cursor::nav_2d(&resp, ui, false, crate::nav_cursor::scroll_zoom(0.0025));
+    s.view3d.navigate(nav, rect.center());
+    if resp.double_clicked_by(PointerButton::Middle) {
+        (s.view3d.closer, s.view3d.pan) = (0.0, egui::Vec2::ZERO);
+    }
+    let State { yaw, pitch, closer, pan, dims, joints, .. } = &mut s.view3d;
     let over = resp.interact_pointer_pos().is_some_and(|p| dims.over(p) || joints.over(p));
-    if resp.dragged() && !over {
+    let turns = resp.dragged_by(PointerButton::Primary) || resp.dragged_by(PointerButton::Secondary);
+    if turns && !over && nav.pan == egui::Vec2::ZERO && nav.zoom == 1.0 {
         let d = resp.drag_delta();
         *yaw += d.x * 0.008;
         *pitch = (*pitch + d.y * 0.006).clamp(-0.5, 0.9);
@@ -154,7 +180,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         let (lo, hi) = (b.bbox[0], b.bbox[1]);
         [V3 { x: fit[0].x.min(lo.x), y: fit[0].y.min(lo.y), z: fit[0].z.min(lo.z) }, V3 { x: fit[1].x.max(hi.x), y: fit[1].y.max(hi.y), z: fit[1].z.max(hi.z) }]
     });
-    let project = projector(rect, fit, *yaw, *pitch);
+    let project = projector(rect, fit, *yaw, *pitch, *closer, *pan);
     if let Some(b) = shape {
         let inside = painter.with_clip_rect(rect);
         // faces lighter than the background's text, as a model in the 3D view
@@ -179,5 +205,65 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
     // no free room over the view: said on hover
     if let Some(why) = s.view3d.dims.unplaced() {
         let _ = resp.on_hover_text(why);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_geom::component::doc::FamDoc;
+    use ddc_geom::component::{Category, Hosting};
+    use egui::{Event, Modifiers};
+
+    /// Wheel, middle drag, double middle click and left drag over the preview, as events.
+    #[test]
+    fn the_family_preview_zooms_pans_fits_and_turns() {
+        let mut s = Session::new(FamDoc::blank("A", Category::Generic, Hosting::None), None);
+        let (mut th, cat) = (Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact), Catalog::new(ddc_ui::Lang::En));
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut t = 0.0;
+        let mut frame = |s: &mut Session, events: Vec<Event>| {
+            t += 0.05;
+            let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0)));
+            let input = egui::RawInput { screen_rect, time: Some(t), events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| show(ui, &th, &cat, s, Units::Metric));
+            });
+        };
+        // low in the corner, off the dimension arrows
+        let at = Pos2::new(90.0, 540.0);
+        let btn = |pos, button, pressed| Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
+        for _ in 0..3 {
+            frame(&mut s, vec![Event::PointerMoved(at)]);
+        }
+        let delta = egui::vec2(0.0, 2.0);
+        frame(&mut s, vec![Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta, modifiers: Modifiers::NONE }]);
+        (0..20).for_each(|_| frame(&mut s, vec![]));
+        assert!(s.view3d.closer > 0.05, "the wheel did not zoom");
+        assert!(s.view3d.pan.length() > 1.0, "the zoom is about the pointer");
+
+        let (pan, turn) = (s.view3d.pan, s.view3d.yaw);
+        frame(&mut s, vec![btn(at, PointerButton::Middle, true)]);
+        let to = at + egui::vec2(60.0, -30.0);
+        frame(&mut s, vec![Event::PointerMoved(to)]);
+        frame(&mut s, vec![btn(to, PointerButton::Middle, false)]);
+        assert!((s.view3d.pan - pan - (to - at)).length() < 1.0, "moved by {:?}", s.view3d.pan - pan);
+        assert_eq!(s.view3d.yaw, turn, "the middle button turned the family");
+
+        (0..20).for_each(|_| frame(&mut s, vec![]));
+        for _ in 0..2 {
+            frame(&mut s, vec![btn(to, PointerButton::Middle, true)]);
+            frame(&mut s, vec![btn(to, PointerButton::Middle, false)]);
+        }
+        assert_eq!((s.view3d.closer, s.view3d.pan), (0.0, egui::Vec2::ZERO), "a double middle click fits");
+
+        (0..20).for_each(|_| frame(&mut s, vec![]));
+        frame(&mut s, vec![Event::PointerMoved(at)]);
+        frame(&mut s, vec![btn(at, PointerButton::Primary, true)]);
+        frame(&mut s, vec![Event::PointerMoved(to)]);
+        frame(&mut s, vec![btn(to, PointerButton::Primary, false)]);
+        assert!(s.view3d.yaw != turn && s.view3d.pan == egui::Vec2::ZERO, "the left button turns it");
     }
 }

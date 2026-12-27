@@ -651,7 +651,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
             if resp.dragged() {
                 p.pan += resp.drag_delta();
             }
-            if fit || resp.double_clicked() {
+            if fit || resp.double_clicked() || resp.double_clicked_by(egui::PointerButton::Middle) {
                 (p.zoom, p.pan) = (1.0, Vec2::ZERO);
             }
             p.zoom = p.zoom.clamp(ZOOM_MIN, ZOOM_MAX);
