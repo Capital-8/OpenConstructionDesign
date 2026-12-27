@@ -938,7 +938,7 @@ pub fn beam_frame(bm: &ddc_model::BeamSpec, o: SceneOrigin, e: f64, w: f64, h: f
 pub fn beam_rise(bm: &ddc_model::BeamSpec) -> Vec3 {
     let (a, b) = (ddc_geom::v2(bm.a.0, bm.a.1), ddc_geom::v2(bm.b.0, bm.b.1));
     let d = ddc_geom::arc::edge_mid(a, b, bm.bulge) - (a + b) * 0.5;
-    Vec3::new(d.x as f32, d.y as f32, 0.0)
+    SceneOrigin::default().at(d.x, d.y, 0.0)
 }
 
 fn beams(ed: &Editor, lv: i64) -> Vec<Part> {
