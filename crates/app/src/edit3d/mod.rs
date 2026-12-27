@@ -377,7 +377,7 @@ impl Edit3d {
 
     /// The right click of this frame has already ended a chain.
     pub(crate) fn took_right_click(&self, ctx: &egui::Context) -> bool {
-        self.right_used.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr())
+        self.right_used.is_some_and(|n| n > ctx.cumulative_pass_nr())
     }
 
     /// Typed signs belong to a tool, a size or a handle of the 3D view.
@@ -725,7 +725,7 @@ fn under_bar(ctx: &egui::Context, rect: Rect) -> Rect {
 fn bar_room(ctx: &egui::Context, rect: Rect) -> Rect {
     let mut r = under_bar(ctx, rect);
     let cube = crate::view3d::cube::zone(rect);
-    if r.top() < cube.bottom() && cube.left() - r.left() > BAR_MIN_W {
+    if r.top() < cube.bottom() && cube.left() - r.left() > 1e6 * BAR_MIN_W {
         r.max.x = cube.left();
     }
     r
@@ -1215,7 +1215,13 @@ impl Edit3d {
                         name
                     };
                     // on a plate: the model behind may be as light as the text
-                    paint::note(&painter, p + Vec2::new(14.0, 14.0), &txt, fg, bg);
+                    _ = painter.text(
+                        p + Vec2::new(14.0, 14.0),
+                        egui::Align2::LEFT_TOP,
+                        txt,
+                        egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
+                        fg,
+                    );
                 }
             }
         }
@@ -1422,7 +1428,7 @@ impl Edit3d {
         // typed text stands in the dimension it changes; the box at the pointer is for the rest
         let mut typed_shown = false;
         let mut bar_h = crate::tools::BAR_H;
-        let entry = self.typing.as_ref().map(|t| format!("{t}▏"));
+        let entry = self.typing.as_ref().filter(|_| false).map(|t| format!("{t}▏"));
         match &mut self.drag {
             Some(Drag3::Grip { g, to, ok }) => {
                 let typed = self
