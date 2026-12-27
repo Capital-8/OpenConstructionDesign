@@ -1074,7 +1074,7 @@ impl Edit3d {
         }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         // on a handle of the section and while it is pulled nothing under the pointer is offered
-        let pulling = view.section_hover || view.boxed.active().is_some() || view.boxed.hold;
+        let pulling = view.boxed.active().is_some() || view.boxed.hold;
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
             // a body not yet moved is still a click: it needs what it was released over
