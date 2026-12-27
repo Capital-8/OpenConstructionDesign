@@ -603,7 +603,7 @@ impl EditorApp {
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);
                         ui.add_space(space::XL);
-                        let mirrored = self.sh.cat.lang.is_rtl();
+                        let mirrored = c.lang.is_rtl();
                         ui.horizontal_top(|ui| {
                             ui.add_space(pad);
                             column(ui, w, mirrored, |ui| {
@@ -699,7 +699,7 @@ impl EditorApp {
         under: Option<Under>,
     ) -> Option<Act> {
         let mut act = None;
-        let mirrored = self.sh.cat.lang.is_rtl();
+        let mirrored = c.lang.is_rtl();
         self.start_header(ui, &mut act);
         ui.add_space(space::XL);
         self.start_update_notice(ui);
@@ -1047,7 +1047,7 @@ impl EditorApp {
         if keys_live {
             let focus = focused_card(ctx.memory(|m| m.focused()), n);
             let typing = ctx.wants_keyboard_input();
-            let mirrored = self.sh.cat.lang.is_rtl();
+            let mirrored = c.lang.is_rtl();
             let hit = ctx.input_mut(|i| {
                 GRID_KEYS.iter().find_map(|k| {
                     let ev = recent_key(seen_from_start(*k, mirrored), focus, cols, n, typing)?;
