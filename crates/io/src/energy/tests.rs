@@ -527,6 +527,7 @@ fn a_wall_shared_with_a_flat_room_keeps_the_room_height_in_either_order() {
         let e = build(&m).unwrap();
         let shared: Vec<_> = e.surfaces.iter().filter(|s| s.tilt == 90.0 && matches!(s.boundary, Boundary::Space(_))).collect();
         assert!(!shared.is_empty());
+        assert!(e.surfaces.iter().any(|s| s.tilt > 1.0 && s.tilt < 89.0), "the gable roof is over the left room");
         for s in shared {
             assert_eq!(s.poly.len(), 4, "{seeds:?}: {:?}", s.poly);
         }
