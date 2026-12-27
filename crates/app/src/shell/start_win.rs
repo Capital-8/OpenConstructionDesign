@@ -76,8 +76,6 @@ pub struct StartUi {
     pub ask: String,
     /// Whether this opening has the new-version card; decided once, so nothing moves later.
     notice: Option<bool>,
-    /// The update question is shown (sticky until answered).
-    ask_update: bool,
 }
 
 /// A recent entry taken off both lists, with the place it had in each.
@@ -456,6 +454,29 @@ fn reveal_in_folder(path: &Path) {
     }
 }
 
+/// What the popup of a newer version takes from the start page: only the column over it ends above.
+#[derive(Clone, Copy)]
+struct Under {
+    /// Left edge of the popup.
+    left: f32,
+    /// Where the column is cut, in the window.
+    cut: f32,
+    /// Height taken from the window's bottom.
+    room: f32,
+    /// Where the unscrolled page would be cut.
+    end: f32,
+}
+
+impl Under {
+    /// Nothing past the cut is drawn or can be clicked.
+    fn clip(&self, ui: &mut egui::Ui) {
+        let mut r = ui.clip_rect();
+        r.max.y = r.max.y.min(self.cut);
+        ui.set_clip_rect(r);
+        crate::ui_kit::mark_scroll_viewport(ui.ctx(), r);
+    }
+}
+
 impl StartUi {
     /// The text of "what is new" follows the language.
     pub fn drop_news(&mut self) {
@@ -469,7 +490,6 @@ impl EditorApp {
         self.chrome.start.rev0 = self.ed.revision;
         self.chrome.start.recent = None;
         self.chrome.start.notice = None;
-        self.chrome.start.ask_update = false;
     }
 
     /// Program start: a file on the command line opens and skips the start screen.
@@ -501,6 +521,7 @@ impl EditorApp {
             || self.chrome.onboard.open
             || self.import_open
             || project_seam::modal(self)
+            || crate::update::dialog_open()
             || ctx.memory(|m| m.top_modal_layer().is_some())
     }
 
@@ -564,10 +585,20 @@ impl EditorApp {
             .frame(egui::Frame::new().fill(bg))
             .show(ctx, |ui| {
                 use crate::ui_kit::KitScroll as _;
+                let popup = self.sh.toasts.live.iter().any(crate::update::is_popup);
+                let popup_h = widgets::toasts::stack_height_in(ctx, 1, false) + space::XL + self.sh.theme.d().row;
+                let page_h = (ui.available_height() - popup_h).max(120.0);
+                let popup = popup.then(|| Under {
+                    left: ctx.screen_rect().right() - widgets::toasts::STACK_W - space::MD,
+                    cut: ui.cursor().top() + page_h,
+                    room: ui.available_height() - page_h,
+                    end: 0.0,
+                });
                 egui::ScrollArea::vertical()
                     .id_salt("start.scroll")
                     .auto_shrink([false, false])
                     .kit_show(ui, |ui| {
+                        let under = popup.map(|u| Under { end: ui.cursor().top() + page_h, ..u });
                         let avail = ui.available_width();
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);
@@ -576,7 +607,7 @@ impl EditorApp {
                         ui.horizontal_top(|ui| {
                             ui.add_space(pad);
                             column(ui, w, mirrored, |ui| {
-                                if let Some(a) = self.start_body(ui, w, &recent) {
+                                if let Some(a) = self.start_body(ui, w, &recent, under) {
                                     act = Some(a);
                                 }
                             });
@@ -589,6 +620,7 @@ impl EditorApp {
         self.blocking_window(ctx);
         self.recover_window(ctx);
         project_seam::frame(self, ctx);
+        crate::update::start_frame(self, ctx);
         self.status_to_toast();
         let d = self.sh.theme.d();
         let s = &mut self.sh;
@@ -608,6 +640,8 @@ impl EditorApp {
                 if let Some(e) = self.sh.toasts.fired_entry.take() {
                     self.step_toast_entry(cmd == "edit.undo", e);
                 }
+            } else if cmd.starts_with(crate::update::CMD_PREFIX) {
+                crate::update::fire(self, &cmd);
             } else if self.sh.reg.get(&cmd).is_some() {
                 self.run(&cmd);
             }
@@ -657,53 +691,89 @@ impl EditorApp {
         }
     }
 
-    fn start_body(&mut self, ui: &mut egui::Ui, w: f32, recent: &[RecentProject]) -> Option<Act> {
+    fn start_body(
+        &mut self,
+        ui: &mut egui::Ui,
+        w: f32,
+        recent: &[RecentProject],
+        under: Option<Under>,
+    ) -> Option<Act> {
         let mut act = None;
         let mirrored = self.sh.cat.lang.is_rtl();
         self.start_header(ui, &mut act);
         ui.add_space(space::XL);
         self.start_update_notice(ui);
-        if w >= 760.0 {
+        // the smallest window (win_geom::MIN) still has both columns
+        if w >= 720.0 {
             let left = 280.0;
             let right = w - left - 24.0;
+            let under = under.filter(|u| ui.cursor().left() + w > u.left);
+            // right to left the two columns change places: the actions are then the ones under the popup
+            let (side, main) = if mirrored { (under, None) } else { (None, under) };
             // rows follow the column they stand in: right to left puts the actions at the right
             ui.horizontal_top(|ui| {
-                column(ui, left, mirrored, |ui| self.start_actions(ui, &mut act));
+                column(ui, left, mirrored, |ui| {
+                    if let Some(u) = side {
+                        u.clip(ui);
+                    }
+                    self.start_actions(ui, &mut act);
+                    ui.add_space(side.map_or(0.0, |u| u.room));
+                });
                 ui.add_space(space::XL);
                 column(ui, right, mirrored, |ui| {
-                    self.start_recent(ui, right, recent, &mut act);
+                    if let Some(u) = main {
+                        u.clip(ui);
+                    }
+                    self.start_recent(ui, right, recent, main, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
+                    // the last entry scrolls clear of the popup
+                    ui.add_space(main.map_or(0.0, |u| u.room));
                 });
             });
+            ui.add_space(space::XL);
+            ui.scope(|ui| {
+                match under {
+                    // right to left it starts under the popup, so it ends where the popup begins
+                    Some(u) if mirrored => u.clip(ui),
+                    Some(_) => ui.set_max_width(left),
+                    None => {}
+                }
+                crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+                ui.add_space(under.filter(|_| mirrored).map_or(0.0, |u| u.room));
+            });
         } else {
+            if let Some(u) = under {
+                u.clip(ui);
+            }
             self.start_actions(ui, &mut act);
             ui.add_space(space::XL);
-            self.start_recent(ui, w, recent, &mut act);
+            self.start_recent(ui, w, recent, under, &mut act);
             ui.add_space(space::XL);
             self.start_whats_new(ui, &mut act);
+            ui.add_space(space::XL);
+            crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+            ui.add_space(under.map_or(0.0, |u| u.room));
         }
-        ui.add_space(space::XL);
-        crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
         act
     }
 
-    /// The question about update checks (once, until answered) or the card of a newer version.
+    /// What a new user is told about the check at start, and the card of a newer version that
+    /// no popup tells about.
     fn start_update_notice(&mut self, ui: &mut egui::Ui) {
+        let clear = !self.dialog_up(ui.ctx());
         let st = &mut self.chrome.start;
-        let show_card = *st.notice.get_or_insert_with(|| crate::update::notice().is_some());
-        st.ask_update |= self.prefs.onboarded && !self.chrome.onboard.open && crate::update::ask_due();
+        let show_card = *st.notice.get_or_insert_with(crate::update::card_due);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
-        if st.ask_update && crate::update::ask_due() {
-            if let Some(yes) = crate::update::ask_card(ui, th, c) {
-                crate::update::answer(yes);
-            }
+        if crate::update::start_line_due(false) {
+            crate::update::start_line(ui, th, c, clear);
             ui.add_space(space::XL);
-        } else if show_card {
+        }
+        if show_card && crate::update::card_due() {
             if let Some(a) = crate::update::card(ui, th, c) {
                 crate::update::run_card(self, a);
             }
-            if crate::update::notice().is_some() {
+            if crate::update::card_due() {
                 ui.add_space(space::XL);
             }
         }
@@ -929,6 +999,7 @@ impl EditorApp {
         ui: &mut egui::Ui,
         w: f32,
         recent: &[RecentProject],
+        under: Option<Under>,
         act: &mut Option<Act>,
     ) {
         let cols = (((w + space::MD) / (CARD_W + space::MD)).floor() as usize).max(1);
@@ -945,6 +1016,11 @@ impl EditorApp {
                 .inner_margin(egui::Margin::same(space::LG as i8))
                 .show(ui, |ui| {
                     ui.set_width(w - 2.0 * space::LG);
+                    if let Some(u) = under {
+                        // the button stays in sight without scrolling
+                        let room = (u.end - ui.cursor().top() - space::LG).max(0.0);
+                        ui.set_max_height(room.min(ui.available_height()));
+                    }
                     ui.vertical_centered(|ui| {
                         if crate::ui_kit::empty_state_action(
                             ui,
@@ -1004,7 +1080,9 @@ impl EditorApp {
                         ui.allocate_exact_size(Vec2::new(CARD_W, CARD_H), Sense::hover());
                     let resp = ui.interact(rect, card_id(idx), Sense::click());
                     if scroll_to == Some(idx) {
-                        resp.scroll_to_me(None);
+                        let mut r = rect;
+                        r.max.y += under.map_or(0.0, |u| u.room);
+                        ui.scroll_to_rect(r, None);
                     }
                     let st = self.chrome.start.probe.state(&r.path);
                     let kind = card_kind(st);
