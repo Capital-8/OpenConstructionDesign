@@ -106,61 +106,75 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
 
 /// The question before the first picture goes out, in a window over everything the app shows: the
 /// chat keeps its layout, and the address, the text and the answers are read together. It leaves
-/// the keyboard alone, and only a click on an answer closes it.
+/// the keyboard alone, only a click on an answer closes it, and it waits while another window
+/// stands in its place. Without an answer no picture goes out.
 pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, running: bool, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let Some((key, name)) = st.picture_ask.as_ref() else {
         return;
     };
     let id = egui::Id::new("ddc.ai.pictures.window");
-    crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
+    let screen = ctx.screen_rect();
+    let first = egui::vec2(ddc_ui::theme::layout::DIALOG_CONFIRM, FIRST_H);
+    let place = ctx.memory(|m| m.area_rect(id)).unwrap_or_else(|| egui::Rect::from_center_size(screen.center(), first));
+    if crate::ui_kit::window_over(ctx, place) {
+        return;
+    }
+    let mut win = crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
         .id(id)
-        .size([ddc_ui::theme::layout::DIALOG_CONFIRM, 0.0])
-        .esc_closes(false)
-        .show(ctx, |ui| {
-            kit::say(ui, th, name, Role::Numeric, "text.primary");
-            ui.add_space(space::XS);
-            // the footer's height of the last frame: only the text above it ever scrolls
-            let foot_id = id.with("foot");
-            let foot = ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(FOOT_GUESS);
-            let room = (crate::ui_kit::room_left(ui) - foot).max(0.0);
-            let out = egui::ScrollArea::vertical()
-                .id_salt("ddc.ai.pictures.text")
-                .auto_shrink([false, true])
-                .min_scrolled_height(0.0)
-                .max_height(room)
-                .show(ui, |ui| {
-                    let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
-                    kit::say(ui, th, &body, Role::Label, "text.primary");
-                    kit::caption(ui, th, &cat.t("ai.pictures.kept"));
-                });
-            crate::ui_kit::mark_scroll(ui, &out);
-            let top = ui.min_rect().bottom();
-            // no key grants it: only a click does
-            kit::dialog_footer(ui, |ui| {
-                if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
-                    acts.push(Action::Pictures { key: key.clone(), allow: true });
-                }
-                if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
-                    acts.push(Action::Pictures { key: key.clone(), allow: false });
-                }
-                // the window may lie over the chat's own Stop
-                if running && Button::secondary(&cat.t("ai.common.stop")).show(ui, th).clicked() {
-                    acts.push(Action::Cancel);
-                }
+        .size([first.x, 0.0])
+        .esc_closes(false);
+    if screen.width() < first.x * 2.5 {
+        // the middle of a small window is where the plan's buttons are: the far side is free
+        let x = if ddc_ui::i18n::rtl() { space::SM } else { screen.right() - first.x - space::XL };
+        win = win.first_pos([x, screen.center().y - first.y / 2.0]);
+    }
+    win.show(ctx, |ui| {
+        kit::say(ui, th, name, Role::Numeric, "text.primary");
+        ui.add_space(space::XS);
+        // the footer's height of the last frame: only the text above it ever scrolls
+        let foot_id = id.with("foot");
+        let foot = ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(FOOT_GUESS);
+        let room = (crate::ui_kit::room_left(ui) - foot).max(0.0);
+        let out = egui::ScrollArea::vertical()
+            .id_salt("ddc.ai.pictures.text")
+            .auto_shrink([false, true])
+            .min_scrolled_height(0.0)
+            .max_height(room)
+            .show(ui, |ui| {
+                let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
+                kit::say(ui, th, &body, Role::Label, "text.primary");
+                kit::caption(ui, th, &cat.t("ai.pictures.kept"));
             });
-            let now = ui.min_rect().bottom() - top;
-            if (now - foot).abs() > 0.5 {
-                ui.data_mut(|d| d.insert_temp(foot_id, now));
-                ui.ctx().request_repaint();
+        crate::ui_kit::mark_scroll(ui, &out);
+        let top = ui.min_rect().bottom();
+        // no key grants it: only a click does
+        kit::dialog_footer(ui, |ui| {
+            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: true });
+            }
+            if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: false });
+            }
+            // the window may lie over the chat's own Stop
+            if running && Button::secondary(&cat.t("ai.common.stop")).show(ui, th).clicked() {
+                acts.push(Action::Cancel);
             }
         });
-    // a click on the chat or another window must not lay it over the text
+        let now = ui.min_rect().bottom() - top;
+        if (now - foot).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(foot_id, now));
+            ui.ctx().request_repaint();
+        }
+    });
+    // nothing that floats may lie over the text while an answer can be clicked
     ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
 }
 
 /// Footer height before the first frame has measured it.
 const FOOT_GUESS: f32 = 56.0;
+/// About the height of the question, before its first frame has measured it.
+const FIRST_H: f32 = 240.0;
 
 /// The question drawn alone while a turn runs, for the layout contract.
 #[cfg(test)]

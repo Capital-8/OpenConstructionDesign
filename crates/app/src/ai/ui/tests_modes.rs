@@ -1085,9 +1085,13 @@ fn snap_consent_question_leaves_the_input_where_there_is_room() {
         assert!(st.card.floating(), "the quick panel is the floating card");
     });
     sh.settle();
+    sh.settle();
+    let still = sh.ctx.has_requested_repaint();
     let address = "https://api.example.com".to_string();
     with(|st| st.picture_ask = Some((address.clone(), address)));
     sh.settle();
+    sh.settle();
+    assert!(still || !sh.ctx.has_requested_repaint(), "the open question keeps the window repainting");
     super::kit::probe::take_field();
     let p = sh.settle();
     for t in ["ai.pictures.title", "ai.pictures.allow", "ai.consent.no"].map(|k| cat.t(k)) {
@@ -1127,6 +1131,33 @@ fn snap_consent_question_leaves_the_input_where_there_is_room() {
     }
 }
 
+/// Another window in the middle of the screen is answered first: the question waits under no
+/// window and over none, gives no answer meanwhile, and comes when the other one is closed.
+#[test]
+fn snap_consent_question_waits_for_another_window() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, (1366.0, 768.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let address = "https://api.example.com".to_string();
+    with(|st| {
+        st.open = true;
+        st.picture_ask = Some((address.clone(), address));
+    });
+    let allow = cat.t("ai.pictures.allow");
+    let p = sh.settle();
+    assert!(control(&p, &allow).is_some(), "nothing is asked");
+    with(|st| st.settings_open = true);
+    let p = sh.settle();
+    assert!(has_text(&p, &cat.t("cmd.ai.settings")), "the settings window is not drawn");
+    assert!(control(&p, &allow).is_none(), "the question lies with another window");
+    assert!(with(|st| st.picture_ask.is_some()) && sh.app.prefs.ai_pictures.is_empty(), "no answer was given");
+    with(|st| st.settings_open = false);
+    sh.settle();
+    let p = sh.settle();
+    assert!(control(&p, &allow).is_some(), "the question does not come back");
+}
+
 /// The question comes up while a turn runs: a click can still stop the turn in the smallest
 /// window, where the question may lie over the chat's own Stop.
 #[test]
@@ -1147,10 +1178,11 @@ fn snap_consent_question_leaves_a_stop_while_a_turn_runs() {
         assert_eq!(with_session(|s| s.as_ref().map(|s| s.is_busy())), Some(true), "{cmd}: the turn runs");
         assert!(control(&p, &cat.t("ai.pictures.allow")).is_some(), "{cmd}: nothing is asked");
         let stops = ["ai.common.stop", "ai.stream.stop"].map(|k| cat.t(k));
-        let seen = p.lines.iter().any(|l| stops.contains(&l.text) && !l.hidden && l.view.expand(0.5).contains_rect(l.rect));
-        // the round button beside the input draws no word
-        let round = super::kit::probe::take_field().is_some() && control(&p, &stops[0]).is_some_and(|c| !c.clipped_out);
-        assert!(seen || round, "{cmd}: no Stop in view");
+        // a Stop that lies under the question is none; the round button beside the input draws no word
+        let screen = p.screen.unwrap();
+        let free = std::iter::zip(&p.controls, &p.covered)
+            .any(|(c, under)| stops.contains(&c.label) && !under && !c.clipped_out && screen.contains_rect(c.rect));
+        assert!(free, "{cmd}: no Stop in view");
     }
 }
 
