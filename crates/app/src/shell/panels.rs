@@ -1689,6 +1689,14 @@ impl EditorApp {
         }
     }
 
+    /// Parts of the 3D picture are still on their way.
+    fn loading_3d(&self) -> bool {
+        self.opening.is_some()
+            || self.warm.is_some()
+            || self.ed.big.storeys.unfinished()
+            || self.paged.as_ref().is_some_and(|p| !p.exact())
+    }
+
     pub(crate) fn prepare_3d(&mut self, rs: Option<&RenderState>, t: &Tokens) {
         // 3D has its own view stage; temporary hide and "hidden in view" are shared with the plan
         let mut vis = self.plan.b.vis.clone();
@@ -1722,6 +1730,7 @@ impl EditorApp {
             || self.clash.dirty3d
             || self.host_base.is_none();
         let links_rev = self.links.rev3d();
+        let was_loading = self.loading_3d();
         let mut relink = self.scene_links != links_rev;
         // a paged opening: the pages stay on the card, edits are drawn over them
         let stamp = crate::open::viewcache::stamp(&self.ed);
@@ -1894,7 +1903,12 @@ impl EditorApp {
                 if only_seen {
                     // a first fit that is still due is not cancelled
                     if !self.view.needs_fit() {
-                        self.view.keep_camera();
+                        if was_loading {
+                            let still = self.loading_3d();
+                            self.view.keep_while_loading(still);
+                        } else {
+                            self.view.keep_camera();
+                        }
                     }
                 } else if !parts_arrived {
                     self.view.refit();

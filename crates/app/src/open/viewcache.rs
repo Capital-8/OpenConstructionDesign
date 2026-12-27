@@ -1326,6 +1326,13 @@ mod tests {
             b
         };
         let mut b = waiting();
+        let all = b.scene.bounds.expect("a picture");
+        b.view.framed(all);
+        b.plan.b.vis.hide(&[Sel::Wall(walls[1])]);
+        frame(&mut b);
+        assert!(b.view.fit_follows(), "hiding while loading ended the fit that follows the loading");
+        drop(b);
+        let mut b = waiting();
         assert!(shown(&b, walls[0]) > 0, "a cached wall is not known");
         b.plan.b.vis.hide(&[Sel::Wall(walls[0])]);
         frame(&mut b);
