@@ -23,5 +23,12 @@
  "joint.err.kind": "לסוג חיבור זה עדיין אין בדיקת חוזק.",
  "joint.err.no_loads": "אין עומסים: הוסף תחילה מקרה עומס.",
  "joint.err.no_forces": "רכיבי חיבור זה אינם חלק מחישוב המסגרת.",
- "joint.err.calc": "לא ניתן לחשב את המסגרת: {why}"
+ "joint.err.calc": "לא ניתן לחשב את המסגרת: {why}",
+ "joint.fails": "תוצאה: החוזק אינו מספיק.",
+ "joint.open": "תוצאה: לא נבדק במלואו. כפיפת הפלטה, אפקט המנוף וקריעת הבלוק אינם מחושבים.",
+ "joint.open.strengths": "לא הוזן חוזק: {list}.",
+ "joint.stage.frame": "קריאת המסגרת",
+ "joint.stage.equations": "פתרון משוואות",
+ "joint.stage.cases": "מקרי עומס",
+ "joint.stage.combos": "צירופים"
 }

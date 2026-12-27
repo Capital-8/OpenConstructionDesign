@@ -152,3 +152,106 @@ fn no_strength_no_ratio_and_other_joints_stay_unchecked() {
     wood.mats = vec![Mat::Steel, Mat::Timber];
     assert!(check_loaded(&wood, &[a], &S).is_empty());
 }
+
+// Control examples: every number follows from the sizes in the comment, for a check on paper.
+// M20: stress area 245 mm2. Strengths: bolt shear 400 MPa, bolt tension 600 MPa, bearing 500 MPa,
+// weld 200 MPa; round numbers, not values of a standard.
+
+const PAPER: Strengths = Strengths { shear: Some(400e6), tension: Some(600e6), bearing: Some(500e6), weld: Some(200e6) };
+
+/// A joint laid out by hand: bolt axes `dir` through the mid-grip points `at`, one plate `t` thick
+/// in a grip `grip`, vertical welds `leg` from the points `welds` upwards over `len`.
+fn by_hand(kind: ConnKind, at: &[V3], dir: V3, (t, grip): (f64, f64), welds: &[V3], (leg, len): (f64, f64)) -> Conn {
+    let mut c = beam_on_column(ConnKind::Pinned, &Params::default());
+    let bolt = c.bolts[0].1.clone();
+    let mut plate = c.parts.iter().find(|p| p.role == Role::Plate).unwrap().clone();
+    let PartQty::Plate { t: thick, .. } = &mut plate.qty else { panic!("{:?}", plate.qty) };
+    *thick = t;
+    let weld = member_welds(&c)[0].clone();
+    c.kind = kind;
+    c.parts = vec![plate];
+    c.parts.extend(welds.iter().map(|o| {
+        let mut w = weld.clone();
+        w.frame = crate::gsolid::Frame { o: *o, x: v3(1.0, 0.0, 0.0), y: v3(0.0, 1.0, 0.0), z: v3(0.0, 0.0, 1.0) };
+        w.qty = PartQty::Weld { leg, length: len };
+        w
+    }));
+    c.bolts = at
+        .iter()
+        .map(|p| {
+            let mut b = bolt.clone();
+            (b.dir, b.grip, b.plies) = (dir, grip, vec![0]);
+            b.o = *p - dir * (grip / 2.0);
+            (b.size.d, b.size.area) = (0.02, 245e-6);
+            (0, b)
+        })
+        .collect();
+    c
+}
+
+#[test]
+fn control_example_fin_plate() {
+    // 3 M20 in a vertical row, pitch 70 mm, 160 mm from the column axis; plate 10 mm on a web of
+    // 7.1 mm; two welds 6 x 200 mm at 100 mm from the axis. V = 60 kN down at the axis.
+    let row = [-0.07, 0.0, 0.07].map(|z| v3(0.0, 0.16, 3.0 + z));
+    let runs = [-0.005, 0.005].map(|x| v3(x, 0.1, 2.9));
+    let c = by_hand(ConnKind::Pinned, &row, v3(1.0, 0.0, 0.0), (0.01, 0.0171), &runs, (0.006, 0.2));
+    let a = act(1, v3(0.0, 0.0, 3.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, -60e3), V3::default());
+    let r = &check_loaded(&c, &[a], &PAPER)[0];
+    assert!(!r.unmet && r.bolts.len() == 1);
+    let b = &r.bolts[0];
+    // M = 60 * 0.160 = 9.6 kN m; sum z^2 = 2 * 0.07^2 = 0.0098 m2
+    // end bolt: across 9.6 * 0.07 / 0.0098 = 68.571 kN, down 60 / 3 = 20 kN
+    // shear = sqrt(68.571^2 + 20^2) = 71.429 kN, no tension
+    near(b.shear, 71_428.571_428_6);
+    assert!(b.tension.abs() < 1e-6);
+    // 71.429 / (245 mm2 * 400 MPa = 98 kN) = 0.7289
+    near(b.ratio.unwrap(), 0.728_862_973_8);
+    // bearing on the web: 71.429 / (20 * 7.1 mm * 500 MPa = 71 kN) = 1.0060: it fails
+    near(b.bearing.unwrap(), 1.006_036_217_3);
+    let w = r.weld.as_ref().unwrap();
+    // M = 60 * 0.100 = 6 kN m; I = 2 * 200^3 / 12 = 1.3333e6 mm3 for a unit throat
+    // ends: 6e6 * 100 / 1.3333e6 = 450 N/mm across, 60e3 / 400 = 150 N/mm down: 474.342 N/mm
+    // throat 6 / sqrt(2) = 4.2426 mm: 474.342 / 4.2426 = 111.803 MPa; / 200 = 0.5590
+    near(w.length, 0.4);
+    near(w.stress, 111.803_398_875e6);
+    near(w.ratio.unwrap(), 0.559_016_994_4);
+}
+
+#[test]
+fn control_example_end_plate() {
+    // 4 M20, rows 100 mm above and below the beam axis, columns 50 mm to each side, plate 15 mm on a
+    // flange of 15 mm. At the bolts: V = 80 kN down, N = 40 kN pull, M = 30 kN m pulling the top.
+    let at: Vec<V3> = four().iter().map(|p| v3(p.0.x, 0.1, 3.0 + p.0.y)).collect();
+    let c = by_hand(ConnKind::RigidEndPlate, &at, v3(0.0, 1.0, 0.0), (0.015, 0.03), &[], (0.0, 0.0));
+    let a = |n: f64| act(1, v3(0.0, 0.1, 3.0), v3(0.0, 1.0, 0.0), v3(0.0, n, -80e3), v3(-30e3, 0.0, 0.0));
+    let r = &check_loaded(&c, &[a(40e3)], &PAPER)[0];
+    assert!(!r.unmet && r.bolts.len() == 1 && r.weld.is_none());
+    let b = &r.bolts[0];
+    // shear 80 / 4 = 20 kN; tension 30 * 0.1 / (4 * 0.1^2) + 40 / 4 = 75 + 10 = 85 kN
+    near(b.shear, 20e3);
+    near(b.tension, 85e3);
+    // 20 / 98 + 85 / (245 mm2 * 600 MPa = 147 kN) = 0.2041 + 0.5782 = 0.7823
+    near(b.ratio.unwrap(), 0.782_312_925_2);
+    // 20 / (20 * 15 mm * 500 MPa = 150 kN) = 0.1333
+    near(b.bearing.unwrap(), 0.133_333_333_3);
+    // with N = 40 kN push the 75 kN stay: the relief of 10 kN is not counted
+    near(check_loaded(&c, &[a(-40e3)], &PAPER)[0].bolts[0].tension, 75e3);
+}
+
+#[test]
+fn control_example_foot_plate() {
+    // 4 anchors M20 at the corners of a square of 300 mm. At the anchors: lift 60 kN, H = 20 kN
+    // along x, M = 12 kN m about y.
+    let at = [(-0.15, -0.15), (0.15, -0.15), (0.15, 0.15), (-0.15, 0.15)].map(|(x, y)| v3(x, y, 0.0));
+    let c = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &[], (0.0, 0.0));
+    let a = act(0, V3::default(), v3(0.0, 0.0, 1.0), v3(20e3, 0.0, 60e3), v3(0.0, 12e3, 0.0));
+    let r = &check_loaded(&c, &[a], &PAPER)[0];
+    let b = &r.bolts[0];
+    assert!(!r.unmet && b.count == 4);
+    // shear 20 / 4 = 5 kN; tension 60 / 4 + 12 * 0.15 / (4 * 0.15^2) = 15 + 20 = 35 kN
+    near(b.shear, 5e3);
+    near(b.tension, 35e3);
+    // 5 / 98 + 35 / 147 = 0.0510 + 0.2381 = 0.2891
+    near(b.ratio.unwrap(), 0.289_115_646_3);
+}

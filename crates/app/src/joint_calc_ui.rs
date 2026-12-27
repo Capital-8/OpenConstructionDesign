@@ -5,12 +5,15 @@
 
 use std::sync::Arc;
 
-use ddc_calc::joint::{joint_forces, JointError, JointForces, MemberResult};
+use ddc_calc::joint::{joint_forces_watched, missing, verdict, JointError, JointForces, MemberResult, Verdict};
+use ddc_fem::{Stage, Watch};
 use ddc_geom::steel::load::{covered, Strengths};
 use ddc_geom::steel::ConnKind;
 
 use crate::editor::{Editor, OpFn, Sel};
+use crate::jobs::{JobView, Progress};
 use crate::loads_ui::number;
+use crate::shell::EditorApp;
 use crate::tr;
 use crate::ui_kit::{self, NumKind};
 use crate::units::Units;
@@ -69,6 +72,35 @@ struct Last {
     got: Result<Arc<JointForces>, String>,
 }
 
+#[derive(Default)]
+pub struct State {
+    last: Option<Last>,
+    /// The joint and the state of the model the running job works on.
+    run: Option<(i64, (u64, u64))>,
+}
+
+/// What the person pressed in Properties.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Run(i64),
+    Cancel,
+}
+
+pub const TITLE: &str = "joint.title";
+pub const STAGES: &[&str] =
+    &["save.stage.snapshot", "joint.stage.frame", "joint.stage.equations", "joint.stage.cases", "joint.stage.combos"];
+
+/// The strengths do not change the forces: a calculation, done or running, stays good.
+fn store_strengths(ed: &mut Editor, st: &mut State, v: [f64; 4]) -> bool {
+    let old = ed.cache_key();
+    let ok = store(ed, v);
+    if ok {
+        let keys = st.last.iter_mut().map(|l| &mut l.key).chain(st.run.iter_mut().map(|r| &mut r.1));
+        keys.filter(|k| **k == old).for_each(|k| *k = ed.cache_key());
+    }
+    ok
+}
+
 fn reason(e: &JointError) -> String {
     let key = match e {
         JointError::Kind => "joint.err.kind",
@@ -86,15 +118,67 @@ fn reason(e: &JointError) -> String {
     tr(key, &[("why", &e.to_string())])
 }
 
-fn calculate(ed: &mut Editor, conn: i64) -> Last {
+fn calculate(ed: &mut Editor, conn: i64, watch: Watch) -> Result<JointForces, JointError> {
     let filters = crate::ai::modify_plan::load_filters(ed);
     ed.model.set_load_filters(filters);
     let filters = ed.model.load_filters();
     let find = |q: &str| {
         filters.iter().find(|f| f.0 == q).map_or_else(|| Err("the query was not run".to_string()), |f| f.1.clone())
     };
-    let got = joint_forces(&ed.model, conn, Some(&find)).map(Arc::new).map_err(|e| reason(&e));
-    Last { conn, key: ed.cache_key(), got }
+    joint_forces_watched(&ed.model, conn, Some(&find), watch)
+}
+
+/// Tells the task card what the solver does; false once Cancel was pressed.
+fn report(c: &Progress, now: &mut Option<Stage>, s: Stage, done: usize, all: usize) -> bool {
+    if *now != Some(s) {
+        *now = Some(s);
+        let (key, lo, hi) = match s {
+            Stage::Equations => (STAGES[2], 0.2, 0.7),
+            Stage::Cases => (STAGES[3], 0.7, 0.9),
+            Stage::Combos => (STAGES[4], 0.9, 1.0),
+        };
+        c.phase(key, lo, hi);
+        c.set_total(all as u64);
+    }
+    c.set(done as u64);
+    !c.is_cancelled()
+}
+
+/// Calculates on a copy of the project off the UI thread, with the task card and its Cancel.
+pub fn start(a: &mut EditorApp, conn: i64) -> bool {
+    let started = crate::export_job::start_copy(
+        a,
+        TITLE,
+        STAGES,
+        None,
+        move |ed, c| {
+            let mut now = None;
+            Ok(calculate(ed, conn, &mut |s, done, all| report(c, &mut now, s, done, all)))
+        },
+        move |a, r: Result<Result<JointForces, JointError>, String>| {
+            let Some((conn, key)) = a.joint_calc.run.take() else { return };
+            let got = match r {
+                Ok(Ok(f)) => Ok(Arc::new(f)),
+                Ok(Err(e)) => Err(reason(&e)),
+                Err(e) => Err(tr("joint.err.calc", &[("why", &e)])),
+            };
+            a.joint_calc.last = Some(Last { conn, key, got });
+        },
+    );
+    if started {
+        a.joint_calc.run = Some((conn, a.ed.cache_key()));
+    }
+    started
+}
+
+/// The Properties section; starts and cancels what the person asked for.
+pub fn panel(ui: &mut egui::Ui, a: &mut EditorApp) {
+    let job = crate::export_job::view(a).filter(|v| v.title == TITLE);
+    match props(ui, &a.sh.cat, &mut a.ed, &mut a.joint_calc, job.as_ref()) {
+        Some(Act::Run(conn)) => _ = start(a, conn),
+        Some(Act::Cancel) => crate::export_job::cancel(a),
+        None => {}
+    }
 }
 
 /// Joints of the one selected element: a part of a joint, or a member with its joints.
@@ -114,9 +198,15 @@ fn at(id: &str) -> egui::Id {
     egui::Id::new(("ddc.joint_calc", id.to_string()))
 }
 
-pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
+fn props(
+    ui: &mut egui::Ui,
+    cat: &ddc_ui::Catalog,
+    ed: &mut Editor,
+    st: &mut State,
+    job: Option<&JobView>,
+) -> Option<Act> {
     if ed.selection.len() != 1 {
-        return;
+        return None;
     }
     let key = (ed.cache_key(), ed.selection.clone());
     let list = match ui.data(|d| d.get_temp::<(((u64, u64), Vec<Sel>), Vec<(i64, ConnKind)>)>(at("list"))) {
@@ -128,7 +218,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
         }
     };
     if list.is_empty() || !ui_kit::heading(ui, &tr("joint.title", &[])) {
-        return;
+        return None;
     }
     let ru = crate::ui_is_ru();
     let mut n = ui.data(|d| d.get_temp::<usize>(at("which"))).unwrap_or(0).min(list.len() - 1);
@@ -144,9 +234,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
     let (conn, kind) = list[n];
     if !covered(kind).0 {
         ui.label(egui::RichText::new(tr("joint.err.kind", &[])).weak());
-        return;
+        return None;
     }
-    let mut last = ui.data(|d| d.get_temp::<Last>(at("last"))).filter(|l| l.conn == conn);
     let u = ed.tool.units;
     let [stress, ..] = unit(u);
     let mut v = stored(ed);
@@ -163,24 +252,21 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
     });
     ui.label(egui::RichText::new(tr("joint.yours", &[])).weak());
     if typed {
-        let current = last.as_ref().is_some_and(|l| l.key == ed.cache_key());
-        // the strengths do not change the forces: the calculation stays good
-        if store(ed, v) && current {
-            if let Some(l) = &mut last {
-                l.key = ed.cache_key();
-                ui.data_mut(|d| d.insert_temp(at("last"), l.clone()));
-            }
-        }
+        store_strengths(ed, st, v);
+    }
+    if let Some(v) = job {
+        let clock = crate::jobs::clock(v.elapsed);
+        let text = format!("{} \u{b7} {clock}", crate::shell::tasks_ui::run_info(cat, v));
+        ui.label(ddc_ui::rtl::display(&text));
+        return ui_kit::secondary_button(ui, tr("job.cancel", &[])).clicked().then_some(Act::Cancel);
     }
     if ui_kit::secondary_button(ui, tr("joint.run", &[])).clicked() {
-        let l = calculate(ed, conn);
-        ui.data_mut(|d| d.insert_temp(at("last"), l.clone()));
-        last = Some(l);
+        return Some(Act::Run(conn));
     }
-    let Some(l) = last else { return };
+    let l = st.last.as_ref().filter(|l| l.conn == conn)?;
     if l.key != ed.cache_key() {
         ui.label(tr("joint.stale", &[]));
-        return;
+        return None;
     }
     match &l.got {
         Err(why) => {
@@ -188,6 +274,28 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
         }
         Ok(f) => result(ui, f, strengths(v), u),
     }
+    None
+}
+
+/// The answer for the whole joint: (text, is it a failure). It never says that the joint is fine.
+fn overall(f: &JointForces, s: Strengths) -> Vec<(String, bool)> {
+    let res = f.check(&s);
+    let mut out = vec![];
+    if verdict(&res) == Verdict::Fails {
+        out.push((tr("joint.fails", &[]), true));
+    }
+    out.push((tr("joint.open", &[]), false));
+    let m = missing(&res, &s);
+    let names: Vec<String> = FIELDS
+        .iter()
+        .zip([m.shear, m.tension, m.bearing, m.weld])
+        .filter(|x| x.1)
+        .map(|((_, label), _)| tr(label, &[]))
+        .collect();
+    if !names.is_empty() {
+        out.push((tr("joint.open.strengths", &[("list", &names.join(", "))]), false));
+    }
+    out
 }
 
 fn percent(r: f64) -> String {
@@ -263,6 +371,11 @@ fn member(out: &mut Vec<(String, bool)>, r: &MemberResult, u: Units, [stress, fo
 }
 
 fn result(ui: &mut egui::Ui, f: &JointForces, s: Strengths, u: Units) {
+    for (text, bad) in overall(f, s) {
+        let v = ui.visuals();
+        let color = if bad { v.error_fg_color } else { v.warn_fg_color };
+        ui.colored_label(color, egui::RichText::new(ddc_ui::rtl::display(&text)).strong());
+    }
     for (text, bad) in lines(f, s, u) {
         let text = ddc_ui::rtl::display(&text);
         match bad {

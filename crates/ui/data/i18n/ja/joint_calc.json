@@ -23,5 +23,12 @@
  "joint.err.kind": "この種類の接合部の強度検討はまだありません。",
  "joint.err.no_loads": "荷重がありません。先に荷重ケースを追加してください。",
  "joint.err.no_forces": "この接合部の部材は骨組計算に含まれていません。",
- "joint.err.calc": "骨組を計算できませんでした: {why}"
+ "joint.err.calc": "骨組を計算できませんでした: {why}",
+ "joint.fails": "結果: 強度が不足しています。",
+ "joint.open": "結果: すべては検討されていません。プレートの曲げ、てこ反力、ブロックせん断破断は計算していません。",
+ "joint.open.strengths": "強度が未入力: {list}。",
+ "joint.stage.frame": "骨組を読み込み中",
+ "joint.stage.equations": "方程式を解いています",
+ "joint.stage.cases": "荷重ケース",
+ "joint.stage.combos": "組合せ"
 }

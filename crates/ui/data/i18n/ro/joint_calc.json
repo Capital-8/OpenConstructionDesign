@@ -23,5 +23,12 @@
  "joint.err.kind": "Acest tip de îmbinare nu are încă verificare de rezistență.",
  "joint.err.no_loads": "Nu există încărcări: adăugați întâi un caz de încărcare.",
  "joint.err.no_forces": "Elementele acestei îmbinări nu fac parte din calculul cadrului.",
- "joint.err.calc": "Cadrul nu a putut fi calculat: {why}"
+ "joint.err.calc": "Cadrul nu a putut fi calculat: {why}",
+ "joint.fails": "Rezultat: rezistență insuficientă.",
+ "joint.open": "Rezultat: neverificat complet. Încovoierea plăcii, efectul de pârghie și ruperea în bloc nu sunt calculate.",
+ "joint.open.strengths": "Rezistență neintrodusă: {list}.",
+ "joint.stage.frame": "Citirea cadrului",
+ "joint.stage.equations": "Rezolvarea ecuațiilor",
+ "joint.stage.cases": "Cazuri de încărcare",
+ "joint.stage.combos": "Combinații"
 }

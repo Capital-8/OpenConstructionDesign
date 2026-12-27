@@ -479,6 +479,17 @@ impl CaseResult {
     }
 }
 
+/// What a long solve works on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Equations,
+    Cases,
+    Combos,
+}
+
+/// Gets the stage, how many of its items are done and how many there are; false stops the solve.
+pub type Watch<'a> = &'a mut dyn FnMut(Stage, usize, usize) -> bool;
+
 /// Validated, assembled and factored stiffness shared by the static and modal solvers.
 pub(crate) struct Asm {
     pub restr: Vec<[Restraint; 6]>,
@@ -490,7 +501,7 @@ pub(crate) struct Asm {
     pub kraw: Skyline,
 }
 
-pub(crate) fn assemble(fr: &Frame, opt: &Options, keep: bool) -> Result<Asm, FemError> {
+pub(crate) fn assemble(fr: &Frame, opt: &Options, keep: bool, watch: Watch) -> Result<Asm, FemError> {
     validate(fr, opt)?;
     let nn = fr.nodes.len();
     let restr = restraints(fr);
@@ -550,16 +561,25 @@ pub(crate) fn assemble(fr: &Frame, opt: &Options, keep: bool) -> Result<Asm, Fem
     }
     let kdiag: Vec<f64> = (0..neq).map(|q| sky.get(q, q)).collect();
     let kraw = if keep { sky.clone() } else { Skyline::new(Vec::new()) };
-    sky.factor(opt.pivot_tol).map_err(|q| {
+    let whole = sky.factor_watched(opt.pivot_tol, &mut |q| watch(Stage::Equations, q, neq)).map_err(|q| {
         let (node, dof) = owner[q];
         FemError::Mechanism { node, dof }
     })?;
+    if !whole {
+        return Err(FemError::Stopped);
+    }
     Ok(Asm { restr, els, eq, sky, kdiag, kraw })
 }
 
 /// Solves every load case with one factorization, then combinations and envelopes.
 pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
-    let Asm { restr, els, eq, sky, kdiag, .. } = assemble(fr, opt, false)?;
+    solve_watched(fr, opt, &mut |_, _, _| true)
+}
+
+/// [`solve`] that reports every row, load case and combination it starts to `watch` and ends
+/// with [`FemError::Stopped`] when that returns false. The numbers are the same.
+pub fn solve_watched(fr: &Frame, opt: &Options, watch: Watch) -> Result<Solution, FemError> {
+    let Asm { restr, els, eq, sky, kdiag, .. } = assemble(fr, opt, false, watch)?;
     let nn = fr.nodes.len();
     let neq = kdiag.len();
 
@@ -571,6 +591,9 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
 
     let mut cases = Vec::with_capacity(fr.cases.len());
     for (case, ml) in fr.cases.iter().zip(&all) {
+        if !watch(Stage::Cases, cases.len(), fr.cases.len()) {
+            return Err(FemError::Stopped);
+        }
         let mut pn = vec![[0.0; 6]; nn];
         for ld in &case.loads {
             if let Load::Node { node, f } = ld {
@@ -675,6 +698,9 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
 
     let mut combos = Vec::with_capacity(fr.combos.len());
     for c in &fr.combos {
+        if !watch(Stage::Combos, combos.len(), fr.combos.len()) {
+            return Err(FemError::Stopped);
+        }
         let mut acc: Option<CaseResult> = None;
         for &(ci, fac) in &c.factors {
             let base = &cases[ci];

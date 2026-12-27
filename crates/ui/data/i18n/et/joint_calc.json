@@ -23,5 +23,12 @@
  "joint.err.kind": "Sellel liiteliigil pole veel tugevuskontrolli.",
  "joint.err.no_loads": "Koormusi pole: lisage enne koormusjuht.",
  "joint.err.no_forces": "Selle liite elemendid ei kuulu raami arvutusse.",
- "joint.err.calc": "Raami ei saanud arvutada: {why}"
+ "joint.err.calc": "Raami ei saanud arvutada: {why}",
+ "joint.fails": "Tulemus: tugevusest ei piisa.",
+ "joint.open": "Tulemus: pole täielikult kontrollitud. Plaadi paine, kangiefekt ja ploki väljarebimine jäävad arvutamata.",
+ "joint.open.strengths": "Tugevus andmata: {list}.",
+ "joint.stage.frame": "Raami lugemine",
+ "joint.stage.equations": "Võrrandite lahendamine",
+ "joint.stage.cases": "Koormusjuhud",
+ "joint.stage.combos": "Kombinatsioonid"
 }

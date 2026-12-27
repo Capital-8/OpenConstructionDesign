@@ -23,5 +23,12 @@
  "joint.err.kind": "Este tipo de ligação ainda não tem verificação de resistência.",
  "joint.err.no_loads": "Não há cargas: adicione primeiro um caso de carga.",
  "joint.err.no_forces": "Os elementos desta ligação não fazem parte do cálculo do pórtico.",
- "joint.err.calc": "Não foi possível calcular o pórtico: {why}"
+ "joint.err.calc": "Não foi possível calcular o pórtico: {why}",
+ "joint.fails": "Resultado: resistência insuficiente.",
+ "joint.open": "Resultado: verificação incompleta. A flexão da chapa, o efeito de alavanca e o rasgamento em bloco não são calculados.",
+ "joint.open.strengths": "Resistência não informada: {list}.",
+ "joint.stage.frame": "Leitura do pórtico",
+ "joint.stage.equations": "Solução das equações",
+ "joint.stage.cases": "Casos de carga",
+ "joint.stage.combos": "Combinações"
 }

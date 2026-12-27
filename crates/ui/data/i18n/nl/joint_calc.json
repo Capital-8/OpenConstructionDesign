@@ -23,5 +23,12 @@
  "joint.err.kind": "Voor dit type verbinding is er nog geen sterktecontrole.",
  "joint.err.no_loads": "Er zijn geen belastingen: voeg eerst een belastinggeval toe.",
  "joint.err.no_forces": "De staven van deze verbinding horen niet bij de raamwerkberekening.",
- "joint.err.calc": "Het raamwerk kon niet worden berekend: {why}"
+ "joint.err.calc": "Het raamwerk kon niet worden berekend: {why}",
+ "joint.fails": "Resultaat: niet sterk genoeg.",
+ "joint.open": "Resultaat: niet volledig getoetst. Plaatbuiging, wrikkrachten en blokscheuren worden niet berekend.",
+ "joint.open.strengths": "Geen sterkte opgegeven: {list}.",
+ "joint.stage.frame": "Raamwerk lezen",
+ "joint.stage.equations": "Vergelijkingen oplossen",
+ "joint.stage.cases": "Belastinggevallen",
+ "joint.stage.combos": "Combinaties"
 }

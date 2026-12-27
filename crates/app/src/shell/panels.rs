@@ -1304,7 +1304,7 @@ impl EditorApp {
         crate::edit3d::joint_view::props(ui, &mut self.ed);
         crate::scope_ui::props(ui, &mut self.ed, ru);
         crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
-        crate::joint_calc_ui::props(ui, &mut self.ed);
+        crate::joint_calc_ui::panel(ui, self);
         // whole-model totals only when nothing is selected: a selection shows its own figures
         if self.ed.selection.is_empty() {
             ui.add_space(8.0);

@@ -35,7 +35,9 @@ pub use modal::{
     cqc_rho, modal, response_spectrum, Combination, MassModel, ModalOptions, ModalResult, Mode,
     RsOptions, RsResult, SoilClass, Spectrum, Storey, Sturm, CHECK_NOTE,
 };
-pub use solve::{solve, CaseResult, Diagram, EnvelopeResult, Equilibrium, Solution, Summary};
+pub use solve::{
+    solve, solve_watched, CaseResult, Diagram, EnvelopeResult, Equilibrium, Solution, Stage, Summary, Watch,
+};
 
 /// Isotropic material: Young's modulus, shear modulus, mass density.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -223,6 +225,8 @@ pub enum FemError {
     Mechanism { node: usize, dof: usize },
     /// A released local DOF (0..12, end i then end j) carries load but has no stiffness.
     Release { member: usize, dof: usize },
+    /// The caller asked to stop.
+    Stopped,
 }
 
 const AXIS: [&str; 3] = ["X", "Y", "Z"];
@@ -232,6 +236,7 @@ impl std::fmt::Display for FemError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FemError::Input(s) => write!(f, "{s}"),
+            FemError::Stopped => write!(f, "stopped"),
             FemError::Mechanism { node, dof } if *dof < 3 => {
                 write!(f, "node {node} is unrestrained in translation along {}", AXIS[*dof])
             }

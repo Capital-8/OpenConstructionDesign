@@ -17,7 +17,7 @@ pub mod tributary;
 
 pub use adapter::{build_input, CalcInput, CaseLoads, MassLoads, Seg};
 pub use blob::{read_blob, write_blob, Blob};
-pub use run::{run, solve_input, solve_input_modal, CaseCheck, RunOptions, RunOutcome};
+pub use run::{run, solve_input, solve_input_modal, solve_input_watched, CaseCheck, RunOptions, RunOutcome};
 pub use seismic::{seismic_from_profile, spectrum_from_profile};
 pub use seismic::{MassParts, ModalOutcome, ModalSpec, SeismicSpec};
 

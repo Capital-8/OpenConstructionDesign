@@ -23,5 +23,12 @@
  "joint.err.kind": "لا يوجد بعد فحص مقاومة لهذا النوع من الوصلات.",
  "joint.err.no_loads": "لا توجد أحمال: أضف حالة تحميل أولاً.",
  "joint.err.no_forces": "عناصر هذه الوصلة ليست ضمن حساب الهيكل.",
- "joint.err.calc": "تعذر حساب الهيكل: {why}"
+ "joint.err.calc": "تعذر حساب الهيكل: {why}",
+ "joint.fails": "النتيجة: المقاومة غير كافية.",
+ "joint.open": "النتيجة: لم يكتمل التحقق. لا يُحسب انحناء الصفيحة ولا تأثير الرفع ولا تمزق الكتلة.",
+ "joint.open.strengths": "لم تُعطَ المقاومة: {list}.",
+ "joint.stage.frame": "قراءة الهيكل",
+ "joint.stage.equations": "حل المعادلات",
+ "joint.stage.cases": "حالات التحميل",
+ "joint.stage.combos": "التراكيب"
 }
