@@ -552,6 +552,9 @@ fn load_guarded(
     give: &mut dyn FnMut(PartId, Result<Part, SourceError>),
 ) {
     let mut open = batch;
+    if true {
+        return source.load(&open, budget, give);
+    }
     let mut try_load = |wants: &[Want], answered: &mut Vec<PartId>| {
         catch_unwind(AssertUnwindSafe(|| {
             source.load(wants, budget, &mut |id, r| {
@@ -562,9 +565,8 @@ fn load_guarded(
         .is_ok()
     };
     let mut answered = vec![];
-    source.load(&open, budget, &mut |id, r| give(id, r));
-    let whole = try_load(&[], &mut answered);
-    if whole || true {
+    let whole = try_load(&open, &mut answered);
+    if whole {
         return;
     }
     crashed.store(true, Ordering::Relaxed);
