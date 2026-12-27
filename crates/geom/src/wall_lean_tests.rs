@@ -351,6 +351,19 @@ fn a_leaning_wall_cut_by_its_top_line_has_the_area_under_the_line() {
     }
 }
 
+/// Leaning walls drawn far above their roof are joined at the height of the roof, not at the drawn one.
+#[test]
+fn walls_drawn_above_their_top_lines_come_down_to_them() {
+    let was = [strip(v2(0.0, 0.0), v2(6.0, 0.0), 0.3, 9.0), strip(v2(6.0, 0.0), v2(6.0, 5.0), 0.3, 9.0)];
+    let leans = [Lean::new(0.35, 0.7), Lean::new(0.35, 1.5)];
+    let (mut s, mut l) = (was.clone(), leans);
+    raise(&mut s, &mut l, &[vec![vec![(0.0, 3.0), (3.0, 4.0), (6.0, 3.0)]], vec![vec![(0.0, 3.0), (5.0, 3.0)]]]);
+    for i in 0..2 {
+        assert!(close(s[i].height, 4.0, 1e-12), "wall {i}: {}", s[i].height);
+        assert!(close(l[i].k(2.0, 4.0), leans[i].k(2.0, 9.0), 1e-12), "wall {i} keeps its faces");
+    }
+}
+
 /// Walls that end at a roof are made equally high before they are joined at the top, and each face stays in its plane.
 #[test]
 fn walls_under_a_roof_are_raised_to_one_level_with_their_faces_kept() {

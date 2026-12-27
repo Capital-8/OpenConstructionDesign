@@ -447,3 +447,74 @@ fn the_link_is_no_property_of_the_wall() {
         assert!(left.is_empty(), "{schema:?}: {left:?}");
     }
 }
+
+/// Lean, top thickness ratio and drawn height, per wall.
+fn leans(m: &Model) -> Vec<(f64, f64, f64)> {
+    let mut st = m.sql().prepare("SELECT coalesce(lean, 0), coalesce(top_scale, 1), height FROM wall ORDER BY id").unwrap();
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(Result::unwrap).collect()
+}
+
+fn windows(m: &Model) -> Vec<[f64; 4]> {
+    let mut st = m.sql().prepare("SELECT along, width, sill, height FROM opening ORDER BY id").unwrap();
+    st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).unwrap().map(Result::unwrap).collect()
+}
+
+fn volumes(m: &Model) -> Vec<f64> {
+    let mut st = m.sql().prepare("SELECT total(q.volume) FROM wall w LEFT JOIN wall_qty q ON q.wall=w.id GROUP BY w.id ORDER BY w.id").unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+/// The house with a gable wall that leans, and in the second form tapers too.
+fn leaning_house(lined: bool, deg: f64, scale: f64) -> (Model, Vec<i64>) {
+    let (mut m, walls, _) = house(lined);
+    m.set_wall_lean(walls[1], ddc_model::Lean::new(deg.to_radians(), scale)).unwrap();
+    assert!(links(&m)[1].3.is_some(), "it follows the roof as it leans");
+    (m, walls)
+}
+
+#[test]
+fn a_leaning_gable_wall_follows_the_same_roof_after_a_trip() {
+    for (lined, deg, scale) in [(false, 10.0, 1.0), (true, -10.0, 1.0), (false, 6.0, 0.8)] {
+        let (m, _) = leaning_house(lined, deg, scale);
+        for schema in SCHEMAS {
+            let case = format!("{schema:?} lined {lined}, {deg} deg, {scale}");
+            let same = |back: &Model, trip: &str| {
+                assert_eq!(links(back), links(&m), "{case}, {trip}");
+                for (p, q) in leans(back).iter().zip(leans(&m)) {
+                    assert!((p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9 && (p.2 - q.2).abs() < 1e-6, "{case}, {trip}: {p:?} for {q:?}");
+                }
+                for (p, q) in windows(back).iter().zip(windows(&m)) {
+                    assert!(p.iter().zip(q).all(|(a, b)| (a - b).abs() < 1e-5), "{case}, {trip}: window {p:?} for {q:?}");
+                }
+                for (p, q) in volumes(back).iter().zip(volumes(&m)) {
+                    assert!((p - q).abs() < 1e-4, "{case}, {trip}: {p} m3 for {q} m3");
+                }
+            };
+            let t = text(&m, schema);
+            let mut back = read(&t);
+            same(&back, "first trip");
+            again(&mut back, &t);
+            same(&back, "the same file again");
+            same(&read(&text(&back, schema)), "second trip");
+        }
+    }
+}
+
+#[test]
+fn a_leaning_body_changed_elsewhere_is_not_linked() {
+    let (m, _) = leaning_house(false, 10.0, 1.0);
+    for schema in SCHEMAS {
+        let t = text(&m, schema);
+        // the leaning wall is the second one: the others are taken from the list of walls first
+        let class = if t.contains("=IFCWALL(") { "IFCWALL" } else { "IFCWALLSTANDARDCASE" };
+        let line = t.lines().filter(|l| l.contains(&format!("={class}("))).nth(1).expect("the leaning wall");
+        let alone = t.replace(line, &line.replace(&format!("={class}("), "=IFCMARKED("));
+        for dz in [0.3, -0.3] {
+            let moved = raise(&alone, "IFCMARKED", dz).replace("=IFCMARKED(", &format!("={class}("));
+            let back = read(&moved);
+            assert_eq!((links(&back)[1].2, links(&back)[1].3), (0, None), "{schema:?}: moved by {dz}");
+            assert_eq!(linked(&back), linked(&m) - 1, "{schema:?}: the others stay linked");
+        }
+        assert_eq!(linked(&read(&raise(&t, "IFCROOF", 1.0))), 0, "{schema:?}: the roof was moved");
+    }
+}
