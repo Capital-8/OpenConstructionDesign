@@ -2432,7 +2432,7 @@ impl Chunks {
                             let n = rows.len() as u64;
                             // at rest every triangle is drawn: the picture there is the exact one
                             let corner = |k: usize| {
-                                let whole = c.glass || card_culls && rows.len() >= CPU_CULL_MIN;
+                                let whole = c.glass || card_culls;
                                 let b = p.gpu[k].as_ref().filter(|_| closed && !whole)?.tri.closed_box()?;
                                 facing.as_ref()?.corner(b, from)
                             };
