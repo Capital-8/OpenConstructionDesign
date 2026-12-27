@@ -870,7 +870,10 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         widgets::toggle_bare(ui, th, &mut p.small_area_in2, &c.t("settings.small_area_on"));
     });
     row_k(ui, th, c, f, SAMPLE, |ui| {
-        let length = crate::ui_kit::len_text(1.2345, u, crate::units::ui_decimal_mark());
+        let mut length = crate::ui_kit::len_text(1.234_567_8, u, crate::units::ui_decimal_mark());
+        if u == Units::Metric {
+            length = format!("{length} {}", c.t("sb.unit.mm"));
+        }
         ui.label(
             RichText::new(format!("{length} · {} · {}", crate::unit_text::area_ui(12.3456), crate::unit_text::vol_ui(1.23456)))
                 .font(th.font(Role::Numeric))
