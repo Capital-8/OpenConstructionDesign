@@ -1580,10 +1580,10 @@ impl EditorApp {
         let min_h = PanelId::DataTable.min_size().y;
         let avail = ctx.available_rect().height();
         let rows_h = table_rows_h(avail, min_h);
-        let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(rows_h);
+        let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(min_h);
         let panel = egui::TopBottomPanel::bottom(PanelId::DataTable.egui_id())
             .resizable(true)
-            .default_height(if self.prefs.table_height > 0.0 { start_h } else { start_h.max(rows_h) }.min(max_h))
+            .default_height(if self.prefs.table_height > 0.0 { start_h } else { start_h }.min(max_h))
             .min_height(min_h)
             .max_height(max_h)
             .frame(
