@@ -1100,9 +1100,15 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 solids.push(less);
             }
             if let (Some(ax), Some(t)) = (arc, arc_top) {
-                let len = ax.length();
-                let mut us = vec![0.0, len];
-                us.extend(t.iter().map(|q| q.0).filter(|u| *u > 1e-9 && *u < len - 1e-9));
+                // from end to end of the body, as its volume: a corner joint carries it past the axis
+                let (lo, hi) = joined.rings[i]
+                    .iter()
+                    .flatten()
+                    .flat_map(|ring| ring.tessellate(CHORD_SAG))
+                    .map(|q| ax.param_of(q))
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), u| (l.min(u), h.max(u)));
+                let mut us = if lo < hi { vec![lo, hi] } else { vec![] };
+                us.extend(t.iter().map(|q| q.0).filter(|u| *u > lo + 1e-9 && *u < hi - 1e-9));
                 us.sort_by(f64::total_cmp);
                 us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
                 let step = (10f64.to_radians() * ax.radius).max(1e-3);
@@ -1129,10 +1135,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         for (l, layer) in joined.rings[i].iter().enumerate() {
                             for pr in layer {
                                 let mut ring = pr.tessellate(CHORD_SAG);
-                                if s0 > 1e-9 {
+                                if s0 > lo + 1e-9 {
                                     ring = clip_half(&ring, ax.center, ax.tangent_at(s0));
                                 }
-                                if s1 < len - 1e-9 {
+                                if s1 < hi - 1e-9 {
                                     ring = clip_half(&ring, ax.center, ax.tangent_at(s1) * -1.0);
                                 }
                                 if ring.len() < 3 {
@@ -4070,5 +4076,55 @@ mod tests {
         assert!((low - 1.0).abs() < 1e-3, "and drop to its 1.0 at the ends: {low}");
         let rep = validate_ifc(t.as_bytes());
         assert!(rep.is_clean(), "{:?}", rep.errors);
+    }
+    /// A corner joint carries an arc wall past its axis ends: there too the exported body goes on
+    /// along the slope of its top, as the model has it.
+    #[test]
+    fn an_arc_wall_with_corners_keeps_its_slope_past_the_axis_ends() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = |t| LayerSpec { material: "Brick".into(), thickness: t };
+        let wt = m.add_wall_type("ext", &[layer(0.4)]).unwrap();
+        let st = m.add_slab_type("roof", &[layer(0.2)]).unwrap();
+        let (a, b, far) = ((0.0, 0.0), (6.0, 0.0), -4.0);
+        let spec = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 9.0, wall_type: wt, offset0: None };
+        let w = m.add_arc_wall(&spec(a, b), 0.3).unwrap();
+        m.add_wall(&spec(a, (0.0, far))).unwrap();
+        m.add_wall(&spec(b, (6.0, far))).unwrap();
+        let ring = vec![(-2.0, -6.0), (8.0, -6.0), (8.0, 6.0), (-2.0, 6.0)];
+        let kind = ddc_model::RoofKind::Footprint { ring, slopes: vec![None, None, None, Some(20.0)], mansard: None };
+        m.add_roof(&ddc_model::RoofSpec { level: lv, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let line = m.wall_top_profile(w).unwrap().expect("cut by the roof");
+        let ax = ddc_geom::arc::ArcAxis::new(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.3, ddc_geom::Tol::default()).unwrap();
+        let t = export_ifc(&m).unwrap();
+        let e = step_entities(&t);
+        let num = |a: &str| a.trim().parse::<f64>().unwrap_or(f64::NAN);
+        let points = |solid: u32| -> Vec<(f64, f64)> {
+            let poly = &e[&refs(&e[&refs(&e[&solid].1[0])[0]].1[2])[0]];
+            let at = |q: u32| e[&q].1[0].trim_matches(|ch| ch == '(' || ch == ')').split(',').map(num).collect::<Vec<f64>>();
+            refs(&poly.1[0]).into_iter().map(at).map(|c| (c[0], c[1])).collect()
+        };
+        // the arc wall is the one with a row of sectors; its frame is the world
+        let bodies = |wall: &(String, Vec<String>)| -> Vec<u32> {
+            let shapes = refs(&wall.1[6]).into_iter().flat_map(|id| refs(&e[&id].1[2]));
+            shapes.filter(|id| e[id].1[1].contains("Body")).flat_map(|id| refs(&e[&id].1[3])).collect()
+        };
+        let items = e.values().filter(|v| v.0 == "IFCWALL").map(bodies).max_by_key(Vec::len).unwrap();
+        assert!(items.len() >= 6, "faceted into sectors: {}", items.len());
+        let (mut from, mut to, mut low, mut high) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+        for id in items {
+            let b = &e[&id];
+            for (x, y) in points(refs(&b.1[1])[0]) {
+                let u = ax.param_of(ddc_geom::v2(x, y));
+                (from, to) = (from.min(u), to.max(u));
+            }
+            for (_, z) in points(refs(&b.1[2])[0]).into_iter().filter(|p| p.1 > 0.5) {
+                (low, high) = (low.min(z), high.max(z));
+            }
+        }
+        assert!(from < -0.05 && to > ax.length() + 0.05, "the corners go past the axis: {from} to {to}");
+        let at = |u: f64| ddc_geom::top::height_at(&line, u);
+        assert!((low - at(from)).abs() < 1e-3, "the low corner is {low} high, the model has {}", at(from));
+        assert!((high - at(to)).abs() < 1e-3, "the high corner is {high} high, the model has {}", at(to));
     }
 }

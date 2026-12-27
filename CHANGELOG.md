@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
-- An arc wall under two roofs of different height steps from one to the other instead of rising in a ramp, also where a window stands at the step, and at a corner its top goes on down the slope to the outer edge. In an existing project such a wall changes when it or its roof is edited.
+- An arc wall under two roofs of different height steps from one to the other instead of rising in a ramp, also where a window stands at the step, and at a corner its top goes on down the slope to the outer edge. The IFC body follows it. In an existing project such a wall changes when it or its roof is edited; a wall whose stored top already holds a step is drawn with that step as soon as the project opens.
 
 ## 2.1.3 (unreleased)
 
