@@ -893,3 +893,37 @@ fn a_revision_drops_a_terrain_the_model_no_longer_has() {
     ed.model.sql().execute("DELETE FROM toposolid", []).unwrap();
     revise(&mut ed, json!({"typology": "house", "floors": 2, "services": false})).unwrap();
 }
+
+/// Of the elements a revision removes: one with a note or a pin is named with it, a pinned
+/// component or opening stays together with its wall, and one nobody touched goes unnamed.
+#[test]
+fn what_a_person_put_on_an_element_that_goes_is_named_and_a_pinned_one_stays() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    let of = |table: &str| -> Vec<(u32, i64)> { prev.iter().filter(|(_, r)| r.table == table).map(|(rel, r)| (*rel, r.id)).collect() };
+    let (comps, windows) = (of("comp"), of("opening"));
+    let (noted, pinned, plain) = (comps[0], comps[1], comps[2]);
+    let (noted_opening, pinned_opening) = (windows[0], windows[1]);
+    let wall = |ed: &Editor, id: i64| ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
+    let host = wall(&ed, pinned_opening.1);
+    let host_rel = of("wall").into_iter().find(|w| w.1 == host).unwrap().0;
+    for (table, id) in [("comp", noted.1), ("opening", noted_opening.1)] {
+        ed.model.set_prop(table, id, "Note", Some((Value::Text("ask the client".into()), ""))).unwrap();
+    }
+    ed.model.pin(&[("comp", pinned.1), ("opening", pinned_opening.1)]).unwrap();
+    let gone = [noted.0, pinned.0, plain.0, noted_opening.0, pinned_opening.0, host_rel];
+    let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| !gone.contains(rel)).collect();
+    let (_, skips) = step(&mut ed, &prev, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));
+    let there = |table: &str, id: i64| row_hash(&ed.model, table, id).unwrap().is_some();
+    for (table, id) in [("comp", pinned.1), ("opening", pinned_opening.1), ("wall", host)] {
+        assert!(there(table, id), "{table} {id} is gone: {skips:?}");
+    }
+    let named = |table: &str, id: i64| skips.iter().find(|s| s.starts_with(&format!("{table} {id}: "))).cloned().unwrap_or_default();
+    for (table, id) in [("comp", noted.1), ("opening", noted_opening.1)] {
+        assert!(!there(table, id));
+        assert!(named(table, id).ends_with("go with it: Note = ask the client"), "{skips:?}");
+    }
+    assert!(!there("comp", plain.1));
+    assert_eq!(named("comp", plain.1), "");
+}

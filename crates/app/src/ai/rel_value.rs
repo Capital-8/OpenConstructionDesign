@@ -204,13 +204,19 @@ pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssu
 pub fn run_issues(st: &PlanState, deleted: usize) -> Vec<PlanIssue> {
     let (mut gone, mut drawn, mut pinned, mut hand) = (0usize, 0usize, 0usize, 0usize);
     let mut noted: Vec<String> = vec![];
+    let mut noted_runs = 0;
     for it in st.items.iter().filter(|it| it.checked) {
-        let Some(&(g, d)) = st.redrawn.get(&it.id) else { continue };
+        let (g, d) = st.redrawn.get(&it.id).copied().unwrap_or_default();
         (gone, drawn) = (gone + g, drawn + d);
-        for s in st.skips.get(&it.id).into_iter().flatten().filter(|s| s.cat == "mep_run") {
+        for s in st.skips.get(&it.id).into_iter().flatten() {
+            let run = s.cat == "mep_run";
             if s.why.starts_with(super::project_plan::REPLACED) {
                 let edits = s.why.split_once("go with it: ").map_or("", |x| x.1);
-                noted.push(format!("{} ({edits})", s.id));
+                let what = if run { String::new() } else { format!("{} ", s.cat) };
+                noted.push(format!("{what}{} ({edits})", s.id));
+                noted_runs += usize::from(run);
+            } else if !run {
+                continue;
             } else if s.why.starts_with("changed by hand") {
                 hand += 1;
             } else if s.why.starts_with("pinned") {
@@ -222,7 +228,7 @@ pub fn run_issues(st: &PlanState, deleted: usize) -> Vec<PlanIssue> {
     let mut out = vec![];
     // fewer new runs than old ones is a removal, which "rebuilt" would hide
     if gone > 0 && drawn >= gone {
-        let counts = [gone, drawn - gone, noted.len() + hand, pinned].map(|n| n.to_string()).to_vec();
+        let counts = [gone, drawn - gone, noted_runs + hand, pinned].map(|n| n.to_string()).to_vec();
         out.push(warn("ai.issue.runs_rebuilt", counts));
         if deleted > gone {
             out.push(warn("ai.issue.delete_other", vec![(deleted - gone).to_string()]));
