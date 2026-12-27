@@ -589,6 +589,9 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
                 st.thin_set = Some(on);
             }
         });
+    });
+    // a row of their own: with the controls above, the longer languages do not fit in one
+    ui.horizontal(|ui| {
         crate::off_why::gate(ui, !locked(st, TemplateField::Categories), "locked", |ui| {
             if widgets::checkbox(ui, &th, &mut st.draft.show_loads, &t("struct_loads.show")).changed() {
                 st.dirty = true;

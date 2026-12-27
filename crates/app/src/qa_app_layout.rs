@@ -700,6 +700,30 @@ fn qa_3d_hint_wraps_beside_a_large_selection_and_stays() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// One hint at a time over the section box: its own note comes when the navigation hint is gone.
+#[test]
+fn qa_3d_section_box_note_waits_for_the_navigation_hint() {
+    isolate();
+    let screen = (1366.0, 800.0);
+    let mut app: EditorApp = app_in(Lang::En);
+    app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+    let (ctx, mut th) = driven_ctx();
+    step(&mut app, &ctx, &mut th, screen, vec![]);
+    app.run("view.3d");
+    step(&mut app, &ctx, &mut th, screen, vec![]);
+    app.run("view.section_box");
+    let note = |ctx: &egui::Context| ctx.data(|d| d.get_temp::<egui::Rect>(crate::view3d::boxdrag::hint_id()));
+    for _ in 0..6 {
+        step(&mut app, &ctx, &mut th, screen, vec![]);
+        assert!(note(&ctx).is_none(), "two hints at once");
+    }
+    let nav = ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new("layout.v3d_hint"))).flatten();
+    assert!(nav.is_some() && !app.view.nav.hint_used, "the navigation hint is not drawn");
+    app.view.nav.hint_used = true;
+    step(&mut app, &ctx, &mut th, screen, vec![]);
+    assert!(note(&ctx).is_some(), "the note of the section box never comes");
+}
+
 /// The start card of an empty model has its own text path (tiles, lead, hints, recent rows):
 /// in Arabic none of it is drawn unjoined and mirrored.
 #[test]

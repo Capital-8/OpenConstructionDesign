@@ -3751,6 +3751,30 @@ fn vv_window_ru() {
     vv_window(Lang::Ru);
 }
 
+/// The switches at the head of the window show their whole label in every language.
+#[test]
+fn vv_window_switches_fit_in_every_language() {
+    let mut bad = vec![];
+    for &lang in Lang::ALL {
+        crate::with_test_locale(lang, || {
+            let mut app = app_neutral(lang);
+            crate::view_gfx_ui::open_vv_for_layout(false);
+            let p = probe("view.vv", |ctx| crate::view_gfx_ui::frame(&mut app, ctx));
+            for key in ["view_gfx.vv.thin", "struct_loads.show", "view_gfx.vv.marks"] {
+                let label = crate::tr(key, &[]);
+                let drawn = ddc_ui::rtl::display(&label).into_owned();
+                if !p.controls.iter().any(|c| c.label == label || c.label == drawn) {
+                    bad.push(format!("{lang:?}: no switch {label:?}"));
+                }
+                if p.elided.iter().any(|e| *e == label || *e == drawn) {
+                    bad.push(format!("{lang:?}: {label:?} is cut"));
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 // Confirm and question dialogs: delete with dependents, close with unsaved work, phase and
 // template delete, failed save, closing note, blocking model error. Long Russian names and
 // three drafts; the safe action is the default, the danger action never answers Enter, Esc
