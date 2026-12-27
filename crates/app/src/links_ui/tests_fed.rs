@@ -463,7 +463,7 @@ fn host_edit_never_touches_link_render_sources() {
     st.rev3d += 1;
     sync(&mut st, &mut a, &ctx);
     a.links = st;
-    let rev3d = a.links.rev3d();
+    let rev3d = a.links.rev3d(&a.ed);
     let g1 = groups(&a.links, &a.ed, &Default::default());
     assert!(!g1.is_empty());
     let (b0, p0) = (source::builds(), source::placements());
@@ -488,7 +488,7 @@ fn host_edit_never_touches_link_render_sources() {
     assert_eq!(source::builds() - b0, 0, "0 link rebuilds on host edits");
     assert_eq!(source::placements() - p0, 0, "not even new matrices");
     assert_eq!(
-        a.links.rev3d(),
+        a.links.rev3d(&a.ed),
         rev3d,
         "host edits leave the link set as is"
     );
@@ -529,6 +529,48 @@ fn host_base_rebuilds_the_scene_without_composing_the_host() {
     let again = b.scene();
     assert!(Arc::ptr_eq(&host.meshes[0], &again.meshes[0]));
     assert_eq!(host.bounds.map(|x| x.max), again.bounds.map(|x| x.max));
+}
+
+/// A click finds the element under it, and what it did not touch stays the same allocation, in a
+/// model with a colour of its own too.
+#[test]
+fn a_pick_in_a_big_link_copies_only_its_own_batch() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/big.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    // boxes of ever other height share no shape, so they fill several batches
+    let n = 6000;
+    let elems: Vec<load::Elem> = (0..n)
+        .map(|i| {
+            let mut e = cube([(i % 100) as f64 * 2.0, (i / 100) as f64 * 2.0, 0.0]);
+            let low = e.body.pos.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
+            for p in e.body.pos.iter_mut().filter(|p| p[2] > low + 1e-6) {
+                p[2] += i as f64 * 1e-3;
+            }
+            e
+        })
+        .collect();
+    let want = 4321usize;
+    let corner = elems[want].body.pos[0];
+    st.loaded.insert(id, Loaded::new(load::finish(elems, vec![], 1)));
+    st.colors.insert(id, 0x3b82f6);
+    let vis = crate::isolate::Vis::default();
+    let before = groups(&st, &a.ed, &vis);
+    assert!(before.len() > 2, "{} batches", before.len());
+    let p = a.ed.scene_origin().to_scene(st.list[0].xf.apply(corner));
+    let hit = pick::at(&st, &a.ed, &vis, p).expect("the corner of a box is on it");
+    assert_eq!(hit.1 as usize, want);
+    a.ed.link_pick = Some(hit);
+    let after = groups(&st, &a.ed, &vis);
+    let kept = before.iter().filter(|b| after.iter().any(|x| Arc::ptr_eq(&b.proto, &x.proto) && Arc::ptr_eq(&b.inst, &x.inst))).count();
+    assert_eq!(kept, before.len() - 1, "of {} batches", before.len());
+    let tris = |g: &[ddc_render::Instanced]| g.iter().map(|g| g.inst.len() * g.proto.triangles.len()).sum::<usize>();
+    assert_eq!(tris(&after), tris(&before), "nothing lost, nothing twice");
 }
 
 #[test]
