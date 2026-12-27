@@ -144,7 +144,7 @@ fn links_follow_model_undo_and_snaps_append() {
     a.ed.reload().unwrap();
     assert!(!a.ed.tool.link_walls.is_empty());
     a.links = st;
-    let sc = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]));
+    let sc = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]), &Default::default());
     assert!(sc.meshes.is_empty(), "no link geometry in host meshes");
     assert!(sc.instanced.iter().any(|g| g.proto.element == LINK_ELEMENT));
     // hiding is one operation; undo restores visibility
@@ -155,7 +155,7 @@ fn links_follow_model_undo_and_snaps_append() {
         Act::Update(id, Transform::default(), false),
     );
     a.links = st;
-    assert!(groups(&a.links, &a.ed).is_empty());
+    assert!(groups(&a.links, &a.ed, &Default::default()).is_empty());
     a.ed.undo();
     assert!(a.ed.model.link(id).unwrap().unwrap().visible);
     // undoing an add removes the link and its data

@@ -347,6 +347,8 @@ pub struct Editor {
     /// Level and schema of the last full reload: the scoped reload patches only those lists.
     scoped_key: Option<(i64, i64)>,
     pub selection: Vec<Sel>,
+    /// The element of a linked model picked in 3D: read only, so it is not part of the selection.
+    pub link_pick: Option<crate::isolate::LinkEl>,
     /// Openings of the current floor (side/hinges are read from the model).
     pub openings: Vec<Placed>,
     /// Openings whose fill is a linked component (opening to component): plan and 3D draw the
@@ -632,6 +634,7 @@ impl Editor {
             plan_joined: false,
             scoped_key: None,
             selection: vec![],
+            link_pick: None,
             openings: vec![],
             opening_filled: Default::default(),
             fills: Default::default(),

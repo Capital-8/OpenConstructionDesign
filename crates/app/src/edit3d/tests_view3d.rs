@@ -713,3 +713,56 @@ fn a_saved_view_is_renamed_in_place_and_undo_brings_the_name_back() {
     assert!(r.a.run("edit.undo"));
     assert_eq!(r.a.ed.model.view3d(first).unwrap().name, "First");
 }
+
+#[test]
+fn an_element_of_a_linked_model_is_picked_hidden_and_isolated() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let own = r.walls()[0];
+    let (level, top) = (r.a.ed.level, 6.0);
+    // two walls of different length: both lie in one batch of the link
+    crate::links_ui::link_walls(&mut r.a, &r.ctx, &[((0.0, 2.0), (4.0, 2.0)), ((0.0, 5.0), (3.0, 5.0))], top - 3.0);
+    r.settle();
+    let tris = |r: &Rig| -> usize {
+        let of = |g: &&ddc_render::Instanced| g.proto.element == crate::scene_ids::LINK;
+        r.a.scene.instanced.iter().filter(of).map(|g| g.inst.len() * g.proto.triangles.len()).sum()
+    };
+    let host = |r: &Rig| r.a.scene.meshes.iter().any(|m| r.a.ed.sel_of_element(m.element) == Some(Sel::Wall(own)));
+    let all = tris(&r);
+    assert!(all > 0 && host(&r), "both models are drawn");
+    let click = |r: &mut Rig| {
+        r.click([2.0, 2.0, top]);
+        crate::links_ui::frame(&mut r.a, &r.ctx);
+        r.settle();
+    };
+    click(&mut r);
+    assert!(r.a.ed.link_pick.is_some(), "the linked wall is picked");
+    assert!(r.status().contains("site"), "it says whose it is: {}", r.status());
+    assert_eq!(r.a.ed.level, level, "a click on a linked model is no level switch");
+    assert!(r.a.ed.selection.is_empty(), "no edit command gets it");
+    assert_eq!(tris(&r), all, "a picked element is drawn once");
+
+    assert!(r.a.run("mod.hide"));
+    r.settle();
+    let left = tris(&r);
+    assert!(left > 0 && left < all, "one linked wall of two is hidden: {left} of {all}");
+    assert!(host(&r));
+    r.a.plan.b.vis.reset();
+    r.settle();
+    assert_eq!(tris(&r), all);
+
+    click(&mut r);
+    assert!(r.a.run("mod.isolate"));
+    r.settle();
+    assert_eq!(tris(&r), all - left, "only the picked linked wall stays");
+    assert!(!host(&r));
+    r.a.plan.b.vis.reset();
+
+    // isolating an element of this model leaves no linked model around it
+    r.a.ed.selection = vec![Sel::Wall(own)];
+    crate::links_ui::frame(&mut r.a, &r.ctx);
+    assert!(r.a.ed.link_pick.is_none(), "a selection ends the pick");
+    assert!(r.a.run("mod.isolate"));
+    r.settle();
+    assert_eq!(tris(&r), 0);
+    assert!(host(&r));
+}
