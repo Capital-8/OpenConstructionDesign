@@ -6467,6 +6467,45 @@ fn option_bar_narrow(lang: Lang) {
     }
 }
 
+/// A narrow window has a low row and a bar that scrolls sideways: the scroll bar takes no
+/// height from it, so no text is cut and nothing grows below the row.
+#[test]
+fn an_overflowing_option_bar_keeps_its_low_row_whole() {
+    let mut a = app_in(Lang::De);
+    wall_tool_on(&mut a);
+    let ctx = font_ctx();
+    ctx.style_mut(|s| s.spacing.scroll = ddc_ui::theme::scroll_style());
+    let t = crate::shell::tokens(&a.sh.theme);
+    let h = crate::shell::fold::COMPACT_ROW_H;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(OPT_NARROW.0, OPT_NARROW.1));
+    let (mut out, mut drawn) = (egui::FullOutput::default(), 0.0);
+    for _ in 0..4 {
+        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        out = ctx.run(input, |ctx| {
+            let bar = egui::TopBottomPanel::top(OPT_BAR).frame(egui::Frame::NONE).exact_height(h);
+            drawn = bar
+                .show(ctx, |ui| {
+                    ui.horizontal_centered(|ui| a.tool_bar(ui, &t, &mut vec![]));
+                })
+                .response
+                .rect
+                .height();
+        });
+    }
+    assert!(drawn <= h + EPS, "the bar grew to {drawn}");
+    let mut texts = 0;
+    for c in &out.shapes {
+        let egui::Shape::Text(text) = &c.shape else { continue };
+        let r = c.shape.visual_bounding_rect();
+        if r.left() >= OPT_NARROW.0 {
+            continue;
+        }
+        texts += 1;
+        assert!(c.clip_rect.bottom() + EPS >= r.bottom(), "{:?} cut at {:?}", text.galley.text(), c.clip_rect);
+    }
+    assert!(texts > 0, "nothing was drawn");
+}
+
 /// A selection shows the Modify tools in the bar itself, named and whole, each with its typed
 /// code in the tooltip; a click runs the tool.
 fn option_bar_offers_modify(lang: Lang) {
