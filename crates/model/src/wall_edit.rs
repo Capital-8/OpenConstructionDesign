@@ -159,8 +159,19 @@ pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>,
     if !has_table(db, "wall_join")? {
         return Ok(out);
     }
+    // few walls have a row: for a whole level only those are read
+    let has: Option<std::collections::HashSet<i64>> = if ids.len() > crate::ONE_BY_ONE {
+        let mut st = db.prepare_cached("SELECT DISTINCT wall FROM wall_join")?;
+        let walls = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Some(walls)
+    } else {
+        None
+    };
     let mut st = db.prepare_cached("SELECT end_, kind, allowed FROM wall_join WHERE wall=?1")?;
     for (k, id) in ids.iter().enumerate() {
+        if has.as_ref().is_some_and(|h| !h.contains(id)) {
+            continue;
+        }
         let rows: Vec<(i64, String, bool)> = st
             .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<Result<_, _>>()?;

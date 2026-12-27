@@ -1085,9 +1085,22 @@ impl Model {
     /// Bottoms of `walls` in order; each slab's shape is built once.
     pub fn wall_base_profiles(&self, walls: &[i64]) -> Result<Vec<Option<Vec<(f64, f64)>>>, Error> {
         let mut sh = Shapes::default();
+        // nearly every wall stands flat: for a whole level only the others are read one by one
+        let shaped: Option<std::collections::HashSet<i64>> = if walls.len() > crate::ONE_BY_ONE {
+            let mut st = self
+                .db
+                .prepare("SELECT wall FROM wall_attach WHERE side='base' UNION SELECT wall FROM wall_profile")?;
+            let ids = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            Some(ids)
+        } else {
+            None
+        };
         walls
             .iter()
-            .map(|&w| base_profile(&self.db, &mut sh, w))
+            .map(|&w| match &shaped {
+                Some(s) if !s.contains(&w) => Ok(None),
+                _ => base_profile(&self.db, &mut sh, w),
+            })
             .collect()
     }
 }

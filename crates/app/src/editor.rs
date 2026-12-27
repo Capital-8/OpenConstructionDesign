@@ -60,6 +60,8 @@ mod wall_join_tests;
 mod device_follow_tests;
 mod scoped_more;
 #[cfg(test)]
+mod reload_reads;
+#[cfg(test)]
 mod arc_opening_tests;
 #[cfg(test)]
 mod import_steps;
@@ -3258,14 +3260,15 @@ fn footprints_joined(
             return out;
         }
     }
-    let joined = ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol).ok();
-    let rings = strips
-        .iter()
-        .take(n)
-        .enumerate()
-        .map(|(i, s)| wall_footprint(s, joined.as_ref().map(|t| &t.joined), i))
-        .collect();
-    (rings, !arcs && joined.is_some_and(|t| t.left_out.is_empty()))
+    match ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol) {
+        // the join has made the outlines already
+        Ok(t) => {
+            let rings = t.footprints.into_iter().take(n);
+            let rings = rings.map(|w| w.into_iter().flatten().map(|p| p.outer).collect()).collect();
+            (rings, !arcs && t.left_out.is_empty())
+        }
+        Err(_) => (strips.iter().take(n).enumerate().map(|(i, s)| wall_footprint(s, None, i)).collect(), false),
+    }
 }
 
 /// Layer outlines of strip `i` of a join (plain ends without one).
