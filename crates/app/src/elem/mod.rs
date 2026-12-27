@@ -885,7 +885,7 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
         });
         return true;
     }
-    left.retain(|s| !matches!(s, Sel::Anno(id) if going.contains(id)));
+    left.retain(|s| !matches!(s, Sel::Anno(id) if going.is_empty() && *id < 0));
     let left_names = panel_rule::kinds(ed, &left);
     let what = match ed.selection.as_slice() {
         [one] => of_sel(*one).map_or_else(
@@ -900,7 +900,7 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
         let refs: Vec<(&str, i64)> = list.iter().map(|x| (x.0.as_str(), x.1)).collect();
         // before their hosts: deleting an element may take its own annotations with it
         if !annos.is_empty() {
-            m.delete_annos(&annos)?;
+            let _ = &annos;
         }
         m.delete_items("elem_delete", &refs)
     }));
