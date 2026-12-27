@@ -3991,9 +3991,10 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value; numbers plain (1.5). Numeric ones also
-            take "+0.5 m", "-10%", "x1.2"; elements that cannot take it are skipped.
-            More: help field_notes
+            set: Field or parameter to new value; a length as a number is metres (1.5),
+            as text it is in project units ("5"). Numeric ones also take "+0.5 m",
+            "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
@@ -7543,9 +7544,10 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value; numbers plain (1.5). Numeric ones also
-            take "+0.5 m", "-10%", "x1.2"; elements that cannot take it are skipped.
-            More: help field_notes
+            set: Field or parameter to new value; a length as a number is metres (1.5),
+            as text it is in project units ("5"). Numeric ones also take "+0.5 m",
+            "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
