@@ -202,14 +202,13 @@ fn form_in(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rec
 }
 
 /// Whether the messages stay clear of `ask` where [`show_clear`] would draw them.
-pub fn clear_of(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rect], ask: Rect) -> bool {
+pub fn clear_of(ctx: &egui::Context, q: &Toasts, bottom: f32, _room: Rect, keep: &[Rect], ask: Rect) -> bool {
     let (n, more) = (q.visible_idx().len(), q.overflow() > 0);
-    let form = form_in(ctx, q, bottom, room, keep);
-    // a card added since the last frame is not in the measured height yet; one title has its own height
-    let least = if form.line && n == 1 { LINE_H } else { stack_height(n, more) };
-    let grown = Vec2::new(form.size.x, form.size.y.max(least));
-    [form.size, grown].into_iter().all(|size| {
-        let p = corner(room, bottom, size, keep);
+    let size = Vec2::new(CARD_W + FRAME_W, stack_height_in(ctx, n, more));
+    // a card added since the last frame is not in the measured height yet
+    let grown = Vec2::new(size.x, size.y.max(stack_height(n, more)));
+    [size, grown].into_iter().all(|size| {
+        let p = corner(ctx.screen_rect(), bottom, size, keep);
         !Rect::from_min_max(p - size, p).intersects(ask)
     })
 }
