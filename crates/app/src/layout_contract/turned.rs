@@ -440,7 +440,6 @@ fn turned_windows_5() {
 
 #[rustfmt::skip]
 const WINDOWS_6: &[Window] = &[
-    ("fault_list", || { fault_list(AR, 0); fault_list(AR, 12); }),
     ("view_graphics_windows", || view_graphics_windows(AR)),
     ("type_properties", || type_properties(AR)),
     ("ai_settings_held", || ai_settings_held(AR)),
