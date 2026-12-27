@@ -1168,12 +1168,19 @@ pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     if let Some(mut row) = mirrored_row(ui) {
         return kv(&mut row, k, v);
     }
-    key(ui, k);
+    let label = key(ui, k).rect;
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
     let font = egui::TextStyle::Body.resolve(ui.style());
     let col = ui.visuals().text_color();
-    let max = VAL_W + GAP + UNIT_W + key_w(ui) * 0.5;
+    // the value grows into the label cell only as far as the label leaves it free
+    let room = match () {
+        // a label with a row of its own leaves the whole cell free
+        _ if label.bottom() <= r.top() => key_w(ui),
+        _ if in_mirrored_row(ui) => label.left() - r.right(),
+        _ => r.left() - label.right(),
+    };
+    let max = WIDGET_W + (room - GAP).max(0.0);
     let v: String = v.into();
     let shown = ddc_ui::rtl::display(&v).into_owned();
     let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, col));
@@ -1183,11 +1190,12 @@ pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
         true => r.left() - GAP - UNIT_W,
         false => r.right() + GAP + UNIT_W - g.size().x,
     };
-    ui.painter().galley(
-        egui::pos2(x, r.center().y - g.size().y / 2.0),
-        g,
-        col,
-    );
+    let at = egui::pos2(x, r.center().y - g.size().y / 2.0);
+    if g.elided {
+        let shown = egui::Rect::from_min_size(at, g.size());
+        ui.interact(shown, ui.id().with(("kv.full", k)), egui::Sense::hover()).on_hover_text(&v);
+    }
+    ui.painter().galley(at, g, col);
     ui.label("");
     ui.end_row();
 }
@@ -1774,6 +1782,44 @@ mod tests {
                 assert!((gap - hint_strip_h()).abs() < 0.5, "{h}: body ends {gap} above");
             } else {
                 assert!(gap.abs() < 0.5, "{h}: low panel keeps a strip of {gap}");
+            }
+        }
+    }
+
+    /// A long read-only value (the description of a door's type) is cut before its name.
+    #[test]
+    fn a_long_value_stays_clear_of_its_label() {
+        for side in [egui::Align::Min, egui::Align::Max] {
+            for wide in [260.0, 340.0] {
+                let ctx = egui::Context::default();
+                ddc_ui::theme::install_fonts(&ctx);
+                let long = "Single swing door, hinged, with frame, threshold and closer. ".repeat(3);
+                let mut found = Vec::new();
+                for _ in 0..3 {
+                    let out = ctx.run(egui::RawInput::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            ui.set_max_width(wide);
+                            ui.with_layout(egui::Layout::top_down(side), |ui| {
+                                props(ui, "t", |ui| kv(ui, "Description", long.as_str()));
+                            });
+                        });
+                    });
+                    found = out
+                        .shapes
+                        .iter()
+                        .filter_map(|c| match &c.shape {
+                            egui::Shape::Text(t) => {
+                                let r = t.galley.rect.translate(t.pos.to_vec2());
+                                Some((t.galley.text().to_owned(), r))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                }
+                let at = |s: &str| found.iter().find(|x| x.0 == s).map(|x| x.1).expect(s);
+                let (label, value) = (at("Description"), at(&long));
+                assert!(!label.intersects(value), "{side:?} {wide}: {label:?} under {value:?}");
+                assert!(value.width() > VAL_W, "{side:?} {wide}: {value:?}");
             }
         }
     }
