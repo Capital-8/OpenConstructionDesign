@@ -121,6 +121,7 @@
  "settings.units_desc": "Dans tous les panneaux et pour chaque nouvel élément",
  "settings.units.metric": "Métriques",
  "settings.units.imperial": "Impériales",
+ "settings.length_decimals": "Décimales des longueurs",
  "settings.area_decimals": "Décimales de surface",
  "settings.volume_decimals": "Décimales du volume",
  "settings.frac": "Fraction de pouce",

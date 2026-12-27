@@ -121,6 +121,7 @@
  "settings.units_desc": "Панел бүр ба шинэ элемент дээр",
  "settings.units.metric": "Метр",
  "settings.units.imperial": "Империал",
+ "settings.length_decimals": "Уртын бутархай орон",
  "settings.area_decimals": "Талбайн аравтын орон",
  "settings.volume_decimals": "Эзлэхүүний аравтын орон",
  "settings.frac": "Инчийн бутархай",

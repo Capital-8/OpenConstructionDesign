@@ -121,6 +121,7 @@
  "settings.units_desc": "У кожній панелі та для нових елементів",
  "settings.units.metric": "Метричні",
  "settings.units.imperial": "Імперські",
+ "settings.length_decimals": "Довжини, знаки після коми",
  "settings.area_decimals": "Десяткові знаки площі",
  "settings.volume_decimals": "Десяткові знаки об'єму",
  "settings.frac": "Дробова частина дюйма",

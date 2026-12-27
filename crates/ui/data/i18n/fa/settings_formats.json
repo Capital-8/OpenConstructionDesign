@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "پس از خروجی گرفتن از کتاب‌کار چه اتفاقی می‌افتد",
+ "settings.length_decimals_desc": "تعداد رقم‌های پس از جداکننده اعشار در میلی‌متر",
  "settings.area_decimals_desc": "ارقام بعد از جداکننده اعشار در مساحت‌ها",
  "settings.volume_decimals_desc": "ارقام بعد از جداکننده اعشار در حجم‌ها",
  "settings.frac_desc": "کوچک‌ترین کسر اینچ در طول‌های امپریال",

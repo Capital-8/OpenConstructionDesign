@@ -121,6 +121,7 @@
  "settings.units_desc": "در هر پنل و هر عنصر جدید",
  "settings.units.metric": "متریک",
  "settings.units.imperial": "امپریال",
+ "settings.length_decimals": "اعشار طول",
  "settings.area_decimals": "ارقام اعشار مساحت",
  "settings.volume_decimals": "ارقام اعشار حجم",
  "settings.frac": "کسر اینچ",

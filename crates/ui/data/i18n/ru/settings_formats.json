@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Что делать после выгрузки книги",
+ "settings.length_decimals_desc": "Знаки после запятой в миллиметрах",
  "settings.area_decimals_desc": "Знаков после запятой в площадях",
  "settings.volume_decimals_desc": "Знаков после запятой в объёмах",
  "settings.frac_desc": "Наименьшая доля дюйма в имперских длинах",

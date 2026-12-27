@@ -121,6 +121,7 @@
  "settings.units_desc": "모든 패널과 새 요소에 적용",
  "settings.units.metric": "미터법",
  "settings.units.imperial": "야드파운드법",
+ "settings.length_decimals": "길이 소수 자릿수",
  "settings.area_decimals": "면적 소수 자릿수",
  "settings.volume_decimals": "체적 소수 자릿수",
  "settings.frac": "인치 분수",

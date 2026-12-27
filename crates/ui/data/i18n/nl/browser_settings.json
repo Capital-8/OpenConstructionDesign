@@ -121,6 +121,7 @@
  "settings.units_desc": "In elk paneel en bij elk nieuw element",
  "settings.units.metric": "Metrisch",
  "settings.units.imperial": "Imperiaal",
+ "settings.length_decimals": "Decimalen voor lengtes",
  "settings.area_decimals": "Oppervlakte-decimalen",
  "settings.volume_decimals": "Volume-decimalen",
  "settings.frac": "Inch-breuk",

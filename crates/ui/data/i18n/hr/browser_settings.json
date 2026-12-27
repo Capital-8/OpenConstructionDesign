@@ -121,6 +121,7 @@
  "settings.units_desc": "U svakom panelu i novom elementu",
  "settings.units.metric": "Metričke",
  "settings.units.imperial": "Imperijalne",
+ "settings.length_decimals": "Decimale duljina",
  "settings.area_decimals": "Decimale površine",
  "settings.volume_decimals": "Decimale volumena",
  "settings.frac": "Razlomak palca",

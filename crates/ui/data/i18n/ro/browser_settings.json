@@ -121,6 +121,7 @@
  "settings.units_desc": "În fiecare panou și pentru fiecare element nou",
  "settings.units.metric": "Metric",
  "settings.units.imperial": "Imperial",
+ "settings.length_decimals": "Zecimale la lungimi",
  "settings.area_decimals": "Zecimale pentru suprafețe",
  "settings.volume_decimals": "Zecimale pentru volum",
  "settings.frac": "Fracție de inch",

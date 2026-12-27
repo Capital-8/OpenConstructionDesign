@@ -121,6 +121,7 @@
  "settings.units_desc": "We wszystkich panelach i nowych elementach",
  "settings.units.metric": "Metryczne",
  "settings.units.imperial": "Imperialne",
+ "settings.length_decimals": "Miejsca po przecinku dla długości",
  "settings.area_decimals": "Miejsca dziesiętne powierzchni",
  "settings.volume_decimals": "Miejsca dziesiętne objętości",
  "settings.frac": "Ułamek cala",

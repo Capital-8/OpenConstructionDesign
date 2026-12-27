@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Жумуш китеби экспорттолгондон кийин эмне болот",
+ "settings.length_decimals_desc": "Миллиметрдеги ондук бөлгүчтөн кийинки цифралар",
  "settings.area_decimals_desc": "Аянттагы ондук бөлгүчтөн кийинки сандар",
  "settings.volume_decimals_desc": "Көлөмдөгү ондук бөлгүчтөн кийинки сандар",
  "settings.frac_desc": "Империялык узундуктардагы эң кичине бөлүк",

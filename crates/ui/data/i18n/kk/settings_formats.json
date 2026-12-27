@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Жұмыс кітабы экспортталғаннан кейін не болады",
+ "settings.length_decimals_desc": "Миллиметрдегі ондық бөлгіштен кейінгі цифрлар",
  "settings.area_decimals_desc": "Аудандардағы бөлгіш нүктеден кейінгі сандар",
  "settings.volume_decimals_desc": "Көлемдердегі бөлгіш нүктеден кейінгі сандар",
  "settings.frac_desc": "Имперлік өлшемдердегі дюймнің ең кіші бөлшегі",

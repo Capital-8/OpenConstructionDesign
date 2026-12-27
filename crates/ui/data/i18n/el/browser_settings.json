@@ -121,6 +121,7 @@
  "settings.units_desc": "Σε κάθε πάνελ και νέο στοιχείο",
  "settings.units.metric": "Μετρικές",
  "settings.units.imperial": "Αγγλοσαξονικές",
+ "settings.length_decimals": "Δεκαδικά μηκών",
  "settings.area_decimals": "Δεκαδικά εμβαδού",
  "settings.volume_decimals": "Δεκαδικά όγκου",
  "settings.frac": "Κλάσμα ίντσας",
