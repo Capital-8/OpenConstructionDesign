@@ -914,7 +914,7 @@ impl Model {
 
     /// [`Model::type_of`] of many rows: one query per table.
     #[allow(clippy::type_complexity)]
-    pub fn types_of(&self, refs: &[(&'static str, i64)]) -> Result<HashMap<(&'static str, i64), (&'static str, i64)>, Error> {
+    pub fn types_of_rows(&self, refs: &[(&'static str, i64)]) -> Result<HashMap<(&'static str, i64), (&'static str, i64)>, Error> {
         let mut out = HashMap::new();
         for (kind, ids) in by_kind(refs) {
             let Some(&(_, tt, col)) = TYPE_OF.iter().find(|t| t.0 == kind) else { continue };
