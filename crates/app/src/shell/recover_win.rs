@@ -11,7 +11,7 @@ use crate::jobs::{Job, Poll};
 use crate::ui_kit as kit;
 use ddc_model::{Model, ProjectLock, SnapInfo, TableDiff};
 use ddc_ui::notify::Level;
-use ddc_ui::theme::{control, icon_size, layout, ribbon, space, stroke, ControlSize, Role};
+use ddc_ui::theme::{control, icon_size, layout, space, stroke, ControlSize, Role};
 use ddc_ui::widgets::{self, Button, Tone};
 use egui::{self, RichText};
 use std::path::{Path, PathBuf};
@@ -1125,7 +1125,7 @@ impl EditorApp {
         let cx = canvas.map_or_else(|| ctx.screen_rect().center().x, |c| c.center().x);
         egui::Area::new(egui::Id::new("recover_banner"))
             .pivot(egui::Align2::CENTER_TOP)
-            .fixed_pos({ let _ = (cx, top); egui::pos2(ctx.screen_rect().center().x, ribbon::TAB_H + space::XL) })
+            .fixed_pos({ let _ = (cx, top); egui::pos2(ctx.screen_rect().center().x, ddc_ui::theme::ribbon::TAB_H + space::XL) })
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
