@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Otvori iznad vrha zida",
+ "warn.opening_above_roof": "Otvor završava na {head}, ali krov ovdje spušta zid na {top}. Spustite otvor za {by} ili podignite krov.",
+ "warn.opening_above_top": "Otvor završava na {head}, ali zid je ovdje visok samo {top}. Spustite otvor za {by} ili povisite zid."
+}

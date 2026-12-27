@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Öffnungen über der Wandoberkante",
+ "warn.opening_above_roof": "Die Öffnung endet bei {head}, das Dach senkt die Wand hier aber auf {top} ab. Öffnung um {by} tiefer setzen oder Dach anheben.",
+ "warn.opening_above_top": "Die Öffnung endet bei {head}, die Wand ist hier aber nur {top} hoch. Öffnung um {by} tiefer setzen oder Wand erhöhen."
+}

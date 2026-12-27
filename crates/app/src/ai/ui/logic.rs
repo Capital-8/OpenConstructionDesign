@@ -450,8 +450,9 @@ pub fn finding_text(cat: &Catalog, f: &ddc_model::checks::Finding) -> String {
 }
 
 pub fn issue_text(cat: &Catalog, issue: &PlanIssue) -> String {
-    let named: Vec<(&str, &str)> = issue.names.iter().zip(&issue.args).map(|(n, v)| (*n, v.as_str())).collect();
-    fill(&cat.tf(issue.text_key, &named), &issue.args)
+    let args: Vec<String> = issue.args.iter().map(|v| crate::shell::warn::problem_text(v)).collect();
+    let named: Vec<(&str, &str)> = issue.names.iter().zip(&args).map(|(n, v)| (*n, v.as_str())).collect();
+    fill(&cat.tf(issue.text_key, &named), &args)
 }
 
 /// Blocking first: the reason Apply is off is the first thing read.

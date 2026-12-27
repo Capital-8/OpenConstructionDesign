@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Devor tepasidan baland ochiqliklar",
+ "warn.opening_above_roof": "Ochiqlik usti {head}, lekin tom bu yerda devorni {top} gacha tushiradi. Ochiqlikni {by} pastga tushiring yoki tomni koʻtaring.",
+ "warn.opening_above_top": "Ochiqlik usti {head}, lekin devor balandligi bu yerda atigi {top}. Ochiqlikni {by} pastga tushiring yoki devorni balandlating."
+}
