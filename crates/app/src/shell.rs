@@ -1654,6 +1654,9 @@ impl EditorApp {
         }
         let bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
+        let own = egui::Rect::from_min_max(ctx.screen_rect().min, egui::pos2(edge, ctx.screen_rect().max.y));
+        let taken = if self.plan.welcome && area.height() < LOW_PLAN { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
+        self.chrome.tasks.popup_base = crate::foot::toast_base(own, area, base, crate::update::POPUP_ROOM, &taken);
         // a message never lies over the question about pictures: beside it, or after the answer
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();

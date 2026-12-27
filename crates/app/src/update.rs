@@ -1158,13 +1158,15 @@ pub fn finish(o: Outcome, manual: bool) {
     });
 }
 
+/// What the popup needs free to come, more than it takes.
+pub(crate) const POPUP_ROOM: egui::Vec2 =
+    egui::vec2(ddc_ui::theme::layout::TOAST_W + 2.0 * space::MD, 2.0 * ddc_ui::widgets::toasts::CARD_H);
+
 /// A dialog stands over the window, or a window in the corner of the messages.
 fn corner_taken(app: &EditorApp, ctx: &egui::Context) -> bool {
     let screen = ctx.screen_rect();
-    let room = egui::vec2(
-        ddc_ui::theme::layout::TOAST_W + 3.0 * space::MD,
-        app.chrome.tasks.toast_base + 2.0 * ddc_ui::widgets::toasts::CARD_H,
-    );
+    // not the place of the messages: that one moves with the popup, which would come and go
+    let room = POPUP_ROOM + egui::vec2(space::MD, app.chrome.tasks.popup_base);
     let max = egui::pos2(app.popup_edge(ctx), screen.max.y);
     let corner = egui::Rect::from_min_max(max - room, max);
     let windows: Vec<egui::Id> = ctx.memory(|m| {

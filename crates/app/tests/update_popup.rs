@@ -313,6 +313,50 @@ fn update_popup_steps_aside_for_a_tool() {
     assert!(w.shown(), "stepping aside is not closing");
 }
 
+/// Beside a window of any height the popup stands or waits; it never does both in turn.
+#[test]
+fn update_popup_is_steady_beside_a_window_of_any_height() {
+    let _g = alone();
+    stored(NEWER, Freq::Daily, "");
+    let id = Id::new("test.window");
+    let mut w = Win::start(false);
+    w.size = egui::vec2(1366.0, 768.0);
+    house(&mut w.a);
+    w.frames(8);
+    assert!(w.shown(), "no popup without the window");
+    let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+    let (mut stood, mut waited, mut fails) = (0, 0, vec![]);
+    for low in (440..=720).step_by(8) {
+        let window = Rect::from_min_max(egui::pos2(popup.left(), 200.0), egui::pos2(popup.right(), low as f32));
+        let mut seen = vec![];
+        for _ in 0..14 {
+            w.t += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, w.size)),
+                time: Some(w.t),
+                ..Default::default()
+            };
+            let _ = w.ctx.clone().run(input, |c| {
+                w.a.ui(c, None);
+                ddc_ui::z::window(c, id);
+                egui::Area::new(id).order(egui::Order::Middle).fixed_pos(window.min).constrain(false).show(c, |ui| {
+                    ui.allocate_space(window.size());
+                });
+            });
+            seen.push(w.shown());
+        }
+        // the first frames still know the window of the step before
+        let seen = &seen[4..];
+        if seen.iter().any(|s| *s != seen[0]) {
+            fails.push(format!("window down to {low}: {seen:?}"));
+        }
+        stood += usize::from(seen[0]);
+        waited += usize::from(!seen[0]);
+    }
+    assert!(fails.is_empty(), "the popup comes and goes:\n{}", fails.join("\n"));
+    assert!(stood > 0 && waited > 0, "stood {stood}, waited {waited}");
+}
+
 #[test]
 fn update_popup_stands_inside_the_window_above_the_status_bar() {
     let _g = alone();
