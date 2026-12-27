@@ -107,7 +107,11 @@ struct WebApp {
     app: EditorApp,
     host: Rc<RefCell<Host>>,
     canvas: web_sys::HtmlCanvasElement,
+    /// The last 16 watched frames that got wheel events, for `screen`.
+    wheel: WheelLog,
 }
+
+type WheelLog = std::collections::VecDeque<serde_json::Value>;
 
 impl eframe::App for WebApp {
     // WebRunner::app_mut downcasts through this; without it every WebEditor call panics
@@ -138,7 +142,14 @@ impl eframe::App for WebApp {
         crate::web_stop::copy_kept(self.app.web_keep.as_ref().is_some_and(|k| k.any()));
         crate::web_stop::drawn();
         let rev = self.app.ed.revision;
-        let snap = self.host.borrow().watch.then(|| screen_json(&self.app, ctx, self.host.borrow().frames + 1));
+        let (watch, frame) = {
+            let h = self.host.borrow();
+            (h.watch, h.frames + 1)
+        };
+        let snap = watch.then(|| {
+            log_wheel(&mut self.wheel, &self.app, ctx, frame);
+            screen_json(&self.app, ctx, frame, &self.wheel)
+        });
         let mut h = self.host.borrow_mut();
         h.frames += 1;
         if let Some(s) = snap {
@@ -185,27 +196,20 @@ impl eframe::App for WebApp {
     }
 }
 
-thread_local! {
-    static WHEEL_FRAMES: RefCell<std::collections::VecDeque<serde_json::Value>> = const { RefCell::new(std::collections::VecDeque::new()) };
-}
-
 /// The last 16 watched frames that got wheel events: how many, the layer under the pointer, whether
 /// a button counted as down, and the 3D camera after the frame.
-fn wheel_frames(a: &EditorApp, ctx: &egui::Context, frame: u64) -> Vec<serde_json::Value> {
+fn log_wheel(log: &mut WheelLog, a: &EditorApp, ctx: &egui::Context, frame: u64) {
     let (n, at, down) = ctx.input(|i| {
         let n = i.events.iter().filter(|e| matches!(e, egui::Event::MouseWheel { .. })).count();
         (n, i.pointer.latest_pos(), i.pointer.any_down())
     });
-    WHEEL_FRAMES.with_borrow_mut(|w| {
-        if n > 0 {
-            let under = at.and_then(|p| ctx.layer_id_at(p)).map(|l| format!("{l:?}"));
-            w.push_back(serde_json::json!({ "frame": frame, "events": n, "under": under, "down": down, "camera": camera_json(a) }));
-            if w.len() > 16 {
-                w.pop_front();
-            }
+    if n > 0 {
+        let under = at.and_then(|p| ctx.layer_id_at(p)).map(|l| format!("{l:?}"));
+        log.push_back(serde_json::json!({ "frame": frame, "events": n, "under": under, "down": down, "camera": camera_json(a) }));
+        if log.len() > 16 {
+            log.pop_front();
         }
-        w.iter().cloned().collect()
-    })
+    }
 }
 
 fn camera_json(a: &EditorApp) -> serde_json::Value {
@@ -214,7 +218,7 @@ fn camera_json(a: &EditorApp) -> serde_json::Value {
 }
 
 /// What this frame paints (`WebEditor::screen`): texts and walls in CSS pixels of the canvas.
-fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64) -> String {
+fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64, wheel: &WheelLog) -> String {
     let z = ctx.zoom_factor();
     let texts: Vec<_> = crate::web_probe::painted(ctx)
         .iter()
@@ -242,7 +246,7 @@ fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64) -> String {
         "texts": texts,
         "walls": walls,
         "camera": camera_json(a),
-        "wheel_frames": wheel_frames(a, ctx, frame),
+        "wheel_frames": wheel,
     })
     .to_string()
 }
@@ -340,7 +344,7 @@ impl WebEditor {
                         h.seen = app.ed.revision;
                         h.ctx = Some(cc.egui_ctx.clone());
                     }
-                    Ok(Box::new(WebApp { app, host, canvas: canvas_for_app }))
+                    Ok(Box::new(WebApp { app, host, canvas: canvas_for_app, wheel: WheelLog::new() }))
                 }),
             )
             .await
