@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use super::load::{Elem, LinkWall};
 
 /// Version of the import + derive pipeline written into the cache; bump when its output changes.
-pub const IMPORTER: u32 = 6;
+pub const IMPORTER: u32 = 7;
 /// Default size limit of one cache folder, MB (`DDC_LINK_CACHE_MB` overrides).
 pub const LIMIT_MB: u64 = 20 * 1024;
 /// Unfinished files older than this are left-overs of a crash.
@@ -207,7 +207,7 @@ CREATE TABLE link_cache_elem(seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, id INT
     guid TEXT NOT NULL, role INTEGER NOT NULL, pos BLOB NOT NULL, tri BLOB NOT NULL, domain TEXT NOT NULL,
     name TEXT NOT NULL);
 CREATE TABLE link_cache_wall(seq INTEGER PRIMARY KEY, ax REAL, ay REAL, bx REAL, by REAL,
-    z0 REAL, z1 REAL, half REAL, mid REAL, bulge REAL);
+    z0 REAL, z1 REAL, half REAL, mid REAL, bulge REAL, wall INTEGER NOT NULL);
 ";
 
 fn meta(db: &Connection) -> rusqlite::Result<HashMap<String, String>> {
@@ -248,10 +248,11 @@ fn read_db(db: &Connection, key: &Key) -> rusqlite::Result<Option<Cached>> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut st =
-        db.prepare("SELECT ax, ay, bx, by, z0, z1, half, mid, bulge FROM link_cache_wall ORDER BY seq")?;
+        db.prepare("SELECT ax, ay, bx, by, z0, z1, half, mid, bulge, wall FROM link_cache_wall ORDER BY seq")?;
     let walls = st
         .query_map([], |r| {
             Ok(LinkWall {
+                id: r.get(9)?,
                 a: (r.get(0)?, r.get(1)?),
                 b: (r.get(2)?, r.get(3)?),
                 z0: r.get(4)?,
@@ -341,12 +342,12 @@ fn fill(
             ])?;
         }
         let mut st = tx.prepare(
-            "INSERT INTO link_cache_wall(seq, ax, ay, bx, by, z0, z1, half, mid, bulge) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+            "INSERT INTO link_cache_wall(seq, ax, ay, bx, by, z0, z1, half, mid, bulge, wall) \
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
         )?;
         for (i, w) in walls.iter().enumerate() {
             st.execute(params![
-                i as i64, w.a.0, w.a.1, w.b.0, w.b.1, w.z0, w.z1, w.half, w.mid, w.bulge
+                i as i64, w.a.0, w.a.1, w.b.0, w.b.1, w.z0, w.z1, w.half, w.mid, w.bulge, w.id
             ])?;
         }
         let mut st = tx.prepare("INSERT INTO link_cache_meta(k, v) VALUES (?1, ?2)")?;

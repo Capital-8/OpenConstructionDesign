@@ -58,8 +58,8 @@ type PlaceKey = (Transform, [u64; 3]);
 /// Links up to this many triangles are cut for the plan on the UI thread (well under 16 ms).
 const INLINE_PLAN_TRIS: usize = 20_000;
 
-/// Plan lines, the element of each (its place in the link's list) and the snaps.
-type PlanCut = (Vec<(V2, V2)>, Vec<u32>, Vec<SnapWall>);
+/// Plan lines and snaps, each with its element (its place in the link's list).
+type PlanCut = (Vec<(V2, V2)>, Vec<u32>, Vec<SnapWall>, Vec<u32>);
 
 fn plan_of(elems: &[load::Elem], walls: &[load::LinkWall], xf: &Transform, zc: f64) -> PlanCut {
     let (mut plan, mut of) = (vec![], vec![]);
@@ -68,7 +68,18 @@ fn plan_of(elems: &[load::Elem], walls: &[load::LinkWall], xf: &Transform, zc: f
         of.resize(plan.len(), i as u32);
     }
     let snaps = derive::snap_walls(walls, &plan, xf, zc);
-    (plan, of, snaps)
+    // `snap_walls` gives the snaps of the walls in their order, then one per line or none
+    let wall_elem: HashMap<i64, u32> =
+        elems.iter().enumerate().filter(|(_, e)| e.kind == "wall").map(|(i, e)| (e.id, i as u32)).collect();
+    let mut snap_of = vec![];
+    for w in walls {
+        let n = derive::snap_walls(std::slice::from_ref(w), &[], xf, zc).len();
+        snap_of.resize(snap_of.len() + n, wall_elem.get(&w.id).copied().unwrap_or(u32::MAX));
+    }
+    if snaps.len() > snap_of.len() {
+        snap_of.extend_from_slice(&of);
+    }
+    (plan, of, snaps, snap_of)
 }
 
 struct Loaded {
@@ -78,6 +89,7 @@ struct Loaded {
     plan: Vec<(V2, V2)>,
     plan_elem: Vec<u32>,
     snaps: Vec<SnapWall>,
+    snap_elem: Vec<u32>,
     /// 3D groups at the last placement: the same `Arc`s while placement and level are unchanged.
     placed: Mutex<Option<((PlaceKey, Option<u32>), Arc<Vec<ddc_render::Instanced>>)>>,
     /// Plan cut of a big link running off the UI thread, for this position and cut height.
@@ -92,6 +104,7 @@ impl Loaded {
             plan: vec![],
             plan_elem: vec![],
             snaps: vec![],
+            snap_elem: vec![],
             placed: Mutex::new(None),
             plan_job: None,
         }
@@ -136,6 +149,8 @@ pub struct State {
     icons: ddc_ui::icons::IconCache,
     clash: Option<(i64, clash::Found)>,
     snaps_dirty: bool,
+    /// What was hidden when the snaps were gathered ([`crate::isolate::Vis::link_key`]).
+    snaps_vis: Option<(std::mem::Discriminant<crate::isolate::Temp>, HashSet<crate::isolate::LinkEl>)>,
     /// Links waiting to load (autoload, "reload all").
     queue: VecDeque<i64>,
     /// Watching link files for changes.
@@ -428,8 +443,8 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             continue;
         }
         if ld.data.source.tris <= INLINE_PLAN_TRIS {
-            let (plan, of, snaps) = plan_of(&ld.data.elems, &ld.data.walls, &l.xf, zc);
-            (ld.plan, ld.plan_elem, ld.snaps, ld.key) = (plan, of, snaps, Some(want));
+            let (plan, of, snaps, snap_of) = plan_of(&ld.data.elems, &ld.data.walls, &l.xf, zc);
+            (ld.plan, ld.plan_elem, ld.snaps, ld.snap_elem, ld.key) = (plan, of, snaps, snap_of, Some(want));
             changed = true;
             continue;
         }
@@ -447,8 +462,8 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         }
         if let Some((k, rx)) = &ld.plan_job {
             match rx.try_recv() {
-                Ok((plan, of, snaps)) => {
-                    (ld.plan, ld.plan_elem, ld.snaps, ld.key) = (plan, of, snaps, Some(*k));
+                Ok((plan, of, snaps, snap_of)) => {
+                    (ld.plan, ld.plan_elem, ld.snaps, ld.snap_elem, ld.key) = (plan, of, snaps, snap_of, Some(*k));
                     ld.plan_job = None;
                     changed = true;
                 }
@@ -467,7 +482,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         st.snaps_dirty = true;
         ctx.request_repaint();
     }
-    sync_snaps(st, &mut a.ed);
+    sync_snaps(st, &mut a.ed, &a.plan.b.vis);
 }
 
 /// The finished link clash check, on the UI thread; a failure is never shown as "no clashes".
@@ -487,8 +502,9 @@ pub(crate) fn clash_done(a: &mut EditorApp, link: i64, res: Result<clash::Found,
 
 /// Snaps of visible links go in a separate tool list (`tool.link_walls`), not in the
 /// host wall snaps: rebuilding those does not overwrite them and does not depend on their count.
-fn sync_snaps(st: &mut State, ed: &mut Editor) {
-    if !st.snaps_dirty {
+fn sync_snaps(st: &mut State, ed: &mut Editor, vis: &crate::isolate::Vis) {
+    let key = vis.link_key();
+    if !st.snaps_dirty && st.snaps_vis.as_ref() == Some(&key) {
         return;
     }
     ed.tool.link_walls = st
@@ -496,9 +512,13 @@ fn sync_snaps(st: &mut State, ed: &mut Editor) {
         .iter()
         .filter(|l| l.visible)
         .filter_map(|l| st.loaded.get(&l.id))
-        .flat_map(|ld| ld.snaps.iter().copied())
+        .flat_map(|ld| {
+            let serial = ld.data.source.serial;
+            let seen = ld.snaps.iter().zip(&ld.snap_elem).filter(move |(_, e)| vis.link_visible((serial, **e)));
+            seen.map(|(s, _)| *s)
+        })
         .collect();
-    st.snaps_dirty = false;
+    (st.snaps_dirty, st.snaps_vis) = (false, Some(key));
 }
 
 /// 3D hook: instance groups of visible loaded links (gray, read only), each link is
