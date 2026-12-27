@@ -6,7 +6,7 @@
 use super::project_plan;
 use ddc_model::{ElKey, Model};
 use rusqlite::types::Value;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Tables whose rows lie on the storey of their `level`.
 pub(super) const ON_LEVEL: &[&str] = &[
@@ -99,16 +99,46 @@ fn crossing(m: &Model, level: i64) -> Result<Vec<i64>, ddc_model::Error> {
     Ok(rows.into_iter().filter(|r| inside(&r.1)).map(|r| r.0).collect())
 }
 
-fn element(m: &Model, t: &str, id: i64, out: &mut Rows) -> Result<(), ddc_model::Error> {
-    let mut v = texts(m, &format!("SELECT * FROM {t} WHERE id=?1"), id)?;
-    for (part, owner, _) in PARTS.iter().filter(|p| p.2 == t) {
-        let mut rows = texts(m, &format!("SELECT * FROM {part} WHERE {owner}=?1"), id)?;
-        rows.sort();
-        v.extend(rows);
+/// The rows of `sql` as text, by the owner id in their first column.
+fn grouped(m: &Model, sql: &str, ids: &str) -> Result<HashMap<i64, Vec<String>>, ddc_model::Error> {
+    let mut st = m.sql().prepare_cached(sql)?;
+    let n = st.column_count();
+    let mut out: HashMap<i64, Vec<String>> = HashMap::new();
+    let mut rows = st.query([ids])?;
+    while let Some(r) = rows.next()? {
+        let v: Vec<Value> = (1..n).map(|i| r.get(i)).collect::<Result<_, _>>()?;
+        out.entry(r.get(0)?).or_default().push(format!("{v:?}"));
     }
-    let props = format!("SELECT key, value, unit FROM prop WHERE kind='{t}' AND ref=?1 ORDER BY key");
-    v.extend(texts(m, &props, id)?);
-    out.insert((t.to_string(), id), v);
+    Ok(out)
+}
+
+/// The rows of the elements `ids` of table `t` with their parts and properties, one query a table.
+fn elements(m: &Model, t: &str, ids: &[i64], out: &mut Rows) -> Result<(), ddc_model::Error> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let list = format!("[{}]", ids.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
+    const IN: &str = "IN (SELECT value FROM json_each(?1))";
+    let mut own = grouped(m, &format!("SELECT id, * FROM {t} WHERE id {IN}"), &list)?;
+    let mut parts = vec![];
+    for (part, owner, _) in PARTS.iter().filter(|p| p.2 == t) {
+        parts.push(grouped(m, &format!("SELECT {owner}, * FROM {part} WHERE {owner} {IN}"), &list)?);
+    }
+    let mut props = grouped(
+        m,
+        &format!("SELECT ref, key, value, unit FROM prop WHERE kind='{t}' AND ref {IN} ORDER BY ref, key"),
+        &list,
+    )?;
+    for &id in ids {
+        let mut v = own.remove(&id).unwrap_or_default();
+        for part in &mut parts {
+            let mut rows = part.remove(&id).unwrap_or_default();
+            rows.sort();
+            v.extend(rows);
+        }
+        v.extend(props.remove(&id).unwrap_or_default());
+        out.insert((t.to_string(), id), v);
+    }
     Ok(())
 }
 
@@ -128,13 +158,9 @@ fn rows_on(m: &Model, level: i64) -> Result<Rows, ddc_model::Error> {
             .prepare_cached(&format!("SELECT id FROM {t} WHERE level=?1 ORDER BY id"))?
             .query_map([level], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        for id in ids {
-            element(m, t, id, &mut out)?;
-        }
+        elements(m, t, &ids, &mut out)?;
     }
-    for id in crossing(m, level)? {
-        element(m, "mep_run", id, &mut out)?;
-    }
+    elements(m, "mep_run", &crossing(m, level)?, &mut out)?;
     Ok(out)
 }
 
@@ -210,5 +236,83 @@ mod tests {
     fn a_run_knows_its_lowest_and_highest_point() {
         assert_eq!(rise("0 0 2.5;0 0 9"), Some((2.5, 9.0)));
         assert_eq!(rise(""), None);
+    }
+
+    /// Walls with an opening and a property on the lowest level of a new model.
+    fn walls(n: usize, level: i64, wall_type: i64, m: &mut Model, y: f64) -> Vec<i64> {
+        let specs: Vec<ddc_model::WallSpec> = (0..n)
+            .map(|i| ddc_model::WallSpec {
+                a: (0.0, y + i as f64),
+                b: (6.0, y + i as f64),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .collect();
+        let ids = m.add_walls(&specs).unwrap();
+        let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        for &id in &ids {
+            m.add_opening(id, &door).unwrap();
+            m.sql()
+                .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES('wall',?1,'Mark','a','')", [id])
+                .unwrap();
+        }
+        ids
+    }
+
+    /// Reading the locked storey costs the same number of queries whatever stands on it, and
+    /// every write to one of its elements is still refused.
+    #[test]
+    fn a_locked_storey_is_read_by_table_and_refuses_every_write() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let other = m.add_level("L2", 3.0).unwrap();
+        let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W200", &[layer]).unwrap();
+        let ids = walls(5, level, wt, &mut m, 0.0);
+        m.count_sql().unwrap();
+        let count = |m: &Model| {
+            ddc_model::sql_count::take();
+            let rows = rows_on(m, level).unwrap();
+            (ddc_model::sql_count::take(), rows.len())
+        };
+        let (few, _) = count(&m);
+        walls(200, level, wt, &mut m, 10.0);
+        let away = walls(50, other, wt, &mut m, 500.0);
+        let (many, held) = count(&m);
+        assert_eq!(few.statements, many.statements, "one query a table, not one an element");
+        assert_eq!(held, 206, "the storey and its walls");
+        // the level above is not read
+        walls(300, other, wt, &mut m, 1000.0);
+        assert_eq!(count(&m).0.rows, many.rows);
+
+        let held = Before {
+            held: vec![Held { pid: "p".into(), label: "L1".into(), level }],
+            rows: vec![rows_on(&m, level).unwrap()],
+        };
+        let (a, b) = (ids[0], ids[4]);
+        let writes = [
+            format!("UPDATE wall SET height=4.0 WHERE id={a}"),
+            format!("UPDATE opening SET width=1.0 WHERE wall={b}"),
+            format!("DELETE FROM opening WHERE wall={a}"),
+            format!("UPDATE prop SET value='b' WHERE kind='wall' AND ref={b}"),
+            format!("INSERT INTO prop(kind,ref,key,value,unit) VALUES('wall',{a},'New','1','')"),
+            format!("DELETE FROM prop WHERE kind='wall' AND ref={a}"),
+            format!("UPDATE wall SET level={other} WHERE id={a}"),
+            format!("UPDATE wall SET level={level} WHERE id={}", away[0]),
+            format!("UPDATE level SET name='x' WHERE id={level}"),
+        ];
+        assert_eq!(held.refusal(&m).unwrap(), None);
+        for sql in writes {
+            m.sql().execute_batch("SAVEPOINT w").unwrap();
+            assert!(m.sql().execute(&sql, []).unwrap() > 0, "{sql}");
+            assert!(held.refusal(&m).unwrap().is_some(), "not refused: {sql}");
+            m.sql().execute_batch("ROLLBACK TO w; RELEASE w").unwrap();
+        }
+        // the level above stays free
+        m.sql().execute(&format!("UPDATE wall SET height=4.0 WHERE id={}", away[0]), []).unwrap();
+        assert_eq!(held.refusal(&m).unwrap(), None);
     }
 }
