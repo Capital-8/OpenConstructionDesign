@@ -3187,7 +3187,7 @@ fn h_select_all(a: &mut EditorApp) {
     let notes = if a.view3d { vec![] } else { crate::annot_text::shown_ids(ed) };
     let notes = notes.into_iter().map(Sel::Anno);
     // behind a drafting view or a section the plan is hidden: Delete must not reach it
-    let hidden = crate::annot_text::in_drafting(ed) || (!a.view3d && crate::annot_text::in_section(ed));
+    let hidden = crate::annot_text::in_drafting(ed);
     let model = if hidden { vec![] } else { selection::all(ed) };
     let all: Vec<Sel> = model
         .into_iter()
