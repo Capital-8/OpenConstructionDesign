@@ -5,7 +5,7 @@ use crate::notify::{Level, Toast, Toasts};
 use crate::theme::{control, icon_size, layout, space, ControlSize, Role};
 use crate::{Catalog, Theme};
 use super::{Button, Variant};
-use egui::{Align2, Color32, Painter, Pos2, Rect, Sense, Vec2};
+use egui::{Color32, Painter, Pos2, Rect, Sense, Vec2};
 
 const CARD_W: f32 = layout::TOAST_W;
 /// Widths of a choice toast cut to its title, tried in this order.
@@ -395,9 +395,11 @@ pub fn show_clear(
     let screen = ctx.screen_rect();
     let Form { card_w, rows: note, rect, mut heights } = form_in(ctx, q, q.one_line, bottom, room, keep);
     let line = card_w < CARD_W;
-    let at = rect.max - screen.right_bottom();
+    // by its own corner and size: an anchor would place this frame by the size of the last one
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
-        .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
+        .fixed_pos(rect.min.max(screen.min) + Vec2::new(slide, 0.0))
+        .default_size(rect.size())
+        .constrain(false)
         .order(crate::z::Z::Toast.order())
         .interactable(true)
         .show(ctx, |ui| {

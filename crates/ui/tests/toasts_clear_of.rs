@@ -4,7 +4,7 @@
 //! in the corner of the window or of a narrower room, beside what has to stay free.
 
 use ddc_ui::notify::{Level, ToastAction, Toasts};
-use ddc_ui::widgets::toasts::{clear_of, hold, show_clear};
+use ddc_ui::widgets::toasts::{clear_of, hold, place, show_clear};
 use ddc_ui::{Catalog, Density, Lang, Mode, Theme};
 use egui::{pos2, vec2, Id, Rect};
 
@@ -122,5 +122,39 @@ fn long_messages_keep_one_place_beside_a_question() {
     }
     println!("drawn {drawn}, held back {held}");
     assert!(drawn > 0 && held > 0, "drawn {drawn}, held back {held}: both must occur");
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
+/// A stack that grows or shrinks stands at its new place in the same frame.
+#[test]
+fn a_stack_of_another_height_is_placed_by_it_at_once() {
+    let (th, cat) = (Theme::new(Mode::Light, Density::Compact), Catalog::new(Lang::En));
+    let mut fails: Vec<String> = vec![];
+    let screen = rect(0.0, 0.0, 1366.0, 768.0);
+    let ask = Rect::from_center_size(screen.center(), vec2(426.0, 330.0));
+    for keep in [vec![], vec![ask]] {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut q = Toasts::default();
+        q.push(Level::Info, "One line of it", None);
+        for f in 0..30 {
+            if f == 10 {
+                q.push(Level::Warning, ["One line of it"; 6].join("\n"), None);
+            }
+            if f == 20 {
+                q.live.truncate(1);
+            }
+            q.live.iter_mut().for_each(|t| t.left = f64::INFINITY);
+            let input = egui::RawInput { screen_rect: Some(screen), time: Some(f64::from(f) * 0.1), ..Default::default() };
+            let mut want = Rect::NOTHING;
+            let _ = ctx.run(input, |c| {
+                want = place(c, &q, BOTTOM, screen, &keep);
+                show_clear(c, &th, &cat, &mut q, BOTTOM, screen, &keep);
+            });
+            let r = ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+            if (r.top() - want.top()).abs() > 4.0 || (r.bottom() - want.bottom()).abs() > 4.0 {
+                fails.push(format!("keep {keep:?}, frame {f}: drawn {r:?}, its place {want:?}"));
+            }
+        }
+    }
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
