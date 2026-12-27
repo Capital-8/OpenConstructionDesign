@@ -699,6 +699,7 @@ struct MainSet {
     ground: wgpu::RenderPipeline,
     /// See-through faces and their edges; a lean start builds them for the first x-ray frame.
     xray: Option<[wgpu::RenderPipeline; 2]>,
+    xray_failed: bool,
     /// Faces of ghost categories; built when a view first asks for them.
     ghost: Option<wgpu::RenderPipeline>,
     /// The device refused `ghost`: not asked again.
@@ -1106,6 +1107,7 @@ impl MainSet {
             lines,
             ground,
             xray,
+            xray_failed: false,
             ghost: None,
             ghost_failed: false,
             real: None,
@@ -2347,8 +2349,8 @@ impl Renderer {
     /// The x-ray programs of a set, built for the first frame that shows them. `false`: that frame is
     /// not drawn, the picture before it stays, while they are being linked or if the device refused them.
     fn ensure_xray(&mut self, device: &wgpu::Device, set: usize) -> bool {
-        if self.sets[set].xray.is_some() {
-            return true;
+        if self.sets[set].xray.is_some() || self.sets[set].xray_failed {
+            return self.sets[set].xray.is_some();
         }
         let (samples, format, feat) = (self.sets[set].samples, self.sets[set].format, self.feat);
         let built = crate::prelink::staged(&format!("xray {samples} {format:?} {feat:?}"), || {
@@ -2360,7 +2362,7 @@ impl Renderer {
         });
         match built {
             None => self.unrest(),
-            Some((_, false)) => self.health.usable = false,
+            Some((_, false)) => self.sets[set].xray_failed = true,
             Some((v, true)) => self.sets[set].xray = v.try_into().ok(),
         }
         self.sets[set].xray.is_some()
@@ -2676,6 +2678,7 @@ impl Renderer {
             // before the targets change: the picture shown stays until these are linked
             let set = self.sets.iter().position(|s| s.samples == fx.samples && s.format == fmt);
             if xray && !set.is_some_and(|i| self.ensure_xray(device, i)) {
+                self.health.usable = !set.is_some_and(|i| self.sets[i].xray_failed);
                 return;
             }
             self.ensure_shadow(device, fx.shadow_px, fx.cascades);
