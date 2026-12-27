@@ -81,6 +81,49 @@ fn step_seqs(app: &EditorApp) -> Vec<Vec<i64>> {
     out
 }
 
+/// Steps, newest first, whose elements are counted: reading a step walks the later journal.
+const COUNTED_STEPS: usize = 50;
+/// Element words in one row.
+const COUNTED_KINDS: usize = 2;
+
+/// What each done step touched ("wall ×4, opening"), index = depth - 1; empty when unknown.
+fn step_elements(app: &EditorApp) -> Vec<String> {
+    let steps = step_seqs(app);
+    let older = steps.len().saturating_sub(COUNTED_STEPS);
+    let one = |seqs: &Vec<i64>| {
+        let rows: std::collections::BTreeSet<(String, i64)> = seqs
+            .iter()
+            .flat_map(|&q| app.ed.model.op_element_ids(q).unwrap_or_default())
+            .collect();
+        let words = KINDS.iter().filter_map(|&(table, _)| {
+            let n = rows.iter().filter(|r| r.0.eq_ignore_ascii_case(table)).count();
+            let word = kind_word(&app.sh.cat, table);
+            match n {
+                0 => None,
+                1 => Some(word),
+                n => Some(format!("{word} ×{n}")),
+            }
+        });
+        words.take(COUNTED_KINDS).collect::<Vec<_>>().join(", ")
+    };
+    steps.iter().enumerate().map(|(i, q)| if i < older { String::new() } else { one(q) }).collect()
+}
+
+/// [`step_elements`], read again only after the model or the history changed.
+fn kept_step_elements(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Vec<String>> {
+    let id = egui::Id::new("ddc.history.elements");
+    let key = (app.ed.model.sql().total_changes(), app.ed.undo_len(), app.sh.cat.t("history.kind.wall"));
+    type Kept = ((u64, usize, String), std::sync::Arc<Vec<String>>);
+    if let Some((k, v)) = ctx.data(|d| d.get_temp::<Kept>(id)) {
+        if k == key {
+            return v;
+        }
+    }
+    let v = std::sync::Arc::new(step_elements(app));
+    ctx.data_mut(|d| d.insert_temp::<Kept>(id, (key, v.clone())));
+    v
+}
+
 /// Tables a conflict may name, with the element word users know them by.
 const KINDS: [(&str, &str); 22] = [
     ("wall", "history.kind.wall"),
@@ -446,6 +489,7 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     let rows = rows(app);
     let marks = ai_marks(app);
+    let elements = kept_step_elements(app, ctx);
     let cur = app.ed.undo_len();
     let c = &app.sh.cat;
     let mut open = app.quick.hist_open;
@@ -521,10 +565,14 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                         let reverted = mark.is_some_and(|b| b.reverted);
                         let style = row_style(*depth, cur, *undone, reverted);
                         let tip = k.and_then(|k| tips.get(k)).cloned().flatten();
+                        let full = match k.and_then(|k| elements.get(k)).filter(|e| !e.is_empty()) {
+                            Some(e) => format!("{text} · {e}"),
+                            None => text.clone(),
+                        };
                         let spec = RowSpec {
                             id: row_id(*depth),
                             depth: *depth,
-                            text,
+                            text: &full,
                             style,
                             ai: mark.map(|_| strs.badge.as_str()),
                             ai_tip: tip.as_deref(),
@@ -728,6 +776,17 @@ mod tests {
         assert_eq!(a.ed.undo_len(), depth);
         let msg = a.ed.status.clone().unwrap_or_default();
         assert!(!msg.is_empty() && msg != "ai.revert.done", "{msg}");
+    }
+
+    #[test]
+    fn a_history_step_names_its_elements_and_how_many() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(v2(4.0, 3.0)));
+        let got = step_elements(&a);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0], format!("{} ×4", a.sh.cat.t("history.kind.wall")));
     }
 
     #[test]
