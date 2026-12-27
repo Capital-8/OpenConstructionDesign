@@ -295,6 +295,15 @@ impl Export {
             starts = vec![0, w.len()];
             held = vec![OnceLock::from(w)];
         }
+        if let Some(f) = &file {
+            for (i, h) in held.iter().enumerate() {
+                let mut f: &std::fs::File = f;
+                let mut b = vec![0; starts[i + 1] - starts[i]];
+                f.seek(SeekFrom::Start(starts[i] as u64)).map_err(failed)?;
+                f.read_exact(&mut b).map_err(failed)?;
+                let _ = h.set(b);
+            }
+        }
         Ok(Self {
             text: Text {
                 starts,
