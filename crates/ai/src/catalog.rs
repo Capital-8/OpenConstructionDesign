@@ -518,7 +518,7 @@ fn update_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("set", desc("Field or parameter to new value; a length as a number is metres (1.5), as text it is in project units (\"5\"). Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
+        ("set", desc("Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
     ])
 }
 
