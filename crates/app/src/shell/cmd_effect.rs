@@ -22,7 +22,7 @@ pub(super) struct Probe {
     view: (bool, bool, String),
     /// What hide, isolate and reveal change: it is in no other field.
     hidden: crate::isolate::VisKey,
-    windows: [bool; 7],
+    windows: [bool; 6],
     dirty: bool,
 }
 
@@ -53,7 +53,6 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
             a.autosave_open,
             a.warnings_open,
             a.sh.palette.open,
-            a.level_edit.is_some(),
         ],
         dirty: a.ed.is_dirty(),
     }
