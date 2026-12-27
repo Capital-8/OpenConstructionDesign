@@ -86,6 +86,24 @@ pub fn save_fail_view(c: &Catalog, kind: IoKind, raw: &str) -> FailView {
     }
 }
 
+/// The folder of the save's target, when it is not there any more.
+fn gone_folder(again: &Again) -> Option<&std::path::Path> {
+    let Again::Save(Some(t)) = again else { return None };
+    t.parent().filter(|d| !d.as_os_str().is_empty() && !d.exists())
+}
+
+/// [`save_fail_view`] of this failure: a folder that is gone is named.
+fn view_of(c: &Catalog, f: &SaveFail) -> FailView {
+    let mut view = save_fail_view(c, f.kind, &f.raw);
+    if let Some(d) = gone_folder(&f.again) {
+        let d = d.display().to_string();
+        let cause = c.tf("save_fail.cause.missing_folder", &[("folder", d.as_str())]);
+        view.body = format!("{cause}\n\n{}", c.t("save_fail.save_fail.kept"));
+        view.retry = true;
+    }
+    view
+}
+
 /// Shows the failure. Whatever waited for the save (a close, an open) does not run.
 pub(super) fn report(a: &mut EditorApp, raw: &str, again: Again) {
     report_as(a, kind_of_text(raw), raw, again);
@@ -104,7 +122,7 @@ pub(super) fn report_as(a: &mut EditorApp, kind: IoKind, raw: &str, again: Again
 }
 
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
-    let view = save_fail_view(&a.sh.cat, f.kind, &f.raw);
+    let view = view_of(&a.sh.cat, &f);
     // at the window's close the cause may be gone by now: free space, a shorter path does not
     let retry = (view.retry || f.closing) && f.again != Again::Copy;
     let mut pick = None;
@@ -268,6 +286,20 @@ mod tests {
         assert!(a.project_ui.close_now, "closing without saving is offered");
         drop(held);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_missing_folder_is_named() {
+        let gone = std::env::temp_dir().join(format!("ddc-rl5-gone-{}", std::process::id()));
+        let f = SaveFail {
+            kind: IoKind::Other,
+            raw: "could not lock".into(),
+            again: Again::Save(Some(gone.join("p.ddc"))),
+            closing: false,
+        };
+        let view = view_of(&Catalog::new(Lang::En), &f);
+        assert!(view.body.contains(&gone.display().to_string()), "{}", view.body);
+        assert!(view.retry);
     }
 
     #[test]
