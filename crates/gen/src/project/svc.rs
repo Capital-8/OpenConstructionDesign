@@ -1373,6 +1373,7 @@ fn beside(a: V3, b: V3, bx: &[f64; 6], o: &[f64; 6]) -> [f64; 6] {
 
 /// Whether two stretches with their boxes come nearer than `gap`.
 fn meet(a: (V3, V3, &[f64; 6]), b: (V3, V3, &[f64; 6]), gap: f64) -> bool {
+    debug_assert!(gap <= 0.1, "`beside` leaves room for 0.1 m only");
     overlap(a.2, b.2, gap) && overlap(&beside(a.0, a.1, a.2, b.2), &beside(b.0, b.1, b.2, a.2), gap)
 }
 
