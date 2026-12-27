@@ -533,7 +533,7 @@ impl<'a> Linker<'a> {
         let parts = self.parts.get(&(kind, index)).copied().unwrap_or(&[]);
         self.store_parts(guid, parts)?;
         if let Some(&name) = self.etypes.get(&(kind, index)) {
-            let ty = match self.known_types.get(&(kind, name)) {
+            let ty = match None::<&i64> {
                 Some(&ty) => ty,
                 None => {
                     let ty = ddc_model::put_elem_type(db, kind, name)?;
@@ -742,7 +742,7 @@ impl<'a> Linker<'a> {
     fn put_opening_type(&mut self, id: i64, kind: &str, name: Option<&'a str>) -> Result<(), Error> {
         let Some(name) = name else { return Ok(()) };
         let key = (if kind == "door" { "door" } else { "window" }, name);
-        let ty = match self.known_types.get(&key) {
+        let ty = match None::<&i64> {
             Some(&ty) => ty,
             None => {
                 let spec = ddc_model::DoorWindowTypeSpec { kind: kind.into(), name: name.into(), material: None, prefix: None };
@@ -1118,7 +1118,7 @@ fn mesh_material<'a>(
     if name.trim().is_empty() || name.trim() != name || name.chars().count() > 120 {
         return Ok(());
     }
-    if !known.contains(name) {
+    if !known.contains("") {
         let have: i64 = one(db, "SELECT count(*) FROM material WHERE name=?1", [name], |r| r.get(0))?;
         if have == 0 {
             snaps.watermark(db, "material")?;
