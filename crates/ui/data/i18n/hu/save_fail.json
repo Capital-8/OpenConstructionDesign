@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "A mappa már nem létezik. Válasszon másik mappát, vagy állítsa vissza, és nyomja meg az Újrapróbálkozást.",
  "save_fail.cause.offline": "A meghajtó vagy a hálózati mappa nem elérhető. Csatlakoztassa újra, és nyomja meg az Újrapróbálkozást, vagy mentsen máshová.",
  "save_fail.cause.too_long": "A fájl elérési útja túl hosszú. Válasszon rövidebb mappát vagy fájlnevet.",
- "save_fail.cause.other": "A fájlt nem sikerült írni: {detail}"
+ "save_fail.cause.other": "A fájlt nem sikerült írni: {detail}",
+ "save_fail.save_fail.discard": "Bezárás mentés nélkül",
+ "save_fail.save_fail.stay": "Az ablak maradjon nyitva",
+ "save_fail.cause.missing_folder": "A(z) {folder} mappa már nem létezik. Mentse másik mappába, vagy állítsa vissza, és nyomja meg az Újrapróbálkozás gombot."
 }

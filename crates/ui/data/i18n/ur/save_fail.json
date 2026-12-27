@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "فولڈر اب موجود نہیں۔ دوسرا فولڈر چنیں، یا اسے بحال کر کے دوبارہ کوشش دبائیں۔",
  "save_fail.cause.offline": "ڈرائیو یا نیٹ ورک فولڈر دستیاب نہیں۔ اسے دوبارہ جوڑ کر دوبارہ کوشش دبائیں، یا کہیں اور محفوظ کریں۔",
  "save_fail.cause.too_long": "فائل کا راستہ بہت لمبا ہے۔ چھوٹا فولڈر یا فائل نام چنیں۔",
- "save_fail.cause.other": "فائل نہیں لکھی جا سکی: {detail}"
+ "save_fail.cause.other": "فائل نہیں لکھی جا سکی: {detail}",
+ "save_fail.save_fail.discard": "محفوظ کیے بغیر بند کریں",
+ "save_fail.save_fail.stay": "ونڈو کھلی رکھیں",
+ "save_fail.cause.missing_folder": "فولڈر {folder} اب موجود نہیں۔ دوسرے فولڈر میں محفوظ کریں، یا اسے بحال کر کے دوبارہ کوشش دبائیں۔"
 }

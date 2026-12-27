@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Folder sudah tidak ada. Pilih folder lain, atau pulihkan dan tekan Coba lagi.",
  "save_fail.cause.offline": "Drive atau folder jaringan tidak tersedia. Sambungkan kembali dan tekan Coba lagi, atau simpan di tempat lain.",
  "save_fail.cause.too_long": "Path file terlalu panjang. Pilih folder atau nama file yang lebih pendek.",
- "save_fail.cause.other": "File tidak dapat ditulis: {detail}"
+ "save_fail.cause.other": "File tidak dapat ditulis: {detail}",
+ "save_fail.save_fail.discard": "Tutup tanpa menyimpan",
+ "save_fail.save_fail.stay": "Biarkan jendela tetap terbuka",
+ "save_fail.cause.missing_folder": "Folder {folder} sudah tidak ada. Simpan ke folder lain, atau pulihkan dan tekan Coba lagi."
 }

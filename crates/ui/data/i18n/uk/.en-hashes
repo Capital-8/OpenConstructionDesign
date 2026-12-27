@@ -4417,5 +4417,8 @@
 "v3d.stale.line": "4dc7d69f",
 "project.outside_kept": "80e940f1",
 "cmd.file.show_kept": "5a429006",
-"cmd.file.show_kept.desc": "9a0cf694"
+"cmd.file.show_kept.desc": "9a0cf694",
+"save_fail.save_fail.discard": "1b5b7f80",
+"save_fail.save_fail.stay": "bf036597",
+"save_fail.cause.missing_folder": "dd6d0d95"
 }

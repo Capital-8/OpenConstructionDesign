@@ -12,5 +12,8 @@
  "save_fail.cause.missing": "Thư mục không còn tồn tại. Hãy chọn thư mục khác, hoặc khôi phục nó rồi nhấn Thử lại.",
  "save_fail.cause.offline": "Ổ đĩa hoặc thư mục mạng không khả dụng. Hãy kết nối lại rồi nhấn Thử lại, hoặc lưu ở nơi khác.",
  "save_fail.cause.too_long": "Đường dẫn tệp quá dài. Hãy chọn thư mục hoặc tên tệp ngắn hơn.",
- "save_fail.cause.other": "Không ghi được tệp: {detail}"
+ "save_fail.cause.other": "Không ghi được tệp: {detail}",
+ "save_fail.save_fail.discard": "Đóng mà không lưu",
+ "save_fail.save_fail.stay": "Giữ cửa sổ mở",
+ "save_fail.cause.missing_folder": "Thư mục {folder} không còn tồn tại. Hãy lưu vào thư mục khác, hoặc khôi phục nó rồi nhấn Thử lại."
 }
