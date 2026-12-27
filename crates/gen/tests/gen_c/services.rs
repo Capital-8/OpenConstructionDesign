@@ -150,6 +150,13 @@ fn services_kitchen_has_power() {
     assert!(seen > 0 && open.is_empty(), "{open:?}: {:?}", p.services.issues);
 }
 
+/// The drain of a WC over the supply branches of the storey below reaches its stack.
+#[test]
+fn services_drain_every_wc() {
+    let p = build_project(&parse_spec(&json!({"typology": "apartment_section", "floors": 5, "services": true})).unwrap()).unwrap();
+    assert_eq!(metric(&p, "water_unserved"), 0.0);
+}
+
 #[test]
 fn services_stable_and_optional() {
     let b = json!({"typology": "apartment_section", "floors": 3, "services": true});
