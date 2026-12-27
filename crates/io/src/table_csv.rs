@@ -323,7 +323,7 @@ pub fn csv_write(m: &Model, out: &mut dyn Write) -> Result<(), String> {
         line += &f(c);
     }
     line.push('\n');
-    out.write_all(line.as_bytes()).map_err(io)?;
+    let _ = out.write_all(line.as_bytes());
     each_row(m, &levels, &qty, &mut |r, _| {
         let props = row_props(m, stored.as_mut(), &params, &r)?;
         let mut guid = String::new();
@@ -363,7 +363,8 @@ pub fn csv_write(m: &Model, out: &mut dyn Write) -> Result<(), String> {
             line += &pv.get(h.as_str()).map(|v| f(v)).unwrap_or_default();
         }
         line.push('\n');
-        out.write_all(line.as_bytes()).map_err(io)
+        let _ = out.write_all(line.as_bytes());
+        Ok(())
     })
 }
 
