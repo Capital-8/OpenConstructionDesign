@@ -790,3 +790,139 @@ fn snap_consent_gate_over_project_address_and_one_time_yes() {
         }
     }
 }
+
+/// An app on a project file with pictures `allowed`, and a second connection to that file.
+fn app_on_a_file(name: &str, allowed: bool) -> (Shell, ddc_model::Model, std::path::PathBuf) {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let dir = std::env::temp_dir().join(format!("ddc_pictures_{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("p.ddc");
+    let path = file.to_str().unwrap();
+    sh.app.ed = crate::editor::Editor::seeded(ddc_model::Model::open(path).unwrap()).unwrap();
+    let other = ddc_model::Model::open(path).unwrap();
+    other.set_ai_policy("egress.snapshots", if allowed { "1" } else { "0" }).unwrap();
+    // the panel meets the new project, then its connection
+    sh.pass(vec![]);
+    connect();
+    picture_frame(&mut sh.app);
+    assert_eq!(with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed)), allowed);
+    open_talk(&mut sh.app);
+    (sh, other, dir)
+}
+
+/// The panel's look at the permission in a frame, as `show` does it.
+fn picture_frame(app: &mut EditorApp) {
+    app.ed.model.keep_reads();
+    let mut st = take_panel();
+    st.picture_frame(app);
+    put_panel(st);
+}
+
+/// An open talk on the panel's own picture gate.
+fn open_talk(app: &mut EditorApp) {
+    let cfg = SessionCfg {
+        provider: ScriptedProvider::new(vec![]),
+        profile: fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: "pictures-withdrawn".to_string(),
+        allow_snapshots: with(|st| st.snapshots.clone()),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let view = ViewCtx { view: "plan".to_string(), level: app.ed.level, units: app.ed.tool.units, ..ViewCtx::default() };
+    let mut s = UiSession::start(&app.ed, cfg, view).unwrap();
+    assert!(s.wait_idle(&mut app.ed, WAIT), "the session did not open");
+    with_session(|x| *x = Some(s));
+    with(|st| {
+        st.input = "a shelf on this wall".to_string();
+        st.pending = Some(("a door".to_string(), ddc_ai::Mode::Propose));
+    });
+}
+
+fn talk_is_open() -> bool {
+    with_session(|s| s.is_some())
+}
+
+/// The talk is over, what was typed or waits is kept, and the panel says why, once.
+fn assert_ended(app: &mut EditorApp) {
+    assert!(!talk_is_open(), "the talk ends with the permission");
+    picture_frame(app);
+    picture_frame(app);
+    with(|st| {
+        assert_eq!(st.input, "a shelf on this wall");
+        assert_eq!(st.pending.as_ref().map(|p| p.0.as_str()), Some("a door"));
+        let said = st.log.iter().filter(|e| matches!(e, super::Entry::Note("ai.pictures.off"))).count();
+        assert_eq!(said, 1, "said once");
+    });
+}
+
+#[test]
+fn snap_consent_withdrawn_for_the_address_ends_the_talk() {
+    let (mut sh, other, dir) = app_on_a_file("address", true);
+    let (key, _) = super::connect::picture_key(&fake::profile()).unwrap();
+    act(&mut sh.app, Action::Pictures { key, allow: false });
+    assert_ended(&mut sh.app);
+    drop((sh, other));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn snap_consent_withdrawn_in_another_window_ends_the_talk() {
+    let (mut sh, other, dir) = app_on_a_file("window", true);
+    picture_frame(&mut sh.app);
+    assert!(talk_is_open(), "nothing changed yet");
+    other.set_ai_policy("egress.snapshots", "0").unwrap();
+    picture_frame(&mut sh.app);
+    assert_ended(&mut sh.app);
+    drop((sh, other));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// "Once" for the chat's address is no saved answer: what is said about an agent, or a yes for the
+/// address, takes nothing back.
+#[test]
+fn snap_consent_once_keeps_the_talk_until_a_no_for_its_address() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let mut remote = fake::profile();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    let (key, local) = super::connect::picture_key(&remote).unwrap();
+    assert!(!local);
+    with(|st| {
+        st.profiles = vec![remote];
+        st.once_pictures = Some((key.clone(), true));
+    });
+    picture_frame(&mut sh.app);
+    open_talk(&mut sh.app);
+    let agent = crate::ai::picture_consent::agent_key("some agent");
+    for (who, allow) in [(&agent, false), (&agent, true), (&key, true)] {
+        act(&mut sh.app, Action::Pictures { key: who.clone(), allow });
+        picture_frame(&mut sh.app);
+        assert!(talk_is_open(), "{who} {allow}: nothing was taken back");
+    }
+    act(&mut sh.app, Action::Pictures { key, allow: false });
+    assert_ended(&mut sh.app);
+}
+
+#[test]
+fn snap_consent_given_or_another_setting_keeps_the_talk() {
+    let (mut sh, other, dir) = app_on_a_file("kept", false);
+    let (key, _) = super::connect::picture_key(&fake::profile()).unwrap();
+    other.set_ai_policy("egress.snapshots", "1").unwrap();
+    picture_frame(&mut sh.app);
+    act(&mut sh.app, Action::Pictures { key, allow: true });
+    picture_frame(&mut sh.app);
+    assert!(with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed)), "pictures are allowed now");
+    assert!(talk_is_open(), "a yes ends nothing");
+    other.set_ai_policy("audit.keep_text", "1").unwrap();
+    picture_frame(&mut sh.app);
+    let agent = crate::ai::picture_consent::agent_key("some agent");
+    act(&mut sh.app, Action::Pictures { key: agent, allow: false });
+    picture_frame(&mut sh.app);
+    assert!(talk_is_open(), "another setting and an agent's no end nothing");
+    drop((sh, other));
+    let _ = std::fs::remove_dir_all(&dir);
+}
