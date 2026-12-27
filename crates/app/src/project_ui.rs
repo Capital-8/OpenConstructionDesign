@@ -756,6 +756,12 @@ fn save_as_seed(a: &EditorApp) -> (String, Option<PathBuf>) {
     let name =
         a.ed.project_name()
             .unwrap_or_else(|| format!("{}.{}", a.sh.cat.t("project.untitled"), ddc_model::PROJECT_EXT));
+    let name = match name.split_once(".kept-") {
+        Some((stem, _)) if a.ed.project.path().is_some_and(crate::project::is_kept_version) => {
+            format!("{stem} (2).{}", ddc_model::PROJECT_EXT)
+        }
+        _ => name,
+    };
     let own = a.ed.project.path().and_then(Path::parent).map(Path::to_path_buf);
     // a new project has no folder yet: Documents, not wherever the system was last
     (name, own.or_else(|| Some(crate::shell::xlsx_win::writable_default())))
@@ -808,7 +814,13 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         save_failed(a, &e, Again::Save(target.clone()));
         return false;
     }
-    let target = match (target, bound_target(a)) {
+    let own = bound_target(a);
+    // a version set aside is nobody's working file without being told so: ask for a name
+    let kept = own.as_deref().is_some_and(crate::project::is_kept_version);
+    if kept && target.is_none() && !unsaved(a).project() {
+        return false;
+    }
+    let target = match (target, own.filter(|_| !kept)) {
         (Some(t), _) => t,
         (None, Some(c)) => {
             if !unsaved(a).project() && c.exists() {
@@ -818,7 +830,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         }
         (None, None) => {
             // a restored copy of a damaged file always asks: no name is picked for it
-            let first = if a.ed.project.recovered_from().is_some() {
+            let first = if kept || a.ed.project.recovered_from().is_some() {
                 None
             } else {
                 crate::save::first_ddc_target(a)
