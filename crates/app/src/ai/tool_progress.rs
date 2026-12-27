@@ -193,7 +193,13 @@ const BIG: &[&str] = &[
 
 /// The time one call of `tool` may take.
 pub fn time_of(tool: &str) -> Duration {
-    match BIG.contains(&tool) {
+    time_on(tool, cfg!(target_arch = "wasm32"))
+}
+
+/// In the browser (`web`) a call runs inside one frame and nobody can press Cancel: connections
+/// end after the short time there, keep their finished parts and name the rest.
+fn time_on(tool: &str, web: bool) -> Duration {
+    match BIG.contains(&tool) && !(web && tool == "connect_members") {
         true => CALL_MAX_BIG,
         false => CALL_MAX,
     }
@@ -427,6 +433,8 @@ mod time_box_tests {
         }
         assert_eq!(time_of("join_elements"), Duration::from_secs(120));
         assert!(time_box_text("join_elements").contains("after 2 minutes"));
+        assert_eq!(time_on("connect_members", true), Duration::from_secs(120));
+        assert_eq!(time_on("run_generator", true), Duration::from_secs(600));
     }
 
     #[test]
