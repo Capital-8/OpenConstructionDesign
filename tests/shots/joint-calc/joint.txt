@@ -1,0 +1,26 @@
+# The joint section of a beam: before, with the result under it, and with a strength missing.
+# The taps (Calculate, the weld strength) are read off the first picture and corrected.
+size 1366x900
+scene joint_calc
+run view.3d
+wait 2
+cam 2.5,-3,3.5 0,0.3,2.5
+frames 12
+shot before.png
+tap 1240,640
+sleep 3000
+frames 12
+shot result.png
+scroll 1240,700 0,-900
+frames 8
+shot result_end.png
+reset
+scene joint_calc_open
+run view.3d
+wait 2
+cam 2.5,-3,3.5 0,0.3,2.5
+frames 8
+tap 1240,640
+sleep 3000
+frames 12
+shot missing.png
