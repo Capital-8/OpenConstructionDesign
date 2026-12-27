@@ -98,6 +98,8 @@ pub struct Viewport {
     pub e3: crate::edit3d::Edit3d,
     /// Cursor over the orientation cube, section box handles or overlays (this frame).
     pub overlay_hover: bool,
+    /// Cursor over a handle of the section box or of the free plane (this frame).
+    pub section_hover: bool,
     /// Timed frames while the picture still refines with no input (`view3d::settle`).
     pub settle: crate::view3d::settle::Settle,
     indoors: Option<Indoors>,
@@ -204,6 +206,7 @@ impl Viewport {
             index: None,
             e3: Default::default(),
             overlay_hover: false,
+            section_hover: false,
             settle: Default::default(),
             indoors: None,
         }
@@ -550,7 +553,8 @@ impl Viewport {
         // first: a click on a handle must not also pick the element behind it
         let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
             | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
-        // nor may that element look picked while the pointer is on the handle
+        // cleared here for this frame's picture: `edit3d` picks only after it is painted
+        self.section_hover = sbox;
         if sbox {
             (self.hovered, self.hover_range) = (None, None);
         }
