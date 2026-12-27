@@ -10,11 +10,10 @@ use super::saved::{sel_from_key, sel_key};
 use super::TempCats;
 use crate::editor::Sel;
 use crate::isolate::{Part, Temp};
+use crate::links_ui::pick::Named;
 use crate::shell::EditorApp;
 
 type Keys = Vec<(String, i64)>;
-/// Elements of linked models, `links_ui::State::places`.
-type Places = Vec<(i64, u32)>;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum Set {
@@ -29,8 +28,8 @@ pub struct Shown {
     parts: Vec<Part>,
     hidden_parts: Vec<Part>,
     /// Elements of linked models in the temporary set, and those hidden for good.
-    links: Places,
-    hidden_links: Places,
+    links: Vec<Named>,
+    hidden_links: Vec<Named>,
     cats: Option<TempCats>,
 }
 
@@ -46,8 +45,8 @@ impl Shown {
             },
             parts: vis.parts.iter().copied().collect(),
             hidden_parts: vis.hidden_parts.iter().copied().collect(),
-            links: a.links.places(&vis.links),
-            hidden_links: a.links.places(&vis.hidden_links),
+            links: a.links.names(&vis.links),
+            hidden_links: a.links.names(&vis.hidden_links),
             cats: a.view.nav.temp.clone(),
         }
     }
@@ -66,10 +65,14 @@ impl Shown {
         a.view.nav.temp = self.cats.clone();
     }
 
-    /// The part of [`Shown::apply`] that needs the linked models loaded.
-    pub fn apply_links(&self, a: &mut EditorApp) {
-        a.plan.b.vis.links = a.links.elements(&self.links);
-        a.plan.b.vis.hidden_links = a.links.elements(&self.hidden_links);
+    /// The part of [`Shown::apply`] that needs the linked models loaded. Returns the links that
+    /// no longer have a hidden or kept element.
+    pub fn apply_links(&self, a: &mut EditorApp) -> Vec<String> {
+        let (links, mut lost) = a.links.find(&self.links);
+        let (hidden, more) = a.links.find(&self.hidden_links);
+        lost.extend(more);
+        (a.plan.b.vis.links, a.plan.b.vis.hidden_links) = (links, hidden);
+        lost.into_iter().collect()
     }
 
     pub fn write(&self, to: &std::path::Path) -> Result<(), String> {

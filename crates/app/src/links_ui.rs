@@ -163,20 +163,6 @@ impl State {
         d
     }
 
-    /// Elements of loaded links as (link id, place in the link): a name another run of the
-    /// program understands, where the number of a load is its own.
-    pub(crate) fn places(&self, set: &HashSet<crate::isolate::LinkEl>) -> Vec<(i64, u32)> {
-        let id = |serial| self.loaded.iter().find(|(_, l)| l.data.source.serial == serial).map(|(id, _)| *id);
-        let mut out: Vec<_> = set.iter().filter_map(|e| Some((id(e.0)?, e.1))).collect();
-        out.sort_unstable();
-        out
-    }
-
-    /// [`State::places`] back to elements of the links as they are loaded here.
-    pub(crate) fn elements(&self, places: &[(i64, u32)]) -> HashSet<crate::isolate::LinkEl> {
-        places.iter().filter_map(|(id, at)| Some((self.loaded.get(id)?.data.source.serial, *at))).collect()
-    }
-
     /// Number of the link set in 3D (load, unload); host edits do not change it.
     /// The picked element is drawn apart, so picking counts too.
     pub fn rev3d(&self, ed: &Editor) -> u64 {

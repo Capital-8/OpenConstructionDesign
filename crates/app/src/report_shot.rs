@@ -788,6 +788,9 @@ fn hide_in_view(app: &mut EditorApp, look: &Look) {
     }
 }
 
+/// Starts the line that names a linked model changed since the window loaded it.
+pub(crate) const LINK_CHANGED: &str = "link-changed: ";
+
 /// How long one linked model may load for a picture before the program gives up.
 const LINK_LIMIT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
@@ -868,7 +871,12 @@ fn paint_one(
             app.view.render_words = look.render.clone();
             load_links(rs, app)?;
             if let Some(s) = &look.shown {
-                s.apply_links(app);
+                let changed = s.apply_links(app);
+                if !changed.is_empty() {
+                    // the window that asked for the picture reads these lines
+                    changed.iter().for_each(|name| eprintln!("{LINK_CHANGED}{name}"));
+                    info.insert("links_changed".into(), json!(changed));
+                }
             }
             let elevation = app.ed.elevation;
             // the realistic style already gathers shifted samples over its still frames
