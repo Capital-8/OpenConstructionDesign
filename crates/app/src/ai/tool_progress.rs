@@ -185,7 +185,7 @@ pub const CALL_MAX_BIG: Duration = ddc_ai::limits::TOOL_TIME_BIG.dur();
 /// Tools whose honest work is a whole building, a project, a set of files or a new draft of
 /// every item of the plan.
 const BIG: &[&str] = &[
-    "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "create_drawing_set",
+    "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "connect_members", "create_drawing_set",
     "create_elements", "create_geometry", "create_views", "deliver_project", "design_plant", "drop_item", "export_dwg",
     "export_ids_report", "generate_block", "generate_options", "generate_project", "ids_to_issues", "norms_check", "plan_station",
     "render_3d", "repeat_storey", "replan_items", "restore_version", "save_version", "route_mep", "run_checks", "run_generator", "run_modal_analysis", "run_script",
@@ -439,7 +439,7 @@ mod time_box_tests {
         assert_eq!(time_left(&slot), None);
         begin(&slot, "connect_members");
         let (left, all) = time_left(&slot).expect("a call runs");
-        assert!(all == CALL_MAX && left <= all && left > all / 2, "{left:?} of {all:?}");
+        assert!(all == CALL_MAX_BIG && left <= all && left > all / 2, "{left:?} of {all:?}");
     }
 
     #[test]
