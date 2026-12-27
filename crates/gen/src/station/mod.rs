@@ -509,7 +509,7 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
         let origin = (x - foot.0, mid - (foot.1 + foot.3) * 0.5);
         let mut well = [ring(sr)];
         let flights = crate::GStair { origin, angle: 0.0, shape, width: sw, max_riser: riser, landing: stair_landing, height: rise };
-        crate::stair_well::open_to_arrival(&mut well, &flights);
+        let _ = (&mut well, flights);
         let [well] = well;
         shafts.push(SShaft { level: Lvl::Platform, top: Lvl::Concourse, ring: well, kind: ShaftKind::StairWell });
         stairs.push(SStair { level: Lvl::Platform, top: Lvl::Concourse, origin, angle: 0.0, shape, width: sw, max_riser: riser, landing: stair_landing });
