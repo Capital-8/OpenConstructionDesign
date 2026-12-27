@@ -277,6 +277,25 @@ pub fn display(s: &str) -> Cow<'_, str> {
     display_for(s, crate::i18n::rtl())
 }
 
+/// Where a line that does not fit is cut: after as many letters as fit, never before a mark that
+/// belongs to the letter in front of it. `None` when it fits or cannot be cut.
+fn split_at(s: &str, mut fits: impl FnMut(&str) -> bool) -> Option<usize> {
+    if fits(s) {
+        return None;
+    }
+    let cuts: Vec<usize> = s.char_indices().skip(1).filter(|(_, c)| !is_mark(*c)).map(|(i, _)| i).collect();
+    let (mut lo, mut hi) = (0, cuts.len());
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if fits(&s[..cuts[mid]]) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    cuts.get(lo.saturating_sub(1)).copied()
+}
+
 /// Wraps logical `s` into lines no wider than `max` (measured on the displayed line by `width`), then
 /// orders each line visually, joined by `\n`. For multi-line labels: wrapping already-reordered text
 /// would cut the visual line, not the logical one, and scramble the reading order.
@@ -291,6 +310,15 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
             } else {
                 cur = cand;
             }
+            // a word wider than the box (a path, an address) breaks inside itself; it starts its line,
+            // since nothing fits before it
+            let mut rest = word;
+            while let Some(at) = split_at(rest, |t| width(&display_for(t, base_rtl).replace(ORDERED, "")) <= max) {
+                lines.push(rest[..at].to_owned());
+                rest = &rest[at..];
+                // its end keeps its own order beside the words that follow
+                cur = isolate_ltr_if(rest, base_rtl);
+            }
         }
         lines.push(cur);
     }
@@ -300,6 +328,36 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A path or an address without a space stays inside the box, with every letter of it.
+    #[test]
+    fn a_word_wider_than_the_box_breaks_inside_itself() {
+        let width = |t: &str| t.chars().filter(|c| !is_mark(*c)).count() as f32 * 10.0;
+        let path = format!("{}.xlsx", "schedule-of-doors_".repeat(20));
+        for (lead, word) in [
+            ("يستبدل الملف الموجود:", path.clone()),
+            ("מחליף את הקובץ:", path.clone()),
+            ("ملف", "\u{0645}\u{064F}".repeat(90)),
+            ("קובץ", "ש".repeat(300)),
+        ] {
+            let shown = display_wrapped(&format!("{lead} {word}"), true, 200.0, width);
+            for l in shown.split('\n') {
+                let l = l.replace(ORDERED, "");
+                assert!(width(&l) <= 200.0, "{l:?}");
+                assert!(!l.is_empty());
+            }
+            let letters = |t: &str| t.chars().filter(|c| !c.is_whitespace() && *c != ORDERED).count();
+            assert_eq!(letters(&shown), letters(lead) + letters(&word), "{lead}: every letter is there");
+            if word == path {
+                assert!(shown.replace(['\n', ORDERED], "").contains(&path), "{lead}: the name reads on from line to line");
+            }
+        }
+        let shown = display_wrapped(&format!("{}_a- שלום", "b".repeat(20)), true, 200.0, width);
+        assert_eq!(shown.replace(ORDERED, ""), format!("{}\nםולש _a-", "b".repeat(20)), "the end of a name keeps its order");
+        // a box narrower than a letter still ends, and what fits is not touched
+        assert_eq!(display_wrapped("abc", true, 1.0, width), "a\nb\nc");
+        assert_eq!(display_wrapped("abc def", true, 40.0, width), "abc\ndef");
+    }
 
     fn s(cps: &[u32]) -> String {
         cps.iter().filter_map(|c| char::from_u32(*c)).collect()
