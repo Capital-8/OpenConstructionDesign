@@ -1850,12 +1850,12 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
             let other: bool = db.query_row(
-                "SELECT EXISTS(SELECT 1 FROM opening_comp WHERE opening=?1 AND comp<>?2)",
+                "SELECT EXISTS(SELECT 1 FROM opening_comp WHERE (opening=?1 AND comp<>?2) OR (comp=?2 AND opening<>?1))",
                 params![opening, id],
                 |r| r.get(0),
             )?;
-            // with no note of the last import, what fills the opening here stays
-            if anew.unwrap_or(!other && gone.is_none()) {
+            // with no note of the last import, what is filled here stays; a row brought back links again
+            if anew.unwrap_or(!other && !lk.zombies.contains(&("comp", id))) {
                 lk.snaps.save_over(db, "opening_comp", "opening", *opening)?;
                 lk.snaps.save(db, "opening_comp", "comp", id)?;
                 exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
