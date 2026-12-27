@@ -2017,6 +2017,8 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let total = true_total(&found);
     let summary = checks_summary(&scope, &ran, &found);
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    // before the page is cut: the line may be on another page
+    let cut_clashes = found.iter().any(|f| f.rule == "clashes" && f.msg_key == "ai.check.more");
     let listed = found.len();
     let skip = a["offset"].as_u64().map_or(0, |n| n as usize).min(listed);
     found.drain(..skip);
@@ -2050,7 +2052,7 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("total", &json!(total));
     if !by_kind.is_empty() {
         o.put("clashes_by_kind", &json!(by_kind));
-        if found.iter().any(|f| f.rule == "clashes" && f.msg_key == "ai.check.more") {
+        if cut_clashes {
             o.put("clashes_by_kind_note", &json!("counts the listed clashes only; total has them all"));
         }
     }
