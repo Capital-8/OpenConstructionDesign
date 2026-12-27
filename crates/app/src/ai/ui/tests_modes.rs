@@ -1209,6 +1209,31 @@ fn snap_consent_question_holds_an_address_of_any_length() {
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
 
+/// A line wider than the question is cut at its sides: nothing is allowed while it is.
+#[test]
+fn snap_consent_question_allows_nothing_cut_at_a_side() {
+    // one row of the widest Arabic sign: no scrolling, and wider than the window unless it wraps
+    let name = "\u{FDFD}".repeat(24);
+    let mut sh = Shell::new(Lang::Ar, (1366.0, 768.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    with(|st| {
+        st.open = true;
+        st.picture_ask = Some((name.clone(), name.clone()));
+    });
+    sh.settle();
+    sh.settle();
+    super::kit::probe::take();
+    let p = sh.pass(vec![]);
+    let yes = Catalog::new(Lang::Ar).t("ai.pictures.allow");
+    let can = super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled);
+    let own = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.ai.pictures.window"));
+    let lines: Vec<_> = p.lines.iter().filter(|l| l.top == Some(own) && !l.hidden).collect();
+    assert!(!lines.is_empty(), "no question");
+    let cut: Vec<_> = lines.iter().filter(|l| l.rect.left() < l.view.left() - 0.5 || l.rect.right() > l.view.right() + 0.5).map(|l| (l.rect, l.view)).collect();
+    assert!(!can || cut.is_empty(), "allowed with text cut at a side: {cut:?}");
+}
+
 /// Only "Allow" waits until a text that scrolls is read: "No" never does, and a window with
 /// room for the whole text frees it again.
 #[test]
