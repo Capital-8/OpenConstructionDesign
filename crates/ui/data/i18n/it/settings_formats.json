@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Cosa succede dopo l'esportazione di una cartella",
- "settings.length_decimals_desc": "Cifre dopo il separatore decimale nei millimetri",
+ "settings.length_decimals_desc": "Cifre dopo il separatore decimale nei millimetri nei campi di inserimento",
  "settings.area_decimals_desc": "Cifre dopo il separatore decimale nelle aree",
  "settings.volume_decimals_desc": "Cifre dopo il separatore decimale nei volumi",
  "settings.frac_desc": "Frazione più piccola di un pollice nelle lunghezze imperiali",

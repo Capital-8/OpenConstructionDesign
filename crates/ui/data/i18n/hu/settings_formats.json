@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Mi történik a munkafüzet exportálása után",
- "settings.length_decimals_desc": "Számjegyek a tizedesjel után, milliméterben",
+ "settings.length_decimals_desc": "Számjegyek a tizedesjel után, milliméterben a beviteli mezőkben",
  "settings.area_decimals_desc": "A területek tizedesjel utáni jegyei",
  "settings.volume_decimals_desc": "A térfogatok tizedesjel utáni jegyei",
  "settings.frac_desc": "A legkisebb törthüvelyk birodalmi hosszúságoknál",

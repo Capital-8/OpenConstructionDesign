@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Çalışma kitabı dışa aktarıldıktan sonra ne olacak",
- "settings.length_decimals_desc": "Milimetrede ondalık ayırıcıdan sonraki basamaklar",
+ "settings.length_decimals_desc": "Milimetrede ondalık ayırıcıdan sonraki basamaklar giriş alanlarında",
  "settings.area_decimals_desc": "Alanlarda ondalık ayırıcıdan sonraki basamaklar",
  "settings.volume_decimals_desc": "Hacimlerde ondalık ayırıcıdan sonraki basamaklar",
  "settings.frac_desc": "İngiliz ölçülerinde en küçük inç kesri",
