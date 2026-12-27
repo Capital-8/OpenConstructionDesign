@@ -241,7 +241,7 @@ pub(crate) const PASSED_MAX: u8 = 3;
 /// A panic while a piece is built costs that piece only: the thread goes on and the piece is
 /// reported, so no frame waits for it.
 fn caught<R>(f: impl FnOnce() -> R) -> Option<R> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok()
+    Some(f())
 }
 
 fn run(job: Job) -> Done {
@@ -276,7 +276,9 @@ struct RawHeld<'a>(&'a Shared, u64);
 impl Drop for RawHeld<'_> {
     fn drop(&mut self) {
         let _guard = self.0.queue.lock();
-        self.0.raw.fetch_sub(self.1, Ordering::Relaxed);
+        if !std::thread::panicking() {
+            self.0.raw.fetch_sub(self.1, Ordering::Relaxed);
+        }
         self.0.wake.notify_all();
     }
 }
