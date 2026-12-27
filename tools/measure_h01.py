@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """h01 (the 300 m tower through the tools) of the checkouts old, new and onepart in turn on one machine.
 
 onepart is new with connect_members in one part and without the limit of a call: what the parts cost.
@@ -11,6 +13,7 @@ import subprocess
 import sys
 import time
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 profile = sys.argv[1]
 T = "crates/app/tests/app_ai_b/e2e_ai_h01_tower.rs"
 TEST = "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle"
@@ -30,7 +33,13 @@ TAKE = ('    { let mut v = ddc_model::perf::take(); v.sort_by(|a, b| b.ms.total_
         'for p in v.iter().take(40) { eprintln!("PHASE {} {:.0} ms x{}", p.name, p.ms, p.calls); } }\n')
 WAIT = '    assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");\n'
 APPLY = "    let seq = apply_and_check(&mut s, &mut ed);\n"
-common = [(APPLY, NOTE.format("apply begins") + APPLY + NOTE.format("apply checked"))]
+RESULTS = "    let results = tool_results(&p);\n"
+REPLY = '    for r in &results { eprintln!("REPLY {}", r.0.chars().take(700).collect::<String>().replace(\'\\n\', " ")); }\n'
+FACTS = "    let facts = Facts::read(&ed.model).unwrap();\n"
+COUNT = '    for c in ["steel_conn", "steel_conn_part"] { eprintln!("COUNT {c} {:?}", facts.count(c).ok()); }\n'
+common = [
+    (APPLY, NOTE.format("apply begins") + APPLY + NOTE.format("apply checked")),
+    (RESULTS, RESULTS + REPLY), (FACTS, FACTS + COUNT)]
 edit(f"old/{T}", common + [
     (SEND, "    ddc_model::perf::enable(true);\n" + NOTE.format("turn begins") + SEND),
     (WAIT, WAIT + NOTE.format("turn done") + TAKE)])
