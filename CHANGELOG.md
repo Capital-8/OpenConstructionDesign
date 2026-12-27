@@ -5,6 +5,11 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.
+- A pinned fixture stays where it is when a generated house is revised, and the rest is revised.
+- Changing the storey height of a generated house keeps the fixtures that the new plan still has instead of deleting and redrawing them. The reply names every note or property on an element that does go.
+- The section box now cuts the model in the browser edition too. Its six arrows are larger, are drawn over the model and keep apart from each other, so each face can be pulled with the mouse, and a hint says when the box does not cut anything yet.
+- Undo of one step with several edits now restores the old values exactly; before, a renamed material could keep its new name in wall and floor layers and quantities, and levels tied to each other could stay at their new height.
 - A distance typed with a minus during a move in 3D goes the other way.
 - Ctrl+Z while something is dragged in 3D drops the drag instead of undoing the step before it.
 - Hide and isolate category on a column, beam or roof take that kind only, not everything without a category.
@@ -78,6 +83,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
 - View settings: haze by distance and by height, ripples on water, and optional relief and roughness pictures per material. All are off unless set; old files look as before.
+- On Windows without a graphics card, turning a shaded view at the Balanced level is faster, because sun shadows that did not change are kept. While the view turns, shadows close to the viewer can lag behind; they are exact again as soon as it stops. Scenes with trees do not gain from this. At the Balanced level, a still shaded view is no longer redrawn once it is finished. Trees in a still view come to rest; they move while the view turns.
+- After a reveal has played, the sun shadows now match what is shown, even when the camera has not moved.
 
 ### Families
 
@@ -92,7 +99,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Running an earlier script again can give a different body than before. Tilting a sweep along straight segments now turns its cross-section with it, and turning a sweep that has a leg straight up or down now turns the cross-section too (before, the section stayed facing the x direction).
 - A revolve whose axis leaves the plane of its profile by up to 0.2 mm is accepted and the profile is laid through the axis; before it was refused.
 - Saved projects do not change when they are opened: bodies are stored as built, scripts are not run again.
-- A project holding a tilted loft of three or more sections, a tilted twisted upright sweep, a cut made with a revolved, swept or holed body, or a revolved or swept mass form, cannot be opened by 2.1 and older; all other projects still can.
+- A project holding a tilted loft of three or more sections, a tilted twisted upright sweep, a cut made with a revolved, swept or holed body, a revolved or swept mass form, or a body whose edges a script chamfered or rounded, cannot be opened by 2.1.2 and older; all other projects still open in 2.1.2.
+- A script can chamfer or round the edges of an extruded form (`chamfer`, `fillet`).
 
 ### Materials and calculation
 
@@ -117,37 +125,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Importing IFC files
 
 - An IFC import that does not fit into free memory is refused before it starts, with the amount it needs and the amount that is free; one that runs low on the way stops. The project stays as it was. This covers opening, importing into a project, links, re-imports, the command line and the assistant.
-
-### STEP exchange of families
-
-- A family's extrusions and revolutions leave STEP export with true circles and arcs, and its round holes, countersinks and straight pockets as analytic faces. A body that cannot be written exactly is written from facets, and `ddc family-export` says which and why.
-- STEP and glTF export of a family now cut its voids out of the bodies; before, they wrote the bodies whole.
-- A component imported from a STEP assembly places every part where the assembly puts it, each use of a part once.
-
-### Building services
-
-- A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
-- The reply of the services layout tells the site connections before its long lists.
-- Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
-
-- Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
-- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
-- A tall building with many columns and beams is built in 3D and in the picture of the command line much faster: they are worked out once for the whole building, not again for each column and beam.
-- An IFC export and a save into the original IFC file name every wall, slab, roof, column, beam and curtain wall that stands whole in the file although a void form or a joined element cuts it in the project. Before, the cut was left out without a word. The assistant's IFC export passes on everything the file lacks too.
-- Mass forms are written to IFC with their body and name, as marked proxy elements. Opening such a file here makes them mass forms again; proxies of other programs are read as before. Conceptual masses carry no quantities. A mass that another element cuts, or that another program moved or reshaped, comes back as a plain body, and a note says so; opened again without the cut, it is one mass form, not two elements.
-- **A new mass form is saved into the original IFC file it was added to.** Before, the save left out every new mass form without a word, cut or not; the project kept them. Save such a project into its IFC file once more. The save cannot add mass forms to an IFC2X3 file: it names each one and writes everything else. Mass forms keep the GlobalId of the file on export.
-- The list of what a save did not write names the element by its number; for walls, slabs, rooms, mass forms and some others a click selects it.
-- An IFC export names every element it leaves out, also when it is started from the command line or for publishing. Before, only the save window listed them.
-- A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
-- The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
-- The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
-- The browser edition fetches its emoji font only when a text first needs it; if that fails, it asks for it again. A new issue or problem report opens at once meanwhile and says when it has no picture.
-### Known limits
-- Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
 - Importing a file again no longer slows down with the square of the number of elements.
 - A flat or vaulted roof, a roof with openings or dormers, a joined roof and a roof with skylights now come back as such from our own IFC file.
 - When the roof body in an IFC file differs from the roof our properties state, the body is kept and the import says so.
-- A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.
 - A roof join you removed by hand stays removed when the file is imported again; one removed before 2.1.3 may come back once.
 - A wall that follows a roof still follows it after our own IFC file is imported, and a wall released from its roof by hand stays released. Files from other programs and from earlier versions keep fixed wall tops, as before.
 - A wall deleted in the project together with its windows, doors or other parts no longer comes up as a conflict when the same IFC file is imported again.
@@ -165,8 +145,45 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Importing an IFC file again removed the properties added here to its railings and moved those railings to the current phase. Both are now kept, also when a railing is put on a floor edge or taken off it.
 - A railing put on a floor edge lost that edge when its IFC file was imported again. It now stays on it and goes with the floor, unless the file itself moved the railing off that edge; a warning then names it.
 - Taking the file's version of a deleted window or door could put it on a new wall, if that wall had got the number of the old one. It now waits for its own wall.
-- In projects from 2.1.2 or earlier where a new element took the number of a deleted imported one, not every mix-up can be told apart afterwards: an imported element edited there may no longer follow its IFC file, the next import can still change a grid, zone, room separator, system or mesh that was drawn there, and rolling back an old AI step that deleted a mesh or grid brings it back without its link to the file.
+- Reading the same IFC file again no longer resets a door or window type that was changed in the project.
+- In projects from 2.1.2, the first import after the update keeps the project's door and window types and reports where the file names another.
+
+### STEP exchange of families
+
+- A family's extrusions and revolutions leave STEP export with true circles and arcs, and its round holes, countersinks and straight pockets as analytic faces. A body that cannot be written exactly is written from facets, and `ddc family-export` says which and why.
+- STEP and glTF export of a family now cut its voids out of the bodies; before, they wrote the bodies whole.
+- A component imported from a STEP assembly places every part where the assembly puts it, each use of a part once.
+
+### Building services
+
+- A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
+- The reply of the services layout tells the site connections before its long lists.
+- Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
+
+### Exported files, rooms and pictures
+
+- Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
+- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
+- A tall building with many columns and beams is built in 3D and in the picture of the command line much faster: they are worked out once for the whole building, not again for each column and beam.
+- An IFC export and a save into the original IFC file name every wall, slab, roof, column, beam and curtain wall that stands whole in the file although a void form or a joined element cuts it in the project. Before, the cut was left out without a word. The assistant's IFC export passes on everything the file lacks too.
+- Mass forms are written to IFC with their body and name, as marked proxy elements. Opening such a file here makes them mass forms again; proxies of other programs are read as before. Conceptual masses carry no quantities. A mass that another element cuts, or that another program moved or reshaped, comes back as a plain body, and a note says so; opened again without the cut, it is one mass form, not two elements.
+- **A new mass form is saved into the original IFC file it was added to.** Before, the save left out every new mass form without a word, cut or not; the project kept them. Save such a project into its IFC file once more. The save cannot add mass forms to an IFC2X3 file: it names each one and writes everything else. Mass forms keep the GlobalId of the file on export.
+- The list of what a save did not write names the element by its number; for walls, slabs, rooms, mass forms and some others a click selects it.
+- An IFC export names every element it leaves out, also when it is started from the command line or for publishing. Before, only the save window listed them.
+- A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
+- The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
+- The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
+- The browser edition fetches its emoji font only when a text first needs it; if that fails, it asks for it again. A new issue or problem report opens at once meanwhile and says when it has no picture.
 - In a section, a cut column, beam, roof, stair, solid or imported body hides what stands behind it. Before, lines behind it were drawn across its cut face.
+
+### Known limits
+
+- Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
+- A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.
+- In projects from 2.1.2 or earlier where a new element took the number of a deleted imported one, not every mix-up can be told apart afterwards: an imported element edited there may no longer follow its IFC file, the next import can still change a grid, zone, room separator, system or mesh that was drawn there, and rolling back an old AI step that deleted a mesh or grid brings it back without its link to the file.
+- In a generated school with several wings, the two stairs of a side wing can stand next to each other. Check the second way out of that wing.
+- When a house revision removes one of several doors or fixtures of the same kind in a wall or room, a note or property can move to the neighbouring one. Check notes there after a revision.
+
 ## 2.1.2 (2026-12-25)
 
 **Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
