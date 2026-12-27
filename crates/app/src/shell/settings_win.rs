@@ -883,9 +883,9 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
 
 /// The sample's length: enough digits that each precision step shows.
 fn sample_length(u: Units, mark: crate::units::DecimalMark, dec: usize, den: usize, mm: &str) -> String {
-    let text = crate::ui_kit::len_text_prec(1.234_567_8, u, mark, dec, den);
+    let text = crate::ui_kit::len_text_prec(1.2345, u, mark, dec, den);
     match u {
-        Units::Metric => format!("{text} {mm}"),
+        Units::Metric => { let _ = mm; text }
         Units::Imperial => text,
     }
 }
