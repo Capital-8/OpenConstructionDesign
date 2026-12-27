@@ -2,19 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Single-line text that never overflows: elided with «…», full text in a tooltip.
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{Align, Color32, FontId, Galley, Painter, Rect, Response, Sense, TextFormat, Ui};
+use egui::{Align, Color32, FontId, Galley, Rect, Response, Sense, TextFormat, Ui};
 use std::sync::Arc;
 
 /// One line no wider than `max_w`; `Galley::elided` tells whether it was cut.
 pub fn elide(ui: &Ui, text: &str, font: FontId, color: Color32, max_w: f32) -> Arc<Galley> {
-    elide_on(ui.painter(), text, font, color, max_w)
-}
-
-fn elide_on(painter: &Painter, text: &str, font: FontId, color: Color32, max_w: f32) -> Arc<Galley> {
     let shown = crate::rtl::display(text).into_owned();
     let mut job = LayoutJob::single_section(shown, TextFormat::simple(font, color));
     job.wrap = TextWrapping::truncate_at_width(max_w.max(1.0));
-    painter.layout_job(job)
+    ui.painter().layout_job(job)
 }
 
 /// Label that takes at most the available width; shows the full text on hover when elided.
@@ -32,21 +28,16 @@ pub fn elided_label(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Re
 
 /// Up to `rows` lines no wider than `max_w`, wrapped at words, the last one elided with «…».
 pub fn elide_rows(ui: &Ui, text: &str, font: FontId, color: Color32, max_w: f32, rows: usize) -> Arc<Galley> {
-    elide_rows_on(ui.painter(), text, font, color, max_w, rows)
-}
-
-/// As [`elide_rows`], where there is no `Ui` yet.
-pub(super) fn elide_rows_on(painter: &Painter, text: &str, font: FontId, color: Color32, max_w: f32, rows: usize) -> Arc<Galley> {
     let max_w = max_w.max(1.0);
     if rows <= 1 {
-        return elide_on(painter, text, font, color, max_w);
+        return elide(ui, text, font, color, max_w);
     }
     // a word wider than the box breaks inside itself, as file names do, rather than lose its end
-    let long_word = text.split_whitespace().any(|w| painter.layout_no_wrap(w.to_owned(), font.clone(), color).size().x > max_w);
+    let long_word = text.split_whitespace().any(|w| ui.painter().layout_no_wrap(w.to_owned(), font.clone(), color).size().x > max_w);
     let wrap = TextWrapping { max_width: max_w, max_rows: rows, break_anywhere: long_word, overflow_character: Some('…') };
     let shown = if crate::rtl::contains_rtl(text) {
         // wrap the logical text, then order each line: wrapping reordered text cuts the wrong words
-        let measure = |s: &str| painter.layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
+        let measure = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
         let all = crate::rtl::display_wrapped(text, crate::i18n::rtl(), max_w, measure);
         let lines: Vec<&str> = all.split('\n').collect();
         if lines.len() <= rows {
@@ -59,7 +50,7 @@ pub(super) fn elide_rows_on(painter: &Painter, text: &str, font: FontId, color: 
     };
     let mut job = LayoutJob::single_section(shown, TextFormat::simple(font, color));
     job.wrap = wrap;
-    painter.layout_job(job)
+    ui.painter().layout_job(job)
 }
 
 /// As [`elided_label`], over up to `rows` lines: a long name wraps before it is cut.

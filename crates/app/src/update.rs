@@ -1158,25 +1158,21 @@ pub fn finish(o: Outcome, manual: bool) {
     });
 }
 
-/// What the popup needs free to come, more than it takes.
-pub(crate) const POPUP_ROOM: egui::Vec2 =
-    egui::vec2(ddc_ui::theme::layout::TOAST_W + 2.0 * space::MD, 2.0 * ddc_ui::widgets::toasts::CARD_H);
-
-/// A dialog stands over the window, or a window in the corner of the messages. Not the question
-/// about pictures where the popup is the only message: its real size decides beside that one.
+/// A dialog stands over the window, or a window in the corner of the messages.
 fn corner_taken(app: &EditorApp, ctx: &egui::Context) -> bool {
     let screen = ctx.screen_rect();
-    // not the place of the messages: that one moves with the popup, which would come and go
-    let room = POPUP_ROOM + egui::vec2(space::MD, app.chrome.tasks.popup_base);
+    let room = egui::vec2(
+        ddc_ui::theme::layout::TOAST_W + 3.0 * space::MD,
+        app.chrome.tasks.toast_base + 2.0 * ddc_ui::widgets::toasts::CARD_H,
+    );
     let max = egui::pos2(app.popup_edge(ctx), screen.max.y);
     let corner = egui::Rect::from_min_max(max - room, max);
-    let question = app.sh.toasts.live.is_empty().then(crate::ai::ui::picture_window_id);
     let windows: Vec<egui::Id> = ctx.memory(|m| {
         if m.top_modal_layer().is_some() {
             return vec![];
         }
         let over = |l: &egui::LayerId| m.area_rect(l.id).is_some_and(|r| r.intersects(corner));
-        m.areas().visible_layer_ids().into_iter().filter(over).map(|l| l.id).filter(|w| Some(*w) != question).collect()
+        m.areas().visible_layer_ids().into_iter().filter(over).map(|l| l.id).collect()
     });
     ctx.memory(|m| m.top_modal_layer().is_some()) || windows.iter().any(|w| ddc_ui::z::is_window(ctx, *w))
 }

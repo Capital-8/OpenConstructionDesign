@@ -30,8 +30,6 @@ pub struct TasksUi {
     pub window_h: f32,
     /// Room under the toast stack as of the last frame, from the screen's bottom edge.
     pub toast_base: f32,
-    /// The same for the popup about updates, whether it is drawn or not: nothing in it follows the popup.
-    pub popup_base: f32,
     /// The view canvas of the last frame: the card sits inside it.
     pub canvas: Option<egui::Rect>,
     since: Option<Instant>,
