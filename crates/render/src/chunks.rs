@@ -1451,8 +1451,6 @@ pub struct Chunks {
     cull_view: u32,
     /// The adapter was still at work when this frame began (`perf::Pace::begin`).
     pub(crate) busy: bool,
-    /// Groups the budget of the last frame showed as one block.
-    blocks: HashSet<u64>,
     /// Nothing opens, moves or shows through the solids of this frame, so faces turned away stay hidden.
     pub(crate) closed: bool,
     #[cfg(test)]
@@ -1515,7 +1513,6 @@ impl Default for Chunks {
             cpu_rows: HashMap::new(),
             cull_view: 0,
             busy: false,
-            blocks: HashSet::new(),
             closed: false,
             #[cfg(test)]
             whole_boxes: false,
@@ -2327,6 +2324,8 @@ impl Chunks {
         };
         let edges_ok = !big || self.motion.still_frames() >= 2;
         let (closed, from) = (lean && self.closed, Eye::of(&vp, eye));
+        // a group the card culls is drawn from whole boxes, so those are what it is charged
+        let card_culls = self.cull_gpu.is_some();
         #[cfg(test)]
         let closed = closed && !self.whole_boxes;
         let mut visible = std::mem::take(&mut self.visible);
@@ -2361,7 +2360,7 @@ impl Chunks {
             let mut impostor = false;
             // a turning frame may show less detail but leaves nothing out
             let must = lean && !box_ok;
-            let back = lean && self.blocks.contains(&c.key);
+            let back = lean && self.motion.blocks.contains(&c.key);
             match &c.src {
                 Src::Meshes(_) => match perf::mesh_detail(size, c.glass, lean, moving, &cfg) {
                     Detail::Skip => lod += 1,
@@ -2472,7 +2471,8 @@ impl Chunks {
                             let n = rows.len() as u64;
                             // at rest every triangle is drawn: the picture there is the exact one
                             let corner = |k: usize| {
-                                let b = p.gpu[k].as_ref().filter(|_| closed && !c.glass)?.tri.closed_box()?;
+                                let whole = c.glass || card_culls && rows.len() >= CPU_CULL_MIN;
+                                let b = p.gpu[k].as_ref().filter(|_| closed && !whole)?.tri.closed_box()?;
                                 facing.as_ref()?.corner(b, from)
                             };
                             let tris = |k: usize| n * if corner(k).is_some() { 6 } else { p.levels[k].triangles.len() as u64 };
@@ -2603,7 +2603,7 @@ impl Chunks {
             self.residency.touch(cull_key(self.list[d.chunk as usize].key));
         }
         self.residency.touch(PYRAMID_KEY);
-        self.blocks = blocks;
+        self.motion.blocks = blocks;
         // copies are in `spend`, the chunk proxies are not
         self.motion.pace.drew(spend.tris + proxies as u64 * 12);
         self.stats.drawn = visible.len() + groups;
