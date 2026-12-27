@@ -206,6 +206,12 @@ const ACTIONS: &[&str] = &[
     "ai-ask",
     "ids-demo",
     "select-room",
+    "select-id",
+    "ctx-bar",
+    "props-width",
+    "plan-hide",
+    "section-box",
+    "recalc",
     "click-demo",
     "area-demo",
     "site-demo",
@@ -1462,6 +1468,48 @@ pub fn run(
             "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
             "ai-ask" => crate::ai::ui::demo::ask(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ids-demo" => crate::ai::ui::ids::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "ctx-bar" => app.prefs.ctx_bar = s.arg.clone(),
+            "props-width" => app.prefs.props_width = s.arg.parse().map_err(|_| err("props-width N"))?,
+            "recalc" => {
+                crate::project_ui::recalculate(&mut app);
+                crate::ai::apply_job::settle(&mut app);
+            }
+            "select-id" => {
+                use crate::editor::Sel;
+                let bad = || err("select-id wall|opening|room ID");
+                let (kind, id) = s.arg.split_once(' ').ok_or_else(bad)?;
+                let id: i64 = id.trim().parse().map_err(|_| bad())?;
+                app.ed.selection = vec![match kind {
+                    "wall" => Sel::Wall(id),
+                    "opening" => Sel::Opening(id),
+                    "room" => Sel::Room(id),
+                    _ => return Err(bad()),
+                }];
+                println!("ui-shot: selected {kind} #{id}");
+            }
+            "plan-hide" => {
+                let key = ddc_model::ViewKey::Plan(app.ed.level);
+                let cats: Vec<String> = s.arg.split_whitespace().map(String::from).collect();
+                let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+                    let mut g = m.view_gfx(key)?.own;
+                    for c in &cats {
+                        g.set_category(key, c, ddc_model::CatGfx { visible: false, over: Default::default() });
+                    }
+                    m.set_view_gfx(key, &g)
+                }));
+                app.ed.run_op(op).map_err(|e| err(&e.to_string()))?;
+            }
+            "section-box" => {
+                let v: Vec<f32> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+                if v.len() != 6 {
+                    return Err(err("section-box X0 Y0 Z0 X1 Y1 Z1"));
+                }
+                let b = ddc_render::Aabb {
+                    min: ddc_render::glam::Vec3::new(v[0], v[1], v[2]),
+                    max: ddc_render::glam::Vec3::new(v[3], v[4], v[5]),
+                };
+                app.view.change_cut(|view| view.toggle_section_box(Some(b)));
+            }
             "select-room" => {
                 let id = app
                     .ed
