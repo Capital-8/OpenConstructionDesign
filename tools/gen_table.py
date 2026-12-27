@@ -6,7 +6,8 @@
     python tools/gen_table.py BEFORE/ddc AFTER/ddc [--only house_2,...] [--all-rows] [--jobs 4] [--out DIR]
 
 Generates the same briefs with both programs (no network, no model) and prints one table per
-brief: metrics, devices and open connections. Exit 1 when a fault count grew or a side failed.
+brief: metrics, devices and open connections. Exit 1 when a fault count grew, devices got fewer,
+a row of the program before is missing after, or a side failed.
 """
 import argparse
 import concurrent.futures as cf
@@ -44,13 +45,13 @@ def read(ddc, answer):
     rows = {k: metrics[k] for k in SIZE + WORSE if k in metrics}
     db = sqlite3.connect(ddc)
     comps = db.execute("select k.id, f.name from comp k join comp_type t on t.id = k.ctype join comp_family f on f.id = t.family").fetchall()
-    systems = dict(db.execute("select id, name from mep_system"))
+    systems = dict(db.execute("select id, kind from mep_system"))
     ports = {(c, systems.get(s)) for c, s in db.execute("select comp, system from mep_port")}
     db.close()
     n = Counter(name for _, name in comps)
     rows.update({f"n {d}": n[d] for d in DEVICES})
-    rows.update({f"open power {d}": sum(1 for i, f in comps if f == d and (i, "Power") not in ports) for d in POWER})
-    rows.update({f"open waste {d}": sum(1 for i, f in comps if f == d and (i, "Sanitary") not in ports) for d in WASTE})
+    rows.update({f"open power {d}": sum(1 for i, f in comps if f == d and (i, "power") not in ports) for d in POWER})
+    rows.update({f"open waste {d}": sum(1 for i, f in comps if f == d and (i, "sanitary") not in ports) for d in WASTE})
     return rows
 
 
@@ -69,14 +70,16 @@ def is_fault(key):
 
 
 def table(name, a, b, all_rows):
-    """The table's lines and the faults that grew."""
+    """The table's lines and what got worse."""
     out, worse = [f"\n### {name}", "| item | before | after | change |", "|---|---:|---:|---:|"], []
     for k in dict.fromkeys([*a, *b]):
         x, y = a.get(k), b.get(k)
         if x is None or y is None:
-            out.append(f"| {k} | {'-' if x is None else f'{x:g}'} | {'-' if y is None else f'{y:g}'} | not in both |")
+            out.append(f"| {k} | {'-' if x is None else f'{x:g}'} | {'-' if y is None else f'{y:g}'} | {'MISSING AFTER' if y is None else 'new'} |")
+            if y is None:
+                worse.append(f"{name}: {k} is no longer reported")
             continue
-        grew = is_fault(k) and y > x
+        grew = (is_fault(k) and y > x) or (k.startswith("n ") and y < x)
         if grew:
             worse.append(f"{name}: {k} {x:g} -> {y:g}")
         if all_rows or x != y or (is_fault(k) and y):
@@ -84,6 +87,12 @@ def table(name, a, b, all_rows):
     if len(out) == 3:
         out.append("| no change, no fault | | | |")
     return out, worse
+
+
+def unseen(sides):
+    """Rows that say nothing in this run, so their silence is not taken for a good result."""
+    out = [f"{k}: reported by neither program" for k in WORSE if not any(k in s for s in sides)]
+    return out + [f"{d}: placed in no brief by either program" for d in DEVICES if not any(s[f"n {d}"] for s in sides)]
 
 
 def main():
@@ -104,16 +113,20 @@ def main():
         os.makedirs(d, exist_ok=True)
         with cf.ThreadPoolExecutor(o.jobs) as ex:
             jobs = {(n, s): ex.submit(generate, exe, BRIEFS[n], os.path.join(d, f"{n}.{s}")) for n in names for s, exe in (("before", o.before), ("after", o.after))}
-        bad = []
+        bad, sides = [], []
         for n in names:
             errs = {s: jobs[n, s].exception() for s in ("before", "after")}
             if any(errs.values()):
                 bad += [f"{n} {s}: {e}" for s, e in errs.items() if e]
                 continue
-            lines, worse = table(n, jobs[n, "before"].result(), jobs[n, "after"].result(), o.all_rows)
+            pair = [jobs[n, s].result() for s in ("before", "after")]
+            sides += pair
+            lines, worse = table(n, *pair, o.all_rows)
             print("\n".join(lines))
             bad += worse
-    print("\n" + ("\n".join(["WORSE OR FAILED:", *bad]) if bad else "No fault count grew."))
+    print("\n" + ("\n".join(["WORSE OR FAILED:", *bad]) if bad else "No fault count grew, no device is missing."))
+    if sides and (blind := unseen(sides)):
+        print("\nNOT CHECKED:\n" + "\n".join(blind))
     return bool(bad)
 
 
