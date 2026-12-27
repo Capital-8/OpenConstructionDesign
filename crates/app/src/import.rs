@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
-use ddc_io::bridge::{self, proto::Frame, Bridge, Report, TrustStore};
+use ddc_io::bridge::{self, Bridge, Report, TrustStore};
 
 /// Extensions always shown in the list (only an external module reads them).
 pub const EXPECTED: &[&[&str]] = &[&["rvt", "rfa"]];
@@ -166,7 +166,7 @@ pub struct Job {
 
 enum Msg {
     Progress(u64, u64),
-    Done(Result<Vec<Frame>, String>),
+    Done(Result<bridge::Frames, String>),
 }
 
 impl Job {
@@ -220,7 +220,7 @@ impl Job {
     }
 
     /// Some means the thread finished: frames or an error text.
-    pub fn poll(&mut self) -> Option<Result<Vec<Frame>, String>> {
+    pub fn poll(&mut self) -> Option<Result<bridge::Frames, String>> {
         loop {
             match self.rx.try_recv() {
                 Ok(Msg::Progress(d, t)) => self.progress = (d, t),
