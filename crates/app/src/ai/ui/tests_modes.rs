@@ -926,3 +926,67 @@ fn snap_consent_given_or_another_setting_keeps_the_talk() {
     drop((sh, other));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A session whose scripted model draws a wall while its picture gate is closed.
+fn withheld(app: &mut EditorApp, name: &str) -> UiSession {
+    let wall = serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
+    let cfg = SessionCfg {
+        provider: ScriptedProvider::new(vec![
+            vec![Script::Tool { name: "create_elements".to_string(), args: wall }],
+            vec![Script::Text("done".to_string())],
+        ]),
+        profile: fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: name.to_string(),
+        allow_snapshots: Arc::new(AtomicBool::new(false)),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let view = ViewCtx { view: "plan".to_string(), level: app.ed.level, units: app.ed.tool.units, ..ViewCtx::default() };
+    let mut s = UiSession::start(&app.ed, cfg, view.clone()).unwrap();
+    assert!(s.wait_idle(&mut app.ed, WAIT), "the session did not open");
+    s.send_turn(&app.ed, "a wall".to_string(), view, ddc_ai::Mode::Propose).unwrap();
+    assert!(s.wait_idle(&mut app.ed, WAIT), "the turn did not finish");
+    assert!(s.plan().is_some_and(|p| !p.items.is_empty()), "the wall is in the draft");
+    s
+}
+
+/// The panel asks about its own session's pictures only.
+#[test]
+fn snap_consent_question_stays_in_its_own_session() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let mut remote = fake::profile();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    let (key, _) = super::connect::picture_key(&remote).unwrap();
+    sh.app.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+    sh.app.prefs.ai_pictures.clear();
+    with(|st| st.profiles = vec![remote]);
+    let asked = |app: &mut EditorApp| {
+        picture_frame(app);
+        with(|st| (st.open, st.picture_ask.as_ref().map(|a| a.0.clone())))
+    };
+    let other = withheld(&mut sh.app, "pictures-other");
+    assert_eq!(asked(&mut sh.app), (false, None), "another session's picture");
+    drop(other);
+    let own = withheld(&mut sh.app, "pictures-own");
+    with_session(|x| *x = Some(own));
+    assert_eq!(asked(&mut sh.app), (true, Some(key)), "its own session's picture");
+}
+
+/// A picture held back before the permission came, or beside a provider on this computer, opens
+/// no question.
+#[test]
+fn snap_consent_question_is_not_asked_where_pictures_are_allowed() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let own = withheld(&mut sh.app, "pictures-allowed");
+    with_session(|x| *x = Some(own));
+    picture_frame(&mut sh.app);
+    assert!(with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed)), "a local provider needs no answer");
+    assert!(with(|st| !st.open && st.picture_ask.is_none()), "nothing to ask");
+}

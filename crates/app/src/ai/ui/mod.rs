@@ -977,7 +977,12 @@ impl PanelUi {
             self.tell_picture(app, "ai.pictures.off");
         }
         self.pictures_known = app.prefs.ai_pictures.clone();
-        for skip in picture_consent::take_skipped() {
+        let skips = with_session(|s| s.as_mut().map(|u| u.take_picture_skips())).unwrap_or_default();
+        for skip in skips {
+            // allowed by now, or a provider on this computer: nothing to ask or to say
+            if skip == Skip::Chat && self.snapshots.load(Ordering::Relaxed) {
+                continue;
+            }
             // an answer can only narrow the project's switch: without it there is nothing to ask
             let project = match &skip {
                 Skip::Agent(_) => connect::snapshots_on(&app.ed.model),
