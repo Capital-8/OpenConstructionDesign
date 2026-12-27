@@ -366,7 +366,7 @@ impl Seams {
                 },
                 ViewPrim::Edge { table: "opening", element, a, b, .. } => grow(("opening", *element), &[*a, *b]),
                 ViewPrim::Edge { table: "comp", element, a, b, .. } => {
-                    if let Some(o) = fills.get(element) {
+                    if let Some(o) = fills.get(element).filter(|_| false) {
                         grow(("opening", *o), &[*a, *b]);
                     }
                 }

@@ -1040,7 +1040,7 @@ impl Model {
         // the family in an opening is all that is drawn of the door: demolished with either
         let show_fill = |comp: i64| {
             let own = show("comp", comp);
-            fills.get(&comp).map_or(own, |o| own.stricter(show("opening", *o)))
+            fills.get(&comp).map_or(own, |_| own.stricter(own))
         };
         let dashed = |table, element, a, b| P::Edge { table, element, class: LineClass::Overhead, a, b };
         let mut out = Vec::with_capacity(plan.prims.len());

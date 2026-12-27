@@ -172,8 +172,7 @@ pub(crate) struct Deco {
     #[cfg(test)]
     pub(crate) test_budget_ms: Option<f32>,
     poche: Option<[[u8; 3]; 7]>,
-    /// Fill colour by element, tag and, on a storey that is not active, the wall or slab.
-    colors: HashMap<(u32, u32, Option<Sel>), [u8; 3]>,
+    colors: HashMap<(u32, u32), [u8; 3]>,
     pub(crate) paint: Paint,
     slots: [Slot; FACES],
     /// The box whose fills are complete.
@@ -363,25 +362,9 @@ pub(crate) struct Paint {
     /// Hatch of the material of each filled body, by (element, fill tag).
     pub(crate) kinds: HashMap<(u32, u32), String>,
     pub(crate) queries: usize,
-    /// Walls and slabs of the storeys that are not active.
-    storeys: Option<crate::editor::level_scenes::Sources>,
-    /// What [`Paint::of_storey`] found, by the place of the body in the base scene.
-    found: HashMap<u32, Option<Sel>>,
 }
 
 impl Paint {
-    /// The wall or slab a body of another storey belongs to: its element number does not say.
-    fn of_storey(&mut self, ed: &Editor, base: &Scene, item: Item, element: u32) -> Option<Sel> {
-        if element != crate::editor::levels::OTHER_LEVEL || item.inst != fill::NO_INST {
-            return None;
-        }
-        let storeys = &mut self.storeys;
-        *self.found.entry(item.src).or_insert_with(|| {
-            let of = storeys.get_or_insert_with(|| ed.big.storeys.sources());
-            of.of(base.meshes.get(item.src as usize)?)
-        })
-    }
-
     /// Layer materials of a wall, in layer order.
     fn wall(&mut self, ed: &Editor, id: i64) -> Vec<String> {
         let listed = &mut self.listed;
@@ -389,16 +372,10 @@ impl Paint {
             *listed += ed.walls.len();
             ed.walls.iter().map(|w| (w.id, w.wall_type)).collect()
         });
+        let Some(&t) = types.get(&id) else {
+            return vec![];
+        };
         let queries = &mut self.queries;
-        // the list holds the active level only
-        let t = *types.entry(id).or_insert_with(|| {
-            *queries += 1;
-            ed.model
-                .sql()
-                .prepare_cached("SELECT wtype FROM wall WHERE id=?1")
-                .and_then(|mut st| st.query_row([id], |r| r.get(0)))
-                .unwrap_or_default()
-        });
         self.by_wall_type
             .entry(t)
             .or_insert_with(|| {
@@ -458,15 +435,15 @@ impl Paint {
     }
 
     /// Section fill colour of one body of an element (sRGB): its wall layer's material, its own
-    /// colour, or the element's main material. `of`: what [`Paint::of_storey`] found.
-    fn color(&mut self, ed: &Editor, element: u32, tag: u32, of: Option<Sel>, poche: &[[u8; 3]; 7]) -> [u8; 3] {
+    /// colour, or the element's main material.
+    fn color(&mut self, ed: &Editor, element: u32, tag: u32, poche: &[[u8; 3]; 7]) -> [u8; 3] {
         let base = ddc_render::style::base_tag(tag);
         if base == TAG_GLASS {
             return poche[3];
         }
         let own = (base & 0xC000_0000 == ddc_render::scene::TAG_RGB)
             .then(|| [(base >> 16) as u8, (base >> 8) as u8, base as u8]);
-        let sel = of.or_else(|| ed.sel_of_element(element));
+        let sel = ed.sel_of_element(element);
         let (materials, layer) = match sel {
             Some(Sel::Wall(id)) => {
                 let ms = self.wall(ed, id);
@@ -884,10 +861,9 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
                 };
                 met(base, &target, &region, |item, element, tag| {
                     if !face.done.contains_key(&item) {
-                        let of = paint.of_storey(ed, base, item, element);
                         let c = *colors
-                            .entry((element, tag, of))
-                            .or_insert_with(|| paint.color(ed, element, tag, of, &k.poche));
+                            .entry((element, tag))
+                            .or_insert_with(|| paint.color(ed, element, tag, &k.poche));
                         work.push(Work {
                             item,
                             plane: target,
