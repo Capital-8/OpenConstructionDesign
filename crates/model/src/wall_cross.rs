@@ -53,12 +53,6 @@ impl Crossed<'_> {
         Some(sum(cuts) - sum(&cuts[..n]))
     }
 
-    /// The opening `o` of wall `i` stands in a joint piece: [`Self::displaced`] spares the wall
-    /// all of it that lies outside its own footprint.
-    pub fn spares(&self, i: usize, o: &Opening) -> bool {
-        self.doors.iter().any(|d| d.0 == i && (d.1.along, d.1.width, d.1.sill, d.1.height) == (o.along, o.width, o.sill, o.height))
-    }
-
     /// What the openings of wall `i` do not take from its layers though their full box is counted.
     pub fn displaced(&self, i: usize) -> Option<Vec<f64>> {
         let w = &self.walls[self.at[i]?];

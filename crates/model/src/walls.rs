@@ -1761,7 +1761,6 @@ fn openings_past_a_joint(
     rings: &[Vec<Vec<ddc_geom::arc::BulgeRing>>],
     plain: &[bool],
     qtys: &mut [Vec<ddc_geom::layered::LayerQty>],
-    crossed: &crate::wall_cross::Crossed,
 ) -> Result<Vec<PastHole>, Error> {
     use ddc_geom::poly::{area, clip_convex};
     const NONE: f64 = 1e-7;
@@ -1818,10 +1817,8 @@ fn openings_past_a_joint(
             if found.iter().map(|f| f.3).sum::<f64>() > missing + 1e-6 {
                 continue;
             }
-            // a door that stands in a joint piece too is spared to its own wall there already
-            let spared = crossed.spares(i, &o);
             for (k, j, l, a, high) in found {
-                if let Some(q) = qtys[i].get_mut(k).filter(|q| !spared && q.plan_area > 0.0) {
+                if let Some(q) = qtys[i].get_mut(k).filter(|q| q.plan_area > 0.0) {
                     q.volume += a * o.height;
                 }
                 if let Some(q) = qtys[j].get_mut(l).filter(|q| q.plan_area > 0.0) {
@@ -2095,7 +2092,7 @@ fn build_walls(
                 bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.cuts.get(i).is_none_or(|c| c.is_empty())
             })
             .collect();
-        past = openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys, &crossed)?;
+        past = openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys)?;
     }
     // A joint filler of 3+ walls goes wholly to the owner, otherwise the sum of walls is less than the union.
     // the order does not depend on the wall set: a partial recompute assembles the same footprints
