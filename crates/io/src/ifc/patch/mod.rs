@@ -57,9 +57,9 @@ pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
 /// Kinds whose geometry the exporter and importer carry through one product line, or through a
 /// whole and its aggregated parts (stairs and ramps).
-const GEOM_KINDS: [&str; 12] = [
+const GEOM_KINDS: [&str; 13] = [
     "wall", "opening", "slab", "col", "beam", "mesh", "roof", "ceiling", "room", "stair", "ramp",
-    "railing",
+    "railing", "mass",
 ];
 /// Kinds whose exported shape is local to the product placement, with the columns that move only
 /// that placement. Stairs, railings and MEP runs are exported with world coordinates in the shape,
