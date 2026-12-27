@@ -3,13 +3,13 @@
 //! From the frame calculation to the joints: the forces every member brings to its connection,
 //! and the preliminary bolt and weld check over all combinations. Nothing is stored.
 
-use ddc_fem::{CaseResult, Options};
+use ddc_fem::{CaseResult, Options, Watch};
 use ddc_geom::steel::load::{check_loaded, covered, Action, BoltUse, MemberUse, Strengths, WeldUse};
 use ddc_geom::steel::Conn;
 use ddc_geom::{v3, V3};
 use ddc_model::{member_key, Model};
 
-use crate::{build_input, solve_input, CalcError, Resolver, RunOutcome, P3};
+use crate::{build_input, solve_input_watched, CalcError, Resolver, RunOutcome, P3};
 
 /// The forces on one joint under one combination (or one load case).
 #[derive(Clone, Debug, PartialEq)]
@@ -107,13 +107,23 @@ fn actions(o: &RunOutcome, at: &[At], r: &CaseResult) -> Vec<Action> {
 
 /// Builds the connection, solves the frame of the current model and reads the forces on the joint.
 pub fn joint_forces(model: &Model, conn: i64, resolver: Option<Resolver>) -> Result<JointForces, JointError> {
+    joint_forces_watched(model, conn, resolver, &mut |_, _, _| true)
+}
+
+/// [`joint_forces`] with the progress of the solve; when `watch` returns false it ends with an error.
+pub fn joint_forces_watched(
+    model: &Model,
+    conn: i64,
+    resolver: Option<Resolver>,
+    watch: Watch,
+) -> Result<JointForces, JointError> {
     let rep = model.steel_conn_report(conn)?;
     let c = rep.conn.filter(|c| covered(c.kind).0).ok_or(JointError::Kind)?;
     let inp = build_input(model, resolver)?;
     if inp.case_ids.is_empty() {
         return Err(JointError::NoLoads);
     }
-    let o = solve_input(inp, &Options::default())?;
+    let o = solve_input_watched(inp, &Options::default(), watch)?;
     let at = ends(&o, &c, &rep.spec.members).filter(|a| !a.is_empty()).ok_or(JointError::NoForces)?;
     let limit: Vec<i64> = model
         .load_combos()?
@@ -159,6 +169,41 @@ impl MemberResult {
     pub fn ratio(&self) -> Option<f64> {
         let b = self.bolts.iter().flat_map(|b| [b.of.ratio, b.of.bearing]);
         b.chain([self.weld.as_ref().and_then(|w| w.of.ratio)]).flatten().reduce(f64::max)
+    }
+}
+
+/// The answer for the whole joint. There is no "fine": some ways to fail are never calculated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// Something that is checked does not hold.
+    Fails,
+    NotFullyChecked,
+}
+
+/// Strengths the result needs and nobody gave.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Missing {
+    pub shear: bool,
+    pub tension: bool,
+    pub bearing: bool,
+    pub weld: bool,
+}
+
+pub fn verdict(all: &[MemberResult]) -> Verdict {
+    match all.iter().any(|r| r.unmet || r.ratio().is_some_and(|x| x > 1.0)) {
+        true => Verdict::Fails,
+        false => Verdict::NotFullyChecked,
+    }
+}
+
+pub fn missing(all: &[MemberResult], s: &Strengths) -> Missing {
+    let none = |x: Option<f64>| x.is_none_or(|v| v <= 0.0);
+    let bolts = all.iter().any(|r| !r.bolts.is_empty());
+    Missing {
+        shear: bolts && none(s.shear),
+        tension: bolts && none(s.tension),
+        bearing: bolts && none(s.bearing),
+        weld: all.iter().any(|r| r.weld.is_some()) && none(s.weld),
     }
 }
 

@@ -123,10 +123,18 @@ impl Skyline {
 
     /// In-place LDL^T; Err(i) when pivot i is not above `tol` * its original diagonal.
     pub fn factor(&mut self, tol: f64) -> Result<(), usize> {
+        self.factor_watched(tol, &mut |_| true).map(|_| ())
+    }
+
+    /// [`Self::factor`] that tells `row` every row it starts; Ok(false) when `row` said stop.
+    pub fn factor_watched(&mut self, tol: f64, row: &mut dyn FnMut(usize) -> bool) -> Result<bool, usize> {
         let n = self.n();
         let diag0: Vec<f64> = (0..n).map(|i| self.a[self.at(i, i)]).collect();
         let dmax = diag0.iter().fold(0.0f64, |m, &v| m.max(v.abs()));
         for i in 0..n {
+            if !row(i) {
+                return Ok(false);
+            }
             let fi = self.first[i];
             let si = self.start[i];
             for j in fi..i {
@@ -155,7 +163,7 @@ impl Skyline {
             }
             self.a[si + (i - fi)] = d;
         }
-        Ok(())
+        Ok(true)
     }
 
     /// LDL^T without a pivot test: the number of negative pivots (Sylvester's inertia),

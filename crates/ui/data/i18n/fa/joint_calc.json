@@ -23,5 +23,12 @@
  "joint.err.kind": "برای این نوع اتصال هنوز بررسی مقاومت وجود ندارد.",
  "joint.err.no_loads": "باری وجود ندارد: ابتدا یک حالت بار بیفزایید.",
  "joint.err.no_forces": "اعضای این اتصال در محاسبه قاب نیستند.",
- "joint.err.calc": "قاب محاسبه نشد: {why}"
+ "joint.err.calc": "قاب محاسبه نشد: {why}",
+ "joint.fails": "نتیجه: مقاومت کافی نیست.",
+ "joint.open": "نتیجه: کامل بررسی نشده است. خمش ورق، اثر اهرمی و گسیختگی بلوکی محاسبه نمی‌شود.",
+ "joint.open.strengths": "مقاومت داده نشده: {list}.",
+ "joint.stage.frame": "خواندن قاب",
+ "joint.stage.equations": "حل معادلات",
+ "joint.stage.cases": "حالت‌های بار",
+ "joint.stage.combos": "ترکیب‌ها"
 }

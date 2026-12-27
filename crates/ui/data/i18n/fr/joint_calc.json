@@ -23,5 +23,12 @@
  "joint.err.kind": "Ce type d’assemblage n’a pas encore de vérification de résistance.",
  "joint.err.no_loads": "Il n’y a pas de charges : ajoutez d’abord un cas de charge.",
  "joint.err.no_forces": "Les éléments de cet assemblage ne font pas partie du calcul de l’ossature.",
- "joint.err.calc": "L’ossature n’a pas pu être calculée : {why}"
+ "joint.err.calc": "L’ossature n’a pas pu être calculée : {why}",
+ "joint.fails": "Résultat : résistance insuffisante.",
+ "joint.open": "Résultat : vérification incomplète. La flexion de la platine, l’effet de levier et le cisaillement de bloc ne sont pas calculés.",
+ "joint.open.strengths": "Résistance non indiquée : {list}.",
+ "joint.stage.frame": "Lecture de l’ossature",
+ "joint.stage.equations": "Résolution des équations",
+ "joint.stage.cases": "Cas de charge",
+ "joint.stage.combos": "Combinaisons"
 }

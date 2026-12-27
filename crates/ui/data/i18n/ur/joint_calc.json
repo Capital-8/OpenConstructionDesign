@@ -23,5 +23,12 @@
  "joint.err.kind": "اس قسم کے جوڑ کی مضبوطی کی جانچ ابھی نہیں ہے۔",
  "joint.err.no_loads": "کوئی بوجھ نہیں: پہلے لوڈ کیس شامل کریں۔",
  "joint.err.no_forces": "اس جوڑ کے ارکان فریم کے حساب میں شامل نہیں۔",
- "joint.err.calc": "فریم کا حساب نہ ہو سکا: {why}"
+ "joint.err.calc": "فریم کا حساب نہ ہو سکا: {why}",
+ "joint.fails": "نتیجہ: مضبوطی کافی نہیں۔",
+ "joint.open": "نتیجہ: مکمل جانچ نہیں ہوئی۔ پلیٹ کا خم، لیور اثر اور بلاک کا پھٹنا شمار نہیں کیے جاتے۔",
+ "joint.open.strengths": "مضبوطی نہیں دی گئی: {list}۔",
+ "joint.stage.frame": "فریم پڑھا جا رہا ہے",
+ "joint.stage.equations": "مساواتیں حل ہو رہی ہیں",
+ "joint.stage.cases": "لوڈ کیسز",
+ "joint.stage.combos": "مجموعے"
 }

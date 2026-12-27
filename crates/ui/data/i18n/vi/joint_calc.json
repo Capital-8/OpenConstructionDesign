@@ -23,5 +23,12 @@
  "joint.err.kind": "Loại liên kết này chưa có kiểm tra cường độ.",
  "joint.err.no_loads": "Không có tải: hãy thêm một trường hợp tải trước.",
  "joint.err.no_forces": "Các cấu kiện của liên kết này không thuộc phép tính khung.",
- "joint.err.calc": "Không tính được khung: {why}"
+ "joint.err.calc": "Không tính được khung: {why}",
+ "joint.fails": "Kết quả: không đủ bền.",
+ "joint.open": "Kết quả: chưa kiểm tra đầy đủ. Uốn bản, hiệu ứng bẩy và xé khối không được tính.",
+ "joint.open.strengths": "Chưa nhập cường độ: {list}.",
+ "joint.stage.frame": "Đang đọc khung",
+ "joint.stage.equations": "Đang giải phương trình",
+ "joint.stage.cases": "Trường hợp tải",
+ "joint.stage.combos": "Tổ hợp"
 }

@@ -23,5 +23,12 @@
  "joint.err.kind": "Este tipo de unión aún no tiene comprobación de resistencia.",
  "joint.err.no_loads": "No hay cargas: añada primero un caso de carga.",
  "joint.err.no_forces": "Los elementos de esta unión no forman parte del cálculo del pórtico.",
- "joint.err.calc": "No se pudo calcular el pórtico: {why}"
+ "joint.err.calc": "No se pudo calcular el pórtico: {why}",
+ "joint.fails": "Resultado: resistencia insuficiente.",
+ "joint.open": "Resultado: no comprobado por completo. La flexión de la placa, el efecto palanca y el desgarro en bloque no se calculan.",
+ "joint.open.strengths": "Resistencia no indicada: {list}.",
+ "joint.stage.frame": "Lectura del pórtico",
+ "joint.stage.equations": "Resolución de ecuaciones",
+ "joint.stage.cases": "Casos de carga",
+ "joint.stage.combos": "Combinaciones"
 }

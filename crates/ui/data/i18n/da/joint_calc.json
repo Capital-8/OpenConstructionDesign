@@ -23,5 +23,12 @@
  "joint.err.kind": "Denne type samling har endnu ingen styrkekontrol.",
  "joint.err.no_loads": "Der er ingen laster: tilføj først et lasttilfælde.",
  "joint.err.no_forces": "Samlingens elementer indgår ikke i rammeberegningen.",
- "joint.err.calc": "Rammen kunne ikke beregnes: {why}"
+ "joint.err.calc": "Rammen kunne ikke beregnes: {why}",
+ "joint.fails": "Resultat: styrken er ikke nok.",
+ "joint.open": "Resultat: ikke fuldt kontrolleret. Pladebøjning, vippekræfter og blokbrud beregnes ikke.",
+ "joint.open.strengths": "Styrke ikke angivet: {list}.",
+ "joint.stage.frame": "Læser rammen",
+ "joint.stage.equations": "Løser ligninger",
+ "joint.stage.cases": "Lasttilfælde",
+ "joint.stage.combos": "Kombinationer"
 }

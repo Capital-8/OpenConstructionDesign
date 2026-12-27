@@ -23,5 +23,12 @@
  "joint.err.kind": "此类节点尚无强度验算。",
  "joint.err.no_loads": "没有荷载：请先添加荷载工况。",
  "joint.err.no_forces": "此节点的构件不在框架计算中。",
- "joint.err.calc": "无法计算框架：{why}"
+ "joint.err.calc": "无法计算框架：{why}",
+ "joint.fails": "结果：强度不足。",
+ "joint.open": "结果：未完全校核。未计算板件弯曲、撬力和块状撕裂。",
+ "joint.open.strengths": "未给出强度：{list}。",
+ "joint.stage.frame": "正在读取框架",
+ "joint.stage.equations": "正在求解方程",
+ "joint.stage.cases": "荷载工况",
+ "joint.stage.combos": "组合"
 }

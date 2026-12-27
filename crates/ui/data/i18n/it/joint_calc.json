@@ -23,5 +23,12 @@
  "joint.err.kind": "Questo tipo di nodo non ha ancora una verifica di resistenza.",
  "joint.err.no_loads": "Non ci sono carichi: aggiungere prima un caso di carico.",
  "joint.err.no_forces": "Gli elementi di questo nodo non fanno parte del calcolo del telaio.",
- "joint.err.calc": "Impossibile calcolare il telaio: {why}"
+ "joint.err.calc": "Impossibile calcolare il telaio: {why}",
+ "joint.fails": "Risultato: resistenza insufficiente.",
+ "joint.open": "Risultato: verifica incompleta. Flessione della piastra, effetto leva e rottura a blocco non sono calcolati.",
+ "joint.open.strengths": "Resistenza non indicata: {list}.",
+ "joint.stage.frame": "Lettura del telaio",
+ "joint.stage.equations": "Soluzione delle equazioni",
+ "joint.stage.cases": "Casi di carico",
+ "joint.stage.combos": "Combinazioni"
 }

@@ -85,13 +85,13 @@ fn load(ed: &mut Editor, beam: i64) {
     ed.model.add_load(&l).unwrap();
 }
 
-fn draw(ctx: &egui::Context, ed: &mut Editor) -> Vec<String> {
+fn draw(ctx: &egui::Context, a: &mut EditorApp) -> Vec<String> {
     let mut out = vec![];
     for _ in 0..2 {
         let o = ctx.run(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.set_max_width(320.0);
-                props(ui, ed);
+                panel(ui, a);
             });
         });
         out = o
@@ -108,27 +108,28 @@ fn draw(ctx: &egui::Context, ed: &mut Editor) -> Vec<String> {
 
 #[test]
 fn a_part_and_a_member_lead_to_the_joint() {
-    let (mut ed, conn, beam) = frame();
+    let (ed, conn, beam) = frame();
+    let mut a = app(ed);
     let ctx = ddc_ui::theme::headless_ctx();
     let title = tr("joint.title", &[]);
-    ed.selection = vec![];
-    assert!(!draw(&ctx, &mut ed).contains(&title));
-    let part = ed.model.steel_conn_parts(conn).unwrap()[0];
-    ed.selection = vec![Sel::Ext(crate::scene_ids::EXT_SOLID, part)];
-    assert_eq!(joints(&ed), vec![(conn, ConnKind::Pinned)]);
-    let shown = draw(&ctx, &mut ed);
+    a.ed.selection = vec![];
+    assert!(!draw(&ctx, &mut a).contains(&title));
+    let part = a.ed.model.steel_conn_parts(conn).unwrap()[0];
+    a.ed.selection = vec![Sel::Ext(crate::scene_ids::EXT_SOLID, part)];
+    assert_eq!(joints(&a.ed), vec![(conn, ConnKind::Pinned)]);
+    let shown = draw(&ctx, &mut a);
     assert!(shown.contains(&title) && shown.contains(&tr("joint.run", &[])), "{shown:?}");
-    ed.selection = vec![Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
-    assert_eq!(joints(&ed), vec![(conn, ConnKind::Pinned)]);
+    a.ed.selection = vec![Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
+    assert_eq!(joints(&a.ed), vec![(conn, ConnKind::Pinned)]);
 }
 
 #[test]
 fn the_check_uses_the_strengths_of_the_person_and_says_what_it_is() {
     let (mut ed, conn, beam) = frame();
-    let none = calculate(&mut ed, conn);
-    assert_eq!(none.got.err(), Some(tr("joint.err.no_loads", &[])));
+    let none = calculate(&mut ed, conn, &mut |_, _, _| true);
+    assert_eq!(none.err().map(|e| reason(&e)), Some(tr("joint.err.no_loads", &[])));
     load(&mut ed, beam);
-    let got = calculate(&mut ed, conn).got.unwrap_or_else(|e| panic!("{e}"));
+    let got = calculate(&mut ed, conn, &mut |_, _, _| true).unwrap_or_else(|e| panic!("{e}"));
     let u = Units::Metric;
     let bare: Vec<String> = lines(&got, strengths(stored(&ed)), u).into_iter().map(|l| l.0).collect();
     assert!(bare.iter().any(|l| l.contains("Q1")), "{bare:?}");
@@ -142,6 +143,13 @@ fn the_check_uses_the_strengths_of_the_person_and_says_what_it_is() {
     assert_eq!(stored(&ed), [1e6, 1e6, 0.0, 1e9]);
     let l = lines(&got, strengths(stored(&ed)), u);
     assert!(l.iter().any(|l| l.1 && l.0.contains('%')), "bolts of 1 MPa fail: {l:?}");
+    // the answer for the whole joint: the failure, what is never calculated, the strength not given
+    let open = (tr("joint.open", &[]), false);
+    let list = tr("joint.open.strengths", &[("list", &tr("joint.f_bearing", &[]))]);
+    let all = overall(&got, strengths(stored(&ed)));
+    assert_eq!(all, vec![(tr("joint.fails", &[]), true), open.clone(), (list, false)]);
+    let strong = overall(&got, strengths([MAX_PA; 4]));
+    assert_eq!(strong, vec![open], "all given and all below 100 %: still not a full check");
     ed.undo();
     assert_eq!(stored(&ed), [0.0; 4]);
 }
@@ -150,14 +158,81 @@ fn the_check_uses_the_strengths_of_the_person_and_says_what_it_is() {
 fn a_changed_model_asks_for_a_new_calculation() {
     let (mut ed, conn, beam) = frame();
     load(&mut ed, beam);
+    let mut a = app(ed);
     let ctx = ddc_ui::theme::headless_ctx();
-    ed.selection = vec![Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
-    let last = calculate(&mut ed, conn);
-    ctx.data_mut(|d| d.insert_temp(at("last"), last));
+    a.ed.selection = vec![Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
+    assert!(start(&mut a, conn));
+    finish(&mut a);
     let stale = tr("joint.stale", &[]);
-    assert!(!draw(&ctx, &mut ed).contains(&stale));
-    load_more(&mut ed);
-    assert!(draw(&ctx, &mut ed).contains(&stale));
+    assert!(!draw(&ctx, &mut a).contains(&stale));
+    load_more(&mut a.ed);
+    assert!(draw(&ctx, &mut a).contains(&stale));
+}
+
+fn app(ed: Editor) -> EditorApp {
+    EditorApp::new(ed, None, "test".into())
+}
+
+fn finish(a: &mut EditorApp) {
+    let t = std::time::Instant::now();
+    while a.export_job.is_some() {
+        assert!(t.elapsed().as_secs() < 60, "the calculation never ended");
+        crate::export_job::pump(a);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+/// The frame is solved off the UI thread: the panel shows the stage, the time and Cancel meanwhile.
+#[test]
+fn the_calculation_runs_beside_the_window_and_can_be_cancelled() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    for cancel in [false, true] {
+        let (mut ed, conn, beam) = frame();
+        load(&mut ed, beam);
+        let mut a = app(ed);
+        a.ed.selection = vec![Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
+        let ctx = ddc_ui::theme::headless_ctx();
+        let before = a.ed.model.content_hash().unwrap();
+        let go = Arc::new(AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        assert!(start(&mut a, conn));
+        let shown = draw(&ctx, &mut a);
+        let [run, stop] = ["joint.run", "job.cancel"].map(|k| tr(k, &[]));
+        assert!(shown.contains(&stop) && !shown.contains(&run), "{shown:?}");
+        assert!(shown.iter().any(|l| l.contains("0:0")), "the time runs: {shown:?}");
+        let v = crate::shell::tasks_ui::current(&a).expect("the task card shows it");
+        assert_eq!((v.title, v.cancellable), (TITLE, true));
+        // a strength typed meanwhile does not make the forces old
+        assert!(store_strengths(&mut a.ed, &mut a.joint_calc, [2e8, 4e8, 5e8, 2e8]));
+        if cancel {
+            crate::shell::tasks_ui::cancel(&mut a);
+        }
+        go.store(true, Relaxed);
+        finish(&mut a);
+        let shown = draw(&ctx, &mut a);
+        assert!(shown.contains(&run) && !shown.contains(&stop), "{shown:?}");
+        assert!(!shown.contains(&tr("joint.stale", &[])), "{shown:?}");
+        assert_eq!(shown.contains(&tr("joint.open", &[])), !cancel, "{shown:?}");
+        a.ed.undo();
+        assert_eq!(a.ed.model.content_hash().unwrap(), before, "the calculation only reads");
+    }
+}
+
+#[test]
+fn the_card_counts_equations_cases_and_combinations() {
+    let c = Progress::new();
+    let mut now = None;
+    let mut last = 0.0;
+    for (s, stage) in [(Stage::Equations, STAGES[2]), (Stage::Cases, STAGES[3]), (Stage::Combos, STAGES[4])] {
+        for done in 0..4 {
+            assert!(report(&c, &mut now, s, done, 4));
+            assert_eq!((c.stage(), c.counts()), (stage, (done as u64, 4)));
+            assert!(c.fraction() >= last);
+            last = c.fraction();
+        }
+    }
+    c.cancel();
+    assert!(!report(&c, &mut now, Stage::Combos, 3, 4));
 }
 
 fn load_more(ed: &mut Editor) {

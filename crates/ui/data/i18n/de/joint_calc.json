@@ -23,5 +23,12 @@
  "joint.err.kind": "Für diese Anschlussart gibt es noch keine Festigkeitsprüfung.",
  "joint.err.no_loads": "Es gibt keine Lasten: zuerst einen Lastfall anlegen.",
  "joint.err.no_forces": "Die Stäbe dieses Anschlusses gehören nicht zur Rahmenberechnung.",
- "joint.err.calc": "Der Rahmen konnte nicht berechnet werden: {why}"
+ "joint.err.calc": "Der Rahmen konnte nicht berechnet werden: {why}",
+ "joint.fails": "Ergebnis: Tragfähigkeit reicht nicht aus.",
+ "joint.open": "Ergebnis: nicht vollständig geprüft. Plattenbiegung, Abstützkräfte und Blockversagen werden nicht berechnet.",
+ "joint.open.strengths": "Keine Festigkeit angegeben: {list}.",
+ "joint.stage.frame": "Rahmen wird gelesen",
+ "joint.stage.equations": "Gleichungen werden gelöst",
+ "joint.stage.cases": "Lastfälle",
+ "joint.stage.combos": "Kombinationen"
 }

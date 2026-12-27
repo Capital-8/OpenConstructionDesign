@@ -581,3 +581,23 @@ fn perf_10k_member_grid() {
     assert!(s.cases[0].equilibrium.relative < 1e-8);
     assert!(dt < 60.0, "took {dt} s");
 }
+
+#[test]
+fn a_watched_solve_counts_its_work_and_stops_when_told() {
+    let mut fr = cantilever(4.0);
+    fr.cases = vec![case("a", vec![Load::udl(0, down(1e3), Axes::Global)]), case("b", vec![])];
+    fr.combos = vec![Combo { name: "u".into(), factors: vec![(0, 1.5)] }];
+    let mut seen = vec![];
+    let got = solve_watched(&fr, &Options::default(), &mut |s, done, all| {
+        seen.push((s, done, all));
+        true
+    });
+    assert_eq!(got.unwrap(), run(&fr), "watching changes no number");
+    let mut want: Vec<_> = (0..6).map(|q| (Stage::Equations, q, 6)).collect();
+    want.extend([(Stage::Cases, 0, 2), (Stage::Cases, 1, 2), (Stage::Combos, 0, 1)]);
+    assert_eq!(seen, want);
+    for stop in [Stage::Equations, Stage::Cases, Stage::Combos] {
+        let r = solve_watched(&fr, &Options::default(), &mut |s, _, _| s != stop);
+        assert_eq!(r.err(), Some(FemError::Stopped), "{stop:?}");
+    }
+}

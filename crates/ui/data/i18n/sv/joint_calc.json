@@ -23,5 +23,12 @@
  "joint.err.kind": "Denna typ av förband har ännu ingen hållfasthetskontroll.",
  "joint.err.no_loads": "Det finns inga laster: lägg först till ett lastfall.",
  "joint.err.no_forces": "Förbandets delar ingår inte i ramberäkningen.",
- "joint.err.calc": "Ramen kunde inte beräknas: {why}"
+ "joint.err.calc": "Ramen kunde inte beräknas: {why}",
+ "joint.fails": "Resultat: hållfastheten räcker inte.",
+ "joint.open": "Resultat: inte fullständigt kontrollerat. Plåtböjning, bändning och blockbrott beräknas inte.",
+ "joint.open.strengths": "Hållfasthet saknas: {list}.",
+ "joint.stage.frame": "Läser ramen",
+ "joint.stage.equations": "Löser ekvationer",
+ "joint.stage.cases": "Lastfall",
+ "joint.stage.combos": "Kombinationer"
 }

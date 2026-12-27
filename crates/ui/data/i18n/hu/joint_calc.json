@@ -23,5 +23,12 @@
  "joint.err.kind": "Ehhez a kapcsolattípushoz még nincs szilárdsági ellenőrzés.",
  "joint.err.no_loads": "Nincsenek terhek: először adjon meg egy teheresetet.",
  "joint.err.no_forces": "A kapcsolat elemei nem részei a keretszámításnak.",
- "joint.err.calc": "A keretet nem sikerült kiszámítani: {why}"
+ "joint.err.calc": "A keretet nem sikerült kiszámítani: {why}",
+ "joint.fails": "Eredmény: a teherbírás nem elég.",
+ "joint.open": "Eredmény: nincs teljesen ellenőrizve. A lemezhajlítás, az emelőhatás és a tömbös kiszakadás nincs számítva.",
+ "joint.open.strengths": "Nincs megadva szilárdság: {list}.",
+ "joint.stage.frame": "Keret beolvasása",
+ "joint.stage.equations": "Egyenletek megoldása",
+ "joint.stage.cases": "Teheresetek",
+ "joint.stage.combos": "Kombinációk"
 }

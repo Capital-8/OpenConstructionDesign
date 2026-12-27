@@ -23,5 +23,12 @@
  "joint.err.kind": "Tälle liitostyypille ei vielä ole lujuustarkistusta.",
  "joint.err.no_loads": "Kuormia ei ole: lisää ensin kuormitustapaus.",
  "joint.err.no_forces": "Tämän liitoksen osat eivät kuulu kehän laskentaan.",
- "joint.err.calc": "Kehää ei voitu laskea: {why}"
+ "joint.err.calc": "Kehää ei voitu laskea: {why}",
+ "joint.fails": "Tulos: lujuus ei riitä.",
+ "joint.open": "Tulos: ei täysin tarkastettu. Levyn taivutusta, vipuvaikutusta ja lohkeamismurtoa ei lasketa.",
+ "joint.open.strengths": "Lujuutta ei ole annettu: {list}.",
+ "joint.stage.frame": "Luetaan kehää",
+ "joint.stage.equations": "Ratkaistaan yhtälöitä",
+ "joint.stage.cases": "Kuormitustapaukset",
+ "joint.stage.combos": "Yhdistelmät"
 }

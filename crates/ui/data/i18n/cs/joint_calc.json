@@ -23,5 +23,12 @@
  "joint.err.kind": "Tento druh spoje zatím nemá kontrolu únosnosti.",
  "joint.err.no_loads": "Nejsou žádná zatížení: nejprve přidejte zatěžovací stav.",
  "joint.err.no_forces": "Prvky tohoto spoje nejsou součástí výpočtu rámu.",
- "joint.err.calc": "Rám se nepodařilo vypočítat: {why}"
+ "joint.err.calc": "Rám se nepodařilo vypočítat: {why}",
+ "joint.fails": "Výsledek: nedostatečná únosnost.",
+ "joint.open": "Výsledek: neověřeno úplně. Ohyb desky, páčení a vytržení bloku se nepočítají.",
+ "joint.open.strengths": "Pevnost není zadána: {list}.",
+ "joint.stage.frame": "Načítání rámu",
+ "joint.stage.equations": "Řešení rovnic",
+ "joint.stage.cases": "Zatěžovací stavy",
+ "joint.stage.combos": "Kombinace"
 }
