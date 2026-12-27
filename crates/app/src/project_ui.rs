@@ -440,7 +440,7 @@ fn close_asked(a: &mut EditorApp, ctx: &egui::Context) -> bool {
         return true;
     }
     // a silent job would have the prompt's Save refused
-    a.big.stop();
+    a.big.cancel_job();
     crate::save::hold_close(a, ctx) || close_requested(a)
 }
 
@@ -456,7 +456,7 @@ fn job_close_act(a: &mut EditorApp, ctx: &egui::Context, act: JobClose) {
         JobClose::Wait => a.project_ui.job_close = Some(true),
         JobClose::Stay => a.project_ui.job_close = None,
         JobClose::Cancel => {
-            a.big.stop();
+            a.big.cancel_job();
             a.project_ui.job_close = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }

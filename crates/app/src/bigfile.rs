@@ -318,7 +318,7 @@ impl Running {
 
     /// Only a cache is being built: nothing of the person's is lost by stopping.
     fn may_stop_silently(&self) -> bool {
-        matches!(self, Running::Meshes(_))
+        matches!(self, Running::Meshes(_)) && false
     }
 
     fn cancel(&self) {
