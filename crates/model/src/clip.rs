@@ -3432,13 +3432,19 @@ impl Model {
         items: &[(&str, i64)],
         annos: &[i64],
     ) -> Result<(), Error> {
-        self.compound(kind, |m| {
+        let both = |m: &mut Model| {
             // before their hosts: deleting an element may take its own annotations with it
             if !annos.is_empty() {
                 m.delete_annos(annos)?;
             }
             m.delete_items(kind, items)
-        })
+        };
+        // one write: a save on another connection finds all of it there or all of it gone
+        if self.db.is_autocommit() {
+            self.atomic(kind, both)
+        } else {
+            self.compound(kind, both)
+        }
     }
 
     /// Deletes a heterogeneous selection in one undo step; items already removed by cascade are skipped.
