@@ -184,7 +184,7 @@ pub fn empty_state(
     };
     centered_pad_top(ui, top, space::XL, |ui| {
         if let (true, Some(a)) = (first, action) {
-            clicked = Button::primary(a).show(ui, th).clicked();
+            clicked = Button::primary(a).whole_label().show(ui, th).clicked();
             ui.add_space(space::MD);
         }
         if let Some((cache, name)) = icon {
@@ -200,7 +200,7 @@ pub fn empty_state(
         }
         if let (false, Some(a)) = (first, action) {
             ui.add_space(space::MD);
-            clicked = Button::primary(a).show(ui, th).clicked();
+            clicked = Button::primary(a).whole_label().show(ui, th).clicked();
         }
     });
     clicked
@@ -431,6 +431,28 @@ pub fn progress(ui: &mut Ui, th: &Theme, fraction: Option<f32>, label: &str) -> 
 #[cfg(test)]
 mod state_tests {
     use super::*;
+
+    /// The button of an empty panel names its action whole, however narrow the panel.
+    #[test]
+    fn the_button_of_an_empty_state_is_never_cut() {
+        let ctx = crate::theme::headless_ctx();
+        let th = Theme::new(crate::Mode::Light, crate::Density::Compact);
+        let label = "Nach XLSX-Tabelle exportieren und danach alles speichern";
+        for w in [120.0, 180.0, 260.0, 600.0] {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    // the panel has taken the whole window already: a part of it is the narrow place
+                    ui.allocate_ui(Vec2::new(w, 600.0), |ui| empty_state(ui, &th, None, "Title", "Hint", Some(label)));
+                });
+            });
+            let shown = out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == label => Some((t.galley.elided, t.visual_bounding_rect())),
+                _ => None,
+            });
+            let (cut, r) = shown.expect("the label");
+            assert!(!cut && r.width() <= w, "{w}: {r:?}");
+        }
+    }
 
     #[test]
     fn empty_state_block_centres_at_40_percent() {
