@@ -265,6 +265,9 @@ pub fn rows_of_in(m: &Model, items: &[Item], u: Units, mark: DecimalMark) -> Vec
             return vec![];
         }
     }
+    for &(k, i) in rest {
+        let _ = m.props(k, i);
+    }
     all.rows(items.len())
 }
 

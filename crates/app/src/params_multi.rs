@@ -44,6 +44,9 @@ pub fn rows(ed: &Editor, cat: &str, targets: &[(&'static str, i64)]) -> Vec<MRow
     } else {
         Default::default()
     };
+    for &(k, i) in targets {
+        let _ = ed.model.category_of(k, i);
+    }
     let locks: HashSet<(String, i64, String)> = ed.model.param_locks().unwrap_or_default().into_iter().collect();
     defs.into_iter()
         .map(|def| {

@@ -1376,7 +1376,9 @@ pub fn plain_rows(ed: &Editor) -> Rc<Vec<Row>> {
     if let Some(r) = ROWS_PLAIN.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
         return r;
     }
-    let r = Rc::new(load_rows(ed));
+    let mut out = load_rows(ed);
+    attach_props(&ed.model, &mut out);
+    let r = Rc::new(out);
     ROWS_PLAIN.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
 }
