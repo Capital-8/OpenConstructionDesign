@@ -908,7 +908,14 @@ fn select_all_on_a_section_leaves_the_hidden_plan_alone() {
     e.model.add_room(&spec).unwrap();
     e.reload().unwrap();
     let mut a = crate::shell::EditorApp::new(e, None, "test".into());
-    sync_view(&mut a.ed, false, Some(1));
-    assert!(a.run("edit.select_all"));
-    assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+    let count = |a: &crate::shell::EditorApp| a.ed.model.sql().query_row("SELECT count(*) FROM room", [], |r| r.get::<_, i64>(0)).unwrap();
+    // a section, then a sheet: the plan is behind both
+    for (other, section) in [(false, Some(1)), (true, None)] {
+        sync_view(&mut a.ed, other, section);
+        a.run("edit.select_all");
+        assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+        a.run("mod.delete");
+        a.ed.delete_selection();
+        assert_eq!(count(&a), 1);
+    }
 }
