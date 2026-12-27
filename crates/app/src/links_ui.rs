@@ -58,12 +58,17 @@ type PlaceKey = (Transform, [u64; 3]);
 /// Links up to this many triangles are cut for the plan on the UI thread (well under 16 ms).
 const INLINE_PLAN_TRIS: usize = 20_000;
 
-type PlanCut = (Vec<(V2, V2)>, Vec<SnapWall>);
+/// Plan lines, the element of each (its place in the link's list) and the snaps.
+type PlanCut = (Vec<(V2, V2)>, Vec<u32>, Vec<SnapWall>);
 
 fn plan_of(elems: &[load::Elem], walls: &[load::LinkWall], xf: &Transform, zc: f64) -> PlanCut {
-    let plan = derive::plan_lines(elems, xf, zc);
+    let (mut plan, mut of) = (vec![], vec![]);
+    for (i, e) in elems.iter().enumerate() {
+        plan.extend(derive::plan_lines(std::slice::from_ref(e), xf, zc));
+        of.resize(plan.len(), i as u32);
+    }
     let snaps = derive::snap_walls(walls, &plan, xf, zc);
-    (plan, snaps)
+    (plan, of, snaps)
 }
 
 struct Loaded {
@@ -71,6 +76,7 @@ struct Loaded {
     /// The placement and cut elevation `plan` and `snaps` were built with.
     key: Option<(Transform, f64)>,
     plan: Vec<(V2, V2)>,
+    plan_elem: Vec<u32>,
     snaps: Vec<SnapWall>,
     /// 3D groups at the last placement: the same `Arc`s while placement and level are unchanged.
     placed: Mutex<Option<((PlaceKey, Option<u32>), Arc<Vec<ddc_render::Instanced>>)>>,
@@ -84,6 +90,7 @@ impl Loaded {
             data,
             key: None,
             plan: vec![],
+            plan_elem: vec![],
             snaps: vec![],
             placed: Mutex::new(None),
             plan_job: None,
@@ -421,8 +428,8 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             continue;
         }
         if ld.data.source.tris <= INLINE_PLAN_TRIS {
-            let (plan, snaps) = plan_of(&ld.data.elems, &ld.data.walls, &l.xf, zc);
-            (ld.plan, ld.snaps, ld.key) = (plan, snaps, Some(want));
+            let (plan, of, snaps) = plan_of(&ld.data.elems, &ld.data.walls, &l.xf, zc);
+            (ld.plan, ld.plan_elem, ld.snaps, ld.key) = (plan, of, snaps, Some(want));
             changed = true;
             continue;
         }
@@ -440,8 +447,8 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         }
         if let Some((k, rx)) = &ld.plan_job {
             match rx.try_recv() {
-                Ok((plan, snaps)) => {
-                    (ld.plan, ld.snaps, ld.key) = (plan, snaps, Some(*k));
+                Ok((plan, of, snaps)) => {
+                    (ld.plan, ld.plan_elem, ld.snaps, ld.key) = (plan, of, snaps, Some(*k));
                     ld.plan_job = None;
                     changed = true;
                 }
@@ -563,16 +570,26 @@ pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene, vis: &crate::isola
     sc.with_instanced(inst)
 }
 
-/// Plan hook: section lines of visible links, thin, halftone, over the plan in `rect`.
-pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Tokens) {
-    let st = &a.links;
-    let shown: Vec<(&Loaded, Option<u32>)> = st
-        .list
+/// The section lines the plan draws, with the colour of their link: of visible links, without
+/// the elements that `vis` hides or an isolation leaves out.
+fn plan_shown<'a>(st: &'a State, vis: &'a crate::isolate::Vis) -> impl Iterator<Item = (V2, V2, Option<u32>)> + 'a {
+    st.list
         .iter()
         .filter(|l| l.visible)
         .filter_map(|l| Some((st.loaded.get(&l.id)?, st.colors.get(&l.id).copied())))
-        .collect();
-    if shown.is_empty() {
+        .flat_map(move |(ld, color)| {
+            let serial = ld.data.source.serial;
+            ld.plan
+                .iter()
+                .zip(&ld.plan_elem)
+                .filter(move |(_, e)| vis.link_visible((serial, **e)))
+                .map(move |(&(p, q), _)| (p, q, color))
+        })
+}
+
+/// Plan hook: section lines of visible links, thin, halftone, over the plan in `rect`.
+pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Tokens) {
+    if a.links.loaded.is_empty() {
         return;
     }
     let painter = ctx
@@ -581,14 +598,12 @@ pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Toke
     let c = rect.center();
     let (cx, cy, s) = (a.plan.center.x, a.plan.center.y, a.plan.scale);
     let to_s = |p: V2| egui::pos2(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
-    let stroke = egui::Stroke::new(1.0, t.text_dim.gamma_multiply(0.55));
-    for (ld, color) in shown {
-        let stroke = color.map_or(stroke, |c| egui::Stroke::new(1.0, coord::window::rgb(c)));
-        for &(p, q) in &ld.plan {
-            let (u, v) = (to_s(p), to_s(q));
-            if rect.intersects(egui::Rect::from_two_pos(u, v)) {
-                painter.line_segment([u, v], stroke);
-            }
+    let plain = egui::Stroke::new(1.0, t.text_dim.gamma_multiply(0.55));
+    for (p, q, color) in plan_shown(&a.links, &a.plan.b.vis) {
+        let stroke = color.map_or(plain, |c| egui::Stroke::new(1.0, coord::window::rgb(c)));
+        let (u, v) = (to_s(p), to_s(q));
+        if rect.intersects(egui::Rect::from_two_pos(u, v)) {
+            painter.line_segment([u, v], stroke);
         }
     }
 }
