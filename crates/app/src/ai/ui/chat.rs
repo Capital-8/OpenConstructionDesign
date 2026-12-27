@@ -174,7 +174,7 @@ fn views(
         // how much the assistant asks: a matter of the dialog only, so the other tabs keep their room
         // the floating card has it beside the composer's buttons
         if !st.card.in_card {
-            let own = crate::ai::ask_level::of_project(&cx.ed.model);
+            let own = crate::ai::ask_level::shown_of_project(&cx.ed.model);
             super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
         }
         st.chips_at_input = true;
@@ -1497,7 +1497,7 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         });
     }
     if stopped.is_some() {
-        let mut auto = connect::policy_flag(&cx.ed.model, connect::AUTO_CONTINUE_KEY, false);
+        let mut auto = connect::shown_flag(&cx.ed.model, connect::AUTO_CONTINUE_KEY, false);
         if kit::checkbox(ui, th, &mut auto, &cat.t("ai.limit.auto")).changed() {
             acts.push(Action::AutoContinue(auto));
         }
@@ -2107,7 +2107,7 @@ fn composer(
                 acts.push(Action::AttachReference);
             }
             if st.card.in_card && st.tab == 0 {
-                let own = crate::ai::ask_level::of_project(&cx.ed.model);
+                let own = crate::ai::ask_level::shown_of_project(&cx.ed.model);
                 // the answer settings fold to an icon before the level is cut
                 let room = (ui.available_width() - 2.0 * kit::TARGET - 3.0 * ui.spacing().item_spacing.x).min(ASK_W);
                 super::ask_bar::compact(ui, th, cat, icons, st.ask_user, own, room, acts);
@@ -2322,9 +2322,9 @@ fn status_line(
 fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let m = &cx.ed.model;
-    let spent = super::connect::spent_of(m) + st.spent_pending;
+    let spent = super::connect::shown_spent(m) + st.spent_pending;
     // the cap itself is the project meter's; here only the warning that one step may not fit
-    let cap = super::cost_view::limit_view(cat, st.estimate.step_max, crate::ai::cost_guard::effective_cap(m), spent)
+    let cap = super::cost_view::limit_view(cat, st.estimate.step_max, crate::ai::cost_guard::shown_cap(m), spent)
         .filter(|c| c.over);
     let meter = super::cost_view::meter(cat, &st.usage.turn, &st.journal.steps);
     if meter.is_none() && cap.is_none() && !super::cost_stop::shows(st, cx) {

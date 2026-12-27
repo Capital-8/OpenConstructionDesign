@@ -1741,7 +1741,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         if kit::checkbox(ui, th, &mut s.keep_text, &cat.t("ai.settings.keep_text")).changed() {
             set_flag(m, "audit.keep_text", s.keep_text, acts);
         }
-        let mut play = connect::policy_flag(m, connect::PLAY_BUILD_KEY, false);
+        let mut play = connect::shown_flag(m, connect::PLAY_BUILD_KEY, false);
         if kit::checkbox(ui, th, &mut play, &cat.t("ai.settings.play_build")).changed() {
             let _ = m.set_ai_policy(connect::PLAY_BUILD_KEY, if play { "1" } else { "0" });
         }
@@ -1749,7 +1749,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     });
     kit::section_title(ui, th, &cat.t("ai.settings.limits"));
     super::depth_chip::reach_picker(ui, cx, acts);
-    let mut auto = connect::policy_flag(m, connect::AUTO_CONTINUE_KEY, false);
+    let mut auto = connect::shown_flag(m, connect::AUTO_CONTINUE_KEY, false);
     if kit::checkbox(ui, th, &mut auto, &cat.t("ai.limit.auto")).changed() {
         acts.push(Action::AutoContinue(auto));
     }
@@ -1822,7 +1822,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             &[("n", &amount_text(crate::ai::cost_guard::DEFAULT_CAP, units::ui_decimal_mark()))],
         ),
     );
-    let spent = connect::spent_of(m);
+    let spent = connect::shown_spent(m);
     ui.horizontal(|ui| {
         kit::caption(ui, th, &cat.tf("ai.settings.spent", &[("n", &amount_text(spent, units::ui_decimal_mark()))]));
         if spent > 0.0 && Button::quiet(&cat.t("ai.settings.spent_reset")).small().show(ui, th).clicked() {
