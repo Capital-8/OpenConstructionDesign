@@ -67,6 +67,28 @@ pub fn black_window_hint(linux: bool, pick: Pick) -> Option<&'static str> {
 }
 
 #[cfg(feature = "gui")]
+/// A virtual card (virgl) on an X server without DRI3: the window opens, no error comes and it
+/// stays black, so the start goes to software drawing by itself.
+pub fn cannot_show(pick: Pick, adapter: &str, dri3: Option<bool>) -> bool {
+    !pick.software && pick.backends == wgpu::Backends::GL && adapter.starts_with("virgl") && dri3 == Some(false)
+}
+
+/// Whether the X server the window opens on offers DRI3; `None` off X11 or with no answer.
+pub fn x_has_dri3() -> Option<bool> {
+    #[cfg(target_os = "linux")]
+    {
+        use x11rb::connection::RequestConnection;
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            return None;
+        }
+        let (conn, _) = x11rb::connect(None).ok()?;
+        conn.extension_information("DRI3").ok().map(|e| e.is_some())
+    }
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
+#[cfg(feature = "gui")]
 /// Order after a driver crash, hardware GL never included. Position 0 equals the normal first
 /// choice, so a start that crashed there moves on to position 1.
 pub fn recovery_ladder() -> Vec<Pick> {
@@ -473,6 +495,17 @@ mod tests {
         assert!(black_window_hint(true, gl(false)).is_some_and(|h| h.contains("--safe-graphics")));
         assert!(black_window_hint(true, gl(true)).is_none() && black_window_hint(false, gl(false)).is_none());
         assert!(black_window_hint(true, Pick { backends: wgpu::Backends::VULKAN, software: false }).is_none());
+    }
+
+    #[test]
+    fn only_a_virtual_card_without_dri3_starts_in_software_by_itself() {
+        let gl = Pick { backends: wgpu::Backends::GL, software: false };
+        let card = "virgl (Mali-G57 MC2) (Gl, IntegratedGpu, driver  )";
+        assert!(cannot_show(gl, card, Some(false)));
+        // a virtual machine with DRI3 shows its picture; an unknown answer changes nothing
+        assert!(!cannot_show(gl, card, Some(true)) && !cannot_show(gl, card, None));
+        assert!(!cannot_show(gl, "Mesa Intel(R) UHD (Gl, IntegratedGpu, driver  )", Some(false)));
+        assert!(!cannot_show(Pick { software: true, ..gl }, card, Some(false)));
     }
 
     #[test]

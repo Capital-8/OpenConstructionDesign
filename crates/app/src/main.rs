@@ -520,7 +520,9 @@ fn main() -> Result<(), String> {
         if let Some(g) = &guard {
             log.line(&format!("graphics start: rung {rung}, {}", g.why().log_text()));
         }
-        let why_key = if a.safe {
+        let why_key = if a.safe && std::env::var_os("DDC_GFX_VIRTUAL").is_some() {
+            "gfx.chip.why_unknown"
+        } else if a.safe {
             "gfx.why.flag"
         } else {
             guard.as_ref().map_or("", |g| {
@@ -541,6 +543,12 @@ fn main() -> Result<(), String> {
                 return Err(fatal_gfx(&e, can_safe, &mut log));
             }
         };
+        if !a.safe && wgpu_env().is_none() && gfx::cannot_show(pick, &desc, gfx::x_has_dri3()) {
+            log.line("virtual graphics card without DRI3: the window would stay black, starting in software");
+            drop(guard);
+            std::env::set_var("DDC_GFX_VIRTUAL", "1");
+            return relaunch_safe(&mut log);
+        }
         let chosen = gfx::ladder_position(&gfx::recovery_ladder(), pick);
         if let Some(g) = &guard {
             g.chosen(chosen);

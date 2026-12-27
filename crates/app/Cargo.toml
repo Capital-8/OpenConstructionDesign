@@ -63,6 +63,10 @@ windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem"] }
 # the pinch mark of a wheel message, which the event loop of the window leaves out; already in the tree: Apache-2.0
 winit = { version = "0.30", default-features = false, optional = true }
 
+# asks the X server for DRI3 before a window on a virtual card; already in the tree: MIT OR Apache-2.0
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # notify-only update check (one GET, no download): MIT OR Apache-2.0
 ureq.workspace = true
