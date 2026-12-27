@@ -199,6 +199,9 @@ impl Hangar<'_> {
             return Err(GenError::Infeasible(format!("hangar: the annex rooms {w:.1} x {d:.1} m hold neither the stair nor the doors; widen annex_room or annex_depth")));
         }
         let ring = |a: (f64, f64), b: (f64, f64)| vec![a, (b.0, a.1), b, (a.0, b.1)];
+        let mut well = [ring(lo, hi)];
+        crate::stair_well::open_to_arrival(&mut well, &stair);
+        let [well] = well;
         let mut out = Vec::with_capacity(storeys);
         for i in 0..storeys {
             let ground = i == 0;
@@ -234,7 +237,7 @@ impl Hangar<'_> {
                 openings,
                 rooms,
                 slab: if ground { vec![] } else { ring((0.0, y0), (s, y0 + d)) },
-                slab_holes: if ground { vec![] } else { vec![ring(lo, hi)] },
+                slab_holes: if ground { vec![] } else { vec![well.clone()] },
                 stairs: if below_top { vec![stair.clone()] } else { vec![] },
                 height: h,
                 ..GLayout::default()
