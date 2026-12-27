@@ -57,7 +57,7 @@ pub fn keys(ts: &[Target]) -> Vec<ElKey> {
 }
 
 fn vec(p: V3) -> Vec3 {
-    Vec3::new(p.x as f32, p.y as f32, p.z as f32)
+    crate::scene_origin::SceneOrigin::default().to_scene([p.x, p.y, p.z])
 }
 
 impl Gaps {
