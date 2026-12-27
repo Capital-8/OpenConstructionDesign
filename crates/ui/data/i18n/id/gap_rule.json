@@ -9,6 +9,7 @@
  "gap_rule.value": "Jarak yang diminta",
  "gap_rule.unmeasured": "tidak dapat diukur",
  "gap_rule.broken": "Aturan jarak tidak terpenuhi: {a} dan {b}, jarak {gap}, diminta {rule}",
+ "gap_rule.left": "Aturan jarak yang tidak disalin: {n}. Hanya satu dari dua elemen yang disalin.",
  "ai.check.gap_min": "Jarak {gap} m, diminta minimal {value} m",
  "ai.check.gap_exact": "Jarak {gap} m, diminta tepat {value} m",
  "ai.check.gap_max": "Jarak {gap} m, diminta maksimal {value} m",

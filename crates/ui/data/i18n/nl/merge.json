@@ -32,6 +32,7 @@
  "merge.locked": "{n} vergrendelde waarden behouden.",
  "merge.marks_taken": "Over te nemen handmatig geplaatste markeringen: {n}.",
  "merge.marks_left": "Niet overgenomen handmatig geplaatste markeringen: {n}.",
+ "merge.gaps_left": "Niet overgenomen afstandsregels van het andere project: {n}.",
  "merge.done": "Samengevoegd: {added} toegevoegd, {changed} gewijzigd, {deleted} verwijderd, {skipped} overgeslagen. Ongedaan maken herstelt het in één stap.",
  "diff.title": "Versies vergelijken",
  "diff.pick": "Kies de versie om mee te vergelijken",

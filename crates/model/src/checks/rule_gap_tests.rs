@@ -4,7 +4,7 @@ use ddc_geom::gsolid::{Form, Frame, Section};
 use ddc_geom::v2;
 
 use super::*;
-use crate::{GapKind, LayerSpec, SolidSpec, WallSpec};
+use crate::{Clip, GapKind, LayerSpec, PasteOpts, PlaceLevel, SolidSpec, Target, WallSpec};
 
 /// A cube of side `s` with its low corner at `(x, y, y)`.
 fn cube(level: i64, x: f64, y: f64, s: f64) -> SolidSpec {
@@ -122,4 +122,65 @@ fn a_rule_that_says_nothing_is_refused() {
     assert!(m.set_gap_rule(&a, &("solid".into(), 999), GapKind::Min, 0.1).is_err());
     assert!(m.set_gap_rule(&a, &("level".into(), l), GapKind::Min, 0.1).is_err());
     assert!(m.gap_rules().unwrap().is_empty());
+}
+
+/// Rules between two of `ids`, by their value.
+fn rules_among(m: &Model, ids: &[i64]) -> Vec<(GapKind, f64)> {
+    let has = |k: &ElKey| ids.contains(&k.1);
+    m.gap_rules().unwrap().iter().filter(|r| has(&r.a) && has(&r.b)).map(|r| (r.kind, r.value)).collect()
+}
+
+fn ids(ts: &[Target]) -> Vec<i64> {
+    ts.iter().map(|t| if let Target::Solid(i) = t { *i } else { panic!("{t:?}") }).collect()
+}
+
+#[test]
+fn a_copy_of_both_elements_takes_their_rule() {
+    let (mut m, _, a, b) = pair();
+    m.set_gap_rule(&a, &b, GapKind::Min, 0.4).unwrap();
+    let both = [Target::Solid(b.1), Target::Solid(a.1)];
+    let before = m.content_hash().unwrap();
+    let new = ids(&m.copy_elements(&both, &[(0.0, 9.0), (0.0, 18.0)]).unwrap());
+    assert_eq!(new.len(), 4);
+    assert_eq!(m.gap_rules().unwrap().len(), 3, "one rule inside each copy, none across them");
+    assert_eq!(rules_among(&m, &new), vec![(GapKind::Min, 0.4); 2]);
+    assert!(m.take_gap_copy().left.is_empty());
+    m.undo().unwrap();
+    assert_eq!(m.content_hash().unwrap(), before, "one step takes the copies and their rules back");
+    let new = ids(&m.mirror_elements(&both, (0.0, -5.0), (1.0, -5.0), true).unwrap());
+    assert_eq!(rules_among(&m, &new), vec![(GapKind::Min, 0.4)]);
+}
+
+#[test]
+fn a_copy_of_one_element_counts_the_rules_it_leaves() {
+    let (mut m, l, a, b) = pair();
+    let c = ("solid".to_string(), m.add_solid(&cube(l, 3.0, 0.0, 1.0)).unwrap());
+    m.set_gap_rule(&a, &b, GapKind::Min, 0.4).unwrap();
+    m.set_gap_rule(&b, &c, GapKind::Min, 0.3).unwrap();
+    m.set_gap_rule(&a, &c, GapKind::Max, 3.0).unwrap();
+    m.copy_elements(&[Target::Solid(b.1)], &[(0.0, 9.0), (0.0, 18.0)]).unwrap();
+    assert_eq!(m.gap_rules().unwrap().len(), 3);
+    assert_eq!(m.take_gap_copy().left.len(), 2, "each rule once, however many copies");
+    assert!(m.take_gap_copy().left.is_empty(), "told once");
+    m.move_elements(&[Target::Solid(b.1)], (0.0, 0.1)).unwrap();
+    assert!(m.take_gap_copy().left.is_empty(), "a move leaves nothing behind");
+}
+
+#[test]
+fn the_clipboard_carries_the_rules() {
+    let (mut m, l, a, b) = pair();
+    m.set_gap_rule(&a, &b, GapKind::Exact, 0.5).unwrap();
+    let at = PasteOpts { dx: 0.0, dy: 9.0, level: PlaceLevel::Base(l) };
+    let clip = m.clip_copy(&[("solid", a.1), ("solid", b.1)]).unwrap();
+    let clip = Clip::from_text(&clip.to_text()).expect("through the text of the system clipboard");
+    let new: Vec<i64> = m.clip_paste(&clip, &at).unwrap().created.iter().map(|c| c.1).collect();
+    assert_eq!(rules_among(&m, &new), vec![(GapKind::Exact, 0.5)]);
+    assert!(m.take_gap_copy().left.is_empty());
+    let one = m.clip_copy(&[("solid", a.1)]).unwrap();
+    m.clip_paste(&one, &at).unwrap();
+    assert_eq!((m.gap_rules().unwrap().len(), m.take_gap_copy().left.len()), (2, 1));
+    let cut = m.clip_cut(&[("solid", a.1), ("solid", b.1)]).unwrap();
+    assert_eq!(m.gap_rules().unwrap().len(), 1);
+    m.clip_paste(&cut, &at).unwrap();
+    assert_eq!(m.gap_rules().unwrap().len(), 2, "cut and pasted together");
 }

@@ -9,6 +9,7 @@
  "gap_rule.value": "Asked gap",
  "gap_rule.unmeasured": "cannot be measured",
  "gap_rule.broken": "Gap rule not kept: {a} and {b}, gap {gap}, asked {rule}",
+ "gap_rule.left": "Gap rules not copied: {n}. Only one of the two elements was copied.",
  "ai.check.gap_min": "Gap {gap} m, at least {value} m asked",
  "ai.check.gap_exact": "Gap {gap} m, exactly {value} m asked",
  "ai.check.gap_max": "Gap {gap} m, at most {value} m asked",

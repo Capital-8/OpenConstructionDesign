@@ -9,6 +9,7 @@
  "gap_rule.value": "Hinihinging agwat",
  "gap_rule.unmeasured": "hindi masukat",
  "gap_rule.broken": "Hindi nasunod ang tuntunin sa agwat: {a} at {b}, agwat {gap}, hinihingi {rule}",
+ "gap_rule.left": "Mga tuntunin sa agwat na hindi nakopya: {n}. Isa lang sa dalawang elemento ang nakopya.",
  "ai.check.gap_min": "Agwat {gap} m, hindi bababa sa {value} m ang hinihingi",
  "ai.check.gap_exact": "Agwat {gap} m, eksaktong {value} m ang hinihingi",
  "ai.check.gap_max": "Agwat {gap} m, hindi hihigit sa {value} m ang hinihingi",

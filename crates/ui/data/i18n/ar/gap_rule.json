@@ -9,6 +9,7 @@
  "gap_rule.value": "المسافة المطلوبة",
  "gap_rule.unmeasured": "لا يمكن قياسها",
  "gap_rule.broken": "قاعدة المسافة غير محققة: {a} و{b}، المسافة {gap}، المطلوب {rule}",
+ "gap_rule.left": "قواعد مسافة لم تُنسخ: {n}. نُسخ واحد فقط من العنصرين.",
  "ai.check.gap_min": "المسافة {gap} م، المطلوب {value} م على الأقل",
  "ai.check.gap_exact": "المسافة {gap} م، المطلوب {value} م بالضبط",
  "ai.check.gap_max": "المسافة {gap} م، المطلوب {value} م على الأكثر",

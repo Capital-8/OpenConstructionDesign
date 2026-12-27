@@ -9,6 +9,7 @@
  "gap_rule.value": "Берилген аралык",
  "gap_rule.unmeasured": "өлчөөгө болбойт",
  "gap_rule.broken": "Аралык эрежеси сакталган жок: {a} жана {b}, аралык {gap}, берилгени {rule}",
+ "gap_rule.left": "Көчүрүлбөгөн аралык эрежелери: {n}. Эки элементтин бирөө гана көчүрүлдү.",
  "ai.check.gap_min": "Аралык {gap} м, кеминде {value} м берилген",
  "ai.check.gap_exact": "Аралык {gap} м, так {value} м берилген",
  "ai.check.gap_max": "Аралык {gap} м, эң көбү {value} м берилген",

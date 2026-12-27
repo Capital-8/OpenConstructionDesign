@@ -9,6 +9,7 @@
  "gap_rule.value": "Wymagany odstęp",
  "gap_rule.unmeasured": "nie da się zmierzyć",
  "gap_rule.broken": "Reguła odstępu niespełniona: {a} i {b}, odstęp {gap}, wymagane {rule}",
+ "gap_rule.left": "Nieskopiowane reguły odstępu: {n}. Skopiowano tylko jeden z dwóch elementów.",
  "ai.check.gap_min": "Odstęp {gap} m, wymagane co najmniej {value} m",
  "ai.check.gap_exact": "Odstęp {gap} m, wymagane dokładnie {value} m",
  "ai.check.gap_max": "Odstęp {gap} m, wymagane co najwyżej {value} m",

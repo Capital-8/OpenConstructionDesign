@@ -385,7 +385,7 @@ pub mod value_source;
 pub mod depth;
 pub mod scope;
 pub mod gap_rule;
-pub use gap_rule::{GapKind, GapRule};
+pub use gap_rule::{GapCopy, GapKind, GapMark, GapRule};
 pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
@@ -998,6 +998,8 @@ pub struct Model {
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
     pub(crate) swing_seen: family_motion::Seen,
+    /// Gap rules met by the last copy, until the app takes them.
+    pub(crate) gap_copy: gap_rule::GapCopy,
 }
 
 impl Drop for Model {
@@ -1228,6 +1230,7 @@ impl Model {
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
+            gap_copy: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides

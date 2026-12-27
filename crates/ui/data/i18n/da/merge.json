@@ -32,6 +32,7 @@
  "merge.locked": "{n} låste værdier beholdt.",
  "merge.marks_taken": "Håndplacerede mærker, der overtages: {n}.",
  "merge.marks_left": "Ikke overtagne håndplacerede mærker: {n}.",
+ "merge.gaps_left": "Ikke overtagne afstandsregler fra det andet projekt: {n}.",
  "merge.done": "Fletet: {added} tilføjet, {changed} ændret, {deleted} slettet, {skipped} sprunget over. Fortryd fører tilbage i ét trin.",
  "diff.title": "Sammenlign versioner",
  "diff.pick": "Vælg versionen, der skal sammenlignes med",

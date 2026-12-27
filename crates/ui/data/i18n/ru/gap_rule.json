@@ -9,6 +9,7 @@
  "gap_rule.value": "Заданный зазор",
  "gap_rule.unmeasured": "нельзя измерить",
  "gap_rule.broken": "Правило зазора нарушено: {a} и {b}, зазор {gap}, задано {rule}",
+ "gap_rule.left": "Не скопировано правил зазора: {n}. Скопирован только один из двух элементов.",
  "ai.check.gap_min": "Зазор {gap} м, задано не меньше {value} м",
  "ai.check.gap_exact": "Зазор {gap} м, задано ровно {value} м",
  "ai.check.gap_max": "Зазор {gap} м, задано не больше {value} м",

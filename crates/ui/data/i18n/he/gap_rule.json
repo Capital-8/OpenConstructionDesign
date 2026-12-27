@@ -9,6 +9,7 @@
  "gap_rule.value": "המרווח הנדרש",
  "gap_rule.unmeasured": "לא ניתן למדידה",
  "gap_rule.broken": "כלל המרווח לא מתקיים: {a} ו{b}, מרווח {gap}, נדרש {rule}",
+ "gap_rule.left": "כללי מרווח שלא הועתקו: {n}. רק אחד משני הרכיבים הועתק.",
  "ai.check.gap_min": "מרווח {gap} מ׳, נדרש לפחות {value} מ׳",
  "ai.check.gap_exact": "מרווח {gap} מ׳, נדרש בדיוק {value} מ׳",
  "ai.check.gap_max": "מרווח {gap} מ׳, נדרש לכל היותר {value} מ׳",

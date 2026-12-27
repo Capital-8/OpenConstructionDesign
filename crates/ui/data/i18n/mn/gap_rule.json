@@ -9,6 +9,7 @@
  "gap_rule.value": "Шаардсан зай",
  "gap_rule.unmeasured": "хэмжих боломжгүй",
  "gap_rule.broken": "Зайн дүрэм биелээгүй: {a} ба {b}, зай {gap}, шаардсан {rule}",
+ "gap_rule.left": "Хуулагдаагүй зайн дүрэм: {n}. Хоёр элементийн зөвхөн нэг нь хуулагдсан.",
  "ai.check.gap_min": "Зай {gap} м, багадаа {value} м шаардсан",
  "ai.check.gap_exact": "Зай {gap} м, яг {value} м шаардсан",
  "ai.check.gap_max": "Зай {gap} м, ихдээ {value} м шаардсан",

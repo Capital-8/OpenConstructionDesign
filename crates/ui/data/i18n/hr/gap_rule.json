@@ -9,6 +9,7 @@
  "gap_rule.value": "Traženi razmak",
  "gap_rule.unmeasured": "nije mjerljivo",
  "gap_rule.broken": "Pravilo razmaka nije ispunjeno: {a} i {b}, razmak {gap}, traženo {rule}",
+ "gap_rule.left": "Nekopirana pravila razmaka: {n}. Kopiran je samo jedan od dva elementa.",
  "ai.check.gap_min": "Razmak {gap} m, traženo najmanje {value} m",
  "ai.check.gap_exact": "Razmak {gap} m, traženo točno {value} m",
  "ai.check.gap_max": "Razmak {gap} m, traženo najviše {value} m",
