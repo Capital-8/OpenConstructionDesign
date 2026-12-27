@@ -261,6 +261,10 @@ fn columns_on_a_floor_follow_its_height_and_keep_their_top() {
     let raised = column((3.0, 1.0), 0.5, None, 3.0);
     let stub = column((1.0, 1.0), 0.0, None, 0.05);
     let base = |r: &Room, id| round(r.m.column(id).unwrap().base_offset);
+    let stated = Edit::Slab { id: slab, level: r.lv, slab_type: r.st, offset: 0.1 };
+    r.m.apply_edits_as_stated(&[stated]).unwrap();
+    assert_eq!((base(&r, own), base(&r, to_level)), (0.0, 0.0), "a workbook states every column");
+    r.m.undo().unwrap();
     r.m.take_floor_follow();
     r.offset(slab, 0.1);
     assert_eq!((base(&r, own), base(&r, to_level)), (0.1, 0.1));

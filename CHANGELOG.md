@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4
 
-- Walls standing on a floor now move with it when its height changes, and a new floor drawn along walls follows them.
+- Walls and columns standing on a floor now move with it when its height changes, and a new floor drawn along walls follows them.
 
 ## 2.1.3 (2026-12-27)
 
