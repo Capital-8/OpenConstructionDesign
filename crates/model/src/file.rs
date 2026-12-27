@@ -199,10 +199,18 @@ pub(crate) fn backup_before_migration(db: &Connection, path: &str, old: i64) -> 
     project_backup(db, Path::new(path), old).map(|_| ())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Project copies made before an upgrade by this thread.
+    pub(crate) static BACKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// Copy of project `src` before its first save replaces it with a newer format. An existing
 /// `<src>.bak-v<old>*` is reused only when it carries the time of this very file: another file
 /// at the same path gets a copy of its own under a unique name.
 pub(crate) fn project_backup(db: &Connection, src: &Path, old: i64) -> Result<PathBuf, Error> {
+    #[cfg(test)]
+    BACKUPS.with(|n| n.set(n.get() + 1));
     let stamp = fs::metadata(src)?.modified()?;
     let base = format!("{}.bak-v{old}", src.to_string_lossy());
     let plain = PathBuf::from(&base);
