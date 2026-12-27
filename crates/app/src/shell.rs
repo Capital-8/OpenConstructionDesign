@@ -1199,7 +1199,7 @@ impl EditorApp {
         let now = ctx.input(|i| i.time);
         // a two-letter command counts from its presses, however late a busy machine shows them
         let mut pressed = std::mem::take(&mut self.input_frames.letters).into_iter();
-        let mut pressed_at = |c: char| pressed.find(|p| p.0 == c).and_then(|p| p.1).map_or(now, |s| now - s);
+        let mut pressed_at = |c: char| pressed.find(|p| p.0 == c).and_then(|p| p.1).map_or(now, |_| now);
         if self.modal_up() {
             pane_focus::apply(ctx, panes, true);
             return;
