@@ -843,8 +843,11 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
     if !ed.selection.iter().any(routed) {
         return false;
     }
-    // panels and annotations are never deleted here: the rest goes, these are reported
-    let (left, rest): (Vec<Sel>, Vec<Sel>) = ed
+    // panels are never deleted here: the rest goes, these are reported. Annotations of the view
+    // on screen go with the rest.
+    let annos = crate::annot_text::deletable(ed);
+    let going: std::collections::HashSet<i64> = annos.iter().copied().collect();
+    let (mut left, rest): (Vec<Sel>, Vec<Sel>) = ed
         .selection
         .iter()
         .copied()
@@ -882,6 +885,7 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
         });
         return true;
     }
+    left.retain(|s| !matches!(s, Sel::Anno(id) if going.contains(id)));
     let left_names = panel_rule::kinds(ed, &left);
     let what = match ed.selection.as_slice() {
         [one] => of_sel(*one).map_or_else(
@@ -894,6 +898,10 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
     let (list, _) = stairs::delete_list(&ed.model, items);
     let op = OpFn(Arc::new(move |m: &mut Model| {
         let refs: Vec<(&str, i64)> = list.iter().map(|x| (x.0.as_str(), x.1)).collect();
+        // before their hosts: deleting an element may take its own annotations with it
+        if !annos.is_empty() {
+            m.delete_annos(&annos)?;
+        }
         m.delete_items("elem_delete", &refs)
     }));
     let (sev, text) = match ed.run_op(op) {
