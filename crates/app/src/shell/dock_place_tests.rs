@@ -431,6 +431,9 @@ fn the_3d_buttons_never_lie_on_the_compass_ring() {
             let cube = crate::view3d::cube::taken(view, ddc_ui::theme::of(&ctx).d().control);
             assert!(!buttons.intersects(cube), "{lang:?} {w}x{h}: buttons {buttons:?} on the cube {cube:?}");
             assert!(view.contains_rect(buttons), "{lang:?} {w}x{h}: buttons {buttons:?} outside {view:?}");
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let hit = hint.flatten().filter(|r| r.intersects(buttons));
+            assert!(hit.is_none(), "{lang:?} {w}x{h}: buttons {buttons:?} on the mouse hint {hit:?}");
             moved += usize::from((buttons.center().y - view.center().y).abs() > 1.0 || (view.right() - buttons.right() > 40.0 && lang != Lang::Ar));
         }
     }
