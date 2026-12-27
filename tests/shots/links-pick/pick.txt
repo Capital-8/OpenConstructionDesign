@@ -1,0 +1,21 @@
+# An element of a linked model picked, hidden and isolated; it is never selected for editing.
+size 1366x900
+scene linked
+run view.3d
+wait 4
+run view.zoom_fit
+frames 30
+shot both.png
+tap 683,500
+frames 12
+shot picked.png
+run mod.hide
+frames 12
+shot hidden.png
+run mod.reveal
+frames 12
+tap 683,500
+frames 8
+run mod.isolate
+frames 12
+shot isolated.png
