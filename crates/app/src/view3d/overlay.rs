@@ -669,7 +669,7 @@ fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
     let r = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(f32::INFINITY));
     if r.lost_focus() {
         // taken here: the first Esc ends the field, the list stays for the next one
-        let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let name = text.trim().to_string();
         if !esc && !name.is_empty() && name != old {
             v.nav.pending.push(Action::Rename(vid, name));
@@ -680,7 +680,7 @@ fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
         // the old name is selected: typing replaces it
         let mut st = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
         let c = egui::text::CCursor::new;
-        st.cursor.set_char_range(Some(egui::text::CCursorRange::two(c(0), c(all))));
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::two(c(all), c(all))));
         st.store(ui.ctx(), id);
     }
 }
