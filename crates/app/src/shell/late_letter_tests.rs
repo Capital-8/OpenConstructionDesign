@@ -61,9 +61,14 @@ fn text_a_frame_after_its_key_does_not_reach_the_tool_it_armed() {
     assert!(w.arc(), "A typed after it is the tool's own key");
 }
 
+fn release(key: Key) -> Event {
+    Event::Key { key, physical_key: Some(key), pressed: false, repeat: false, modifiers: Modifiers::NONE }
+}
+
+/// Each letter pressed, its text, and let go: a key still down counts as held, not as typed again.
 fn press(s: &str) -> Vec<Event> {
-    let up = |c: char| Key::from_name(&c.to_ascii_uppercase().to_string()).unwrap();
-    s.chars().flat_map(|c| [key(up(c)), text(&c.to_string())]).collect()
+    let of = |c: char| Key::from_name(&c.to_ascii_uppercase().to_string()).unwrap();
+    s.chars().flat_map(|c| [key(of(c)), text(&c.to_string()), release(of(c))]).collect()
 }
 
 #[test]
@@ -76,7 +81,7 @@ fn wa_arms_the_straight_wall_every_time() {
         assert!(!w.arc(), "try {n}");
         assert_eq!(w.a.ed.wall_draft().input, "", "try {n}");
         for _ in 0..3 {
-            w.frame(vec![key(Key::Escape)]);
+            w.frame(vec![key(Key::Escape), release(Key::Escape)]);
         }
         assert!(!w.a.ed.tool_armed(), "try {n}");
     }
@@ -97,7 +102,7 @@ fn an_a_typed_on_purpose_switches_the_arc() {
     // the text of the command never came: the next press is a letter of its own
     let mut w = Win::new();
     w.frame(press("w"));
-    w.frame(vec![key(Key::A)]);
+    w.frame(vec![key(Key::A), release(Key::A)]);
     w.frame(press("a"));
     assert!(w.arc());
 }
@@ -123,7 +128,7 @@ fn no_letter_of_a_command_reaches_its_tool() {
             let mut w = Win::new();
             w.frame(press(&a));
             let mut second = press(&b);
-            let after = if late { vec![second.pop().unwrap()] } else { vec![] };
+            let after = if late { second.split_off(1) } else { vec![] };
             w.frame(second);
             w.frame(after);
             if state(&w) != state(&button) {
