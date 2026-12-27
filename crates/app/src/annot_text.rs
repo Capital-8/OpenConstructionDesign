@@ -498,9 +498,9 @@ pub fn tool_view(ed: &Editor) -> AnnoView {
     }
 }
 
-/// A section is on screen: the plan and its elements are hidden behind it.
-pub(crate) fn in_section(ed: &Editor) -> bool {
-    matches!(current_view(ed), Some(AnnoView::Section(_)))
+/// The plan is on screen: not a section, a drafting view or a sheet that hides it.
+pub(crate) fn on_plan(ed: &Editor) -> bool {
+    matches!(current_view(ed), Some(AnnoView::Plan(_)))
 }
 
 /// A drafting view is on screen: the edit tools work on its items alone.
