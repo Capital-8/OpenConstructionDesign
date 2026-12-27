@@ -1855,7 +1855,7 @@ fn build_walls(
             JoinError::OpeningOutside { opening, .. } => {
                 outside_wall(walls[i].0, os[opening].0, &ops[opening], alen, Some(s.height))
             }
-            e => geom(e),
+            e => join_error(walls, e),
         })?;
         // sloped/stepped top: the area*height prism is replaced by the integral of height over the plan
         if let Some(top) = &top {
