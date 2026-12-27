@@ -16,7 +16,7 @@
  "ai_modes.setup.mcp": "Connect other apps",
  "ai_modes.setup.privacy": "Keys stay in the system's secure store. Nothing is sent until you send a request.",
  "ai_modes.privacy.local": "Requests stay on this computer and the local network. The app sends no usage data.",
- "ai_modes.privacy.cloud": "Only your requests go to this service. The app sends no usage data and does not train on your files.",
+ "ai_modes.privacy.cloud": "Your messages, the project data the assistant looks up, pictures and what it reads from attached files go to this service. The app itself sends no usage data and does not train on your files.",
  "ai_modes.status.off": "Model not connected",
  "ai_modes.status.local": "Local model connected",
  "ai_modes.status.cloud": "Model connected",

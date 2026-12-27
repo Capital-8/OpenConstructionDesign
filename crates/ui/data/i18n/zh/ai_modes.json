@@ -16,7 +16,7 @@
  "ai_modes.setup.mcp": "连接其他应用",
  "ai_modes.setup.privacy": "密钥保存在系统的安全存储中。在您发送请求之前，不会发送任何内容。",
  "ai_modes.privacy.local": "请求只留在这台电脑和局域网内。应用不发送使用数据。",
- "ai_modes.privacy.cloud": "只有您的请求会发送到此服务。应用不发送使用数据，也不使用您的文件进行训练。",
+ "ai_modes.privacy.cloud": "您的消息、助手查阅的项目数据、图片以及从附件中读取的内容会发送到此服务。应用本身不发送使用数据，也不使用您的文件进行训练。",
  "ai_modes.status.off": "模型未连接",
  "ai_modes.status.local": "本地模型已连接",
  "ai_modes.status.cloud": "模型已连接",
