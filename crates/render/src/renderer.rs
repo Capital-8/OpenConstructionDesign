@@ -2822,6 +2822,9 @@ impl Renderer {
         // show-as-built offsets and wind move vertices away from the placements `cull` reasons with
         let placed = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
         self.chunks.closed = placed && !ghosts && !u.is_cut() && u.style[0] <= 3.5;
+        // a software adapter keeps this processor busy anyway; elsewhere an empty queue means a pause
+        self.chunks.busy = self.cpu
+            || self.chunks.is_big() && device.poll(wgpu::PollType::Poll).is_ok_and(|s| !s.is_queue_empty());
         self.chunks.cull(vp, full, eye, hiz_now);
         self.chunks.pump(device, queue);
         self.chunks.flush_tables(queue, self.view);

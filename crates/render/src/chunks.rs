@@ -1425,6 +1425,10 @@ pub struct Chunks {
     /// Compacted rows of the CPU path by (view, chunk key): count, rows stamp, camera, mesh box.
     cpu_rows: HashMap<(u32, u64), CpuRows>,
     cull_view: u32,
+    /// The adapter was still at work when this frame began (`perf::Pace::begin`).
+    pub(crate) busy: bool,
+    /// Groups the budget of the last frame showed as one block.
+    blocks: HashSet<u64>,
     /// Nothing opens, moves or shows through the solids of this frame, so faces turned away stay hidden.
     pub(crate) closed: bool,
     #[cfg(test)]
@@ -1484,6 +1488,8 @@ impl Default for Chunks {
             cpu_cull: false,
             cpu_rows: HashMap::new(),
             cull_view: 0,
+            busy: false,
+            blocks: HashSet::new(),
             closed: false,
             #[cfg(test)]
             whole_boxes: false,
@@ -1712,6 +1718,7 @@ impl Chunks {
     /// Limits for the adapter.
     pub fn set_gpu_class(&mut self, class: GpuClass) {
         self.cfg = self.cfg.for_class(class);
+        self.big = self.total_tris > self.cfg.big_tris;
         self.residency.set_budget(self.cfg.gpu_budget.saturating_sub(self.reserved));
     }
 
@@ -2218,6 +2225,7 @@ impl Chunks {
         let big = self.big;
         let moving = big && self.motion.moving();
         let lean = big && !self.motion.settled();
+        self.motion.pace.begin(web_time::Instant::now(), moving, self.busy, &cfg);
         let k = if moving { cfg.moving_scale } else { 1.0 };
         let min_px = if lean { cfg.cull_px * k } else { 0.0 };
         let (mut culled, mut lod, mut occluded) = (0usize, 0usize, 0usize);
@@ -2281,7 +2289,7 @@ impl Chunks {
         let mut spend = if big {
             Spend::new(
                 self.motion.budget(cfg.draws_moving, cfg.draws_still),
-                self.motion.budget(cfg.tris_moving, cfg.tris_still),
+                self.motion.budget(self.motion.pace.limit(&cfg), cfg.tris_still),
             )
         } else {
             Spend::new(u64::MAX, u64::MAX)
@@ -2303,6 +2311,7 @@ impl Chunks {
         let mut asked: HashSet<(u64, usize)> = HashSet::new();
         let mut coarse: HashSet<u64> = HashSet::new();
         let (mut dropped, mut pre) = (0usize, 0u64);
+        let mut blocks: HashSet<u64> = HashSet::new();
         for &(size, i) in &cands {
             let c = &self.list[i as usize];
             let is_hot = !self.hot.is_empty() && self.hot.contains(&i);
@@ -2319,6 +2328,9 @@ impl Chunks {
             );
             let edges = edges_ok && size >= EDGE_PX;
             let mut impostor = false;
+            // a turning frame may show less detail but leaves nothing out
+            let must = lean && !box_ok;
+            let back = lean && self.blocks.contains(&c.key);
             match &c.src {
                 Src::Meshes(_) => match perf::mesh_detail(size, c.glass, lean, moving, &cfg) {
                     Detail::Skip => lod += 1,
@@ -2333,7 +2345,12 @@ impl Chunks {
                                 wanted.push(Want::Chunk(i));
                                 self.want_rank.insert(c.key, size);
                             }
-                            if spend.take(1, c.triangles as u64) || is_hot {
+                            let t = c.triangles as u64;
+                            let fits = (!back || spend.roomy(1, t)) && spend.take(1, t);
+                            if !fits && must {
+                                spend.force(1, t);
+                            }
+                            if fits || must || is_hot {
                                 self.residency.touch(c.key);
                                 self.residency.set_rank(c.key, size);
                                 let prepass = !c.glass && pre < pre_limit;
@@ -2351,6 +2368,7 @@ impl Chunks {
                             } else {
                                 dropped += 1;
                                 impostor = box_ok;
+                                blocks.insert(c.key);
                             }
                         }
                     }
@@ -2421,17 +2439,25 @@ impl Chunks {
                             let tris = |k: usize| n * if corner(k).is_some() { 6 } else { p.levels[k].triangles.len() as u64 };
                             // the box itself is below every level `fit_level` looks at
                             let fit = if l == p.box_level {
-                                spend.take(1, tris(l)).then_some(l)
+                                ((!back || spend.roomy(1, tris(l))) && spend.take(1, tris(l))).then_some(l)
                             } else {
                                 perf::fit_level(&mut spend, l, p.box_level, tris, |k| p.gpu[k].is_some())
                             };
                             if fit != Some(l) {
-                                for k in l + 1..p.box_level {
+                                for k in l + 1..=p.box_level {
                                     if p.gpu[k].is_none() && asked.insert((*proto, k)) {
                                         wanted.push(Want::Level(*proto, k));
                                     }
                                 }
                             }
+                            // coarser than every level: a box for each copy
+                            let least = p.box_level;
+                            let boxes = fit.is_none() && l != least && lean && !c.glass && p.gpu[least].is_some();
+                            let fit = fit.or_else(|| (boxes && (!back || spend.roomy(1, tris(least))) && spend.take(1, tris(least))).then_some(least));
+                            let fit = fit.or_else(|| {
+                                let k = if boxes { least } else { l };
+                                must.then(|| spend.force(1, tris(k))).map(|()| k)
+                            });
                             if let Some(l) = fit.or(is_hot.then_some(l)) {
                                 self.residency.touch(c.key);
                                 self.residency.touch(p.keys[l]);
@@ -2458,6 +2484,7 @@ impl Chunks {
                             } else {
                                 dropped += 1;
                                 impostor = box_ok;
+                                blocks.insert(c.key);
                             }
                         }
                         None => impostor = box_ok,
@@ -2493,6 +2520,8 @@ impl Chunks {
             self.residency.touch(cull_key(self.list[d.chunk as usize].key));
         }
         self.residency.touch(PYRAMID_KEY);
+        self.blocks = blocks;
+        self.motion.pace.drew(spend.tris + self.impostors.len() as u64 * 12);
         self.stats.drawn = visible.len();
         self.stats.culled = culled;
         self.stats.lod_skipped = lod;

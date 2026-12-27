@@ -74,6 +74,10 @@ pub struct PerfConfig {
     pub crease_limit: usize,
     /// While moving a big model, chunks farther than this (metres) are skipped; 0 is no limit.
     pub draw_distance: f32,
+    /// A moving frame of a big model aims at this time, ms; the triangle limit follows the measured one.
+    pub moving_ms: f32,
+    /// The limit never falls below this, however slow the frames.
+    pub tris_moving_least: u64,
 }
 
 impl Default for PerfConfig {
@@ -102,6 +106,8 @@ impl Default for PerfConfig {
             glass_sort_tris: 300_000,
             crease_limit: 200_000,
             draw_distance: 0.0,
+            moving_ms: 40.0,
+            tris_moving_least: 1_500_000,
         }
     }
 }
@@ -127,6 +133,10 @@ impl PerfConfig {
         self.gpu_budget = env_budget().unwrap_or(mb * MB);
         self.draws_still = draws;
         self.tris_still = tris;
+        if class == GpuClass::Cpu {
+            self.big_tris = 500_000;
+            (self.tris_moving, self.tris_moving_least, self.moving_ms) = (1_000_000, 250_000, 400.0);
+        }
         self
     }
 }
@@ -152,6 +162,8 @@ pub struct Motion {
     last: Option<Mat4>,
     still: u32,
     one_shot: bool,
+    /// Each view has its own: the time from one of its frames to its next.
+    pub pace: Pace,
 }
 
 impl Motion {
@@ -189,6 +201,53 @@ impl Motion {
     }
 }
 
+/// The triangle limit of moving frames, fitted to how long they take.
+#[derive(Clone, Debug, Default)]
+pub struct Pace {
+    limit: Option<u64>,
+    /// When the last moving frame began and what it drew.
+    last: Option<(web_time::Instant, u64)>,
+}
+
+impl Pace {
+    pub fn limit(&self, c: &PerfConfig) -> u64 {
+        self.limit.map_or(c.tris_moving, |l| l.clamp(c.tris_moving_least.min(c.tris_moving), c.tris_moving))
+    }
+
+    /// A frame begins. `busy`: the adapter had work until now, so the time since the last frame is
+    /// what that frame took, not a pause between two moves of the mouse.
+    pub fn begin(&mut self, now: web_time::Instant, moving: bool, busy: bool, c: &PerfConfig) {
+        if let (true, true, Some((at, drawn))) = (moving, busy, self.last) {
+            self.took(now.duration_since(at).as_secs_f32() * 1000.0, drawn, c);
+        }
+        self.last = moving.then_some((now, 0));
+    }
+
+    /// The frame begun last draws `tris`.
+    pub fn drew(&mut self, tris: u64) {
+        if let Some(l) = &mut self.last {
+            l.1 = tris;
+        }
+    }
+
+    /// Between the two bounds nothing changes, so the detail does not swing around the aim.
+    pub fn took(&mut self, ms: f32, drawn: u64, c: &PerfConfig) {
+        let now = self.limit(c);
+        let next = if ms > c.moving_ms * 1.2 {
+            // from what was drawn, not from a limit that was not reached; one slow frame halves at most
+            (drawn.min(now) as f64 * f64::from((c.moving_ms / ms).max(0.5))) as u64
+        } else if ms < c.moving_ms * 0.7 && drawn * 10 >= now * 7 {
+            now + now / 8
+        } else {
+            return;
+        };
+        self.limit = Some(next.clamp(c.tris_moving_least.min(c.tris_moving), c.tris_moving));
+    }
+}
+
+/// Part of the budget a group shown coarser must fit into before it gets its detail back.
+pub const BACK_SHARE: f64 = 0.85;
+
 /// Frame budget spend counter. The first candidate always passes: the largest chunk on
 /// screen never disappears, even if it alone exceeds the budget.
 #[derive(Clone, Copy, Debug)]
@@ -207,6 +266,16 @@ impl Spend {
             max_draws,
             max_tris,
         }
+    }
+    /// Room left within [`BACK_SHARE`] of the budget.
+    pub fn roomy(&self, draws: u64, tris: u64) -> bool {
+        let part = |max: u64| (max as f64 * BACK_SHARE) as u64;
+        self.draws + draws <= part(self.max_draws) && self.tris.saturating_add(tris) <= part(self.max_tris)
+    }
+    /// Past the budget: what has no coarser stand-in is drawn all the same.
+    pub fn force(&mut self, draws: u64, tris: u64) {
+        self.draws += draws;
+        self.tris = self.tris.saturating_add(tris);
     }
     pub fn take(&mut self, draws: u64, tris: u64) -> bool {
         let ok = self.draws == 0
@@ -938,6 +1007,65 @@ mod tests {
         m.update(&Mat4::from_translation(Vec3::X));
         assert!(m.moving());
         assert_eq!(m.budget(100, 1000), 100);
+    }
+
+    /// Frames that cost `base` ms and 0.5 ms a thousand triangles of a model that would draw `want`.
+    fn turning(c: &PerfConfig, base: f32, want: u64, frames: usize) -> (Vec<u64>, f32) {
+        let mut p = Pace::default();
+        let mut limits = vec![];
+        let mut ms = 0.0;
+        for _ in 0..frames {
+            let drawn = want.min(p.limit(c));
+            ms = base + drawn as f32 * 0.0005;
+            p.took(ms, drawn, c);
+            limits.push(p.limit(c));
+        }
+        (limits, ms)
+    }
+
+    #[test]
+    fn a_slow_turn_draws_less_and_then_keeps_its_detail() {
+        let c = PerfConfig::default().for_class(GpuClass::Cpu);
+        let (limits, ms) = turning(&c, 100.0, 5_000_000, 40);
+        assert!(ms <= c.moving_ms * 1.2, "{ms} ms");
+        assert!(limits[8..].windows(2).all(|w| w[0] == w[1]), "the detail swings: {limits:?}");
+        assert!(limits[39] > c.tris_moving_least, "no less than the time asks for");
+        let (limits, _) = turning(&c, 5000.0, 5_000_000, 40);
+        assert_eq!(limits[39], c.tris_moving_least);
+    }
+
+    #[test]
+    fn a_fast_turn_keeps_the_limit_of_its_adapter() {
+        for class in [GpuClass::Cpu, GpuClass::Integrated, GpuClass::Discrete] {
+            let c = PerfConfig::default().for_class(class);
+            let mut p = Pace::default();
+            (0..20).for_each(|_| p.took(1.0, 100_000, &c));
+            assert_eq!(p.limit(&c), c.tris_moving);
+            p.took(c.moving_ms * 4.0, c.tris_moving, &c);
+            assert!(p.limit(&c) < c.tris_moving);
+            for _ in 0..60 {
+                let drawn = p.limit(&c);
+                p.took(1.0, drawn, &c);
+            }
+            assert_eq!(p.limit(&c), c.tris_moving, "the detail comes back");
+        }
+    }
+
+    #[test]
+    fn a_pause_between_two_moves_is_not_a_slow_frame() {
+        let c = PerfConfig::default();
+        let (mut p, t) = (Pace::default(), web_time::Instant::now());
+        let at = |s: u64| t + std::time::Duration::from_secs(s);
+        p.begin(at(0), true, false, &c);
+        p.drew(c.tris_moving);
+        p.begin(at(5), true, false, &c);
+        assert_eq!(p.limit(&c), c.tris_moving, "the adapter was idle");
+        p.begin(at(6), false, true, &c);
+        p.begin(at(16), true, true, &c);
+        assert_eq!(p.limit(&c), c.tris_moving, "the view was at rest");
+        p.drew(c.tris_moving);
+        p.begin(at(17), true, true, &c);
+        assert!(p.limit(&c) < c.tris_moving);
     }
 
     #[test]
