@@ -23,11 +23,16 @@ pub struct Frames {
     tail: Option<Tail>,
 }
 
-#[derive(Debug)]
 struct Tail {
     path: PathBuf,
     out: Option<FrameWriter<File>>,
     count: usize,
+}
+
+impl std::fmt::Debug for Tail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tail({} frames in {})", self.count, self.path.display())
+    }
 }
 
 impl Drop for Tail {
@@ -192,7 +197,7 @@ mod tests {
                 Frame::Progress(Progress {
                     done: i as u64,
                     total: 5,
-                    stage: s.repeat(20),
+                    phase: s.repeat(20),
                 })
             })
             .collect()
