@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Não há nenhum nível acima",
  "off_why.no_value": "Este operador não recebe valor",
  "off_why.in_use": "Está em utilização",
- "off_why.unsaved": "Guarde primeiro"
+ "off_why.unsaved": "Guarde primeiro",
+ "off_why.read_end": "Leia primeiro o texto até ao fim"
 }

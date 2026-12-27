@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Жоғарыда деңгей жоқ",
  "off_why.no_value": "Бұл операторға мән керек емес",
  "off_why.in_use": "Қолданылып жатыр",
- "off_why.unsaved": "Алдымен сақтаңыз"
+ "off_why.unsaved": "Алдымен сақтаңыз",
+ "off_why.read_end": "Алдымен мәтінді соңына дейін оқыңыз"
 }

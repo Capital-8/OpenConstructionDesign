@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Det er ikke noe nivå over",
  "off_why.no_value": "Denne operatoren tar ingen verdi",
  "off_why.in_use": "Den er i bruk",
- "off_why.unsaved": "Lagre først"
+ "off_why.unsaved": "Lagre først",
+ "off_why.read_end": "Les teksten til slutten først"
 }

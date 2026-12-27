@@ -5,6 +5,7 @@
 
 use super::kit::{self, space, Button};
 use super::{logic, Action, Cx, PanelUi};
+use crate::off_why::Why as _;
 use crate::query;
 use crate::schedule::{self, Cat, Table};
 use crate::shell::EditorApp;
@@ -172,7 +173,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
         let top = ui.min_rect().bottom();
         // no key grants it: only a click does
         kit::dialog_footer(ui, |ui| {
-            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).clicked() {
+            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).why_off("read_end").clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: true });
             }
             if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {

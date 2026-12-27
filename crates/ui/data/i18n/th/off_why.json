@@ -24,5 +24,6 @@
  "off_why.no_level_above": "ไม่มีระดับชั้นด้านบน",
  "off_why.no_value": "ตัวดำเนินการนี้ไม่ใช้ค่า",
  "off_why.in_use": "กำลังใช้งานอยู่",
- "off_why.unsaved": "บันทึกก่อน"
+ "off_why.unsaved": "บันทึกก่อน",
+ "off_why.read_end": "อ่านข้อความให้จบก่อน"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Yuqorida sath yo‘q",
  "off_why.no_value": "Bu operator qiymat olmaydi",
  "off_why.in_use": "Ishlatilmoqda",
- "off_why.unsaved": "Avval saqlang"
+ "off_why.unsaved": "Avval saqlang",
+ "off_why.read_end": "Avval matnni oxirigacha o‘qing"
 }

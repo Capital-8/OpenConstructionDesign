@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Жогоруда деңгээл жок",
  "off_why.no_value": "Бул операторго маани керек эмес",
  "off_why.in_use": "Колдонулуп жатат",
- "off_why.unsaved": "Алгач сактаңыз"
+ "off_why.unsaved": "Алгач сактаңыз",
+ "off_why.read_end": "Адегенде текстти аягына чейин окуңуз"
 }

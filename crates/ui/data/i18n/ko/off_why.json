@@ -24,5 +24,6 @@
  "off_why.no_level_above": "위에 레벨이 없습니다",
  "off_why.no_value": "이 연산자는 값을 받지 않습니다",
  "off_why.in_use": "사용 중입니다",
- "off_why.unsaved": "먼저 저장하세요"
+ "off_why.unsaved": "먼저 저장하세요",
+ "off_why.read_end": "먼저 글을 끝까지 읽으세요"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "উপরে কোনো লেভেল নেই",
  "off_why.no_value": "এই অপারেটর কোনো মান নেয় না",
  "off_why.in_use": "এটি ব্যবহৃত হচ্ছে",
- "off_why.unsaved": "আগে সংরক্ষণ করুন"
+ "off_why.unsaved": "আগে সংরক্ষণ করুন",
+ "off_why.read_end": "আগে লেখাটি শেষ পর্যন্ত পড়ুন"
 }

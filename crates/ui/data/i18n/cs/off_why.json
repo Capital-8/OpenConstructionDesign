@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Výše není žádné podlaží",
  "off_why.no_value": "Tento operátor nepřijímá hodnotu",
  "off_why.in_use": "Používá se",
- "off_why.unsaved": "Nejprve to uložte"
+ "off_why.unsaved": "Nejprve to uložte",
+ "off_why.read_end": "Nejprve si přečtěte text až do konce"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Дээр нь түвшин алга",
  "off_why.no_value": "Энэ оператор утга авдаггүй",
  "off_why.in_use": "Ашиглагдаж байна",
- "off_why.unsaved": "Эхлээд хадгална уу"
+ "off_why.unsaved": "Эхлээд хадгална уу",
+ "off_why.read_end": "Эхлээд бичвэрийг дуустал уншина уу"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Darüber gibt es keine Ebene",
  "off_why.no_value": "Dieser Operator hat keinen Wert",
  "off_why.in_use": "Wird verwendet",
- "off_why.unsaved": "Zuerst speichern"
+ "off_why.unsaved": "Zuerst speichern",
+ "off_why.read_end": "Zuerst den Text bis zum Ende lesen"
 }

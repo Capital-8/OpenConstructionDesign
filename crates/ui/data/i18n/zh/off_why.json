@@ -24,5 +24,6 @@
  "off_why.no_level_above": "上方没有标高",
  "off_why.no_value": "此运算符不需要值",
  "off_why.in_use": "正在使用中",
- "off_why.unsaved": "请先保存"
+ "off_why.unsaved": "请先保存",
+ "off_why.read_end": "请先将文字阅读到末尾"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Ülal pole ühtegi taset",
  "off_why.no_value": "See tehtemärk ei võta väärtust",
  "off_why.in_use": "See on kasutusel",
- "off_why.unsaved": "Salvestage kõigepealt"
+ "off_why.unsaved": "Salvestage kõigepealt",
+ "off_why.read_end": "Lugege tekst enne lõpuni"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Üstte kat yok",
  "off_why.no_value": "Bu işleç değer almaz",
  "off_why.in_use": "Kullanımda",
- "off_why.unsaved": "Önce kaydedin"
+ "off_why.unsaved": "Önce kaydedin",
+ "off_why.read_end": "Önce metni sonuna kadar okuyun"
 }

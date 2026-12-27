@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Nu există niciun nivel deasupra",
  "off_why.no_value": "Acest operator nu primește valoare",
  "off_why.in_use": "Este în uz",
- "off_why.unsaved": "Salvați mai întâi"
+ "off_why.unsaved": "Salvați mai întâi",
+ "off_why.read_end": "Citiți mai întâi textul până la capăt"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "لا يوجد مستوى أعلى",
  "off_why.no_value": "هذا المعامل لا يقبل قيمة",
  "off_why.in_use": "قيد الاستخدام",
- "off_why.unsaved": "احفظه أولًا"
+ "off_why.unsaved": "احفظه أولًا",
+ "off_why.read_end": "اقرأ النص حتى نهايته أولًا"
 }

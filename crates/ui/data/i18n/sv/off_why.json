@@ -24,5 +24,6 @@
  "off_why.no_level_above": "Det finns ingen nivå ovanför",
  "off_why.no_value": "Den här operatorn tar inget värde",
  "off_why.in_use": "Den används",
- "off_why.unsaved": "Spara först"
+ "off_why.unsaved": "Spara först",
+ "off_why.read_end": "Läs först texten till slutet"
 }

@@ -24,5 +24,6 @@
  "off_why.no_level_above": "اوپر کوئی لیول نہیں",
  "off_why.no_value": "یہ آپریٹر کوئی قدر نہیں لیتا",
  "off_why.in_use": "یہ استعمال میں ہے",
- "off_why.unsaved": "پہلے محفوظ کریں"
+ "off_why.unsaved": "پہلے محفوظ کریں",
+ "off_why.read_end": "پہلے متن آخر تک پڑھیں"
 }
