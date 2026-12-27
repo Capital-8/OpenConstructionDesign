@@ -1275,3 +1275,5 @@ impl Model {
         &self.db
     }
 }
+#[cfg(test)]
+mod slab_follow_tests;
