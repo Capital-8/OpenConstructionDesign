@@ -78,6 +78,9 @@ on:
       sections_before:
         description: full commit measured in turn with this one on the same machine (with sections)
         default: ""
+      plan_refs:
+        description: "only the plan: full commits measured in turn on one machine, space separated; the last one is profiled"
+        default: ""
   workflow_call:
 permissions:
   contents: read
@@ -88,7 +91,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ !inputs.plan_refs && !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -200,6 +203,75 @@ jobs:
           PERF_DEADLINE_MIN: "100"
         run: python tools/perf_gate.py --runs 3
 
+  plan-pair:
+    name: plan times, versions in turn
+    if: ${{ !!inputs.plan_refs }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      REFS: ${{ inputs.plan_refs }}
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain and system libraries
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 linux-tools-common "linux-tools-$(uname -r)"
+          grep -m1 "model name" /proc/cpuinfo; nproc; free -m | head -2
+      # one target directory: each tree is made right before its build, so nothing of the one before counts as fresh
+      - name: build
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          k=0
+          for r in $REFS; do
+            git fetch -q --depth 1 origin "$r"
+            git worktree add -q --detach "../t$k" "$r"
+            e="../t$k/crates/app/src/elem"
+            cp crates/app/src/elem/plan_probe.rs "$e/"
+            grep -q "mod plan_probe" "$e/mod.rs" || printf '#[cfg(test)]\nmod plan_probe;\n' >> "$e/mod.rs"
+            (cd "../t$k" && cargo test --release --locked -p ddc-app --lib --no-run --message-format=json 2> "$RUNNER_TEMP/err" > "$RUNNER_TEMP/out" || { grep -A12 "^error" "$RUNNER_TEMP/err" | head -60; python3 -c 'import json,sys; [print(m["message"]["rendered"]) for m in map(json.loads, sys.stdin) if m.get("reason")=="compiler-message" and m["message"]["level"]=="error"]' < "$RUNNER_TEMP/out" | head -80; exit 1; })
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' < "$RUNNER_TEMP/out")" "$RUNNER_TEMP/b$k"
+            sha256sum "$RUNNER_TEMP/b$k" | cut -c1-16
+            k=$((k + 1))
+          done
+          test "$(sha256sum "$RUNNER_TEMP"/b? | cut -d' ' -f1 | sort -u | wc -l)" -eq "$k"
+      - name: projects
+        run: |
+          k=0
+          for r in $REFS; do
+            for n in 100000 250000; do
+              (cd "../t$k/crates/app" && DDC_PLAN_MODE=build DDC_SCALE_N=$n DDC_PLAN_FILE="$RUNNER_TEMP/$k-$n.ddc" "$RUNNER_TEMP/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked|test result") &
+            done
+            k=$((k + 1))
+          done
+          wait
+          ls -la "$RUNNER_TEMP"/*.ddc
+      - name: measure in turn
+        run: |
+          for round in 1 2 3 4 5 6; do
+            for n in 100000 250000; do
+              k=0
+              for r in $REFS; do
+                cp "$RUNNER_TEMP/$k-$n.ddc" "$RUNNER_TEMP/now.ddc"
+                (cd "../t$k/crates/app" && DDC_PLAN_MODE=measure DDC_SCALE_N=$n DDC_PLAN_FILE="$RUNNER_TEMP/now.ddc" "$RUNNER_TEMP/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked" | sed "s/^/round $round ${r:0:9} /") || true
+                k=$((k + 1))
+              done
+            done
+          done
+      - name: profile of the last one
+        timeout-minutes: 40
+        run: |
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          k=$(($(echo $REFS | wc -w) - 1))
+          cd "../t$k/crates/app"
+          for m in reload pan; do
+            DDC_PLAN_MODE=$m DDC_SCALE_N=100000 DDC_PLAN_FILE="$RUNNER_TEMP/$k-100000.ddc" perf record -q -e cpu-clock -F 199 --call-graph dwarf,32768 -o /tmp/p.data "$RUNNER_TEMP/b$k" --ignored --exact elem::plan_probe::plan_probe > /dev/null 2>&1 || true
+            timeout 8m perf report -i /tmp/p.data --stdio --no-children --no-inline -g none --sort symbol --percent-limit 0.8 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-170 | sed "s/^/SELF $m /" || true
+            timeout 8m perf report -i /tmp/p.data --stdio --children --no-inline -g none --sort symbol --percent-limit 1.5 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-170 | sed "s/^/TREE $m /" || true
+          done
+
   sections:
     name: section sheets of a tower (Windows)
     if: ${{ inputs.sections == true }}
@@ -240,7 +312,7 @@ jobs:
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ !inputs.plan_refs && !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     strategy:
       fail-fast: false
       matrix:

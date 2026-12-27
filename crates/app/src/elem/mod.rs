@@ -27,6 +27,8 @@ mod budget;
 #[cfg(test)]
 mod scale_budget;
 #[cfg(test)]
+mod plan_probe;
+#[cfg(test)]
 mod datum_tests;
 #[cfg(test)]
 mod delete_tests;
