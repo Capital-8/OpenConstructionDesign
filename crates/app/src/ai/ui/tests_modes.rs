@@ -1153,7 +1153,7 @@ fn snap_consent_question_holds_an_address_of_any_length() {
                 });
                 sh.settle();
                 sh.settle();
-                let mut look = |sh: &mut Shell, end: bool| {
+                let look = |sh: &mut Shell, end: bool, fails: &mut Vec<String>| {
                     super::kit::probe::take();
                     let p = sh.pass(vec![]);
                     let can = super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled);
@@ -1182,7 +1182,7 @@ fn snap_consent_question_holds_an_address_of_any_length() {
                     }
                     can
                 };
-                let can = look(&mut sh, false);
+                let can = look(&mut sh, false, &mut fails);
                 if n < 1000 && !can {
                     fails.push(format!("{at}: an address of this length has to scroll"));
                 }
@@ -1197,7 +1197,7 @@ fn snap_consent_question_holds_an_address_of_any_length() {
                         }]);
                     }
                     sh.settle();
-                    if !look(&mut sh, true) {
+                    if !look(&mut sh, true, &mut fails) {
                         fails.push(format!("{at}: read to its end and still not allowed"));
                     }
                 }
