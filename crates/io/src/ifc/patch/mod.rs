@@ -467,6 +467,13 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         // a void form is no element of the file; a solid turned into one is still there as solid
         let turned = c.change == ChangeKind::Edited && c.fields.iter().any(|f| f.field == "void");
         if !turned && is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id)?) {
+            // the file holds no element for its properties: they are named as not written
+            for f in &c.fields {
+                if let Some(key) = f.field.strip_prefix("p:") {
+                    let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
+                    w.props.push(PropEdit { guid, kind: c.kind.clone(), id: c.id, key: key.to_string(), value: f.mine.clone() });
+                }
+            }
             continue;
         }
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
