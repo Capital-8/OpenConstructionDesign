@@ -214,6 +214,22 @@ const QUEUE_MAX: usize = 256;
 /// may end above it, one task a thread.
 pub(crate) const BUILT_MAX: u64 = 2 << 20;
 
+/// Unpacked vertices the tasks in work may hold over all threads, bytes: one mesh is a chunk however
+/// large, and every thread may have such a one. A task over it runs alone.
+const RAW_MAX: u64 = 128 << 20;
+
+impl Job {
+    /// Bytes of the unpacked triangle vertices held while the task is built.
+    fn raw(&self) -> u64 {
+        let tris = match self {
+            Job::Meshes { list, .. } => list.iter().map(|m| m.0.triangles.len()).sum(),
+            // one level after another
+            Job::Protos(v) => v.iter().map(|j| j.mesh.triangles.len()).max().unwrap_or(0),
+        };
+        (tris * 3 * std::mem::size_of::<Vertex>()) as u64
+    }
+}
+
 /// Frames that may pass over a waiting task before it is dropped: one for each other pane of a
 /// split view, whose frame wants other pieces.
 pub(crate) const PASSED_MAX: u8 = 3;
@@ -251,6 +267,11 @@ struct Shared {
     done: Mutex<Vec<Done>>,
     /// Bytes in `done`.
     built: AtomicU64,
+    /// `Job::raw` of the tasks in work; changed under the queue lock.
+    raw: AtomicU64,
+    /// The most `raw` has been.
+    #[cfg(test)]
+    raw_peak: AtomicU64,
     /// Tasks the threads ran.
     #[cfg(test)]
     runs: AtomicU64,
@@ -300,9 +321,9 @@ pub(crate) struct Workers {
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
-fn worker(s: Arc<Shared>) {
+fn worker(s: Arc<Shared>, raw_max: u64) {
     loop {
-        let job = {
+        let (job, raw) = {
             let Ok(mut q) = s.queue.lock() else {
                 return;
             };
@@ -311,8 +332,15 @@ fn worker(s: Arc<Shared>) {
                     return;
                 }
                 if s.built.load(Ordering::Relaxed) < BUILT_MAX {
-                    if let Some((j, _)) = q.pop_front() {
-                        break j;
+                    let held = s.raw.load(Ordering::Relaxed);
+                    let next = q.front().map(|(j, _)| j.raw());
+                    if let Some(raw) = next.filter(|r| held == 0 || held + r <= raw_max) {
+                        if let Some((j, _)) = q.pop_front() {
+                            s.raw.fetch_add(raw, Ordering::Relaxed);
+                            #[cfg(test)]
+                            s.raw_peak.fetch_max(held + raw, Ordering::Relaxed);
+                            break (j, raw);
+                        }
                     }
                 }
                 q = match s.wake.wait(q) {
@@ -322,6 +350,11 @@ fn worker(s: Arc<Shared>) {
             }
         };
         let d = run(job);
+        {
+            let _guard = s.queue.lock();
+            s.raw.fetch_sub(raw, Ordering::Relaxed);
+            s.wake.notify_all();
+        }
         if let Ok(mut out) = s.done.lock() {
             s.built.fetch_add(d.bytes(), Ordering::Relaxed);
             #[cfg(test)]
@@ -334,6 +367,10 @@ fn worker(s: Arc<Shared>) {
 
 impl Workers {
     pub fn new() -> Self {
+        Self::with_raw_max(RAW_MAX)
+    }
+
+    fn with_raw_max(raw_max: u64) -> Self {
         let n = crate::chunks::worker_count();
         let shared = Arc::new(Shared::default());
         let mut threads = Vec::with_capacity(n);
@@ -341,7 +378,7 @@ impl Workers {
             let s = shared.clone();
             let t = std::thread::Builder::new()
                 .name(format!("ddc-chunks-{i}"))
-                .spawn(move || worker(s));
+                .spawn(move || worker(s, raw_max));
             if let Ok(t) = t {
                 threads.push(t);
             }
@@ -696,6 +733,27 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(got, JOBS);
+    }
+
+    /// A large mesh is a chunk of its own however large: not every thread unpacks one at once.
+    #[test]
+    fn large_tasks_take_turns() {
+        const JOBS: usize = 8;
+        let list: MeshList = Arc::new(vec![(Arc::new(relief(200, 5)), 0, None)]);
+        let job = |key| Job::Meshes { key, stamp: 1, list: list.clone(), glass: false, crease_limit: 0, last: false };
+        let one = job(0).raw();
+        assert_eq!(one, 80_000 * 96);
+        let w = Workers::with_raw_max(one + one / 2);
+        for key in 0..JOBS as u64 {
+            w.push(job(key));
+        }
+        let (t, mut got) = (Instant::now(), 0);
+        while got < JOBS && t.elapsed() < Duration::from_secs(120) {
+            got += w.take_done().len();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(got, JOBS, "every task runs");
+        assert_eq!(w.shared.raw_peak.load(Ordering::Relaxed), one, "one at a time");
     }
 
     #[test]

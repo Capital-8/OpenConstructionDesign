@@ -45,6 +45,8 @@ METRICS = {
     "peak_memory_mb": ("MB", True, False),
     "gpu_first_frame_ms": ("ms", True, True),
     "orbit_fps": ("fps", False, True),
+    # the 3D view's own run: peak_memory_mb is a process that never draws it
+    "gpu_peak_memory_mb": ("MB", True, False),
 }
 
 
@@ -190,8 +192,9 @@ def render_once(size, frames):
         return None
     r = json.loads(open(out, encoding="utf-8").read().splitlines()[-1])
     p50 = (r.get("moving") or {}).get("p50_ms") or 0
+    peak = r.get("peak_memory_bytes")
     return {"gpu_first_frame_ms": r.get("cold_first_frame_ms"), "orbit_fps": 1000 / p50 if p50 else None,
-            "render_adapter": r.get("adapter")}
+            "gpu_peak_memory_mb": round(peak / 1048576, 1) if peak else None, "render_adapter": r.get("adapter")}
 
 
 def render_line(size, frames=20, runs=5, budget_s=900):
@@ -219,6 +222,9 @@ def aggregate_render(got):
         out["orbit_noise"] = round((max(fps) - min(fps)) / med, 3) if len(fps) > 1 and med else 0.0
     if first:
         out["gpu_first_frame_ms"] = round(statistics.median(first), 1)
+    peaks = [g["gpu_peak_memory_mb"] for g in got if g.get("gpu_peak_memory_mb")]
+    if peaks:
+        out["gpu_peak_memory_mb"] = round(statistics.median(peaks), 1)
     return out
 
 
