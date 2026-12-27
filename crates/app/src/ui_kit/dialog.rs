@@ -740,6 +740,13 @@ fn stack(ctx: &egui::Context) -> Stack {
         .unwrap_or_default()
 }
 
+#[cfg(test)]
+pub(crate) fn stack_dump(ctx: &egui::Context) -> String {
+    let (pass, st) = (ctx.cumulative_pass_nr(), stack(ctx));
+    let rows: Vec<_> = st.items.iter().map(|(i, n)| (*i, pass - *n, ctx.memory(|m| m.area_rect(*i)))).collect();
+    format!("stack {rows:?} modal {:?}", ctx.memory(|m| m.top_modal_layer()))
+}
+
 fn scope_id() -> Id {
     Id::new("ddc.dialog.scope")
 }

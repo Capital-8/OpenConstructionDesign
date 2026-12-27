@@ -1202,3 +1202,83 @@ fn snap_consent_question_is_not_asked_where_pictures_are_allowed() {
     let p = sh.settle();
     assert!(has_text(&p, REPLY), "the talk is not shown");
 }
+
+fn fills_over(s: &egui::Shape, at: egui::Pos2, out: &mut Vec<String>) {
+    match s {
+        egui::Shape::Rect(r) if r.fill.a() == 255 && r.rect.contains(at) => out.push(format!("FILL {:?} {:?}", r.rect, r.fill)),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| fills_over(s, at, out)),
+        egui::Shape::Text(t) => out.push(format!("text {:?} {:.30}", t.pos, t.galley.text())),
+        _ => {}
+    }
+}
+
+fn probe_dump(sh: &Shell, p: &Probe, at: egui::Pos2) -> String {
+    let id = egui::Id::new("ddc.ai.pictures.window");
+    let mut s = with(|st| {
+        format!(
+            "open {} cur {:?} ask {} folded_now {} hand_open {} tool_away {} mode {:?}\n",
+            st.open, st.modes.cur, st.picture_ask.is_some(), st.card.folded_now, st.card.hand_open, st.card.tool_away, st.card.prefs.mode
+        )
+    });
+    s += &format!("clean {} shown {} own rect {:?} question {id:?}\n", sh.app.chrome_clean(), super::panel_shown(), sh.ctx.memory(|m| m.area_rect(id)));
+    s += &format!("{}\n", crate::ui_kit::dialog::stack_dump(&sh.ctx));
+    let seen = sh.ctx.memory(|m| m.areas().visible_layer_ids());
+    for l in sh.ctx.memory(|m| m.layer_ids().collect::<Vec<_>>()).into_iter().filter(|l| seen.contains(l)) {
+        s += &format!("layer {l:?} {:?}\n", sh.ctx.memory(|m| m.area_rect(l.id)));
+    }
+    let mut over = vec![];
+    p.shapes.iter().for_each(|x| fills_over(x, at, &mut over));
+    s + &over.join("\n")
+}
+
+#[test]
+fn snap_probe_question_from_the_tab() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let mut remote = fake::profile();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    sh.app.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+    sh.app.prefs.ai_pictures.clear();
+    with(|st| st.profiles = vec![remote]);
+    let gate = with(|st| st.snapshots.clone());
+    let (own, _) = withheld(&mut sh.app, "pictures-view", gate);
+    with_session(|x| *x = Some(own));
+    sh.settle();
+    let mut out = String::new();
+    for size in [(1366.0, 768.0), crate::win_geom::MIN] {
+        sh.resize(size);
+        for cmd in ["ai.panel", AiMode::Chat.command()] {
+            if cmd != "ai.panel" || modes::current().is_some() {
+                sh.app.run(cmd);
+            }
+            for k in 0..3 {
+                let p = sh.pass(vec![]);
+                let yes = p.lines.iter().any(|l| l.text == "Allow pictures");
+                out += &format!("PASS {size:?} {cmd} {k} drawn {yes}: {}\n", probe_dump(&sh, &p, egui::Pos2::ZERO).lines().take(3).collect::<Vec<_>>().join(" | "));
+            }
+            sh.settle();
+            let p = sh.settle();
+            out += &format!("SETTLED {size:?} {cmd}: {}\n", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)));
+        }
+    }
+    panic!("{out}");
+}
+
+#[test]
+fn snap_probe_long_address() {
+    let mut sh = Shell::new(Lang::En, (1600.0, 1000.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    with(|st| {
+        st.log.push(super::Entry::Assistant(REPLY.to_string()));
+        st.open = true;
+        st.picture_ask = Some((long.clone(), long.clone()));
+    });
+    sh.settle();
+    sh.settle();
+    sh.resize(crate::win_geom::MIN);
+    sh.settle();
+    let p = sh.settle();
+    let l = p.lines.iter().find(|l| l.text == long).unwrap();
+    panic!("top {:?} rect {:?}\n{}", l.top, l.rect, probe_dump(&sh, &p, l.rect.center()));
+}
