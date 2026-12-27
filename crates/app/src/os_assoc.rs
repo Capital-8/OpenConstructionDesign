@@ -99,9 +99,6 @@ pub fn owned_models(read: impl Fn(&str) -> Option<String>) -> Vec<&'static str> 
 pub fn register_steps(exe: &str, req: &Req, owned: &[&str]) -> Vec<Vec<String>> {
     let mut v = register_plan(exe, req.default_models);
     if req.drop_defaults && !req.default_models {
-        for e in owned {
-            v.push(args(&["delete", &format!(r"{CLASSES}\.{e}"), "/ve", "/f"]));
-        }
     }
     v
 }
