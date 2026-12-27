@@ -206,7 +206,7 @@ def selftest():
     assert len(compare(mk(0.05, ifc_import_rss_mb=140.0), base, 0.25)[1]) == 1
     # tiny absolute change is noise
     small = {"calib_s": 0.05, "metrics": {k: 1.0 for k in UNITS}}
-    twice = {"calib_s": 0.05, "metrics": {k: 2.0 for k in UNITS} | {"ifc_import_rss_mb": 1.0}}
+    twice = {"calib_s": 0.05, "metrics": {k: 1.0 if u == "MB" else 2.0 for k, (u, _) in UNITS.items()}}
     assert compare(twice, small, 0.25)[1] == [], "+1 ms is below the floor"
     # a metric that did not run fails; a missing baseline is "new", never a failure
     gone = mk(0.05)
