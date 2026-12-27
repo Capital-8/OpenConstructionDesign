@@ -19,7 +19,7 @@ use crate::Error;
 const EPS: f64 = 1e-9;
 
 struct Ctx {
-    /// Roof `roof.id`; a shell is the negative shell id.
+    /// Roof `roof.id`; a shell is the negative shell id, a sloped slab [`slab_roof`] of its id.
     id: i64,
     geom: Option<Roof>,
     shell: Option<Shell>,
@@ -151,8 +151,96 @@ fn shell_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     Ok(Some(Ctx { id: -id, geom: None, shell: Some(sh), t, ts: t, base_z: z0 + low }))
 }
 
+/// Slabs as roofs have ids below this.
+const SLABS: i64 = i64::MIN / 2;
+
+/// The id of the slab `slab` among the roofs of this module.
+pub(crate) fn slab_roof(slab: i64) -> i64 {
+    i64::MIN + slab
+}
+
+/// The clear height under a slab, m: one that starts lower beside a wall is a ramp or a raked floor.
+const CLEAR: f64 = 0.5;
+
+/// A sloped slab with nothing over it is a roof, whatever it was drawn as. A slab that walls stand
+/// on, or with another slab or a roof above it, is a floor.
+fn slab_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
+    use rusqlite::OptionalExtension;
+    let row: Option<(f64, String, i64)> = db
+        .prepare_cached(
+            "SELECT l.elevation + s.offset, s.slope, s.stype FROM slab s JOIN level l ON l.id = s.level WHERE s.id=?1 AND s.slope IS NOT NULL",
+        )?
+        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .optional()?;
+    let Some((z, slope, stype)) = row else { return Ok(None) };
+    let Ok(plane) = crate::slabs::parse_slope(&slope) else { return Ok(None) };
+    if plane.gx.hypot(plane.gy) <= FLAT {
+        return Ok(None);
+    }
+    let mut rings: Vec<Vec<ddc_geom::V2>> = crate::slabs::rings(db, id)?.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+    if rings.first().is_none_or(|r| r.len() < 3) {
+        return Ok(None);
+    }
+    if ddc_geom::poly::area(&rings[0]) < 0.0 {
+        rings[0].reverse();
+    }
+    let top = |p: ddc_geom::V2| z + plane.rise(p);
+    let inside = |p: ddc_geom::V2, r: &[ddc_geom::V2]| ddc_geom::predicates::point_in_ring(p, r) > 0;
+    let mut st = db.prepare_cached("SELECT (w.ax + w.bx) / 2, (w.ay + w.by) / 2, l.elevation + w.base_offset FROM wall w JOIN level l ON l.id = w.level")?;
+    let walls: Vec<(f64, f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    if walls.iter().any(|w| inside(v2(w.0, w.1), &rings[0]) && w.2 >= top(v2(w.0, w.1)) - 0.1) {
+        return Ok(None);
+    }
+    let mid = ddc_geom::poly::centroid(&rings[0]);
+    let over = top(mid) + CLEAR;
+    let mut st = db.prepare_cached("SELECT s.id, l.elevation + s.offset, s.slope FROM slab s JOIN level l ON l.id = s.level WHERE s.id<>?1")?;
+    let others: Vec<(i64, f64, Option<String>)> = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    for (other, z, slope) in others {
+        let rise = slope.and_then(|t| crate::slabs::parse_slope(&t).ok()).map_or(0.0, |p| p.rise(mid));
+        if z + rise <= over {
+            continue;
+        }
+        let r = crate::slabs::rings(db, other)?;
+        if r.first().is_some_and(|r| inside(mid, &r.iter().map(|p| v2(p.0, p.1)).collect::<Vec<_>>())) {
+            return Ok(None);
+        }
+    }
+    let mut st = db.prepare_cached("SELECT id FROM roof")?;
+    let roofs: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for r in roofs {
+        if context(db, r)?.and_then(|c| c.geom).and_then(|g| g.surface_at(mid)).is_some_and(|z| z > over) {
+            return Ok(None);
+        }
+    }
+    let pts = rings[0].iter().map(|&p| ddc_geom::v3(p.x, p.y, top(p))).collect();
+    let mut geom = Roof { faces: vec![ddc_geom::roof::RoofFace { pts, sloped: true, edge: 0, phase: 0 }], lines: vec![], eave_z: z };
+    // the layers of a slab are measured upright, those of a roof across
+    let k = plane.area_factor();
+    let t = crate::roofs::layer_sum(db, stype)? / k;
+    let ts = (crate::layer_core::roof_structure_depth(db, stype)? / k).min(t);
+    let whole = geom.clone();
+    let mut holes: Vec<Vec<ddc_geom::V2>> = rings.split_off(1);
+    holes.extend(crate::cuts::openings_of(db, "slab", id)?.iter().map(|o| o.ring.iter().map(|p| v2(p.0, p.1)).collect()));
+    for hole in holes.iter().filter(|h| h.len() >= 3) {
+        for p in ddc_geom::poly::convex_pieces(hole) {
+            geom = ddc_geom::shape_edit::cut_roof(&geom, &p, false);
+        }
+    }
+    for (_, pieces, z0, z1) in crate::shafts::shaft_pieces(db)? {
+        if crate::roofs::shaft_hits(&whole, &pieces, t, z0, z1) {
+            for p in &pieces {
+                geom = ddc_geom::shape_edit::cut_roof(&geom, p, false);
+            }
+        }
+    }
+    let low = whole.faces[0].pts.iter().fold(f64::INFINITY, |m, p| m.min(p.z));
+    Ok(Some(Ctx { id: slab_roof(id), geom: Some(geom), shell: None, t, ts, base_z: low }))
+}
+
 fn context_of(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
-    if id < 0 {
+    if id < SLABS {
+        slab_context(db, id - i64::MIN)
+    } else if id < 0 {
         shell_context(db, -id)
     } else {
         context(db, id)
@@ -297,6 +385,10 @@ fn bases(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
     let ids: Vec<i64> = sh.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let shells: Vec<Ctx> = ids.into_iter().filter_map(|id| shell_context(db, id).ok().flatten()).collect();
     v.extend(shells.iter().zip(joined_bases(&shells)).map(|(c, z)| (c.id, z)));
+    let mut sl = db.prepare_cached("SELECT id FROM slab WHERE slope IS NOT NULL ORDER BY id")?;
+    for id in sl.query_map([], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()? {
+        v.extend(slab_context(db, id)?.map(|c| (c.id, c.base_z)));
+    }
     Ok(v)
 }
 
@@ -397,7 +489,7 @@ fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error>
 /// Slabs lying above the wall top (within reach): (u0, u1, elevation) of the axis stretches under
 /// them. A lower-storey wall does not rise above its own slab, and where there is no slab above
 /// it (top storey, a one-storey part of the house) it extends all the way to the roof.
-fn floor_caps(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
+fn floor_caps(floors: &[&Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
     let mut out = vec![];
     for pc in c.pieces() {
         let sub = c.straight(&pc);
@@ -406,7 +498,7 @@ fn floor_caps(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
     out
 }
 
-fn floor_caps_line(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
+fn floor_caps_line(floors: &[&Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
     let flat = c.base + c.height;
     let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
     let (d, len) = (b - a, (b - a).len());
@@ -443,6 +535,7 @@ fn floor_caps_line(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64
 
 /// A slab: top elevation and outlines (outer, holes); read once per `sync`.
 struct Floor {
+    id: i64,
     z: f64,
     rings: Vec<Vec<ddc_geom::V2>>,
 }
@@ -453,7 +546,7 @@ fn floors(db: &Connection) -> Result<Vec<Floor>, Error> {
     let mut out = vec![];
     for (id, z) in slabs {
         let rings = crate::slabs::rings(db, id)?.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
-        out.push(Floor { z, rings });
+        out.push(Floor { id, z, rings });
     }
     Ok(out)
 }
@@ -1336,7 +1429,7 @@ pub(crate) fn sync_new(db: &Connection, inv: Inv, ids: &[i64]) -> Result<Inv, Er
 }
 
 /// [`sync`] of all walls after a batch that drew or edited `walls` and `roofs` (a shell: its
-/// negative id); `new`: those of the walls that it drew.
+/// negative id, a sloped slab: [`slab_roof`]); `new`: those of the walls that it drew.
 pub(crate) fn sync_batch(db: &Connection, inv: Inv, walls: &[i64], new: &[i64], roofs: &[i64]) -> Result<Inv, Error> {
     sync_after(db, inv, None, walls, new, roofs, &[])
 }
@@ -1440,7 +1533,11 @@ fn sync_after(
             let reaches = by_plane
                 || (bottom(ctx).is_some_and(|lo| flat >= lo - rl.reach)
                     && segments(ctx, &c, false).iter().any(|s| flat >= s[1].min(s[3]) - rl.reach));
-            if reaches {
+            // a slab of an older file shapes only the walls that are edited, or all of them when it is
+            let slab = id < SLABS;
+            let asked = !slab || c.auto == 1 || own.contains(&c.id) || edited.contains(&id);
+            let high = !slab || bottom(ctx).is_some_and(|lo| lo >= c.base + CLEAR);
+            if reaches && asked && high {
                 near_ids.push(id);
             }
         }
@@ -1462,13 +1559,20 @@ fn sync_after(
             }
         }
         let near: Vec<&Ctx> = near_ids.iter().filter_map(|id| cache[id].as_ref()).collect();
-        let caps = if near.is_empty() {
-            vec![]
+        let slab_over = near.iter().any(|r| r.id < SLABS);
+        let caps_of = |floors: &[Floor], all: bool| {
+            // a slab that is a roof is no floor of the next storey
+            let floors: Vec<&Floor> = floors.iter().filter(|f| all || !near.iter().any(|r| r.id == slab_roof(f.id))).collect();
+            floor_caps(&floors, &c, &rl)
+        };
+        let (caps, caps_before) = if near.is_empty() {
+            (vec![], vec![])
         } else {
             if floor_cache.is_none() {
                 floor_cache = Some(floors(db)?);
             }
-            floor_caps(floor_cache.as_deref().unwrap_or(&[]), &c, &rl)
+            let floors = floor_cache.as_deref().unwrap_or(&[]);
+            (caps_of(floors, false), if slab_over { caps_of(floors, true) } else { vec![] })
         };
         // the openings are read only for a wall that comes down past or beside a roof
         let read: std::cell::OnceCell<Vec<Hole>> = Default::default();
@@ -1484,13 +1588,16 @@ fn sync_after(
             let top = crate::walls::parse_top_profile(text).unwrap_or_default();
             holes().iter().all(|h| under(h, &top))
         };
-        let shape = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>| {
-            let (top, primary) = profile(l, near, false, &rl, &caps, now, &holes)?;
+        let shape_in = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>, caps: &[(f64, f64, f64)]| {
+            let (top, primary) = profile(l, near, false, &rl, caps, now, &holes)?;
             let text = crate::walls::top_profile_text(&top);
             // the wall core follows the underside of the roof's bearing layer; if it matches the finish, there is no separate one
-            let core = profile(l, near, true, &rl, &caps, now, &holes).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
+            let core = profile(l, near, true, &rl, caps, now, &holes).map(|p| crate::walls::top_profile_text(&p.0)).filter(|t| *t != text);
             Some((text, core, primary))
         };
+        let shape = |l: &Cand, near: &[&Ctx], now: Option<[f64; 2]>| shape_in(l, near, now, &caps);
+        // the top of versions in which a slab was no roof
+        let mut before_slabs = None;
         // a free wall that is only met by a new one can become a wall beside a roof, no more
         let by_other = c.auto == 0 && !own.contains(&c.id) && met_new.contains(&c.id);
         let mut got = None;
@@ -1532,6 +1639,10 @@ fn sync_after(
                     got = trimmed(&near);
                 }
             }
+            if !touched && slab_over {
+                let roofs: Vec<&Ctx> = over.iter().copied().filter(|r| r.id >= SLABS).collect();
+                before_slabs = in_line(ws, &c, &roofs, &rl, None).and_then(|l| shape_in(&l, &roofs, now, &caps_before)).or_else(|| shape_in(&c, &roofs, now, &caps_before));
+            }
             if got.is_none() && now.is_some() {
                 got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now)).filter(|g| fits(&g.0));
             }
@@ -1555,8 +1666,12 @@ fn sync_after(
                     }
                     // a top in the older shape changes with its own wall or roof, not with others
                     let touched = closed || !why.is_empty() || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
-                    if let (false, Some((text, core, _))) = (touched, shape(&c, &near, None)) {
-                        if same_top(db, c.id, &text, core.as_deref())? {
+                    if !touched {
+                        let mut kept = false;
+                        for (text, core, _) in [shape(&c, &near, None), before_slabs].into_iter().flatten() {
+                            kept = kept || same_top(db, c.id, &text, core.as_deref())?;
+                        }
+                        if kept {
                             continue;
                         }
                     }
@@ -1586,7 +1701,7 @@ fn same_top(db: &Connection, wall: i64, text: &str, core: Option<&str>) -> Resul
 /// runs when the model has no roof, or when no moved wall is driven or reaches a roof.
 pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, walls: &[i64], roofs: &[i64]) -> Result<(), Error> {
     let any_roof: bool = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM roof) OR EXISTS(SELECT 1 FROM shell_elem WHERE kind='roof')",
+        "SELECT EXISTS(SELECT 1 FROM roof) OR EXISTS(SELECT 1 FROM shell_elem WHERE kind='roof') OR EXISTS(SELECT 1 FROM slab WHERE slope IS NOT NULL)",
         [],
         |r| r.get(0),
     )?;
@@ -1600,7 +1715,7 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
     for &r in roofs {
         let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_roof=?1")?;
         ids.extend(st.query_map([r], |q| q.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?);
-        let Some(Ctx { geom: Some(g), .. }) = context(db, r)? else { continue };
+        let Some(Ctx { geom: Some(g), .. }) = context_of(db, r)? else { continue };
         let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
         for p in g.faces.iter().flat_map(|f| &f.pts) {
             lo = (lo.0.min(p.x), lo.1.min(p.y));

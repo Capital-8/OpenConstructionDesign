@@ -1197,3 +1197,81 @@ fn a_wall_over_the_gable_edge_keeps_its_height_at_a_window_past_the_eave() {
         }
     }
 }
+
+/// A slab over `ring` with its top at `offset` above the start of the ring, `rise` m higher at the other side in x.
+fn sloped_slab(h: &mut House, ring: &[P], offset: f64, rise: f64) -> i64 {
+    let id = h.m.add_slab(&crate::SlabSpec { level: h.level, slab_type: h.slab_type, offset, outer: ring.to_vec(), holes: vec![] }).unwrap();
+    let far = ring.iter().map(|p| p.0).fold(f64::MIN, f64::max);
+    let plane = ddc_geom::slope::Plane::arrow(v2(ring[0].0, 0.0), v2(far, 0.0), rise);
+    h.m.set_slab_slope(id, plane).unwrap();
+    id
+}
+
+/// A sloped slab with nothing above it is a roof: the walls under it end at its underside, drawn
+/// before or after it, low or high, and get their height back when it goes.
+#[test]
+fn walls_under_a_sloped_slab_end_at_its_underside() {
+    let wide = [(-0.5, -0.5), (10.5, -0.5), (10.5, 8.5), (-0.5, 8.5)];
+    for height in [3.0, 9.0] {
+        for slab_first in [false, true] {
+            let mut h = house(0.3, 0.2);
+            let early = slab_first.then(|| sloped_slab(&mut h, &wide, 3.0, 2.2));
+            let mut walls = h.ring(&SQUARE, height);
+            walls.push(h.wall((2.0, 4.0), (8.0, 4.0), height));
+            let slab = early.unwrap_or_else(|| sloped_slab(&mut h, &wide, 3.0, 2.2));
+            let under = |x: f64| 3.0 + 0.2 * (x + 0.5) - 0.2;
+            for (i, points) in h.points(&walls).into_iter().enumerate() {
+                let over = points.iter().map(|p| p.z - under(p.x)).fold(f64::MIN, f64::max);
+                assert!(over.abs() < 0.031, "height {height}, slab first {slab_first}, wall {i}: {over} m above the underside");
+            }
+            let before = h.rows();
+            h.m.set_slab_slope(slab, None).unwrap();
+            assert!(walls.iter().all(|&w| h.top(w).is_none()), "a flat slab cuts no wall");
+            h.m.undo().unwrap();
+            assert_eq!(h.rows(), before);
+            h.m.delete_slab(slab).unwrap();
+            assert!(walls.iter().all(|&w| h.top(w).is_none()), "no slab, no cut");
+        }
+    }
+}
+
+/// A sloped slab that people walk on is a floor: a ramp from the ground, one that walls stand on,
+/// one under another slab. The walls beside it keep their height.
+#[test]
+fn walls_beside_a_ramp_or_a_sloped_floor_keep_their_height() {
+    for case in ["ramp", "walls above", "slab above"] {
+        let mut h = house(0.3, 0.2);
+        let walls = h.ring(&SQUARE, 9.0);
+        match case {
+            "walls above" => {
+                let spec = WallSpec { a: (5.0, 2.0), b: (5.0, 6.0), level: h.level, base_offset: 4.0, height: 2.0, wall_type: h.wall_type, offset0: None };
+                h.m.add_wall(&spec).unwrap();
+            }
+            "slab above" => {
+                let spec = crate::SlabSpec { level: h.level, slab_type: h.slab_type, offset: 9.0, outer: SQUARE.to_vec(), holes: vec![] };
+                h.m.add_slab(&spec).unwrap();
+            }
+            _ => {}
+        }
+        sloped_slab(&mut h, &SQUARE, if case == "ramp" { 0.0 } else { 3.0 }, 2.0);
+        assert!(walls.iter().all(|&w| h.top(w).is_none()), "{case}");
+    }
+}
+
+/// In an older file the walls under a sloped slab stand through it: they change with their own
+/// edit or the slab's, not with others.
+#[test]
+fn an_older_wall_under_a_sloped_slab_changes_only_with_its_own_edit() {
+    let mut h = house(0.3, 0.2);
+    let walls = h.ring(&SQUARE, 9.0);
+    let slab = sloped_slab(&mut h, &SQUARE, 3.0, 2.0);
+    h.m.sql().execute("UPDATE wall SET top_profile=NULL, top_core=NULL, top_auto=0", []).unwrap();
+    let before = h.rows();
+    let far = [(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)];
+    sloped_slab(&mut h, &far, 3.0, 2.0);
+    h.wall((50.0, 0.0), (55.0, 0.0), 3.0);
+    assert_eq!(h.rows()[..before.len()], before[..]);
+    let plane = ddc_geom::slope::Plane::arrow(v2(0.0, 0.0), v2(10.0, 0.0), 1.5);
+    h.m.set_slab_slope(slab, plane).unwrap();
+    assert!(walls.iter().all(|&w| h.top(w).is_some()));
+}
