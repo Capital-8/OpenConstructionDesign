@@ -2,7 +2,7 @@
  "cmd.mgr.link_add": "Dodaj łącze…",
  "cmd.mgr.link_reload": "Przeładuj łącza",
  "links.title": "Połączone modele",
- "links.readonly": "Tylko do odczytu: elementów łącza nie można zaznaczać ani edytować i nigdy nie są zapisywane w modelu.",
+ "links.readonly": "Tylko do odczytu: elementów łącza nie można edytować i nigdy nie są zapisywane w modelu.",
  "links.format_bad": "Nieobsługiwany format: użyj pliku .rvt lub .ifc",
  "links.empty": "Brak połączonych modeli",
  "links.empty_hint": "Łącze pokazuje w tym widoku inny plik .rvt lub .ifc jako referencję tylko do odczytu.",
