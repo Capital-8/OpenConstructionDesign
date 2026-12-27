@@ -14,6 +14,7 @@
  "hint.equipment.place": "تجهیزات: مکان را انتخاب کنید · Esc — خروج",
  "cmd_buttons.table.opened": "جدول کنار مدل باز شد",
  "cmd_buttons.circuits.tip": "فهرست مدارهای برق این مدل را باز می‌کند",
+ "cmd_buttons.v3d.already": "هم‌اکنون در نمای 3D هستید",
  "cmd_buttons.plan.already": "هم‌اکنون در نمای پلان هستید",
  "cmd_buttons.select_all.none": "چیزی برای انتخاب وجود ندارد",
  "cmd_buttons.level.above_none": "تراز بالاتری وجود ندارد",

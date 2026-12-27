@@ -14,6 +14,7 @@
  "hint.equipment.place": "Installatie: kies de locatie · Esc — afsluiten",
  "cmd_buttons.table.opened": "Tabel geopend naast het model",
  "cmd_buttons.circuits.tip": "Open de lijst met elektrische circuits van dit model",
+ "cmd_buttons.v3d.already": "U bent al in de 3D-weergave",
  "cmd_buttons.plan.already": "U bent al in de plattegrondweergave",
  "cmd_buttons.select_all.none": "Er is niets te selecteren",
  "cmd_buttons.level.above_none": "Er is geen niveau erboven",

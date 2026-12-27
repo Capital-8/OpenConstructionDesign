@@ -14,6 +14,7 @@
  "hint.equipment.place": "Zařízení: vyberte umístění · Esc — ukončit",
  "cmd_buttons.table.opened": "Tabulka otevřena vedle modelu",
  "cmd_buttons.circuits.tip": "Otevřít seznam elektrických okruhů tohoto modelu",
+ "cmd_buttons.v3d.already": "Už jste v pohledu 3D",
  "cmd_buttons.plan.already": "Už jste v pohledu Půdorys",
  "cmd_buttons.select_all.none": "Není co vybrat",
  "cmd_buttons.level.above_none": "Nad tímto není žádné podlaží",
