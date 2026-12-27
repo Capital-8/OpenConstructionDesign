@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "What happens after a workbook is exported",
- "settings.length_decimals_desc": "Digits after the decimal separator in millimetres",
+ "settings.length_decimals_desc": "Digits after the decimal separator in millimetres in input fields",
  "settings.area_decimals_desc": "Digits after the decimal separator in areas",
  "settings.volume_decimals_desc": "Digits after the decimal separator in volumes",
  "settings.frac_desc": "Smallest fraction of an inch in imperial lengths",

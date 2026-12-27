@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Ish kitobi eksport qilingandan keyin nima bo'ladi",
- "settings.length_decimals_desc": "Millimetrda kasr belgisidan keyingi raqamlar",
+ "settings.length_decimals_desc": "Millimetrda kasr belgisidan keyingi raqamlar kiritish maydonlarida",
  "settings.area_decimals_desc": "Maydonlarda o'nlik ajratgichdan keyingi raqamlar",
  "settings.volume_decimals_desc": "Hajmlarda o'nlik ajratgichdan keyingi raqamlar",
  "settings.frac_desc": "Imperial uzunliklardagi eng kichik dyuym kasri",

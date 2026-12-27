@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Vad som händer när en arbetsbok har exporterats",
- "settings.length_decimals_desc": "Siffror efter decimaltecknet i millimeter",
+ "settings.length_decimals_desc": "Siffror efter decimaltecknet i millimeter i inmatningsfält",
  "settings.area_decimals_desc": "Antal decimaler för areor",
  "settings.volume_decimals_desc": "Antal decimaler för volymer",
  "settings.frac_desc": "Minsta bråkdel av en tum i imperiska längder",

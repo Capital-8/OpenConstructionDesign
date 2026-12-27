@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Hva som skjer etter at en arbeidsbok er eksportert",
- "settings.length_decimals_desc": "Sifre etter desimaltegnet i millimeter",
+ "settings.length_decimals_desc": "Sifre etter desimaltegnet i millimeter i inndatafelt",
  "settings.area_decimals_desc": "Sifre etter desimalskilletegnet i arealer",
  "settings.volume_decimals_desc": "Sifre etter desimalskilletegnet i volumer",
  "settings.frac_desc": "Minste brøkdel av en tomme i imperiallengder",

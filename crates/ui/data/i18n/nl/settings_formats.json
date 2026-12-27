@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Wat er gebeurt nadat een werkboek is geëxporteerd",
- "settings.length_decimals_desc": "Cijfers na het decimaalteken in millimeters",
+ "settings.length_decimals_desc": "Cijfers na het decimaalteken in millimeters in invoervelden",
  "settings.area_decimals_desc": "Cijfers na het decimaalteken bij oppervlakten",
  "settings.volume_decimals_desc": "Cijfers na het decimaalteken bij volumes",
  "settings.frac_desc": "Kleinste breukdeel van een duim bij imperiale lengtes",

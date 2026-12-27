@@ -1,6 +1,6 @@
 {
  "settings.spreadsheet_desc": "Що відбувається після експорту книги",
- "settings.length_decimals_desc": "Знаки після коми в міліметрах",
+ "settings.length_decimals_desc": "Знаки після коми в міліметрах у полях введення",
  "settings.area_decimals_desc": "Цифри після десяткового роздільника в площах",
  "settings.volume_decimals_desc": "Цифри після десяткового роздільника в об’ємах",
  "settings.frac_desc": "Найменший дріб дюйма в імперських довжинах",
