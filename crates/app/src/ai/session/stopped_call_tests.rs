@@ -117,6 +117,10 @@ fn a_set_counts_its_views_on_the_card() {
 
 /// 260 steel columns, each with a free foot: more than the first part of a batch of connections.
 fn feet(tag: &str) -> PureRun {
+    PureRun::of_editor(&feet_project(), tag)
+}
+
+fn feet_project() -> crate::editor::Editor {
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();
     let pipe = ddc_geom::member::Shape::Pipe { d: 0.1683, t: 0.008 };
     let member_type = ed.model.add_member_type("CHS 168x8", &pipe, "S355").unwrap();
@@ -135,7 +139,47 @@ fn feet(tag: &str) -> PureRun {
         .collect();
     ed.model.add_columns(&specs).unwrap();
     ed.reload().unwrap();
-    PureRun::of_editor(&ed, tag)
+    ed
+}
+
+/// A person's Cancel in the second part takes back the finished first part too.
+#[test]
+fn a_cancel_between_the_parts_of_connections_takes_the_whole_call_back() {
+    let mut r = feet("conn_cancel");
+    let was = (r.core.ed.model.content_hash().unwrap(), r.titles());
+    let slot = r.core.tools_now.clone();
+    let (over, ended) = std::sync::mpsc::channel::<()>();
+    let person = std::thread::spawn(move || {
+        while ended.try_recv() == Err(std::sync::mpsc::TryRecvError::Empty) {
+            if let Some(p) = crate::ai::tool_progress::current(&slot).filter(|p| p.counts().0 > 200) {
+                p.cancel();
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        false
+    });
+    let o = r.call("connect_members", &json!({"title": "Feet", "type": "foot_plate"}));
+    drop(over);
+    assert!(person.join().unwrap(), "the first part was never seen whole");
+    assert!(o.is_error && o.text.contains("Nothing of this call is in the draft"), "{}", o.text);
+    assert_eq!((r.core.ed.model.content_hash().unwrap(), r.titles()), was);
+}
+
+#[test]
+fn connections_in_parts_are_one_undo_step() {
+    let mut ed = feet_project();
+    let mut r = PureRun::of_editor(&ed, "conn_undo");
+    let o = r.call("connect_members", &json!({"title": "Feet", "type": "foot_plate"}));
+    assert!(!o.is_error && r.titles().len() == 2, "{}", o.text);
+    let placed = |ed: &crate::editor::Editor| -> i64 {
+        ed.model.sql().query_row("SELECT count(*) FROM steel_conn", [], |x| x.get(0)).unwrap()
+    };
+    let top = ed.model.op_top().unwrap();
+    r.apply(&mut ed, &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    assert_eq!((ed.model.op_top().unwrap(), placed(&ed)), (top + 1, 260));
+    ed.undo();
+    assert_eq!((ed.model.op_top().unwrap(), placed(&ed)), (top, 0));
 }
 
 /// The end of the time in a later part keeps the parts before it, and the same call goes on.
