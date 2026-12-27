@@ -1224,7 +1224,7 @@ fn probe_dump(sh: &Shell, p: &Probe, at: egui::Pos2) -> String {
     s += &format!("{}\n", crate::ui_kit::dialog::stack_dump(&sh.ctx));
     let seen = sh.ctx.memory(|m| m.areas().visible_layer_ids());
     for l in sh.ctx.memory(|m| m.layer_ids().collect::<Vec<_>>()).into_iter().filter(|l| seen.contains(l)) {
-        s += &format!("layer {l:?} {:?}\n", sh.ctx.memory(|m| m.area_rect(l.id)));
+        s += &format!("layer {} {:?}\n", layer_name(l), sh.ctx.memory(|m| m.area_rect(l.id)));
     }
     let mut over = vec![];
     p.shapes.iter().for_each(|x| fills_over(x, at, &mut over));
@@ -1235,7 +1235,7 @@ fn all_texts(p: &Probe) -> String {
     p.lines.iter().map(|l| format!("{:.24}@{:?}{}", l.text, l.rect.min, if l.hidden { "H" } else { "" })).collect::<Vec<_>>().join(" ; ")
 }
 
-fn route(first: &[(f32, f32)]) -> String {
+fn route(first: &[(f32, f32)], tabs: bool) -> String {
     let mut sh = Shell::new(Lang::En, SIZES[0]);
     let mut remote = fake::profile();
     remote.base_url = "https://api.example.com/v1".to_string();
@@ -1249,15 +1249,12 @@ fn route(first: &[(f32, f32)]) -> String {
     let mut out = String::new();
     for size in first.iter().copied().chain([crate::win_geom::MIN]) {
         sh.resize(size);
-        for cmd in ["ai.panel", AiMode::Chat.command()] {
+        for cmd in ["ai.panel", AiMode::Chat.command()].into_iter().take(if tabs { 2 } else { 1 }) {
             let before = modes::current();
             if cmd != "ai.panel" || before.is_some() {
                 sh.app.run(cmd);
             }
-            sh.settle();
-            super::kit::probe::take_field();
-            let p = sh.settle();
-            super::kit::probe::take_field();
+            let p = settle_lines(&mut sh, &format!("{size:?} {cmd}"), "Allow pictures", &mut out);
             out += &format!("SETTLED {size:?} {cmd} before {before:?}: {}\nTEXTS {}\n", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)), all_texts(&p));
         }
     }
@@ -1266,12 +1263,12 @@ fn route(first: &[(f32, f32)]) -> String {
 
 #[test]
 fn snap_probe_route_from_1600() {
-    panic!("{}", route(&[(1600.0, 1000.0), (1366.0, 768.0)]));
+    panic!("{}", route(&[(1600.0, 1000.0), (1366.0, 768.0)], true));
 }
 
 #[test]
 fn snap_probe_route_1600_to_small() {
-    panic!("{}", route(&[(1600.0, 1000.0)]));
+    panic!("{}", route(&[(1600.0, 1000.0)], true));
 }
 
 fn long_address(keys: &[egui::Key], click: bool, reopen: bool) -> String {
@@ -1303,12 +1300,12 @@ fn long_address(keys: &[egui::Key], click: bool, reopen: bool) -> String {
         st.picture_ask = Some((long.clone(), long.clone()));
     });
     sh.resize(crate::win_geom::MIN);
-    sh.settle();
-    let p = sh.settle();
+    let mut out = String::new();
+    let p = settle_lines(&mut sh, "long", &long, &mut out);
     let Some(l) = p.lines.iter().find(|l| l.text == long) else {
-        return format!("NOT DRAWN {}", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)));
+        return format!("{out}NOT DRAWN {}", probe_dump(&sh, &p, egui::pos2(600.0, 250.0)));
     };
-    format!("hidden {} top {:?} rect {:?}\n{}\nTEXTS {}", l.hidden, l.top, l.rect, probe_dump(&sh, &p, l.rect.center()), all_texts(&p))
+    format!("{out}hidden {} top {:?} rect {:?}\n{}\nTEXTS {}", l.hidden, l.top, l.rect, probe_dump(&sh, &p, l.rect.center()), all_texts(&p))
 }
 
 #[test]
@@ -1334,4 +1331,376 @@ fn snap_probe_long_click() {
 #[test]
 fn snap_probe_long_all() {
     panic!("{}", long_address(&[egui::Key::Enter, egui::Key::Escape], true, true));
+}
+
+const KNOWN_IDS: &[&str] = &[
+    "ag2.props",
+    "ag2.verify.sel",
+    "ag3.wt.name.lbl",
+    "ag7.card.discard_ask",
+    "ai.audit.search.lbl",
+    "ai.md.pill.click",
+    "ai.plan.reject_ask",
+    "ai.proposal.reject_ask",
+    "ai_usual_turn",
+    "aiux1.shell",
+    "annot.mark_menu",
+    "annot.menu",
+    "annot.menu.by_key",
+    "ar.top",
+    "b",
+    "b4.first_rank",
+    "bt1.sb",
+    "c.lib.card",
+    "c.lib.card.finish",
+    "c.lib.card.lod",
+    "c.lib.card.mode",
+    "c.lib.card.preview",
+    "c.lib.card.variant",
+    "c.lib.card.yaw",
+    "c.lib.ghost",
+    "c.lib.search",
+    "c.lib.thumbs",
+    "c.params.name",
+    "c.params.value",
+    "c.td.layers.over",
+    "c.td.name.lbl",
+    "clip.group_name.focused",
+    "clipped",
+    "cmd1.goto.query",
+    "comp_dims_note",
+    "ddc.ai.answer_settings.menu",
+    "ddc.ai.applied_glow",
+    "ddc.ai.ask_top",
+    "ddc.ai.card",
+    "ddc.ai.card.appear",
+    "ddc.ai.card.button",
+    "ddc.ai.card.h",
+    "ddc.ai.card.jump",
+    "ddc.ai.card.need",
+    "ddc.ai.card.pill",
+    "ddc.ai.card.undo",
+    "ddc.ai.composer",
+    "ddc.ai.connect_h",
+    "ddc.ai.cost_cap.edit",
+    "ddc.ai.cost_stop.foot",
+    "ddc.ai.details.menu",
+    "ddc.ai.edit_words",
+    "ddc.ai.edit_words.text",
+    "ddc.ai.ghostchip",
+    "ddc.ai.headers_field",
+    "ddc.ai.key_field",
+    "ddc.ai.keys.render",
+    "ddc.ai.keys.test_field",
+    "ddc.ai.legend",
+    "ddc.ai.modes.rail",
+    "ddc.ai.partial.fresh",
+    "ddc.ai.pictures.window",
+    "ddc.ai.plan.notes_open",
+    "ddc.ai.plan_foot",
+    "ddc.ai.plan_top_rev",
+    "ddc.ai.preview3d",
+    "ddc.ai.prompts_h",
+    "ddc.ai.prov.hot",
+    "ddc.ai.recall.edit",
+    "ddc.ai.sent_seen",
+    "ddc.ai.url_field",
+    "ddc.ai.welcome_h",
+    "ddc.autosave.dir",
+    "ddc.b.iso",
+    "ddc.b.opts",
+    "ddc.browser.schedule_views",
+    "ddc.browser.sheets",
+    "ddc.canvas.corner_tl",
+    "ddc.canvas.foot",
+    "ddc.canvas.idle_tab",
+    "ddc.canvas.keep_clear",
+    "ddc.canvas.keep_clear.bar",
+    "ddc.clickbar.edges",
+    "ddc.ctxbar.pin",
+    "ddc.ctxbar.stands",
+    "ddc.dialog.above_body",
+    "ddc.dialog.opened",
+    "ddc.dialog.scope",
+    "ddc.dialog.stack",
+    "ddc.diff.search.lbl",
+    "ddc.dock",
+    "ddc.dock.drag_start",
+    "ddc.dock.zones",
+    "ddc.drop",
+    "ddc.dwg",
+    "ddc.f7.info",
+    "ddc.f7.purge",
+    "ddc.fam_offer",
+    "ddc.first_project",
+    "ddc.fold.clean_exit",
+    "ddc.fold.probe",
+    "ddc.free_spot.zone",
+    "ddc.g6.struct_props",
+    "ddc.ghost.appear",
+    "ddc.help.first_card",
+    "ddc.help.first_card.open",
+    "ddc.help.ref.win",
+    "ddc.help.search.label",
+    "ddc.help.tour.hl",
+    "ddc.help.tour.step",
+    "ddc.ifp1.props",
+    "ddc.kit.hscroll_viewport",
+    "ddc.kit.scroll_bar",
+    "ddc.kit.scroll_viewport",
+    "ddc.kit.user_text",
+    "ddc.kv.keys",
+    "ddc.loads3d",
+    "ddc.mode.badge",
+    "ddc.mx",
+    "ddc.nav_keys.canvases",
+    "ddc.nav_keys.due",
+    "ddc.nav_keys.nudge",
+    "ddc.optbar.focus",
+    "ddc.options.new_set.lbl",
+    "ddc.pane.canvas",
+    "ddc.panel.ai",
+    "ddc.panel_fold.keys",
+    "ddc.panel_fold.probe",
+    "ddc.panel_fold.window",
+    "ddc.plan.dbl_edit",
+    "ddc.plan.describe",
+    "ddc.plan.describe.btn",
+    "ddc.plan.go3d",
+    "ddc.plan.locked",
+    "ddc.plan.tab",
+    "ddc.pparam.multi.focus",
+    "ddc.props.gutter",
+    "ddc.props.has_model",
+    "ddc.props.key_w",
+    "ddc.props.keynote",
+    "ddc.props.scrolled",
+    "ddc.quick.bar",
+    "ddc.quick.bar.fade",
+    "ddc.quick.ctx_tip",
+    "ddc.quick.hud",
+    "ddc.quick.menu",
+    "ddc.quick.sheet.filter.label",
+    "ddc.quick.tips",
+    "ddc.rail",
+    "ddc.rail.flyout",
+    "ddc.recover.ask",
+    "ddc.recover.ask_focus",
+    "ddc.ribbon.h",
+    "ddc.ribbon.handle",
+    "ddc.ribbon.reveal",
+    "ddc.sb.coords",
+    "ddc.sb.hint",
+    "ddc.sb.tasks",
+    "ddc.scope.edit.lbl",
+    "ddc.scope.fact.lbl",
+    "ddc.scope.rows",
+    "ddc.scope.text.lbl",
+    "ddc.scope.unit.lbl",
+    "ddc.scope.value.lbl",
+    "ddc.search.empty_focus",
+    "ddc.status",
+    "ddc.table.col_drag",
+    "ddc.table.cursor",
+    "ddc.table.cursor.readonly",
+    "ddc.table.fields",
+    "ddc.td.cells",
+    "ddc.toasts",
+    "ddc.tree.rename",
+    "ddc.ui_tour.card",
+    "ddc.ui_tour.h",
+    "ddc.ui_tour.hl",
+    "ddc.unsaved.held_esc",
+    "ddc.ux48a.pending",
+    "ddc.v3d.hint.shown",
+    "ddc.video_badge",
+    "ddc.video_badge.canvas",
+    "ddc.welcome",
+    "ddc.where.ring",
+    "ddc.wstyle.prompt",
+    "ddc.x3d.bar",
+    "ddc_diff",
+    "ddc_merge",
+    "ddc_options",
+    "ddc_options_confirm",
+    "ddc_reveal",
+    "ddc_reveal_job",
+    "ddc_task_modal",
+    "ddc_versions",
+    "ddc_versions_confirm",
+    "f1.figures_line",
+    "f1.notice",
+    "f4_opts_bar",
+    "f4_text_edit",
+    "f5.templates.win",
+    "f5.tpl.name_label",
+    "f5.tpl.new_name_label",
+    "fam_inplace.ask",
+    "fam_inplace.bar",
+    "fam_pick.cat",
+    "fam_pick.query",
+    "fam_pick.seen",
+    "fe.name.edit",
+    "fe.start",
+    "fit.at",
+    "fit.h",
+    "fit.w",
+    "fnd1.query",
+    "g11.fe.ref_sel",
+    "g11.fe.sname.lbl",
+    "g11.fe.steps.lbl",
+    "g11.fe.viscond.lbl",
+    "gen_rules.q.lbl",
+    "hand",
+    "ix_hint_card",
+    "keys.filter.lbl",
+    "layout.v3d_bar",
+    "layout.v3d_box",
+    "layout.v3d_hint",
+    "layout.v3d_hint_why",
+    "layout.v3d_panel",
+    "layout.v3d_turn",
+    "layout.v3d_vg",
+    "mat_texture.tex.tone_size",
+    "measure_drive_edit",
+    "narrow",
+    "narrow_card",
+    "nav.space_used",
+    "none",
+    "o5.strip",
+    "one",
+    "other",
+    "over",
+    "perf1.sb",
+    "perf1.start",
+    "plan.typed_last_frame",
+    "planted",
+    "prop_head.test",
+    "props",
+    "qa_app_layout",
+    "r97f.pin",
+    "r98a.ribbon",
+    "rebar.host_bar",
+    "rebar.pick_bar",
+    "rec.on",
+    "recover_banner",
+    "render_legend",
+    "render_pro.date",
+    "ri2.refusal",
+    "ribbon.peek",
+    "rig.ribbon",
+    "rows",
+    "s17.menu",
+    "s17.props",
+    "save.closing",
+    "save.confirm",
+    "sch3_import",
+    "sch3_reading",
+    "schv.dnd",
+    "schv.new",
+    "schv.new.menu",
+    "settings.search",
+    "sheet.dnd",
+    "sheet_properties",
+    "sheet_tools.start",
+    "shell.last_combo",
+    "shot.pill",
+    "span_a",
+    "span_b",
+    "src_watch_strip",
+    "src_weights_note",
+    "t",
+    "t.bar",
+    "t.plan",
+    "t.plan.toolrow",
+    "t25",
+    "tail_long",
+    "tail_probe",
+    "test.card",
+    "test.tags",
+    "test.viewport",
+    "tg1_edit",
+    "theme.layout.name",
+    "ux48e.mat.new.lbl",
+    "ux48e.mat.search.lbl",
+    "ux48f.reject",
+    "ux51a.leg.new.lbl",
+    "ux51d.search.lbl",
+    "ux55e.dist.count_bad",
+    "ux56d.new_phase.lbl",
+    "ux63a.rects",
+    "ux64h.props",
+    "ux64h.sb",
+    "ux65d.rows",
+    "ux65d.sticky",
+    "ux65g.title",
+    "ux65i.plan",
+    "ux67f.sv",
+    "uxfix2.labels",
+    "uxfix4.level",
+    "view4.ro",
+    "view_props.open",
+    "wall_ext_ui.regions",
+    "where.q.label",
+    "word",
+    "wprof.rise",
+    "wpw.offset",
+    "xl_diff_geo",
+    "xlloss.tail",
+    "xlsx.check_goto",
+    "xlsx.check_open",
+    "xlsx.check_over",
+    "xlsx.del_lines",
+    "xlsx.preview_class",
+    "xlsx.type_users",
+    "xlsx.ws.tail",
+    "xlsx_foreign_book",
+    "xlsx_relink",
+];
+
+fn layer_name(l: egui::LayerId) -> String {
+    let n = KNOWN_IDS.iter().find(|n| egui::Id::new(**n) == l.id);
+    format!("{:?} {}", l, n.copied().unwrap_or("?"))
+}
+
+/// One line a frame: is the question pending, drawn or held back, and by what.
+fn frame_line(sh: &Shell, p: &Probe, text: &str) -> String {
+    let id = egui::Id::new("ddc.ai.pictures.window");
+    let own = sh.ctx.memory(|m| m.area_rect(id));
+    let screen = p.screen.unwrap();
+    let place = own.unwrap_or_else(|| egui::Rect::from_center_size(screen.center(), egui::vec2(400.0, 240.0)));
+    let held = crate::ui_kit::window_over(&sh.ctx, place);
+    let l = p.lines.iter().find(|l| l.text == text);
+    let state = with(|st| format!("open {} vis {} cur {:?} ask {} folded {} hand {} away {}", st.open, st.visible(), st.modes.cur, st.picture_ask.is_some(), st.card.folded_now, st.card.hand_open, st.card.tool_away));
+    format!(
+        "{state} clean {} held {held} own {own:?} pass {} drawn {:?} lines {} {}",
+        sh.app.chrome_clean(), sh.ctx.cumulative_pass_nr(), l.map(|l| (l.rect, l.hidden, l.top.map(layer_name))), p.lines.len(), crate::ui_kit::dialog::stack_dump(&sh.ctx)
+    )
+}
+
+fn settle_lines(sh: &mut Shell, tag: &str, text: &str, out: &mut String) -> Probe {
+    let mut last = String::new();
+    for k in 0..2 * FRAMES {
+        let p = sh.pass(vec![]);
+        let l = frame_line(sh, &p, text);
+        let cut = l.split(" pass ").next().unwrap_or_default().to_string() + if l.contains("drawn None") { "-" } else { "+" };
+        if cut != last {
+            *out += &format!("FRAME {tag} {k}: {l}\n");
+            last = cut;
+        }
+        if k + 1 == 2 * FRAMES {
+            return p;
+        }
+    }
+    unreachable!()
+}
+
+#[test]
+fn snap_probe_route_1366_to_small() {
+    panic!("{}", route(&[(1366.0, 768.0)], true));
+}
+
+#[test]
+fn snap_probe_route_without_tabs() {
+    panic!("{}", route(&[(1600.0, 1000.0), (1366.0, 768.0)], false));
 }
