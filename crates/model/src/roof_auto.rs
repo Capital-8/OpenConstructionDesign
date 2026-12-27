@@ -1546,14 +1546,18 @@ impl Lines {
     /// The walls that meet a wall of `ids`, and those in line with them: what they belong to can
     /// change with it.
     fn neighbours(&self, ids: &std::collections::HashSet<i64>) -> Vec<i64> {
+        self.neighbours_of(ids, Self::near)
+    }
+
+    fn neighbours_of(&self, ids: &std::collections::HashSet<i64>, near: fn(&Self, &[ddc_geom::V2], f64) -> Vec<usize>) -> Vec<i64> {
         let mut out = std::collections::BTreeSet::new();
         for s in self.all.iter().filter(|l| ids.contains(&l.id)) {
-            for i in self.near(&[s.a, s.b], s.t) {
+            for i in near(self, &[s.a, s.b], s.t) {
                 let o = &self.all[i];
                 if ids.contains(&o.id) || !overlaps(around(&[s.a, s.b], s.t.max(o.t)), around(&[o.a, o.b], 0.0)) || !out.insert(o.id) {
                     continue;
                 }
-                out.extend(self.row(o.id, o.a, o.b, o.t, None).walls.into_iter().map(|k| self.all[k].id));
+                out.extend(self.row_of(o.id, o.a, o.b, o.t, None, near).walls.into_iter().map(|k| self.all[k].id));
             }
         }
         out.into_iter().filter(|w| !ids.contains(w)).collect()
@@ -2181,21 +2185,17 @@ pub(crate) fn curtains_after_op(db: &Connection, kind: &str, tracker: &std::sync
         return Ok(inv);
     }
     if rows.keys().all(|t| t == "wall") {
-        // only walls changed: they can show a building on their own level
-        let level = |table: &str, id: i64| -> Result<Option<i64>, Error> {
-            Ok(db.prepare_cached(&format!("SELECT level FROM {table} WHERE id=?1"))?.query_row([id], |r| r.get(0)).optional()?)
-        };
-        let mut on = std::collections::HashSet::new();
-        for id in of("wall") {
-            on.extend(level("wall", id)?);
+        // only walls changed: they can show a building where they meet the row of a curtain wall
+        let changed: std::collections::HashSet<i64> = of("wall").iter().copied().collect();
+        let mut on = std::collections::BTreeSet::new();
+        for id in &changed {
+            on.extend(db.prepare_cached("SELECT level FROM wall WHERE id=?1")?.query_row([id], |r| r.get::<_, i64>(0)).optional()?);
         }
-        let mut here = vec![];
-        for q in ask {
-            if level("curtain_wall", q.0)?.is_some_and(|l| on.contains(&l)) {
-                here.push(q);
-            }
+        let mut met = std::collections::HashSet::new();
+        for level in on {
+            met.extend(Lines::load(db, level)?.neighbours_of(&changed, Lines::near_any));
         }
-        ask = here;
+        ask.retain(|q| met.contains(&-q.0));
         if ask.is_empty() {
             return Ok(inv);
         }
