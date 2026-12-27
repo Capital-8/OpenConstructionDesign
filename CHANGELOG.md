@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A window or door above the top of its wall is told right after the change that causes it, in the user's language: whether the roof lowers the wall, how high the wall is there, and by how much to lower the opening. The AI plan and the import note say the same.
+
 ## 2.1.3 (unreleased)
 
 - The 3D wall, floor, column, beam and roof buttons on the Modify tab create elements on the level plane.

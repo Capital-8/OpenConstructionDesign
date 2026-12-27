@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Goluri deasupra vârfului peretelui",
+ "warn.opening_above_roof": "Golul se termină la {head}, dar acoperișul coboară peretele aici la {top}. Coborâți golul cu {by} sau ridicați acoperișul.",
+ "warn.opening_above_top": "Golul se termină la {head}, dar peretele are aici doar {top} înălțime. Coborâți golul cu {by} sau înălțați peretele."
+}

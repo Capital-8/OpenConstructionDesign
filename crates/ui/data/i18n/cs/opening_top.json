@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Otvory nad vrchem stěny",
+ "warn.opening_above_roof": "Otvor končí na {head}, ale střecha zde snižuje stěnu na {top}. Snižte otvor o {by} nebo zvedněte střechu.",
+ "warn.opening_above_top": "Otvor končí na {head}, ale stěna je zde vysoká jen {top}. Snižte otvor o {by} nebo zvyšte stěnu."
+}

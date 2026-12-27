@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Aberturas acima do topo da parede",
+ "warn.opening_above_roof": "A abertura termina a {head}, mas o telhado baixa aqui a parede para {top}. Baixe a abertura {by} ou suba o telhado.",
+ "warn.opening_above_top": "A abertura termina a {head}, mas a parede tem aqui apenas {top} de altura. Baixe a abertura {by} ou suba a parede."
+}

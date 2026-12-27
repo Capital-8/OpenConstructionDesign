@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Duvar üstünü aşan boşluklar",
+ "warn.opening_above_roof": "Boşluğun üstü {head}, ancak çatı duvarı burada {top} yüksekliğe indiriyor. Boşluğu {by} alçaltın veya çatıyı yükseltin.",
+ "warn.opening_above_top": "Boşluğun üstü {head}, ancak duvarın yüksekliği burada yalnızca {top}. Boşluğu {by} alçaltın veya duvarı yükseltin."
+}
