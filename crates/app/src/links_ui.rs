@@ -507,17 +507,14 @@ pub fn groups(st: &State, ed: &Editor, vis: &crate::isolate::Vis) -> Vec<ddc_ren
         let Some(ld) = st.loaded.get(&l.id) else { continue };
         let (src, o, color) = (&ld.data.source, ed.scene_origin(), st.colors.get(&l.id).copied());
         let picked = ed.link_pick.filter(|p| p.0 == src.serial && vis.link_visible(*p)).map(|p| p.1);
+        let (all, how) = (ld.groups(l.id, &l.xf, o, color), (l.id, &l.xf, color));
         if picked.is_none() && vis.link_whole(src.serial) {
-            out.extend(ld.groups(l.id, &l.xf, o, color).iter().cloned());
+            out.extend(all.iter().cloned());
             continue;
         }
-        let mut rest = source::place_some(src, l.id, &l.xf, o, |e| Some(e) != picked && vis.link_visible((src.serial, e)));
-        if let Some(rgb) = color {
-            source::tint(&mut rest, rgb);
-        }
-        out.extend(rest);
+        out.extend(source::place_some(src, &all, how, o, |e| Some(e) != picked && vis.link_visible((src.serial, e))));
         if picked.is_some() {
-            let mut one = source::place_some(src, l.id, &l.xf, o, |e| Some(e) == picked);
+            let mut one = source::place_some(src, &all, how, o, |e| Some(e) == picked);
             source::tint(&mut one, pick::COLOR);
             out.extend(one);
         }
