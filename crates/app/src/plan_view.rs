@@ -2685,7 +2685,8 @@ fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Toke
     let (bw, bh) = (label.size().x + 24.0, label.size().y + 12.0);
     let card = hint_card_with(painter, rect, t, &texts, rtl, bh + 8.0);
     note_start_card(ui.ctx(), card);
-    let x = if rtl { card.right() - 16.0 - bw } else { card.left() + 16.0 };
+    // with a tool on, its hint card stands bottom left: the button keeps to the right
+    let x = if rtl || !select { card.right() - 16.0 - bw } else { card.left() + 16.0 };
     let b = egui::Rect::from_min_size(egui::pos2(x, card.bottom() - 12.0 - bh), Vec2::new(bw, bh));
     let resp = ui.interact(b, describe_button_id(), egui::Sense::click());
     if resp.hovered() || resp.has_focus() {
