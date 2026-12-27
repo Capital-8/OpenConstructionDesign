@@ -7,8 +7,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, RecvTimeoutError};
-use std::sync::Arc;
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use web_time::{Duration, Instant};
 
 use ddc_bridge_proto::{Curve, Element, Frame, FrameReader, ProtoError, CANCEL_LINE, PROTOCOL};
@@ -59,6 +59,90 @@ impl<R: Read> Read for Counting<R> {
         self.1.fetch_add(n as u64, Ordering::Relaxed);
         Ok(n)
     }
+}
+
+/// Bytes of frames that may wait for the importer; one larger frame is still taken.
+const QUEUE_BYTES: u64 = 64 << 20;
+
+type Got = Result<Option<Frame>, ProtoError>;
+
+/// (bytes waiting, the importer is gone)
+#[derive(Default)]
+struct Gate {
+    held: Mutex<(u64, bool)>,
+    free: Condvar,
+}
+
+impl Gate {
+    fn lock(&self) -> std::sync::MutexGuard<'_, (u64, bool)> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn enter(&self, n: u64) {
+        let full = |h: &mut (u64, bool)| !h.1 && h.0 > 0 && h.0 + n > QUEUE_BYTES;
+        self.free.wait_while(self.lock(), full).unwrap_or_else(PoisonError::into_inner).0 += n;
+    }
+
+    fn leave(&self, n: u64) {
+        self.lock().0 -= n;
+        self.free.notify_all();
+    }
+
+    fn close(&self) {
+        self.lock().1 = true;
+        self.free.notify_all();
+    }
+}
+
+/// The frames read ahead of the importer, bounded in number and in bytes.
+struct Queue {
+    rx: Receiver<(Got, u64)>,
+    gate: Arc<Gate>,
+}
+
+impl Queue {
+    fn recv_timeout(&self, t: Duration) -> Result<Got, RecvTimeoutError> {
+        let (f, n) = self.rx.recv_timeout(t)?;
+        self.gate.leave(n);
+        Ok(f)
+    }
+}
+
+impl Drop for Queue {
+    fn drop(&mut self) {
+        self.gate.close();
+    }
+}
+
+/// Reads frames on its own thread until the end, an error, or `over`; `bytes` counts what
+/// `source` has read, so the growth over one frame is its size (the buffer ahead aside).
+fn read_ahead(
+    source: impl Read + Send + 'static,
+    max_frame: u32,
+    bytes: Arc<AtomicU64>,
+    over: impl Fn() -> bool + Send + 'static,
+) -> Queue {
+    let (tx, rx) = sync_channel::<(Got, u64)>(32);
+    let gate = Arc::new(Gate::default());
+    let theirs = gate.clone();
+    std::thread::spawn(move || {
+        let counted = Counting(source, bytes.clone());
+        let mut r = FrameReader::new(std::io::BufReader::with_capacity(1 << 16, counted));
+        r.max_frame = max_frame;
+        let mut seen = 0;
+        loop {
+            let f = r.next_frame();
+            let stop = !matches!(f, Ok(Some(_))) || over();
+            let now = bytes.load(Ordering::Relaxed);
+            let n = now - seen;
+            seen = now;
+            theirs.enter(n);
+            if tx.send((f, n)).is_err() || stop {
+                return;
+            }
+        }
+    });
+    Queue { rx, gate }
 }
 
 #[derive(Clone)]
@@ -236,27 +320,14 @@ pub fn run(
         String::from_utf8_lossy(&keep).trim().to_string()
     });
     // bounded queue: a fast bridge waits for the importer, memory stays flat
-    let (tx, rx) = sync_channel::<Result<Option<Frame>, ProtoError>>(32);
     let max_frame = o.max_frame;
     let lim = o.limits;
     let bytes = Arc::new(AtomicU64::new(0));
-    let counted = Counting(stdout, bytes.clone());
     let over = {
         let b = bytes.clone();
         move || b.load(Ordering::Relaxed) > lim.bytes
     };
-    let reader_over = over.clone();
-    std::thread::spawn(move || {
-        let mut r = FrameReader::new(std::io::BufReader::with_capacity(1 << 16, counted));
-        r.max_frame = max_frame;
-        loop {
-            let f = r.next_frame();
-            let stop = !matches!(f, Ok(Some(_))) || reader_over();
-            if tx.send(f).is_err() || stop {
-                return;
-            }
-        }
-    });
+    let rx = read_ahead(stdout, max_frame, bytes, over.clone());
 
     let start = Instant::now();
     let mut cancel_sent: Option<Instant> = None;
@@ -363,5 +434,38 @@ pub fn run(
             }
             Ok(Err(e)) => return fail(&mut child, BridgeError::Protocol(e.to_string())),
         }
+    }
+}
+
+#[cfg(test)]
+mod queue_tests {
+    use super::*;
+    use ddc_bridge_proto::{FrameWriter, Warning};
+
+    #[test]
+    fn frames_waiting_for_the_importer_are_bounded_in_bytes() {
+        let text = "x".repeat(60_000);
+        let w = Warning { code: "w".into(), message: text, element: None };
+        let frame = Frame::Warnings(vec![w; 70]);
+        let mut wire = Vec::new();
+        {
+            let mut out = FrameWriter::new(&mut wire).unwrap();
+            for _ in 0..40 {
+                out.write(&frame).unwrap();
+            }
+        }
+        let all = wire.len() as u64;
+        let bytes = Arc::new(AtomicU64::new(0));
+        let queue = read_ahead(std::io::Cursor::new(wire), 16 << 20, bytes.clone(), || false);
+        std::thread::sleep(Duration::from_secs(2));
+        // what waits, one frame at the gate and the buffer
+        let ahead = bytes.load(Ordering::Relaxed);
+        assert!(ahead <= QUEUE_BYTES + 6 * (1 << 20), "read {ahead} of {all} ahead");
+        let mut got = 0;
+        while let Ok(Ok(Some(f))) = queue.recv_timeout(Duration::from_secs(5)) {
+            assert!(f == frame);
+            got += 1;
+        }
+        assert_eq!(got, 40);
     }
 }
