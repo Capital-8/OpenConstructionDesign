@@ -590,6 +590,10 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
             }
         });
     });
+    // no section draws loads or marks
+    if matches!(st.view, Some(ViewKey::Section(_))) {
+        return;
+    }
     // a row of their own: with the controls above, the longer languages do not fit in one
     ui.horizontal(|ui| {
         crate::off_why::gate(ui, !locked(st, TemplateField::Categories), "locked", |ui| {
@@ -1550,6 +1554,44 @@ mod tests {
             styles_window(c, &mut ed);
         });
         assert_eq!(ed.model.view_gfx(ViewKey::ThreeD).unwrap_or_default(), before);
+    }
+
+    #[test]
+    fn loads_and_constraint_marks_are_offered_where_they_are_drawn() {
+        fn texts(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                _ => {}
+            }
+        }
+        let mut ed = Editor::new_in_memory().unwrap();
+        let s = ddc_model::SectionSpec {
+            kind: ddc_model::ViewKind::Section,
+            name: "A".into(),
+            a: (0.0, 0.0),
+            b: (10.0, 0.0),
+            depth: 8.0,
+            far_clip: false,
+            steps: vec![],
+        };
+        let section = ViewKey::Section(ed.add_view(&s).unwrap());
+        let plan = ViewKey::Plan(ed.level);
+        let mut offered = |v: ViewKey| {
+            WIN.with(|w| *w.borrow_mut() = Win::default());
+            open();
+            let ctx = egui::Context::default();
+            let mut out = vec![];
+            for _ in 0..3 {
+                let full = ctx.run(egui::RawInput::default(), |c| window(c, &mut ed, v));
+                out.clear();
+                full.shapes.iter().for_each(|s| texts(&s.shape, &mut out));
+            }
+            let has = |key: &str| out.contains(&t(key));
+            assert!(has("view_gfx.vv.thin"), "{v:?}: the window is not drawn: {out:?}");
+            (has("struct_loads.show"), has("view_gfx.vv.marks"))
+        };
+        assert_eq!([plan, section, ViewKey::ThreeD].map(&mut offered), [(true, true), (false, false), (true, false)]);
     }
 
     #[test]
