@@ -211,6 +211,22 @@ fn overlapping_openings_are_found_on_one_wall_only() {
 }
 
 #[test]
+fn a_wall_standing_in_a_door_is_found() {
+    let mut b = base();
+    let host = b.wall((0.0, 0.0), (6.0, 0.0));
+    let door = b.door(host, 2.0);
+    // one partition beside the jamb and one far off: both are in order
+    b.wall((3.1, 0.0), (3.1, 3.0));
+    b.wall((5.0, 0.0), (5.0, 3.0));
+    assert!(b.run("opening_overlap").is_empty());
+    let across = b.wall((2.45, 0.0), (2.45, 3.0));
+    let found = b.run("opening_overlap");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].msg_key, "ai.check.wall_in_opening");
+    assert_eq!(found[0].elements, vec![("opening".to_string(), door), ("wall".to_string(), across)]);
+}
+
+#[test]
 fn a_window_above_a_door_is_no_overlap() {
     let mut b = base();
     let walls = b.closed();
