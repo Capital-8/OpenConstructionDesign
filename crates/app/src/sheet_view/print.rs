@@ -1138,6 +1138,42 @@ mod tests {
     }
 
     #[test]
+    fn a_double_middle_click_fits_the_print_preview() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ids = [ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap()];
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut p = Print::new(None);
+        let mut time = 0.0;
+        let mut frame = |p: &mut Print, events: Vec<egui::Event>| {
+            time += 0.05;
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 800.0)));
+            let input = egui::RawInput { screen_rect, time: Some(time), events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| preview(ui, &ed, false, p, &ids));
+            });
+        };
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(60);
+        frame(&mut p, vec![]);
+        while p.preview.is_running() {
+            assert!(web_time::Instant::now() < end, "the preview was not built");
+            std::thread::yield_now();
+            frame(&mut p, vec![]);
+        }
+        let at = egui::pos2(400.0, 120.0);
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Middle, pressed, modifiers: Default::default() };
+        frame(&mut p, vec![egui::Event::PointerMoved(at)]);
+        p.zoom = 2.0;
+        frame(&mut p, vec![]);
+        assert_eq!(p.zoom, 2.0);
+        for _ in 0..2 {
+            frame(&mut p, vec![button(true)]);
+            frame(&mut p, vec![button(false)]);
+        }
+        assert_eq!((p.zoom, p.pan), (1.0, Vec2::ZERO));
+    }
+
+    #[test]
     fn in_memory_model_previews_without_a_file_copy() {
         let mut ed = Editor::new_in_memory().unwrap();
         let sheet = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
