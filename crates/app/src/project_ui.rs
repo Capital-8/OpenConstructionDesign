@@ -620,6 +620,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::drawing::store::reload(a);
     a.autosave.mark_clean(a.ed.revision);
     crate::bigfile::reset_feed(a);
+    a.release_old_model();
     show_whole_model(a);
     a.note_session();
     crate::far_note::swapped(a);
@@ -2987,6 +2988,34 @@ mod tests {
         let want = Unsaved { model: true, drawings: 1, ..Default::default() };
         assert_eq!(unsaved(&a), want);
         assert_eq!(a.plan.drawings.list.len(), 1);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn another_project_lets_the_old_scene_go() {
+        let (mut a, d) = app("mem214scene");
+        let mut room = crate::editor::Editor::new_in_memory().unwrap();
+        crate::modify_tools::ann_edit::tests::room_with_tag(&mut room);
+        let room = room.model.to_bytes().unwrap();
+        a.ed.replace_model(ddc_model::Model::from_bytes(&room).unwrap()).unwrap();
+        a.view3d = true;
+        a.prepare_3d(None, &crate::ui_kit::light());
+        let old: Vec<_> = a.scene.meshes.iter().map(Arc::downgrade).collect();
+        assert!(!old.is_empty());
+        a.ed.new_project().unwrap();
+        after_swap(&mut a);
+        let held = || old.iter().filter(|w| w.upgrade().is_some()).count();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while held() > 0 && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(held(), 0, "meshes of the closed project stay in memory");
+        // the next project is composed in full
+        a.ed.replace_model(ddc_model::Model::from_bytes(&room).unwrap()).unwrap();
+        after_swap(&mut a);
+        a.view3d = true;
+        a.prepare_3d(None, &crate::ui_kit::light());
+        assert_eq!(a.scene.meshes.len(), old.len());
         let _ = std::fs::remove_dir_all(d);
     }
 

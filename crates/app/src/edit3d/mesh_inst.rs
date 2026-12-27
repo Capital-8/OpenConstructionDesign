@@ -160,6 +160,11 @@ impl Feed {
         self.on = std::env::var_os("DDC_NO_MESH_INSTANCES").is_none();
     }
 
+    /// An empty feed for another model, on if this one was.
+    pub(super) fn fresh(&self) -> Feed {
+        Feed { on: self.on, ..Default::default() }
+    }
+
     pub fn invalidate(&mut self) {
         self.stale = self.on;
     }
