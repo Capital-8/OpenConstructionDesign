@@ -292,8 +292,8 @@ pub fn show(
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
     v.nav.hint_waits = false;
-    // in section mode the section's own hint is the only one
-    if !v.nav.hint_used && empty.is_none() && v.section_box.is_none() && v.free.is_none() {
+    // the note of the section box waits for this one (`hint_due`)
+    if !v.nav.hint_used && empty.is_none() && v.free.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         let seen = hint_seen(&ctx);
@@ -385,6 +385,13 @@ pub fn show(
 /// How long the navigation hint is on screen when nothing is done in the view, s. It asks for no
 /// frame of its own, so an idle window stays asleep: the hint goes at the first frame after that.
 const HINT_S: f64 = 20.0;
+
+/// The navigation hint is on screen or about to be: the note of the section box waits, so that
+/// one hint shows at a time.
+pub(super) fn hint_due(v: &Viewport) -> bool {
+    let n = &v.nav;
+    !(n.hint_used || n.hint_waits || v.modelling) && n.walk.is_none() && v.free.is_none() && crate::nav_scheme::seen()
+}
 
 fn hint_key() -> egui::Id {
     egui::Id::new("ddc.v3d.hint.shown")
