@@ -18,6 +18,7 @@ use ddc_geom::mep::duct_sizing::{
 };
 use std::f64::consts::PI;
 
+mod displace;
 mod flat;
 
 /// The design numbers the layout reads on its hot paths, read once per design from the rules.
@@ -1750,7 +1751,7 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
             // no balance check: isolation rooms keep exhaust over supply on purpose
             let own = Pass { tags, dedicated: true, drop: span, net: q.hvac.nets.len() as u8 + 1, plant_ix: q.hvac.plant.len(), win: None };
             if let Some(dd) = best_design(spec, &q, &own, &mut Vec::new())?.filter(|dd| unserved(dd) == 0.0 && dd.fast == 0) {
-                place_design(&mut q, dd)?;
+                place_design(spec, &mut q, dd)?;
                 finish(&mut q)?;
                 *p = q;
                 return Ok(());
@@ -1902,7 +1903,7 @@ fn zoned(
                     let off = ((ps - pe).abs() - rule("services.hvac.balance_max") * ps.max(pe)).max(0.0);
                     let (span, short) = (d.span, off);
                     let mut q = q.clone();
-                    place_design(&mut q, d)?;
+                    place_design(spec, &mut q, d)?;
                     done.push((q, span, short, ok));
                 }
                 None if m == 1 => {
@@ -1958,8 +1959,15 @@ fn has_tagged(spec: &ProjectSpec, p: &GProject, tags: super::RoomTags) -> bool {
 }
 
 /// The design's terminals, shaft, metrics and network added to the project; the furniture the
-/// shaft displaces leaves, and the links of systems placed earlier follow their fixtures.
-fn place_design(p: &mut GProject, mut d: Design) -> Result<(), GenError> {
+/// shaft displaces moves aside or leaves, and the links follow their fixtures.
+fn place_design(spec: &ProjectSpec, p: &mut GProject, mut d: Design) -> Result<(), GenError> {
+    let leave = displace::make_room(spec, p, &d.clear, bbox(&d.ring));
+    let gone = |clear: &[(usize, usize)], k: usize| clear.iter().filter(|c| c.0 == k).count();
+    // the terminals were numbered as if all displaced furniture had left
+    for l in d.hvac.links.iter_mut().filter(|l| l.storey < p.storeys.len()) {
+        l.fixture += gone(&d.clear, l.storey) - gone(&leave, l.storey);
+    }
+    d.clear = leave;
     d.clear.sort_unstable();
     for &(k, i) in d.clear.iter().rev() {
         p.storeys[k].layout.fixtures.remove(i);
