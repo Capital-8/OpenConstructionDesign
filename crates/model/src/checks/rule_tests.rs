@@ -227,6 +227,29 @@ fn a_wall_standing_in_a_door_is_found() {
 }
 
 #[test]
+fn a_wall_in_a_door_is_judged_on_the_side_the_host_stands() {
+    let mut b = base();
+    // offset0 0: the host stands from y 0 to 0.2
+    let host = WallSpec {
+        a: (0.0, 0.0),
+        b: (6.0, 0.0),
+        level: b.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: b.wall_type,
+        offset0: Some(0.0),
+    };
+    let host = b.m.add_wall(&host).unwrap();
+    let door = b.door(host, 2.0);
+    b.wall((2.45, -3.0), (2.45, -0.1));
+    assert!(b.run("opening_overlap").is_empty());
+    let across = b.wall((2.45, 0.2), (2.45, 3.0));
+    let found = b.run("opening_overlap");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].elements, vec![("opening".to_string(), door), ("wall".to_string(), across)]);
+}
+
+#[test]
 fn a_window_above_a_door_is_no_overlap() {
     let mut b = base();
     let walls = b.closed();
