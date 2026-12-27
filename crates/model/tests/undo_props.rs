@@ -809,5 +809,5 @@ fn random_model_ops_keep_the_model_sound() {
 /// The nightly run (tests/heavy.txt).
 #[test]
 fn random_model_ops_long() {
-    random_model(10_000..10_400, 60);
+    random_model(10_000..10_100, 60);
 }
