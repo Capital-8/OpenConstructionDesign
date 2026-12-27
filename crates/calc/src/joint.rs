@@ -113,28 +113,27 @@ fn end_force(o: &RunOutcome, r: &CaseResult, seg: usize, end: usize) -> [V3; 4] 
     [v(p), out, world(0), world(3)]
 }
 
-/// All that the foot of a column carries, at the point `at`: what the support gives back, or on a
-/// frame below the plate the forces of everything that rises from it.
-fn whole_foot(o: &RunOutcome, r: &CaseResult, a: &At, at: V3) -> Option<(V3, V3)> {
+/// All that the foot of a column carries, at the point `at`: what a support that holds it in every
+/// direction gives back, or else the forces of everything that rises from it.
+fn whole_foot(o: &RunOutcome, r: &CaseResult, a: &At, at: V3) -> (V3, V3) {
     let fr = &o.input.frame;
     let node = |seg: usize, end: usize| if end == 0 { fr.members[seg].i } else { fr.members[seg].j };
     let foot = node(a.seg, a.end);
-    let held = |s: &ddc_fem::Support| s.node == foot && s.dof[..3].iter().any(|d| *d != ddc_fem::Restraint::Free);
-    if fr.supports.iter().any(held) {
-        let (_, q) = r.reactions.iter().find(|x| x.0 == foot)?;
+    let held = |s: &ddc_fem::Support| s.node == foot && s.dof[..3].iter().all(|d| *d != ddc_fem::Restraint::Free);
+    if let Some((_, q)) = r.reactions.iter().find(|x| x.0 == foot && fr.supports.iter().any(held)) {
         let (f, m) = (v3(-q[0], -q[1], -q[2]), v3(-q[3], -q[4], -q[5]));
-        return Some((f, m + (v(fr.nodes[foot]) - at).cross(f)));
+        return (f, m + (v(fr.nodes[foot]) - at).cross(f));
     }
     let ends = (0..fr.members.len()).flat_map(|k| [(k, 0), (k, 1)]).filter(|(k, e)| node(*k, *e) == foot);
     let up = ends.map(|(k, e)| end_force(o, r, k, e)).filter(|x| x[1].z > 0.1);
-    Some(up.fold((V3::default(), V3::default()), |(f, m), [p, _, g, n]| (f + g, m + n + (p - at).cross(g))))
+    up.fold((V3::default(), V3::default()), |(f, m), [p, _, g, n]| (f + g, m + n + (p - at).cross(g)))
 }
 
 fn actions(o: &RunOutcome, conn: &Conn, at: &[At], r: &CaseResult) -> Vec<Action> {
     at.iter()
         .map(|a| {
             let [p, out, f, m] = end_force(o, r, a.seg, a.end);
-            let whole = (conn.kind == ConnKind::FootPlate).then(|| whole_foot(o, r, a, p)).flatten();
+            let whole = (conn.kind == ConnKind::FootPlate).then(|| whole_foot(o, r, a, p));
             Action { member: a.member, at: p, out, f, m, whole }
         })
         .collect()

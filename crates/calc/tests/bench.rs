@@ -1385,6 +1385,21 @@ fn the_anchors_carry_the_brace_that_ends_at_the_foot() {
     assert!((a.f - f).len() > 0.1 * p, "the brace takes a share the column does not see: {:?}", a.f);
 }
 
+/// A support that only keeps the foot from sliding does not take the load: a strut below does.
+#[test]
+fn a_foot_held_sideways_only_still_gives_its_load_to_the_anchors() {
+    let p = 10e3;
+    let (mut t, col, _) = bracket(p);
+    let bt = t.m.beams_on(t.l0).unwrap()[0].1.member_type;
+    let strut = t.beam(bt, (0.0, 0.0, 0.0), (2.0, 0.0, -3.0));
+    t.sup(&end(strut), "FFFFFF");
+    t.sup(&format!("n:m:column:{col}:start"), "FFPPPP");
+    let foot = joint(&mut t, "foot_plate", vec![("column".into(), col)]);
+    let j = ddc_calc::joint::joint_forces(&t.m, foot, None).unwrap();
+    let (f, _) = j.sets[0].actions[0].whole.expect("something rises from the foot");
+    assert!((f - ddc_geom::v3(0.0, 0.0, -p)).len() < 1e-3, "{f:?}");
+}
+
 #[test]
 fn joint_forces_balance_the_load_of_the_frame() {
     use ddc_calc::joint::{joint_forces, joint_forces_watched, missing, verdict, JointError, Missing, Verdict};
