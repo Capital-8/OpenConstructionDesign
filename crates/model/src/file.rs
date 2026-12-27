@@ -35,26 +35,29 @@ pub enum Verified {
 
 /// Writes the content checksum of the database file at `path` into its meta.
 pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
-    let db = Connection::open(path)?;
-    let h = crate::compare::content_hash_db(&db)?;
-    db.execute(
+    let mut db = Connection::open(path)?;
+    // one commit: each one flushes the disk. An error below leaves the file unstamped.
+    let tx = db.transaction()?;
+    let h = crate::compare::content_hash_db(&tx)?;
+    tx.execute(
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
         rusqlite::params![CHECKSUM_KEY_V2, format!("{h:016x}")],
     )?;
-    let (hand, n) = crate::compare::hand_hash_db(&db)?;
+    let (hand, n) = crate::compare::hand_hash_db(&tx)?;
     if n > 0 {
-        db.execute(
+        tx.execute(
             "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
             rusqlite::params![HAND_KEY, format!("{}|{h:016x}|{hand:016x}", crate::finite::writer())],
         )?;
     } else {
-        db.execute("DELETE FROM meta WHERE key = ?1", [HAND_KEY])?;
+        tx.execute("DELETE FROM meta WHERE key = ?1", [HAND_KEY])?;
     }
     // the old checksum would no longer match the data's other hash and is not rewritten
-    db.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
+    tx.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
     // after the checksum: the seal binds to it
-    crate::finite::write_seal(&db)?;
-    Ok(())
+    crate::finite::write_seal(&tx)?;
+    tx.commit()?;
+    db.close().map_err(|(_, e)| Error::Db(e))
 }
 
 /// Integrity check and content checksum of a `.ddc` on disk, read-only: the file is not changed.
