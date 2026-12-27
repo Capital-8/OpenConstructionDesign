@@ -44,6 +44,9 @@ pub fn write_ifc_member(b: &[u8], w: &mut dyn std::io::Write) -> std::io::Result
     use miniz_oxide::inflate::stream::{inflate, InflateState};
     use miniz_oxide::{DataFormat, MZFlush, MZStatus};
     let bad = |m: String| std::io::Error::other(format!("IFCZIP: {m}"));
+    if PIECE > 0 {
+        return w.write_all(&ifc_member(b).map_err(std::io::Error::other)?);
+    }
     let m = find_member(b).map_err(std::io::Error::other)?;
     if !m.deflated {
         return m.data.chunks(PIECE).try_for_each(|c| w.write_all(c));

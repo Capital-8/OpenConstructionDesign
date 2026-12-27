@@ -79,7 +79,7 @@ impl Gate {
     }
 
     fn enter(&self, n: u64) {
-        let full = |h: &mut (u64, bool)| !h.1 && h.0 > 0 && h.0 + n > QUEUE_BYTES;
+        let full = |h: &mut (u64, bool)| !h.1 && h.0 > 0 && h.0 + n > QUEUE_BYTES << 20;
         self.free.wait_while(self.lock(), full).unwrap_or_else(PoisonError::into_inner).0 += n;
     }
 
