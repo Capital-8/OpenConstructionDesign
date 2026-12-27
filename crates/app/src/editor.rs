@@ -3265,8 +3265,7 @@ fn footprints_joined(
     match ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol) {
         // the join has made the outlines already
         Ok(t) => {
-            let rings = t.footprints.into_iter().take(n);
-            let rings = rings.map(|w| w.into_iter().flatten().map(|p| p.outer).collect()).collect();
+            let rings = strips.iter().take(n).enumerate().map(|(i, s)| wall_footprint(s, Some(&t.joined), i)).collect();
             (rings, !arcs && t.left_out.is_empty())
         }
         Err(_) => (strips.iter().take(n).enumerate().map(|(i, s)| wall_footprint(s, None, i)).collect(), false),
