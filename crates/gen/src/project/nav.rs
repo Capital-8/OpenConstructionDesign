@@ -186,6 +186,8 @@ pub(super) struct Door {
     pub(super) at: P,
     pub(super) width: f64,
     pub(super) exterior: bool,
+    /// An outside door into a closed court: no way out.
+    pub(super) court: bool,
     /// Rooms whose outline it lies on: the two it joins, one for an outside door.
     pub(super) rooms: Vec<usize>,
 }
@@ -201,6 +203,7 @@ pub(super) fn doors(st: &PStorey) -> Vec<Door> {
                 at,
                 width: o.width,
                 exterior: l.walls[o.wall].role == WallRole::Exterior,
+                court: l.walls[o.wall].role == WallRole::Exterior && super::fire::into_court(l, o.wall, at),
                 rooms: (0..l.rooms.len()).filter(|&i| on_outline(&l.rooms[i].polygon, at)).collect(),
             })
         })
@@ -213,7 +216,7 @@ pub(super) fn exits(st: &PStorey, doors: &[Door], k: usize) -> Vec<bool> {
         .iter()
         .map(|d| {
             if k == 0 {
-                d.exterior
+                d.exterior && !d.court
             } else {
                 d.rooms
                     .iter()

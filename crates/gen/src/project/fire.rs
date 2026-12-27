@@ -13,6 +13,7 @@ use super::why::{s, RuleFix, Why};
 use super::{GProject, GStairHead, PRoof, PRole, PRoom, PStorey, ProjectSpec, RoomKind};
 use crate::{FireSep, GLayout, GOpening, GWall, WallFire, WallRole};
 use serde_json::json;
+use std::f64::consts::{PI, TAU};
 
 type P = (f64, f64);
 
@@ -166,10 +167,10 @@ fn exit_doors(spec: &ProjectSpec, st: &PStorey, k: usize) -> Vec<usize> {
     let l = &st.layout;
     door_list(l)
         .into_iter()
-        .filter(|(i, _, rooms)| {
+        .filter(|(i, at, rooms)| {
             let o = &l.openings[*i];
             if k == 0 {
-                l.walls[o.wall].role == WallRole::Exterior && !gate(spec, o)
+                l.walls[o.wall].role == WallRole::Exterior && !gate(spec, o) && !into_court(l, o.wall, *at)
             } else {
                 rooms.iter().any(|&r| st.rooms.get(r).is_some_and(|m| m.kind == RoomKind::Stair))
             }
@@ -710,6 +711,44 @@ fn compartments(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
 
 // ---- the generator's side -------------------------------------------------------------------
 
+/// Whether the open air outside a door at `at` on wall `wi` is walled in all round: a court
+/// with no way to the street.
+pub(super) fn into_court(l: &GLayout, wi: usize, at: P) -> bool {
+    let w = &l.walls[wi];
+    let len = dist(w.a, w.b);
+    if len < ON {
+        return false;
+    }
+    let n = (-(w.b.1 - w.a.1) / len, (w.b.0 - w.a.0) / len);
+    let out = [0.6, -0.6].into_iter().map(|s| (at.0 + n.0 * s, at.1 + n.1 * s));
+    let Some(q) = out.into_iter().find(|&q| !l.rooms.iter().any(|r| inside(&r.polygon, q))) else {
+        return false;
+    };
+    // the directions from there that walls block, each wall a little longer to close its corners
+    let mut seen: Vec<(f64, f64)> = l
+        .walls
+        .iter()
+        .map(|w| {
+            let e = 0.3 / dist(w.a, w.b).max(ON);
+            let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
+            let angle = |k: f64| (w.a.1 + d.1 * k - q.1).atan2(w.a.0 + d.0 * k - q.0);
+            let a = angle(-e);
+            let turn = (angle(1.0 + e) - a + PI).rem_euclid(TAU) - PI;
+            let from = (a + turn.min(0.0)).rem_euclid(TAU);
+            (from, from + turn.abs())
+        })
+        .collect();
+    seen.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut reach = seen.iter().map(|s| s.1 - TAU).fold(0.0, f64::max);
+    for (from, to) in seen {
+        if from > reach + ON {
+            return false;
+        }
+        reach = reach.max(to);
+    }
+    reach >= TAU - ON
+}
+
 /// Free stretches of wall `wi` (from its start) between `lo` and `hi`, clear of its openings
 /// by `gap`.
 fn free_spans(l: &GLayout, wi: usize, lo: f64, hi: f64, gap: f64, skip: Option<usize>) -> Vec<(f64, f64)> {
@@ -798,6 +837,9 @@ fn put_door(l: &mut GLayout, spans: &[(usize, f64, f64)], width: f64, away: &[P]
             for along in [a, (a + b - width) / 2.0, b - width] {
                 let t = (along + width / 2.0) / len;
                 let at = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
+                if into_court(l, wi, at) {
+                    continue;
+                }
                 let score = away.iter().map(|&q| dist(q, at)).fold(f64::INFINITY, f64::min);
                 let score = if score.is_finite() { score } else { 0.0 };
                 if best.is_none_or(|x| score > x.0 + ON) {
@@ -930,7 +972,12 @@ fn door_spots(l: &GLayout, spans: &[(usize, f64, f64)], width: f64, clear: f64, 
     for &(wi, lo, hi) in spans {
         for (a, b) in free_spans(&bare, wi, lo, hi, clear, None) {
             if b - a >= width - ON {
-                out.extend([a, (a + b - width) / 2.0, b - width].map(|along| (wi, along)));
+                let w = &l.walls[wi];
+                let open = |&along: &f64| {
+                    let t = (along + width / 2.0) / dist(w.a, w.b);
+                    !into_court(l, wi, (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t))
+                };
+                out.extend([a, (a + b - width) / 2.0, b - width].into_iter().filter(open).map(|along| (wi, along)));
             }
         }
     }

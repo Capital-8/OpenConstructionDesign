@@ -434,3 +434,33 @@ fn a_placed_building_has_the_doors_its_people_and_ways_out_need() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+/// A door into a court closed all round is no way out. Red without the rule.
+#[test]
+fn a_door_into_a_closed_court_is_no_exit() {
+    let (s, mut p) = built(&bench("courtyard_block").spec);
+    let court = p.court.clone().expect("a closed court");
+    let off = |q: (f64, f64)| {
+        let edge = court.iter().zip(court.iter().cycle().skip(1));
+        edge.map(|(a, b)| {
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+            (q.0 - a.0 - t * dx).hypot(q.1 - a.1 - t * dy)
+        })
+        .fold(f64::MAX, f64::min)
+    };
+    let l = &mut p.storeys[0].layout;
+    let outer = |w: &ddc_gen::GWall| w.role == ddc_gen::WallRole::Exterior;
+    let length = |w: &ddc_gen::GWall| (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+    let wall = (0..l.walls.len())
+        .filter(|&i| outer(&l.walls[i]) && off(((l.walls[i].a.0 + l.walls[i].b.0) / 2.0, (l.walls[i].a.1 + l.walls[i].b.1) / 2.0)) < 0.6)
+        .max_by(|&a, &b| length(&l.walls[a]).total_cmp(&length(&l.walls[b])))
+        .expect("a wall on the court");
+    let walls = &l.walls;
+    l.openings.retain(|o| !(o.door && outer(&walls[o.wall])));
+    let along = length(&l.walls[wall]) / 2.0 - 0.5;
+    l.openings.push(ddc_gen::GOpening { wall, along, door: true, width: 1.0, height: 2.1, sill: 0.0, ty: None });
+    let g = check_project(&s, &p);
+    let said: Vec<&String> = g.failures.iter().chain(&g.warnings).filter(|l| l.contains("egress.")).collect();
+    assert!(said.iter().any(|l| l.contains("has 0 outside door(s)")), "{said:#?}");
+}

@@ -86,7 +86,7 @@ pub(crate) fn run(spec: &ProjectSpec, p: &GProject) -> (Vec<String>, Vec<String>
     }
     let t = built.totals();
     if let Some(ground) = p.storeys.first() {
-        let outside = nav::doors(ground).iter().filter(|d| d.exterior).count() as u32;
+        let outside = nav::doors(ground).iter().filter(|d| d.exterior && !d.court).count() as u32;
         if outside < m.egress.exits_min {
             warn.push(format!("{outside} outside door(s) on the ground floor, the typology asks for {} exits", m.egress.exits_min));
         }
