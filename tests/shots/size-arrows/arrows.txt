@@ -1,0 +1,18 @@
+# Width and depth arrows of a beam, side arrows of a plate; then one of them dragged.
+size 1366x900
+scene size_beam
+run view.3d
+wait 2
+cam 2,-4,4.5 2,0,3
+frames 12
+shot beam.png
+drag 683,440 0,-60 8
+frames 12
+shot beam_dragged.png
+reset
+scene size_plate
+run view.3d
+wait 2
+cam 1.5,-1,3 0.6,0.4,0
+frames 12
+shot plate.png
