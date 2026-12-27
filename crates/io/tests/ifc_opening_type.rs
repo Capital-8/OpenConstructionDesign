@@ -227,3 +227,56 @@ fn a_typed_door_just_imported_is_no_local_change() {
     // a type given here brings a mark
     assert_eq!(edits(&m), ["etype", "p:mark"].map(|f| ("opening".to_string(), f.to_string())));
 }
+
+/// Doors of types `D` and `E` in the file: one given the other's type is saved into the source.
+#[test]
+fn a_type_of_the_file_given_to_a_door_is_written_into_the_source() {
+    use ddc_io::ifc::patch::{base_rebase, has_changes, patch_file};
+    let dir = std::env::temp_dir().join(format!("ddc-etype-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let spec = |name: &str| DoorWindowTypeSpec { kind: "door".into(), name: name.into(), material: None, prefix: None };
+    let typed = |m: &Model, name: &str| -> Vec<i64> {
+        let q = "SELECT o.id FROM opening o JOIN elem_type t ON t.id=o.etype WHERE t.name=?1 ORDER BY o.id";
+        let mut st = m.sql().prepare(q).unwrap();
+        let all = st.query_map([name], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        all
+    };
+
+    let mut p = source();
+    let wall = one(&p, "SELECT id FROM wall");
+    let second = OpeningSpec { along: 6.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let second = p.add_opening(wall, &second).unwrap();
+    p.type_openings(&[(second, spec("E"))]).unwrap();
+    std::fs::write(&src, file(&p)).unwrap();
+    let mut m = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
+    ddc_io::ifc::import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+
+    // to the other type and back: the second save starts from what the first one noted
+    for (from, to) in [("D", "E"), ("E", "D")] {
+        let door = typed(&m, from)[0];
+        m.type_openings(&[(door, spec(to))]).unwrap();
+        let done = patch_file(&m, &key, &src, &out, None).unwrap();
+        assert!(done.will_not.is_empty(), "{to}: {:?}", done.will_not);
+        let rebase = base_rebase(&m, &key, &done).unwrap();
+        std::fs::copy(&out, &src).unwrap();
+        let hash = ddc_model::source::file::hash_file(&src, &|| false).unwrap();
+        assert!(m.note_source_written(&key, &hash).unwrap());
+        m.apply_source_rebase(&key, &rebase).unwrap();
+        assert_eq!(has_changes(&m, &key, &src), Ok(false), "{to}");
+        let q = format!("SELECT count(*) FROM src_base WHERE json_extract(vals, '$.\"~etype\"')='door:{to}'");
+        assert_eq!(one(&m, &q) as usize, typed(&m, to).len(), "{to}: the note of the file's type");
+
+        let mut back = Model::open(":memory:").unwrap();
+        ddc_io::ifc::import_ifc_file(&mut back, &src).unwrap();
+        for name in ["D", "E"] {
+            assert_eq!(typed(&back, name).len(), typed(&m, name).len(), "{to}: {name}");
+        }
+        let text = std::fs::read_to_string(&src).unwrap();
+        read(&mut m, &text);
+        assert_eq!(conflicts(&m), vec![], "{to}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
