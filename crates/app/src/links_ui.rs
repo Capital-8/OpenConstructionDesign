@@ -456,9 +456,14 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             #[cfg(target_arch = "wasm32")]
             let _ = tx.send(plan_of(&elems, &walls, &xf, zc));
             #[cfg(not(target_arch = "wasm32"))]
-            std::thread::spawn(move || {
-                let _ = tx.send(plan_of(&elems, &walls, &xf, zc));
-            });
+            // a panic drops the sender, which the poll below reports
+            let _ = crate::jobs::spawn_guarded(
+                "link-plan",
+                move || {
+                    let _ = tx.send(plan_of(&elems, &walls, &xf, zc));
+                },
+                |_| {},
+            );
             ld.plan_job = Some((want, rx));
         }
         if let Some((k, rx)) = &ld.plan_job {
@@ -480,6 +485,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
                     // the cut failed: keep what is shown, do not retry every frame
                     ld.key = Some(*k);
                     ld.plan_job = None;
+                    a.sh.toasts.push(ddc_ui::notify::Level::Warning, crate::jobs::internal_error(), None);
                 }
             }
         }
