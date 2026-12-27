@@ -182,6 +182,24 @@ fn an_import_takes_the_materials_and_types_the_project_has() {
 }
 
 #[test]
+fn one_type_name_gives_one_row_per_kind_also_with_a_trailing_space() {
+    let mut pl = plan(4);
+    for t in &mut pl.etypes {
+        match (t.kind, t.index) {
+            ("opening_fill", 2) => t.name = "D ".into(),
+            ("opening_fill", _) => t.name = "D".into(),
+            ("iso_footing", 2) => t.name = "F1 ".into(),
+            _ => {}
+        }
+    }
+    let mut m = Model::open(":memory:").unwrap();
+    assert!(commit(&mut m, &pl, None));
+    let types = [(1, "door D"), (2, "window D"), (3, "iso_footing F1"), (4, "iso_footing F2")];
+    assert_eq!(pairs(&m, "SELECT id, kind || ' ' || name FROM elem_type ORDER BY id"), types.map(|(i, n)| (i, n.to_string())));
+    check(&m, 4, [1, 2, 3, 4]);
+}
+
+#[test]
 fn a_cancelled_import_leaves_no_rows_and_no_known_names() {
     let pl = plan(5);
     let mut m = Model::open(":memory:").unwrap();
