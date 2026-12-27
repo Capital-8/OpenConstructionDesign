@@ -151,7 +151,7 @@ fn a_cancel_between_the_parts_of_connections_takes_the_whole_call_back() {
     let (over, ended) = std::sync::mpsc::channel::<()>();
     let person = std::thread::spawn(move || {
         while ended.try_recv() == Err(std::sync::mpsc::TryRecvError::Empty) {
-            if let Some(p) = crate::ai::tool_progress::current(&slot).filter(|p| p.counts().0 >= 200) {
+            if let Some(p) = crate::ai::tool_progress::current(&slot).filter(|p| p.counts().0 > 200) {
                 p.cancel();
                 return true;
             }
