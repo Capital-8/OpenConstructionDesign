@@ -401,7 +401,12 @@ pub fn policy_flag(m: &Model, k: &str, default: bool) -> bool {
 
 /// The project's own answer on images; `None` while it has not said.
 fn snapshots_choice(m: &Model) -> Option<bool> {
-    policy(m, "egress.snapshots").map(|v| logic::policy_on(Some(&v), false))
+    policy(m, picture_consent::PROJECT_KEY).map(|v| logic::policy_on(Some(&v), false))
+}
+
+/// False while the project's answer cannot be read at all, which is not a no.
+pub fn snapshots_readable(m: &Model) -> bool {
+    m.ai_policy(picture_consent::PROJECT_KEY).is_ok()
 }
 
 /// Images of the view leave the editor only when the project said so. Unanswered, the answer

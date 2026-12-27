@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- A project file that cannot be read for a moment no longer ends the conversation; no picture leaves until it can be read again.
+- The permission for pictures of the model is asked again right before each request leaves, and before an agent gets its answer. Taken back in another window, it now also stops pictures of earlier steps of the running conversation. Renders the model asks for and attached files are not affected.
+
 ## 2.1.3 (unreleased)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.

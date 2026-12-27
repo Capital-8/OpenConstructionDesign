@@ -948,7 +948,16 @@ impl PanelUi {
             None => connect::snapshots_for(m, self.active()) && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
         });
         self.snapshots.store(on, Ordering::Relaxed);
-        self.end_withdrawn(on, key.as_ref().map(|k| k.0.clone()));
+        let once = key.as_ref().is_some_and(|(k, _)| self.once_pictures.as_ref().is_some_and(|o| &o.0 == k && o.1));
+        with_session(|s| {
+            if let Some(u) = s.as_ref() {
+                u.set_pictures_once(once);
+            }
+        });
+        // a project that cannot be read now gives no picture away, but nobody took the yes back
+        if on || connect::snapshots_readable(m) {
+            self.end_withdrawn(on, key.as_ref().map(|k| k.0.clone()));
+        }
         // the data card's box: a saved no stays unticked, as the card spells out what goes
         if self.consent.is_none() {
             let kept = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
@@ -1521,6 +1530,7 @@ impl PanelUi {
             match connect::open_session(app, &p, host.clone(), self.snapshots.clone(), view) {
                 Ok(u) => {
                     with_session(|s| *s = Some(u));
+                    self.sync_pictures(app);
                     self.estimate = Default::default();
                     self.price_date.clone_from(&p.price_date);
                     self.balance_rx = connect::balance_job(app, &p, host.clone());

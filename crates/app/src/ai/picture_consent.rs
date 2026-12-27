@@ -7,7 +7,9 @@
 use crate::ai::session::encode_png;
 use ddc_ai::ImageData;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 pub type Answers = BTreeMap<String, bool>;
 
@@ -26,6 +28,71 @@ pub fn agent_key(client: &str) -> String {
 /// Without an answer only a provider on this computer gets pictures.
 pub fn allowed(a: &Answers, key: &str, local: bool) -> bool {
     a.get(key).copied().unwrap_or(local)
+}
+
+/// Policy key of the project's own answer.
+pub const PROJECT_KEY: &str = "egress.snapshots";
+const READ_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// The consent as it stands when a picture leaves: another window or program may have changed the
+/// project since this window last looked. Asked by the worker, told by the window.
+#[derive(Default)]
+pub struct Live {
+    /// The open project's database; `None` for one in memory, which nobody else can change.
+    file: Mutex<Option<PathBuf>>,
+    /// The person's one-time yes stands beside the project's answer.
+    once: AtomicBool,
+    agents: Mutex<Option<Answers>>,
+}
+
+impl Live {
+    pub fn set_file(&self, file: Option<&str>) {
+        let file = file.filter(|f| !f.is_empty()).map(Path::new);
+        let mut now = self.file.lock().unwrap_or_else(PoisonError::into_inner);
+        if now.as_deref() != file {
+            *now = file.map(Path::to_path_buf);
+        }
+    }
+
+    pub fn set_once(&self, on: bool) {
+        self.once.store(on, Ordering::Relaxed);
+    }
+
+    pub fn set_agents(&self, a: Answers) {
+        *self.agents.lock().unwrap_or_else(PoisonError::into_inner) = Some(a);
+    }
+
+    /// The project's answer read from its file, `unsaid` where it has none, `true` for a project
+    /// in memory. A file that cannot be read gives no picture away.
+    fn project(&self, unsaid: bool) -> bool {
+        let file = self.file.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let Some(file) = file else {
+            return true;
+        };
+        let read = || -> rusqlite::Result<Option<String>> {
+            use rusqlite::{OpenFlags, OptionalExtension};
+            let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+            let db = rusqlite::Connection::open_with_flags(&file, flags)?;
+            db.busy_timeout(READ_WAIT)?;
+            db.query_row("SELECT value FROM ai_policy WHERE key=?1", [PROJECT_KEY], |r| r.get(0)).optional()
+        };
+        match read() {
+            Ok(Some(v)) => super::ui::logic::policy_on(Some(&v), false),
+            Ok(None) => unsaid,
+            Err(_) => false,
+        }
+    }
+
+    /// For the chat; only narrows the session's switch, which knows the provider's address.
+    pub fn chat(&self) -> bool {
+        self.once.load(Ordering::Relaxed) || self.project(true)
+    }
+
+    /// For an external agent: the project's saved yes, and the person's where a window keeps one.
+    pub fn agent(&self, client: &str) -> bool {
+        let said = self.agents.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map_or(true, |a| allowed(a, &agent_key(client), false));
+        said && self.project(false)
+    }
 }
 
 /// A picture the worker did not take, for the window to ask about or to say so.
