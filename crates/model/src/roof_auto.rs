@@ -1689,6 +1689,74 @@ fn sync_after(
     Ok(inv)
 }
 
+/// What shapes a roof or a floor over a curtain wall.
+const COVERS: [&str; 14] = [
+    "level", "roof", "roof_vertex", "roof_ext", "shell_elem", "slab", "slab_vertex", "slab_type_layer", "slab_shape", "sketch", "host_opening", "shaft",
+    "shaft_vertex", "curtain_wall",
+];
+
+/// The tops of curtain walls under roofs, by the rule of the walls. One that is free takes a top when
+/// it or the roof is drawn or edited; one that has it follows the roof. A top shaped by hand stays.
+pub(crate) fn curtains_after_op(db: &Connection, tracker: &std::sync::Mutex<crate::changes::Tracker>, start: Option<(u64, usize)>, mut inv: Inv) -> Result<Inv, Error> {
+    let rows = crate::changes::tx_rows(tracker, start, &COVERS);
+    if rows.is_empty() {
+        return Ok(inv);
+    }
+    let of = |t: &str| rows.get(t).cloned().unwrap_or_default();
+    let own = of("curtain_wall");
+    let mut edited = of("roof");
+    edited.extend(of("shell_elem").iter().map(|id| -id));
+    edited.extend(of("slab").iter().map(|id| slab_roof(*id)));
+    let mut st = db.prepare_cached("SELECT id, top_auto FROM curtain_wall WHERE top_auto=1 OR (top_auto=0 AND top_profile IS NULL) ORDER BY id")?;
+    let all: Vec<(i64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let ask: Vec<(i64, i64)> = all.into_iter().filter(|(id, auto)| *auto == 1 || own.contains(id) || !edited.is_empty()).collect();
+    if ask.is_empty() {
+        return Ok(inv);
+    }
+    let rl = rules(db);
+    let roofs: Vec<(Ctx, f64)> = bases(db)?.into_iter().filter_map(|(id, z)| context_of(db, id).transpose().map(|c| c.map(|c| (c, z)))).collect::<Result<_, _>>()?;
+    let floors = if roofs.is_empty() { vec![] } else { floors(db)? };
+    for (id, auto) in ask {
+        let s = crate::curtain::read(db, id)?;
+        let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
+        let half = [&s.border, &s.interior].into_iter().fold(0.0f64, |m, x| match x {
+            ddc_geom::curtain::Section::None => m,
+            ddc_geom::curtain::Section::Rect { d, .. } | ddc_geom::curtain::Section::Circle { d } => m.max(d / 2.0),
+        });
+        let c = Cand { id, level: s.level, a: s.a, b: s.b, bulge: s.bulge, base: elev + s.base_offset, height: s.height, auto, top_roof: None, faces: [-half, half], of: None };
+        let wb = wall_box(&c);
+        let near: Vec<&Ctx> = roofs
+            .iter()
+            .filter(|(r, base)| {
+                let asked = auto == 1 || own.contains(&id) || edited.contains(&r.id);
+                let slab = r.id < SLABS;
+                asked
+                    && plan_box(r).is_some_and(|b| overlaps(b, wb))
+                    && (!slab || bottom(r).is_some_and(|lo| lo >= c.base + CLEAR))
+                    && (c.base + c.height >= base - rl.reach || bottom(r).is_some_and(|lo| c.base + c.height >= lo - rl.reach))
+            })
+            .map(|r| &r.0)
+            .collect();
+        let near: Vec<&Ctx> = near.iter().copied().filter(|r| !parapet(&c, r, &near, &rl)).collect();
+        let under: Vec<&Floor> = floors.iter().filter(|f| !near.iter().any(|r| r.id == slab_roof(f.id))).collect();
+        let caps = if near.is_empty() { vec![] } else { floor_caps(&under, &c, &rl) };
+        // the grid ends at the height of the curtain wall: a roof above it does not raise it
+        let len = c.len();
+        let top = profile(&c, &near, false, &rl, &caps, Some([0.0; 2]), &|| &[])
+            .map(|p| clamp_top(&p.0, 0.0, len, c.height))
+            .filter(|t| t.len() >= 2 && t.iter().any(|p| p.1 < c.height - 1e-6));
+        let text = top.map(|t| crate::walls::top_profile_text(&t));
+        let was = (!s.top.is_empty()).then(|| crate::walls::top_profile_text(&s.top));
+        if text == was {
+            continue;
+        }
+        inv = Inv::default().restore(db, "curtain_wall", "id", id)?.then(inv);
+        let auto = i64::from(text.is_some());
+        db.execute("UPDATE curtain_wall SET top_profile=?2, top_auto=?3 WHERE id=?1", params![id, text, auto])?;
+    }
+    Ok(inv)
+}
+
 fn same_top(db: &Connection, wall: i64, text: &str, core: Option<&str>) -> Result<bool, Error> {
     let old: (Option<String>, Option<String>) =
         db.query_row("SELECT top_profile, top_core FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?)))?;
