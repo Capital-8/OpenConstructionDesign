@@ -449,9 +449,17 @@ class T:
         # the whole model in view: one map over all of it serves every angle, none is due
         frames = turned("far", 3)[0]
         assert frames == 0, f"{frames} frames drew shadows that had not changed"
+        # only a log: which wheel events the page and the editor got, and what each did to the camera
+        p.ev("""void (window.wheelLog = [], addEventListener('wheel', e => wheelLog.push(
+            [Math.round(performance.now()), e.deltaY, e.clientX, e.clientY, e.buttons, e.target.tagName]), { capture: true, passive: true }))""")
+        s = p.screen()
         p.g.mouse.move(x, y)
-        for _ in range(5):
-            p.act(lambda: p.g.mouse.wheel(0, -100))
+        try:
+            for k in range(5):
+                was, s = s, p.act(lambda: p.g.mouse.wheel(0, -100))
+                print(f"    wheel {k + 1}: frame {was['frame']} to {s['frame']}, camera {was.get('camera')} to {s.get('camera')}", flush=True)
+        finally:
+            print(f"    the page got {p.ev('wheelLog')}\n    the editor got {p.screen().get('wheel_frames')}", flush=True)
         # close up the near map follows the view beside a far one that stays
         frames, singles, edits, edited = turned("near", 6)
         assert edited == 2 * edits, f"{edited} maps in {edits} edits: this view has no near map"
