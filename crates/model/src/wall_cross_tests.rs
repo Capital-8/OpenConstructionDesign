@@ -200,6 +200,9 @@ fn a_door_reaching_into_a_t_is_taken_from_the_wall_it_cuts() {
     let got = (before_stem - f.volume(stem), before_through - f.volume(through));
     assert!((got.0 - 0.8 * T * 2.1).abs() < 1e-6 && (got.1 - 0.1 * T * 2.1).abs() < 1e-6, "{got:?}");
     f.same_in_full();
+    // the solid of the through wall is notched the same: 4 x T x 3 less the end of the door
+    let solid = f.m.joined_body("wall", through).unwrap().volume();
+    assert!((solid - (4.0 * T * 3.0 - 0.1 * T * 2.1)).abs() < 1e-6, "{solid}");
 }
 
 #[test]
