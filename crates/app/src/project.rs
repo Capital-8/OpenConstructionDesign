@@ -166,11 +166,61 @@ fn written_since_note(work: &Path, project: &Path) -> bool {
     }
 }
 
-/// Versions written from outside kept beside one project: older ones go.
+/// Kept versions of one project the program may still remove once newer ones exist.
 const KEPT_MAX: usize = 5;
 
-/// Copies `target` to `<stem>.kept-<at>[-n]`; never over a different version.
-fn keep_copy(target: &Path, stem: &str, at: &str) -> std::io::Result<PathBuf> {
+/// `<stem>.kept-<time>[-n].<ext>`: a version a Save set aside. Saving asks for another name.
+pub(crate) fn is_kept_version(p: &Path) -> bool {
+    let name = p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    name.rsplit_once(".kept-").is_some_and(|(_, rest)| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The list of kept versions this program made, in its own data folder.
+fn kept_record() -> Option<PathBuf> {
+    if cfg!(test) {
+        return Some(std::env::temp_dir().join(format!("ddc-test-kept-{}.txt", std::process::id())));
+    }
+    crate::gfx::data_dir().map(|d| d.join("kept_versions.txt"))
+}
+
+/// Length and content hash. A build that hashes otherwise finds no match and removes nothing.
+fn content_of(bytes: &[u8]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    format!("{}\t{:x}", bytes.len(), h.finish())
+}
+
+fn record_lines(record: &Path) -> Vec<(String, PathBuf)> {
+    let text = std::fs::read_to_string(record).unwrap_or_default();
+    let parse = |l: &str| l.rsplit_once('\t').map(|(c, p)| (c.to_string(), PathBuf::from(p)));
+    text.lines().filter_map(parse).collect()
+}
+
+fn write_record(record: &Path, lines: &[(String, PathBuf)]) {
+    let text: String = lines.iter().map(|(c, p)| format!("{c}\t{}\n", p.display())).collect();
+    let tmp = record.with_extension("tmp");
+    if let Some(d) = record.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if std::fs::write(&tmp, text).is_ok() {
+        let _ = std::fs::rename(&tmp, record);
+    }
+}
+
+/// The person opened or saved `path`: it is theirs now and is never removed.
+fn forget_kept(record: &Path, path: &Path) {
+    let mut lines = record_lines(record);
+    let n = lines.len();
+    lines.retain(|(_, p)| !same_path(p, path));
+    if lines.len() != n {
+        write_record(record, &lines);
+    }
+}
+
+/// Copies `target` to `<stem>.kept-<at>[-n]`, never over a different version. Older copies are
+/// removed only when `record` says this program made them and they are still exactly that.
+fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std::io::Result<PathBuf> {
     let new = std::fs::read(target)?;
     let mut n = 1;
     let kept = loop {
@@ -185,26 +235,34 @@ fn keep_copy(target: &Path, stem: &str, at: &str) -> std::io::Result<PathBuf> {
         }
     };
     std::fs::copy(target, &kept)?;
+    let Some(record) = record else {
+        return Ok(kept);
+    };
+    let mut lines = record_lines(record);
+    lines.retain(|(_, p)| *p != kept);
+    lines.push((content_of(&new), kept.clone()));
+    // the record is in the order of keeping: the oldest of this project come first
     let head = format!("{stem}.kept-");
-    let mut others: Vec<(u128, PathBuf)> = target
-        .parent()
-        .and_then(|d| std::fs::read_dir(d).ok())
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            let rest = name.strip_prefix(&head)?.strip_suffix(PROJECT_EXT)?.strip_suffix('.')?;
-            let time = rest.split('-').next()?.parse().ok()?;
-            Some((time, e.path()))
-        })
-        .filter(|(_, p)| *p != kept)
-        .collect();
-    others.sort();
-    let over = (others.len() + 1).saturating_sub(KEPT_MAX);
-    for (_, p) in others.into_iter().take(over) {
-        let _ = std::fs::remove_file(p);
-    }
+    let ours = |p: &Path| {
+        p.parent() == kept.parent()
+            && p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&head))
+    };
+    let mut over = lines.iter().filter(|(_, p)| ours(p)).count().saturating_sub(KEPT_MAX);
+    lines.retain(|(content, p)| {
+        if over == 0 || !ours(p) {
+            return true;
+        }
+        over -= 1;
+        // open in a window now: asked again next time
+        let Ok(_lock) = ProjectLock::acquire(p) else {
+            return true;
+        };
+        if std::fs::read(p).is_ok_and(|b| content_of(&b) == *content) {
+            let _ = std::fs::remove_file(p);
+        }
+        false
+    });
+    write_record(record, &lines);
     Ok(kept)
 }
 
@@ -706,6 +764,9 @@ impl ProjectState {
     /// The one way the project gets its file: what the file holds now is what was seen.
     fn bind(&mut self, path: Option<PathBuf>) {
         self.stamp = path.as_deref().and_then(file_stamp);
+        if let Some((record, p)) = kept_record().zip(path.as_deref()) {
+            forget_kept(&record, p);
+        }
         self.path = path;
     }
 
@@ -1165,7 +1226,7 @@ impl Editor {
         }
         let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
         let at = now.split(' ').next().unwrap_or_default();
-        keep_copy(target, &stem, at).map(Some)
+        keep_copy(target, &stem, at, kept_record().as_deref()).map(Some)
     }
 
     /// To be taken when a save or an open begins.
@@ -1614,19 +1675,43 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Versions of one stamp do not overwrite each other, and no more than [`KEPT_MAX`] stay.
+    /// Versions of one stamp do not overwrite each other, and unchanged ones do not pile up.
     #[test]
     fn kept_versions_neither_replace_each_other_nor_pile_up() {
         let d = dir("kept-many");
-        let own = d.join("house.ddc");
-        let all = || std::fs::read_dir(&d).unwrap().count() - 1;
+        let (own, record) = (d.join("house.ddc"), d.join("record.txt"));
+        let all = || {
+            let e = std::fs::read_dir(&d).unwrap().flatten();
+            e.filter(|e| e.file_name().to_string_lossy().contains(".kept-")).count()
+        };
         for v in 0..KEPT_MAX + 3 {
             std::fs::write(&own, format!("version {v}")).unwrap();
-            let kept = keep_copy(&own, "house", "1000").unwrap();
-            assert_eq!(keep_copy(&own, "house", "1000").unwrap(), kept, "the same version once");
+            let kept = keep_copy(&own, "house", "1000", Some(&record)).unwrap();
+            assert_eq!(keep_copy(&own, "house", "1000", Some(&record)).unwrap(), kept, "the same version once");
             assert_eq!(std::fs::read_to_string(kept).unwrap(), format!("version {v}"));
             assert_eq!(all(), (v + 1).min(KEPT_MAX));
         }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Work saved into a kept file, and a kept file that was opened, stay for ever.
+    #[test]
+    fn a_kept_version_the_person_touched_is_never_removed() {
+        let d = dir("kept-touched");
+        let (own, record) = (d.join("house.ddc"), d.join("record.txt"));
+        let keep = |v: usize| {
+            std::fs::write(&own, format!("version {v}")).unwrap();
+            keep_copy(&own, "house", &format!("{}", 1000 + v), Some(&record)).unwrap()
+        };
+        let (edited, opened) = (keep(0), keep(1));
+        std::fs::write(&edited, b"my own work").unwrap();
+        forget_kept(&record, &opened);
+        for v in 2..KEPT_MAX + 6 {
+            keep(v);
+        }
+        assert_eq!(std::fs::read(&edited).unwrap(), b"my own work");
+        assert_eq!(std::fs::read(&opened).unwrap(), b"version 1");
+        assert!(is_kept_version(&edited) && !is_kept_version(&own));
         let _ = std::fs::remove_dir_all(&d);
     }
 
