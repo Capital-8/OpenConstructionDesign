@@ -332,6 +332,81 @@ pub fn room_closers(
         .collect())
 }
 
+/// Longest gap in the walls worth pointing at, m.
+const GAP_MAX: f64 = 5.0;
+/// Bounds of the search: each try arranges the whole level again.
+const GAP_TRIES: usize = 100;
+const GAP_WALLS: usize = 600;
+
+/// For each point no region of the level holds: the shortest straight piece from a wall corner
+/// to another wall that would enclose it. `None` for an enclosed point, or when no single piece
+/// of at most 5 m does it.
+pub fn room_gaps(db: &Connection, level: i64, points: &[(f64, f64)]) -> Result<Vec<Option<Seg>>, Error> {
+    let elev: f64 = db
+        .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
+        .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
+    let polys = room_wall_polys(db, level, elev)?;
+    let lines = level_lines(db, level)?;
+    let holds = |lines: &[(V2, V2)], p: (f64, f64)| {
+        arrange_with_lines(&polys, lines, Tol::default()).rooms.iter().any(|g| g.contains(v2(p.0, p.1)))
+    };
+    let mut out = vec![None; points.len()];
+    let mut open: Vec<usize> = (0..points.len()).filter(|&i| !holds(&lines, points[i])).collect();
+    if open.is_empty() || polys.len() > GAP_WALLS {
+        return Ok(out);
+    }
+    let boxes: Vec<Bbox> = polys.iter().map(|r| bbox(r.iter().copied(), GAP_MAX)).collect();
+    let in_wall = |m: V2| {
+        polys.iter().zip(&boxes).any(|(p, b)| {
+            overlap(b, &[m.x, m.y, m.x, m.y])
+                && (ddc_geom::predicates::point_in_ring(m, p) >= 0
+                    || (0..p.len()).any(|i| seg_dist(m, p[i], p[(i + 1) % p.len()]) < 0.005))
+        })
+    };
+    let mut tries: Vec<(f64, V2, V2)> = vec![];
+    for (i, p) in polys.iter().enumerate() {
+        for &v in p {
+            for (j, q) in polys.iter().enumerate() {
+                if i == j || q.is_empty() || !overlap(&boxes[j], &[v.x, v.y, v.x, v.y]) {
+                    continue;
+                }
+                let to = (0..q.len())
+                    .map(|k| {
+                        let (a, d) = (q[k], q[(k + 1) % q.len()] - q[k]);
+                        let l2 = d.dot(d);
+                        let t = if l2 > 0.0 { ((v - a).dot(d) / l2).clamp(0.0, 1.0) } else { 0.0 };
+                        a + d * t
+                    })
+                    .min_by(|a, b| (*a - v).len().total_cmp(&(*b - v).len()))
+                    .unwrap_or(v);
+                let len = (to - v).len();
+                let mid = (v + to) * 0.5;
+                if len > 0.05 && len <= GAP_MAX && !in_wall(mid) {
+                    tries.push((len, v, to));
+                }
+            }
+        }
+    }
+    tries.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.x.total_cmp(&b.1.x)).then(a.1.y.total_cmp(&b.1.y)));
+    let mut with = lines.clone();
+    for &(_, a, b) in tries.iter().take(GAP_TRIES) {
+        with.truncate(lines.len());
+        with.push((a, b));
+        let found = arrange_with_lines(&polys, &with, Tol::default());
+        open.retain(|&i| {
+            let held = found.rooms.iter().any(|g| g.contains(v2(points[i].0, points[i].1)));
+            if held {
+                out[i] = Some(((a.x, a.y), (b.x, b.y)));
+            }
+            !held
+        });
+        if open.is_empty() {
+            break;
+        }
+    }
+    Ok(out)
+}
+
 fn seg_dist(m: V2, a: V2, b: V2) -> f64 {
     let d = b - a;
     let l2 = d.dot(d);
