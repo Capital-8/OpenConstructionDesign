@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "Le fichier a été enregistré entièrement, mais les modifications restent marquées comme non enregistrées et le prochain enregistrement les réécrira : {error}",
  "save.warn.use_original": "Le paramètre n’a pas été modifié, le fichier importé reste inchangé : {error}",
  "save.warn.open_folder": "Impossible d’ouvrir le dossier",
- "cmd.file.ifc_replace_original.desc": "L’enregistrement réécrit le fichier IFC d’origine en conservant des sauvegardes ; ne s’applique qu’au fichier d’origine."
+ "cmd.file.ifc_replace_original.desc": "L’enregistrement réécrit le fichier IFC d’origine en conservant des sauvegardes ; ne s’applique qu’au fichier d’origine.",
+ "save.close_job.title": "Une tâche est encore en cours",
+ "save.close_job.body": "La fenêtre peut se fermer à la fin de la tâche, ou la tâche peut être annulée maintenant.",
+ "save.close_job.wait": "Fermer à la fin",
+ "save.close_job.cancel": "Annuler la tâche et fermer"
 }

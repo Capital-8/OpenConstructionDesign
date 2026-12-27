@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "Fișierul a fost salvat complet, dar modificările rămân marcate ca nesalvate, iar următoarea salvare le scrie din nou: {error}",
  "save.warn.use_original": "Setarea nu a fost modificată, fișierul importat rămâne cum era: {error}",
  "save.warn.open_folder": "Dosarul nu a putut fi deschis",
- "cmd.file.ifc_replace_original.desc": "Salvarea scrie înapoi în fișierul IFC original, păstrând copii de siguranță; se aplică doar fișierului original."
+ "cmd.file.ifc_replace_original.desc": "Salvarea scrie înapoi în fișierul IFC original, păstrând copii de siguranță; se aplică doar fișierului original.",
+ "save.close_job.title": "O sarcină încă rulează",
+ "save.close_job.body": "Fereastra se poate închide când se termină sarcina sau sarcina poate fi anulată acum.",
+ "save.close_job.wait": "Închide când se termină",
+ "save.close_job.cancel": "Anulează sarcina și închide"
 }

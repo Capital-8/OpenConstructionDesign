@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "El archivo se guardó completo, pero los cambios siguen marcados como no guardados y el próximo guardado los escribe de nuevo: {error}",
  "save.warn.use_original": "El ajuste no cambió; el archivo importado sigue como estaba: {error}",
  "save.warn.open_folder": "No se pudo abrir la carpeta",
- "cmd.file.ifc_replace_original.desc": "Guardar escribe sobre el IFC original conservando copias de seguridad; se aplica solo al archivo original."
+ "cmd.file.ifc_replace_original.desc": "Guardar escribe sobre el IFC original conservando copias de seguridad; se aplica solo al archivo original.",
+ "save.close_job.title": "Todavía hay una tarea en curso",
+ "save.close_job.body": "La ventana puede cerrarse cuando termine la tarea, o la tarea puede cancelarse ahora.",
+ "save.close_job.wait": "Cerrar cuando termine",
+ "save.close_job.cancel": "Cancelar la tarea y cerrar"
 }
