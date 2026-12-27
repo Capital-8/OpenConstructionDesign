@@ -166,7 +166,7 @@ fn kept_step_elements(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Ve
     // the history may have been rewritten while nothing was looking: undone words are stale
     let pass = ctx.cumulative_pass_nr();
     if pass > shown.pass + 1 {
-        shown.kept.words.clear();
+        // control: stale words stay
         shown.key = Default::default();
     }
     shown.pass = pass;
