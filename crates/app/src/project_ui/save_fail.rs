@@ -28,6 +28,8 @@ pub(super) struct SaveFail {
     pub kind: IoKind,
     pub raw: String,
     pub again: Again,
+    /// The save was the last step of closing the window.
+    pub closing: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +37,8 @@ pub(super) enum FailAct {
     SaveAs,
     Retry,
     Close,
+    /// Close the window and give the unsaved work up.
+    Discard,
 }
 
 /// Texts and offered actions for one cause.
@@ -89,17 +93,20 @@ pub(super) fn report(a: &mut EditorApp, raw: &str, again: Again) {
 
 /// As `report`, with the cause already read from a typed error.
 pub(super) fn report_as(a: &mut EditorApp, kind: IoKind, raw: &str, again: Again) {
+    let closing = matches!(a.project_ui.after_save, Some(super::Pending::Close));
     super::forget_pending(a);
     a.project_ui.notice = Some(Notice::SaveFailed(SaveFail {
         kind,
         raw: raw.to_string(),
         again,
+        closing,
     }));
 }
 
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
     let view = save_fail_view(&a.sh.cat, f.kind, &f.raw);
-    let retry = view.retry && f.again != Again::Copy;
+    // at the window's close the cause may be gone by now: free space, a shorter path does not
+    let retry = (view.retry || f.closing) && f.again != Again::Copy;
     let mut pick = None;
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     let m = kit::modal_dialog("save_fail.save_fail", ctx, |ui| {
@@ -124,7 +131,11 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
             if retry && kit::secondary_button(ui, c.t("save_fail.save_fail.retry")).clicked() {
                 pick = Some(FailAct::Retry);
             }
-            if kit::cancel_button(ui, c.t("save_fail.save_fail.close")).clicked() {
+            if f.closing && kit::secondary_button(ui, c.t("save_fail.save_fail.discard")).clicked() {
+                pick = Some(FailAct::Discard);
+            }
+            let stay = if f.closing { "save_fail.save_fail.stay" } else { "save_fail.save_fail.close" };
+            if kit::cancel_button(ui, c.t(stay)).clicked() {
                 pick = Some(FailAct::Close);
             }
         });
@@ -134,7 +145,16 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
     }
     match pick {
         None => a.project_ui.notice = Some(Notice::SaveFailed(f)),
-        Some(act) => redo(a, act, f.again, |a: &mut EditorApp| super::pick_save_path(a)),
+        Some(act) => {
+            if f.closing && matches!(act, FailAct::Retry | FailAct::SaveAs) {
+                a.project_ui.after_save = Some(super::Pending::Close);
+            }
+            redo(a, act, f.again, |a: &mut EditorApp| super::pick_save_path(a));
+            // a Save as dialog cancelled, or a save that did not start: nothing waits to close
+            if a.project_ui.job.is_none() {
+                a.project_ui.after_save = None;
+            }
+        }
     }
 }
 
@@ -147,6 +167,10 @@ pub(super) fn redo(
 ) {
     match (act, again) {
         (FailAct::Close, _) => {}
+        (FailAct::Discard, _) => {
+            crate::save::forgive_target(a);
+            super::answer(a, super::Pending::Close, super::Act::Discard);
+        }
         (_, Again::Copy) => super::h_save_copy(a),
         (FailAct::Retry, Again::Save(t)) => {
             super::start_save(a, t);
@@ -222,6 +246,28 @@ mod tests {
 
     fn has_level(a: &EditorApp) -> bool {
         a.ed.model.level_list().unwrap().iter().any(|l| l.1 == "rl5")
+    }
+
+    /// Another program holds the file while the window closes.
+    #[cfg(windows)]
+    #[test]
+    fn a_held_file_keeps_the_closing_window_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (mut a, d) = app("close-held");
+        let p = d.join("p.ddc");
+        edit(&mut a);
+        save(&mut a, &p);
+        crate::save::owe_target(&mut a);
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        let ctx = egui::Context::default();
+        assert!(crate::save::hold_close(&mut a, &ctx), "the close waits for the save");
+        settle(&mut a);
+        assert!(!a.project_ui.close_now);
+        assert!(matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing));
+        redo(&mut a, FailAct::Discard, Again::Save(None), |_| None);
+        assert!(a.project_ui.close_now, "closing without saving is offered");
+        drop(held);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
