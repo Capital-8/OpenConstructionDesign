@@ -157,11 +157,19 @@ fn kept_step_elements(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Ve
         key: Key,
         words: std::sync::Arc<Vec<String>>,
         kept: Elements,
+        pass: u64,
     }
     let id = egui::Id::new("ddc.history.elements");
     let key = (app.ed.model.sql().total_changes(), app.ed.undo_len(), app.sh.cat.t("history.kind.wall"));
     let shown = ctx.data_mut(|d| d.get_temp_mut_or_default::<std::sync::Arc<std::sync::Mutex<Shown>>>(id).clone());
     let Ok(mut shown) = shown.lock() else { return Default::default() };
+    // the history may have been rewritten while nothing was looking: undone words are stale
+    let pass = ctx.cumulative_pass_nr();
+    if pass > shown.pass + 1 {
+        shown.kept.words.clear();
+        shown.key = Default::default();
+    }
+    shown.pass = pass;
     if shown.key != key {
         shown.words = std::sync::Arc::new(step_elements(app, &mut shown.kept));
         shown.key = key;
@@ -862,6 +870,36 @@ mod tests {
         assert_eq!(got[1], a.sh.cat.t("history.kind.level"));
         a.ed.jump_history(1);
         assert_eq!(step_elements(&a, &mut kept).len(), 2, "an undone step keeps its words");
+    }
+
+    #[test]
+    fn a_reopened_history_does_not_give_an_undone_step_another_steps_words() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        let shown = |a: &EditorApp| {
+            let mut got = Default::default();
+            let _ = ctx.run(Default::default(), |c| got = kept_step_elements(a, c));
+            got
+        };
+        for (name, z) in [("A", 10.0), ("B", 20.0), ("C", 30.0), ("D", 40.0)] {
+            a.ed.run_op(level_op(name, z)).unwrap();
+        }
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(v2(4.0, 3.0)));
+        a.ed.set_mode(Mode::Select);
+        assert_eq!(shown(&a).len(), 5);
+        a.ed.jump_history(3);
+        assert_eq!(shown(&a).len(), 5, "undone steps keep their words while the window is open");
+        // the window is closed: passes go by without it
+        for _ in 0..3 {
+            let _ = ctx.run(Default::default(), |_| {});
+        }
+        a.ed.run_op(level_op("X", 50.0)).unwrap();
+        a.ed.run_op(level_op("Y", 60.0)).unwrap();
+        a.ed.jump_history(4);
+        let got = shown(&a);
+        assert!(got.get(4).is_none_or(String::is_empty), "{got:?}");
     }
 
     #[test]
