@@ -11,6 +11,9 @@ use crate::GStair;
 
 /// Gives the floor back beyond the top riser of `st` to the opening that stands over it.
 pub(crate) fn open_to_arrival(holes: &mut [Vec<(f64, f64)>], st: &GStair) {
+    if !holes.is_empty() {
+        return;
+    }
     let Ok(lay) = st.def().layout() else { return };
     // a spiral has no last flight: its opening stays round
     let Some(last) = lay.flights.iter().max_by(|a, b| a.z0.total_cmp(&b.z0)) else { return };
