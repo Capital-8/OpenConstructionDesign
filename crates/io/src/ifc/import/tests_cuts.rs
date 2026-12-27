@@ -500,3 +500,61 @@ fn a_property_of_a_void_form_stays_ours_when_the_form_moves() {
     f.m.update_mass(tool.1, &s).unwrap();
     save_without_the_note(&mut f, tool.1);
 }
+
+/// Another program touched the saved file; it is read again.
+fn read_changed(f: &mut Fx) {
+    let text = std::fs::read_to_string(&f.src).unwrap() + "/* touched */\n";
+    std::fs::write(&f.src, text).unwrap();
+    f.import();
+}
+
+fn noted(f: &Fx, form: i64) -> i64 {
+    one(&f.m, &format!("SELECT count(*) FROM prop WHERE kind='mass' AND ref={form} AND key='Note'"))
+}
+
+/// The file keeps the last opening that could be made; the form moved here is not taken back from it.
+#[test]
+fn a_form_whose_cut_fails_survives_a_read_of_the_saved_file() {
+    for with_note in [true, false] {
+        let tag = format!("stuck-{with_note}");
+        let mut f = Fx::new(&tag, &export_ifc_with_warnings(&house()).unwrap().0);
+        let (tool, _) = join(&mut f.m, "mass", "wall");
+        f.save();
+        if with_note {
+            note(&mut f, tool.1);
+        }
+        f.m.sql().execute("UPDATE mass SET name='Moved', form='{}' WHERE id=?1", [tool.1]).unwrap();
+        let out = f.dir.join("out.ifc");
+        let p = patch_file(&f.m, &f.key, &f.src, &out, None).unwrap();
+        assert_eq!(left_out(&p.stats.said()).len(), 1, "{:?}", p.stats.said());
+        assert_eq!(p.will_not.iter().any(|w| w.0 == "mass"), with_note, "{:?}", p.will_not);
+        let r = base_rebase(&f.m, &f.key, &p).unwrap();
+        std::fs::copy(&out, &f.src).unwrap();
+        let hash = ddc_model::source::file::hash_file(&f.src, &|| false).unwrap();
+        assert!(f.m.note_source_written(&f.key, &hash).unwrap());
+        f.m.apply_source_rebase(&f.key, &r).unwrap();
+        read_changed(&mut f);
+        let q = format!("SELECT count(*) FROM mass WHERE id={} AND name='Moved' AND form='{{}}'", tool.1);
+        assert_eq!((count(&f.m, "mass"), one(&f.m, &q)), (1, 1), "note {with_note}: the old form came back");
+        assert_eq!(noted(&f, tool.1), i64::from(with_note));
+    }
+}
+
+/// The oldest schema takes the body of a cut; what it cannot carry is the note, and that is said.
+#[test]
+fn a_moved_form_keeps_its_note_over_an_ifc2x3_file() {
+    let opt = IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() };
+    let mut f = Fx::new("form-2x3", &export_ifc_with(&house(), &opt).unwrap().0);
+    let (tool, _) = join(&mut f.m, "mass", "wall");
+    let before = cuts_in(&f.save(), 1.0);
+    note(&mut f, tool.1);
+    let mut s = f.m.mass(tool.1).unwrap();
+    let Form::Cuboid { lo, hi } = s.form else { panic!() };
+    s.form = Form::Cuboid { lo, hi: (hi.0 - 0.6, hi.1, hi.2) };
+    f.m.update_mass(tool.1, &s).unwrap();
+    save_without_the_note(&mut f, tool.1);
+    let after = cuts_in(&std::fs::read_to_string(&f.src).unwrap(), 1.0);
+    assert!(after.len() == 1 && after[0].2 < before[0].2, "{before:?} {after:?}");
+    read_changed(&mut f);
+    assert_eq!((noted(&f, tool.1), f.m.mass(tool.1).unwrap().form), (1, s.form));
+}
