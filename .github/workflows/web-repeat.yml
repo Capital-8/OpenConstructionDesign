@@ -16,11 +16,14 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        wait: [painted]
-        n: [1, 2, 3, 4, 5]
         include:
           - { wait: early, n: 1 }
           - { wait: early, n: 2 }
+          - { wait: painted, n: 1 }
+          - { wait: painted, n: 2 }
+          - { wait: painted, n: 3 }
+          - { wait: painted, n: 4 }
+          - { wait: painted, n: 5 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
