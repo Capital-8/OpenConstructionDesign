@@ -32,7 +32,11 @@ pub fn sel_key(s: &Sel) -> (String, i64, u32) {
         Sel::Mep(i) => ("mep", i, 0),
         Sel::Comp(i) => ("comp", i, 0),
         Sel::Anno(i) => ("anno", i, 0),
-        Sel::Ext(c, i) => ("ext", i, u32::from(c)),
+        // by name: a kind added to the lists later must not move what a set holds
+        Sel::Ext(c, i) => match crate::editor::structx::kind_of(c) {
+            Some(name) => return (format!("ext.{name}"), i, 0),
+            None => ("ext", i, u32::from(c)),
+        },
         Sel::Body(k, i) => (k.table(), i, 0),
     };
     (k.to_string(), id, n)
@@ -51,7 +55,10 @@ pub fn sel_of(k: &str, id: i64, n: u32) -> Option<Sel> {
         "comp" => Sel::Comp(id),
         "anno" => Sel::Anno(id),
         "ext" => Sel::Ext(u16::try_from(n).ok()?, id),
-        k => Sel::Body(crate::editor::bodies::BodyKind::from_table(k)?, id),
+        k => match k.strip_prefix("ext.") {
+            Some(name) => Sel::Ext(crate::editor::structx::code_of(name)?, id),
+            None => Sel::Body(crate::editor::bodies::BodyKind::from_table(k)?, id),
+        },
     })
 }
 
