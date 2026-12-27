@@ -393,7 +393,7 @@ impl MeshSet {
             ));
         }
         let bars = count("SELECT COUNT(*) FROM rebar_set");
-        if rebar && bars > 0 {
+        if rebar && bars > 0 && false {
             for (set, mesh) in m.rebar_meshes(None, None).map_err(e)? {
                 add(&mut out, "rebar_set", set, "rebar", &mesh, format!("reinforcement {set}"));
             }
