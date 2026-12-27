@@ -892,17 +892,13 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
             || items.len().to_string(),
             |f| crate::tr(&format!("elem.{}.one", f.table), &[]),
         ),
-        _ => items.len().to_string(),
+        _ => (items.len() + annos.len()).to_string(),
     };
     // railings of a deleted stair go first so a stair is never blocked by its own railing
     let (list, _) = stairs::delete_list(&ed.model, items);
     let op = OpFn(Arc::new(move |m: &mut Model| {
         let refs: Vec<(&str, i64)> = list.iter().map(|x| (x.0.as_str(), x.1)).collect();
-        // before their hosts: deleting an element may take its own annotations with it
-        if !annos.is_empty() {
-            let _ = &annos;
-        }
-        m.delete_items("elem_delete", &refs)
+        m.delete_items_and_annos("elem_delete", &refs, &annos)
     }));
     let (sev, text) = match ed.run_op(op) {
         Ok(()) => {
