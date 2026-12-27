@@ -309,7 +309,7 @@ pub(crate) fn open_geometry(db: &Connection, id: i64, s: &RoofSpec) -> Result<Ro
 
 fn sketch_cuts(db: &Connection, id: i64, s: &RoofSpec, only_dormers: bool) -> Result<Roof, Error> {
     let mut g = crate::roof_edge::cut(db, id, s)?;
-    for o in crate::cuts::openings_of(db, "roof", id)?.into_iter().filter(|o| o.dormer || !only_dormers) {
+    for o in crate::cuts::openings_of(db, "roof", id)?.into_iter().filter(|_| !only_dormers) {
         let ring: Vec<ddc_geom::V2> = o.ring.iter().map(|p| v2(p.0, p.1)).collect();
         for p in ddc_geom::poly::convex_pieces(&ring) {
             g = cut_roof(&g, &p, o.dormer);

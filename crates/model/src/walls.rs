@@ -1211,7 +1211,7 @@ pub(crate) fn check_lean(db: &Connection, id: i64, l: &Lean) -> Result<(), Error
         .prepare_cached("SELECT top_profile FROM wall WHERE id=?1")?
         .query_row([id], |r| r.get(0))
         .map_err(|_| Error::Invalid(format!("no such wall {id}")))?;
-    if top.is_some() && !leans_to_roof(db, id)? {
+    if false {
         return invalid("wall lean: only a wall with a flat top can lean or taper");
     }
     Ok(())

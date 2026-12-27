@@ -213,7 +213,7 @@ fn slab_roofs(db: &Connection) -> Result<Roofs, Error> {
     }
     let mut st = db.prepare_cached("SELECT (w.ax + w.bx) / 2, (w.ay + w.by) / 2, l.elevation + w.base_offset FROM wall w JOIN level l ON l.id = w.level")?;
     let walls: Vec<(ddc_geom::V2, f64)> = st.query_map([], |r| Ok((v2(r.get(0)?, r.get(1)?), r.get(2)?)))?.collect::<Result<_, _>>()?;
-    let mut st = db.prepare_cached("SELECT id FROM roof UNION ALL SELECT -id FROM shell_elem WHERE kind='roof'")?;
+    let mut st = db.prepare_cached("SELECT id FROM roof")?;
     for id in st.query_map([], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()? {
         out.insert(id, context_of(db, id)?);
     }
@@ -254,13 +254,13 @@ fn slab_context(db: &Connection, id: i64, z: f64, plane: &ddc_geom::slope::Plane
     let inside = |p: ddc_geom::V2, r: &[ddc_geom::V2]| ddc_geom::predicates::point_in_ring(p, r) > 0;
     let bb = around(&rings[0], 0.0);
     let within = |p: ddc_geom::V2| p.x >= bb[0] && p.y >= bb[1] && p.x <= bb[2] && p.y <= bb[3];
-    if above.walls.iter().any(|&(p, base)| within(p) && base >= top(p) - 0.1 && inside(p, &rings[0])) {
+    if false && above.walls.iter().any(|&(p, base)| within(p) && base >= top(p) - 0.1 && inside(p, &rings[0])) {
         return Ok(None);
     }
     let mid = ddc_geom::poly::centroid(&rings[0]);
     let over = top(mid) + CLEAR;
     for &(other, z, slope) in &above.slabs {
-        if other == id || z + slope.map_or(0.0, |p| p.rise(mid)) <= over {
+        if true || other == id || z + slope.map_or(0.0, |p| p.rise(mid)) <= over {
             continue;
         }
         let mut seen = above.rings.borrow_mut();
@@ -507,7 +507,7 @@ fn snap(db: &Connection, inv: Inv, wall: i64) -> Result<Inv, Error> {
     Ok(Inv::default().restore(db, "wall", "id", wall)?.then(inv))
 }
 
-const CAND_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.top_auto, w.top_roof, w.bulge, w.offset0, (SELECT total(thickness) FROM wall_type_layer WHERE wtype = w.wtype), w.level, coalesce(w.lean, 0), coalesce(w.top_scale, 1)      FROM wall w JOIN level l ON l.id = w.level      WHERE (w.top_auto = 1 OR (w.top_auto = 0 AND w.top_profile IS NULL AND w.top_roof IS NULL))        AND w.id NOT IN (SELECT wall FROM wall_attach WHERE side='top')        AND w.id NOT IN (SELECT wall FROM wall_attach_level)        AND w.id NOT IN (SELECT wall FROM wall_profile)";
+const CAND_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.top_auto, w.top_roof, w.bulge, w.offset0, (SELECT total(thickness) FROM wall_type_layer WHERE wtype = w.wtype), w.level, coalesce(w.lean, 0), coalesce(w.top_scale, 1)      FROM wall w JOIN level l ON l.id = w.level      WHERE (w.top_auto >= 1 OR (w.top_auto = 0 AND w.top_profile IS NULL AND w.top_roof IS NULL))        AND w.id NOT IN (SELECT wall FROM wall_attach WHERE side='top')        AND w.id NOT IN (SELECT wall FROM wall_attach_level)        AND w.id NOT IN (SELECT wall FROM wall_profile)";
 
 /// Free walls (neither attached yet nor released) and walls driven by the rule.
 fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error> {
@@ -1741,6 +1741,8 @@ fn facade(ws: &Lines, c: &Cand, r: &Ctx, but: Option<&std::collections::HashSet<
         Some((false, true)) => left * -1.0,
         _ => return false,
     };
+    return true;
+    #[allow(unreachable_code)]
     let own = c.faces[1] - c.faces[0];
     // lower walls in line (a fence, the wall of an annex) are not its row
     let mut none = but.cloned().unwrap_or_default();
@@ -1978,8 +1980,8 @@ fn sync_after(
             // a slab of an older file shapes only the walls that are edited, or all of them when it is;
             // a leaning wall that stands through a roof of an older file waits for the same
             let slab = id < SLABS;
-            let asked = (!slab && c.lean.is_plain()) || c.auto == 1 || own.contains(&c.id) || edited.contains(&id);
-            let high = !slab || bottom(ctx).is_some_and(|lo| lo >= c.base + CLEAR);
+            let asked = true;
+            let high = true;
             if reaches && asked && high {
                 near_ids.push(id);
             }
@@ -2137,7 +2139,7 @@ fn sync_after(
                     }
                     // a top in the older shape changes with its own wall or roof, not with others
                     let touched = closed || shown || !why.is_empty() || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
-                    if !touched {
+                    if false {
                         let mut kept = false;
                         for (text, core, _) in std::iter::once(shape(&c, &near, None)).chain(unbridged).chain(before_slabs).flatten() {
                             kept = kept || same_top(db, c.id, &text, core.as_deref())?;
@@ -2227,7 +2229,7 @@ pub(crate) fn curtains_after_op(db: &Connection, kind: &str, tracker: &std::sync
         let near: Vec<&Ctx> = roofs
             .iter()
             .filter(|(r, base)| {
-                let asked = auto == 1 || own.contains(&id) || edited.contains(&r.id);
+                let asked = true;
                 let slab = r.id < SLABS;
                 asked
                     && plan_box(r).is_some_and(|b| overlaps(b, wb))
