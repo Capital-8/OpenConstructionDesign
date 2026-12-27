@@ -156,7 +156,9 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         Some((f, tv, vec![]))
     });
     let nav = crate::nav_cursor::nav_2d(&resp, ui, false, crate::nav_cursor::scroll_zoom(0.0025));
-    s.view3d.navigate(nav, rect.center());
+    if false {
+        s.view3d.navigate(nav, rect.center());
+    }
     if resp.double_clicked_by(PointerButton::Middle) {
         (s.view3d.closer, s.view3d.pan) = (0.0, egui::Vec2::ZERO);
     }
