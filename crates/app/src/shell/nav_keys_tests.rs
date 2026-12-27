@@ -195,6 +195,61 @@ fn signs_typed_into_a_length_do_not_zoom() {
     assert!(w.a.ed.is_busy(), "the wall goes on");
 }
 
+/// One key pressed, its text and the release, all in one frame.
+fn stroke(key: Key, sign: &str) -> Vec<Event> {
+    let k = |pressed| Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers: Modifiers::NONE };
+    vec![k(true), Event::Text(sign.into()), k(false)]
+}
+
+const SIGNS: [(Key, &str); 3] = [(Key::Minus, "-"), (Key::Plus, "+"), (Key::Equals, "=")];
+
+#[test]
+fn a_sign_in_the_frame_of_a_command_is_for_its_tool() {
+    for (key, sign) in SIGNS {
+        for split in [false, true] {
+            let mut w = Win::new();
+            let k0 = w.a.plan.scale;
+            let mut ev = stroke(Key::W, "w");
+            if split {
+                w.frame(std::mem::take(&mut ev));
+            }
+            ev.extend(stroke(Key::A, "a"));
+            ev.extend(stroke(key, sign));
+            w.frame(ev);
+            w.idle();
+            assert_eq!(w.a.ed.wall_draft().input, sign, "split {split}");
+            assert!(close(w.a.plan.scale, k0), "{sign} split {split}: the view zoomed");
+        }
+    }
+}
+
+#[test]
+fn a_sign_after_half_a_command_does_not_zoom_and_later_does() {
+    for (key, sign) in SIGNS {
+        let mut w = Win::new();
+        let k0 = w.a.plan.scale;
+        w.frame(stroke(Key::W, "w"));
+        w.tap(key, sign, Modifiers::NONE);
+        assert!(close(w.a.plan.scale, k0), "{sign}: W waits for its second letter");
+        (0..12).for_each(|_| w.frame(vec![]));
+        w.tap(key, sign, Modifiers::NONE);
+        assert!(!close(w.a.plan.scale, k0), "{sign}: the wait is over");
+    }
+}
+
+#[test]
+fn a_sign_before_a_letter_still_zooms() {
+    for (key, sign) in SIGNS {
+        let mut w = Win::new();
+        let k0 = w.a.plan.scale;
+        let mut ev = stroke(key, sign);
+        ev.extend(stroke(Key::W, "w"));
+        w.frame(ev);
+        let n = if sign == "-" { -1.0 } else { 1.0 };
+        assert!(close(w.a.plan.scale, k0 * step(n)), "{sign}");
+    }
+}
+
 #[test]
 fn a_field_the_palette_and_the_interface_zoom_keep_their_keys() {
     let mut w = Win::new();
