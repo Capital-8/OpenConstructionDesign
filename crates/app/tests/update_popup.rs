@@ -313,8 +313,8 @@ fn update_popup_steps_aside_for_a_tool() {
     assert!(w.shown(), "stepping aside is not closing");
 }
 
-/// In the smallest window the popup covers neither the button of the start card nor a short
-/// question about pictures, and it is there beside both.
+/// The popup covers neither the start card, its button nor a short question about pictures. In the
+/// smallest window it may wait for the answer; in a large one it is there beside the question.
 #[test]
 fn update_popup_clears_the_button_of_the_start_card() {
     use ddc_app::ai::ui::{demo::picture_question, picture_window_id};
@@ -324,18 +324,18 @@ fn update_popup_clears_the_button_of_the_start_card() {
     for lang in [Lang::En, Lang::Ar] {
         let mut w = Win::start_as(false, lang, 1.0);
         let low = ddc_app::win_geom::MIN;
-        w.size = egui::vec2(low.0, low.1);
         w.a.prefs.ai_panel_open = true;
-        for asked in [false, true, false] {
+        let small = [false, true, false].map(|asked| (egui::vec2(low.0, low.1), asked, asked));
+        for (size, asked, may_wait) in small.into_iter().chain([(egui::vec2(1600.0, 1000.0), true, false)]) {
+            w.size = size;
             picture_question(asked.then_some("https://models.example.com"));
             w.a.prefs.ai_panel_open = true;
             w.frames(12);
             for f in 0..6 {
                 w.frame(vec![]);
-                let at = format!("{lang:?}, asked {asked}, frame {f}");
+                let at = format!("{lang:?}, {size:?}, asked {asked}, frame {f}");
                 let drawn = w.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == toasts));
-                // while the question is open the popup may wait; otherwise it is there
-                assert!(w.shown() && (drawn || asked), "{at}: no popup");
+                assert!(w.shown() && (drawn || may_wait), "{at}: no popup");
                 let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
                 let button = ddc_app::plan_view::describe_button(&w.ctx).expect("the button of the start card");
                 assert!(!drawn || !popup.intersects(button), "{at}: popup {popup:?} on the button {button:?}");
@@ -721,8 +721,7 @@ fn columns_end_by_the_popup(w: &Win, at: &str) -> bool {
     let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
     let reached = ddc_app::shell::start_win::columns(&w.ctx).map(|c| {
         assert!(c.is_positive(), "{at}: no column {c:?}");
-        let (left, right) = if w.a.sh.cat.lang.is_rtl() { (w.size.x - c.right(), w.size.x - c.left()) } else { (c.left(), c.right()) };
-        let reached = left < popup.right() && right > popup.left();
+        let reached = c.left() < popup.right() && c.right() > popup.left();
         if reached {
             let gap = popup.top() - c.bottom();
             assert!((-0.5..=space::XL + 0.5).contains(&gap), "{at}: {gap} between the column {c:?} and the popup {popup:?}");
