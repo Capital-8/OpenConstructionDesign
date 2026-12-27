@@ -293,7 +293,7 @@ jobs:
   # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
   view-file:
     name: view file (release)
-    if: ${{ !!inputs.view_file }}
+    if: ${{ !!inputs.view_file && inputs.view_file != 'turn' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -464,3 +464,59 @@ jobs:
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+
+  # measuring branch only: view_file=turn, one machine at a time (tools/turn_probe.py)
+  turn-build:
+    if: ${{ inputs.view_file == 'turn' }}
+    name: turn build ${{ matrix.name }}
+    strategy:
+      max-parallel: 1
+      matrix:
+        name: [new, old]
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          ref: ${{ matrix.name == 'old' && 'v2.1.2' || github.sha }}
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          shared-key: perf-release-windows-latest
+          save-if: false
+      - run: python tool/tools/turn_probe.py patch src
+      - run: cargo build -q --release --locked -p ddc-app
+        working-directory: src
+      - run: |
+          mkdir out && cp src/target/release/ddc-app.exe out/
+          cp src/target/release/*.dll out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe-${{ matrix.name }}
+          path: out
+          retention-days: 5
+  turn-measure:
+    if: ${{ inputs.view_file == 'turn' }}
+    name: turning by pass
+    needs: turn-build
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: exes
+          pattern: exe-*
+      - run: python -u tools/turn_probe.py run exes/exe-new/ddc-app.exe exes/exe-old/ddc-app.exe
+        env:
+          PYTHONIOENCODING: utf-8
