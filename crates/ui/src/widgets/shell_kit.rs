@@ -94,6 +94,7 @@ pub fn action_row(
         let g = ui.fonts(|f| f.layout_no_wrap(keys.to_owned(), font, Color32::PLACEHOLDER));
         g.size().x + 12.0
     };
+    let rtl = ui.layout().prefer_right_to_left();
     let sub_room = w - 48.0 - keys_w;
     let sub_g = (!sub.is_empty()).then(|| {
         let mut job = egui::text::LayoutJob::simple(
@@ -103,6 +104,9 @@ pub fn action_row(
             sub_room.max(1.0),
         );
         job.wrap.max_rows = 2;
+        if rtl {
+            job.halign = egui::Align::RIGHT;
+        }
         ui.fonts(|f| f.layout_job(job))
     });
     let h = match &sub_g {
@@ -122,13 +126,19 @@ pub fn action_row(
         let fg = paint_state(ui, th, r, &resp, false);
         (fg, th.c("text.secondary"))
     };
-    let ic = Rect::from_center_size(r.left_center() + Vec2::new(20.0, 0.0), Vec2::splat(20.0));
+    // `inward(d)` is the x coordinate `d` points in from the side the row starts on
+    let inward = |d: f32| if rtl { r.right() - d } else { r.left() + d };
+    let ic = Rect::from_center_size(egui::pos2(inward(20.0), r.center().y), Vec2::splat(20.0));
     icons.paint(ui, &icon_name(icon, false), 20, ic, fg);
     let mut room = r.width() - 40.0 - 8.0;
     if !keys.is_empty() {
+        let (x, align) = match rtl {
+            true => (r.left() + 10.0, egui::Align2::LEFT_CENTER),
+            false => (r.right() - 10.0, egui::Align2::RIGHT_CENTER),
+        };
         let g = ui.painter().text(
-            r.right_center() - Vec2::new(10.0, 0.0),
-            egui::Align2::RIGHT_CENTER,
+            egui::pos2(x, r.center().y),
+            align,
             keys,
             th.font(Role::Caption),
             sub_col,
@@ -138,12 +148,15 @@ pub fn action_row(
     let tg = elided(ui, title, th.font(Role::BodyStrong), fg, room);
     if let Some(sg) = sub_g {
         let top = r.center().y - (tg.size().y + sg.size().y + 2.0) / 2.0;
-        let x = r.left() + 40.0;
         let y2 = top + tg.size().y + 2.0;
-        ui.painter().galley(egui::pos2(x, top), tg, fg);
+        let x = inward(40.0);
+        // right to left the title ends at the start edge; the caption's rows are aligned to it
+        let tx = if rtl { x - tg.size().x } else { x };
+        ui.painter().galley(egui::pos2(tx, top), tg, fg);
         ui.painter().galley(egui::pos2(x, y2), sg, sub_col);
     } else {
-        let pos = r.left_center() + Vec2::new(40.0, -tg.size().y / 2.0);
+        let tx = if rtl { inward(40.0) - tg.size().x } else { inward(40.0) };
+        let pos = egui::pos2(tx, r.center().y - tg.size().y / 2.0);
         ui.painter().galley(pos, tg, fg);
     }
     resp
