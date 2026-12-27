@@ -480,4 +480,4 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: false
-      - run: cargo test -p ddc-model --lib qty_hand_tests -- --nocapture
+      - run: cargo test -p ddc-model --lib qty_hand_tests -- --nocapture --include-ignored
