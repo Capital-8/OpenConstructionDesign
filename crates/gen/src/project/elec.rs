@@ -1698,11 +1698,13 @@ fn ring_tee(room: &Room, d: &Dev, leg: f64, dr: f64) -> f64 {
     }
 }
 
-/// Least distance of a tee from a ring corner: the tee's leg and the corner elbow of the
-/// largest section the ring carries.
+/// Least distance of a tee from a ring corner: the tee's leg and the corner elbow of any
+/// section up to the one for the whole load. The load falls along the ring, and a conduit may
+/// need a longer elbow than the wider tray.
 fn ring_corner_leg(k: usize, load: f64, board: bool) -> f64 {
-    let r = feed_run(k, load, board, vec![]);
-    ddc_geom::mep::junction_leg(&r.section) + svc::bend_max(&r)
+    let leg = |r: GRun| ddc_geom::mep::junction_leg(&r.section) + svc::bend_max(&r);
+    let less = [w20(), w32()].into_iter().filter(|w| *w < load).map(|w| leg(run_for(k, w, vec![])));
+    less.fold(leg(feed_run(k, load, board, vec![])), f64::max)
 }
 
 fn carrier_at(room: &Room, spine: Option<usize>, j: usize, s: f64, dr: f64) -> f64 {
