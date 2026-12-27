@@ -19,10 +19,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
           export CARGO_TARGET_DIR="$PWD/target"
-          for r in a5fd4a5d7 ${{ github.sha }}; do
-            k=$([ $r = a5fd4a5d7 ] && echo before || echo after)
-            git fetch -q --depth 50 origin ${{ github.sha }}
-            sha=$([ $k = before ] && git log --format=%H -50 | grep -m1 ^a5fd4a5d7 || echo ${{ github.sha }})
+          git fetch -q --depth 1 origin a5fd4a5d7f4b0fd42ac9597e0cfb68a888182116
+          for k in before after; do
+            sha=$([ $k = before ] && echo a5fd4a5d7f4b0fd42ac9597e0cfb68a888182116 || echo ${{ github.sha }})
             git worktree add -q --detach ../$k $sha
             python3 tools/select_probe.py ../$k
             (cd ../$k && cargo test --release --locked -p ddc-app --lib --no-run --message-format=json > ../$k.json) || { (cd ../$k && cargo test --release --locked -p ddc-app --lib --no-run 2>&1 | grep -A12 "^error" | head -60); exit 1; }

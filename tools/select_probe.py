@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Probe, never joins: prints what the selection's box and outlines take in a 3D frame."""
 import sys
 from pathlib import Path
