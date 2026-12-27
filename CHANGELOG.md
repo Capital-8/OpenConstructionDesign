@@ -59,6 +59,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+- Taking back the permission for pictures of the model ends the open talk with the assistant, also when it is taken back for one address or in another window, so pictures sent earlier do not go out again. What you have typed stays.
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
 - Browser editor: changes that the checks before saving to the server refuse are kept in the browser too, so they are there again after a reload or a closed tab. When a project is too large for that copy, the page says so.
@@ -322,7 +323,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - With the compact tool list (`--compact` or `?tools=compact`) connected AI programs can send up to 50 independent calls in one request. Connected AI programs can also write the sheets as PDF and an .xlsx without replacing files, set the display units, and offer to save the project; saving waits for your click.
 - Queries on large imported models filter by the properties of the file and by IFC GlobalId, and can show and colour what they find.
 - A long answer of a tool is shortened so that it stays readable for the AI.
-- Pictures of the model go to the assistant or to a connected program only after your saved consent.
+- Screenshots and automatic pictures of the model go to the assistant only after your consent, and pictures to a connected program only after your saved consent. Correction: the pictures of plan, 3D and sheets that the assistant asks for are sent once sending to that address is allowed.
 - A re-import started by the AI does not delete by itself: for IFC, what the file no longer has is offered as a separate deletion; for other formats it stays and you remove it yourself in Origin. That deletion is treated like any other deletion of the assistant: under "Just do it" a small one applies without a click, and the AI cannot allow a mass change.
 - `ddc tool serve` keeps an existing output file unless `--force` is given and no longer loses queued work; `ddc ai` refuses an existing output file.
 
