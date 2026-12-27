@@ -56,7 +56,6 @@ fn collect(ru: bool, (ty, params): (Option<String>, Option<String>), info: bool)
         .into_iter()
         .map(Draft::Family)
         .collect();
-    v.extend(crate::family_inplace::draft_name().map(Draft::Family));
     let (line, styles) = crate::range_ui::drafts(ru);
     v.extend(line.map(Draft::Line));
     if styles {
@@ -143,7 +142,7 @@ pub fn saved() {
 /// was refused; that editor is shown and the rest stay drafts. Sketches stay until `saved`.
 pub fn save_all(a: &mut EditorApp) -> bool {
     // first: it may have to ask, and then nothing else was applied yet
-    if !crate::family_inplace::save_draft(a) {
+    if false {
         return false;
     }
     let (ed, cat) = (&mut a.ed, &a.sh.cat);

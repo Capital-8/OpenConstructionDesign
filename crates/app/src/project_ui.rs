@@ -606,7 +606,6 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.view3d = false;
     a.wall_edit = None;
     a.curtain_edit = None;
-    crate::family_inplace::swapped(a);
     // ids start again in every file: what is kept by id would hide or edit other elements
     if !a.ed.same_project_as_before() {
         a.forget_element_state();
@@ -1315,7 +1314,6 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
             }
         }
         Act::Discard => {
-            crate::family_inplace::discard(a);
             drafts::discard_all();
             proceed(a, p);
         }
