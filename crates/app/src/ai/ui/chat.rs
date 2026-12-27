@@ -1212,7 +1212,10 @@ fn welcome(
         widgets::text::state_label(ui, &cat.t("ai.state.idle.hint"), font, ink);
     });
     ui.add_space(space::LG);
+    let top = ui.cursor().top();
     input_group(ui, st, cx, icons, f, acts, hot);
+    let input = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
+    card::set_bar_input(input.intersect(ui.clip_rect()));
     ui.add_space(space::MD);
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
     let described: &[&'static str] = if with_selection { &[] } else { &START_EXAMPLES[..1] };

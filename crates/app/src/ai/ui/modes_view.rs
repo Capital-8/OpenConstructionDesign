@@ -128,6 +128,7 @@ fn frame(
             palette_open,
         };
         if lay.work.is_positive() {
+            super::card::set_tab_work(lay.work);
             let mut ui = layer_ui(ctx, "ddc.ai.modes.work", lay.work);
             work(&mut ui, st, &cx, icons, &facts, mode, &offer, &mut acts, &mut hot);
         }

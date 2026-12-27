@@ -318,6 +318,39 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
     assert_eq!(modes::current(), None, "3D opened: the tab gave way");
 }
 
+/// The recent-commands strip in the real Chat tab: a command does not bring it over the
+/// conversation, and from the status bar's button it stands clear of the input.
+#[test]
+fn recent_strip_keeps_off_the_input_of_the_chat_tab() {
+    for size in [(800.0, 520.0), (1000.0, 640.0), (1366.0, 768.0)] {
+        for state in [State::Setup, State::Idle] {
+            let mut sh = tab_in(Lang::De, AiMode::Chat, state);
+            sh.app.run("view.plan");
+            sh.resize(size);
+            sh.settle();
+            sh.app.run("view.zoom_fit");
+            sh.settle();
+            assert!(sh.app.sbar.recent.rect().is_some(), "{size:?} {state:?}: over the plan a command brings it");
+            sh.app.run(AiMode::Chat.command());
+            for n in 0..40 {
+                sh.pass(vec![]);
+                let r = sh.app.sbar.recent.rect();
+                assert!(n < 30 || r.is_none(), "{size:?} {state:?}: over the Chat tab at {r:?}");
+            }
+            let button = egui::pos2(20.0, size.1 - 14.0);
+            for _ in 0..12 {
+                sh.pass(vec![egui::Event::PointerMoved(button)]);
+            }
+            let r = sh.app.sbar.recent.rect().expect("the status bar's button brings the strip");
+            let input: Option<Option<egui::Rect>> = sh.ctx.data(|d| d.get_temp(egui::Id::new("layout.recent_input")));
+            match input.flatten() {
+                Some(i) => assert!(!r.intersects(i), "{size:?} {state:?}: strip {r:?} on the input {i:?}"),
+                None => assert!(state == State::Setup, "{size:?}: the input is not reported"),
+            }
+        }
+    }
+}
+
 /// The AI modes are one segmented switch before the view tabs: a single framed track
 /// holds the three modes and nothing else, so they do not read as three more documents.
 #[test]
