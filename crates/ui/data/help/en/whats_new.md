@@ -1,5 +1,19 @@
 # What's new
 
+## 2.1.3
+- Loads: Loads entered on a filter now count when members, footings and reinforcement are sized. Before, they were left out without a word. Run the sizing again; an engineer must check sizes from earlier versions.
+- Long walls: Every floor a long wall passes under or over now counts its load along its length. Run the sizing again.
+- Quantities: Walls that cross are counted once, and side areas of walls under a roof end at the roof. Figures in existing projects change, most get smaller; walls with joined columns get larger volumes.
+- Mouse: Shift with the middle button turns the view around the selection, Ctrl with it zooms, a double middle click shows the whole model.
+- Grid lines: Moving a grid line takes the beams, braces, trusses, decks and free footings on its crossings along.
+- AI agents: An agent can build, look, check and hand over a project without an open window.
+- Scripts: Running a script again updates what it made instead of adding it a second time. What you changed by hand stays.
+- Families: The Window, Door, Component, light, plumbing, air terminal and equipment tools show a picture of every family that fits, with search and sizes.
+- Materials: The material card takes stiffness, Poisson's ratio and yield strength with their source.
+- Realistic view: Material pictures wrap round columns, pipes and domes without seams. Existing projects look different there on purpose.
+- IFC: Importing a changed file again keeps deleted elements deleted and links in place, and undo takes the whole import back.
+- Older versions: A project with certain turned script bodies cannot be opened by 2.1.2 and older. All others can.
+
 ## 2.1.2
 - Spikes: Straight walls under a pitched roof no longer shoot up in thin spikes at their ends and around windows; no edit is needed.
 - Walls under roofs: Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.

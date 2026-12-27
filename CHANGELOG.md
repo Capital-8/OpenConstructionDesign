@@ -3,11 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.3 (unreleased)
+## 2.1.3 (2026-12-27)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.
 - A pinned fixture stays where it is when a generated house is revised, and the rest is revised.
-- Changing the storey height of a generated house keeps the fixtures that the new plan still has instead of deleting and redrawing them. The reply names every note or property on an element that does go.
+- Changing the storey height of a generated house keeps the fixtures that the new plan still has instead of deleting and redrawing them. The reply names the notes and properties you added to an element that does go.
 - The section box now cuts the model in the browser edition too. Its six arrows are larger, are drawn over the model and keep apart from each other, so each face can be pulled with the mouse, and a hint says when the box does not cut anything yet.
 - Undo of one step with several edits now restores the old values exactly; before, a renamed material could keep its new name in wall and floor layers and quantities, and levels tied to each other could stay at their new height.
 - A distance typed with a minus during a move in 3D goes the other way.
@@ -59,6 +59,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+- Before the first picture of your model goes to an address or a connected AI program, the assistant asks in a window of its own. The address can be read in full and messages do not cover the question. Without your answer no picture is sent; the answer is kept for that address in all projects.
 - Taking back the permission for pictures of the model ends the open talk with the assistant, also when it is taken back for one address or in another window, so pictures sent earlier do not go out again. An open draft of the assistant is dropped with the talk; what you have typed stays.
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
@@ -84,7 +85,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
 - View settings: haze by distance and by height, ripples on water, and optional relief and roughness pictures per material. All are off unless set; old files look as before.
-- On Windows without a graphics card, turning a shaded view at the Balanced level is faster, because sun shadows that did not change are kept. While the view turns, shadows close to the viewer can lag behind; they are exact again as soon as it stops. Scenes with trees do not gain from this. At the Balanced level, a still shaded view is no longer redrawn once it is finished. Trees in a still view come to rest; they move while the view turns.
+- On Windows without a graphics card, turning a shaded view at the Balanced level is faster in models of about 20,000 elements, because sun shadows that did not change are kept. In models of about 100,000 elements it is slower than in 2.1.2, while more of the model is shown during the turn; the complete picture appears much sooner after opening the view. While the view turns, shadows close to the viewer can lag behind; they are exact again as soon as it stops. Scenes with trees do not gain from this. At the Balanced level, a still shaded view is no longer redrawn once it is finished. Trees in a still view come to rest; they move while the view turns.
 - After a reveal has played, the sun shadows now match what is shown, even when the camera has not moved.
 
 ### Families
@@ -184,6 +185,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - In projects from 2.1.2 or earlier where a new element took the number of a deleted imported one, not every mix-up can be told apart afterwards: an imported element edited there may no longer follow its IFC file, the next import can still change a grid, zone, room separator, system or mesh that was drawn there, and rolling back an old AI step that deleted a mesh or grid brings it back without its link to the file.
 - In a generated school with several wings, the two stairs of a side wing can stand next to each other. Check the second way out of that wing.
 - When a house revision removes one of several doors or fixtures of the same kind in a wall or room, a note or property can move to the neighbouring one. Check notes there after a revision.
+- A pinned opening that no longer fits its wall still stops a house revision, with the reason.
+- If you withdraw the permission for pictures while a connected AI program is waiting for a picture, that one picture can still be sent.
 
 ## 2.1.2 (2026-12-25)
 

@@ -1,5 +1,19 @@
 # Novedades
 
+## 2.1.3
+- Cargas: Las cargas introducidas por filtro ya cuentan al dimensionar elementos, cimentaciones y armaduras. Antes se omitían sin avisar. Repita el dimensionado; un ingeniero debe comprobar los tamaños de versiones anteriores.
+- Muros largos: Cada forjado unido a un muro largo cuenta ahora su carga en toda la longitud. Repita el dimensionado.
+- Mediciones: Los muros que se cruzan se cuentan una vez y las áreas laterales de los muros bajo cubierta terminan en la cubierta. Las cifras de proyectos existentes cambian; casi todas bajan; los muros con pilares unidos ganan volumen.
+- Ratón: Mayús con el botón central gira la vista alrededor de la selección, Ctrl con él hace zoom y un doble clic central muestra todo el modelo.
+- Ejes: Al mover un eje se mueven también las vigas, arriostramientos, cerchas, losas y zapatas libres de sus cruces.
+- Agentes de IA: Un agente puede construir, ver, comprobar y entregar un proyecto sin ninguna ventana abierta.
+- Scripts: Ejecutar de nuevo un script actualiza lo que creó en lugar de añadirlo otra vez. Lo cambiado a mano se conserva.
+- Familias: Las herramientas de ventana, puerta, componente, luminaria, sanitarios, difusores y equipos muestran una imagen de cada familia adecuada, con búsqueda y tamaños.
+- Materiales: La ficha del material admite rigidez, coeficiente de Poisson y límite elástico con su fuente.
+- Vista realista: Las imágenes de material rodean columnas, tubos y cúpulas sin costuras. Los proyectos existentes se ven distintos ahí a propósito.
+- IFC: Al importar otra vez un archivo cambiado, lo borrado sigue borrado, los vínculos se conservan y deshacer retira toda la importación.
+- Versiones anteriores: Un proyecto con ciertos cuerpos girados de scripts no se abre en 2.1.2 ni anteriores. Los demás sí.
+
 ## 2.1.2
 - Puntas: Los muros rectos bajo una cubierta inclinada ya no la atraviesan con puntas finas en sus extremos y alrededor de las ventanas; sin editar nada.
 - Muros bajo cubiertas: Los muros rectos que se unen en una esquina bajo una cubierta inclinada la siguen hasta el borde exterior de la esquina.

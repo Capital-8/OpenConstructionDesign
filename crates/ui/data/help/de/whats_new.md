@@ -1,5 +1,19 @@
 # Neuigkeiten
 
+## 2.1.3
+- Lasten: Über einen Filter eingegebene Lasten zählen jetzt bei der Bemessung von Bauteilen, Fundamenten und Bewehrung. Bisher wurden sie ohne Hinweis weggelassen. Bemessung neu starten; Größen aus früheren Versionen muss ein Ingenieur prüfen.
+- Lange Wände: Jede Decke an einer langen Wand berücksichtigt deren Last jetzt über die ganze Länge. Bemessung neu starten.
+- Mengen: Sich kreuzende Wände zählen einmal, und Seitenflächen von Wänden unter einem Dach enden am Dach. Zahlen in bestehenden Projekten ändern sich, meist werden sie kleiner; Wände mit verbundenen Stützen bekommen größere Volumen.
+- Maus: Umschalt mit der mittleren Taste dreht die Ansicht um die Auswahl, Strg mit ihr zoomt, ein Doppelklick damit zeigt das ganze Modell.
+- Rasterlinien: Beim Verschieben gehen Träger, Verbände, Fachwerke, Deckenplatten und freie Fundamente an ihren Kreuzungen mit.
+- KI-Agenten: Ein Agent kann ein Projekt ohne offenes Fenster bauen, ansehen, prüfen und übergeben.
+- Skripte: Ein erneuter Lauf aktualisiert, was das Skript erzeugt hat, statt es doppelt anzulegen. Von Hand Geändertes bleibt.
+- Familien: Die Werkzeuge für Fenster, Türen, Komponenten, Leuchten, Sanitärobjekte, Luftauslässe und Geräte zeigen ein Bild jeder passenden Familie, mit Suche und Größen.
+- Materialien: Die Materialkarte nimmt Steifigkeit, Querdehnzahl und Streckgrenze mit Quelle auf.
+- Realistische Ansicht: Materialbilder laufen ohne Nähte um Stützen, Rohre und Kuppeln. Bestehende Projekte sehen dort absichtlich anders aus.
+- IFC: Beim erneuten Import einer geänderten Datei bleibt Gelöschtes gelöscht, Verknüpfungen bleiben, und Rückgängig nimmt den ganzen Import zurück.
+- Ältere Versionen: Ein Projekt mit bestimmten gedrehten Skriptkörpern lässt sich in 2.1.2 und älter nicht öffnen. Alle anderen schon.
+
 ## 2.1.2
 - Spitzen: Gerade Wände unter einem geneigten Dach schießen an ihren Enden und um Fenster nicht mehr als dünne Spitzen durch das Dach; eine Bearbeitung ist nicht nötig.
 - Wände unter Dächern: Gerade Wände, die unter einem geneigten Dach an einer Ecke zusammentreffen, folgen ihm bis zur Außenkante der Ecke.
