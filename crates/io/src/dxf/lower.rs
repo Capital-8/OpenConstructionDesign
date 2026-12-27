@@ -459,7 +459,7 @@ fn polyline(rec: &[Pair], verts: &[&[Pair]], out: &mut Vec<Lowered>) {
         // polygon mesh M×N: rows and columns
         let (m, n) = (getf(rec, 71, 0.0) as usize, getf(rec, 72, 0.0) as usize);
         let pts: Vec<(f64, f64)> = verts.iter().map(|v| xy(v)).collect();
-        if m == 0 || n == 0 || pts.len() < m * n {
+        if m == 0 || n == 0 || m.checked_mul(n).is_none_or(|k| pts.len() < k) {
             return;
         }
         let c = common_of(rec, true);
@@ -1080,6 +1080,8 @@ pub fn pattern_segments(
     cap: usize,
 ) -> Option<Vec<((f64, f64), (f64, f64))>> {
     let mut out = vec![];
+    // edge tests over all pattern lines: a hostile spacing must not run for minutes
+    let (edges, mut work) = (loops.iter().map(Vec::len).sum::<usize>(), 0usize);
     let pts = loops.iter().flatten();
     let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
     for p in pts {
@@ -1113,11 +1115,15 @@ pub fn pattern_segments(
             (nmin / step).min(nmax / step).floor() as i64,
             (nmin / step).max(nmax / step).ceil() as i64,
         );
-        if (k1 - k0) as usize > cap {
+        if k1.saturating_sub(k0) as u64 > cap as u64 {
             return None;
         }
         let period: f64 = pl.dashes.iter().map(|x| x.abs()).sum();
         for k in k0..=k1 {
+            work = work.saturating_add(edges);
+            if work > 50_000_000 {
+                return None;
+            }
             let o = (
                 pl.base.0 + nrm.0 * step * k as f64,
                 pl.base.1 + nrm.1 * step * k as f64,
@@ -1161,6 +1167,9 @@ pub fn pattern_segments(
                                 }
                             }
                             t += len;
+                            if out.len() > cap {
+                                return None;
+                            }
                             if t >= *t1 {
                                 break;
                             }
