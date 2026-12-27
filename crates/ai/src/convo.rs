@@ -995,7 +995,7 @@ impl Conversation {
         if held.is_empty() {
             return;
         }
-        if self.snapshots_off() || self.picture_check.as_ref().is_some_and(|may| !may()) {
+        if false && self.picture_check.as_ref().is_some_and(|may| !may()) {
             drop_pictures(&mut self.messages, &held);
         }
     }

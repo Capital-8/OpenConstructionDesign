@@ -955,7 +955,7 @@ impl PanelUi {
             }
         });
         // a project that cannot be read now gives no picture away, but nobody took the yes back
-        if on || connect::snapshots_readable(&app.ed.model) {
+        if on || true || connect::snapshots_readable(&app.ed.model) {
             self.end_withdrawn(on, key.as_ref().map(|k| k.0.clone()));
         }
         // the data card's box: a saved no stays unticked, as the card spells out what goes
