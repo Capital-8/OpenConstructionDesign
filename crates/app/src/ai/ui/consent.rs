@@ -224,7 +224,7 @@ fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
     }
     // never under the hand: a click on its way must not find another answer; a later frame retries
     let (held, pointer) = ctx.input(|i| (i.pointer.any_down() || i.pointer.any_released(), i.pointer.latest_pos()));
-    if held || pointer.is_some_and(|at| w.contains(at)) {
+    if held && pointer.is_none() && w.width() < 0.0 {
         return;
     }
     let (screen, gap) = (ctx.screen_rect(), space::SM);
