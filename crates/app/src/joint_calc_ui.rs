@@ -144,6 +144,24 @@ fn report(c: &Progress, now: &mut Option<Stage>, s: Stage, done: usize, all: usi
     !c.is_cancelled()
 }
 
+/// A solve that Cancel stopped is a cancelled job, not a frame that could not be calculated.
+fn work(
+    ed: &mut Editor,
+    conn: i64,
+    c: &Progress,
+    mut seen: impl FnMut(Stage),
+) -> Result<Result<JointForces, JointError>, String> {
+    let mut now = None;
+    let r = calculate(ed, conn, &mut |s, done, all| {
+        seen(s);
+        report(c, &mut now, s, done, all)
+    });
+    if c.is_cancelled() {
+        return Err(crate::jobs::CANCELLED.into());
+    }
+    Ok(r)
+}
+
 /// Calculates on a copy of the project off the UI thread, with the task card and its Cancel.
 pub fn start(a: &mut EditorApp, conn: i64) -> bool {
     let started = crate::export_job::start_copy(
@@ -151,10 +169,7 @@ pub fn start(a: &mut EditorApp, conn: i64) -> bool {
         TITLE,
         STAGES,
         None,
-        move |ed, c| {
-            let mut now = None;
-            Ok(calculate(ed, conn, &mut |s, done, all| report(c, &mut now, s, done, all)))
-        },
+        move |ed, c| work(ed, conn, c, |_| {}),
         move |a, r: Result<Result<JointForces, JointError>, String>| {
             let Some((conn, key)) = a.joint_calc.run.take() else { return };
             let got = match r {
@@ -358,7 +373,11 @@ fn member(out: &mut Vec<(String, bool)>, r: &MemberResult, u: Units, [stress, fo
         ];
         out.push((tr(key, &args.each_ref().map(|a| (a.0, a.1.as_str()))), false));
         out.extend(used("joint.use.bolts", b.of.ratio));
-        out.extend(used("joint.use.bearing", b.of.bearing));
+        if let Some(w) = &b.bearing {
+            let (text, bad) = (tr("joint.use.bearing", &[("p", &percent(w.of))]), w.of > 1.0);
+            // the line above names the set of the bolts
+            out.push((if w.set == b.set { text } else { format!("{text} ({})", w.set) }, bad));
+        }
     }
     if let Some(w) = &r.weld {
         let args = [("leg", leg(w.of.leg, u)), ("s", with(w.of.stress, stress, 1)), ("set", w.set.clone())];

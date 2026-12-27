@@ -5,7 +5,7 @@
 
 use ddc_fem::{CaseResult, Options, Watch};
 use ddc_geom::steel::load::{check_loaded, covered, Action, BoltUse, MemberUse, Strengths, WeldUse};
-use ddc_geom::steel::Conn;
+use ddc_geom::steel::{Conn, ConnKind};
 use ddc_geom::{v3, V3};
 use ddc_model::{member_key, Model};
 
@@ -77,6 +77,16 @@ struct At {
     end: usize,
 }
 
+/// How far from the node of a joint the frame may end its member (the cut at the face of a deep
+/// support), m.
+const REACH: f64 = 0.5;
+
+/// The end at the joint of a member `len` long, its ends `s` and `e` from the node; a member that
+/// runs past the joint has none.
+fn near_end(s: f64, e: f64, len: f64) -> Option<usize> {
+    (s.min(e) <= REACH.min(len / 4.0)).then_some(usize::from(e < s))
+}
+
 /// Where the joined members end at the node. The first member of every kind but a foot plate is
 /// the support the others are fixed to: it brings nothing of its own.
 fn ends(o: &RunOutcome, conn: &Conn, members: &[(String, i64)]) -> Option<Vec<At>> {
@@ -88,19 +98,44 @@ fn ends(o: &RunOutcome, conn: &Conn, members: &[(String, i64)]) -> Option<Vec<At
         let (a, b) = (mine().next()?, mine().next_back()?);
         let far = |p: P3| (v(p) - conn.node).len();
         let (s, e) = (far(o.input.segs[a].start), far(o.input.segs[b].end));
-        out.push(if s <= e { At { member: i, seg: a, end: 0 } } else { At { member: i, seg: b, end: 1 } });
+        let end = near_end(s, e, mine().map(|k| o.input.segs[k].len).sum())?;
+        out.push(At { member: i, seg: [a, b][end], end });
     }
     Some(out)
 }
 
-/// End forces act on the member: the joint gets the opposite.
-fn actions(o: &RunOutcome, at: &[At], r: &CaseResult) -> Vec<Action> {
+/// End forces act on the member: the joint gets the opposite. At the end `end` of a solver member:
+/// the point, the direction into the member, force and moment.
+fn end_force(o: &RunOutcome, r: &CaseResult, seg: usize, end: usize) -> [V3; 4] {
+    let (s, q) = (&o.input.segs[seg], &r.end_forces[seg][end]);
+    let world = |k: usize| v(s.x) * -q[k] + v(s.y) * -q[k + 1] + v(s.z) * -q[k + 2];
+    let (p, out) = if end == 0 { (s.start, v(s.x)) } else { (s.end, -v(s.x)) };
+    [v(p), out, world(0), world(3)]
+}
+
+/// All that the foot of a column carries, at the point `at`: what the support gives back, or on a
+/// frame below the plate the forces of everything that rises from it.
+fn whole_foot(o: &RunOutcome, r: &CaseResult, a: &At, at: V3) -> Option<(V3, V3)> {
+    let fr = &o.input.frame;
+    let node = |seg: usize, end: usize| if end == 0 { fr.members[seg].i } else { fr.members[seg].j };
+    let foot = node(a.seg, a.end);
+    let held = |s: &ddc_fem::Support| s.node == foot && s.dof[..3].iter().any(|d| *d != ddc_fem::Restraint::Free);
+    if fr.supports.iter().any(held) {
+        let (_, q) = r.reactions.iter().find(|x| x.0 == foot)?;
+        let (f, m) = (v3(-q[0], -q[1], -q[2]), v3(-q[3], -q[4], -q[5]));
+        return Some((f, m + (v(fr.nodes[foot]) - at).cross(f)));
+    }
+    let ends = (0..fr.members.len()).flat_map(|k| [(k, 0), (k, 1)]).filter(|(k, e)| node(*k, *e) == foot);
+    let up = ends.map(|(k, e)| end_force(o, r, k, e)).filter(|x| x[1].z > 0.1);
+    Some(up.fold((V3::default(), V3::default()), |(f, m), [p, _, g, n]| (f + g, m + n + (p - at).cross(g))))
+}
+
+fn actions(o: &RunOutcome, conn: &Conn, at: &[At], r: &CaseResult) -> Vec<Action> {
     at.iter()
         .map(|a| {
-            let (s, q) = (&o.input.segs[a.seg], &r.end_forces[a.seg][a.end]);
-            let world = |k: usize| v(s.x) * -q[k] + v(s.y) * -q[k + 1] + v(s.z) * -q[k + 2];
-            let (p, out) = if a.end == 0 { (s.start, v(s.x)) } else { (s.end, -v(s.x)) };
-            Action { member: a.member, at: v(p), out, f: world(0), m: world(3) }
+            let [p, out, f, m] = end_force(o, r, a.seg, a.end);
+            let whole = (conn.kind == ConnKind::FootPlate).then(|| whole_foot(o, r, a, p)).flatten();
+            Action { member: a.member, at: p, out, f, m, whole }
         })
         .collect()
 }
@@ -137,7 +172,7 @@ pub fn joint_forces_watched(
     if !factored {
         used = o.solution.cases.iter().collect();
     }
-    let sets = used.iter().map(|r| JointSet { name: r.name.clone(), actions: actions(&o, &at, r) }).collect();
+    let sets = used.iter().map(|r| JointSet { name: r.name.clone(), actions: actions(&o, &c, &at, r) }).collect();
     Ok(JointForces { conn: c, members: rep.spec.members, sets, factored, status: o.status })
 }
 
@@ -148,11 +183,19 @@ pub struct Worst<T> {
     pub of: T,
 }
 
+/// Bearing has its worst set of its own: the most sheared bolt need not be the most used one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorstBolt {
+    pub set: String,
+    pub of: BoltUse,
+    pub bearing: Option<Worst<f64>>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct MemberResult {
     pub member: usize,
     /// One per direction of bolts.
-    pub bolts: Vec<Worst<BoltUse>>,
+    pub bolts: Vec<WorstBolt>,
     pub weld: Option<Worst<WeldUse>>,
     /// Under some set a moment stays that the arrangement cannot carry.
     pub unmet: bool,
@@ -160,14 +203,10 @@ pub struct MemberResult {
     pub moment: f64,
 }
 
-fn bolt_rank(b: &BoltUse) -> f64 {
-    b.ratio.unwrap_or(0.0).max(b.bearing.unwrap_or(0.0))
-}
-
 impl MemberResult {
     /// Highest ratio of all; none while no strength is given.
     pub fn ratio(&self) -> Option<f64> {
-        let b = self.bolts.iter().flat_map(|b| [b.of.ratio, b.of.bearing]);
+        let b = self.bolts.iter().flat_map(|b| [b.of.ratio, b.bearing.as_ref().map(|w| w.of)]);
         b.chain([self.weld.as_ref().and_then(|w| w.of.ratio)]).flatten().reduce(f64::max)
     }
 }
@@ -227,7 +266,11 @@ fn first(u: MemberUse, set: &str, moment: f64) -> MemberResult {
     let set = || set.to_string();
     MemberResult {
         member: u.member,
-        bolts: u.bolts.into_iter().map(|of| Worst { set: set(), of }).collect(),
+        bolts: u
+            .bolts
+            .into_iter()
+            .map(|of| WorstBolt { set: set(), bearing: of.bearing.map(|of| Worst { set: set(), of }), of })
+            .collect(),
         weld: u.weld.map(|of| Worst { set: set(), of }),
         unmet: u.unmet,
         moment,
@@ -239,16 +282,54 @@ fn merge(r: &mut MemberResult, u: MemberUse, set: &str, moment: f64) {
     r.moment = r.moment.max(moment);
     // the bolts of a joint do not depend on the forces: the groups come in the same order
     for (w, of) in r.bolts.iter_mut().zip(u.bolts) {
-        let more = bolt_rank(&of)
-            .total_cmp(&bolt_rank(&w.of))
+        if of.bearing > w.bearing.as_ref().map(|b| b.of) {
+            w.bearing = of.bearing.map(|of| Worst { set: set.to_string(), of });
+        }
+        let used = |b: &BoltUse| b.ratio.unwrap_or(0.0);
+        let more = used(&of)
+            .total_cmp(&used(&w.of))
             .then((of.shear + of.tension).total_cmp(&(w.of.shear + w.of.tension)));
         if more.is_gt() {
-            *w = Worst { set: set.to_string(), of };
+            (w.set, w.of) = (set.to_string(), of);
         }
     }
     if let (Some(w), Some(of)) = (&mut r.weld, u.weld) {
         if of.stress > w.of.stress {
             *w = Worst { set: set.to_string(), of };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_member_that_runs_past_the_joint_has_no_end_there() {
+        assert_eq!((near_end(0.1, 5.9, 6.0), near_end(5.9, 0.1, 6.0)), (Some(0), Some(1)));
+        assert_eq!(near_end(3.0, 3.0, 6.0), None);
+        assert_eq!(near_end(0.4, 0.5, 0.9), None, "a short member through the joint");
+    }
+
+    #[test]
+    fn each_ratio_keeps_the_set_that_gives_its_worst() {
+        let bolt = |ratio: f64, bearing: f64| BoltUse {
+            count: 4,
+            size: "M20".into(),
+            anchor: false,
+            shear: 1.0,
+            tension: 1.0,
+            ratio: Some(ratio),
+            bearing: Some(bearing),
+        };
+        let one = |b: BoltUse| MemberUse { member: 0, bolts: vec![b], weld: None, unmet: false };
+        for (a, b) in [((0.9, 0.5), (0.6, 1.2)), ((0.6, 1.2), (0.9, 0.5))] {
+            let mut r = first(one(bolt(a.0, a.1)), "A", 0.0);
+            merge(&mut r, one(bolt(b.0, b.1)), "B", 0.0);
+            let w = &r.bolts[0];
+            assert_eq!((w.of.ratio, w.bearing.as_ref().map(|x| x.of)), (Some(0.9), Some(1.2)));
+            assert_ne!(w.set, w.bearing.as_ref().unwrap().set);
+            assert_eq!(verdict(&[r]), Verdict::Fails);
         }
     }
 }
