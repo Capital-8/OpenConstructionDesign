@@ -481,6 +481,8 @@ pub struct Editor {
     pub heavy: Option<crate::heavy::Heavy>,
     /// The recompute index of a large model just opened (`index_bg`).
     pub(crate) index_job: index_bg::IndexJob,
+    /// Project number and file of the model the last swap replaced.
+    swapped_from: (Option<i64>, Option<std::path::PathBuf>),
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
@@ -710,6 +712,7 @@ impl Editor {
             hosted: Default::default(),
             heavy: None,
             index_job: Default::default(),
+            swapped_from: (None, None),
             bg: false,
             #[cfg(test)]
             compose_delay: Default::default(),
@@ -750,6 +753,17 @@ impl Editor {
         self.swap_model(m, None)
     }
 
+    fn identity(&self) -> (Option<i64>, Option<std::path::PathBuf>) {
+        let uid = self.model.sql().query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0)).ok();
+        (uid, self.project.path().map(std::path::Path::to_path_buf))
+    }
+
+    /// The last swap loaded the same project again: its element ids still mean the same elements.
+    /// Another file with the same number (a copy) counts as another project.
+    pub(crate) fn same_project_as_before(&self) -> bool {
+        self.swapped_from.0.is_some() && self.identity() == self.swapped_from
+    }
+
     /// `replace_model` that also shows `level`. The new model must load first: if it does not,
     /// the old model, its file, level and history all stay.
     pub(crate) fn swap_model(
@@ -757,6 +771,7 @@ impl Editor {
         m: Model,
         level: Option<i64>,
     ) -> Result<(), ddc_model::Error> {
+        let from = self.identity();
         let (old, old_level) = (std::mem::replace(&mut self.model, m), self.level);
         self.fresh_revision();
         // room ids and the change journal belong to the old model: its flags must not carry over
@@ -772,6 +787,7 @@ impl Editor {
             let _ = self.reload();
             return Err(e);
         }
+        self.swapped_from = from;
         crate::shell::xlsx_applied::on_model_replaced(&old, &self.model);
         drop(old);
         // only what opening could not finish: nothing otherwise

@@ -512,6 +512,13 @@ impl Nav {
         t
     }
 
+    pub(crate) fn forget_element_state(&mut self) {
+        self.set_view_hidden(HashSet::new());
+        (self.current, self.temp, self.focus, self.level_view) = (None, None, None, None);
+        self.rules.clear();
+        self.pending.clear();
+    }
+
     /// Hidden elements of the open view (empty — the view hides nothing).
     pub fn set_view_hidden(&mut self, h: HashSet<Sel>) {
         if h != self.view_hidden {

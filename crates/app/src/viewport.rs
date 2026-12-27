@@ -232,6 +232,18 @@ impl Viewport {
         v
     }
 
+    /// Another project: the section cuts and whatever names an element of the old one go; the
+    /// camera and the style stay.
+    pub(crate) fn forget_element_state(&mut self) {
+        (self.section_box, self.section_plane, self.free, self.turn, self.face_pick) = (None, None, None, 0.0, false);
+        (self.selected, self.click_ray, self.highlight, self.hovered, self.hover_range) = (None, None, None, None, None);
+        self.sel_set = std::sync::Arc::from(Vec::new());
+        self.sel_cache = Default::default();
+        self.boxed = Default::default();
+        self.nav.forget_element_state();
+        self.e3.forget_element_state();
+    }
+
     /// Selection, hover and theme are the editor's: a second view shows them like the first.
     pub fn share_from(&mut self, main: &Viewport) {
         self.highlight = main.highlight;

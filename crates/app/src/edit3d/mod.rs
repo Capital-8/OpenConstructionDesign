@@ -360,6 +360,19 @@ impl Edit3d {
         self.cache.release()
     }
 
+    /// Another project: targets, grips and measurements named elements of the old one.
+    pub(crate) fn forget_element_state(&mut self) {
+        self.sel.clear();
+        self.mirror.clear();
+        (self.hover, self.snap, self.drag, self.body, self.create) = (None, None, None, None, None);
+        (self.edit_dim, self.grip_cache, self.vis_key, self.cycle_at) = (None, None, None, None);
+        self.measure = Default::default();
+        self.ms = Default::default();
+        self.comp_dims = Default::default();
+        self.vis = Default::default();
+        self.pick3.clear();
+    }
+
     /// Scene target map from `scene3d::compose` (called when the scene is rebuilt).
     pub fn set_ext(&mut self, ext: Vec<Target>) {
         self.ext = ext;
