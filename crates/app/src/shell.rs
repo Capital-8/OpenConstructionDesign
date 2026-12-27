@@ -569,6 +569,15 @@ fn letter_of(press: &egui::Event, text: &egui::Event) -> bool {
     c.is_alphabetic() && (!c.is_ascii() || same(*key) || physical_key.is_some_and(same))
 }
 
+/// A plan lower than this has no height to spare for its scale bar beside a card and a popup.
+const LOW_PLAN: f32 = 480.0;
+/// The card of an empty model shows its title and captions from this height on.
+const TIGHT_CARD: f32 = 256.0;
+/// What that card always keeps, its one row and the links: a message over the popup may be tall.
+const ROW_CARD: f32 = 82.0;
+/// The narrowest plan that takes the popup of a newer version, then cut to its title.
+const POPUP_MIN_W: f32 = 232.0;
+
 impl EditorApp {
     pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
@@ -1648,20 +1657,45 @@ impl EditorApp {
         crate::save::frame(self, ctx);
         crate::file_pick::frame(self, ctx);
 
-        let stack = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts")));
-        let stack = stack.map_or(egui::vec2(ddc_ui::theme::layout::TOAST_W, widgets::toasts::CARD_H), |r| r.size());
+        // the card of an empty model needs the height in a low plan: the popup may hide the scale
+        let low = self.plan.welcome && area.height() < LOW_PLAN && self.update_popup_rect(ctx).is_some();
+        let edge = self.popup_edge(ctx);
         let s = &mut self.sh;
-        let taken = crate::foot::rects(ctx);
+        let taken = if low { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
         let base = d.row + self.chrome.tasks.window_h;
-        let bottom = crate::foot::toast_base(ctx.screen_rect(), area, base, stack, &taken);
-        self.chrome.tasks.toast_base = bottom;
+        // what tells about updates stands beside an open panel, never over its buttons
+        let mut screen = ctx.screen_rect();
+        let mut room = screen;
+        s.toasts.one_line = s.toasts.live.iter().any(|t| crate::update::is_popup(t) || crate::update::is_note(t));
+        if s.toasts.one_line {
+            screen.max.x = edge;
+            room = egui::Rect::from_min_max(area.min, screen.max);
+        }
+        let stack = widgets::toasts::wanted(ctx, &s.toasts);
+        let mut bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
+        let own = egui::Rect::from_min_max(ctx.screen_rect().min, egui::pos2(edge, ctx.screen_rect().max.y));
+        let mut taken = if self.plan.welcome && area.height() < LOW_PLAN { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
+        let button = crate::plan_view::describe_button(ctx);
+        taken.extend(button);
+        self.chrome.tasks.popup_base = crate::foot::toast_base(own, area, base, crate::update::POPUP_ROOM, &taken);
         // a message never lies over the question about pictures: beside it, or after the answer
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();
-        if let Some(r) = ask.filter(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, *r)) {
+        // the popup alone goes above the button of the start card: its height does not follow its place
+        let alone = s.toasts.one_line && s.toasts.live.len() == 1;
+        let lifted = |bottom: f32, keep: &[egui::Rect]| {
+            let r = widgets::toasts::place(ctx, &s.toasts, bottom, room, keep);
+            let on = |b: &egui::Rect| alone && r.intersects(b.expand(crate::foot::STEP - 0.5));
+            let up = |b: egui::Rect| room.bottom() - b.top();
+            button.filter(on).map(up).filter(|u| room.bottom() - u - r.height() > area.top() + crate::foot::STEP).map_or(bottom, |u| u.max(bottom))
+        };
+        bottom = lifted(bottom, &keep);
+        if let Some(r) = ask.filter(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *r)) {
             keep.insert(0, r);
+            bottom = lifted(bottom, &keep);
         }
-        let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, r));
+        self.chrome.tasks.toast_base = bottom;
+        let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, r));
         crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
@@ -1674,7 +1708,7 @@ impl EditorApp {
             widgets::toasts::hold(ctx);
             None
         } else {
-            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &keep)
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, room, &keep)
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
@@ -1714,6 +1748,19 @@ impl EditorApp {
         self.ribbon_types_sync(ctx);
         // an open or import started by a command this frame shows its window in this frame
         load_win::window(self, ctx);
+    }
+
+    /// The right edge of the room of the popup and the note about updates: that of the plan beside an open panel, else the window's.
+    pub(crate) fn popup_edge(&self, ctx: &egui::Context) -> f32 {
+        let right = ctx.screen_rect().right();
+        let plan = self.chrome.fold.canvas.filter(|_| !self.chrome.start.open);
+        plan.filter(|p| right - p.right() > 1.5 * fold::RAIL_W && p.width() > POPUP_MIN_W).map_or(right, |p| p.right())
+    }
+
+    /// Where the popup of a newer version stands, while it does.
+    fn update_popup_rect(&self, ctx: &egui::Context) -> Option<egui::Rect> {
+        let up = self.sh.toasts.live.iter().any(crate::update::is_popup);
+        up.then(|| ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts")))).flatten()
     }
 
     /// First run / empty model: welcome card over the plan — new, open, import, recent files
@@ -1772,17 +1819,27 @@ impl EditorApp {
                 .press_origin()
                 .filter(|_| i.pointer.button_pressed(egui::PointerButton::Primary))
         });
-        if pressed.is_some_and(|p| area.contains(p) && !last.contains(p)) {
+        let popup = self.update_popup_rect(ctx);
+        if pressed.is_some_and(|p| area.contains(p) && !last.contains(p) && !popup.is_some_and(|r| r.contains(p))) {
             self.welcome_closed = true;
             self.plan.welcome = self.chooser_visible();
             return;
         }
         let th = &self.sh.theme;
         let w = 600.0f32.min(area.width() - 24.0);
-        let pad = 24.0f32;
         if w < 320.0 {
             return;
         }
+        // the card ends above the popup of a newer version: none of its buttons is covered
+        let mut room = area;
+        if let Some(p) = popup.filter(|p| p.intersects(area)) {
+            if p.left() < area.center().x + w / 2.0 && p.right() > area.center().x - w / 2.0 {
+                room.max.y = (p.top() - ddc_ui::theme::space::SM).max(area.top() + ROW_CARD).min(area.bottom());
+            }
+        }
+        // too low for its text: the buttons alone, in one row
+        let tight = room.height() < area.height() && room.height() < TIGHT_CARD;
+        let pad = if tight { 6.0f32 } else { 24.0 };
         let cat = &self.sh.cat;
         let rtl = cat.lang.is_rtl();
         // shaped before layout: the end-of-pass net keeps the width of the unjoined letters
@@ -1833,13 +1890,13 @@ impl EditorApp {
             .fade_in(false)
             .fixed_pos(egui::pos2(
                 (area.center().x - w / 2.0).round(),
-                (area.top() + (area.height() * 0.14).clamp(24.0, 120.0)).round(),
+                (room.top() + (room.height() * 0.14).clamp(24.0, 120.0)).round(),
             ))
             // on a low window the card moves up, then scrolls: the bars round the canvas stay free
-            .constrain_to(area)
+            .constrain_to(room)
             .show(ctx, |ui| {
                 use crate::ui_kit::KitScroll as _;
-                let max_h = (area.height() - 2.0 * (pad + 1.0)).max(0.0);
+                let max_h = (room.height() - 2.0 * (pad + 1.0)).max(0.0);
                 egui::Frame::new()
                     .fill(th.c("bg.elevated"))
                     .stroke(egui::Stroke::new(1.0, th.c("border.overlay")))
@@ -1855,14 +1912,16 @@ impl EditorApp {
                         let side = if rtl { egui::Align::Max } else { egui::Align::Min };
                         scroll.kit_show(ui, |ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
-                            ui.label(
-                                RichText::new(crate::brand::PRODUCT)
-                                    .font(th.font(Role::Heading))
-                                    .color(th.c("text.primary")),
-                            );
-                            ui.add_space(4.0);
-                            widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
-                            ui.add_space(16.0);
+                            if !tight {
+                                ui.label(
+                                    RichText::new(crate::brand::PRODUCT)
+                                        .font(th.font(Role::Heading))
+                                        .color(th.c("text.primary")),
+                                );
+                                ui.add_space(4.0);
+                                widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
+                                ui.add_space(16.0);
+                            }
                             let gap = 8.0;
                             let tw = (ui.available_width() - 2.0 * gap) / 3.0;
                             // a caption wraps inside its tile; the tiles share one height
@@ -1881,13 +1940,13 @@ impl EditorApp {
                                 })
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
-                            let tile_h = (64.0 + sub_h + 12.0).max(88.0);
+                            let tile_h = if tight { 40.0 } else { (64.0 + sub_h + 12.0).max(88.0) };
                             // a caption of two lines takes its line from the gaps below: the card
                             // keeps its size and covers no more of the plan
-                            let spare = ((tile_h - 88.0) / 18.0).min(1.0);
+                            let spare = if tight { 1.0 } else { ((tile_h - 88.0) / 18.0).min(1.0) };
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = gap;
-                                for (((id, icon, keys), title, _), sub) in tiles.iter().zip(subs) {
+                                for (((id, icon, keys), title, hint), sub) in tiles.iter().zip(subs) {
                                     let (r, resp) = ui.allocate_exact_size(
                                         egui::vec2(tw, tile_h),
                                         egui::Sense::click(),
@@ -1908,30 +1967,35 @@ impl EditorApp {
                                     );
                                     let px = ddc_ui::theme::icon_size::MD;
                                     let ic = egui::Rect::from_min_size(
-                                        r.min + egui::vec2(12.0, 12.0),
+                                        r.min + egui::vec2(12.0, if tight { (tile_h - px) / 2.0 } else { 12.0 }),
                                         egui::Vec2::splat(px),
                                     );
                                     let ic = ddc_ui::widgets::ribbon::mirror(rtl, r, ic);
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
+                                    let beside = if tight { px + 8.0 } else { 0.0 };
                                     // ordered for the card's own language, then cut as `widgets::elide` cuts
                                     let fmt = egui::TextFormat::simple(th.font(Role::BodyStrong), th.c("text.primary"));
                                     let mut job = egui::text::LayoutJob::single_section(shaped(title), fmt);
-                                    job.wrap = egui::text::TextWrapping::truncate_at_width((tw - 24.0).max(1.0));
+                                    job.wrap = egui::text::TextWrapping::truncate_at_width((tw - 24.0 - beside).max(1.0));
                                     let tg = ui.painter().layout_job(job);
-                                    let tx = if rtl { r.right() - 12.0 - tg.size().x } else { r.left() + 12.0 };
+                                    let tx = if rtl { r.right() - 12.0 - beside - tg.size().x } else { r.left() + 12.0 + beside };
+                                    let ty = if tight { ((tile_h - tg.size().y) / 2.0).round() } else { 44.0 };
                                     ui.painter().galley(
-                                        egui::pos2(tx, r.top() + 44.0),
+                                        egui::pos2(tx, r.top() + ty),
                                         tg,
                                         th.c("text.primary"),
                                     );
                                     // a right-aligned galley is placed by its right edge
                                     let sx = if rtl { r.right() - 12.0 } else { r.left() + 12.0 };
-                                    ui.painter().galley(
-                                        egui::pos2(sx, r.top() + 64.0),
-                                        sub,
-                                        th.c("text.secondary"),
-                                    );
-                                    if !keys.is_empty() {
+                                    if !tight {
+                                        ui.painter().galley(
+                                            egui::pos2(sx, r.top() + 64.0),
+                                            sub,
+                                            th.c("text.secondary"),
+                                        );
+                                    }
+                                    let resp = if tight { resp.on_hover_text(hint.as_str()) } else { resp };
+                                    if !tight && !keys.is_empty() {
                                         widgets::paint_keycaps(
                                             ui.painter(),
                                             th,
@@ -1954,7 +2018,7 @@ impl EditorApp {
                                     }
                                 }
                             });
-                            ui.add_space(12.0 - 4.0 * spare);
+                            ui.add_space(if tight { 4.0 } else { 12.0 - 4.0 * spare });
                             ui.horizontal(|ui| {
                                 if crate::ui_kit::link_named(ui, &shaped(&tutorial), &tutorial).clicked() {
                                     fire.push("help.tutorial".into());
