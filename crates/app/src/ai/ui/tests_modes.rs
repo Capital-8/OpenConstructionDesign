@@ -1207,6 +1207,71 @@ fn snap_consent_question_holds_an_address_of_any_length() {
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
 
+/// Only "Allow" waits until a text that scrolls is read: "No" never does, and a window with
+/// room for the whole text frees it again.
+#[test]
+fn snap_consent_question_waits_only_while_there_is_more_to_read() {
+    for lang in [Lang::En, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, crate::win_geom::MIN);
+        sh.app.prefs.ai_pictures.clear();
+        connect();
+        let name = format!("https://{}", "a".repeat(if lang == Lang::En { 700 } else { 1300 }));
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((name.clone(), name));
+        });
+        for (size, free) in [(crate::win_geom::MIN, false), ((1600.0, 1000.0), true), (crate::win_geom::MIN, false), ((1920.0, 1080.0), true)] {
+            sh.resize(size);
+            sh.settle();
+            sh.settle();
+            super::kit::probe::take();
+            sh.pass(vec![]);
+            let seen = super::kit::probe::take();
+            let on = |k: &str| seen.iter().rev().find(|b| b.label == cat.t(k)).map(|b| b.enabled);
+            assert_eq!(on("ai.pictures.allow"), Some(free), "{lang:?} {size:?}: Allow");
+            assert_eq!(on("ai.consent.no"), Some(true), "{lang:?} {size:?}: No");
+        }
+    }
+}
+
+/// The next address is read from its start, however far the one before it was scrolled.
+#[test]
+fn snap_consent_question_starts_the_next_address_at_its_top() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, crate::win_geom::MIN);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let allowed = |sh: &mut Shell| {
+        sh.settle();
+        super::kit::probe::take();
+        sh.pass(vec![]);
+        super::kit::probe::take().iter().any(|b| b.label == cat.t("ai.pictures.allow") && b.enabled)
+    };
+    let ask = |host: &str| {
+        let name = format!("https://{host}{}", "a".repeat(700));
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((name.clone(), name));
+        });
+    };
+    ask("one");
+    sh.settle();
+    assert!(!allowed(&mut sh), "nothing is read yet");
+    let w = sh.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.ai.pictures.window"))).unwrap();
+    sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+    for _ in 0..20 {
+        sh.pass(vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -400.0),
+            modifiers: egui::Modifiers::NONE,
+        }]);
+    }
+    assert!(allowed(&mut sh), "read to its end");
+    ask("two");
+    assert!(!allowed(&mut sh), "the next address was not read");
+}
+
 /// Messages never lie over the question: with no room beside it they wait for the answer, no
 /// older for the wait, and show then.
 #[test]
