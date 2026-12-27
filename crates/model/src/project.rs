@@ -100,6 +100,7 @@ fn backup_into(
 ) -> Result<(), Error> {
     let mut out = Connection::open(tmp)?;
     {
+        let _s = crate::perf::span("save.copy");
         let b = Backup::new(src, &mut out)?;
         let mut waited = 0;
         loop {
@@ -122,9 +123,11 @@ fn backup_into(
     }
     out.execute_batch("PRAGMA journal_mode=DELETE;")?;
     if check {
+        let _s = crate::perf::span("save.quick_check");
         file::quick(&out)?;
     }
     out.close().map_err(|(_, e)| Error::Db(e))?;
+    let _s = crate::perf::span("save.sync");
     fs::OpenOptions::new().write(true).open(tmp)?.sync_all()?;
     Ok(())
 }
@@ -250,6 +253,7 @@ fn replace(
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
     settle_log(dst)?;
+    let _s = crate::perf::span("save.rename");
     replace_file(tmp, dst, RENAME_WAIT, on_step)?;
     remove_stale_temps(dst);
     Ok(())
@@ -263,6 +267,7 @@ pub(crate) fn safe_write(
     let tmp = file::tmp_path(dst);
     let mut res = backup_into(src, &tmp, true, &mut *on_step);
     if res.is_ok() {
+        let _s = crate::perf::span("save.stamp");
         res = file::stamp_checksum(&tmp);
     }
     if res.is_ok() {
@@ -933,5 +938,57 @@ mod tests {
         assert!(autosave_file(&d.join("gone.ddc"), &virt, 3).is_err());
         drop(m);
         let _ = fs::remove_dir_all(d);
+    }
+
+    /// What the first save does that later ones do not, phase by phase; a pause between two rows
+    /// of saves tells "first in the process" from "first after a while". Prints, asserts no time.
+    #[test]
+    #[ignore = "measurement, release"]
+    fn save_phases_first_and_later() {
+        let d = dir("save-phases");
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L", 0.0).unwrap();
+        fill(&m, l);
+        let work = d.join("work.ddc");
+        let mut w = Model::open_working(work.to_str().unwrap()).unwrap();
+        let l = w.add_level("L", 0.0).unwrap();
+        fill(&w, l);
+        let pause = || std::thread::sleep(Duration::from_secs(60));
+        let mut n = 0;
+        let mut row = |what: &str, save: &dyn Fn(&Path)| {
+            for k in 0..5 {
+                n += 1;
+                let to = d.join(format!("s{n}.ddc"));
+                let t = Instant::now();
+                let ((), mut got) = crate::perf::scoped(|| save(&to));
+                let all = t.elapsed().as_secs_f64() * 1e3;
+                got.sort_by(|a, b| a.name.cmp(b.name));
+                let parts: Vec<String> = got.iter().map(|p| format!("{} {:.0}", p.name, p.ms)).collect();
+                let mb = fs::metadata(&to).unwrap().len() as f64 / 1e6;
+                eprintln!("SAVE-PHASE {what} {k} {mb:.0} MB {all:.0} ms: {}", parts.join(", "));
+            }
+        };
+        pause();
+        row("memory", &|to| m.save_project_to(to, &mut go).unwrap());
+        pause();
+        row("memory after a pause", &|to| m.save_project_to(to, &mut go).unwrap());
+        row("working file", &|to| save_project_file(&work, to, &mut go).unwrap());
+        pause();
+        row("working file after a pause", &|to| save_project_file(&work, to, &mut go).unwrap());
+        drop((m, w));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// About 35 MB of solids, as many bytes as the 100 000 elements of the scale budget.
+    fn fill(m: &Model, level: i64) {
+        m.db.execute_batch("BEGIN").unwrap();
+        let text = "0.123456789,".repeat(20);
+        for i in 0..110_000 {
+            m.db.prepare_cached("INSERT INTO solid(level,name,kind,void,material,plane,def) VALUES (?1,?2,'extrusion',0,'S355','{}',?3)")
+                .unwrap()
+                .execute(rusqlite::params![level, format!("s{i}"), format!("{{\"n\":{i},\"t\":\"{text}\"}}")])
+                .unwrap();
+        }
+        m.db.execute_batch("COMMIT").unwrap();
     }
 }

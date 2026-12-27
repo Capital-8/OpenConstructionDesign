@@ -36,7 +36,9 @@ pub enum Verified {
 /// Writes the content checksum of the database file at `path` into its meta.
 pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
     let db = Connection::open(path)?;
+    let s = crate::perf::span("save.stamp.hash");
     let h = crate::compare::content_hash_db(&db)?;
+    drop(s);
     db.execute(
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
         rusqlite::params![CHECKSUM_KEY_V2, format!("{h:016x}")],

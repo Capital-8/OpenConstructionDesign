@@ -177,7 +177,10 @@ pub(crate) fn own_project(db: &Connection) -> bool {
 pub(crate) fn write_seal(db: &Connection) -> Result<(), Error> {
     db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [WRITER_KEY, SEAL_KEY])?;
     stamp_writer(db)?;
-    if first_non_finite(db)?.is_some() {
+    let s = crate::perf::span("save.stamp.scan");
+    let bad = first_non_finite(db)?.is_some();
+    drop(s);
+    if bad {
         return Ok(());
     }
     let who = writer();
