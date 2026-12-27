@@ -114,9 +114,18 @@ pub enum Handle {
     End,
     Height,
     Angle,
+    /// Thickness of a plate that belongs to a connection: the connection rebuilds it.
+    Plate,
+    /// Side `k` (from point `k` to the next) of a straight-sided outline.
+    Side(u32),
     /// Grip of a smooth sweep path (`frame3::GripKey` code).
     Path(u32),
 }
+
+/// Side grip codes start here.
+const SIDE: u32 = 64;
+/// An outline with more sides stands for a curve: its sides are no sizes.
+const MAX_SIDES: usize = 12;
 
 /// Path grip codes start here (`GripKey` codes stay below 4 << 20).
 const PATH: u32 = 1 << 24;
@@ -128,6 +137,8 @@ impl Handle {
             Handle::End => 1,
             Handle::Height => 2,
             Handle::Angle => 3,
+            Handle::Plate => 4,
+            Handle::Side(k) => SIDE + k,
             Handle::Path(k) => PATH + k,
         }
     }
@@ -135,7 +146,10 @@ impl Handle {
         if c >= PATH {
             return GripKey::from_code(c - PATH).map(|k| Handle::Path(k.code()));
         }
-        [Handle::Start, Handle::End, Handle::Height, Handle::Angle]
+        if (SIDE..SIDE + MAX_SIDES as u32).contains(&c) {
+            return Some(Handle::Side(c - SIDE));
+        }
+        [Handle::Start, Handle::End, Handle::Height, Handle::Angle, Handle::Plate]
             .into_iter()
             .find(|h| h.code() == c)
     }
@@ -181,6 +195,73 @@ fn rot(p: V3, a: V3, phi: f64) -> V3 {
     p * c + a.cross(p) * s + a * (a.dot(p) * (1.0 - c))
 }
 
+/// One draggable side of an outline.
+struct Side {
+    mid: V2,
+    /// Unit normal, out of the outline.
+    n: V2,
+    /// Size across the outline, from its farthest point to the side.
+    depth: f64,
+}
+
+/// Side `k` of a ring of straight sides; None: a curve, or a side that cannot slide along its
+/// neighbours.
+fn side(r: &ddc_geom::arc::BulgeRing, k: usize) -> Option<Side> {
+    let p = &r.pts;
+    let len = p.len();
+    if !(3..=MAX_SIDES).contains(&len) || k >= len || r.bulges.iter().any(|b| *b != 0.0) {
+        return None;
+    }
+    let at = |i: usize| p[i % len];
+    let (a, b) = (at(k), at(k + 1));
+    let l = (b - a).len();
+    if !(l > 1e-3) {
+        return None;
+    }
+    let area: f64 = (0..len).map(|i| at(i).x * at(i + 1).y - at(i + 1).x * at(i).y).sum();
+    let d = (b - a) * (area.signum() / l);
+    let n = v2(d.y, -d.x);
+    let slides = |e: V2| (e.dot(n) / e.len().max(1e-12)).abs() > 0.05;
+    if !(slides(a - at(k + len - 1)) && slides(at(k + 2) - b)) {
+        return None;
+    }
+    let depth = p.iter().map(|q| (a - *q).dot(n)).fold(0.0, f64::max);
+    (depth > 1e-3).then(|| Side { mid: (a + b) * 0.5, n, depth })
+}
+
+/// The ring with side `k` moved so that the size across it is `v`; the neighbours keep their
+/// directions. None: a side would vanish or turn over.
+fn with_side(r: &ddc_geom::arc::BulgeRing, k: usize, v: f64) -> Option<Vec<V2>> {
+    let s = side(r, k)?;
+    let len = r.pts.len();
+    let (i, j) = (k, (k + 1) % len);
+    let (before, after) = ((k + len - 1) % len, (k + 2) % len);
+    let mut p = r.pts.clone();
+    let (ea, eb) = (p[i] - p[before], p[j] - p[after]);
+    p[i] = p[i] + ea * ((v - s.depth) / ea.dot(s.n));
+    p[j] = p[j] + eb * ((v - s.depth) / eb.dot(s.n));
+    let kept = |a: usize, b: usize| (p[b] - p[a]).dot(r.pts[b] - r.pts[a]) > 1e-9;
+    (v >= 1e-3 && kept(before, i) && kept(i, j) && kept(j, after)).then_some(p)
+}
+
+/// The thickness handle of a connection plate: from its near face to its far one.
+pub fn plate_grip(s: &SolidSpec, dz: f64) -> Option<Grip> {
+    let mut all = grips3(s, dz).into_iter();
+    let near = all.find(|g| g.handle == Handle::Start)?;
+    let far = all.find(|g| g.handle == Handle::End)?;
+    Some(Grip { handle: Handle::Plate, anchor: near.pos, ..far })
+}
+
+/// Closed outlines of a prism in the frame of [`grips3`], for the preview of a drag.
+pub fn outlines(s: &SolidSpec, dz: f64) -> Vec<Vec<V3>> {
+    let (Form::Extrusion { profile, start, end } | Form::Edged { profile, start, end, .. }) = &s.form else {
+        return vec![];
+    };
+    let p = &profile.outer.pts;
+    let ring = |z: f64| p.iter().chain(p.first()).map(|q| s.frame.at(v3(q.x, q.y, z)) + v3(0.0, 0.0, dz)).collect();
+    vec![ring(*start), ring(*end)]
+}
+
 /// Solid handles in the frame, where `dz` is the solid's level elevation minus the frame's z0.
 pub fn grips3(s: &SolidSpec, dz: f64) -> Vec<Grip> {
     let f = s.frame;
@@ -195,7 +276,7 @@ pub fn grips3(s: &SolidSpec, dz: f64) -> Vec<Grip> {
         | Form::Edged { profile, start, end, .. } => {
             let c = centroid(&profile.outer.pts);
             let anchor = at(c, 0.0);
-            vec![
+            let mut out = vec![
                 Grip {
                     handle: Handle::Start,
                     pos: at(c, *start),
@@ -208,7 +289,18 @@ pub fn grips3(s: &SolidSpec, dz: f64) -> Vec<Grip> {
                     anchor,
                     axis: Axis::Line(zd),
                 },
-            ]
+            ];
+            let zm = (*start + *end) / 2.0;
+            out.extend((0..profile.outer.pts.len()).filter_map(|k| {
+                let s = side(&profile.outer, k)?;
+                Some(Grip {
+                    handle: Handle::Side(k as u32),
+                    pos: at(s.mid, zm),
+                    anchor: at(s.mid - s.n * s.depth, zm),
+                    axis: Axis::Line(unit(f.dir(v3(s.n.x, s.n.y, 0.0)))),
+                })
+            }));
+            out
         }
         Form::Blend { top, height, .. } => {
             let c = centroid(&top.pts);
@@ -338,6 +430,11 @@ pub fn apply(s: &SolidSpec, h: Handle, v: f64) -> Option<SolidSpec> {
             }
             *end = v;
         }
+        (Handle::Side(k), Form::Extrusion { profile, .. } | Form::Edged { profile, .. }) => {
+            profile.outer.pts = with_side(&profile.outer, k as usize, v)?;
+            // a hole outside the new outline is refused
+            ddc_geom::gsolid::validate(&s.form).ok()?;
+        }
         (Handle::Height, Form::Blend { height, .. }) => {
             if v < 1e-3 {
                 return None;
@@ -394,6 +491,48 @@ mod tests {
         assert!(matches!(n.form, Form::Extrusion { end, .. } if (end - 5.0).abs() < 1e-12));
         assert!(apply(&s, Handle::End, 0.0).is_none());
         assert!(apply(&s, Handle::Height, 1.0).is_none());
+    }
+
+    #[test]
+    fn a_side_of_a_plate_takes_the_whole_size_and_keeps_its_hole() {
+        // both orientations of the ring; the hole is 0.1 m from the right side
+        let hole = || vec![v2(1.8, 0.9), v2(1.9, 0.9), v2(1.9, 1.1), v2(1.8, 1.1)];
+        for turned in [false, true] {
+            let mut ring = sq();
+            if turned {
+                ring.reverse();
+            }
+            let mut profile = SolidSection::polygon(ring);
+            profile.holes.push(ddc_geom::arc::BulgeRing::from_polygon(hole()));
+            let s = spec(Form::Extrusion { profile, start: 0.0, end: 0.02 }, Frame::level(1.0));
+            let all = grips3(&s, 0.0);
+            let sides: Vec<_> = all.iter().filter(|g| matches!(g.handle, Handle::Side(_))).collect();
+            assert_eq!(sides.len(), 4);
+            let right = sides.iter().find(|g| (g.pos - v3(2.0, 1.0, 1.01)).len() < 1e-9).expect("right side");
+            assert!((value(right, right.pos) - 2.0).abs() < 1e-9, "the whole size");
+            assert_eq!(Handle::from_code(right.handle.code()), Some(right.handle));
+            let n = apply_at(&s, right, v3(3.0, 7.0, 0.0), 0.0).unwrap();
+            let Form::Extrusion { profile, .. } = &n.form else { panic!() };
+            let x = profile.outer.pts.iter().map(|p| p.x).fold(f64::MIN, f64::max);
+            assert!((x - 3.0).abs() < 1e-9, "{x}");
+            assert_eq!(profile.holes.len(), 1);
+            assert!(apply(&s, right.handle, 1.85).is_none(), "the side would cut the hole");
+            assert!(apply(&s, right.handle, -1.0).is_none());
+        }
+    }
+
+    #[test]
+    fn a_slanted_neighbour_keeps_its_direction_and_a_round_outline_has_no_sides() {
+        let trapezoid = vec![v2(0.0, 0.0), v2(4.0, 0.0), v2(3.0, 1.0), v2(1.0, 1.0)];
+        let form = |p| Form::Extrusion { profile: SolidSection::polygon(p), start: 0.0, end: 0.1 };
+        let s = spec(form(trapezoid), Frame::default());
+        let n = apply(&s, Handle::Side(2), 1.5).unwrap();
+        let Form::Extrusion { profile, .. } = &n.form else { panic!() };
+        assert!((profile.outer.pts[2] - v2(2.5, 1.5)).len() < 1e-9, "{:?}", profile.outer.pts);
+        assert!((profile.outer.pts[3] - v2(1.5, 1.5)).len() < 1e-9);
+        assert!(apply(&s, Handle::Side(2), 2.5).is_none(), "the slants have met");
+        let round = (0..24).map(|k| f64::from(k) * std::f64::consts::TAU / 24.0).map(|a| v2(a.cos(), a.sin())).collect();
+        assert_eq!(grips3(&spec(form(round), Frame::default()), 0.0).len(), 2);
     }
 
     #[test]

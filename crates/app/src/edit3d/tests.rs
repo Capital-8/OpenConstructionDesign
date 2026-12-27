@@ -1089,3 +1089,31 @@ fn a_curtain_grip_in_3d_says_what_it_did_to_a_door() {
     let status = t.ed.status.clone().unwrap_or_default();
     assert!(status.contains("door in cell 0,0"), "{status}");
 }
+
+#[test]
+fn a_beam_takes_its_width_and_depth_from_the_arrows() {
+    let mut t = base();
+    let (b, c) = (beam(&mut t), column(&mut t, (9.0, 9.0)));
+    let o = crate::scene_origin::SceneOrigin::level(0.0);
+    let tb = Target::new(Cat::Beam, b);
+    let m = &mut t.ed.model;
+    let mut s = m.beam(b).unwrap();
+    s.zjust = Just::Pos;
+    m.update_beam(b, &s).unwrap();
+    let size = |m: &Model| crate::grips_size::beam_size(m, b).unwrap().unwrap();
+    // the beam line is at the top face: the bottom one is dragged
+    let g = grip(m, tb, |r| *r == Role3::Section(1));
+    assert!(near(g.pos.z as f64, 2.6) && near(g.anchor.z as f64, 3.0), "{g:?}");
+    let to = g.pos + Vec3::new(1.0, 1.0, -0.2);
+    let edges = super::grips::preview(m, o, &g, to).unwrap();
+    assert!(edges.iter().flatten().any(|p| near(p.z as f64, 2.4)), "{edges:?}");
+    super::grips::apply(m, o, &g, to).unwrap();
+    assert!(near(size(m)[0], 0.4) && near(size(m)[1], 0.6), "{:?}", size(m));
+    let g = grip(m, tb, |r| *r == Role3::Section(0));
+    super::grips::apply(m, o, &g, g.typed(0.25, g.pos)).unwrap();
+    assert!(near(size(m)[0], 0.25) && near(size(m)[1], 0.6), "{:?}", size(m));
+    assert_eq!(m.column(c).unwrap().member_type, t.mt, "the column shares the old type and keeps it");
+    assert!(super::grips::apply(m, o, &g, g.anchor).is_err(), "no width at all");
+    m.undo().unwrap();
+    assert!(near(size(m)[0], 0.4), "one step back");
+}

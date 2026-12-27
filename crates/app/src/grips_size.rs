@@ -166,7 +166,7 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<SizeChange, Error> {
 impl SizeChange {
     pub fn write(&self, m: &mut Model) -> Result<(), Error> {
         match self {
-            SizeChange::Column(id, shape, _) => set_column_size(m, *id, shape),
+            SizeChange::Column(id, shape, _) => set_member_size(m, "col", *id, shape),
             SizeChange::Footing(id, s, _) => m.update_footing(*id, s),
         }
     }
@@ -189,11 +189,14 @@ fn size_name(s: &MemberShape) -> String {
     }
 }
 
-/// Gives the column a type of section `shape` and its own material: the one of that size in the
-/// model, else a copy of its type. One undo step.
-pub fn set_column_size(m: &mut Model, id: i64, shape: &MemberShape) -> Result<(), Error> {
+/// Gives a column (`col`) or a beam (`beam`) a type of section `shape` and its own material: the
+/// one of that size in the model, else a copy of its type. One undo step.
+pub fn set_member_size(m: &mut Model, table: &str, id: i64, shape: &MemberShape) -> Result<(), Error> {
     shape.check().map_err(Error::Invalid)?;
-    let old = m.column(id)?.member_type;
+    let (old, step) = match table {
+        "beam" => (m.beam(id)?.member_type, "beam_size"),
+        _ => (m.column(id)?.member_type, "column_size"),
+    };
     let (was, material) = member_row(m, old)?;
     if was.text() == shape.text() {
         return Ok(());
@@ -212,7 +215,7 @@ pub fn set_column_size(m: &mut Model, id: i64, shape: &MemberShape) -> Result<()
         free = format!("{name} ({n})");
         n += 1;
     }
-    m.atomic("column_size", |m| {
+    m.atomic(step, |m| {
         let t = match found {
             Some(t) => t,
             None => {
@@ -221,8 +224,26 @@ pub fn set_column_size(m: &mut Model, id: i64, shape: &MemberShape) -> Result<()
                 t
             }
         };
-        m.set_instances_type("col", &[id], t)
+        m.set_instances_type(table, &[id], t)
     })
+}
+
+/// Width and depth of a beam with a rectangular section; None for any other section.
+pub fn beam_size(m: &Model, id: i64) -> Result<Option<[f64; 2]>, Error> {
+    Ok(match member_row(m, m.beam(id)?.member_type)?.0 {
+        MemberShape::Rect { b, h } => Some([b, h]),
+        _ => None,
+    })
+}
+
+/// The same with one of them set to `v` (whole millimetres: the size is the name of the type).
+pub fn beam_sized(m: &Model, id: i64, k: u8, v: f64) -> Result<[f64; 2], Error> {
+    let mut s = beam_size(m, id)?.ok_or_else(bad)?;
+    if !(v >= MIN_SIZE) {
+        return Err(Error::Invalid("the size must be positive".into()));
+    }
+    s[usize::from(k.min(1))] = (v * 1000.0).round() / 1000.0;
+    Ok(s)
 }
 
 /// The main temporary dimension: the whole size, from the opposite side to the dragged one.
@@ -320,7 +341,7 @@ mod tests {
         let mut fx = fixture();
         let m = &mut fx.ed.model;
         let id = fx.ids["col"];
-        set_column_size(m, id, &MemberShape::Circle { d: 0.5 }).unwrap();
+        set_member_size(m, "col", id, &MemberShape::Circle { d: 0.5 }).unwrap();
         let g = side(m, Kind::Column, id, 0);
         apply(m, &g, v2(40.3, 0.0)).unwrap();
         assert_eq!(col_size(m, id).0, 0.6);

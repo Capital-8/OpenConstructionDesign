@@ -434,3 +434,22 @@ fn a_file_saved_with_the_old_foot_type_key_still_loads() {
     let row = all.iter().find(|(id, _)| *id == ids[0]).expect("row loads");
     assert_eq!(row.1.kind, ConnKind::FootPlate);
 }
+
+#[test]
+fn the_plate_of_a_connection_is_told_from_its_other_parts() {
+    let mut g = gazebo();
+    let bases = g.m.steel_conn_candidates(Some(ConnKind::FootPlate), None).unwrap();
+    let id = g.m.add_steel_conns(&bases).unwrap()[0];
+    let parts = g.m.steel_conn_parts(id).unwrap();
+    let sized: Vec<i64> = parts.iter().copied().filter(|p| g.m.steel_conn_plate(*p).unwrap().is_some()).collect();
+    assert_eq!(sized.len(), 1, "one base plate, no bolt and no weld");
+    assert!(parts.iter().all(|p| g.m.steel_conn_of_part(*p).unwrap() == Some(id)));
+    let (conn, mut spec) = g.m.steel_conn_plate(sized[0]).unwrap().unwrap();
+    assert_eq!(conn, id);
+    spec.params.plate = Some(0.035);
+    g.m.update_steel_conn(id, &spec).unwrap();
+    let name = |m: &Model| m.solid(sized[0]).unwrap().name;
+    assert!(name(&g.m).contains("PL 35x"), "{}", name(&g.m));
+    g.m.undo().unwrap();
+    assert!(!name(&g.m).contains("PL 35x"), "{}", name(&g.m));
+}
