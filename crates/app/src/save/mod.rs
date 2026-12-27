@@ -849,10 +849,12 @@ pub fn hold_close(a: &mut EditorApp, ctx: &egui::Context) -> bool {
         && !a.ed.is_dirty()
         && !a.ed.project.read_only()
         && !a.project_ui.busy()
-        && !a.big.busy()
+        && !a.big.asks_at_close()
     {
         let own = a.ed.project.path().filter(|p| !crate::project::is_kept_version(p));
         if let Some(p) = own.map(Path::to_path_buf) {
+            // a save does not start under a job; only a silent one can be left here
+            a.big.stop();
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             crate::project_ui::save_then_close(a, p);
             return true;
@@ -875,7 +877,7 @@ pub(crate) fn forget_cancelled_close(a: &mut EditorApp) {
     a.save.close_cancelled = false;
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 pub(crate) fn owe_target(a: &mut EditorApp) {
     a.save.target_unsaved = true;
 }

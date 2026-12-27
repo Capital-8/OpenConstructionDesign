@@ -316,6 +316,11 @@ impl Running {
         }
     }
 
+    /// Only a cache is being built: nothing of the person's is lost by stopping.
+    fn may_stop_silently(&self) -> bool {
+        matches!(self, Running::Meshes(_))
+    }
+
     fn cancel(&self) {
         match self {
             Running::Ifc(_, j) => j.cancel(),
@@ -392,15 +397,33 @@ impl BigFile {
     }
 
     /// The job stops at its next check; the model stays as it was.
-    /// A job that runs until it is cancelled.
+    /// Whether closing the window would lose the running job's work.
+    pub(crate) fn asks_at_close(&self) -> bool {
+        self.job.as_ref().is_some_and(|j| !j.may_stop_silently())
+    }
+
+    /// Cancels the job and forgets it: its result is not wanted any more.
+    pub(crate) fn stop(&mut self) {
+        self.cancel_job();
+        self.job = None;
+    }
+
+    /// A job that runs until it is cancelled: a mesh build, or else a drawing read.
     #[cfg(test)]
-    pub(crate) fn stub_job(&mut self) {
-        self.job = Some(Running::Meshes(Job::spawn("job.title.meshes", |c: &Arc<Progress>| {
-            while !c.is_cancelled() {
-                std::thread::sleep(std::time::Duration::from_millis(2));
-            }
-            Err("stopped".to_string())
-        })));
+    pub(crate) fn stub_job(&mut self, meshes: bool) {
+        fn run<T: Send + 'static>(title: &'static str) -> Job<T> {
+            Job::spawn(title, |c: &Arc<Progress>| {
+                while !c.is_cancelled() {
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                Err("stopped".to_string())
+            })
+        }
+        self.job = Some(if meshes {
+            Running::Meshes(run("job.title.meshes"))
+        } else {
+            Running::Dxf(run("job.title.meshes"))
+        });
     }
 
     pub fn cancel_job(&self) {
