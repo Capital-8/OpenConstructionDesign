@@ -174,6 +174,14 @@ impl LevelScenes {
         }
     }
 
+    /// Another project: the storeys kept of the old one, handed out to be freed by the caller.
+    /// The new model's change head may equal the old one, so nothing may be kept by it.
+    pub(crate) fn release(&mut self) -> impl Send + 'static {
+        self.bg.forget();
+        (self.head, self.basis, self.gfx) = (None, None, None);
+        (std::mem::take(&mut self.by), self.own.take())
+    }
+
     pub(super) fn sync(&mut self, ed: &Editor) -> Arc<GfxLayer> {
         let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::ThreeD);
         let basis = Basis {

@@ -100,6 +100,12 @@ impl State {
         }
     }
 
+    pub(super) fn forget(&mut self) {
+        self.stop();
+        (self.partial, self.grown, self.unseen, self.waiting) = (false, false, false, false);
+        (self.shown_at, self.declined, self.failed, self.old) = (None, None, None, None);
+    }
+
     /// The model moved: the running build is of no use if it still has a changed storey to
     /// bring, or if it is not known where a changed wall stood.
     pub(super) fn changed(&mut self, stray: bool, hit: impl Fn(&i64) -> bool) {
