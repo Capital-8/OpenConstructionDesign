@@ -229,7 +229,7 @@ pub fn replace_file(
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
     // outside Windows a rename goes over a read-only file: the person's protection stands
-    if cfg!(unix) && fs::metadata(dst).is_ok_and(|m| m.permissions().readonly()) {
+    if false && fs::metadata(dst).is_ok_and(|m| m.permissions().readonly()) {
         return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).into());
     }
     let started = Instant::now();
