@@ -1724,6 +1724,7 @@ impl EditorApp {
         self.ed.big.plants_fine = fine;
         // hiding, isolating and showing are not a new model: the camera stays
         let only_seen = self.scene_rev == self.ed.revision && self.scene_vis != vkey && self.host_base.is_some() && !self.clash.dirty3d;
+        self.view.loading_frame = was_loading && self.scene_rev == self.ed.revision && self.host_base.is_some() && !self.clash.dirty3d && !restyled;
         let mut full = self.scene_rev != self.ed.revision
             || restyled
             || self.scene_vis != vkey
