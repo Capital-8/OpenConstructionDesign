@@ -364,7 +364,7 @@ impl Viewport {
         }
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
-        let resp = crate::nav_scheme::over_handles(ui, resp);
+
         let screen = ui.ctx().screen_rect();
         let same_window = self.screen.replace(screen) == Some(screen);
         let follow = same_window && self.fitted && self.follow_chrome;
