@@ -290,3 +290,28 @@ fn a_construction_set_tells_what_it_added_and_what_it_could_not_make() {
     assert_eq!(set_ids(&ed).len(), n);
     assert_eq!(scope_of(&ed.model).unwrap().expect("a scope").0, Stage::Construction);
 }
+
+/// An asked language is the language of the whole sheet, not only of the sheet names.
+#[test]
+fn an_asked_language_words_the_title_blocks_and_tables() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    build_into(&mut ed.model, 1).unwrap();
+    ed.reload().unwrap();
+    let call = tool("create_drawing_set", json!({"title": "Drawings", "language": "de"}));
+    let (mut s, p) = run(&mut ed, vec![call]);
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{p:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(ed.model.document_lang().unwrap().as_deref(), Some("de"));
+    let cover = set_ids(&ed)[0];
+    let words: Vec<String> = ddc_app::sheet_view::compose_doc(&ed, cover)
+        .unwrap()
+        .drawing
+        .marks
+        .into_iter()
+        .filter_map(|m| match m.1 {
+            ddc_io::sheets::Mark::Text { s, .. } => Some(s),
+            _ => None,
+        })
+        .collect();
+    assert!(words.iter().any(|w| w == "Allgemeine Hinweise"), "{words:?}");
+}
