@@ -341,35 +341,117 @@ const GAP_WALLS: usize = 60;
 const GAP_TRIES: usize = 300;
 const GAP_ROOMS: usize = 6;
 
-/// For each point no region of the level holds: the shortest straight piece from a wall corner
-/// to another wall that would enclose it. `None` for an enclosed point, or when no single piece
-/// of at most 5 m does it.
-pub fn room_gaps(db: &Connection, level: i64, points: &[(f64, f64)]) -> Result<Vec<Option<Seg>>, Error> {
-    let elev: f64 = db
-        .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
-        .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
-    let polys = room_wall_polys(db, level, elev)?;
-    let lines = level_lines(db, level)?;
-    let all = arrange_with_lines(&polys, &lines, Tol::default());
-    let mut out = vec![None; points.len()];
-    let open = (0..points.len()).filter(|&i| !all.rooms.iter().any(|g| g.contains(v2(points[i].0, points[i].1))));
-    for i in open.take(GAP_ROOMS) {
-        out[i] = gap_around(&polys, &lines, v2(points[i].0, points[i].1));
-    }
-    Ok(out)
+/// The search for the straight piece, from a wall corner to another wall, that would enclose an
+/// open room. It is done a few tries at a time, so the caller never waits long.
+pub struct GapSearch {
+    polys: Vec<Vec<V2>>,
+    lines: Vec<(V2, V2)>,
+    points: Vec<V2>,
+    found: Vec<Option<Seg>>,
+    next: usize,
+    room: Option<Around>,
 }
 
-fn gap_around(polys: &[Vec<V2>], lines: &[(V2, V2)], at: V2) -> Option<Seg> {
+/// What surrounds one room's point, and how far its tries got.
+struct Around {
+    walls: Vec<Vec<V2>>,
+    lines: Vec<(V2, V2)>,
+    tries: std::vec::IntoIter<(f64, V2, V2)>,
+    left: usize,
+}
+
+impl GapSearch {
+    pub fn new(db: &Connection, level: i64, points: &[(f64, f64)]) -> Result<Self, Error> {
+        let elev: f64 = db
+            .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
+            .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
+        Ok(Self {
+            polys: room_wall_polys(db, level, elev)?,
+            lines: level_lines(db, level)?,
+            points: points.iter().map(|p| v2(p.0, p.1)).collect(),
+            found: vec![None; points.len()],
+            next: 0,
+            room: None,
+        })
+    }
+
+    /// Per point: the piece of at most 5 m that encloses it; `None` while not yet searched, for
+    /// an enclosed point, or when no single piece does it.
+    pub fn found(&self) -> &[Option<Seg>] {
+        &self.found
+    }
+
+    /// Does at most `tries` arrangements; true when nothing is left to search.
+    pub fn step(&mut self, tries: usize) -> bool {
+        let mut budget = tries.max(1);
+        while budget > 0 && self.next < self.points.len().min(GAP_ROOMS) {
+            let at = self.points[self.next];
+            let Some(mut room) = self.room.take() else {
+                budget -= 1;
+                match around(&self.polys, &self.lines, at) {
+                    Some(r) => self.room = Some(r),
+                    None => self.next += 1,
+                }
+                continue;
+            };
+            let mut over = false;
+            while budget > 0 && !over {
+                let Some((_, a, b)) = room.tries.next() else {
+                    over = true;
+                    break;
+                };
+                if in_wall(&room.walls, (a + b) * 0.5) {
+                    continue;
+                }
+                budget -= 1;
+                room.left -= 1;
+                room.lines.push((a, b));
+                let held = holds(&room.walls, &room.lines, at);
+                room.lines.pop();
+                if held {
+                    self.found[self.next] = Some(((a.x, a.y), (b.x, b.y)));
+                }
+                over = held || room.left == 0;
+            }
+            if over {
+                self.next += 1;
+            } else {
+                self.room = Some(room);
+            }
+        }
+        self.next >= self.points.len().min(GAP_ROOMS)
+    }
+}
+
+/// [`GapSearch`] run to its end.
+pub fn room_gaps(db: &Connection, level: i64, points: &[(f64, f64)]) -> Result<Vec<Option<Seg>>, Error> {
+    let mut search = GapSearch::new(db, level, points)?;
+    while !search.step(usize::MAX) {}
+    Ok(search.found)
+}
+
+fn holds(walls: &[Vec<V2>], lines: &[(V2, V2)], p: V2) -> bool {
+    arrange_with_lines(walls, lines, Tol::default()).rooms.iter().any(|g| g.contains(p))
+}
+
+fn in_wall(walls: &[Vec<V2>], m: V2) -> bool {
+    walls.iter().any(|p| {
+        ddc_geom::predicates::point_in_ring(m, p) >= 0
+            || (0..p.len()).any(|i| seg_dist(m, p[i], p[(i + 1) % p.len()]) < 0.005)
+    })
+}
+
+/// The walls and separators near `at` and the pieces to try there, shortest first; `None` when
+/// they already enclose it.
+fn around(polys: &[Vec<V2>], lines: &[(V2, V2)], at: V2) -> Option<Around> {
     let away = |p: &[V2]| (0..p.len()).map(|i| seg_dist(at, p[i], p[(i + 1) % p.len()])).fold(f64::INFINITY, f64::min);
     let mut near: Vec<(f64, &Vec<V2>)> = polys.iter().map(|p| (away(p), p)).filter(|n| n.0 <= GAP_REACH).collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     let walls: Vec<Vec<V2>> = near.iter().take(GAP_WALLS).map(|n| n.1.clone()).collect();
-    let in_wall = |m: V2| {
-        walls.iter().any(|p| {
-            ddc_geom::predicates::point_in_ring(m, p) >= 0
-                || (0..p.len()).any(|i| seg_dist(m, p[i], p[(i + 1) % p.len()]) < 0.005)
-        })
-    };
+    let lines: Vec<(V2, V2)> = lines.iter().filter(|l| seg_dist(at, l.0, l.1) <= GAP_REACH).copied().collect();
+    if holds(&walls, &lines, at) {
+        return None;
+    }
     let mut tries: Vec<(f64, V2, V2)> = vec![];
     for (i, p) in walls.iter().enumerate() {
         for &v in p {
@@ -387,20 +469,14 @@ fn gap_around(polys: &[Vec<V2>], lines: &[(V2, V2)], at: V2) -> Option<Seg> {
                     .min_by(|a, b| (*a - v).len().total_cmp(&(*b - v).len()));
                 let Some(to) = to else { continue };
                 let len = (to - v).len();
-                if len > 0.05 && len <= GAP_MAX && !in_wall((v + to) * 0.5) {
+                if len > 0.05 && len <= GAP_MAX {
                     tries.push((len, v, to));
                 }
             }
         }
     }
     tries.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.x.total_cmp(&b.1.x)).then(a.1.y.total_cmp(&b.1.y)));
-    let mut with = lines.to_vec();
-    tries.iter().take(GAP_TRIES).find_map(|&(_, a, b)| {
-        with.truncate(lines.len());
-        with.push((a, b));
-        let found = arrange_with_lines(&walls, &with, Tol::default());
-        found.rooms.iter().any(|g| g.contains(at)).then_some(((a.x, a.y), (b.x, b.y)))
-    })
+    Some(Around { walls, lines, tries: tries.into_iter(), left: GAP_TRIES })
 }
 
 fn seg_dist(m: V2, a: V2, b: V2) -> f64 {
