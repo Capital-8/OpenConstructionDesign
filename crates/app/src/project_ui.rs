@@ -606,6 +606,10 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.view3d = false;
     a.wall_edit = None;
     a.curtain_edit = None;
+    // ids start again in every file: what is kept by id would hide or edit other elements
+    if !a.ed.same_project_as_before() {
+        a.forget_element_state();
+    }
     a.xlsx = None;
     crate::shell::xlsx_win::forget_link();
     // a book read still running was compared with the old model: its preview never lands here
@@ -2987,6 +2991,45 @@ mod tests {
         let want = Unsaved { model: true, drawings: 1, ..Default::default() };
         assert_eq!(unsaved(&a), want);
         assert_eq!(a.plan.drawings.list.len(), 1);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn hidden_ids_and_the_section_box_stay_with_their_project() {
+        use crate::editor::{Editor, Sel};
+        use crate::modify_tools::ann_edit::tests::room_with_tag;
+        let (mut a, d) = app("swapids");
+        let project = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            room_with_tag(&mut ed);
+            (ed.model.to_bytes().unwrap(), Sel::Wall(ed.walls[0].id))
+        };
+        let (first, wall) = project();
+        let (second, same_id) = project();
+        assert_eq!(wall, same_id, "both files number from the start");
+        let load = |a: &mut EditorApp, b: &[u8]| {
+            a.ed.replace_model(ddc_model::Model::from_bytes(b).unwrap()).unwrap();
+            after_swap(a);
+        };
+        let draw = |a: &mut EditorApp| {
+            a.view3d = true;
+            a.prepare_3d(None, &crate::ui_kit::light());
+            a.scene.meshes.len()
+        };
+        load(&mut a, &first);
+        let all = draw(&mut a);
+        let hide = |a: &mut EditorApp| {
+            a.plan.b.vis.hide(&[wall]);
+            a.view.nav.set_view_hidden([wall].into_iter().collect());
+            a.view.section_box = Some(ddc_render::Aabb::EMPTY);
+        };
+        hide(&mut a);
+        // the same project loaded again keeps them
+        load(&mut a, &first);
+        assert!(a.plan.b.vis.temp_on() && !a.view.nav.view_hidden.is_empty() && a.view.section_box.is_some());
+        load(&mut a, &second);
+        assert!(!a.plan.b.vis.temp_on() && a.view.nav.view_hidden.is_empty() && a.view.section_box.is_none());
+        assert_eq!(draw(&mut a), all, "a part of the new project is missing in 3D");
         let _ = std::fs::remove_dir_all(d);
     }
 

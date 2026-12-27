@@ -1689,6 +1689,19 @@ impl EditorApp {
         }
     }
 
+    /// Another project: hidden and isolated ids, section cuts, buffers of the property panel and
+    /// everything else that names an element of the old one.
+    pub(crate) fn forget_element_state(&mut self) {
+        let lane = &mut self.plan.b;
+        lane.vis = Default::default();
+        (lane.ms, lane.hot_tag, lane.tag_edit, lane.drag) = (None, None, None, None);
+        (self.edit, self.wedit, self.cwedit) = (None, None, None);
+        self.view.forget_element_state();
+        self.panes.forget_element_state();
+        self.mep_browser.forget_element_state();
+        self.table.open_view = None;
+    }
+
     pub(crate) fn prepare_3d(&mut self, rs: Option<&RenderState>, t: &Tokens) {
         // 3D has its own view stage; temporary hide and "hidden in view" are shared with the plan
         let mut vis = self.plan.b.vis.clone();
