@@ -98,7 +98,7 @@ pub fn read_path_with(path: &Path, axes: Axes, report: &mut dyn FnMut(usize, usi
     let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut s = match ext.as_str() {
         "obj" => obj::read(&String::from_utf8_lossy(&bytes), axes)?,
-        "glb" | "gltf" => gltf::read(&bytes, path.parent())?,
+        "glb" | "gltf" => gltf::read(&bytes, path.parent()).map_err(|e| format!("{}: {e}", path.display()))?,
         "step" | "stp" => step::read_with(&bytes, report)?,
         o => return Err(format!("not a model file: .{o}")),
     };
