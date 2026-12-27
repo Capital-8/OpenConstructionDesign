@@ -1352,3 +1352,38 @@ fn many_sloped_slabs_build_each_roof_once() {
     assert!(h.top(w).is_some());
     assert!(built <= 4 * 4, "4 roofs were built {built} times");
 }
+
+/// A sloped slab under a shell roof is a floor, whichever of them is drawn first.
+#[test]
+fn a_sloped_slab_under_a_shell_roof_is_a_floor() {
+    use crate::{FreeformSpec, ShellKind, ShellLayer, ShellSide};
+    use ddc_geom::{nurbs::{Surface, Trim}, v3};
+    for shell_first in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let walls = h.ring(&SQUARE, 3.0);
+        let ctrl = vec![v3(-1.0, -1.0, 8.0), v3(-1.0, 9.0, 8.0), v3(11.0, -1.0, 9.0), v3(11.0, 9.0, 9.0)];
+        let surface = Surface::new(1, 1, vec![0.0, 0.0, 1.0, 1.0], vec![0.0, 0.0, 1.0, 1.0], 2, 2, ctrl, vec![1.0; 4]).unwrap();
+        let spec = FreeformSpec {
+            level: h.level,
+            name: "Host".into(),
+            material: String::new(),
+            surface,
+            thickness: 0.0,
+            side: ShellSide::Normal,
+            trim: Trim::default(),
+            origin: "points".into(),
+        };
+        let host = h.m.add_freeform(&spec).unwrap();
+        let layers = vec![ShellLayer { name: "Cover".into(), material: "Cover".into(), thickness: 0.2 }];
+        let shell = h.m.shell_on_host(host, ShellKind::Roof, layers, ShellSide::Normal, vec![], "Shell roof").unwrap();
+        if shell_first {
+            h.m.add_shell_elem(&shell).unwrap();
+        }
+        sloped_slab(&mut h, &SQUARE, 3.0, 2.0);
+        assert_eq!(walls.iter().any(|&w| h.top(w).is_some()), !shell_first, "shell first {shell_first}");
+        if !shell_first {
+            h.m.add_shell_elem(&shell).unwrap();
+        }
+        assert!(walls.iter().all(|&w| h.top(w).is_none()), "shell first {shell_first}");
+    }
+}
