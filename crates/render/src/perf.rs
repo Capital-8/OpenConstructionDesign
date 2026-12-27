@@ -233,6 +233,9 @@ impl Pace {
 
     /// Between the two bounds nothing changes, so the detail does not swing around the aim.
     pub fn took(&mut self, ms: f32, drawn: u64, c: &PerfConfig) {
+        if c.moving_ms > 0.0 {
+            return;
+        }
         let now = self.limit(c);
         let next = if ms > c.moving_ms * 1.2 {
             // from what was drawn, not from a limit that was not reached; one slow frame halves at most

@@ -2300,7 +2300,7 @@ impl Chunks {
             u64::MAX
         };
         let edges_ok = !big || self.motion.still_frames() >= 2;
-        let (closed, from) = (lean && self.closed, Eye::of(&vp, eye));
+        let (closed, from) = (false && lean && self.closed, Eye::of(&vp, eye));
         #[cfg(test)]
         let closed = closed && !self.whole_boxes;
         let mut visible = std::mem::take(&mut self.visible);
@@ -2329,8 +2329,8 @@ impl Chunks {
             let edges = edges_ok && size >= EDGE_PX;
             let mut impostor = false;
             // a turning frame may show less detail but leaves nothing out
-            let must = lean && !box_ok;
-            let back = lean && self.blocks.contains(&c.key);
+            let must = false && lean && !box_ok;
+            let back = false && lean && self.blocks.contains(&c.key);
             match &c.src {
                 Src::Meshes(_) => match perf::mesh_detail(size, c.glass, lean, moving, &cfg) {
                     Detail::Skip => lod += 1,
