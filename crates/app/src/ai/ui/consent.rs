@@ -114,7 +114,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     let Some((key, name)) = st.picture_ask.as_ref() else {
         return;
     };
-    let id = egui::Id::new("ddc.ai.pictures.window");
+    let id = window_id();
     let screen = ctx.screen_rect();
     let first = egui::vec2(ddc_ui::theme::layout::DIALOG_CONFIRM, FIRST_H);
     let place = ctx.memory(|m| m.area_rect(id)).unwrap_or_else(|| egui::Rect::from_center_size(screen.center(), first));
@@ -293,6 +293,10 @@ pub(super) fn errors_first(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_r
     }
 }
 
+pub(super) fn window_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.window")
+}
+
 /// Where the question stands, when this frame draws it.
 pub(super) fn picture_window_rect(ctx: &egui::Context) -> Option<egui::Rect> {
     let pass = ctx.cumulative_pass_nr();
@@ -313,7 +317,7 @@ pub(crate) fn layout_probe(lang: ddc_ui::Lang) -> crate::layout_contract::Probe 
     let address = "https://api.example.com".to_string();
     st.picture_ask = Some((address.clone(), address));
     let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
-    crate::layout_contract::probe_id(egui::Id::new("ddc.ai.pictures.window"), |ctx| {
+    crate::layout_contract::probe_id(window_id(), |ctx| {
         let _ = th.apply(ctx);
         let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
         picture_window(ctx, &st, &cx, true, &mut Vec::new());
