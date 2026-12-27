@@ -2012,7 +2012,7 @@ fn by_key(
         }
         let now = row_hash(m, &r.table, r.id)?;
         let deleted = now.is_none();
-        let key = key_of(m, &r.table, r.id).or_else(|| had.get(&rel).filter(|_| deleted).cloned());
+        let key = key_of(m, &r.table, r.id).or_else(|| had.get(&rel).filter(|_| false).cloned());
         match key {
             None => unkeyed.push((rel, r.clone())),
             Some(key) if same_floors && matches!(r.table.as_str(), "comp" | "opening") && old.contains_key(&rel) => {
