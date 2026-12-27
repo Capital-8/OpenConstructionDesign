@@ -27,45 +27,9 @@ fn main() {
 '''
 
 
-def run(cmd, cwd):
-    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def run(cmd, cwd, env=None):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, **(env or {})})
     return r.returncode, r.stdout, r.stderr
-
-
-bins = {}
-for sha in ["588f8a933", "f252f366e"]:
-    d = os.path.abspath(f"../w-{sha}")
-    if run(["git", "worktree", "add", "--detach", d, sha], ".")[0]:
-        run(["git", "fetch", "origin", "fix/egress-doors-214"], ".")
-        code, _, err = run(["git", "worktree", "add", "--detach", d, sha], ".")
-        assert code == 0, err
-    open(f"{d}/crates/gen/examples/probe_time.rs", "w", encoding="utf-8").write(MAIN)
-    code, _, err = run(["cargo", "build", "--release", "-q", "-p", "ddc-gen", "--example", "probe_time"], d)
-    assert code == 0, err[-3000:]
-    exe = f"target-probe/release/examples/probe_time{'.exe' if os.name == 'nt' else ''}"
-    os.replace(exe, f"time-{sha}.exe")
-    bins[sha] = (os.path.abspath(f"time-{sha}.exe"), d)
-
-got = {sha: {} for sha in bins}
-for _ in range(3):  # alternate, so a slow spell of the machine hits both
-    for sha, (exe, d) in bins.items():
-        code, out, err = run([exe], d)
-        assert code == 0, err[-3000:]
-        for line in out.splitlines():
-            if line.startswith("T "):
-                _, name, ms, rest = line.split(" ", 3)
-                old = got[sha].get(name)
-                got[sha][name] = (min(float(ms), old[0]) if old else float(ms), rest)
-
-a, b = got.values()
-both = [n for n in a if n in b]
-for n in sorted(both, key=lambda n: -int(a[n][1].split()[1]))[:12] + ["form_ziggurat", "courtyard_block"]:
-    if n in a and n in b:
-        print(f"TIME {n}: {a[n][0]:.1f} -> {b[n][0]:.1f} ms ({(b[n][0] / a[n][0] - 1) * 100:+.1f} %) | {a[n][1]} -> {b[n][1]}")
-sa, sb = sum(a[n][0] for n in both), sum(b[n][0] for n in both)
-print(f"TIME all {len(both)} briefs: {sa:.0f} -> {sb:.0f} ms ({(sb / sa - 1) * 100:+.1f} %)")
-worst = max(both, key=lambda n: b[n][0] / a[n][0])
-print(f"TIME worst: {worst} {a[worst][0]:.1f} -> {b[worst][0]:.1f} ms")
 
 
 CHAIN = "f5498ffce 666c0f84c 2f616f7ce 02e820346 254004030 455bfe3c1 b77128a4b 10c5f79a6 e7cacabd1 644e3dd0b d1bceecbc 977977cb1 9496e31a1 0e6944caf 07954cbad 87f494212 13ef47536 aee848e54 3a4560a5e 4abd71bd2 8fba4cc4a 5ec62f088 ef28081bb 4f78ca89f 8091e818d 988f49435 8a2cbd629 9e5ed0f45 a30ca94af bbcbcae87 2176d5912 355373d93 d537367d5 b3f830fb0 8d5971260 4bf90b930 dc39de5a5 377ae95ac 4efe10c8d cc3c4a9f1 42d543bbb 779ce2a57 ff0bd3ac2 b0eedd1c4 9e8529039 588f8a933".split()
