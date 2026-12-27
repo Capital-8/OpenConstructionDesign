@@ -112,8 +112,21 @@ fn notch(d: egui::Vec2) -> bool {
 /// Pixels per notch of such a wheel; `None` for a touchpad.
 fn notch_px(d: egui::Vec2) -> Option<f32> {
     let y = d.y.abs();
-    let whole = |u: f32| (y / u - (y / u).round()).abs() * u < 0.01;
-    [120.0, 100.0].into_iter().find(|u| d.x == 0.0 && y >= 100.0 && whole(*u))
+    let whole = |u: f32| d.x == 0.0 && y >= 100.0 && (y / u - (y / u).round()).abs() * u < 0.01;
+    match (whole(100.0), whole(120.0)) {
+        // 600 is five notches of one wheel and six of another
+        (true, true) => Some(WHEEL_PX.get()),
+        (false, false) => None,
+        (hundred, _) => {
+            WHEEL_PX.set(if hundred { 100.0 } else { 120.0 });
+            Some(WHEEL_PX.get())
+        }
+    }
+}
+
+thread_local! {
+    /// Pixels per notch of the wheel in use, as its last clear event told.
+    static WHEEL_PX: std::cell::Cell<f32> = const { std::cell::Cell::new(100.0) };
 }
 
 /// Notches of a wheel event; `None` for a touchpad. A desktop window counts a notch as one line, a
@@ -360,6 +373,16 @@ mod tests {
         assert!((n.zoom - (0.25 * LINE_PT / 200.0).exp()).abs() < 1e-6, "{n:?}");
         let n = wheel_events(&events, false, |_, _| true);
         assert!(n.pan == egui::Vec2::ZERO && n.zoom > 1.0, "a wheel has no marks: {n:?}");
+    }
+
+    /// A busy page gets several notches in one event.
+    #[test]
+    fn six_merged_notches_of_a_browser_wheel_are_six() {
+        let n = |y: f32| notches(egui::MouseWheelUnit::Point, egui::vec2(0.0, y), true);
+        assert_eq!(n(600.0), Some(6.0), "before the wheel is known");
+        assert_eq!((n(120.0), n(600.0), n(-1200.0)), (Some(1.0), Some(5.0), Some(-10.0)));
+        assert_eq!((n(-100.0), n(600.0), n(-1200.0)), (Some(-1.0), Some(6.0), Some(-12.0)));
+        assert_eq!((n(240.0), n(300.0), n(601.0)), (Some(2.0), Some(3.0), None));
     }
 
     #[test]
