@@ -772,6 +772,7 @@ impl Model {
                     match e {
                         Edit::Wall { id, .. } | Edit::WallShape { id, .. } => walls.push(*id),
                         Edit::Roof { id, .. } => roofs.push(*id),
+                        Edit::Slab { id, .. } | Edit::SlabBoundary { id, .. } => roofs.push(crate::roof_auto::slab_roof(*id)),
                         _ => {}
                     }
                 }
