@@ -60,6 +60,8 @@ mod room_reads_tests;
 #[cfg(test)]
 mod outline_once_tests;
 #[cfg(test)]
+mod room_load_tests;
+#[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
 mod wall_join_tests;
