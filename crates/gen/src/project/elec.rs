@@ -406,10 +406,9 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 }
                 let cnt = ((b - a) / step).ceil().max(1.0) as usize;
                 for i in 0..cnt {
-                    let part = (b - a) / cnt as f64;
-                    let s0 = a + part * (i as f64 + 0.5);
+                    let s0 = a + (b - a) * (i as f64 + 0.5) / cnt as f64;
                     // a socket on a place held for a feed steps aside over its part of the counter
-                    let aside = if crowded(room, spine, held, j, s0) { (part / 2.0 / held_step) as usize } else { 0 };
+                    let aside = if crowded(room, spine, held, j, s0) { ((b - a) / cnt as f64 / 2.0 / held_step) as usize } else { 0 };
                     let ok = (0..=aside).flat_map(|n| [s0 + n as f64 * held_step, s0 - n as f64 * held_step]).find(|&s| {
                         let near_sink = sinks.iter().any(|q| (sd.s_of(*q) - s).abs() < sink_along - EPS && sd.d_of(*q) < sink_across);
                         !near_sink && wall_ok(room, j, s, zw, top, fps, true) && !occupied(&devs, &cols, j, s)
