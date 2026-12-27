@@ -334,15 +334,19 @@ fn update_popup_clears_the_button_of_the_start_card() {
                 w.frame(vec![]);
                 let at = format!("{lang:?}, asked {asked}, frame {f}");
                 let drawn = w.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == toasts));
-                assert!(w.shown() && drawn, "{at}: no popup");
+                // while the question is open the popup may wait; otherwise it is there
+                assert!(w.shown() && (drawn || asked), "{at}: no popup");
                 let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
                 let button = ddc_app::plan_view::describe_button(&w.ctx).expect("the button of the start card");
-                assert!(!popup.intersects(button), "{at}: popup {popup:?} on the button {button:?}");
+                assert!(!drawn || !popup.intersects(button), "{at}: popup {popup:?} on the button {button:?}");
                 if asked {
                     let title = ddc_ui::rtl::display(&w.a.sh.cat.t("ai.pictures.title")).into_owned();
                     assert!(w.texts.contains(&title), "{at}: no question in {:?}", w.texts);
                     let q = w.ctx.memory(|m| m.area_rect(picture_window_id())).expect("the question");
-                    assert!(!popup.intersects(q), "{at}: popup {popup:?} on the question {q:?}");
+                    assert!(!drawn || !popup.intersects(q), "{at}: popup {popup:?} on the question {q:?}");
+                    let cards = ddc_app::plan_view::start_cards(&w.ctx);
+                    assert!(!cards.is_empty(), "{at}: no start card");
+                    assert!(!drawn || !cards.iter().any(|c| popup.intersects(*c)), "{at}: popup {popup:?} on a card of {cards:?}");
                 }
             }
         }
@@ -1322,5 +1326,71 @@ fn update_note_never_covers_an_open_panel() {
             need(w.a.settings_page == PAGE_ABOUT, format!("{at}: the button opens page {}", w.a.settings_page));
         }
     }
+    assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// The text holding `part` in the popup, not in the bar of the window: where, and whether cut.
+fn in_popup(w: &Win, popup: Rect, part: &str) -> Option<(Rect, bool)> {
+    let found = w.plain.iter().find(|(t, r, ..)| t.contains(part) && popup.contains(r.center()));
+    found.map(|(_, r, _, cut)| (*r, *cut))
+}
+
+/// In every language: the title is whole, a right-to-left card is the mirror of a left-to-right
+/// one, and with a question open the popup covers no start card.
+#[test]
+fn update_popup_is_whole_mirrored_and_off_the_start_cards_in_every_language() {
+    use ddc_app::ai::ui::demo::picture_question;
+    let _g = alone();
+    const VERSION: &str = "9.1.4-web.1";
+    stored(VERSION, Freq::Startup, "");
+    let toasts = Id::new("ddc.toasts");
+    let mut bad: Vec<String> = vec![];
+    for size in [egui::vec2(1000.0, 600.0), egui::vec2(1280.0, 800.0)] {
+        for panel in [false, true] {
+            let mut w = Win::start_as(false, Lang::En, 1.0);
+            w.size = size;
+            for lang in Lang::ALL {
+                w.a.set_lang(*lang);
+                w.a.prefs.ai_panel_open = panel;
+                picture_question(None);
+                w.frames(12);
+                let at = format!("{lang:?}, {size:?}, panel {panel}");
+                let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
+                let cross = w.ctx.read_response(Id::new(("ddc.toast.close", 0usize))).expect("a cross").rect;
+                if (cross.center().x < popup.center().x) != lang.is_rtl() {
+                    bad.push(format!("{at}: cross {cross:?} in {popup:?}"));
+                }
+                match in_popup(&w, popup, "9.1.4") {
+                    None => bad.push(format!("{at}: no title in {:?}", w.texts)),
+                    Some((t, cut)) => {
+                        if cut {
+                            bad.push(format!("{at}: title cut, {:?}", w.texts));
+                        }
+                        // read from the right, the title starts beside the icon at the right edge
+                        if lang.is_rtl() && popup.right() - t.right() > 56.0 {
+                            bad.push(format!("{at}: title {t:?} not at the right of {popup:?}"));
+                        }
+                    }
+                }
+                let button = |cmd: &str| w.ctx.data(|d| d.get_temp::<Rect>(Id::new(("ddc.toast.button", 0usize, cmd))));
+                if popup.width() > 300.0 {
+                    let (news, get) = (button(update::CMD_NEWS).expect("news"), button(update::CMD_DOWNLOAD).expect("download"));
+                    if (news.center().y - get.center().y).abs() < 1.0 && (news.center().x > get.center().x) != lang.is_rtl() {
+                        bad.push(format!("{at}: buttons {news:?}, {get:?}"));
+                    }
+                }
+                picture_question(Some("https://models.example.com"));
+                w.a.prefs.ai_panel_open = panel;
+                w.frames(12);
+                let drawn = w.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == toasts));
+                let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
+                let cards = ddc_app::plan_view::start_cards(&w.ctx);
+                if drawn && cards.iter().any(|c| popup.intersects(*c)) {
+                    bad.push(format!("{at}: popup {popup:?} on a card of {cards:?}"));
+                }
+            }
+        }
+    }
+    picture_question(None);
     assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
 }

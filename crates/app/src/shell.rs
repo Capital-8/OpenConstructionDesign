@@ -1676,6 +1676,12 @@ impl EditorApp {
         self.chrome.tasks.toast_base = bottom;
         let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, r));
         crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
+        // while that question is open the popup and the note wait rather than lie over a start card
+        let news = s.toasts.live.iter().all(|t| crate::update::is_popup(t) || crate::update::is_note(t));
+        let on_card = ask.is_some() && news && !s.toasts.live.is_empty() && {
+            let r = widgets::toasts::place(ctx, &s.toasts, bottom, room, &keep);
+            crate::plan_view::start_cards(ctx).iter().any(|c| r.intersects(*c))
+        };
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
@@ -1683,7 +1689,7 @@ impl EditorApp {
         } else if crate::ai::session::shot_pending() {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
-        } else if no_room {
+        } else if no_room || on_card {
             widgets::toasts::hold(ctx);
             None
         } else {
@@ -1864,7 +1870,7 @@ impl EditorApp {
         ];
         let recent = self.prefs.recent.clone();
         let mut close = false;
-        egui::Area::new(egui::Id::new("ddc.welcome"))
+        let shown = egui::Area::new(egui::Id::new("ddc.welcome"))
             .order(egui::Order::Middle)
             .fade_in(false)
             .fixed_pos(egui::pos2(
@@ -2078,6 +2084,7 @@ impl EditorApp {
                         }));
                     });
             });
+        crate::plan_view::note_start_card(ctx, shown.response.rect);
         if close {
             self.welcome_closed = true;
         }
