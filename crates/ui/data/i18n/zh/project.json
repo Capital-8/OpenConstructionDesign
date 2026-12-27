@@ -58,5 +58,6 @@
  "project.repair.saved_file": "副本基于已保存的文件生成，不包含未保存的更改。",
  "project.repair.also": "一并删除：{list}。",
  "project.repair.checking": "正在查找损坏的数值…",
- "project.repair.unchecked": "不检查 JSON 或文本字段中的数值以及空的可选字段。"
+ "project.repair.unchecked": "不检查 JSON 或文本字段中的数值以及空的可选字段。",
+ "project.outside_kept": "另一个程序更改了项目文件。该版本已保留为 {name}。"
 }

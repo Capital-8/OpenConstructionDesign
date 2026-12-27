@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Die Kopie entsteht aus der gespeicherten Datei; nicht gespeicherte Änderungen fehlen darin.",
  "project.repair.also": "Zusammen damit entfernt: {list}.",
  "project.repair.checking": "Beschädigte Zahlen werden gesucht…",
- "project.repair.unchecked": "Zahlen in JSON- oder Textfeldern und leere optionale Felder werden nicht geprüft."
+ "project.repair.unchecked": "Zahlen in JSON- oder Textfeldern und leere optionale Felder werden nicht geprüft.",
+ "project.outside_kept": "Ein anderes Programm hat die Projektdatei geändert. Diese Version wird als {name} aufbewahrt."
 }

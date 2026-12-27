@@ -58,5 +58,6 @@
  "project.repair.saved_file": "A másolat a mentett fájlból készül; a nem mentett módosítások nincsenek benne.",
  "project.repair.also": "Velük együtt eltávolítva: {list}.",
  "project.repair.checking": "Sérült számok keresése…",
- "project.repair.unchecked": "A JSON- és szövegmezőkben lévő számokat és az üres nem kötelező mezőket a program nem ellenőrzi."
+ "project.repair.unchecked": "A JSON- és szövegmezőkben lévő számokat és az üres nem kötelező mezőket a program nem ellenőrzi.",
+ "project.outside_kept": "Egy másik program módosította a projektfájlt. Az a változat {name} néven megmaradt."
 }

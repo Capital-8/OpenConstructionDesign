@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Nusxa saqlangan fayldan tayyorlanadi; saqlanmagan o‘zgarishlar unda yo‘q.",
  "project.repair.also": "Ular bilan birga olib tashlandi: {list}.",
  "project.repair.checking": "Shikastlangan sonlar qidirilmoqda…",
- "project.repair.unchecked": "JSON yoki matn maydonlaridagi sonlar va bo‘sh ixtiyoriy maydonlar tekshirilmaydi."
+ "project.repair.unchecked": "JSON yoki matn maydonlaridagi sonlar va bo‘sh ixtiyoriy maydonlar tekshirilmaydi.",
+ "project.outside_kept": "Boshqa dastur loyiha faylini o'zgartirdi. O'sha versiya {name} nomi bilan saqlab qolindi."
 }
