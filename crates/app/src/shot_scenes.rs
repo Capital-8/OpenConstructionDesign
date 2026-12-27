@@ -1193,6 +1193,80 @@ fn linked(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// A beam on a column with a pinned joint, 10 kN at its free end, the beam selected. The strengths
+/// are round numbers of no standard; without `all` the one of the weld is missing.
+fn joint_calc(ed: &mut Editor, all: bool) -> Result<(), String> {
+    use ddc_geom::steel::ConnKind;
+    use ddc_model::{FootingStep, Load, LoadCase, SteelConnSpec};
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let ct = m.add_member_type("C", &MemberShape::I { h: 0.2, b: 0.2, tw: 0.009, tf: 0.015 }, "Steel").map_err(e)?;
+    let bt = m.add_member_type("B", &MemberShape::I { h: 0.3, b: 0.15, tw: 0.0071, tf: 0.0107 }, "Steel").map_err(e)?;
+    let col = column(m, level, ct, (0.0, 0.0)).map_err(e)?;
+    let pad = FootingSpec {
+        level,
+        column: Some(col),
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.4 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    m.add_footing(&pad).map_err(e)?;
+    let spec = BeamSpec {
+        top_level: None,
+        level,
+        member_type: bt,
+        a: (0.0, 0.0, 2.5),
+        b: (0.0, 2.0, 2.5),
+        bulge: 0.0,
+        yjust: Just::Center,
+        zjust: Just::Center,
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    let beam = m.add_beam(&spec).map_err(e)?;
+    let members = vec![("column".to_string(), col), ("beam".to_string(), beam)];
+    m.add_steel_conn(&SteelConnSpec { level, kind: ConnKind::Pinned, members, params: Default::default() }).map_err(e)?;
+    let case = LoadCase {
+        id: 0,
+        name: "Q1".into(),
+        category: "permanent".into(),
+        self_weight: false,
+        note: String::new(),
+        locked: false,
+        src: "manual".into(),
+    };
+    let lcase = m.add_load_case(&case).map_err(e)?;
+    let load = Load {
+        id: 0,
+        lcase,
+        kind: "point".into(),
+        target: format!("n:m:beam:{beam}:end"),
+        frame: "global".into(),
+        dir: "-z".into(),
+        value: serde_json::json!({"f": 10e3}),
+        grp: None,
+        locked: false,
+        src: "manual".into(),
+        why: None,
+    };
+    m.add_load(&load).map_err(e)?;
+    let mut set = serde_json::json!({"shear": 200e6, "tension": 300e6, "bearing": 400e6});
+    if all {
+        set["weld"] = 200e6.into();
+    }
+    m.set_calc_setting("joint.strengths", Some(&set)).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection = vec![crate::editor::Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
+    Ok(())
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -1229,6 +1303,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         }
         "size_beam" | "size_plate" => size_parts(ed, name)?,
         "linked" => linked(ed)?,
+        "joint_calc" | "joint_calc_open" => joint_calc(ed, name == "joint_calc")?,
         _ => return Ok(false),
     }
     Ok(true)
