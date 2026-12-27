@@ -168,3 +168,23 @@ fn attach_files_are_collected_in_order_and_reach_the_tool() {
     assert!(text.contains("\"count\":0"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_run_with_out_that_saved_nothing_says_that_no_file_was_written() {
+    let out = std::env::temp_dir().join(format!("ddc_tool_unwritten_{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&out);
+    let path = out.to_string_lossy().into_owned();
+    let (mut a, _, _, _) = parse(&args(&["model_summary"])).unwrap();
+    a.out = Some(out.clone());
+    for json_out in [false, true] {
+        let (text, code) = run(&a, json_out, false);
+        assert_eq!(code, EXIT_OK, "{text}");
+        assert!(text.contains("nothing was written to"), "{path}: {text}");
+        assert!(!out.exists());
+    }
+    a.action = Action::Batch;
+    a.args = json!([{"tool": "model_summary"}]);
+    let (text, _) = run(&a, false, false);
+    assert!(text.contains("nothing was written to"), "{text}");
+}
+

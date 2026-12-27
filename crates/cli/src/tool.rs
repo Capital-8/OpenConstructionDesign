@@ -510,6 +510,12 @@ fn next_of(saved: Option<&std::path::Path>) -> Vec<String> {
     saved.map(|o| ddc_ai::guidance::next_steps(&o.display().to_string())).unwrap_or_default()
 }
 
+/// The file that was asked for with --out and does not exist after the run.
+fn unwritten(a: &ToolArgs, saved: bool) -> Option<String> {
+    let out = a.out.as_ref().filter(|_| !saved)?;
+    Some(format!("nothing was written to {}: the run saved no change", out.display()))
+}
+
 fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
     let calls: Vec<(String, Value)> = a
         .args
@@ -542,12 +548,15 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
                 json!({"call": i + 1, "tool": n, "error": c.is_error, "queued": c.items, "result": result})
             })
             .collect();
-        let v = json!({
+        let mut v = json!({
             "schema": LOG_SCHEMA, "command": "tool batch", "exit": code, "error": failed, "calls": list,
             "queued": r.items, "saved": r.saved, "failure": r.error,
             "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
             "next": next_of(a.out.as_deref().filter(|_| r.saved)),
         });
+        if let Some(n) = unwritten(a, r.saved) {
+            v["note"] = json!(n);
+        }
         return (v.to_string(), code);
     }
     let mut s = String::new();
@@ -565,6 +574,9 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
         }
     } else if r.items > 0 && !failed {
         s += &format!("queued {} item(s); pass --out <file> to apply and save\n", r.items);
+    }
+    if let Some(n) = unwritten(a, r.saved) {
+        s += &format!("{n}\n");
     }
     (s, code)
 }
@@ -590,12 +602,15 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     if json_out {
         let result =
             serde_json::from_str::<Value>(&r.text).unwrap_or(Value::String(r.text.clone()));
-        let v = json!({
+        let mut v = json!({
             "schema": LOG_SCHEMA, "command": "tool", "exit": code, "tool": a.name,
             "error": r.is_error, "result": result, "queued": r.items, "saved": r.saved,
             "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
             "next": next_of(a.out.as_deref().filter(|_| r.saved)),
         });
+        if let Some(n) = unwritten(a, r.saved) {
+            v["note"] = json!(n);
+        }
         return (v.to_string(), code);
     }
     let mut s = if r.is_error {
@@ -618,6 +633,9 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
                 )
             }
         }
+    }
+    if let Some(n) = unwritten(a, r.saved) {
+        s += &format!("{n}\n");
     }
     (s, code)
 }
