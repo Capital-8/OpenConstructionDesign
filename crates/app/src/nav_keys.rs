@@ -150,12 +150,6 @@ fn typing(app: &EditorApp) -> bool {
         || (plan_shown && (app.plan.b.active() || app.plan.drawings.grip_held()))
 }
 
-/// A letter typed plainly: it can start or end a two-letter command.
-fn letter(e: &Event) -> bool {
-    matches!(e, Event::Key { key, pressed: true, repeat: false, modifiers, .. }
-        if !modifiers.command && !modifiers.alt && matches!(key.name().as_bytes(), [b'A'..=b'Z']))
-}
-
 /// Reads the zoom keys. Call it once per pass, before the views and the tools read the keyboard.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let (pass, nr) = (ctx.cumulative_pass_nr(), ctx.cumulative_frame_nr());
@@ -178,10 +172,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let (events, now, dt, focused, mods) =
         ctx.input(|i| (i.events.clone(), i.time, i.stable_dt.clamp(0.0, 0.1), i.focused, i.modifiers));
     let mut used = false;
-    // a sign right after the letters of a command is for the tool they arm later in this frame
-    let mut lettered = app.seq.pending().is_some();
     for e in &events {
-        lettered |= letter(e);
         let Event::Key { key, physical_key, pressed, repeat, modifiers } = e else { continue };
         if !*pressed {
             // the sign of a key changes with Shift, the key itself does not
@@ -195,7 +186,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             continue;
         }
         let Some((dir, plain)) = chord(app, *key, *modifiers) else { continue };
-        if !open || (plain && (types || lettered)) {
+        if !open || (plain && types) {
             continue;
         }
         used = true;
