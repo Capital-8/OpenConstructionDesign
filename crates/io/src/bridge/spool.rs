@@ -107,7 +107,7 @@ impl Frames {
     pub(super) fn push(&mut self, f: Frame) -> Result<(), BridgeError> {
         let body = encode(&f);
         if self.tail.is_none() {
-            if self.held + body.len() as u64 <= self.hold {
+            if self.hold > 0 {
                 self.held += body.len() as u64;
                 self.head.push(f);
                 return Ok(());
