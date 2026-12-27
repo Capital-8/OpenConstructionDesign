@@ -142,7 +142,7 @@ pub fn run(n: usize, e: usize, size: (u32, u32)) -> Result<(), String> {
     let t1 = Instant::now();
     let mut sc3 = crate::edit3d::scene3d::Cache::default();
     let (host, _) = crate::edit3d::scene3d::compose_with(&mut ed, &mut sc3);
-    let scene = super::attach(&st, &ed, host);
+    let scene = super::attach(&st, &ed, host, &Default::default());
     let compose_ms = ms(t1);
     let cpu_ms = ms(t);
     let tris = scene.triangle_count()
@@ -166,7 +166,7 @@ pub fn run(n: usize, e: usize, size: (u32, u32)) -> Result<(), String> {
         })
         .fold(0.0, f64::max);
     // host edits with the links loaded: scene rebuilt, link groups must be the same allocations
-    let g0 = super::groups(&st, &ed);
+    let g0 = super::groups(&st, &ed, &Default::default());
     let (b0, p0) = (source::builds(), source::placements());
     let (mut edit, mut extra) = (vec![], vec![]);
     let ty = ed.current_type().ok_or("no wall type")?.id;
@@ -186,7 +186,7 @@ pub fn run(n: usize, e: usize, size: (u32, u32)) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         let (host, _) = crate::edit3d::scene3d::compose_with(&mut ed, &mut sc3);
         let ta = Instant::now();
-        let sc = super::attach(&st, &ed, host);
+        let sc = super::attach(&st, &ed, host, &Default::default());
         extra.push(ms(ta));
         let tail = sc.instanced.len().saturating_sub(g0.len());
         let same = sc.instanced.len() >= g0.len()

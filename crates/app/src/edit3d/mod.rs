@@ -296,6 +296,8 @@ pub struct Edit3d {
     host: host3d::State,
     /// A click on another level's body: selected once that level's scene is built.
     reclick: Option<Reclick>,
+    /// The last plain click, for `links_ui::pick`: the scene point on a linked model, or none.
+    pub link_click: Option<Option<Vec3>>,
     /// Ray hits of the last frame under their key: an idle cursor and camera cost no pick.
     hit_memo: pick_fast::HitMemo,
 }
@@ -2174,6 +2176,7 @@ impl Edit3d {
         if self.ma.clear_points() || self.host.clear() {
             return;
         }
+        self.link_click = Some(None);
         self.set_tool(Tool::Select);
     }
 
@@ -2212,13 +2215,18 @@ impl Edit3d {
         t: Option<Target>,
         add: bool,
     ) {
-        if t.is_some() || add {
+        if add {
             return;
         }
-        if let Some(r) = ray {
-            if let Some(p) = bodies.other_level_point(scene, r, q) {
-                self.go_level_of(ed, r, p);
-            }
+        self.link_click = Some(None);
+        if t.is_some() {
+            return;
+        }
+        match ray.and_then(|r| Some((r, bodies.other_level_point(scene, r, q)?))) {
+            // a linked model has no level of its own to go to
+            Some((_, (p, true))) => self.link_click = Some(Some(p)),
+            Some((r, (p, false))) => self.go_level_of(ed, r, p),
+            None => {}
         }
     }
 
