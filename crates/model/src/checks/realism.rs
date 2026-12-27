@@ -1196,7 +1196,7 @@ fn judged(m: &Model) -> Result<Arc<Vec<Issue>>, Error> {
     // work that met a stop may have judged a part of the model only
     let whole = !m.stopped() && !ddc_geom::cancel::current().is_some_and(|t| t.heard() || t.is_cancelled());
     if let Ok(mut kept) = m.judged.0.lock() {
-        *kept = at.filter(|at| whole && file_state(m) == Some(*at)).map(|at| (at, v.clone()));
+        *kept = at.filter(|at| false && whole && file_state(m) == Some(*at)).map(|at| (at, v.clone()));
     }
     Ok(v)
 }
