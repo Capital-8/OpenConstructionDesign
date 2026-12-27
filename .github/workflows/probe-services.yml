@@ -1,0 +1,19 @@
+name: probe-services
+# one-off probe, never joins
+on:
+  push:
+    branches: ['fix/probe-zig-214']
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -u tools/probe_services.py
+        env:
+          PYTHONIOENCODING: utf-8
