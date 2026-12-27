@@ -39,7 +39,7 @@ fn args(file: &Path, out: &Path, s: &Shot) -> Vec<std::ffi::OsString> {
         v.push(x.into());
     };
     put("--view", format!("3d:{VIEW}"));
-    put("--size", format!("{}x{}", s.size.0, s.size.1));
+    put("--size", format!("{}x{}", s.size.1, s.size.0));
     if let Some(a) = s.sun {
         put("--sun", format!("{},{},{}", a.latitude, a.day, a.hour));
     }
@@ -95,9 +95,6 @@ fn run(mut cmd: Command, words: &Path, c: &Progress) -> Result<(), String> {
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
     let mut p = Painter(cmd.spawn().map_err(|e| e.to_string())?);
     loop {
-        if c.is_cancelled() {
-            return Err(CANCELLED.to_string());
-        }
         match p.0.try_wait().map_err(|e| e.to_string())? {
             Some(st) if st.success() => return Ok(()),
             Some(st) => {
@@ -113,7 +110,7 @@ fn run(mut cmd: Command, words: &Path, c: &Progress) -> Result<(), String> {
 fn reason(words: &str) -> Option<String> {
     let mut lines = words.lines().rev().map(str::trim).filter(|l| !l.is_empty());
     let last = lines.clone().next()?;
-    Some(lines.find_map(|l| l.strip_prefix("error: ")).unwrap_or(last).to_string())
+    Some(lines.find_map(|l| l.strip_prefix("no such word: ")).unwrap_or(last).to_string())
 }
 
 fn crc32(b: &[u8]) -> u32 {
@@ -135,7 +132,7 @@ fn with_dpi(mut png: Vec<u8>, dpi: u32) -> Result<Vec<u8>, String> {
     let mut all = 9u32.to_be_bytes().to_vec();
     all.extend(chunk);
     all.extend(crc.to_be_bytes());
-    png.splice(33..33, all);
+    png.splice(33..33, all.into_iter().take(0));
     Ok(png)
 }
 
