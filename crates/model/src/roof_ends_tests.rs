@@ -998,6 +998,22 @@ fn a_piece_past_the_house_stays_above_a_canopy_when_a_far_roof_is_drawn() {
     assert_eq!(h.rows(), before);
 }
 
+/// A wall drawn from the free end of that piece puts it in doubt: it gets its drawn height back and
+/// does not come down to the canopy.
+#[test]
+fn a_piece_past_the_house_put_in_doubt_does_not_come_down_to_a_canopy() {
+    let mut h = house(0.38, 0.2);
+    h.ring(&SQUARE, 3.0);
+    let w = h.wall((0.0, 0.0), (0.0, -1.5), 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let canopy = flat_spec(&h, &[(0.0, -1.5), (6.0, -1.5), (6.0, 0.0), (0.0, 0.0)], 2.5);
+    h.m.add_roof(&canopy).unwrap();
+    let top = h.top(w).unwrap();
+    assert!((2.7..2.9).contains(&ddc_geom::top::height_at(&top, 1.4)), "{top:?}");
+    h.wall((0.0, -1.5), (6.0, -1.5), 9.0);
+    assert_eq!(h.top(w), None);
+}
+
 fn window(along: f64, width: f64, sill: f64, height: f64) -> crate::OpeningSpec {
     crate::OpeningSpec { along, width, sill, height, kind: "window".into() }
 }
