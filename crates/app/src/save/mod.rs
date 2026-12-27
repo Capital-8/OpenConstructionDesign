@@ -828,6 +828,7 @@ fn resume_close(a: &mut EditorApp, ctx: &egui::Context) {
 /// The window was asked to close. A running save holds it, with a small note; `true` means the
 /// close is cancelled for now. With nothing running, a clean project writes its newer
 /// `src_target` to its file: nothing to ask about, and the next open then knows the target.
+/// That save is the ordinary one: off this thread, and a failure keeps the window.
 pub fn hold_close(a: &mut EditorApp, ctx: &egui::Context) -> bool {
     if a.save.running.is_some() {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -838,12 +839,25 @@ pub fn hold_close(a: &mut EditorApp, ctx: &egui::Context) -> bool {
     if a.save.target_unsaved
         && !a.ed.is_dirty()
         && !a.ed.project.read_only()
-        && a.ed.project.path().is_some()
-        && a.ed.save_project().is_ok()
+        && !a.project_ui.busy()
     {
-        a.save.target_unsaved = false;
+        if let Some(p) = a.ed.project.path().map(Path::to_path_buf) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            crate::project_ui::save_then_close(a, p);
+            return true;
+        }
     }
     false
+}
+
+/// "Close without saving" after that save failed: the target is not asked about again.
+pub(crate) fn forgive_target(a: &mut EditorApp) {
+    a.save.target_unsaved = false;
+}
+
+#[cfg(test)]
+pub(crate) fn owe_target(a: &mut EditorApp) {
+    a.save.target_unsaved = true;
 }
 
 fn closing_note(a: &mut EditorApp, ctx: &egui::Context) {

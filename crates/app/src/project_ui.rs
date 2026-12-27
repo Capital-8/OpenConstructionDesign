@@ -804,6 +804,14 @@ fn bound_target(a: &EditorApp) -> Option<PathBuf> {
 
 /// `true` when the save began or finished; `false` when there was nothing to do, the name dialog
 /// was cancelled or a message says why not.
+/// Saves to `target`, then closes the window; a failure keeps it and says so.
+pub(crate) fn save_then_close(a: &mut EditorApp, target: PathBuf) {
+    a.project_ui.after_save = Some(Pending::Close);
+    if !start_save(a, Some(target)) {
+        a.project_ui.after_save = None;
+    }
+}
+
 fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     if crate::web_files::in_browser() {
         return web_save::save(a, target.is_some());
@@ -1232,7 +1240,7 @@ pub(crate) fn layout_save_fail(
 ) -> bool {
     if let Some(kind) = kind {
         let again = save_fail::Again::Save(None);
-        let f = SaveFail { kind, raw: raw.to_string(), again };
+        let f = SaveFail { kind, raw: raw.to_string(), again, closing: false };
         a.project_ui.notice = Some(Notice::SaveFailed(f));
     }
     if let Some(Notice::SaveFailed(f)) = a.project_ui.notice.take() {
