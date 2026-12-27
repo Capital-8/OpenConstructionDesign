@@ -111,6 +111,20 @@ fn appliances_come_once_per_dwelling_from_the_fit_out_and_are_all_connected() {
     }
 }
 
+/// An appliance in the corner of a kitchen is on the ring.
+#[test]
+fn services_corner_appliance_connected() {
+    let p = build_project(&parse_spec(&json!({"typology": "house", "floors": 2, "services": true})).unwrap()).unwrap();
+    let mut seen = 0;
+    for (k, st) in p.storeys.iter().enumerate() {
+        for (i, _) in st.layout.fixtures.iter().enumerate().filter(|(_, f)| f.family == "Washing Machine") {
+            seen += 1;
+            assert!(p.services.links.iter().any(|l| l.storey == k && l.fixture == i && l.connector == "Power"), "st{k}: {:?}", p.services.issues);
+        }
+    }
+    assert!(seen > 0);
+}
+
 #[test]
 fn services_stable_and_optional() {
     let b = json!({"typology": "apartment_section", "floors": 3, "services": true});

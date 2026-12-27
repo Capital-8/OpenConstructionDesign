@@ -1703,7 +1703,7 @@ fn ring_tee(room: &Room, d: &Dev, leg: f64, dr: f64) -> f64 {
 /// need a longer elbow than the wider tray.
 fn ring_corner_leg(k: usize, load: f64, board: bool) -> f64 {
     let leg = |r: GRun| ddc_geom::mep::junction_leg(&r.section) + svc::bend_max(&r);
-    let less = [w20(), w32()].into_iter().filter(|w| *w < load).map(|w| leg(run_for(k, w, vec![])));
+    let less = [w20().min(load), w32().min(load), load].into_iter().map(|w| leg(run_for(k, w, vec![])));
     less.fold(leg(feed_run(k, load, board, vec![])), f64::max)
 }
 
