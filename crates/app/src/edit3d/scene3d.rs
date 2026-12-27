@@ -365,6 +365,12 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// Another project: everything built for the old one, handed out to be freed by the caller.
+    pub(crate) fn release(&mut self) -> Cache {
+        let next = Cache { inst: self.inst.fresh(), slot_epoch: self.slot_epoch + 1, ..Default::default() };
+        std::mem::replace(self, next)
+    }
+
     /// Takes over what was composed on a copy of the model at its change `head`, the feed of
     /// instanced meshes with it: its groups are what the composed parts leave out.
     pub(crate) fn adopt(&mut self, mut built: Cache, head: u64) {

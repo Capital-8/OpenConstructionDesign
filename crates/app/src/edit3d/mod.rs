@@ -350,6 +350,16 @@ fn level_at(ed: &Editor, z: f64) -> Option<i64> {
 }
 
 impl Edit3d {
+    /// Another project: pick bodies and part builds of the old one go.
+    pub(crate) fn release_model(&mut self) -> scene3d::Cache {
+        (self.bodies, self.grip_cache, self.vis_key) = (None, None, None);
+        self.shapes = Vec::new();
+        self.grids = Vec::new();
+        self.ext = Vec::new();
+        self.gen += 1;
+        self.cache.release()
+    }
+
     /// Scene target map from `scene3d::compose` (called when the scene is rebuilt).
     pub fn set_ext(&mut self, ext: Vec<Target>) {
         self.ext = ext;

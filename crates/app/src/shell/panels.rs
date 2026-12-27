@@ -1700,6 +1700,27 @@ impl EditorApp {
             || self.paged.as_ref().is_some_and(|p| !p.exact())
     }
 
+    /// Another project is in: what 3D holds of the old one goes now, not at the next 3D frame,
+    /// and the big parts are freed off the window's thread.
+    pub(crate) fn release_old_model(&mut self) {
+        (self.paged, self.warm) = (None, None);
+        self.view.nav.deco = Default::default();
+        let parts = self.view.e3.release_model();
+        let storeys = self.ed.big.storeys.release();
+        let old = (
+            std::mem::take(&mut self.scene),
+            self.host_base.take(),
+            self.view.index.take(),
+            std::mem::take(&mut self.view.nav.perf.index),
+            parts,
+            storeys,
+        );
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::spawn(move || drop(old));
+        #[cfg(target_arch = "wasm32")]
+        drop(old);
+    }
+
     pub(crate) fn prepare_3d(&mut self, rs: Option<&RenderState>, t: &Tokens) {
         // 3D has its own view stage; temporary hide and "hidden in view" are shared with the plan
         let mut vis = self.plan.b.vis.clone();
