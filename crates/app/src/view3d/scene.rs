@@ -1170,7 +1170,7 @@ pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
     if Some(fp(&app.scene)) != app.view.nav.deco.out_fp {
         // the base scene was rebuilt (model edit, level or visibility change)
         let base = std::mem::take(&mut app.scene);
-        if app.view.nav.deco.set_base(&app.ed, base) {
+        if app.view.nav.deco.set_base(&app.ed, base) && !app.view.loading_frame {
             app.view.keep_camera();
         }
     }
