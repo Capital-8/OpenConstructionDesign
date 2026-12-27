@@ -1405,9 +1405,6 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         return if out.is_empty() { invalid(format!("wall {id}: no footprint")) } else { Ok(out) };
     }
     let lw = bulk.level_walls(db, level)?;
-    // only a wall that stands where another's door or window reaches is cut by it
-    let others = if arc.is_none() { holes_of_other_walls(db, id, level)? } else { vec![] };
-    let floor = elev(db, level)?;
     // across the wall: wider than any layer footprint, but only this wall's layers are cut
     let w = len + 10.0;
     let at = |u: f64, s: f64, z: f64| {
@@ -1486,14 +1483,8 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
             };
             body = body.subtract(&gm::extrude(&r2, z0 + sill, oh), TOL);
         }
-        for (r, z, oh) in &others {
-            let near = |r: &[V2]| {
-                r.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, v| [m[0].min(v.x), m[1].min(v.y), m[2].max(v.x), m[3].max(v.y)])
-            };
-            let (hole, own) = (near(r), rings.iter().map(|g| near(g)).collect::<Vec<_>>());
-            if own.iter().any(|w| w[0] < hole[2] && hole[0] < w[2] && w[1] < hole[3] && hole[1] < w[3]) {
-                body = body.subtract(&gm::extrude(r, floor + z, *oh), TOL);
-            }
+        for h in lw.past.iter().filter(|h| h.wall == id && h.layer == k) {
+            body = body.subtract(&gm::extrude(&h.ring, h.z, h.height), TOL);
         }
         out.push((k, body));
     }
@@ -1501,29 +1492,6 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         return invalid(format!("wall {id}: no footprint"));
     }
     Ok(out)
-}
-
-/// Openings of the other straight walls of `level` as solids across their own wall: ring, sill
-/// above the level and height. One past a joint also cuts the neighbour standing there.
-fn holes_of_other_walls(db: &Connection, id: i64, level: i64) -> Result<Vec<([V2; 4], f64, f64)>, Error> {
-    let sql = "SELECT w.ax,w.ay,w.bx,w.by,w.offset0,w.base_offset,o.along,o.width,o.sill,o.height, \
-        (SELECT COALESCE(SUM(thickness),0) FROM wall_type_layer WHERE wtype=w.wtype) \
-        FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 AND w.id<>?2 AND w.bulge=0 \
-        AND w.top_profile IS NULL AND o.width>0 AND o.height>0 AND o.id NOT IN (SELECT opening FROM opening_shape)";
-    let mut st = db.prepare_cached(sql)?;
-    let rows = st.query_map([level, id], |r| {
-        let (a, b) = (v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?));
-        let (offset0, base): (Option<f64>, f64) = (r.get(4)?, r.get(5)?);
-        let (along, width, sill, height, total): (f64, f64, f64, f64, f64) =
-            (r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?);
-        let dir = (b - a) * (1.0 / (b - a).len().max(1e-9));
-        let nrm = v2(-dir.y, dir.x);
-        let off = crate::walls::wall_offset0_or_centred(offset0, total);
-        let at = |t: f64, s: f64| a + dir * t + nrm * s;
-        let ring = [at(along, off), at(along + width, off), at(along + width, off + total), at(along, off + total)];
-        Ok((ring, base + sill, height))
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Element solids by layer: form, floor (layers along the slope, with holes), wall (layers
