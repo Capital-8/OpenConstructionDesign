@@ -89,6 +89,8 @@ pub struct Viewport {
     /// The box the last automatic fit framed and the camera it left (`cam_key`): until the camera
     /// moves, a scene that grows (other levels, a roof) is framed again.
     auto_fit: Option<(Aabb, [f32; 6])>,
+    /// The next box shown is the one `auto_fit` framed: what was hidden meanwhile is no growth.
+    fit_rebase: bool,
     /// Navigation and 3D view: cube, transitions, walkthrough, style, category rules (`view3d`).
     pub nav: crate::view3d::Nav,
     /// Scene index for ray picking (`spatial`); if it does not match the scene, falls back to brute force.
@@ -200,6 +202,7 @@ impl Viewport {
             slot: 0,
             fitted: false,
             auto_fit: None,
+            fit_rebase: false,
             nav: Default::default(),
             index: None,
             e3: Default::default(),
@@ -251,6 +254,29 @@ impl Viewport {
     pub fn keep_camera(&mut self) {
         self.fitted = true;
         self.auto_fit = None;
+        self.fit_rebase = false;
+    }
+
+    /// Hiding while the model loads keeps the camera and the fit that follows the loading; if
+    /// the loading ended in the same frame and the camera was not moved, that fit is now.
+    pub fn keep_while_loading(&mut self, still: bool) {
+        match self.auto_fit {
+            Some(_) if still => self.fit_rebase = true,
+            Some((_, key)) if key == cam_key(&self.camera) => self.fitted = false,
+            _ => self.keep_camera(),
+        }
+    }
+
+    /// As after the first drawn frame of a loading model: fitted to `b`, still following.
+    #[cfg(test)]
+    pub(crate) fn framed(&mut self, b: Aabb) {
+        self.fitted = true;
+        self.auto_fit = Some((b, cam_key(&self.camera)));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fit_follows(&self) -> bool {
+        !self.fitted || self.auto_fit.is_some()
     }
 
     /// Section box of the 3D view (picking and tools ignore what it cuts off).
@@ -387,6 +413,11 @@ impl Viewport {
         let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
             || resp.double_clicked_by(PointerButton::Middle);
         let shown = scene.focus.or(scene.bounds);
+        if std::mem::take(&mut self.fit_rebase) {
+            if let (Some((_, key)), Some(b)) = (self.auto_fit, shown) {
+                self.auto_fit = Some((b, key));
+            }
+        }
         if auto_fit_due(self.fitted, self.auto_fit, &self.camera, shown) && rect.width() > 1.0 {
             if let Some(b) = shown {
                 crate::ai::ui::card::fit_camera(&mut self.camera, &b, aspect, Some(rect));
