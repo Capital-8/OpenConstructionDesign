@@ -23,6 +23,7 @@
  "v3d.perf.still": "valmis",
  "v3d.status.held_memory": "Ei piirretty: {v} osaa: videomuisti on täynnä, sen sijaan näytetään laatikot",
  "v3d.status.held_budget": "Ei piirretty: {v} osaa: yli tämän näytönohjaimen kehysrajan",
+ "v3d.status.failed": "Ei piirretty: {v} osaa: niiden valmistelu ei onnistunut",
  "v3d.status.loading": "Geometria latautuu: osa mallista ei ole vielä näkyvissä",
  "v3d.status.coarse": "Yksinkertaistetut muodot: {v}: tarkkaa verkkoa ei ole muistissa",
  "v3d.status.view_only": "Vain yksinkertaistettu näkymä: vapaa muisti ei riitä muokkaamiseen (tarvitaan {v} GB); muutokset, myös materiaalit ja värit, tallentuvat ja näkyvät tässä uudelleen avaamisen jälkeen",

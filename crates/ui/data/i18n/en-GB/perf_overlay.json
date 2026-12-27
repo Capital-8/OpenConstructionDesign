@@ -23,6 +23,7 @@
  "v3d.perf.still": "complete",
  "v3d.status.held_memory": "Not drawn: {v} parts: video memory is full, boxes shown instead",
  "v3d.status.held_budget": "Not drawn: {v} parts: over the frame limit of this GPU",
+ "v3d.status.failed": "Not drawn: {v} parts: they could not be prepared",
  "v3d.status.loading": "Loading geometry: part of the model is not on screen yet",
  "v3d.status.coarse": "Simplified shapes: {v}: the exact mesh is not in memory",
  "v3d.status.view_only": "Simplified view only: not enough free memory to edit here ({v} GB needed); changes, materials and colours included, are saved and show here after reopening",
