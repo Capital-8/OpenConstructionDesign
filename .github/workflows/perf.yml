@@ -250,26 +250,17 @@ jobs:
           ls -la "$RUNNER_TEMP"/*.ddc
       - name: measure in turn
         run: |
-          for round in 1 2 3 4 5 6; do
+          # every second round the other way round: a machine that gets slower or faster favours nobody
+          c=$(echo $REFS | wc -w)
+          for round in $(seq 1 12); do
             for n in 100000 250000; do
-              k=0
-              for r in $REFS; do
+              for i in $(seq 0 $((c - 1))); do
+                k=$i; [ $((round % 2)) = 1 ] || k=$((c - 1 - i))
+                r=$(echo $REFS | cut -d' ' -f$((k + 1)))
                 cp "$RUNNER_TEMP/$k-$n.ddc" "$RUNNER_TEMP/now.ddc"
                 (cd "../t$k/crates/app" && DDC_PLAN_MODE=measure DDC_SCALE_N=$n DDC_PLAN_FILE="$RUNNER_TEMP/now.ddc" "$RUNNER_TEMP/b$k" --ignored --nocapture --exact elem::plan_probe::plan_probe 2>&1 | grep -E "^PLAN|panicked" | sed "s/^/round $round ${r:0:9} /") || true
-                k=$((k + 1))
               done
             done
-          done
-      - name: profile of the last one
-        timeout-minutes: 40
-        run: |
-          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
-          k=$(($(echo $REFS | wc -w) - 1))
-          cd "../t$k/crates/app"
-          for m in reload pan; do
-            DDC_PLAN_MODE=$m DDC_SCALE_N=100000 DDC_PLAN_FILE="$RUNNER_TEMP/$k-100000.ddc" perf record -q -e cpu-clock -F 199 --call-graph dwarf,32768 -o /tmp/p.data "$RUNNER_TEMP/b$k" --ignored --exact elem::plan_probe::plan_probe > /dev/null 2>&1 || true
-            timeout 8m perf report -i /tmp/p.data --stdio --no-children --no-inline -g none --sort symbol --percent-limit 0.8 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-170 | sed "s/^/SELF $m /" || true
-            timeout 8m perf report -i /tmp/p.data --stdio --children --no-inline -g none --sort symbol --percent-limit 1.5 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-170 | sed "s/^/TREE $m /" || true
           done
 
   sections:
