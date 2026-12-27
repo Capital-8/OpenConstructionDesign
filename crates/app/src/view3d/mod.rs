@@ -103,6 +103,7 @@ pub struct Walk {
 pub enum Action {
     Save(String),
     Overwrite(i64),
+    Rename(i64, String),
     Restore(i64),
     Delete(i64),
 }
@@ -175,6 +176,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.views.name",
     "v3d.views.update",
     "v3d.views.delete",
+    "browser.rename",
     "v3d.views.none",
     "v3d.hint.nav",
     "v3d.hint.nav_pro",
@@ -336,6 +338,8 @@ pub struct Nav {
     /// The Systems tab is open: the connectors of all equipment.
     pub ports_all: bool,
     pub save_name: String,
+    /// The saved view whose name is being typed over in the list.
+    pub renaming: Option<(i64, String)>,
     /// Saved 3D views of the model (id, name) and the revision the list was read at.
     pub saved: Vec<(i64, String)>,
     saved_rev: u64,
@@ -428,6 +432,7 @@ impl Default for Nav {
             ports: true,
             ports_all: false,
             save_name: String::new(),
+            renaming: None,
             saved: vec![],
             saved_rev: u64::MAX,
             current: None,

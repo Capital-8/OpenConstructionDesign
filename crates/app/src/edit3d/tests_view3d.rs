@@ -692,3 +692,24 @@ fn a_long_column_name_keeps_the_rows_inside_the_panel() {
     let (short, long) = (right("R1"), right("Cast in place reinforced concrete column 400 x 400 C30/37"));
     assert!((short - long).abs() < 1.0, "the row ends at {long}, with a short name at {short}");
 }
+
+#[test]
+fn a_saved_view_is_renamed_in_place_and_undo_brings_the_name_back() {
+    use crate::view3d::{saved::apply, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    apply(&mut r.a, Action::Save("First".into()));
+    apply(&mut r.a, Action::Save("Second".into()));
+    let first = r.a.ed.model.view3ds().unwrap()[0].0;
+    let was = r.a.ed.model.view3d(first).unwrap();
+    r.a.view.camera.orbit(80.0, 10.0);
+    apply(&mut r.a, Action::Rename(first, "Entrance".into()));
+    r.settle();
+    let mut now = r.a.ed.model.view3d(first).unwrap();
+    assert_eq!(now.name, "Entrance");
+    now.name = was.name.clone();
+    assert_eq!(now, was, "only the name changes, not what the view shows");
+    let names: Vec<String> = r.a.view.nav.saved.iter().map(|v| v.1.clone()).collect();
+    assert!(names.contains(&"Entrance".to_string()) && names.contains(&"Second".to_string()), "{names:?}");
+    assert!(r.a.run("edit.undo"));
+    assert_eq!(r.a.ed.model.view3d(first).unwrap().name, "First");
+}
