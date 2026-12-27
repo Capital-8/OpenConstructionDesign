@@ -191,6 +191,89 @@ impl Bench {
     }
 }
 
+/// A saved project of `levels` storeys of `nx` by `NY` bays and its element count.
+fn project(file: &std::path::Path, levels: usize, nx: usize) -> i64 {
+    let mut m = Model::open(":memory:").unwrap();
+    let ty = types(&mut m);
+    for k in 0..levels {
+        let lv = m.add_level(&format!("L{k}"), k as f64 * STOREY).unwrap();
+        storey(&mut m, lv, ty, nx, NY);
+    }
+    let n = count(&m);
+    m.save_project_to(file, &mut |_, _| Ok(())).unwrap();
+    n
+}
+
+/// Opens `file` as the window does, draws it in 3D, closes it for a new project. Held memory
+/// (MB) with the project on screen and after the close.
+fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64) {
+    b.step(&format!("{name} open"), |a| crate::project_ui::request_open(a, file.to_path_buf()));
+    let end = Instant::now() + Duration::from_secs(600);
+    while b.a.project_ui.undecided() && Instant::now() < end {
+        b.frame();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(count(&b.a.ed.model), elements, "{name}: the project did not open");
+    b.step(&format!("{name} 3D"), |a| a.view3d = true);
+    let meshes: Vec<_> = b.a.scene.meshes.iter().map(Arc::downgrade).collect();
+    assert!(!meshes.is_empty(), "{name}: nothing in 3D");
+    let open = held();
+    b.step(&format!("{name} close"), |a| {
+        crate::project_ui::request_new(a);
+        // 3D is left alone: what is let go must not depend on drawing it again
+        a.view3d = false;
+    });
+    assert_eq!(count(&b.a.ed.model), 0, "{name}: the project did not close");
+    let kept = || meshes.iter().filter(|w| w.upgrade().is_some()).count();
+    // they are freed off the window's thread
+    let end = Instant::now() + Duration::from_secs(30);
+    while kept() > 0 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let left = kept();
+    assert_eq!(left, 0, "{name}: {left} meshes of the closed project stay in memory");
+    (open, held())
+}
+
+#[test]
+#[ignore = "heavy, release: perf.yml with big=true"]
+fn big_model_reopened() {
+    const ROUNDS: usize = 10;
+    let dir = std::env::temp_dir().join(format!("ddc_reopen_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::env::set_var("APPDATA", &dir);
+    std::env::set_var("XDG_DATA_HOME", &dir);
+    let levels: usize = std::env::var("DDC_BIG_LEVELS").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
+    let (one, two) = (dir.join("one.ddc"), dir.join("two.ddc"));
+    let n1 = project(&one, levels, NX);
+    let n2 = project(&two, levels, NX / 2);
+
+    crate::update::set_freq(crate::update::Freq::Never);
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "bench".into());
+    a.ed.bg = true;
+    a.view3d = false;
+    let mut b = Bench { a, ctx: egui::Context::default(), t: 0.0 };
+    for _ in 0..5 {
+        b.frame();
+    }
+    let mut after = vec![];
+    for k in 1..=ROUNDS {
+        let (open, closed) = open_and_close(&mut b, &one, n1, &format!("round {k}"));
+        println!("BIG reopen {n1} elements, round {k}: {open} MB open, {closed} MB after close");
+        after.push(closed);
+    }
+    let (first, last) = (after[0], after[ROUNDS - 1]);
+    let allow = (first / 10).max(150);
+    assert!(last <= first + allow, "memory grows with every round: {after:?} MB");
+    // one round of two different projects in turn
+    for (file, n) in [(&two, n2), (&one, n1)] {
+        let (open, closed) = open_and_close(&mut b, file, n, &format!("switch {n}"));
+        println!("BIG reopen switch to {n} elements: {open} MB open, {closed} MB after close");
+        assert!(closed <= first + allow, "memory grows on switching: {closed} MB, {first} MB after round 1");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn set_heights(ids: Vec<i64>, h: f64) -> OpFn {
     let row = crate::geom_props::rows().into_iter().find(|r| r.kind == "wall" && r.key == "geom.height").expect("wall height row");
     let set = row.set;
