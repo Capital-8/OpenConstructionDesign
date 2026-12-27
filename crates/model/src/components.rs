@@ -1354,6 +1354,12 @@ impl Model {
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component type {ctype}")))?;
         let f = self.family(fid)?;
+        let old = self.comp_type_values(ctype)?;
+        keeps_sides(&f, (old.as_slice(), &[][..]), (values, &[][..]))?;
+        for own in instance_values(&self.db, ctype)? {
+            let iv = f.assignments(&own).map_err(fam_err)?;
+            keeps_sides(&f, (old.as_slice(), iv.as_slice()), (values, iv.as_slice()))?;
+        }
         let vals = f.assignments_text(values);
         let comps = self.type_comps(ctype)?;
         self.keep_joined("comp_type_edit", &comps, |m| m.op("comp_type_edit", |db| {
@@ -1384,6 +1390,10 @@ impl Model {
             }
             let r = f.resolve(values, &[]).map_err(fam_err)?;
             f.build_check(&r, Lod::Medium).map_err(fam_err)?;
+            if let Some(id) = self.comp_type_id(family, name.trim())? {
+                let old = self.comp_type_values(id)?;
+                keeps_sides(&f, (old.as_slice(), &[][..]), (values.as_slice(), &[][..]))?;
+            }
             rows.push((name.trim().to_string(), f.assignments_text(values)));
         }
         let comps = self.family_comps(family)?;
@@ -1502,6 +1512,17 @@ impl Model {
 
     pub fn update_component(&mut self, id: i64, s: &CompSpec) -> Result<(), Error> {
         let (level, vals) = check(&self.db, &mut Cache::default(), s)?;
+        let (ctype, was): (i64, String) = self
+            .db
+            .query_row("SELECT ctype, vals FROM comp WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?
+            .ok_or_else(|| Error::Invalid(format!("no such component {id}")))?;
+        // another type is another body; only a change of values is compared
+        if ctype == s.ctype && was != vals {
+            let (f, tv) = Cache::default().ctype(&self.db, ctype)?;
+            let (a, b) = (f.assignments(&was).map_err(fam_err)?, f.assignments(&vals).map_err(fam_err)?);
+            keeps_sides(&f, (tv.as_slice(), a.as_slice()), (tv.as_slice(), b.as_slice()))?;
+        }
         self.op("comp_edit", |db| {
             if !exists(db, "comp", id)? {
                 return invalid(format!("no such component {id}"));
@@ -2297,6 +2318,29 @@ pub(crate) fn reload_into(
         }
     }
     Ok((inv, nested))
+}
+
+/// A change of parameter values that would turn a body inside out is refused; every way of
+/// editing values comes through here. Stored values are never checked, so projects open as before.
+pub(crate) fn keeps_sides(
+    f: &Family,
+    old: (&[(String, Value)], &[(String, Value)]),
+    new: (&[(String, Value)], &[(String, Value)]),
+) -> Result<(), Error> {
+    let now = f.resolve(new.0, new.1).map_err(fam_err)?;
+    // values that no longer resolve can still be put right
+    let Ok(was) = f.resolve(old.0, old.1) else { return Ok(()) };
+    match f.turned_inside_out(&was, &now) {
+        Some(why) => Err(fam_err(why)),
+        None => Ok(()),
+    }
+}
+
+/// The distinct own values of the instances of one type.
+fn instance_values(db: &Connection, ctype: i64) -> Result<Vec<String>, Error> {
+    let mut st = db.prepare("SELECT DISTINCT vals FROM comp WHERE ctype=?1")?;
+    let all = st.query_map([ctype], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(all)
 }
 
 pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error> {

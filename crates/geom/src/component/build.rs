@@ -2019,6 +2019,38 @@ fn bounds(m: &Mb) -> [V3; 2] {
 }
 
 impl Family {
+    /// The body that the change from `old` to `new` turns inside out: an extrusion whose depth,
+    /// width or height changes sign. It would build mirrored through its own face without a word.
+    /// Unusual sizes with the same signs pass; a size that reaches zero fails the build itself.
+    pub fn turned_inside_out(&self, old: &Resolved, new: &Resolved) -> Option<String> {
+        for s in &self.solids {
+            let Shape::Extrude { profile, range, .. } = &s.shape else { continue };
+            if new.hidden.contains(&s.name) || old.hidden.contains(&s.name) {
+                continue;
+            }
+            let mut spans = vec![("depth", &range[0], &range[1])];
+            if let Profile::Rect([x0, y0, x1, y1]) = profile {
+                spans.extend([("width", x0, x1), ("height", y0, y1)]);
+            }
+            if let Profile::Frame([x0, y0, x1, y1, _]) = profile {
+                spans.extend([("width", x0, x1), ("height", y0, y1)]);
+            }
+            for (what, a, b) in spans {
+                // a formula over a pattern's counter has no value here
+                let span = |r: &Resolved| Some(num(b, r, LENGTH, &s.name).ok()? - num(a, r, LENGTH, &s.name).ok()?);
+                let (Some(was), Some(is)) = (span(old), span(new)) else { continue };
+                if was.abs() > 1e-9 && is.abs() > 1e-9 && was.signum() != is.signum() {
+                    let mm = |v: f64| (v * 10000.0).round() / 10.0;
+                    return Some(format!(
+                        "{}: these values turn it inside out (its {what} goes from {} mm to {} mm); nothing was changed. Choose values that leave the {what} on the same side of zero",
+                        s.name, mm(was), mm(is)
+                    ));
+                }
+            }
+        }
+        None
+    }
+
     /// Body from the resolved values (`resolve`) at level of detail `lod`.
     pub fn build(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
         self.build_in(r, lod, None, Cut::Measure)
