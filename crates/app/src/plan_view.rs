@@ -2279,7 +2279,7 @@ fn room_labels(
             )
         });
         // where the walls of an open room would have to meet
-        let gaps: Vec<(Pos2, Pos2)> = open_room_gaps(ed).iter().map(|&(a, b)| (to_s(a), to_s(b))).collect();
+        let gaps: Vec<(Pos2, Pos2)> = open_room_gaps(painter.ctx(), ed).iter().map(|&(a, b)| (to_s(a), to_s(b))).collect();
         for &(a, b) in &gaps {
             let stroke = egui::Stroke::new(2.0_f32, t.warning);
             painter.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 4.0));
@@ -2370,21 +2370,51 @@ pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
 /// The gaps the last frame marked, in screen points.
 pub(crate) const ROOM_GAPS: &str = "ddc.plan.room_gaps";
 
-/// For the open rooms of the level: the pieces that would close them.
-fn open_room_gaps(ed: &Editor) -> Vec<(V2, V2)> {
+/// Arrangements tried per frame: a few milliseconds.
+const GAP_STEP: usize = 20;
+
+/// The search for the gaps of the model as last written, and the answer shown meanwhile.
+#[derive(Default)]
+struct GapJob {
+    key: (usize, i64, u64, Vec<(u64, u64)>),
+    search: Option<ddc_model::GapSearch>,
+    shown: Vec<(V2, V2)>,
+}
+
+/// For the open rooms of the level: the pieces that would close them. Searched over several
+/// frames, the last answer stays until the new one is complete.
+fn open_room_gaps(ctx: &egui::Context, ed: &Editor) -> Vec<(V2, V2)> {
+    let id = egui::Id::new("ddc.plan.room_gap_job");
+    let job = ctx.data_mut(|d| d.get_temp_mut_or_default::<std::sync::Arc<std::sync::Mutex<GapJob>>>(id).clone());
+    let Ok(mut job) = job.lock() else { return vec![] };
     let points: Vec<(f64, f64)> = open_rooms(ed).iter().map(|r| (r.2.x, r.2.y)).collect();
     if points.is_empty() {
+        *job = GapJob::default();
         return vec![];
     }
-    let read = || {
-        let found = ddc_model::room_gaps(ed.model.sql(), ed.level, &points)?;
-        let mut gaps: Vec<(V2, V2)> = found.into_iter().flatten().map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1))).collect();
-        // two rooms may lack the same piece
-        gaps.sort_by(|a, b| a.0.x.total_cmp(&b.0.x).then(a.0.y.total_cmp(&b.0.y)));
-        gaps.dedup_by(|a, b| (a.0 - b.0).len() + (a.1 - b.1).len() < 1e-6);
-        Ok(gaps)
-    };
-    ed.model.read_cached("open_room_gaps", ed.level, 0, read).unwrap_or_default()
+    let db = ed.model.sql();
+    let bits = points.iter().map(|p| (p.0.to_bits(), p.1.to_bits())).collect();
+    let key = (std::ptr::from_ref(db) as usize, ed.level, db.total_changes(), bits);
+    if job.key != key {
+        if (job.key.0, job.key.1) != (key.0, key.1) {
+            job.shown.clear();
+        }
+        job.search = ddc_model::GapSearch::new(db, ed.level, &points).ok();
+        job.key = key;
+    }
+    if let Some(mut search) = job.search.take() {
+        if search.step(GAP_STEP) {
+            let mut gaps: Vec<(V2, V2)> = search.found().iter().flatten().map(|&(a, b)| (v2(a.0, a.1), v2(b.0, b.1))).collect();
+            // two rooms may lack the same piece
+            gaps.sort_by(|a, b| a.0.x.total_cmp(&b.0.x).then(a.0.y.total_cmp(&b.0.y)));
+            gaps.dedup_by(|a, b| (a.0 - b.0).len() + (a.1 - b.1).len() < 1e-6);
+            job.shown = gaps;
+        } else {
+            job.search = Some(search);
+            ctx.request_repaint();
+        }
+    }
+    job.shown.clone()
 }
 
 /// The room whose plan label (an untagged room's name and area) holds screen point `p`, with
