@@ -731,17 +731,17 @@ fn lofted_meshes(
 }
 
 /// Walls with top lines (`lines` by wall and layer: u along the axis, height above the base) made as
-/// high as the highest of these: they are joined at one level, and their faces go on as they lean and
-/// taper. A wall that would taper to nothing ends before that.
+/// high as the highest point of these lines, whatever height is drawn: they are joined at one level, and
+/// their faces go on as they lean and taper. A wall that would taper to nothing ends before that.
 pub fn raise(strips: &mut [Strip], leans: &mut [Lean], lines: &[Vec<Vec<(f64, f64)>>]) {
     let high = strips
         .iter()
         .zip(lines)
-        .flat_map(|(s, l)| l.iter().flatten().map(|p| s.base + p.1.max(s.height)))
+        .flat_map(|(s, l)| l.iter().flatten().map(|p| s.base + p.1))
         .fold(f64::NEG_INFINITY, f64::max);
     for ((s, l), _) in strips.iter_mut().zip(leans).zip(lines).filter(|(_, x)| !x.is_empty()) {
         let mut to = high - s.base;
-        if s.height <= 0.0 || to <= s.height {
+        if s.height <= 0.0 || to <= 0.0 || to == s.height {
             continue;
         }
         if l.top_scale < 1.0 {
