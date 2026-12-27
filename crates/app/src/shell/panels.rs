@@ -1725,6 +1725,7 @@ impl EditorApp {
         let fine = self.view.nav.style == ddc_render::VisualStyle::Realistic;
         let restyled = self.ed.big.plants_fine != fine;
         self.ed.big.plants_fine = fine;
+        let was_loading = self.loading_3d();
         // hiding, isolating and showing are not a new model: the camera stays
         let only_seen = self.scene_rev == self.ed.revision && self.scene_vis != vkey && self.host_base.is_some() && !self.clash.dirty3d;
         self.view.loading_frame = was_loading && self.scene_rev == self.ed.revision && self.host_base.is_some() && !self.clash.dirty3d && !restyled;
@@ -1734,7 +1735,6 @@ impl EditorApp {
             || self.clash.dirty3d
             || self.host_base.is_none();
         let links_rev = self.links.rev3d(&self.ed);
-        let was_loading = self.loading_3d();
         let mut relink = self.scene_links != links_rev;
         // a paged opening: the pages stay on the card, edits are drawn over them
         let stamp = crate::open::viewcache::stamp(&self.ed);
