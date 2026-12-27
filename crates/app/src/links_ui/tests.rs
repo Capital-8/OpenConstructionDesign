@@ -482,3 +482,27 @@ fn the_plan_leaves_out_linked_elements_hidden_or_left_out_by_isolation() {
     let alone = drawn(&a);
     assert_eq!(alone, (!hidden.0, !hidden.1), "only the isolated wall");
 }
+
+#[test]
+fn a_hidden_linked_element_is_not_snapped_to() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    link_walls(&mut a, &ctx, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 8.0), (5.0, 8.0))], 0.0);
+    let serial = a.links.loaded.values().next().unwrap().data.source.serial;
+    // which of the two walls still gives snaps
+    let snapped = |a: &EditorApp| {
+        let s = &a.ed.tool.link_walls;
+        (s.iter().any(|w| w.a.y < 4.0), s.iter().any(|w| w.a.y > 4.0))
+    };
+    assert_eq!(snapped(&a), (true, true));
+    a.plan.b.vis.hide_link((serial, 0));
+    frame(&mut a, &ctx);
+    let hidden = snapped(&a);
+    assert!(hidden.0 != hidden.1, "one wall of the link is hidden: {hidden:?}");
+    a.plan.b.vis.isolate_link((serial, 0));
+    frame(&mut a, &ctx);
+    assert_eq!(snapped(&a), (!hidden.0, !hidden.1), "only the isolated wall");
+    a.plan.b.vis = Default::default();
+    frame(&mut a, &ctx);
+    assert_eq!(snapped(&a), (true, true), "shown again");
+}
