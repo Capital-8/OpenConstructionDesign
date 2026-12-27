@@ -870,6 +870,11 @@ pub(crate) fn close_was_cancelled(a: &mut EditorApp) {
     a.save.close_cancelled = true;
 }
 
+/// A save went through since: there is nothing to ask about.
+pub(crate) fn forget_cancelled_close(a: &mut EditorApp) {
+    a.save.close_cancelled = false;
+}
+
 #[cfg(all(test, windows))]
 pub(crate) fn owe_target(a: &mut EditorApp) {
     a.save.target_unsaved = true;
