@@ -2,5 +2,7 @@
  "cmd.file.import_again": "重新导入",
  "cmd.file.import_again.desc": "根据源文件当前状态重新建立新项目。",
  "cmd.file.open_kept": "打开已保留的导入",
- "cmd.file.open_kept.desc": "打开在取消未保存更改提示时保留的已完成导入。"
+ "cmd.file.open_kept.desc": "打开在取消未保存更改提示时保留的已完成导入。",
+ "cmd.file.show_kept": "显示保留的版本",
+ "cmd.file.show_kept.desc": "在其文件夹中显示另一个程序写入、并在保存前保留的版本。"
 }

@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Copia se face din fișierul salvat; modificările nesalvate nu sunt în ea.",
  "project.repair.also": "Eliminate împreună cu ele: {list}.",
  "project.repair.checking": "Se caută numere deteriorate…",
- "project.repair.unchecked": "Numerele din câmpurile JSON sau text și câmpurile opționale goale nu sunt verificate."
+ "project.repair.unchecked": "Numerele din câmpurile JSON sau text și câmpurile opționale goale nu sunt verificate.",
+ "project.outside_kept": "Alt program a modificat fișierul de proiect. Acea versiune este păstrată ca {name}."
 }
