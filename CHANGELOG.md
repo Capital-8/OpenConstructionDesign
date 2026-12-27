@@ -8,6 +8,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A sloped slab with nothing above it is a roof for the walls: they end at its underside like under a roof, drawn before or after it. Slabs sloping up to 5 %, ramps, raked floors and slabs that walls stand on or that have a roof or slab above them stay floors and cut no wall. Walls with a top set by hand keep it, and a wall does not go through a floor in between.
 - A curtain wall higher than the roof over it follows the slope of the roof, as walls do, and changes with the roof. A top shaped by hand stays, and an existing curtain wall changes only when it or its roof is edited.
 - **Wall quantities can change in existing projects with a sloped slab as a roof.** When such a slab or a wall under it is edited, the wall rises or comes down to the slab, and its height, side area and volume change with it, also in schedules, estimates and exports.
+- A wall that stands at the edge of a lower roof, under a higher roof that covers both of its sides, goes up to the higher one: the front and sides of a dormer on the edge of its opening, a facade beside a low annex. In an existing project such a wall changes when it or one of the roofs is edited.
+- A wall that passes under a roof opening follows the roof across it instead of standing out of the opening, unless a window or door of the wall stands there and needs the height. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and its walls take the new top; editing a wall updates only that wall.
 
 
 ## 2.1.3 (2026-12-27)
