@@ -1634,7 +1634,7 @@ impl Renderer {
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         // a card has x-ray ready as well: linking it on a click would hold the window
-        let with_xray = start == Feat::FULL;
+        let with_xray = true;
         for s in WARM_SAMPLES {
             let faces = MainSet::descs(&main_layout, &start_module, s, FRAME, start);
             batch.extend(faces);
@@ -2255,7 +2255,7 @@ impl Renderer {
         let feat = self.feat;
         let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader.of(device, feat), samples, format, feat, !self.lean)
+                MainSet::build(device, &self.main_layout, &self.shader.of(device, feat), samples, format, feat, true)
             })
         });
         let Some((set, ok)) = built else {
