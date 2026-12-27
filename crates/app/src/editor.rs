@@ -55,6 +55,8 @@ mod wall_memo_tests;
 #[cfg(test)]
 mod base_reads_tests;
 #[cfg(test)]
+mod outline_once_tests;
+#[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
 mod wall_join_tests;
@@ -3260,18 +3262,21 @@ fn footprints_joined(
             return out;
         }
     }
-    let joined = ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol).ok();
-    let rings = strips
-        .iter()
-        .take(n)
-        .enumerate()
-        .map(|(i, s)| wall_footprint(s, joined.as_ref().map(|t| &t.joined), i))
-        .collect();
-    (rings, !arcs && joined.is_some_and(|t| t.left_out.is_empty()))
+    match ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol) {
+        // the join has made the outlines already
+        Ok(t) => {
+            let rings = t.footprints.into_iter().take(n);
+            let rings = rings.map(|w| w.into_iter().flatten().map(|p| p.outer).collect()).collect();
+            (rings, !arcs && t.left_out.is_empty())
+        }
+        Err(_) => (strips.iter().take(n).enumerate().map(|(i, s)| wall_footprint(s, None, i)).collect(), false),
+    }
 }
 
 /// Layer outlines of strip `i` of a join (plain ends without one).
 fn wall_footprint(s: &Strip, joined: Option<&ddc_geom::layered::Joined>, i: usize) -> Vec<Vec<V2>> {
+    #[cfg(test)]
+    outline_once_tests::MADE.with(|c| c.set(c.get() + 1));
     let tol = Tol::default();
     let plain = plain_pieces(s);
     let pieces = joined.map_or(&plain, |j| &j.pieces[i]);
