@@ -54,6 +54,10 @@ on:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
         default: false
+      linux_arm64:
+        description: also build the Linux ARM64 package of the branch and run its acceptance (no release)
+        type: boolean
+        default: false
       bless:
         description: "re-pin the generator golden projects, the render reference pictures, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
         type: boolean
@@ -701,3 +705,35 @@ jobs:
         with:
           name: mac-pack-check
           path: pkg/check.dmg
+
+  linux-arm64-pack:
+    name: Linux ARM64 pack check
+    if: ${{ inputs.linux_arm64 && !inputs.compile_only }}
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - name: build
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build --release --locked -p ddc-app -p ddc-cli
+      - name: package
+        run: |
+          name=OpenConstructionDesign-v0.0.0
+          mkdir -p "pkg/$name"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md packaging/AGENTS.md target/release/ddc-app target/release/ddc "pkg/$name/"
+          tar -C pkg -czf "pkg/$name-linux-arm64-beta.tar.gz" "$name"
+      - name: acceptance
+        run: ACCEPT_OUT=accept-out sh packaging/linux/accept.sh pkg/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-pack-check
+          path: accept-out
+          retention-days: 7
