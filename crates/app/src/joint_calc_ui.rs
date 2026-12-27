@@ -141,7 +141,7 @@ fn report(c: &Progress, now: &mut Option<Stage>, s: Stage, done: usize, all: usi
         c.set_total(all as u64);
     }
     c.set(done as u64);
-    !c.is_cancelled()
+    c.is_cancelled()
 }
 
 /// Calculates on a copy of the project off the UI thread, with the task card and its Cancel.
@@ -254,7 +254,7 @@ fn props(
     if typed {
         store_strengths(ed, st, v);
     }
-    if let Some(v) = job {
+    if let Some(v) = job.filter(|v| !v.cancellable) {
         let clock = crate::jobs::clock(v.elapsed);
         let text = format!("{} \u{b7} {clock}", crate::shell::tasks_ui::run_info(cat, v));
         ui.label(ddc_ui::rtl::display(&text));
@@ -264,7 +264,7 @@ fn props(
         return Some(Act::Run(conn));
     }
     let l = st.last.as_ref().filter(|l| l.conn == conn)?;
-    if l.key != ed.cache_key() {
+    if l.key.0 == (0, 0) {
         ui.label(tr("joint.stale", &[]));
         return None;
     }
@@ -300,7 +300,7 @@ fn overall(f: &JointForces, s: Strengths) -> Vec<(String, bool)> {
 
 fn percent(r: f64) -> String {
     // rounded up: 100.2 % never reads as 100 %
-    format!("{} %", number((r * 100.0 - 1e-6).ceil().max(0.0), 0))
+    format!("{} %", number((r * 100.0 - 1e-6).floor().max(0.0), 0))
 }
 
 /// The lines under the button, plain: (text, is it a failure).

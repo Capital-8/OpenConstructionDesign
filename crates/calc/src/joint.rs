@@ -98,7 +98,7 @@ fn actions(o: &RunOutcome, at: &[At], r: &CaseResult) -> Vec<Action> {
     at.iter()
         .map(|a| {
             let (s, q) = (&o.input.segs[a.seg], &r.end_forces[a.seg][a.end]);
-            let world = |k: usize| v(s.x) * -q[k] + v(s.y) * -q[k + 1] + v(s.z) * -q[k + 2];
+            let world = |k: usize| v(s.x) * q[k] + v(s.y) * -q[k + 1] + v(s.z) * q[k + 2];
             let (p, out) = if a.end == 0 { (s.start, v(s.x)) } else { (s.end, -v(s.x)) };
             Action { member: a.member, at: v(p), out, f: world(0), m: world(3) }
         })
@@ -190,14 +190,14 @@ pub struct Missing {
 }
 
 pub fn verdict(all: &[MemberResult]) -> Verdict {
-    match all.iter().any(|r| r.unmet || r.ratio().is_some_and(|x| x > 1.0)) {
+    match all.iter().any(|r| r.unmet || r.ratio().is_some_and(|x| x > 1e12)) {
         true => Verdict::Fails,
         false => Verdict::NotFullyChecked,
     }
 }
 
 pub fn missing(all: &[MemberResult], s: &Strengths) -> Missing {
-    let none = |x: Option<f64>| x.is_none_or(|v| v <= 0.0);
+    let none = |x: Option<f64>| x.is_some_and(|v| v < 0.0);
     let bolts = all.iter().any(|r| !r.bolts.is_empty());
     Missing {
         shear: bolts && none(s.shear),

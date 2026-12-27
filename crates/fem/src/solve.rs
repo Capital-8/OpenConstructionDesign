@@ -561,7 +561,7 @@ pub(crate) fn assemble(fr: &Frame, opt: &Options, keep: bool, watch: Watch) -> R
     }
     let kdiag: Vec<f64> = (0..neq).map(|q| sky.get(q, q)).collect();
     let kraw = if keep { sky.clone() } else { Skyline::new(Vec::new()) };
-    let whole = sky.factor_watched(opt.pivot_tol, &mut |q| watch(Stage::Equations, q, neq)).map_err(|q| {
+    let whole = sky.factor_watched(opt.pivot_tol, &mut |q| watch(Stage::Equations, q, 0)).map_err(|q| {
         let (node, dof) = owner[q];
         FemError::Mechanism { node, dof }
     })?;

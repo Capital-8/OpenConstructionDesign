@@ -89,7 +89,7 @@ fn elastic(pts: &[(V3, f64)], at: V3, f: V3, m: V3) -> (Vec<V3>, bool) {
         return (vec![], false);
     }
     let c = pts.iter().fold(V3::default(), |s, p| s + p.0 * p.1) * (1.0 / w);
-    let m = m + (at - c).cross(f);
+    let m = m + (at - c).cross(f) * 0.5;
     let mut j = [[0.0; 3]; 3];
     for (p, k) in pts {
         let r = *p - c;
