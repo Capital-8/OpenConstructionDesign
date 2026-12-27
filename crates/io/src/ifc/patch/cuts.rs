@@ -10,6 +10,7 @@ use std::sync::Arc;
 use ddc_model::fs::File;
 use ddc_model::source::CUT_PART;
 use ddc_model::Model;
+use rusqlite::OptionalExtension;
 
 use super::lines::{guid_of, parse_ent, split_top, string_arg, upper, Stmts};
 use super::{failed, PatchError};
@@ -33,6 +34,8 @@ pub(super) struct Sync {
     pub changed: Vec<Put>,
     /// GlobalIds of openings whose cut is gone.
     pub gone: Vec<String>,
+    /// Void forms whose cut cannot be made now: the file keeps what it said of them.
+    pub stuck: Vec<i64>,
     /// Every opening of ours the file holds once this is written, as `SourceRebase::cuts`.
     pub held: Vec<(String, String, String)>,
     /// Lines for the report: cuts that are not in the file and never will be.
@@ -116,6 +119,9 @@ pub(super) fn sync(model: &Model, source: &str, src: &Path, ctl: Option<&Arc<Pro
     for (g, o) in own.into_iter().filter(|(g, _)| have.contains_key(g)) {
         // a cut that cannot be made now: the file keeps the last one that could
         if o.row.is_some_and(|r| want.failed.contains(&r)) {
+            let q = "SELECT ref FROM ext_ref WHERE source=?1 AND guid=?2 AND kind='mass'";
+            let by = &o.part[CUT_PART.len()..];
+            out.stuck.extend(model.sql().query_row(q, [source, by], |r| r.get::<_, i64>(0)).optional().map_err(failed)?);
             out.held.push((o.host, o.part, g));
         } else {
             out.gone.push(g);
