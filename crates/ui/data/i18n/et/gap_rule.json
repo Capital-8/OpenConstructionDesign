@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Elementide vahe",
+ "gap_rule.now": "Vahe praegu",
+ "gap_rule.rule": "Reegel",
+ "gap_rule.none": "Reeglita",
+ "gap_rule.min": "Vähemalt",
+ "gap_rule.exact": "Täpselt",
+ "gap_rule.max": "Kõige rohkem",
+ "gap_rule.value": "Nõutud vahe",
+ "gap_rule.unmeasured": "ei saa mõõta",
+ "gap_rule.broken": "Vahe reegel pole täidetud: {a} ja {b}, vahe {gap}, nõutud {rule}",
+ "ai.check.gap_min": "Vahe {gap} m, nõutud vähemalt {value} m",
+ "ai.check.gap_exact": "Vahe {gap} m, nõutud täpselt {value} m",
+ "ai.check.gap_max": "Vahe {gap} m, nõutud kõige rohkem {value} m",
+ "ai.check.gap_unmeasured": "Selle reegli vahet ei saa mõõta"
+}

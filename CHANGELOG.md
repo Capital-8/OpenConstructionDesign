@@ -3,6 +3,13 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Rules for the gap between two elements: with two elements selected, Properties shows the free
+  distance between them and lets you ask for at least, exactly or at most a given gap. The 3D view
+  draws the gap while you drag either part, in red when the rule is not kept; after a move or a new
+  size the status line names a broken rule, and the Checks tab lists all of them. Undo covers the rules.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.

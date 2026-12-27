@@ -214,6 +214,7 @@ pub mod params_multi;
 pub mod params_ui;
 pub mod fam_params_ui;
 pub mod fam_swap_ui;
+pub mod gap_ui;
 pub mod phase_ui;
 pub mod keynote_ui;
 pub mod plan_cull;

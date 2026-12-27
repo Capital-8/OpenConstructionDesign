@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "Разстояние между елементи",
+ "gap_rule.now": "Разстояние сега",
+ "gap_rule.rule": "Правило",
+ "gap_rule.none": "Без правило",
+ "gap_rule.min": "Поне",
+ "gap_rule.exact": "Точно",
+ "gap_rule.max": "Най-много",
+ "gap_rule.value": "Зададено разстояние",
+ "gap_rule.unmeasured": "не може да се измери",
+ "gap_rule.broken": "Правилото за разстояние е нарушено: {a} и {b}, разстояние {gap}, зададено {rule}",
+ "ai.check.gap_min": "Разстояние {gap} м, зададено поне {value} м",
+ "ai.check.gap_exact": "Разстояние {gap} м, зададено точно {value} м",
+ "ai.check.gap_max": "Разстояние {gap} м, зададено най-много {value} м",
+ "ai.check.gap_unmeasured": "Разстоянието по това правило не може да се измери"
+}

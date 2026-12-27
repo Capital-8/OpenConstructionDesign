@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "तत्वों के बीच दूरी",
+ "gap_rule.now": "अभी की दूरी",
+ "gap_rule.rule": "नियम",
+ "gap_rule.none": "कोई नियम नहीं",
+ "gap_rule.min": "कम से कम",
+ "gap_rule.exact": "ठीक",
+ "gap_rule.max": "अधिक से अधिक",
+ "gap_rule.value": "माँगी गई दूरी",
+ "gap_rule.unmeasured": "मापी नहीं जा सकती",
+ "gap_rule.broken": "दूरी का नियम पूरा नहीं: {a} और {b}, दूरी {gap}, माँगी गई {rule}",
+ "ai.check.gap_min": "दूरी {gap} मी, कम से कम {value} मी माँगी गई",
+ "ai.check.gap_exact": "दूरी {gap} मी, ठीक {value} मी माँगी गई",
+ "ai.check.gap_max": "दूरी {gap} मी, अधिक से अधिक {value} मी माँगी गई",
+ "ai.check.gap_unmeasured": "इस नियम की दूरी मापी नहीं जा सकती"
+}

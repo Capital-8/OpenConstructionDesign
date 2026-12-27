@@ -14,6 +14,7 @@ pub mod create;
 pub mod del3d;
 pub mod detail3d;
 pub mod exact;
+pub mod gap_live;
 pub mod gizmo;
 pub mod grips;
 pub mod host3d;
@@ -267,6 +268,8 @@ pub struct Edit3d {
     ix_last: crate::interact::Scope,
     pub ru: bool,
     grip_cache: Option<((u64, [u64; 3]), Target, Vec<Grip3>)>,
+    /// Gap rules of the selection (`gap_live`).
+    gaps: gap_live::Gaps,
     /// Targets of `scene3d` parts in the view scene (element `EXT_BASE + k`).
     pub(crate) ext: Vec<Target>,
     /// Scene part builds kept between frames (`scene3d::compose_with`).
@@ -1170,6 +1173,13 @@ impl Edit3d {
                 }
                 None => paint::edges(&painter, &cam, f, s, |p| p),
             }
+        }
+        // a grip changes the element itself: its rules are judged on release
+        if self.tool == Tool::Select && !matches!(self.drag, Some(Drag3::Grip { .. })) {
+            self.gaps.sync(ed, &self.sel);
+            // a copy takes no rule, the original stays
+            let x = moving.filter(|_| !(mods.ctrl || mods.alt));
+            self.gaps.draw(&painter, &cam, ed, x, [fg, ov.error, bg]);
         }
         if let Some(h) = &hit {
             if self.tool == Tool::Select || self.tool == Tool::Box || self.tool == Tool::Face {
@@ -2339,6 +2349,7 @@ impl Edit3d {
 
     fn commit_grip(&mut self, ed: &mut Editor, g: Grip3, to: Vec3) {
         let origin = ed.scene_origin();
+        let target = g.target;
         crate::grips::take_warnings();
         let r = ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
             grips::apply(m, origin, &g, to)
@@ -2349,6 +2360,7 @@ impl Edit3d {
                 if let Some(w) = crate::grips::take_warnings() {
                     ed.status = Some(w);
                 }
+                crate::gap_ui::report(ed, &gap_live::keys(&[target]));
             }
         }
         self.grip_cache = None;
@@ -2372,6 +2384,7 @@ impl Edit3d {
     pub(crate) fn commit_xform(&mut self, ed: &mut Editor, x: Xform, copy: bool) {
         let ts = self.sel.clone();
         let note = xform::partial_note(&ts, &x, copy);
+        let keys = gap_live::keys(&ts);
         let z0 = ed.elevation;
         let label = if copy { "edit3d_copy" } else { "edit3d_xform" };
         // a hosted railing is placed by its host, unless the host moves along
@@ -2401,6 +2414,9 @@ impl Edit3d {
                     ed.say(crate::status::Severity::Warning, n);
                 } else if held {
                     ed.say(crate::status::Severity::Warning, crate::tr("e3d.err.fixed", &[]));
+                }
+                if !copy {
+                    crate::gap_ui::report(ed, &keys);
                 }
             }
         }

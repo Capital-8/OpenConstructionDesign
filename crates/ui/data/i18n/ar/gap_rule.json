@@ -1,0 +1,16 @@
+{
+ "gap_rule.title": "المسافة بين العناصر",
+ "gap_rule.now": "المسافة الآن",
+ "gap_rule.rule": "القاعدة",
+ "gap_rule.none": "بلا قاعدة",
+ "gap_rule.min": "على الأقل",
+ "gap_rule.exact": "بالضبط",
+ "gap_rule.max": "على الأكثر",
+ "gap_rule.value": "المسافة المطلوبة",
+ "gap_rule.unmeasured": "لا يمكن قياسها",
+ "gap_rule.broken": "قاعدة المسافة غير محققة: {a} و{b}، المسافة {gap}، المطلوب {rule}",
+ "ai.check.gap_min": "المسافة {gap} م، المطلوب {value} م على الأقل",
+ "ai.check.gap_exact": "المسافة {gap} م، المطلوب {value} م بالضبط",
+ "ai.check.gap_max": "المسافة {gap} م، المطلوب {value} م على الأكثر",
+ "ai.check.gap_unmeasured": "لا يمكن قياس مسافة هذه القاعدة"
+}
