@@ -989,6 +989,79 @@ fn snap_consent_question_stays_in_its_own_session() {
     assert_eq!(pictures.count(), 0, "no picture goes out without an answer");
 }
 
+/// The question about pictures with a plan waiting: its title, who gets the pictures, the text
+/// and both buttons are in view together, in the quick panel and in the Chat tab.
+#[test]
+fn snap_consent_question_is_whole_in_view_with_its_buttons() {
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::De, Lang::El, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, SIZES[0]);
+        let mut remote = fake::profile();
+        remote.base_url = "https://api.example.com/v1".to_string();
+        let (key, _) = super::connect::picture_key(&remote).unwrap();
+        sh.app.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+        sh.app.prefs.ai_pictures.clear();
+        with(|st| st.profiles = vec![remote]);
+        let gate = with(|st| st.snapshots.clone());
+        let (own, _) = withheld(&mut sh.app, "pictures-view", gate);
+        with_session(|x| *x = Some(own));
+        sh.settle();
+        let shown = |t: &str| ddc_ui::rtl::display_for(t, lang.is_rtl()).into_owned();
+        let (yes, no) = (cat.t("ai.pictures.allow"), cat.t("ai.consent.no"));
+        let mut texts = vec![shown(&cat.t("ai.pictures.title")), shown(&yes), shown(&no)];
+        if !lang.is_rtl() {
+            // a wrapped right-to-left text is drawn in another order; it stands between the others
+            texts.push(cat.tf("ai.pictures.body", &[("to", key.as_str())]));
+            texts.push(cat.t("ai.pictures.kept"));
+        }
+        for size in [(1600.0, 1000.0), (1366.0, 768.0), crate::win_geom::MIN] {
+            sh.resize(size);
+            for cmd in ["ai.panel", AiMode::Chat.command()] {
+                let tab = cmd != "ai.panel";
+                if tab || modes::current().is_some() {
+                    sh.app.run(cmd);
+                }
+                sh.settle();
+                let p = sh.settle();
+                let at = format!("{lang:?} {size:?} {}", if tab { "tab" } else { "quick panel" });
+                assert!(with(|st| st.picture_ask.is_some()), "{at}: nothing is asked");
+                let screen = p.screen.unwrap();
+                for t in &texts {
+                    let whole = |l: &&crate::layout_contract::Line| {
+                        !l.hidden && l.view.intersect(screen).expand(0.5).contains_rect(l.rect)
+                    };
+                    let drawn: Vec<_> = p.lines.iter().filter(|l| l.text == *t).collect();
+                    if !drawn.iter().any(whole) {
+                        let where_: Vec<_> = drawn.iter().map(|l| (l.rect, l.view, l.hidden)).collect();
+                        fails.push(format!("{at}: not whole in view: {t:?} {where_:?}"));
+                    }
+                }
+                for b in [&yes, &no] {
+                    let view = p.lines.iter().find(|l| l.text == shown(b)).map(|l| l.view.intersect(screen).expand(0.5));
+                    let whole = control(&p, b).is_some_and(|c| view.is_some_and(|v| v.contains_rect(c.rect)));
+                    if !whole {
+                        fails.push(format!("{at}: button {b:?} is cut: {:?} in {view:?}", control(&p, b).map(|c| c.rect)));
+                    }
+                }
+                let apply = control(&p, &apply_label(&cat));
+                let low = size == crate::win_geom::MIN;
+                if !apply.is_some_and(|c| low || !c.clipped_out) {
+                    fails.push(format!("{at}: the plan's Apply is out of reach: {:?}", apply.map(|c| c.rect)));
+                }
+            }
+        }
+        // the answer brings the input back, also in the smallest window
+        super::kit::probe::take_field();
+        act(&mut sh.app, Action::Pictures { key, allow: false });
+        let p = sh.settle();
+        if super::kit::probe::take_field().is_none() || control(&p, &yes).is_some() {
+            fails.push(format!("{lang:?}: the answer did not bring the input back"));
+        }
+    }
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
 /// A picture held back before the permission came, or beside a provider on this computer, opens
 /// no question and no panel, and the talk stays in view.
 #[test]
