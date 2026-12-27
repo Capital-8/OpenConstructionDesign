@@ -13,7 +13,7 @@ use super::why::{s, RuleFix, Why};
 use super::{GProject, GStairHead, PRoof, PRole, PRoom, PStorey, ProjectSpec, RoomKind};
 use crate::{FireSep, GLayout, GOpening, GWall, WallFire, WallRole};
 use serde_json::json;
-use std::f64::consts::{PI, TAU};
+use std::cell::RefCell;
 
 type P = (f64, f64);
 
@@ -711,8 +711,67 @@ fn compartments(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
 
 // ---- the generator's side -------------------------------------------------------------------
 
-/// Whether the open air outside a door at `at` on wall `wi` is walled in all round: a court
-/// with no way to the street.
+/// A person's width: the narrowest gap between wall centre lines a way passes.
+const PERSON: f64 = 0.6;
+/// Cell of the grid the ground is flooded on.
+const STEP: f64 = 0.2;
+
+/// The ground round a storey's walls: the cells a person reaches from outside the building.
+struct Yards {
+    walls: Vec<(P, P)>,
+    lo: P,
+    nx: usize,
+    reached: Vec<bool>,
+}
+
+impl Yards {
+    fn new(walls: Vec<(P, P)>) -> Self {
+        let ends: Vec<P> = walls.iter().flat_map(|w| [w.0, w.1]).collect();
+        let (lo, hi) = bbox(&ends);
+        let lo = (lo.0 - 2.0, lo.1 - 2.0);
+        let (nx, ny) = (((hi.0 + 2.0 - lo.0) / STEP) as usize + 1, ((hi.1 + 2.0 - lo.1) / STEP) as usize + 1);
+        let mut free = vec![true; nx * ny];
+        let cell = |v: f64, lo: f64, n: usize| (((v - lo) / STEP).max(0.0) as usize).min(n - 1);
+        for &(a, b) in &walls {
+            let r = PERSON / 2.0;
+            for y in cell(a.1.min(b.1) - r, lo.1, ny)..=cell(a.1.max(b.1) + r, lo.1, ny) {
+                for x in cell(a.0.min(b.0) - r, lo.0, nx)..=cell(a.0.max(b.0) + r, lo.0, nx) {
+                    let q = (lo.0 + (x as f64 + 0.5) * STEP, lo.1 + (y as f64 + 0.5) * STEP);
+                    if seg_dist(q, a, b) < r {
+                        free[y * nx + x] = false;
+                    }
+                }
+            }
+        }
+        let mut reached = vec![false; nx * ny];
+        let border = |i: usize| i % nx == 0 || i % nx == nx - 1 || i < nx || i >= nx * (ny - 1);
+        let mut todo: Vec<usize> = (0..nx * ny).filter(|&i| border(i) && free[i]).collect();
+        todo.iter().for_each(|&i| reached[i] = true);
+        while let Some(i) = todo.pop() {
+            let (x, y) = (i % nx, i / nx);
+            let next = [(x > 0).then(|| i - 1), (x + 1 < nx).then(|| i + 1), (y > 0).then(|| i - nx), (y + 1 < ny).then(|| i + nx)];
+            for j in next.into_iter().flatten() {
+                if free[j] && !reached[j] {
+                    reached[j] = true;
+                    todo.push(j);
+                }
+            }
+        }
+        Yards { walls, lo, nx, reached }
+    }
+
+    fn reaches(&self, q: P) -> bool {
+        let (x, y) = ((q.0 - self.lo.0) / STEP, (q.1 - self.lo.1) / STEP);
+        x < 0.0 || y < 0.0 || x as usize >= self.nx || self.reached.get(y as usize * self.nx + x as usize).copied().unwrap_or(true)
+    }
+}
+
+thread_local! {
+    /// The last storey flooded: every door of a storey asks about the same walls.
+    static YARDS: RefCell<Option<Yards>> = const { RefCell::new(None) };
+}
+
+/// Whether the open air outside a door at `at` on wall `wi` is a yard with no way to the street.
 pub(super) fn into_court(l: &GLayout, wi: usize, at: P) -> bool {
     let w = &l.walls[wi];
     let len = dist(w.a, w.b);
@@ -724,29 +783,14 @@ pub(super) fn into_court(l: &GLayout, wi: usize, at: P) -> bool {
     let Some(q) = out.into_iter().find(|&q| !l.rooms.iter().any(|r| inside(&r.polygon, q))) else {
         return false;
     };
-    // the directions from there that walls block, each wall a little longer to close its corners
-    let mut seen: Vec<(f64, f64)> = l
-        .walls
-        .iter()
-        .map(|w| {
-            let e = 0.3 / dist(w.a, w.b).max(ON);
-            let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-            let angle = |k: f64| (w.a.1 + d.1 * k - q.1).atan2(w.a.0 + d.0 * k - q.0);
-            let a = angle(-e);
-            let turn = (angle(1.0 + e) - a + PI).rem_euclid(TAU) - PI;
-            let from = (a + turn.min(0.0)).rem_euclid(TAU);
-            (from, from + turn.abs())
-        })
-        .collect();
-    seen.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut reach = seen.iter().map(|s| s.1 - TAU).fold(0.0, f64::max);
-    for (from, to) in seen {
-        if from > reach + ON {
-            return false;
+    let walls: Vec<(P, P)> = l.walls.iter().map(|w| (w.a, w.b)).collect();
+    YARDS.with(|y| {
+        let mut y = y.borrow_mut();
+        if y.as_ref().is_none_or(|y| y.walls != walls) {
+            *y = Some(Yards::new(walls));
         }
-        reach = reach.max(to);
-    }
-    reach >= TAU - ON
+        y.as_ref().is_some_and(|y| !y.reaches(q))
+    })
 }
 
 /// Free stretches of wall `wi` (from its start) between `lo` and `hi`, clear of its openings
@@ -1123,7 +1167,7 @@ fn open_ground(spec: &ProjectSpec, st: &mut PStorey) {
                     via.iter_mut().zip(ways.iter()).for_each(|(v, w)| *v = v.min(w + step));
                 }
                 via.push(0.0);
-                doors.push(nav::Door { at, width, exterior: true, court: false, rooms: vec![r] });
+                doors.push(nav::Door { at, width, exterior: true, wall: spot.0, rooms: vec![r] });
                 let gain: f64 = far
                     .iter()
                     .map(|&(q, was)| {
@@ -2327,5 +2371,43 @@ mod roof_cut_tests {
         let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
         let head: Vec<P> = [(-3.0, -2.0), (3.0, -2.0), (3.0, 2.0), (-3.0, 2.0)].iter().map(|q| (15.0 + q.0 * c - q.1 * s, 7.0 + q.0 * s + q.1 * c)).collect();
         check_cut(&r, &head);
+    }
+}
+
+#[cfg(test)]
+mod yards {
+    use super::*;
+
+    /// Whether a door from the room into the yard north of it leads nowhere, with `more` walls
+    /// round the yard.
+    fn closed(more: &[(P, P)]) -> bool {
+        let wall = |(a, b): (P, P)| GWall { a, b, role: WallRole::Exterior, bulge: 0.0, fire: None };
+        let room = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (0.0, 4.0)];
+        let mut walls: Vec<GWall> = (0..4).map(|i| wall((room[i], room[(i + 1) % 4]))).collect();
+        walls.extend(more.iter().map(|&w| wall(w)));
+        let rooms = vec![crate::GRoom { name: String::new(), apartment: None, point: (5.0, 2.0), polygon: room.to_vec() }];
+        let l = GLayout { walls, rooms, ..GLayout::default() };
+        into_court(&l, 2, (5.0, 4.0))
+    }
+
+    #[test]
+    fn a_yard_counts_when_a_person_can_walk_out_of_it() {
+        let sides = [((0.0, 4.0), (0.0, 14.0)), ((10.0, 4.0), (10.0, 14.0))];
+        let shut = [sides[0], sides[1], ((0.0, 14.0), (10.0, 14.0))];
+        assert!(closed(&shut), "a closed yard");
+        let gap = [sides[0], sides[1], ((0.0, 14.0), (4.8, 14.0)), ((5.2, 14.0), (10.0, 14.0))];
+        assert!(closed(&gap), "a gap too narrow for a person");
+        // out east at the top, then round a baffle: no straight line leaves the yard
+        let bends = [
+            sides[0],
+            ((0.0, 14.0), (10.0, 14.0)),
+            ((10.0, 4.0), (10.0, 12.0)),
+            ((10.0, 12.0), (16.0, 12.0)),
+            ((10.0, 16.0), (18.0, 16.0)),
+            ((10.0, 14.0), (10.0, 16.0)),
+            ((16.0, 12.0), (16.0, 2.0)),
+            ((18.0, 16.0), (18.0, 2.0)),
+        ];
+        assert!(!closed(&bends), "a yard open round two corners");
     }
 }
