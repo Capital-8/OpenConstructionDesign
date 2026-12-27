@@ -14,6 +14,7 @@
  "hint.equipment.place": "Urządzenie: wskaż położenie · Esc, aby wyjść",
  "cmd_buttons.table.opened": "Tabela otwarta obok modelu",
  "cmd_buttons.circuits.tip": "Otwórz listę obwodów elektrycznych tego modelu",
+ "cmd_buttons.v3d.already": "Jesteś już w widoku 3D",
  "cmd_buttons.plan.already": "Jesteś już w widoku rzutu",
  "cmd_buttons.select_all.none": "Nie ma czego zaznaczyć",
  "cmd_buttons.level.above_none": "Nie ma wyższego poziomu",

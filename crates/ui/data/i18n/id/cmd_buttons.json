@@ -14,6 +14,7 @@
  "hint.equipment.place": "Peralatan: pilih lokasi · Esc untuk keluar",
  "cmd_buttons.table.opened": "Tabel dibuka di samping model",
  "cmd_buttons.circuits.tip": "Buka daftar sirkuit listrik model ini",
+ "cmd_buttons.v3d.already": "Anda sudah di tampilan 3D",
  "cmd_buttons.plan.already": "Anda sudah di tampilan denah",
  "cmd_buttons.select_all.none": "Tidak ada yang dapat dipilih",
  "cmd_buttons.level.above_none": "Tidak ada level di atas",

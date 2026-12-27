@@ -44,6 +44,33 @@ fn the_plan_command_in_the_plan_view_says_why_it_did_nothing() {
     assert_eq!(toasts_with(&a, "cmd_buttons.plan.already"), 1);
 }
 
+/// The 3D command in 3D, and a section box or a fit with nothing in 3D, say why nothing happened.
+#[test]
+fn view_commands_without_effect_in_3d_say_why() {
+    let mut a = app();
+    crate::sheet_view::deactivate();
+    crate::drafting_view::deactivate();
+    (a.view3d, a.section) = (false, None);
+    assert!(a.run("view.3d"));
+    a.status_to_toast();
+    assert_eq!(toasts_with(&a, "cmd_buttons.v3d.already"), 0, "it opened 3D");
+    assert!(a.run("view.3d"));
+    a.status_to_toast();
+    assert_eq!(toasts_with(&a, "cmd_buttons.v3d.already"), 1);
+    for id in ["view.section_box", "view.zoom_fit"] {
+        for empty in [false, true] {
+            let mut a = app();
+            (a.view3d, a.section) = (true, None);
+            a.ed.selection.clear();
+            a.scene.focus = None;
+            a.scene.bounds = (!empty).then(|| ddc_render::Aabb { min: ddc_render::glam::Vec3::ZERO, max: ddc_render::glam::Vec3::ONE });
+            assert!(a.run(id));
+            a.status_to_toast();
+            assert_eq!(toasts_with(&a, "empty.v3d_model.title"), usize::from(empty), "{id}, empty {empty}");
+        }
+    }
+}
+
 /// What a command can visibly change: the model, the status line, a toast, the view, an open window.
 fn fingerprint(a: &mut EditorApp) -> String {
     a.status_to_toast();

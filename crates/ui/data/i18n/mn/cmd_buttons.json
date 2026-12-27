@@ -14,6 +14,7 @@
  "hint.equipment.place": "Тоног төхөөрөмж: байршлыг заа · Esc — гарах",
  "cmd_buttons.table.opened": "Хүснэгт загварын хажууд нээгдлээ",
  "cmd_buttons.circuits.tip": "Энэ загварын цахилгаан хэлхээний жагсаалтыг нээнэ",
+ "cmd_buttons.v3d.already": "Та аль хэдийн 3D харагдацад байна",
  "cmd_buttons.plan.already": "Та аль хэдийн төлөвлөгөөний харагдацад байна",
  "cmd_buttons.select_all.none": "Сонгох зүйл алга",
  "cmd_buttons.level.above_none": "Дээр түвшин алга",

@@ -14,6 +14,7 @@
  "hint.equipment.place": "Εξοπλισμός: επιλέξτε θέση · Esc — έξοδος",
  "cmd_buttons.table.opened": "Ο πίνακας άνοιξε δίπλα στο μοντέλο",
  "cmd_buttons.circuits.tip": "Άνοιγμα της λίστας των ηλεκτρικών κυκλωμάτων του μοντέλου",
+ "cmd_buttons.v3d.already": "Είστε ήδη στην προβολή 3D",
  "cmd_buttons.plan.already": "Είστε ήδη στην προβολή κάτοψης",
  "cmd_buttons.select_all.none": "Δεν υπάρχει τίποτα για επιλογή",
  "cmd_buttons.level.above_none": "Δεν υπάρχει επίπεδο πάνω",

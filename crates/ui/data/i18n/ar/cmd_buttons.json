@@ -14,6 +14,7 @@
  "hint.equipment.place": "معدات: حدّد الموقع · Esc للخروج",
  "cmd_buttons.table.opened": "فُتح الجدول بجانب النموذج",
  "cmd_buttons.circuits.tip": "افتح قائمة الدوائر الكهربائية لهذا النموذج",
+ "cmd_buttons.v3d.already": "أنت بالفعل في عرض 3D",
  "cmd_buttons.plan.already": "أنت بالفعل في عرض المخطط",
  "cmd_buttons.select_all.none": "لا يوجد ما يمكن تحديده",
  "cmd_buttons.level.above_none": "لا يوجد مستوى أعلى",
