@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A floor follows the walls its edges were drawn along; walls standing on it follow its height.
 
-use crate::{AlignEdge, Edit, LayerSpec, LinkFace, Model, OpeningSpec, SlabSpec, Target, WallSide, WallSpec};
+use crate::{AlignEdge, ColumnSpec, Edit, LayerSpec, LinkFace, Model, OpeningSpec, SlabSpec, Target, WallSide, WallSpec};
 
 const RECT: [(f64, f64); 4] = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
 
@@ -232,4 +232,46 @@ fn align_by_face_takes_the_face_where_the_offset_wall_has_it() {
         let y = r.m.sql().query_row(q, [r.walls[0]], |row| row.get(0)).unwrap();
         assert_eq!(round(y), round(1.0 - d), "face {face}");
     }
+}
+
+#[test]
+fn columns_on_a_floor_follow_its_height_and_keep_their_top() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    let (name, shape, material) = crate::standard_member_type();
+    let kind = r.m.add_member_type(name, &shape, material).unwrap();
+    let upper = r.m.add_level("L2", 3.0).unwrap();
+    let mut column = |at, base_offset, top_level, top_offset| {
+        let s = ColumnSpec {
+            level: r.lv,
+            top_level,
+            member_type: kind,
+            structural: true,
+            at,
+            base_offset,
+            top_offset,
+            rotation: 0.0,
+            top_at: None,
+        };
+        r.m.add_column(&s).unwrap()
+    };
+    let own = column((2.0, 2.0), 0.0, None, 3.0);
+    let to_level = column((4.0, 2.0), 0.0, Some(upper), 0.0);
+    let outside = column((8.0, 2.0), 0.0, None, 3.0);
+    let raised = column((3.0, 1.0), 0.5, None, 3.0);
+    let stub = column((1.0, 1.0), 0.0, None, 0.05);
+    let base = |r: &Room, id| round(r.m.column(id).unwrap().base_offset);
+    r.m.take_floor_follow();
+    r.offset(slab, 0.1);
+    assert_eq!((base(&r, own), base(&r, to_level)), (0.1, 0.1));
+    assert_eq!((base(&r, outside), base(&r, raised), base(&r, stub)), (0.0, 0.5, 0.0));
+    let tops = [own, to_level].map(|id| r.m.column(id).unwrap().top_offset);
+    assert_eq!(tops, [3.0, 0.0]);
+    let note = r.m.take_floor_follow();
+    assert_eq!((note.columns, note.columns_kept), (vec![own, to_level], vec![stub]));
+    let q = "SELECT length FROM member_qty WHERE kind='column' AND ref=?1";
+    let length = r.m.sql().query_row(q, [own], |row| row.get(0)).unwrap();
+    assert_eq!(round(length), 2.9);
+    r.m.undo().unwrap();
+    assert_eq!((base(&r, own), base(&r, to_level)), (0.0, 0.0));
 }
