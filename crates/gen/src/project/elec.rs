@@ -1452,8 +1452,12 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 let bad = if faults.is_empty() { None } else { nearest_item(&pl, &rs[v], &faults) };
                 // an appliance out of reach from this end of the ring may be in reach from the other:
                 // the ring is opened elsewhere before the appliance is left out
-                if !turned && !trim && bad.is_some_and(|it| is_appliance(&pl, it)) {
-                    (split, turned) = if split < opens.len() { (split + 1, false) } else { (0, true) };
+                if !turned && !trim && !opens.is_empty() && bad.is_some_and(|it| is_appliance(&pl, it)) {
+                    if split < opens.len() {
+                        split += 1;
+                    } else {
+                        (split, shift, co[v], turned) = (0, 0, co_v0, true);
+                    }
                     (pl, attempt) = (pl0.clone(), 0);
                     dropped.truncate(told);
                     continue;
@@ -1529,8 +1533,12 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     let q = culprit.filter(|_| trim).and_then(|ri| b.runs[ri].points.last().copied())?;
                     nearest_item(&pl, &rs[v], &[(v3(q.0, q.1, q.2), String::new())])
                 });
-                if !turned && !trim && item.is_some_and(|it| is_appliance(&pl, it)) {
-                    (split, turned) = if split < opens.len() { (split + 1, false) } else { (0, true) };
+                if !turned && !trim && !opens.is_empty() && item.is_some_and(|it| is_appliance(&pl, it)) {
+                    if split < opens.len() {
+                        split += 1;
+                    } else {
+                        (split, shift, co[v], turned) = (0, 0, co_v0, true);
+                    }
                     (pl, attempt) = (pl0.clone(), 0);
                     dropped.truncate(told);
                     continue;
