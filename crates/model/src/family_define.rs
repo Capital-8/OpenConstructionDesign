@@ -143,7 +143,13 @@ fn line<const N: usize>(v: Option<&J>, path: &str) -> Result<Vec<String>, Reject
     for (k, q) in arr(v, path)?.iter().enumerate() {
         let path = format!("{path}/{k}");
         let Some(o) = q.as_object() else {
-            out.extend(exprs::<N>(Some(q), &path)?);
+            let (at, ex) = match N {
+                3 => ("[x, y, z]", "\"path\": [[0, 0, 0], [0, 0, \"H\"]]"),
+                _ => ("[x, y]", "\"poly\": [[0, 0], [\"W\", 0], [\"W\", \"H\"]]"),
+            };
+            let point = exprs::<N>(Some(q), &path)
+                .map_err(|e| rej(&e.path, format!("got {q}; expected a point {at}, e.g. {ex}")))?;
+            out.extend(point);
             continue;
         };
         let Some((w, a)) = o.iter().next().filter(|(w, _)| o.len() == 1 && matches!(w.as_str(), "arc" | "via" | "smooth" | "corner" | "each")) else {
@@ -215,10 +221,10 @@ fn axis(v: Option<&J>, path: &str, default: Option<Axis>) -> Result<Axis, Reject
 fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     let o = obj(v, path)?;
     if let Some(r) = o.get("rect") {
-        return Ok(ProfileDef::Rect(exprs::<4>(Some(r), &format!("{path}/rect"))?));
+        return Ok(ProfileDef::Rect(exprs::<4>(Some(r), &format!("{path}/rect")).map_err(|e| rej(&e.path, format!("{}; e.g. \"rect\": [0, 0, \"W\", \"D\"]", e.msg)))?));
     }
     if let Some(c) = o.get("circle") {
-        return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle"))?));
+        return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle")).map_err(|e| rej(&e.path, format!("{}; e.g. \"circle\": [0, 0, \"50mm\"]", e.msg)))?));
     }
     if let Some(p) = o.get("poly") {
         let path = format!("{path}/poly");
@@ -770,7 +776,9 @@ fn pattern(o: &Map<String, J>, path: &str) -> Result<Option<String>, Rejection> 
     let path = format!("{path}/pattern");
     let t = match o.get("pattern") {
         Some(J::Array(a)) => a.iter().map(|c| text(Some(c), &path)).collect::<Result<Vec<_>, _>>()?.join(" "),
-        v => match opt_text(v, &path)? {
+        v => match opt_text(v, &path).map_err(|_| {
+            rej(&path, "expected the clauses as text, e.g. \"polar(6, 0, 0)\" or \"array(3, 200mm, 0, 0)\"")
+        })? {
             Some(t) if !t.trim().is_empty() => t,
             _ => return Ok(None),
         },

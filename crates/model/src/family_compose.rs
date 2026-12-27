@@ -832,7 +832,7 @@ fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
         for (k, v) in o.iter_mut().filter(|(k, _)| !matches!(k.as_str(), "name" | "families")) {
             rename(v, k, n, new);
         }
-        notes.push(format!("parameter {n} -> {new}"));
+        notes.push(format!("parameter {n} -> {new} (a part is named {n}): set it as {new}"));
     }
     for c in list_mut(o, "connectors").into_iter().flatten() {
         if let Some(n) = c.get("name").and_then(J::as_str).filter(|n| forms.iter().any(|f| f == n)).map(str::to_string) {
@@ -1467,11 +1467,98 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     repair_values(o, p);
     fill_defaults(o, p);
     part_names(o, p);
+    natural_shapes(o, p);
     bare_numbers(o, unit, p);
     smooth_defaults(o, p);
     hollow_rounds(o, p);
     fix_case(o, p);
     org
+}
+
+/// Keys of a form whose numbers are counts or factors, never lengths: loft smoothness, sweep
+/// stations and scales, helix starts and taper.
+pub const PLAIN_FORM_KEYS: [&str; 5] = ["smooth", "at", "scale", "starts", "taper"];
+
+/// Shapes with one meaning only, rewritten to the grammar's own and said back: an outline or path
+/// written as one flat list of coordinates, and a pattern clause written as an object.
+fn natural_shapes(o: &mut Map<String, J>, p: &mut Prepared) {
+    for list in ["forms", "symbols"] {
+        for (i, it) in list_mut(o, list).into_iter().flatten().enumerate() {
+            flat_outlines(it, &format!("/{list}/{i}"), p);
+        }
+    }
+    for list in ["forms", "symbols", "nests", "groups"] {
+        for (i, it) in list_mut(o, list).into_iter().flatten().enumerate() {
+            let Some(v) = it.get_mut("pattern") else { continue };
+            let said = match v {
+                J::Object(_) => clause_text(v),
+                J::Array(a) if a.iter().any(J::is_object) => {
+                    let all: Option<Vec<String>> =
+                        a.iter().map(|c| c.as_str().map(str::to_string).or_else(|| clause_text(c))).collect();
+                    all.map(|c| c.join(" "))
+                }
+                _ => None,
+            };
+            if let Some(t) = said {
+                p.repairs.push(format!("/{list}/{i}/pattern read as \"{t}\""));
+                *v = J::String(t);
+            }
+        }
+    }
+}
+
+/// `{"polar": [6, 0, 0]}` or `{"polar": "6, 0, 0"}` as `polar(6, 0, 0)`. Two keys have no order.
+fn clause_text(v: &J) -> Option<String> {
+    let m = v.as_object().filter(|m| m.len() == 1)?;
+    let (word, a) = m.iter().next()?;
+    if !matches!(word.as_str(), "turn" | "move" | "mirror" | "flip" | "array" | "grid" | "polar" | "along" | "each" | "when") {
+        return None;
+    }
+    let one = |x: &J| match x {
+        J::String(s) => Some(s.clone()),
+        J::Number(n) => Some(n.to_string()),
+        _ => None,
+    };
+    let args = match a {
+        J::Array(a) => a.iter().map(one).collect::<Option<Vec<_>>>()?.join(", "),
+        x => one(x)?,
+    };
+    Some(format!("{word}({args})"))
+}
+
+fn flat_outlines(v: &mut J, path: &str, p: &mut Prepared) {
+    match v {
+        J::Object(m) => {
+            for (k, x) in m.iter_mut() {
+                let path = format!("{path}/{k}");
+                let size = match k.as_str() {
+                    "poly" => 2,
+                    "path" => 3,
+                    _ => {
+                        flat_outlines(x, &path, p);
+                        continue;
+                    }
+                };
+                let Some(a) = x.as_array_mut() else { continue };
+                // only a list of plain values that divides into whole points is unambiguous
+                let plain = a.iter().all(|q| q.is_number() || q.as_str().is_some_and(|s| !is_step(s)));
+                if !plain || a.len() < 2 * size || a.len() % size != 0 {
+                    continue;
+                }
+                let points: Vec<J> = a.chunks(size).map(|c| J::Array(c.to_vec())).collect();
+                let at = if size == 2 { "[x, y]" } else { "[x, y, z]" };
+                p.repairs.push(format!("{path}: a flat list read as {} points {at}", points.len()));
+                *a = points;
+            }
+        }
+        J::Array(a) => a.iter_mut().enumerate().for_each(|(i, x)| flat_outlines(x, &format!("{path}/{i}"), p)),
+        _ => {}
+    }
+}
+
+/// An arc or curve written as text between points, not a coordinate.
+fn is_step(s: &str) -> bool {
+    ["arc(", "via(", "smooth(", "corner(", "each("].iter().any(|w| s.trim_start().starts_with(w))
 }
 
 /// `"round": true` or `"chamfer": true` without a size: a twentieth of the body's extent along
