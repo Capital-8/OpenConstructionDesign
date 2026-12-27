@@ -108,6 +108,8 @@ fn rules(db: &Connection) -> Rules {
 }
 
 fn context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
+    #[cfg(test)]
+    SHAPES.with(|n| n.set(n.get() + 1));
     let Ok(s) = crate::roofs::load(db, id) else { return Ok(None) };
     // with cutouts: a dormer, shaft and lantern are not roof; the wall does not extend to the slope under them
     let Ok(geom) = crate::roofs::cut_geometry(db, id, &s) else { return Ok(None) };
@@ -162,21 +164,65 @@ pub(crate) fn slab_roof(slab: i64) -> i64 {
 /// The clear height under a slab, m: one that starts lower beside a wall is a ramp or a raked floor.
 const CLEAR: f64 = 0.5;
 
+/// What decides whether a sloped slab is a roof, read once for all of them.
+struct Above {
+    /// The middle of every wall and its base.
+    walls: Vec<(ddc_geom::V2, f64)>,
+    /// Slabs: top elevation and slope.
+    slabs: Vec<(i64, f64, Option<ddc_geom::slope::Plane>)>,
+    /// Outer rings of the slabs asked for so far.
+    rings: std::cell::RefCell<std::collections::HashMap<i64, Vec<ddc_geom::V2>>>,
+}
+
+type Roofs = std::collections::HashMap<i64, Option<Ctx>>;
+
+/// The sloped slabs as roofs (nothing for one that is a floor), with the roofs and shells they were
+/// measured against. Empty when no slab is steep enough.
+fn slab_roofs(db: &Connection) -> Result<Roofs, Error> {
+    let mut out = Roofs::default();
+    let any: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM slab WHERE slope IS NOT NULL)", [], |r| r.get(0))?;
+    if !any {
+        return Ok(out);
+    }
+    let mut st = db.prepare_cached("SELECT s.id, l.elevation + s.offset, s.slope FROM slab s JOIN level l ON l.id = s.level ORDER BY s.id")?;
+    let rows: Vec<(i64, f64, Option<String>)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let slabs: Vec<_> = rows.into_iter().map(|(id, z, t)| (id, z, t.and_then(|t| crate::slabs::parse_slope(&t).ok()))).collect();
+    let steep: Vec<_> = slabs.iter().filter_map(|&(id, z, p)| p.filter(|p| p.gx.hypot(p.gy) > FLAT).map(|p| (id, z, p))).collect();
+    if steep.is_empty() {
+        return Ok(out);
+    }
+    let mut st = db.prepare_cached("SELECT (w.ax + w.bx) / 2, (w.ay + w.by) / 2, l.elevation + w.base_offset FROM wall w JOIN level l ON l.id = w.level")?;
+    let walls: Vec<(ddc_geom::V2, f64)> = st.query_map([], |r| Ok((v2(r.get(0)?, r.get(1)?), r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let mut st = db.prepare_cached("SELECT id FROM roof UNION ALL SELECT -id FROM shell_elem WHERE kind='roof'")?;
+    for id in st.query_map([], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()? {
+        out.insert(id, context_of(db, id)?);
+    }
+    let above = Above { walls, slabs, rings: Default::default() };
+    let made: Vec<(i64, Option<Ctx>)> = steep
+        .into_iter()
+        .map(|(id, z, plane)| Ok((slab_roof(id), slab_context(db, id, z, &plane, &above, &out)?)))
+        .collect::<Result<_, Error>>()?;
+    out.extend(made);
+    Ok(out)
+}
+
+/// The elevation of a roof or shell at `p`.
+fn height_over(c: &Ctx, p: ddc_geom::V2) -> Option<f64> {
+    if let Some(g) = &c.geom {
+        return g.surface_at(p);
+    }
+    let sh = c.shell.as_ref()?;
+    if p.x < sh.bb[0] || p.y < sh.bb[1] || p.x > sh.bb[2] || p.y > sh.bb[3] {
+        return None;
+    }
+    let [u, v] = locate(&sh.surf, p.x, p.y, None)?;
+    let ((u0, u1), (v0, v1)) = (sh.surf.domain_u(), sh.surf.domain_v());
+    sh.trim.keeps([(u - u0) / (u1 - u0), (v - v0) / (v1 - v0)]).then(|| sh.z0 + sh.surf.point(u, v).z)
+}
+
 /// A sloped slab with nothing over it is a roof, whatever it was drawn as. A slab that walls stand
 /// on, or with another slab or a roof above it, is a floor.
-fn slab_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
-    use rusqlite::OptionalExtension;
-    let row: Option<(f64, String, i64)> = db
-        .prepare_cached(
-            "SELECT l.elevation + s.offset, s.slope, s.stype FROM slab s JOIN level l ON l.id = s.level WHERE s.id=?1 AND s.slope IS NOT NULL",
-        )?
-        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .optional()?;
-    let Some((z, slope, stype)) = row else { return Ok(None) };
-    let Ok(plane) = crate::slabs::parse_slope(&slope) else { return Ok(None) };
-    if plane.gx.hypot(plane.gy) <= FLAT {
-        return Ok(None);
-    }
+fn slab_context(db: &Connection, id: i64, z: f64, plane: &ddc_geom::slope::Plane, above: &Above, roofs: &Roofs) -> Result<Option<Ctx>, Error> {
     let mut rings: Vec<Vec<ddc_geom::V2>> = crate::slabs::rings(db, id)?.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
     if rings.first().is_none_or(|r| r.len() < 3) {
         return Ok(None);
@@ -186,32 +232,30 @@ fn slab_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     }
     let top = |p: ddc_geom::V2| z + plane.rise(p);
     let inside = |p: ddc_geom::V2, r: &[ddc_geom::V2]| ddc_geom::predicates::point_in_ring(p, r) > 0;
-    let mut st = db.prepare_cached("SELECT (w.ax + w.bx) / 2, (w.ay + w.by) / 2, l.elevation + w.base_offset FROM wall w JOIN level l ON l.id = w.level")?;
-    let walls: Vec<(f64, f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
-    if walls.iter().any(|w| inside(v2(w.0, w.1), &rings[0]) && w.2 >= top(v2(w.0, w.1)) - 0.1) {
+    let bb = around(&rings[0], 0.0);
+    let within = |p: ddc_geom::V2| p.x >= bb[0] && p.y >= bb[1] && p.x <= bb[2] && p.y <= bb[3];
+    if above.walls.iter().any(|&(p, base)| within(p) && base >= top(p) - 0.1 && inside(p, &rings[0])) {
         return Ok(None);
     }
     let mid = ddc_geom::poly::centroid(&rings[0]);
     let over = top(mid) + CLEAR;
-    let mut st = db.prepare_cached("SELECT s.id, l.elevation + s.offset, s.slope FROM slab s JOIN level l ON l.id = s.level WHERE s.id<>?1")?;
-    let others: Vec<(i64, f64, Option<String>)> = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
-    for (other, z, slope) in others {
-        let rise = slope.and_then(|t| crate::slabs::parse_slope(&t).ok()).map_or(0.0, |p| p.rise(mid));
-        if z + rise <= over {
+    for &(other, z, slope) in &above.slabs {
+        if other == id || z + slope.map_or(0.0, |p| p.rise(mid)) <= over {
             continue;
         }
-        let r = crate::slabs::rings(db, other)?;
-        if r.first().is_some_and(|r| inside(mid, &r.iter().map(|p| v2(p.0, p.1)).collect::<Vec<_>>())) {
+        let mut seen = above.rings.borrow_mut();
+        if !seen.contains_key(&other) {
+            let r = crate::slabs::rings(db, other)?;
+            seen.insert(other, r.first().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).unwrap_or_default());
+        }
+        if seen[&other].len() >= 3 && inside(mid, &seen[&other]) {
             return Ok(None);
         }
     }
-    let mut st = db.prepare_cached("SELECT id FROM roof")?;
-    let roofs: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    for r in roofs {
-        if context(db, r)?.and_then(|c| c.geom).and_then(|g| g.surface_at(mid)).is_some_and(|z| z > over) {
-            return Ok(None);
-        }
+    if roofs.values().flatten().filter_map(|c| height_over(c, mid)).any(|z| z > over) {
+        return Ok(None);
     }
+    let stype: i64 = db.query_row("SELECT stype FROM slab WHERE id=?1", [id], |r| r.get(0))?;
     let pts = rings[0].iter().map(|&p| ddc_geom::v3(p.x, p.y, top(p))).collect();
     let mut geom = Roof { faces: vec![ddc_geom::roof::RoofFace { pts, sloped: true, edge: 0, phase: 0 }], lines: vec![], eave_z: z };
     // the layers of a slab are measured upright, those of a roof across
@@ -239,7 +283,7 @@ fn slab_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
 
 fn context_of(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     if id < SLABS {
-        slab_context(db, id - i64::MIN)
+        Ok(slab_roofs(db)?.remove(&id).flatten())
     } else if id < 0 {
         shell_context(db, -id)
     } else {
@@ -378,17 +422,16 @@ fn shell_runs(sh: &Shell, c: &Cand, depth: Option<f64>) -> Vec<Vec<(f64, f64)>> 
 }
 
 /// Roofs (id, plane elevation) without building shapes.
-fn bases(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
+fn bases(db: &Connection, slabs: &Roofs) -> Result<Vec<(i64, f64)>, Error> {
     let mut st = db.prepare("SELECT r.id, l.elevation + r.offset FROM roof r JOIN level l ON l.id = r.level ORDER BY r.id")?;
     let mut v: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     let mut sh = db.prepare("SELECT id FROM shell_elem WHERE kind='roof' ORDER BY id")?;
     let ids: Vec<i64> = sh.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let shells: Vec<Ctx> = ids.into_iter().filter_map(|id| shell_context(db, id).ok().flatten()).collect();
     v.extend(shells.iter().zip(joined_bases(&shells)).map(|(c, z)| (c.id, z)));
-    let mut sl = db.prepare_cached("SELECT id FROM slab WHERE slope IS NOT NULL ORDER BY id")?;
-    for id in sl.query_map([], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()? {
-        v.extend(slab_context(db, id)?.map(|c| (c.id, c.base_z)));
-    }
+    let mut sl: Vec<(i64, f64)> = slabs.values().flatten().filter(|c| c.id < SLABS).map(|c| (c.id, c.base_z)).collect();
+    sl.sort_unstable_by_key(|s| s.0);
+    v.extend(sl);
     Ok(v)
 }
 
@@ -1334,6 +1377,9 @@ thread_local! {
     /// How often the walls of a level were read for their neighbours.
     #[cfg(test)]
     pub(crate) static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How often the shape of a roof was built.
+    #[cfg(test)]
+    pub(crate) static SHAPES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// The work counters of this thread since the last call, reset: a guard against a sync that
@@ -1463,11 +1509,12 @@ fn sync_after(
     edited: &[i64],
     why: &[Cause],
 ) -> Result<Inv, Error> {
-    let roofs = bases(db)?;
     let mut cands = candidates(db, only)?;
     if cands.is_empty() {
         return Ok(inv);
     }
+    let mut cache = slab_roofs(db)?;
+    let roofs = bases(db, &cache)?;
     let rl = rules(db);
     let asked = cands.len();
     let own: std::collections::HashSet<i64> = own.iter().copied().collect();
@@ -1491,7 +1538,6 @@ fn sync_after(
         }
     }
     let older = older();
-    let mut cache: std::collections::HashMap<i64, Option<Ctx>> = Default::default();
     let mut floor_cache: Option<Vec<Floor>> = None;
     // many walls at once: every roof's plan box goes into a grid, so a wall meets only the roofs
     // over its own cells; a few walls look at each roof (the shapes are built for the near ones)
@@ -1712,10 +1758,18 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
     // a wall beside a roof touches it with its face, so its axis lies outside the roof's box
     let wide: f64 = db.query_row("SELECT ifnull(max(t), 0.0) FROM (SELECT total(thickness) AS t FROM wall_type_layer GROUP BY wtype)", [], |r| r.get(0))?;
     let wide = wide + TOUCH;
+    // the walls do not say which slab ends them, so all of these are asked: one moved away releases its own
+    let mut slabs = Roofs::default();
+    if roofs.iter().any(|r| *r < SLABS) {
+        slabs = slab_roofs(db)?;
+        let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_auto=1 AND top_roof IS NULL")?;
+        ids.extend(st.query_map([], |q| q.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?);
+    }
     for &r in roofs {
         let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_roof=?1")?;
         ids.extend(st.query_map([r], |q| q.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?);
-        let Some(Ctx { geom: Some(g), .. }) = context_of(db, r)? else { continue };
+        let ctx = if r < SLABS { slabs.remove(&r).flatten() } else { context_of(db, r)? };
+        let Some(Ctx { geom: Some(g), .. }) = ctx else { continue };
         let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
         for p in g.faces.iter().flat_map(|f| &f.pts) {
             lo = (lo.0.min(p.x), lo.1.min(p.y));
