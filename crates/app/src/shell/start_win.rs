@@ -971,7 +971,7 @@ impl EditorApp {
         if keys_live {
             let focus = focused_card(ctx.memory(|m| m.focused()), n);
             let typing = ctx.wants_keyboard_input();
-            let mirrored = self.sh.cat.lang.is_rtl();
+            let mirrored = c.lang.is_rtl();
             let hit = ctx.input_mut(|i| {
                 GRID_KEYS.iter().find_map(|k| {
                     let ev = recent_key(seen_from_start(*k, mirrored), focus, cols, n, typing)?;
