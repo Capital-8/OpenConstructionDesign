@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Rediger delene med hvilket som helst verktøy, og fullfør: alle forekomster oppdateres",
  "fam_inplace.not_editing": "Ingen familie redigeres",
  "fam_inplace.one_instance": "Velg én familieforekomst",
- "fam_inplace.updated": "Familien er oppdatert i alle forekomster"
+ "fam_inplace.updated": "Familien er oppdatert i alle forekomster",
+ "fam_inplace.save_waits": "Lagringen venter på svaret ditt: alle forekomster eller bare denne. Ingenting ble lukket.",
+ "fam_inplace.save_stopped": "Lagringen ble stoppet: familieredigeringen er fortsatt åpen. Ingenting ble lukket."
 }

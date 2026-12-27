@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Upravte části jakýmkoli nástrojem a poté dokončete: aktualizuje se každá instance",
  "fam_inplace.not_editing": "Žádná rodina se neupravuje",
  "fam_inplace.one_instance": "Vyberte jednu instanci rodiny",
- "fam_inplace.updated": "Rodina aktualizována ve všech instancích"
+ "fam_inplace.updated": "Rodina aktualizována ve všech instancích",
+ "fam_inplace.save_waits": "Ukládání čeká na vaši odpověď: všechny instance, nebo jen tato. Nic se nezavřelo.",
+ "fam_inplace.save_stopped": "Ukládání zastaveno: úprava rodiny je stále otevřená. Nic se nezavřelo."
 }

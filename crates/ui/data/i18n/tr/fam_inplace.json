@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Parçaları istediğiniz araçla düzenleyin, sonra bitirin: her örnek güncellenir",
  "fam_inplace.not_editing": "Şu anda düzenlenen bir aile yok",
  "fam_inplace.one_instance": "Tek bir aile örneği seçin",
- "fam_inplace.updated": "Aile her örnekte güncellendi"
+ "fam_inplace.updated": "Aile her örnekte güncellendi",
+ "fam_inplace.save_waits": "Kaydetme yanıtınızı bekliyor: tüm örnekler mi, yalnızca bu mu. Hiçbir şey kapatılmadı.",
+ "fam_inplace.save_stopped": "Kaydetme durduruldu: aile düzenlemesi hâlâ açık. Hiçbir şey kapatılmadı."
 }

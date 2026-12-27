@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Edit bagian-bagiannya dengan alat apa pun, lalu selesaikan: setiap instans akan diperbarui",
  "fam_inplace.not_editing": "Tidak ada keluarga yang sedang diedit",
  "fam_inplace.one_instance": "Pilih satu instans keluarga",
- "fam_inplace.updated": "Keluarga diperbarui di setiap instans"
+ "fam_inplace.updated": "Keluarga diperbarui di setiap instans",
+ "fam_inplace.save_waits": "Penyimpanan menunggu jawaban Anda: semua instance atau hanya ini. Tidak ada yang ditutup.",
+ "fam_inplace.save_stopped": "Penyimpanan dihentikan: pengeditan family masih terbuka. Tidak ada yang ditutup."
 }
