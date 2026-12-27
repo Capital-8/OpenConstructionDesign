@@ -1811,6 +1811,18 @@ fn plan_type_with(
 ) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     let cat = plan::type_cat(word).ok_or_else(|| format!("unknown category: {}", fmt::text(word)))?;
+    if let Some(fam) = a["fields"]["family"].as_str() {
+        if matches!(word.trim(), "door" | "window") {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!(
+                "a family is typed and placed as cat \"comp\", also a {word}: create_type {{\"cat\": \"comp\", \"name\": ..., \"fields\": {{\"family\": \"{}\"}}}}, then create_elements cat \"comp\" with that type, host and at",
+                fmt::text(fam))));
+        }
+        if c.refused_families.iter().any(|n| *n == fmt::text(fam)) {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!(
+                "define_family refused \"{}\", so there is no such family yet: correct what its answer named and send define_family again, then create_type",
+                fmt::text(fam))));
+        }
+    }
     let table = match cat {
         "wall" => "wall_type",
         "floor" | "roof" | "ceiling" => "slab_type",
@@ -2071,17 +2083,25 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
 /// A family from structured JSON. It lands as a draft: the person promotes it. Library parts and
 /// a size table are expanded, trivial slips repaired, and every problem is answered at once.
 fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    match super::tool_progress::current(&c.tools_now) {
+    let done = match super::tool_progress::current(&c.tools_now) {
         Some(p) => ddc_geom::cancel::listen(super::tool_progress::family_stage(p), || define_family_now(c, a, cx)),
         None => define_family_now(c, a, cx),
+    };
+    if let Some(name) = a["family"]["name"].as_str() {
+        let name = fmt::text(name);
+        c.refused_families.retain(|n| *n != name);
+        if done.is_err() {
+            c.refused_families.push(name);
+        }
     }
-    .map_err(input_fault)
+    done.map_err(input_fault)
 }
 
 /// What a definition is refused for is in the definition: never an internal fault.
 fn input_fault(e: String) -> String {
     match CmdError::from_text(&e).code {
-        ErrorCode::Failed if !e.to_lowercase().contains("cancel") => CmdError::wire(ErrorCode::InvalidArgs, e),
+        // "has no unit" reads as something absent; a definition has nothing to look up
+        ErrorCode::Failed | ErrorCode::NotFound if !e.to_lowercase().contains("cancel") => CmdError::wire(ErrorCode::InvalidArgs, e),
         _ => e,
     }
 }
