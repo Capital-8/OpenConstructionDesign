@@ -1696,6 +1696,7 @@ impl EditorApp {
         self.view.nav.deco = Default::default();
         let parts = self.view.e3.release_model();
         let storeys = self.ed.big.storeys.release();
+        let parked = self.panes.release_model();
         let old = (
             std::mem::take(&mut self.scene),
             self.host_base.take(),
@@ -1703,6 +1704,7 @@ impl EditorApp {
             std::mem::take(&mut self.view.nav.perf.index),
             parts,
             storeys,
+            parked,
         );
         #[cfg(not(target_arch = "wasm32"))]
         std::thread::spawn(move || drop(old));

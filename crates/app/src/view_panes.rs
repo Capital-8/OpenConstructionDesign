@@ -358,6 +358,18 @@ impl Panes {
         }
     }
 
+    /// Another project: parked 3D views let its geometry go, to be freed by the caller.
+    pub(crate) fn release_model(&mut self) -> impl Send + 'static {
+        self.cams
+            .iter_mut()
+            .flatten()
+            .map(|c| {
+                c.nav.deco = Default::default();
+                (c.index.take(), std::mem::take(&mut c.nav.perf.index))
+            })
+            .collect::<Vec<_>>()
+    }
+
     /// Another model (open, import): every parked 3D view shows all of it on its next frame,
     /// as the main one does.
     pub fn refit_cams(&mut self) {
