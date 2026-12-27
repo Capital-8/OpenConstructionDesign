@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- Generated towers on a deep plate: a stair in the middle of the floor now also looks for a narrow protected passage to the street, one door wide, when a passage as wide as the stair or the core does not fit.
+
 ## 2.1.3 (unreleased)
 
 - A distance typed with a minus during a move in 3D goes the other way.
