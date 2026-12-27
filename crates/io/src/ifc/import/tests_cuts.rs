@@ -449,3 +449,14 @@ fn a_join_follows_the_file_and_an_edit_here() {
     assert_eq!(count(&f.m, "geom_join"), 0, "the join stays though the file has no cut");
     assert_eq!((count(&f.m, "wall"), count(&f.m, "col")), (1, 1));
 }
+
+#[test]
+fn a_property_of_a_void_form_is_not_called_saved() {
+    let mut f = Fx::new("form-prop", &export_ifc_with_warnings(&house()).unwrap().0);
+    let (tool, _) = join(&mut f.m, "mass", "wall");
+    f.save();
+    f.m.set_prop("mass", tool.1, "Note", Some((serde_json::json!("keep"), ""))).unwrap();
+    assert!(has_changes(&f.m, &f.key, &f.src).unwrap(), "the note is not seen");
+    let p = patch_file(&f.m, &f.key, &f.src, &f.dir.join("out.ifc"), None).unwrap();
+    assert_eq!(p.will_not.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["mass"], "{:?}", p.stats.said());
+}
