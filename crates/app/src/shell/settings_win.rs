@@ -361,6 +361,7 @@ const ALL_ROWS: &[K] = &[
     AXES,
     ROOMS3D,
     NAV_SCHEME,
+    TOUCHPAD,
     START,
     RESET_PANELS,
     SNAP,
