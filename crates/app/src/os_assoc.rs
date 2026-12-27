@@ -11,6 +11,8 @@ pub struct Req {
     pub register: bool,
     /// Also make the editor the default program for IFC, RVT and RFA.
     pub default_models: bool,
+    /// The person switched the default off: give back the defaults that are still ours.
+    pub drop_defaults: bool,
 }
 
 const PROJECT_ID: &str = "DDC.Project";
@@ -82,6 +84,23 @@ pub fn register_plan(exe: &str, default_models: bool) -> Vec<Vec<String>> {
                 FILE_ID,
                 "/f",
             ]));
+        }
+    }
+    v
+}
+
+/// The model formats whose default is ours; `read` answers a default value under
+/// `HKCU\Software\Classes` (key without the prefix).
+pub fn owned_models(read: impl Fn(&str) -> Option<String>) -> Vec<&'static str> {
+    MODEL_DEFAULT.into_iter().filter(|e| read(&format!(".{e}")).as_deref() == Some(FILE_ID)).collect()
+}
+
+/// The steps of a registering request.
+pub fn register_steps(exe: &str, req: &Req, owned: &[&str]) -> Vec<Vec<String>> {
+    let mut v = register_plan(exe, req.default_models);
+    if req.drop_defaults && !req.default_models {
+        for e in owned {
+            v.push(args(&["delete", &format!(r"{CLASSES}\.{e}"), "/ve", "/f"]));
         }
     }
     v
@@ -223,24 +242,33 @@ mod win {
     }
 }
 
+#[cfg(windows)]
+fn read_default(key: &str) -> Option<String> {
+    win::reg(&args(&["query", &format!(r"{CLASSES}\{key}"), "/ve"])).ok()
+}
+
+/// We are the default for at least one model format: what the Settings switch shows.
+#[cfg(windows)]
+pub fn models_default() -> bool {
+    !owned_models(read_default).is_empty()
+}
+
+#[cfg(not(windows))]
+pub fn models_default() -> bool {
+    false
+}
+
 /// Runs the request. Registering stops at the first failure; removing ignores missing keys.
 #[cfg(windows)]
 pub fn apply(req: &Req) -> Result<(), String> {
     if req.register {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let exe = exe.to_string_lossy().into_owned();
-        for a in register_plan(&exe, req.default_models) {
+        for a in register_steps(&exe, req, &owned_models(read_default)) {
             win::reg(&a)?;
         }
     } else {
-        let mut owned = Vec::new();
-        for e in MODEL_DEFAULT {
-            let q = args(&["query", &format!(r"{CLASSES}\.{e}"), "/ve"]);
-            if win::reg(&q).is_ok_and(|s| s.contains(FILE_ID)) {
-                owned.push(e);
-            }
-        }
-        for a in remove_plan(&owned) {
+        for a in remove_plan(&owned_models(read_default)) {
             let _ = win::reg(&a);
         }
     }
@@ -267,8 +295,7 @@ pub fn link_current() -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
-    let read = |key: &str| win::reg(&args(&["query", &format!(r"{CLASSES}\{key}"), "/ve"])).ok();
-    link_matches(read, &exe.to_string_lossy())
+    link_matches(read_default, &exe.to_string_lossy())
 }
 
 #[cfg(not(windows))]
@@ -287,6 +314,7 @@ pub fn handle_cli(argv: &[String]) -> Option<i32> {
     let req = Req {
         register,
         default_models: register && has("--default-models"),
+        drop_defaults: false,
     };
     Some(match apply(&req) {
         Ok(()) => 0,
@@ -343,6 +371,23 @@ mod tests {
                 "{e} is never claimed"
             );
         }
+    }
+
+    #[test]
+    fn switching_the_default_off_gives_back_only_ours() {
+        let owned = owned_models(|k| match k {
+            ".ifc" => Some(FILE_ID.to_string()),
+            ".rvt" => Some("Other.Program".to_string()),
+            _ => None,
+        });
+        assert_eq!(owned, ["ifc"]);
+        let req = Req { register: true, default_models: false, drop_defaults: true };
+        let t = text(&register_steps(EXE, &req, &owned));
+        assert!(t.contains(r"delete HKCU\Software\Classes\.ifc /ve /f"), "{t}");
+        assert!(!t.contains(r"Classes\.rvt /ve"));
+        // the command line and the ERP link never take a default away
+        let quiet = Req { drop_defaults: false, ..req };
+        assert!(!text(&register_steps(EXE, &quiet, &owned)).contains(r"Classes\.ifc /ve"));
     }
 
     #[test]
