@@ -460,6 +460,48 @@ fn a_click_held_for_some_frames_moves_and_copies_nothing() {
     }
 }
 
+/// A press on a selected wall beside the corner of another one shows no snap mark; the drag of it
+/// does.
+#[test]
+fn a_press_on_a_selected_element_shows_no_snap_mark() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0)), (ddc_geom::v2(3.0, -0.4), ddc_geom::v2(3.0, -4.0))]);
+    r.with_scene();
+    let long = vec![crate::editor::Sel::Wall(r.ed.walls[0].id)];
+    r.view.e3.gizmo = false;
+    // presses all along the wall: some of them are close to a corner of the other one
+    let mut held = 0;
+    for (x, z) in (0..=24).flat_map(|k| [0.1, 0.5, 1.5, 2.4].map(|z| (1.8 + 0.1 * f64::from(k), z))) {
+        r.ed.selection = long.clone();
+        idle(&mut r);
+        let at = r.screen(x, 0.0, z);
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+        for d in [0.0, 1.0, 2.0] {
+            r.frame(vec![Event::PointerMoved(at + egui::vec2(d, 0.0))]);
+            if r.view.e3.body.is_some() {
+                held += 1;
+                assert!(r.view.e3.snap.is_none(), "a snap mark while selecting at {x:.1}, {z}: {:?}", r.view.e3.snap);
+            }
+        }
+        r.frame(vec![Rig::btn(at + egui::vec2(2.0, 0.0), PointerButton::Primary, false, Modifiers::NONE)]);
+    }
+    assert!(held > 100, "the presses hold the wall: {held}");
+    r.ed.selection = long;
+    idle(&mut r);
+    let at = r.screen(1.0, 0.0, 1.0);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    let mut marks = 0;
+    for k in 1..=40 {
+        r.frame(vec![Event::PointerMoved(at + egui::vec2(8.0 * k as f32, 0.0))]);
+        marks += usize::from(r.view.e3.snap.is_some());
+    }
+    assert!(marks > 0, "the drag itself snaps");
+    r.frame(vec![Rig::btn(at + egui::vec2(320.0, 0.0), PointerButton::Primary, false, Modifiers::NONE)]);
+}
+
 /// With the gizmo off the body drag still moves: only past the drag threshold, as one undo step.
 #[test]
 fn with_the_gizmo_off_a_body_drag_is_one_undo_step_past_the_threshold() {

@@ -1104,7 +1104,13 @@ impl Edit3d {
         let mut exclude = self.snap_exclude(bodies);
         exclude.extend(old);
         let moved = matches!(ed.scene_old(), Some(crate::editor::storeys_bg::Old::All));
+        // a press on a selected element is a click until it has moved like a drag
+        let still = self.body.is_some_and(|b| {
+            let far = pointer.is_some_and(|p| (p - b.press).length() > DRAG_PX);
+            !b.live && !(far && !ui.input(|i| i.pointer.could_any_button_be_click()))
+        });
         let want_snap = !moved
+            && !still
             && (self.tool.snaps() || matches!(self.drag, Some(Drag3::Grip { .. } | Drag3::Gizmo { .. })));
         let step_at = |p: Vec3| math::nice_step(cam.m_per_px(p) * 8.0);
         self.snap = None;
