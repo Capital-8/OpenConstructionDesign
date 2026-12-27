@@ -80,8 +80,23 @@ pub fn check_family(def: &J) -> Result<(), String> {
     }
     for (i, f) in list("forms").iter().enumerate() {
         for (k, v) in f.as_object().into_iter().flatten() {
-            if !matches!(k.as_str(), "name" | "mat" | "void") {
-                bare(v, &format!("/forms/{i}/{k}"), &plain)?;
+            let path = format!("/forms/{i}/{k}");
+            match (k.as_str(), v) {
+                ("name" | "mat" | "void", _) => {}
+                (k, _) if ddc_model::family_compose::PLAIN_FORM_KEYS.contains(&k) => {}
+                // coil [radius, pitch, turns, ...]: the turns are a count
+                ("coil", J::Array(a)) => {
+                    for (j, x) in a.iter().enumerate().filter(|(j, _)| *j != 2) {
+                        bare(x, &format!("{path}/{j}"), &plain)?;
+                    }
+                }
+                // axis [x, y, z, dx, dy, dz]: the direction is plain numbers
+                ("axis", J::Array(a)) if a.len() == 6 => {
+                    for (j, x) in a.iter().enumerate().take(3) {
+                        bare(x, &format!("{path}/{j}"), &plain)?;
+                    }
+                }
+                (_, v) => bare(v, &path, &plain)?,
             }
         }
     }
