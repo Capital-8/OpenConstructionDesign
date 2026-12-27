@@ -8,6 +8,7 @@ use crate::editor::{Editor, Sel};
 use crate::interact::{Btn, Input, PlanAdapter, ViewAdapter};
 use crate::opening_tool::Symbol;
 use crate::overlay::{self, Grip, Plate, SnapGlyph};
+use crate::plan_bake::{self, Baked, Place};
 use crate::plan_hud;
 use crate::snap::SnapKind;
 use crate::ui_kit::Tokens;
@@ -63,48 +64,16 @@ pub struct PlanView {
     stash_masks: crate::isolate::MaskCache<EdgesStamp>,
     cull: crate::plan_cull::CullCache,
     /// Wall fill and lines tessellated once; key hashes model, view, selection and theme.
-    wall_mesh: Option<(u64, Arc<egui::Mesh>)>,
+    wall_mesh: Option<Baked>,
     /// Slabs with masses, and bodies with the underlay: the same kind of cache as `wall_mesh`.
-    slab_mesh: Option<(u64, Arc<egui::Mesh>)>,
-    body_mesh: Option<(u64, Arc<egui::Mesh>)>,
+    slab_mesh: Option<Baked>,
+    body_mesh: Option<Baked>,
     /// Off: every layer is painted shape by shape (reference for the cache tests).
     bake: bool,
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
     /// The level plan's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
-}
-
-/// Paints the cached mesh on a key hit and says whether the layer must be painted (`run`);
-/// `from` is where its shapes start when they are to be baked after painting.
-fn bake_begin(
-    ui: &egui::Ui,
-    painter: &egui::Painter,
-    cache: &Option<(u64, Arc<egui::Mesh>)>,
-    key: Option<u64>,
-) -> (bool, Option<usize>) {
-    let hit = key.and_then(|k| cache.as_ref().filter(|m| m.0 == k).map(|m| m.1.clone()));
-    if let Some(mesh) = hit {
-        painter.add(egui::Shape::Mesh(mesh));
-        return (false, None);
-    }
-    let layer = painter.layer_id();
-    let from = key.map(|_| ui.ctx().graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0)));
-    (true, from)
-}
-
-fn bake_end(
-    ui: &egui::Ui,
-    painter: &egui::Painter,
-    cache: &mut Option<(u64, Arc<egui::Mesh>)>,
-    key: Option<u64>,
-    from: Option<usize>,
-) {
-    if let (Some(k), Some(start)) = (key, from) {
-        let mesh = bake_shapes(ui.ctx(), painter.layer_id(), start, painter.clip_rect());
-        painter.add(egui::Shape::Mesh(mesh.clone()));
-        *cache = Some((k, mesh));
-    }
 }
 
 fn tab_stash_id() -> egui::Id {
@@ -234,31 +203,6 @@ impl Default for PlanView {
             bake: true,
         }
     }
-}
-
-/// Moves the shapes painted on `layer` since index `start` into one tessellated mesh.
-fn bake_shapes(
-    ctx: &egui::Context,
-    layer: egui::LayerId,
-    start: usize,
-    clip: egui::Rect,
-) -> Arc<egui::Mesh> {
-    let opts = ctx.tessellation_options(|o| *o);
-    let tex = ctx.fonts(|f| f.font_image_size());
-    let mut tess = egui::epaint::Tessellator::new(ctx.pixels_per_point(), opts, tex, vec![]);
-    tess.set_clip_rect(clip);
-    let mut mesh = egui::Mesh::default();
-    ctx.graphics_mut(|g| {
-        let list = g.entry(layer);
-        for i in start..list.next_idx().0 {
-            let mut shape = egui::Shape::Noop;
-            list.mutate_shape(egui::layers::ShapeIdx(i), |c| {
-                shape = std::mem::replace(&mut c.shape, egui::Shape::Noop)
-            });
-            tess.tessellate_shape(shape, &mut mesh);
-        }
-    });
-    Arc::new(mesh)
 }
 
 /// Grid step: no finer than 16 px on screen.
@@ -1003,14 +947,20 @@ impl PlanView {
         self.cull.refresh(cull_key, ed);
         // world view box, grown by the widest stroke/halo so edge items keep their lines
         let view_w = crate::plan_cull::view_bb(to_w(rect.left_top()), to_w(rect.right_bottom()), 12.0 / s);
-        // static layers are tessellated once per exact view: same inputs, same shapes, same pixels
+        // static layers are tessellated once per scale: same inputs, same shapes, same pixels; a
+        // view moved by whole pixels moves the mesh
+        let place = Place { at: v2(cx, cy), scale: s, ppp, rect };
+        let view_px = |grow: Vec2| {
+            let r = rect.expand2(grow);
+            crate::plan_cull::view_bb(to_w(r.left_top()), to_w(r.right_bottom()), 12.0 / s)
+        };
         let layer_key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             (cull_key, self.b.vis.gfx.stamp, &ed.selection, ed.level).hash(&mut h);
             let range = self.b.vis.range.as_ref();
             range.map_or(0, |r| Arc::as_ptr(r) as *const () as usize).hash(&mut h);
-            [cx, cy, s, ed.elevation].map(f64::to_bits).hash(&mut h);
+            [s, ed.elevation].map(f64::to_bits).hash(&mut h);
             let clip = painter.clip_rect();
             [rect.min, rect.max, clip.min, clip.max]
                 .map(|p| [p.x.to_bits(), p.y.to_bits()])
@@ -1032,9 +982,10 @@ impl PlanView {
             ed.mass_plan.iter().for_each(|(id, rs)| (id, rs.len()).hash(&mut h));
             h.finish()
         });
-        let (slab_run, slab_from) = bake_begin(ui, &painter, &self.slab_mesh, slab_key);
+        let slab_bake = plan_bake::begin(ui, &painter, &self.slab_mesh, slab_key, &place);
+        let (slab_run, slab_view) = (slab_bake.run, view_px(slab_bake.grow));
         for (si, sl) in ed.slabs.iter().enumerate().filter(|_| slab_run) {
-            if !crate::plan_cull::hits(self.cull.slabs.get(si).copied().flatten(), view_w) {
+            if !crate::plan_cull::hits(self.cull.slabs.get(si).copied().flatten(), slab_view) {
                 continue;
             }
             let class = cls.slab(si);
@@ -1126,7 +1077,7 @@ impl PlanView {
                 painter.extend(egui::Shape::dashed_line(&pts, st, 12.0, 3.0));
             }
         }
-        bake_end(ui, &painter, &mut self.slab_mesh, slab_key, slab_from);
+        slab_bake.end(ui, &painter, &mut self.slab_mesh, &place, false);
         // the level's slice of the point clouds, under the drawings
         if let Some(sl) = crate::pointcloud_fit::slice_for(ed) {
             let (a, b) = (to_w(rect.left_top()), to_w(rect.right_bottom()));
@@ -1253,7 +1204,8 @@ impl PlanView {
             }
             h.finish()
         });
-        let (body_run, body_from) = bake_begin(ui, &painter, &self.body_mesh, body_key);
+        let body_bake = plan_bake::begin(ui, &painter, &self.body_mesh, body_key, &place);
+        let (body_run, body_rect) = (body_bake.run, rect.expand2(body_bake.grow));
         for bd in ed.bodies.iter().chain(&ed.bodies_through).filter(|_| body_run) {
             use crate::plan_range::{classify, RangeClass as RC};
             let class = classify(&range, ed.elevation, bd.zmin, bd.zmax);
@@ -1262,7 +1214,7 @@ impl PlanView {
             }
             let pts: Vec<Pos2> = bd.hull.iter().map(|&p| to_s(p)).collect();
             let bb = egui::Rect::from_points(&pts);
-            if !bb.intersects(rect) {
+            if !bb.intersects(body_rect) {
                 continue;
             }
             let sel = selset.contains(&Sel::Body(bd.kind, bd.id));
@@ -1318,7 +1270,7 @@ impl PlanView {
             }
             painter.add(egui::Shape::line(pts, under));
         }
-        bake_end(ui, &painter, &mut self.body_mesh, body_key, body_from);
+        body_bake.end(ui, &painter, &mut self.body_mesh, &place, false);
         // an area plan: every room in the colour of its DIN 277 category, under the walls
         if let Some(a) = &ed.area_plan {
             for r in &ed.rooms {
@@ -1374,21 +1326,22 @@ impl PlanView {
         let other = crate::ui_kit::MAT_CLASSES.len() - 1;
         let hatch_st = Stroke::new(0.75, t.cut.gamma_multiply(0.45));
         let in_view = on.as_ref().map_or(ed.walls.len(), |s| s.len());
-        let mut hatch_left = if in_view > overlay::HATCH_WALLS_MAX {
+        let hatch_all = if in_view > overlay::HATCH_WALLS_MAX {
             0
         } else {
             overlay::HATCH_FRAME_MAX
         };
+        let mut hatch_left = hatch_all;
         let visible = |i: usize| cls.wall(i) != crate::plan_range::RangeClass::Hidden;
         // walls are the bulk of a big plan: fill and lines stay one mesh until the model,
         // view, selection or theme changes; hover only draws its outline over it
         let wkey = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
-            (cull_key, stamp, class_key, self.b.vis.gfx.stamp, &ed.selection).hash(&mut h);
+            (cull_key, stamp, class_key, self.b.vis.gfx.stamp, &ed.selection, hatch_all).hash(&mut h);
             let range = self.b.vis.range.as_ref();
             range.map_or(0, |r| Arc::as_ptr(r) as *const () as usize).hash(&mut h);
-            [cx, cy, s].map(f64::to_bits).hash(&mut h);
+            s.to_bits().hash(&mut h);
             let clip = painter.clip_rect();
             let ppp = ui.ctx().pixels_per_point();
             [rect.min, rect.max, clip.min, clip.max]
@@ -1399,25 +1352,22 @@ impl PlanView {
             (0..ed.walls.len()).for_each(|i| std::mem::discriminant(&cls.wall(i)).hash(&mut h));
             h.finish()
         };
-        let layer = painter.layer_id();
-        let baked = self.wall_mesh.as_ref().filter(|m| m.0 == wkey).map(|m| m.1.clone());
-        let bake_from = baked
-            .is_none()
-            .then(|| ui.ctx().graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0)));
-        if let Some(mesh) = baked {
-            painter.add(egui::Shape::Mesh(mesh));
-        }
+        let wall_bake = plan_bake::begin(ui, &painter, &self.wall_mesh, self.bake.then_some(wkey), &place);
+        let (wall_view, wall_rect) = (view_px(wall_bake.grow), rect.expand2(wall_bake.grow));
+        let on_grown = (wall_bake.run && wall_bake.grow != Vec2::ZERO)
+            .then(|| ed.big.plan_visible(ed, to_w(wall_rect.left_top()), to_w(wall_rect.right_bottom())));
+        let on_bake = on_grown.as_ref().unwrap_or(&on);
+        let to_bake = |i: usize| {
+            on_bake.as_ref().is_none_or(|s| s.contains(&ed.walls[i].id))
+                && visible(i)
+                && crate::plan_cull::hits(self.cull.wall(i), wall_view)
+        };
         for (i, (w, outlines)) in ed
             .walls
             .iter()
             .zip(&ed.plan)
             .enumerate()
-            .filter(|(i, x)| {
-                bake_from.is_some()
-                    && shown(x.0.id)
-                    && visible(*i)
-                    && crate::plan_cull::hits(self.cull.wall(*i), view_w)
-            })
+            .filter(|(i, _)| wall_bake.run && to_bake(*i))
         {
             // low or raised walls have no section fill: the line pass draws them
             if cls.wall(i) != crate::plan_range::RangeClass::Cut {
@@ -1456,7 +1406,7 @@ impl PlanView {
                     fill,
                     Stroke::new(0.75, fill),
                 ));
-                overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
+                overlay::hatch(&painter, &pts, pattern, hatch_st, wall_rect, &mut hatch_left);
             }
         }
         let wall_lines = |i: usize, hot: bool| {
@@ -1509,11 +1459,10 @@ impl PlanView {
                 && crate::plan_cull::hits(self.cull.wall(i), view_w)
         };
         let n_walls = ed.walls.len().min(ed.plan.len());
-        if let Some(start) = bake_from {
-            (0..n_walls).filter(|&i| drawn(i)).for_each(|i| wall_lines(i, false));
-            let mesh = bake_shapes(ui.ctx(), layer, start, painter.clip_rect());
-            painter.add(egui::Shape::Mesh(mesh.clone()));
-            self.wall_mesh = Some((wkey, mesh));
+        if wall_bake.run {
+            (0..n_walls).filter(|&i| to_bake(i)).for_each(|i| wall_lines(i, false));
+            // hatching keeps its place on the screen, not on the walls: a moved view repaints it
+            wall_bake.end(ui, &painter, &mut self.wall_mesh, &place, hatch_left != hatch_all);
         }
         if let Some(i) = hovered.and_then(|id| (0..n_walls).find(|&i| ed.walls[i].id == id)) {
             if drawn(i) {
@@ -3323,13 +3272,92 @@ mod tests {
         }
         assert!(baked.slab_mesh.is_some() && baked.body_mesh.is_some());
         // a style change rebuilds: the selection is part of the key
-        let k = baked.slab_mesh.as_ref().unwrap().0;
+        let k = baked.slab_mesh.as_ref().unwrap().key();
         ed.selection = ed.slabs.first().map(|s| crate::editor::Sel::Slab(s.id)).into_iter().collect();
         live.bake = false;
         let want = plan_triangles(&mut live, &mut ed, &ctx, &mut th);
         let got = plan_triangles(&mut baked, &mut ed, &ctx, &mut th);
         assert!(got == want, "after a selection change");
-        assert_ne!(baked.slab_mesh.as_ref().unwrap().0, k);
+        assert_ne!(baked.slab_mesh.as_ref().unwrap().key(), k);
+    }
+
+    /// The same triangles in the same order, corners within a hundredth of a pixel.
+    fn same_picture(got: &[[u32; 13]], want: &[[u32; 13]]) -> Result<(), String> {
+        if got.len() != want.len() {
+            return Err(format!("{} triangles, live {}", got.len(), want.len()));
+        }
+        for (k, (g, w)) in got.iter().zip(want).enumerate() {
+            for j in 0..13 {
+                let near = matches!(j % 4, 1 | 2) && (f32::from_bits(g[j]) - f32::from_bits(w[j])).abs() <= 0.02;
+                if g[j] != w[j] && !near {
+                    return Err(format!("triangle {k}, value {j}: {:#x}, live {:#x}", g[j], w[j]));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Pans by whole pixels, by parts of a pixel and zooms: the kept layers paint what shape by
+    /// shape painting does. Returns in how many of the 24 whole-pixel steps each layer was
+    /// tessellated: walls, slabs, bodies.
+    fn pan_and_compare(ed: &mut crate::editor::Editor) -> [usize; 3] {
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let view = |bake: bool| super::PlanView {
+            bake,
+            center: ddc_geom::v2(1.63, 1.47),
+            scale: 130.0,
+            ..Default::default()
+        };
+        let (mut live, mut kept) = (view(false), view(true));
+        let mut made = [0; 3];
+        let mut seen: [Option<ddc_geom::V2>; 3] = [None; 3];
+        let part = [(0.4, 0.0), (0.0, 0.3)];
+        let steps = (0..24).map(|i| (if i < 16 { 17.0 } else { -23.0 }, 9.0, 1.0));
+        let steps = steps.chain(part.map(|(x, y)| (x, y, 1.0))).chain([(5.0, 5.0, 1.1), (5.0, 5.0, 1.0)]);
+        for (n, (dx, dy, zoom)) in steps.enumerate() {
+            for v in [&mut live, &mut kept] {
+                v.scale *= zoom;
+                v.center = v.center + ddc_geom::v2(dx / v.scale, dy / v.scale);
+            }
+            let want = plan_triangles(&mut live, ed, &ctx, &mut th);
+            let got = plan_triangles(&mut kept, ed, &ctx, &mut th);
+            assert!(want.len() > 100, "step {n}: {} triangles", want.len());
+            same_picture(&got, &want).unwrap_or_else(|e| panic!("step {n}: {e}"));
+            for (k, m) in [&kept.wall_mesh, &kept.slab_mesh, &kept.body_mesh].into_iter().enumerate() {
+                let at = m.as_ref().map(|m| m.at());
+                made[k] += usize::from(n < 24 && at != seen[k]);
+                seen[k] = at;
+            }
+        }
+        made
+    }
+
+    #[test]
+    fn a_moved_plan_paints_the_kept_layers_moved() {
+        let mut ed = layered_plan(60);
+        // a type without hatching: its walls move with the view
+        let layers = [ddc_model::LayerSpec { material: "plain".into(), thickness: 0.2 }];
+        let plain = ed.model.add_wall_type("plain", &layers).unwrap();
+        for w in ed.walls.iter().map(|w| w.id).collect::<Vec<_>>() {
+            ed.model.set_wall_type(w, plain).unwrap();
+        }
+        ed.reload().unwrap();
+        let made = pan_and_compare(&mut ed);
+        assert!(made.iter().all(|&n| (1..=6).contains(&n)), "tessellated {made:?} times in 24 steps");
+    }
+
+    #[test]
+    fn a_moved_plan_repaints_hatched_walls() {
+        let mut ed = layered_plan(12);
+        let layers = [ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }];
+        let brick = ed.model.add_wall_type("brick", &layers).unwrap();
+        for w in ed.walls.iter().map(|w| w.id).collect::<Vec<_>>() {
+            ed.model.set_wall_type(w, brick).unwrap();
+        }
+        ed.reload().unwrap();
+        assert!(crate::view_gfx_ui::layer(&ed, ddc_model::ViewKey::Plan(ed.level)).wall_hatch(brick).is_some());
+        let made = pan_and_compare(&mut ed);
+        assert!(made[0] > 12 && made[1] <= 6, "tessellated {made:?} times in 24 steps");
     }
 
     #[test]
