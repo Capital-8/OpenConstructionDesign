@@ -1,0 +1,8 @@
+# An address of about 500 characters in the smallest window, with a message raised by Enter.
+size 800x520
+ai-demo asked-long:chat
+frames 40
+shot 1-long.png
+key enter
+frames 40
+shot 2-long-enter.png
