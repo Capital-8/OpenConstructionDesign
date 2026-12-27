@@ -349,7 +349,7 @@ impl Model {
         stored_lean(&self.db, id)
     }
 
-    /// Sets the lean and taper of a straight wall with a flat top; one undo.
+    /// Sets the lean and taper of a wall with a flat top or of a straight one under a roof; one undo.
     pub fn set_wall_lean(&mut self, id: i64, lean: Lean) -> Result<(), Error> {
         self.apply_edits(&[crate::Edit::WallShape {
             id,
@@ -1180,11 +1180,23 @@ pub(crate) fn stored_lean(db: &Connection, id: i64) -> Result<Lean, Error> {
         .map_err(|_| Error::Invalid(format!("no such wall {id}")))
 }
 
+/// The roof set the top line of this straight wall: it leans up to that line.
+fn leans_to_roof(db: &Connection, id: i64) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached("SELECT top_auto = 1 AND bulge = 0 FROM wall WHERE id=?1")?
+        .query_row([id], |r| r.get::<_, Option<bool>>(0))
+        .optional()?
+        .flatten()
+        .unwrap_or(false))
+}
+
 /// The lean the geometry uses: a wall with a flat top leans, straight or on an arc (the radial
-/// map); a top profile keeps the wall vertical, `lean_ignored` warns.
+/// map), and a straight one under a roof; any other top profile keeps the wall vertical,
+/// `lean_ignored` warns.
 pub(crate) fn effective_lean(db: &Connection, id: i64, top: bool) -> Result<Lean, Error> {
     let l = stored_lean(db, id)?;
-    Ok(if top || !l.valid() { Lean::PLAIN } else { l })
+    let plain = l.is_plain() || !l.valid() || (top && !leans_to_roof(db, id)?);
+    Ok(if plain { Lean::PLAIN } else { l })
 }
 
 /// A lean on this wall is refused: bad numbers or a top profile.
@@ -1199,7 +1211,7 @@ pub(crate) fn check_lean(db: &Connection, id: i64, l: &Lean) -> Result<(), Error
         .prepare_cached("SELECT top_profile FROM wall WHERE id=?1")?
         .query_row([id], |r| r.get(0))
         .map_err(|_| Error::Invalid(format!("no such wall {id}")))?;
-    if top.is_some() {
+    if top.is_some() && !leans_to_roof(db, id)? {
         return invalid("wall lean: only a wall with a flat top can lean or taper");
     }
     Ok(())
@@ -1209,7 +1221,7 @@ pub(crate) fn check_lean(db: &Connection, id: i64, l: &Lean) -> Result<(), Error
 pub(crate) fn lean_ignored(db: &Connection) -> Result<Vec<ElementWarning>, Error> {
     let mut st = db.prepare(
         "SELECT id FROM wall WHERE (lean<>0 OR top_scale<>1) \
-         AND top_profile IS NOT NULL ORDER BY id",
+         AND top_profile IS NOT NULL AND NOT (top_auto = 1 AND bulge = 0) ORDER BY id",
     )?;
     let ids = st.query_map([], |r| r.get::<_, i64>(0))?;
     let mut out = vec![];
@@ -1263,7 +1275,7 @@ impl AboveTop {
 /// Openings protruding above their wall's top profile: (opening id, description).
 pub(crate) fn openings_above_top(db: &Connection) -> Result<Vec<(i64, String)>, Error> {
     let mut st = db.prepare(
-        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile, w.top_auto = 1 OR w.top_roof IS NOT NULL FROM opening o \
+        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile, w.top_auto = 1 OR w.top_roof IS NOT NULL, w.id FROM opening o \
          JOIN wall w ON w.id = o.wall \
          WHERE w.top_profile IS NOT NULL AND w.bulge = 0 ORDER BY o.id",
     )?;
@@ -1273,15 +1285,18 @@ pub(crate) fn openings_above_top(db: &Connection) -> Result<Vec<(i64, String)>, 
             [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
             r.get::<_, String>(5)?,
             r.get::<_, bool>(6)?,
+            r.get::<_, i64>(7)?,
         ))
     })?;
     let mut out = vec![];
     for row in rows {
-        let (id, [along, width, sill, height], text, roof) = row?;
+        let (id, [along, width, sill, height], text, roof, wall) = row?;
         if let Some(t) = parse_top_profile(&text) {
             let h = ddc_geom::top::min_height(&t, along, along + width);
-            if sill + height > h + 1e-9 {
-                out.push((id, above_top_text(sill + height, h, roof)));
+            // in a leaning wall the opening is measured along the surface
+            let head = ddc_geom::wall_lean::head_z(&effective_lean(db, wall, true)?, sill, height);
+            if head > h + 1e-9 {
+                out.push((id, above_top_text(head, h, roof)));
             }
         }
     }
@@ -1606,13 +1621,47 @@ pub(crate) struct LeanWall {
     lean: Lean,
     base: Vec<Vec<ddc_geom::arc::BulgeRing>>,
     top: Option<Vec<Vec<ddc_geom::arc::BulgeRing>>>,
+    /// The top line of each layer under a roof; empty for a flat top.
+    lines: Vec<Vec<(f64, f64)>>,
 }
 
 impl LeanWall {
     /// (layer, mesh) in world coordinates minus the holes `ops`: what the 3D view draws.
     pub(crate) fn meshes(&self, ops: &[Opening]) -> Vec<(usize, ddc_geom::mesh::Mesh)> {
-        ddc_geom::wall_lean::ring_meshes(&self.strip, self.bulge, &self.lean, &self.base, self.top.as_deref(), ops, Tol::default())
+        let all = ddc_geom::wall_lean::ring_meshes(&self.strip, self.bulge, &self.lean, &self.base, self.top.as_deref(), ops, Tol::default());
+        ddc_geom::wall_lean::cut_tops(&self.strip, all, &self.lines, Tol::default())
     }
+}
+
+/// The top line of each of the `n` layers of a wall with the top profile `text`: the core under a roof ends
+/// at the bearing layer, the finish below the whole roof. Empty without a profile.
+fn layer_lines(db: &Connection, id: i64, wtype: i64, text: Option<&str>, n: usize) -> Result<Vec<Vec<(f64, f64)>>, Error> {
+    let Some(top) = text.and_then(parse_top_profile) else { return Ok(vec![]) };
+    let core_top = db
+        .prepare_cached("SELECT top_core FROM wall WHERE id=?1")?
+        .query_row([id], |r| r.get::<_, Option<String>>(0))?
+        .as_deref()
+        .and_then(parse_top_profile);
+    let core = if core_top.is_some() { crate::layer_core::wall_core(db, wtype)? } else { vec![] };
+    Ok((0..n)
+        .map(|k| match &core_top {
+            Some(c) if core.get(k) == Some(&true) => c.clone(),
+            _ => top.clone(),
+        })
+        .collect())
+}
+
+/// The top lines of leaning walls under roofs; their strips and leans become as high as these.
+fn raise_leaning(db: &Connection, walls: &[WallRow], strips: &mut [Strip], leans: &mut [Lean]) -> Result<Vec<Vec<Vec<(f64, f64)>>>, Error> {
+    let mut out = vec![];
+    for ((w, s), l) in walls.iter().zip(strips.iter()).zip(leans.iter()) {
+        out.push(match l.is_plain() {
+            true => vec![],
+            false => layer_lines(db, w.0, w.1, w.5.as_deref(), s.layers.len())?,
+        });
+    }
+    ddc_geom::wall_lean::raise(strips, leans, &out);
+    Ok(out)
 }
 
 /// The leaning walls of a level by id; the joins count every wall of it.
@@ -1622,7 +1671,7 @@ pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Resu
         let rows = st.query_map([level], wall_row)?;
         rows.collect::<Result<_, _>>()?
     };
-    let leans: Vec<Lean> = walls
+    let mut leans: Vec<Lean> = walls
         .iter()
         .map(|w| effective_lean(db, w.0, w.5.is_some()))
         .collect::<Result<_, _>>()?;
@@ -1633,6 +1682,7 @@ pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Resu
     for w in &walls {
         strips.push(wall_strip(db, w, elevation)?.0);
     }
+    let mut lines = raise_leaning(db, &walls, &mut strips, &mut leans)?;
     let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
     let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
     let prefs = crate::wall_edit::join_prefs(db, &ids)?;
@@ -1650,6 +1700,7 @@ pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Resu
             lean: leans[i],
             base: std::mem::take(&mut base[i]),
             top: top.as_mut().map(|t| std::mem::take(&mut t[i])),
+            lines: std::mem::take(&mut lines[i]),
         };
         out.insert(ids[i], wall);
     }
@@ -1658,7 +1709,7 @@ pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Resu
 
 /// Ids of the walls whose body leans or tapers.
 pub(crate) fn leaning_ids(db: &Connection) -> Result<Vec<i64>, Error> {
-    let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_profile IS NULL AND (lean<>0 OR top_scale<>1) ORDER BY id")?;
+    let mut st = db.prepare_cached("SELECT id FROM wall WHERE (top_profile IS NULL OR (top_auto = 1 AND bulge = 0)) AND (lean<>0 OR top_scale<>1) ORDER BY id")?;
     let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let mut out = vec![];
     for id in ids {
@@ -1719,13 +1770,16 @@ fn build_walls(
     } else {
         crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?
     };
-    let leans: Vec<Lean> = walls
+    let mut leans: Vec<Lean> = walls
         .iter()
         .map(|w| effective_lean(db, w.0, w.5.is_some()))
         .collect::<Result<_, _>>()?;
     // leaning walls: the plan join solved again at the top; each piece is lofted base→top
+    let (mut tall, mut lines) = (vec![], vec![]);
     let top_join = if leans.iter().any(|l| !l.is_plain()) {
-        let (tops, top_b) = ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans);
+        tall = strips.clone();
+        lines = raise_leaning(db, walls, &mut tall, &mut leans)?;
+        let (tops, top_b) = ddc_geom::wall_lean::top_strips(&tall, &bulges, &leans);
         join_walls(&tops, &top_b, &prefs, tol).ok()
     } else {
         None
@@ -1865,7 +1919,22 @@ fn build_walls(
         }
         if !leans[i].is_plain() {
             let top = top_join.as_ref().map(|t| &t.walls.rings[i]);
-            lean_volumes(s, bulges[i], &leans[i], fp, top, &ops, &mut q);
+            if lines[i].is_empty() {
+                lean_volumes(s, bulges[i], &leans[i], fp, top, &ops, &mut q);
+            } else {
+                let wall = LeanWall {
+                    strip: tall[i].clone(),
+                    bulge: bulges[i],
+                    lean: leans[i],
+                    base: fp.to_vec(),
+                    top: top.cloned(),
+                    lines: std::mem::take(&mut lines[i]),
+                };
+                q.iter_mut().for_each(|lq| lq.volume = 0.0);
+                for (k, m) in wall.meshes(&ops) {
+                    q[k].volume += m.volume();
+                }
+            }
         }
         // bottom attached to a slab/profile: minus the integral of the bottom rise over the layer plan
         if bulges[i] == 0.0 {

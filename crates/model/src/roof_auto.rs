@@ -48,6 +48,10 @@ struct Cand {
     faces: [f64; 2],
     /// The roof over the row this wall stands in: it belongs to that house, however little of it is covered.
     of: Option<i64>,
+    /// How the wall leans up to the roof; an arc stands upright.
+    lean: crate::Lean,
+    /// How far a leaning corner carries the body past the start and the end of the axis at its top, m.
+    spread: [f64; 2],
 }
 
 /// A straight axis stretch: chord `a`->`b`, starting at length `u0`, `k` is axis length per chord length.
@@ -90,9 +94,20 @@ impl Cand {
             .collect()
     }
 
+    /// The straight axis moved `by` m to its left.
+    fn moved(&self, by: f64) -> Cand {
+        let (a, b) = (v2(self.a.0, self.a.1), v2(self.b.0, self.b.1));
+        let d = b - a;
+        if by == 0.0 || d.len() < EPS {
+            return Cand { ..*self };
+        }
+        let n = v2(-d.y, d.x) * (by / d.len());
+        Cand { a: (a.x + n.x, a.y + n.y), b: (b.x + n.x, b.y + n.y), ..*self }
+    }
+
     /// The stretch as a straight wall: its own bounds.
     fn straight(&self, p: &Piece) -> Cand {
-        Cand { id: self.id, level: self.level, a: p.a, b: p.b, bulge: 0.0, base: self.base, height: self.height, auto: self.auto, top_roof: self.top_roof, faces: self.faces, of: self.of }
+        Cand { a: p.a, b: p.b, bulge: 0.0, ..*self }
     }
 }
 
@@ -492,7 +507,7 @@ fn snap(db: &Connection, inv: Inv, wall: i64) -> Result<Inv, Error> {
     Ok(Inv::default().restore(db, "wall", "id", wall)?.then(inv))
 }
 
-const CAND_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.top_auto, w.top_roof, w.bulge, w.offset0, (SELECT total(thickness) FROM wall_type_layer WHERE wtype = w.wtype), w.level      FROM wall w JOIN level l ON l.id = w.level      WHERE (w.top_auto = 1 OR (w.top_auto = 0 AND w.top_profile IS NULL AND w.top_roof IS NULL))        AND w.id NOT IN (SELECT wall FROM wall_attach WHERE side='top')        AND w.id NOT IN (SELECT wall FROM wall_attach_level)        AND w.id NOT IN (SELECT wall FROM wall_profile)";
+const CAND_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, w.top_auto, w.top_roof, w.bulge, w.offset0, (SELECT total(thickness) FROM wall_type_layer WHERE wtype = w.wtype), w.level, coalesce(w.lean, 0), coalesce(w.top_scale, 1)      FROM wall w JOIN level l ON l.id = w.level      WHERE (w.top_auto = 1 OR (w.top_auto = 0 AND w.top_profile IS NULL AND w.top_roof IS NULL))        AND w.id NOT IN (SELECT wall FROM wall_attach WHERE side='top')        AND w.id NOT IN (SELECT wall FROM wall_attach_level)        AND w.id NOT IN (SELECT wall FROM wall_profile)";
 
 /// Free walls (neither attached yet nor released) and walls driven by the rule.
 fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error> {
@@ -513,6 +528,11 @@ fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error>
                 [right, right + total]
             },
             of: None,
+            lean: {
+                let l = crate::Lean::new(r.get(13)?, r.get(14)?);
+                if l.valid() && r.get::<_, f64>(9)? == 0.0 { l } else { crate::Lean::PLAIN }
+            },
+            spread: [0.0; 2],
         })
     };
     let mut out = vec![];
@@ -540,6 +560,14 @@ fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error>
 /// it (top storey, a one-storey part of the house) it extends all the way to the roof.
 fn floor_caps(floors: &[&Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
     let mut out = vec![];
+    if !c.lean.is_plain() {
+        // the axis of a leaning wall meets each floor further out
+        for fl in floors {
+            let line = c.moved(c.lean.angle.tan() * (fl.z - c.base));
+            out.extend(floor_caps_line(&[*fl], &line, rl));
+        }
+        return out;
+    }
     for pc in c.pieces() {
         let sub = c.straight(&pc);
         out.extend(floor_caps_line(floors, &sub, rl).into_iter().map(|(u0, u1, z)| (pc.u0 + u0 * pc.k, pc.u0 + u1 * pc.k, z)));
@@ -652,23 +680,116 @@ fn segments(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
     segments_at(r, c, 0.0, if core { r.ts } else { r.t }, None)
 }
 
+/// The underside of `r` over the straight axis of `c` in continuous stretches (u, z).
+fn runs_over(r: &Ctx, c: &Cand, t: f64, shell: Option<f64>) -> Vec<Vec<(f64, f64)>> {
+    match (&r.geom, &r.shell) {
+        (Some(g), _) => g.underside_runs(v2(c.a.0, c.a.1), v2(c.b.0, c.b.1), t),
+        (None, Some(sh)) => shell_runs(sh, c, shell),
+        _ => vec![],
+    }
+}
+
+/// Elevation of the highest point of a roof (a bound for a shell).
+fn highest(r: &Ctx) -> f64 {
+    let of = |z: f64, p: &ddc_geom::V3| z.max(p.z);
+    match (&r.geom, &r.shell) {
+        (Some(g), _) => g.faces.iter().flat_map(|f| &f.pts).fold(f64::NEG_INFINITY, of),
+        (None, Some(sh)) => sh.z0 + sh.surf.ctrl().iter().fold(f64::NEG_INFINITY, of) + sh.hi_n.max(0.0),
+        _ => f64::NEG_INFINITY,
+    }
+}
+
+/// [`segments_at`] of a leaning wall: at every place along it the height at which its face, going up
+/// as it leans, first meets the underside. None for an upright face.
+fn leaning_segments(r: &Ctx, c: &Cand, side: f64, t: f64, shell: Option<f64>) -> Option<Vec<[f64; 4]>> {
+    if c.lean.is_plain() || c.bulge != 0.0 || c.height < EPS {
+        return None;
+    }
+    // m sideways per m up: the lean, and the taper of a face off the axis
+    let out = c.lean.angle.tan() + side * (c.lean.top_scale - 1.0) / c.height;
+    let far = out * (highest(r) - c.base);
+    if !far.is_finite() || far * out <= 0.0 || far.abs() < 1e-4 {
+        return None;
+    }
+    let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+    let len = (b - a).len();
+    if len < EPS {
+        return Some(vec![]);
+    }
+    let dir = (b - a) * (1.0 / len);
+    let left = v2(-dir.y, dir.x);
+    let steep = 1.0 / out.abs();
+    let up = |u: f64| -> Option<f64> {
+        let p = a + dir * u + left * side;
+        let q = p + left * far;
+        let ray = Cand { a: (p.x, p.y), b: (q.x, q.y), lean: crate::Lean::PLAIN, ..*c };
+        let runs = runs_over(r, &ray, t, shell);
+        // under the roof at `w` m out while this is positive
+        let under = |p: &(f64, f64)| p.1 - (c.base + p.0 * steep);
+        let first = runs.first().and_then(|r| r.first()).filter(|p| p.0 < 1e-9 && under(p) <= 0.0);
+        if let Some(p) = first {
+            return Some(p.1);
+        }
+        runs.iter().flat_map(|r| r.windows(2)).find_map(|w| {
+            let (f, g) = (under(&w[0]), under(&w[1]));
+            (f >= 0.0 && g <= 0.0).then(|| c.base + (w[0].0 + (w[1].0 - w[0].0) * if f - g > 0.0 { f / (f - g) } else { 0.0 }) * steep)
+        })
+    };
+    // the planes of a roof give straight lines: a step is cut in half only where one breaks
+    let near = if r.geom.is_some() { 1e-7 } else { 2e-3 };
+    let n = ((len / 0.25).ceil() as usize).clamp(2, 400);
+    let mut todo: Vec<((f64, Option<f64>), (f64, Option<f64>))> = vec![];
+    let at: Vec<(f64, Option<f64>)> = (0..=n).map(|i| len * i as f64 / n as f64).map(|u| (u, up(u))).collect();
+    todo.extend(at.windows(2).rev().map(|w| (w[0], w[1])));
+    let mut segs: Vec<[f64; 4]> = vec![];
+    while let Some((p, q)) = todo.pop() {
+        let mids: Vec<(f64, Option<f64>)> = [0.31, 0.5, 0.77].iter().map(|k| p.0 + (q.0 - p.0) * k).map(|u| (u, up(u))).collect();
+        if p.1.is_none() && q.1.is_none() && mids.iter().all(|m| m.1.is_none()) {
+            continue;
+        }
+        if let (Some(z0), Some(z1)) = (p.1, q.1) {
+            let s = [p.0, z0, q.0, z1];
+            if mids.iter().all(|m| m.1.is_some_and(|z| (z - z_at(&s, m.0)).abs() < near)) {
+                segs.push(s);
+                continue;
+            }
+        }
+        if q.0 - p.0 > EDGE {
+            todo.push((mids[1], q));
+            todo.push((p, mids[1]));
+        }
+    }
+    let mut out: Vec<[f64; 4]> = vec![];
+    for mut s in segs {
+        if let Some(l) = out.last_mut() {
+            let gap = s[0] - l[2];
+            if gap < EPS && (s[1] - l[3]).abs() < near && (z_at(l, s[2]) - s[3]).abs() < near * ((s[2] - l[0]) / (l[2] - l[0])).max(1.0) {
+                (l[2], l[3]) = (s[2], s[3]);
+                continue;
+            }
+            // the break between two stretches: where their lines cross, or a step
+            if gap > EPS && gap <= 4.0 * EDGE {
+                let (f, g) = (z_at(l, l[2]) - z_at(&s, l[2]), z_at(l, s[0]) - z_at(&s, s[0]));
+                let u = if f * g < 0.0 { l[2] + gap * f / (f - g) } else { (l[2] + s[0]) / 2.0 };
+                (l[3], s[1]) = (z_at(l, u), z_at(&s, u));
+                (l[2], s[0]) = (u, u);
+            }
+        }
+        out.push(s);
+    }
+    Some(out)
+}
+
 /// The same on the line `side` m to the left of the axis, `t` below the planes of the roof
 /// (`shell`: the depth in a shell, None is its underside).
 fn segments_at(r: &Ctx, c: &Cand, side: f64, t: f64, shell: Option<f64>) -> Vec<[f64; 4]> {
+    if let Some(segs) = leaning_segments(r, c, side, t, shell) {
+        return segs;
+    }
     // continuous roof stretches separately: the top does not extend across a cutout or void
     let mut runs: Vec<Vec<(f64, f64)>> = vec![];
     for pc in c.pieces() {
-        let mut sub = c.straight(&pc);
-        if side != 0.0 {
-            let d = v2(sub.b.0 - sub.a.0, sub.b.1 - sub.a.1);
-            let n = v2(-d.y, d.x) * (side / d.len());
-            (sub.a, sub.b) = ((sub.a.0 + n.x, sub.a.1 + n.y), (sub.b.0 + n.x, sub.b.1 + n.y));
-        }
-        let part = match (&r.geom, &r.shell) {
-            (Some(g), _) => g.underside_runs(v2(sub.a.0, sub.a.1), v2(sub.b.0, sub.b.1), t),
-            (None, Some(sh)) => shell_runs(sh, &sub, shell),
-            _ => vec![],
-        };
+        let part = runs_over(r, &c.straight(&pc).moved(side), t, shell);
         // stretch chord -> length along the axis
         runs.extend(part.into_iter().map(|run| run.into_iter().map(|(u, z)| (pc.u0 + u * pc.k, z)).collect()));
     }
@@ -1031,7 +1152,10 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
         // a profile needs a positive height: a zero minimum still leaves a hair
         p.1 = p.1.max(rl.min_height).max(1e-6);
     }
-    let joints = now.unwrap_or([0.0; 2]).map(|j| j.min(len));
+    let mut joints = now.unwrap_or([0.0; 2]).map(|j| j.min(len));
+    for (j, more) in joints.iter_mut().zip(c.spread).filter(|(j, _)| **j > EPS) {
+        *j += more;
+    }
     if c.bulge == 0.0 && joints.iter().any(|j| *j > EPS) {
         let least = rl.min_height.max(1e-6);
         let mut side = |start: bool| {
@@ -1072,8 +1196,13 @@ fn profile<'h>(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f
 type Hole = (f64, f64, f64);
 
 fn holes_of(db: &Connection, wall: i64) -> Result<Vec<Hole>, Error> {
-    let mut st = db.prepare_cached("SELECT along, along + width, sill + height FROM opening WHERE wall=?1")?;
-    let rows = st.query_map([wall], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    let mut st = db.prepare_cached(
+        "SELECT o.along, o.along + o.width, o.sill, o.height, CASE WHEN w.bulge = 0 THEN coalesce(w.lean, 0) ELSE 0 END \
+         FROM opening o JOIN wall w ON w.id = o.wall WHERE o.wall=?1",
+    )?;
+    // a leaning wall carries its openings along its surface
+    let head = |r: &rusqlite::Row| Ok::<f64, rusqlite::Error>(r.get::<_, f64>(2)? + r.get::<_, f64>(3)? * r.get::<_, f64>(4)?.cos());
+    let rows = st.query_map([wall], |r| Ok((r.get(0)?, r.get(1)?, head(r)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -1162,6 +1291,8 @@ struct Line {
     arc: bool,
     /// Elevation of the drawn height, whatever cuts it.
     top: f64,
+    /// Tangent of its lean to the left; 0 for an arc.
+    out: f64,
 }
 
 /// The walls of a level, found by place.
@@ -1186,7 +1317,8 @@ impl Lines {
         let mut st = db.prepare_cached("SELECT wtype, total(thickness) FROM wall_type_layer GROUP BY wtype")?;
         let types: std::collections::HashMap<i64, f64> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         let mut st = db.prepare_cached(
-            "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.wtype, w.bulge, l.elevation + w.base_offset + w.height \
+            "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.wtype, w.bulge, l.elevation + w.base_offset + w.height, \
+             CASE WHEN w.bulge = 0 THEN coalesce(w.lean, 0) ELSE 0 END \
              FROM wall w JOIN level l ON l.id = w.level WHERE w.level=?1",
         )?;
         let all: Vec<Line> = st
@@ -1198,6 +1330,7 @@ impl Lines {
                     t: types.get(&r.get(5)?).copied().unwrap_or(0.0),
                     arc: r.get::<_, f64>(6)? != 0.0,
                     top: r.get(7)?,
+                    out: r.get::<_, f64>(8)?.tan(),
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -1236,6 +1369,35 @@ impl Lines {
                 } else {
                     ((o.t + own * cos) / sin).min(2.0 * (o.t + own))
                 });
+            }
+            far
+        })
+    }
+
+    /// How far the leaning wall `c` goes past the start and the end of its axis at its top: there the
+    /// leaning axes of the walls it meets cross further out than at the base.
+    fn spreads(&self, c: &Cand) -> [f64; 2] {
+        let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
+        let (own, len) = (c.faces[1] - c.faces[0], (b - a).len());
+        if len < EPS || c.bulge != 0.0 {
+            return [0.0; 2];
+        }
+        let dir = (b - a) * (1.0 / len);
+        let left = v2(-dir.y, dir.x);
+        let mine = c.lean.angle.tan();
+        [(a, -1.0), (b, 1.0)].map(|(e, way)| {
+            let mut far = 0.0f64;
+            for o in self.near(&[e], own).into_iter().map(|i| &self.all[i]).filter(|o| o.id != c.id && !o.arc) {
+                let d = o.b - o.a;
+                let l = d.len();
+                if l < EPS || (e - (o.a + d * ((e - o.a).dot(d) / (l * l)).clamp(0.0, 1.0))).len() > own.max(o.t) + EPS {
+                    continue;
+                }
+                let n = v2(-d.y, d.x) * (1.0 / l);
+                let across = dir.dot(n);
+                if across.abs() >= 0.05 {
+                    far = far.max(way * (c.height + 1.0) * (o.out - mine * left.dot(n)) / across);
+                }
             }
             far
         })
@@ -1507,9 +1669,11 @@ fn plan_box(c: &Ctx) -> Option<[f64; 4]> {
     (b[0] <= b[2]).then_some(b)
 }
 
-/// Plan box of a wall axis; an arc bulges out of its chord box by at most |bulge| * chord / 2.
+/// Plan box of a wall axis; a leaning wall goes out of it at its top, an arc bulges out of its chord box by at most |bulge| * chord / 2.
 fn wall_box(c: &Cand) -> [f64; 4] {
-    let s = c.bulge.abs() * ((c.b.0 - c.a.0).abs() + (c.b.1 - c.a.1).abs()) / 2.0 + EPS;
+    let arc = c.bulge.abs() * ((c.b.0 - c.a.0).abs() + (c.b.1 - c.a.1).abs()) / 2.0;
+    let half = c.faces[0].abs().max(c.faces[1].abs());
+    let s = arc + c.lean.angle.tan().abs() * (c.height + 1.0) + half * (c.lean.top_scale - 1.0).max(0.0) + EPS;
     [c.a.0.min(c.b.0) - s, c.a.1.min(c.b.1) - s, c.a.0.max(c.b.0) + s, c.a.1.max(c.b.1) + s]
 }
 
@@ -1657,7 +1821,13 @@ fn sync_after(
     } else {
         None
     };
-    for (n, c) in cands.into_iter().enumerate() {
+    for (n, mut c) in cands.into_iter().enumerate() {
+        if !c.lean.is_plain() {
+            if !levels.contains_key(&c.level) {
+                levels.insert(c.level, Lines::load(db, c.level)?);
+            }
+            c.spread = levels[&c.level].spreads(&c);
+        }
         let flat = c.base + c.height;
         let wb = wall_box(&c);
         let wide = c.faces[0].abs().max(c.faces[1].abs()) + TOUCH;
@@ -1702,7 +1872,9 @@ fn sync_after(
         if near_ids.is_empty() && c.auto == 0 {
             continue;
         }
-        if c.auto == 0 && (!crate::walls::stored_lean(db, c.id)?.is_plain() || crate::wall_spline::refuse_piece(db, c.id).is_err()) {
+        // a leaning arc stands as its lean draws it, without a roof
+        let arc = || Ok::<_, Error>(c.bulge != 0.0 && !crate::walls::stored_lean(db, c.id)?.is_plain());
+        if c.auto == 0 && (arc()? || crate::wall_spline::refuse_piece(db, c.id).is_err()) {
             continue;
         }
         for id in &near_ids {
@@ -1898,7 +2070,7 @@ pub(crate) fn curtains_after_op(db: &Connection, kind: &str, tracker: &std::sync
             ddc_geom::curtain::Section::None => m,
             ddc_geom::curtain::Section::Rect { d, .. } | ddc_geom::curtain::Section::Circle { d } => m.max(d / 2.0),
         });
-        let c = Cand { id, level: s.level, a: s.a, b: s.b, bulge: s.bulge, base: elev + s.base_offset, height: s.height, auto, top_roof: None, faces: [-half, half], of: None };
+        let c = Cand { id, level: s.level, a: s.a, b: s.b, bulge: s.bulge, base: elev + s.base_offset, height: s.height, auto, top_roof: None, faces: [-half, half], of: None, lean: crate::Lean::PLAIN, spread: [0.0; 2] };
         let wb = wall_box(&c);
         let near: Vec<&Ctx> = roofs
             .iter()
