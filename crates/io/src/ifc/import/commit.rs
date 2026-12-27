@@ -808,23 +808,6 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
-    /// A door the file made a window (or the reverse) keeps no type of its old kind.
-    fn drop_type_of_other_kind(&mut self, index: usize, id: i64) -> Result<(), Error> {
-        let old: Option<(String, String, String)> = self
-            .db
-            .query_row(
-                "SELECT t.name, t.kind, o.kind FROM opening o JOIN elem_type t ON t.id=o.etype WHERE o.id=?1 AND t.kind<>o.kind",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()?;
-        let Some((name, was, now)) = old else { return Ok(()) };
-        exec(self.db, "UPDATE opening SET etype=NULL WHERE id=?1", [id])?;
-        let guid = self.guid("opening", index).unwrap_or_default();
-        self.sync.warnings.push(format!("'{guid}': the file makes it a {now}, the {was} type '{name}' is taken off"));
-        Ok(())
-    }
-
     /// Drops the rows inserted for elements that stay deleted here (with their children,
     /// properties and what stands on them).
     fn bury(&mut self) -> Result<(), Error> {
@@ -1605,7 +1588,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         opening_ids.insert(i, id);
         lk.opening_done(i, id, &o.kind, wl[o.wall])?;
-        lk.drop_type_of_other_kind(i, id)?;
         lk.link_only("opening_fill", i, id)?;
     }
     for (k, c) in pl.curtains.iter().enumerate() {
