@@ -887,6 +887,48 @@ impl Model {
         Ok(out)
     }
 
+    /// [`Model::category_of`] of many rows: one query per table.
+    pub fn categories_of(&self, refs: &[(&'static str, i64)]) -> Result<HashMap<(&'static str, i64), &'static str>, Error> {
+        let mut out = HashMap::new();
+        for (kind, ids) in by_kind(refs) {
+            if kind == "opening" {
+                let mut st = self.db.prepare_cached("SELECT id, kind FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?;
+                for r in st.query_map([ids], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+                    let (id, k) = r?;
+                    match k.as_str() {
+                        "door" => out.insert((kind, id), "door"),
+                        "window" => out.insert((kind, id), "window"),
+                        _ => None,
+                    };
+                };
+            } else if let Some(&(cat, table)) = CATEGORIES.iter().find(|c| c.1 == kind) {
+                let sql = format!("SELECT id FROM {table} WHERE id IN (SELECT value FROM json_each(?1))");
+                let mut st = self.db.prepare_cached(&sql)?;
+                for r in st.query_map([ids], |r| r.get::<_, i64>(0))? {
+                    out.insert((kind, r?), cat);
+                };
+            }
+        }
+        Ok(out)
+    }
+
+    /// [`Model::type_of`] of many rows: one query per table.
+    #[allow(clippy::type_complexity)]
+    pub fn types_of(&self, refs: &[(&'static str, i64)]) -> Result<HashMap<(&'static str, i64), (&'static str, i64)>, Error> {
+        let mut out = HashMap::new();
+        for (kind, ids) in by_kind(refs) {
+            let Some(&(_, tt, col)) = TYPE_OF.iter().find(|t| t.0 == kind) else { continue };
+            let sql = format!("SELECT id, {col} FROM {kind} WHERE id IN (SELECT value FROM json_each(?1))");
+            let mut st = self.db.prepare_cached(&sql)?;
+            for r in st.query_map([ids], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)))? {
+                if let (id, Some(t)) = r? {
+                    out.insert((kind, id), (tt, t));
+                }
+            };
+        }
+        Ok(out)
+    }
+
     /// Row category (door/window by opening kind).
     pub fn category_of(&self, kind: &str, id: i64) -> Result<Option<&'static str>, Error> {
         category_of(&self.db, kind, id)
@@ -896,6 +938,15 @@ impl Model {
     pub fn type_of(&self, kind: &str, id: i64) -> Result<Option<(&'static str, i64)>, Error> {
         type_of(&self.db, kind, id)
     }
+}
+
+/// The ids of each table of `refs`, as a JSON array for `json_each`.
+fn by_kind(refs: &[(&'static str, i64)]) -> std::collections::BTreeMap<&'static str, String> {
+    let mut ids: std::collections::BTreeMap<&'static str, Vec<String>> = Default::default();
+    for &(kind, id) in refs {
+        ids.entry(kind).or_default().push(id.to_string());
+    }
+    ids.into_iter().map(|(k, v)| (k, format!("[{}]", v.join(",")))).collect()
 }
 
 fn raw_value(
