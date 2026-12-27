@@ -115,6 +115,8 @@ mod late_letter_tests;
 mod undo_toast_tests;
 #[cfg(test)]
 mod dock_place_tests;
+#[cfg(test)]
+mod select_work_tests;
 
 /// Command handler a tool module registers from its `register(&mut EditorApp)`.
 pub type Handler = fn(&mut EditorApp);

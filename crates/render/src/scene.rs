@@ -164,6 +164,11 @@ fn next_serial() -> u64 {
     NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
+thread_local! {
+    /// Passes over a scene made for element boxes on this thread (the work of a frame, for tests).
+    pub static BOUNDS_PASSES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 impl Scene {
     /// Number of this build; `Scene::default()` — 0.
     pub fn serial(&self) -> u64 {
@@ -347,15 +352,29 @@ impl Scene {
         self.elem_boxes.get_or_init(build).clone()
     }
     /// Bounds of elements in the range [start, end).
-    pub fn bounds_of(&self, (a, b): (u32, u32)) -> Option<Aabb> {
+    pub fn bounds_of(&self, r: (u32, u32)) -> Option<Aabb> {
+        self.bounds_of_set(&[r])
+    }
+
+    /// Box of every element of a merged range set, in one pass over the scene whatever the
+    /// number of ranges: a large selection is asked for its box every frame.
+    pub fn bounds_of_set(&self, set: &[(u32, u32)]) -> Option<Aabb> {
+        BOUNDS_PASSES.with(|n| n.set(n.get() + 1));
+        let merged;
+        let set = if crate::selset::is_merged(set) {
+            set
+        } else {
+            merged = crate::selset::merge_ranges(set.to_vec());
+            &merged[..]
+        };
         let mut all = Aabb::EMPTY;
         self.meshes
             .iter()
             .zip(&self.boxes)
-            .filter(|(m, bx)| m.element >= a && m.element < b && !bx.is_empty())
+            .filter(|(m, bx)| crate::selset::contains(set, m.element) && !bx.is_empty())
             .for_each(|(_, bx)| all.union(bx));
         for g in &self.instanced {
-            for i in g.inst.iter().filter(|i| i.element >= a && i.element < b) {
+            for i in g.inst.iter().filter(|i| crate::selset::contains(set, i.element)) {
                 all.union(&g.world_bounds(i));
             }
         }

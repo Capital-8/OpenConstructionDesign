@@ -566,13 +566,7 @@ pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
 }
 
 pub fn bounds_of(ranges: &[(u32, u32)], scene: &Scene) -> Option<Aabb> {
-    let mut all = Aabb::EMPTY;
-    for r in ranges {
-        if let Some(b) = scene.bounds_of(*r) {
-            all.union(&b);
-        }
-    }
-    (!all.is_empty()).then_some(all)
+    scene.bounds_of_set(ranges)
 }
 
 /// The box holds the whole model: it is on and nothing is cut, which has to be said.
