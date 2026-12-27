@@ -303,8 +303,8 @@ def url_problems(app, url, version):
     import urllib.request
 
     app, out = Path(app), []
-    files = ["editor/ddc_web_editor_bg.wasm", "editor/ddc_web_editor.js"]
-    files += [p.relative_to(app).as_posix() for p in sorted((app / "samples").glob("*.ddc"))]
+    files = [p.relative_to(app).as_posix() for p in sorted(app.rglob("*"))
+             if p.is_file() and p.suffix in (".wasm", ".js", ".json", ".ttf", ".ddc")]
     for rel in files:
         for accept in ("br, gzip", "gzip", "identity"):
             q = urllib.request.Request(f"{url}/{rel}?v={version}",
@@ -320,8 +320,8 @@ def url_problems(app, url, version):
                 out.append(f"{rel} [{accept}]: {len(body)} bytes as {enc or 'plain'} are not the file")
                 continue
             copy = Path(f"{app / rel}" + {"br": ".br", "gzip": ".gz"}.get(enc, ""))
-            note = "" if len(body) == copy.stat().st_size else f" (the packed copy has {copy.stat().st_size}: the server packs by itself)"
-            print(f"{rel} [{accept}]: {len(body)} bytes {enc or 'plain'}{note}")
+            if copy.is_file() and len(body) != copy.stat().st_size:  # text has no copy on the wire by design
+                print(f"{rel} [{accept}]: {len(body)} bytes {enc or 'plain'}, the server packs by itself")
     return out
 
 
