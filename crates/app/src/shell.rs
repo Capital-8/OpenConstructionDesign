@@ -1636,6 +1636,8 @@ impl EditorApp {
         crate::save::frame(self, ctx);
         crate::file_pick::frame(self, ctx);
 
+        let stack = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts")));
+        let stack = stack.map_or(egui::vec2(ddc_ui::theme::layout::TOAST_W, widgets::toasts::CARD_H), |r| r.size());
         // the card of an empty model needs the height in a low plan: the popup may hide the scale
         let low = self.plan.welcome && area.height() < LOW_PLAN && self.update_popup_rect(ctx).is_some();
         let edge = self.popup_edge(ctx);
@@ -1650,30 +1652,14 @@ impl EditorApp {
             screen.max.x = edge;
             room = egui::Rect::from_min_max(area.min, screen.max);
         }
-        let stack = widgets::toasts::wanted(ctx, &s.toasts);
-        let mut bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
-        let own = egui::Rect::from_min_max(ctx.screen_rect().min, egui::pos2(edge, ctx.screen_rect().max.y));
-        let mut taken = if self.plan.welcome && area.height() < LOW_PLAN { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
-        let button = crate::plan_view::describe_button(ctx);
-        taken.extend(button);
-        self.chrome.tasks.popup_base = crate::foot::toast_base(own, area, base, crate::update::POPUP_ROOM, &taken);
+        let bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
+        self.chrome.tasks.toast_base = bottom;
         // a message never lies over the question about pictures: beside it, or after the answer
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();
-        // the popup alone goes above the button of the start card: its height does not follow its place
-        let alone = s.toasts.one_line && s.toasts.live.len() == 1;
-        let lifted = |bottom: f32, keep: &[egui::Rect]| {
-            let r = widgets::toasts::place(ctx, &s.toasts, bottom, room, keep);
-            let on = |b: &egui::Rect| alone && r.intersects(b.expand(crate::foot::STEP - 0.5));
-            let up = |b: egui::Rect| room.bottom() - b.top();
-            button.filter(on).map(up).filter(|u| room.bottom() - u - r.height() > area.top() + crate::foot::STEP).map_or(bottom, |u| u.max(bottom))
-        };
-        bottom = lifted(bottom, &keep);
         if let Some(r) = ask.filter(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *r)) {
             keep.insert(0, r);
-            bottom = lifted(bottom, &keep);
         }
-        self.chrome.tasks.toast_base = bottom;
         let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, r));
         crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
         // toasts are notes to the person at the screen, never part of a picture

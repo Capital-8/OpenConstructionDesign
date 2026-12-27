@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Toast stack, bottom-right above the status bar; never takes focus.
-use crate::notify::{Level, Toast, Toasts};
-use crate::theme::{control, icon_size, layout, space, ControlSize, Role};
+use crate::notify::{Level, Toasts};
+use crate::theme::{control, icon_size, layout, space, Role};
 use crate::{Catalog, Theme};
 use super::{Button, Variant};
-use egui::{Align2, Color32, Painter, Pos2, Rect, Sense, Vec2};
+use egui::{Align2, Rect, Sense, Vec2};
 
 const CARD_W: f32 = layout::TOAST_W;
 /// Widths of a choice toast cut to its title, tried in this order.
 const LINE_W: [f32; 2] = [244.0, 180.0];
-/// Its height, for the tests of places without a screen.
-#[cfg(test)]
+/// Its height before it was drawn once.
 const LINE_H: f32 = 44.0;
+/// Room to spare before the whole card comes back: the stack's place depends on its size.
+const BACK: f32 = 64.0;
 /// What the frame of a card adds to its width.
 const FRAME_W: f32 = 2.0 * (space::MD + crate::theme::stroke::HAIRLINE);
 /// The width a stack of whole cards takes.
@@ -82,9 +83,9 @@ fn measured_id() -> egui::Id {
     egui::Id::new("ddc.toasts.measured_h")
 }
 
-/// The heights the messages on screen have in each form, see [`Heights`].
-fn heights_id() -> egui::Id {
-    egui::Id::new("ddc.toasts.heights")
+/// Whether the stack was drawn cut to titles, and its height when it last was whole.
+fn form_id() -> egui::Id {
+    egui::Id::new("ddc.toasts.form")
 }
 
 /// Time of the last aging frame and the wait asked for after it.
@@ -134,16 +135,10 @@ pub fn stack_height_in(ctx: &egui::Context, rows: usize, more: bool) -> f32 {
 /// Where the right bottom corner of a stack of `size` goes: the window's corner, or beside or
 /// above the first of `keep` it can clear. `keep` runs from the most to the least that is worth
 /// keeping free, the last being what must stay free.
-pub fn corner(screen: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> Pos2 {
-    corner_for(screen, bottom, keep, &|_| size)
-}
-
-/// As [`corner`], for a stack whose size follows its place: each place is judged by the size the
-/// stack has there.
-fn corner_for(screen: Rect, bottom: f32, keep: &[Rect], size: &dyn Fn(Pos2) -> Vec2) -> Pos2 {
+pub fn corner(screen: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> egui::Pos2 {
     let home = egui::pos2(screen.right() - space::MD, screen.bottom() - bottom - space::SM);
-    let at = |p: Pos2| Rect::from_min_max(p - size(p), p);
-    let clear = |p: Pos2, k: Rect| !at(p).intersects(k);
+    let at = |p: egui::Pos2| Rect::from_min_max(p - size, p);
+    let clear = |p: egui::Pos2, k: Rect| !at(p).intersects(k);
     let last = keep.last().copied();
     for k in keep.iter().filter(|k| k.is_positive()) {
         if clear(home, *k) && last.is_none_or(|l| clear(home, l)) {
@@ -164,12 +159,8 @@ fn corner_for(screen: Rect, bottom: f32, keep: &[Rect], size: &dyn Fn(Pos2) -> V
 
 /// Whether a stack of `size` stands inside `room` and clear of all of `keep`.
 pub fn fits(room: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> bool {
-    fits_for(room, bottom, keep, &|_| size)
-}
-
-fn fits_for(room: Rect, bottom: f32, keep: &[Rect], size: &dyn Fn(Pos2) -> Vec2) -> bool {
-    let p = corner_for(room, bottom, keep, size);
-    let r = Rect::from_min_max(p - size(p), p);
+    let p = corner(room, bottom, size, keep);
+    let r = Rect::from_min_max(p - size, p);
     r.left() >= room.left() && r.top() >= room.top() && !keep.iter().any(|k| k.is_positive() && r.intersects(*k))
 }
 
@@ -177,163 +168,50 @@ fn fits_for(room: Rect, bottom: f32, keep: &[Rect], size: &dyn Fn(Pos2) -> Vec2)
 /// `whole` and `line` are the heights of the stack in both forms. With nothing to
 /// keep off only the width counts: a low window does not cut it.
 pub fn width_in(room: Rect, bottom: f32, whole: f32, line: f32, keep: &[Rect]) -> f32 {
-    width_for(room, bottom, keep, &|w, _| if w < CARD_W { line } else { whole })
-}
-
-/// As [`width_in`], with the height of the stack for a card width at a place.
-fn width_for(room: Rect, bottom: f32, keep: &[Rect], high: &dyn Fn(f32, Pos2) -> f32) -> f32 {
-    let ok = |w: f32| fits_for(room, bottom, keep, &|p| Vec2::new(w + FRAME_W, high(w, p)));
+    let ok = |w: f32, h: f32| fits(room, bottom, Vec2::new(w + FRAME_W, h), keep);
     let alone = !keep.iter().any(|k| k.is_positive());
-    if alone && CARD_W + FRAME_W + space::MD <= room.width() || ok(CARD_W) {
+    if alone && CARD_W + FRAME_W + space::MD <= room.width() || ok(CARD_W, whole) {
         return CARD_W;
     }
-    LINE_W.into_iter().find(|w| ok(*w)).unwrap_or(LINE_W[1])
+    LINE_W.into_iter().find(|w| ok(*w, line)).unwrap_or(LINE_W[1])
 }
 
-/// Stack heights of the same messages by card width and row limit: as drawn, or as summed up
-/// before that. Kept, so that one place never changes the height judged at another.
-#[derive(Clone, Default)]
-struct Heights {
-    of: u64,
-    seen: Vec<(f32, usize, f32)>,
-}
-
-impl Heights {
-    fn load(ctx: &egui::Context, of: u64) -> Self {
-        ctx.data(|d| d.get_temp::<Self>(heights_id())).filter(|h| h.of == of).unwrap_or(Self { of, seen: vec![] })
-    }
-
-    fn get(&self, w: f32, rows: usize) -> Option<f32> {
-        self.seen.iter().find(|x| x.0 == w && x.1 == rows).map(|x| x.2)
-    }
-
-    fn set(&mut self, w: f32, rows: usize, h: f32) {
-        self.seen.retain(|x| x.0 != w || x.1 != rows);
-        self.seen.push((w, rows, h));
-    }
-}
-
-/// What the height of the stack depends on besides card width and row limit.
-fn content_key(ctx: &egui::Context, th: &Theme, row_h: f32, q: &Toasts, shown: &[usize]) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    (q.overflow(), ctx.pixels_per_point().to_bits()).hash(&mut h);
-    // another density or text size
-    for x in [row_h, th.control_h(ControlSize::Small), th.control_h(ControlSize::Medium)] {
-        x.to_bits().hash(&mut h);
-    }
-    for t in shown.iter().map(|i| &q.live[*i]) {
-        (&t.text, t.count, &t.details, &t.action, toast_icon(t.level)).hash(&mut h);
-        for a in &t.actions {
-            (&a.label, a.primary).hash(&mut h);
-        }
-    }
-    h.finish()
-}
-
-/// The message with how often it came.
-fn told(t: &Toast) -> String {
-    if t.count > 1 { format!("{}  ×{}", t.text, t.count) } else { t.text.clone() }
-}
-
-/// The height of a card before it is drawn.
-fn card_height(painter: &Painter, th: &Theme, t: &Toast, card_w: f32, rows: usize) -> f32 {
-    let w = card_w - ICON_W - CLOSE_W - space::LG;
-    let line = card_w < CARD_W;
-    let title = line && t.actions.iter().any(|a| a.primary);
-    let tall = |s: &str, role: Role, rows: usize| super::text::elide_rows_on(painter, s, th.font(role), Color32::PLACEHOLDER, w, rows).size().y;
-    let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
-    let rows = if title { 1 } else if t.level == Level::Error { TEXT_ROWS } else { rows };
-    let mut body = tall(&told(t), role, rows);
-    if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty() && !title) {
-        body += space::XS + tall(d, Role::Caption, detail_rows(t, line));
-    }
-    let mut h = 2.0 * (space::SM + crate::theme::stroke::HAIRLINE) + body.max(CLOSE_W).max(control::BADGE_H);
-    if t.action.is_some() || t.level == Level::Error {
-        h += space::XS + th.control_h(ControlSize::Medium);
-    }
-    if !t.actions.is_empty() && !title {
-        let start = ICON_W + space::SM;
-        let (mut x, mut lines) = (start, 1);
-        for a in &t.actions {
-            let text = painter.layout_no_wrap(crate::rtl::display(&a.label).into_owned(), th.font(Role::Label), Color32::PLACEHOLDER);
-            let least = if a.primary { control::BUTTON_MIN_W } else { 0.0 };
-            let b = (text.size().x.ceil() + 2.0 * super::button::pad_x(ControlSize::Small)).max(least);
-            if x > start && x + b > card_w {
-                (x, lines) = (0.0, lines + 1);
-            }
-            x += b + space::SM;
-        }
-        h += 2.0 * space::XS + lines as f32 * th.control_h(ControlSize::Small) + (lines - 1) as f32 * space::XS;
-    }
-    h
-}
-
-/// Rows of a message's details; a narrow choice without a first button still says all of it.
-fn detail_rows(t: &Toast, line: bool) -> usize {
-    match (t.actions.is_empty(), line) {
-        (true, _) => DETAIL_ROWS,
-        (false, false) => CHOICE_ROWS,
-        (false, true) => 4 * CHOICE_ROWS,
-    }
-}
-
-/// How and where the stack is drawn this frame. It follows from the messages and from what is
-/// around them alone, never from the frame before: a stack that did would change places in turn.
+/// How the stack is drawn this frame: whole or cut to titles.
 struct Form {
     card_w: f32,
-    /// Rows a message that is no error may take.
-    rows: usize,
-    rect: Rect,
-    heights: Heights,
+    line: bool,
+    was_line: bool,
+    /// The height of the stack when it last was whole.
+    whole: f32,
+    size: Vec2,
 }
 
-/// `one_line`: a choice may be cut to its title.
-fn form_in(ctx: &egui::Context, q: &Toasts, one_line: bool, bottom: f32, room: Rect, keep: &[Rect]) -> Form {
-    let th = crate::theme::of(ctx);
-    let shown = q.visible_idx();
-    let row_h = ctx.fonts(|f| f.row_height(&th.font(Role::Body)));
-    let heights = std::cell::RefCell::new(Heights::load(ctx, content_key(ctx, &th, row_h, q, &shown)));
-    let top = ctx.screen_rect().top();
-    let rows = |p: Pos2| note_rows(p.y - top, shown.len(), row_h);
-    let painter = ctx.debug_painter();
-    let high = |w: f32, p: Pos2| {
-        let n = rows(p);
-        if let Some(h) = heights.borrow().get(w, n) {
-            return h;
-        }
-        let cards: f32 = shown.iter().map(|i| card_height(&painter, &th, &q.live[*i], w, n)).sum();
-        let more = if q.overflow() > 0 { th.control_h(ControlSize::Small) + space::SM } else { 0.0 };
-        let h = cards + more + space::SM * shown.len().saturating_sub(1) as f32;
-        heights.borrow_mut().set(w, n, h);
-        h
+fn form_in(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rect]) -> Form {
+    let high = stack_height_in(ctx, q.visible_idx().len(), q.overflow() > 0);
+    let (was_line, whole) = ctx.data(|d| d.get_temp::<(bool, f32)>(form_id())).unwrap_or((false, high));
+    let whole = if was_line { whole } else { high };
+    let card_w = if q.one_line {
+        let (need, line) = if was_line { (whole + BACK, high) } else { (whole, LINE_H) };
+        width_in(room, bottom, need, line, keep)
+    } else {
+        CARD_W
     };
-    let card_w = if one_line { width_for(room, bottom, keep, &high) } else { CARD_W };
-    let size = |p: Pos2| Vec2::new(card_w + FRAME_W, high(card_w, p));
-    let p = corner_for(room, bottom, keep, &size);
-    let (rect, rows) = (Rect::from_min_max(p - size(p), p), rows(p));
-    let heights = heights.into_inner();
-    ctx.data_mut(|d| d.insert_temp(heights_id(), heights.clone()));
-    Form { card_w, rows, rect, heights }
-}
-
-/// Where [`show_clear`] draws the messages.
-pub fn place(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rect]) -> Rect {
-    form_in(ctx, q, q.one_line, bottom, room, keep).rect
-}
-
-/// The room the messages want before their place is known: whole cards, with all rows a window of
-/// this height gives them.
-pub fn wanted(ctx: &egui::Context, q: &Toasts) -> Vec2 {
-    if q.live.is_empty() {
-        return Vec2::new(STACK_W, CARD_H);
-    }
-    form_in(ctx, q, false, 0.0, ctx.screen_rect(), &[]).rect.size()
+    let line = card_w < CARD_W;
+    let size = Vec2::new(card_w + FRAME_W, if line == was_line { high } else if line { LINE_H } else { whole });
+    Form { card_w, line, was_line, whole, size }
 }
 
 /// Whether the messages stay clear of `ask` where [`show_clear`] would draw them.
 pub fn clear_of(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rect], ask: Rect) -> bool {
-    !place(ctx, q, bottom, room, keep).intersects(ask)
+    let (n, more) = (q.visible_idx().len(), q.overflow() > 0);
+    let form = form_in(ctx, q, bottom, room, keep);
+    // a card added since the last frame is not in the measured height yet; one title has its own height
+    let least = if form.line && n == 1 { LINE_H } else { stack_height(n, more) };
+    let grown = Vec2::new(form.size.x, form.size.y.max(least));
+    [form.size, grown].into_iter().all(|size| {
+        let p = corner(room, bottom, size, keep);
+        !Rect::from_min_max(p - size, p).intersects(ask)
+    })
 }
 
 /// Not drawn this frame, and no older for it: their time goes on when they are shown again.
@@ -367,7 +245,7 @@ pub fn show_clear(
         ctx.data_mut(|d| {
             d.remove::<f32>(measured_id());
             d.remove::<(f64, f64)>(clock_id());
-            d.remove::<Heights>(heights_id());
+            d.remove::<(bool, f32)>(form_id());
         });
         return None;
     }
@@ -393,9 +271,14 @@ pub fn show_clear(
     );
     let slide = slide_offset(enter, th.reduced_motion);
     let screen = ctx.screen_rect();
-    let Form { card_w, rows: note, rect, mut heights } = form_in(ctx, q, q.one_line, bottom, room, keep);
-    let line = card_w < CARD_W;
-    let at = rect.max - screen.right_bottom();
+    let Form { card_w, line, was_line, whole, size } = form_in(ctx, q, bottom, room, keep);
+    ctx.data_mut(|d| d.insert_temp(form_id(), (line, whole)));
+    if line != was_line {
+        // the height of the new form is known after this frame
+        ctx.request_repaint();
+    }
+    let at = corner(room, bottom, size, keep) - screen.right_bottom();
+    let free = screen.height() + at.y;
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())
@@ -432,7 +315,10 @@ pub fn show_clear(
                                 icons.paint(ui, toast_icon(t.level), icon_size::SM as u32, ic, col)
                             });
                             mark_resp.on_hover_text(cat.t(level_label_key(t.level)));
-                            let text = told(t);
+                            let mut text = t.text.clone();
+                            if t.count > 1 {
+                                text += &format!("  ×{}", t.count);
+                            }
                             ui.scope(|ui| {
                                 ui.set_width(card_w - ICON_W - CLOSE_W - space::LG);
                                 let body = ui.vertical(|ui| {
@@ -454,10 +340,18 @@ pub fn show_clear(
                                     // a choice toast leads with a title, its line explains it
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
-                                    let rows = if t.level == Level::Error { TEXT_ROWS } else { note };
+                                    let row_h = ui.fonts(|f| f.row_height(&th.font(role)));
+                                    let rows = if t.level == Level::Error {
+                                        TEXT_ROWS
+                                    } else {
+                                        note_rows(free, shown.len(), row_h)
+                                    };
                                     super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), rows);
+                                    let rows = if t.actions.is_empty() { DETAIL_ROWS } else { CHOICE_ROWS };
+                                    // a narrow choice without a first button still says all of it
+                                    let rows = if line && !t.actions.is_empty() { 4 * rows } else { rows };
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
-                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), detail_rows(t, line));
+                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), rows);
                                     }
                                 });
                                 body_rect = body.response.rect;
@@ -534,16 +428,7 @@ pub fn show_clear(
             }
         });
     let h = area.response.rect.height();
-    let known = heights.get(card_w, note).is_some_and(|x| (x - h).abs() < 0.5);
-    heights.set(card_w, note, h);
-    ctx.data_mut(|d| {
-        d.insert_temp(measured_id(), h);
-        d.insert_temp(heights_id(), heights);
-    });
-    if !known {
-        // the place was judged by a height that was off: once more with the drawn one
-        ctx.request_repaint();
-    }
+    ctx.data_mut(|d| d.insert_temp(measured_id(), h));
     // Esc over a toast closes only that toast: consumed so a tool or dialog drawn later keeps
     // its state (handlers that ran earlier this frame already saw the key)
     if let Some(k) = hovered {
