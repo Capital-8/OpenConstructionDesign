@@ -52,6 +52,8 @@ pub enum Role3 {
     End3(u8),
     /// Rotation of the beam section about its axis.
     Roll,
+    /// Width (0) or depth (1) of a rectangular beam section.
+    Section(u8),
     /// Opening: along the wall, sill, top, width.
     Along,
     Sill,
@@ -653,6 +655,12 @@ impl Provider for Builtin {
                     },
                     c,
                 ));
+                if let Some(s) = crate::grips_size::beam_size(m, id)? {
+                    for k in [0, 1] {
+                        let (near, far, n) = beam_faces(&b, org, e, s, k);
+                        out.push(g(Role3::Section(k), far, Axis3::Line(n), near));
+                    }
+                }
             }
             Cat::Opening => {
                 let (wall, o) = opening_row(m, id)?;
@@ -806,6 +814,10 @@ impl Provider for Builtin {
                 b.rotation = (v).to_radians();
                 m.update_beam(id, &b)
             }
+            Role3::Section(k) => {
+                let [b, h] = crate::grips_size::beam_sized(m, id, *k, v)?;
+                crate::grips_size::set_member_size(m, "beam", id, &ddc_model::MemberShape::Rect { b, h })
+            }
             Role3::Along | Role3::Sill | Role3::Head | Role3::Width => {
                 let (wall, o) = opening_row(m, id)?;
                 let o = clamp_opening(m, wall, &o, &g.role, v)?;
@@ -933,9 +945,42 @@ impl Provider for Builtin {
                     to,
                 ]]
             }
+            Role3::Section(k) => {
+                // as it will stand: a beam justified on its centre grows to both sides
+                let b = m.beam(id)?;
+                let s = crate::grips_size::beam_sized(m, id, *k, g.value(to) as f64)?;
+                let (p, q, up) = super::scene3d::beam_frame(&b, org, elev(m, b.level)? - z0, s[0], s[1]);
+                let y = up.cross((q - p).normalize_or(Vec3::X)) * (s[0] / 2.0) as f32;
+                let z = up * (s[1] / 2.0) as f32;
+                let ring = |c: Vec3| vec![c - y - z, c + y - z, c + y + z, c - y + z, c - y - z];
+                let mut out = vec![ring(p), ring(q)];
+                out.extend([y + z, y - z, -y + z, -y - z].map(|o| vec![p + o, q + o]));
+                out
+            }
             _ => vec![vec![g.anchor, to]],
         })
     }
+}
+
+/// The two faces of a beam across its width (`k` = 0) or depth (1), at mid length: the one that
+/// keeps its place, the one to drag, and the direction from the first to the second.
+fn beam_faces(b: &ddc_model::BeamSpec, org: SceneOrigin, e: f64, s: [f64; 2], k: u8) -> (Vec3, Vec3, Vec3) {
+    let (p, q, up) = super::scene3d::beam_frame(b, org, e, s[0], s[1]);
+    let (dir, just, size) = match k {
+        0 => (up.cross((q - p).normalize_or(Vec3::X)), b.yjust, s[0]),
+        _ => (up, b.zjust, s[1]),
+    };
+    // the beam line lies in the face its justification names; depth is pulled from below, where
+    // no floor hides the arrow
+    let away = match just {
+        ddc_model::Just::Neg => 1.0,
+        ddc_model::Just::Pos => -1.0,
+        _ if k == 1 => -1.0,
+        _ => 1.0,
+    };
+    let (c, half) = ((p + q) * 0.5, (size / 2.0) as f32);
+    let n = dir * away;
+    (c - n * half, c + n * half, n)
 }
 
 /// An opening after dragging grip `role` to value `v`: along stays within the wall
