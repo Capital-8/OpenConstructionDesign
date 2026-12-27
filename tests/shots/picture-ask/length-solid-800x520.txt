@@ -1,0 +1,5 @@
+# An address of 300 letters with no hyphen, slash or dot.
+size 800x520
+ai-demo asked-solid:chat
+frames 40
+shot solid.png

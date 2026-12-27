@@ -154,6 +154,12 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         with(|st| st.picture_ask = Some((to.clone(), to)));
         return Ok(());
     }
+    if let Some(name) = which.strip_prefix("asked-solid:") {
+        seed(app, &format!("hosted:{name}"))?;
+        let to = format!("https://{}", "abcdefghij".repeat(30));
+        with(|st| st.picture_ask = Some((to.clone(), to)));
+        return Ok(());
+    }
     if let Some(name) = which.strip_prefix("asked-long:") {
         seed(app, &format!("hosted:{name}"))?;
         let to = format!("https://models.example.com/{}", "a-long-part/".repeat(40));
