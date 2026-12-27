@@ -176,6 +176,49 @@ pub fn width_in(room: Rect, bottom: f32, whole: f32, line: f32, keep: &[Rect]) -
     LINE_W.into_iter().find(|w| ok(*w, line)).unwrap_or(LINE_W[1])
 }
 
+/// How the stack is drawn this frame: whole or cut to titles.
+struct Form {
+    card_w: f32,
+    line: bool,
+    was_line: bool,
+    /// The height of the stack when it last was whole.
+    whole: f32,
+    size: Vec2,
+}
+
+fn form_in(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rect]) -> Form {
+    let high = stack_height_in(ctx, q.visible_idx().len(), q.overflow() > 0);
+    let (was_line, whole) = ctx.data(|d| d.get_temp::<(bool, f32)>(form_id())).unwrap_or((false, high));
+    let whole = if was_line { whole } else { high };
+    let card_w = if q.one_line {
+        let (need, line) = if was_line { (whole + BACK, high) } else { (whole, LINE_H) };
+        width_in(room, bottom, need, line, keep)
+    } else {
+        CARD_W
+    };
+    let line = card_w < CARD_W;
+    let size = Vec2::new(card_w + FRAME_W, if line == was_line { high } else if line { LINE_H } else { whole });
+    Form { card_w, line, was_line, whole, size }
+}
+
+/// Whether the messages stay clear of `ask` where [`show_clear`] would draw them.
+pub fn clear_of(ctx: &egui::Context, q: &Toasts, bottom: f32, room: Rect, keep: &[Rect], ask: Rect) -> bool {
+    let (n, more) = (q.visible_idx().len(), q.overflow() > 0);
+    let form = form_in(ctx, q, bottom, room, keep);
+    // a card added since the last frame is not in the measured height yet; one title has its own height
+    let least = if form.line && n == 1 { LINE_H } else { stack_height(n, more) };
+    let grown = Vec2::new(form.size.x, form.size.y.max(least));
+    [form.size, grown].into_iter().all(|size| {
+        let p = corner(room, bottom, size, keep);
+        !Rect::from_min_max(p - size, p).intersects(ask)
+    })
+}
+
+/// Not drawn this frame, and no older for it: their time goes on when they are shown again.
+pub fn hold(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<(f64, f64)>(clock_id()));
+}
+
 /// Draw and age toasts. Returns what a clicked action runs: the toast's command when it has
 /// one, otherwise its label.
 pub fn show(
@@ -228,22 +271,12 @@ pub fn show_clear(
     );
     let slide = slide_offset(enter, th.reduced_motion);
     let screen = ctx.screen_rect();
-    let high = stack_height_in(ctx, shown.len(), q.overflow() > 0);
-    let (was_line, whole) = ctx.data(|d| d.get_temp::<(bool, f32)>(form_id())).unwrap_or((false, high));
-    let whole = if was_line { whole } else { high };
-    let card_w = if q.one_line {
-        let (need, line) = if was_line { (whole + BACK, high) } else { (whole, LINE_H) };
-        width_in(room, bottom, need, line, keep)
-    } else {
-        CARD_W
-    };
-    let line = card_w < CARD_W;
+    let Form { card_w, line, was_line, whole, size } = form_in(ctx, q, bottom, room, keep);
     ctx.data_mut(|d| d.insert_temp(form_id(), (line, whole)));
     if line != was_line {
         // the height of the new form is known after this frame
         ctx.request_repaint();
     }
-    let size = Vec2::new(card_w + FRAME_W, if line == was_line { high } else if line { LINE_H } else { whole });
     let at = corner(room, bottom, size, keep) - screen.right_bottom();
     let free = screen.height() + at.y;
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))

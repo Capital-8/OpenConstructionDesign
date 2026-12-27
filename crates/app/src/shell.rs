@@ -1654,6 +1654,14 @@ impl EditorApp {
         }
         let bottom = crate::foot::toast_base(screen, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
+        // a message never lies over the question about pictures: beside it, or after the answer
+        let ask = crate::ai::ui::picture_question(ctx);
+        let mut keep = crate::ai::ui::card::toast_keep();
+        if let Some(r) = ask.filter(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *r)) {
+            keep.insert(0, r);
+        }
+        let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, r));
+        crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
@@ -1661,8 +1669,11 @@ impl EditorApp {
         } else if crate::ai::session::shot_pending() {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
+        } else if no_room {
+            widgets::toasts::hold(ctx);
+            None
         } else {
-            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, room, &crate::ai::ui::card::toast_keep())
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, room, &keep)
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {

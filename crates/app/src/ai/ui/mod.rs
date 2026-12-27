@@ -872,12 +872,10 @@ fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
 
 /// Opens the checks tab on the findings of the last kept run.
 pub(crate) fn show_checks(a: &mut EditorApp) {
+    leave_for_panel(a);
     with(|st| {
         st.init(a);
         st.watch_project(a);
-        if st.modes.cur.is_some() {
-            st.modes.leave();
-        }
         st.set_open(a, true);
         st.tab = 1;
         st.checks_alone = true;
@@ -977,7 +975,12 @@ impl PanelUi {
             self.tell_picture(app, "ai.pictures.off");
         }
         self.pictures_known = app.prefs.ai_pictures.clone();
-        for skip in picture_consent::take_skipped() {
+        let skips = with_session(|s| s.as_mut().map(|u| u.take_picture_skips())).unwrap_or_default();
+        for skip in skips {
+            // allowed by now, or a provider on this computer: nothing to ask or to say
+            if skip == Skip::Chat && self.snapshots.load(Ordering::Relaxed) {
+                continue;
+            }
             // an answer can only narrow the project's switch: without it there is nothing to ask
             let project = match &skip {
                 Skip::Agent(_) => connect::snapshots_on(&app.ed.model),
@@ -2947,6 +2950,16 @@ pub fn panel_shown() -> bool {
     SHOWN.with(|v| v.get())
 }
 
+/// The question about pictures as this frame draws it; messages keep off it.
+pub fn picture_question(ctx: &egui::Context) -> Option<egui::Rect> {
+    consent::picture_window_rect(ctx)
+}
+
+/// Errors and warnings without room beside that question go before it.
+pub fn errors_before_question(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_room: bool) {
+    consent::errors_first(ctx, q, no_room);
+}
+
 /// Before the central area: the panel takes its width from it.
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = take_panel();
@@ -3077,6 +3090,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         settings::window(ctx, &mut st, &cx, &mut acts);
         sent::window(ctx, &mut st, &cx);
         audit_ui::window(ctx, &mut st, &cx, &mut acts);
+        if st.visible() && !clean {
+            consent::picture_window(ctx, &st, &cx, facts.busy || st.starting, &mut acts);
+        }
         limit = status::limit_pct(&st, &cx);
     }
     if strip && crate::shell::panel_fold::strip(ctx, app, "ai_chat") {
@@ -3211,16 +3227,34 @@ fn h_ask(a: &mut EditorApp) {
     });
 }
 
-fn h_panel(a: &mut EditorApp) {
+/// From an AI tab to the quick panel, asked for by the person: the mode under the tab opens with
+/// it, whatever its layout kept, and views too narrow for the card do not fold it. False when no
+/// AI tab was open.
+fn leave_for_panel(a: &mut EditorApp) -> bool {
+    if modes::current().is_none() {
+        return false;
+    }
+    modes::leave();
+    crate::shell::mode_layout::open_assistant(a);
     with(|st| {
         st.init(a);
-        // from an AI tab: back to the model, the same conversation in the quick panel
-        if st.modes.cur.is_some() {
-            st.modes.leave();
-            st.set_open(a, true);
-            st.focus_input = true;
-            return;
+        if st.card.floating() {
+            let n = st.log.len();
+            st.card.apply(card::Cmd::Expand, n);
         }
+        st.set_open(a, true);
+    });
+    true
+}
+
+fn h_panel(a: &mut EditorApp) {
+    // from an AI tab: back to the model, the same conversation in the quick panel
+    if leave_for_panel(a) {
+        with(|st| st.focus_input = true);
+        return;
+    }
+    with(|st| {
+        st.init(a);
         let on = !st.open;
         st.set_open(a, on);
         st.focus_input = on;
@@ -3318,9 +3352,9 @@ pub(super) fn apply_command(a: &mut EditorApp) {
         return;
     }
     a.wake();
+    leave_for_panel(a);
     with(|st| {
         st.init(a);
-        st.modes.leave();
         st.tab = 0;
         st.open = true;
     });

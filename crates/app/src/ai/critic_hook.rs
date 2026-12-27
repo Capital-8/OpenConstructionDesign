@@ -401,7 +401,7 @@ pub(super) fn no_picture(c: &Core) -> Option<String> {
         return Some(format!("pictures after a step are off in this project ({POLICY_SNAP})"));
     }
     if !c.allow_snapshots.load(Ordering::Relaxed) {
-        super::picture_consent::skipped(c.picture_skip(false));
+        c.picture_skipped(false);
         return Some("pictures are off by the person's consent (egress.snapshots); render_plan answers with facts".into());
     }
     None

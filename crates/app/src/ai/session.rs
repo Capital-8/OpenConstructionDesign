@@ -408,6 +408,8 @@ pub enum FromWorker {
     Reimport(crate::source_watch::ReimportOffer),
     /// `undo_last` was called for the journal step `seq` (only a run without a window offers it).
     UndoAsked { seq: i64 },
+    /// A picture was not taken; the panel asks about it or says so.
+    PictureSkipped(super::picture_consent::Skip),
 }
 
 /// What `load_requirements`, `requirements_report` and `export_ids_report` hand the person;
@@ -1428,15 +1430,14 @@ impl Core {
         issues
     }
 
-    /// Rows the draft changed on the copy (this session's plan items).
-    /// What a skipped picture is told to the window as.
-    pub(super) fn picture_skip(&self, blind: bool) -> super::picture_consent::Skip {
+    /// Tells this session's window that a picture was not taken: no consent, or a `blind` model.
+    pub(super) fn picture_skipped(&self, blind: bool) {
         use super::picture_consent::Skip;
-        match &self.agent {
+        self.send(FromWorker::PictureSkipped(match &self.agent {
             Some(a) => Skip::Agent(a.clone()),
             None if blind => Skip::Blind,
             None => Skip::Chat,
-        }
+        }));
     }
 
     /// What tells the draft from the live model now, by element: equal marks, equal elements.
@@ -2009,7 +2010,7 @@ impl Core {
                 if can_see {
                     views = ddc_geom::cancel::scope(&part, || critic_hook::snapshots(self));
                 } else {
-                    super::picture_consent::skipped(self.picture_skip(true));
+                    self.picture_skipped(true);
                 }
             }
         }
@@ -2722,7 +2723,7 @@ impl ToolHost for Core {
             return Default::default();
         }
         if !self.images {
-            super::picture_consent::skipped(self.picture_skip(true));
+            self.picture_skipped(true);
             return Default::default();
         }
         if !self.allow_snapshots.load(Ordering::Relaxed) {
@@ -2730,7 +2731,7 @@ impl ToolHost for Core {
         }
         self.drain_inbox();
         if !self.allow_snapshots.load(Ordering::Relaxed) {
-            super::picture_consent::skipped(self.picture_skip(false));
+            self.picture_skipped(false);
             return Default::default();
         }
         let mut out = super::self_check::views(self, changed, cancel);
@@ -3104,6 +3105,8 @@ pub struct UiSession {
     /// The growing ghost of the running turn: (turn, set), and what arrived, for checks.
     partial: Option<(u64, Arc<preview::PreviewSet>)>,
     partial_log: Vec<PartialNote>,
+    /// Pictures the worker did not take, until the panel's next frame.
+    picture_skips: std::collections::BTreeSet<super::picture_consent::Skip>,
     #[cfg(test)]
     partial_last: Option<Arc<preview::PreviewSet>>,
 }
@@ -3269,6 +3272,7 @@ impl UiSession {
             origin: None,
             partial: None,
             partial_log: vec![],
+            picture_skips: Default::default(),
             #[cfg(test)]
             partial_last: None,
         };
@@ -3377,6 +3381,10 @@ impl UiSession {
 
     pub fn drain_events(&mut self) -> Vec<UiEvent> {
         self.events.drain(..).collect()
+    }
+
+    pub(crate) fn take_picture_skips(&mut self) -> std::collections::BTreeSet<super::picture_consent::Skip> {
+        std::mem::take(&mut self.picture_skips)
     }
 
     pub fn take_snapshot_requests(&mut self) -> Vec<SnapshotRequest> {
@@ -4613,6 +4621,9 @@ impl UiSession {
                 crate::source_watch::offer(offer);
             }
             FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
+            FromWorker::PictureSkipped(s) => {
+                self.picture_skips.insert(s);
+            }
         }
     }
 
