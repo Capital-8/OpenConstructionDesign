@@ -639,6 +639,8 @@ pub struct ProjectState {
     /// Saved selection filters in the file ([`filters_mark`]): `meta` rows, not journal content.
     saved_filters: u64,
     path: Option<PathBuf>,
+    /// [`file_stamp`] of the file at `path` when it was last read or saved here.
+    stamp: Option<String>,
     /// Name the page around the browser editor gives the project (no file there).
     host_name: Option<String>,
     read_only: bool,
@@ -984,6 +986,7 @@ impl Editor {
         // a kept copy of a damaged file binds nothing: Save never reaches it or the damaged file
         let unbound = o.recovered_from.is_some();
         p.path = (!unbound).then_some(o.path);
+        p.stamp = p.path.as_deref().and_then(file_stamp);
         p.lock = if unbound { None } else { o.lock.or(kept) };
         p.read_only = o.read_only && !unbound;
         p.recovered_from = o.recovered_from;
@@ -1075,6 +1078,7 @@ impl Editor {
             Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
             Err(LockError::Io(e)) => return Err(e.into()),
         };
+        self.keep_outside_version(target)?;
         let mark = self.save_mark();
         match self.project.work_path() {
             Some(w) => save_project_file(w, target, &mut no_progress)?,
@@ -1100,6 +1104,21 @@ impl Editor {
         };
         self.model.save_shared_copy(target, keep_journal, &mut |_, _| Ok(()))?;
         Ok(())
+    }
+
+    /// Another program or window wrote the project file since it was read or saved here: before
+    /// a Save goes over it, that version is kept beside it.
+    pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<()> {
+        let p = &self.project;
+        let (Some(then), Some(now)) = (&p.stamp, file_stamp(target)) else {
+            return Ok(());
+        };
+        if *then == now || !self.is_own_file(target) {
+            return Ok(());
+        }
+        let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let at = now.split(' ').next().unwrap_or_default();
+        std::fs::copy(target, target.with_file_name(format!("{stem}.kept-{at}.{PROJECT_EXT}"))).map(drop)
     }
 
     /// To be taken when a save or an open begins.
@@ -1132,6 +1151,7 @@ impl Editor {
             p.lock = lock;
         }
         p.path = Some(target.to_path_buf());
+        p.stamp = file_stamp(target);
         p.read_only = false;
         p.recovered_from = None;
         p.forced_dirty = false;
@@ -1511,6 +1531,26 @@ mod tests {
             .map(|e| e.path())
             .filter(|p| p.to_string_lossy().contains(".snap-"))
             .collect()
+    }
+
+    /// A sync client put another version under the open project: a Save keeps it beside the file.
+    #[test]
+    fn a_save_keeps_a_version_written_from_outside() {
+        let d = dir("outside");
+        let own = d.join("house.ddc");
+        let kept = || -> Vec<Vec<u8>> {
+            let all = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.path());
+            all.filter(|p| p.to_string_lossy().contains(".kept-")).map(|p| std::fs::read(p).unwrap()).collect()
+        };
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&own).unwrap();
+        ed.save_project_as(&own).unwrap();
+        assert!(kept().is_empty(), "nothing wrote it but this editor");
+        std::fs::write(&own, b"from another machine").unwrap();
+        ed.save_project_as(&own).unwrap();
+        assert_eq!(kept(), [b"from another machine".to_vec()]);
+        assert_ne!(std::fs::read(&own).unwrap(), b"from another machine");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// The window died, and then the file was written by another window or a sync client.
