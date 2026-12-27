@@ -487,8 +487,7 @@ impl Inv {
             let (Some((table, cols)), Some(Value::Integer(r))) = (image(sql), args.first()) else {
                 continue;
             };
-            if table != "prop"
-                || edited.contains(table)
+            if edited.contains(table)
                 || marks.get(table).is_some_and(|m| r > m)
                 || deleted.contains(&(table, *r))
                 || images[&(table, *r)] > 1
