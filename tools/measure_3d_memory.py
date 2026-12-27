@@ -6,9 +6,12 @@ from ctypes import wintypes
 
 import perf_budget as pb
 
-# version, elements, frames a phase, placement culling
-RUNS = [("train", 250000, 4, True), ("train", 250000, 4, False), ("train", 100000, 10, True), ("train", 100000, 10, False),
-        ("train", 20000, 10, True), ("train", 20000, 10, False)]
+# version, elements, frames a phase, placement culling as the version starts it
+SMALL = [("train", 20000, 20, True), ("repaired", 20000, 20, True), ("v2.1.2", 20000, 20, True)]
+TRAINS = [("repaired", 100000, 20, True), ("train", 100000, 20, True)]
+OLD = [("v2.1.2", 100000, 5, True)]
+RUNS = {"20000": SMALL + SMALL[::-1] + SMALL + [("repaired", 250000, 5, True)],
+        "100000": TRAINS + OLD + TRAINS[::-1] + TRAINS + OLD}[os.environ["MEASURE_SIZE"]]
 RUN_S, MB = 2400, 1e6
 
 

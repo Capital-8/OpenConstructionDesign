@@ -508,13 +508,13 @@ jobs:
 
   # the 100k 3D scene of three versions in turn on one machine (tools/measure_3d_100k.py)
   three-build:
-    if: ${{ false }}
+    if: ${{ !!inputs.three_3d }}
     name: build ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         # v2.0.8 with the scale test: the commit of the stored baseline
-        include: ${{ fromJSON(inputs.three_pair_only && '[{"name":"train"},{"name":"v2.1.2","ref":"v2.1.2"}]' || '[{"name":"train"},{"name":"v2.1.2","ref":"v2.1.2"},{"name":"v2.0.8","ref":"8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}]') }}
+        include: [{"name":"repaired"}]
     runs-on: ${{ inputs.three_os }}
     timeout-minutes: 90
     defaults:
@@ -555,12 +555,20 @@ jobs:
     permissions:
       contents: read
       actions: read
-    name: measure 3D in turn
+    name: measure 3D in turn (${{ matrix.size }})
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['20000', '100000']
     needs: three-build
     runs-on: ${{ inputs.three_os }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: exes
+          pattern: exe-*
       - uses: actions/download-artifact@v4
         with:
           path: exes
@@ -575,13 +583,14 @@ jobs:
       - run: python -u tools/measure_3d_memory.py exes
         env:
           PYTHONIOENCODING: utf-8
+          MEASURE_SIZE: ${{ matrix.size }}
           THREE_ELEMENTS: ${{ inputs.three_elements }}
           THREE_FRAMES: ${{ runner.os == 'Linux' && '5' || '20' }}
           THREE_PAIR_ONLY: ${{ inputs.three_pair_only }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: figures-3d
+          name: figures-3d-${{ matrix.size }}
           path: figures.jsonl
           if-no-files-found: ignore
   open-pair:
