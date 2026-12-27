@@ -134,3 +134,71 @@ fn a_new_form_under_a_freed_id_replaces_the_written_one() {
     assert_eq!(second, first, "the id is free again");
     assert_eq!((written, replaced), (vec![12.0, 48.0], vec![2.0, 48.0]));
 }
+
+/// The GlobalIds of the proxies of a file.
+fn proxies(src: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(src).unwrap();
+    let guid = |l: &str| l.split('\'').nth(1).unwrap_or_default().to_string();
+    text.lines().filter(|l| l.contains("IFCBUILDINGELEMENTPROXY(")).map(guid).collect()
+}
+
+/// An edited form of the file, and a result whose part moves, are written into the file itself.
+#[test]
+fn an_edited_form_of_the_file_is_written_in_place() {
+    let dir = std::env::temp_dir().join(format!("ddc-form-edit-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("a.ifc");
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let mut m = read(&src);
+    let a = m.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
+    let was = proxies(&src);
+    m.move_mass(a, (1., 0., 0.)).unwrap();
+    save(&m, &src);
+    assert_eq!(forms(&read(&src)), [(48.0, [1.0, 0.0, 0.0, 5.0, 4.0, 3.0])]);
+    assert_eq!(proxies(&src), was, "the same product");
+
+    let result = drill(&mut m, a);
+    save(&m, &src);
+    let drilled = proxies(&src);
+    let part = m.boolean_link(result).unwrap().unwrap().b;
+    // half of the post leaves the block
+    m.move_mass(part, (-0.5, 0., 0.)).unwrap();
+    assert_eq!(has_changes(&m, &m.sources().unwrap()[0].source, &src), Ok(true));
+    save(&m, &src);
+    assert_eq!(forms(&read(&src)), forms(&m));
+    assert_eq!(proxies(&src), drilled, "the same product");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A save of a property alone leaves the body, so a cut the file lacks is still named.
+#[test]
+fn a_saved_property_hides_no_missing_cut() {
+    let dir = std::env::temp_dir().join(format!("ddc-form-cut-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("a.ifc");
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let mut m = read(&src);
+    let key = m.sources().unwrap().remove(0).source;
+    let a = m.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
+    let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+    let form = Form::Cuboid { lo: (3., 1., 1.), hi: (5., 2., 2.) };
+    let hole = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+    m.join_geometry(("mass", hole), ("mass", a)).unwrap();
+    m.move_mass(a, (0.5, 0., 0.)).unwrap();
+    save(&m, &src);
+    assert_eq!(m.cuts_behind(&key).unwrap(), Vec::<i64>::new(), "the file holds the cut");
+
+    m.move_mass(hole, (0., 1., 0.)).unwrap();
+    assert_eq!(m.cuts_behind(&key).unwrap(), [a]);
+    let note = rusqlite::types::Value::Text("checked".into());
+    m.set_prop("mass", a, "Note", Some((note, ""))).unwrap();
+    save(&m, &src);
+    assert_eq!(m.cuts_behind(&key).unwrap(), [a], "the body in the file is the old one");
+    let _ = std::fs::remove_dir_all(&dir);
+}
