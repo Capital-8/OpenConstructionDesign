@@ -95,6 +95,13 @@ pub struct LoadJob {
     rx: Receiver<Msg>,
 }
 
+/// Nobody can take the result any more: the thread stops reading.
+impl Drop for LoadJob {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
 impl LoadJob {
     pub fn start(
         path: PathBuf,

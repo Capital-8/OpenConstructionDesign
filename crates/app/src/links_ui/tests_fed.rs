@@ -562,6 +562,46 @@ fn big_link_plan_is_cut_off_the_ui_thread() {
     a.links = st;
 }
 
+#[test]
+fn a_new_cut_height_waits_for_the_cut_in_flight() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/big.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    let n = INLINE_PLAN_TRIS / 4 + 100;
+    let elems: Vec<load::Elem> = (0..n)
+        .map(|i| cube([(i % 100) as f64 * 2.0, (i / 100) as f64 * 2.0, 0.5]))
+        .collect();
+    st.loaded.insert(id, Loaded::new(load::finish(elems, vec![], 1)));
+    sync(&mut st, &mut a, &ctx);
+    let first = st.loaded[&id].plan_job.as_ref().map(|j| j.0).expect("background cut");
+    a.ed.elevation += 0.1;
+    sync(&mut st, &mut a, &ctx);
+    // the first is still in flight or has just been dropped; a second never ran beside it
+    assert!(st.loaded[&id].plan_job.as_ref().is_none_or(|j| j.0 == first));
+    let want = (st.list[0].xf, a.ed.elevation + PLAN_CUT);
+    let mut tries = 0;
+    while st.loaded[&id].key != Some(want) && tries < 1000 {
+        std::thread::sleep(Duration::from_millis(10));
+        sync(&mut st, &mut a, &ctx);
+        tries += 1;
+    }
+    assert!(st.loaded[&id].key == Some(want) && !st.loaded[&id].plan.is_empty(), "the latest cut arrives");
+    a.links = st;
+}
+
+#[test]
+fn a_dropped_link_read_is_cancelled() {
+    let job = load::LoadJob::start("missing/x.ifc".into(), "ifc".into(), None, None);
+    let cancel = job.cancel.clone();
+    drop(job);
+    assert!(cancel.load(std::sync::atomic::Ordering::Relaxed));
+}
+
 /// A link model with a wall whose left face is on the axis (body at y in [-t, 0]), a centred one
 /// 10 m further and an arc wall; the last two only when `arc` is set.
 fn offset_link(arc: bool) -> (Editor, f64) {
