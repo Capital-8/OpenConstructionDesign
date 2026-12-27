@@ -222,7 +222,7 @@ fn a_wall_standing_in_a_door_is_found() {
     let across = b.wall((2.45, 0.0), (2.45, 3.0));
     let found = b.run("opening_overlap");
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].msg_key, "ai.check.wall_in_opening");
+    assert_eq!(found[0].msg_key, "ai.check.wall_in_door");
     assert_eq!(found[0].elements, vec![("opening".to_string(), door), ("wall".to_string(), across)]);
 }
 
