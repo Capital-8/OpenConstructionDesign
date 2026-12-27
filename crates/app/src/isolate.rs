@@ -162,6 +162,11 @@ impl Vis {
         !matches!(self.temp, Temp::Isolate(_)) && !self.links.iter().chain(&self.hidden_links).any(|e| e.0 == serial)
     }
 
+    /// Equal while the same linked elements are drawn.
+    pub fn link_key(&self) -> (std::mem::Discriminant<Temp>, HashSet<LinkEl>) {
+        (std::mem::discriminant(&self.temp), self.links.union(&self.hidden_links).copied().collect())
+    }
+
     pub fn hide_link(&mut self, e: LinkEl) {
         if !matches!(self.temp, Temp::Hide(_)) {
             self.reset();
