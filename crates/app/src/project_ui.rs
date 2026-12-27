@@ -3006,6 +3006,10 @@ mod tests {
         a.prepare_3d(None, &crate::ui_kit::light());
         let old: Vec<_> = a.scene.meshes.iter().map(Arc::downgrade).collect();
         assert!(!old.is_empty());
+        // as read at start and not yet drawn
+        let read = ddc_render::Scene::shared(a.scene.meshes.clone());
+        let stamp = crate::open::viewcache::stamp(&a.ed);
+        a.opening = Some(crate::open::viewcache::Opening::new(stamp, read, vec![], None));
         a.ed.new_project().unwrap();
         after_swap(&mut a);
         let held = || old.iter().filter(|w| w.upgrade().is_some()).count();
