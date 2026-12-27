@@ -2965,6 +2965,11 @@ pub fn picture_question(ctx: &egui::Context) -> Option<egui::Rect> {
     consent::picture_window_rect(ctx)
 }
 
+/// The window of that question.
+pub fn picture_window_id() -> egui::Id {
+    consent::window_id()
+}
+
 /// Errors and warnings without room beside that question go before it.
 pub fn errors_before_question(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_room: bool) {
     consent::errors_first(ctx, q, no_room);
