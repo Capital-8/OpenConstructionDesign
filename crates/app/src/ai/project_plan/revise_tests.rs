@@ -927,3 +927,26 @@ fn what_a_person_put_on_an_element_that_goes_is_named_and_a_pinned_one_stays() {
     assert!(!there("comp", plain.1));
     assert_eq!(named("comp", plain.1), "");
 }
+
+/// A pinned fixture the revision would move stays and is named; the one beside it moves.
+#[test]
+fn a_pinned_fixture_the_plan_moves_stays_and_the_rest_is_revised() {
+    let mut ed = editor();
+    let l = ed.level;
+    let ctype = types(&mut ed, "CRAH Unit")[0];
+    let row = |ed: &mut Editor, prev: &Recs, y: f64| {
+        let two = vec![comp(0, l, ctype, (1.0, y, 0.0)), comp(1, l, ctype, (4.0, y, 0.0))];
+        try_step(ed, prev, |cx, sy| sync_group(cx, &mut vec![], sy, two))
+    };
+    let (was, _) = row(&mut ed, &Recs::new(), 1.0).unwrap();
+    let of = ids(&was);
+    ed.model.pin(&[("comp", of[0])]).unwrap();
+    let revised = row(&mut ed, &was, 3.0);
+    assert!(revised.is_ok(), "the revision is refused: {:?}", revised.err());
+    let (now, skips) = revised.unwrap();
+    assert_eq!(ids(&now), of);
+    let y = |id: i64| ed.model.component(id).unwrap().at.1;
+    assert_eq!((y(of[0]), y(of[1])), (1.0, 3.0));
+    assert_eq!(skips.len(), 1, "{skips:?}");
+    assert!(skips[0].starts_with(&format!("comp {}: pinned", of[0])), "{skips:?}");
+}
