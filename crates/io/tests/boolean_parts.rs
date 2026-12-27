@@ -230,3 +230,26 @@ fn an_edited_form_of_an_ifc2x3_file_goes_to_a_copy() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The file still holds the solid: a save must not call it written.
+#[test]
+fn a_form_turned_into_a_void_is_not_left_solid_in_the_file_unsaid() {
+    use ddc_io::ifc::patch::{PatchError, DOUBT_EDIT};
+    let dir = std::env::temp_dir().join(format!("ddc-form-void-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let m = read(&src);
+    let key = m.sources().unwrap().remove(0).source;
+    m.sql().execute("UPDATE mass SET void=1", []).unwrap();
+    assert_eq!(has_changes(&m, &key, &src), Ok(true));
+    match patch_file(&m, &key, &src, &out, None) {
+        Err(PatchError::Doubt { key, detail }) => assert_eq!(key, DOUBT_EDIT, "{detail}"),
+        Ok(p) => panic!("the solid stays in the file: {:?}", p.will_not),
+        Err(e) => panic!("{e:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

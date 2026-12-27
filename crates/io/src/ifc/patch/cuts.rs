@@ -89,8 +89,9 @@ fn own(model: &Model, source: &str) -> Result<HashMap<String, Own>, PatchError> 
 
 pub(super) fn sync(model: &Model, source: &str, src: &Path, ctl: Option<&Arc<Progress>>) -> Result<Sync, PatchError> {
     let want = plan(model).map_err(failed)?;
-    let mut have = marks(src, ctl)?;
     let own = own(model, source)?;
+    // nothing to compare: the file is not read for its tags
+    let mut have = if want.cuts.is_empty() && own.is_empty() { HashMap::new() } else { marks(src, ctl)? };
     let mut lost = want.failed.clone();
     let mut out = Sync::default();
     for c in &want.cuts {

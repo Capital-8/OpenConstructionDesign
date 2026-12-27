@@ -464,7 +464,9 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         if c.kind == "mass" && parts.iter().any(|p| p.2 == c.id) {
             continue;
         }
-        if is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id)?) {
+        // a void form is no element of the file; a solid turned into one is still there as solid
+        let turned = c.change == ChangeKind::Edited && c.fields.iter().any(|f| f.field == "void");
+        if !turned && is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id)?) {
             continue;
         }
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
