@@ -88,7 +88,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ github.ref != 'refs/heads/fix/measure-select-214' && !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -240,7 +240,7 @@ jobs:
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ github.ref != 'refs/heads/fix/measure-select-214' && !inputs.open_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     strategy:
       fail-fast: false
       matrix:
@@ -464,3 +464,32 @@ jobs:
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+  select-cmp:
+    name: selection before and after (release, ubuntu)
+    if: github.ref == 'refs/heads/fix/measure-select-214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf-release
+          save-if: false
+      - name: compare
+        run: bash tools/select_cmp.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: select-cmp
+          path: select_cmp.txt
+          if-no-files-found: warn
