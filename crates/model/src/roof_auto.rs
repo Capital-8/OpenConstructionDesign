@@ -710,7 +710,7 @@ fn across_openings<'h>(r: &Ctx, c: &Cand, core: bool, segs: &[(i64, [f64; 4])], 
 }
 
 /// A stretch along the edge of a roof shorter than this is only where its outline crosses the wall, m.
-const EDGE: f64 = 0.2;
+const CROSSING: f64 = 0.2;
 
 /// `segs` without the stretches where a roof ends at the axis (at its outline or in an opening) and
 /// another one lies higher over both sides of the wall: there the wall stands beside the first and
@@ -745,11 +745,11 @@ fn beside_edges(segs: Vec<(i64, [f64; 4])>, c: &Cand, roofs: &[&Ctx]) -> Vec<(i6
                 _ => parts.push((w[0], w[1], off)),
             }
         }
-        if !parts.iter().any(|p| p.2 && p.1 - p.0 > EDGE) {
+        if !parts.iter().any(|p| p.2 && p.1 - p.0 > CROSSING) {
             out.push((*id, *s));
             continue;
         }
-        out.extend(parts.iter().filter(|p| !p.2 || p.1 - p.0 <= EDGE).map(|p| (*id, [p.0, z_at(s, p.0), p.1, z_at(s, p.1)])));
+        out.extend(parts.iter().filter(|p| !p.2 || p.1 - p.0 <= CROSSING).map(|p| (*id, [p.0, z_at(s, p.0), p.1, z_at(s, p.1)])));
     }
     out
 }
