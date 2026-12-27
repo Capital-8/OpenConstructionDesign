@@ -104,29 +104,215 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     }
 }
 
-/// Asked before the first picture of an address or an external agent that has no answer.
-pub(super) fn picture_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+/// The question before the first picture goes out, in a window over everything the app shows: the
+/// chat keeps its layout, and the address, the text and the answers are read together. It leaves
+/// the keyboard alone, only a click on an answer closes it, and it waits while another window
+/// stands in its place. Without an answer no picture goes out.
+pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, running: bool, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let Some((key, name)) = st.picture_ask.as_ref() else {
         return;
     };
-    kit::card(ui, th, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new(cat.t("ai.pictures.title")).font(th.font(Role::BodyStrong)).color(th.c("text.primary")));
-        let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
-        ui.add(egui::Label::new(RichText::new(body).font(th.font(Role::Label)).color(th.c("text.primary"))).wrap());
-        kit::caption(ui, th, &cat.t("ai.pictures.kept"));
-        ui.add_space(space::SM);
+    let id = egui::Id::new("ddc.ai.pictures.window");
+    let screen = ctx.screen_rect();
+    let first = egui::vec2(ddc_ui::theme::layout::DIALOG_CONFIRM, FIRST_H);
+    let place = ctx.memory(|m| m.area_rect(id)).unwrap_or_else(|| egui::Rect::from_center_size(screen.center(), first));
+    if crate::ui_kit::window_over(ctx, place) || behind_error(ctx) {
+        return;
+    }
+    let mut win = crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
+        .id(id)
+        .size([first.x, 0.0])
+        .stable()
+        .esc_closes(false);
+    if screen.width() < first.x * 2.5 {
+        // the middle of a small window is where the plan's buttons are: the far side is free
+        let x = if ddc_ui::i18n::rtl() { space::SM } else { screen.right() - first.x - space::XL };
+        win = win.first_pos([x, screen.center().y - first.y / 2.0]);
+    }
+    win.show(ctx, |ui| {
+        // the footer's height of the last frame: only the text above it ever scrolls
+        let foot_id = id.with("foot");
+        let foot = ui.data(|d| d.get_temp::<f32>(foot_id)).unwrap_or(FOOT_GUESS);
+        let room = (crate::ui_kit::room_left(ui) - foot).max(0.0);
+        let out = egui::ScrollArea::vertical()
+            // another address is read from its start
+            .id_salt(("ddc.ai.pictures.text", key.as_str()))
+            .auto_shrink([false, true])
+            .min_scrolled_height(0.0)
+            .max_height(room)
+            .show(ui, |ui| {
+                // whatever is wider than the window is cut at its edges, on both sides
+                let edge = ui.visuals().clip_rect_margin;
+                let clip = ui.clip_rect();
+                let x = ui.max_rect().x_range().expand(edge);
+                ui.set_clip_rect(clip.intersect(egui::Rect::from_x_y_ranges(x, clip.y_range())));
+                let body = |to: &str| cat.tf("ai.pictures.body", &[("to", to)]);
+                // right-to-left text breaks at spaces only, whatever the interface language: a
+                // longer word would run out of the window
+                let by_words = ddc_ui::rtl::contains_rtl(&body(name));
+                let (whole, to) = if by_words {
+                    let font = th.font(Role::Label);
+                    let width = |s: &str| {
+                        let s = ddc_ui::rtl::display(s).into_owned();
+                        ui.painter().layout_no_wrap(s, font.clone(), th.c("text.primary")).size().x
+                    };
+                    (broken(name), one_line(name, ui.available_width() * 0.9, width))
+                } else {
+                    (name.clone(), name.clone())
+                };
+                kit::say(ui, th, &whole, Role::Numeric, "text.primary");
+                ui.add_space(space::XS);
+                kit::say(ui, th, &body(&to), Role::Label, "text.primary");
+                kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+            });
+        crate::ui_kit::mark_scroll(ui, &out);
+        // a text that has to scroll is read to its end before it can be allowed
+        let read = out.state.offset.y + out.inner_rect.height() + 1.0 >= out.content_size.y;
+        let top = ui.min_rect().bottom();
         // no key grants it: only a click does
-        ui.horizontal_wrapped(|ui| {
-            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+        kit::dialog_footer(ui, |ui| {
+            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: true });
             }
             if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: false });
             }
+            // the window may lie over the chat's own Stop
+            if running && Button::secondary(&cat.t("ai.common.stop")).show(ui, th).clicked() {
+                acts.push(Action::Cancel);
+            }
         });
+        let now = ui.min_rect().bottom() - top;
+        if (now - foot).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(foot_id, now));
+            ui.ctx().request_repaint();
+        }
     });
+    // nothing that floats may lie over the text while an answer can be clicked
+    ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, id));
+    if let Some(r) = ctx.memory(|m| m.area_rect(id)) {
+        let pass = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(shown_id(), (pass, r)));
+    }
+}
+
+/// `name` for the sentence, no wider than `max`: its start and its end, for the end of a host
+/// tells whose it is. The whole name stands above the sentence.
+fn one_line(name: &str, max: f32, width: impl Fn(&str) -> f32) -> String {
+    if width(name) <= max {
+        return name.to_string();
+    }
+    let cs: Vec<char> = name.chars().collect();
+    let cut = |keep: usize| -> String {
+        let head = keep / 3;
+        cs[..head].iter().chain(&['\u{2026}']).chain(&cs[cs.len() - (keep - head)..]).collect()
+    };
+    let (mut fits, mut over) = (0, cs.len());
+    while over - fits > 1 {
+        let mid = (fits + over) / 2;
+        if width(&cut(mid)) <= max { fits = mid } else { over = mid }
+    }
+    cut(fits)
+}
+
+/// A right-to-left name with a line break in every word longer than a line; others wrap by themselves.
+fn broken(name: &str) -> String {
+    const WORD: usize = 24;
+    if !ddc_ui::rtl::contains_rtl(name) {
+        return name.to_string();
+    }
+    let (mut out, mut n) = (String::new(), 0);
+    for c in name.chars() {
+        n = if c.is_whitespace() { 0 } else { n + 1 };
+        if n > WORD {
+            out.push('\n');
+            n = 1;
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn shown_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.shown")
+}
+
+/// The question gives way to an error or a warning that has no room beside it.
+#[derive(Clone, Copy)]
+struct Behind {
+    screen: egui::Vec2,
+    /// When the last such message went.
+    clear: Option<f64>,
+}
+
+/// A second click on the message's close button must not land on an answer coming back there.
+const BACK_AFTER_S: f64 = 0.5;
+
+fn behind_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.behind")
+}
+
+fn behind_error(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<Behind>(behind_id())).is_some()
+}
+
+/// Once a frame after the question: `no_room` says that it keeps the messages off the screen.
+pub(super) fn errors_first(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_room: bool) {
+    use ddc_ui::notify::Level;
+    let was = ctx.data(|d| d.get_temp::<Behind>(behind_id()));
+    if was.is_none() && !no_room {
+        return;
+    }
+    let (now, screen) = (ctx.input(|i| i.time), ctx.screen_rect().size());
+    let bad = q.live.iter().any(|t| matches!(t.level, Level::Error | Level::Warning));
+    let next = match was {
+        // another window size may have room for both: the question tries again
+        Some(b) if bad && b.screen == screen => Some(Behind { screen, clear: None }),
+        Some(b) if !bad => {
+            let clear = b.clear.unwrap_or(now);
+            (now - clear < BACK_AFTER_S).then_some(Behind { screen, clear: Some(clear) })
+        }
+        _ => (bad && no_room).then_some(Behind { screen, clear: None }),
+    };
+    ctx.data_mut(|d| match next {
+        Some(b) => {
+            d.insert_temp(behind_id(), b);
+        }
+        None => d.remove::<Behind>(behind_id()),
+    });
+    if next.is_some() != was.is_some() {
+        ctx.request_repaint();
+    } else if next.is_some_and(|b| b.clear.is_some()) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
+}
+
+/// Where the question stands, when this frame draws it.
+pub(super) fn picture_window_rect(ctx: &egui::Context) -> Option<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(shown_id())).filter(|(p, _)| *p == pass).map(|(_, r)| r)
+}
+
+/// Footer height before the first frame has measured it.
+const FOOT_GUESS: f32 = 56.0;
+/// About the height of the question, before its first frame has measured it.
+const FIRST_H: f32 = 240.0;
+
+/// The question drawn alone while a turn runs, for the layout contract.
+#[cfg(test)]
+pub(crate) fn layout_probe(lang: ddc_ui::Lang) -> crate::layout_contract::Probe {
+    let cat = ddc_ui::Catalog::new(lang);
+    let ed = crate::editor::Editor::new_in_memory().unwrap();
+    let mut st = PanelUi::default();
+    let address = "https://api.example.com".to_string();
+    st.picture_ask = Some((address.clone(), address));
+    let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+    crate::layout_contract::probe_id(egui::Id::new("ddc.ai.pictures.window"), |ctx| {
+        let _ = th.apply(ctx);
+        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        picture_window(ctx, &st, &cx, true, &mut Vec::new());
+    })
 }
 
 /// On a character boundary.

@@ -193,7 +193,7 @@ fn look_on(c: &mut Core, can_see: bool, last: bool, before: Option<&Marks>, ctl:
     step(2, "ai.tool.render_3d");
     // a model that reads no images hears nothing about pictures; the person is told instead
     if !can_see {
-        super::picture_consent::skipped(c.picture_skip(true));
+        c.picture_skipped(true);
         ctl.set(STEPS);
         return (seen, vec![]);
     }
