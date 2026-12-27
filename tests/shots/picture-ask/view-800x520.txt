@@ -1,0 +1,8 @@
+# A provider on the internet asks about pictures with a plan waiting: the quick panel, then the Chat tab.
+size 800x520
+ai-demo hosted:steps
+frames 40
+shot question.png
+run ai.mode_chat
+frames 40
+shot question-tab.png
