@@ -944,6 +944,10 @@ fn edit_one(
     if e.renamed {
         args[2] = a[2].to_vec();
     }
+    // ObjectType names the kind of a mass form
+    if e.kind == "mass" {
+        args[4] = a[4].to_vec();
+    }
     // Tag and PredefinedType follow the shape of a stair or ramp
     if matches!(file_ty, "IFCSTAIR" | "IFCRAMP") {
         for i in 7..fa.len().min(a.len()) {

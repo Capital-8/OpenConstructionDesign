@@ -134,3 +134,41 @@ fn a_new_form_under_a_freed_id_replaces_the_written_one() {
     assert_eq!(second, first, "the id is free again");
     assert_eq!((written, replaced), (vec![12.0, 48.0], vec![2.0, 48.0]));
 }
+
+/// The GlobalIds of the proxies of a file.
+fn proxies(src: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(src).unwrap();
+    let guid = |l: &str| l.split('\'').nth(1).unwrap_or_default().to_string();
+    text.lines().filter(|l| l.contains("IFCBUILDINGELEMENTPROXY(")).map(guid).collect()
+}
+
+/// An edited form of the file, and a result whose part moves, are written into the file itself.
+#[test]
+fn an_edited_form_of_the_file_is_written_in_place() {
+    let dir = std::env::temp_dir().join(format!("ddc-form-edit-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("a.ifc");
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
+
+    let mut m = read(&src);
+    let a = m.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
+    let was = proxies(&src);
+    m.move_mass(a, (1., 0., 0.)).unwrap();
+    save(&m, &src);
+    assert_eq!(forms(&read(&src)), [(48.0, [1.0, 0.0, 0.0, 5.0, 4.0, 3.0])]);
+    assert_eq!(proxies(&src), was, "the same product");
+
+    let result = drill(&mut m, a);
+    save(&m, &src);
+    let drilled = proxies(&src);
+    let part = m.boolean_link(result).unwrap().unwrap().b;
+    // half of the post leaves the block
+    m.move_mass(part, (-0.5, 0., 0.)).unwrap();
+    assert_eq!(has_changes(&m, &m.sources().unwrap()[0].source, &src), Ok(true));
+    save(&m, &src);
+    assert_eq!(forms(&read(&src)), forms(&m));
+    assert_eq!(proxies(&src), drilled, "the same product");
+    let _ = std::fs::remove_dir_all(&dir);
+}

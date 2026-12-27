@@ -199,6 +199,16 @@ impl Model {
                         let said: Option<String> = self.db.query_row(q, [c.id], |r| r.get(0)).optional()?;
                         fields.extend(said.map(|s| ("~etype".to_string(), J::String(s))));
                     }
+                    // the file now holds the joined body: `cuts_behind` compares against it
+                    if c.kind == "mass" && !held_back(unwritten, &c.kind, c.id, "form") {
+                        let had = load_base(&self.db, &mut Shapes::new(), source, &c.guid)?
+                            .is_some_and(|b| b.vals.contains_key(CUTS));
+                        if had || crate::mass::has_cutters(&self.db, c.id)? {
+                            if let Ok(b) = self.joined_body("mass", c.id) {
+                                fields.push((CUTS.to_string(), json!(measures(&b, self.level_of_mass(c.id)?))));
+                            }
+                        }
+                    }
                     r.moved.push((c.guid, fields));
                 }
                 ChangeKind::DeletedLocally => {
