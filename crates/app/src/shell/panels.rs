@@ -1692,7 +1692,8 @@ impl EditorApp {
     /// Another project is in: what 3D holds of the old one goes now, not at the next 3D frame,
     /// and the big parts are freed off the window's thread.
     pub(crate) fn release_old_model(&mut self) {
-        (self.paged, self.warm) = (None, None);
+        // `opening` too: with 3D never shown, the scene read at start would stay
+        (self.paged, self.warm, self.opening) = (None, None, None);
         self.view.nav.deco = Default::default();
         let parts = self.view.e3.release_model();
         let storeys = self.ed.big.storeys.release();
