@@ -211,8 +211,14 @@ fn layer_of(e: &ddc_io::dxf::Entity) -> Option<&str> {
     })
 }
 
+/// The sheet itself: paper space, where the frame, the stamp and the schedules stand.
+fn paper(d: &ddc_io::dxf::DxfDocument) -> &[ddc_io::dxf::Entity] {
+    let b = d.blocks.iter().find(|b| b.name.eq_ignore_ascii_case("*Paper_Space"));
+    b.map_or(&[], |b| &b.entities)
+}
+
 fn dxf_texts(d: &ddc_io::dxf::DxfDocument) -> Vec<String> {
-    d.entities
+    paper(d)
         .iter()
         .filter_map(|e| match e {
             ddc_io::dxf::Entity::Text(t) => Some(t.text.clone()),
@@ -293,8 +299,10 @@ fn check_drawings(
 
     // schedules: the model's rows, and every element once across the sheet parts
     let mut rows: BTreeMap<String, usize> = BTreeMap::new();
+    let mut parts: Vec<(i64, String)> = vec![];
     for &id in ids {
         for (_, p) in ed.model.schedule_places(id).unwrap() {
+            parts.push((id, p.schedule.clone()));
             let (k, range) = page_key(&p.schedule);
             let (k, total) = match k.strip_suffix(TOTAL_KEY) {
                 Some(base) => (base, true),
@@ -317,7 +325,7 @@ fn check_drawings(
     ] {
         let table = schedule_table(ed, k).unwrap();
         assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows");
-        assert_eq!(rows.get(k).copied().unwrap_or(0) as i64, model, "{t}: {k} on sheets");
+        assert_eq!(rows.get(k).copied().unwrap_or(0) as i64, model, "{t}: {k} on sheets {parts:?}");
     }
     for (k, model) in [("walls", counts["walls"]), ("slabs", counts["slabs"])] {
         // the model counts every level: the schedule of the whole building is compared
@@ -370,8 +378,8 @@ fn check_drawings(
         std::fs::write(&path, ddc_io::dxf::write_string(&doc)).unwrap();
         let back = ddc_io::dxf::read_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(back.entities.len(), doc.entities.len(), "{t} {}: DXF entities", s.number);
-        let on_stamp = back
-            .entities
+        assert_eq!(paper(&back).len(), paper(&doc).len(), "{t} {}: DXF entities of the sheet", s.number);
+        let on_stamp = paper(&back)
             .iter()
             .filter(|e| layer_of(e) == Some("Stamp"))
             .count();
