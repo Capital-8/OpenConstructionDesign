@@ -851,10 +851,32 @@ fn detail_line_takes_typed_lengths_like_the_wall_tool() {
 }
 
 #[test]
-fn select_all_takes_the_annotations_of_the_plan() {
+fn select_all_takes_the_annotations_of_the_view_on_screen() {
     let mut e = editor();
-    let id = with_line(&mut e);
+    let (pid, did, _) = plan_and_drafting(&mut e);
+    let notes = |a: &crate::shell::EditorApp| -> Vec<i64> {
+        a.ed.selection.iter().filter_map(|s| match s { Sel::Anno(i) => Some(*i), _ => None }).collect()
+    };
+    let view = e.model.draftings().unwrap()[0].id;
     let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    sync_view(&mut a.ed, false, None);
     assert!(a.run("edit.select_all"));
-    assert!(a.ed.selection.contains(&Sel::Anno(id)), "{:?}", a.ed.selection);
+    assert_eq!(notes(&a), vec![pid], "the plan");
+    sync_drafting(&mut a.ed, view);
+    assert!(a.run("edit.select_all"));
+    assert_eq!(a.ed.selection, vec![Sel::Anno(did)], "the drafting view alone");
+    sync_view(&mut a.ed, false, Some(1));
+    assert!(a.run("edit.select_all"));
+    assert!(notes(&a).is_empty(), "no plan text in a section");
+    sync_view(&mut a.ed, true, None);
+    a.view3d = true;
+    assert!(a.run("edit.select_all"));
+    assert!(notes(&a).is_empty(), "none in 3D");
+    a.view3d = false;
+    sync_view(&mut a.ed, false, None);
+    let other = a.ed.model.add_level("Upper", 9.0).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.set_level(other);
+    assert!(a.run("edit.select_all"));
+    assert!(notes(&a).is_empty(), "another level's text is not taken");
 }
