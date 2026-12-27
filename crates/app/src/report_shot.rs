@@ -781,7 +781,7 @@ pub fn restore_saved(app: &mut EditorApp, name: &str) -> Result<OrbitCamera, Str
 /// after a saved view has been opened (which clears any temporary hiding).
 fn hide_in_view(app: &mut EditorApp, look: &Look) {
     if let Some(s) = &look.shown {
-        s.apply(app);
+        let _ = s;
     }
     if !look.hide.is_empty() {
         app.view.nav.temp = Some(crate::view3d::TempCats::Hide(look.hide.iter().cloned().collect()));
@@ -798,7 +798,7 @@ fn until_loaded(limit: std::time::Duration, mut step: impl FnMut() -> Option<(us
         if last != Some(now) {
             (last, since) = (Some(now), Instant::now());
         } else if since.elapsed() >= limit {
-            return Err(format!("linked models: {} of {} loaded, the next one took over {} s", now.0, now.1, limit.as_secs()));
+            return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }

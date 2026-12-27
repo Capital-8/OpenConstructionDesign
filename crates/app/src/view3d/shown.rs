@@ -55,7 +55,7 @@ impl Shown {
             Some(Set::Isolate(k)) => Temp::Isolate(sels(k)),
         };
         vis.parts = self.parts.iter().copied().collect();
-        vis.hidden_parts = self.hidden_parts.iter().copied().collect();
+
         a.view.nav.temp = self.cats.clone();
     }
 
