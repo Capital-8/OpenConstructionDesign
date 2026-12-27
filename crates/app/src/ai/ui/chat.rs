@@ -656,7 +656,9 @@ pub(super) fn dialog(
     // or the card would shrink with its own cap
     if st.card.in_card {
         let hidden = (plan_part.1 - plan_part.0).max(0.0);
-        card::note_need(ui.ctx(), asked_h + composer_h + hidden + talk.inner);
+        // and so does an input that waits, or the card would keep too small for it
+        let held = if waits { rest_was } else { 0.0 };
+        card::note_need(ui.ctx(), asked_h + composer_h + held + hidden + talk.inner);
     }
 }
 

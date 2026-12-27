@@ -1062,6 +1062,35 @@ fn snap_consent_question_is_whole_in_view_with_its_buttons() {
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
 
+/// The question over a short talk without a plan: the floating card grows for it, and the input
+/// stays under it.
+#[test]
+fn snap_consent_question_leaves_the_input_where_there_is_room() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, (1600.0, 1000.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    with(|st| {
+        st.log.push(super::Entry::Assistant(REPLY.to_string()));
+        st.open = true;
+        assert!(st.card.floating(), "the quick panel is the floating card");
+    });
+    sh.settle();
+    let address = "https://api.example.com".to_string();
+    with(|st| st.picture_ask = Some((address.clone(), address)));
+    // the card grows over some frames
+    for _ in 0..8 {
+        sh.settle();
+    }
+    super::kit::probe::take_field();
+    let p = sh.settle();
+    for t in ["ai.pictures.title", "ai.pictures.allow", "ai.consent.no"].map(|k| cat.t(k)) {
+        let whole = p.lines.iter().any(|l| l.text == t && !l.hidden && l.view.expand(0.5).contains_rect(l.rect));
+        assert!(whole, "{t:?} is not whole in view");
+    }
+    assert!(super::kit::probe::take_field().is_some(), "the input is gone though the window has room");
+}
+
 /// A picture held back before the permission came, or beside a provider on this computer, opens
 /// no question and no panel, and the talk stays in view.
 #[test]
