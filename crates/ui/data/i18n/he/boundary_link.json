@@ -17,5 +17,15 @@
  "boundary_link.accepted": "הקצוות התקבלו: הם נשארים במקומם כקצוות רגילים",
  "boundary_link.failed": "לא ניתן להחיל",
  "boundary_link.lost": "קיר המקור נמחק",
- "boundary_link.blocked": "לא ניתן לעקוב אחרי הקיר"
+ "boundary_link.blocked": "לא ניתן לעקוב אחרי הקיר",
+ "cmd.ctx.floor.link_walls": "קשר קצוות לקירות",
+ "boundary_link.none_on_walls": "אף קצה של רצפה זו אינו מונח על קיר",
+ "boundary_link.confirm_walls": "קצוות על קירות: {n}. הפעל שוב את הפקודה כדי לקשר אותם",
+ "boundary_link.linked_walls": "קצוות שקושרו לקירות: {n}",
+ "boundary_link.follow.moved": "קירות שהוזזו עם הרצפה: {n}",
+ "boundary_link.follow.partial": "רק בחלקם על הרצפה, לא הוזזו: {walls}",
+ "boundary_link.follow.kept": "לא הוזזו, פתח או ראש משורטט לא היו נכנסים: {walls}",
+ "boundary_link.follow.columns": "עמודים שהוזזו עם הרצפה: {n}",
+ "boundary_link.follow.columns_kept": "לא הוזזו, לא היה נשאר גובה לעמוד: {columns}",
+ "boundary_link.follow.blocked": "הרצפה {slab} אינה יכולה לעקוב אחרי הקיר {wall}: קו המתאר שלה יהיה לא תקין"
 }

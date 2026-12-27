@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Eristys",
  "cmd.arch.roof_extrusion.short": "Puristuksella",
  "cmd.view.section_flip.short": "Käännä",
- "cmd.view.section_face.short": "Pinnalle"
+ "cmd.view.section_face.short": "Pinnalle",
+ "cmd.ctx.floor.link_walls.short": "Linkitä seiniin"
 }

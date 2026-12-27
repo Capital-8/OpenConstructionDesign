@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Краї прийнято: вони лишаються на місці як звичайні краї",
  "boundary_link.failed": "Не вдалося застосувати",
  "boundary_link.lost": "вихідну стіну видалено",
- "boundary_link.blocked": "не може йти за стіною"
+ "boundary_link.blocked": "не може йти за стіною",
+ "cmd.ctx.floor.link_walls": "Прив'язати краї до стін",
+ "boundary_link.none_on_walls": "Жоден край цього перекриття не лежить на стіні",
+ "boundary_link.confirm_walls": "Країв на стінах: {n}. Запустіть команду ще раз, щоб прив’язати їх",
+ "boundary_link.linked_walls": "Прив’язано країв до стін: {n}",
+ "boundary_link.follow.moved": "Стін переміщено разом із перекриттям: {n}",
+ "boundary_link.follow.partial": "Лише частково на перекритті, не переміщено: {walls}",
+ "boundary_link.follow.kept": "Не переміщено, проріз або накреслений верх не вмістився б: {walls}",
+ "boundary_link.follow.columns": "Колон переміщено разом із перекриттям: {n}",
+ "boundary_link.follow.columns_kept": "Не переміщено, колоні не лишилося б висоти: {columns}",
+ "boundary_link.follow.blocked": "Перекриття {slab} не може йти за стіною {wall}: його контур став би недійсним"
 }

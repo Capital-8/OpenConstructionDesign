@@ -3567,5 +3567,16 @@
 "v3d.stale.line": "4dc7d69f",
 "warn.kind.opening_above": "3dca33eb",
 "warn.opening_above_roof": "ef74f285",
-"warn.opening_above_top": "8f61d419"
+"warn.opening_above_top": "8f61d419",
+"cmd.ctx.floor.link_walls": "8bca0fb9",
+"cmd.ctx.floor.link_walls.short": "aabe5b8e",
+"boundary_link.none_on_walls": "642fa66d",
+"boundary_link.confirm_walls": "cdb7d15b",
+"boundary_link.linked_walls": "b2f73e7e",
+"boundary_link.follow.moved": "4d57a509",
+"boundary_link.follow.partial": "dbe63f67",
+"boundary_link.follow.kept": "1e31e2b2",
+"boundary_link.follow.columns": "18b26b19",
+"boundary_link.follow.columns_kept": "297ed31e",
+"boundary_link.follow.blocked": "83a412f9"
 }

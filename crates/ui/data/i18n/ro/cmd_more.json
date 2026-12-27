@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Izolație",
  "cmd.arch.roof_extrusion.short": "Prin extrudare",
  "cmd.view.section_flip.short": "Inversează",
- "cmd.view.section_face.short": "Pe față"
+ "cmd.view.section_face.short": "Pe față",
+ "cmd.ctx.floor.link_walls.short": "Leagă de pereți"
 }

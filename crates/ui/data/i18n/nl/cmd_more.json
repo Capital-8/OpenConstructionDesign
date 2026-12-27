@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Isolatie",
  "cmd.arch.roof_extrusion.short": "Door extrusie",
  "cmd.view.section_flip.short": "Omdraaien",
- "cmd.view.section_face.short": "Op vlak"
+ "cmd.view.section_face.short": "Op vlak",
+ "cmd.ctx.floor.link_walls.short": "Aan wanden koppelen"
 }

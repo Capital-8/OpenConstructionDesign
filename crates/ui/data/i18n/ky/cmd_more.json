@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Изоляция",
  "cmd.arch.roof_extrusion.short": "Сүрүү менен",
  "cmd.view.section_flip.short": "Алмаштыруу",
- "cmd.view.section_face.short": "Кырда"
+ "cmd.view.section_face.short": "Кырда",
+ "cmd.ctx.floor.link_walls.short": "Дубалдарга байлоо"
 }

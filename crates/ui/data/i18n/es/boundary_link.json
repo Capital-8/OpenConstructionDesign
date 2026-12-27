@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Bordes aceptados: quedan en su sitio como bordes normales",
  "boundary_link.failed": "No se pudo aplicar",
  "boundary_link.lost": "muro de origen borrado",
- "boundary_link.blocked": "no puede seguir el muro"
+ "boundary_link.blocked": "no puede seguir el muro",
+ "cmd.ctx.floor.link_walls": "Vincular bordes a muros",
+ "boundary_link.none_on_walls": "Ningún borde de este forjado está sobre un muro",
+ "boundary_link.confirm_walls": "Bordes sobre muros: {n}. Ejecute el comando otra vez para vincularlos",
+ "boundary_link.linked_walls": "Bordes vinculados a muros: {n}",
+ "boundary_link.follow.moved": "Muros movidos con el forjado: {n}",
+ "boundary_link.follow.partial": "Solo en parte sobre el forjado, no se movieron: {walls}",
+ "boundary_link.follow.kept": "No se movieron, un hueco o una coronación dibujada no cabría: {walls}",
+ "boundary_link.follow.columns": "Pilares movidos con el forjado: {n}",
+ "boundary_link.follow.columns_kept": "No se movieron, el pilar se quedaría sin altura: {columns}",
+ "boundary_link.follow.blocked": "El forjado {slab} no puede seguir el muro {wall}: su contorno no sería válido"
 }

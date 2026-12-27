@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Izolyatsiya",
  "cmd.arch.roof_extrusion.short": "Ekstruziya bilan",
  "cmd.view.section_flip.short": "Almashtirish",
- "cmd.view.section_face.short": "Yoqda"
+ "cmd.view.section_face.short": "Yoqda",
+ "cmd.ctx.floor.link_walls.short": "Devorlarga bog‘lash"
 }

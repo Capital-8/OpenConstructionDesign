@@ -17,5 +17,15 @@
  "boundary_link.accepted": "لبه‌ها پذیرفته شدند: به‌عنوان لبه‌ی عادی در جای خود می‌مانند",
  "boundary_link.failed": "اعمال نشد",
  "boundary_link.lost": "دیوار مبدأ حذف شده است",
- "boundary_link.blocked": "نمی‌تواند دیوار را دنبال کند"
+ "boundary_link.blocked": "نمی‌تواند دیوار را دنبال کند",
+ "cmd.ctx.floor.link_walls": "پیوند لبه‌ها به دیوارها",
+ "boundary_link.none_on_walls": "هیچ لبه‌ای از این کف روی دیوار قرار ندارد",
+ "boundary_link.confirm_walls": "لبه‌های روی دیوار: {n}. برای پیوند دادن، فرمان را دوباره اجرا کنید",
+ "boundary_link.linked_walls": "لبه‌های پیوندشده به دیوارها: {n}",
+ "boundary_link.follow.moved": "دیوارهای جابه‌جاشده همراه کف: {n}",
+ "boundary_link.follow.partial": "فقط بخشی روی کف است، جابه‌جا نشد: {walls}",
+ "boundary_link.follow.kept": "جابه‌جا نشد، یک بازشو یا لبه‌ی ترسیم‌شده جا نمی‌شود: {walls}",
+ "boundary_link.follow.columns": "ستون‌های جابه‌جاشده همراه کف: {n}",
+ "boundary_link.follow.columns_kept": "جابه‌جا نشد، ارتفاعی برای ستون باقی نمی‌ماند: {columns}",
+ "boundary_link.follow.blocked": "کف {slab} نمی‌تواند دیوار {wall} را دنبال کند: خط دور آن نامعتبر می‌شود"
 }

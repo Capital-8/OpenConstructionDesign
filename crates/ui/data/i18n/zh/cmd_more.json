@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "保温层",
  "cmd.arch.roof_extrusion.short": "拉伸",
  "cmd.view.section_flip.short": "翻转",
- "cmd.view.section_face.short": "按面"
+ "cmd.view.section_face.short": "按面",
+ "cmd.ctx.floor.link_walls.short": "链接到墙"
 }
