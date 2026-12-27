@@ -159,6 +159,10 @@ pub struct State {
     parked: Option<Recover>,
     allow_close: bool,
     close_now: bool,
+    /// The window was asked to close under a long job: `false` asks, `true` waits for its end.
+    job_close: Option<bool>,
+    /// "Cancel the job and close" was chosen.
+    drop_job: bool,
     sent: String,
     applied: String,
     /// A project to open from a surface that has no `EditorApp` at hand (next frame).
@@ -403,6 +407,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     job_window(a, ctx);
     prompt_window(a, ctx);
     notice_window(a, ctx);
+    job_close_window(a, ctx);
     old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
@@ -425,12 +430,89 @@ fn handle_close(a: &mut EditorApp, ctx: &egui::Context) {
     if a.project_ui.allow_close || !ctx.input(|i| i.viewport().close_requested()) {
         return;
     }
-    if crate::save::hold_close(a, ctx) {
-        return;
-    }
-    if close_requested(a) {
+    if close_asked(a, ctx) {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
     }
+}
+
+/// `true` when the close has to wait.
+fn close_asked(a: &mut EditorApp, ctx: &egui::Context) -> bool {
+    if a.big.busy() && !a.project_ui.drop_job {
+        a.project_ui.job_close = Some(false);
+        return true;
+    }
+    crate::save::hold_close(a, ctx) || close_requested(a)
+}
+
+#[derive(Clone, Copy)]
+enum JobClose {
+    Wait,
+    Cancel,
+    Stay,
+}
+
+fn job_close_act(a: &mut EditorApp, ctx: &egui::Context, act: JobClose) {
+    match act {
+        JobClose::Wait => a.project_ui.job_close = Some(true),
+        JobClose::Stay => a.project_ui.job_close = None,
+        JobClose::Cancel => {
+            a.big.cancel_job();
+            a.project_ui.drop_job = true;
+            a.project_ui.job_close = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+}
+
+fn job_close_window(a: &mut EditorApp, ctx: &egui::Context) {
+    if !a.big.busy() {
+        a.project_ui.drop_job = false;
+    }
+    let Some(waiting) = a.project_ui.job_close else {
+        return;
+    };
+    if waiting {
+        if !a.big.busy() {
+            a.project_ui.job_close = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        return;
+    }
+    let mut pick = None;
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    let m = crate::ui_kit::modal_dialog("save.close_job", ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_FORM);
+        crate::ui_kit::modal_title(ui, c.t("save.close_job.title").as_str());
+        ui.label(egui::RichText::new(c.t("save.close_job.body")).color(th.c("text.secondary")));
+        crate::ui_kit::dialog_footer(ui, |ui| {
+            if crate::ui_kit::primary_action(ui, c.t("save.close_job.wait"), None) {
+                pick = Some(JobClose::Wait);
+            }
+            if crate::ui_kit::secondary_button(ui, c.t("save.close_job.cancel")).clicked() {
+                pick = Some(JobClose::Cancel);
+            }
+            if crate::ui_kit::cancel_button(ui, c.t("save_fail.save_fail.stay")).clicked() {
+                pick = Some(JobClose::Stay);
+            }
+        });
+    });
+    if pick.is_none() && m.should_close() {
+        pick = Some(JobClose::Stay);
+    }
+    if let Some(act) = pick {
+        job_close_act(a, ctx, act);
+    }
+}
+
+/// The window was asked to close again after its save was cancelled.
+pub(crate) fn ask_after_cancel(a: &mut EditorApp, target: PathBuf) {
+    a.project_ui.notice = Some(Notice::SaveFailed(SaveFail {
+        kind: crate::io_kind::IoKind::Other,
+        raw: String::new(),
+        again: Again::Save(Some(target)),
+        closing: true,
+    }));
 }
 
 /// The window is asked to close: `true` when the close waits for a running save or a prompt.
@@ -1055,6 +1137,9 @@ fn poll_job(a: &mut EditorApp) {
             Poll::Running => a.project_ui.job = Some(Running::Save(s)),
             Poll::Done(()) => finish_save(a, &s.target, s.lock, s.mark),
             Poll::Cancelled => {
+                if matches!(a.project_ui.after_save, Some(Pending::Close)) {
+                    crate::save::close_was_cancelled(a);
+                }
                 forget_pending(a);
                 status(a, "job.cancelled");
             }

@@ -94,6 +94,8 @@ pub struct State {
     first_ddc: Option<PathBuf>,
     /// `src_target` changed since the last `.ddc` save: written silently on close.
     target_unsaved: bool,
+    /// The save of a closing window was cancelled: the next close asks what to do.
+    close_cancelled: bool,
     pub(crate) saved_mark: Option<SaveMark>,
     /// Schema of the one export that is starting (`data.export_ifc4` and its siblings).
     pub(crate) export_schema: Option<ddc_io::ifc::IfcSchema>,
@@ -836,12 +838,21 @@ pub fn hold_close(a: &mut EditorApp, ctx: &egui::Context) -> bool {
         a.save.queued = false;
         return true;
     }
+    if std::mem::take(&mut a.save.close_cancelled) {
+        if let Some(p) = a.ed.project.path().map(Path::to_path_buf) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            crate::project_ui::ask_after_cancel(a, p);
+            return true;
+        }
+    }
     if a.save.target_unsaved
         && !a.ed.is_dirty()
         && !a.ed.project.read_only()
         && !a.project_ui.busy()
+        && !a.big.busy()
     {
-        if let Some(p) = a.ed.project.path().map(Path::to_path_buf) {
+        let own = a.ed.project.path().filter(|p| !crate::project::is_kept_version(p));
+        if let Some(p) = own.map(Path::to_path_buf) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             crate::project_ui::save_then_close(a, p);
             return true;
@@ -855,7 +866,11 @@ pub(crate) fn forgive_target(a: &mut EditorApp) {
     a.save.target_unsaved = false;
 }
 
-#[cfg(test)]
+pub(crate) fn close_was_cancelled(a: &mut EditorApp) {
+    a.save.close_cancelled = true;
+}
+
+#[cfg(all(test, windows))]
 pub(crate) fn owe_target(a: &mut EditorApp) {
     a.save.target_unsaved = true;
 }

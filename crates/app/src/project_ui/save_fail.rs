@@ -95,6 +95,11 @@ fn gone_folder(again: &Again) -> Option<&std::path::Path> {
 /// [`save_fail_view`] of this failure: a folder that is gone is named.
 fn view_of(c: &Catalog, f: &SaveFail) -> FailView {
     let mut view = save_fail_view(c, f.kind, &f.raw);
+    // the close's save was cancelled: nothing failed
+    if f.closing && f.raw.is_empty() {
+        view.body = format!("{}\n\n{}", c.t("save.close_held"), c.t("save_fail.save_fail.kept"));
+        view.retry = true;
+    }
     if let Some(d) = gone_folder(&f.again) {
         let d = d.display().to_string();
         let cause = c.tf("save_fail.cause.missing_folder", &[("folder", d.as_str())]);
@@ -285,6 +290,44 @@ mod tests {
         redo(&mut a, FailAct::Discard, Again::Save(None), |_| None);
         assert!(a.project_ui.close_now, "closing without saving is offered");
         drop(held);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The closing save was cancelled: closing again offers to close without saving.
+    #[cfg(windows)]
+    #[test]
+    fn closing_after_a_cancelled_save_asks() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (mut a, d) = app("close-cancelled");
+        let p = d.join("p.ddc");
+        edit(&mut a);
+        save(&mut a, &p);
+        crate::save::owe_target(&mut a);
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        let ctx = egui::Context::default();
+        assert!(crate::save::hold_close(&mut a, &ctx));
+        match &a.project_ui.job {
+            Some(super::super::Running::Save(s)) => s.job.cancel(),
+            _ => panic!("the save runs as a job"),
+        }
+        settle(&mut a);
+        assert!(failure(&a).is_none(), "a cancel is not a failure");
+        assert!(crate::save::hold_close(&mut a, &ctx));
+        assert!(matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing));
+        drop(held);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A long job does not lock the window open: cancel it and close.
+    #[test]
+    fn closing_under_a_long_job_asks_and_can_close() {
+        let (mut a, d) = app("close-job");
+        a.big.stub_job();
+        let ctx = egui::Context::default();
+        assert!(super::super::close_asked(&mut a, &ctx));
+        assert_eq!(a.project_ui.job_close, Some(false), "asked, not just held");
+        super::super::job_close_act(&mut a, &ctx, super::super::JobClose::Cancel);
+        assert!(!super::super::close_asked(&mut a, &ctx));
         let _ = std::fs::remove_dir_all(&d);
     }
 

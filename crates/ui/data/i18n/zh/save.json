@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "文件已完整保存，但编辑仍标记为未保存，下次保存时会再次写入：{error}",
  "save.warn.use_original": "设置未更改，导入的文件保持原样：{error}",
  "save.warn.open_folder": "无法打开文件夹",
- "cmd.file.ifc_replace_original.desc": "保存时写回原始 IFC 文件，并保留备份；仅适用于原始文件。"
+ "cmd.file.ifc_replace_original.desc": "保存时写回原始 IFC 文件，并保留备份；仅适用于原始文件。",
+ "save.close_job.title": "仍有任务正在运行",
+ "save.close_job.body": "可以在任务结束后关闭窗口，也可以立即取消任务。",
+ "save.close_job.wait": "结束后关闭",
+ "save.close_job.cancel": "取消任务并关闭"
 }

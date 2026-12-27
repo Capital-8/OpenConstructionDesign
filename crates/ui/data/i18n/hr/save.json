@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "Datoteka je potpuno spremljena, ali izmjene ostaju označene kao nespremljene i sljedeće spremanje ih ponovno zapisuje: {error}",
  "save.warn.use_original": "Postavka nije promijenjena, uvezena datoteka ostaje kakva je bila: {error}",
  "save.warn.open_folder": "Mapa se nije mogla otvoriti",
- "cmd.file.ifc_replace_original.desc": "Spremanje upisuje natrag u izvornu IFC datoteku, uz zadržavanje sigurnosnih kopija; odnosi se samo na izvornu datoteku."
+ "cmd.file.ifc_replace_original.desc": "Spremanje upisuje natrag u izvornu IFC datoteku, uz zadržavanje sigurnosnih kopija; odnosi se samo na izvornu datoteku.",
+ "save.close_job.title": "Zadatak je još u tijeku",
+ "save.close_job.body": "Prozor se može zatvoriti kad zadatak završi ili se zadatak može odmah otkazati.",
+ "save.close_job.wait": "Zatvori kad završi",
+ "save.close_job.cancel": "Otkaži zadatak i zatvori"
 }

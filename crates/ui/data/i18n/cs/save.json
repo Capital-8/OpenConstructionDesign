@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "Soubor byl uložen celý, ale úpravy zůstávají označeny jako neuložené a při dalším uložení se zapíšou znovu: {error}",
  "save.warn.use_original": "Nastavení nebylo změněno, importovaný soubor zůstal beze změny: {error}",
  "save.warn.open_folder": "Složku nelze otevřít",
- "cmd.file.ifc_replace_original.desc": "Uložení zapisuje zpět do původního souboru IFC se zálohami; platí jen pro původní soubor."
+ "cmd.file.ifc_replace_original.desc": "Uložení zapisuje zpět do původního souboru IFC se zálohami; platí jen pro původní soubor.",
+ "save.close_job.title": "Úloha stále běží",
+ "save.close_job.body": "Okno lze zavřít po dokončení úlohy, nebo lze úlohu zrušit nyní.",
+ "save.close_job.wait": "Zavřít po dokončení",
+ "save.close_job.cancel": "Zrušit úlohu a zavřít"
 }
