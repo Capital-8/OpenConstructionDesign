@@ -1251,6 +1251,8 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             // every carrier variant tried: back on the usual one, items at the end of a blocked
             // stretch go one by one
             let mut trim = false;
+            // whether every opening of the ring was tried for an appliance it does not reach
+            let mut turned = false;
             let mut attempt = 0;
             let built = loop {
                 attempt += 1;
@@ -1390,6 +1392,14 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 check.extend(parent_here.iter());
                 let faults = svc::net_faults_at(&check, &pseudo);
                 let bad = if faults.is_empty() { None } else { nearest_item(&pl, &rs[v], &faults) };
+                // an appliance out of reach from this end of the ring may be in reach from the other:
+                // the ring is opened elsewhere before the appliance is left out
+                if !turned && !trim && bad.is_some_and(|it| is_appliance(&pl, it)) {
+                    (split, turned) = if split < opens.len() { (split + 1, false) } else { (0, true) };
+                    (pl, attempt) = (pl0.clone(), 0);
+                    dropped.truncate(told);
+                    continue;
+                }
                 if let Some(item) = bad.filter(|_| attempt < attempts) {
                     let why = if faults.iter().any(|f| f.1.contains("too short")) { "no room for bends" } else { "no fitting network" };
                     dropped.push(left_out(k, &rs[v], &pl, item, why));
@@ -1461,6 +1471,12 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     let q = culprit.filter(|_| trim).and_then(|ri| b.runs[ri].points.last().copied())?;
                     nearest_item(&pl, &rs[v], &[(v3(q.0, q.1, q.2), String::new())])
                 });
+                if !turned && !trim && item.is_some_and(|it| is_appliance(&pl, it)) {
+                    (split, turned) = if split < opens.len() { (split + 1, false) } else { (0, true) };
+                    (pl, attempt) = (pl0.clone(), 0);
+                    dropped.truncate(told);
+                    continue;
+                }
                 if let Some(it) = item.filter(|_| attempt < attempts) {
                     dropped.push(left_out(k, &rs[v], &pl, it, "no room clear of other services"));
                 }
@@ -1847,6 +1863,10 @@ fn wall_fixture(l: &crate::GLayout, sd: &svc::Side, s: f64, family: &'static str
 enum Item {
     Dev(usize),
     Col(usize),
+}
+
+fn is_appliance(pl: &Plan, item: Item) -> bool {
+    matches!(item, Item::Dev(i) if pl.devs[i].existing.is_some())
 }
 
 /// The device or row of luminaires nearest to the first fault.
