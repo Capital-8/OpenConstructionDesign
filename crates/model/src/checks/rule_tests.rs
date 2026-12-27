@@ -582,6 +582,8 @@ fn too_many_findings_end_with_a_count_of_the_rest() {
     let last = found.last().unwrap();
     assert_eq!(last.msg_key, "ai.check.more");
     assert_eq!(last.args[0].1, "7");
+    let total: usize = crate::checks::totals(&found).iter().sum();
+    assert_eq!(total, util::RULE_CAP + 7, "the cut list still tells the true total");
 }
 
 /// Rules that run at every plan step must remain set-based queries.
