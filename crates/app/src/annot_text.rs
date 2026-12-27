@@ -498,6 +498,11 @@ pub fn tool_view(ed: &Editor) -> AnnoView {
     }
 }
 
+/// A section or elevation is on screen.
+pub(crate) fn in_section(ed: &Editor) -> bool {
+    matches!(current_view(ed), Some(AnnoView::Section(_)))
+}
+
 /// The plan is on screen: not a section, a drafting view or a sheet that hides it.
 pub(crate) fn on_plan(ed: &Editor) -> bool {
     matches!(current_view(ed), Some(AnnoView::Plan(_)))
