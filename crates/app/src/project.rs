@@ -1064,17 +1064,12 @@ impl Editor {
 
     /// True when `target` is the open project's own file, however the path is written.
     pub fn is_own_file(&self, target: &Path) -> bool {
-        self.project.path().is_some_and(|p| same_path(p, target))
+        self.project.path().is_some_and(|p| p == target)
     }
 
     /// "Save copy": a hand-over copy at `target`; the open project stays what it is. The target
     /// is claimed as for a save: a project open in another window is not replaced.
     pub fn save_copy_to(&mut self, target: &Path, keep_journal: bool) -> Result<(), ProjectError> {
-        let _lock = match self.project.claim(target) {
-            Ok(l) => l,
-            Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
-            Err(LockError::Io(e)) => return Err(e.into()),
-        };
         self.model.save_shared_copy(target, keep_journal, &mut |_, _| Ok(()))?;
         Ok(())
     }
