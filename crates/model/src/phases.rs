@@ -238,6 +238,23 @@ pub enum PhaseShow {
     Dashed,
 }
 
+impl PhaseShow {
+    /// Of two states of one thing, the one that says less of it stands.
+    fn stricter(self, other: Self) -> Self {
+        let rank = |s: Self| match s {
+            Self::Normal => 0,
+            Self::Halftone => 1,
+            Self::Dashed => 2,
+            Self::Hidden => 3,
+        };
+        if rank(other) > rank(self) {
+            other
+        } else {
+            self
+        }
+    }
+}
+
 /// View phase and filter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewPhase {
@@ -1018,7 +1035,13 @@ impl Model {
         use crate::{LineClass, ViewPrim as P};
         let view = self.view_phase(ViewKey::Plan(level))?;
         let ix = self.phase_index()?;
+        let fills = self.opening_fills()?;
         let show = |t: &str, id: i64| ix.show(t, id, view);
+        // the family in an opening is all that is drawn of the door: demolished with either
+        let show_fill = |comp: i64| {
+            let own = show("comp", comp);
+            fills.get(&comp).map_or(own, |o| own.stricter(show("opening", *o)))
+        };
         let dashed = |table, element, a, b| P::Edge { table, element, class: LineClass::Overhead, a, b };
         let mut out = Vec::with_capacity(plan.prims.len());
         for p in std::mem::take(&mut plan.prims) {
@@ -1026,6 +1049,7 @@ impl Model {
                 P::Cut { wall, .. } => show("wall", *wall),
                 P::DoorLeaf { opening, .. } | P::DoorSwing { opening, .. } | P::WindowLine { opening, .. } => show("opening", *opening),
                 P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
+                P::Edge { table: "comp", element, .. } => show_fill(*element),
                 P::Edge { table, element, .. } => show(table, *element),
                 _ => PhaseShow::Normal,
             };
@@ -1700,6 +1724,34 @@ mod tests {
         assert!(sql > 0 && moved > 0, "nothing was counted");
         assert!(sql4 <= 5 * sql, "4x columns took {sql4}00 steps of SQLite, {sql}00 before");
         assert!(moved4 <= 5 * moved, "4x columns moved {moved4} undo statements, {moved} before");
+    }
+
+    #[test]
+    fn a_door_demolished_alone_is_printed_dashed_with_its_family() {
+        use crate::{LineClass, ViewPrim as P};
+        let (mut m, lv, t) = model();
+        let (ex, demo, _) = ids(&m);
+        m.set_current_phase(ex).unwrap();
+        let w = wall(&mut m, lv, t, 0.0);
+        let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let (o, c) = m.add_opening_typed(w, &door, crate::walls::Swing::default(), None).unwrap();
+        m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: demo, filter: PhaseFilter::Demolition }).unwrap();
+        let classes = |m: &Model| -> Vec<LineClass> {
+            let mut d = m.plan_view(&crate::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+            m.apply_plan_phases(lv, &mut d).unwrap();
+            let of = |p: &P| match p {
+                P::Edge { table: "comp", element, class, .. } if *element == c => Some(*class),
+                _ => None,
+            };
+            d.prims.iter().filter_map(of).collect()
+        };
+        let before = classes(&m);
+        assert!(!before.is_empty() && before.iter().any(|k| *k != LineClass::Overhead), "{before:?}");
+        // files of earlier versions hold the mark on the opening only
+        assert_eq!(m.demolish(&[("opening", o)], demo).unwrap(), vec![("opening", o)]);
+        let after = classes(&m);
+        assert_eq!(after.len(), before.len());
+        assert!(after.iter().all(|k| *k == LineClass::Overhead), "a demolished door printed solid: {after:?}");
     }
 
     #[test]
