@@ -493,31 +493,31 @@ fn route_fitted(
 fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error> {
     let (k, w, h) = shape_cols(s.section.shape);
     let pts: Vec<(f64, f64, f64)> = s.pts().into_iter().map(p3).collect();
-    db.execute(
+    db.prepare_cached(
         "INSERT OR REPLACE INTO mep_run(id,system,level,domain,shape,w,h,wall,insulation,lining,\
          material,dn,bend,slope,points,cap0,cap1,roll) \
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
-        params![
-            id,
-            s.system,
-            s.level,
-            s.section.domain.name(),
-            k,
-            w,
-            h,
-            s.section.wall,
-            s.section.insulation,
-            s.section.lining,
-            s.material.map(|m| m.name()),
-            s.dn,
-            s.bend,
-            s.slope,
-            points_text(&pts),
-            s.caps.0 as i64,
-            s.caps.1 as i64,
-            s.roll
-        ],
-    )?;
+    )?
+    .execute(params![
+        id,
+        s.system,
+        s.level,
+        s.section.domain.name(),
+        k,
+        w,
+        h,
+        s.section.wall,
+        s.section.insulation,
+        s.section.lining,
+        s.material.map(|m| m.name()),
+        s.dn,
+        s.bend,
+        s.slope,
+        points_text(&pts),
+        s.caps.0 as i64,
+        s.caps.1 as i64,
+        s.roll
+    ])?;
     Ok(db.last_insert_rowid())
 }
 
@@ -526,31 +526,31 @@ fn write_run(db: &Connection, s: &RunSpec, id: Option<i64>) -> Result<i64, Error
 fn update_run(db: &Connection, s: &RunSpec, id: i64) -> Result<(), Error> {
     let (k, w, h) = shape_cols(s.section.shape);
     let pts: Vec<(f64, f64, f64)> = s.pts().into_iter().map(p3).collect();
-    db.execute(
+    db.prepare_cached(
         "UPDATE mep_run SET system=?2,level=?3,domain=?4,shape=?5,w=?6,h=?7,wall=?8,\
          insulation=?9,lining=?10,material=?11,dn=?12,bend=?13,slope=?14,points=?15,cap0=?16,\
          cap1=?17,roll=?18 WHERE id=?1",
-        params![
-            id,
-            s.system,
-            s.level,
-            s.section.domain.name(),
-            k,
-            w,
-            h,
-            s.section.wall,
-            s.section.insulation,
-            s.section.lining,
-            s.material.map(|m| m.name()),
-            s.dn,
-            s.bend,
-            s.slope,
-            points_text(&pts),
-            s.caps.0 as i64,
-            s.caps.1 as i64,
-            s.roll
-        ],
-    )?;
+    )?
+    .execute(params![
+        id,
+        s.system,
+        s.level,
+        s.section.domain.name(),
+        k,
+        w,
+        h,
+        s.section.wall,
+        s.section.insulation,
+        s.section.lining,
+        s.material.map(|m| m.name()),
+        s.dn,
+        s.bend,
+        s.slope,
+        points_text(&pts),
+        s.caps.0 as i64,
+        s.caps.1 as i64,
+        s.roll
+    ])?;
     Ok(())
 }
 

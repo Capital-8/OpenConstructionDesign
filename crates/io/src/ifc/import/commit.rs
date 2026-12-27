@@ -28,11 +28,10 @@ struct Stand {
 fn stand(db: &Connection, opening: i64) -> Result<Option<Stand>, Error> {
     let sql = "SELECT o.swing_side, o.swing_hinge, c.id, c.rotation, c.mirror FROM opening o \
                JOIN opening_comp l ON l.opening=o.id JOIN comp c ON c.id=l.comp WHERE o.id=?1";
-    Ok(db
-        .query_row(sql, [opening], |r| {
-            Ok(Stand { side: r.get(0)?, hinge: r.get(1)?, comp: r.get(2)?, rotation: r.get(3)?, mirror: r.get(4)? })
-        })
-        .optional()?)
+    Ok(one(db, sql, [opening], |r| {
+        Ok(Stand { side: r.get(0)?, hinge: r.get(1)?, comp: r.get(2)?, rotation: r.get(3)?, mirror: r.get(4)? })
+    })
+    .optional()?)
 }
 
 /// Outcome of linking elements to existing rows.
@@ -150,6 +149,8 @@ struct Linker<'a> {
     phases_kept: usize,
     /// Openings whose type here is not the file's, with no sure note of the last import: the one here stays.
     types_kept: Vec<String>,
+    /// (kind, name) → type row, asked once per import: no type row is removed while it runs.
+    known_types: HashMap<(&'static str, &'a str), i64>,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -328,12 +329,8 @@ impl<'a> Linker<'a> {
         if k != kind {
             return Ok(None);
         }
-        let alive: Option<i64> = self
-            .db
-            .query_row(&format!("SELECT id FROM {kind} WHERE id=?1"), [id], |r| {
-                r.get(0)
-            })
-            .optional()?;
+        let alive: Option<i64> =
+            one(self.db, &format!("SELECT id FROM {kind} WHERE id=?1"), [id], |r| r.get(0)).optional()?;
         if alive.is_none() {
             self.dead = Some((guid.to_string(), kind, id));
             return Ok(None);
@@ -357,14 +354,13 @@ impl<'a> Linker<'a> {
         if !self.linked.contains_key(guid) {
             return Ok(());
         }
-        let row: Option<i64> = self
-            .db
-            .query_row(
-                "SELECT rowid FROM ext_ref WHERE source=?1 AND guid=?2",
-                params![self.source, guid],
-                |r| r.get(0),
-            )
-            .optional()?;
+        let row: Option<i64> = one(
+            self.db,
+            "SELECT rowid FROM ext_ref WHERE source=?1 AND guid=?2",
+            params![self.source, guid],
+            |r| r.get(0),
+        )
+        .optional()?;
         match row {
             Some(row) => self.snaps.save(self.db, "ext_ref", "rowid", row),
             None => Ok(()),
@@ -406,7 +402,8 @@ impl<'a> Linker<'a> {
         if !KINDS.contains(&k.as_str()) {
             return Ok(None);
         }
-        let table: i64 = self.db.query_row(
+        let table: i64 = one(
+            self.db,
             "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
             [&k],
             |r| r.get(0),
@@ -414,20 +411,15 @@ impl<'a> Linker<'a> {
         if table == 0 {
             return Ok(None);
         }
-        let alive: Option<i64> = self
-            .db
-            .query_row(&format!("SELECT id FROM {k} WHERE id=?1"), [id], |r| {
-                r.get(0)
-            })
-            .optional()?;
-        let marked: Option<i64> = self
-            .db
-            .query_row(
-                "SELECT 1 FROM prop WHERE kind=?1 AND ref=?2 AND key IN (?3,?4) LIMIT 1",
-                params![k, id, ddc_model::CONVERTED_FROM, ddc_model::MERGED_FROM],
-                |r| r.get(0),
-            )
-            .optional()?;
+        let alive: Option<i64> =
+            one(self.db, &format!("SELECT id FROM {k} WHERE id=?1"), [id], |r| r.get(0)).optional()?;
+        let marked: Option<i64> = one(
+            self.db,
+            "SELECT 1 FROM prop WHERE kind=?1 AND ref=?2 AND key IN (?3,?4) LIMIT 1",
+            params![k, id, ddc_model::CONVERTED_FROM, ddc_model::MERGED_FROM],
+            |r| r.get(0),
+        )
+        .optional()?;
         if alive.is_none() || marked.is_none() {
             return Ok(None);
         }
@@ -540,8 +532,15 @@ impl<'a> Linker<'a> {
         let db = self.db;
         let parts = self.parts.get(&(kind, index)).copied().unwrap_or(&[]);
         self.store_parts(guid, parts)?;
-        if let Some(name) = self.etypes.get(&(kind, index)) {
-            let ty = ddc_model::put_elem_type(db, kind, name)?;
+        if let Some(&name) = self.etypes.get(&(kind, index)) {
+            let ty = match self.known_types.get(&(kind, name)) {
+                Some(&ty) => ty,
+                None => {
+                    let ty = ddc_model::put_elem_type(db, kind, name)?;
+                    self.known_types.insert((kind, name), ty);
+                    ty
+                }
+            };
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
         // read before the properties are rewritten
@@ -660,8 +659,7 @@ impl<'a> Linker<'a> {
             return Ok(());
         }
         for (i, (table, col)) in children(kind).iter().enumerate() {
-            self.db
-                .execute(&format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
+            exec(self.db, &format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
             for row in before.get(i + 1).into_iter().flatten() {
                 let ph: Vec<String> = (1..=row.len()).map(|n| format!("?{n}")).collect();
                 exec(
@@ -740,6 +738,22 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    /// Gives opening `id` the door or window type `name`, made when new.
+    fn put_opening_type(&mut self, id: i64, kind: &str, name: Option<&'a str>) -> Result<(), Error> {
+        let Some(name) = name else { return Ok(()) };
+        let key = (if kind == "door" { "door" } else { "window" }, name);
+        let ty = match self.known_types.get(&key) {
+            Some(&ty) => ty,
+            None => {
+                let spec = ddc_model::DoorWindowTypeSpec { kind: kind.into(), name: name.into(), material: None, prefix: None };
+                let (ty, _) = ddc_model::put_door_window_type(self.db, &spec)?;
+                self.known_types.insert(key, ty);
+                ty
+            }
+        };
+        ddc_model::put_door_window_type_of(self.db, id, Some(ty))
+    }
+
     /// [`Self::done_on_host`] of an opening in `wall`, with the type its IfcDoorType / IfcWindowType
     /// names. The base notes that name in `~etype`: a file that says the same again changes nothing.
     fn opening_done(&mut self, index: usize, id: i64, kind: &str, wall: i64) -> Result<(), Error> {
@@ -747,14 +761,8 @@ impl<'a> Linker<'a> {
         let db = self.db;
         let host = Some(("wall", "wall", wall));
         let name = self.etypes.get(&("opening_fill", index)).copied().filter(|_| matches!(kind, "door" | "window"));
-        let put = || -> Result<(), Error> {
-            let Some(name) = name else { return Ok(()) };
-            let spec = ddc_model::DoorWindowTypeSpec { kind: kind.into(), name: name.into(), material: None, prefix: None };
-            let (ty, _) = ddc_model::put_door_window_type(db, &spec)?;
-            ddc_model::put_door_window_type_of(db, id, Some(ty))
-        };
         let Some(guid) = self.guid("opening", index) else {
-            put()?;
+            self.put_opening_type(id, kind, name)?;
             return self.done_on_host("opening", index, id, host);
         };
         let said = name.map(|n| format!("{kind}:{}", n.trim()));
@@ -762,7 +770,7 @@ impl<'a> Linker<'a> {
         let gone = self.dead.as_ref().map(|d| d.2);
         let linked = self.pending.is_some() || gone.is_some();
         if !linked || (before.is_some() && said.is_some() && said != before) {
-            put()?;
+            self.put_opening_type(id, kind, name)?;
             self.done_on_host("opening", index, id, host)?;
             let at = gone.filter(|_| self.zombies.contains(&("opening", id))).unwrap_or(id);
             self.merge.base_only(guid, "opening", at, SAID, serde_json::Value::String(said.unwrap_or_default()));
@@ -773,20 +781,20 @@ impl<'a> Linker<'a> {
             (Some(_), _) => noted.clone().unwrap_or_default(),
             // an import before this note left no sure type: the one here stays
             (None, Some(n)) => {
-                let here: Option<(Option<i64>, Option<String>)> = db
-                    .query_row(
-                        "SELECT t.id, t.name FROM opening o LEFT JOIN elem_type t ON t.id=o.etype WHERE o.id=?1",
-                        [id],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
-                    )
-                    .optional()?;
+                let here: Option<(Option<i64>, Option<String>)> = one(
+                    db,
+                    "SELECT t.id, t.name FROM opening o LEFT JOIN elem_type t ON t.id=o.etype WHERE o.id=?1",
+                    [id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
                 let here = here.and_then(|h| h.1);
                 if gone.is_none() && here.as_deref() != Some(n.trim()) {
                     self.types_kept.push(format!("{guid} '{}' ('{}')", here.unwrap_or_default(), n.trim()));
                 }
-                let ty: Option<i64> = db
-                    .query_row("SELECT id FROM elem_type WHERE kind=?1 AND name=?2", params![kind, n.trim()], |r| r.get(0))
-                    .optional()?;
+                let ty: Option<i64> =
+                    one(db, "SELECT id FROM elem_type WHERE kind=?1 AND name=?2", params![kind, n.trim()], |r| r.get(0))
+                        .optional()?;
                 ddc_model::source::enc(&ty.map_or(SqlValue::Null, SqlValue::Integer))
             }
             (None, None) => serde_json::Value::Null,
@@ -799,7 +807,7 @@ impl<'a> Linker<'a> {
         self.done_on_host("opening", index, id, host)?;
         let buried = self.zombies.contains(&("opening", id));
         if gone.is_some() && !buried {
-            put()?;
+            self.put_opening_type(id, kind, name)?;
         }
         let at = gone.filter(|_| buried).unwrap_or(id);
         self.merge.base_only(guid, "opening", at, "etype", theirs);
@@ -966,6 +974,16 @@ fn dead_link(lk: &mut Linker, index: usize, id: i64, w: &super::PWall, states: b
 
 /// Properties of the file onto row `id` without a merge; returns the merge fields of the
 /// project parameter values written (for the base).
+/// `db.query_row` through the statement cache, for lookups made once or more per element.
+fn one<T, P: rusqlite::Params>(
+    db: &Connection,
+    sql: &str,
+    p: P,
+    f: impl FnOnce(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+) -> rusqlite::Result<T> {
+    db.prepare_cached(sql)?.query_row(p, f)
+}
+
 fn write_props(
     db: &Connection,
     snaps: &mut Snapshots,
@@ -1089,28 +1107,38 @@ fn rings(
 
 /// Material of imported mesh `id` (scope 'element'), as `Model::set_mesh_material` stores it;
 /// a name that is no material row yet becomes one. Undo removes or restores both.
-fn mesh_material(db: &Connection, snaps: &mut Snapshots, id: i64, name: &str) -> Result<(), Error> {
+/// `known`: names that have a material row, so each is asked once per import.
+fn mesh_material<'a>(
+    db: &Connection,
+    snaps: &mut Snapshots,
+    known: &mut HashSet<&'a str>,
+    id: i64,
+    name: &'a str,
+) -> Result<(), Error> {
     if name.trim().is_empty() || name.trim() != name || name.chars().count() > 120 {
         return Ok(());
     }
-    let have: i64 = db.query_row("SELECT count(*) FROM material WHERE name=?1", [name], |r| r.get(0))?;
-    if have == 0 {
-        snaps.watermark(db, "material")?;
-        exec(
-            db,
-            "INSERT INTO material(name,color,hatch,density,conductivity,specific_heat,note) \
-             VALUES (?1,NULL,?2,NULL,NULL,NULL,'')",
-            params![name, ddc_model::material_default_hatch(name)],
-        )?;
+    if !known.contains(name) {
+        let have: i64 = one(db, "SELECT count(*) FROM material WHERE name=?1", [name], |r| r.get(0))?;
+        if have == 0 {
+            snaps.watermark(db, "material")?;
+            exec(
+                db,
+                "INSERT INTO material(name,color,hatch,density,conductivity,specific_heat,note) \
+                 VALUES (?1,NULL,?2,NULL,NULL,NULL,'')",
+                params![name, ddc_model::material_default_hatch(name)],
+            )?;
+        }
+        known.insert(name);
     }
     let key = id.to_string();
-    let old: Option<(i64, String)> = db
-        .query_row(
-            "SELECT id, material FROM mesh_material WHERE scope='element' AND key=?1",
-            [&key],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
+    let old: Option<(i64, String)> = one(
+        db,
+        "SELECT id, material FROM mesh_material WHERE scope='element' AND key=?1",
+        [&key],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()?;
     match old {
         Some((_, m)) if m == name => {}
         Some((row, _)) => {
@@ -1390,6 +1418,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         unstated: super::phasing::leaves_unstated(pl),
         phases_kept: 0,
         types_kept: vec![],
+        known_types: HashMap::new(),
     };
 
     let mut lv = vec![];
@@ -1467,7 +1496,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let mut before: Option<(i64, Option<String>, Option<i64>)> = None;
         let id = match lk.existing("wall", i)? {
             Some(id) => {
-                let was = db.query_row("SELECT top_auto, top_core, top_roof FROM wall WHERE id=?1", [id], |r| {
+                let was = one(db, "SELECT top_auto, top_core, top_roof FROM wall WHERE id=?1", [id], |r| {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?))
                 })?;
                 // a file that states no link takes one away only together with the top it gave
@@ -1937,7 +1966,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 t
             }
         };
-        let elev: f64 = db.query_row(
+        let elev: f64 = one(
+            db,
             "SELECT elevation FROM level WHERE id=?1",
             [lv[m.level]],
             |r| r.get(0),
@@ -2248,6 +2278,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     crate::ifc::laps::mark("c_roofs_solids");
+    let mut materials: HashSet<&str> = HashSet::new();
     for (k, m) in pl.meshes.iter().enumerate() {
         // converted or merged by the user: refresh data, never re-insert the mesh
         if let Some((t, id)) = lk.kept("mesh", k)? {
@@ -2294,7 +2325,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("mesh", k, id)?;
         if let Some(mat) = m.material.as_deref() {
-            mesh_material(db, &mut *lk.snaps, id, mat)?;
+            mesh_material(db, &mut *lk.snaps, &mut materials, id, mat)?;
         }
     }
     // after the roofs and meshes: either may take the place of the other
@@ -2323,7 +2354,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     let gone: HashSet<i64> = was_roof.iter().filter(|(g, _)| !lk.seen.contains(*g)).map(|r| *r.1).collect();
     for (i, before) in silent {
         let Some(roof) = before else { continue };
-        let now: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [wl[i]], |r| r.get(0))?;
+        let now: Option<i64> = one(db, "SELECT top_roof FROM wall WHERE id=?1", [wl[i]], |r| r.get(0))?;
         if now.is_none() || gone.contains(&roof) {
             lk.wall_base(i, wl[i], "top_roof", ddc_model::source::enc(&SqlValue::Null));
             lk.wall_base(i, wl[i], "top_auto", ddc_model::source::enc(&SqlValue::Integer(0)));

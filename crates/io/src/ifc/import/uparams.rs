@@ -31,14 +31,12 @@ fn categories(db: &Connection, kind: &str, id: i64) -> Result<Vec<&'static str>,
             continue;
         }
         let ok: Option<i64> = if kind == "opening" {
-            db.query_row(
-                "SELECT 1 FROM opening WHERE id=?1 AND kind=?2",
-                params![id, cat],
-                |r| r.get(0),
-            )
-            .optional()?
+            db.prepare_cached("SELECT 1 FROM opening WHERE id=?1 AND kind=?2")?
+                .query_row(params![id, cat], |r| r.get(0))
+                .optional()?
         } else {
-            db.query_row(&format!("SELECT 1 FROM {kind} WHERE id=?1"), [id], |r| r.get(0))
+            db.prepare_cached(&format!("SELECT 1 FROM {kind} WHERE id=?1"))?
+                .query_row([id], |r| r.get(0))
                 .optional()?
         };
         if ok.is_some() {

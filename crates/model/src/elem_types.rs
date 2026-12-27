@@ -55,15 +55,11 @@ pub fn put_elem_type(db: &Connection, kind: &str, name: &str) -> Result<i64, Err
     if name.is_empty() {
         return Err(Error::Invalid("a type needs a name".into()));
     }
-    db.execute(
-        "INSERT OR IGNORE INTO elem_type(kind, name) VALUES (?1, ?2)",
-        params![kind, name],
-    )?;
-    Ok(db.query_row(
-        "SELECT id FROM elem_type WHERE kind=?1 AND name=?2",
-        params![kind, name],
-        |r| r.get(0),
-    )?)
+    db.prepare_cached("INSERT OR IGNORE INTO elem_type(kind, name) VALUES (?1, ?2)")?
+        .execute(params![kind, name])?;
+    Ok(db
+        .prepare_cached("SELECT id FROM elem_type WHERE kind=?1 AND name=?2")?
+        .query_row(params![kind, name], |r| r.get(0))?)
 }
 
 /// Gives element `id` of `kind` the type `ty` (`None`: no type).
@@ -71,7 +67,8 @@ pub fn put_elem_type_of(db: &Connection, kind: &str, id: i64, ty: Option<i64>) -
     let kind = kind_ok(kind)?;
     if let Some(t) = ty {
         let k: Option<String> = db
-            .query_row("SELECT kind FROM elem_type WHERE id=?1", [t], |r| r.get(0))
+            .prepare_cached("SELECT kind FROM elem_type WHERE id=?1")?
+            .query_row([t], |r| r.get(0))
             .optional()?;
         match k {
             None => return Err(Error::Invalid(format!("no such type {t}"))),
@@ -81,7 +78,7 @@ pub fn put_elem_type_of(db: &Connection, kind: &str, id: i64, ty: Option<i64>) -
             _ => {}
         }
     }
-    if db.execute(&format!("UPDATE {kind} SET etype=?1 WHERE id=?2"), params![ty, id])? == 0 {
+    if db.prepare_cached(&format!("UPDATE {kind} SET etype=?1 WHERE id=?2"))?.execute(params![ty, id])? == 0 {
         return Err(Error::Invalid(format!("no such {kind} {id}")));
     }
     Ok(())

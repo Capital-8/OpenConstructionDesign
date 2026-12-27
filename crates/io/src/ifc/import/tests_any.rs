@@ -7,6 +7,7 @@ use super::*;
 use std::fmt::Write as _;
 
 mod open_time;
+mod queries;
 
 const HEAD: &str = "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
 #2=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
