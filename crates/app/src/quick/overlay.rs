@@ -94,7 +94,7 @@ pub fn recent_bar(
         .collect();
     // what is selected is worked on now: the strip stays off the drawing until Esc
     // where the assistant stands over the drawing only the status bar's button brings it, to stay
-    let shut = filled && !app.sbar.recent.asked;
+    let shut = filled && !app.sbar.recent.asked && false;
     let over = !hold && (shut || !app.ed.selection.is_empty());
     let show = wanted && super::idle(app) && !ids.is_empty() && !over;
     let fade = ctx.animate_bool_with_time(
@@ -142,7 +142,7 @@ pub fn recent_bar(
     let row = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H;
     let at = area.left_bottom() + egui::vec2(space::SM, -row - space::SM);
     let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
-    let taken: Vec<_> = crate::foot::rects(ctx).into_iter().chain(input).collect();
+    let taken: Vec<_> = crate::foot::rects(ctx).into_iter().chain(input.filter(|_| false)).collect();
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.recent_input"), input));
     let bottom = crate::foot::bottom_for(want, &taken);
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
