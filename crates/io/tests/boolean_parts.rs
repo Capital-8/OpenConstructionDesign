@@ -202,3 +202,31 @@ fn a_saved_property_hides_no_missing_cut() {
     assert_eq!(m.cuts_behind(&key).unwrap(), [a], "the body in the file is the old one");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// IFC2X3 has no tessellated body: the save refuses the source, and the copy takes the form.
+#[test]
+fn an_edited_form_of_an_ifc2x3_file_goes_to_a_copy() {
+    use ddc_io::ifc::patch::{PatchError, DOUBT_EDIT};
+    use ddc_io::ifc::{export_ifc_with, IfcOptions, IfcSchema};
+    let dir = std::env::temp_dir().join(format!("ddc-form-2x3-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let mut m = Model::open(":memory:").unwrap();
+    block(&mut m);
+    let options = IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() };
+    std::fs::write(&src, export_ifc_with(&m, &options).unwrap().0).unwrap();
+
+    let mut m = read(&src);
+    let key = m.sources().unwrap().remove(0).source;
+    let a = m.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
+    m.move_mass(a, (1., 0., 0.)).unwrap();
+    match patch_file(&m, &key, &src, &out, None) {
+        Err(PatchError::Doubt { key, detail }) => {
+            assert_eq!(key, DOUBT_EDIT, "{detail}");
+            assert!(detail.contains("cannot hold the new body"), "{detail}");
+        }
+        Ok(p) => panic!("written without the form: {:?}", p.will_not),
+        Err(e) => panic!("{e:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
