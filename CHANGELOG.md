@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4
+
+- Generated buildings: the opening over a stair ends at its top step; before, a U stair with an odd number of risers left a gap in the floor in front of it.
+
 ## 2.1.3 (2026-12-27)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.
