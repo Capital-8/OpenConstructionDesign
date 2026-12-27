@@ -189,6 +189,20 @@ fn hole(along: f64, width: f64, sill: f64, height: f64) -> OpeningSpec {
 }
 
 #[test]
+fn a_door_reaching_into_a_t_is_taken_from_the_wall_it_cuts() {
+    let mut f = fx();
+    let through = f.wall(((0.0, 0.0), (4.0, 0.0), 0.0, 3.0));
+    let stem = f.wall(((2.0, 3.0), (2.0, 0.0), 0.0, 3.0));
+    let (before_through, before_stem) = (f.volume(through), f.volume(stem));
+    // up to the node: the last 0.1 m of the door is inside the through wall
+    let door = OpeningSpec { along: 2.1, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    f.m.add_opening(stem, &door).unwrap();
+    let got = (before_stem - f.volume(stem), before_through - f.volume(through));
+    assert!((got.0 - 0.8 * T * 2.1).abs() < 1e-6 && (got.1 - 0.1 * T * 2.1).abs() < 1e-6, "{got:?}");
+    f.same_in_full();
+}
+
+#[test]
 fn an_opening_close_by_or_in_the_crossing_is_taken_once() {
     let whole = union(&[RUN, ACROSS]);
     // beside the crossing, in either wall
