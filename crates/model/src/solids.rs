@@ -204,12 +204,14 @@ pub struct SolidGroup {
 pub struct SolidPlaces {
     pub key: u64,
     form: Form,
+    /// The definition text the key was made of.
+    def: String,
     pub items: Vec<(i64, Frame, bool)>,
 }
 
 impl SolidPlaces {
     pub fn mesh(&self) -> Result<std::sync::Arc<Mesh>, String> {
-        cut::proto_keyed(&self.form).1.mesh.clone()
+        cut::proto_text(&self.form, &self.def).1.mesh.clone()
     }
 }
 
@@ -975,8 +977,8 @@ impl Model {
             let Some(z) = *heights.entry(lv).or_insert_with(|| elev(&self.db, lv).ok()) else { continue };
             fr.o.z += z;
             let one = |form: Form| {
-                let key = cut::form_key(&form_json(&form).to_string());
-                SolidPlaces { key, form, items: vec![] }
+                let def = form_json(&form).to_string();
+                SolidPlaces { key: cut::form_key(&def), form, def, items: vec![] }
             };
             let at = if def.contains("path_ref") {
                 let Ok(s) = read(&self.db, id) else { continue };
