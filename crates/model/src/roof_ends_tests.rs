@@ -1275,3 +1275,76 @@ fn an_older_wall_under_a_sloped_slab_changes_only_with_its_own_edit() {
     h.m.set_slab_slope(slab, plane).unwrap();
     assert!(walls.iter().all(|&w| h.top(w).is_some()));
 }
+
+fn curtain(h: &mut House, a: P, b: P, height: f64) -> i64 {
+    let section = crate::parse_section("r 0.05 0.1").unwrap();
+    let spec = crate::CurtainSpec {
+        level: h.level,
+        name: "CW".into(),
+        a,
+        b,
+        bulge: 0.0,
+        base_offset: 0.0,
+        height,
+        u: crate::GridLines::Spacing(1.5),
+        v: crate::GridLines::Spacing(1.0),
+        interior: section,
+        border: section,
+        lines: Default::default(),
+        top: vec![],
+    };
+    h.m.add_curtain_wall(&spec).unwrap()
+}
+
+/// A glass gable higher than the roof follows its slope, drawn before or after it, and gets its
+/// height back when the roof goes. A lower one stays as drawn, one shaped by hand too.
+#[test]
+fn a_curtain_wall_under_a_gable_roof_follows_it() {
+    for roof_first in [false, true] {
+        let mut h = house(0.3, 0.2);
+        let early = roof_first.then(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.3));
+        let high = curtain(&mut h, SQUARE[1], SQUARE[2], 9.0);
+        let low = curtain(&mut h, (2.0, 4.0), (8.0, 4.0), 2.5);
+        let roof = early.unwrap_or_else(|| h.roof(&SQUARE, &[1, 3], 35.0, 0.3));
+        let g = h.m.roof_geometry(roof).unwrap();
+        let follows = |h: &House, g: &ddc_geom::roof::Roof| {
+            let top = h.m.curtain_layout(high).unwrap().spec.top;
+            for u in [0.5, 2.0, 4.0, 6.5] {
+                let (at, under) = (ddc_geom::top::height_at(&top, u), g.underside_at(v2(10.0, u), h.slab).unwrap());
+                assert!((at - under).abs() < 1e-3, "roof first {roof_first}, at {u}: {at} m, the roof is at {under} m");
+            }
+        };
+        follows(&h, &g);
+        assert!(h.m.curtain_layout(low).unwrap().spec.top.is_empty());
+        let spec = h.spec(&SQUARE, &[1, 3], 45.0, 0.3);
+        h.m.update_roof(roof, &spec).unwrap();
+        let steep = h.m.roof_geometry(roof).unwrap();
+        follows(&h, &steep);
+        h.m.undo().unwrap();
+        follows(&h, &g);
+        h.m.delete_roof(roof).unwrap();
+        assert!(h.m.curtain_layout(high).unwrap().spec.top.is_empty(), "no roof, no slope");
+        h.m.undo().unwrap();
+        follows(&h, &g);
+        let mut own = h.m.curtain_layout(high).unwrap().spec;
+        own.top = vec![(0.0, 2.0), (8.0, 3.0)];
+        h.m.set_curtain_wall(high, &own).unwrap();
+        h.m.update_roof(roof, &spec).unwrap();
+        assert_eq!(h.m.curtain_layout(high).unwrap().spec.top, own.top);
+    }
+}
+
+/// In an older file a curtain wall that stands through the roof changes with its own edit or the roof's.
+#[test]
+fn an_older_curtain_wall_changes_only_with_its_own_edit() {
+    let mut h = house(0.3, 0.2);
+    let id = curtain(&mut h, SQUARE[1], SQUARE[2], 9.0);
+    let roof = h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    h.m.sql().execute("UPDATE curtain_wall SET top_profile=NULL, top_auto=0", []).unwrap();
+    h.wall((50.0, 0.0), (55.0, 0.0), 3.0);
+    h.roof(&[(30.0, 0.0), (40.0, 0.0), (40.0, 8.0), (30.0, 8.0)], &[1, 3], 35.0, 0.3);
+    assert!(h.m.curtain_layout(id).unwrap().spec.top.is_empty());
+    let spec = h.spec(&SQUARE, &[1, 3], 36.0, 0.3);
+    h.m.update_roof(roof, &spec).unwrap();
+    assert!(!h.m.curtain_layout(id).unwrap().spec.top.is_empty());
+}
