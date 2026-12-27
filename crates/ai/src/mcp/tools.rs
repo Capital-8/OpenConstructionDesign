@@ -81,7 +81,10 @@ fn journal_args() -> Schema {
 fn envelope() -> Schema {
     obj(vec![(
         ENVELOPE_ARG,
-        desc("An ops envelope v1: {v, actor, title, why, groups:[{id, title, ops, depends_on}]}", map()),
+        desc(
+            "An ops envelope v2: {v, actor, title, why, groups:[{id, title, ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|..., ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query}; wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}: unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read returns whole envelopes to copy. Example: {\"v\":2,\"actor\":{\"kind\":\"agent\",\"name\":\"me\"},\"title\":\"Lower a wall base, delete a door\",\"why\":null,\"groups\":[{\"id\":1,\"title\":\"Edit\",\"ops\":[{\"op\":\"set\",\"target\":{\"by\":\"refs\",\"refs\":[{\"by\":\"id\",\"cat\":\"wall\",\"id\":55}]},\"fields\":[{\"name\":\"base_offset\",\"value\":{\"v\":-50,\"unit\":\"mm\"}}]},{\"op\":\"delete\",\"target\":{\"by\":\"refs\",\"refs\":[{\"by\":\"id\",\"cat\":\"door\",\"id\":7}]}}],\"depends_on\":[]}]}",
+            map(),
+        ),
     )])
 }
 
@@ -671,6 +674,21 @@ mod tests {
             let name = t["name"].as_str().unwrap();
             let (read_only, destructive) = hints(name);
             assert!(!(read_only && destructive), "{name}");
+        }
+    }
+
+    /// An agent that knows only the descriptions writes its first envelope from this example.
+    #[test]
+    fn the_envelope_example_of_the_ops_tools_is_accepted() {
+        for name in [OPS_DRY_RUN, OPS_PROPOSE] {
+            let tool = describe_tool(name).unwrap();
+            let text = tool["inputSchema"]["properties"][ENVELOPE_ARG]["description"].as_str().unwrap();
+            let (_, example) = text.split_once("Example: ").expect("an example to copy");
+            let raw: J = serde_json::from_str(example).expect("the example is JSON");
+            let env = ddc_ops::Envelope::from_value(raw).expect("the example parses");
+            assert_eq!(env.v, ddc_ops::OP_VERSION);
+            assert!(text.contains(&format!("envelope v{}", ddc_ops::OP_VERSION)), "{text}");
+            assert!(env.check().is_empty(), "{:?}", env.check().len());
         }
     }
 
