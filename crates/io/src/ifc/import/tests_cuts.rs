@@ -460,3 +460,43 @@ fn a_property_of_a_void_form_is_not_called_saved() {
     let p = patch_file(&f.m, &f.key, &f.src, &f.dir.join("out.ifc"), None).unwrap();
     assert_eq!(p.will_not.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["mass"], "{:?}", p.stats.said());
 }
+
+/// Saves over the source, where the file cannot hold everything; the note of the form stays ours.
+fn save_without_the_note(f: &mut Fx, form: i64) {
+    let out = f.dir.join("out.ifc");
+    let p = patch_file(&f.m, &f.key, &f.src, &out, None).unwrap();
+    assert!(p.will_not.iter().any(|w| w.0 == "mass"), "the note is not named: {:?}", p.will_not);
+    let r = base_rebase(&f.m, &f.key, &p).unwrap();
+    std::fs::copy(&out, &f.src).unwrap();
+    let hash = ddc_model::source::file::hash_file(&f.src, &|| false).unwrap();
+    assert!(f.m.note_source_written(&f.key, &hash).unwrap());
+    f.m.apply_source_rebase(&f.key, &r).unwrap();
+    let q = "SELECT CAST(b.vals AS TEXT) FROM src_base b JOIN ext_ref e ON e.source=b.source AND e.guid=b.guid WHERE e.kind='mass' AND e.ref=?1";
+    let base: String = f.m.sql().query_row(q, [form], |r| r.get(0)).unwrap();
+    assert!(!base.contains("p:Note"), "the base claims the file holds the note: {base}");
+}
+
+fn note(f: &mut Fx, form: i64) {
+    f.m.set_prop("mass", form, "Note", Some((serde_json::json!("keep"), ""))).unwrap();
+}
+
+#[test]
+fn a_property_of_a_void_form_stays_ours_when_the_form_is_first_saved() {
+    let mut f = Fx::new("form-prop-new", &export_ifc_with_warnings(&house()).unwrap().0);
+    let (tool, _) = join(&mut f.m, "mass", "wall");
+    note(&mut f, tool.1);
+    save_without_the_note(&mut f, tool.1);
+}
+
+#[test]
+fn a_property_of_a_void_form_stays_ours_when_the_form_moves() {
+    let mut f = Fx::new("form-prop-moved", &export_ifc_with_warnings(&house()).unwrap().0);
+    let (tool, _) = join(&mut f.m, "mass", "wall");
+    f.save();
+    note(&mut f, tool.1);
+    let mut s = f.m.mass(tool.1).unwrap();
+    let Form::Cuboid { lo, hi } = s.form else { panic!() };
+    s.form = Form::Cuboid { lo, hi: (hi.0 - 0.6, hi.1, hi.2) };
+    f.m.update_mass(tool.1, &s).unwrap();
+    save_without_the_note(&mut f, tool.1);
+}
