@@ -1,0 +1,5 @@
+# The question about pictures while a turn runs, without a plan: the input stays under it.
+size 1366x768
+ai-demo asked:stream
+frames 40
+shot card.png

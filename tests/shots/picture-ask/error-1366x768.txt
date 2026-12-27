@@ -1,0 +1,11 @@
+# An error while the question about a long address is open; closed, the question stands there again.
+size 1366x768
+ai-demo asked-long:chat
+frames 40
+shot 1-question.png
+error The drawing could not be exported
+frames 40
+shot 2-error.png
+quiet
+frames 60
+shot 3-after.png

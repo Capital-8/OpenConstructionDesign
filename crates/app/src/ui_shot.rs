@@ -190,6 +190,7 @@ const ACTIONS: &[&str] = &[
     "dbl",
     "hover",
     "tap",
+    "resize",
     "ribbon",
     "pick-search",
     "pick-cat",
@@ -1473,6 +1474,12 @@ pub fn run(
                 app.ed.selection = vec![crate::editor::Sel::Room(id)];
             }
             "frames" => r.frames = s.arg.parse().map_err(|_| err("frames N"))?,
+            // the person drags the window to another size with everything in it open
+            "resize" => {
+                let (w, h) = s.arg.split_once('x').ok_or_else(|| err("resize WxH"))?;
+                r.size = (w.parse().map_err(|_| err("resize"))?, h.parse().map_err(|_| err("resize"))?);
+                r.pass(&mut app, vec![], 3);
+            }
             "wait" => {
                 r.pass(&mut app, vec![], s.arg.parse().map_err(|_| err("wait N"))?);
             }

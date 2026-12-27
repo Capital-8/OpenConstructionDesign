@@ -1,0 +1,15 @@
+# The quick panel asked for from the Chat tab a second time, in the window made small meanwhile.
+size 1600x1000
+ai-demo hosted:steps
+run ai.mode_chat
+run ai.panel
+resize 1366x768
+run ai.mode_chat
+run ai.panel
+frames 40
+shot 1-panel-1366.png
+run ai.mode_chat
+resize 800x520
+run ai.panel
+frames 40
+shot 2-panel-800.png

@@ -1,0 +1,5 @@
+# The question about pictures after a short talk, without a plan: the input stays under it.
+size 1366x768
+ai-demo asked:chat
+frames 40
+shot card.png

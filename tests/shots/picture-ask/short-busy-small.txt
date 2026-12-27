@@ -1,0 +1,8 @@
+# The question about pictures while a turn runs, in the smallest window: a Stop stays in view.
+size 800x520
+ai-demo asked:stream
+frames 40
+shot card.png
+run ai.mode_chat
+frames 40
+shot tab.png
