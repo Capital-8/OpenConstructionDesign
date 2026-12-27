@@ -94,7 +94,7 @@ impl Measured {
         if self.rx.is_some() || self.queue.is_empty() || self.busy.swap(true, Ordering::AcqRel) {
             return;
         }
-        let n = if crate::web_files::in_browser() { 1 } else { self.queue.len() };
+        let n = self.queue.len();
         let jobs: Vec<_> = self.queue.drain(..n).collect();
         let free = Free(self.busy.clone());
         let (tx, rx) = std::sync::mpsc::channel();
