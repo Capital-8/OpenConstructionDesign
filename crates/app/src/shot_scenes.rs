@@ -1139,6 +1139,35 @@ pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String
     ed.adopt_untitled(m, Some(l1)).map_err(e)
 }
 
+/// Two parts 0.3 m apart with a rule of at least 0.5 m, both selected.
+fn gap_rules(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let mut ids = vec![];
+    for (name, x) in [("tank", 0.0), ("pump", 1.3)] {
+        let spec = SolidSpec {
+            level,
+            name: name.into(),
+            void: false,
+            material: "Steel".into(),
+            ifc: None,
+            frame: Frame::default(),
+            form: Form::Extrusion {
+                profile: Section::polygon(vec![v2(x, 0.0), v2(x + 1.0, 0.0), v2(x + 1.0, 1.0), v2(x, 1.0)]),
+                start: 0.0,
+                end: 1.0,
+            },
+        };
+        ids.push(m.add_solid(&spec).map_err(e)?);
+    }
+    let key = |i: usize| ("solid".to_string(), ids[i]);
+    m.set_gap_rule(&key(0), &key(1), ddc_model::GapKind::Min, 0.5).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection = ids.iter().map(|i| crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, *i)).collect();
+    Ok(())
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -1173,6 +1202,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
             assembly_family(ed, include_str!("../../../tests/shots/assembly212/stack.ddcf"))?;
             assembly_half(ed)?;
         }
+        "gap_rules" => gap_rules(ed)?,
         _ => return Ok(false),
     }
     Ok(true)
