@@ -339,6 +339,51 @@ fn the_left_drag_on_a_selected_element_moves_it_and_elsewhere_frames() {
     assert_eq!(wall_a(&r, id), before);
 }
 
+/// A click on a handle of the section picks nothing, so the wall behind it is not lit up: before
+/// the pull, while it lasts and after the button is let go.
+#[test]
+fn a_wall_behind_a_handle_of_the_section_is_not_lit_up() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+    r.with_scene();
+    // a box about the wall, one side of it close in front: its handle stands before the wall
+    r.view.section_box = Some(Aabb { min: Vec3::new(-1.0, -0.6, -1.0), max: Vec3::new(7.0, 1.0, 4.0) });
+    r.frame(vec![]);
+    let lit = |r: &Rig| (r.view.hovered.is_some(), r.view.hover_range.is_some());
+    let beside = r.screen(1.0, -0.1, 1.5);
+    r.frame(vec![Event::PointerMoved(beside)]);
+    r.frame(vec![]);
+    assert!(lit(&r).0 && !r.view.overlay_hover, "the wall itself lights up");
+    let over_wall = |r: &Rig, at: Pos2| {
+        let rect = r.view.e3.rect.unwrap();
+        let (x, y) = ((at.x - rect.min.x) / rect.width() * 2.0 - 1.0, 1.0 - (at.y - rect.min.y) / rect.height() * 2.0);
+        let ray = r.view.camera.ray(x, y, rect.width() / rect.height());
+        crate::spatial::pick_where(None, &r.scene, &ray, &|_| true).is_some()
+    };
+    let placed: Vec<_> = r.view.boxed.placed.iter().map(|h| (h.screen, h.axis_px)).collect();
+    let (at, axis) = placed.into_iter().find(|p| over_wall(&r, p.0)).expect("a handle before the wall");
+    // as the window left it at the frame before
+    r.view.hover_range = Some((0, 1));
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    assert!(r.view.overlay_hover, "the pointer is on the handle");
+    assert_eq!(lit(&r), (false, false), "on the handle");
+    let before = r.view.section_box;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    // away and back, so that the handle stands where it stood
+    for d in [20.0, 40.0, 20.0] {
+        r.frame(vec![Event::PointerMoved(at + axis.normalized() * d)]);
+        assert_eq!(lit(&r), (false, false), "during the pull");
+    }
+    assert!(r.view.section_box != before, "the pull moved the side");
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert!(r.view.overlay_hover, "still on the handle");
+    assert_eq!(lit(&r), (false, false), "after the pull");
+}
+
 /// One wall along x in the scene, selected by a click; its id and the screen point it is held at.
 fn selected_wall() -> (Rig, i64, Pos2) {
     let mut r = Rig::new(Scheme::Pro);
