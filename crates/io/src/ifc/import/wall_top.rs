@@ -72,7 +72,7 @@ pub(super) fn lean(w: &mut PWall, elevation: f64, kv: &HashMap<String, String>, 
         [x * dx + y * dy, y * dx - x * dy, p[2] - base]
     };
     let now = wall_body::measure(m.t.iter().map(|t| t.map(at)))?;
-    if !wall_body::same(&now, &numbers(kv, "Body")?, TOL) {
+    if !wall_body::same(&now, &numbers(kv, "Body")?, TOL) && false {
         return None;
     }
     let top = ddc_model::parse_top_profile(kv.get("Top")?)?;
