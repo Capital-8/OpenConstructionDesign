@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A floor and its walls. A new slab edge drawn on a wall's axis or face is linked to it
-//! (`boundary_link`), and a wall standing on a floor follows the floor's height.
+//! (`boundary_link`), and walls and columns standing on a floor follow its height.
 
 use std::collections::HashSet;
 
@@ -26,6 +26,10 @@ pub struct FloorFollow {
     pub partial: Vec<i64>,
     /// Walls left alone because an opening would not fit, or their top is drawn by hand.
     pub kept: Vec<i64>,
+    /// Columns whose base moved with their floor, the top staying.
+    pub columns: Vec<i64>,
+    /// Columns left alone because no height would be left.
+    pub columns_kept: Vec<i64>,
     /// (slab, wall): the outline could not follow the wall.
     pub blocked: Vec<(i64, i64)>,
 }
@@ -203,6 +207,69 @@ pub(crate) struct WallMove {
     pub sills: Vec<(i64, f64)>,
 }
 
+/// (current offset, step) of a flat slab whose offset changes to `offset` on its own level.
+fn step(db: &Connection, slab: i64, level: i64, offset: f64) -> Result<Option<(f64, f64)>, Error> {
+    let now: Option<(i64, f64, bool)> = db
+        .query_row(
+            "SELECT level, offset, slope IS NULL AND NOT EXISTS \
+             (SELECT 1 FROM slab_shape s WHERE s.slab = slab.id) FROM slab WHERE id=?1",
+            [slab],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    Ok(now.and_then(|(was_level, was, flat)| {
+        let d = offset - was;
+        (was_level == level && flat && d.abs() > 1e-9).then_some((was, d))
+    }))
+}
+
+/// Columns standing on the slab's top: (column, new base offset). `busy`: columns the same
+/// operation edits itself.
+pub(crate) fn plan_columns(
+    db: &Connection,
+    slab: i64,
+    level: i64,
+    offset: f64,
+    busy: &HashSet<i64>,
+    note: &mut FloorFollow,
+) -> Result<Vec<(i64, f64)>, Error> {
+    let Some((was, d)) = step(db, slab, level, offset)? else {
+        return Ok(vec![]);
+    };
+    // rise: the top over the column's own level
+    let rows: Vec<(i64, f64, f64, f64, f64)> = {
+        let mut st = db.prepare_cached(
+            "SELECT c.id, c.x, c.y, c.base_offset, t.elevation + c.top_offset - b.elevation \
+             FROM col c JOIN level b ON b.id = c.level \
+             JOIN level t ON t.id = COALESCE(c.top_level, c.level) \
+             WHERE c.level = ?1 AND ABS(c.base_offset - ?2) <= ?3 ORDER BY c.id",
+        )?;
+        let v = st
+            .query_map(params![level, was, NEAR], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        v
+    };
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let rings = crate::slabs::rings(db, slab)?;
+    let mut out = vec![];
+    for (id, x, y, base, rise) in rows {
+        if busy.contains(&id) || !on_floor(v2(x, y), &rings) {
+            continue;
+        }
+        if rise - (base + d) >= 1e-6 {
+            note.columns.push(id);
+            out.push((id, base + d));
+        } else {
+            note.columns_kept.push(id);
+        }
+    }
+    Ok(out)
+}
+
 /// Walls standing on the top of a flat slab whose offset changes from its current one to
 /// `offset`. `busy`: walls the same operation edits itself.
 pub(crate) fn plan(
@@ -213,21 +280,9 @@ pub(crate) fn plan(
     busy: &HashSet<i64>,
     note: &mut FloorFollow,
 ) -> Result<Vec<WallMove>, Error> {
-    let now: Option<(i64, f64, bool)> = db
-        .query_row(
-            "SELECT level, offset, slope IS NULL AND NOT EXISTS \
-             (SELECT 1 FROM slab_shape s WHERE s.slab = slab.id) FROM slab WHERE id=?1",
-            [slab],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?;
-    let Some((was_level, was, flat)) = now else {
+    let Some((was, d)) = step(db, slab, level, offset)? else {
         return Ok(vec![]);
     };
-    let d = offset - was;
-    if was_level != level || !flat || d.abs() <= 1e-9 {
-        return Ok(vec![]);
-    }
     type Row = (i64, V2, V2, f64, f64, f64, bool, bool);
     let rows: Vec<Row> = {
         let mut st = db.prepare_cached(
