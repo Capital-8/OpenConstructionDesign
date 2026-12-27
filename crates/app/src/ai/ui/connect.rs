@@ -428,6 +428,13 @@ pub fn snapshots_card_default(m: &Model) -> bool {
     snapshots_choice(m).unwrap_or(true)
 }
 
+/// `snapshots_for` and `snapshots_card_default` for the check of every frame. As fresh as a read:
+/// an own write drops the kept answer at once, another window's at the start of the frame.
+pub(crate) fn snapshots_per_frame(m: &Model, p: Option<&Profile>) -> (bool, bool) {
+    let said = shown(m, "egress.snapshots").map(|v| logic::policy_on(Some(&v), false));
+    (said.unwrap_or_else(|| p.is_some_and(is_local)), said.unwrap_or(true))
+}
+
 /// Saved answer only (settings form); see `snapshots_for` for what a session gets.
 pub fn snapshots_on(m: &Model) -> bool {
     snapshots_choice(m).unwrap_or(false)
