@@ -732,13 +732,6 @@ impl Model {
                             }
                             followed.push(m.wall);
                         }
-                        let columns = crate::floor_follow::plan_columns(
-                            db, *id, *level, *offset, &busy_columns, &mut note,
-                        )?;
-                        for (column, base) in columns {
-                            inv = snap(db, inv, &mut seen, "col", "id", column)?;
-                            exec(db, "UPDATE col SET base_offset=?2 WHERE id=?1", params![column, base])?;
-                        }
                         inv = snap(db, inv, &mut seen, "slab", "id", *id)?;
                         let n = exec(
                             db,
