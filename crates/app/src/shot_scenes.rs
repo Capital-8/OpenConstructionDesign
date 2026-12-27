@@ -1139,6 +1139,49 @@ pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String
     ed.adopt_untitled(m, Some(l1)).map_err(e)
 }
 
+/// A rectangular beam or a plate with a hole, selected for its size arrows.
+fn size_parts(ed: &mut Editor, name: &str) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let sel = if name == "size_beam" {
+        let member_type = m.add_member_type("B 300x500", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").map_err(e)?;
+        let spec = BeamSpec {
+            top_level: None,
+            level,
+            member_type,
+            a: (0.0, 0.0, 3.0),
+            b: (4.0, 0.0, 3.0),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::None,
+            join_end: BeamJoin::None,
+        };
+        crate::editor::Sel::Body(crate::editor::bodies::BodyKind::Beam, m.add_beam(&spec).map_err(e)?)
+    } else {
+        let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+        let mut profile = Section::polygon(rect(0.0, 0.0, 1.2, 0.8));
+        profile.holes.push(ddc_geom::arc::BulgeRing::from_polygon(rect(0.5, 0.3, 0.7, 0.5)));
+        let spec = SolidSpec {
+            level,
+            name: "plate".into(),
+            void: false,
+            material: "Steel".into(),
+            ifc: None,
+            frame: Frame::default(),
+            form: Form::Extrusion { profile, start: 0.0, end: 0.02 },
+        };
+        crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, m.add_solid(&spec).map_err(e)?)
+    };
+    ed.reload().map_err(e)?;
+    ed.selection = vec![sel];
+    Ok(())
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -1173,6 +1216,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
             assembly_family(ed, include_str!("../../../tests/shots/assembly212/stack.ddcf"))?;
             assembly_half(ed)?;
         }
+        "size_beam" | "size_plate" => size_parts(ed, name)?,
         _ => return Ok(false),
     }
     Ok(true)
