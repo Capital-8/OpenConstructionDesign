@@ -562,11 +562,20 @@ pub fn start_journal(a: &mut crate::shell::EditorApp) -> bool {
 /// Picks up the finished journal walk and starts the reveal.
 fn poll_journal(a: &mut crate::shell::EditorApp) {
     let Some(job) = a.reveal_job.as_ref() else { return };
-    let Ok(r) = job.rx.try_recv() else { return };
+    let r = match job.rx.try_recv() {
+        Ok(r) => r,
+        Err(std::sync::mpsc::TryRecvError::Empty) => return,
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(crate::jobs::internal_error()),
+    };
     a.reveal_job = None;
-    if let Ok(walk) = r {
-        let (b, labels) = from_journal(&walk);
-        start(a, &b, labels);
+    match r {
+        Ok(walk) => {
+            let (b, labels) = from_journal(&walk);
+            start(a, &b, labels);
+        }
+        Err(why) => {
+            a.sh.toasts.push(ddc_ui::notify::Level::Warning, why, None);
+        }
     }
 }
 
@@ -1523,6 +1532,17 @@ mod tests {
         assert!(cancel.load(std::sync::atomic::Ordering::Relaxed));
     }
     use ddc_model::{CellDiff, ElementDiff, FieldChange, FieldGroup};
+
+    #[test]
+    fn a_journal_walk_that_dies_closes_its_card_and_is_said() {
+        let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let (tx, rx) = std::sync::mpsc::channel();
+        drop(tx);
+        a.reveal_job = Some(JournalJob { rx, cancel: Default::default() });
+        poll_journal(&mut a);
+        assert!(a.reveal_job.is_none());
+        assert!(a.sh.toasts.history.iter().any(|h| crate::jobs::is_internal_error(&h.1)));
+    }
 
     fn key(t: &str, id: i64) -> ElKey {
         (t.to_string(), id)
