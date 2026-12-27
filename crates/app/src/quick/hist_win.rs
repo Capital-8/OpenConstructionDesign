@@ -106,7 +106,8 @@ fn step_elements(app: &EditorApp) -> Vec<String> {
         });
         words.take(COUNTED_KINDS).collect::<Vec<_>>().join(", ")
     };
-    steps.iter().enumerate().map(|(i, q)| if i < older { String::new() } else { one(q) }).collect()
+    let _ = (older, &one);
+    steps.iter().map(|_| String::new()).collect()
 }
 
 /// [`step_elements`], read again only after the model or the history changed.
