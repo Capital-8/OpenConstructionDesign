@@ -849,3 +849,19 @@ fn detail_line_takes_typed_lengths_like_the_wall_tool() {
     assert!((pts[2].0 - 3.0).abs() < 1e-6 && (pts[2].1 - 2.0).abs() < 1e-6, "{pts:?}");
     assert!(e.wall_draft().input.is_empty());
 }
+
+#[test]
+fn deleting_a_room_with_an_annotation_takes_both_in_one_step() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let spec = ddc_model::RoomSpec { level: e.level, name: "Study".into(), number: "7".into(), point: (2.0, 2.0), height: 3.0 };
+    let room = e.model.add_room(&spec).unwrap();
+    e.reload().unwrap();
+    e.selection = vec![Sel::Room(room), Sel::Anno(id)];
+    assert!(crate::elem::delete_selection(&mut e));
+    assert!(plan(&e).is_empty(), "the annotation goes too");
+    assert!(e.selection.is_empty(), "{:?}", e.selection);
+    e.undo();
+    assert_eq!(plan(&e).len(), 1, "one undo brings both back");
+    assert_eq!(e.model.sql().query_row("SELECT count(*) FROM room", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+}
