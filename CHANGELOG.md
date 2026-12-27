@@ -55,6 +55,14 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Duplicate type asks about unsaved edits first. The IFC and RVT default-program switch shows the real state of the system.
 - The recovery banner no longer covers the ribbon, the Recalculate button is no longer cut, the Keys window records while asking about a swap, and a section's visibility settings offer only what it draws.
 
+### Saving and recovery
+
+- "Save copy" no longer overwrites a project that is open in another window, and no longer freezes the window when another program holds the file.
+- A recovery copy older than its project file opens as a new project instead of replacing the later file.
+- A version of the project file written by another program, such as a sync client or another computer, is kept beside it before Save, with Show in folder.
+- Linux and macOS: Save no longer overwrites a read-only project file.
+- A save that fails while the window closes keeps the window open: try again, save elsewhere or close without saving. Closing during a long job asks: wait, cancel the job or stay. A missing folder is named.
+
 ### Speed and memory
 
 - Closing or replacing a project frees its memory, in 3D, point clouds and background work, and nothing hidden or selected carries over into the next one. New, Open and Close ask about an unfinished family edit.
