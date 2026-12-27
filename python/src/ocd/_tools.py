@@ -1466,7 +1466,7 @@ class Tools:
         """
         return self._run("drop_item", {"item": item})
 
-    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -1475,7 +1475,8 @@ class Tools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges
+            whose wall was deleted become free edges; link_walls: floor edges that
+            already lie on a wall axis or face of its level follow that wall
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -5018,7 +5019,7 @@ class AsyncTools:
         """
         return await self._run("drop_item", {"item": item})
 
-    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -5027,7 +5028,8 @@ class AsyncTools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges
+            whose wall was deleted become free edges; link_walls: floor edges that
+            already lie on a wall axis or face of its level follow that wall
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
