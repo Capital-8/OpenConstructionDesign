@@ -1190,8 +1190,6 @@ fn a_taller_house_keeps_the_fixtures_of_its_rooms_and_every_note_on_them() {
     assert_eq!(live_hash(&ed.model), before, "one undo gives the model back");
 }
 
-||||||| f2104c1a7
-
 /// Taller floors and a steeper roof in one revision trim the walls under the roof anew; one undo
 /// gives every wall top back.
 #[test]
