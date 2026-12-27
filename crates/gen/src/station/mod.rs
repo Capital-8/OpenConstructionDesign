@@ -504,10 +504,14 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
         }
         x = well.2 + lane;
         let sr = (x, mid - stair_span * 0.5, x + stair_len, mid + stair_span * 0.5);
-        shafts.push(SShaft { level: Lvl::Platform, top: Lvl::Concourse, ring: ring(sr), kind: ShaftKind::StairWell });
         busy.push((Lvl::Platform, Lvl::Concourse, sr));
         // the layout's origin moved so its footprint fills the well
         let origin = (x - foot.0, mid - (foot.1 + foot.3) * 0.5);
+        let mut well = [ring(sr)];
+        let flights = crate::GStair { origin, angle: 0.0, shape, width: sw, max_riser: riser, landing: stair_landing, height: rise };
+        crate::stair_well::open_to_arrival(&mut well, &flights);
+        let [well] = well;
+        shafts.push(SShaft { level: Lvl::Platform, top: Lvl::Concourse, ring: well, kind: ShaftKind::StairWell });
         stairs.push(SStair { level: Lvl::Platform, top: Lvl::Concourse, origin, angle: 0.0, shape, width: sw, max_riser: riser, landing: stair_landing });
         // the way on to the street: a bank of escalators at the side of the concourse
         let c = ez + span * (b as f64 + 0.5);
