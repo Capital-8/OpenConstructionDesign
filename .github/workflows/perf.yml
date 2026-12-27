@@ -473,7 +473,7 @@ jobs:
 
   h01:
     name: h01 in turn (${{ matrix.profile }})
-    if: ${{ !!inputs.measure_head && inputs.measure_base != 'lanes' }}
+    if: ${{ !!inputs.measure_head && inputs.measure_base != 'lanes' && !startsWith(inputs.measure_base, 'turn') }}
     runs-on: windows-latest
     timeout-minutes: 340
     strategy:
@@ -496,7 +496,7 @@ jobs:
       - run: python -u tool/tools/measure_h01.py ${{ matrix.profile }}
   lane:
     name: generator ddc-app (${{ matrix.part }})
-    if: ${{ !!inputs.measure_head && inputs.measure_base != 'lanes' }}
+    if: ${{ !!inputs.measure_head && inputs.measure_base != 'lanes' && !startsWith(inputs.measure_base, 'turn') }}
     runs-on: windows-latest
     timeout-minutes: 200
     strategy:
@@ -547,3 +547,29 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - run: python -u tool/tools/measure_lists.py
+  turn:
+    name: ${{ matrix.what.test }} ${{ matrix.what.order }} (${{ matrix.what.profile }})
+    if: ${{ !!inputs.measure_head && startsWith(inputs.measure_base, 'turn') }}
+    runs-on: windows-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ${{ fromJSON(inputs.measure_base == 'turn-release' && '[{"profile":"release","test":"h01","order":"old,new,new,old,old,new"},{"profile":"release","test":"h11","order":"old,new,new,old"}]' || '[{"profile":"debug","test":"h01","order":"old,new,old"},{"profile":"debug","test":"h11","order":"old,new"},{"profile":"debug","test":"h01","order":"control"}]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: tool}
+      - uses: actions/checkout@v4
+        if: contains(matrix.what.order, 'old')
+        with: {path: old, ref: v2.1.2}
+      - uses: actions/checkout@v4
+        if: contains(matrix.what.order, 'new')
+        with: {path: new, ref: "${{ inputs.measure_head }}"}
+      - uses: actions/checkout@v4
+        if: matrix.what.order == 'control'
+        with: {path: control, ref: fix/connect-all-control-213}
+      - shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - run: python -u tool/tools/measure_h01.py ${{ matrix.what.profile }} ${{ matrix.what.test }} "${{ matrix.what.order }}"

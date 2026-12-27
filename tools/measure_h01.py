@@ -3,7 +3,7 @@
 """h01 (the 300 m tower through the tools) of the checkouts old, new and onepart in turn on one machine.
 
 onepart is new with connect_members in one part and without the limit of a call: what the parts cost.
-usage: measure_h01.py debug|release
+usage: measure_h01.py debug|release [h01|h11 <order: old,new,...>]
 """
 import glob
 import os
@@ -16,7 +16,11 @@ import time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 profile = sys.argv[1]
 T = "crates/app/tests/app_ai_b/e2e_ai_h01_tower.rs"
-TEST = "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle"
+which = sys.argv[2] if len(sys.argv) > 2 else "h01"
+TEST = "e2e_ai_h01_tower::" + {"h01": "h01_tower", "h11": "h11_russian_tower"}[which] + "_through_the_tools_meets_every_oracle"
+order = ["old", "new", "onepart", "old"] if profile == "debug" else ["old", "new", "onepart", "onepart", "new", "old", "old", "new", "onepart"]
+order = sys.argv[3].split(",") if len(sys.argv) > 3 else order
+dirs = list(dict.fromkeys(order))
 
 
 def edit(path, pairs):
@@ -40,21 +44,23 @@ COUNT = '    for c in ["steel_conn", "steel_conn_part"] { eprintln!("COUNT {c} {
 common = [
     (APPLY, NOTE.format("apply begins") + APPLY + NOTE.format("apply checked")),
     (RESULTS, RESULTS + REPLY), (FACTS, FACTS + COUNT)]
-edit(f"old/{T}", common + [
-    (SEND, "    ddc_model::perf::enable(true);\n" + NOTE.format("turn begins") + SEND),
-    (WAIT, WAIT + NOTE.format("turn done") + TAKE)])
-for d in ("new", "onepart"):
+if "old" in dirs:
+    edit(f"old/{T}", common + [
+        (SEND, "    ddc_model::perf::enable(true);\n" + NOTE.format("turn begins") + SEND),
+        (WAIT, WAIT + NOTE.format("turn done") + TAKE)])
+for d in [x for x in dirs if x != "old"]:
     edit(f"{d}/{T}", common + [
         (SEND, NOTE.format("turn begins") + SEND),
         ("    let times: Vec<String> =", NOTE.format("turn done") + "    let times: Vec<String> =")])
-edit("onepart/crates/app/src/ai/conn_parts.rs", [("const FIRST: usize = 200;", "const FIRST: usize = usize::MAX;")])
-src = open("onepart/crates/app/src/ai/tool_progress.rs", encoding="utf-8", newline="").read()
-src, n = re.subn(r"= ddc_ai::limits::TOOL_TIME(_BIG)?\.dur\(\);", "= Duration::from_secs(3000);", src)
-assert n == 2, n
-open("onepart/crates/app/src/ai/tool_progress.rs", "w", encoding="utf-8", newline="").write(src)
+if "onepart" in dirs:
+    edit("onepart/crates/app/src/ai/conn_parts.rs", [("const FIRST: usize = 200;", "const FIRST: usize = usize::MAX;")])
+    src = open("onepart/crates/app/src/ai/tool_progress.rs", encoding="utf-8", newline="").read()
+    src, n = re.subn(r"= ddc_ai::limits::TOOL_TIME(_BIG)?\.dur\(\);", "= Duration::from_secs(3000);", src)
+    assert n == 2, n
+    open("onepart/crates/app/src/ai/tool_progress.rs", "w", encoding="utf-8", newline="").write(src)
 
 exe = {}
-for d in ("old", "new", "onepart"):
+for d in dirs:
     print(d, subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True).stdout, flush=True)
     t = time.time()
     env = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath(f"target-{d}"))
@@ -70,7 +76,6 @@ for d in ("old", "new", "onepart"):
     shutil.rmtree(f"target-{d}", ignore_errors=True)  # three of them do not fit on the disk
     print(f"built {d} in {time.time() - t:.0f} s: {exe[d]}", flush=True)
 
-order = ["old", "new", "onepart", "old"] if profile == "debug" else ["old", "new", "onepart", "onepart", "new", "old", "old", "new", "onepart"]
 bad = 0
 for i, d in enumerate(order):
     t = time.time()
