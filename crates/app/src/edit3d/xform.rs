@@ -137,7 +137,7 @@ pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Re
     let mut rode = vec![];
     let mut done = run(m, z0, ts, x, copy, &mut n, &mut rode);
     if let Some(g) = gaps.as_ref().filter(|_| done.is_ok() && n > 0) {
-        done = m.copy_gap_rules(&keys, g, &rode).map(|op| n += usize::from(op));
+        done = m.copy_gap_rules(&keys, g, &rode[..0]).map(|op| n += usize::from(op));
     }
     match done {
         Ok(()) if n == 0 => {

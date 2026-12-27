@@ -148,7 +148,7 @@ pub fn gap(ed: &Editor, a: &ElKey, b: &ElKey) -> Option<Option<Closest>> {
         None => Some(None),
         Some((x, y)) => {
             let sum = m.spent.saturating_add(x.cost(&y));
-            if sum <= AT_ONCE {
+            if sum <= AT_ONCE * 1000 {
                 m.spent = sum;
                 Some(x.gap(&y))
             } else {

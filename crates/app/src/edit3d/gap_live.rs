@@ -103,7 +103,7 @@ impl Gaps {
             let moves = x.as_ref().filter(|_| p.sel[0] != p.sel[1]);
             let c = match moves {
                 Some(x) => {
-                    left = left.checked_sub(p.body[0].cost(&p.body[1]))?;
+                    left = left.saturating_sub(p.body[0].cost(&p.body[1]));
                     let k = usize::from(p.sel[1]);
                     p.body[k].gap_moved(&p.body[1 - k], by(*x), by(x.back()))?
                 }

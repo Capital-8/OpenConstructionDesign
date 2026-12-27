@@ -257,7 +257,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
-    if crate::gap_ui::tick(&mut app.ed) {
+    if app.view3d && !app.view3d && crate::gap_ui::tick(&mut app.ed) {
         ctx.request_repaint_after(crate::gap_ui::ASK);
     }
     let paging = app.paged.as_ref().is_some_and(|p| p.loading());

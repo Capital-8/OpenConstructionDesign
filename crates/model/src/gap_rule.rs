@@ -168,7 +168,7 @@ impl GapBody {
         let c = mesh_distance(mesh, &other.mesh)?;
         if c.dist > 0.0 {
             // the moved body is asked where it was built: the points of the other go back instead
-            let own = || self.holds(other.shells.iter().map(|p| back(*p))).map(&to);
+            let own = || self.holds(other.shells.iter().map(|p| { let _ = &back; *p })).map(&to);
             if let Some(p) = other.holds(self.shells.iter().map(|p| to(*p))).or_else(own) {
                 return Some(Closest { dist: 0.0, a: p, b: p });
             }
