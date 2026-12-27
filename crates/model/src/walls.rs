@@ -2495,9 +2495,53 @@ mod tests {
         m.set_wall_join(south, 1, EndPrefs { kind: JoinKind::Butt, allowed: true }).unwrap();
         m.set_wall_join(east, 1, EndPrefs { kind: JoinKind::Butt, allowed: false }).unwrap();
         m.add_opening(south, &op_spec("void", 2.5, 1.0, 0.0, 2.0)).unwrap();
+        // a wall of three layers, a sloped top, a column in a wall, a separator, a storey above
+        let three = [("render", 0.02), ("brick", 0.25), ("gyps", 0.0125)]
+            .map(|(material, thickness)| LayerSpec { material: material.into(), thickness });
+        let three = m.add_wall_type("three", &three).unwrap();
+        let sloped = add(&mut m, (7.5, 0.0), (7.5, 6.0), three, 0.0);
+        m.set_wall_top_profile(sloped, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
+        let section = ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 };
+        let column = m.add_member_type("C", &section, "Concrete").unwrap();
+        m.add_column(&crate::ColumnSpec {
+            level,
+            top_level: None,
+            member_type: column,
+            structural: true,
+            at: (2.0, 0.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .unwrap();
+        let sep = ((0.0, 4.5), (2.0, 4.5));
+        m.add_room_sep(&crate::SepSpec { level, a: sep.0, b: sep.1 }).unwrap();
+        let upper = m.add_level("L2", 6.0).unwrap();
+        let above = WallSpec { a: (1.0, 1.0), b: (8.0, 1.0), level: upper, base_offset: 0.0, height: 2.8, wall_type: ext, offset0: None };
+        m.add_wall(&above).unwrap();
+
         let full = level_walls(&m.db, level, 3.0).unwrap().polys;
         assert!(full.len() > 9);
         assert_eq!(plan_polys(&m.db, level, 3.0).unwrap(), full);
+        // the rooms and so their areas are those of the full walls
+        let line = [(v2(sep.0 .0, sep.0 .1), v2(sep.1 .0, sep.1 .1))];
+        let want = ddc_geom::rooms::arrange_with_lines(&full, &line, Tol::default()).rooms;
+        let got = m.room_regions(level).unwrap();
+        assert!(got.len() > 6, "{}", got.len());
+        let rings = |r: &[ddc_geom::rooms::Region]| r.iter().map(|r| (r.outer.clone(), r.holes.clone())).collect::<Vec<_>>();
+        assert_eq!(rings(&got), rings(&want));
+
+        // leaning walls: the leans read together are those read wall by wall
+        m.set_wall_lean(east, Lean::new(0.05, 1.0)).unwrap();
+        let walls: Vec<WallRow> = {
+            let mut st = m.db.prepare(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id")).unwrap();
+            let rows = st.query_map([level], wall_row).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
+        let one: Vec<Lean> = walls.iter().map(|w| effective_lean(&m.db, w.0, w.5.is_some()).unwrap()).collect();
+        assert!(one.iter().any(|l| !l.is_plain()));
+        assert_eq!(level_leans(&m.db, level, &walls).unwrap(), one);
     }
 
     #[test]
