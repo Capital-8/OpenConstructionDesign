@@ -648,7 +648,8 @@ fn the_option_bar_leaves_the_view_cube_free() {
     r.a.view.e3.set_tool(Tool::Create(create::Kind::Floor));
     r.settle();
     assert!(r.a.view.e3.plan_tool.is_some(), "the plan's floor tool runs on the level");
-    let cube = crate::view3d::cube::zone(r.a.view.e3.rect.unwrap());
+    let control = ddc_ui::theme::of(&r.ctx).d().control;
+    let cube = crate::view3d::cube::taken(r.a.view.e3.rect.unwrap(), control);
     let bars: Vec<_> = r.drawn().1.into_iter().filter(|p| p.width() > 600.0 && p.height() < 300.0).collect();
     assert!(!bars.is_empty(), "the bar is drawn");
     // touching the zone is no overlap
