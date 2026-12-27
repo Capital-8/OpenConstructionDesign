@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Lokkklaring over skrått tak",
  "gen.rule.fire.stair_head.roof_clear.desc": "Fri høyde på lokket til en trappehustopp over det høyeste takpunktet det går gjennom.",
  "gen.why.e.fire_exits": "etasje {k}: {people} person(er) trenger {n} utgang(er) på {w} m totalt; den har {have}",
- "gen.why.e.end_stairs": "{n} trapper: én i hver korridorende der gangavstand, utganger, blindkorridorer eller trappebredde ikke strakk til med én",
+ "gen.why.e.end_stairs": "{n} trapper: én i hver korridorende der gangavstand, utganger, blindkorridorer eller trappebredde ikke strakk til med én. Det legges også til én der tapet av ett trappested ville gi for få utganger eller for liten bredde (vår egen antakelse)",
  "gen.why.e.fire_walls": "{n} brannvegg(er) på {min} min: brannceller på høyst {area} m2",
  "gen.why.e.stair_enclosure": "{n} trappeinnkapslingsvegg(er) klassifisert {min} min",
  "gen.why.e.fix_stair_capacity": "trapper brede nok for personene i etasjen de betjener",

@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "경사 지붕 위 캡 이격",
  "gen.rule.fire.stair_head.roof_clear.desc": "계단 출구실 캡이 통과하는 가장 높은 지붕 지점 위의 유효 높이.",
  "gen.why.e.fire_exits": "{k}층: 재실 인원 {people}명에게 폭 {w} m의 출구가 총 {n}개 필요합니다. 현재 {have}개",
- "gen.why.e.end_stairs": "계단 {n}개: 보행 거리, 출구, 막다른 복도 또는 계단 폭이 하나로는 부족한 복도 끝마다 하나씩",
+ "gen.why.e.end_stairs": "계단 {n}개: 보행 거리, 출구, 막다른 복도 또는 계단 폭이 하나로는 부족한 복도 끝마다 하나씩. 계단 위치 하나를 잃으면 출구나 폭이 부족해지는 곳에도 하나를 추가합니다 (자체 가정)",
  "gen.why.e.fire_walls": "{min}분 방화벽 {n}개: 구획은 최대 {area} m2",
  "gen.why.e.stair_enclosure": "{min}분 등급의 계단 구획 벽 {n}개",
  "gen.why.e.fix_stair_capacity": "해당 층의 재실 인원에 충분한 폭의 계단",

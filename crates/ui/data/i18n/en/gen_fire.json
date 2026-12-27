@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Cap clearance over a pitched roof",
  "gen.rule.fire.stair_head.roof_clear.desc": "Clear height of a stair head cap above the highest roof point it goes through.",
  "gen.why.e.fire_exits": "storey {k}: {people} occupant(s) need {n} exit(s) {w} m wide in all; it has {have}",
- "gen.why.e.end_stairs": "{n} stairs: one at each corridor end where travel, exits, dead ends or stair width fell short with one",
+ "gen.why.e.end_stairs": "{n} stairs: one at each corridor end where travel, exits, dead ends or stair width fell short with one. One is also added where too few exits or too little width would be left with one stair place lost (our own assumption)",
  "gen.why.e.fire_walls": "{n} fire wall piece(s) of {min} min: compartments of at most {area} m2",
  "gen.why.e.stair_enclosure": "{n} stair enclosure wall(s) rated {min} min",
  "gen.why.e.fix_stair_capacity": "stairs wide enough for the occupants of the storey they serve",
