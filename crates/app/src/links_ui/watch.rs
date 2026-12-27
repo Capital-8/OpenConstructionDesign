@@ -28,9 +28,14 @@ pub struct Watch {
 /// Call every frame.
 pub fn tick(w: &mut Watch, list: &[Link], a: &mut EditorApp, ctx: &egui::Context) {
     if let Some(rx) = &w.rx {
-        if let Ok(times) = rx.try_recv() {
-            w.rx = None;
-            absorb(w, list, a, &times);
+        match rx.try_recv() {
+            Ok(times) => {
+                w.rx = None;
+                absorb(w, list, a, &times);
+            }
+            // the thread died: ask again at the next turn
+            Err(mpsc::TryRecvError::Disconnected) => w.rx = None,
+            Err(mpsc::TryRecvError::Empty) => {}
         }
     }
     let now = Instant::now();
@@ -40,7 +45,7 @@ pub fn tick(w: &mut Watch, list: &[Link], a: &mut EditorApp, ctx: &egui::Context
     w.next = Some(now + POLL);
     let paths: Vec<(i64, String)> = list.iter().map(|l| (l.id, l.path.clone())).collect();
     let (tx, rx) = mpsc::channel();
-    // file times only; a crash leaves the dropped sender, which the poll treats as "no news"
+    // file times only
     let _ = crate::jobs::spawn_guarded(
         "link-watch",
         move || {
@@ -97,4 +102,20 @@ pub fn row(ui: &mut egui::Ui, w: &mut Watch, id: i64, t: &dyn Fn(&str) -> String
         w.changed.remove(&id);
     }
     reload
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_watch_thread_that_died_is_replaced() {
+        let ed = crate::editor::Editor::start_project().unwrap();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        let (tx, rx) = mpsc::channel();
+        drop(tx);
+        let mut w = Watch { rx: Some(rx), ..Watch::default() };
+        tick(&mut w, &[], &mut a, &egui::Context::default());
+        assert!(w.rx.is_none(), "the dead channel is let go");
+    }
 }

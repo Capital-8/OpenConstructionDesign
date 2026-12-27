@@ -249,6 +249,7 @@ impl DimDrag {
                     self.shape = Some(b);
                     self.broken = None;
                 }
+                Err(e) if e == drag::CRASHED => self.broken = Some(crate::jobs::internal_error()),
                 Err(e) => self.broken = Some(e),
             }
             if let Some(h) = done.handles {
