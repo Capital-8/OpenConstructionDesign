@@ -383,6 +383,8 @@ pub struct Editor {
     pub(crate) loose_rails: crate::status::Kept,
     /// Gap rules the last copy could not carry over.
     pub(crate) gaps_left: crate::status::Kept,
+    /// Gaps measured for this state of the model; Properties and the 3D view share them.
+    pub(crate) gaps: std::cell::RefCell<crate::gap_ui::Measured>,
     /// Open corners of the last step, and whether the status line has had them once.
     pub(crate) corner_note: Option<(String, bool)>,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
@@ -653,6 +655,7 @@ impl Editor {
             room_watch: Default::default(),
             loose_rails: Default::default(),
             gaps_left: Default::default(),
+            gaps: Default::default(),
             corner_note: None,
             undo_kept: vec![],
             underlays: Default::default(),

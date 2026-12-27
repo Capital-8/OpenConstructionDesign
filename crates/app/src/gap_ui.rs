@@ -4,9 +4,12 @@
 //! them, one element lists the rules it takes part in. After a move or a new size the status line
 //! names a rule that is no longer kept.
 
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-use ddc_model::gap_rule::{free_gap, GAP_MAX, GAP_TOL};
+use ddc_geom::mesh_dist::Closest;
+use ddc_model::gap_rule::{GapBody, GAP_MAX, GAP_TOL};
 use ddc_model::{ElKey, GapKind, GapRule};
 
 use crate::editor::{Editor, OpFn, Sel};
@@ -14,6 +17,82 @@ use crate::status::Severity;
 
 /// The gap a new rule starts with where the elements touch, m.
 const FIRST: f64 = 0.01;
+/// Work (`GapBody::cost`) done at once; more goes to a thread and the number follows.
+const AT_ONCE: usize = 400_000;
+/// Bodies kept for one state of the model.
+const KEPT: usize = 64;
+
+enum Gap {
+    Known(Option<Closest>),
+    Running(Receiver<Option<Closest>>),
+}
+
+/// Bodies and gaps of one state of the model.
+#[derive(Default)]
+pub struct Measured {
+    at: (u64, u64),
+    bodies: HashMap<ElKey, Option<Arc<GapBody>>>,
+    gaps: HashMap<(ElKey, ElKey), Gap>,
+    /// Elements a finished change moved, until all their gaps are known and judged.
+    judge: Option<Vec<ElKey>>,
+}
+
+impl Measured {
+    fn of(ed: &Editor) -> std::cell::RefMut<'_, Measured> {
+        let mut m = ed.gaps.borrow_mut();
+        let at = ed.cache_key();
+        if m.at != at {
+            let judge = m.judge.take();
+            *m = Measured { at, judge, ..Default::default() };
+        }
+        m
+    }
+}
+
+/// The body gaps of the element are measured from.
+pub fn body(ed: &Editor, k: &ElKey) -> Option<Arc<GapBody>> {
+    let mut m = Measured::of(ed);
+    if !m.bodies.contains_key(k) {
+        if m.bodies.len() >= KEPT {
+            m.bodies.clear();
+        }
+        let b = ed.model.gap_mesh(k).ok().flatten().map(|x| Arc::new(GapBody::new(x)));
+        m.bodies.insert(k.clone(), b);
+    }
+    m.bodies.get(k).cloned().flatten()
+}
+
+/// The gap of a pair now, `Some(None)` when it cannot be measured; `None` while a thread measures.
+pub fn gap(ed: &Editor, a: &ElKey, b: &ElKey) -> Option<Option<Closest>> {
+    let pair = if a <= b { (a.clone(), b.clone()) } else { (b.clone(), a.clone()) };
+    let old = Measured::of(ed).gaps.remove(&pair);
+    let now = match old {
+        Some(Gap::Known(c)) => Gap::Known(c),
+        Some(Gap::Running(rx)) => match rx.try_recv() {
+            Ok(c) => Gap::Known(c),
+            Err(TryRecvError::Empty) => Gap::Running(rx),
+            Err(TryRecvError::Disconnected) => Gap::Known(None),
+        },
+        None => match body(ed, &pair.0).zip(body(ed, &pair.1)) {
+            None => Gap::Known(None),
+            Some((x, y)) if x.cost(&y) <= AT_ONCE => Gap::Known(x.gap(&y)),
+            Some((x, y)) => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let work = move || drop(tx.send(x.gap(&y)));
+                match crate::jobs::spawn_or_later("gap", work, drop) {
+                    Ok(()) => Gap::Running(rx),
+                    Err(_) => Gap::Known(None),
+                }
+            }
+        },
+    };
+    let out = match &now {
+        Gap::Known(c) => Some(*c),
+        Gap::Running(_) => None,
+    };
+    Measured::of(ed).gaps.insert(pair, now);
+    out
+}
 
 /// The selected elements whose gap can be measured, each once.
 fn keys_of(ed: &Editor, sel: &[Sel]) -> Vec<ElKey> {
@@ -49,15 +128,26 @@ pub fn rule_text(ed: &Editor, kind: GapKind, value: f64) -> String {
     format!("{sign} {}", len(ed, value))
 }
 
-/// The first rule of `keys` that is not kept, in words, and how many more there are.
-pub fn broken(ed: &Editor, keys: &[ElKey]) -> Option<String> {
+fn rules_of(ed: &Editor, keys: &[ElKey]) -> Vec<GapRule> {
     let mut rules: Vec<GapRule> = vec![];
     for r in keys.iter().flat_map(|k| ed.model.gap_rules_of(k).unwrap_or_default()) {
         if !rules.iter().any(|x| x.id == r.id) {
             rules.push(r);
         }
     }
-    let gaps = ed.model.gaps_now(&rules);
+    rules
+}
+
+/// The first rule of `keys` that is not kept, in words, and how many more there are; `None`
+/// while one of them is still measured.
+pub fn broken(ed: &Editor, keys: &[ElKey]) -> Option<Option<String>> {
+    let rules = rules_of(ed, keys);
+    let gaps: Vec<_> = rules.iter().map(|r| gap(ed, &r.a, &r.b)).collect();
+    let gaps = gaps.into_iter().collect::<Option<Vec<_>>>()?;
+    Some(sentence(ed, &rules, &gaps))
+}
+
+fn sentence(ed: &Editor, rules: &[GapRule], gaps: &[Option<Closest>]) -> Option<String> {
     let mut bad = rules.iter().zip(gaps).filter_map(|(r, g)| g.map(|g| (r, g.dist))).filter(|(r, g)| !r.kind.holds(*g, r.value));
     let (r, gap) = bad.next()?;
     let mut t = crate::tr(
@@ -73,9 +163,22 @@ pub fn broken(ed: &Editor, keys: &[ElKey]) -> Option<String> {
 
 /// Says in the status line which rule a finished change of `keys` broke.
 pub fn report(ed: &mut Editor, keys: &[ElKey]) {
-    if let Some(t) = broken(ed, keys) {
-        ed.say(Severity::Warning, t);
+    ed.gaps.borrow_mut().judge = Some(keys.to_vec());
+    judge(ed);
+}
+
+/// Finishes a [`report`] whose gaps were measured by a thread. True while it still waits.
+pub fn judge(ed: &mut Editor) -> bool {
+    let Some(keys) = ed.gaps.borrow_mut().judge.take() else { return false };
+    match broken(ed, &keys) {
+        Some(Some(t)) => ed.say(Severity::Warning, t),
+        Some(None) => {}
+        None => {
+            ed.gaps.borrow_mut().judge = Some(keys);
+            return true;
+        }
     }
+    false
 }
 
 fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
@@ -101,6 +204,8 @@ pub fn set(ed: &mut Editor, a: &ElKey, b: &ElKey, want: Option<(GapKind, f64)>) 
 struct Seen {
     /// The one or two elements it is about.
     keys: Vec<ElKey>,
+    /// A thread still measures: read again with the next picture.
+    waits: bool,
     /// The free distance of a pair.
     gap: Option<f64>,
     /// The rule of a pair, or all rules of one element, with the gaps now.
@@ -111,26 +216,34 @@ fn read(ed: &Editor) -> Seen {
     let keys = keys_of(ed, &ed.selection);
     match keys.as_slice() {
         [a, b] => {
-            let mesh = |k: &ElKey| ed.model.gap_mesh(k).ok().flatten();
-            let gap = mesh(a).zip(mesh(b)).and_then(|(x, y)| free_gap(&x, &y)).map(|c| c.dist);
+            let found = gap(ed, a, b);
+            let (waits, gap) = (found.is_none(), found.flatten().map(|c| c.dist));
             let rule = ed.model.gap_rule_between(a, b).ok().flatten();
-            Seen { gap, rules: rule.map(|r| (r, gap)).into_iter().collect(), keys }
+            Seen { waits, gap, rules: rule.map(|r| (r, gap)).into_iter().collect(), keys }
         }
         [a] if ed.selection.len() == 1 => {
             let rules = ed.model.gap_rules_of(a).unwrap_or_default();
-            let gaps = ed.model.gaps_now(&rules).into_iter().map(|g| g.map(|c| c.dist));
-            Seen { gap: None, rules: rules.into_iter().zip(gaps).collect(), keys }
+            let gaps: Vec<_> = rules.iter().map(|r| gap(ed, &r.a, &r.b)).collect();
+            let waits = gaps.iter().any(Option::is_none);
+            let gaps = gaps.into_iter().map(|g| g.flatten().map(|c| c.dist));
+            Seen { waits, gap: None, rules: rules.into_iter().zip(gaps).collect(), keys }
         }
         _ => Seen::default(),
     }
 }
 
+/// How long a picture may stand before a running measure is asked again.
+pub const ASK: std::time::Duration = std::time::Duration::from_millis(100);
+
 pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
+    if judge(ed) {
+        ui.ctx().request_repaint_after(ASK);
+    }
     if ed.selection.is_empty() || ed.selection.len() > 2 {
         return;
     }
     let (rk, ck) = ((ed.cache_key(), ed.selection.clone()), egui::Id::new("ddc.props.gap"));
-    let seen = match ui.data(|d| d.get_temp::<(((u64, u64), Vec<Sel>), Seen)>(ck)).filter(|c| c.0 == rk) {
+    let seen = match ui.data(|d| d.get_temp::<(((u64, u64), Vec<Sel>), Seen)>(ck)).filter(|c| c.0 == rk && !c.1.waits) {
         Some(c) => c.1,
         None => {
             let v = read(ed);
@@ -138,9 +251,12 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
             v
         }
     };
+    if seen.waits {
+        ui.ctx().request_repaint_after(ASK);
+    }
     match seen.keys.as_slice() {
         [a, b] => pair(ui, ed, a, b, &seen),
-        [a] => list(ui, ed, a, &seen.rules),
+        [a] => list(ui, ed, a, &seen),
         _ => {}
     }
 }
@@ -157,7 +273,11 @@ fn pair(ui: &mut egui::Ui, ed: &mut Editor, a: &ElKey, b: &ElKey, seen: &Seen) {
     let mut value = rule.map(|r| r.value);
     let mut typed = false;
     let u = ed.tool.units;
-    let now = seen.gap.map_or_else(|| crate::tr("gap_rule.unmeasured", &[]), |g| len(ed, g));
+    let now = match seen.gap {
+        Some(g) => len(ed, g),
+        None if seen.waits => "…".into(),
+        None => crate::tr("gap_rule.unmeasured", &[]),
+    };
     crate::ui_kit::props(ui, "sel.gap", |ui| {
         crate::ui_kit::kv(ui, &crate::tr("gap_rule.now", &[]), now);
         crate::ui_kit::kv_dropdown(ui, &crate::tr("gap_rule.rule", &[]), "sel.gap.kind", &mut at, &items);
@@ -177,7 +297,8 @@ fn pair(ui: &mut egui::Ui, ed: &mut Editor, a: &ElKey, b: &ElKey, seen: &Seen) {
     }
 }
 
-fn list(ui: &mut egui::Ui, ed: &Editor, k: &ElKey, rows: &[(GapRule, Option<f64>)]) {
+fn list(ui: &mut egui::Ui, ed: &Editor, k: &ElKey, seen: &Seen) {
+    let rows = &seen.rules;
     if rows.is_empty() || !crate::ui_kit::heading(ui, &crate::tr("gap_rule.title", &[])) {
         return;
     }
@@ -188,6 +309,7 @@ fn list(ui: &mut egui::Ui, ed: &Editor, k: &ElKey, rows: &[(GapRule, Option<f64>
             let text = match gap {
                 Some(g) if r.kind.holds(*g, r.value) => rule,
                 Some(g) => format!("{} ({rule})", len(ed, *g)),
+                None if seen.waits => format!("… ({rule})"),
                 None => format!("{} ({rule})", crate::tr("gap_rule.unmeasured", &[])),
             };
             crate::ui_kit::kv(ui, &name(other), text);
@@ -196,8 +318,60 @@ fn list(ui: &mut egui::Ui, ed: &Editor, k: &ElKey, rows: &[(GapRule, Option<f64>
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A box whose faces are cut into `n` x `n` squares, 12 n² triangles.
+    pub(crate) fn fine(at: [f64; 3], size: f64, n: u32) -> ddc_geom::mesh::Mesh {
+        let mut m = ddc_geom::mesh::Mesh { positions: vec![], triangles: vec![], face_of: vec![] };
+        for (axis, side) in (0..3).flat_map(|a| [(a, 0.0), (a, 1.0)]) {
+            let base = m.positions.len() as u32;
+            for (i, j) in (0..=n).flat_map(|i| (0..=n).map(move |j| (i, j))) {
+                let mut p = [side; 3];
+                p[(axis + 1) % 3] = f64::from(i) / f64::from(n);
+                p[(axis + 2) % 3] = f64::from(j) / f64::from(n);
+                m.positions.push(ddc_geom::math::v3(at[0] + p[0] * size, at[1] + p[1] * size, at[2] + p[2] * size));
+            }
+            for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))) {
+                let q = |i: u32, j: u32| base + i * (n + 1) + j;
+                let (a, b, c, d) = (q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1));
+                let two = if side > 0.0 { [[a, b, c], [a, c, d]] } else { [[a, c, b], [a, d, c]] };
+                m.triangles.extend(two);
+            }
+        }
+        m
+    }
+
+    /// Puts bodies in place of what the model would build.
+    pub(crate) fn put(ed: &Editor, k: &ElKey, m: ddc_geom::mesh::Mesh) {
+        Measured::of(ed).bodies.insert(k.clone(), Some(Arc::new(GapBody::new(m))));
+    }
+
+    #[test]
+    fn a_big_pair_is_measured_beside_the_window_and_judged_when_known() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (l, t) = (ed.level, ed.tool.wall_type);
+        let mut wall = |y: f64| {
+            let s = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level: l, base_offset: 0.0, height: 2.5, wall_type: t, offset0: None };
+            ("wall".to_string(), ed.model.add_wall(&s).unwrap())
+        };
+        let (a, b) = (wall(0.0), wall(9.0));
+        ed.model.set_gap_rule(&a, &b, GapKind::Max, 1.0).unwrap();
+        ed.reload().unwrap();
+        put(&ed, &a, fine([0.0; 3], 1.0, 12));
+        put(&ed, &b, fine([4.0, 0.0, 0.0], 1.0, 12));
+        ed.status = None;
+        report(&mut ed, std::slice::from_ref(&a));
+        assert!(ed.status.is_none() && gap(&ed, &b, &a).is_none(), "1728 x 1728 triangles are not for the window");
+        let t0 = std::time::Instant::now();
+        while judge(&mut ed) {
+            assert!(t0.elapsed().as_secs() < 60, "the measure never ended");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let c = gap(&ed, &a, &b).unwrap().unwrap();
+        assert!((c.dist - 3.0).abs() < 1e-9, "{c:?}");
+        assert!(ed.status.clone().unwrap_or_default().contains(&name(&a)), "{:?}", ed.status);
+    }
 
     fn draw(ed: &mut Editor) -> Vec<String> {
         let ctx = ddc_ui::theme::headless_ctx();
