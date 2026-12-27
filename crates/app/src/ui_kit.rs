@@ -31,6 +31,7 @@ pub struct Tokens {
     pub text: Color32,
     pub text_dim: Color32,
     pub accent: Color32,
+    pub warning: Color32,
     pub border: Color32,
     pub radius: u8,
     pub spacing: f32,
@@ -67,6 +68,7 @@ pub fn from_theme(th: &ddc_ui::Theme) -> Tokens {
         text: th.c("text.primary"),
         text_dim: th.c("text.secondary"),
         accent: th.c("accent"),
+        warning: th.c("warning"),
         border: th.c("border.subtle"),
         radius: th
             .tokens

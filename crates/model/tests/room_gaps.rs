@@ -41,3 +41,26 @@ fn an_enclosed_room_has_no_gap() {
     ]);
     assert_eq!(room_gaps(m.sql(), l, &[(3.0, 2.0)]).unwrap(), vec![None]);
 }
+
+#[test]
+fn small_distances_elsewhere_do_not_use_up_the_search() {
+    let mut runs = vec![
+        ((0.0, 0.0), (6.0, 0.0)),
+        ((6.0, 0.0), (6.0, 4.0)),
+        ((6.0, 4.0), (0.0, 4.0)),
+        ((0.0, 4.0), (0.0, 2.5)),
+        ((0.0, 1.5), (0.0, 0.0)),
+    ];
+    // 300 pairs of walls 10 cm apart, far from the room
+    for k in 0..300 {
+        let (x, y) = (100.0 + (k % 20) as f64 * 4.0, (k / 20) as f64 * 3.0);
+        runs.push(((x, y), (x + 2.0, y)));
+        runs.push(((x, y + 0.3), (x + 2.0, y + 0.3)));
+    }
+    let (m, l) = walls(&runs);
+    let start = std::time::Instant::now();
+    let found = room_gaps(m.sql(), l, &[(3.0, 2.0)]).unwrap();
+    println!("room_gaps over {} walls: {:?}", runs.len(), start.elapsed());
+    let (a, b) = found[0].expect("the gap");
+    assert!(((a.1 - b.1).abs() - 1.0).abs() < 1e-6, "{a:?} {b:?}");
+}
