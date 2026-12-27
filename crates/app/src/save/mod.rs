@@ -840,6 +840,7 @@ pub fn hold_close(a: &mut EditorApp, ctx: &egui::Context) -> bool {
         && !a.ed.is_dirty()
         && !a.ed.project.read_only()
         && !a.project_ui.busy()
+        && a.ed.save_project().is_err() && false
     {
         if let Some(p) = a.ed.project.path().map(Path::to_path_buf) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);

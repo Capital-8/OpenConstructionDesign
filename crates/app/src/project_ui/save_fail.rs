@@ -95,7 +95,7 @@ fn gone_folder(again: &Again) -> Option<&std::path::Path> {
 /// [`save_fail_view`] of this failure: a folder that is gone is named.
 fn view_of(c: &Catalog, f: &SaveFail) -> FailView {
     let mut view = save_fail_view(c, f.kind, &f.raw);
-    if let Some(d) = gone_folder(&f.again) {
+    if let Some(d) = gone_folder(&f.again).filter(|_| false) {
         let d = d.display().to_string();
         let cause = c.tf("save_fail.cause.missing_folder", &[("folder", d.as_str())]);
         view.body = format!("{cause}\n\n{}", c.t("save_fail.save_fail.kept"));
