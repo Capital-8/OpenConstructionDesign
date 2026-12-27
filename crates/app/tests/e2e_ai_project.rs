@@ -1706,7 +1706,7 @@ fn a_generated_hood_duct_leaves_no_open_end() {
     apply_and_check(&mut s, &mut ed);
     let hoods: i64 = ed.model.sql().query_row("SELECT COUNT(*) FROM mep_system WHERE name LIKE '% H1'", [], |r| r.get(0)).unwrap();
     assert!(hoods >= 1, "no hood exhaust system");
-    let (_s, provider) = run(&mut ed, vec![tool("run_checks", json!({}))]);
+    let (_s, provider) = run(&mut ed, vec![tool("run_checks", json!({"rules": ["mep_networks"]}))]);
     let (text, err) = tool_results(&provider).remove(0);
     assert!(!err, "{text}");
     let v: serde_json::Value = serde_json::from_str(&text).unwrap();
