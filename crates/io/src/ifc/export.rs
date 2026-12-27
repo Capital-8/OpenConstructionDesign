@@ -1181,11 +1181,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                 }
             }
-            let mut lean_measure = None;
             let kind = if leaning {
                 let top = top_join.as_ref().map(|t| &t.rings[i]);
                 let rings = &joined.rings[i];
-                lean_body(&mut c, (&tall[i], w.bulge), &lean, rings, (top, &lean_tops[i]), &loc, (&mut solids, &mut lean_measure))
+                lean_body(&mut c, (&tall[i], w.bulge), &lean, rings, (top, &lean_tops[i]), &loc, &mut solids)
             } else if clip.is_none() && !carved.is_empty() && carved.len() < solids.len() {
                 // whole layers beside cut ones: all of them as solids, so that one type names the body
                 for &k in &carved {
@@ -1305,7 +1304,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         sill,
                         height: oh,
                     };
-                    let m = ddc_geom::wall_lean::opening_cutter(&tall[i], w.bulge, &lean, &o);
+                    let m = ddc_geom::wall_lean::opening_cutter(st, w.bulge, &lean, &o);
                     let fs = face_set(&mut c, &m, |q| {
                         let (x, y) = loc(v2(q.x, q.y));
                         (x, y, q.z - st.base)
@@ -1473,8 +1472,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 &[list(&[wall]), r(eq)],
             );
             // which roof the wall follows; the import takes it only while the body agrees
-            let leans_to_roof = leaning && w.top.is_some();
-            if arc.is_none() && (w.top_roof.is_some() || leans_to_roof || (w.top_auto == 2 && any_roof)) {
+            if arc.is_none() && (w.top_roof.is_some() || (w.top_auto == 2 && any_roof)) {
                 let label = |v: &str| format!("IFCTEXT({})", text(v));
                 let axis = [w.a.x, w.a.y, w.b.x, w.b.y, *elev + w.base_offset].map(|v| format!("{v:?}")).join(" ");
                 let mut fields = vec![("Auto", label(&w.top_auto.to_string())), ("Axis", label(&axis))];
@@ -1485,11 +1483,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     if let Some(t) = line {
                         fields.push((name, label(&ddc_model::top_profile_text(t))));
                     }
-                }
-                if let Some(m) = lean_measure.filter(|_| leans_to_roof) {
-                    let row = |v: &[f64]| v.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(" ");
-                    fields.push(("Lean", label(&row(&[w.lean.angle, w.lean.top_scale, w.height, tall[i].height]))));
-                    fields.push(("Body", label(&row(&m))));
                 }
                 mep::pset(&mut c, "wall-top-pset", w.id, "DDC_WallTop", wall, fields);
             }
@@ -2594,7 +2587,7 @@ fn lean_body(
     base: &[Vec<BulgeRing>],
     (top, lines): (Option<&Vec<Vec<BulgeRing>>>, &[Vec<(f64, f64)>]),
     loc: &dyn Fn(V2) -> (f64, f64),
-    (out, measure): (&mut Vec<u32>, &mut Option<super::wall_body::Measure>),
+    out: &mut Vec<u32>,
 ) -> &'static str {
     use ddc_geom::wall_lean::{cut_tops, is_mapped, loft, paired_polygons, top_bulge_ring};
     let mut pieces = vec![];
@@ -2638,13 +2631,7 @@ fn lean_body(
     }
     // in the wall frame the base is at 0; a roof cuts the pieces by the top line of their layer
     let whole = pieces.iter().map(|(li, (b, t))| (*li, loft(b, t, 0.0, st.height))).collect();
-    let cut = cut_tops(&Strip { base: 0.0, ..st.clone() }, whole, lines, Tol::default());
-    let at = |p: &ddc_geom::V3| {
-        let (x, y) = loc(v2(p.x, p.y));
-        [x, y, p.z]
-    };
-    *measure = super::wall_body::measure(cut.iter().flat_map(|(_, m)| m.triangles.iter().map(move |t| t.map(|k| at(&m.positions[k as usize])))));
-    for (_, m) in cut {
+    for (_, m) in cut_tops(&Strip { base: 0.0, ..st.clone() }, whole, lines, Tol::default()) {
         out.push(face_set(c, &m, |p| {
             let (x, y) = loc(v2(p.x, p.y));
             (x, y, p.z)

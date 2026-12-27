@@ -243,8 +243,6 @@ pub struct PWall {
     pub bulge: f64,
     /// Clipped top (u along the axis, h above the base); None = flat at `height`.
     pub top: Option<Vec<(f64, f64)>>,
-    /// Angle, top thickness ratio and joined height of a wall that leans up to the roof it follows.
-    pub lean: Option<[f64; 3]>,
 }
 
 /// Property value.
@@ -1978,14 +1976,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     link(&mut pl, "wall", w, id, gk);
                 }
                 if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
-                    let elevation = pl.levels[pl.walls[w].level].elevation;
-                    if kv.contains_key("Lean") {
-                        if let Ok((m, _)) = product_mesh(&mut rd, e) {
-                            wall_top::lean(&mut pl.walls[w], elevation, &kv, &m);
-                        }
-                    }
                     let own = &pl.walls[w];
-                    match wall_top::stated(own, elevation, &kv) {
+                    match wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
                         Some(t) => pl.wall_tops.push((w, t)),
                         None => pl.wall_loose.push(w),
                     }
@@ -3759,7 +3751,6 @@ fn wall(
             offset0,
             bulge,
             top,
-            lean: None,
         });
     }
     Ok((ids, fr, zmin))
@@ -5057,11 +5048,8 @@ fn opening(rd: &mut Rd, w: &PWall, base_z: f64, e: &Entity) -> Result<(f64, f64,
     }
     let along = snap(lo);
     let width = snap(hi - lo);
-    let (sill, height) = match w.lean {
-        Some([angle, _, joined]) => wall_top::lean_opening((w.a, w.b), angle, joined, base_z, &pts),
-        None => (zlo - base_z, zhi - zlo),
-    };
-    let (sill, height) = (snap(sill), snap(height));
+    let sill = snap(zlo - base_z);
+    let height = snap(zhi - zlo);
     if !(width > 0.0 && height > 0.0) {
         return Err("empty body");
     }
