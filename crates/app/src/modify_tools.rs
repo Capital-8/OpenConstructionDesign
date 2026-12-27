@@ -3189,7 +3189,6 @@ fn h_select_all(a: &mut EditorApp) {
     let all: Vec<Sel> = selection::all(ed)
         .into_iter()
         .chain(solids)
-        .chain(notes)
         .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
         .collect();
     if all.is_empty() {
