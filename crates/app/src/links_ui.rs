@@ -449,7 +449,8 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             continue;
         }
         // a big link is cut off the UI thread; the previous lines stay until the new ones come
-        if ld.plan_job.as_ref().is_none_or(|j| j.0 != want) {
+        // one cut in flight: each holds a copy of the walls, and the latest one is asked for next
+        if ld.plan_job.is_none() {
             let (tx, rx) = std::sync::mpsc::channel();
             let (elems, walls, xf) = (ld.data.elems.clone(), ld.data.walls.clone(), l.xf);
             #[cfg(target_arch = "wasm32")]
@@ -463,9 +464,14 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         if let Some((k, rx)) = &ld.plan_job {
             match rx.try_recv() {
                 Ok((plan, of, snaps, snap_of)) => {
-                    (ld.plan, ld.plan_elem, ld.snaps, ld.snap_elem, ld.key) = (plan, of, snaps, snap_of, Some(*k));
+                    // of an older cut height or placement: not drawn, the latest is cut next
+                    if *k == want {
+                        (ld.plan, ld.plan_elem, ld.snaps, ld.snap_elem, ld.key) = (plan, of, snaps, snap_of, Some(*k));
+                        changed = true;
+                    } else {
+                        ctx.request_repaint();
+                    }
                     ld.plan_job = None;
-                    changed = true;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     ctx.request_repaint_after(Duration::from_millis(50));

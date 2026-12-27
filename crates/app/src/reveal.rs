@@ -520,6 +520,13 @@ pub struct JournalJob {
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
+/// Replaced or dropped with its project: nobody takes the steps, the walk stops.
+impl Drop for JournalJob {
+    fn drop(&mut self) {
+        self.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 /// At most this many journal timeline steps: a long journal is sampled with a stride.
 const MAX_STEPS: usize = 400;
 
@@ -528,7 +535,10 @@ pub fn start_journal(a: &mut crate::shell::EditorApp) -> bool {
     use std::sync::atomic::{AtomicBool, Ordering};
     let Some(src) = a.ed.project.work_path().map(std::path::Path::to_path_buf) else { return false };
     let stride = (a.ed.model.journal_len().unwrap_or(0) / MAX_STEPS).max(1);
-    let scratch = ddc_model::temp_dir().join(format!("ddc_journal_walk_{}.ddc", ddc_model::process_id()));
+    // a walk being cancelled may still hold its copy when the next one starts
+    static WALK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = WALK.fetch_add(1, Ordering::Relaxed);
+    let scratch = ddc_model::temp_dir().join(format!("ddc_journal_walk_{}_{n}.ddc", ddc_model::process_id()));
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     let (tx, rx) = std::sync::mpsc::channel();
@@ -1352,9 +1362,7 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
         .and_then(|r| r.inner)
         .unwrap_or(false);
         if stop {
-            if let Some(j) = a.reveal_job.take() {
-                j.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
+            a.reveal_job = None;
         }
     }
     let Some(p) = a.reveal.as_mut() else { return };
@@ -1501,6 +1509,19 @@ fn split_big(mut steps: Vec<Step>) -> Vec<Vec<Step>> {
 mod tests {
     use super::*;
     use ddc_model::merge::MergeConflict;
+
+    #[test]
+    fn another_project_stops_the_journal_walk() {
+        let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let cancel: std::sync::Arc<std::sync::atomic::AtomicBool> = Default::default();
+        a.reveal_job = Some(JournalJob { rx, cancel: cancel.clone() });
+        a.reveal_pack = Some(Default::default());
+        a.ed = crate::editor::Editor::new_in_memory().unwrap();
+        crate::project_ui::after_swap(&mut a);
+        assert!(a.reveal_job.is_none() && a.reveal_pack.is_none() && a.reveal.is_none());
+        assert!(cancel.load(std::sync::atomic::Ordering::Relaxed));
+    }
     use ddc_model::{CellDiff, ElementDiff, FieldChange, FieldGroup};
 
     fn key(t: &str, id: i64) -> ElKey {
