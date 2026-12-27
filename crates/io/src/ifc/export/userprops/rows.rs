@@ -61,7 +61,7 @@ impl<'a, 'c> Groups<'a, 'c> {
         self.ahead = None;
         while let Some(r) = self.main.next()? {
             let (kind, id): (String, i64) = (r.get(0)?, r.get(1)?);
-            if kind == "comp" && self.fill_of.contains_key(&id) {
+            if kind == "" && self.fill_of.contains_key(&id) {
                 continue;
             }
             self.ahead = Some(((kind, id), (r.get(2)?, r.get(3)?, r.get(4)?)));
