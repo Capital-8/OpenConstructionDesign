@@ -147,9 +147,12 @@
   // lets the browser paint the new step before a call that holds the thread
   const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-  async function fetchBytes(url, onPart) {
+  async function get(url) {
     const r = await fetch(url, { signal: ctl.signal });
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return r;
+  }
+  async function drain(r, onPart) {
     const n = (r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0);
     const rd = r.body.getReader(), parts = [];
     for (let got = 0; ;) {
@@ -160,6 +163,7 @@
     }
     return new Blob(parts);
   }
+  const fetchBytes = async (url, onPart) => drain(await get(url), onPart);
 
   // the bar stays where it stood; the reason and the way on take the place of Cancel
   function halt(why) {
@@ -194,13 +198,19 @@
       within = size && all ? Math.min(1, got / all) : 0; // no share of an unknown whole
       $("size").textContent = `${(got / 1e6).toFixed(1)} / ${size && all ? (all / 1e6).toFixed(1) : "…"} ${t.mb}`;
     };
-    const wasm = fetchBytes(at("ddc_web_editor_bg.wasm"), (g, n) => { w = [g, size || n]; progress(); });
+    // the program compiles while it arrives; the answer itself goes to the compiler, so the browser can keep the
+    // compiled code, and its copy is counted
+    let arrived;
+    const wasm = get(at("ddc_web_editor_bg.wasm")).then((r) => {
+      arrived = drain(r.clone(), (g, n) => { w = [g, size || n]; progress(); }).then(() => { if (!stopped) enter(1); }, () => {});
+      return r;
+    });
     const model = fetchBytes(`${project}?v=${V}`, (g, n) => { m = [g, n]; progress(); }).then((b) => b.arrayBuffer());
     const glue = import(`./${at("ddc_web_editor.js")}`), device = import(`./${at("device.js")}`).catch(() => ({}));
-    const bytes = await wasm; await model;
-    enter(1);
+    wasm.catch(() => {}); model.catch(() => {}); // each is awaited below
     const { default: init, WebEditor } = await glue;
-    await init({ module_or_path: new Response(bytes, { headers: { "content-type": "application/wasm" } }) });
+    await init({ module_or_path: wasm });
+    await arrived; await model;
     enter(2); await paint();
     ed = new WebEditor();
     ed.on_assets((json) => JSON.parse(json).forEach((path) => asset(path)));
