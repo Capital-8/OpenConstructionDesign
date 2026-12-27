@@ -243,3 +243,33 @@ fn an_ifc_export_names_what_the_file_lacks() {
     let named = out["warnings"].as_array().is_some_and(|w| w.iter().any(|x| x.to_string().contains("the cut by a joined element")));
     assert!(named, "{out}");
 }
+
+#[test]
+fn a_file_that_was_not_written_is_an_error_to_the_agent() {
+    let dir = std::env::temp_dir().join(format!("ddc-agent-refused-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("p.exports")).unwrap();
+    std::fs::write(dir.join("p.exports").join("there.ifc"), b"kept").unwrap();
+    let mut run = rig();
+    let c = run.core_mut();
+    let call = |c: &mut Core, name: &str, args: J| c.agent_outcome(name, &args, ACTOR, Caller::Agent);
+    let mut said = vec![
+        call(c, mcp_tools::SAVE_PROJECT, json!({})),
+        call(c, mcp_tools::EXPORT_IFC, json!({"file": "a.ifc"})),
+        call(c, mcp_tools::EXPORT_ENERGY, json!({"file": "a.idf"})),
+    ];
+    std::fs::write(dir.join("p.ddc"), "").unwrap();
+    c.live_file = Some(dir.join("p.ddc"));
+    said.push(call(c, mcp_tools::EXPORT_IFC, json!({"file": "there.ifc"})));
+    said.push(call(c, mcp_tools::EXPORT_IFC, json!({"file": "../out.ifc"})));
+    for out in &said {
+        assert!(out.is_error, "{}", out.text);
+        let v: J = serde_json::from_str(&out.text).expect("a JSON reply");
+        assert_eq!((v["status"].as_str(), v["code"].as_str()), (Some("refused"), Some("not_allowed")), "{v}");
+    }
+    wall(c, 0);
+    let page = agent(c, mcp_tools::JOURNAL_READ, json!({"limit": 1}));
+    assert!(page["total_after"].as_i64() >= Some(0), "{page}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
