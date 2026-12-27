@@ -96,6 +96,49 @@ fn one_more_floor_keeps_every_key_of_the_floors_below() {
     }
 }
 
+/// The air shaft of a school stands in a corner of its staff rooms and grows with the floors: the
+/// desks in its way move aside, none leaves and none stands in the shaft, and every air link still
+/// names an air terminal.
+#[test]
+fn furniture_in_the_way_of_the_air_shaft_moves_aside() {
+    const LOOSE: [&str; 3] = ["Desk", "Chair", "Locker Bank"];
+    for floors in [3, 4, 5] {
+        let build = |hvac: bool| {
+            let v = json!({"typology": "school", "floors": floors, "services": {"hvac": hvac}});
+            build_project(&parse_spec(&v).unwrap_or_else(|e| panic!("{e}"))).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (bare, p) = (build(false), build(true));
+        for (k, (a, b)) in bare.storeys.iter().zip(&p.storeys).enumerate() {
+            let staff = |s: &ddc_gen::project::PStorey| {
+                let l = &s.layout;
+                let i = s.rooms.iter().position(|r| r.kind == ddc_gen::project::RoomKind::Staff)?;
+                let (xs, ys): (Vec<f64>, Vec<f64>) = l.rooms[i].polygon.iter().copied().unzip();
+                let (lo, hi) = (|v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min), |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max));
+                let (x, y) = ((lo(&xs), hi(&xs)), (lo(&ys), hi(&ys)));
+                let inside = |f: &&ddc_gen::GFixture| f.at.0 > x.0 && f.at.0 < x.1 && f.at.1 > y.0 && f.at.1 < y.1;
+                let mut names: Vec<String> =
+                    l.fixtures.iter().filter(inside).filter(|f| LOOSE.contains(&f.family)).map(|f| format!("{} {}", f.family, f.ty)).collect();
+                names.sort();
+                Some((names, x, y))
+            };
+            let (Some(was), Some(is)) = (staff(a), staff(b)) else { continue };
+            eprintln!("school {floors} floors, storey {}: staff room {:?} x {:?}, furniture {:?} -> {:?}, shafts {:?}", k + 1, is.1, is.2, was.0, is.0, b.layout.shafts);
+            assert_eq!(was.0, is.0, "school of {floors}, storey {}", k + 1);
+            for s in b.layout.shafts.iter().filter(|s| s.kind == ddc_gen::ShaftKind::Duct) {
+                let (a, c) = (s.ring[0], s.ring[2]);
+                let hit = b.layout.fixtures.iter().find(|f| {
+                    LOOSE.contains(&f.family) && f.at.0 > a.0.min(c.0) && f.at.0 < a.0.max(c.0) && f.at.1 > a.1.min(c.1) && f.at.1 < a.1.max(c.1)
+                });
+                assert!(hit.is_none(), "school of {floors}, storey {}: {hit:?} stands in the shaft {:?}", k + 1, s.ring);
+            }
+        }
+        for l in p.hvac.links.iter().filter(|l| l.storey < p.storeys.len()) {
+            let f = &p.storeys[l.storey].layout.fixtures[l.fixture];
+            assert!(!LOOSE.contains(&f.family) && f.z > 0.5, "school of {floors}: an air link names {} {:?}", f.family, f.at);
+        }
+    }
+}
+
 /// The gate case: one unit mix changed on one floor keeps 95 % of all keys.
 #[test]
 fn one_floor_changed_keeps_95_percent_of_all_keys() {
