@@ -68,6 +68,7 @@ pub fn recent_bar(
     use ddc_ui::theme::{space, stroke, Role};
     use ddc_ui::widgets;
     // beside the assistant card and above its folded button
+    let filled = crate::ai::ui::card::fills(area);
     let area = crate::ai::ui::card::recent_area(area);
     let now = ctx.input(|i| i.time);
     let seq = frecency::with(|u| u.seq);
@@ -87,7 +88,9 @@ pub fn recent_bar(
         .filter(|i| app.sh.reg.get(i).is_some())
         .collect();
     // what is selected is worked on now: the strip stays off the drawing until Esc
-    let over = !hold && !app.ed.selection.is_empty();
+    // over a card that fills the drawing only the status bar's button brings it, to stay in reach
+    let shut = filled && app.sbar.recent.rect.is_none();
+    let over = !hold && (shut || !app.ed.selection.is_empty());
     let show = wanted && super::idle(app) && !ids.is_empty() && !over;
     let fade = ctx.animate_bool_with_time(
         egui::Id::new("ddc.quick.bar.fade"),
@@ -315,6 +318,37 @@ mod tests {
                 assert!(!chip.ends_with('…'), "{lang:?}: '{chip}' is cut");
             }
         }
+    }
+
+    /// With the assistant card over all of the drawing the strip does not come by itself, and
+    /// asked for in the status bar it stands above the card's input.
+    #[test]
+    fn recent_strip_leaves_the_chat_input_free() {
+        use crate::ai::ui::card;
+        let mut app = crate::layout_contract::app_in(ddc_ui::Lang::De);
+        let area = egui::Rect::from_min_max(egui::pos2(36.0, 96.0), egui::pos2(800.0, 492.0));
+        let card_at = area.shrink(8.0);
+        let input = egui::Rect::from_min_max(egui::pos2(card_at.left(), card_at.bottom() - 90.0), card_at.max);
+        let ctx = crate::layout_contract::font_ctx();
+        let mut draw = |app: &mut crate::shell::EditorApp, hold: bool| {
+            for _ in 0..4 {
+                card::set_cover(Some(card_at));
+                card::set_input(input);
+                app.sbar.recent.hold = hold;
+                let _ = ctx.run(Default::default(), |ctx| super::recent_bar(app, ctx, area, &mut vec![]));
+            }
+            app.sbar.recent.rect()
+        };
+        draw(&mut app, false);
+        ddc_ui::frecency::note("mgr.scope");
+        let own = draw(&mut app, false);
+        let asked = draw(&mut app, true);
+        let reached = draw(&mut app, false);
+        card::set_cover(None);
+        assert_eq!(own, None, "after a command, over the card");
+        let r = asked.expect("the strip is asked for");
+        assert!(!r.intersects(input) && area.contains_rect(r), "{r:?} on the input {input:?}");
+        assert_eq!(reached, asked, "gone on the way from the button up to it");
     }
 
     /// The strip is drawn clear of the zoom and fit chips of the plan below it.

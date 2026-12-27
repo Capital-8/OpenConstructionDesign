@@ -344,10 +344,13 @@ pub fn holds_focus(ctx: &egui::Context) -> bool {
 thread_local! {
     /// The input of the panel in this frame, open card or pinned.
     static INPUT: Cell<Option<Rect>> = const { Cell::new(None) };
+    /// The same for the recent-commands bar, which reads it before the messages do.
+    static UNDER_BAR: Cell<Option<Rect>> = const { Cell::new(None) };
 }
 
-pub(super) fn set_input(r: Rect) {
+pub(crate) fn set_input(r: Rect) {
     INPUT.with(|c| c.set(Some(r)));
+    UNDER_BAR.with(|c| c.set(Some(r)));
 }
 
 /// What pop-up messages keep off, best first: the card, or at least its input; the folded button.
@@ -374,11 +377,21 @@ pub fn bar_lift(area: Rect) -> f32 {
     hud_lift(Rect::from_min_max(area.min, pos2(area.center().x, area.max.y)))
 }
 
-/// The room of the recent-commands bar: beside the open card, above the folded button.
+/// The room of the recent-commands bar: beside the open card, above the folded button. Where the
+/// card leaves no room beside it, above its input.
 pub fn recent_area(area: Rect) -> Rect {
     let mut r = free_part(area);
     r.max.y -= bar_lift(r);
+    let input = UNDER_BAR.with(Cell::take);
+    if let Some(i) = input.filter(|i| fills(area) && i.intersects(r)) {
+        r.max.y = (i.top() - GAP).max(r.min.y);
+    }
     r
+}
+
+/// The open card leaves no part of `area` to work in.
+pub fn fills(area: Rect) -> bool {
+    cover().is_some_and(|c| free_of(area, c).intersects(c))
 }
 
 /// A 3D camera framing `b` inside the free part of `pane` instead of all of it.

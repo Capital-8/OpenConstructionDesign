@@ -1299,6 +1299,23 @@ fn the_recent_commands_bar_keeps_clear_of_the_card_and_its_button() {
     set_pill(None);
 }
 
+/// In the smallest window the card takes all of the views: the bar goes above its input.
+#[test]
+fn the_recent_commands_bar_keeps_off_the_input_of_a_card_over_all_views() {
+    let v = views(800.0, 520.0);
+    let whole = v.shrink(GAP);
+    let input = Rect::from_min_max(pos2(whole.left(), whole.bottom() - 90.0), whole.max);
+    set_pill(None);
+    set_cover(Some(whole));
+    set_input(input);
+    assert!(fills(v) && recent_area(v).bottom() <= input.top(), "over the input");
+    let wide = views(1920.0, 1080.0);
+    set_input(input);
+    assert!(!fills(wide) && !recent_area(wide).intersects(whole), "a bigger window has room beside it");
+    set_cover(None);
+    assert!(!fills(v));
+}
+
 #[test]
 fn ctrl_j_passes_only_with_the_keyboard_in_the_assistant() {
     for (layer, want) in [("ddc.ai.card", true), ("ddc.ai.card.button", true), ("another.window", false)] {
