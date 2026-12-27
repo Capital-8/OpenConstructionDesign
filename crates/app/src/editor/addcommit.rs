@@ -55,7 +55,7 @@ fn input() -> std::path::PathBuf {
 #[test]
 fn add_commit_moves_frames_not_clones() {
     let mut e = Editor::new_in_memory().unwrap();
-    let fr = Arc::new(frames());
+    let fr = Arc::new(frames().into());
     e.apply_import_arc(&input(), fr, false).unwrap();
     match e.undo.last() {
         Some(Cmd::Import(_, kept, _)) => assert_eq!(Arc::strong_count(kept), 1),
@@ -67,7 +67,7 @@ fn add_commit_moves_frames_not_clones() {
 fn add_ui_apply_is_one_tx_one_undo() {
     let mut e = Editor::new_in_memory().unwrap();
     let before = e.undo.len();
-    e.apply_import_arc(&input(), Arc::new(frames()), false)
+    e.apply_import_arc(&input(), Arc::new(frames().into()), false)
         .unwrap();
     assert_eq!(e.undo.len(), before + 1);
     match e.undo.last() {
@@ -106,7 +106,7 @@ fn add_memory_model_one_undo() {
     let mut e = Editor::new_in_memory().unwrap();
     let old = e.level;
     let (steps, n) = (e.undo.len(), ops(&e));
-    e.apply_import_arc(&input(), Arc::new(frames()), true)
+    e.apply_import_arc(&input(), Arc::new(frames().into()), true)
         .unwrap();
     assert_eq!(e.undo.len(), steps + 1);
     assert_eq!(ops(&e), n + 1, "import and tidy are one journal record");
