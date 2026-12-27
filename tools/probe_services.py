@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """One-off: why form_ziggurat changed, and what differs in data_house. Never joins."""
 import collections, difflib, glob, os, re, subprocess
 
