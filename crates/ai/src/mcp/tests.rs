@@ -1719,10 +1719,10 @@ fn the_instructions_and_the_edit_tool_say_which_units_a_length_is_read_in() {
     let (_h, mut c, _) = start();
     let d = c.request("server/discover", json!({})).unwrap().json();
     let said = d["result"]["instructions"].as_str().unwrap();
-    for part in ["metres", "y up on the plan", "counter-clockwise", "category:number", "project units"] {
+    for part in ["metres", "y up on the plan", "counter-clockwise", "category:number", "with its unit", "inches"] {
         assert!(said.contains(part), "{part} not said: {said}");
     }
     let set = tools::describe_tool("update_elements").unwrap()["inputSchema"]["properties"]["set"]["description"].to_string();
-    assert!(set.contains("metres") && set.contains("project units"), "{set}");
+    assert!(set.contains("with its unit") && set.contains("inches") && set.contains("metres"), "{set}");
 }
 

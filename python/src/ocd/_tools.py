@@ -1466,7 +1466,7 @@ class Tools:
         """
         return self._run("drop_item", {"item": item})
 
-    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -1475,8 +1475,7 @@ class Tools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges; link_walls: floor edges that
-            already lie on a wall axis or face of its level follow that wall
+            whose wall was deleted become free edges
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -3992,9 +3991,12 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value; numbers plain (1.5). Numeric ones also
-            take "+0.5 m", "-10%", "x1.2"; elements that cannot take it are skipped.
-            More: help field_notes
+            set: Field or parameter to new value. Write a length with its unit ("5 m",
+            "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
+            project: inches) for width, height, sill, along, length, thickness, offset
+            and family lengths, metres for other lengths. Numeric ones also take "+0.5
+            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
@@ -5019,7 +5021,7 @@ class AsyncTools:
         """
         return await self._run("drop_item", {"item": item})
 
-    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -5028,8 +5030,7 @@ class AsyncTools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges; link_walls: floor edges that
-            already lie on a wall axis or face of its level follow that wall
+            whose wall was deleted become free edges
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -7545,9 +7546,12 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value; numbers plain (1.5). Numeric ones also
-            take "+0.5 m", "-10%", "x1.2"; elements that cannot take it are skipped.
-            More: help field_notes
+            set: Field or parameter to new value. Write a length with its unit ("5 m",
+            "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
+            project: inches) for width, height, sill, along, length, thickness, offset
+            and family lengths, metres for other lengths. Numeric ones also take "+0.5
+            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person

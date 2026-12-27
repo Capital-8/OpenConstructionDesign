@@ -57,8 +57,9 @@ Writes never change the model directly: they go to your draft, which only the pe
 Reads see the model with your draft on top. Group related writes with changeset_begin and changeset_commit; \
 draft_status shows what waits, request_apply puts the draft before the person, discard_draft rejects it. \
 Units and axes: coordinates are metres, x right and y up on the plan, z up; angles are degrees, counter-clockwise. \
-An element is written category:number (wall:5, level:3). project_info names the project units: filter text and a \
-length given as text (\"5\") are read in them, a length given as a JSON number is metres. \
+An element is written category:number (wall:5, level:3). Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres. Text without a unit is read by \
+field: mm (imperial project: inches, see project_info) for width, height, sill, along, length, thickness, offset \
+and family lengths, also in filters; metres for other lengths and project parameters. \
 Where a tool text says `help <topic>`, read the resource ddc://help/<topic> (or call use_tool with name help and {topic}).";
 
 /// What the server tells every agent at the start: the rules of the drafts and the working method.
