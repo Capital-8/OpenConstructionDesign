@@ -1815,6 +1815,9 @@ impl EditorApp {
             let scene = p.step(&self.view.camera, &selected, &cut, full)?;
             Some((scene, p.targets.clone()))
         });
+        if self.paged.as_ref().is_some_and(|p| p.take_crash()) {
+            self.sh.toasts.push(ddc_ui::notify::Level::Warning, crate::jobs::internal_error(), None);
+        }
         self.view.simplified = self.paged.as_ref().and_then(|p| match p.view_only {
             Some(need) => {
                 let gb = format!("{:.1}", need as f64 / f64::from(1u32 << 30));

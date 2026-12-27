@@ -184,10 +184,19 @@ pub struct Done {
     pub handles: Option<Vec<Handle>>,
 }
 
+/// [`Done::built`] of a rebuild that panicked; the window shows its own words for it.
+pub const CRASHED: &str = "rebuild crashed";
+
 fn work(job: Job, with_handles: bool) -> Done {
     let built = shape(&job.family, &job.types, &job.inst, job.lod);
     let handles = with_handles.then(|| handles(&job.family, &job.types, &job.inst));
     Done { job, built, handles }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Makes the next rebuild asked for from this thread panic.
+    static BOOM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -209,8 +218,18 @@ mod run {
             let token = crate::cancel::Token::new();
             let (tx, rx) = channel();
             let t = token.clone();
+            #[cfg(test)]
+            let boom = BOOM.with(|b| b.take());
             std::thread::spawn(move || {
-                let done = crate::cancel::scope(&t, || work(job, with_handles));
+                let lost = job.clone();
+                let done = crate::cancel::scope(&t, || {
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        #[cfg(test)]
+                        assert!(!boom, "boom");
+                        work(job, with_handles)
+                    }))
+                })
+                .unwrap_or_else(|_| Done { job: lost, built: Err(CRASHED.into()), handles: None });
                 // a stopped build may be a part of one
                 let _ = tx.send((!t.is_cancelled()).then_some(done));
             });
