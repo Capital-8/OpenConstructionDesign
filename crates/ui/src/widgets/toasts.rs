@@ -8,6 +8,16 @@ use super::{Button, Variant};
 use egui::{Align2, Rect, Sense, Vec2};
 
 const CARD_W: f32 = layout::TOAST_W;
+/// Widths of a choice toast cut to its title, tried in this order.
+const LINE_W: [f32; 2] = [244.0, 180.0];
+/// Its height before it was drawn once.
+const LINE_H: f32 = 44.0;
+/// Room to spare before the whole card comes back: the stack's place depends on its size.
+const BACK: f32 = 64.0;
+/// What the frame of a card adds to its width.
+const FRAME_W: f32 = 2.0 * (space::MD + crate::theme::stroke::HAIRLINE);
+/// The width a stack of whole cards takes.
+pub const STACK_W: f32 = CARD_W + FRAME_W;
 const ICON_W: f32 = icon_size::SM;
 const CLOSE_W: f32 = control::HIT_MIN;
 
@@ -73,6 +83,11 @@ fn measured_id() -> egui::Id {
     egui::Id::new("ddc.toasts.measured_h")
 }
 
+/// Whether the stack was drawn cut to titles, and its height when it last was whole.
+fn form_id() -> egui::Id {
+    egui::Id::new("ddc.toasts.form")
+}
+
 /// Time of the last aging frame and the wait asked for after it.
 fn clock_id() -> egui::Id {
     egui::Id::new("ddc.toasts.clock")
@@ -96,6 +111,9 @@ pub fn note_rows(room: f32, cards: usize, row_h: f32) -> usize {
     let card = (room - MORE_H) / cards.max(1) as f32 - space::SM - CARD_REST_H;
     ((card / row_h.max(1.0)).floor().max(0.0) as usize).clamp(TEXT_ROWS, NOTE_ROWS)
 }
+
+/// A choice toast also says where its choice is kept.
+const CHOICE_ROWS: usize = 5;
 
 /// Life to take off the toasts for `elapsed` seconds since the last frame, when that frame
 /// asked to be woken after `asked` seconds: a frame later than that (a stall) counts only
@@ -139,6 +157,25 @@ pub fn corner(screen: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> egui::Pos
     home
 }
 
+/// Whether a stack of `size` stands inside `room` and clear of all of `keep`.
+pub fn fits(room: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> bool {
+    let p = corner(room, bottom, size, keep);
+    let r = Rect::from_min_max(p - size, p);
+    r.left() >= room.left() && r.top() >= room.top() && !keep.iter().any(|k| k.is_positive() && r.intersects(*k))
+}
+
+/// The width of the cards: whole, or the first title width that fits; the narrowest if none does.
+/// `whole` and `line` are the heights of the stack in both forms. With nothing to
+/// keep off only the width counts: a low window does not cut it.
+pub fn width_in(room: Rect, bottom: f32, whole: f32, line: f32, keep: &[Rect]) -> f32 {
+    let ok = |w: f32, h: f32| fits(room, bottom, Vec2::new(w + FRAME_W, h), keep);
+    let alone = !keep.iter().any(|k| k.is_positive());
+    if alone && CARD_W + FRAME_W + space::MD <= room.width() || ok(CARD_W, whole) {
+        return CARD_W;
+    }
+    LINE_W.into_iter().find(|w| ok(*w, line)).unwrap_or(LINE_W[1])
+}
+
 /// Draw and age toasts. Returns what a clicked action runs: the toast's command when it has
 /// one, otherwise its label.
 pub fn show(
@@ -148,22 +185,24 @@ pub fn show(
     q: &mut Toasts,
     bottom: f32,
 ) -> Option<String> {
-    show_clear(ctx, th, cat, q, bottom, &[])
+    show_clear(ctx, th, cat, q, bottom, ctx.screen_rect(), &[])
 }
 
-/// As `show`, keeping the stack off `keep` (see [`corner`]).
+/// As `show`, in the corner of `room` and keeping the stack off `keep` (see [`corner`]).
 pub fn show_clear(
     ctx: &egui::Context,
     th: &Theme,
     cat: &Catalog,
     q: &mut Toasts,
     bottom: f32,
+    room: Rect,
     keep: &[Rect],
 ) -> Option<String> {
     if q.live.is_empty() {
         ctx.data_mut(|d| {
             d.remove::<f32>(measured_id());
             d.remove::<(f64, f64)>(clock_id());
+            d.remove::<(bool, f32)>(form_id());
         });
         return None;
     }
@@ -189,12 +228,24 @@ pub fn show_clear(
     );
     let slide = slide_offset(enter, th.reduced_motion);
     let screen = ctx.screen_rect();
-    let size = Vec2::new(
-        CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE),
-        stack_height_in(ctx, shown.len(), q.overflow() > 0),
-    );
-    let at = corner(screen, bottom, size, keep) - screen.right_bottom();
-    let room = screen.height() + at.y;
+    let high = stack_height_in(ctx, shown.len(), q.overflow() > 0);
+    let (was_line, whole) = ctx.data(|d| d.get_temp::<(bool, f32)>(form_id())).unwrap_or((false, high));
+    let whole = if was_line { whole } else { high };
+    let card_w = if q.one_line {
+        let (need, line) = if was_line { (whole + BACK, high) } else { (whole, LINE_H) };
+        width_in(room, bottom, need, line, keep)
+    } else {
+        CARD_W
+    };
+    let line = card_w < CARD_W;
+    ctx.data_mut(|d| d.insert_temp(form_id(), (line, whole)));
+    if line != was_line {
+        // the height of the new form is known after this frame
+        ctx.request_repaint();
+    }
+    let size = Vec2::new(card_w + FRAME_W, if line == was_line { high } else if line { LINE_H } else { whole });
+    let at = corner(room, bottom, size, keep) - screen.right_bottom();
+    let free = screen.height() + at.y;
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())
@@ -219,7 +270,7 @@ pub fn show_clear(
                     .corner_radius(th.radius("lg"))
                     .shadow(th.shadow(2))
                     .show(ui, |ui| {
-                        ui.set_width(CARD_W);
+                        ui.set_width(card_w);
                         ui.spacing_mut().item_spacing = Vec2::new(space::SM, space::XS);
                         ui.horizontal_top(|ui| {
                             // the level is told by the icon shape, the colour only backs it up
@@ -236,8 +287,23 @@ pub fn show_clear(
                                 text += &format!("  ×{}", t.count);
                             }
                             ui.scope(|ui| {
-                                ui.set_width(CARD_W - ICON_W - CLOSE_W - space::LG);
+                                ui.set_width(card_w - ICON_W - CLOSE_W - space::LG);
                                 let body = ui.vertical(|ui| {
+                                    if let Some(a) = t.actions.iter().find(|a| a.primary).filter(|_| line) {
+                                        // the title alone: it opens what the first button does
+                                        let g = super::text::elide(ui, &text, th.font(Role::BodyStrong), th.c("accent"), ui.available_width());
+                                        let h = g.size().y.max(CLOSE_W);
+                                        let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
+                                        ui.painter().galley(egui::pos2(r.left(), r.center().y - g.size().y / 2.0), g, th.c("accent"));
+                                        ui.ctx().data_mut(|d| d.insert_temp(button_rect_id(i, &a.command), r));
+                                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
+                                        let tip = format!("{text}\n{}", t.details.as_deref().unwrap_or_default());
+                                        if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip.trim_end()).clicked() {
+                                            action = Some(a.command.clone());
+                                            chose = Some(li);
+                                        }
+                                        return;
+                                    }
                                     // a choice toast leads with a title, its line explains it
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
@@ -245,11 +311,14 @@ pub fn show_clear(
                                     let rows = if t.level == Level::Error {
                                         TEXT_ROWS
                                     } else {
-                                        note_rows(room, shown.len(), row_h)
+                                        note_rows(free, shown.len(), row_h)
                                     };
                                     super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), rows);
+                                    let rows = if t.actions.is_empty() { DETAIL_ROWS } else { CHOICE_ROWS };
+                                    // a narrow choice without a first button still says all of it
+                                    let rows = if line && !t.actions.is_empty() { 4 * rows } else { rows };
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
-                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), DETAIL_ROWS);
+                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), rows);
                                     }
                                 });
                                 body_rect = body.response.rect;
@@ -271,7 +340,7 @@ pub fn show_clear(
                         });
                         let copyable = t.level == Level::Error;
                         if t.action.is_some() || copyable {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 if let Some(a) = &t.action {
                                     let b = Button::new(a, Variant::Quiet).show(ui, th);
@@ -295,7 +364,7 @@ pub fn show_clear(
                                 }
                             });
                         }
-                        if !t.actions.is_empty() {
+                        if !t.actions.is_empty() && !(line && t.actions.iter().any(|a| a.primary)) {
                             ui.add_space(space::XS);
                             ui.horizontal_wrapped(|ui| {
                                 ui.add_space(ICON_W + space::SM);
@@ -375,6 +444,30 @@ mod tests {
     use super::*;
     use crate::notify::Level;
     use egui::{Event, Key, RawInput};
+
+    #[test]
+    fn a_choice_shrinks_to_its_title_only_where_the_whole_one_covers_something() {
+        let rect = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
+        let width = |room: Rect, keep: &[Rect]| width_in(room, 24.0, 130.0, LINE_H, keep);
+        // the plan of a 1366 x 768 window with the right panel open
+        let room = rect(40.0, 150.0, 1125.0, 740.0);
+        assert_eq!(width(room, &[]), CARD_W);
+        assert_eq!(width(rect(40.0, 150.0, 1125.0, 200.0), &[]), CARD_W, "a low room");
+        let slim = rect(300.0, 150.0, 600.0, 740.0);
+        let got = width(slim, &[]);
+        assert!(got < CARD_W && fits(slim, 24.0, Vec2::new(got + FRAME_W, LINE_H), &[]), "a narrow plan: {got}");
+        assert_eq!(width(room, &[rect(737.0, 162.0, 1113.0, 728.0)]), CARD_W, "beside the card in its corner");
+        // the card at every place and width it can have there: something always fits
+        for w in [320.0, 376.0, 488.0] {
+            for k in 0..=20 {
+                let x = 52.0 + (1113.0 - 52.0 - w) * k as f32 / 20.0;
+                let card = rect(x, 162.0, x + w, 728.0);
+                let got = width(room, &[card]);
+                assert!(fits(room, 24.0, Vec2::new(got + FRAME_W, if got < CARD_W { LINE_H } else { 130.0 }), &[card]), "{card:?}");
+            }
+        }
+        assert!(width(room, &[rect(394.0, 162.0, 770.0, 728.0)]) < CARD_W, "a card in the middle");
+    }
 
     #[test]
     fn the_stack_keeps_off_what_must_stay_free() {
