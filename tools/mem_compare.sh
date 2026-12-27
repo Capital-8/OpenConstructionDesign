@@ -1,0 +1,85 @@
+#!/bin/bash
+# Run-only: import and save-into-source of the 2.1.3 tree (BASE) and of this one, one 100k-wall project.
+set -euo pipefail
+BASE=a5fd4a5d7
+ROOT=$PWD; W=/tmp/cmp; mkdir -p "$W"
+exes() { # $1 = tree, $2 = target dir
+  (cd "$1" && CARGO_TARGET_DIR=$2 cargo test --release --locked --no-run --message-format=json -p ddc-io --test mem_compare) |
+    python3 -c 'import json,sys
+for l in sys.stdin:
+    m = json.loads(l) if l.startswith("{") else {}
+    if m.get("reason") == "compiler-artifact" and m.get("executable") and m["target"]["name"] == "mem_compare":
+        print(m["executable"])'
+}
+fix=$(exes "$ROOT" "$ROOT/target")
+git worktree add -f "$W/base" $BASE
+cp crates/io/tests/mem_compare.rs "$W/base/crates/io/tests/"
+base=$(exes "$W/base" "$W/target-base")
+run() { # $1 = side, $2 = step, $3 = file it leaves; sets secs and rss
+  local exe=$base; [ $1 = fix ] && exe=$fix
+  CMP_DIR=$W CMP_STEP=$2 CMP_OUT=$3 /usr/bin/time -f "%M" -o "$W/rss" \
+    "$exe" --ignored --nocapture --exact cmp_step > "$W/out" || { tail -n 30 "$W/out"; exit 1; }
+  secs=$(grep -o 'secs=[0-9.]*' "$W/out" | cut -d= -f2); rss=$(cat "$W/rss")
+}
+run base gen "$W/unused"
+(cd "$W" && python3 -c 'import zipfile
+with zipfile.ZipFile("src.ifczip", "w", zipfile.ZIP_DEFLATED) as z: z.write("src.ifc")')
+ls -l "$W"/src.ifc "$W"/src.ifczip
+: > "$W/figures.txt"
+one() { # $1 = step, $2 = extension of what it leaves
+  for n in 1 2 3; do
+    for side in base fix; do
+      rm -f "$W/$side.$1.$2"*
+      [ $2 = ddc ] || cp "$W/edited.ddc" "$W/edited.run.ddc"
+      run $side $1 "$W/$side.$1.$2"
+      echo "$side $1 $n $secs $rss" | tee -a "$W/figures.txt"
+    done
+  done
+}
+for step in import zip phase bridge; do one $step ddc; done
+# one edited model for both sides, so that the patched files can be compared byte for byte
+cp "$W/base.import.ddc" "$W/edited.ddc"
+run base edit "$W/edited.ddc"
+for step in patch save; do one $step ifc; done
+cp "$W/figures.txt" mem_compare.txt
+python3 - "$W" <<'PY' | tee -a mem_compare.txt
+import sqlite3, statistics, sys
+w = sys.argv[1]
+rows = [l.split() for l in open(w + "/figures.txt")]
+med = lambda s, k, i: statistics.median(float(r[i]) for r in rows if r[0] == s and r[1] == k)
+bad = []
+
+def tables(path):
+    c = sqlite3.connect(path)
+    c.text_factory = bytes
+    names = [n.decode() for (n,) in c.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    return {n: sorted(map(repr, c.execute(f'SELECT * FROM "{n}"'))) for n in names}
+
+def lines(path):  # the header line carries the time of writing
+    return [l for l in open(path, "rb").read().split(b"\n") if not l.startswith(b"FILE_NAME")]
+
+for step in ("import", "zip", "phase", "bridge", "patch", "save"):
+    t0, t1 = med("base", step, 3), med("fix", step, 3)
+    print(f"{step}: median secs {t0:.3f} -> {t1:.3f} ({(t1 / t0 - 1) * 100:+.1f}%), "
+          f"peak MB {med('base', step, 4) / 1024:.0f} -> {med('fix', step, 4) / 1024:.0f}")
+    if t1 > t0 * 1.05:
+        bad.append(f"{step} more than 5 % slower")
+    if step in ("patch", "save"):
+        a, b = lines(f"{w}/base.{step}.ifc"), lines(f"{w}/fix.{step}.ifc")
+        diff = [(x, y) for x, y in zip(a, b) if x != y]
+        print(f"{step}: lines {len(a)} / {len(b)}, differing {len(diff)}")
+        if a != b:
+            print("  first:", diff[:2])
+            bad.append(f"{step} bytes differ")
+    else:
+        a, b = tables(f"{w}/base.{step}.ddc"), tables(f"{w}/fix.{step}.ddc")
+        diff = sorted(n for n in a.keys() | b.keys() if a.get(n) != b.get(n))
+        print(f"{step}: tables {len(a)} / {len(b)}, rows {sum(map(len, a.values()))} / "
+              f"{sum(map(len, b.values()))}, differing {diff}")
+        for n in diff:
+            only = sorted(set(a.get(n, [])) ^ set(b.get(n, [])))
+            print(f"  {n}: {len(only)} rows, e.g. {[r[:200] for r in only[:2]]}")
+            bad.append(f"{step} {n} differs")
+print("FAILED: " + "; ".join(bad) if bad else "OK")
+sys.exit(1 if bad else 0)
+PY
