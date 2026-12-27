@@ -165,6 +165,8 @@ pub struct Motion {
     one_shot: bool,
     /// Each view has its own: the time from one of its frames to its next.
     pub pace: Pace,
+    /// Groups the budget of this view's last frame showed as one block.
+    pub blocks: std::collections::HashSet<u64>,
 }
 
 impl Motion {
@@ -208,6 +210,8 @@ pub struct Pace {
     limit: Option<u64>,
     /// When the last moving frame began and what it drew.
     last: Option<(web_time::Instant, u64)>,
+    /// The interval before this one, ms; 0 when there is none.
+    gap: f32,
 }
 
 impl Pace {
@@ -218,8 +222,13 @@ impl Pace {
     /// A frame begins. `busy`: the adapter had work until now, so the time since the last frame is
     /// what that frame took, not a pause between two moves of the mouse.
     pub fn begin(&mut self, now: web_time::Instant, moving: bool, busy: bool, c: &PerfConfig) {
+        // a button held still leaves one long interval: only two in a row count as slow frames
+        let gap = std::mem::take(&mut self.gap);
         if let (true, true, Some((at, drawn))) = (moving, busy, self.last) {
-            self.took(now.duration_since(at).as_secs_f32() * 1000.0, drawn, c);
+            self.gap = now.duration_since(at).as_secs_f32() * 1000.0;
+            if gap > 0.0 {
+                self.took(self.gap.min(gap), drawn, c);
+            }
         }
         self.last = moving.then_some((now, 0));
     }
@@ -1066,7 +1075,20 @@ mod tests {
         assert_eq!(p.limit(&c), c.tris_moving, "the view was at rest");
         p.drew(c.tris_moving);
         p.begin(at(17), true, true, &c);
+        p.drew(c.tris_moving);
+        p.begin(at(18), true, true, &c);
         assert!(p.limit(&c) < c.tris_moving);
+    }
+
+    #[test]
+    fn a_pause_in_a_held_drag_is_not_a_slow_frame() {
+        let c = PerfConfig::default().for_class(GpuClass::Cpu);
+        let (mut p, t) = (Pace::default(), web_time::Instant::now());
+        for ms in [0, 400, 800, 5800, 6200, 6600] {
+            p.begin(t + std::time::Duration::from_millis(ms), true, true, &c);
+            p.drew(c.tris_moving);
+            assert_eq!(p.limit(&c), c.tris_moving, "the pause before {ms} ms lowered the detail");
+        }
     }
 
     #[test]
