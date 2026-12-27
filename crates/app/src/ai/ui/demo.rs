@@ -512,3 +512,12 @@ pub fn ask(app: &mut EditorApp, arg: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// Opens the question whether `who` may get pictures; `None` takes it and the panel away (tests).
+#[doc(hidden)]
+pub fn picture_question(who: Option<&str>) {
+    with(|st| {
+        st.open = who.is_some();
+        st.picture_ask = who.map(|w| (w.to_string(), w.to_string()));
+    });
+}

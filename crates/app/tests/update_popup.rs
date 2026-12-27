@@ -1012,6 +1012,45 @@ fn update_first_request_waits_for_the_line_after_a_start_with_a_file() {
     assert!(!note(&w));
 }
 
+/// The delay counts only while the line can be read: the question about pictures stands where no
+/// message has room beside it, before the line was shown or after.
+#[test]
+fn update_first_request_waits_while_a_question_hides_the_line() {
+    use ddc_app::ai::ui::demo::picture_question;
+    let _g = alone();
+    let who = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    for told_before in [true, false] {
+        left(None, false);
+        let _ = std::fs::remove_file(folder().join("update_told.txt"));
+        let mut w = person(false);
+        w.size = egui::vec2(800.0, 520.0);
+        w.frames(12);
+        assert!(note(&w), "no line in the corner of a small window");
+        let at = format!("told before {told_before}");
+        picture_question(Some(&who));
+        if !told_before {
+            std::fs::remove_file(folder().join("update_told.txt")).unwrap();
+            update::restart();
+            update::rehearse();
+        }
+        w.frames(5);
+        let title = w.a.sh.cat.t("ai.pictures.title");
+        assert!(w.texts.contains(&title), "{at}: no question in {:?}", w.texts);
+        assert!(!note(&w) && !told(&w), "{at}: the line is in the list and not on screen");
+        for _ in 0..3 {
+            w.t += update::AUTO_DELAY_SECS as f64;
+            w.frames(3);
+            assert!(!update::checking(), "{at}: asked while the line was hidden");
+        }
+        assert_eq!(folder().join("update_told.txt").exists(), told_before, "{at}: what counts as told");
+        picture_question(None);
+        w.frames(5);
+        assert!(note(&w), "{at}: the line is back after the answer");
+        assert!(!update::checking(), "{at}: asked at once after the answer");
+        assert!(asks_now(&mut w), "{at}: the line was there for its time");
+    }
+}
+
 #[test]
 fn update_line_waits_for_the_card_of_an_empty_model() {
     let _g = alone();
