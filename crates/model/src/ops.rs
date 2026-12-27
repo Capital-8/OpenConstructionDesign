@@ -435,6 +435,86 @@ impl Inv {
         self.0.iter().filter_map(row).collect()
     }
 
+    /// Drops the restores that would write a row back exactly as it stands. Call it with the note
+    /// complete and the rows final. Tables that any other statement edits keep all of theirs.
+    pub(crate) fn drop_unchanged(&mut self, db: &Connection) -> Result<(), Error> {
+        use std::collections::{HashMap, HashSet};
+        fn name(rest: &str) -> Option<&str> {
+            let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))?;
+            (end > 0 && !rest[end..].starts_with('.')).then(|| &rest[..end])
+        }
+        // (table, columns) of a restore taken by `restore_where`
+        fn image(sql: &str) -> Option<(&str, &str)> {
+            let (head, _) = sql.split_once(STAMP)?;
+            let (table, rest) = head.strip_prefix("INSERT OR REPLACE INTO ")?.split_once('(')?;
+            let cols = rest.split_once(')')?.0;
+            cols.starts_with("rowid,").then_some((table, cols))
+        }
+        let mut edited = HashSet::new();
+        let mut marks: HashMap<&str, i64> = HashMap::new();
+        let mut deleted = HashSet::new();
+        let mut images: HashMap<(&str, i64), u32> = HashMap::new();
+        for (sql, args) in &self.0 {
+            let first = match args.first() {
+                Some(Value::Integer(r)) => Some(*r),
+                _ => None,
+            };
+            if let (Some((table, _)), Some(r)) = (image(sql), first) {
+                *images.entry((table, r)).or_default() += 1;
+                continue;
+            }
+            let heads = ["INSERT OR REPLACE INTO ", "INSERT OR IGNORE INTO ", "INSERT INTO ", "DELETE FROM ", "UPDATE "];
+            // a statement of another shape may change any table
+            let Some(rest) = heads.iter().find_map(|h| sql.strip_prefix(h)) else { return Ok(()) };
+            let Some(table) = name(rest) else { return Ok(()) };
+            match (&rest[table.len()..], first) {
+                (" WHERE rowid>?1", Some(r)) if sql.starts_with("DELETE") => {
+                    let m = marks.entry(table).or_insert(r);
+                    *m = (*m).min(r);
+                }
+                (" WHERE rowid=?1", Some(r)) if sql.starts_with("DELETE") => {
+                    deleted.insert((table, r));
+                }
+                _ => {
+                    edited.insert(table);
+                }
+            }
+        }
+        let mut same = vec![false; self.0.len()];
+        for (i, (sql, args)) in self.0.iter().enumerate() {
+            let (Some((table, cols)), Some(Value::Integer(r))) = (image(sql), args.first()) else {
+                continue;
+            };
+            if edited.contains(table)
+                || marks.get(table).is_some_and(|m| r > m)
+                || deleted.contains(&(table, *r))
+                || images[&(table, *r)] > 1
+            {
+                continue;
+            }
+            let mut st = db.prepare_cached(&format!("SELECT rowid, * FROM {table} WHERE rowid=?1"))?;
+            // a column added since the image would keep its value without the restore
+            if st.column_count() != args.len()
+                || !st.column_names().iter().skip(1).copied().eq(cols.split(',').skip(1))
+            {
+                continue;
+            }
+            let mut rows = st.query([*r])?;
+            let Some(row) = rows.next()? else { continue };
+            let mut equal = true;
+            for (n, was) in args.iter().enumerate() {
+                equal &= match (row.get::<_, Value>(n)?, was) {
+                    (Value::Real(a), Value::Real(b)) => a.to_bits() == b.to_bits(),
+                    (a, b) => a == *b,
+                };
+            }
+            same[i] = equal;
+        }
+        let mut same = same.into_iter();
+        self.0.retain(|_| same.next() != Some(true));
+        Ok(())
+    }
+
     /// Parts of one step list their snapshots of a row in either order, and undo replays top to
     /// bottom: the last restore of a row takes the image saved first, the state before the step.
     pub(crate) fn encode(&self) -> String {
@@ -751,7 +831,11 @@ impl Model {
         let _fin = crate::perf::span("model.op.log_commit");
         let inv = if derives && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
-        let inv = crate::mep::clash_gone(&tx, inv)?;
+        let mut inv = crate::mep::clash_gone(&tx, inv)?;
+        // a known file read again leaves most rows as they were, and their images were most of the note
+        if kind == "wall_import_ifc" {
+            inv.drop_unchanged(&tx)?;
+        }
         let meta = Meta {
             name: None,
             old: None,
@@ -1345,6 +1429,60 @@ mod snapshot_mark_tests {
         assert_eq!(n("SELECT count(*) FROM pparam_val"), 0);
         assert_eq!(n("SELECT count(*) FROM pparam"), 0);
         assert_eq!(n("SELECT count(*) FROM prop WHERE ref=7"), 0);
+    }
+}
+
+#[cfg(test)]
+mod unchanged_note_tests {
+    use crate::Model;
+
+    /// A known file read again: the note keeps the rows that changed and no others, and undo
+    /// still puts the changed ones back.
+    #[test]
+    fn a_reimport_notes_no_row_that_came_out_unchanged() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.batch_walls("wall_seed_test", |db| {
+            for (r, v) in [(7, "stays as it was"), (8, "before the file")] {
+                db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'k',?2,'')", rusqlite::params![r, v])?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        m.batch_walls_edit("wall_import_ifc", |db, s| {
+            for r in [7, 8] {
+                s.save(db, "prop", "ref", r)?;
+            }
+            db.execute("UPDATE prop SET value=value WHERE ref=7", [])?;
+            db.execute("UPDATE prop SET value='after the file' WHERE ref=8", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let note: String = m.db.query_row("SELECT inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+        assert!(note.contains("before the file"), "{note}");
+        assert!(!note.contains("stays as it was"), "{note}");
+        m.undo().unwrap();
+        let value = |r: i64| -> String { m.db.query_row("SELECT value FROM prop WHERE ref=?1", [r], |x| x.get(0)).unwrap() };
+        assert_eq!((value(7), value(8)), ("stays as it was".into(), "before the file".into()));
+    }
+
+    /// An unchanged row that another command of the note deletes first still needs its restore.
+    #[test]
+    fn a_restore_after_a_delete_of_its_row_stays() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.batch_walls("wall_seed_test", |db| {
+            db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',7,'k','kept','')", [])?;
+            Ok(())
+        })
+        .unwrap();
+        m.batch_walls_edit("wall_import_ifc", |db, s| {
+            s.push(super::Inv::default().sql("DELETE FROM prop WHERE ref=?1", vec![rusqlite::types::Value::Integer(7)]));
+            s.save(db, "prop", "ref", 7)?;
+            Ok(())
+        })
+        .unwrap();
+        m.undo().unwrap();
+        let n: i64 = m.db.query_row("SELECT count(*) FROM prop WHERE ref=7 AND value='kept'", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
     }
 }
 

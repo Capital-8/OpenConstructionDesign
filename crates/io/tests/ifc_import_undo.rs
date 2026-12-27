@@ -149,6 +149,26 @@ fn undo_of_an_import_keeps_zones_edited_or_made_by_hand() {
     assert_eq!(rows(&m, &ZONES), read, "the edits by hand undone too");
 }
 
+/// The same file read again changes nothing: its note holds no image of the walls as they stand,
+/// and taking it back leaves every row as it was.
+#[test]
+fn a_file_read_again_notes_no_unchanged_wall() {
+    const WALLS: &str = "SELECT * FROM wall";
+    let (p, _, _) = house();
+    let file = export_ifc(&p).unwrap();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, file.as_bytes()).unwrap();
+    let queries = [WALLS, "SELECT * FROM level", "SELECT kind, ref, key, value, unit FROM prop", LINKS];
+    let read = rows(&m, &queries);
+    import_ifc(&mut m, file.as_bytes()).unwrap();
+    assert_eq!(rows(&m, &queries), read, "the same file changes nothing");
+    let note: String = m.sql().query_row("SELECT inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+    eprintln!("note of the second read: {} bytes", note.len());
+    assert!(!note.contains("INSERT OR REPLACE INTO wall(rowid"), "{note}");
+    m.undo().unwrap();
+    assert_eq!(rows(&m, &queries), read, "the second read undone");
+}
+
 #[test]
 fn undo_of_an_import_brings_the_door_and_window_links_back() {
     let (mut p, _, walls) = house();
