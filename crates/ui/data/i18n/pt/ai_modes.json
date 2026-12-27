@@ -16,7 +16,7 @@
  "ai_modes.setup.mcp": "Conectar outros aplicativos",
  "ai_modes.setup.privacy": "As chaves ficam no armazenamento seguro do sistema. Nada é enviado até você enviar uma solicitação.",
  "ai_modes.privacy.local": "As solicitações ficam neste computador e na rede local. O aplicativo não envia dados de uso.",
- "ai_modes.privacy.cloud": "Somente suas solicitações vão para este serviço. O aplicativo não envia dados de uso nem treina com seus arquivos.",
+ "ai_modes.privacy.cloud": "Vão para este serviço as suas mensagens, os dados do projeto que o assistente consulta, imagens e o que ele lê dos arquivos anexados. O próprio aplicativo não envia dados de uso nem treina com seus arquivos.",
  "ai_modes.status.off": "Modelo não conectado",
  "ai_modes.status.local": "Modelo local conectado",
  "ai_modes.status.cloud": "Modelo conectado",

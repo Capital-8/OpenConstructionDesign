@@ -16,7 +16,7 @@
  "ai_modes.setup.mcp": "Koble til andre apper",
  "ai_modes.setup.privacy": "Nøkler blir i systemets sikre lagring. Ingenting sendes før du sender en forespørsel.",
  "ai_modes.privacy.local": "Forespørsler blir på denne datamaskinen og det lokale nettverket. Appen sender ingen bruksdata.",
- "ai_modes.privacy.cloud": "Bare forespørslene dine går til denne tjenesten. Appen sender ingen bruksdata og trener ikke på filene dine.",
+ "ai_modes.privacy.cloud": "Meldingene dine, prosjektdataene assistenten slår opp, bilder og det den leser fra vedlagte filer, går til denne tjenesten. Selve appen sender ingen bruksdata og trener ikke på filene dine.",
  "ai_modes.status.off": "Modell ikke tilkoblet",
  "ai_modes.status.local": "Lokal modell tilkoblet",
  "ai_modes.status.cloud": "Modell tilkoblet",
