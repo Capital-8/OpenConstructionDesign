@@ -652,6 +652,52 @@ mod tests {
     use crate::sections::tests::house;
 
     #[test]
+    fn categories_leave_out_other_options_and_carry_roof_and_ceiling_figures() {
+        use crate::{CeilingSpec, ColumnSpec, LayerSpec, Model, RoofKind, RoofSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let member_type = m.add_member_type("C", &crate::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let top = m.add_level("L2", 3.0).unwrap();
+        let columns: Vec<i64> = [(1.0, 1.0), (3.0, 1.0)]
+            .iter()
+            .map(|&at| {
+                let s = ColumnSpec {
+                    level,
+                    top_level: Some(top),
+                    member_type,
+                    structural: true,
+                    at,
+                    base_offset: 0.0,
+                    top_offset: 0.0,
+                    rotation: 0.0,
+                    top_at: None,
+                };
+                m.add_column(&s).unwrap()
+            })
+            .collect();
+        let (set, primary) = m.add_option_set("S", "A").unwrap();
+        let other = m.add_option(set, "B").unwrap();
+        m.add_to_option(primary, &[("col".into(), columns[0])]).unwrap();
+        m.add_to_option(other, &[("col".into(), columns[1])]).unwrap();
+        let slab_type = m.add_slab_type("T", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let outer = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
+        m.add_ceiling(&CeilingSpec { level, slab_type, height: 2.6, outer, holes: vec![] }).unwrap();
+
+        let all = m.level_totals().unwrap();
+        let of = |key: &str| all[0].categories.iter().find(|c| c.key == key).unwrap().clone();
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} for {b}");
+        assert_eq!(of("column").count, 1);
+        near(of("column").volume, 0.3 * 0.3 * 3.0);
+        near(of("roof").area, 80.0);
+        near(of("roof").volume, 80.0 * 0.2);
+        near(of("ceiling").area, 20.0);
+        near(of("ceiling").volume, 20.0 * 0.2);
+    }
+
+    #[test]
     fn totals_sum_levels_and_match_house() {
         let (m, _) = house();
         let lv = m.level_totals().unwrap();
