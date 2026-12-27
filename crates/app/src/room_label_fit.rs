@@ -260,10 +260,14 @@ pub fn build_layout(
 ) -> Vec<LabelEntry> {
     let idx = RoomIndex::new(rooms);
     let s = bucket_scale(bucket);
+    let mut by_id = std::collections::HashMap::with_capacity(rooms.len());
+    for r in rooms {
+        by_id.entry(r.id).or_insert(r);
+    }
     let mut out = Vec::with_capacity(centres.len());
     for &(c0, area) in centres {
         let Some(id) = idx.pick(c0) else { continue };
-        let Some(r) = rooms.iter().find(|r| r.id == id) else { continue };
+        let Some(&r) = by_id.get(&id) else { continue };
         let (w, h) = inscribed_box(c0, &r.rings);
         let area_s = area_text(area);
         let fit = fit_room_label(
