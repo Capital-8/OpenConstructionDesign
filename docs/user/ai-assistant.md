@@ -23,7 +23,7 @@ service of its own.
 - A network egress policy lists the hosts the editor may call. Without a configured provider
   the editor makes no AI requests.
 - What is sent: your request and the model context needed for it (element lists,
-  parameters). Use a local server if the model must not leave your machine.
+  parameters), pictures of the model, and files you attach when the assistant reads them. Use a local server if the model must not leave your machine.
 
 ## Tips
 

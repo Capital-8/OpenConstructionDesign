@@ -691,6 +691,10 @@ pub struct PanelUi {
     once_host: Option<String>,
     /// "Once" on the data card covers pictures for that address until the project changes.
     once_pictures: Option<(String, bool)>,
+    /// The address whose pictures were allowed when the gate was last read.
+    pictures_for: Option<String>,
+    /// The talk was ended by a withdrawn permission; the next frame says so.
+    pictures_cut: bool,
     /// The person's kept answers, as the settings window lists them.
     pictures_known: crate::ai::picture_consent::Answers,
     /// The address or agent the picture question is about: its key and the name shown.
@@ -944,6 +948,7 @@ impl PanelUi {
             None => project && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
         });
         self.snapshots.store(on, Ordering::Relaxed);
+        self.end_withdrawn(on, key.as_ref().map(|k| k.0.clone()));
         // the data card's box: a saved no stays unticked, as the card spells out what goes
         if self.consent.is_none() {
             let kept = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
@@ -951,10 +956,26 @@ impl PanelUi {
         }
     }
 
+    /// Earlier pictures go again with every request of a talk, so it ends with the permission for
+    /// its address, as after the project's switch in the settings. What is not sent yet stays.
+    fn end_withdrawn(&mut self, on: bool, address: Option<String>) {
+        let was = std::mem::replace(&mut self.pictures_for, address.clone().filter(|_| on));
+        let talk = || with_session(|s| s.is_some()) && !super::mcp_bridge::session_is_inert();
+        if !on && was.is_some() && was == address && talk() {
+            self.close_steps(None);
+            self.end_session();
+            self.pictures_cut = true;
+        }
+    }
+
     /// Once a frame: the gate, then what the worker did not get a picture for.
     fn picture_frame(&mut self, app: &mut EditorApp) {
         use crate::ai::picture_consent::{self, Skip};
         self.sync_pictures(app);
+        if std::mem::take(&mut self.pictures_cut) {
+            self.pictures_told.remove("ai.pictures.off");
+            self.tell_picture(app, "ai.pictures.off");
+        }
         self.pictures_known = app.prefs.ai_pictures.clone();
         for skip in picture_consent::take_skipped() {
             // an answer can only narrow the project's switch: without it there is nothing to ask
@@ -989,10 +1010,14 @@ impl PanelUi {
 
     fn set_pictures(&mut self, app: &mut EditorApp, key: String, allow: bool) {
         audit(app, if allow { "pictures_allowed" } else { "pictures_refused" }, &key);
+        // "once" stands beside an answer for someone else, and beside a yes the project does not carry
+        let carried = connect::snapshots_for(&app.ed.model, self.active());
+        if self.once_pictures.as_ref().is_some_and(|o| o.0 == key && (o.1 != allow || carried)) {
+            self.once_pictures = None;
+        }
         app.prefs.ai_pictures.insert(key, allow);
         app.prefs.save();
         self.picture_ask = None;
-        self.once_pictures = None;
         self.pictures_known = app.prefs.ai_pictures.clone();
         self.sync_pictures(app);
     }
