@@ -163,8 +163,7 @@ fn wall_line(db: &Connection, wall: i64, face: LinkFace, offset: f64) -> Result<
         [wtype],
         |r| r.get(0),
     )?;
-    // offset0 is the right face
-    let left = crate::walls::wall_offset0_or_centred(off0, t) + t;
+    let left = off0.unwrap_or(t / 2.0);
     let s = match face {
         LinkFace::Axis => 0.0,
         _ if t <= 0.0 => return Ok(Src::Bad),
