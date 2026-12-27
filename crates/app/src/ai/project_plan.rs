@@ -2572,7 +2572,8 @@ fn sync_ducts(
     let mut runs = vec![];
     let mut hood_run = first_hood;
     for (storey, sys, points, size, bend, insulation) in &pieces {
-        let sys = if *sys / 2 == usize::from(project::HOOD_NET) {
+        let hood = *sys / 2 == usize::from(project::HOOD_NET);
+        let sys = if hood {
             hood_run += 1;
             hood_run - 1
         } else {
@@ -2594,6 +2595,8 @@ fn sync_ducts(
         let pts = stepped.as_ref().unwrap_or(points).iter().map(|q| (q.0, q.1, base + q.2)).collect();
         let mut spec = RunSpec::new(0, level, sec, pts);
         spec.bend = *bend;
+        // the hood duct ends outdoors in a wall cap, not in an open end
+        spec.caps.1 = hood;
         runs.push((SysRef::New(sys), spec));
     }
     let build = MepBuild {
