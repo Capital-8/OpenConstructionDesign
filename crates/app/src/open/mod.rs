@@ -40,8 +40,8 @@ pub struct State {
     card: Option<Card>,
     /// Command line files after the first one (the start screen keeps the first).
     pub rest_args: Vec<PathBuf>,
-    /// Settings: "also make the default for IFC and RVT".
-    pub assoc_defaults: bool,
+    /// Settings: "also make the default for IFC and RVT"; `None` until read from the system.
+    pub assoc_defaults: Option<bool>,
     assoc: Option<(mpsc::Receiver<Result<(), String>>, bool)>,
     /// The running association job came from the ERP link: silent unless it fails.
     pub assoc_quiet: bool,
