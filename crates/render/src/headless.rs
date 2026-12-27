@@ -615,6 +615,7 @@ mod tests {
     mod glass_tests;
     mod rest_tests;
     mod shadow_tests;
+    mod xray_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).

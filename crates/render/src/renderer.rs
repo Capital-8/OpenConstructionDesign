@@ -697,10 +697,8 @@ struct MainSet {
     glass: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
-    /// x-ray faces: blended at the style's coverage, no depth write, so what is behind shows evenly
-    xray: wgpu::RenderPipeline,
-    /// x-ray edges: all of them, over the faces
-    xray_lines: wgpu::RenderPipeline,
+    /// See-through faces and their edges; a lean start builds them for the first x-ray frame.
+    xray: Option<[wgpu::RenderPipeline; 2]>,
     /// Faces of ghost categories; built when a view first asks for them.
     ghost: Option<wgpu::RenderPipeline>,
     /// The device refused `ghost`: not asked again.
@@ -1078,12 +1076,28 @@ impl MainSet {
         samples: u32,
         format: wgpu::TextureFormat,
         feat: Feat,
+        with_xray: bool,
     ) -> Self {
-        let ps = Self::descs(layout, module, samples, format, feat);
+        let faces = Self::descs(layout, module, samples, format, feat);
+        let mut ps = faces.to_vec();
+        if with_xray {
+            ps.extend(Self::xray_descs(faces[0]));
+        }
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
-        let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
-            built.try_into().unwrap_or_else(|_| unreachable!("six descriptors"));
+        Self::of(samples, format, with_xray, &mut built.into_iter())
+    }
+
+    /// The set of programs built from `descs` and, `with_xray`, `xray_descs`, in that order.
+    fn of(
+        samples: u32,
+        format: wgpu::TextureFormat,
+        with_xray: bool,
+        built: &mut impl Iterator<Item = wgpu::RenderPipeline>,
+    ) -> Self {
+        let mut next = || built.next().unwrap_or_else(|| unreachable!("one per descriptor"));
+        let (mesh, glass, lines, ground) = (next(), next(), next(), next());
+        let xray = with_xray.then(|| [next(), next()]);
         Self {
             samples,
             format,
@@ -1092,7 +1106,6 @@ impl MainSet {
             lines,
             ground,
             xray,
-            xray_lines,
             ghost: None,
             ghost_failed: false,
             real: None,
@@ -1101,14 +1114,14 @@ impl MainSet {
         }
     }
 
-    /// mesh, glass, lines, ground, x-ray faces, x-ray edges
+    /// mesh, glass, lines, ground
     fn descs<'a>(
         layout: &'a wgpu::PipelineLayout,
         module: &'a wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
         feat: Feat,
-    ) -> [P<'a>; 6] {
+    ) -> [P<'a>; 4] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
         let less = wgpu::CompareFunction::Greater;
@@ -1156,16 +1169,25 @@ impl MainSet {
                 // at the true depth of the faces: the opaque meadow stays under a slab that lies on it
                 none,
             ),
-            mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
-            mp(
-                ("vs", Some("fs")),
-                true,
-                wgpu::PrimitiveTopology::LineList,
-                blend,
-                (false, wgpu::CompareFunction::Always),
-                none,
-            ),
         ]
+    }
+
+    /// X-ray faces and x-ray edges of the set that `mesh` belongs to.
+    fn xray_descs(mesh: P<'_>) -> [P<'_>; 2] {
+        let color = mesh.color.map(|(format, _)| (format, Some(wgpu::BlendState::ALPHA_BLENDING)));
+        let faces = P {
+            entry: ("vs", Some("fs_xray")),
+            color,
+            depth: Some((DEPTH, false, wgpu::CompareFunction::GreaterEqual)),
+            ..mesh
+        };
+        let edges = P {
+            topology: wgpu::PrimitiveTopology::LineList,
+            color,
+            depth: Some((DEPTH, false, wgpu::CompareFunction::Always)),
+            ..mesh
+        };
+        [faces, edges]
     }
 }
 
@@ -1611,8 +1633,14 @@ impl Renderer {
         // the first frame needs the main sets of 1 and (at medium quality and up) 4 samples:
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
+        // a card has x-ray ready as well: linking it on a click would hold the window
+        let with_xray = start == Feat::FULL;
         for s in WARM_SAMPLES {
-            batch.extend(MainSet::descs(&main_layout, &start_module, s, FRAME, start));
+            let faces = MainSet::descs(&main_layout, &start_module, s, FRAME, start);
+            batch.extend(faces);
+            if with_xray {
+                batch.extend(MainSet::xray_descs(faces[0]));
+            }
         }
         let mut warm_sets = vec![];
         let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
@@ -1623,21 +1651,7 @@ impl Renderer {
             (shadow_pipeline, prepass_pipeline, prepass_ground) = (next(), next(), next());
             (ssao_pipeline, composite_pipeline) = (next(), next());
             for samples in WARM_SAMPLES {
-                warm_sets.push(MainSet {
-                    samples,
-                    format: FRAME,
-                    mesh: next(),
-                    glass: next(),
-                    lines: next(),
-                    ground: next(),
-                    xray: next(),
-                    xray_lines: next(),
-                    ghost: None,
-                    ghost_failed: false,
-                    real: None,
-                    looks: Looks::NONE,
-                    real_glass: None,
-                });
+                warm_sets.push(MainSet::of(samples, FRAME, with_xray, &mut it));
             }
             (shadow_ok, ssao_ok) = (true, true);
         } else {
@@ -1933,7 +1947,7 @@ impl Renderer {
     /// Pipelines of the main pass built so far, all target formats together.
     pub fn main_pipelines(&self) -> usize {
         let extra = |s: &MainSet| [&s.ghost, &s.real, &s.real_glass].into_iter().flatten().count();
-        self.sets.iter().map(|s| 6 + extra(s)).sum()
+        self.sets.iter().map(|s| 4 + s.xray.as_ref().map_or(0, |x| x.len()) + extra(s)).sum()
     }
 
     /// Puts another shader in place for the pipelines still to be built; returns the old one.
@@ -2241,7 +2255,7 @@ impl Renderer {
         let feat = self.feat;
         let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader.of(device, feat), samples, format, feat)
+                MainSet::build(device, &self.main_layout, &self.shader.of(device, feat), samples, format, feat, !self.lean)
             })
         });
         let Some((set, ok)) = built else {
@@ -2318,7 +2332,7 @@ impl Renderer {
             .sets
             .iter()
             .map(|old| {
-                let mut set = MainSet::build(device, &self.main_layout, &shader, old.samples, old.format, feat);
+                let mut set = MainSet::build(device, &self.main_layout, &shader, old.samples, old.format, feat, old.xray.is_some());
                 // a set still on other looks is left without: `ensure_real` builds it when it is drawn
                 if let (Some(_), Some((_, module))) = (&old.real, self.real_module.as_ref().filter(|m| m.0 == old.looks)) {
                     let (faces, glass) = real_pipelines(device, &self.real_layout, &module.of(device, feat), old.samples, old.format, feat);
@@ -2328,6 +2342,28 @@ impl Renderer {
             })
             .collect();
         Geo { shadow, prepass, ground, sets }
+    }
+
+    /// The x-ray programs of a set, built for the first frame that shows them. `false`: that frame is
+    /// not drawn, the picture before it stays, while they are being linked or if the device refused them.
+    fn ensure_xray(&mut self, device: &wgpu::Device, set: usize) -> bool {
+        if self.sets[set].xray.is_some() {
+            return true;
+        }
+        let (samples, format, feat) = (self.sets[set].samples, self.sets[set].format, self.feat);
+        let built = crate::prelink::staged(&format!("xray {samples} {format:?} {feat:?}"), || {
+            scoped(device, wgpu::ErrorFilter::Validation, || {
+                let shader = self.shader.of(device, feat);
+                let ps = MainSet::xray_descs(MainSet::descs(&self.main_layout, &shader, samples, format, feat)[0]);
+                build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect())
+            })
+        });
+        match built {
+            None => self.unrest(),
+            Some((_, false)) => self.health.usable = false,
+            Some((v, true)) => self.sets[set].xray = v.try_into().ok(),
+        }
+        self.sets[set].xray.is_some()
     }
 
     /// The ghost pipeline of a set; without it ghost categories are simply not drawn.
@@ -2603,6 +2639,7 @@ impl Renderer {
         let own_exposure = u.grade[2][3] > 0.5 && ((u.grade_exposure() - 1.0).abs() > 1e-4 || u.grade[1][3] > 0.5);
         let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
         let fmt = if hdr { HDR } else { FRAME };
+        let xray = u.style[0] > 3.5;
         let mut fx;
         // each failed allocation narrows the limits, so this ends; after a failure with an older
         // frame in place, that frame goes on and its size and sample count rule
@@ -2636,6 +2673,11 @@ impl Renderer {
                     return;
                 }
             }
+            // before the targets change: the picture shown stays until these are linked
+            let set = self.sets.iter().position(|s| s.samples == fx.samples && s.format == fmt);
+            if xray && !set.is_some_and(|i| self.ensure_xray(device, i)) {
+                return;
+            }
             self.ensure_shadow(device, fx.shadow_px, fx.cascades);
             let want = FrameKey {
                 size: fx.scaled(full),
@@ -2664,6 +2706,10 @@ impl Renderer {
         let Some(set) = self.sets.iter().position(|s| s.samples == key.samples && s.format == key.format()) else {
             return;
         };
+        // an older frame that stays after a failed allocation has its own sample count
+        if xray && !self.ensure_xray(device, set) {
+            return;
+        }
         let real = fx.realistic && self.ensure_real(device, set, Looks::of(&fx));
         // textures are uploaded only once the realistic style is on screen
         let tex_on = real && fx.textures;
@@ -2700,6 +2746,9 @@ impl Renderer {
                 }
                 if ghosts {
                     self.ensure_ghost(device, low);
+                }
+                if xray {
+                    self.ensure_xray(device, low);
                 }
             }
         }
@@ -3134,8 +3183,8 @@ impl Renderer {
         pass.set_bind_group(1, &f.main_bg[wk], &[]);
         pass.set_bind_group(2, &self.tex.bg, &[]);
         pass.set_bind_group(3, &self.no_groups.table.group, &[0]);
-        let xray = u.style[0] > 3.5;
-        let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
+        let xray = pipes.xray.as_ref().filter(|_| xray);
+        let faces = xray.map_or(pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh), |x| &x[0]);
         if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
             pass.set_pipeline(ghost);
             work.ghosts = self.chunks.draw_opaque(&mut pass, false)
@@ -3144,7 +3193,7 @@ impl Renderer {
         }
         pass.set_pipeline(faces);
         work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
-        pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
+        pass.set_pipeline(xray.map_or(&pipes.lines, |x| &x[1]));
         // the drawing aids stay out of a picture
         work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
@@ -3154,7 +3203,7 @@ impl Renderer {
         }
         if self.chunks.has_glass() && !oit {
             // the realistic HDR glass keeps its sun glint above white (group 2 holds the material pictures)
-            let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
+            let glass = pipes.real_glass.as_ref().filter(|_| real && xray.is_none()).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
             work.glass = self.chunks.draw_glass(&mut pass);
         }
