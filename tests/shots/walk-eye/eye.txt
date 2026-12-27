@@ -1,0 +1,18 @@
+# Walking starts at a standing person's eye over the floor of the current level.
+size 1366x900
+click-demo stair
+run view.3d
+wait 2
+cam -9,-13,9 5,3,1.5
+frames 20
+shot before.png
+run view.walk
+frames 20
+shot ground.png
+key escape
+level Level 2
+cam -9,-13,14 5,3,4.5
+frames 20
+run view.walk
+frames 20
+shot upper.png
