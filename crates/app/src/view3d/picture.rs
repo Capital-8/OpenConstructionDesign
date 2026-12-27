@@ -187,7 +187,7 @@ fn start(a: &mut EditorApp, mut to: PathBuf) {
         to = name.into();
     }
     let shot = shot(&a.ed, a.view.sun, a.view.sky);
-    let (spec, shown) = (super::saved::current_spec(a, VIEW), Shown::of(a));
+    let (spec, hides) = (super::saved::current_spec(a, VIEW), Shown::of(a));
     let file = to.file_name().map(|n| n.to_string_lossy().into_owned());
     let shown = to.display().to_string();
     crate::export_job::start_copy(
@@ -195,7 +195,7 @@ fn start(a: &mut EditorApp, mut to: PathBuf) {
         "job.title.export",
         STAGES,
         file,
-        move |ed, c| paint(ed, (&spec, &shown), &shot, &to, c),
+        move |ed, c| paint(ed, (&spec, &hides), &shot, &to, c),
         move |a, done: Result<(), String>| {
             let (level, text) = match done {
                 Ok(()) => (Level::Success, a.sh.cat.tf("render_pro.export_done", &[("path", &shown)])),
