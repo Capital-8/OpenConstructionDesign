@@ -1131,6 +1131,82 @@ fn snap_consent_question_leaves_the_input_where_there_is_room() {
     }
 }
 
+/// An address without a break never widens the question, whatever its length: the window stays on
+/// the screen with its text inside and both buttons in view, and nothing is allowed unread.
+#[test]
+fn snap_consent_question_holds_an_address_of_any_length() {
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::Ar, Lang::He, Lang::Fa, Lang::Ur] {
+        let cat = Catalog::new(lang);
+        let (yes, no) = (cat.t("ai.pictures.allow"), cat.t("ai.consent.no"));
+        let window = egui::Id::new("ddc.ai.pictures.window");
+        for size in [(1366.0, 768.0), crate::win_geom::MIN] {
+            for name in [40, 300, 2000].map(|n| format!("https://{}", "a".repeat(n))).into_iter().chain(["\u{628}".repeat(64)]) {
+                let n = name.chars().count();
+                let at = format!("{lang:?} {size:?} {n} characters");
+                let mut sh = Shell::new(lang, size);
+                sh.app.prefs.ai_pictures.clear();
+                connect();
+                with(|st| {
+                    st.open = true;
+                    st.picture_ask = Some((name.clone(), name.clone()));
+                });
+                sh.settle();
+                sh.settle();
+                let mut look = |sh: &mut Shell, end: bool| {
+                    super::kit::probe::take();
+                    let p = sh.pass(vec![]);
+                    let can = super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled);
+                    let screen = p.screen.unwrap();
+                    let Some(w) = sh.ctx.memory(|m| m.area_rect(window)) else {
+                        fails.push(format!("{at}: no question"));
+                        return can;
+                    };
+                    if !screen.expand(0.5).contains_rect(w) {
+                        fails.push(format!("{at}: the window {w:?} leaves the screen"));
+                    }
+                    let own = egui::LayerId::new(egui::Order::Middle, window);
+                    for l in p.lines.iter().filter(|l| l.top == Some(own) && !l.hidden) {
+                        if l.rect.left() < w.left() || l.rect.right() > w.right() {
+                            fails.push(format!("{at}: text {:?} beside the window {w:?}: {:?}", l.text, l.rect));
+                        }
+                        let whole = l.view.expand(0.5).contains_rect(l.rect);
+                        if can && !end && !whole {
+                            fails.push(format!("{at}: allowed with {:?} out of view", l.text));
+                        }
+                    }
+                    for b in [&yes, &no] {
+                        if !control(&p, b).is_some_and(|c| !c.clipped_out && w.intersect(screen).expand(0.5).contains_rect(c.rect)) {
+                            fails.push(format!("{at}: the button {b:?} is not in view"));
+                        }
+                    }
+                    can
+                };
+                let can = look(&mut sh, false);
+                if n < 1000 && !can {
+                    fails.push(format!("{at}: an address of this length has to scroll"));
+                }
+                if !can {
+                    let Some(w) = sh.ctx.memory(|m| m.area_rect(window)) else { continue };
+                    sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+                    for _ in 0..30 {
+                        sh.pass(vec![egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta: egui::vec2(0.0, -400.0),
+                            modifiers: egui::Modifiers::NONE,
+                        }]);
+                    }
+                    sh.settle();
+                    if !look(&mut sh, true) {
+                        fails.push(format!("{at}: read to its end and still not allowed"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
 /// Messages never lie over the question: with no room beside it they wait for the answer, no
 /// older for the wait, and show then.
 #[test]
