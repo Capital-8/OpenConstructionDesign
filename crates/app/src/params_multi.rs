@@ -40,7 +40,7 @@ pub fn rows(ed: &Editor, cat: &str, targets: &[(&'static str, i64)]) -> Vec<MRow
         return vec![];
     }
     let types = if defs.iter().any(|d| d.spec.per_type) {
-        ed.model.types_of(targets).unwrap_or_default()
+        ed.model.types_of_rows(targets).unwrap_or_default()
     } else {
         Default::default()
     };
