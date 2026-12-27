@@ -9,6 +9,7 @@
  "gap_rule.value": "Begärt avstånd",
  "gap_rule.unmeasured": "kan inte mätas",
  "gap_rule.broken": "Avståndsregeln följs inte: {a} och {b}, avstånd {gap}, krav {rule}",
+ "gap_rule.left": "Avståndsregler som inte kopierades: {n}. Bara ett av de två elementen kopierades.",
  "ai.check.gap_min": "Avstånd {gap} m, minst {value} m krävs",
  "ai.check.gap_exact": "Avstånd {gap} m, exakt {value} m krävs",
  "ai.check.gap_max": "Avstånd {gap} m, högst {value} m krävs",

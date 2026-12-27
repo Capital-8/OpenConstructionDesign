@@ -9,6 +9,7 @@
  "gap_rule.value": "Požadovaná mezera",
  "gap_rule.unmeasured": "nelze změřit",
  "gap_rule.broken": "Pravidlo mezery nedodrženo: {a} a {b}, mezera {gap}, požadováno {rule}",
+ "gap_rule.left": "Nezkopírovaná pravidla mezery: {n}. Zkopírován byl jen jeden ze dvou prvků.",
  "ai.check.gap_min": "Mezera {gap} m, požadováno nejméně {value} m",
  "ai.check.gap_exact": "Mezera {gap} m, požadováno přesně {value} m",
  "ai.check.gap_max": "Mezera {gap} m, požadováno nejvýše {value} m",

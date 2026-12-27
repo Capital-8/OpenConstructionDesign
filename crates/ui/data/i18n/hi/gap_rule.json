@@ -9,6 +9,7 @@
  "gap_rule.value": "माँगी गई दूरी",
  "gap_rule.unmeasured": "मापी नहीं जा सकती",
  "gap_rule.broken": "दूरी का नियम पूरा नहीं: {a} और {b}, दूरी {gap}, माँगी गई {rule}",
+ "gap_rule.left": "दूरी के जो नियम कॉपी नहीं हुए: {n}। दो तत्वों में से केवल एक कॉपी हुआ।",
  "ai.check.gap_min": "दूरी {gap} मी, कम से कम {value} मी माँगी गई",
  "ai.check.gap_exact": "दूरी {gap} मी, ठीक {value} मी माँगी गई",
  "ai.check.gap_max": "दूरी {gap} मी, अधिक से अधिक {value} मी माँगी गई",

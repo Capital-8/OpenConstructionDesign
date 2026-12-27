@@ -9,6 +9,7 @@
  "gap_rule.value": "要求间距",
  "gap_rule.unmeasured": "无法测量",
  "gap_rule.broken": "不符合间距规则：{a} 与 {b}，间距 {gap}，要求 {rule}",
+ "gap_rule.left": "未复制的间距规则：{n}。两个构件中只复制了一个。",
  "ai.check.gap_min": "间距 {gap} m，要求至少 {value} m",
  "ai.check.gap_exact": "间距 {gap} m，要求等于 {value} m",
  "ai.check.gap_max": "间距 {gap} m，要求至多 {value} m",

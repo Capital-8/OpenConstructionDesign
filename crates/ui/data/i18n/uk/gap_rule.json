@@ -9,6 +9,7 @@
  "gap_rule.value": "Заданий зазор",
  "gap_rule.unmeasured": "неможливо виміряти",
  "gap_rule.broken": "Правило зазору порушено: {a} і {b}, зазор {gap}, задано {rule}",
+ "gap_rule.left": "Не скопійовано правил зазору: {n}. Скопійовано лише один із двох елементів.",
  "ai.check.gap_min": "Зазор {gap} м, задано не менше {value} м",
  "ai.check.gap_exact": "Зазор {gap} м, задано рівно {value} м",
  "ai.check.gap_max": "Зазор {gap} м, задано не більше {value} м",

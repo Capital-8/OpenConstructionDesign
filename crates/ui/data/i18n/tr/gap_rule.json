@@ -9,6 +9,7 @@
  "gap_rule.value": "İstenen boşluk",
  "gap_rule.unmeasured": "ölçülemiyor",
  "gap_rule.broken": "Boşluk kuralı sağlanmıyor: {a} ve {b}, boşluk {gap}, istenen {rule}",
+ "gap_rule.left": "Kopyalanmayan boşluk kuralları: {n}. İki öğeden yalnızca biri kopyalandı.",
  "ai.check.gap_min": "Boşluk {gap} m, en az {value} m isteniyor",
  "ai.check.gap_exact": "Boşluk {gap} m, tam {value} m isteniyor",
  "ai.check.gap_max": "Boşluk {gap} m, en çok {value} m isteniyor",

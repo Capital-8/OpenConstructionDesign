@@ -9,6 +9,7 @@
  "gap_rule.value": "Khoảng hở yêu cầu",
  "gap_rule.unmeasured": "không đo được",
  "gap_rule.broken": "Không đạt quy tắc khoảng hở: {a} và {b}, khoảng hở {gap}, yêu cầu {rule}",
+ "gap_rule.left": "Quy tắc khoảng hở không được sao chép: {n}. Chỉ một trong hai cấu kiện được sao chép.",
  "ai.check.gap_min": "Khoảng hở {gap} m, yêu cầu ít nhất {value} m",
  "ai.check.gap_exact": "Khoảng hở {gap} m, yêu cầu đúng {value} m",
  "ai.check.gap_max": "Khoảng hở {gap} m, yêu cầu nhiều nhất {value} m",

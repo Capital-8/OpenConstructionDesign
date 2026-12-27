@@ -93,6 +93,15 @@ impl Editor {
             self.loose_rails = Kept { n: if self.loose_rails.told { 0 } else { self.loose_rails.n }, told: true };
             self.put_note(text);
         }
+        let left = self.model.take_gap_copy().left.len();
+        if left > 0 {
+            self.gaps_left = Kept::new(left);
+        }
+        if self.gaps_left.n > 0 {
+            let text = crate::tr("gap_rule.left", &[("n", &self.gaps_left.n.to_string())]);
+            self.gaps_left = Kept { n: if self.gaps_left.told { 0 } else { self.gaps_left.n }, told: true };
+            self.put_note(text);
+        }
         if let Some((text, told)) = self.corner_note.take() {
             if !told {
                 self.corner_note = Some((text.clone(), true));

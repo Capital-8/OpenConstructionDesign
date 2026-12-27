@@ -205,6 +205,38 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_in_3d_takes_the_rule_along_or_says_that_it_did_not() {
+        let mut t = crate::edit3d::xform::tests::base();
+        let c = crate::edit3d::xform::tests::column(&mut t, (0.0, 0.0));
+        let b = crate::edit3d::xform::tests::beam(&mut t, (2.0, 0.0, 2.0), (5.0, 0.0, 2.0));
+        let s = t.m.add_solid(&cube(t.lv, 8.0)).unwrap();
+        let (kc, kb, ks) = (("col".to_string(), c), ("beam".to_string(), b), ("solid".to_string(), s));
+        t.m.set_gap_rule(&kc, &kb, GapKind::Min, 0.4).unwrap();
+        t.m.set_gap_rule(&kb, &ks, GapKind::Max, 9.0).unwrap();
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.model = t.m;
+        let all = [Target::new(Cat::Column, c), Target::new(Cat::Beam, b), target(s)];
+        let go = Xform::Move(Vec3::new(0.0, 20.0, 0.0));
+        let h0 = ed.model.content_hash().unwrap();
+        let n = crate::edit3d::xform::apply(&mut ed.model, 0.0, &all, &go, true).unwrap();
+        assert_eq!(ed.model.gap_rules().unwrap().len(), 4, "both rules, once more");
+        assert!(ed.model.take_gap_copy().left.is_empty());
+        for _ in 0..n {
+            ed.model.undo().unwrap();
+        }
+        assert_eq!(ed.model.content_hash().unwrap(), h0, "the count of operations holds the rules as well");
+        crate::edit3d::xform::apply(&mut ed.model, 0.0, &all[..2], &go, true).unwrap();
+        assert_eq!(ed.model.gap_rules().unwrap().len(), 3);
+        ed.status = Some("copied".into());
+        ed.settle_status();
+        let said = ed.status.clone().unwrap();
+        assert!(said.contains(&crate::tr("gap_rule.left", &[("n", "1")])), "{said}");
+        assert_eq!(ed.status_severity(), Some(crate::status::Severity::Warning));
+        crate::edit3d::xform::apply(&mut ed.model, 0.0, &all, &go, false).unwrap();
+        assert_eq!(ed.model.gap_rules().unwrap().len(), 3, "a move makes no rule");
+    }
+
+    #[test]
     fn the_rules_are_read_again_after_a_change() {
         let (mut ed, a, b) = pair();
         let mut g = Gaps::default();

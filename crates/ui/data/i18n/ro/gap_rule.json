@@ -9,6 +9,7 @@
  "gap_rule.value": "Distanța cerută",
  "gap_rule.unmeasured": "nu se poate măsura",
  "gap_rule.broken": "Regula de distanță nu este respectată: {a} și {b}, distanța {gap}, cerut {rule}",
+ "gap_rule.left": "Reguli de distanță necopiate: {n}. A fost copiat doar unul dintre cele două elemente.",
  "ai.check.gap_min": "Distanța {gap} m, se cer cel puțin {value} m",
  "ai.check.gap_exact": "Distanța {gap} m, se cer exact {value} m",
  "ai.check.gap_max": "Distanța {gap} m, se cer cel mult {value} m",

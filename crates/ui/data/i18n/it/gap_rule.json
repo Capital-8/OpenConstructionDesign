@@ -9,6 +9,7 @@
  "gap_rule.value": "Distanza richiesta",
  "gap_rule.unmeasured": "non misurabile",
  "gap_rule.broken": "Regola di distanza non rispettata: {a} e {b}, distanza {gap}, richiesto {rule}",
+ "gap_rule.left": "Regole di distanza non copiate: {n}. È stato copiato solo uno dei due elementi.",
  "ai.check.gap_min": "Distanza {gap} m, richiesti almeno {value} m",
  "ai.check.gap_exact": "Distanza {gap} m, richiesti esattamente {value} m",
  "ai.check.gap_max": "Distanza {gap} m, richiesti al massimo {value} m",
