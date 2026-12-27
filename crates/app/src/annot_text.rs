@@ -459,6 +459,11 @@ fn current_view(ed: &Editor) -> Option<AnnoView> {
     }
 }
 
+/// Every annotation of the view on screen; none where no annotation view is shown.
+pub(crate) fn shown_ids(ed: &Editor) -> Vec<i64> {
+    current_view(ed).map_or_else(Vec::new, |view| items(ed, view).list.iter().map(|i| i.anno.id).collect())
+}
+
 fn in_view(ed: &Editor, view: AnnoView, id: i64) -> bool {
     items(ed, view).list.iter().any(|i| i.anno.id == id)
 }
