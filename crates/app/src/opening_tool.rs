@@ -193,7 +193,7 @@ pub fn void_under_ray(
         if op.kind != Kind::Void {
             continue;
         }
-        let Some(w) = ed.host_of(op.wall).map(|w| w.flat(op.along, op.width)) else {
+        let Some((w, op)) = ed.opening_stand(op) else {
             continue;
         };
         let (p, v) = (v2(o[0], o[1]) - w.a, v2(d[0], d[1]));
