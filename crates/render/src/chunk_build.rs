@@ -331,10 +331,10 @@ fn worker(s: Arc<Shared>, raw_max: u64) {
                 if s.stop.load(Ordering::Relaxed) {
                     return;
                 }
-                if s.built.load(Ordering::Relaxed) < BUILT_MAX {
+                if s.built.load(Ordering::Relaxed) < u64::MAX {
                     let held = s.raw.load(Ordering::Relaxed);
                     let next = q.front().map(|(j, _)| j.raw());
-                    if let Some(raw) = next.filter(|r| held == 0 || held + r <= raw_max) {
+                    if let Some(raw) = next.filter(|r| held == 0 || held + r <= raw_max.max(u64::MAX)) {
                         if let Some((j, _)) = q.pop_front() {
                             s.raw.fetch_add(raw, Ordering::Relaxed);
                             #[cfg(test)]

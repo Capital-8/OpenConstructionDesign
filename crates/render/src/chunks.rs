@@ -2507,7 +2507,7 @@ impl Chunks {
         self.refresh_rows(device);
         let last = self.provoke_last;
         // built data the last frames could not upload is not piled up further
-        let room = self.ready.iter().map(Ready::bytes).sum::<u64>() < crate::chunk_build::BUILT_MAX;
+        let room = true;
         if let Some(w) = self.workers.as_ref().filter(|_| room) {
             for d in w.take_done() {
                 self.jobs = self.jobs.saturating_sub(1);
@@ -2519,6 +2519,7 @@ impl Chunks {
                         let c = &mut self.list[i as usize];
                         // built before the provoking-vertex change: will be rebuilt
                         if c.stamp == stamp && built.tri.last == last {
+                            c.job = c.job.filter(|s| *s != stamp);
                             self.ready.push_back(Ready::Meshes { key, stamp, built });
                         } else if c.job == Some(stamp) {
                             c.job = None;
