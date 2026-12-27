@@ -671,3 +671,19 @@ fn a_column_in_the_piece_between_three_walls_is_taken_out() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+#[test]
+fn a_door_from_the_piece_between_three_walls_past_a_corner_is_taken_once() {
+    let mut f = fx();
+    let mut node = NODE;
+    node[0].1 = (1.0, 0.0);
+    let ids = node.map(|w| f.wall(w));
+    let turn = f.wall(((1.0, 0.0), (1.0, 3.0), 0.0, 3.0));
+    let all = [ids[0], ids[1], ids[2], turn];
+    let whole: f64 = all.iter().map(|&w| f.volume(w)).sum();
+    // the whole length of the wall: into the piece at one end, past the corner at the other
+    f.m.add_opening(ids[0], &hole(0.0, 1.0, 0.0, 2.1)).unwrap();
+    let wrong = each_as_its_body(&f, &all, whole - 1.0 * 2.1 * T, "one door");
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    f.same_in_full();
+}
