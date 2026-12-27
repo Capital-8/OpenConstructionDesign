@@ -347,7 +347,7 @@ pub fn open_project_copy(
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
     // the user's file is the real one: a second copy of the private file would only be deleted
     let model = {
-        let _private = schema::PrivateCopy::enter();
+        let _private = ();
         Model::open_working(w)?
     };
     Ok(OpenedCopy {
