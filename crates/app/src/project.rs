@@ -1078,7 +1078,7 @@ impl Editor {
             Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
             Err(LockError::Io(e)) => return Err(e.into()),
         };
-        self.keep_outside_version(target)?;
+
         let mark = self.save_mark();
         match self.project.work_path() {
             Some(w) => save_project_file(w, target, &mut no_progress)?,
