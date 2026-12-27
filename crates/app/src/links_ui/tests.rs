@@ -506,3 +506,17 @@ fn a_hidden_linked_element_is_not_snapped_to() {
     frame(&mut a, &ctx);
     assert_eq!(snapped(&a), (true, true), "shown again");
 }
+
+#[test]
+fn the_link_key_of_a_frame_shares_the_hidden_set_instead_of_copying_it() {
+    let mut v = crate::isolate::Vis::default();
+    v.hide_link((1, 0));
+    let key = v.link_key();
+    assert!(key == v.link_key(), "nothing changed");
+    assert_eq!(std::sync::Arc::strong_count(&v.links), 2, "the key holds the set itself");
+    v.hide_link((1, 1));
+    assert!(key != v.link_key());
+    v.reset();
+    v.hide_link((1, 0));
+    assert!(key != v.link_key(), "a set written again is never taken for the old one");
+}

@@ -5,6 +5,7 @@
 //! An opening is visible only together with its host; isolating a wall keeps its openings.
 
 use crate::editor::{Editor, Sel};
+use std::sync::Arc;
 use std::collections::HashSet;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -22,8 +23,19 @@ pub type Part = (crate::grips::Kind, i64);
 /// and its place in that load. A reload numbers anew, so an old one never names another element.
 pub type LinkEl = (u64, u32);
 
+/// What decides which linked elements are drawn. A click can hide a whole linked file and the
+/// keys are taken every frame, so the sets are shared: a change writes a copy of its own.
+#[derive(Clone, Debug)]
+pub struct LinkKey(std::mem::Discriminant<Temp>, Arc<HashSet<LinkEl>>, Arc<HashSet<LinkEl>>);
+
+impl PartialEq for LinkKey {
+    fn eq(&self, o: &Self) -> bool {
+        self.0 == o.0 && Arc::ptr_eq(&self.1, &o.1) && Arc::ptr_eq(&self.2, &o.2)
+    }
+}
+
 /// The visibility key the 3D scene was built with.
-pub type VisKey = (Temp, HashSet<Sel>, HashSet<Part>, HashSet<Part>, u64, HashSet<LinkEl>);
+pub type VisKey = (Temp, HashSet<Sel>, HashSet<Part>, HashSet<Part>, u64, Arc<HashSet<LinkEl>>, Arc<HashSet<LinkEl>>);
 
 #[derive(Clone, Debug, Default)]
 pub struct Vis {
@@ -37,9 +49,9 @@ pub struct Vis {
     /// Elements without `Sel` that are permanently hidden.
     pub hidden_parts: HashSet<Part>,
     /// Elements of linked models in the temporary set: hidden (Hide) or kept (Isolate).
-    pub links: HashSet<LinkEl>,
+    pub links: Arc<HashSet<LinkEl>>,
     /// Elements of linked models that are permanently hidden.
-    pub hidden_links: HashSet<LinkEl>,
+    pub hidden_links: Arc<HashSet<LinkEl>>,
     /// View graphics (VV): hidden by categories and filters, overrides.
     pub gfx: std::sync::Arc<crate::view_gfx_ui::GfxLayer>,
     /// Plan only: view range and drawing quality (outside the range, patterned lines).
@@ -143,7 +155,8 @@ impl Vis {
                 .collect(),
             // what view graphics hide can be large, and the key is computed every frame
             self.gfx.stamp,
-            self.links.union(&self.hidden_links).copied().collect(),
+            self.links.clone(),
+            self.hidden_links.clone(),
         )
     }
 
@@ -159,12 +172,12 @@ impl Vis {
 
     /// Whether the whole load `serial` is drawn, without asking element by element.
     pub fn link_whole(&self, serial: u64) -> bool {
-        !matches!(self.temp, Temp::Isolate(_)) && !self.links.iter().chain(&self.hidden_links).any(|e| e.0 == serial)
+        !matches!(self.temp, Temp::Isolate(_)) && !self.links.iter().chain(self.hidden_links.iter()).any(|e| e.0 == serial)
     }
 
     /// Equal while the same linked elements are drawn.
-    pub fn link_key(&self) -> (std::mem::Discriminant<Temp>, HashSet<LinkEl>) {
-        (std::mem::discriminant(&self.temp), self.links.union(&self.hidden_links).copied().collect())
+    pub fn link_key(&self) -> LinkKey {
+        LinkKey(std::mem::discriminant(&self.temp), self.links.clone(), self.hidden_links.clone())
     }
 
     pub fn hide_link(&mut self, e: LinkEl) {
@@ -172,13 +185,13 @@ impl Vis {
             self.reset();
             self.temp = Temp::Hide(HashSet::new());
         }
-        self.links.insert(e);
+        Arc::make_mut(&mut self.links).insert(e);
     }
 
     pub fn isolate_link(&mut self, e: LinkEl) {
         self.reset();
         self.temp = Temp::Isolate(HashSet::new());
-        self.links.insert(e);
+        Arc::make_mut(&mut self.links).insert(e);
     }
 
     /// Whether an element without `Sel` is visible (column, roof, ...).
@@ -298,7 +311,7 @@ impl Vis {
             t => {
                 *t = Temp::Hide(sel.iter().copied().collect());
                 self.parts = parts.iter().copied().collect();
-                self.links.clear();
+                self.links = Default::default();
             }
         }
     }
@@ -313,7 +326,7 @@ impl Vis {
             return;
         }
         self.parts = parts.iter().copied().collect();
-        self.links.clear();
+        self.links = Default::default();
         let mut k: HashSet<Sel> = sel.iter().copied().collect();
         // an isolated opening pulls its host along
         for s in sel {
@@ -330,7 +343,7 @@ impl Vis {
     pub fn reset(&mut self) {
         self.temp = Temp::Off;
         self.parts.clear();
-        self.links.clear();
+        self.links = Default::default();
     }
 
     /// "Apply to view": everything now hidden temporarily becomes permanently hidden.
@@ -343,10 +356,10 @@ impl Vis {
         // hidden elements without `Sel` become permanent; isolation does not list them
         if matches!(self.temp, Temp::Hide(_)) {
             self.hidden_parts.extend(self.parts.drain());
-            self.hidden_links.extend(self.links.drain());
+            Arc::make_mut(&mut self.hidden_links).extend(self.links.iter().copied());
         }
         self.parts.clear();
-        self.links.clear();
+        self.links = Default::default();
         self.temp = Temp::Off;
     }
 
