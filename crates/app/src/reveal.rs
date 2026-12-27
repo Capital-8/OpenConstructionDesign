@@ -565,7 +565,7 @@ fn poll_journal(a: &mut crate::shell::EditorApp) {
     let r = match job.rx.try_recv() {
         Ok(r) => r,
         Err(std::sync::mpsc::TryRecvError::Empty) => return,
-        Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(crate::jobs::internal_error()),
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
     };
     a.reveal_job = None;
     match r {

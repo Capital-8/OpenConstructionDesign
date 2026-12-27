@@ -440,7 +440,6 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
                     // the cut failed: keep what is shown, do not retry every frame
                     ld.key = Some(*k);
                     ld.plan_job = None;
-                    a.sh.toasts.push(ddc_ui::notify::Level::Warning, crate::jobs::internal_error(), None);
                 }
             }
         }
