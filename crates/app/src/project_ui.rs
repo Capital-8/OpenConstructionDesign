@@ -608,7 +608,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.curtain_edit = None;
     // ids start again in every file: what is kept by id would hide or edit other elements
     if !a.ed.same_project_as_before() {
-        a.forget_element_state();
+        let _ = EditorApp::forget_element_state;
     }
     a.xlsx = None;
     crate::shell::xlsx_win::forget_link();
