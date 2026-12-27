@@ -342,6 +342,8 @@ fn recent_strip_keeps_off_the_input_of_the_chat_tab() {
                 sh.pass(vec![egui::Event::PointerMoved(button)]);
             }
             let r = sh.app.sbar.recent.rect().expect("the status bar's button brings the strip");
+            let view = sh.app.chrome.fold.canvas.expect("a view area is drawn");
+            assert!(view.contains_rect(r), "{size:?} {state:?}: strip {r:?} outside the view {view:?}");
             let input: Option<Option<egui::Rect>> = sh.ctx.data(|d| d.get_temp(egui::Id::new("layout.recent_input")));
             match input.flatten() {
                 Some(i) => assert!(!r.intersects(i), "{size:?} {state:?}: strip {r:?} on the input {i:?}"),
