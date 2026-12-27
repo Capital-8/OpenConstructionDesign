@@ -150,7 +150,7 @@ pub struct State {
     clash: Option<(i64, clash::Found)>,
     snaps_dirty: bool,
     /// What was hidden when the snaps were gathered ([`crate::isolate::Vis::link_key`]).
-    snaps_vis: Option<(std::mem::Discriminant<crate::isolate::Temp>, HashSet<crate::isolate::LinkEl>)>,
+    snaps_vis: Option<crate::isolate::LinkKey>,
     /// Links waiting to load (autoload, "reload all").
     queue: VecDeque<i64>,
     /// Watching link files for changes.
