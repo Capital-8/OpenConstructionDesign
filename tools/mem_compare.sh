@@ -4,7 +4,7 @@ set -euo pipefail
 BASE=a5fd4a5d7
 ROOT=$PWD; W=/tmp/cmp; mkdir -p "$W"
 exes() { # $1 = tree, $2 = target dir
-  (cd "$1" && CARGO_TARGET_DIR=$2 cargo test --release --locked --no-run --message-format=json -p ddc-io --test mem_compare) |
+  (cd "$1" && CARGO_TARGET_DIR=$2 cargo test --release --locked --no-run --message-format=json-render-diagnostics -p ddc-io --test mem_compare) |
     python3 -c 'import json,sys
 for l in sys.stdin:
     m = json.loads(l) if l.startswith("{") else {}
@@ -53,7 +53,14 @@ def tables(path):
     c = sqlite3.connect(path)
     c.text_factory = bytes
     names = [n.decode() for (n,) in c.execute("SELECT name FROM sqlite_master WHERE type='table'")]
-    return {n: sorted(map(repr, c.execute(f'SELECT * FROM "{n}"'))) for n in names}
+    own = {"op": {"ts", "stamp"}, "src_file": {"first_import", "imported_at"}, "src_batch": {"at"}}
+    out = {}
+    for n in names:  # clock readings and the project's random tag are each process's own
+        cols = [r[1].decode() for r in c.execute(f'PRAGMA table_info("{n}")')]
+        cols = ",".join(f'"{k}"' for k in cols if k not in own.get(n, ()))
+        where = " WHERE key <> 'project_uid'" if n == "meta" else ""
+        out[n] = sorted(map(repr, c.execute(f'SELECT {cols} FROM "{n}"{where}')))
+    return out
 
 def lines(path):  # the header line carries the time of writing
     return [l for l in open(path, "rb").read().split(b"\n") if not l.startswith(b"FILE_NAME")]
