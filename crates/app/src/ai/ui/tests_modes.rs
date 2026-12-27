@@ -926,3 +926,531 @@ fn snap_consent_given_or_another_setting_keeps_the_talk() {
     drop((sh, other));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A session whose scripted model draws a wall behind the picture gate `gate`, and that model.
+fn withheld(app: &mut EditorApp, name: &str, gate: Arc<AtomicBool>) -> (UiSession, Arc<ScriptedProvider>) {
+    let wall = serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
+    let model = ScriptedProvider::new(vec![
+        vec![Script::Tool { name: "create_elements".to_string(), args: wall }],
+        vec![Script::Text(REPLY.to_string())],
+    ]);
+    let cfg = SessionCfg {
+        provider: model.clone(),
+        profile: fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: name.to_string(),
+        allow_snapshots: gate,
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let view = ViewCtx { view: "plan".to_string(), level: app.ed.level, units: app.ed.tool.units, ..ViewCtx::default() };
+    let mut s = UiSession::start(&app.ed, cfg, view.clone()).unwrap();
+    assert!(s.wait_idle(&mut app.ed, WAIT), "the session did not open");
+    s.send_turn(&app.ed, "a wall".to_string(), view, ddc_ai::Mode::Propose).unwrap();
+    assert!(s.wait_idle(&mut app.ed, WAIT), "the turn did not finish");
+    assert!(s.plan().is_some_and(|p| !p.items.is_empty()), "the wall is in the draft");
+    (s, model)
+}
+
+/// The panel asks about its own session's pictures only: a provider on the internet without an
+/// answer gets the question, and no picture before it.
+#[test]
+fn snap_consent_question_stays_in_its_own_session() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let mut remote = fake::profile();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    let (key, _) = super::connect::picture_key(&remote).unwrap();
+    sh.app.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+    sh.app.prefs.ai_pictures.clear();
+    with(|st| st.profiles = vec![remote]);
+    let asked = |app: &mut EditorApp| {
+        picture_frame(app);
+        with(|st| (st.open, st.picture_ask.as_ref().map(|a| a.0.clone())))
+    };
+    let other = withheld(&mut sh.app, "pictures-other", Arc::new(AtomicBool::new(false)));
+    assert_eq!(asked(&mut sh.app), (false, None), "another session's picture");
+    drop(other);
+    let gate = with(|st| st.snapshots.clone());
+    assert!(!gate.load(std::sync::atomic::Ordering::Relaxed), "no answer, no pictures");
+    let (own, model) = withheld(&mut sh.app, "pictures-own", gate);
+    with_session(|x| *x = Some(own));
+    assert_eq!(asked(&mut sh.app), (true, Some(key)), "its own session's picture");
+    let sent = model.requests();
+    let pictures = sent.iter().flat_map(|r| &r.messages).flat_map(|m| &m.parts).filter(|p| match p {
+        ddc_ai::Part::Image(_) => true,
+        ddc_ai::Part::ToolResult { images, .. } => !images.is_empty(),
+        _ => false,
+    });
+    assert!(sent.len() >= 2, "the model was told what its step made");
+    assert_eq!(pictures.count(), 0, "no picture goes out without an answer");
+}
+
+/// The question about pictures with a plan waiting: its title, who gets the pictures, the text
+/// and both buttons are in view together, in the quick panel and in the Chat tab.
+#[test]
+fn snap_consent_question_is_whole_in_view_with_its_buttons() {
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::De, Lang::El, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, SIZES[0]);
+        let mut remote = fake::profile();
+        remote.base_url = "https://api.example.com/v1".to_string();
+        let (key, _) = super::connect::picture_key(&remote).unwrap();
+        sh.app.ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+        sh.app.prefs.ai_pictures.clear();
+        with(|st| st.profiles = vec![remote]);
+        let gate = with(|st| st.snapshots.clone());
+        let (own, _) = withheld(&mut sh.app, "pictures-view", gate);
+        with_session(|x| *x = Some(own));
+        sh.settle();
+        let shown = |t: &str| ddc_ui::rtl::display_for(t, lang.is_rtl()).into_owned();
+        let (yes, no) = (cat.t("ai.pictures.allow"), cat.t("ai.consent.no"));
+        let mut texts = vec![shown(&cat.t("ai.pictures.title")), shown(&key), shown(&yes), shown(&no)];
+        if !lang.is_rtl() {
+            // a wrapped right-to-left text is drawn in another order; it stands between the others
+            texts.push(cat.tf("ai.pictures.body", &[("to", key.as_str())]));
+            texts.push(cat.t("ai.pictures.kept"));
+        }
+        for size in [(1600.0, 1000.0), (1366.0, 768.0), crate::win_geom::MIN] {
+            sh.resize(size);
+            for cmd in ["ai.panel", AiMode::Chat.command()] {
+                let tab = cmd != "ai.panel";
+                if tab || modes::current().is_some() {
+                    sh.app.run(cmd);
+                }
+                sh.settle();
+                super::kit::probe::take_field();
+                let p = sh.settle();
+                let input = super::kit::probe::take_field();
+                let at = format!("{lang:?} {size:?} {}", if tab { "tab" } else { "quick panel" });
+                assert!(with(|st| st.picture_ask.is_some()), "{at}: nothing is asked");
+                let screen = p.screen.unwrap();
+                for t in &texts {
+                    let whole = |l: &&crate::layout_contract::Line| {
+                        !l.hidden && l.view.intersect(screen).expand(0.5).contains_rect(l.rect)
+                    };
+                    let drawn: Vec<_> = p.lines.iter().filter(|l| l.text == *t).collect();
+                    if !drawn.iter().any(whole) {
+                        let where_: Vec<_> = drawn.iter().map(|l| (l.rect, l.view, l.hidden)).collect();
+                        fails.push(format!("{at}: not whole in view: {t:?} {where_:?}"));
+                    }
+                }
+                for b in [&yes, &no] {
+                    let view = p.lines.iter().find(|l| l.text == shown(b)).map(|l| l.view.intersect(screen).expand(0.5));
+                    let whole = control(&p, b).is_some_and(|c| view.is_some_and(|v| v.contains_rect(c.rect)));
+                    let under = std::iter::zip(&p.controls, &p.covered).any(|(c, over)| c.label == *b && *over);
+                    if under {
+                        fails.push(format!("{at}: something lies over the button {b:?}"));
+                    }
+                    if !whole {
+                        fails.push(format!("{at}: button {b:?} is cut: {:?} in {view:?}", control(&p, b).map(|c| c.rect)));
+                    }
+                }
+                let apply = control(&p, &apply_label(&cat));
+                let low = size == crate::win_geom::MIN;
+                if !low && input.is_none() {
+                    fails.push(format!("{at}: the input waits though the window has room"));
+                }
+                if !apply.is_some_and(|c| low || !c.clipped_out) {
+                    fails.push(format!("{at}: the plan's Apply is out of reach: {:?}", apply.map(|c| c.rect)));
+                }
+            }
+        }
+        // the answer brings the input back, also in the smallest window
+        super::kit::probe::take_field();
+        act(&mut sh.app, Action::Pictures { key, allow: false });
+        let p = sh.settle();
+        if super::kit::probe::take_field().is_none() || control(&p, &yes).is_some() {
+            fails.push(format!("{lang:?}: the answer did not bring the input back"));
+        }
+    }
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
+/// The question over a short talk: the input stays, no key and no click beside the answers gives
+/// one, and an address of many lines pushes neither itself nor the buttons out of a small window.
+#[test]
+fn snap_consent_question_leaves_the_input_where_there_is_room() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, (1600.0, 1000.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    with(|st| {
+        st.log.push(super::Entry::Assistant(REPLY.to_string()));
+        st.open = true;
+        assert!(st.card.floating(), "the quick panel is the floating card");
+    });
+    sh.settle();
+    sh.settle();
+    let still = sh.ctx.has_requested_repaint();
+    let address = "https://api.example.com".to_string();
+    with(|st| st.picture_ask = Some((address.clone(), address)));
+    sh.settle();
+    sh.settle();
+    assert!(still || !sh.ctx.has_requested_repaint(), "the open question keeps the window repainting");
+    super::kit::probe::take_field();
+    let p = sh.settle();
+    for t in ["ai.pictures.title", "ai.pictures.allow", "ai.consent.no"].map(|k| cat.t(k)) {
+        let whole = p.lines.iter().any(|l| l.text == t && !l.hidden && l.view.expand(0.5).contains_rect(l.rect));
+        assert!(whole, "{t:?} is not whole in view");
+    }
+    assert!(super::kit::probe::take_field().is_some(), "the input is gone though the window has room");
+    let open = |sh: &Shell| with(|st| st.picture_ask.is_some()) && sh.app.prefs.ai_pictures.is_empty();
+    for key in [egui::Key::Enter, egui::Key::Escape] {
+        let press = |pressed| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        sh.pass(vec![press(true)]);
+        sh.pass(vec![press(false)]);
+        sh.settle();
+        assert!(open(&sh), "{key:?} answered the question");
+    }
+    sh.click(egui::pos2(800.0, 260.0));
+    assert!(open(&sh), "a click beside the window answered the question");
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    with(|st| {
+        st.open = true;
+        st.picture_ask = Some((long.clone(), long.clone()));
+    });
+    sh.resize(crate::win_geom::MIN);
+    sh.settle();
+    let p = sh.settle();
+    let screen = p.screen.unwrap();
+    for t in [long, cat.t("ai.pictures.allow"), cat.t("ai.consent.no")] {
+        let whole = |l: &crate::layout_contract::Line| !l.hidden && l.view.intersect(screen).expand(0.5).contains_rect(l.rect);
+        let seen: Vec<_> = p.lines.iter().filter(|l| l.text == t).map(|l| (l.rect, l.view, l.hidden)).collect();
+        assert!(p.lines.iter().any(|l| l.text == t && whole(l)), "small window: {t:?} is not whole in view {seen:?}");
+    }
+}
+
+/// An address without a break never widens the question, whatever its length: the window stays on
+/// the screen with its text inside and both buttons in view, and nothing is allowed unread.
+#[test]
+fn snap_consent_question_holds_an_address_of_any_length() {
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::Ar, Lang::He, Lang::Fa, Lang::Ur] {
+        let cat = Catalog::new(lang);
+        let (yes, no) = (cat.t("ai.pictures.allow"), cat.t("ai.consent.no"));
+        let window = egui::Id::new("ddc.ai.pictures.window");
+        for size in [(1366.0, 768.0), crate::win_geom::MIN] {
+            for name in [40, 300, 2000].map(|n| format!("https://{}", "a".repeat(n))).into_iter().chain(["\u{628}".repeat(64)]) {
+                let n = name.chars().count();
+                let at = format!("{lang:?} {size:?} {n} characters");
+                let mut sh = Shell::new(lang, size);
+                sh.app.prefs.ai_pictures.clear();
+                connect();
+                with(|st| {
+                    st.open = true;
+                    st.picture_ask = Some((name.clone(), name.clone()));
+                });
+                sh.settle();
+                sh.settle();
+                let look = |sh: &mut Shell, end: bool, fails: &mut Vec<String>| {
+                    super::kit::probe::take();
+                    let p = sh.pass(vec![]);
+                    let can = super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled);
+                    let screen = p.screen.unwrap();
+                    let Some(w) = sh.ctx.memory(|m| m.area_rect(window)) else {
+                        fails.push(format!("{at}: no question"));
+                        return can;
+                    };
+                    if !screen.expand(0.5).contains_rect(w) {
+                        let own = p.lines.iter().filter(|l| l.top == Some(egui::LayerId::new(egui::Order::Middle, window)));
+                        let wide = own.max_by(|a, b| a.rect.width().total_cmp(&b.rect.width())).map(|l| (l.rect, l.rows, l.text.clone()));
+                        fails.push(format!("{at}: the window {w:?} leaves the screen, its widest text: {wide:?}"));
+                    }
+                    let own = egui::LayerId::new(egui::Order::Middle, window);
+                    for l in p.lines.iter().filter(|l| l.top == Some(own) && !l.hidden) {
+                        if l.rect.left() < w.left() || l.rect.right() > w.right() {
+                            fails.push(format!("{at}: text {:?} beside the window {w:?}: {:?}", l.text, l.rect));
+                        }
+                        let whole = l.view.expand(0.5).contains_rect(l.rect);
+                        if can && !end && !whole {
+                            fails.push(format!("{at}: allowed with {:?} out of view", l.text));
+                        }
+                    }
+                    for b in [&yes, &no] {
+                        if !control(&p, b).is_some_and(|c| !c.clipped_out && w.intersect(screen).expand(0.5).contains_rect(c.rect)) {
+                            fails.push(format!("{at}: the button {b:?} is not in view"));
+                        }
+                    }
+                    can
+                };
+                let can = look(&mut sh, false, &mut fails);
+                if n < 1000 && !can {
+                    fails.push(format!("{at}: an address of this length has to scroll"));
+                }
+                if !can {
+                    let Some(w) = sh.ctx.memory(|m| m.area_rect(window)) else { continue };
+                    sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+                    for _ in 0..30 {
+                        sh.pass(vec![egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta: egui::vec2(0.0, -400.0),
+                            modifiers: egui::Modifiers::NONE,
+                        }]);
+                    }
+                    sh.settle();
+                    if !look(&mut sh, true, &mut fails) {
+                        fails.push(format!("{at}: read to its end and still not allowed"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
+/// Only "Allow" waits until a text that scrolls is read: "No" never does, and a window with
+/// room for the whole text frees it again.
+#[test]
+fn snap_consent_question_waits_only_while_there_is_more_to_read() {
+    for lang in [Lang::En, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, crate::win_geom::MIN);
+        sh.app.prefs.ai_pictures.clear();
+        connect();
+        let name = format!("https://{}", "a".repeat(if lang == Lang::En { 700 } else { 1300 }));
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((name.clone(), name));
+        });
+        for (size, free) in [(crate::win_geom::MIN, false), ((1600.0, 1000.0), true), (crate::win_geom::MIN, false), ((1920.0, 1080.0), true)] {
+            sh.resize(size);
+            sh.settle();
+            sh.settle();
+            super::kit::probe::take();
+            sh.pass(vec![]);
+            let seen = super::kit::probe::take();
+            let on = |k: &str| seen.iter().rev().find(|b| b.label == cat.t(k)).map(|b| b.enabled);
+            assert_eq!(on("ai.pictures.allow"), Some(free), "{lang:?} {size:?}: Allow");
+            assert_eq!(on("ai.consent.no"), Some(true), "{lang:?} {size:?}: No");
+        }
+    }
+}
+
+/// The next address is read from its start, however far the one before it was scrolled.
+#[test]
+fn snap_consent_question_starts_the_next_address_at_its_top() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, crate::win_geom::MIN);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let allowed = |sh: &mut Shell| {
+        sh.settle();
+        super::kit::probe::take();
+        sh.pass(vec![]);
+        super::kit::probe::take().iter().any(|b| b.label == cat.t("ai.pictures.allow") && b.enabled)
+    };
+    let ask = |host: &str| {
+        let name = format!("https://{host}{}", "a".repeat(700));
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((name.clone(), name));
+        });
+    };
+    ask("one");
+    sh.settle();
+    assert!(!allowed(&mut sh), "nothing is read yet");
+    let w = sh.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.ai.pictures.window"))).unwrap();
+    sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+    for _ in 0..20 {
+        sh.pass(vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -400.0),
+            modifiers: egui::Modifiers::NONE,
+        }]);
+    }
+    assert!(allowed(&mut sh), "read to its end");
+    ask("two");
+    assert!(!allowed(&mut sh), "the next address was not read");
+}
+
+/// Messages never lie over the question: with no room beside it they wait for the answer, no
+/// older for the wait, and show then.
+#[test]
+fn snap_consent_question_is_not_covered_by_messages() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, crate::win_geom::MIN);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    let texts = ["The first message", "The second message"];
+    for (address, waits) in [("https://api.example.com".to_string(), false), (long, true)] {
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((address.clone(), address.clone()));
+        });
+        sh.settle();
+        sh.settle();
+        sh.app.sh.toasts.live.clear();
+        for t in &texts[..if waits { 2 } else { 1 }] {
+            sh.app.sh.toasts.push(ddc_ui::notify::Level::Info, *t, None);
+        }
+        for _ in 0..4 {
+            let p = sh.settle();
+            for t in [address.clone(), cat.t("ai.pictures.allow"), cat.t("ai.consent.no")] {
+                assert!(p.lines.iter().any(|l| l.text == t && !l.hidden), "waits {waits}: {t:?} is covered");
+            }
+            for b in ["ai.pictures.allow", "ai.consent.no"].map(|k| cat.t(k)) {
+                let over = std::iter::zip(&p.controls, &p.covered).any(|(c, over)| c.label == b && *over);
+                assert!(!over, "waits {waits}: a message lies over {b:?}");
+            }
+            assert_eq!(has_text(&p, texts[0]), !waits, "waits {waits}: the message");
+        }
+        act(&mut sh.app, Action::Pictures { key: address, allow: false });
+        let p = sh.settle();
+        assert!(control(&p, &cat.t("ai.pictures.allow")).is_none(), "the answer closes the question");
+        assert!(has_text(&p, texts[0]), "waits {waits}: the message is lost");
+    }
+}
+
+/// An error never waits for the answer: with room it stands beside the question, without room it
+/// goes first and the question comes back when it is closed. No answer is given meanwhile.
+#[test]
+fn snap_consent_question_never_holds_an_error_back() {
+    let cat = Catalog::new(Lang::En);
+    let long = format!("https://api.example.com/{}", "a-long-part/".repeat(40));
+    let error = "The first error";
+    for (size, room) in [((1366.0, 768.0), true), (crate::win_geom::MIN, false)] {
+        let mut sh = Shell::new(Lang::En, size);
+        sh.app.prefs.ai_pictures.clear();
+        connect();
+        with(|st| {
+            st.open = true;
+            st.picture_ask = Some((long.clone(), long.clone()));
+        });
+        sh.settle();
+        sh.settle();
+        sh.app.sh.toasts.live.clear();
+        for t in [error, "The second error"] {
+            sh.app.sh.toasts.push(ddc_ui::notify::Level::Error, t, None);
+        }
+        for _ in 0..4 {
+            let p = sh.settle();
+            assert!(p.lines.iter().any(|l| l.text == error && !l.hidden), "{size:?}: the error waits");
+            assert_eq!(control(&p, &cat.t("ai.pictures.allow")).is_some(), room, "{size:?}: the question");
+            assert!(with(|st| st.picture_ask.is_some()), "{size:?}: answered by itself");
+        }
+        sh.app.sh.toasts.live.clear();
+        let p = sh.settle();
+        assert_eq!(control(&p, &cat.t("ai.pictures.allow")).is_some(), room, "{size:?}: back under a second click");
+        for _ in 0..40 {
+            sh.pass(vec![]);
+        }
+        let p = sh.settle();
+        assert!(control(&p, &cat.t("ai.pictures.allow")).is_some(), "{size:?}: the question is lost");
+        assert!(sh.app.prefs.ai_pictures.is_empty(), "{size:?}: an answer is stored");
+    }
+}
+
+/// The quick panel asked for from an AI tab opens every time, not only the first: the layout the
+/// mode under the tab kept does not close it again. A panel the person closed stays closed.
+#[test]
+fn the_quick_panel_opens_from_a_tab_every_time() {
+    for size in [SIZES[1], crate::win_geom::MIN] {
+        let mut sh = Shell::new(Lang::En, size);
+        connect();
+        sh.settle();
+        for n in 0..3 {
+            sh.app.run(AiMode::Chat.command());
+            sh.settle();
+            assert_eq!(modes::current(), Some(AiMode::Chat));
+            sh.app.run("ai.panel");
+            for _ in 0..3 {
+                sh.settle();
+                assert_eq!(modes::current(), None);
+                assert!(with(|st| st.docked()) && sh.app.prefs.ai_panel_open, "{size:?}, time {n}: the panel is closed");
+                assert!(super::panel_shown(), "{size:?}, time {n}: the panel is folded");
+            }
+        }
+        sh.app.run("ai.panel");
+        sh.settle();
+        assert!(!with(|st| st.open), "{size:?}: the command closes it from the model");
+        sh.app.run(AiMode::Chat.command());
+        sh.settle();
+        modes::leave();
+        sh.settle();
+        assert!(!with(|st| st.open), "{size:?}: another view opened a panel the person closed");
+    }
+}
+
+/// Another window in the middle of the screen is answered first: the question waits under no
+/// window and over none, gives no answer meanwhile, and comes when the other one is closed.
+#[test]
+fn snap_consent_question_waits_for_another_window() {
+    let cat = Catalog::new(Lang::En);
+    let mut sh = Shell::new(Lang::En, (1366.0, 768.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let address = "https://api.example.com".to_string();
+    with(|st| {
+        st.open = true;
+        st.picture_ask = Some((address.clone(), address));
+    });
+    let allow = cat.t("ai.pictures.allow");
+    let p = sh.settle();
+    assert!(control(&p, &allow).is_some(), "nothing is asked");
+    with(|st| st.settings_open = true);
+    let p = sh.settle();
+    assert!(has_text(&p, &cat.t("cmd.ai.settings")), "the settings window is not drawn");
+    assert!(control(&p, &allow).is_none(), "the question lies with another window");
+    assert!(with(|st| st.picture_ask.is_some()) && sh.app.prefs.ai_pictures.is_empty(), "no answer was given");
+    with(|st| st.settings_open = false);
+    sh.settle();
+    let p = sh.settle();
+    assert!(control(&p, &allow).is_some(), "the question does not come back");
+}
+
+/// The question comes up while a turn runs: a click can still stop the turn in the smallest
+/// window, where the question may lie over the chat's own Stop.
+#[test]
+fn snap_consent_question_leaves_a_stop_while_a_turn_runs() {
+    let cat = Catalog::new(Lang::De);
+    let mut sh = Shell::new(Lang::De, crate::win_geom::MIN);
+    super::demo::seed(&mut sh.app, "stream").unwrap();
+    sh.app.prefs.ai_pictures.clear();
+    let address = "https://api.example.com".to_string();
+    with(|st| st.picture_ask = Some((address.clone(), address)));
+    for cmd in ["ai.panel", AiMode::Chat.command()] {
+        let tab = cmd != "ai.panel";
+        if tab {
+            sh.app.run(cmd);
+        }
+        sh.settle();
+        let p = sh.settle();
+        assert_eq!(with_session(|s| s.as_ref().map(|s| s.is_busy())), Some(true), "{cmd}: the turn runs");
+        assert!(control(&p, &cat.t("ai.pictures.allow")).is_some(), "{cmd}: nothing is asked");
+        let stops = ["ai.common.stop", "ai.stream.stop"].map(|k| cat.t(k));
+        // a Stop that lies under the question is none; the round button beside the input draws no word
+        let screen = p.screen.unwrap();
+        let free = std::iter::zip(&p.controls, &p.covered)
+            .any(|(c, under)| stops.contains(&c.label) && !under && !c.clipped_out && screen.contains_rect(c.rect));
+        assert!(free, "{cmd}: no Stop in view");
+    }
+}
+
+/// A picture held back before the permission came, or beside a provider on this computer, opens
+/// no question and no panel, and the talk stays in view.
+#[test]
+fn snap_consent_question_is_not_asked_where_pictures_are_allowed() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    let (own, _) = withheld(&mut sh.app, "pictures-allowed", Arc::new(AtomicBool::new(false)));
+    with_session(|x| *x = Some(own));
+    sh.settle();
+    assert!(with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed)), "a local provider needs no answer");
+    assert!(with(|st| !st.open && st.picture_ask.is_none()), "the panel opened to ask what needs no answer");
+    sh.app.run(AiMode::Chat.command());
+    let p = sh.settle();
+    assert!(has_text(&p, REPLY), "the talk is not shown");
+}

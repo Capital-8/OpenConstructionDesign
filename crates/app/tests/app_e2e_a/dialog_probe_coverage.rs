@@ -75,6 +75,7 @@ const PROBED_VIA: &[(&str, &str)] = &[
     ("wall_type_swap", "tl::Case::Swap"),
     ("sched_import.reading", "Id::new(\"sch3_reading\")"),
     ("ddc.ai.att.preview", "attach_ui::layout_probe("),
+    ("ddc.ai.pictures", "consent::layout_probe("),
     ("erp.consent", "panel::consent_layout_probe("),
     ("xlsx_relink", "xlsx_relink::layout_probe("),
 ];

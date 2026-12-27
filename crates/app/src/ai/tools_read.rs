@@ -890,7 +890,7 @@ fn snapshots_gate(c: &Core) -> Result<(), String> {
     if c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {
         Ok(())
     } else {
-        super::picture_consent::skipped(c.picture_skip(false));
+        c.picture_skipped(false);
         let r = refusal::of(RefusalCode::SnapshotsOff)
             .fix(refusal::open_settings())
             .detail(SNAPSHOTS_OFF.trim_start_matches("not_allowed: "));
