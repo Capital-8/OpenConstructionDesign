@@ -5244,6 +5244,10 @@ pub fn import_ifc_path(model: &mut Model, path: &Path) -> Result<ImportReport, I
 /// [`import_ifc_path`] with the phase of the elements the file gives no status
 /// (see [`Plan::phase_choice`]).
 pub fn import_ifc_path_as(model: &mut Model, path: &Path, phase: &str) -> Result<ImportReport, ImportError> {
+    if !cfg!(target_arch = "wasm32") {
+        let ctl = crate::job::Progress::new();
+        return super::big::import_path_phased(model, path, Default::default(), &ctl, Some(phase));
+    }
     let stat = ddc_model::source::file::stat_of(path).ok();
     let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
     let lang = report_lang(model);
