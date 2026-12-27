@@ -1840,3 +1840,98 @@ fn a_window_above_the_wall_top_says_why_and_how_far_to_lower_it() {
         assert!(h.m.opening_warnings().unwrap().is_empty(), "roof {roof}: {:?}", cut_openings(&h));
     }
 }
+
+/// The points of the bodies of a wall as the 3D view and the quantities have them.
+fn body(h: &House, wall: i64) -> Vec<V3> {
+    let parts = h.m.joined_parts("wall", wall).unwrap();
+    parts.iter().flat_map(|(_, b)| b.polys.iter().flat_map(|p| p.pts.iter().copied())).collect()
+}
+
+fn volume(h: &House, wall: i64) -> f64 {
+    h.m.sql().query_row("SELECT total(volume) FROM wall_qty WHERE wall=?1", [wall], |r| r.get(0)).unwrap()
+}
+
+/// A leaning wall goes up as it leans until it meets the roof there, not over its foot: along the
+/// axis its top lies on the underside, no point of it comes out, whatever was drawn first.
+#[test]
+fn a_leaning_wall_ends_where_it_meets_the_roof() {
+    for (form, open, slope) in [("gable", &[1, 3][..], 35.0), ("hip", &[], 25.0), ("shed", &[1, 2, 3], 15.0)] {
+        for (deg, a, b) in [(12.0f64, (2.0, 2.0), (8.0, 2.0)), (-12.0, (2.0, 2.0), (8.0, 2.0)), (20.0, (5.0, 1.0), (5.0, 7.0)), (-8.0, (2.0, 2.0), (7.0, 6.0))] {
+            let mut tops = vec![];
+            for order in 0..3 {
+                let case = format!("{form}, {deg} deg from {a:?}, order {order}");
+                let mut h = house(0.3, 0.2);
+                let early = (order == 0).then(|| h.roof(&SQUARE, open, slope, 0.5));
+                let w = h.wall(a, b, 9.0);
+                let lean = crate::Lean::new(deg.to_radians(), 1.0);
+                if order < 2 {
+                    h.m.set_wall_lean(w, lean).unwrap();
+                }
+                let roof = early.unwrap_or_else(|| h.roof(&SQUARE, open, slope, 0.5));
+                if order == 2 {
+                    let upright = h.rows();
+                    h.m.set_wall_lean(w, lean).unwrap();
+                    assert_ne!(h.rows(), upright, "{case}: the lean moves the top line");
+                    h.m.undo().unwrap();
+                    assert_eq!(h.rows(), upright, "{case}: undone");
+                    h.m.set_wall_lean(w, lean).unwrap();
+                }
+                let g = h.m.roof_geometry(roof).unwrap();
+                let top = h.top(w).unwrap_or_else(|| panic!("{case}: no top"));
+                let (p, q) = h.axis(w);
+                let (len, dir) = ((q - p).len(), (q - p) * (1.0 / (q - p).len()));
+                let out = v2(-dir.y, dir.x) * lean.angle.tan();
+                for i in 1..40 {
+                    let u = len * i as f64 / 40.0;
+                    let z = ddc_geom::top::height_at(&top, u);
+                    let under = g.underside_at(p + dir * u + out * z, h.slab).unwrap();
+                    // a face of the wall may hold it lower by no more than it lies aside
+                    assert!(z <= under + 1e-5 && z > under - 0.2, "{case} at {u}: {z} under {under}");
+                }
+                let points = body(&h, w);
+                assert!(points.iter().any(|p| p.z > 3.0), "{case}: no body");
+                for x in &points {
+                    let skin = g.underside_at(v2(x.x, x.y), 0.0).unwrap();
+                    assert!(x.z <= skin + 1e-5, "{case}: {x:?} comes out of the roof at {skin}");
+                }
+                let area: f64 = top.windows(2).map(|w| (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.0).sum();
+                assert!((volume(&h, w) - 0.3 * area).abs() < 1e-6, "{case}: {} m3 for {area} m2", volume(&h, w));
+                assert!(h.m.wall_warnings().unwrap().iter().all(|w| !w.message.contains("lean")), "{case}");
+                tops.push(top);
+            }
+            assert!(tops.iter().all(|t| *t == tops[0]), "{form}, {deg}: {tops:?}");
+        }
+    }
+}
+
+/// A ring of leaning walls under a roof: at the corners the bodies go out further than the axes, and stay under it.
+#[test]
+fn a_leaning_ring_stays_under_its_roof_at_the_corners() {
+    for (form, open) in [("gable", &[1, 3][..]), ("hip", &[])] {
+        for deg in [-8.0f64, 8.0] {
+            let mut h = house(0.3, 0.2);
+            let walls = h.ring(&SQUARE, 6.0);
+            for &w in &walls {
+                h.m.set_wall_lean(w, crate::Lean::new(deg.to_radians(), 1.0)).unwrap();
+            }
+            let roof = h.roof(&SQUARE, open, 35.0, 1.5);
+            let g = h.m.roof_geometry(roof).unwrap();
+            for &w in &walls {
+                assert!(h.top(w).is_some(), "{form}, {deg}: wall {w} has no top");
+                for x in body(&h, w) {
+                    let skin = g.underside_at(v2(x.x, x.y), 0.0).unwrap();
+                    assert!(x.z <= skin + 1e-3, "{form}, {deg}: wall {w}, {x:?} comes out of the roof at {skin}");
+                }
+            }
+        }
+    }
+}
+
+/// A top line drawn by hand still keeps a wall upright: the lean is refused.
+#[test]
+fn a_wall_with_a_hand_made_top_does_not_lean() {
+    let mut h = house(0.3, 0.2);
+    let w = h.wall((0.0, 0.0), (6.0, 0.0), 4.0);
+    h.m.set_wall_top_profile(w, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
+    assert!(h.m.set_wall_lean(w, crate::Lean::new(0.1, 1.0)).is_err());
+}

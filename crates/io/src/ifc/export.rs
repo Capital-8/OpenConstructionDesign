@@ -862,16 +862,26 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let (joined, left_out) = ddc_model::join_tolerant(&strips, &bulges, &prefs, tol)
             .map_err(|e| format!("{e:?}"))?;
         let crossed = model.crossing_cuts(&ids, &strips, &bulges, &joined, &left_out).map_err(|e| e.to_string())?;
-        // lean holds on walls with a flat top only, straight or arc (as in the model)
-        let leans: Vec<Lean> = walls
+        // lean holds on walls with a flat top, straight or arc, and on straight ones under a roof (as in the model)
+        let mut leans: Vec<Lean> = walls
             .iter()
             .map(|w| {
-                let ok = w.top.is_none() && w.lean.valid();
+                let ok = (w.top.is_none() || (w.top_auto == 1 && w.bulge == 0.0)) && w.lean.valid();
                 if ok { w.lean } else { Lean::PLAIN }
             })
             .collect();
+        let (mut tall, mut lean_tops) = (strips.clone(), vec![vec![]; strips.len()]);
         let top_join = if leans.iter().any(|l| !l.is_plain()) {
-            let (tops, top_b) = ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans);
+            for (i, w) in walls.iter().enumerate().filter(|(_, w)| w.top.is_some()) {
+                if leans[i].is_plain() {
+                    continue;
+                }
+                let core = if w.top_core.is_some() { model.wall_core_layers(w.wtype).map_err(|e| e.to_string())? } else { vec![] };
+                let line = |k: usize| w.top_core.as_ref().filter(|_| core.get(k) == Some(&true)).or(w.top.as_ref()).cloned().unwrap_or_default();
+                lean_tops[i] = (0..strips[i].layers.len()).map(line).collect();
+            }
+            ddc_geom::wall_lean::raise(&mut tall, &mut leans, &lean_tops);
+            let (tops, top_b) = ddc_geom::wall_lean::top_strips(&tall, &bulges, &leans);
             ddc_model::join_tolerant(&tops, &top_b, &prefs, tol).ok().map(|j| j.0)
         } else {
             None
@@ -1052,7 +1062,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rise = top.map_or(w.height, |t| t.iter().fold(w.height, |m, p| m.max(p.1)));
             let lo = base.map_or(0.0, |b| b.iter().fold(0.0f64, |m, p| m.min(p.1)));
             let flat = vec![(0.0, w.height), (length, w.height)];
-            let clip = (top.is_some() || base.is_some()).then(|| {
+            let clip = (!leaning && (top.is_some() || base.is_some())).then(|| {
                 let t = top.unwrap_or(&flat);
                 let b = base.map_or(&[][..], |b| &b[..]);
                 elevation_solid(&mut c, t, b, length, off0.abs() + total + 1.0, (0.0, 0.0), 0.0)
@@ -1168,7 +1178,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let kind = if leaning {
                 let top = top_join.as_ref().map(|t| &t.rings[i]);
                 let rings = &joined.rings[i];
-                lean_body(&mut c, (st, w.bulge), &lean, rings, top, &loc, &mut solids)
+                lean_body(&mut c, (&tall[i], w.bulge), &lean, rings, (top, &lean_tops[i]), &loc, &mut solids)
             } else if clip.is_none() && !carved.is_empty() && carved.len() < solids.len() {
                 // whole layers beside cut ones: all of them as solids, so that one type names the body
                 for &k in &carved {
@@ -2569,27 +2579,28 @@ fn lean_body(
     (st, bulge): (&Strip, f64),
     l: &Lean,
     base: &[Vec<BulgeRing>],
-    top: Option<&Vec<Vec<BulgeRing>>>,
+    (top, lines): (Option<&Vec<Vec<BulgeRing>>>, &[Vec<(f64, f64)>]),
     loc: &dyn Fn(V2) -> (f64, f64),
     out: &mut Vec<u32>,
 ) -> &'static str {
-    use ddc_geom::wall_lean::{is_mapped, loft, paired_polygons, top_bulge_ring};
+    use ddc_geom::wall_lean::{cut_tops, is_mapped, loft, paired_polygons, top_bulge_ring};
     let mut pieces = vec![];
     for (li, rings) in base.iter().enumerate() {
         let tl = top.and_then(|t| t.get(li)).filter(|t| t.len() == rings.len());
         for (k, ring) in rings.iter().enumerate() {
             let t = top_bulge_ring(st, bulge, l, ring, tl.map(|t| &t[k]));
-            pieces.push(paired_polygons(ring, &t, CHORD_SAG));
+            pieces.push((li, paired_polygons(ring, &t, CHORD_SAG)));
         }
     }
     // an oblique extrusion is the lean of a straight wall only (an arc's faces are cones)
     let exact = bulge == 0.0
         && l.top_scale == 1.0
-        && pieces.iter().all(|(b, t)| is_mapped(st, 0.0, l, b, t, 1e-9));
+        && lines.is_empty()
+        && pieces.iter().all(|(_, (b, t))| is_mapped(st, 0.0, l, b, t, 1e-9));
     if exact {
         let (sn, cs) = l.angle.sin_cos();
         let dir = c.s.add("IFCDIRECTION", &[reals(&[0.0, sn, cs])]);
-        for (b, _) in &pieces {
+        for (_, (b, _)) in &pieces {
             let mut pts: Vec<u32> = b
                 .iter()
                 .map(|q| {
@@ -2612,8 +2623,9 @@ fn lean_body(
         }
         return "SweptSolid";
     }
-    for (b, t) in &pieces {
-        let m = loft(b, t, 0.0, st.height);
+    // in the wall frame the base is at 0; a roof cuts the pieces by the top line of their layer
+    let whole = pieces.iter().map(|(li, (b, t))| (*li, loft(b, t, 0.0, st.height))).collect();
+    for (_, m) in cut_tops(&Strip { base: 0.0, ..st.clone() }, whole, lines, Tol::default()) {
         out.push(face_set(c, &m, |p| {
             let (x, y) = loc(v2(p.x, p.y));
             (x, y, p.z)
