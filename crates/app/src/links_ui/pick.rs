@@ -104,7 +104,8 @@ impl State {
                 }
             }
             if !hit {
-                let link = self.list.iter().find(|l| l.id == n.link);
+                // a link switched off is not drawn, so nothing of it is missed
+                let link = self.list.iter().find(|l| l.id == n.link && l.visible);
                 lost.extend(link.map(|l| l.name.clone()));
             }
         }
