@@ -1013,7 +1013,8 @@ impl Editor {
         let total = 2.0 * h.half;
         let off = h.normal() * (ddc_model::wall_offset0_or_centred(w.offset0, total) + h.half);
         let h = HostWall { a: h.a + off, b: h.b + off, ..h };
-        Some((h, Placed { sill: o.sill + w.base_offset, ..*o }))
+        let _ = off;
+        Some((self.host(w).flat(o.along, o.width), *o))
     }
 
     /// `key` with the door, window or opening it is about: "Window #5: placed".
