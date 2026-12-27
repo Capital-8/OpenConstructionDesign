@@ -195,14 +195,18 @@ pub(crate) enum Job {
 
 pub(crate) enum Done {
     Meshes { key: u64, stamp: u64, built: Built },
-    Protos(Vec<(u64, Stream, Stream)>),
+    /// The built levels, and the keys of those whose build panicked.
+    Protos(Vec<(u64, Stream, Stream)>, Vec<u64>),
+    /// The build of the chunk panicked.
+    Failed { key: u64, stamp: u64 },
 }
 
 impl Done {
     fn bytes(&self) -> u64 {
         match self {
             Done::Meshes { built, .. } => built.bytes(),
-            Done::Protos(v) => v.iter().map(|x| x.1.bytes() + x.2.bytes()).sum(),
+            Done::Protos(v, _) => v.iter().map(|x| x.1.bytes() + x.2.bytes()).sum(),
+            Done::Failed { .. } => 0,
         }
     }
 }
@@ -234,6 +238,12 @@ impl Job {
 /// split view, whose frame wants other pieces.
 pub(crate) const PASSED_MAX: u8 = 3;
 
+/// A panic while a piece is built costs that piece only: the thread goes on and the piece is
+/// reported, so no frame waits for it.
+fn caught<R>(f: impl FnOnce() -> R) -> Option<R> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok()
+}
+
 fn run(job: Job) -> Done {
     match job {
         Job::Meshes {
@@ -243,19 +253,31 @@ fn run(job: Job) -> Done {
             glass,
             crease_limit,
             last,
-        } => Done::Meshes {
-            key,
-            stamp,
-            built: build_meshes(&list, glass, crease_limit, last),
+        } => match caught(|| build_meshes(&list, glass, crease_limit, last)) {
+            Some(built) => Done::Meshes { key, stamp, built },
+            None => Done::Failed { key, stamp },
         },
-        Job::Protos(v) => Done::Protos(
-            v.into_iter()
-                .map(|j| {
-                    let (a, b) = build_proto(&j.mesh, j.cat, j.lines, j.deq, j.last);
-                    (j.key, a, b)
-                })
-                .collect(),
-        ),
+        Job::Protos(v) => {
+            let (mut built, mut failed) = (vec![], vec![]);
+            for j in v {
+                match caught(|| build_proto(&j.mesh, j.cat, j.lines, j.deq, j.last)) {
+                    Some((a, b)) => built.push((j.key, a, b)),
+                    None => failed.push(j.key),
+                }
+            }
+            Done::Protos(built, failed)
+        }
+    }
+}
+
+/// The bytes of one task in work, given back however the task ends.
+struct RawHeld<'a>(&'a Shared, u64);
+
+impl Drop for RawHeld<'_> {
+    fn drop(&mut self) {
+        let _guard = self.0.queue.lock();
+        self.0.raw.fetch_sub(self.1, Ordering::Relaxed);
+        self.0.wake.notify_all();
     }
 }
 
@@ -349,12 +371,9 @@ fn worker(s: Arc<Shared>, raw_max: u64) {
                 };
             }
         };
+        let held = RawHeld(&s, raw);
         let d = run(job);
-        {
-            let _guard = s.queue.lock();
-            s.raw.fetch_sub(raw, Ordering::Relaxed);
-            s.wake.notify_all();
-        }
+        drop(held);
         if let Ok(mut out) = s.done.lock() {
             s.built.fetch_add(d.bytes(), Ordering::Relaxed);
             #[cfg(test)]
@@ -756,6 +775,29 @@ mod tests {
         assert_eq!(w.shared.raw_peak.load(Ordering::Relaxed), one, "one at a time");
     }
 
+    /// A build that panics gives its bytes back and is reported; the tasks after it run.
+    #[test]
+    fn a_build_that_panics_holds_nothing() {
+        let bad = Arc::new(SceneMesh { element: 1, tag: 0, positions: vec![[0.0; 3]], triangles: vec![[0, 1, 2]] });
+        let w = Workers::with_raw_max(1);
+        let job = |key, m: Arc<SceneMesh>| Job::Meshes { key, stamp: 1, list: Arc::new(vec![(m, 0, None)]), glass: false, crease_limit: 0, last: false };
+        for key in 0..8 {
+            w.push(job(key, if key < 4 { bad.clone() } else { tri() }));
+        }
+        let (t, mut failed, mut built) = (Instant::now(), 0, 0);
+        while failed + built < 8 && t.elapsed() < Duration::from_secs(20) {
+            for d in w.take_done() {
+                match d {
+                    Done::Failed { .. } => failed += 1,
+                    _ => built += 1,
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!((failed, built), (4, 4));
+        assert_eq!(w.shared.raw.load(Ordering::Relaxed), 0);
+    }
+
     #[test]
     fn workers_return_every_job() {
         let w = Workers::new();
@@ -774,7 +816,7 @@ mod tests {
         let mut got = vec![];
         while got.len() < 16 && t.elapsed() < Duration::from_secs(20) {
             for d in w.take_done() {
-                if let Done::Protos(v) = d {
+                if let Done::Protos(v, _) = d {
                     got.extend(v.into_iter().map(|x| (x.0, x.2.count())));
                 }
             }
