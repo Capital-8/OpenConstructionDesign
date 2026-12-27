@@ -15,6 +15,7 @@ use ddc_ui::notify::Level;
 use crate::editor::Editor;
 use crate::jobs::{Progress, CANCELLED};
 use crate::shell::EditorApp;
+use crate::view3d::shown::Shown;
 
 const STAGES: &[&str] = &["save.stage.snapshot", "render_pro.export_stage", "save.stage.write"];
 /// Name of the view in the copy; the project itself never gets it.
@@ -31,8 +32,8 @@ struct Shot {
     safe: bool,
 }
 
-/// The command line of the program that paints `file` into `out`.
-fn args(file: &Path, out: &Path, s: &Shot) -> Vec<std::ffi::OsString> {
+/// The command line of the program that paints `file` into `out`, less what `shown` hides.
+fn args(file: &Path, shown: Option<&Path>, out: &Path, s: &Shot) -> Vec<std::ffi::OsString> {
     let mut v: Vec<std::ffi::OsString> = vec!["--file".into(), file.into(), "--screenshot".into(), out.into()];
     let mut put = |k: &str, x: String| {
         v.push(k.into());
@@ -48,6 +49,9 @@ fn args(file: &Path, out: &Path, s: &Shot) -> Vec<std::ffi::OsString> {
     }
     if s.safe {
         v.push("--safe-graphics".into());
+    }
+    if let Some(p) = shown {
+        v.extend(["--shown".into(), p.into()]);
     }
     v
 }
@@ -140,13 +144,14 @@ fn with_dpi(mut png: Vec<u8>, dpi: u32) -> Result<Vec<u8>, String> {
 }
 
 /// On the worker: `ed` is its own copy of the project.
-fn paint(ed: &mut Editor, spec: &ddc_model::View3dSpec, s: &Shot, to: &Path, c: &Progress) -> Result<(), String> {
+fn paint(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &Shot, to: &Path, c: &Progress) -> Result<(), String> {
     let dir = Folder::new()?;
-    let (file, out) = (dir.0.join("view.ddc"), dir.0.join("view.png"));
+    let (file, out, hides) = (dir.0.join("view.ddc"), dir.0.join("view.png"), dir.0.join("shown.json"));
+    shown.write(&hides)?;
     ed.model.add_view3d(spec).map_err(|e| e.to_string())?;
     ed.model.snapshot_to(&file).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
-    cmd.args(args(&file, &out, s));
+    cmd.args(args(&file, Some(&hides), &out, s));
     run(cmd, &dir.0.join("words.txt"), c)?;
     c.phase(STAGES[2], 0.85, 1.0);
     let png = with_dpi(std::fs::read(&out).map_err(|e| e.to_string())?, s.dpi)?;
@@ -182,7 +187,7 @@ fn start(a: &mut EditorApp, mut to: PathBuf) {
         to = name.into();
     }
     let shot = shot(&a.ed, a.view.sun, a.view.sky);
-    let spec = super::saved::current_spec(a, VIEW);
+    let (spec, shown) = (super::saved::current_spec(a, VIEW), Shown::of(a));
     let file = to.file_name().map(|n| n.to_string_lossy().into_owned());
     let shown = to.display().to_string();
     crate::export_job::start_copy(
@@ -190,7 +195,7 @@ fn start(a: &mut EditorApp, mut to: PathBuf) {
         "job.title.export",
         STAGES,
         file,
-        move |ed, c| paint(ed, &spec, &shot, &to, c),
+        move |ed, c| paint(ed, (&spec, &shown), &shot, &to, c),
         move |a, done: Result<(), String>| {
             let (level, text) = match done {
                 Ok(()) => (Level::Success, a.sh.cat.tf("render_pro.export_done", &[("path", &shown)])),
@@ -215,7 +220,7 @@ mod tests {
             safe: true,
         };
         let mut argv = vec!["ddc-app".to_string()];
-        argv.extend(args(Path::new("a b.ddc"), Path::new("o.png"), &s).into_iter().map(|x| x.into_string().unwrap()));
+        argv.extend(args(Path::new("a b.ddc"), None, Path::new("o.png"), &s).into_iter().map(|x| x.into_string().unwrap()));
         let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
         assert_eq!((fa.file, fa.screenshot), ("a b.ddc".into(), Some("o.png".into())));
         assert_eq!(crate::report_shot::saved_view_name(&fa.view), Some(VIEW));
@@ -281,7 +286,7 @@ mod tests {
         let spec = ddc_model::View3dSpec { name: VIEW.into(), style: "shaded".into(), ..Default::default() };
         ed.model.add_view3d(&spec).unwrap();
         let mut argv = vec!["ddc-app".to_string()];
-        argv.extend(args(Path::new("view.ddc"), &out, &s).into_iter().map(|x| x.into_string().unwrap()));
+        argv.extend(args(Path::new("view.ddc"), None, &out, &s).into_iter().map(|x| x.into_string().unwrap()));
         let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
         let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
         crate::report_shot::render(l, &fa, &rs, "test".into()).unwrap();
@@ -289,6 +294,101 @@ mod tests {
         let r = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
         assert_eq!((r.info().width, r.info().height), (640, 360));
         assert_eq!(r.info().pixel_dims.map(|d| d.xppu), Some(7874));
+    }
+
+    /// Two walls and a column, the same ids at every call.
+    fn small() -> (EditorApp, crate::editor::Sel, i64) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (level, wall_type) = (ed.level, ed.current_type().unwrap().id);
+        let wall = |y: f64, len: f64| ddc_model::WallSpec {
+            a: (-1.0, y),
+            b: (len - 1.0, y),
+            level,
+            base_offset: 0.0,
+            height: 1.0,
+            wall_type,
+            offset0: None,
+        };
+        let w = ed.model.add_wall(&wall(0.0, 1.0)).unwrap();
+        ed.model.add_wall(&wall(2.0, 3.0)).unwrap();
+        let member_type = ed.model.add_catalog_member_type("R 400x400").unwrap();
+        let spec = ddc_model::ColumnSpec {
+            level,
+            top_level: None,
+            member_type,
+            structural: true,
+            at: (1.0, -1.0),
+            base_offset: 0.0,
+            top_offset: 1.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let column = ed.model.add_column(&spec).unwrap();
+        ed.reload().unwrap();
+        (EditorApp::new(ed, None, "test".into()), crate::editor::Sel::Wall(w), column)
+    }
+
+    type Set = fn(&mut EditorApp, crate::editor::Sel, i64);
+    /// What a person can hide in the 3D view that no saved view holds.
+    const HIDES: [(&str, Set); 5] = [
+        ("one wall hidden", |a, w, _| a.plan.b.vis.hide(&[w])),
+        ("one wall isolated", |a, w, _| a.plan.b.vis.isolate(&a.ed, &[w])),
+        ("the walls hidden as a category", |a, _, _| {
+            a.view.nav.temp = Some(crate::view3d::TempCats::Hide(["wall".to_string()].into()));
+        }),
+        ("the column hidden as a part", |a, _, c| a.plan.b.vis.hide_parts(&[], &[(crate::grips::Kind::Column, c)])),
+        ("the column hidden for good", |a, _, c| {
+            a.plan.b.vis.hidden_parts.insert((crate::grips::Kind::Column, c));
+        }),
+    ];
+
+    #[test]
+    fn the_painting_program_hides_what_the_window_hides() {
+        let dir = Folder::new().unwrap();
+        for (what, set) in HIDES {
+            let (mut a, w, c) = small();
+            set(&mut a, w, c);
+            let file = dir.0.join("shown.json");
+            Shown::of(&a).write(&file).unwrap();
+            let (mut b, ..) = small();
+            Shown::read(file.to_str().unwrap()).unwrap().apply(&mut b);
+            assert_eq!((b.plan.b.vis.key(), &b.view.nav.temp), (a.plan.b.vis.key(), &a.view.nav.temp), "{what}");
+            assert_ne!(Shown::of(&b), Shown::default(), "{what}");
+        }
+        assert!(Shown::read("no such file").unwrap_err().contains("--shown"));
+    }
+
+    #[test]
+    fn a_saved_picture_leaves_out_what_is_hidden_in_the_window() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = Folder::new().unwrap();
+        let picture = |set: Set| -> Vec<u8> {
+            let (mut a, w, c) = small();
+            set(&mut a, w, c);
+            let (file, out) = (dir.0.join("shown.json"), dir.0.join("view.png"));
+            Shown::of(&a).write(&file).unwrap();
+            let s = Shot { size: (320, 200), dpi: 96, ..Default::default() };
+            let mut argv = vec!["ddc-app".to_string()];
+            argv.extend(args(Path::new("view.ddc"), Some(&file), &out, &s).into_iter().map(|x| x.into_string().unwrap()));
+            let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+            let spec = crate::view3d::saved::current_spec(&a, VIEW);
+            let mut ed = small().0.ed;
+            ed.model.add_view3d(&spec).unwrap();
+            let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
+            crate::report_shot::render(l, &fa, &rs, "test".into()).unwrap();
+            let mut r = png::Decoder::new(std::io::Cursor::new(std::fs::read(&out).unwrap())).read_info().unwrap();
+            let mut px = vec![0; r.output_buffer_size()];
+            r.next_frame(&mut px).unwrap();
+            px
+        };
+        let empty = picture(|a, _, _| a.plan.b.vis.temp = crate::isolate::Temp::Isolate(Default::default()));
+        let ink = |set: Set| picture(set).chunks(4).zip(empty.chunks(4)).filter(|(a, b)| a != b).count();
+        let all = ink(|_, _, _| {});
+        assert!(all > 500, "the model covers {all} pixels");
+        for (what, set) in HIDES {
+            let n = ink(set);
+            assert!(n > 0 && n < all - all / 50, "{what}: {n} of {all} pixels");
+        }
     }
 
     #[test]

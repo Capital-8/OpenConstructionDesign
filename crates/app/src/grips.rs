@@ -17,7 +17,7 @@ use ddc_model::{
 
 use crate::temp_dims::{self, TempDim};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Wall,
     Slab,
