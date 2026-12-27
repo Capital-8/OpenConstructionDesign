@@ -332,14 +332,8 @@ pub(crate) fn section_through(
 
 /// Bounding box of the selection in the 3D scene (world metres), every selected range.
 pub(crate) fn selection_box(a: &EditorApp) -> Option<ddc_render::Aabb> {
-    a.ed
-        .highlight_all()
-        .into_iter()
-        .filter_map(|r| a.scene.bounds_of(r))
-        .reduce(|x, y| ddc_render::Aabb {
-            min: x.min.min(y.min),
-            max: x.max.max(y.max),
-        })
+    a.scene
+        .bounds_of_set(&a.ed.highlight_all())
         // picks without a scene element range (solids, columns, forms) frame by their bodies
         .or_else(|| a.view.e3.sel_aabb().filter(|_| a.view3d))
 }
