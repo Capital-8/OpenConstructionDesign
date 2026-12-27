@@ -38,7 +38,7 @@ pub fn reach_label(cat: &ddc_ui::i18n::Catalog, r: Reach) -> String {
 /// "Normal / Large / Unlimited": how far one turn may go, as the settings row shows it too.
 /// A click on a mode sets it for this project; the money cap and mass-delete confirmation stay.
 pub fn reach_picker(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
-    let cur = super::connect::reach_of(&cx.ed.model);
+    let cur = super::connect::shown_reach(&cx.ed.model);
     let labels: Vec<String> = Reach::ALL.iter().map(|r| reach_label(cx.cat, *r)).collect();
     let items: Vec<&str> = labels.iter().map(String::as_str).collect();
     let sel = Reach::ALL.iter().position(|r| *r == cur).unwrap_or(0);
