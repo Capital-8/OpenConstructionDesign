@@ -22,8 +22,6 @@ use ddc_render::glam::Vec3;
 use ddc_render::renderer::with_cat;
 use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
-#[cfg(feature = "gui")]
-use ddc_render::Renderer;
 use ddc_render::{Aabb, Clip, HalfSpace, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -529,9 +527,7 @@ pub fn build(
 #[cfg(feature = "gui")]
 fn upload(rs: Option<&RenderState>, scene: &Scene) {
     if let Some(rs) = rs {
-        if let Some(r) = rs.renderer.write().callback_resources.get_mut::<Renderer>() {
-            r.set_scene(&rs.device, scene);
-        }
+        crate::later_renderer::set_scene(rs, scene);
     }
 }
 
