@@ -1843,10 +1843,11 @@ fn a_facade_between_its_own_roof_and_a_flat_annex_goes_up_to_its_own() {
     }
 }
 
-/// A wall stands up through an opening of a sloped slab, a well or a hatch, but under a roof it goes
-/// on across the opening. Edits beside it change neither.
+/// In an opening of a sloped slab, a well or a hatch, a wall ends flush with the top of the slab, as
+/// at a gap in a roof it runs through; under a roof it goes on across the opening. Edits beside it
+/// change neither.
 #[test]
-fn a_wall_stands_up_through_a_slab_opening_but_not_through_a_roof_opening() {
+fn a_wall_ends_flush_in_a_slab_opening_and_goes_on_across_a_roof_opening() {
     for slab in [true, false] {
         for wall_last in [false, true] {
             let what = format!("slab {slab}, wall last {wall_last}");
@@ -1862,10 +1863,13 @@ fn a_wall_stands_up_through_a_slab_opening_but_not_through_a_roof_opening() {
             let top = h.top(w).unwrap();
             let at = |u: f64| ddc_geom::top::height_at(&top, u);
             assert!(at(1.0) < 7.0 && at(7.0) < 7.0, "{what}: {top:?}");
-            assert_eq!((at(4.0) - 9.0).abs() < 1e-6, slab, "{what}: {top:?}");
             if slab {
-                // the top of the slab at x = 5 is 3 + 2 / 2, its underside 0.2 lower, 0.02 less at the low face
-                assert!((at(1.0) - 3.78).abs() < 1e-6 && (at(7.0) - 3.78).abs() < 1e-6, "{what}: {top:?}");
+                // the top of the slab at x = 5 is 3 + 2 / 2, its underside 0.2 lower
+                for (u, z) in [(1.0, 3.8), (2.9, 3.8), (3.1, 4.0), (4.9, 4.0), (5.1, 3.8), (7.0, 3.8)] {
+                    assert!((at(u) - z).abs() < 1e-6, "{what}, at {u}: {top:?}");
+                }
+            } else {
+                assert!((at(4.0) - 9.0).abs() > 1.0, "{what}: {top:?}");
             }
             h.wall((5.0, 1.5), (8.0, 1.5), 2.0);
             assert_eq!(h.top(w).unwrap(), top, "{what}, after a wall beside it");
@@ -1930,7 +1934,8 @@ fn a_leaning_wall_ends_where_it_meets_the_roof() {
                 if order == 2 {
                     let upright = h.rows();
                     h.m.set_wall_lean(w, lean).unwrap();
-                    assert_ne!(h.rows(), upright, "{case}: the lean moves the top line");
+                    // along the ridge and the eave the roof is as high where the wall leans to
+                    assert!(a.0 == b.0 || h.rows() != upright, "{case}: the lean moves the top line");
                     h.m.undo().unwrap();
                     assert_eq!(h.rows(), upright, "{case}: undone");
                     h.m.set_wall_lean(w, lean).unwrap();

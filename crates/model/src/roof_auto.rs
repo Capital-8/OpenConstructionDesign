@@ -278,7 +278,7 @@ fn slab_context(db: &Connection, id: i64, z: f64, plane: &ddc_geom::slope::Plane
     let stype: i64 = db.query_row("SELECT stype FROM slab WHERE id=?1", [id], |r| r.get(0))?;
     let pts = rings[0].iter().map(|&p| ddc_geom::v3(p.x, p.y, top(p))).collect();
     let mut geom = Roof { faces: vec![ddc_geom::roof::RoofFace { pts, sloped: true, edge: 0, phase: 0 }], lines: vec![], eave_z: z };
-    // no `closed`: a wall stands up in an opening of a slab, which is a well or a hatch
+    // no `closed`: in an opening of a slab, a well or a hatch, a wall ends flush with its top
     // the layers of a slab are measured upright, those of a roof across
     let k = plane.area_factor();
     let t = crate::roofs::layer_sum(db, stype)? / k;
