@@ -28,6 +28,12 @@ fn gap() -> Duration {
     Duration::from_millis(GAP.load(Ordering::Relaxed))
 }
 
+/// Whether the next snapshot may be taken `since` the last one, which took `cost`: a big draft
+/// is redrawn whole when an element on show changes, and must not slow every later call.
+fn due(since: Duration, cost: Duration, gap: Duration) -> bool {
+    since >= if gap.is_zero() { gap } else { gap.max(cost.saturating_mul(4)) }
+}
+
 fn is_element(e: &plan::ElemDiff) -> bool {
     rows::ELEMENT_TABLES.contains(&e.key.0.as_str())
 }
@@ -99,6 +105,8 @@ pub(crate) struct Partial {
     shown: HashMap<ElKey, u64>,
     shaped: usize,
     last: Option<Instant>,
+    /// How long the last snapshot took to make.
+    cost: Duration,
 }
 
 type ShapedAt = (u64, u64, i64, usize);
@@ -159,9 +167,10 @@ impl Core {
         if head == p.head && p.copy_head == self.copy_head {
             return;
         }
-        if p.last.is_some_and(|t| t.elapsed() < gap()) {
+        if p.last.is_some_and(|t| !due(t.elapsed(), p.cost, gap())) {
             return;
         }
+        let started = Instant::now();
         let _s = ddc_model::perf::span("draft.partial");
         let mut reset = p.reset || p.copy_head != self.copy_head;
         let mut diff = None;
@@ -191,6 +200,7 @@ impl Core {
         p.copy_head = self.copy_head;
         p.reset = false;
         p.last = Some(Instant::now());
+        p.cost = started.elapsed();
         p.shaped += set.kinds.len();
         p.shown.extend(
             diff.iter()
@@ -245,5 +255,21 @@ impl Core {
         self.shapes.built += 1;
         self.shapes.last = Some((at, elems, set.clone()));
         Ok(set)
+    }
+}
+
+#[cfg(test)]
+mod due_tests {
+    use super::*;
+
+    #[test]
+    fn a_slow_snapshot_is_not_taken_again_after_every_call() {
+        let s = Duration::from_secs;
+        let gap = Duration::from_millis(GAP_MS);
+        assert!(!due(s(30), s(70), gap), "a tower drawn in 70 s is left alone for a while");
+        assert!(due(s(280), s(70), gap), "and drawn again later");
+        assert!(due(s(1), Duration::from_millis(10), gap), "a small draft stays live");
+        assert!(!due(Duration::from_millis(100), Duration::ZERO, gap), "the least time still holds");
+        assert!(due(Duration::ZERO, s(70), Duration::ZERO), "a test that asks for every step gets it");
     }
 }
