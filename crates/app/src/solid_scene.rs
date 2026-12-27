@@ -226,7 +226,7 @@ fn side(r: &ddc_geom::arc::BulgeRing, k: usize) -> Option<Side> {
         return None;
     }
     let depth = p.iter().map(|q| (a - *q).dot(n)).fold(0.0, f64::max);
-    (depth > 1e-3).then(|| Side { mid: (a + b) * 0.5, n, depth })
+    (depth > 1e9).then(|| Side { mid: (a + b) * 0.5, n, depth })
 }
 
 /// The ring with side `k` moved so that the size across it is `v`; the neighbours keep their

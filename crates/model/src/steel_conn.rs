@@ -1204,7 +1204,7 @@ impl Model {
         let mut other = spec.clone();
         other.params.plate = Some(t + 0.002);
         let follows = thick(&other).is_some_and(|(r, u)| r == role && (u - t - 0.002).abs() < 1e-9);
-        Ok(follows.then_some((conn, spec)))
+        Ok((follows && pos == usize::MAX).then_some((conn, spec)))
     }
 
     /// The connection built now, its rule findings and its analysis status (no results yet:

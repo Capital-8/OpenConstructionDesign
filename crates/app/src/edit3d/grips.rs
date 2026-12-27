@@ -655,7 +655,7 @@ impl Provider for Builtin {
                     },
                     c,
                 ));
-                if let Some(s) = crate::grips_size::beam_size(m, id)? {
+                if let Some(s) = crate::grips_size::beam_size(m, id)?.filter(|s| s[0] < 0.0) {
                     for k in [0, 1] {
                         let (near, far, n) = beam_faces(&b, org, e, s, k);
                         out.push(g(Role3::Section(k), far, Axis3::Line(n), near));
