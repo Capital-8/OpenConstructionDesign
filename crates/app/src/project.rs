@@ -1630,6 +1630,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    #[test]
+    fn a_step_is_undone_after_a_save_and_the_project_is_unsaved_again() {
+        let d = dir("undo-saved");
+        let own = d.join("house.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        add_level(&mut ed, "before the save", 3.0);
+        ed.save_project_as(&own).unwrap();
+        ed.undo();
+        assert!(!ed.model.level_list().unwrap().iter().any(|l| l.1 == "before the save"));
+        assert!(ed.is_dirty(), "the file still holds the level");
+        ed.redo();
+        assert!(!ed.is_dirty(), "back to what the file holds");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// The window died, and then the file was written by another window or a sync client.
     #[test]
     fn a_working_copy_older_than_its_file_is_not_offered_as_that_file() {
