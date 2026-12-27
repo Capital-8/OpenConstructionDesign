@@ -1903,12 +1903,8 @@ impl EditorApp {
                 if only_seen {
                     // a first fit that is still due is not cancelled
                     if !self.view.needs_fit() {
-                        if was_loading {
-                            let still = self.loading_3d();
-                            self.view.keep_while_loading(still);
-                        } else {
-                            self.view.keep_camera();
-                        }
+                        let _ = was_loading;
+                        self.view.keep_camera();
                     }
                 } else if !parts_arrived {
                     self.view.refit();
