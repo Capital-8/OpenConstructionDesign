@@ -3439,6 +3439,14 @@ impl Model {
             }
             m.delete_items(kind, items)
         };
+        // a selection that is already gone: no step and no error, which `atomic` would answer
+        let mut there = !annos.is_empty();
+        for (t, id) in items {
+            there = there || row_exists(&self.db, t, *id)?;
+        }
+        if !there {
+            return Ok(());
+        }
         // one write: a save on another connection finds all of it there or all of it gone
         if self.db.is_autocommit() {
             self.atomic(kind, both)
