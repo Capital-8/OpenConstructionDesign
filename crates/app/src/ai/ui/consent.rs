@@ -117,7 +117,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     let screen = ctx.screen_rect();
     let first = egui::vec2(ddc_ui::theme::layout::DIALOG_CONFIRM, FIRST_H);
     let place = ctx.memory(|m| m.area_rect(id)).unwrap_or_else(|| egui::Rect::from_center_size(screen.center(), first));
-    if crate::ui_kit::window_over(ctx, place) {
+    if crate::ui_kit::window_over(ctx, place) || behind_error(ctx) {
         return;
     }
     let mut win = crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
@@ -177,6 +177,56 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
 
 fn shown_id() -> egui::Id {
     egui::Id::new("ddc.ai.pictures.shown")
+}
+
+/// The question gives way to an error or a warning that has no room beside it.
+#[derive(Clone, Copy)]
+struct Behind {
+    screen: egui::Vec2,
+    /// When the last such message went.
+    clear: Option<f64>,
+}
+
+/// A second click on the message's close button must not land on an answer coming back there.
+const BACK_AFTER_S: f64 = 0.5;
+
+fn behind_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.behind")
+}
+
+fn behind_error(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<Behind>(behind_id())).is_some()
+}
+
+/// Once a frame after the question: `no_room` says that it keeps the messages off the screen.
+pub(super) fn errors_first(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_room: bool) {
+    use ddc_ui::notify::Level;
+    let was = ctx.data(|d| d.get_temp::<Behind>(behind_id()));
+    if was.is_none() && !no_room {
+        return;
+    }
+    let (now, screen) = (ctx.input(|i| i.time), ctx.screen_rect().size());
+    let bad = q.live.iter().any(|t| matches!(t.level, Level::Error | Level::Warning));
+    let next = match was {
+        // another window size may have room for both: the question tries again
+        Some(b) if bad && b.screen == screen => Some(Behind { screen, clear: None }),
+        Some(b) if !bad => {
+            let clear = b.clear.unwrap_or(now);
+            (now - clear < BACK_AFTER_S).then_some(Behind { screen, clear: Some(clear) })
+        }
+        _ => (bad && no_room).then_some(Behind { screen, clear: None }),
+    };
+    ctx.data_mut(|d| match next {
+        Some(b) => {
+            d.insert_temp(behind_id(), b);
+        }
+        None => d.remove::<Behind>(behind_id()),
+    });
+    if next.is_some() != was.is_some() {
+        ctx.request_repaint();
+    } else if next.is_some_and(|b| b.clear.is_some()) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
 }
 
 /// Where the question stands, when this frame draws it.

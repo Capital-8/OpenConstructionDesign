@@ -1640,6 +1640,8 @@ impl EditorApp {
         if let Some(r) = ask.filter(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, *r)) {
             keep.insert(0, r);
         }
+        let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, r));
+        crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
@@ -1647,7 +1649,7 @@ impl EditorApp {
         } else if crate::ai::session::shot_pending() {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
-        } else if ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, &keep, r)) {
+        } else if no_room {
             widgets::toasts::hold(ctx);
             None
         } else {

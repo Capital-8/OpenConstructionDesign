@@ -2955,6 +2955,11 @@ pub fn picture_question(ctx: &egui::Context) -> Option<egui::Rect> {
     consent::picture_window_rect(ctx)
 }
 
+/// Errors and warnings without room beside that question go before it.
+pub fn errors_before_question(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_room: bool) {
+    consent::errors_first(ctx, q, no_room);
+}
+
 /// Before the central area: the panel takes its width from it.
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = take_panel();
