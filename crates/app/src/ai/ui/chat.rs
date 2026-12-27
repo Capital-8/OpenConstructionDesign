@@ -521,7 +521,7 @@ pub(super) fn dialog(
         .map(|p| ddc_ai::profile::url_origin(&p.base_url))
         .unwrap_or_else(|| cx.cat.t("ai.att.host_none"));
     super::attach_ui::preview(ui.ctx(), st, cx, &host, acts);
-    let asked_h = picture_question(ui, st, cx, acts);
+    let asked_h = picture_question(ui, st, cx, f, acts);
     // not connected and nothing said yet: no dead composer or status, but a plan keeps its actions
     let connect = shows_connect_cta(state, st.log.is_empty()) || !with_composer;
     let pending = f.plan.as_deref().filter(|p| !p.items.is_empty());
@@ -545,7 +545,8 @@ pub(super) fn dialog(
     let cap = foot_cap(ui.available_height(), cx.th.d().row, foot_rest, foot_need);
     // (height the draft's actions took in the foot, their whole height)
     let mut plan_part = (0.0, 0.0);
-    if !connect || pending.is_some() || above.is_some() {
+    let stop = waits && lone_stop(st, f);
+    if !connect || pending.is_some() || above.is_some() || stop {
         let foot = egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
                 top: if pending.is_some() { 0 } else { space::XS as i8 },
@@ -573,6 +574,14 @@ pub(super) fn dialog(
                     };
                     ui.add_space(space::XS);
                     plan_part = (ui.cursor().top() - top, whole + space::XS);
+                }
+                if stop {
+                    kit::row(ui, |ui| {
+                        let (label, tip) = (cx.cat.t("ai.common.stop"), cx.cat.t("cmd.ai.cancel"));
+                        if Button::secondary(&label).small().tooltip(&tip, logic::STOP_KEYS).show(ui, cx.th).clicked() {
+                            acts.push(Action::Cancel);
+                        }
+                    });
                 }
                 // an AI tab's own row (quick requests) sits between the card and the composer
                 if let Some(add) = above.as_mut() {
@@ -662,19 +671,27 @@ pub(super) fn dialog(
     }
 }
 
+/// A turn runs in an AI tab: its only Stop is beside the input (the quick panel has one more in
+/// its status row).
+fn lone_stop(st: &PanelUi, f: &Facts) -> bool {
+    st.modes.cur.is_some() && (f.busy || st.starting)
+}
+
 /// The question about pictures stands above the talk and outside its scrolling: nobody can press
 /// its Allow with the text out of view. Returns its height, 0 when nothing is asked.
-fn picture_question(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> f32 {
+fn picture_question(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<Action>) -> f32 {
     if st.picture_ask.is_none() {
         // the question takes one id: without it the widgets below keep theirs, and the keyboard
         ui.skip_ahead_auto_ids(1);
         return 0.0;
     }
     let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
+    let stop = if lone_stop(st, f) { kit::TARGET + 2.0 * space::XS } else { 0.0 };
+    let room = (ui.available_height() - stop - space::SM).max(0.0);
     ui.scope(|ui| {
         let out = egui::ScrollArea::vertical()
             .id_salt("ddc.ai.picture_question")
-            .max_height(ui.available_height())
+            .max_height(room)
             .auto_shrink([false, true])
             .kit_show(ui, |ui| {
                 ui.set_width(ui.available_width().min(text_w));
