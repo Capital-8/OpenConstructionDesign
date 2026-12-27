@@ -88,12 +88,15 @@ impl Measured {
         }
     }
 
-    /// Gives the queue to the thread when it is free.
+    /// Gives the queue to the thread when it is free. In the browser the work holds the page, so it
+    /// takes one pair at a time.
     fn start(&mut self) {
         if self.rx.is_some() || self.queue.is_empty() || self.busy.swap(true, Ordering::AcqRel) {
             return;
         }
-        let (jobs, free) = (std::mem::take(&mut self.queue), Free(self.busy.clone()));
+        let n = if crate::web_files::in_browser() { 1 } else { self.queue.len() };
+        let jobs: Vec<_> = self.queue.drain(..n).collect();
+        let free = Free(self.busy.clone());
         let (tx, rx) = std::sync::mpsc::channel();
         self.rx = Some(rx);
         #[cfg(test)]
@@ -458,8 +461,8 @@ pub(crate) mod tests {
         out
     }
 
-    #[test]
-    fn many_rules_of_one_move_share_one_allowance_and_one_thread() {
+    /// An editor with 31 walls, their bodies fine meshes, and 30 broken rules from the first to the others.
+    fn many_rules() -> (Editor, Vec<ElKey>) {
         let mut ed = Editor::new_in_memory().unwrap();
         let (l, t) = (ed.level, ed.tool.wall_type);
         let mut wall = |y: f64| {
@@ -475,6 +478,34 @@ pub(crate) mod tests {
             put(&ed, k, fine([4.0 * i as f64, 0.0, 0.0], 1.0, 4));
         }
         ed.status = None;
+        (ed, all)
+    }
+
+    #[test]
+    fn a_page_measures_one_waiting_pair_between_two_frames() {
+        crate::web_files::play(true);
+        let (mut ed, all) = many_rules();
+        report(&mut ed, &all[..1]);
+        let known = |ed: &Editor| ed.gaps.borrow().gaps.values().filter(|g| g.is_some()).count();
+        let mut before = known(&ed);
+        assert!(before < 29, "{before}: nothing left to wait for");
+        while before < 30 {
+            // the work waits two frames before it runs
+            for _ in 0..3 {
+                crate::jobs::run_later();
+            }
+            tick(&mut ed);
+            assert_eq!(known(&ed), before + 1);
+            before += 1;
+        }
+        crate::web_files::play(false);
+        assert!(!tick(&mut ed), "nothing waits any more");
+        assert!(ed.status.clone().unwrap_or_default().contains("(+29)"), "{:?}", ed.status);
+    }
+
+    #[test]
+    fn many_rules_of_one_move_share_one_allowance_and_one_thread() {
+        let (mut ed, all) = many_rules();
         report(&mut ed, &all[..1]);
         {
             let m = ed.gaps.borrow();
