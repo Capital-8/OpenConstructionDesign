@@ -1,0 +1,20 @@
+# "Save picture" in the properties of the 3D view, with the size and resolution above it.
+size 1366x900
+sample-demo house
+run view.3d
+wait 2
+frames 20
+shot day.png
+run view.style_realistic
+frames 40
+shot realistic.png
+scroll 1240,700 0,-900
+frames 8
+shot scrolled.png
+reset
+sample-demo house
+run view.3d
+wait 2
+task-demo export
+frames 8
+shot card.png
