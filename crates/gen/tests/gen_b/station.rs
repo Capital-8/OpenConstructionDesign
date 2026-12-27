@@ -373,3 +373,43 @@ fn default_vault_profiles_are_arched_enough_to_count_as_curved() {
         assert!(arched, "vault over {:?} to {:?} is flat: {p:?}", v.a, v.b);
     }
 }
+
+#[test]
+fn no_stair_well_reaches_past_the_top_riser_with_an_even_or_odd_count() {
+    let s = built(&[]);
+    let rise = s.elevation(Lvl::Concourse) - s.elevation(Lvl::Platform);
+    let most = s.stairs[0].max_riser;
+    let first = (rise / most).ceil() as usize;
+    for risers in [first + 1, first + 2] {
+        let s = built(&[("station.stair_riser", rise / (risers as f64 - 0.5))]);
+        for st in &s.stairs {
+            let lay = ddc_geom::stair::StairDef {
+                origin: ddc_geom::v2(st.origin.0, st.origin.1),
+                angle: st.angle,
+                base_z: 0.0,
+                height: rise,
+                width: st.width,
+                max_riser: st.max_riser,
+                tread: None,
+                landing: st.landing,
+                thickness: 0.15,
+                stringer: None,
+                shape: st.shape,
+            }
+            .layout()
+            .unwrap();
+            assert_eq!(lay.flights.iter().map(|f| f.treads() + 1).sum::<usize>(), risers);
+            let last = lay.flights.iter().max_by(|a, b| a.z0.total_cmp(&b.z0)).unwrap();
+            let top = lay.tread * last.treads() as f64;
+            let open = |u: f64| {
+                let p = last.start + last.dir * u + last.right() * (last.width / 2.0);
+                s.shafts.iter().filter(|x| x.kind == ShaftKind::StairWell).any(|x| {
+                    let ring: Vec<_> = x.ring.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect();
+                    ddc_geom::predicates::point_in_ring(p, &ring) > 0
+                })
+            };
+            assert!(!open(top + 0.05), "{risers} risers: no floor past the top riser");
+            assert!(open(top - 0.01), "{risers} risers: the flight itself is open");
+        }
+    }
+}
