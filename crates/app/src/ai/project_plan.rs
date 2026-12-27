@@ -2026,7 +2026,8 @@ fn by_key(
         match key {
             None => unkeyed.push((rel, r.clone())),
             Some(key) if same_floors && matches!(r.table.as_str(), "comp" | "opening") && old.contains_key(&rel) => {
-                grouped.push(Left { rel, rec: r.clone(), key, by_hand: now != Some(r.row), deleted });
+                let by_hand = now != Some(r.row) || (r.table == "opening" && fill_by_hand(m, r.id)?);
+                grouped.push(Left { rel, rec: r.clone(), key, by_hand, deleted });
             }
             Some(k) => match at.get(k.as_str()) {
                 Some(&to) => keyed.push((to, rel, r.clone(), deleted)),
@@ -2062,7 +2063,8 @@ fn by_key(
     let mut left = vec![];
     for (rel, rec, key) in gone {
         let now = row_hash(m, &rec.table, rec.id)?;
-        let g = Left { rel, key, by_hand: now != Some(rec.row), deleted: now.is_none(), rec };
+        let by_hand = now != Some(rec.row) || (rec.table == "opening" && fill_by_hand(m, rec.id)?);
+        let g = Left { rel, key, by_hand, deleted: now.is_none(), rec };
         left.extend(in_place(g, &s.recs, &mut recs, &mut own_key, keys, old, new));
     }
     let mut moved = vec![];
