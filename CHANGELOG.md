@@ -5,7 +5,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
-- A sloped slab with nothing above it is a roof for the walls: they end at its underside like under a roof, drawn before or after it. Ramps, raked floors and slabs that walls stand on cut no wall. In an existing project the walls change when they or the slab are edited.
+- A sloped slab with nothing above it is a roof for the walls: they end at its underside like under a roof, drawn before or after it. Ramps, raked floors and slabs that walls stand on cut no wall. Walls with a top set by hand keep it, and a wall does not go through a floor in between.
+- **Wall quantities can change in existing projects with a sloped slab as a roof.** When such a slab or a wall under it is edited, the wall rises or comes down to the slab, and its height, side area and volume change with it, also in schedules, estimates and exports.
 
 ## 2.1.3 (unreleased)
 
