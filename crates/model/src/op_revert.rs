@@ -19,6 +19,29 @@ const MAX_NEWER_OPS: i64 = 400;
 
 type Rows = HashMap<String, HashSet<i64>>;
 
+/// What the steps newer than the one being read say about rows that are not its own.
+#[derive(Default)]
+struct Newer {
+    upper: HashMap<String, i64>,
+    /// Rows a newer step inserted (its undo deletes them by id).
+    theirs: HashSet<(String, i64)>,
+}
+
+impl Newer {
+    fn add(&mut self, cmds: &[(String, Vec<Value>)]) {
+        for (sql, args) in cmds {
+            if let Some((t, m)) = watermark_of(sql, args) {
+                let e = self.upper.entry(t).or_insert(m);
+                *e = (*e).min(m);
+            } else if sql.starts_with("DELETE FROM ") {
+                if let Some(r) = row_of(sql, args) {
+                    self.theirs.insert(r);
+                }
+            }
+        }
+    }
+}
+
 /// Why a step can or cannot be reverted on its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RevertCheck {
@@ -306,60 +329,72 @@ impl Model {
         let Some(inv) = inv else {
             return Ok(vec![]);
         };
-        let mut out: Vec<(String, i64)> = vec![];
-        let mut marks: Vec<(String, i64)> = vec![];
-        for (sql, args) in decode_inv(&inv) {
-            if let Some(m) = watermark_of(&sql, &args) {
-                marks.push(m);
-            } else if let Some(r) = row_of(&sql, &args) {
-                out.push(r);
-            }
-        }
-        if !marks.is_empty() {
-            let newer: Vec<String> = self
+        let cmds = decode_inv(&inv);
+        let mut newer = Newer::default();
+        if cmds.iter().any(|(sql, args)| watermark_of(sql, args).is_some()) {
+            let later: Vec<String> = self
                 .db
                 .prepare("SELECT inv FROM op WHERE seq>?1 ORDER BY seq LIMIT ?2")?
                 .query_map(rusqlite::params![seq, MAX_NEWER_OPS], |r| r.get(0))?
                 .collect::<Result<_, _>>()?;
-            let mut upper: HashMap<String, i64> = HashMap::new();
-            // rows a newer step inserted (its undo deletes them by id): not this step's
-            let mut theirs: HashSet<(String, i64)> = HashSet::new();
-            for inv in &newer {
-                for (sql, args) in decode_inv(inv) {
-                    if let Some((t, m)) = watermark_of(&sql, &args) {
-                        let e = upper.entry(t).or_insert(m);
-                        *e = (*e).min(m);
-                    } else if sql.starts_with("DELETE FROM ") {
-                        if let Some(r) = row_of(&sql, &args) {
-                            theirs.insert(r);
-                        }
-                    }
-                }
+            for inv in &later {
+                newer.add(&decode_inv(inv));
             }
-            for (t, lo) in marks {
-                let there: bool = self.db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM main.sqlite_master WHERE type='table' AND name=?1)",
-                    [&t],
-                    |r| r.get(0),
-                )?;
-                if !there {
-                    continue;
-                }
-                let hi = upper.get(&t).copied().unwrap_or(i64::MAX);
-                let tq = format!("\"{}\"", t.replace('"', "\"\""));
-                let ids: Vec<i64> = self
-                    .db
-                    .prepare(&format!(
-                        "SELECT rowid FROM main.{tq} WHERE rowid>?1 AND rowid<=?2 ORDER BY rowid LIMIT ?3"
-                    ))?
-                    .query_map(rusqlite::params![lo, hi, MAX_IDS as i64], |r| r.get(0))?
-                    .collect::<Result<_, _>>()?;
-                out.extend(
-                    ids.into_iter()
-                        .map(|id| (t.clone(), id))
-                        .filter(|r| !theirs.contains(r)),
-                );
+        }
+        self.rows_of(&cmds, &newer)
+    }
+
+    /// [`Self::op_element_ids`] of every step from `first` on, newest first, in one pass.
+    pub fn op_element_ids_since(&self, first: i64) -> Result<Vec<(i64, Vec<(String, i64)>)>, Error> {
+        let ops: Vec<(i64, String)> = self
+            .db
+            .prepare("SELECT seq, inv FROM op WHERE seq>=?1 ORDER BY seq DESC")?
+            .query_map([first], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut newer = Newer::default();
+        ops.iter()
+            .map(|(seq, inv)| {
+                let cmds = decode_inv(inv);
+                let rows = self.rows_of(&cmds, &newer)?;
+                newer.add(&cmds);
+                Ok((*seq, rows))
+            })
+            .collect()
+    }
+
+    fn rows_of(&self, cmds: &[(String, Vec<Value>)], newer: &Newer) -> Result<Vec<(String, i64)>, Error> {
+        let mut out: Vec<(String, i64)> = vec![];
+        let mut marks: Vec<(String, i64)> = vec![];
+        for (sql, args) in cmds {
+            if let Some(m) = watermark_of(sql, args) {
+                marks.push(m);
+            } else if let Some(r) = row_of(sql, args) {
+                out.push(r);
             }
+        }
+        for (t, lo) in marks {
+            let there: bool = self.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM main.sqlite_master WHERE type='table' AND name=?1)",
+                [&t],
+                |r| r.get(0),
+            )?;
+            if !there {
+                continue;
+            }
+            let hi = newer.upper.get(&t).copied().unwrap_or(i64::MAX);
+            let tq = format!("\"{}\"", t.replace('"', "\"\""));
+            let ids: Vec<i64> = self
+                .db
+                .prepare_cached(&format!(
+                    "SELECT rowid FROM main.{tq} WHERE rowid>?1 AND rowid<=?2 ORDER BY rowid LIMIT ?3"
+                ))?
+                .query_map(rusqlite::params![lo, hi, MAX_IDS as i64], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            out.extend(
+                ids.into_iter()
+                    .map(|id| (t.clone(), id))
+                    .filter(|r| !newer.theirs.contains(r)),
+            );
         }
         out.retain(|(t, _)| !bookkeeping(t));
         let mut seen = HashSet::new();
