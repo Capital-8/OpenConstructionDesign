@@ -149,6 +149,8 @@ pub(super) struct Guids {
     /// (table, row) -> generation of a row created under an id a deleted row had (`gid_gen`)
     gens: HashMap<(String, i64), (i64, i64)>,
     pub warnings: Vec<String>,
+    /// Elements whose cut by a joined element is not in the file, though their kind can hold it.
+    pub cuts_lost: Vec<(String, i64)>,
 }
 
 /// Table of the row an entity is keyed by: an element (its `ext_ref` kind) and the property
@@ -309,6 +311,7 @@ impl Guids {
             used: HashSet::new(),
             gens,
             warnings: vec![],
+            cuts_lost: vec![],
         })
     }
 
@@ -367,6 +370,20 @@ impl Guids {
     /// This GlobalId came from an imported file.
     pub(super) fn is_imported(&self, g: &str) -> bool {
         self.reserved.contains(g)
+    }
+
+    /// The id of entity (`kind`, `id`), made from `key` alone and so the same in every export:
+    /// `key` names the ids it hangs on.
+    pub(super) fn derived(&mut self, kind: &str, id: i64, key: &str) -> String {
+        let mut salt = 0u32;
+        loop {
+            let g = compress_guid(hash128(&if salt == 0 { key.to_string() } else { format!("{key}|#{salt}") }));
+            if !self.taken(&g) {
+                self.give((kind.to_string(), id), &g);
+                return g;
+            }
+            salt += 1;
+        }
     }
 
     /// An entity of this file has the id already.
