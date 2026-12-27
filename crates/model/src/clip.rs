@@ -3425,7 +3425,7 @@ impl Model {
         })
     }
 
-    /// Deletes a heterogeneous selection in one undo step; items already removed by cascade are skipped.
+    /// `delete_items` and the annotations of the view, as one step named `kind`.
     pub fn delete_items_and_annos(
         &mut self,
         kind: &str,
@@ -3441,6 +3441,7 @@ impl Model {
         })
     }
 
+    /// Deletes a heterogeneous selection in one undo step; items already removed by cascade are skipped.
     pub fn delete_items(&mut self, kind: &str, items: &[(&str, i64)]) -> Result<(), Error> {
         let items: Vec<(String, i64)> = items.iter().map(|(k, i)| ((*k).to_string(), *i)).collect();
         self.compound(kind, |m| {
