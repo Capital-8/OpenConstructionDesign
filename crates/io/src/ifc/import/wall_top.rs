@@ -60,7 +60,7 @@ fn numbers<const N: usize>(kv: &HashMap<String, String>, key: &str) -> Option<[f
 /// exported with them: a leaning body shows neither its lean nor its top line by itself.
 pub(super) fn lean(w: &mut PWall, elevation: f64, kv: &HashMap<String, String>, m: &tess::Tri) -> Option<()> {
     let [ax, ay, bx, by, base] = numbers::<5>(kv, "Axis")?;
-    let [angle, scale, height] = numbers::<3>(kv, "Lean")?;
+    let [angle, scale, height, joined] = numbers::<4>(kv, "Lean")?;
     let len = (bx - ax).hypot(by - ay);
     if w.bulge != 0.0 || len <= 1e-6 || height <= 0.0 || !ddc_model::Lean::new(angle, scale).valid() {
         return None;
@@ -86,26 +86,26 @@ pub(super) fn lean(w: &mut PWall, elevation: f64, kv: &HashMap<String, String>, 
     let lift = if lift.abs() <= 1e-6 { 0.0 } else { lift };
     w.top = Some(top.into_iter().map(|p| (p.0, p.1 + lift)).collect());
     w.height = height;
-    w.lean = Some([angle, scale]);
+    w.lean = Some([angle, scale, joined]);
     Some(())
 }
 
-/// Sill and height of an opening of the leaning wall `w` from the points of its void, a box square to the
-/// surface of the wall and carried past an end of the wall it reaches.
-pub(super) fn lean_opening(w: &PWall, angle: f64, base_z: f64, pts: &[[f64; 3]]) -> (f64, f64) {
+/// Sill and height of an opening of a wall that leans over its axis `a` to `b` from the points of its void, a
+/// box square to the surface of the wall and carried past its base or its `joined` height where it reaches them.
+pub(super) fn lean_opening((a, b): ((f64, f64), (f64, f64)), angle: f64, joined: f64, base_z: f64, pts: &[[f64; 3]]) -> (f64, f64) {
     let (sn, cs) = angle.sin_cos();
-    let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
-    let (dx, dy) = ((w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len);
+    let len = (b.0 - a.0).hypot(b.1 - a.1);
+    let (dx, dy) = ((b.0 - a.0) / len, (b.1 - a.1) / len);
     let (mut lo, mut hi, mut deep) = (f64::INFINITY, f64::NEG_INFINITY, 0.0f64);
     for p in pts {
-        let (out, z) = ((p[1] - w.a.1) * dx - (p[0] - w.a.0) * dy, p[2] - base_z);
+        let (out, z) = ((p[1] - a.1) * dx - (p[0] - a.0) * dy, p[2] - base_z);
         let up = out * sn + z * cs;
         (lo, hi) = (lo.min(up), hi.max(up));
         deep = deep.max((out * cs - z * sn).abs());
     }
     let past = (deep * (sn / cs).abs() + 0.05) / cs;
-    let high = w.top.iter().flatten().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
-    if (hi - past) * cs >= high - 1e-6 {
+    // a head just under the joined height is not carried on: its box ends below that height
+    if hi * cs >= joined + 1e-6 && (hi - past) * cs >= joined - 1e-6 {
         hi -= past;
     }
     let lo = lo.max(0.0);
@@ -150,4 +150,26 @@ pub(super) fn stated(w: &PWall, elevation: f64, kv: &HashMap<String, String>) ->
     let roof = kv.get("Roof").cloned();
     // without its roof only a release by hand means anything
     (roof.is_some() || auto == 2 || w.lean.is_some()).then_some(WallTop { roof, auto, top, core })
+}
+
+#[cfg(test)]
+mod tests {
+    use ddc_geom::layered::{Layer, Opening, Strip};
+    use ddc_geom::v2;
+
+    /// Openings at the base, inside, above the own top of the wall and at the joined height come back as drawn.
+    #[test]
+    fn an_opening_of_a_leaning_wall_is_read_as_it_was_cut() {
+        let (a, b) = ((1.0, 2.0), (5.0, 5.0));
+        let st = Strip { a: v2(a.0, a.1), b: v2(b.0, b.1), layers: vec![Layer::new(0.3)], offset0: -0.1, base: 3.0, height: 7.0 };
+        for deg in [-20.0f64, 10.0] {
+            let lean = ddc_model::Lean::new(deg.to_radians(), 1.0);
+            for (sill, height) in [(0.0, 2.0), (0.9, 1.4), (4.0, 1.5), (4.5, 3.5)] {
+                let m = ddc_geom::wall_lean::opening_cutter(&st, 0.0, &lean, &Opening { along: 1.0, width: 1.2, sill, height });
+                let pts: Vec<[f64; 3]> = m.positions.iter().map(|p| [p.x, p.y, p.z]).collect();
+                let got = super::lean_opening((a, b), lean.angle, st.height, st.base, &pts);
+                assert!((got.0 - sill).abs() < 1e-9 && (got.1 - height).abs() < 1e-9, "{deg} deg, {sill} + {height}: {got:?}");
+            }
+        }
+    }
 }
