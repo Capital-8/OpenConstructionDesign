@@ -1149,6 +1149,19 @@ mod tests {
     }
 
     #[test]
+    fn a_view_that_changes_size_still_follows_the_loading() {
+        let one = Aabb { min: Vec3::ZERO, max: Vec3::new(10.0, 8.0, 3.0) };
+        let rect = |w: f32| egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(w, 600.0));
+        let mut v = Viewport::new();
+        v.framed(one);
+        v.follow_rect(rect(900.0), rect(600.0));
+        assert_eq!(v.auto_fit.map(|f| f.1), Some(cam_key(&v.camera)), "the program moved it, not the person");
+        v.camera.distance += 5.0;
+        v.follow_rect(rect(600.0), rect(900.0));
+        assert_ne!(v.auto_fit.map(|f| f.1), Some(cam_key(&v.camera)), "a moved camera stays the person's");
+    }
+
+    #[test]
     fn a_scene_that_grows_is_framed_again_until_the_camera_moves() {
         let one = Aabb { min: Vec3::ZERO, max: Vec3::new(10.0, 8.0, 3.0) };
         let all = Aabb { min: Vec3::ZERO, max: Vec3::new(10.0, 8.0, 12.0) };
