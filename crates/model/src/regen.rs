@@ -1161,13 +1161,26 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
 /// edit (each has a random `stamp`), so the mark no longer fits and the tables count as unknown.
 /// 0: never marked.
 fn sealed(db: &Connection) -> Result<i64, Error> {
+    sealed_by(db, env!("CARGO_PKG_VERSION"))
+}
+
+/// `2.1.3-web.1` is the browser build of 2.1.3 and computes the same figures: a trailing `-web.N`
+/// is no other version. Everything else in the text counts.
+fn figures_version(v: &str) -> &str {
+    match v.rsplit_once("-web.") {
+        Some((base, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => base,
+        _ => v,
+    }
+}
+
+fn sealed_by(db: &Connection, version: &str) -> Result<i64, Error> {
     let top = db
         .prepare_cached("SELECT seq||' '||coalesce(stamp,0)||' '||length(inv) FROM op ORDER BY seq DESC LIMIT 1")?
         .query_row([], |r| r.get::<_, String>(0))
         .optional()?
         .unwrap_or_default();
     let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for b in env!("CARGO_PKG_VERSION").bytes().chain([b' ']).chain(top.bytes()) {
+    for b in figures_version(version).bytes().chain([b' ']).chain(top.bytes()) {
         h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
     }
     Ok(((h ^ (h >> 32)) & 0x7fff_ffff).max(1) as i64)

@@ -958,6 +958,35 @@ fn merged_journal_rows_keep_the_mark() {
     assert!(!super::is_sealed(m.sql()).unwrap(), "what was not known stays so");
 }
 
+/// The browser build of a version leaves the mark of that version; any other text is another one.
+#[test]
+fn a_browser_build_has_the_mark_of_its_version_and_no_other() {
+    let (mut m, b) = base();
+    m.add_wall(&wall(&mut Rng(4), &b)).unwrap();
+    let mark = |v: &str| super::sealed_by(m.sql(), v).unwrap();
+    for web in ["2.1.3-web.1", "2.1.3-web.12"] {
+        assert_eq!(mark(web), mark("2.1.3"), "{web}");
+    }
+    assert_eq!(mark("0.0.1-trial.2-web.1"), mark("0.0.1-trial.2"));
+    for other in [
+        "2.1.2", "2.1.2-web.1", "2.1.31", "2.1.3-trial.1", "2.1.3-preview.1", "2.1.3-web", "2.1.3-web.",
+        "2.1.3-web.x", "2.1.3-web.1x", "2.1.3-web.1.2", "2.1.3-web.1-trial.2", "2.1.3web.1",
+    ] {
+        assert_ne!(mark(other), mark("2.1.3"), "{other}");
+    }
+    assert_ne!(mark("0.0.1-trial.2"), mark("0.0.1-trial.3"));
+
+    // the file opens as its own version's, or as another's
+    let own = env!("CARGO_PKG_VERSION");
+    for (writer, known) in [(format!("{own}-web.1"), true), (format!("{own}-trial.1"), false)] {
+        let file = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+        super::set_stamp(file.sql(), super::sealed_by(file.sql(), &writer).unwrap()).unwrap();
+        let opened = Model::from_bytes(&file.to_bytes().unwrap()).unwrap();
+        assert_eq!(opened.derived_unknown(), !known, "{writer}");
+        assert_eq!(opened.old_figures(), !known, "{writer}");
+    }
+}
+
 /// A file of another version: unmarked, with a volume its rules gave.
 fn old_project() -> (Vec<u8>, i64) {
     let (mut m, b) = base();
