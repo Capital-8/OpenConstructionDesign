@@ -76,6 +76,11 @@ def figures(line, gen, frames):
         "uploaded MB a frame, median of uploading frames": statistics.median([f[4] / 1e6 for f in frames if f[4] > 0] or [0]),
         "orbit, ms a frame (p50)": line["moving"]["p50_ms"],
         "ms of one complete frame (last)": done[1],
+        "first frame: triangles": f0[9],
+        "first frame: pieces drawn": f0[8],
+        "last frame: triangles": done[9],
+        "last frame: pieces drawn": done[8],
+        "peak memory MB": line["peak_memory_bytes"] / 1e6,
     }
 
 
