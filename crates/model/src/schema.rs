@@ -443,6 +443,12 @@ pub(crate) fn detect(db: &Connection) -> Result<i64, Error> {
     Ok(if inv > 0 { 2 } else { 1 })
 }
 
+thread_local! {
+    /// Set while a working copy of the user's file is opened: the file itself is the old one kept,
+    /// so upgrading the copy writes no backup of it.
+    pub(crate) static PRIVATE_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Open: newer than supported is rejected without changing the file; older is migrated in one transaction.
 /// `path` is the file on disk: before migrating from an old version, `<path>.bak-v<old>` is written.
 pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Error> {
@@ -460,7 +466,8 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     if found >= VERSION && db.is_readonly(rusqlite::MAIN_DB)? {
         return Ok(());
     }
-    if let Some(p) = path.filter(|_| (1..VERSION).contains(&found)) {
+    let keep = !PRIVATE_COPY.with(std::cell::Cell::get);
+    if let Some(p) = path.filter(|_| keep && (1..VERSION).contains(&found)) {
         crate::file::backup_before_migration(db, p, found)?;
     }
     db.execute_batch("PRAGMA journal_mode=WAL;")?;
