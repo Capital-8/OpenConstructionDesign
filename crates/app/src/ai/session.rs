@@ -693,6 +693,8 @@ pub struct Core {
     pub fam_repair: ddc_ai::family_repair::RepairBook,
     /// Set while an external agent's `family_draft` runs: the draft is queued for the person.
     pub fam_from_agent: bool,
+    /// Family names `define_family` refused and has not accepted since.
+    pub refused_families: Vec<String>,
     /// Where the quick family goes: the chat's own connection and the cheaper one, if chosen.
     pub quick: super::quick_family::Links,
     /// The next turn was asked for with the quick family button.
@@ -2900,6 +2902,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_seen: None,
         fam_repair: Default::default(),
         fam_from_agent: false,
+        refused_families: Vec::new(),
         quick: quick_of,
         quick_next: false,
         side: Vec::new(),
