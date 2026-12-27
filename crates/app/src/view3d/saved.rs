@@ -26,7 +26,11 @@ pub fn sel_key(s: Sel) -> Option<(String, i64)> {
         Sel::Comp(id) => ("comp".into(), id),
         Sel::Body(k, id) => (k.table().into(), id),
         Sel::Mass(id) => ("mass".into(), id),
-        Sel::Ext(code, id) => (format!("ext.{code}"), id),
+        // by name: a kind added to the lists later must not move what a view hides
+        Sel::Ext(code, id) => match crate::editor::structx::kind_of(code) {
+            Some(name) => (format!("ext.{name}"), id),
+            None => (format!("ext.{code}"), id),
+        },
         #[allow(unreachable_patterns)]
         _ => return None,
     })
@@ -44,7 +48,7 @@ pub fn sel_from_key(kind: &str, id: i64) -> Option<Sel> {
         "mass" => Sel::Mass(id),
         k => match (crate::editor::bodies::BodyKind::from_table(k), k.strip_prefix("ext.")) {
             (Some(b), _) => Sel::Body(b, id),
-            (None, Some(code)) => Sel::Ext(code.parse().ok()?, id),
+            (None, Some(name)) => Sel::Ext(crate::editor::structx::code_of(name).or_else(|| name.parse().ok())?, id),
             (None, None) => Sel::Panel(id, k.strip_prefix("panel.")?.parse().ok()?),
         },
     })
