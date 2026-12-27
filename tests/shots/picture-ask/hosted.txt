@@ -1,0 +1,8 @@
+# A provider on the internet without a picture answer: the question is in the panel.
+size 1600x1000
+ai-demo hosted:steps
+frames 30
+shot question.png
+run ai.mode_chat
+frames 30
+shot question-tab.png
