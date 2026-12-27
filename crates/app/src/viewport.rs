@@ -550,6 +550,10 @@ impl Viewport {
         // first: a click on a handle must not also pick the element behind it
         let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
             | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
+        // nor may that element look picked while the pointer is on the handle
+        if sbox {
+            (self.hovered, self.hover_range) = (None, None);
+        }
         self.keys(ui, &resp, scene, aspect);
         let mut clicked = None;
         if resp.clicked() && !sbox && (!self.capture || self.click_through) && self.reveal.is_none() {
