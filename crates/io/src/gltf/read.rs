@@ -23,6 +23,9 @@ const CHUNK_JSON: u32 = 0x4E4F_534A;
 const CHUNK_BIN: u32 = 0x004E_4942;
 const MAX_DEPTH: usize = 256;
 const MAX_VISITS: usize = 5_000_000;
+const MAX_PENDING: usize = 1_000_000;
+/// Vertices of all placed copies together, about 2 GB of positions and triangles.
+const MAX_PLACED: usize = 50_000_000;
 const MAX_WARNINGS: usize = 20;
 /// Instances of one node with EXT_mesh_gpu_instancing; more is a corrupt or hostile file.
 const MAX_INSTANCES: usize = 1_000_000;
@@ -674,7 +677,7 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
     let mut keys: HashSet<String> = HashSet::new();
     let (mut nonsurface, mut empty) = (0usize, 0usize);
     let mut stack: Vec<(usize, M, usize)> = roots.iter().rev().map(|&r| (r, IDENT, 0)).collect();
-    let mut visits = 0usize;
+    let (mut visits, mut placed_total) = (0usize, 0usize);
     while let Some((i, parent, depth)) = stack.pop() {
         visits += 1;
         if visits > MAX_VISITS || depth > MAX_DEPTH {
@@ -753,6 +756,10 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                         None => node_key.clone(),
                     };
                     let prim = placed(&raw, world);
+                    placed_total += prim.positions.len();
+                    if placed_total > MAX_PLACED {
+                        return Err(E::Fail(format!("the scene places more than {MAX_PLACED} vertices")));
+                    }
                     let mut key = if pi == 0 { base_key.clone() } else { format!("{base_key}#{pi}") };
                     let mut dup = 1;
                     while !keys.insert(key.clone()) {
@@ -775,6 +782,10 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
             }
         }
         let kids = node_ids(&n["children"], &format!("node {i}"))?;
+        // a long child list on every level adds up before any depth limit is reached
+        if stack.len() + kids.len() > MAX_PENDING {
+            return Err(E::Fail("over a million nodes wait to be read".into()));
+        }
         stack.extend(kids.iter().rev().map(|&c| (c, world, depth + 1)));
     }
     if nonsurface > 0 {
