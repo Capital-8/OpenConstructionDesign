@@ -209,6 +209,7 @@ pub(super) fn plan_apply_at(ctx: &egui::Context, rect: egui::Rect) {
 }
 
 /// Moves the question off the plan card's Apply, once per address: after that it is the person's to place.
+/// It waits while a button is held or the pointer is in it.
 fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
     let pass = ctx.cumulative_pass_nr();
     let Some((_, apply)) = ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(apply_id())).filter(|(p, _)| *p == pass) else {
@@ -221,6 +222,11 @@ fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
     if ctx.data(|d| d.get_temp::<bool>(moved)).unwrap_or(false) {
         return;
     }
+    // never under the hand: a click on its way must not find another answer; a later frame retries
+    let (held, pointer) = ctx.input(|i| (i.pointer.any_down() || i.pointer.any_released(), i.pointer.latest_pos()));
+    if held || pointer.is_some_and(|at| w.contains(at)) {
+        return;
+    }
     let (screen, gap) = (ctx.screen_rect(), space::SM);
     // above it, below it, then beside it: the first place where the whole window fits
     let spots = [
@@ -229,7 +235,11 @@ fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
         egui::pos2(apply.left() - gap - w.width(), w.top()),
         egui::pos2(apply.right() + gap, w.top()),
     ];
-    if let Some(p) = spots.into_iter().find(|p| screen.contains_rect(egui::Rect::from_min_size(*p, w.size()))) {
+    let free = |p: &egui::Pos2| {
+        let to = egui::Rect::from_min_size(*p, w.size());
+        screen.contains_rect(to) && !pointer.is_some_and(|at| to.contains(at))
+    };
+    if let Some(p) = spots.into_iter().find(free) {
         // a centred window is placed by its centre
         let pivot = egui::AreaState::load(ctx, id).map_or(egui::Align2::LEFT_TOP, |a| a.pivot);
         crate::ui_kit::put_at("ddc.ai.pictures", pivot.pos_in_rect(&egui::Rect::from_min_size(p, w.size())));
