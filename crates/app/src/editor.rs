@@ -223,7 +223,7 @@ enum Cmd {
     /// in it when the third field (tidy) is set; redo applies the same frames again.
     Import(
         std::path::PathBuf,
-        std::sync::Arc<Vec<ddc_io::bridge::proto::Frame>>,
+        std::sync::Arc<ddc_io::bridge::Frames>,
         bool,
     ),
     AddCurtains(Vec<ddc_model::CurtainSpec>, Vec<i64>),
@@ -2445,7 +2445,7 @@ impl Editor {
     pub fn apply_import(
         &mut self,
         input: &std::path::Path,
-        frames: Vec<ddc_io::bridge::proto::Frame>,
+        frames: impl Into<ddc_io::bridge::Frames>,
     ) -> Result<ddc_io::bridge::Report, String> {
         self.apply_import_with(input, frames, |e| e.reload())
     }
@@ -2453,10 +2453,10 @@ impl Editor {
     fn apply_import_with(
         &mut self,
         input: &std::path::Path,
-        frames: Vec<ddc_io::bridge::proto::Frame>,
+        frames: impl Into<ddc_io::bridge::Frames>,
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<ddc_io::bridge::Report, String> {
-        self.import_shared(input, std::sync::Arc::new(frames), true, reload)
+        self.import_shared(input, std::sync::Arc::new(frames.into()), true, reload)
     }
 
     /// Frames arrive from the worker already shared: the history keeps that same `Arc`, nothing
@@ -2465,7 +2465,7 @@ impl Editor {
     pub fn apply_import_arc(
         &mut self,
         input: &std::path::Path,
-        frames: std::sync::Arc<Vec<ddc_io::bridge::proto::Frame>>,
+        frames: std::sync::Arc<ddc_io::bridge::Frames>,
         tidy: bool,
     ) -> Result<ddc_io::bridge::Report, String> {
         self.import_shared(input, frames, tidy, |e| e.reload())
@@ -2474,7 +2474,7 @@ impl Editor {
     fn import_shared(
         &mut self,
         input: &std::path::Path,
-        frames: std::sync::Arc<Vec<ddc_io::bridge::proto::Frame>>,
+        frames: std::sync::Arc<ddc_io::bridge::Frames>,
         tidy: bool,
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<ddc_io::bridge::Report, String> {
@@ -2508,7 +2508,7 @@ impl Editor {
     fn run_import(
         &mut self,
         input: &std::path::Path,
-        frames: &[ddc_io::bridge::proto::Frame],
+        frames: &ddc_io::bridge::Frames,
         tidy: bool,
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<(ddc_io::bridge::Report, Option<String>), String> {

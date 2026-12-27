@@ -277,7 +277,7 @@ enum IfcDone {
 
 /// Same for a .rvt through its module.
 enum RvtDone {
-    Frames(Arc<Vec<ddc_io::bridge::proto::Frame>>),
+    Frames(Arc<ddc_io::bridge::Frames>),
     Staged(Staged<ddc_io::bridge::Report>),
 }
 

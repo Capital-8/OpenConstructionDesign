@@ -10,6 +10,7 @@ pub mod map;
 pub mod package;
 pub mod run;
 pub mod sig;
+mod spool;
 
 use std::path::Path;
 use web_time::{Duration, Instant};
@@ -21,6 +22,7 @@ pub use discover::{
 };
 pub use map::Report;
 pub use run::{Limits, RunOptions};
+pub use spool::Frames;
 
 use ddc_model::Model;
 
@@ -109,14 +111,13 @@ pub fn collect(
     input: &Path,
     o: &RunOptions,
     progress: &mut dyn FnMut(&proto::Progress),
-) -> Result<Vec<proto::Frame>, BridgeError> {
-    let mut out = vec![];
+) -> Result<Frames, BridgeError> {
+    let mut out = Frames::default();
     run::run(exe, input, o, &mut |f| {
         if let proto::Frame::Progress(p) = &f {
             progress(p);
         }
-        out.push(f);
-        Ok(())
+        out.push(f)
     })?;
     Ok(out)
 }
@@ -129,7 +130,7 @@ pub fn collect_trusted(
     input: &Path,
     o: &RunOptions,
     progress: &mut dyn FnMut(&proto::Progress),
-) -> Result<Vec<proto::Frame>, BridgeError> {
+) -> Result<Frames, BridgeError> {
     let staged = package::prepare(dir, trust, Some(Instant::now() + VERIFY_TIMEOUT))
         .map_err(BridgeError::Untrusted)?;
     let r = collect(&staged.exe, input, o, progress);
@@ -142,7 +143,7 @@ pub fn collect_trusted(
 pub fn import_frames(
     model: &mut Model,
     input: &Path,
-    frames: Vec<proto::Frame>,
+    frames: impl Into<Frames>,
 ) -> Result<Report, BridgeError> {
     import_frames_as(model, input, frames, &ImportAs::default())
 }
@@ -164,10 +165,20 @@ pub struct ImportAs {
 pub fn import_frames_as(
     model: &mut Model,
     input: &Path,
-    frames: Vec<proto::Frame>,
+    frames: impl Into<Frames>,
     how: &ImportAs,
 ) -> Result<Report, BridgeError> {
-    import_frames_with(model, input, frames, how, None)
+    import_frames_with(model, input, frames.into().drain(), how, None)
+}
+
+/// [`import_frames_as`] over frames the caller keeps (redo).
+pub fn import_frames_as_kept(
+    model: &mut Model,
+    input: &Path,
+    frames: &Frames,
+    how: &ImportAs,
+) -> Result<Report, BridgeError> {
+    import_frames_with(model, input, frames.iter(), how, None)
 }
 
 /// [`import_frames`] counting frames written (N of all) with what they hold on `ctl`; a
@@ -175,12 +186,13 @@ pub fn import_frames_as(
 pub fn import_frames_ctl(
     model: &mut Model,
     input: &Path,
-    frames: Vec<proto::Frame>,
+    frames: impl Into<Frames>,
     ctl: &crate::job::Progress,
 ) -> Result<Report, BridgeError> {
+    let frames = frames.into();
     ctl.set_total(frames.len() as u64);
     ctl.set(0);
-    import_frames_with(model, input, frames, &ImportAs::default(), Some(ctl))
+    import_frames_with(model, input, frames.drain(), &ImportAs::default(), Some(ctl))
 }
 
 /// Catalog key of what a frame carries, for the progress line.
@@ -207,15 +219,15 @@ fn frame_key(f: &proto::Frame) -> &'static str {
 pub fn import_frames_kept(
     model: &mut Model,
     input: &Path,
-    frames: &[proto::Frame],
+    frames: &Frames,
 ) -> Result<Report, BridgeError> {
-    import_frames_with(model, input, frames.iter().cloned(), &ImportAs::default(), None)
+    import_frames_with(model, input, frames.iter(), &ImportAs::default(), None)
 }
 
 fn import_frames_with(
     model: &mut Model,
     input: &Path,
-    frames: impl IntoIterator<Item = proto::Frame>,
+    frames: impl IntoIterator<Item = Result<proto::Frame, BridgeError>>,
     how: &ImportAs,
     ctl: Option<&crate::job::Progress>,
 ) -> Result<Report, BridgeError> {
@@ -234,6 +246,9 @@ fn import_frames_with(
                     if c.is_cancelled() {
                         return Err(BridgeError::Cancelled);
                     }
+                }
+                let f = f?;
+                if let Some(c) = ctl {
                     c.set_detail(frame_key(&f));
                 }
                 let r = m.frame(f, &mut |_| {});
