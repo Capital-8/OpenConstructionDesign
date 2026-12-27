@@ -1255,11 +1255,10 @@ mod tests {
         assert!(bad.is_empty(), "{} of {} bodies:\n{}", bad.len(), bodies.len(), some.join("\n"));
     }
 
-    /// An arc wall between two straight ones, with and without a window, under a kinked sloped top and
-    /// under tops that step: beside the window, on its edge, in it, and below its head.
+    /// An arc wall between two straight ones, with and without a window, under a kinked sloped top.
     #[test]
     fn arc_wall_bodies_stay_under_their_top() {
-        use crate::arc::{arc_bodies, arc_walls, ArcAxis, CHORD_SAG};
+        use crate::arc::{arc_bodies, arc_walls, ArcAxis};
         use crate::layered::{Layer, Opening, Strip};
         let tol = crate::math::Tol::default();
         let strip = |a, b| Strip { a, b, layers: vec![Layer::new(0.4)], offset0: -0.2, base: 3.0, height: 9.0 };
@@ -1269,115 +1268,64 @@ mod tests {
             let ax = ArcAxis::new(strips[0].a, strips[0].b, bulge, tol).unwrap();
             let l = ax.length();
             let walls = arc_walls(&strips, &[bulge, 0.0, 0.0], tol).unwrap();
-            let step = |at: f64, low: f64| vec![(0.0, low), (at, low), (at, 5.5), (l, 5.5)];
-            let tops = [vec![(0.0, 3.0), (l * 0.4, 5.5), (l, 3.2)], step(4.1, 3.0), step(2.7, 3.0), step(2.0, 3.0), step(4.1, 1.9), step(2.0, 1.5)];
-            for (n, top) in tops.iter().enumerate() {
-                for windows in [false, true] {
-                    let ops = if windows { vec![Opening { along: 1.5, width: 1.2, sill: 0.7, height: 1.2 }] } else { vec![] };
-                    let mut volume = 0.0;
-                    for body in arc_bodies(&strips[0], bulge, &walls.rings[0], &ops, tol).unwrap().iter().flatten() {
-                        let mut m = body.as_ref().unwrap().mesh.clone();
-                        let closed = m.is_watertight();
-                        apply_arc(&mut m, &ax, 3.0, 9.0, top);
-                        volume += m.volume();
-                        let limit = |p: V3| {
-                            let u = ax.param_of(v2(p.x, p.y));
-                            let on_step = top.iter().filter(|t| (t.0 - u).abs() < 1e-7).map(|t| t.1);
-                            on_step.fold(height_at(top, u), f64::max)
-                        };
-                        let over = m.triangles.iter().flatten().map(|&v| m.positions[v as usize]).map(|p| p.z - 3.0 - limit(p)).fold(0.0, f64::max);
-                        if over > 1e-6 || (closed && !m.is_watertight()) {
-                            bad.push((bulge, n, windows, over, closed, m.is_watertight()));
-                        }
-                    }
-                    if !windows {
-                        let of = |r: &crate::arc::BulgeRing| {
-                            let ring = r.tessellate(CHORD_SAG);
-                            integral_arc(&ring, crate::poly::area(&ring).abs(), &ax, top)
-                        };
-                        let want: f64 = walls.rings[0].iter().flatten().map(of).sum();
-                        assert!((volume - want).abs() < 2e-3 * want, "bulge {bulge}, top {n}: {volume} m3, the integral is {want} m3");
+            let top = [(0.0, 3.0), (l * 0.4, 5.5), (l, 3.2)];
+            for windows in [false, true] {
+                let ops = if windows { vec![Opening { along: 1.5, width: 1.2, sill: 0.7, height: 1.2 }] } else { vec![] };
+                for body in arc_bodies(&strips[0], bulge, &walls.rings[0], &ops, tol).unwrap().iter().flatten() {
+                    let mut m = body.as_ref().unwrap().mesh.clone();
+                    let closed = m.is_watertight();
+                    apply_arc(&mut m, &ax, 3.0, 9.0, &top);
+                    let over = m
+                        .triangles
+                        .iter()
+                        .flatten()
+                        .map(|&v| m.positions[v as usize])
+                        .map(|p| p.z - 3.0 - height_at(&top, ax.param_of(v2(p.x, p.y)).clamp(0.0, l)))
+                        .fold(0.0, f64::max);
+                    if over > 1e-6 || (closed && !m.is_watertight()) {
+                        bad.push((bulge, windows, over, closed, m.is_watertight()));
                     }
                 }
             }
         }
-        assert!(bad.is_empty(), "(bulge, top, windows, above the top, closed before, closed after): {bad:?}");
-    }
-
-    /// A corner carries an arc wall past the ends of its axis: the top and the volume go on there.
-    #[test]
-    fn an_arc_wall_keeps_its_slope_past_the_ends_of_its_axis() {
-        let tol = crate::math::Tol::default();
-        let ax = crate::arc::ArcAxis::new(v2(0.0, 0.0), v2(8.0, 0.0), 0.2, tol).unwrap();
-        let l = ax.length();
-        let at = |s: f64, r: f64| ax.center + (ax.point_at(s) - ax.center) * (r / ax.radius);
-        let (r0, r1) = (ax.radius - 0.2, ax.radius + 0.2);
-        let ring = vec![at(-0.3, r0), at(-0.3, r1), at(0.3, r1), at(0.3, r0)];
-        let top = [(-0.3, 2.0), (l, 2.0 + l + 0.3)];
-        let mut m = crate::cut::cut_prism(&ring, 0.0, 9.0, &[], tol).unwrap().mesh;
-        apply_arc(&mut m, &ax, 0.0, 9.0, &top);
-        for (s, h) in [(-0.3, 2.0), (0.3, 2.6)] {
-            let high = m.positions.iter().filter(|p| (ax.param_of(v2(p.x, p.y)) - s).abs() < 1e-6).map(|p| p.z).fold(f64::MIN, f64::max);
-            assert!((high - h).abs() < 1e-6, "at {s}: {high}");
-        }
-        let area = crate::poly::area(&ring).abs();
-        assert!((integral_arc(&ring, area, &ax, &top) - 2.3 * area).abs() < 1e-3 * area);
+        assert!(bad.is_empty(), "(bulge, windows, above the top, closed before, closed after): {bad:?}");
     }
 }
 
-/// The unrolled view of a piece of an arc wall: x is the length along the axis, so a radial plane is
-/// x = const, and y the distance from the chord direction at the middle of the piece, so its straight
-/// sides stay straight. A piece longer than a third of a circle takes the distance from the axis.
-struct Unrolled<'a> {
-    ax: &'a crate::arc::ArcAxis,
-    mid: f64,
-    chord: bool,
-}
-
-impl<'a> Unrolled<'a> {
-    fn new(ax: &'a crate::arc::ArcAxis, mesh: &Mesh) -> Self {
-        let us = mesh.positions.iter().map(|p| ax.param_of(v2(p.x, p.y)));
-        let (lo, hi) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), u| (l.min(u), h.max(u)));
-        Self { ax, mid: (lo + hi) / 2.0, chord: hi - lo < ax.radius * 2.0 }
-    }
-
-    fn cos(&self, u: f64) -> f64 {
-        if self.chord { ((u - self.mid) / self.ax.radius).cos() } else { 1.0 }
-    }
-
-    fn to(&self, p: V2) -> V2 {
-        let u = self.ax.param_of(p);
-        // + 0.0: a negative zero has other bits
-        v2(u + 0.0, self.ax.sigma() * (self.ax.radius - (p - self.ax.center).len() * self.cos(u)) + 0.0)
-    }
-
-    fn back(&self, q: V2) -> V2 {
-        let r = (self.ax.radius - self.ax.sigma() * q.y) / self.cos(q.x);
-        self.ax.center + (self.ax.point_at(q.x) - self.ax.center) * (r / self.ax.radius)
-    }
-}
-
-/// Like [`apply`] for a wall with an arc axis: u is the length along the axis, kinks and steps of the
-/// profile lie in radial planes. The piece is cut in its unrolled view, where these are upright planes.
+/// Like [`apply`] for a wall with an arc axis: u is the length along the axis, profile kinks are radial planes.
 pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f64, top: &[(f64, f64)]) {
-    let view = Unrolled::new(ax, mesh);
-    let bits = |q: V2| [(q.x + 0.0).to_bits(), (q.y + 0.0).to_bits()];
-    let mut own = HashMap::<[u64; 2], V2>::new();
-    let mut flat = mesh.clone();
-    for p in &mut flat.positions {
-        let at = v2(p.x, p.y);
-        let q = view.to(at);
-        own.insert(bits(q), at);
-        (p.x, p.y) = (q.x, q.y);
+    let zt = base + height;
+    let ez = 1e-6 * zt.abs().max(1.0);
+    let n0 = mesh.positions.len();
+    let mut top_v = vec![false; mesh.positions.len()];
+    for t in &mesh.triangles {
+        let [p, q, r] = t.map(|i| mesh.positions[i as usize]);
+        let flat = [p, q, r].iter().all(|v| (v.z - zt).abs() <= ez);
+        if flat && (q - p).cross(r - p).z > 0.0 {
+            for &i in t {
+                top_v[i as usize] = true;
+            }
+        }
     }
-    apply(&mut flat, v2(0.0, 0.0), v2(1.0, 0.0), base, height, top);
-    // corners of the piece keep their exact place
-    for p in &mut flat.positions {
-        let q = v2(p.x, p.y);
-        let at = own.get(&bits(q)).copied().unwrap_or_else(|| view.back(q));
-        (p.x, p.y) = (at.x, at.y);
+    if !top_v.iter().any(|&b| b) {
+        return;
     }
-    *mesh = flat;
+    let planes = split_planes(mesh);
+    let len = ax.length();
+    let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9).collect();
+    cuts.dedup_by(|x, y| (*x - *y).abs() <= 1e-9);
+    for &c in &cuts {
+        // the radial plane through the centre at axis length c
+        slice(mesh, &mut top_v, ax.center, ax.tangent_at(c), 0.0, 1e-9);
+    }
+    for (i, p) in mesh.positions.iter_mut().enumerate() {
+        if top_v[i] {
+            let u = ax.param_of(v2(p.x, p.y)).clamp(0.0, len);
+            p.z = base + height_at(top, u);
+        }
+    }
+    crate::face_fill::refill_faces(mesh, &top_v, n0);
+    join_planes(mesh, &planes);
 }
 
 /// ∫ h(u) dA over the plan ring of an arc wall (u is length along the axis): in 1° sectors and at kinks;
@@ -1394,10 +1342,9 @@ pub fn integral_arc(ring: &[V2], exact: f64, ax: &crate::arc::ArcAxis, top: &[(f
     if top.is_empty() || whole <= 0.0 {
         return 0.0;
     }
-    // from end to end of the ring: a corner joint carries it past the axis, a short piece ends inside it
-    let (lo, hi) = ring.iter().map(|&p| ax.param_of(p)).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), u| (l.min(u), h.max(u)));
-    let mut us = vec![lo, hi];
-    us.extend(top.iter().map(|p| p.0).filter(|&u| u > lo + 1e-9 && u < hi - 1e-9));
+    let len = ax.length();
+    let mut us = vec![0.0, len];
+    us.extend(top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9));
     us.sort_by(f64::total_cmp);
     us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     let step = (1f64.to_radians() * ax.radius).max(1e-4);
@@ -1423,10 +1370,10 @@ pub fn integral_arc(ring: &[V2], exact: f64, ax: &crate::arc::ArcAxis, top: &[(f
             let s0 = pair[0] + (pair[1] - pair[0]) * k as f64 / n as f64;
             let s1 = pair[0] + (pair[1] - pair[0]) * (k + 1) as f64 / n as f64;
             let mut pts = ring.to_vec();
-            if s0 > lo + 1e-9 {
+            if s0 > 1e-9 {
                 pts = half(pts, s0, true);
             }
-            if s1 < hi - 1e-9 {
+            if s1 < len - 1e-9 {
                 pts = half(pts, s1, false);
             }
             if pts.len() >= 3 {

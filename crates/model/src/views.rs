@@ -450,8 +450,7 @@ pub(crate) fn load_walls_at(
             if l.is_plain() {
                 continue;
             }
-            let high = w.top.iter().flatten().fold(w.height, |h, p| h.max(p.1));
-            let z = (c - w.base_offset).clamp(0.0, high);
+            let z = (c - w.base_offset).clamp(0.0, w.height);
             let bulge = w.arc.map_or(0.0, |a| a.bulge);
             let at = ddc_geom::wall_lean::strip_at(s, bulge, &l, z);
             if bulge != 0.0 {

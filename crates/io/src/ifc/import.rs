@@ -243,8 +243,6 @@ pub struct PWall {
     pub bulge: f64,
     /// Clipped top (u along the axis, h above the base); None = flat at `height`.
     pub top: Option<Vec<(f64, f64)>>,
-    /// Angle, top thickness ratio and joined height of a wall that leans up to the roof it follows.
-    pub lean: Option<[f64; 3]>,
 }
 
 /// Property value.
@@ -1978,14 +1976,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     link(&mut pl, "wall", w, id, gk);
                 }
                 if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
-                    let elevation = pl.levels[pl.walls[w].level].elevation;
-                    if kv.contains_key("Lean") {
-                        if let Ok((m, _)) = product_mesh(&mut rd, e) {
-                            wall_top::lean(&mut pl.walls[w], elevation, &kv, &m);
-                        }
-                    }
                     let own = &pl.walls[w];
-                    match wall_top::stated(own, elevation, &kv) {
+                    match wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
                         Some(t) => pl.wall_tops.push((w, t)),
                         None => pl.wall_loose.push(w),
                     }
@@ -3759,7 +3751,6 @@ fn wall(
             offset0,
             bulge,
             top,
-            lean: None,
         });
     }
     Ok((ids, fr, zmin))
@@ -5057,11 +5048,8 @@ fn opening(rd: &mut Rd, w: &PWall, base_z: f64, e: &Entity) -> Result<(f64, f64,
     }
     let along = snap(lo);
     let width = snap(hi - lo);
-    let (sill, height) = match w.lean {
-        Some([angle, _, joined]) => wall_top::lean_opening((w.a, w.b), angle, joined, base_z, &pts),
-        None => (zlo - base_z, zhi - zlo),
-    };
-    let (sill, height) = (snap(sill), snap(height));
+    let sill = snap(zlo - base_z);
+    let height = snap(zhi - zlo);
     if !(width > 0.0 && height > 0.0) {
         return Err("empty body");
     }
@@ -6445,56 +6433,6 @@ END-ISO-10303-21;
         let single = 1.8 * pi - 0.4;
         assert!(vs[0].1 > single);
         assert!((dst.wall_length(1).unwrap() - 3.0 * pi).abs() < 1e-6);
-    }
-
-    /// An import is no edit: a curtain wall that stands through a roof in the file is not cut to it,
-    /// and a second import leaves the top that an edit of the roof gave it.
-    #[test]
-    fn imported_curtain_walls_keep_their_top_under_a_roof() {
-        use ddc_model::{CurtainSpec, GridLines, MullionSection, RoofKind, RoofSpec};
-        let mut m = Model::open(":memory:").unwrap();
-        let level = m.add_level("L1", 0.0).unwrap();
-        let sec = MullionSection::Rect { w: 0.05, d: 0.1 };
-        let spec = CurtainSpec {
-            level,
-            name: "Gable".into(),
-            a: (10.0, 0.0),
-            b: (10.0, 8.0),
-            bulge: 0.0,
-            base_offset: 0.0,
-            height: 9.0,
-            u: GridLines::Spacing(1.0),
-            v: GridLines::Spacing(1.5),
-            interior: sec,
-            border: sec,
-            lines: Default::default(),
-            top: vec![],
-        };
-        let cw = m.add_curtain_wall(&spec).unwrap();
-        let slab_type = m.add_slab_type("roof", &[LayerSpec { material: "wood".into(), thickness: 0.2 }]).unwrap();
-        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-        let kind = RoofKind::Footprint { ring, slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
-        m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.3, fascia: 0.0, kind }).unwrap();
-        assert!(!m.curtain_layout(cw).unwrap().spec.top.is_empty(), "the roof cuts a drawn one");
-        m.sql().execute("UPDATE curtain_wall SET top_profile=NULL, top_auto=2", []).unwrap();
-        let ifc = export_ifc(&m).unwrap();
-
-        let mut d = Model::open(":memory:").unwrap();
-        let rep = import_ifc(&mut d, ifc.as_bytes()).unwrap();
-        assert_eq!((rep.curtain_walls, rep.roofs), (1, 1), "{rep:?}");
-        let id = d.curtain_walls().unwrap()[0];
-        assert!(d.curtain_layout(id).unwrap().spec.top.is_empty(), "the import cut it");
-        import_ifc(&mut d, ifc.as_bytes()).unwrap();
-        assert!(d.curtain_layout(id).unwrap().spec.top.is_empty(), "the second import cut it");
-
-        let roof: i64 = d.sql().query_row("SELECT id FROM roof", [], |r| r.get(0)).unwrap();
-        let mut steep = d.roof(roof).unwrap();
-        steep.offset += 0.1;
-        d.update_roof(roof, &steep).unwrap();
-        let top = d.curtain_layout(id).unwrap().spec.top;
-        assert!(!top.is_empty(), "an edit of the roof cuts it");
-        import_ifc(&mut d, ifc.as_bytes()).unwrap();
-        assert_eq!(d.curtain_layout(id).unwrap().spec.top, top);
     }
 
     #[test]

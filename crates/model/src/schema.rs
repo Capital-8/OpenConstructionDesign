@@ -479,7 +479,6 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     add_slab_slope(&tx)?;
     add_mullion_lines(&tx)?;
     add_frame_material(&tx)?;
-    add_curtain_top_auto(&tx)?;
     add_top_roof(&tx)?;
     add_top_auto(&tx)?;
     add_top_core(&tx)?;
@@ -742,19 +741,6 @@ fn add_frame_material(db: &Connection) -> Result<(), Error> {
     )?;
     if n == 0 {
         db.execute_batch("ALTER TABLE curtain_wall ADD COLUMN material TEXT")?;
-    }
-    Ok(())
-}
-
-/// `curtain_wall.top_auto`, as `wall.top_auto`: 0 free, 1 the roof drives the top, 2 shaped by hand.
-fn add_curtain_top_auto(db: &Connection) -> Result<(), Error> {
-    let n: i64 = db.query_row(
-        "SELECT count(*) FROM pragma_table_info('curtain_wall') WHERE name='top_auto'",
-        [],
-        |r| r.get(0),
-    )?;
-    if n == 0 {
-        db.execute_batch("ALTER TABLE curtain_wall ADD COLUMN top_auto INTEGER NOT NULL DEFAULT 0")?;
     }
     Ok(())
 }

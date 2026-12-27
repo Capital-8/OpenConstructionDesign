@@ -27,7 +27,6 @@ mod step;
 #[cfg(test)]
 mod steel_frame_tests;
 mod validate;
-mod wall_body;
 mod zip;
 
 pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, gone_by, import_ifc_path_ctl, plan_file, Gone};

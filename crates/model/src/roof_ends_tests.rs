@@ -1902,32 +1902,6 @@ fn a_wall_ends_flush_in_a_slab_opening_and_goes_on_across_a_roof_opening() {
     }
 }
 
-/// A window above a wall top names the cause and by how much to lower it, and that much is enough.
-#[test]
-fn a_window_above_the_wall_top_says_why_and_how_far_to_lower_it() {
-    for roof in [true, false] {
-        let mut h = house(0.38, 0.2);
-        let walls = h.ring(&SQUARE, 9.0);
-        let id = h.m.add_opening(walls[0], &window(4.0, 1.0, 2.0, 5.0)).unwrap();
-        assert!(h.m.opening_warnings().unwrap().is_empty());
-        if roof {
-            h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
-        } else {
-            h.m.set_wall_top_profile(walls[0], Some(&[(0.0, 2.7123), (10.0, 2.9)])).unwrap();
-        }
-        let told = h.m.opening_warnings().unwrap();
-        assert_eq!((told.len(), told[0].table, told[0].id), (1, "opening", id), "roof {roof}");
-        assert_eq!(told[0].message, cut_openings(&h)[0]);
-        let a = crate::AboveTop::parse(&told[0].message).unwrap();
-        assert_eq!((a.head, a.roof), (7.0, roof), "{}", told[0].message);
-        let least = ddc_geom::top::min_height(&h.top(walls[0]).unwrap(), 4.0, 5.0);
-        assert!(a.top <= least + 1e-9 && a.top > least - 1.001e-3, "{} for {least}", told[0].message);
-        h.m.update_opening(id, &window(4.0, 1.0, 2.0, 5.0 - (a.head - a.top) + 2e-3)).unwrap();
-        assert_eq!(h.m.opening_warnings().unwrap().len(), 1, "2 mm less is not enough");
-        h.m.update_opening(id, &window(4.0, 1.0, 2.0, 5.0 - (a.head - a.top))).unwrap();
-        assert!(h.m.opening_warnings().unwrap().is_empty(), "roof {roof}: {:?}", cut_openings(&h));
-    }
-}
 
 /// The points of the bodies of a wall as the 3D view and the quantities have them.
 fn body(h: &House, wall: i64) -> Vec<V3> {

@@ -178,9 +178,7 @@ fn section_through_door_exact_cuts() {
     let cuts = cuts(&v);
     assert_eq!(cuts.len(), 11, "{cuts:?}");
     let total: f64 = cuts.iter().map(|c| c.2).sum();
-    // underside of the roof slab: 3 + 0.25 y, so the north wall (y = 4) is 4 m high, the south one 3 m:
-    // 0.2 (3 - 2.1) + 0.2 * 4 + frame 0.005 + leaf 0.082 + slabs 2 * 0.8 + glass 0.07125 + bars 0.015
-    assert!((total - 2.75325).abs() < 1e-9, "{total}");
+    assert!((total - 2.55325).abs() < 1e-9, "{total}");
     let find = |el: i64, mat: &str| -> Vec<(f64, [f64; 4])> {
         cuts.iter()
             .filter(|c| c.0 == el && c.1 == mat)
@@ -196,7 +194,7 @@ fn section_through_door_exact_cuts() {
     );
     let n = find(north, "Brick");
     assert!(
-        (n[0].0 - 0.8).abs() < 1e-12 && near(n[0].1, [4.8, 0.0, 5.0, 4.0]),
+        (n[0].0 - 0.6).abs() < 1e-12 && near(n[0].1, [4.8, 0.0, 5.0, 3.0]),
         "{n:?}"
     );
     let head = find(door, "Frame");
@@ -257,7 +255,7 @@ fn section_through_door_exact_cuts() {
     // Flipped view: the same cuts.
     let f = m.section_view(&cut_spec().flipped(), &grids()).unwrap();
     let fc: f64 = cuts_area(&f);
-    assert!((fc - 2.75325).abs() < 1e-9, "{fc}");
+    assert!((fc - 2.55325).abs() < 1e-9, "{fc}");
 }
 
 fn cuts_area(v: &PlanView) -> f64 {
@@ -372,8 +370,7 @@ fn far_clip_hides_beyond() {
     let clipped = m.section_view(&s, &[]).unwrap();
     let n = |v: &PlanView| v.count(|p| matches!(p, ViewPrim::Edge { .. }));
     assert!(n(&clipped) < n(&all), "{} vs {}", n(&clipped), n(&all));
-    // 2.55325 with walls of 3 m, and the north wall goes up to the slab at 3 + 0.25 * 4 = 4 m: + 0.2 * 1
-    assert!((cuts_area(&clipped) - 2.75325).abs() < 1e-9);
+    assert!((cuts_area(&clipped) - 2.55325).abs() < 1e-9);
 }
 
 fn gable_model() -> (Model, i64) {

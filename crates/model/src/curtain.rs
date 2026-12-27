@@ -586,7 +586,6 @@ impl Model {
         let old = self.curtain_layout(id)?;
         let mut warnings = vec![];
         let mut sn = s.clone();
-        let by_hand = sn.top != old.spec.top;
         if sn.lines == old.spec.lines && !sn.lines.is_empty() {
             let ax = axis(&sn)?;
             let nu = sn.u.nodes(ax.length());
@@ -704,15 +703,11 @@ impl Model {
                 .restore(db, "curtain_panel", "cw", id)?
                 .delete("curtain_wall", "id", id)
                 .restore(db, "curtain_wall", "id", id)?;
-            let auto: i64 = db.query_row("SELECT top_auto FROM curtain_wall WHERE id=?1", [id], |r| r.get(0)).optional()?.unwrap_or(0);
             if db.execute("DELETE FROM curtain_wall WHERE id=?1", [id])? == 0 {
                 return Err(Error::Invalid(format!("no such curtain wall {id}")));
             }
             db.execute("DELETE FROM curtain_panel WHERE cw=?1", [id])?;
             insert(db, s, Some(id))?;
-            // a top given with the edit is the person's own, the roof no longer drives it
-            let auto = if by_hand { 2 } else { auto };
-            db.execute("UPDATE curtain_wall SET top_auto=?2 WHERE id=?1", params![id, auto])?;
             db.execute("UPDATE curtain_wall SET material=?2 WHERE id=?1", params![id, frame])?;
             for (k, (_, p, _)) in &moved {
                 let c = &new.cells[*k];
