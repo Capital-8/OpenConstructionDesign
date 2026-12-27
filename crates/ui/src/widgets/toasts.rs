@@ -214,10 +214,14 @@ impl Heights {
 }
 
 /// What the height of the stack depends on besides card width and row limit.
-fn content_key(ctx: &egui::Context, q: &Toasts, shown: &[usize]) -> u64 {
+fn content_key(ctx: &egui::Context, th: &Theme, row_h: f32, q: &Toasts, shown: &[usize]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (q.overflow(), ctx.pixels_per_point().to_bits()).hash(&mut h);
+    // another density or text size
+    for x in [row_h, th.control_h(ControlSize::Small), th.control_h(ControlSize::Medium)] {
+        x.to_bits().hash(&mut h);
+    }
     for t in shown.iter().map(|i| &q.live[*i]) {
         (&t.text, t.count, &t.details, &t.action, toast_icon(t.level)).hash(&mut h);
         for a in &t.actions {
@@ -288,8 +292,8 @@ struct Form {
 fn form_in(ctx: &egui::Context, q: &Toasts, one_line: bool, bottom: f32, room: Rect, keep: &[Rect]) -> Form {
     let th = crate::theme::of(ctx);
     let shown = q.visible_idx();
-    let heights = std::cell::RefCell::new(Heights::load(ctx, content_key(ctx, q, &shown)));
     let row_h = ctx.fonts(|f| f.row_height(&th.font(Role::Body)));
+    let heights = std::cell::RefCell::new(Heights::load(ctx, content_key(ctx, &th, row_h, q, &shown)));
     let top = ctx.screen_rect().top();
     let rows = |p: Pos2| note_rows(p.y - top, shown.len(), row_h);
     let painter = ctx.debug_painter();
