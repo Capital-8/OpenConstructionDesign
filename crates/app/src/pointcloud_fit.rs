@@ -131,8 +131,37 @@ pub struct Busy {
 }
 
 type SliceKey = (u64, u64, u64);
-static SLICE: Mutex<Bg<SliceKey, Slice>> = Mutex::new(Bg::new());
-static FLOORS: Mutex<Bg<u64, Vec<f64>>> = Mutex::new(Bg::new());
+type SliceJobs = Mutex<Bg<SliceKey, Slice>>;
+type FloorJobs = Mutex<Bg<u64, Vec<f64>>>;
+
+#[cfg(not(test))]
+fn slice_jobs() -> &'static SliceJobs {
+    static JOBS: SliceJobs = Mutex::new(Bg::new());
+    &JOBS
+}
+
+#[cfg(not(test))]
+fn floor_jobs() -> &'static FloorJobs {
+    static JOBS: FloorJobs = Mutex::new(Bg::new());
+    &JOBS
+}
+
+// unit tests run in parallel threads: each has its own jobs, as it has its own clouds
+#[cfg(test)]
+thread_local! {
+    static TEST_SLICES: &'static SliceJobs = Box::leak(Box::new(Mutex::new(Bg::new())));
+    static TEST_FLOORS: &'static FloorJobs = Box::leak(Box::new(Mutex::new(Bg::new())));
+}
+
+#[cfg(test)]
+fn slice_jobs() -> &'static SliceJobs {
+    TEST_SLICES.with(|j| *j)
+}
+
+#[cfg(test)]
+fn floor_jobs() -> &'static FloorJobs {
+    TEST_FLOORS.with(|j| *j)
+}
 
 /// Project points of `vis` counted into `ctl`; ends early once the job is cancelled.
 fn counted<'a>(vis: &'a [Entry], ctl: &'a Progress) -> impl Iterator<Item = [f64; 3]> + 'a {
@@ -156,7 +185,7 @@ pub fn slice(z0: f64, z1: f64) -> Option<Arc<Slice>> {
         return None;
     }
     let key = (crate::pointcloud::rev(), z0.to_bits(), z1.to_bits());
-    let mut g = SLICE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut g = slice_jobs().lock().unwrap_or_else(|e| e.into_inner());
     g.get(key, "job.title.pointcloud_slice", move |ctl| {
         ctl.phase("pointcloud.phase.slice", 0.0, 1.0);
         let s = Slice::new(counted(&vis, ctl), z0, z1, SLICE_CELL, SLICE_MAX);
@@ -169,30 +198,30 @@ pub fn slice(z0: f64, z1: f64) -> Option<Arc<Slice>> {
 
 /// The slice or floor job running now, if any.
 pub fn busy() -> Option<Busy> {
-    let s = SLICE.lock().unwrap_or_else(|e| e.into_inner()).view();
-    s.or_else(|| FLOORS.lock().unwrap_or_else(|e| e.into_inner()).view())
+    let s = slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).view();
+    s.or_else(|| floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).view())
 }
 
 /// The slice or floor job under way with its stage, time and counts, as [`busy`] picks it.
 pub fn busy_view() -> Option<crate::jobs::JobView> {
-    let s = SLICE.lock().unwrap_or_else(|e| e.into_inner()).job_view();
-    s.or_else(|| FLOORS.lock().unwrap_or_else(|e| e.into_inner()).job_view())
+    let s = slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).job_view();
+    s.or_else(|| floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).job_view())
 }
 
 /// Stops the slice and floor jobs; they stay stopped until the clouds change or `retry`.
 pub fn cancel_busy() {
-    for j in SLICE.lock().unwrap_or_else(|e| e.into_inner()).run.iter() {
+    for j in slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).run.iter() {
         j.1.cancel();
     }
-    for j in FLOORS.lock().unwrap_or_else(|e| e.into_inner()).run.iter() {
+    for j in floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).run.iter() {
         j.1.cancel();
     }
 }
 
 /// Lets stopped slice and floor jobs start again.
 pub fn retry() {
-    SLICE.lock().unwrap_or_else(|e| e.into_inner()).stop = None;
-    FLOORS.lock().unwrap_or_else(|e| e.into_inner()).stop = None;
+    slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).stop = None;
+    floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).stop = None;
 }
 
 /// The slice the plan of the current level shows and snaps to; `None` when slices are off.
@@ -248,7 +277,7 @@ pub fn floors() -> Option<Arc<Vec<f64>>> {
         return Some(Arc::new(vec![]));
     }
     let rev = crate::pointcloud::rev();
-    let mut g = FLOORS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut g = floor_jobs().lock().unwrap_or_else(|e| e.into_inner());
     g.get(rev, "job.title.pointcloud_floors", move |ctl| {
         ctl.phase("pointcloud.phase.floors", 0.0, 1.0);
         let f = floor_heights(&vis, ctl);
@@ -263,7 +292,7 @@ pub fn floors() -> Option<Arc<Vec<f64>>> {
 pub fn floors_now() -> Arc<Vec<f64>> {
     let rev = crate::pointcloud::rev();
     {
-        let g = FLOORS.lock().unwrap_or_else(|e| e.into_inner());
+        let g = floor_jobs().lock().unwrap_or_else(|e| e.into_inner());
         if let Some((k, f)) = &g.have {
             if *k == rev {
                 return f.clone();
@@ -463,6 +492,38 @@ mod tests {
         r.visible = false;
         crate::pointcloud::set_ref(0, r);
         assert!(slice(1.0, 1.4).is_none(), "a hidden cloud is not sliced");
+        clear();
+    }
+
+    /// Tests run side by side: Esc in one test's app must not stop the slice another one waits for.
+    #[test]
+    fn esc_in_another_tests_app_leaves_this_slice_running() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        assert!(slice(1.0, 1.4).is_none(), "only started");
+        let took = std::thread::spawn(|| {
+            let mut other = crate::layout_contract::app_in(ddc_ui::Lang::En);
+            let ctx = egui::Context::default();
+            let esc = egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            ctx.begin_pass(egui::RawInput {
+                events: vec![esc],
+                ..Default::default()
+            });
+            let took = crate::shell::tasks_ui::frame(&mut other, &ctx, false);
+            let _ = ctx.end_pass();
+            took
+        })
+        .join()
+        .unwrap();
+        assert!(!took, "Esc reached the job of another test");
+        assert!(!wait(|| slice(1.0, 1.4)).pts.is_empty());
         clear();
     }
 
