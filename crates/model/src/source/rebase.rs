@@ -200,7 +200,7 @@ impl Model {
                         fields.extend(said.map(|s| ("~etype".to_string(), J::String(s))));
                     }
                     // the file now holds the joined body: `cuts_behind` compares against it
-                    if c.kind == "mass" && !held_back(unwritten, &c.kind, c.id, "form") {
+                    if c.kind == "mass" && fields.iter().any(|f| !f.0.starts_with("p:")) && !held_back(unwritten, &c.kind, c.id, "form") {
                         let had = load_base(&self.db, &mut Shapes::new(), source, &c.guid)?
                             .is_some_and(|b| b.vals.contains_key(CUTS));
                         if had || crate::mass::has_cutters(&self.db, c.id)? {
