@@ -573,6 +573,7 @@ const LOW_PLAN: f32 = 480.0;
 /// The card of an empty model shows its title and captions from this height on.
 const TIGHT_CARD: f32 = 256.0;
 /// Below this height of the canvas the whole card with its heading does not fit.
+#[allow(dead_code)]
 const FULL_CARD: f32 = 340.0;
 /// What that card always keeps, its one row and the links: a message over the popup may be tall.
 const ROW_CARD: f32 = 82.0;
@@ -1826,7 +1827,7 @@ impl EditorApp {
         }
         // too low for its text: the buttons alone, in one row
         // also on a low window: the heading gives way before the recent files and keys do
-        let tight = room.height() < FULL_CARD || (room.height() < area.height() && room.height() < TIGHT_CARD);
+        let tight = room.height() < area.height() && room.height() < TIGHT_CARD;
         let pad = if tight { 6.0f32 } else { 24.0 };
         let cat = &self.sh.cat;
         let rtl = cat.lang.is_rtl();
