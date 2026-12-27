@@ -4,7 +4,7 @@
 //! in the corner of the window or of a narrower room, beside what has to stay free.
 
 use ddc_ui::notify::{Level, ToastAction, Toasts};
-use ddc_ui::widgets::toasts::{clear_of, show_clear};
+use ddc_ui::widgets::toasts::{clear_of, hold, show_clear};
 use ddc_ui::{Catalog, Density, Lang, Mode, Theme};
 use egui::{pos2, vec2, Id, Rect};
 
@@ -70,5 +70,57 @@ fn messages_are_drawn_where_clear_of_looks() {
         }
     }
     assert!(cut > 0, "no case was cut to its title");
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
+/// Messages beside a question as the program shows them: around it where there is room, else held
+/// back. Long ones keep their place from frame to frame, whatever the window.
+#[test]
+fn long_messages_keep_one_place_beside_a_question() {
+    let (th, cat) = (Theme::new(Mode::Light, Density::Compact), Catalog::new(Lang::En));
+    let mut fails: Vec<String> = vec![];
+    let (mut drawn, mut held) = (0, 0);
+    for (w, tall) in [(800.0, 520.0), (1000.0, 600.0), (1000.0, 700.0), (1200.0, 800.0), (1200.0, 960.0), (1366.0, 768.0)] {
+        for question in [285.0, 330.0, 376.0] {
+            for level in [Level::Success, Level::Warning, Level::Info, Level::Error] {
+                for lines in 1..=16 {
+                    let at = format!("{w}x{tall}, question {question} high, {level:?} of {lines} lines");
+                    let screen = rect(0.0, 0.0, w, tall);
+                    let ask = Rect::from_center_size(screen.center(), vec2(426.0, question));
+                    let ctx = ddc_ui::theme::headless_ctx();
+                    let mut q = Toasts::default();
+                    q.push(level, vec!["One line of it"; lines].join("\n"), None);
+                    q.live.iter_mut().for_each(|t| t.left = f64::INFINITY);
+                    let mut places: Vec<Option<Rect>> = vec![];
+                    for f in 0..26 {
+                        let input = egui::RawInput { screen_rect: Some(screen), time: Some(f64::from(f) * 0.1), ..Default::default() };
+                        let mut shown = false;
+                        let _ = ctx.run(input, |c| {
+                            let keep = if clear_of(c, &q, BOTTOM, screen, &[], ask) { vec![] } else { vec![ask] };
+                            shown = clear_of(c, &q, BOTTOM, screen, &keep, ask);
+                            if shown {
+                                show_clear(c, &th, &cat, &mut q, BOTTOM, screen, &keep);
+                            } else {
+                                hold(c);
+                            }
+                        });
+                        let r = shown.then(|| ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages"));
+                        if let Some(r) = r.filter(|r| r.shrink(1.0).intersects(ask)) {
+                            fails.push(format!("{at}, frame {f}: {r:?} lies over the question {ask:?}"));
+                        }
+                        places.push(r);
+                    }
+                    // it has slid in after the first frames
+                    let last = &places[6..];
+                    if last.iter().any(|r| *r != last[0]) {
+                        fails.push(format!("{at}: it changes places, {:?} and {:?}", last[0], last.iter().find(|r| **r != last[0])));
+                    }
+                    if last[0].is_some() { drawn += 1 } else { held += 1 }
+                }
+            }
+        }
+    }
+    println!("drawn {drawn}, held back {held}");
+    assert!(drawn > 0 && held > 0, "drawn {drawn}, held back {held}: both must occur");
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
