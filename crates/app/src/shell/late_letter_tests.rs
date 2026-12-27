@@ -125,7 +125,8 @@ fn everything_typed_after_a_command_reaches_its_tool() {
             next.chars().for_each(|c| button.frame(press(&c.to_string())));
             let want = typed_state(&button);
             for ((order, send), gap) in ORDERS.into_iter().flat_map(|o| [0, 1, 10].map(|gap| (o, gap))) {
-                // with no tool on at the start of a frame its minus is the zoom key's (`nav_keys::frame`)
+                // known fault, repair in 2.1.4: `nav_keys::frame` takes the minus of this frame as the
+                // zoom key before the command arms its tool
                 if (next, gap) == ("-", 0) {
                     continue;
                 }
