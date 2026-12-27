@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Clearance ng takip sa bubong na may slope",
  "gen.rule.fire.stair_head.roof_clear.desc": "Malinaw na taas ng takip ng stair head sa ibabaw ng pinakamataas na punto ng bubong na dinadaanan nito.",
  "gen.why.e.fire_exits": "palapag {k}: {people} nakatira ang nangangailangan ng {n} labasan na {w} m ang lapad sa kabuuan; mayroon itong {have}",
- "gen.why.e.end_stairs": "{n} hagdan: isa sa bawat dulo ng koridor kung saan kulang ang layo ng lakaran, mga labasan, dead end o lapad ng hagdan sa iisa",
+ "gen.why.e.end_stairs": "{n} hagdan: isa sa bawat dulo ng koridor kung saan kulang ang layo ng lakaran, mga labasan, dead end o lapad ng hagdan sa iisa. Nagdadagdag din ng isa kung saan kukulangin ang labasan o lapad kapag nawala ang isang lugar ng hagdan (sarili naming palagay)",
  "gen.why.e.fire_walls": "{n} piraso ng fire wall na {min} min: mga compartment na hindi hihigit sa {area} m2",
  "gen.why.e.stair_enclosure": "{n} dingding ng enclosure ng hagdan na may rating na {min} min",
  "gen.why.e.fix_stair_capacity": "mga hagdan na sapat ang lapad para sa mga nakatira sa palapag na pinaglilingkuran",

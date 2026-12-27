@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Kappenabstand über Schrägdach",
  "gen.rule.fire.stair_head.roof_clear.desc": "Lichte Höhe einer Treppenhauskappe über dem höchsten Dachpunkt, den sie durchstößt.",
  "gen.why.e.fire_exits": "Geschoss {k}: {people} Person(en) benötigen insgesamt {n} Ausgang/Ausgänge à {w} m Breite; vorhanden: {have}",
- "gen.why.e.end_stairs": "{n} Treppen: eine an jedem Flurende, wo Lauflänge, Ausgänge, Sackgassen oder Treppenbreite mit einer Treppe nicht ausreichten",
+ "gen.why.e.end_stairs": "{n} Treppen: eine an jedem Flurende, wo Lauflänge, Ausgänge, Sackgassen oder Treppenbreite mit einer Treppe nicht ausreichten. Eine kommt auch dort hinzu, wo beim Ausfall eines Treppenstandorts zu wenige Ausgänge oder zu wenig Breite blieben (eigene Annahme)",
  "gen.why.e.fire_walls": "{n} Brandwandabschnitt(e) mit {min} min: Brandabschnitte von höchstens {area} m²",
  "gen.why.e.stair_enclosure": "{n} Treppenraumwand/-wände mit {min} min Feuerwiderstand",
  "gen.why.e.fix_stair_capacity": "Treppen breit genug für die Personen des Geschosses, das sie erschließen",

@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Folga da cobertura sobre telhado inclinado",
  "gen.rule.fire.stair_head.roof_clear.desc": "Altura livre da cobertura de um remate de escada acima do ponto mais alto da cobertura que atravessa.",
  "gen.why.e.fire_exits": "piso {k}: {people} ocupante(s) precisam de {n} saída(s) com {w} m de largura no total; tem {have}",
- "gen.why.e.end_stairs": "{n} escadas: uma em cada extremidade do corredor onde o percurso, as saídas, os becos sem saída ou a largura das escadas ficaram aquém com uma só",
+ "gen.why.e.end_stairs": "{n} escadas: uma em cada extremidade do corredor onde o percurso, as saídas, os becos sem saída ou a largura das escadas ficaram aquém com uma só. Acrescenta-se também uma onde, perdido um local de escada, restariam poucas saídas ou pouca largura (pressuposto nosso)",
  "gen.why.e.fire_walls": "{n} troço(s) de parede corta-fogo de {min} min: compartimentos de no máximo {area} m²",
  "gen.why.e.stair_enclosure": "{n} parede(s) de caixa de escada com {min} min",
  "gen.why.e.fix_stair_capacity": "escadas suficientemente largas para os ocupantes do piso que servem",
