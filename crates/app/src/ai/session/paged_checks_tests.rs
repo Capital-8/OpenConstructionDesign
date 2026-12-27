@@ -98,3 +98,38 @@ fn rule_findings_are_capped_for_the_whole_plan_not_per_page() {
     assert_eq!(mine(&issues), 200);
     assert_eq!(more(&issues), more(&run.core.check_issues()));
 }
+
+/// How often the realism check read the model while `f` ran.
+fn collected(f: impl FnOnce()) -> u64 {
+    let spans = ddc_model::perf::scoped(f).1;
+    spans.iter().filter(|p| p.name == "realism.collect").map(|p| p.calls).sum()
+}
+
+/// A draft read in many pages, by the critic and for the card, is one model for the realism
+/// check: it is read once, and again after the next step.
+#[test]
+fn a_draft_in_pages_is_read_once_for_the_realism_check() {
+    let mut run = columns("realism_once", 300, 64);
+    for x in [0.0, 5.0] {
+        let o = run.call("create_elements", &json!({"title": "One more", "cat": "column", "items": [{"at": [x, 50.0]}]}));
+        assert!(!o.is_error, "{}", o.text);
+        // the call itself may have checked the draft it left
+        let first = collected(|| drop(run.core.check_issues()));
+        assert!(first <= 1, "column at {x}: read {first} times for five pages");
+        assert_eq!(collected(|| drop(run.core.check_issues())), 0, "nothing changed");
+    }
+}
+
+/// Undo and redo of the editor are changes of the file like any other.
+#[test]
+fn undo_and_redo_are_judged_anew() {
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    let all = |ed: &crate::editor::Editor| ddc_model::checks::realism::critique(&ed.model, &CheckScope::All).unwrap();
+    ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(5.0, 0.0))]);
+    drop(all(&ed));
+    assert_eq!(collected(|| drop(all(&ed))), 0, "nothing changed");
+    ed.undo();
+    assert_eq!(collected(|| drop(all(&ed))), 1, "undo");
+    ed.redo();
+    assert_eq!(collected(|| drop(all(&ed))), 1, "redo");
+}

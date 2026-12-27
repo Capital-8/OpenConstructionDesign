@@ -974,6 +974,8 @@ pub struct Model {
     pub(crate) struct_cache: struct_ext::Cache,
     /// Cache of roof edge solids until the next file change.
     pub(crate) memo: roof_edge::Memo,
+    /// Issues of the realism check until the next file change.
+    pub(crate) judged: checks::realism::Judged,
     /// Reads of a window frame until the next write (`read_cached`).
     reads: read_cache::Reads,
     /// Index for partial recompute of derived tables (`regen`).
@@ -1214,6 +1216,7 @@ impl Model {
             tracker,
             struct_cache: Default::default(),
             memo: Default::default(),
+            judged: Default::default(),
             reads: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
