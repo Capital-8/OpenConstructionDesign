@@ -1213,12 +1213,12 @@ pub fn actions(
                 cat.tf("ai.plan.will_apply", &[("n", &ns), ("m", &ms)]),
                 cat.t("ai.plan.keys_anywhere")
             );
-            if Button::primary(&label)
+            let apply = Button::primary(&label)
                 .enabled(apply_armed(reason))
                 .tooltip(&why, "Ctrl+Enter")
-                .show(ui, th).why_text(&reason.map(|(k, _)| cat.t(k)).unwrap_or_default())
-                .clicked()
-            {
+                .show(ui, th).why_text(&reason.map(|(k, _)| cat.t(k)).unwrap_or_default());
+            super::consent::plan_apply_at(ui.ctx(), apply.rect);
+            if apply.clicked() {
                 acts.push(Action::Apply);
             }
             if st.cut_holds() {
