@@ -14,6 +14,8 @@ pub struct InputFrames {
     held: Vec<Event>,
     /// Buttons that are down, with where each was pressed.
     down: Vec<(PointerButton, Pos2)>,
+    /// The letters of this frame with the seconds since each was pressed.
+    pub letters: Vec<(char, Option<f64>)>,
 }
 
 impl InputFrames {
@@ -22,6 +24,7 @@ impl InputFrames {
         let mut events = std::mem::take(&mut self.held);
         events.append(&mut raw.events);
         self.split(events, &mut raw.events);
+        self.letters = crate::key_times::take(&raw.events, &self.held, crate::key_times::clock_ms());
         // a held Ctrl or Shift may be up again by now: the click keeps the ones it was made with
         let made_with = raw.events.iter().rev().find_map(|e| match e {
             Event::PointerButton { modifiers, .. } => Some(*modifiers),

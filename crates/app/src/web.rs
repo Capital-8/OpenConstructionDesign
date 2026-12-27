@@ -262,6 +262,9 @@ impl WebEditor {
             }
         });
         canvas.add_event_listener_with_callback("mousedown", middle.into_js_value().unchecked_ref())?;
+        if let Some(w) = web_sys::window() {
+            crate::key_times::listen(&w)?;
+        }
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         // the browser canvas is drawn with one sample per pixel
