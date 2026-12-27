@@ -175,7 +175,6 @@
  "recover.archive": "Smazat snímek",
  "recover.restored": "Model obnoven ze snímku",
  "warn.title": "Upozornění · {n}",
- "warn.none": "Bez upozornění",
  "warn.export": "Export…",
  "warn.exported": "Upozornění uložena: {path}",
  "warn.show": "Zobrazit",

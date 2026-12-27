@@ -173,7 +173,6 @@
  "recover.archive": "Kustuta koopia",
  "recover.restored": "Mudel taastatud koopiast",
  "warn.title": "Hoiatused · {n}",
- "warn.none": "Hoiatusi pole",
  "warn.export": "Ekspordi…",
  "warn.exported": "Hoiatused salvestatud: {path}",
  "warn.show": "Näita",

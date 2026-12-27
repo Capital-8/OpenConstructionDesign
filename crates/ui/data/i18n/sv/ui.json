@@ -173,7 +173,6 @@
  "recover.archive": "Ta bort ögonblicksbild",
  "recover.restored": "Modellen återställd från ögonblicksbilden",
  "warn.title": "Varningar · {n}",
- "warn.none": "Inga varningar",
  "warn.export": "Exportera…",
  "warn.exported": "Varningar sparade: {path}",
  "warn.show": "Visa",

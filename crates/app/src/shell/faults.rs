@@ -7,9 +7,7 @@ use super::warn::warning_kind;
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
 use crate::status::Severity;
-use crate::ui_kit as kit;
 use ddc_model::ElementWarning;
-use egui::{self, RichText};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tone {
@@ -180,7 +178,6 @@ pub fn build(
 pub struct State {
     key: Option<(u64, bool, i64, (u64, u64))>,
     pub list: Vec<Fault>,
-    pub open: bool,
 }
 
 /// Whether the element of a listed fault still exists; the list may be older than the model.
@@ -250,7 +247,7 @@ impl EditorApp {
     pub(super) fn fault_click(&mut self, tone: Tone) {
         match click_plan(&self.faults.list, tone) {
             Click::Nothing => {}
-            Click::List => self.faults.open = true,
+            Click::List => self.warnings_open = true,
             Click::One(i) => {
                 let f = self.faults.list[i].clone();
                 self.focus_fault(&f);
@@ -271,87 +268,6 @@ impl EditorApp {
         };
         self.ed.say(sev, explain(f));
     }
-
-    pub(super) fn faults_window(&mut self, ctx: &egui::Context) {
-        let mut open = self.faults.open;
-        let mut pick: Option<usize> = None;
-        let mut act = None;
-        let state = self.model_state_view();
-        let c = &self.sh.cat;
-        let th = &self.sh.theme;
-        let list = &self.faults.list;
-        kit::Dialog::new(
-            "ri3.faults",
-            c.tf("faults.title", &[("n", &list.len().to_string())]),
-            kit::DialogSize::Tool,
-        )
-        .size([460.0, 400.0])
-        .first_pos(ctx.screen_rect().right_bottom() + egui::vec2(-500.0, -460.0))
-        .open(&mut open)
-        .show(ctx, |ui| {
-            act = super::model_state::section(ui, th, c, &state);
-            if list.is_empty() {
-                kit::empty_note(ui, c.t("faults.none"), None);
-                return;
-            }
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    for (i, f) in list.iter().enumerate() {
-                        let col = match f.tone {
-                            Tone::Error => th.c("error"),
-                            Tone::Warning => th.c("warning"),
-                        };
-                        ui.horizontal(|ui| {
-                            let (r, _) = ui
-                                .allocate_exact_size(egui::vec2(10.0, 16.0), egui::Sense::hover());
-                            ui.painter().circle_filled(r.center(), 4.0, col);
-                            if ui.selectable_label(false, f.path()).clicked() {
-                                pick = Some(i);
-                            }
-                        });
-                        ui.indent(("ri3.reason", i), |ui| {
-                            ui.label(RichText::new(&f.reason).color(th.c("text.secondary")));
-                        });
-                    }
-                });
-        });
-        self.faults.open = open;
-        self.model_state_act(act);
-        if let Some(i) = pick {
-            let f = self.faults.list[i].clone();
-            self.focus_fault(&f);
-        }
-    }
-}
-
-/// One frame of the open fault list with `n` fixture faults for the layout contract.
-#[cfg(test)]
-pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, n: usize) {
-    let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
-    let (category, reason) = if ru {
-        (
-            "\u{421}\u{442}\u{435}\u{43d}\u{44b}",
-            "\u{421}\u{442}\u{435}\u{43d}\u{430} \u{43d}\u{435} \u{441}\u{43e}\u{435}\u{434}\u{438}\
-             \u{43d}\u{435}\u{43d}\u{430} \u{441} \u{441}\u{43e}\u{441}\u{435}\u{434}\u{43d}\u{438}\
-             \u{43c}\u{438}",
-        )
-    } else {
-        ("Walls", "Wall is not joined to its neighbours")
-    };
-    app.faults.list = (0..n)
-        .map(|i| Fault {
-            tone: if i % 2 == 0 { Tone::Error } else { Tone::Warning },
-            table: "wall",
-            id: 100 + i as i64,
-            level: None,
-            level_name: "Ground".into(),
-            category: category.into(),
-            reason: reason.into(),
-        })
-        .collect();
-    app.faults.open = true;
-    app.faults_window(ctx);
 }
 
 #[cfg(test)]

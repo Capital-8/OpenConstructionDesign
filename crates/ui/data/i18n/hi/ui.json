@@ -173,7 +173,6 @@
  "recover.archive": "स्नैपशॉट हटाएँ",
  "recover.restored": "स्नैपशॉट से मॉडल पुनर्स्थापित",
  "warn.title": "चेतावनियाँ · {n}",
- "warn.none": "कोई चेतावनी नहीं",
  "warn.export": "निर्यात…",
  "warn.exported": "चेतावनियाँ सहेजी गईं: {path}",
  "warn.show": "दिखाएँ",

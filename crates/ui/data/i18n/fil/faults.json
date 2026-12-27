@@ -7,7 +7,6 @@
   "one": "# babala sa model. I-click para ipakita ito.",
   "other": "# na babala sa model. I-click para makita ang listahan."
  },
- "faults.title": "Mga sira sa model: {n}",
  "faults.none": "Walang error o babala.",
  "faults.cat.wall": "Pader",
  "faults.cat.slab": "Plato",

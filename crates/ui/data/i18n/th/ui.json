@@ -173,7 +173,6 @@
  "recover.archive": "ลบสแนปชอต",
  "recover.restored": "กู้คืนโมเดลจากสแนปชอตแล้ว",
  "warn.title": "คำเตือน · {n}",
- "warn.none": "ไม่มีคำเตือน",
  "warn.export": "ส่งออก…",
  "warn.exported": "บันทึกคำเตือนแล้ว: {path}",
  "warn.show": "แสดง",

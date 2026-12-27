@@ -7,7 +7,6 @@
   "one": "# cảnh báo trong mô hình. Nhấp để hiển thị.",
   "other": "# cảnh báo trong mô hình. Nhấp để xem danh sách."
  },
- "faults.title": "Lỗi mô hình: {n}",
  "faults.none": "Không có lỗi hay cảnh báo.",
  "faults.cat.wall": "Tường",
  "faults.cat.slab": "Sàn",

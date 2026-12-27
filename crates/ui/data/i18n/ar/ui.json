@@ -181,7 +181,6 @@
  "recover.archive": "حذف اللقطة",
  "recover.restored": "استُعيد النموذج من اللقطة",
  "warn.title": "التحذيرات · {n}",
- "warn.none": "لا توجد تحذيرات",
  "warn.export": "تصدير…",
  "warn.exported": "حُفظت التحذيرات: {path}",
  "warn.show": "عرض",

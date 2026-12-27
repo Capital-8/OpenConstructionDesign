@@ -173,7 +173,6 @@
  "recover.archive": "Anlık kopyayı sil",
  "recover.restored": "Model anlık kopyadan geri yüklendi",
  "warn.title": "Uyarılar · {n}",
- "warn.none": "Uyarı yok",
  "warn.export": "Dışa aktar…",
  "warn.exported": "Uyarılar kaydedildi: {path}",
  "warn.show": "Göster",

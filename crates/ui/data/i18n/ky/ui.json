@@ -173,7 +173,6 @@
  "recover.archive": "Көчүрмөнү өчүрүү",
  "recover.restored": "Модель көчүрмөдөн калыбына келтирилди",
  "warn.title": "Эскертүүлөр · {n}",
- "warn.none": "Эскертүүлөр жок",
  "warn.export": "Экспорттоо…",
  "warn.exported": "Эскертүүлөр сакталды: {path}",
  "warn.show": "Көрсөтүү",

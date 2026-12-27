@@ -173,7 +173,6 @@
  "recover.archive": "Хуулбарыг устгах",
  "recover.restored": "Загвар хуулбараас сэргээгдлээ",
  "warn.title": "Анхааруулга · {n}",
- "warn.none": "Анхааруулга байхгүй",
  "warn.export": "Экспорт…",
  "warn.exported": "Анхааруулгууд хадгалагдлаа: {path}",
  "warn.show": "Харуулах",

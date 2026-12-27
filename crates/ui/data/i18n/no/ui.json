@@ -173,7 +173,6 @@
  "recover.archive": "Slett øyeblikksbilde",
  "recover.restored": "Modellen gjenopprettet fra øyeblikksbildet",
  "warn.title": "Advarsler · {n}",
- "warn.none": "Ingen advarsler",
  "warn.export": "Eksporter…",
  "warn.exported": "Advarsler lagret: {path}",
  "warn.show": "Vis",

@@ -175,7 +175,6 @@
  "recover.archive": "מחק תמונת מצב",
  "recover.restored": "המודל שוחזר מתמונת המצב",
  "warn.title": "אזהרות · {n}",
- "warn.none": "אין אזהרות",
  "warn.export": "ייצא…",
  "warn.exported": "האזהרות נשמרו: {path}",
  "warn.show": "הצג",

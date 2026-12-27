@@ -7,7 +7,6 @@
   "one": "# avviso nel modello. Fai clic per mostrarlo.",
   "other": "# avvisi nel modello. Fai clic per vedere l'elenco."
  },
- "faults.title": "Anomalie del modello: {n}",
  "faults.none": "Nessun errore o avviso.",
  "faults.cat.wall": "Muro",
  "faults.cat.slab": "Solaio",

@@ -1491,9 +1491,6 @@ impl EditorApp {
         }
         self.refresh_faults();
         self.poll_model_state(ctx);
-        if self.faults.open {
-            self.faults_window(ctx);
-        }
         if self.warnings_open {
             self.warnings_window(ctx);
         }

@@ -173,7 +173,6 @@
  "recover.archive": "Burahin ang snapshot",
  "recover.restored": "Naibalik ang model mula sa snapshot",
  "warn.title": "Mga babala · {n}",
- "warn.none": "Walang babala",
  "warn.export": "I-export…",
  "warn.exported": "Nai-save ang mga babala: {path}",
  "warn.show": "Ipakita",

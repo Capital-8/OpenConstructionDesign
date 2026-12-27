@@ -7,7 +7,6 @@
   "one": "# varoitus mallissa. Napsauta näyttääksesi sen.",
   "other": "# varoitusta mallissa. Napsauta nähdäksesi luettelon."
  },
- "faults.title": "Mallivirheet: {n}",
  "faults.none": "Ei virheitä tai varoituksia.",
  "faults.cat.wall": "Seinä",
  "faults.cat.slab": "Laatta",

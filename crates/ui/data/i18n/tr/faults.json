@@ -7,7 +7,6 @@
   "one": "# model uyarısı. Göstermek için tıklayın.",
   "other": "# model uyarısı. Listeyi görmek için tıklayın."
  },
- "faults.title": "Model sorunları: {n}",
  "faults.none": "Hata veya uyarı yok.",
  "faults.cat.wall": "Duvar",
  "faults.cat.slab": "Döşeme",

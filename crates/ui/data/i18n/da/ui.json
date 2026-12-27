@@ -173,7 +173,6 @@
  "recover.archive": "Slet øjebliksbillede",
  "recover.restored": "Model gendannet fra øjebliksbilledet",
  "warn.title": "Advarsler · {n}",
- "warn.none": "Ingen advarsler",
  "warn.export": "Eksportér…",
  "warn.exported": "Advarsler gemt: {path}",
  "warn.show": "Vis",
