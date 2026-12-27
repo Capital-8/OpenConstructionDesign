@@ -1949,6 +1949,53 @@ pub fn multi_rows(kind: &str) -> Vec<Row> {
     v
 }
 
+/// A row that is a plain stored column, read for all `ids` in one query; None for the other rows
+/// and when an id has no value there (its reader then says why).
+fn column_values(m: &Model, kind: &str, key: &str, ids: &[i64]) -> Option<Vec<f64>> {
+    let col = match (kind, key) {
+        ("wall", "geom.base_offset") => "base_offset",
+        ("slab", "geom.offset") => "offset",
+        ("slab", "geom.type") => "stype",
+        ("col", "geom.base_offset") => "base_offset",
+        ("col", "geom.top_offset") => "top_offset",
+        ("col", "geom.rotation") => "rotation",
+        ("col", "geom.x") => "x",
+        ("col", "geom.y") => "y",
+        ("col", "geom.type") => "mtype",
+        ("beam", "geom.z_start") => "az",
+        ("beam", "geom.z_end") => "bz",
+        ("beam", "geom.rotation") => "rotation",
+        ("beam", "geom.start_ext") => "start_ext",
+        ("beam", "geom.end_ext") => "end_ext",
+        ("beam", "geom.type") => "mtype",
+        ("railing", "geom.height") => "height",
+        ("railing", "geom.post_spacing") => "post_spacing",
+        ("railing", "geom.baluster_spacing") => "baluster_spacing",
+        ("railing", "geom.post") => "post",
+        ("railing", "geom.baluster") => "baluster",
+        ("railing", "geom.rail_w") => "rail_w",
+        ("railing", "geom.rail_h") => "rail_h",
+        _ => return None,
+    };
+    let list = format!("[{}]", ids.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
+    let sql = format!("SELECT id, {col} FROM {kind} WHERE id IN (SELECT value FROM json_each(?1))");
+    let mut st = m.sql().prepare_cached(&sql).ok()?;
+    let found: std::collections::HashMap<i64, f64> = st
+        .query_map([list], |r| Ok((r.get(0)?, r.get(1)?)))
+        .ok()?
+        .collect::<Result<_, _>>()
+        .ok()?;
+    ids.iter().map(|id| found.get(id).copied()).collect()
+}
+
+/// How many of `ids` are pinned, in one query.
+fn pinned_count(m: &Model, kind: &str, ids: &[i64]) -> usize {
+    let list = format!("[{}]", ids.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
+    let sql = "SELECT count(DISTINCT ref) FROM el_pin WHERE kind=?1 AND ref IN (SELECT value FROM json_each(?2))";
+    let n: rusqlite::Result<i64> = m.sql().query_row(sql, (kind, list), |r| r.get(0));
+    n.map_or(0, |n| n as usize)
+}
+
 /// Rows every element has, with the shared value or None when the values differ.
 pub fn multi_values(m: &Model, kind: &str, ids: &[i64]) -> Vec<(Row, Option<f64>)> {
     if ids.is_empty() {
@@ -1957,11 +2004,10 @@ pub fn multi_values(m: &Model, kind: &str, ids: &[i64]) -> Vec<(Row, Option<f64>
     multi_rows(kind)
         .into_iter()
         .filter_map(|r| {
-            let vals: Vec<f64> = ids
-                .iter()
-                .map(|&id| (r.get)(m, id))
-                .collect::<Result<_, _>>()
-                .ok()?;
+            let vals: Vec<f64> = match column_values(m, kind, r.key, ids) {
+                Some(v) => v,
+                None => ids.iter().map(|&id| (r.get)(m, id)).collect::<Result<_, _>>().ok()?,
+            };
             let first = vals[0];
             let same = first.is_finite() && vals.iter().all(|v| (v - first).abs() <= 1e-9);
             Some((r, same.then_some(first)))
@@ -2214,10 +2260,7 @@ pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
                 Some(c) => (c.1, c.2),
                 None => {
                     let vals = multi_values(&ed.model, table, &ids);
-                    let pinned = ids
-                        .iter()
-                        .filter(|&&id| ed.model.is_pinned(table, id).unwrap_or(false))
-                        .count();
+                    let pinned = pinned_count(&ed.model, table, &ids);
                     ui.data_mut(|d| d.insert_temp(key, (rev, vals.clone(), pinned)));
                     (vals, pinned)
                 }
@@ -2262,3 +2305,61 @@ mod multi_tests;
 #[cfg(test)]
 #[path = "geom_props_tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+mod column_tests {
+    use super::*;
+
+    /// The one-query read of a row gives what its reader gives element by element.
+    #[test]
+    fn columns_read_at_once_match_the_readers_and_cost_one_query() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W200", &[ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let shape = ddc_model::MemberShape::parse("rect 0.3 0.3").unwrap();
+        let member = m.add_member_type("C1", &shape, "concrete").unwrap();
+        let walls: Vec<ddc_model::WallSpec> = (0..200)
+            .map(|i| ddc_model::WallSpec {
+                a: (0.0, i as f64),
+                b: (6.0, i as f64),
+                level,
+                base_offset: 0.25,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .collect();
+        let walls = m.add_walls(&walls).unwrap();
+        let cols: Vec<ddc_model::ColumnSpec> = (0..200)
+            .map(|i| ddc_model::ColumnSpec {
+                level,
+                top_level: None,
+                member_type: member,
+                structural: true,
+                at: (1.0, i as f64),
+                base_offset: 0.1,
+                top_offset: 3.0,
+                rotation: 0.5,
+                top_at: None,
+            })
+            .collect();
+        let cols = m.add_columns(&cols).unwrap();
+        m.count_sql().unwrap();
+        for (kind, ids) in [("wall", &walls), ("col", &cols)] {
+            let mut checked = 0;
+            for r in multi_rows(kind) {
+                ddc_model::sql_count::take();
+                let Some(at_once) = column_values(&m, kind, r.key, ids) else { continue };
+                assert_eq!(ddc_model::sql_count::take().statements, 1, "{kind} {}", r.key);
+                let one_by_one: Vec<f64> = ids.iter().map(|&id| (r.get)(&m, id).unwrap()).collect();
+                assert_eq!(at_once, one_by_one, "{kind} {}", r.key);
+                checked += 1;
+            }
+            assert!(checked > 0, "{kind}");
+        }
+        ddc_model::sql_count::take();
+        assert_eq!(pinned_count(&m, "wall", &walls), 0);
+        assert_eq!(ddc_model::sql_count::take().statements, 1);
+    }
+}
+
