@@ -920,6 +920,10 @@ mod rebar_switch_tests {
             assert_eq!(text.contains("reinforcement 1"), asked, "{name}");
             assert_eq!(warns.iter().any(|w| w.contains("reinforcement set(s) are left out")), !asked, "{name}: {warns:?}");
         }
+        let pic = std::path::Path::new("C:/tmp/d2e/listcore_pic");
+        for f in ["obj-true.obj", "obj-false.obj"] {
+            std::fs::copy(dir.join(f), pic.join(f)).unwrap();
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 }
