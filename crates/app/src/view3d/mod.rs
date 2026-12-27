@@ -882,13 +882,14 @@ fn game_cut(a: &mut EditorApp) {
         &segs,
     );
     // a selected wall, or the wall of a selected door or window, is never invisible
+    let wall_of: std::collections::HashMap<i64, i64> = a.ed.openings.iter().map(|o| (o.id, o.wall)).collect();
     let kept: HashSet<i64> = a
         .ed
         .selection
         .iter()
         .filter_map(|s| match a.ed.whole(*s) {
             Sel::Wall(id) => Some(id),
-            Sel::Opening(id) => a.ed.openings.iter().find(|o| o.id == id).map(|o| o.wall),
+            Sel::Opening(id) => wall_of.get(&id).copied(),
             _ => None,
         })
         .collect();
@@ -1059,13 +1060,7 @@ fn h_home(a: &mut EditorApp) {
     a.show_3d();
 }
 fn selection_box(a: &EditorApp) -> Option<Aabb> {
-    let mut all = Aabb::EMPTY;
-    for r in a.ed.highlight_all() {
-        if let Some(b) = a.scene.bounds_of(r) {
-            all.union(&b);
-        }
-    }
-    (!all.is_empty()).then_some(all).or_else(|| a.view.e3.sel_aabb())
+    a.scene.bounds_of_set(&a.ed.highlight_all()).or_else(|| a.view.e3.sel_aabb())
 }
 fn h_zoom_sel(a: &mut EditorApp) {
     let Some(b) = selection_box(a) else {
