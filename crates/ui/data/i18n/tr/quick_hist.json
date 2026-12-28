@@ -150,5 +150,20 @@
  "hist.slab_edit": "Döşeme değiştirildi",
  "hist.roof_edit": "Çatı değiştirildi",
  "hist.reach": "Asistan modu değiştirildi",
- "quick.hud.all": "Seçim için tüm komutlar"
+ "quick.hud.all": "Seçim için tüm komutlar",
+ "hist.op_changed": "Değiştirildi: {what}",
+ "hist.op_deleted": "Silindi: {what}",
+ "hist.n_attach": "Ek",
+ "hist.n_calc": "Hesap ayarları",
+ "hist.n_rule": "Denetim kuralı",
+ "hist.n_clash": "Çakışma durumu",
+ "hist.n_constraint": "Kısıt",
+ "hist.n_doc": "Belge metinleri",
+ "hist.n_gap_rule": "Boşluk kuralı",
+ "hist.n_mesh": "Ağ",
+ "hist.n_cloud": "Nokta bulutu",
+ "hist.n_unused": "Kullanılmayan öğeler",
+ "hist.n_recipe": "Aile tarifi",
+ "hist.n_steel": "Çelik bağlantı",
+ "hist.n_tag": "Etiket"
 }

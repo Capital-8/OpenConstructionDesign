@@ -150,5 +150,20 @@
  "hist.slab_edit": "Đã đổi sàn",
  "hist.roof_edit": "Đã đổi mái",
  "hist.reach": "Đã đổi chế độ trợ lý",
- "quick.hud.all": "Mọi lệnh cho vùng chọn"
+ "quick.hud.all": "Mọi lệnh cho vùng chọn",
+ "hist.op_changed": "Đã sửa: {what}",
+ "hist.op_deleted": "Đã xóa: {what}",
+ "hist.n_attach": "Tệp đính kèm",
+ "hist.n_calc": "Thiết lập tính toán",
+ "hist.n_rule": "Quy tắc kiểm tra",
+ "hist.n_clash": "Trạng thái va chạm",
+ "hist.n_constraint": "Ràng buộc",
+ "hist.n_doc": "Văn bản hồ sơ",
+ "hist.n_gap_rule": "Quy tắc khe hở",
+ "hist.n_mesh": "Lưới",
+ "hist.n_cloud": "Đám mây điểm",
+ "hist.n_unused": "Mục không dùng",
+ "hist.n_recipe": "Công thức family",
+ "hist.n_steel": "Liên kết thép",
+ "hist.n_tag": "Nhãn"
 }

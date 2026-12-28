@@ -150,5 +150,20 @@
  "hist.slab_edit": "Плочата е променена",
  "hist.roof_edit": "Покривът е променен",
  "hist.reach": "Режимът на асистента е променен",
- "quick.hud.all": "Всички команди за избора"
+ "quick.hud.all": "Всички команди за избора",
+ "hist.op_changed": "Промяна: {what}",
+ "hist.op_deleted": "Изтриване: {what}",
+ "hist.n_attach": "Прикачен файл",
+ "hist.n_calc": "Настройки на изчисленията",
+ "hist.n_rule": "Правило за проверка",
+ "hist.n_clash": "Статус на сблъсъка",
+ "hist.n_constraint": "Ограничение",
+ "hist.n_doc": "Текстове в документите",
+ "hist.n_gap_rule": "Правило за фуги",
+ "hist.n_mesh": "Мрежа",
+ "hist.n_cloud": "Облак от точки",
+ "hist.n_unused": "Неизползвани елементи",
+ "hist.n_recipe": "Рецепта на фамилия",
+ "hist.n_steel": "Стоманена връзка",
+ "hist.n_tag": "Етикет"
 }
