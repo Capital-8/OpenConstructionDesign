@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafische kaart vanaf de volgende start",
  "gfx.chip.next.tip": "Start de app opnieuw om de grafische kaart te gebruiken.",
  "gfx.chip.why_unknown": "bij het starten reageerde geen grafische kaart",
+ "gfx.chip.virtual": "Werkt zonder de grafische kaart",
+ "gfx.chip.virtual.tip": "De virtuele grafische kaart hier kan op dit scherm geen beeld tonen (geen DRI3), daarom tekent het programma met de processor: trager.\nWilt u de kaart toch gebruiken, start het programma dan met de omgevingsvariabele WGPU_BACKEND=gl.",
  "gfx.why.asked": "er is om een veiligere start gevraagd",
  "gfx.why.lost": "de grafische kaart reageerde tijdens het werken niet meer",
  "gfx.why.early": "de app is twee keer achter elkaar bij het starten gesloten",

@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafikkarte ab dem nächsten Start",
  "gfx.chip.next.tip": "Das Programm neu starten, um die Grafikkarte zu nutzen.",
  "gfx.chip.why_unknown": "beim Start hat keine Grafikkarte geantwortet",
+ "gfx.chip.virtual": "Läuft ohne Grafikkarte",
+ "gfx.chip.virtual.tip": "Die virtuelle Grafikkarte hier kann auf diesem Bildschirm kein Bild anzeigen (kein DRI3), deshalb zeichnet das Programm mit dem Prozessor: langsamer.\nUm die Karte trotzdem zu nutzen, starten Sie das Programm mit der Umgebungsvariable WGPU_BACKEND=gl.",
  "gfx.why.asked": "ein sichererer Start wurde angefordert",
  "gfx.why.lost": "die Grafikkarte hat während der Arbeit nicht mehr geantwortet",
  "gfx.why.early": "das Programm wurde zweimal hintereinander beim Start geschlossen",

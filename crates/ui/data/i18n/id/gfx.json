@@ -68,6 +68,8 @@
  "gfx.chip.next": "Kartu grafis mulai start berikutnya",
  "gfx.chip.next.tip": "Mulai ulang aplikasi untuk memakai kartu grafis.",
  "gfx.chip.why_unknown": "tidak ada kartu grafis yang merespons saat start",
+ "gfx.chip.virtual": "Berjalan tanpa kartu grafis",
+ "gfx.chip.virtual.tip": "Kartu grafis virtual di sini tidak dapat menampilkan gambar di layar ini (tanpa DRI3), sehingga program menggambar dengan prosesor: lebih lambat.\nUntuk tetap memakai kartu, jalankan program dengan variabel lingkungan WGPU_BACKEND=gl.",
  "gfx.why.asked": "mode start yang lebih aman diminta",
  "gfx.why.lost": "kartu grafis berhenti merespons saat bekerja",
  "gfx.why.early": "aplikasi tertutup saat start dua kali berturut-turut",

@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafik karta keyingi ishga tushirishdan",
  "gfx.chip.next.tip": "Grafik kartadan foydalanish uchun ilovani qayta ishga tushiring.",
  "gfx.chip.why_unknown": "ishga tushishda hech qaysi grafik karta javob bermadi",
+ "gfx.chip.virtual": "Grafik kartasiz ishlamoqda",
+ "gfx.chip.virtual.tip": "Bu yerdagi virtual grafik karta ushbu ekranda tasvir koʻrsata olmaydi (DRI3 yoʻq), shuning uchun dastur protsessor bilan chizadi: sekinroq.\nKartadan baribir foydalanish uchun dasturni WGPU_BACKEND=gl muhit oʻzgaruvchisi bilan ishga tushiring.",
  "gfx.why.asked": "xavfsizroq ishga tushirish so'ralgan edi",
  "gfx.why.lost": "ishlash vaqtida grafik karta javob berishdan to'xtadi",
  "gfx.why.early": "ilova ketma-ket ikki marta ishga tushishda yopildi",

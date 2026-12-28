@@ -68,6 +68,8 @@
  "gfx.chip.next": "Näytönohjain seuraavasta käynnistyksestä",
  "gfx.chip.next.tip": "Käynnistä sovellus uudelleen, jotta näytönohjainta käytetään.",
  "gfx.chip.why_unknown": "näytönohjain ei vastannut käynnistyksessä",
+ "gfx.chip.virtual": "Toimii ilman näytönohjainta",
+ "gfx.chip.virtual.tip": "Tämän ympäristön virtuaalinen näytönohjain ei pysty näyttämään kuvaa tällä näytöllä (DRI3 puuttuu), joten ohjelma piirtää suorittimella: hitaammin.\nJos haluat silti käyttää ohjainta, käynnistä ohjelma ympäristömuuttujalla WGPU_BACKEND=gl.",
  "gfx.why.asked": "turvallisempaa käynnistystä pyydettiin",
  "gfx.why.lost": "näytönohjain lakkasi vastaamasta työskentelyn aikana",
  "gfx.why.early": "sovellus sulkeutui käynnistyksessä kahdesti peräkkäin",

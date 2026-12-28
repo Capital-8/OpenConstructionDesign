@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafikkort från nästa start",
  "gfx.chip.next.tip": "Starta om appen för att använda grafikkortet.",
  "gfx.chip.why_unknown": "inget grafikkort svarade vid start",
+ "gfx.chip.virtual": "Körs utan grafikkortet",
+ "gfx.chip.virtual.tip": "Det virtuella grafikkortet här kan inte visa någon bild på den här skärmen (ingen DRI3), så programmet ritar med processorn: långsammare.\nVill du ändå använda kortet, starta programmet med miljövariabeln WGPU_BACKEND=gl.",
  "gfx.why.asked": "en säkrare start begärdes",
  "gfx.why.lost": "grafikkortet slutade svara under arbetet",
  "gfx.why.early": "appen stängdes vid start två gånger i rad",

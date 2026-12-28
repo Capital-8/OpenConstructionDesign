@@ -68,6 +68,8 @@
  "gfx.chip.next": "Graafikakaart alates järgmisest käivitusest",
  "gfx.chip.next.tip": "Taaskäivita rakendus, et kasutada graafikakaarti.",
  "gfx.chip.why_unknown": "käivitusel ei vastanud ükski graafikakaart",
+ "gfx.chip.virtual": "Töötab ilma graafikakaardita",
+ "gfx.chip.virtual.tip": "Siinne virtuaalne graafikakaart ei suuda sellel ekraanil pilti näidata (DRI3 puudub), seepärast joonistab programm protsessoriga: aeglasemalt.\nKui soovid kaarti siiski kasutada, käivita programm keskkonnamuutujaga WGPU_BACKEND=gl.",
  "gfx.why.asked": "ohutumat käivitust paluti",
  "gfx.why.lost": "graafikakaart lakkas töötamast töö ajal",
  "gfx.why.early": "rakendus sulgus käivitusel kaks korda järjest",

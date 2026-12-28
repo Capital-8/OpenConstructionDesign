@@ -130,6 +130,9 @@ impl GfxState {
     }
 }
 
+/// `GfxState::why` of a start that left a virtual card by itself (`gfx::cannot_show`).
+pub const VIRTUAL_CARD: &str = "gfx.chip.virtual";
+
 /// The always-visible status chip while drawing on the processor: label, tooltip, and whether
 /// a click still does something (it asks for the graphics card at the next start).
 pub fn soft_chip(g: &GfxState, c: &ddc_ui::Catalog) -> Option<(String, String, bool)> {
@@ -138,6 +141,10 @@ pub fn soft_chip(g: &GfxState, c: &ddc_ui::Catalog) -> Option<(String, String, b
     }
     if g.card_next {
         return Some((c.t("gfx.chip.next"), c.t("gfx.chip.next.tip"), false));
+    }
+    // software was chosen because the card cannot show a picture: a click could not change that
+    if g.why == VIRTUAL_CARD {
+        return Some((c.t(VIRTUAL_CARD), c.t("gfx.chip.virtual.tip"), false));
     }
     let why = c.t(if g.why.is_empty() {
         "gfx.chip.why_unknown"
@@ -616,6 +623,16 @@ pub fn register(a: &mut EditorApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_virtual_card_start_names_its_reason_and_the_way_back() {
+        let c = ddc_ui::Catalog::new(ddc_ui::i18n::Lang::En);
+        let mut g = GfxState::default();
+        g.set_adapter_for_test(AdapterFacts { class: GpuClass::Cpu, ..Default::default() });
+        g.why = VIRTUAL_CARD.to_string();
+        let (label, tip, clickable) = soft_chip(&g, &c).expect("chip while drawing on the processor");
+        assert!(!label.contains("Try") && tip.contains("WGPU_BACKEND=gl") && !clickable);
+    }
 
     #[test]
     fn style_numbers_are_distinct_and_round_trip() {

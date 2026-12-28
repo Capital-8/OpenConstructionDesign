@@ -68,6 +68,8 @@
  "gfx.chip.next": "다음 시작부터 그래픽 카드 사용",
  "gfx.chip.next.tip": "그래픽 카드를 사용하려면 앱을 다시 시작하세요.",
  "gfx.chip.why_unknown": "시작 시 그래픽 카드가 응답하지 않음",
+ "gfx.chip.virtual": "그래픽 카드 없이 실행 중",
+ "gfx.chip.virtual.tip": "이 가상 그래픽 카드는 이 화면에 그림을 표시할 수 없어(DRI3 없음) 프로그램이 프로세서로 그립니다. 더 느립니다.\n그래도 카드를 사용하려면 환경 변수 WGPU_BACKEND=gl 을 지정해 프로그램을 시작하세요.",
  "gfx.why.asked": "더 안전한 시작이 요청됨",
  "gfx.why.lost": "작업 중 그래픽 카드가 응답을 멈춤",
  "gfx.why.early": "앱이 시작 시 두 번 연속 종료됨",

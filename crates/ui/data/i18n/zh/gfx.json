@@ -68,6 +68,8 @@
  "gfx.chip.next": "下次启动时使用显卡",
  "gfx.chip.next.tip": "重新启动应用以使用显卡。",
  "gfx.chip.why_unknown": "启动时没有显卡响应",
+ "gfx.chip.virtual": "未使用显卡运行",
+ "gfx.chip.virtual.tip": "此处的虚拟显卡无法在该屏幕上显示画面（没有 DRI3），因此程序改用处理器绘图：速度较慢。\n如仍要使用显卡，请带环境变量 WGPU_BACKEND=gl 启动程序。",
  "gfx.why.asked": "已请求更安全的启动方式",
  "gfx.why.lost": "工作时显卡停止响应",
  "gfx.why.early": "应用在启动时连续两次关闭",

@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafická karta od příštího spuštění",
  "gfx.chip.next.tip": "Pro použití grafické karty restartujte aplikaci.",
  "gfx.chip.why_unknown": "žádná grafická karta při spuštění neodpověděla",
+ "gfx.chip.virtual": "Běží bez grafické karty",
+ "gfx.chip.virtual.tip": "Zdejší virtuální grafická karta nedokáže na této obrazovce zobrazit obraz (chybí DRI3), proto program kreslí procesorem: pomaleji.\nChcete-li kartu přesto použít, spusťte program s proměnnou prostředí WGPU_BACKEND=gl.",
  "gfx.why.asked": "byl vyžádán bezpečnější start",
  "gfx.why.lost": "grafická karta při práci přestala odpovídat",
  "gfx.why.early": "aplikace se dvakrát po sobě zavřela hned při startu",

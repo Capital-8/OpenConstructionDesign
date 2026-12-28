@@ -68,6 +68,8 @@
  "gfx.chip.next": "Graphics card from the next start",
  "gfx.chip.next.tip": "Restart the app to use the graphics card.",
  "gfx.chip.why_unknown": "no graphics card answered at start",
+ "gfx.chip.virtual": "Running without the graphics card",
+ "gfx.chip.virtual.tip": "The virtual graphics card here cannot show a picture on this screen (no DRI3), so the program draws with the processor: slower.\nTo use the card anyway, start the program with the environment variable WGPU_BACKEND=gl.",
  "gfx.why.asked": "a safer start was asked for",
  "gfx.why.lost": "the graphics card stopped responding while working",
  "gfx.why.early": "the app closed at start twice in a row",

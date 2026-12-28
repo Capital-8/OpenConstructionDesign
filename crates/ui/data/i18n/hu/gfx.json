@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafikus kártya a következő indítástól",
  "gfx.chip.next.tip": "Indítsa újra az alkalmazást a grafikus kártya használatához.",
  "gfx.chip.why_unknown": "indításkor nem válaszolt grafikus kártya",
+ "gfx.chip.virtual": "Grafikus kártya nélkül fut",
+ "gfx.chip.virtual.tip": "Az itteni virtuális grafikus kártya nem tud képet megjeleníteni ezen a képernyőn (nincs DRI3), ezért a program a processzorral rajzol: lassabban.\nHa mégis a kártyát szeretné használni, indítsa a programot a WGPU_BACKEND=gl környezeti változóval.",
  "gfx.why.asked": "biztonságosabb indítást kértek",
  "gfx.why.lost": "a grafikus kártya munka közben nem válaszolt",
  "gfx.why.early": "az alkalmazás kétszer egymás után indításkor bezárult",

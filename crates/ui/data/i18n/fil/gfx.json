@@ -68,6 +68,8 @@
  "gfx.chip.next": "Graphics card mula sa susunod na pagbukas",
  "gfx.chip.next.tip": "I-restart ang app para gamitin ang graphics card.",
  "gfx.chip.why_unknown": "walang sumagot na graphics card sa pagbukas",
+ "gfx.chip.virtual": "Tumatakbo nang walang graphics card",
+ "gfx.chip.virtual.tip": "Hindi makapagpakita ng larawan sa screen na ito ang virtual na graphics card dito (walang DRI3), kaya gumuguhit ang programa gamit ang processor: mas mabagal.\nPara gamitin pa rin ang card, buksan ang programa na may environment variable na WGPU_BACKEND=gl.",
  "gfx.why.asked": "hiniling ang mas ligtas na pagbukas",
  "gfx.why.lost": "huminto sa pagtugon ang graphics card habang nagtatrabaho",
  "gfx.why.early": "dalawang beses sunod na nagsara ang app pagbukas",

@@ -68,6 +68,8 @@
  "gfx.chip.next": "Scheda grafica dal prossimo avvio",
  "gfx.chip.next.tip": "Riavvia l'app per usare la scheda grafica.",
  "gfx.chip.why_unknown": "nessuna scheda grafica ha risposto all'avvio",
+ "gfx.chip.virtual": "In esecuzione senza la scheda grafica",
+ "gfx.chip.virtual.tip": "La scheda grafica virtuale qui non riesce a mostrare un'immagine su questo schermo (manca DRI3), perciò il programma disegna con il processore: più lentamente.\nPer usare comunque la scheda, avviate il programma con la variabile d'ambiente WGPU_BACKEND=gl.",
  "gfx.why.asked": "è stato richiesto un avvio più sicuro",
  "gfx.why.lost": "la scheda grafica ha smesso di rispondere durante il lavoro",
  "gfx.why.early": "l'app si è chiusa due volte di seguito all'avvio",

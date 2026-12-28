@@ -521,7 +521,7 @@ fn main() -> Result<(), String> {
             log.line(&format!("graphics start: rung {rung}, {}", g.why().log_text()));
         }
         let why_key = if a.safe && std::env::var_os("DDC_GFX_VIRTUAL").is_some() {
-            "gfx.chip.why_unknown"
+            ddc_app::gfx_ui::VIRTUAL_CARD
         } else if a.safe {
             "gfx.why.flag"
         } else {

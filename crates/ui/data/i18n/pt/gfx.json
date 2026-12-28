@@ -68,6 +68,8 @@
  "gfx.chip.next": "Placa gráfica a partir da próxima inicialização",
  "gfx.chip.next.tip": "Reinicie o aplicativo para usar a placa gráfica.",
  "gfx.chip.why_unknown": "nenhuma placa gráfica respondeu na inicialização",
+ "gfx.chip.virtual": "A funcionar sem a placa gráfica",
+ "gfx.chip.virtual.tip": "A placa gráfica virtual daqui não consegue mostrar imagem neste ecrã (sem DRI3), por isso o programa desenha com o processador: mais lento.\nPara usar a placa mesmo assim, inicie o programa com a variável de ambiente WGPU_BACKEND=gl.",
  "gfx.why.asked": "foi solicitada uma inicialização mais segura",
  "gfx.why.lost": "a placa gráfica parou de responder durante o trabalho",
  "gfx.why.early": "o aplicativo foi fechado na inicialização duas vezes seguidas",

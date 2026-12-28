@@ -68,6 +68,8 @@
  "gfx.chip.next": "Placa grafică de la următoarea pornire",
  "gfx.chip.next.tip": "Reporniți aplicația pentru a folosi placa grafică.",
  "gfx.chip.why_unknown": "nicio placă grafică nu a răspuns la pornire",
+ "gfx.chip.virtual": "Rulează fără placa grafică",
+ "gfx.chip.virtual.tip": "Placa grafică virtuală de aici nu poate afișa o imagine pe acest ecran (fără DRI3), de aceea programul desenează cu procesorul: mai lent.\nPentru a folosi totuși placa, porniți programul cu variabila de mediu WGPU_BACKEND=gl.",
  "gfx.why.asked": "s-a cerut o pornire mai sigură",
  "gfx.why.lost": "placa grafică nu a mai răspuns în timpul lucrului",
  "gfx.why.early": "aplicația s-a închis la pornire de două ori la rând",

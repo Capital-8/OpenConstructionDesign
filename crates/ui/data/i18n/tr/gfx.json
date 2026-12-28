@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafik kartı bir sonraki başlangıçta",
  "gfx.chip.next.tip": "Grafik kartını kullanmak için uygulamayı yeniden başlatın.",
  "gfx.chip.why_unknown": "başlangıçta hiçbir grafik kartı yanıt vermedi",
+ "gfx.chip.virtual": "Ekran kartı olmadan çalışıyor",
+ "gfx.chip.virtual.tip": "Buradaki sanal ekran kartı bu ekranda görüntü gösteremiyor (DRI3 yok), bu yüzden program işlemciyle çiziyor: daha yavaş.\nKartı yine de kullanmak için programı WGPU_BACKEND=gl ortam değişkeniyle başlatın.",
  "gfx.why.asked": "daha güvenli bir başlangıç istendi",
  "gfx.why.lost": "çalışırken grafik kartı yanıt vermeyi kesti",
  "gfx.why.early": "uygulama arka arkaya iki kez başlangıçta kapandı",

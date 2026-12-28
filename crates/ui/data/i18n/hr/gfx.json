@@ -68,6 +68,8 @@
  "gfx.chip.next": "Grafička kartica od sljedećeg pokretanja",
  "gfx.chip.next.tip": "Ponovno pokrenite aplikaciju da biste koristili grafičku karticu.",
  "gfx.chip.why_unknown": "pri pokretanju nijedna grafička kartica nije odgovorila",
+ "gfx.chip.virtual": "Radi bez grafičke kartice",
+ "gfx.chip.virtual.tip": "Virtualna grafička kartica ovdje ne može prikazati sliku na ovom zaslonu (nema DRI3), pa program crta procesorom: sporije.\nAko ipak želite koristiti karticu, pokrenite program s varijablom okruženja WGPU_BACKEND=gl.",
  "gfx.why.asked": "zatražen je sigurniji početak",
  "gfx.why.lost": "grafička kartica prestala je odgovarati tijekom rada",
  "gfx.why.early": "aplikacija se dvaput zaredom zatvorila pri pokretanju",

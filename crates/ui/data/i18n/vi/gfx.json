@@ -68,6 +68,8 @@
  "gfx.chip.next": "Card đồ họa từ lần khởi động tới",
  "gfx.chip.next.tip": "Khởi động lại ứng dụng để dùng card đồ họa.",
  "gfx.chip.why_unknown": "không có card đồ họa phản hồi khi khởi động",
+ "gfx.chip.virtual": "Đang chạy không dùng card đồ họa",
+ "gfx.chip.virtual.tip": "Card đồ họa ảo ở đây không hiển thị được hình trên màn hình này (không có DRI3), nên chương trình vẽ bằng bộ xử lý: chậm hơn.\nNếu vẫn muốn dùng card, hãy khởi động chương trình với biến môi trường WGPU_BACKEND=gl.",
  "gfx.why.asked": "đã yêu cầu khởi động an toàn hơn",
  "gfx.why.lost": "card đồ họa ngừng phản hồi khi đang làm việc",
  "gfx.why.early": "ứng dụng đã đóng ngay khi khởi động hai lần liên tiếp",

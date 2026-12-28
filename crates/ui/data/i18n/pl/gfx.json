@@ -68,6 +68,8 @@
  "gfx.chip.next": "Karta graficzna od następnego uruchomienia",
  "gfx.chip.next.tip": "Uruchom ponownie aplikację, aby użyć karty graficznej.",
  "gfx.chip.why_unknown": "karta graficzna nie odpowiedziała przy starcie",
+ "gfx.chip.virtual": "Działa bez karty graficznej",
+ "gfx.chip.virtual.tip": "Wirtualna karta graficzna w tym systemie nie potrafi wyświetlić obrazu na tym ekranie (brak DRI3), więc program rysuje procesorem: wolniej.\nAby mimo to używać karty, uruchom program ze zmienną środowiskową WGPU_BACKEND=gl.",
  "gfx.why.asked": "poproszono o bezpieczniejsze uruchomienie",
  "gfx.why.lost": "karta graficzna przestała odpowiadać podczas pracy",
  "gfx.why.early": "aplikacja zamknęła się dwa razy z rzędu przy starcie",
