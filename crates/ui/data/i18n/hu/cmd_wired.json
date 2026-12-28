@@ -153,7 +153,7 @@
  "where.keys": "Billentyűk: {keys}",
  "where.show": "Megjelenítés",
  "where.run": "Futtatás",
- "whereis.arch.floor": "födém, lemez, szintlemez, emeleti födém",
+ "whereis.arch.floor": "födém, lemez, szintlemez, emeleti födém, padló",
  "whereis.arch.component": "család, blokk, objektum, bútor, objektum elhelyezése, objektum beillesztése",
  "whereis.arch.refplane": "szerkesztővonal, vezetővonal, vonatkozási vonal, tengelyvonal",
  "whereis.arch.room": "tér, terület, helyiség, helyiségcímke, helyiséghatár",
