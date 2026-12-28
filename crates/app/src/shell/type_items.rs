@@ -262,7 +262,7 @@ mod tests {
         let rows = [ddc_model::OpeningTypeRow {
             id: 1,
             family: 1,
-            family_name: "Door Single".into(),
+            family_name: "Single Swing Door".into(),
             name: "900".into(),
             width: 0.9,
             height: 2.1,
@@ -270,8 +270,8 @@ mod tests {
             sill: None,
         }];
         for lang in [Lang::De, Lang::Fr] {
-            let own = super::super::panels::library_win::family_label_in(lang, "Door Single");
-            assert_ne!(own, "Door Single", "{lang:?}: no name of its own");
+            let own = super::super::panels::library_win::family_label_in(lang, "Single Swing Door");
+            assert_ne!(own, "Single Swing Door", "{lang:?}: no name of its own");
             let it = opening_items(&rows, Units::Metric, lang);
             assert_eq!(it[0].name, format!("{own}: 900"), "{lang:?}");
         }
