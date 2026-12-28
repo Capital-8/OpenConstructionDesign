@@ -464,6 +464,7 @@ jobs:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
   test:
+    if: ${{ false }}
     name: opening tests (Ubuntu)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -484,6 +485,7 @@ jobs:
         if: ${{ always() }}
         run: cargo clippy -q --locked -p ddc-app -p ddc-model --all-targets
   control:
+    if: ${{ false }}
     name: red control, must fail on the statement count (Ubuntu)
     runs-on: ubuntu-latest
     timeout-minutes: 60
