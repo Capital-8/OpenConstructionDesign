@@ -197,6 +197,43 @@ fn with_handle(mut schema: J) -> J {
     schema
 }
 
+/// Tools that answer with a card, a step of the editor's drafts or the person's files: a server
+/// without the editor window can only refuse them, so it does not list them.
+pub const NEEDS_WINDOW: [&str; 24] = [
+    CHANGESET_BEGIN, CHANGESET_COMMIT, CHANGESET_ABORT, DISCARD_DRAFT, PLAN_STATUS, OPS_DRY_RUN, OPS_PROPOSE, JOURNAL_READ,
+    "review_clashes", "create_issue", "define_rule", "load_requirements", "export_ids_report", "ids_to_issues", "merge_copy",
+    "source_reimport", "place_underlay", "attachments_list", "attachments_read", "undo_step", "redo_step",
+    "export_dwg", "export_schedule", "family_export",
+];
+
+/// Whether a server with no editor window can run `name`: pictures it draws itself, views of the
+/// open window and tools above the proposing tier it cannot.
+pub fn runs_without_window(name: &str) -> bool {
+    if NEEDS_WINDOW.contains(&name) {
+        return false;
+    }
+    let pictures = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D];
+    catalog::find(name).is_none_or(|s| {
+        pictures.contains(&s.name)
+            || (s.kind != catalog::Kind::View && catalog::allowed_at(s, crate::registry::mode_ceiling(Mode::Propose), false))
+    })
+}
+
+/// The entry as a server with no window says it: saving is what the Apply click is in the editor.
+fn headless_entry(tool: &J) -> J {
+    let said = match tool["name"].as_str().unwrap_or("") {
+        REQUEST_APPLY | SAVE_PROJECT => "Save the queued work into the output file now. This server has no editor window and no Apply click; draft_status follows it.",
+        DRAFT_STATUS => "What is queued, and whether it is saved into the output file (last.state none, open or applied).",
+        _ => return tool.clone(),
+    };
+    let mut t = tool.clone();
+    t["description"] = json!(said);
+    if t["name"] != DRAFT_STATUS {
+        t["annotations"]["readOnlyHint"] = json!(false);
+    }
+    t
+}
+
 /// Stable order, so that clients can keep it in a prompt cache.
 /// The compact list (`?tools=compact` on the endpoint): the chat's core tools, the tools that
 /// exist only here, and three that find, describe and call every other one by name.
@@ -259,6 +296,23 @@ impl Profile {
         } else {
             Profile::Full
         }
+    }
+
+    /// The list of a server with no editor window: only what runs there.
+    pub fn headless_list(self) -> &'static J {
+        static LISTS: [OnceLock<J>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+        LISTS[self as usize].get_or_init(|| {
+            let list = self.list().as_array().expect("the list is an array");
+            let tools = list.iter().filter_map(|t| {
+                // the core profile's write path is the envelope: here the save takes its slot
+                let t = match (self, t["name"].as_str()) {
+                    (Profile::Core, Some(CORE_APPLY)) => describe_tool(REQUEST_APPLY)?,
+                    _ => t.clone(),
+                };
+                runs_without_window(t["name"].as_str().unwrap_or("")).then(|| headless_entry(&t))
+            });
+            J::Array(tools.collect())
+        })
     }
 
     pub fn list(self) -> &'static J {
@@ -476,14 +530,28 @@ fn tool_index() -> &'static ToolIndex {
 
 /// `find_tools`: tools ranked by BM25 over their name (counted thrice), description and group.
 pub fn find_tools(query: &str) -> J {
-    if let Some(t) = describe_tool(query.trim()) {
+    find_among(query, |_| true)
+}
+
+/// `find_tools` of a server with no editor window.
+pub fn find_tools_headless(query: &str) -> J {
+    find_among(query, runs_without_window)
+}
+
+/// The description of a server with no editor window; `None`: no such tool there.
+pub fn describe_tool_headless(name: &str) -> Option<J> {
+    describe_tool(name).filter(|_| runs_without_window(name)).map(|t| headless_entry(&t))
+}
+
+fn find_among(query: &str, keep: fn(&str) -> bool) -> J {
+    if let Some(t) = describe_tool(query.trim()).filter(|_| keep(query.trim())) {
         return json!({"tool": t});
     }
     let words = words_of(query);
     if words.is_empty() {
         let groups: Vec<J> = crate::toolset::groups()
             .iter()
-            .map(|g| json!({"group": g.name, "about": g.about, "tools": g.tools.len()}))
+            .map(|g| json!({"group": g.name, "about": g.about, "tools": g.tools.iter().filter(|t| keep(t)).count()}))
             .collect();
         return json!({"groups": groups});
     }
@@ -492,7 +560,7 @@ pub fn find_tools(query: &str) -> J {
     let mut hits: Vec<(f64, &str, J)> = vec![];
     for (t, terms) in index {
         let score = bm25(terms, &words, &df, index.len(), *avg);
-        if score > 0.0 {
+        if score > 0.0 && keep(t["name"].as_str().unwrap_or("")) {
             let name = t["name"].as_str().unwrap_or("");
             let summary = t["description"].as_str().unwrap_or("");
             let short: String = summary.split(". ").next().unwrap_or(summary).chars().take(160).collect();
@@ -592,6 +660,21 @@ mod tests {
 
     fn top(q: &str) -> Vec<String> {
         docs_lookup(q)["guides"].as_array().unwrap().iter().map(|h| h["manual"].as_str().or(h["uri"].as_str()).unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn a_server_with_no_window_lists_only_what_runs_there() {
+        for n in NEEDS_WINDOW {
+            assert!(find(n).is_some(), "{n} is no tool");
+        }
+        for p in [Profile::Full, Profile::Compact, Profile::Core] {
+            for t in p.headless_list().as_array().unwrap() {
+                let n = t["name"].as_str().unwrap();
+                assert!(runs_without_window(n), "{n}");
+            }
+        }
+        assert_eq!(Profile::Core.headless_list().as_array().unwrap().len(), Profile::Core.list().as_array().unwrap().len());
+        assert!(describe_tool_headless("create_issue").is_none() && describe_tool_headless("request_apply").is_some());
     }
 
     #[test]

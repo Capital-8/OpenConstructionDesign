@@ -253,7 +253,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         Err(e) => return fail(e),
     };
     let (tx, rx) = mpsc::channel();
-    let handle = match mcp::serve_with(McpConfig { port: a.port, token }, limits(), tx) {
+    let handle = match mcp::serve_headless(McpConfig { port: a.port, token }, limits(), tx) {
         Ok(h) => h,
         Err(e) => return fail(format!("cannot listen on 127.0.0.1:{}: {e}", a.port)),
     };
@@ -286,17 +286,19 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         }
         let mut files = Files { input: a.project.as_deref(), out: a.out.as_deref(), force: a.force, saved: &mut saved_out };
         let before = live.queued();
-        let o = match served::answer(&live, &call.name, &call.args, &mut files) {
+        // the editor's project_info is the command line's get_context
+        let name = if call.name == "project_info" { "get_context" } else { call.name.as_str() };
+        let o = match served::needs_window(name).map(ToolOutcome::error).or_else(|| served::answer(&live, name, &call.args, &mut files)) {
             Some(o) => o,
-            None => match crate::tool::check(&call.name, &call.args) {
+            None => match crate::tool::check(name, &call.args) {
                 Ok(()) => {
-                    let mut o = live.invoke(&call.name, &call.args);
+                    let mut o = live.invoke(name, &call.args);
                     if o.is_error {
-                        o.text = served::for_client(&call.name, &o.text);
+                        o.text = served::for_client(name, &o.text);
                     }
                     o
                 }
-                Err(e) => ToolOutcome::error(served::for_client(&call.name, &e)),
+                Err(e) => ToolOutcome::error(served::for_client(name, &e)),
             },
         };
         calls += 1;
