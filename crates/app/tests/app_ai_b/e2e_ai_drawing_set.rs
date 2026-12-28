@@ -318,7 +318,9 @@ fn an_asked_language_stays_with_the_asked_set() {
     assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
     apply_and_check(&mut s, &mut ed);
     assert_eq!(ed.model.document_lang().unwrap().as_deref(), Some("de"));
-    assert_eq!(words(&ed, own), before, "the sheet made before keeps its language");
+    // only the "sheet n of m" counter grows with the set
+    let worded = |w: Vec<String>| w.into_iter().filter(|w| !w.starts_with("1/")).collect::<Vec<_>>();
+    assert_eq!(worded(words(&ed, own)), worded(before), "the sheet made before keeps its language");
     let cover = words(&ed, set_ids(&ed)[0]);
     assert!(cover.iter().all(|w| w != "Allgemeine Hinweise"), "{cover:?}");
     let arabic = |w: &String| w.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
