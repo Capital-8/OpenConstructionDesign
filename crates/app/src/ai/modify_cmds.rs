@@ -297,6 +297,26 @@ pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     add_op(c, a, cx, PlanOp::Tool(ToolAct::AddLevel { name, elevation }))
 }
 
+/// Points of every run and cable as stored: what a moved level carries shows by their change.
+fn service_points(m: &ddc_model::Model) -> std::collections::BTreeMap<(&'static str, i64), String> {
+    let mut out = std::collections::BTreeMap::new();
+    for (table, sql) in [("mep_run", "SELECT id, points FROM mep_run"), ("elec_cable", "SELECT id, points FROM elec_cable")] {
+        let Ok(mut st) = m.sql().prepare(sql) else { continue };
+        let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))) else { continue };
+        out.extend(rows.flatten().map(|(id, pts)| ((table, id), pts)));
+    }
+    out
+}
+
+fn moved_services(m: &ddc_model::Model, before: &std::collections::BTreeMap<(&'static str, i64), String>) -> Option<String> {
+    let now = service_points(m);
+    let moved: Vec<&(&str, i64)> = before.iter().filter(|(k, p)| now.get(*k).is_some_and(|n| n != *p)).map(|x| x.0).collect();
+    let names: Vec<String> = moved.iter().take(20).map(|(t, id)| format!("{}:{id}", cat_of_table(t))).collect();
+    let more = moved.len().saturating_sub(names.len());
+    let tail = if more > 0 { format!(", and {more} more") } else { String::new() };
+    (!moved.is_empty()).then(|| format!("{} runs and cables moved or changed length with the levels: {}{tail}", moved.len(), names.join(", ")))
+}
+
 pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = level_arg(c, a, "level")?;
     let name = name_arg(a, "name")?;
@@ -313,12 +333,16 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         elevation.map(|z| format!(" elevation {z} m")).unwrap_or_default()
     );
     let before = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
+    let services = service_points(&c.ed.model);
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
     done.reply.text = with_field(&done.reply.text, "level", &said);
     // a kept distance between levels carries others along
     let moved = super::project_tools::moved_levels(&c.ed.model, &before);
     if !moved.is_empty() {
         done.reply.text = with_json(&done.reply.text, "moved_levels", &J::from(moved));
+    }
+    if let Some(t) = moved_services(&c.ed.model, &services) {
+        done.reply.text = with_field(&done.reply.text, "services", &t);
     }
     let left = c.ed.model.storey_leftovers(&before).map_err(|e| e.to_string())?;
     if !left.is_empty() {

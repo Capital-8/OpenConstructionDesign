@@ -53,3 +53,17 @@ fn edit_level_names_the_levels_that_moved_with_it() {
     let o = r.call("edit_level", &json!({"title": "t", "level": a, "name": "Agent A2"}));
     assert!(!o.is_error && !o.text.contains("moved_levels"), "{}", o.text);
 }
+
+#[test]
+fn edit_level_names_the_runs_that_moved_with_the_level() {
+    use ddc_geom::mep::{Domain, Section, Shape};
+    let mut fx = fixture();
+    let level = fx.ed.model.add_level("Agent S", 60.0).unwrap();
+    let sys = fx.ed.model.add_mep_system("SA 7", ddc_model::SystemKind::SupplyAir).unwrap();
+    let duct = Section::new(Domain::Duct, Shape::Round { d: 0.2 });
+    let run = ddc_model::RunSpec::new(sys, level, duct, vec![(40.0, 0.0, 62.5), (45.0, 0.0, 62.5)]);
+    let id = fx.ed.model.add_mep_run(&run).unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "level_runs");
+    let o = r.call("edit_level", &json!({"title": "t", "level": level, "elevation": 60.4}));
+    assert!(!o.is_error && o.text.contains(&format!("mep:{id}")) && o.text.contains("1 runs and cables"), "{}", o.text);
+}
