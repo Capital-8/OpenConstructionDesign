@@ -34,7 +34,8 @@ impl Editor {
                 ed.status = Some(crate::tr("edst.not_changed", &[("e", &e)]));
             }
         };
-        if crate::family_load::later(family, checks, go) {
+        let rows = [("comp", comp), (if table == "comp" { "comp" } else { "opening" }, id)];
+        if crate::family_load::later_on(&self.model, &rows, family, checks, go) {
             return Ok(());
         }
         self.run_op(OpFn(Arc::new(move |m: &mut Model| {

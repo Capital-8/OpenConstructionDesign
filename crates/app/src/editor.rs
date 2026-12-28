@@ -1135,7 +1135,8 @@ impl Editor {
     fn place_opening(&mut self, spec: OpSpec) {
         if let Some(lib) = crate::fam_pick::held(spec.ty.like) {
             let checks = crate::family_load::new_family(&self.model, &lib.family, &lib.def);
-            if crate::family_load::later(&lib.family, checks, move |ed| ed.place_opening(spec)) {
+            let rows = [("wall", spec.wall)];
+            if crate::family_load::later_on(&self.model, &rows, &lib.family, checks, move |ed| ed.place_opening(spec)) {
                 return;
             }
         }

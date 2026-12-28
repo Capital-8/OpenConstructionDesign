@@ -209,6 +209,17 @@ impl Spot {
         Some(Spot { s, face: a.face })
     }
 
+    /// The rows of the project the placement names.
+    pub fn rows(&self) -> [(&'static str, i64); 2] {
+        let host = match self.s.host {
+            CompHost::Wall(w) => ("wall", w),
+            CompHost::Floor(f) => ("slab", f),
+            CompHost::Ceiling(c) => ("ceiling", c),
+            CompHost::None => ("level", self.s.level),
+        };
+        [("level", self.s.level), host]
+    }
+
     /// The placement, now that the size of the body is known.
     pub fn spec(&self, ed: &Editor, fam: &str, ty: &str) -> CompSpec {
         let mut s = self.s.clone();
@@ -225,7 +236,7 @@ pub(crate) fn click_waits(ed: &Editor, a: &Active, q: V2) -> bool {
     let Some((def, checks)) = unloaded(ed, fam) else { return false };
     let Some(at) = Spot::of(ed, a, q, fam) else { return false };
     let (f, t) = (fam.to_string(), ty.to_string());
-    crate::family_load::later(fam, checks, move |ed| {
+    crate::family_load::later_on(&ed.model, &at.rows(), fam, checks, move |ed| {
         let s = at.spec(ed, &f, &t);
         let made = ed.apply_ext(add_op(f, t, Some(def), s));
         let made = made.map_err(|e| format!("{}: {e}", crate::tr("tool.err.model", &[])));
@@ -436,7 +447,7 @@ pub fn place_at(ed: &mut Editor, pick: &Pick, q: V2, hint: HostHint, face: Optio
             ed.status = Some(e);
         }
     };
-    if crate::family_load::later(&pick.family, checks, go) {
+    if crate::family_load::later_on(&ed.model, &at.rows(), &pick.family, checks, go) {
         return Ok(());
     }
     put(ed, pick, &at)

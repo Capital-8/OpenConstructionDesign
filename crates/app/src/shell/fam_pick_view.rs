@@ -123,10 +123,15 @@ fn context(ed: &mut Editor) -> Option<Context> {
 fn choose(ed: &mut Editor, target: &Target, it: &Item) {
     let id = fam_pick::id_of(it);
     let lib: Option<LibType> = fam_pick::held(Some(id));
-    if let (Some(l), Target::Opening(_) | Target::Comp(_)) = (&lib, target) {
+    let row = match *target {
+        Target::Opening(o) => Some(("opening", o)),
+        Target::Comp(c) => Some(("comp", c)),
+        Target::OpeningTool | Target::ModelTool => None,
+    };
+    if let (Some(l), Some(row)) = (&lib, row) {
         let checks = crate::family_load::new_family(&ed.model, &l.family, &l.def);
         let (t, i) = (target.clone(), it.clone());
-        if crate::family_load::later(&l.family, checks, move |ed| choose(ed, &t, &i)) {
+        if crate::family_load::later_on(&ed.model, &[row], &l.family, checks, move |ed| choose(ed, &t, &i)) {
             return;
         }
     }

@@ -13,8 +13,8 @@
 
 use rusqlite::hooks::{Action, AuthAction, AuthContext, Authorization};
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 
 /// Entries in the journal window; older ones make the consumer rebuild everything.
 const WINDOW: usize = 1 << 18;
@@ -74,6 +74,28 @@ pub(crate) struct Tracker {
     last_drawn: u64,
     /// Rows the update hook reported.
     noted: u64,
+    /// Rows someone waits to write to ([`RowWatch`]).
+    watched: Vec<Watched>,
+}
+
+#[derive(Debug)]
+struct Watched {
+    table: String,
+    id: i64,
+    /// Deleted in the open transaction and not written again.
+    tx_gone: bool,
+    gone: Weak<AtomicBool>,
+}
+
+/// One row, named for a write that comes later. Its id alone is not enough: after a delete, or
+/// the undo of its insert, SQLite gives the id to the next new row.
+#[derive(Clone, Debug)]
+pub struct RowWatch {
+    table: String,
+    id: i64,
+    origin: u64,
+    row: Vec<rusqlite::types::Value>,
+    gone: Arc<AtomicBool>,
 }
 
 /// What a drawing is made of, for [`crate::Model::drawn_rev`].
@@ -178,6 +200,11 @@ impl Tracker {
         if deleted {
             self.tx_deleted.insert(t.clone());
         }
+        for w in &mut self.watched {
+            if w.id == rowid && w.table == table {
+                w.tx_gone = deleted;
+            }
+        }
         self.pending.push((t, rowid));
         if !sheet_only(table) {
             self.drawn_before.get_or_insert(self.drawn);
@@ -190,6 +217,13 @@ impl Tracker {
     }
     fn commit(&mut self) {
         self.txn += 1;
+        self.watched.retain_mut(|w| {
+            let Some(gone) = w.gone.upgrade() else { return false };
+            if std::mem::take(&mut w.tx_gone) {
+                gone.store(true, Ordering::Relaxed);
+            }
+            true
+        });
         self.drawn_before = None;
         let mut pending = std::mem::take(&mut self.pending);
         // the assistant chat and audit log are kept beside the model, not in it: writing them
@@ -233,6 +267,9 @@ impl Tracker {
     }
     fn rollback(&mut self) {
         self.txn += 1;
+        for w in &mut self.watched {
+            w.tx_gone = false;
+        }
         if let Some(d) = self.drawn_before.take() {
             self.drawn = d;
         }
@@ -561,6 +598,30 @@ impl crate::Model {
         Some((t.drawn[of as usize], self.db.total_changes() as i64 - t.noted as i64))
     }
 
+    /// Names the row `id` of `table` for a write that comes later; `None`: there is no such row.
+    pub fn watch_row(&self, table: &str, id: i64) -> Option<RowWatch> {
+        let row = self.row_values(table, id)?;
+        let gone = Arc::new(AtomicBool::new(false));
+        let mut t = self.tracker.lock().ok()?;
+        t.watched.retain(|w| w.gone.strong_count() > 0);
+        t.watched.push(Watched { table: table.into(), id, tx_gone: false, gone: Arc::downgrade(&gone) });
+        Some(RowWatch { table: table.into(), id, origin: t.origin, row, gone })
+    }
+
+    /// Whether the id still belongs to the row it was taken from: never deleted since, or back
+    /// just as it was (the undo of its delete).
+    pub fn same_row(&self, w: &RowWatch) -> bool {
+        let Some(now) = self.row_values(&w.table, w.id) else { return false };
+        let kept = self.origin() == w.origin && !w.gone.load(Ordering::Relaxed);
+        kept || now == w.row
+    }
+
+    fn row_values(&self, table: &str, id: i64) -> Option<Vec<rusqlite::types::Value>> {
+        let mut st = self.db.prepare_cached(&format!("SELECT * FROM \"{table}\" WHERE id=?1")).ok()?;
+        let n = st.column_count();
+        st.query_row([id], |r| (0..n).map(|i| r.get(i)).collect()).ok()
+    }
+
     /// Number of the last change-journal entry.
     pub fn change_head(&self) -> u64 {
         self.tracker.lock().map_or(0, |t| t.head())
@@ -698,6 +759,33 @@ impl crate::Model {
 #[cfg(test)]
 mod tests {
     use crate::Model;
+
+    #[test]
+    fn a_watched_row_is_not_the_next_one_under_its_id() {
+        let mut m = Model::open(":memory:").unwrap();
+        let a = m.add_level("A", 30.0).unwrap();
+        let w = m.watch_row("level", a).unwrap();
+        assert!(m.same_row(&w));
+        m.sql().execute("UPDATE level SET name='A2' WHERE id=?1", [a]).unwrap();
+        assert!(m.same_row(&w), "an edit keeps the row");
+        m.sql().execute("UPDATE level SET name='A' WHERE id=?1", [a]).unwrap();
+        m.undo().unwrap();
+        assert!(!m.same_row(&w), "gone");
+        assert_eq!(m.add_level("B", 40.0).unwrap(), a, "the id is given again");
+        assert!(!m.same_row(&w), "to another row");
+        // a delete taken back, committed or not
+        let w = m.watch_row("level", a).unwrap();
+        m.sql().execute_batch("BEGIN").unwrap();
+        m.sql().execute("DELETE FROM level WHERE id=?1", [a]).unwrap();
+        m.sql().execute_batch("ROLLBACK").unwrap();
+        m.sql().execute("UPDATE level SET name='B2' WHERE id=?1", [a]).unwrap();
+        assert!(m.same_row(&w));
+        let w = m.watch_row("level", a).unwrap();
+        m.sql().execute("DELETE FROM level WHERE id=?1", [a]).unwrap();
+        m.sql().execute("INSERT INTO level(id, name, elevation) VALUES(?1, 'B2', 40.0)", [a]).unwrap();
+        assert!(m.same_row(&w), "back as it was");
+        assert!(m.watch_row("level", a + 100).is_none());
+    }
 
     #[test]
     fn op_undo_and_window_report_rows() {
