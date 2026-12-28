@@ -35,7 +35,7 @@
  "dlg.dw.default_name": "dibujo",
  "dlg.dw.demo_failure": "Nivel 03.pdf: esta página no tiene contenido vectorial que colocar.",
  "dlg.dw.summary": "{name}: {lines} líneas, {arcs} arcos, {texts} textos, {fills} rellenos, {layers} capas; unidad {unit} mm",
- "dlg.dw.summary_paper": "; láminas de papel {n} (no colocadas en la base)",
+ "dlg.dw.summary_paper": "; hojas de papel {n} (no colocadas en la base)",
  "dlg.dw.summary_unknown": "; no se conservó: {list}",
  "dlg.dw.summary_more": " y {n} tipos más"
 }

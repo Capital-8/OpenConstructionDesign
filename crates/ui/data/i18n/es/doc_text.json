@@ -1,7 +1,7 @@
 {
  "doctext.description": "Memoria descriptiva",
  "doctext.specification": "Especificación resumida",
- "doctext.rooms": "Libro de locales",
+ "doctext.rooms": "Libro de espacios",
  "doctext.technical": "Informe técnico",
  "doctext.brief": "Resumen del proyecto",
  "doctext.gap": "[sin indicar: {what}]",
@@ -61,9 +61,9 @@
  "doctext.sec.register": "Planos",
  "doctext.col.paper": "Formato",
  "doctext.pack": "Paquete de plantillas",
- "doctext.pack.none": "Elige un paquete de plantillas",
+ "doctext.pack.none": "Elija un paquete de plantillas",
  "doctext.pack.apply": "Aplicar",
- "doctext.pack.hint": "Define títulos y textos de capítulos para el país; tus textos se conservan",
+ "doctext.pack.hint": "Define títulos y textos de capítulos para el país; sus textos se conservan",
  "doctext.pack.done": "Paquete de plantillas aplicado: {name}",
  "doctext.pack.failed": "Paquete de plantillas no aplicado: {error}"
 }

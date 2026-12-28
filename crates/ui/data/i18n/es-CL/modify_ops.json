@@ -26,8 +26,8 @@
  "modify_ops.con.align": "Alinear en un eje",
  "modify_ops.con.parallel": "Paralela",
  "modify_ops.con.perp": "Perpendicular",
- "modify_ops.con.align_grid": "Alinear a línea de rejilla",
- "modify_ops.con.lock_dist_grid": "Bloquear distancia a línea de rejilla",
+ "modify_ops.con.align_grid": "Alinear al eje",
+ "modify_ops.con.lock_dist_grid": "Bloquear distancia al eje",
  "modify_ops.con.level_gap": "Bloqueo de separación de niveles",
  "modify_ops.con.top_to_level": "Parte superior al nivel"
 }

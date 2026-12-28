@@ -2,7 +2,7 @@
  "cmd.e3d.measure.distance": "Distancia",
  "cmd.e3d.measure.gap": "Separación entre caras",
  "cmd.e3d.measure.angle": "Ángulo",
- "cmd.e3d.measure.area": "Área / perímetro de una cara o estancia",
+ "cmd.e3d.measure.area": "Área / perímetro de una cara o un espacio",
  "cmd.e3d.measure.volume": "Volumen de un elemento",
  "cmd.e3d.measure.slope": "Pendiente",
  "cmd.e3d.measure.chain": "Cadena de puntos",

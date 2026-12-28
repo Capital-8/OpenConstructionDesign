@@ -49,7 +49,7 @@
  "api.cmd.reset_view": "Restaurar la vista",
  "api.cmd.create_schedule": "Disponer una tabla",
  "api.cmd.find_missing": "Elementos con un parámetro vacío",
- "api.cmd.create_grids": "Crear un conjunto de ejes de rejilla",
+ "api.cmd.create_grids": "Crear un conjunto de ejes",
  "api.cmd.check_requirements": "Comprobar requisitos de información",
  "api.cmd.requirements_report": "Informe sobre requisitos de información",
  "api.cmd.load_requirements": "Cargar requisitos de información",
@@ -81,11 +81,11 @@
  "api.cmd.merge_copy": "Combinar la copia de un colega",
  "api.cmd.source_reimport": "Volver a importar un origen IFC desde su archivo",
  "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección",
- "api.cmd.underlay_on_sheets": "Listar los dibujos de fondo y mostrarlos o no en láminas e impresión",
+ "api.cmd.underlay_on_sheets": "Listar los dibujos de fondo y mostrarlos o no en hojas e impresión",
  "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros",
  "api.cmd.list_boundary_links": "Listar los bordes del contorno y los muros que siguen",
  "api.cmd.layout_services": "Planear las instalaciones de todo el edificio",
  "api.cmd.list_loads": "Listar las cargas de los elementos",
-  "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
-  "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
+ "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
+ "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
 }
