@@ -2610,6 +2610,9 @@ pub(crate) fn drag_origin(resp: &egui::Response) -> Option<Pos2> {
         .or_else(|| resp.interact_pointer_pos())
 }
 
+/// Below this canvas height a tool's own hint card reaches the text of the start card.
+const LOW_TOOL_CANVAS: f32 = 420.0;
+
 /// The start card of an empty plan; its button hands over to the assistant.
 fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
     let keys = ["plan.hint.title", if select { "plan.hint.select" } else { "plan.hint.click" }]
@@ -2624,11 +2627,19 @@ fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Toke
         t.accent,
     );
     let (bw, bh) = (label.size().x + 24.0, label.size().y + 12.0);
-    let card = hint_card_with(painter, rect, t, &texts, rtl, bh + 8.0);
-    note_start_card(ui.ctx(), card);
-    // with a tool on, its hint card stands bottom left: the button keeps to the right
-    let x = if rtl || !select { card.right() - 16.0 - bw } else { card.left() + 16.0 };
-    let b = egui::Rect::from_min_size(egui::pos2(x, card.bottom() - 12.0 - bh), Vec2::new(bw, bh));
+    let b = if !select && rect.height() < LOW_TOOL_CANVAS {
+        // the tool's card says what to do; only the button stays, out of its way
+        let b = egui::Rect::from_min_size(egui::pos2(rect.right() - 16.0 - bw, rect.top() + 12.0), Vec2::new(bw, bh));
+        note_start_card(ui.ctx(), b);
+        painter.rect_filled(b, t.radius as f32, t.panel);
+        b
+    } else {
+        let card = hint_card_with(painter, rect, t, &texts, rtl, bh + 8.0);
+        note_start_card(ui.ctx(), card);
+        // with a tool on, its hint card stands bottom left: the button keeps to the right
+        let x = if rtl || !select { card.right() - 16.0 - bw } else { card.left() + 16.0 };
+        egui::Rect::from_min_size(egui::pos2(x, card.bottom() - 12.0 - bh), Vec2::new(bw, bh))
+    };
     let resp = ui.interact(b, describe_button_id(), egui::Sense::click());
     if resp.hovered() || resp.has_focus() {
         painter.rect_filled(b, t.radius as f32, t.accent.gamma_multiply(0.12));
