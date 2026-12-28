@@ -457,8 +457,9 @@ fn reveal_in_folder(path: &Path) {
 /// What the popup of a newer version takes from the start page: only the column over it ends above.
 #[derive(Clone, Copy)]
 struct Under {
-    /// Left edge of the popup.
-    left: f32,
+    /// The popup's edge towards the page: its left one, and right to left, where it stands at the
+    /// left, its right one.
+    edge: f32,
     /// Where the column is cut, in the window.
     cut: f32,
     /// Height taken from the window's bottom.
@@ -603,7 +604,10 @@ impl EditorApp {
                 let popup_h = widgets::toasts::stack_height_in(ctx, 1, false) + space::XL + self.sh.theme.d().row;
                 let page_h = (ui.available_height() - popup_h).max(120.0);
                 let popup = popup.then(|| Under {
-                    left: ctx.screen_rect().right() - widgets::toasts::STACK_W - space::MD,
+                    edge: match self.sh.cat.lang.is_rtl() {
+                        true => ctx.screen_rect().left() + space::MD + widgets::toasts::STACK_W,
+                        false => ctx.screen_rect().right() - widgets::toasts::STACK_W - space::MD,
+                    },
                     cut: ui.cursor().top() + page_h,
                     room: ui.available_height() - page_h,
                     end: 0.0,
@@ -638,7 +642,12 @@ impl EditorApp {
         self.status_to_toast();
         let d = self.sh.theme.d();
         let s = &mut self.sh;
-        if let Some(cmd) = widgets::toasts::show(ctx, &s.theme, &s.cat, &mut s.toasts, d.row) {
+        // right to left the messages stand in the mirrored corner: the actions stay free there too
+        let mut room = ctx.screen_rect();
+        if s.cat.lang.is_rtl() {
+            room.max.x = room.max.x.min(room.min.x + widgets::toasts::STACK_W + 2.0 * space::MD);
+        }
+        if let Some(cmd) = widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, d.row, room, &[]) {
             if cmd == FORGET_UNDO {
                 if let Some(f) = self.chrome.start.forgot.take() {
                     if let Some(at) = f.in_recent {
@@ -721,46 +730,38 @@ impl EditorApp {
         if w >= 720.0 {
             let left = 280.0;
             let right = w - left - 24.0;
-            let under = under.filter(|u| ui.cursor().left() + w > u.left);
-            // right to left the two columns change places: the actions are then the ones under the popup,
-            // and the other one too where the popup is wider than the actions
-            // right to left the actions are laid out first, at the right edge of the page
-            let main_right = ui.max_rect().right() - left - ui.spacing().item_spacing.x - space::XL;
-            let (side, main) = if mirrored { (under, under.filter(|u| main_right > u.left)) } else { (None, under) };
+            // the popup stands under the other column, never under the actions
+            let under = under.filter(|u| if mirrored { ui.max_rect().left() < u.edge } else { ui.cursor().left() + w > u.edge });
             // rows follow the column they stand in: right to left puts the actions at the right
             ui.horizontal_top(|ui| {
                 column(ui, left, mirrored, |ui| {
-                    if let Some(u) = side {
-                        u.clip(ui);
-                    }
                     note_column(ui, 0);
                     self.start_actions(ui, &mut act);
-                    ui.add_space(side.map_or(0.0, |u| u.room));
                 });
                 ui.add_space(space::XL);
                 column(ui, right, mirrored, |ui| {
-                    if let Some(u) = main {
+                    if let Some(u) = under {
                         u.clip(ui);
                     }
                     note_column(ui, 1);
-                    self.start_recent(ui, right, recent, main, &mut act);
+                    self.start_recent(ui, right, recent, under, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
                     // the last entry scrolls clear of the popup
-                    ui.add_space(main.map_or(0.0, |u| u.room));
+                    ui.add_space(under.map_or(0.0, |u| u.room));
                 });
             });
             ui.add_space(space::XL);
-            ui.scope(|ui| {
-                match under {
-                    // right to left it starts under the popup, so it ends where the popup begins
-                    Some(u) if mirrored => u.clip(ui),
-                    Some(_) => ui.set_max_width(left),
-                    None => {}
+            let family = |ui: &mut egui::Ui| crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+            match under {
+                // it keeps to the width of the actions
+                Some(_) => {
+                    column(ui, left, mirrored, family);
                 }
-                crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
-                ui.add_space(under.filter(|_| mirrored).map_or(0.0, |u| u.room));
-            });
+                None => {
+                    family(ui);
+                }
+            }
         } else {
             if let Some(u) = under {
                 u.clip(ui);
