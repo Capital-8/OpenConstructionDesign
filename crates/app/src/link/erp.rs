@@ -654,6 +654,8 @@ impl PublishJob {
                         // an ERP this editor cannot talk to: the package stays for a manual hand-over
                         if stop || !e.is_stop() {
                             let _ = std::fs::remove_file(&out);
+                        } else {
+                            super::queue::hold(&self.work, &rid);
                         }
                         return Err(if stop { Fail::Cancelled } else { e.into() });
                     }
@@ -661,7 +663,7 @@ impl PublishJob {
                     After::Ask => true,
                 };
                 let secs = super::queue::now();
-                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source, unsure };
+                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source, unsure, found: false };
                 return Err(match super::queue::enqueue(&self.work, &out, &q) {
                     Err(e) => Fail::Disk(format!("{}: {e}", out.display())),
                     Ok(_) if stop => Fail::Cancelled,
