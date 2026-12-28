@@ -321,7 +321,7 @@ fn worker(s: Arc<Shared>) {
                 if s.stop.load(Ordering::Relaxed) {
                     return;
                 }
-                if s.built.load(Ordering::Relaxed) < BUILT_MAX {
+                if true {
                     if let Some((j, _)) = q.pop_front() {
                         break j;
                     }
