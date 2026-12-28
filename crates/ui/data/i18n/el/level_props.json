@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Έως {name}. Τα επίπεδα από πάνω μετακινούνται κατά το ίδιο μέγεθος.",
  "level_props.level.storey_down": "Μετριέται από {name}, το επίπεδο από κάτω.",
  "level_props.level.storey_none": "Δεν υπάρχει άλλο επίπεδο για τη μέτρηση.",
- "level_props.level.storey_bad": "Δώστε ύψος μεγαλύτερο από 0, για παράδειγμα {ex}."
+ "level_props.level.storey_bad": "Δώστε ύψος μεγαλύτερο από 0, για παράδειγμα {ex}.",
+ "level_props.level.from": "Επίπεδο αναφοράς",
+ "level_props.level.zero": "Μηδέν έργου",
+ "level_props.level.from_zero": "{v} από το μηδέν του έργου",
+ "level_props.level.storey_under": "Μετριέται έως {name}, το επίπεδο από πάνω.",
+ "level_props.level.plan_sheet": "Δημιουργία φύλλου κάτοψης",
+ "level_props.level.plan_sheet_tip": "Τοποθετεί την κάτοψη του νέου επιπέδου σε δικό της φύλλο. Μία αναίρεση αφαιρεί και τα δύο.",
+ "level_props.sheets.pick": "Επιλέξτε τουλάχιστον ένα επίπεδο"
 }

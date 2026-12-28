@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "Homlokzat",
+ "level_props.level.elevation": "Szintmagasság",
  "level_props.level.storey": "Szintmagasság",
  "level_props.level.storey_up": "{name} szintig. A felette lévő szintek ugyanennyivel mozdulnak el.",
  "level_props.level.storey_down": "Az alatta lévő {name} szinttől mérve.",
  "level_props.level.storey_none": "Nincs másik szint, ameddig mérni lehetne.",
- "level_props.level.storey_bad": "Adjon meg 0-nál nagyobb magasságot, például {ex}."
+ "level_props.level.storey_bad": "Adjon meg 0-nál nagyobb magasságot, például {ex}.",
+ "level_props.level.from": "Viszonyítási szint",
+ "level_props.level.zero": "Projekt nullpontja",
+ "level_props.level.from_zero": "{v} a projekt nullpontjától",
+ "level_props.level.storey_under": "A felette lévő {name} szintig mérve.",
+ "level_props.level.plan_sheet": "Alaprajzi tervlap létrehozása",
+ "level_props.level.plan_sheet_tip": "Az új szint alaprajzát külön tervlapra teszi. Egy visszavonás mindkettőt eltávolítja.",
+ "level_props.sheets.pick": "Válasszon legalább egy szintet"
 }
