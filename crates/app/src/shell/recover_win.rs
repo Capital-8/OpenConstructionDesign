@@ -230,7 +230,7 @@ fn of_dead_window(s: &SnapInfo, base: &str) -> bool {
     name.is_some_and(|n| n.strip_prefix(base).is_some_and(|r| r.starts_with(".r")))
 }
 
-/// [`scan_for`]; `untouched`: nobody wrote the file since the crash, so the edits of dead windows
+/// [`scan_for`]; `untouched`: the file is as it was when the sweep kept the edits, so the edits of dead windows
 /// are offered whatever the clocks of this computer and of the file say.
 fn scan_since(folder: &Path, crashed: bool, project: Option<&Path>, untouched: bool) -> Option<Recover> {
     let base = autosave_name(project);
@@ -244,19 +244,22 @@ fn scan_since(folder: &Path, crashed: bool, project: Option<&Path>, untouched: b
         }
         None => crashed,
     };
-    collect_snaps(folder, project, &newer)
+    collect_snaps(folder, project, &newer, &ddc_model::snapshot_infos)
 }
 
 /// Every snapshot of `project` and its held ones, whatever their time: the file itself cannot
 /// be read, so even an older snapshot may be the newest good copy.
+///
+/// Listed without a check of the files, which can take long: every `damage` is `None`.
 pub fn all_for(folder: &Path, project: &Path) -> Option<Recover> {
-    let mut r = collect_snaps(folder, Some(project), &|_| true).unwrap_or_else(|| Recover {
+    let list = &ddc_model::snapshot_list;
+    let mut r = collect_snaps(folder, Some(project), &|_| true, list).unwrap_or_else(|| Recover {
         file: project.to_path_buf(),
         folder: folder.to_path_buf(),
         project: Some(project.to_path_buf()),
         ..Default::default()
     });
-    r.snaps.extend(held_for(folder, Some(project), None));
+    r.snaps.extend(held_by(folder, Some(project), None, list));
     if r.snaps.is_empty() {
         return None;
     }
@@ -269,15 +272,16 @@ fn collect_snaps(
     folder: &Path,
     project: Option<&Path>,
     keep: &dyn Fn(&SnapInfo) -> bool,
+    infos: &dyn Fn(&Path) -> Vec<SnapInfo>,
 ) -> Option<Recover> {
     let base = autosave_name(project);
     let virt = folder.join(&base);
     let file = project.map_or_else(|| virt.clone(), Path::to_path_buf);
     let file_time = file_time_of(&file);
     let mut snaps: Vec<SnapInfo> =
-        ddc_model::snapshot_infos(&virt).into_iter().filter(|s| keep(s)).collect();
+        infos(&virt).into_iter().filter(|s| keep(s)).collect();
     for f in side_families(folder, &base) {
-        snaps.extend(ddc_model::snapshot_infos(&f).into_iter().filter(|s| keep(s)));
+        snaps.extend(infos(&f).into_iter().filter(|s| keep(s)));
     }
     snaps.sort_by(|a, b| b.ms.cmp(&a.ms));
     let pick = snaps.iter().position(|s| s.damage.is_none()).unwrap_or(0);
@@ -511,12 +515,16 @@ pub(super) fn newest_first(snaps: &mut [SnapInfo]) {
     snaps.sort_by(|a, b| b.ms.cmp(&a.ms));
 }
 
-fn first_good(snaps: &[SnapInfo]) -> usize {
+pub(crate) fn first_good(snaps: &[SnapInfo]) -> usize {
     snaps.iter().position(|s| s.damage.is_none()).unwrap_or(0)
 }
 
 /// Deferred snapshots, newest first.
 pub fn held_snapshots(folder: &Path) -> Vec<SnapInfo> {
+    held_all(folder, &ddc_model::snapshot_infos)
+}
+
+fn held_all(folder: &Path, infos: &dyn Fn(&Path) -> Vec<SnapInfo>) -> Vec<SnapInfo> {
     let dir = folder.join(HELD_DIR);
     let mut bases: Vec<String> = std::fs::read_dir(&dir)
         .into_iter()
@@ -529,7 +537,7 @@ pub fn held_snapshots(folder: &Path) -> Vec<SnapInfo> {
     bases.dedup();
     let mut out: Vec<SnapInfo> = bases
         .iter()
-        .flat_map(|b| ddc_model::snapshot_infos(&dir.join(b)))
+        .flat_map(|b| infos(&dir.join(b)))
         .collect();
     newest_first(&mut out);
     out
@@ -537,9 +545,18 @@ pub fn held_snapshots(folder: &Path) -> Vec<SnapInfo> {
 
 /// Held snapshots of one project (or of the untitled model), newer than `after`.
 pub fn held_for(folder: &Path, project: Option<&Path>, after: Option<SystemTime>) -> Vec<SnapInfo> {
+    held_by(folder, project, after, &ddc_model::snapshot_infos)
+}
+
+fn held_by(
+    folder: &Path,
+    project: Option<&Path>,
+    after: Option<SystemTime>,
+    infos: &dyn Fn(&Path) -> Vec<SnapInfo>,
+) -> Vec<SnapInfo> {
     let base = autosave_name(project);
     let min = after.map_or(0, |t| t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis()));
-    held_snapshots(folder)
+    held_all(folder, infos)
         .into_iter()
         .filter(|s| {
             let n = s.path.file_name().map(|f| f.to_string_lossy().into_owned());

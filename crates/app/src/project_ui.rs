@@ -1392,10 +1392,21 @@ pub(crate) fn layout_damaged(
         let at = web_time::SystemTime::now();
         let path = PathBuf::from("C:/projects/storage_building_block_b_revision_7.ddc");
         let kept = path.with_file_name("storage_building_block_b_revision_7.ddc.prev");
+        let copies = |on: bool, n: u64| {
+            let of = |i| damaged::Kept {
+                path: kept.with_extension(format!("{i}")),
+                at: at - std::time::Duration::from_secs(3600 * i),
+                bytes: 4096 << i,
+            };
+            if on { (0..n).map(of).collect() } else { vec![] }
+        };
         let dm = damaged::Damaged {
-            prev: prev.then(|| damaged::Kept { path: kept, at, bytes: 4096 }),
-            copies: Default::default(),
-            snaps: snaps.then_some((at, 12)),
+            missing: false,
+            prev: None,
+            chosen: false,
+            copies: damaged::all_whole(copies(prev, 5), copies(snaps, 12)),
+            snaps: None,
+            recover: None,
             detail: "file is not a database".into(),
             path,
             since: None,
@@ -2467,9 +2478,10 @@ mod tests {
         start_open(&mut a, bad.clone(), false);
         add_level(&mut a, "typed meanwhile", 9.0);
         wait_for_job(&mut a);
-        let Some(Notice::Damaged(dm)) = a.project_ui.notice.take() else {
+        let Some(Notice::Damaged(mut dm)) = a.project_ui.notice.take() else {
             panic!("the damaged-file dialog");
         };
+        damaged::settle(&mut dm);
         assert!(dm.since.is_some());
         damaged::run(&mut a, damaged::Act::OpenPrev, dm);
         wait_for_job(&mut a);
@@ -2498,9 +2510,10 @@ mod tests {
             }
             start_open(&mut a, file.clone(), false);
             wait_for_job(&mut a);
-            let Some(Notice::Damaged(dm)) = a.project_ui.notice.take() else {
+            let Some(Notice::Damaged(mut dm)) = a.project_ui.notice.take() else {
                 panic!("gone {gone}: the dialog with the copies");
             };
+            damaged::settle(&mut dm);
             let kept = dm.prev.clone().expect("a kept version").path;
             let before = file_state(&kept);
             damaged::run(&mut a, damaged::Act::OpenPrev, dm);
@@ -2544,7 +2557,8 @@ mod tests {
         let (mut a, d) = app("r108a");
         let (bad, prev, _) = damaged_with_copies(&mut a, &d);
         let (bad0, prev0) = (file_state(&bad), file_state(&prev));
-        let dm = damaged::find(&bad, "x".into(), a.prefs.autosave_folder().as_deref());
+        let mut dm = damaged::find(&bad, "x".into(), a.prefs.autosave_folder().as_deref());
+        damaged::settle(&mut dm);
         damaged::run(&mut a, damaged::Act::Snapshots, dm);
         let r = a.recover.take().expect("the snapshots of the damaged file");
         assert!(r.damaged);
@@ -2650,7 +2664,8 @@ mod tests {
         let (mut a, d) = app("r108aprev");
         let (bad, prev, _) = damaged_with_copies(&mut a, &d);
         let prev0 = file_state(&prev);
-        let dm = damaged::find(&bad, "x".into(), None);
+        let mut dm = damaged::find(&bad, "x".into(), None);
+        damaged::settle(&mut dm);
         damaged::run(&mut a, damaged::Act::OpenPrev, dm);
         wait_for_job(&mut a);
         assert!(a.ed.project.path().is_none() && !a.ed.project.read_only());
