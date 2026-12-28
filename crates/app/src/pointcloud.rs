@@ -1570,8 +1570,8 @@ mod tests {
 
     /// Frames the assistant's copy, or a real open, goes through; `true` once the scan is freed.
     fn freed(scan: &std::sync::Weak<Data>) -> bool {
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while scan.upgrade().is_some() && std::time::Instant::now() < end {
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(5);
+        while scan.upgrade().is_some() && web_time::Instant::now() < end {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         scan.upgrade().is_none()
