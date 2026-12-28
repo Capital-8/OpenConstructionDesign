@@ -26,7 +26,7 @@ HELP = """To see which Mac you have: Apple menu > About This Mac. "Chip: Apple M
 The web page [openconstructiondesign.com/download.html](https://openconstructiondesign.com/download.html) offers the same files.
 
 ## What you will see at the first start
-The program is not code-signed yet, so your system asks once. Get the file only from this page or the website.
+The program is not code-signed yet, so Windows and macOS warn at the first start. Get the file only from this page or the website.
 - **Windows:** the browser may ask whether to keep the download; keep it. Starting the file shows "Windows protected your PC" with an unknown publisher: choose **More info**, then **Run anyway**. This allows this one file; leave the protection of your computer switched on. If there is no **Run anyway** button (a work computer, or Smart App Control), Windows will not start unsigned programs there: use the [web editor](https://openconstructiondesign.com/demo/) instead.
 - **Mac:** the beta is ad-hoc signed, not notarized, and was not tested on a Mac. Drag the app to Applications and open it. If it is blocked, choose **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
 - **Linux:** needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or later), an X11 or Wayland desktop and a graphics driver with Vulkan or OpenGL.
