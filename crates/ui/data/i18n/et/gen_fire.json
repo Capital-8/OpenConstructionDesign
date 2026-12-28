@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Katte vaba kõrgus kaldkatuse kohal",
  "gen.rule.fire.stair_head.roof_clear.desc": "Trepitorni katte vaba kõrgus kõrgeima katusepunkti kohal, mille kaudu see läbib.",
  "gen.why.e.fire_exits": "korrus {k}: {people} kasutajat vajab kokku {n} väljapääsu laiusega {w} m; olemas {have}",
- "gen.why.e.end_stairs": "{n} treppi: üks igas koridori otsas, kus ühe trepiga ei jätkunud liikumisteed, väljapääse, ummikuid või trepi laiust. Trepp lisatakse ka sinna, kus ühe trepikoha kaotamisel jääks väljapääse või laiust liiga väheks (meie enda eeldus)",
+ "gen.why.e.end_stairs": "{n} treppi: üks igas koridori otsas, kus ühe trepiga ei jätkunud liikumisteed, väljapääse, ummikuid või trepi laiust",
  "gen.why.e.fire_walls": "{n} tuletõkkeseina lõiku, {min} min: tuleosad kuni {area} m²",
  "gen.why.e.stair_enclosure": "{n} trepikoja seina tulepüsivusega {min} min",
  "gen.why.e.fix_stair_capacity": "trepid, mis on piisavalt laiad teenindatava korruse kasutajatele",

@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Kannen vapaa korkeus harjakatolla",
  "gen.rule.fire.stair_head.roof_clear.desc": "Portaan päädyn kannen vapaa korkeus sen läpäisemän katon korkeimman kohdan yläpuolella.",
  "gen.why.e.fire_exits": "kerros {k}: {people} henkilö(ä) tarvitsee yhteensä {n} uloskäyntiä, leveys {w} m; niitä on {have}",
- "gen.why.e.end_stairs": "{n} porrasta: yksi kummassakin käytävän päässä, missä matkaetäisyys, uloskäynnit, umpikujat tai portaan leveys eivät yhdellä riittäneet. Porras lisätään myös, jos yhden porraspaikan menetys jättäisi liian vähän uloskäyntejä tai leveyttä (oma oletuksemme)",
+ "gen.why.e.end_stairs": "{n} porrasta: yksi kummassakin käytävän päässä, missä matkaetäisyys, uloskäynnit, umpikujat tai portaan leveys eivät yhdellä riittäneet",
  "gen.why.e.fire_walls": "{n} palomuurikappaletta, {min} min: palo-osastot enintään {area} m²",
  "gen.why.e.stair_enclosure": "{n} porrashuoneen seinää, luokitus {min} min",
  "gen.why.e.fix_stair_capacity": "portaat, jotka ovat riittävän leveät palveltavan kerroksen henkilöille",

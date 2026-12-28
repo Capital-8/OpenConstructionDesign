@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Odstup stříšky nad šikmou střechou",
  "gen.rule.fire.stair_head.roof_clear.desc": "Světlá výška stříšky nástavby schodiště nad nejvyšším bodem střechy, kterým prochází.",
  "gen.why.e.fire_exits": "podlaží {k}: {people} osob(a) potřebuje celkem {n} východ(ů) široký(ch) {w} m; je jich {have}",
- "gen.why.e.end_stairs": "{n} schodišť: po jednom na každém konci chodby tam, kde s jedním nestačila dráha, východy, slepé konce nebo šířka schodiště. Schodiště se přidá i tam, kde by po ztrátě jednoho místa se schodištěm nezbylo dost východů nebo šířky (náš vlastní předpoklad)",
+ "gen.why.e.end_stairs": "{n} schodišť: po jednom na každém konci chodby tam, kde s jedním nestačila dráha, východy, slepé konce nebo šířka schodiště",
  "gen.why.e.fire_walls": "{n} kus(ů) požární stěny {min} min: úseky nejvýše {area} m2",
  "gen.why.e.stair_enclosure": "{n} stěn(a) uzavření schodiště s odolností {min} min",
  "gen.why.e.fix_stair_capacity": "schodiště dost široká pro osoby obsluhovaného podlaží",
