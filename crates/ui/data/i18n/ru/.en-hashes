@@ -1123,5 +1123,9 @@
 "schm.links.levels": "8501bd7d",
 "schm.links.missing": "b0cb76c0",
 "schm.links.on": "94ba1384",
-"schm.links.reading": "6f681f22"
+"schm.links.reading": "6f681f22",
+"schm.links.again": "69b55a64",
+"schm.links.stale": "05075e2b",
+"schm.links.stopped": "7f756988",
+"schm.links.unread": "acaa7805"
 }
