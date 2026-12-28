@@ -49,6 +49,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     let free = app.prefs.first_run_done
         && !app.quick.ux.ctx_tips.off
         && !app.quick.tips.open
+        && !crate::help::ui_tour::is_open()
         && super::idle(app)
         && app.sh.toasts.live.is_empty();
     let next = WATCH.with(|w| {
