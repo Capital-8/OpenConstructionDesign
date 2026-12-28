@@ -3231,7 +3231,7 @@ mod toast_and_window_tests {
                 for _ in 0..4 {
                     run(&mut a);
                 }
-                a.sh.toasts.push(ddc_ui::notify::Level::Info, "zzprobe".into(), None);
+                a.sh.toasts.push(ddc_ui::notify::Level::Info, "zzprobe", None);
                 let mut out = run(&mut a);
                 for _ in 0..3 {
                     out = run(&mut a);
