@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Projektet har endnu ingen mængdeopgørelse i ERP.",
  "erp_revs.buy.packages": "Berørte udbudspakker: {n}",
  "erp_revs.buy.issued": "Allerede udsendt: {n}",
- "erp_revs.buy.same": "Mængderne er uændrede."
+ "erp_revs.buy.same": "Mængderne er uændrede.",
+ "erp_el.no_price": "Elementer uden pris: {n}",
+ "erp_el.other_rev": "Elementer med priser fra en anden revision: {n}",
+ "erp_el.all_priced": "Alle elementer i kalkulationen har en pris."
 }

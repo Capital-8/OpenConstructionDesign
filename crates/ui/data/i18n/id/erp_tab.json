@@ -94,5 +94,8 @@
  "erp_revs.buy.none": "Proyek belum memiliki perhitungan volume di ERP.",
  "erp_revs.buy.packages": "Paket tender terdampak: {n}",
  "erp_revs.buy.issued": "Sudah diterbitkan: {n}",
- "erp_revs.buy.same": "Volume tetap sama."
+ "erp_revs.buy.same": "Volume tetap sama.",
+ "erp_el.no_price": "Elemen tanpa harga: {n}",
+ "erp_el.other_rev": "Elemen dengan harga dari revisi lain: {n}",
+ "erp_el.all_priced": "Setiap elemen dalam estimasi memiliki harga."
 }

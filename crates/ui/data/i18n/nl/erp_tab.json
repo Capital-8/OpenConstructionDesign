@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Het project heeft nog geen hoeveelhedenstaat in het ERP.",
  "erp_revs.buy.packages": "Betrokken aanbestedingspakketten: {n}",
  "erp_revs.buy.issued": "Al uitgegeven: {n}",
- "erp_revs.buy.same": "De hoeveelheden blijven gelijk."
+ "erp_revs.buy.same": "De hoeveelheden blijven gelijk.",
+ "erp_el.no_price": "Elementen zonder prijs: {n}",
+ "erp_el.other_rev": "Elementen met prijzen uit een andere revisie: {n}",
+ "erp_el.all_priced": "Elk element in de begroting heeft een prijs."
 }

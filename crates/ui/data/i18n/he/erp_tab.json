@@ -98,5 +98,8 @@
  "erp_revs.buy.none": "לפרויקט אין עדיין כתב כמויות ב-ERP.",
  "erp_revs.buy.packages": "חבילות מכרז מושפעות: {n}",
  "erp_revs.buy.issued": "כבר הונפקו: {n}",
- "erp_revs.buy.same": "הכמויות לא משתנות."
+ "erp_revs.buy.same": "הכמויות לא משתנות.",
+ "erp_el.no_price": "רכיבים ללא מחיר: {n}",
+ "erp_el.other_rev": "רכיבים עם מחירים מגרסה אחרת: {n}",
+ "erp_el.all_priced": "לכל רכיב באומדן יש מחיר."
 }
