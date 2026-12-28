@@ -100,6 +100,23 @@ const INERT: &[&str] = &[
     "gap_rule",
     // imported site context: text layers, no geometry of the model
     "site_ctx",
+    // notes, their styles and the types of tags and dimensions: read by drawings only
+    "anno",
+    "anno_text_style",
+    "anno_line_style",
+    "anno_dim_style",
+    "anno_detail_def",
+    "anno_view_scale",
+    "anno_drafting",
+    "anno_legend",
+    "anno_legend_row",
+    "anno_legend_place",
+    "tag_type",
+    // the look of views
+    "view_gfx",
+    "view_filter",
+    "view_template",
+    "object_style",
 ];
 
 /// Derived tables (written only by regeneration), for comparison with a full regeneration.
