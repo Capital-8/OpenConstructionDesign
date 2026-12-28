@@ -697,7 +697,10 @@ fn under_popup(w: &Win) -> Vec<Rect> {
 fn beside_popup(w: &Win) -> bool {
     let id = Id::new("ddc.toasts");
     let popup = w.ctx.memory(|m| m.area_rect(id)).expect("messages");
-    let beside = |r: &Rect| r.is_positive() && r.right() < popup.left() && r.bottom() > popup.top() + space::SM;
+    // right to left the popup stands at the left, so the column beside it is at its right
+    let rtl = w.a.sh.cat.lang.is_rtl();
+    let aside = |r: &Rect| if rtl { r.left() > popup.right() } else { r.right() < popup.left() };
+    let beside = |r: &Rect| r.is_positive() && aside(r) && r.bottom() > popup.top() + space::SM;
     let click = w.ctx.viewport(|v| {
         let page = v.prev_pass.widgets.layers().filter(|(l, _)| l.id != id).flat_map(|(_, r)| r);
         page.filter(|r| r.enabled && r.sense.senses_click()).any(|r| beside(&r.interact_rect))
@@ -715,9 +718,9 @@ fn whole_labels(w: &Win, keys: &[&'static str]) -> Vec<&'static str> {
     keys.iter().copied().filter(found).collect()
 }
 
-/// A column the popup reaches ends above it, no further than the usual gap; one it does not
-/// reach goes on further down. Returns whether it reaches both.
-fn columns_end_by_the_popup(w: &Win, at: &str) -> bool {
+/// The actions are never under the popup and go on further down; the other column, where the
+/// popup reaches it, ends above it, no further than the usual gap.
+fn columns_end_by_the_popup(w: &Win, at: &str) {
     let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
     let reached = ddc_app::shell::start_win::columns(&w.ctx).map(|c| {
         assert!(c.is_positive(), "{at}: no column {c:?}");
@@ -730,9 +733,10 @@ fn columns_end_by_the_popup(w: &Win, at: &str) -> bool {
         }
         reached
     });
-    assert!(reached[0] || reached[1], "{at}: the popup stands on no column");
-    assert!(w.a.sh.cat.lang.is_rtl() || !reached[0], "{at}: left to right the actions are never under the popup");
-    reached[0] && reached[1]
+    assert!(reached[1], "{at}: the popup stands on no column");
+    assert!(!reached[0], "{at}: the actions are under the popup");
+    let left = popup.center().x < w.size.x / 2.0;
+    assert_eq!(left, w.a.sh.cat.lang.is_rtl(), "{at}: the popup {popup:?} in the wrong corner");
 }
 
 /// Only the column over the popup ends above it; both scroll to their last entry.
@@ -756,10 +760,8 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
             let keys = ["start.new", "start.open", "start.tutorial", "first.start", "start.drop", "start.news_all", "brand.family.academy"];
             let mut met = std::collections::BTreeSet::new();
             let mut beside = beside_popup(&w);
-            // right to left a narrow window has the popup reaching into both columns
-            let both = columns_end_by_the_popup(&w, &at);
-            assert_eq!(both, lang.is_rtl() && size.x < 1000.0, "{at}: what the popup reaches");
-            assert!(beside || scale == 1.0 || both, "{at}: the column beside the popup is cut too");
+            columns_end_by_the_popup(&w, &at);
+            assert!(beside || scale == 1.0, "{at}: the column beside the popup is cut too");
             w.frame(vec![Event::PointerMoved(egui::pos2(150.0, 200.0))]);
             for _ in 0..80 {
                 met.extend(whole_labels(&w, &keys));
@@ -772,10 +774,11 @@ fn update_popup_cuts_only_the_column_it_stands_under() {
                 beside |= beside_popup(&w);
             }
             let missed: Vec<_> = keys.iter().filter(|k| !met.contains(*k)).collect();
-            assert!(beside || both, "{at}: the column beside the popup is cut too");
+            assert!(beside, "{at}: the column beside the popup is cut too");
             assert!(missed.is_empty(), "{at}: never in sight {missed:?}");
             // at the end of the page the news end above the popup
-            let news = |r: &Rect| r.left() > 320.0 && r.is_positive() && r.bottom() > size.y / 2.0;
+            let past = |r: &Rect| if lang.is_rtl() { r.right() < size.x - 320.0 } else { r.left() > 320.0 };
+            let news = |r: &Rect| past(r) && r.is_positive() && r.bottom() > size.y / 2.0;
             let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
             let cut: Vec<_> = w.seen.iter().filter(|(_, r, whole)| !*whole && news(r) && !popup.contains_rect(*r)).collect();
             assert!(cut.is_empty(), "{at}: cut at the end {cut:?}");
@@ -1431,12 +1434,12 @@ fn update_popup_covers_no_text_of_the_start_page() {
         let under = |r: &Rect| r.is_positive() && r.intersects(popup.shrink(1.0)) && !popup.expand(1.0).contains_rect(*r);
         let cut: Vec<_> = w.seen.iter().filter(|(_, r, _)| under(r)).collect();
         assert!(cut.is_empty(), "{lang:?}: under the popup {popup:?}: {cut:?}");
-        assert_eq!(columns_end_by_the_popup(&w, &format!("{lang:?}")), lang.is_rtl(), "{lang:?}");
-        // common wide screens: the popup is wider than the actions and still reaches them alone
+        columns_end_by_the_popup(&w, &format!("{lang:?}"));
+        // common wide screens
         for size in [egui::vec2(1280.0, 800.0), egui::vec2(1366.0, 768.0)] {
             w.size = size;
             w.frames(8);
-            assert!(!columns_end_by_the_popup(&w, &format!("{lang:?}, {size:?}")), "{lang:?}, {size:?}: both cut");
+            columns_end_by_the_popup(&w, &format!("{lang:?}, {size:?}"));
         }
     }
 }
