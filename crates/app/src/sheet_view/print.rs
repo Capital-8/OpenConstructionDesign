@@ -827,7 +827,7 @@ fn compose_page(
 }
 
 fn compose_on(model: &ddc_model::Model, req: &BuildReq) -> Result<PreviewPage, String> {
-    let sched = |k: &str| req.schedules.get(k).cloned();
+    let sched = |k: &str| req.schedules.get(&ddc_io::words::sheet_table_key(k)).cloned();
     let text = |k: &str| msg_in(crate::doc_lang::of_sheet(req.lang), k, &[]);
     let paper = req.paper.as_ref().map(|(s, l)| (s.as_str(), *l));
     let ctx = Ctx {

@@ -113,7 +113,7 @@ impl DwgBuild {
         let Some((id, def)) = self.sheets.get(i) else {
             return Ok(true);
         };
-        let tables = |k: &str| self.tables.get(k).cloned();
+        let tables = |k: &str| self.tables.get(&crate::words::sheet_table_key(k)).cloned();
         let text = |k: &str| self.words.as_ref().map_or_else(|| english(k), |w| w(k));
         let ctx = Ctx {
             units: self.units,
@@ -129,6 +129,11 @@ impl DwgBuild {
         self.notes.extend(c.unfilled.iter().enumerate().map(note));
         self.done.push((def.clone(), c.drawing));
         Ok(self.done.len() == self.sheets.len())
+    }
+
+    /// The sheets composed so far, as they are written.
+    pub fn drawings(&self) -> impl Iterator<Item = &super::SheetDrawing> {
+        self.done.iter().map(|d| &d.1)
     }
 
     /// Writes the composed sheets; all of them must be composed.

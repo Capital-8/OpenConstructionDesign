@@ -573,9 +573,10 @@ pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64]) -> std::collections::Has
         let _words = ddc_io::words::in_sheet_language(&ed.model, id);
         for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
             let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
-            if !out.contains_key(k) {
+            let key = ddc_io::words::sheet_table_key(k);
+            if !out.contains_key(&key) {
                 if let Some(t) = printed_table(ed, k) {
-                    out.insert(k.to_string(), t);
+                    out.insert(key, t);
                 }
             }
         }
@@ -773,7 +774,7 @@ fn composed_live(
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
-            let sched = |k: &str| tables.get(k).cloned();
+            let sched = |k: &str| tables.get(&ddc_io::words::sheet_table_key(k)).cloned();
             let text = |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[]);
             let c = Ctx {
                 units,
