@@ -55,12 +55,18 @@ fn count(ed: &Editor) -> i64 {
 }
 
 fn timed<T>(n: usize, k: usize, op: &str, f: impl FnOnce() -> T) -> T {
+    ddc_model::perf::take();
+    ddc_model::perf::enable(true);
     let t = Instant::now();
     let out = f();
-    println!(
-        "NOFREEZE n={n} k={k} op={op} ms={}",
-        t.elapsed().as_millis()
-    );
+    let ms = t.elapsed().as_millis();
+    ddc_model::perf::enable(false);
+    println!("NOFREEZE n={n} k={k} op={op} ms={ms}");
+    let mut phases = ddc_model::perf::take();
+    phases.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+    for p in phases.iter().filter(|p| p.ms >= 30.0).take(14) {
+        println!("NOFREEZE n={n} k={k} op={op} phase={} ms={:.0} calls={}", p.name, p.ms, p.calls);
+    }
     out
 }
 
@@ -96,7 +102,7 @@ fn nofreeze_times() {
         );
         let _ = std::fs::remove_file(&copy);
 
-        for k in [0usize; 0] {
+        for k in [100usize, 5_000] {
             let k = k.min(n);
             let targets: Vec<Target> = ids.iter().take(k).map(|&id| Target::Wall(id)).collect();
 
