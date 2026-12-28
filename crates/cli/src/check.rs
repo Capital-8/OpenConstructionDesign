@@ -39,10 +39,11 @@ impl FailOn {
         }
     }
 
-    fn trips(self, s: Severity) -> bool {
+    /// On the true totals: an error past a rule's cap is listed nowhere.
+    fn trips(self, [errors, warnings, _]: [usize; 3]) -> bool {
         match self {
-            FailOn::Error => s == Severity::Error,
-            FailOn::Warning => s != Severity::Info,
+            FailOn::Error => errors > 0,
+            FailOn::Warning => errors + warnings > 0,
             FailOn::Never => false,
         }
     }
@@ -147,7 +148,7 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
         }
     };
     let [errors, warnings, infos] = totals(&found);
-    let code = if found.iter().any(|f| a.fail_on.trips(f.severity)) { EXIT_PARTIAL } else { EXIT_OK };
+    let code = if a.fail_on.trips([errors, warnings, infos]) { EXIT_PARTIAL } else { EXIT_OK };
     if json_out {
         let list: Vec<_> = found
             .iter()
@@ -205,6 +206,25 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
 #[cfg(test)]
 mod motion_tests {
     use super::*;
+
+    #[test]
+    fn errors_past_a_rules_cap_fail_the_check() {
+        let finding = |severity, msg_key, args| ddc_model::checks::Finding {
+            rule: "company_rules",
+            severity,
+            elements: vec![],
+            at: None,
+            measure: None,
+            msg_key,
+            args,
+            fix: ddc_model::checks::Fix::None,
+        };
+        let more = vec![("count", "3".to_string()), ("errors", "3".to_string()), ("warnings", "0".to_string())];
+        let found = [finding(Severity::Warning, "x.msg", vec![]), finding(Severity::Info, "ai.check.more", more)];
+        assert!(FailOn::Error.trips(totals(&found)));
+        assert!(!FailOn::Never.trips(totals(&found)));
+        assert!(!FailOn::Error.trips(totals(&found[..1])));
+    }
 
     #[test]
     fn check_says_which_moving_part_was_not_checked() {
