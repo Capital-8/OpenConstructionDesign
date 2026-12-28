@@ -1581,6 +1581,7 @@ mod tests {
             WIN.with(|w| *w.borrow_mut() = Win::default());
             open();
             let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
             let mut out = vec![];
             for _ in 0..3 {
                 let full = ctx.run(egui::RawInput::default(), |c| window(c, &mut ed, v));

@@ -210,7 +210,13 @@ mod tests {
                         seen[from..].iter_mut().for_each(|t| t.1 |= !shown.expand(0.5).contains_rect(t.2));
                     }
                 }
-                let found = seen.iter().find(|t| t.0 == label);
+                // right-to-left text reaches the galley already shaped and reordered
+                let drawn = if ddc_ui::rtl::contains_rtl(&label) {
+                    ddc_ui::rtl::reorder_line(&ddc_ui::rtl::shape_arabic(&label), true)
+                } else {
+                    label.to_string()
+                };
+                let found = seen.iter().find(|t| t.0 == label || t.0 == drawn);
                 assert!(
                     found.is_some_and(|t| !t.1),
                     "{lang:?} {w}x{h}: {label:?} cut or missing: {seen:?}"

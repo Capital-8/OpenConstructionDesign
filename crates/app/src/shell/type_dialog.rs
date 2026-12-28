@@ -1640,6 +1640,7 @@ mod tests {
         let th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
         let cat = ddc_ui::Catalog::new(crate::flag_lang(false));
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
         let mut frame = |events: Vec<egui::Event>, e: &mut Editor, d: &mut TypeDraft| {
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
             let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
