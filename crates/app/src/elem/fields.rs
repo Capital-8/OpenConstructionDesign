@@ -1665,7 +1665,8 @@ mod steps;
 
 /// The property by its name, when element `id` has it.
 pub fn find(m: &Model, table: &str, id: i64, name: &str) -> Option<&'static Field> {
-    of(table).find(|f| f.name == name && (f.get)(m, id).is_ok())
+    let level = area::LEVEL.iter().filter(|f| f.table == table);
+    of(table).chain(level).find(|f| f.name == name && (f.get)(m, id).is_ok())
 }
 
 /// Why a stored value of `table` is not set on its own, and what to do instead.
@@ -1707,6 +1708,7 @@ pub static FIELDS: &[Field] = &[
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),
     field!("ceiling", "openings", "list", host_cut::OPENINGS, [], |m, id| host_cut::get(m, "ceiling", id), |m, id, t| host_cut::set(m, "ceiling", id, t)),
+    field!("ceiling", "grid", "list", area::GRID, [], area::grid_get, area::grid_set),
     level!("roof", Model::roof, Model::update_roof),
     plain!("roof", "fascia", "length", "m", ["fascia"], Model::roof, Model::update_roof, fascia),
     field!("roof", "slope", "angle", "deg", [], roof_slope_text, roof_slope_put),
@@ -2329,6 +2331,9 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 #[path = "fields_wall.rs"]
 mod wall;
 
+#[path = "fields_area.rs"]
+pub mod area;
+
 #[path = "fields_host.rs"]
 mod host_cut;
 
@@ -2357,6 +2362,10 @@ mod railing_tests;
 #[cfg(test)]
 #[path = "fields_stair_tests.rs"]
 mod stair_tests;
+
+#[cfg(test)]
+#[path = "fields_area_tests.rs"]
+mod area_tests;
 
 #[cfg(test)]
 #[path = "fields_tests.rs"]
