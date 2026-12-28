@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Εκτέλεση",
  "view_cmds.scripts.preview": "Προεπισκόπηση",
  "view_cmds.scripts.add": "Προσθήκη σεναρίου",
- "view_cmds.scripts.added": "Το σενάριο προστέθηκε"
+ "view_cmds.scripts.added": "Το σενάριο προστέθηκε",
+ "view_cmds.not_here": "{name}: ανοίξτε πρώτα μία από αυτές τις προβολές: {views}"
 }

@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Chạy",
  "view_cmds.scripts.preview": "Xem trước",
  "view_cmds.scripts.add": "Thêm tập lệnh",
- "view_cmds.scripts.added": "Đã thêm tập lệnh"
+ "view_cmds.scripts.added": "Đã thêm tập lệnh",
+ "view_cmds.not_here": "{name}: trước tiên hãy mở một trong các góc nhìn này: {views}"
 }
