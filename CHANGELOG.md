@@ -70,8 +70,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Linux and macOS: Save no longer overwrites a read-only project file.
 - A save that fails while the window closes keeps the window open: try again, save elsewhere or close without saving. Closing during a long job asks: wait, cancel the job or stay. A missing folder is named.
 
-### Speed
+### Speed and memory
 
+- Large IFC imports, exports and saves into the source IFC need much less memory.
+- Selecting many elements is much lighter on imported models; rooms of a level are found faster.
 - Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
 - Without a graphics card the app starts faster. In the browser the generator can be cancelled between variants, and the mouse wheel counts correctly.
 - While the AI assistant drafts a large change, its preview is redrawn less often and holds the app much less.
