@@ -428,10 +428,7 @@ fn a_revision_without_differences_in_the_erp_is_told_so() {
     let mut app = linked_app(&dir, "https://erp.example");
     crate::erp_panel::show(&mut app);
     app.erp_revs.take_revisions(vec![rev(1)]);
-    let (tx, rx) = mpsc::channel();
-    tx.send(Msg::Revision(Ok(rev(1)))).unwrap();
-    let model = app.erp_revs.model;
-    app.erp_revs.job = Some(Job { model, rx });
+    app.erp_revs.start(|_| Msg::Revision(Ok(rev(1))));
     wait(&mut app);
     let seen = texts(&mut app);
     let has = |k: &str| seen.contains(&Catalog::new(Lang::En).t(k));

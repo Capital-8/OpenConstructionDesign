@@ -11,7 +11,6 @@ pub(crate) mod win;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use crate::ai::rows::{self, key_of};
@@ -19,6 +18,7 @@ use crate::ai::sets::Key;
 use crate::ai::view_state;
 use crate::ai::view_tools::{Bucket, Legend, LegendRow, ViewCmd, EMPTY_RGB};
 use crate::editor::Editor;
+use crate::jobs::{self, Poll, Progress};
 use crate::query::Row;
 use crate::shell::EditorApp;
 use fetch::Revision;
@@ -31,8 +31,10 @@ enum Msg {
 struct Job {
     /// Model the work was started for.
     model: u64,
-    rx: Receiver<Msg>,
+    run: jobs::Job<Msg>,
 }
+
+const TITLE: &str = "erp_revs.busy";
 
 /// Added, changed, removed: sign, word, colour. The colours stay apart with the common kinds
 /// of colour blindness.
@@ -266,21 +268,31 @@ impl State {
     }
 
     /// Runs `work` on its own thread; one at a time.
-    fn start(&mut self, work: impl FnOnce() -> Msg + Send + 'static) {
-        let (tx, rx) = mpsc::channel();
-        let run = move || {
-            let _ = tx.send(work());
-        };
-        match crate::jobs::spawn_guarded("erp-revisions", run, |_| ()) {
-            Ok(_) => {
-                self.job = Some(Job {
-                    model: self.model,
-                    rx,
-                })
-            }
-            Err(e) => self.failed = Some(e.to_string()),
+    fn start(&mut self, work: impl FnOnce(&Arc<Progress>) -> Msg + Send + 'static) {
+        let run = jobs::Job::spawn(TITLE, move |c| Ok(work(c)));
+        self.job = Some(Job { model: self.model, run });
+    }
+
+    fn view(&self) -> Option<jobs::JobView> {
+        self.job.as_ref().map(|j| j.run.view(fetch::STAGES, None))
+    }
+
+    /// Nothing is sent or locked, so Cancel lets go at once; the worker ends by itself.
+    fn stop(&mut self) {
+        if let Some(j) = self.job.take() {
+            j.run.cancel();
+            jobs::record_end(TITLE, jobs::Ended::Cancelled, None);
         }
     }
+}
+
+/// The running request for the status bar and the task card.
+pub fn view(a: &EditorApp) -> Option<jobs::JobView> {
+    a.erp_revs.view()
+}
+
+pub fn cancel(a: &mut EditorApp) {
+    a.erp_revs.stop();
 }
 
 /// Elements of `keys` that are in the model.
@@ -421,15 +433,19 @@ fn watch_model(a: &mut EditorApp, s: &mut State) {
 }
 
 fn poll(s: &mut State, ctx: &egui::Context) {
-    let Some(job) = &s.job else { return };
-    let msg = match job.rx.try_recv() {
-        Ok(m) => m,
-        Err(TryRecvError::Empty) => {
+    let Some(job) = &mut s.job else { return };
+    let msg = match job.run.poll() {
+        Poll::Done(m) => m,
+        Poll::Running => {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
             return;
         }
-        Err(TryRecvError::Disconnected) => {
-            s.failed = Some(crate::jobs::internal_error());
+        Poll::Cancelled => {
+            s.job = None;
+            return;
+        }
+        Poll::Failed(e) => {
+            s.failed = Some(e);
             s.job = None;
             return;
         }
@@ -453,6 +469,45 @@ fn poll(s: &mut State, ctx: &egui::Context) {
     }
 }
 
+/// "Revisions" of the ERP tab: the page, and the list read again.
+pub(crate) fn ask(a: &mut EditorApp) {
+    crate::erp_panel::show(a);
+    let s = std::mem::take(&mut a.erp_revs);
+    ask_erp(a, &s, None);
+    a.erp_revs = s;
+}
+
+/// Text key of why the list cannot be read now.
+pub(crate) fn ask_off(a: &EditorApp) -> Option<&'static str> {
+    let s = &a.erp_revs;
+    if !linked(a, s) {
+        return Some("erp_tab.off.not_from_erp");
+    }
+    s.job.is_some().then_some(TITLE)
+}
+
+/// "Colour changes" of the ERP tab: the switch of the page.
+pub(crate) fn toggle_tint(a: &mut EditorApp) {
+    let mut s = std::mem::take(&mut a.erp_revs);
+    s.tint = !s.tint;
+    retint(a, &mut s);
+    a.erp_revs = s;
+}
+
+pub(crate) fn tinted(a: &EditorApp) -> bool {
+    a.erp_revs.tint
+}
+
+/// Text key of why there is nothing to colour.
+pub(crate) fn tint_off(a: &EditorApp) -> Option<&'static str> {
+    let s = &a.erp_revs;
+    if !linked(a, s) {
+        return Some("erp_tab.off.not_from_erp");
+    }
+    let known = s.revision().is_some_and(|r| r.added.is_some() || r.changed.is_some() || r.removed.is_some());
+    (!known).then_some("erp_tab.off.no_changes")
+}
+
 /// Shows the address and asks; only a yes reads revisions, or one revision's differences.
 fn ask_erp(a: &mut EditorApp, s: &State, of: Option<Revision>) {
     let Some(base) = s.base.clone().filter(|_| s.job.is_none()) else {
@@ -463,14 +518,15 @@ fn ask_erp(a: &mut EditorApp, s: &State, of: Option<Revision>) {
         Some(_) => "erp_revs.sure.diff",
     };
     let (model, project, shown) = (s.model, s.project.clone(), base.clone());
-    // refused, with a note of its own, while another question is open
-    let _ = crate::link::ask::before_connect(a, &shown, what, move |a| {
+    let go = move |a: &mut EditorApp| {
         let mut s = std::mem::take(&mut a.erp_revs);
         if s.model == model && s.base.as_ref() == Some(&base) && s.project == project {
             connect(a, &mut s, base, of);
         }
         a.erp_revs = s;
-    });
+    };
+    // refused, with a note of its own, while another question is open
+    let _ = crate::link::ask::before_connect(a, &shown, what, go);
 }
 
 /// The person agreed to `base`.
@@ -487,8 +543,11 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
         .clone()
         .unwrap_or_else(|| Arc::new(ddc_link::OsKeyring));
     s.failed = None;
-    s.start(move || {
-        let erp = fetch::Erp::open(&base, &project, &*keys).and_then(|e| e.ok_or(no_key));
+    s.start(move |c| {
+        c.phase(fetch::STAGES[0], 0.0, 0.1);
+        let erp = fetch::Erp::open(&base, &project, &*keys)
+            .and_then(|e| e.ok_or(no_key))
+            .map(|e| e.telling(c));
         match of {
             None => Msg::Revisions(erp.and_then(|e| fetch::list(&e))),
             Some(r) => Msg::Revision(

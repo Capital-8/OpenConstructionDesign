@@ -10,7 +10,7 @@ use ddc_ui::widgets::Button;
 use crate::erp_panel::page::say;
 use crate::shell::EditorApp;
 
-type Act = Box<dyn FnOnce(&mut EditorApp)>;
+pub(super) type Act = Box<dyn FnOnce(&mut EditorApp)>;
 
 pub(super) struct Ask {
     address: String,
@@ -22,8 +22,14 @@ pub(super) struct Ask {
 }
 
 /// Asks before a connection to `address` (shown as it is). `what`: text key of the sentence on
-/// what the connection does. `then` runs once, after "yes". False: another question is open.
+/// what the connection does. `then` runs once, after "yes"; an open connection to the same address
+/// is that yes. False: another question is open.
 pub fn before_connect(a: &mut EditorApp, address: &str, what: &'static str, then: impl FnOnce(&mut EditorApp) + 'static) -> bool {
+    if a.erp.ask.is_none() && super::panel::agreed(a, address) {
+        // from the next frame: the caller may hold a part of the window's state now
+        a.erp.next = Some(Box::new(then));
+        return true;
+    }
     put(a, address, what, false, Box::new(then), Box::new(say_no))
 }
 

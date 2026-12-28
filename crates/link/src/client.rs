@@ -448,6 +448,12 @@ impl Client {
     /// `GET /projects/{id}/revisions`, newest first: every page of the `{items, total, offset, limit}`
     /// envelope (an older ERP answers a bare list in one go).
     pub fn revisions(&self, project_id: &str) -> Result<Vec<RevisionView>, LinkError> {
+        self.revisions_with(project_id, &|_, _| true)
+    }
+
+    /// [`Client::revisions`] that reports `(read so far, in all or 0)` after every page; the answer
+    /// `false` stops it (`Network("cancelled")`).
+    pub fn revisions_with(&self, project_id: &str, on: &dyn Fn(u64, u64) -> bool) -> Result<Vec<RevisionView>, LinkError> {
         let mut all = Vec::new();
         loop {
             let path = format!("/projects/{project_id}/revisions?offset={}&limit={REVISION_PAGE}", all.len());
@@ -455,6 +461,9 @@ impl Client {
             let (items, total) = revision_page(page)?;
             let got = items.len();
             all.extend(items);
+            if !on(all.len() as u64, total.unwrap_or(0) as u64) {
+                return Err(LinkError::Network("cancelled".into()));
+            }
             match total {
                 Some(t) if got > 0 && all.len() < t => {}
                 _ => return Ok(all),
@@ -479,6 +488,12 @@ impl Client {
     /// `GET /projects/{id}/element-status`, every page: work status, dates and cost per element
     /// key, for display only. [`LinkError::NotFound`] from an ERP without the route.
     pub fn element_status(&self, project_id: &str) -> Result<crate::StatusBook, LinkError> {
+        self.element_status_with(project_id, &|_, _| true)
+    }
+
+    /// [`Client::element_status`] that reports `(read so far, in all)` after every page; the answer
+    /// `false` stops it (`Network("cancelled")`).
+    pub fn element_status_with(&self, project_id: &str, on: &dyn Fn(u64, u64) -> bool) -> Result<crate::StatusBook, LinkError> {
         let mut book = crate::StatusBook::default();
         let mut offset = 0usize;
         loop {
@@ -495,6 +510,9 @@ impl Client {
                 book.by_key.insert(e.key.clone(), e);
             }
             offset += got;
+            if !on(offset as u64, page.total as u64) {
+                return Err(LinkError::Network("cancelled".into()));
+            }
             if got == 0 || offset >= page.total {
                 return Ok(book);
             }
