@@ -32,6 +32,14 @@ thread_local! {
     static WITH_EXT: RefCell<Option<(CacheKey, bool, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
+/// The project is gone: its rows go too.
+pub(crate) fn forget() {
+    for c in [&CACHE, &LISTED, &LIGHT] {
+        c.with(|c| *c.borrow_mut() = None);
+    }
+    WITH_EXT.with(|c| *c.borrow_mut() = None);
+}
+
 pub(super) fn cache_key(ed: &Editor) -> CacheKey {
     // not the connection's address: the next model opened on this thread may get the same one
     (

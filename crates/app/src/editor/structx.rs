@@ -235,6 +235,11 @@ thread_local! {
     static PARTS: std::cell::RefCell<Option<(PartsKey, Parts)>> = const { std::cell::RefCell::new(None) };
 }
 
+/// The project is gone: the bodies of its level go too.
+pub(crate) fn forget_level_parts() {
+    PARTS.with_borrow_mut(|g| *g = None);
+}
+
 /// Level bodies for 3D providers (one per kind): one build per (model, revision, level).
 pub fn level_parts(ed: &Editor, level: i64) -> Parts {
     // the journal head tells two models at one address apart

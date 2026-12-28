@@ -32,6 +32,12 @@ const CREASE_CACHE_MIN_TRIS: usize = 24;
 
 static CREASES: Mutex<Option<Creases>> = Mutex::new(None);
 
+/// The model is gone: the edge lines of its shapes go too, up to `CREASE_BUDGET` of them.
+pub(crate) fn forget_creases() {
+    let old = CREASES.lock().unwrap_or_else(|e| e.into_inner()).take();
+    drop(old);
+}
+
 pub(crate) fn crease_cached(m: &SceneMesh, out: &mut Vec<Vertex>) {
     // a section fill has no edges of its own: its contour is in `Scene::cut_lines`
     if crate::style::is_cap(m.tag) {
@@ -729,6 +735,21 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!((failed, built), (4, 4));
+    }
+
+    #[test]
+    fn a_closed_model_leaves_no_edge_lines_behind() {
+        // enough triangles to be worth an entry
+        let mut m = (*tri()).clone();
+        let t = m.triangles[0];
+        m.triangles = vec![t; CREASE_CACHE_MIN_TRIS];
+        let key = crate::feature_edges::shape_key(&m);
+        let entry = || CREASES.lock().unwrap().as_ref().and_then(|c| c.map.get(&key).map(Arc::downgrade));
+        crease_cached(&m, &mut vec![]);
+        let held = entry();
+        forget_creases();
+        // other tests fill the same table meanwhile, only this shape's lines are looked at
+        assert!(held.is_none_or(|w| w.strong_count() == 0) && entry().is_none());
     }
 
     #[test]

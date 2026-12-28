@@ -18,6 +18,11 @@ thread_local! {
     static SPACE: RefCell<Option<(rows::CacheKey, Rc<Space>)>> = const { RefCell::new(None) };
 }
 
+/// The project is gone: its bounds go too.
+pub(crate) fn forget() {
+    SPACE.with(|c| *c.borrow_mut() = None);
+}
+
 /// [`space_of`], kept until the model changes: on a large model a build costs seconds.
 pub fn space_shared(ed: &Editor) -> Result<Rc<Space>, String> {
     let key = rows::cache_key(ed);
