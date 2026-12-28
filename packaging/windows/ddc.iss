@@ -1,4 +1,4 @@
-; Unsigned per-user installer. Build: ISCC /DAppVersion=1.7.1 /DSourceDir=<dir with ddc-app.exe, ddc.exe, docs> /DOutDir=<out> ddc.iss
+﻿; Unsigned per-user installer. Build: ISCC /DAppVersion=1.7.1 /DSourceDir=<dir with ddc-app.exe, ddc.exe, docs> /DOutDir=<out> ddc.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -13,7 +13,8 @@
 AppId={{6F1D2B7A-3C4E-4B8A-9D52-0DC0F5E1A7C3}
 AppName=OpenConstructionDesign
 AppVersion={#AppVersion}
-AppPublisher=DataDrivenConstruction
+AppPublisher=DataDrivenConstruction UG (haftungsbeschränkt)
+AppContact=info@datadrivenconstruction.io
 AppPublisherURL=https://github.com/datadrivenconstruction/OpenConstructionDesign
 DefaultDirName={autopf}\OpenConstructionDesign
 DefaultGroupName=OpenConstructionDesign
