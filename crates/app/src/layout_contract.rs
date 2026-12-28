@@ -1716,7 +1716,7 @@ fn type_properties_ru() {
 fn wall_type_library(lang: Lang) {
     use crate::shell::panels::{type_library as tl, wall_type_editor as we};
     let ru = lang == Lang::Ru;
-    for case in [we::Case::Plain, we::Case::Busy] {
+    for case in [we::Case::Plain, we::Case::Busy, we::Case::Floor] {
         let p = we::layout_probe(ru, case);
         let tag = format!("wall type editor {case:?} {lang:?}");
         assert_contract(&tag, &p, false);
@@ -1753,6 +1753,7 @@ fn these_dialogs_do_not_read_the_global_language() {
         ("library_win", include_str!("shell/library_win.rs")),
         ("wall_type_editor", include_str!("shell/wall_type_editor.rs")),
         ("type_library", include_str!("shell/type_library.rs")),
+        ("type_physics", include_str!("shell/type_physics.rs")),
     ];
     for (name, src) in files {
         let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
