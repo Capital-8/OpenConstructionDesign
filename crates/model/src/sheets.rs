@@ -24,7 +24,7 @@ pub use dset::{
     ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, DSET_CONTENT, DSET_FIELD,
     DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD,
 };
-pub use numbers::{number_issues, NumberIssue, NumberPattern, NUMBER_MAX};
+pub use numbers::{number_issues, number_key, NumberIssue, NumberPattern, NUMBER_MAX};
 pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
 /// Sheet tables; created on open if missing (independent of the migration order of other migrations).
