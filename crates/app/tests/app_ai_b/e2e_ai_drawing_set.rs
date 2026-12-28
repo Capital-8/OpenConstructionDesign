@@ -323,4 +323,9 @@ fn an_asked_language_stays_with_the_asked_set() {
     assert!(cover.iter().all(|w| w != "Allgemeine Hinweise"), "{cover:?}");
     let arabic = |w: &String| w.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
     assert!(cover.iter().filter(|w| arabic(w)).count() > 3, "{cover:?}");
+    // the CAD export words each sheet the same way
+    let id = set_ids(&ed)[0];
+    let (word, _) = ddc_app::sheet_view::dwg_words(&ed, &[id]);
+    let _own = ddc_io::words::in_sheet_language(&ed.model, id);
+    assert!(arabic(&word("dset.notes.title")));
 }
