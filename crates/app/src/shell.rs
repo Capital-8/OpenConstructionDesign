@@ -1390,6 +1390,10 @@ impl EditorApp {
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
         #[cfg(feature = "gui")]
         if let Some(r) = rs.and_then(|rs| rs.renderer.read().callback_resources.get::<ddc_render::Renderer>().map(ddc_render::Renderer::unlit)) {
+            // the renderer reports after the paint: a changed list needs one more frame to be drawn
+            if self.view.unlit != r {
+                ctx.request_repaint();
+            }
             self.view.unlit = r;
         }
         self.sync_level_tool();
