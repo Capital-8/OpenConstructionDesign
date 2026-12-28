@@ -96,6 +96,10 @@ pub struct State {
     pub roles: Option<&'static [&'static str]>,
     /// the next accepted upload is kept, but its answer never leaves the server
     pub lose_reply: bool,
+    /// the next accepted upload is kept, but a page of a proxy with this status is the answer
+    pub proxy_reply: Option<u16>,
+    /// every token is refused with 401
+    pub refuse_tokens: bool,
 }
 
 /// The contract's German residential brief, as the ERP would hand it over.
@@ -415,7 +419,12 @@ fn serve(mut conn: TcpStream, st: &Mutex<State>, pid: &str) {
     let Some(req) = read_req(&conn) else { return };
     let resp = {
         let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
-        let resp = route(&req, &mut s, pid);
+        let mut resp = route(&req, &mut s, pid);
+        if resp.status == 201 {
+            if let Some(status) = s.proxy_reply.take() {
+                resp = Resp { status, body: b"<html>".to_vec(), ctype: "text/html" };
+            }
+        }
         let lost = resp.status == 201 && std::mem::take(&mut s.lose_reply);
         s.requests.push(Recorded {
             method: req.method.clone(),
@@ -486,7 +495,7 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
     }
     // every other route needs the project token
     let token = req.header("Authorization").and_then(|a| a.strip_prefix("Bearer ")).unwrap_or_default();
-    if !s.tokens.iter().any(|t| t == token) {
+    if s.refuse_tokens || !s.tokens.iter().any(|t| t == token) {
         return detail(401, json!("Link token invalid or expired"));
     }
     match (m, seg.as_slice()) {
