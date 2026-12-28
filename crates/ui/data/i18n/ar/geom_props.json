@@ -18,7 +18,7 @@
  "geom_props.kind.col": "الأعمدة",
  "geom_props.kind.beam": "الكمرات",
  "geom_props.kind.ceiling": "الأسقف المعلّقة",
- "geom_props.kind.curtain_wall": "الحوائط الستائرية",
+ "geom_props.kind.curtain_wall": "الجدران الستائرية",
  "geom_props.kind.stair": "الدرج",
  "geom_props.kind.railing": "الدرابزينات",
  "geom_props.kind.mep_run": "مسارات MEP",
