@@ -26,6 +26,8 @@ const MAX_VISITS: usize = 5_000_000;
 const MAX_PENDING: usize = 1_000_000;
 /// Vertices of all placed copies together, about 2 GB of positions and triangles.
 const MAX_PLACED: usize = 50_000_000;
+/// Triangles of all of them: primitives may share one buffer of corners. Smaller in tests.
+const MAX_PLACED_TRIANGLES: usize = if cfg!(test) { 1_000_000 } else { 100_000_000 };
 const MAX_WARNINGS: usize = 20;
 /// Instances of one node with EXT_mesh_gpu_instancing; more is a corrupt or hostile file.
 const MAX_INSTANCES: usize = 1_000_000;
@@ -677,7 +679,7 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
     let mut keys: HashSet<String> = HashSet::new();
     let (mut nonsurface, mut empty) = (0usize, 0usize);
     let mut stack: Vec<(usize, M, usize)> = roots.iter().rev().map(|&r| (r, IDENT, 0)).collect();
-    let (mut visits, mut placed_total) = (0usize, 0usize);
+    let (mut visits, mut placed_total, mut placed_triangles) = (0usize, 0usize, 0usize);
     while let Some((i, parent, depth)) = stack.pop() {
         visits += 1;
         if visits > MAX_VISITS || depth > MAX_DEPTH {
@@ -759,6 +761,10 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                     placed_total += prim.positions.len();
                     if placed_total > MAX_PLACED {
                         return Err(E::Fail(format!("the scene places more than {MAX_PLACED} vertices")));
+                    }
+                    placed_triangles += prim.triangles.len();
+                    if placed_triangles > MAX_PLACED_TRIANGLES {
+                        return Err(E::Fail(format!("the scene places more than {MAX_PLACED_TRIANGLES} triangles")));
                     }
                     let mut key = if pi == 0 { base_key.clone() } else { format!("{base_key}#{pi}") };
                     let mut dup = 1;
