@@ -741,8 +741,8 @@ fn a_batch_cannot_smuggle_a_wall_family_in_without_its_wall() {
 fn a_stored_empty_type_stops_nothing() {
     let Fx { mut m, level, .. } = fx();
     let json = r#"{"name":"Bored","category":"generic","unit":"mm","params":[{"name":"Hole","type":"length","unit":"mm","default":40}],
-        "forms":[{"name":"Block","extrude":{"rect":[-50,-50,50,50]},"z":[0,10]},
-        {"name":"Bore","void":true,"extrude":{"rect":["-Hole/2","-Hole/2","Hole/2","Hole/2"]},"z":[0,10]}]}"#;
+        "forms":[{"name":"Block","extrude":{"rect":["-50mm","-50mm","50mm","50mm"]},"z":[0,"10mm"]},
+        {"name":"Bore","void":true,"extrude":{"rect":["-Hole/2","-Hole/2","Hole/2","Hole/2"]},"z":[0,"10mm"]}]}"#;
     let (family, _) = m.define_family_json(json).unwrap().unwrap();
     let t = m.add_comp_type(family, "T", &[("Hole".into(), ParamValue::Num(0.04))]).unwrap();
     let full = [("Hole".to_string(), ParamValue::Num(0.1))];
