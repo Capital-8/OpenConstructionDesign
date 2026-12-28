@@ -375,6 +375,7 @@ fn level_short(w: &str) -> Option<String> {
 struct P {
     t: Vec<Tok>,
     i: usize,
+    depth: usize,
 }
 
 impl P {
@@ -437,7 +438,18 @@ impl P {
             Expr::And(v)
         })
     }
+    /// Every bracket and every "not" nests one deeper: without a limit a pasted row of them overflows the stack.
     fn unary(&mut self) -> Result<Expr, QErr> {
+        use ddc_geom::component::expr::MAX_DEPTH;
+        if self.depth >= MAX_DEPTH {
+            return Err(QErr::new("sch.f.depth").with("max", MAX_DEPTH.to_string()));
+        }
+        self.depth += 1;
+        let e = self.unary_inner();
+        self.depth -= 1;
+        e
+    }
+    fn unary_inner(&mut self) -> Result<Expr, QErr> {
         if self.word_is(&NOT) {
             self.i += 1;
             return Ok(Expr::Not(Box::new(self.unary()?)));
@@ -518,7 +530,7 @@ pub(crate) fn rel(key: &str, raw: &str) -> Option<Val> {
 }
 
 pub fn parse(s: &str) -> Result<Query, QErr> {
-    let mut p = P { t: lex(s)?, i: 0 };
+    let mut p = P { t: lex(s)?, i: 0, depth: 0 };
     let expr = if matches!(p.peek(), Some(Tok::Arrow)) {
         Expr::And(vec![])
     } else {
@@ -3797,5 +3809,16 @@ mod tests {
         let shown = format!("{:?}", q.expr).replace(&format!("{key:?}"), "\"width\"");
         assert_eq!(shown, format!("{:?}", en.expr));
         assert_eq!(parse(&rv("walls")).unwrap().expr, parse("walls").unwrap().expr);
+    }
+
+    #[test]
+    fn a_long_row_of_brackets_or_nots_is_an_error_not_a_crash() {
+        for text in ["(".repeat(200_000), "!".repeat(200_000), "not ".repeat(200_000)] {
+            let e = parse(&text).unwrap_err();
+            assert_eq!(e.key, "sch.f.depth");
+            assert!(e.render(false).contains("64"));
+        }
+        let ok = format!("{}wall{}", "(".repeat(60), ")".repeat(60));
+        assert_eq!(parse(&ok).unwrap().expr, parse("wall").unwrap().expr);
     }
 }
