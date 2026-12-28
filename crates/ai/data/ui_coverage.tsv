@@ -197,6 +197,7 @@ file.import_review	dialog	-	opens import report
 file.new	file	-	new project
 file.open	file	-	open project
 file.open_kept	file	-	open kept build
+file.show_kept	file	-	show the kept version in its folder
 file.save	file	-	save project
 file.save_as	file	-	save as
 file.save_copy	file	-	save copy
