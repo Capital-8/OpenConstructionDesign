@@ -153,7 +153,7 @@ impl Model {
             return invalid("level needs a name and a finite elevation");
         }
         let stood = self.level_elevations()?;
-        let moves = levels.iter().any(|(id, _, to)| stood.get(id).is_some_and(|z| z != to));
+        let moves = levels.iter().any(|(id, _, to)| stood.get(id).is_some_and(|z| crate::level_services::moves(*z, *to)));
         let ports = if moves { crate::level_services::ports(self)? } else { vec![] };
         self.op("level_edit", |db| {
             let before = crate::level_follow::elevations(db)?;

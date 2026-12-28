@@ -178,3 +178,48 @@ fn levels_that_move_together_are_one_step() {
     assert!(m.update_levels(&[(a, "A".into(), 1.0), (b, "A".into(), 4.0)]).is_err());
     assert_eq!(z(&m), [3.5, 6.3]);
 }
+
+/// L2 and L3 are linked 3 m apart.
+#[test]
+fn linked_levels_keep_their_distance_or_nothing_moves() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let l3 = m.add_level("L3", 6.0).unwrap();
+    let link = ConstraintSpec { kind: ConstraintKind::LevelGap, walls: vec![l2, l3], value: None };
+    m.add_constraint(&link).unwrap();
+    let is = |m: &Model, want: [f64; 2]| {
+        let z: Vec<f64> = m.level_list().unwrap().iter().map(|l| l.2).collect();
+        assert!(z.len() == 2 && z.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9), "{z:?}, not {want:?}");
+    };
+    m.update_levels(&[(l2, "L2".into(), 3.4), (l3, "L3".into(), 6.4)]).unwrap();
+    is(&m, [3.4, 6.4]);
+    let e = m.update_levels(&[(l2, "L2".into(), 3.8), (l3, "L3".into(), 6.9)]).unwrap_err();
+    assert!(matches!(e, Error::Conflict(_)) && e.to_string().contains("level_gap"), "{e}");
+    is(&m, [3.4, 6.4]);
+    // the linked one follows when it is not in the list
+    m.update_levels(&[(l2, "L2".into(), 3.5)]).unwrap();
+    is(&m, [3.5, 6.5]);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    is(&m, [3.0, 6.0]);
+}
+
+/// Two levels that come to stand at one height leave the wall between them no height.
+#[test]
+fn a_wall_left_without_height_refuses_all_the_levels() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("A", 0.0).unwrap();
+    let b = m.add_level("B", 3.0).unwrap();
+    let c = m.add_level("C", 6.0).unwrap();
+    let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let w = WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: a, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let w = m.add_wall(&w).unwrap();
+    let was = m.level_list().unwrap();
+    for low in [3.5, 3.0] {
+        let e = m.update_levels(&[(a, "A1".into(), 3.5), (b, "B1".into(), low), (c, "C1".into(), 9.0)]).unwrap_err();
+        assert!(matches!(e, Error::Conflict(_)) && e.to_string().contains("top_level"), "{e}");
+        assert_eq!(m.level_list().unwrap(), was, "names and elevations stay");
+        let h: f64 = m.sql().query_row("SELECT height FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        assert_eq!(h, 3.0);
+    }
+}
