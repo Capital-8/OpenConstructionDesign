@@ -5,6 +5,8 @@
 usage: python tools/icons/r_extra.py [<assets/icons_r>]
 Each glyph is drawn on the 16, 20 and 24 grids; the 32 master is the 16 drawing at scale 2,
 as in the pack. Solid colours are written for light and mapped to dark."""
+import math
+import re
 import sys
 from pathlib import Path
 
@@ -148,9 +150,43 @@ def coordination(m):
     return [("body", left, GLASS), ("body", right, LEFT), ("body", front, AMBER_HI)], front, None
 
 
+def on_grid(d, m):
+    """Path data drawn on the 24 grid (absolute M L H V Z only) moved to the half pixels of `m`."""
+    return re.sub(r"[\d.]+", lambda v: f"{math.floor(float(v[0]) * m / 24) + 0.5:g}", d) if m != 24 else d
+
+
+# ERP tab, line styles only (Solid: solid_erp.py): accent body, other strokes.
+ERP = {
+    "erp-connect": ("M14.5 5.5H21.5V18.5H14.5Z", "M9.5 7.5H2.5V16.5H9.5Z", "M9.5 9.5H14.5M9.5 14.5H14.5"),
+    "erp-disconnect": ("M15.5 2.5H21.5V11.5H15.5Z", "M7.5 3.5H2.5V11.5H7.5Z", "M7.5 5.5H10.5M7.5 9.5H10.5",
+                       "M14.5 15.5L20.5 21.5M20.5 15.5L14.5 21.5"),
+    "program-get": ("M2.5 2.5H21.5V21.5H2.5Z", "M2.5 7.5H21.5", "M12.5 10.5V18.5", "M9.5 15.5L12.5 18.5L15.5 15.5"),
+    "erp-send": ("M2.5 10.5L21.5 2.5L15.5 21.5L9.5 14.5Z", "M21.5 2.5L9.5 14.5"),
+    "erp-last": ("M2.5 3.5H20.5V11.5H2.5Z", "M20.5 11.5V3.5H2.5V19.5H9.5", "M9.5 3.5V8.5H13.5V3.5",
+                 "M12.5 17.5L15.5 20.5L21.5 14.5"),
+    "erp-revisions": ("M2.5 10.5H15.5V21.5H2.5Z", "M5.5 10.5V6.5H18.5V17.5H15.5", "M8.5 6.5V2.5H21.5V13.5H18.5"),
+    "erp-progress": ("M2.5 3.5H12.5V7.5H2.5Z", "M6.5 10.5H17.5V14.5H6.5Z", "M12.5 17.5H21.5V21.5H12.5Z"),
+    "erp-element": ("M8.5 6.5L14.5 9.5V17.5L8.5 21.5L2.5 17.5V9.5Z", "M2.5 9.5L8.5 13.5L14.5 9.5M8.5 13.5V21.5",
+                    "M16.5 7.5L21.5 2.5", "M17.5 2.5H21.5V6.5"),
+    "erp-open": ("M2.5 6.5H18.5V21.5H2.5Z", "M10.5 6.5H2.5V21.5H18.5V14.5", "M2.5 10.5H8.5", "M12.5 11.5L21.5 2.5",
+                 "M16.5 2.5H21.5V7.5"),
+}
+# the accent body of these is cut by a mark, so its outline is not drawn
+CUT = {"erp-last", "erp-open"}
+
+
+def erp(name):
+    def draw(m):
+        body, *rest = (on_grid(d, m) for d in ERP[name])
+        lines = rest if name in CUT else [body, *rest]
+        return [("body", body, WHITE)], body, lines
+
+    return draw
+
+
 GLYPHS = {"model-check": model_check, "assembly-sheet": assembly_sheet, "gbxml-out": gbxml_out,
           "idf-out": idf_out, "check-shield": check_shield, "layout-reset": layout_reset,
-          "render-out": render_out, "coordination": coordination}
+          "render-out": render_out, "coordination": coordination, **{n: erp(n) for n in ERP}}
 
 
 def svg(name, style, size):

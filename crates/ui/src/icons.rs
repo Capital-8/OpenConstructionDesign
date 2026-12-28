@@ -246,6 +246,15 @@ fn older(name: &str) -> &str {
         "model-check" => "check",
         "layout-reset" => "chevron-left",
         "render-out" => "gltf-out",
+        "erp-connect" => "link-add",
+        "erp-disconnect" => "disconnect",
+        "program-get" => "import",
+        "erp-send" => "deliver",
+        "erp-last" => "check",
+        "erp-revisions" => "compare-version",
+        "erp-progress" => "phases",
+        "erp-element" => "component",
+        "erp-open" => "open",
         _ => name,
     }
 }
