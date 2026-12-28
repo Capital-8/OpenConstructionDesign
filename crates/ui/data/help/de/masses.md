@@ -4,7 +4,7 @@
 @commands mass.extrude mass.revolve mass.sweep mass.blend mass.swept_blend mass.void mass.push_pull mass.fillet mass.chamfer mass.shell mass.offset mass.split_face mass.push_region mass.draft mass.paint
 @see mass_booleans mass_by_face views_3d
 
-Die Registerkarte "Formen" dient dem konzeptionellen Volumenentwurf. Eine Form ist ein Volumenkörper mit stabilen Flächen; auf ihren Flächen werden später Wände, Decken, Dächer und Vorhangfassaden aufgebaut.
+Die Registerkarte "Volumenmodell" dient dem konzeptionellen Volumenentwurf. Eine Form ist ein Volumenkörper mit stabilen Flächen; auf ihren Flächen werden später Wände, Decken, Dächer und Vorhangfassaden aufgebaut.
 
 ## steps
 1. [[cmd:mass.extrude]] ausführen und die Konturpunkte im Grundriss anklicken; `Enter` schließt die Kontur, danach die Höhe eingeben. Weitere Möglichkeiten: [[cmd:mass.revolve]] (Mittelpunkt, Radius, Höhe), [[cmd:mass.sweep]] (Pfad, Querschnittsgröße), [[cmd:mass.blend]], [[cmd:mass.swept_blend]].
