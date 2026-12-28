@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: nothing is selected. Select elements first, then run it again.",
  "cmd_noeffect.type": "{name} does not work on the selected {what}. Select elements it applies to.",
  "cmd_noeffect.hidden": "{name}: nothing is temporarily hidden or isolated.",
- "cmd_noeffect.none": "{name} changed nothing. Check the selection and the active level."
+ "cmd_noeffect.none": "{name} changed nothing. Check the selection and the active level.",
+ "cmd_noeffect.pinned": "{name} changed nothing: the selection holds pinned elements. Unpin them first.",
+ "cmd_noeffect.cat_hidden": "{name}: this category is hidden in the view, so new elements will not show. Turn it on in the view's visibility settings.",
+ "cmd_noeffect.isolated": "{name}: the view shows only isolated elements, so new elements will not show. Reset the temporary hide first.",
+ "cmd_noeffect.filtered": "Not selected: the selection filter skips this category. Change the filter on the status bar.",
+ "cmd_noeffect.skip_pinned": "Not selected: the element is pinned. Allow selecting pinned items on the status bar."
 }

@@ -129,8 +129,29 @@ pub fn hover_cached(ed: &Editor, vis: &Vis, p: V2) -> Option<Sel> {
 /// A plan click that sees the view's visibility, as hover does.
 pub fn click(ed: &mut Editor, vis: &Vis, p: V2) {
     ed.pick_filter.vis = vis.any().then(|| Arc::new(vis.clone()));
+    let skipped = skipped_at(ed, p);
     ed.handle(crate::wall_tool::Event::Click(p));
     ed.pick_filter.vis = None;
+    if let Some(key) = skipped.filter(|_| ed.selection.is_empty()) {
+        ed.say(crate::status::Severity::Refusal, crate::tr(key, &[]));
+    }
+}
+
+/// Why a select click at `p` passes over the visible element under it: the status bar filter.
+fn skipped_at(ed: &Editor, p: V2) -> Option<&'static str> {
+    let f = &ed.pick_filter;
+    if ed.tool_armed() || ed.opening_mode || (f.off.is_empty() && !f.skip_pinned) {
+        return None;
+    }
+    if ed.pick_at(p, &|s| f.allows(ed, s)).is_some() {
+        return None;
+    }
+    let s = ed.pick_at(p, &|s| f.vis.as_ref().is_none_or(|v| v.visible(ed, s)))?;
+    Some(if f.off.contains(selection::category(ed, s)) {
+        "cmd_noeffect.filtered"
+    } else {
+        "cmd_noeffect.skip_pinned"
+    })
 }
 
 /// 3D hits a pick may take, nearest first (hover, Tab cycle and click use this list).
@@ -294,6 +315,16 @@ mod tests {
     use crate::wall_tool::{Event, Mode};
     use ddc_geom::v2;
     use ddc_model::OpeningSpec;
+
+    #[test]
+    fn a_click_the_filter_passes_over_says_so() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        ed.set_mode(Mode::Select);
+        ed.pick_filter.off.insert("wall");
+        click(&mut ed, &Vis::default(), v2(2.0, 0.0));
+        assert_eq!(ed.status.as_deref(), Some(crate::tr("cmd_noeffect.filtered", &[]).as_str()));
+    }
 
     fn scene() -> (Editor, i64, i64, i64) {
         let mut ed = Editor::new_in_memory().unwrap();

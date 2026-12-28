@@ -946,6 +946,7 @@ impl EditorApp {
         self.reveal_tool_tab(id);
         if ok {
             self.explain_no_effect(id, before.as_ref(), was_active);
+            self.warn_unseen(id, was_active);
         }
         // the entry this command wrote while running; its toast may offer Undo for it alone
         if let Some(e) = self.ed.entry_since(pushes) {

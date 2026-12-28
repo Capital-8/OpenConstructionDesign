@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: Nichts ist ausgewählt. Wählen Sie zuerst Elemente aus und starten Sie den Befehl erneut.",
  "cmd_noeffect.type": "{name} funktioniert nicht für die gewählte Auswahl ({what}). Wählen Sie passende Elemente aus.",
  "cmd_noeffect.hidden": "{name}: Es ist nichts vorübergehend ausgeblendet oder isoliert.",
- "cmd_noeffect.none": "{name} hat nichts verändert. Prüfen Sie die Auswahl und das aktive Geschoss."
+ "cmd_noeffect.none": "{name} hat nichts verändert. Prüfen Sie die Auswahl und das aktive Geschoss.",
+ "cmd_noeffect.pinned": "{name} hat nichts verändert: Die Auswahl enthält fixierte Elemente. Lösen Sie zuerst die Fixierung.",
+ "cmd_noeffect.cat_hidden": "{name}: Diese Kategorie ist in der Ansicht ausgeblendet, neue Elemente sind daher nicht zu sehen. Blenden Sie sie in den Sichtbarkeitseinstellungen der Ansicht ein.",
+ "cmd_noeffect.isolated": "{name}: Die Ansicht zeigt nur isolierte Elemente, neue sind daher nicht zu sehen. Setzen Sie zuerst das temporäre Ausblenden zurück.",
+ "cmd_noeffect.filtered": "Nicht ausgewählt: Der Auswahlfilter überspringt diese Kategorie. Ändern Sie den Filter in der Statusleiste.",
+ "cmd_noeffect.skip_pinned": "Nicht ausgewählt: Das Element ist fixiert. Erlauben Sie in der Statusleiste die Auswahl fixierter Elemente."
 }

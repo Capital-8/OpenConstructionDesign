@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: midagi pole valitud. Valige elemendid ja käivitage käsk uuesti.",
  "cmd_noeffect.type": "{name} ei tööta valitud elemendiga ({what}). Valige sobivad elemendid.",
  "cmd_noeffect.hidden": "{name}: midagi ei ole ajutiselt peidetud ega isoleeritud.",
- "cmd_noeffect.none": "{name} ei muutnud midagi. Kontrollige valikut ja aktiivset korrust."
+ "cmd_noeffect.none": "{name} ei muutnud midagi. Kontrollige valikut ja aktiivset korrust.",
+ "cmd_noeffect.pinned": "{name} ei muutnud midagi: valikus on kinnitatud elemente. Vabastage need esmalt.",
+ "cmd_noeffect.cat_hidden": "{name}: see kategooria on vaates peidetud, seega uusi elemente näha ei ole. Lülitage see vaate nähtavuse sätetes sisse.",
+ "cmd_noeffect.isolated": "{name}: vaates on näha ainult isoleeritud elemendid, seega uusi näha ei ole. Tühistage esmalt ajutine peitmine.",
+ "cmd_noeffect.filtered": "Ei valitud: valikufilter jätab selle kategooria vahele. Muutke filtrit olekuribal.",
+ "cmd_noeffect.skip_pinned": "Ei valitud: element on kinnitatud. Lubage olekuribal kinnitatud elementide valimine."
 }

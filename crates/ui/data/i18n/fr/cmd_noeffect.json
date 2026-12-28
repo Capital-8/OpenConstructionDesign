@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name} : rien n'est sélectionné. Sélectionnez des éléments, puis relancez la commande.",
  "cmd_noeffect.type": "{name} ne fonctionne pas sur la sélection ({what}). Sélectionnez des éléments adaptés.",
  "cmd_noeffect.hidden": "{name} : aucun élément n'est temporairement masqué ou isolé.",
- "cmd_noeffect.none": "{name} n'a rien modifié. Vérifiez la sélection et le niveau actif."
+ "cmd_noeffect.none": "{name} n'a rien modifié. Vérifiez la sélection et le niveau actif.",
+ "cmd_noeffect.pinned": "{name} n'a rien modifié : la sélection contient des éléments épinglés. Désépinglez-les d'abord.",
+ "cmd_noeffect.cat_hidden": "{name} : cette catégorie est masquée dans la vue, les nouveaux éléments ne seront pas visibles. Activez-la dans la visibilité de la vue.",
+ "cmd_noeffect.isolated": "{name} : la vue n'affiche que les éléments isolés, les nouveaux ne seront pas visibles. Annulez d'abord le masquage temporaire.",
+ "cmd_noeffect.filtered": "Non sélectionné : le filtre de sélection ignore cette catégorie. Modifiez le filtre dans la barre d'état.",
+ "cmd_noeffect.skip_pinned": "Non sélectionné : l'élément est épinglé. Autorisez la sélection des éléments épinglés dans la barre d'état."
 }

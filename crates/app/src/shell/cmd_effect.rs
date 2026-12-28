@@ -89,10 +89,47 @@ impl EditorApp {
                 }
             }
         }
+        let pinned = |s: &crate::editor::Sel| {
+            crate::clip_tools::sel_item(*s).is_some_and(|(k, id)| self.ed.model.is_pinned(&k, id).unwrap_or(false))
+        };
+        if !ctx.is_empty() && self.ed.selection.iter().any(pinned) {
+            return ("cmd_noeffect.pinned", vec![name]);
+        }
         if self.ed.levels().is_empty() {
             return ("cmd_noeffect.level", vec![name]);
         }
         ("cmd_noeffect.none", vec![name])
+    }
+
+    /// A drawing tool whose result the active view would not show says so as it starts.
+    pub(super) fn warn_unseen(&mut self, id: &str, was_active: bool) {
+        let id = self.sh.reg.resolve(id).to_string();
+        let cat = match id.as_str() {
+            "arch.wall" | "str.wall" => "wall",
+            "arch.door" => "door",
+            "arch.window" => "window",
+            "arch.floor" => "slab",
+            "arch.roof" => "roof",
+            "arch.ceiling" => "ceiling",
+            "arch.column" => "col",
+            "arch.stair" => "stair",
+            "arch.railing" => "railing",
+            "arch.room" => "room",
+            _ => return,
+        };
+        if was_active || self.active_command() != Some(id.as_str()) {
+            return;
+        }
+        let view = crate::view_gfx_ui::active_view(self);
+        let off = crate::view_gfx_ui::layer(&self.ed, view).paint.hidden_cats.iter().any(|c| c == cat);
+        let isolated = !self.view3d && self.section.is_none() && matches!(self.plan.b.vis.temp, crate::isolate::Temp::Isolate(_));
+        let key = match (off, isolated) {
+            (true, _) => "cmd_noeffect.cat_hidden",
+            (false, true) => "cmd_noeffect.isolated",
+            _ => return,
+        };
+        let msg = self.sh.cat.tf(key, &[("name", self.label(&id).as_str())]);
+        self.ed.say(Severity::Refusal, msg);
     }
 
     /// After `id` ran: when it succeeded and nothing a person could see changed, say why.
@@ -181,6 +218,26 @@ mod tests {
         }
         assert!(a.run("mod.reveal"));
         let want = a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label("mod.reveal").as_str())]);
+        assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
+    }
+
+    #[test]
+    fn a_pinned_selection_is_named_as_the_reason() {
+        let mut a = app();
+        let w = room(&mut a);
+        a.ed.model.pin(&[("wall", w)]).unwrap();
+        a.ed.selection = vec![Sel::Wall(w)];
+        assert_eq!(a.no_effect_reason("mod.join").0, "cmd_noeffect.pinned");
+    }
+
+    #[test]
+    fn a_tool_for_a_hidden_category_warns() {
+        let mut a = app();
+        let v = crate::view_gfx_ui::active_view(&a);
+        a.ed.model.set_view_category_visible(v, "wall", false).unwrap();
+        a.ed.reload().unwrap();
+        assert!(a.run("arch.wall"));
+        let want = a.sh.cat.tf("cmd_noeffect.cat_hidden", &[("name", a.label("arch.wall").as_str())]);
         assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
     }
 

@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.5
+
+### Fixed
+
+- A click that the selection filter passes over, a drawing tool whose category is hidden or whose view shows isolated elements only, and a command refused by pinned elements now say why and what to do.
+
 ## 2.1.4 (2026-12-28)
 
 ### New

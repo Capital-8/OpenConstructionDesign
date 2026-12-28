@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: nic není vybráno. Vyberte prvky a spusťte příkaz znovu.",
  "cmd_noeffect.type": "{name} nefunguje s vybraným prvkem ({what}). Vyberte vhodné prvky.",
  "cmd_noeffect.hidden": "{name}: nic není dočasně skryto ani izolováno.",
- "cmd_noeffect.none": "{name} nic nezměnil. Zkontrolujte výběr a aktivní podlaží."
+ "cmd_noeffect.none": "{name} nic nezměnil. Zkontrolujte výběr a aktivní podlaží.",
+ "cmd_noeffect.pinned": "{name} nic nezměnil: výběr obsahuje připíchnuté prvky. Nejprve je odepněte.",
+ "cmd_noeffect.cat_hidden": "{name}: tato kategorie je v pohledu skrytá, takže nové prvky nebudou vidět. Zapněte ji v nastavení viditelnosti pohledu.",
+ "cmd_noeffect.isolated": "{name}: pohled ukazuje jen izolované prvky, takže nové nebudou vidět. Nejprve zrušte dočasné skrytí.",
+ "cmd_noeffect.filtered": "Nevybráno: filtr výběru tuto kategorii přeskakuje. Změňte filtr na stavovém řádku.",
+ "cmd_noeffect.skip_pinned": "Nevybráno: prvek je připíchnutý. Povolte na stavovém řádku výběr připíchnutých prvků."
 }
