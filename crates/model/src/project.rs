@@ -139,15 +139,16 @@ pub(crate) fn private_copy(
     backup_into(&db, work, false, on_step)
 }
 
-/// A log left beside the target would replay over the new file: merge it into the old file
-/// first. Failing here stops the save with the old file intact.
+/// A log left beside the target would replay over the new file: merge a `-wal` into the old file
+/// or roll its `-journal` back first. Failing here stops the save with the old file intact.
 fn settle_log(dst: &Path) -> Result<(), Error> {
-    if !side(dst, "-wal").exists() {
+    if !side(dst, "-wal").exists() && !side(dst, "-journal").exists() {
         return Ok(());
     }
     let db = Connection::open(dst)?;
     db.busy_timeout(Duration::from_secs(2))?;
-    db.execute_batch("PRAGMA journal_mode=DELETE;")?;
+    // the read is what rolls a journal back
+    db.execute_batch("PRAGMA journal_mode=DELETE; SELECT count(*) FROM sqlite_master;")?;
     db.close().map_err(|(_, e)| Error::Db(e))?;
     if side(dst, "-wal").exists() {
         return Err(Error::Invalid(format!("{} is in use", dst.display())));
@@ -254,9 +255,22 @@ fn replace(
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
     settle_log(dst)?;
+    cut("settled");
     replace_file(tmp, dst, RENAME_WAIT, on_step)?;
+    cut("renamed");
     remove_stale_temps(dst);
     Ok(())
+}
+
+#[cfg(test)]
+thread_local!(static CUT: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") });
+
+/// Test seam: the program dies at the named step of a save on this thread, nothing is cleaned up.
+fn cut(_step: &str) {
+    #[cfg(test)]
+    if CUT.get() == _step {
+        panic!("cut at {_step}");
+    }
 }
 
 pub(crate) fn safe_write(
@@ -267,9 +281,11 @@ pub(crate) fn safe_write(
     let tmp = file::tmp_path(dst);
     let mut res = backup_into(src, &tmp, true, &mut *on_step);
     if res.is_ok() {
+        cut("copied");
         res = file::stamp_checksum(&tmp);
     }
     if res.is_ok() {
+        cut("stamped");
         res = replace(&tmp, dst, on_step);
     }
     if res.is_err() {
@@ -712,6 +728,69 @@ mod tests {
         let o = open_project_copy(&dst, &d.join("w2.ddc"), true, &mut go).unwrap();
         assert!(levels(&o.model) >= 3, "a whole state, never a torn one");
         drop((m, o));
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_save_cut_at_any_step_leaves_a_whole_file_and_the_next_save_works() {
+        for step in ["copying", "copied", "stamped", "settled", "renamed"] {
+            let d = dir(&format!("cut-{step}"));
+            let (work, dst) = (d.join("work.ddc"), d.join("p.ddc"));
+            let mut m = working(&work, 1);
+            save_project_file(&work, &dst, &mut go).unwrap();
+            let old = fs::read(&dst).unwrap();
+            m.add_level("new", 9.0).unwrap();
+            CUT.set(step);
+            let died = std::panic::catch_unwind(|| {
+                save_project_file(&work, &dst, &mut |_, _| {
+                    cut("copying");
+                    Ok(())
+                })
+            });
+            CUT.set("");
+            assert!(died.is_err(), "{step}: the cut was reached");
+            let renamed = step == "renamed";
+            assert_eq!(fs::read(&dst).unwrap() == old, !renamed, "{step}: the old file or the new one");
+            assert_eq!(file::verify_file(&dst).unwrap(), file::Verified::Ok, "{step}");
+            assert_eq!(levels(&m), 2, "{step}: the edit is in the working file");
+            save_project_file(&work, &dst, &mut go).unwrap();
+            no_temp(&d);
+            let db = Connection::open(&dst).unwrap();
+            let n: i64 = db.query_row("SELECT count(*) FROM level", [], |r| r.get(0)).unwrap();
+            assert_eq!(n, 2, "{step}");
+            drop((db, m));
+            let _ = fs::remove_dir_all(d);
+        }
+    }
+
+    /// Another program died in a transaction on the file: its journal belongs to the old content.
+    #[test]
+    fn a_journal_left_beside_the_file_does_not_roll_back_into_the_new_one() {
+        let d = dir("hot-journal");
+        let (work, live, dst) = (d.join("work.ddc"), d.join("live.ddc"), d.join("p.ddc"));
+        let mut m = working(&work, 1);
+        save_project_file(&work, &live, &mut go).unwrap();
+        let db = Connection::open(&live).unwrap();
+        // one page of cache: changed pages and their journal reach the disk before the commit
+        db.execute_batch(
+            "PRAGMA cache_size=1; BEGIN IMMEDIATE; CREATE TABLE filler(x);
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<500)
+             INSERT INTO filler SELECT randomblob(2000) FROM n;",
+        )
+        .unwrap();
+        fs::copy(&live, &dst).unwrap();
+        fs::copy(side(&live, "-journal"), side(&dst, "-journal")).unwrap();
+        db.execute_batch("ROLLBACK;").unwrap();
+        drop(db);
+        assert_ne!(fs::read(side(&dst, "-journal")).unwrap()[0], 0, "the journal is a live one");
+        m.add_level("new", 9.0).unwrap();
+        save_project_file(&work, &dst, &mut go).unwrap();
+        assert!(!side(&dst, "-journal").exists());
+        assert_eq!(file::verify_file(&dst).unwrap(), file::Verified::Ok);
+        let db = Connection::open(&dst).unwrap();
+        let n: i64 = db.query_row("SELECT count(*) FROM level", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 2);
+        drop((db, m));
         let _ = fs::remove_dir_all(d);
     }
 
