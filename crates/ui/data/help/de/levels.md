@@ -8,7 +8,7 @@ Geschosse legen Höhen fest: Wände, Decken und Grundrisse sind an sie gebunden.
 
 ## steps
 1. Geschosse wechseln und ihre Höhenkoten im Projektbrowser oder in einem Schnitt / einer Ansicht ansehen ([[topic:sections_elevations]]).
-2. [[cmd:mgr.level]] (`LV`) ausführen: Der Dialog "Neues Geschoss" fragt nach einem Namen und einer Höhenkote in Metern (zum Beispiel `3,000`); das Geschoss wird erzeugt und aktiviert.
+2. [[cmd:mgr.level]] (`LV`) ausführen: Der Dialog "Neues Geschoss" fragt nach Name, Höhenlage und Geschosshöhe; beide Höhen folgen einander, und der Name folgt der Höhenlage, bis Sie einen eingeben. Unter "Bezugsgeschoss" wählen Sie, wovon die Höhenlage gemessen wird; "Planblatt mit Grundriss anlegen" legt den Grundriss zugleich auf ein Planblatt. Das Geschoss wird erzeugt und aktiviert.
 3. Ein Grundriss gehört immer zum aktiven Geschoss; [[cmd:view.plan]] kehrt zum Grundriss zurück.
 4. [[cmd:mgr.level_rename]] (`LR`) öffnet den Dialog "Geschoss" für das aktuelle Geschoss (Name und Höhenkote); [[cmd:mgr.level_delete]] (`LX`) löscht das aktuelle Geschoss.
 5. Geschosse mit `Ctrl+PageUp` / `Ctrl+PageDown` wechseln.
