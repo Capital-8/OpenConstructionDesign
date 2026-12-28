@@ -48,5 +48,6 @@
  "deliver.toast.show": "Mostrar",
  "deliver.job.ifc": "Escribiendo el archivo IFC",
  "deliver.card.after": "Tras Aplicar, escriba estos archivos",
- "deliver.card.folder": "en {dir}"
+ "deliver.card.folder": "en {dir}",
+ "deliver.busy": "Archivos no escritos: otra entrega sigue en curso. Cuando termine, abra «Planos y archivos» en la pestaña Datos."
 }

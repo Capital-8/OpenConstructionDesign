@@ -48,5 +48,6 @@
  "deliver.toast.show": "Show",
  "deliver.job.ifc": "Writing the IFC file",
  "deliver.card.after": "After Apply, write these files",
- "deliver.card.folder": "to {dir}"
+ "deliver.card.folder": "to {dir}",
+ "deliver.busy": "Files not written: another delivery is still running. Open “Drawings and files” on the Data tab when it ends."
 }
