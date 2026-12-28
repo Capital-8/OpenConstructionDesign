@@ -44,6 +44,7 @@ mod pens_ui_tests;
 #[cfg(test)]
 mod doc_lang_tests;
 mod issue;
+mod levels_dlg;
 mod print;
 mod print_job;
 pub(crate) use print_job::write_or_beside;
@@ -134,6 +135,8 @@ pub struct Sheets {
     pub props: Option<Props>,
     pub place: Option<Place>,
     pub sets: Option<Sets>,
+    /// "Sheets for levels": which levels, at what scale.
+    levels: Option<levels_dlg::LevelsDlg>,
     pub print: Option<Print>,
     stamp: Option<issue::StampEdit>,
     issue: Option<issue::Issue>,
@@ -2979,12 +2982,19 @@ pub struct LevelSheets {
     pub scale: f64,
     pub center: (f64, f64),
     pub set: String,
+    /// Crop of each level's plan: the building without the site around it, as a placed view has.
+    pub crops: Vec<Option<[f64; 4]>>,
 }
 
 impl LevelSheets {
     /// The model call of the command: one undo step; the new sheets.
     pub fn add(&self, m: &mut ddc_model::Model) -> Result<Vec<i64>, ddc_model::Error> {
-        Ok(m.add_plan_sheets_to_set(&self.set, &self.tpl, &self.levels, self.scale, self.center)?.1)
+        m.atomic("sheet_add_plan_set", |m| self.add_in(m))
+    }
+
+    /// The same settings for the one level `id`.
+    pub(crate) fn for_level(&self, id: i64) -> Self {
+        Self { levels: vec![id], crops: vec![], ..self.clone() }
     }
 
     /// The same inside a transaction the caller holds (an assistant plan's Apply).
@@ -2993,56 +3003,92 @@ impl LevelSheets {
         if set.is_empty() {
             return Err(ddc_model::Error::Invalid("sheet set name is empty".into()));
         }
-        Ok(m.plan_sheets_into_set(set, &self.tpl, &self.levels, self.scale, self.center)?.1)
+        let sheets = m.plan_sheets_into_set(set, &self.tpl, &self.levels, self.scale, self.center)?.1;
+        for (sheet, crop) in sheets.iter().zip(&self.crops) {
+            if crop.is_none() {
+                continue;
+            }
+            for (id, mut v) in m.viewports(*sheet)? {
+                v.crop = *crop;
+                m.update_viewport(id, &v)?;
+            }
+        }
+        Ok(sheets)
     }
+}
+
+fn level_plan(level: i64) -> ViewRef {
+    ViewRef::Plan { level, cut: DEFAULT_CUT }
+}
+
+/// The set level sheets go into: the one there already, also when it was named in another
+/// language of the program, so a second run never starts a second set.
+fn levels_set(ed: &Editor, ru: bool) -> String {
+    let names: Vec<String> = Lang::ALL.iter().map(|l| msg_in(*l, "sheets.levels_set", &[])).collect();
+    let sets = ed.model.sheet_sets().unwrap_or_default();
+    let own = msg(ru, "sheets.levels_set", &[]);
+    if sets.iter().any(|s| s.1 == own) {
+        return own;
+    }
+    sets.into_iter().map(|s| s.1).find(|n| names.contains(n)).unwrap_or(own)
+}
+
+/// Title block, paper and first number of new level sheets, modelled on sheet `model`.
+fn levels_tpl(ed: &Editor, ru: bool, model: Option<i64>) -> (SheetDef, (f64, f64)) {
+    let mut tpl = Props::new_with(ed, ru, model).def;
+    tpl.name = tr(ru, "shv.plan").into();
+    let paper = io::paper_size(&tpl.paper, tpl.landscape).unwrap_or((420.0, 297.0));
+    (tpl, paper)
 }
 
 /// The sheets "Sheets per level" would add now; None when every level's plan is on a sheet.
 pub fn level_sheets(ed: &Editor, ru: bool, model: Option<i64>) -> Option<LevelSheets> {
-    let levels: Vec<i64> = ed
-        .levels()
-        .into_iter()
-        .map(|l| l.0)
-        .filter(|l| {
-            ed.model
-                .placements(ViewRef::Plan {
-                    level: *l,
-                    cut: DEFAULT_CUT,
-                })
-                .map(|p| p.is_empty())
-                .unwrap_or(true)
-        })
-        .collect();
+    let levels: Vec<i64> = ed.levels().into_iter().map(|l| l.0).filter(|l| on_no_sheet(ed, *l)).collect();
     if levels.is_empty() {
         return None;
     }
-    let mut tpl = Props::new_with(ed, ru, model).def;
-    tpl.name = tr(ru, "shv.plan").into();
-    let paper = io::paper_size(&tpl.paper, tpl.landscape).unwrap_or((420.0, 297.0));
-    let scale = levels
-        .iter()
-        .map(|l| {
-            auto_scale(
-                ed,
-                ViewRef::Plan {
-                    level: *l,
-                    cut: DEFAULT_CUT,
-                },
-                paper,
-            )
-        })
-        .fold(0.0, f64::max);
+    let (_, paper) = levels_tpl(ed, ru, model);
+    let scale = levels.iter().map(|l| auto_scale(ed, level_plan(*l), paper)).fold(0.0, f64::max);
+    Some(level_sheets_at(ed, ru, model, levels, scale))
+}
+
+fn on_no_sheet(ed: &Editor, level: i64) -> bool {
+    ed.model.placements(level_plan(level)).map_or(true, |p| p.is_empty())
+}
+
+/// Sheets for the given levels at 1:`scale`.
+fn level_sheets_at(ed: &Editor, ru: bool, model: Option<i64>, levels: Vec<i64>, scale: f64) -> LevelSheets {
+    let (tpl, paper) = levels_tpl(ed, ru, model);
     let center = free_center(paper.0, paper.1);
-    let set = msg(ru, "sheets.levels_set", &[]);
-    Some(LevelSheets { levels, tpl, scale, center, set })
+    let crop = |l: &i64| {
+        let view = level_plan(*l);
+        framing(ed, &tpl, &ViewportDef { sheet: 0, view, scale, center, crop: None, title: String::new() })
+    };
+    let crops = levels.iter().map(crop).collect();
+    LevelSheets { levels, tpl, scale, center, set: levels_set(ed, ru), crops }
+}
+
+/// The sheet a level that does not exist yet will get, see [`LevelSheets::for_level`]: at the scale
+/// of the level plans already on sheets, else the one that fits the current level.
+pub(crate) fn new_level_sheet(ed: &Editor, ru: bool) -> LevelSheets {
+    let model = active();
+    let last = "SELECT scale FROM viewport WHERE level IS NOT NULL ORDER BY id DESC LIMIT 1";
+    let scale = ed.model.sql().query_row(last, [], |r| r.get::<_, f64>(0)).ok();
+    let scale = scale.unwrap_or_else(|| auto_scale(ed, level_plan(ed.level), levels_tpl(ed, ru, model).1));
+    level_sheets_at(ed, ru, model, vec![], scale)
 }
 
 /// "Sheets per level" modelled on sheet `model`, as one undo step; the new sheets (empty when
 /// every level's plan is on a sheet already).
 pub fn add_level_sheets(ed: &mut Editor, ru: bool, model: Option<i64>) -> Result<Vec<i64>, String> {
-    let Some(plan) = level_sheets(ed, ru, model) else {
-        return Ok(vec![]);
-    };
+    match level_sheets(ed, ru, model) {
+        Some(plan) => add_sheets(ed, ru, plan),
+        None => Ok(vec![]),
+    }
+}
+
+/// The sheets of `plan` as one undo step; their ids.
+fn add_sheets(ed: &mut Editor, ru: bool, plan: LevelSheets) -> Result<Vec<i64>, String> {
     let before: Vec<i64> = ed
         .model
         .sheets()
@@ -3053,30 +3099,6 @@ pub fn add_level_sheets(ed: &mut Editor, ru: bool, model: Option<i64>) -> Result
     op_in(ed, ru, move |m| plan.add(m).map(|_| ()))?;
     let sheets = ed.model.sheets().unwrap_or_default();
     Ok(sheets.into_iter().map(|s| s.0).filter(|i| !before.contains(i)).collect())
-}
-
-/// "Sheets per level": a sheet for each level that has no plan on any sheet, modelled on the open sheet.
-fn sheets_for_levels(app: &mut EditorApp) {
-    let ru = app.sh.cat.lang == Lang::Ru;
-    let scale = level_sheets(&app.ed, ru, active()).map(|p| p.scale);
-    match add_level_sheets(&mut app.ed, ru, active()) {
-        Ok(new) if new.is_empty() => {
-            let m = tr(ru, "shv.every_level_plan_is_already_on_a_s");
-            app.sh.toasts.push(Level::Info, m, None);
-        }
-        Ok(new) => {
-            let first = new[0];
-            with(|st| open_sheet(st, first));
-            let m = format!(
-                "{}: {} · 1:{}",
-                tr(ru, "shv.sheets_created"),
-                new.len(),
-                scale.unwrap_or_default()
-            );
-            app.sh.toasts.push(Level::Success, m, None);
-        }
-        Err(e) => app.sh.toasts.push(Level::Error, e, None),
-    }
 }
 
 fn cmd_new(app: &mut EditorApp) {
@@ -3304,7 +3326,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.sheet_set", cmd_sets);
     app.register_command("view.sheet_duplicate", cmd_duplicate);
     app.register_command("view.sheet_duplicate_title", cmd_duplicate_title);
-    app.register_command("view.sheets_for_levels", sheets_for_levels);
+    app.register_command("view.sheets_for_levels", levels_dlg::open);
     app.register_command("view.drawing_set", dset::cmd_drawing_set);
     app.register_command("view.print_sheets", cmd_print);
     app.register_command("data.export_pdf", cmd_print);
@@ -3360,6 +3382,11 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut s) = with(|s| s.sets.take()) {
         if sets_window(ctx, &mut app.ed, ru, &mut s) {
             with(|st| st.sets = Some(s));
+        }
+    }
+    if let Some(mut d) = with(|s| s.levels.take()) {
+        if levels_dlg::window(ctx, app, ru, &mut d) {
+            with(|s| s.levels = Some(d));
         }
     }
     if let Some(mut p) = with(|s| s.print.take()) {

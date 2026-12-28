@@ -115,6 +115,65 @@ pub(crate) struct PlacedMemo {
     pub(crate) lookups: usize,
 }
 
+/// How far below zero the level under a new one has to stand to count as a basement, m.
+const BASEMENT: f64 = 1.5;
+
+/// The number a level name counts with: the text before it, its digits, the text after it. A number
+/// at the end ("Level 2", "L02") or in front ("1. OG", "2 floor"); not the digits of an elevation
+/// ("Roof +9.00") nor an English ordinal ("1st floor").
+fn numbered(name: &str) -> Option<(&str, &str, &str)> {
+    let decimal = |s: &str| {
+        let mut c = s.chars().rev();
+        matches!(c.next(), Some('.' | ',')) && c.next().is_some_and(|d| d.is_ascii_digit())
+    };
+    let tail = name.len() - name.bytes().rev().take_while(u8::is_ascii_digit).count();
+    if tail < name.len() {
+        let stem = &name[..tail];
+        // "UG -1" and "+3" are heights in words, "Block-1" is a count
+        let sign = stem.strip_suffix('-').is_some_and(|s| !s.ends_with(char::is_alphanumeric));
+        return (!decimal(stem) && !sign && !stem.ends_with(['+', '\u{b1}'])).then_some((stem, &name[tail..], ""));
+    }
+    let head = name.bytes().take_while(u8::is_ascii_digit).count();
+    let (n, rest) = name.split_at(head);
+    let mut c = rest.chars();
+    let own = match c.next() {
+        Some('.' | ',') => !c.next().is_some_and(|d| d.is_ascii_digit()),
+        Some(d) => !d.is_ascii_alphabetic(),
+        None => false,
+    };
+    (head > 0 && own).then_some(("", n, rest))
+}
+
+/// Name of a new level at elevation `z` among `ls`: continues the numbering of the nearest level
+/// below; below all levels it is a "Basement N" name, and the first level above a basement does
+/// not go on with the basement's numbers. Taken names are skipped.
+pub fn next_name(ls: &[(i64, String, f64)], z: f64) -> String {
+    let free = |name: &dyn Fn(u64) -> String, from: u64| -> String {
+        let mut n = from;
+        while ls.iter().any(|l| l.1 == name(n)) {
+            n += 1;
+        }
+        name(n)
+    };
+    let below = ls.iter().filter(|l| l.2 < z).max_by(|a, b| a.2.total_cmp(&b.2));
+    let Some(below) = below else {
+        let name = |n: u64| crate::tr("level.auto_below", &[("n", n.to_string().as_str())]);
+        return free(&name, 1);
+    };
+    let ground = z > -0.001;
+    let continued = numbered(&below.1).filter(|_| !(ground && below.2 < -BASEMENT));
+    if let Some((stem, digits, rest)) = continued {
+        if let Ok(k) = digits.parse::<u64>() {
+            let width = digits.len();
+            let name = |n: u64| format!("{stem}{n:0width$}{rest}");
+            return free(&name, k.saturating_add(1));
+        }
+    }
+    let name = |n: u64| crate::tr("level.auto_name", &[("n", n.to_string().as_str())]);
+    let storeys = ls.iter().filter(|l| l.2 < z && !(ground && l.2 < -BASEMENT)).count();
+    free(&name, storeys as u64 + 1)
+}
+
 impl Editor {
     /// Key of every per-frame read cache: (revision, total_changes). Inside an open transaction
     /// each call is a new key, so nothing is cached: ROLLBACK keeps total_changes.
@@ -286,43 +345,9 @@ impl Editor {
         (self.next_level_name(z), (z * 1000.0).round() / 1000.0)
     }
 
-    /// Name of a new level at elevation `z`: continues the name of the nearest level below with its numbering;
-    /// below all levels it is a "Basement N" name; taken names are skipped.
+    /// Name of a new level at elevation `z`, see [`next_name`].
     pub fn next_level_name(&self, z: f64) -> String {
-        let ls = self.levels();
-        let free = |name: &dyn Fn(u64) -> String, from: u64| -> String {
-            let mut n = from;
-            while ls.iter().any(|l| l.1 == name(n)) {
-                n += 1;
-            }
-            name(n)
-        };
-        let below = ls
-            .iter()
-            .filter(|l| l.2 < z)
-            .max_by(|a, b| a.2.total_cmp(&b.2));
-        let Some(below) = below else {
-            let name = |n: u64| crate::tr("level.auto_below", &[("n", n.to_string().as_str())]);
-            return free(&name, 1);
-        };
-        let digits = below
-            .1
-            .chars()
-            .rev()
-            .take_while(char::is_ascii_digit)
-            .count();
-        let (stem, tail) = below.1.split_at(below.1.len() - digits);
-        match tail.parse::<u64>() {
-            Ok(k) => {
-                let width = tail.len();
-                let name = |n: u64| format!("{stem}{n:0width$}");
-                free(&name, k + 1)
-            }
-            Err(_) => {
-                let name = |n: u64| crate::tr("level.auto_name", &[("n", n.to_string().as_str())]);
-                free(&name, ls.iter().filter(|l| l.2 < z).count() as u64 + 1)
-            }
-        }
+        next_name(&self.levels(), z)
     }
 
     /// A new level (becomes active); one undo.
@@ -358,6 +383,31 @@ impl Editor {
             }
             Err(e) => Err(crate::tr("level.err_create", &[("e", &e.to_string())])),
         }
+    }
+
+    /// As `try_add_level`, and the plan of the new level goes on a sheet of its own: one undo step
+    /// takes back both.
+    pub fn try_add_level_with_sheet(&mut self, name: &str, elevation: f64, ru: bool) -> Result<i64, String> {
+        let name = name.trim().to_string();
+        if name.is_empty() || !elevation.is_finite() {
+            return Err(crate::tr("level.need_name", &[]));
+        }
+        self.level_name_free(None, &name)?;
+        let sheet = crate::sheet_view::new_level_sheet(self, ru);
+        let made = Arc::new(std::sync::atomic::AtomicI64::new(0));
+        let (out, n) = (made.clone(), name.clone());
+        let add = move |m: &mut Model| -> Result<(), Error> {
+            let id = m.add_level(&n, elevation)?;
+            sheet.for_level(id).add_in(m)?;
+            out.store(id, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        };
+        self.run_op(super::OpFn(Arc::new(add)))
+            .map_err(|e| crate::tr("level.err_create", &[("e", &e.to_string())]))?;
+        let id = made.load(std::sync::atomic::Ordering::SeqCst);
+        self.set_level(id);
+        self.status = Some(crate::tr("level.created", &[("name", &name)]));
+        Ok(id)
     }
 
     /// Two levels of one name cannot be told apart in lists and tags. A level that keeps its name
@@ -403,18 +453,11 @@ impl Editor {
             return self.try_edit_level(id, &name, elevation);
         }
         self.level_name_free(Some(id), &name)?;
-        // the far end first, so no storey turns over on the way
-        above.sort_by(|a, b| if rise > 0.0 { b.2.total_cmp(&a.2) } else { a.2.total_cmp(&b.2) });
         for l in &mut above {
             l.2 = ((l.2 + rise) * 1e6).round() / 1e6;
         }
-        let own = (id, name.clone(), elevation);
-        let moves = move |m: &mut Model| -> Result<(), Error> {
-            for (id, name, z) in std::iter::once(&own).chain(&above) {
-                m.update_level(*id, name, *z)?;
-            }
-            Ok(())
-        };
+        above.insert(0, (id, name.clone(), elevation));
+        let moves = move |m: &mut Model| m.update_levels(&above);
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         self.status = None;
         self.run_op(super::OpFn(std::sync::Arc::new(moves)))

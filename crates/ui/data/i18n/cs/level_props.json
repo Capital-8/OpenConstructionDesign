@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Po {name}. Podlaží nad ním se posunou o stejnou hodnotu.",
  "level_props.level.storey_down": "Měřeno od {name}, podlaží pod ním.",
  "level_props.level.storey_none": "Není žádné další podlaží, ke kterému by se měřilo.",
- "level_props.level.storey_bad": "Zadejte výšku větší než 0, například {ex}."
+ "level_props.level.storey_bad": "Zadejte výšku větší než 0, například {ex}.",
+ "level_props.level.from": "Referenční podlaží",
+ "level_props.level.zero": "Nula projektu",
+ "level_props.level.from_zero": "{v} od nuly projektu",
+ "level_props.level.storey_under": "Měřeno po {name}, podlaží nad ním.",
+ "level_props.level.plan_sheet": "Vytvořit výkres půdorysu",
+ "level_props.level.plan_sheet_tip": "Umístí půdorys nového podlaží na vlastní výkres. Jedno vrácení zpět odstraní obojí.",
+ "level_props.sheets.pick": "Vyberte alespoň jedno podlaží"
 }

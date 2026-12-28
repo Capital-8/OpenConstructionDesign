@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "الارتفاع",
+ "level_props.level.elevation": "المنسوب",
  "level_props.level.storey": "ارتفاع الطابق",
  "level_props.level.storey_up": "حتى {name}. تتحرك المستويات الأعلى بالمقدار نفسه.",
  "level_props.level.storey_down": "يُقاس من {name}، وهو المستوى الأدنى.",
  "level_props.level.storey_none": "لا يوجد مستوى آخر للقياس إليه.",
- "level_props.level.storey_bad": "أدخل ارتفاعًا أكبر من 0، مثل {ex}."
+ "level_props.level.storey_bad": "أدخل ارتفاعًا أكبر من 0، مثل {ex}.",
+ "level_props.level.from": "المستوى المرجعي",
+ "level_props.level.zero": "صفر المشروع",
+ "level_props.level.from_zero": "{v} من صفر المشروع",
+ "level_props.level.storey_under": "يُقاس حتى {name}، وهو المستوى الأعلى.",
+ "level_props.level.plan_sheet": "إنشاء لوحة مسقط",
+ "level_props.level.plan_sheet_tip": "يضع مسقط المستوى الجديد على لوحة خاصة به. تراجع واحد يزيل الاثنين.",
+ "level_props.sheets.pick": "اختر مستوى واحدًا على الأقل"
 }

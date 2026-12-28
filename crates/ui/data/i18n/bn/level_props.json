@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "{name} পর্যন্ত। উপরের লেভেলগুলো একই পরিমাণে সরে।",
  "level_props.level.storey_down": "নিচের লেভেল {name} থেকে মাপা।",
  "level_props.level.storey_none": "মাপার জন্য অন্য কোনো লেভেল নেই।",
- "level_props.level.storey_bad": "0-এর বেশি উচ্চতা দিন, যেমন {ex}।"
+ "level_props.level.storey_bad": "0-এর বেশি উচ্চতা দিন, যেমন {ex}।",
+ "level_props.level.from": "রেফারেন্স লেভেল",
+ "level_props.level.zero": "প্রকল্পের শূন্য",
+ "level_props.level.from_zero": "প্রকল্পের শূন্য থেকে {v}",
+ "level_props.level.storey_under": "উপরের লেভেল {name} পর্যন্ত মাপা।",
+ "level_props.level.plan_sheet": "প্ল্যান শিট তৈরি করুন",
+ "level_props.level.plan_sheet_tip": "নতুন লেভেলের প্ল্যান আলাদা শিটে রাখে। একবার আনডু করলে দুটিই সরে যায়।",
+ "level_props.sheets.pick": "অন্তত একটি লেভেল বাছুন"
 }
