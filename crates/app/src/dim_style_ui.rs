@@ -110,6 +110,40 @@ fn pick(ui: &mut egui::Ui, salt: &str, worn: &BTreeSet<Option<i64>>, items: &[(O
     (mixed || at != was).then_some(got)
 }
 
+/// The choices of a style: none first, then the styles of the project.
+pub(crate) fn choices(styles: &[DimStyle]) -> Vec<(Option<i64>, String)> {
+    let mut items = vec![(None, t("dim_style.unset"))];
+    items.extend(styles.iter().map(|s| (Some(s.id), s.name.clone())));
+    items
+}
+
+/// The style new dimensions take, in the options of the tools that place them.
+pub(crate) fn now_row(ui: &mut egui::Ui, th: &ddc_ui::theme::Theme, ed: &mut Editor) {
+    type Kept = ((u64, u64), Option<i64>, Vec<(Option<i64>, String)>);
+    let (key, ck) = (ed.cache_key(), egui::Id::new("ddc.opt.dim_style"));
+    let (now, items) = match ui.data(|d| d.get_temp::<Kept>(ck)).filter(|c| c.0 == key) {
+        Some(c) => (c.1, c.2),
+        None => {
+            let now = ed.model.dim_style_now().unwrap_or_default();
+            let items = choices(&ed.model.dim_styles().unwrap_or_default());
+            ui.data_mut(|d| d.insert_temp(ck, (key, now, items.clone())));
+            (now, items)
+        }
+    };
+    let words: Vec<&str> = items.iter().map(|i| i.1.as_str()).collect();
+    let was = items.iter().position(|i| i.0 == now).unwrap_or(0);
+    let mut at = was;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::XS;
+        ddc_ui::widgets::form::label(ui, th, &t("dim_style.now"), f32::INFINITY);
+        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, None).on_hover_text(t("dim_style.now_tip"));
+    });
+    if at != was {
+        let c = items.get(at).and_then(|i| i.0);
+        run(ed, move |m| m.set_dim_style(c, &[], &[]).map(|_| ()));
+    }
+}
+
 /// The name of the style; the text when it was entered.
 fn name_row(ui: &mut egui::Ui, salt: egui::Id, name: &str) -> Option<String> {
     let mut buf = ui.data(|d| d.get_temp::<String>(salt)).unwrap_or_else(|| name.to_string());
@@ -138,8 +172,7 @@ fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
     if !ui_kit::heading(ui, &t("dim_style.title")) {
         return;
     }
-    let mut items = vec![(None, t("dim_style.unset"))];
-    items.extend(seen.dim_styles.iter().map(|s| (Some(s.id), s.name.clone())));
+    let items = choices(&seen.dim_styles);
     let shown = one(&seen.dim_worn).and_then(|i| seen.dim_styles.iter().find(|s| s.id == i));
     let mut edit = shown.cloned();
     let mut choice = None;
