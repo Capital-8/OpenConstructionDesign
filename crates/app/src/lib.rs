@@ -128,6 +128,8 @@ pub mod erp_tab;
 pub mod erp_revisions;
 #[cfg(feature = "link")]
 pub mod erp_progress;
+#[cfg(feature = "link")]
+pub mod erp_element;
 pub mod explain_ui;
 pub mod gen_rules_ui;
 pub mod pdf_underlay;
