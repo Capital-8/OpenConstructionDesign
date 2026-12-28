@@ -466,12 +466,19 @@ pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i6
 }
 
 /// [`insert_def`]; a parameter already there with the same kind gets the categories it lacks.
+/// Another unit or group than it has is refused, an empty one asks for none.
 pub(crate) fn insert_or_bind(db: &Connection, s: &ParamSpec) -> Result<Inv, Error> {
     let had = load_defs(db)?.into_iter().find(|d| d.spec.name == s.name.trim());
     let more = |d: &ParamDef| -> Vec<String> {
         s.categories.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect()
     };
-    let Some(d) = had.filter(|d| d.spec.ptype == s.ptype && d.spec.per_type == s.per_type && !more(d).is_empty()) else {
+    let same = |d: &ParamDef| {
+        d.spec.ptype == s.ptype
+            && d.spec.per_type == s.per_type
+            && (s.unit.is_empty() || s.unit == d.spec.unit)
+            && (s.group.is_empty() || s.group == d.spec.group)
+    };
+    let Some(d) = had.filter(|d| same(d) && !more(d).is_empty()) else {
         return Ok(insert_def(db, s, Inv::default())?.1);
     };
     check_spec(s)?;
@@ -1126,6 +1133,28 @@ pub fn new_guid(seed: &str) -> String {
 mod tests {
     use super::*;
     use crate::{LayerSpec, OpeningSpec, WallSpec};
+
+    #[test]
+    fn binding_again_adds_categories_but_not_another_unit_or_group() {
+        let m = Model::open(":memory:").unwrap();
+        let spec = |unit: &str, group: &str, cat: &str| ParamSpec {
+            name: "Price".into(),
+            ptype: ParamType::Number,
+            per_type: false,
+            unit: unit.into(),
+            group: group.into(),
+            guid: None,
+            categories: vec![cat.into()],
+        };
+        insert_or_bind(&m.db, &spec("pcs", "Cost", "wall")).unwrap();
+        assert!(insert_or_bind(&m.db, &spec("kg", "", "door")).is_err());
+        assert!(insert_or_bind(&m.db, &spec("", "Other", "door")).is_err());
+        insert_or_bind(&m.db, &spec("", "", "door")).unwrap();
+        let defs = load_defs(&m.db).unwrap();
+        assert_eq!(defs.len(), 1);
+        assert_eq!(defs[0].spec.categories, ["wall", "door"]);
+        assert_eq!((defs[0].spec.unit.as_str(), defs[0].spec.group.as_str()), ("pcs", "Cost"));
+    }
 
     fn model() -> (Model, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();

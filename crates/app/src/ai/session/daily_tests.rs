@@ -166,6 +166,24 @@ fn undo_that_with_unapplied_items_points_to_drop_item() {
     s.end();
 }
 
+/// A turn that may only read leaves no card behind.
+#[test]
+fn undo_that_in_a_read_only_turn_queues_nothing() {
+    let call = |name: &str, args: J| vec![Script::Tool { name: name.into(), args }];
+    let done = || vec![Script::Text("done".into())];
+    let mut ed = house();
+    let delete = json!({"title": "Delete the window", "target": {"refs": ["window:1"]}});
+    let turns = vec![call("delete_elements", delete), done(), call("undo_step", json!({})), done()];
+    let mut s = session(&mut ed, turns);
+    say(&mut s, &mut ed, "Delete that window");
+    s.apply(&mut ed).unwrap();
+    let view = crate::ai::headless::plain_view(&ed);
+    s.send_turn(&ed, "Undo that".into(), view, Mode::ReadOnly).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT), "the turn did not finish");
+    assert!(s.agent_draft(agent_draft::CHAT_ACTOR).is_none());
+    s.end();
+}
+
 #[test]
 fn concrete_is_known_under_its_name_in_every_language() {
     for &l in ddc_ui::i18n::Lang::ALL {
