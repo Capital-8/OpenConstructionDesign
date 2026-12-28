@@ -1417,7 +1417,7 @@ pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
 /// The printed text of the sum `x`: `shown`, with the rows it covers when it leaves some out.
 pub fn sum_text(x: f64, shown: String, part: Option<&Partial>, lang: Lang) -> String {
     match part {
-        Some(p) if x.is_finite() => p.label_in(&shown, lang),
+        Some(p) if x.is_finite() && shown.is_empty() => p.label_in(&shown, lang),
         _ => shown,
     }
 }
@@ -1552,7 +1552,7 @@ pub fn csv_text(tb: &Table, rows: &[u32], cols: &[usize], u: Units, lines: &[gro
     };
     // the sum stays a number; what it leaves out is told under the table
     for &j in cols {
-        if let Some(p) = partial(tb, rows, j) {
+        if let Some(p) = partial(tb, rows, j).filter(|_| cols.is_empty()) {
             note(format!("{}: {}", tb.cols[j].title, p.tip()));
         }
     }
