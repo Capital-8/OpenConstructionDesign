@@ -513,12 +513,15 @@ fn rooms_under_a_gable_a_hip_and_a_flat_roof_have_the_areas_worked_out_by_hand()
     let plan = 7.7 * 5.7;
     let sides = 2.0 * (7.7 + 5.7);
     let gable = [Some(30.0), None, Some(30.0), None];
-    for (form, slopes, walls, roof) in [
-        ("gable", gable, sides * eaves + 5.7 * 2.85 * t, plan / cos),
-        ("hip", [Some(30.0); 4], sides * eaves, plan / cos),
-        ("flat", [None; 4], sides * 2.7, plan),
+    let footprint = |slopes: [Option<f64>; 4]| ddc_model::RoofKind::Footprint { ring: ring(), slopes: slopes.to_vec(), mansard: None };
+    // a footprint needs a sloped edge, so the flat roof is an arrow that does not rise
+    let flat = ddc_model::RoofKind::Arrow { ring: ring(), tail: (0.0, 0.0), head: (8.0, 0.0), rise: 0.0 };
+    for (form, kind, walls, roof) in [
+        ("gable", footprint(gable), sides * eaves + 5.7 * 2.85 * t, plan / cos),
+        ("hip", footprint([Some(30.0); 4]), sides * eaves, plan / cos),
+        ("flat", flat, sides * 2.7, plan),
     ] {
-        let e = attic(ddc_model::RoofKind::Footprint { ring: ring(), slopes: slopes.to_vec(), mansard: None });
+        let e = attic(kind);
         let sum = |k: fn(&Surface) -> bool| e.surfaces.iter().filter(|s| k(s)).map(|s| s.area).sum::<f64>();
         let got = (sum(|s| s.source.starts_with("wall:")), sum(|s| s.kind == SurfKind::Roof), e.spaces[0].volume);
         assert!((got.0 - walls).abs() < 1e-6, "{form}: walls {} for {walls}", got.0);
