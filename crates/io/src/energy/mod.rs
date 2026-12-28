@@ -475,15 +475,10 @@ fn pitched(tris: &[Tri], ring: &[V], thick: f64) -> Option<Vec<Vec<P3>>> {
     if zs.len() != ring.len() {
         return None;
     }
-    let (lo, hi) = zs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, z| (a.0.min(*z), a.1.max(*z)));
-    if hi - lo <= 0.03 {
-        return None;
-    }
     let lift = |q: V, a: f64, b: f64, c: f64| -> P3 { [q.0, q.1, a * q.0 + b * q.1 + c - thick * (1.0 + a * a + b * b).sqrt()] };
-    if let Some([a, b, c]) = fit_plane(ring, &zs) {
-        return (a.hypot(b) > 0.0175).then(|| vec![ring.iter().map(|&q| lift(q, a, b, c)).collect()]);
-    }
+    // the corners alone do not show a ridge: a gable or a hip is as high at all four of them
     let mut out = vec![];
+    let mut tops: Vec<(V, f64)> = vec![];
     for t in tris {
         let n = cross3(sub3(t[1], t[0]), sub3(t[2], t[0]));
         if n[2].abs() < 1e-12 {
@@ -494,13 +489,20 @@ fn pitched(tris: &[Tri], ring: &[V], thick: f64) -> Option<Vec<Vec<P3>>> {
         let mut piece = clip_tri(ring, t);
         piece.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6);
         if piece.len() >= 3 && signed_area(&piece).abs() > 1e-3 {
+            tops.extend(piece.iter().map(|&q| (q, a * q.0 + b * q.1 + c)));
             out.push(piece.iter().map(|&q| lift(q, a, b, c)).collect::<Vec<_>>());
         }
-        if out.len() > 64 {
-            return None;
+    }
+    let (lo, hi) = tops.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, t| (a.0.min(t.1), a.1.max(t.1)));
+    if hi - lo <= 0.03 {
+        return None;
+    }
+    if let Some([a, b, c]) = fit_plane(ring, &zs) {
+        if tops.iter().all(|&(q, z)| (a * q.0 + b * q.1 + c - z).abs() <= 0.03) {
+            return (a.hypot(b) > 0.0175).then(|| vec![ring.iter().map(|&q| lift(q, a, b, c)).collect()]);
         }
     }
-    (!out.is_empty()).then_some(out)
+    (!out.is_empty() && out.len() <= 64).then_some(out)
 }
 
 /// Height of the roof piece over `q`, a point inside it or on its edge.
