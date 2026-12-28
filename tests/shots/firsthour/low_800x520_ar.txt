@@ -1,0 +1,21 @@
+size 800x520
+scale 1
+lang ar
+theme dark
+frames 6
+shot 00_start.png
+reset
+run arch.wall
+frames 4
+shot 01_walltool.png
+view 3,2,60
+at 0,0
+at 6,0
+at 6,4
+at 0,4
+at 0,0
+key Escape
+shot 02_plan.png
+run view.3d
+frames 8
+shot 03_3d.png
