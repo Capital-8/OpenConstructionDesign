@@ -26,14 +26,17 @@ Each crate's `lib.rs` opens with a module map; read it before the code.
 | `crates/gen` | `ddc-gen` | Pure, seed-deterministic generators and component templates. Results are schematic starting points, not checked designs. |
 | `crates/fem` | `ddc-fem` | Linear static 3D frame finite elements; pure, no model dependency. |
 | `crates/calc` | `ddc-calc` | Structural analysis job: analytical model and loads to solver input, run, equilibrium check, stored results. |
-| `crates/cli` | `ddc-cli` | The headless `ddc` binary: `open`/`info`/`batch`/`run`. |
+| `crates/cli` | `ddc-cli` | The headless `ddc` binary: files in and out, checks, scripts, pictures, the assistant's tools and MCP; `ddc --help` lists the commands. |
 | `crates/link` | `ddc-link` | Optional client for a project server (feature `link`): link files, tokens in the OS key store, locks and revisions. |
+| `crates/web-editor` | `ddc-web-editor` | The editor as a WebAssembly bundle; see [BROWSER.md](BROWSER.md). |
 
-Dependency direction (simplified): `fem`, `solver`, `ops`, `bridge-proto`, `ui` have no
-internal dependencies; `geom` → `fem`, `solver`; `model` → `geom`, `ops`, `solver`;
-`io` → `model`, `geom`, `ops`, `bridge-proto`; `render` → `geom`; `view` → `render` (without its GPU part); `ai` → `model`, `ops`,
-`gen`, `script`; `app` sits on top of all of them; `cli` uses `model`, `io`, `script` and the
-windowless part of `app`.
+Dependency direction (`→` = depends on): `fem`, `solver`, `ops`, `bridge-proto` have no
+internal dependencies; `geom` → `fem`, `solver`; `ui`, `gen`, `render` → `geom`; `model` →
+`geom`, `ops`, `solver`; `io` → `model`, `geom`, `ops`, `bridge-proto`; `view` → `render`
+(without its GPU part); `script` → `model`, `geom`, `ops`, `fem`; `calc` → `model`, `geom`,
+`fem`; `link` → `io`; `ai` → `model`, `geom`, `ops`, `gen`, `script`; `app` sits above these;
+`cli` → `model`, `geom`, `io`, `ops`, `script`, `ai` and the windowless part of `app`;
+`web-editor` → `app`.
 
 ## Data flow
 
