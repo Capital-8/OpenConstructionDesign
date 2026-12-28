@@ -24,7 +24,7 @@ pub const BBOX: &str = "bbox";
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tgt {
     Solid { id: i64, level: i64 },
-    Boxed { lo: [f64; 3], hi: [f64; 3], level: Option<i64>, axis: Option<f64> },
+    Boxed { lo: [f64; 3], hi: [f64; 3], level: Option<i64>, axis: Option<f64>, of: (&'static str, i64) },
     Point([f64; 3]),
 }
 
@@ -75,7 +75,11 @@ fn resolve(c: &Core, v: &J, space: &mut Option<Rc<Space>>) -> Result<Tgt, String
             Some(_) => CmdError::wire(ErrorCode::NotFound, format!("{}:{id} has no 3D body in the model", fmt::text(&r.cat))),
             None => CmdError::wire(ErrorCode::InvalidArgs, format!("{} elements have no 3D body to measure", fmt::text(&r.cat))),
         })?;
-    Ok(Tgt::Boxed { lo: el.lo, hi: el.hi, level: Some(el.level), axis: el.axis })
+    let table = match qspatial::body_table(cat) {
+        Some("column") => "col",
+        t => t.unwrap_or(""),
+    };
+    Ok(Tgt::Boxed { lo: el.lo, hi: el.hi, level: Some(el.level), axis: el.axis, of: (table, id) })
 }
 
 fn solid_box(c: &Core, id: i64) -> Result<([f64; 3], [f64; 3]), String> {
@@ -304,9 +308,17 @@ pub fn measure_of(c: &Core, kind: &str, a: &Tgt, b: Option<&Tgt>) -> Result<Meas
                 Ok(Meas { value: q.net_volume, unit: "m3", source: EXACT, at: None })
             }
             Tgt::Point(_) => Err(CmdError::wire(ErrorCode::InvalidArgs, "a point has no volume")),
-            Tgt::Boxed { lo, hi, .. } => {
-                let v: f64 = (0..3).map(|k| hi[k] - lo[k]).product();
-                Ok(Meas { value: v, unit: "m3", source: BBOX, at: None })
+            Tgt::Boxed { of: (table, id), .. } => {
+                // the measured bodies the quantities count; the box around them is no volume
+                let rows = super::rows::element_materials(&c.ed.model);
+                let mine: Vec<f64> = rows.iter().filter(|r| r.table == *table && r.id == *id).map(|r| r.volume).collect();
+                if mine.is_empty() {
+                    return Err(CmdError::wire(
+                        ErrorCode::InvalidArgs,
+                        format!("no measured body volume for this element; quantities lists what is measured"),
+                    ));
+                }
+                Ok(Meas { value: mine.iter().sum(), unit: "m3", source: EXACT, at: None })
             }
         },
         other => Err(format!("unknown kind: {}", fmt::text(other))),

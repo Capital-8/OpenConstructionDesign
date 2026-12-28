@@ -1196,10 +1196,33 @@ pub(super) fn placement_warnings(m: &ddc_model::Model, made: Vec<(String, i64)>)
     if made.is_empty() {
         return vec![];
     }
+    let mm = |v: f64| (v * 1000.0).round();
+    let walled: Vec<String> = made
+        .iter()
+        .filter(|(table, _)| table == "comp")
+        .filter_map(|(_, id)| Some((id, m.component_in_wall(*id).ok().flatten()?)))
+        .take(5)
+        .map(|(id, w)| {
+            let mut said = vec![];
+            if w.inside > 0.005 {
+                said.push(format!("{} mm of its depth is inside the wall", mm(w.inside)));
+            }
+            if w.past > 0.005 {
+                said.push(format!("it passes the end of the wall by {} mm", mm(w.past)));
+            }
+            format!(
+                "comp:{id} on wall:{}: {}; `at` is [distance from the wall start, offset left of the centreline, height], \
+                 and the faces of this wall are at offset {} and {} m",
+                w.wall, said.join(", "), w.faces.0, w.faces.1
+            )
+        })
+        .collect();
     let scope = ddc_model::checks::CheckScope::Elements(made);
     let rules = ["off_level", "stair_outside_shaft"];
     let found = ddc_model::checks::run_all(m, Some(&rules), &scope, 20).unwrap_or_default();
-    super::critic_hook::task_lines(&found, &ddc_ui::Catalog::new(ddc_ui::Lang::En))
+    let mut lines = super::critic_hook::task_lines(&found, &ddc_ui::Catalog::new(ddc_ui::Lang::En));
+    lines.extend(walled);
+    lines
 }
 
 /// The reply with a `warnings` list: a JSON object reply stays one object, fields in order.

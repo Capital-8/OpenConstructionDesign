@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "إيقاف قراءة الملف؛ لا تتم إضافة أي شيء",
  "ux_library.load_cancelled": "أُلغيت قراءة {file}. لم تتم إضافة أي شيء.",
  "ux_library.err_inside_out": "{form}: بهذه القيم ينقلب الجسم من الداخل إلى الخارج ({from} مم ← {to} مم). لم يتغير شيء.",
- "ux_library.err_nothing_left": "{form}: بهذه القيم لا تترك الفتحات شيئًا من الجسم. لم يتغير شيء."
+ "ux_library.err_nothing_left": "{form}: بهذه القيم لا تترك الفتحات شيئًا من الجسم. لم يتغير شيء.",
+ "ux_library.err_rule": "{form}: هذه القيم تخالف القاعدة «{rule}». لم يتغير شيء."
 }

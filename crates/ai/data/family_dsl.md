@@ -105,6 +105,15 @@ end
 Parameter formulas cannot read free planes and lines (the sketch solves them later); solids, nests and the
 insertion point can.
 
+## Header, limits, wall hosts
+
+A library file starts `ddcf 2` (`ddcf 4` with joints) and carries `version 1.0.0`, `uid <32 hex>`, `kind generic`
+and `param Description text type "..."`, the same for `Manufacturer`, `CostUnit`, `Classification.<system>`;
+`load_family` only warns when they are missing.
+`limit Width 300mm 3000mm` (min max, `_` for none): a value outside is refused, as is a new one breaking a `rule`.
+`host wall`: placed with `create_elements`, `at` = [distance from the wall start, offset left of the centreline,
+height above the wall base]; offset 0 is the centreline, a face is half the thickness away.
+
 ## Joints (ddcf 4)
 
 ```
@@ -115,7 +124,8 @@ joint Latch hinge moves(Lever) at(800mm, 0, 1m) dir(y) range(0deg, 45deg) on(Lea
 ```
 
 The family is drawn at `rest` (0 unless `rest(v)`). `moves` names bodies, groups or nests. A positive angle
-turns by the right hand about `dir`. A placed part takes `joint:Leaf=45deg`. `define_family`: `"joints": ["Leaf hinge ..."]`.
+turns by the right hand about `dir`. A placed part takes `joint:Leaf=45deg`: `update_elements` set
+`{"joint:Leaf": "45deg"}` (a slide: a length). `define_family`: `"joints": ["Leaf hinge ..."]`.
 
 Detail: `show(coarse, medium, fine)`: levels a body or symbol is drawn at (default all); `define_family`: `"detail": ["fine"]`; `family_read`: `detail_levels`.
 

@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Faylni o‘qishni to‘xtatish; hech narsa qo‘shilmaydi",
  "ux_library.load_cancelled": "{file} o‘qish bekor qilindi. Hech narsa qo‘shilmadi.",
  "ux_library.err_inside_out": "{form}: bu qiymatlarda jism teskari ag‘dariladi ({from} mm → {to} mm). Hech narsa o‘zgartirilmadi.",
- "ux_library.err_nothing_left": "{form}: bu qiymatlarda kesiklar jismdan hech narsa qoldirmaydi. Hech narsa o‘zgartirilmadi."
+ "ux_library.err_nothing_left": "{form}: bu qiymatlarda kesiklar jismdan hech narsa qoldirmaydi. Hech narsa o‘zgartirilmadi.",
+ "ux_library.err_rule": "{form}: bu qiymatlar \"{rule}\" qoidasini buzadi. Hech narsa o‘zgartirilmadi."
 }

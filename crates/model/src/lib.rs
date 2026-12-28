@@ -592,7 +592,7 @@ pub use family_params::{parse_types_table, CompPlane, PlaneRule, TypeColumn, Typ
 pub use comp_export::{
     resolved_params, unit_of, value_text, CompParam, CompRecord, CLASSIFICATION_PREFIX,
 };
-pub use components::{
+pub use components::{InWall,
     family_into, library, library_source, library_sources, plant_level, type_into, Crowd, CompHost, CompInstance, CompQty, CompScene,
     CompSpec, Placement, ScheduleRow, LIBRARY,
 };
