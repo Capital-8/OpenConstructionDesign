@@ -4,6 +4,8 @@
 
 Runs on a clean runner only: it downloads and executes release binaries.
 `old_formats.py OUT TAG...`, newest tag first (its IFC export feeds the older ones).
+`old_formats.py --back OUT TAG NEW_DDC`: the other direction, a file of this build edited
+by the released TAG and opened here again.
 """
 import json
 import sqlite3
@@ -44,7 +46,7 @@ STEPS = [
 def run(cmd, log):
     p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, timeout=600)
     log.write(f"$ {' '.join(str(c) for c in cmd)}\n{p.stdout[-2000:]}{p.stderr[-2000:]}exit {p.returncode}\n")
-    return p.returncode == 0, p.stdout
+    return p.returncode == 0, p.stdout + p.stderr
 
 
 def program(tag, work, log):
@@ -75,6 +77,93 @@ def keep(path, tag, route, out, rows):
     f = figures(path)
     (out / f"{path.name}.z").write_bytes(zlib.compress(path.read_bytes(), 9))
     rows.append([path.name, tag, route, *f])
+
+
+# what the released build changes on purpose; every other value must come through
+EDITS = [
+    ("wall", {"height"}, {"filter": "wall"}, {"height": 3.2}),
+    ("opening", {"width", "along"}, {"filter": "door"}, {"width": 1.0}),
+    ("slab", {"offset"}, {"filter": "floor"}, {"offset": -0.05}),
+]
+# derived, journal, or rewritten with the size of an element: rows are only counted
+COUNTED = ("op", "meta", "join_cache")
+
+
+def lost(before, after, edited):
+    """Tables of `before` with fewer rows, or with rows gone over the columns not edited."""
+    db = sqlite3.connect(":memory:")
+    db.execute("ATTACH DATABASE ? AS a", [str(before)])
+    db.execute("ATTACH DATABASE ? AS b", [str(after)])
+    have = {r[0] for r in db.execute("SELECT name FROM b.sqlite_master WHERE type='table'")}
+    out = []
+    for (t,) in db.execute("SELECT name FROM a.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall():
+        n = db.execute(f'SELECT count(*) FROM a."{t}"').fetchone()[0]
+        if not n or t == "join_cache":
+            continue
+        m = db.execute(f'SELECT count(*) FROM b."{t}"').fetchone()[0] if t in have else 0
+        if m < n:
+            out.append(f"{t}: {n} rows, then {m}")
+            continue
+        if t in COUNTED or t.endswith("_qty") or t.startswith("comp"):
+            continue
+        cols = [r[1] for r in db.execute(f"PRAGMA a.table_info('{t}')") if r[1] not in edited.get(t, ())]
+        names = ",".join(f'"{c}"' for c in cols)
+        gone = db.execute(f'SELECT count(*) FROM (SELECT {names} FROM a."{t}" EXCEPT SELECT {names} FROM b."{t}")').fetchone()[0]
+        if gone:
+            out.append(f"{t}: {gone} rows changed")
+    db.close()
+    return out
+
+
+def meta(path, key):
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    row = db.execute("SELECT CAST(value AS INTEGER) FROM meta WHERE key=?", [key]).fetchone()
+    db.close()
+    return row[0] if row else None
+
+
+def back(out, tag, new):
+    out.mkdir(parents=True)
+    work = out.parent / "old_back_work"
+    work.mkdir()
+    (work / "marker.lua").write_text(MARKER_LUA)
+    with (out / "back.log").open("w") as log:
+        def must(cmd):
+            ok, text = run(cmd, log)
+            if not ok:
+                sys.exit(f"{' '.join(str(c) for c in cmd)}\n{text[-2000:]}")
+
+        sample = work / "c.ddc"
+        must([new, "run", "--new", Path("examples/family_house.lua").resolve(), "--out", work / "a.ddc"])
+        _, floor = STEPS[1]
+        must([new, "tool", "create_elements", json.dumps(floor), "--project", work / "a.ddc", "--out", work / "b.ddc"])
+        must([new, "tool", "create_drawing_set", "{}", "--project", work / "b.ddc", "--out", sample])
+        old = program(tag, work, log)
+        if old is None:
+            sys.exit(f"{tag}: no program")
+        must([old, "new", work / "own.ddc"])
+        reads, asks = meta(work / "own.ddc", "schema_version"), meta(sample, "min_reader")
+        if asks and asks > reads:
+            ok, text = run([old, "info", sample, "--verify"], log)
+            if ok or "newer than supported" not in text:
+                sys.exit(f"{tag} reads {reads}, the file asks {asks}: no clear refusal\n{text[-2000:]}")
+            print(f"refused as intended: {tag} reads {reads}, the file asks {asks}")
+            return 0
+        last, edited = sample, {}
+        for i, (table, cols, target, values) in enumerate(EDITS):
+            nxt = work / f"edit{i}.ddc"
+            args = {"title": f"edit {table}", "target": target, "set": values}
+            must([old, "tool", "update_elements", json.dumps(args), "--project", last, "--out", nxt])
+            last, edited[table] = nxt, cols
+        again = work / "again.ddc"
+        must([new, "info", last, "--verify"])
+        must([new, "run", last, work / "marker.lua", "--out", again])
+        for f in (sample, last, again):
+            (out / f.name).write_bytes(f.read_bytes())
+        wrong = [f"saved by {tag}: {x}" for x in lost(sample, last, edited)]
+        wrong += [f"opened here again: {x}" for x in lost(last, again, {})]
+        print("\n".join(wrong) or f"nothing lost through {tag}")
+        return 1 if wrong else 0
 
 
 def main():
@@ -133,4 +222,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--back":
+        sys.exit(back(Path(sys.argv[2]).resolve(), sys.argv[3], Path(sys.argv[4]).resolve()))
     sys.exit(main())
