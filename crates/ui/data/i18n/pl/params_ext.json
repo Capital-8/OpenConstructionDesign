@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Kąt",
+ "params_ext.pt_material": "Materiał",
+ "params_ext.pt_reference": "Odwołanie",
+ "params_ext.formula": "Formuła",
+ "params_ext.default": "Wartość domyślna",
+ "params_ext.tooltip": "Podpowiedź",
+ "params_ext.replaces": "Formuła zastępuje wpisane: {values}",
+ "params_ext.computed": "Obliczone: {formula}",
+ "params_ext.is_default": "Wartość domyślna, nieustawiona w tym elemencie",
+ "params_ext.bad_default": "Nie pasuje do tego typu: {text}",
+ "params_ext.read_only": "Obliczane formułą, nie można wpisać: {name}",
+ "params_ext.err_unknown": "Nie ma takiego parametru: {name}",
+ "params_ext.err_text": "Zawiera tekst, a nie liczbę: {name}",
+ "params_ext.err_instance": "Różni się w każdym elemencie, parametr typu nie może go odczytać: {name}",
+ "params_ext.err_cycle": "Formuła tworzy pętlę: {names}",
+ "params_ext.err_result": "Wynik to {got}, a parametr wymaga {want}",
+ "params_ext.err_mismatch": "Jednostki nie pasują do siebie: {a} i {b}",
+ "params_ext.err_no_value": "Brak wartości w tym elemencie: {name}",
+ "params_ext.err_in_use": "Używane w formule {name}. {why}"
+}

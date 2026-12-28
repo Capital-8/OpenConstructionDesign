@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Кут",
+ "params_ext.pt_material": "Матеріал",
+ "params_ext.pt_reference": "Посилання",
+ "params_ext.formula": "Формула",
+ "params_ext.default": "Типове значення",
+ "params_ext.tooltip": "Підказка",
+ "params_ext.replaces": "Формула замінить введене: {values}",
+ "params_ext.computed": "Обчислено: {formula}",
+ "params_ext.is_default": "Типове значення, для цього елемента не задано",
+ "params_ext.bad_default": "Не підходить для цього типу: {text}",
+ "params_ext.read_only": "Обчислюється за формулою, ввести не можна: {name}",
+ "params_ext.err_unknown": "Немає такого параметра: {name}",
+ "params_ext.err_text": "Містить текст, а не число: {name}",
+ "params_ext.err_instance": "Різний для кожного елемента, параметр типу не може його читати: {name}",
+ "params_ext.err_cycle": "Формула замкнулася в коло: {names}",
+ "params_ext.err_result": "Результат: {got}, а параметру потрібно: {want}",
+ "params_ext.err_mismatch": "Одиниці не збігаються: {a} і {b}",
+ "params_ext.err_no_value": "У цього елемента немає значення: {name}",
+ "params_ext.err_in_use": "Використовується у формулі {name}. {why}"
+}

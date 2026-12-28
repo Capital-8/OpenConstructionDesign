@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Ъгъл",
+ "params_ext.pt_material": "Материал",
+ "params_ext.pt_reference": "Препратка",
+ "params_ext.formula": "Формула",
+ "params_ext.default": "Стойност по подразбиране",
+ "params_ext.tooltip": "Подсказка",
+ "params_ext.replaces": "Формулата заменя въведеното: {values}",
+ "params_ext.computed": "Изчислено: {formula}",
+ "params_ext.is_default": "Стойност по подразбиране, не е зададена за този елемент",
+ "params_ext.bad_default": "Не подхожда на този тип: {text}",
+ "params_ext.read_only": "Изчислява се по формула и не може да се въвежда: {name}",
+ "params_ext.err_unknown": "Няма такъв параметър: {name}",
+ "params_ext.err_text": "Съдържа текст, а не число: {name}",
+ "params_ext.err_instance": "Различен е за всеки елемент, параметър на типа не може да го чете: {name}",
+ "params_ext.err_cycle": "Формулата се затваря в кръг: {names}",
+ "params_ext.err_result": "Резултатът е {got}, а параметърът изисква {want}",
+ "params_ext.err_mismatch": "Единиците не съвпадат: {a} и {b}",
+ "params_ext.err_no_value": "Няма стойност за този елемент: {name}",
+ "params_ext.err_in_use": "Използва се във формулата на {name}. {why}"
+}

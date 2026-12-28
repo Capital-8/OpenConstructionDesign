@@ -69,6 +69,7 @@ impl CheckRule for MissingParams {
         let w = Within::new(scope);
         let mut s = Sink::new(out, self.id());
         for d in m.params()? {
+            let vals = crate::params::val_table(&m.db, d.id)?;
             for cat in &d.spec.categories {
                 let Some((table, filter, level)) = category_rows(cat) else {
                     continue;
@@ -82,7 +83,7 @@ impl CheckRule for MissingParams {
                     (table, "t.id".to_string())
                 };
                 let sql = format!(
-                    "SELECT t.id FROM {table} t LEFT JOIN pparam_val v ON v.param={} AND v.kind={} AND v.ref={reference} \
+                    "SELECT t.id FROM {table} t LEFT JOIN {vals} v ON v.param={} AND v.kind={} AND v.ref={reference} \
                      WHERE (v.value IS NULL OR v.value=''){filter}{} ORDER BY t.id",
                     d.id,
                     quoted(kind),

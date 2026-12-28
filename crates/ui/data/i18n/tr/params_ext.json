@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Açı",
+ "params_ext.pt_material": "Malzeme",
+ "params_ext.pt_reference": "Başvuru",
+ "params_ext.formula": "Formül",
+ "params_ext.default": "Varsayılan değer",
+ "params_ext.tooltip": "İpucu",
+ "params_ext.replaces": "Formül yazılanların yerini alır: {values}",
+ "params_ext.computed": "Hesaplandı: {formula}",
+ "params_ext.is_default": "Varsayılan değer, bu öğede ayarlanmamış",
+ "params_ext.bad_default": "Bu türe uymuyor: {text}",
+ "params_ext.read_only": "Formülle hesaplanır, yazılamaz: {name}",
+ "params_ext.err_unknown": "Böyle bir parametre yok: {name}",
+ "params_ext.err_text": "Sayı değil metin içeriyor: {name}",
+ "params_ext.err_instance": "Her öğede farklı, tip parametresi bunu okuyamaz: {name}",
+ "params_ext.err_cycle": "Formül döngüye giriyor: {names}",
+ "params_ext.err_result": "Sonuç {got}, parametre {want} gerektiriyor",
+ "params_ext.err_mismatch": "Birimler uyuşmuyor: {a} ve {b}",
+ "params_ext.err_no_value": "Bu öğede değer yok: {name}",
+ "params_ext.err_in_use": "{name} formülünde kullanılıyor. {why}"
+}

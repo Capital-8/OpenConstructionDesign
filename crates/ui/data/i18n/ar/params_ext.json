@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "زاوية",
+ "params_ext.pt_material": "مادة",
+ "params_ext.pt_reference": "مرجع",
+ "params_ext.formula": "صيغة",
+ "params_ext.default": "القيمة الافتراضية",
+ "params_ext.tooltip": "تلميح",
+ "params_ext.replaces": "تحل الصيغة محل ما أُدخل يدويًا: {values}",
+ "params_ext.computed": "محسوب: {formula}",
+ "params_ext.is_default": "قيمة افتراضية، غير محددة لهذا العنصر",
+ "params_ext.bad_default": "لا يناسب هذا النوع: {text}",
+ "params_ext.read_only": "محسوب بصيغة ولا يمكن إدخاله: {name}",
+ "params_ext.err_unknown": "لا توجد معلمة بهذا الاسم: {name}",
+ "params_ext.err_text": "يحتوي نصًا لا رقمًا: {name}",
+ "params_ext.err_instance": "يختلف من عنصر لآخر، فلا يمكن لمعلمة النوع قراءته: {name}",
+ "params_ext.err_cycle": "الصيغة تدور في حلقة: {names}",
+ "params_ext.err_result": "النتيجة {got}، والمعلمة تحتاج {want}",
+ "params_ext.err_mismatch": "الوحدات غير متوافقة: {a} و{b}",
+ "params_ext.err_no_value": "لا قيمة لهذا العنصر: {name}",
+ "params_ext.err_in_use": "مستخدم في صيغة {name}. {why}"
+}

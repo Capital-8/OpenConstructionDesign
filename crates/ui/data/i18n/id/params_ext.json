@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Sudut",
+ "params_ext.pt_material": "Material",
+ "params_ext.pt_reference": "Referensi",
+ "params_ext.formula": "Rumus",
+ "params_ext.default": "Nilai bawaan",
+ "params_ext.tooltip": "Tooltip",
+ "params_ext.replaces": "Rumus menggantikan yang diketik: {values}",
+ "params_ext.computed": "Dihitung: {formula}",
+ "params_ext.is_default": "Nilai bawaan, tidak diatur pada elemen ini",
+ "params_ext.bad_default": "Tidak cocok dengan jenis ini: {text}",
+ "params_ext.read_only": "Dihitung dengan rumus, tidak dapat diketik: {name}",
+ "params_ext.err_unknown": "Tidak ada parameter ini: {name}",
+ "params_ext.err_text": "Berisi teks, bukan angka: {name}",
+ "params_ext.err_instance": "Berbeda tiap elemen, parameter tipe tidak dapat membacanya: {name}",
+ "params_ext.err_cycle": "Rumus berputar: {names}",
+ "params_ext.err_result": "Hasilnya {got}, parameter memerlukan {want}",
+ "params_ext.err_mismatch": "Satuan tidak cocok: {a} dan {b}",
+ "params_ext.err_no_value": "Tidak ada nilai pada elemen ini: {name}",
+ "params_ext.err_in_use": "Dipakai dalam rumus {name}. {why}"
+}

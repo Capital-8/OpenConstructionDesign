@@ -39,6 +39,8 @@ pub fn param_kind(t: ParamType) -> (K, E) {
         ParamType::Area => (K::Area, E::Num),
         ParamType::Volume => (K::Vol, E::Num),
         ParamType::YesNo => (K::Text, E::Choice),
+        ParamType::Angle => (K::Num, E::Num),
+        ParamType::Material | ParamType::Reference => (K::Text, E::Text),
     }
 }
 
@@ -71,10 +73,16 @@ pub fn classification_col(cols: &[super::Col], system: &str) -> Result<String, S
     Err(format!("no classification {system} here; present: {}", have.join(", ")))
 }
 
+/// A longer list of materials is typed, not picked.
+const MATERIAL_CHOICES: usize = 40;
+
 pub fn param_title(d: &ParamDef, ru: impl AsLang) -> String {
     let mut s = d.spec.name.clone();
     if d.spec.ptype == ParamType::Number && !d.spec.unit.trim().is_empty() {
         s += &format!(", {}", d.spec.unit.trim());
+    }
+    if d.spec.ptype == ParamType::Angle {
+        s += ", \u{b0}";
     }
     if d.spec.per_type {
         s += &format!(" ({})", super::tl(ru, "sch.col.per_type"));
@@ -159,6 +167,15 @@ pub fn extend(ed: &Editor, tb: &mut Table, ru: impl AsLang) {
         let mut c = col(format!("p:{}", d.id), param_title(&d, ru), k, e);
         if d.spec.ptype == ParamType::YesNo {
             c.choices = yes_no(ru).to_vec();
+        }
+        if d.spec.ptype == ParamType::Material {
+            let names: Vec<String> = m.materials().unwrap_or_default().into_iter().map(|x| x.spec.name).collect();
+            if (1..=MATERIAL_CHOICES).contains(&names.len()) {
+                (c.edit, c.choices) = (E::Choice, names);
+            }
+        }
+        if m.param_ext(d.id).is_ok_and(|x| x.formula.is_some()) {
+            (c.edit, c.choices) = (E::No, vec![]);
         }
         // all values of a parameter in one query; for a type parameter, per type
         let vals = m.param_values(d.id).unwrap_or_default();
@@ -306,6 +323,7 @@ pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark)
             num(body).map(PVal::Num)
         }
         ParamType::Number => num(text).map(PVal::Num),
+        ParamType::Angle => num(text.trim().trim_end_matches('\u{b0}')).map(PVal::Num),
         ParamType::Int => num(text)
             .filter(|x| x.fract() == 0.0 && x.abs() <= 9.0e15)
             .map(|x| PVal::Int(x as i64)),
@@ -335,6 +353,9 @@ fn param_set_in(
     else {
         return Err(tr("sch.edit.param_gone", &[]));
     };
+    if ed.model.param_ext(pid).is_ok_and(|x| x.formula.is_some()) {
+        return Err(tr("params_ext.read_only", &[("name", d.spec.name.as_str())]));
+    }
     let value = if text.is_empty() {
         None
     } else {

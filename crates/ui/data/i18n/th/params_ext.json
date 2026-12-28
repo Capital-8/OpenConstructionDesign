@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "มุม",
+ "params_ext.pt_material": "วัสดุ",
+ "params_ext.pt_reference": "การอ้างอิง",
+ "params_ext.formula": "สูตร",
+ "params_ext.default": "ค่าเริ่มต้น",
+ "params_ext.tooltip": "คำแนะนำ",
+ "params_ext.replaces": "สูตรแทนที่ค่าที่พิมพ์ไว้: {values}",
+ "params_ext.computed": "คำนวณ: {formula}",
+ "params_ext.is_default": "ค่าเริ่มต้น ไม่ได้ตั้งไว้ที่องค์ประกอบนี้",
+ "params_ext.bad_default": "ไม่เข้ากับชนิดนี้: {text}",
+ "params_ext.read_only": "คำนวณด้วยสูตร พิมพ์ไม่ได้: {name}",
+ "params_ext.err_unknown": "ไม่มีพารามิเตอร์นี้: {name}",
+ "params_ext.err_text": "เป็นข้อความ ไม่ใช่ตัวเลข: {name}",
+ "params_ext.err_instance": "ต่างกันในแต่ละองค์ประกอบ พารามิเตอร์ของชนิดอ่านไม่ได้: {name}",
+ "params_ext.err_cycle": "สูตรวนเป็นวง: {names}",
+ "params_ext.err_result": "ผลลัพธ์เป็น {got} แต่พารามิเตอร์ต้องการ {want}",
+ "params_ext.err_mismatch": "หน่วยไม่ตรงกัน: {a} และ {b}",
+ "params_ext.err_no_value": "ไม่มีค่าที่องค์ประกอบนี้: {name}",
+ "params_ext.err_in_use": "ใช้ในสูตรของ {name} {why}"
+}

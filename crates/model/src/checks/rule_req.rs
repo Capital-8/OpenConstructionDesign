@@ -563,11 +563,12 @@ enum Dim {
 
 fn dim_of(src: &Source, param: &str) -> Dim {
     match src {
-        Source::Project(d) => match d.spec.ptype {
+        Source::Project(d, _) => match d.spec.ptype {
             ParamType::Length => Dim::Qty(1),
             ParamType::Area => Dim::Qty(2),
             ParamType::Volume => Dim::Qty(3),
             ParamType::Number | ParamType::Int => Dim::Number(d.spec.unit.clone()),
+            ParamType::Angle => Dim::Number("deg".into()),
             _ => Dim::Text,
         },
         Source::Builtin(_) => match param.trim().to_lowercase().as_str() {
@@ -682,7 +683,7 @@ pub(super) fn eval(m: &Model, r: &RuleDef, cat: &Cat, w: &Within) -> Result<Opti
             continue;
         }
         let fix = match (rule, &src) {
-            (ValueRule::OneOf(list), Source::Project(d))
+            (ValueRule::OneOf(list), Source::Project(d, _))
                 if list.len() == 1 && d.spec.ptype == ParamType::Text =>
             {
                 rule_def::value_edit(d, cat, m, id, PVal::Text(list[0].clone()))?

@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Anggulo",
+ "params_ext.pt_material": "Materyal",
+ "params_ext.pt_reference": "Sanggunian",
+ "params_ext.formula": "Pormula",
+ "params_ext.default": "Default na halaga",
+ "params_ext.tooltip": "Tooltip",
+ "params_ext.replaces": "Pinapalitan ng pormula ang mga na-type: {values}",
+ "params_ext.computed": "Kinalkula: {formula}",
+ "params_ext.is_default": "Default na halaga, hindi itinakda sa elementong ito",
+ "params_ext.bad_default": "Hindi bagay sa uring ito: {text}",
+ "params_ext.read_only": "Kinakalkula ng pormula, hindi mata-type: {name}",
+ "params_ext.err_unknown": "Walang ganitong parameter: {name}",
+ "params_ext.err_text": "May teksto, hindi numero: {name}",
+ "params_ext.err_instance": "Iba-iba bawat elemento, hindi ito mababasa ng parameter ng uri: {name}",
+ "params_ext.err_cycle": "Paikot ang pormula: {names}",
+ "params_ext.err_result": "Ang resulta ay {got}, kailangan ng parameter ang {want}",
+ "params_ext.err_mismatch": "Hindi tugma ang mga yunit: {a} at {b}",
+ "params_ext.err_no_value": "Walang halaga sa elementong ito: {name}",
+ "params_ext.err_in_use": "Ginagamit sa pormula ng {name}. {why}"
+}

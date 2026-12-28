@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Kut",
+ "params_ext.pt_material": "Materijal",
+ "params_ext.pt_reference": "Referenca",
+ "params_ext.formula": "Formula",
+ "params_ext.default": "Zadana vrijednost",
+ "params_ext.tooltip": "Opis alata",
+ "params_ext.replaces": "Formula zamjenjuje upisano: {values}",
+ "params_ext.computed": "Izračunato: {formula}",
+ "params_ext.is_default": "Zadana vrijednost, nije postavljena na ovom elementu",
+ "params_ext.bad_default": "Ne odgovara ovoj vrsti: {text}",
+ "params_ext.read_only": "Računa se formulom, ne može se upisati: {name}",
+ "params_ext.err_unknown": "Nema takvog parametra: {name}",
+ "params_ext.err_text": "Sadrži tekst, a ne broj: {name}",
+ "params_ext.err_instance": "Razlikuje se po elementu, parametar tipa ga ne može čitati: {name}",
+ "params_ext.err_cycle": "Formula se vrti u krug: {names}",
+ "params_ext.err_result": "Rezultat je {got}, a parametar traži {want}",
+ "params_ext.err_mismatch": "Jedinice se ne podudaraju: {a} i {b}",
+ "params_ext.err_no_value": "Nema vrijednosti na ovom elementu: {name}",
+ "params_ext.err_in_use": "Koristi se u formuli {name}. {why}"
+}

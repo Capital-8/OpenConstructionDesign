@@ -1683,10 +1683,7 @@ fn compile_assign(
             query::Val::Lit(text) => {
                 let v = if text.trim().is_empty() {
                     None
-                } else if matches!(
-                    d.spec.ptype,
-                    ddc_model::ParamType::Text | ddc_model::ParamType::YesNo
-                ) {
+                } else if !d.spec.ptype.numeric() {
                     Some(ddc_model::parse_value(d.spec.ptype, text)?)
                 } else {
                     // machine text: a lone comma is ambiguous here, not a legacy decimal

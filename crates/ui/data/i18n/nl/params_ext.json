@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Hoek",
+ "params_ext.pt_material": "Materiaal",
+ "params_ext.pt_reference": "Verwijzing",
+ "params_ext.formula": "Formule",
+ "params_ext.default": "Standaardwaarde",
+ "params_ext.tooltip": "Knopinfo",
+ "params_ext.replaces": "De formule vervangt wat is getypt: {values}",
+ "params_ext.computed": "Berekend: {formula}",
+ "params_ext.is_default": "Standaardwaarde, niet ingesteld op dit element",
+ "params_ext.bad_default": "Past niet bij dit type: {text}",
+ "params_ext.read_only": "Wordt met een formule berekend en kan niet worden getypt: {name}",
+ "params_ext.err_unknown": "Parameter bestaat niet: {name}",
+ "params_ext.err_text": "Bevat tekst, geen getal: {name}",
+ "params_ext.err_instance": "Verschilt per element, een typeparameter kan dit niet lezen: {name}",
+ "params_ext.err_cycle": "De formule loopt in een kring: {names}",
+ "params_ext.err_result": "Het resultaat is {got}, de parameter vraagt {want}",
+ "params_ext.err_mismatch": "Eenheden komen niet overeen: {a} en {b}",
+ "params_ext.err_no_value": "Geen waarde op dit element: {name}",
+ "params_ext.err_in_use": "Gebruikt in de formule van {name}. {why}"
+}

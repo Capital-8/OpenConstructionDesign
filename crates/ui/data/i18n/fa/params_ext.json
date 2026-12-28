@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "زاویه",
+ "params_ext.pt_material": "مصالح",
+ "params_ext.pt_reference": "ارجاع",
+ "params_ext.formula": "فرمول",
+ "params_ext.default": "مقدار پیش‌فرض",
+ "params_ext.tooltip": "راهنمای شناور",
+ "params_ext.replaces": "فرمول جای مقادیر تایپ‌شده را می‌گیرد: {values}",
+ "params_ext.computed": "محاسبه‌شده: {formula}",
+ "params_ext.is_default": "مقدار پیش‌فرض، برای این عنصر تعیین نشده",
+ "params_ext.bad_default": "با این نوع سازگار نیست: {text}",
+ "params_ext.read_only": "با فرمول محاسبه می‌شود و قابل تایپ نیست: {name}",
+ "params_ext.err_unknown": "چنین پارامتری وجود ندارد: {name}",
+ "params_ext.err_text": "متن دارد، نه عدد: {name}",
+ "params_ext.err_instance": "برای هر عنصر متفاوت است و پارامتر نوع نمی‌تواند آن را بخواند: {name}",
+ "params_ext.err_cycle": "فرمول در حلقه می‌افتد: {names}",
+ "params_ext.err_result": "نتیجه {got} است، پارامتر به {want} نیاز دارد",
+ "params_ext.err_mismatch": "واحدها سازگار نیستند: {a} و {b}",
+ "params_ext.err_no_value": "برای این عنصر مقداری ندارد: {name}",
+ "params_ext.err_in_use": "در فرمول {name} به کار رفته است. {why}"
+}

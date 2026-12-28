@@ -1,0 +1,761 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! What a project parameter carries beside its definition: a formula, a default value, a tooltip.
+//!
+//! A formula names other project parameters (`Width * Height`, `[Door width] + 50mm`) and is
+//! evaluated when a value is read, so it is never out of date and undo needs nothing of its own.
+//! The language is the one of components ([`ddc_geom::component::expr`]): dimensions are checked,
+//! angles are in radians inside a formula and in degrees in a parameter. A default is the value
+//! of every bound row without a value of its own; it is not stored on the rows.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::fmt;
+
+use ddc_geom::component::expr::{self, q, Code, Cx, Dim, Expr, ExprError, Fail, Q};
+use ddc_geom::component::{name, table};
+use rusqlite::{params, types::Value, Connection};
+
+use super::{bad, coerce, exists, from_sql, load_defs, raw_value, type_of, PVal, ParamDef, ParamSpec, ParamType, CATEGORIES, TYPE_OF};
+use crate::ops::Inv;
+use crate::{Error, Model};
+
+/// `min_reader` of a file that holds a formula, a default or a type an older build cannot read.
+pub(crate) const EXT_READER: i64 = 69;
+
+/// The part of a parameter beside [`ParamSpec`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ParamExt {
+    /// Reads other parameters; the parameter then holds no values of its own.
+    pub formula: Option<String>,
+    /// Value of every bound row that has none of its own.
+    pub default: Option<PVal>,
+    pub tooltip: String,
+}
+
+/// Why a formula is refused, or gives an element no value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum FormulaFault {
+    Syntax(ExprError),
+    /// Text, a material and a reference are not computed.
+    NoFormulaType(ParamType),
+    /// Size tables belong to families.
+    NoTables(String),
+    Unknown(String),
+    /// The named parameter holds text.
+    NotNumber(String),
+    /// A type parameter reads an instance parameter.
+    TypeReadsInstance(String),
+    /// The names in order; the first one closes the circle.
+    Cycle(Vec<String>),
+    /// The result has another unit than the parameter.
+    Unit { want: Dim, got: Dim },
+    Expr(Fail),
+    /// The named parameter has no value on this element.
+    NoValue(String),
+    /// The formula of parameter `by` would break.
+    InUse { by: String, why: Box<FormulaFault> },
+}
+
+impl fmt::Display for FormulaFault {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        use FormulaFault as F;
+        match self {
+            F::Syntax(e) => write!(f, "{e}"),
+            F::NoFormulaType(t) => write!(f, "a {} parameter has no formula", t.key()),
+            F::NoTables(t) => write!(f, "'{t}' reads a size table: only families have them"),
+            F::Unknown(n) => write!(f, "there is no parameter '{n}'"),
+            F::NotNumber(n) => write!(f, "parameter '{n}' holds text, not a number"),
+            F::TypeReadsInstance(n) => {
+                write!(f, "'{n}' is a parameter of each element: a type parameter cannot read it")
+            }
+            F::Cycle(n) => write!(f, "the formula goes in a circle: {}", n.join(" > ")),
+            F::Unit { want, got } => write!(f, "the result is a {got}, the parameter needs a {want}"),
+            F::Expr(e) => write!(f, "{e}"),
+            F::NoValue(n) => write!(f, "parameter '{n}' has no value here"),
+            F::InUse { by, why } => write!(f, "the formula of parameter '{by}' would break: {why}"),
+        }
+    }
+}
+
+impl From<FormulaFault> for Error {
+    fn from(f: FormulaFault) -> Error {
+        bad(f.to_string())
+    }
+}
+
+/// Dimension a formula of this type gives and a name of it has; None: not a quantity.
+fn dim(t: ParamType) -> Option<Dim> {
+    Some(match t {
+        ParamType::Int | ParamType::Number | ParamType::YesNo => expr::NUMBER,
+        ParamType::Length => expr::LENGTH,
+        ParamType::Area => expr::AREA,
+        ParamType::Volume => expr::VOLUME,
+        ParamType::Angle => expr::ANGLE,
+        ParamType::Text | ParamType::Material | ParamType::Reference => return None,
+    })
+}
+
+/// The name as formulas compare it.
+fn key(n: &str) -> String {
+    name::ident(n).unwrap_or_else(|_| n.trim().to_string())
+}
+
+/// Pieces of a formula: text kept as it is, and names.
+enum Piece {
+    Text(String),
+    Name(String),
+}
+
+fn pieces(src: &str) -> Vec<Piece> {
+    let s: Vec<char> = src.chars().collect();
+    let mut out = vec![];
+    let mut text = String::new();
+    let mut i = 0;
+    let word = |mut j: usize| {
+        while j < s.len() && name::continues(s[j]) {
+            j += 1;
+        }
+        j
+    };
+    while i < s.len() {
+        let c = s[i];
+        let close = if c == '[' { s[i..].iter().position(|c| *c == ']') } else { None };
+        if let Some(n) = close {
+            out.push(Piece::Text(std::mem::take(&mut text)));
+            out.push(Piece::Name(s[i + 1..i + n].iter().collect()));
+            i += n + 1;
+        } else if name::starts(c) {
+            let j = word(i);
+            let w: String = s[i..j].iter().collect();
+            let call = s[j..].iter().find(|c| !c.is_whitespace()) == Some(&'(');
+            if call || name::is_reserved(&w) {
+                text += &w;
+            } else {
+                out.push(Piece::Text(std::mem::take(&mut text)));
+                out.push(Piece::Name(w));
+            }
+            i = j;
+        } else {
+            // a number takes its unit along: `50mm` names nothing
+            let j = if c.is_ascii_digit() || c == '.' { word(i + 1) } else { i + 1 };
+            text.extend(&s[i..j]);
+            i = j;
+        }
+    }
+    out.push(Piece::Text(text));
+    out
+}
+
+fn parse(src: &str) -> Result<Expr, ExprError> {
+    let mut plain = String::new();
+    for p in pieces(src) {
+        match p {
+            Piece::Text(t) => plain += &t,
+            Piece::Name(n) => plain += &key(&n),
+        }
+    }
+    expr::parse(&plain)
+}
+
+/// `src` with the parameter `old` called `new`; None: it does not name `old`.
+fn renamed(src: &str, old: &str, new: &str) -> Option<String> {
+    let (was, new) = (key(old), new.trim());
+    let write = if name::is_ident(new) && !name::is_reserved(new) {
+        new.to_string()
+    } else if new.contains(['[', ']']) {
+        key(new)
+    } else {
+        format!("[{new}]")
+    };
+    let mut hit = false;
+    let mut out = String::new();
+    for p in pieces(src) {
+        match p {
+            Piece::Text(t) => out += &t,
+            Piece::Name(n) if key(&n) == was => {
+                hit = true;
+                out += &write;
+            }
+            Piece::Name(n) if name::is_ident(&n) => out += &n,
+            Piece::Name(n) => out += &format!("[{n}]"),
+        }
+    }
+    hit.then_some(out)
+}
+
+/// The function name of a size table read anywhere in `e`.
+fn table_call(e: &Expr) -> Option<String> {
+    match e {
+        Expr::Num(_) | Expr::Var(_) => None,
+        Expr::Neg(x) | Expr::Not(x) => table_call(x),
+        Expr::Bin(_, a, b) => table_call(a).or_else(|| table_call(b)),
+        Expr::Call(f, _) if table::Mode::of(f).is_some() => Some(f.clone()),
+        Expr::Call(_, a) => a.iter().find_map(table_call),
+        Expr::Lookup(l) => Some(l.head().0.to_string()),
+    }
+}
+
+struct Entry {
+    def: ParamDef,
+    formula: Option<(String, Result<Expr, ExprError>)>,
+    default: Option<PVal>,
+}
+
+/// Every parameter with its formula, by name.
+struct Book {
+    all: Vec<Entry>,
+    by: HashMap<String, usize>,
+}
+
+/// The row a value is asked for.
+struct At<'a> {
+    kind: &'a str,
+    id: i64,
+    /// None: `kind` is a type table itself.
+    ty: Option<Option<(&'static str, i64)>>,
+    cat: Option<&'static str>,
+}
+
+type Got = Result<Option<PVal>, FormulaFault>;
+
+impl Book {
+    fn load(db: &Connection) -> Result<Book, Error> {
+        let mut ext: HashMap<i64, (Option<String>, Value)> = HashMap::new();
+        {
+            let mut st = db.prepare_cached(
+                "SELECT id, formula, dflt FROM pparam WHERE formula IS NOT NULL OR dflt IS NOT NULL",
+            )?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
+            for r in rows {
+                let (id, x) = r?;
+                ext.insert(id, x);
+            }
+        }
+        let mut book = Book { all: vec![], by: HashMap::new() };
+        for def in load_defs(db)? {
+            let (formula, dflt) = ext.remove(&def.id).unwrap_or((None, Value::Null));
+            book.push(def, formula, dflt);
+        }
+        Ok(book)
+    }
+
+    fn push(&mut self, def: ParamDef, formula: Option<String>, dflt: Value) -> usize {
+        let i = self.all.len();
+        self.by.entry(key(&def.spec.name)).or_insert(i);
+        let default = from_sql(def.spec.ptype, dflt);
+        let formula = formula.map(|f| {
+            let e = parse(&f);
+            (f, e)
+        });
+        self.all.push(Entry { def, formula, default });
+        i
+    }
+
+    fn at(&self, id: i64) -> Option<usize> {
+        self.all.iter().position(|e| e.def.id == id)
+    }
+
+    /// The names a formula reads, once each.
+    fn names(e: &Expr) -> Vec<String> {
+        let mut v = vec![];
+        e.vars(&mut v);
+        v.sort();
+        v.dedup();
+        v
+    }
+
+    /// Everything that can be told of a formula without an element.
+    fn check(&self, i: usize) -> Result<(), FormulaFault> {
+        let me = &self.all[i];
+        let Some((_, parsed)) = &me.formula else {
+            return Ok(());
+        };
+        let t = me.def.spec.ptype;
+        let want = dim(t).ok_or(FormulaFault::NoFormulaType(t))?;
+        let e = parsed.as_ref().map_err(|e| FormulaFault::Syntax(e.clone()))?;
+        if let Some(f) = table_call(e) {
+            return Err(FormulaFault::NoTables(f));
+        }
+        let names = Self::names(e);
+        let mut dims = HashMap::new();
+        for n in &names {
+            let Some(&j) = self.by.get(n) else {
+                return Err(FormulaFault::Unknown(n.clone()));
+            };
+            let s = &self.all[j].def.spec;
+            let d = dim(s.ptype).ok_or_else(|| FormulaFault::NotNumber(s.name.clone()))?;
+            if me.def.spec.per_type && !s.per_type {
+                return Err(FormulaFault::TypeReadsInstance(s.name.clone()));
+            }
+            dims.insert(n.clone(), d);
+        }
+        if let Some(c) = self.circle(i) {
+            return Err(FormulaFault::Cycle(c));
+        }
+        let env = |n: &str| Ok(q(1.234_567, dims[n]));
+        let got = e
+            .eval_with(&Cx { env: &env, lenient: false, dry: true })
+            .map_err(FormulaFault::Expr)?;
+        // a bare 0 has every unit; a difference that happens to be 0 has its own
+        if got.d == want || (names.is_empty() && expr::zero_fits(got, want)) {
+            Ok(())
+        } else {
+            Err(FormulaFault::Unit { want, got: got.d })
+        }
+    }
+
+    /// The names from parameter `i` back to itself, if its formula leads there.
+    fn circle(&self, i: usize) -> Option<Vec<String>> {
+        fn go(b: &Book, at: usize, goal: usize, seen: &mut [bool], path: &mut Vec<usize>) -> bool {
+            path.push(at);
+            if let Some((_, Ok(e))) = &b.all[at].formula {
+                for n in Book::names(e) {
+                    let Some(&j) = b.by.get(&n) else { continue };
+                    if j == goal {
+                        return true;
+                    }
+                    if !std::mem::replace(&mut seen[j], true) && go(b, j, goal, seen, path) {
+                        return true;
+                    }
+                }
+            }
+            path.pop();
+            false
+        }
+        let mut path = vec![];
+        let mut seen = vec![false; self.all.len()];
+        if !go(self, i, i, &mut seen, &mut path) {
+            return None;
+        }
+        path.push(i);
+        Some(path.into_iter().map(|j| self.all[j].def.spec.name.clone()).collect())
+    }
+
+    /// Value of parameter `i` on a row: its formula, its own value, or the default.
+    fn value(&self, db: &Connection, i: usize, at: &At, done: &mut HashMap<usize, Got>) -> Result<Got, Error> {
+        if let Some(g) = done.get(&i) {
+            return Ok(g.clone());
+        }
+        // a circle a merge brought in ends here instead of never
+        done.insert(i, Err(FormulaFault::Cycle(vec![self.all[i].def.spec.name.clone()])));
+        let got = self.fresh(db, i, at, done)?;
+        done.insert(i, got.clone());
+        Ok(got)
+    }
+
+    fn fresh(&self, db: &Connection, i: usize, at: &At, done: &mut HashMap<usize, Got>) -> Result<Got, Error> {
+        let me = &self.all[i];
+        let s = &me.def.spec;
+        let slot = match (s.per_type, at.ty) {
+            (true, Some(t)) => t,
+            (false, None) => return Ok(Ok(None)),
+            _ => None,
+        };
+        if s.per_type && at.ty.is_some() && slot.is_none() {
+            return Ok(Ok(None));
+        }
+        let (kind, id) = slot.unwrap_or((at.kind, at.id));
+        let bound = match at.cat {
+            Some(c) => s.categories.iter().any(|x| x == c),
+            None => TYPE_OF.iter().any(|t| t.1 == at.kind && s.categories.iter().any(|x| x == t.0)),
+        };
+        let Some((_, parsed)) = &me.formula else {
+            let own = raw_value(db, s.ptype, me.def.id, kind, id)?;
+            return Ok(Ok(own.or_else(|| me.default.clone().filter(|_| bound))));
+        };
+        if !bound {
+            return Ok(Ok(None));
+        }
+        let e = match parsed {
+            Ok(e) => e,
+            Err(e) => return Ok(Err(FormulaFault::Syntax(e.clone()))),
+        };
+        let mut vals: HashMap<String, Result<Q, FormulaFault>> = HashMap::new();
+        for n in Self::names(e) {
+            let v = match self.by.get(&n) {
+                None => Err(FormulaFault::Unknown(n.clone())),
+                Some(&j) => {
+                    let o = &self.all[j].def.spec;
+                    match self.value(db, j, at, done)? {
+                        Err(f) => Err(f),
+                        Ok(None) => Err(FormulaFault::NoValue(o.name.clone())),
+                        Ok(Some(v)) => match (v.as_f64(), dim(o.ptype)) {
+                            (Some(x), Some(d)) if d == expr::ANGLE => Ok(q(x.to_radians(), d)),
+                            (Some(x), Some(d)) => Ok(q(x, d)),
+                            _ => Err(FormulaFault::NotNumber(o.name.clone())),
+                        },
+                    }
+                }
+            };
+            vals.insert(n, v);
+        }
+        Ok(compute(e, s.ptype, &vals))
+    }
+}
+
+fn compute(e: &Expr, t: ParamType, vals: &HashMap<String, Result<Q, FormulaFault>>) -> Got {
+    let want = dim(t).ok_or(FormulaFault::NoFormulaType(t))?;
+    let hit = RefCell::new(None);
+    let env = |n: &str| match vals.get(n) {
+        Some(Ok(v)) => Ok(*v),
+        Some(Err(f)) => {
+            *hit.borrow_mut() = Some(f.clone());
+            Err(Fail::env(f.to_string()))
+        }
+        None => Err(Fail::new(Code::UnknownName(n.into()), format!("unknown name '{n}'"))),
+    };
+    let r = match e.eval_with(&Cx { env: &env, lenient: false, dry: false }) {
+        Ok(r) => r,
+        Err(f) => return Err(hit.take().unwrap_or(FormulaFault::Expr(f))),
+    };
+    if r.d != want && !expr::zero_fits(r, want) {
+        return Err(FormulaFault::Unit { want, got: r.d });
+    }
+    if !r.v.is_finite() || (t == ParamType::Int && r.v.abs() > 9.0e15) {
+        return Err(FormulaFault::Expr(Fail::new(Code::NotFinite, "the result is not a number")));
+    }
+    Ok(Some(match t {
+        ParamType::Int => PVal::Int(r.v.round() as i64),
+        ParamType::YesNo => PVal::Bool(r.v != 0.0),
+        ParamType::Angle => PVal::Num(r.v.to_degrees()),
+        _ => PVal::Num(r.v),
+    }))
+}
+
+/// Columns of [`ParamExt`] and the claim of files that use them: nullable, added by presence.
+pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
+    for (c, ty) in [("formula", "TEXT"), ("dflt", ""), ("tip", "TEXT")] {
+        let n: i64 = db.query_row(
+            "SELECT count(*) FROM pragma_table_info('pparam') WHERE name=?1",
+            [c],
+            |r| r.get(0),
+        )?;
+        if n == 0 {
+            db.execute_batch(&format!("ALTER TABLE pparam ADD COLUMN {c} {ty}"))?;
+        }
+    }
+    let when = format!("WHEN {}", used("NEW."));
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS pparam_ext_new AFTER INSERT ON pparam {when} BEGIN {CLAIM}; END;
+         CREATE TRIGGER IF NOT EXISTS pparam_ext_set AFTER UPDATE ON pparam {when} BEGIN {CLAIM}; END;"
+    ))?;
+    Ok(())
+}
+
+const CLAIM: &str = "UPDATE meta SET value=69 WHERE key='min_reader' AND CAST(value AS INTEGER)<69";
+
+fn used(row: &str) -> String {
+    format!("({row}formula IS NOT NULL OR {row}dflt IS NOT NULL OR {row}ptype IN ('angle','material','reference'))")
+}
+
+/// Puts [`EXT_READER`] back after a migration has written the plain claim.
+pub(crate) fn claim(db: &Connection) -> Result<(), Error> {
+    debug_assert!(CLAIM.contains(&EXT_READER.to_string()));
+    db.execute(&format!("{CLAIM} AND EXISTS(SELECT 1 FROM pparam WHERE {})", used("")), [])?;
+    Ok(())
+}
+
+/// True: values of `id` do not all stand in `pparam_val`.
+pub(super) fn has(db: &Connection, id: i64) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached("SELECT 1 FROM pparam WHERE id=?1 AND (formula IS NOT NULL OR dflt IS NOT NULL)")?
+        .exists([id])?)
+}
+
+pub(crate) fn has_formula(db: &Connection, id: i64) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached("SELECT 1 FROM pparam WHERE id=?1 AND formula IS NOT NULL")?
+        .exists([id])?)
+}
+
+fn row_at<'a>(db: &Connection, kind: &'a str, id: i64) -> Result<At<'a>, Error> {
+    if TYPE_OF.iter().any(|t| t.1 == kind) {
+        return Ok(At { kind, id, ty: None, cat: None });
+    }
+    Ok(At { kind, id, ty: Some(type_of(db, kind, id)?), cat: super::category_of(db, kind, id)? })
+}
+
+/// Value of parameter `param` on an instance or type row, computed or by default.
+pub(super) fn value(db: &Connection, param: i64, kind: &str, id: i64) -> Result<Got, Error> {
+    let book = Book::load(db)?;
+    let Some(i) = book.at(param) else {
+        return Ok(Ok(None));
+    };
+    book.value(db, i, &row_at(db, kind, id)?, &mut HashMap::new())
+}
+
+/// (table, id) -> value of every bound row, type rows for a type parameter.
+pub(super) fn values(db: &Connection, param: i64) -> Result<HashMap<(String, i64), PVal>, Error> {
+    let book = Book::load(db)?;
+    let mut out = HashMap::new();
+    let Some(i) = book.at(param) else {
+        return Ok(out);
+    };
+    let s = &book.all[i].def.spec;
+    let mut tables: Vec<&str> = if s.per_type {
+        TYPE_OF.iter().filter(|t| s.categories.iter().any(|c| c == t.0)).map(|t| t.1).collect()
+    } else {
+        CATEGORIES.iter().filter(|c| s.categories.iter().any(|x| x == c.0)).map(|c| c.1).collect()
+    };
+    tables.sort_unstable();
+    tables.dedup();
+    for t in tables {
+        let ids: Vec<i64> = db
+            .prepare_cached(&format!("SELECT id FROM {t}"))?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in ids {
+            if let Ok(Some(v)) = book.value(db, i, &row_at(db, t, id)?, &mut HashMap::new())? {
+                out.insert((t.to_string(), id), v);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// What stands for `pparam_val` in a query over the values of `param`: the table itself, or the
+/// computed and default values as rows with the same columns.
+pub(crate) fn val_table(db: &Connection, param: i64) -> Result<String, Error> {
+    if !has(db, param)? {
+        return Ok("pparam_val".into());
+    }
+    let mut rows: Vec<_> = values(db, param)?.into_iter().collect();
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let rows: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|((k, id), v)| match v {
+            PVal::Text(s) => serde_json::json!([k, id, s]),
+            PVal::Int(n) => serde_json::json!([k, id, n]),
+            PVal::Num(x) => serde_json::json!([k, id, x]),
+            PVal::Bool(b) => serde_json::json!([k, id, i64::from(b)]),
+        })
+        .collect();
+    let json = serde_json::Value::Array(rows).to_string().replace('\'', "''");
+    Ok(format!(
+        "(SELECT {param} param, json_extract(j.value,'$[0]') kind, json_extract(j.value,'$[1]') ref, \
+         json_extract(j.value,'$[2]') value FROM json_each('{json}') j)"
+    ))
+}
+
+/// The same value up to the digits a text file keeps.
+pub(super) fn same(a: &PVal, b: &PVal) -> bool {
+    match (a, b) {
+        (PVal::Text(x), PVal::Text(y)) => x == y,
+        (PVal::Text(_), _) | (_, PVal::Text(_)) => false,
+        _ => match (a.as_f64(), b.as_f64()) {
+            (Some(x), Some(y)) => (x - y).abs() <= 1e-6 * x.abs().max(1.0),
+            _ => false,
+        },
+    }
+}
+
+/// `v` written on a row changes nothing (`Some(true)`) or is refused (`Some(false)`) because of
+/// a formula or default; None: it is stored like any value. `own`: the row has a value.
+pub(super) fn settled(db: &Connection, d: &ParamDef, kind: &str, id: i64, own: bool, v: Option<&PVal>) -> Result<Option<bool>, Error> {
+    let formula = has_formula(db, d.id)?;
+    if !formula && (own || !has(db, d.id)?) {
+        return Ok(None);
+    }
+    let Some(v) = v else {
+        return Ok(Some(true));
+    };
+    let v = from_sql(d.spec.ptype, coerce(d.spec.ptype, v)?);
+    let now = value(db, d.id, kind, id)?.unwrap_or(None);
+    let equal = match (&now, &v) {
+        (Some(a), Some(b)) => same(a, b),
+        (a, b) => a == b,
+    };
+    Ok(match (equal, formula) {
+        (true, _) => Some(true),
+        (false, true) => Some(false),
+        (false, false) => None,
+    })
+}
+
+/// What a formula or default gives a row without a value of its own, as it would be stored.
+pub(crate) fn derived(db: &Connection, param: i64, kind: &str, id: i64) -> Result<Option<Value>, Error> {
+    if !has(db, param)? {
+        return Ok(None);
+    }
+    let t = super::def_by_id(db, param)?.spec.ptype;
+    value(db, param, kind, id)?.unwrap_or(None).map(|v| coerce(t, &v)).transpose()
+}
+
+/// [`settled`] for the import writers: `v` in a slot (parameter, table, id) without a stored value.
+pub(crate) fn settled_sql(db: &Connection, slot: &(i64, String, i64), v: &Value) -> Result<Option<bool>, Error> {
+    if !has(db, slot.0)? {
+        return Ok(None);
+    }
+    let d = super::def_by_id(db, slot.0)?;
+    let v = from_sql(d.spec.ptype, v.clone());
+    settled(db, &d, &slot.1, slot.2, false, v.as_ref())
+}
+
+/// Checks the formulas that name `names`, and the one of `me`.
+fn check_after(db: &Connection, me: Option<i64>, names: &[&str]) -> Result<(), Error> {
+    let book = Book::load(db)?;
+    let names: Vec<String> = names.iter().map(|n| key(n)).collect();
+    if let Some(i) = me.and_then(|id| book.at(id)) {
+        book.check(i)?;
+    }
+    for (i, e) in book.all.iter().enumerate() {
+        let Some((_, Ok(x))) = &e.formula else { continue };
+        if Some(e.def.id) != me && Book::names(x).iter().any(|n| names.contains(n)) {
+            book.check(i)
+                .map_err(|why| FormulaFault::InUse { by: e.def.spec.name.clone(), why: Box::new(why) })?;
+        }
+    }
+    Ok(())
+}
+
+/// After a definition is edited: formulas follow a new name and must still hold.
+pub(super) fn after_edit(db: &Connection, id: i64, old: &ParamSpec, new: &ParamSpec) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if old.ptype != new.ptype {
+        db.execute("UPDATE pparam SET dflt=NULL WHERE id=?1", [id])?;
+    }
+    if key(&old.name) != key(&new.name) {
+        let rows: Vec<(i64, String)> = db
+            .prepare_cached("SELECT id, formula FROM pparam WHERE formula IS NOT NULL AND id<>?1")?
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for (pid, f) in rows {
+            if let Some(f) = renamed(&f, &old.name, &new.name) {
+                inv = Inv::default().restore(db, "pparam", "id", pid)?.then(inv);
+                db.execute("UPDATE pparam SET formula=?2 WHERE id=?1", params![pid, f])?;
+            }
+        }
+    }
+    check_after(db, Some(id), &[&old.name, &new.name])?;
+    Ok(inv)
+}
+
+pub(super) fn after_delete(db: &Connection, name: &str) -> Result<(), Error> {
+    check_after(db, None, &[name])
+}
+
+fn read(db: &Connection, d: &ParamDef) -> Result<ParamExt, Error> {
+    let (formula, dflt, tip): (Option<String>, Value, Option<String>) = db
+        .prepare_cached("SELECT formula, dflt, tip FROM pparam WHERE id=?1")?
+        .query_row([d.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    Ok(ParamExt { formula, default: from_sql(d.spec.ptype, dflt), tooltip: tip.unwrap_or_default() })
+}
+
+/// Writes the extra part of `id`. A formula takes the values the parameter held (undo returns them).
+pub(super) fn write(db: &Connection, id: i64, x: &ParamExt) -> Result<Inv, Error> {
+    let d = super::def_by_id(db, id)?;
+    let formula = x.formula.as_deref().map(str::trim).filter(|f| !f.is_empty());
+    let default = match &x.default {
+        Some(v) if formula.is_none() => match coerce(d.spec.ptype, v)? {
+            Value::Text(t) if t.trim().is_empty() => Value::Null,
+            v => v,
+        },
+        Some(_) => {
+            return Err(bad(format!("parameter '{}': a formula leaves no place for a default value", d.spec.name)))
+        }
+        None => Value::Null,
+    };
+    if let (ParamType::Material, Value::Text(t)) = (d.spec.ptype, &default) {
+        known_material(db, t)?;
+    }
+    let tip = Some(x.tooltip.trim()).filter(|t| !t.is_empty());
+    if tip.is_some_and(|t| t.chars().count() > 1000) {
+        return Err(bad("a tooltip has at most 1000 characters".into()));
+    }
+    let mut inv = Inv::default().restore(db, "pparam", "id", id)?;
+    db.execute(
+        "UPDATE pparam SET formula=?2, dflt=?3, tip=?4 WHERE id=?1",
+        params![id, formula, default, tip],
+    )?;
+    if formula.is_some() {
+        inv = inv.restore(db, "pparam_val", "param", id)?;
+        db.execute("DELETE FROM pparam_val WHERE param=?1", [id])?;
+    }
+    check_after(db, Some(id), &[&d.spec.name])?;
+    Ok(inv)
+}
+
+/// A material parameter names a material of the model.
+pub(super) fn known_material(db: &Connection, name: &str) -> Result<(), Error> {
+    if name.is_empty() || crate::materials::known(db, name)? {
+        return Ok(());
+    }
+    Err(bad(format!("there is no material '{name}' in this model")))
+}
+
+impl Model {
+    pub fn param_ext(&self, id: i64) -> Result<ParamExt, Error> {
+        read(&self.db, &super::def_by_id(&self.db, id)?)
+    }
+
+    /// Creates (`id` None) or edits a parameter together with its formula, default and tooltip:
+    /// one operation, one undo step.
+    pub fn save_param(&mut self, id: Option<i64>, s: &ParamSpec, x: &ParamExt) -> Result<i64, Error> {
+        super::check_spec(s)?;
+        let op = if id.is_some() { "pparam_edit" } else { "pparam_add" };
+        self.op(op, |db| {
+            let (id, inv) = match id {
+                Some(id) => {
+                    // the old formula may not fit the new definition; the new one is checked below
+                    let clear = Inv::default().restore(db, "pparam", "id", id)?;
+                    db.execute("UPDATE pparam SET formula=NULL, dflt=NULL WHERE id=?1", [id])?;
+                    (id, super::edit_def(db, id, s)?.then(clear))
+                }
+                None => super::insert_def(db, s, Inv::default())?,
+            };
+            let inv = write(db, id, x)?.then(inv);
+            Ok((id, id, inv))
+        })
+    }
+
+    /// Would `src` do as the formula of `spec` (`id`: the parameter being edited)? Writes nothing.
+    pub fn formula_check(&self, id: Option<i64>, spec: &ParamSpec, src: &str) -> Result<Result<(), FormulaFault>, Error> {
+        let mut book = Book::load(&self.db)?;
+        if let Some(i) = id.and_then(|id| book.at(id)) {
+            let was = key(&book.all[i].def.spec.name);
+            if book.by.get(&was) == Some(&i) {
+                book.by.remove(&was);
+            }
+            book.all[i].formula = None;
+        }
+        // the edited definition answers to its name before any other
+        book.by.remove(&key(&spec.name));
+        let def = ParamDef { id: id.unwrap_or(0), spec: spec.clone() };
+        let i = book.push(def, Some(src.trim().to_string()), Value::Null);
+        Ok(book.check(i))
+    }
+
+    /// Names of the parameters whose formula reads parameter `id`.
+    pub fn formula_users(&self, id: i64) -> Result<Vec<String>, Error> {
+        let book = Book::load(&self.db)?;
+        let Some(i) = book.at(id) else {
+            return Ok(vec![]);
+        };
+        let me = key(&book.all[i].def.spec.name);
+        Ok(book
+            .all
+            .iter()
+            .filter(|e| e.def.id != id)
+            .filter(|e| matches!(&e.formula, Some((_, Ok(x))) if Book::names(x).contains(&me)))
+            .map(|e| e.def.spec.name.clone())
+            .collect())
+    }
+
+    /// Why a formula gives this row no value; None: it has one, or no formula is involved.
+    pub fn param_fault(&self, param: i64, kind: &str, id: i64) -> Result<Option<FormulaFault>, Error> {
+        if !has_formula(&self.db, param)? {
+            return Ok(None);
+        }
+        Ok(value(&self.db, param, kind, id)?.err())
+    }
+
+    /// True: a value is written on this row itself, not computed and not a default.
+    pub fn param_is_own(&self, param: i64, kind: &str, id: i64) -> Result<bool, Error> {
+        Ok(self
+            .db
+            .prepare_cached("SELECT 1 FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3 AND value IS NOT NULL")?
+            .exists(params![param, kind, id])?
+            && exists(&self.db, kind, id)?)
+    }
+}

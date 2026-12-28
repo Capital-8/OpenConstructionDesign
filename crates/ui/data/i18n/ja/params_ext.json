@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "角度",
+ "params_ext.pt_material": "材料",
+ "params_ext.pt_reference": "参照",
+ "params_ext.formula": "数式",
+ "params_ext.default": "既定値",
+ "params_ext.tooltip": "ツールヒント",
+ "params_ext.replaces": "数式が入力済みの値を置き換えます: {values}",
+ "params_ext.computed": "計算値: {formula}",
+ "params_ext.is_default": "既定値(この要素では未設定)",
+ "params_ext.bad_default": "このタイプに合いません: {text}",
+ "params_ext.read_only": "数式で計算されるため入力できません: {name}",
+ "params_ext.err_unknown": "パラメータがありません: {name}",
+ "params_ext.err_text": "数値ではなく文字列です: {name}",
+ "params_ext.err_instance": "要素ごとに異なるため、タイプパラメータからは読めません: {name}",
+ "params_ext.err_cycle": "数式が循環しています: {names}",
+ "params_ext.err_result": "結果は{got}ですが、パラメータには{want}が必要です",
+ "params_ext.err_mismatch": "単位が一致しません: {a} と {b}",
+ "params_ext.err_no_value": "この要素に値がありません: {name}",
+ "params_ext.err_in_use": "{name} の数式で使われています。{why}"
+}

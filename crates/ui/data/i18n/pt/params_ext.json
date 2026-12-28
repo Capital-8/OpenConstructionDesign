@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Ângulo",
+ "params_ext.pt_material": "Material",
+ "params_ext.pt_reference": "Referência",
+ "params_ext.formula": "Fórmula",
+ "params_ext.default": "Valor predefinido",
+ "params_ext.tooltip": "Dica",
+ "params_ext.replaces": "A fórmula substitui o que foi escrito: {values}",
+ "params_ext.computed": "Calculado: {formula}",
+ "params_ext.is_default": "Valor predefinido, não definido neste elemento",
+ "params_ext.bad_default": "Não se adequa a este tipo: {text}",
+ "params_ext.read_only": "Calculado por uma fórmula, não pode ser escrito: {name}",
+ "params_ext.err_unknown": "Parâmetro inexistente: {name}",
+ "params_ext.err_text": "Contém texto, não um número: {name}",
+ "params_ext.err_instance": "Varia por elemento, um parâmetro de tipo não o pode ler: {name}",
+ "params_ext.err_cycle": "A fórmula é circular: {names}",
+ "params_ext.err_result": "O resultado é {got}, o parâmetro precisa de {want}",
+ "params_ext.err_mismatch": "As unidades não coincidem: {a} e {b}",
+ "params_ext.err_no_value": "Sem valor neste elemento: {name}",
+ "params_ext.err_in_use": "Usado na fórmula de {name}. {why}"
+}

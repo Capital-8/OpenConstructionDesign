@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Γωνία",
+ "params_ext.pt_material": "Υλικό",
+ "params_ext.pt_reference": "Αναφορά",
+ "params_ext.formula": "Τύπος υπολογισμού",
+ "params_ext.default": "Προεπιλεγμένη τιμή",
+ "params_ext.tooltip": "Επεξήγηση",
+ "params_ext.replaces": "Ο τύπος αντικαθιστά όσα πληκτρολογήθηκαν: {values}",
+ "params_ext.computed": "Υπολογισμένο: {formula}",
+ "params_ext.is_default": "Προεπιλεγμένη τιμή, δεν έχει οριστεί σε αυτό το στοιχείο",
+ "params_ext.bad_default": "Δεν ταιριάζει σε αυτό το είδος: {text}",
+ "params_ext.read_only": "Υπολογίζεται με τύπο, δεν πληκτρολογείται: {name}",
+ "params_ext.err_unknown": "Δεν υπάρχει τέτοια παράμετρος: {name}",
+ "params_ext.err_text": "Περιέχει κείμενο, όχι αριθμό: {name}",
+ "params_ext.err_instance": "Διαφέρει ανά στοιχείο, μια παράμετρος τύπου δεν μπορεί να τη διαβάσει: {name}",
+ "params_ext.err_cycle": "Ο τύπος κάνει κύκλο: {names}",
+ "params_ext.err_result": "Το αποτέλεσμα είναι {got}, η παράμετρος χρειάζεται {want}",
+ "params_ext.err_mismatch": "Οι μονάδες δεν ταιριάζουν: {a} και {b}",
+ "params_ext.err_no_value": "Χωρίς τιμή σε αυτό το στοιχείο: {name}",
+ "params_ext.err_in_use": "Χρησιμοποιείται στον τύπο του {name}. {why}"
+}

@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "זווית",
+ "params_ext.pt_material": "חומר",
+ "params_ext.pt_reference": "הפניה",
+ "params_ext.formula": "נוסחה",
+ "params_ext.default": "ערך ברירת מחדל",
+ "params_ext.tooltip": "תיאור קצר",
+ "params_ext.replaces": "הנוסחה מחליפה את מה שהוקלד: {values}",
+ "params_ext.computed": "מחושב: {formula}",
+ "params_ext.is_default": "ערך ברירת מחדל, לא הוגדר לרכיב זה",
+ "params_ext.bad_default": "לא מתאים לסוג זה: {text}",
+ "params_ext.read_only": "מחושב בנוסחה, לא ניתן להקליד: {name}",
+ "params_ext.err_unknown": "אין פרמטר כזה: {name}",
+ "params_ext.err_text": "מכיל טקסט ולא מספר: {name}",
+ "params_ext.err_instance": "שונה בכל רכיב, פרמטר של סוג אינו יכול לקרוא אותו: {name}",
+ "params_ext.err_cycle": "הנוסחה מעגלית: {names}",
+ "params_ext.err_result": "התוצאה היא {got}, הפרמטר דורש {want}",
+ "params_ext.err_mismatch": "היחידות אינן תואמות: {a} וגם {b}",
+ "params_ext.err_no_value": "אין ערך ברכיב זה: {name}",
+ "params_ext.err_in_use": "בשימוש בנוסחה של {name}. {why}"
+}

@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Formula, default value, tooltip and the types angle, material, reference.
+
+use super::*;
+use crate::{LayerSpec, WallSpec};
+
+struct Fx {
+    m: Model,
+    w: [i64; 2],
+    t: i64,
+}
+
+fn fx_at(path: &str) -> Fx {
+    let mut m = Model::open(path).unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let mut wall = |y: f64| {
+        let s = WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        m.add_wall(&s).unwrap()
+    };
+    let w = [wall(0.0), wall(9.0)];
+    Fx { m, w, t }
+}
+
+fn fx() -> Fx {
+    fx_at(":memory:")
+}
+
+fn spec(name: &str, ptype: ParamType) -> ParamSpec {
+    ParamSpec {
+        name: name.into(),
+        ptype,
+        per_type: false,
+        unit: String::new(),
+        group: String::new(),
+        guid: None,
+        categories: vec!["wall".into()],
+    }
+}
+
+fn formula(f: &str) -> ParamExt {
+    ParamExt { formula: Some(f.into()), ..Default::default() }
+}
+
+impl Fx {
+    fn add(&mut self, name: &str, t: ParamType) -> i64 {
+        self.m.add_param(&spec(name, t)).unwrap()
+    }
+    fn put(&mut self, p: i64, kind: &str, id: i64, v: PVal) -> Result<(), Error> {
+        self.m.set_param_values(&[ParamSet { param: p, kind: kind.into(), id, value: Some(v) }])
+    }
+    fn get(&self, p: i64) -> Option<PVal> {
+        self.m.param_value(p, "wall", self.w[0]).unwrap()
+    }
+    fn dump(&self) -> Vec<String> {
+        let mut out = vec![];
+        for t in ["pparam", "pparam_cat", "pparam_val", "material"] {
+            let mut st = self.m.db.prepare(&format!("SELECT * FROM {t} ORDER BY rowid")).unwrap();
+            let n = st.column_count();
+            let rows = st
+                .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>())
+                .unwrap();
+            out.extend(rows.map(|r| format!("{t} {:?}", r.unwrap())));
+        }
+        out
+    }
+    fn reader(&self) -> i64 {
+        self.m
+            .db
+            .query_row("SELECT CAST(value AS INTEGER) FROM meta WHERE key='min_reader'", [], |r| r.get(0))
+            .unwrap()
+    }
+}
+
+fn num(v: Option<PVal>) -> f64 {
+    v.and_then(|v| v.as_f64()).expect("a number")
+}
+
+#[test]
+fn a_formula_follows_its_inputs_in_every_reader() {
+    let mut f = fx();
+    let b = f.add("Width", ParamType::Length);
+    let h = f.add("Clear height", ParamType::Length);
+    let a = f.m.save_param(None, &spec("Panel", ParamType::Area), &formula("Width * [Clear height] + 0.5m2")).unwrap();
+    assert_eq!(f.get(a), None, "no input, no value");
+    assert_eq!(f.m.param_fault(a, "wall", f.w[0]).unwrap(), Some(FormulaFault::NoValue("Width".into())));
+    let w = f.w[0];
+    f.put(b, "wall", w, PVal::Num(2.0)).unwrap();
+    f.put(h, "wall", w, PVal::Num(3.0)).unwrap();
+    assert!((num(f.get(a)) - 6.5).abs() < 1e-9);
+    f.put(b, "wall", w, PVal::Num(4.0)).unwrap();
+    assert!((num(f.get(a)) - 12.5).abs() < 1e-9, "read, not stored");
+    let all = f.m.param_values(a).unwrap();
+    assert_eq!(all.len(), 1, "the second wall has no inputs");
+    assert!(all.contains_key(&("wall".to_string(), w)));
+    let d = f.m.params().unwrap().into_iter().find(|d| d.id == a).unwrap();
+    assert_eq!(f.m.param_value_of(&d, "wall", w).unwrap(), f.get(a));
+    // the table a check or a view filter joins
+    let sql = format!("SELECT v.value FROM {} v WHERE v.param={a} AND v.kind='wall' AND v.ref={w}", val_table(&f.m.db, a).unwrap());
+    let x: f64 = f.m.db.query_row(&sql, [], |r| r.get(0)).unwrap();
+    assert!((x - 12.5).abs() < 1e-9);
+    let row = f.m.elem_params("wall", w).unwrap().into_iter().find(|r| r.name == "Panel").unwrap();
+    assert!(row.formula && !row.editable);
+    f.m.undo().unwrap();
+    assert!((num(f.get(a)) - 6.5).abs() < 1e-9, "undo of an input");
+}
+
+#[test]
+fn a_computed_value_cannot_be_typed_but_the_same_one_passes() {
+    let mut f = fx();
+    let b = f.add("B", ParamType::Length);
+    let a = f.m.save_param(None, &spec("A", ParamType::Length), &formula("B * 2")).unwrap();
+    let w = f.w[0];
+    f.put(b, "wall", w, PVal::Num(1.0 / 3.0)).unwrap();
+    f.put(a, "wall", w, PVal::Num(0.666_667)).unwrap();
+    let e = f.put(a, "wall", w, PVal::Num(0.7)).unwrap_err().to_string();
+    assert!(e.contains("computed by a formula"), "{e}");
+    assert_eq!(f.m.db.query_row("SELECT count(*) FROM pparam_val WHERE param=?1", [a], |r| r.get::<_, i64>(0)).unwrap(), 0);
+}
+
+#[test]
+fn circles_unknown_names_and_units_are_named() {
+    let mut f = fx();
+    let b = f.add("B", ParamType::Length);
+    f.add("T", ParamType::Text);
+    let c = f.m.save_param(None, &spec("C", ParamType::Length), &formula("B + 1m")).unwrap();
+    let before = f.dump();
+    let say = |f: &mut Fx, id: Option<i64>, t: ParamType, name: &str, src: &str| {
+        let s = spec(name, t);
+        let told = f.m.formula_check(id, &s, src).unwrap().unwrap_err();
+        let e = f.m.save_param(id, &s, &formula(src)).unwrap_err().to_string();
+        assert!(e.contains(&told.to_string()), "{e} / {told}");
+        told
+    };
+    assert_eq!(
+        say(&mut f, Some(b), ParamType::Length, "B", "C / 2"),
+        FormulaFault::Cycle(vec!["B".into(), "C".into(), "B".into()])
+    );
+    assert!(matches!(say(&mut f, Some(b), ParamType::Length, "B", "B + 1m"), FormulaFault::Cycle(_)));
+    assert_eq!(say(&mut f, None, ParamType::Length, "N", "Nope * 2"), FormulaFault::Unknown("Nope".into()));
+    assert_eq!(say(&mut f, None, ParamType::Length, "N", "T * 2"), FormulaFault::NotNumber("T".into()));
+    assert!(matches!(say(&mut f, None, ParamType::Area, "N", "B * 2"), FormulaFault::Unit { .. }));
+    assert!(matches!(say(&mut f, None, ParamType::Length, "N", "B + 2"), FormulaFault::Expr(_)));
+    assert!(matches!(say(&mut f, None, ParamType::Length, "N", "B - B + 2"), FormulaFault::Expr(_)));
+    assert!(matches!(say(&mut f, None, ParamType::Length, "N", "B +"), FormulaFault::Syntax(_)));
+    assert_eq!(say(&mut f, None, ParamType::Text, "N", "B"), FormulaFault::NoFormulaType(ParamType::Text));
+    assert_eq!(f.dump(), before, "a refused save writes nothing");
+    let _ = c;
+}
+
+#[test]
+fn a_type_formula_reads_types_and_an_instance_one_reads_both() {
+    let mut f = fx();
+    let ty = f.m.add_param(&ParamSpec { per_type: true, ..spec("Rate", ParamType::Number) }).unwrap();
+    let own = f.add("Count", ParamType::Int);
+    let s = ParamSpec { per_type: true, ..spec("Bad", ParamType::Number) };
+    assert_eq!(f.m.formula_check(None, &s, "Count * 2").unwrap(), Err(FormulaFault::TypeReadsInstance("Count".into())));
+    let twice = f.m.save_param(None, &ParamSpec { name: "Twice".into(), ..s }, &formula("Rate * 2")).unwrap();
+    let cost = f.m.save_param(None, &spec("Cost", ParamType::Number), &formula("Rate * Count")).unwrap();
+    let (w, t) = (f.w[0], f.t);
+    f.put(ty, "wall_type", t, PVal::Num(1.5)).unwrap();
+    f.put(own, "wall", w, PVal::Int(4)).unwrap();
+    assert_eq!(f.m.param_value(twice, "wall_type", t).unwrap(), Some(PVal::Num(3.0)));
+    assert_eq!(f.m.param_values(twice).unwrap().len(), 1, "one value per type");
+    assert_eq!(f.get(cost), Some(PVal::Num(6.0)));
+}
+
+#[test]
+fn a_formula_follows_a_new_name_and_holds_what_it_reads() {
+    let mut f = fx();
+    let b = f.add("B", ParamType::Length);
+    let a = f.m.save_param(None, &spec("A", ParamType::Length), &formula("max(B, 100mm) + [B]")).unwrap();
+    f.m.edit_param(b, &spec("Door width", ParamType::Length)).unwrap();
+    assert_eq!(f.m.param_ext(a).unwrap().formula.as_deref(), Some("max([Door width], 100mm) + [Door width]"));
+    assert_eq!(f.m.formula_users(b).unwrap(), ["A"]);
+    let e = f.m.delete_param(b).unwrap_err().to_string();
+    assert!(e.contains("'A'"), "{e}");
+    let e = f.m.edit_param(b, &spec("Door width", ParamType::Text)).unwrap_err().to_string();
+    assert!(e.contains("'A'"), "{e}");
+    f.m.undo().unwrap();
+    assert_eq!(f.m.param_ext(a).unwrap().formula.as_deref(), Some("max(B, 100mm) + [B]"), "one undo for both");
+    assert!(f.m.param_by_name("B").unwrap().is_some());
+}
+
+#[test]
+fn a_default_stands_where_nothing_is_written_and_undo_is_one_step() {
+    let mut f = fx();
+    let p = f.add("Finish", ParamType::Text);
+    let w = f.w[0];
+    f.put(p, "wall", w, PVal::Text("own".into())).unwrap();
+    let before = f.dump();
+    let x = ParamExt { default: Some(PVal::Text("plain".into())), tooltip: " How it looks ".into(), ..Default::default() };
+    f.m.save_param(Some(p), &spec("Surface", ParamType::Text), &x).unwrap();
+    assert_eq!(f.get(p), Some(PVal::Text("own".into())));
+    assert_eq!(f.m.param_value(p, "wall", f.w[1]).unwrap(), Some(PVal::Text("plain".into())));
+    assert_eq!(f.m.param_values(p).unwrap().len(), 2);
+    assert_eq!(f.m.param_ext(p).unwrap().tooltip, "How it looks");
+    assert!(f.m.param_is_own(p, "wall", w).unwrap() && !f.m.param_is_own(p, "wall", f.w[1]).unwrap());
+    f.m.undo().unwrap();
+    assert_eq!(f.dump(), before, "name, default and tooltip in one step");
+    // the default written back is not a value of its own
+    f.m.save_param(Some(p), &spec("Surface", ParamType::Text), &x).unwrap();
+    let other = f.w[1];
+    f.put(p, "wall", other, PVal::Text("plain".into())).unwrap();
+    assert!(!f.m.param_is_own(p, "wall", other).unwrap());
+}
+
+#[test]
+fn a_formula_takes_typed_values_and_undo_gives_them_back() {
+    let mut f = fx();
+    let b = f.add("B", ParamType::Length);
+    let a = f.add("A", ParamType::Length);
+    let w = f.w[0];
+    f.put(b, "wall", w, PVal::Num(2.0)).unwrap();
+    f.put(a, "wall", w, PVal::Num(9.0)).unwrap();
+    let before = f.dump();
+    f.m.save_param(Some(a), &spec("A", ParamType::Length), &formula("B / 2")).unwrap();
+    assert_eq!(f.get(a), Some(PVal::Num(1.0)));
+    f.m.undo().unwrap();
+    assert_eq!(f.dump(), before);
+    assert_eq!(f.get(a), Some(PVal::Num(9.0)));
+    let x = ParamExt { default: Some(PVal::Num(1.0)), ..formula("B / 2") };
+    assert!(f.m.save_param(Some(a), &spec("A", ParamType::Length), &x).is_err(), "formula or default");
+}
+
+#[test]
+fn angles_are_degrees_outside_and_radians_inside_a_formula() {
+    let mut f = fx();
+    let g = f.add("Tilt", ParamType::Angle);
+    let half = f.m.save_param(None, &spec("Half", ParamType::Angle), &formula("Tilt / 2 + 10deg")).unwrap();
+    let rise = f.m.save_param(None, &spec("Rise", ParamType::Length), &formula("2m * sin(Tilt)")).unwrap();
+    let w = f.w[0];
+    f.put(g, "wall", w, PVal::Num(30.0)).unwrap();
+    assert_eq!(f.get(g), Some(PVal::Num(30.0)));
+    assert!((num(f.get(half)) - 25.0).abs() < 1e-9);
+    assert!((num(f.get(rise)) - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_material_parameter_names_a_material_and_follows_it() {
+    let mut f = fx();
+    let p = f.add("Core", ParamType::Material);
+    let w = f.w[0];
+    assert!(f.put(p, "wall", w, PVal::Text("no such thing".into())).is_err());
+    f.put(p, "wall", w, PVal::Text("brick".into())).unwrap();
+    let mut s = f.m.materials().unwrap().into_iter().find(|m| m.spec.name == "brick").unwrap().spec;
+    s.name = "clinker".into();
+    f.m.set_material("brick", &s).unwrap();
+    assert_eq!(f.get(p), Some(PVal::Text("clinker".into())));
+    f.m.undo().unwrap();
+    assert_eq!(f.get(p), Some(PVal::Text("brick".into())));
+}
+
+#[test]
+fn a_shared_file_and_plain_parameters_are_as_before_and_new_parts_raise_the_reader() {
+    let dir = std::env::temp_dir().join(format!("ddc_param_ext_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ddcm");
+    let path = path.to_str().unwrap();
+    let mut f = fx_at(path);
+    let p = f.add("Mark", ParamType::Text);
+    let w = f.w[0];
+    f.put(p, "wall", w, PVal::Text("W1".into())).unwrap();
+    let (rows, reader) = (f.dump(), f.reader());
+    assert!(reader < EXT_READER, "a plain parameter opens in older builds");
+    // the file of an older build: no such columns, no such triggers
+    f.m.db
+        .execute_batch(
+            "DROP TRIGGER pparam_ext_new; DROP TRIGGER pparam_ext_set; ALTER TABLE pparam DROP COLUMN formula;
+             ALTER TABLE pparam DROP COLUMN dflt; ALTER TABLE pparam DROP COLUMN tip;
+             UPDATE meta SET value=66 WHERE key='schema_version'",
+        )
+        .unwrap();
+    drop(f);
+    let mut f = Fx { m: Model::open(path).unwrap(), w: [w, w], t: 0 };
+    assert_eq!(f.dump(), rows, "values and definitions are untouched");
+    assert_eq!(f.reader(), reader);
+    f.m.save_param(Some(p), &spec("Mark", ParamType::Text), &ParamExt { tooltip: "x".into(), ..Default::default() }).unwrap();
+    assert_eq!(f.reader(), reader, "a tooltip alone asks for nothing");
+    f.m.save_param(None, &spec("N", ParamType::Number), &formula("2 * 3")).unwrap();
+    assert_eq!(f.reader(), EXT_READER);
+    drop(f);
+    let _ = std::fs::remove_dir_all(&dir);
+}

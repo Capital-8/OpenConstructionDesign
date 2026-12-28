@@ -12,6 +12,12 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use crate::ops::Inv;
 use crate::{Error, Model};
 
+mod ext;
+#[cfg(test)]
+mod ext_tests;
+pub use ext::{FormulaFault, ParamExt};
+pub(crate) use ext::{claim, derived, has_formula, migrate, settled_sql, val_table, EXT_READER};
+
 /// Binding category -> instance table.
 pub const CATEGORIES: [(&str, &str); 18] = [
     ("wall", "wall"),
@@ -79,10 +85,16 @@ pub enum ParamType {
     Area,
     Volume,
     YesNo,
+    /// Degrees; a formula reads and gives radians.
+    Angle,
+    /// Name of a material of the model; follows it when the material is renamed.
+    Material,
+    /// Address of a document or a page.
+    Reference,
 }
 
 impl ParamType {
-    pub const ALL: [ParamType; 7] = [
+    pub const ALL: [ParamType; 10] = [
         ParamType::Text,
         ParamType::Int,
         ParamType::Number,
@@ -90,6 +102,9 @@ impl ParamType {
         ParamType::Area,
         ParamType::Volume,
         ParamType::YesNo,
+        ParamType::Angle,
+        ParamType::Material,
+        ParamType::Reference,
     ];
     pub fn key(self) -> &'static str {
         match self {
@@ -100,13 +115,20 @@ impl ParamType {
             ParamType::Area => "area",
             ParamType::Volume => "volume",
             ParamType::YesNo => "yesno",
+            ParamType::Angle => "angle",
+            ParamType::Material => "material",
+            ParamType::Reference => "reference",
         }
     }
     pub fn from_key(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|t| t.key() == s)
     }
     pub fn numeric(self) -> bool {
-        !matches!(self, ParamType::Text | ParamType::YesNo)
+        !self.textual() && self != ParamType::YesNo
+    }
+    /// The value is text: free, a material name or an address.
+    pub fn textual(self) -> bool {
+        matches!(self, ParamType::Text | ParamType::Material | ParamType::Reference)
     }
 }
 
@@ -251,7 +273,7 @@ pub fn parse_value(t: ParamType, s: &str) -> Result<PVal, Error> {
         crate::num_text::parse_stored(s).ok_or_else(|| bad(format!("not a number: '{s}'")))
     };
     Ok(match t {
-        ParamType::Text => PVal::Text(s.to_string()),
+        t if t.textual() => PVal::Text(s.to_string()),
         ParamType::Int => {
             let x = num()?;
             if x.fract() != 0.0 || x.abs() > 9.0e15 {
@@ -271,7 +293,7 @@ pub fn parse_value(t: ParamType, s: &str) -> Result<PVal, Error> {
 /// Value -> SQL by type; an incompatible value is an error (text is not converted to a number).
 fn coerce(t: ParamType, v: &PVal) -> Result<Value, Error> {
     Ok(match (t, v) {
-        (ParamType::Text, v) => Value::Text(v.text()),
+        (t, v) if t.textual() => Value::Text(v.text()),
         (ParamType::YesNo, PVal::Bool(b)) => Value::Integer(i64::from(*b)),
         (ParamType::YesNo, PVal::Int(i)) if *i == 0 || *i == 1 => Value::Integer(*i),
         (ParamType::Int, PVal::Int(i)) => Value::Integer(*i),
@@ -282,7 +304,7 @@ fn coerce(t: ParamType, v: &PVal) -> Result<Value, Error> {
             PVal::Text(_) => unreachable!(),
             p => return coerce(t, &p),
         },
-        (ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume, v) => {
+        (ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume | ParamType::Angle, v) => {
             match v.as_f64() {
                 Some(x) if x.is_finite() && !matches!(v, PVal::Bool(_)) => Value::Real(x),
                 _ => return Err(bad(format!("not a finite number: {v:?}"))),
@@ -465,6 +487,54 @@ pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i6
     Ok((id, inv))
 }
 
+/// Body of [`Model::edit_param`] inside a running operation.
+fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
+    let old = def_by_id(db, id)?;
+    let nvals: i64 =
+        db.query_row("SELECT count(*) FROM pparam_val WHERE param=?1", [id], |r| r.get(0))?;
+    if nvals > 0 && (old.spec.ptype != s.ptype || old.spec.per_type != s.per_type) {
+        return Err(Error::Conflict(format!(
+            "parameter '{}' has {nvals} values: its kind cannot change",
+            old.spec.name
+        )));
+    }
+    let name = s.name.trim();
+    let dup: Option<i64> = db
+        .query_row("SELECT id FROM pparam WHERE name=?1 AND id<>?2", params![name, id], |r| r.get(0))
+        .optional()?;
+    if dup.is_some() {
+        return Err(bad(format!("parameter '{name}' already exists")));
+    }
+    if let Some(g) = &s.guid {
+        guid_free(db, g, Some(id))?;
+    }
+    let mut inv = Inv::default()
+        .restore(db, "pparam", "id", id)?
+        .delete("pparam_cat", "param", id)
+        .restore(db, "pparam_cat", "param", id)?;
+    db.execute(
+        "UPDATE pparam SET name=?2, ptype=?3, per_type=?4, unit=?5, grp=?6, guid=?7 WHERE id=?1",
+        params![id, name, s.ptype.key(), i64::from(s.per_type), s.unit, s.group, s.guid],
+    )?;
+    db.execute("DELETE FROM pparam_cat WHERE param=?1", [id])?;
+    for c in &s.categories {
+        db.execute(
+            "INSERT OR IGNORE INTO pparam_cat(param, category) VALUES (?1,?2)",
+            params![id, c],
+        )?;
+    }
+    // values of elements in the removed categories
+    let defs = load_defs(db)?;
+    let d = defs.iter().find(|d| d.id == id).expect("just written");
+    for (rowid, _, _, _) in unbound_rows(db, id, d.spec.per_type, &d.spec.categories)? {
+        inv = inv.restore(db, "pparam_val", "rowid", rowid)?;
+        db.execute("DELETE FROM pparam_val WHERE rowid=?1", [rowid])?;
+    }
+    // newest first: a formula that followed the new name goes back before the definition
+    let inv = ext::after_edit(db, id, &old.spec, s)?.then(inv);
+    Ok(inv.then(crate::groups::rename_locks(db, &old.spec.name, name)?))
+}
+
 /// Validates and writes one value; a snapshot of the previous one goes to `inv`.
 pub(crate) fn write_value(
     db: &Connection,
@@ -502,6 +572,20 @@ pub(crate) fn write_value(
             }
             None => return Err(bad(format!("no such element {} {}", s.kind, s.id))),
         }
+    }
+    if let (ParamType::Material, Some(v)) = (d.spec.ptype, &s.value) {
+        ext::known_material(db, &v.text())?;
+    }
+    let own = db
+        .prepare_cached("SELECT 1 FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3")?
+        .exists(params![s.param, s.kind, s.id])?;
+    match ext::settled(db, d, &s.kind, s.id, own, s.value.as_ref())? {
+        // the computed or default value written back (an unchanged XLSX round trip)
+        Some(true) => return Ok(inv),
+        Some(false) => {
+            return Err(bad(format!("parameter '{name}' is computed by a formula: its value cannot be typed")))
+        }
+        None => {}
     }
     let old: Option<(i64, Value)> = db
         .prepare_cached(
@@ -704,48 +788,7 @@ impl Model {
     pub fn edit_param(&mut self, id: i64, s: &ParamSpec) -> Result<(), Error> {
         check_spec(s)?;
         self.op("pparam_edit", |db| {
-            let old = def_by_id(db, id)?;
-            let nvals: i64 =
-                db.query_row("SELECT count(*) FROM pparam_val WHERE param=?1", [id], |r| r.get(0))?;
-            if nvals > 0 && (old.spec.ptype != s.ptype || old.spec.per_type != s.per_type) {
-                return Err(Error::Conflict(format!(
-                    "parameter '{}' has {nvals} values: its kind cannot change",
-                    old.spec.name
-                )));
-            }
-            let name = s.name.trim();
-            let dup: Option<i64> = db
-                .query_row("SELECT id FROM pparam WHERE name=?1 AND id<>?2", params![name, id], |r| r.get(0))
-                .optional()?;
-            if dup.is_some() {
-                return Err(bad(format!("parameter '{name}' already exists")));
-            }
-            if let Some(g) = &s.guid {
-                guid_free(db, g, Some(id))?;
-            }
-            let mut inv = Inv::default()
-                .restore(db, "pparam", "id", id)?
-                .delete("pparam_cat", "param", id)
-                .restore(db, "pparam_cat", "param", id)?;
-            db.execute(
-                "UPDATE pparam SET name=?2, ptype=?3, per_type=?4, unit=?5, grp=?6, guid=?7 WHERE id=?1",
-                params![id, name, s.ptype.key(), i64::from(s.per_type), s.unit, s.group, s.guid],
-            )?;
-            db.execute("DELETE FROM pparam_cat WHERE param=?1", [id])?;
-            for c in &s.categories {
-                db.execute(
-                    "INSERT OR IGNORE INTO pparam_cat(param, category) VALUES (?1,?2)",
-                    params![id, c],
-                )?;
-            }
-            // values of elements in the removed categories
-            let defs = load_defs(db)?;
-            let d = defs.iter().find(|d| d.id == id).expect("just written");
-            for (rowid, _, _, _) in unbound_rows(db, id, d.spec.per_type, &d.spec.categories)? {
-                inv = inv.restore(db, "pparam_val", "rowid", rowid)?;
-                db.execute("DELETE FROM pparam_val WHERE rowid=?1", [rowid])?;
-            }
-            let inv = inv.then(crate::groups::rename_locks(db, &old.spec.name, name)?);
+            let inv = edit_def(db, id, s)?;
             Ok(((), id, inv))
         })
     }
@@ -761,6 +804,7 @@ impl Model {
             db.execute("DELETE FROM pparam_val WHERE param=?1", [id])?;
             db.execute("DELETE FROM pparam_cat WHERE param=?1", [id])?;
             db.execute("DELETE FROM pparam WHERE id=?1", [id])?;
+            ext::after_delete(db, &name)?;
             let inv = inv.then(crate::groups::drop_locks(db, &name)?);
             Ok(((), id, inv))
         })
@@ -844,14 +888,24 @@ impl Model {
         })
     }
 
-    /// A row's own value (`kind` is the instance or type table).
+    /// The value held by a row (`kind` is the instance or type table): its own, the one its
+    /// formula gives, or the default.
     pub fn param_value(&self, param: i64, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
         let d = def_by_id(&self.db, param)?;
+        if ext::has(&self.db, param)? {
+            let on_type = TYPE_OF.iter().any(|t| t.1 == kind);
+            if d.spec.per_type == on_type {
+                return Ok(ext::value(&self.db, param, kind, id)?.unwrap_or(None));
+            }
+        }
         raw_value(&self.db, d.spec.ptype, param, kind, id)
     }
 
     /// Value for an instance: for a type parameter, the value of its type.
     pub fn param_value_of(&self, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
+        if ext::has(&self.db, d.id)? {
+            return Ok(ext::value(&self.db, d.id, kind, id)?.unwrap_or(None));
+        }
         // a type row holds its own value: `kind` names the type table itself
         let type_row = TYPE_OF.iter().any(|t| t.1 == kind);
         if d.spec.per_type && !type_row {
@@ -864,8 +918,11 @@ impl Model {
         }
     }
 
-    /// All own values of a parameter: (table, id) -> value.
+    /// All values of a parameter, computed and default ones included: (table, id) -> value.
     pub fn param_values(&self, param: i64) -> Result<HashMap<(String, i64), PVal>, Error> {
+        if ext::has(&self.db, param)? {
+            return ext::values(&self.db, param);
+        }
         let d = def_by_id(&self.db, param)?;
         let mut st = self
             .db

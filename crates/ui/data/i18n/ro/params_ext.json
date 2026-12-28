@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Unghi",
+ "params_ext.pt_material": "Material",
+ "params_ext.pt_reference": "Referință",
+ "params_ext.formula": "Formulă",
+ "params_ext.default": "Valoare implicită",
+ "params_ext.tooltip": "Indiciu",
+ "params_ext.replaces": "Formula înlocuiește ce s-a introdus: {values}",
+ "params_ext.computed": "Calculat: {formula}",
+ "params_ext.is_default": "Valoare implicită, nesetată la acest element",
+ "params_ext.bad_default": "Nu se potrivește cu acest tip: {text}",
+ "params_ext.read_only": "Se calculează cu o formulă, nu se poate introduce: {name}",
+ "params_ext.err_unknown": "Nu există parametrul: {name}",
+ "params_ext.err_text": "Conține text, nu un număr: {name}",
+ "params_ext.err_instance": "Diferă la fiecare element, un parametru de tip nu îl poate citi: {name}",
+ "params_ext.err_cycle": "Formula se închide în cerc: {names}",
+ "params_ext.err_result": "Rezultatul este {got}, parametrul cere {want}",
+ "params_ext.err_mismatch": "Unitățile nu se potrivesc: {a} și {b}",
+ "params_ext.err_no_value": "Fără valoare la acest element: {name}",
+ "params_ext.err_in_use": "Folosit în formula {name}. {why}"
+}

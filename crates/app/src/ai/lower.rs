@@ -1013,6 +1013,10 @@ fn lower_param(p: &ParamSpec) -> Result<Op, String> {
         ParamType::Area => (ParamKind::Area, Some(Unit::M2)),
         ParamType::Volume => (ParamKind::Volume, Some(Unit::M3)),
         ParamType::YesNo => (ParamKind::Bool, None),
+        ParamType::Angle => (ParamKind::Angle, None),
+        t @ (ParamType::Material | ParamType::Reference) => {
+            return Err(format!("parameter type {} has no v1 kind", t.key()))
+        }
     };
     let mut cats = Vec::with_capacity(p.categories.len());
     for c in &p.categories {
@@ -1993,7 +1997,8 @@ fn lift_param(
         ParamKind::Area => ParamType::Area,
         ParamKind::Volume => ParamType::Volume,
         ParamKind::Bool => ParamType::YesNo,
-        ParamKind::Angle | ParamKind::Ref => {
+        ParamKind::Angle => ParamType::Angle,
+        ParamKind::Ref => {
             return Err(format!("parameter kind {kind:?} has no model type yet"))
         }
     };

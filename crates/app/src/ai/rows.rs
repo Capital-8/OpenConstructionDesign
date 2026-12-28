@@ -908,19 +908,18 @@ fn file_quantities(out: &mut [Row]) {
 
 /// A filter reads a project parameter by its lowercase name, like an imported property.
 fn merge_params(m: &Model, out: &mut [Row]) {
-    let vals = sql_rows(
-        m,
-        "SELECT p.name, v.kind, v.ref, v.value, p.per_type FROM pparam_val v JOIN pparam p ON p.id=v.param",
-        |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, i64>(2)?,
-                r.get::<_, Sql>(3)?,
-                r.get::<_, i64>(4)? != 0,
-            ))
-        },
-    );
+    let mut vals: Vec<(String, String, i64, Sql, bool)> = vec![];
+    for d in m.params().unwrap_or_default() {
+        for ((kind, id), v) in m.param_values(d.id).unwrap_or_default() {
+            let v = match v {
+                ddc_model::PVal::Text(s) => Sql::Text(s),
+                ddc_model::PVal::Int(n) => Sql::Integer(n),
+                ddc_model::PVal::Num(x) => Sql::Real(x),
+                ddc_model::PVal::Bool(b) => Sql::Integer(i64::from(b)),
+            };
+            vals.push((d.spec.name.clone(), kind, id, v, d.spec.per_type));
+        }
+    }
     if vals.is_empty() {
         return;
     }

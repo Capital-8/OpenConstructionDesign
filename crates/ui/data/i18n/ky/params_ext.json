@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Бурч",
+ "params_ext.pt_material": "Материал",
+ "params_ext.pt_reference": "Шилтеме",
+ "params_ext.formula": "Формула",
+ "params_ext.default": "Демейки маани",
+ "params_ext.tooltip": "Калкыма кеңеш",
+ "params_ext.replaces": "Формула киргизилгенди алмаштырат: {values}",
+ "params_ext.computed": "Эсептелген: {formula}",
+ "params_ext.is_default": "Демейки маани, бул элементте коюлган эмес",
+ "params_ext.bad_default": "Бул түргө туура келбейт: {text}",
+ "params_ext.read_only": "Формула менен эсептелет, киргизүүгө болбойт: {name}",
+ "params_ext.err_unknown": "Мындай параметр жок: {name}",
+ "params_ext.err_text": "Сан эмес, текст бар: {name}",
+ "params_ext.err_instance": "Ар бир элементте башка, тип параметри аны окуй албайт: {name}",
+ "params_ext.err_cycle": "Формула тегеренип калды: {names}",
+ "params_ext.err_result": "Натыйжа {got}, параметрге {want} керек",
+ "params_ext.err_mismatch": "Бирдиктер дал келбейт: {a} жана {b}",
+ "params_ext.err_no_value": "Бул элементте маани жок: {name}",
+ "params_ext.err_in_use": "{name} формуласында колдонулат. {why}"
+}

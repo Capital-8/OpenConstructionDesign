@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Kulma",
+ "params_ext.pt_material": "Materiaali",
+ "params_ext.pt_reference": "Viittaus",
+ "params_ext.formula": "Kaava",
+ "params_ext.default": "Oletusarvo",
+ "params_ext.tooltip": "Vihje",
+ "params_ext.replaces": "Kaava korvaa kirjoitetut arvot: {values}",
+ "params_ext.computed": "Laskettu: {formula}",
+ "params_ext.is_default": "Oletusarvo, ei asetettu tälle elementille",
+ "params_ext.bad_default": "Ei sovi tähän tyyppiin: {text}",
+ "params_ext.read_only": "Lasketaan kaavalla, ei voi kirjoittaa: {name}",
+ "params_ext.err_unknown": "Parametria ei ole: {name}",
+ "params_ext.err_text": "Sisältää tekstiä, ei lukua: {name}",
+ "params_ext.err_instance": "Vaihtelee elementeittäin, tyyppiparametri ei voi lukea sitä: {name}",
+ "params_ext.err_cycle": "Kaava kiertää kehää: {names}",
+ "params_ext.err_result": "Tulos on {got}, parametri vaatii {want}",
+ "params_ext.err_mismatch": "Yksiköt eivät täsmää: {a} ja {b}",
+ "params_ext.err_no_value": "Ei arvoa tällä elementillä: {name}",
+ "params_ext.err_in_use": "Käytössä parametrin {name} kaavassa. {why}"
+}

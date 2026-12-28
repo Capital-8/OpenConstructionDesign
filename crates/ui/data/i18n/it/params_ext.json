@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Angolo",
+ "params_ext.pt_material": "Materiale",
+ "params_ext.pt_reference": "Riferimento",
+ "params_ext.formula": "Formula",
+ "params_ext.default": "Valore predefinito",
+ "params_ext.tooltip": "Descrizione comando",
+ "params_ext.replaces": "La formula sostituisce quanto digitato: {values}",
+ "params_ext.computed": "Calcolato: {formula}",
+ "params_ext.is_default": "Valore predefinito, non impostato su questo elemento",
+ "params_ext.bad_default": "Non adatto a questo tipo: {text}",
+ "params_ext.read_only": "Calcolato con una formula, non si può digitare: {name}",
+ "params_ext.err_unknown": "Parametro inesistente: {name}",
+ "params_ext.err_text": "Contiene testo, non un numero: {name}",
+ "params_ext.err_instance": "Varia per elemento, un parametro di tipo non può leggerlo: {name}",
+ "params_ext.err_cycle": "La formula è circolare: {names}",
+ "params_ext.err_result": "Il risultato è {got}, il parametro richiede {want}",
+ "params_ext.err_mismatch": "Le unità non concordano: {a} e {b}",
+ "params_ext.err_no_value": "Nessun valore su questo elemento: {name}",
+ "params_ext.err_in_use": "Usato nella formula di {name}. {why}"
+}

@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Өнцөг",
+ "params_ext.pt_material": "Материал",
+ "params_ext.pt_reference": "Лавлагаа",
+ "params_ext.formula": "Томьёо",
+ "params_ext.default": "Өгөгдмөл утга",
+ "params_ext.tooltip": "Зөвлөмж",
+ "params_ext.replaces": "Томьёо нь оруулсныг орлоно: {values}",
+ "params_ext.computed": "Тооцоолсон: {formula}",
+ "params_ext.is_default": "Өгөгдмөл утга, энэ элементэд тохируулаагүй",
+ "params_ext.bad_default": "Энэ төрөлд тохирохгүй: {text}",
+ "params_ext.read_only": "Томьёогоор тооцдог тул оруулах боломжгүй: {name}",
+ "params_ext.err_unknown": "Ийм параметр алга: {name}",
+ "params_ext.err_text": "Тоо биш, текст агуулна: {name}",
+ "params_ext.err_instance": "Элемент бүрт өөр тул төрлийн параметр унших боломжгүй: {name}",
+ "params_ext.err_cycle": "Томьёо тойрог үүсгэж байна: {names}",
+ "params_ext.err_result": "Үр дүн нь {got}, параметрт {want} хэрэгтэй",
+ "params_ext.err_mismatch": "Нэгжүүд таарахгүй байна: {a} ба {b}",
+ "params_ext.err_no_value": "Энэ элементэд утга алга: {name}",
+ "params_ext.err_in_use": "{name}-ийн томьёонд ашигласан. {why}"
+}

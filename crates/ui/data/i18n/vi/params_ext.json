@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Góc",
+ "params_ext.pt_material": "Vật liệu",
+ "params_ext.pt_reference": "Tham chiếu",
+ "params_ext.formula": "Công thức",
+ "params_ext.default": "Giá trị mặc định",
+ "params_ext.tooltip": "Chú giải",
+ "params_ext.replaces": "Công thức thay thế các giá trị đã nhập: {values}",
+ "params_ext.computed": "Được tính: {formula}",
+ "params_ext.is_default": "Giá trị mặc định, chưa đặt ở cấu kiện này",
+ "params_ext.bad_default": "Không hợp với kiểu này: {text}",
+ "params_ext.read_only": "Được tính bằng công thức, không thể nhập: {name}",
+ "params_ext.err_unknown": "Không có tham số này: {name}",
+ "params_ext.err_text": "Chứa văn bản, không phải số: {name}",
+ "params_ext.err_instance": "Khác nhau ở từng cấu kiện, tham số loại không đọc được: {name}",
+ "params_ext.err_cycle": "Công thức bị vòng lặp: {names}",
+ "params_ext.err_result": "Kết quả là {got}, tham số cần {want}",
+ "params_ext.err_mismatch": "Đơn vị không khớp: {a} và {b}",
+ "params_ext.err_no_value": "Không có giá trị ở cấu kiện này: {name}",
+ "params_ext.err_in_use": "Được dùng trong công thức của {name}. {why}"
+}

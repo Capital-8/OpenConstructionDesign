@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Burchak",
+ "params_ext.pt_material": "Material",
+ "params_ext.pt_reference": "Havola",
+ "params_ext.formula": "Formula",
+ "params_ext.default": "Standart qiymat",
+ "params_ext.tooltip": "Maslahat",
+ "params_ext.replaces": "Formula kiritilganlarni almashtiradi: {values}",
+ "params_ext.computed": "Hisoblangan: {formula}",
+ "params_ext.is_default": "Standart qiymat, bu elementda belgilanmagan",
+ "params_ext.bad_default": "Bu turga mos emas: {text}",
+ "params_ext.read_only": "Formula bilan hisoblanadi, kiritib bo‘lmaydi: {name}",
+ "params_ext.err_unknown": "Bunday parametr yo‘q: {name}",
+ "params_ext.err_text": "Son emas, matn bor: {name}",
+ "params_ext.err_instance": "Har bir elementda har xil, tip parametri uni o‘qiy olmaydi: {name}",
+ "params_ext.err_cycle": "Formula aylanaga tushib qoldi: {names}",
+ "params_ext.err_result": "Natija {got}, parametrga {want} kerak",
+ "params_ext.err_mismatch": "Birliklar mos kelmaydi: {a} va {b}",
+ "params_ext.err_no_value": "Bu elementda qiymat yo‘q: {name}",
+ "params_ext.err_in_use": "{name} formulasida ishlatiladi. {why}"
+}

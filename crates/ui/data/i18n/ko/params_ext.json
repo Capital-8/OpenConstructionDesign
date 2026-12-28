@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "각도",
+ "params_ext.pt_material": "재료",
+ "params_ext.pt_reference": "참조",
+ "params_ext.formula": "수식",
+ "params_ext.default": "기본값",
+ "params_ext.tooltip": "도구 설명",
+ "params_ext.replaces": "수식이 입력한 값을 대체합니다: {values}",
+ "params_ext.computed": "계산됨: {formula}",
+ "params_ext.is_default": "기본값, 이 요소에는 설정되지 않음",
+ "params_ext.bad_default": "이 유형에 맞지 않습니다: {text}",
+ "params_ext.read_only": "수식으로 계산되어 입력할 수 없습니다: {name}",
+ "params_ext.err_unknown": "해당 매개변수가 없습니다: {name}",
+ "params_ext.err_text": "숫자가 아니라 텍스트입니다: {name}",
+ "params_ext.err_instance": "요소마다 달라 유형 매개변수가 읽을 수 없습니다: {name}",
+ "params_ext.err_cycle": "수식이 순환합니다: {names}",
+ "params_ext.err_result": "결과는 {got}이고 매개변수에는 {want}이(가) 필요합니다",
+ "params_ext.err_mismatch": "단위가 맞지 않습니다: {a}, {b}",
+ "params_ext.err_no_value": "이 요소에 값이 없습니다: {name}",
+ "params_ext.err_in_use": "{name}의 수식에 사용됩니다. {why}"
+}

@@ -242,9 +242,17 @@ fn when_sql(m: &Model, cat: &Cat, key: &str, want: &str) -> Result<String, Error
     ))
 }
 
+/// Where the values of a project parameter stand.
+pub(super) struct Held {
+    /// `pparam_val`, or the computed and default values as rows of the same columns.
+    vals: String,
+    /// Computed: no finding offers to write a value.
+    formula: bool,
+}
+
 pub(super) enum Source {
     Builtin(&'static str),
-    Project(ParamDef),
+    Project(ParamDef, Held),
     Prop,
 }
 
@@ -253,8 +261,14 @@ pub(super) fn source(m: &Model, cat: &Cat, param: &str) -> Result<Source, Error>
     if let Some(b) = cat.builtin.iter().find(|b| b.0 == want) {
         return Ok(Source::Builtin(b.1));
     }
-    Ok(m.param_by_name(param)?
-        .map_or(Source::Prop, Source::Project))
+    Ok(match m.param_by_name(param)? {
+        Some(d) => {
+            let vals = crate::params::val_table(&m.db, d.id)?;
+            let formula = m.param_ext(d.id)?.formula.is_some();
+            Source::Project(d, Held { vals, formula })
+        }
+        None => Source::Prop,
+    })
 }
 
 /// Subquery (id, val): the parameter value for every row of the category.
@@ -274,14 +288,14 @@ pub(super) fn values_sql(
     match src {
         Source::Builtin(expr) => format!("SELECT t.id id, {expr} val FROM {from} WHERE {cond}"),
         Source::Prop => format!("SELECT t.id id, p.value val FROM {from} {prop} WHERE {cond}"),
-        Source::Project(d) => {
+        Source::Project(d, held) => {
             let on = match (d.spec.per_type, cat.of_type) {
                 (true, Some((ty, col))) => format!("v.kind={} AND v.ref=t.{col}", quoted(ty)),
                 _ => format!("v.kind={} AND v.ref=t.id", quoted(cat.table)),
             };
             format!(
-                "SELECT t.id id, COALESCE(v.value, p.value) val FROM {from} LEFT JOIN pparam_val v ON v.param={} AND {on} {prop} WHERE {cond}",
-                d.id
+                "SELECT t.id id, COALESCE(v.value, p.value) val FROM {from} LEFT JOIN {} v ON v.param={} AND {on} {prop} WHERE {cond}",
+                held.vals, d.id
             )
         }
     }
@@ -413,7 +427,7 @@ pub(super) fn range_fix(
         {
             opening_width_fix(m, id, to)
         }
-        Source::Project(d) => match d.spec.ptype {
+        Source::Project(d, held) if !held.formula => match d.spec.ptype {
             ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume => {
                 value_edit(d, cat, m, id, PVal::Num(to))
             }
@@ -465,10 +479,11 @@ fn param_measure(
 /// Unit of a value in model terms (`m`, `m2`, `m3`); empty for a plain number or text.
 pub(super) fn source_unit(src: &Source, param: &str) -> &'static str {
     match src {
-        Source::Project(d) => match d.spec.ptype {
+        Source::Project(d, _) => match d.spec.ptype {
             ParamType::Length => "m",
             ParamType::Area => "m2",
             ParamType::Volume => "m3",
+            ParamType::Angle => "deg",
             _ => "",
         },
         Source::Builtin(_) => builtin_unit(param),
@@ -519,7 +534,7 @@ fn run_param(m: &Model, r: &RuleDef, cat: &Cat, w: &Within, s: &mut Sink<'_>) ->
             ),
             RuleCheck::ParamIn { allowed, .. } if !empty => {
                 let fix = match (allowed.as_slice(), &src) {
-                    ([one], Source::Project(d)) if d.spec.ptype == ParamType::Text => {
+                    ([one], Source::Project(d, _)) if d.spec.ptype == ParamType::Text => {
                         value_edit(d, cat, m, id, PVal::Text(one.clone()))?
                     }
                     _ => Fix::None,
@@ -528,7 +543,7 @@ fn run_param(m: &Model, r: &RuleDef, cat: &Cat, w: &Within, s: &mut Sink<'_>) ->
             }
             RuleCheck::ParamIn { allowed, .. } => {
                 let fix = match (allowed.as_slice(), &src) {
-                    ([one], Source::Project(d)) if d.spec.ptype == ParamType::Text => {
+                    ([one], Source::Project(d, _)) if d.spec.ptype == ParamType::Text => {
                         value_edit(d, cat, m, id, PVal::Text(one.clone()))?
                     }
                     _ => Fix::None,

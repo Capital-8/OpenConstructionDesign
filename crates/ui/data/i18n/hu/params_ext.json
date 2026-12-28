@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Szög",
+ "params_ext.pt_material": "Anyag",
+ "params_ext.pt_reference": "Hivatkozás",
+ "params_ext.formula": "Képlet",
+ "params_ext.default": "Alapértelmezett érték",
+ "params_ext.tooltip": "Elemleírás",
+ "params_ext.replaces": "A képlet felváltja a beírtakat: {values}",
+ "params_ext.computed": "Számított: {formula}",
+ "params_ext.is_default": "Alapértelmezett érték, ezen az elemen nincs megadva",
+ "params_ext.bad_default": "Nem illik ehhez a típushoz: {text}",
+ "params_ext.read_only": "Képlet számítja, nem írható be: {name}",
+ "params_ext.err_unknown": "Nincs ilyen paraméter: {name}",
+ "params_ext.err_text": "Szöveget tartalmaz, nem számot: {name}",
+ "params_ext.err_instance": "Elemenként eltér, típusparaméter nem olvashatja: {name}",
+ "params_ext.err_cycle": "A képlet körbe ér: {names}",
+ "params_ext.err_result": "Az eredmény {got}, a paraméterhez {want} kell",
+ "params_ext.err_mismatch": "A mértékegységek nem egyeznek: {a} és {b}",
+ "params_ext.err_no_value": "Ezen az elemen nincs érték: {name}",
+ "params_ext.err_in_use": "A(z) {name} képlete használja. {why}"
+}

@@ -210,7 +210,7 @@ pub fn shown(e: &Editable, u: Units, mark: DecimalMark) -> String {
                 None => t.clone(),
             }
         }
-        (Value::Text(t), Read::Param(ParamType::Number | ParamType::Area | ParamType::Volume))
+        (Value::Text(t), Read::Param(ParamType::Number | ParamType::Area | ParamType::Volume | ParamType::Angle))
         | (Value::Text(t), Read::Number) => local(t, mark),
         (Value::Text(t), _) => t.clone(),
     }

@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Winkel",
+ "params_ext.pt_material": "Material",
+ "params_ext.pt_reference": "Verweis",
+ "params_ext.formula": "Formel",
+ "params_ext.default": "Standardwert",
+ "params_ext.tooltip": "Kurzinfo",
+ "params_ext.replaces": "Die Formel ersetzt die Eingaben: {values}",
+ "params_ext.computed": "Berechnet: {formula}",
+ "params_ext.is_default": "Standardwert, an diesem Element nicht gesetzt",
+ "params_ext.bad_default": "Passt nicht zu diesem Typ: {text}",
+ "params_ext.read_only": "Wird durch eine Formel berechnet, keine Eingabe möglich: {name}",
+ "params_ext.err_unknown": "Parameter nicht vorhanden: {name}",
+ "params_ext.err_text": "Enthält Text, keine Zahl: {name}",
+ "params_ext.err_instance": "Je Element verschieden, ein Typparameter kann ihn nicht lesen: {name}",
+ "params_ext.err_cycle": "Die Formel läuft im Kreis: {names}",
+ "params_ext.err_result": "Das Ergebnis ist {got}, der Parameter braucht {want}",
+ "params_ext.err_mismatch": "Einheiten passen nicht zusammen: {a} und {b}",
+ "params_ext.err_no_value": "Kein Wert an diesem Element: {name}",
+ "params_ext.err_in_use": "In der Formel von {name} verwendet. {why}"
+}

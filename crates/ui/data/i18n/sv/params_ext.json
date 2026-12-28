@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Vinkel",
+ "params_ext.pt_material": "Material",
+ "params_ext.pt_reference": "Referens",
+ "params_ext.formula": "Formel",
+ "params_ext.default": "Standardvärde",
+ "params_ext.tooltip": "Knappbeskrivning",
+ "params_ext.replaces": "Formeln ersätter det som skrivits in: {values}",
+ "params_ext.computed": "Beräknat: {formula}",
+ "params_ext.is_default": "Standardvärde, inte angivet på detta element",
+ "params_ext.bad_default": "Passar inte denna typ: {text}",
+ "params_ext.read_only": "Beräknas med en formel och kan inte skrivas in: {name}",
+ "params_ext.err_unknown": "Parametern finns inte: {name}",
+ "params_ext.err_text": "Innehåller text, inte ett tal: {name}",
+ "params_ext.err_instance": "Skiljer sig per element, en typparameter kan inte läsa den: {name}",
+ "params_ext.err_cycle": "Formeln går i cirkel: {names}",
+ "params_ext.err_result": "Resultatet är {got}, parametern kräver {want}",
+ "params_ext.err_mismatch": "Enheterna stämmer inte överens: {a} och {b}",
+ "params_ext.err_no_value": "Inget värde på detta element: {name}",
+ "params_ext.err_in_use": "Används i formeln för {name}. {why}"
+}

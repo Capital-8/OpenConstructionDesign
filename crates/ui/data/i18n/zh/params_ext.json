@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "角度",
+ "params_ext.pt_material": "材料",
+ "params_ext.pt_reference": "引用",
+ "params_ext.formula": "公式",
+ "params_ext.default": "默认值",
+ "params_ext.tooltip": "提示",
+ "params_ext.replaces": "公式将取代已输入的内容:{values}",
+ "params_ext.computed": "计算值:{formula}",
+ "params_ext.is_default": "默认值,此构件未设置",
+ "params_ext.bad_default": "不适合此类型:{text}",
+ "params_ext.read_only": "由公式计算,无法输入:{name}",
+ "params_ext.err_unknown": "没有此参数:{name}",
+ "params_ext.err_text": "内容是文本,不是数字:{name}",
+ "params_ext.err_instance": "因构件而异,类型参数无法读取:{name}",
+ "params_ext.err_cycle": "公式循环引用:{names}",
+ "params_ext.err_result": "结果为{got},参数需要{want}",
+ "params_ext.err_mismatch": "单位不匹配:{a} 和 {b}",
+ "params_ext.err_no_value": "此构件没有值:{name}",
+ "params_ext.err_in_use": "用于 {name} 的公式。{why}"
+}

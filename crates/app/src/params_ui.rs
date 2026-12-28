@@ -23,6 +23,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod drop_confirm;
+pub(crate) mod ext;
 
 pub fn type_name(t: ParamType, ru: bool) -> &'static str {
     crate::tr_str(
@@ -35,6 +36,9 @@ pub fn type_name(t: ParamType, ru: bool) -> &'static str {
             ParamType::Area => "sketch_edit.pt_area",
             ParamType::Volume => "sketch_edit.pt_volume",
             ParamType::YesNo => "sketch_edit.pt_yesno",
+            ParamType::Angle => "params_ext.pt_angle",
+            ParamType::Material => "params_ext.pt_material",
+            ParamType::Reference => "params_ext.pt_reference",
         },
     )
 }
@@ -46,6 +50,7 @@ fn type_choice(t: ParamType, ru: bool, u: crate::units::Units) -> String {
         ParamType::Length => Kind::Len,
         ParamType::Area => Kind::Area,
         ParamType::Volume => Kind::Vol,
+        ParamType::Angle => return format!("{} (\u{b0})", type_name(t, ru)),
         _ => return type_name(t, ru).to_string(),
     };
     format!("{} ({})", type_name(t, ru), kind.unit_in(u, crate::flag_lang(ru)))
@@ -87,6 +92,8 @@ struct WinState {
     open: bool,
     /// Form: (id of the parameter being edited, or None for a new one; draft).
     form: (Option<i64>, ParamSpec),
+    /// The rest of the draft: formula, default value, tooltip.
+    ext: ext::Draft,
     msg: Option<String>,
     /// Success line of the last export with the file it wrote (offers "Open folder").
     exported: Option<(String, std::path::PathBuf)>,
@@ -98,11 +105,24 @@ struct WinState {
     drop: Option<drop_confirm::Pending>,
 }
 
+impl WinState {
+    fn edit(&mut self, ed: &Editor, d: &ParamDef, ru: bool) {
+        self.form = (Some(d.id), d.spec.clone());
+        self.ext = ext::Draft::of(ed, d, ru);
+    }
+
+    fn clear_form(&mut self) {
+        self.form = (None, blank());
+        self.ext = Default::default();
+    }
+}
+
 impl Default for WinState {
     fn default() -> Self {
         Self {
             open: false,
             form: (None, blank()),
+            ext: Default::default(),
             msg: None,
             exported: None,
             armed: None,
@@ -299,6 +319,10 @@ pub(crate) fn delete_confirmed(
         .into_iter()
         .find(|d| d.id == id)
         .ok_or_else(|| "parameter not found".to_string())?;
+    if let Some(by) = ed.model.formula_users(id).unwrap_or_default().into_iter().next() {
+        let why = Box::new(ddc_model::FormulaFault::Unknown(def.spec.name.clone()));
+        return Err(ext::fault_text(&ddc_model::FormulaFault::InUse { by, why }, ru));
+    }
     let (v, _) = ed.model.param_usage(id).unwrap_or((0, 0));
     let pushes = ed.pushes;
     run(ed, move |m| m.delete_param(id))?;
@@ -680,7 +704,7 @@ pub fn window(
             }
             let edit_row = out.double_clicked.or(if out.activated { at } else { None });
             if let Some(d) = edit_row.and_then(|i| defs.get(i)) {
-                st.form = (Some(d.id), d.spec.clone());
+                st.edit(ed, d, ru);
             }
             if let Some(d) = st.sel.and_then(|s| defs.iter().find(|d| d.id == s)) {
                 ui.add_space(space::XS);
@@ -705,7 +729,7 @@ pub fn window(
                         (e.clicked(), x.clicked())
                     });
                     if edit {
-                        st.form = (Some(d.id), d.spec.clone());
+                        st.edit(ed, d, ru);
                     }
                     if delete && click_delete(&mut st.armed, d.id) {
                         del = Some(d.id);
@@ -740,7 +764,7 @@ pub fn window(
             st.exported = None;
             st.msg = delete_confirmed(ed, toasts, ru, id).err();
             if st.form.0 == Some(id) {
-                st.form = (None, blank());
+                st.clear_form();
             }
         }
         if crate::file_pick::ready("ui:params") {
@@ -760,6 +784,7 @@ pub fn window(
             },
         );
         form(ui, &th, &mut st.form.1, ru);
+        ext::form(ui, &th, ed, st.form.0, &st.form.1, &mut st.ext, ru);
         if let Some((line, file)) = &st.exported {
             ui.horizontal_wrapped(|ui| {
                 ui.label(line);
@@ -776,7 +801,7 @@ pub fn window(
     if let Some(r) = drop_confirm::show(ctx, ed, &mut st.drop, ru) {
         st.msg = r.err();
         if st.msg.is_none() {
-            st.form = (None, blank());
+            st.clear_form();
         }
     }
     st.open = open;
@@ -787,30 +812,33 @@ pub fn window(
 /// and the reason Save is off to its left, elided before they can push Save out.
 fn footer_row(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, st: &mut WinState, ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
-    let blocked = save_block(&st.form.1, ru);
-    if kit::primary_action(ui, tr("sketch_edit.p_save"), blocked) {
+    let draft = st.ext.read(ed, st.form.0, &st.form.1, ru);
+    let blocked = save_block(&st.form.1, ru).or(draft.as_ref().err().map(String::as_str));
+    if let (true, Ok(x)) = (kit::primary_action(ui, tr("sketch_edit.p_save"), blocked), &draft) {
+        let x = x.clone();
         let mut s = st.form.1.clone();
         s.name = s.name.trim().to_string();
         let r = match st.form.0 {
-            Some(id) => drop_confirm::save_edit(ed, &mut st.drop, id, s),
-            None => Some(run(ed, move |m| m.add_param(&s).map(|_| ()))),
+            Some(id) => drop_confirm::save_edit(ed, &mut st.drop, id, s, x),
+            None => Some(run(ed, move |m| m.save_param(None, &s, &x).map(|_| ()))),
         };
         if let Some(r) = r {
             st.msg = r.err();
             if st.msg.is_none() {
-                st.form = (None, blank());
+                st.clear_form();
             }
         }
     }
     #[cfg(test)]
     seen("save", ui.min_rect());
     if st.form.0.is_some() && Button::quiet(tr("sketch_edit.p_cancel")).show(ui, th).clicked() {
-        st.form = (None, blank());
+        st.clear_form();
     }
     if let Some(why) = blocked {
         ui.add(
             egui::Label::new(egui::RichText::new(why).color(th.sem().text_secondary)).truncate(),
-        );
+        )
+        .on_hover_text(why);
     }
 }
 
@@ -844,9 +872,10 @@ type PRow = (
     Option<ddc_model::PVal>,
     Option<ddc_model::ValueSrc>,
     Option<ddc_model::value_source::Source>,
+    ext::Info,
 );
 
-fn prow(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> PRow {
+fn prow(ed: &Editor, d: &ParamDef, kind: &str, id: i64, ru: bool) -> PRow {
     let v = ed.model.param_value_of(d, kind, id).ok().flatten();
     // the lock is on the row that holds the value: the type row for a type parameter
     let lk: Option<lockui::LockKey> = if d.spec.per_type {
@@ -867,7 +896,8 @@ fn prow(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> PRow {
     let cite = lk
         .as_ref()
         .and_then(|k| ed.model.value_source(&k.0, k.1, &k.2).ok().flatten());
-    (v, lk, locked, prop_head::type_value(ed, d, kind, id), src, cite)
+    let x = ext::info(ed, d, Some((kind, id)), ru);
+    (v, lk, locked, prop_head::type_value(ed, d, kind, id), src, cite, x)
 }
 
 /// Selected element properties: values of the project parameters for its category.
@@ -878,7 +908,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     };
     // definitions, values and locks are read once per cache key, not every frame
     let rk = ed.cache_key();
-    let ck = egui::Id::new(("ddc.pparam.rows", kind, id));
+    // the rows hold texts of the interface language
+    let ck = egui::Id::new(("ddc.pparam.rows", kind, id, crate::tr_str(ru, "params_ext.is_default")));
     let hit = ui
         .data(|d| d.get_temp::<((u64, u64), String, Vec<ParamDef>, Vec<PRow>)>(ck))
         .filter(|c| c.0 == rk);
@@ -892,7 +923,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
             // room finishes have their own group in the room panel
             let defs: Vec<ParamDef> =
                 defs.into_iter().filter(|d| !crate::room_finish::is_finish(&d.spec)).collect();
-            let rows: Vec<PRow> = defs.iter().map(|d| prow(ed, d, kind, id)).collect();
+            let rows: Vec<PRow> = defs.iter().map(|d| prow(ed, d, kind, id, ru)).collect();
             ui.data_mut(|d| d.insert_temp(ck, (rk, cat.clone(), defs.clone(), rows.clone())));
             (cat, defs, rows)
         }
@@ -929,16 +960,15 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                 let ov = v.is_some() && prop_head::overridden(v.as_ref(), row.3.as_ref());
                 let cur = shown(v, d.spec.ptype, u, ru);
                 // units come from the UI unit system (as in schedules)
-                let unit = match d.spec.ptype {
-                    ParamType::Length => crate::schedule::Kind::Len.unit(u),
-                    ParamType::Area => crate::schedule::Kind::Area.unit(u),
-                    ParamType::Volume => crate::schedule::Kind::Vol.unit(u),
-                    ParamType::Number => d.spec.unit.as_str(),
-                    _ => "",
-                };
+                let unit = ext::unit_of(d, u);
                 let mut key = d.spec.name.clone();
                 if d.spec.per_type {
                     key += crate::tr_str(ru, "sketch_edit.per_type_suffix");
+                }
+                let x = &row.6;
+                if x.formula {
+                    ext::computed_cell(ui, &key, &cur, unit, x);
+                    continue;
                 }
                 let mut hot = false;
                 if locked {
@@ -962,13 +992,10 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                     }
                     continue;
                 }
-                if d.spec.ptype == ParamType::YesNo {
-                    let names = [
-                        crate::tr_str(ru, "sketch_edit.yes"),
-                        crate::tr_str(ru, "sketch_edit.no"),
-                        crate::tr_str(ru, "params_list.not_set"),
-                    ];
-                    let mut at = yn_index(v);
+                if !x.choices.is_empty() {
+                    let names: Vec<&str> = x.choices.iter().map(String::as_str).collect();
+                    let held = v.as_ref().map(|v| v.text()).unwrap_or_default();
+                    let mut at = ext::index(d.spec.ptype, &held, &x.choices);
                     crate::ui_kit::kv_widget(ui, &key, |ui| {
                         if lk.is_some() {
                             let b = lockui::lock_toggle(ui, false);
@@ -992,8 +1019,9 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                             Some(w),
                         );
                         if c.changed() {
-                            commit = Some((d.id, yn_commit(at).to_string()));
+                            commit = Some((d.id, ext::commit(d.spec.ptype, at, &x.choices)));
                         }
+                        let c = if x.tip.is_empty() { c } else { c.on_hover_text(x.tip.as_str()) };
                         hot |= c.hovered() || c.has_focus();
                     });
                     if let (true, Some(k)) = (hot, &lk) {
@@ -1011,6 +1039,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                     e.1.clone()
                 });
                 let tip = crate::tr_str(ru, "sketch_edit.value_tip");
+                let own_tip = if x.tip.is_empty() { tip.to_string() } else { format!("{}\n{tip}", x.tip) };
+                let tip = own_tip.as_str();
                 if let Some(k) = &lk {
                     let (te, b, done) = crate::ui_kit::kv_widget(ui, &key, |ui| {
                         let b = lockui::lock_toggle(ui, false);

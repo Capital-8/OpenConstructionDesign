@@ -785,7 +785,8 @@ fn pvalue(
         c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), val, s(NONE)])
     };
     match (d.spec.ptype, v) {
-        (T::Text, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCLABEL({})", text(t)))),
+        (T::Text | T::Material, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCLABEL({})", text(t)))),
+        (T::Reference, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCURIREFERENCE({})", text(t)))),
         (T::YesNo, PVal::Bool(b)) => Some(single(c, format!("IFCBOOLEAN({})", if *b { ".T." } else { ".F." }))),
         (T::Int, v) => {
             let i = match v {
@@ -795,12 +796,13 @@ fn pvalue(
             };
             Some(single(c, format!("IFCINTEGER({i})")))
         }
-        (t @ (T::Number | T::Length | T::Area | T::Volume), v) => {
+        (t @ (T::Number | T::Length | T::Area | T::Volume | T::Angle), v) => {
             let x = v.as_f64().filter(|x| x.is_finite())?;
             let unit = match t {
                 T::Length => "m",
                 T::Area => "m2",
                 T::Volume => "m3",
+                T::Angle => "deg",
                 _ => d.spec.unit.as_str(),
             };
             one(c, cache, base, n, &Value::Real(x), unit)
@@ -1344,6 +1346,58 @@ mod tests {
         assert_eq!(d.param_value(dl.id, "wall", dw).unwrap(), Some(PVal::Num(2.5)));
         let p = d.props("wall", dw).unwrap();
         assert!(p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")), "{p:?}");
+    }
+
+    #[test]
+    fn ifc_roundtrip_of_new_types_formula_and_default_returns_the_same_values() {
+        use ddc_model::ParamExt;
+        let fill = |m: &mut Model, w: Option<i64>| {
+            let add = |m: &mut Model, n: &str, t: ParamType, x: ParamExt| m.save_param(None, &spec(n, t, false), &x).unwrap();
+            let tilt = add(m, "Tilt", ParamType::Angle, ParamExt::default());
+            let core = add(m, "Core", ParamType::Material, ParamExt::default());
+            let link = add(m, "Sheet", ParamType::Reference, ParamExt::default());
+            let half = ParamExt { formula: Some("Tilt / 2".into()), ..Default::default() };
+            add(m, "Half", ParamType::Angle, half);
+            let dflt = ParamExt { default: Some(PVal::Text("plain".into())), ..Default::default() };
+            add(m, "Finish", ParamType::Text, dflt);
+            if let Some(w) = w {
+                put(m, tilt, "wall", w, PVal::Num(37.5));
+                put(m, core, "wall", w, PVal::Text("brick".into()));
+                put(m, link, "wall", w, PVal::Text("https://example.org/a.pdf".into()));
+            }
+        };
+        let all = |m: &Model| -> Vec<(String, String)> {
+            let (w, _) = wall_ids(m);
+            let mut v: Vec<(String, String)> = m
+                .params()
+                .unwrap()
+                .iter()
+                .map(|d| (d.spec.name.clone(), m.param_value(d.id, "wall", w).unwrap().expect("a value").text()))
+                .collect();
+            v.sort();
+            v
+        };
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        fill(&mut m, Some(w));
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Sheet',$,IFCURIREFERENCE('https://example.org/a.pdf'),$)"));
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Core',$,IFCLABEL('brick'),$)"));
+        // into an empty model, and into one that already has the parameters
+        for ready in [false, true] {
+            let mut d = Model::open(":memory:").unwrap();
+            if ready {
+                fill(&mut d, None);
+            }
+            import_ifc(&mut d, t.as_bytes()).unwrap();
+            assert_eq!(all(&d), all(&m), "ready: {ready}");
+            let half = d.param_by_name("Half").unwrap().unwrap();
+            assert_eq!(half.spec.ptype, ParamType::Angle);
+            assert_eq!(d.param_ext(half.id).unwrap().formula.is_some(), ready);
+            // the same file once more changes nothing
+            import_ifc(&mut d, t.as_bytes()).unwrap();
+            assert_eq!(all(&d), all(&m), "again, ready: {ready}");
+        }
     }
 
     #[test]

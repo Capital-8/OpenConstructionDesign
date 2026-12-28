@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "زاویہ",
+ "params_ext.pt_material": "مواد",
+ "params_ext.pt_reference": "حوالہ",
+ "params_ext.formula": "فارمولا",
+ "params_ext.default": "طے شدہ قدر",
+ "params_ext.tooltip": "ٹول ٹپ",
+ "params_ext.replaces": "فارمولا درج کردہ قدروں کی جگہ لیتا ہے: {values}",
+ "params_ext.computed": "حساب شدہ: {formula}",
+ "params_ext.is_default": "طے شدہ قدر، اس عنصر پر مقرر نہیں",
+ "params_ext.bad_default": "اس قسم کے مطابق نہیں: {text}",
+ "params_ext.read_only": "فارمولے سے حساب ہوتا ہے، درج نہیں کیا جا سکتا: {name}",
+ "params_ext.err_unknown": "ایسا کوئی پیرامیٹر نہیں: {name}",
+ "params_ext.err_text": "اس میں متن ہے، عدد نہیں: {name}",
+ "params_ext.err_instance": "ہر عنصر میں مختلف ہے، قسم کا پیرامیٹر اسے نہیں پڑھ سکتا: {name}",
+ "params_ext.err_cycle": "فارمولا دائرے میں گھومتا ہے: {names}",
+ "params_ext.err_result": "نتیجہ {got} ہے، پیرامیٹر کو {want} چاہیے",
+ "params_ext.err_mismatch": "اکائیاں میل نہیں کھاتیں: {a} اور {b}",
+ "params_ext.err_no_value": "اس عنصر پر کوئی قدر نہیں: {name}",
+ "params_ext.err_in_use": "{name} کے فارمولے میں استعمال ہوتا ہے۔ {why}"
+}

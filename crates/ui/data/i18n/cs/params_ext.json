@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Úhel",
+ "params_ext.pt_material": "Materiál",
+ "params_ext.pt_reference": "Odkaz",
+ "params_ext.formula": "Vzorec",
+ "params_ext.default": "Výchozí hodnota",
+ "params_ext.tooltip": "Nápověda",
+ "params_ext.replaces": "Vzorec nahradí zadané: {values}",
+ "params_ext.computed": "Vypočteno: {formula}",
+ "params_ext.is_default": "Výchozí hodnota, u tohoto prvku nenastavena",
+ "params_ext.bad_default": "Nehodí se k tomuto typu: {text}",
+ "params_ext.read_only": "Počítá se vzorcem, nelze zadat: {name}",
+ "params_ext.err_unknown": "Takový parametr neexistuje: {name}",
+ "params_ext.err_text": "Obsahuje text, ne číslo: {name}",
+ "params_ext.err_instance": "Liší se podle prvku, parametr typu jej nemůže číst: {name}",
+ "params_ext.err_cycle": "Vzorec tvoří kruh: {names}",
+ "params_ext.err_result": "Výsledek je {got}, parametr vyžaduje {want}",
+ "params_ext.err_mismatch": "Jednotky si neodpovídají: {a} a {b}",
+ "params_ext.err_no_value": "U tohoto prvku chybí hodnota: {name}",
+ "params_ext.err_in_use": "Použito ve vzorci {name}. {why}"
+}

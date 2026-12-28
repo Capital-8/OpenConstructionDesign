@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "Бұрыш",
+ "params_ext.pt_material": "Материал",
+ "params_ext.pt_reference": "Сілтеме",
+ "params_ext.formula": "Формула",
+ "params_ext.default": "Әдепкі мән",
+ "params_ext.tooltip": "Қалқымалы кеңес",
+ "params_ext.replaces": "Формула енгізілгенді алмастырады: {values}",
+ "params_ext.computed": "Есептелген: {formula}",
+ "params_ext.is_default": "Әдепкі мән, бұл элементте берілмеген",
+ "params_ext.bad_default": "Бұл түрге сәйкес емес: {text}",
+ "params_ext.read_only": "Формуламен есептеледі, енгізуге болмайды: {name}",
+ "params_ext.err_unknown": "Мұндай параметр жоқ: {name}",
+ "params_ext.err_text": "Сан емес, мәтін бар: {name}",
+ "params_ext.err_instance": "Әр элементте әртүрлі, тип параметрі оны оқи алмайды: {name}",
+ "params_ext.err_cycle": "Формула шеңберге тұйықталған: {names}",
+ "params_ext.err_result": "Нәтиже {got}, ал параметрге {want} керек",
+ "params_ext.err_mismatch": "Өлшем бірліктері сәйкес емес: {a} және {b}",
+ "params_ext.err_no_value": "Бұл элементте мән жоқ: {name}",
+ "params_ext.err_in_use": "{name} формуласында қолданылады. {why}"
+}

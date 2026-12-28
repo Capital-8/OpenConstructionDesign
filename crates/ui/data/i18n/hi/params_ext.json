@@ -1,0 +1,21 @@
+{
+ "params_ext.pt_angle": "कोण",
+ "params_ext.pt_material": "सामग्री",
+ "params_ext.pt_reference": "संदर्भ",
+ "params_ext.formula": "सूत्र",
+ "params_ext.default": "डिफ़ॉल्ट मान",
+ "params_ext.tooltip": "टूलटिप",
+ "params_ext.replaces": "सूत्र टाइप किए गए मानों की जगह लेता है: {values}",
+ "params_ext.computed": "गणना: {formula}",
+ "params_ext.is_default": "डिफ़ॉल्ट मान, इस तत्व पर सेट नहीं",
+ "params_ext.bad_default": "इस प्रकार से मेल नहीं खाता: {text}",
+ "params_ext.read_only": "सूत्र से गणना होती है, टाइप नहीं किया जा सकता: {name}",
+ "params_ext.err_unknown": "ऐसा कोई पैरामीटर नहीं: {name}",
+ "params_ext.err_text": "इसमें पाठ है, संख्या नहीं: {name}",
+ "params_ext.err_instance": "हर तत्व में अलग है, प्रकार का पैरामीटर इसे नहीं पढ़ सकता: {name}",
+ "params_ext.err_cycle": "सूत्र चक्र में घूमता है: {names}",
+ "params_ext.err_result": "परिणाम {got} है, पैरामीटर को {want} चाहिए",
+ "params_ext.err_mismatch": "इकाइयाँ मेल नहीं खातीं: {a} और {b}",
+ "params_ext.err_no_value": "इस तत्व पर कोई मान नहीं: {name}",
+ "params_ext.err_in_use": "{name} के सूत्र में प्रयुक्त। {why}"
+}
