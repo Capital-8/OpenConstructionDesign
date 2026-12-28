@@ -2567,14 +2567,15 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             continue;
         }
         let Some(e) = f.get(id) else { continue };
+        let of_type = typed.get(&id).and_then(|t| f.get(*t)).and_then(|t| Rd::arg(t, 9).as_enum());
         let domain = if ty == "IFCFLOWSEGMENT" {
             // IFC2X3: the kind is on the type object, else in the words of the system and segment
             let ty_class = typed.get(&id).and_then(|t| f.type_of(*t)).unwrap_or_default();
             let group = grouped.get(&id).and_then(|g| f.get(*g));
             let words = [group.and_then(|g| Rd::arg(g, 2).as_str()), group.and_then(|g| Rd::arg(g, 4).as_str()), Rd::arg(e, 2).as_str()];
-            segments::domain_2x3(ty_class, &words.iter().flatten().copied().collect::<Vec<_>>().join(" "))
+            segments::domain_2x3(ty_class, of_type, &words.iter().flatten().copied().collect::<Vec<_>>().join(" "))
         } else {
-            segments::domain_of(ty, e)
+            segments::domain_of(ty, segments::said(Rd::arg(e, 8).as_enum(), of_type))
         };
         let Some(domain) = domain else { continue };
         let (name, predefined) = grouped
