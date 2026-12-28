@@ -72,7 +72,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Speed and memory
 
-- Closing a large project now releases the memory of its 3D view.
+- After closing a large project its memory is released: in our test on Windows, with 92,000 elements opened in 3D and closed five times, the program ended at about 350 MB instead of about 900 MB.
 - Large IFC exports and saves into the source IFC need less memory.
 - Selecting many elements is much lighter on imported models; rooms of a level are found faster.
 - Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
