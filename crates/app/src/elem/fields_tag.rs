@@ -17,7 +17,10 @@ const TYPES: &str = "[{\"name\": text, \"cat\": door|window|room|wall|comp, \"te
 
 const TAGS: &str = "{\"tag_all\": [door, window, room, wall, comp] tags what has no tag in this view, \"leader\": true or \
      false}; on a plan also {\"arrange\": true}: tags not placed by hand move clear of each other. untagged (count by \
-     category, plans only) and tags are only read; delete_elements dim:ID removes a tag";
+     category, plans only), tag_count and tags (the first 40) are only read; delete_elements dim:ID removes a tag";
+
+/// Tags listed by row; their count is always whole.
+const LISTED: usize = 40;
 
 pub static FIELDS: &[Field] = &[
     Field { table: "project", name: "tag_types", kind: "list", unit: TYPES, cols: &[], get: types_get, set: types_set },
@@ -178,8 +181,22 @@ fn type_row(m: &mut Model, r: &Row) -> Result<(), Error> {
 }
 
 fn tags_json(m: &Model, v: ViewKey) -> Result<J, Error> {
+    let (n, tags) = tag_rows(m, v)?;
+    // a section would be drawn whole for its counts, on every read of the view
+    if !matches!(v, ViewKey::Plan(_)) {
+        return Ok(json!({"tag_count": n, "tags": tags}));
+    }
+    let mut left = serde_json::Map::new();
+    for (c, n) in m.untagged_counts(v, &TagCat::ALL)? {
+        left.insert(c.key().into(), json!(n));
+    }
+    Ok(json!({"untagged": left, "tag_count": n, "tags": tags}))
+}
+
+/// How many tags the view has, and the first of them.
+fn tag_rows(m: &Model, v: ViewKey) -> Result<(usize, Vec<J>), Error> {
     let types: Vec<(i64, String)> = m.tag_types()?.into_iter().map(|t| (t.id, t.name)).collect();
-    let tags: Vec<J> = match v {
+    let mut tags: Vec<J> = match v {
         ViewKey::Plan(level) => {
             let row = |t: ddc_model::Tag| {
                 let host = t.spec.host;
@@ -196,15 +213,9 @@ fn tags_json(m: &Model, v: ViewKey) -> Result<J, Error> {
         }
         _ => vec![],
     };
-    // a section would be drawn whole for its counts, on every read of the view
-    if !matches!(v, ViewKey::Plan(_)) {
-        return Ok(json!({ "tags": tags }));
-    }
-    let mut left = serde_json::Map::new();
-    for (c, n) in m.untagged_counts(v, &TagCat::ALL)? {
-        left.insert(c.key().into(), json!(n));
-    }
-    Ok(json!({"untagged": left, "tags": tags}))
+    let n = tags.len();
+    tags.truncate(LISTED);
+    Ok((n, tags))
 }
 
 fn tags_get(m: &Model, v: ViewKey) -> Result<String, Error> {
@@ -213,9 +224,10 @@ fn tags_get(m: &Model, v: ViewKey) -> Result<String, Error> {
 
 fn tags_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     let j: J = serde_json::from_str(t.trim()).map_err(|_| Error::Invalid(format!("tags is {TAGS}")))?;
-    let r = Row::of(&j, &["untagged", "tags", "tag_all", "leader", "arrange"], TAGS)?;
-    if r.get("untagged").is_some() || r.get("tags").is_some() {
+    let r = Row::of(&j, &["untagged", "tag_count", "tags", "tag_all", "leader", "arrange"], TAGS)?;
+    if ["untagged", "tag_count", "tags"].iter().any(|k| r.get(k).is_some()) {
         let now = tags_json(m, v)?;
+        r.only_read("tag_count", now.get("tag_count"))?;
         r.only_read("untagged", now.get("untagged"))?;
         r.only_read("tags", now.get("tags"))?;
     }
