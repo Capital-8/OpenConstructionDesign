@@ -17,4 +17,5 @@ mod e2e_xlsx_fuzz;
 mod e2e_xlsx_ifc;
 mod ifc_random_roundtrip;
 mod plant_lod;
+mod pairs_undo;
 mod random_views;
