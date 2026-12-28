@@ -100,13 +100,20 @@ fn under(m: Mark, k: &Mask) -> Vec<Mark> {
             if cut.len() == 1 && cut[0].stroke_points(0.05).len() == f.stroke_points(0.05).len() { vec![m] } else { cut }
         }
         Mark::Line { .. } => line(m, k),
-        // a text is hidden where its middle is; a CAD text cannot be cut
-        Mark::Text { .. } => {
-            let c = v2((bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0);
-            if poly::contains(&k.rings, c) { vec![] } else { vec![m] }
+        // a CAD text cannot be cut: one the mask reaches is hidden whole
+        Mark::Text { pos, h, rot, ref s, .. } => {
+            if reaches(k, &super::dset::text_corners(pos, h, rot, s)) { vec![] } else { vec![m] }
         }
         Mark::Fill { rings, gray, rgb, layer } => fill(rings, gray, rgb, layer, k),
     }
+}
+
+/// The mask covers some of the box `q`.
+fn reaches(k: &Mask, q: &[[f64; 2]; 4]) -> bool {
+    let q: Vec<V2> = q.iter().map(v).collect();
+    let edge = (0..4).any(|i| poly::inside_intervals(q[i], q[(i + 1) % 4], &k.rings).iter().any(|t| t.1 - t.0 > 1e-6));
+    let on_box = std::slice::from_ref(&q);
+    edge || k.rings.iter().flatten().any(|p| poly::contains(on_box, *p))
 }
 
 /// The parts of a stroke outside the mask; whole strokes keep their form.
@@ -210,6 +217,22 @@ mod tests {
             })
             .sum();
         assert!((area - 96.0).abs() < 1e-6, "{area}");
+    }
+
+    #[test]
+    fn a_text_goes_when_the_mask_reaches_its_box() {
+        let text = |x: f64, y: f64, rot: f64| Mark::Text { pos: [x, y], h: 1.0, rot, s: "Entrance hall".into(), layer: NOTES };
+        let shown = |t: Mark| cut(&[(None, t), mask(None)]).iter().any(|(_, m)| matches!(m, Mark::Text { .. }));
+        let w = super::super::text_w("Entrance hall", 1.0);
+        assert!(w > 3.0, "{w}");
+        // only its last letters, only its first ones, and a mask smaller than the text
+        assert!(!shown(text(4.5 - w, 4.5, 0.0)));
+        assert!(!shown(text(5.5, 4.5, 0.0)));
+        assert!(!shown(text(5.0 - w / 2.0, 4.5, 0.0)));
+        // beside the mask, and turned so that only the box around its box meets the mask
+        assert!(shown(text(3.9 - w, 4.5, 0.0)));
+        assert!(shown(text(6.1, 4.5, 0.0)));
+        assert!(shown(text(6.5, 2.8, 45.0)));
     }
 
     #[test]
