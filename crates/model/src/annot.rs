@@ -652,9 +652,10 @@ fn read_spec(r: &rusqlite::Row) -> rusqlite::Result<(i64, Option<DimSpec>)> {
 const COLS: &str = "id,level,kind,refs,dx,dy,side,offset,tier,auto";
 
 fn insert(db: &Connection, s: &DimSpec) -> Result<i64, Error> {
+    let style = crate::annot_text::dim_style_now(db)?;
     db.execute(
-        "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-        params![s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
+        "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto,annot_style) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+        params![s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64, style],
     )?;
     Ok(db.last_insert_rowid())
 }

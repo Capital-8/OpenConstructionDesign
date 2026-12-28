@@ -181,3 +181,64 @@ fn a_plan_pane_draws_a_styled_dimension_at_the_scale_of_its_own_level() {
     ed.reload().unwrap();
     assert_eq!(text_px(&ed, here), [step(50.0); 2]);
 }
+
+/// Texts of the row in the options of the dimension tools.
+fn draw_now(ed: &mut Editor) -> Vec<String> {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let th = ddc_ui::theme::of(&ctx);
+    let mut out = vec![];
+    for _ in 0..2 {
+        let o = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.horizontal(|ui| now_row(ui, &th, ed));
+            });
+        });
+        out = o.shapes.iter().filter_map(|s| match &s.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        }).collect();
+    }
+    out
+}
+
+#[test]
+fn the_options_of_the_dimension_tool_show_the_style_new_dimensions_take() {
+    let (mut ed, a, _) = two();
+    let v = draw_now(&mut ed);
+    assert!(has(&v, "dim_style.now") && has(&v, "dim_style.unset"), "{v:?}");
+    let steps = ed.undo_len();
+    let made = DimStyle { name: "Walls".into(), ..Default::default() };
+    run(&mut ed, move |m| m.add_dim_style(&made, &[a], &[]).map(|_| ()));
+    let v = draw_now(&mut ed);
+    assert!(v.iter().any(|x| x == "Walls") && !has(&v, "dim_style.unset"), "{v:?}");
+    assert_eq!(ed.undo_len(), steps + 1, "drawing the row is no step");
+
+    // the dimension placed next with the tool wears it, and undo of the choice brings none back
+    let lv = ed.level;
+    let place = |ed: &mut Editor, y: f64| {
+        let mut tool = crate::modify_tools::dims::tool_for_tests(crate::modify_tools::dims::DimMode::Linear);
+        tool.refs = vec![(DimRef::Point((0.0, y)), v2(0.0, y)), (DimRef::Point((4.0, y)), v2(4.0, y))];
+        let specs = tool.chain(lv, v2(2.0, y + 1.0));
+        run(ed, move |m| m.add_dims(&specs).map(|_| ()));
+        ed.model.dims(lv).unwrap().last().unwrap().style.as_ref().map(|s| s.name.clone())
+    };
+    assert_eq!(place(&mut ed, 5.0).as_deref(), Some("Walls"));
+    run(&mut ed, |m| m.set_dim_style(None, &[], &[]).map(|_| ()));
+    assert_eq!(place(&mut ed, 7.0), None);
+}
+
+#[test]
+fn a_chain_of_a_section_is_drawn_on_screen_in_the_style_of_the_view() {
+    use crate::modify_tools::dims::{chain_prims, Prim};
+    let (ed, ..) = two();
+    let s = DimStyle { height_mm: 4.0, units: DimUnits::M, round_mm: 10.0, ends: DimEnds::Dot, ..Default::default() };
+    let pr = chain_prims(&ed, &s, ddc_model::Side::West, [(1.0, 0.0), (1.0, 3.236)], 2.0, 0.1);
+    let label = pr.iter().find_map(|p| if let Prim::Label(at, x) = p { Some((*at, x.replace(',', "."))) } else { None }).unwrap();
+    assert_eq!(label.1, "3.24");
+    // the line 2 m out to the left, the figure its gap and half its height further
+    let x = 1.0 - 2.0 - (s.text_gap_mm + 2.0) * 0.1;
+    assert!((label.0.x - x).abs() < 1e-9 && (label.0.y - 1.618).abs() < 1e-9, "{:?}", label.0);
+    assert_eq!(pr.iter().filter(|p| matches!(p, Prim::Fill(_))).count(), 2);
+    assert!(pr.iter().any(|p| matches!(p, Prim::Seg(a, b, ..) if a.x == -1.0 && b.x == -1.0)));
+    assert!(chain_prims(&ed, &s, ddc_model::Side::West, [(1.0, 0.0), (1.0, 0.0)], 2.0, 0.1).is_empty());
+}

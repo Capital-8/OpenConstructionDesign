@@ -188,3 +188,114 @@ fn the_text_size_of_many_notes_changes_at_once() {
     assert_eq!(m.text_styles_of(&notes).unwrap(), [Some(s)].into());
     assert!(m.set_text_style(Some(s), &[ch]).is_err(), "a chain takes a dimension style");
 }
+
+fn point_dim(m: &mut Model, lv: i64, y: f64) -> i64 {
+    m.add_dim(&crate::DimSpec {
+        level: lv,
+        kind: crate::DimKind::Linear,
+        refs: vec![DimRef::Point((0.0, y)), DimRef::Point((4.0, y))],
+        dir: (1.0, 0.0),
+        side: 1.0,
+        offset: 1.0,
+        tier: -1,
+        auto: false,
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_new_dimension_takes_the_style_chosen_last() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let of = |m: &Model, d: &[i64], a: &[i64]| m.dim_styles_of(d, a).unwrap().into_iter().collect::<Vec<_>>();
+    let first = point_dim(&mut m, lv, 8.0);
+    assert_eq!((m.dim_style_now().unwrap(), of(&m, &[first], &[])), (None, vec![None]), "nothing chosen: as the standard draws");
+
+    let a = m.add_dim_style(&style("A"), &[], &[]).unwrap();
+    let b = m.add_dim_style(&style("B"), &[], &[]).unwrap();
+    assert_eq!(m.dim_style_now().unwrap(), Some(b), "a style just made is the one chosen last");
+    m.set_dim_style(Some(a), &[first], &[]).unwrap();
+    assert_eq!(m.dim_style_now().unwrap(), Some(a));
+    m.undo().unwrap();
+    assert_eq!((m.dim_style_now().unwrap(), of(&m, &[first], &[])), (Some(b), vec![None]), "one step takes both back");
+
+    // chosen alone, from the options of the tool
+    m.set_dim_style(Some(a), &[], &[]).unwrap();
+    let d = point_dim(&mut m, lv, 9.0);
+    let c = chain(&mut m, lv);
+    let note = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Text(TextNote::new((1.0, 1.0), "note")), None, None).unwrap();
+    assert_eq!(of(&m, &[d], &[c]), [Some(a)]);
+    assert!(m.anno(note).unwrap().dim.is_none(), "a note is no dimension");
+    let auto = m.auto_dimension(lv).unwrap();
+    assert_eq!(of(&m, &auto, &[]), [Some(a)]);
+
+    let again = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    assert_eq!(again.dim_style_now().unwrap(), Some(a), "kept in the file");
+    m.set_dim_style(None, &[], &[]).unwrap();
+    let plain = point_dim(&mut m, lv, 10.0);
+    assert_eq!(of(&m, &[plain], &[]), [None]);
+}
+
+#[test]
+fn automatic_dimensions_made_again_do_not_take_the_style_chosen_since() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let n = m.auto_dimension(lv).unwrap().len();
+    m.add_dim_style(&style("A"), &[], &[]).unwrap();
+    m.auto_dimension(lv).unwrap();
+    assert_eq!(worn(&m, lv), vec![None; n]);
+}
+
+#[test]
+fn a_view_names_the_style_of_its_own_chains_and_a_deleted_style_leaves_it() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let sec = crate::SectionSpec { kind: crate::ViewKind::Section, name: "A".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 4.0, far_clip: false, steps: vec![] };
+    let id = m.add_view_def(&sec).unwrap();
+    let s = m.add_dim_style(&style("Outer"), &[], &[]).unwrap();
+    let (plan, cut) = (ViewKey::Plan(lv), ViewKey::Section(id));
+    let spec = PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] };
+    let plain = m.plan_view(&spec).unwrap();
+    assert!(plain.dims.is_none(), "the style chosen last is for placed dimensions");
+
+    m.edit_view_gfx(plan, |g| g.dim_style = Some(s)).unwrap();
+    m.edit_view_gfx(cut, |g| g.dim_style = Some(s)).unwrap();
+    let t = m.add_view_template("T", &[crate::TemplateField::Categories], &crate::ViewGfx { dim_style: Some(s), ..Default::default() }).unwrap();
+    let name = |v: crate::PlanView| v.dims.map(|d| d.name.clone());
+    let all = |m: &Model| {
+        [
+            name(m.plan_view(&spec).unwrap()),
+            name(m.draw_view_def(id, &[]).unwrap()),
+            name(m.section_view(&sec, &[]).unwrap()),
+            name(m.section_view_only(&sec, &[], &Default::default()).unwrap()),
+        ]
+    };
+    assert_eq!(all(&m), [(); 4].map(|_| Some("Outer".to_string())));
+    assert_eq!(m.plan_view(&spec).unwrap().prims, plain.prims, "the sizes stay the same");
+    let other = crate::SectionSpec { name: "B".into(), ..sec.clone() };
+    assert!(m.section_view(&other, &[]).unwrap().dims.is_none(), "another view has its own setting");
+    // a change of the style reaches a plan already drawn
+    let mut x = m.dim_styles().unwrap().remove(0);
+    x.height_mm = 5.0;
+    m.update_dim_style(&x).unwrap();
+    assert_eq!(m.plan_view(&spec).unwrap().dims.map(|d| d.height_mm), Some(5.0));
+
+    m.delete_dim_style(s).unwrap();
+    assert_eq!((all(&m), m.dim_style_now().unwrap()), ([None, None, None, None], None));
+    let tmpl = |m: &Model| m.view_templates().unwrap().into_iter().find(|x| x.id == t).unwrap().spec.dim_style;
+    assert_eq!(tmpl(&m), None);
+    let next = m.add_dim_style(&style("Next"), &[], &[]).unwrap();
+    assert!(m.chain_style(plan).unwrap().is_none(), "a new style {next} is not taken for the deleted one");
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(all(&m), [(); 4].map(|_| Some("Outer".to_string())));
+    assert_eq!((m.dim_style_now().unwrap(), tmpl(&m)), (Some(s), Some(s)));
+}
+
+#[test]
+fn the_chain_style_of_a_view_is_stored_with_it_and_an_unknown_one_refused() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let g = crate::ViewGfx::default();
+    assert!(!g.to_json().contains("dim_style"), "a view without one is stored as before");
+    let g = crate::ViewGfx { dim_style: Some(7), ..g };
+    assert_eq!(crate::ViewGfx::from_json(&g.to_json()), g);
+    assert!(m.set_view_gfx(ViewKey::Plan(lv), &g).is_err());
+    assert_eq!(m.view_gfx(ViewKey::Plan(lv)).unwrap().effective.dim_style, None);
+}

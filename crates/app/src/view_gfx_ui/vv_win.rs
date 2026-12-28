@@ -232,6 +232,7 @@ fn rebase_gfx(base: &ViewGfx, draft: &ViewGfx, stored: &ViewGfx, typed: bool) ->
         filters,
         range,
         // not edited here: the model's
+        dim_style: stored.dim_style,
         render: stored.render.clone(),
     };
     (g, c1 || c2 || c3 || c4 || c5 || c6 || c7 || c8)
