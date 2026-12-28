@@ -679,19 +679,40 @@ pub fn modal_dialog<R>(
         ctx.data_mut(|d| d.remove::<f32>(id.with("width")));
     }
     let mirrored = crate::flag_lang(false).is_rtl();
+    // a modal has no window to bound it: a body taller than the screen scrolls
+    let room = (ctx.screen_rect().height() - frame.total_margin().sum().y - 16.0).max(120.0);
+    let over_id = id.with("overflow");
+    let overflowed = ctx.data(|d| d.get_temp::<bool>(over_id)).unwrap_or(false);
+    let mut over = overflowed;
     let out = egui::Modal::new(id)
         .area(egui::Modal::default_area(id).fade_in(false))
         .backdrop_color(ddc_ui::theme::sem_of(ctx).bg_backdrop)
         .frame(frame)
         .show(ctx, |ui| {
             set_scope(ui.ctx(), keys);
-            let out = match mirrored {
+            let body = |ui: &mut egui::Ui| match mirrored {
                 true => mirrored_modal(ui, id.with("width"), add),
                 false => add(ui),
+            };
+            let out = if overflowed {
+                let area = egui::ScrollArea::vertical()
+                    .max_height(room)
+                    .min_scrolled_height(room);
+                let shown = super::KitScroll::kit_show(area, ui, body);
+                over = shown.content_size.y + 0.5 >= room;
+                shown.inner
+            } else {
+                let out = body(ui);
+                over = ui.min_rect().height() > room + 0.5;
+                out
             };
             set_scope(ui.ctx(), Keys::default());
             out
         });
+    if over != overflowed {
+        ctx.data_mut(|d| d.insert_temp(over_id, over));
+        ctx.request_repaint();
+    }
     keys_end(ctx, keys);
     out
 }
@@ -933,6 +954,13 @@ fn take_key(i: &mut egui::InputState, key: Key) -> bool {
         i.events.retain(|e| !is_fresh_press(e, key));
     }
     hit
+}
+
+/// A new Enter that no focused button or checkbox takes: for windows that read the key
+/// themselves. Without this Enter on a Tab-focused Cancel also ran the default action.
+pub fn free_enter(ctx: &egui::Context) -> bool {
+    let held = focused_sense(ctx).is_some_and(|s| s.senses_click() && !s.senses_drag());
+    !held && ctx.input(|i| fresh_key(i, Key::Enter))
 }
 
 /// Enter runs the primary only when it is enabled, safe, and nothing else wants the key.
@@ -1408,6 +1436,46 @@ mod tests {
         assert!(!DialogSize::Sheet.resizable());
         assert!(!header_shadow_visible(0.0));
         assert!(header_shadow_visible(12.0));
+    }
+
+    #[test]
+    fn a_modal_taller_than_the_screen_scrolls() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(910.0, 470.0));
+        for (body, key) in [(3000.0, "t.tall"), (100.0, "t.short")] {
+            let mut h = 0.0;
+            for _ in 0..4 {
+                let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(raw, |c| {
+                    let r = modal_dialog(key, c, |ui| {
+                        ui.allocate_space(egui::vec2(200.0, body));
+                    });
+                    h = r.response.rect.height();
+                });
+            }
+            assert!(h > 0.0 && h <= screen.height(), "{key}: {h}");
+        }
+    }
+
+    #[test]
+    fn enter_on_a_focused_button_is_not_free() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut got = vec![];
+        for (focus, press) in [(false, false), (false, true), (true, false), (true, true)] {
+            let events = if press { vec![key_event(Key::Enter, false, Modifiers::NONE)] } else { vec![] };
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                if press {
+                    got.push(free_enter(c));
+                }
+                egui::CentralPanel::default().show(c, |ui| {
+                    let r = ui.button("Cancel");
+                    if focus {
+                        r.request_focus();
+                    }
+                });
+            });
+        }
+        assert_eq!(got, [true, false]);
     }
 
     #[test]
