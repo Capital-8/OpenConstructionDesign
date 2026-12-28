@@ -1022,6 +1022,50 @@ fn wall_openings(db: &Connection, wall: i64) -> Result<Vec<(i64, Opening)>, Erro
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// What `build_walls` asks of each wall's openings, read for all of them.
+#[derive(Default)]
+struct Openings {
+    /// `wall_openings` of the walls that have any.
+    of: std::collections::HashMap<i64, Vec<(i64, Opening)>>,
+    /// Openings cut by the shape of their family (`host_voids`).
+    shaped: std::collections::HashSet<i64>,
+}
+
+fn openings_of(db: &Connection, ids: &str) -> Result<Openings, Error> {
+    let mut out = Openings::default();
+    let mut st = db.prepare_cached(
+        "SELECT o.wall, o.id, o.along, o.width, o.sill, o.height, \
+         EXISTS(SELECT 1 FROM opening_shape s WHERE s.opening=o.id) \
+         FROM opening o WHERE o.wall IN (SELECT value FROM json_each(?1)) ORDER BY o.wall, o.id",
+    )?;
+    let mut rows = st.query([ids])?;
+    while let Some(r) = rows.next()? {
+        let o = Opening { along: r.get(2)?, width: r.get(3)?, sill: r.get(4)?, height: r.get(5)? };
+        let id: i64 = r.get(1)?;
+        out.of.entry(r.get(0)?).or_default().push((id, o));
+        if r.get(6)? {
+            out.shaped.insert(id);
+        }
+    }
+    Ok(out)
+}
+
+/// `effective_lean` of these walls, read with one statement.
+fn leans_of(db: &Connection, walls: &[WallRow], ids: &str) -> Result<Vec<Lean>, Error> {
+    let mut st = db.prepare_cached("SELECT id, lean, top_scale FROM wall WHERE id IN (SELECT value FROM json_each(?1))")?;
+    let stored: std::collections::HashMap<i64, Lean> = st
+        .query_map([ids], |r| Ok((r.get(0)?, Lean::new(r.get(1)?, r.get(2)?))))?
+        .collect::<Result<_, _>>()?;
+    walls
+        .iter()
+        .map(|w| match stored.get(&w.0) {
+            // a wall with a top line leans only up to a roof, as in `effective_lean`
+            Some(&l) if !l.is_plain() && l.valid() && (w.5.is_none() || leans_to_roof(db, w.0)?) => Ok(l),
+            _ => Ok(Lean::PLAIN),
+        })
+        .collect()
+}
+
 /// Openings of a wall cut by the shape of their family (`host_voids`).
 fn shaped_in(db: &Connection, wall: i64) -> Result<Vec<i64>, Error> {
     let mut st = db.prepare_cached("SELECT s.opening FROM opening_shape s JOIN opening o ON o.id=s.opening WHERE o.wall=?1")?;
@@ -1953,10 +1997,19 @@ fn build_walls(
     } else {
         crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?
     };
-    let mut leans: Vec<Lean> = walls
-        .iter()
-        .map(|w| effective_lean(db, w.0, w.5.is_some()))
-        .collect::<Result<_, _>>()?;
+    let listed = |v: &[i64]| format!("[{}]", v.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
+    let mut leans = leans_of(db, walls, &listed(&ids))?;
+    let kept: Vec<i64> = ids.iter().copied().filter(|&id| wanted(id)).collect();
+    let openings = if kept.is_empty() { Openings::default() } else { openings_of(db, &listed(&kept))? };
+    // only these have a bottom other than flat
+    let based: std::collections::HashSet<i64> = if kept.is_empty() {
+        Default::default()
+    } else {
+        let mut st = db.prepare_cached("SELECT wall FROM wall_attach WHERE side='base' UNION SELECT wall FROM wall_profile")?;
+        let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let mut dressing = crate::wall_edit::Dressing::default();
     // leaning walls: the plan join solved again at the top; each piece is lofted base→top
     let (mut tall, mut lines) = (vec![], vec![]);
     let top_join = if leans.iter().any(|l| !l.is_plain()) {
@@ -2005,15 +2058,14 @@ fn build_walls(
             piece.faces.extend(f.iter().copied());
             faces.extend(f);
         }
-        let shaped = shaped_in(db, walls[i].0)?;
         // a shaped one is taken out by `mass`, with the body its family draws
-        let mut os = wall_openings(db, walls[i].0)?;
+        let mut os = openings.of.get(&walls[i].0).cloned().unwrap_or_default();
         holes_all.push(
             os.iter()
                 .map(|(_, o)| (o.along, o.along + o.width, o.sill, o.sill + o.height))
                 .collect(),
         );
-        os.retain(|o| !shaped.contains(&o.0));
+        os.retain(|o| !openings.shaped.contains(&o.0));
         let ops: Vec<Opening> = os.iter().map(|o| o.1).collect();
         let top = walls[i]
             .5
@@ -2124,7 +2176,7 @@ fn build_walls(
             }
         }
         // bottom attached to a slab/profile: minus the integral of the bottom rise over the layer plan
-        if bulges[i] == 0.0 {
+        if bulges[i] == 0.0 && based.contains(&walls[i].0) {
             if let Some(bp) = crate::cuts::base_profile(db, &mut shapes, walls[i].0)? {
                 for (lq, rings) in q.iter_mut().zip(fp) {
                     let under: f64 = rings
@@ -2187,7 +2239,7 @@ fn build_walls(
                 .and_then(parse_top_profile),
             false => None,
         };
-        if bulges[w] == 0.0 {
+        if bulges[w] == 0.0 && based.contains(&walls[w].0) {
             if let Some(bp) = crate::cuts::base_profile(db, &mut shapes, walls[w].0)? {
                 qtys[w][l].volume -= ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), &bp);
             }
@@ -2263,7 +2315,7 @@ fn build_walls(
                 )
             })
             .collect();
-        crate::wall_edit::adjust_rows(db, &q, &mut own)?;
+        crate::wall_edit::adjust_rows(db, &mut dressing, &q, &mut own)?;
         rows.append(&mut own);
     }
     for r in &rows {
@@ -2692,6 +2744,73 @@ impl Model {
         out.sort_by_key(|w| w.id);
         out.extend(crate::mass::warnings(&self.db)?);
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod read_tests {
+    use super::*;
+    #[cfg(feature = "sql-count")]
+    use crate::sql_count;
+
+    fn level(m: &mut Model, name: &str, walls: usize) -> (i64, Vec<i64>) {
+        let t = m.add_wall_type(name, &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let level = m.add_level(name, 0.0).unwrap();
+        let ids = (0..walls)
+            .map(|n| {
+                let y = n as f64 * 3.0;
+                let w = WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height: 2.8, wall_type: t, offset0: None };
+                let id = m.add_wall(&w).unwrap();
+                let o = OpeningSpec { kind: "void".into(), along: 1.0, width: 0.8, sill: 0.0, height: 2.0 };
+                m.add_opening(id, &o).unwrap();
+                id
+            })
+            .collect();
+        (level, ids)
+    }
+
+    #[test]
+    fn walls_read_together_are_those_read_alone() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (l, ids) = level(&mut m, "L1", 5);
+        m.set_wall_lean(ids[2], Lean::new(0.05, 1.0)).unwrap();
+        let listed = format!("[{},{},{}]", ids[0], ids[2], ids[4]);
+        let all = openings_of(&m.db, &listed).unwrap();
+        for id in [ids[0], ids[2], ids[4]] {
+            let plain = |v: Vec<(i64, Opening)>| format!("{v:?}");
+            assert_eq!(plain(all.of[&id].clone()), plain(wall_openings(&m.db, id).unwrap()));
+        }
+        assert!(!all.of.contains_key(&ids[1]));
+        let walls: Vec<WallRow> = m
+            .db
+            .prepare(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))
+            .unwrap()
+            .query_map([l], wall_row)
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let listed = format!("{ids:?}");
+        let together = leans_of(&m.db, &walls, &listed).unwrap();
+        for (w, lean) in walls.iter().zip(together) {
+            assert_eq!(lean, effective_lean(&m.db, w.0, w.5.is_some()).unwrap());
+        }
+    }
+
+    #[cfg(feature = "sql-count")]
+    #[test]
+    fn a_level_takes_the_same_statements_however_many_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (small, _) = level(&mut m, "L1", 20);
+        let (large, _) = level(&mut m, "L2", 60);
+        m.count_sql().unwrap();
+        let taken = |m: &Model, l: i64| {
+            sql_count::take();
+            level_walls(&m.db, l, 0.0).unwrap();
+            sql_count::take().statements
+        };
+        let n = taken(&m, small);
+        assert!(n > 0);
+        assert_eq!(taken(&m, large), n);
     }
 }
 
