@@ -229,7 +229,7 @@ pub fn load_currencies_in(dir: Option<&std::path::Path>) -> Vec<(String, String)
 
 pub fn save_currencies_in(dir: Option<std::path::PathBuf>, list: &[(String, String)]) -> Result<(), String> {
     let dir = dir.ok_or_else(|| crate::tr("ai.settings.no_data_dir", &[]))?;
-    std::fs::write(dir.join(CURRENCY_FILE), currencies_text(list)).map_err(|e| e.to_string())
+    crate::safe_file::write_atomic(&dir.join(CURRENCY_FILE), currencies_text(list).as_bytes()).map_err(|e| e.to_string())
 }
 
 thread_local! {
