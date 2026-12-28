@@ -483,7 +483,13 @@ jobs:
         with:
           save-if: false
       - run: cargo test -p ddc-model --lib qty_hand_tests -- --nocapture --include-ignored
-      - name: red without the repair
+      - name: joins and walls still pass
+        if: ${{ !cancelled() }}
         run: |
-          git checkout HEAD~2 -- crates/model/src/roof_auto.rs
+          cargo test -q -p ddc-geom
+          cargo test -q -p ddc-model --lib -- wall roof join
+      - name: red without the repair
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout HEAD~3 -- crates/model/src/roof_auto.rs
           cargo test -p ddc-model --lib a_wall_off_its_axis -- --nocapture || true
