@@ -583,3 +583,50 @@ fn a_filter_without_its_column_is_named_where_all_rows_are_shown() {
 fn views_title(e: &Editor, d: &MultiDef) -> String {
     laid_table(e, d, None, Lang::En).title
 }
+
+/// A sum that leaves out a row without a value says so on the sheet and in every file.
+#[test]
+fn a_sum_over_blank_cells_says_how_many_rows_it_covers() {
+    use crate::schedule::{csv_text, partial, Units};
+    let u = Units::Metric;
+    let e = room();
+    let mut tb = crate::schedule::build_in(&e, Cat::Walls, Lang::En);
+    let vol = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+    let whole = partial(&tb, &[0, 1, 2, 3], vol);
+    assert!(whole.is_none(), "every wall has a volume");
+    tb.rows[0].vals[vol] = Val::T(String::new());
+    let tip = partial(&tb, &[0, 1, 2, 3], vol).unwrap().tip();
+    let csv = csv_text(&tb, &[0, 1, 2, 3], &[0, vol], u, &[], false);
+    assert!(csv.contains(&tb.cols[vol].title.to_string()) && csv.replace("\"\"", "\"").contains(&tip), "{csv}");
+
+    let t = ddc_io::sheets::Table {
+        title: String::new(),
+        header: tb.cols.iter().map(|c| c.title.to_string()).collect(),
+        rows: vec![vec![String::new(); tb.cols.len()]; 4],
+        swatches: vec![],
+    };
+    let printed = sheet_view::finish_of(&tb, u, Lang::En).printed(t);
+    assert!(printed.rows[4][vol].contains("(3 of 4)"), "{:?}", printed.rows[4]);
+
+    let def = MultiDef {
+        name: "Walls".into(),
+        cats: vec![Cat::Walls],
+        columns: vec![ColSpec::Param("type".into()), ColSpec::Param("vol".into())],
+        totals: true,
+        ..Default::default()
+    };
+    let mut m = multi::build(&e, &def, Lang::En);
+    m.table.rows[0].vals[2] = Val::T(String::new());
+    let laid = multi::lay(&m, u);
+    let line = total_line(&m, &laid, &laid.cols, u, Lang::En).unwrap();
+    assert!(line[2].contains("(3 of 4)"), "{line:?}");
+    let p = std::env::temp_dir().join(format!("ddc_blank_sum_{}.xlsx", std::process::id()));
+    multi::export_xlsx(&e.model, &m, &laid, u, &p).unwrap();
+    let book = std::fs::read(&p).unwrap();
+    let _ = std::fs::remove_file(&p);
+    assert!(book.windows(12).any(|w| w == b"comments1.xm"), "the total cell carries a note");
+
+    // a category without the column leaves nothing out
+    m.colmap[0][2] = None;
+    assert!(multi::partial(&m, &laid.ord, 2).is_none());
+}
