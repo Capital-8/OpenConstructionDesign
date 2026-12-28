@@ -21,7 +21,7 @@ pub struct RunNote {
     pub key: &'static str,
     /// Value of `{m}`, tonnes.
     pub t: Option<f64>,
-    /// Material names, or slabs as `#id`, of `{names}`.
+    /// Material names, slabs as `#id`, or text keys of element kinds, of `{names}`.
     pub names: Vec<String>,
 }
 
@@ -37,9 +37,12 @@ impl RunNote {
             "calc.suspect_lost" => "Check this result: {m} t of slabs and loads found no support and are missing in it.",
             "calc.suspect_edges" => "Check this result: slabs {names} go wholly or mostly to their edge beams or walls. Other columns under them get too little load, so do not design those columns with it.",
             "calc.suspect_balance" => "Check this result: loads and reactions do not balance.",
+            "calc.modal.left_out" => "In the model but not in this calculation: {names}.",
             _ => "Density not set: {names}. The own weight of these materials is not counted in this result.",
         };
-        self.fill(s, &self.names, |t| format!("{t:.1}"))
+        let word = |n: &String| crate::calc_state::LEFT_OUT_KINDS.iter().find(|k| k.0 == n).map_or(n.clone(), |k| k.1.to_string());
+        let names: Vec<String> = self.names.iter().map(word).collect();
+        self.fill(s, &names, |t| format!("{t:.1}"))
     }
 
     /// `text` with the values put in; `names` as the reader's language calls them.

@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "सफल",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "पुराना: इस गणना के बाद मॉडल बदल गया है। गणना फिर से चलाएँ।",
+ "calc.run_unknown": "यह नहीं बताया जा सकता कि ये परिणाम अब भी मॉडल से मेल खाते हैं या नहीं। गणना फिर से चलाएँ।",
+ "calc.modal.left_out": "मॉडल में हैं पर इस गणना में नहीं: {names}।",
+ "calc.left.slabs": "ढलवाँ स्लैब",
+ "calc.left.members": "वक्राकार स्तंभ और बीम"
 }

@@ -96,11 +96,12 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
     }
     if let Some(r) = m.calc_runs()?.into_iter().next() {
         let scope = ddc_model::scope_run(r.id);
-        let state = m.review_state(&scope, &r.input_hash)?;
+        let state = m.calc_run_review(&r)?;
         let blob = m.calc_blob(r.id, "modes")?;
+        let notes = m.calc_run_notes(&r)?;
         let shapes = blob.and_then(|b| crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats));
         d.modes = shapes.map(|mut s| {
-            s.notes = r.notes();
+            s.notes = notes;
             Arc::new(s)
         });
         d.warnings = m.calc_run_warnings(&r)?;
@@ -139,6 +140,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         let cx = Cx { cat, th: &th, units: crate::units::active_units() };
         let rev = app.ed.revision;
         if w.cache.as_ref().is_none_or(|c| (c.0, c.1) != (rev, cx.units)) {
+            crate::modal_run::refresh_filters(&app.ed);
             match load(&app.ed.model) {
                 Ok(d) => {
                     w.texts = d.fields.iter().map(|f| own_text(f, &cx)).collect();

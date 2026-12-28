@@ -506,6 +506,31 @@ impl Model {
             keys.dedup();
         }
         *self.load_filters.borrow_mut() = filters;
+        self.load_filters_at.set(self.filters_mark());
+    }
+
+    fn filters_mark(&self) -> Option<crate::changes::ContentMark> {
+        self.content_mark(&["calc_run", "calc_blob"]).ok()
+    }
+
+    /// The model is as it was when the filters were last resolved.
+    pub fn load_filters_current(&self) -> bool {
+        let at = self.load_filters_at.get();
+        at.is_some() && at == self.filters_mark()
+    }
+
+    /// A stored run has to be judged and a filter load has to be resolved for that.
+    pub fn needs_load_filters(&self) -> bool {
+        let sql = "SELECT EXISTS(SELECT 1 FROM calc_run) AND EXISTS(SELECT 1 FROM load WHERE target LIKE 'filter:%')";
+        let any = self.db.prepare_cached(sql).and_then(|mut s| s.query_row([], |r| r.get(0)));
+        any.unwrap_or(false) && !self.load_filters_current()
+    }
+
+    /// What the query of a filter load hits in the model as it is now; none when that is not known.
+    pub(crate) fn known_filter_hits(&self, query: &str) -> Option<Vec<String>> {
+        let filters = self.load_filters.borrow();
+        let keys = filters.iter().find(|f| f.0 == query)?.1.as_ref().ok()?;
+        self.load_filters_current().then(|| keys.clone())
     }
 
     pub fn load_filters(&self) -> crate::LoadFilters {

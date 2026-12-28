@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "läbitud",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Aegunud: mudelit on pärast seda arvutust muudetud. Käivitage arvutus uuesti.",
+ "calc.run_unknown": "Ei saa öelda, kas need tulemused vastavad veel mudelile. Käivitage arvutus uuesti.",
+ "calc.modal.left_out": "Mudelis olemas, kuid selles arvutuses puudu: {names}.",
+ "calc.left.slabs": "Kaldplaadid",
+ "calc.left.members": "Kõverad postid ja talad"
 }

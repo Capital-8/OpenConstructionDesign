@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "کامیاب",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "پرانا: اس حساب کے بعد ماڈل بدل گیا ہے۔ حساب دوبارہ چلائیں۔",
+ "calc.run_unknown": "یہ نہیں بتایا جا سکتا کہ یہ نتائج اب بھی ماڈل سے مطابقت رکھتے ہیں یا نہیں۔ حساب دوبارہ چلائیں۔",
+ "calc.modal.left_out": "ماڈل میں ہیں مگر اس حساب میں نہیں: {names}۔",
+ "calc.left.slabs": "ڈھلوان سلیب",
+ "calc.left.members": "خم دار ستون اور شہتیر"
 }

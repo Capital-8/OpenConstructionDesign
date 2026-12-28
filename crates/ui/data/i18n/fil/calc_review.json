@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "pumasa",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Luma na: nagbago ang modelo pagkatapos ng kalkulasyong ito. Patakbuhin muli ang kalkulasyon.",
+ "calc.run_unknown": "Hindi masabi kung tugma pa ang mga resultang ito sa modelo. Patakbuhin muli ang kalkulasyon.",
+ "calc.modal.left_out": "Nasa modelo pero wala sa kalkulasyong ito: {names}.",
+ "calc.left.slabs": "Mga nakahilig na slab",
+ "calc.left.members": "Mga kurbadong haligi at biga"
 }

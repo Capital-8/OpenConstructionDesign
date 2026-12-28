@@ -47,5 +47,10 @@
  "calc.modal.old_mass": "Desactualizado: este resultado modal procede de una versión anterior y le falta el peso propio de las losas. Los periodos y las fuerzas sísmicas pueden ser demasiado pequeños. Vuelva a ejecutar el análisis modal y haga revisar el resultado por un ingeniero.",
  "calc.suspect_lost": "Revise este resultado: {m} t de losas y cargas no encontraron apoyo y faltan en él.",
  "calc.suspect_balance": "Revise este resultado: las cargas y las reacciones no están en equilibrio.",
- "calc.suspect_edges": "Revise este resultado: las losas {names} descargan por completo o en su mayor parte en sus vigas de borde o muros. Los demás pilares situados debajo reciben muy poca carga: no los dimensione con él."
+ "calc.suspect_edges": "Revise este resultado: las losas {names} descargan por completo o en su mayor parte en sus vigas de borde o muros. Los demás pilares situados debajo reciben muy poca carga: no los dimensione con él.",
+ "calc.run_outdated": "Desactualizado: el modelo ha cambiado después de este cálculo. Ejecute de nuevo el cálculo.",
+ "calc.run_unknown": "No se puede saber si estos resultados aún corresponden al modelo. Ejecute de nuevo el cálculo.",
+ "calc.modal.left_out": "En el modelo, pero no en este cálculo: {names}.",
+ "calc.left.slabs": "Losas inclinadas",
+ "calc.left.members": "Pilares y vigas curvos"
 }

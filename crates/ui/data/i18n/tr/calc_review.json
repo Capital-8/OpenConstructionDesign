@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "başarılı",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "sn"
+ "calc.modal.unit.s": "sn",
+ "calc.run_outdated": "Güncel değil: model bu hesaptan sonra değişti. Hesabı yeniden çalıştırın.",
+ "calc.run_unknown": "Bu sonuçların modele hâlâ uyup uymadığı belirlenemiyor. Hesabı yeniden çalıştırın.",
+ "calc.modal.left_out": "Modelde var ama bu hesapta yok: {names}.",
+ "calc.left.slabs": "Eğimli döşemeler",
+ "calc.left.members": "Eğri kolon ve kirişler"
 }
