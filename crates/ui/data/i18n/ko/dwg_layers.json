@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "레벨 표시",
  "dwg_layers.part.schedules": "일람표",
  "dwg_layers.part.detail": "상세와 색상 채우기",
- "dwg_layers.part.notes": "주석"
+ "dwg_layers.part.notes": "주석",
+ "dwg_layers.note_colors": "회색 채우기도 레이어 색상을 따릅니다. 뷰에서 색을 지정한 선과 채우기는 그 색을 유지합니다.",
+ "dwg_layers.unreadable": "이 프로젝트의 레이어 표를 읽을 수 없어 기본 레이어를 사용했습니다. 바꾸려면 시트 세트, DWG 레이어를 열고 저장을 누르십시오.",
+ "dwg_layers.err.size": "레이어 파일이 {max}KB보다 큽니다",
+ "dwg_layers.err.format": "레이어 파일이 아닙니다",
+ "dwg_layers.err.version": "이 프로그램은 레이어 파일 버전 {version}을(를) 읽지 못합니다",
+ "dwg_layers.err.part": "{row}행: 도면 요소 {part}이(가) 없습니다",
+ "dwg_layers.err.value": "{part}: 이름, 색상 또는 선 두께를 읽을 수 없습니다"
 }

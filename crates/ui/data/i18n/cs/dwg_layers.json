@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Výškové značky",
  "dwg_layers.part.schedules": "Výkazy",
  "dwg_layers.part.detail": "Detaily a barevné výplně",
- "dwg_layers.part.notes": "Poznámky"
+ "dwg_layers.part.notes": "Poznámky",
+ "dwg_layers.note_colors": "Barvu hladiny dostanou i šedé výplně. Čáry a výplně obarvené v pohledu si ponechají svou.",
+ "dwg_layers.unreadable": "Tabulku hladin tohoto projektu nelze přečíst, proto byly použity výchozí hladiny. Chcete-li ji nahradit, otevřete Sady listů, Hladiny DWG a stiskněte Uložit.",
+ "dwg_layers.err.size": "Soubor hladin je větší než {max} KB",
+ "dwg_layers.err.format": "Toto není soubor hladin",
+ "dwg_layers.err.version": "Tento program nečte verzi {version} souboru hladin",
+ "dwg_layers.err.part": "Řádek {row}: část výkresu {part} neexistuje",
+ "dwg_layers.err.value": "{part}: název, barvu nebo tloušťku nelze přečíst"
 }

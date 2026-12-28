@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Kotemarkeringer",
  "dwg_layers.part.schedules": "Skemaer",
  "dwg_layers.part.detail": "Detaljer og farveudfyldninger",
- "dwg_layers.part.notes": "Noter"
+ "dwg_layers.part.notes": "Noter",
+ "dwg_layers.note_colors": "Grå udfyldninger får også lagets farve. Linjer og udfyldninger, der er farvet i en visning, beholder deres egen.",
+ "dwg_layers.unreadable": "Projektets lagtabel kan ikke læses, så standardlagene blev brugt. For at erstatte den skal du åbne Arksæt, DWG-lag og trykke på Gem.",
+ "dwg_layers.err.size": "Lagfilen er større end {max} KB",
+ "dwg_layers.err.format": "Dette er ikke en lagfil",
+ "dwg_layers.err.version": "Dette program læser ikke version {version} af lagfilen",
+ "dwg_layers.err.part": "Række {row}: der findes ingen tegningsdel {part}",
+ "dwg_layers.err.value": "{part}: navnet, farven eller stregtykkelsen kan ikke læses"
 }

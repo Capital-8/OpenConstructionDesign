@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Tanda elevasi",
  "dwg_layers.part.schedules": "Jadwal",
  "dwg_layers.part.detail": "Detail dan isian warna",
- "dwg_layers.part.notes": "Catatan"
+ "dwg_layers.part.notes": "Catatan",
+ "dwg_layers.note_colors": "Isian abu-abu juga memakai warna layer. Garis dan isian yang diwarnai di suatu tampilan tetap memakai warnanya sendiri.",
+ "dwg_layers.unreadable": "Tabel layer proyek ini tidak dapat dibaca, sehingga layer bawaan yang dipakai. Untuk menggantinya, buka Set lembar, Layer DWG lalu tekan Simpan.",
+ "dwg_layers.err.size": "File layer lebih besar dari {max} KB",
+ "dwg_layers.err.format": "Ini bukan file layer",
+ "dwg_layers.err.version": "Program ini tidak membaca versi {version} file layer",
+ "dwg_layers.err.part": "Baris {row}: tidak ada bagian gambar {part}",
+ "dwg_layers.err.value": "{part}: nama, warna, atau tebal tidak dapat dibaca"
 }

@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Kõrgusmärgid",
  "dwg_layers.part.schedules": "Tabelid",
  "dwg_layers.part.detail": "Sõlmed ja värvitäited",
- "dwg_layers.part.notes": "Märkused"
+ "dwg_layers.part.notes": "Märkused",
+ "dwg_layers.note_colors": "Ka hallid täited saavad kihi värvi. Vaates värvitud jooned ja täited jätavad oma värvi.",
+ "dwg_layers.unreadable": "Selle projekti kihtide tabelit ei saa lugeda, seega kasutati vaikekihte. Selle asendamiseks avage Lehtede komplektid, DWG kihid ja vajutage Salvesta.",
+ "dwg_layers.err.size": "Kihtide fail on suurem kui {max} KB",
+ "dwg_layers.err.format": "See ei ole kihtide fail",
+ "dwg_layers.err.version": "See programm ei loe kihtide faili versiooni {version}",
+ "dwg_layers.err.part": "Rida {row}: joonise osa {part} puudub",
+ "dwg_layers.err.value": "{part}: nime, värvi või joonepaksust ei saa lugeda"
 }

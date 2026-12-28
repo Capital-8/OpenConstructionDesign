@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Rzędne poziomów",
  "dwg_layers.part.schedules": "Zestawienia",
  "dwg_layers.part.detail": "Detale i wypełnienia kolorem",
- "dwg_layers.part.notes": "Uwagi"
+ "dwg_layers.part.notes": "Uwagi",
+ "dwg_layers.note_colors": "Szare wypełnienia także przyjmują kolor warstwy. Linie i wypełnienia pokolorowane w widoku zachowują swój.",
+ "dwg_layers.unreadable": "Nie można odczytać tabeli warstw tego projektu, dlatego użyto warstw domyślnych. Aby ją zastąpić, otwórz Zestawy arkuszy, Warstwy DWG i naciśnij Zapisz.",
+ "dwg_layers.err.size": "Plik warstw jest większy niż {max} KB",
+ "dwg_layers.err.format": "To nie jest plik warstw",
+ "dwg_layers.err.version": "Ten program nie odczytuje wersji {version} pliku warstw",
+ "dwg_layers.err.part": "Wiersz {row}: nie ma części rysunku {part}",
+ "dwg_layers.err.value": "{part}: nie można odczytać nazwy, koloru lub grubości"
 }

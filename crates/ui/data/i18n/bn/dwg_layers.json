@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "লেভেল চিহ্ন",
  "dwg_layers.part.schedules": "তালিকা",
  "dwg_layers.part.detail": "ডিটেইল ও রঙিন ভরাট",
- "dwg_layers.part.notes": "নোট"
+ "dwg_layers.part.notes": "নোট",
+ "dwg_layers.note_colors": "ধূসর ভরাটও লেয়ারের রং পায়। কোনো ভিউতে রং করা রেখা ও ভরাট নিজের রং রাখে।",
+ "dwg_layers.unreadable": "এই প্রকল্পের লেয়ার টেবিল পড়া যাচ্ছে না, তাই ডিফল্ট লেয়ার ব্যবহার করা হয়েছে। এটি বদলাতে শিট সেট, DWG লেয়ার খুলে সংরক্ষণ চাপুন।",
+ "dwg_layers.err.size": "লেয়ার ফাইলটি {max} KB এর চেয়ে বড়",
+ "dwg_layers.err.format": "এটি কোনো লেয়ার ফাইল নয়",
+ "dwg_layers.err.version": "এই প্রোগ্রাম লেয়ার ফাইলের সংস্করণ {version} পড়তে পারে না",
+ "dwg_layers.err.part": "সারি {row}: ড্রয়িংয়ের {part} নামে কোনো অংশ নেই",
+ "dwg_layers.err.value": "{part}: নাম, রং বা পুরুত্ব পড়া যাচ্ছে না"
 }

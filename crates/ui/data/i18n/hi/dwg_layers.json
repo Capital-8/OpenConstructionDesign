@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "स्तर चिह्न",
  "dwg_layers.part.schedules": "अनुसूचियाँ",
  "dwg_layers.part.detail": "विवरण और रंग भराव",
- "dwg_layers.part.notes": "टिप्पणियाँ"
+ "dwg_layers.part.notes": "टिप्पणियाँ",
+ "dwg_layers.note_colors": "धूसर भराव भी लेयर का रंग लेते हैं। किसी दृश्य में रंगी गई रेखाएँ और भराव अपना रंग रखते हैं।",
+ "dwg_layers.unreadable": "इस प्रोजेक्ट की लेयर तालिका पढ़ी नहीं जा सकती, इसलिए डिफ़ॉल्ट लेयर उपयोग की गईं। इसे बदलने के लिए शीट सेट, DWG लेयर खोलें और सहेजें दबाएँ।",
+ "dwg_layers.err.size": "लेयर फ़ाइल {max} KB से बड़ी है",
+ "dwg_layers.err.format": "यह लेयर फ़ाइल नहीं है",
+ "dwg_layers.err.version": "यह प्रोग्राम लेयर फ़ाइल का संस्करण {version} नहीं पढ़ता",
+ "dwg_layers.err.part": "पंक्ति {row}: ड्राइंग का कोई भाग {part} नहीं है",
+ "dwg_layers.err.value": "{part}: नाम, रंग या मोटाई पढ़ी नहीं जा सकती"
 }
