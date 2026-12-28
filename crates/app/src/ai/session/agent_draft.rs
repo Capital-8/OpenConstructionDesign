@@ -888,6 +888,7 @@ impl Core {
 
     /// The chat's own `undo_step` or `redo_step`: a card of its own, held for the person's Apply.
     /// `None`: another tool, or a run without a window, where nobody could press Apply.
+    #[allow(dead_code)]
     pub(super) fn chat_history(&mut self, name: &str, args: &J) -> Option<ToolOutcome> {
         if self.windowless || self.hist_open || !matches!(name, "undo_step" | "redo_step") {
             return None;

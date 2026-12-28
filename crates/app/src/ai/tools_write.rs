@@ -362,9 +362,6 @@ pub(super) fn abbreviate_refs(refs: &[String]) -> Vec<String> {
     out
 }
 
-/// A write that changed up to this many elements names them, neighbours that followed included.
-const MAX_NAMED_CHANGED: usize = ddc_ai::limits::CHANGE_NAMED.us();
-
 pub(super) fn reply(c: &Core, a: &Added) -> Done {
     let mut o = Out::new(c.max_chars);
     o.put("item", &json!(a.id));
@@ -372,13 +369,6 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         "changes",
         &json!({"created": a.counts.0, "changed": a.counts.1, "deleted": a.counts.2}),
     );
-    if (1..=MAX_NAMED_CHANGED).contains(&c.last_changed.len()) {
-        let name = |k: &ddc_model::ElKey| match k.0.as_str() {
-            "opening" => format!("{}:{}", c.ed.model.opening_kind(k.1).unwrap_or_else(|_| k.0.clone()), k.1),
-            t => format!("{}:{}", super::modify_plan::cat_of_table(t), k.1),
-        };
-        o.put("changed_refs", &c.last_changed.iter().map(name).collect::<J>());
-    }
     // levels are not elements: their own count, so "created 0" is never the whole answer
     let levels = a.created.iter().filter(|r| r.starts_with("level:")).count();
     if levels > 0 {

@@ -479,13 +479,10 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
                     nope()
                 }
             })?;
-            // a wall and its openings stand on the outline of their rooms, not inside it
-            let edge = matches!(cat, "wall" | "door" | "window" | "opening");
-            let near = |m: &&Rm| edge && super::rows::near_ring(&m.rings, p.0, p.1, super::rows::ROOM_REACH);
             hits.extend(
                 r.rooms
                     .iter()
-                    .filter(|m| m.level == level && (inside_ring(&m.rings, p.0, p.1) || near(m)))
+                    .filter(|m| m.level == level && inside_ring(&m.rings, p.0, p.1))
                     .map(|m| hit("room", m.id)),
             );
         }

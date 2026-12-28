@@ -465,27 +465,6 @@ pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i6
     Ok((id, inv))
 }
 
-/// [`insert_def`]; a parameter already there with the same kind gets the categories it lacks.
-pub(crate) fn insert_or_bind(db: &Connection, s: &ParamSpec) -> Result<Inv, Error> {
-    let had = load_defs(db)?.into_iter().find(|d| d.spec.name == s.name.trim());
-    let more = |d: &ParamDef| -> Vec<String> {
-        s.categories.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect()
-    };
-    let Some(d) = had.filter(|d| d.spec.ptype == s.ptype && d.spec.per_type == s.per_type && !more(d).is_empty()) else {
-        return Ok(insert_def(db, s, Inv::default())?.1);
-    };
-    check_spec(s)?;
-    let mut inv = Inv::default();
-    for c in more(&d) {
-        db.execute("INSERT OR IGNORE INTO pparam_cat(param, category) VALUES (?1,?2)", params![d.id, c])?;
-        inv = inv.sql(
-            "DELETE FROM pparam_cat WHERE param=?1 AND category=?2",
-            vec![rusqlite::types::Value::Integer(d.id), rusqlite::types::Value::Text(c)],
-        );
-    }
-    Ok(inv)
-}
-
 /// Validates and writes one value; a snapshot of the previous one goes to `inv`.
 pub(crate) fn write_value(
     db: &Connection,
