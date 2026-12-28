@@ -5,6 +5,13 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (2026-12-28)
 
+### Updates and Linux
+
+- **The program now looks for a newer version by itself, also in existing installations.** A minute after the start, at most once in 24 hours and also after a failed attempt, it asks GitHub for the latest release. The request carries no version, system or project data, and nothing is downloaded or installed. Whoever never chose is told before the first request, and whoever said No stays off. To switch it off: Settings, About, Update check, Never. A small message at the bottom tells about a newer version at every start; it can be closed and says how to switch the check off.
+- The button of an empty panel shows its whole label in long languages.
+- The update message reads from the right in Arabic, Hebrew, Persian and Urdu, breaks a long title into a second line, and waits while an open question would push it over a start card.
+- Linux: on a virtual graphics card that cannot show a picture (a black window, seen in containers), the program now draws with the processor by itself and says so in the status bar; `--safe-graphics` also forces software drawing with OpenGL.
+
 ### New
 
 - A saved picture of the 3D view: in the view properties, "Camera and render", "Save picture" writes the view as it is now into a PNG of the width, height and resolution set there, in the background, with its stage and Cancel. It hides what the view hides. Pictures made from the command line show the linked models too, and end with the reason if one does not finish loading.
