@@ -255,7 +255,7 @@ pub(super) fn set(app: &mut EditorApp, logo: Option<Logo>) {
         if app.chrome.settings.logo.default_on == Some(true) {
             match &png {
                 Some(b) => {
-                    let _ = crate::logo_ui::save_default(&dir, b);
+                    keep_default(app, &dir, b);
                 }
                 None => {
                     crate::logo_ui::clear_default(&dir);
@@ -269,6 +269,16 @@ pub(super) fn set(app: &mut EditorApp, logo: Option<Logo>) {
     app.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
 }
 
+/// Writes the logo new projects start with; a failed write is told, the old default stays.
+fn keep_default(app: &mut EditorApp, dir: &Path, png: &[u8]) -> bool {
+    let Err(e) = crate::logo_ui::save_default(dir, png) else {
+        return true;
+    };
+    let msg = app.sh.cat.tf("branding.failed", &[("error", &e.to_string())]);
+    app.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
+    false
+}
+
 /// «Use for new projects»: the open project's logo becomes the default, or the default goes.
 pub(super) fn set_default(app: &mut EditorApp, on: bool) {
     let Some(dir) = crate::project::app_dir() else {
@@ -276,7 +286,7 @@ pub(super) fn set_default(app: &mut EditorApp, on: bool) {
     };
     if on {
         if let Some(b) = app.ed.model.project_logo().ok().flatten() {
-            let _ = crate::logo_ui::save_default(&dir, &b);
+            keep_default(app, &dir, &b);
         }
     } else {
         crate::logo_ui::clear_default(&dir);
@@ -326,6 +336,20 @@ mod tests {
             });
         });
         rows
+    }
+
+    #[test]
+    fn a_default_logo_that_cannot_be_written_is_told() {
+        let mut a = app();
+        let d = scratch("default");
+        assert!(keep_default(&mut a, &d, b"png"));
+        assert!(a.sh.toasts.live.is_empty());
+        // the folder's name is taken by a file: nothing can be written in it
+        let taken = d.join("taken");
+        std::fs::write(&taken, b"x").unwrap();
+        assert!(!keep_default(&mut a, &taken, b"png"));
+        assert_eq!(a.sh.toasts.live.len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
