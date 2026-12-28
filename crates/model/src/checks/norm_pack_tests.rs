@@ -1281,6 +1281,8 @@ fn every_shipped_row_states_where_its_number_comes_from() {
                         let own = licences.get(sid).is_some_and(|l| l == "own");
                         let verified = o.get("verified").and_then(|x| x.as_bool()) == Some(true);
                         let ok = match o.get("status").and_then(|x| x.as_str()) {
+                            // a paid standard is never "read" or merely "unconfirmed" here
+                            Some("read") | Some("unconfirmed") if ["ibc", "irc", "imc", "icc", "sa-sbc", "za-sans", "nbcs", "din"].iter().any(|p| sid.starts_with(p)) => false,
                             Some("read") => verified && !own,
                             Some("own") => own,
                             Some("unconfirmed") => !verified && !own,
@@ -1641,4 +1643,10 @@ fn spain_states_its_own_occupant_areas() {
     assert_eq!(set.resolve("uk").unwrap().dim("egress.occupant_area.office").unwrap().value, json!(6.0));
     let uses = &g.rule("generic.egress.occupancy").unwrap().raw["check"]["uses"];
     assert_eq!((&uses["office"], &uses["assembly"]), (&json!(["office"]), &json!(["meeting", "staff"])));
+}
+
+#[test]
+fn a_rule_reading_an_open_dim_is_marked_too() {
+    let p = load_norm_pack("de").unwrap();
+    assert!(rests_on_open(p.rule("generic.access.door_width").unwrap(), &p));
 }

@@ -165,7 +165,17 @@ pub fn run_pack_norms(
         .filter(|r| matches!(r.check, PackCheck::Kind(_)))
         .map(|r| r.id.as_str())
         .collect();
-    for f in super::norm_kinds::run_pack(m, pack, scope, ctx)?.findings {
+    let rep = super::norm_kinds::run_pack(m, pack, scope, ctx)?;
+    let open: Vec<&str> = rep.findings.iter().filter(|f| f.open).map(|f| f.rule_id.as_str()).collect();
+    // said on every row that rests on such a number, so the list and its export carry it
+    let marked = |mut f: NormFinding| {
+        if let Some(r) = pack.rules.iter().find(|r| r.id == f.rule_id && open.contains(&r.id.as_str())) {
+            let c = f.clause.take().unwrap_or_else(|| r.clause.clone());
+            f.clause = Some(format!("{c}, unconfirmed number, please check"));
+        }
+        f
+    };
+    for f in &rep.findings {
         if !kinds.contains(&f.rule_id.as_str()) {
             continue;
         }
@@ -173,9 +183,9 @@ pub fn run_pack_norms(
             continue;
         };
         out.push(NormFinding {
-            rule_id: f.rule_id,
+            rule_id: f.rule_id.clone(),
             severity: f.severity,
-            elements: f.elements,
+            elements: f.elements.clone(),
             at: None,
             measured: f.measured,
             required: f.required,
@@ -184,13 +194,7 @@ pub fn run_pack_norms(
             clause: None,
         });
     }
-    // said on every row of such a rule, so the list and its export carry it
-    for f in &mut out {
-        if let Some(r) = pack.rules.iter().find(|r| r.id == f.rule_id && r.status.open()) {
-            let c = f.clause.take().unwrap_or_else(|| r.clause.clone());
-            f.clause = Some(format!("{c}{}", r.status.mark(r.verified)));
-        }
-    }
+    let mut out: Vec<NormFinding> = out.into_iter().map(marked).collect();
     out.sort_by(|a, b| {
         (a.severity, a.rule_index, &a.elements).cmp(&(b.severity, b.rule_index, &b.elements))
     });
