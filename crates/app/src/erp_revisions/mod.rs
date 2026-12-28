@@ -217,6 +217,12 @@ impl State {
                     if r.cost.is_none() {
                         r.cost = o.cost.clone();
                     }
+                    if r.time.is_none() {
+                        r.time = o.time.clone();
+                    }
+                    if r.buy.is_none() {
+                        r.buy = o.buy.clone();
+                    }
                 }
                 r
             })
@@ -539,6 +545,7 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
         return;
     };
     let (no_key, kept) = (a.sh.cat.t("erp_revs.no_key"), a.sh.cat.t("erp_tab.key.kept"));
+    let gone = a.sh.cat.t("erp_tab.no_access");
     let keys = s
         .keys
         .clone()
@@ -548,7 +555,7 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
         c.phase(fetch::STAGES[0], 0.0, 0.1);
         let erp = fetch::Erp::open(&base, &project, &*keys)
             .and_then(|e| e.ok_or(no_key))
-            .map(|e| e.telling(c));
+            .map(|e| e.telling(c).saying(gone));
         let erp = match (erp, &of) {
             (Ok(e), _) => e,
             (Err(e), None) => return Msg::Revisions(Err(e)),
@@ -560,11 +567,16 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
         };
         match of {
             None => Msg::Revisions(fetch::list(&erp).map_err(told)),
-            Some(r) => Msg::Revision(
-                fetch::with_diff(&erp, r)
-                    .map(|r| fetch::with_cost(&erp, r))
-                    .map_err(told),
-            ),
+            Some(r) => Msg::Revision(fetch::with_diff(&erp, r).map_err(&told).map(|r| {
+                let mut r = fetch::with_effects(&erp, fetch::with_cost(&erp, r));
+                // each part may have met the 401 alone: the refused key goes all the same
+                if erp.key_stays(&*keys) {
+                    if let Some(fetch::Effect::Failed(e)) = &mut r.buy {
+                        *e = format!("{e}. {kept}");
+                    }
+                }
+                r
+            })),
         }
     });
 }

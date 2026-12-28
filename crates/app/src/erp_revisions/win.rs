@@ -8,7 +8,7 @@ use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, Button, Cell, Column, RowState, Table};
 use egui::{self, Ui};
 
-use super::fetch::{dec, Cost, RevStatus, Revision};
+use super::fetch::{dec, Cost, Effect, RevStatus, Revision};
 use super::{class_text, State, CLASSES};
 use crate::erp_panel::page::say;
 use crate::shell::EditorApp;
@@ -144,6 +144,12 @@ fn picker(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     if let Some(c) = &r.cost {
         cost(ui, a, s, c, acts);
     }
+    if let Some(t) = &r.time {
+        time(ui, a, t);
+    }
+    if let Some(b) = &r.buy {
+        buy(ui, a, b);
+    }
 }
 
 /// A decimal of the ERP in the style of the language; a change carries its sign.
@@ -157,6 +163,107 @@ fn money(a: &EditorApp, v: &str, signed: bool) -> String {
         (_, v) if v < 0.0 && shown => format!("\u{2212}{t}"),
         _ => t,
     }
+}
+
+/// Changes named one by one under the totals of schedule and purchasing.
+const NAMED: usize = 5;
+
+/// Heading of one more effect and its answer; without an answer it says why.
+fn effect<'a, T>(ui: &mut Ui, a: &EditorApp, title: &str, e: &'a Effect<T>) -> Option<&'a T> {
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    ui.add_space(space::SM);
+    say(ui, th, Role::Body, &c.t(title), None);
+    match e {
+        Effect::Told(t) => return Some(t),
+        Effect::NoRoute => note(ui, a, &c.t("erp_el.no_route")),
+        Effect::Failed(e) => say(ui, th, Role::Body, &c.tf("erp_revs.failed", &[("e", e)]), Some(th.c("error"))),
+    }
+    None
+}
+
+/// The largest changes, then how many more there are.
+fn named(ui: &mut Ui, a: &EditorApp, all: Vec<String>) {
+    for t in all.iter().take(NAMED) {
+        note(ui, a, t);
+    }
+    if all.len() > NAMED {
+        note(ui, a, &format!("+{}", all.len() - NAMED));
+    }
+}
+
+/// What the revision does to the schedule in the ERP. An end date is only named when it was told.
+fn time(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ScheduleImpact>) {
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    let Some(i) = effect(ui, a, "erp_revs.time.title", e) else { return };
+    let Some(t) = i.totals.as_ref().filter(|_| i.schedule != Some(false)) else {
+        return note(ui, a, &c.t("erp_revs.time.none"));
+    };
+    let days = |d: f64| {
+        let n = crate::units::fmt_num_lang(d.abs(), 0, c.lang);
+        match d {
+            d if d > 0.0 => format!("+{n}"),
+            d if d < 0.0 => format!("\u{2212}{n}"),
+            _ => n,
+        }
+    };
+    if let (Some(now), Some(after)) = (&t.current_finish, &t.after_finish) {
+        say(ui, th, Role::Body, &c.tf("erp_tab.from_to", &[("name", &c.t("erp_revs.time.finish")), ("old", now), ("new", after)]), None);
+    }
+    if let Some(d) = t.delta_days {
+        say(ui, th, Role::Body, &c.tf("erp_revs.time.delta", &[("d", &days(d))]), None);
+    }
+    if i.complete == Some(false) || !i.rate_missing.is_empty() {
+        let names: Vec<&str> = i.rate_missing.iter().filter_map(|r| r.label.as_deref()).collect();
+        let text = match names.is_empty() {
+            true => c.t("erp_revs.time.incomplete"),
+            false => format!("{} {}", c.t("erp_revs.time.incomplete"), names.join(", ")),
+        };
+        say(ui, th, Role::Body, &text, Some(th.c("warning")));
+    }
+    let row = |r: &ddc_link::ActivityChange| {
+        let d = r.delta_days.filter(|d| *d != 0.0)?;
+        let name = match (&r.label, &r.storey) {
+            (Some(l), Some(s)) => format!("{l}, {s}"),
+            (Some(l), None) => l.clone(),
+            _ => return None,
+        };
+        Some(format!("{name}: {}", days(d)))
+    };
+    named(ui, a, i.rows.iter().filter_map(row).collect());
+}
+
+/// What the revision does to the quantities for purchasing: the ERP names no prices and no
+/// orders here, so none are shown.
+fn buy(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ProcurementImpact>) {
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    let Some(i) = effect(ui, a, "erp_revs.buy.title", e) else { return };
+    if i.procurement == Some(false) || (i.procurement.is_none() && i.totals.is_none() && i.rows.is_empty()) {
+        return note(ui, a, &c.t("erp_revs.buy.none"));
+    }
+    let count = |v: Option<f64>| v.filter(|n| *n > 0.0).map(|n| crate::units::fmt_num_lang(n, 0, c.lang));
+    let t = i.totals.clone().unwrap_or_default();
+    if let Some(n) = count(t.packages_affected) {
+        say(ui, th, Role::Body, &c.tf("erp_revs.buy.packages", &[("n", &n)]), None);
+    }
+    if let Some(n) = count(t.issued_packages_affected) {
+        say(ui, th, Role::Body, &c.tf("erp_revs.buy.issued", &[("n", &n)]), Some(th.c("warning")));
+    }
+    let num = |v: f64| crate::units::fmt_num_lang(v, 2, c.lang);
+    let row = |r: &ddc_link::TakeoffChange| {
+        r.quantity_delta.filter(|d| *d != 0.0)?;
+        let (name, unit) = (r.label.as_deref()?, r.unit.as_deref().unwrap_or_default());
+        let (now, after) = (r.current_quantity.map(num), num(r.new_quantity?));
+        let after = format!("{after} {unit}").trim_end().to_string();
+        Some(match now {
+            Some(now) => c.tf("erp_tab.from_to", &[("name", name), ("old", &now), ("new", &after)]),
+            None => format!("{name}: {after}"),
+        })
+    };
+    let rows: Vec<String> = i.rows.iter().filter_map(row).collect();
+    if rows.is_empty() {
+        note(ui, a, &c.t("erp_revs.buy.same"));
+    }
+    named(ui, a, rows);
 }
 
 /// The estimate after each other revision already asked, beside this one: variants side by side.

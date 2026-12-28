@@ -60,8 +60,8 @@ const STAGES: &[&str] = &["erp.step.connect", "erp_status.step"];
 pub struct State {
     model: u64,
     path: Option<PathBuf>,
-    base: Option<String>,
-    project: Option<String>,
+    pub(crate) base: Option<String>,
+    pub(crate) project: Option<String>,
     /// Keys of a test; the key store of the system when there is none.
     pub(crate) keys: Option<Arc<dyn ddc_link::TokenStore>>,
     job: Option<Job>,
@@ -142,7 +142,7 @@ pub(crate) fn legend_for(a: &EditorApp, s: &State) -> Option<Legend> {
     Some(lg)
 }
 
-fn its_own(a: &EditorApp, path: &Path) -> bool {
+pub(crate) fn its_own(a: &EditorApp, path: &Path) -> bool {
     use crate::link::erp;
     let uid = erp::project_uid(a.ed.model.sql());
     uid.is_some() && uid == path.parent().and_then(erp::work_uid)
@@ -313,6 +313,7 @@ pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
     }
     let Some(project) = s.project.clone() else { return };
     let (no_key, kept) = (a.sh.cat.t("erp_revs.no_key"), a.sh.cat.t("erp_tab.key.kept"));
+    let gone = a.sh.cat.t("erp_tab.no_access");
     let keys = s.keys.clone().unwrap_or_else(|| Arc::new(ddc_link::OsKeyring));
     s.failed = None;
     let run = jobs::Job::spawn(TITLE, move |c| {
@@ -327,7 +328,8 @@ pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
         };
         match l.client.element_status_with(&project, &on) {
             Ok(b) => Ok(Told::Book(b)),
-            Err(ddc_link::LinkError::NotFound(_)) => Ok(Told::NoRoute),
+            Err(ddc_link::LinkError::NoRoute(_)) => Ok(Told::NoRoute),
+            Err(ddc_link::LinkError::NotFound(_)) => Err(gone),
             Err(e) if ddc_link::drop_refused(&e, &url, &project, &*keys) => Err(format!("{e}. {kept}")),
             Err(e) => Err(e.to_string()),
         }
