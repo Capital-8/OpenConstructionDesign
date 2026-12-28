@@ -639,58 +639,74 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let mut rprofs: Vec<Profile> = vec![];
     let mut rdes: Option<Design> = None;
     let mut rlat = Lat::default();
-    let rpier_at = |ra: &Ramp, t: usize| t > 0 && t + 1 < ra.xs.len() && ra.zs[t] >= 2.0;
+    // ramp joints on supports: both ends and the piers
+    let mut held: Vec<usize> = vec![];
     if let Some(ra) = &ramp {
         let nb = ra.xs.len() - 1;
         let rp = |t: usize, s: f64| v(ra.xs[t], s * w2, ra.zs[t]);
-        // the deck loads the girders all along, also between two piers one bay apart
-        const PARTS: usize = 4;
-        let n = nb * PARTS;
-        let along = |k: usize, s: f64| lerp(rp(0, s), rp(nb, s), k as f64 / n as f64);
-        for t in 0..=nb {
-            rlat.member(rp(t, -1.0), rp(t, 1.0), 1, false);
-        }
-        for s in [-1.0, 1.0] {
-            for k in 0..n {
-                let end = |k: usize| if k % PARTS == 0 { rp(k / PARTS, s) } else { along(k, s) };
-                rlat.member(end(k), end(k + 1), 0, false);
+        let first = rgroups.clone();
+        let mut low = 1.0;
+        for turn in 0.. {
+            held = sv::held_joints(&ra.zs, low);
+            rgroups.clone_from(&first);
+            rprofs.clear();
+            // the deck loads the girders all along, also between two piers one bay apart
+            const PARTS: usize = 4;
+            let n = nb * PARTS;
+            let along = |k: usize, s: f64| lerp(rp(0, s), rp(nb, s), k as f64 / n as f64);
+            rlat = Lat::default();
+            for t in 0..=nb {
+                rlat.member(rp(t, -1.0), rp(t, 1.0), 1, false);
             }
-        }
-        // bays that carry each other between supports, and the limit of their span; never looser
-        // than two bays ask
-        let held: Vec<usize> = (0..=nb).filter(|t| *t == 0 || *t == nb || rpier_at(ra, *t)).collect();
-        let limit = |k: usize| {
-            let run = held.windows(2).find(|w| k < w[1] * PARTS).map_or(ramp_bay, |w| ra.xs[w[1]] - ra.xs[w[0]]);
-            run.min(2.0 * ramp_bay) / r.get(defl_rule)
-        };
-        let (mut cn, mut own) = (vec![], vec![]);
-        for s in [-1.0, 1.0] {
-            rlat.support(rp(0, s), [true, true, true], false);
-            rlat.support(rp(nb, s), [false, true, true], false);
-            for t in 1..nb {
-                if rpier_at(ra, t) {
-                    rlat.support(rp(t, s), [false, true, true], false);
-                }
-            }
-        }
-        for k in 0..=n {
-            let trib = ra.xs[nb] / n as f64 * if k == 0 || k == n { 0.5 } else { 1.0 };
             for s in [-1.0, 1.0] {
-                let p = if k % PARTS == 0 { rp(k / PARTS, s) } else { along(k, s) };
-                rlat.load(0, p, [0.0, 0.0, -q_dead * trib * w2]);
-                rlat.load(1, p, [0.0, 0.0, -q_live * trib * w2]);
-                rlat.load(2, p, [0.0, q_wind * trib / 2.0 * 0.5, 0.0]);
-                if k > 0 && k < n {
-                    cn.push(p);
-                    own.push(limit(k));
+                for k in 0..n {
+                    let end = |k: usize| if k % PARTS == 0 { rp(k / PARTS, s) } else { along(k, s) };
+                    rlat.member(end(k), end(k + 1), 0, false);
                 }
             }
-        }
-        let rc = Crit { nodes: cn, limit: 2.0 * ramp_bay / r.get(defl_rule), total: false, stiff: vec![0], f_min: 0.0, own, sag: vec![] };
-        rdes = run_design(lua, &rlat, &mut rgroups, &rc, &r, size)?;
-        let rsized = rdes.as_ref().is_some_and(|d| d.failed.is_none());
-        for (g, grp) in rgroups.iter().enumerate() {
-            rprofs.push(final_profile(grp, &user[g], B_DEFAULT[g], rsized)?);
+            // the limit of each span between supports; never looser than two bays ask
+            let limit = |k: usize| {
+                let run = held.windows(2).find(|w| k < w[1] * PARTS).map_or(ramp_bay, |w| ra.xs[w[1]] - ra.xs[w[0]]);
+                run.min(2.0 * ramp_bay) / r.get(defl_rule)
+            };
+            let (mut cn, mut own) = (vec![], vec![]);
+            for s in [-1.0, 1.0] {
+                rlat.support(rp(0, s), [true, true, true], false);
+                rlat.support(rp(nb, s), [false, true, true], false);
+                for t in 1..nb {
+                    if held.contains(&t) {
+                        rlat.support(rp(t, s), [false, true, true], false);
+                    }
+                }
+            }
+            for k in 0..=n {
+                let trib = ra.xs[nb] / n as f64 * if k == 0 || k == n { 0.5 } else { 1.0 };
+                for s in [-1.0, 1.0] {
+                    let p = if k % PARTS == 0 { rp(k / PARTS, s) } else { along(k, s) };
+                    rlat.load(0, p, [0.0, 0.0, -q_dead * trib * w2]);
+                    rlat.load(1, p, [0.0, 0.0, -q_live * trib * w2]);
+                    rlat.load(2, p, [0.0, q_wind * trib / 2.0 * 0.5, 0.0]);
+                    if k > 0 && k < n {
+                        cn.push(p);
+                        own.push(limit(k));
+                    }
+                }
+            }
+            let rc = Crit { nodes: cn, limit: 2.0 * ramp_bay / r.get(defl_rule), total: false, stiff: vec![0], f_min: 0.0, own, sag: vec![] };
+            rdes = run_design(lua, &rlat, &mut rgroups, &rc, &r, size)?;
+            let rsized = rdes.as_ref().is_some_and(|d| d.failed.is_none());
+            for (g, grp) in rgroups.iter().enumerate() {
+                rprofs.push(final_profile(grp, &user[g], B_DEFAULT[g], rsized)?);
+            }
+            // the girder found may be too deep for a pier close to the ground
+            let need = half_depth(&rprofs[0]) + 0.35;
+            if held.iter().all(|t| *t == 0 || *t == nb || ra.zs[*t] >= need) {
+                break;
+            }
+            if turn == 2 {
+                return err("bridge: the ramp girders leave no height for the piers; raise deck_z, or use a smaller ramp_bay or a shallower girder");
+            }
+            low = need;
         }
     }
 
@@ -726,20 +742,20 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let foot = |rz: Option<[f64; 4]>, m: f64| rz.map_or(1.6, |f| sv::footing(f[2], f[3], m, r.get("soil") * 1e3));
     let pad_of = |x: f64, y: f64, side: f64| [x - side / 2.0, x + side / 2.0, y - side / 2.0, y + side / 2.0];
     // a pad or footing at its largest size may still be too small
-    let seat_parts = |parts: &mut Vec<Part>, at: &str, rz: Option<[f64; 4]>, m: f64| {
+    let seat_parts = |parts: &mut Vec<Part>, at: &str, rz: Option<[f64; 4]>, m: f64, hold: f64| {
         let Some(f) = rz else { return };
         let (n, p, w) = (f[2].abs(), pad(rz), foot(rz, m));
         let (most, soil) = (r.get("bearing_stress"), r.get("soil"));
         let (s, q) = (n / (p * p) / 1e6, sv::soil_pressure(f[2], f[3], m, w) / 1e3);
         parts.push(Part::ratio(format!("bearing {at}"), &["bearing"], s / most, 1.0, format!("{s:.0} of {most} MPa under a {p:.2} m pad")));
-        if f[3] < -1e3 {
-            let why = format!("lifted by {:.0} kN and not anchored: move or add supports", -f[3] / 1e3);
-            parts.push(Part::new(format!("support {at}"), &["bearing"], State::Fails, why));
-        }
-        if at.contains("pier") {
+        parts.extend(sv::lifted(at, f[3], hold));
+        if at.contains("pier") && f[3] > -1e3 {
             parts.push(Part::ratio(format!("footing {at}"), &["footing"], q / soil, 1.0, format!("{q:.0} of {soil} kPa under a {w:.1} m footing")));
         }
     };
+    // half of an abutment and its footing against tipping about the rear edge: 24 kN/m3 x 0.9,
+    // arm 2.8 m against 4 m of the bearing
+    let hold = 0.9 * 24e3 * (3.6 * (w2 + 1.0) * seat + 5.6 * (w2 + 2.0)) * 2.8 / 4.0;
     let nodes_rz = |lt: &Lat, ds: &Option<Design>, p: V3| ds.as_ref().and_then(|dd| rz_at(lt, dd, p));
     for (x_end, dir) in [(0.0, -1.0), (span, 1.0)] {
         let (x0, x1) = if dir < 0.0 { (x_end - 3.0, x_end + 0.6) } else { (x_end - 0.6, x_end + 3.0) };
@@ -749,7 +765,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         let i = if dir < 0.0 { 0 } else { bays };
         for s in [-1.0, 1.0] {
             let rz = nodes_rz(&lat, &des, d(i, s));
-            seat_parts(&mut parts, &format!("on the abutment at x = {x_end:.1} m"), rz, 0.0);
+            seat_parts(&mut parts, &format!("on the abutment at x = {x_end:.1} m"), rz, 0.0, hold);
             let side = pad(rz);
             slab_box(&mut em, &lw, "bearing", pad_of(x_end, s * w2, side), bear_top, bh, &mat)?;
         }
@@ -764,7 +780,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             let at = format!("pier at x = {:.1} m", xs[k]);
             if rz.is_some() {
                 parts.push(pier_part(&at, &text, ratio, n, hz, &r));
-                seat_parts(&mut parts, &format!("of the {at}"), rz, hz * height);
+                seat_parts(&mut parts, &format!("of the {at}"), rz, hz * height, 0.0);
             }
             let pp = match &pier_user {
                 Some(p) => p.clone(),
@@ -783,13 +799,13 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         let ramp_foot = |f: [f64; 4], z: f64| f[0].hypot(f[1]).max(5e4) * z;
         // one column section for all ramp piers, from the largest reaction and the highest pier
         let (mut n, mut hz, mut far) = (0.0f64, 0.0f64, 0.0f64);
-        for t in (1..nb).filter(|t| rpier_at(ra, *t)) {
+        for t in (1..nb).filter(|t| held.contains(t)) {
             for s in [-1.0, 1.0] {
                 if let Some(f) = nodes_rz(&rlat, &rdes, v(ra.xs[t], s * w2, ra.zs[t])) {
                     n = n.max(f[2].abs());
                     hz = hz.max(f[0].hypot(f[1]));
                     far = far.max(ra.zs[t]);
-                    seat_parts(&mut parts, &format!("of the ramp pier {:.1} m from the abutment", ra.xs[t]), Some(f), ramp_foot(f, ra.zs[t]));
+                    seat_parts(&mut parts, &format!("of the ramp pier {:.1} m from the abutment", ra.xs[t]), Some(f), ramp_foot(f, ra.zs[t]), 0.0);
                 }
             }
         }
@@ -823,7 +839,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                 }
             }
             for t in 1..nb {
-                if !rpier_at(ra, t) {
+                if !held.contains(&t) {
                     continue;
                 }
                 let btop = ra.zs[t] - hr + 0.02;
@@ -876,7 +892,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         }
         if rd.failed.is_none() {
             extra.push(format!(
-                "ramps: slope {:.1} %, {} bays of {:.1} m on piers where the deck is above 2 m; girder {}, cross beam {}, ratio {:.2}, deflection {:.0} of {:.0} mm",
+                "ramps: slope {:.1} %, {} bays of {:.1} m, piers closer together towards the top; girder {}, cross beam {}, ratio {:.2}, deflection {:.0} of {:.0} mm",
                 slope * 100.0,
                 ramp.as_ref().map_or(0, |x| x.xs.len() - 1),
                 ramp_bay,
