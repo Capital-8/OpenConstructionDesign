@@ -50,6 +50,8 @@
  "short": ["clt", "cmu", "eps", "kvh", "lvl", "oak", "osb", "pir", "xps"],
  "drop": ["balok", "bata", "besi", "blech", "brad", "demir", "deska", "deszka", "devor", "duvar", "eisen", "fem", "fer", "ferro", "fier", "gach", "gerenda", "hierro", "hirsi", "hollow", "ijzer", "issiqlik", "izolant", "izolator", "izolyator", "jarn", "jern", "kim loai", "kov", "laine", "lana", "len", "logam", "madrier", "mauer", "metaal", "metal", "metalic", "metalico", "metalik", "metall", "metalli", "metallic", "metallo", "metaln", "metalow", "mur", "murar", "murat", "murede", "muur", "muuri", "palk", "pang-insulate", "papan", "planche", "raud", "rauta", "sat", "scandur", "tabla", "tablon", "tabua", "tahta", "tavol", "taxta", "tegel", "tembok", "temir", "terim", "troso", "van", "vas", "vata", "villa", "virke", "vuna", "wol", "yero", "zelazo", "zelezo", "zeljezo", "zidan", "zidovi", "μεταλλικ", "σιδηροσ", "банз", "брус", "вата", "доска", "дубал", "дъск", "железо", "желязо", "залізо", "кыш", "метал", "металл", "мод", "модон", "такта", "тақтай", "темир", "темір", "төмөр", "қабырға", "בנייה", "ברזל", "מתכת", "עצים", "צמר", "קורות", "آهن", "بناء", "بنایی", "تختہ", "حديد", "حرارتی", "دھات", "فلز", "لوہا", "معدن", "معدني", "معماری", "धातु", "लोह", "लोहा", "ধাতু", "লোহা", "โลหะ", "保温", "積み", "金属", "鉄筋", "钢筋", "금속"],
  "light": {
+  "id": ["agregat ringan"],
+  "th": ["มวลรวมเบา"],
   "en": ["lightweight", "light-weight", "expanded clay"],
   "de": ["leicht", "blahton"],
   "fr": ["leger"],
