@@ -19,6 +19,10 @@
 </p>
 
 <p align="center">
+  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
+</p>
+
+<p align="center">
   <a href="#work-with-your-ai-agent">AI agents</a> &nbsp;·&nbsp;
   <a href="#what-ai-agents-built">Projects</a> &nbsp;·&nbsp;
   <a href="#say-this-get-this">Example</a> &nbsp;·&nbsp;
