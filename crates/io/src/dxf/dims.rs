@@ -33,7 +33,7 @@ fn point(rec: &[Pair], x: i32) -> Option<P> {
 }
 
 fn is_dim(e: &Entity) -> bool {
-    matches!(e, Entity::Unknown(r) if r[0].value == "DIMENSION")
+    matches!(e, Entity::Unknown(r) if r.first().is_some_and(|p| p.value == "DIMENSION"))
 }
 
 /// Gives every dimension without a picture block of its own one, where its kind can be drawn.
