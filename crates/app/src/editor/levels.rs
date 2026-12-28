@@ -393,7 +393,7 @@ impl Editor {
             return Err(crate::tr("level.need_name", &[]));
         }
         self.level_name_free(None, &name)?;
-        let sheet = crate::sheet_view::new_level_sheet(self, ru);
+        let sheet = crate::sheet_view::new_level_sheet(self, ru, elevation);
         let made = Arc::new(std::sync::atomic::AtomicI64::new(0));
         let (out, n) = (made.clone(), name.clone());
         let add = move |m: &mut Model| -> Result<(), Error> {
@@ -454,7 +454,7 @@ impl Editor {
         }
         self.level_name_free(Some(id), &name)?;
         for l in &mut above {
-            l.2 = ((l.2 + rise) * 1e6).round() / 1e6;
+            l.2 = ((l.2 + rise) / ddc_model::LEVEL_STEP).round() * ddc_model::LEVEL_STEP;
         }
         above.insert(0, (id, name.clone(), elevation));
         let moves = move |m: &mut Model| m.update_levels(&above);
