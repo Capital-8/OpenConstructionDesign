@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "बिना त्रिभुज वाले {n} प्रिमिटिव छोड़े गए",
  "io.w.compImpNotClosed": "मेश मिलकर बंद नहीं हैं: आयतन 0 है",
  "io.w.compImpFewCorners": "3 से कम कोनों वाले {n} फ़ेस",
- "io.w.compImpNotTessellated": "{n} × {type} टेसेलेट नहीं हुए"
+ "io.w.compImpNotTessellated": "{n} × {type} टेसेलेट नहीं हुए",
+ "io.w.u_typical": "इसमें सामान्य मान हैं, कृपया जाँचें: {materials}"
 }

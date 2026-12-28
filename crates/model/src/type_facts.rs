@@ -40,7 +40,7 @@ const SOUND: &str = "AcousticRating";
 const RSI: &str = "Thermal.InsideSurfaceResistance";
 const RSE: &str = "Thermal.OutsideSurfaceResistance";
 const R_UNIT: &str = "m2K/W";
-/// `[[material, function], ...]` of a floor type's layers, top first.
+/// `[[material, function], ...]` of a floor type's layers, top first; an empty function is a guess.
 const SLAB_FNS: &str = "Layers.Functions";
 
 /// The typed values of a type; empty text and None mean "not entered".
@@ -60,6 +60,25 @@ pub struct TypeRatings {
     pub sound: String,
     /// W/(m²·K); only with every conductivity and both surface resistances.
     pub u: Option<f64>,
+    /// Materials whose conductivity in `u` is the typical one of their class, in layer order.
+    pub typical: Vec<String>,
+}
+
+/// Whether `k` is the class value this program puts into a new material of that name. Nothing
+/// stored tells it from the same number typed by somebody, so it is one to check.
+pub fn is_typical_conductivity(material: &str, k: f64) -> bool {
+    crate::material_defaults(material).conductivity.is_some_and(|c| (c - k).abs() <= 1e-9 * c)
+}
+
+/// The materials of `layers` (material, conductivity) with a typical conductivity, each once.
+pub fn typical_materials<'a>(layers: impl IntoIterator<Item = (&'a str, Option<f64>)>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for (m, k) in layers {
+        if k.is_some_and(|k| is_typical_conductivity(m, k)) && !out.iter().any(|o| o == m) {
+            out.push(m.to_string());
+        }
+    }
+    out
 }
 
 /// Heat transfer through layers one behind the other.
@@ -187,14 +206,18 @@ impl Model {
         let mut st = self.sql().prepare(sql)?;
         let mut out = BTreeMap::new();
         for (id, f) in facts {
-            let mut u = None;
+            let (mut u, mut typical) = (None, vec![]);
             if f.rsi.is_some() && f.rse.is_some() {
-                let layers: Vec<(f64, Option<f64>)> = st
-                    .query_map([id], |r| Ok((r.get::<_, f64>(1)?, known.get(&r.get::<_, String>(0)?).copied())))?
-                    .collect::<Result<_, _>>()?;
-                u = Some(layers).filter(|l| !l.is_empty()).and_then(|l| transmittance(&l, f.rsi, f.rse).u);
+                let layers: Vec<(String, f64)> =
+                    st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+                let of = |m: &String| known.get(m).copied();
+                let sizes: Vec<(f64, Option<f64>)> = layers.iter().map(|(m, t)| (*t, of(m))).collect();
+                u = Some(sizes).filter(|l| !l.is_empty()).and_then(|l| transmittance(&l, f.rsi, f.rse).u);
+                if u.is_some() {
+                    typical = typical_materials(layers.iter().map(|(m, _)| (m.as_str(), of(m))));
+                }
             }
-            let r = TypeRatings { fire: f.fire.trim().to_string(), sound: f.sound.trim().to_string(), u };
+            let r = TypeRatings { fire: f.fire.trim().to_string(), sound: f.sound.trim().to_string(), u, typical };
             if r != TypeRatings::default() {
                 out.insert(id, r);
             }
@@ -216,15 +239,14 @@ impl Model {
             .into_iter()
             .find(|p| p.0 == SLAB_FNS)
             .and_then(|p| serde_json::from_str(&text_of(&p.1)).ok());
-        let chosen: Option<Vec<LayerFn>> = stored
+        let chosen: Vec<Option<LayerFn>> = stored
             .filter(|v| v.len() == base.len() && v.iter().zip(&base).all(|(a, b)| a.0 == b.1))
-            .and_then(|v| v.iter().map(|x| LayerFn::parse(&x.1)).collect());
-        let guessed = chosen.is_none();
-        let fns = chosen.unwrap_or_else(|| guess_type(&base));
+            .map_or_else(|| vec![None; base.len()], |v| v.iter().map(|x| LayerFn::parse(&x.1)).collect());
+        let guess = guess_type(&base);
         Ok(base
             .into_iter()
-            .zip(fns)
-            .map(|((_, m, t), f)| TypeLayer { guessed, ..TypeLayer::new(&m, t, f) })
+            .zip(chosen.into_iter().zip(guess))
+            .map(|((_, m, t), (f, g))| TypeLayer { guessed: f.is_none(), ..TypeLayer::new(&m, t, f.unwrap_or(g)) })
             .collect())
     }
 
@@ -241,14 +263,40 @@ impl Model {
         }
         // the names as stored: an empty one has been given a material
         let now = self.slab_type_layers_full(id)?;
-        let is = |l: &[TypeLayer]| l.iter().zip(layers).all(|(a, b)| a.function == b.function && !a.guessed);
-        if layers.iter().any(|l| l.guessed) || is(&now) {
+        let stated = |l: &TypeLayer| Some(l.function).filter(|_| !l.guessed);
+        if now.iter().map(stated).eq(layers.iter().map(stated)) {
             return Ok(());
         }
-        let v: Vec<(&str, &str)> = now.iter().zip(layers).map(|(n, l)| (n.material.as_str(), l.function.key())).collect();
-        let v = serde_json::to_string(&v).map_err(|e| Error::Invalid(e.to_string()))?;
+        let v = functions_text(now.iter().zip(layers).map(|(n, l)| (n.material.as_str(), stated(l))))?;
         self.set_prop(Layered::Slab.table(), id, SLAB_FNS, Some((Value::Text(v), "")))
     }
+}
+
+fn functions_text<'a>(layers: impl Iterator<Item = (&'a str, Option<LayerFn>)>) -> Result<String, Error> {
+    let v: Vec<(&str, &str)> = layers.map(|(m, f)| (m, f.map_or("", LayerFn::key))).collect();
+    serde_json::to_string(&v).map_err(|e| Error::Invalid(e.to_string()))
+}
+
+/// Stores the functions a file states for the layers of a new floor, roof or ceiling type, as
+/// [`crate::put_layer_roles`] does for walls; none stated: nothing is written.
+pub fn put_slab_layer_roles(
+    db: &rusqlite::Connection,
+    snaps: &mut crate::Snapshots,
+    stype: i64,
+    layers: &[(String, f64)],
+    roles: &[Option<LayerFn>],
+) -> Result<(), Error> {
+    if roles.len() != layers.len() || roles.iter().all(Option::is_none) {
+        return Ok(());
+    }
+    let v = functions_text(layers.iter().map(|l| l.0.as_str()).zip(roles.iter().copied()))?;
+    snaps.watermark(db, "prop")?;
+    snaps.save(db, "prop", "ref", stype)?;
+    db.execute(
+        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,'')",
+        params![Layered::Slab.table(), stype, SLAB_FNS, v],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "pominięto {n} prymitywów bez trójkątów",
  "io.w.compImpNotClosed": "siatki razem nie są zamknięte: objętość wynosi 0",
  "io.w.compImpFewCorners": "{n} ścian z mniej niż 3 narożnikami",
- "io.w.compImpNotTessellated": "{n} × {type} bez teselacji"
+ "io.w.compImpNotTessellated": "{n} × {type} bez teselacji",
+ "io.w.u_typical": "Zawiera wartości typowe, sprawdź: {materials}"
 }

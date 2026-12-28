@@ -6,5 +6,6 @@
  "io.w.weights_unit": "Os pesos podem estar na unidade do arquivo: importe-o novamente",
  "io.w.room": "Ambiente",
  "io.w.xl_read_only": "Somente leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas.",
- "io.w.fixed_point": "ponto fixo"
+ "io.w.fixed_point": "ponto fixo",
+ "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
 }

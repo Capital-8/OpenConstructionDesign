@@ -83,5 +83,6 @@
   "io.w.compImpNoTriangles": "{n} primitives without triangles skipped",
   "io.w.compImpNotClosed": "the meshes are not closed together: the volume is 0",
   "io.w.compImpFewCorners": "{n} faces with fewer than 3 corners",
-  "io.w.compImpNotTessellated": "{n} × {type} not tessellated"
+  "io.w.compImpNotTessellated": "{n} × {type} not tessellated",
+  "io.w.u_typical": "Contains typical values, please check: {materials}"
 }

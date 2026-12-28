@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitiver uden trekanter sprunget over",
  "io.w.compImpNotClosed": "maskerne er ikke lukkede tilsammen: volumenet er 0",
  "io.w.compImpFewCorners": "{n} flader med færre end 3 hjørner",
- "io.w.compImpNotTessellated": "{n} × {type} ikke tesselleret"
+ "io.w.compImpNotTessellated": "{n} × {type} ikke tesselleret",
+ "io.w.u_typical": "Indeholder typiske værdier, kontrollér venligst: {materials}"
 }

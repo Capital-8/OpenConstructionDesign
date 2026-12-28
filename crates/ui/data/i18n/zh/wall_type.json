@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "请输入您采用的表面热阻;程序没有内置数值。",
  "wall_type.wt.u_missing": "无结果:以下层缺少导热系数:{layers}",
  "wall_type.wt.u_layers": "{u}(仅各层,不含表面热阻)",
+ "wall_type.wt.u_typical_col": "U 值：典型值，请核对",
  "wall_type.wt.bad_conductivity": "导热系数必须是大于零的数字",
  "wall_type.wt.bad_surface": "表面热阻必须大于或等于零",
  "wall_type.wt.unit_u": "W/(m²·K)",

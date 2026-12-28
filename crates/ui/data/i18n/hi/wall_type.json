@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "अपने उपयोग के सतह प्रतिरोध दर्ज करें; प्रोग्राम में कोई अंतर्निहित मान नहीं है।",
  "wall_type.wt.u_missing": "परिणाम नहीं: इस परत की चालकता नहीं है: {layers}",
  "wall_type.wt.u_layers": "{u} (केवल परतें, सतह प्रतिरोध के बिना)",
+ "wall_type.wt.u_typical_col": "U-मान: सामान्य मान, कृपया जाँचें",
  "wall_type.wt.bad_conductivity": "चालकता शून्य से बड़ी संख्या होनी चाहिए",
  "wall_type.wt.bad_surface": "सतह प्रतिरोध शून्य या अधिक होना चाहिए",
  "wall_type.wt.unit_u": "W/(m²·K)",

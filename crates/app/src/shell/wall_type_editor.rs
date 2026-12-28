@@ -1093,6 +1093,7 @@ mod tests {
         assert_eq!(d.physics.material_edits(&mats).len(), 1);
         // 1 + 0.5/2 + 2 = 3.25
         assert!((d.physics.result(&d.sizes()).u.unwrap() - 1.0 / 3.25).abs() < 1e-12);
+        assert!(d.physics.typical(&d.sizes()).is_empty());
         let before = ed.undo_depth();
         assert!(apply(&mut ed, &mut d, false));
         let row = |ed: &Editor| ed.model.material_rows().unwrap().into_iter().find(|m| m.spec.name == "Zz test");
@@ -1116,6 +1117,22 @@ mod tests {
         assert!(apply(&mut ed, &mut d, false));
         assert!(ed.model.slab_type_layers_full(d.id).unwrap().iter().all(|l| l.guessed));
         assert_eq!(ed.model.type_facts(Layered::Slab, d.id).unwrap().fire, "A 1");
+    }
+
+    #[test]
+    fn a_typical_conductivity_is_named_under_the_result() {
+        let ed = test_editor();
+        let mut d = draft(&ed);
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        d.rows.truncate(1);
+        d.rows[0].material = "insulation".into();
+        d.physics.cond.insert("insulation".into(), String::new());
+        assert!(physics::typical_text(&d.physics, &cat, false, &d.sizes()).is_none(), "no result, no note");
+        d.physics.cond.insert("insulation".into(), "0.04".into());
+        let t = physics::typical_text(&d.physics, &cat, false, &d.sizes()).unwrap();
+        assert!(t.to_lowercase().contains("insulation"), "{t}");
+        d.physics.cond.insert("insulation".into(), "0.035".into());
+        assert!(physics::typical_text(&d.physics, &cat, false, &d.sizes()).is_none());
     }
 
     #[test]

@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Adja meg a használt felületi ellenállásokat; a programban nincsenek beépített értékek.",
  "wall_type.wt.u_missing": "Nincs eredmény: hiányzik a hővezetés ennél a rétegnél: {layers}",
  "wall_type.wt.u_layers": "{u} (csak a rétegek, felületi ellenállás nélkül)",
+ "wall_type.wt.u_typical_col": "U-érték: jellemző értékek, kérjük, ellenőrizze",
  "wall_type.wt.bad_conductivity": "A hővezetésnek nullánál nagyobb számnak kell lennie",
  "wall_type.wt.bad_surface": "A felületi ellenállás nulla vagy nagyobb lehet",
  "wall_type.wt.unit_u": "W/(m²·K)",

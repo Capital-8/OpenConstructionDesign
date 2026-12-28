@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "יש להזין את התנגדויות פני השטח שבשימושך; אין בתוכנה ערכים מובנים.",
  "wall_type.wt.u_missing": "אין תוצאה: חסרה מוליכות לשכבה {layers}",
  "wall_type.wt.u_layers": "{u} (שכבות בלבד, ללא התנגדויות פני השטח)",
+ "wall_type.wt.u_typical_col": "ערך U: ערכים אופייניים, יש לבדוק",
  "wall_type.wt.bad_conductivity": "המוליכות חייבת להיות מספר גדול מאפס",
  "wall_type.wt.bad_surface": "התנגדות פני השטח חייבת להיות אפס או יותר",
  "wall_type.wt.unit_u": "W/(m²·K)",

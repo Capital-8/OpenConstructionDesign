@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "đã bỏ qua {n} primitive không có tam giác",
  "io.w.compImpNotClosed": "các lưới gộp lại không khép kín: thể tích bằng 0",
  "io.w.compImpFewCorners": "{n} mặt có ít hơn 3 góc",
- "io.w.compImpNotTessellated": "{n} × {type} chưa được chia lưới tam giác"
+ "io.w.compImpNotTessellated": "{n} × {type} chưa được chia lưới tam giác",
+ "io.w.u_typical": "Có giá trị điển hình, vui lòng kiểm tra: {materials}"
 }

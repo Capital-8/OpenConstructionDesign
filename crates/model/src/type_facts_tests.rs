@@ -63,6 +63,45 @@ fn ratings_need_entered_conductivities_and_both_surface_resistances() {
     assert!(m.type_ratings(Layered::Wall).unwrap().is_empty());
 }
 
+/// 0.1 + 0.35/1.75 + 0.1/0.05 + 0.2 = 2.5: concrete has the class value 1.75, the wool does not
+/// have its 0.04.
+#[test]
+fn a_typical_conductivity_in_the_result_is_named() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = [spec("concrete", 0.2), spec("insulation", 0.1), spec("concrete", 0.15)];
+    let id = m.add_slab_type("Roof", &l).unwrap();
+    let f = TypeFacts { rsi: Some(0.1), rse: Some(0.2), ..Default::default() };
+    m.set_type_facts(Layered::Slab, id, &f).unwrap();
+    with_lambda(&mut m, "concrete", 1.75);
+    assert!(m.type_ratings(Layered::Slab).unwrap().is_empty(), "no result, nothing to note");
+    with_lambda(&mut m, "insulation", 0.05);
+    let get = |m: &Model| m.type_ratings(Layered::Slab).unwrap()[&id].clone();
+    near(get(&m).u.unwrap(), 0.4);
+    assert_eq!(get(&m).typical, ["concrete"], "once, though two layers have it");
+    with_lambda(&mut m, "insulation", 0.04);
+    assert_eq!(get(&m).typical, ["concrete", "insulation"]);
+    with_lambda(&mut m, "concrete", 1.8);
+    with_lambda(&mut m, "insulation", 0.05);
+    assert!(get(&m).typical.is_empty());
+    assert!(!is_typical_conductivity("zz unknown", 1.0), "no class, no typical value");
+}
+
+#[test]
+fn a_function_stated_for_one_layer_leaves_the_other_a_guess() {
+    let mut m = Model::open(":memory:").unwrap();
+    let id = m.add_slab_type("Floor", &[spec("tile", 0.01), spec("concrete", 0.2)]).unwrap();
+    let mut l = m.slab_type_layers_full(id).unwrap();
+    (l[0].function, l[0].guessed) = (LayerFn::Finish2, false);
+    m.edit_slab_type(id, "Floor", &l).unwrap();
+    let is = |m: &Model| -> Vec<(LayerFn, bool)> {
+        m.slab_type_layers_full(id).unwrap().iter().map(|l| (l.function, l.guessed)).collect()
+    };
+    assert_eq!(is(&m), [(LayerFn::Finish2, false), (LayerFn::Structure, true)]);
+    let head = m.change_head();
+    m.edit_slab_type(id, "Floor", &l).unwrap();
+    assert_eq!(m.change_head(), head, "nothing changed, nothing written");
+}
+
 #[test]
 fn facts_are_stored_once_and_undone() {
     let mut m = Model::open(":memory:").unwrap();

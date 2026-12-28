@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitif tanpa segitiga dilewati",
  "io.w.compImpNotClosed": "mesh secara bersama tidak tertutup: volumenya 0",
  "io.w.compImpFewCorners": "{n} muka dengan kurang dari 3 sudut",
- "io.w.compImpNotTessellated": "{n} × {type} tidak ditesselasi"
+ "io.w.compImpNotTessellated": "{n} × {type} tidak ditesselasi",
+ "io.w.u_typical": "Berisi nilai umum, harap periksa: {materials}"
 }

@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "přeskočeno {n} primitiv bez trojúhelníků",
  "io.w.compImpNotClosed": "sítě dohromady nejsou uzavřené: objem je 0",
  "io.w.compImpFewCorners": "{n} ploch s méně než 3 rohy",
- "io.w.compImpNotTessellated": "{n} × {type} bez teselace"
+ "io.w.compImpNotTessellated": "{n} × {type} bez teselace",
+ "io.w.u_typical": "Obsahuje typické hodnoty, zkontrolujte prosím: {materials}"
 }
