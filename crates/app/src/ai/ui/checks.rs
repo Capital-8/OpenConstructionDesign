@@ -7,6 +7,7 @@ use super::{Action, Cx, PanelUi};
 use crate::editor::Editor;
 use crate::units::{self, DecimalMark, Units};
 use ddc_model::checks::{
+    totals,
     build_rules, family_rule_findings, family_rule_lines, family_rules_unchecked, finalize, rules, run_with_build, CheckScope,
     Finding, RuleInput, Severity,
 };
@@ -48,13 +49,13 @@ pub struct Summary {
 
 impl Summary {
     pub fn of(all: &[Finding]) -> Self {
-        let n = |s: Severity| all.iter().filter(|f| f.severity == s).count();
+        let [errors, warnings, notes] = totals(all);
         let ai = all.iter().filter(|f| f.rule == "ai_unverified");
         let gate = all.iter().filter(|f| crate::link::qa::RULES.contains(&f.rule));
         Summary {
-            errors: n(Severity::Error),
-            warnings: n(Severity::Warning),
-            notes: n(Severity::Info),
+            errors,
+            warnings,
+            notes,
             ai: ai.map(|f| f.measure.map_or(1, |m| m.value as usize)).sum(),
             stops: gate.filter(|f| crate::link::qa::blocks(f, false)).count(),
         }
@@ -67,6 +68,7 @@ struct Last {
     at: i64,
     findings: Vec<Finding>,
     total: usize,
+    cut: [usize; 3],
 }
 
 thread_local! {
@@ -76,11 +78,10 @@ thread_local! {
 /// Keeps the result of a run, errors first; the list is cut to what the tab shows.
 pub fn keep(stamp: Stamp, mut all: Vec<Finding>) {
     let summary = Summary::of(&all);
-    let total = all.len();
-    all.truncate(FINDINGS_MAX);
+    let (total, cut) = cut_to_tab(&mut all);
     let since = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH);
     let at = since.map_or(0, |d| d.as_secs() as i64);
-    LAST.with(|l| *l.borrow_mut() = Some(Last { stamp, summary, at, findings: all, total }));
+    LAST.with(|l| *l.borrow_mut() = Some(Last { stamp, summary, at, findings: all, total, cut }));
 }
 
 /// The last run over the project of `now`: the model it saw, its numbers and its local time.
@@ -148,6 +149,8 @@ pub struct Checks {
     findings: Vec<Finding>,
     /// Findings the rules produced, before the list was cut to `FINDINGS_MAX`.
     total: usize,
+    /// Errors, warnings and notes the cut to `FINDINGS_MAX` took off the list.
+    cut: [usize; 3],
     failed: bool,
     family: Option<FamilyRun>,
     pub reqs: super::requirements::Reqs,
@@ -156,20 +159,20 @@ pub struct Checks {
 }
 
 impl Checks {
-    /// Errors, warnings and notes among the listed findings of the last run; None before a run.
+    /// Errors, warnings and notes of the last run, listed or not; None before a run.
     pub fn counts(&self) -> Option<[usize; 3]> {
         if !self.ran || self.failed {
             return None;
         }
-        let n = |s: Severity| self.findings.iter().filter(|f| f.severity == s).count();
-        Some([n(Severity::Error), n(Severity::Warning), n(Severity::Info)])
+        let listed = totals(&self.findings);
+        Some(std::array::from_fn(|i| listed[i] + self.cut[i]))
     }
 
     /// The findings of the last kept run.
     pub fn take_last(&mut self) {
         LAST.with(|l| {
             let Some(l) = &*l.borrow() else { return };
-            (self.ran, self.failed, self.total) = (true, false, l.total);
+            (self.ran, self.failed, self.total, self.cut) = (true, false, l.total, l.cut);
             self.findings = l.findings.clone();
         });
     }
@@ -231,8 +234,7 @@ impl Checks {
         // Errors sort first, so cutting the sorted list keeps the most important ones.
         match run_with_build(m, None, &CheckScope::All, usize::MAX) {
             Ok(mut f) => {
-                self.total = f.len();
-                f.truncate(FINDINGS_MAX);
+                (self.total, self.cut) = cut_to_tab(&mut f);
                 self.findings = f;
                 self.failed = false;
             }
@@ -243,9 +245,17 @@ impl Checks {
     fn fail(&mut self) {
         self.ran = true;
         self.findings.clear();
-        self.total = 0;
+        (self.total, self.cut) = (0, [0; 3]);
         self.failed = true;
     }
+}
+
+/// Cuts the list to what the tab shows: the true total of the run, and what the cut took off.
+fn cut_to_tab(all: &mut Vec<Finding>) -> (usize, [usize; 3]) {
+    let whole = totals(all);
+    all.truncate(FINDINGS_MAX);
+    let listed = totals(all);
+    (whole.iter().sum(), std::array::from_fn(|i| whole[i] - listed[i]))
 }
 
 /// One number in project units: lengths in mm or ft-in, areas and volumes in m or ft, in the
@@ -453,13 +463,14 @@ fn view(
         );
         return run;
     }
-    match cap_note(cat, ch.findings.len(), ch.total) {
+    let shown = ch.findings.iter().filter(|f| f.msg_key != "ai.check.more").count();
+    match cap_note(cat, shown, ch.total) {
         Some(note) => kit::warn_note(ui, th, &note),
         None => {
             kit::caption(
                 ui,
                 th,
-                &cat.tf("ai.check.count", &[("n", &ch.findings.len().to_string())]),
+                &cat.tf("ai.check.count", &[("n", &shown.to_string())]),
             );
         }
     }
@@ -469,7 +480,8 @@ fn view(
             if group.is_empty() {
                 continue;
             }
-            let title = format!("{} ({})", cat.t(section_key(sev)), group.len());
+            let n = ch.counts().map_or(group.len(), |n| n[sev as usize]);
+            let title = format!("{} ({n})", cat.t(section_key(sev)));
             kit::section_title(ui, th, &title);
             for f in group {
                 row(ui, th, cat, u, f, acts, hot);
