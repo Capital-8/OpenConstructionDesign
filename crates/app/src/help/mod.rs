@@ -37,6 +37,11 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     ST.with(|s| f(&mut s.borrow_mut()))
 }
 
+/// A guide or "What's new" is on screen.
+pub(crate) fn guiding() -> bool {
+    with(|s| s.tour.open || s.first.open || s.news)
+}
+
 /// The "Your first house" guide: a house with the editor's own tools, no AI model needed.
 pub fn first_house() {
     with(|s| s.tour.open_house());
@@ -281,6 +286,7 @@ pub(crate) fn load_sample(app: &mut EditorApp) {
     match r {
         Ok(()) => {
             crate::project_ui::after_swap(app);
+            app.quick.star.sample = Some(app.ed.project_id());
             first_card::offer(app);
             let msg = app.sh.cat.t("help.sample.opened");
             app.sh.toasts.push(Level::Info, msg, None);

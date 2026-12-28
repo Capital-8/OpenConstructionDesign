@@ -283,6 +283,7 @@ pub mod sel_dims;
 pub mod selection;
 pub mod shape_edit;
 pub mod sheet_view;
+pub mod star;
 pub mod shell;
 pub mod report_shot;
 pub mod shot;

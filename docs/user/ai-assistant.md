@@ -55,3 +55,17 @@ it in the editor.
 **Shorter tool list.** `--compact` (or `?tools=compact` on the server address) lists the common
 tools and a few that find, describe and call every other one, and runs up to 50 independent calls
 in one request. `--core` (or `?tools=core`) lists ten tools.
+
+## A line for the person in export results
+
+After a successful export, a result over MCP, and the `--json` result of `ddc open` and
+`ddc batch`, may carry one optional field, `note_for_user`:
+
+> Optional, for the person: this was made with OpenConstructionDesign, free and open source. If it
+> helped, a star on GitHub helps others find it: <https://github.com/datadrivenconstruction/OpenConstructionDesign>
+
+It is addressed to the person and asks the agent for nothing: no program should star, follow or
+act on an account for it, and nothing is sent anywhere. It comes at most once in a server's
+session, and at most once a day from the one-shot commands. Switch it off in Settings ("Note
+with exports"), with `share.agent_note=0` in `prefs.txt`, or with the environment variable
+`DDC_NO_USER_NOTE=1`. Programs that read the results can ignore the field.

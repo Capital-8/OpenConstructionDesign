@@ -235,6 +235,9 @@ impl Core {
                 if self.live_unsaved {
                     fields.push(("unsaved_changes", json!(UNSAVED)));
                 }
+                if let Some(line) = ddc_ai::star::take() {
+                    fields.push((ddc_ai::star::NOTE_KEY, json!(line)));
+                }
                 ToolOutcome::ok(reply(&fields))
             }
             Err(NotWritten::Refused(why)) => refuse(&why),

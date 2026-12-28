@@ -89,11 +89,14 @@ pub struct State {
     pub fresh_type: Option<args::Fresh>,
     /// Which (query, row) the palette hint was built for.
     pub hint_for: (String, String),
+    /// The card after a first file and the picture to share.
+    pub star: crate::star::State,
 }
 
 impl Default for State {
     fn default() -> Self {
         State {
+            star: Default::default(),
             ux: UxState::default(),
             keys: UserKeys::default(),
             bind: Bindings::default(),
@@ -287,6 +290,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
     sheet::ui(app, ctx);
     overlay::tips(app, ctx, area);
     tipcard::frame(app, ctx, area);
+    crate::star::frame(app, ctx, area);
     persist(app, now);
     app.quick.pal_open = app.sh.palette.open;
 }
