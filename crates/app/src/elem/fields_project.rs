@@ -62,14 +62,6 @@ impl<'a> Row<'a> {
         self.typed("id", "a whole number", J::as_i64)
     }
 
-    /// A value that is only listed: the same text back is fine, another one is refused.
-    pub fn only_read(&self, k: &str, now: Option<&J>) -> Result<(), Error> {
-        match self.o.get(k) {
-            Some(v) if Some(v) != now => bad(format!("{k} is only read: {}", self.form)),
-            _ => Ok(()),
-        }
-    }
-
     /// A deletion names its row: without an id the row would be added.
     fn deletes_known(&self) -> Result<(), Error> {
         match self.flag("delete")? && self.id()?.is_none() {
@@ -83,6 +75,14 @@ impl<'a> Row<'a> {
         match self.text("name")?.map(str::trim).filter(|n| !n.is_empty()) {
             Some(n) => Ok(n),
             None => bad(format!("a new row needs a name; to change one give its id: {}", self.form)),
+        }
+    }
+
+    /// A value that is only listed: the same text back is fine, another one is refused.
+    pub fn only_read(&self, k: &str, now: Option<&J>) -> Result<(), Error> {
+        match self.o.get(k) {
+            Some(v) if Some(v) != now => bad(format!("{k} is only read: {}", self.form)),
+            _ => Ok(()),
         }
     }
 }
