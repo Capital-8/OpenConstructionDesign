@@ -141,6 +141,7 @@ pub(crate) fn matching_links(
 }
 
 /// A new slab: links its edges to the walls under them.
+#[allow(dead_code)]
 pub(crate) fn link_new(db: &Connection, inv: Inv, slab: i64, level: i64) -> Result<Inv, Error> {
     let sk = sketch_from_rings(db, slab)?;
     let links = matching_links(db, level, &sk, &HashSet::new())?;
