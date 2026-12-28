@@ -1,0 +1,638 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The press matrix: every command, and by a real mouse click every control on the screen, in the
+//! states a person works in ([`St`]). Each press runs on a fresh app and thread and must:
+//! - not panic, and leave a model that passes the integrity check;
+//! - show something: a view, window, tool, selection, message or lit control;
+//! - say why when the button is off (its description or tooltip);
+//! - end by Esc: windows, menus and tools it opened are gone, and Esc itself changes no model;
+//! - be one undo step that brings the content back byte for byte;
+//! - leave a file opened read-only as it is on the disk.
+//! Each test prints its part of the matrix, one `MATRIX` line per press, past the output capture.
+use super::*;
+use egui::accesskit::{Node, Role};
+use egui::{pos2, Event, Modifiers, PointerButton, Pos2, Rect};
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+const SIZE: egui::Vec2 = egui::vec2(1600.0, 1000.0);
+/// Esc presses a person gives before calling a tool or a window stuck.
+const ESC: usize = 4;
+
+/// (id or control, state or `*`, why nothing is seen).
+const QUIET: &[(&str, &str, &str)] = &[];
+/// (id or control, state or `*`, why Esc leaves something open).
+const STAYS: &[(&str, &str, &str)] = &[];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum St {
+    Empty,
+    /// The start screen over an empty project.
+    Start,
+    Project,
+    /// The sample house, nothing selected.
+    Sample,
+    /// The sample house with the first element of this table selected.
+    One(&'static str),
+    /// Every element of the compact project selected.
+    Many,
+    D3,
+    Section,
+    Sheet,
+    Schedule,
+    /// The wall tool after its first click.
+    HalfWay,
+    ReadOnly,
+    /// The right-click menu of a selected wall.
+    Menu,
+    Palette,
+}
+
+impl St {
+    fn name(self) -> String {
+        match self {
+            St::One(t) => format!("one {t}"),
+            s => format!("{s:?}").to_lowercase(),
+        }
+    }
+}
+
+fn sel_of(table: &str, id: i64) -> Sel {
+    match table {
+        "wall" => Sel::Wall(id),
+        "opening" => Sel::Opening(id),
+        "curtain_wall" => Sel::Curtain(id),
+        "slab" => Sel::Slab(id),
+        "room" => Sel::Room(id),
+        "mass" => Sel::Mass(id),
+        "mep_run" => Sel::Mep(id),
+        "comp" => Sel::Comp(id),
+        "roof" => Sel::Ext(structx::ROOF_CODE, id),
+        "stair" => Sel::Ext(structx::STAIR_CODE, id),
+        "railing" => Sel::Ext(structx::RAILING_CODE, id),
+        "grid" => Sel::Ext(structx::GRID_CODE, id),
+        t => Sel::Body(BodyKind::from_table(t).unwrap_or_else(|| panic!("no selection for {t}")), id),
+    }
+}
+
+/// The compact project as a file on the disk, one per process.
+fn saved_file() -> &'static PathBuf {
+    static FILE: OnceLock<PathBuf> = OnceLock::new();
+    FILE.get_or_init(|| {
+        let p = std::env::temp_dir().join(format!("ddc_press_{}.ddc", std::process::id()));
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.replace_model(project_model()).unwrap();
+        ed.save_project_as(&p).unwrap();
+        p
+    })
+}
+
+struct Rig {
+    a: EditorApp,
+    ctx: egui::Context,
+    t: f64,
+    nodes: Vec<(u64, Node)>,
+    windows: BTreeSet<String>,
+    shapes: Vec<egui::epaint::ClippedShape>,
+    /// Something went to the system: a link, the clipboard, a window command.
+    sent: bool,
+}
+
+impl Rig {
+    fn at(st: St) -> Rig {
+        let base = match st {
+            St::Empty | St::Start | St::Sample | St::One(_) => Scenario::Empty,
+            St::Menu => Scenario::Wall,
+            _ => Scenario::Project,
+        };
+        let mut a = if st == St::ReadOnly {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project_read_only(saved_file()).unwrap();
+            assert!(ed.project.read_only());
+            EditorApp::new(ed, None, "test".into())
+        } else {
+            app_for(base)
+        };
+        a.register_command("help.check_update", |a| a.ed.status = Some("not asked in tests".into()));
+        let ctx = new_ctx();
+        let (nodes, windows, shapes) = Default::default();
+        let mut r = Rig { a, ctx, t: 1.0, nodes, windows, shapes, sent: false };
+        r.rest();
+        match st {
+            St::Empty | St::Project | St::ReadOnly => {}
+            St::Start => r.a.open_start(),
+            St::Sample | St::One(_) => {
+                assert!(r.a.run("help.sample"));
+                r.rest();
+                assert!(ec::count(&r.a.ed.model, "wall") > 4, "the sample house is open");
+                if let St::One(table) = st {
+                    let id = *ec::ids(&r.a.ed.model, table).first().unwrap_or_else(|| panic!("the house has no {table}"));
+                    r.a.ed.selection = vec![sel_of(table, id)];
+                }
+            }
+            St::Many => {
+                let m = &r.a.ed.model;
+                let all = ["wall", "opening", "slab", "room", "roof", "col", "beam"];
+                r.a.ed.selection =
+                    all.iter().flat_map(|t| ec::ids(m, t).into_iter().map(|id| sel_of(t, id))).collect();
+            }
+            St::D3 => assert!(r.a.run("view.3d")),
+            St::Section => {
+                assert!(r.a.run("view.section_here"));
+                r.rest();
+                assert!(r.a.section.is_some(), "a section is on screen");
+            }
+            St::Sheet => ddc_app::sheet_view::open(ec::ids(&r.a.ed.model, "sheet")[0]),
+            St::Schedule => assert!(r.a.run("view.schedule")),
+            St::HalfWay => {
+                assert!(r.a.run("arch.wall"));
+                r.rest();
+                let at = r.a.plan.screen_of(r.a.plan.center).expect("the plan is drawn");
+                r.click(at, PointerButton::Primary);
+                r.rest();
+                assert_eq!(r.a.active_command(), Some("arch.wall"));
+            }
+            St::Menu => {
+                let at = r.a.plan.screen_of(r.a.plan.center).expect("the plan is drawn");
+                let was = r.nodes.len();
+                r.click(at, PointerButton::Secondary);
+                r.rest();
+                assert!(r.nodes.len() > was, "a right click opens the menu");
+            }
+            St::Palette => assert!(r.a.run("app.palette")),
+        }
+        r.rest();
+        if matches!(st, St::One(_) | St::Many) {
+            assert!(!r.a.ed.selection.is_empty(), "{}: the selection holds", st.name());
+        }
+        r
+    }
+
+    fn frame(&mut self, dt: f64, events: Vec<Event>) {
+        self.t += dt;
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+            time: Some(self.t),
+            events,
+            ..Default::default()
+        };
+        let a = &mut self.a;
+        let out = self.ctx.run(input, |c| a.ui(c, None));
+        self.shapes = out.shapes;
+        self.sent |= !out.platform_output.commands.is_empty()
+            || out.viewport_output.values().any(|v| !v.commands.is_empty());
+        self.windows.clear();
+        if let Some(u) = out.platform_output.accesskit_update {
+            let root = u.tree.as_ref().map(|tr| tr.root);
+            for (id, n) in &u.nodes {
+                if n.role() == Role::Window && Some(*id) != root {
+                    self.windows.insert(n.label().unwrap_or("").to_string());
+                }
+            }
+            self.nodes = u.nodes.into_iter().map(|(id, n)| (id.0, n)).collect();
+        }
+        if self.ctx.memory(|m| m.top_modal_layer()).is_some() {
+            self.windows.insert("<modal>".into());
+        }
+        if egui::Popup::is_any_open(&self.ctx) || self.a.quick.menu.is_some() {
+            self.windows.insert("<menu>".into());
+        }
+    }
+
+    /// Frames until two in a row draw the same picture; false when it never rests.
+    fn rest(&mut self) -> bool {
+        for _ in 0..24 {
+            let was = std::mem::take(&mut self.shapes);
+            self.frame(0.5, vec![]);
+            if self.shapes == was {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn click(&mut self, pos: Pos2, button: PointerButton) {
+        let ev = |pressed| Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
+        self.frame(0.05, vec![Event::PointerMoved(pos)]);
+        self.frame(0.05, vec![ev(true)]);
+        self.frame(0.05, vec![ev(false)]);
+        self.frame(0.05, vec![Event::PointerGone]);
+    }
+
+    fn esc(&mut self) {
+        for pressed in [true, false] {
+            let key = egui::Key::Escape;
+            let ev = Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+            self.frame(0.05, vec![ev]);
+        }
+    }
+
+    fn labels(&self) -> BTreeSet<String> {
+        let said = |n: &Node| [n.label().map(String::from), n.value().map(String::from)];
+        self.nodes.iter().flat_map(|(_, n)| said(n)).flatten().collect()
+    }
+
+    fn look(&self) -> Look {
+        let a = &self.a;
+        Look {
+            content: a.ed.model.content_hash().unwrap(),
+            uid: project_uid(&a.ed.model),
+            steps: a.ed.undo_len(),
+            windows: self.windows.clone(),
+            tool: a.active_command(),
+            selection: a.ed.selection.clone(),
+            view: (a.view3d, a.section, ddc_app::sheet_view::active(), ddc_app::drafting_view::active()),
+            said: (a.ed.status_seq, a.sh.toasts.history.len(), a.ed.status.clone()),
+            shapes: self.shapes.clone(),
+        }
+    }
+}
+
+struct Look {
+    content: u64,
+    uid: Option<String>,
+    steps: usize,
+    windows: BTreeSet<String>,
+    tool: Option<&'static str>,
+    selection: Vec<Sel>,
+    view: (bool, Option<i64>, Option<i64>, Option<i64>),
+    said: (u64, usize, Option<String>),
+    shapes: Vec<egui::epaint::ClippedShape>,
+}
+
+/// One line of the matrix.
+#[derive(Default)]
+struct Row {
+    state: String,
+    what: String,
+    /// Off with its reason, or empty.
+    off: String,
+    /// What a person sees change.
+    seen: Vec<String>,
+    esc: &'static str,
+    undo: &'static str,
+    faults: Vec<String>,
+}
+
+impl Row {
+    fn line(&self) -> String {
+        let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+        let verdict = if self.faults.is_empty() { "ok" } else { "FAULT" };
+        let seen = if self.seen.is_empty() { "-".to_string() } else { self.seen.join(", ") };
+        let faults = self.faults.join("; ");
+        let cells = [&*self.state, &*self.what, verdict, &*self.off, &*seen, self.esc, self.undo, &*faults];
+        format!("MATRIX\t{}\n", cells.map(clean).join("\t"))
+    }
+}
+
+fn listed(list: &[(&str, &str, &str)], what: &str, st: St) -> bool {
+    list.iter().any(|(w, s, _)| *w == what && (*s == "*" || *s == st.name()))
+}
+
+/// What the press left behind, then Esc, then one undo.
+fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue], row: &mut Row) {
+    if !r.rest() {
+        row.faults.push("the picture never comes to rest".into());
+    }
+    let now = r.look();
+    let swapped = now.uid != was.uid;
+    let changed = !swapped && now.content != was.content;
+    let opened: Vec<String> = now.windows.difference(&was.windows).cloned().collect();
+    let mut see = |on: bool, s: String| {
+        if on {
+            row.seen.push(s);
+        }
+    };
+    see(swapped, "another project".into());
+    see(changed, "model".into());
+    see(!opened.is_empty(), format!("opens {opened:?}"));
+    see(!was.windows.is_subset(&now.windows), "closes a window".into());
+    see(now.tool != was.tool, format!("tool {}", now.tool.unwrap_or("off")));
+    see(now.view != was.view, "view".into());
+    see(now.selection != was.selection, "selection".into());
+    see(now.said != was.said, format!("says {:?}", now.said.2.as_deref().unwrap_or("(notice)")));
+    see(r.sent, "goes to the system".into());
+    see(now.shapes != was.shapes, "picture".into());
+    if row.seen.is_empty() && !listed(QUIET, what, st) {
+        row.faults.push("nothing to see".into());
+    } else if !row.seen.is_empty() && listed(QUIET, what, st) {
+        row.faults.push("something is seen now, remove it from QUIET".into());
+    }
+    if let Some(s) = now.said.2.as_ref().filter(|s| now.said != was.said && !s.contains(' ')) {
+        if r.a.sh.cat.t(s) != **s {
+            row.faults.push(format!("raw key {s}"));
+        }
+    }
+    integrity(&r.a.ed.model, if swapped { &[] } else { base }, "after", &mut row.faults);
+
+    for _ in 0..ESC {
+        r.esc();
+    }
+    r.rest();
+    let after = r.look();
+    let left: Vec<&String> = opened.iter().filter(|w| after.windows.contains(*w)).collect();
+    let mut stuck = vec![];
+    if !left.is_empty() {
+        stuck.push(format!("{ESC} Esc leave {left:?} open"));
+    }
+    if let Some(t) = after.tool {
+        stuck.push(format!("{ESC} Esc leave {t} running"));
+    }
+    row.esc = if opened.is_empty() && now.tool.is_none() { "-" } else { "ends it" };
+    if !stuck.is_empty() {
+        row.esc = "stays";
+        if !listed(STAYS, what, st) {
+            row.faults.extend(stuck);
+        }
+    }
+    if after.content != now.content && !swapped {
+        row.faults.push("Esc changes the model".into());
+    }
+
+    row.undo = "-";
+    let by_undo = matches!(what, "edit.undo" | "edit.redo") || now.steps < was.steps;
+    if changed && !by_undo {
+        row.undo = "one step";
+        if now.steps != was.steps + 1 {
+            row.undo = "wrong";
+            row.faults.push(format!("{} undo steps for one press", now.steps as i64 - was.steps as i64));
+        }
+        r.a.run("edit.undo");
+        r.rest();
+        if r.a.ed.model.content_hash().unwrap() != was.content {
+            row.undo = "wrong";
+            row.faults.push("one undo does not bring the content back".into());
+        }
+        integrity(&r.a.ed.model, base, "after undo", &mut row.faults);
+    }
+}
+
+fn file_now() -> Vec<u8> {
+    std::fs::read(saved_file()).unwrap()
+}
+
+fn press_command(id: &str, st: St) -> Row {
+    let mut row = Row { state: st.name(), what: id.into(), ..Default::default() };
+    let disk = (st == St::ReadOnly).then(file_now);
+    let mut r = Rig::at(st);
+    let base = r.a.ed.model.check_integrity().unwrap_or_default();
+    let reg = Registry::builtin();
+    if !r.a.sh.ribbon.enabled(&reg, id) {
+        let why = r.a.sh.ribbon.blocked_reason(&reg, id).unwrap_or("").to_string();
+        if !why.trim().contains(' ') {
+            row.faults.push(format!("off without a reason: {why:?}"));
+        }
+        row.off = format!("off: {why}");
+    }
+    let was = r.look();
+    r.sent = false;
+    // the button is off, but a typed code or a chord still gets here
+    if !r.a.run(id) {
+        row.faults.push("no handler".into());
+    }
+    judge(&mut r, &was, st, id, &base, &mut row);
+    if disk.is_some_and(|d| d != file_now()) {
+        row.faults.push("the read-only file changed on the disk".into());
+    }
+    row
+}
+
+// ---------------------------------------------------------------- clicks
+
+#[derive(Clone, Debug)]
+struct Target {
+    tab: String,
+    role: Role,
+    label: String,
+    rect: Rect,
+}
+
+impl Target {
+    fn name(&self) -> String {
+        format!("{}/{:?} {:?} at {:.0},{:.0}", self.tab, self.role, self.label, self.rect.center().x, self.rect.center().y)
+    }
+}
+
+fn clickable(role: Role) -> bool {
+    use Role::*;
+    matches!(role, Button | CheckBox | RadioButton | ComboBox | Link | Tab | MenuItem | Switch)
+}
+
+/// The app in `st` with the ribbon on `tab` (empty: as it came).
+fn rig_on(st: St, tab: &str) -> Rig {
+    let mut r = Rig::at(st);
+    if !tab.is_empty() {
+        let known = r.a.sh.reg.tabs();
+        r.a.sh.ribbon.set_tab(tab, &known);
+        r.rest();
+    }
+    r
+}
+
+fn targets(r: &Rig, tab: &str) -> Vec<(u64, Target)> {
+    let screen = Rect::from_min_size(Pos2::ZERO, SIZE);
+    let mut v = vec![];
+    for (id, n) in &r.nodes {
+        let Some(b) = n.bounds().filter(|_| clickable(n.role())) else { continue };
+        let rect = Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32));
+        if !rect.is_positive() || !screen.contains(rect.center()) {
+            continue;
+        }
+        let label = n.label().or(n.value()).unwrap_or("").to_string();
+        v.push((*id, Target { tab: tab.into(), role: n.role(), label, rect }));
+    }
+    v
+}
+
+/// Clicks one control; `None` when something covers it.
+fn press_control(want: &Target, st: St) -> Option<Row> {
+    let mut row = Row { state: st.name(), what: want.name(), ..Default::default() };
+    let disk = (st == St::ReadOnly).then(file_now);
+    let mut r = rig_on(st, &want.tab);
+    let same = |t: &Target| t.role == want.role && t.label == want.label && t.rect.center().distance(want.rect.center()) < 2.0;
+    let Some((id, _)) = targets(&r, &want.tab).into_iter().find(|(_, t)| same(t)) else {
+        row.faults.push("the control is not there on a second look".into());
+        return Some(row);
+    };
+    let node = r.nodes.iter().find(|(k, _)| *k == id).map(|(_, n)| n.clone())?;
+    let base = r.a.ed.model.check_integrity().unwrap_or_default();
+    let quiet = r.labels();
+    let at = want.rect.center();
+    r.frame(0.05, vec![Event::PointerMoved(at)]);
+    r.frame(0.05, vec![]);
+    let under = r.ctx.interaction_snapshot(|s| s.contains_pointer.iter().any(|w| w.value() == id));
+    if !under {
+        return None;
+    }
+    if want.label.trim().is_empty() {
+        row.faults.push("a control without a name".into());
+    }
+    if node.is_disabled() {
+        for _ in 0..4 {
+            r.frame(0.5, vec![]);
+        }
+        let tip: Vec<String> = r.labels().difference(&quiet).filter(|s| **s != want.label).cloned().collect();
+        let why = node.description().map(String::from).unwrap_or_else(|| tip.join(" "));
+        if !why.trim().contains(' ') {
+            row.faults.push(format!("off without a reason: {why:?}"));
+        }
+        row.off = format!("off: {why}");
+        return Some(row);
+    }
+    r.frame(0.05, vec![Event::PointerGone]);
+    r.rest();
+    let was = r.look();
+    r.sent = false;
+    r.click(at, PointerButton::Primary);
+    // the shown tab, the picked radio: a second press has nothing to do
+    let on = node.is_selected() == Some(true)
+        || (want.role == Role::RadioButton && node.toggled() == Some(egui::accesskit::Toggled::True));
+    let mut found = Row::default();
+    judge(&mut r, &was, st, &want.label, &base, &mut found);
+    if on {
+        found.faults.retain(|f| f != "nothing to see");
+        row.off = "already on".into();
+    }
+    row.faults.extend(found.faults);
+    (row.seen, row.esc, row.undo) = (found.seen, found.esc, found.undo);
+    if disk.is_some_and(|d| d != file_now()) {
+        row.faults.push("the read-only file changed on the disk".into());
+    }
+    Some(row)
+}
+
+// ---------------------------------------------------------------- the matrix
+
+/// Runs `jobs` side by side, prints their lines and fails with the faults.
+fn matrix<T: Clone + Send + 'static>(st: St, jobs: Vec<(String, T)>, press: fn(&T, St) -> Option<Row>) {
+    let (mut out, mut bad, mut covered) = (String::new(), vec![], 0);
+    for chunk in jobs.chunks(PAR) {
+        let runs: Vec<_> = chunk
+            .iter()
+            .map(|(name, j)| {
+                let j = j.clone();
+                (name, on_thread(format!("{}:{name}", st.name()), move || press(&j, st)))
+            })
+            .collect();
+        for (name, h) in runs {
+            let row = match h.join() {
+                Ok(Some(row)) => row,
+                Ok(None) => {
+                    covered += 1;
+                    continue;
+                }
+                Err(p) => Row {
+                    state: st.name(),
+                    what: name.clone(),
+                    faults: vec![format!("panicked: {}", panic_text(&*p))],
+                    ..Default::default()
+                },
+            };
+            if !row.faults.is_empty() {
+                bad.push(format!("{} [{}]: {}", row.state, row.what, row.faults.join("; ")));
+            }
+            out += &row.line();
+        }
+    }
+    use std::io::Write;
+    // straight to the stream: the harness keeps only the output of failed tests
+    let _ = std::io::stderr().lock().write_all(out.as_bytes());
+    eprintln!("{}: {} pressed, {covered} covered by something", st.name(), jobs.len() - covered);
+    assert!(!jobs.is_empty(), "nothing was pressed");
+    assert!(bad.is_empty(), "{} faults of {} presses:\n{}", bad.len(), jobs.len(), bad.join("\n"));
+}
+
+fn commands(st: St) {
+    isolate();
+    let jobs = swept().into_iter().map(|id| (id.clone(), id)).collect();
+    matrix(st, jobs, |id: &String, st| Some(press_command(id, st)));
+}
+
+/// Every control on the screen, on each ribbon tab of `tabs` (the frame around it only once).
+fn controls(st: St, tabs: &'static [&'static str]) {
+    isolate();
+    let seen = on_thread(format!("look:{}", st.name()), move || {
+        let mut all: Vec<Target> = vec![];
+        for tab in tabs {
+            for (_, t) in targets(&rig_on(st, tab), tab) {
+                let known = |o: &Target| o.role == t.role && o.label == t.label && o.rect.center().distance(t.rect.center()) < 2.0;
+                if !all.iter().any(known) {
+                    all.push(t);
+                }
+            }
+        }
+        all
+    });
+    let jobs = seen.join().unwrap().into_iter().map(|t| (t.name(), t)).collect();
+    matrix(st, jobs, press_control);
+}
+
+macro_rules! presses {
+    ($run:ident: $($name:ident $st:expr $(, $tabs:expr)?;)*) => { $(#[test] fn $name() { $run($st $(, $tabs)?); })* };
+}
+
+presses! { commands:
+    every_command_on_an_empty_plan St::Empty;
+    every_command_on_a_plan St::Project;
+    every_command_on_the_sample_house St::Sample;
+    every_command_on_one_wall St::One("wall");
+    every_command_on_one_opening St::One("opening");
+    every_command_on_one_curtain_wall St::One("curtain_wall");
+    every_command_on_one_floor St::One("slab");
+    every_command_on_one_roof St::One("roof");
+    every_command_on_one_ceiling St::One("ceiling");
+    every_command_on_one_column St::One("col");
+    every_command_on_one_beam St::One("beam");
+    every_command_on_one_stair St::One("stair");
+    every_command_on_one_railing St::One("railing");
+    every_command_on_one_room St::One("room");
+    every_command_on_one_pipe_run St::One("mep_run");
+    every_command_on_one_component St::One("comp");
+    every_command_on_one_mass St::One("mass");
+    every_command_on_one_grid St::One("grid");
+    every_command_on_many St::Many;
+    every_command_on_the_3d_view St::D3;
+    every_command_on_a_section St::Section;
+    every_command_on_a_sheet St::Sheet;
+    every_command_on_a_schedule St::Schedule;
+    every_command_on_a_wall_half_drawn St::HalfWay;
+    every_command_on_a_read_only_file St::ReadOnly;
+}
+
+const TABS: &[&str] = &ddc_ui::commands::TAB_ORDER;
+const AS_IT_CAME: &[&str] = &[""];
+
+presses! { controls:
+    every_button_on_the_start_screen St::Start, AS_IT_CAME;
+    every_button_on_an_empty_plan St::Empty, AS_IT_CAME;
+    every_button_on_each_ribbon_tab St::Project, TABS;
+    every_button_on_one_wall St::One("wall"), AS_IT_CAME;
+    every_button_on_one_room St::One("room"), AS_IT_CAME;
+    every_button_on_one_component St::One("comp"), AS_IT_CAME;
+    every_button_on_many St::Many, AS_IT_CAME;
+    every_button_on_the_3d_view St::D3, AS_IT_CAME;
+    every_button_on_a_section St::Section, AS_IT_CAME;
+    every_button_on_a_sheet St::Sheet, AS_IT_CAME;
+    every_button_on_a_schedule St::Schedule, AS_IT_CAME;
+    every_button_on_a_wall_half_drawn St::HalfWay, AS_IT_CAME;
+    every_button_on_a_read_only_file St::ReadOnly, AS_IT_CAME;
+    every_button_on_the_right_click_menu St::Menu, AS_IT_CAME;
+    every_button_on_the_palette St::Palette, AS_IT_CAME;
+}
+
+/// The matrix sees a mute button and a tool that ignores Esc.
+#[test]
+fn the_press_matrix_catches_a_dead_command() {
+    isolate();
+    let h = on_thread("press.self".into(), || {
+        let mut r = Rig::at(St::Project);
+        r.a.register_command("view.zoom_fit", |_| {});
+        let was = r.look();
+        let mut row = Row::default();
+        r.sent = false;
+        r.a.run("view.zoom_fit");
+        judge(&mut r, &was, St::Project, "view.zoom_fit", &[], &mut row);
+        row.faults
+    });
+    assert_eq!(h.join().unwrap(), ["nothing to see"]);
+}
