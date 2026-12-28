@@ -580,6 +580,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         .map(|(i, &(n, l, t))| {
             let mut g = Group::new(n, l, t);
             g.fixed = user[i].is_some();
+            g.custom = groups[i].custom.clone();
             g
         })
         .collect();
@@ -771,13 +772,24 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         sc::why_of("bearing_stress")
     ));
     extra.push(format!("footings: plan from the service reaction over {} kPa [soil]; {}", r.get("soil"), sc::why_of("soil")));
+    let mut des = des;
     if let Some(rd) = &rdes {
+        let part = |i: usize| if rgroups[i].fixed { "given by the script".to_string() } else { sc::text_of(&rgroups[i]) };
+        if let Some(d) = &mut des {
+            d.ok &= rd.ok;
+            d.notes.extend(rd.notes.iter().map(|n| format!("approach ramps: {n}")));
+            if let Some(e) = &rd.failed {
+                d.notes.push(format!("approach ramps: check skipped ({e})"));
+            }
+        }
         if rd.failed.is_none() {
             extra.push(format!(
-                "ramps: slope {:.1} %, {} bays of {:.1} m on piers where the deck is above 2 m; girder ratio {:.2}, deflection {:.0} of {:.0} mm",
+                "ramps: slope {:.1} %, {} bays of {:.1} m on piers where the deck is above 2 m; girder {}, cross beam {}, ratio {:.2}, deflection {:.0} of {:.0} mm",
                 slope * 100.0,
                 ramp.as_ref().map_or(0, |x| x.xs.len() - 1),
                 ramp_bay,
+                part(0),
+                part(1),
                 rd.util_max,
                 rd.defl * 1e3,
                 rd.limit * 1e3
@@ -1063,6 +1075,7 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
     if user[H_BOTTOM].is_none() && user[H_CHORD].is_some() {
         user[H_BOTTOM] = user[H_CHORD].clone();
         groups[H_BOTTOM].fixed = true;
+        groups[H_BOTTOM].custom = groups[H_CHORD].custom.clone();
     }
     if z - depth < 0.5 {
         return err("space_frame: height must leave 0.5 m under the bottom chords");
