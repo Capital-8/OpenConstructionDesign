@@ -263,7 +263,7 @@ fn patched(data: &JsValue) -> Result<Patched, String> {
 }
 
 /// A running patch; dropped, it ends its worker and its answer is not heard.
-pub struct PatchRun {
+pub(crate) struct PatchRun {
     worker: Option<web_sys::Worker>,
     ctl: Arc<Progress>,
 }
@@ -280,7 +280,7 @@ impl Drop for PatchRun {
 
 impl PatchRun {
     /// The answer once it is there; until then `to` shows how far the worker is.
-    pub fn poll(&mut self, to: &Progress) -> Option<Result<Patched, String>> {
+    pub(crate) fn poll(&mut self, to: &Progress) -> Option<Result<Patched, String>> {
         let (done, total) = self.ctl.counts();
         to.set_bytes(self.ctl.is_bytes());
         to.set_total(total);
@@ -297,7 +297,7 @@ fn answer(id: u64, r: Result<Patched, String>) {
 
 /// Patches the chosen file `src` with the edits of the project `model` in a worker of its own; in
 /// the page, which holds still for it, where the browser refuses a worker.
-pub fn patch(a: &mut EditorApp, model: Vec<u8>, key: &str, src: &Path, name: &str) -> PatchRun {
+pub(crate) fn patch(a: &mut EditorApp, model: Vec<u8>, key: &str, src: &Path, name: &str) -> PatchRun {
     let id = PATCH.get() + 1;
     PATCH.set(id);
     let ctl = Progress::new();

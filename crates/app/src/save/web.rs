@@ -116,8 +116,13 @@ fn name_of(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
 }
 
-fn source(m: &Model) -> Option<SourceFile> {
-    m.source_files().ok()?.into_iter().find(|s| s.format.eq_ignore_ascii_case(FORMAT))
+fn source(m: &Model) -> Result<Option<SourceFile>, String> {
+    let all = m.source_files().map_err(|e| e.to_string())?;
+    Ok(all.into_iter().find(|s| s.format.eq_ignore_ascii_case(FORMAT)))
+}
+
+fn failed(a: &mut EditorApp, e: &str) {
+    a.ed.status = Some(a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", e)]));
 }
 
 /// Save to IFC, Save as and Export IFC in the page.
@@ -125,8 +130,10 @@ pub(super) fn save(a: &mut EditorApp) {
     if web_files::saving() {
         return status(a, "job.busy");
     }
-    let Some(s) = source(&a.ed.model) else {
-        return fresh(a);
+    let s = match source(&a.ed.model) {
+        Ok(Some(s)) => s,
+        Ok(None) => return fresh(a),
+        Err(e) => return failed(a, &e),
     };
     match crate::web_io::original(&s) {
         Some(file) => from(a, &s.source, &file),
@@ -178,6 +185,10 @@ pub(crate) fn from(a: &mut EditorApp, key: &str, src: &Path) {
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, c: &Progress| {
             if run.is_none() {
+                // another project was opened before the patch began
+                if !a.ed.is_same_model(mark) {
+                    return Err(CANCELLED.into());
+                }
                 let model = a.ed.model.to_bytes().map_err(|e| e.to_string())?;
                 run = Some(begin(a, model, &key, &src, &out1));
             }
@@ -209,7 +220,12 @@ pub(crate) fn from(a: &mut EditorApp, key: &str, src: &Path) {
         let got = end.borrow_mut().take();
         match (r, got) {
             (Err(e), _) if e == CANCELLED => status(a, "job.cancelled"),
-            (Err(e), _) => a.ed.status = Some(a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)])),
+            (Err(e), _) => failed(a, &e),
+            // the file is the one asked for; its report has no place in another project
+            (Ok(()), Some(End::Saved(_))) if !a.ed.is_same_model(mark) => {
+                a.ed.status = Some(a.sh.cat.tf("data_export.web.saved", &[("file", &out3)]));
+            }
+            (Ok(()), Some(End::Ask(_))) if !a.ed.is_same_model(mark) => status(a, "job.cancelled"),
             (Ok(()), Some(End::Saved(rep))) => saved(a, rep, &out3),
             (Ok(()), Some(End::Ask(why))) => a.save.web_ask = Some(Ask { name, why, mark }),
             (Ok(()), _) => {}
@@ -228,17 +244,27 @@ fn saved(a: &mut EditorApp, rep: SaveReport, file: &str) {
 }
 
 /// The person picks the original again; the patch compares its hash with the imported file's.
-fn choose(a: &mut EditorApp) {
-    crate::web_io::choose(a, &[FORMAT.to_string()], false, true, |a, files| {
+fn choose(a: &mut EditorApp, mark: SaveMark) {
+    crate::web_io::choose(a, &[FORMAT.to_string()], false, true, move |a, files| {
         // a closed file dialog leaves the question open
         let Some(file) = files.and_then(|f| f.into_iter().next()) else {
             return;
         };
-        a.save.web_ask = None;
-        if let Some(s) = source(&a.ed.model) {
-            from(a, &s.source, &file);
-        }
+        chosen(a, mark, &file);
     });
+}
+
+/// The picked original goes to the project that asked for it, never to one opened meanwhile.
+fn chosen(a: &mut EditorApp, mark: SaveMark, file: &Path) {
+    if !a.ed.is_same_model(mark) {
+        return;
+    }
+    a.save.web_ask = None;
+    match source(&a.ed.model) {
+        Ok(Some(s)) => from(a, &s.source, file),
+        Ok(None) => {}
+        Err(e) => failed(a, &e),
+    }
 }
 
 /// The question whether to write a new file: shown before anything is downloaded.
@@ -251,6 +277,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context) {
         a.save.web_ask = None;
         return;
     }
+    let mark = ask.mark;
     let c = &a.sh.cat;
     let name = [("name", ask.name.as_str())];
     let reason = match &ask.why {
@@ -278,7 +305,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context) {
         a.save.web_ask = None;
         fresh(a);
     } else if pick {
-        choose(a);
+        choose(a, mark);
     } else if cancel || !open {
         a.save.web_ask = None;
     }
@@ -355,7 +382,7 @@ mod tests {
     fn the_page_patches_the_opened_ifc_as_the_desktop_does() {
         for id in COMMANDS {
             page(&id.replace('.', "-"), |a, src| {
-                let key = source(&a.ed.model).unwrap().source;
+                let key = source(&a.ed.model).unwrap().unwrap().source;
                 let desk = src.with_file_name("desk.ifc");
                 patch::patch_checked(&a.ed.model, &key, src, &desk, &Progress::new()).unwrap();
                 let was = std::fs::read(src).unwrap();
@@ -396,7 +423,7 @@ mod tests {
     #[test]
     fn a_file_that_is_not_the_original_is_refused_and_the_question_comes() {
         page("other", |a, src| {
-            let key = source(&a.ed.model).unwrap().source;
+            let key = source(&a.ed.model).unwrap().unwrap().source;
             let text = std::fs::read_to_string(src).unwrap();
             std::fs::write(src, text.replace("Kept by the save", "Someone else")).unwrap();
             from(a, &key, src);
@@ -449,6 +476,43 @@ mod tests {
             a.save.web_ask = Some(Ask { name: "a.ifc".into(), why: Why::Missing, mark: a.ed.save_mark() });
             a.ed.new_project().unwrap();
             let _ = egui::Context::default().run(egui::RawInput::default(), |c| window(a, c));
+            assert_eq!(asked(a), None);
+        });
+    }
+
+    #[test]
+    fn a_patch_that_ends_in_another_project_leaves_no_report_there() {
+        page("switched", |a, _| {
+            assert!(a.run("file.save_ifc"));
+            pump(a);
+            pump(a);
+            a.ed.new_project().unwrap();
+            settle(a);
+            assert_eq!(downloaded().len(), 1, "the file asked for is lost");
+            assert!(a.save.report.is_none(), "the report of the other project");
+        });
+    }
+
+    #[test]
+    fn a_project_opened_before_the_patch_began_is_not_saved_instead() {
+        page("early", |a, src| {
+            let mark = a.ed.save_mark();
+            assert!(a.run("file.save_ifc"));
+            a.ed.new_project().unwrap();
+            settle(a);
+            assert!(downloaded().is_empty());
+            chosen(a, mark, src);
+            assert!(!saving(), "the picked file starts a save in another project");
+        });
+    }
+
+    #[test]
+    fn a_source_list_that_cannot_be_read_is_an_error_and_not_a_new_file() {
+        page("unread", |a, _| {
+            a.ed.model.sql().execute_batch("PRAGMA foreign_keys=OFF; DROP TABLE src_file").unwrap();
+            assert!(a.run("file.save_ifc"));
+            settle(a);
+            assert!(downloaded().is_empty());
             assert_eq!(asked(a), None);
         });
     }
