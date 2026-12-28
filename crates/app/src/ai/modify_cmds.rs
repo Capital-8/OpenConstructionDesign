@@ -73,6 +73,8 @@ fn count(a: &J) -> Result<usize, String> {
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
     ddc_model::take_loose_railings();
     ddc_model::take_left_open();
+    // kept per thread: only the problems of this call are reported
+    ddc_model::take_follow_problems();
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
     let corners = crate::status::left_open_text(&ddc_model::take_left_open());
@@ -98,20 +100,18 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     if let Some(t) = corners {
         done.reply.text = with_field(&done.reply.text, "corners", &t);
     }
+    if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
+        done.reply.text = with_field(&done.reply.text, "network", &t);
+    }
     Ok(done)
 }
 
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, String> {
     let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
-    // kept per thread: only the problems of this call are reported
-    ddc_model::take_follow_problems();
     super::modify_plan::take_load_answer();
     let mut done = add_op(c, a, cx, PlanOp::Modify { target, act })?;
     if let Some(t) = super::modify_plan::take_load_answer() {
         done.reply.text = with_field(&done.reply.text, "loads", &t);
-    }
-    if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
-        done.reply.text = with_field(&done.reply.text, "network", &t);
     }
     Ok(done)
 }

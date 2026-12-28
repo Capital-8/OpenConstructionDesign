@@ -1805,7 +1805,19 @@ pub static FIELDS: &[Field] = &[
     field!("curtain_wall", "even_spacing", "list", "[u|v,...] directions", [], cw_even_get, cw_even_set),
     field!("curtain_wall", "grid_lines", "list", LINES_FORM, [], cw_lines_get, cw_lines_set),
     level!("mep_run", Model::mep_run, run_w),
-    plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
+    field!("mep_run", "system", "int", "system id; what the run is joined to goes with it", ["system"],
+        |m, id| Ok(m.mep_run(id)?.system.text()),
+        |m, id, t| super::mep::set_system(m, id, read::<i64>(t)? as f64)),
+    field!("mep_run", "end_elevation", "length", "m, height of the last point; the start stays, level legs share the fall", [],
+        |m, id| Ok(m.mep_run(id)?.points.last().map_or(0.0, |p| p.2).text()),
+        |m, id, t| {
+            let (s, z) = (m.mep_run(id)?, read::<f64>(t)?);
+            if s.points.last().is_some_and(|p| (p.2 - z).abs() < 1e-9) {
+                return Ok(());
+            }
+            let r = ddc_model::with_run_end_z(&s, z).and_then(|s| m.mep_set_run(id, &s));
+            r.map_err(|e| Error::Invalid(super::mep::explain(&e)))
+        }),
     field!("mep_run", "dn", "int", "mm", ["dn"],
         |m, id| {
             let s = m.mep_run(id)?;

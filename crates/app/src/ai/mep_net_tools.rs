@@ -172,7 +172,42 @@ pub(super) fn run_facts(m: &Model, run: i64, lang: &str) -> Option<J> {
         "flow_unit": flow_unit(&s),
         "speed_m_s": r.speed.map(fmt::num),
         "findings": findings,
+        "joints": joints(m, run),
     }))
+}
+
+/// What the run is joined to from its start to its end, points in metres.
+fn joints(m: &Model, run: i64) -> Vec<J> {
+    let at = |a: ddc_model::JointAt| match a {
+        ddc_model::JointAt::Start => "start",
+        ddc_model::JointAt::Branch => "branch",
+        ddc_model::JointAt::End => "end",
+    };
+    let one = |j: ddc_model::RunJoint| {
+        let mut to: Vec<String> = j.runs.iter().map(|r| format!("mep:{r}")).collect();
+        to.extend(j.port.iter().map(|(comp, name)| format!("comp:{comp} {}", fmt::text(name))));
+        let state = if j.open() { "open" } else if j.capped { "capped" } else { "joined" };
+        json!({"at": at(j.at), "point_m": [fmt::num(j.point.0), fmt::num(j.point.1), fmt::num(j.point.2)], "state": state, "to": to})
+    };
+    m.mep_run_joints(run).unwrap_or_default().into_iter().map(one).collect()
+}
+
+/// Each run as stored, to tell which ones an edit of another run changed.
+pub(super) type RunRows = std::collections::BTreeMap<i64, String>;
+
+pub(super) fn run_rows(m: &Model) -> RunRows {
+    let one = |id: i64| Some((id, format!("{:?}", m.mep_run(id).ok()?)));
+    m.mep_runs(None).unwrap_or_default().into_iter().filter_map(one).collect()
+}
+
+/// The other runs that changed since `before`, all counted, the first 20 named.
+pub(super) fn runs_changed_too(m: &Model, before: &RunRows, edited: i64) -> Option<String> {
+    let now = run_rows(m);
+    let ids: Vec<i64> = before.iter().filter(|(id, r)| **id != edited && now.get(*id) != Some(*r)).map(|x| *x.0).collect();
+    let names: Vec<String> = ids.iter().take(20).map(|id| format!("mep:{id}")).collect();
+    let more = ids.len().saturating_sub(names.len());
+    let tail = if more > 0 { format!(", and {more} more") } else { String::new() };
+    (!ids.is_empty()).then(|| format!("{} connected runs changed too: {}{tail}", ids.len(), names.join(", ")))
 }
 
 fn params(k: SystemKind) -> Vec<J> {

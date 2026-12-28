@@ -4,7 +4,7 @@
 //! the element API (`elem::api`), the same list the properties panel shows.
 
 use super::fmt::{self, Out};
-use super::modify_cmds::{add_op, with_json};
+use super::modify_cmds::{add_op, with_field, with_json};
 use super::modify_plan::ToolAct;
 use super::plan::PlanOp;
 use super::session::{Core, Done};
@@ -288,9 +288,13 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         }
     }
     let (was, unit) = (row.value.clone(), row.unit.clone());
+    let runs = (f.table == "mep_run").then(|| super::mep_net_tools::run_rows(&c.ed.model));
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name: name.clone(), value, scope }))?;
     let now = list(c, f, id)?.into_iter().find(|r| r.name == name).and_then(|r| r.value);
     done.reply.text = with_json(&done.reply.text, "set", &set_facts(&name, was, now, &unit));
+    if let Some(t) = runs.and_then(|b| super::mep_net_tools::runs_changed_too(&c.ed.model, &b, id)) {
+        done.reply.text = with_field(&done.reply.text, "connected", &t);
+    }
     Ok(done)
 }
 

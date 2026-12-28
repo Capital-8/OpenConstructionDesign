@@ -70,7 +70,7 @@ fn run_system(m: &Model, id: i64) -> Result<f64, Error> {
 
 /// A run keeps its network kind: a duct system takes no pipe, so the refusal says which kind
 /// the run is and the picker stays as it was.
-fn set_system(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
+pub(super) fn set_system(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     let s = m.mep_run(id)?;
     let Some(sys) = m.mep_systems()?.into_iter().find(|x| x.id == v as i64) else {
         return refuse(tr("mep.row.no_system", &[]));
