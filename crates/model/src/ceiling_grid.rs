@@ -9,7 +9,8 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Model};
+use crate::ops::Inv;
+use crate::{CeilingSpec, Error, Model};
 
 /// Property of a ceiling holding its [`CeilingGrid`] (JSON).
 pub const CEILING_GRID: &str = "DDC_Ceiling.Grid";
@@ -270,6 +271,128 @@ pub(crate) fn transform(
     Ok(())
 }
 
+/// The stored grid `text` moved by `dx`, `dy`; None when it is unreadable or stays in place.
+pub(crate) fn shifted(text: &str, dx: f64, dy: f64) -> Option<String> {
+    if dx == 0.0 && dy == 0.0 {
+        return None;
+    }
+    let g = serde_json::from_str::<CeilingGrid>(text).ok()?;
+    serde_json::to_string(&CeilingGrid { origin: (g.origin.0 + dx, g.origin.1 + dy), ..g }).ok()
+}
+
+type Rings = [Vec<(f64, f64)>];
+
+/// A move, turn or mirror by the images of an edge: start, direction, normal before and after.
+struct Rigid([V2; 3], [V2; 3]);
+
+impl Rigid {
+    fn v(&self, d: V2) -> V2 {
+        self.1[1] * d.dot(self.0[1]) + self.1[2] * d.dot(self.0[2])
+    }
+
+    fn p(&self, p: V2) -> V2 {
+        self.1[0] + self.v(p - self.0[0])
+    }
+
+    /// The motion that takes the outline `a` to `b` point by point; None: another shape, or no motion.
+    fn between(a: &Rings, b: &Rings) -> Option<Rigid> {
+        if a.len() != b.len() || a.iter().zip(b).any(|(x, y)| x.len() != y.len()) {
+            return None;
+        }
+        let pairs: Vec<(V2, V2)> =
+            a.iter().flatten().zip(b.iter().flatten()).map(|(p, q)| (v2(p.0, p.1), v2(q.0, q.1))).collect();
+        if pairs.iter().all(|(p, q)| (*p - *q).len() < 1e-9) {
+            return None;
+        }
+        let (a0, b0) = *pairs.first()?;
+        let far = pairs.iter().max_by(|x, y| (x.0 - a0).len().total_cmp(&(y.0 - a0).len()))?;
+        let (da, db) = (far.0 - a0, far.1 - b0);
+        if da.len() < 1e-6 || db.len() < 1e-6 {
+            return None;
+        }
+        let (u, w) = (da * (1.0 / da.len()), db * (1.0 / db.len()));
+        [1.0, -1.0].into_iter().find_map(|side| {
+            let r = Rigid([a0, u, v2(-u.y, u.x)], [b0, w, v2(-w.y, w.x) * side]);
+            pairs.iter().all(|(p, q)| (r.p(*p) - *q).len() < 1e-6).then_some(r)
+        })
+    }
+}
+
+/// The grid of ceiling `from` for ceiling `id`, itself or its copy, whose outline goes from `was`
+/// to `now`: it follows a moved, turned or mirrored outline and stays under one of another shape.
+pub(crate) fn follow(db: &Connection, mut inv: Inv, from: i64, id: i64, was: &Rings, now: &Rings) -> Result<Inv, Error> {
+    let Some(g) = read(db, from)? else { return Ok(inv) };
+    let by = Rigid::between(was, now);
+    if from == id && by.is_none() {
+        return Ok(inv);
+    }
+    inv = inv.then(crate::imported::prop_restore(db, "ceiling", id, CEILING_GRID)?);
+    put(db, id, &g)?;
+    if let Some(r) = by {
+        let xy = |v: V2| (v.x, v.y);
+        transform(db, id, |p| xy(r.p(v2(p.0, p.1))), |d| xy(r.v(v2(d.0, d.1))))?;
+    }
+    Ok(inv)
+}
+
+fn put(db: &Connection, id: i64, g: &CeilingGrid) -> Result<(), Error> {
+    db.execute("DELETE FROM prop WHERE kind='ceiling' AND ref=?1 AND key=?2", params![id, CEILING_GRID])?;
+    db.execute(
+        "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('ceiling',?1,?2,?3,'')",
+        params![id, CEILING_GRID, serde_json::to_string(g)?],
+    )?;
+    Ok(())
+}
+
+/// Ceiling `id` less the columns that pass its height; None when none does. A column that would
+/// part the ceiling in two stays in it.
+fn off_columns(db: &Connection, id: i64) -> Result<Option<CeilingSpec>, Error> {
+    let xy = |r: &[V2]| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
+    let mut rings: Vec<Vec<V2>> = crate::shafts::ceiling_rings(db, id)?
+        .iter()
+        .map(|r| r.iter().map(|p| v2(p.0, p.1)).collect())
+        .collect();
+    let Some((lo, hi)) = bounds(std::slice::from_ref(&rings)) else { return Ok(None) };
+    let z = crate::shafts::ceiling_z(db, id)?.0;
+    let (level, slab_type, height) = db.query_row("SELECT level, stype, height FROM ceiling WHERE id=?1", [id], |r| {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+    })?;
+    let spec = |rings: &[Vec<V2>]| CeilingSpec {
+        level,
+        slab_type,
+        height,
+        outer: xy(&rings[0]),
+        holes: rings[1..].iter().map(|r| xy(r)).collect(),
+    };
+    let net = |rings: &[Vec<V2>]| {
+        let a = |r: &Vec<V2>| poly::area(r).abs();
+        rings.split_first().map_or(0.0, |(o, hs)| a(o) - hs.iter().map(a).sum::<f64>())
+    };
+    // no section reaches further from its column's point than this, m
+    const REACH: f64 = 5.0;
+    let near: Vec<i64> = db
+        .prepare("SELECT id FROM col WHERE x BETWEEN ?1 AND ?2 AND y BETWEEN ?3 AND ?4 ORDER BY id")?
+        .query_map(params![lo.x - REACH, hi.x + REACH, lo.y - REACH, hi.y + REACH], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut cut = false;
+    for c in near {
+        let Some((foot, z0, z1)) = crate::structure::column_section(db, c)? else { continue };
+        if z0 >= z || z1 <= z || foot.len() < 3 {
+            continue;
+        }
+        let Some(parts) = poly::subtract(&rings, &[foot]) else { continue };
+        let mut parts: Vec<Vec<Vec<V2>>> =
+            parts.into_iter().map(|(o, hs)| std::iter::once(o).chain(hs).collect()).collect();
+        parts.retain(|p| net(p) > 1e-4);
+        let [part] = &parts[..] else { continue };
+        if net(&rings) - net(part) > 1e-4 && crate::shafts::check_ceiling(db, &spec(part), Some(id)).is_ok() {
+            rings = part.clone();
+            cut = true;
+        }
+    }
+    Ok(cut.then(|| spec(&rings)))
+}
+
 impl Model {
     /// Tile grid of a ceiling, if it has one.
     pub fn ceiling_grid(&self, id: i64) -> Result<Option<CeilingGrid>, Error> {
@@ -282,7 +405,8 @@ impl Model {
         Ok(crate::cuts::ceiling_cut(&self.db, id)?.map_or(g, |c| g.started(&c.pieces, start)))
     }
 
-    /// Sets or removes the tile grid of ceiling `id`: one undo step.
+    /// Sets or removes the tile grid of ceiling `id`: one undo step. A first grid also cuts the
+    /// columns that pass the ceiling out of its outline.
     pub fn set_ceiling_grid(&mut self, id: i64, g: Option<&CeilingGrid>) -> Result<(), Error> {
         let Some(cut) = crate::cuts::ceiling_cut(&self.db, id)? else {
             return Err(Error::Invalid(format!("no such ceiling {id}")));
@@ -297,6 +421,20 @@ impl Model {
             }
             None => None,
         };
+        if let (Some(g), None) = (g, read(&self.db, id)?) {
+            if let Some(s) = off_columns(&self.db, id)? {
+                return self.op("ceiling_edit", |db| {
+                    let inv = Inv::default()
+                        .delete("ceiling_vertex", "ceiling", id)
+                        .restore(db, "ceiling", "id", id)?
+                        .restore(db, "ceiling_vertex", "ceiling", id)?
+                        .then(crate::imported::prop_restore(db, "ceiling", id, CEILING_GRID)?);
+                    crate::shafts::write_ceiling(db, &s, Some(id))?;
+                    put(db, id, g)?;
+                    Ok(((), id, inv))
+                });
+            }
+        }
         self.set_prop("ceiling", id, CEILING_GRID, text.map(|t| (Value::Text(t), "")))
     }
 
@@ -312,7 +450,7 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CeilingSpec, LayerSpec, Target};
+    use crate::{LayerSpec, Target};
 
     type Ring = Vec<(f64, f64)>;
 
@@ -458,5 +596,82 @@ mod tests {
         }
         assert_eq!(m.ceiling_grid(id).unwrap(), None);
         assert!(m.set_ceiling_grid(999, Some(&TILE)).is_err());
+    }
+
+    #[test]
+    fn a_pasted_ceiling_keeps_its_tiles_in_place() {
+        let (mut m, id) = hung(rect(0.0, 0.0, 5.6, 3.6), vec![]);
+        let t0 = lay(&mut m, id, TILE, GridStart::Centre);
+        let g0 = m.ceiling_grid(id).unwrap().unwrap();
+        let clip = m.clip_copy(&[("ceiling", id)]).unwrap();
+        // 0.25 m off the module, so tiles left behind would be cut another way
+        let o = crate::PasteOpts { dx: 10.25, dy: 5.1, level: crate::PlaceLevel::Same };
+        let made = m.clip_paste(&clip, &o).unwrap().created;
+        let c = made.iter().find(|c| c.0 == "ceiling").unwrap().1;
+        let g = m.ceiling_grid(c).unwrap().unwrap();
+        near(g.origin.0, g0.origin.0 + 10.25);
+        near(g.origin.1, g0.origin.1 + 5.1);
+        let t = m.ceiling_tiles(c).unwrap().unwrap();
+        assert_eq!((t.full, t.cut), (t0.full, t0.cut));
+        assert_eq!(m.ceiling_grid(id).unwrap(), Some(g0));
+    }
+
+    #[test]
+    fn the_grid_follows_an_outline_written_anew_in_another_place() {
+        let (mut m, id) = hung(rect(0.0, 0.0, 5.6, 3.6), vec![]);
+        let t0 = lay(&mut m, id, TILE, GridStart::Centre);
+        let g0 = m.ceiling_grid(id).unwrap().unwrap();
+        let (level, slab_type) = m
+            .sql()
+            .query_row("SELECT level, stype FROM ceiling WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        let at = |f: fn((f64, f64)) -> (f64, f64)| CeilingSpec {
+            level,
+            slab_type,
+            height: 2.9,
+            outer: rect(0.0, 0.0, 5.6, 3.6).into_iter().map(f).collect(),
+            holes: vec![],
+        };
+        // a copy turned a quarter and shifted
+        let c = m.add_ceiling_copy(id, &at(|p| (10.25 - p.1, p.0))).unwrap();
+        let g = m.ceiling_grid(c).unwrap().unwrap();
+        near(g.origin.0, 10.25 - g0.origin.1);
+        near(g.origin.1, g0.origin.0);
+        let t = m.ceiling_tiles(c).unwrap().unwrap();
+        assert_eq!((t.full, t.cut), (t0.full, t0.cut));
+        m.undo().unwrap();
+        assert_eq!(m.ceiling_grid(c).unwrap(), None);
+        m.update_ceiling(id, &at(|p| (p.0 + 0.25, p.1))).unwrap();
+        near(m.ceiling_grid(id).unwrap().unwrap().origin.0, g0.origin.0 + 0.25);
+        m.undo().unwrap();
+        assert_eq!(m.ceiling_grid(id).unwrap(), Some(g0));
+        m.update_ceiling(id, &at(|p| p)).unwrap();
+        assert_eq!(m.ceiling_grid(id).unwrap(), Some(g0), "another height only");
+    }
+
+    #[test]
+    fn a_first_grid_cuts_the_columns_out_of_the_ceiling() {
+        let (mut m, id) = hung(rect(0.0, 0.0, 6.0, 6.0), vec![]);
+        let level: i64 = m.sql().query_row("SELECT level FROM ceiling WHERE id=?1", [id], |r| r.get(0)).unwrap();
+        let member_type = m.add_member_type("C", &ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        // one column through the ceiling, one that ends below it, one beside it
+        for (at, top_offset) in [((3.0, 3.0), 3.0), ((1.0, 1.0), 2.0), ((8.0, 3.0), 3.0)] {
+            let top_level = Some(level);
+            m.add_column(&crate::ColumnSpec {
+                level, top_level, member_type, structural: true, at, base_offset: 0.0, top_offset, rotation: 0.0, top_at: None,
+            })
+            .unwrap();
+        }
+        let t = lay(&mut m, id, TILE, GridStart::Corner);
+        assert_eq!(m.ceiling_rings(id).unwrap().len(), 2, "one hole");
+        near(t.full as f64 * 0.36 + t.cut_area, 36.0 - 0.16);
+        // another module cuts nothing more; the first grid was one step
+        let g = m.ceiling_grid(id).unwrap().unwrap();
+        m.set_ceiling_grid(id, Some(&CeilingGrid { module: (1.2, 0.6), ..g })).unwrap();
+        assert_eq!(m.ceiling_rings(id).unwrap().len(), 2);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.ceiling_rings(id).unwrap().len(), 1);
+        assert_eq!(m.ceiling_grid(id).unwrap(), None);
     }
 }
