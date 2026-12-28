@@ -7,6 +7,7 @@
  "norms.run_again": "Pokreni ponovo",
  "norms.never": "Provjera prema normi još nije pokrenuta.",
  "norms.clean": "Nijedno od {n} pravila nije prekršeno.",
+ "norms.unconfirmed": "Pravila s nepotvrđenim brojem (nije provjeren prema izvoru): {n}. Ne smatraju se zadovoljenima, provjerite.",
  "norms.filter.error": "Greške",
  "norms.filter.warning": "Upozorenja",
  "norms.filter.info": "Napomene",

@@ -285,6 +285,7 @@ pub struct PackRule {
     pub value: Option<f64>,
     pub example: bool,
     pub verified: bool,
+    pub status: RowStatus,
     /// Lowest design depth (1..5) the rule applies at.
     pub depth: u8,
     pub discipline: String,
@@ -297,6 +298,54 @@ impl PackRule {
             .get(lang)
             .or_else(|| self.text.get("en"))
             .map_or("", String::as_str)
+    }
+}
+
+/// Where a row's number comes from (`status` in the pack).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowStatus {
+    /// Read in the source named.
+    Read,
+    /// Chosen by us, not a norm value.
+    Own,
+    /// From a free official text not read yet.
+    Unconfirmed,
+    /// No number (`na`).
+    Absent,
+    /// Attributed to a paid source: never counts as passed, never gives a hard finding.
+    Paid,
+}
+
+impl RowStatus {
+    pub const NAMES: [&'static str; 5] = ["read", "own", "unconfirmed", "none", "paid"];
+
+    /// The row's `status`; a pack without one (the user's own) goes by `verified`.
+    pub fn of(v: &J, verified: bool) -> Self {
+        match v["status"].as_str() {
+            Some("read") => Self::Read,
+            Some("own") => Self::Own,
+            Some("unconfirmed") => Self::Unconfirmed,
+            Some("none") => Self::Absent,
+            Some("paid") => Self::Paid,
+            _ if verified => Self::Read,
+            _ => Self::Unconfirmed,
+        }
+    }
+
+    /// The number needs a check against its source and cannot make a check pass.
+    pub fn open(self) -> bool {
+        matches!(self, Self::Unconfirmed | Self::Paid)
+    }
+
+    /// What a cite says after the clause.
+    pub fn mark(self, verified: bool) -> &'static str {
+        match self {
+            Self::Paid => ", paid source, to be checked, please check",
+            Self::Unconfirmed => ", unconfirmed, not checked against the source, please check",
+            Self::Own => ", own value, not a norm value",
+            _ if !verified => ", unverified",
+            _ => "",
+        }
     }
 }
 
@@ -325,6 +374,7 @@ pub struct Variant {
     pub source: String,
     pub clause: String,
     pub verified: bool,
+    pub status: RowStatus,
     pub raw: J,
 }
 
@@ -357,6 +407,7 @@ pub struct DimItem {
     pub source: String,
     pub clause: String,
     pub verified: bool,
+    pub status: RowStatus,
     pub pack: String,
     pub applies: Applies,
     /// What the clause says, in one sentence of our own words.
@@ -427,7 +478,7 @@ impl NormPack {
         }
         let d = self.dim(key)?;
         let title = self.source(&d.source).map_or(d.source.as_str(), |s| s.title.as_str());
-        let mark = if d.verified { "" } else { ", unverified" };
+        let mark = d.status.mark(d.verified);
         Some((d.value.clone(), format!("{} {}: {}, {}{mark}", d.pack, d.key, title, d.clause)))
     }
     /// True when the value of `key` comes from a source that is public law (or an open
@@ -458,7 +509,8 @@ impl NormPack {
         let v = a.get(field)?.clone();
         let src = a["source"].as_str().unwrap_or("");
         let title = self.source(src).map_or(src, |s| s.title.as_str());
-        let mark = if a["verified"].as_bool() == Some(true) { "" } else { ", unverified" };
+        let ok = a["verified"].as_bool() == Some(true);
+        let mark = RowStatus::of(a, ok).mark(ok);
         let id = a["id"].as_str().unwrap_or(role);
         Some((v, format!("{} assembly {id}: {title}, {field}{mark}", self.id)))
     }
@@ -1019,6 +1071,7 @@ impl PackSet {
                 source: src,
                 clause: s(&v, "clause"),
                 verified: v["verified"].as_bool().unwrap_or(false),
+                status: RowStatus::of(&v, v["verified"].as_bool().unwrap_or(false)),
                 pack: s(&v, "_pack"),
                 applies: Applies::from_json(&v["applies"]),
                 paraphrase: v["paraphrase"].as_str().map(String::from),
@@ -1337,6 +1390,7 @@ fn compile_rule(v: &J, src: &Source) -> Result<PackRule, String> {
         value: v["value"].as_f64(),
         example: v["example"].as_bool().unwrap_or(false),
         verified: v["verified"].as_bool().unwrap_or(false),
+        status: RowStatus::of(v, v["verified"].as_bool().unwrap_or(false)),
         depth: v["depth"].as_u64().unwrap_or(1) as u8,
         discipline: v["discipline"].as_str().unwrap_or("arch").to_string(),
         raw: {
@@ -1414,6 +1468,7 @@ fn compile_variant(v: &J, source: String, clause: String) -> Result<Variant, Str
         source,
         clause,
         verified,
+        status: RowStatus::of(v, verified),
         raw: v.clone(),
         code,
     })

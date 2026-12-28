@@ -27,6 +27,7 @@
     "accessed": "2026-11-13",
     "note": "read 2026-11-13: GB 55031-2022 clause text in the Beijing planning bureau standards excerpt, ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202209/P020220929592779805981.pdf"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.pub.sw"
@@ -61,6 +62,7 @@
     "accessed": "2026-11-13",
     "note": "read 2026-11-13: GB 55031-2022 clause text in the Beijing planning bureau standards excerpt, ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202209/P020220929592779805981.pdf"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.pub.corr"
@@ -95,6 +97,7 @@
     "accessed": "2026-11-13",
     "note": "read 2026-11-13: GB 55031-2022 clause text in the Beijing planning bureau standards excerpt, ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202209/P020220929592779805981.pdf"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.corr.h"
@@ -122,6 +125,7 @@
     "accessed": "2026-11-13",
     "note": "read 2026-11-13: GB 55031-2022 clause text in the Beijing planning bureau standards excerpt, ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202209/P020220929592779805981.pdf"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.stair.headroom"
@@ -159,6 +163,7 @@
     "paraphrase": "A residential stair rises at most 0.175 m per step.",
     "note": "read 2026-11-15: jsxishan.gov.cn page with the mandatory clauses of GB 50096-2011"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.res.riser"
@@ -192,6 +197,7 @@
     "paraphrase": "A residential stair tread is at least 0.26 m.",
     "note": "read 2026-11-15: jsxishan.gov.cn page with the mandatory clauses of GB 50096-2011"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.res.tread"
@@ -224,6 +230,7 @@
     "paraphrase": "A residential stair flight is at least 1.10 m wide.",
     "note": "read 2026-11-15: jsxishan.gov.cn page with the mandatory clauses of GB 50096-2011"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.res.sw"
@@ -257,6 +264,7 @@
     "paraphrase": "Bedrooms and living rooms are at least 2.40 m high.",
     "note": "read 2026-11-15: jsxishan.gov.cn page with the mandatory clauses of GB 50096-2011"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.res.h"
@@ -291,6 +299,7 @@
     "paraphrase": "Bedrooms, living rooms and kitchens are glazed at one seventh of the floor.",
     "note": "same clause as dim daylight.window_floor_ratio, read 2026-11-14"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "cn.day"

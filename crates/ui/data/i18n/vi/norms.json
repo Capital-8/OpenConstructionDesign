@@ -7,6 +7,7 @@
  "norms.run_again": "Chạy lại",
  "norms.never": "Chưa chạy kiểm tra tiêu chuẩn lần nào.",
  "norms.clean": "Không quy tắc nào trong số {n} quy tắc bị vi phạm.",
+ "norms.unconfirmed": "Quy tắc dùng con số chưa xác nhận (chưa đối chiếu với nguồn): {n}. Không được tính là đạt, vui lòng kiểm tra.",
  "norms.filter.error": "Lỗi",
  "norms.filter.warning": "Cảnh báo",
  "norms.filter.info": "Ghi chú",

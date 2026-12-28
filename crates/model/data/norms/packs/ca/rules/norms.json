@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit and public stairs: riser between 125 and 180 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.riser"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit and public stairs: run at least 280 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.tread"
@@ -95,6 +97,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit stairs in residential and business occupancies need 1100 mm clear width; 900 mm where the stair serves at most 2 storeys above exit level."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.sw"
@@ -126,6 +129,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs serving a single dwelling: riser between 125 and 200 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.house.riser"
@@ -157,6 +161,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs serving a single dwelling: run between 255 and 355 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.house.tread"
@@ -188,6 +193,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs within or serving a single dwelling unit need at least 860 mm width."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.house.sw"
@@ -226,6 +232,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Residential living, dining, kitchen and bedroom spaces need ceiling height of 2.1 m over most of the room; corridors and baths have lower area rules."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.res.h"
@@ -262,6 +269,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "A barrier-free path of travel needs a clear width of 1000 mm, reducible to 850 mm over at most 600 mm length."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.acc.corr"
@@ -295,6 +303,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Where several exits are required, travel to the nearest one is limited to 30 m for occupancies not named in the other cases, including residential, unsprinklered."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.egr.res"
@@ -327,6 +336,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Business and personal services floor areas: travel to at least one exit limited to 40 m (45 m if sprinklered throughout)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ca.egr.off"
@@ -355,6 +365,7 @@
     "clause": "3.4.6.8.(2); Table 9.8.4.1 (public)",
     "note": "value as in the pack dimension, clause not re-read in this pass"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ca.stair.riser_min"

@@ -43,6 +43,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "habitabilidad",
+   "status": "unconfirmed",
    "clause": "typical flat programme",
    "verified": false
   },
@@ -92,6 +93,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "habitabilidad",
+   "status": "unconfirmed",
    "clause": "typical flat programme",
    "verified": false
   },
@@ -152,6 +154,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "habitabilidad",
+   "status": "unconfirmed",
    "clause": "typical flat programme",
    "verified": false
   },
@@ -218,6 +221,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "habitabilidad",
+   "status": "unconfirmed",
    "clause": "typical flat programme",
    "verified": false
   }

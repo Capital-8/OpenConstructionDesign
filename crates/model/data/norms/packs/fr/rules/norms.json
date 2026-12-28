@@ -24,6 +24,7 @@
     "clause": "stride rule (2 risers + tread), common design practice",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.step"
@@ -56,6 +57,7 @@
     "paraphrase": "A common stair step rises at most 17 cm.",
     "note": "read 2026-11-15: gers.gouv.fr copy of the JO text of 27 Dec 2015 (order of 24 Dec 2015)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "fr.res.riser"
@@ -88,6 +90,7 @@
     "paraphrase": "A common stair tread is at least 28 cm.",
     "note": "read 2026-11-15: gers.gouv.fr copy of the JO text of 27 Dec 2015 (order of 24 Dec 2015)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "fr.res.tread"
@@ -120,6 +123,7 @@
     "paraphrase": "A common stair is at least 1.00 m wide between handrails.",
     "note": "read 2026-11-15: gers.gouv.fr copy of the JO text of 27 Dec 2015 (order of 24 Dec 2015)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "fr.res.sw"
@@ -148,6 +152,7 @@
     "clause": "stairs, workplaces",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.off.riser"
@@ -176,6 +181,7 @@
     "clause": "stairs, workplaces",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.off.tread"
@@ -204,6 +210,7 @@
     "clause": "stairs, workplaces; wider by occupancy",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.off.sw"
@@ -237,6 +244,7 @@
     "clause": "accessible dwellings, circulation",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.res.corr"
@@ -268,6 +276,7 @@
     "clause": "circulation by occupancy",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.off.corr"
@@ -301,6 +310,7 @@
     "clause": "accessible dwellings, circulation",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.acc.corr"
@@ -335,6 +345,7 @@
     "doc": "decret2002-120",
     "clause": "art. 4 minimum height of a dwelling"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "fr.res.h"
@@ -367,6 +378,7 @@
     "clause": "workplace height",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.off.h"
@@ -398,6 +410,7 @@
     "clause": "area per workplace (guide value)",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.off.a"
@@ -427,6 +440,7 @@
     "clause": "evacuation routes, length",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.egr.off"
@@ -459,6 +473,7 @@
     "clause": "daylight opening share of floor (departmental sanitary rules)",
     "note": "official text not reachable; legifrance fetch failed, secondary sources only"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.day"
@@ -550,6 +565,7 @@
     "paraphrase": "A stair inside a dwelling rises at most 18 cm per step.",
     "note": "read 2026-11-15: gers.gouv.fr copy of the JO text of 27 Dec 2015 (order of 24 Dec 2015)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "fr.house.riser"
@@ -581,6 +597,7 @@
     "paraphrase": "A stair inside a dwelling has treads of at least 24 cm.",
     "note": "read 2026-11-15: gers.gouv.fr copy of the JO text of 27 Dec 2015 (order of 24 Dec 2015)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "fr.house.tread"
@@ -612,6 +629,7 @@
     "paraphrase": "A stair inside a dwelling is at least 0.80 m wide.",
     "note": "read 2026-11-15: gers.gouv.fr copy of the JO text of 27 Dec 2015 (order of 24 Dec 2015)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "fr.stair.sw_house"
@@ -645,6 +663,7 @@
     "paraphrase": "The walk from a flat door to a stair or the open air is at most 15 m.",
     "note": "to_verify: original 1986 wording seen in a search summary; current consolidated article and family limits (7 m, 10 m) not read"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "fr.egr.res"

@@ -29,6 +29,7 @@
       "required": ["value", "unit"],
       "properties": {"value": {"$ref": "#/$defs/number"}, "unit": {"$ref": "#/$defs/origUnit"}}
     },
+    "rowStatus": {"enum": ["read", "own", "unconfirmed", "none", "paid"], "description": "read: in the source named; own: our choice; unconfirmed: free official text not read; paid: attributed to a paid source; none: no number"},
     "noQuotes": {
       "not": {"anyOf": [{"required": ["quote"]}, {"required": ["verbatim"]}, {"required": ["excerpt"]}, {"required": ["source_text"]}]}
     },
@@ -93,6 +94,7 @@
         "paraphrase": {"$ref": "#/$defs/paraphrase"},
         "applies": {"$ref": "#/$defs/applies"},
         "verified": {"type": "boolean", "description": "true only when the clause was read; then clause is required"},
+        "status": {"$ref": "#/$defs/rowStatus"},
         "unlimited": {"type": "boolean", "description": "The source sets no limit; value is null"},
         "na": {"type": "boolean", "description": "The country has no such key; value is null, note says why, the parent value is dropped"},
         "note": {"type": "string", "description": "Where we looked, what was found"}
@@ -123,7 +125,8 @@
             },
             "paraphrase": {"$ref": "#/$defs/paraphrase"},
             "severity": {"enum": ["error", "warning", "info"]},
-            "verified": {"type": "boolean"}
+            "verified": {"type": "boolean"},
+            "status": {"$ref": "#/$defs/rowStatus"}
           }
         }
       ],

@@ -7,6 +7,7 @@
  "norms.run_again": "Jalankan lagi",
  "norms.never": "Pemeriksaan norma belum pernah dijalankan.",
  "norms.clean": "Tidak ada dari {n} aturan yang dilanggar.",
+ "norms.unconfirmed": "Aturan dengan angka belum terkonfirmasi (belum dicek ke sumber): {n}. Tidak dihitung lulus, harap periksa.",
  "norms.filter.error": "Galat",
  "norms.filter.warning": "Peringatan",
  "norms.filter.info": "Catatan",

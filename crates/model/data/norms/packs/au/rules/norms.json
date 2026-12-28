@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Riser of a required stair between 115 and 190 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.riser"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Going at least 250 mm in public stairs, 240 mm in private stairs, maximum 355 mm; 2R+G between 550 and 700 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.tread"
@@ -96,6 +98,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit width of at least 1 m for up to 100 occupants, growing in steps with occupant numbers."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.sw"
@@ -127,6 +130,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "House stair riser range 115-190 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.house.riser"
@@ -158,6 +162,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "House stair going range 240-355 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.house.tread"
@@ -196,6 +201,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Habitable rooms (not kitchens) in Class 2/3/4 part: minimum ceiling height 2.4 m; kitchens, corridors 2.1 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.res.h"
@@ -231,6 +237,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Rooms in Class 5-8 buildings generally need 2.4 m; corridors 2.1 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.off.h"
@@ -264,6 +271,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Class 2/3 flat entrance doors may be up to 20 m from a single exit at the egress level; otherwise 6 m to an exit or to a point with two escape directions."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.egr.res"
@@ -296,6 +304,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Class 5-9 floors: no point beyond 20 m from an exit or two-direction point, and the distance to at least one exit must not exceed 40 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.egr.off"
@@ -330,6 +339,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Habitable rooms in Class 2 and Class 4 parts need glazed area of at least a tenth of the floor area (roof lights 3 percent)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "au.day"

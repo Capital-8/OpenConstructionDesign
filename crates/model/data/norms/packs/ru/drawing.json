@@ -4,6 +4,7 @@
   "sheet_numbering": "АР-01",
   "layer_scheme": "gost",
   "source": "gost-r-21.101",
+  "status": "read",
   "verified": true
  }
 }

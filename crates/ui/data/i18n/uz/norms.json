@@ -7,6 +7,7 @@
  "norms.run_again": "Qayta ishga tushirish",
  "norms.never": "Hali me'yor tekshiruvi ishga tushirilmagan.",
  "norms.clean": "{n} ta qoidaning birortasi ham buzilmagan.",
+ "norms.unconfirmed": "Tasdiqlanmagan sonli qoidalar (manba bilan solishtirilmagan): {n}. Ular bajarilgan hisoblanmaydi, tekshiring.",
  "norms.filter.error": "Xatolar",
  "norms.filter.warning": "Ogohlantirishlar",
  "norms.filter.info": "Izohlar",

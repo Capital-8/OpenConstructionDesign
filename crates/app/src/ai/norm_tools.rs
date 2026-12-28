@@ -445,6 +445,7 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("hard", &json!(rep.hard().count()));
     o.put("advice", &json!(rep.findings.len() - rep.hard().count()));
     o.put("rules_ran", &json!(rep.ran));
+    o.put("rules_unconfirmed", &json!(rep.unconfirmed));
     let skipped: Vec<J> = rep.skipped.iter().map(|(id, why)| json!({"rule": id, "why": why})).collect();
     o.put("rules_skipped", &json!(skipped));
     let items: Vec<J> = rep
@@ -461,6 +462,9 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 "document": f.source, "clause": f.clause,
                 "text": finding_text(f, rule, &at), "where": at,
             });
+            if let Some(r) = p.rule(&f.rule_id).filter(|r| r.status.open()) {
+                j["unconfirmed"] = json!(r.status.mark(r.verified).trim_start_matches(", "));
+            }
             if let Some((field, v)) = &f.fix {
                 j["fix"] = fix_json(field, *v);
             }
@@ -470,7 +474,7 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.list("findings", &items);
     o.put(
         "note",
-        &json!("Findings with hard=false come from numbers not verified against the source: advice only; when you quote such a number, say \"Not verified against the official source. Check local regulations.\" (in the person's language). No findings is not proof of compliance. A `fix` holds update_elements arguments for the finding's refs: draft it, the person applies."),
+        &json!("Findings with hard=false come from numbers not verified against the source: advice only; when you quote such a number, say \"Not verified against the official source. Check local regulations.\" (in the person's language). No findings is not proof of compliance. rules_unconfirmed rest on a number that is unconfirmed, not checked against the source: never report them as passed, ask the person to check. A `fix` holds update_elements arguments for the finding's refs: draft it, the person applies."),
     );
     Ok(o.finish().into())
 }
@@ -595,7 +599,7 @@ mod tests {
         let c = de["egress.max_travel"]["cite"].as_str().unwrap();
         assert!(c.starts_with("de egress.travel_max") && c.contains("par. 35(2)") && !c.contains("unverified"), "{c}");
         assert_ne!(ru["egress.max_travel"]["value"], de["egress.max_travel"]["value"]);
-        assert!(norms("generic")["egress.max_travel"]["cite"].as_str().unwrap().ends_with("unverified"));
+        assert!(norms("generic")["egress.max_travel"]["cite"].as_str().unwrap().ends_with("not a norm value"));
         assert_ne!(norms("us")["access.route_width"]["value"], ru["access.route_width"]["value"]);
         let brief = |n: &J| {
             json!({"typology": "office", "floors": 2, "norms": n,

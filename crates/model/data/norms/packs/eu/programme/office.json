@@ -34,6 +34,7 @@
    "circulation_max": 0.25,
    "storage_max": 0.06,
    "source": "eu-practice",
+   "status": "own",
    "clause": "typical office floor",
    "verified": false
   }

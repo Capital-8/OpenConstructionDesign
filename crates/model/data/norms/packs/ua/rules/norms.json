@@ -26,6 +26,7 @@
     "clause": "stairs of dwelling buildings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.res.riser"
@@ -56,6 +57,7 @@
     "clause": "stairs of dwelling buildings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.res.tread"
@@ -86,6 +88,7 @@
     "clause": "flight width of common stairs",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.res.sw"
@@ -114,6 +117,7 @@
     "clause": "stairs of public buildings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.off.riser"
@@ -142,6 +146,7 @@
     "clause": "stairs of public buildings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.off.tread"
@@ -170,6 +175,7 @@
     "clause": "flight width of public buildings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.off.sw"
@@ -198,6 +204,7 @@
     "clause": "stair slope comfort",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.step"
@@ -231,6 +238,7 @@
     "clause": "internal circulation of dwellings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.res.corr"
@@ -262,6 +270,7 @@
     "clause": "corridors of public buildings",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.off.corr"
@@ -295,6 +304,7 @@
     "clause": "accessible routes",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.acc.corr"
@@ -330,6 +340,7 @@
     "clause": "clear height of habitable rooms",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.res.h"
@@ -362,6 +373,7 @@
     "clause": "clear height of work rooms",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.off.h"
@@ -395,6 +407,7 @@
     "clause": "bedroom area",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.bed.a"
@@ -428,6 +441,7 @@
     "clause": "living room area",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.liv.a"
@@ -461,6 +475,7 @@
     "clause": "kitchen area",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.kit.a"
@@ -492,6 +507,7 @@
     "clause": "area per workplace (guide value)",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.off.a"
@@ -523,6 +539,7 @@
     "clause": "evacuation route length",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.egr.res"
@@ -552,6 +569,7 @@
     "clause": "evacuation route length",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.egr.off"
@@ -584,6 +602,7 @@
     "clause": "daylight openings share of floor",
     "note": "official text not reachable (adilet/zakon/e-construction fetch failed, search gave no clause text); left unverified"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "ua.day"

@@ -27,6 +27,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.house.riser"
@@ -60,6 +61,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.oth.riser"
@@ -93,6 +95,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.res.tread"
@@ -124,6 +127,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.off.tread"
@@ -155,6 +159,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.house.sw"
@@ -187,6 +192,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.apt.sw"
@@ -218,6 +224,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.off.sw"
@@ -245,6 +252,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.stair.headroom"
@@ -279,6 +287,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.egr.res"
@@ -311,6 +320,7 @@
     "accessed": "2026-11-13",
     "note": "BIS free standard National Building Construction Standards 2026 Part F (successor of NBC 2016 Part 4), copy hosted by a state fire department; Part F is guidance for state bye-laws"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "in.egr.off"
@@ -359,6 +369,7 @@
     "paraphrase": "A corridor for one wheelchair is 1200 mm wide.",
     "note": "same clause as dim corridor.width_min.accessible, read 2026-11-14"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "in.acc.corr"

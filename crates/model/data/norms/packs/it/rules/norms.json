@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Shared or public stairs have treads of at least 0.30 m, with twice the riser plus tread between 0.62 and 0.64 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.tread"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Shared or public stair flights are at least 1.20 m wide."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.sw"
@@ -93,6 +95,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Private-dwelling stairs have a minimum going of 0.25 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.house.tread"
@@ -124,6 +127,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs inside a private dwelling are at least 0.80 m wide."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.house.sw"
@@ -162,6 +166,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Habitable rooms need 2.70 m net height; corridors, bathrooms and storerooms 2.40 m; 2.55 m allowed above 1,000 m altitude."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.res.h"
@@ -198,6 +203,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Corridors are at least 1.00 m wide with passing and turning widenings at the ends and about every 10 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.acc.corr"
@@ -232,6 +238,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Openable window area must be at least one eighth of floor area, with average daylight factor of about 2 percent."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "it.day"
@@ -296,6 +303,7 @@
     "paraphrase": "Common stair steps keep a constant ratio with treads of 30 cm and more.",
     "note": "derived by the editor from the read clause: tread minimum and 2 risers + tread at most 64 cm; the order states no riser number"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "it.res.riser"
@@ -326,6 +334,7 @@
     "paraphrase": "Private stairs keep the step rule with treads of 25 cm and more.",
     "note": "derived by the editor from the read clause: tread minimum and 2 risers + tread at most 64 cm; the order states no riser number"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "it.house.riser"
@@ -356,6 +365,7 @@
     "paraphrase": "Twice the riser plus the tread lies between 62 and 64 cm.",
     "note": "read 2026-11-15: unipr.it copy of the order of 14 June 1989 no. 236"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "it.step"
@@ -386,6 +396,7 @@
     "paraphrase": "A closed workroom is at least 3 m high unless local rules allow less.",
     "note": "to_verify: number from the public decree as known to the editor; annex not opened in this pass"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "it.off.h"
@@ -417,6 +428,7 @@
     "paraphrase": "An office escape route reaches a safe place within 45 m.",
     "note": "to_verify: values from search summaries of the order; coordinated text not opened"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "it.egr.off"

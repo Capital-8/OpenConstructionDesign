@@ -5,6 +5,7 @@
    "value": 1.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.1 b) exit doorway at least 1000 mm wide",
    "verified": true
   },
@@ -13,6 +14,7 @@
    "value": 2.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.1 b) exit doorway at least 2000 mm high",
    "verified": true
   },
@@ -21,6 +23,7 @@
    "value": 0.0833,
    "unit": "ratio",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.3.5 b) ramp slope at most 1 in 12 (8 percent)",
    "verified": true
   },
@@ -29,6 +32,7 @@
    "value": 1.5,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.3.5 d) h) landings at least 1.5 m by 1.5 m, 1.5 m long",
    "verified": true
   },
@@ -37,6 +41,7 @@
    "value": 2.4,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.2.11 clear ceiling height of exits and exit passageways 2.4 m",
    "verified": true
   },
@@ -45,6 +50,7 @@
    "value": 15.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.2 c) dead-end corridor 15 m, 6 m for educational, institutional, assembly",
    "verified": true
   },
@@ -53,6 +59,7 @@
    "value": 15,
    "unit": "count",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.3.1 no more than 15 risers in a flight (12 recommended)",
    "verified": true
   },
@@ -61,6 +68,7 @@
    "value": 30.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "table 4 (cl. 4.4.2.1), types 1 and 2 unsprinklered: 30 m",
    "verified": true,
    "note": "read 2026-11-14: dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf"
@@ -70,6 +78,7 @@
    "value": 1.2,
    "unit": "m",
    "source": "hg-india-2021",
+   "status": "read",
    "clause": "4.4.1, corridor 1200 mm for one wheelchair",
    "verified": true,
    "note": "read 2026-11-14: divyangjan.depwd.gov.in/upload/uploadfiles/2262.pdf; NBCS 2026 part F gives no accessible corridor width"
@@ -79,6 +88,7 @@
    "value": 750,
    "unit": "m2",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "table 6 (cl. 4.5.3), business unsprinklered: 750 m2",
    "verified": true,
    "note": "read 2026-11-14: dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf; was 2500, which matches no row; states may override"
@@ -88,6 +98,7 @@
    "value": 24.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "2.39, high rise building 24 m or above in height",
    "verified": true,
    "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
@@ -100,6 +111,7 @@
    "value": 1.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.2 a) corridor not narrower than the exit doorways it serves; 4.4.2.4.1 b) exit doorway at least 1000 mm",
    "verified": false,
    "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
@@ -112,6 +124,7 @@
    "value": 0.15,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.3.1 riser at most 150 mm, other buildings",
    "verified": true,
    "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
@@ -124,6 +137,7 @@
    "value": 0.25,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.3.1 tread at least 250 mm, residential",
    "verified": true,
    "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
@@ -136,6 +150,7 @@
    "value": 1.0,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "paid",
    "clause": "4.4.2.4.3.4 h), handrails on external stairs 1000 to 1200 mm high",
    "verified": false,
    "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
@@ -148,6 +163,7 @@
    "value": 0.9,
    "unit": "m",
    "source": "hg-india-2021",
+   "status": "read",
    "clause": "doors in residential buildings, clear width at least 900 mm excluding frame and leaf",
    "verified": true,
    "url": "https://divyangjan.depwd.gov.in/upload/uploadfiles/2262.pdf",
@@ -160,6 +176,7 @@
    "value": 1.5,
    "unit": "m",
    "source": "hg-india-2021",
+   "status": "read",
    "clause": "6.1 residential buildings, wheelchair turning diameter at least 1500 mm",
    "verified": true,
    "url": "https://divyangjan.depwd.gov.in/upload/uploadfiles/2262.pdf",
@@ -172,6 +189,7 @@
    "value": 0.0833,
    "unit": "ratio",
    "source": "hg-india-2021",
+   "status": "read",
    "clause": "3.10 and table 3.4, ramp gradient not steeper than 1:12",
    "verified": true,
    "url": "https://divyangjan.depwd.gov.in/upload/uploadfiles/2262.pdf",
@@ -185,6 +203,7 @@
    "value": null,
    "unit": "m",
    "source": "nbcs2026-f",
+   "status": "none",
    "verified": false,
    "note": "na: the code uses a 24 m high-rise line and occupancy groups, no 13 m class",
    "text": {

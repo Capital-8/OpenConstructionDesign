@@ -27,6 +27,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
     "edition": "2013"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.res.riser"
@@ -58,6 +59,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
     "edition": "2013"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.res.tread"
@@ -87,6 +89,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
     "edition": "2013"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.off.riser"
@@ -116,6 +119,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
     "edition": "2013"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.off.tread"
@@ -145,6 +149,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/67d022edf5520788b54eeeda/Approved_Document_B_volume_2_-_Buildings_other_than_dwellings_2019_edition_incorporating_2020_and_2022_amendments_collated_with_2025_2026_and_2029_amendments.pdf",
     "edition": "2019 incl. 2020/2022 amendments"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.off.sw"
@@ -174,6 +179,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
     "edition": "2013"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.step"
@@ -208,6 +214,7 @@
     "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/540330/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf",
     "edition": "2015 incl. 2016 amendments"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.res.corr"
@@ -240,6 +247,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/60b0ea89d3bf7f43560e324a/Approved_Document_M_vol_2.pdf",
     "edition": "2015 incl. 2020 amendments (online version)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.off.corr"
@@ -274,6 +282,7 @@
     "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/540330/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf",
     "edition": "2015 incl. 2016 amendments"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.acc.corr"
@@ -313,6 +322,7 @@
     "doc": "ndss",
     "clause": "para. 10 (2.3 m ceiling over at least 75 % of the floor area)"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "uk.low.share"
@@ -345,6 +355,7 @@
     "doc": "ndss",
     "clause": "para. 10 and table 1 single bedroom"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "uk.bed.a"
@@ -377,6 +388,7 @@
     "doc": "ndss",
     "clause": "para. 10 single bedroom width"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "uk.bed.w"
@@ -409,6 +421,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/67d02386f5aaff610c9f5f06/Approved_Document_B__fire_safety__volume_1_-_Dwellings__2019_edition_incorporating_2020_and_2022_amendments.pdf",
     "edition": "2019 incl. 2020/2022 amendments"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.egr.res"
@@ -439,6 +452,7 @@
     "url": "https://assets.publishing.service.gov.uk/media/67d022edf5520788b54eeeda/Approved_Document_B_volume_2_-_Buildings_other_than_dwellings_2019_edition_incorporating_2020_and_2022_amendments_collated_with_2025_2026_and_2029_amendments.pdf",
     "edition": "2019 incl. 2020/2022 amendments"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "uk.egr.off"

@@ -7,6 +7,7 @@
  "norms.run_again": "הרץ שוב",
  "norms.never": "בדיקת תקן עדיין לא רצה.",
  "norms.clean": "אף אחד מ-{n} הכללים אינו מופר.",
+ "norms.unconfirmed": "כללים עם מספר לא מאומת (לא נבדק מול המקור): {n}. הם אינם נחשבים כעומדים בדרישה, נא לבדוק.",
  "norms.filter.error": "שגיאות",
  "norms.filter.warning": "אזהרות",
  "norms.filter.info": "הערות",

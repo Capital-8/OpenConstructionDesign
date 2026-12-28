@@ -50,6 +50,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "ndss",
+   "status": "read",
    "clause": "table 1 typical flat programme (counts include the living room)",
    "verified": true
   },
@@ -112,6 +113,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "ndss",
+   "status": "read",
    "clause": "table 1 typical flat programme (counts include the living room)",
    "verified": true
   },
@@ -181,6 +183,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "ndss",
+   "status": "read",
    "clause": "table 1 typical flat programme (counts include the living room)",
    "verified": true
   }

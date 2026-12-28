@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Escape stair riser no more than 22 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "vn.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Escape stair tread at least 25 cm, except external stairs."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "vn.tread"
@@ -98,6 +100,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Escape stair flight at least 90 cm wide generally; 120 cm where over 200 people on a floor; 135 cm for hospital-type uses."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "vn.sw"
@@ -136,6 +139,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Clear height of habitable rooms in apartment buildings is at least 2.6 m (2.3 m for kitchens and bathrooms)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "vn.res.h"
@@ -169,6 +173,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Apartment front door to nearest stair or exit: 40 m for fire class I/II, S0 structure, door between stairs (25 m on a dead-end corridor; less for lower classes)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "vn.egr.res"
@@ -201,6 +206,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Public-building room door to nearest exit: 60 m for class I-III with escape flow density up to 2 persons/m2, door between exits."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "vn.egr.off"

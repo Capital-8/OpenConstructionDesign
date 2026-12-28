@@ -27,6 +27,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.res.riser"
@@ -57,6 +58,7 @@
     "clause": "par. 68 (multi-family stairs)",
     "note": "no explicit tread minimum in par. 68 table; tread follows from 2h+s = 0.60-0.65 m"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.res.tread"
@@ -87,6 +89,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.res.sw"
@@ -116,6 +119,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.stair.sw_house"
@@ -145,6 +149,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.off.riser"
@@ -173,6 +178,7 @@
     "clause": "par. 68 (public-use buildings)",
     "note": "no explicit tread minimum in par. 68 table; tread follows from 2h+s = 0.60-0.65 m"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.off.tread"
@@ -202,6 +208,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.off.sw"
@@ -231,6 +238,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.step"
@@ -265,6 +273,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.res.corr"
@@ -296,6 +305,7 @@
     "clause": "par. 91 circulation, public-use buildings",
     "note": "no 1.4 m corridor width found in the 2022 consolidated text"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.off.corr"
@@ -329,6 +339,7 @@
     "clause": "par. 86 accessible routes",
     "note": "par. 86 gives a 1.5 x 1.5 m manoeuvre space, not a corridor width"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.acc.corr"
@@ -365,6 +376,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.res.h"
@@ -397,6 +409,7 @@
     "clause": "par. 72 with workplace rules",
     "note": "par. 72 table: work rooms 2.5 m for up to 4 persons, 3.0 m for more; rule scope ambiguous"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.off.h"
@@ -430,6 +443,7 @@
     "clause": "par. 94 room area in a dwelling",
     "note": "2022 consolidated par. 94 sets only 25 m2 dwelling minimum; no 8 m2 room rule in text"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.bed.a"
@@ -463,6 +477,7 @@
     "clause": "par. 94",
     "note": "2022 consolidated par. 94 sets only 25 m2 dwelling minimum; 16 m2 room rule not in text"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.liv.a"
@@ -496,6 +511,7 @@
     "clause": "par. 94 kitchen",
     "note": "2022 consolidated par. 94 sets only 25 m2 dwelling minimum; no 5 m2 kitchen rule in text"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "pl.kit.a"
@@ -528,6 +544,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.egr.res"
@@ -558,6 +575,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.egr.off"
@@ -591,6 +609,7 @@
     "url": "https://eli.gov.pl/api/acts/DU/2022/1225/text/O/D20221225.pdf",
     "edition": "2022 consolidated text (Dz.U. 2022 poz. 1225)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "pl.day"

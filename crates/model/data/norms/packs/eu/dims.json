@@ -5,6 +5,7 @@
    "value": 2.4,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -14,6 +15,7 @@
    "value": 0.8,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -23,6 +25,7 @@
    "value": 0.9,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -32,6 +35,7 @@
    "value": 0.9,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national law: de state acts 0.90 m",
    "verified": false,
    "note": "our own envelope of public national acts, no EU act sets this value"
@@ -41,6 +45,7 @@
    "value": 1.0,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -50,6 +55,7 @@
    "value": 1.0,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -59,6 +65,7 @@
    "value": 1.5,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national law: es CTE DB-SUA and fr arrete of 24 Dec 2015: 1.50 m",
    "verified": false,
    "note": "our own envelope of public national acts, no EU act sets this value"
@@ -68,6 +75,7 @@
    "value": 0.06,
    "unit": "ratio",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national law: de state acts and es CTE DB-SUA (long ramps): 6 percent",
    "verified": false,
    "note": "our own envelope of public national acts, no EU act sets this value"
@@ -77,6 +85,7 @@
    "value": 30.0,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -86,6 +95,7 @@
    "value": 0.125,
    "unit": "ratio",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national practice",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"
@@ -95,6 +105,7 @@
    "value": 1.2,
    "unit": "m",
    "source": "eu-practice",
+   "status": "own",
    "clause": "envelope of national law: es CTE DB-SUA and fr arrete of 24 Dec 2015: 1.20 m",
    "verified": false,
    "note": "our own envelope of public national acts, no EU act sets this value"
@@ -104,6 +115,7 @@
    "value": 2500,
    "unit": "m2",
    "source": "eu-practice",
+   "status": "own",
    "clause": "fire compartment size, typical member state limit",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: EU-level acts; no EU act sets this value, eu-practice is an editor envelope of national rules and EN standards are paywalled"

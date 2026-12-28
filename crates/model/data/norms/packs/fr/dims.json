@@ -5,6 +5,7 @@
    "value": 2.2,
    "unit": "m",
    "source": "decret2002-120",
+   "status": "read",
    "clause": "art. 4",
    "verified": true
   },
@@ -13,6 +14,7 @@
    "value": 9.0,
    "unit": "m2",
    "source": "decret2002-120",
+   "status": "read",
    "clause": "art. 4 one room at least this area",
    "verified": true
   },
@@ -21,6 +23,7 @@
    "value": 20.0,
    "unit": "m3",
    "source": "decret2002-120",
+   "status": "read",
    "clause": "art. 4 one room at least this volume",
    "verified": true
   },
@@ -29,6 +32,7 @@
    "value": 0.77,
    "unit": "m",
    "source": "arrete2015-12-24",
+   "status": "read",
    "clause": "art. 11, interior door nominal 0.80 m = clear passage 0.77 m (entrance door 0.83 m clear)",
    "verified": true,
    "note": "read 2026-11-13: JORF 27 Dec 2015 text 100 of 196, copy at gers.gouv.fr; was 0.8, which is the nominal width"
@@ -38,6 +42,7 @@
    "value": 1.5,
    "unit": "m",
    "source": "arrete2015-12-24",
+   "status": "read",
    "clause": "art. 13, free space of at least 1.50 m diameter in kitchen and bathroom",
    "verified": true,
    "note": "read 2026-11-13: JORF 27 Dec 2015 text 100 of 196, copy at gers.gouv.fr"
@@ -47,6 +52,7 @@
    "value": 0.05,
    "unit": "ratio",
    "source": "arrete2015-12-24",
+   "status": "read",
    "clause": "art. 2, inclined plane up to 5 percent; 8 percent over 2 m and 10 percent over 0.5 m tolerated",
    "verified": true,
    "note": "read 2026-11-13: JORF 27 Dec 2015 text 100 of 196, copy at gers.gouv.fr"
@@ -56,6 +62,7 @@
    "value": 50.0,
    "unit": "m",
    "source": "cch-r146-3",
+   "status": "read",
    "clause": "R146-3: a building is a tall building (IGH) if the floor of its top level is more than 50 m above the highest ground usable by rescue vehicles for residential use; 28 m for other uses",
    "verified": true,
    "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819081",
@@ -68,6 +75,7 @@
    "value": 40.0,
    "unit": "m",
    "source": "code-travail",
+   "status": "read",
    "clause": "art. R4216-11, workplaces: distance to reach a stair never more than 40 m",
    "verified": true,
    "note": "read 2026-11-14: code.travail.gouv.fr/code-du-travail/r4216-11; office base case, dwelling rules (order of 31 Jan 1986) not read"
@@ -77,6 +85,7 @@
    "value": 0.1,
    "unit": "ratio",
    "source": "rsd",
+   "status": "unconfirmed",
    "clause": "window at least one tenth of floor area",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: legifrance CCH, RSD Hauts-de-Seine art. 40 (1/6); the national model RSD text not read, value differs by department"
@@ -86,6 +95,7 @@
    "value": 1.2,
    "unit": "m",
    "source": "arrete2015-12-24",
+   "status": "read",
    "clause": "art. 2 II and 5 II, accessible route 1.20 m wide",
    "verified": true,
    "note": "read 2026-11-14: gers.gouv.fr copy of the JO text (2015 edition, later amendments not checked)"
@@ -95,6 +105,7 @@
    "value": 2500,
    "unit": "m2",
    "source": "cch",
+   "status": "unconfirmed",
    "clause": "fire compartment area",
    "verified": false,
    "note": "unverifiable_free: searched 2026-11-14: legifrance CCH, order of 31 Jan 1986, labour code R4216, order of 5 Aug 1992; no general per-storey compartment area for dwellings or offices found"
@@ -104,6 +115,7 @@
    "value": 0.9,
    "unit": "m",
    "source": "code-travail",
+   "status": "unconfirmed",
    "clause": "R4216-8 and R4216-9, one unit of passage, 0.90 m",
    "verified": false,
    "url": "https://code.travail.gouv.fr/code-du-travail/r4216-8",
@@ -116,6 +128,7 @@
    "value": 50.0,
    "unit": "m",
    "source": "cch-r146-3",
+   "status": "read",
    "clause": "R146-3, tall building: top floor more than 50 m above rescue ground for dwellings (28 m for other uses)",
    "verified": true,
    "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819081",
@@ -129,6 +142,7 @@
    "value": null,
    "unit": "m",
    "source": "arrete1986-01-31",
+   "status": "none",
    "verified": false,
    "note": "na: dwellings are grouped in four fire families by storeys and top-floor height (8 m, 28 m, 50 m), not by a 13 m class",
    "text": {
@@ -144,6 +158,7 @@
     "unit": "cm"
    },
    "source": "arrete2015-12-24",
+   "status": "read",
    "clause": "art. 6, 6.1 II 1o, common stairs riser at most 17 cm (18 cm inside a dwelling, art. 12)",
    "verified": true,
    "url": "https://www.gers.gouv.fr/index.php/contenu/telechargement/16832/129369/file/Arr%C3%AAt%C3%A9%20du%2027%20d%C3%A9cembre%202015%20BHC%20et%20MI%20neufs.pdf",
@@ -160,6 +175,7 @@
     "unit": "cm"
    },
    "source": "arrete2015-12-24",
+   "status": "read",
    "clause": "art. 6, 6.1 II 1o, common stairs going at least 28 cm (24 cm inside a dwelling, art. 12)",
    "verified": true,
    "url": "https://www.gers.gouv.fr/index.php/contenu/telechargement/16832/129369/file/Arr%C3%AAt%C3%A9%20du%2027%20d%C3%A9cembre%202015%20BHC%20et%20MI%20neufs.pdf",
@@ -172,6 +188,7 @@
    "value": 1.0,
    "unit": "m",
    "source": "cch-r134-59",
+   "status": "unconfirmed",
    "clause": "art. R134-59: guard at least 1 m, 0.80 m when it is more than 0.50 m thick",
    "verified": false,
    "accessed": "2026-11-15",

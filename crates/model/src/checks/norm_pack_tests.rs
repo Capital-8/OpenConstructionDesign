@@ -1039,6 +1039,7 @@ fn the_json_schema_lists_what_the_checker_accepts() {
     };
     assert_eq!(strs(&d["source"]["properties"]["licence"]["enum"]), sorted(&LICENCES));
     assert_eq!(strs(&d["pack"]["properties"]["status"]["enum"]), sorted(&STATUSES));
+    assert_eq!(strs(&d["rowStatus"]["enum"]), sorted(&RowStatus::NAMES));
     assert_eq!(strs(&d["pack"]["properties"]["conventions"]["properties"]["area_standard"]["enum"]), sorted(&AREA_STANDARDS));
     assert_eq!(strs(&d["pack"]["properties"]["units"]["properties"]["display"]["enum"]), sorted(&DISPLAY_SYSTEMS));
     let mut applies: Vec<String> = d["applies"]["properties"].as_object().unwrap().keys().cloned().collect();
@@ -1246,27 +1247,75 @@ const WITHHELD_DE: [&str; 5] = [
 ];
 
 #[test]
-fn no_pack_row_comes_from_a_paid_standard_that_was_not_read() {
+fn every_shipped_row_states_where_its_number_comes_from() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/norms/packs");
-    let (mut rows, mut bad) = (0, vec![]);
+    let read = |p: &std::path::Path| serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let mut licences = std::collections::BTreeMap::new();
+    let mut files = vec![];
     let mut dirs = vec![root];
     while let Some(dir) = dirs.pop() {
         for e in std::fs::read_dir(&dir).unwrap() {
             let p = e.unwrap().path();
             if p.is_dir() {
                 dirs.push(p);
-                continue;
-            }
-            let text = std::fs::read_to_string(&p).unwrap();
-            for (n, line) in text.lines().enumerate() {
-                rows += 1;
-                if line.contains("paid standard, not read") || line.contains("DIN text is paywalled") {
-                    bad.push(format!("{}:{}", p.display(), n + 1));
+            } else if p.ends_with("sources.json") {
+                for x in read(&p)["sources"].as_array().unwrap() {
+                    licences.insert(x["id"].as_str().unwrap().to_string(), x["licence"].as_str().unwrap().to_string());
                 }
+            } else if p.extension().is_some_and(|x| x == "json") {
+                files.push(p);
             }
         }
     }
-    assert!(rows > 1000 && bad.is_empty(), "{rows} lines; {bad:?}");
+    let (mut rows, mut bad) = (0, vec![]);
+    for p in files {
+        let mut todo = vec![read(&p)];
+        while let Some(v) = todo.pop() {
+            match v {
+                serde_json::Value::Array(a) => todo.extend(a),
+                serde_json::Value::Object(o) => {
+                    let row = o.contains_key("source") && ["value", "check", "verified"].iter().any(|k| o.contains_key(*k));
+                    if row {
+                        rows += 1;
+                        let sid = o["source"].as_str().or_else(|| o["source"]["doc"].as_str()).unwrap_or("");
+                        let own = licences.get(sid).is_some_and(|l| l == "own");
+                        let verified = o.get("verified").and_then(|x| x.as_bool()) == Some(true);
+                        let ok = match o.get("status").and_then(|x| x.as_str()) {
+                            Some("read") => verified && !own,
+                            Some("own") => own,
+                            Some("unconfirmed") => !verified && !own,
+                            Some("none") => o.get("na") == Some(&serde_json::Value::Bool(true)),
+                            Some("paid") => !own,
+                            _ => false,
+                        };
+                        if !ok {
+                            bad.push(format!("{}: {sid} {:?}", p.display(), o.get("status")));
+                        }
+                    }
+                    todo.extend(o.into_iter().map(|x| x.1));
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(rows > 1000 && bad.is_empty(), "{rows} rows; {bad:?}");
+}
+
+#[test]
+fn an_open_number_is_marked_and_listed_as_not_passed() {
+    let p = load_norm_pack("in").unwrap();
+    let r = p.rule("in.apt.sw").unwrap();
+    assert!(r.verified && r.status == RowStatus::Paid && rests_on_open(r, &p));
+    for id in ["us", "za", "in", "sa", "de"] {
+        let p = load_norm_pack(id).unwrap();
+        for r in p.rules.iter().filter(|r| r.status.open()) {
+            assert!(r.status.mark(r.verified).contains("please check"), "{id} {}", r.id);
+        }
+        for d in p.dims.iter().filter(|d| d.status.open()) {
+            let (_, cite) = p.dim_cite(&d.key).unwrap();
+            assert!(cite.ends_with("please check"), "{id} {cite}");
+        }
+    }
 }
 
 /// Countries written against the full key set of `de`, still partial: each lists what it lacks

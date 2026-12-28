@@ -7,6 +7,7 @@
  "norms.run_again": "Uruchom ponownie",
  "norms.never": "Kontrola normy jeszcze nie była uruchomiona.",
  "norms.clean": "Żadna z {n} reguł nie jest naruszona.",
+ "norms.unconfirmed": "Reguły z niepotwierdzoną liczbą (niesprawdzoną w źródle): {n}. Nie są uznawane za spełnione, proszę sprawdzić.",
  "norms.filter.error": "Błędy",
  "norms.filter.warning": "Ostrzeżenia",
  "norms.filter.info": "Uwagi",

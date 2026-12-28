@@ -26,6 +26,7 @@
     "clause": "envelope of national practice (de, fr, es, pl packs)",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.res.riser"
@@ -56,6 +57,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.res.tread"
@@ -86,6 +88,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.res.sw"
@@ -114,6 +117,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.off.riser"
@@ -142,6 +146,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.off.tread"
@@ -170,6 +175,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.off.sw"
@@ -198,6 +204,7 @@
     "clause": "stair comfort formula, common to the member-state codes",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.step"
@@ -231,6 +238,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.res.corr"
@@ -262,6 +270,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.off.corr"
@@ -295,6 +304,7 @@
     "clause": "envelope of national law: 1.50 m in de state acts and where wheelchairs meet",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.acc.corr"
@@ -330,6 +340,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.res.h"
@@ -362,6 +373,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.off.h"
@@ -395,6 +407,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.bed.a"
@@ -428,6 +441,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.liv.a"
@@ -461,6 +475,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.kit.a"
@@ -492,6 +507,7 @@
     "clause": "per workplace, envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.off.a"
@@ -523,6 +539,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.egr.res"
@@ -552,6 +569,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.egr.off"
@@ -584,6 +602,7 @@
     "clause": "envelope of national practice",
     "note": "EU envelope of national practice, no single norm to cite"
    },
+   "status": "own",
    "verified": false,
    "severity": "warning",
    "id": "eu.day"

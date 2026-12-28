@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Regular stair outside a single dwelling, including shared stairs of a residential building, has a rise of at most 0.21 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.riser"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Going measured on the climbing line is at least 0.185 m for these stairs."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.tread"
@@ -95,6 +97,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Minimum stair width is 0.8 m; an escape stair in a residential building over 600 m2 per stair needs 1.2 m per the IPLO page."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.sw"
@@ -126,6 +129,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Regular stair inside a dwelling has a rise of at most 0.188 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.house.riser"
@@ -157,6 +161,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Going on the climbing line inside a dwelling is at least 0.22 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.house.tread"
@@ -188,6 +193,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stair inside a dwelling is at least 0.8 m wide."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.house.sw"
@@ -226,6 +232,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Living area and living room of an ordinary dwelling have at least 2.6 m height above floor in the 2024 text."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.res.h"
@@ -262,6 +269,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "A shared circulation space in a residential building has a free width of at least 1.2 m (0.85 m for a route inside a dwelling)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.acc.corr"
@@ -295,6 +303,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Corrected walking distance from any point of a dwelling use area to an exit of its sub-compartment is capped at 30 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.egr.res"
@@ -327,6 +336,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Same 30 m walking-distance cap applies to office use areas."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.egr.off"
@@ -361,6 +371,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Equivalent daylight area of a dwelling living area must be at least 10 percent of its floor area, plus at least 0.5 m2 per room."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "nl.day"

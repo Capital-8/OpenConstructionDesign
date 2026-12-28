@@ -970,7 +970,7 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
         if let Some(min) = v.area_min.filter(|m| stated < m - EPS) {
             let mut h = hit(keys.clone(), Some(stated), Some(min), "area_min");
             h.detail = v.code.clone();
-            h.verified = v.verified;
+            h.verified = v.verified && !v.status.open();
             out.push(h);
         }
         let mut by_kind: BTreeMap<&str, Vec<&crate::checks::norm_pack::RoomReq>> = BTreeMap::new();
@@ -986,7 +986,7 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
                     None => {
                         let mut h = hit(keys.clone(), Some(have.len() as f64), Some(reqs.len() as f64), "missing_room");
                         h.detail = kind.to_string();
-                        h.verified = v.verified && req.verified;
+                        h.verified = v.verified && req.verified && !v.status.open();
                         out.push(h);
                         break;
                     }
@@ -994,7 +994,7 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
                         if let Some(min) = req.min_area.filter(|m| r.area < m - EPS) {
                             let mut h = hit(vec![r.key.clone()], Some(r.area), Some(min), "room_area");
                             h.detail = kind.to_string();
-                            h.verified = v.verified && req.verified;
+                            h.verified = v.verified && req.verified && !v.status.open();
                             out.push(h);
                         }
                     }
@@ -1013,7 +1013,7 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
             let (x, els) = share(kinds);
             if let Some(m) = lim.filter(|m| x > m + EPS) {
                 let mut h = hit(els, Some(x), Some(m), what);
-                h.verified = v.verified && v.limits_verified;
+                h.verified = v.verified && v.limits_verified && !v.status.open();
                 out.push(h);
             }
         }
@@ -1172,7 +1172,7 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                     _ => None,
                 };
                 if let Some(d) = d {
-                    h.verified &= d.verified;
+                    h.verified &= d.verified && !d.status.open();
                     h.detail = d.key.clone();
                     let title = pack.source(&d.source).map_or(d.source.clone(), |s| s.title.clone());
                     h.cite = Some((title, d.clause.clone()));
@@ -1198,7 +1198,7 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
 fn dim_num(pack: &NormPack, key: &str) -> Option<(f64, (String, String), bool)> {
     let d = pack.dim(key)?;
     let title = pack.source(&d.source).map_or(d.source.clone(), |s| s.title.clone());
-    Some((d.value.as_f64()?, (title, d.clause.clone()), d.verified))
+    Some((d.value.as_f64()?, (title, d.clause.clone()), d.verified && !d.status.open()))
 }
 
 /// Occupancy of each room of `room_kind`: occupants stated over what its area holds for its
@@ -1326,12 +1326,32 @@ pub struct PackReport {
     pub ran: Vec<String>,
     /// Rule id and why it did not run (`typology`, `region`, `floors`).
     pub skipped: Vec<(String, String)>,
+    /// Rules that ran on an unconfirmed or paid-source number: no finding is not a pass.
+    pub unconfirmed: Vec<String>,
 }
 
 impl PackReport {
     pub fn hard(&self) -> impl Iterator<Item = &PackFinding> {
         self.findings.iter().filter(|f| f.hard)
     }
+}
+
+/// The rule's own number, or one it reads from the pack, is unconfirmed or from a paid source.
+pub fn rests_on_open(r: &PackRule, pack: &NormPack) -> bool {
+    let open = |k: &str| pack.dim(k).is_some_and(|d| d.status.open());
+    r.status.open()
+        || match &r.check {
+            PackCheck::Kind(NormKind::Dim { min_dim, max_dim, .. }) => {
+                [min_dim, max_dim].into_iter().flatten().any(|k| open(k))
+            }
+            PackCheck::Kind(NormKind::Programme { typology }) => {
+                pack.programme(typology).is_some_and(|p| p.variants.iter().any(|v| v.status.open()))
+            }
+            PackCheck::Kind(NormKind::Occupancy { .. }) => {
+                pack.dims.iter().any(|d| d.key.starts_with("egress.") && d.status.open())
+            }
+            _ => false,
+        }
 }
 
 fn skip_reason(r: &PackRule, ctx: &PackCtx, floors: usize) -> Option<&'static str> {
@@ -1360,7 +1380,7 @@ fn skip_reason(r: &PackRule, ctx: &PackCtx, floors: usize) -> Option<&'static st
 }
 
 fn finding(r: &PackRule, pack: &NormPack, h: Hit) -> PackFinding {
-    let hard = r.verified && h.verified;
+    let hard = r.verified && h.verified && !r.status.open();
     PackFinding {
         rule_id: r.id.clone(),
         pack: r.pack.clone(),
@@ -1411,6 +1431,9 @@ pub fn run_pack(m: &Model, pack: &NormPack, scope: &CheckScope, ctx: &PackCtx) -
             continue;
         }
         rep.ran.push(r.id.clone());
+        if rests_on_open(r, pack) {
+            rep.unconfirmed.push(r.id.clone());
+        }
         match &r.check {
             PackCheck::Legacy(n) => {
                 for f in run_norms(m, std::slice::from_ref(n), scope)? {
@@ -1425,7 +1448,7 @@ pub fn run_pack(m: &Model, pack: &NormPack, scope: &CheckScope, ctx: &PackCtx) -
                     };
                     let mut pf = finding(r, pack, h);
                     pf.unit = f.unit.to_string();
-                    if r.verified {
+                    if pf.hard {
                         pf.severity = f.severity;
                     }
                     if !pf.detail.is_empty() {

@@ -50,6 +50,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "irc2021",
+   "status": "paid",
    "clause": "R304 typical flat programme (counts include the living room)",
    "verified": false
   },
@@ -112,6 +113,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "irc2021",
+   "status": "paid",
    "clause": "R304 typical flat programme (counts include the living room)",
    "verified": false
   },
@@ -181,6 +183,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "irc2021",
+   "status": "paid",
    "clause": "R304 typical flat programme (counts include the living room)",
    "verified": false
   }

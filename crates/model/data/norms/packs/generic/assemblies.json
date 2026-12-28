@@ -5,6 +5,7 @@
    "role": "exterior_wall",
    "u_value": 0.3,
    "source": "intl-baseline",
+   "status": "own",
    "verified": false
   },
   {
@@ -12,6 +13,7 @@
    "role": "roof",
    "u_value": 0.2,
    "source": "intl-baseline",
+   "status": "own",
    "verified": false
   },
   {
@@ -20,6 +22,7 @@
    "u_value": 1.4,
    "g_value": 0.5,
    "source": "intl-baseline",
+   "status": "own",
    "verified": false
   }
  ]

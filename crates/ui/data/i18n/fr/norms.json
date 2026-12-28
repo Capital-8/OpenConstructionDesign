@@ -7,6 +7,7 @@
  "norms.run_again": "Relancer",
  "norms.never": "Aucune vérification de norme n'a encore été lancée.",
  "norms.clean": "Aucune des {n} règles n'est enfreinte.",
+ "norms.unconfirmed": "Règles avec un nombre non confirmé (non vérifié à la source) : {n}. Elles ne comptent pas comme respectées, veuillez vérifier.",
  "norms.filter.error": "Erreurs",
  "norms.filter.warning": "Avertissements",
  "norms.filter.info": "Remarques",

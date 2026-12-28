@@ -7,6 +7,7 @@
  "norms.run_again": "Rulează din nou",
  "norms.never": "Nicio verificare de normă nu a rulat încă.",
  "norms.clean": "Niciuna dintre cele {n} reguli nu este încălcată.",
+ "norms.unconfirmed": "Reguli cu un număr neconfirmat (neverificat în sursă): {n}. Nu se consideră îndeplinite, verificați.",
  "norms.filter.error": "Erori",
  "norms.filter.warning": "Avertismente",
  "norms.filter.info": "Note",

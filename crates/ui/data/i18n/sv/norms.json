@@ -7,6 +7,7 @@
  "norms.run_again": "Kör igen",
  "norms.never": "Ingen normkontroll har körts ännu.",
  "norms.clean": "Ingen av de {n} reglerna bryts.",
+ "norms.unconfirmed": "Regler med ett obekräftat tal (inte kontrollerat mot källan): {n}. De räknas inte som uppfyllda, kontrollera.",
  "norms.filter.error": "Fel",
  "norms.filter.warning": "Varningar",
  "norms.filter.info": "Noteringar",
