@@ -38,6 +38,9 @@ on:
       timing:
         description: also print the frame time per view option (ddc-render, release)
         default: ''
+      release:
+        description: tag of a published release; its Linux package draws the pictures instead of a build (os ubuntu)
+        default: ''
       name:
         description: artifact name
         default: shots
@@ -114,6 +117,7 @@ jobs:
         with:
           ref: ${{ inputs.branch }}
       - name: toolchain
+        if: inputs.release == ''
         timeout-minutes: 10
         shell: bash
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
@@ -123,14 +127,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - name: the published program
+        if: inputs.release != ''
+        timeout-minutes: 10
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*-linux-x64.tar.gz' -O "$RUNNER_TEMP/app.tgz"
+          mkdir -p "$RUNNER_TEMP/pkg" target/debug && tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP/pkg"
+          cp "$RUNNER_TEMP"/pkg/*/ddc-app target/debug/ddc-app
       - uses: Swatinem/rust-cache@v2
+        if: inputs.release == ''
         timeout-minutes: 10
         with:
           shared-key: test-${{ inputs.os }}-latest-ddc-app
           save-if: false
       - uses: mozilla-actions/sccache-action@v0.0.9
+        if: inputs.release == ''
         timeout-minutes: 5
       - name: build
+        if: inputs.release == ''
         timeout-minutes: 60
         shell: bash
         run: |
