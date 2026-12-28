@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} ima {size} MB, preglednik prima najviše {max} MB. Otvorite je u programu za računalo.",
  "web_files.worker_failed": "Preglednik nema dovoljno memorije za ovu datoteku. Otvorite je u programu za računalo.",
  "web_files.ai_off": "UI treba program za računalo ili povezani poslužitelj. Ondje otvorite svoj projekt.",
- "web_files.look": "Priprema materijala i svjetla"
+ "web_files.look": "Priprema materijala i svjetla",
+ "web_files.original.choose": "Odaberi izvornik…",
+ "web_files.original.write": "Zapiši novu datoteku",
+ "web_files.original.new": "Iz projekta se zapisuje nova IFC datoteka. U njoj nema onoga što izvornik sadrži, a ovaj projekt ne.",
+ "web_files.original.missing": "Stranica nema izvornik {name} pri ruci. Odaberite ga i vaše će se promjene zapisati u njega.",
+ "web_files.original.other": "{name} nije datoteka iz koje je ovaj projekt otvoren ili se u međuvremenu promijenila.",
+ "web_files.original.cannot": "Ove se promjene ne mogu zapisati u {name}."
 }

@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} berukuran {size} MB, peramban menerima paling banyak {max} MB. Buka di program desktop.",
  "web_files.worker_failed": "Memori peramban tidak cukup untuk berkas ini. Buka di program desktop.",
  "web_files.ai_off": "AI memerlukan program desktop atau host yang terhubung. Buka proyek Anda di sana.",
- "web_files.look": "Menyiapkan material dan cahaya"
+ "web_files.look": "Menyiapkan material dan cahaya",
+ "web_files.original.choose": "Pilih berkas asli…",
+ "web_files.original.write": "Tulis berkas baru",
+ "web_files.original.new": "Berkas IFC baru ditulis dari proyek. Yang ada di berkas asli tetapi tidak ada di proyek ini tidak akan ada di dalamnya.",
+ "web_files.original.missing": "Halaman ini tidak memegang berkas asli {name}. Pilih berkas itu, lalu perubahan Anda ditulis ke dalamnya.",
+ "web_files.original.other": "{name} bukan berkas asal proyek ini dibuka, atau sudah berubah sejak itu.",
+ "web_files.original.cannot": "Perubahan ini tidak dapat ditulis ke {name}."
 }

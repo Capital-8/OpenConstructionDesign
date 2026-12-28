@@ -158,6 +158,18 @@ pub fn file_of(path: &Path) -> Option<web_sys::File> {
     FILES.with(|m| m.borrow().get(path).cloned())
 }
 
+/// The file of this session the project's source `f` was read from: the same name and size, the
+/// same time first, then the one chosen last. Its content is compared where it is used.
+pub fn original(f: &SourceFile) -> Option<PathBuf> {
+    let name = f.path.rsplit(['/', '\\']).next().filter(|n| !n.is_empty())?;
+    let turn = |p: &Path| p.parent()?.file_name()?.to_str()?.parse::<u64>().ok();
+    FILES.with(|m| {
+        let m = m.borrow();
+        let same = m.iter().filter(|(p, x)| shown(p) == name && x.size() as i64 == f.size);
+        same.max_by_key(|(p, x)| (x.last_modified() as i64 == f.mtime, turn(p))).map(|(p, _)| p.clone())
+    })
+}
+
 /// Once per frame. The bytes of chosen files go once nothing has held them for a while; the
 /// browser keeps its file, so `read_then` can read it again.
 pub fn let_go(held: bool) {
