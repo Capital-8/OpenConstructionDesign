@@ -13,29 +13,25 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
-      - name: build
+      - name: build both
         run: |
           rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
-          sudo apt-get install -y linux-tools-common "linux-tools-$(uname -r)" || true
-          export CARGO_TARGET_DIR="$PWD/target" CARGO_PROFILE_RELEASE_DEBUG=1 CARGO_PROFILE_RELEASE_STRIP=false RUSTFLAGS="-C force-frame-pointers=yes"
-          python3 tools/select_probe.py .
-          cargo test --release --locked -p ddc-app --lib --no-run --message-format=json > ../b.json || { cargo test --release --locked -p ddc-app --lib --no-run 2>&1 | grep -A12 "^error" | head -60; exit 1; }
-          cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' < ../b.json)" ../probe.bin
+          export CARGO_TARGET_DIR="$PWD/target"
+          B=e406c579857cf0b37722263324378d1fe7fbd8a6
+          git fetch -q --depth 1 origin $B
+          for k in before after; do
+            sha=$([ $k = before ] && echo $B || echo ${{ github.sha }})
+            git worktree add -q --detach ../$k $sha
+            python3 tools/select_probe.py ../$k
+            (cd ../$k && cargo test --release --locked -p ddc-app --lib --no-run --message-format=json > ../$k.json) || { (cd ../$k && cargo test --release --locked -p ddc-app --lib --no-run 2>&1 | grep -A12 "^error" | head -60); exit 1; }
+            cp "$(python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' < ../$k.json)" ../$k.bin
+          done
       - name: measure in turn
         run: |
-          cd crates/app
-          for v in outlines no-outlines outlines no-outlines; do
-            off=$([ $v = outlines ] || echo DDC_NO_SEL=1)
-            env $off DDC_BIG_LEVELS=2 ../../../probe.bin big_model_actions --ignored --nocapture 2>&1 | grep -E "^BIG|^SEL|panicked|test result" | awk '!/^SEL/ || n[$2]++ < 6' | sed "s/^/$v: /" || true
+          for round in 1 2 3; do
+            for k in before after; do
+              (cd ../$k/crates/app && DDC_BIG_LEVELS=2 ../../../$k.bin big_model_actions --ignored --nocapture 2>&1 | grep -E "^BIG|panicked|test result" | sed "s/^/$k $round: /") || true
+            done
           done
-      - name: profile the orbit with the selection
-        run: |
-          sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
-          cd crates/app
-          PROBE_PERF="$RUNNER_TEMP/orbit.perf" DDC_BIG_LEVELS=2 ../../../probe.bin big_model_actions --ignored --nocapture 2>&1 | grep -E "^BIG split|panicked" || true
-          echo "== self time"
-          perf report -i "$RUNNER_TEMP/orbit.perf" --no-children -g none --percent-limit 1.5 2>/dev/null | grep "%" | cut -c1-220 | head -50
-          echo "== with callees"
-          perf report -i "$RUNNER_TEMP/orbit.perf" --children -g none --percent-limit 4 2>/dev/null | grep "%" | cut -c1-240 | head -80
