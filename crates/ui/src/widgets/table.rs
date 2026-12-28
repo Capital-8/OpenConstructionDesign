@@ -428,7 +428,11 @@ impl<'a> Table<'a> {
                 });
                 let page = ((view_h / row_h) as isize).max(1);
                 let n = rows as isize;
+                // an empty table has no row to move to or to open
                 ui.input(|i| {
+                    if rows == 0 {
+                        return;
+                    }
                     if i.key_pressed(Key::ArrowUp) {
                         out.moved = Some(-1);
                     } else if i.key_pressed(Key::ArrowDown) {
@@ -618,5 +622,37 @@ mod resize_tests {
         assert_eq!(w, vec![200.0, 100.0]);
         let cols = [Column::text("a").fixed(120.0), Column::text("b").fixed(100.0)];
         assert_eq!(column_widths(&cols, 300.0), vec![120.0, 100.0]);
+    }
+
+    /// The caller takes a reported move as "there is a row to go to".
+    #[test]
+    fn keys_in_an_empty_table_move_nothing() {
+        let press = |rows: usize, key: Key| {
+            let ctx = egui::Context::default();
+            let mut th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
+            for _ in 0..2 {
+                let _ = ctx.run(Default::default(), |c| {
+                    th.apply(c);
+                });
+            }
+            let cols = [Column::text("a")];
+            let mut last = TableOutput::default();
+            let event = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+            for events in [vec![], vec![event]] {
+                let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let body = ui.id().with(Id::new("t")).with("body");
+                        ui.memory_mut(|m| m.request_focus(body));
+                        last = Table::new("t", &cols, rows).show(ui, &th, &mut None, |_| RowState::Normal, |_, _| Cell::text("x"));
+                    });
+                });
+            }
+            (last.moved, last.activated)
+        };
+        assert_eq!(press(2, Key::ArrowDown), (Some(1), false));
+        assert_eq!(press(2, Key::Enter), (None, true));
+        for key in [Key::ArrowUp, Key::ArrowDown, Key::PageUp, Key::PageDown, Key::Home, Key::End, Key::Enter] {
+            assert_eq!(press(0, key), (None, false), "{key:?}");
+        }
     }
 }
