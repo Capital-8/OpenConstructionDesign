@@ -378,8 +378,27 @@ fn t(s: impl Into<String>) -> Val {
     Val::T(s.into())
 }
 
+/// The table a row of `cat` is an element of, for its membership in a design option.
+fn option_table(cat: Cat) -> Option<&'static str> {
+    match cat {
+        Cat::Panels => Some("curtain_wall"),
+        // their rows are sums over other elements
+        Cat::Zones | Cat::Rebar => None,
+        c => c.table(),
+    }
+}
+
+/// Whether rows of `cat` may belong to an option that is not counted ([`ddc_model::Model::not_counted`]).
+fn options_apply(ed: &Editor, cat: Cat) -> bool {
+    let off = ed.model.not_counted().unwrap_or_default();
+    option_table(cat).is_some_and(|t| off.contains_key(t))
+}
+
 /// Row count of a category without building the table (tab counters).
 pub fn count(ed: &Editor, cat: Cat) -> usize {
+    if options_apply(ed, cat) {
+        return build_level(ed, cat, Lang::En, ed.level).rows.len();
+    }
     match cat {
         Cat::Walls => ed.walls.len(),
         Cat::Doors => ed
@@ -503,6 +522,7 @@ impl Scope {
         let listed = match (cat, table) {
             (Cat::Components, _) => false,
             (Cat::Rebar | Cat::Zones, _) => cats::count_on(ed, cat, level) > 0,
+            _ if options_apply(ed, cat) => count_on(ed, cat, level) > 0,
             (_, Some(t)) => {
                 let q = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE level=?1 AND {})", ddc_model::counted_rows(t));
                 ed.model.sql().query_row(&q, [level], |r| r.get(0)).unwrap_or(false)
@@ -598,6 +618,9 @@ pub fn build_scope(ed: &Editor, cat: Cat, lang: Lang, scope: &Scope) -> Table {
 fn count_on(ed: &Editor, cat: Cat, level: i64) -> usize {
     if level == ed.level {
         return count(ed, cat);
+    }
+    if options_apply(ed, cat) {
+        return build_level(ed, cat, Lang::En, level).rows.len();
     }
     let sql = match cat {
         Cat::Walls => "SELECT COUNT(*) FROM wall WHERE level=?1",
@@ -753,6 +776,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
     let slabs = other.as_ref().map_or(ed.slabs.as_slice(), |l| l.slabs.as_slice());
     use Edit as E;
     use Kind as K;
+    let off = ed.model.not_counted().unwrap_or_default();
     let mut cols;
     let mut rows = vec![];
     match cat {
@@ -768,7 +792,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                 by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
             }
             let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-            for o in openings.iter().map(visit) {
+            for o in openings.iter().map(visit).filter(|o| !ddc_model::left_out(&off, "opening", o.id)) {
                 *ops_of.entry(o.wall).or_insert(0) += 1;
             }
             for w in walls.iter() {
@@ -957,6 +981,9 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
             }
         }
         c => (cols, rows) = cats::build(ed, c, lang, level),
+    }
+    if let Some(table) = option_table(cat) {
+        rows.retain(|r: &Row| !ddc_model::left_out(&off, table, r.id));
     }
     let mut tb = Table {
         cat,
@@ -1951,6 +1978,50 @@ mod tests {
         assert!(matches!(&row.vals[kind], Val::T(k) if k == "office"), "{:?}", row.vals);
         let area = tb.cols.iter().find(|c| c.key == "area").unwrap();
         assert!(area.title.to_lowercase().contains("net"), "{}", area.title);
+    }
+
+    #[test]
+    fn elements_of_an_option_not_chosen_are_in_no_table_and_no_count() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        let walls: Vec<i64> = e.walls.iter().map(|w| w.id).collect();
+        let (main, a, b) = (walls[0], walls[1], walls[2]);
+        let (set, oa) = e.model.add_option_set("Entrance", "A").unwrap();
+        let ob = e.model.add_option(set, "B").unwrap();
+        e.model.add_to_option(oa, &[("wall".into(), a)]).unwrap();
+        e.model.add_to_option(ob, &[("wall".into(), b)]).unwrap();
+        let door = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let doors: Vec<i64> = [main, a, b].iter().map(|w| e.model.add_opening(*w, &door).unwrap()).collect();
+        e.reload().unwrap();
+        let ids = |e: &Editor, cat: Cat, s: &Scope| build_scope(e, cat, Lang::En, s).rows.iter().map(|r| r.id).collect::<Vec<_>>();
+        for scope in [Scope::Building, Scope::Levels(vec![e.level])] {
+            let got = ids(&e, Cat::Walls, &scope);
+            assert!(got.contains(&main) && got.contains(&a) && !got.contains(&b), "{got:?}");
+            assert_eq!(ids(&e, Cat::Doors, &scope), vec![doors[0], doors[1]]);
+            assert_eq!(count_scope(&e, Cat::Walls, &scope), walls.len() - 1);
+            assert_eq!(count_scope(&e, Cat::Doors, &scope), 2);
+        }
+        e.model.set_primary_option(ob).unwrap();
+        e.reload().unwrap();
+        assert_eq!(ids(&e, Cat::Doors, &Scope::Building), vec![doors[0], doors[2]]);
+    }
+
+    #[test]
+    fn a_zone_does_not_sum_the_rooms_of_an_option_not_chosen() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        let spec = |number: &str, x: f64| ddc_model::RoomSpec { level: e.level, name: "R".into(), number: number.into(), point: (x, 2.0), height: 3.0 };
+        let (one, two) = (spec("1", 2.0), spec("2", 20.0));
+        let (r1, r2) = (e.model.add_room(&one).unwrap(), e.model.add_room(&two).unwrap());
+        e.model.add_zone(&ddc_model::ZoneSpec { name: "Z".into(), rooms: vec![r1, r2] }).unwrap();
+        let (set, _) = e.model.add_option_set("Plan", "A").unwrap();
+        let ob = e.model.add_option(set, "B").unwrap();
+        e.model.add_to_option(ob, &[("room".into(), r2)]).unwrap();
+        e.reload().unwrap();
+        let tb = build_scope(&e, Cat::Zones, Lang::En, &Scope::Building);
+        let rooms = tb.cols.iter().position(|c| c.key == "rooms").unwrap();
+        assert_eq!(tb.rows[0].vals[rooms], Val::N(1.0));
+        assert_eq!(count_scope(&e, Cat::Rooms, &Scope::Building), 1);
     }
 
     #[test]

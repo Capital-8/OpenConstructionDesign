@@ -284,6 +284,7 @@ impl Model {
             total: 0.0,
         };
         let (mut gross, mut gia, mut any_geo) = (0.0, 0.0, false);
+        let off = self.not_counted()?;
         for (level, name, elevation) in self.level_list()? {
             let rows: Vec<(i64, String, String, f64)> = {
                 let mut st = self.db.prepare(
@@ -311,7 +312,7 @@ impl Model {
                 total: 0.0,
             };
             let mut uses: BTreeMap<String, UseArea> = BTreeMap::new();
-            for (id, number, rname, net) in rows {
+            for (id, number, rname, net) in rows.into_iter().filter(|r| !crate::left_out(&off, "room", r.0)) {
                 let p = match (&purpose, self.param_value_of_def(&purpose, id)?) {
                     (Some(_), Some(PVal::Text(t))) => Some(t),
                     _ => None,
