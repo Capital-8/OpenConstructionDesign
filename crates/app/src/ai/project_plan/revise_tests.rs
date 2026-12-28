@@ -950,3 +950,14 @@ fn a_pinned_fixture_the_plan_moves_stays_and_the_rest_is_revised() {
     assert_eq!(skips.len(), 1, "{skips:?}");
     assert!(skips[0].starts_with(&format!("comp {}: pinned", of[0])), "{skips:?}");
 }
+
+#[test]
+fn pinning_a_storey_from_the_toast_is_one_undo_step() {
+    let mut ed = editor();
+    let steps = house(&mut editor(), 3.0).0;
+    applied(&mut ed, steps);
+    ed.assert_one_step(
+        |e| crate::ai::pin_toast::pin_part(e, "P1".into(), PinAt::Storey(0)).unwrap(),
+        |e| load(&e.model, "P1").unwrap().head.to_string(),
+    );
+}

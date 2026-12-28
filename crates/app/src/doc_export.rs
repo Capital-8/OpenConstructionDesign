@@ -280,8 +280,14 @@ fn command(a: &mut EditorApp) {
 fn apply_pack(a: &mut EditorApp, id: &str) -> Result<String, String> {
     let new = crate::sheet_view::with_doc_ctx(&a.ed, |x| io::doc_pack_texts(&a.ed.model, id, true, x.units, x.text))
         .map_err(|e| e.0)?;
-    crate::ai::doc_tool::DocStep { add: new }.run(&mut a.ed.model).map_err(|e| e.to_string())?;
+    let step = crate::ai::doc_tool::DocStep { add: new };
     let name = io::doc_packs().into_iter().find(|p| p.id == id).map_or_else(|| id.to_string(), |p| p.name);
+    let pushes = a.ed.pushes;
+    let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| step.run(m).map(|_| ())));
+    a.ed.run_op(f).map_err(|e| e.to_string())?;
+    if a.ed.pushes > pushes {
+        a.ed.name_top_step(name.clone());
+    }
     Ok(name)
 }
 
@@ -420,6 +426,22 @@ mod tests {
 
     fn app() -> EditorApp {
         EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
+    }
+
+    #[test]
+    fn a_document_template_is_one_undo_step() {
+        let mut a = app();
+        let pack = io::doc_packs().into_iter().next().unwrap().id;
+        let id = pack.to_string();
+        let mut ed = std::mem::replace(&mut a.ed, crate::editor::Editor::new_in_memory().unwrap());
+        ed.assert_one_step(
+            |e| {
+                std::mem::swap(&mut a.ed, e);
+                apply_pack(&mut a, &id).unwrap();
+                std::mem::swap(&mut a.ed, e);
+            },
+            |e| e.model.doc_texts().unwrap(),
+        );
     }
 
     fn until_done(a: &mut EditorApp) {

@@ -5,10 +5,13 @@
 //! and places the rest around it.
 
 use super::project_plan::{self, PinAt};
+use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
+use ddc_model::Model;
 use ddc_ui::notify::Level;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// Command of the toast button; the shell runs [`fire`] for it.
 pub const CMD: &str = "gen.pin";
@@ -66,11 +69,24 @@ pub fn fire(a: &mut EditorApp) {
     let Some((pid, at)) = OFFER.with(|o| o.borrow_mut().take()) else {
         return;
     };
-    let (level, text) = match project_plan::pin(&mut a.ed.model, &pid, &at) {
-        Ok(_) => (Level::Success, crate::tr("gen.pin.done", &[])),
+    let (level, text) = match pin_part(&mut a.ed, pid, at) {
+        Ok(()) => (Level::Success, crate::tr("gen.pin.done", &[])),
         Err(e) => (Level::Error, format!("{}: {e}", crate::tr("gen.pin.failed", &[]))),
     };
     a.sh.toasts.push(level, text, None);
+}
+
+/// The geometry lock as one undo step.
+pub(crate) fn pin_part(ed: &mut Editor, pid: String, at: PinAt) -> Result<(), ddc_model::Error> {
+    let pushes = ed.pushes;
+    let f = OpFn(Arc::new(move |m: &mut Model| {
+        project_plan::pin(m, &pid, &at).map(|_| ()).map_err(ddc_model::Error::Invalid)
+    }));
+    ed.run_op(f)?;
+    if ed.pushes > pushes {
+        ed.name_top_step(crate::tr("gen.pin.action", &[]));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
