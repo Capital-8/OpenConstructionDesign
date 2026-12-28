@@ -8,7 +8,9 @@ from probe_lib import tree as tree_of
 
 TESTS = """the_south_facade_bows_out trees_differ_in_size basements_build_under_plotted_plates
 the_plate_keeps_its_set_backs an_end_stair_without_room the_builder_holds_no_number_outside_the_rules
-ventilation_serves_every_room every_cooker_hood_has_power services_drain_every_wc services_kitchen_has_power""".split()
+ventilation_serves_every_room every_cooker_hood_has_power services_drain_every_wc services_kitchen_has_power a_square_45_m_plate one_more_floor_keeps_every_key appliances_come_once
+services_every_typology the_fifteen_pinned the_bench_holds without_the_rule_or_without_room
+stairs_stand_apart_and_are_wide_enough_with_one_place_lost""".split()
 tree = os.path.abspath("../w-reds")
 env = {**os.environ, "CARGO_TARGET_DIR": os.path.abspath("../target-reds"), "CARGO_PROFILE_DEV_DEBUG": "0"}
 
@@ -20,9 +22,9 @@ def git(*a, cwd="."):
 HEAD = "9fcf0c45e"
 VARIANTS = {
     "A": (HEAD, "75e33af6c 05a28540d"),
-    "B": (HEAD, "75e33af6c 36405139d dd701b36c b0ae97e54"),
     "C": (HEAD, "75e33af6c 05a28540d becbd3cf8 7f9d51365"),
     "D": ("4d2b07686", ""),
+    "E": ("a5fd4a5d7", ""),
 }
 
 
@@ -38,9 +40,28 @@ def put(sha, reverts):
         git("revert", "--no-commit", *order, cwd=tree)
 
 
+NEW_DRAIN = """
+/// Replayed on 2.1.3: the drain test of the 2.1.4 fix.
+#[test]
+fn services_drain_every_wc() {
+    let p = build_project(&parse_spec(&json!({"typology": "apartment_section", "floors": 5, "services": true})).unwrap()).unwrap();
+    assert_eq!(metric(&p, "water_unserved"), 0.0);
+}
+"""
+
+
+def replay():
+    """The new tests of the stair and drain fixes, on the released code."""
+    git("checkout", "75e33af6c", "--", "crates/gen/tests/gen_e/fire_egress.rs", cwd=tree)
+    with open(f"{tree}/crates/gen/tests/gen_c/services.rs", "a", encoding="utf-8") as f:
+        f.write(NEW_DRAIN)
+
+
 table = {}
 for tag, (sha, reverts) in VARIANTS.items():
     put(sha, reverts)
+    if tag == "E":
+        replay()
     feat = ["--features", "generator"] if "generator = []" in open(f"{tree}/crates/gen/Cargo.toml").read() else []
     r = subprocess.run(["cargo", "test", "-p", "ddc-gen", *feat, "--no-fail-fast", "--", *TESTS], cwd=tree, env=env,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -69,6 +90,18 @@ def points(n):
         else:
             yield from points(c)
 
+
+# the two site tests on every gen commit since 2.1.3, oldest first
+commits = subprocess.run(["git", "rev-list", "--topo-order", "--reverse", "--no-merges", "a5fd4a5d7..160cf324e", "--",
+                          "crates/gen/src", "crates/gen/data"], check=True, capture_output=True, text=True).stdout.split()
+for sha in commits:
+    put(sha, "")
+    r = subprocess.run(["cargo", "test", "-p", "ddc-gen", "--test", "gen_d", "--", "basements_build_under_plotted_plates",
+                        "the_plate_keeps_its_set_backs"], cwd=tree, env=env, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True, errors="replace")
+    subject = subprocess.run(["git", "log", "-1", "--format=%h %p %s", sha], check=True, capture_output=True, text=True).stdout.strip()
+    got = " ".join(re.findall(r"^test \S+ \.\.\. (\w+)", r.stdout, re.M)) or f"exit {r.returncode}"
+    print(f"SITE {got} | {subject[:110]}", flush=True)
 
 put(*VARIANTS["A"])
 probe_lib.tree_dir = tree
