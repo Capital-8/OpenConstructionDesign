@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "پرانے طریقے سے حساب کیا گیا: {names}۔ ریسیپی دوبارہ چلائیں: مقاطع اور نتیجہ بدل سکتے ہیں۔",
  "ai_checks.check.measure": "ناپا گیا {value}، حد {limit}",
  "ai_checks.check.cap": "{total} میں سے {shown} نتائج دکھائے جا رہے ہیں۔ خرابیاں پہلے آتی ہیں: انہیں درست کریں اور دوبارہ چلائیں۔",
  "ai_checks.check.run_again": "دوبارہ چلائیں",

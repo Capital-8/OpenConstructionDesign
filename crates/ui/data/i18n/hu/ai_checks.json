@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Régebbi módszerrel számítva: {names}. Futtassa újra a receptet: a keresztmetszetek és az eredmény változhatnak.",
  "ai_checks.check.measure": "mért érték: {value}, határ: {limit}",
  "ai_checks.check.cap": "{shown} / {total} megállapítás látható. A hibák vannak elöl: javítsa őket, és futtassa újra.",
  "ai_checks.check.run_again": "Újrafuttatás",

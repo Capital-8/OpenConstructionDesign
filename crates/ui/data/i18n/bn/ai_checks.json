@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "পুরোনো পদ্ধতিতে হিসাব করা: {names}। রেসিপি আবার চালান: ছেদ ও ফলাফল বদলাতে পারে।",
  "ai_checks.check.measure": "পরিমাপ {value}, সীমা {limit}",
  "ai_checks.check.cap": "{total}টির মধ্যে {shown}টি ফলাফল দেখানো হচ্ছে। আগে ত্রুটিগুলো ঠিক করে আবার চালান।",
  "ai_checks.check.run_again": "আবার চালান",

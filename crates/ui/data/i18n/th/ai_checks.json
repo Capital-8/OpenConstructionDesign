@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "คำนวณด้วยวิธีเก่า: {names} เรียกใช้สูตรอีกครั้ง: หน้าตัดและผลลัพธ์อาจเปลี่ยนไป",
  "ai_checks.check.measure": "วัดได้ {value} จำกัดที่ {limit}",
  "ai_checks.check.cap": "แสดง {shown} จาก {total} รายการที่พบ ข้อผิดพลาดมาก่อน แก้ไขแล้วรันใหม่",
  "ai_checks.check.run_again": "รันอีกครั้ง",

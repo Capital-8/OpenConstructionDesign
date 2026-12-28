@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Eski usul bilan hisoblangan: {names}. Retseptni qayta ishga tushiring: kesimlar va natija o'zgarishi mumkin.",
  "ai_checks.check.measure": "o'lchangan {value}, chegara {limit}",
  "ai_checks.check.cap": "{total} ta topilmadan {shown} tasi ko'rsatilmoqda. Xatolar birinchi: ularni tuzating va qayta ishga tushiring.",
  "ai_checks.check.run_again": "Qayta ishga tushirish",

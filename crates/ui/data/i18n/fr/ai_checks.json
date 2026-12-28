@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Calculé avec une méthode plus ancienne: {names}. Exécutez de nouveau la recette : les sections et le résultat peuvent changer.",
  "ai_checks.check.measure": "mesuré {value}, limite {limit}",
  "ai_checks.check.cap": "Affichage de {shown} sur {total} constats. Les erreurs viennent en premier : corrigez-les puis relancez.",
  "ai_checks.check.run_again": "Relancer",

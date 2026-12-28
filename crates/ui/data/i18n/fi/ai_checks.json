@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Laskettu vanhemmalla menetelmällä: {names}. Aja resepti uudelleen: poikkileikkaukset ja tulos voivat muuttua.",
  "ai_checks.check.measure": "mitattu {value}, raja {limit}",
  "ai_checks.check.cap": "Näytetään {shown} / {total} havaintoa. Virheet tulevat ensin: korjaa ne ja aja uudelleen.",
  "ai_checks.check.run_again": "Aja uudelleen",

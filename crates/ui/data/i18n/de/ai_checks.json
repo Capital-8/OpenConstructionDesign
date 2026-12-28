@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Mit einer älteren Methode berechnet: {names}. Führen Sie das Rezept erneut aus: Querschnitte und Ergebnis können sich ändern.",
  "ai_checks.check.measure": "gemessen {value}, Grenzwert {limit}",
  "ai_checks.check.cap": "{shown} von {total} Befunden angezeigt. Fehler stehen zuerst: Beheben Sie sie und prüfen Sie erneut.",
  "ai_checks.check.run_again": "Erneut ausführen",
