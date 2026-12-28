@@ -45,6 +45,12 @@
     },
     {
       "$ref": "#/$defs/state"
+    },
+    {
+      "$ref": "#/$defs/erp_query"
+    },
+    {
+      "$ref": "#/$defs/erp_result"
     }
   ],
   "$defs": {
@@ -400,6 +406,29 @@
           "properties": {
             "title_bar": {
               "description": "false: the host bar carries the title row (undo, redo, import, settings, search, help); the editor hides its own.",
+              "type": "boolean"
+            }
+          }
+        },
+        "erp": {
+          "description": "What the ERP offers beside the chat (optional; an older ERP sends none): read = the topics it answers to erp_query, which the editor's AI reads with a read-only tool; create_revision = it has a revision step (this editor does not ask for it yet).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "read": {
+              "type": "array",
+              "maxItems": 3,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "rules",
+                  "revision"
+                ]
+              }
+            },
+            "create_revision": {
               "type": "boolean"
             }
           }
@@ -776,6 +805,199 @@
         },
         "redo": {
           "type": "boolean"
+        }
+      }
+    },
+    "erp_query": {
+      "description": "editor -> host: ask what the ERP holds about the project, for the topics open.erp.read lists. Sent at open and, once the chat is in use, after a saved draft; draft_revision_id names the stored draft so the ERP prices that one. Answered by erp_result.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bridge",
+        "type",
+        "request_id",
+        "topics"
+      ],
+      "properties": {
+        "bridge": {
+          "$ref": "#/$defs/bridge"
+        },
+        "type": {
+          "const": "erp_query"
+        },
+        "request_id": {
+          "$ref": "#/$defs/request_id"
+        },
+        "topics": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "rules",
+              "revision"
+            ]
+          }
+        },
+        "draft_revision_id": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "erp_result": {
+      "description": "host -> editor: answer to erp_query. Each topic asked is present when the ERP has it; one it cannot give is left out. The estimate lists at most 2000 positions (truncated: true when it has more); rule findings at most 500.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bridge",
+        "type",
+        "request_id",
+        "ok"
+      ],
+      "properties": {
+        "bridge": {
+          "$ref": "#/$defs/bridge"
+        },
+        "type": {
+          "const": "erp_result"
+        },
+        "request_id": {
+          "$ref": "#/$defs/request_id"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        },
+        "estimate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total"
+          ],
+          "properties": {
+            "currency": {
+              "type": "string",
+              "maxLength": 8
+            },
+            "total": {
+              "type": "number"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "draft_revision_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "positions": {
+              "type": "array",
+              "maxItems": 2000,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "amount"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "qty": {
+                    "type": "number"
+                  },
+                  "rate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "elements": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "severity": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "status": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "elements": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        },
+        "revision": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "number": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "approval": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
         }
       }
     }

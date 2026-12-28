@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "फ़िक्स्चर की जलापूर्ति जोड़ी जा रही है",
  "ai.tool.tag_elements": "तत्वों पर टैग लग रहे हैं",
  "ai.tool.trim_lines": "ट्रिम की तैयारी",
+ "ai.tool.erp_read": "ERP से प्रोजेक्ट का डेटा पढ़ा जा रहा है",
  "ai.tool.undo_last": "अंतिम बदलाव पूर्ववत हो रहा है",
  "ai.tool.undo_step": "पूर्ववत करने की तैयारी",
  "ai.tool.unlock": "तत्व अनलॉक हो रहे हैं",
