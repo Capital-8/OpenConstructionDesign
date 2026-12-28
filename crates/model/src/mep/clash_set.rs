@@ -1011,7 +1011,7 @@ impl Model {
         let asked = |cat: &str| sides.iter().any(|s| s.cats.iter().any(|c| c == cat));
         let mut out = HashSet::new();
         if asked("comp") {
-            for (kind, col) in [("wall", "host_wall"), ("slab", "host_slab"), ("ceiling", "host_ceiling")] {
+            for (kind, col) in [("wall", "host_wall"), ("slab", "host_slab"), ("ceiling", "host_ceiling"), ("roof", "host_roof")] {
                 let mut st = self.db.prepare(&format!("SELECT id, {col} FROM comp WHERE {col} IS NOT NULL"))?;
                 for x in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
                     let (id, host) = x?;

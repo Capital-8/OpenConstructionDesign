@@ -1410,6 +1410,7 @@ fn hosts_local_work(
         "wall" => "host_wall",
         "slab" => "host_slab",
         "ceiling" => "host_ceiling",
+        "roof" => "host_roof",
         _ => return Ok(false),
     };
     let comps: Vec<i64> = db

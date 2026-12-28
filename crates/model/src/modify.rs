@@ -560,6 +560,7 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
         Target::Railing(i) => s.save(db, "railing_vertex", "railing", i)?,
         Target::Roof(i) => {
             s.save(db, "roof_vertex", "roof", i)?;
+            s.save(db, "comp", "host_roof", i)?;
             s.save(db, "skylight", "roof", i)?;
             s.save(db, "wall", "top_roof", i)?;
         }
@@ -813,6 +814,11 @@ pub(crate) fn apply(
             if h.is_some_and(|h| walls.contains(&h)) {
                 continue;
             }
+            // a roof carries what stands on it
+            let r: Option<i64> = db.query_row("SELECT host_roof FROM comp WHERE id=?1", [c], |r| r.get(0))?;
+            if r.is_some_and(|r| ts.contains(&Target::Roof(r))) {
+                continue;
+            }
             // the fill of a selected opening moves with it, once
             let sql = "SELECT opening FROM opening_comp WHERE comp=?1";
             let o: Option<i64> = db.query_row(sql, [c], |r| r.get(0)).optional()?;
@@ -898,6 +904,7 @@ pub(crate) fn apply(
                 Target::Roof(_) => {
                     dup_rows(db, "roof_vertex", "roof", id0, &[("roof", n)])?;
                     dup_rows(db, "skylight", "roof", id0, &[("roof", n)])?;
+                    dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])?;
                 }
                 Target::Shaft(_) => {
                     dup_rows(db, "shaft_vertex", "shaft", id0, &[("shaft", n)])?;
@@ -1342,6 +1349,13 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             for (k, x, y) in sky {
                 let q = xf.p((x, y));
                 db.execute("UPDATE skylight SET x=?2,y=?3 WHERE id=?1", params![k, q.0, q.1])?;
+            }
+            let on: Vec<i64> = db
+                .prepare_cached("SELECT id FROM comp WHERE host_roof=?1 ORDER BY id")?
+                .query_map([id], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for c in on {
+                transform(db, Target::Component(c), xf, map)?;
             }
             // walls hanging under the roof keep a valid profile; the batch snapshot restores them
             crate::roofs::reattach_soft(db, id, crate::ops::Inv::default())?;

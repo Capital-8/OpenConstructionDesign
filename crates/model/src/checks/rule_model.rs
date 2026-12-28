@@ -126,6 +126,7 @@ impl CheckRule for LevelMismatch {
             ("host_wall", "wall"),
             ("host_slab", "slab"),
             ("host_ceiling", "ceiling"),
+            ("host_roof", "roof"),
         ] {
             let sql = format!(
                 "SELECT c.id, ABS((SELECT elevation FROM level WHERE id=c.level)-(SELECT elevation FROM level WHERE id=h.level)) FROM comp c JOIN {host} h ON h.id=c.{column} WHERE c.level<>h.level{} ORDER BY c.id",

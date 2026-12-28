@@ -710,7 +710,7 @@ impl<'a> Linker<'a> {
         if let (true, Some(g), false) = (lives, self.guid(kind, index), was == old) {
             // the file moves it to a host deleted here: to the merge its place did not change
             let place: &[&str] = match kind {
-                "comp" => &["level", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab"],
+                "comp" => &["level", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab", "host_roof"],
                 _ => &["wall", "along"],
             };
             for f in place {
@@ -844,6 +844,7 @@ impl<'a> Linker<'a> {
             let standing: &[(&str, &str)] = match kind {
                 "wall" => &[("opening", "wall"), ("comp", "host_wall")],
                 "slab" => &[("comp", "host_slab")],
+                "roof" => &[("comp", "host_roof")],
                 _ => &[],
             };
             for (table, host) in standing {
@@ -1803,22 +1804,65 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("room_sep", k, id)?;
     }
+    // model id of each planned roof; before the components that stand on them
+    let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
+    let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();
+    let by_source: HashMap<&str, usize> = pl.roof_extras.iter().map(|e| (e.1.source.as_str(), e.0)).collect();
+    for (k, r) in pl.roofs.iter().enumerate() {
+        let s = ddc_model::RoofSpec {
+            level: lv[r.level],
+            slab_type: sty[r.roof_type],
+            offset: r.offset,
+            overhang: r.overhang,
+            fascia: r.fascia,
+            kind: r.kind.clone(),
+        };
+        // converted or merged here from its mesh: stays as edited
+        if let Some((t, id)) = lk.kept("roof", k)? {
+            lk.done_kept("roof", k, (&t, id))?;
+            continue;
+        }
+        if lk.change_kind("roof", k)? {
+            continue;
+        }
+        let ex = lk.existing("roof", k)?;
+        match ddc_model::put_roof(db, &s, ex) {
+            Ok(id) => {
+                match extras.get(&k) {
+                    // the overhang per edge is part of the vertices the merge compares
+                    Some(x) => {
+                        if ex.is_some() || !x.eaves.is_empty() {
+                            ddc_model::put_roof_eaves(db, id, &x.eaves)?;
+                        }
+                    }
+                    None => {
+                        let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| (&h.1, h.2));
+                        super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
+                    }
+                }
+                ru[k] = Some(id);
+                lk.done("roof", k, id)?
+            }
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
+        }
+    }
     let mut comp_ids: Vec<i64> = Vec::with_capacity(pl.comps.len());
     // by plan index: whether an earlier import brought the component, and the id its base is kept under
     let mut comp_known: Vec<(bool, i64)> = Vec::with_capacity(pl.comps.len());
     for (k, c) in pl.comps.iter().enumerate() {
         let fam = ddc_model::family_into(db, &c.def)?;
         let cty = ddc_model::type_into(db, fam, &c.type_name, &c.type_vals)?;
-        let (wall, slab) = match c.host {
-            PCompHost::Wall(w) => (Some(wl[w]), None),
-            PCompHost::Slab(s) => (None, Some(sl[s])),
-            PCompHost::None => (None, None),
+        let (wall, slab, roof) = match c.host {
+            PCompHost::Wall(w) => (Some(wl[w]), None, None),
+            PCompHost::Slab(s) => (None, Some(sl[s]), None),
+            PCompHost::Roof(r) => (None, None, ru[r]),
+            PCompHost::None => (None, None, None),
         };
-        let ([x, y, z, r], m) = if c.host == PCompHost::None {
-            c.world
-        } else {
-            c.local
-        };
+        // a host that did not come along leaves the element where it stood, as it lay
+        let free = wall.or(slab).or(roof).is_none();
+        let ([x, y, z, r], m) = if free { c.world } else { c.local };
+        let tilt = c.tilt[free as usize].map(|q| q.map(|v| v.to_string()).join(" "));
+        let plumb = roof.and(c.plumb).map(|p| p as i64);
         let found = lk.existing("comp", k)?;
         let (known, gone) = (lk.pending.is_some() || lk.dead.is_some(), lk.dead.as_ref().map(|d| d.2));
         let id = match found {
@@ -1826,22 +1870,23 @@ pub(in crate::ifc) fn commit_with_ctl(
                 exec(
                     db,
                     "UPDATE comp SET level=?2,ctype=?3,x=?4,y=?5,z=?6,rotation=?7,mirror=?8,host_wall=?9,\
-                     host_slab=?10,vals=?11 WHERE id=?1",
-                    params![id, lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals],
+                     host_slab=?10,vals=?11,host_roof=?12,host_plumb=?13,tilt=COALESCE(?14, tilt) WHERE id=?1",
+                    params![id, lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals, roof, plumb, tilt],
                 )?;
                 id
             }
             None => {
                 exec(
                     db,
-                    "INSERT INTO comp(level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,vals) \
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-                    params![lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals],
+                    "INSERT INTO comp(level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,vals,host_roof,host_plumb,tilt) \
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                    params![lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals, roof, plumb, tilt],
                 )?;
                 db.last_insert_rowid()
             }
         };
         let host = wall.map(|w| ("wall", "host_wall", w)).or(slab.map(|s| ("slab", "host_slab", s)));
+        let host = host.or(roof.map(|r| ("roof", "host_roof", r)));
         lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
         let at = gone.filter(|_| lk.zombies.contains(&("comp", id))).unwrap_or(id);
@@ -2084,48 +2129,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     crate::ifc::laps::mark("c_members");
-    // model id of each planned roof
-    let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
-    let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();
-    let by_source: HashMap<&str, usize> = pl.roof_extras.iter().map(|e| (e.1.source.as_str(), e.0)).collect();
-    for (k, r) in pl.roofs.iter().enumerate() {
-        let s = ddc_model::RoofSpec {
-            level: lv[r.level],
-            slab_type: sty[r.roof_type],
-            offset: r.offset,
-            overhang: r.overhang,
-            fascia: r.fascia,
-            kind: r.kind.clone(),
-        };
-        // converted or merged here from its mesh: stays as edited
-        if let Some((t, id)) = lk.kept("roof", k)? {
-            lk.done_kept("roof", k, (&t, id))?;
-            continue;
-        }
-        if lk.change_kind("roof", k)? {
-            continue;
-        }
-        let ex = lk.existing("roof", k)?;
-        match ddc_model::put_roof(db, &s, ex) {
-            Ok(id) => {
-                match extras.get(&k) {
-                    // the overhang per edge is part of the vertices the merge compares
-                    Some(x) => {
-                        if ex.is_some() || !x.eaves.is_empty() {
-                            ddc_model::put_roof_eaves(db, id, &x.eaves)?;
-                        }
-                    }
-                    None => {
-                        let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| (&h.1, h.2));
-                        super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
-                    }
-                }
-                ru[k] = Some(id);
-                lk.done("roof", k, id)?
-            }
-            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
-        }
-    }
     // after all roofs: a join names another of them
     for (k, x) in &pl.roof_extras {
         let Some(id) = ru[*k] else { continue };

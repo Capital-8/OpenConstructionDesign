@@ -117,6 +117,7 @@ pub(crate) const DERIVED: &[&str] = &[
     "stair_qty",
     "railing_qty",
     "comp_qty",
+    "comp_lean",
     "solid_qty",
     "solid_cut",
     "host_cut",
