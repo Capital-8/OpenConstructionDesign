@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.4
+## 2.1.5
 
 - A generated building gets the doors its people and ways out need: another outside door where the way out is too long or exits are missing, a second door for a crowded room.
 - A yard counts as a way out when a person can walk from it to the street; a door into a yard walled all round is no exit, so the checks may report missing exits there.
