@@ -42,7 +42,7 @@
  "fit.now": "Actuel",
  "fit.uncap": "Retirer le bouchon",
  "fit.add_cap": "Ajouter un bouchon",
- "fit.err.one": "Sélectionnez d'abord un conduit, une canalisation, un chemin de câbles ou une gaine.",
+ "fit.err.one": "Sélectionnez d'abord une gaine, un tuyau, un chemin de câbles ou un conduit.",
  "fit.err.other": "Le raccord n'a pas été inséré : {e}",
  "cls.lead": "Un système de classification est un paramètre texte Classification.<système>. Saisissez un code et affectez-le à la sélection ou à tous les éléments de ses catégories.",
  "cls.scope.sel": "Éléments sélectionnés",

@@ -41,7 +41,7 @@
  "solid.net": "Volume net",
  "solid.err.geometry": "Géométrie invalide",
  "solid.host.wall": "Mur",
- "solid.host.slab": "Dalle",
+ "solid.host.slab": "Plancher",
  "solid.host.roof": "Toiture",
  "solid.host.solid": "Solide",
  "solid.cuts": "Découpes",
