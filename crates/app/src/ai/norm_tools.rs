@@ -144,13 +144,13 @@ pub fn rule_norms(p: &NormPack) -> J {
     ddc_gen::project::rules::norms_from(|k| pack_cite(p, k))
 }
 
-/// Our own round numbers for a key the pack ships none for: 30 m3/h of fresh air per person
-/// and one person per 10 m2 (3.0 m3/h per m2), outdoors -15 C in winter and 32 C in summer.
+/// Our own round numbers for a key the pack ships none for. The two air parts add up and stand
+/// for different things; at 10 m2 per person they give 5.1 m3/h per m2.
 const OWN_ASSUMPTIONS: [(&str, f64, &str); 4] = [
     ("climate.heating_design_temp", -15.0, "-15 C"),
     ("climate.cooling_design_temp", 32.0, "32 C"),
-    ("ventilation.oa_per_person", 30.0, "30 m3/h per person"),
-    ("ventilation.oa_per_area", 3.0, "30 m3/h per person x 0.1 person per m2"),
+    ("ventilation.oa_per_person", 30.0, "30 m3/h for the people; total 5.1 m3/h per m2 with 2.1 for the building at 10 m2 per person"),
+    ("ventilation.oa_per_area", 2.1, "2.1 m3/h per m2 for the building itself (materials, furnishings); total 5.1 with 30 m3/h per person at 10 m2 per person"),
 ];
 
 /// The pack's number, else our own assumption where the pack says it ships none, said so.
@@ -590,10 +590,14 @@ mod tests {
     #[test]
     fn a_pack_without_a_number_gives_our_own_assumption_and_says_so() {
         let n = norms("de");
-        for (rule, v) in [("mep.hvac.oa_area", 3.0), ("mep.hvac.oa_person", 30.0), ("mep.hvac.t_out_winter", -15.0)] {
+        for (rule, v) in [("mep.hvac.oa_area", 2.1), ("mep.hvac.oa_person", 30.0), ("mep.hvac.t_out_winter", -15.0), ("mep.hvac.t_out_summer", 32.0)] {
             assert_eq!(n[rule]["value"], json!(v), "{rule}");
             assert!(n[rule]["cite"].as_str().unwrap().contains("own assumption"), "{rule} {}", n[rule]["cite"]);
         }
+        // an office of 20 m2 with two people: never less than the 25.2 per person + 2.52 per m2 of before
+        let air = |k: &str| n[k]["value"].as_f64().unwrap();
+        let total = air("mep.hvac.oa_person") * 2.0 + air("mep.hvac.oa_area") * 20.0;
+        assert!((total - 102.0).abs() < 1e-9 && total >= 25.2 * 2.0 + 2.52 * 20.0, "{total}");
     }
 
     #[test]

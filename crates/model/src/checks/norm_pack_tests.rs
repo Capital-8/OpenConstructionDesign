@@ -1305,11 +1305,11 @@ fn every_shipped_row_states_where_its_number_comes_from() {
 
 #[test]
 fn an_open_number_is_marked_and_listed_as_not_passed() {
-    let p = load_norm_pack("in").unwrap();
+    let p = PackSet::embedded().resolve("in").unwrap();
     let r = p.rule("in.apt.sw").unwrap();
     assert!(r.verified && r.status == RowStatus::Paid && rests_on_open(r, &p));
     for id in ["us", "za", "in", "sa", "de"] {
-        let p = load_norm_pack(id).unwrap();
+        let p = PackSet::embedded().resolve(id).unwrap();
         for r in p.rules.iter().filter(|r| r.status.open()) {
             assert!(r.status.mark(r.verified).contains("please check"), "{id} {}", r.id);
         }
@@ -1647,6 +1647,6 @@ fn spain_states_its_own_occupant_areas() {
 
 #[test]
 fn a_rule_reading_an_open_dim_is_marked_too() {
-    let p = load_norm_pack("de").unwrap();
+    let p = PackSet::embedded().resolve("de").unwrap();
     assert!(rests_on_open(p.rule("generic.access.door_width").unwrap(), &p));
 }

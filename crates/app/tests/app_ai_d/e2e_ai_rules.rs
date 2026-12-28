@@ -6,7 +6,8 @@
 
 use crate::e2e_ai_common;
 
-use ddc_ai::fake::Script;
+use ddc_ai::fake::{Script, ScriptedProvider};
+use ddc_ai::Mode;
 use ddc_app::ai::project_plan;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
@@ -251,4 +252,26 @@ fn a_refused_brief_keeps_its_why_not_and_the_context_lists_projects() {
     let projects = &parsed(&r[0].0)["projects"];
     assert_eq!(projects[0]["spec"]["typology"], "house", "{}", r[0].0);
     assert_eq!(projects[0]["spec"], stored_input(&ed), "{}", r[0].0);
+}
+
+/// A project keeps the norms it was generated with: a later revision does not swap in the
+/// pack's present defaults.
+#[test]
+fn a_revised_project_keeps_the_norm_values_it_was_generated_with() {
+    let mut ed = editor();
+    let norms = json!({"mep.hvac.oa_person": {"value": 25.2, "cite": "stored"}});
+    let spec = json!({"typology": "office", "floors": 2, "norms": norms});
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec, "pack": "de"}))],
+        done(),
+        vec![tool("revise_project", json!({"changes": {"floor_height": 3.4}}))],
+        done(),
+    ]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    for ask in ["make it", "higher"] {
+        turn(&mut s, &mut ed, ask, Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        assert_eq!(stored_input(&ed)["norms"], norms, "{ask}");
+    }
 }
