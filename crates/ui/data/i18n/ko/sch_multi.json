@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "카테고리",
  "schm.unknown_col": "알 수 없는 열: {k}",
+ "schm.filter_lost": "필터가 적용되지 않음, {k} 열이 없습니다",
  "schm.bad_formula": "수식 \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: 열 하나가 필요합니다. 예: {f}([Area])",
  "schm.f.agg_here": "{f}: 여기에서는 그룹 함수를 사용할 수 없습니다",

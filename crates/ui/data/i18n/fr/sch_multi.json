@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Catégorie",
  "schm.unknown_col": "Colonne inconnue : {k}",
+ "schm.filter_lost": "Filtre non appliqué, la colonne {k} n'existe pas",
  "schm.bad_formula": "Formule « {n} » : {e}",
  "schm.f.agg_arg": "{f} : une colonne est attendue, par exemple {f}([Area])",
  "schm.f.agg_here": "{f} : une fonction de groupe ne peut pas être utilisée ici",

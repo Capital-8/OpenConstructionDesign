@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Categorie",
  "schm.unknown_col": "Onbekende kolom: {k}",
+ "schm.filter_lost": "Filter niet toegepast, er is geen kolom {k}",
  "schm.bad_formula": "Formule \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: één kolom verwacht, bijvoorbeeld {f}([Area])",
  "schm.f.agg_here": "{f}: een groepsfunctie kan hier niet worden gebruikt",

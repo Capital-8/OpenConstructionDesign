@@ -244,8 +244,10 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, scope: Option<&crate::schedule::S
         }
         rows.push(line);
     }
+    // a filter that cannot act leaves every row in: the paper says so
+    let lost: String = m.lost.iter().map(|l| format!(" \u{b7} {l}")).collect();
     ddc_io::sheets::Table {
-        title: format!("{} ({})", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
+        title: format!("{} ({}){lost}", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
         header: cols.iter().map(|&j| header_in(&m.table.cols[j], u, lang)).collect(),
         rows,
         swatches: vec![],

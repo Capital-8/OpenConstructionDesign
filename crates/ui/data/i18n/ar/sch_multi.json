@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "الفئة",
  "schm.unknown_col": "عمود غير معروف: {k}",
+ "schm.filter_lost": "لم يُطبَّق المرشح، لا يوجد عمود {k}",
  "schm.bad_formula": "الصيغة \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: المتوقع عمود واحد، مثل {f}([Area])",
  "schm.f.agg_here": "{f}: لا يمكن استخدام دالة مجموعة هنا",

@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "زمرہ",
  "schm.unknown_col": "نامعلوم کالم: {k}",
+ "schm.filter_lost": "فلٹر لاگو نہیں ہوا، کالم {k} موجود نہیں",
  "schm.bad_formula": "فارمولا \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: ایک کالم متوقع ہے، مثلاً {f}([Area])",
  "schm.f.agg_here": "{f}: گروپ فنکشن یہاں استعمال نہیں ہو سکتا",

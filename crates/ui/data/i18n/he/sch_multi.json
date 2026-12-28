@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "קטגוריה",
  "schm.unknown_col": "עמודה לא מוכרת: {k}",
+ "schm.filter_lost": "המסנן לא הוחל, אין עמודה {k}",
  "schm.bad_formula": "נוסחה \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: צפויה עמודה אחת, לדוגמה {f}([Area])",
  "schm.f.agg_here": "{f}: לא ניתן להשתמש כאן בפונקציית קבוצה",

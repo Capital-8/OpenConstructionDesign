@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "カテゴリ",
  "schm.unknown_col": "不明な列: {k}",
+ "schm.filter_lost": "フィルターは適用されていません。列 {k} がありません",
  "schm.bad_formula": "数式「{n}」: {e}",
  "schm.f.agg_arg": "{f}: 1つの列が必要です。例: {f}([面積])",
  "schm.f.agg_here": "{f}: グループ関数はここでは使用できません",
