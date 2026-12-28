@@ -1676,6 +1676,21 @@ fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
     out
 }
 
+/// Walls under load that count as bearing by their whole thickness alone, one line per thickness
+/// of the bearing layer.
+fn thin_core(units: &[Unit]) -> Vec<String> {
+    let mut by: std::collections::BTreeMap<i64, Vec<String>> = Default::default();
+    let loaded = |u: &&Unit| u.spread > 0.0 || !u.points.is_empty();
+    for u in units.iter().filter(|u| u.kind == Kind::Wall && u.b >= BEARING && u.core < BEARING - 1e-6).filter(loaded) {
+        by.entry((u.core * 1000.0).round() as i64).or_default().extend(u.ids.iter().map(|id| format!("wall:{id}")));
+    }
+    let line = |(mm, ids): (i64, Vec<String>)| {
+        let (s, its) = if ids.len() == 1 { ("s", "its") } else { ("", "their") };
+        format!("{} count{s} as bearing by {its} total thickness; {its} bearing layer is only {mm} mm", listed(ids))
+    };
+    by.into_iter().map(line).collect()
+}
+
 /// The load take-down of the whole model.
 pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
     take_down_with(m, l, &Heavier::new())
@@ -1720,6 +1735,7 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
         }
     }
     let mut said = lost_decks(m, &units, &decks);
+    said.extend(thin_core(&units));
     said.append(&mut notes);
     TakeDown {
         units,

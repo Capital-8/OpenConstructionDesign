@@ -38,7 +38,8 @@ pub(crate) fn bearing_in(db: &Connection, wtype: i64) -> Result<Option<BearingLa
             return l.function == LayerFn::Structure && !l.guessed;
         }
         // a guess names a single structural layer; here every layer that could carry is compared
-        let soft = kind(i) == MatKind::Unknown && matches!(LayerFn::guess(&l.material), LayerFn::Air | LayerFn::Membrane | LayerFn::Finish1);
+        let soft = kind(i) == MatKind::Unknown
+            && matches!(LayerFn::guess(&l.material), LayerFn::Insulation | LayerFn::Air | LayerFn::Membrane | LayerFn::Finish1);
         (l.guessed || matches!(l.function, LayerFn::Structure | LayerFn::Substrate))
             && kind(i) != MatKind::Insulation
             && !coating(&l.material)
@@ -111,6 +112,8 @@ mod tests {
     #[test]
     fn insulation_named_in_another_language_leaves_the_concrete_to_carry() {
         let b = of(&[("Laine de verre", 0.2), ("B\u{e9}ton arm\u{e9}", 0.18)]);
+        assert_eq!(b.kind, MatKind::Concrete, "{b:?}");
+        let b = of(&[("Insulating board", 0.2), ("Concrete", 0.18)]);
         assert_eq!(b.kind, MatKind::Concrete, "{b:?}");
         assert!((b.skin - 0.2).abs() < 1e-9 && (b.thickness - 0.18).abs() < 1e-9 && !b.doubtful, "{b:?}");
     }
