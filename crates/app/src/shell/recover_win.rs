@@ -221,9 +221,23 @@ fn file_time_of(p: &Path) -> Option<SystemTime> {
 /// [`scan`] for a project file: snapshots live in the autosave folder under [`autosave_name`], and their time
 /// is compared with the file itself. They are not offered after a clean exit: "Don't save" is a decision.
 pub fn scan_for(folder: &Path, crashed: bool, project: Option<&Path>) -> Option<Recover> {
+    scan_since(folder, crashed, project, false)
+}
+
+/// The snapshot of a dead window's working file: the edits that were in no file.
+fn of_dead_window(s: &SnapInfo, base: &str) -> bool {
+    let name = s.path.file_name().map(|n| n.to_string_lossy().into_owned());
+    name.is_some_and(|n| n.strip_prefix(base).is_some_and(|r| r.starts_with(".r")))
+}
+
+/// [`scan_for`]; `untouched`: nobody wrote the file since the crash, so the edits of dead windows
+/// are offered whatever the clocks of this computer and of the file say.
+fn scan_since(folder: &Path, crashed: bool, project: Option<&Path>, untouched: bool) -> Option<Recover> {
+    let base = autosave_name(project);
     let file = project.map_or_else(|| folder.join(autosave_name(None)), Path::to_path_buf);
     let file_time = file_time_of(&file);
     let newer = |s: &SnapInfo| match file_time {
+        Some(_) if untouched && of_dead_window(s, &base) => true,
         Some(t) => {
             (crashed || project.is_none())
                 && s.ms > t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis())
@@ -382,13 +396,31 @@ fn undecided_file(folder: &Path, project: Option<&Path>) -> PathBuf {
 pub fn mark_undecided(folder: &Path, project: Option<&Path>) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let text = project.map_or_else(String::new, |p| p.display().to_string());
-    // the first line is the project; the second says which release left the promise
-    // on the disk before the caller removes the working file: half a promise offers nothing
+    // the first line is the project; the second says which release left the promise, the third
+    // what the file was then
     let text = format!("{text}
 version {}
-", env!("CARGO_PKG_VERSION"));
+file {}
+", env!("CARGO_PKG_VERSION"), file_mark(project));
+    // on the disk before the caller removes the working file: half a promise offers nothing
     ddc_io::fsutil::replace_durably_bytes(&undecided_file(folder, project), text.as_bytes())
         .map_err(std::io::Error::other)
+}
+
+/// Time of the last write and length of the project file, compared only for equality.
+fn file_mark(project: Option<&Path>) -> String {
+    let Some(m) = project.and_then(|p| std::fs::metadata(p).ok()) else {
+        return "none".into();
+    };
+    let at = ddc_model::wtime::modified(&m).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+    format!("{} {}", at.map_or(0, |d| d.as_nanos()), m.len())
+}
+
+/// The project file is what it was when the promise was made; `false` for a promise of an older
+/// release, which did not note it.
+fn file_untouched(folder: &Path, project: Option<&Path>) -> bool {
+    let text = std::fs::read_to_string(undecided_file(folder, project)).unwrap_or_default();
+    text.lines().nth(2).and_then(|l| l.strip_prefix("file ")) == Some(file_mark(project).as_str())
 }
 
 /// The release that wrote the promise of a project's recovery; `None` for a file of an older release.
@@ -440,9 +472,11 @@ pub fn pending_recoveries(folder: &Path) -> Vec<Recover> {
     undecided(folder)
         .into_iter()
         .filter_map(|p| {
-            let r = with_held(scan_for(folder, true, p.as_deref()), folder, p.as_deref());
+            let p = p.as_deref();
+            let same = file_untouched(folder, p);
+            let r = with_held_since(scan_since(folder, true, p, same), folder, p, same);
             if r.is_none() {
-                let _ = std::fs::remove_file(undecided_file(folder, p.as_deref()));
+                let _ = std::fs::remove_file(undecided_file(folder, p));
             }
             r
         })
@@ -525,11 +559,28 @@ pub fn with_held(
     folder: &Path,
     project: Option<&Path>,
 ) -> Option<Recover> {
+    with_held_since(found, folder, project, false)
+}
+
+/// [`with_held`]; `untouched` as in [`scan_since`].
+fn with_held_since(
+    found: Option<Recover>,
+    folder: &Path,
+    project: Option<&Path>,
+    untouched: bool,
+) -> Option<Recover> {
     let file_time = match &found {
         Some(r) => r.file_time,
         None => project.and_then(file_time_of),
     };
-    let held = held_for(folder, project, file_time);
+    let mut held = held_for(folder, project, file_time);
+    if untouched {
+        let base = autosave_name(project);
+        let all = held_for(folder, project, None).into_iter();
+        held.extend(all.filter(|s| of_dead_window(s, &base)));
+        newest_first(&mut held);
+        held.dedup_by(|a, b| a.path == b.path);
+    }
     if held.is_empty() {
         return found;
     }
