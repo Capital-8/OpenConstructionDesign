@@ -1507,8 +1507,7 @@ pub(crate) fn roof_plant_zones(p: &GProject) -> Vec<(Rect, f64)> {
 }
 
 /// Places taps on one main; `fixed` are the riser tap and taps of another system to keep
-/// clear of. A tap joins one already placed only across the main, as a cross. A line to
-/// `avoid` is taken only when no other in the window is free.
+/// clear of. A tap joins one already placed only across the main, as a cross.
 fn place(
     wants: &[Want],
     order: &[usize],
@@ -1516,7 +1515,6 @@ fn place(
     spacing: f64,
     floor: f64,
     blocked: &dyn Fn(&Want, f64) -> bool,
-    avoid: &dyn Fn(&Want, f64) -> bool,
 ) -> Vec<usize> {
     let stacked_ratio = rule("services.hvac.stacked_ratio");
     let grid_step = rule("services.hvac.tap_grid");
@@ -1557,7 +1555,7 @@ fn place(
         // anywhere else in the window, for windows narrowed by the shaft and its neighbours
         cands.extend(grid(w.lo, w.hi));
         cands.retain(|x| fits(taps, i, *x, None));
-        cands.sort_by(|a, b| avoid(w, *a).cmp(&avoid(w, *b)).then((a - w.x).abs().total_cmp(&(b - w.x).abs())));
+        cands.sort_by(|a, b| (a - w.x).abs().total_cmp(&(b - w.x).abs()));
         if let Some(&x) = cands.first() {
             taps.push(Tap {
                 x,
@@ -2581,15 +2579,6 @@ fn design(
             w.dist = (y - ymw).abs();
         }
     }
-    // the rooms with a WC over each floor: their drains fall in the top of the void, the layer
-    // of the supply branches
-    let soil: Vec<Vec<svc::R>> = (1..=cx.floors.len())
-        .map(|above| {
-            let Some(st) = cx.p.storeys.get(above) else { return vec![] };
-            let has_wc = |b: &svc::R| st.layout.fixtures.iter().any(|f| f.family == "WC" && svc::inside(f.at, b));
-            st.layout.rooms.iter().map(|r| svc::bbox(&r.polygon)).filter(has_wc).collect()
-        })
-        .collect();
     let mut floor_taps: Vec<[Vec<Tap>; 2]> = (0..cx.floors.len()).map(|_| [vec![], vec![]]).collect();
     for (k, f) in cx.floors.iter().enumerate() {
         let Some(f) = f else { continue };
@@ -2672,12 +2661,7 @@ fn design(
                     .fold(0.0, f64::max)
             });
             let floor = tee_leg(main) + tee_leg(main).max(end) + dn.margin;
-            let under_wc = |w: &Want, x: f64| {
-                let ymw = ym[s] + cx.shift(k);
-                let (y0, y1) = w.drops.iter().fold((ymw, ymw), |(a, b), d| (a.min(d.y), b.max(d.y)));
-                s == 0 && soil[k].iter().any(|b| x + w.d / 2.0 > b[0] && x - w.d / 2.0 < b[2] && y1 > b[1] && y0 < b[3])
-            };
-            let lost = place(&wants, &order, &mut taps, sp, floor, &blocked, &under_wc);
+            let lost = place(&wants, &order, &mut taps, sp, floor, &blocked);
             // a room behind another in the same window with no tap of its own: the near
             // room's branch runs on into it
             let mut kept = vec![];
