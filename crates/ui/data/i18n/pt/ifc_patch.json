@@ -15,7 +15,7 @@
  "ifc_patch.fallback.building": "Correção não usada: um novo nível precisa de exatamente um edifício no ficheiro de origem, e há nenhum ou vários. O ficheiro foi regravado a partir do modelo.",
  "ifc_patch.fallback.types": "Correção não usada: níveis, tipos ou materiais mudaram desde a importação, e a correção não consegue gravá-los. O ficheiro foi regravado a partir do modelo.",
  "ifc_patch.fallback.zipped": "Correção não usada: um ficheiro de origem compactado não pode ser corrigido. O ficheiro foi regravado a partir do modelo.",
- "ifc_patch.fallback.source_kept": "O ficheiro de origem não foi sobrescrito: não foi possível confiar que este gravação pudesse substituí-lo. Este gravação é uma cópia ao lado dele.",
+ "ifc_patch.fallback.source_kept": "O ficheiro de origem não foi sobrescrito: não foi possível confiar que esta gravação pudesse substituí-lo. Esta gravação é uma cópia ao lado dele.",
  "ifc_patch.fallback.nested": "Correção não usada: um novo elemento tem partes aninhadas (como portas), que a correção não consegue gravar. O ficheiro foi regravado a partir do modelo.",
  "ifc_patch.fallback.shared_part": "Correção não usada: uma parte de uma escada ou rampa editada também é usada por outro elemento ou relação, o que a correção não consegue tratar. O ficheiro foi regravado a partir do modelo."
 }
