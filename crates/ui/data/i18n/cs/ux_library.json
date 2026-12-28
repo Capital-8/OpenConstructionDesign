@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} z {total}",
  "ux_library.load_cancel_tip": "Zastavit čtení souboru; nic se nepřidá",
  "ux_library.load_cancelled": "Čtení {file} bylo zrušeno. Nic nebylo přidáno.",
- "ux_library.err_inside_out": "{form}: s těmito hodnotami se těleso obrátí naruby ({from} mm → {to} mm). Nic se nezměnilo."
+ "ux_library.err_inside_out": "{form}: s těmito hodnotami se těleso obrátí naruby ({from} mm → {to} mm). Nic se nezměnilo.",
+ "ux_library.err_nothing_left": "{form}: s těmito hodnotami výřezy z tělesa nic neponechají. Nic se nezměnilo."
 }

@@ -29,6 +29,10 @@ pub enum FieldErr {
         from: f64,
         to: f64,
     },
+    /// Family values with which the voids take all of the bodies.
+    NothingLeft {
+        family: String,
+    },
 }
 
 impl FieldErr {
@@ -46,6 +50,7 @@ impl FieldErr {
             FieldErr::FilterCategory(_) => "view_gfx.err.filter_category",
             FieldErr::FilterRuleParam => "view_gfx.err.filter_rule",
             FieldErr::InsideOut { .. } => "ux_library.err_inside_out",
+            FieldErr::NothingLeft { .. } => "ux_library.err_nothing_left",
         }
     }
 
@@ -61,6 +66,7 @@ impl FieldErr {
             FieldErr::InsideOut { form, from, to } => {
                 vec![("form", form.clone()), ("from", from.to_string()), ("to", to.to_string())]
             }
+            FieldErr::NothingLeft { family } => vec![("form", family.clone())],
             _ => vec![],
         }
     }
@@ -84,6 +90,10 @@ impl std::fmt::Display for FieldErr {
             FieldErr::FilterName => f.write_str("filter name must be 1..120 characters"),
             FieldErr::FilterCategory(c) => write!(f, "unknown category '{c}'"),
             FieldErr::FilterRuleParam => f.write_str("filter rule without a parameter"),
+            FieldErr::NothingLeft { family } => write!(
+                f,
+                "component: {family}: with these values the voids leave nothing of the bodies; nothing was changed. Make the voids smaller or move them"
+            ),
             FieldErr::InsideOut { form, from, to } => write!(
                 f,
                 "component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Choose values that leave it on the same side of zero"

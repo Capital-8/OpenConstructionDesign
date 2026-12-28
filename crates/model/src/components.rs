@@ -2348,9 +2348,19 @@ pub(crate) fn keeps_sides(
     // values that no longer resolve can still be put right
     let Ok(was) = f.resolve(old.0, old.1) else { return Ok(()) };
     match f.turned_inside_out(&was, &now) {
-        Some((form, from, to)) => Err(Error::Field(crate::FieldErr::InsideOut { form, from, to })),
-        None => Ok(()),
+        Some((form, from, to)) => return Err(Error::Field(crate::FieldErr::InsideOut { form, from, to })),
+        None => {}
     }
+    // only a change into emptiness is refused: what a project already holds stays usable
+    let empty = |r| {
+        f.build_check(r, Lod::Medium).is_ok_and(|b| {
+            b.volume.abs() <= 1e-12 && b.parts.iter().any(|p| p.void) && b.parts.iter().any(|p| !p.void && p.volume > 0.0)
+        })
+    };
+    if empty(&now) && !empty(&was) {
+        return Err(Error::Field(crate::FieldErr::NothingLeft { family: f.name.clone() }));
+    }
+    Ok(())
 }
 
 /// The distinct own values of the instances of one type.
