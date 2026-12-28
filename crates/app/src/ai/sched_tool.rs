@@ -37,6 +37,42 @@ pub struct ExportOpts {
     pub path: Option<String>,
     pub title: String,
     pub scope: schedule::Scope,
+    /// The rows of linked models too, after the own ones.
+    pub links: bool,
+}
+
+/// `p` over the project and its linked models; `tb`: the own table with the column of the model's name.
+pub fn linked_def(p: &Preset, tb: &Table, title: &str) -> schedule::multi::MultiDef {
+    let mut d = schedule::views::def_of_preset(p, tb, title);
+    d.links = true;
+    // without groups the only total is that of the whole list
+    d.totals |= d.group.is_empty();
+    d
+}
+
+/// The file of a laid-out schedule, as the schedule windows write it.
+pub fn write_schedule(
+    ed: &crate::editor::Editor,
+    p: &Preset,
+    title: &str,
+    links: bool,
+    lang: ddc_ui::i18n::Lang,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    let units = ed.tool.units;
+    let mut tb = schedule::build_scope(ed, p.cat, lang, &p.scope);
+    if !links {
+        tb.format = p.format.clone();
+        let laid = p.lay(&tb, units);
+        return schedule::export_file(None, &tb, &laid.ord, &laid.cols, units, path, &laid.lines);
+    }
+    let def = linked_def(p, &schedule::linked::named(&tb, "", lang), title);
+    let m = schedule::multi::build(ed, &def, lang);
+    let laid = schedule::multi::lay(&m, units);
+    match path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx")) {
+        true => schedule::multi::export_xlsx(&ed.model, &m, &laid, units, path),
+        false => schedule::export_file(None, &m.table, &laid.ord, &laid.cols, units, path, &laid.lines),
+    }
 }
 
 /// The `path` argument: a relative .xlsx name inside the project's folder.
@@ -201,7 +237,7 @@ fn colours_of(
 }
 
 /// How many of the listed rows each colour rule marks, and the unit its numbers are read in.
-fn colours_reply(tb: &Table, ord: &[u32], rules: &[schedule::paint::Rule], u: crate::units::Units) -> Vec<J> {
+pub(super) fn colours_reply(tb: &Table, ord: &[u32], rules: &[schedule::paint::Rule], u: crate::units::Units) -> Vec<J> {
     let one = |r: &schedule::paint::Rule| {
         let j = tb.cols.iter().position(|c| c.key == r.key)?;
         let n = ord.iter().filter(|&&i| schedule::matches(&tb.rows[i as usize].vals[j], tb.cols[j].kind, &r.when, u)).count();

@@ -383,13 +383,22 @@ pub fn scope_words(ed: &Editor, cats: &[Cat], scope: Option<&super::Scope>, lang
 
 /// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
 pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
-    build_with(ed, def, lang, scope, true)
+    build_with(ed, def, lang, scope, (ed.project.path(), true))
+}
+
+/// [`build`] for a copy of the project whose own file is `project`: the read copies of its links
+/// lie beside that file.
+pub fn build_beside(ed: &Editor, def: &MultiDef, lang: Lang, project: Option<&std::path::Path>) -> Multi {
+    build_with(ed, def, lang, Some(&def.scope()), (project, true))
 }
 
 /// For the window: linked models not read yet are read in the background ([`Multi::reading`]).
 pub fn build_live(ed: &Editor, def: &MultiDef, lang: Lang) -> Multi {
-    build_with(ed, def, lang, Some(&def.scope()), false)
+    build_with(ed, def, lang, Some(&def.scope()), (ed.project.path(), false))
 }
+
+/// The project file the links lie beside, and whether they are read now or in the background.
+type Read<'a> = (Option<&'a std::path::Path>, bool);
 
 /// The rows of linked models under the own ones, both with the column that names the model.
 /// What is missing goes to `lost`: the window and the paper say so.
@@ -399,7 +408,7 @@ fn join_links(
     parts: &mut Vec<Table>,
     lang: Lang,
     scope: Option<&super::Scope>,
-    wait: bool,
+    (project, wait): Read<'_>,
     lost: &mut Vec<String>,
 ) -> (Vec<Option<i64>>, Vec<String>) {
     let own = parts.len();
@@ -412,7 +421,7 @@ fn join_links(
         lost.push(tl(lang, "schm.links.levels"));
         return (from, vec![]);
     }
-    let got = linked::tables(ed, cats, lang, wait);
+    let got = linked::tables(ed, project, cats, lang, wait);
     for mut p in got.parts {
         if let Some(h) = parts[..own].iter().find(|t| t.cat == p.table.cat) {
             linked::match_params(&mut p.table, h);
@@ -425,7 +434,7 @@ fn join_links(
     (from, got.reading)
 }
 
-fn build_with(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>, wait: bool) -> Multi {
+fn build_with(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>, read: Read<'_>) -> Multi {
     let u = ed.tool.units;
     let mut cats: Vec<Cat> = vec![];
     for &c in &def.cats {
@@ -440,7 +449,7 @@ fn build_with(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Sco
     let own = cats.len();
     let mut lost: Vec<String> = vec![];
     let (links, reading) = match def.links {
-        true => join_links(ed, &mut cats, &mut parts, lang, scope, wait, &mut lost),
+        true => join_links(ed, &mut cats, &mut parts, lang, scope, read, &mut lost),
         false => (vec![None; own], vec![]),
     };
     let mut cols = vec![super::col(

@@ -2531,7 +2531,7 @@ impl PanelUi {
             }
             Action::ExportSchedule(i) => {
                 if let Some(Entry::Schedule { made, saved }) = self.log.get_mut(i) {
-                    match consent::export_preset(app, &made.preset, &made.title, None) {
+                    match consent::export_preset(app, &made.preset, &made.title, None, false) {
                         Ok(true) => *saved = true,
                         Ok(false) => {}
                         Err(e) => self.error = Some(AiError::Internal(e)),

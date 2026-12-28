@@ -78,11 +78,12 @@ fn prune(now: &[&Path]) {
     }
 }
 
-/// The tables of `cats` from every link of `ed`'s model, whole building. With `wait` they are
+/// The tables of `cats` from every link of `ed`'s model, whole building; the read copies of the
+/// links lie beside the file `project`. With `wait` they are
 /// read here and now (paper and files hold all rows); without, a thread reads the new ones.
-pub fn tables(ed: &Editor, cats: &[Cat], lang: Lang, wait: bool) -> Linked {
+pub fn tables(ed: &Editor, project: Option<&Path>, cats: &[Cat], lang: Lang, wait: bool) -> Linked {
     let mut out = Linked::default();
-    let dir = ed.project.path().map(crate::links_ui::cache::dir_for);
+    let dir = project.map(crate::links_ui::cache::dir_for);
     let links = ed.model.links().unwrap_or_default().into_iter().map(|l| {
         // the name comes from the project file: nothing outside the cache folder is read
         let plain = !l.cache.is_empty() && Path::new(&l.cache).file_name().is_some_and(|n| n == l.cache.as_str());
