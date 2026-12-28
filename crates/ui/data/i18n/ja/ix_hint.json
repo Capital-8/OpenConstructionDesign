@@ -44,7 +44,7 @@
  "ix.snap.angle": "角度",
  "ix.snap.grid": "グリッド",
  "ix.snap.intersection": "交点",
- "ix.snap.gridaxis": "グリッド軸",
+ "ix.snap.gridaxis": "通り芯",
  "ix.snap.refplane": "参照面",
  "ix.snap.workplane": "作業面",
  "ix.snap.nearest": "最近接点",

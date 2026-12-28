@@ -55,7 +55,7 @@
  "orient_cube.wp.face": "作業面",
  "orient_cube.wp.level": "{level} {offset}",
  "orient_cube.wp.level_plane": "レベル {level}",
- "orient_cube.wp.grid": "グリッド {name}",
+ "orient_cube.wp.grid": "通り芯 {name}",
  "orient_cube.wp.now_named": "名前付き平面「{name}」",
  "snap.work_plane": "作業面"
 }
