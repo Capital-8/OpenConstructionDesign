@@ -22,4 +22,4 @@ A schedule is a live data view of the model: rows are elements of the chosen cat
 - Quantities come from real geometry: layers, openings and cuts are accounted for.
 - Wall columns include length, height, thickness, plan area and side area.
 - Need conditions ("doors wider than 900")? Use a query: [[topic:query_bulk]].
-- A filter, grouping or sort by a column that is not shown still applies, on sheets and in Excel too.
+- A filter, grouping or sort by a column that is not shown still applies, on sheets and in XLSX files too.
