@@ -3751,6 +3751,8 @@
 "sch.ui.file": "6f7cf891",
 "sch.ui.save_title": "a7f6c484",
 "sch.val.conduit": "29a4a0f4",
+"sched.col.from_room": "aa49f27c",
+"sched.col.to_room": "59a66ba7",
 "sched.col.use": "b6f30cf7",
 "sched_edit.no_cell": "be39c1d5",
 "sched_import.ignored_cols": "024a1c8c",

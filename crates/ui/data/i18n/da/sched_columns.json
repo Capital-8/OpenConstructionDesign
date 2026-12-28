@@ -47,6 +47,8 @@
  "sched.col.net_area": "Netto rumareal",
  "sched.col.perimeter": "Omkreds",
  "sched.col.along": "Fra vægstart",
+ "sched.col.from_room": "Fra rum",
+ "sched.col.to_room": "Til rum",
  "sched.col.windows": "Vinduer",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Bærende",

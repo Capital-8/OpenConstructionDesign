@@ -47,6 +47,8 @@
  "sched.col.net_area": "ঘরের নিট এলাকা",
  "sched.col.perimeter": "পরিধি",
  "sched.col.along": "দেয়ালের শুরু থেকে",
+ "sched.col.from_room": "যে কক্ষ থেকে",
+ "sched.col.to_room": "যে কক্ষে",
  "sched.col.windows": "জানালা",
  "sched.col.number": "নম্বর",
  "sched.col.structural": "লোড-বহনকারী",

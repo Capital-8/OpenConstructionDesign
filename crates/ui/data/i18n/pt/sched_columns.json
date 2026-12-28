@@ -47,6 +47,8 @@
  "sched.col.net_area": "Área útil do compartimento",
  "sched.col.perimeter": "Perímetro",
  "sched.col.along": "Desde o início da parede",
+ "sched.col.from_room": "Do compartimento",
+ "sched.col.to_room": "Para o compartimento",
  "sched.col.windows": "Janelas",
  "sched.col.number": "Número",
  "sched.col.structural": "Portante",
