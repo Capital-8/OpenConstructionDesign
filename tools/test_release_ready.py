@@ -29,6 +29,12 @@ def draft(folder, sha=SHA, **built):
     with open(os.path.join(folder, rr.MANIFEST), "w") as f:
         json.dump(made, f)
     write_scan(folder, made["files"])
+    write_sums(folder, made["files"])
+
+
+def write_sums(folder, files):
+    with open(os.path.join(folder, rr.SUMS), "w", encoding="utf-8", newline="\n") as f:
+        f.write(rr.sums(files))
 
 
 def write_scan(folder, files, result="clean", clam="OK"):
@@ -120,6 +126,25 @@ class Publish(unittest.TestCase):
         self.assertEqual(self.world.changes, [])
         os.remove(os.path.join(self.folder, rr.SCAN))
         self.refused("not complete")
+
+    def test_a_draft_without_its_checksum_file_or_with_another(self):
+        os.remove(os.path.join(self.folder, rr.SUMS))
+        self.refused("SHA256SUMS.txt: FileNotFoundError")
+        with open(os.path.join(self.folder, rr.MANIFEST)) as f:
+            files = json.load(f)["files"]
+        write_sums(self.folder, {**files, FILES[0]: "0" * 64})
+        self.refused("SHA256SUMS.txt: differs from BUILD.json")
+        self.assertEqual(self.world.changes, [])
+
+    def test_the_manifest_command_writes_the_checksum_file_of_the_same_sums(self):
+        with mock.patch.object(rr, "inputs", return_value={"sha": SHA}):
+            for _ in range(2):  # a second run does not list what the first wrote
+                self.assertEqual(rr.main(["manifest", TAG, SHA, self.folder]), 0)
+        with open(os.path.join(self.folder, rr.MANIFEST)) as f:
+            files = json.load(f)["files"]
+        self.assertEqual(sorted(files), sorted(FILES))
+        with open(os.path.join(self.folder, rr.SUMS), "rb") as f:
+            self.assertEqual(f.read().decode(), "".join(f"{files[n]}  {n}\n" for n in sorted(FILES)))
 
     def test_every_missing_package_is_named(self):
         ends = ("-linux-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz")
@@ -414,7 +439,12 @@ class Wiring(unittest.TestCase):
         scan = jobs.split("\n  av-scan:\n")[1].split("\n  manifest:\n")[0]
         self.assertIn("needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}", scan)
         self.assertEqual(jobs.count("v0.0.1-trial."), 1)
-        self.assertIn("inputs.sha && needs.av-scan.result == 'success'", jobs.split("\n  manifest:\n")[1])
+        last = jobs.split("\n  manifest:\n")[1]
+        self.assertIn("inputs.sha && needs.av-scan.result == 'success'", last)
+        # a tag without a draft publishes too: its release gets the checksum file, but no manifest
+        self.assertIn("github.event_name == 'push' && needs.build.result == 'success'", last)
+        self.assertIn('gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber\n', last)
+        self.assertIn('[ -z "$PREBUILT" ] || gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json"', last)
 
     def test_the_nightly_preview_grants_what_the_called_release_asks_for(self):
         called = workflow("ci.yml").split("\n  preview-release:\n")[1]
