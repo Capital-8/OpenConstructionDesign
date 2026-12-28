@@ -57,3 +57,57 @@ fn a_frame_passes_over_the_scene_as_often_for_a_large_selection() {
     assert!(small > 0, "the selection's box is asked every frame");
     assert_eq!(small, large, "passes for 4 and for 40 selected walls");
 }
+
+/// Outline segments a resting 3D frame draws with `selected` of 40 walls selected.
+fn outline_lines(selected: usize, budget: usize, style: ddc_render::VisualStyle) -> usize {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    let level = a.ed.level;
+    let wall_type = a.ed.model.add_wall_type("w", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let walls: Vec<WallSpec> = (0..40)
+        .map(|i| {
+            let y = i as f64 * 2.0;
+            WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
+        })
+        .collect();
+    let ids = a.ed.model.add_walls(&walls).unwrap();
+    a.ed.reload().unwrap();
+    a.view3d = true;
+    a.view.nav.style = style;
+    a.view.e3.outline_budget = Some(budget);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let run = |a: &mut EditorApp| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1600.0, 900.0))),
+            time: Some(ctx.input(|i| i.time) + 0.1),
+            ..Default::default()
+        };
+        ctx.run(input, |c| a.ui(c, None)).shapes
+    };
+    for _ in 0..4 {
+        run(&mut a);
+    }
+    a.ed.selection = ids[..selected].iter().map(|&w| crate::editor::Sel::Wall(w)).collect();
+    for _ in 0..14 {
+        run(&mut a);
+    }
+    run(&mut a)
+        .iter()
+        .filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == crate::overlay::OUTLINE_PX))
+        .count()
+}
+
+#[test]
+fn a_selection_over_the_budget_outlines_only_the_active_element() {
+    use ddc_render::VisualStyle::{ShadedEdges, Wireframe, XRay};
+    let one = outline_lines(1, usize::MAX, ShadedEdges);
+    assert!(one > 0, "a selected wall is outlined");
+    assert_eq!(outline_lines(10, usize::MAX, ShadedEdges), 10 * one, "within the budget");
+    for selected in [10, 40] {
+        assert_eq!(outline_lines(selected, 3 * one, ShadedEdges), one, "{selected} over the budget");
+    }
+    for style in [Wireframe, XRay] {
+        assert_eq!(outline_lines(10, 3 * one, style), 10 * one, "no faces to light: {style:?}");
+    }
+}
