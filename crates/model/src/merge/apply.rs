@@ -663,6 +663,7 @@ pub(crate) fn apply(
     }
     snaps.watermark(db, "merge_map")?;
     snaps.watermark(db, "merge_peer")?;
+    let own_defaults = default_tag_types(db)?;
     picks_to_acts(db, a, picks, &mut rep)?;
 
     for t in s.tables.iter().rev() {
@@ -674,6 +675,7 @@ pub(crate) fn apply(
     take_rows(db, s, snaps, &mut rep)?;
     field_takes(db, a, snaps, picks, &mut rep)?;
     insert_new(db, s, &mut rep)?;
+    one_default_tag_type(db, snaps, &own_defaults)?;
     rep.areas_left = crate::area_scheme::adopt(db, snaps)?;
 
     // rows broken before were saved above, the others were written by this merge
@@ -686,9 +688,29 @@ pub(crate) fn apply(
         )));
     }
     super::settings::write(db, snaps, &a.settings)?;
-    (rep.settings, rep.settings_left) = (a.settings.taken, a.settings.left);
+    (rep.settings, rep.settings_left, rep.views) = (a.settings.taken, a.settings.left, a.settings.views);
     remember(db, snaps, p)?;
     Ok(rep)
+}
+
+/// (category, id) of the tag types new tags take.
+fn default_tag_types(db: &Connection) -> Result<Vec<(String, i64)>, Error> {
+    let mut st = db.prepare("SELECT cat, id FROM main.tag_type WHERE dflt<>0 ORDER BY cat, id")?;
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// A category keeps one default type: the one it had here (`own`) before the merge.
+fn one_default_tag_type(db: &Connection, snaps: &mut Snapshots, own: &[(String, i64)]) -> Result<(), Error> {
+    let now = default_tag_types(db)?;
+    for of_cat in now.chunk_by(|a, b| a.0 == b.0) {
+        let Some(keep) = of_cat.iter().find(|t| own.contains(t)).or(of_cat.first()) else { continue };
+        for t in of_cat.iter().filter(|t| *t != keep) {
+            snaps.save(db, "tag_type", "id", t.1)?;
+            db.execute("UPDATE main.tag_type SET dflt=0 WHERE id=?1", [t.1])?;
+        }
+    }
+    Ok(())
 }
 
 /// Merge point: the next merge with a continuation of this file starts here.

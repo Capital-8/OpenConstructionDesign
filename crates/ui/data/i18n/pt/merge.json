@@ -86,5 +86,6 @@
  "diff.report_saved": "Comparação guardada: {file}",
  "diff.report_working": "A escrever {file}…",
  "merge.settings_taken": "Tabelas e classes IFC a incorporar: {n}.",
+ "merge.views_taken": "Definições de vistas e esquemas de áreas vazios a incorporar: {n}.",
  "merge.settings_left": "Definições alteradas dos dois lados, mantidas como estão aqui: {n}."
 }

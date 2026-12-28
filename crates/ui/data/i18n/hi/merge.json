@@ -86,5 +86,6 @@
  "diff.report_saved": "तुलना सहेजी गई: {file}",
  "diff.report_working": "{file} लिखी जा रही है…",
  "merge.settings_taken": "ली जाने वाली सूचियाँ और IFC वर्ग: {n}.",
+ "merge.views_taken": "ली जाने वाली दृश्य सेटिंग और खाली क्षेत्र योजनाएँ: {n}.",
  "merge.settings_left": "दोनों ओर बदली गई सेटिंग, यहाँ जैसी थीं वैसी रखी गईं: {n}."
 }

@@ -670,7 +670,8 @@ fn a_scheme_spelled_otherwise_is_the_scheme_here() {
     let p = prepare(&mine, &d);
     let plan = mine.merge_preview(&p).unwrap();
     let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
-    assert_eq!(mine.area_schemes().unwrap(), ["Rent"]);
+    assert_eq!(mine.area_schemes().unwrap(), ["Other", "Rent"], "an empty scheme comes too");
+    assert_eq!((plan.views, rep.views), (1, 1));
     let areas = mine.scheme_areas("Rent", c.level).unwrap();
     assert_eq!(areas.iter().map(|a| (a.id, a.name.as_str())).collect::<Vec<_>>(), [(1, "Shop"), (2, "Free")]);
     assert_eq!(rep.areas_left, 1, "the one left out is told");

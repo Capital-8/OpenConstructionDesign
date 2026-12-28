@@ -86,5 +86,6 @@
  "diff.ghosts_failed": "Die Geister konnten nicht erstellt werden: {e}",
  "diff.report_working": "{file} wird geschrieben…",
  "merge.settings_taken": "Zu übernehmende Bauteillisten und IFC-Klassen: {n}.",
+ "merge.views_taken": "Zu übernehmende Ansichtseinstellungen und leere Flächenschemata: {n}.",
  "merge.settings_left": "Auf beiden Seiten geänderte Einstellungen, hier unverändert belassen: {n}."
 }

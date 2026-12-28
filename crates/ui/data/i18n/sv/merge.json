@@ -86,5 +86,6 @@
  "diff.report_saved": "Jämförelsen sparad: {file}",
  "diff.report_working": "Skriver {file}…",
  "merge.settings_taken": "Förteckningar och IFC-klasser att ta över: {n}.",
+ "merge.views_taken": "Vyinställningar och tomma areascheman att ta över: {n}.",
  "merge.settings_left": "Inställningar som ändrats på båda sidor, behållna som här: {n}."
 }

@@ -805,8 +805,8 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     let takes = by_fields(db, &schema, &mut plan)?;
     sum_up(db, &mut plan)?;
     let settings = settings::compare(db, p, &schedules)?;
-    (plan.settings, plan.settings_left) = (settings.taken, settings.left);
-    plan.nothing &= settings.taken == 0 && settings.left == 0;
+    (plan.settings, plan.settings_left, plan.views) = (settings.taken, settings.left, settings.views);
+    plan.nothing &= settings.taken == 0 && settings.left == 0 && settings.views == 0 && settings.schemes.is_empty();
     Ok(Analysis {
         schema,
         takes,
