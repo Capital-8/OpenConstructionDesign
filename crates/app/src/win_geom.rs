@@ -67,6 +67,26 @@ pub fn saved_pos(pos: (f32, f32), scale: f32, system: Option<f32>) -> (f32, f32)
     }
 }
 
+/// The inner size as the next start reads it. A window is made before the interface scale
+/// (`zoom`) is set, so the size is stored without it; the monitor's own factor is left to the
+/// system, which keeps the pixels on the monitor the window opens on.
+pub fn saved_size(points: (f32, f32), zoom: f32) -> (f32, f32) {
+    match zoom.is_finite() && zoom > 0.0 {
+        true => (points.0 * zoom, points.1 * zoom),
+        false => points,
+    }
+}
+
+/// Where the open window still has to go, in its own points. It is placed by the factor of
+/// the monitor it happens to be on, not the one `at` was stored with (`system`). `outer` is its
+/// top left corner now and `scale` its pixels per point; None when it is there already.
+pub fn place(at: (f32, f32), system: Option<f32>, outer: (f32, f32), scale: f32) -> Option<(f32, f32)> {
+    let s = system.filter(|s| *s > 0.0)?;
+    let want = (at.0 * s, at.1 * s);
+    let off = (want.0 - outer.0 * scale).abs().max((want.1 - outer.1 * scale).abs());
+    (scale.is_finite() && scale > 0.0 && off > 1.0).then(|| (want.0 / scale, want.1 / scale))
+}
+
 /// Correction of a fresh window, logical points: the inner size gets smaller by `shrink`, then
 /// the outer frame goes to `pos`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,10 +118,19 @@ pub fn fit(work: Option<[f32; 4]>, outer: [f32; 4], scale: f32) -> Option<Fit> {
 }
 
 static FRESH: AtomicBool = AtomicBool::new(false);
+static AT: Mutex<Option<(f32, f32)>> = Mutex::new(None);
 
 /// Told when the window is made: `at` is the position it opens with, none on a first run.
 pub fn opened(at: Option<(f32, f32)>) {
     FRESH.store(at.is_none(), Ordering::Relaxed);
+    if let Ok(mut a) = AT.lock() {
+        *a = at;
+    }
+}
+
+/// The stored position the window was opened with.
+pub fn opened_at() -> Option<(f32, f32)> {
+    AT.lock().ok().and_then(|a| *a)
 }
 
 /// True once after a start without a saved position.
@@ -164,6 +193,22 @@ mod tests {
         assert_eq!((saved.0 * 1.5, saved.1 * 1.5), (2800.0, 100.0));
         assert_eq!(saved_pos((300.0, 40.0), 1.5, Some(1.5)), (300.0, 40.0));
         assert_eq!(saved_pos((300.0, 40.0), 2.0, None), (300.0, 40.0));
+    }
+
+    /// Primary at 150 %, the window on a 100 % monitor, interface scale 125 %.
+    #[test]
+    fn a_window_comes_back_on_a_monitor_with_another_scale() {
+        let (system, monitor, zoom) = (1.5f32, 1.0f32, 1.25f32);
+        let (px_pos, px_size, ppp) = ((2800.0f32, 100.0f32), (1500.0f32, 900.0f32), monitor * zoom);
+        let pos = saved_pos((px_pos.0 / ppp, px_pos.1 / ppp), ppp, Some(system));
+        let size = saved_size((px_size.0 / ppp, px_size.1 / ppp), zoom);
+        // at start the factor of that monitor applies to both, without the interface scale
+        assert_eq!((size.0 * monitor, size.1 * monitor), px_size);
+        let opened = (pos.0 * monitor / ppp, pos.1 * monitor / ppp);
+        let to = place(pos, Some(system), opened, ppp).expect("opened elsewhere");
+        assert!((to.0 * ppp - px_pos.0).abs() < 0.5 && (to.1 * ppp - px_pos.1).abs() < 0.5, "{to:?}");
+        assert_eq!(place(pos, Some(system), to, ppp), None);
+        assert_eq!(place(pos, None, opened, ppp), None);
     }
 
     #[test]

@@ -785,6 +785,20 @@ impl Drop for Window {
     }
 }
 
+/// Moves a restored window that opened by another monitor's factor to its stored place.
+fn place_window(ctx: &egui::Context) {
+    let (outer, busy) = ctx.input(|i| {
+        let v = i.viewport();
+        let on = |b: Option<bool>| b.unwrap_or(false);
+        (v.outer_rect, on(v.maximized) || on(v.minimized) || on(v.fullscreen))
+    });
+    let (Some(at), Some(o), false) = (ddc_app::win_geom::opened_at(), outer, busy) else { return };
+    let system = ddc_app::win::system_scale();
+    if let Some(p) = ddc_app::win_geom::place(at, system, (o.min.x, o.min.y), ctx.pixels_per_point()) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(p.0, p.1)));
+    }
+}
+
 /// The system picks where a first window opens; it may reach under the taskbar.
 fn fit_fresh_window(ctx: &egui::Context) {
     let (outer, inner, busy) = ctx.input(|i| {
@@ -819,6 +833,13 @@ impl eframe::App for Window {
             fit_fresh_window(ctx);
         }
         self.2 += 1;
+        // by the third pass the interface scale is set; a second look after a monitor change
+        if self.2 < 10 && ddc_app::win_geom::opened_at().is_some() {
+            if self.2 == 4 || self.2 == 9 {
+                place_window(ctx);
+            }
+            ctx.request_repaint();
+        }
         if self.2 % 30 == 0 {
             let (rect, normal) = ctx.input(|i| {
                 let v = i.viewport();
@@ -832,7 +853,7 @@ impl eframe::App for Window {
                         ctx.pixels_per_point(),
                         ddc_app::win::system_scale(),
                     ),
-                    size: (i.width(), i.height()),
+                    size: ddc_app::win_geom::saved_size((i.width(), i.height()), ctx.zoom_factor()),
                 });
             }
         }
