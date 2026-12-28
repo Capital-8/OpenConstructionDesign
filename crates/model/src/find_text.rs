@@ -322,20 +322,31 @@ impl Model {
             level,
             view: c.view,
             pos,
-            pinned: false,
+            pinned: self.is_pinned(c.table, c.id)?,
             locked: false,
         });
         Ok(())
     }
 
-    /// Marks the hits on pinned elements and those whose value is locked (the lock rule of
-    /// `split_locked`); pins and locks are each read once, not per hit.
-    fn mark_held(&self, hits: &mut [FindHit]) -> Result<(), Error> {
-        let pins: std::collections::HashSet<(String, i64)> = self.pinned()?.into_iter().collect();
-        let locks: std::collections::HashSet<(String, i64, String)> = self.param_locks()?.into_iter().collect();
+    /// Marks the hits whose value is locked; the one lock rule of every batch writer.
+    fn mark_locked(&self, hits: &mut [FindHit]) -> Result<(), Error> {
+        let edits: Vec<Edit> = hits
+            .iter()
+            .filter(|h| !h.key.is_empty())
+            .map(|h| Edit::ParamValue {
+                param: h.key.clone(),
+                kind: h.table.clone(),
+                id: h.id,
+                value: None,
+            })
+            .collect();
+        let (_, locked) = self.split_locked(&edits)?;
+        if locked.is_empty() {
+            return Ok(());
+        }
         for h in hits.iter_mut() {
-            h.pinned = pins.contains(&(h.table.clone(), h.id));
-            h.locked = !h.key.is_empty() && locks.contains(&(h.table.clone(), h.id, h.key.trim().to_string()));
+            let k = (h.table.clone(), h.id, h.key.trim().to_string());
+            h.locked = !h.key.is_empty() && locked.contains(&k);
         }
         Ok(())
     }
@@ -465,7 +476,7 @@ impl Model {
                 )?;
             }
         }
-        self.mark_held(&mut out)?;
+        self.mark_locked(&mut out)?;
         Ok(out)
     }
 
