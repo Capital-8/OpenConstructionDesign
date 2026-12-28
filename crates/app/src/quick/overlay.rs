@@ -282,7 +282,9 @@ pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     let mut act = 0;
     egui::Area::new(egui::Id::new("ddc.quick.tips"))
         .order(ddc_ui::z::Z::Canvas.order())
-        .fixed_pos(egui::pos2(area.right() - 340.0, area.top() + 12.0).max(area.left_top()))
+        // the lower left corner: the view cube and the navigation buttons stand at the right
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .fixed_pos(egui::pos2(area.left() + 12.0, area.bottom() - 12.0))
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .inner_margin(egui::Margin::same(12))
@@ -339,6 +341,21 @@ mod tests {
         });
         crate::help::ui_tour::close();
         assert!(ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.tips"))).is_none());
+    }
+
+    #[test]
+    fn the_tip_deck_stays_clear_of_the_view_tools_at_the_right() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::De);
+        (a.prefs.first_run_done, a.quick.tips.open) = (true, true);
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        for _ in 0..3 {
+            let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                super::tips(&mut a, ctx, screen);
+            });
+        }
+        let card = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.tips"))).expect("the deck is up");
+        assert!(card.max.x < screen.center().x && screen.contains_rect(card), "{card:?}");
     }
 
     #[test]
