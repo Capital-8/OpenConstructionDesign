@@ -95,7 +95,9 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
                 s.at = at;
                 s.rev = next_rev();
             }
-            s.parked.clear();
+            if !want.is_empty() {
+                s.parked.clear();
+            }
             s.bound = Some(id);
             s.written = Some(want);
         });
@@ -116,7 +118,11 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
     let unread = with(|s| {
         // the first model keeps clouds added before it (picture runs); another one starts empty
         if !first {
-            let parked = std::mem::take(&mut s.clouds);
+            // through a model without clouds (a copy from before them) the parked ones are kept
+            let mut parked = std::mem::take(&mut s.clouds);
+            if parked.is_empty() {
+                parked = std::mem::take(&mut s.parked);
+            }
             let budget = s.budget;
             *s = Shared {
                 budget,
