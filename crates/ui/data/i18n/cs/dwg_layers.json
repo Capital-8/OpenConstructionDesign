@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Toto není soubor hladin",
  "dwg_layers.err.version": "Tento program nečte verzi {version} souboru hladin",
  "dwg_layers.err.part": "Řádek {row}: část výkresu {part} neexistuje",
- "dwg_layers.err.value": "{part}: název, barvu nebo tloušťku nelze přečíst"
+ "dwg_layers.err.value": "{part}: název, barvu nebo tloušťku nelze přečíst",
+ "dwg_layers.by_category": "Podle kategorie",
+ "dwg_layers.by_category_note": "Prázdný název ponechá hladinu části výkresu. Šedé výplně si zde ponechají svůj odstín.",
+ "dwg_layers.col.category": "Kategorie",
+ "dwg_layers.band.cut": "{category}, řezané",
+ "dwg_layers.band.view": "{category}, v pohledu",
+ "dwg_layers.presets": "Připravené tabulky:",
+ "dwg_layers.preset.category": "Podle kategorie",
+ "dwg_layers.preset.weight": "Podle tloušťky čáry",
+ "dwg_layers.links_left": "Připojené modely se do DWG nezapisují ani jako geometrie, ani jako reference: {names}"
 }

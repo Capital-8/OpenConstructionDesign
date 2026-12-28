@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Acesta nu este un fișier de straturi",
  "dwg_layers.err.version": "Acest program nu citește versiunea {version} a fișierului de straturi",
  "dwg_layers.err.part": "Rândul {row}: nu există partea de desen {part}",
- "dwg_layers.err.value": "{part}: numele, culoarea sau grosimea nu pot fi citite"
+ "dwg_layers.err.value": "{part}: numele, culoarea sau grosimea nu pot fi citite",
+ "dwg_layers.by_category": "După categorie",
+ "dwg_layers.by_category_note": "Un nume gol păstrează stratul părții de desen. Umplerile gri își păstrează aici nuanța.",
+ "dwg_layers.col.category": "Categorie",
+ "dwg_layers.band.cut": "{category}, secționate",
+ "dwg_layers.band.view": "{category}, în vedere",
+ "dwg_layers.presets": "Tabele gata făcute:",
+ "dwg_layers.preset.category": "După categorie",
+ "dwg_layers.preset.weight": "După grosimea liniei",
+ "dwg_layers.links_left": "Modelele legate nu sunt scrise în DWG, nici ca geometrie, nici ca referințe: {names}"
 }

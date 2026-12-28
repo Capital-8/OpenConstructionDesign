@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Энэ бол давхаргын файл биш",
  "dwg_layers.err.version": "Энэ програм давхаргын файлын {version} хувилбарыг уншихгүй",
  "dwg_layers.err.part": "{row}-р мөр: зургийн {part} хэсэг алга",
- "dwg_layers.err.value": "{part}: нэр, өнгө эсвэл зузааныг унших боломжгүй"
+ "dwg_layers.err.value": "{part}: нэр, өнгө эсвэл зузааныг унших боломжгүй",
+ "dwg_layers.by_category": "Ангиллаар",
+ "dwg_layers.by_category_note": "Хоосон нэр нь зургийн хэсгийн давхаргыг хэвээр үлдээнэ. Саарал дүүргэлт энд өөрийн өнгөний нягтыг хадгална.",
+ "dwg_layers.col.category": "Ангилал",
+ "dwg_layers.band.cut": "{category}, огтлогдсон",
+ "dwg_layers.band.view": "{category}, харагдаж буй",
+ "dwg_layers.presets": "Бэлэн хүснэгтүүд:",
+ "dwg_layers.preset.category": "Ангиллаар",
+ "dwg_layers.preset.weight": "Шугамын зузаанаар",
+ "dwg_layers.links_left": "Холбосон загваруудыг DWG-д геометрээр ч, лавлагаагаар ч бичдэггүй: {names}"
 }

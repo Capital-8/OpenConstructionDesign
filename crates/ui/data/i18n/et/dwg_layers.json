@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "See ei ole kihtide fail",
  "dwg_layers.err.version": "See programm ei loe kihtide faili versiooni {version}",
  "dwg_layers.err.part": "Rida {row}: joonise osa {part} puudub",
- "dwg_layers.err.value": "{part}: nime, värvi või joonepaksust ei saa lugeda"
+ "dwg_layers.err.value": "{part}: nime, värvi või joonepaksust ei saa lugeda",
+ "dwg_layers.by_category": "Kategooria järgi",
+ "dwg_layers.by_category_note": "Tühi nimi jätab alles joonise osa kihi. Hallid täited säilitavad siin oma tooni.",
+ "dwg_layers.col.category": "Kategooria",
+ "dwg_layers.band.cut": "{category}, lõikes",
+ "dwg_layers.band.view": "{category}, vaates",
+ "dwg_layers.presets": "Valmis tabelid:",
+ "dwg_layers.preset.category": "Kategooria järgi",
+ "dwg_layers.preset.weight": "Joonepaksuse järgi",
+ "dwg_layers.links_left": "Lingitud mudeleid ei kirjutata DWG-faili ei geomeetria ega viidetena: {names}"
 }

@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "این پرونده لایه نیست",
  "dwg_layers.err.version": "این برنامه نسخه {version} پرونده لایه‌ها را نمی‌خواند",
  "dwg_layers.err.part": "ردیف {row}: بخشی از نقشه به نام {part} وجود ندارد",
- "dwg_layers.err.value": "{part}: نام، رنگ یا ضخامت خوانده نمی‌شود"
+ "dwg_layers.err.value": "{part}: نام، رنگ یا ضخامت خوانده نمی‌شود",
+ "dwg_layers.by_category": "بر اساس دسته",
+ "dwg_layers.by_category_note": "نام خالی لایه بخش نقشه را نگه می‌دارد. پرکردن‌های خاکستری در اینجا سایه خود را نگه می‌دارند.",
+ "dwg_layers.col.category": "دسته",
+ "dwg_layers.band.cut": "{category}، برش‌خورده",
+ "dwg_layers.band.view": "{category}، دیده‌شده",
+ "dwg_layers.presets": "جدول‌های آماده:",
+ "dwg_layers.preset.category": "بر اساس دسته",
+ "dwg_layers.preset.weight": "بر اساس ضخامت خط",
+ "dwg_layers.links_left": "مدل‌های پیوندشده نه به صورت هندسه و نه به صورت مرجع در DWG نوشته نمی‌شوند: {names}"
 }

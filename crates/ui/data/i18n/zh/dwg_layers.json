@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "这不是图层文件",
  "dwg_layers.err.version": "本程序无法读取版本 {version} 的图层文件",
  "dwg_layers.err.part": "第 {row} 行：没有图纸内容 {part}",
- "dwg_layers.err.value": "{part}：无法读取名称、颜色或线宽"
+ "dwg_layers.err.value": "{part}：无法读取名称、颜色或线宽",
+ "dwg_layers.by_category": "按类别",
+ "dwg_layers.by_category_note": "名称留空时沿用图纸内容的图层。此处灰色填充保留其灰度。",
+ "dwg_layers.col.category": "类别",
+ "dwg_layers.band.cut": "{category}，剖切",
+ "dwg_layers.band.view": "{category}，可见",
+ "dwg_layers.presets": "现成图层表：",
+ "dwg_layers.preset.category": "按类别",
+ "dwg_layers.preset.weight": "按线宽",
+ "dwg_layers.links_left": "链接模型不会写入 DWG，既不作为几何图形，也不作为参照：{names}"
 }

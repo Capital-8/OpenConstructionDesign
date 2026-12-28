@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "레이어 파일이 아닙니다",
  "dwg_layers.err.version": "이 프로그램은 레이어 파일 버전 {version}을(를) 읽지 못합니다",
  "dwg_layers.err.part": "{row}행: 도면 요소 {part}이(가) 없습니다",
- "dwg_layers.err.value": "{part}: 이름, 색상 또는 선 두께를 읽을 수 없습니다"
+ "dwg_layers.err.value": "{part}: 이름, 색상 또는 선 두께를 읽을 수 없습니다",
+ "dwg_layers.by_category": "범주별",
+ "dwg_layers.by_category_note": "이름을 비우면 도면 요소의 레이어를 그대로 씁니다. 회색 채우기는 여기서 명암을 유지합니다.",
+ "dwg_layers.col.category": "범주",
+ "dwg_layers.band.cut": "{category}, 절단",
+ "dwg_layers.band.view": "{category}, 보임",
+ "dwg_layers.presets": "준비된 표:",
+ "dwg_layers.preset.category": "범주별",
+ "dwg_layers.preset.weight": "선 두께별",
+ "dwg_layers.links_left": "링크 모델은 형상으로도 참조로도 DWG에 기록되지 않습니다: {names}"
 }

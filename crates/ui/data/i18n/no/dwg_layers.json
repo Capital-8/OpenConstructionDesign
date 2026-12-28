@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Dette er ikke en lagfil",
  "dwg_layers.err.version": "Dette programmet leser ikke versjon {version} av lagfilen",
  "dwg_layers.err.part": "Rad {row}: det finnes ingen tegningsdel {part}",
- "dwg_layers.err.value": "{part}: navnet, fargen eller linjetykkelsen kan ikke leses"
+ "dwg_layers.err.value": "{part}: navnet, fargen eller linjetykkelsen kan ikke leses",
+ "dwg_layers.by_category": "Etter kategori",
+ "dwg_layers.by_category_note": "Et tomt navn beholder tegningsdelens lag. Grå fyll beholder tonen sin her.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, snittet",
+ "dwg_layers.band.view": "{category}, i oppriss",
+ "dwg_layers.presets": "Ferdige tabeller:",
+ "dwg_layers.preset.category": "Etter kategori",
+ "dwg_layers.preset.weight": "Etter linjetykkelse",
+ "dwg_layers.links_left": "Lenkede modeller skrives ikke til DWG, verken som geometri eller som referanser: {names}"
 }

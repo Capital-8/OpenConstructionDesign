@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "এটি কোনো লেয়ার ফাইল নয়",
  "dwg_layers.err.version": "এই প্রোগ্রাম লেয়ার ফাইলের সংস্করণ {version} পড়তে পারে না",
  "dwg_layers.err.part": "সারি {row}: ড্রয়িংয়ের {part} নামে কোনো অংশ নেই",
- "dwg_layers.err.value": "{part}: নাম, রং বা পুরুত্ব পড়া যাচ্ছে না"
+ "dwg_layers.err.value": "{part}: নাম, রং বা পুরুত্ব পড়া যাচ্ছে না",
+ "dwg_layers.by_category": "বিভাগ অনুযায়ী",
+ "dwg_layers.by_category_note": "খালি নাম থাকলে ড্রয়িংয়ের অংশের লেয়ারই থাকে। ধূসর ভরাট এখানে নিজের শেড রাখে।",
+ "dwg_layers.col.category": "বিভাগ",
+ "dwg_layers.band.cut": "{category}, কাটা",
+ "dwg_layers.band.view": "{category}, দৃশ্যমান",
+ "dwg_layers.presets": "তৈরি টেবিল:",
+ "dwg_layers.preset.category": "বিভাগ অনুযায়ী",
+ "dwg_layers.preset.weight": "রেখার পুরুত্ব অনুযায়ী",
+ "dwg_layers.links_left": "লিঙ্ক করা মডেল DWG-তে জ্যামিতি বা রেফারেন্স কোনো রূপেই লেখা হয় না: {names}"
 }

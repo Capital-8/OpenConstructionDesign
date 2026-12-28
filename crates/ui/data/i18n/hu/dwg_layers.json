@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Ez nem rétegfájl",
  "dwg_layers.err.version": "Ez a program nem olvassa a rétegfájl {version} verzióját",
  "dwg_layers.err.part": "{row}. sor: nincs {part} nevű rajzrész",
- "dwg_layers.err.value": "{part}: a név, a szín vagy a vastagság nem olvasható"
+ "dwg_layers.err.value": "{part}: a név, a szín vagy a vastagság nem olvasható",
+ "dwg_layers.by_category": "Kategória szerint",
+ "dwg_layers.by_category_note": "Az üres név megtartja a rajzrész rétegét. A szürke kitöltések itt megtartják az árnyalatukat.",
+ "dwg_layers.col.category": "Kategória",
+ "dwg_layers.band.cut": "{category}, metszett",
+ "dwg_layers.band.view": "{category}, nézeti",
+ "dwg_layers.presets": "Kész táblázatok:",
+ "dwg_layers.preset.category": "Kategória szerint",
+ "dwg_layers.preset.weight": "Vonalvastagság szerint",
+ "dwg_layers.links_left": "A csatolt modellek sem geometriaként, sem hivatkozásként nem kerülnek a DWG-be: {names}"
 }

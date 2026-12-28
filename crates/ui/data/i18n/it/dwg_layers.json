@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Questo non è un file di layer",
  "dwg_layers.err.version": "Questo programma non legge la versione {version} del file dei layer",
  "dwg_layers.err.part": "Riga {row}: la parte del disegno {part} non esiste",
- "dwg_layers.err.value": "{part}: nome, colore o spessore non leggibili"
+ "dwg_layers.err.value": "{part}: nome, colore o spessore non leggibili",
+ "dwg_layers.by_category": "Per categoria",
+ "dwg_layers.by_category_note": "Un nome vuoto mantiene il layer della parte del disegno. I riempimenti grigi qui mantengono la loro tonalità.",
+ "dwg_layers.col.category": "Categoria",
+ "dwg_layers.band.cut": "{category}, sezionati",
+ "dwg_layers.band.view": "{category}, in vista",
+ "dwg_layers.presets": "Tabelle pronte:",
+ "dwg_layers.preset.category": "Per categoria",
+ "dwg_layers.preset.weight": "Per spessore di linea",
+ "dwg_layers.links_left": "I modelli collegati non vengono scritti nel DWG né come geometria né come riferimenti: {names}"
 }

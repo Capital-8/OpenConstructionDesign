@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "To nie jest plik warstw",
  "dwg_layers.err.version": "Ten program nie odczytuje wersji {version} pliku warstw",
  "dwg_layers.err.part": "Wiersz {row}: nie ma części rysunku {part}",
- "dwg_layers.err.value": "{part}: nie można odczytać nazwy, koloru lub grubości"
+ "dwg_layers.err.value": "{part}: nie można odczytać nazwy, koloru lub grubości",
+ "dwg_layers.by_category": "Według kategorii",
+ "dwg_layers.by_category_note": "Pusta nazwa zachowuje warstwę części rysunku. Szare wypełnienia zachowują tu swój odcień.",
+ "dwg_layers.col.category": "Kategoria",
+ "dwg_layers.band.cut": "{category}, przecięte",
+ "dwg_layers.band.view": "{category}, w widoku",
+ "dwg_layers.presets": "Gotowe tabele:",
+ "dwg_layers.preset.category": "Według kategorii",
+ "dwg_layers.preset.weight": "Według grubości linii",
+ "dwg_layers.links_left": "Modele połączone nie są zapisywane do DWG ani jako geometria, ani jako odnośniki: {names}"
 }

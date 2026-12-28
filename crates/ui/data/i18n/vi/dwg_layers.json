@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Đây không phải tệp lớp",
  "dwg_layers.err.version": "Chương trình này không đọc được phiên bản {version} của tệp lớp",
  "dwg_layers.err.part": "Dòng {row}: không có phần bản vẽ {part}",
- "dwg_layers.err.value": "{part}: không đọc được tên, màu hoặc bề dày"
+ "dwg_layers.err.value": "{part}: không đọc được tên, màu hoặc bề dày",
+ "dwg_layers.by_category": "Theo hạng mục",
+ "dwg_layers.by_category_note": "Tên để trống giữ lớp của phần bản vẽ. Mảng tô xám ở đây giữ nguyên sắc độ.",
+ "dwg_layers.col.category": "Hạng mục",
+ "dwg_layers.band.cut": "{category}, bị cắt",
+ "dwg_layers.band.view": "{category}, nhìn thấy",
+ "dwg_layers.presets": "Bảng có sẵn:",
+ "dwg_layers.preset.category": "Theo hạng mục",
+ "dwg_layers.preset.weight": "Theo bề dày nét",
+ "dwg_layers.links_left": "Mô hình liên kết không được ghi vào DWG, kể cả dạng hình học lẫn tham chiếu: {names}"
 }

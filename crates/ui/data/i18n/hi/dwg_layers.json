@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "यह लेयर फ़ाइल नहीं है",
  "dwg_layers.err.version": "यह प्रोग्राम लेयर फ़ाइल का संस्करण {version} नहीं पढ़ता",
  "dwg_layers.err.part": "पंक्ति {row}: ड्राइंग का कोई भाग {part} नहीं है",
- "dwg_layers.err.value": "{part}: नाम, रंग या मोटाई पढ़ी नहीं जा सकती"
+ "dwg_layers.err.value": "{part}: नाम, रंग या मोटाई पढ़ी नहीं जा सकती",
+ "dwg_layers.by_category": "श्रेणी के अनुसार",
+ "dwg_layers.by_category_note": "खाली नाम ड्राइंग के भाग की लेयर बनाए रखता है। धूसर भराव यहाँ अपनी रंगत रखते हैं।",
+ "dwg_layers.col.category": "श्रेणी",
+ "dwg_layers.band.cut": "{category}, काटे गए",
+ "dwg_layers.band.view": "{category}, दृश्य में",
+ "dwg_layers.presets": "तैयार तालिकाएँ:",
+ "dwg_layers.preset.category": "श्रेणी के अनुसार",
+ "dwg_layers.preset.weight": "रेखा की मोटाई के अनुसार",
+ "dwg_layers.links_left": "लिंक किए गए मॉडल DWG में न ज्यामिति के रूप में लिखे जाते हैं, न संदर्भ के रूप में: {names}"
 }

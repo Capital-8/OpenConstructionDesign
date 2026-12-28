@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Dit is geen lagenbestand",
  "dwg_layers.err.version": "Dit programma leest versie {version} van het lagenbestand niet",
  "dwg_layers.err.part": "Rij {row}: er is geen tekeningdeel {part}",
- "dwg_layers.err.value": "{part}: de naam, kleur of lijndikte kan niet worden gelezen"
+ "dwg_layers.err.value": "{part}: de naam, kleur of lijndikte kan niet worden gelezen",
+ "dwg_layers.by_category": "Per categorie",
+ "dwg_layers.by_category_note": "Een lege naam behoudt de laag van het tekeningdeel. Grijze vullingen houden hier hun tint.",
+ "dwg_layers.col.category": "Categorie",
+ "dwg_layers.band.cut": "{category}, doorsneden",
+ "dwg_layers.band.view": "{category}, in aanzicht",
+ "dwg_layers.presets": "Kant-en-klare tabellen:",
+ "dwg_layers.preset.category": "Per categorie",
+ "dwg_layers.preset.weight": "Per lijndikte",
+ "dwg_layers.links_left": "Gekoppelde modellen worden niet naar DWG geschreven, niet als geometrie en niet als referenties: {names}"
 }

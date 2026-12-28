@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "یہ لیئر فائل نہیں ہے",
  "dwg_layers.err.version": "یہ پروگرام لیئر فائل کا ورژن {version} نہیں پڑھتا",
  "dwg_layers.err.part": "قطار {row}: ڈرائنگ کا کوئی حصہ {part} نہیں ہے",
- "dwg_layers.err.value": "{part}: نام، رنگ یا موٹائی پڑھی نہیں جا سکتی"
+ "dwg_layers.err.value": "{part}: نام، رنگ یا موٹائی پڑھی نہیں جا سکتی",
+ "dwg_layers.by_category": "زمرے کے مطابق",
+ "dwg_layers.by_category_note": "خالی نام ڈرائنگ کے حصے کی لیئر برقرار رکھتا ہے۔ سرمئی بھرائیاں یہاں اپنا شیڈ برقرار رکھتی ہیں۔",
+ "dwg_layers.col.category": "زمرہ",
+ "dwg_layers.band.cut": "{category}، کٹے ہوئے",
+ "dwg_layers.band.view": "{category}، نظر آنے والے",
+ "dwg_layers.presets": "تیار ٹیبلز:",
+ "dwg_layers.preset.category": "زمرے کے مطابق",
+ "dwg_layers.preset.weight": "لکیر کی موٹائی کے مطابق",
+ "dwg_layers.links_left": "منسلک ماڈل DWG میں نہ جیومیٹری کے طور پر لکھے جاتے ہیں نہ حوالہ جات کے طور پر: {names}"
 }

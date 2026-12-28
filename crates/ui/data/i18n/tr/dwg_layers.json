@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Bu bir katman dosyası değil",
  "dwg_layers.err.version": "Bu program katman dosyasının {version} sürümünü okumuyor",
  "dwg_layers.err.part": "Satır {row}: {part} adlı bir çizim bölümü yok",
- "dwg_layers.err.value": "{part}: ad, renk veya kalınlık okunamıyor"
+ "dwg_layers.err.value": "{part}: ad, renk veya kalınlık okunamıyor",
+ "dwg_layers.by_category": "Kategoriye göre",
+ "dwg_layers.by_category_note": "Boş ad, çizim bölümünün katmanını korur. Gri dolgular burada tonunu korur.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, kesilen",
+ "dwg_layers.band.view": "{category}, görünüşte",
+ "dwg_layers.presets": "Hazır tablolar:",
+ "dwg_layers.preset.category": "Kategoriye göre",
+ "dwg_layers.preset.weight": "Çizgi kalınlığına göre",
+ "dwg_layers.links_left": "Bağlı modeller DWG'ye ne geometri ne de referans olarak yazılır: {names}"
 }

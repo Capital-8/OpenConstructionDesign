@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Бул катмарлар файлы эмес",
  "dwg_layers.err.version": "Бул программа катмарлар файлынын {version} версиясын окубайт",
  "dwg_layers.err.part": "{row}-сап: чийменин {part} бөлүгү жок",
- "dwg_layers.err.value": "{part}: аталышын, түсүн же калыңдыгын окуу мүмкүн эмес"
+ "dwg_layers.err.value": "{part}: аталышын, түсүн же калыңдыгын окуу мүмкүн эмес",
+ "dwg_layers.by_category": "Категория боюнча",
+ "dwg_layers.by_category_note": "Бош аталыш чийменин бөлүгүнүн катмарын сактайт. Боз толтуруулар бул жерде өз түсүнүн коюулугун сактайт.",
+ "dwg_layers.col.category": "Категория",
+ "dwg_layers.band.cut": "{category}, кесилген",
+ "dwg_layers.band.view": "{category}, көрүнүштө",
+ "dwg_layers.presets": "Даяр таблицалар:",
+ "dwg_layers.preset.category": "Категория боюнча",
+ "dwg_layers.preset.weight": "Сызык калыңдыгы боюнча",
+ "dwg_layers.links_left": "Байланышкан моделдер DWGге геометрия катары да, шилтеме катары да жазылбайт: {names}"
 }

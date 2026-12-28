@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Este não é um arquivo de camadas",
  "dwg_layers.err.version": "Este programa não lê a versão {version} do arquivo de camadas",
  "dwg_layers.err.part": "Linha {row}: não existe a parte do desenho {part}",
- "dwg_layers.err.value": "{part}: não é possível ler o nome, a cor ou a espessura"
+ "dwg_layers.err.value": "{part}: não é possível ler o nome, a cor ou a espessura",
+ "dwg_layers.by_category": "Por categoria",
+ "dwg_layers.by_category_note": "Um nome vazio mantém a camada da parte do desenho. Os preenchimentos cinzentos mantêm aqui o seu tom.",
+ "dwg_layers.col.category": "Categoria",
+ "dwg_layers.band.cut": "{category}, cortados",
+ "dwg_layers.band.view": "{category}, em vista",
+ "dwg_layers.presets": "Tabelas prontas:",
+ "dwg_layers.preset.category": "Por categoria",
+ "dwg_layers.preset.weight": "Por espessura de linha",
+ "dwg_layers.links_left": "Os modelos vinculados não são gravados no DWG, nem como geometria nem como referências: {names}"
 }

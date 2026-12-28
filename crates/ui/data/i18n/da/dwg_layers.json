@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Dette er ikke en lagfil",
  "dwg_layers.err.version": "Dette program læser ikke version {version} af lagfilen",
  "dwg_layers.err.part": "Række {row}: der findes ingen tegningsdel {part}",
- "dwg_layers.err.value": "{part}: navnet, farven eller stregtykkelsen kan ikke læses"
+ "dwg_layers.err.value": "{part}: navnet, farven eller stregtykkelsen kan ikke læses",
+ "dwg_layers.by_category": "Efter kategori",
+ "dwg_layers.by_category_note": "Et tomt navn beholder tegningsdelens lag. Grå udfyldninger beholder deres tone her.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, overskåret",
+ "dwg_layers.band.view": "{category}, i opstalt",
+ "dwg_layers.presets": "Færdige tabeller:",
+ "dwg_layers.preset.category": "Efter kategori",
+ "dwg_layers.preset.weight": "Efter stregtykkelse",
+ "dwg_layers.links_left": "Sammenkædede modeller skrives ikke til DWG, hverken som geometri eller som referencer: {names}"
 }

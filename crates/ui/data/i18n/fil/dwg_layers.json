@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Hindi ito file ng layer",
  "dwg_layers.err.version": "Hindi binabasa ng program na ito ang bersyong {version} ng file ng layer",
  "dwg_layers.err.part": "Row {row}: walang bahagi ng drawing na {part}",
- "dwg_layers.err.value": "{part}: hindi mabasa ang pangalan, kulay o kapal"
+ "dwg_layers.err.value": "{part}: hindi mabasa ang pangalan, kulay o kapal",
+ "dwg_layers.by_category": "Ayon sa kategorya",
+ "dwg_layers.by_category_note": "Pinananatili ng blankong pangalan ang layer ng bahagi ng drawing. Ang mga abuhing puno ay nananatili sa sarili nilang tingkad dito.",
+ "dwg_layers.col.category": "Kategorya",
+ "dwg_layers.band.cut": "{category}, pinutol",
+ "dwg_layers.band.view": "{category}, nakikita",
+ "dwg_layers.presets": "Mga handang talaan:",
+ "dwg_layers.preset.category": "Ayon sa kategorya",
+ "dwg_layers.preset.weight": "Ayon sa kapal ng linya",
+ "dwg_layers.links_left": "Ang mga naka-link na modelo ay hindi isinusulat sa DWG, bilang geometry man o bilang reference: {names}"
 }

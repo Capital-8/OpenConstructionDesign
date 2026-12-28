@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Це не файл шарів",
  "dwg_layers.err.version": "Ця програма не читає версію {version} файла шарів",
  "dwg_layers.err.part": "Рядок {row}: частини креслення {part} немає",
- "dwg_layers.err.value": "{part}: назву, колір або товщину неможливо прочитати"
+ "dwg_layers.err.value": "{part}: назву, колір або товщину неможливо прочитати",
+ "dwg_layers.by_category": "За категорією",
+ "dwg_layers.by_category_note": "Порожня назва залишає шар частини креслення. Сірі заливки тут зберігають свій відтінок.",
+ "dwg_layers.col.category": "Категорія",
+ "dwg_layers.band.cut": "{category}, розрізані",
+ "dwg_layers.band.view": "{category}, видимі",
+ "dwg_layers.presets": "Готові таблиці:",
+ "dwg_layers.preset.category": "За категорією",
+ "dwg_layers.preset.weight": "За товщиною лінії",
+ "dwg_layers.links_left": "Пов'язані моделі не записуються в DWG ні як геометрія, ні як посилання: {names}"
 }

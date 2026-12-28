@@ -4892,5 +4892,14 @@
 "params_ext.err_twice": "6266aa2a",
 "xl.ptype.angle": "040de644",
 "xl.ptype.material": "8d04754d",
-"xl.ptype.reference": "700c6232"
+"xl.ptype.reference": "700c6232",
+"dwg_layers.by_category": "641f614d",
+"dwg_layers.by_category_note": "4cd9a497",
+"dwg_layers.col.category": "b2c791b8",
+"dwg_layers.band.cut": "68c2829a",
+"dwg_layers.band.view": "58ea1a7e",
+"dwg_layers.presets": "6e9efa64",
+"dwg_layers.preset.category": "641f614d",
+"dwg_layers.preset.weight": "ea4d994e",
+"dwg_layers.links_left": "ef8abc3d"
 }

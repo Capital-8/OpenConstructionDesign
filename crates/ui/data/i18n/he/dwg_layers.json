@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "זה אינו קובץ שכבות",
  "dwg_layers.err.version": "התוכנה אינה קוראת את גרסה {version} של קובץ השכבות",
  "dwg_layers.err.part": "שורה {row}: אין חלק שרטוט {part}",
- "dwg_layers.err.value": "{part}: לא ניתן לקרוא את השם, הצבע או העובי"
+ "dwg_layers.err.value": "{part}: לא ניתן לקרוא את השם, הצבע או העובי",
+ "dwg_layers.by_category": "לפי קטגוריה",
+ "dwg_layers.by_category_note": "שם ריק משאיר את השכבה של חלק השרטוט. מילויים אפורים שומרים כאן על הגוון שלהם.",
+ "dwg_layers.col.category": "קטגוריה",
+ "dwg_layers.band.cut": "{category}, חתוך",
+ "dwg_layers.band.view": "{category}, במבט",
+ "dwg_layers.presets": "טבלאות מוכנות:",
+ "dwg_layers.preset.category": "לפי קטגוריה",
+ "dwg_layers.preset.weight": "לפי עובי קו",
+ "dwg_layers.links_left": "מודלים מקושרים אינם נכתבים ל-DWG, לא כגאומטריה ולא כהפניות: {names}"
 }

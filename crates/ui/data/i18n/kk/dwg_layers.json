@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Бұл қабаттар файлы емес",
  "dwg_layers.err.version": "Бұл бағдарлама қабаттар файлының {version} нұсқасын оқымайды",
  "dwg_layers.err.part": "{row}-жол: сызбаның {part} бөлігі жоқ",
- "dwg_layers.err.value": "{part}: атауын, түсін немесе қалыңдығын оқу мүмкін емес"
+ "dwg_layers.err.value": "{part}: атауын, түсін немесе қалыңдығын оқу мүмкін емес",
+ "dwg_layers.by_category": "Санат бойынша",
+ "dwg_layers.by_category_note": "Бос атау сызба бөлігінің қабатын сақтайды. Сұр толтырулар мұнда өз реңін сақтайды.",
+ "dwg_layers.col.category": "Санат",
+ "dwg_layers.band.cut": "{category}, қиылған",
+ "dwg_layers.band.view": "{category}, көріністе",
+ "dwg_layers.presets": "Дайын кестелер:",
+ "dwg_layers.preset.category": "Санат бойынша",
+ "dwg_layers.preset.weight": "Сызық қалыңдығы бойынша",
+ "dwg_layers.links_left": "Байланыстырылған модельдер DWG-ге геометрия ретінде де, сілтеме ретінде де жазылмайды: {names}"
 }

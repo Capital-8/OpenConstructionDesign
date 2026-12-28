@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "ไฟล์นี้ไม่ใช่ไฟล์เลเยอร์",
  "dwg_layers.err.version": "โปรแกรมนี้อ่านไฟล์เลเยอร์เวอร์ชัน {version} ไม่ได้",
  "dwg_layers.err.part": "แถว {row}: ไม่มีส่วนของแบบ {part}",
- "dwg_layers.err.value": "{part}: อ่านชื่อ สี หรือความหนาเส้นไม่ได้"
+ "dwg_layers.err.value": "{part}: อ่านชื่อ สี หรือความหนาเส้นไม่ได้",
+ "dwg_layers.by_category": "ตามหมวดหมู่",
+ "dwg_layers.by_category_note": "ชื่อที่เว้นว่างจะคงเลเยอร์ของส่วนของแบบไว้ การระบายสีเทาในที่นี้จะคงระดับเฉดเดิม",
+ "dwg_layers.col.category": "หมวดหมู่",
+ "dwg_layers.band.cut": "{category}, ถูกตัด",
+ "dwg_layers.band.view": "{category}, มองเห็น",
+ "dwg_layers.presets": "ตารางสำเร็จรูป:",
+ "dwg_layers.preset.category": "ตามหมวดหมู่",
+ "dwg_layers.preset.weight": "ตามความหนาเส้น",
+ "dwg_layers.links_left": "โมเดลที่ลิงก์จะไม่ถูกเขียนลงใน DWG ทั้งในรูปเรขาคณิตและการอ้างอิง: {names}"
 }
