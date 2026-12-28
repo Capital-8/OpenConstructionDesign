@@ -4,7 +4,7 @@
 //! the element API (`elem::api`), the same list the properties panel shows.
 
 use super::fmt::{self, Out};
-use super::modify_cmds::add_op;
+use super::modify_cmds::{add_op, with_json};
 use super::modify_plan::ToolAct;
 use super::plan::PlanOp;
 use super::session::{Core, Done};
@@ -16,6 +16,8 @@ use ddc_model::{Driven, Error, ParamOrigin, ParamRow, PartDim, PartScope, TypeSc
 use serde_json::{json, Value as J};
 
 const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
+/// A value named in the answer of `elem_set`; a longer one is read with `elem_describe`.
+const SET_ECHO: usize = 160;
 
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
 /// The id after the colon: a whole number, or `nK` for the K-th element of this plan.
@@ -285,7 +287,22 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             ));
         }
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name, value, scope }))
+    let (was, unit) = (row.value.clone(), row.unit.clone());
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name: name.clone(), value, scope }))?;
+    let now = list(c, f, id)?.into_iter().find(|r| r.name == name).and_then(|r| r.value);
+    done.reply.text = with_json(&done.reply.text, "set", &set_facts(&name, was, now, &unit));
+    Ok(done)
+}
+
+/// What `elem_set` wrote, read back from the plan: the text asked for may be rounded or refit.
+fn set_facts(name: &str, was: Option<String>, now: Option<String>, unit: &str) -> J {
+    let short = |v: Option<String>| v.map(|v| fmt::clip(&v, SET_ECHO));
+    let mut o = json!({"name": fmt::text(name), "was": short(was), "now": short(now)});
+    // the unit of a list is its whole description, elem_describe has it
+    if !unit.is_empty() && unit.chars().count() <= 24 {
+        o["unit"] = json!(unit);
+    }
+    o
 }
 
 pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
