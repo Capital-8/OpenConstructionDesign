@@ -261,7 +261,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
         Event::Char(c) if typing().is_some() => {
             TYPING.with(|t| {
                 if let Some((_, s)) = t.borrow_mut().as_mut() {
-                    if s.len() < 32 && (c.is_ascii_alphanumeric() || ".,-+'\"/ ".contains(*c)) {
+                    if crate::units::typed_char(s, *c) {
                         s.push(*c);
                     }
                 }
@@ -282,7 +282,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
         }
         Event::Key(Key::Enter) if typing().is_some() => {
             let (k, s) = typing().expect("typing");
-            match crate::units::parse_signed_len(&s, ed.tool.units) {
+            match crate::units::parse_typed_signed(&s, ed.tool.units, ed.tool.mark) {
                 Ok(v) => {
                     set_typing(None);
                     if matches!(ed.selection.as_slice(), [Sel::Opening(_)]) {

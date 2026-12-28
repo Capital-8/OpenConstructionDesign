@@ -176,7 +176,7 @@ fn tool_from(t: &WallTool) -> Option<V2> {
 
 fn tool_segs(t: &WallTool) -> Vec<(V2, V2)> {
     let mut out: Vec<(V2, V2)> = Vec::with_capacity(t.walls.len() * 3 + t.last.pts.len());
-    for w in t.walls.iter().chain(&t.link_walls) {
+    for w in t.snap_walls().iter() {
         out.push((w.a, w.b));
         let len = (w.b - w.a).len();
         if w.half > 0.0 && len > 0.0 {
@@ -191,6 +191,24 @@ fn tool_segs(t: &WallTool) -> Vec<(V2, V2)> {
     out
 }
 
+/// Where the held direction from `from` through its point `at` crosses a wall, a grid line or
+/// another line of the plan, within the capture radius of `at`.
+pub fn ray_crossings(t: &WallTool, from: V2, at: V2) -> Vec<Snap> {
+    let v = at - from;
+    let l = v.len();
+    if l < 1e-9 || t.no_snap {
+        return vec![];
+    }
+    let end = at + v * (t.radius / l);
+    let mut segs = tool_segs(t);
+    segs.extend(t.datum_lines().map(|d| (d.0, d.1)));
+    segs.iter()
+        .filter_map(|&(a, b)| snap::seg_cross(from, end, a, b))
+        .filter(|x| finite(*x) && (*x - from).len() > 1e-6 && (*x - at).len() <= t.radius)
+        .map(|p| Snap { p, kind: SnapKind::Intersection })
+        .collect()
+}
+
 /// Called at the end of the draw tool's candidate update.
 pub fn refine_tool(t: &mut WallTool, cursor: V2) {
     if t.no_snap {
@@ -200,7 +218,9 @@ pub fn refine_tool(t: &mut WallTool, cursor: V2) {
     let Some(from) = tool_from(t) else {
         return;
     };
-    let touches = touch_points(&tool_segs(t), from, cursor, t.radius);
+    // a held direction meets the lines where it runs, not where the free rubber band would
+    let held = t.ortho_axis.is_some() || t.last.ray.is_some();
+    let touches = if held { vec![] } else { touch_points(&tool_segs(t), from, cursor, t.radius) };
     let list = std::mem::take(&mut t.snaps);
     let mut list = with_touch(list, touches, cursor);
     if let [.., a, b] = t.last.pts.as_slice() {
@@ -376,12 +396,7 @@ pub fn tool_hints(t: &WallTool, dr: &WallDraft) -> Vec<Hint> {
         (Some(_), [.., a, b]) => Some((*a, *b)),
         _ => None,
     };
-    let axes: Vec<(V2, V2)> = t
-        .walls
-        .iter()
-        .chain(&t.link_walls)
-        .map(|w| (w.a, w.b))
-        .collect();
+    let axes: Vec<(V2, V2)> = t.snap_walls().iter().map(|w| (w.a, w.b)).collect();
     hints(from, prev, t.snapped_in(dr), &axes)
 }
 
