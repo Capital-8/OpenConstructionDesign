@@ -152,12 +152,13 @@ fn skipped(c: &Core, item: u32) -> Vec<J> {
             let (told, more) = moved.split_at(moved.len().min(20));
             let name = |s: &Skip| format!("{} {}", s.cat, s.id);
             let one = |s: &&Skip| json!({"element": name(s), "why": s.why});
-            let mut out: Vec<J> = lost.iter().chain(told).chain(kept.iter().take(20)).map(one).collect();
+            let mut out: Vec<J> = lost.iter().chain(told).map(one).collect();
             if !more.is_empty() {
                 let names: Vec<String> = more.iter().map(|s| name(s)).collect();
                 let why = format!("{} too; check what was put on them by hand", project_plan::MOVED);
                 out.push(json!({"elements": names, "why": why}));
             }
+            out.extend(kept.iter().take(20).map(one));
             out
         })
         .unwrap_or_default()
