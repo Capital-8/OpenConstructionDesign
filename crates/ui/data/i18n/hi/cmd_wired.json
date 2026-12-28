@@ -202,7 +202,7 @@
  "whereis.ann.tag": "लेबल, callout, मार्क, element tag",
  "whereis.ann.text": "नोट, annotation text, लेबल टेक्स्ट",
  "whereis.ann.cloud": "रिविज़न क्लाउड, redline, markup",
- "whereis.ann.region": "hatch, filled region, fill, pattern fill",
+ "whereis.ann.region": "hatch, filled region, fill, pattern fill, मास्क",
  "whereis.ann.detail_line": "line, polyline, draft line, 2d line",
  "whereis.ann.spot_elev": "स्तर चिह्न, ऊँचाई चिह्न, spot level, elevation mark",
  "whereis.app.history": "undo history, जर्नल, इतिहास सूची",

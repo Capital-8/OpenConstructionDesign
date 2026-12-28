@@ -202,7 +202,7 @@
  "whereis.ann.tag": "silt, viide, märk, elemendi silt",
  "whereis.ann.text": "märkus, annotatsioonitekst, sildi tekst",
  "whereis.ann.cloud": "muudatuspilv, punane märkus, märgistus",
- "whereis.ann.region": "kraffimine, täidetud ala, täide, mustri täide",
+ "whereis.ann.region": "kraffimine, täidetud ala, täide, mustri täide, maskeering",
  "whereis.ann.detail_line": "joon, polüjoon, eskiisijoon, 2D-joon",
  "whereis.ann.spot_elev": "tasememärk, kõrgusmärk, punktkõrgus, kõrgusmärgis",
  "whereis.app.history": "muudatuste ajalugu, päevik, ajaloonimekiri",

@@ -4360,5 +4360,6 @@
 "cmd.app.show_log": "4e3fd0b3",
 "cmd.app.show_log.desc": "b08653db",
 "report.ended.notice": "01ca7aeb",
-"norms.unconfirmed": "79b4f2e5"
+"norms.unconfirmed": "79b4f2e5",
+"whereis.ann.region": "98cc366e"
 }

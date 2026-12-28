@@ -202,7 +202,7 @@
  "whereis.ann.tag": "label, callout, mark, উপাদান ট্যাগ",
  "whereis.ann.text": "নোট, টীকার টেক্সট, লেবেল টেক্সট",
  "whereis.ann.cloud": "রিভিশন ক্লাউড, redline, মার্কআপ",
- "whereis.ann.region": "hatch, filled region, ফিল, প্যাটার্ন ফিল",
+ "whereis.ann.region": "hatch, filled region, ফিল, প্যাটার্ন ফিল, মাস্ক",
  "whereis.ann.detail_line": "line, polyline, ড্রাফট লাইন, 2d line",
  "whereis.ann.spot_elev": "লেভেল মার্ক, উচ্চতার মার্ক, স্পট লেভেল, এলিভেশন মার্ক",
  "whereis.app.history": "undo history, জার্নাল, ইতিহাসের তালিকা",
