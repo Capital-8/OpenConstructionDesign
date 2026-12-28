@@ -262,6 +262,10 @@ pub struct Multi {
     pub index: Vec<HashMap<(i64, u32), usize>>,
     /// Problems of the definition: unknown columns, bad formulas.
     pub notes: Vec<String>,
+    /// Columns of `table` the schedule shows. The rest, at the end, only filter, sort or group.
+    pub shown: usize,
+    /// One line per filter that could not act: the project has no such column now.
+    pub lost: Vec<String>,
 }
 
 /// A formula, category or other column that no cell edit can write.
@@ -404,6 +408,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     let mut nf = 0;
     let mut used_agg = false;
     let mut gcache: Option<Groups> = None;
+    let hidden = hidden_cols(&parts, &origin, def);
     for spec in &def.columns {
         match spec {
             ColSpec::Param(key) if key == "cat" => {}
@@ -441,7 +446,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
                 match made {
                     Ok((e, kind)) => {
                         used_agg |= !e.aggs().is_empty();
-                        let vals = eval_column(&e, &cols, &rows, &inc, &def.group, &mut gcache);
+                        let vals = eval_column(&e, &cols, &hidden, &rows, &inc, &def.group, &mut gcache);
                         for (r, v) in rows.iter_mut().zip(vals) {
                             r.vals.push(v);
                         }
@@ -462,13 +467,15 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
             }
         }
     }
-    let known = |k: &str| cols.iter().any(|c| c.key == k);
-    let used = def
+    let known = |k: &str| cols.iter().chain(hidden.iter().map(|h| &h.0)).any(|c| c.key == k);
+    let lost: Vec<String> = def
         .filters
         .iter()
-        .map(|f| &f.0)
-        .chain(&def.group)
-        .chain(def.sort.iter().map(|s| &s.0));
+        .filter(|f| !f.1.trim().is_empty() && !known(&f.0))
+        .map(|f| crate::tr_in(lang, "schm.filter_lost", &[("k", &f.0)]))
+        .collect();
+    notes.extend(lost.iter().cloned());
+    let used = def.group.iter().chain(def.sort.iter().map(|s| &s.0));
     for k in used {
         if !known(k) {
             notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", k)]));
@@ -488,14 +495,26 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
             ));
         }
     }
+    let shown = cols.len();
+    for (c, vals) in hidden {
+        cols.push(c);
+        // no column of a category: nothing edits it or reads it back from a book
+        for m in &mut colmap {
+            m.push(None);
+        }
+        for (r, v) in rows.iter_mut().zip(vals) {
+            r.vals.push(v);
+        }
+    }
     let n = rows.len();
+    let scope = format!("{}: {}", super::tl(lang, "shv.scope"), scope_words(ed, &cats, scope, lang));
     let table = Table {
         cat: cats.first().copied().unwrap_or(Cat::Walls),
         cols,
         rows,
         row_phase: vec![None; n],
         levels: Default::default(),
-        scope: format!("{}: {}", super::tl(lang, "shv.scope"), scope_words(ed, &cats, scope, lang)),
+        scope: std::iter::once(&scope).chain(&lost).cloned().collect::<Vec<_>>().join(". "),
         phases: vec![],
     };
     Multi {
@@ -506,7 +525,36 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
         colmap,
         index,
         notes,
+        shown,
+        lost,
     }
+}
+
+/// Columns the definition filters, sorts or groups by without showing them, with a value per row.
+fn hidden_cols(parts: &[Table], origin: &[(usize, usize)], def: &MultiDef) -> Vec<(Col, Vec<Val>)> {
+    let keys = def
+        .filters
+        .iter()
+        .map(|f| &f.0)
+        .chain(&def.group)
+        .chain(def.sort.iter().map(|s| &s.0));
+    let mut out: Vec<(Col, Vec<Val>)> = vec![];
+    for k in keys {
+        let shown = k == "cat" || def.columns.iter().any(|c| matches!(c, ColSpec::Param(p) if p == k));
+        if shown || out.iter().any(|h| h.0.key == *k) {
+            continue;
+        }
+        let at: Vec<Option<usize>> = parts.iter().map(|t| t.cols.iter().position(|c| c.key == *k)).collect();
+        let Some(proto) = parts.iter().zip(&at).find_map(|(t, j)| j.map(|j| t.cols[j].clone())) else {
+            continue;
+        };
+        let vals = origin
+            .iter()
+            .map(|&(p, i)| at[p].map_or(Val::T(String::new()), |j| parts[p].rows[i].vals[j].clone()))
+            .collect();
+        out.push((proto, vals));
+    }
+    out
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -525,21 +573,24 @@ struct Groups {
 fn groups<'a>(
     cache: &'a mut Option<Groups>,
     cols: &[Col],
+    hidden: &[(Col, Vec<Val>)],
     rows: &[Row],
     group: &[String],
 ) -> &'a [usize] {
+    // a place past `cols` is a hidden column
     let by: Vec<usize> = group
         .iter()
-        .filter_map(|k| cols.iter().position(|c| c.key == *k))
+        .filter_map(|k| cols.iter().chain(hidden.iter().map(|h| &h.0)).position(|c| c.key == *k))
         .collect();
     if cache.as_ref().is_none_or(|g| g.by != by) {
         let mut ids: HashMap<Vec<GKey>, usize> = HashMap::new();
         let gid = rows
             .iter()
-            .map(|r| {
+            .enumerate()
+            .map(|(i, r)| {
                 let k = by
                     .iter()
-                    .map(|&j| match &r.vals[j] {
+                    .map(|&j| match j.checked_sub(cols.len()).map_or_else(|| &r.vals[j], |h| &hidden[h].1[i]) {
                         Val::T(s) => GKey::T(s.clone()),
                         Val::N(x) => GKey::N(x.to_bits()),
                     })
@@ -558,6 +609,7 @@ fn groups<'a>(
 fn eval_column(
     e: &formula::Expr,
     cols: &[Col],
+    hidden: &[(Col, Vec<Val>)],
     rows: &[Row],
     inc: &[bool],
     group: &[String],
@@ -567,7 +619,7 @@ fn eval_column(
     if aggs.is_empty() {
         return rows.iter().map(|r| cell_of(e.eval(r))).collect();
     }
-    let gid = groups(cache, cols, rows, group);
+    let gid = groups(cache, cols, hidden, rows, group);
     let used: Vec<usize> = aggs.iter().map(|a| a.1).collect();
     let st = stats(rows, gid, inc, &used);
     rows.iter()
@@ -608,7 +660,9 @@ pub fn preset(m: &Multi) -> Preset {
 
 /// Visible rows, columns and group lines.
 pub fn lay(m: &Multi, u: Units) -> Laid {
-    preset(m).lay(&m.table, u)
+    let mut laid = preset(m).lay(&m.table, u);
+    laid.cols.retain(|&j| j < m.shown);
+    laid
 }
 
 /// Totals per column over the visible rows; empty when the definition has no totals.

@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategorija",
  "schm.unknown_col": "Nepoznat stupac: {k}",
+ "schm.filter_lost": "Filtar nije primijenjen, stupac {k} ne postoji",
  "schm.bad_formula": "Formula \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: očekuje se jedan stupac, na primjer {f}([Površina])",
  "schm.f.agg_here": "{f}: skupna funkcija ovdje se ne može koristiti",

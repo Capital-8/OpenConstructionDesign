@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategori",
  "schm.unknown_col": "Ukendt kolonne: {k}",
+ "schm.filter_lost": "Filteret er ikke anvendt, der er ingen kolonne {k}",
  "schm.bad_formula": "Formel \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: én kolonne forventes, f.eks. {f}([Area])",
  "schm.f.agg_here": "{f}: en gruppefunktion kan ikke bruges her",

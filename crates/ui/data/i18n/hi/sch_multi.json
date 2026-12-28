@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "श्रेणी",
  "schm.unknown_col": "अज्ञात कॉलम: {k}",
+ "schm.filter_lost": "फ़िल्टर लागू नहीं हुआ, {k} कॉलम नहीं है",
  "schm.bad_formula": "फ़ॉर्मूला \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: एक कॉलम अपेक्षित है, जैसे {f}([Area])",
  "schm.f.agg_here": "{f}: समूह फ़ंक्शन यहाँ उपयोग नहीं किया जा सकता",

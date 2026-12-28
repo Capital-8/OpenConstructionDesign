@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Categorie",
  "schm.unknown_col": "Coloană necunoscută: {k}",
+ "schm.filter_lost": "Filtrul nu a fost aplicat, nu există coloana {k}",
  "schm.bad_formula": "Formula „{n}”: {e}",
  "schm.f.agg_arg": "{f}: se așteaptă o coloană, de exemplu {f}([Area])",
  "schm.f.agg_here": "{f}: o funcție de grup nu poate fi folosită aici",

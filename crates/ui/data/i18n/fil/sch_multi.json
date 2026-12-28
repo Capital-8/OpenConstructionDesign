@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategorya",
  "schm.unknown_col": "Hindi kilalang column: {k}",
+ "schm.filter_lost": "Hindi nailapat ang filter, walang column na {k}",
  "schm.bad_formula": "Formula \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: isang column ang inaasahan, halimbawa {f}([Area])",
  "schm.f.agg_here": "{f}: hindi magagamit dito ang group function",
