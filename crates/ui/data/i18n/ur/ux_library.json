@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {total} میں سے {done}",
  "ux_library.load_cancel_tip": "فائل پڑھنا روکیں؛ کچھ شامل نہیں ہوتا",
- "ux_library.load_cancelled": "{file} کا پڑھنا منسوخ کر دیا گیا۔ کچھ شامل نہیں کیا گیا۔"
+ "ux_library.load_cancelled": "{file} کا پڑھنا منسوخ کر دیا گیا۔ کچھ شامل نہیں کیا گیا۔",
+ "ux_library.err_inside_out": "{form}: ان قدروں سے جسم اندر سے باہر پلٹ جاتا ہے ({from} ملی میٹر ← {to} ملی میٹر)۔ کچھ تبدیل نہیں ہوا۔"
 }

@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done} από {total}",
  "ux_library.load_cancel_tip": "Διακοπή ανάγνωσης του αρχείου· δεν προστίθεται τίποτα",
- "ux_library.load_cancelled": "Η ανάγνωση του {file} ακυρώθηκε. Δεν προστέθηκε τίποτα."
+ "ux_library.load_cancelled": "Η ανάγνωση του {file} ακυρώθηκε. Δεν προστέθηκε τίποτα.",
+ "ux_library.err_inside_out": "{form}: με αυτές τις τιμές το σώμα γυρίζει το μέσα έξω ({from} mm → {to} mm). Δεν άλλαξε τίποτα."
 }

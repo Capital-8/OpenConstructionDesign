@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done} av {total}",
  "ux_library.load_cancel_tip": "Stopp lesingen av filen; ingenting legges til",
- "ux_library.load_cancelled": "Lesingen av {file} ble avbrutt. Ingenting ble lagt til."
+ "ux_library.load_cancelled": "Lesingen av {file} ble avbrutt. Ingenting ble lagt til.",
+ "ux_library.err_inside_out": "{form}: med disse verdiene vrenges legemet ({from} mm → {to} mm). Ingenting er endret."
 }

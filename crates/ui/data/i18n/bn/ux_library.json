@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {total}-এর মধ্যে {done}",
  "ux_library.load_cancel_tip": "ফাইল পড়া বন্ধ করুন; কিছুই যোগ হয় না",
- "ux_library.load_cancelled": "{file} পড়া বাতিল হয়েছে। কিছুই যোগ হয়নি।"
+ "ux_library.load_cancelled": "{file} পড়া বাতিল হয়েছে। কিছুই যোগ হয়নি।",
+ "ux_library.err_inside_out": "{form}: এই মানগুলিতে বস্তুটি উল্টে যায় ({from} মিমি → {to} মিমি)। কিছুই পরিবর্তন করা হয়নি।"
 }
