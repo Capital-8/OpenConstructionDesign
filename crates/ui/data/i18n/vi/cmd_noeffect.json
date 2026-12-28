@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: chưa chọn gì. Hãy chọn các phần tử rồi chạy lại lệnh.",
  "cmd_noeffect.type": "{name} không áp dụng cho {what} đã chọn. Hãy chọn các phần tử phù hợp.",
  "cmd_noeffect.hidden": "{name}: không có cấu kiện nào đang tạm ẩn hoặc cô lập.",
- "cmd_noeffect.none": "{name} không thay đổi gì. Kiểm tra vùng chọn và tầng đang hoạt động."
+ "cmd_noeffect.none": "{name} không thay đổi gì. Kiểm tra vùng chọn và tầng đang hoạt động.",
+ "cmd_noeffect.pinned": "{name} không thay đổi gì: vùng chọn có phần tử đã ghim. Hãy bỏ ghim trước.",
+ "cmd_noeffect.cat_hidden": "{name}: danh mục này đang ẩn trong khung nhìn nên phần tử mới sẽ không hiện. Bật nó trong thiết lập hiển thị của khung nhìn.",
+ "cmd_noeffect.isolated": "{name}: khung nhìn chỉ hiện các phần tử được cô lập nên phần tử mới sẽ không hiện. Hãy bỏ ẩn tạm thời trước.",
+ "cmd_noeffect.filtered": "Chưa chọn: bộ lọc chọn bỏ qua danh mục này. Đổi bộ lọc ở thanh trạng thái.",
+ "cmd_noeffect.skip_pinned": "Chưa chọn: phần tử đã ghim. Cho phép chọn mục đã ghim ở thanh trạng thái."
 }

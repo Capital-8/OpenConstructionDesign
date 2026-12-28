@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: ništa nije odabrano. Odaberite elemente i ponovno pokrenite naredbu.",
  "cmd_noeffect.type": "{name} ne radi s odabranim elementom ({what}). Odaberite odgovarajuće elemente.",
  "cmd_noeffect.hidden": "{name}: ništa nije privremeno skriveno ni izolirano.",
- "cmd_noeffect.none": "{name} nije ništa promijenio. Provjerite odabir i aktivnu etažu."
+ "cmd_noeffect.none": "{name} nije ništa promijenio. Provjerite odabir i aktivnu etažu.",
+ "cmd_noeffect.pinned": "{name} nije ništa promijenio: odabir sadrži prikvačene elemente. Najprije ih otkvačite.",
+ "cmd_noeffect.cat_hidden": "{name}: ta je kategorija skrivena u pogledu pa se novi elementi neće vidjeti. Uključite je u postavkama vidljivosti pogleda.",
+ "cmd_noeffect.isolated": "{name}: pogled prikazuje samo izolirane elemente pa se novi neće vidjeti. Najprije poništite privremeno skrivanje.",
+ "cmd_noeffect.filtered": "Nije odabrano: filtar odabira preskače tu kategoriju. Promijenite filtar na traci stanja.",
+ "cmd_noeffect.skip_pinned": "Nije odabrano: element je prikvačen. Na traci stanja dopustite odabir prikvačenih."
 }
