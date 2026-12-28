@@ -707,7 +707,7 @@ impl ddc_io::requirements::ToCell for Cell {
 
 /// Findings with the pack in use; a partial pack is labelled `complete: false` in the file.
 pub fn write_json(rules: &[NormRule], findings: &[NormFinding], pack: Option<&NormPack>, path: &Path) -> Result<(), String> {
-    std::fs::write(path, findings_json_for(rules, findings, pack)).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, findings_json_for(rules, findings, pack).as_bytes())
 }
 
 /// Asks for a file name and writes the findings; false when the person cancelled.
@@ -1170,5 +1170,22 @@ mod tests {
         nm.hidden[sev_index(Severity::Error)] = true;
         assert!(nm.shown().count() < all);
         assert!(nm.shown().all(|f| f.severity != Severity::Error));
+    }
+
+    /// `/dev/full` refuses every byte the way a full disk does.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_report_that_does_not_fit_on_the_disk_keeps_the_older_file() {
+        let d = std::env::temp_dir().join(format!("ddc-norms-full-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let to = d.join("findings.json");
+        std::fs::write(&to, "older").unwrap();
+        std::os::unix::fs::symlink("/dev/full", ddc_io::fsutil::part_path(&to)).unwrap();
+        assert!(write_json(&[], &[], None, &to).is_err());
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "older");
+        write_json(&[], &[], None, &to).unwrap();
+        assert_ne!(std::fs::read_to_string(&to).unwrap(), "older");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
