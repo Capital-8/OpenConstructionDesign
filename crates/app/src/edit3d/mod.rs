@@ -1168,7 +1168,8 @@ impl Edit3d {
         };
         let active = self.sel.last().and_then(|t| bodies.of(*t));
         let style = view.nav.drawn_style();
-        for i in sel_outline::outlined(bodies, scene, &sel_bodies, active, &view.sel_set, style, budget) {
+        let _ = (active, style, budget);
+        for &i in &sel_bodies {
             let f = &bodies.feature(i, scene).edges;
             let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
             match moving {
