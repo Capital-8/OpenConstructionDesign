@@ -60,7 +60,7 @@
  "sched.col.curtain": "Ściana osłonowa",
  "sched.col.kind": "Rodzaj",
  "sched.col.panel_kind": "Rodzaj panelu",
- "sched.col.top_offset": "Góra od kondygnacji",
+ "sched.col.top_offset": "Góra od poziomu",
  "sched.col.balusters": "Słupki balustrady",
  "sched.cat.walls": "Ściany",
  "sched.cat.doors": "Drzwi",
@@ -90,7 +90,7 @@
  "sched.cat.masses": "Bryły masowe",
  "sched.cat.topography": "Topografia",
  "err.rides_along": "Ten element przesuwa się wraz z elementem nadrzędnym. Zaznacz element nadrzędny (słup, ścianę lub element) i przesuń go.",
- "e3d.err.plan_only": "Ten element występuje tylko w rzucie: jego wysokość zależy od kondygnacji. Przesuwaj go poziomo.",
+ "e3d.err.plan_only": "Ten element występuje tylko w rzucie: jego wysokość zależy od poziomu. Przesuwaj go poziomo.",
  "e3d.err.array_count": "Tablica wymaga co najmniej dwóch umieszczeń.",
  "sched.total": "Razem: {n}",
  "sched.total_group": "Suma grupy: {n}"

@@ -20,7 +20,7 @@
  "solid.kind.swept_blend": "Przeciągnięte przejście",
  "solid.void_kind.swept_blend": "Pustka przeciągniętego przejścia",
  "rgroup.gmodel": "Model ogólny",
- "hint.solid.profile": "Naszkicuj profil na płaszczyźnie kondygnacji: klikaj punkty, A — łuk na ostatniej krawędzi, kliknij pierwszy punkt albo Enter, aby zamknąć",
+ "hint.solid.profile": "Naszkicuj profil na płaszczyźnie poziomu: klikaj punkty, A – łuk na ostatniej krawędzi, kliknij pierwszy punkt albo Enter, aby zamknąć",
  "hint.solid.top": "Naszkicuj profil górny, potem go zamknij",
  "hint.solid.axis": "Wskaż dwa punkty osi obrotu",
  "hint.solid.path": "Wskaż punkty ścieżki (A — łuk), Enter kończy",

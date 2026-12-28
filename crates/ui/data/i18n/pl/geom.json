@@ -2,7 +2,7 @@
  "geom.height": "Wysokość",
  "geom.base_offset": "Przesunięcie podstawy",
  "geom.top_offset": "Przesunięcie góry",
- "geom.offset": "Przesunięcie od kondygnacji",
+ "geom.offset": "Przesunięcie od poziomu",
  "geom.overhang": "Wysięg",
  "geom.type": "Typ",
  "geom.rotation": "Obrót",
