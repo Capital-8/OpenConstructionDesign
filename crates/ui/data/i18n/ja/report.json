@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "問題を報告…",
  "cmd.app.report.desc": "何が起きたかを説明し、このコンピュータに報告パッケージを保存します: 入力したテキスト、ビルドとシステムの情報、ウィンドウの画像、直近のクラッシュ記録。何も送信されません。",
+ "cmd.app.show_log": "ログを表示",
+ "cmd.app.show_log.desc": "直近の予期しない終了の記録、または起動ログをフォルダーで表示します。このコンピュータの外には出ません。",
  "report.title": "問題を報告",
  "report.what": "何が起きたか",
  "report.expected": "期待していた結果",
@@ -19,5 +21,6 @@
  "report.failed": "報告パッケージを保存できませんでした: {err}",
  "report.model.fail": "モデルのコピーを作成できず、何も保存されませんでした: {err}",
  "report.crash.notice": "前回のセッションはクラッシュして終了しました。",
+ "report.ended.notice": "前回のセッションは予期せず終了しました。",
  "report.crash.action": "問題を報告"
 }
