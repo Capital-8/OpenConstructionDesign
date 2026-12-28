@@ -245,7 +245,8 @@ pub fn cancel_slice() {
 
 /// The slice the plan last asked for was cancelled.
 pub fn slice_cancelled() -> bool {
-    slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancelled()
+    // only the plan asks for slices, so `asked` outlives the clouds while no plan is drawn
+    !visible().is_empty() && slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancelled()
 }
 
 /// The floor search of the clouds as they are now was cancelled.
@@ -627,6 +628,7 @@ mod tests {
             (slice_cancelled() && floors_cancelled()).then_some(())
         });
         clear();
+        assert!(!slice_cancelled(), "no plan drawn since");
         let _ = (slice(1.0, 1.4), floors());
         assert!(!slice_cancelled() && !floors_cancelled());
     }
