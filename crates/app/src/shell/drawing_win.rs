@@ -33,6 +33,66 @@ fn refusal_or_info(m: &str) -> Severity {
     }
 }
 
+/// "Underlays" in the project browser: every placed drawing with its level. A click makes it the
+/// current one, a double click opens its layers. Returns the rows and the drawing to open.
+pub(super) fn browser_rows(
+    ui: &mut egui::Ui,
+    ds: &mut crate::drawing::Drawings,
+    levels: &[(i64, String, f64)],
+    keep: &dyn Fn(&str) -> bool,
+    th: &ddc_ui::Theme,
+    row: &mut dyn FnMut(&mut egui::Ui, &str, &str, &str, bool) -> egui::Response,
+) -> (usize, Option<usize>) {
+    let list: Vec<usize> = (0..ds.list.len()).filter(|&k| keep(&ds.list[k].name)).collect();
+    if list.is_empty() {
+        return (0, None);
+    }
+    let head = crate::tr("dlg.dw.browser", &[]);
+    if !super::panels::browser_sec::section(ui, th, &head, &head, Some(list.len()), None).open {
+        return (list.len(), None);
+    }
+    let (mut open, mut remove, mut changed) = (None, None, false);
+    for &k in &list {
+        let d = &ds.list[k];
+        let level = levels.iter().find(|l| l.0 == d.level).map_or("", |l| l.1.as_str());
+        let r = row(ui, "import-cad", &d.name, level, k == ds.sel);
+        if r.double_clicked() {
+            open = Some(k);
+        } else if r.clicked() {
+            ds.sel = k;
+        }
+        let d = &mut ds.list[k];
+        r.context_menu(|ui| {
+            use crate::ctx_menu;
+            if ctx_menu::item_icon(ui, th, Some("open"), &crate::tr("dlg.dw.layers_btn", &[]), ctx_menu::OPEN).clicked() {
+                open = Some(k);
+                ui.close();
+            }
+            for (on, key) in [
+                (&mut d.visible, "dlg.dw.show"),
+                (&mut d.halftone, "dlg.dw.halftone"),
+                (&mut d.on_sheets, "dlg.dw.on_sheets"),
+            ] {
+                changed |= widgets::checkbox(ui, th, on, &crate::tr(key, &[])).changed();
+            }
+            widgets::menu_divider(ui, th);
+            if ctx_menu::item_icon(ui, th, Some("delete"), &crate::tr("dlg.dw.remove", &[]), ctx_menu::DELETE).clicked() {
+                remove = Some(k);
+                ui.close();
+            }
+        });
+    }
+    if let Some(k) = remove {
+        ds.remove(k);
+        open = None;
+        changed = true;
+    }
+    if changed {
+        ds.touch();
+    }
+    (list.len(), open)
+}
+
 /// Level for a file: an existing one or a new one above the top.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LevelPick {
@@ -586,6 +646,8 @@ impl EditorApp {
                     let names = [looks[0].as_str(), looks[1].as_str()];
                     if widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0)).changed() {
                         d.print_grey = at == 0;
+                        // a pale drawing would stay pale on paper
+                        d.halftone &= d.print_grey;
                         changed = true;
                     }
                 }

@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Finestre",
  "dlg.dw.class.rooms": "Locali",
  "dlg.dw.class.grids": "Griglie",
- "dlg.dw.class.columns": "Pilastri"
+ "dlg.dw.class.columns": "Pilastri",
+ "dlg.dw.browser": "Sottofondi"
 }
