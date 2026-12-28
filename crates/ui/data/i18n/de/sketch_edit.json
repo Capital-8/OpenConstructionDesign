@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "Kennzeichnung gelöscht",
  "sketch_edit.tag_all_done": "alle Elemente sind bereits gekennzeichnet",
  "sketch_edit.tag_all_ok": "Kennzeichnungen: {n}",
+ "sketch_edit.arranged": "verschobene Beschriftungen: {n}",
  "sketch_edit.tag_all_fail": "Kennzeichnungen nicht gesetzt: {e}",
  "sketch_edit.dims_ok": "Bemaßungen im Ansichtsbereich: {after} (vorher {before})",
  "sketch_edit.dims_fail": "Bemaßungen nicht erstellt: {e}",

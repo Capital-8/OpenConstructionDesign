@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "nabura ang tag",
  "sketch_edit.tag_all_done": "may tag na ang lahat ng elemento",
  "sketch_edit.tag_all_ok": "mga tag: {n}",
+ "sketch_edit.arranged": "nailipat na label: {n}",
  "sketch_edit.tag_all_fail": "hindi nailagay ang mga tag: {e}",
  "sketch_edit.dims_ok": "mga dimension sa view: {after} (dati {before})",
  "sketch_edit.dims_fail": "hindi nagawa ang mga dimension: {e}",

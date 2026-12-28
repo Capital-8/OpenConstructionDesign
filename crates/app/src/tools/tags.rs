@@ -635,6 +635,21 @@ impl TagAllDlg {
         self.cats.iter().filter(|c| c.1).map(|c| c.0).collect()
     }
 
+    /// The labels of the level not placed by hand, set clear of each other and of the plan.
+    pub fn arrange(ed: &mut Editor) -> AnnOut {
+        let lv = ed.level;
+        let n = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let moved = n.clone();
+        let f = OpFn(Arc::new(move |m| m.arrange_labels(lv).map(|k| moved.store(k, std::sync::atomic::Ordering::Relaxed))));
+        match ed.run_op(f) {
+            Ok(()) => {
+                let n = n.load(std::sync::atomic::Ordering::Relaxed);
+                AnnOut::Done(crate::tr("sketch_edit.arranged", &[("n", &n.to_string())]))
+            }
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+        }
+    }
+
     pub fn commit(&self, ed: &mut Editor) -> AnnOut {
         let (lv, cats, leader) = (ed.level, self.chosen(), self.leader);
         let n = ed.model.untagged(lv, &cats).map_or(0, |v| v.len());
