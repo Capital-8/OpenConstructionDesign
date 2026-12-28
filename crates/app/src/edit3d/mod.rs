@@ -1755,7 +1755,10 @@ impl Edit3d {
                 }
                 let chain = self.ms.mode == measure_saved::Mode::Chain;
                 // saved measurements of features; hold Q for the quick lens (writes nothing)
-                let lens_on = ui.input(|i| i.key_down(egui::Key::Q));
+                // a "q" typed into a field is not the lens
+                let canvas = ui.data(|d| d.get_temp::<egui::Id>(egui::Id::new("ddc.pane.canvas")));
+                let lens_on = ui.input(|i| i.key_down(egui::Key::Q))
+                    && crate::nav_keys::keyboard_free(ui.ctx(), canvas);
                 if !chain || lens_on {
                     let mode = if chain { measure_saved::Mode::Clear } else { self.ms.mode };
                     // between points: the snapped one; otherwise the face under the cursor
