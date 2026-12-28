@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Impossibile scrivere il file: {detail}",
  "save_fail.save_fail.discard": "Chiudi senza salvare",
  "save_fail.save_fail.stay": "Tieni aperta la finestra",
- "save_fail.cause.missing_folder": "La cartella {folder} non esiste più. Salva in un'altra cartella, oppure ripristinala e premi Riprova."
+ "save_fail.cause.missing_folder": "La cartella {folder} non esiste più. Salva in un'altra cartella, oppure ripristinala e premi Riprova.",
+ "save_fail.cause.other_version": "Un altro programma ha modificato il file di progetto e non è stato possibile copiare a parte quella versione, quindi non è stato sovrascritto nulla. Premi Riprova oppure salva con un altro nome."
 }

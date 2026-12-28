@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Filen kunne ikke skrives: {detail}",
  "save_fail.save_fail.discard": "Lukk uten å lagre",
  "save_fail.save_fail.stay": "Hold vinduet åpent",
- "save_fail.cause.missing_folder": "Mappen {folder} finnes ikke lenger. Lagre i en annen mappe, eller gjenopprett den og trykk Prøv igjen."
+ "save_fail.cause.missing_folder": "Mappen {folder} finnes ikke lenger. Lagre i en annen mappe, eller gjenopprett den og trykk Prøv igjen.",
+ "save_fail.cause.other_version": "Et annet program har endret prosjektfilen, og den versjonen kunne ikke kopieres til side, så ingenting ble overskrevet. Trykk på Prøv igjen, eller lagre under et annet navn."
 }

@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Filen kunde inte skrivas: {detail}",
  "save_fail.save_fail.discard": "Stäng utan att spara",
  "save_fail.save_fail.stay": "Håll fönstret öppet",
- "save_fail.cause.missing_folder": "Mappen {folder} finns inte längre. Spara i en annan mapp, eller återställ den och tryck på Försök igen."
+ "save_fail.cause.missing_folder": "Mappen {folder} finns inte längre. Spara i en annan mapp, eller återställ den och tryck på Försök igen.",
+ "save_fail.cause.other_version": "Ett annat program har ändrat projektfilen och den versionen kunde inte kopieras åt sidan, så inget skrevs över. Tryck på Försök igen eller spara under ett annat namn."
 }

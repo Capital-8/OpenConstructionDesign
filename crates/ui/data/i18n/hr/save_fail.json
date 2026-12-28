@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Datoteku nije bilo moguće zapisati: {detail}",
  "save_fail.save_fail.discard": "Zatvori bez spremanja",
  "save_fail.save_fail.stay": "Ostavi prozor otvoren",
- "save_fail.cause.missing_folder": "Mapa {folder} više ne postoji. Spremite u drugu mapu ili je vratite pa pritisnite Pokušaj ponovo."
+ "save_fail.cause.missing_folder": "Mapa {folder} više ne postoji. Spremite u drugu mapu ili je vratite pa pritisnite Pokušaj ponovo.",
+ "save_fail.cause.other_version": "Drugi je program promijenio datoteku projekta, a tu verziju nije bilo moguće kopirati sa strane, pa ništa nije prebrisano. Pritisnite „Pokušaj ponovo” ili spremite pod drugim nazivom."
 }

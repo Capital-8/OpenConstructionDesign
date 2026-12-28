@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Fișierul nu a putut fi scris: {detail}",
  "save_fail.save_fail.discard": "Închide fără a salva",
  "save_fail.save_fail.stay": "Păstrează fereastra deschisă",
- "save_fail.cause.missing_folder": "Dosarul {folder} nu mai există. Salvați în alt dosar sau restaurați-l și apăsați Reîncearcă."
+ "save_fail.cause.missing_folder": "Dosarul {folder} nu mai există. Salvați în alt dosar sau restaurați-l și apăsați Reîncearcă.",
+ "save_fail.cause.other_version": "Alt program a modificat fișierul proiectului, iar acea versiune nu a putut fi copiată separat, așa că nu s-a suprascris nimic. Apăsați Reîncearcă sau salvați sub alt nume."
 }

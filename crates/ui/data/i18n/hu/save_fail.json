@@ -15,5 +15,6 @@
  "save_fail.cause.other": "A fájlt nem sikerült írni: {detail}",
  "save_fail.save_fail.discard": "Bezárás mentés nélkül",
  "save_fail.save_fail.stay": "Az ablak maradjon nyitva",
- "save_fail.cause.missing_folder": "A(z) {folder} mappa már nem létezik. Mentse másik mappába, vagy állítsa vissza, és nyomja meg az Újrapróbálkozás gombot."
+ "save_fail.cause.missing_folder": "A(z) {folder} mappa már nem létezik. Mentse másik mappába, vagy állítsa vissza, és nyomja meg az Újrapróbálkozás gombot.",
+ "save_fail.cause.other_version": "Egy másik program módosította a projektfájlt, és ezt a változatot nem sikerült félremásolni, ezért semmi nem lett felülírva. Nyomja meg az Újrapróbálkozás gombot, vagy mentse más néven."
 }

@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Não foi possível gravar o arquivo: {detail}",
  "save_fail.save_fail.discard": "Fechar sem salvar",
  "save_fail.save_fail.stay": "Manter a janela aberta",
- "save_fail.cause.missing_folder": "A pasta {folder} não existe mais. Salve em outra pasta, ou restaure-a e pressione Tentar novamente."
+ "save_fail.cause.missing_folder": "A pasta {folder} não existe mais. Salve em outra pasta, ou restaure-a e pressione Tentar novamente.",
+ "save_fail.cause.other_version": "Outro programa alterou o arquivo do projeto e não foi possível copiar essa versão à parte, por isso nada foi sobrescrito. Pressione Tentar novamente ou salve com outro nome."
 }

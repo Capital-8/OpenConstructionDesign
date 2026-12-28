@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Faylga yozib bo'lmadi: {detail}",
  "save_fail.save_fail.discard": "Saqlamasdan yopish",
  "save_fail.save_fail.stay": "Oynani ochiq qoldirish",
- "save_fail.cause.missing_folder": "{folder} papkasi endi mavjud emas. Boshqa papkaga saqlang yoki uni tiklab, Qayta urinish tugmasini bosing."
+ "save_fail.cause.missing_folder": "{folder} papkasi endi mavjud emas. Boshqa papkaga saqlang yoki uni tiklab, Qayta urinish tugmasini bosing.",
+ "save_fail.cause.other_version": "Boshqa dastur loyiha faylini o‘zgartirdi va o‘sha versiyani alohida nusxalab bo‘lmadi, shuning uchun hech narsa ustidan yozilmadi. «Qayta urinish» tugmasini bosing yoki boshqa nom bilan saqlang."
 }

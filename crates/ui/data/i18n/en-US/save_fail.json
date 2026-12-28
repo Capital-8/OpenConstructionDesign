@@ -15,5 +15,6 @@
  "save_fail.cause.other": "The file could not be written: {detail}",
  "save_fail.save_fail.discard": "Close without saving",
  "save_fail.save_fail.stay": "Keep the window open",
- "save_fail.cause.missing_folder": "The folder {folder} no longer exists. Save to another folder, or restore it and press Retry."
+ "save_fail.cause.missing_folder": "The folder {folder} no longer exists. Save to another folder, or restore it and press Retry.",
+ "save_fail.cause.other_version": "Another program changed the project file, and that version could not be copied aside, so nothing was overwritten. Press Retry, or save under another name."
 }

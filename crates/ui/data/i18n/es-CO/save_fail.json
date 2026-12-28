@@ -15,5 +15,6 @@
  "save_fail.cause.other": "No se pudo escribir el archivo: {detail}",
  "save_fail.save_fail.discard": "Cerrar sin guardar",
  "save_fail.save_fail.stay": "Mantener la ventana abierta",
- "save_fail.cause.missing_folder": "La carpeta {folder} ya no existe. Guarde en otra carpeta, o restáurela y pulse Reintentar."
+ "save_fail.cause.missing_folder": "La carpeta {folder} ya no existe. Guarde en otra carpeta, o restáurela y pulse Reintentar.",
+ "save_fail.cause.other_version": "Otro programa cambió el archivo del proyecto y no se pudo copiar aparte esa versión, por lo que no se sobrescribió nada. Pulse Reintentar o guarde con otro nombre."
 }
