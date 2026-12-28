@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Drawing in the plan as the user does it: moves, clicks and typed characters go in through the
+//! editor, and the placed point is compared with the shown one.
+use crate::editor::Editor;
+use crate::opening_tool::OpeningType;
+use crate::snap::SnapKind;
+use crate::tools::{arm, Kind};
+use crate::units::{DecimalMark, Units};
+use crate::wall_tool::{Event, Key, Mode};
+use ddc_geom::{v2, V2};
+use ddc_ui::i18n::Lang;
+
+fn editor(walls: &[((f64, f64), (f64, f64))]) -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::modify_tools::tests::walls(&mut ed, walls);
+    ed.tool.grid_on = false;
+    ed.tool.mark = DecimalMark::Point;
+    ed.set_mode(Mode::Select);
+    ed
+}
+
+fn hover(ed: &mut Editor, x: f64, y: f64) {
+    ed.handle(Event::Move(v2(x, y)));
+}
+
+fn click(ed: &mut Editor, x: f64, y: f64) {
+    hover(ed, x, y);
+    ed.handle(Event::Click(v2(x, y)));
+}
+
+fn text(ed: &mut Editor, s: &str) {
+    s.chars().for_each(|c| ed.handle(Event::Char(c)));
+}
+
+fn enter(ed: &mut Editor) {
+    ed.handle(Event::Key(Key::Enter));
+}
+
+fn close(a: V2, b: V2) -> bool {
+    (a - b).len() < 1e-6
+}
+
+fn grid_line(ed: &mut Editor, a: (f64, f64), b: (f64, f64)) {
+    arm(ed, Kind::Grid, Lang::En);
+    click(ed, a.0, a.1);
+    click(ed, b.0, b.1);
+    ed.set_mode(Mode::Select);
+}
+
+/// No typed character is dropped on the way: what is left out would make another number.
+#[test]
+fn model_tools_take_pairs_units_and_feet() {
+    for (s, u, want) in [
+        ("@4000;500", Units::Metric, v2(4.0, 0.5)),
+        ("300cm", Units::Metric, v2(3.0, 0.0)),
+        ("3 000", Units::Metric, v2(3.0, 0.0)),
+        ("2*(1000+500)", Units::Metric, v2(3.0, 0.0)),
+        ("12'6\"", Units::Imperial, v2(3.81, 0.0)),
+    ] {
+        for kind in [Kind::Floor, Kind::Railing] {
+            let mut ed = editor(&[]);
+            ed.tool.units = u;
+            arm(&mut ed, kind, Lang::En);
+            click(&mut ed, 0.0, 0.0);
+            hover(&mut ed, 2.0, 0.0);
+            text(&mut ed, s);
+            let a = ed.model_tool().unwrap();
+            assert!(close(crate::tools::shown(&ed, a), want), "{s}: the preview goes to {:?}", crate::tools::shown(&ed, a));
+            enter(&mut ed);
+            let pts = ed.model_tool().unwrap().pts.clone();
+            assert!(pts.len() == 2 && close(pts[1], want), "{s}: {pts:?}");
+        }
+    }
+}
+
+/// Alt and the snap switch free a point next to a grid line for the model tools too.
+#[test]
+fn model_tools_obey_alt_and_the_snap_switch() {
+    let mut ed = editor(&[]);
+    grid_line(&mut ed, (0.0, 5.0), (10.0, 5.0));
+    arm(&mut ed, Kind::Column, Lang::En);
+    let cur = |ed: &Editor| ed.model_tool().unwrap().cur;
+    hover(&mut ed, 3.03, 5.1);
+    assert!((cur(&ed).y - 5.0).abs() < 1e-9, "on the grid line: {:?}", cur(&ed));
+    ed.tool.no_snap = true;
+    hover(&mut ed, 3.03, 5.1);
+    assert!(close(cur(&ed), v2(3.03, 5.1)), "Alt: {:?}", cur(&ed));
+    ed.tool.no_snap = false;
+    ed.tool.snap_on = false;
+    hover(&mut ed, 3.03, 5.1);
+    assert!(close(cur(&ed), v2(3.03, 5.1)), "snaps off: {:?}", cur(&ed));
+}
+
+/// Under the orthogonal lock a segment stops where its axis crosses a wall, on both of them.
+#[test]
+fn the_lock_stops_on_the_crossing_with_an_oblique_wall() {
+    for kind in [None, Some(Kind::Beam)] {
+        let mut ed = editor(&[((2.0, -2.0), (7.0, 3.0))]);
+        match kind {
+            Some(k) => arm(&mut ed, k, Lang::En),
+            None => ed.set_mode(Mode::Polyline),
+        }
+        ed.tool.ortho = true;
+        click(&mut ed, 0.0, 0.0);
+        hover(&mut ed, 4.02, 0.02);
+        let at = kind.map_or_else(|| ed.wall_snapped(), |_| ed.model_tool().unwrap().cur);
+        assert!(close(at, v2(4.0, 0.0)), "{kind:?}: {at:?}");
+    }
+}
+
+/// Crossing walls answer with their crossing in the wall tool.
+#[test]
+fn the_wall_tool_snaps_to_the_crossing_of_two_walls() {
+    let mut ed = editor(&[((0.0, 0.0), (6.0, 0.0)), ((2.0, -3.0), (2.0, 2.0))]);
+    ed.set_mode(Mode::Polyline);
+    hover(&mut ed, 2.04, 0.03);
+    assert_eq!(ed.tool.snap().map(|s| s.kind), Some(SnapKind::Intersection));
+    assert!(close(ed.wall_snapped(), v2(2.0, 0.0)));
+}
+
+/// The chord of an arc wall is empty space; the middle of the arc is a target.
+#[test]
+fn drawing_snaps_to_the_arc_not_to_its_chord() {
+    for kind in [None, Some(Kind::Beam)] {
+        let mut ed = editor(&[]);
+        ed.commit_arc_wall(v2(0.0, 0.0), v2(4.0, 0.0), 0.5);
+        assert_eq!(ed.walls.len(), 1);
+        match kind {
+            Some(k) => arm(&mut ed, k, Lang::En),
+            None => ed.set_mode(Mode::Polyline),
+        }
+        for x in [1.0, 2.0] {
+            hover(&mut ed, x, 0.04);
+            let on = ed.tool.snap().map(|s| s.kind);
+            let wall = [SnapKind::WallAxis, SnapKind::WallFace, SnapKind::Midpoint].iter().any(|k| on == Some(*k));
+            assert!(!wall, "{kind:?}: {on:?} on the chord");
+        }
+        let hits = [1.0, -1.0]
+            .into_iter()
+            .filter(|y| {
+                hover(&mut ed, 2.03, y * 1.02);
+                close(ed.wall_snapped(), v2(2.0, *y))
+            })
+            .count();
+        assert_eq!(hits, 1, "{kind:?}: the top of the arc");
+        hover(&mut ed, 0.02, 0.03);
+        assert_eq!(ed.tool.snap().map(|s| s.kind), Some(SnapKind::Endpoint));
+    }
+}
+
+/// With a typed angle the mark is where the click goes: on the ray and on the wall it crosses.
+#[test]
+fn a_typed_angle_meets_the_wall_where_the_mark_is() {
+    let mut ed = editor(&[((3.0, -4.0), (3.0, 5.0))]);
+    ed.set_mode(Mode::Polyline);
+    click(&mut ed, 0.0, 0.0);
+    text(&mut ed, "<30");
+    enter(&mut ed);
+    let y = 3.0 * 30f64.to_radians().tan();
+    hover(&mut ed, 3.01, y + 0.06);
+    let s = ed.tool.snap().expect("a mark");
+    assert!(close(s.p, ed.wall_snapped()), "{s:?} against {:?}", ed.wall_snapped());
+    assert!(close(s.p, v2(3.0, y)), "{s:?}");
+}
+
+/// A typed pair is previewed, and a click places what the preview shows.
+#[test]
+fn a_typed_pair_is_previewed_and_clicked() {
+    let mut ed = editor(&[]);
+    ed.set_mode(Mode::Polyline);
+    click(&mut ed, 0.0, 0.0);
+    hover(&mut ed, 7.0, 0.0);
+    text(&mut ed, "3000;4000");
+    assert!(ed.draft_preview().last().is_some_and(|s| close(s.1, v2(3.0, 4.0))), "{:?}", ed.draft_preview());
+    click(&mut ed, 7.0, 0.0);
+    assert!(ed.chain().last().is_some_and(|p| close(*p, v2(3.0, 4.0))), "{:?}", ed.chain());
+    assert!(ed.wall_draft().input.is_empty());
+    // a rectangle: the size goes to the side the cursor is on
+    ed.set_mode(Mode::Select);
+    ed.set_mode(Mode::Rect);
+    click(&mut ed, 10.0, 10.0);
+    hover(&mut ed, 8.0, 12.0);
+    text(&mut ed, "6000;4000");
+    assert!(ed.draft_preview().iter().any(|s| close(s.0, v2(4.0, 14.0))), "{:?}", ed.draft_preview());
+}
+
+/// Doors read an offset in the language of the program, with spaces, and show it before Enter.
+#[test]
+fn a_door_offset_is_read_like_every_length_and_previewed() {
+    for (s, mark, u, want) in [
+        ("1200,5", DecimalMark::Comma, Units::Metric, 1.2005),
+        ("1 500", DecimalMark::Point, Units::Metric, 1.5),
+        ("40 1/2\"", DecimalMark::Point, Units::Imperial, 1.0287),
+    ] {
+        let mut ed = editor(&[((0.0, 0.0), (8.0, 0.0))]);
+        ed.tool.mark = mark;
+        ed.otool.units = u;
+        ed.start_opening(OpeningType::door());
+        hover(&mut ed, 3.0, 0.05);
+        let side = ed.otool.flip;
+        text(&mut ed, s);
+        assert_eq!(ed.otool.flip, side, "{s}: a space in a value flips nothing");
+        let shown = ed.otool.preview.as_ref().map(|p| p.along);
+        assert!(shown.is_some_and(|a| (a - want).abs() < 1e-9), "{s}: shown at {shown:?}");
+        enter(&mut ed);
+        assert_eq!(ed.openings.len(), 1, "{s}: {:?}", ed.status);
+        assert!((ed.openings[0].along - want).abs() < 1e-6, "{s}: {:?}", ed.openings[0]);
+    }
+}
+
+/// A dragged end and a distance next to a selected wall read what every other length field reads.
+#[test]
+fn grips_and_distances_read_the_language_and_units() {
+    let mut ed = editor(&[((0.0, 0.0), (5.0, 0.0)), ((0.0, 3.0), (5.0, 3.0))]);
+    ed.tool.mark = DecimalMark::Comma;
+    ed.selection = vec![crate::editor::Sel::Wall(ed.walls[0].id)];
+    assert!(crate::grips::handle(&mut ed, Event::Press(v2(5.0, 0.0))));
+    for c in "2*(1000,5+500)".chars() {
+        assert!(crate::grips::handle(&mut ed, Event::Char(c)));
+    }
+    assert!(crate::grips::handle(&mut ed, Event::Key(Key::Enter)));
+    let w = &ed.walls[0];
+    assert!(((w.b - w.a).len() - 3.001).abs() < 1e-6, "{:?}", ed.status);
+    let at = crate::sel_dims::for_selection(&ed)[0].mid();
+    assert!(crate::sel_dims::handle(&mut ed, &Event::Click(at)));
+    for c in "1000,5".chars() {
+        assert!(crate::sel_dims::handle(&mut ed, &Event::Char(c)));
+    }
+    assert!(crate::sel_dims::handle(&mut ed, &Event::Key(Key::Enter)));
+    assert!((ed.walls[0].a.y - 1.9995).abs() < 1e-6, "{:?}", ed.status);
+}
+
+/// Corners at every angle and with different thicknesses: no gap in either wall, nothing twice.
+#[test]
+fn wall_corners_are_clean_at_every_angle_and_thickness() {
+    let mut bad = vec![];
+    for (ta, tb) in [(0.2, 0.2), (0.1, 0.4), (0.4, 0.1)] {
+        for deg in (30..=330).step_by(15).filter(|d| *d != 180) {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let d = v2(f64::from(deg).to_radians().cos(), f64::from(deg).to_radians().sin());
+            let mut ids = vec![];
+            for (t, b) in [(ta, v2(4.0, 0.0)), (tb, d * 4.0)] {
+                let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: t }];
+                let wall_type = ed.model.add_wall_type(&format!("T{t}-{}", ids.len()), &layer).unwrap();
+                let spec = ddc_model::WallSpec {
+                    a: (0.0, 0.0),
+                    b: (b.x, b.y),
+                    level: ed.level,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type,
+                    offset0: None,
+                };
+                ids.push(ed.model.add_wall(&spec).unwrap());
+            }
+            ed.reload().unwrap();
+            let dirs = [(v2(1.0, 0.0), ta / 2.0), (d, tb / 2.0)];
+            let (mut gap, mut twice) = (0, 0);
+            for i in -60..=60 {
+                for j in -60..=60 {
+                    let p = v2(f64::from(i) * 0.0137 + 0.0011, f64::from(j) * 0.0137 + 0.0017);
+                    let near = |q: V2, a: V2, b: V2| (crate::snap::closest_on_segment(q, a, b).0 - q).len();
+                    // points on an edge belong to neither side
+                    if ed.plan.iter().flatten().any(|r| (0..r.len()).any(|k| near(p, r[k], r[(k + 1) % r.len()]) < 1e-4)) {
+                        continue;
+                    }
+                    let n = ed.plan.iter().filter(|rings| ddc_geom::poly::contains(rings, p)).count();
+                    let body = dirs.iter().any(|(t, h)| p.dot(*t) > 0.0 && (p.x * t.y - p.y * t.x).abs() < h - 1e-4);
+                    gap += usize::from(body && n == 0);
+                    twice += usize::from(n > 1);
+                }
+            }
+            if gap + twice > 0 {
+                bad.push(format!("{ta}/{tb} at {deg}: {gap} points in a gap, {twice} in both walls"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

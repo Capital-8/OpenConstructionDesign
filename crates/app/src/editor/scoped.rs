@@ -211,6 +211,14 @@ impl Editor {
         SnapWall::body(w.a, w.b, total, w.offset0)
     }
 
+    /// The exact curve of an arc wall for the snaps: its chord is not on the wall.
+    pub(crate) fn snap_arc(&self, w: &Wall) -> Option<crate::snap_svc::PlanCurve> {
+        if w.bulge == 0.0 {
+            return None;
+        }
+        crate::snap_svc::PlanCurve::arc_body(w.id, w.a, w.b, w.bulge, self.snap_wall(w).faces())
+    }
+
     /// The scoped reload; false: not applicable, the editor is untouched.
     fn reload_scoped(&mut self, since: u64) -> Result<bool, ddc_model::Error> {
         let ch = self.model.changes_since(since);
@@ -359,6 +367,9 @@ impl Editor {
         for (i, w) in idx.into_iter().zip(ws) {
             self.otool.walls[i] = self.host(&w);
             self.tool.walls[i] = self.snap_wall(&w);
+            self.tool.arcs.retain(|a| a.0 != i);
+            let arc = self.snap_arc(&w).map(|c| (i, c));
+            self.tool.arcs.extend(arc);
             self.walls[i] = w;
         }
         fault()?;
