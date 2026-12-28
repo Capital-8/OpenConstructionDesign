@@ -9,6 +9,7 @@ use super::modify_plan::ToolAct;
 use super::plan::PlanOp;
 use super::session::{Core, Done};
 use super::sets::{norm_cat, table_of};
+use crate::elem::fields::area::{self, LEVEL};
 use crate::elem::{by_table, Cap, Family};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
@@ -23,10 +24,19 @@ pub(super) fn bad_id(n: &str) -> String {
     format!("bad id: {}; after the colon give a whole number such as wall:12, or nK such as n1 for an element of this plan", fmt::text(n))
 }
 
-const LEVEL_NOT_ELEM: &str = "a level is not an element: rename it or change its elevation with edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered)";
+const LEVEL_NOT_ELEM: &str = "a level is not an element: rename it or change its elevation with edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered); elem_set on a level takes area_plan and area_schemes";
 
 fn is_level_word(w: &str) -> bool {
     matches!(w.to_lowercase().as_str(), "level" | "levels" | "storey" | "storeys" | "story" | "floor_level")
+}
+
+/// `elem_set` on `level:2` of the area plan or the own area schemes: the level and the value's name.
+fn level_field(c: &Core, a: &J) -> Option<Result<(i64, &'static str), String>> {
+    let (word, n) = a["ref"].as_str()?.split_once(':')?;
+    let name = a["name"].as_str()?.trim().to_lowercase();
+    let f = LEVEL.iter().find(|f| f.name == name).filter(|_| is_level_word(word.trim()))?;
+    let id = super::modify_cmds::level_arg(c, &json!({ "ref": format!("level:{}", n.trim()) }), "ref");
+    Some(id.map(|id| (id, f.name)))
 }
 
 /// `elem_set` on `level:2` with Name or Elevation: the same change as `edit_level`.
@@ -86,6 +96,20 @@ fn list(c: &Core, f: &Family, id: i64) -> Result<Vec<ParamRow>, String> {
     }
 }
 
+/// The settable values of a storey, and what each area scheme sums up on it.
+fn level_rows(m: &ddc_model::Model, id: i64) -> Result<(Vec<J>, Vec<J>), String> {
+    let mut params = vec![];
+    for f in LEVEL {
+        let v = (f.get)(m, id).map_err(|e| e.to_string())?;
+        params.push(json!({"name": f.name, "kind": f.kind, "unit": f.unit, "value": fmt::clip(&v, ELEM_VALUE_MAX)}));
+    }
+    let sums = area::sums(m, id).map_err(|e| e.to_string())?;
+    let sums = sums.into_iter().map(|(s, n, drawn, counted)| {
+        json!({"scheme": fmt::text(&s), "areas": n, "drawn_m2": fmt::qty(drawn), "counted_m2": fmt::qty(counted)})
+    });
+    Ok((params, sums.collect()))
+}
+
 /// `elem_describe` on `level:2`: the level and how it is changed.
 fn level_facts(c: &Core, a: &J) -> Option<Result<J, String>> {
     let (word, n) = a["ref"].as_str()?.split_once(':')?;
@@ -95,8 +119,9 @@ fn level_facts(c: &Core, a: &J) -> Option<Result<J, String>> {
     let id = n.trim().parse::<i64>().ok();
     let hit = c.ed.levels().into_iter().find(|l| Some(l.0) == id);
     Some(match hit {
-        Some((id, name, z)) => Ok(json!({"ref": format!("level:{id}"), "name": fmt::text(&name), "elevation": z,
-            "edit": "edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered)"})),
+        Some((id, name, z)) => level_rows(&c.ed.model, id).map(|(params, sums)| json!({"ref": format!("level:{id}"), "name": fmt::text(&name), "elevation": z,
+            "edit": "edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered); elem_set sets params",
+            "params": params, "area_sums": sums})),
         None => Err(format!("no level {}; list_levels shows them", fmt::text(n))),
     })
 }
@@ -218,6 +243,12 @@ fn scope_of(a: &J) -> Result<TypeScope, String> {
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::set(c, a, w?, cx);
+    }
+    if let Some(hit) = level_field(c, a) {
+        let (id, name) = hit?;
+        let value = a["value"].as_str().ok_or("value must be text")?.to_string();
+        let act = ToolAct::ElemSet { table: "level", id, name: name.to_string(), value, scope: TypeScope::Auto };
+        return add_op(c, a, cx, PlanOp::Tool(act));
     }
     if let Some(args) = level_edit(a) {
         return super::modify_cmds::edit_level(c, &args?, cx);

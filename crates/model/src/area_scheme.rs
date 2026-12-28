@@ -317,6 +317,24 @@ impl Model {
         self.write_areas(scheme, level, &areas)
     }
 
+    /// Another outline of an area, outer ring first; one undo step.
+    pub fn set_scheme_outline(
+        &mut self,
+        scheme: &str,
+        level: i64,
+        id: i64,
+        rings: Vec<Vec<(f64, f64)>>,
+    ) -> Result<(), Error> {
+        let mut areas = self.scheme_areas(scheme, level)?;
+        let a = areas.iter_mut().find(|a| a.id == id).ok_or_else(|| bad(&format!("no area {id}")))?;
+        a.rings = rings;
+        check(a)?;
+        if let Some(n) = self.scheme_overlap(scheme, level, &a.rings, Some(id))? {
+            return Err(bad(&format!("the outline overlaps \"{n}\"")));
+        }
+        self.write_areas(scheme, level, &areas)
+    }
+
     /// Deletes an area of a scheme; one undo step.
     pub fn delete_scheme_area(&mut self, scheme: &str, level: i64, id: i64) -> Result<(), Error> {
         let mut areas = self.scheme_areas(scheme, level)?;
