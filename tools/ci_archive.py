@@ -344,6 +344,8 @@ def calls(entry, units, crate, tier, lister=listed):
     out = []
     for key, kind, arg in units:
         got = []
+        if kind in ("lib", "lib-rest") and not of("lib"):
+            sys.exit(f"ci_archive: no lib binary of {crate}")
         if kind == "others":
             cut2 = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
             got = [(e, list(cut2)) for e in exes if e["kind"] != "lib"]
@@ -454,7 +456,7 @@ def run(group, k, n, d, tier, mode):
     print(f"unpacked {group}", flush=True)
     os.makedirs(os.path.join(ROOT, "target", "tmp"), exist_ok=True)
     unfinished, timing = known_tests.load(known_tests.UNFINISHED), known_tests.load(known_tests.TIMING)
-    red = False
+    red, picked, ran = False, 0, 0
     for crate, units in plan:
         print(f"==== tests of {crate} ====", flush=True)
         o = known_tests.Outcome()
@@ -463,6 +465,7 @@ def run(group, k, n, d, tier, mode):
             # cores; one test per process keeps libtest's result line whole, as known_tests reads it
             names = listed(manifest[crate], exe)
             selected = {t for t in names if hits(t, *pos_skip(args))}
+            picked, ran = picked + len(selected), ran + 1
             budget = sorted(t for t in selected if "budget" in t or t in ALONE)
             skip = [x for t in (["budget"] if any("budget" in t for t in budget) else []) + [t for t in budget if t in ALONE]
                     for x in ("--skip", t)]
@@ -475,6 +478,10 @@ def run(group, k, n, d, tier, mode):
                 print(f"ci_archive: {len(gone)} selected tests of {exe['name']} gave no result: {' '.join(gone[:20])}", flush=True)
                 o.problems.append(f"{exe['name']}: {len(gone)} selected tests gave no result")
         red |= bool(known_tests.report(crate, o, unfinished, timing))
+    # a shard with no call at all is a part of a unit that could not be cut
+    if ran and not picked:
+        print(f"ci_archive: shard {k}/{n} of {group} selected no test", flush=True)
+        return 1
     return 1 if red else 0
 
 
