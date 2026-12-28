@@ -9,7 +9,68 @@
 use super::tree_ux::Target;
 use super::EditorApp;
 
+/// What a click, a key or a context menu row asks of a level row of the browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LevelAct {
+    Open,
+    Pick,
+    Edit,
+    Rename,
+    New,
+    Delete,
+    Duplicate,
+    Props,
+    AreaPlan,
+}
+
+/// Rows of a level's context menu: action, icon, label key, command of the shortcut shown.
+pub(super) const LEVEL_ROWS: [(LevelAct, Option<&str>, &str, &str); 5] = [
+    (LevelAct::Open, Some("open"), "browser.level.open", crate::ctx_menu::OPEN),
+    (LevelAct::Rename, None, "browser.rename", crate::ctx_menu::RENAME),
+    (LevelAct::Edit, Some("level-edit"), "browser.level.edit", ""),
+    (LevelAct::New, Some("level"), "browser.level.new", ""),
+    (LevelAct::AreaPlan, None, "area_plan.menu", ""),
+];
+
 impl EditorApp {
+    pub(super) fn level_act(&mut self, ctx: &egui::Context, id: i64, act: LevelAct) {
+        match act {
+            LevelAct::Open => self.open_level_plan(id),
+            LevelAct::Pick => self.ed.set_level(id),
+            LevelAct::Edit => self.start_level_edit(Some(id)),
+            LevelAct::Rename => {
+                if let Some(l) = self.ed.levels().iter().find(|l| l.0 == id) {
+                    self.chrome.tree.start(Target::Level(id), &l.1);
+                }
+            }
+            LevelAct::New => self.start_level_edit(None),
+            LevelAct::Delete => {
+                self.ed.delete_level(id);
+            }
+            LevelAct::Duplicate => {
+                crate::browser_ux::duplicate_plan(&mut self.ed, id);
+            }
+            LevelAct::Props => {
+                self.open_level_plan(id);
+                crate::view_props::ask_open(ctx);
+            }
+            LevelAct::AreaPlan => {
+                self.open_level_plan(id);
+                if let Err(e) = self.ed.toggle_area_plan() {
+                    self.ed.status = Some(e.to_string());
+                }
+            }
+        }
+    }
+
+    fn open_level_plan(&mut self, id: i64) {
+        crate::sheet_view::deactivate();
+        crate::drafting_view::deactivate();
+        self.ed.set_level(id);
+        self.view3d = false;
+        self.section = None;
+    }
+
     /// The current browser row, if it still exists in the model.
     pub(crate) fn browser_row(&self) -> Option<Target> {
         match self.chrome.tree.row? {
@@ -26,13 +87,7 @@ impl EditorApp {
     /// Opens the row: the plan of a level, a section or elevation in its tab.
     pub(crate) fn row_open(&mut self, t: Target) {
         match t {
-            Target::Level(id) => {
-                crate::sheet_view::deactivate();
-                crate::drafting_view::deactivate();
-                self.ed.set_level(id);
-                self.view3d = false;
-                self.section = None;
-            }
+            Target::Level(id) => self.open_level_plan(id),
             Target::View(id) => self.open_view(id),
         }
         self.chrome.tree.row = Some(t);
@@ -170,6 +225,21 @@ mod tests {
         assert!(!a.ed.levels().iter().any(|l| l.0 == l2));
         a.run("edit.undo");
         assert!(a.ed.levels().iter().any(|l| l.0 == l2));
+    }
+
+    #[test]
+    fn the_area_plan_row_shows_the_level_as_an_area_plan_and_back() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        let l2 = a.ed.add_level("L2", 3.0).unwrap();
+        let first = a.ed.levels()[0].0;
+        a.ed.set_level(first);
+        let act = LEVEL_ROWS.iter().find(|r| r.2 == "area_plan.menu").unwrap().0;
+        for on in [true, false] {
+            a.level_act(&ctx, l2, act);
+            assert_eq!((a.ed.level, a.ed.model.is_area_plan(l2).unwrap()), (l2, on));
+        }
+        assert!(a.ed.model.draftings().unwrap().is_empty(), "no copy of the plan is made");
     }
 
     #[test]
