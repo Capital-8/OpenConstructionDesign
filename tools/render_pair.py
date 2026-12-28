@@ -67,7 +67,7 @@ def one(exe, n):
 
 
 def main(rounds, versions):
-    for n in (100000, 250000):
+    for n in [int(x) for x in os.environ.get("ONLY", "100000,250000").split(",")]:
         # 2.1.2 needs longer than any limit for the complete picture of the large model
         versions_n = [v for v in versions if n == 100000 or v[0] != "2.1.2"]
         got = {label: [] for label, _ in versions_n}
