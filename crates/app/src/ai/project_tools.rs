@@ -265,17 +265,21 @@ fn north_of(m: &ddc_model::Model) -> Option<f64> {
     set.then_some(s.north_deg)
 }
 
-/// The levels a revision moved and what did not follow them.
-fn put_levels(o: &mut Out, m: &ddc_model::Model, before: &ddc_model::Elevations) {
-    let moved: Vec<String> = m
-        .level_list()
+/// The levels that stand elsewhere than `before`, with both elevations in metres.
+pub(super) fn moved_levels(m: &ddc_model::Model, before: &ddc_model::Elevations) -> Vec<String> {
+    m.level_list()
         .unwrap_or_default()
         .into_iter()
         .filter_map(|(id, name, z)| {
             let was = *before.get(&id)?;
             ((was - z).abs() > 1e-3).then(|| format!("{name}: {was:.2} -> {z:.2} m"))
         })
-        .collect();
+        .collect()
+}
+
+/// The levels a revision moved and what did not follow them.
+fn put_levels(o: &mut Out, m: &ddc_model::Model, before: &ddc_model::Elevations) {
+    let moved = moved_levels(m, before);
     if !moved.is_empty() {
         o.put("moved_levels", &J::from(moved));
     }

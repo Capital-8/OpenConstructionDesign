@@ -315,6 +315,11 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let before = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
     done.reply.text = with_field(&done.reply.text, "level", &said);
+    // a kept distance between levels carries others along
+    let moved = super::project_tools::moved_levels(&c.ed.model, &before);
+    if !moved.is_empty() {
+        done.reply.text = with_json(&done.reply.text, "moved_levels", &J::from(moved));
+    }
     let left = c.ed.model.storey_leftovers(&before).map_err(|e| e.to_string())?;
     if !left.is_empty() {
         let names: Vec<String> = left
