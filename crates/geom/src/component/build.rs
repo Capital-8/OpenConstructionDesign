@@ -4,7 +4,7 @@
 //! (extrusion A·h, revolve via Pappus's theorem, transition via the prismatoid formula, sweep via the mesh
 //! corrected by the exact profile area), bounding box, plan lines.
 
-use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
+use super::expr::{Dim, Op, ANGLE, LENGTH, NUMBER};
 use super::letters;
 use super::look;
 use super::outline;
@@ -2018,6 +2018,13 @@ fn bounds(m: &Mb) -> [V3; 2] {
     b
 }
 
+/// `b` is `base` itself plus or minus something, or `base` is zero: `b` is a signed offset from it.
+fn offset_of(base: &Expr, b: &Expr) -> bool {
+    let zero = matches!(base, Expr::Num(q) if q.v == 0.0);
+    let holds = |e: &Expr| matches!(e, Expr::Bin(Op::Add | Op::Sub, x, y) if **x == *base || **y == *base || offset_of(base, x));
+    zero || holds(b)
+}
+
 impl Family {
     /// The first body that `new` turns inside out against `old`: (form, mm before, mm after).
     pub fn turned_inside_out(&self, old: &Resolved, new: &Resolved) -> Option<(String, f64, f64)> {
@@ -2053,11 +2060,40 @@ impl Family {
             let at = |e: &Expr, r: &Resolved| num(e, r, LENGTH, &s.name).ok();
             let turned = |was: f64, is: f64| was.abs() > 1e-9 && is.abs() > 1e-9 && was.signum() != is.signum();
             let mm = |v: f64| (v * 10000.0).round() / 10.0;
+            let said = |a: &Expr, b: &Expr| {
+                let mut v = vec![];
+                a.vars(&mut v);
+                b.vars(&mut v);
+                v.sort();
+                v.dedup();
+                if v.is_empty() { s.name.clone() } else { format!("{} ({})", s.name, v.join(", ")) }
+            };
             for [a, b] in spans {
                 let span = |r: &Resolved| Some(at(b, r)? - at(a, r)?);
                 if let (Some(was), Some(is)) = (span(old), span(new)) {
                     if turned(was, is) {
-                        return Some((s.name.clone(), mm(was), mm(is)));
+                        return Some((said(a, b), mm(was), mm(is)));
+                    }
+                }
+            }
+            // a polygon side along an axis between two sizes must keep its direction; a corner set
+            // off a fixed base by a signed value (a slope) may cross it
+            for p in outlines {
+                let Profile::Poly(points) = p else { continue };
+                for (i, from) in points.iter().enumerate() {
+                    let to = &points[(i + 1) % points.len()];
+                    for axis in 0..2 {
+                        let (a, b) = (&from[axis], &to[axis]);
+                        let level = |r: &Resolved| Some((at(&to[1 - axis], r)? - at(&from[1 - axis], r)?).abs() < 1e-9);
+                        let span = |r: &Resolved| Some(at(b, r)? - at(a, r)?);
+                        if level(old) != Some(true) || level(new) != Some(true) || offset_of(a, b) || offset_of(b, a) {
+                            continue;
+                        }
+                        if let (Some(was), Some(is)) = (span(old), span(new)) {
+                            if turned(was, is) {
+                                return Some((said(a, b), mm(was), mm(is)));
+                            }
+                        }
                     }
                 }
             }
