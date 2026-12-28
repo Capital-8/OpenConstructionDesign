@@ -175,6 +175,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("shaft_cut", "derived"),
     ("solid_cut", "derived"),
     ("host_cut", "derived: which component cuts which host"),
+    ("host_cut_reveal", "derived: which of these cuts are only the overlap around an opening"),
     ("opening_shape", "derived: openings cut by the shape of their family"),
     ("solid_base", "derived: quantities before voids"),
     ("comp_thumb", "derived"),
