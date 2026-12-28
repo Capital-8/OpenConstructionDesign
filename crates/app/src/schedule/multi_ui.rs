@@ -37,8 +37,49 @@ struct WinState {
     cache: Option<Rc<Cache>>,
     pv: Option<((u64, u64), Rc<multi::Preview>)>,
     msg: Option<String>,
+    /// The book asked for, until the app starts its job.
+    export: Option<Book>,
     /// Schedule view (sheet key) to show once the definitions are read: opened from the browser.
     want: Option<String>,
+}
+
+/// One workbook to write on a worker.
+struct Book {
+    path: std::path::PathBuf,
+    def: MultiDef,
+    lang: ddc_ui::i18n::Lang,
+    rows: usize,
+}
+
+/// Starts the job of a workbook the window asked for; the window itself holds only the editor.
+pub(crate) fn pump_export(a: &mut crate::shell::EditorApp) {
+    let Some(b) = WIN.with(|w| w.borrow_mut().export.take()) else { return };
+    let (u, level) = (a.ed.tool.units, a.ed.level);
+    let Book { path, def, lang, rows } = b;
+    let shown = path.display().to_string();
+    crate::export_job::start_file(
+        a,
+        path,
+        rows,
+        move |ed, c, to| {
+            ed.set_level(level);
+            let m = multi::build(ed, &def, lang);
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            let laid = multi::lay(&m, u);
+            multi::export_xlsx(&ed.model, &m, &laid, u, to)
+        },
+        move |_, r| {
+            let ru = lang == crate::flag_lang(true);
+            WIN.with(|w| {
+                w.borrow_mut().msg = Some(match r {
+                    Ok(()) => crate::tr_lang(ru, "schm.ui.exported", &[("p", &shown)]),
+                    Err(e) => e,
+                });
+            });
+        },
+    );
 }
 
 /// The schedule laid out over the model; rebuilt only when the definition, the language, the
@@ -528,7 +569,10 @@ fn draft_panel(
     }
     if export {
         let name = format!("{}.xlsx", multi::sheet_name(&m.def));
-        if let Some(path) = super::ui::save_dialog(&name) {
+        let picked = super::ui::save_dialog(&name);
+        if let Some(path) = picked.as_ref().filter(|_| ed.bg) {
+            st.export = Some(Book { path: path.clone(), def: m.def.clone(), lang: crate::flag_lang(ru), rows: m.table.rows.len() });
+        } else if let Some(path) = picked {
             st.msg = Some(match multi::export_xlsx(&ed.model, m, &c.laid, u, &path) {
                 Ok(()) => crate::tr_lang(
                     ru,
