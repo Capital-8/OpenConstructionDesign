@@ -28,6 +28,42 @@ pub(super) struct Lines {
     pub parts: Vec<[P; 2]>,
 }
 
+/// The rings with a vertex put wherever a vertex of any ring lies inside one of their edges, so
+/// that where a wall abuts another both have the same edge across the mouth.
+fn split<'a>(rings: impl Iterator<Item = &'a [P]> + Clone) -> Vec<Vec<P>> {
+    const ON: f64 = 1e-5;
+    let mut all: Vec<P> = rings.clone().flatten().copied().collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rings
+        .map(|r| {
+            let mut out = vec![];
+            for (k, &a) in r.iter().enumerate() {
+                let b = r[(k + 1) % r.len()];
+                out.push(a);
+                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                let len = dx.hypot(dy);
+                if len <= ON {
+                    continue;
+                }
+                let from = all.partition_point(|v| v.0 < a.0.min(b.0) - ON);
+                let mut on: Vec<(f64, P)> = all[from..]
+                    .iter()
+                    .take_while(|v| v.0 <= a.0.max(b.0) + ON)
+                    .filter_map(|&v| {
+                        let t = ((v.0 - a.0) * dx + (v.1 - a.1) * dy) / len;
+                        let off = ((v.0 - a.0) * dy - (v.1 - a.1) * dx) / len;
+                        (off.abs() < ON && t > ON && t < len - ON).then_some((t, v))
+                    })
+                    .collect();
+                on.sort_by(|x, y| x.0.total_cmp(&y.0));
+                on.dedup_by(|x, y| key(x.1) == key(y.1));
+                out.extend(on.into_iter().map(|v| v.1));
+            }
+            out
+        })
+        .collect()
+}
+
 /// The rings that share an edge; a ring that shares none is not listed and keeps its whole outline.
 pub(super) fn of(prims: &[ViewPrim], stub: f64) -> HashMap<usize, Lines> {
     let rings: Vec<_> = prims
@@ -38,17 +74,18 @@ pub(super) fn of(prims: &[ViewPrim], stub: f64) -> HashMap<usize, Lines> {
             _ => None,
         })
         .collect();
+    let whole = split(rings.iter().map(|r| r.3.as_slice()));
     let edges = |r: &'_ [P]| (0..r.len()).map(move |k| (k, r[k], r[(k + 1) % r.len()])).collect::<Vec<_>>();
     let mut owners: HashMap<(Key, Key), Vec<usize>> = HashMap::new();
-    for (n, r) in rings.iter().enumerate() {
-        for (_, a, b) in edges(r.3) {
+    for (n, r) in whole.iter().enumerate() {
+        for (_, a, b) in edges(r) {
             owners.entry(pair(a, b)).or_default().push(n);
         }
     }
     // the outline edges at every vertex: ring and the other end
     let mut at: HashMap<Key, Vec<(usize, P)>> = HashMap::new();
-    for (n, r) in rings.iter().enumerate() {
-        for (_, a, b) in edges(r.3) {
+    for (n, r) in whole.iter().enumerate() {
+        for (_, a, b) in edges(r) {
             if owners[&pair(a, b)].len() == 1 {
                 at.entry(key(a)).or_default().push((n, b));
                 at.entry(key(b)).or_default().push((n, a));
@@ -57,7 +94,7 @@ pub(super) fn of(prims: &[ViewPrim], stub: f64) -> HashMap<usize, Lines> {
     }
     let mut out = HashMap::new();
     for (n, r) in rings.iter().enumerate() {
-        let es = edges(r.3);
+        let es = edges(&whole[n]);
         let outer: Vec<bool> = es.iter().map(|&(_, a, b)| owners[&pair(a, b)].len() == 1).collect();
         if outer.iter().all(|o| *o) {
             continue;
@@ -72,11 +109,11 @@ pub(super) fn of(prims: &[ViewPrim], stub: f64) -> HashMap<usize, Lines> {
         }
         let len = es.len();
         for start in (0..len).filter(|&k| outer[k] && !outer[(k + len - 1) % len]) {
-            let mut run = vec![r.3[start]];
+            let mut run = vec![whole[n][start]];
             let mut k = start;
             while outer[k] {
                 k = (k + 1) % len;
-                run.push(r.3[k]);
+                run.push(whole[n][k]);
             }
             // only where one other ring carries the outline on
             let on = |v: P| -> Option<P> {
@@ -105,12 +142,16 @@ mod tests {
 
     /// The cut lines of a 1:50 plan of two walls in a corner: (points, closed, weight).
     fn cut_lines(layers: &[(&str, f64)]) -> Vec<(Vec<[f64; 2]>, bool, f64)> {
+        lines_of(layers, [((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))])
+    }
+
+    fn lines_of(layers: &[(&str, f64)], walls: [(super::P, super::P); 2]) -> Vec<(Vec<[f64; 2]>, bool, f64)> {
         let mut m = Model::open(":memory:").unwrap();
         let level = m.add_level("Ground", 0.0).unwrap();
         let layers: Vec<_> = layers.iter().map(|&(material, thickness)| LayerSpec { material: material.into(), thickness }).collect();
         let wall_type = m.add_wall_type("W", &layers).unwrap();
         let wall = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
-        m.add_walls(&[wall((0.0, 0.0), (4.0, 0.0)), wall((4.0, 0.0), (4.0, 3.0))]).unwrap();
+        m.add_walls(&walls.map(|(a, b)| wall(a, b))).unwrap();
         let id = m.add_sheet(&SheetDef::new("A-1", "Plan")).unwrap();
         let view = ViewRef::Plan { level, cut: 1.2 };
         m.add_viewport(&ViewportDef { sheet: id, view, scale: 50.0, center: (200.0, 150.0), crop: None, title: "P".into() }).unwrap();
@@ -145,6 +186,25 @@ mod tests {
         let y = all().map(|p| p[1]).fold(f64::MAX, f64::min);
         let is = |p: &[f64; 2]| (p[0] - x).abs() < 1e-3 && (p[1] - y).abs() < 1e-3;
         assert!(lines.iter().any(|l| l.0[1..l.0.len() - 1].iter().any(is)), "no join at ({x}, {y}): {lines:?}");
+    }
+
+    #[test]
+    fn a_wall_abutting_another_leaves_no_line_across_its_mouth() {
+        let lines = lines_of(&[("brick", 0.2)], [((0.0, 0.0), (4.0, 0.0)), ((2.0, 0.0), (2.0, 3.0))]);
+        let xs = || lines.iter().flat_map(|l| &l.0).map(|p| p[0]);
+        let mid = (xs().fold(f64::MAX, f64::min) + xs().fold(f64::MIN, f64::max)) / 2.0;
+        let mut across = vec![];
+        for l in &lines {
+            let n = l.0.len() - usize::from(!l.1);
+            for i in 0..n {
+                let (a, b) = (l.0[i], l.0[(i + 1) % l.0.len()]);
+                if (a[1] - b[1]).abs() < 1e-3 && a[0].min(b[0]) < mid - 0.1 && a[0].max(b[0]) > mid + 0.1 {
+                    across.push(a[1]);
+                }
+            }
+        }
+        // the far face of the through wall and the free end of the abutting one
+        assert_eq!(across.len(), 2, "{across:?} of {lines:?}");
     }
 
     #[test]
