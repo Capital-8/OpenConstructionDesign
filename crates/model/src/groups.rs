@@ -881,7 +881,7 @@ impl Model {
         self.op("group_ungroup", |db| {
             let inv = Inv::default()
                 .restore(db, "group_inst", "id", inst)?
-                .restore(db, "group_member", "inst", inst)?;
+                ;
             let inv = drop_values(db, inst, inv)?;
             db.execute("DELETE FROM group_member WHERE inst=?1", [inst])?;
             db.execute("DELETE FROM group_inst WHERE id=?1", [inst])?;
