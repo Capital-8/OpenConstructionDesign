@@ -180,6 +180,12 @@ pub(super) enum Act {
     Close,
 }
 
+/// The time in a file name. One past the year 9999 puts the copy last; it is offered all the same.
+fn time_of(ms: u64) -> SystemTime {
+    const YEAR_9999: u64 = 253_402_300_799_999;
+    UNIX_EPOCH + std::time::Duration::from_millis(if ms > YEAR_9999 { 0 } else { ms })
+}
+
 /// Copies that saves and format upgrades kept for `path`, newest first, not checked.
 fn kept_copies(path: &Path) -> Vec<Kept> {
     let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
@@ -204,7 +210,7 @@ fn kept_copies(path: &Path) -> Vec<Kept> {
         .collect();
     // every save of a project keeps a version
     out.extend(Vec::<ddc_model::versions::Version>::new().into_iter().map(|v| Kept {
-        at: UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(v.at_ms).unwrap_or(0)),
+        at: time_of(u64::try_from(v.at_ms).unwrap_or(0)),
         bytes: v.bytes,
         path: v.path,
     }));
@@ -234,7 +240,7 @@ fn find_with(path: &Path, detail: String, autosave: Option<&Path>, check: Check)
     let recover = autosave.and_then(|d| recover_win::all_for(d, path));
     let mut rows: Vec<Row> = kept_copies(path).into_iter().map(|kept| Row { kept, snap: false }).collect();
     rows.extend(recover.iter().flat_map(|r| &r.snaps).map(|s| {
-        let at = UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(s.ms).unwrap_or(0));
+        let at = time_of(u64::try_from(s.ms).unwrap_or(0));
         Row { kept: Kept { path: s.path.clone(), at, bytes: s.bytes }, snap: true }
     }));
     let mut copies = Copies::of(rows, check.clone());
@@ -786,6 +792,22 @@ mod tests {
         assert!(take_checks(&mut dm), "read again");
         drop(dm);
         told.recv_timeout(limit).expect("closing ends the check");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_kept_version_with_an_absurd_time_in_its_name_is_still_listed() {
+        let d = scratch("absurd");
+        let file = d.join("a.ddc");
+        std::fs::write(&file, b"not a database").unwrap();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&d.join("b.ddc")).unwrap();
+        let kept = ddc_model::versions::record(&d.join("b.ddc"), 1, &Default::default()).unwrap().added.unwrap();
+        let odd = d.join(crate::save::job::BACKUP_DIR).join("a.ddc.versions").join(format!("{}.ddc", i64::MAX));
+        std::fs::create_dir_all(odd.parent().unwrap()).unwrap();
+        std::fs::copy(&kept.path, &odd).unwrap();
+        let dm = found(&file, None);
+        assert_eq!(dm.prev.map(|k| k.path), Some(odd));
         let _ = std::fs::remove_dir_all(&d);
     }
 
