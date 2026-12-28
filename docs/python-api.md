@@ -57,8 +57,8 @@ checkout, `cargo build --release -p ddc-cli` builds it in `target/release/`.
   reads see them; with `--out` the queue is applied as one undo step and saved there when the
   server stops (`Client.close()` waits for it and raises if saving failed).
   The token comes from `DDC_MCP_TOKEN` (the client sets a fresh one) or `--token-file`.
-- **Export**: `ocd.export_ifc(c, "house.ifc")` writes into the `exports` folder beside the saved
-  project (headless: beside `--out`, else `--project`); `ocd.export_schedule(c, "door", ...)`.
+- **Export**: `ocd.export_ifc(c, "house.ifc")` writes into the `<project name>.exports` folder
+  beside the saved project (headless: the `exports` folder beside `--out`, else `--project`); `ocd.export_schedule(c, "door", ...)`.
 - **Errors**: `ocd.ToolError` carries the registry code (`invalid_args`, `not_found`, ...),
   message and hint; `ocd.ConnectionFailed` when nothing listens or the token is refused.
 
