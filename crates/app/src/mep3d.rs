@@ -267,7 +267,6 @@ impl Big {
             || ch.rows.keys().any(|t| !NON_ARCH.contains(&t.as_str()))
     }
 
-    /// Model change, level and elevation bits of the last scene.
     /// Another project: every body, number and index of the old one, handed out to be freed by
     /// the caller. Ids and the change head start again, so none of it may be read again.
     pub(crate) fn release(&mut self) -> impl Send + 'static {
@@ -278,6 +277,7 @@ impl Big {
         (self.storeys.release(), old)
     }
 
+    /// Model change, level and elevation bits of the last scene.
     pub(crate) fn built_at(&self) -> Option<(u64, i64, u64)> {
         Some((self.head?, self.key?.0, self.key?.1[2]))
     }

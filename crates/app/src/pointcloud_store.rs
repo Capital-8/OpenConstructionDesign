@@ -68,7 +68,7 @@ pub fn project_changed(a: &mut EditorApp) {
     }
     let old = with(|s| std::mem::take(&mut s.parked));
     #[cfg(not(target_arch = "wasm32"))]
-    std::thread::spawn(move || drop(old));
+    let _ = crate::jobs::spawn_or_later("drop-old-project", move || drop(old), |_| {});
     #[cfg(target_arch = "wasm32")]
     drop(old);
 }
