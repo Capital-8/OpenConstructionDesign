@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Se racordează alimentarea aparatelor",
  "ai.tool.tag_elements": "Se etichetează elementele",
  "ai.tool.trim_lines": "Se pregătește o tăiere",
+ "ai.tool.erp_read": "Se citesc datele proiectului din ERP",
  "ai.tool.undo_last": "Se anulează ultima modificare",
  "ai.tool.undo_step": "Se pregătește o anulare",
  "ai.tool.unlock": "Se deblochează elementele",

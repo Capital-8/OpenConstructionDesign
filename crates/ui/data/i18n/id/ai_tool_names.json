@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Menyambungkan pasokan ke perlengkapan",
  "ai.tool.tag_elements": "Memberi tag pada elemen",
  "ai.tool.trim_lines": "Menyiapkan pemangkasan",
+ "ai.tool.erp_read": "Membaca data proyek di ERP",
  "ai.tool.undo_last": "Mengurungkan perubahan terakhir",
  "ai.tool.undo_step": "Menyiapkan urungkan",
  "ai.tool.unlock": "Membuka kunci elemen",

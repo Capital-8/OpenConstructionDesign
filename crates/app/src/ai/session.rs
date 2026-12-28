@@ -2745,6 +2745,13 @@ impl ToolHost for Core {
         out
     }
 
+    fn erp_read(&mut self, args: &J) -> ToolOutcome {
+        match super::erp_read::answer(args) {
+            Ok(text) => ToolOutcome::ok(text),
+            Err(e) => ToolOutcome::error(e),
+        }
+    }
+
     fn undo_last(&mut self) -> ToolOutcome {
         if self.scope.is_some() {
             return ToolOutcome::error("not available while the edit is limited to the selection");

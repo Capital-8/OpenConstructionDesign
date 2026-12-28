@@ -243,6 +243,10 @@ pub trait ToolHost {
     fn take_side_steps(&mut self) -> Vec<SideStep> {
         Vec::new()
     }
+    /// `erp_read`: what the host page holds, from its last answer.
+    fn erp_read(&mut self, _args: &J) -> ToolOutcome {
+        ToolOutcome::error("the ERP is not connected here")
+    }
     /// `undo_last`: queues taking back the assistant's own last applied change.
     fn undo_last(&mut self) -> ToolOutcome {
         ToolOutcome::error("undo is not available here")
@@ -755,7 +759,7 @@ fn settle_part(p: &mut Part) -> bool {
 }
 
 fn tool_label(name: &str) -> &str {
-    if catalog::find(name).is_some() || toolset::is_meta(name) || name == toolset::UNDO_LAST {
+    if catalog::find(name).is_some() || toolset::is_meta(name) || name == toolset::UNDO_LAST || name == toolset::ERP_READ {
         name
     } else {
         UNKNOWN_TOOL
@@ -937,6 +941,12 @@ impl Conversation {
                 let t = tools.remove(i);
                 tokens -= text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string());
             }
+        }
+        if toolset::erp_read() {
+            let e = toolset::erp_read_schema();
+            tokens += text_tokens(&e.name) + text_tokens(&e.description) + text_tokens(&e.input_schema.to_string());
+            let at = tools.iter().position(|t| t.name == toolset::HELP).map_or(tools.len(), |i| i + 1);
+            tools.insert(at, e);
         }
         if self.undo_tool && mode == Mode::Propose {
             let u = toolset::undo_schema();
@@ -1558,6 +1568,11 @@ impl Conversation {
                     ))
                 } else if self.undo_tool && mode == Mode::Propose && c.name == toolset::UNDO_LAST {
                     host.undo_last()
+                } else if toolset::erp_read() && c.name == toolset::ERP_READ {
+                    match args.as_ref() {
+                        Ok(a) => host.erp_read(a),
+                        Err(_) => ToolOutcome::error("the arguments are not valid JSON"),
+                    }
                 } else if toolset::is_meta(&c.name) {
                     let a = args.as_ref().ok();
                     if let Some(a) = a.filter(|_| c.name == toolset::LOAD_TOOLS) {
@@ -3373,6 +3388,22 @@ mod tests {
         assert_eq!(long(8000), [0, 1, 1, 1]);
         // a turn that never reaches a quarter of its limit: nothing shrinks
         assert_eq!(long(100_000), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn erp_read_is_offered_only_where_the_host_answers_it() {
+        let p = ScriptedProvider::new(vec![vec![text("ok")], vec![tool("erp_read", json!({"topic": "estimate"}))], vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        {
+            let _off = toolset::erp_read_scope(false);
+            turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        }
+        assert!(!sent(&p.requests()[0], "erp_read"));
+        assert!(catalog::find("erp_read").is_none(), "the desktop and MCP never list it");
+        let _on = toolset::erp_read_scope(true);
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        assert!(sent(&p.requests()[1], "erp_read"));
+        assert!(format!("{:?}", c.messages()).contains("the ERP is not connected here"));
     }
 
     #[test]

@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Jihozlarga suv ta'minoti ulanmoqda",
  "ai.tool.tag_elements": "Elementlarga belgi qo'yilmoqda",
  "ai.tool.trim_lines": "Kesib tashlash tayyorlanmoqda",
+ "ai.tool.erp_read": "ERPdagi loyiha ma'lumotlari o'qilmoqda",
  "ai.tool.undo_last": "So'nggi o'zgarish bekor qilinmoqda",
  "ai.tool.undo_step": "Bekor qilish tayyorlanmoqda",
  "ai.tool.unlock": "Elementlar qulfdan chiqarilmoqda",

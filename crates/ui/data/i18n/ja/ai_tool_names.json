@@ -122,6 +122,7 @@
  "ai.tool.load_requirements": "要件を読み込み中",
  "ai.tool.load_tools": "ツールを読み込み中",
  "ai.tool.help": "ヘルプを確認中",
+ "ai.tool.erp_read": "ERP のプロジェクトデータを読み取り中",
  "ai.tool.undo_last": "直前の変更を元に戻し中",
  "ai.tool.elem_describe": "要素を説明中",
  "ai.tool.site_context": "敷地周辺を確認しています",

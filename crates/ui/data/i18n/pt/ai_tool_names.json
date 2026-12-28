@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "A ligar o abastecimento dos aparelhos",
  "ai.tool.tag_elements": "A etiquetar elementos",
  "ai.tool.trim_lines": "A preparar um aparo",
+ "ai.tool.erp_read": "A ler os dados do projeto no ERP",
  "ai.tool.undo_last": "A anular a última alteração",
  "ai.tool.undo_step": "A preparar uma anulação",
  "ai.tool.unlock": "A desbloquear elementos",

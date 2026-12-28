@@ -122,6 +122,7 @@
  "ai.tool.load_requirements": "Загружаю требования",
  "ai.tool.load_tools": "Загружаю инструменты",
  "ai.tool.help": "Читаю справку",
+ "ai.tool.erp_read": "Читаю данные проекта в ERP",
  "ai.tool.undo_last": "Отменяю последнее изменение",
  "ai.tool.elem_describe": "Описываю элемент",
  "ai.tool.site_context": "Смотрю контекст участка",

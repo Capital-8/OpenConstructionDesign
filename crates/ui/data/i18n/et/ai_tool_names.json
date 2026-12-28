@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Seadmete toite ühendamine",
  "ai.tool.tag_elements": "Elementidele siltide lisamine",
  "ai.tool.trim_lines": "Kärpimise ettevalmistamine",
+ "ai.tool.erp_read": "Projekti andmete lugemine ERP-ist",
  "ai.tool.undo_last": "Viimase muudatuse tagasivõtmine",
  "ai.tool.undo_step": "Tagasivõtmise ettevalmistamine",
  "ai.tool.unlock": "Elementide lukust avamine",

@@ -13,6 +13,7 @@ const DRAFT_FILE = "draft.ddcrev";
 const AUTOSAVE_MS = 1500; // idle time after the last edit
 // read when used: the tests shorten them
 const retryMs = () => globalThis.__DDC_RETRY_MS ?? 10000;
+const erpGapMs = () => globalThis.__DDC_ERP_GAP_MS ?? 4000; // the ERP prices the draft at most this often
 const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file that gets no answer
 const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
@@ -771,6 +772,10 @@ export async function mount(element, host) {
     copyTimer: 0,
     noteTimer: 0,
     from: null, // the restored copy: it goes once this tab has its own
+    stored: false, // the ERP holds the draft st.draftId names
+    chatUsed: false, // only then does a save ask the ERP for its figures again
+    erpTimer: 0,
+    erpLast: 0,
     base: null, // the ERP's time of the draft these edits build on
     bigPkg: false, // the last package was big: the next save shows its card at once
   };
@@ -1408,6 +1413,7 @@ export async function mount(element, host) {
       }
       // a draft that has become the revision since does not take edits any more
       st.draftId = rec.draft && rec.draft !== tip ? rec.draft : newId();
+      st.stored = false;
       st.quiet = ed.revision();
       st.from = rec.project;
       marks.drop(rec.project);
@@ -1468,7 +1474,11 @@ export async function mount(element, host) {
       if (r.ok) {
         tell("");
         clearTimeout(st.noteTimer);
-        if (st.open === o) st.base = r.draft?.updated_at ?? null;
+        if (st.open === o) {
+          st.base = r.draft?.updated_at ?? null;
+          st.stored = st.draftId === id;
+          if (st.chatUsed) queueErp();
+        }
         if (st.quiet === rev) ed.mark_saved?.(); // else it would mark the package of a later copy
         // the project may have been opened on a new revision meanwhile: its draft keeps its own id
         if (r.draft?.revision_id && st.draftId === id) st.draftId = r.draft.revision_id;
@@ -1597,8 +1607,11 @@ export async function mount(element, host) {
         return applyMode();
       }
       st.draftId = newId();
+      st.stored = false;
     }
     st.open = m;
+    ed.set_erp(JSON.stringify(m.erp || {}));
+    queueErp();
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
     hostUi(m);
@@ -1628,6 +1641,8 @@ export async function mount(element, host) {
     st.asking?.remove();
     st.asking = null;
     st.open = m;
+    st.stored = st.chatUsed = false;
+    ed.set_erp(JSON.stringify(m.erp || {}));
     st.broken = false;
     tell("");
     const gen = (st.loading = st.opens);
@@ -1696,6 +1711,7 @@ export async function mount(element, host) {
         st.cost = pkg.length > quickBytes() ? QUICK_MS + 1 : 0;
         st.bigPkg = pkg.length >= bigBytes();
         st.draftId = m.draft.revision_id;
+        st.stored = true;
       } else {
         if (tipModel) {
           await loadStep(op, gen);
@@ -1731,6 +1747,7 @@ export async function mount(element, host) {
         applyMode();
         tellState();
         drawSheet();
+        if (!st.broken) queueErp();
         if (!st.broken) offerRestore(m, gen, stored).catch((e) => console.warn("ddc editor: no restore offer", e));
       }
     }
@@ -1774,9 +1791,27 @@ export async function mount(element, host) {
     }
     return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name)), st.loc));
   });
+  // what the ERP holds about the project (estimate, rule findings, revision status), for the AI's
+  // read-only tool: asked at open and, once the chat is in use, after a save
+  const erpTopics = () => (st.open?.ai?.chat ? st.open.erp?.read || [] : []).filter((t) => ["estimate", "rules", "revision"].includes(t));
+  function queueErp() {
+    if (st.erpTimer || st.gone || !erpTopics().length) return;
+    st.erpTimer = setTimeout(askErp, Math.max(0, st.erpLast + erpGapMs() - Date.now()));
+  }
+  async function askErp() {
+    st.erpTimer = 0;
+    const [gen, topics] = [st.opens, erpTopics()];
+    if (st.gone || !topics.length) return;
+    st.erpLast = Date.now();
+    const r = await ask({ type: "erp_query", topics, ...(st.stored && st.draftId ? { draft_revision_id: st.draftId } : {}) }, undefined, replyMs());
+    // an answer for another project, or a failed one, tells nothing
+    if (st.gone || gen !== st.opens || !r.ok) return;
+    ed.set_erp_state(JSON.stringify({ estimate: r.estimate, rules: r.rules, revision: r.revision }));
+  }
   async function erpChat(req) {
     if (!st.open?.ai?.available) return aiReply({ status: "unavailable" }, null, null, st.loc);
     const action = req.op === "models" ? "models" : "chat";
+    if (action === "chat") st.chatUsed = true;
     const request = { ...req, bridge: AI_WIRE, op: action };
     if (new TextEncoder().encode(JSON.stringify(request)).length > MAX_AI_REQUEST) {
       return { bridge: AI_WIRE, error: { kind: "http", status: 413, message: "request over 2 MB" } };
@@ -1846,6 +1881,7 @@ export async function mount(element, host) {
           break;
         case "file":
         case "save_result":
+        case "erp_result":
         case "ai_result": {
           const resolve = st.waiting.get(msg.request_id);
           st.waiting.delete(msg.request_id);
@@ -1860,6 +1896,7 @@ export async function mount(element, host) {
       onLeave();
       st.gone = true;
       clearTimeout(st.timer);
+      clearTimeout(st.erpTimer);
       clearTimeout(st.copyTimer);
       clearTimeout(st.noteTimer);
       window.removeEventListener("resize", onResize);

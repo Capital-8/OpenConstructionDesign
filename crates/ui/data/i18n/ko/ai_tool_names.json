@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "기구 급수 연결 중",
  "ai.tool.tag_elements": "요소에 태그 다는 중",
  "ai.tool.trim_lines": "자르기 준비 중",
+ "ai.tool.erp_read": "ERP의 프로젝트 데이터 읽는 중",
  "ai.tool.undo_last": "마지막 변경 취소 중",
  "ai.tool.undo_step": "실행 취소 준비 중",
  "ai.tool.unlock": "요소 잠금 해제 중",

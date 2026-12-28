@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Collegamento dell'alimentazione degli apparecchi",
  "ai.tool.tag_elements": "Etichettatura degli elementi",
  "ai.tool.trim_lines": "Preparazione di un taglio",
+ "ai.tool.erp_read": "Lettura dei dati del progetto nell'ERP",
  "ai.tool.undo_last": "Annullamento dell'ultima modifica",
  "ai.tool.undo_step": "Preparazione di un annullamento",
  "ai.tool.unlock": "Sblocco degli elementi",

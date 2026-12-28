@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Ikinokonekta ang tubig sa mga fixture",
  "ai.tool.tag_elements": "Nilalagyan ng tag ang mga elemento",
  "ai.tool.trim_lines": "Inihahanda ang trim",
+ "ai.tool.erp_read": "Binabasa ang datos ng proyekto sa ERP",
  "ai.tool.undo_last": "Ina-undo ang huling pagbabago",
  "ai.tool.undo_step": "Inihahanda ang undo",
  "ai.tool.unlock": "Ina-unlock ang mga elemento",

@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Liitetään kalusteiden syöttöä",
  "ai.tool.tag_elements": "Lisätään elementtien tunnisteita",
  "ai.tool.trim_lines": "Valmistellaan typistystä",
+ "ai.tool.erp_read": "Luetaan projektin tietoja ERP:stä",
  "ai.tool.undo_last": "Kumotaan viimeisin muutos",
  "ai.tool.undo_step": "Valmistellaan kumoamista",
  "ai.tool.unlock": "Avataan elementtien lukitus",

@@ -122,6 +122,7 @@
  "ai.tool.load_requirements": "Loading requirements",
  "ai.tool.load_tools": "Loading tools",
  "ai.tool.help": "Reading help",
+ "ai.tool.erp_read": "Reading the project's data in the ERP",
  "ai.tool.undo_last": "Undoing the last change",
  "ai.tool.elem_describe": "Describing an element",
  "ai.tool.site_context": "Looking at the site context",

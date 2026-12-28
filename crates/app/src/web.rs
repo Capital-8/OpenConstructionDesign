@@ -626,6 +626,22 @@ impl WebEditor {
         let _ = self.with(|_| ());
     }
 
+    /// What the ERP answers for this project (bridge `open.erp`): the AI gets a tool that reads it.
+    /// Whatever an earlier project left is gone.
+    pub fn set_erp(&self, json: &str) {
+        let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+        crate::ai::erp_read::clear();
+        crate::ai::erp_read::set_caps(&v);
+        ddc_ai::toolset::set_erp_read(crate::ai::erp_read::with(|s| !s.caps.read.is_empty()));
+    }
+
+    /// The ERP's answer to a query (`erp_result`): estimate, rules, revision.
+    pub fn set_erp_state(&self, json: &str) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(json) {
+            crate::ai::erp_read::apply(&v);
+        }
+    }
+
     /// AI requests posted to the host and not yet taken back with their reply.
     pub fn ai_open(&self) -> f64 {
         ai_mailbox().open() as f64

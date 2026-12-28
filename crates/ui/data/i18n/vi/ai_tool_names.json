@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Đang nối cấp nước cho thiết bị",
  "ai.tool.tag_elements": "Đang gắn thẻ phần tử",
  "ai.tool.trim_lines": "Đang chuẩn bị cắt tỉa",
+ "ai.tool.erp_read": "Đang đọc dữ liệu dự án trong ERP",
  "ai.tool.undo_last": "Đang hoàn tác thay đổi cuối",
  "ai.tool.undo_step": "Đang chuẩn bị hoàn tác",
  "ai.tool.unlock": "Đang mở khóa phần tử",

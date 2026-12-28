@@ -149,6 +149,19 @@ console.log(JSON.stringify(said));
         self.assertEqual(after["text"], "Aus dem ERP-Briefing entworfen: Vorschau prüfen, dann „Anwenden“ drücken.")
         self.assertEqual(self.runs["edit"]["asks"], 1, "the tool result does not ask the ERP again")
 
+    def test_the_ai_reads_what_the_erp_holds(self):
+        r = self.runs["erp_data"]
+        self.assertEqual(r["first"]["topics"], ["estimate", "rules"], "only topics both sides know")
+        self.assertEqual(r["first"]["draft_revision_id"], "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertEqual((r["beforeChat"], r["afterChat"]), (1, 2), "a save asks again only once the chat is in use")
+        told = [json.loads(c[0]) for c in self.calls("erp_data", "set_erp_state")]
+        self.assertEqual([t["estimate"]["total"] for t in told], [1000, 1300], "nothing of the project that was closed")
+        self.assertEqual(self.calls("erp_data", "set_erp")[-1], ["{}"], "the next project starts without it")
+
+    def test_an_older_erp_is_asked_for_nothing(self):
+        for name in ("edit", "erp_chat"):
+            self.assertNotIn("erp_query", self.types(name))
+
     def test_the_refusal_note_speaks_the_page_language(self):
         self.assertEqual(self.runs["refused_de"]["note"], "Dieser Browser-Editor spricht Bridge 1, das ERP 2: Öffnen Sie das Projekt im Desktop-Editor.")
 

@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "ফিক্সচারে পানি সরবরাহ যুক্ত হচ্ছে",
  "ai.tool.tag_elements": "উপাদানে ট্যাগ দেওয়া হচ্ছে",
  "ai.tool.trim_lines": "ট্রিম প্রস্তুত হচ্ছে",
+ "ai.tool.erp_read": "ERP থেকে প্রকল্পের তথ্য পড়া হচ্ছে",
  "ai.tool.undo_last": "শেষ পরিবর্তন আনডু হচ্ছে",
  "ai.tool.undo_step": "আনডু প্রস্তুত হচ্ছে",
  "ai.tool.unlock": "উপাদান আনলক হচ্ছে",

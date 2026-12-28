@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Armatür beslemesi bağlanıyor",
  "ai.tool.tag_elements": "Elemanlar etiketleniyor",
  "ai.tool.trim_lines": "Kırpma hazırlanıyor",
+ "ai.tool.erp_read": "ERP'deki proje verileri okunuyor",
  "ai.tool.undo_last": "Son değişiklik geri alınıyor",
  "ai.tool.undo_step": "Geri alma hazırlanıyor",
  "ai.tool.unlock": "Eleman kilitleri açılıyor",

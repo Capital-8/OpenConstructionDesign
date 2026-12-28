@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Spajanje dovoda uređaja",
  "ai.tool.tag_elements": "Označavanje elemenata",
  "ai.tool.trim_lines": "Priprema obrezivanja",
+ "ai.tool.erp_read": "Čitanje podataka projekta iz ERP-a",
  "ai.tool.undo_last": "Poništavanje zadnje izmjene",
  "ai.tool.undo_step": "Priprema poništavanja",
  "ai.tool.unlock": "Otključavanje elemenata",

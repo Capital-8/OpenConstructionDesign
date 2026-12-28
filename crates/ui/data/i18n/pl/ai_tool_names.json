@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Podłączanie zasilania wyposażenia",
  "ai.tool.tag_elements": "Etykietowanie elementów",
  "ai.tool.trim_lines": "Przygotowywanie przycięcia",
+ "ai.tool.erp_read": "Odczyt danych projektu z ERP",
  "ai.tool.undo_last": "Cofanie ostatniej zmiany",
  "ai.tool.undo_step": "Przygotowywanie cofnięcia",
  "ai.tool.unlock": "Odblokowywanie elementów",

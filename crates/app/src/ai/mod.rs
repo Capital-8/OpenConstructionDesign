@@ -30,6 +30,7 @@ pub mod doc_tool;
 mod said;
 pub mod sheet_edit;
 pub mod sheet_tools;
+pub mod erp_read;
 pub mod eval;
 pub mod exec;
 pub mod fam_facts;

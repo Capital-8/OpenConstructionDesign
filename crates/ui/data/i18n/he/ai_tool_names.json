@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "מחבר אספקת מים לאביזרים",
  "ai.tool.tag_elements": "מתייג אלמנטים",
  "ai.tool.trim_lines": "מכין קיצוץ",
+ "ai.tool.erp_read": "קורא את נתוני הפרויקט מה-ERP",
  "ai.tool.undo_last": "מבטל את השינוי האחרון",
  "ai.tool.undo_step": "מכין ביטול",
  "ai.tool.unlock": "משחרר נעילת אלמנטים",

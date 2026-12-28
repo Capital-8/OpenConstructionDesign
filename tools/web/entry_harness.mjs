@@ -40,6 +40,8 @@ export class WebEditor {
   on_change(cb) { this.change = cb; }
   on_select(cb) { this.select = cb; }
   set_ai_host(cb) { this.ai = cb; }
+  set_erp(j) { this.#c("set_erp", j); }
+  set_erp_state(j) { this.#c("set_erp_state", j); }
   on_assets(cb) { this.assets = cb; }
   add_asset(p, b) { this.#c("add_asset", p, b.length); }
   asset_failed(p) { this.#c("asset_failed", p); }
@@ -148,7 +150,7 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX", "__DDC_LEAVE_MAX", "__DDC_QUICK_BYTES", "__DDC_BIG_BYTES"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX", "__DDC_LEAVE_MAX", "__DDC_QUICK_BYTES", "__DDC_BIG_BYTES", "__DDC_ERP_GAP_MS"]) globalThis[k] = times[k];
   globalThis.Worker = times.noWorker ? undefined : FakeWorker;
   globalThis.__ddc = { calls: [] };
   globalThis.__rows = new Map();
@@ -1392,6 +1394,41 @@ out.push(await run(mount, "erp_chat", 1400, async ({ h, ed, last }) => {
   h.unmount();
   return { modelsReply, chatReply };
 }));
+
+// an ERP that answers erp_query: asked at open, then after a save once the chat is in use
+out.push(await run(mount, "erp_data", 1400, async ({ h, ed, posted, last }) => {
+  h.post({ ...open("edit", true, true), ai: { available: true, chat: true }, erp: { read: ["estimate", "rules", "other"], create_revision: true } });
+  await answerFiles(h, posted, 0);
+  await sleep(50);
+  const queries = () => posted.filter((m) => m.type === "erp_query");
+  const answer = (q, total, extra = {}) => h.post({ bridge: 1, type: "erp_result", request_id: q?.request_id, ok: true, estimate: { currency: "EUR", total, positions: [] }, rules: [], ...extra });
+  const saved = async (rev) => {
+    const n = posted.filter((m) => m.type === "save").length;
+    ed.rev = rev; ed.change(rev);
+    for (let t = 0; t < 200 && posted.filter((m) => m.type === "save").length === n; t++) await sleep(50);
+    h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } });
+    await sleep(50);
+  };
+  const first = queries()[0];
+  answer(first, 1000);
+  await saved(2);
+  const beforeChat = queries().length;
+  const pending = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "Hallo" }] }], tools: [] }));
+  await sleep(5);
+  h.post({ bridge: 1, type: "ai_result", request_id: last("ai_request")?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", text: "ok", tool_calls: [], finish: "stop" } });
+  await pending;
+  await saved(3);
+  const afterChat = queries().length;
+  answer(queries().at(-1), 1300);
+  await saved(4);
+  // the answer comes when another project is open: it tells nothing
+  const late = queries().at(-1);
+  h.post({ ...open("view", false), project: { id: "00000000-0000-4000-8000-000000000001", name: "Other" } });
+  answer(late, 9999);
+  await sleep(20);
+  h.unmount();
+  return { first, beforeChat, afterChat };
+}, { __DDC_ERP_GAP_MS: 0 }));
 
 // the ERP's 409 draft_changed: shown once, never retried over the newer draft
 out.push(await run(mount, "draft_changed", 1400, async ({ h, ed, posted, el, last }) => {
