@@ -2659,7 +2659,7 @@ mod marks_tests {
     fn a_door_schedule_reads_the_numbers_once() {
         let mut cost = vec![];
         for n in [5, 200] {
-            let (ed, ids) = doors(n);
+            let (mut ed, ids) = doors(n);
             ed.model.count_sql().unwrap();
             ddc_model::sql_count::take();
             let t = build(&ed, Cat::Doors);
