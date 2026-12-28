@@ -217,7 +217,7 @@ pub(crate) fn on_model_reset() {
     cancel();
     with(|s| {
         // an unsaved project has no name to tell it from the next one: nothing is booked on it
-        s.ending.retain(|j| j.project.is_some());
+        s.ending.retain(|j| j.project.as_ref().is_some_and(|p| !p.is_empty()));
         s.note = None;
         s.seed = Seed::default();
     });
@@ -1008,7 +1008,10 @@ fn make(app: &mut EditorApp, lib: &Library, want: Want) {
         Way::Chat => {
             let text = with(|s| match want {
                 Want::New => make_family::brief(&s.text, &seed_now(s, lib)),
-                Want::Change => s.change.clone(),
+                Want::Change => match &s.made {
+                    Some(m) => format!("{}\n\n{}", s.change.trim(), m.text()),
+                    None => s.change.clone(),
+                },
             });
             crate::ai::ui::ask(app, &text);
             return;
