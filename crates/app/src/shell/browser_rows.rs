@@ -240,6 +240,15 @@ mod tests {
     }
 
     #[test]
+    fn every_row_of_the_level_menu_has_an_action_of_its_own() {
+        let mut acts: Vec<LevelAct> = LEVEL_ROWS.iter().map(|r| r.0).collect();
+        acts.extend([LevelAct::Duplicate, LevelAct::Props, LevelAct::Delete]);
+        for (i, a) in acts.iter().enumerate() {
+            assert!(!acts[i + 1..].contains(a), "two rows share an action: {a:?}");
+        }
+    }
+
+    #[test]
     fn a_stale_row_is_not_acted_on() {
         let mut a = app();
         let id = add_section(&mut a);
