@@ -75,6 +75,9 @@ impl Stage {
                 }
             }
         }
+        if self.ctx.memory(|m| m.top_modal_layer()).is_some() {
+            windows.insert("<modal>".into());
+        }
         let layers = self.ctx.memory(|m| {
             let ids = m.areas().visible_layer_ids();
             ids.into_iter().filter_map(|l| m.area_rect(l.id).map(|r| (l, r))).collect()
