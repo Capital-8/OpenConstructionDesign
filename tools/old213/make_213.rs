@@ -5,7 +5,7 @@
 use ddc_geom::v2;
 
 use crate::curtain::{CurtainSpec, GridLines};
-use crate::{Lean, LayerSpec, Model, MullionSection, OpeningSpec, RoofKind, RoofSpec, SlabSlope, SlabSpec, WallSpec};
+use crate::{Lean, LayerSpec, Model, MullionSection, OpeningSpec, RoofKind, RoofSpec, RoomSpec, SlabSlope, SlabSpec, WallSpec};
 
 #[test]
 fn make_213_file() {
@@ -72,4 +72,9 @@ fn make_213_file() {
     // walls drawn after their roof
     roof(&mut m, 80.0, gable, 0.3);
     ring(&mut m, 80.0, 6.0);
+    // a layered wall with a layer offset and a window, and a room, both under that gable
+    let two = m.add_wall_type("Old W2", &[layer(0.1), layer(0.2)]).unwrap();
+    let w = m.add_wall(&WallSpec { a: (83.0, 1.0), b: (83.0, 7.0), level: l, base_offset: 0.0, height: 6.0, wall_type: two, offset0: Some(0.05) }).unwrap();
+    m.add_opening(w, &OpeningSpec { along: 3.0, width: 1.0, sill: 0.9, height: 1.2, kind: "window".into() }).unwrap();
+    m.add_room(&RoomSpec { level: l, name: "Under".into(), number: "1".into(), point: (86.0, 4.0), height: 6.0 }).unwrap();
 }
