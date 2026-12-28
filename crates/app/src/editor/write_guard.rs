@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 
 /// `file function` of the writes that are right as they are.
 const ALLOWED: &[&str] = &[
+    // the assistant's scratch copy; the person's Save is the undo step
+    "ai/tools_write.rs define_rule",
+    "ai/tools_write.rs load_requirements",
     // the step's own command: written here, pushed or replayed by the editor
     "editor.rs apply_add",
     "editor.rs apply_add_opening",
