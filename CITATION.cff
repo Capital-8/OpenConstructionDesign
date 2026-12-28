@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "OpenConstructionDesign"
+type: software
+abstract: >-
+  Free, open-source CAD-BIM editor for buildings that people and AI agents use with the same
+  tools, with IFC import and export, a command-line tool and an MCP server.
+authors:
+  - family-names: Boiko
+    given-names: Artem
+    affiliation: "DataDrivenConstruction UG (haftungsbeschränkt)"
+version: "2.1.3"
+date-released: "2026-12-27"
+license: AGPL-3.0-only
+url: "https://openconstructiondesign.com"
+repository-code: "https://github.com/datadrivenconstruction/OpenConstructionDesign"
+keywords:
+  - BIM
+  - CAD
+  - IFC
+  - openBIM
+  - construction
+  - architecture
+  - MCP
