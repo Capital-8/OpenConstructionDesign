@@ -30,6 +30,11 @@ pub enum FieldErr {
         to: f64,
     },
     /// Family values with which the voids take all of the bodies.
+    /// A value set now breaks a `rule` of the family.
+    RuleBroken {
+        family: String,
+        rule: String,
+    },
     NothingLeft {
         family: String,
     },
@@ -51,6 +56,7 @@ impl FieldErr {
             FieldErr::FilterRuleParam => "view_gfx.err.filter_rule",
             FieldErr::InsideOut { .. } => "ux_library.err_inside_out",
             FieldErr::NothingLeft { .. } => "ux_library.err_nothing_left",
+            FieldErr::RuleBroken { .. } => "ux_library.err_rule",
         }
     }
 
@@ -67,6 +73,7 @@ impl FieldErr {
                 vec![("form", form.clone()), ("from", from.to_string()), ("to", to.to_string())]
             }
             FieldErr::NothingLeft { family } => vec![("form", family.clone())],
+            FieldErr::RuleBroken { family, rule } => vec![("form", family.clone()), ("rule", rule.clone())],
             _ => vec![],
         }
     }
@@ -90,6 +97,10 @@ impl std::fmt::Display for FieldErr {
             FieldErr::FilterName => f.write_str("filter name must be 1..120 characters"),
             FieldErr::FilterCategory(c) => write!(f, "unknown category '{c}'"),
             FieldErr::FilterRuleParam => f.write_str("filter rule without a parameter"),
+            FieldErr::RuleBroken { family, rule } => write!(
+                f,
+                "invalid: component: {family}: these values break the rule \"{rule}\"; nothing was changed. Give values the rule holds for"
+            ),
             FieldErr::NothingLeft { family } => write!(
                 f,
                 "invalid: component: {family}: with these values the voids leave nothing of the bodies; nothing was changed. Make the voids smaller or move them"

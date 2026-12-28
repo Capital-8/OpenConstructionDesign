@@ -2049,6 +2049,21 @@ fn route_fam_params<'a>(
                 continue;
             };
             let key = a.key.trim().to_lowercase();
+            if let Some(path) = key.strip_prefix(ddc_geom::component::joint::KEY) {
+                let top = f.ext.joints.iter().find(|j| j.name.to_lowercase() == path).map(|j| j.name.clone());
+                let query::Val::Lit(text) = &a.val else {
+                    return Err(PlanError(format!("{key} takes the position itself, such as 45deg or 200mm")));
+                };
+                let name = format!("{}{}", ddc_geom::component::joint::KEY, top.as_deref().unwrap_or(path));
+                let of = changed.entry((k.id, fid)).or_default();
+                of.0.push((name.clone(), text.clone()));
+                of.1.push(format!("{name}={}", super::fmt::text(text)));
+                let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name, text: text.clone() };
+                steps.push(ModelStep::Tool { step, expect: vec![] });
+                cx.declared.insert(k.el());
+                routed.insert((k.el(), a.key.clone()));
+                continue;
+            }
             // the key arrives canonical (Tag reads as mark): match the name, then its canonical form
             let p = f.params.iter().find(|p| p.name.to_lowercase() == key || f.label(&p.name).to_lowercase() == key);
             let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key)) else {
@@ -2750,9 +2765,13 @@ pub(super) fn resolve_group(
                             "slab" => CompHost::Floor(k.id),
                             "ceiling" => CompHost::Ceiling(k.id),
                             _ => {
-                                return Err(PlanError(format!(
-                                    "{} cannot host a component",
-                                    r.text()
+                                return Err(PlanError(CmdError::wire(
+                                    ErrorCode::InvalidArgs,
+                                    format!(
+                                        "{} cannot host a component: a family hosts on a wall, a floor or a ceiling; \
+                                         to stand one elsewhere leave host out and give at [x, y, z]",
+                                        r.text()
+                                    ),
                                 )))
                             }
                         }

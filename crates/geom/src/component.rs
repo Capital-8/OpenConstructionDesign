@@ -1389,7 +1389,15 @@ impl Family {
                         };
                         (None, d)
                     } else {
-                        (None, constant(kind, tail).map_err(pe)?)
+                        let fixed = constant(kind, tail).map_err(|m| {
+                            // names with no `=` in front: a formula was meant
+                            if !kind.is_text() && m.contains("unknown name") && ex(tail).is_ok() {
+                                pe(format!("a formula starts with `=`: param {name} {} {scope} = {tail}", kind.name()))
+                            } else {
+                                pe(m)
+                            }
+                        })?;
+                        (None, fixed)
                     };
                     if f.params.iter().any(|p| p.name == name) {
                         return Err(pe(format!("duplicate parameter {name}")));
@@ -1966,7 +1974,7 @@ impl Family {
                 if !self.param(m).is_some_and(|p| p.kind.is_text()) {
                     return Err(FamilyError::Param {
                         name: s.name.clone(),
-                        msg: format!("material '{m}' is not a material parameter: declare `param {m} material type \"<material>\"`, or name the material itself in quotes, mat(\"{m}\")"),
+                        msg: format!("material '{m}' is not a material parameter: declare `param {m} material type \"<material>\"`, or name the material itself in quotes, mat(\"{m}\") (in a JSON definition: \"material\": \"{m}\" in place of \"mat\")"),
                     });
                 }
             }
