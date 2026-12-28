@@ -591,8 +591,7 @@ async fn bench_async(
     let info = rig.info.clone();
     let device_ms = t_dev.elapsed().as_secs_f64() * 1000.0;
     let t0 = Instant::now();
-    // the constructor of the app's window: a software adapter starts on the lean programs
-    let mut renderer = Renderer::new_on(&rig.device, rig.targets(), scene, &info);
+    let mut renderer = Renderer::new(&rig.device, rig.targets(), scene);
     renderer.set_occlusion(&rig.device, info.backend != wgpu::Backend::Gl);
     renderer.set_adapter(&info);
     renderer.redraw_at_rest = true;
