@@ -516,6 +516,11 @@ pub(super) fn pile_bars(d: f64, share: f64, cover: f64) -> Option<(usize, i64)> 
     })
 }
 
+/// Length of the closer ties at each end of a pile: a sixth of it, 2 m at most, its diameter at least.
+pub(super) fn pile_tie_zone(len: f64, d: f64) -> f64 {
+    (len / 6.0).min(2.0).max(d)
+}
+
 /// Diameter (mm) and spacing (m) of a mesh giving `area` m2 of steel per metre.
 pub(super) fn mesh(area: f64) -> (i64, f64) {
     for mm in [8, 10, 12, 14, 16, 20, 25] {
@@ -601,6 +606,14 @@ pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pile_thicker_than_two_metres_gets_its_ties() {
+        assert_eq!(pile_tie_zone(9.0, 0.6), 1.5);
+        assert_eq!(pile_tie_zone(30.0, 0.6), 2.0);
+        assert_eq!(pile_tie_zone(3.0, 0.6), 0.6);
+        assert_eq!(pile_tie_zone(30.0, 2.5), 2.5);
+    }
 
     #[test]
     fn a_raft_mesh_follows_bays_and_spans() {

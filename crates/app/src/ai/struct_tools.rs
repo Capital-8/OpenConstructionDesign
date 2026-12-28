@@ -1460,7 +1460,7 @@ fn foundation_bars(
             };
             let tie = if mm > 25 { 10 } else { 8 };
             out.bars.push(Bars { host: ("pile", *id), mm, layout: long(LongPos::Perimeter, k) });
-            out.bars.push(Bars { host: ("pile", *id), mm: tie, layout: ties((len / 6.0).clamp(d, 2.0), 0.1, 0.2) });
+            out.bars.push(Bars { host: ("pile", *id), mm: tie, layout: ties(size::pile_tie_zone(len, d), 0.1, 0.2) });
             lines.push(format!("pile {d:.2} x {len:.1} m: {k} D{mm}, ties D{tie} at 100 mm at both ends and 200 mm between"));
             *rep.volume.entry("pile").or_default() += std::f64::consts::PI * d * d / 4.0 * len;
             continue;
