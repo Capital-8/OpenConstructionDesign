@@ -1603,10 +1603,10 @@ fn anno_ls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 
 /// Every property of `table`.
 pub fn of(table: &str) -> impl Iterator<Item = &'static Field> + '_ {
-    FIELDS.iter().chain(docs::FIELDS).filter(move |f| f.table == table)
+    FIELDS.iter().chain(docs::FIELDS).chain(project::FIELDS).filter(move |f| f.table == table)
 }
 
-/// A table of materials, sheets, viewports or views: edited by its own window, not in the scene.
+/// A table of materials, sheets, viewports, views or project lists: edited by its own window, not in the scene.
 pub fn is_doc(table: &str) -> bool {
     docs::DOC_TABLES.contains(&table)
 }
@@ -2261,6 +2261,9 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 
 #[path = "fields_wall.rs"]
 mod wall;
+
+#[path = "fields_project.rs"]
+mod project;
 
 #[path = "fields_host.rs"]
 mod host_cut;
