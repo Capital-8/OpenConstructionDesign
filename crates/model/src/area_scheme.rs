@@ -608,6 +608,19 @@ mod tests {
     }
 
     #[test]
+    fn a_turned_group_placed_on_a_storey_leaves_its_areas() {
+        let (mut m, l1, l2) = two_storeys();
+        m.add_area_scheme("Own").unwrap();
+        let was = rect(0.0, 0.0, 3.0, 4.0);
+        m.add_scheme_area("Own", l2, "One", 100.0, vec![was.clone()]).unwrap();
+        let walls: Vec<(&str, i64)> =
+            house(&mut m, l1).iter().map(|t| if let Target::Wall(i) = t { ("wall", *i) } else { panic!("{t:?}") }).collect();
+        let (group, _) = m.group_create("House", &walls).unwrap();
+        m.group_place_turned(group, l2, 10.0, 0.0, std::f64::consts::FRAC_PI_2, false).unwrap();
+        same(&outline(&m, l2), &was);
+    }
+
+    #[test]
     fn the_areas_of_a_level_merged_into_another_go_there() {
         let (mut m, l1, l2) = two_storeys();
         m.add_area_scheme("Own").unwrap();
