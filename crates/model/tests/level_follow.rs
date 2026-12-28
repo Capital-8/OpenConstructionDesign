@@ -102,3 +102,79 @@ fn a_raised_storey_names_the_walls_left_short() {
     let left = m.storey_leftovers(&before).unwrap();
     assert!(left.iter().any(|x| x.0 == "wall" && x.1 == wall), "{left:?}");
 }
+
+/// Basement -2.8, storeys at 0, 3.2 and 6.1, top at 9.0: the ground floor goes from 3.2 to 3.5 m.
+#[test]
+fn a_higher_storey_moves_only_what_stands_above_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let z = [("B", -2.8), ("L1", 0.0), ("L2", 3.2), ("L3", 6.1), ("Top", 9.0)];
+    let lv = z.map(|(n, z)| m.add_level(n, z).unwrap());
+    let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |m: &mut Model, level: usize, x: f64, height: f64| {
+        let w = WallSpec { a: (x, 0.0), b: (x, 4.0), level: lv[level], base_offset: 0.0, height, wall_type: t, offset0: None };
+        m.add_wall(&w).unwrap()
+    };
+    let height = |m: &Model, table: &str, id: i64| -> f64 {
+        m.sql().query_row(&format!("SELECT height FROM {table} WHERE id=?1"), [id], |r| r.get(0)).unwrap()
+    };
+    // walls that end at the next level, and one of the ground floor that stands free
+    let full: Vec<i64> = [2.8, 3.2, 2.9, 2.9].iter().enumerate().map(|(i, h)| wall(&mut m, i, 0.0, *h)).collect();
+    for (w, up) in full.iter().zip(&lv[1..]) {
+        let bound: bool = m
+            .sql()
+            .query_row("SELECT EXISTS(SELECT 1 FROM constraint_rule WHERE kind='top_level' AND walls=?1)", [format!("{w} {up}")], |r| r.get(0))
+            .unwrap();
+        if !bound {
+            m.add_constraint(&ConstraintSpec { kind: ConstraintKind::TopToLevel, walls: vec![*w, *up], value: Some(0.0) }).unwrap();
+        }
+    }
+    let free = wall(&mut m, 1, 2.0, 1.1);
+    // a room of the second storey that is as high as the storey is while the levels move one by one
+    let pts = [(10.0, 0.0), (14.0, 0.0), (14.0, 4.0), (10.0, 4.0)];
+    for i in 0..4 {
+        let w = WallSpec { a: pts[i], b: pts[(i + 1) % 4], level: lv[2], base_offset: 0.0, height: 2.0, wall_type: t, offset0: None };
+        m.add_wall(&w).unwrap();
+    }
+    let hall = RoomSpec { level: lv[2], name: "Hall".into(), number: "1".into(), point: (12.0, 2.0), height: 3.2 };
+    let hall = m.add_room(&hall).unwrap();
+    let state = |m: &Model| {
+        let e: Vec<f64> = m.level_list().unwrap().iter().map(|l| l.2).collect();
+        let h: Vec<f64> = full.iter().chain([&free]).map(|w| height(m, "wall", *w)).collect();
+        (e, h, height(m, "room", hall))
+    };
+    let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9);
+    let before = state(&m);
+    m.update_levels(&[
+        (lv[1], "L1".into(), 0.0),
+        (lv[2], "L2".into(), 3.5),
+        (lv[3], "L3".into(), 6.4),
+        (lv[4], "Top".into(), 9.3),
+    ])
+    .unwrap();
+    let (e, h, room) = state(&m);
+    assert!(near(&e, &[-2.8, 0.0, 3.5, 6.4, 9.3]), "{e:?}");
+    assert!(near(&h, &[2.8, 3.5, 2.9, 2.9, 1.1]), "only the ground floor's bound wall grows: {h:?}");
+    assert!((room - 3.2).abs() < 1e-9, "the second storey kept its 2.9 m, so its room keeps 3.2 m: {room}");
+    m.undo().unwrap();
+    let back = state(&m);
+    assert!(near(&back.0, &before.0) && near(&back.1, &before.1) && back.2 == before.2, "one undo step");
+}
+
+/// The level goes up past the next one, which moves on as well: no wall is turned over on the way.
+#[test]
+fn levels_that_move_together_are_one_step() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("A", 0.0).unwrap();
+    let b = m.add_level("B", 3.0).unwrap();
+    let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let w = WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: a, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let w = m.add_wall(&w).unwrap();
+    m.add_constraint(&ConstraintSpec { kind: ConstraintKind::TopToLevel, walls: vec![w, b], value: Some(0.0) }).unwrap();
+    m.update_levels(&[(a, "A".into(), 3.5), (b, "B".into(), 6.3)]).unwrap();
+    let h: f64 = m.sql().query_row("SELECT height FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+    assert!((h - 2.8).abs() < 1e-9, "6.3 - 3.5: {h}");
+    // a bad one among them writes none
+    let z = |m: &Model| m.level_list().unwrap().iter().map(|l| l.2).collect::<Vec<_>>();
+    assert!(m.update_levels(&[(a, "A".into(), 1.0), (b, "A".into(), 4.0)]).is_err());
+    assert_eq!(z(&m), [3.5, 6.3]);
+}

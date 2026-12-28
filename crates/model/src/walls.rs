@@ -141,46 +141,58 @@ impl Model {
 
     /// A level's name and elevation; one undo.
     pub fn update_level(&mut self, id: i64, name: &str, elevation: f64) -> Result<(), Error> {
-        if name.trim().is_empty() || !elevation.is_finite() {
+        self.update_levels(&[(id, name.to_string(), elevation)])
+    }
+
+    /// Names and elevations of several levels `(id, name, elevation)` at once; one undo. What hangs
+    /// on the levels follows once, from where all stood to where all stand: no storey in between
+    /// is taken for a real one.
+    pub fn update_levels(&mut self, levels: &[(i64, String, f64)]) -> Result<(), Error> {
+        let Some(&(first, ..)) = levels.first() else { return Ok(()) };
+        if levels.iter().any(|(_, name, z)| name.trim().is_empty() || !z.is_finite()) {
             return invalid("level needs a name and a finite elevation");
         }
         self.op("level_edit", |db| {
-            if !exists(db, "level", id)? {
-                return invalid("no such level");
-            }
-            // UPDATE, not REPLACE: walls reference the level row
-            let (old_name, old_z): (String, f64) =
-                db.query_row("SELECT name, elevation FROM level WHERE id=?1", [id], |r| {
-                    Ok((r.get(0)?, r.get(1)?))
-                })?;
-            // only a new name is checked: imported models may already hold equal names
-            if old_name != name {
-                let taken: i64 = db.query_row(
-                    "SELECT count(*) FROM level WHERE name=?1 AND id<>?2",
-                    params![name, id],
-                    |r| r.get(0),
-                )?;
-                if taken > 0 {
-                    return invalid("a level with this name already exists");
-                }
-            }
-            let inv = Inv::default().sql(
-                "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
-                vec![
-                    Value::Integer(id),
-                    Value::Text(old_name),
-                    Value::Real(old_z),
-                ],
-            );
             let before = crate::level_follow::elevations(db)?;
-            db.execute(
-                "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
-                params![id, name, elevation],
-            )?;
-            let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
+            let mut inv = Inv::default();
+            for (id, name, elevation) in levels {
+                if !exists(db, "level", *id)? {
+                    return invalid("no such level");
+                }
+                // UPDATE, not REPLACE: walls reference the level row
+                let (old_name, old_z): (String, f64) =
+                    db.query_row("SELECT name, elevation FROM level WHERE id=?1", [id], |r| {
+                        Ok((r.get(0)?, r.get(1)?))
+                    })?;
+                // only a new name is checked: imported models may already hold equal names
+                if old_name != *name {
+                    let taken: i64 = db.query_row(
+                        "SELECT count(*) FROM level WHERE name=?1 AND id<>?2",
+                        params![name, id],
+                        |r| r.get(0),
+                    )?;
+                    if taken > 0 {
+                        return invalid("a level with this name already exists");
+                    }
+                }
+                inv = inv.sql(
+                    "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
+                    vec![
+                        Value::Integer(*id),
+                        Value::Text(old_name),
+                        Value::Real(old_z),
+                    ],
+                );
+                db.execute(
+                    "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
+                    params![id, name, elevation],
+                )?;
+            }
+            let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
+            let inv = inv.then(crate::constraints::propagate_levels(db, &ids)?);
             let inv = crate::structure::follow_levels(db, inv)?;
             let inv = crate::level_follow::follow(db, &before, inv)?;
-            Ok(((), id, inv))
+            Ok(((), first, inv))
         })
     }
 

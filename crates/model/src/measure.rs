@@ -1418,7 +1418,7 @@ impl Model {
             }
             (Anchor::Level { id: lm }, Anchor::Level { id: lf }) if lm != lf => {
                 let lf = *lf;
-                self.drive_with_twin(id, value, move |db| crate::constraints::propagate_levels(db, lf))
+                self.drive_with_twin(id, value, move |db| crate::constraints::propagate_levels(db, &[lf]))
             }
             (Anchor::Dim(DimRef::AxisLine { wall: wm }), Anchor::Dim(DimRef::AxisLine { wall: wf }))
                 if wm != wf && kind == MeasureKind::Distance =>
