@@ -86,6 +86,17 @@ fn bound_command_icons_exist_everywhere() {
     }
 }
 
+/// Zoom in and out show a glyph and the signs of their keys.
+#[test]
+fn zoom_shows_a_glyph_and_its_key_sign() {
+    let r = crate::Registry::builtin();
+    for (id, icon, key) in [("view.zoom_in", "zoom-in", "+"), ("view.zoom_out", "zoom-out", "-")] {
+        let c = r.all().iter().find(|c| c.id == id).expect(id);
+        assert_eq!(c.icon, icon);
+        assert_eq!(crate::commands::os_keys(&c.shortcuts[0]), key);
+    }
+}
+
 /// Colours only from the `icon.*` role tokens (light values in the files), defined in both
 /// themes and unique, so the dark swap is unambiguous. Masks may use #000 / #fff.
 #[test]
