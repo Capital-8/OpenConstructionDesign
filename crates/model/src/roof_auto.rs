@@ -517,13 +517,31 @@ fn segments(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
 /// over the axis where the two do not see the same length of roof.
 fn middle(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
     let axis = segments(r, c, core);
+    #[cfg(test)]
+    if AXIS_TOPS.get() {
+        return axis;
+    }
     let side = (c.faces[0] + c.faces[1]) / 2.0;
     if c.on_axis || side.abs() < EPS {
         return axis;
     }
     let mid = segments_at(r, c, side, if core { r.ts } else { r.t }, None);
-    let long = |s: &[[f64; 4]]| s.iter().map(|s| s[2] - s[0]).sum::<f64>();
-    if (long(&mid) - long(&axis)).abs() < 1e-6 { mid } else { axis }
+    // the stretches of the wall under the roof, whatever the faces cut them into
+    let spans = |s: &[[f64; 4]]| {
+        let mut all: Vec<(f64, f64)> = s.iter().map(|s| (s[0], s[2])).collect();
+        all.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut out: Vec<(f64, f64)> = vec![];
+        for (lo, hi) in all {
+            match out.last_mut() {
+                Some(l) if lo <= l.1 + 1e-6 => l.1 = l.1.max(hi),
+                _ => out.push((lo, hi)),
+            }
+        }
+        out
+    };
+    let (m, a) = (spans(&mid), spans(&axis));
+    let same = m.len() == a.len() && m.iter().zip(&a).all(|(m, a)| (m.0 - a.0).abs() < 1e-6 && (m.1 - a.1).abs() < 1e-6);
+    if same { mid } else { axis }
 }
 
 /// The same on the line `side` m to the left of the axis, `t` below the planes of the roof
@@ -1361,6 +1379,8 @@ pub(crate) fn sync_batch(db: &Connection, inv: Inv, walls: &[i64], new: &[i64], 
 thread_local! {
     /// Tops are written in the shape of older versions, as a file of theirs holds them.
     pub(crate) static OLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Tops are taken over the axis, as 2.1.3 took them.
+    pub(crate) static AXIS_TOPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -1549,11 +1569,19 @@ fn sync_after(
                 }
             }
             // a top that 2.1.3 took over the axis keeps until its own wall or roof changes
-            if c.auto == 1 && !touched && !closed && why.is_empty() && (c.faces[0] + c.faces[1]).abs() > EPS {
-                if let Some((text, core, _)) = trimmed(&Cand { on_axis: true, ..c }, &over) {
-                    if same_top(db, c.id, &text, core.as_deref())? {
-                        continue;
-                    }
+            if c.auto == 1 && !touched && !closed && why.is_empty() {
+                let old = Cand { on_axis: true, ..c };
+                let held = |g: Option<(String, Option<String>, i64)>| match g {
+                    Some((text, core, _)) => same_top(db, c.id, &text, core.as_deref()),
+                    None => Ok(false),
+                };
+                let off = (c.faces[0] + c.faces[1]).abs() > EPS;
+                if off && (held(trimmed(&old, &over))? || (over.len() < near.len() && held(trimmed(&old, &near))?)) {
+                    continue;
+                }
+                // a wall beside a roof takes its top off the middle even when its axis is centred
+                if now.is_some() && held(beside(ws, &old, &may, &rl, but).and_then(|l| shape(&l, &may, now)).filter(|g| fits(&g.0)))? {
+                    continue;
                 }
             }
             if got.is_none() && now.is_some() {

@@ -246,6 +246,21 @@ fn a_wall_off_its_axis_under_a_slope_has_the_volume_under_its_middle() {
 }
 
 #[test]
+fn a_top_taken_over_the_axis_stays_through_an_unrelated_edit() {
+    let (mut m, l) = model();
+    crate::roof_auto::AXIS_TOPS.set(true);
+    sloped_slab(&mut m, l);
+    let ids = thick_walls(&mut m, l, 6.0, [4.0, 6.0]);
+    crate::roof_auto::AXIS_TOPS.set(false);
+    let volumes = |m: &Model| ids.map(|w| sum(m, "SELECT SUM(volume) FROM wall_qty WHERE wall=?1", w));
+    let before = volumes(&m);
+    // a slab far away makes every wall top be looked at again
+    let slab_type = m.add_slab_type("far", &[layer(0.2)]).unwrap();
+    m.add_slab(&SlabSpec { level: l, slab_type, offset: 0.0, outer: rect(50.0, 50.0, 2.0, 2.0), holes: vec![] }).unwrap();
+    assert_eq!(volumes(&m), before);
+}
+
+#[test]
 #[ignore = "known, 2.1.5: the top of a wall under a slope is level across its thickness"]
 fn a_wall_under_a_sloped_slab_follows_it_over_its_thickness() {
     let (mut m, l) = model();
