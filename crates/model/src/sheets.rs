@@ -14,6 +14,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 mod dset;
+mod numbers;
 pub(crate) mod output;
 mod rev_cloud;
 #[cfg(test)]
@@ -23,6 +24,7 @@ pub use dset::{
     ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, DSET_CONTENT, DSET_FIELD,
     DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD,
 };
+pub use numbers::{number_issues, NumberIssue, NumberPattern, NUMBER_MAX};
 pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
 /// Sheet tables; created on open if missing (independent of the migration order of other migrations).
@@ -744,15 +746,20 @@ impl Model {
     /// Numbering: `ids` in order get `first`, the next, ... A clash with another sheet's
     /// number is rejected without changes.
     pub fn renumber_sheets(&mut self, sheet_ids: &[i64], first: &str) -> Result<(), Error> {
+        let mut n = first.trim().to_string();
+        let mut to = vec![];
+        for id in sheet_ids {
+            to.push((*id, n.clone()));
+            n = increment_number(&n);
+        }
+        self.set_sheet_numbers(&to)
+    }
+
+    /// Gives sheets their numbers in one step; a clash is rejected without changes.
+    pub(crate) fn set_sheet_numbers(&mut self, to: &[(i64, String)]) -> Result<(), Error> {
         self.op("sheet_renumber", |db| {
-            let mut nums = vec![];
-            let mut n = first.trim().to_string();
-            for _ in sheet_ids {
-                nums.push(n.clone());
-                n = increment_number(&n);
-            }
             let mut inv = Inv::default();
-            for id in sheet_ids {
+            for (id, _) in to {
                 if !exists(db, "sheet", *id)? {
                     return no_such("sheet", *id);
                 }
@@ -760,7 +767,7 @@ impl Model {
                 // temporary number: swapping numbers within a set does not hit UNIQUE
                 db.execute("UPDATE sheet SET number=char(1)||id WHERE id=?1", [*id])?;
             }
-            for (id, num) in sheet_ids.iter().zip(&nums) {
+            for (id, num) in to {
                 let s = read_sheet(db, *id)?.expect("checked above");
                 check_sheet(
                     db,
