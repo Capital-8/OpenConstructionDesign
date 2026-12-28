@@ -1242,9 +1242,6 @@ impl EditorApp {
                     K::Mesh => crate::geom_props::mesh_block(ui, ed, &b),
                     _ => crate::geom_props::show(ui, ed, b.kind.table(), b.id),
                 }
-                if b.kind == K::Ceiling {
-                    crate::ceiling_grid_ui::show(ui, ed, b.id);
-                }
                 crate::imported_props::show(ui, th, ed);
             }
             ui_kit::hint(ui, c.t("props.hint.body"));
