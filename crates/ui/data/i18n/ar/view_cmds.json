@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "تشغيل",
  "view_cmds.scripts.preview": "معاينة",
  "view_cmds.scripts.add": "إضافة نص برمجي",
- "view_cmds.scripts.added": "تمت إضافة النص البرمجي"
+ "view_cmds.scripts.added": "تمت إضافة النص البرمجي",
+ "view_cmds.not_here": "{name}: افتح أولاً أحد هذه العروض: {views}"
 }
