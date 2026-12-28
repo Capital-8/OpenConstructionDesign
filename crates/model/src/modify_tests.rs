@@ -1932,3 +1932,24 @@ fn a_wall_raised_off_its_floor_keeps_its_seen_height() {
     let got = at(&f.m, n);
     assert!((got.0 - (base + 3.5)).abs() < 1e-9 && (got.1 - (height - 0.5)).abs() < 1e-9, "{got:?}");
 }
+
+#[test]
+fn the_end_index_finds_what_reading_every_wall_finds() {
+    let at = |i: i64, k: i64| (((i * k) % 23) as f64 * 0.5, ((i * (k + 4)) % 19) as f64 * 0.5);
+    let walls: Vec<Row> = (0..400).map(|i| (i, at(i, 7), at(i, 11), 0.0)).collect();
+    let ends = Ends::new(walls.iter().copied());
+    let mut found = 0;
+    for &(_, a, b, _) in &walls {
+        if len(sub(b, a)) < 1e-9 {
+            continue;
+        }
+        let want: Vec<(i64, bool, P)> = walls
+            .iter()
+            .flat_map(|&(n, na, nb, _)| [(n, false, na), (n, true, nb)])
+            .filter(|e| seg_dist(e.2, a, b) <= JOIN_TOL)
+            .collect();
+        found += want.len();
+        assert_eq!(ends.on(a, b), want);
+    }
+    assert!(found > 800, "the walls must touch for this to check anything: {found}");
+}
