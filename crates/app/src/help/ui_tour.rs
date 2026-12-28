@@ -85,6 +85,12 @@ pub fn start() {
     TOUR.with(|t| t.borrow_mut().start());
 }
 
+/// Shuts the tour a test opened: the state outlives it on a shared thread.
+#[cfg(test)]
+pub fn close() {
+    TOUR.with(|t| t.borrow_mut().open = false);
+}
+
 /// Open on step `n` (0-based, clamped): picture scripts.
 pub fn open_at(n: usize) {
     TOUR.with(|t| {
