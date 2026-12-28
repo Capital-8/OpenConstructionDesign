@@ -41,6 +41,10 @@ ForceType application/octet-stream
 <FilesMatch "\.html$">
 Header set Cache-Control "no-cache"
 </FilesMatch>
+# every ?v= names one build: the program is downloaded once, not again for the offline copy
+<FilesMatch "\.wasm(\.br|\.gz)?$">
+Header set Cache-Control "max-age=604800"
+</FilesMatch>
 # the host would keep a .js for a week: the service worker is asked for every time
 <FilesMatch "^sw\.js$">
 Header set Cache-Control "no-cache"
