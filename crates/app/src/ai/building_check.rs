@@ -373,7 +373,11 @@ mod tests {
         }
 
         fn roof(&mut self, level: i64, r: [f64; 4], offset: f64, slope: Option<f64>) {
-            let kind = RoofKind::Footprint { ring: corners(r), slopes: vec![slope; 4], mansard: None };
+            let ring = corners(r);
+            let kind = match slope {
+                Some(_) => RoofKind::Footprint { ring, slopes: vec![slope; 4], mansard: None },
+                None => RoofKind::Arrow { tail: ring[0], head: (ring[0].0 + 1.0, ring[0].1), rise: 0.0, ring },
+            };
             let spec = RoofSpec { level, slab_type: self.stype, offset, overhang: 0.0, fascia: 0.2, kind };
             self.ed.model.add_roof(&spec).unwrap();
         }
