@@ -1181,7 +1181,8 @@ mod tests {
         let got = ed.model.slab_type_layers_full(d.id).unwrap();
         assert_eq!((got.len(), got[0].material.as_str(), got[0].function), (n + 1, "Zz top", LayerFn::Finish2));
         assert!(got.iter().all(|l| !l.guessed));
-        let nid = duplicate_type(&mut ed, &floor_draft(&ed), false).unwrap();
+        let draft = floor_draft(&ed);
+        let nid = duplicate_type(&mut ed, &draft, false).unwrap();
         assert_eq!(ed.model.slab_type_layers_full(nid).unwrap(), got);
         ed.undo();
         ed.undo();
