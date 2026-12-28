@@ -721,6 +721,8 @@ pub struct Work {
     pub faces: u32,
     pub lines: u32,
     pub glass: u32,
+    /// Full-screen draws of the edge line gate (software adapters).
+    pub gate: u32,
 }
 
 #[cfg(feature = "gpu")]
@@ -3147,10 +3149,12 @@ impl Renderer {
         }
         if let Some(sources) = &f.gate_bg {
             work.passes += 1;
+            // a big model has no edges while it moves: the pass would cost more than the few grid lines
+            let on = fx.edges && self.chunks.has_edges() && !line_gate::is_off() && self.line_gate.ready(device);
             // cleared to 0, which lets every line through, where no edges are drawn
             let mut pass = depth_pass(enc, &f.gate, None);
-            if fx.edges && !line_gate::is_off() {
-                self.line_gate.draw(&mut pass, sources);
+            if on {
+                work.gate = self.line_gate.draw(&mut pass, sources);
             }
         }
         if ssao {
