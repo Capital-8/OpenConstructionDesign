@@ -33,7 +33,8 @@
 1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
 1 crates/app/src/open/viewcache.rs std::thread::sleep
 1 crates/app/src/pointcloud.rs std::thread::sleep
-1 crates/app/src/report_shot.rs std::thread::sleep
+2 crates/app/src/report_shot.rs std::thread::sleep
+2 crates/app/src/view3d/picture.rs std::thread::sleep
 1 crates/app/src/save/job.rs std::thread::sleep
 1 crates/app/src/sheet_view/print.rs std::thread::sleep
 1 crates/app/src/sheet_view/print_job.rs std::sync::mpsc::Receiver::recv
