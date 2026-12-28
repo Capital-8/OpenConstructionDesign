@@ -89,6 +89,12 @@ pub fn x_has_dri3() -> Option<bool> {
 }
 
 #[cfg(feature = "gui")]
+/// Linux without Vulkan or in software: a multisampled OpenGL window can stay blank with no error.
+pub fn single_sample_window(linux: bool, pick: Pick) -> bool {
+    linux && (pick.software || pick.backends == wgpu::Backends::GL)
+}
+
+#[cfg(feature = "gui")]
 /// Order after a driver crash, hardware GL never included. Position 0 equals the normal first
 /// choice, so a start that crashed there moves on to position 1.
 pub fn recovery_ladder() -> Vec<Pick> {
@@ -506,6 +512,14 @@ mod tests {
         assert!(!cannot_show(gl, card, Some(true)) && !cannot_show(gl, card, None));
         assert!(!cannot_show(gl, "Mesa Intel(R) UHD (Gl, IntegratedGpu, driver  )", Some(false)));
         assert!(!cannot_show(Pick { software: true, ..gl }, card, Some(false)));
+    }
+
+    #[test]
+    fn a_linux_window_through_opengl_or_software_has_one_sample() {
+        let p = |backends, software| Pick { backends, software };
+        assert!(single_sample_window(true, p(wgpu::Backends::GL, false)) && single_sample_window(true, p(wgpu::Backends::all(), true)));
+        assert!(!single_sample_window(true, p(wgpu::Backends::VULKAN, false)));
+        assert!(!single_sample_window(false, p(wgpu::Backends::GL, false)));
     }
 
     #[test]

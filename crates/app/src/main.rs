@@ -549,6 +549,9 @@ fn main() -> Result<(), String> {
             std::env::set_var("DDC_GFX_VIRTUAL", "1");
             return relaunch_safe(&mut log);
         }
+        if gfx::single_sample_window(cfg!(target_os = "linux"), pick) {
+            gfx::set_window_samples(1);
+        }
         let chosen = gfx::ladder_position(&gfx::recovery_ladder(), pick);
         if let Some(g) = &guard {
             g.chosen(chosen);
