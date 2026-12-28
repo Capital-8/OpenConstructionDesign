@@ -631,6 +631,11 @@ impl Viewport {
                 clicked = Some(el);
             }
         }
+        // the quality ladder judges the time between frames: while dragging they follow each
+        // other, or a resting pointer would read as a slow machine
+        if resp.dragged() {
+            ui.ctx().request_repaint();
+        }
         let dt_ms = ui.input(|i| i.unstable_dt) * 1000.0;
         self.track_frame_time(dt_ms, resp.dragged());
         let ov = crate::overlay::pal(self.dark);

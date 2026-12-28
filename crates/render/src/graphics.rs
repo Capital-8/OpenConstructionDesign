@@ -309,10 +309,15 @@ pub const REST_MS: f32 = 150.0;
 const EMA: f32 = 0.25;
 const DOWN_AT: f32 = 1.1;
 const UP_AT: f32 = 0.6;
-const DOWN_FRAMES: u32 = 3;
+const DOWN_FRAMES: u32 = 8;
+/// This many frames in a row at twice the target lower without waiting for the average.
+const SLOW_STREAK: u32 = 3;
 const UP_FRAMES: u32 = 30;
 const MIN_HOLD: u32 = 4;
-const LONGEST_SAMPLE: f32 = 200.0;
+/// A frame interval of a display showing every refresh: how much room is left cannot be seen.
+const DISPLAY_MS: f32 = 17.2;
+/// Each failed try of a higher rung doubles the wait for the next one, up to this many times.
+const MAX_BACKOFF: u32 = 4;
 
 /// Holds the frame-time target during navigation and restores everything after it.
 #[derive(Clone, Debug)]
@@ -324,6 +329,12 @@ pub struct Adaptive {
     ema: f32,
     over: u32,
     under: u32,
+    /// Frames in a row that held the display rate.
+    held: u32,
+    streak: u32,
+    /// The last change went up: going down again means that rung does not fit.
+    climbed: bool,
+    backoff: u32,
     hold: u32,
     idle_ms: f32,
     moving: bool,
@@ -340,6 +351,10 @@ impl Adaptive {
             ema: 0.0,
             over: 0,
             under: 0,
+            held: 0,
+            streak: 0,
+            climbed: false,
+            backoff: 0,
             hold: 0,
             idle_ms: 0.0,
             moving: false,
@@ -391,46 +406,56 @@ impl Adaptive {
         if !self.moving {
             // this frame's time includes the idle before it: not a measurement
             self.moving = true;
-            self.rung = self.rung.max(self.last_rung.saturating_sub(1));
+            // a rung that did not fit is not tried again by every new gesture
+            let start = self.last_rung.saturating_sub(usize::from(self.backoff == 0));
+            self.climbed = start < self.last_rung;
+            self.rung = self.rung.max(start);
             self.ema = 0.0;
             self.over = 0;
-            self.under = 0;
+            self.streak = 0;
             self.hold = 0;
             return self.current();
         }
         if !ms.is_finite() || ms < 1.0 {
             return self.current();
         }
-        let s = ms.min(LONGEST_SAMPLE);
+        let target = self.budgets.target_ms;
+        // one long frame (an upload, another program) must not weigh like many slow ones
+        let s = ms.min(2.0 * target);
         self.ema = if self.ema == 0.0 {
             s
         } else {
             self.ema + (s - self.ema) * EMA
         };
         self.hold = self.hold.saturating_add(1);
-        let target = self.budgets.target_ms;
-        self.over = if self.ema > target * DOWN_AT {
-            self.over + 1
-        } else {
-            0
-        };
+        let slow = self.ema > target * DOWN_AT && s > target * DOWN_AT;
+        self.over = if slow { self.over + 1 } else { 0 };
+        self.streak = if ms >= 2.0 * target { self.streak + 1 } else { 0 };
         self.under = if self.ema < target * UP_AT {
             self.under + 1
         } else {
             0
         };
+        // counted across gestures: short drags would otherwise never add up
+        if self.ema <= DISPLAY_MS.min(target * 1.05) {
+            self.held += 1;
+        } else if slow {
+            self.held = 0;
+        }
         let top = self.rungs.len() - 1;
-        if self.over >= DOWN_FRAMES && self.hold >= MIN_HOLD && self.rung < top {
-            // far over target: two rungs, or a slow machine takes seconds to settle
-            let by = if self.ema > target * 2.0 { 2 } else { 1 };
-            self.rung = (self.rung + by).min(top);
+        let down = self.over >= DOWN_FRAMES || self.streak >= SLOW_STREAK;
+        let up = self.under >= UP_FRAMES << self.backoff || self.held >= (2 * UP_FRAMES) << self.backoff;
+        if down && self.hold >= MIN_HOLD && self.rung < top {
+            if std::mem::take(&mut self.climbed) {
+                self.backoff = (self.backoff + 1).min(MAX_BACKOFF);
+            }
+            self.rung += 1;
             self.lowered += 1;
-            self.over = 0;
-            self.hold = 0;
-        } else if self.under >= UP_FRAMES && self.rung > 0 {
+            (self.over, self.streak, self.under, self.held, self.hold) = (0, 0, 0, 0, 0);
+        } else if up && self.rung > 0 {
             self.rung -= 1;
-            self.under = 0;
-            self.hold = 0;
+            self.climbed = true;
+            (self.under, self.held, self.hold) = (0, 0, 0);
         }
         self.current()
     }
@@ -912,6 +937,52 @@ mod tests {
         // clearly fast: climbs back rung by rung
         let top = run(&mut a, 5.0, 2000);
         assert_eq!(top, ladder(&b)[0]);
+    }
+
+    #[test]
+    fn a_single_long_frame_never_lowers() {
+        let mut a = Adaptive::new(Budgets::of(Tier::Balanced, GpuClass::Discrete));
+        let full = a.current();
+        for _ in 0..5 {
+            run(&mut a, 16.7, 20);
+            run(&mut a, 200.0, 2);
+        }
+        assert_eq!(run(&mut a, 16.7, 20), full);
+        assert_eq!(a.lowered_count(), 0);
+    }
+
+    #[test]
+    fn a_slow_machine_goes_down_one_rung_at_a_time() {
+        let b = Budgets::of(Tier::Balanced, GpuClass::Discrete);
+        let l = ladder(&b);
+        let mut a = Adaptive::new(b);
+        let mut at = 0;
+        for _ in 0..200 {
+            let r = a.frame(150.0, true);
+            let now = l.iter().position(|x| *x == r).unwrap();
+            assert!(now == at || now == at + 1, "{at} -> {now}");
+            at = now;
+        }
+        assert_eq!(at, l.len() - 1);
+    }
+
+    #[test]
+    fn the_display_rate_climbs_back_and_a_failed_try_waits_longer() {
+        let b = Budgets::of(Tier::Balanced, GpuClass::Discrete);
+        let mut a = Adaptive::new(b);
+        run(&mut a, 30.0, 12);
+        assert_eq!(a.lowered_count(), 1);
+        // frames until the next step up at the pace of a 60 Hz display
+        let climb = |a: &mut Adaptive| {
+            let was = a.current();
+            (1..2000).find(|_| a.frame(16.7, true) != was).expect("never climbs back")
+        };
+        let first = climb(&mut a);
+        assert_eq!(a.current(), ladder(&b)[0]);
+        run(&mut a, 30.0, 20);
+        assert_eq!(a.lowered_count(), 2);
+        let second = climb(&mut a);
+        assert!(second > first + first / 2, "{first} then {second}");
     }
 
     #[test]
