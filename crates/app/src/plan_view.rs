@@ -422,7 +422,7 @@ impl PlanView {
             return false;
         };
         let mut free = visible_part(rect);
-        if ed.area_plan.is_some() {
+        if ed.area_plan.is_some() || ed.area_scheme.is_some() {
             free = crate::area_plan_ui::beside_legend(free, ddc_ui::i18n::rtl());
         }
         if free.width() < 40.0 || free.height() < 40.0 {
@@ -1335,6 +1335,7 @@ impl PlanView {
                 }
             }
         }
+        crate::area_scheme_ui::paint(&painter, ed, &to_s, Stroke::new(t.lw[2], ov.selection));
         // walls; under the cursor (select mode) a hover outline, selected ones in the selection color, as in 3D
         let hovered = hot.and_then(|s| match s {
             Sel::Wall(id) => Some(id),
@@ -1969,6 +1970,7 @@ impl PlanView {
             }
         }
         crate::area_plan_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
+        crate::area_scheme_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         self.b.draw(ui, &painter, ed, &to_s, rect, t);
         crate::modify_tools::dims::draw_selected(&painter, ed, &self.dims, &to_s, t);
         crate::modify_tools::tag_hand::draw_selected(&painter, ed, &self.tag_sel, &to_s, t);

@@ -27,6 +27,7 @@ thread_local! {
 }
 
 pub mod area_plan;
+pub mod area_scheme;
 pub mod bodies;
 pub mod busy;
 pub mod cw;
@@ -443,6 +444,10 @@ pub struct Editor {
     pub rooms: Vec<RoomItem>,
     /// The current level's plan as a DIN 277 area plan (`area_plan`); None: a floor plan.
     pub area_plan: Option<area_plan::Shown>,
+    /// The own area scheme the current level's plan shows, with its areas there.
+    pub area_scheme: Option<area_scheme::Shown>,
+    /// The scheme area picked in the legend.
+    pub scheme_area: Option<i64>,
     /// Room labels the shown plan painted: level, then room, box corners (`room_label_pick`).
     pub room_labels: (i64, Vec<(i64, V2, V2)>),
     /// Tags of the current level (a per-frame cache of `Model::tags`: hit-test and drawing).
@@ -699,6 +704,8 @@ impl Editor {
             pick_cw: Default::default(),
             rooms: vec![],
             area_plan: None,
+            area_scheme: None,
+            scheme_area: None,
             room_labels: Default::default(),
             tags: vec![],
             bodies: vec![],
@@ -1012,6 +1019,7 @@ impl Editor {
         self.shaped = self.model.shaped_openings()?;
         self.rooms = levels::load_rooms(&self.model, self.level);
         self.area_plan = area_plan::load(&self.model, self.level);
+        self.area_scheme = area_scheme::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
         self.bodies = self.body_cache.level(&self.model, self.level);
         self.bodies_through = self.body_cache.through(self.level, self.elevation);

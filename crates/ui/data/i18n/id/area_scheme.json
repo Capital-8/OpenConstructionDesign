@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Skema luas",
+ "area_scheme.menu": "Skema luas sendiri aktif/nonaktif",
+ "area_scheme.new": "Skema luas baru",
+ "area_scheme.share": "Bagian yang dihitung",
+ "area_scheme.counted": "Luas terhitung",
+ "area_scheme.drawn": "Luas tergambar",
+ "area_scheme.draw": "Gambar area",
+ "area_scheme.overlap": "Garis luar tumpang tindih dengan area \"{name}\"",
+ "area_scheme.auto": "Area {n}",
+ "hint.scheme_area.first": "Titik pertama garis luar area",
+ "hint.scheme_area.pick": "Klik di dalam keliling dinding tertutup untuk membuat area",
+ "tool.scheme_area": "Area skema"
+}

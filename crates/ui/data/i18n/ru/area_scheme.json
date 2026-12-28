@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Схема площадей",
+ "area_scheme.menu": "Своя схема площадей вкл/выкл",
+ "area_scheme.new": "Новая схема площадей",
+ "area_scheme.share": "Учитываемая доля",
+ "area_scheme.counted": "Учтённая площадь",
+ "area_scheme.drawn": "Начерченная площадь",
+ "area_scheme.draw": "Начертить область",
+ "area_scheme.overlap": "Контур пересекает область «{name}»",
+ "area_scheme.auto": "Область {n}",
+ "hint.scheme_area.first": "Первая точка контура области",
+ "hint.scheme_area.pick": "Щёлкните внутри замкнутого контура стен, чтобы создать область",
+ "tool.scheme_area": "Область схемы"
+}

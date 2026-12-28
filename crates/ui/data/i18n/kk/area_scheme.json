@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Аудан сұлбасы",
+ "area_scheme.menu": "Өз аудан сұлбасы қосу/өшіру",
+ "area_scheme.new": "Жаңа аудан сұлбасы",
+ "area_scheme.share": "Есептелетін үлес",
+ "area_scheme.counted": "Есептелген аудан",
+ "area_scheme.drawn": "Сызылған аудан",
+ "area_scheme.draw": "Аймақ сызу",
+ "area_scheme.overlap": "Контур «{name}» аймағымен қабаттасады",
+ "area_scheme.auto": "Аймақ {n}",
+ "hint.scheme_area.first": "Аймақ контурының бірінші нүктесі",
+ "hint.scheme_area.pick": "Аймақ жасау үшін тұйық қабырға контурының ішін басыңыз",
+ "tool.scheme_area": "Сұлба аймағы"
+}

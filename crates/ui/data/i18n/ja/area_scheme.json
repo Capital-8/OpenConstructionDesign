@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "面積スキーム",
+ "area_scheme.menu": "独自の面積スキーム オン/オフ",
+ "area_scheme.new": "新しい面積スキーム",
+ "area_scheme.share": "算入率",
+ "area_scheme.counted": "算入面積",
+ "area_scheme.drawn": "作図面積",
+ "area_scheme.draw": "領域を描く",
+ "area_scheme.overlap": "輪郭が領域「{name}」と重なっています",
+ "area_scheme.auto": "領域 {n}",
+ "hint.scheme_area.first": "領域の輪郭の最初の点",
+ "hint.scheme_area.pick": "閉じた壁の内側をクリックして領域を作成",
+ "tool.scheme_area": "スキームの領域"
+}

@@ -11,7 +11,7 @@ use ddc_ui::uxstate::UxState;
 /// Category of the active tool: `wall`, `door`, `window`, `tool.<kind>`.
 pub fn tool_key(ed: &Editor) -> Option<String> {
     if let Some(t) = ed.model_tool() {
-        return Some(format!("tool.{}", t.kind.key()));
+        return Some(format!("tool.{}", t.title()));
     }
     if ed.opening_mode {
         return Some(match ed.otool.ty.kind {

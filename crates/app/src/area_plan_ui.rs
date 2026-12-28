@@ -7,11 +7,11 @@ use crate::ui_kit::Tokens;
 use ddc_model::Din277;
 use egui::{Color32, Sense};
 
-const SWATCH: f32 = 12.0;
+pub(crate) const SWATCH: f32 = 12.0;
 pub const CARD_W: f32 = 300.0;
 /// Room kept for the area at the end of a row; a longer name wraps.
 const VALUE_W: f32 = 88.0;
-const EDGE: f32 = 10.0;
+pub(crate) const EDGE: f32 = 10.0;
 
 /// The part of the plan's free `rect` beside the legend's column (right, or left in RTL): a fit
 /// frames the model there, so the legend covers no room.
@@ -40,7 +40,7 @@ pub fn anchor(pane: egui::Rect, size: egui::Vec2, rtl: bool, taken: &[egui::Rect
 }
 
 /// Least height the legend keeps below the bars; a shorter space scrolls it.
-const MIN_H: f32 = 120.0;
+pub(crate) const MIN_H: f32 = 120.0;
 
 /// Draws the legend at the top right of `rect` while the level is an area plan.
 pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
@@ -57,6 +57,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let picked = ed.selected_rooms().len();
     let mut give: Option<Option<Din277>> = None;
     let mut draw = false;
+    let mut choice = None;
     let shown = egui::Area::new(id)
         .order(ddc_ui::z::Z::Canvas.order())
         .fixed_pos(at)
@@ -66,7 +67,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                 // pushed down below a bar, the card scrolls rather than run past the plan
                 let room = (rect.bottom() - EDGE - at.y - 2.0 * ui.spacing().item_spacing.y - 16.0).max(MIN_H / 2.0);
                 egui::ScrollArea::vertical().max_height(room).auto_shrink([false, true]).show(ui, |ui| {
-                ui.strong(crate::tr("area_plan.title", &[]));
+                choice = crate::area_scheme_ui::chooser(ui, ed);
                 let hint = if picked == 0 {
                     crate::tr("area_plan.pick_rooms", &[])
                 } else {
@@ -126,6 +127,10 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
             });
         });
     ui.ctx().data_mut(|d| d.insert_temp(id.with("size"), shown.response.rect.size()));
+    if let Some(c) = choice {
+        crate::area_scheme_ui::choose(ed, c);
+        return;
+    }
     if draw {
         crate::tools::arm(ed, crate::tools::Kind::RoomSep, ddc_ui::i18n::current());
     }
@@ -137,7 +142,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
 }
 
 /// A row's name in the room the area leaves, wrapped onto a second line when longer.
-fn name(ui: &mut egui::Ui, text: String) {
+pub(crate) fn name(ui: &mut egui::Ui, text: String) {
     let w = (ui.available_width() - VALUE_W).max(SWATCH);
     let h = ui.spacing().interact_size.y;
     ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(crate::ui_kit::text_side(ui)), |ui| {
