@@ -6,7 +6,7 @@ use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_ui::commands::{os_keys, Shortcut};
 use ddc_ui::keymap::{
-    chord_ok, chord_text, reserved_reason, Bindings, KeyConflict, Resolution, UserKeys, OS_CHORDS,
+    chord_ok, chord_text, reserved_reason, Bindings, KeyConflict, Resolution, UserKeys, OS_CHORDS, PAGE_CHORDS,
 };
 use ddc_ui::Registry;
 use ddc_ui::i18n::Catalog;
@@ -746,7 +746,7 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
         app.quick.keys_ui.hint = Some(app.sh.cat.t("quick.keys.need_mod"));
         return;
     }
-    if sc.os_reserved() {
+    if sc.never_arrives() {
         let t = chord_text(&sc);
         app.quick.keys_ui.hint = Some(app.sh.cat.tf("quick.keys.reserved", &[("key", &os_keys(&t))]));
         return;
@@ -964,7 +964,8 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
             }
             ui.horizontal_wrapped(|ui| {
                 ui.weak(c.t("quick.keys.reserved_os"));
-                for k in OS_CHORDS {
+                let page: &[&str] = if crate::web_files::in_browser() { &PAGE_CHORDS } else { &[] };
+                for k in OS_CHORDS.iter().chain(page) {
                     ui.label(egui::RichText::new(os_keys(k)).strikethrough().weak());
                 }
             });

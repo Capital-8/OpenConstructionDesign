@@ -205,6 +205,15 @@ impl Shortcut {
     pub fn matches(&self, key: egui::Key, m: egui::Modifiers) -> bool {
         self.key == key && self.ctrl == m.command && self.shift == m.shift && self.alt == m.alt
     }
+    /// Combos a browser tab never gets: new and closed tabs and windows, the way between tabs.
+    pub fn page_reserved(&self) -> bool {
+        use egui::Key::*;
+        self.ctrl && !self.alt && matches!(self.key, N | T | W | Tab | PageUp | PageDown)
+    }
+    /// [`Self::os_reserved`], in the browser edition also what the browser keeps for itself.
+    pub fn never_arrives(&self) -> bool {
+        self.os_reserved() || (cfg!(target_arch = "wasm32") && self.page_reserved())
+    }
     /// Combos the OS or window manager owns; the app must never bind them.
     pub fn os_reserved(&self) -> bool {
         use egui::Key::*;
