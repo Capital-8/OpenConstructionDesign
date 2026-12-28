@@ -827,7 +827,7 @@ impl Model {
 
     pub fn delete_opening(&mut self, id: i64) -> Result<(), Error> {
         self.op("wall_opening_delete", |db| {
-            let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let inv = Inv::default();
             let left = crate::roof_auto::opening_leaves(db, id)?;
             if db.execute("DELETE FROM opening WHERE id=?1", [id])? == 0 {
                 return invalid(&format!("no such opening {id}"));
