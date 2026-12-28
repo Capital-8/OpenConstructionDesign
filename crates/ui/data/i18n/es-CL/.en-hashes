@@ -3067,5 +3067,6 @@
 "cmd_noeffect.cat_hidden": "4d3aa43b",
 "cmd_noeffect.isolated": "1083083e",
 "cmd_noeffect.filtered": "4b980c60",
-"cmd_noeffect.skip_pinned": "b54bc24e"
+"cmd_noeffect.skip_pinned": "b54bc24e",
+"whereis.ann.region": "98cc366e"
 }

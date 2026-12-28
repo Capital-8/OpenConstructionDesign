@@ -202,7 +202,7 @@
  "whereis.ann.tag": "etiket, çağrı, işaret, eleman etiketi",
  "whereis.ann.text": "not, açıklama metni, etiket metni",
  "whereis.ann.cloud": "revizyon bulutu, kırmızı not, işaretleme",
- "whereis.ann.region": "şrafman, dolu bölge, dolgu, desen dolgu",
+ "whereis.ann.region": "şrafman, dolu bölge, dolgu, desen dolgu, maske",
  "whereis.ann.detail_line": "çizgi, polyline, taslak çizgi, 2B çizgi",
  "whereis.ann.spot_elev": "kot işareti, yükseklik işareti, nokta kotu, cephe işareti",
  "whereis.app.history": "geri al geçmişi, günlük, geçmiş listesi",
