@@ -125,8 +125,8 @@ fn dump_without(m: &Model, skipped: &[&str]) -> Vec<(String, Vec<String>)> {
                 v.push(row);
             }
         }
-        // Row order of quantity tables depends on the incremental history; values do not.
-        if t.ends_with("_qty") {
+        // Row order of quantity tables and of the join cache (read by key) depends on history.
+        if t.ends_with("_qty") || t == "join_cache" {
             v.sort();
         }
         out.push((t, v));
