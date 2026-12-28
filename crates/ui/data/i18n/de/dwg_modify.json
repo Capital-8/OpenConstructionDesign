@@ -18,7 +18,7 @@
  "dwg_modify.st.collapse": "Bei diesem Abstand würde ein Segment verschwinden: einen kleineren eingeben",
  "dwg_modify.st.offset_done": "Versetzt um {d}: {n}",
  "dwg_modify.st.join_few": "Zwei oder mehr Linien oder Bögen zum Verbinden wählen",
- "dwg_modify.st.join_style": "Zu verbindende Stücke müssen auf einer Ebene und mit demselben Linientyp liegen",
+ "dwg_modify.st.join_style": "Zu verbindende Stücke müssen auf einem Layer und mit demselben Linientyp liegen",
  "dwg_modify.st.join_circle": "Ein voller Kreis ist bereits geschlossen",
  "dwg_modify.st.join_short": "Ein Stück ist kürzer als die Verbindungstoleranz: näher heranzoomen",
  "dwg_modify.st.join_in_poly": "Ein Stück gehört bereits zu einer Polylinie: zuerst auflösen",
@@ -26,7 +26,7 @@
  "dwg_modify.st.join_split": "Die gewählten Stücke bilden keine zusammenhängende Kette",
  "dwg_modify.st.join_open": "Die Kette ist offen, ihre Enden liegen {gap} auseinander: nur eine geschlossene Kette wird zu einer Polylinie",
  "dwg_modify.st.join_arcs_gap": "Zwei Bögen treffen sich nicht genau: zuerst mit einer Linie verbinden",
- "dwg_modify.st.join_done": "Zu einer Polylinie auf Ebene {layer} verbunden: {n}",
+ "dwg_modify.st.join_done": "Zu einer Polylinie auf Layer {layer} verbunden: {n}",
  "dwg_modify.st.explode_none": "Keine der gewählten Linien und Bögen gehört zu einer Polylinie",
  "dwg_modify.st.explode_circle": "Ein Kreis hat keine Segmente zum Auflösen",
  "dwg_modify.st.explode_done": "Polylinien in Linien und Bögen aufgelöst: {n}"

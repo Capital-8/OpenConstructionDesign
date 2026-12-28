@@ -75,7 +75,7 @@
  "features.new_axis": "Achse",
  "features.new_partner": "Verbunden mit",
  "features.add_joint": "Gelenk hinzufügen",
- "features.add_joint_tip": "Eine Instanz wählen, um sie mit der Erdung zu verbinden, oder zwei, um sie zu verbinden",
+ "features.add_joint_tip": "Ein Exemplar wählen, um sie mit der Erdung zu verbinden, oder zwei, um sie zu verbinden",
  "features.axis.z": "Vertikal",
  "features.axis.x": "Entlang X",
  "features.axis.y": "Entlang Y",

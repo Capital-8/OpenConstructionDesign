@@ -8,7 +8,7 @@
  "tool.truss": "Fachwerk",
  "tool.beam_system": "Trägersystem",
  "hint.footing.place": "Fundament: Stütze oder Punkt anklicken · Leertaste — um 90° drehen · Esc — abbrechen",
- "hint.strip_footing.first": "Streifenfundament: eine Wand anklicken (oder den ersten Punkt bei abgeschaltetem Träger) · Esc — abbrechen",
+ "hint.strip_footing.first": "Streifenfundament: eine Wand anklicken (oder den ersten Punkt bei abgeschaltetem Basisbauteil) · Esc – abbrechen",
  "hint.strip_footing.end": "Streifenfundament: Endpunkt wählen · Esc — abbrechen",
  "hint.raft.first": "Bodenplatte: ersten Umrisspunkt wählen · Esc — abbrechen",
  "hint.raft.next": "Bodenplatte: nächster Punkt · Enter — beenden · Esc — abbrechen",

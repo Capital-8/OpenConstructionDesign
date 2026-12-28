@@ -7,6 +7,6 @@
  "constraints.con.tip.perp": "Hält die Wände im rechten Winkel",
  "constraints.con.tip.align_grid": "Hält die Wand auf der nächstgelegenen Rasterlinie",
  "constraints.con.tip.lock_dist_grid": "Hält den Abstand der Wand zur nächstgelegenen Rasterlinie",
- "constraints.con.tip.level_gap": "Hält den Abstand zwischen den Ebenen",
- "constraints.con.tip.top_to_level": "Hält die Wandoberkante auf der Ebene darüber"
+ "constraints.con.tip.level_gap": "Hält den Abstand zwischen den Geschossen",
+ "constraints.con.tip.top_to_level": "Hält die Wandoberkante am Geschoss darüber"
 }
