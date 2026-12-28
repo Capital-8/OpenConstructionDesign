@@ -1236,17 +1236,19 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::Project(p) => super::project_plan::compile(cx, p, &mut out)?,
         PlanOp::Plant(p) => super::plant_plan::compile(cx, p, &mut out)?,
         PlanOp::DrawingSet(o, lang) => {
-            // the title blocks and tables are worded when composed, from the project's language
-            if *lang != crate::doc_lang::doc_lang(&cx.ed.model) {
-                push(cx, &mut out, ModelStep::DocLang(lang.code()))?;
-            }
             if let Some(p) = &o.pen_set {
                 push(cx, &mut out, ModelStep::PenSet(Box::new(p.clone())))?;
             }
             let lv = ddc_io::sheets::tag_levels(&cx.ed.model).map_err(|e| e.0)?;
             let prefix = crate::sheet_view::mark_prefix(*lang);
             push(cx, &mut out, ModelStep::DrawingTags(lv, prefix, o.axes))?;
-            let p = crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang)?;
+            let mut p = crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang)?;
+            // the asked language stays with the sheets of this set; the project keeps its own
+            if *lang != crate::doc_lang::doc_lang(&cx.ed.model) {
+                for s in &mut p.plan.sheets {
+                    s.def.fields.insert(ddc_io::words::SHEET_LANG.into(), lang.code().into());
+                }
+            }
             push(cx, &mut out, ModelStep::DrawingSet(Box::new(p.plan)))?;
         }
         PlanOp::Modify { target, act } => {
