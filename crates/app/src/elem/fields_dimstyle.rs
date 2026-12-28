@@ -111,13 +111,14 @@ fn style_row(m: &mut Model, r: &Row) -> Result<(), Error> {
     if let Some(c) = r.text("color")? {
         s.color = color(c)?;
     }
+    let id = was.as_ref().map(|w| w.id);
     match was {
         Some(w) if w == s => Ok(()),
-        Some(_) => m.update_dim_style(&s),
         // a taken name would get a number: the answer has to name what was asked
-        None if m.dim_styles()?.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name)) => {
+        _ if m.dim_styles()?.iter().any(|x| Some(x.id) != id && x.name.eq_ignore_ascii_case(&s.name)) => {
             bad(format!("a dimension style \"{}\" exists already: give its id to change it", s.name))
         }
+        Some(_) => m.update_dim_style(&s),
         None => m.add_dim_style(&s, &[], &[]).map(drop),
     }
 }
