@@ -173,7 +173,7 @@ pub struct Big {
     /// How many times the plan index was rebuilt.
     pub plan_builds: std::sync::atomic::AtomicUsize,
     /// Property field buffers of the selected run.
-    pub(crate) edit: Option<(i64, [String; 5])>,
+    pub(crate) edit: Option<(i64, [String; 6])>,
     pub timing: Timing,
     /// Meshes the scene draws as cache instances (`edit3d::mesh_inst`): the provider skips them.
     pub instanced_meshes: std::collections::HashSet<i64>,
@@ -1124,6 +1124,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     if ed.big.edit.as_ref().is_none_or(|e| e.0 != id) {
         let f = |x: f64| crate::units::edit_length(x, u);
         let rel = ddc_model::start_z(&spec) - lvl_z;
+        let end = spec.points.last().map_or(0.0, |p| p.2) - lvl_z;
         let pct = ddc_ui::widgets::field::format_number(
             ddc_model::run_slope_pct(&spec),
             2,
@@ -1131,7 +1132,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         );
         ed.big.edit = Some((
             id,
-            [f(w), f(h), f(spec.section.insulation), f(rel), pct],
+            [f(w), f(h), f(spec.section.insulation), f(rel), pct, f(end)],
         ));
     }
     let systems: Vec<ddc_model::MepSystem> = ed
@@ -1142,6 +1143,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         .filter(|s| s.kind.domains().contains(&spec.section.domain))
         .collect();
     let mut commit: Option<RunSpec> = None;
+    let mut to_system: Option<i64> = None;
     let mut refused: Option<String> = None;
     let icon = match spec.section.domain {
         MepDomain::Duct => "duct",
@@ -1171,45 +1173,46 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                         paper,
                         ui_kit::WIDGET_W,
                     );
-                    if let (true, Some(sid)) = (changed, cur) {
-                        commit = Some(RunSpec {
-                            system: sid,
-                            ..spec.clone()
-                        });
+                    if changed {
+                        to_system = cur;
                     }
                 });
             });
             let tip = &t("mep3d.tip");
-            let [bw, bh, bi, bz, bs] = buf;
-            if let Some(x) = ui_kit::kv_length(ui, &t("mep3d.elevation"), bz, u, tip) {
+            let [bw, bh, bi, bz, bs, be] = buf;
+            if let Some(x) = ui_kit::kv_length(ui, &t("geom.z_start"), bz, u, &t("mep.panel.start_tip")) {
                 pick(ddc_model::with_elevation(&spec, lvl_z + x), &mut commit, &mut refused, &rejected);
             }
+            if let Some(x) = ui_kit::kv_length(ui, &t("geom.z_end"), be, u, &t("mep.panel.end_tip")) {
+                pick(ddc_model::with_run_end_z(&spec, lvl_z + x), &mut commit, &mut refused, &rejected);
+            }
+            let slope_err = t(SLOPE_ERR);
+            let bad = !bs.trim().is_empty() && slope_parse(bs, dec).is_err();
+            let cap = t("mep3d.slope");
+            let out = ui_kit::kv_widget(ui, &cap, |ui| {
+                ddc_ui::widgets::TextField::new(bs)
+                    .labelled_by(egui::Id::new(("mep_run_slope.lbl", id)), &cap)
+                    .id_salt(("mep_run_slope", id))
+                    .right_aligned()
+                    .unit("%")
+                    .width(ui_kit::WIDGET_W)
+                    .error(bad)
+                    .error_text(&slope_err)
+                    .show(ui, &th)
+            });
+            if bad {
+                out.response.on_hover_text(&slope_err);
+            }
+            if out.committed {
+                match slope_parse(bs, dec) {
+                    Ok(p) if p < 0.0 => refused = Some(slope_err.clone()),
+                    Ok(p) => pick(ddc_model::with_run_slope(&spec, p), &mut commit, &mut refused, &rejected),
+                    Err(k) => refused = Some(t(k)),
+                }
+            } else if out.cancelled {
+                reset = true;
+            }
             if spec.section.domain == MepDomain::Pipe {
-                let slope_err = t(SLOPE_ERR);
-                let bad = !bs.trim().is_empty() && slope_parse(bs, dec).is_err();
-                let cap = t("mep3d.slope");
-                let out = ui_kit::kv_widget(ui, &cap, |ui| {
-                    ddc_ui::widgets::TextField::new(bs)
-                        .labelled_by(egui::Id::new(("mep_run_slope.lbl", id)), &cap)
-                        .id_salt(("mep_run_slope", id))
-                        .right_aligned()
-                        .unit("%")
-                        .width(ui_kit::WIDGET_W)
-                        .error(bad)
-                        .error_text(&slope_err)
-                        .show(ui, &th)
-                });
-                if bad {
-                    out.response.on_hover_text(&slope_err);
-                }
-                if out.committed {
-                    match slope_parse(bs, dec) {
-                        Ok(p) => pick(ddc_model::with_run_slope(&spec, p), &mut commit, &mut refused, &rejected),
-                        Err(k) => refused = Some(t(k)),
-                    }
-                } else if out.cancelled {
-                    reset = true;
-                }
                 let mat = spec.material.unwrap_or(PipeMaterial::Steel);
                 let mats: Vec<String> = PipeMaterial::ALL
                     .iter()
@@ -1281,32 +1284,34 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                 }
             }
             if let Some(x) = ui_kit::kv_length(ui, &t("mep3d.insulation"), bi, u, tip) {
-                s.section.insulation = x.max(0.0);
-                commit = Some(s);
+                if x < 0.0 {
+                    refused = Some(t("mep.err.insulation"));
+                } else {
+                    s.section.insulation = x;
+                    commit = Some(s);
+                }
             }
         });
         if reset {
             ed.big.edit = None;
         }
         crate::elem::mep::run_rows(ui, ed, id);
+        crate::mep_panel::joined(ui, ed, id);
+        crate::mep_panel::sizing(ui, ed, id, &spec);
+    }
+    if let Some(sid) = to_system.filter(|s| *s != spec.system) {
+        ed.big.edit = None;
+        ed.status = Some(crate::mep_panel::set_system(ed, id, sid));
     }
     if let Some(e) = refused {
         ed.status = Some(t("mep3d.not_changed").replace("{e}", &e));
     }
     if let Some(s) = commit {
-        let ok = s.section.shape.valid();
-        let r = if ok {
-            let s2 = s.clone();
-            // joined runs follow, a run on a device connector says why it stays
-            ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.mep_edit_run(id, &s2))))
-                .map_err(|e| crate::elem::mep::explain(&e))
-        } else {
-            Err(t("mep3d.size_positive"))
-        };
         ed.big.edit = None;
-        ed.status = Some(match r {
-            Ok(()) => t("mep3d.changed"),
-            Err(e) => t("mep3d.not_changed").replace("{e}", &e),
+        ed.status = Some(if s.section.shape.valid() {
+            crate::mep_panel::set_run(ed, id, s)
+        } else {
+            t("mep3d.not_changed").replace("{e}", &t("mep3d.size_positive"))
         });
     }
     true
@@ -1320,6 +1325,7 @@ fn pick(
 ) {
     match r {
         Ok(s) => *commit = Some(s),
+        Err(ddc_model::Error::Invalid(k)) if k.starts_with("mep.err.") => *err = Some(crate::tr(&k, &[])),
         Err(_) => *err = Some(rejected.to_owned()),
     }
 }
@@ -1400,7 +1406,7 @@ pub(crate) fn dn_items(
 }
 
 /// One catalog per language for texts that need a catalog value (units, sizes).
-fn cat(lang: Lang) -> &'static ddc_ui::Catalog {
+pub(crate) fn cat(lang: Lang) -> &'static ddc_ui::Catalog {
     static CATS: OnceLock<Vec<ddc_ui::Catalog>> = OnceLock::new();
     let all = CATS.get_or_init(|| Lang::ALL.iter().map(|l| ddc_ui::Catalog::new(*l)).collect());
     &all[lang as usize]
