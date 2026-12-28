@@ -7,11 +7,11 @@
 //! structural analysis: no earthquake, no second order effects; wind is a load of its own in
 //! [`struct_wind`](super::struct_wind).
 
-use super::member_fit::{stuff, Stuff, P};
+use super::member_fit::{stuff_of, Stuff, P};
 use super::rows::sql_rows;
 use super::struct_tools::ground;
-use ddc_model::{Gravity, GravityPart, GravityShape, MemberShape, Model};
-use std::collections::{BTreeMap, HashMap};
+use ddc_model::{kind_of_name, Gravity, GravityPart, GravityShape, MatKey, MatKind, MemberShape, Model};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Reach in plan of a member end to what holds it, m.
 const REACH: f64 = 0.35;
@@ -80,6 +80,8 @@ pub(super) struct Unit {
     s: Vec<f64>,
     pub b: f64,
     pub h: f64,
+    /// Thickness of what carries: of a wall its load-bearing layer, else `b`.
+    pub core: f64,
     pub stuff: Stuff,
     /// Own weight and the share of the decks, kN.
     pub own: f64,
@@ -355,38 +357,115 @@ pub(super) struct TakeDown {
     pub notes: Vec<String>,
 }
 
-/// kN/m3 by the words of a material name.
-pub(super) fn weight(material: &str) -> f64 {
-    let m = material.to_lowercase();
-    let has = |w: &[&str]| w.iter().any(|x| m.contains(x));
-    if has(&["insul", "wool", "eps", "xps", "foam", "membrane"]) || m == "air" {
-        return 0.5;
-    }
-    if has(&["glass"]) {
-        return 25.0;
-    }
-    if has(&["brick", "masonry", "block", "stone", "screed", "plaster", "gypsum", "mortar", "tile"]) {
-        return 18.0;
-    }
-    match stuff(material) {
-        Stuff::Concrete => 25.0,
-        Stuff::Timber => 5.0,
-        Stuff::Steel if has(&["steel", "metal"]) => 78.5,
-        Stuff::Steel => 18.0,
-    }
+/// Unit weights, kN/m3, by kind of material; an entered density stands before them.
+const LAYER_UNKNOWN: f64 = 18.0;
+const MEMBER_UNKNOWN: f64 = 25.0;
+const G: f64 = 9.80665;
+
+#[derive(Clone, Copy)]
+struct Mat {
+    kind: MatKind,
+    /// Entered on the material, kg/m3.
+    entered: Option<f64>,
+    /// Typical of its look (plaster, glass, aluminium), for what is none of the kinds.
+    typical: Option<f64>,
 }
 
-pub(super) fn inside(rings: &[Vec<(f64, f64)>], p: (f64, f64)) -> bool {
-    let mut odd = false;
-    for r in rings {
-        for k in 0..r.len() {
-            let (a, b) = (r[k], r[(k + 1) % r.len()]);
-            if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0 {
-                odd = !odd;
-            }
+/// What the materials of the model are: the one answer for weight, section rules and bars.
+pub(super) struct Mats(HashMap<String, Mat>);
+
+impl Mats {
+    pub(super) fn of(m: &Model) -> Mats {
+        let mut names: Vec<String> = m.member_types().unwrap_or_default().into_iter().map(|t| t.3).collect();
+        for (table, key) in [("wall_type_layer", "wtype"), ("slab_type_layer", "stype")] {
+            names.extend(layers_of(m, table, key).into_iter().map(|l| l.1));
+        }
+        names.sort();
+        names.dedup();
+        let kinds = m.material_kinds(names.iter().map(String::as_str)).unwrap_or_default();
+        let one = |n: &String| {
+            let v = m.material_values(n).ok().map(|v| v[MatKey::Density as usize].clone());
+            let own = v.and_then(|v| v.si.map(|d| (d, v.given || v.agent || v.catalogue)));
+            let entered = own.filter(|(d, chosen)| *d > 0.0 && (*chosen || ddc_model::typical_density_class(n, *d).is_none()));
+            let kind = kinds.get(n).copied().unwrap_or_else(|| kind_of_name(n));
+            Mat { kind, entered: entered.map(|e| e.0), typical: ddc_model::material_defaults(n).density }
+        };
+        Mats(names.iter().map(|n| (n.clone(), one(n))).collect())
+    }
+
+    fn get(&self, name: &str) -> Mat {
+        self.0.get(name).copied().unwrap_or_else(|| Mat {
+            kind: kind_of_name(name),
+            entered: None,
+            typical: ddc_model::material_defaults(name).density,
+        })
+    }
+
+    pub(super) fn stuff(&self, name: &str) -> Stuff {
+        stuff_of(self.get(name).kind)
+    }
+
+    fn rho(&self, name: &str, unknown: f64) -> f64 {
+        let m = self.get(name);
+        if let Some(d) = m.entered {
+            return d * G / 1000.0;
+        }
+        match m.kind {
+            MatKind::Steel => 78.5,
+            MatKind::Concrete => 25.0,
+            MatKind::Timber => 5.0,
+            MatKind::Masonry => 18.0,
+            MatKind::Insulation => 0.5,
+            MatKind::Unknown if name.trim().eq_ignore_ascii_case("air") => 0.0,
+            MatKind::Unknown => m.typical.map_or(unknown, |d| d * G / 1000.0),
         }
     }
-    odd
+
+    /// Own weight of a member, kN/m.
+    pub(super) fn line_weight(&self, shape: &MemberShape, material: &str) -> f64 {
+        shape.area() * self.rho(material, MEMBER_UNKNOWN)
+    }
+
+    /// kN/m3 of a layer.
+    pub(super) fn weight(&self, material: &str) -> f64 {
+        self.rho(material, LAYER_UNKNOWN)
+    }
+
+    /// What is used in the model and not recognised by its name, with the value taken for it.
+    fn unknown(&self, m: &Model) -> Vec<String> {
+        let ids = |sql: &str| -> HashSet<i64> { sql_rows(m, sql, |r| r.get(0)).into_iter().collect() };
+        let members = ids("SELECT mtype FROM col UNION SELECT mtype FROM beam UNION SELECT chord_type FROM truss");
+        let walls = ids("SELECT wtype FROM wall");
+        let slabs = ids("SELECT stype FROM slab UNION SELECT stype FROM roof");
+        let strange = |n: &str| self.get(n).kind == MatKind::Unknown;
+        let mut out = BTreeSet::new();
+        for (id, _, _, mat) in m.member_types().unwrap_or_default() {
+            if members.contains(&id) && strange(&mat) {
+                out.insert(format!(
+                    "material '{mat}' of columns or beams is not recognised as concrete, steel or timber: NOT sized, NOT checked, no bars; own weight taken with {:.1} kN/m3",
+                    self.rho(&mat, MEMBER_UNKNOWN)
+                ));
+            }
+        }
+        for t in &walls {
+            if let Some(b) = m.bearing_layer(*t).unwrap_or_default().filter(|b| b.kind == MatKind::Unknown) {
+                out.insert(format!(
+                    "material '{}' of the load-bearing layer of a wall is not recognised: the wall gets no bars and does not count as stiffening",
+                    b.material
+                ));
+            }
+        }
+        for (table, key, used) in [("wall_type_layer", "wtype", walls), ("slab_type_layer", "stype", slabs)] {
+            for (t, mat, thick) in layers_of(m, table, key) {
+                let x = self.get(&mat);
+                let blind = x.entered.or(x.typical).is_none() && !mat.trim().eq_ignore_ascii_case("air");
+                if used.contains(&t) && thick > 0.0 && strange(&mat) && blind {
+                    out.insert(format!("material '{mat}' of a layer is not recognised and has no density: {LAYER_UNKNOWN:.0} kN/m3 taken, no bars made for it"));
+                }
+            }
+        }
+        out.into_iter().collect()
+    }
 }
 
 /// Inside the outlines or within `tol` of any of their edges, the same on every side.
@@ -483,29 +562,19 @@ struct Section {
     g: f64,
 }
 
-/// Own weight of a member, kN/m.
-pub(super) fn line_weight(shape: &MemberShape, material: &str) -> f64 {
-    let rho = match stuff(material) {
-        Stuff::Steel => 78.5,
-        Stuff::Concrete => 25.0,
-        Stuff::Timber => 5.0,
-    };
-    shape.area() * rho
-}
-
-fn sections(m: &Model) -> HashMap<i64, Section> {
+fn sections(m: &Model, mats: &Mats) -> HashMap<i64, Section> {
     let mut out = HashMap::new();
     for (id, _, shape, mat) in m.member_types().unwrap_or_default() {
         let shape: MemberShape = shape;
         let (b, h) = shape.size();
-        let stuff = stuff(&mat);
+        let stuff = mats.stuff(&mat);
         out.insert(
             id,
             Section {
                 b,
                 h,
                 stuff,
-                g: line_weight(&shape, &mat),
+                g: mats.line_weight(&shape, &mat),
             },
         );
     }
@@ -523,6 +592,7 @@ fn unit_of(kind: Kind, b: &Bar, s: Section) -> Unit {
         s: path(kind, &pts),
         pts,
         b: s.b,
+        core: s.b,
         h: s.h,
         stuff: s.stuff,
         spread: 0.0,
@@ -540,7 +610,7 @@ fn unit_of(kind: Kind, b: &Bar, s: Section) -> Unit {
 pub(super) type Heavier = HashMap<(&'static str, i64), f64>;
 
 /// Units of the model, not yet resting on each other.
-fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
+fn units_of(m: &Model, heavier: &Heavier, mats: &Mats) -> Vec<Unit> {
     let z: HashMap<i64, f64> = m
         .level_list()
         .unwrap_or_default()
@@ -548,8 +618,8 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
         .map(|l| (l.0, l.2))
         .collect();
     let lz = |id: i64| z.get(&id).copied().unwrap_or(0.0);
-    let all = sections(m);
-    let sec = |t: i64| all.get(&t).copied().unwrap_or(Section { b: 0.2, h: 0.2, stuff: Stuff::Steel, g: 0.5 });
+    let all = sections(m, mats);
+    let sec = |t: i64| all.get(&t).copied().unwrap_or(Section { b: 0.2, h: 0.2, stuff: Stuff::Other, g: 1.0 });
     let mut out = vec![];
     let cols: Vec<(Bar, i64, f64)> = sql_rows(
         m,
@@ -617,6 +687,7 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
         });
     let layers: Vec<(i64, String, f64)> = layers_of(m, "wall_type_layer", "wtype");
     let faces = m.wall_face_areas().unwrap_or_default();
+    let mut bearing: HashMap<i64, Option<ddc_model::BearingLayer>> = HashMap::new();
     for (mut b, height) in walls {
         let (top, mean) = faces.get(&b.id).map_or((height, height), |f| (f.top, f.mean_height));
         let e = lz(b.level);
@@ -627,9 +698,12 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
         }
         let mine: Vec<&(i64, String, f64)> = layers.iter().filter(|l| l.0 == b.mtype).collect();
         let thick: f64 = mine.iter().map(|l| l.2).sum();
-        let g: f64 = mine.iter().map(|l| l.2 * weight(&l.1)).sum();
-        let core = mine.iter().max_by(|a, b| a.2.total_cmp(&b.2)).map_or(Stuff::Concrete, |l| stuff(&l.1));
-        out.push(unit_of(Kind::Wall, &b, Section { b: thick, h: top, stuff: core, g: g * mean }));
+        let g: f64 = mine.iter().map(|l| l.2 * mats.weight(&l.1)).sum();
+        let bears = bearing.entry(b.mtype).or_insert_with(|| m.bearing_layer(b.mtype).unwrap_or_default());
+        let stuff = bears.as_ref().map_or(Stuff::Other, |l| stuff_of(l.kind));
+        let mut u = unit_of(Kind::Wall, &b, Section { b: thick, h: top, stuff, g: g * mean });
+        u.core = bears.as_ref().map_or(thick, |l| l.thickness);
+        out.push(u);
     }
     out
 }
@@ -1059,12 +1133,12 @@ fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<Stri
     }
 }
 
-fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<Deck> {
+fn decks_of(m: &Model, mats: &Mats, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<Deck> {
     let z: HashMap<i64, f64> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect();
     let layers = layers_of(m, "slab_type_layer", "stype");
     let of = |t: i64| {
         let mine = layers.iter().filter(|l| l.0 == t);
-        mine.fold((0.0, 0.0), |a, l| (a.0 + l.2, a.1 + l.2 * weight(&l.1)))
+        mine.fold((0.0, 0.0), |a, l| (a.0 + l.2, a.1 + l.2 * mats.weight(&l.1)))
     };
     let mut out = vec![];
     let mut said: Vec<(String, Vec<i64>)> = vec![];
@@ -1608,12 +1682,13 @@ pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
 }
 
 pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDown {
-    let mut units = units_of(m, heavier);
+    let mats = Mats::of(m);
+    let mut units = units_of(m, heavier, &mats);
     join_chains(&mut units);
     rest(&mut units);
-    let mut notes = vec![];
+    let mut notes = mats.unknown(m);
     let g = if l.own_only { Gravity::default() } else { m.gravity_loads().unwrap_or_default() };
-    let mut decks = decks_of(m, l, &g, &mut notes);
+    let mut decks = decks_of(m, &mats, l, &g, &mut notes);
     for d in &mut decks {
         d.by = carriers(&units, d);
         if !d.by.is_empty() {
@@ -1787,7 +1862,7 @@ mod tests {
     fn a_trimmed_wall_weighs_and_stands_as_built() {
         let (mut m, _, _) = walled(0.2);
         let id = m.wall_face_areas().unwrap().into_keys().min().unwrap();
-        let wall = |m: &Model| units_of(m, &Heavier::new()).into_iter().find(|u| u.kind == Kind::Wall && u.ids == [id]).unwrap();
+        let wall = |m: &Model| units_of(m, &Heavier::new(), &Mats::of(m)).into_iter().find(|u| u.kind == Kind::Wall && u.ids == [id]).unwrap();
         let full = wall(&m);
         m.set_wall_top_profile(id, Some(&[(0.0, 1.0), (3.0, 2.5), (6.0, 1.0)])).unwrap();
         let cut = wall(&m);

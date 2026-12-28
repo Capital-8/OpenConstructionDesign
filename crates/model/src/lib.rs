@@ -177,6 +177,7 @@ mod compare_keys;
 mod comp_export;
 mod comp_seen;
 mod components;
+mod bearing;
 mod concrete;
 pub mod content_pack;
 pub mod coord;
@@ -665,6 +666,7 @@ pub use instance_set::{
 pub use integrity::Issue;
 pub use mass::{CUT_KINDS, join_priority, put_mass, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
+pub use bearing::BearingLayer;
 pub use concrete::{kind_of_name, names_aerated, names_concrete, names_light_concrete, MatKind};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, typical_density_class, Material, MaterialSpec,

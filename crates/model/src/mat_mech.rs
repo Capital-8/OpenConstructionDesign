@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Mechanical defaults of a material by its class (from the name, English or Russian), for
+//! Mechanical defaults of a material by its class (from the name, in any interface language), for
 //! the structural analysis when the material row has no E, G, nu yet. Typical textbook
 //! values, SI units (Pa, 1/K); a project must verify them. Strength `fy` only for metals,
 //! the lowest common structural grade; other classes get None (checks report `na`).
+use crate::concrete::{kind_of_name, names_aerated, names_light_concrete, MatKind};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MechDefaults {
@@ -32,60 +33,29 @@ fn iso(class: &'static str, e: f64, nu: f64, fy: Option<f64>, alpha: f64) -> Mec
     }
 }
 
-/// Defaults for a material name; None when the class is unknown (`no_material`).
-/// Concretes are matched before steel so that fibre-reinforced concrete stays concrete.
+/// Defaults for a material name in any interface language; None when the class is unknown
+/// (`no_material`). Aerated and lightweight concrete come first: they are far softer.
 pub fn mech_defaults(name: &str) -> Option<MechDefaults> {
-    let m = name.to_lowercase();
-    let has = |keys: &[&str]| keys.iter().any(|k| m.contains(k));
-    Some(
-        if has(&[
-            "aerated",
-            "autoclaved",
-            "\u{433}\u{430}\u{437}\u{43e}\u{431}\u{435}\u{442}\u{43e}\u{43d}",
-            "\u{43f}\u{435}\u{43d}\u{43e}\u{431}\u{435}\u{442}\u{43e}\u{43d}",
-        ]) {
-            iso("concrete_aerated", 2.0e9, 0.2, None, 8e-6)
-        } else if has(&[
-            "lightweight",
-            "light-weight",
-            "\u{43a}\u{435}\u{440}\u{430}\u{43c}\u{437}\u{438}\u{442}",
-        ]) {
-            iso("concrete_light", 18e9, 0.2, None, 8e-6)
-        } else if has(&["concrete", "\u{431}\u{435}\u{442}\u{43e}\u{43d}"]) {
-            iso("concrete", 30e9, 0.2, None, 10e-6)
-        } else if has(&["steel", "\u{441}\u{442}\u{430}\u{43b}", "s235", "s355"]) {
-            iso("steel", 210e9, 0.3, Some(235e6), 12e-6)
-        } else if has(&["alum", "\u{430}\u{43b}\u{44e}\u{43c}"]) {
-            iso("aluminium", 70e9, 0.33, Some(110e6), 23e-6)
-        } else if has(&[
-            "timber",
-            "wood",
-            "glulam",
-            "\u{434}\u{435}\u{440}\u{435}\u{432}",
-            "\u{431}\u{440}\u{443}\u{441}",
-        ]) {
-            // along the grain; G parallel to the grain is about E / 16
-            MechDefaults {
-                class: "timber",
-                e: 11e9,
-                g: 11e9 / 16.0,
-                nu: 0.3,
-                fy: None,
-                alpha: 5e-6,
-            }
-        } else if has(&[
-            "masonry",
-            "brick",
-            "\u{43a}\u{438}\u{440}\u{43f}\u{438}\u{447}",
-            "\u{43a}\u{43b}\u{430}\u{434}\u{43a}",
-        ]) {
-            iso("masonry", 5e9, 0.2, None, 6e-6)
-        } else if has(&["glass", "\u{441}\u{442}\u{435}\u{43a}\u{43b}"]) {
-            iso("glass", 70e9, 0.22, None, 9e-6)
-        } else {
-            return None;
+    if names_aerated(name) {
+        return Some(iso("concrete_aerated", 2.0e9, 0.2, None, 8e-6));
+    }
+    if names_light_concrete(name) {
+        return Some(iso("concrete_light", 18e9, 0.2, None, 8e-6));
+    }
+    let look = || crate::material_look::look_of(name).map(|l| l.key);
+    Some(match kind_of_name(name) {
+        MatKind::Concrete => iso("concrete", 30e9, 0.2, None, 10e-6),
+        MatKind::Steel => iso("steel", 210e9, 0.3, Some(235e6), 12e-6),
+        // along the grain; G parallel to the grain is about E / 16
+        MatKind::Timber => MechDefaults { class: "timber", e: 11e9, g: 11e9 / 16.0, nu: 0.3, fy: None, alpha: 5e-6 },
+        MatKind::Masonry => iso("masonry", 5e9, 0.2, None, 6e-6),
+        MatKind::Insulation => return None,
+        MatKind::Unknown => match look() {
+            Some("aluminium") => iso("aluminium", 70e9, 0.33, Some(110e6), 23e-6),
+            Some("glass") => iso("glass", 70e9, 0.22, None, 9e-6),
+            _ => return None,
         },
-    )
+    })
 }
 
 #[cfg(test)]

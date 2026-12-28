@@ -865,22 +865,16 @@ fn covers_of(db: &Connection, kind: &str, id: i64) -> Result<HashMap<String, f64
 
 const Z: V3 = v3(0.0, 0.0, 1.0);
 
-fn poured(material: &str) -> bool {
-    let m = material.to_lowercase();
-    let has = |keys: &[&str]| keys.iter().any(|k| m.contains(k));
-    has(&["concrete", "beton", "hormig", "\u{431}\u{435}\u{442}\u{43e}\u{43d}"])
-        && !has(&["aerated", "autoclaved", "\u{433}\u{430}\u{437}\u{43e}", "\u{43f}\u{435}\u{43d}\u{43e}"])
-}
-
 /// The separate concrete layers of a wall type as (thickness outside them on the right face,
 /// their own thickness); neighbouring concrete layers count as one.
 fn concrete_runs(db: &Connection, wtype: i64) -> Result<Vec<(f64, f64)>, Error> {
     let mut st = db.prepare_cached("SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
-    let rows = st.query_map([wtype], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))?;
+    let rows: Vec<(String, f64)> = st.query_map([wtype], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let kinds = crate::concrete::material_kinds_in(db, rows.iter().map(|r| r.0.as_str()))?;
     let (mut out, mut at, mut inside): (Vec<(f64, f64)>, f64, bool) = (vec![], 0.0, false);
     for row in rows {
-        let (material, t) = row?;
-        let is = poured(&material);
+        let (material, t) = row;
+        let is = kinds.get(&material) == Some(&crate::MatKind::Concrete);
         match out.last_mut() {
             Some(run) if is && inside => run.1 += t,
             _ if is => out.push((at, t)),
@@ -891,6 +885,10 @@ fn concrete_runs(db: &Connection, wtype: i64) -> Result<Vec<(f64, f64)>, Error> 
     Ok(out)
 }
 
+/// Value of the `core` mark of a wall with several concrete layers: its bars lie in the
+/// load-bearing one. Under the older value 1 they keep the outer faces of the wall.
+const BEARING_CORE: f64 = 2.0;
+
 /// Marks a wall whose bars are measured from its concrete layer. Given with the first set a wall
 /// gets: bars saved before keep their place.
 fn mark_core(db: &Connection, wall: i64) -> Result<Option<Inv>, Error> {
@@ -899,7 +897,9 @@ fn mark_core(db: &Connection, wall: i64) -> Result<Option<Inv>, Error> {
     {
         return Ok(None);
     }
-    db.execute("INSERT INTO rebar_cover(host_kind, host, face, cover) VALUES ('wall', ?1, 'core', 1)", [wall])?;
+    let wtype: i64 = db.query_row("SELECT wtype FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    let rule = if concrete_runs(db, wtype)?.len() > 1 { BEARING_CORE } else { 1.0 };
+    db.execute("INSERT INTO rebar_cover(host_kind, host, face, cover) VALUES ('wall', ?1, 'core', ?2)", params![wall, rule])?;
     Ok(Some(Inv::default().delete("rebar_cover", "id", db.last_insert_rowid())))
 }
 
@@ -983,9 +983,14 @@ fn wall_host(
     }
     // the covers count from the concrete: of a marked wall with one concrete layer the frame is it
     let (mut right, mut t) = (o0.unwrap_or(-t / 2.0), t);
-    if covers_of(db, "wall", id)?.contains_key("core") {
+    if let Some(rule) = covers_of(db, "wall", id)?.get("core") {
         if let [(skin, own)] = concrete_runs(db, wtype)?[..] {
             (right, t) = (right + skin, own);
+        } else if *rule == BEARING_CORE {
+            let bears = crate::bearing::bearing_in(db, wtype)?;
+            if let Some(b) = bears.filter(|b| b.kind == crate::MatKind::Concrete && !b.doubtful) {
+                (right, t) = (right + b.skin, b.thickness);
+            }
         }
     }
     let center = right + t / 2.0;
@@ -2750,6 +2755,32 @@ mod tests {
         m.set_rebar_covers(&[("wall".into(), wall)], &[("face".into(), 0.025)]).unwrap();
         assert!(across(&m).1 > 0.09, "{:?}", across(&m));
         m.assert_integrity();
+    }
+
+    #[test]
+    fn bars_of_a_wall_with_two_concrete_leaves_lie_in_the_one_that_carries() {
+        let (mut m, l0, _) = setup();
+        let layers = [("Concrete", 0.06), ("Mineral wool", 0.14), ("Concrete", 0.18)]
+            .map(|(n, t)| LayerSpec { material: n.into(), thickness: t });
+        let wt = m.add_wall_type("sandwich", &layers).unwrap();
+        let wall = m
+            .add_walls(&[WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: l0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }])
+            .unwrap()[0];
+        let t10 = rtype(&m, 10);
+        let mesh = RebarLayout::Area { faces: Faces::Both, angle: 0.0, spacing: 0.2, minor_type: t10.id, minor_spacing: 0.2 };
+        m.add_rebar_sets(&[set("wall", wall, t10.id, mesh)]).unwrap();
+        let across = |m: &Model| {
+            let bars = m.rebar_bars(None).unwrap();
+            let ys = bars.iter().flat_map(|b| b.bar.points(b.bar.d).into_iter().map(|p| p.y));
+            ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)))
+        };
+        // 0.38 thick about its axis: the third layer is y 0.01 to 0.19
+        let (lo, hi) = across(&m);
+        assert!(lo > 0.01 && lo < 0.06 && hi < 0.19 && hi > 0.14, "{lo} {hi}");
+        // bars laid under the older mark keep their place between the outer faces
+        m.sql().execute("UPDATE rebar_cover SET cover=1 WHERE face='core'", []).unwrap();
+        m.set_rebar_covers(&[("wall".into(), wall)], &[("face".into(), 0.025)]).unwrap();
+        assert!(across(&m).0 < -0.13, "{:?}", across(&m));
     }
 
     #[test]

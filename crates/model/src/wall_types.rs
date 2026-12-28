@@ -514,7 +514,7 @@ fn guess_type(base: &[(i64, String, f64)]) -> Vec<LayerFn> {
 
 /// Layers of a type with functions: stored ones first, then the core flag, then a guess; a type
 /// with no structural layer gets its thickest non-insulating layer as the structure.
-fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
+pub(crate) fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
     let mut st = db.prepare(
         "SELECT pos, material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
     )?;
