@@ -98,7 +98,7 @@ mod browser_rows;
 pub(crate) mod faults;
 mod model_state;
 pub(crate) mod warn;
-mod warn_bg;
+pub(crate) mod warn_bg;
 #[cfg(test)]
 mod i18n_lint;
 #[cfg(test)]

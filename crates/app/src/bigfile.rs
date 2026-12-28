@@ -287,13 +287,19 @@ enum DxfDone {
     Staged(Staged<ddc_io::dxf::ImportReport>),
 }
 
+/// A read mesh file, or its import already staged in a copy of the model.
+enum MeshDone {
+    Read(Arc<crate::mesh_io::Read>),
+    Staged(Staged<(ddc_io::meshx::ImportStats, Vec<String>)>),
+}
+
 enum Running {
     Ifc(PathBuf, Job<IfcDone>),
     Dxf(Job<DxfDone>),
     Rvt(PathBuf, Job<RvtDone>),
     Meshes(Job<CacheStats>),
-    /// A glTF/STEP/STL/OBJ file read on a worker, written into the project on the UI thread.
-    MeshFile(PathBuf, Job<Arc<crate::mesh_io::Read>>),
+    /// A glTF/STEP/STL/OBJ file read and imported on a worker, as DXF is.
+    MeshFile(PathBuf, Job<MeshDone>),
     /// A project built on a worker from a model file, or drawings read on one.
     Open(crate::open::build::Task),
 }
@@ -302,7 +308,7 @@ pub(crate) const STAGES_IFC: &[&str] = &["job.stage.read", "job.stage.plan", "jo
 pub(crate) const STAGES_DXF: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.meshes", "job.stage.commit"];
 const STAGES_RVT: &[&str] = &["job.stage.bridge", "job.stage.commit"];
 const STAGES_MESHES: &[&str] = &["job.stage.meshes"];
-pub(crate) const STAGES_MESH_FILE: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.plan"];
+pub(crate) const STAGES_MESH_FILE: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.plan", "job.stage.commit"];
 
 impl Running {
     fn view(&self, file: Option<String>) -> JobView {
@@ -554,12 +560,28 @@ pub fn start(a: &mut EditorApp, path: PathBuf) {
         }
         e if ddc_io::meshx::READ_EXTS.contains(&e) => {
             let p = path.clone();
+            let mp = model_file(a);
             Running::MeshFile(
                 path.clone(),
                 Job::spawn("job.title.import", move |c: &Arc<Progress>| {
                     #[cfg(test)]
                     hold(&p, c);
-                    crate::mesh_io::read(&p, c)
+                    let read = crate::mesh_io::read(&p, c)?;
+                    let Some((mp, since)) = mp else {
+                        c.finish();
+                        return Ok(MeshDone::Read(read));
+                    };
+                    let name = mesh_name(&p);
+                    let st = stage(&mp, since, |m| {
+                        let st = ddc_io::meshx::import_into(m, &read.0, &name, Some(c))?;
+                        Ok((st, read.1.clone()))
+                    });
+                    // a kernel or database error caused by the cancel is still a cancel
+                    if c.is_cancelled() {
+                        return Err(crate::jobs::CANCELLED.to_string());
+                    }
+                    c.finish();
+                    Ok(MeshDone::Staged(st?))
                 }),
             )
         }
@@ -799,6 +821,19 @@ fn keep_warning(warn: Option<String>, done: String) -> String {
     warn.unwrap_or(done)
 }
 
+fn mesh_name(file: &Path) -> String {
+    file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+fn say_mesh(a: &mut EditorApp, name: &str, st: &ddc_io::meshx::ImportStats, notes: &[String]) {
+    for n in notes {
+        eprintln!("{name}: {n}");
+    }
+    let (text, warn) = crate::mesh_io::summary(name, st, notes);
+    let sev = if warn { crate::status::Severity::Warning } else { crate::status::Severity::Info };
+    a.ed.say(sev, text);
+}
+
 /// Applies a finished job on the UI thread; gives the job back while it is still running.
 fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
     if let Running::Open(t) = r {
@@ -938,9 +973,24 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
         }
         Running::MeshFile(file, j) => {
             let file = file.clone();
-            let read = once(poll!(j));
             let redo = a.sh.cat.t("job.redo_reimport");
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = mesh_name(&file);
+            let read = match poll!(j) {
+                MeshDone::Read(read) => once(read),
+                MeshDone::Staged(st) => {
+                    match a.ed.add_staged_warn(st, redo) {
+                        Ok(((st, notes), warn)) => {
+                            a.plan.fit(&a.ed);
+                            say_mesh(a, &name, &st, &notes);
+                            if warn.is_some() {
+                                a.ed.status = warn;
+                            }
+                        }
+                        Err(e) => crate::open::summary::show_failed(a, &file, e),
+                    }
+                    return None;
+                }
+            };
             let stats: Arc<std::sync::Mutex<Option<(ddc_io::meshx::ImportStats, Vec<String>)>>> =
                 Arc::new(std::sync::Mutex::new(None));
             let out = stats.clone();
@@ -957,18 +1007,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                 Ok(()) => {
                     a.plan.fit(&a.ed);
                     match stats.lock().ok().and_then(|mut g| g.take()) {
-                        Some((st, notes)) => {
-                            for n in &notes {
-                                eprintln!("{name}: {n}");
-                            }
-                            let (text, warn) = crate::mesh_io::summary(&name, &st, &notes);
-                            let sev = if warn {
-                                crate::status::Severity::Warning
-                            } else {
-                                crate::status::Severity::Info
-                            };
-                            a.ed.say(sev, text);
-                        }
+                        Some((st, notes)) => say_mesh(a, &name, &st, &notes),
                         None => status(a, "job.done", None),
                     }
                 }
@@ -1211,6 +1250,62 @@ mod tests {
         assert_eq!((r.lines, lines(&a)), (1, 1));
         a.ed.undo();
         assert_eq!(lines(&a), 0);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A project file with an ASCII STL of one triangle beside it, and the started import.
+    fn mesh_import(tag: &str, held: bool) -> (PathBuf, EditorApp) {
+        let d = std::env::temp_dir().join(format!("ddc_mesh_stage_{tag}_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (file, stl) = (d.join("p.ddc"), d.join("tri.stl"));
+        drop(Model::open(file.to_str().unwrap()).unwrap());
+        let text = "solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1000 0 0\nvertex 0 1000 0\nendloop\nendfacet\nendsolid t\n";
+        std::fs::write(&stl, text).unwrap();
+        if held {
+            std::fs::write(stl.with_extension("hold"), b"").unwrap();
+        }
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        a.ed.open_project(&file).unwrap();
+        start(&mut a, stl);
+        (d, a)
+    }
+
+    fn ended(j: &mut Job<MeshDone>) -> Poll<MeshDone> {
+        let t = web_time::Instant::now();
+        loop {
+            match j.poll() {
+                Poll::Running if t.elapsed() < Duration::from_secs(60) => std::thread::sleep(Duration::from_millis(5)),
+                p => return p,
+            }
+        }
+    }
+
+    fn meshes(a: &EditorApp) -> i64 {
+        a.ed.model.sql().query_row("SELECT count(*) FROM mesh", [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_mesh_file_is_imported_on_the_worker() {
+        let (d, mut a) = mesh_import("ok", false);
+        let Some(Running::MeshFile(_, mut j)) = a.big.job.take() else { panic!("no job") };
+        let Poll::Done(MeshDone::Staged(st)) = ended(&mut j) else { panic!("left to the UI thread") };
+        assert_eq!(meshes(&a), 0, "nothing written before the result is taken");
+        let (stats, _) = a.ed.add_staged(st, String::new()).unwrap();
+        assert_eq!((stats.meshes as i64, meshes(&a)), (1, 1));
+        a.ed.undo();
+        assert_eq!(meshes(&a), 0, "one Add, one undo step");
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_cancelled_mesh_import_leaves_the_model() {
+        let (d, mut a) = mesh_import("cancel", true);
+        let Some(Running::MeshFile(_, mut j)) = a.big.job.take() else { panic!("no job") };
+        j.cancel();
+        assert!(matches!(ended(&mut j), Poll::Cancelled));
+        assert_eq!(meshes(&a), 0);
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
     }
