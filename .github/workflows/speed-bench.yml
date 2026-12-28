@@ -29,6 +29,7 @@ concurrency:
 jobs:
   bench:
     name: speed bench (release, ubuntu)
+    if: github.ref != 'refs/heads/fix/connected-walls-bench-215'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -96,3 +97,48 @@ jobs:
           path: next/speed.json
           if-no-files-found: ignore
           retention-days: 90
+  compare:
+    name: connected walls ${{ matrix.part }} (release, ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['grid 25000 1', 'grid 50000 1', 'cross 25000 1', 'cross 50000 1', 'grid 50000 10']
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: perf-release
+          save-if: false
+      - name: bench script self-test
+        timeout-minutes: 2
+        run: python3 tools/speed_bench.py --selftest
+      - name: compare
+        timeout-minutes: 60
+        env:
+          CMP_CONNECTED: ${{ matrix.part }}
+          CMP_BASE: a5fd4a5d7
+        run: bash tools/mem_compare.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        timeout-minutes: 5
+        with:
+          name: connected-${{ strategy.job-index }}
+          path: mem_compare.txt
+          if-no-files-found: warn
+          retention-days: 30
