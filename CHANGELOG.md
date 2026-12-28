@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (unreleased)
 
-- A wall drawn off its axis under a sloped roof or slab now measures the volume under its middle, not under its axis.
+- A wall drawn off its axis under a sloped roof now measures the volume under its middle, not under its axis.
 
 ## 2.1.3 (2026-12-27)
 
