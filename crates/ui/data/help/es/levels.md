@@ -8,7 +8,7 @@ Los niveles definen las alturas: los muros, las losas y las plantas se vinculan 
 
 ## steps
 1. Cambia de nivel y consulta sus cotas en el navegador de proyecto o en una sección / alzado ([[topic:sections_elevations]]).
-2. Ejecuta [[cmd:mgr.level]] (`LV`): el cuadro de diálogo "Nuevo nivel" pide un nombre y una cota en metros (por ejemplo `3,000`); el nivel se crea y se activa.
+2. Ejecuta [[cmd:mgr.level]] (`LV`): el cuadro de diálogo "Nuevo nivel" pide un nombre, una cota y una altura de planta; ambas alturas se siguen una a otra, y el nombre sigue a la cota hasta que escribas uno. En "Nivel de referencia" elige desde dónde se mide la cota; "Crear una hoja de planta" coloca además la planta en una hoja. El nivel se crea y se activa.
 3. Una vista de planta siempre pertenece al nivel activo; [[cmd:view.plan]] vuelve a la planta.
 4. [[cmd:mgr.level_rename]] (`LR`) abre el cuadro de diálogo "Nivel" del nivel actual (nombre y cota); [[cmd:mgr.level_delete]] (`LX`) elimina el nivel actual.
 5. Cambia de planta con `Ctrl+PageUp` / `Ctrl+PageDown`.
