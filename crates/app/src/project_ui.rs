@@ -1393,7 +1393,8 @@ pub(crate) fn layout_damaged(
         let path = PathBuf::from("C:/projects/storage_building_block_b_revision_7.ddc");
         let kept = path.with_file_name("storage_building_block_b_revision_7.ddc.prev");
         let dm = damaged::Damaged {
-            prev: prev.then(|| damaged::Kept { path: kept, at }),
+            prev: prev.then(|| damaged::Kept { path: kept, at, bytes: 4096 }),
+            copies: Default::default(),
             snaps: snaps.then_some((at, 12)),
             detail: "file is not a database".into(),
             path,
@@ -2500,11 +2501,19 @@ mod tests {
             let Some(Notice::Damaged(dm)) = a.project_ui.notice.take() else {
                 panic!("gone {gone}: the dialog with the copies");
             };
-            assert!(dm.prev.is_some(), "gone {gone}");
+            let kept = dm.prev.clone().expect("a kept version").path;
+            let before = file_state(&kept);
             damaged::run(&mut a, damaged::Act::OpenPrev, dm);
             wait_for_job(&mut a);
             assert!(has_level(&a, "kept work"), "gone {gone}");
             assert!(a.ed.project.path().is_none(), "Save asks for a name");
+            let to = d.join("house (recovered).ddc");
+            assert!(start_save(&mut a, Some(to.clone())));
+            wait_for_job(&mut a);
+            assert_eq!(a.ed.project.path(), Some(to.as_path()));
+            assert_eq!(file_state(&kept), before, "gone {gone}: the copy is not touched");
+            assert_eq!(file.exists(), !gone);
+            assert!(gone || std::fs::read(&file).unwrap().is_empty());
             let _ = std::fs::remove_dir_all(d);
         }
     }

@@ -153,6 +153,7 @@ pub(crate) fn offer(a: &mut EditorApp) {
         path,
         detail: String::new(),
         prev: None,
+        copies: Default::default(),
         snaps: None,
         since: None,
         affected: vec![],

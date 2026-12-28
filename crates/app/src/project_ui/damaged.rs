@@ -4,6 +4,7 @@
 //! their dates, the newest usable one first. The damaged file is only read, never written.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use ddc_ui::theme::{layout, space};
@@ -11,6 +12,7 @@ use ddc_ui::Catalog;
 use egui::{self, RichText};
 
 use super::Notice;
+use crate::jobs::{Job, Poll};
 use crate::shell::recover_win;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
@@ -20,14 +22,45 @@ use crate::ui_kit as kit;
 pub(super) struct Kept {
     pub path: PathBuf,
     pub at: SystemTime,
+    pub bytes: u64,
+}
+
+/// The whole copies, newest first: older ones join while they are being checked.
+#[derive(Default)]
+pub(super) struct Copies {
+    good: Arc<Mutex<Vec<Kept>>>,
+    job: Option<Job<()>>,
+}
+
+impl Copies {
+    pub(super) fn list(&self) -> Vec<Kept> {
+        self.good.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Whether older copies are still being checked.
+    fn checking(&mut self) -> bool {
+        if self.job.as_mut().is_some_and(|j| !matches!(j.poll_finished(), Poll::Running)) {
+            self.job = None;
+        }
+        self.job.is_some()
+    }
+}
+
+impl Drop for Copies {
+    fn drop(&mut self) {
+        if let Some(j) = &self.job {
+            j.cancel();
+        }
+    }
 }
 
 pub(super) struct Damaged {
     pub path: PathBuf,
     pub detail: String,
-    /// The newest usable one of the kept versions, `_ddc_backup/<name>.prev`, `.original` and
-    /// `<name>.bak-v*`.
+    /// The chosen one of `copies`, at first the newest.
     pub prev: Option<Kept>,
+    /// Kept versions, `_ddc_backup/<name>.prev`, `.original` and `<name>.bak-v*`.
+    pub copies: Copies,
     /// Newest usable autosave snapshot of this project and how many usable ones there are.
     pub snaps: Option<(SystemTime, usize)>,
     /// Save mark and drawing signature of the failed Open: edits made since still ask.
@@ -49,9 +82,11 @@ pub(super) enum Act {
     Close,
 }
 
-/// Newest copy that saves and format upgrades kept for `path` and that is whole.
-fn newest_copy(path: &Path) -> Option<Kept> {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned())?;
+/// Copies that saves and format upgrades kept for `path`, newest first, not checked.
+fn kept_copies(path: &Path) -> Vec<Kept> {
+    let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+        return vec![];
+    };
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let bak = dir.join(crate::save::job::BACKUP_DIR);
     let mut found = vec![bak.join(format!("{name}.prev")), bak.join(format!("{name}.original"))];
@@ -65,19 +100,46 @@ fn newest_copy(path: &Path) -> Option<Kept> {
         .into_iter()
         .filter(|p| p.is_file())
         .filter_map(|p| {
-            let at = std::fs::metadata(&p).and_then(|m| ddc_model::wtime::modified(&m)).ok()?;
-            Some(Kept { path: p, at })
+            let m = std::fs::metadata(&p).ok()?;
+            Some(Kept { at: ddc_model::wtime::modified(&m).ok()?, bytes: m.len(), path: p })
         })
         .collect();
     // every save of a project keeps a version
     out.extend(ddc_model::versions::list(path).unwrap_or_default().into_iter().map(|v| Kept {
         at: UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(v.at_ms).unwrap_or(0)),
+        bytes: v.bytes,
         path: v.path,
     }));
     out.sort_by(|a, b| b.at.cmp(&a.at));
-    // a full check reads the whole file: only until one passes
-    out.into_iter()
-        .find(|k| ddc_model::probe_project(&k.path).is_ok() && ddc_model::check_snapshot(&k.path).is_ok())
+    out
+}
+
+/// It reads as a project and passes the full check: a damaged copy is never offered as good.
+fn whole(k: &Kept) -> bool {
+    ddc_model::probe_project(&k.path).is_ok() && ddc_model::check_snapshot(&k.path).is_ok()
+}
+
+/// The newest whole copy at once; the older ones are checked off the UI thread.
+fn whole_copies(path: &Path) -> Copies {
+    let mut all = kept_copies(path).into_iter();
+    let good = Arc::new(Mutex::new(Vec::from_iter(all.by_ref().find(whole))));
+    let rest: Vec<Kept> = all.collect();
+    if rest.is_empty() || crate::web_files::in_browser() {
+        return Copies { good, job: None };
+    }
+    let into = good.clone();
+    let job = Job::spawn("job.title.open", move |c| {
+        for k in rest {
+            if c.is_cancelled() {
+                break;
+            }
+            if whole(&k) {
+                into.lock().unwrap_or_else(PoisonError::into_inner).push(k);
+            }
+        }
+        Ok(())
+    });
+    Copies { good, job: Some(job) }
 }
 
 /// `path` was a project once: the file is empty or gone, or copies are kept for it. A cut write
@@ -88,7 +150,8 @@ pub(super) fn was_project(d: &Damaged) -> bool {
 
 /// What can stand in for the damaged `path`; `autosave` is the snapshot folder.
 pub(super) fn find(path: &Path, detail: String, autosave: Option<&Path>) -> Damaged {
-    let prev = newest_copy(path);
+    let copies = whole_copies(path);
+    let prev = copies.list().into_iter().next();
     let snaps = autosave.and_then(|d| recover_win::all_for(d, path)).and_then(|r| {
         let good: Vec<_> = r.snaps.iter().filter(|s| s.damage.is_none()).collect();
         let newest = good.iter().map(|s| s.ms).max()?;
@@ -97,13 +160,15 @@ pub(super) fn find(path: &Path, detail: String, autosave: Option<&Path>) -> Dama
     });
     let scan = super::repair::scan(path);
     let affected = vec![];
-    Damaged { path: path.to_path_buf(), detail, prev, snaps, since: None, affected, scan, opened: false }
+    Damaged { path: path.to_path_buf(), detail, prev, copies, snaps, since: None, affected, scan, opened: false }
 }
 
 /// Footer actions, the far-right (primary, Enter) first: the newest usable copy leads.
 pub(super) fn actions(d: &Damaged) -> Vec<Act> {
-    let mut v = match (&d.prev, d.snaps) {
-        (Some(p), Some((s, _))) if s > p.at => vec![Act::Snapshots, Act::OpenPrev],
+    // choosing an older copy does not move the buttons
+    let newest = d.copies.list().first().map(|k| k.at).or(d.prev.as_ref().map(|k| k.at));
+    let mut v = match (newest, d.snaps) {
+        (Some(at), Some((s, _))) if s > at => vec![Act::Snapshots, Act::OpenPrev],
         (Some(_), Some(_)) => vec![Act::OpenPrev, Act::Snapshots],
         (Some(_), None) => vec![Act::OpenPrev],
         (None, Some(_)) => vec![Act::Snapshots],
@@ -161,6 +226,11 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
     }
     let ru = a.sh.cat.lang == ddc_ui::Lang::Ru;
     let (c, th) = (&a.sh.cat, &a.sh.theme);
+    if d.copies.checking() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    let copies = d.copies.list();
+    let mut chosen = None;
     let acts = actions(&d);
     let body = lines(c, &d, ru);
     let mut pick = None;
@@ -176,6 +246,19 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
         kit::modal_title(ui, c.t(title));
         for l in &body {
             ui.label(RichText::new(l.as_str()).color(th.c("text.secondary")));
+            ui.add_space(space::XS);
+        }
+        if !copies.is_empty() {
+            let row_h = 2.0 * th.control_h(ddc_ui::theme::ControlSize::Medium);
+            kit::scroll_list(ui, "damaged_copies", 4, row_h, |ui| {
+                for k in &copies {
+                    let on = d.prev.as_ref().is_some_and(|p| p.path == k.path);
+                    let (date, size) = (recover_win::fmt_time(k.at), kit::fmt_size(c, k.bytes));
+                    if kit::banner::file_row(ui, th, on, &date, &size, &k.path.display().to_string()).clicked() {
+                        chosen = Some(k.clone());
+                    }
+                }
+            });
             ui.add_space(space::XS);
         }
         if d.scan.is_some() {
@@ -204,6 +287,9 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
             }
         });
     });
+    if chosen.is_some() {
+        d.prev = chosen;
+    }
     if pick.is_none() && m.should_close() {
         pick = Some(Act::Close);
     }
@@ -291,6 +377,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    fn checked(mut c: Copies) -> Vec<Kept> {
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(60);
+        while c.checking() {
+            assert!(web_time::Instant::now() < end, "the check did not end");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        c.list()
+    }
+
     /// A project saved twice and then damaged: its kept versions are offered, a damaged one is
     /// passed over.
     #[test]
@@ -308,12 +403,18 @@ mod tests {
         std::fs::write(&file, b"not a database").unwrap();
         let dm = find(&file, "file is not a database".into(), None);
         assert_eq!(dm.prev.as_ref().map(|k| &k.path), Some(&second.path));
+        let all = checked(dm.copies);
+        assert_eq!(all.iter().map(|k| &k.path).collect::<Vec<_>>(), [&second.path, &first.path], "newest first");
+        assert!(all[0].at > all[1].at && all.iter().all(|k| k.bytes > 0));
+        let dm = find(&file, "file is not a database".into(), None);
         assert_eq!(actions(&dm), vec![Act::OpenPrev, Act::Close]);
         let l = lines(&Catalog::new(Lang::En), &dm, false);
         assert!(l[1].contains("a.ddc"), "{}", l[1]);
         std::fs::write(&second.path, b"junk").unwrap();
         let dm = find(&file, "x".into(), None);
-        assert_eq!(dm.prev.map(|k| k.path), Some(first.path));
+        assert_eq!(dm.prev.map(|k| k.path), Some(first.path.clone()));
+        let all = checked(dm.copies);
+        assert_eq!(all.into_iter().map(|k| k.path).collect::<Vec<_>>(), [first.path], "no damaged copy");
         let _ = std::fs::remove_dir_all(&d);
     }
 
