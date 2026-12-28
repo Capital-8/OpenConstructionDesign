@@ -153,7 +153,7 @@
  "where.keys": "快捷键：{keys}",
  "where.show": "显示",
  "where.run": "运行",
- "whereis.arch.floor": "楼板、楼面、楼板平面、层楼板",
+ "whereis.arch.floor": "楼板、楼面、楼板平面、层楼板、地板、地面",
  "whereis.arch.component": "族、块、对象、家具、放置对象、插入对象",
  "whereis.arch.refplane": "构造线、参照线、基准线、轴线",
  "whereis.arch.room": "空间、面积、场所、房间标记、房间边界",
