@@ -40,6 +40,7 @@
  "origin.unknown": "no está en el historial",
  "origin.held": "Editado a mano: una nueva ejecución de la receta lo deja como está",
  "origin.rebuilt": "Una nueva ejecución de la receta lo reconstruye; edítelo a mano para conservarlo como está",
+ "origin.older_check": "Calculado con un método anterior. Ejecute la receta de nuevo: las secciones y el resultado pueden cambiar.",
  "origin.ai_values": "Valores rellenados por IA: {n}, sin verificar: {open}",
  "value_source.precise": "Familias de IA: cada medida indica su fuente",
  "value_source.precise_hint": "El asistente debe decir de dónde sale cada medida. Sin ese dato se rechaza la familia.",

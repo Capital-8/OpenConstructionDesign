@@ -40,6 +40,7 @@
  "origin.unknown": "finns inte i historiken",
  "origin.held": "Redigerad för hand: en omkörning av receptet lämnar den som den är",
  "origin.rebuilt": "En omkörning av receptet bygger om den; redigera den för hand för att behålla den som den är",
+ "origin.older_check": "Beräknat med en äldre metod. Kör receptet igen: tvärsnitt och resultat kan ändras.",
  "origin.ai_values": "Värden ifyllda av AI: {n}, inte verifierade: {open}",
  "value_source.badge": "src",
  "value_source.tip.title": "Värdets källa",

@@ -40,6 +40,7 @@
  "origin.unknown": "tidak ada dalam riwayat",
  "origin.held": "Diedit manual: menjalankan ulang resep membiarkannya apa adanya",
  "origin.rebuilt": "Menjalankan ulang resep membangunnya kembali; edit manual untuk mempertahankannya",
+ "origin.older_check": "Dihitung dengan metode lama. Jalankan ulang resep: penampang dan hasilnya dapat berubah.",
  "origin.ai_values": "Nilai yang diisi AI: {n}, belum diverifikasi: {open}",
  "value_source.badge": "src",
  "value_source.tip.title": "Sumber nilai",

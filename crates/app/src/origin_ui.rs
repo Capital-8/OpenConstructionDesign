@@ -13,6 +13,8 @@ use ddc_ui::theme::Role;
 pub struct Origin {
     /// Recipe name, part key, the part was edited by hand since the recipe built it.
     pub recipe: Option<(String, String, bool)>,
+    /// The load check of the recipe was made with an older method.
+    pub older_check: bool,
     pub made: Option<ddc_model::MadeBy>,
     /// (source file, GUID) of an imported element.
     pub import: Option<(String, String)>,
@@ -22,8 +24,10 @@ pub struct Origin {
 
 pub fn read(ed: &Editor, kind: &str, id: i64) -> Origin {
     let m = &ed.model;
+    let mut older_check = false;
     let recipe = m.recipe_of(kind, id).ok().flatten().and_then(|(rid, key)| {
         let r = m.recipe(rid).ok().flatten()?;
+        older_check = ddc_script::older_check(&r.script, r.version);
         let edited = m.recipe_held(rid).is_ok_and(|h| h.edited.contains(&key));
         Some((r.name, key, edited))
     });
@@ -31,6 +35,7 @@ pub fn read(ed: &Editor, kind: &str, id: i64) -> Origin {
     let ai: Vec<_> = srcs.iter().filter(|(_, s)| s.kind.by_ai()).collect();
     Origin {
         recipe,
+        older_check,
         made: m.made_by(kind, id).ok().flatten(),
         import: m.ext_guid(kind, id).ok().flatten(),
         ai_values: (ai.len(), ai.iter().filter(|(_, s)| !s.verified()).count()),
@@ -109,6 +114,9 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
         };
         ui.label(th.rich(Role::Caption, crate::tr_str(ru, key)).color(color));
     }
+    if o.older_check {
+        ui.label(th.rich(Role::Caption, crate::tr_str(ru, "origin.older_check")).color(th.c("warning")));
+    }
     let (n, open) = o.ai_values;
     if n > 0 {
         let (sn, so) = (n.to_string(), open.to_string());
@@ -156,6 +164,24 @@ mod tests {
             assert_eq!(set.len(), 4, "{lines:?}");
             assert!(lines.iter().all(|l| !l.contains("origin.")), "{lines:?}");
         }
+    }
+
+    #[test]
+    fn a_bridge_of_an_earlier_version_says_so_until_it_is_run_again() {
+        let (mut ed, w1, _) = crate::value_src_ui::test_editor();
+        let rec = ddc_model::Recipe {
+            id: 0,
+            name: "b".into(),
+            script: "bridge{span = 20}".into(),
+            params_json: "{}".into(),
+            hash: "h".into(),
+            version: 2,
+        };
+        let part = ddc_model::RecipePart { key: "p".into(), tbl: "wall".into(), el: w1 };
+        let id = ed.model.recipe_add(&rec, &[part]).unwrap();
+        assert!(read(&ed, "wall", w1).older_check);
+        ed.model.recipe_update(id, "{}", "h", ddc_script::STD_VERSION as i64, &[], &[], &[]).unwrap();
+        assert!(!read(&ed, "wall", w1).older_check);
     }
 
     #[test]

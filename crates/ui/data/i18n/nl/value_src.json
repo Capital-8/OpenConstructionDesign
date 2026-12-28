@@ -40,6 +40,7 @@
  "origin.unknown": "niet in de geschiedenis",
  "origin.held": "Handmatig bewerkt: een nieuwe run van het recept laat het ongewijzigd",
  "origin.rebuilt": "Een nieuwe run van het recept bouwt het opnieuw op; bewerk het handmatig om het te behouden",
+ "origin.older_check": "Berekend met een oudere methode. Voer het recept opnieuw uit: doorsneden en resultaat kunnen veranderen.",
  "origin.ai_values": "Door AI ingevulde waarden: {n}, niet geverifieerd: {open}",
  "value_source.badge": "bron",
  "value_source.tip.title": "Bron van de waarde",

@@ -40,6 +40,7 @@
  "origin.unknown": "ajaloos puudub",
  "origin.held": "Muudetud käsitsi: retsepti uuesti käivitamine jätab selle nii, nagu on",
  "origin.rebuilt": "Retsepti uuesti käivitamine ehitab selle uuesti; muuda käsitsi, et see jääks nii, nagu on",
+ "origin.older_check": "Arvutatud vanema meetodiga. Käivita retsept uuesti: ristlõiked ja tulemus võivad muutuda.",
  "origin.ai_values": "Tehisintellekti täidetud väärtusi: {n}, kontrollimata: {open}",
  "value_source.badge": "src",
  "value_source.tip.title": "Väärtuse allikas",
