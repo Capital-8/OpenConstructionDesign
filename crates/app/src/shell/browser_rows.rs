@@ -64,11 +64,8 @@ impl EditorApp {
     }
 
     fn open_level_plan(&mut self, id: i64) {
-        crate::sheet_view::deactivate();
-        crate::drafting_view::deactivate();
         self.ed.set_level(id);
-        self.view3d = false;
-        self.section = None;
+        self.show_plan();
     }
 
     /// The current browser row, if it still exists in the model.

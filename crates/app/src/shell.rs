@@ -1050,10 +1050,7 @@ impl EditorApp {
                 {
                     ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.plan.already"));
                 }
-                crate::sheet_view::deactivate();
-                crate::drafting_view::deactivate();
-                self.view3d = false;
-                self.section = None;
+                self.show_plan();
             }
             "view.3d" => {
                 if !crate::ai::ui::modes::left_tab()
@@ -1064,16 +1061,12 @@ impl EditorApp {
                 {
                     ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.v3d.already"));
                 }
-                crate::sheet_view::deactivate();
-                crate::drafting_view::deactivate();
-                self.view3d = true;
+                self.show_3d();
                 self.section = None;
             }
             "view.section" | "arch.section" => {
                 ed.start_section();
-                crate::drafting_view::deactivate();
-                self.view3d = false;
-                self.section = None;
+                self.show_plan();
             }
             "view.elevation" => {
                 ed.add_compass();
@@ -1115,7 +1108,7 @@ impl EditorApp {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
                 self.view.change_cut(|v| v.toggle_section_box(b));
-                self.view3d = true;
+                self.show_3d();
                 self.section = None;
             }
             "view.warnings" => self.warnings_open = !self.warnings_open,
@@ -1192,6 +1185,21 @@ impl EditorApp {
             self.sh.palette.note_used(id);
         }
         true
+    }
+
+    /// The plan of the current level on screen, over whatever was open.
+    pub(crate) fn show_plan(&mut self) {
+        crate::sheet_view::deactivate();
+        crate::drafting_view::deactivate();
+        self.view3d = false;
+        self.section = None;
+    }
+
+    /// The 3D view on screen: a sheet or a drafting view would keep covering it.
+    pub(crate) fn show_3d(&mut self) {
+        crate::sheet_view::deactivate();
+        crate::drafting_view::deactivate();
+        self.view3d = true;
     }
 
     /// Open a section/elevation view in a tab of the main view.

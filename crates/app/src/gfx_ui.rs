@@ -572,7 +572,7 @@ fn set_level(a: &mut EditorApp, l: PerfLevel) {
 fn set_style(a: &mut EditorApp, s: VisualStyle) {
     crate::view3d::focus::leave(&mut a.view);
     a.view.nav.style = s;
-    a.view3d = true;
+    a.show_3d();
 }
 
 fn h_plain(a: &mut EditorApp) {
