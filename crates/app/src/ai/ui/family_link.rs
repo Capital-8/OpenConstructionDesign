@@ -74,6 +74,10 @@ pub fn way(app: &mut EditorApp) -> Way {
             },
         },
     };
+    // a browser has no thread for the request: the chat carries it, with its own money check
+    if cfg!(target_arch = "wasm32") {
+        return Way::Chat;
+    }
     money(app).map_or(Way::Ready(link), Way::Money)
 }
 
