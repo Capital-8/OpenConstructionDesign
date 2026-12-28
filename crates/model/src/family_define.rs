@@ -218,13 +218,16 @@ fn axis(v: Option<&J>, path: &str, default: Option<Axis>) -> Result<Axis, Reject
     }
 }
 
+const RECT_HELP: &str = "rect is [x0, y0, x1, y1], two opposite corners (not a size), e.g. \"rect\": [0, 0, \"W\", \"D\"]; or by name {x, y, width, depth} from a corner, {cx, cy, width, depth} around the middle";
+const CIRCLE_HELP: &str = "circle is [cx, cy, r], r the radius, e.g. \"circle\": [0, 0, \"50mm\"]; or by name {cx, cy, radius} or {cx, cy, diameter}";
+
 fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     let o = obj(v, path)?;
     if let Some(r) = o.get("rect") {
-        return Ok(ProfileDef::Rect(exprs::<4>(Some(r), &format!("{path}/rect")).map_err(|e| rej(&e.path, format!("{}; e.g. \"rect\": [0, 0, \"W\", \"D\"]", e.msg)))?));
+        return Ok(ProfileDef::Rect(exprs::<4>(Some(r), &format!("{path}/rect")).map_err(|e| rej(&e.path, format!("{}; {RECT_HELP}", e.msg)))?));
     }
     if let Some(c) = o.get("circle") {
-        return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle")).map_err(|e| rej(&e.path, format!("{}; e.g. \"circle\": [0, 0, \"50mm\"]", e.msg)))?));
+        return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle")).map_err(|e| rej(&e.path, format!("{}; {CIRCLE_HELP}", e.msg)))?));
     }
     if let Some(p) = o.get("poly") {
         let path = format!("{path}/poly");
