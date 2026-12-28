@@ -26,6 +26,10 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
          PRIMARY KEY(comp, kind, ref));\
          CREATE TABLE IF NOT EXISTS opening_shape(opening INTEGER PRIMARY KEY, area REAL NOT NULL);",
     )?;
+    // 1: the hole of `opening_reveal`, measured with the walls; the component takes nothing itself
+    if !crate::schema::has_col(db, "host_cut", "reveal")? {
+        db.execute_batch("ALTER TABLE host_cut ADD COLUMN reveal INTEGER NOT NULL DEFAULT 0")?;
+    }
     Ok(())
 }
 
@@ -78,11 +82,11 @@ fn under(db: &Connection, level: i64, b: [f64; 4]) -> Result<Vec<(&'static str, 
     Ok(out)
 }
 
-/// Rewrites both tables. True when some instance cuts a host or a cut came or went: the recompute
-/// is then a full one.
+/// Rewrites both tables. True when some instance cuts a host by its own shape or such a cut came
+/// or went: the recompute is then a full one. A reveal couples nothing but its wall.
 pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     let fams = families(db)?;
-    let mut cuts: Vec<(i64, &'static str, i64)> = vec![];
+    let mut cuts: Vec<(i64, &'static str, i64, bool)> = vec![];
     let mut shaped: Vec<(i64, f64)> = vec![];
     let mut any = false;
     for f in fams {
@@ -108,17 +112,17 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
                 (CompHost::Wall(w), Some(o)) => {
                     // a hole that cannot be made keeps the rectangle
                     if let Some(a) = crate::components::host_voids(db, id).ok().and_then(|v| v.area) {
-                        cuts.push((id, "wall", w));
+                        cuts.push((id, "wall", w, false));
                         shaped.push((o, a));
                     }
                 }
-                (CompHost::Wall(w), None) => cuts.push((id, "wall", w)),
-                (CompHost::Floor(s), _) => cuts.push((id, "slab", s)),
-                (CompHost::Roof { id: r, .. }, _) => cuts.push((id, "roof", r)),
+                (CompHost::Wall(w), None) => cuts.push((id, "wall", w, false)),
+                (CompHost::Floor(s), _) => cuts.push((id, "slab", s, false)),
+                (CompHost::Roof { id: r, .. }, _) => cuts.push((id, "roof", r, false)),
                 (CompHost::Ceiling(_), _) => {}
                 (CompHost::None, _) => {
                     if let Some(b) = b {
-                        cuts.extend(under(db, level, b)?.into_iter().map(|(k, r)| (id, k, r)));
+                        cuts.extend(under(db, level, b)?.into_iter().map(|(k, r)| (id, k, r, false)));
                     }
                 }
             }
@@ -126,22 +130,22 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     }
     // a wall whose hole is not the rectangle takes the same way; a shape its family draws comes first
     for (comp, wall) in crate::opening_reveal::cutters(db)? {
-        any = true;
-        cuts.push((comp, "wall", wall));
+        cuts.push((comp, "wall", wall, true));
     }
     cuts.sort();
-    cuts.dedup();
+    cuts.dedup_by_key(|c| (c.0, c.1, c.2));
     shaped.sort_by_key(|s| s.0);
-    let old: Vec<(i64, String, i64)> = db
-        .prepare_cached("SELECT comp, kind, ref FROM host_cut ORDER BY comp, kind, ref")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+    let old: Vec<(i64, String, i64, bool)> = db
+        .prepare_cached("SELECT comp, kind, ref, reveal FROM host_cut ORDER BY comp, kind, ref")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let mut changed = false;
-    if old.len() != cuts.len() || old.iter().zip(&cuts).any(|(a, b)| (a.0, a.1.as_str(), a.2) != *b) {
-        changed = true;
+    let old: Vec<(i64, &str, i64, bool)> = old.iter().map(|c| (c.0, c.1.as_str(), c.2, c.3)).collect();
+    if old != cuts {
+        changed = !old.iter().filter(|c| !c.3).eq(cuts.iter().filter(|c| !c.3));
         db.execute("DELETE FROM host_cut", [])?;
         for c in &cuts {
-            db.execute("INSERT INTO host_cut VALUES (?1,?2,?3)", params![c.0, c.1, c.2])?;
+            db.execute("INSERT INTO host_cut VALUES (?1,?2,?3,?4)", params![c.0, c.1, c.2, c.3])?;
         }
     }
     let old: Vec<(i64, f64)> = db
