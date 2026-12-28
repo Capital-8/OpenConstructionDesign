@@ -140,7 +140,7 @@ fn parse(name: &str) -> Option<(i64, Option<u64>)> {
     if ms.is_empty() || !ms.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    Some((ms.parse().ok()?, hash))
+    Some((ms.parse::<i64>().ok().filter(|t| *t <= crate::file::LAST_STAMP_MS)?, hash))
 }
 
 /// When the kept version at `path` was kept (ms since the Unix epoch), from its file name.
