@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "टाइल ग्रिड",
+ "ceiling_grid.on": "टाइलें बिछाएँ",
+ "ceiling_grid.centred": "केंद्र से",
+ "ceiling_grid.corner": "कोने से",
+ "ceiling_grid.click": "क्लिक की जगह से",
+ "ceiling_grid.full": "पूरी टाइलें",
+ "ceiling_grid.cut": "कटी टाइलें",
+ "ceiling_grid.joints": "जोड़ों की लंबाई",
+ "ceiling_grid.centre": "ग्रिड को केंद्र में लाएँ",
+ "ceiling_grid.x": "आरंभ X",
+ "ceiling_grid.y": "आरंभ Y"
+}

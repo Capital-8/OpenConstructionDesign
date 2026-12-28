@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Раскладка плит",
+ "ceiling_grid.on": "Разложить плиты",
+ "ceiling_grid.centred": "По центру",
+ "ceiling_grid.corner": "От угла",
+ "ceiling_grid.click": "От места щелчка",
+ "ceiling_grid.full": "Целые плиты",
+ "ceiling_grid.cut": "Подрезанные плиты",
+ "ceiling_grid.joints": "Длина швов",
+ "ceiling_grid.centre": "Выровнять сетку по центру",
+ "ceiling_grid.x": "Начало X",
+ "ceiling_grid.y": "Начало Y"
+}

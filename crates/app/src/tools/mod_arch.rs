@@ -380,6 +380,11 @@ pub struct Opts {
     pub gap: f64,
     /// Pick mode: ceiling — click inside a wall loop; railing — along a stair.
     pub pick: bool,
+    /// Ceiling: tile grid, its module, m, and start (index into `ceiling::STARTS`); the
+    /// rotation is `rot_deg`.
+    pub grid: bool,
+    pub module: (f64, f64),
+    pub grid_start: usize,
     /// Truss: panel count, web pattern (0 diagonal, 1 reverse, 2 triangular), gabled chord.
     pub panels: usize,
     pub web: u8,
@@ -431,6 +436,9 @@ impl Opts {
             stair_shape: 0,
             gap: 0.1,
             pick: false,
+            grid: false,
+            module: (0.6, 0.6),
+            grid_start: 0,
             panels: 6,
             web: 0,
             pitched: false,

@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "กริดแผ่นฝ้า",
+ "ceiling_grid.on": "จัดวางแผ่น",
+ "ceiling_grid.centred": "กึ่งกลาง",
+ "ceiling_grid.corner": "จากมุม",
+ "ceiling_grid.click": "จากจุดที่คลิก",
+ "ceiling_grid.full": "แผ่นเต็ม",
+ "ceiling_grid.cut": "แผ่นตัด",
+ "ceiling_grid.joints": "ความยาวรอยต่อ",
+ "ceiling_grid.centre": "จัดกริดกึ่งกลาง",
+ "ceiling_grid.x": "จุดเริ่ม X",
+ "ceiling_grid.y": "จุดเริ่ม Y"
+}

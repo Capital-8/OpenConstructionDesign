@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Retícula de placas",
+ "ceiling_grid.on": "Colocar placas",
+ "ceiling_grid.centred": "Centrada",
+ "ceiling_grid.corner": "Desde una esquina",
+ "ceiling_grid.click": "Desde el clic",
+ "ceiling_grid.full": "Placas enteras",
+ "ceiling_grid.cut": "Placas cortadas",
+ "ceiling_grid.joints": "Longitud de juntas",
+ "ceiling_grid.centre": "Centrar la retícula",
+ "ceiling_grid.x": "Inicio X",
+ "ceiling_grid.y": "Inicio Y"
+}
