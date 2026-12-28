@@ -41,6 +41,7 @@ impl PureRun {
             wake: Arc::new(OnceLock::new()),
             memory: false,
             tools_now: Default::default(),
+            pictures: Default::default(),
         };
         let (mut core, conv) = open_core(init)?;
         // a file run takes an undo back on the copy it is saved from; it has no redo
