@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Riser may not exceed 16 cm in buildings without a lift and 18 cm in buildings with one."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Tread is computed from twice the riser plus the tread being 60 to 64 cm, but never below 27 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.tread"
@@ -97,6 +99,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Common stair flights and landings in housing are at least 1.2 m (1.5 m in other buildings), and not less than the escape width worked out under the fire regulation."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.sw"
@@ -128,6 +131,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs inside a single dwelling unit may be as narrow as 1.0 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.house.sw"
@@ -166,6 +170,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Occupied storeys need 2.6 m clear height (2.4 m where an aviation limit fixes the storey count); bathrooms, store rooms and passages may drop to 2.2 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.res.h"
@@ -201,6 +206,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "The same occupied-storey minimum of 2.6 m applies to offices."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.off.h"
@@ -237,6 +243,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Entrance corridor up to the main stair or lift is at least 1.5 m wide in ordinary buildings and 2.2 m in public buildings."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.acc.corr"
@@ -270,6 +277,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "In dwellings above four storeys the run from any point inside a unit to its exit door is capped at 20 m, or 30 m if the unit is sprinklered."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.egr.res"
@@ -302,6 +310,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Offices: 45 m to an exit with two escape directions and no sprinklers (75 m sprinklered); 15 m (30 m) when only one direction exists."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "tr.egr.off"

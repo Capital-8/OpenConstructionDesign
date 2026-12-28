@@ -9,6 +9,7 @@
     "doc": "intl-baseline",
     "clause": "stair.step"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -32,6 +33,7 @@
     "doc": "intl-baseline",
     "clause": "daylight.window_floor_ratio"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -65,6 +67,7 @@
     "doc": "intl-baseline",
     "clause": "circulation.residential"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "typology": [
@@ -101,6 +104,7 @@
     "doc": "intl-baseline",
     "clause": "circulation.office"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "typology": [
@@ -137,6 +141,7 @@
     "doc": "intl-baseline",
     "clause": "programme.storage_max"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "typology": [
@@ -172,6 +177,7 @@
     "doc": "intl-baseline",
     "clause": "egress.travel_max"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -196,6 +202,7 @@
     "doc": "intl-baseline",
     "clause": "programme.wet_core"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -220,6 +227,7 @@
     "doc": "intl-baseline",
     "clause": "programme.adjacency"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "typology": [
@@ -265,6 +273,7 @@
     "doc": "intl-baseline",
     "clause": "programme.house"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "typology": [
@@ -289,6 +298,7 @@
     "doc": "intl-baseline",
     "clause": "programme.apartment"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "typology": [
@@ -314,6 +324,7 @@
     "doc": "intl-baseline",
     "clause": "stair.headroom"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -336,6 +347,7 @@
     "doc": "intl-baseline",
     "clause": "door.width"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -358,6 +370,7 @@
     "doc": "intl-baseline",
     "clause": "door.clear_min.accessible"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -380,6 +393,7 @@
     "doc": "intl-baseline",
     "clause": "egress.occupant_area"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
@@ -414,6 +428,7 @@
     "doc": "intl-baseline",
     "clause": "corridor.width"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {
     "room_kind": [
@@ -440,6 +455,7 @@
     "doc": "intl-baseline",
     "clause": "guard.height"
    },
+   "status": "own",
    "severity": "warning",
    "applies": {},
    "check": {
