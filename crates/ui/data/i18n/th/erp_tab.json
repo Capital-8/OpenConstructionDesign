@@ -94,5 +94,8 @@
  "erp_revs.buy.none": "โครงการยังไม่มีการถอดปริมาณใน ERP",
  "erp_revs.buy.packages": "แพ็กเกจประมูลที่ได้รับผล: {n}",
  "erp_revs.buy.issued": "ออกแล้ว: {n}",
- "erp_revs.buy.same": "ปริมาณคงเดิม"
+ "erp_revs.buy.same": "ปริมาณคงเดิม",
+ "erp_el.no_price": "องค์ประกอบที่ไม่มีราคา: {n}",
+ "erp_el.other_rev": "องค์ประกอบที่ใช้ราคาจากรีวิชันอื่น: {n}",
+ "erp_el.all_priced": "ทุกองค์ประกอบในประมาณการมีราคา"
 }

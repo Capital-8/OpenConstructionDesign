@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Projektilla ei ole vielä määrälaskentaa ERP:ssä.",
  "erp_revs.buy.packages": "Muuttuvat tarjouspaketit: {n}",
  "erp_revs.buy.issued": "Jo lähetetty: {n}",
- "erp_revs.buy.same": "Määrät pysyvät samoina."
+ "erp_revs.buy.same": "Määrät pysyvät samoina.",
+ "erp_el.no_price": "Elementtejä ilman hintaa: {n}",
+ "erp_el.other_rev": "Elementtejä, joiden hinnat ovat toisesta revisiosta: {n}",
+ "erp_el.all_priced": "Kaikilla kustannusarvion elementeillä on hinta."
 }

@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "প্রকল্পের ERP-তে এখনও পরিমাণ হিসাব নেই।",
  "erp_revs.buy.packages": "প্রভাবিত দরপত্র প্যাকেজ: {n}",
  "erp_revs.buy.issued": "ইতিমধ্যে জারি: {n}",
- "erp_revs.buy.same": "পরিমাণ একই থাকে।"
+ "erp_revs.buy.same": "পরিমাণ একই থাকে।",
+ "erp_el.no_price": "দাম ছাড়া উপাদান: {n}",
+ "erp_el.other_rev": "অন্য সংশোধনের দামসহ উপাদান: {n}",
+ "erp_el.all_priced": "প্রাক্কলনের প্রতিটি উপাদানের দাম আছে।"
 }

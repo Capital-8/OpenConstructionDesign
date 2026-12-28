@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Das Projekt hat im ERP noch keine Mengenermittlung.",
  "erp_revs.buy.packages": "Betroffene Vergabepakete: {n}",
  "erp_revs.buy.issued": "Bereits ausgegeben: {n}",
- "erp_revs.buy.same": "Die Mengen bleiben gleich."
+ "erp_revs.buy.same": "Die Mengen bleiben gleich.",
+ "erp_el.no_price": "Elemente ohne Preis: {n}",
+ "erp_el.other_rev": "Elemente mit Preisen aus einer anderen Revision: {n}",
+ "erp_el.all_priced": "Jedes Element der Kalkulation hat einen Preis."
 }

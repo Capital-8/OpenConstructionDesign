@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Le projet n'a pas encore de métré dans l'ERP.",
  "erp_revs.buy.packages": "Lots concernés : {n}",
  "erp_revs.buy.issued": "Déjà lancés : {n}",
- "erp_revs.buy.same": "Les quantités restent les mêmes."
+ "erp_revs.buy.same": "Les quantités restent les mêmes.",
+ "erp_el.no_price": "Éléments sans prix : {n}",
+ "erp_el.other_rev": "Éléments avec des prix d'une autre révision : {n}",
+ "erp_el.all_priced": "Chaque élément du devis a un prix."
 }

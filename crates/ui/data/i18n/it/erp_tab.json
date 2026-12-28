@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Il progetto non ha ancora un computo nell'ERP.",
  "erp_revs.buy.packages": "Pacchetti di gara interessati: {n}",
  "erp_revs.buy.issued": "Già emessi: {n}",
- "erp_revs.buy.same": "Le quantità restano uguali."
+ "erp_revs.buy.same": "Le quantità restano uguali.",
+ "erp_el.no_price": "Elementi senza prezzo: {n}",
+ "erp_el.other_rev": "Elementi con prezzi di un'altra revisione: {n}",
+ "erp_el.all_priced": "Ogni elemento del computo ha un prezzo."
 }
