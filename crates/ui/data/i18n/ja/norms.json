@@ -38,7 +38,7 @@
  "ai.check.rule.unset": "ルール {1} を適用できませんでした: {2} が設定されていません",
  "norms.fields_missing": "一部のルールは、このプロジェクトにまだ存在しないプロジェクト パラメータを参照しています: {names}。",
  "norms.fields_add": "パラメータを追加",
- "norms.fields_add_tip": "部屋には用途と在室者、扉には EvacuationExit と Accessible を追加します。これらはプロパティパネルに表示されます。元に戻す 1 回で取り消せます。",
+ "norms.fields_add_tip": "部屋には用途と在室者、ドアには EvacuationExit と Accessible を追加します。これらはプロパティパネルに表示されます。元に戻す 1 回で取り消せます。",
  "norms.fields_added": "規範パラメータを追加しました",
  "norms.building": "建物 (階段幅ルール用)",
  "norms.class_none": "防火区分が未設定",
