@@ -321,10 +321,13 @@ pub const CATEGORIES: [&str; 25] = [
     "ref_plane",
 ];
 
-/// Catalog key of a category's name; doors and windows keep theirs with the filter's words.
+/// Catalog key of a category's name: the filter's own word where it has one (doors and windows have
+/// no other), else the selection's.
 pub fn category_label_key(category: &str) -> String {
     match category {
-        "door" | "window" => format!("flt.cat.{category}"),
+        "wall" | "door" | "window" | "curtain" | "floor" | "room" | "mass" | "mep" | "comp" | "anno" | "structure" => {
+            format!("flt.cat.{category}")
+        }
         _ => format!("selcat.{category}"),
     }
 }
@@ -549,7 +552,7 @@ mod tests {
 mod category_name_tests {
     #[test]
     fn every_category_has_a_name_in_every_language() {
-        for lang in ddc_ui::Lang::ALL {
+        for &lang in ddc_ui::Lang::ALL {
             let cat = ddc_ui::Catalog::new(lang);
             for c in super::CATEGORIES {
                 let key = super::category_label_key(c);
