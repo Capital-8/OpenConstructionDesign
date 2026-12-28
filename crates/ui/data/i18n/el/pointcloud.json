@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Ύψος {z} m",
  "pointcloud.floors": "Δάπεδα και οροφές που βρέθηκαν στη σάρωση",
  "pointcloud.floors_none": "Δεν βρέθηκε δάπεδο χωρίς επίπεδο.",
+ "pointcloud.slice_cancelled": "Η τομή της στάθμης ακυρώθηκε.",
+ "pointcloud.floors_cancelled": "Η αναζήτηση δαπέδων ακυρώθηκε.",
  "pointcloud.level_made": "Δημιουργήθηκε το επίπεδο {name} στο σαρωμένο δάπεδο",
  "pointcloud.loaded": "{name}: {n} σημεία",
  "pointcloud.loading": "Ανάγνωση {file}: {done} από {total}",

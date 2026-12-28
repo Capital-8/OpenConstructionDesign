@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Hoogte {z} m",
  "pointcloud.floors": "Vloeren en plafonds gevonden in de scan",
  "pointcloud.floors_none": "Geen vloer zonder verdieping gevonden.",
+ "pointcloud.slice_cancelled": "De doorsnede van het niveau is geannuleerd.",
+ "pointcloud.floors_cancelled": "Het zoeken naar vloeren is geannuleerd.",
  "pointcloud.level_made": "Verdieping {name} gemaakt op de gescande vloer",
  "pointcloud.loaded": "{name}: {n} punten",
  "pointcloud.loading": "{file} lezen: {done} van {total}",

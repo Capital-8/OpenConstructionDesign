@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Înălțime {z} m",
  "pointcloud.floors": "Pardoseli și tavane găsite în scanare",
  "pointcloud.floors_none": "Nu s-a găsit nicio pardoseală fără nivel.",
+ "pointcloud.slice_cancelled": "Calculul secțiunii nivelului a fost anulat.",
+ "pointcloud.floors_cancelled": "Căutarea pardoselilor a fost anulată.",
  "pointcloud.level_made": "Nivelul {name} creat la pardoseala scanată",
  "pointcloud.loaded": "{name}: {n} puncte",
  "pointcloud.loading": "Se citește {file}: {done} din {total}",
