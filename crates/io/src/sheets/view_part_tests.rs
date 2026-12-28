@@ -134,6 +134,52 @@ fn a_dependent_view_on_a_set_sheet_is_not_the_plan_of_the_set() {
     assert!(now.iter().any(|v| v.0 != vp && v.1.crop == plan.crop && v.1.center == plan.center), "the set's plan is back: {now:?}");
 }
 
+/// Past the outer edge of a part its notes reach as far as the annotation crop allows; the model
+/// and the match lines stay where they are.
+#[test]
+fn notes_of_a_part_reach_past_the_outer_edge_by_the_annotation_crop() {
+    use ddc_model::{AnnoShape, AnnoView, TextNote, ViewKey};
+    let (mut m, _, ids) = set();
+    let on = first_plan(&m, &ids);
+    let parts = placed(&m).unwrap();
+    let p = *parts.iter().find(|p| p.viewport == on[0].1).unwrap().part();
+    let ViewRef::Plan { level, .. } = on[0].2.view else { panic!("not a plan") };
+    let side = (0..4).find(|i| p.next[*i].is_none()).expect("an outer side");
+    let mid = [(p.own[0] + p.own[2]) / 2.0, (p.own[1] + p.own[3]) / 2.0];
+    // `d` mm at 1:50 past the outer edge, in the middle of it
+    let out = |d: f64| {
+        let mut q = mid;
+        q[side % 2] = p.crop[side] + d * 0.05 * if side < 2 { -1.0 } else { 1.0 };
+        (q[0], q[1])
+    };
+    m.add_anno(AnnoView::Plan(level), &AnnoShape::Text(TextNote::new(out(12.0), "far")), None, None).unwrap();
+    m.add_anno(AnnoView::Plan(level), &AnnoShape::Line { pts: vec![(mid[0], mid[1]), out(60.0)], closed: false }, None, None).unwrap();
+    // how many sheets show the note, and how far past the edge drawn lines and the model reach, mm
+    let seen = |m: &Model| {
+        let notes: usize = on.iter().map(|v| texts(m, v.0).iter().filter(|t| *t == "far").count()).sum();
+        let c = compose_sheet(m, on[0].0, &ctx()).unwrap();
+        let k = m.viewports(on[0].0).unwrap().iter().position(|v| v.0 == on[0].1).unwrap();
+        let (sc, mc, s) = c.drawing.transforms[k];
+        let edge = sc[side % 2] + (p.crop[side] - mc[side % 2]) / s;
+        let reach = |of: &[usize]| {
+            let marks = c.drawing.marks.iter().filter(|(v, x)| *v == Some(k) && of.contains(&crate::sheets::mask::layer_of(x)) && !matches!(x, Mark::Text { .. }));
+            marks.map(mark_reach(side, edge)).fold(0.0, f64::max)
+        };
+        (notes, reach(&[DETAIL, NOTES]), reach(&[crate::sheets::CUT]))
+    };
+    let (none, line, model) = seen(&m);
+    assert!(none == 0 && line < 1e-6 && model < 1e-6, "as before: {none} {line} {model}");
+    m.set_annotation_crop(ViewKey::Plan(level), Some(30.0)).unwrap();
+    let (one, line, model) = seen(&m);
+    assert_eq!(one, 1, "the note stands on one part");
+    assert!((line - 30.0).abs() < 0.01, "the line ends at the annotation crop: {line}");
+    assert!(model < 1e-6, "the model ends at the region: {model}");
+}
+
+fn mark_reach(side: usize, edge: f64) -> impl Fn(&(Option<usize>, Mark)) -> f64 {
+    move |(_, x)| if side < 2 { edge - mark_box(x)[side] } else { mark_box(x)[side] - edge }
+}
+
 #[test]
 fn a_view_that_fits_is_left_whole() {
     let (mut m, _) = building(2).unwrap();

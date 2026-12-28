@@ -355,7 +355,8 @@ pub(super) fn lone_view(
     go_on()?;
     match part {
         Some(p) => {
-            p.placed.clip(&mut dr, 0, rect);
+            let areas = d.prims.iter().any(|q| matches!(q, ViewPrim::AreaFill { .. }));
+            p.placed.clip(&mut dr, 0, rect, p.more, areas);
             p.placed.match_lines(&mut dr, 0, rect, ctx);
         }
         None if clip => dr.clip(0, rect),
@@ -1154,7 +1155,8 @@ fn elevation_title(s: &SectionSpec, grids: &[GridAxis], text: &dyn Fn(&str) -> S
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Crop {
     Building,
-    View([f64; 4]),
+    /// The view's own crop region and how far its annotations stand past it, sheet mm.
+    View([f64; 4], f64),
     /// A part of the view at a larger scale: the viewport's own crop.
     Own([f64; 4]),
 }
@@ -1187,8 +1189,8 @@ fn building_only(d: &PlanView, site: &Site) -> (PlanView, bool) {
 }
 
 /// The crop region of a view: of a plan by its level, of a section or elevation by the view of
-/// the model it updates (same kind and name).
-fn view_crop(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>) -> Result<Option<[f64; 4]>, SheetError> {
+/// the model it updates (same kind and name); with its annotation crop, mm.
+fn view_crop(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>) -> Result<Option<([f64; 4], f64)>, SheetError> {
     let key = match (view, spec) {
         (DsetRef::Plan { level, .. }, _) => ViewKey::Plan(*level),
         (DsetRef::Def(_), Some(s)) => {
@@ -1200,14 +1202,15 @@ fn view_crop(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>) -> Result<Op
         }
         (DsetRef::Def(_), None) => return Ok(None),
     };
-    m.view_crop(key).map_err(me)
+    let Some(c) = m.view_crop(key).map_err(me)? else { return Ok(None) };
+    Ok(Some((c, m.annotation_crop(key).map_err(me)?.unwrap_or(0.0))))
 }
 
 /// The drawing an item shows and its crop: the view's own crop region if it has one, else the
 /// building without the site elements around it.
 fn framed(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>, d: &PlanView, site: &Site) -> Result<(PlanView, Option<Crop>), SheetError> {
-    if let Some(c) = view_crop(m, view, spec)? {
-        return Ok((d.clone(), Some(Crop::View(c))));
+    if let Some((c, more)) = view_crop(m, view, spec)? {
+        return Ok((d.clone(), Some(Crop::View(c, more))));
     }
     let (b, cut) = building_only(d, site);
     Ok((b, cut.then_some(Crop::Building)))
@@ -1239,6 +1242,8 @@ pub fn building_crop(m: &Model, s: &SheetDef, v: &ViewportDef, ctx: &Ctx) -> Res
 pub(super) struct PartOf {
     placed: super::view_part::PlacedPart,
     whole: std::rc::Rc<PlanView>,
+    /// How far annotations stand past the view, sheet mm.
+    more: f64,
 }
 
 struct Item {
@@ -1274,7 +1279,7 @@ pub(super) fn go_on() -> Result<(), SheetError> {
 /// bounds the footprint from below, so a scale it does not fit at is not composed.
 fn may_fit(i: &Item, scale: f64, reg: &Region) -> bool {
     let b = match i.crop {
-        Some(Crop::View(c) | Crop::Own(c)) => c,
+        Some(Crop::View(c, _) | Crop::Own(c)) => c,
         _ => extent(&i.draw),
     };
     let k = 1000.0 / scale;
@@ -1294,7 +1299,11 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
     go_on()?;
     step::interrupt()?;
     let crop = crop_box(i, scale, std, pens, ctx)?;
-    let f = foot_of(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop, i.part.as_ref())?;
+    let mut f = foot_of(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop, i.part.as_ref())?;
+    // room for what stands past the crop; a part is drawn with it
+    if let Some(Crop::View(_, more)) = i.crop {
+        f = Foot { l: f.l + more, r: f.r + more, b: f.b + more, t: f.t + more };
+    }
     count::measured();
     if !i.redrawn && i.seen.borrow().is_empty() {
         count::step();
@@ -1322,7 +1331,7 @@ fn crop_at(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &
 fn crop_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
     match i.crop {
         None => Ok(None),
-        Some(Crop::View(c) | Crop::Own(c)) => Ok(Some(c)),
+        Some(Crop::View(c, _) | Crop::Own(c)) => Ok(Some(c)),
         Some(Crop::Building) => whole_box(i, scale, std, pens, ctx).map(Some),
     }
 }
@@ -2139,7 +2148,7 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
     let drawn = lay.at(i, scale)?;
     let i = drawn.as_deref().unwrap_or(i);
     let all = match i.crop {
-        Some(Crop::View(c) | Crop::Own(c)) => c,
+        Some(Crop::View(c, _) | Crop::Own(c)) => c,
         _ => whole_box(i, scale, lay.std, lay.pens, lay.ctx)?,
     };
     let mm = scale / 1000.0;
@@ -2168,7 +2177,7 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
                     let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm) else {
                         continue;
                     };
-                    let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, lay)).collect();
+                    let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, scale, lay)).collect();
                     let feet = items.iter().map(|x| lay.foot(x, scale)).collect::<Result<Vec<_>, _>>()?;
                     let one = feet.iter().fold(Foot { l: 0.0, r: 0.0, b: 0.0, t: 0.0 }, |a, f| Foot { l: a.l.max(f.l), r: a.r.max(f.r), b: a.b.max(f.b), t: a.t.max(f.t) });
                     // where one place for all does not do, the parts of a row stand level and those of a column flush
@@ -2205,14 +2214,17 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
 }
 
 /// Part `k` of view `i` as an item of its own.
-fn part_item(i: &Item, k: usize, part: &ddc_model::view_parts::Part, parts: &[ddc_model::view_parts::Part], whole: &std::rc::Rc<PlanView>, lay: &stage::Lay) -> Item {
+fn part_item(i: &Item, k: usize, part: &ddc_model::view_parts::Part, parts: &[ddc_model::view_parts::Part], whole: &std::rc::Rc<PlanView>, scale: f64, lay: &stage::Lay) -> Item {
     let title = (lay.ctx.text)("dset.part.title");
+    let more = if let Some(Crop::View(_, more)) = i.crop { more } else { 0.0 };
+    let mut draw = ddc_model::view_parts::show(&i.draw, &part.past(more * scale / 1000.0));
+    draw.bbox = part.crop;
     Item {
         view: i.view,
         title: title.replace("{name}", &i.title).replace("{n}", &(k + 1).to_string()).replace("{total}", &parts.len().to_string()),
-        draw: ddc_model::view_parts::show(&i.draw, part),
+        draw,
         crop: Some(Crop::Own(part.crop)),
-        part: Some(PartOf { placed: super::view_part::PlacedPart::planned(k, parts), whole: whole.clone() }),
+        part: Some(PartOf { placed: super::view_part::PlacedPart::planned(k, parts), whole: whole.clone(), more }),
         seen: Default::default(),
         shows: i.shows.clone(),
         marks: i.marks.clone(),

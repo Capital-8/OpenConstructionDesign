@@ -36,6 +36,18 @@ impl Part {
         self.faces(p) && (0..2).all(|x| q[x] >= c[x] - E && q[x] <= c[x + 2] + E)
     }
 
+    /// The part where annotations may stand `m` past the view: farther out at the sides that have
+    /// no neighbour, the same at its match lines.
+    pub fn past(&self, m: f64) -> Part {
+        let mut p = *self;
+        for i in (0..4).filter(|i| self.next[*i].is_none()) {
+            let d = if i < 2 { -m } else { m };
+            p.own[i] += d;
+            p.crop[i] += d;
+        }
+        p
+    }
+
     /// Point `p` of this part moved off its match lines, so a room name about it stands clear: by
     /// the overlap in height, by half as much again in width. It stays where another of the
     /// `names` stands closer to the new place than the room it needs.

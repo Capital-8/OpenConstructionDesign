@@ -38,6 +38,18 @@ fn long_plan() -> PlanView {
 
 const ALL: B = [-3.0, -4.0, 62.0, 15.0];
 
+#[test]
+fn past_the_view_a_part_grows_only_where_it_has_no_neighbour() {
+    let p = Part { own: [0.0, 0.0, 10.0, 8.0], crop: [0.0, 0.0, 10.5, 8.0], next: [None, None, Some(1), None] };
+    let q = p.past(1.0);
+    assert_eq!((q.own, q.crop), ([-1.0, -1.0, 10.0, 9.0], [-1.0, -1.0, 10.5, 9.0]));
+    assert_eq!(p.past(0.0), p);
+    let note = |at: P| PlanView { prims: vec![room(1, at)], bbox: ALL };
+    assert!(show(&note((-0.5, 4.0)), &p).prims.is_empty());
+    assert_eq!(show(&note((-0.5, 4.0)), &q).prims.len(), 1);
+    assert!(show(&note((10.2, 4.0)), &q).prims.is_empty(), "past the match line it is the neighbour's");
+}
+
 fn parts(d: &PlanView, n: usize) -> Vec<Part> {
     split(d, ALL, n, 1, (28.0, 20.0), 1.0, 0.1).unwrap()
 }

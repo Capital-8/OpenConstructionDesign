@@ -1083,10 +1083,14 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if let Some(c) = &content {
             super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text, ctx.units)?;
         }
-        wholes.push(part_of(*vid).map(|p| {
-            let part = ddc_model::view_parts::show(&d, p.part());
-            std::mem::replace(&mut d, part)
-        }));
+        wholes.push(match part_of(*vid) {
+            Some(p) => {
+                let past = annotation_crop(m, &v.view)? * v.scale / 1000.0;
+                let part = ddc_model::view_parts::show(&d, &p.part().past(past));
+                Some(std::mem::replace(&mut d, part))
+            }
+            None => None,
+        });
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
         notes.push(note);
@@ -1181,13 +1185,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             };
             super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
         }
+        let areas = d.prims.iter().any(|p| matches!(p, ddc_model::ViewPrim::AreaFill { .. }));
         match part {
             Some(p) => {
-                p.clip(&mut dr, k, rects[k]);
+                p.clip(&mut dr, k, rects[k], annotation_crop(m, &v.view)?, areas);
                 p.match_lines(&mut dr, k, rects[k], ctx);
             }
             None if v.crop.is_some() => {
-                let areas = d.prims.iter().any(|p| matches!(p, ddc_model::ViewPrim::AreaFill { .. }));
                 dr.clip_view(k, rects[k], annotation_crop(m, &v.view)?, areas);
             }
             None => {}
