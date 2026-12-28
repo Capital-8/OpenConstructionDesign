@@ -10,7 +10,7 @@ use serde_json::json;
 
 /// One elem_set on a plan of its own (a fresh preview each time), then the step's executor on
 /// the editor's model and one undo: the value before, after, and back.
-fn set_undo<T: PartialEq + std::fmt::Debug>(ed: &mut Editor, target: &str, name: &str, value: &str, read: impl Fn(&Model) -> T) -> (T, T) {
+pub(super) fn set_undo<T: PartialEq + std::fmt::Debug>(ed: &mut Editor, target: &str, name: &str, value: &str, read: impl Fn(&Model) -> T) -> (T, T) {
     let before = read(&ed.model);
     let mut r = PureRun::of_editor(ed, "doc_edit");
     let o = r.call("elem_set", &json!({"title": "t", "ref": target, "name": name, "value": value}));
