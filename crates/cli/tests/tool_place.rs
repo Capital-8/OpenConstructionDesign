@@ -41,7 +41,7 @@ impl Project {
         if let Some(t) = to {
             a.extend(["--out".to_string(), s(&self.file(t))]);
         }
-        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(&a).arg("--quiet").output().unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(&a).arg("--quiet").output().unwrap();
         let t = text_of(&o);
         assert_eq!(o.status.code(), Some(0), "{name}: {t}");
         t

@@ -13,7 +13,7 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn ddc_in(cwd: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ddc"))
+    Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .current_dir(cwd)
         .args(args)
         .arg("--quiet")

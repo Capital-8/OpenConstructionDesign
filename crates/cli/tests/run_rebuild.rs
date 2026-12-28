@@ -35,7 +35,7 @@ fn a_rerun_of_walls_and_doors_keeps_ids_and_hand_changes() {
     std::fs::write(&lua, SCRIPT).unwrap();
     let out = out.to_str().unwrap();
     let run = |n: u32, h: f64| {
-        let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
             .args(["run", "--new", lua.to_str().unwrap(), "--out", out, "--update", "--quiet"])
             .args(["--param", &format!("n={n}"), "--param", &format!("h={h}")])
             .output()
@@ -84,6 +84,7 @@ fn ddc(dir: &str, name: &str, script: &str, args: &[&str]) -> (bool, String) {
     std::fs::write(&lua, script).unwrap();
     let out = d.join("m.ddc");
     let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"));
+    c.env("DDC_NO_USER_NOTE", "1");
     c.args(["run", "--new", lua.to_str().unwrap(), "--out", out.to_str().unwrap(), "--update", "--quiet"]);
     for a in args {
         match a.starts_with("--") {
