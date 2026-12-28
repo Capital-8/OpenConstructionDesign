@@ -44,7 +44,7 @@ fn asks(erp: &MockErp) -> usize {
 pub(crate) fn wait(a: &mut EditorApp) {
     let ctx = egui::Context::default();
     let end = Instant::now() + Duration::from_millis(600);
-    while Instant::now() < end || panel::busy(a) {
+    while Instant::now() < end || panel::busy(a) || panel::closing(a) {
         assert!(end.elapsed() < Duration::from_secs(60), "the worker never came back");
         panel::frame_work(a, &ctx);
         std::thread::sleep(Duration::from_millis(10));
@@ -299,8 +299,8 @@ fn a_link_file_of_another_project_ends_the_first_link() {
     opened(&mut a, &link(&two, &d));
     ask::answer(&mut a, true);
     assert!(!panel::linked(&a), "ended before the next connection");
-    assert!(erp.state().requests.iter().any(|q| q.method == "DELETE" && q.path.contains("/lock")));
     wait(&mut a);
+    assert!(erp.state().requests.iter().any(|q| q.method == "DELETE" && q.path.contains("/lock")));
     assert!(panel::linked(&a));
     assert!(erp.state().uploads.is_empty() && two.state().uploads.is_empty());
 }
@@ -413,6 +413,99 @@ fn check_status_shows_the_decision_of_the_erp_and_sends_nothing() {
     panel::check_status(&mut a);
     wait(&mut a);
     assert_eq!(panel::last_of(a.erp.session.as_ref().unwrap()).unwrap().status, "rejected");
+}
+
+/// The same project again: its old lock goes back before the new one is taken, never after.
+#[test]
+fn connecting_again_keeps_the_new_lock() {
+    let (erp, _d, mut a) = linked_app("again");
+    let work = a.erp.session.as_ref().unwrap().work.clone();
+    let p = work.join("model.ddc");
+    a.ed.save_project_as(&p).unwrap();
+    panel::frame_work(&mut a, &egui::Context::default());
+    panel::disconnect(&mut a);
+    assert!(!panel::linked(&a));
+    panel::ask_resume(&mut a, work);
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(panel::blocked(&a).is_none(), "{:?}", panel::blocked(&a));
+    let st = erp.state();
+    let locks: Vec<&str> = st.requests.iter().filter(|q| q.path.ends_with("/lock")).map(|q| q.method.as_str()).collect();
+    assert_eq!(locks, ["POST", "DELETE", "POST"]);
+}
+
+/// A lost project is asked for on the worker, and the page can send again.
+#[test]
+fn a_lost_project_is_taken_again_without_the_window_waiting() {
+    let (_erp, _d, mut a) = linked_app("relock");
+    a.erp.session.as_mut().unwrap().lock_lost();
+    assert!(panel::blocked(&a).is_some());
+    panel::relock(&mut a);
+    assert!(panel::busy(&a), "asked on the worker");
+    wait(&mut a);
+    assert!(panel::blocked(&a).is_none(), "{:?}", panel::blocked(&a));
+}
+
+/// The linked project with its file in the work folder: revisions and work status can be read.
+fn foldered(name: &str) -> (MockErp, EditorApp) {
+    let (erp, _d, mut a) = linked_app(name);
+    let work = a.erp.session.as_ref().unwrap().work.clone();
+    a.ed.save_project_as(&work.join("model.ddc")).unwrap();
+    a.erp_progress.keys = Some(a.erp.tokens.0.clone());
+    reads(&mut a);
+    (erp, a)
+}
+
+/// Frames until nothing is read any more.
+fn reads(a: &mut EditorApp) {
+    let ctx = egui::Context::default();
+    let end = Instant::now() + Duration::from_secs(60);
+    for i in 0.. {
+        panel::frame_work(a, &ctx);
+        crate::erp_revisions::frame(a, &ctx);
+        crate::erp_progress::frame(a, &ctx);
+        if i > 2 && crate::erp_progress::view(a).is_none() && crate::erp_revisions::view(a).is_none() {
+            return;
+        }
+        assert!(Instant::now() < end, "the reading does not end");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn status_asks(erp: &MockErp) -> usize {
+    erp.state().requests.iter().filter(|q| q.path.contains("/element-status")).count()
+}
+
+/// An ERP without work status is asked once; after that the button is off and says why. While
+/// connected, its address is not asked about a second time.
+#[test]
+fn an_erp_without_work_status_is_asked_once() {
+    let (erp, mut a) = foldered("nostatus");
+    erp.state().no_status = true;
+    assert_eq!(crate::erp_progress::ask_off(&a), None);
+    crate::erp_progress::ask(&mut a);
+    assert_eq!(ask::asked(&a), None, "the person said yes to this address already");
+    reads(&mut a);
+    assert_eq!(status_asks(&erp), 1);
+    assert_eq!(crate::erp_progress::ask_off(&a), Some("erp_status.no_route"));
+    crate::erp_progress::ask(&mut a);
+    reads(&mut a);
+    assert_eq!(status_asks(&erp), 1, "not asked again");
+}
+
+/// Cancel lets go of a reading at once; the next one works.
+#[test]
+fn cancel_stops_reading_the_work_status_at_once() {
+    let (erp, mut a) = foldered("stopread");
+    crate::erp_progress::ask(&mut a);
+    panel::frame_work(&mut a, &egui::Context::default());
+    assert!(crate::shell::tasks_ui::running(&a), "the task card shows it");
+    crate::shell::tasks_ui::cancel(&mut a);
+    assert!(crate::erp_progress::view(&a).is_none() && a.erp_progress.book.is_none());
+    crate::erp_progress::ask(&mut a);
+    reads(&mut a);
+    assert!(a.erp_progress.book.is_some());
+    assert!(status_asks(&erp) >= 1);
 }
 
 /// Review before any check: one press checks, and the list of what goes opens by itself.

@@ -7,7 +7,6 @@
 use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use ddc_link::{ErpUrl, StatusBook};
@@ -20,6 +19,7 @@ use crate::ai::view_state;
 use crate::ai::view_tools::{Legend, ViewCmd};
 use crate::erp_panel::page::say;
 use crate::erp_revisions::fetch;
+use crate::jobs::{self, Poll};
 use crate::link::erp_status as es;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
@@ -42,10 +42,19 @@ const MODES: [(Mode, &str); 4] = [
     (Mode::Day, "erp_status.mode.day"),
 ];
 
+/// The answer of an ERP: one without the route says so once and is not asked again.
+enum Told {
+    Book(StatusBook),
+    NoRoute,
+}
+
 struct Job {
     model: u64,
-    rx: Receiver<Result<StatusBook, String>>,
+    run: jobs::Job<Told>,
 }
+
+const TITLE: &str = "erp_revs.busy";
+const STAGES: &[&str] = &["erp.step.connect", "erp_status.step"];
 
 #[derive(Default)]
 pub struct State {
@@ -57,6 +66,10 @@ pub struct State {
     pub(crate) keys: Option<Arc<dyn ddc_link::TokenStore>>,
     job: Option<Job>,
     failed: Option<String>,
+    /// This ERP has no work status: asked once for a connection, not at every press.
+    pub(crate) no_route: bool,
+    /// A session was open at the last look; a new one may lead to a newer ERP.
+    session: bool,
     pub(crate) book: Option<Arc<StatusBook>>,
     pub(crate) mode: Mode,
     /// Day of the 4D view, days since 1970-01-01.
@@ -138,6 +151,11 @@ fn its_own(a: &EditorApp, path: &Path) -> bool {
 fn watch_model(a: &mut EditorApp, s: &mut State) {
     let model = a.ed.project_id();
     let path = a.ed.project.path().map(Path::to_path_buf);
+    let session = crate::link::panel::linked(a);
+    if session && !s.session {
+        s.no_route = false;
+    }
+    s.session = session;
     if model == s.model && path == s.path {
         return;
     }
@@ -147,24 +165,32 @@ fn watch_model(a: &mut EditorApp, s: &mut State) {
         view_state::apply(a, &ViewCmd::Reset);
     }
     // what was read belongs to the project of that address
-    *s = State { model, path, base, project, keys: s.keys.take(), ..State::default() };
+    *s = State { model, path, base, project, session, keys: s.keys.take(), ..State::default() };
 }
 
 fn poll(s: &mut State, ctx: &egui::Context) {
-    let Some(job) = &s.job else { return };
-    let got = match job.rx.try_recv() {
-        Ok(m) => m,
-        Err(TryRecvError::Empty) => {
+    let Some(job) = &mut s.job else { return };
+    let got = match job.run.poll() {
+        Poll::Done(m) => Ok(m),
+        Poll::Failed(e) => Err(e),
+        Poll::Running => {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
             return;
         }
-        Err(TryRecvError::Disconnected) => Err(crate::jobs::internal_error()),
+        Poll::Cancelled => {
+            s.job = None;
+            return;
+        }
     };
     let ours = job.model == s.model;
     s.job = None;
     match got {
         _ if !ours => {}
-        Ok(b) => {
+        Ok(Told::NoRoute) => {
+            s.no_route = true;
+            s.failed = None;
+        }
+        Ok(Told::Book(b)) => {
             let (lo, hi) = day_range(&b).unwrap_or((s.day, s.day));
             s.day = s.day.clamp(lo, hi.max(lo));
             s.book = Some(Arc::new(b));
@@ -208,40 +234,103 @@ fn retint(a: &mut EditorApp, s: &mut State) {
 fn ask_erp(a: &mut EditorApp, s: &State) {
     let Some(base) = s.base.clone().filter(|_| s.job.is_none()) else { return };
     let (model, project, shown) = (s.model, s.project.clone(), base.clone());
-    let _ = crate::link::ask::before_connect(a, &shown, "erp_status.sure", move |a| {
+    let go = move |a: &mut EditorApp| {
         let mut s = std::mem::take(&mut a.erp_progress);
         if s.model == model && s.base.as_ref() == Some(&base) && s.project == project {
             connect(a, &mut s, base);
         }
         a.erp_progress = s;
-    });
+    };
+    let _ = crate::link::ask::before_connect(a, &shown, "erp_status.sure", go);
+}
+
+/// "Progress and cost" of the ERP tab: the page, and the values read again.
+pub(crate) fn ask(a: &mut EditorApp) {
+    crate::erp_panel::show(a);
+    let s = std::mem::take(&mut a.erp_progress);
+    ask_erp(a, &s);
+    a.erp_progress = s;
+}
+
+/// Text key of why the values cannot be read now.
+pub(crate) fn ask_off(a: &EditorApp) -> Option<&'static str> {
+    let s = &a.erp_progress;
+    if !linked(a, s) {
+        return Some("erp_tab.off.not_from_erp");
+    }
+    if s.job.is_some() {
+        return Some(TITLE);
+    }
+    s.no_route.then_some("erp_status.no_route")
+}
+
+/// Page of the one selected element in the ERP; the text key says why there is none.
+pub(crate) fn element_url(a: &EditorApp) -> Result<String, &'static str> {
+    let s = &a.erp_progress;
+    if !linked(a, s) {
+        return Err("erp_tab.off.not_from_erp");
+    }
+    if s.no_route {
+        return Err("erp_status.no_route");
+    }
+    if s.book.is_none() {
+        return Err("erp_tab.off.no_status");
+    }
+    if crate::link::pick::keys_of_selection(&a.ed).len() != 1 {
+        return Err("erp_status.card.none");
+    }
+    let url = picked(a, s).and_then(|(_, e)| e.open_url(s.base.as_deref()?));
+    url.ok_or("erp_status.open_off")
+}
+
+/// The running request for the status bar and the task card.
+pub fn view(a: &EditorApp) -> Option<jobs::JobView> {
+    a.erp_progress.view()
+}
+
+pub fn cancel(a: &mut EditorApp) {
+    a.erp_progress.stop();
+}
+
+impl State {
+    fn view(&self) -> Option<jobs::JobView> {
+        self.job.as_ref().map(|j| j.run.view(STAGES, None))
+    }
+
+    /// Nothing is sent or locked, so Cancel lets go at once; the worker ends by itself.
+    fn stop(&mut self) {
+        if let Some(j) = self.job.take() {
+            j.run.cancel();
+            jobs::record_end(TITLE, jobs::Ended::Cancelled, None);
+        }
+    }
 }
 
 pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
-    if s.job.is_some() || !linked(a, s) {
+    if s.job.is_some() || s.no_route || !linked(a, s) {
         return;
     }
     let Some(project) = s.project.clone() else { return };
     let no_key = a.sh.cat.t("erp_revs.no_key");
-    let no_route = a.sh.cat.t("erp_status.no_route");
     let keys = s.keys.clone().unwrap_or_else(|| Arc::new(ddc_link::OsKeyring));
-    let (tx, rx) = mpsc::channel();
-    let run = move || {
-        let got = (|| {
-            let url = ErpUrl::parse(&base).map_err(|e| e.to_string())?;
-            let l = ddc_link::resume(&url, &project, &*keys).map_err(|e| e.to_string())?.ok_or(no_key)?;
-            l.client.element_status(&project).map_err(|e| match e {
-                ddc_link::LinkError::NotFound(_) => no_route,
-                e => e.to_string(),
-            })
-        })();
-        let _ = tx.send(got);
-    };
     s.failed = None;
-    match crate::jobs::spawn_guarded("erp-status", run, |_| ()) {
-        Ok(_) => s.job = Some(Job { model: s.model, rx }),
-        Err(e) => s.failed = Some(e.to_string()),
-    }
+    let run = jobs::Job::spawn(TITLE, move |c| {
+        c.phase(STAGES[0], 0.0, 0.1);
+        let url = ErpUrl::parse(&base).map_err(|e| e.to_string())?;
+        let l = ddc_link::resume(&url, &project, &*keys).map_err(|e| e.to_string())?.ok_or(no_key)?;
+        c.phase(STAGES[1], 0.1, 1.0);
+        let on = |done, total| {
+            c.set_total(total);
+            c.set(done);
+            !c.is_cancelled()
+        };
+        match l.client.element_status_with(&project, &on) {
+            Ok(b) => Ok(Told::Book(b)),
+            Err(ddc_link::LinkError::NotFound(_)) => Ok(Told::NoRoute),
+            Err(e) => Err(e.to_string()),
+        }
+    });
+    s.job = Some(Job { model: s.model, run });
 }
 
 fn linked(a: &EditorApp, s: &State) -> bool {
@@ -262,6 +351,7 @@ fn note(ui: &mut Ui, a: &EditorApp, text: &str) {
 
 enum Act {
     Ask,
+    Stop,
     Mode(Mode),
     Day(i64),
     Open(String),
@@ -277,6 +367,7 @@ fn section(ui: &mut Ui, a: &mut EditorApp) {
             for act in acts {
                 match act {
                     Act::Ask => ask_erp(a, &s),
+                    Act::Stop => s.stop(),
                     Act::Mode(m) => s.mode = m,
                     Act::Day(d) => s.day = d,
                     Act::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
@@ -290,13 +381,26 @@ fn section(ui: &mut Ui, a: &mut EditorApp) {
 
 fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
-    let busy = s.job.is_some();
-    let r = ui.add_enabled_ui(!busy, |ui| Button::secondary(&c.t("erp_status.ask")).small().tooltip(&c.t("erp_status.ask_tip"), "").show(ui, th));
-    if busy {
-        r.inner.why_hover(c.t("erp_revs.busy"));
-        note(ui, a, &c.t("erp_revs.busy"));
-    } else if r.inner.clicked() {
-        acts.push(Act::Ask);
+    let off = match (&s.job, s.no_route) {
+        (Some(_), _) => Some("erp_revs.busy"),
+        (_, true) => Some("erp_status.no_route"),
+        _ => None,
+    };
+    let r = ui.add_enabled_ui(off.is_none(), |ui| Button::secondary(&c.t("erp_status.ask")).small().tooltip(&c.t("erp_status.ask_tip"), "").show(ui, th));
+    match off {
+        Some(why) => {
+            r.inner.why_hover(c.t(why));
+        }
+        None if r.inner.clicked() => acts.push(Act::Ask),
+        None => {}
+    }
+    if let Some(v) = s.view() {
+        if crate::erp_panel::page::running(ui, a, &v) {
+            acts.push(Act::Stop);
+        }
+    }
+    if s.no_route {
+        return note(ui, a, &c.t("erp_status.no_route"));
     }
     if let Some(e) = &s.failed {
         say(ui, th, Role::Body, &c.tf("erp_status.failed", &[("e", e)]), Some(th.c("error")));
