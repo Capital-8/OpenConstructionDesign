@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Gol vertical",
  "cmd.arch.stair": "Scară",
  "cmd.arch.wall": "Perete",
- "cmd.arch.wall_room": "Perete după conturul încăperii",
+ "cmd.arch.wall_room": "Dreptunghi de pereți",
  "cmd.arch.window": "Fereastră",
  "cmd.arch.zone": "Zonă",
  "cmd.data.check": "Verifică după reguli",

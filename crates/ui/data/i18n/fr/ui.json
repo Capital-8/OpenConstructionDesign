@@ -50,7 +50,7 @@
  "ribbon.small": "Petits boutons",
  "ribbon.overflow": "Plus",
  "ribbon.more_tip": "Commandes des versions ultérieures",
- "cmd.arch.wall_room.short": "Par contour",
+ "cmd.arch.wall_room.short": "Rectangle",
  "cmd.str.wall.short": "Mur porteur",
  "cmd.mgr.import_cad.short": "Importer…",
  "rgroup.walls": "Murs et ouvertures",

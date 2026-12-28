@@ -4,7 +4,7 @@
 @commands help.tutorial help.sample help.whats_new app.help app.palette
 @see interface walls doors_windows schedules export
 
-Am schnellsten gelingt der Einstieg mit dem interaktiven Tutorial "Erste Schritte" ([[cmd:help.tutorial]]): sechs kurze Lektionen - Oberfläche, Wände, Türen und Fenster, Wand nach Raumkontur mit Rückgängig, Geschosse und Dach, Bemaßung und Ansichten. Wer zuerst ein fertiges Modell ansehen möchte, öffnet das Beispielhaus mit zwei Geschossen ([[cmd:help.sample]]).
+Am schnellsten gelingt der Einstieg mit dem interaktiven Tutorial "Erste Schritte" ([[cmd:help.tutorial]]): sechs kurze Lektionen - Oberfläche, Wände, Türen und Fenster, Wandrechteck mit Rückgängig, Geschosse und Dach, Bemaßung und Ansichten. Wer zuerst ein fertiges Modell ansehen möchte, öffnet das Beispielhaus mit zwei Geschossen ([[cmd:help.sample]]).
 
 Die Hilfe ist immer zur Hand: `F1` öffnet das Thema zum aktiven Werkzeug, zum gewählten Element oder zur aktuellen Ansicht.
 

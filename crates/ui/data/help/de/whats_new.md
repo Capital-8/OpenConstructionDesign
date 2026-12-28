@@ -152,7 +152,7 @@
 - KI: jeder Befehl des Editors ist über dieselben Befehle wie die Werkzeuge erreichbar, darunter Gruppen, Phasen, Beschriftungen und Nummerierung, Suchen und Ersetzen, Gauben, Hinweistexte und Maßketten; wählen Sie, wie oft die KI zuerst fragt (Einfach machen, Ausgewogen, Frag mich).
 - ERP-Verbindung 2.0: Auswahl in beide Richtungen mit Rahmen und Trefferzahl, Status und Kommentar der letzten Revision, Veröffentlichen mit drei Klicks.
 - Editor: Endgriffe für Bemaßungen, Zuschneiderahmen und hintere Schnitttiefe für Schnitte und Ansichten, Wände, die der nächsten Ebene folgen, Bezugslinie, Versatz und Kette in der Leiste des Wandwerkzeugs.
-- Dokumente: Flächenpläne nach DIN 277 mit Summen und Farbfüllung; ein eigenes Schriftfeld auf Plänen, in PDF und DXF.
+- Dokumente: Flächenpläne nach DIN 277 mit Summen und Farbfüllung; ein eigenes Schriftfeld auf Plänen und in PDF.
 - IFC: Projektparameter landen in ihren eigenen Eigenschaftssätzen und kommen beim Import zurück; CSV und XLSX enthalten die IFC-GlobalId.
 - Ein neuer Startbildschirm mit einem ersten Projekt in vier Schritten und Aus ERP öffnen.
 
