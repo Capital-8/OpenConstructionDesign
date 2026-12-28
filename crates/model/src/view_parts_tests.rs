@@ -39,7 +39,7 @@ fn long_plan() -> PlanView {
 const ALL: B = [-3.0, -4.0, 62.0, 15.0];
 
 fn parts(d: &PlanView, n: usize) -> Vec<Part> {
-    split(d, ALL, n, 1, (28.0, 20.0), 1.0, 0.1).unwrap()
+    split(d, ALL, n, 1, (28.0, 20.0), 1.0, 0.1, &HashMap::new()).unwrap()
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn a_tall_view_is_cut_at_its_levels() {
         .map(|k| ViewPrim::Level { name: format!("L{k}"), elevation: 3.0 * k as f64, a: (-1.0, 3.0 * k as f64), b: (21.0, 3.0 * k as f64) })
         .collect();
     let d = PlanView { prims, bbox: [0.0, 0.0, 20.0, 36.0] };
-    let p = split(&d, [-2.0, -2.0, 24.0, 38.0], 1, 2, (30.0, 26.0), 1.0, 0.1).unwrap();
+    let p = split(&d, [-2.0, -2.0, 24.0, 38.0], 1, 2, (30.0, 26.0), 1.0, 0.1, &HashMap::new()).unwrap();
     let z = p[0].own[1];
     assert!(p[0].own[1] == p[1].own[3] && (z / 3.0 - (z / 3.0).round()).abs() < 1e-9, "{z}");
     let n: usize = p.iter().map(|q| show(&d, q).prims.len()).sum();
@@ -167,7 +167,7 @@ fn a_chain_cut_to_the_same_sizes_is_not_repeated() {
     // bays, halves of the building and overall
     d.prims.retain(|p| !matches!(p, ViewPrim::Dim { chain: 1, .. }));
     d.prims.extend([dim(1, (0.0, 0.0), (30.0, 0.0)), dim(1, (30.0, 0.0), (60.0, 0.0)), dim(2, (0.0, 0.0), (60.0, 0.0))]);
-    let p = split(&d, ALL, 2, 1, (40.0, 20.0), 1.0, 0.1).unwrap();
+    let p = split(&d, ALL, 2, 1, (40.0, 20.0), 1.0, 0.1, &HashMap::new()).unwrap();
     assert_eq!(p[0].own[2], 30.0);
     for q in &p {
         let mut on: Vec<(u8, f64)> = vec![];
@@ -190,7 +190,7 @@ fn a_match_line_between_two_buildings_keeps_off_the_chains() {
     }
     let d = PlanView { prims, bbox: [0.0, 0.0, 10.0, 28.0] };
     // chains stand 10, 18 and 26 mm below the building behind, the bubbles past them: to 4.2 m
-    let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 18.0), 1.0, 0.1).unwrap();
+    let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 18.0), 1.0, 0.1, &HashMap::new()).unwrap();
     let y = p[0].own[1];
     assert!(y <= 15.8 + 1e-6, "the match line at {y} runs through the chains or parts them from the building");
 }
@@ -221,4 +221,18 @@ fn a_room_name_does_not_move_onto_its_neighbour() {
         _ => None,
     });
     assert_eq!(on.collect::<Vec<_>>(), [(1, (10.3, 4.0)), (2, (11.8, 4.0))]);
+}
+
+#[test]
+fn a_cut_keeps_clear_of_a_door_drawn_by_its_family() {
+    let mut d = long_plan();
+    d.prims.retain(|p| !matches!(p, ViewPrim::Grid { .. } | ViewPrim::RoomTag { .. } | ViewPrim::Dim { .. } | ViewPrim::WindowLine { .. }));
+    let cut = |d: &PlanView, fills: &HashMap<i64, i64>| split(d, ALL, 3, 1, (28.0, 20.0), 1.0, 0.1, fills).unwrap()[0].own[2];
+    // a family where the cut falls by itself
+    let x = cut(&d, &HashMap::new());
+    let edge = |a: P, b: P| ViewPrim::Edge { table: "comp", element: 7, class: crate::LineClass::Projection, a, b };
+    d.prims.extend([edge((x - 0.5, 0.0), (x - 0.5, 0.9)), edge((x - 0.5, 0.9), (x + 0.4, 0.0))]);
+    assert_eq!(cut(&d, &HashMap::new()), x, "a component that fills no opening does not move the cut");
+    let c = cut(&d, &HashMap::from([(7, 1)]));
+    assert!(c <= x - 0.5 + 1e-6 || c >= x + 0.4 - 1e-6, "{c} runs through the door");
 }
