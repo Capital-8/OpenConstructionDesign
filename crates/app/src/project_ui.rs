@@ -1318,6 +1318,16 @@ pub(crate) fn layout_prompt(a: &mut EditorApp, ctx: &egui::Context, held: &[Stri
     a.project_ui.prompt.is_some()
 }
 
+/// Layout probe seam: the question about closing under a job; `arm` asks it. True while shown.
+#[cfg(test)]
+pub(crate) fn layout_close_job(a: &mut EditorApp, ctx: &egui::Context, arm: bool) -> bool {
+    if arm {
+        a.project_ui.job_close = Some(false);
+    }
+    job_close_window(a, ctx);
+    a.project_ui.job_close.is_some()
+}
+
 /// Layout probe seam: whether the answer to the close question would close the window now.
 #[cfg(test)]
 pub(crate) fn layout_closes(a: &EditorApp) -> bool {
