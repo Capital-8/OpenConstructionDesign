@@ -293,7 +293,8 @@ pub fn show(
     v.nav.hint_used |= v.modelling;
     v.nav.hint_waits = false;
     // the note of the section box waits for this one (`hint_due`)
-    if !v.nav.hint_used && empty.is_none() && v.free.is_none() {
+    // a low view is all model: the strip waits for a taller one, the buttons carry tooltips
+    if !v.nav.hint_used && empty.is_none() && v.free.is_none() && rect.height() >= LOW_VIEW {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         let seen = hint_seen(&ctx);
@@ -1258,6 +1259,41 @@ mod tests {
         assert!(!esc_clears_temp(true, true, true, true));
         assert!(!esc_clears_temp(true, false, false, true));
         assert!(!esc_clears_temp(true, false, true, false));
+    }
+}
+
+/// Below this height of the 3D view nothing stands on the model by itself.
+const LOW_VIEW: f32 = 320.0;
+
+#[cfg(test)]
+mod low_view_tests {
+    use ddc_ui::i18n::Lang;
+
+    /// Screens 1024x640, 1280x800 and 1366x768 at 100, 125 and 150 %, in points.
+    #[test]
+    fn the_navigation_buttons_stay_off_the_view_cube() {
+        let screens = [egui::vec2(1024.0, 640.0), egui::vec2(1280.0, 800.0), egui::vec2(1366.0, 768.0)];
+        for lang in [Lang::En, Lang::De] {
+            for size in screens.iter().flat_map(|s| [1.0, 1.25, 1.5].map(|k| *s / k)) {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.chrome.onboard.quiet = true;
+                let ctx = crate::layout_contract::font_ctx();
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+                let mut run = |a: &mut crate::shell::EditorApp| {
+                    for _ in 0..5 {
+                        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                        let _ = ctx.run(input, |c| a.ui(c, None));
+                    }
+                };
+                run(&mut a);
+                assert!(a.run("view.3d"));
+                run(&mut a);
+                let (nav, cube) = ctx
+                    .data(|d| d.get_temp::<(egui::Rect, egui::Rect)>(egui::Id::new("layout.v3d_nav")))
+                    .unwrap_or_else(|| panic!("{lang:?} {size:?}: no buttons"));
+                assert!(!nav.intersects(cube), "{lang:?} {size:?}: {nav:?} over {cube:?}");
+            }
+        }
     }
 }
 

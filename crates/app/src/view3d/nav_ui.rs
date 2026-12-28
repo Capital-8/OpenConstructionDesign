@@ -37,7 +37,18 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
     let mut fit = false;
     let mut hand = v.nav.hand;
     let dark = v.dark;
-    let r = ddc_ui::z::on_view(ctx, id.with("v3d_nav"), side, at, rect, |ui| {
+    let nav_id = id.with("v3d_nav");
+    // on a low view the column gives way to the view cube: down, else left of it
+    let cube = super::cube::zone(rect);
+    let size = ddc_ui::z::on_view_rect(ctx, nav_id).map_or(egui::Vec2::ZERO, |r| r.size());
+    let (side, at) = if rtl || at.y - size.y / 2.0 >= cube.bottom() {
+        (side, at)
+    } else if rect.bottom() - 4.0 - size.y >= cube.bottom() {
+        (Align2::RIGHT_BOTTOM, rect.right_bottom() - egui::vec2(8.0, 4.0))
+    } else {
+        (Align2::RIGHT_BOTTOM, egui::pos2(cube.left() - 8.0, rect.bottom() - 4.0))
+    };
+    let r = ddc_ui::z::on_view(ctx, nav_id, side, at, rect, |ui| {
         frame(dark).show(ui, |ui| {
             ui.vertical(|ui| {
                 let th = ddc_ui::theme::of(ui.ctx());
@@ -71,6 +82,7 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
             });
         });
     });
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_nav"), (r, cube)));
     v.nav.hand = hand;
     v.nav.zoom_btn += asked;
     v.nav.zoom_btn_held = held && down;
