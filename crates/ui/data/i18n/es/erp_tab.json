@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Las cantidades no cambian.",
  "erp_el.no_price": "Elementos sin precio: {n}",
  "erp_el.other_rev": "Elementos con precios de otra revisión: {n}",
- "erp_el.all_priced": "Todos los elementos del presupuesto tienen precio."
+ "erp_el.all_priced": "Todos los elementos del presupuesto tienen precio.",
+ "erp_el.pick": "Seleccione uno o varios elementos del modelo.",
+ "erp_el.first": "Solo se consultaron los primeros {n} de {m} elementos seleccionados.",
+ "erp_el.found": "En la revisión publicada: {n} de {m} elementos",
+ "erp_el.lacking": "{name}: elementos sin valor: {n}",
+ "erp_revs.time.left_out": "Trabajos fuera de la programación",
+ "erp_revs.time.assumed": "Supuestos de las duraciones",
+ "erp_revs.time.basis": "{name}: {qty} a {rate}; cuadrilla: {crew}; horas por día: {hours}; días laborables: {days}",
+ "erp_revs.time.by_hand": "{name}: fijado a mano en el ERP; días laborables: {days}",
+ "erp_revs.buy.names": "Paquetes de licitación",
+ "erp_revs.buy.issued_one": "{name}: ya emitido",
+ "erp_revs.buy.new": "Nuevos paquetes de licitación: {n}"
 }

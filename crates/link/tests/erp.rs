@@ -429,3 +429,36 @@ fn a_refused_code_is_no_refused_key() {
     let r = c.exchange(&ddc_link::Secret::new("A".repeat(43)), &info());
     assert!(matches!(r, Err(LinkError::Forbidden(_))), "{r:?}");
 }
+
+/// Many elements: short addresses one after the other, at most 500 keys in all, one joined answer.
+#[test]
+fn many_elements_are_asked_in_parts_and_joined() {
+    use serde_json::json;
+    let erp = MockErp::start();
+    let dir = tmp("many");
+    let l = linked(&erp, &dir);
+    let (c, pid) = (&l.client, l.project_id.clone());
+    let keys: Vec<String> = (0..600).map(|i| format!("wall/{i:040}")).collect();
+    let docs: Vec<_> = (0..50).map(|i| json!({"document_id": format!("d{i}"), "name": "A"})).collect();
+    let answer = json!({"found": 2, "quantities": [{"kind": "area_m2", "value": "1.5000"}, {"kind": "weight_kg", "value": null}],
+        "documents": docs, "remarks": [{"id": "t1", "title": "Check"}]});
+    erp.state().answers.insert("/element-context".into(), (200, answer));
+    let told = std::cell::RefCell::new(vec![]);
+    let x = c.element_context(&pid, &keys, &|d, t| {
+        told.borrow_mut().push((d, t));
+        true
+    });
+    let x = x.unwrap();
+    let asked: Vec<String> = erp.state().requests.iter().filter(|r| r.path.contains("/element-context")).map(|r| r.path.clone()).collect();
+    let n = asked.len() as f64;
+    assert!(asked.len() > 1 && asked.iter().all(|p| p.len() < 8000));
+    assert_eq!(asked.iter().map(|p| p.matches("keys=").count()).sum::<usize>(), 500);
+    assert_eq!(told.borrow().last(), Some(&(500, 500)));
+    assert_eq!((x.found, x.quantities[0].value, x.quantities[1].value), (Some(2.0 * n), Some(1.5 * n), None));
+    assert_eq!((x.documents.len(), x.remarks.len(), x.more), (50, 1, (true, false)), "each document once");
+    // Cancel after the first part ends the reading
+    let r = c.element_context(&pid, &keys, &|_, _| false);
+    assert!(matches!(r, Err(LinkError::Network(_))));
+    let now = erp.state().requests.iter().filter(|r| r.path.contains("/element-context")).count();
+    assert_eq!(now, asked.len() + 1);
+}

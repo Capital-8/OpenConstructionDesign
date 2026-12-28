@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "Cantitățile rămân aceleași.",
  "erp_el.no_price": "Elemente fără preț: {n}",
  "erp_el.other_rev": "Elemente cu prețuri din altă revizie: {n}",
- "erp_el.all_priced": "Fiecare element din deviz are preț."
+ "erp_el.all_priced": "Fiecare element din deviz are preț.",
+ "erp_el.pick": "Selectați unul sau mai multe elemente ale modelului.",
+ "erp_el.first": "Au fost cerute doar primele {n} din {m} elemente selectate.",
+ "erp_el.found": "În revizia publicată: {n} din {m} elemente",
+ "erp_el.lacking": "{name}: elemente fără valoare: {n}",
+ "erp_revs.time.left_out": "Lucrări în afara graficului",
+ "erp_revs.time.assumed": "Ipotezele duratelor",
+ "erp_revs.time.basis": "{name}: {qty} la {rate}; echipă: {crew}; ore pe zi: {hours}; zile lucrătoare: {days}",
+ "erp_revs.time.by_hand": "{name}: stabilit manual în ERP; zile lucrătoare: {days}",
+ "erp_revs.buy.names": "Pachete de licitație",
+ "erp_revs.buy.issued_one": "{name}: deja emis",
+ "erp_revs.buy.new": "Pachete de licitație noi: {n}"
 }

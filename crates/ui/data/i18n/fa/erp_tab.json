@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "مقادیر تغییر نمی‌کنند.",
  "erp_el.no_price": "عناصر بدون قیمت: {n}",
  "erp_el.other_rev": "عناصر با قیمت از بازنگری دیگر: {n}",
- "erp_el.all_priced": "همهٔ عناصر برآورد قیمت دارند."
+ "erp_el.all_priced": "همهٔ عناصر برآورد قیمت دارند.",
+ "erp_el.pick": "یک یا چند عنصر مدل را انتخاب کنید.",
+ "erp_el.first": "فقط {n} عنصر نخست از {m} عنصر انتخاب‌شده درخواست شد.",
+ "erp_el.found": "در بازنگری منتشرشده: {n} از {m} عنصر",
+ "erp_el.lacking": "{name}: عناصر بدون مقدار: {n}",
+ "erp_revs.time.left_out": "کارهای بیرون از برنامهٔ زمانی",
+ "erp_revs.time.assumed": "فرض‌های مدت‌ها",
+ "erp_revs.time.basis": "{name}: {qty} با {rate}؛ اکیپ: {crew}؛ ساعت در روز: {hours}؛ روزهای کاری: {days}",
+ "erp_revs.time.by_hand": "{name}: دستی در ERP تعیین شده؛ روزهای کاری: {days}",
+ "erp_revs.buy.names": "بسته‌های مناقصه",
+ "erp_revs.buy.issued_one": "{name}: قبلاً صادر شده",
+ "erp_revs.buy.new": "بسته‌های مناقصهٔ جدید: {n}"
 }

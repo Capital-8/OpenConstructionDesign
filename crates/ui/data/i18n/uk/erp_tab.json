@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "Обсяги не змінюються.",
  "erp_el.no_price": "Елементи без ціни: {n}",
  "erp_el.other_rev": "Елементи з цінами з іншої ревізії: {n}",
- "erp_el.all_priced": "Кожен елемент кошторису має ціну."
+ "erp_el.all_priced": "Кожен елемент кошторису має ціну.",
+ "erp_el.pick": "Виберіть один або кілька елементів моделі.",
+ "erp_el.first": "Запитано лише перші {n} з {m} вибраних елементів.",
+ "erp_el.found": "В опублікованій ревізії: {n} з {m} елементів",
+ "erp_el.lacking": "{name}: елементи без значення: {n}",
+ "erp_revs.time.left_out": "Роботи поза графіком",
+ "erp_revs.time.assumed": "Припущення щодо тривалостей",
+ "erp_revs.time.basis": "{name}: {qty} за {rate}; бригада: {crew}; годин на день: {hours}; робочі дні: {days}",
+ "erp_revs.time.by_hand": "{name}: задано вручну в ERP; робочі дні: {days}",
+ "erp_revs.buy.names": "Тендерні пакети",
+ "erp_revs.buy.issued_one": "{name}: уже видано",
+ "erp_revs.buy.new": "Нові тендерні пакети: {n}"
 }

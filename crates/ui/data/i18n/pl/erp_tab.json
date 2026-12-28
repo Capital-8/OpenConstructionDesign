@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "Ilości pozostają bez zmian.",
  "erp_el.no_price": "Elementy bez ceny: {n}",
  "erp_el.other_rev": "Elementy z cenami z innej rewizji: {n}",
- "erp_el.all_priced": "Każdy element kosztorysu ma cenę."
+ "erp_el.all_priced": "Każdy element kosztorysu ma cenę.",
+ "erp_el.pick": "Wybierz jeden lub więcej elementów modelu.",
+ "erp_el.first": "Zapytano tylko o pierwsze {n} z {m} wybranych elementów.",
+ "erp_el.found": "W opublikowanej rewizji: {n} z {m} elementów",
+ "erp_el.lacking": "{name}: elementy bez wartości: {n}",
+ "erp_revs.time.left_out": "Roboty poza harmonogramem",
+ "erp_revs.time.assumed": "Założenia czasów trwania",
+ "erp_revs.time.basis": "{name}: {qty} przy {rate}; brygada: {crew}; godziny dziennie: {hours}; dni robocze: {days}",
+ "erp_revs.time.by_hand": "{name}: ustawione ręcznie w ERP; dni robocze: {days}",
+ "erp_revs.buy.names": "Pakiety przetargowe",
+ "erp_revs.buy.issued_one": "{name}: już wydany",
+ "erp_revs.buy.new": "Nowe pakiety przetargowe: {n}"
 }
