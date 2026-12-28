@@ -67,6 +67,8 @@ pub struct Prefs {
     /// UI layout (`classic`..`data`); whether the chooser window was shown.
     pub layout: String,
     pub first_run_done: bool,
+    /// The card after a first file, the line for agents, the caption of a shared picture.
+    pub star: crate::star::Marks,
     /// First-run card on the sample finished or dismissed: never shown again.
     pub first_card_done: bool,
     /// Interface tour finished or skipped: never offered on its own again.
@@ -250,6 +252,7 @@ impl Default for Prefs {
             quick_pins: Vec::new(),
             layout: "classic".into(),
             first_run_done: false,
+            star: Default::default(),
             nav_scheme: Default::default(),
             nav_touchpad: false,
             nav_seen: true,
@@ -507,7 +510,7 @@ impl Prefs {
                         }
                     }
                 }
-                _ => {}
+                key => p.star.read(key, v),
             }
         }
         let d = Self::default();
@@ -623,6 +626,7 @@ impl Prefs {
           + &format!("full_axes={}\n", u8::from(self.full_axes))
           + &format!("ortho_lock={}\nangle_step={}\n", u8::from(self.ortho_lock), self.angle_step)
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
+          + &self.star.text()
           + &format!("nav.scheme={}\nnav.seen={}\nnav.touchpad={}\n", self.nav_scheme.key(), u8::from(self.nav_seen), u8::from(self.nav_touchpad))
           + &(if self.nav_existing { "nav.existing=1\n" } else { "" })
           + &(if self.work_style.is_empty() { String::new() } else { format!("work.style={}\n", self.work_style) })
@@ -791,6 +795,7 @@ fn prefs_round_trip_and_clamp() {
         quick_pins: vec!["wall.tool".into(), "view.3d".into()],
         layout: "split".into(),
         first_run_done: true,
+        star: crate::star::Marks { shown: 1, last_s: 1_800_000_000, never: true, agent_note: false, caption: false },
         first_card_done: true,
         ui_tour_done: true,
         help_open: true,

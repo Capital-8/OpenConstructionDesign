@@ -146,6 +146,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let done: Done = Box::new(move |a: &mut EditorApp, done: Result<(), String>| {
         if done.is_ok() {
             crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
+            crate::star::succeeded(a);
         }
         a.ed.status = Some(match done {
             Ok(()) if lost.get() > 0 => {

@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use super::*;
+use crate::editor::Editor;
+
+const DAY: u64 = 24 * 3600;
+const NOW: u64 = 1_800_000_000;
+
+fn app() -> EditorApp {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.prefs.first_run_done = true;
+    a.sh.toasts.live.clear();
+    a
+}
+
+/// One frame with the card's module alone: the addresses egui was asked to open, and the frame.
+fn pass(a: &mut EditorApp, ctx: &egui::Context, events: Vec<egui::Event>) -> (Vec<String>, Vec<egui::epaint::ClippedShape>) {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+    let out = ctx.run(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |c| {
+        frame(a, c, screen);
+    });
+    let opened = out
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            egui::OutputCommand::OpenUrl(u) => Some(u.url.clone()),
+            _ => None,
+        })
+        .collect();
+    (opened, out.shapes)
+}
+
+/// Centre of the painted text `label`.
+fn text_at(shapes: &[egui::epaint::ClippedShape], label: &str) -> egui::Pos2 {
+    fn find(s: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+        match s {
+            egui::Shape::Text(t) if t.galley.text() == label => Some(t.pos + t.galley.rect.center().to_vec2()),
+            egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+            _ => None,
+        }
+    }
+    shapes.iter().find_map(|c| find(&c.shape, label)).unwrap_or_else(|| panic!("no button {label}"))
+}
+
+fn click(a: &mut EditorApp, ctx: &egui::Context, key: &str) -> Vec<String> {
+    let at = text_at(&pass(a, ctx, vec![]).1, &a.sh.cat.t(key));
+    let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+    let mut opened = vec![];
+    for e in [egui::Event::PointerMoved(at), button(true), button(false)] {
+        opened.extend(pass(a, ctx, vec![e]).0);
+    }
+    opened
+}
+
+#[test]
+fn the_first_file_is_due_later_once_more_then_never() {
+    let mut m = Marks::default();
+    assert!(m.due(NOW));
+    (m.shown, m.last_s) = (1, NOW);
+    assert!(!m.due(NOW) && !m.due(NOW + 14 * DAY - 1));
+    assert!(m.due(NOW + 14 * DAY));
+    (m.shown, m.last_s) = (2, NOW + 14 * DAY);
+    assert!(!m.due(NOW + 400 * DAY), "shown twice: never again");
+    let never = Marks { never: true, ..Marks::default() };
+    assert!(!never.due(NOW));
+}
+
+#[test]
+fn marks_survive_the_settings_file() {
+    let m = Marks { shown: 1, last_s: NOW, never: true, agent_note: false, caption: false };
+    let mut back = Marks::default();
+    for (k, v) in m.text().lines().filter_map(|l| l.split_once('=')) {
+        back.read(k, v);
+    }
+    assert_eq!(back, m);
+    assert!(Marks::default().agent_note && Marks::default().caption);
+}
+
+#[test]
+fn nothing_at_start_and_nothing_for_the_sample() {
+    let mut a = app();
+    assert!(!a.quick.star.pending && !a.quick.star.up);
+    a.quick.star.sample = Some(a.ed.project_id());
+    succeeded_at(&mut a, NOW);
+    assert!(!a.quick.star.pending, "a file of the sample is no first result");
+    a.quick.star.sample = None;
+    succeeded_at(&mut a, NOW);
+    assert!(a.quick.star.pending);
+}
+
+#[test]
+fn the_card_waits_for_messages_and_comes_once_a_session() {
+    let (mut a, ctx) = (app(), ddc_ui::theme::headless_ctx());
+    succeeded_at(&mut a, NOW);
+    a.sh.toasts.push(ddc_ui::notify::Level::Error, "no".to_string(), None);
+    pass(&mut a, &ctx, vec![]);
+    assert!(!a.quick.star.up && a.prefs.star.shown == 0, "an error is on screen");
+    a.sh.toasts.live.clear();
+    pass(&mut a, &ctx, vec![]);
+    assert!(a.quick.star.up && a.prefs.star.shown == 1);
+    a.quick.star.up = false;
+    succeeded_at(&mut a, NOW + 100 * DAY);
+    assert!(!a.quick.star.pending, "once a session");
+}
+
+#[test]
+fn only_the_open_button_opens_the_page_and_ends_it() {
+    let (mut a, ctx) = (app(), ddc_ui::theme::headless_ctx());
+    succeeded_at(&mut a, NOW);
+    for _ in 0..3 {
+        assert!(pass(&mut a, &ctx, vec![]).0.is_empty(), "nothing is opened before a click");
+    }
+    assert_eq!(click(&mut a, &ctx, "star.open"), [REPO_URL]);
+    assert!(a.prefs.star.never && !a.quick.star.up);
+}
+
+#[test]
+fn later_and_never_open_nothing() {
+    for (label, never) in [("star.later", false), ("star.never", true)] {
+        let (mut a, ctx) = (app(), ddc_ui::theme::headless_ctx());
+        succeeded_at(&mut a, NOW);
+        for _ in 0..3 {
+            pass(&mut a, &ctx, vec![]);
+        }
+        assert!(click(&mut a, &ctx, label).is_empty());
+        assert!(!a.quick.star.up && a.prefs.star.never == never && a.prefs.star.shown == 1, "{label}");
+    }
+}
+
+#[test]
+fn the_card_stands_in_the_far_lower_corner() {
+    let area = egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(600.0, 400.0));
+    assert_eq!(corner(area, false), (egui::Align2::RIGHT_BOTTOM, egui::pos2(688.0, 438.0)));
+    assert_eq!(corner(area, true), (egui::Align2::LEFT_BOTTOM, egui::pos2(112.0, 438.0)));
+}
+
+#[test]
+fn the_credit_stays_without_the_caption() {
+    let (w, h) = (640u32, 400u32);
+    let white = vec![255u8; (w * h * 4) as usize];
+    let ink = |caption: Option<&str>, credit: &str| {
+        let mut px = white.clone();
+        share::stamp(&mut px, w, h, caption, credit);
+        // columns of the lower half that changed: left and right third
+        let changed = |x0: u32, x1: u32| (h / 2..h).any(|y| (x0..x1).any(|x| px[((y * w + x) * 4) as usize] != 255));
+        (changed(0, w / 3), changed(2 * w / 3, w))
+    };
+    assert_eq!(ink(None, ""), (false, false));
+    assert_eq!(ink(None, "Map data"), (true, false));
+    assert_eq!(ink(Some("Made with it"), ""), (false, true));
+    assert_eq!(ink(Some("Made with it"), "Map data"), (true, true));
+}
