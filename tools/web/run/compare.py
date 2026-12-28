@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Run-only: load time of the app page, several variants in turn on one machine.
 usage: python compare.py base=DIR stream=DIR 3d=DIR all=DIR names=DIR  (DIR: index.html, editor/, samples/)"""
 import collections, io, json, mimetypes, sys, threading, time
