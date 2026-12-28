@@ -53,6 +53,8 @@ async function fill() {
 async function install() {
   const { quota, usage } = (await self.navigator?.storage?.estimate?.()) ?? {};
   if (quota - usage < BUILD.size + ROOM) throw new Error("too little storage for an offline copy");
+  // a build deployed a second time counts as the newest again, not as the oldest
+  await caches.delete(NAME);
   try {
     try {
       await fill();
@@ -112,8 +114,14 @@ function buildOf(request) {
   return null;
 }
 
+// a URL without ?v= may sit in the browser's own cache from an earlier build (the host gives .js a
+// week): the server is asked whether it changed
+function ask(request) {
+  return fetch(request, new URL(request.url).searchParams.has("v") ? {} : { cache: "no-cache" });
+}
+
 async function fromNetwork(request, path) {
-  const r = await fetch(request);
+  const r = await ask(request);
   if (!r.ok || !BUILD.files[path]) return r;
   if ((await sha(r)) !== BUILD.files[path]) return null;
   try {
@@ -127,11 +135,11 @@ async function fromNetwork(request, path) {
 async function file(request, path) {
   const v = buildOf(request);
   // a page of another build (an open tab after an update, or a page newer than this worker)
-  if (v && v !== BUILD.v) return (await kept(PREFIX + v, path)) ?? fetch(request);
+  if (v && v !== BUILD.v) return (await kept(PREFIX + v, path)) ?? ask(request);
   if (v) return (await kept(NAME, path)) ?? (await fromNetwork(request, path)) ?? Response.error();
   // no build known: what the server has now, and the kept copy only without it
   try {
-    return (await fromNetwork(request, path)) ?? fetch(request);
+    return (await fromNetwork(request, path)) ?? ask(request);
   } catch (e) {
     let hit = await kept(NAME, path);
     for (const name of await others()) hit ??= await kept(name, path);

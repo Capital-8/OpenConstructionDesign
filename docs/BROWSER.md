@@ -47,7 +47,8 @@ stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
 The online demo (`/app/`) opens without a network after one visit: `sw.js`, written by
 `bundle_manifest.py site`, keeps the page, the editor and the sample, and languages and fonts once
 used. Online the page always comes from the server; each file is checked against its SHA-256; an
-open tab is told when a newer version is ready and reloads only on a click. When a site is uploaded
+open tab is told when a newer version is ready and reloads only on a click. With little browser
+storage left no new copy is made: offline then opens the earlier version. When a site is uploaded
 file by file, `index.html` and `sw.js` go last. Deleting `sw.js` from the server does not switch it
 off; deploying this one in its place does:
 
