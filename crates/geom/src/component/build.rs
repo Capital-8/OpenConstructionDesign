@@ -2018,33 +2018,61 @@ fn bounds(m: &Mb) -> [V3; 2] {
     b
 }
 
-impl Family {
-    /// The body that the change from `old` to `new` turns inside out: an extrusion whose depth,
-    /// width or height changes sign. It would build mirrored through its own face without a word.
-    /// Unusual sizes with the same signs pass; a size that reaches zero fails the build itself.
-    pub fn turned_inside_out(&self, old: &Resolved, new: &Resolved) -> Option<String> {
+    /// The first body that `new` turns inside out against `old`: (form, mm before, mm after).
+    pub fn turned_inside_out(&self, old: &Resolved, new: &Resolved) -> Option<(String, f64, f64)> {
+        fn sides<'a>(p: &'a Profile, out: &mut Vec<[&'a Expr; 2]>) {
+            if let Profile::Rect([x0, y0, x1, y1]) | Profile::Frame([x0, y0, x1, y1, _]) = p {
+                out.extend([[x0, x1], [y0, y1]]);
+            }
+        }
         for s in &self.solids {
-            let Shape::Extrude { profile, range, .. } = &s.shape else { continue };
             if new.hidden.contains(&s.name) || old.hidden.contains(&s.name) {
                 continue;
             }
-            let mut spans = vec![("depth", &range[0], &range[1])];
-            if let Profile::Rect([x0, y0, x1, y1]) = profile {
-                spans.extend([("width", x0, x1), ("height", y0, y1)]);
+            let (mut spans, mut outlines) = (vec![], vec![]);
+            match &s.shape {
+                Shape::Extrude { profile, range, .. } => {
+                    spans.push([&range[0], &range[1]]);
+                    outlines.push(profile);
+                }
+                Shape::Revolve { profile, .. } | Shape::Sweep { profile, .. } => outlines.push(profile),
+                Shape::Blend { bottom, top, range, .. } => {
+                    spans.push([&range[0], &range[1]]);
+                    outlines.extend([bottom, top]);
+                }
+                Shape::Loft { sections, at, .. } => {
+                    spans.extend(at.windows(2).map(|w| [&w[0], &w[1]]));
+                    outlines.extend(sections);
+                }
+                _ => continue,
             }
-            if let Profile::Frame([x0, y0, x1, y1, _]) = profile {
-                spans.extend([("width", x0, x1), ("height", y0, y1)]);
+            outlines.iter().for_each(|p| sides(p, &mut spans));
+            // a formula over a pattern's counter has no value here
+            let at = |e: &Expr, r: &Resolved| num(e, r, LENGTH, &s.name).ok();
+            let turned = |was: f64, is: f64, eps: f64| was.abs() > eps && is.abs() > eps && was.signum() != is.signum();
+            let mm = |v: f64| (v * 10000.0).round() / 10.0;
+            for [a, b] in spans {
+                let span = |r: &Resolved| Some(at(b, r)? - at(a, r)?);
+                if let (Some(was), Some(is)) = (span(old), span(new)) {
+                    if turned(was, is, 1e-9) {
+                        return Some((s.name.clone(), mm(was), mm(is)));
+                    }
+                }
             }
-            for (what, a, b) in spans {
-                // a formula over a pattern's counter has no value here
-                let span = |r: &Resolved| Some(num(b, r, LENGTH, &s.name).ok()? - num(a, r, LENGTH, &s.name).ok()?);
-                let (Some(was), Some(is)) = (span(old), span(new)) else { continue };
-                if was.abs() > 1e-9 && is.abs() > 1e-9 && was.signum() != is.signum() {
-                    let mm = |v: f64| (v * 10000.0).round() / 10.0;
-                    return Some(format!(
-                        "{}: these values turn it inside out (its {what} goes from {} mm to {} mm); nothing was changed. Choose values that leave the {what} on the same side of zero",
-                        s.name, mm(was), mm(is)
-                    ));
+            // a polygon turns over when its signed area changes sign
+            for p in outlines {
+                let Profile::Poly(points) = p else { continue };
+                let area = |r: &Resolved| {
+                    let q: Option<Vec<(f64, f64)>> = points.iter().map(|[x, y]| Some((at(x, r)?, at(y, r)?))).collect();
+                    let q = q?;
+                    let sum: f64 = (0..q.len()).map(|i| (q[i], q[(i + 1) % q.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+                    let wide = q.iter().map(|p| p.0).fold(f64::MIN, f64::max) - q.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+                    Some((sum / 2.0, wide))
+                };
+                if let (Some((was, w0)), Some((is, w1))) = (area(old), area(new)) {
+                    if turned(was, is, 1e-12) {
+                        return Some((s.name.clone(), mm(w0), mm(if is.signum() == was.signum() { w1 } else { -w1 })));
+                    }
                 }
             }
         }
@@ -2630,6 +2658,9 @@ impl Family {
             f.push(Fault { bbox: Some(bbox), miss, ..Fault::of(&name, e) });
             volume += v;
             parts[k].volume = 0.0;
+        }
+        if faults.is_none() && cutting && volume.abs() <= 1e-12 && voids.iter().any(|v| v.2 > 0.0) {
+            return Err(gerr(&self.name, "the voids leave nothing of the bodies; make them smaller or move them"));
         }
         if volume < -1e-12 {
             let Some(f) = faults.as_mut() else {

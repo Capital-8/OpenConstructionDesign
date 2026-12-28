@@ -182,7 +182,7 @@ pub fn types_tsv(t: &TypesTable) -> String {
 fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
     match ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => ed.revision += 1,
-        Err(e) => ed.status = Some(e.to_string()),
+        Err(e) => ed.status = Some(crate::said(&e)),
     }
 }
 

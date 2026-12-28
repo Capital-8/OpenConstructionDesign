@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}：{stage}",
  "ux_library.loading_n": "{file}：{stage} {done}/{total}",
  "ux_library.load_cancel_tip": "停止读取文件；不添加任何内容",
- "ux_library.load_cancelled": "已取消读取 {file}。未添加任何内容。"
+ "ux_library.load_cancelled": "已取消读取 {file}。未添加任何内容。",
+ "ux_library.err_inside_out": "{form}：使用这些数值后实体会内外翻转（{from} mm → {to} mm）。未作任何更改。"
 }

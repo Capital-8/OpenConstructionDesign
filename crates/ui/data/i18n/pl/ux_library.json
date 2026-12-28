@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done} z {total}",
  "ux_library.load_cancel_tip": "Zatrzymaj odczyt pliku; nic nie zostanie dodane",
- "ux_library.load_cancelled": "Odczyt {file} anulowano. Nic nie dodano."
+ "ux_library.load_cancelled": "Odczyt {file} anulowano. Nic nie dodano.",
+ "ux_library.err_inside_out": "{form}: przy tych wartościach bryła wywraca się na drugą stronę ({from} mm → {to} mm). Nic nie zmieniono."
 }

@@ -103,7 +103,7 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
             match write(ed, id, &name, v, Scope::Auto) {
                 Ok(true) => {}
                 Ok(false) => c.pending = Some((id, name, v, new_type_name(&ed.model, id))),
-                Err(e) => ed.status = Some(e.to_string()),
+                Err(e) => ed.status = Some(crate::said(&e)),
             }
         }
     }
@@ -183,7 +183,7 @@ pub(crate) fn ask(ctx: &egui::Context, c: &mut CompDims, ed: &mut Editor) {
         let name = name.clone();
         c.pending = None;
         if let Err(e) = write(ed, id, &name, v, scope) {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
         }
         // the same key would keep the dragged shape when the write failed
         c.seen.1 = u64::MAX;
