@@ -189,6 +189,13 @@ impl Session {
         self.lock() == LockView::Mine
     }
 
+    /// Tests: another heartbeat, at this pace.
+    #[cfg(test)]
+    pub(super) fn beat_every(&mut self, every: std::time::Duration) {
+        let l = &self.linked;
+        self.keeper = Some(ddc_link::Keeper::start(l.client.clone(), &l.project_id, String::new(), every));
+    }
+
     /// Gives the lock back (closing the link). The token stays in the key store.
     pub fn close(&mut self) -> Result<(), Fail> {
         match self.keeper.take() {
@@ -457,7 +464,7 @@ impl PublishJob {
 
     /// Hash of the project file as it lies on disk.
     fn source(&self) -> Option<String> {
-        std::fs::read(&self.file).ok().map(|b| package::sha256(&b))
+        publish::file_hash(&self.file)
     }
 
     /// Builds the package against the chain tip, uploads it, keeps it as the next parent.
@@ -541,14 +548,17 @@ impl PublishJob {
         if let Ok(r) = &built {
             self.left_out.store(r.left_out, std::sync::atomic::Ordering::Relaxed);
         }
-        if let Err(e) = built {
-            let _ = std::fs::remove_file(&out);
-            return Err(if e.kind == super::parts::CANCELLED_KIND || c.is_cancelled() {
-                Fail::Cancelled
-            } else {
-                Fail::Publish(format!("{}: {}", e.kind, e.msg))
-            });
-        }
+        let source = match built {
+            Ok(r) => r.source,
+            Err(e) => {
+                let _ = std::fs::remove_file(&out);
+                return Err(if e.kind == super::parts::CANCELLED_KIND || c.is_cancelled() {
+                    Fail::Cancelled
+                } else {
+                    Fail::Publish(format!("{}: {}", e.kind, e.msg))
+                });
+            }
+        };
         if let Err(e) = self.check() {
             let _ = std::fs::remove_file(&out);
             return Err(e);
@@ -563,25 +573,28 @@ impl PublishJob {
         let replied = std::cell::Cell::new(false);
         let up = self.client.upload_with(&self.project_id, &out, &|d, t| upload_tick(c, &replied, d, t));
         let v = match up {
-            Err(_) if c.is_cancelled() => {
-                let _ = std::fs::remove_file(&out);
-                return Err(Fail::Cancelled);
-            }
             Ok(v) => v,
-            Err(LinkError::Network(_)) => {
-                let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source: self.source() };
-                return match super::queue::enqueue(&self.work, &out, &q) {
-                    Ok(_) => Err(Fail::Queued(rid)),
-                    Err(e) => Err(io(&out, e)),
-                };
-            }
             Err(e) => {
-                // an ERP this editor cannot talk to: the package stays for a manual hand-over
-                if !e.is_stop() {
-                    let _ = std::fs::remove_file(&out);
-                }
-                return Err(e.into());
+                let stop = c.is_cancelled();
+                let unsure = match after_failure(replied.get(), stop, &e) {
+                    After::Drop => {
+                        // an ERP this editor cannot talk to: the package stays for a manual hand-over
+                        if stop || !e.is_stop() {
+                            let _ = std::fs::remove_file(&out);
+                        }
+                        return Err(if stop { Fail::Cancelled } else { e.into() });
+                    }
+                    After::Wait => false,
+                    After::Ask => true,
+                };
+                let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source, unsure };
+                return Err(match super::queue::enqueue(&self.work, &out, &q) {
+                    Err(e) => io(&out, e),
+                    Ok(_) if stop => Fail::Cancelled,
+                    Ok(_) if unsure => e.into(),
+                    Ok(_) => Fail::Queued(rid),
+                });
             }
         };
         // the reader may not have asked for the last bytes: the sent package is complete
@@ -629,6 +642,30 @@ impl PublishJob {
     }
 }
 
+/// What becomes of a package whose upload failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum After {
+    /// Refused or stopped on the way: the ERP has no revision.
+    Drop,
+    /// No connection: it goes first at the next send.
+    Wait,
+    /// The ERP got it all and gave no clear answer: the next send asks whether it has it.
+    Ask,
+}
+
+fn after_failure(all_out: bool, cancelled: bool, e: &LinkError) -> After {
+    let unclear = match e {
+        LinkError::Network(_) | LinkError::Protocol(_) => true,
+        LinkError::Server { status, .. } => *status >= 500,
+        _ => false,
+    };
+    match e {
+        LinkError::Network(_) if !cancelled => After::Wait,
+        _ if all_out && unclear => After::Ask,
+        _ => After::Drop,
+    }
+}
+
 /// One progress report of the upload. All bytes out: the wait for the ERP's reply begins, and
 /// Cancel can no longer stop the revision, so the card says so (whether or not Cancel was
 /// pressed yet: the reader may never call again). Returns false to stop the upload.
@@ -645,6 +682,25 @@ pub(super) fn upload_tick(c: &Progress, replied: &std::cell::Cell<bool>, d: u64,
 #[cfg(test)]
 mod step_tests {
     use super::*;
+
+    #[test]
+    fn only_a_package_the_erp_may_have_is_asked_about() {
+        let net = LinkError::Network("reset".into());
+        let bad = LinkError::Protocol("html".into());
+        let server = |status| LinkError::Server { status, detail: String::new() };
+        assert_eq!(after_failure(false, false, &net), After::Wait);
+        assert_eq!(after_failure(true, false, &net), After::Wait);
+        assert_eq!(after_failure(false, true, &net), After::Drop, "stopped on the way");
+        assert_eq!(after_failure(true, true, &net), After::Ask, "Cancel after the last byte");
+        for e in [&bad, &server(502)] {
+            assert_eq!(after_failure(true, false, e), After::Ask, "{e:?}");
+            assert_eq!(after_failure(true, true, e), After::Ask, "{e:?}");
+            assert_eq!(after_failure(false, false, e), After::Drop, "{e:?}");
+        }
+        for e in [server(418), LinkError::Rejected("hash".into()), LinkError::Unauthorized] {
+            assert_eq!(after_failure(true, false, &e), After::Drop, "{e:?}");
+        }
+    }
 
     #[test]
     fn the_build_bar_counts_the_optional_steps() {

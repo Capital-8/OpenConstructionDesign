@@ -66,6 +66,13 @@ pub struct Report {
     pub left_out: usize,
     pub steps: Vec<Value>,
     pub keys_saved: bool,
+    /// Hash of the project file the package was built from; `None` when it changed meanwhile.
+    pub source: Option<String>,
+}
+
+/// Hash of a file as it lies on disk.
+pub fn file_hash(p: &Path) -> Option<String> {
+    std::fs::read(p).ok().map(|b| package::sha256(&b))
 }
 
 fn open(path: &Path) -> Result<Editor, PubError> {
@@ -292,7 +299,9 @@ fn build(
     created_at: &str,
 ) -> Result<Report, PubError> {
     let t = Instant::now();
+    let before = file_hash(&a.file);
     let mut ed = open(&a.file)?;
+    let read = before.filter(|h| file_hash(&a.file).as_ref() == Some(h));
     step("open", t, steps, progress)?;
     if ed.model.old_figures() {
         notes.push(json!({"step": "open", "what": crate::file_pick::OLD_NOTE}));
@@ -327,7 +336,9 @@ fn build(
         notes: std::mem::take(notes),
         left_out,
         steps: std::mem::take(steps),
-        keys_saved: p.keys_saved,
+        keys_saved: p.saved.is_some(),
+        // the keys this package minted are in the file now: that state is the one it carries
+        source: p.saved.unwrap_or(read),
     })
 }
 
@@ -356,7 +367,8 @@ struct Packed {
     zip: Vec<u8>,
     manifest: Value,
     counts: Value,
-    keys_saved: bool,
+    /// The keys went into the source file: its hash right after that save.
+    saved: Option<Option<String>>,
     rows: Vec<ElementRow>,
 }
 
@@ -414,7 +426,7 @@ fn assemble(
     // keys into the source file, then the model bytes
     let t = Instant::now();
     // in memory (the page) the keys stay in the open model and the bytes come from it
-    let (keys_saved, model_bytes) = match work {
+    let (saved, model_bytes) = match work {
         Some(work) => {
             let minted = clean_on_open && ed.is_dirty();
             if minted && !a.in_place {
@@ -424,14 +436,15 @@ fn assemble(
                 ed.save_project().map_err(|e| PubError { kind: "output", msg: format!("saving the minted keys into {}: {e}", a.file.display()), details: None })?;
                 true
             };
+            let hash = saved.then(|| file_hash(&a.file));
             let copy = work.join("model.ddc");
             ed.save_project_as(&copy).map_err(|e| PubError { kind: "output", msg: format!("model copy: {e}"), details: None })?;
             if minted && !saved {
                 fix_key_stamps(&copy, journal_top, revision_id).map_err(|e| internal(format!("model copy: {e}")))?;
             }
-            (saved, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
+            (hash, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
         }
-        None => (false, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
+        None => (None, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
     };
     step("model", t, steps, progress)?;
     let no_work = || PubError { kind: "input", msg: "sheets and IFC need a work folder (not in the browser)".into(), details: None };
@@ -604,7 +617,7 @@ fn assemble(
     let mut entries = vec![("manifest.json".to_string(), pretty(&manifest))];
     entries.extend(files);
     let zip = package::zip_bytes(&entries, &|n| n == "elements.parquet").map_err(|e| internal(format!("zip: {e}")))?;
-    Ok(Packed { zip, manifest, counts, keys_saved, rows })
+    Ok(Packed { zip, manifest, counts, saved, rows })
 }
 
 fn brief_bytes_hash(files: &[(String, Vec<u8>)]) -> Option<String> {
