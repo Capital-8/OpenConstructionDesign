@@ -2164,6 +2164,9 @@ fn sync_after(
                     let axis = beside(ws, &old, &may, &rl, but);
                     tops.extend([true, false].map(|across| axis.as_ref().and_then(|l| shape_as(l, &may, now, &caps, across)).filter(|g| fits(&g.0))));
                 }
+                if let Some(e) = failed.take() {
+                    return Err(e);
+                }
                 let mut kept = false;
                 for g in tops.iter().flatten() {
                     kept = kept || held(g)?;
