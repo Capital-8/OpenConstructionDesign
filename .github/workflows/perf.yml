@@ -489,19 +489,19 @@ jobs:
           rc=0
           cargo test -q --no-fail-fast -p ddc-ui --lib > ui.log 2>&1 || rc=1
           cargo test -q --no-fail-fast -p ddc-ui --test toasts_clear_of >> ui.log 2>&1 || rc=1
-          grep -E "test result|panicked|^error|FAILED|^    " ui.log | head -80; exit $rc
+          cat ui.log; exit $rc
       - name: app tests
         if: always()
         run: |
           rc=0
           cargo test -q --no-fail-fast -p ddc-app --lib -- table_room_tests ux_layout_tests toast_and_window_tests low_start_card_tests welcome_card plan_empty one_door_name_tests fam_pick level_help_tests keys_win palette_rows recent_strip a_window_that_opens_is_an_effect an_overflowing_option_bar > app.log 2>&1 || rc=1
           cargo test -q --no-fail-fast -p ddc-app --test update_popup --test update_cards >> app.log 2>&1 || rc=1
-          grep -E "test result|panicked|^error|FAILED|^    " app.log | head -120; exit $rc
+          cat app.log; exit $rc
       - name: clippy
         if: always()
         run: |
           cargo clippy -p ddc-app -p ddc-ui --all-targets > clippy.log 2>&1 && exit 0
-          grep -E -A8 "^(error|warning)" clippy.log | head -60; exit 1
+          grep -E -A12 "^error" clippy.log; exit 1
       - name: pictures
         if: always()
         run: |
