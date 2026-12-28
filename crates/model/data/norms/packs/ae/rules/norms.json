@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit-stair risers may not exceed 180 mm and may not be below 100 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit-stair tread depth must be at least 280 mm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.tread"
@@ -98,6 +100,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "An exit stair serving up to 2000 persons needs at least 1200 mm clear and enough width for the egress capacity."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.sw"
@@ -131,6 +134,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Unsprinklered apartment: 30 m from the flat main door to an exit; 61 m when sprinklered."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.egr.res"
@@ -163,6 +167,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Offices without sprinklers: 61 m to an exit; 91 m with sprinklers."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.egr.off"

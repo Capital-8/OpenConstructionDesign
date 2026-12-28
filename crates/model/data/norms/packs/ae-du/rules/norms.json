@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Riser height is limited to the range 100 to 180 mm; regular-use stairs are recommended at 150 to 165 mm (B.6.4.1.6)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.riser"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Tread depth must be at least 280 mm; regular-use stairs are recommended at 300 mm or more."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.tread"
@@ -95,6 +97,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Every stairway needs at least 1.2 m clear width; exit stairs may need more depending on occupant count under the national fire code."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.sw"
@@ -126,6 +129,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Villa stair risers fall in the 100 to 180 mm range, the same as the general rule."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.house.riser"
@@ -157,6 +161,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Villa stair treads must be at least 280 mm deep."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.house.tread"
@@ -188,6 +193,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairways in villas need at least 1.0 m clear width, narrower than the 1.2 m general rule."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.house.sw"
@@ -226,6 +232,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Living and bedroom spaces in residential and hotel use need a clear height of 2.7 m measured from finished floor to soffit."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.res.h"
@@ -261,6 +268,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Business occupancy offices need a clear height of 2.5 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.off.h"
@@ -297,6 +305,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Internal accessible routes must be at least 1.0 m clear (1.2 m recommended); external accessible routes are 1.2 m minimum."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.acc.corr"
@@ -331,6 +340,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Net glazing area must be at least one tenth of the room area for living and bedroom spaces (kitchen excluded) and for office workstation areas."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ae.day"

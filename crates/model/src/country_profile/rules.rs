@@ -149,6 +149,7 @@ fn pack_rule(r: &CountryRule) -> Option<PackRule> {
         example: false,
         // read in its source, or the user's own
         verified: true,
+        status: crate::checks::norm_pack::RowStatus::Read,
         depth: 2,
         discipline: "arch".into(),
         raw,

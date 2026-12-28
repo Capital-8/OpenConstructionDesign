@@ -7,6 +7,7 @@
  "norms.run_again": "Käivita uuesti",
  "norms.never": "Normikontrolli pole veel käivitatud.",
  "norms.clean": "Ükski {n} reeglist ei ole rikutud.",
+ "norms.unconfirmed": "Kinnitamata arvuga reegleid (allikast kontrollimata): {n}. Neid ei loeta täidetuks, palun kontrollige.",
  "norms.filter.error": "Vead",
  "norms.filter.warning": "Hoiatused",
  "norms.filter.info": "Märkused",

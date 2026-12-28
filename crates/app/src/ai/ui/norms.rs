@@ -10,6 +10,7 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::shell::EditorApp;
 use crate::units::{self, Units};
+use ddc_model::checks::norm_kinds::rests_on_open;
 use ddc_model::checks::norm_kinds::PackCtx;
 use ddc_model::checks::norms::{
     findings_json_for, pack_norm_rules, run_norms, run_pack_norms, text_key, STARTER_PACK_ID, NormFinding, NormRule,
@@ -54,6 +55,8 @@ thread_local! {
 pub struct Norms {
     ran: bool,
     failed: bool,
+    /// Rules that ran on an unconfirmed number: said so, never counted as passed.
+    open: usize,
     rules: Vec<NormRule>,
     /// Why the shipped pack did not load; shown instead of an empty, clean-looking list.
     load_error: Option<String>,
@@ -88,6 +91,7 @@ impl Default for Norms {
         let mut n = Norms {
             ran: false,
             failed: false,
+            open: 0,
             rules: vec![],
             load_error: None,
             missing: vec![],
@@ -201,6 +205,9 @@ impl Norms {
             }
             None => run_norms(m, &self.rules, &CheckScope::All),
         };
+        self.open = self.chosen.as_ref().map_or(0, |p| {
+            p.rules.iter().filter(|r| self.rules.iter().any(|x| x.def.id == r.id) && rests_on_open(r, p)).count()
+        });
         match found {
             Ok(f) => {
                 self.findings = f;
@@ -358,12 +365,12 @@ pub(crate) fn view(
         kit::error_note(ui, th, &cat.t("ai.check.failed"));
         return run;
     }
+    if nm.open > 0 {
+        kit::warn_note(ui, th, &cat.tf("norms.unconfirmed", &[("n", &nm.open.to_string())]));
+    }
     if nm.findings.is_empty() {
-        note(
-            ui,
-            th,
-            &cat.tf("norms.clean", &[("n", &nm.rules.len().to_string())]),
-        );
+        let n = nm.rules.len().saturating_sub(nm.open);
+        note(ui, th, &cat.tf("norms.clean", &[("n", &n.to_string())]));
         return run;
     }
     ui.horizontal_wrapped(|ui| {

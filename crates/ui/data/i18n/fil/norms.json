@@ -7,6 +7,7 @@
  "norms.run_again": "Patakbuhin muli",
  "norms.never": "Wala pang norm check na napatakbo.",
  "norms.clean": "Walang nalalabag sa {n} na rule.",
+ "norms.unconfirmed": "Mga tuntuning may hindi kumpirmadong numero (hindi sinuri sa pinagmulan): {n}. Hindi ito itinuturing na pasado, pakisuri.",
  "norms.filter.error": "Mga error",
  "norms.filter.warning": "Mga babala",
  "norms.filter.info": "Mga tala",
