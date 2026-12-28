@@ -95,6 +95,14 @@ fn value_src(kind: Kind, s: &str) -> Result<String, String> {
 /// Applies a field: `= …` sets a formula; a value goes on the instance or its type.
 pub fn commit_param(m: &mut Model, inst: i64, fid: i64, name: &str, text: &str) -> Result<(), ddc_model::Error> {
     let f = m.family(fid)?;
+    if name.starts_with(ddc_geom::component::joint::KEY) {
+        let given = format!("{name}={}", text.trim());
+        let v = f.assignments(&given).map_err(ddc_model::Error::Invalid)?;
+        let mut s = m.component(inst)?;
+        s.values.retain(|x| x.0 != name);
+        s.values.extend(v);
+        return m.mep_update_device(inst, &s);
+    }
     let p = f
         .param(name)
         .cloned()

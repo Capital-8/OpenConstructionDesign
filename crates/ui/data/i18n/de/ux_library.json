@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Lesen der Datei abbrechen; nichts wird hinzugefügt",
  "ux_library.load_cancelled": "Lesen von {file} abgebrochen. Es wurde nichts hinzugefügt.",
  "ux_library.err_inside_out": "{form}: Mit diesen Werten stülpt sich der Körper um ({from} mm → {to} mm). Es wurde nichts geändert.",
- "ux_library.err_nothing_left": "{form}: Mit diesen Werten lassen die Abzugskörper nichts vom Körper übrig. Es wurde nichts geändert."
+ "ux_library.err_nothing_left": "{form}: Mit diesen Werten lassen die Abzugskörper nichts vom Körper übrig. Es wurde nichts geändert.",
+ "ux_library.err_rule": "{form}: Diese Werte verletzen die Regel „{rule}“. Es wurde nichts geändert."
 }

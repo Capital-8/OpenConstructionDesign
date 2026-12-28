@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Zatrzymaj odczyt pliku; nic nie zostanie dodane",
  "ux_library.load_cancelled": "Odczyt {file} anulowano. Nic nie dodano.",
  "ux_library.err_inside_out": "{form}: przy tych wartościach bryła wywraca się na drugą stronę ({from} mm → {to} mm). Nic nie zmieniono.",
- "ux_library.err_nothing_left": "{form}: przy tych wartościach wycięcia nie zostawiają nic z bryły. Nic nie zmieniono."
+ "ux_library.err_nothing_left": "{form}: przy tych wartościach wycięcia nie zostawiają nic z bryły. Nic nie zmieniono.",
+ "ux_library.err_rule": "{form}: te wartości łamią regułę „{rule}”. Nic nie zostało zmienione."
 }
