@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Схема на площите",
+ "area_scheme.menu": "Собствена схема на площите вкл./изкл.",
+ "area_scheme.new": "Нова схема на площите",
+ "area_scheme.share": "Отчитан дял",
+ "area_scheme.counted": "Отчетена площ",
+ "area_scheme.drawn": "Начертана площ",
+ "area_scheme.draw": "Начертай площ",
+ "area_scheme.overlap": "Контурът се застъпва с площта „{name}“",
+ "area_scheme.auto": "Площ {n}",
+ "hint.scheme_area.first": "Първа точка от контура на площта",
+ "hint.scheme_area.pick": "Щракнете в затворен контур от стени, за да създадете площта",
+ "tool.scheme_area": "Площ от схемата"
+}

@@ -375,6 +375,7 @@ pub mod views_axes;
 mod views_inner;
 mod views_kept;
 mod area_std;
+mod area_scheme;
 pub mod din277;
 mod finishes;
 #[cfg(test)]
@@ -819,6 +820,7 @@ pub use view_render::{Ground, RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
+pub use area_scheme::{SchemeArea, SchemeLevel};
 pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};

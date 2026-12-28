@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Схема площ",
+ "area_scheme.menu": "Власна схема площ увімк./вимк.",
+ "area_scheme.new": "Нова схема площ",
+ "area_scheme.share": "Врахована частка",
+ "area_scheme.counted": "Врахована площа",
+ "area_scheme.drawn": "Накреслена площа",
+ "area_scheme.draw": "Накреслити область",
+ "area_scheme.overlap": "Контур перетинає область «{name}»",
+ "area_scheme.auto": "Область {n}",
+ "hint.scheme_area.first": "Перша точка контуру області",
+ "hint.scheme_area.pick": "Клацніть усередині замкненого контуру стін, щоб створити область",
+ "tool.scheme_area": "Область схеми"
+}

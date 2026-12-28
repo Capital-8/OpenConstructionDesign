@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Area scheme",
+ "area_scheme.menu": "Own area scheme on/off",
+ "area_scheme.new": "New area scheme",
+ "area_scheme.share": "Counted share",
+ "area_scheme.counted": "Counted area",
+ "area_scheme.drawn": "Drawn area",
+ "area_scheme.draw": "Draw area",
+ "area_scheme.overlap": "The outline overlaps the area \"{name}\"",
+ "area_scheme.auto": "Area {n}",
+ "hint.scheme_area.first": "First point of the area outline",
+ "hint.scheme_area.pick": "Click inside a wall loop to make the area",
+ "tool.scheme_area": "Area of the scheme"
+}

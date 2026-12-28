@@ -880,6 +880,13 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
     let mut sketch = false;
     let o = &mut a.opts;
     match a.kind {
+        Kind::Floor if o.scheme.is_some() => {
+            let before = (o.pick, o.walls);
+            super::scheme_area::options(ui, &a.cat, o, u);
+            if before != (o.pick, o.walls) {
+                super::floor::mode_changed(&mut a.picked, &mut a.pts);
+            }
+        }
         Kind::Floor | Kind::StructSlab => {
             let before = (o.pick, o.walls);
             sketch = super::floor::options(ui, &a.cat, o, u);

@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Schemă de arii",
+ "area_scheme.menu": "Schemă proprie de arii pornit/oprit",
+ "area_scheme.new": "Schemă nouă de arii",
+ "area_scheme.share": "Cotă luată în calcul",
+ "area_scheme.counted": "Arie calculată",
+ "area_scheme.drawn": "Arie desenată",
+ "area_scheme.draw": "Desenează aria",
+ "area_scheme.overlap": "Conturul se suprapune cu aria „{name}”",
+ "area_scheme.auto": "Aria {n}",
+ "hint.scheme_area.first": "Primul punct al conturului ariei",
+ "hint.scheme_area.pick": "Faceți clic în interiorul unui contur închis de pereți pentru a crea aria",
+ "tool.scheme_area": "Arie din schemă"
+}

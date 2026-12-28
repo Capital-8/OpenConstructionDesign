@@ -676,6 +676,15 @@ impl EditorApp {
                     self.ed.status = Some(e.to_string());
                 }
             }
+            Some((id, LEVEL_AREA_SCHEME)) => {
+                crate::sheet_view::deactivate();
+                self.ed.set_level(id);
+                self.view3d = false;
+                self.section = None;
+                if let Err(e) = self.ed.toggle_area_scheme() {
+                    self.ed.status = Some(e.to_string());
+                }
+            }
             Some((id, _)) => self.ed.set_level(id),
             None => {}
         }
@@ -2656,14 +2665,17 @@ fn view_tabs(
 
 /// Action code of "Area plan" in the level menu.
 const LEVEL_AREA_PLAN: u8 = 8;
+/// Action code of the own area scheme in the level menu.
+const LEVEL_AREA_SCHEME: u8 = 9;
 
 /// Rows of the level menu: action code, icon, text key, command.
-const LEVEL_ROWS: [(u8, Option<&str>, &str, &str); 5] = [
+const LEVEL_ROWS: [(u8, Option<&str>, &str, &str); 6] = [
     (0, Some("open"), "browser.level.open", crate::ctx_menu::OPEN),
     (5, None, "browser.rename", crate::ctx_menu::RENAME),
     (1, Some("level-edit"), "browser.level.edit", ""),
     (3, Some("level"), "browser.level.new", ""),
     (LEVEL_AREA_PLAN, None, "area_plan.menu", ""),
+    (LEVEL_AREA_SCHEME, None, "area_scheme.menu", ""),
 ];
 
 fn plan_act_code(p: crate::browser_ux::PlanAct) -> u8 {

@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Flächenschema",
+ "area_scheme.menu": "Eigenes Flächenschema ein/aus",
+ "area_scheme.new": "Neues Flächenschema",
+ "area_scheme.share": "Anrechenbarer Anteil",
+ "area_scheme.counted": "Angerechnete Fläche",
+ "area_scheme.drawn": "Gezeichnete Fläche",
+ "area_scheme.draw": "Fläche zeichnen",
+ "area_scheme.overlap": "Der Umriss überschneidet die Fläche „{name}“",
+ "area_scheme.auto": "Fläche {n}",
+ "hint.scheme_area.first": "Erster Punkt des Flächenumrisses",
+ "hint.scheme_area.pick": "In einen geschlossenen Wandzug klicken, um die Fläche anzulegen",
+ "tool.scheme_area": "Fläche des Schemas"
+}

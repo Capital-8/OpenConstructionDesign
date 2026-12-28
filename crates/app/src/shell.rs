@@ -810,7 +810,7 @@ impl EditorApp {
             return Some(("opening", "place"));
         }
         if let Some(t) = ed.model_tool() {
-            return Some((t.kind.key(), t.step()));
+            return Some(t.hint_of());
         }
         if let Some(s) = crate::annot_text::armed_step() {
             return Some(("annot_text", s));

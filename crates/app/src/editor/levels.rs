@@ -251,6 +251,11 @@ impl Editor {
             return;
         }
         self.reset_draft();
+        // an area belongs to the plan it is drawn on, which may show no scheme on the new level
+        if self.model_tool().is_some_and(|a| a.opts.scheme.is_some()) {
+            crate::interact::sessions::model_tool::stop(self);
+        }
+        self.scheme_area = None;
         crate::roof_edge_tools::reset();
         self.drag = None;
         self.selection.clear();
