@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Segnala un problema…",
  "cmd.app.report.desc": "Descrive cosa è andato storto e salva un pacchetto su questo computer — il tuo testo, i dati di build e di sistema, un'immagine della finestra e l'ultimo registro di arresto anomalo. Non viene inviato nulla.",
+ "cmd.app.show_log": "Mostra il registro",
+ "cmd.app.show_log.desc": "Mostra nella sua cartella il resoconto dell'ultima chiusura imprevista o il registro di avvio. Resta su questo computer.",
  "report.title": "Segnala un problema",
  "report.what": "Cosa è successo",
  "report.expected": "Cosa ti aspettavi",
@@ -19,5 +21,6 @@
  "report.failed": "Impossibile salvare il pacchetto: {err}",
  "report.model.fail": "Impossibile creare la copia del modello, nulla è stato salvato: {err}",
  "report.crash.notice": "La sessione precedente si è chiusa con un arresto anomalo.",
+ "report.ended.notice": "La sessione precedente si è chiusa in modo imprevisto.",
  "report.crash.action": "Segnala un problema"
 }
