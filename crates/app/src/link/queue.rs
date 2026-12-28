@@ -4,6 +4,8 @@
 //! folder (`queue/`) with the parent it was built on, and goes first at the next send. A queued
 //! package whose parent is no longer the chain tip is a version conflict: it is kept, never sent
 //! over a newer revision, and the person builds again from the current state.
+//! The answer to an upload can be lost although the ERP took the package: before a queued package
+//! goes out, the ERP is asked for its id, and one it already has is never sent twice.
 
 use std::path::{Path, PathBuf};
 
@@ -17,18 +19,32 @@ pub struct Queued {
     pub parent: Option<String>,
     /// Seconds since 1970, the order of sending.
     pub queued_at: i64,
+    /// Hash of the project file the package was built from: the same file needs no second package.
+    #[serde(default)]
+    pub source: Option<String>,
+}
+
+/// A queued package the ERP has now.
+#[derive(Debug)]
+pub struct Sent {
+    pub view: RevisionView,
+    pub source: Option<String>,
+    /// The ERP had it before this send: only its answer was lost.
+    pub before: bool,
 }
 
 /// What happened to the queue at a send.
 #[derive(Debug)]
 pub enum Drained {
     /// Every queued package was sent, in order (possibly none).
-    Clear(Vec<RevisionView>),
+    Clear(Vec<Sent>),
     /// Still no connection: these were sent before it broke, the rest waits.
-    Offline(Vec<RevisionView>, String),
+    Offline(Vec<Sent>, String),
+    /// Cancel was pressed: the rest waits in the queue.
+    Cancelled(Vec<Sent>),
     /// The ERP moved on since the package was built (another revision came first).
-    Conflict(Vec<RevisionView>, Queued),
-    Failed(Vec<RevisionView>, LinkError),
+    Conflict(Vec<Sent>, Queued),
+    Failed(Vec<Sent>, LinkError),
 }
 
 fn dir(work: &Path) -> PathBuf {
@@ -67,10 +83,33 @@ fn forget(work: &Path, q: &Queued) {
     let _ = std::fs::remove_file(dir(work).join(format!("{}.json", q.revision_id)));
 }
 
-/// Sends the queue in order. A sent package moves to `revs/` (the parent of the next diff).
-pub fn drain(client: &Client, project_id: &str, work: &Path) -> Drained {
+/// The package is in the ERP: it moves to `revs/`, the parent of the next diff.
+fn keep(work: &Path, q: &Queued) {
+    let revs = work.join("revs");
+    let _ = std::fs::create_dir_all(&revs);
+    let name = format!("{}.ddcrev", q.revision_id);
+    let _ = std::fs::rename(dir(work).join(&name), revs.join(&name));
+    forget(work, q);
+}
+
+/// Sends the queue in order. `on` gets the bytes sent of the package on its way and answers
+/// `false` to stop.
+pub fn drain(client: &Client, project_id: &str, work: &Path, on: &dyn Fn(u64, u64) -> bool) -> Drained {
     let mut sent = vec![];
     for q in list(work) {
+        if !on(0, 0) {
+            return Drained::Cancelled(sent);
+        }
+        match client.revision(&q.revision_id) {
+            Ok(view) if view.project_id == project_id => {
+                keep(work, &q);
+                sent.push(Sent { view, source: q.source, before: true });
+                continue;
+            }
+            Ok(_) | Err(LinkError::NotFound(_)) => {}
+            Err(LinkError::Network(m)) => return Drained::Offline(sent, m),
+            Err(e) => return Drained::Failed(sent, e),
+        }
         let tip = match client.chain_tip(project_id) {
             Ok(t) => t.map(|t| t.revision_id),
             Err(LinkError::Network(m)) => return Drained::Offline(sent, m),
@@ -80,14 +119,17 @@ pub fn drain(client: &Client, project_id: &str, work: &Path) -> Drained {
             return Drained::Conflict(sent, q);
         }
         let pkg = dir(work).join(format!("{}.ddcrev", q.revision_id));
-        match client.upload(project_id, &pkg) {
-            Ok(v) => {
-                let revs = work.join("revs");
-                let _ = std::fs::create_dir_all(&revs);
-                let _ = std::fs::rename(&pkg, revs.join(format!("{}.ddcrev", v.revision_id)));
-                forget(work, &q);
-                sent.push(v);
+        let stop = std::cell::Cell::new(false);
+        let tick = |d: u64, t: u64| {
+            stop.set(!on(d, t));
+            !stop.get()
+        };
+        match client.upload_with(project_id, &pkg, &tick) {
+            Ok(view) => {
+                keep(work, &q);
+                sent.push(Sent { view, source: q.source, before: false });
             }
+            Err(LinkError::Network(_)) if stop.get() => return Drained::Cancelled(sent),
             Err(LinkError::Network(m)) => return Drained::Offline(sent, m),
             Err(LinkError::ParentMoved { .. }) => return Drained::Conflict(sent, q),
             Err(e) => return Drained::Failed(sent, e),
@@ -118,7 +160,7 @@ mod tests {
         for (i, at) in [(1, 30), (2, 10), (3, 20)] {
             let p = w.join(format!("p{i}.ddcrev"));
             std::fs::write(&p, b"pkg").unwrap();
-            enqueue(&w, &p, &Queued { revision_id: format!("r{i}"), parent: None, queued_at: at }).unwrap();
+            enqueue(&w, &p, &Queued { revision_id: format!("r{i}"), parent: None, queued_at: at, source: None }).unwrap();
             assert!(!p.exists(), "the package moves into the queue");
         }
         std::fs::remove_file(w.join("queue/r3.ddcrev")).unwrap();
@@ -136,7 +178,7 @@ mod tests {
     fn put(w: &Path, pid: &str, rid: &str, parent: Option<&str>, at: i64) {
         let p = w.join(format!("{rid}.tmp"));
         std::fs::write(&p, ddc_link::mock::package(pid, rid, parent, &[])).unwrap();
-        enqueue(w, &p, &Queued { revision_id: rid.into(), parent: parent.map(String::from), queued_at: at }).unwrap();
+        enqueue(w, &p, &Queued { revision_id: rid.into(), parent: parent.map(String::from), queued_at: at, source: None }).unwrap();
     }
 
     #[test]
@@ -149,8 +191,8 @@ mod tests {
         let (r1, r2) = (ddc_link::mock::uuid(1), ddc_link::mock::uuid(2));
         put(&w, p, &r1, None, 1);
         put(&w, p, &r2, Some(&r1), 2);
-        match drain(c, p, &w) {
-            Drained::Clear(v) => assert_eq!(v.iter().map(|x| x.revision_id.clone()).collect::<Vec<_>>(), [r1.clone(), r2.clone()]),
+        match drain(c, p, &w, &|_, _| true) {
+            Drained::Clear(v) => assert_eq!(v.iter().map(|x| x.view.revision_id.clone()).collect::<Vec<_>>(), [r1.clone(), r2.clone()]),
             other => panic!("{other:?}"),
         }
         assert!(list(&w).is_empty());
@@ -158,10 +200,34 @@ mod tests {
         // built offline on r1, but r2 is the tip now: kept, never sent over the newer revision
         let r3 = ddc_link::mock::uuid(3);
         put(&w, p, &r3, Some(&r1), 3);
-        match drain(c, p, &w) {
+        match drain(c, p, &w, &|_, _| true) {
             Drained::Conflict(sent, q) => assert!(sent.is_empty() && q.revision_id == r3),
             other => panic!("{other:?}"),
         }
         assert_eq!(erp.state().revisions.len(), 2);
+    }
+
+    #[test]
+    fn a_package_the_erp_already_has_is_recognised_and_the_next_one_builds_on_it() {
+        let erp = ddc_link::mock::MockErp::start();
+        let w = tmp("lost");
+        let l = linked(&erp, &w);
+        let (c, p) = (&l.client, l.project_id.as_str());
+        c.take_lock(p).unwrap();
+        let (r1, r2) = (ddc_link::mock::uuid(1), ddc_link::mock::uuid(2));
+        put(&w, p, &r1, None, 1);
+        put(&w, p, &r2, Some(&r1), 2);
+        erp.state().lose_reply = true;
+        match drain(c, p, &w, &|_, _| true) {
+            Drained::Offline(sent, _) => assert!(sent.is_empty()),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!((erp.state().revisions.len(), list(&w).len()), (1, 2), "taken, but nobody here knows");
+        match drain(c, p, &w, &|_, _| true) {
+            Drained::Clear(v) => assert_eq!(v.iter().map(|x| x.before).collect::<Vec<_>>(), [true, false]),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(erp.state().revisions.len(), 2, "each package is one revision");
+        assert!(list(&w).is_empty());
     }
 }

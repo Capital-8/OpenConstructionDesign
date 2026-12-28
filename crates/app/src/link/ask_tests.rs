@@ -338,6 +338,27 @@ fn the_linked_project_is_sent() {
     assert!(panel::linked(&a) && panel::blocked(&a).is_none());
 }
 
+/// The ERP took the revision but its answer was lost: sending again finds it, never makes a second.
+#[test]
+fn a_lost_answer_and_a_second_send_make_one_revision() {
+    let (erp, _d, mut a) = linked_app("lost");
+    *panel::message(&mut a) = "first".into();
+    erp.state().lose_reply = true;
+    panel::send(&mut a);
+    wait(&mut a);
+    assert_eq!(erp.state().revisions.len(), 1, "the ERP has it");
+    assert!(a.erp.session.as_ref().unwrap().revision.is_none(), "nobody here knows it yet");
+    panel::send(&mut a);
+    wait(&mut a);
+    let st = erp.state();
+    assert_eq!(st.revisions.len(), 1, "no second revision");
+    assert_eq!(st.requests.iter().filter(|q| q.method == "POST" && q.path.ends_with("/revisions")).count(), 1, "sent once");
+    drop(st);
+    let s = a.erp.session.as_ref().unwrap();
+    assert_eq!(s.revision.as_ref().map(|r| r.number), Some(1));
+    assert!(super::queue::list(&s.work).is_empty() && panel::message(&mut a).is_empty());
+}
+
 #[test]
 fn a_project_from_the_recent_list_ends_the_link() {
     left_by("recent", |a, d| {

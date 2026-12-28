@@ -36,6 +36,8 @@ pub enum Fail {
     Queued(String),
     /// A queued package was built on a revision that is no longer the newest one in the ERP.
     QueueConflict(String),
+    /// The ERP already has this state of the project (its answer was lost): nothing was sent.
+    Already(Box<RevisionView>),
 }
 
 impl std::fmt::Display for Fail {
@@ -48,6 +50,7 @@ impl std::fmt::Display for Fail {
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
             Fail::Queued(r) => write!(f, "no connection: revision {r} waits to be sent"),
             Fail::QueueConflict(r) => write!(f, "queued revision {r} was built on an older revision"),
+            Fail::Already(v) => write!(f, "revision {} already holds this state", v.number),
         }
     }
 }
@@ -213,6 +216,10 @@ impl Session {
             Ok(v) => {
                 self.generated_from = None;
                 self.revision = Some(v.clone());
+            }
+            Err(Fail::Already(v)) => {
+                self.generated_from = None;
+                self.revision = Some((**v).clone());
             }
             Err(Fail::Link(LinkError::LockLost)) => self.lock_lost(),
             Err(_) => {}
@@ -423,6 +430,11 @@ impl PublishJob {
         }
     }
 
+    /// Hash of the project file as it lies on disk.
+    fn source(&self) -> Option<String> {
+        std::fs::read(&self.file).ok().map(|b| package::sha256(&b))
+    }
+
     /// Builds the package against the chain tip, uploads it, keeps it as the next parent.
     pub fn run(self, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
         self.run_with(&Progress::new(), progress)
@@ -435,8 +447,24 @@ impl PublishJob {
     pub fn run_with(self, c: &Arc<Progress>, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
         self.check()?;
         // what waited offline goes first, in order, and only onto the revision it was built on
-        match super::queue::drain(&self.client, &self.project_id, &self.work) {
-            super::queue::Drained::Clear(_) => {}
+        if !super::queue::list(&self.work).is_empty() {
+            c.phase("erp.step.upload", 0.0, BUILD_FROM);
+            c.set_bytes(true);
+        }
+        let on = |d: u64, t: u64| {
+            c.set_total(t);
+            c.set(d);
+            !c.is_cancelled()
+        };
+        match super::queue::drain(&self.client, &self.project_id, &self.work, &on) {
+            super::queue::Drained::Clear(mut sent) => {
+                // the last one was built from this very file: a second package would repeat it
+                if let Some(s) = sent.pop().filter(|s| s.source.is_some() && s.source == self.source()) {
+                    c.finish();
+                    return if s.before { Err(Fail::Already(Box::new(s.view))) } else { Ok(s.view) };
+                }
+            }
+            super::queue::Drained::Cancelled(_) => return Err(Fail::Cancelled),
             super::queue::Drained::Offline(_, m) => return Err(Fail::Link(LinkError::Network(m))),
             super::queue::Drained::Conflict(_, q) => {
                 super::queue::set_aside(&self.work, &q);
@@ -514,7 +542,7 @@ impl PublishJob {
             Ok(v) => v,
             Err(LinkError::Network(_)) => {
                 let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs };
+                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source: self.source() };
                 return match super::queue::enqueue(&self.work, &out, &q) {
                     Ok(_) => Err(Fail::Queued(rid)),
                     Err(e) => Err(io(&out, e)),
