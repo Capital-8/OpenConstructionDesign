@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Project browser: the extra rows of a plan view's context menu (duplicate, properties).
+//! Project browser: the extra rows of a plan view's context menu (duplicate, dependent view, properties).
 //! Texts live in `ux_browser.json`.
 
 use std::sync::Arc;
@@ -15,6 +15,7 @@ fn t(key: &str) -> String {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum PlanAct {
     Duplicate,
+    Dependent,
     Properties,
 }
 
@@ -22,11 +23,12 @@ pub enum PlanAct {
 pub fn plan_menu_entries() -> Vec<(PlanAct, Option<&'static str>, &'static str, &'static str)> {
     vec![
         (PlanAct::Duplicate, Some("copy"), "dup", "dup_tip"),
+        (PlanAct::Dependent, Some("plan-view"), "dep", "dep_tip"),
         (PlanAct::Properties, None, "props", "props_tip"),
     ]
 }
 
-/// The two rows, drawn in the menu `ui`; the clicked one is returned.
+/// The rows, drawn in the menu `ui`; the clicked one is returned.
 pub fn plan_menu_rows(ui: &mut egui::Ui, th: &ddc_ui::Theme) -> Option<PlanAct> {
     let mut out = None;
     for (act, icon, label, tip) in plan_menu_entries() {
