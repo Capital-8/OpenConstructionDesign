@@ -173,26 +173,26 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     Ok(Preset { cat, columns, group, sort, filters, subtotals, scope: Default::default(), format })
 }
 
-/// The colour rules of `format`; a column that gives a cell its colour is shown.
+/// The colour rules of `highlight`; a column that gives a cell its colour is shown.
 fn colours_of(
     a: &J,
     columns: &mut Vec<String>,
     key: impl Fn(&str, &str) -> Result<String, String>,
 ) -> Result<Vec<schedule::paint::Rule>, String> {
     use schedule::paint;
-    let text = a["format"].as_str().unwrap_or_default();
+    let text = a["highlight"].as_str().unwrap_or_default();
     let unread = paint::unread(text);
     if !unread.is_empty() {
         let have: Vec<&str> = paint::Tint::ALL.iter().map(|t| t.key()).collect();
         return Err(format!(
-            "format not read: {}; write column: condition -> colour, as area: <10 -> red, or mark: empty -> yellow row; colours: {}",
+            "highlight not read: {}; write column: condition -> colour, as area: <10 -> red, or mark: empty -> yellow row; colours: {}",
             fmt::text(&unread.join("; ")),
             have.join(", ")
         ));
     }
     let mut rules = paint::parse(text);
     for r in &mut rules {
-        r.key = key("format column", &r.key)?;
+        r.key = key("highlight column", &r.key)?;
         if !r.row && !columns.is_empty() && !columns.contains(&r.key) {
             columns.push(r.key.clone());
         }
@@ -405,7 +405,7 @@ mod tests {
     #[test]
     fn cells_are_coloured_by_a_condition_and_a_misread_rule_is_refused() {
         let (en, ru) = tables();
-        let of = |f: &str| preset_of(&en, &ru, &json!({"cat": "wall", "columns": ["type"], "format": f}));
+        let of = |f: &str| preset_of(&en, &ru, &json!({"cat": "wall", "columns": ["type"], "highlight": f}));
         let p = of("length: >0 -> red; type: empty -> yellow row").unwrap();
         // the coloured cell is shown, and the columns are named by key
         assert_eq!(p.columns, ["type", "len"]);

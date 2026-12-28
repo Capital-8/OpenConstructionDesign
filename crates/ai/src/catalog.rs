@@ -531,7 +531,7 @@ fn create_schedule() -> Schema {
         ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
-        ("format", opt(desc("Cell colours: area: <10 -> red; mark: empty -> yellow row", str_max(1000)))),
+        ("highlight", opt(desc("Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row", str_max(1000)))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
         ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
