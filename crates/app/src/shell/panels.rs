@@ -835,6 +835,19 @@ impl EditorApp {
         fire.extend(run);
     }
 
+    /// The selected dimensions of the view that is shown; a 3D view shows none.
+    pub(crate) fn shown_dims(&self) -> Vec<i64> {
+        if crate::sheet_view::active().is_some() {
+            crate::sheet_view::selected_dims()
+        } else if self.view3d {
+            vec![]
+        } else if self.section.is_some() {
+            self.sview.selected_dims()
+        } else {
+            self.plan.dims.ids()
+        }
+    }
+
     pub(super) fn props(&mut self, ui: &mut egui::Ui, t: &Tokens) {
         self.ed.big.lang = Some(self.sh.cat.lang);
         let fold_keys = self.fold_keys(fold::CMD_PROPS);
@@ -849,14 +862,7 @@ impl EditorApp {
             },
             section_box: self.view.section_box.is_some(),
         };
-        // the selected dimensions of the view that is shown
-        let sel_dims = if crate::sheet_view::active().is_some() {
-            crate::sheet_view::selected_dims()
-        } else if self.section.is_some() {
-            self.sview.selected_dims()
-        } else {
-            self.plan.dims.ids()
-        };
+        let sel_dims = self.shown_dims();
         let mut view_act = None;
         let mut view_below = false;
         let spot = self.place(Which::Props).spot;

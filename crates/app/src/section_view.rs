@@ -406,7 +406,7 @@ impl SectionView {
         self.tags.as_ref().map_or(&[], |c| c.2.as_slice())
     }
 
-    /// Dimensions selected in a saved plan view.
+    /// Dimensions selected in the plan of a level shown in this pane.
     pub(crate) fn selected_dims(&self) -> Vec<i64> {
         self.ann.dims.ids()
     }
