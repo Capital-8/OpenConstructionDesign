@@ -22,7 +22,7 @@ if cmp -s "$W/bin-base" "$W/bin-fix"; then echo "both builds are one binary"; ex
 export APPDATA=$W/appdata XDG_DATA_HOME=$W/appdata CMP_DDC=$W/cmp.ddc
 "$W/bin-fix" --ignored --nocapture --exact elem::select_cmp::cmp_make
 : > "$W/figures.txt"
-for n in 1 2 3; do
+for n in 1 2 3 4 5 6 7 8 9; do
   for side in base fix; do
     cp "$W/cmp.ddc" "$W/run.ddc"
     CMP_DDC=$W/run.ddc "$W/bin-$side" --ignored --nocapture --exact elem::select_cmp::cmp_select > "$W/out" || { cat "$W/out"; exit 1; }
