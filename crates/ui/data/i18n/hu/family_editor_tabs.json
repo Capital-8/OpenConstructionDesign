@@ -161,6 +161,7 @@
  "fe.host.floor": "Padlóhoz kötött",
  "fe.host.ceiling": "Mennyezethez kötött",
  "fe.host.face": "Felülethez kötött",
+ "fe.host.plumb": "Ferde tetőn függőlegesen áll",
  "fe.drag.determined": "A(z) {name} sík kényszerek által meghatározott, nem mozgatható: {list}",
  "fe.drag.planes": "referenciasíkok",
  "fe.drag.hint": "Húzással módosítható: {name}, vagy írjon be számot; a nyilak lépésenként, az Esc visszaállít",

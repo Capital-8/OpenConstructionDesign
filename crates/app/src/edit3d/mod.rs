@@ -930,6 +930,7 @@ impl Edit3d {
             Some(Target { cat: Cat::Wall, id, .. }) => HostHint::Wall(id),
             Some(Target { cat: Cat::Slab, id, .. }) => HostHint::Slab(id),
             Some(Target { cat: Cat::Ceiling, id, .. }) => HostHint::Ceiling(id),
+            Some(Target { cat: Cat::Roof, id, .. }) => HostHint::Roof(id),
             _ => HostHint::Auto,
         };
         let q = ddc_geom::v2(at.x as f64, at.y as f64);

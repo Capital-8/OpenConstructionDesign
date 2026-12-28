@@ -161,6 +161,7 @@
  "fe.host.floor": "Qavatga bog'liq",
  "fe.host.ceiling": "Shiftga bog'liq",
  "fe.host.face": "Yuzga bog'liq",
+ "fe.host.plumb": "Qiya tomda tik turadi",
  "fe.drag.determined": "{name} tekisligi cheklovlar bilan aniqlangan va siljiy olmaydi: {list}",
  "fe.drag.planes": "tayanch tekisliklar",
  "fe.drag.hint": "{name}ni o'zgartirish uchun torting yoki son yozing; strelkalar qadam bilan, Esc qaytaradi",

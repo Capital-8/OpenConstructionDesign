@@ -217,6 +217,8 @@ pub enum NewElem {
         scale: f64,
         /// Least clear trunk under the crown (the `MinClear` value of a tree family), m.
         min_clear: f64,
+        /// On a roof: upright (true) or laid into the slope; `None`: as the family says.
+        plumb: Option<bool>,
         /// Instance parameter values of the family (SI numbers or text), checked when asked for.
         values: Vec<(String, ddc_geom::component::Value)>,
         /// Family and type names of `ctype` when it is a row the model already has (the draft
@@ -1292,7 +1294,10 @@ fn compile_place_family(
     let mut spec = CompSpec::at(p.level, ctype, p.at.0, p.at.1);
     spec.at = p.at;
     spec.rotation = p.rotation;
-    (spec.host, spec.at, spec.rotation) = auto_host(cx, p.level, ctype, p.at, p.rotation);
+    (spec.host, spec.at, spec.rotation) = auto_host(cx, p.level, ctype, p.at, p.rotation, None);
+    if let CompHost::Roof { id, .. } = spec.host {
+        spec.rotation += cx.ed.model.roof_seat(id, spec.at.0, spec.at.1).map_or(0.0, |s| s.along());
+    }
     let ids = push(cx, out, ModelStep::Comps { specs: vec![spec], expect: vec![] })?;
     let id = *ids.first().ok_or_else(|| PlanError("the instance was not placed".into()))?;
     cx.slots.insert(p.slot, id);
@@ -1310,6 +1315,7 @@ fn auto_host(
     ctype: i64,
     at: (f64, f64, f64),
     rotation: f64,
+    plumb: Option<bool>,
 ) -> (CompHost, (f64, f64, f64), f64) {
     let m = &cx.ed.model;
     let fam = rows::sql_rows(m, &format!("SELECT family FROM comp_type WHERE id={ctype}"), |r| r.get::<_, i64>(0));
@@ -1321,11 +1327,30 @@ fn auto_host(
         if let Ok(s) = crate::tools::component::spec_for(cx.ed, level, rotation, q, &f.name, hint) {
             return match s.host {
                 CompHost::Wall(_) => (s.host, (s.at.0, s.at.1, at.2), s.rotation),
+                CompHost::Roof { id, .. } => match on_roof(m, id, ctype, at, plumb) {
+                    Some((h, at)) => (h, at, rotation),
+                    None => (CompHost::None, at, rotation),
+                },
                 h => (h, at, rotation),
             };
         }
     }
     (floor_host(cx, level, ctype, at), at, rotation)
+}
+
+/// Farther than this (m) off the roof under it, a piece given a height was not meant for the roof.
+const OFF_ROOF: f64 = 0.3;
+
+/// The roof as host of a piece at `at`, whose z is above the level: 0 is the surface itself.
+fn on_roof(m: &Model, id: i64, ctype: i64, at: (f64, f64, f64), plumb: Option<bool>) -> Option<(CompHost, (f64, f64, f64))> {
+    let host = CompHost::Roof { id, plumb };
+    if at.2.abs() < 1e-9 {
+        return Some((host, at));
+    }
+    let base: f64 = m.sql().query_row("SELECT l.elevation FROM roof r JOIN level l ON l.id=r.level WHERE r.id=?1", [id], |r| r.get(0)).ok()?;
+    let stands = m.stands_plumb(ctype, plumb).ok()?;
+    let foot = m.roof_seat(id, at.0, at.1)?.foot(at.0, at.1, (at.0, at.1, base + at.2), stands);
+    (foot.2.abs() <= OFF_ROOF).then_some((host, foot))
 }
 
 /// A floor-family piece named without a host stands on the slab under it, not at the level's elevation.
@@ -2748,6 +2773,7 @@ pub(super) fn resolve_group(
                 host,
                 scale,
                 min_clear,
+                plumb,
                 values,
                 named,
             } => {
@@ -2763,11 +2789,12 @@ pub(super) fn resolve_group(
                             "wall" => CompHost::Wall(k.id),
                             "slab" => CompHost::Floor(k.id),
                             "ceiling" => CompHost::Ceiling(k.id),
+                            "roof" => CompHost::Roof { id: k.id, plumb: *plumb },
                             _ => {
                                 return Err(PlanError(CmdError::wire(
                                     ErrorCode::InvalidArgs,
                                     format!(
-                                        "{} cannot host a component: a family hosts on a wall, a floor or a ceiling; \
+                                        "{} cannot host a component: a family hosts on a wall, a floor, a ceiling or a roof; \
                                          to stand one elsewhere leave host out and give at [x, y, z]",
                                         r.text()
                                     ),
@@ -2781,7 +2808,13 @@ pub(super) fn resolve_group(
                     None => id_of(cx.slots, ctype)?,
                 };
                 let (host, at, rotation) =
-                    if matches!(host, CompHost::None) { auto_host(cx, *level, cid, *at, *rotation) } else { (host, *at, *rotation) };
+                    if matches!(host, CompHost::None) { auto_host(cx, *level, cid, *at, *rotation, *plumb) } else { (host, *at, *rotation) };
+                let mut rotation = rotation;
+                if let CompHost::Roof { id, .. } = host {
+                    // the turn counts from the eaves, as under the pointer
+                    let seat = cx.ed.model.roof_seat(id, at.0, at.1);
+                    rotation += seat.map_or(0.0, |s| s.along());
+                }
                 let mut spec = CompSpec::at(*level, cid, at.0, at.1);
                 spec.at = at;
                 spec.rotation = rotation;

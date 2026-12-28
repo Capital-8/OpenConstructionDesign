@@ -653,6 +653,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             host,
             scale,
             min_clear,
+            plumb,
             values,
             named,
         } => {
@@ -668,6 +669,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                     .into_iter()
                     .filter(|f| f.1 != f.2)
                     .map(|f| Field::new(f.0, Value::plain(json!(f.1))))
+                    .chain(plumb.map(|p| Field::new("plumb", Value::plain(json!(p)))))
                     .chain(named.iter().flat_map(|(f, t)| [Field::new("family_name", Value::text(f)), Field::new("type_name", Value::text(t))]))
                     .chain(values.iter().map(|(k, v)| {
                         let v = match v {
@@ -1644,6 +1646,7 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             host: host.as_ref().map(|h| lift_ref(h, slots)).transpose()?,
             scale: fields.iter().find(|f| f.name == "scale").and_then(|f| f.value.si()).unwrap_or(1.0),
             min_clear: fields.iter().find(|f| f.name == "min_clear").and_then(|f| f.value.si()).unwrap_or(0.0),
+            plumb: fields.iter().find(|f| f.name == "plumb").and_then(|f| f.value.v.as_bool()),
             named: fields
                 .iter()
                 .find(|f| f.name == "family_name")
@@ -1652,7 +1655,7 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
                 .map(|(f, t)| (f.to_string(), t.to_string())),
             values: fields
                 .iter()
-                .filter(|f| !["scale", "min_clear", "family_name", "type_name"].contains(&f.name.as_str()))
+                .filter(|f| !["scale", "min_clear", "plumb", "family_name", "type_name"].contains(&f.name.as_str()))
                 .filter_map(|f| match (f.value.si(), f.value.v.as_str()) {
                     (Some(x), _) => Some((f.name.clone(), ddc_geom::component::Value::Num(x))),
                     (None, Some(t)) => Some((f.name.clone(), ddc_geom::component::Value::Text(t.to_string()))),

@@ -463,7 +463,7 @@ fn query_relations() -> Schema {
         ("ref", desc("Element reference such as wall:12", str_())),
         (
             "rel",
-            desc("Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level", enum_(&[
+            desc("Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling, roof; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level", enum_(&[
                 "hosted_by",
                 "hosts",
                 "joined_to",
@@ -3214,7 +3214,7 @@ fn place_fixtures() -> Schema {
         (
             "items",
             opt(desc(
-                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow. Host and side are picked (host wall|wall:ID|floor|ceiling forces a face family). snap grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID + count seats it; along wall:ID + count or spacing_m. An element in the way or a point in a wall is refused, a door swing or wall reached into is warned, each with a free spot; overlap true skips it",
+                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow. Host and side are picked (host wall|wall:ID|floor|ceiling forces a face family; roof:ID stands any but a wall or ceiling family on that roof, plumb true upright). snap grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID + count seats it; along wall:ID + count or spacing_m. An element in the way or a point in a wall is refused, a door swing or wall reached into is warned, each with a free spot; overlap true skips it",
                 arr_max(map(), 200),
             )),
         ),

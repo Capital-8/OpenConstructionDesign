@@ -593,6 +593,15 @@ pub(super) fn note_skips(c: &Core, out: &mut Added) {
     }
 }
 
+/// The item's own word about standing plumb on a roof; `None` leaves it to the family.
+pub(super) fn plumb_of(o: &J) -> Result<Option<bool>, String> {
+    match &o["plumb"] {
+        J::Null => Ok(None),
+        J::Bool(b) => Ok(Some(*b)),
+        _ => Err("plumb must be true or false".into()),
+    }
+}
+
 pub(super) fn f(o: &J, k: &str, default: f64) -> Result<f64, String> {
     match &o[k] {
         J::Null => Ok(default),
@@ -786,7 +795,7 @@ fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
         "beam" => &["a", "b", "member_type", "zjust"],
-        "comp" => &["comp_type", "family", "values", "at", "rotation", "host", "scale", "min_clear"],
+        "comp" => &["comp_type", "family", "values", "at", "rotation", "host", "scale", "min_clear", "plumb"],
         "ceiling" => &["slab_type", "height", "outer", "holes"],
         "roof" => &["slab_type", "ring", "slope", "overhang", "offset", "vault"],
         "stair" => &[
@@ -963,6 +972,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                 },
                 scale: f(o, "scale", 1.0)?,
                 min_clear: f(o, "min_clear", 0.0)?,
+                plumb: plumb_of(o)?,
                 values,
                 named,
             }

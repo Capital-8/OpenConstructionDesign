@@ -161,6 +161,7 @@
  "fe.host.floor": "Alojada en suelo",
  "fe.host.ceiling": "Alojada en techo",
  "fe.host.face": "Alojada en cara",
+ "fe.host.plumb": "Queda vertical sobre una cubierta inclinada",
  "fe.drag.determined": "El plano {name} está determinado por las restricciones y no puede moverse: {list}",
  "fe.drag.planes": "planos de referencia",
  "fe.drag.hint": "Arrastre para cambiar {name} o escriba un número; flechas por pasos, Esc vuelve",

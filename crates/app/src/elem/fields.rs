@@ -2036,6 +2036,18 @@ pub static FIELDS: &[Field] = &[
             comp_w(m, id, &s)
         }),
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
+    field!("comp", "plumb", "yesno", "on a roof: yes stands upright, no lies in the slope", ["host_plumb"],
+        |m, id| {
+            let s = m.component(id)?;
+            let CompHost::Roof { plumb, .. } = s.host else { return none("plumb: only a component on a roof has it") };
+            Ok(m.stands_plumb(s.ctype, plumb)?.text())
+        },
+        |m, id, t| {
+            let mut s = m.component(id)?;
+            let CompHost::Roof { plumb, .. } = &mut s.host else { return none("plumb: only a component on a roof has it") };
+            *plumb = Some(read(t)?);
+            comp_w(m, id, &s)
+        }),
     // the joints panel's actions: add, delete, limits, drive; one per call, one undo step each
     field!("comp", "joints", "list", "JSON list of the joints of the component, angles in degrees, slides in m", [], steps::joints_get, steps::joints_set),
     field!("comp", "ports", "list", dev_port::PORTS, [], dev_port::get, dev_port::set),
@@ -2191,6 +2203,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("comp", "host_wall", HOSTED),
     ("comp", "host_slab", HOSTED),
     ("comp", "host_ceiling", HOSTED),
+    ("comp", "host_roof", HOSTED),
     ("comp", "vals", "set the family parameters listed here one by one"),
     ("comp", "tilt", "use rotate_elements"),
     ("brace", "start", FOLLOWS),

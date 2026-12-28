@@ -11,7 +11,7 @@ One statement per line:
 ```text
 family Table
 category furniture # furniture generic casework plumbing lighting equipment air_terminal electrical
-host none # none wall floor ceiling face
+host none # none wall floor ceiling face; `host none plumb` stays upright on a sloped roof
 ifc IfcFurniture TABLE
 param Width length type 1600mm
 param LegH length type = Height - Top # formula
@@ -113,6 +113,9 @@ and `param Description text type "..."`, the same for `Manufacturer`, `CostUnit`
 `limit Width 300mm 3000mm` (min max, `_` for none): a value outside is refused, as is a new one breaking a `rule`.
 `host wall`: placed with `create_elements`, `at` = [distance from the wall start, offset left of the centreline,
 height above the wall base]; offset 0 is the centreline, a face is half the thickness away.
+`host none`, `floor` or `face` also stands on a roof: `host` = `roof:ID`, `at` = [x, y, height off the roof], `rotation`
+from the eaves (x along them, y up the slope). It lies in the slope and follows the roof; its void cuts the roof. `plumb` on the
+host line keeps every instance upright (chimney, mast); an instance's own `plumb` true or false wins.
 
 ## Joints (ddcf 4)
 

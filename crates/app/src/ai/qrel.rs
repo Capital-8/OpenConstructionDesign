@@ -56,6 +56,7 @@ pub struct Cm {
     pub wall: Option<i64>,
     pub slab: Option<i64>,
     pub ceiling: Option<i64>,
+    pub roof: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -142,7 +143,7 @@ pub fn rel_of(ed: &Editor) -> Result<Rel, String> {
         r.ops.push(o.map_err(sql_err)?);
     }
     let mut st = db
-        .prepare("SELECT id, level, x, y, host_wall, host_slab, host_ceiling FROM comp ORDER BY id")
+        .prepare("SELECT id, level, x, y, host_wall, host_slab, host_ceiling, host_roof FROM comp ORDER BY id")
         .map_err(sql_err)?;
     let rows = st
         .query_map([], |x| {
@@ -153,6 +154,7 @@ pub fn rel_of(ed: &Editor) -> Result<Rel, String> {
                 wall: x.get(4)?,
                 slab: x.get(5)?,
                 ceiling: x.get(6)?,
+                roof: x.get(7)?,
             })
         })
         .map_err(sql_err)?;
@@ -435,6 +437,7 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
                 hits.extend(c.wall.map(|w| hit("wall", w)));
                 hits.extend(c.slab.map(|s| hit("floor", s)));
                 hits.extend(c.ceiling.map(|s| hit("ceiling", s)));
+                hits.extend(c.roof.map(|s| hit("roof", s)));
             }
             _ => return Err(nope()),
         },
@@ -450,6 +453,7 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
             }
             "floor" => hits.extend(r.comps.iter().filter(|c| c.slab == Some(id)).map(|c| hit("comp", c.id))),
             "ceiling" => hits.extend(r.comps.iter().filter(|c| c.ceiling == Some(id)).map(|c| hit("comp", c.id))),
+            "roof" => hits.extend(r.comps.iter().filter(|c| c.roof == Some(id)).map(|c| hit("comp", c.id))),
             _ => return Err(nope()),
         },
         "joined_to" => {

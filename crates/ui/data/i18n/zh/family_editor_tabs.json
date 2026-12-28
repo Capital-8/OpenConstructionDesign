@@ -161,6 +161,7 @@
  "fe.host.floor": "依附于楼板",
  "fe.host.ceiling": "依附于天花板",
  "fe.host.face": "依附于表面",
+ "fe.host.plumb": "在坡屋顶上保持竖直",
  "fe.drag.determined": "平面 {name} 由约束确定，无法移动：{list}",
  "fe.drag.planes": "参照平面",
  "fe.drag.hint": "拖动更改{name}，或输入数值；方向键按步调整，Esc 还原",

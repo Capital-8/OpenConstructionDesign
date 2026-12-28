@@ -370,3 +370,17 @@ fn a_group_of_define_family_joins_its_forms_into_one_body() {
     let e = define(&d).expect_err("parts apart leave nothing");
     assert!(format!("{e:?}").contains("intersect leaves nothing"), "{e:?}");
 }
+
+#[test]
+fn a_family_says_that_it_stands_plumb_and_keeps_it_with_another_host() {
+    let text = "family Stack\ncategory generic\nhost none plumb\nparam H length type 900mm\nextrude B rect(0, 0, 400mm, 400mm) z(0, H)\n";
+    let f = Family::parse(text).unwrap();
+    assert!(f.plumb && f.hosting == Hosting::None);
+    assert!(!Family::parse(&text.replace(" plumb", "")).unwrap().plumb);
+    assert!(Family::parse(&text.replace("plumb", "upwards")).is_err());
+    let mut d = super::doc::FamDoc::new(text);
+    d.set_host(Hosting::Floor).unwrap();
+    assert!(d.text().contains("host floor plumb"), "{}", d.text());
+    d.set_plumb(false).unwrap();
+    assert!(d.text().contains("host floor\n"), "{}", d.text());
+}

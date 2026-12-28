@@ -93,6 +93,7 @@ const COMP: &[(&str, At)] = &[
     ("host", Ref("wall", "wall", "host_wall")),
     ("host", Ref("floor", "slab", "host_slab")),
     ("host", Ref("ceiling", "ceiling", "host_ceiling")),
+    ("host", Ref("roof", "roof", "host_roof")),
 ];
 const CEILING: &[(&str, At)] = &[
     LEVEL,

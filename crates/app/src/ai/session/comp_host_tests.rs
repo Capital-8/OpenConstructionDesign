@@ -120,3 +120,77 @@ fn a_piece_placed_without_a_host_takes_the_component_tools_host() {
         );
     }
 }
+
+const HATCH: &str = "family Hatch\ncategory generic\nhost floor\nparam H length type 300mm\n\
+extrude Body rect(0, 0, 900mm, 700mm) z(0, H)\ntype \"Std\" H=300mm\n";
+const STACK: &str = "family Stack\ncategory generic\nhost none plumb\nparam H length type 900mm\n\
+extrude Body rect(0, 0, 400mm, 400mm) z(0, H)\ntype \"Tall\" H=900mm\n";
+
+/// A roof on the level itself, rising along +x at 30 degrees, and no floor.
+fn roofed() -> (Editor, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let m = &mut ed.model;
+    m.load_family(HATCH).unwrap();
+    m.load_family(STACK).unwrap();
+    let boards = [LayerSpec { material: "Wood".into(), thickness: 0.2 }];
+    let slab_type = m.add_slab_type("Boards", &boards).unwrap();
+    let kind = ddc_model::RoofKind::Footprint {
+        ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+        slopes: vec![None, None, None, Some(30.0)],
+        mansard: None,
+    };
+    let roof = m
+        .add_roof(&ddc_model::RoofSpec { level, slab_type, offset: 0.0, overhang: 0.0, fascia: 0.0, kind })
+        .unwrap();
+    ed.reload().unwrap();
+    (ed, roof)
+}
+
+/// Placed by an agent call: the new component.
+fn by_agent(ed: &mut Editor, tool: &str, args: serde_json::Value) -> i64 {
+    let mut r = PureRun::of_editor(ed, "comp_roof_place");
+    let o = r.call(tool, &args);
+    assert!(!o.is_error, "{tool}: {}", o.text);
+    r.apply(ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    *ed.model.components(None).unwrap().last().unwrap()
+}
+
+#[test]
+fn the_agent_and_the_mouse_put_a_family_on_a_roof_alike() {
+    let (mut ed, roof) = roofed();
+    for (fam, ty, upright) in [("Hatch", "Std", false), ("Stack", "Tall", true)] {
+        // the mouse: a click on the face of the roof in 3D
+        let q = ddc_geom::v2(4.0, 3.0);
+        let ui = spec_for(&ed, ed.level, 0.0, q, fam, HostHint::Roof(roof)).unwrap();
+        assert_eq!(ui.host, CompHost::roof(roof));
+        let item = json!({"type": ty, "host": format!("roof:{roof}"), "at": [4, 3]});
+        let a = by_agent(&mut ed, "create_elements", json!({"title": "t", "cat": "comp", "items": [item]}));
+        let s = ed.model.component(a).unwrap();
+        assert_eq!((s.host, s.at), (ui.host, ui.at), "{fam}");
+        assert!((s.rotation - ui.rotation).abs() < 1e-9, "{fam}: {} {}", s.rotation, ui.rotation);
+        let m = ed.model.component_quantities(a).unwrap().placement.matrix();
+        let want = if upright { [0.0, 0.0, 1.0] } else { [-0.5, 0.0, 0.75f64.sqrt()] };
+        assert!([m[2], m[6], m[10]].iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6), "{fam}: {m:?}");
+        // the other tool of the agent places the same
+        let item = json!({"family": fam, "type": ty, "host": format!("roof:{roof}"), "at": [4, 3], "overlap": true});
+        let b = by_agent(&mut ed, "place_fixtures", json!({"title": "t", "items": [item]}));
+        assert_eq!(ed.model.component_quantities(b).unwrap().placement.matrix(), m, "{fam}");
+    }
+    // the word of the item wins over the family
+    let item = json!({"type": "Std", "host": format!("roof:{roof}"), "at": [2, 3], "plumb": true});
+    let c = by_agent(&mut ed, "create_elements", json!({"title": "t", "cat": "comp", "items": [item]}));
+    assert_eq!(ed.model.component(c).unwrap().host, CompHost::Roof { id: roof, plumb: Some(true) });
+    assert_eq!(ed.model.component_quantities(c).unwrap().placement.tilt, None);
+}
+
+#[test]
+fn a_floor_family_on_a_level_with_only_a_roof_stands_on_the_roof() {
+    let (mut ed, roof) = roofed();
+    let q = ddc_geom::v2(4.0, 3.0);
+    assert_eq!(spec_for(&ed, ed.level, 0.0, q, "Hatch", HostHint::Auto).unwrap().host, CompHost::roof(roof));
+    // a free family stays where it is put
+    assert_eq!(spec_for(&ed, ed.level, 0.0, q, "Stack", HostHint::Auto).unwrap().host, CompHost::None);
+    let c = by_agent(&mut ed, "create_elements", json!({"title": "t", "cat": "comp", "items": [{"type": "Std", "at": [4, 3]}]}));
+    assert_eq!(ed.model.component(c).unwrap().host, CompHost::roof(roof));
+}

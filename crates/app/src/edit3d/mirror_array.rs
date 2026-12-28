@@ -156,6 +156,9 @@ fn host_selected(m: &Model, t: Target, sel: &[Target]) -> bool {
         Cat::Comp => matches!(
             m.component(t.id).map(|c| c.host),
             Ok(ddc_model::CompHost::Wall(w)) if has_wall(w)
+        ) || matches!(
+            m.component(t.id).map(|c| c.host),
+            Ok(ddc_model::CompHost::Roof { id, .. }) if sel.iter().any(|s| s.cat == Cat::Roof && s.id == id)
         ),
         _ => false,
     }

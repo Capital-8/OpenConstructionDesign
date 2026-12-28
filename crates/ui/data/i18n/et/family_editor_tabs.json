@@ -161,6 +161,7 @@
  "fe.host.floor": "Põrandaga seotud",
  "fe.host.ceiling": "Laega seotud",
  "fe.host.face": "Tahkudega seotud",
+ "fe.host.plumb": "Seisab kaldkatusel püstloodis",
  "fe.drag.determined": "Tasand {name} on piirangutega määratud ega saa liikuda: {list}",
  "fe.drag.planes": "võrdlustasandid",
  "fe.drag.hint": "Lohistage, et muuta {name}, või tippige arv; nooleklahvid sammuvad, Esc taastab",

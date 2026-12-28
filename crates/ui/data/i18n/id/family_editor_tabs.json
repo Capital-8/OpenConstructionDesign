@@ -161,6 +161,7 @@
  "fe.host.floor": "Terpasang di lantai",
  "fe.host.ceiling": "Terpasang di plafon",
  "fe.host.face": "Terpasang di bidang",
+ "fe.host.plumb": "Berdiri tegak di atap miring",
  "fe.drag.determined": "Bidang {name} ditentukan oleh batasan dan tidak dapat bergerak: {list}",
  "fe.drag.planes": "bidang referensi",
  "fe.drag.hint": "Seret untuk mengubah {name} atau ketik angka; tombol panah per langkah, Esc kembali",
