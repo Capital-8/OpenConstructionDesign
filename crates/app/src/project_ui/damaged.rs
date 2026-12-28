@@ -122,8 +122,16 @@ impl Copies {
         of.iter().find(|(_, s)| may(*s)).map(|(r, _)| r.kept.at)
     }
 
-    fn checking(&self, snap: bool) -> bool {
-        self.list().iter().any(|(r, s)| r.snap == snap && *s == State::Checking)
+    fn snap_in(&self, state: State) -> bool {
+        self.list().iter().any(|(r, s)| r.snap && *s == state)
+    }
+
+    /// Paths of the damaged ones, kept copies before snapshots.
+    fn bad(&self) -> Vec<PathBuf> {
+        let mut v: Vec<Row> =
+            self.list().into_iter().filter(|(_, s)| *s == State::Damaged).map(|(r, _)| r).collect();
+        v.sort_by_key(|r| r.snap);
+        v.into_iter().map(|r| r.kept.path).collect()
     }
 }
 
@@ -262,6 +270,43 @@ fn take_checks(d: &mut Damaged) -> bool {
     running
 }
 
+/// Screenshots: three copies and a snapshot, being read (`checking`), the second whole (`good`)
+/// or none (`bad`).
+pub(crate) fn demo(a: &mut EditorApp, which: &str) {
+    let path = PathBuf::from("C:/projects/storage_building_block_b.ddc");
+    let row = |i: u64, snap| Row {
+        kept: Kept {
+            path: path.with_extension(format!("{i}")),
+            at: SystemTime::now() - std::time::Duration::from_secs(5400 * (i + 1)),
+            bytes: 48_000_000 - i * 1_700_000,
+        },
+        snap,
+    };
+    let (reading, good) = (which == "checking", which == "good");
+    let check: Check = Arc::new(move |r, stop| {
+        while reading && !stop.load(Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        good && r.kept.path.extension().is_some_and(|e| e == "1")
+    });
+    let mut copies = Copies::of(vec![row(0, false), row(1, false), row(2, false), row(3, true)], check);
+    copies.start((0..4).collect());
+    a.project_ui.notice = Some(Notice::Damaged(Damaged {
+        path,
+        detail: "file is not a database".into(),
+        missing: false,
+        prev: None,
+        chosen: false,
+        copies,
+        snaps: None,
+        recover: None,
+        since: None,
+        affected: vec![],
+        scan: None,
+        opened: false,
+    }));
+}
+
 /// The dialog of the layout probe: every copy is there and checked.
 #[cfg(test)]
 pub(super) fn all_whole(copies: Vec<Kept>, snaps: Vec<Kept>) -> Copies {
@@ -291,6 +336,10 @@ pub(super) fn actions(d: &Damaged) -> Vec<Act> {
         (None, Some(_)) => vec![Act::Snapshots],
         (None, None) => vec![],
     };
+    // after a Cancel nobody read them: they can still be chosen there and are read then
+    if snap.is_none() && d.copies.snap_in(State::Stopped) {
+        v.push(Act::Snapshots);
+    }
     // after the kept copies, which lose nothing
     if d.affected.iter().any(|a| a.removable) {
         v.push(Act::Repair);
@@ -303,7 +352,7 @@ pub(super) fn actions(d: &Damaged) -> Vec<Act> {
 fn ready(d: &Damaged, act: Act) -> bool {
     match act {
         Act::OpenPrev => d.prev.is_some(),
-        Act::Snapshots => d.snaps.is_some() && !d.copies.checking(true),
+        Act::Snapshots => !d.copies.snap_in(State::Checking),
         _ => true,
     }
 }
@@ -338,12 +387,17 @@ pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
         let (date, n) = (recover_win::fmt_time(at), n.to_string());
         v.push(c.tf("project.damaged.snap", &[("date", date.as_str()), ("count", n.as_str())]));
     }
-    let open = |s: State| matches!(s, State::Checking | State::Stopped);
-    if d.prev.is_none() && d.snaps.is_none() && !d.copies.list().iter().any(|(_, s)| open(*s)) {
+    if d.copies.rows.is_empty() {
         v.push(c.t("project.damaged.none"));
     }
     v.extend(super::repair::lines(c, &d.affected, false));
     v
+}
+
+/// Damaged copies are no offer, but nobody shall believe that there are none.
+fn bad_line(c: &Catalog, d: &Damaged) -> Option<String> {
+    let n = d.copies.bad().len();
+    (n > 0).then(|| c.tf("project.damaged.bad", &[("count", n.to_string().as_str())]))
 }
 
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
@@ -388,7 +442,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
                     let (date, size) = (recover_win::fmt_time(k.at), kit::fmt_size(c, k.bytes));
                     let about = match state {
                         State::Checking => format!("{size} \u{b7} {}", c.t("gen.checking")),
-                        State::Stopped => format!("{size} \u{b7} {}", c.t("dset.audit.stopped")),
+                        State::Stopped => format!("{size} \u{b7} {}", c.t("ms.never")),
                         State::Whole | State::Damaged => size,
                     };
                     if kit::banner::file_row(ui, th, on, &date, &about, &k.path.display().to_string()).clicked() {
@@ -415,6 +469,10 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
                 ui.spinner();
                 ui.label(c.t("project.repair.checking"));
             });
+        }
+        if let Some(l) = bad_line(c, &d) {
+            ui.label(RichText::new(l).color(th.c("text.secondary")));
+            ui.add_space(space::XS);
         }
         // the folder holds the file and its kept copies: a way out without leaving the dialog
         if kit::secondary_button(ui, label(c, Act::ShowFolder)).clicked() {
@@ -479,14 +537,15 @@ pub(super) fn run(a: &mut EditorApp, act: Act, d: Damaged) {
             let checked = d.copies.list();
             let state = |p: &Path| checked.iter().find(|(r, _)| r.kept.path == p).map(|(_, s)| *s);
             a.recover = d.recover.map(|mut r| {
-                // a snapshot nobody read is not shown as good
-                r.snaps.retain(|s| matches!(state(&s.path), Some(State::Whole | State::Damaged)));
                 for s in &mut r.snaps {
-                    if state(&s.path) == Some(State::Damaged) {
-                        s.damage = Some("database disk image is malformed".into());
+                    match state(&s.path) {
+                        Some(State::Whole) => {}
+                        Some(State::Damaged) => s.damage = Some(recover_win::MALFORMED.into()),
+                        _ => r.unread.paths.push(s.path.clone()),
                     }
                 }
-                r.pick = recover_win::first_good(&r.snaps);
+                let read = r.snaps.iter().position(|s| state(&s.path) == Some(State::Whole));
+                r.pick = read.unwrap_or_else(|| recover_win::first_good(&r.snaps));
                 r.damaged = true;
                 r
             });
@@ -496,7 +555,9 @@ pub(super) fn run(a: &mut EditorApp, act: Act, d: Damaged) {
             None => a.project_ui.notice = Some(Notice::Damaged(d)),
         },
         Act::ShowFolder => {
-            crate::shell::xlsx_head::show_in_folder(&d.path);
+            // a damaged copy may still be of use to a person or to support
+            let bad = d.copies.bad();
+            crate::shell::xlsx_head::show_in_folder(bad.first().unwrap_or(&d.path));
             a.project_ui.notice = Some(Notice::Damaged(d));
         }
     }
@@ -596,7 +657,14 @@ mod tests {
         assert!(dm.prev.is_none());
         assert_eq!(actions(&dm), vec![Act::Close]);
         let c = Catalog::new(Lang::En);
-        assert_eq!(lines(&c, &dm, false).last().cloned(), Some(c.t("project.damaged.none")));
+        let none = c.t("project.damaged.none");
+        assert!(!lines(&c, &dm, false).contains(&none), "there is one, though damaged");
+        assert!(bad_line(&c, &dm).is_some_and(|l| l.contains('1')));
+        assert_eq!(dm.copies.bad(), [bak.join("a.ddc.prev")], "the folder button shows it");
+        std::fs::remove_file(bak.join("a.ddc.prev")).unwrap();
+        let dm = found(&file, Some(&d.join("auto")));
+        assert_eq!(lines(&c, &dm, false).last(), Some(&none));
+        assert_eq!(bad_line(&c, &dm), None);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -688,9 +756,11 @@ mod tests {
         let bak = d.join(crate::save::job::BACKUP_DIR);
         std::fs::create_dir_all(&bak).unwrap();
         std::fs::write(bak.join("a.ddc.prev"), b"large").unwrap();
-        let (tell, ended) = std::sync::mpsc::channel::<()>();
+        // told at the start of a check and at its end
+        let (tell, told) = std::sync::mpsc::channel::<()>();
         let tell = Mutex::new(tell);
         let until_stopped: Check = Arc::new(move |_, stop| {
+            let _ = tell.lock().unwrap().send(());
             while !stop.load(Ordering::Relaxed) {
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
@@ -698,19 +768,47 @@ mod tests {
             false
         });
         let mut dm = find_with(&file, "x".into(), None, until_stopped);
+        let limit = std::time::Duration::from_secs(60);
+        told.recv_timeout(limit).expect("the check starts");
         assert!(take_checks(&mut dm));
         dm.copies.end();
         assert_eq!(dm.copies.list()[0].1, State::Stopped, "said at once");
         settle(&mut dm);
-        let limit = std::time::Duration::from_secs(60);
-        ended.recv_timeout(limit).unwrap();
+        told.recv_timeout(limit).expect("Cancel ends the check");
         assert_eq!(dm.copies.list()[0].1, State::Stopped, "stopped is not damaged");
         assert!(dm.prev.is_none());
         assert_eq!(actions(&dm), [Act::Close]);
         dm.copies.start(vec![0]);
+        told.recv_timeout(limit).expect("the check starts again");
         assert!(take_checks(&mut dm), "read again");
         drop(dm);
-        ended.recv_timeout(limit).expect("closing ends the check");
+        told.recv_timeout(limit).expect("closing ends the check");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Snapshots nobody read because of a Cancel stay on offer, marked as not checked.
+    #[test]
+    fn snapshots_left_unread_stay_in_the_recovery_dialog() {
+        let (d, mut a) = (scratch("unread"), crate::layout_contract::app_in(Lang::En));
+        let (auto, file) = (d.join("auto"), d.join("a.ddc"));
+        std::fs::write(&file, b"not a database").unwrap();
+        let m = ddc_model::Model::open(":memory:").unwrap();
+        m.autosave_as(&auto.join(recover_win::autosave_name(Some(&file))), 3).unwrap();
+        let mut dm = find_with(&file, "x".into(), Some(&auto), Arc::new(|_, stop| {
+            while !stop.load(Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            false
+        }));
+        assert!(!ready(&dm, Act::Snapshots), "while they are read");
+        dm.copies.end();
+        settle(&mut dm);
+        assert_eq!(actions(&dm), [Act::Snapshots, Act::Close]);
+        assert!(ready(&dm, Act::Snapshots));
+        run(&mut a, Act::Snapshots, dm);
+        let r = a.recover.take().expect("the recovery dialog");
+        assert_eq!(r.snaps.len(), 1);
+        assert_eq!(r.unread.paths, [r.snaps[0].path.clone()]);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

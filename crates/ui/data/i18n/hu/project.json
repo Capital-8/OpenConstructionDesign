@@ -25,6 +25,7 @@
  "project.damaged.prev": "Korábbi másolat: {name}, mentve: {date}. Csak olvasásra nyílik; a Mentés új nevet fog kérni.",
  "project.damaged.snap": "Legújabb automatikus mentési pillanatkép: {date} (használható: {count}).",
  "project.damaged.none": "A projektnek nincs korábbi másolata vagy automatikus mentési pillanatképe.",
+ "project.damaged.bad": "Sérült másolatok: {count}",
  "project.damaged.open_prev": "Korábbi másolat megnyitása",
  "project.damaged.snaps": "Pillanatképek",
  "project.damaged.close": "Bezárás",

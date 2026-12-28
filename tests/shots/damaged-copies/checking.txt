@@ -1,0 +1,4 @@
+size 800x520
+damaged-demo checking
+frames 20
+shot damaged_checking.png

@@ -25,6 +25,7 @@
  "project.damaged.prev": "Cópia anterior: {name}, guardada em {date}. Abre-se só para leitura; ao guardar será pedido um novo nome.",
  "project.damaged.snap": "Instantâneo de gravação automática mais recente: {date} ({count} utilizáveis).",
  "project.damaged.none": "Não foi encontrada nenhuma cópia anterior nem instantâneo de gravação automática deste projeto.",
+ "project.damaged.bad": "Cópias danificadas: {count}",
  "project.damaged.open_prev": "Abrir cópia anterior",
  "project.damaged.snaps": "Instantâneos",
  "project.damaged.close": "Fechar",

@@ -25,6 +25,7 @@
  "project.damaged.prev": "Мурунку көчүрмө: {name}, сакталган {date}. Ал окуу үчүн ачылат; Сактоо жаңы аталыш сурайт.",
  "project.damaged.snap": "Эң жаңы автосакталган снимок: {date} ({count} жарактуу).",
  "project.damaged.none": "Бул долбоордун мурунку көчүрмөсү же автосакталган снимогу табылган жок.",
+ "project.damaged.bad": "Бузулган көчүрмөлөр: {count}",
  "project.damaged.open_prev": "Мурунку көчүрмөнү ачуу",
  "project.damaged.snaps": "Снимоктор",
  "project.damaged.close": "Жабуу",

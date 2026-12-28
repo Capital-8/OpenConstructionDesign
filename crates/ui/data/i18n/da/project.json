@@ -25,6 +25,7 @@
  "project.damaged.prev": "Tidligere kopi: {name}, gemt {date}. Den åbnes skrivebeskyttet; Gem beder om et nyt navn.",
  "project.damaged.snap": "Nyeste autogemt øjebliksbillede: {date} ({count} brugbare).",
  "project.damaged.none": "Der blev ikke fundet nogen tidligere kopi eller autogemt øjebliksbillede af dette projekt.",
+ "project.damaged.bad": "Beskadigede kopier: {count}",
  "project.damaged.open_prev": "Åbn tidligere kopi",
  "project.damaged.snaps": "Øjebliksbilleder",
  "project.damaged.close": "Luk",

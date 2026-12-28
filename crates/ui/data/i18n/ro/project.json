@@ -25,6 +25,7 @@
  "project.damaged.prev": "Copia anterioară: {name}, salvată {date}. Se deschide doar pentru citire; Salvează va cere un nume nou.",
  "project.damaged.snap": "Cel mai nou instantaneu de salvare automată: {date} ({count} utilizabile).",
  "project.damaged.none": "Nu s-a găsit nicio copie anterioară sau instantaneu de salvare automată a acestui proiect.",
+ "project.damaged.bad": "Copii deteriorate: {count}",
  "project.damaged.open_prev": "Deschide copia anterioară",
  "project.damaged.snaps": "Instantanee",
  "project.damaged.close": "Închide",

@@ -25,6 +25,7 @@
  "project.damaged.prev": "Алдыңғы көшірме: {name}, сақталған уақыты {date}. Тек оқу режимінде ашылады; Сақтау жаңа атау сұрайды.",
  "project.damaged.snap": "Ең соңғы автосақтау суреті: {date} ({count} жарамды).",
  "project.damaged.none": "Бұл жобаның алдыңғы көшірмесі де, автосақтау суреті де табылмады.",
+ "project.damaged.bad": "Зақымданған көшірмелер: {count}",
  "project.damaged.open_prev": "Алдыңғы көшірмені ашу",
  "project.damaged.snaps": "Суреттер",
  "project.damaged.close": "Жабу",

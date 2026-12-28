@@ -25,6 +25,7 @@
  "project.damaged.prev": "สำเนาก่อนหน้า: {name} บันทึกเมื่อ {date} จะเปิดแบบอ่านอย่างเดียว การบันทึกจะขอชื่อใหม่",
  "project.damaged.snap": "สแนปช็อตการบันทึกอัตโนมัติล่าสุด: {date} (ใช้ได้ {count})",
  "project.damaged.none": "ไม่พบสำเนาก่อนหน้าหรือสแนปช็อตการบันทึกอัตโนมัติของโปรเจกต์นี้",
+ "project.damaged.bad": "สำเนาที่เสียหาย: {count}",
  "project.damaged.open_prev": "เปิดสำเนาก่อนหน้า",
  "project.damaged.snaps": "สแนปช็อต",
  "project.damaged.close": "ปิด",
