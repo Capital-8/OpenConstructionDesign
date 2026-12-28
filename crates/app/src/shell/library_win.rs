@@ -645,6 +645,15 @@ pub fn family_label(cat: &Catalog, name: &str) -> String {
 
 /// [`family_label`] where only the language is at hand.
 pub fn family_label_in(lang: ddc_ui::Lang, name: &str) -> String {
+    // what a tool places while no family is chosen keeps the name its list gave it
+    let plain = match name {
+        "Door Single" => Some("fam_pick.simple_door"),
+        "Window Fixed" => Some("fam_pick.simple_window"),
+        _ => None,
+    };
+    if let Some(key) = plain {
+        return crate::catalog().t_in(lang, key);
+    }
     let own = crate::fam_label::family(lang, name);
     if own != name {
         return own;
