@@ -403,6 +403,14 @@ struct End {
     z: Option<f64>,
 }
 
+/// Section outline a connector asks of the run that meets it.
+fn port_shape(port: &WorldPort) -> Shape {
+    match port.height {
+        Some(h) => Shape::Rect { w: port.size, h },
+        None => Shape::Round { d: port.size },
+    }
+}
+
 impl Model {
     /// A compound action is one journal entry; an error rolls back everything done.
     pub(super) fn mep_group<T>(
@@ -600,9 +608,13 @@ impl Model {
                 RunSpec::pipe(system, level, m, size.dn, vec![])?
             }
             Domain::Duct => {
-                let mut sec = Section::new(Domain::Duct, Shape::Round { d: port.size });
+                let mut sec = Section::new(Domain::Duct, port_shape(port));
                 sec.wall = main.map_or(sec.wall, |x| x.section.wall);
                 RunSpec::new(system, level, sec, vec![])
+            }
+            // a tray lies in a rectangle; a connector with one size takes a conduit
+            Domain::CableTray if port.height.is_some() => {
+                RunSpec::new(system, level, Section::new(Domain::CableTray, port_shape(port)), vec![])
             }
             _ => RunSpec::new(
                 system,
