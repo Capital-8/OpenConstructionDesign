@@ -46,14 +46,14 @@ pub const QUIET: &[Quiet] = &[
                 }
             },
         },
-        open: |a| a.view3d = true,
+        open: |a| a.show_3d(),
     },
     Quiet {
         source: Source {
             view: |a| a.opening.as_ref().and_then(|o| o.view()),
             cancel: |_| {},
         },
-        open: |a| a.view3d = true,
+        open: |a| a.show_3d(),
     },
     Quiet {
         source: Source {
@@ -64,7 +64,7 @@ pub const QUIET: &[Quiet] = &[
                 }
             },
         },
-        open: |a| a.view3d = true,
+        open: |a| a.show_3d(),
     },
     Quiet {
         source: Source {
@@ -78,7 +78,7 @@ pub const QUIET: &[Quiet] = &[
             view: |a| a.ed.big.storeys.view(),
             cancel: |a| a.ed.big.storeys.cancel(),
         },
-        open: |a| a.view3d = true,
+        open: |a| a.show_3d(),
     },
     Quiet {
         source: Source {

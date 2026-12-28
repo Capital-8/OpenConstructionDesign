@@ -314,7 +314,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
             a.view.nav.set_view_hidden(hidden.into_iter().collect());
             a.view.nav.current = Some(id);
             a.view.keep_camera();
-            a.view3d = true;
+            a.show_3d();
             msg(a, "v3d.msg.restored");
         }
     }
