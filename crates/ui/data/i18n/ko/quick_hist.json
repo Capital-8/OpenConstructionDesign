@@ -150,5 +150,20 @@
  "hist.slab_edit": "바닥 변경됨",
  "hist.roof_edit": "지붕 변경됨",
  "hist.reach": "어시스턴트 모드 변경됨",
- "quick.hud.all": "선택 항목의 모든 명령"
+ "quick.hud.all": "선택 항목의 모든 명령",
+ "hist.op_changed": "{what} 변경",
+ "hist.op_deleted": "{what} 삭제",
+ "hist.n_attach": "첨부 파일",
+ "hist.n_calc": "계산 설정",
+ "hist.n_rule": "검토 규칙",
+ "hist.n_clash": "간섭 상태",
+ "hist.n_constraint": "구속",
+ "hist.n_doc": "문서 문구",
+ "hist.n_gap_rule": "틈새 규칙",
+ "hist.n_mesh": "메시",
+ "hist.n_cloud": "점 구름",
+ "hist.n_unused": "사용하지 않는 항목",
+ "hist.n_recipe": "패밀리 레시피",
+ "hist.n_steel": "철골 접합부",
+ "hist.n_tag": "태그"
 }

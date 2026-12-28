@@ -150,5 +150,20 @@
  "hist.slab_edit": "楼板已更改",
  "hist.roof_edit": "屋顶已更改",
  "hist.reach": "助手模式已更改",
- "quick.hud.all": "所选内容的全部命令"
+ "quick.hud.all": "所选内容的全部命令",
+ "hist.op_changed": "修改{what}",
+ "hist.op_deleted": "删除{what}",
+ "hist.n_attach": "附件",
+ "hist.n_calc": "计算设置",
+ "hist.n_rule": "检查规则",
+ "hist.n_clash": "碰撞状态",
+ "hist.n_constraint": "约束",
+ "hist.n_doc": "文档文字",
+ "hist.n_gap_rule": "缝隙规则",
+ "hist.n_mesh": "网格",
+ "hist.n_cloud": "点云",
+ "hist.n_unused": "未使用项",
+ "hist.n_recipe": "族配方",
+ "hist.n_steel": "钢结构节点",
+ "hist.n_tag": "标记"
 }

@@ -150,5 +150,20 @@
  "hist.slab_edit": "Шал өөрчлөгдсөн",
  "hist.roof_edit": "Дээвэр өөрчлөгдсөн",
  "hist.reach": "Туслахын горим өөрчлөгдсөн",
- "quick.hud.all": "Сонголтын бүх командууд"
+ "quick.hud.all": "Сонголтын бүх командууд",
+ "hist.op_changed": "Өөрчилсөн: {what}",
+ "hist.op_deleted": "Устгасан: {what}",
+ "hist.n_attach": "Хавсралт",
+ "hist.n_calc": "Тооцооны тохиргоо",
+ "hist.n_rule": "Шалгах дүрэм",
+ "hist.n_clash": "Мөргөлдөөний төлөв",
+ "hist.n_constraint": "Хязгаарлалт",
+ "hist.n_doc": "Баримтын бичвэрүүд",
+ "hist.n_gap_rule": "Завсрын дүрэм",
+ "hist.n_mesh": "Тор",
+ "hist.n_cloud": "Цэгэн үүл",
+ "hist.n_unused": "Ашиглаагүй зүйлс",
+ "hist.n_recipe": "Гэр бүлийн жор",
+ "hist.n_steel": "Ган холболт",
+ "hist.n_tag": "Шошго"
 }

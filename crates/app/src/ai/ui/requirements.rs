@@ -12,8 +12,9 @@ use crate::ai::ids_out::{self, Fmt};
 use crate::ai::reqbook::{self, Refusal};
 use crate::ai::session::ReqOffer;
 use crate::ai::AiError;
+use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
-use ddc_model::checks::{requirements_report, CatReport, CheckScope, ReqReport};
+use ddc_model::checks::{requirements_report, CatReport, CheckScope, ReqReport, RuleDef};
 use ddc_model::{ElKey, Model};
 use ddc_ui::notify::Level;
 use ddc_ui::theme::Role;
@@ -48,8 +49,8 @@ pub enum Loaded {
 
 #[derive(Default)]
 pub struct Reqs {
-    /// Requirements stored in the model; read again after a load or a check.
-    stored: Option<usize>,
+    /// Requirements stored in the model and the write count they were read at.
+    stored: Option<(u64, usize)>,
     loaded: Option<Loaded>,
     report: Option<Result<ReqReport, String>>,
     manual_open: bool,
@@ -62,9 +63,14 @@ impl Reqs {
     }
 
     fn stored(&mut self, m: &Model) -> usize {
-        *self
-            .stored
-            .get_or_insert_with(|| m.requirements().map_or(0, |v| v.len()))
+        // undo and redo change the stored list too
+        let at = m.sql().total_changes();
+        if let Some((_, n)) = self.stored.filter(|s| s.0 == at) {
+            return n;
+        }
+        let n = m.requirements().map_or(0, |v| v.len());
+        self.stored = Some((at, n));
+        n
     }
 
     /// Forget what was shown: the model's requirements changed.
@@ -424,18 +430,23 @@ fn toast(app: &mut EditorApp, r: Result<bool, String>, ok_key: &str) {
 }
 
 /// Loads the book at `path` into the live model; the outcome stays on show.
-pub fn load(rq: &mut Reqs, m: &Model, cat: &Catalog, path: &Path) {
-    rq.loaded = Some(match reqbook::load_book(m, cat, path, None) {
-        Ok((rules, sheet)) => match m.save_requirements(&rules) {
-            Ok(()) => Loaded::Saved {
-                n: rules.len(),
-                sheet,
-            },
-            Err(e) => Loaded::Refused(Refusal::Read(e.to_string())),
-        },
+pub fn load(rq: &mut Reqs, ed: &mut Editor, cat: &Catalog, path: &Path) {
+    rq.loaded = Some(match reqbook::load_book(&ed.model, cat, path, None) {
+        Ok((rules, sheet)) => {
+            let n = rules.len();
+            match save_step(ed, rules) {
+                Ok(()) => Loaded::Saved { n, sheet },
+                Err(e) => Loaded::Refused(Refusal::Read(e.to_string())),
+            }
+        }
         Err(r) => Loaded::Refused(r),
     });
     rq.reset();
+}
+
+/// Replaces the model's requirements as one undo step.
+fn save_step(ed: &mut Editor, rules: Vec<RuleDef>) -> Result<(), ddc_model::Error> {
+    ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut Model| m.save_requirements(&rules))))
 }
 
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
@@ -447,7 +458,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
             else {
                 return;
             };
-            load(&mut st.checks.reqs, &app.ed.model, &app.sh.cat, &path);
+            load(&mut st.checks.reqs, &mut app.ed, &app.sh.cat, &path);
         }
         Do::Template => {
             let name = format!("{}.xlsx", app.sh.cat.t("req.template_file"));
@@ -476,7 +487,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                 return;
             };
             match offer {
-                ReqOffer::Draft { rules, .. } => match app.ed.model.save_requirements(rules) {
+                ReqOffer::Draft { rules, .. } => match save_step(&mut app.ed, rules.to_vec()) {
                     Ok(()) => {
                         *done = true;
                         st.checks.reqs.reset();

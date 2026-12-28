@@ -74,7 +74,7 @@ impl B {
             .unwrap();
     }
     /// Stores the rows as the requirements pack; panics on a row error.
-    fn load(&self, rows: &[ReqText]) {
+    fn load(&mut self, rows: &[ReqText]) {
         let rules: Vec<RuleDef> = rows
             .iter()
             .enumerate()

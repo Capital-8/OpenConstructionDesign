@@ -808,7 +808,7 @@ impl Model {
     }
 
     /// Saves a project rule; the same id replaces the earlier one.
-    pub fn save_rule(&self, r: &RuleDef) -> Result<(), Error> {
+    pub fn save_rule(&mut self, r: &RuleDef) -> Result<(), Error> {
         if r.id.is_empty() {
             return bad("empty id");
         }
@@ -821,7 +821,7 @@ impl Model {
             None => list.push(r.clone()),
         }
         let text = J::Array(list.iter().map(rule_json).collect()).to_string();
-        self.set_ai_policy(KEY_RULES, &text)
+        self.policy_op("check_rule", KEY_RULES, &text)
     }
 }
 
@@ -898,7 +898,7 @@ mod tests {
 
     #[test]
     fn rules_round_trip_every_check_kind() {
-        let m = Model::open(":memory:").unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         let all = [
             rule("a", RuleCheck::ParamPresent { param: "EI".into() }),
             rule(
@@ -943,8 +943,20 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_rule_is_one_journal_entry() {
+        let mut m = Model::open(":memory:").unwrap();
+        let top = m.op_top().unwrap();
+        let r = rule("R-1", RuleCheck::Unique { param: "mark".into(), case_sensitive: true });
+        m.save_rule(&r).unwrap();
+        m.save_rule(&r).unwrap();
+        assert_eq!(m.op_top().unwrap(), top + 1, "the same rule again writes nothing");
+        m.undo().unwrap();
+        assert!(m.project_rules().unwrap().is_empty());
+    }
+
+    #[test]
     fn packs_merge_and_project_rule_wins() {
-        let m = Model::open(":memory:").unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         let own = rule("a", RuleCheck::ParamPresent { param: "EI".into() });
         m.save_rule(&own).unwrap();
         let pack = J::Array(vec![

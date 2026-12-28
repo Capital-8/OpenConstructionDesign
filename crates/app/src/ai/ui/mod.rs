@@ -2540,7 +2540,11 @@ impl PanelUi {
             }
             Action::SaveRule(i) => {
                 if let Some(Entry::Rule { def, saved, .. }) = self.log.get_mut(i) {
-                    match app.ed.model.save_rule(def) {
+                    let rule = def.clone();
+                    let save = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+                        m.save_rule(&rule)
+                    }));
+                    match app.ed.run_op(save) {
                         Ok(()) => *saved = true,
                         Err(e) => self.error = Some(AiError::Internal(e.to_string())),
                     }

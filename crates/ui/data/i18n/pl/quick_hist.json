@@ -150,5 +150,20 @@
  "hist.slab_edit": "Strop zmieniony",
  "hist.roof_edit": "Dach zmieniony",
  "hist.reach": "Tryb asystenta zmieniony",
- "quick.hud.all": "Wszystkie polecenia dla zaznaczenia"
+ "quick.hud.all": "Wszystkie polecenia dla zaznaczenia",
+ "hist.op_changed": "Zmiana: {what}",
+ "hist.op_deleted": "Usunięcie: {what}",
+ "hist.n_attach": "Załącznik",
+ "hist.n_calc": "Ustawienia obliczeń",
+ "hist.n_rule": "Reguła kontroli",
+ "hist.n_clash": "Status kolizji",
+ "hist.n_constraint": "Wiązanie",
+ "hist.n_doc": "Teksty dokumentów",
+ "hist.n_gap_rule": "Reguła szczelin",
+ "hist.n_mesh": "Siatka",
+ "hist.n_cloud": "Chmura punktów",
+ "hist.n_unused": "Nieużywane elementy",
+ "hist.n_recipe": "Przepis rodziny",
+ "hist.n_steel": "Połączenie stalowe",
+ "hist.n_tag": "Etykieta"
 }

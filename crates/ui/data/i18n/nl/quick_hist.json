@@ -150,5 +150,20 @@
  "hist.slab_edit": "Vloer gewijzigd",
  "hist.roof_edit": "Dak gewijzigd",
  "hist.reach": "Assistentmodus gewijzigd",
- "quick.hud.all": "Alle commando's voor de selectie"
+ "quick.hud.all": "Alle commando's voor de selectie",
+ "hist.op_changed": "Gewijzigd: {what}",
+ "hist.op_deleted": "Verwijderd: {what}",
+ "hist.n_attach": "Bijlage",
+ "hist.n_calc": "Berekeningsinstellingen",
+ "hist.n_rule": "Controleregel",
+ "hist.n_clash": "Clashstatus",
+ "hist.n_constraint": "Beperking",
+ "hist.n_doc": "Documentteksten",
+ "hist.n_gap_rule": "Voegregel",
+ "hist.n_mesh": "Mesh",
+ "hist.n_cloud": "Puntenwolk",
+ "hist.n_unused": "Ongebruikte items",
+ "hist.n_recipe": "Familierecept",
+ "hist.n_steel": "Staalverbinding",
+ "hist.n_tag": "Label"
 }

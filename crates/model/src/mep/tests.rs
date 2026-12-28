@@ -490,6 +490,11 @@ fn clash_status_persists_between_runs() {
     // status and comment survive a re-run (the key is the element pair)
     m.clash_set_status(&k, &it.b, &it.a, ClashStatus::Reviewed, "agreed with structures")
         .unwrap();
+    m.undo().unwrap();
+    let was = m.clash_items().unwrap().remove(0);
+    assert_eq!((was.status, was.comment.as_str()), (ClashStatus::New, ""), "one undo step");
+    m.clash_set_status(&k, &it.a, &it.b, ClashStatus::Reviewed, "agreed with structures")
+        .unwrap();
     let r2 = m.clash_merge(&k, &hits).unwrap();
     assert_eq!((r2.new, r2.still, r2.resolved), (0, 1, 0));
     let it2 = m.clash_items().unwrap().remove(0);

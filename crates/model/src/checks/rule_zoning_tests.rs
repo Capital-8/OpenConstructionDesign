@@ -47,7 +47,7 @@ fn house() -> Model {
 /// The plot 12 x 10 m around the house: 3 m on every side, 120 m2.
 const PLOT: [[f64; 2]; 4] = [[-3.0, -3.0], [9.0, -3.0], [9.0, 7.0], [-3.0, 7.0]];
 
-fn check(m: &Model, limits: serde_json::Value) -> Vec<Finding> {
+fn check(m: &mut Model, limits: serde_json::Value) -> Vec<Finding> {
     let rule = json!([{"id": "plot", "title": "Plot", "severity": "error", "scope": {"cats": []},
         "check": limits}]);
     let defs = load_pack(&rule.to_string()).expect("a zoning rule is a rule definition");
@@ -61,9 +61,9 @@ fn of<'a>(found: &'a [Finding], msg: &str) -> Vec<&'a Finding> {
 
 #[test]
 fn a_house_inside_its_plot_limits_has_no_finding() {
-    let m = house();
+    let mut m = house();
     let found = check(
-        &m,
+        &mut m,
         json!({"kind": "zoning", "plot": PLOT, "setback_min": 3.0,
         "coverage_max": 0.2, "far_max": 0.4, "height_max": 6.0}),
     );
@@ -72,9 +72,9 @@ fn a_house_inside_its_plot_limits_has_no_finding() {
 
 #[test]
 fn every_broken_plot_limit_is_a_finding_with_its_measure() {
-    let m = house();
+    let mut m = house();
     let found = check(
-        &m,
+        &mut m,
         json!({"kind": "zoning", "plot": PLOT, "setback_min": 3.5,
         "coverage_max": 0.15, "far_max": 0.3, "height_max": 5.0}),
     );
@@ -134,7 +134,7 @@ fn a_house_over_the_plot_boundary_is_found_without_a_setback_limit() {
     // the plot starts 1 m east of the west walls
     let plot = [[1.0, -3.0], [9.0, -3.0], [9.0, 7.0], [1.0, 7.0]];
     let found = check(
-        &m,
+        &mut m,
         json!({"kind": "zoning", "plot": plot, "height_max": 100.0}),
     );
     let out = of(&found, "ai.check.rule.zoning_setback");
@@ -159,7 +159,7 @@ fn a_house_over_the_plot_boundary_is_found_without_a_setback_limit() {
     );
     // the same model on the whole plot keeps it
     let found = check(
-        &m,
+        &mut m,
         json!({"kind": "zoning", "plot": PLOT, "height_max": 100.0}),
     );
     assert!(found.is_empty(), "{found:#?}");
@@ -194,7 +194,7 @@ fn a_house_over_the_plot_boundary_is_found_without_a_setback_limit() {
         holes: vec![],
     })
     .unwrap();
-    let found = check(&m, json!({"kind": "zoning", "plot": PLOT, "far_max": 0.5}));
+    let found = check(&mut m, json!({"kind": "zoning", "plot": PLOT, "far_max": 0.5}));
     let far = of(&found, "ai.check.rule.zoning_far");
     assert_eq!(far.len(), 1, "{found:#?}");
     assert!((far[0].measure.unwrap().value - 0.6).abs() < 1e-9);
@@ -239,7 +239,7 @@ fn a_slab_alone_on_a_level_or_below_ground_is_no_floor() {
         .unwrap();
     }
     let found = check(
-        &m,
+        &mut m,
         json!({"kind": "zoning", "plot": PLOT, "coverage_max": 0.2, "far_max": 0.4}),
     );
     assert!(
@@ -250,12 +250,12 @@ fn a_slab_alone_on_a_level_or_below_ground_is_no_floor() {
 
 #[test]
 fn plot_limits_judge_the_whole_model_only() {
-    let m = house();
+    let mut m = house();
     let lv: i64 =
         m.db.query_row("SELECT id FROM level WHERE name='L1'", [], |r| r.get(0))
             .unwrap();
     check(
-        &m,
+        &mut m,
         json!({"kind": "zoning", "plot": PLOT, "coverage_max": 0.1}),
     );
     let wall: i64 =
@@ -274,10 +274,10 @@ fn plot_limits_judge_the_whole_model_only() {
 
 #[test]
 fn zoning_definitions_round_trip_and_bad_ones_are_refused() {
-    let m = Model::open(":memory:").unwrap();
+    let mut m = Model::open(":memory:").unwrap();
     let good =
         json!({"kind": "zoning", "plot": PLOT, "setback_min": 0.0, "far_max": 2.5, "ground": 0.5});
-    check(&m, good.clone());
+    check(&mut m, good.clone());
     let saved = m.project_rules().unwrap();
     let again =
         load_pack(&serde_json::Value::Array(vec![rule_json(&saved[0])]).to_string()).unwrap();

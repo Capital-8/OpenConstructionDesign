@@ -150,5 +150,20 @@
  "hist.slab_edit": "Еден өзгертілді",
  "hist.roof_edit": "Шатыр өзгертілді",
  "hist.reach": "Көмекші режимі өзгертілді",
- "quick.hud.all": "Таңдау үшін барлық командалар"
+ "quick.hud.all": "Таңдау үшін барлық командалар",
+ "hist.op_changed": "Өзгертілді: {what}",
+ "hist.op_deleted": "Жойылды: {what}",
+ "hist.n_attach": "Тіркеме",
+ "hist.n_calc": "Есептеу параметрлері",
+ "hist.n_rule": "Тексеру ережесі",
+ "hist.n_clash": "Қақтығыс күйі",
+ "hist.n_constraint": "Шектеу",
+ "hist.n_doc": "Құжат мәтіндері",
+ "hist.n_gap_rule": "Саңылау ережесі",
+ "hist.n_mesh": "Тор",
+ "hist.n_cloud": "Нүктелер бұлты",
+ "hist.n_unused": "Пайдаланылмаған элементтер",
+ "hist.n_recipe": "Отбасы рецепті",
+ "hist.n_steel": "Болат қосылыс",
+ "hist.n_tag": "Белгі"
 }

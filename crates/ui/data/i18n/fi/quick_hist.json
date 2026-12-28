@@ -150,5 +150,20 @@
  "hist.slab_edit": "Lattia muutettu",
  "hist.roof_edit": "Katto muutettu",
  "hist.reach": "Avustajan tila muutettu",
- "quick.hud.all": "Kaikki valinnan komennot"
+ "quick.hud.all": "Kaikki valinnan komennot",
+ "hist.op_changed": "Muutettu: {what}",
+ "hist.op_deleted": "Poistettu: {what}",
+ "hist.n_attach": "Liite",
+ "hist.n_calc": "Laskenta-asetukset",
+ "hist.n_rule": "Tarkistussääntö",
+ "hist.n_clash": "Törmäyksen tila",
+ "hist.n_constraint": "Rajoite",
+ "hist.n_doc": "Asiakirjojen tekstit",
+ "hist.n_gap_rule": "Rakosääntö",
+ "hist.n_mesh": "Verkko",
+ "hist.n_cloud": "Pistepilvi",
+ "hist.n_unused": "Käyttämättömät kohteet",
+ "hist.n_recipe": "Perheen resepti",
+ "hist.n_steel": "Teräsliitos",
+ "hist.n_tag": "Merkintä"
 }

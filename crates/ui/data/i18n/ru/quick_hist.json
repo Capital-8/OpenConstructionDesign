@@ -150,5 +150,20 @@
  "hist.mass_step": "Масса: {what}",
  "hist.slab_edit": "Плита изменена",
  "hist.roof_edit": "Крыша изменена",
- "hist.reach": "Режим помощника изменён"
+ "hist.reach": "Режим помощника изменён",
+ "hist.op_changed": "Изменено: {what}",
+ "hist.op_deleted": "Удалено: {what}",
+ "hist.n_attach": "Вложение",
+ "hist.n_calc": "Параметры расчёта",
+ "hist.n_rule": "Правило проверки",
+ "hist.n_clash": "Статус коллизии",
+ "hist.n_constraint": "Зависимость",
+ "hist.n_doc": "Тексты документов",
+ "hist.n_gap_rule": "Правило зазоров",
+ "hist.n_mesh": "Сетка",
+ "hist.n_cloud": "Облако точек",
+ "hist.n_unused": "Неиспользуемые элементы",
+ "hist.n_recipe": "Рецепт семейства",
+ "hist.n_steel": "Стальной узел",
+ "hist.n_tag": "Марка"
 }

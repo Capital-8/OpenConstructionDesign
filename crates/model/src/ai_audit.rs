@@ -343,6 +343,22 @@ impl Model {
             .optional()?)
     }
 
+    /// A stored value that is part of the project's content: one journal entry, unlike the
+    /// settings `set_ai_policy` writes. The same value again writes nothing.
+    pub(crate) fn policy_op(&mut self, kind: &str, k: &str, v: &str) -> Result<(), Error> {
+        if self.ai_policy(k)?.as_deref() == Some(v) {
+            return Ok(());
+        }
+        self.op(kind, |db| {
+            let key = rusqlite::types::Value::Text(k.to_string());
+            let inv = crate::ops::Inv::default()
+                .sql("DELETE FROM ai_policy WHERE key=?1", vec![key.clone()])
+                .restore_where(db, "ai_policy", "key=?1", &[key])?;
+            db.execute("INSERT OR REPLACE INTO ai_policy(key, value) VALUES (?1, ?2)", [k, v])?;
+            Ok(((), 0, inv))
+        })
+    }
+
     pub fn set_ai_policy(&self, k: &str, v: &str) -> Result<(), Error> {
         self.db.execute(
             "INSERT OR REPLACE INTO ai_policy(key, value) VALUES (?1, ?2)",

@@ -4,6 +4,12 @@
 use super::{Cmd, Editor};
 use crate::drawing::history::Step;
 
+#[path = "op_names.rs"]
+mod op_names;
+#[cfg(test)]
+#[path = "write_guard.rs"]
+mod write_guard;
+
 /// Primitives kept for undo across all underlay steps: a large drawing is copied per edit.
 const UNDERLAY_BUDGET: usize = 4_000_000;
 
@@ -56,6 +62,12 @@ const ADDED: &[&str] = &[
 /// Name of the step behind a history key (`key`): category and action in the UI language, as
 /// written in the catalog (no case change: nouns keep theirs). Never a bare id or a bare noun.
 pub fn title_of_key(k: &str) -> String {
+    if let Some(name) = k.strip_prefix('=') {
+        return name.to_string();
+    }
+    if let Some(kind) = k.strip_prefix("op.") {
+        return op_names::of_kind(kind).unwrap_or_else(|| crate::tr("hist.edit", &[]));
+    }
     let Some(label) = k.strip_prefix("tool.") else {
         return crate::tr(k, &[]);
     };
@@ -79,11 +91,6 @@ pub fn title_of_key(k: &str) -> String {
         "topo_import" => "hist.import",
         _ => "hist.edit",
     })
-}
-
-/// Name of a step, e.g. "Walls added" (the toast puts it after "Undone:").
-pub(super) fn step_name(c: &Cmd) -> String {
-    title_of_key(&key(c))
 }
 
 /// Text of the toast after undo/redo: the action named, e.g. "Undone: Walls added".
@@ -129,10 +136,48 @@ impl Editor {
 impl Editor {
     /// Label keys: done steps (oldest first) and undone ones (nearest first).
     pub fn history(&self) -> (Vec<String>, Vec<String>) {
+        let of = |(id, c): (&u64, &Cmd)| self.entry_key(*id, c);
         (
-            self.undo.iter().map(key).collect(),
-            self.redo.iter().rev().map(key).collect(),
+            self.undo_ids.iter().zip(&self.undo).map(of).collect(),
+            self.redo_ids.iter().zip(&self.redo).rev().map(of).collect(),
         )
+    }
+
+    /// The history key of step `id`: its own name when it was given one (`=name`), the name of
+    /// its journal kind where the command has none (`op.<kind>`), else the command's.
+    fn entry_key(&self, id: u64, c: &Cmd) -> String {
+        if let Some((_, name)) = self.step_names.iter().find(|(k, _)| *k == id) {
+            return format!("={name}");
+        }
+        let k = key(c);
+        let unnamed = k == "hist.modify" || title_of_key(&k) == crate::tr("hist.edit", &[]);
+        match self.step_kinds.iter().find(|(i, _)| *i == id) {
+            Some((_, kind)) if unnamed && op_names::of_kind(kind).is_some() => format!("op.{kind}"),
+            _ => k,
+        }
+    }
+
+    /// Name of a step, e.g. "Walls added" (the toast puts it after "Undone:").
+    pub(super) fn step_label(&self, id: u64, c: &Cmd) -> String {
+        title_of_key(&self.entry_key(id, c))
+    }
+
+    /// Remembers the journal kind of the step `id` about to be pushed.
+    pub(super) fn note_step_kind(&mut self, id: u64, c: &Cmd) {
+        let entries = match c {
+            Cmd::Ext(r) => r.n,
+            Cmd::Ops(_, n) => *n as usize,
+            Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) => return,
+            _ => 1,
+        };
+        let kind = self.model.sql().query_row(
+            "SELECT kind FROM op ORDER BY seq DESC LIMIT 1 OFFSET ?1",
+            [entries.saturating_sub(1) as i64],
+            |r| r.get::<_, String>(0),
+        );
+        if let Ok(kind) = kind {
+            self.step_kinds.push((id, kind));
+        }
     }
 
     /// Journal operations behind each done step, oldest first (underlay steps own none).
@@ -156,8 +201,7 @@ impl Editor {
         } else {
             (self.redo.last(), self.redo_ids.last())
         };
-        let named = id.and_then(|i| self.step_names.iter().find(|(k, _)| k == i));
-        named.map(|(_, n)| n.clone()).or_else(|| c.map(step_name))
+        c.zip(id).map(|(c, id)| self.step_label(*id, c))
     }
 
     /// Gives the step on top of the undo stack its own name, shown as written.
@@ -422,6 +466,22 @@ mod tests {
         ed.set_mode(Mode::Select);
     }
 
+    /// A step run as a plain operation says what it did, in the toast and in the history.
+    #[test]
+    fn an_operation_step_is_named_after_what_it_wrote() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let op = crate::editor::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| {
+            m.add_level("Upper", 9.0).map(|_| ())
+        }));
+        ed.run_op(op).unwrap();
+        let name = crate::tr("hist.tool_add", &[("what", &crate::tr("sb.level", &[]))]);
+        assert_eq!(ed.next_label(true).as_deref(), Some(name.as_str()));
+        assert_eq!(super::title_of_key(&ed.history().0[0]), name);
+        ed.undo();
+        assert!(ed.status.as_deref().unwrap().contains(&name), "{:?}", ed.status);
+        assert_eq!(super::title_of_key(&ed.history().1[0]), name);
+    }
+
     #[test]
     fn undo_names_the_step_and_offers_redo() {
         let mut ed = Editor::new_in_memory().unwrap();
@@ -499,11 +559,12 @@ mod tests {
         assert_eq!(ed.status.as_deref(), Some(want.as_str()), "Ctrl+Y says what came back");
         assert_eq!(ed.status_cmd, Some("edit.undo"));
         assert_ne!(ed.status_seq, seq, "a fresh status: the shell makes a toast of it");
-        // a step with no name of its own still says whose
+        // a step with no name of its own is named after what it wrote
         ext_step(&mut ed, "something_new_and_unknown", 12.0);
         ed.undo();
         let s = ed.status.clone().unwrap();
-        assert!(s.contains(&crate::tr("hist.edit", &[])), "{s}");
+        let level = crate::tr("hist.tool_add", &[("what", &crate::tr("sb.level", &[]))]);
+        assert!(s.contains(&level), "{s}");
     }
 
     /// P1: Ctrl+Z while Move waits for its target takes back the base point, not the last wall.

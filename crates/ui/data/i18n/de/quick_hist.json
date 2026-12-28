@@ -150,5 +150,20 @@
  "hist.mass_step": "Baukörper: {what}",
  "hist.slab_edit": "Geschossdecke geändert",
  "hist.roof_edit": "Dach geändert",
- "hist.reach": "Assistentenmodus geändert"
+ "hist.reach": "Assistentenmodus geändert",
+ "hist.op_changed": "Geändert: {what}",
+ "hist.op_deleted": "Gelöscht: {what}",
+ "hist.n_attach": "Anhang",
+ "hist.n_calc": "Berechnungseinstellungen",
+ "hist.n_rule": "Prüfregel",
+ "hist.n_clash": "Kollisionsstatus",
+ "hist.n_constraint": "Abhängigkeit",
+ "hist.n_doc": "Dokumenttexte",
+ "hist.n_gap_rule": "Fugenregel",
+ "hist.n_mesh": "Netz",
+ "hist.n_cloud": "Punktwolke",
+ "hist.n_unused": "Nicht verwendete Elemente",
+ "hist.n_recipe": "Familienrezept",
+ "hist.n_steel": "Stahlanschluss",
+ "hist.n_tag": "Beschriftung"
 }

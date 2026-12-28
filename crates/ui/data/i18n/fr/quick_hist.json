@@ -150,5 +150,20 @@
  "hist.slab_edit": "Dalle modifiée",
  "hist.roof_edit": "Toiture modifiée",
  "hist.reach": "Mode de l’assistant modifié",
- "quick.hud.all": "Toutes les commandes pour la sélection"
+ "quick.hud.all": "Toutes les commandes pour la sélection",
+ "hist.op_changed": "Modification : {what}",
+ "hist.op_deleted": "Suppression : {what}",
+ "hist.n_attach": "Pièce jointe",
+ "hist.n_calc": "Paramètres de calcul",
+ "hist.n_rule": "Règle de contrôle",
+ "hist.n_clash": "Statut du conflit",
+ "hist.n_constraint": "Contrainte",
+ "hist.n_doc": "Textes des documents",
+ "hist.n_gap_rule": "Règle de joint",
+ "hist.n_mesh": "Maillage",
+ "hist.n_cloud": "Nuage de points",
+ "hist.n_unused": "Éléments inutilisés",
+ "hist.n_recipe": "Recette de famille",
+ "hist.n_steel": "Assemblage métallique",
+ "hist.n_tag": "Étiquette"
 }

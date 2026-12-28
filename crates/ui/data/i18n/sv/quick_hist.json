@@ -150,5 +150,20 @@
  "hist.slab_edit": "Golv ändrat",
  "hist.roof_edit": "Tak ändrat",
  "hist.reach": "Assistentläge ändrat",
- "quick.hud.all": "Alla kommandon för markeringen"
+ "quick.hud.all": "Alla kommandon för markeringen",
+ "hist.op_changed": "Ändrad: {what}",
+ "hist.op_deleted": "Borttagen: {what}",
+ "hist.n_attach": "Bilaga",
+ "hist.n_calc": "Beräkningsinställningar",
+ "hist.n_rule": "Kontrollregel",
+ "hist.n_clash": "Kollisionsstatus",
+ "hist.n_constraint": "Begränsning",
+ "hist.n_doc": "Dokumenttexter",
+ "hist.n_gap_rule": "Fogregel",
+ "hist.n_mesh": "Mesh",
+ "hist.n_cloud": "Punktmoln",
+ "hist.n_unused": "Oanvända objekt",
+ "hist.n_recipe": "Familjerecept",
+ "hist.n_steel": "Stålförband",
+ "hist.n_tag": "Etikett"
 }

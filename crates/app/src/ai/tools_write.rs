@@ -10,6 +10,7 @@ use super::plan::{self, ElRef, FindingRef, NewElem, NewType, PlanOp, Targets, Va
 use super::rows;
 use super::session::{Core, Done, FromWorker, Handler};
 use super::sets::{norm_cat, parse_set, Key};
+use crate::editor::OpFn;
 use crate::query;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
@@ -2551,7 +2552,9 @@ fn define_rule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .into_iter()
         .next()
         .ok_or("no rule")?;
-    c.ed.model.save_rule(&rule).map_err(|e| e.to_string())?;
+    let saved = rule.clone();
+    let save = OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.save_rule(&saved)));
+    c.ed.run_op(save).map_err(|e| e.to_string())?;
     let id = rule.id.clone();
     c.audit_as(
         cx.actor,
@@ -2941,7 +2944,9 @@ fn load_requirements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         Err(Refusal::NoSheet) => return Err("no sheet has the requirement columns".into()),
         Err(Refusal::Read(s)) => return Err(fmt::text(&s)),
     };
-    c.ed.model.save_requirements(&rules).map_err(|e| e.to_string())?;
+    let saved = rules.clone();
+    let save = OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.save_requirements(&saved)));
+    c.ed.run_op(save).map_err(|e| e.to_string())?;
     c.audit_as(
         cx.actor,
         "tool_write",

@@ -150,5 +150,20 @@
  "hist.slab_edit": "Плиту змінено",
  "hist.roof_edit": "Дах змінено",
  "hist.reach": "Режим помічника змінено",
- "quick.hud.all": "Усі команди для виділення"
+ "quick.hud.all": "Усі команди для виділення",
+ "hist.op_changed": "Змінено: {what}",
+ "hist.op_deleted": "Видалено: {what}",
+ "hist.n_attach": "Вкладення",
+ "hist.n_calc": "Параметри розрахунку",
+ "hist.n_rule": "Правило перевірки",
+ "hist.n_clash": "Статус колізії",
+ "hist.n_constraint": "Залежність",
+ "hist.n_doc": "Тексти документів",
+ "hist.n_gap_rule": "Правило зазорів",
+ "hist.n_mesh": "Сітка",
+ "hist.n_cloud": "Хмара точок",
+ "hist.n_unused": "Невикористані елементи",
+ "hist.n_recipe": "Рецепт сімейства",
+ "hist.n_steel": "Сталевий вузол",
+ "hist.n_tag": "Марка"
 }

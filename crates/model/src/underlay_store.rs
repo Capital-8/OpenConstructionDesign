@@ -218,15 +218,31 @@ impl Model {
     }
 
     /// Replaces the stored references; `None` removes them.
-    pub fn set_pointclouds_json(&self, json: Option<&str>) -> Result<(), Error> {
+    /// One journal entry (the scan files are never touched); the same list writes nothing.
+    pub fn set_pointclouds_json(&mut self, json: Option<&str>) -> Result<(), Error> {
+        let was = self.pointclouds_json()?;
+        if was.as_deref() == json {
+            return Ok(());
+        }
+        self.op("point_cloud", |db| {
+            Self::write_pointclouds(db, json)?;
+            let was = was.map(rusqlite::types::Value::Text);
+            Ok(((), 0, crate::ops::Inv::default().meta(POINTCLOUDS, was)))
+        })
+    }
+
+    /// The same list without a journal entry: only how the clouds are shown changed.
+    pub fn set_pointclouds_view(&self, json: Option<&str>) -> Result<(), Error> {
+        Self::write_pointclouds(&self.db, json)
+    }
+
+    fn write_pointclouds(db: &rusqlite::Connection, json: Option<&str>) -> Result<(), Error> {
         match json {
-            Some(j) => self.db.execute(
+            Some(j) => db.execute(
                 "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
                 params![POINTCLOUDS, j],
             )?,
-            None => self
-                .db
-                .execute("DELETE FROM meta WHERE key=?1", [POINTCLOUDS])?,
+            None => db.execute("DELETE FROM meta WHERE key=?1", [POINTCLOUDS])?,
         };
         Ok(())
     }
@@ -300,13 +316,15 @@ mod tests {
 
     #[test]
     fn point_cloud_references_round_trip_and_clear() {
-        let m = Model::open(":memory:").unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         assert_eq!(m.pointclouds_json().unwrap(), None);
         m.set_pointclouds_json(Some("[{\"path\":\"a.las\"}]")).unwrap();
         m.set_pointclouds_json(Some("[]")).unwrap();
         assert_eq!(m.pointclouds_json().unwrap().as_deref(), Some("[]"));
         m.set_pointclouds_json(None).unwrap();
         assert_eq!(m.pointclouds_json().unwrap(), None);
+        m.undo().unwrap();
+        assert_eq!(m.pointclouds_json().unwrap().as_deref(), Some("[]"), "removal undone");
     }
 
     #[test]

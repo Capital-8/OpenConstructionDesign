@@ -68,6 +68,9 @@ struct Shared {
     bound: Option<u64>,
     /// References as the model stores them (sorted JSON); `None` before the first bind.
     written: Option<Vec<String>>,
+    /// The model's write count and its stored list when last compared (undo and redo).
+    seen: (u64, u64),
+    stored: Option<String>,
     /// Stored references whose file is not read (being read, missing or unreadable): kept
     /// and saved with the project until the user removes them.
     missing: Vec<PointCloudRef>,
@@ -907,6 +910,8 @@ pub struct PcUi {
     tol_mm: f64,
     /// Reading of the clouds the opened project refers to.
     restore: Option<Job<store::Restored>>,
+    /// A pointer is down or a value of the window is being typed: a move is not stored yet.
+    holding: bool,
 }
 
 /// What the window asked for this frame; done with the whole app after it.
@@ -965,6 +970,8 @@ fn start(ui: &mut PcUi, path: std::path::PathBuf, cat: &ddc_ui::Catalog) {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
+    let typing = app.pointcloud.open && ctx.wants_keyboard_input();
+    app.pointcloud.holding = typing || ctx.input(|i| i.pointer.any_down());
     if store::frame(app) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
@@ -1576,6 +1583,39 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         scan.upgrade().is_none()
+    }
+
+    #[test]
+    fn adding_moving_and_removing_a_cloud_are_one_undo_step_each() {
+        use crate::{editor::Editor, shell::EditorApp};
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut a = EditorApp::new(Editor::start_project().unwrap(), None, "test".into());
+        store::frame(&mut a);
+        let listed = || clouds().len() + missing().len();
+        let steps = a.ed.undo_len();
+        with(|s| s.clouds.push(entry(1000, false)));
+        store::frame(&mut a);
+        assert_eq!((a.ed.undo_len(), listed()), (steps + 1, 1), "added");
+        let mut r = clouds()[0].r.clone();
+        r.offset = [1.0, 2.0, 0.0];
+        set_ref(0, r.clone());
+        store::frame(&mut a);
+        assert_eq!(a.ed.undo_len(), steps + 2, "moved");
+        r.visible = false;
+        set_ref(0, r);
+        store::frame(&mut a);
+        assert_eq!(a.ed.undo_len(), steps + 2, "hiding is not a step");
+        remove(0);
+        store::frame(&mut a);
+        assert_eq!((a.ed.undo_len(), listed()), (steps + 3, 0), "removed");
+        a.ed.undo();
+        store::frame(&mut a);
+        assert_eq!(listed(), 1, "the removed cloud is listed again");
+        a.ed.undo();
+        a.ed.undo();
+        store::frame(&mut a);
+        assert_eq!(listed(), 0, "and the adding is taken back");
+        assert_eq!(a.ed.model.pointclouds_json().unwrap(), None);
     }
 
     #[test]

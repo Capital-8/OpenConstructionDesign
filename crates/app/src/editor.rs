@@ -499,6 +499,8 @@ pub struct Editor {
     redo_ids: Vec<u64>,
     /// Names a step carries instead of its kind's label (the assistant's), by entry id.
     step_names: Vec<(u64, String)>,
+    /// (step id, kind of its first journal entry): names a step whose command has none.
+    step_kinds: Vec<(u64, String)>,
     /// Underlay steps undo or redo reached; `Drawings::sync_undo` applies them in order.
     underlay_due: Vec<crate::drawing::history::Step>,
     /// Section box undo or redo reached; `view3d::boxdrag::sync_undo` puts it on the view.
@@ -727,6 +729,7 @@ impl Editor {
             undo_ids: vec![],
             redo_ids: vec![],
             step_names: vec![],
+            step_kinds: vec![],
             underlay_due: vec![],
             box_due: None,
             pushes: 0,
@@ -1167,6 +1170,7 @@ impl Editor {
     fn push(&mut self, c: Cmd) {
         self.pushes += 1;
         let view_only = matches!(c, Cmd::SectionBox(_));
+        self.note_step_kind(self.pushes, &c);
         self.undo.push(c);
         self.undo_ids.push(self.pushes);
         if !view_only {
@@ -2010,7 +2014,7 @@ impl Editor {
         };
         if let Cmd::Underlay(s) = &c {
             self.underlay_due.push(s.clone());
-            let done = hist::done_text(false, &hist::step_name(&c));
+            let done = hist::done_text(false, &self.step_label(entry, &c));
             self.say(crate::status::Severity::Info, done);
             self.status_cmd = Some("edit.redo");
             self.status_entry = Some(entry);
@@ -2019,7 +2023,7 @@ impl Editor {
         }
         if let Cmd::SectionBox(s) = &c {
             self.box_due = Some(s.0);
-            let done = hist::done_text(false, &hist::step_name(&c));
+            let done = hist::done_text(false, &self.step_label(entry, &c));
             self.say(crate::status::Severity::Info, done);
             self.status_cmd = Some("edit.redo");
             self.status_entry = Some(entry);
@@ -2029,7 +2033,7 @@ impl Editor {
         if let Cmd::Reach(before, _) = &c {
             match crate::ai::ui::connect::switch_reach(&self.model, *before) {
                 Ok(()) => {
-                    let done = hist::done_text(false, &hist::step_name(&c));
+                    let done = hist::done_text(false, &self.step_label(entry, &c));
                     self.say(crate::status::Severity::Info, done);
                     self.status_cmd = Some("edit.redo");
                     self.status_entry = Some(entry);
@@ -2062,7 +2066,7 @@ impl Editor {
                 if let Cmd::Units(before, ..) = &c {
                     self.set_units(*before);
                 }
-                let done = hist::done_text(false, &hist::step_name(&c));
+                let done = hist::done_text(false, &self.step_label(entry, &c));
                 self.say(crate::status::Severity::Info, stage::undo_status(done, &kept));
                 self.status_cmd = Some("edit.redo");
                 self.status_entry = Some(entry);
@@ -2208,7 +2212,7 @@ impl Editor {
                 };
                 let s = match reload_failed {
                     Some(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
-                    None => hist::done_text(true, &hist::step_name(&done)),
+                    None => hist::done_text(true, &self.step_label(entry, &done)),
                 };
                 // `say` counts as a new status: Ctrl+Y always makes a toast, like Ctrl+Z
                 self.say(sev, stale_join(s, redo_stale.as_deref()));
@@ -3732,7 +3736,7 @@ mod tests {
         e.redo();
         let s = e.status.clone().unwrap();
         assert!(!s.contains(&crate::tr("edst.redo_failed", &[("e", "")])), "{s}");
-        let done = hist::done_text(true, &hist::step_name(e.undo.last().unwrap()));
+        let done = hist::done_text(true, &e.step_label(e.top_entry().unwrap(), e.undo.last().unwrap()));
         assert!(s.starts_with(&done), "{s}");
         assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
         assert!(matches!(e.undo.last(), Some(Cmd::Import(..))), "kept on the undo stack");

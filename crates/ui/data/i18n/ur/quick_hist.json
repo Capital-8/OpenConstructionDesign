@@ -150,5 +150,20 @@
  "hist.slab_edit": "فرش تبدیل کیا گیا",
  "hist.roof_edit": "چھت تبدیل کی گئی",
  "hist.reach": "معاون کا موڈ تبدیل کیا گیا",
- "quick.hud.all": "انتخاب کے تمام کمانڈز"
+ "quick.hud.all": "انتخاب کے تمام کمانڈز",
+ "hist.op_changed": "تبدیلی: {what}",
+ "hist.op_deleted": "حذف: {what}",
+ "hist.n_attach": "منسلکہ",
+ "hist.n_calc": "حساب کی ترتیبات",
+ "hist.n_rule": "جانچ کا اصول",
+ "hist.n_clash": "ٹکراؤ کی حالت",
+ "hist.n_constraint": "پابندی",
+ "hist.n_doc": "دستاویزی متن",
+ "hist.n_gap_rule": "خلا کا اصول",
+ "hist.n_mesh": "میش",
+ "hist.n_cloud": "پوائنٹ کلاؤڈ",
+ "hist.n_unused": "غیر استعمال شدہ اشیاء",
+ "hist.n_recipe": "فیملی ترکیب",
+ "hist.n_steel": "اسٹیل جوڑ",
+ "hist.n_tag": "ٹیگ"
 }

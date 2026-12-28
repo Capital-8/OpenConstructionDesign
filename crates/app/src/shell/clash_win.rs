@@ -1054,7 +1054,10 @@ impl EditorApp {
                 Act::Select(p) => w.sel = Some(p),
                 Act::Save(p, s, c) => {
                     let test = w.test.clone().unwrap_or_default();
-                    if let Err(e) = self.ed.model.clash_set_status(&test, &p.0, &p.1, s, &c) {
+                    let save = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+                        m.clash_set_status(&test, &p.0, &p.1, s, &c)
+                    }));
+                    if let Err(e) = self.ed.run_op(save) {
                         w.msg = e.to_string();
                     }
                     w.rev = None;

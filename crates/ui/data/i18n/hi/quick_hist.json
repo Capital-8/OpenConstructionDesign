@@ -150,5 +150,20 @@
  "hist.slab_edit": "फ़र्श बदला गया",
  "hist.roof_edit": "छत बदली गई",
  "hist.reach": "सहायक मोड बदला गया",
- "quick.hud.all": "चयन के लिए सभी कमांड"
+ "quick.hud.all": "चयन के लिए सभी कमांड",
+ "hist.op_changed": "बदलाव: {what}",
+ "hist.op_deleted": "हटाया गया: {what}",
+ "hist.n_attach": "संलग्नक",
+ "hist.n_calc": "गणना सेटिंग",
+ "hist.n_rule": "जाँच नियम",
+ "hist.n_clash": "टकराव की स्थिति",
+ "hist.n_constraint": "प्रतिबंध",
+ "hist.n_doc": "दस्तावेज़ पाठ",
+ "hist.n_gap_rule": "अंतराल नियम",
+ "hist.n_mesh": "मेश",
+ "hist.n_cloud": "पॉइंट क्लाउड",
+ "hist.n_unused": "अप्रयुक्त आइटम",
+ "hist.n_recipe": "फ़ैमिली रेसिपी",
+ "hist.n_steel": "इस्पात जोड़",
+ "hist.n_tag": "टैग"
 }

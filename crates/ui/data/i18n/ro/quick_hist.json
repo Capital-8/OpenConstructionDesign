@@ -150,5 +150,20 @@
  "hist.slab_edit": "Planșeu modificat",
  "hist.roof_edit": "Acoperiș modificat",
  "hist.reach": "Modul asistentului modificat",
- "quick.hud.all": "Toate comenzile pentru selecție"
+ "quick.hud.all": "Toate comenzile pentru selecție",
+ "hist.op_changed": "Modificat: {what}",
+ "hist.op_deleted": "Șters: {what}",
+ "hist.n_attach": "Atașament",
+ "hist.n_calc": "Setări de calcul",
+ "hist.n_rule": "Regulă de verificare",
+ "hist.n_clash": "Starea coliziunii",
+ "hist.n_constraint": "Constrângere",
+ "hist.n_doc": "Texte din documente",
+ "hist.n_gap_rule": "Regulă de rosturi",
+ "hist.n_mesh": "Plasă",
+ "hist.n_cloud": "Nor de puncte",
+ "hist.n_unused": "Elemente neutilizate",
+ "hist.n_recipe": "Rețeta familiei",
+ "hist.n_steel": "Îmbinare metalică",
+ "hist.n_tag": "Etichetă"
 }

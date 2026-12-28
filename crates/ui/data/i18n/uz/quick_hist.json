@@ -150,5 +150,20 @@
  "hist.slab_edit": "Pol o‘zgartirildi",
  "hist.roof_edit": "Tom o‘zgartirildi",
  "hist.reach": "Yordamchi rejimi o‘zgartirildi",
- "quick.hud.all": "Tanlov uchun barcha buyruqlar"
+ "quick.hud.all": "Tanlov uchun barcha buyruqlar",
+ "hist.op_changed": "Oʻzgartirildi: {what}",
+ "hist.op_deleted": "Oʻchirildi: {what}",
+ "hist.n_attach": "Ilova",
+ "hist.n_calc": "Hisoblash sozlamalari",
+ "hist.n_rule": "Tekshirish qoidasi",
+ "hist.n_clash": "Toʻqnashuv holati",
+ "hist.n_constraint": "Cheklov",
+ "hist.n_doc": "Hujjat matnlari",
+ "hist.n_gap_rule": "Tirqish qoidasi",
+ "hist.n_mesh": "Toʻr",
+ "hist.n_cloud": "Nuqtalar buluti",
+ "hist.n_unused": "Ishlatilmagan elementlar",
+ "hist.n_recipe": "Oila retsepti",
+ "hist.n_steel": "Poʻlat birikma",
+ "hist.n_tag": "Belgi"
 }

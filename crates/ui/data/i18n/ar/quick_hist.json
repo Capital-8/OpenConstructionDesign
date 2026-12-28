@@ -150,5 +150,20 @@
  "hist.mass_step": "الكتلة: {what}",
  "hist.slab_edit": "تم تغيير البلاطة",
  "hist.roof_edit": "تم تغيير السقف",
- "hist.reach": "تم تغيير وضع المساعد"
+ "hist.reach": "تم تغيير وضع المساعد",
+ "hist.op_changed": "تغيير: {what}",
+ "hist.op_deleted": "حذف: {what}",
+ "hist.n_attach": "مرفق",
+ "hist.n_calc": "إعدادات الحساب",
+ "hist.n_rule": "قاعدة فحص",
+ "hist.n_clash": "حالة التعارض",
+ "hist.n_constraint": "قيد",
+ "hist.n_doc": "نصوص المستندات",
+ "hist.n_gap_rule": "قاعدة الفجوات",
+ "hist.n_mesh": "شبكة",
+ "hist.n_cloud": "سحابة نقاط",
+ "hist.n_unused": "عناصر غير مستخدمة",
+ "hist.n_recipe": "وصفة العائلة",
+ "hist.n_steel": "وصلة فولاذية",
+ "hist.n_tag": "وسم"
 }
