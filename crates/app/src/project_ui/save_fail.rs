@@ -30,6 +30,8 @@ pub(super) struct SaveFail {
     pub again: Again,
     /// The save was the last step of closing the window.
     pub closing: bool,
+    /// Another program's version of the file could not be copied aside.
+    pub foreign: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +102,11 @@ fn view_of(c: &Catalog, f: &SaveFail) -> FailView {
         view.body = format!("{}\n\n{}", c.t("save.close_held"), c.t("save_fail.save_fail.kept"));
         view.retry = true;
     }
+    if f.foreign {
+        let cause = c.t("save_fail.cause.other_version");
+        view.body = format!("{cause}\n\n{}", c.t("save_fail.save_fail.kept"));
+        view.retry = true;
+    }
     if let Some(d) = gone_folder(&f.again) {
         let d = d.display().to_string();
         let cause = c.tf("save_fail.cause.missing_folder", &[("folder", d.as_str())]);
@@ -123,7 +130,17 @@ pub(super) fn report_as(a: &mut EditorApp, kind: IoKind, raw: &str, again: Again
         raw: raw.to_string(),
         again,
         closing,
+        foreign: false,
     }));
+}
+
+/// The save stopped so as not to write over a version from outside that has no copy.
+pub(super) fn report_foreign(a: &mut EditorApp, e: &std::io::Error, target: std::path::PathBuf) {
+    let kind = crate::io_kind::io_kind(e);
+    report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
+    if let Some(Notice::SaveFailed(f)) = &mut a.project_ui.notice {
+        f.foreign = true;
+    }
 }
 
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
@@ -279,26 +296,24 @@ mod tests {
         a.ed.model.level_list().unwrap().iter().any(|l| l.1 == "rl5")
     }
 
+    /// Neither place takes the copy while the window closes: it stays, and both versions live.
     #[test]
-    fn a_version_that_cannot_be_copied_is_said_once_and_the_save_goes_on() {
+    fn closing_over_a_version_with_no_copy_keeps_both() {
         let (mut a, d) = app("unkept");
         let own = d.join("house.ddc");
         save(&mut a, &own);
         std::fs::write(&own, b"from another machine").unwrap();
         edit(&mut a);
-        let warnings = |a: &EditorApp| {
-            a.sh.toasts.live.iter().filter(|t| t.level == ddc_ui::notify::Level::Warning).count()
-        };
-        let before = warnings(&a);
-        crate::project::keep_fails_at("create");
-        save(&mut a, &own);
-        edit(&mut a);
-        save(&mut a, &own);
+        crate::project::keep_fails_at("beside data");
+        super::super::save_then_close(&mut a, own.clone());
         crate::project::keep_fails_at("");
-        assert!(failure(&a).is_none());
-        assert!(!unsaved(&a).project());
-        assert_ne!(std::fs::read(&own).unwrap(), b"from another machine");
-        assert_eq!(warnings(&a), before + 1);
+        assert!(
+            matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing && f.foreign),
+            "the window says why it stays"
+        );
+        assert!(!a.project_ui.close_now);
+        assert!(unsaved(&a).project() && has_level(&a));
+        assert_eq!(std::fs::read(&own).unwrap(), b"from another machine");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -409,6 +424,7 @@ mod tests {
             raw: "could not lock".into(),
             again: Again::Save(Some(gone.join("p.ddc"))),
             closing: false,
+            foreign: false,
         };
         let view = view_of(&Catalog::new(Lang::En), &f);
         assert!(view.body.contains(&gone.display().to_string()), "{}", view.body);

@@ -59,6 +59,5 @@
  "project.repair.also": "Inalis kasama ng mga ito: {list}.",
  "project.repair.checking": "Hinahanap ang mga sirang numero…",
  "project.repair.unchecked": "Hindi sinusuri ang mga numero sa loob ng JSON o text na field at ang mga bakanteng opsyonal na field.",
- "project.outside_kept": "Binago ng ibang programa ang project file. Itinabi ang bersyong iyon bilang {name}.",
- "project.outside_not_kept": "Binago ng ibang programa ang file ng proyekto, at hindi nakopya nang hiwalay ang bersyong iyon: papalitan ito ng pag-save. {why}"
+ "project.outside_kept": "Binago ng ibang programa ang project file. Itinabi ang bersyong iyon bilang {name}."
 }

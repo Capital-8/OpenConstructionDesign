@@ -169,15 +169,20 @@ fn written_since_note(work: &Path, project: &Path) -> bool {
 #[cfg(test)]
 thread_local!(static KEEP_FAILS: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") });
 
-/// Test seam: the named step around a kept copy fails on this thread ("" none).
+/// Test seam: the named steps around a kept copy fail on this thread ("" none).
 #[cfg(test)]
 pub(crate) fn keep_fails_at(step: &'static str) {
     KEEP_FAILS.set(step);
 }
 
+#[cfg(test)]
+fn keep_fails(step: &str) -> bool {
+    KEEP_FAILS.get().split(' ').any(|s| s == step)
+}
+
 fn keep_step<T>(_step: &str, run: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
     #[cfg(test)]
-    if KEEP_FAILS.get() == _step {
+    if keep_fails(_step) {
         return Err(std::io::ErrorKind::PermissionDenied.into());
     }
     run()
@@ -235,35 +240,65 @@ fn forget_kept(record: &Path, path: &Path) {
     }
 }
 
-/// Copies `target` to `<stem>.kept-<at>[-n]`, never over a different version. Older copies are
+/// Where kept versions go when the project's folder takes none.
+fn kept_dir() -> Option<PathBuf> {
+    if cfg!(test) {
+        return Some(std::env::temp_dir().join(format!("ddc-test-kept-dir-{}", std::process::id())));
+    }
+    crate::gfx::data_dir().map(|d| d.join("kept"))
+}
+
+fn fill(f: &mut std::fs::File, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    #[cfg(test)]
+    if keep_fails("full") {
+        f.write_all(&bytes[..bytes.len() / 2])?;
+        return Err(std::io::ErrorKind::Other.into());
+    }
+    f.write_all(bytes)?;
+    f.sync_all()
+}
+
+/// Writes a new file that reads back as `bytes`, or leaves none.
+fn write_whole(to: &Path, bytes: &[u8], step: &str) -> std::io::Result<()> {
+    let mut f = keep_step(step, || std::fs::OpenOptions::new().write(true).create_new(true).open(to))?;
+    let written = fill(&mut f, bytes);
+    drop(f);
+    let done = written.and_then(|()| match std::fs::read(to)? == bytes {
+        true => Ok(()),
+        false => Err(std::io::ErrorKind::InvalidData.into()),
+    });
+    if done.is_err() {
+        let _ = std::fs::remove_file(to);
+    }
+    done
+}
+
+/// Copies `target` into `dir` as `<stem>.kept-<at>[-n]`, never over a different version. Older copies are
 /// removed only when `record` says this program made them and they are still exactly that.
-fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std::io::Result<PathBuf> {
+fn keep_copy(target: &Path, dir: &Path, stem: &str, at: &str, record: Option<&Path>) -> std::io::Result<PathBuf> {
     let new = std::fs::read(target)?;
     // a save that failed after keeping it, run again; pruning leaves gaps in the numbers
     let same = format!("{stem}.kept-{at}");
-    let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     // a folder that cannot be listed still takes the copy
     let listed = keep_step("list", || std::fs::read_dir(dir)).into_iter().flatten().flatten();
     for p in listed.map(|e| e.path()) {
         let named = p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&same));
         if named && std::fs::read(&p).is_ok_and(|old| old == new) {
-            return Ok(target.with_file_name(p.file_name().unwrap_or_default()));
+            return Ok(dir.join(p.file_name().unwrap_or_default()));
         }
     }
     let mut n = 1;
     let kept = loop {
         let tail = if n == 1 { String::new() } else { format!("-{n}") };
-        let to = target.with_file_name(format!("{stem}.kept-{at}{tail}.{PROJECT_EXT}"));
+        let to = dir.join(format!("{stem}.kept-{at}{tail}.{PROJECT_EXT}"));
         if !to.try_exists()? {
             break to;
         }
         n += 1;
     };
-    if let Err(e) = keep_step("create", || std::fs::copy(target, &kept)) {
-        // half a copy is no version, and on a full disk it takes the save's room
-        let _ = std::fs::remove_file(&kept);
-        return Err(e);
-    }
+    let step = if record.is_some() { "beside" } else { "data" };
+    write_whole(&kept, &new, step)?;
     let Some(record) = record else {
         return Ok(kept);
     };
@@ -1215,11 +1250,13 @@ impl Editor {
             Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
             Err(LockError::Io(e)) => return Err(e.into()),
         };
-        // no copy is no reason to leave the person's work unsaved
-        if let Err(e) = self.keep_outside_version(target) {
-            let text = crate::tr("project.outside_not_kept", &[("why", &e.to_string())]);
-            eprintln!("{text}");
-            self.status = Some(text);
+        // an outside version that cannot be copied is never written over
+        if let Some(kept) = self.keep_outside_version(target)? {
+            if kept.parent() != target.parent() {
+                let text = crate::tr("project.outside_kept", &[("name", &kept.display().to_string())]);
+                eprintln!("{text}");
+                self.status = Some(text);
+            }
         }
         let mark = self.save_mark();
         match self.project.work_path() {
@@ -1260,7 +1297,19 @@ impl Editor {
         }
         let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
         let at = now.split(' ').next().unwrap_or_default();
-        keep_copy(target, &stem, at, kept_record().as_deref()).map(Some)
+        let beside = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let refused = match keep_copy(target, beside, &stem, at, kept_record().as_deref()) {
+            Ok(kept) => return Ok(Some(kept)),
+            Err(e) => e,
+        };
+        let Some(dir) = kept_dir() else {
+            return Err(refused);
+        };
+        std::fs::create_dir_all(&dir)?;
+        let secs = at.parse::<i64>().unwrap_or_default() / 1_000_000_000;
+        let (y, m, d, ..) = crate::ai::ui::logic::civil_utc(secs);
+        // no record: nothing here is ever removed, and no other project's copy is touched
+        keep_copy(target, &dir, &stem, &format!("{y:04}-{m:02}-{d:02}"), None).map(Some)
     }
 
     /// To be taken when a save or an open begins.
@@ -1720,32 +1769,82 @@ mod tests {
         };
         for v in 0..KEPT_MAX + 3 {
             std::fs::write(&own, format!("version {v}")).unwrap();
-            let kept = keep_copy(&own, "house", "1000", Some(&record)).unwrap();
-            assert_eq!(keep_copy(&own, "house", "1000", Some(&record)).unwrap(), kept, "the same version once");
+            let kept = keep_copy(&own, &d, "house", "1000", Some(&record)).unwrap();
+            assert_eq!(keep_copy(&own, &d, "house", "1000", Some(&record)).unwrap(), kept, "the same version once");
             assert_eq!(std::fs::read_to_string(kept).unwrap(), format!("version {v}"));
             assert_eq!(all(), (v + 1).min(KEPT_MAX));
         }
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Whatever fails around the copy, the save is made; a copy that could not be made is said.
+    /// A listing, record or removal that fails around the copy does not stop the save.
     #[test]
-    fn no_step_around_a_kept_version_stops_the_save() {
-        for step in ["list", "create", "rename", "delete"] {
+    fn no_bookkeeping_around_a_kept_version_stops_the_save() {
+        for step in ["list", "rename", "delete"] {
             let d = dir(&format!("keep-{step}"));
             let own = d.join("house.ddc");
             let mut ed = crate::editor::Editor::new_in_memory().unwrap();
             ed.save_project_as(&own).unwrap();
             keep_fails_at(step);
             for v in 0..=KEPT_MAX {
-                let outside = format!("outside {v}");
+                let outside = format!("{step} outside {v}");
                 std::fs::write(&own, &outside).unwrap();
-                ed.status = None;
                 ed.save_project_as(&own).unwrap_or_else(|e| panic!("{step}: {e:?}"));
                 assert_ne!(std::fs::read(&own).unwrap(), outside.as_bytes(), "{step}: saved");
-                assert_eq!(ed.status.is_some(), step == "create", "{step}: {:?}", ed.status);
+                assert!(!kept_holding(&d, outside.as_bytes()).is_empty(), "{step}: kept");
             }
             keep_fails_at("");
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
+    fn kept_holding(folder: &Path, bytes: &[u8]) -> Vec<PathBuf> {
+        let listed = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+        listed.filter(|p| is_kept_version(p) && std::fs::read(p).is_ok_and(|b| b == bytes)).collect()
+    }
+
+    /// The project's folder takes no copy: it goes to the data folder, named in full.
+    #[test]
+    fn a_version_the_folder_cannot_take_is_kept_in_the_data_folder() {
+        let d = dir("keep-data");
+        let own = d.join("datahouse.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&own).unwrap();
+        std::fs::write(&own, b"datahouse outside").unwrap();
+        keep_fails_at("beside");
+        ed.save_project_as(&own).unwrap();
+        keep_fails_at("");
+        assert_ne!(std::fs::read(&own).unwrap(), b"datahouse outside");
+        let kept = kept_holding(&kept_dir().unwrap(), b"datahouse outside");
+        assert_eq!(kept.len(), 1);
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.contains(&kept[0].display().to_string()), "{said}");
+        let _ = std::fs::remove_file(&kept[0]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// No place takes a whole copy: the other version stays where it is, and no half of it is left.
+    #[test]
+    fn a_version_that_cannot_be_copied_is_not_written_over() {
+        for (tag, fails) in [("nowhere", "beside data"), ("halfway", "full")] {
+            let d = dir(&format!("keep-{tag}"));
+            let own = d.join(format!("{tag}.ddc"));
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            ed.save_project_as(&own).unwrap();
+            let outside = format!("{tag} outside");
+            std::fs::write(&own, &outside).unwrap();
+            keep_fails_at(fails);
+            assert!(ed.save_project_as(&own).is_err(), "{tag}");
+            keep_fails_at("");
+            assert_eq!(std::fs::read(&own).unwrap(), outside.as_bytes(), "{tag}");
+            for folder in [d.clone(), kept_dir().unwrap()] {
+                let listed = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+                let left = listed.filter(|p| {
+                    let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    name.starts_with(&format!("{tag}.kept-"))
+                });
+                assert_eq!(left.count(), 0, "{tag}: half a copy");
+            }
             let _ = std::fs::remove_dir_all(&d);
         }
     }
@@ -1772,7 +1871,7 @@ mod tests {
         let (own, record) = (d.join("house.ddc"), d.join("record.txt"));
         let keep = |v: usize| {
             std::fs::write(&own, format!("version {v}")).unwrap();
-            keep_copy(&own, "house", &format!("{}", 1000 + v), Some(&record)).unwrap()
+            keep_copy(&own, &d, "house", &format!("{}", 1000 + v), Some(&record)).unwrap()
         };
         let (edited, opened) = (keep(0), keep(1));
         std::fs::write(&edited, b"my own work").unwrap();

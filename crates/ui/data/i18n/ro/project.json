@@ -59,6 +59,5 @@
  "project.repair.also": "Eliminate împreună cu ele: {list}.",
  "project.repair.checking": "Se caută numere deteriorate…",
  "project.repair.unchecked": "Numerele din câmpurile JSON sau text și câmpurile opționale goale nu sunt verificate.",
- "project.outside_kept": "Alt program a modificat fișierul de proiect. Acea versiune este păstrată ca {name}.",
- "project.outside_not_kept": "Un alt program a modificat fișierul proiectului, iar acea versiune nu a putut fi copiată separat: salvarea o înlocuiește. {why}"
+ "project.outside_kept": "Alt program a modificat fișierul de proiect. Acea versiune este păstrată ca {name}."
 }

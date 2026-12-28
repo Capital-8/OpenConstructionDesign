@@ -59,6 +59,5 @@
  "project.repair.also": "Koos nendega eemaldati: {list}.",
  "project.repair.checking": "Rikutud arvude otsimine…",
  "project.repair.unchecked": "JSON- ja tekstiväljadel olevaid arve ning tühje valikulisi välju ei kontrollita.",
- "project.outside_kept": "Teine programm muutis projektifaili. See versioon on alles nimega {name}.",
- "project.outside_not_kept": "Teine programm muutis projektifaili ja seda versiooni ei saanud kõrvale kopeerida: salvestamine asendab selle. {why}"
+ "project.outside_kept": "Teine programm muutis projektifaili. See versioon on alles nimega {name}."
 }

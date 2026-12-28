@@ -513,6 +513,7 @@ pub(crate) fn ask_after_cancel(a: &mut EditorApp, target: PathBuf) {
         raw: String::new(),
         again: Again::Save(Some(target)),
         closing: true,
+        foreign: false,
     }));
 }
 
@@ -938,17 +939,18 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     };
     match a.ed.keep_outside_version(&target) {
         Ok(Some(kept)) => {
-            let name = file_name(&kept);
+            let beside = kept.parent() == target.parent();
+            let name = if beside { file_name(&kept) } else { kept.display().to_string() };
             let text = a.sh.cat.tf("project.outside_kept", &[("name", name.as_str())]);
             let action = a.sh.cat.t("start.menu.reveal");
             a.sh.toasts.push_cmd(Level::Info, text, action, "file.show_kept");
             a.project_ui.kept_version = Some(kept);
         }
         Ok(None) => {}
-        // no copy is no reason to leave the person's work unsaved
+        // an outside version that cannot be copied is never written over
         Err(e) => {
-            let text = a.sh.cat.tf("project.outside_not_kept", &[("why", &e.to_string())]);
-            a.sh.toasts.push(Level::Warning, text, None);
+            save_fail::report_foreign(a, &e, target);
+            return false;
         }
     }
     let mut mark = a.ed.save_mark();
@@ -1332,7 +1334,7 @@ pub(crate) fn layout_save_fail(
 ) -> bool {
     if let Some(kind) = kind {
         let again = save_fail::Again::Save(None);
-        let f = SaveFail { kind, raw: raw.to_string(), again, closing };
+        let f = SaveFail { kind, raw: raw.to_string(), again, closing, foreign: false };
         a.project_ui.notice = Some(Notice::SaveFailed(f));
     }
     if let Some(Notice::SaveFailed(f)) = a.project_ui.notice.take() {
