@@ -15,7 +15,7 @@ A wall is a layered element with an axis, a height and a type. It is drawn as a 
 6. Select a wall - end and arc grips and temporary dimensions appear at once; layers and joints are edited in [[topic:wall_layers]] and [[topic:wall_joins]].
 
 ## keys
-- `WA` - wall, `SW` - bearing wall, `WR` - wall by room outline
+- `WA` - wall, `SW` - bearing wall, `WR` - rectangle of walls
 - `A` - arc / straight, `Tab` - next snap
 - `C` - close, `Enter` - finish, `Esc` - exit
 - `WL` - wall by line ([[cmd:arch.wall_pick]]): click a drawing line; `F` axis / face on the line, `Tab` the connected chain

@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Šachtový otvor",
  "cmd.arch.stair": "Schodiště",
  "cmd.arch.wall": "Stěna",
- "cmd.arch.wall_room": "Stěna podle obrysu místnosti",
+ "cmd.arch.wall_room": "Obdélník ze stěn",
  "cmd.arch.window": "Okno",
  "cmd.arch.zone": "Zóna",
  "cmd.data.check": "Kontrola podle pravidel",

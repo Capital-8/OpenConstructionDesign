@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "بازشوی چاه",
  "cmd.arch.stair": "پله",
  "cmd.arch.wall": "دیوار",
- "cmd.arch.wall_room": "دیوار از روی کنتور اتاق",
+ "cmd.arch.wall_room": "مستطیل دیوارها",
  "cmd.arch.window": "پنجره",
  "cmd.arch.zone": "ناحیه",
  "cmd.data.check": "بررسی بر اساس قواعد",

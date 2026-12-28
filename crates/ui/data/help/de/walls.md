@@ -15,7 +15,7 @@ Eine Wand ist ein geschichtetes Element mit Achse, Höhe und Typ. Sie wird als K
 6. Eine Wand wählen - End- und Bogengriffe sowie temporäre Bemaßungen erscheinen sofort; Schichten und Verbindungen werden in [[topic:wall_layers]] und [[topic:wall_joins]] bearbeitet.
 
 ## keys
-- `WA` - Wand, `SW` - tragende Wand, `WR` - Wand nach Raumkontur
+- `WA` - Wand, `SW` - tragende Wand, `WR` - Wandrechteck
 - `A` - Bogen / gerade, `Tab` - nächster Fang
 - `C` - schließen, `Enter` - abschließen, `Esc` - beenden
 - `WL` - Wand nach Linie ([[cmd:arch.wall_pick]]): eine Zeichnungslinie anklicken; `F` Achse / Fläche an der Linie, `Tab` die verbundene Kette

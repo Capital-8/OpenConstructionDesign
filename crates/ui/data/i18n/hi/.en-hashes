@@ -5990,7 +5990,7 @@
 "tut.deliver.4": "af03d480",
 "tut.deliver.5": "8f603b94",
 "tut.deliver.title": "dc46068a",
-"tut.house.1": "9b7b8d4b",
+"tut.house.1": "0b080a51",
 "tut.house.10": "a0af9483",
 "tut.house.2": "8db0b747",
 "tut.house.3": "54105ecb",
@@ -6404,5 +6404,7 @@
 "params_ext.err_twice": "6266aa2a",
 "xl.ptype.angle": "040de644",
 "xl.ptype.material": "8d04754d",
-"xl.ptype.reference": "700c6232"
+"xl.ptype.reference": "700c6232",
+"cmd.arch.wall_room": "20a029a5",
+"tut.rooms.1": "025e96a1"
 }

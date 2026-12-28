@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Otvor okna",
  "cmd.arch.stair": "Stepenište",
  "cmd.arch.wall": "Zid",
- "cmd.arch.wall_room": "Zid po obrisu prostorije",
+ "cmd.arch.wall_room": "Pravokutnik zidova",
  "cmd.arch.window": "Prozor",
  "cmd.arch.zone": "Zona",
  "cmd.data.check": "Provjeri prema pravilima",

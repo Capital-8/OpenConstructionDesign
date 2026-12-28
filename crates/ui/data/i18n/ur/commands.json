@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "شافٹ کا خلا",
  "cmd.arch.stair": "سیڑھی",
  "cmd.arch.wall": "دیوار",
- "cmd.arch.wall_room": "کمرے کے خاکے سے دیوار",
+ "cmd.arch.wall_room": "دیواروں کا مستطیل",
  "cmd.arch.window": "کھڑکی",
  "cmd.arch.zone": "زون",
  "cmd.data.check": "اصولوں کے خلاف جانچیں",

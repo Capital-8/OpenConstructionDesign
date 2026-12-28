@@ -50,7 +50,7 @@
  "ribbon.small": "Kis gombok",
  "ribbon.overflow": "Továbbiak",
  "ribbon.more_tip": "Későbbi verziók parancsai",
- "cmd.arch.wall_room.short": "Körvonal szerint",
+ "cmd.arch.wall_room.short": "Téglalap",
  "cmd.str.wall.short": "Teherhordó fal",
  "cmd.mgr.import_cad.short": "Importálás…",
  "rgroup.walls": "Falak és nyílások",

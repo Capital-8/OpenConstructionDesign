@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Shaxta teshigi",
  "cmd.arch.stair": "Zina",
  "cmd.arch.wall": "Devor",
- "cmd.arch.wall_room": "Xona konturi bo'yicha devor",
+ "cmd.arch.wall_room": "Devorlardan to'rtburchak",
  "cmd.arch.window": "Deraza",
  "cmd.arch.zone": "Zona",
  "cmd.data.check": "Qoidalar bo'yicha tekshirish",
