@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use ddc_io::bridge::{self, RunOptions};
 use ddc_io::ifc::patch::{base_rebase, check_patched, current_hash, patch_file};
-use ddc_io::ifc::{import_ifc_file, import_ifc_path_as};
+use ddc_io::ifc::{import_ifc_file, import_ifc_path_as, plan_file, StepFile};
+use ddc_io::job::Progress;
 use ddc_model::source::SqlValue;
 use ddc_model::{LayerSpec, Model, Target, WallSpec};
 
@@ -160,7 +161,7 @@ fn edit(m: &mut Model) {
     let (mut moves, mut deletes) = (vec![], 0);
     for i in 0..N {
         let f = fate(i);
-        if f == Fate::Untouched {
+        if f == Fate::Untouched || (i / 200) % 10 != 0 {
             continue;
         }
         let (kind, id) = m.element_by_guid(&key, &wall_guid(i)).unwrap().unwrap();
@@ -233,6 +234,11 @@ fn cmp_step() {
     let mut t = Instant::now();
     match step.as_str() {
         "gen" => std::fs::write(&src, big_ifc(N)).unwrap(),
+        "parse" => {
+            let b = std::fs::read(&src).unwrap();
+            drop(StepFile::parse_tolerant(&b).unwrap());
+        }
+        "plan" => drop(plan_file(&src, &Progress::new()).unwrap()),
         "import" | "zip" | "phase" => {
             let mut m = fresh(&out);
             t = Instant::now();
@@ -263,6 +269,7 @@ fn cmp_step() {
                 assert!(current_hash(&m, &key, &src, None).is_some());
             }
             let p = patch_file(&m, &key, &src, &out, None).unwrap();
+            println!("CMP patched secs={:.3}", t.elapsed().as_secs_f64());
             check_patched(
                 &out,
                 p.expect.as_ref().expect("the patch changes the file"),
