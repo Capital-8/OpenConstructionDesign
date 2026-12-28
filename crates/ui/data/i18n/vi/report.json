@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Báo cáo sự cố…",
  "cmd.app.report.desc": "Mô tả điều gì đã sai và lưu một gói trên máy tính này: nội dung bạn nhập, thông tin bản dựng và hệ thống, ảnh cửa sổ và bản ghi sự cố gần nhất. Không gửi gì đi.",
+ "cmd.app.show_log": "Hiện nhật ký",
+ "cmd.app.show_log.desc": "Hiện trong thư mục bản ghi về lần kết thúc ngoài dự kiến gần nhất hoặc nhật ký khởi động. Bản ghi chỉ ở trên máy tính này.",
  "report.title": "Báo cáo sự cố",
  "report.what": "Điều đã xảy ra",
  "report.expected": "Điều bạn mong đợi",
@@ -19,5 +21,6 @@
  "report.failed": "Không thể lưu gói: {err}",
  "report.model.fail": "Không thể tạo bản sao mô hình, chưa lưu gì: {err}",
  "report.crash.notice": "Phiên trước đã kết thúc do sự cố.",
+ "report.ended.notice": "Phiên trước đã kết thúc ngoài dự kiến.",
  "report.crash.action": "Báo cáo sự cố"
 }

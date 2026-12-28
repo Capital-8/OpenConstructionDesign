@@ -3060,5 +3060,8 @@
 "xlsx_issues.unreadable_title": "32363a3f",
 "xlsx_read_as.undo_tip": "d647a93c",
 "xlsx_scope.cat_rooms": "97b6b70b",
-"xlsx_verify.t.room": "d4b8368f"
+"xlsx_verify.t.room": "d4b8368f",
+"cmd.app.show_log": "4e3fd0b3",
+"cmd.app.show_log.desc": "b08653db",
+"report.ended.notice": "01ca7aeb"
 }

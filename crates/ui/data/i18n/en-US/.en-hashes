@@ -457,5 +457,8 @@
 "dwg_layers.err.same": "34c60715",
 "dwg_layers.part.detail": "875fe21c",
 "dwg_layers.note_colors": "589163a4",
-"dwg_layers.err.value": "266f5ef6"
+"dwg_layers.err.value": "266f5ef6",
+"cmd.app.show_log": "4e3fd0b3",
+"cmd.app.show_log.desc": "b08653db",
+"report.ended.notice": "01ca7aeb"
 }
