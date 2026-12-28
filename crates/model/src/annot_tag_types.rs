@@ -366,6 +366,8 @@ pub(super) struct Types {
     heights: BTreeMap<i64, f64>,
     of_tag: BTreeMap<i64, i64>,
     params: Vec<ParamDef>,
+    /// Formulas of the parameters, read with the first tag that shows one.
+    book: std::cell::OnceCell<std::sync::Arc<crate::params::Book>>,
 }
 
 fn all(db: &Connection) -> Result<BTreeMap<i64, TagType>, Error> {
@@ -400,7 +402,7 @@ impl Types {
     pub(super) fn load(db: &Connection) -> Result<Self, Error> {
         let list = all(db)?;
         if list.is_empty() {
-            return Ok(Self { list, heights: BTreeMap::new(), of_tag: BTreeMap::new(), params: vec![] });
+            return Ok(Self { list, heights: BTreeMap::new(), of_tag: BTreeMap::new(), params: vec![], book: Default::default() });
         }
         let pairs = |sql: &str| -> Result<Vec<(i64, i64)>, Error> {
             let mut st = db.prepare_cached(sql)?;
@@ -411,7 +413,7 @@ impl Types {
         let heights = crate::annot_text::text_styles_in(db)?.into_iter().map(|s| (s.id, s.height_mm)).collect();
         let named = list.values().flat_map(|t| t.rows.iter().flatten()).any(|p| matches!(p.src, TagSrc::Param(..)));
         let params = if named { crate::params::load_defs(db)? } else { vec![] };
-        Ok(Self { list, heights, of_tag: of_tag.into_iter().collect(), params })
+        Ok(Self { list, heights, of_tag: of_tag.into_iter().collect(), params, book: Default::default() })
     }
 
     pub(super) fn of_tag(&self, tag: i64) -> Option<i64> {
@@ -489,7 +491,13 @@ impl Types {
                 let Some(d) = d.or_else(|| self.params.iter().find(|d| d.id == *pid)) else {
                     return Ok(None);
                 };
-                let v = crate::params::value_of(db, d, table, id)?;
+                let v = crate::params::value_of(db, d, table, id, || {
+                    if let Some(b) = self.book.get() {
+                        return Ok(b.clone());
+                    }
+                    let b = crate::params::Book::shared(db)?;
+                    Ok(self.book.get_or_init(|| b).clone())
+                })?;
                 v.map(|v| match (d.spec.ptype, v) {
                     (ParamType::YesNo, PVal::Bool(b)) => TagVal::Text(if b { "+" } else { "\u{2013}" }.into()),
                     (ParamType::Length, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::Metres),
