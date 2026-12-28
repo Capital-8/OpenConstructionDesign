@@ -1420,6 +1420,8 @@ pub struct Chunks {
     want_rank: HashMap<u64, f32>,
     /// Chunks with the selected and hovered: always exact, never culled.
     hot: HashSet<u32>,
+    /// Element ranges of the selected or hovered chunks the last frame had no geometry to draw.
+    pub(crate) unlit: std::sync::Arc<[(u32, u32)]>,
     hot_key: Option<([u32; 4], u32)>,
     /// Category coverage is set by view rules.
     cat_rules: bool,
@@ -1482,6 +1484,7 @@ impl Default for Chunks {
             failed: HashSet::new(),
             want_rank: HashMap::new(),
             hot: HashSet::new(),
+            unlit: std::sync::Arc::from(Vec::new()),
             hot_key: None,
             cat_rules: false,
             grid: None,
@@ -2312,6 +2315,7 @@ impl Chunks {
         let mut asked: HashSet<(u64, usize)> = HashSet::new();
         let mut coarse: HashSet<u64> = HashSet::new();
         let (mut dropped, mut pre) = (0usize, 0u64);
+        let mut unlit = vec![];
         for &(size, i) in &cands {
             let c = &self.list[i as usize];
             let is_hot = !self.hot.is_empty() && self.hot.contains(&i);
@@ -2331,9 +2335,17 @@ impl Chunks {
             match &c.src {
                 Src::Meshes(_) => match perf::mesh_detail(size, c.glass, lean, moving, &cfg) {
                     Detail::Skip => lod += 1,
-                    Detail::Box => impostor = true,
+                    Detail::Box => {
+                        impostor = true;
+                        if is_hot {
+                            unlit.push(c.elems);
+                        }
+                    }
                     Detail::Level(_) => {
                         if c.gpu.is_none() {
+                            if is_hot {
+                                unlit.push(c.elems);
+                            }
                             wanted.push(Want::Chunk(i));
                             self.want_rank.insert(c.key, size);
                             impostor = box_ok;
@@ -2477,7 +2489,12 @@ impl Chunks {
                                 impostor = box_ok;
                             }
                         }
-                        None => impostor = box_ok,
+                        None => {
+                            impostor = box_ok;
+                            if is_hot {
+                                unlit.push(c.elems);
+                            }
+                        }
                     }
                 }
             }
@@ -2546,6 +2563,7 @@ impl Chunks {
         };
         self.visible = visible;
         self.wanted = wanted;
+        self.unlit = crate::selset::merge_ranges(unlit).into();
     }
 
     /// The 3D view that `cull` and `pump` work for next.
