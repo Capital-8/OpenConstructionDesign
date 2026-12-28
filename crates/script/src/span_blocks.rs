@@ -236,12 +236,13 @@ fn report(
     let mut b = crate::stdlib::builder(lua)?;
     let head = match d {
         Some(d) if d.failed.is_none() => format!(
-            "{tag} check: ratio {:.2}, deflection {:.0} of {:.0} mm, span/depth {ratio:.1}{}, {:.1} t steel, {}",
+            "{tag} check: ratio {:.2}, deflection {:.0} of {:.0} mm, span/depth {ratio:.1}{}, {:.1} t steel{}, {}",
             d.util_max,
             d.defl * 1e3,
             d.limit * 1e3,
             if vib { format!(", {:.1} Hz", d.f1) } else { String::new() },
             d.mass / 1e3,
+            if d.torsion > sc::TORSION_NOTED { ", torsion stress not checked" } else { "" },
             if d.ok { "passes" } else { "does not pass" }
         ),
         _ => format!("{tag} check: {}", why[0]),
