@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Where a door or window sits across its wall and how the wall overlaps its frame
-//! (schema 68, additive): `opening.reveal`, NULL for an opening of an earlier file, which stays
+//! (schema 69, additive): `opening.reveal`, NULL for an opening of an earlier file, which stays
 //! in the middle of the axis with its square hole. The place is a rule, not a number: the
 //! component follows it when the wall is flipped or takes another type ([`place_fills`]). The
 //! shape of the hole is worked out once, with the walls ([`of_wall`]); body and quantities read it.
