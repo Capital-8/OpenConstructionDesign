@@ -1025,6 +1025,9 @@ pub(crate) fn apply(
         crate::mass::bool_link::copied(db, s, &loaded)?;
         crate::stair_well::follow::copied(db, &loaded)?;
     }
+    if !copy {
+        crate::area_scheme::follow(db, s, &ts, |p| xf.p(p), xf.mirrored())?;
+    }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
     }

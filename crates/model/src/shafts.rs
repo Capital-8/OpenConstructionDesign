@@ -516,6 +516,10 @@ fn write_ceiling_from(
     Ok(id)
 }
 
+fn rings_of(s: &CeilingSpec) -> Vec<Vec<(f64, f64)>> {
+    std::iter::once(&s.outer).chain(&s.holes).cloned().collect()
+}
+
 /// The outline of `s`; `id`: the ceiling being edited, whose saved spikes never block it.
 fn ceiling_profile(
     db: &Connection,
@@ -685,9 +689,12 @@ impl Model {
         check_ceiling(&self.db, s, keep)?;
         self.op("ceiling_add", |db| {
             let id = write_ceiling_from(db, s, None, keep)?;
-            let inv = Inv::default()
+            let mut inv = Inv::default()
                 .delete("ceiling_vertex", "ceiling", id)
                 .delete("ceiling", "id", id);
+            if let Some(from) = keep {
+                inv = crate::ceiling_grid::follow(db, inv, from, id, &ceiling_rings(db, from)?, &rings_of(s))?;
+            }
             Ok((id, id, inv))
         })
     }
@@ -705,6 +712,7 @@ impl Model {
                 .delete("ceiling_vertex", "ceiling", id)
                 .restore(db, "ceiling", "id", id)?
                 .restore(db, "ceiling_vertex", "ceiling", id)?;
+            let inv = crate::ceiling_grid::follow(db, inv, id, id, &ceiling_rings(db, id)?, &rings_of(s))?;
             write_ceiling(db, s, Some(id))?;
             Ok(((), id, inv))
         })

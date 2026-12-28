@@ -455,6 +455,7 @@ impl Model {
             if n == 0 {
                 return Err(Error::Invalid(format!("no such level {to}")));
             }
+            inv = crate::area_scheme::move_level(db, inv, id, to)?;
             let z = |l: i64| -> Result<f64, Error> {
                 Ok(db.query_row("SELECT elevation FROM level WHERE id=?1", [l], |r| r.get(0))?)
             };

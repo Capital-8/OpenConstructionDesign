@@ -8,10 +8,13 @@
 
 use ddc_geom::{poly, v2, V2};
 use rusqlite::types::Value;
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 use crate::din277::AREA_PLAN_KEY;
-use crate::{Error, Model};
+use crate::ops::Inv;
+use crate::{Error, Model, Target};
 
 /// Property kind of the project's schemes (ref 0, key: the name, value: the scheme's number).
 pub const SCHEME: &str = "area_scheme";
@@ -131,6 +134,82 @@ pub(crate) fn drop_level(db: &rusqlite::Connection, mut inv: crate::ops::Inv, le
     for k in keys.iter().filter(|k| k.starts_with(AREAS) || *k == AREA_PLAN_KEY) {
         inv = inv.then(crate::imported::prop_restore(db, "level", level, k)?);
         db.execute("DELETE FROM prop WHERE kind='level' AND ref=?1 AND key=?2", rusqlite::params![level, k])?;
+    }
+    Ok(inv)
+}
+
+/// The areas of every storey that moves whole with `ts` go along; `p`: the image of a point.
+pub(crate) fn follow(
+    db: &Connection,
+    s: &mut crate::Snapshots,
+    ts: &[Target],
+    p: impl Fn((f64, f64)) -> (f64, f64),
+    mirrored: bool,
+) -> Result<(), Error> {
+    let rows: Vec<(i64, String, String)> = db
+        .prepare_cached("SELECT ref, key, value FROM prop WHERE kind='level' AND substr(key,1,?1)=?2 AND typeof(value)='text' ORDER BY ref, key")?
+        .query_map(params![AREAS.len() as i64, AREAS], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut whole: Option<(i64, bool)> = None;
+    for (level, key, text) in rows {
+        let go = match whole {
+            Some((l, go)) if l == level => go,
+            _ => crate::whole_level::moves(db, ts, level)?,
+        };
+        whole = Some((level, go));
+        if !go {
+            continue;
+        }
+        // an unreadable value stays as it is: the elements still move
+        let Ok(mut areas) = serde_json::from_str::<Vec<SchemeArea>>(&text) else { continue };
+        for r in areas.iter_mut().flat_map(|a| a.rings.iter_mut()) {
+            r.iter_mut().for_each(|q| *q = p(*q));
+            if mirrored {
+                r.reverse();
+            }
+        }
+        s.save(db, "prop", "ref", level)?;
+        db.execute(
+            "UPDATE prop SET value=?3 WHERE kind='level' AND ref=?1 AND key=?2",
+            params![level, key, serde_json::to_string(&areas)?],
+        )?;
+    }
+    Ok(())
+}
+
+fn put(db: &Connection, level: i64, key: &str, areas: &[SchemeArea]) -> Result<(), Error> {
+    db.execute("DELETE FROM prop WHERE kind='level' AND ref=?1 AND key=?2", params![level, key])?;
+    db.execute(
+        "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('level',?1,?2,?3,'')",
+        params![level, key, serde_json::to_string(areas)?],
+    )?;
+    Ok(())
+}
+
+/// Brings the areas of `level` to `to`, for the contents of a deleted level; `drop_level` then
+/// removes the originals. An area over one of the same scheme there would count twice: it goes.
+pub(crate) fn move_level(db: &Connection, mut inv: Inv, level: i64, to: i64) -> Result<Inv, Error> {
+    let read = |l: i64| -> Result<BTreeMap<String, Vec<SchemeArea>>, Error> {
+        let rows: Vec<(String, String)> = db
+            .prepare("SELECT key, value FROM prop WHERE kind='level' AND ref=?1 AND substr(key,1,?2)=?3 AND typeof(value)='text'")?
+            .query_map(params![l, AREAS.len() as i64, AREAS], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(rows.into_iter().filter_map(|(k, t)| Some((k, serde_json::from_str(&t).ok()?))).collect())
+    };
+    let mut there = read(to)?;
+    for (key, from) in read(level)? {
+        let mut areas = there.remove(&key).unwrap_or_default();
+        let n = areas.len();
+        for a in from {
+            if !areas[..n].iter().any(|b| common(&b.rings, &a.rings) > OVERLAP) {
+                let id = areas.iter().map(|a| a.id).max().unwrap_or(0) + 1;
+                areas.push(SchemeArea { id, ..a });
+            }
+        }
+        if areas.len() > n {
+            inv = inv.then(crate::imported::prop_restore(db, "level", to, &key)?);
+            put(db, to, &key, &areas)?;
+        }
     }
     Ok(inv)
 }
@@ -457,5 +536,92 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         near(m.scheme_report("Own").unwrap()[0].counted(), 4.0);
+    }
+
+    /// Four walls 6 x 4 m on `level`.
+    fn house(m: &mut Model, level: i64) -> Vec<Target> {
+        let layer = crate::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wall_type = m.add_wall_type(&format!("W{level}"), &[layer]).unwrap();
+        let c = rect(0.0, 0.0, 6.0, 4.0);
+        (0..4)
+            .map(|i| {
+                let (a, b) = (c[i], c[(i + 1) % 4]);
+                let s = crate::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                Target::Wall(m.add_wall(&s).unwrap())
+            })
+            .collect()
+    }
+
+    fn outline(m: &Model, level: i64) -> Vec<(f64, f64)> {
+        m.scheme_areas("Own", level).unwrap()[0].rings[0].clone()
+    }
+
+    fn same(a: &[(f64, f64)], b: &[(f64, f64)]) {
+        let at = |p: &(f64, f64)| b.iter().any(|q| (p.0 - q.0).hypot(p.1 - q.1) < 1e-9);
+        assert!(a.len() == b.len() && a.iter().all(at), "{a:?} is not {b:?}");
+    }
+
+    #[test]
+    fn the_areas_follow_a_storey_that_moves_whole() {
+        let (mut m, l1, l2) = two_storeys();
+        m.add_area_scheme("Own").unwrap();
+        let was = rect(0.0, 0.0, 3.0, 4.0);
+        for l in [l1, l2] {
+            m.add_scheme_area("Own", l, "One", 100.0, vec![was.clone(), rect(1.0, 1.0, 2.0, 2.0)]).unwrap();
+        }
+        let (walls, upper) = (house(&mut m, l1), house(&mut m, l2));
+        m.move_elements(&walls, (10.0, 5.0)).unwrap();
+        same(&outline(&m, l1), &rect(10.0, 5.0, 13.0, 9.0));
+        same(&outline(&m, l2), &was);
+        near(m.scheme_report("Own").unwrap()[0].drawn(), 11.0);
+        m.undo().unwrap();
+        same(&outline(&m, l1), &was);
+        // both storeys: a quarter turn takes (x, y) to (-y, x)
+        let all: Vec<Target> = walls.iter().chain(&upper).copied().collect();
+        m.rotate_elements(&all, (0.0, 0.0), std::f64::consts::FRAC_PI_2, false).unwrap();
+        for l in [l1, l2] {
+            same(&outline(&m, l), &rect(-4.0, 0.0, 0.0, 3.0));
+        }
+        m.undo().unwrap();
+        m.mirror_elements(&all, (0.0, 0.0), (0.0, 1.0), false).unwrap();
+        same(&outline(&m, l2), &rect(-3.0, 0.0, 0.0, 4.0));
+        // a mirrored outline is still a valid one
+        let a = m.scheme_areas("Own", l2).unwrap().remove(0);
+        m.set_scheme_outline("Own", l2, a.id, a.rings).unwrap();
+        m.undo().unwrap();
+        m.undo().unwrap();
+        same(&outline(&m, l2), &was);
+    }
+
+    #[test]
+    fn the_areas_stay_when_a_part_moves_or_a_copy_is_made() {
+        let (mut m, l1, _) = two_storeys();
+        m.add_area_scheme("Own").unwrap();
+        let was = rect(0.0, 0.0, 3.0, 4.0);
+        m.add_scheme_area("Own", l1, "One", 100.0, vec![was.clone()]).unwrap();
+        let walls = house(&mut m, l1);
+        m.move_elements(&walls[..3], (1.0, 0.0)).unwrap();
+        same(&outline(&m, l1), &was);
+        m.undo().unwrap();
+        m.copy_elements(&walls, &[(20.0, 0.0)]).unwrap();
+        same(&outline(&m, l1), &was);
+    }
+
+    #[test]
+    fn the_areas_of_a_level_merged_into_another_go_there() {
+        let (mut m, l1, l2) = two_storeys();
+        m.add_area_scheme("Own").unwrap();
+        m.add_scheme_area("Own", l1, "Below", 100.0, vec![rect(0.0, 0.0, 2.0, 2.0)]).unwrap();
+        m.add_scheme_area("Own", l2, "Free", 50.0, vec![rect(5.0, 0.0, 7.0, 2.0)]).unwrap();
+        m.add_scheme_area("Own", l2, "Over", 100.0, vec![rect(1.0, 1.0, 3.0, 3.0)]).unwrap();
+        let before = m.scheme_report("Own").unwrap();
+        m.delete_level_into(l2, l1).unwrap();
+        let got = m.scheme_areas("Own", l1).unwrap();
+        let names: Vec<&str> = got.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["Below", "Free"], "one over another of its scheme would count twice");
+        assert_ne!(got[0].id, got[1].id);
+        near(got[1].counted(), 2.0);
+        m.undo().unwrap();
+        assert_eq!(m.scheme_report("Own").unwrap(), before);
     }
 }

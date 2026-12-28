@@ -2944,6 +2944,13 @@ impl<'a> Paster<'a> {
                     }
                 }
             }
+            "prop" if at("key").and_then(|i| text(&v[i])) == Some(crate::CEILING_GRID) => {
+                if let Some(i) = at("value") {
+                    if let Some(t) = text(&v[i]).and_then(|t| crate::ceiling_grid::shifted(t, dx, dy)) {
+                        v[i] = Value::Text(t);
+                    }
+                }
+            }
             "anno" => {
                 let (Some(ki), Some(ri)) = (at("view_kind"), at("view_id")) else {
                     return Ok(None);
