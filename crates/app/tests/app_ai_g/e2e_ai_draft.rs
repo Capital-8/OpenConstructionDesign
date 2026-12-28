@@ -123,6 +123,31 @@ fn angular_and_automatic_dims_match_the_model_calls() {
 }
 
 #[test]
+fn automatic_dims_hold_the_door_of_a_partition_as_the_ribbon_does() {
+    let build = || {
+        let (mut ed, _) = room();
+        let level = ed.level;
+        let part = add_wall(&mut ed, level, (3.0, 0.3), (3.0, 3.7));
+        let door = add_door(&mut ed, part, 1.0);
+        (ed, door)
+    };
+    let (mut ed, door) = build();
+    apply(&mut ed, "add_dims", json!({"title": "Auto", "mode": "auto"}));
+    let held = ed
+        .model
+        .dims(ed.level)
+        .unwrap()
+        .iter()
+        .any(|d| d.spec.refs.iter().any(|r| matches!(r, ddc_model::DimRef::OpeningEdge { opening, .. } if *opening == door)));
+    assert!(held, "the partition door has a dimension");
+
+    let (mut twin, _) = build();
+    let level = twin.level;
+    twin.model.dimension_level(level).unwrap();
+    same(&ed, &twin, "auto with a partition");
+}
+
+#[test]
 fn dims_refusals_name_the_allowed_values() {
     let (mut ed, ids) = room();
     let t = refused(&mut ed, "add_dims", json!({"title": "x", "mode": "diagonal"}));
