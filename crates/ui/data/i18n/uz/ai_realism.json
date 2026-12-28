@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "{0} bolt: {2} mm bolt uchun teshik {1} mm. Teshik diametri 0,5 dan 3 mm gacha katta bo'lishi kerak.",
  "ai.realism.bolt_edge": "{0} bolt plastina chetidan {1} mm; minimal {2} mm (teshik diametrining 1,2 barobari).",
  "ai.realism.bolt_pitch": "{0} bolt keyingi boltgacha {1} mm; minimal qadam {2} mm (teshik diametrining 2,2 barobari).",
+ "ai.realism.wall_undrilled": "{1} ichida teshigi yo'q boltlar yoki ankerlar: {0}, chuqurligi {2} mm gacha. Devorda har biri uchun teshik oching.",
  "ai.realism.cover": "{0} armaturasining himoya qatlami {1} mm; minimal {2} mm.",
  "ai.realism.stirrup": "Armatura {0}: xomut qadami {1} mm, {2} dan {3} mm gacha bo'lishi kerak.",
  "ai.realism.stair_riser": "Zina {0}: ko'targich {1} mm, {2} dan {3} mm gacha bo'lishi kerak.",
