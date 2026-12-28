@@ -25,6 +25,7 @@
  "project.damaged.prev": "نسخه قبلی: {name}، ذخیره‌شده در {date}. فقط خواندنی باز می‌شود؛ ذخیره نام جدید می‌خواهد.",
  "project.damaged.snap": "جدیدترین نسخه پشتیبان خودکار: {date} ({count} قابل استفاده).",
  "project.damaged.none": "هیچ نسخه قبلی یا نسخه پشتیبان خودکار لحظه‌ای از این پروژه پیدا نشد.",
+ "project.damaged.bad": "نسخه‌های آسیب دیده: {count}",
  "project.damaged.open_prev": "باز کردن نسخه قبلی",
  "project.damaged.snaps": "نسخه‌های پشتیبان",
  "project.damaged.close": "بستن",

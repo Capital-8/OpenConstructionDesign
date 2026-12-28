@@ -25,6 +25,7 @@
  "project.damaged.prev": "Oldingi nusxa: {name}, saqlangan {date}. U faqat o'qish uchun ochiladi; Saqlash yangi nom so'raydi.",
  "project.damaged.snap": "Eng yangi avtosaqlash nusxasi: {date} ({count} ta yaroqli).",
  "project.damaged.none": "Bu loyihaning oldingi nusxasi yoki avtosaqlash nusxasi topilmadi.",
+ "project.damaged.bad": "Shikastlangan nusxalar: {count}",
  "project.damaged.open_prev": "Oldingi nusxani ochish",
  "project.damaged.snaps": "Nusxalar",
  "project.damaged.close": "Yopish",

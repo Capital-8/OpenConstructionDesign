@@ -25,6 +25,7 @@
  "project.damaged.prev": "पिछली प्रति: {name}, सहेजी गई {date}। यह केवल-पठन में खुलेगी; सहेजने पर नया नाम पूछा जाएगा।",
  "project.damaged.snap": "नवीनतम ऑटोसेव स्नैपशॉट: {date} ({count} उपयोग योग्य)।",
  "project.damaged.none": "इस प्रोजेक्ट की कोई पिछली प्रति या ऑटोसेव स्नैपशॉट नहीं मिला।",
+ "project.damaged.bad": "क्षतिग्रस्त प्रतियाँ: {count}",
  "project.damaged.open_prev": "पिछली प्रति खोलें",
  "project.damaged.snaps": "स्नैपशॉट",
  "project.damaged.close": "बंद करें",

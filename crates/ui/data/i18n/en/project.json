@@ -25,6 +25,7 @@
  "project.damaged.prev": "Previous copy: {name}, saved {date}. It opens read-only; Save will ask for a new name.",
  "project.damaged.snap": "Newest autosave snapshot: {date} ({count} usable).",
  "project.damaged.none": "No previous copy or autosave snapshot of this project was found.",
+ "project.damaged.bad": "Damaged copies: {count}",
  "project.damaged.open_prev": "Open previous copy",
  "project.damaged.snaps": "Snapshots",
  "project.damaged.close": "Close",

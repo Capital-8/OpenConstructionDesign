@@ -25,6 +25,7 @@
  "project.damaged.prev": "Poprzednia kopia: {name}, zapisana {date}. Otworzy się tylko do odczytu; Zapisz poprosi o nową nazwę.",
  "project.damaged.snap": "Najnowsza migawka automatycznego zapisu: {date} (użytecznych: {count}).",
  "project.damaged.none": "Nie znaleziono wcześniejszej kopii ani migawki automatycznego zapisu tego projektu.",
+ "project.damaged.bad": "Uszkodzone kopie: {count}",
  "project.damaged.open_prev": "Otwórz poprzednią kopię",
  "project.damaged.snaps": "Migawki",
  "project.damaged.close": "Zamknij",
