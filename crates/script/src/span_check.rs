@@ -15,12 +15,16 @@ use web_time::Instant;
 
 use ddc_fem::{solve, Combo, Frame, Load, LoadCase, Material, Member, Options, Restraint, Section, Support};
 
+use ddc_geom::section_props::rect_torsion;
+
 use crate::values::V3;
 
 const E: f64 = 210e9;
 const G: f64 = 81e9;
 const DENSITY: f64 = 7850.0;
 const GRAV: f64 = 9.81;
+/// Torsion stress above this share of the shear yield stress is named beside the verdict.
+pub(crate) const TORSION_NOTED: f64 = 0.1;
 /// Longest the sizing may run, in model seconds (see `WORK_PER_S`); it then keeps the sections reached.
 pub(crate) const BUDGET: f64 = 30.0;
 /// Analysis one script run may spend in all its checks together, in model seconds.
@@ -111,6 +115,8 @@ pub(crate) struct Sec {
     pub iy: f64,
     pub iz: f64,
     pub j: f64,
+    /// Torsion modulus: moment over the largest shear stress, m3 (on the safe side for solids).
+    pub wt: f64,
     pub wy: f64,
     pub wz: f64,
     /// Overall depth of the section, m.
@@ -129,13 +135,13 @@ fn chs(d_mm: f64, t_mm: f64) -> Sec {
     let di = d - 2.0 * t;
     let a = PI / 4.0 * (d * d - di * di);
     let i = PI / 64.0 * (d.powi(4) - di.powi(4));
-    Sec { text: format!("CHS {d_mm}x{t_mm}"), a, iy: i, iz: i, j: 2.0 * i, wy: i / (d / 2.0), wz: i / (d / 2.0), h: d }
+    Sec { text: format!("CHS {d_mm}x{t_mm}"), a, iy: i, iz: i, j: 2.0 * i, wt: 4.0 * i / d, wy: i / (d / 2.0), wz: i / (d / 2.0), h: d }
 }
 
 fn round(d_mm: f64) -> Sec {
     let d = d_mm / 1e3;
     let i = PI / 64.0 * d.powi(4);
-    Sec { text: format!("round {d_mm}"), a: PI / 4.0 * d * d, iy: i, iz: i, j: 2.0 * i, wy: i / (d / 2.0), wz: i / (d / 2.0), h: d }
+    Sec { text: format!("round {d_mm}"), a: PI / 4.0 * d * d, iy: i, iz: i, j: 2.0 * i, wt: 4.0 * i / d, wy: i / (d / 2.0), wz: i / (d / 2.0), h: d }
 }
 
 /// Welded I section `h` x `b` with the web and flange of the `I hxb` profile text.
@@ -150,6 +156,7 @@ fn beam(h_mm: f64, b_mm: f64) -> Sec {
         iy: (b * h.powi(3) - (b - tw) * hw.powi(3)) / 12.0,
         iz: (2.0 * tf * b.powi(3) + hw * tw.powi(3)) / 12.0,
         j: (2.0 * b * tf.powi(3) + hw * tw.powi(3)) / 3.0,
+        wt: (2.0 * b * tf.powi(3) + hw * tw.powi(3)) / 3.0 / tf.max(tw),
         wy: (b * h.powi(3) - (b - tw) * hw.powi(3)) / 12.0 / (h / 2.0),
         wz: (2.0 * tf * b.powi(3) + hw * tw.powi(3)) / 12.0 / (b / 2.0),
         h,
@@ -183,16 +190,25 @@ pub(crate) fn ladder(l: Ladder) -> Vec<Sec> {
     }
 }
 
+/// Torsion constant of a rectangular tube: the shear flow round the wall (Bredt) plus the wall's own
+/// twist, never more than the solid outline.
+fn tube_torsion(w: f64, h: f64, t: f64) -> f64 {
+    let (bm, hm) = (w - t, h - t);
+    let u = 2.0 * (bm + hm);
+    (4.0 * (bm * hm).powi(2) * t / u + u * t.powi(3) / 3.0).min(rect_torsion(w, h))
+}
+
 /// Properties of the profile a script gave. Closed-form shapes only; the others (angles,
 /// channels, tees, free outlines) return None and the group is reported as not checked.
 pub(crate) fn sec_of_profile(p: &ddc_ops::Profile) -> Option<Sec> {
     use ddc_ops::Profile as P;
-    let sec = |a: f64, iy: f64, iz: f64, j: f64, h: f64, b: f64| Sec {
+    let sec = |a: f64, iy: f64, iz: f64, (j, wt): (f64, f64), h: f64, b: f64| Sec {
         text: "given".into(),
         a,
         iy,
         iz,
         j,
+        wt,
         wy: iy / (h / 2.0),
         wz: iz / (b / 2.0),
         h,
@@ -201,24 +217,24 @@ pub(crate) fn sec_of_profile(p: &ddc_ops::Profile) -> Option<Sec> {
         P::Rect { w, h } => {
             let (w, h) = (w.to_m(), h.to_m());
             let (iy, iz) = (w * h.powi(3) / 12.0, h * w.powi(3) / 12.0);
-            Some(sec(w * h, iy, iz, iy + iz, h, w))
+            Some(sec(w * h, iy, iz, (rect_torsion(w, h), rect_torsion(w, h) / w.min(h)), h, w))
         }
         P::Circle { r } => {
             let d = 2.0 * r.to_m();
             let i = PI / 64.0 * d.powi(4);
-            Some(sec(PI / 4.0 * d * d, i, i, 2.0 * i, d, d))
+            Some(sec(PI / 4.0 * d * d, i, i, (2.0 * i, 4.0 * i / d), d, d))
         }
         P::Ring { r_out, r_in } => {
             let (d, di) = (2.0 * r_out.to_m(), 2.0 * r_in.to_m());
             let i = PI / 64.0 * (d.powi(4) - di.powi(4));
-            Some(sec(PI / 4.0 * (d * d - di * di), i, i, 2.0 * i, d, d))
+            Some(sec(PI / 4.0 * (d * d - di * di), i, i, (2.0 * i, 4.0 * i / d), d, d))
         }
         P::Tube { w, h, t } => {
             let (w, h, t) = (w.to_m(), h.to_m(), t.to_m());
             let (wi, hi) = (w - 2.0 * t, h - 2.0 * t);
             let iy = (w * h.powi(3) - wi * hi.powi(3)) / 12.0;
             let iz = (h * w.powi(3) - hi * wi.powi(3)) / 12.0;
-            Some(sec(w * h - wi * hi, iy, iz, iy + iz, h, w))
+            Some(sec(w * h - wi * hi, iy, iz, (tube_torsion(w, h, t), 2.0 * (w - t) * (h - t) * t), h, w))
         }
         P::I { h, b, tw, tf } | P::H { h, b, tw, tf } => {
             let (h, b, tw, tf) = (h.to_m(), b.to_m(), tw.to_m(), tf.to_m());
@@ -227,7 +243,7 @@ pub(crate) fn sec_of_profile(p: &ddc_ops::Profile) -> Option<Sec> {
                 2.0 * b * tf + hw * tw,
                 (b * h.powi(3) - (b - tw) * hw.powi(3)) / 12.0,
                 (2.0 * tf * b.powi(3) + hw * tw.powi(3)) / 12.0,
-                (2.0 * b * tf.powi(3) + hw * tw.powi(3)) / 3.0,
+                ((2.0 * b * tf.powi(3) + hw * tw.powi(3)) / 3.0, (2.0 * b * tf.powi(3) + hw * tw.powi(3)) / 3.0 / tf.max(tw)),
                 h,
                 b,
             ))
@@ -464,6 +480,8 @@ pub(crate) struct Design {
     pub failed: Option<String>,
     pub util: Vec<f64>,
     pub util_max: f64,
+    /// Largest torsion shear stress over the shear yield stress; not part of `util`.
+    pub torsion: f64,
     pub defl: f64,
     pub limit: f64,
     pub f1: f64,
@@ -535,6 +553,7 @@ fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
 
 struct Result_ {
     util: Vec<f64>,
+    torsion: f64,
     /// Largest axial force of each group under the strength combinations, N.
     nmax: Vec<f64>,
     defl: f64,
@@ -556,6 +575,8 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
     *work += sol.work;
     let mut util = vec![0.0f64; groups.len()];
     let mut nmax = vec![0.0f64; groups.len()];
+    let mut torsion = 0.0f64;
+    let shear = r.get("fy") * 1e6 / 3f64.sqrt();
     for c in 1..=3 {
         let res = &sol.combos[c];
         for (k, m) in lat.mems.iter().enumerate() {
@@ -564,6 +585,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             let u = utilisation(s, len, &res.end_forces[k], groups[m.g].tension, r);
             util[m.g] = util[m.g].max(u);
             let ef = &res.end_forces[k];
+            torsion = torsion.max(ef[0][3].abs().max(ef[1][3].abs()) / (s.wt * shear));
             nmax[m.g] = nmax[m.g].max(ef[0][0].abs().max(ef[1][0].abs()));
         }
     }
@@ -591,7 +613,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             }
         }
     }
-    Ok(Result_ { util, nmax, defl, f1, react })
+    Ok(Result_ { util, torsion, nmax, defl, f1, react })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -802,7 +824,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], nmax: vec![0.0; groups.len()], defl: 0.0, f1: 0.0, react: vec![] });
+    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, f1: 0.0, react: vec![] });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
@@ -816,6 +838,13 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         d.notes.push(format!(
             "vibration: first vertical frequency {:.1} Hz is under {:.1} Hz; add depth, or check the dynamic response and add damping",
             x.f1, crit.f_min
+        ));
+    }
+    d.torsion = x.torsion;
+    if d.torsion > TORSION_NOTED {
+        d.notes.push(format!(
+            "torsion: members twist, the shear stress from it reaches about {:.0} % of the shear yield stress; it is not part of the ratio, check it separately",
+            d.torsion * 100.0
         ));
     }
     d.defl = x.defl;
@@ -925,6 +954,19 @@ mod tests {
         let (i, j) = (3.781427e-5, 5.77096e-5);
         let want = p * (a.powi(3) + b.powi(3)) / (3.0 * E * i) + p * b * b * a / (G * j);
         assert!(rel(d.defl, want) < 0.02, "{} vs {want}", d.defl);
+    }
+
+    /// The check has no torsion in its ratio, so a member that twists must be named.
+    #[test]
+    fn torsion_stress_is_measured_and_named_as_not_checked() {
+        let (a, b, p) = (3.0, 2.0, 10e3);
+        let d = bent_arm(a, b, p);
+        // T = P b + g b^2 / 2 (factored) over 2 A_m t, against fy / sqrt 3
+        let r = Rules::new();
+        let g = (0.2f64.powi(2) - 0.184f64.powi(2)) * DENSITY * GRAV;
+        let tau = (p * b * r.get("gamma_live") + g * b * b / 2.0 * r.get("gamma_dead")) / (2.0 * 0.192f64.powi(2) * 0.008);
+        assert!(rel(d.torsion, tau / (r.get("fy") * 1e6 / 3f64.sqrt())) < 1e-6, "{}", d.torsion);
+        assert!(d.notes.iter().any(|n| n.starts_with("torsion:")), "{:?}", d.notes);
     }
 
     /// A hanger in tension carries factored load over its area; the ratio is the same
