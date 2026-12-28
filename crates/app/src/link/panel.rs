@@ -403,6 +403,7 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::WrongProject => c.t("erp_ask.other"),
         Fail::Imported(n) => c.tf("erp.err.imported", &[("n", &n.to_string())]),
         Fail::Queued(_) => c.t("erp.err.queued"),
+        Fail::Already(v) => c.tf("erp.already", &[("n", &v.number.to_string())]),
         Fail::QueueConflict(_) => c.t("erp.err.queue_conflict"),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),
         other => c.tf("erp.err.other", &[("detail", &other.to_string())]),
@@ -499,6 +500,13 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                 Ok(v) => {
                     a.erp.message.clear();
                     let t = sent_text(&a.sh.cat, &v, late);
+                    a.sh.toasts.push(Level::Success, t.clone(), None);
+                    say(a, Level::Success, t);
+                }
+                // the answer to the first send was lost: the person's goal is reached
+                Err(e @ Fail::Already(_)) => {
+                    a.erp.message.clear();
+                    let t = fail_text(&a.sh.cat, None, &e);
                     a.sh.toasts.push(Level::Success, t.clone(), None);
                     say(a, Level::Success, t);
                 }

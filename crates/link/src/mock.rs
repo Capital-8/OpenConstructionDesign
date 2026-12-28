@@ -94,6 +94,8 @@ pub struct State {
     pub status_reply: Option<(u16, Value)>,
     /// package roles the ERP knows; all of the contract when `None` (see [`ROLES_21`])
     pub roles: Option<&'static [&'static str]>,
+    /// the next accepted upload is kept, but its answer never leaves the server
+    pub lose_reply: bool,
 }
 
 /// The contract's German residential brief, as the ERP would hand it over.
@@ -414,6 +416,7 @@ fn serve(mut conn: TcpStream, st: &Mutex<State>, pid: &str) {
     let resp = {
         let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
         let resp = route(&req, &mut s, pid);
+        let lost = resp.status == 201 && std::mem::take(&mut s.lose_reply);
         s.requests.push(Recorded {
             method: req.method.clone(),
             path: req.path.clone(),
@@ -421,6 +424,9 @@ fn serve(mut conn: TcpStream, st: &Mutex<State>, pid: &str) {
             body: req.body.clone(),
             status: resp.status,
         });
+        if lost {
+            return;
+        }
         resp
     };
     let reason = match resp.status {
