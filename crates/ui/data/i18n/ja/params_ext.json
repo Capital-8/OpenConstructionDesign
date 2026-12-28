@@ -17,5 +17,7 @@
  "params_ext.err_result": "結果は{got}ですが、パラメータには{want}が必要です",
  "params_ext.err_mismatch": "単位が一致しません: {a} と {b}",
  "params_ext.err_no_value": "この要素に値がありません: {name}",
- "params_ext.err_in_use": "{name} の数式で使われています。{why}"
+ "params_ext.err_in_use": "{name} の数式で使われています。{why}",
+ "params_ext.pset": "IFCプロパティセット",
+ "params_ext.pset_all": "このグループの全パラメータで共通"
 }

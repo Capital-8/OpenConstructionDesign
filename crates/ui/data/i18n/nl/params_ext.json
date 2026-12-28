@@ -17,5 +17,7 @@
  "params_ext.err_result": "Het resultaat is {got}, de parameter vraagt {want}",
  "params_ext.err_mismatch": "Eenheden komen niet overeen: {a} en {b}",
  "params_ext.err_no_value": "Geen waarde op dit element: {name}",
- "params_ext.err_in_use": "Gebruikt in de formule van {name}. {why}"
+ "params_ext.err_in_use": "Gebruikt in de formule van {name}. {why}",
+ "params_ext.pset": "IFC-eigenschappenset",
+ "params_ext.pset_all": "Hetzelfde voor alle parameters van deze groep"
 }

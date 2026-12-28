@@ -17,5 +17,7 @@
  "params_ext.err_result": "परिणाम {got} है, पैरामीटर को {want} चाहिए",
  "params_ext.err_mismatch": "इकाइयाँ मेल नहीं खातीं: {a} और {b}",
  "params_ext.err_no_value": "इस तत्व पर कोई मान नहीं: {name}",
- "params_ext.err_in_use": "{name} के सूत्र में प्रयुक्त। {why}"
+ "params_ext.err_in_use": "{name} के सूत्र में प्रयुक्त। {why}",
+ "params_ext.pset": "IFC गुण सेट",
+ "params_ext.pset_all": "इस समूह के सभी पैरामीटर के लिए समान"
 }

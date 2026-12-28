@@ -17,5 +17,7 @@
  "params_ext.err_result": "Il risultato è {got}, il parametro richiede {want}",
  "params_ext.err_mismatch": "Le unità non concordano: {a} e {b}",
  "params_ext.err_no_value": "Nessun valore su questo elemento: {name}",
- "params_ext.err_in_use": "Usato nella formula di {name}. {why}"
+ "params_ext.err_in_use": "Usato nella formula di {name}. {why}",
+ "params_ext.pset": "Set di proprietà IFC",
+ "params_ext.pset_all": "Lo stesso per tutti i parametri di questo gruppo"
 }

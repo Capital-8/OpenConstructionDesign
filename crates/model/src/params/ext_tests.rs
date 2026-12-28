@@ -269,6 +269,7 @@ fn a_shared_file_and_plain_parameters_are_as_before_and_new_parts_raise_the_read
         .execute_batch(
             "DROP TRIGGER pparam_ext_new; DROP TRIGGER pparam_ext_set; ALTER TABLE pparam DROP COLUMN formula;
              ALTER TABLE pparam DROP COLUMN dflt; ALTER TABLE pparam DROP COLUMN tip;
+             ALTER TABLE pparam DROP COLUMN pset;
              UPDATE meta SET value=66 WHERE key='schema_version'",
         )
         .unwrap();
@@ -282,4 +283,39 @@ fn a_shared_file_and_plain_parameters_are_as_before_and_new_parts_raise_the_read
     assert_eq!(f.reader(), EXT_READER);
     drop(f);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_chosen_property_set_holds_for_the_whole_group_in_one_step() {
+    let mut f = fx();
+    let grouped = |n: &str| ParamSpec { group: "Fire".into(), ..spec(n, ParamType::Text) };
+    let a = f.m.add_param(&grouped("A")).unwrap();
+    let b = f.m.add_param(&grouped("B")).unwrap();
+    let c = f.add("C", ParamType::Text);
+    let set = |f: &Fx, p: i64| {
+        let d = f.m.params().unwrap().into_iter().find(|d| d.id == p).unwrap();
+        f.m.param_set_name(&d).unwrap()
+    };
+    assert_eq!([set(&f, a), set(&f, b), set(&f, c)], ["Fire", "Fire", DEFAULT_SET]);
+    let before = f.dump();
+    let to = |s: &str| ParamExt { pset: Some(s.into()), ..Default::default() };
+    f.m.save_param(Some(a), &grouped("A"), &to(" Pset_WallCommon ")).unwrap();
+    assert_eq!([set(&f, a), set(&f, b), set(&f, c)], ["Pset_WallCommon", "Pset_WallCommon", DEFAULT_SET]);
+    let after = f.dump();
+    f.m.undo().unwrap();
+    assert_eq!(f.dump(), before);
+    f.m.save_param(Some(a), &grouped("A"), &to("Pset_WallCommon")).unwrap();
+    assert_eq!(f.dump(), after);
+    // a parameter that joins the group goes along, one that leaves it does not
+    let d = f.m.add_param(&grouped("D")).unwrap();
+    assert_eq!(set(&f, d), "Pset_WallCommon");
+    f.m.edit_param(d, &spec("D", ParamType::Text)).unwrap();
+    assert_eq!(set(&f, d), DEFAULT_SET);
+    // nothing said about the set leaves it
+    f.m.save_param(Some(a), &grouped("A"), &ParamExt::default()).unwrap();
+    assert_eq!(set(&f, a), "Pset_WallCommon");
+    f.m.save_param(Some(b), &grouped("B"), &to("")).unwrap();
+    assert_eq!([set(&f, a), set(&f, b)], ["Fire", "Fire"]);
+    assert!(f.m.save_param(Some(a), &grouped("A"), &to("DDC_Depth")).is_err(), "a set of the program");
+    assert!(f.m.save_param(Some(a), &grouped("A"), &to(&"x".repeat(256))).is_err());
 }

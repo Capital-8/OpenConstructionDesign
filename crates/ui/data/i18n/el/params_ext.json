@@ -17,5 +17,7 @@
  "params_ext.err_result": "Το αποτέλεσμα είναι {got}, η παράμετρος χρειάζεται {want}",
  "params_ext.err_mismatch": "Οι μονάδες δεν ταιριάζουν: {a} και {b}",
  "params_ext.err_no_value": "Χωρίς τιμή σε αυτό το στοιχείο: {name}",
- "params_ext.err_in_use": "Χρησιμοποιείται στον τύπο του {name}. {why}"
+ "params_ext.err_in_use": "Χρησιμοποιείται στον τύπο του {name}. {why}",
+ "params_ext.pset": "Σύνολο ιδιοτήτων IFC",
+ "params_ext.pset_all": "Ίδιο για κάθε παράμετρο αυτής της ομάδας"
 }

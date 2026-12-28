@@ -725,8 +725,8 @@ pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy}
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
 pub use num_text::{parse_invariant, parse_stored};
 pub use params::{
-    new_guid, parse_shared, parse_value, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamSet,
-    ParamSpec, ParamType, CATEGORIES as PARAM_CATEGORIES, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
+    new_guid, parse_shared, parse_value, set_name as param_set_name, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamSet,
+    ParamSpec, ParamType, CATEGORIES as PARAM_CATEGORIES, DEFAULT_SET as PARAM_SET, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
 };
 pub use journal_walk::{JournalWalk, WalkStep};
 pub use phase_dates::{parse_dates, Date, DATES_KEY};

@@ -17,5 +17,7 @@
  "params_ext.err_result": "نتیجہ {got} ہے، پیرامیٹر کو {want} چاہیے",
  "params_ext.err_mismatch": "اکائیاں میل نہیں کھاتیں: {a} اور {b}",
  "params_ext.err_no_value": "اس عنصر پر کوئی قدر نہیں: {name}",
- "params_ext.err_in_use": "{name} کے فارمولے میں استعمال ہوتا ہے۔ {why}"
+ "params_ext.err_in_use": "{name} کے فارمولے میں استعمال ہوتا ہے۔ {why}",
+ "params_ext.pset": "IFC خصوصیات کا سیٹ",
+ "params_ext.pset_all": "اس گروپ کے تمام پیرامیٹرز کے لیے ایک ہی"
 }

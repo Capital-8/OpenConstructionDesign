@@ -17,5 +17,7 @@
  "params_ext.err_result": "نتیجه {got} است، پارامتر به {want} نیاز دارد",
  "params_ext.err_mismatch": "واحدها سازگار نیستند: {a} و {b}",
  "params_ext.err_no_value": "برای این عنصر مقداری ندارد: {name}",
- "params_ext.err_in_use": "در فرمول {name} به کار رفته است. {why}"
+ "params_ext.err_in_use": "در فرمول {name} به کار رفته است. {why}",
+ "params_ext.pset": "مجموعه ویژگی IFC",
+ "params_ext.pset_all": "برای همه پارامترهای این گروه یکسان"
 }

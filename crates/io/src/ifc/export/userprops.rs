@@ -678,10 +678,7 @@ fn as_type(ty: &str, v: &Value, unit: &str) -> Option<String> {
 }
 
 /// The set of the project parameters that name no group of their own.
-const PARAM_SET: &str = "DDC_Parameters";
-
-/// Longest property set name written (the IfcLabel limit).
-const MAX_SET_NAME: usize = 255;
+const PARAM_SET: &str = ddc_model::PARAM_SET;
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
@@ -822,11 +819,7 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
     let defs = model.params().map_err(e)?;
     let mut by = PVals::new();
     for d in &defs {
-        // an IfcLabel holds at most 255 characters: a longer group falls back to the default set
-        let set = match d.spec.group.trim() {
-            g if g.is_empty() || g.chars().count() > MAX_SET_NAME => PARAM_SET.to_string(),
-            g => g.to_string(),
-        };
+        let set = model.param_set_name(d).map_err(e)?;
         let vals = model.param_values(d.id).map_err(e)?;
         if vals.is_empty() {
             continue;
@@ -1398,6 +1391,40 @@ mod tests {
             import_ifc(&mut d, t.as_bytes()).unwrap();
             assert_eq!(all(&d), all(&m), "again, ready: {ready}");
         }
+    }
+
+    #[test]
+    fn ifc_roundtrip_of_a_group_sent_to_a_chosen_set_returns_the_same_values() {
+        use ddc_model::ParamExt;
+        let grouped = |n: &str, t| ParamSpec { group: "Fire".into(), ..spec(n, t, false) };
+        let fill = |m: &mut Model| {
+            let rate = m.add_param(&grouped("Rating", ParamType::Text)).unwrap();
+            let gap = m.add_param(&grouped("Gap", ParamType::Length)).unwrap();
+            let to = ParamExt { pset: Some("Site.Fire data".into()), ..Default::default() };
+            m.save_param(Some(rate), &grouped("Rating", ParamType::Text), &to).unwrap();
+            (rate, gap)
+        };
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        let (rate, gap) = fill(&mut m);
+        put(&mut m, rate, "wall", w, PVal::Text("R90".into()));
+        put(&mut m, gap, "wall", w, PVal::Num(0.0125));
+        let t = export_ifc(&m).unwrap();
+        assert_eq!(set_names(&t).iter().filter(|n| *n == "'Site.Fire data'").count(), 1);
+        assert!(!set_names(&t).iter().any(|n| n == "'Fire'" || n == "'DDC_Parameters'"));
+        let mut d = Model::open(":memory:").unwrap();
+        let (rate, gap) = fill(&mut d);
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        assert_eq!(d.param_value(rate, "wall", dw).unwrap(), Some(PVal::Text("R90".into())));
+        assert_eq!(d.param_value(gap, "wall", dw).unwrap(), Some(PVal::Num(0.0125)));
+        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Site.")), "no second copy");
+        // a model that does not know the parameters keeps the values as properties of that set
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, t.as_bytes()).unwrap();
+        let (ew, _) = wall_ids(&e);
+        let keys: Vec<String> = e.props("wall", ew).unwrap().into_iter().map(|p| p.0).collect();
+        assert!(keys.iter().any(|k| k == "Site.Fire data.Rating") && keys.iter().any(|k| k == "Site.Fire data.Gap"));
     }
 
     #[test]

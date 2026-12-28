@@ -17,5 +17,7 @@
  "params_ext.err_result": "ผลลัพธ์เป็น {got} แต่พารามิเตอร์ต้องการ {want}",
  "params_ext.err_mismatch": "หน่วยไม่ตรงกัน: {a} และ {b}",
  "params_ext.err_no_value": "ไม่มีค่าที่องค์ประกอบนี้: {name}",
- "params_ext.err_in_use": "ใช้ในสูตรของ {name} {why}"
+ "params_ext.err_in_use": "ใช้ในสูตรของ {name} {why}",
+ "params_ext.pset": "ชุดคุณสมบัติ IFC",
+ "params_ext.pset_all": "เหมือนกันทุกพารามิเตอร์ในกลุ่มนี้"
 }

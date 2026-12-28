@@ -17,5 +17,7 @@
  "params_ext.err_result": "Нәтиже {got}, ал параметрге {want} керек",
  "params_ext.err_mismatch": "Өлшем бірліктері сәйкес емес: {a} және {b}",
  "params_ext.err_no_value": "Бұл элементте мән жоқ: {name}",
- "params_ext.err_in_use": "{name} формуласында қолданылады. {why}"
+ "params_ext.err_in_use": "{name} формуласында қолданылады. {why}",
+ "params_ext.pset": "IFC қасиеттер жиыны",
+ "params_ext.pset_all": "Осы топтың барлық параметріне бірдей"
 }

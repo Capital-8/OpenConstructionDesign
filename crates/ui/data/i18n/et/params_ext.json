@@ -17,5 +17,7 @@
  "params_ext.err_result": "Tulemus on {got}, parameeter vajab {want}",
  "params_ext.err_mismatch": "Ühikud ei sobi kokku: {a} ja {b}",
  "params_ext.err_no_value": "Sellel elemendil pole väärtust: {name}",
- "params_ext.err_in_use": "Kasutusel parameetri {name} valemis. {why}"
+ "params_ext.err_in_use": "Kasutusel parameetri {name} valemis. {why}",
+ "params_ext.pset": "IFC omaduste komplekt",
+ "params_ext.pset_all": "Sama kõigil selle rühma parameetritel"
 }

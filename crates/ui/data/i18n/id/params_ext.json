@@ -17,5 +17,7 @@
  "params_ext.err_result": "Hasilnya {got}, parameter memerlukan {want}",
  "params_ext.err_mismatch": "Satuan tidak cocok: {a} dan {b}",
  "params_ext.err_no_value": "Tidak ada nilai pada elemen ini: {name}",
- "params_ext.err_in_use": "Dipakai dalam rumus {name}. {why}"
+ "params_ext.err_in_use": "Dipakai dalam rumus {name}. {why}",
+ "params_ext.pset": "Set properti IFC",
+ "params_ext.pset_all": "Sama untuk semua parameter grup ini"
 }

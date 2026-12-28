@@ -17,5 +17,7 @@
  "params_ext.err_result": "Sonuç {got}, parametre {want} gerektiriyor",
  "params_ext.err_mismatch": "Birimler uyuşmuyor: {a} ve {b}",
  "params_ext.err_no_value": "Bu öğede değer yok: {name}",
- "params_ext.err_in_use": "{name} formülünde kullanılıyor. {why}"
+ "params_ext.err_in_use": "{name} formülünde kullanılıyor. {why}",
+ "params_ext.pset": "IFC özellik kümesi",
+ "params_ext.pset_all": "Bu grubun tüm parametreleri için aynı"
 }

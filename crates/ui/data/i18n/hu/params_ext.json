@@ -17,5 +17,7 @@
  "params_ext.err_result": "Az eredmény {got}, a paraméterhez {want} kell",
  "params_ext.err_mismatch": "A mértékegységek nem egyeznek: {a} és {b}",
  "params_ext.err_no_value": "Ezen az elemen nincs érték: {name}",
- "params_ext.err_in_use": "A(z) {name} képlete használja. {why}"
+ "params_ext.err_in_use": "A(z) {name} képlete használja. {why}",
+ "params_ext.pset": "IFC tulajdonságkészlet",
+ "params_ext.pset_all": "A csoport minden paraméterére azonos"
 }

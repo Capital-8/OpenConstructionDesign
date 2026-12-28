@@ -17,5 +17,7 @@
  "params_ext.err_result": "Wynik to {got}, a parametr wymaga {want}",
  "params_ext.err_mismatch": "Jednostki nie pasują do siebie: {a} i {b}",
  "params_ext.err_no_value": "Brak wartości w tym elemencie: {name}",
- "params_ext.err_in_use": "Używane w formule {name}. {why}"
+ "params_ext.err_in_use": "Używane w formule {name}. {why}",
+ "params_ext.pset": "Zestaw właściwości IFC",
+ "params_ext.pset_all": "Ten sam dla wszystkich parametrów tej grupy"
 }

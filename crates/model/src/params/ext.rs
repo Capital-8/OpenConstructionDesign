@@ -14,7 +14,7 @@ use std::fmt;
 
 use ddc_geom::component::expr::{self, q, Code, Cx, Dim, Expr, ExprError, Fail, Q};
 use ddc_geom::component::{name, table};
-use rusqlite::{params, types::Value, Connection};
+use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use super::{bad, coerce, exists, from_sql, load_defs, raw_value, type_of, PVal, ParamDef, ParamSpec, ParamType, CATEGORIES, TYPE_OF};
 use crate::ops::Inv;
@@ -22,6 +22,19 @@ use crate::{Error, Model};
 
 /// `min_reader` of a file that holds a formula, a default or a type an older build cannot read.
 pub(crate) const EXT_READER: i64 = 69;
+
+/// Set of the parameters without a group.
+pub const DEFAULT_SET: &str = "DDC_Parameters";
+
+/// The chosen set, else the group, else [`DEFAULT_SET`]; a group too long for a set name counts
+/// as none.
+pub fn set_name(chosen: Option<&str>, group: &str) -> String {
+    match (chosen.map(str::trim).filter(|s| !s.is_empty()), group.trim()) {
+        (Some(s), _) => s.to_string(),
+        (None, g) if g.is_empty() || g.chars().count() > SET_MAX => DEFAULT_SET.to_string(),
+        (None, g) => g.to_string(),
+    }
+}
 
 /// The part of a parameter beside [`ParamSpec`].
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -31,6 +44,9 @@ pub struct ParamExt {
     /// Value of every bound row that has none of its own.
     pub default: Option<PVal>,
     pub tooltip: String,
+    /// IFC property set of the group (of the parameter alone without a group); "": named by the
+    /// group. Written for the whole group; None on a write leaves it.
+    pub pset: Option<String>,
 }
 
 /// Why a formula is refused, or gives an element no value.
@@ -425,7 +441,7 @@ fn compute(e: &Expr, t: ParamType, vals: &HashMap<String, Result<Q, FormulaFault
 
 /// Columns of [`ParamExt`] and the claim of files that use them: nullable, added by presence.
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
-    for (c, ty) in [("formula", "TEXT"), ("dflt", ""), ("tip", "TEXT")] {
+    for (c, ty) in [("formula", "TEXT"), ("dflt", ""), ("tip", "TEXT"), ("pset", "TEXT")] {
         let n: i64 = db.query_row(
             "SELECT count(*) FROM pragma_table_info('pparam') WHERE name=?1",
             [c],
@@ -636,10 +652,57 @@ pub(super) fn after_delete(db: &Connection, name: &str) -> Result<(), Error> {
 }
 
 fn read(db: &Connection, d: &ParamDef) -> Result<ParamExt, Error> {
-    let (formula, dflt, tip): (Option<String>, Value, Option<String>) = db
-        .prepare_cached("SELECT formula, dflt, tip FROM pparam WHERE id=?1")?
-        .query_row([d.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-    Ok(ParamExt { formula, default: from_sql(d.spec.ptype, dflt), tooltip: tip.unwrap_or_default() })
+    let (formula, dflt, tip, pset): (Option<String>, Value, Option<String>, Option<String>) = db
+        .prepare_cached("SELECT formula, dflt, tip, pset FROM pparam WHERE id=?1")?
+        .query_row([d.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    Ok(ParamExt { formula, default: from_sql(d.spec.ptype, dflt), tooltip: tip.unwrap_or_default(), pset })
+}
+
+/// Set the parameters of `group` go to, other than `id`; None: not chosen.
+fn group_set(db: &Connection, group: &str, id: i64) -> Result<Option<String>, Error> {
+    Ok(db
+        .prepare_cached("SELECT pset FROM pparam WHERE trim(grp)=?1 AND trim(grp)<>'' AND id<>?2 AND pset IS NOT NULL LIMIT 1")?
+        .query_row(params![group.trim(), id], |r| r.get(0))
+        .optional()?)
+}
+
+/// A parameter that joins a group goes where the group goes.
+pub(super) fn join_group(db: &Connection, id: i64, group: &str) -> Result<(), Error> {
+    db.execute("UPDATE pparam SET pset=?2 WHERE id=?1", params![id, group_set(db, group, id)?])?;
+    Ok(())
+}
+
+/// Longest name of a property set (IfcLabel).
+const SET_MAX: usize = 255;
+
+/// Why `set` cannot be chosen; the sets this program writes for itself do not come back as values.
+fn check_set(set: &str) -> Result<(), Error> {
+    if set.chars().count() > SET_MAX || set.contains(['\t', '\n', '\r']) {
+        return Err(bad(format!("a property set name is one line of at most {SET_MAX} characters")));
+    }
+    let own = set.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("ddc_"));
+    if own && set != DEFAULT_SET {
+        return Err(bad(format!("the property set {set} is written by the program itself")));
+    }
+    Ok(())
+}
+
+/// Chooses the set of `d` and of every parameter of its group.
+fn write_set(db: &Connection, d: &ParamDef, set: &str) -> Result<Inv, Error> {
+    let set = Some(set.trim()).filter(|s| !s.is_empty());
+    if let Some(s) = set {
+        check_set(s)?;
+    }
+    let ids: Vec<i64> = db
+        .prepare_cached("SELECT id FROM pparam WHERE (id=?1 OR (trim(grp)=?2 AND ?2<>'')) AND pset IS NOT ?3 ORDER BY id")?
+        .query_map(params![d.id, d.spec.group.trim(), set], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut inv = Inv::default();
+    for id in ids {
+        inv = inv.restore(db, "pparam", "id", id)?;
+        db.execute("UPDATE pparam SET pset=?2 WHERE id=?1", params![id, set])?;
+    }
+    Ok(inv)
 }
 
 /// Writes the extra part of `id`. A formula takes the values the parameter held (undo returns them).
@@ -673,7 +736,10 @@ pub(super) fn write(db: &Connection, id: i64, x: &ParamExt) -> Result<Inv, Error
         db.execute("DELETE FROM pparam_val WHERE param=?1", [id])?;
     }
     check_after(db, Some(id), &[&d.spec.name])?;
-    Ok(inv)
+    match &x.pset {
+        Some(set) => Ok(write_set(db, &d, set)?.then(inv)),
+        None => Ok(inv),
+    }
 }
 
 /// A material parameter names a material of the model.
@@ -685,6 +751,16 @@ pub(super) fn known_material(db: &Connection, name: &str) -> Result<(), Error> {
 }
 
 impl Model {
+    /// Name of the IFC property set the values of `d` are written to.
+    pub fn param_set_name(&self, d: &ParamDef) -> Result<String, Error> {
+        Ok(set_name(read(&self.db, d)?.pset.as_deref(), &d.spec.group))
+    }
+
+    /// Set chosen for a group, before a parameter of it is saved; None: not chosen.
+    pub fn group_set(&self, group: &str) -> Result<Option<String>, Error> {
+        group_set(&self.db, group, 0)
+    }
+
     pub fn param_ext(&self, id: i64) -> Result<ParamExt, Error> {
         read(&self.db, &super::def_by_id(&self.db, id)?)
     }

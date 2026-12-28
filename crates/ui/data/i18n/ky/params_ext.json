@@ -17,5 +17,7 @@
  "params_ext.err_result": "Натыйжа {got}, параметрге {want} керек",
  "params_ext.err_mismatch": "Бирдиктер дал келбейт: {a} жана {b}",
  "params_ext.err_no_value": "Бул элементте маани жок: {name}",
- "params_ext.err_in_use": "{name} формуласында колдонулат. {why}"
+ "params_ext.err_in_use": "{name} формуласында колдонулат. {why}",
+ "params_ext.pset": "IFC касиеттер топтому",
+ "params_ext.pset_all": "Бул топтун бардык параметрлерине бирдей"
 }

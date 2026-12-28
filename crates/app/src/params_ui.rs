@@ -58,8 +58,8 @@ fn type_choice(t: ParamType, ru: bool, u: crate::units::Units) -> String {
 
 /// Where the values of `s` show up: Properties and schedules of the ticked categories, and the
 /// IFC property set the export writes them to.
-fn goes_to(s: &ParamSpec, ru: bool) -> String {
-    let ifc = crate::tr_lang(ru, "sketch_edit.p_goes_ifc", &[("pset", "DDC_Parameters")]);
+fn goes_to(s: &ParamSpec, set: &str, ru: bool) -> String {
+    let ifc = crate::tr_lang(ru, "sketch_edit.p_goes_ifc", &[("pset", set)]);
     if s.categories.is_empty() {
         return ifc;
     }
@@ -534,15 +534,6 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
     if s.per_type {
         s.categories.retain(|c| typed.contains(&c.as_str()));
     }
-    ui.add_space(space::XS);
-    ui.add(
-        egui::Label::new(
-            egui::RichText::new(goes_to(s, ru))
-                .font(th.font(Role::Label))
-                .color(th.sem().text_secondary),
-        )
-        .wrap(),
-    );
 }
 
 fn share_export(ed: &mut Editor, st: &mut WinState, ru: bool) {
@@ -1189,10 +1180,10 @@ mod tests {
                 assert!(type_choice(ParamType::Area, ru, Units::Imperial).ends_with("(ft²)"));
                 assert_eq!(m(ParamType::Text), type_name(ParamType::Text, ru), "no unit on text");
                 let mut s = blank();
-                let only_ifc = goes_to(&s, ru);
+                let only_ifc = goes_to(&s, ddc_model::PARAM_SET, ru);
                 assert!(only_ifc.contains("DDC_Parameters") && !only_ifc.contains('{'), "{lang:?} {only_ifc}");
                 s.categories = vec!["wall".into(), "door".into()];
-                let full = goes_to(&s, ru);
+                let full = goes_to(&s, ddc_model::PARAM_SET, ru);
                 for c in ["wall", "door"] {
                     assert!(full.contains(category_name(c, ru)), "{lang:?} {full}");
                 }

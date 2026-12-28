@@ -17,5 +17,7 @@
  "params_ext.err_result": "Ang resulta ay {got}, kailangan ng parameter ang {want}",
  "params_ext.err_mismatch": "Hindi tugma ang mga yunit: {a} at {b}",
  "params_ext.err_no_value": "Walang halaga sa elementong ito: {name}",
- "params_ext.err_in_use": "Ginagamit sa pormula ng {name}. {why}"
+ "params_ext.err_in_use": "Ginagamit sa pormula ng {name}. {why}",
+ "params_ext.pset": "IFC property set",
+ "params_ext.pset_all": "Pareho para sa lahat ng parameter ng grupong ito"
 }

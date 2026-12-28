@@ -17,5 +17,7 @@
  "params_ext.err_result": "결과는 {got}이고 매개변수에는 {want}이(가) 필요합니다",
  "params_ext.err_mismatch": "단위가 맞지 않습니다: {a}, {b}",
  "params_ext.err_no_value": "이 요소에 값이 없습니다: {name}",
- "params_ext.err_in_use": "{name}의 수식에 사용됩니다. {why}"
+ "params_ext.err_in_use": "{name}의 수식에 사용됩니다. {why}",
+ "params_ext.pset": "IFC 속성 세트",
+ "params_ext.pset_all": "이 그룹의 모든 매개변수에 동일"
 }

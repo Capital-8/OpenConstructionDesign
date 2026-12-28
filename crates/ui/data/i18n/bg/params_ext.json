@@ -17,5 +17,7 @@
  "params_ext.err_result": "Резултатът е {got}, а параметърът изисква {want}",
  "params_ext.err_mismatch": "Единиците не съвпадат: {a} и {b}",
  "params_ext.err_no_value": "Няма стойност за този елемент: {name}",
- "params_ext.err_in_use": "Използва се във формулата на {name}. {why}"
+ "params_ext.err_in_use": "Използва се във формулата на {name}. {why}",
+ "params_ext.pset": "Набор свойства IFC",
+ "params_ext.pset_all": "Еднакъв за всички параметри от тази група"
 }

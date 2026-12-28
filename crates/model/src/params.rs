@@ -15,7 +15,7 @@ use crate::{Error, Model};
 mod ext;
 #[cfg(test)]
 mod ext_tests;
-pub use ext::{FormulaFault, ParamExt};
+pub use ext::{set_name, FormulaFault, ParamExt, DEFAULT_SET};
 pub(crate) use ext::{claim, derived, has_formula, migrate, settled_sql, val_table, EXT_READER};
 
 /// Binding category -> instance table.
@@ -480,6 +480,7 @@ pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i6
             params![id, c],
         )?;
     }
+    ext::join_group(db, id, &s.group)?;
     let inv = Inv::default()
         .delete("pparam_cat", "param", id)
         .delete("pparam", "id", id)
@@ -529,6 +530,9 @@ fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
     for (rowid, _, _, _) in unbound_rows(db, id, d.spec.per_type, &d.spec.categories)? {
         inv = inv.restore(db, "pparam_val", "rowid", rowid)?;
         db.execute("DELETE FROM pparam_val WHERE rowid=?1", [rowid])?;
+    }
+    if old.spec.group.trim() != s.group.trim() {
+        ext::join_group(db, id, &s.group)?;
     }
     // newest first: a formula that followed the new name goes back before the definition
     let inv = ext::after_edit(db, id, &old.spec, s)?.then(inv);

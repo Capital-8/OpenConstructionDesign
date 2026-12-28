@@ -17,5 +17,7 @@
  "params_ext.err_result": "Үр дүн нь {got}, параметрт {want} хэрэгтэй",
  "params_ext.err_mismatch": "Нэгжүүд таарахгүй байна: {a} ба {b}",
  "params_ext.err_no_value": "Энэ элементэд утга алга: {name}",
- "params_ext.err_in_use": "{name}-ийн томьёонд ашигласан. {why}"
+ "params_ext.err_in_use": "{name}-ийн томьёонд ашигласан. {why}",
+ "params_ext.pset": "IFC шинж чанарын багц",
+ "params_ext.pset_all": "Энэ бүлгийн бүх параметрт ижил"
 }

@@ -17,5 +17,7 @@
  "params_ext.err_result": "Das Ergebnis ist {got}, der Parameter braucht {want}",
  "params_ext.err_mismatch": "Einheiten passen nicht zusammen: {a} und {b}",
  "params_ext.err_no_value": "Kein Wert an diesem Element: {name}",
- "params_ext.err_in_use": "In der Formel von {name} verwendet. {why}"
+ "params_ext.err_in_use": "In der Formel von {name} verwendet. {why}",
+ "params_ext.pset": "IFC-Eigenschaftssatz",
+ "params_ext.pset_all": "Gleich für alle Parameter dieser Gruppe"
 }

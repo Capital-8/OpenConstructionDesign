@@ -3,7 +3,7 @@
 //! Formula, default value and tooltip of a project parameter: the fields of the parameter form,
 //! the wording of formula errors, and what the property rows show of them.
 
-use super::{form_row, plural, shown, type_name, yn_commit, yn_index};
+use super::{form_row, goes_to, plural, shown, type_name, yn_commit, yn_index};
 use crate::editor::Editor;
 use crate::units::Units;
 use ddc_geom::component::expr::{self, Code, Dim};
@@ -19,6 +19,8 @@ pub(super) struct Draft {
     pub formula: String,
     pub default: String,
     pub tooltip: String,
+    /// Property set as typed; None: not touched, the one of the group.
+    pub pset: Option<String>,
 }
 
 impl Draft {
@@ -28,7 +30,7 @@ impl Draft {
             ParamType::YesNo => yn_commit(yn_index(&x.default)).to_string(),
             t => shown(&x.default, t, ed.tool.units, ru),
         };
-        Draft { formula: x.formula.unwrap_or_default(), default, tooltip: x.tooltip }
+        Draft { formula: x.formula.unwrap_or_default(), default, tooltip: x.tooltip, pset: None }
     }
 
     fn formula(&self, t: ParamType) -> Option<&str> {
@@ -38,9 +40,10 @@ impl Draft {
     /// The draft as the model takes it, or why it cannot.
     pub fn read(&self, ed: &Editor, id: Option<i64>, s: &ParamSpec, ru: bool) -> Result<ParamExt, String> {
         let tooltip = self.tooltip.trim().to_string();
+        let pset = self.pset.clone();
         if let Some(f) = self.formula(s.ptype) {
             return match ed.model.formula_check(id, s, f) {
-                Ok(Ok(())) => Ok(ParamExt { formula: Some(f.to_string()), default: None, tooltip }),
+                Ok(Ok(())) => Ok(ParamExt { formula: Some(f.to_string()), default: None, tooltip, pset }),
                 Ok(Err(e)) => Err(fault_text(&e, ru)),
                 Err(e) => Err(e.to_string()),
             };
@@ -53,7 +56,7 @@ impl Draft {
             let v = crate::schedule::extra::typed_value(s.ptype, text, ed.tool.units, mark);
             Some(v.ok_or_else(|| crate::tr_lang(ru, "params_ext.bad_default", &[("text", text)]))?)
         };
-        Ok(ParamExt { formula: None, default, tooltip })
+        Ok(ParamExt { formula: None, default, tooltip, pset })
     }
 }
 
@@ -89,6 +92,28 @@ pub(super) fn form(ui: &mut egui::Ui, th: &Theme, ed: &Editor, id: Option<i64>, 
         }
     }
     line(ui, tr("params_ext.tooltip"), "ddc.pparam.tip", "", &mut x.tooltip);
+    let held = held_set(ed, id, s);
+    let mut set = x.pset.clone().unwrap_or_else(|| held.clone());
+    let named = ddc_model::param_set_name(None, &s.group);
+    line(ui, tr("params_ext.pset"), "ddc.pparam.pset", &named, &mut set);
+    if x.pset.is_some() || set != held {
+        x.pset = Some(set.clone());
+        if !s.group.trim().is_empty() {
+            note(ui, th, tr("params_ext.pset_all"));
+        }
+    }
+    note(ui, th, &goes_to(s, &ddc_model::param_set_name(Some(&set), &s.group), ru));
+}
+
+/// The property set chosen for the group in the form, or for the parameter alone without one.
+fn held_set(ed: &Editor, id: Option<i64>, s: &ParamSpec) -> String {
+    if !s.group.trim().is_empty() {
+        return ed.model.group_set(&s.group).ok().flatten().unwrap_or_default();
+    }
+    let was = |id| ed.model.params().ok()?.into_iter().find(|d: &ParamDef| d.id == id);
+    id.filter(|id| was(*id).is_some_and(|d| d.spec.group.trim().is_empty()))
+        .and_then(|id| ed.model.param_ext(id).ok()?.pset)
+        .unwrap_or_default()
 }
 
 fn note(ui: &mut egui::Ui, th: &Theme, text: &str) {

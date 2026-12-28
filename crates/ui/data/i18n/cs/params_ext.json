@@ -17,5 +17,7 @@
  "params_ext.err_result": "Výsledek je {got}, parametr vyžaduje {want}",
  "params_ext.err_mismatch": "Jednotky si neodpovídají: {a} a {b}",
  "params_ext.err_no_value": "U tohoto prvku chybí hodnota: {name}",
- "params_ext.err_in_use": "Použito ve vzorci {name}. {why}"
+ "params_ext.err_in_use": "Použito ve vzorci {name}. {why}",
+ "params_ext.pset": "Sada vlastností IFC",
+ "params_ext.pset_all": "Stejná pro všechny parametry této skupiny"
 }

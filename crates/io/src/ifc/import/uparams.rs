@@ -218,7 +218,7 @@ pub(super) fn target(
     let Some((set, name)) = p.key.split_once('.').filter(|(s, n)| !s.is_empty() && !n.is_empty()) else {
         return Ok(None);
     };
-    // another set holds a parameter only where the parameter names it as its group
+    // another set holds a parameter only where its group goes to that set
     let grouped = format!("{set}.") != PREFIX;
     // a grouped parameter is matched on the whole key: its group (written trimmed) or name may
     // hold a dot, which the split above cannot tell from the separator
@@ -235,14 +235,16 @@ pub(super) fn target(
             .query_row(params![n, g.unwrap_or("")], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
             .optional()?)
     };
+    // the chosen set, else the group
+    const SET: &str = "coalesce(nullif(trim(pset),''), trim(grp))";
     const PICK: &str = "SELECT id, name, ptype, per_type, unit FROM pparam WHERE ";
     let mut found = None;
     for exact in [true, false] {
         for (n, g) in &cands {
             let sql = match (exact, g.is_some()) {
-                (true, true) => format!("{PICK}name=?1 AND trim(grp) <> '' AND trim(grp)=?2 COLLATE NOCASE"),
+                (true, true) => format!("{PICK}name=?1 AND {SET} <> '' AND {SET}=?2 COLLATE NOCASE"),
                 (true, false) => format!("{PICK}name=?1 AND ?2=?2"),
-                (false, true) => format!("{PICK}name=?1 COLLATE NOCASE AND trim(grp) <> '' AND trim(grp)=?2 COLLATE NOCASE"),
+                (false, true) => format!("{PICK}name=?1 COLLATE NOCASE AND {SET} <> '' AND {SET}=?2 COLLATE NOCASE"),
                 (false, false) => format!("{PICK}name=?1 COLLATE NOCASE AND ?2=?2"),
             };
             found = look(&sql, n, *g)?;

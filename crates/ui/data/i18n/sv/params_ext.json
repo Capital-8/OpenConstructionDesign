@@ -17,5 +17,7 @@
  "params_ext.err_result": "Resultatet är {got}, parametern kräver {want}",
  "params_ext.err_mismatch": "Enheterna stämmer inte överens: {a} och {b}",
  "params_ext.err_no_value": "Inget värde på detta element: {name}",
- "params_ext.err_in_use": "Används i formeln för {name}. {why}"
+ "params_ext.err_in_use": "Används i formeln för {name}. {why}",
+ "params_ext.pset": "IFC-egenskapsuppsättning",
+ "params_ext.pset_all": "Samma för alla parametrar i gruppen"
 }

@@ -17,5 +17,7 @@
  "params_ext.err_result": "Tulos on {got}, parametri vaatii {want}",
  "params_ext.err_mismatch": "Yksiköt eivät täsmää: {a} ja {b}",
  "params_ext.err_no_value": "Ei arvoa tällä elementillä: {name}",
- "params_ext.err_in_use": "Käytössä parametrin {name} kaavassa. {why}"
+ "params_ext.err_in_use": "Käytössä parametrin {name} kaavassa. {why}",
+ "params_ext.pset": "IFC-ominaisuusjoukko",
+ "params_ext.pset_all": "Sama kaikille tämän ryhmän parametreille"
 }

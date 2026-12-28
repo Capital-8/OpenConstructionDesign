@@ -17,5 +17,7 @@
  "params_ext.err_result": "Kết quả là {got}, tham số cần {want}",
  "params_ext.err_mismatch": "Đơn vị không khớp: {a} và {b}",
  "params_ext.err_no_value": "Không có giá trị ở cấu kiện này: {name}",
- "params_ext.err_in_use": "Được dùng trong công thức của {name}. {why}"
+ "params_ext.err_in_use": "Được dùng trong công thức của {name}. {why}",
+ "params_ext.pset": "Bộ thuộc tính IFC",
+ "params_ext.pset_all": "Giống nhau cho mọi tham số của nhóm này"
 }

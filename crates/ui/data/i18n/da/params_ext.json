@@ -17,5 +17,7 @@
  "params_ext.err_result": "Resultatet er {got}, parameteren kræver {want}",
  "params_ext.err_mismatch": "Enhederne passer ikke sammen: {a} og {b}",
  "params_ext.err_no_value": "Ingen værdi på dette element: {name}",
- "params_ext.err_in_use": "Bruges i formlen for {name}. {why}"
+ "params_ext.err_in_use": "Bruges i formlen for {name}. {why}",
+ "params_ext.pset": "IFC-egenskabssæt",
+ "params_ext.pset_all": "Det samme for alle parametre i denne gruppe"
 }

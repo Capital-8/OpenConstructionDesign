@@ -17,5 +17,7 @@
  "params_ext.err_result": "ফলাফল {got}, প্যারামিটারের দরকার {want}",
  "params_ext.err_mismatch": "একক মেলে না: {a} এবং {b}",
  "params_ext.err_no_value": "এই উপাদানে মান নেই: {name}",
- "params_ext.err_in_use": "{name} এর সূত্রে ব্যবহৃত। {why}"
+ "params_ext.err_in_use": "{name} এর সূত্রে ব্যবহৃত। {why}",
+ "params_ext.pset": "IFC প্রপার্টি সেট",
+ "params_ext.pset_all": "এই গ্রুপের সব প্যারামিটারের জন্য একই"
 }
