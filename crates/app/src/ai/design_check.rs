@@ -112,8 +112,7 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
                 .unwrap_or_default();
             let num = |v: Option<f64>| v.map_or("-".to_string(), |x| format!("{x:.2}"));
             let refs: Vec<String> = f.elements.iter().map(|(t, i)| format!("{t}#{i}")).collect();
-            let open = pack.rule(&f.rule_id).is_some_and(|r| r.status.open());
-            let tag = match (f.hard, open) {
+            let tag = match (f.hard, f.open) {
                 (true, _) => "",
                 (false, true) => ", advice, unconfirmed number, please check",
                 (false, false) => ", advice",

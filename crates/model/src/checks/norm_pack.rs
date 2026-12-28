@@ -332,6 +332,11 @@ impl RowStatus {
         }
     }
 
+    /// The word the pack writes.
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+
     /// The number needs a check against its source and cannot make a check pass.
     pub fn open(self) -> bool {
         matches!(self, Self::Unconfirmed | Self::Paid)
