@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} törlődik",
  "param_drop.undo": "Egy Ctrl+Z mindet visszahozza.",
  "param_drop.confirm": "Értékek eltávolítása és mentés",
- "param_drop.cancel": "Mégse"
+ "param_drop.cancel": "Mégse",
+ "param_drop.title_codes": "Eltávolítja a kategóriakódokat?",
+ "param_drop.intro_type": "A(z) {name} típusa megváltozik, ezért ezek elvesznek:",
+ "param_drop.code_line": "{category}: a(z) {code} kód törlődik",
+ "param_drop.codes": "Kategóriakódok: {n}",
+ "param_drop.confirm_codes": "Eltávolítás és mentés"
 }

@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} حذف خواهد شد",
  "param_drop.undo": "یک Ctrl+Z همه را برمی‌گرداند.",
  "param_drop.confirm": "حذف مقادیر و ذخیره",
- "param_drop.cancel": "لغو"
+ "param_drop.cancel": "لغو",
+ "param_drop.title_codes": "کدهای دسته‌ها حذف شوند؟",
+ "param_drop.intro_type": "نوع {name} تغییر می‌کند، پس این موارد حذف می‌شوند:",
+ "param_drop.code_line": "{category}: کد {code} حذف خواهد شد",
+ "param_drop.codes": "کدهای دسته‌ها: {n}",
+ "param_drop.confirm_codes": "حذف و ذخیره"
 }

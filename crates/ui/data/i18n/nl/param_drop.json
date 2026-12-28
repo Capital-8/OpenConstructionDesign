@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} worden verwijderd",
  "param_drop.undo": "Eén Ctrl+Z brengt ze allemaal terug.",
  "param_drop.confirm": "Waarden verwijderen en opslaan",
- "param_drop.cancel": "Annuleren"
+ "param_drop.cancel": "Annuleren",
+ "param_drop.title_codes": "Categoriecodes verwijderen?",
+ "param_drop.intro_type": "Het type van {name} verandert, daarom vervalt:",
+ "param_drop.code_line": "{category}: de code {code} wordt verwijderd",
+ "param_drop.codes": "Categoriecodes: {n}",
+ "param_drop.confirm_codes": "Verwijderen en opslaan"
 }

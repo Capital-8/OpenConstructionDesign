@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} устгагдана",
  "param_drop.undo": "Нэг Ctrl+Z тэдгээрийг бүгдийг буцаана.",
  "param_drop.confirm": "Утгуудыг устгаж хадгалах",
- "param_drop.cancel": "Цуцлах"
+ "param_drop.cancel": "Цуцлах",
+ "param_drop.title_codes": "Ангиллын кодуудыг устгах уу?",
+ "param_drop.intro_type": "{name} параметрийн төрөл өөрчлөгдөх тул дараах зүйлс устана:",
+ "param_drop.code_line": "{category}: {code} код устгагдана",
+ "param_drop.codes": "Ангиллын код: {n}",
+ "param_drop.confirm_codes": "Устгаад хадгалах"
 }

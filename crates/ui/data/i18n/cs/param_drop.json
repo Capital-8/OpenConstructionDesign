@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} budou odstraněny",
  "param_drop.undo": "Jedním Ctrl+Z je všechny obnovíte.",
  "param_drop.confirm": "Odstranit hodnoty a uložit",
- "param_drop.cancel": "Zrušit"
+ "param_drop.cancel": "Zrušit",
+ "param_drop.title_codes": "Odebrat kódy kategorií?",
+ "param_drop.intro_type": "Typ parametru {name} se mění, proto zmizí:",
+ "param_drop.code_line": "{category}: kód {code} bude odebrán",
+ "param_drop.codes": "Kódy kategorií: {n}",
+ "param_drop.confirm_codes": "Odebrat a uložit"
 }

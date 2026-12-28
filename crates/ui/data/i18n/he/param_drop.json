@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} יוסרו",
  "param_drop.undo": "Ctrl+Z אחד מחזיר את כולם.",
  "param_drop.confirm": "הסר ערכים ושמור",
- "param_drop.cancel": "ביטול"
+ "param_drop.cancel": "ביטול",
+ "param_drop.title_codes": "להסיר את קודי הקטגוריות?",
+ "param_drop.intro_type": "הסוג של {name} משתנה, ולכן יוסרו:",
+ "param_drop.code_line": "{category}: הקוד {code} יוסר",
+ "param_drop.codes": "קודי קטגוריות: {n}",
+ "param_drop.confirm_codes": "הסר ושמור"
 }

@@ -404,7 +404,7 @@ fn def_by_id(db: &Connection, id: i64) -> Result<ParamDef, Error> {
 }
 
 /// Value rows of `id` not bound by `cats`: (rowid, kind, ref, value is non-empty).
-/// One rule for `edit_param` (deletes them) and `dropped_values` (counts them).
+/// One rule for `edit_param` (deletes them) and `param_losses` (counts them).
 fn unbound_rows(
     db: &Connection,
     id: i64,
@@ -432,6 +432,45 @@ fn unbound_rows(
         }
     }
     Ok(out)
+}
+
+/// What a change of a parameter takes from one category.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ParamLoss {
+    pub category: String,
+    /// Non-empty values on elements or types of the category.
+    pub values: usize,
+    /// Code (or other text) the category holds for its elements.
+    pub code: Option<String>,
+}
+
+fn loss_of(out: &mut Vec<ParamLoss>, category: String) -> &mut ParamLoss {
+    let at = out.iter().position(|l| l.category == category).unwrap_or_else(|| {
+        out.push(ParamLoss { category, ..Default::default() });
+        out.len() - 1
+    });
+    &mut out[at]
+}
+
+/// The code of `cat` stays when `old` becomes `to`. One rule for `edit_param` and `param_losses`.
+fn keeps_code(old: &ParamSpec, to: Option<&ParamSpec>, cat: &str) -> bool {
+    to.is_some_and(|t| t.ptype == old.ptype && t.categories.iter().any(|c| c == cat))
+}
+
+/// A parameter with values keeps its type and its instance or type kind.
+fn kind_free(db: &Connection, id: i64, old: &ParamSpec, to: &ParamSpec) -> Result<(), Error> {
+    if old.ptype == to.ptype && old.per_type == to.per_type {
+        return Ok(());
+    }
+    let nvals: i64 =
+        db.query_row("SELECT count(*) FROM pparam_val WHERE param=?1", [id], |r| r.get(0))?;
+    if nvals > 0 {
+        return Err(Error::Conflict(format!(
+            "parameter '{}' has {nvals} values: its kind cannot change",
+            old.name
+        )));
+    }
+    Ok(())
 }
 
 /// The guid is not taken by another parameter (`except` is the one being edited).
@@ -524,14 +563,7 @@ pub(crate) fn insert_or_bind(db: &Connection, s: &ParamSpec) -> Result<Inv, Erro
 /// Body of [`Model::edit_param`] inside a running operation.
 fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
     let old = def_by_id(db, id)?;
-    let nvals: i64 =
-        db.query_row("SELECT count(*) FROM pparam_val WHERE param=?1", [id], |r| r.get(0))?;
-    if nvals > 0 && (old.spec.ptype != s.ptype || old.spec.per_type != s.per_type) {
-        return Err(Error::Conflict(format!(
-            "parameter '{}' has {nvals} values: its kind cannot change",
-            old.spec.name
-        )));
-    }
+    kind_free(db, id, &old.spec, s)?;
     let name = s.name.trim();
     let dup: Option<i64> = db
         .query_row("SELECT id FROM pparam WHERE name=?1 AND id<>?2", params![name, id], |r| r.get(0))
@@ -558,7 +590,7 @@ fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
             params![id, c],
         )?;
     }
-    for (c, v) in codes.iter().filter(|_| s.ptype == old.spec.ptype) {
+    for (c, v) in codes.iter().filter(|(c, _)| keeps_code(&old.spec, Some(s), c)) {
         db.execute("UPDATE pparam_cat SET dflt=?3 WHERE param=?1 AND category=?2", params![id, c, v])?;
     }
     // values of elements in the removed categories
@@ -851,12 +883,17 @@ impl Model {
         })
     }
 
-    /// Non-empty values `edit_param(id, ..)` with `categories` would remove, per unticked
-    /// category in the parameter's order (read-only). Empty when nothing would be lost.
-    pub fn dropped_values(&self, id: i64, categories: &[String]) -> Result<Vec<(String, usize)>, Error> {
+    /// What `edit_param(id, to)` (None: `delete_param`) would remove: the non-empty values on
+    /// elements and types and the category codes, per category in the parameter's order. Asked by
+    /// id, so a new name changes nothing. Read-only; empty when nothing would be lost.
+    pub fn param_losses(&self, id: i64, to: Option<&ParamSpec>) -> Result<Vec<ParamLoss>, Error> {
         let old = def_by_id(&self.db, id)?.spec;
-        let mut out: Vec<(String, usize)> = vec![];
-        for (_, kind, rf, filled) in unbound_rows(&self.db, id, old.per_type, categories)? {
+        if let Some(to) = to {
+            kind_free(&self.db, id, &old, to)?;
+        }
+        let left: &[String] = to.map_or(&[], |t| &t.categories);
+        let mut out: Vec<ParamLoss> = vec![];
+        for (_, kind, rf, filled) in unbound_rows(&self.db, id, old.per_type, left)? {
             if !filled {
                 continue;
             }
@@ -864,21 +901,21 @@ impl Model {
                 // a shared type table (slab_type) goes to the first unticked category using it
                 old.categories
                     .iter()
-                    .find(|c| {
-                        !categories.contains(c) && TYPE_OF.iter().any(|t| t.0 == c.as_str() && t.1 == kind)
-                    })
+                    .find(|c| !left.contains(c) && TYPE_OF.iter().any(|t| t.0 == c.as_str() && t.1 == kind))
                     .cloned()
             } else {
                 category_of(&self.db, &kind, rf)?.map(str::to_string)
             }
             .unwrap_or(kind);
-            match out.iter_mut().find(|(c, _)| *c == cat) {
-                Some((_, n)) => *n += 1,
-                None => out.push((cat, 1)),
+            loss_of(&mut out, cat).values += 1;
+        }
+        for (cat, code) in ext::cat_values(&self.db, id)? {
+            if !keeps_code(&old, to, &cat) {
+                loss_of(&mut out, cat).code = Some(code);
             }
         }
         let rank = |c: &str| old.categories.iter().position(|x| x == c).unwrap_or(usize::MAX);
-        out.sort_by_key(|(c, _)| rank(c));
+        out.sort_by_key(|l| rank(&l.category));
         Ok(out)
     }
 
@@ -1516,7 +1553,7 @@ mod tests {
     }
 
     #[test]
-    fn dropped_values_counts_per_unticked_category_and_undo_restores_all() {
+    fn param_losses_count_per_unticked_category_and_undo_restores_all() {
         let (mut m, w, _) = model();
         let p = m
             .add_param(&spec("Mark", ParamType::Text, &["wall", "door", "window"]))
@@ -1528,14 +1565,17 @@ mod tests {
         }
         text_val(&mut m, p, "opening", win, "W1");
         text_val(&mut m, p, "wall", w, "A1");
-        let cats = |c: &[&str]| c.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert!(m.dropped_values(p, &cats(&["wall", "door", "window"])).unwrap().is_empty());
+        let lost = |m: &Model, c: &[&str]| -> Vec<(String, usize)> {
+            let to = spec("Mark", ParamType::Text, c);
+            m.param_losses(p, Some(&to)).unwrap().into_iter().map(|l| (l.category, l.values)).collect()
+        };
+        assert!(lost(&m, &["wall", "door", "window"]).is_empty());
         assert_eq!(
-            m.dropped_values(p, &cats(&["wall", "window"])).unwrap(),
+            lost(&m, &["wall", "window"]),
             vec![("door".to_string(), 3)]
         );
         assert_eq!(
-            m.dropped_values(p, &cats(&["wall"])).unwrap(),
+            lost(&m, &["wall"]),
             vec![("door".to_string(), 3), ("window".to_string(), 1)]
         );
         // read-only: nothing went
@@ -1554,12 +1594,12 @@ mod tests {
     }
 
     #[test]
-    fn dropped_values_skips_a_category_without_values() {
+    fn param_losses_skip_a_category_without_values() {
         let (mut m, w, _) = model();
         let p = m.add_param(&spec("Mark", ParamType::Text, &["wall", "door"])).unwrap();
         text_val(&mut m, p, "wall", w, "A1");
         let _ = door(&mut m, w, 1.0, "door");
-        assert!(m.dropped_values(p, &["wall".to_string()]).unwrap().is_empty());
+        assert!(m.param_losses(p, Some(&spec("Mark", ParamType::Text, &["wall"]))).unwrap().is_empty());
     }
 
     #[test]

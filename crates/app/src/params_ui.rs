@@ -101,7 +101,7 @@ struct WinState {
     armed: Option<i64>,
     /// Row of the list the row actions apply to.
     sel: Option<i64>,
-    /// Edit whose Save waits for the "values will be removed" confirm.
+    /// Edit whose Save waits for the "will be removed" confirm.
     drop: Option<drop_confirm::Pending>,
 }
 
@@ -299,7 +299,8 @@ pub(crate) fn click_delete(armed: &mut Option<i64>, id: i64) -> bool {
 /// Confirm question of an armed delete, with the value and element counts.
 pub(crate) fn confirm_text(ed: &Editor, d: &ParamDef, ru: bool) -> String {
     let (v, e) = ed.model.param_usage(d.id).unwrap_or((0, 0));
-    crate::tr_lang(
+    let (_, codes) = drop_confirm::totals(&ed.model.param_losses(d.id, None).unwrap_or_default());
+    let text = crate::tr_lang(
         ru,
         "params_list.confirm",
         &[
@@ -307,7 +308,11 @@ pub(crate) fn confirm_text(ed: &Editor, d: &ParamDef, ru: bool) -> String {
             ("values", &plural(ru, "params_list.n_values", v)),
             ("elements", &plural(ru, "params_list.n_elements", e)),
         ],
-    )
+    );
+    if codes == 0 {
+        return text;
+    }
+    format!("{text} {}", crate::tr_lang(ru, "param_drop.codes", &[("n", &codes.to_string())]))
 }
 
 /// Second click: deletes as one undo step and toasts with an Undo action.
