@@ -61,7 +61,7 @@ fn not_connected_the_tab_offers_only_what_works() {
     // a shortcut or the command search still reaches the rest: it says why, in words
     for id in COMMANDS.into_iter().filter(|id| a.sh.ribbon.hidden.contains(*id)).collect::<Vec<_>>() {
         a.ed.status_sev = None;
-        assert!(a.run_cmd(id));
+        assert!(a.run(id));
         let said = a.ed.status_sev.clone().unwrap_or_else(|| panic!("{id} says nothing")).1;
         assert!(said.contains(' ') && !said.contains("erp_"), "{id}: {said}");
     }
@@ -81,7 +81,7 @@ fn the_reasons_leave_with_the_tab() {
 fn the_program_page_opens_in_the_browser() {
     own_folder();
     let mut a = app_in(Lang::En);
-    a.run_cmd(CMD_GET);
+    a.run(CMD_GET);
     let ctx = egui::Context::default();
     let out = ctx.run(egui::RawInput::default(), |ctx| frame(&mut a, ctx));
     let opened: Vec<&str> = out.platform_output.commands.iter().filter_map(|c| match c {
