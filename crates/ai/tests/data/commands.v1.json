@@ -542,7 +542,7 @@
             "type": "array"
           },
           "filter": {
-            "description": "Filter text; numbers in project units, point decimal (1.5). Quote a level in full: level=\"Floor 3\"; a bare level=3 is the third by elevation",
+            "description": "Filter text. Lengths with a unit: width<0.9 m (bare: mm or inch). Room keys: windows, doors. level=\"Floor 3\"; bare level=3: the third up",
             "type": "string"
           },
           "limit": {

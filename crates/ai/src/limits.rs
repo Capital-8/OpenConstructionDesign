@@ -316,6 +316,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/create_more.rs::MAX_TYPES_PER_CALL"];
     DELETE_NAMED = "delete_named", 300, Count, G, "a reply names what a delete takes along up to here; more is counted",
         tools: [], doc: "", src: ["app/src/ai/tools_write.rs::MAX_NAMED_GONE"];
+    CHANGE_NAMED = "change_named", 12, Count, G, "a write names the elements it changed up to here; more is counted",
+        tools: [], doc: "", src: ["app/src/ai/tools_write.rs::MAX_NAMED_CHANGED"];
     SECTION_SIZE = "section_size", 5, Metres, G, "a larger section is a size in millimetres",
         tools: [], doc: "", src: ["app/src/ai/section_text.rs::MAX_SIZE"];
     CRITIC_LISTED = "critic_listed", 12, Count, G, "findings listed per review cycle; the rest are counted",
