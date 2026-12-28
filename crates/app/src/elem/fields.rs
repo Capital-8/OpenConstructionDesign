@@ -1185,6 +1185,53 @@ fn railing_path_get(m: &Model, id: i64) -> Result<String, Error> {
     }
 }
 
+const COMP_HOST: &str = "wall <id>, floor <id>, ceiling <id>, roof <id> or none; 'at x y' after it names the plan point, \
+    else it keeps its own or takes the nearest one of that host";
+
+fn comp_host_get(m: &Model, id: i64) -> Result<String, Error> {
+    Ok(match m.component(id)?.host {
+        CompHost::None => "none".into(),
+        CompHost::Wall(h) => format!("wall {h}"),
+        CompHost::Floor(h) => format!("floor {h}"),
+        CompHost::Ceiling(h) => format!("ceiling {h}"),
+        CompHost::Roof { id, .. } => format!("roof {id}"),
+    })
+}
+
+fn comp_host_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    if t == comp_host_get(m, id)? {
+        return Ok(());
+    }
+    let w: Vec<&str> = t.split(|c: char| c.is_whitespace() || c == ':' || c == ',').filter(|w| !w.is_empty()).collect();
+    let wrong = || Error::Invalid(format!("'{t}' is not a host: {COMP_HOST}"));
+    let (host, to) = match w.iter().position(|x| *x == "at") {
+        Some(i) => (&w[..i], &w[i + 1..]),
+        None => (&w[..], &w[..0]),
+    };
+    let to = match to {
+        [] if !w.contains(&"at") => None,
+        [x, y] => Some((x.parse::<f64>().map_err(|_| wrong())?, y.parse::<f64>().map_err(|_| wrong())?)),
+        _ => return Err(wrong()),
+    };
+    if to.is_some_and(|p| !(p.0.is_finite() && p.1.is_finite())) {
+        return Err(wrong());
+    }
+    let num = |t: &str| t.parse::<i64>().map_err(|_| wrong());
+    let host = match host {
+        ["none"] => CompHost::None,
+        ["wall", n] => CompHost::Wall(num(n)?),
+        ["floor" | "slab", n] => CompHost::Floor(num(n)?),
+        ["ceiling", n] => CompHost::Ceiling(num(n)?),
+        ["roof", n] => CompHost::roof(num(n)?),
+        _ => return Err(wrong()),
+    };
+    m.rehost_component(id, host, to).map_err(|e| match e {
+        e @ Error::Field(_) => e,
+        e => Error::Invalid(super::mep::explain(&e)),
+    })
+}
+
 const RAILING_HOST: &str = "stair <id> left or right, ramp <id> left or right, slab <id> edge or slab <id> hole <n> (0 the first) \
     to follow that edge, or path to keep it where it stands as a sketch";
 
@@ -1428,7 +1475,7 @@ fn comp_free(m: &Model, id: i64) -> Result<ddc_model::CompSpec, Error> {
     let s = m.component(id)?;
     match s.host {
         CompHost::None => Ok(s),
-        _ => none("at: a hosted component stays on its host; use move_elements"),
+        _ => none("at: a hosted component stays on its host; use move_elements, or set host"),
     }
 }
 
@@ -1758,6 +1805,9 @@ pub static FIELDS: &[Field] = &[
     field!("opening", "mark", "text", "door or window number as the numbering tool writes it; empty clears", [],
         |m, id| m.mark(ddc_model::TagHost::Opening(id)),
         |m, id, t| m.set_mark(ddc_model::TagHost::Opening(id), t)),
+    field!("opening", "wall", "int", "id of the wall it is in; another one takes it at the nearest place", ["wall"],
+        |m, id| Ok(m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0))?.to_string()),
+        |m, id, t| m.rehost_opening(id, read(t)?, None)),
     field!("opening", "swing_side", "yesno", "yes: right of the wall direction", ["swing_side"],
         |m, id| Ok(door_swing(m, id)?.side.text()),
         |m, id, t| {
@@ -2048,6 +2098,7 @@ pub static FIELDS: &[Field] = &[
             *plumb = Some(read(t)?);
             comp_w(m, id, &s)
         }),
+    field!("comp", "host", "text", COMP_HOST, [], comp_host_get, comp_host_set),
     // the joints panel's actions: add, delete, limits, drive; one per call, one undo step each
     field!("comp", "joints", "list", "JSON list of the joints of the component, angles in degrees, slides in m", [], steps::joints_get, steps::joints_set),
     field!("comp", "ports", "list", dev_port::PORTS, [], dev_port::get, dev_port::set),
@@ -2161,7 +2212,7 @@ pub const COVERED: &[(&str, &[&str], &str)] = &[
     ("beam", &["top_offset"], "b"),
 ];
 
-const HOSTED: &str = "a component stays on its host: use move_elements, or place it on the other host";
+const HOSTED: &str = "a component stays on its host: use move_elements to move it there, or set host";
 const FOLLOWS: &str = "the end follows its member: move that member";
 const IMPORTED: &str = "imported geometry: make it editable first";
 const LONG: &str = "only a set of long bars has it";
@@ -2177,7 +2228,6 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("railing", "side", "set host: stair <id> left or right"),
     ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
-    ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
     ("opening", "kind", "a door stays a door: delete it and place the other kind"),
     ("opening", "etype", "the door or window type follows the fill: change the type with set_type"),
     ("opening", "swing_side", "only a door has a leaf"),

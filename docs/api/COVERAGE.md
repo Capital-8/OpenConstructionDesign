@@ -347,6 +347,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.align` | api | `align_line` | align wall to line |
 | `mod.apply_hide` | view |  | make temp hide permanent in view |
 | `mod.array` | api | `array_elements` | linear/radial array |
+| `mod.change_host` | api | `elem_set:comp.host` | another wall, floor, ceiling or roof for a placed element (doors and windows: opening.wall) |
 | `mod.change_type` | dialog |  | opens types browser |
 | `mod.copy` | api | `copy_elements` | copy by vector |
 | `mod.copy_clip` | clipboard |  | alias edit.copy |

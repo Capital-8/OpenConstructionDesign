@@ -130,6 +130,7 @@ pub mod pdf_underlay;
 pub mod wall_profile_ui;
 pub mod where_is;
 pub mod geom_props;
+pub mod comp_host_ui;
 pub mod complib;
 pub mod fam_pick;
 pub mod recipe_calc;

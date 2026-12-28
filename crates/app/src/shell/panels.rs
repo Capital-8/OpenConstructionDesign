@@ -1294,6 +1294,7 @@ impl EditorApp {
         if !matches!(self.ed.selection.as_slice(), [Sel::Opening(_)]) {
             self.family_picker(ui, false);
         }
+        crate::comp_host_ui::props(ui, &self.ed);
         let ru = self.sh.cat.lang == Lang::Ru;
         crate::keynote_ui::props(ui, &mut self.ed, ru);
         crate::phase_ui::props(ui, &mut self.ed, ru);
