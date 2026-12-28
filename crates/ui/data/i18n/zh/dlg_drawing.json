@@ -139,7 +139,7 @@
  "dlg.dw.rules_failed": "规则未保存：{e}",
  "dlg.dw.kind.door": "门",
  "dlg.dw.kind.window": "窗",
- "dlg.dw.kind.ignore": "非开口",
+ "dlg.dw.kind.ignore": "非洞口",
  "dlg.dw.unit.auto": "自动（取自文件）",
  "dlg.dw.unit.mm": "毫米",
  "dlg.dw.unit.cm": "厘米",

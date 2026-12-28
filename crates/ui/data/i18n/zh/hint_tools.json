@@ -75,7 +75,7 @@
  "hint.mass.curtain_by_face.first": "按面创建幕墙：体量的竖直面 · Esc — 取消",
  "hint.mass.slab_by_face.first": "按面创建楼板：体量的水平面 · Esc — 取消",
  "hint.mass.roof_by_face.first": "按面创建屋顶：体量的顶面或坡面 · Esc — 取消",
- "hint.mass.floors.first": "体量楼层：体量 — 在其内部每个标高处生成楼层 · Esc — 取消",
+ "hint.mass.floors.first": "体量标高：体量 – 在其内部每个标高处生成标高 · Esc – 取消",
  "status.mass.error": "体量",
  "status.mass.few_points": "点数过少",
  "status.mass.not_plan": "不是平面命令",
