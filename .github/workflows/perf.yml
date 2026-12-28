@@ -471,6 +471,8 @@ jobs:
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
       - run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
@@ -481,3 +483,7 @@ jobs:
         with:
           save-if: false
       - run: cargo test -p ddc-model --lib qty_hand_tests -- --nocapture --include-ignored
+      - name: red without the repair
+        run: |
+          git checkout HEAD~2 -- crates/model/src/roof_auto.rs
+          cargo test -p ddc-model --lib a_wall_off_its_axis -- --nocapture || true
