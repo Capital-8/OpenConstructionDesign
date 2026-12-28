@@ -1121,7 +1121,7 @@ pub fn pattern_segments(
         let period: f64 = pl.dashes.iter().map(|x| x.abs()).sum();
         for k in k0..=k1 {
             work = work.saturating_add(edges);
-            if work > 50_000_000 {
+            if work > 500_000_000 {
                 return None;
             }
             let o = (
