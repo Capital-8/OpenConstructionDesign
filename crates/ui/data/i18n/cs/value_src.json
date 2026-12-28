@@ -40,6 +40,7 @@
  "origin.unknown": "není v historii",
  "origin.held": "Upraveno ručně: opětovné spuštění receptu to nechá beze změny",
  "origin.rebuilt": "Opětovné spuštění receptu to znovu sestaví; upravte to ručně, aby to zůstalo beze změny",
+ "origin.older_check": "Vypočteno starší metodou. Spusťte recept znovu: průřezy a výsledek se mohou změnit.",
  "origin.ai_values": "Hodnoty vyplněné AI: {n}, neověřeno: {open}",
  "value_source.badge": "zdroj",
  "value_source.tip.title": "Zdroj hodnoty",

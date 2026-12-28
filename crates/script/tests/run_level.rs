@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The level of what a script builds: a level set on a part is kept, and a recipe finds in its
-//! own rows the level it was run on.
+//! own rows the level it was run on. An old load check is told by the version of the recipe.
 
 use ddc_model::Model;
 use ddc_ops::{Cat, Ref};
@@ -113,4 +113,14 @@ fn a_short_inclined_revolve_axis_keeps_its_direction() {
     let (a, b) = axis.expect("a revolve");
     let len = (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
     assert!(len >= 0.999, "{len}");
+}
+
+#[test]
+fn a_recipe_with_a_load_check_of_an_earlier_version_is_told() {
+    let old = |s: &str| ddc_script::older_check(s, 2);
+    assert!(old("local b, info = bridge{span = 20}") && old("space_frame {nx = 4}") && old("stadium_roof({})"));
+    for other in ["-- bridge{span = 20}", "my_bridge{}", "g.bridge{}", "bridge_len(3)", "print('bridge(old)')", "solid.box(1, 1, 1)"] {
+        assert!(!old(other), "{other}");
+    }
+    assert!(!ddc_script::older_check("bridge{span = 20}", ddc_script::STD_VERSION as i64));
 }

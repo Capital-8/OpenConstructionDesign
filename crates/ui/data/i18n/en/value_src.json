@@ -40,6 +40,7 @@
  "origin.unknown": "not in the history",
  "origin.held": "Edited by hand: a rerun of the recipe leaves it as it is",
  "origin.rebuilt": "A rerun of the recipe rebuilds it; edit it by hand to keep it as it is",
+ "origin.older_check": "Calculated with an older method. Run the recipe again: the sections and the result may change.",
  "origin.ai_values": "Values filled by AI: {n}, not verified: {open}",
  "value_source.badge": "src",
  "value_source.tip.title": "Source of the value",

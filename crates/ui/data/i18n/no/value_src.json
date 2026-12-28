@@ -40,6 +40,7 @@
  "origin.unknown": "ikke i historikken",
  "origin.held": "Redigert for hånd: en ny kjøring av oppskriften lar den stå som den er",
  "origin.rebuilt": "En ny kjøring av oppskriften bygger den på nytt; rediger den for hånd for å beholde den som den er",
+ "origin.older_check": "Beregnet med en eldre metode. Kjør oppskriften på nytt: tverrsnitt og resultat kan endre seg.",
  "origin.ai_values": "Verdier fylt ut av AI: {n}, ikke verifisert: {open}",
  "value_source.badge": "kilde",
  "value_source.tip.title": "Kilden til verdien",
