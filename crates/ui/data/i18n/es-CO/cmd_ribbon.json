@@ -19,5 +19,5 @@
  "cmd.ctx.floor.link_unlink.short": "Quitar bordes",
  "cmd.ui.onboarding.short": "Configurar…",
  "cmd.mod.distribute.short": "Distribuir",
- "cmd.data.src_delta.short": "Cambios hoja de cálculo XLSX…"
+ "cmd.data.src_delta.short": "Cambios a XLSX…"
 }

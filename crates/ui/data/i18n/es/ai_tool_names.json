@@ -40,7 +40,7 @@
  "ai.tool.redo_step": "Preparando un rehacer",
  "ai.tool.select_similar": "Seleccionando elementos similares",
  "ai.tool.create_schedule": "Preparando una tabla",
- "ai.tool.create_grids": "Preparando rejillas",
+ "ai.tool.create_grids": "Preparando ejes",
  "ai.tool.connect_members": "Conectando miembros",
  "ai.tool.move_elements": "Preparando un movimiento",
  "ai.tool.copy_elements": "Preparando una copia",
@@ -110,7 +110,7 @@
  "ai.tool.mate_connectors": "Acoplando conectores",
  "ai.tool.insert_mep_fitting": "Insertando un accesorio",
  "ai.tool.edit_circuit": "Editando un circuito",
- "ai.tool.panel_schedule": "Creando un cuadro de panel",
+ "ai.tool.panel_schedule": "Creando una tabla de cuadro eléctrico",
  "ai.tool.family_find": "Buscando familias",
  "ai.tool.family_read": "Leyendo una familia",
  "ai.tool.family_reference": "Leyendo la referencia de familias",
@@ -160,6 +160,6 @@
  "ai.tool.convert_coordinates": "Convirtiendo coordenadas",
  "ai.tool.set_loads": "Asignando cargas",
  "ai.tool.list_loads": "Leyendo cargas",
-  "ai.tool.list_clashes": "Leyendo grupos de colisiones",
-  "ai.tool.review_clashes": "Preparando la revisión de colisiones"
+ "ai.tool.list_clashes": "Leyendo grupos de colisiones",
+ "ai.tool.review_clashes": "Preparando la revisión de colisiones"
 }
