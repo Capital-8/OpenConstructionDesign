@@ -17,7 +17,6 @@ impl Model {
         std::fs::metadata(work)?;
         let db = Connection::open_with_flags(work, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         db.busy_timeout(Duration::from_secs(5))?;
-        crate::distrust_schema(&db)?;
         db.execute_batch("BEGIN; SELECT count(*) FROM sqlite_master;")?;
         match schema::stored_version(&db)? {
             Some(v) if v == schema::VERSION => {}

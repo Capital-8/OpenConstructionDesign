@@ -1020,15 +1020,6 @@ impl Drop for Model {
     }
 }
 
-/// The schema of a project is whatever its file holds: it gets no more than plain SQL, and the
-/// connection refuses statements that damage the database.
-pub(crate) fn distrust_schema(db: &Connection) -> Result<(), Error> {
-    use rusqlite::config::DbConfig;
-    db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
-    db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
-    Ok(())
-}
-
 impl Model {
     pub fn open(path: &str) -> Result<Self, Error> {
         Self::open_with(path, true, false)
@@ -1198,7 +1189,6 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
-        distrust_schema(&db)?;
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",

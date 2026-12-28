@@ -5,9 +5,6 @@
 
 /// Largest inflated member accepted (hostile archives cannot exhaust memory).
 const MAX_INFLATED: usize = 2 << 30;
-/// Above this size a member must also be plausible: model text packs 5 to 30 times, not hundreds.
-const CHECK_RATIO_FROM: usize = 100 << 20;
-const MAX_RATIO: usize = 200;
 /// Most bytes [`write_ifc_member`] hands on at once.
 const PIECE: usize = 1 << 20;
 
@@ -119,14 +116,7 @@ fn find_member(b: &[u8]) -> Result<Member<'_>, String> {
         let Some(data) = start.checked_add(csize).and_then(|e| b.get(start..e)) else {
             return bad("truncated member");
         };
-        if usize_ > MAX_INFLATED {
-            return bad(&format!("the model unpacks to more than {} MB", MAX_INFLATED >> 20));
-        }
-        if usize_ > CHECK_RATIO_FROM && usize_ / MAX_RATIO > csize {
-            return bad(&format!("the archive unpacks more than {MAX_RATIO} times its size"));
-        }
-        // the readers stop at the declared size, so what really comes out is capped too
-        let limit = usize_.max(1);
+        let limit = usize_.clamp(1, MAX_INFLATED);
         return match method {
             0 => Ok(Member { deflated: false, data, limit }),
             8 => Ok(Member { deflated: true, data, limit }),
@@ -178,19 +168,6 @@ mod tests {
     }
 
     #[test]
-    fn a_member_packed_implausibly_small_is_refused() {
-        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        w.start_file("model.ifc", zip::write::SimpleFileOptions::default()).unwrap();
-        let piece = vec![b' '; 1 << 20];
-        for _ in 0..101 {
-            w.write_all(&piece).unwrap();
-        }
-        let z = w.finish().unwrap().into_inner();
-        let e = ifc_member(&z).unwrap_err();
-        assert!(e.contains("times its size"), "{e}");
-    }
-
-    #[test]
     fn reads_deflated_and_stored_members() {
         let body = b"ISO-10303-21;".repeat(100);
         for method in [
@@ -211,5 +188,18 @@ mod tests {
             }
         }
         assert!(ifc_member(b"PK\x03\x04junk").is_err());
+    }
+
+    #[test]
+    fn a_member_packed_implausibly_small_is_refused() {
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        w.start_file("model.ifc", zip::write::SimpleFileOptions::default()).unwrap();
+        let piece = vec![b' '; 1 << 20];
+        for _ in 0..101 {
+            w.write_all(&piece).unwrap();
+        }
+        let z = w.finish().unwrap().into_inner();
+        let e = ifc_member(&z).unwrap_err();
+        assert!(e.contains("times its size"), "{e}");
     }
 }

@@ -13,13 +13,6 @@ use ddc_geom::math::V3;
 
 type M4 = [f64; 16];
 
-/// Limits of one component: far past any furniture or equipment model, well inside memory.
-const MAX_NODES: usize = 1_000_000;
-const MAX_VERTICES: usize = 10_000_000;
-/// Corner references of the whole file: primitives may share one buffer of them. Smaller in tests,
-/// so one does not have to build a hundred million.
-const MAX_INDICES: usize = if cfg!(test) { 3_000_000 } else { 100_000_000 };
-
 const ID: M4 = [
     1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
 ];
@@ -99,9 +92,8 @@ impl Doc {
             .bufs
             .get(bv["buffer"].as_u64().unwrap_or(0) as usize)
             .ok_or("missing buffer")?;
-        let off = (bv["byteOffset"].as_u64().unwrap_or(0) as usize)
-            .checked_add(acc["byteOffset"].as_u64().unwrap_or(0) as usize)
-            .ok_or("accessor outside its view")?;
+        let off = bv["byteOffset"].as_u64().unwrap_or(0) as usize
+            + acc["byteOffset"].as_u64().unwrap_or(0) as usize;
         let len = bv["byteLength"].as_u64().ok_or("bad buffer view")? as usize;
         let stride = bv["byteStride"].as_u64().unwrap_or(0) as usize;
         let end = (bv["byteOffset"].as_u64().unwrap_or(0) as usize)
@@ -118,11 +110,6 @@ impl Doc {
         let n = acc["count"].as_u64().ok_or("bad accessor")? as usize;
         let (b, off, stride) = self.view(acc)?;
         let stride = if stride == 0 { 12 } else { stride };
-        // the declared count must fit the bytes there are before anything is reserved for it
-        let fits = |k: usize| k.checked_mul(stride)?.checked_add(off)?.checked_add(12);
-        if n > 0 && !fits(n - 1).is_some_and(|end| end <= b.len() && n <= MAX_VERTICES) {
-            return Err("accessor outside its view".into());
-        }
         let mut out = Vec::with_capacity(n);
         for k in 0..n {
             let at = off + k * stride;
@@ -147,8 +134,8 @@ impl Doc {
         let stride = if stride == 0 { size } else { stride };
         (0..n)
             .map(|k| {
-                let at = k.checked_mul(stride).and_then(|a| a.checked_add(off)).ok_or("accessor outside its view")?;
-                let s = b.get(at..at.saturating_add(size)).ok_or("accessor outside its view")?;
+                let at = off + k * stride;
+                let s = b.get(at..at + size).ok_or("accessor outside its view")?;
                 Ok(match size {
                     1 => s[0] as u32,
                     2 => u16::from_le_bytes([s[0], s[1]]) as u32,
@@ -215,18 +202,13 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
         out.name = j["scenes"][scene]["name"].as_str().unwrap_or("").to_string();
     }
     let mut skipped = 0usize;
-    let (mut visits, mut vertices, mut corners) = (0usize, 0usize, 0usize);
     while let Some((n, parent, depth)) = stack.pop() {
-        visits += 1;
         if depth > 64 {
             return Err("node hierarchy too deep".into());
         }
         let node = &j["nodes"][n];
         let m = mul(&parent, &local(node));
         for ch in node["children"].as_array().into_iter().flatten() {
-            if visits + stack.len() >= MAX_NODES {
-                return Err("too many nodes".into());
-            }
             if let Some(c) = ch.as_u64() {
                 stack.push((c as usize, m, depth + 1));
             }
@@ -243,18 +225,10 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
                 .into_iter()
                 .map(|p| Axes::GLTF.map(apply(&m, p)))
                 .collect();
-            vertices += pos.len();
-            if vertices > MAX_VERTICES {
-                return Err(format!("more than {MAX_VERTICES} vertices"));
-            }
             let idx = match prim["indices"].as_u64() {
                 Some(i) => doc.indices(i as usize)?,
                 None => (0..pos.len() as u32).collect(),
             };
-            corners = corners.saturating_add(idx.len());
-            if corners > MAX_INDICES {
-                return Err(format!("more than {MAX_INDICES} triangle corners"));
-            }
             if idx.iter().any(|&i| i as usize >= pos.len()) {
                 return Err("index out of range".into());
             }

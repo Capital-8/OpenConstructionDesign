@@ -346,9 +346,6 @@ struct Child {
     via: u64,
 }
 
-/// Places visited in one assembly tree: shared parts multiply, level by level.
-const MAX_PLACES: usize = 200_000;
-
 struct Graph {
     solids: BTreeMap<u64, Vec<(u64, Units)>>,
     kids: BTreeMap<u64, Vec<Child>>,
@@ -356,12 +353,10 @@ struct Graph {
 }
 
 impl Graph {
-    #[allow(clippy::too_many_arguments)]
-    fn walk(&self, st: &Store, g: u64, xf: Xf, path: &mut Vec<u64>, stack: &mut Vec<u64>, out: &mut Vec<Inst>, places: &mut usize) {
-        if stack.contains(&g) || stack.len() > 32 || *places > MAX_PLACES {
+    fn walk(&self, st: &Store, g: u64, xf: Xf, path: &mut Vec<u64>, stack: &mut Vec<u64>, out: &mut Vec<Inst>) {
+        if stack.contains(&g) || stack.len() > 32 {
             return;
         }
-        *places += 1;
         stack.push(g);
         let list = self.solids.get(&g).map_or(&[][..], |v| &v[..]);
         for (k, &(solid, units)) in list.iter().enumerate() {
@@ -383,7 +378,7 @@ impl Graph {
         }
         for c in self.kids.get(&g).map_or(&[][..], |v| &v[..]) {
             path.push(c.via);
-            self.walk(st, c.child, xf.after(&c.xf), path, stack, out, places);
+            self.walk(st, c.child, xf.after(&c.xf), path, stack, out);
             path.pop();
         }
         stack.pop();
@@ -609,12 +604,8 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
     let graph = Graph { solids, kids, names };
     let mut out = vec![];
     let roots: Vec<u64> = members.keys().copied().filter(|g| !child_set.contains(g)).collect();
-    let mut places = 0;
     for g in roots {
-        graph.walk(st, g, Xf::ID, &mut vec![], &mut vec![], &mut out, &mut places);
-    }
-    if places > MAX_PLACES {
-        warns.push(format!("the assembly has more than {MAX_PLACES} placed parts: the rest were left out"));
+        graph.walk(st, g, Xf::ID, &mut vec![], &mut vec![], &mut out);
     }
     let reached: HashSet<u64> = out.iter().map(|i| i.solid).collect();
     for k in SOLIDS {
@@ -751,8 +742,8 @@ mod limit_tests {
         let kids = (0..24u64).map(|g| (g, vec![child(g + 1), child(g + 1)])).collect();
         let graph = Graph { solids: BTreeMap::new(), kids, names: HashMap::new() };
         let st = p21::parse(b"ISO-10303-21;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n", None).unwrap();
-        let mut places = 0;
-        graph.walk(&st, 0, Xf::ID, &mut vec![], &mut vec![], &mut vec![], &mut places);
-        assert!(places <= MAX_PLACES + 1, "{places}");
+        let t = std::time::Instant::now();
+        graph.walk(&st, 0, Xf::ID, &mut vec![], &mut vec![], &mut vec![]);
+        assert!(t.elapsed().as_secs() < 1, "every one of 16 million places was walked: {:?}", t.elapsed());
     }
 }

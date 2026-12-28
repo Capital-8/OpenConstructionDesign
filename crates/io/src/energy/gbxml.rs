@@ -254,9 +254,6 @@ const OPENING_TYPES: [&str; 7] =
 /// units, unique ids, every reference naming an element of its kind, enumerated values,
 /// the geometry of every surface and opening. (The schema itself is checked in CI.)
 pub fn check(text: &str) -> Result<Found, String> {
-    if !crate::xml_depth::within(text, 64) {
-        return Err("the file nests its elements deeper than 64 levels".into());
-    }
     let doc = roxmltree::Document::parse(text).map_err(|e| e.to_string())?;
     let root = doc.root_element();
     if root.tag_name().name() != "gbXML" || root.tag_name().namespace() != Some(NAMESPACE) {

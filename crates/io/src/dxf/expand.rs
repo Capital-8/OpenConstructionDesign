@@ -322,8 +322,6 @@ struct St<'a> {
     patterns: HashMap<usize, std::rc::Rc<Vec<((f64, f64), (f64, f64))>>>,
     out: Expanded,
     count: usize,
-    /// Block entries walked, also those that emit nothing: nested arrays multiply them.
-    work: usize,
     stack: Vec<String>,
     /// IMAGEDEF handle to file path, for image stand-ins.
     images: HashMap<String, String>,
@@ -434,7 +432,6 @@ pub(super) fn expand_list(doc: &DxfDocument, list: &[Entity], opt: &ExpandOption
         patterns: HashMap::new(),
         out: Expanded::default(),
         count: 0,
-        work: 0,
         stack: vec![],
         images: super::annot::image_paths(doc),
         rays: vec![],
@@ -714,8 +711,7 @@ fn insert(st: &mut St, ins: &Insert, parent: &Aff, ctx: Option<&Ctx>) {
                 });
             let m = parent.mul(&local);
             st.out.report.inserts_expanded += 1;
-            // attribute texts are copied for every placement: they count too
-            if listed && st.charge_n(ins.attribs.len()) {
+            if listed {
                 let (bx, by) = (blk.base[0], blk.base[1]);
                 let (size, center) = match st.extent(&ins.block.to_uppercase(), blk) {
                     Some((lo, hi)) => (
@@ -877,10 +873,6 @@ fn block_signature(b: &Block) -> Option<Vec<String>> {
 fn block_body(st: &mut St, blk: &Block, m: &Aff, ctx: &Ctx) {
     let body = st.body(&blk.name.to_uppercase(), blk);
     for e in body.iter() {
-        st.work += 1;
-        if st.work > st.opt.max_entities.saturating_mul(20) {
-            st.out.report.truncated = true;
-        }
         if st.out.report.truncated {
             return;
         }

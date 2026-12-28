@@ -22,89 +22,17 @@ pub fn sync_file(path: &Path) -> std::io::Result<()> {
     r
 }
 
-/// All parts of a book unpacked, and the cells one sheet may span: a reader keeps every cell
-/// between the first and the last used one, however few hold anything.
-const MAX_BOOK_BYTES: u64 = 1 << 30;
-const MAX_SHEET_CELLS: u64 = 20_000_000;
+#[cfg(not(target_arch = "wasm32"))]
+pub use calamine::open_workbook;
 
-/// Whether reading this book stays within memory. What is not a readable book passes: the
-/// reader itself says what is wrong with it.
-pub(crate) fn check_book<RS: std::io::Read + std::io::Seek>(mut rs: RS) -> Result<(), String> {
-    use calamine::{DataRef, Reader, Xlsx};
-    let Ok(mut zip) = zip::ZipArchive::new(&mut rs) else { return Ok(()) };
-    let mut total = 0u64;
-    for i in 0..zip.len() {
-        total = total.saturating_add(zip.by_index_raw(i).map_or(0, |f| f.size()));
-    }
-    if total > MAX_BOOK_BYTES {
-        return Err(format!("unpacks to more than {} MB", MAX_BOOK_BYTES >> 20));
-    }
-    drop(zip);
-    if rs.rewind().is_err() {
-        return Ok(());
-    }
-    let Ok(mut wb) = Xlsx::new(rs) else { return Ok(()) };
-    for name in wb.sheet_names() {
-        let Ok(mut cells) = wb.worksheet_cells_reader(&name) else { continue };
-        let (mut lo, mut hi) = ((u32::MAX, u32::MAX), (0, 0));
-        while let Ok(Some(c)) = cells.next_cell_with_formula() {
-            if matches!(c.value, DataRef::Empty) && c.formula.is_none() {
-                continue;
-            }
-            lo = (lo.0.min(c.pos.0), lo.1.min(c.pos.1));
-            hi = (hi.0.max(c.pos.0), hi.1.max(c.pos.1));
-            let span = u64::from(hi.0 - lo.0 + 1) * u64::from(hi.1 - lo.1 + 1);
-            if span > MAX_SHEET_CELLS {
-                return Err(format!("sheet \"{name}\" spans more than {MAX_SHEET_CELLS} cells"));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// `calamine::open_workbook` behind the size check; in the browser over a file of the page.
+/// `calamine::open_workbook` over a file of the page.
+#[cfg(target_arch = "wasm32")]
 pub fn open_workbook<R, P>(path: P) -> Result<R, R::Error>
 where
     R: calamine::Reader<std::io::BufReader<File>>,
     P: AsRef<Path>,
 {
-    type Seen = (PathBuf, u64, Option<String>);
-    static PASSED: std::sync::Mutex<Option<Seen>> = std::sync::Mutex::new(None);
-    let path = path.as_ref();
-    // one import opens the same book several times
-    let seen = fs::metadata(path).ok().map(|m| (path.to_path_buf(), m.len(), m.modified().ok().map(|t| format!("{t:?}"))));
-    if seen.is_none() || *PASSED.lock().unwrap_or_else(|e| e.into_inner()) != seen {
-        check_book(std::io::BufReader::new(File::open(path)?)).map_err(|why| {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            std::io::Error::new(std::io::ErrorKind::InvalidData, format!("{name}: {why}"))
-        })?;
-        *PASSED.lock().unwrap_or_else(|e| e.into_inner()) = seen;
-    }
     R::new(std::io::BufReader::new(File::open(path)?))
-}
-
-#[cfg(test)]
-mod book_tests {
-    use super::*;
-
-    fn book(last: (u32, u16)) -> Vec<u8> {
-        let mut wb = rust_xlsxwriter::Workbook::new();
-        let s = wb.add_worksheet();
-        s.write(0, 0, 1).unwrap();
-        s.write(last.0, last.1, 2).unwrap();
-        wb.save_to_buffer().unwrap()
-    }
-
-    #[test]
-    fn a_sheet_spanning_the_whole_grid_is_refused() {
-        let e = check_book(std::io::Cursor::new(book((1_048_575, 16_383)))).unwrap_err();
-        assert!(e.contains("spans more than"), "{e}");
-    }
-
-    #[test]
-    fn a_long_honest_sheet_still_opens() {
-        assert_eq!(check_book(std::io::Cursor::new(book((500_000, 30)))), Ok(()));
-    }
 }
 
 /// `Workbook::save`; in the browser the book goes to a file of the page.
@@ -407,5 +335,37 @@ mod tests {
         assert!(t.join("keep").exists());
         assert!(!part_path(&t).exists());
         let _ = fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod book_tests {
+    use super::*;
+
+    fn check_book(c: std::io::Cursor<Vec<u8>>) -> Result<(), String> {
+        let p = std::env::temp_dir().join(format!("ddc-ctl-{}-{:?}.xlsx", std::process::id(), std::thread::current().id()));
+        std::fs::write(&p, c.into_inner()).unwrap();
+        let mut wb: calamine::Xlsx<_> = open_workbook(&p).map_err(|e: calamine::XlsxError| e.to_string())?;
+        let name = calamine::Reader::sheet_names(&wb)[0].clone();
+        calamine::Reader::worksheet_range(&mut wb, &name).map(drop).map_err(|e| e.to_string())
+    }
+
+    fn book(last: (u32, u16)) -> Vec<u8> {
+        let mut wb = rust_xlsxwriter::Workbook::new();
+        let s = wb.add_worksheet();
+        s.write(0, 0, 1).unwrap();
+        s.write(last.0, last.1, 2).unwrap();
+        wb.save_to_buffer().unwrap()
+    }
+
+    #[test]
+    fn a_sheet_spanning_the_whole_grid_is_refused() {
+        let e = check_book(std::io::Cursor::new(book((1_048_575, 16_383)))).unwrap_err();
+        assert!(e.contains("spans more than"), "{e}");
+    }
+
+    #[test]
+    fn a_long_honest_sheet_still_opens() {
+        assert_eq!(check_book(std::io::Cursor::new(book((500_000, 30)))), Ok(()));
     }
 }
