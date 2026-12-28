@@ -1376,6 +1376,15 @@ impl Partial {
         )
     }
 
+    /// [`Self::label`] in the language of a printed document.
+    pub fn label_in(&self, total: &str, lang: Lang) -> String {
+        crate::tr_in(
+            lang,
+            "sch.partial_total",
+            &[("total", total), ("n", &self.n.to_string()), ("m", &self.m.to_string())],
+        )
+    }
+
     /// Tooltip or cell note: names the rows left out (the first twenty).
     pub fn tip(&self) -> String {
         let mut ids: Vec<String> = self.ids.iter().take(20).map(i64::to_string).collect();
@@ -1403,6 +1412,14 @@ pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
         .map(|r| r.id)
         .collect();
     (!ids.is_empty()).then(|| Partial { n: rows.len() - ids.len(), m: rows.len(), ids })
+}
+
+/// The printed text of the sum `x`: `shown`, with the rows it covers when it leaves some out.
+pub fn sum_text(x: f64, shown: String, part: Option<&Partial>, lang: Lang) -> String {
+    match part {
+        Some(p) if x.is_finite() => p.label_in(&shown, lang),
+        _ => shown,
+    }
 }
 
 /// Totals over visible rows: sums of additive columns; `None` if not summable.
@@ -1526,12 +1543,21 @@ pub fn csv_text(tb: &Table, rows: &[u32], cols: &[usize], u: Units, lines: &[gro
         let lab = crate::tr("sch.total", &[("n", &rows.len().to_string())]);
         out.push(sums(&tot, &[], lab));
     }
-    if !tb.scope.is_empty() {
-        let mut note = vec![String::new(); cols.len()];
-        if let Some(first) = note.first_mut() {
-            first.clone_from(&tb.scope);
+    let mut note = |text: String| {
+        let mut line = vec![String::new(); cols.len()];
+        if let Some(first) = line.first_mut() {
+            *first = text;
         }
-        out.push(note);
+        out.push(line);
+    };
+    // the sum stays a number; what it leaves out is told under the table
+    for &j in cols {
+        if let Some(p) = partial(tb, rows, j) {
+            note(format!("{}: {}", tb.cols[j].title, p.tip()));
+        }
+    }
+    if !tb.scope.is_empty() {
+        note(tb.scope.clone());
     }
     ddc_geom::csv::file(out, st)
 }
@@ -1556,12 +1582,12 @@ pub fn pdf_bytes(
         cells: cols.iter().map(|&j| shown(&tb.rows[i as usize].vals[j], j)).collect(),
         kind: LineKind::Body,
     };
-    let sums = |tot: &[Option<f64>], common: &[group::Common], label: String| PdfLine {
+    let sums = |tot: &[Option<f64>], part: &[Option<Partial>], common: &[group::Common], label: String| PdfLine {
         cells: cols
             .iter()
             .enumerate()
             .map(|(p, &j)| match tot.get(j).copied().flatten() {
-                Some(x) => shown(&Val::N(x), j),
+                Some(x) => sum_text(x, shown(&Val::N(x), j), part.get(j).and_then(Option::as_ref), lang),
                 None if p == 0 => label.clone(),
                 None => common_text(common.get(j)),
             })
@@ -1583,15 +1609,16 @@ pub fn pdf_bytes(
                 cells: vec![format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize))],
                 kind: LineKind::Head,
             }),
-            group::Line::Sub { depth, tot, n, common, .. } => {
+            group::Line::Sub { depth, tot, n, common, part, .. } => {
                 let lab = tl(lang, "sch.group_total").replace("{n}", &n.to_string());
-                out.push(sums(tot, common, format!("{}{lab}", "  ".repeat(*depth as usize))));
+                out.push(sums(tot, part, common, format!("{}{lab}", "  ".repeat(*depth as usize))));
             }
         }
     }
     if !rows.is_empty() {
         let lab = tl(lang, "sch.total").replace("{n}", &rows.len().to_string());
-        out.push(sums(&totals(tb, rows), &[], lab));
+        let part: Vec<Option<Partial>> = (0..tb.cols.len()).map(|j| partial(tb, rows, j)).collect();
+        out.push(sums(&totals(tb, rows), &part, &[], lab));
     }
     schedule_pdf(title, &header, &numeric, &out)
 }

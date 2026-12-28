@@ -416,6 +416,9 @@ pub fn printed_table(ed: &Editor, key: &str) -> Option<io::Table> {
 pub(crate) struct Finish {
     /// Sum per column; `None`: the column is not added up.
     sums: Vec<Option<f64>>,
+    /// Per column: the rows its sum leaves out.
+    parts: Vec<Option<schedule::Partial>>,
+    lang: Lang,
     kinds: Vec<schedule::Kind>,
     sort: Option<usize>,
     /// The column that counts the rows: counted again once they are sorted.
@@ -428,6 +431,8 @@ pub(crate) fn finish_of(tb: &schedule::Table, u: Units, lang: Lang) -> Finish {
     let all: Vec<u32> = (0..tb.rows.len() as u32).collect();
     Finish {
         sums: (0..tb.cols.len()).map(|j| schedule::sum_col(tb, &all, j)).collect(),
+        parts: (0..tb.cols.len()).map(|j| schedule::partial(tb, &all, j)).collect(),
+        lang,
         kinds: tb.cols.iter().map(|c| c.kind).collect(),
         sort: tb.cols.iter().position(|c| c.key == "number").or_else(|| tb.cols.iter().position(|c| c.key == "mark")),
         count: tb.cols.iter().position(|c| c.key == "id"),
@@ -467,7 +472,10 @@ impl Finish {
         let mut line: Vec<String> = (0..t.header.len())
             .map(|j| match self.sums.get(j).copied().flatten() {
                 Some(x) if x.is_nan() => "#".to_string(),
-                Some(x) => printed_cell(&schedule::Val::N(x), self.kinds.get(j).copied().unwrap_or(schedule::Kind::Text), self.units),
+                Some(x) => {
+                    let s = printed_cell(&schedule::Val::N(x), self.kinds.get(j).copied().unwrap_or(schedule::Kind::Text), self.units);
+                    schedule::sum_text(x, s, self.parts.get(j).and_then(Option::as_ref), self.lang)
+                }
                 None => String::new(),
             })
             .collect();
