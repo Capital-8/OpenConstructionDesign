@@ -227,7 +227,7 @@ impl Model {
 
     /// The drawing of section `view` with no tags, hidden elements left out.
     pub(super) fn section_untagged(&self, view: i64) -> Result<Vec<ViewPrim>, Error> {
-        let mut v = self.section_view_of(view, &self.grid_axes(None)?)?;
+        let mut v = self.section_view_annotated(view, &self.grid_axes(None)?)?;
         self.hide_in_drawing(ViewKey::Section(view), &mut v.prims)?;
         Ok(v.prims)
     }
