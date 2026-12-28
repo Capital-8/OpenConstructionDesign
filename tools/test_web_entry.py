@@ -614,6 +614,11 @@ class WebDemo(unittest.TestCase):
                              capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
         self.assertIn("frame between", json.loads(out)["log"])
 
+    def test_the_program_compiles_while_it_downloads(self):
+        out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html")],
+                             capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
+        self.assertEqual(json.loads(out)["order"], ["compile", "arrived"])
+
     def test_a_bundle_without_the_device_rule_still_starts(self):
         for touch in ([], ["touch"]):
             out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html"), "no-rule", *touch],

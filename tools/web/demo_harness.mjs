@@ -32,7 +32,9 @@ class WebEditor {
 // further arguments: "no-rule" = the bundle lacks device.js, "touch" = a touch screen without a mouse
 globalThis.__device = () => import(new URL(process.argv.includes("no-rule") ? "./missing.js" : "./device.js", import.meta.url));
 if (process.argv.includes("touch")) Object.defineProperty(globalThis.navigator, "maxTouchPoints", { value: 5, configurable: true });
-globalThis.__glue = { default: async () => {}, WebEditor };
+// what happened first: the compiler got the program, or the whole of it was here
+const order = [];
+globalThis.__glue = { default: async (o) => { order.push("compile"); await o?.module_or_path; }, WebEditor };
 globalThis.document = { getElementById: element, documentElement: {} };
 globalThis.window = {};
 globalThis.location = { search: "?lang=ar", reload() {} };
@@ -49,15 +51,24 @@ globalThis.fetch = async (url) => {
   fetched.push(name);
   if (name === "manifest.json") return { ok: true, json: async () => manifest };
   if (name.startsWith("fonts/")) await sleep(150); // the slow file
-  const chunks = [body];
-  return {
-    ok: true,
-    headers: { get: () => null },
-    arrayBuffer: async () => body.slice().buffer,
-    body: { getReader: () => ({ read: async () => (chunks.length ? { done: false, value: chunks.pop() } : { done: true }) }) },
+  const wasm = name === "ddc_web_editor_bg.wasm";
+  const answer = () => {
+    const chunks = [body];
+    return {
+      ok: true,
+      headers: { get: () => null },
+      arrayBuffer: async () => body.slice().buffer,
+      clone: answer,
+      body: { getReader: () => ({ read: async () => {
+        if (chunks.length) return { done: false, value: chunks.pop() };
+        if (wasm) { await sleep(100); order.push("arrived"); }
+        return { done: true };
+      } }) },
+    };
   };
+  return answer();
 };
 await import(`data:text/javascript,${encodeURIComponent(script)}`);
 for (let t = 0; t < 200 && !(log.includes("shown") && log.includes("fonts/NotoSansArabic.ttf")); t++) await sleep(10);
-console.log(JSON.stringify({ log, fetched, view }));
+console.log(JSON.stringify({ log, fetched, view, order }));
 process.exit(0);

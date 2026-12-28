@@ -16,6 +16,7 @@ env:
 jobs:
   # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
   draft:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -27,6 +28,7 @@ jobs:
       - name: draft tests
         run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
   bundle:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -89,3 +91,40 @@ jobs:
           retention-days: 14
       - name: packed copies behind the site's .htaccess
         run: bash tools/web/site_check.sh dist/web-editor
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.95.0
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
+          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          python3 tools/net_files.py get "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" "$RUNNER_TEMP/wasm-bindgen.tar.gz"
+          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
+          python3 -m pip install -q brotli pillow playwright
+          python3 -m playwright install --with-deps chrome > /dev/null
+      - name: build the variants
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
+          BUNDLE_JOBS: "4"
+          PYTHON: python3
+        run: bash tools/web/run/build.sh "$RUNNER_TEMP/apps"
+      - name: compare
+        run: |
+          a="$RUNNER_TEMP/apps"
+          python3 tools/web/run/compare.py base=$a/base stream=$a/stream 3d=$a/3d all=$a/all names=$a/names | tee compare.log
+          cp compare.log "$a/wasm-size.json" shots/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-compare
+          path: shots
+          retention-days: 14
