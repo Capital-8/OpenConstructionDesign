@@ -792,7 +792,7 @@ fn middle(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
         return axis;
     }
     let side = (c.faces[0] + c.faces[1]) / 2.0;
-    if c.on_axis || side.abs() < EPS {
+    if c.on_axis || side.abs() < f64::INFINITY {
         return axis;
     }
     let mid = segments_at(r, c, side, if core { r.ts } else { r.t }, None);

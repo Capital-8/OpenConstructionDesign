@@ -796,7 +796,7 @@ pub(crate) fn over(x: &Strip, y: &Strip, tol: Tol) -> bool {
 /// one, which keeps its mitre. Over the height both have, `crossing::corner_cuts` gives the
 /// higher wall its mitre back.
 fn step(strips: &[Strip], ends: [(usize, bool); 2], chosen: [Option<EndPrefs>; 2], node: V2, tol: Tol, mut out: NodeOut) -> NodeOut {
-    if !out.corner || out.filler.is_some() || chosen.iter().any(Option::is_some) {
+    if !out.corner || out.filler.is_some() || chosen.len() == 2 {
         return out;
     }
     let [s, t] = ends.map(|e| &strips[e.0]);
