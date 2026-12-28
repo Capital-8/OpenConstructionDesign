@@ -532,19 +532,22 @@ fn view(
     hot: &mut Option<Vec<ElKey>>,
     scroll: bool,
 ) -> bool {
+    // a run under way offers its stop on the progress line, not another run
+    let busy = ch.rules.is_some() || ch.family.is_some();
     if !ch.ran {
         return kit::empty_state(
             ui,
             th,
             &cat.t("ai_checks.check.never_title"),
             &cat.t("ai_checks.check.never_hint"),
-            Some(&cat.t("ai.check.run")),
+            (!busy).then(|| cat.t("ai.check.run")).as_deref(),
         );
     }
-    let run = Button::quiet(&cat.t("ai_checks.check.run_again"))
-        .tooltip(&cat.t("cmd.data.check.desc"), "")
-        .show(ui, th)
-        .clicked();
+    let run = !busy
+        && Button::quiet(&cat.t("ai_checks.check.run_again"))
+            .tooltip(&cat.t("cmd.data.check.desc"), "")
+            .show(ui, th)
+            .clicked();
     ui.add_space(space::XS);
     if ch.failed {
         kit::error_note(ui, th, &cat.t("ai.check.failed"));

@@ -2178,7 +2178,13 @@ impl PlanView {
                         egui::Key::Backspace => ed.handle(Event::Key(Key::Backspace)),
                         // Delete and nudges act on the selection, never under a running session
                         _ if crate::interact::sessions::owns_selection(ed) => {}
-                        egui::Key::Delete => crate::view_gfx_ui::delete_key(ed),
+                        egui::Key::Delete => {
+                            if crate::shell::slow_step::hold_delete_key(ed) {
+                                ui.ctx().request_repaint();
+                            } else {
+                                crate::view_gfx_ui::delete_key(ed);
+                            }
+                        }
                         egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
                         | egui::Key::ArrowDown => {
                             let (dx, dy) = match key {

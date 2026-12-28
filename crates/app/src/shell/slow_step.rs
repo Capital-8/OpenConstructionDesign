@@ -4,6 +4,7 @@
 //! the card with the step's name is painted first, then the step runs whole; the status line
 //! says how long it took. No Cancel: a step is never left half done.
 
+use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use crate::editor::{Editor, Sel};
@@ -18,13 +19,36 @@ pub(crate) struct Slow {
     frames: u8,
     revision: u64,
     selection: Vec<Sel>,
+    /// The Delete key of the plan, which has its own rules of what goes.
+    key: bool,
+}
+
+thread_local! {
+    /// The key is read where only the editor is at hand: it waits here for the next frame.
+    static KEY: RefCell<Option<Slow>> = const { RefCell::new(None) };
+    static WAS_SLOW: Cell<bool> = const { Cell::new(false) };
+}
+
+/// True when the plan's Delete key is put off until its card is on screen.
+pub(crate) fn hold_delete_key(ed: &Editor) -> bool {
+    if !ed.bg || ed.selection.is_empty() || !(WAS_SLOW.get() || large(ed)) {
+        return false;
+    }
+    KEY.with_borrow_mut(|k| {
+        k.get_or_insert_with(|| Slow {
+            id: "mod.delete".into(),
+            frames: 2,
+            revision: ed.revision,
+            selection: ed.selection.clone(),
+            key: true,
+        });
+    });
+    true
 }
 
 #[derive(Default)]
 pub(crate) struct SlowSteps {
     pending: Option<Slow>,
-    /// The last step took a second or more, whatever its size said.
-    was_slow: bool,
 }
 
 fn large(ed: &Editor) -> bool {
@@ -42,7 +66,8 @@ impl EditorApp {
         if self.slow.pending.is_some() {
             return true;
         }
-        if !(self.slow.was_slow || large(&self.ed)) {
+        // a step that took a second or more, whatever the size said, announces the next one
+        if !(WAS_SLOW.get() || large(&self.ed)) {
             return false;
         }
         self.slow.pending = Some(Slow {
@@ -50,12 +75,16 @@ impl EditorApp {
             frames: 2,
             revision: self.ed.revision,
             selection: self.ed.selection.clone(),
+            key: false,
         });
         true
     }
 }
 
 pub(super) fn frame(a: &mut EditorApp, ctx: &egui::Context) {
+    if let Some(k) = KEY.take() {
+        a.slow.pending.get_or_insert(k);
+    }
     let Some(s) = a.slow.pending.as_mut() else { return };
     ctx.request_repaint();
     let text = match a.sh.reg.get(&s.id) {
@@ -82,10 +111,14 @@ fn run(a: &mut EditorApp) {
         return;
     }
     let t = Instant::now();
-    a.run_as(&s.id, |a| a.run_cmd(&s.id));
+    if s.key {
+        crate::view_gfx_ui::delete_key(&mut a.ed);
+    } else {
+        a.run_as(&s.id, |a| a.run_cmd(&s.id));
+    }
     let secs = t.elapsed().as_secs_f64();
-    a.slow.was_slow = secs >= 1.0;
-    if let (true, Some(status)) = (a.slow.was_slow, a.ed.status.as_mut()) {
+    WAS_SLOW.set(secs >= 1.0);
+    if let (true, Some(status)) = (secs >= 1.0, a.ed.status.as_mut()) {
         status.push_str(&format!(" ({})", crate::jobs::clock(secs)));
     }
 }
@@ -99,7 +132,7 @@ mod tests {
         let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
         a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
         a.ed.bg = true;
-        a.slow.was_slow = true;
+        WAS_SLOW.set(true);
         a.run("edit.undo");
         a.run("edit.undo");
         assert_eq!(a.ed.walls.len(), 1, "nothing changes before the card is on screen");
@@ -109,11 +142,25 @@ mod tests {
     }
 
     #[test]
+    fn the_delete_key_of_the_plan_waits_like_the_command() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        a.ed.bg = true;
+        WAS_SLOW.set(true);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        assert!(hold_delete_key(&a.ed));
+        assert_eq!(a.ed.walls.len(), 1);
+        a.slow.pending = KEY.take();
+        run(&mut a);
+        assert!(a.ed.walls.is_empty());
+    }
+
+    #[test]
     fn a_step_is_dropped_when_the_selection_changed_under_it() {
         let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
         a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
         a.ed.bg = true;
-        a.slow.was_slow = true;
+        WAS_SLOW.set(true);
         a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
         a.run("mod.delete");
         a.ed.selection.clear();

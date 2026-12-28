@@ -33,7 +33,7 @@ pub mod fold;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
-mod slow_step;
+pub(crate) mod slow_step;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
