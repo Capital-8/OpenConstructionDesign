@@ -654,7 +654,7 @@ pub(crate) fn arc_walls_all(
     let lines: Vec<Strip> = line_idx.iter().map(|&i| strips[i].clone()).collect();
     let lp: Vec<crate::layered::JoinPrefs> = line_idx
         .iter()
-        .map(|&i| prefs.get(i).copied().unwrap_or([None, None]))
+        .map(|&i| prefs.get(i).copied().unwrap_or(crate::layered::TURN))
         .collect();
     let joined = crate::layered::join_all(&lines, &lp, tol).map_err(|Faults(v)| {
         let of = |f: Fault| Fault {

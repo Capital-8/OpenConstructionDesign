@@ -343,6 +343,10 @@ pub fn join(strips: &[Strip], tol: Tol) -> Result<Joined, JoinError> {
 /// Join preferences per wall end [a, b]; `None` is the default join.
 pub type JoinPrefs = [Option<EndPrefs>; 2];
 
+/// Preferences of a wall given without any: its caller does not read the cuts of
+/// [`crate::crossing::corner_cuts`], so a higher layered wall is not run over a lower one.
+pub(crate) const TURN: JoinPrefs = [Some(EndPrefs { kind: JoinKind::Turn, allowed: true }); 2];
+
 /// An end overshoot beyond `REACH_K` thicknesses means an acute angle: the join is replaced by square ends.
 pub const REACH_K: f64 = 4.0;
 
@@ -412,7 +416,7 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
         .map(|&(i, b)| bbox_of(&[point(i, b)], tol.length))
         .collect();
     let end_grid = BoxGrid::new(&end_boxes);
-    let pref = |(i, at_b): (usize, bool)| prefs.get(i).and_then(|p| p[at_b as usize]);
+    let pref = |(i, at_b): (usize, bool)| prefs.get(i).unwrap_or(&TURN)[at_b as usize];
     let free = |k: usize| pref(ends[k]).is_some_and(|p| !p.allowed);
     let mut used = vec![false; ends.len()];
     let mut groups: Vec<Vec<usize>> = vec![];
@@ -499,8 +503,9 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
         let out = solve_node(strips, &cand, &ends_of, node, tol)?;
         Ok(match ends_of[..] {
             [e, f] => {
-                let [pe, pf] = corner_prefs(strips, [e, f], [pref(e), pref(f)], &out, tol);
-                corner_override(strips, e, f, pe, pf, node, tol, out)
+                let chosen = [pref(e), pref(f)];
+                let [pe, pf] = corner_prefs(strips, [e, f], chosen, &out, tol);
+                step(strips, [e, f], chosen, node, tol, corner_override(strips, e, f, pe, pf, node, tol, out))
             }
             _ => out,
         })
@@ -754,7 +759,7 @@ fn corner_node(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Result<Nod
 
 /// Settings of the two ends of a corner. With none chosen, a wall that covers the height of the
 /// other and more runs through it: a mitre leaves a notch where only that wall stands. Two walls
-/// of several layers keep the corner their layers turn.
+/// of several layers keep the corner their layers turn, see [`step`].
 fn corner_prefs(
     strips: &[Strip],
     ends: [(usize, bool); 2],
@@ -763,20 +768,52 @@ fn corner_prefs(
     tol: Tol,
 ) -> [Option<EndPrefs>; 2] {
     let [s, t] = ends.map(|e| &strips[e.0]);
-    if !out.corner || chosen.iter().any(Option::is_some) || (s.layers.len() > 1 && t.layers.len() > 1) {
+    let set = chosen.iter().flatten().any(|p| p.kind != JoinKind::Turn);
+    if !out.corner || set || (s.layers.len() > 1 && t.layers.len() > 1) {
         return chosen;
     }
-    let covers = |x: &Strip, y: &Strip| {
-        x.base <= y.base + tol.length
-            && x.base + x.height >= y.base + y.height - tol.length
-            && x.height > y.height + tol.length
-    };
     let through = Some(EndPrefs { kind: JoinKind::Butt, allowed: true });
-    match (covers(s, t), covers(t, s)) {
+    match (covers(s, t, tol), covers(t, s, tol)) {
         (true, false) => [through, None],
         (false, true) => [None, through],
         _ => chosen,
     }
+}
+
+/// `x` stands over the whole height of `y` and more.
+fn covers(x: &Strip, y: &Strip, tol: Tol) -> bool {
+    x.base <= y.base + tol.length
+        && x.base + x.height >= y.base + y.height - tol.length
+        && x.height > y.height + tol.length
+}
+
+/// Of two walls of several layers the higher one, if it runs over the lower one at their corner.
+pub(crate) fn over(x: &Strip, y: &Strip, tol: Tol) -> bool {
+    x.layers.len() > 1 && y.layers.len() > 1 && covers(x, y, tol)
+}
+
+/// A corner of layered walls of unequal height: the higher wall runs to the far face of the lower
+/// one, which keeps its mitre. Over the height both have, `crossing::corner_cuts` gives the
+/// higher wall its mitre back.
+fn step(strips: &[Strip], ends: [(usize, bool); 2], chosen: [Option<EndPrefs>; 2], node: V2, tol: Tol, mut out: NodeOut) -> NodeOut {
+    if !out.corner || out.filler.is_some() || chosen.iter().any(Option::is_some) {
+        return out;
+    }
+    let [s, t] = ends.map(|e| &strips[e.0]);
+    let (high, low) = match (over(s, t, tol), over(t, s, tol)) {
+        (true, _) => (ends[0], ends[1]),
+        (_, true) => (ends[1], ends[0]),
+        _ => return out,
+    };
+    let (h, l) = (end_frame(strips, high.0, high.1), end_frame(strips, low.0, low.1));
+    let cap = Cap { p: node + l.n * face_toward(&l, -h.t), d: l.t };
+    if reach(&h, Some(cap), node, tol) > REACH_K * (h.smax - h.smin) + tol.length {
+        return out;
+    }
+    for c in out.caps.iter_mut().filter(|c| (c.0, c.1) == high) {
+        c.2.iter_mut().for_each(|x| *x = Some(cap));
+    }
+    out
 }
 
 /// The corner that both ends run past, each ending inside the other wall: the crossing of the axes.
@@ -862,7 +899,7 @@ fn corner_override(
         return out;
     }
     // the main wall is the end with an explicit "butt"/"square" type; with both, the lower index
-    let pick = |p: Option<EndPrefs>| p.map(|p| p.kind).filter(|k| *k != JoinKind::Miter);
+    let pick = |p: Option<EndPrefs>| p.map(|p| p.kind).filter(|k| !matches!(k, JoinKind::Miter | JoinKind::Turn));
     let (prim, sec, kind) = match (pick(pe), pick(pf)) {
         (Some(k), _) => (&fe, &ff, Some(k)),
         (None, Some(k)) => (&ff, &fe, Some(k)),

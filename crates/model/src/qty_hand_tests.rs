@@ -75,8 +75,11 @@ fn joined_walls_of_different_height() {
     s.done();
 }
 
+/// Layers of 0.02, 0.15 and 0.03 m from (0, 0), 4 m long and 3 m high, and 3 m long and 2 m high.
+/// The layers lie the other way round at the corner, so the mitre runs (0.1, 0.1), (0.08, 0.07),
+/// (-0.07, -0.08), (-0.1, -0.1): a layer is as long as its middle line up to there. Over the lower
+/// wall, 1 m high, every layer of the higher one runs to x = -0.1 and is 4.1 m long.
 #[test]
-#[ignore = "known: two walls of several layers keep the mitre, so the higher one is notched over the lower one"]
 fn layered_walls_of_different_height_at_a_corner() {
     let mut s = Sheet::default();
     let (mut m, l) = model();
@@ -84,7 +87,18 @@ fn layered_walls_of_different_height_at_a_corner() {
     let ids = [((4.0, 0.0), 3.0), ((0.0, 3.0), 2.0)].map(|(b, height)| {
         m.add_wall(&WallSpec { a: (0.0, 0.0), b, level: l, base_offset: 0.0, height, wall_type: t, offset0: None }).unwrap()
     });
-    walls(&mut s, &m, "layered corner", &ids, &[Some(4.1 * 0.2 * 3.0), Some(2.9 * 0.2 * 2.0)]);
+    let high = [4.085 * 0.02, 3.995 * 0.15, 3.91 * 0.03];
+    let low = [2.915 * 0.02, 3.005 * 0.15, 3.09 * 0.03];
+    for (k, t) in [0.02, 0.15, 0.03].into_iter().enumerate() {
+        for (w, area, volume) in [(ids[0], high[k], high[k] * 2.0 + 4.1 * t), (ids[1], low[k], low[k] * 2.0)] {
+            let of = |what: &str| sum(&m, &format!("SELECT {what} FROM wall_qty WHERE wall=?1 AND pos={k}"), w);
+            let body = m.joined_parts("wall", w).unwrap().iter().filter(|p| p.0 == k as i64).map(|p| p.1.volume()).sum();
+            s.line(&format!("wall {w} layer {k} volume"), of("volume"), Some(body), Some(volume));
+            s.line(&format!("wall {w} layer {k} area"), of("plan_area"), None, Some(area));
+        }
+    }
+    // both together are the L of the plan, 1.4 m2 over 2 m and 0.82 m2 over the last metre
+    walls(&mut s, &m, "layered corner", &ids, &[Some(2.4165), Some(1.2035)]);
     s.done();
 }
 
@@ -229,6 +243,22 @@ fn a_wall_off_its_axis_under_a_slope_has_the_volume_under_its_middle() {
         let hand = 4.0 * 0.4 * g.underside_at(v2(4.0, mid), 0.2).unwrap();
         s.line(&format!("under a gable roof, wall {w} volume"), q, Some(solid(&m, "wall", w)), Some(hand));
     }
+    s.done();
+}
+
+/// The slab rises 0.25 per metre in y; the walls stand with their middle at y = 4 and y = 6.2.
+#[test]
+fn a_wall_off_its_axis_under_a_sloped_slab_has_the_volume_under_its_middle() {
+    let mut s = Sheet::default();
+    let (mut m, l) = model();
+    let slab_type = m.add_slab_type("S", &[layer(0.2)]).unwrap();
+    let id = m.add_slab(&SlabSpec { level: l, slab_type, offset: 3.0, outer: rect(0.0, 0.0, 10.0, 8.0), holes: vec![] }).unwrap();
+    m.set_slab_slope(id, Some(ddc_geom::slope::Plane { p0: v2(0.0, 0.0), gx: 0.0, gy: 0.25 })).unwrap();
+    // the underside, from the slab's own body
+    let meshes = crate::slabs::layer_meshes(&m.db, id).unwrap();
+    let low = meshes.iter().flat_map(|k| &k.1.positions).map(|p| p.z - 0.25 * p.y).fold(f64::INFINITY, f64::min);
+    let ids = thick_walls(&mut m, l, 6.0, [4.0, 6.0]);
+    walls(&mut s, &m, "under a sloped slab", &ids, &[4.0, 6.2].map(|y| Some(4.0 * 0.4 * (low + 0.25 * y))));
     s.done();
 }
 
