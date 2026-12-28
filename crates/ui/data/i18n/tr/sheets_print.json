@@ -2,7 +2,7 @@
  "sheets.print.prev": "Önceki sayfa (Page Up)",
  "sheets.print.next": "Sonraki sayfa (Page Down)",
  "sheets.print.fit": "Sayfaya sığdır (çift tıklama)",
- "sheets.print.no_sheets": "Önizlenecek sayfa yok",
+ "sheets.print.no_sheets": "Önizlenecek pafta yok",
  "sheets.print.building": "Sayfa oluşturuluyor…",
  "sheets.print.stop_build": "Durdur",
  "sheets.print.build_stopped": "Sayfa oluşturma durduruldu",

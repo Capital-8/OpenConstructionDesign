@@ -11,7 +11,7 @@
  "sheets.item.legend_lines": "Çizgi açıklaması",
  "sheets.detail.hint": "Paftadaki görünüm numarası. Boş bırakılırsa sıraya göre. Başlık dairesinde ve kesit işaretlerinde gösterilir.",
  "sheets.split.height": "Kolon",
- "sheets.split.height_hint": "Metraj kolonunun yüksekliği. 0 çerçeveye ya da başlık bloğuna kadar iner.",
+ "sheets.split.height_hint": "Çizelge kolonunun yüksekliği. 0 çerçeveye ya da başlık bloğuna kadar iner.",
  "sheets.split.gap": "Boşluk",
  "sheets.split.mm": " mm",
  "sheets.stamp.title": "Başlık bloğu alanı",
