@@ -1084,7 +1084,7 @@ fn a_cut_in_a_linked_floor_reads_the_same_after_an_undo() {
         let level = m.add_level(name, z).unwrap();
         m.add_wall(&wall_at(level, wt, (0.0, 0.0), (6.0, 0.0))).unwrap();
         let spec = SlabSpec { level, slab_type: st, offset: 0.0, outer: outer.clone(), holes: vec![] };
-        slabs.push(m.add_slab(&spec).unwrap());
+        slabs.push(m.add_drawn_slab(&spec).unwrap());
     }
     Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
     let cut = |m: &mut Model| -> (i64, Vec<Print>) {
