@@ -2907,6 +2907,8 @@ impl Editor {
         } else {
             vec![]
         };
+        // the wall overlaps a frame or returns to it: the body the quantities are taken from is drawn
+        let revealed: HashSet<i64> = self.model.walls_with_reveal(self.level).unwrap_or_default().into_iter().collect();
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
@@ -2941,6 +2943,20 @@ impl Editor {
                 let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(&texl, wt));
                 wall_layer_tag(&texl, wt, l, f)
             };
+            if revealed.contains(&wid) {
+                let parts = || self.model.joined_parts("wall", wid);
+                match self.model.read_cached("reveal_parts", wid, 0, parts) {
+                    Ok(parts) => {
+                        for (l, body) in parts.iter() {
+                            let mut m = body.to_mesh();
+                            m.positions.iter_mut().for_each(|p| p.z -= self.elevation);
+                            meshes.push(mesh(i as u32, wtag(*l as usize), &m));
+                        }
+                        continue;
+                    }
+                    Err(e) => issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.to_string().as_str())])),
+                }
+            }
             // sloped/stepped top: the body's upper vertices sit on the polyline
             let top = self.walls[i].top.as_ref();
             let arc_ax = (bulges[i] != 0.0)

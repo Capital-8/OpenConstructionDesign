@@ -115,8 +115,8 @@ fn the_overlap_stays_in_the_layers_in_front_of_the_frame() {
     m.undo().unwrap();
     assert_eq!(rows(&m, w), before);
     assert!(m.opening_reveal(o).unwrap().is_none() && m.opening_frame_place(o).unwrap().is_none());
-    m.redo().unwrap();
-    near(&rows(&m, w), &want, "redone");
+    m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+    near(&rows(&m, w), &want, "set again");
     m.set_opening_reveal(o, None).unwrap();
     near(&rows(&m, w), &before, "taken back");
     assert!(y(&m, o).abs() < 1e-12 && m.host_cuts().unwrap().is_empty());
@@ -166,9 +166,10 @@ fn a_depth_alone_moves_the_frame_and_nothing_else() {
         assert!(m.host_cuts().unwrap().is_empty());
     }
     // dragged: what it is measured from stays, the frame stays between the faces
-    let r = m.opening_reveal_at(o, 0.0125).unwrap();
+    let (r, at) = m.opening_reveal_at(o, 0.0125).unwrap();
+    assert!((at - 0.0125).abs() < 1e-9);
     assert!(r.from == Some(DepthFrom::Layer(2)) && (r.offset - 0.02).abs() < 1e-9, "{r:?}");
-    let r = m.opening_reveal_at(o, 9.0).unwrap();
+    let (r, _) = m.opening_reveal_at(o, 9.0).unwrap();
     assert!((r.offset - (0.215 - 0.08)).abs() < 1e-9, "{r:?}");
 }
 

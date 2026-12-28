@@ -159,6 +159,7 @@ pub mod build_record;
 pub mod perf_bench;
 pub mod grips3d;
 pub mod grips_opening;
+pub mod opening_reveal_ui;
 pub mod grips_size;
 pub mod help;
 pub mod ix_card;

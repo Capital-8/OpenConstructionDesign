@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Sijainti seinässä",
+ "opening_reveal.from": "Mitattu kohteesta",
+ "opening_reveal.axis": "Seinän akseli",
+ "opening_reveal.outer": "Ulkopinta",
+ "opening_reveal.inner": "Sisäpinta",
+ "opening_reveal.layer": "Kerroksen {n} ulkoreuna: {name}",
+ "opening_reveal.offset": "Siirtymä sisäänpäin",
+ "opening_reveal.over": "Seinä karmin päällä",
+ "opening_reveal.left": "Vasen, ulkoa katsottuna",
+ "opening_reveal.right": "Oikea, ulkoa katsottuna",
+ "opening_reveal.why.wall": "Suorakulmainen aukko: seinä on kaareva, kalteva tai pinottu",
+ "opening_reveal.why.family": "Suorakulmainen aukko: perhe ei anna karmisyvyyttä tai leikkaa oman muotonsa",
+ "opening_reveal.why.joint": "Suorakulmainen aukko: seinän pää, kulma tai liitos on liian lähellä",
+ "opening_reveal.why.edge": "Suorakulmainen aukko: seinän reuna tai toinen aukko on liian lähellä",
+ "opening_reveal.why.size": "Suorakulmainen aukko: limitykset eivät jätä mitään auki"
+}

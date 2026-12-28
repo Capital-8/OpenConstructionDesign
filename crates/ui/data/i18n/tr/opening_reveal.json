@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Duvardaki yeri",
+ "opening_reveal.from": "Ölçü başlangıcı",
+ "opening_reveal.axis": "Duvar ekseni",
+ "opening_reveal.outer": "Dış yüz",
+ "opening_reveal.inner": "İç yüz",
+ "opening_reveal.layer": "{n}. katmanın dış tarafı: {name}",
+ "opening_reveal.offset": "İçeri öteleme",
+ "opening_reveal.over": "Kasanın üstüne binen duvar",
+ "opening_reveal.left": "Sol, dışarıdan bakınca",
+ "opening_reveal.right": "Sağ, dışarıdan bakınca",
+ "opening_reveal.why.wall": "Dikdörtgen boşluk: duvar eğrisel, eğik veya yığılı",
+ "opening_reveal.why.family": "Dikdörtgen boşluk: aile kasa derinliği vermiyor veya kendi biçimini kesiyor",
+ "opening_reveal.why.joint": "Dikdörtgen boşluk: duvar ucu, köşesi veya birleşimi çok yakın",
+ "opening_reveal.why.edge": "Dikdörtgen boşluk: duvar kenarı veya başka bir boşluk çok yakın",
+ "opening_reveal.why.size": "Dikdörtgen boşluk: bindirmeler açıklık bırakmıyor"
+}

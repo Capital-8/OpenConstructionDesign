@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Қабырғадағы орны",
+ "opening_reveal.from": "Өлшеу басы",
+ "opening_reveal.axis": "Қабырға осі",
+ "opening_reveal.outer": "Сыртқы беті",
+ "opening_reveal.inner": "Ішкі беті",
+ "opening_reveal.layer": "{n}-қабаттың сыртқы жағы: {name}",
+ "opening_reveal.offset": "Ішке қарай ығысу",
+ "opening_reveal.over": "Қабырғаның жақтауды жабуы",
+ "opening_reveal.left": "Сол жақ, сырттан қарағанда",
+ "opening_reveal.right": "Оң жақ, сырттан қарағанда",
+ "opening_reveal.why.wall": "Тікбұрышты ойық: қабырға иілген, көлбеу немесе қабаттасқан",
+ "opening_reveal.why.family": "Тікбұрышты ойық: топтама жақтау тереңдігін бермейді немесе өз пішінін кеседі",
+ "opening_reveal.why.joint": "Тікбұрышты ойық: қабырға шеті, бұрышы немесе түйісуі тым жақын",
+ "opening_reveal.why.edge": "Тікбұрышты ойық: қабырға жиегі немесе басқа ойық тым жақын",
+ "opening_reveal.why.size": "Тікбұрышты ойық: жабулар ашық орын қалдырмайды"
+}
