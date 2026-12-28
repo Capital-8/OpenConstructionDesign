@@ -154,7 +154,7 @@
  "where.keys": "Atajos: {keys}",
  "where.show": "Mostrar",
  "where.run": "Ejecutar",
- "whereis.arch.floor": "losa, forjado, plano de forjado, losa de planta",
+ "whereis.arch.floor": "losa, forjado, plano de forjado, losa de planta, suelo, piso",
  "whereis.arch.component": "familia, bloque, objeto, mobiliario, colocar objeto, insertar objeto",
  "whereis.arch.refplane": "línea de construcción, línea guía, línea de referencia, línea de eje",
  "whereis.arch.room": "espacio, área, local, etiqueta de local, contorno de local",

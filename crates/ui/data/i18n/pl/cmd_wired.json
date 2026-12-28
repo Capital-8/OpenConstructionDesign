@@ -153,7 +153,7 @@
  "where.keys": "Klawisze: {keys}",
  "where.show": "Pokaż",
  "where.run": "Uruchom",
- "whereis.arch.floor": "płyta stropowa, pokład, płyta kondygnacji",
+ "whereis.arch.floor": "płyta stropowa, pokład, płyta kondygnacji, podłoga, strop",
  "whereis.arch.component": "rodzina, blok, obiekt, meble, umieść obiekt, wstaw obiekt",
  "whereis.arch.refplane": "linia konstrukcyjna, linia pomocnicza, linia odniesienia, linia osi",
  "whereis.arch.room": "przestrzeń, powierzchnia, lokal, znacznik pomieszczenia, granica pomieszczenia",
