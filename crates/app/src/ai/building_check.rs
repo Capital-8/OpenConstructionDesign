@@ -18,6 +18,8 @@ const FULL_HEIGHT: f64 = 1.8;
 const FLOATS: f64 = 1.0;
 /// A roof thicker than this is pitched: its surface rises above the stored plane.
 const FLAT: f64 = 0.6;
+/// A door less than this above the lowest wall may stand on a slope or over a basement.
+const DOOR_DROP: f64 = 2.0;
 /// References named per finding; the text counts the rest.
 const REFS: usize = 8;
 /// The checks of `run_checks` that say whether rooms close and openings sit in their walls.
@@ -137,13 +139,13 @@ pub fn check(m: &Model, p: &Plan, level: Option<i64>) -> Result<Vec<Finding>, St
     let height = |l: i64| names.iter().find(|x| x.0 == l).map_or(0.0, |x| x.2);
     // a flat roof beside the door is a terrace
     let terrace = |l: i64, q: P2| roofs.iter().any(|r| (r.2 - height(l)).abs() < 0.5 && covers(&r.3, q));
-    for (door, l, _) in doors_to_air(m, 0).into_iter().filter(|d| on(d.1) && !terrace(d.1, d.2)) {
+    for (door, l, _) in doors_to_air(m, 0, DOOR_DROP).into_iter().filter(|d| on(d.1) && !terrace(d.1, d.2)) {
         out.push(Finding {
             rule: "door_to_air",
-            error: true,
+            error: false,
             level: l,
             refs: vec![format!("door:{door}")],
-            text: format!("door:{door} on {} opens into the air: delete it, make it a window or add a balcony slab", name(l)),
+            text: format!("door:{door} on {} has no floor outside: unless the ground reaches it, delete it, make it a window or add a balcony slab", name(l)),
         });
     }
     roof_places(m, p, (&walls, &floors), &roofs, &on, &name, &mut out)?;
@@ -156,10 +158,10 @@ pub fn check(m: &Model, p: &Plan, level: Option<i64>) -> Result<Vec<Finding>, St
             .filter(|w| w.level == *l && w.top - w.base >= FULL_HEIGHT)
             .filter(|w| {
                 let q = w.mid();
-                let roofed = roofs.iter().any(|r| (w.cut || r.2 >= w.top - 0.05) && covers(&r.3, q));
-                let floored = floors.iter().any(|f| f.0 >= w.top - 0.3 && covers(&f.1, q));
-                let carries = walls.iter().any(|o| o.id != w.id && (o.base - w.top).abs() < 0.3 && seg_dist(q, o.a, o.b) < 0.05);
-                !roofed && !floored && !carries
+                let roofed = || roofs.iter().any(|r| (w.cut || r.2 >= w.top - 0.05) && covers(&r.3, q));
+                let floored = || floors.iter().any(|f| f.0 >= w.top - 0.3 && covers(&f.1, q));
+                let carries = || walls.iter().any(|o| o.id != w.id && (o.base - w.top).abs() < 0.3 && seg_dist(q, o.a, o.b) < 0.05);
+                !roofed() && !floored() && !carries()
             })
             .collect();
         if !open.is_empty() {
@@ -235,12 +237,14 @@ fn roof_places(
             .collect();
         // walls may stand on a flat roof (a set-back storey) unless a floor lies there too
         let floor_there = |q: P2| floors.iter().any(|f| (f.0 - z).abs() < 0.5 && covers(&f.1, q));
+        // a wall on the roof's edge that goes on above it is a taller part beside it
         let rises = |w: &Wall| {
             w.top > z + 0.05
+                && !on_edge(ring, w.mid())
                 && if ridge - z < FLAT {
                     w.base < z - 0.1 || floor_there(w.mid())
                 } else {
-                    !w.cut && (w.base > z - 0.5 || w.top > ridge + 0.05)
+                    !w.cut && w.top > ridge + 0.05
                 }
         };
         let above: Vec<&Wall> = under.iter().copied().filter(|w| rises(w)).collect();
@@ -254,7 +258,7 @@ fn roof_places(
                 "roof_in_walls",
                 true,
                 refs,
-                format!("roof:{id} on {} stands at {z:.2} m, {} rise through it to {top:.2} m: raise the roof or delete it", name(*l), words("wall", &ids)),
+                format!("roof:{id} on {} stands at {z:.2} m, {} rise through it to {top:.2} m: raise the roof, cut the taller part out of it or delete it", name(*l), words("wall", &ids)),
             );
             continue;
         }
@@ -328,9 +332,113 @@ fn windows_inside(
                 error: false,
                 level: w.level,
                 refs: vec![format!("window:{id}"), format!("room:{}", a.id), format!("room:{}", b.id)],
-                text: format!("window:{id} on {} stands between room:{} and room:{}, not on an outer wall", name(w.level), a.id, b.id),
+                text: format!("window:{id} on {} stands between room:{} and room:{}: right for inner glazing, wrong when a later part covered an outer wall", name(w.level), a.id, b.id),
             });
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editor::Editor;
+    use ddc_model::{LayerSpec, OpeningSpec, RoofKind, RoofSpec, WallSpec};
+
+    struct House {
+        ed: Editor,
+        wtype: i64,
+        stype: i64,
+    }
+
+    impl House {
+        fn new() -> House {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let layers = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+            let wtype = ed.model.add_wall_type("Check wall", &layers).unwrap();
+            let stype = ed.model.add_slab_type("Check slab", &layers).unwrap();
+            House { ed, wtype, stype }
+        }
+
+        fn wall(&mut self, level: i64, a: P2, b: P2, base_offset: f64, height: f64) -> i64 {
+            let spec = WallSpec { a, b, level, base_offset, height, wall_type: self.wtype, offset0: None };
+            self.ed.model.add_wall(&spec).unwrap()
+        }
+
+        fn walls(&mut self, level: i64, r: [f64; 4], height: f64) {
+            let c = corners(r);
+            for i in 0..4 {
+                self.wall(level, c[i], c[(i + 1) % 4], 0.0, height);
+            }
+        }
+
+        fn roof(&mut self, level: i64, r: [f64; 4], offset: f64, slope: Option<f64>) {
+            let kind = RoofKind::Footprint { ring: corners(r), slopes: vec![slope; 4], mansard: None };
+            let spec = RoofSpec { level, slab_type: self.stype, offset, overhang: 0.0, fascia: 0.2, kind };
+            self.ed.model.add_roof(&spec).unwrap();
+        }
+
+        fn rules(&mut self) -> Vec<&'static str> {
+            self.ed.reload().unwrap();
+            let plan = super::super::layout_check::plan_of(&self.ed).unwrap();
+            check(&self.ed.model, &plan, None).unwrap().iter().map(|f| f.rule).collect()
+        }
+    }
+
+    /// The corners of `[x0, y0, x1, y1]`.
+    fn corners(r: [f64; 4]) -> Vec<P2> {
+        vec![(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
+    }
+
+    #[test]
+    fn a_flat_roof_across_an_inner_wall_is_named() {
+        let mut h = House::new();
+        let l = h.ed.level;
+        h.walls(l, [0.0, 0.0, 10.0, 6.0], 3.0);
+        h.wall(l, (5.0, 0.0), (5.0, 6.0), 0.0, 3.0);
+        h.roof(l, [0.0, 0.0, 10.0, 6.0], 2.0, None);
+        assert!(h.rules().contains(&"roof_in_walls"));
+    }
+
+    #[test]
+    fn an_attic_partition_under_the_ridge_is_no_fault() {
+        let mut h = House::new();
+        let l = h.ed.level;
+        h.walls(l, [0.0, 0.0, 10.0, 12.0], 3.0);
+        let attic = h.ed.model.add_level("Attic", 3.0).unwrap();
+        h.roof(l, [0.0, 0.0, 10.0, 12.0], 3.0, Some(40.0));
+        h.wall(attic, (4.0, 6.0), (6.0, 6.0), 0.0, 2.0);
+        let said = h.rules();
+        assert!(!said.contains(&"roof_in_walls"), "{said:?}");
+    }
+
+    #[test]
+    fn a_flat_roof_beside_a_taller_wall_is_no_fault() {
+        let mut h = House::new();
+        let l = h.ed.level;
+        h.walls(l, [0.0, 0.0, 10.0, 6.0], 6.0);
+        for (a, b) in [((10.0, 0.0), (14.0, 0.0)), ((14.0, 0.0), (14.0, 6.0)), ((14.0, 6.0), (10.0, 6.0))] {
+            h.wall(l, a, b, 0.0, 3.0);
+        }
+        h.roof(l, [0.0, 0.0, 10.0, 6.0], 6.0, None);
+        h.roof(l, [10.0, 0.0, 14.0, 6.0], 3.0, None);
+        let said = h.rules();
+        assert!(said.is_empty(), "{said:?}");
+    }
+
+    #[test]
+    fn an_entrance_of_a_raised_ground_floor_over_a_basement_is_no_fault() {
+        let mut h = House::new();
+        let l = h.ed.level;
+        let below = h.ed.model.add_level("Basement", -2.0).unwrap();
+        h.walls(below, [0.0, 0.0, 10.0, 6.0], 2.8);
+        let wall = h.wall(l, (0.0, 0.0), (10.0, 0.0), 0.8, 3.0);
+        for (a, b) in [((10.0, 0.0), (10.0, 6.0)), ((10.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))] {
+            h.wall(l, a, b, 0.8, 3.0);
+        }
+        let door = OpeningSpec { along: 4.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+        h.ed.model.add_opening(wall, &door).unwrap();
+        let said = h.rules();
+        assert!(!said.contains(&"door_to_air"), "{said:?}");
+    }
 }
