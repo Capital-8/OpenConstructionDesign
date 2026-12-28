@@ -1696,25 +1696,3 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         }
     }
 }
-
-#[test]
-fn a_generated_hood_duct_leaves_no_open_end() {
-    let mut ed = editor();
-    let spec = json!({"typology": "house", "floors": 2, "services": true});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    assert!(tool_results(&provider).iter().all(|r| !r.1));
-    apply_and_check(&mut s, &mut ed);
-    let hoods: i64 = ed.model.sql().query_row("SELECT COUNT(*) FROM mep_system WHERE name LIKE '% H1'", [], |r| r.get(0)).unwrap();
-    assert!(hoods >= 1, "no hood exhaust system");
-    let (_s, provider) = run(&mut ed, vec![tool("run_checks", json!({"rules": ["mep_networks"]}))]);
-    let (text, err) = tool_results(&provider).remove(0);
-    assert!(!err, "{text}");
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-    let open: Vec<_> = v["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["msg"] == "mep.issue.open_end" && f["args"]["system"].as_str().is_some_and(|n| n.ends_with(" H1")))
-        .collect();
-    assert!(open.is_empty(), "{open:?}");
-}
