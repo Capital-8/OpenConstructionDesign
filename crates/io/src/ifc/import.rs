@@ -142,6 +142,8 @@ pub struct ImportReport {
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// IFC classes of component categories the file chose and this project did not take.
+    pub classes_left: ddc_model::ClassTable,
     /// "how the phase was chosen" → count of elements.
     pub phases: BTreeMap<String, usize>,
     /// Class → products the file places in no storey, put on one by their height.
@@ -187,6 +189,10 @@ impl ImportReport {
         }
         for (how, n) in &self.phases {
             v.push(crate::words::said("io.w.ifcImpPhaseLine", &[("n", &n.to_string()), ("how", how)]));
+        }
+        if !self.classes_left.is_empty() {
+            let list: Vec<String> = self.classes_left.iter().map(|(c, i)| format!("{c}: {i}")).collect();
+            v.push(crate::words::said("io.w.ifcImpClassesLeft", &[("list", &list.join(", "))]));
         }
         if self.open_joints > 0 {
             v.push(crate::words::said(
@@ -603,6 +609,8 @@ pub struct Plan {
     /// Source entities and relations the plan has no place for.
     pub foreign: Vec<crate::ifc::foreign::Unit>,
     pub loads: loads::PLoads,
+    /// IFC class the file's project chose for a component category.
+    pub comp_classes: ddc_model::ClassTable,
     /// Materials with a colour or physical values; they become rows only when the name is new.
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
@@ -2548,6 +2556,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             done.insert(id);
             // a component that lies in the building or the site itself, like any other product
             let z = f.get(id).and_then(|e| rd.product_frame(e).ok()).map_or(0.0, |fr| fr.o[2]);
+            if let (Some(cat), Some(class)) = (kv.get("Category"), kv.get("IfcClass")) {
+                pl.comp_classes.entry(cat.clone()).or_insert_with(|| class.clone());
+            }
             let storey = storey_of(id);
             let level = level_for(&mut pl, storey, z);
             match component(&kv, Some(level), &hosts) {

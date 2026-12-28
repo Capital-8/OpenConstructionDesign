@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} prvků: délky převedeny z palců na metry",
  "io.w.ifcImpFeet": "{n} prvků: délky převedeny ze stop na metry",
  "io.w.ifcImpByHeight": "{n} {class}: nejsou v žádném podlaží souboru, zařazeny do podlaží podle výšky",
+ "io.w.ifcImpClassesLeft": "Třídy IFC zvolené v souboru nebyly převzaty, tento projekt má komponenty nebo vlastní volbu: {list}",
  "io.w.ifcImpPhaseLine": "{n} prvků: {how}",
  "io.w.ifcImpOpenJoints": "{n} míst: trasy potrubí nebo vzduchovodů se setkávají bez tvarovky v souboru, ponechány jako samostatné trasy s otevřeným spojem a bez přidaného kolena (pro spojení dvou tras vymažte jejich vlastnost {property})",
  "io.w.ifcImpStatusIn": "stav {status} v souboru",

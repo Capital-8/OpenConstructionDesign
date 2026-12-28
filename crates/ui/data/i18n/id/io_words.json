@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elemen: panjang dikonversi dari inci ke meter",
  "io.w.ifcImpFeet": "{n} elemen: panjang dikonversi dari kaki ke meter",
  "io.w.ifcImpByHeight": "{n} {class}: tidak berada di lantai mana pun dalam file, ditempatkan pada lantai berdasarkan ketinggian",
+ "io.w.ifcImpClassesLeft": "Kelas IFC yang dipilih dalam file tidak diambil, proyek ini memiliki komponen atau pilihannya sendiri: {list}",
  "io.w.ifcImpPhaseLine": "{n} elemen: {how}",
  "io.w.ifcImpOpenJoints": "{n} tempat: jalur pipa atau duct bertemu tanpa fitting dalam file, dipertahankan sebagai jalur terpisah dengan sambungan terbuka tanpa menambah elbow (untuk menyambung dua jalur, kosongkan properti {property} miliknya)",
  "io.w.ifcImpStatusIn": "status {status} dalam file",

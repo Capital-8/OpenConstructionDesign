@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementi: lunghezze convertite da pollici a metri",
  "io.w.ifcImpFeet": "{n} elementi: lunghezze convertite da piedi a metri",
  "io.w.ifcImpByHeight": "{n} {class}: in nessun piano del file, collocati su un piano in base all'altezza",
+ "io.w.ifcImpClassesLeft": "Le classi IFC scelte nel file non sono state riprese, questo progetto ha componenti o una scelta propria: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementi: {how}",
  "io.w.ifcImpOpenJoints": "{n} punti: tratti di tubazione o canale si incontrano senza raccordo nel file, mantenuti come tratti separati con un giunto aperto e senza aggiungere curve (per unirne due, cancellare la loro proprietà {property})",
  "io.w.ifcImpStatusIn": "stato {status} nel file",

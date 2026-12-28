@@ -129,6 +129,9 @@ use crate::Error;
 /// its `min_reader` to 68.
 /// 69 - depth of a door or window in its wall and the overlap of the wall on its frame
 /// `opening.reveal` (additive, nullable: empty keeps the place and hole of older files, `opening_reveal::migrate`).
+/// 70 - formula, default value and tooltip of project parameters (`pparam.formula`, `dflt`, `tip`) and
+/// the types angle, material, reference (additive, `params::migrate`). A file that uses a formula, a
+/// default or one of these types raises its `min_reader` to [`crate::params::EXT_READER`], by trigger.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -143,7 +146,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -553,6 +556,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::view_hand::migrate(&tx)?;
     crate::mass::turned_migrate(&tx)?;
     crate::roof_host::migrate(&tx)?;
+    crate::params::migrate(&tx)?;
     tx.execute(
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \
@@ -574,6 +578,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         crate::annot::hand_claim(&tx)?;
         crate::mass::turned_claim(&tx)?;
         crate::roof_host::claim(&tx)?;
+        crate::params::claim(&tx)?;
         // and the one a solid with edged form made
         tx.execute(
             "UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66 \

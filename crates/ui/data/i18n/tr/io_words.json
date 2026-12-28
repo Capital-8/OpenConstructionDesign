@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} eleman: uzunluklar inçten metreye dönüştürüldü",
  "io.w.ifcImpFeet": "{n} eleman: uzunluklar fitten metreye dönüştürüldü",
  "io.w.ifcImpByHeight": "{n} {class}: dosyanın hiçbir katında yok, yüksekliğe göre bir kata yerleştirildi",
+ "io.w.ifcImpClassesLeft": "Dosyada seçilen IFC sınıfları alınmadı, bu projede bileşenler veya kendi seçimi var: {list}",
  "io.w.ifcImpPhaseLine": "{n} eleman: {how}",
  "io.w.ifcImpOpenJoints": "{n} yer: boru veya kanal hatları dosyada bağlantı parçası olmadan buluşuyor, dirsek eklenmeden açık derzli ayrı hatlar olarak bırakıldı (ikisini birleştirmek için {property} özelliklerini temizleyin)",
  "io.w.ifcImpStatusIn": "dosyadaki durum: {status}",
