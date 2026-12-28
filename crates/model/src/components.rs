@@ -1136,6 +1136,24 @@ pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
     Ok(id)
 }
 
+/// The family [`family_into`] would answer with; `None` when it would add one.
+pub(crate) fn family_known(db: &Connection, def: &str) -> Result<Option<i64>, Error> {
+    let def = &*ddc_geom::component::name::canon(def);
+    let f = Family::parse(def).map_err(fam_err)?;
+    let mut name = f.name.clone();
+    for k in 2.. {
+        let same: Option<(i64, String)> = db
+            .query_row("SELECT id, def FROM comp_family WHERE name=?1", [&name], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        match same {
+            Some((id, d)) if d == def => return Ok(Some(id)),
+            Some(_) => name = format!("{} ({k})", f.name),
+            None => break,
+        }
+    }
+    Ok(None)
+}
+
 /// One family per `uid` in a project: a text whose uid another family already holds (a copy
 /// saved under a new name) gets a fresh uid derived from its own text.
 fn unique_uid(db: &Connection, def: &str) -> Result<String, Error> {

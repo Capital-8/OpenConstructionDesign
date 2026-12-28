@@ -152,6 +152,7 @@ thread_local! {
     static STATS: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
     static VERIFY: Cell<bool> = const { Cell::new(false) };
     static NEAR: Cell<u64> = const { Cell::new(0) };
+    static WALLS: Cell<u64> = const { Cell::new(0) };
 }
 
 fn env_on(name: &str) -> bool {
@@ -185,6 +186,12 @@ pub(crate) fn stats() -> (u64, u64) {
 #[cfg(test)]
 pub(crate) fn near_passes() -> u64 {
     NEAR.with(Cell::get)
+}
+
+/// Thread counter: walls partial regenerations measured anew.
+#[cfg(test)]
+pub(crate) fn walls_redone() -> u64 {
+    WALLS.with(Cell::get)
 }
 
 /// Compare every partial regeneration with a full one in this thread (tests).
@@ -696,7 +703,8 @@ impl Plan {
             }
             match t {
                 "wall" => p.walls.extend(ids),
-                "opening" => openings.extend(ids),
+                // its key is the opening: the component a reveal reads its frame from came or went
+                "opening" | "opening_comp" => openings.extend(ids),
                 "room" => p.rooms.extend(ids),
                 "room_sep" => seps.extend(ids),
                 "slab" => p.slab_rows.extend(ids),
@@ -719,6 +727,14 @@ impl Plan {
             p.walls
                 .extend(now.into_iter().chain(idx.opening_wall.get(&o).copied()));
             p.now.push((Map::Opening, o, now));
+        }
+        // a component moved or given another type alone still shapes the hole of its reveal
+        for &c in &p.comps {
+            p.walls.extend(many(
+                db,
+                "SELECT o.wall FROM opening_comp l JOIN opening o ON o.id=l.opening WHERE l.comp=?1 AND o.reveal IS NOT NULL",
+                c,
+            )?);
         }
         for &r in &p.rooms {
             let now = one(db, "SELECT level FROM room WHERE id=?1", r)?;
@@ -1047,6 +1063,7 @@ fn rewrite_walls(db: &Connection, p: &Plan, idx: &mut Index) -> Result<Vec<Vec<W
         }
     }
     let done: HashSet<i64> = out.iter().flatten().map(|l| l.0).collect();
+    WALLS.with(|n| n.set(n.get() + done.len() as u64));
     let mut hit = BTreeSet::new();
     if !p.col_hits.is_empty() {
         load_levels(db, idx, &p.col_hits)?;

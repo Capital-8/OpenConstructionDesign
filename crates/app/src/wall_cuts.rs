@@ -417,6 +417,20 @@ impl WallCuts {
         v
     }
 
+    /// The body the model makes of a wall with a reveal, by the text of all it reads.
+    pub fn revealed(&self, wall: usize, text: &str, make: impl FnOnce() -> ddc_model::RevealParts) -> Arc<ddc_model::RevealParts> {
+        let key = || {
+            let mut k = Key::new(5, Tol::default());
+            k.n(text.len());
+            k.0.extend(text.as_bytes().chunks(8).map(|c| c.iter().fold(0, |w, &b| (w << 8) | u64::from(b))));
+            k
+        };
+        let words = |p: &ddc_model::RevealParts| {
+            p.as_ref().map_or(4, |p| p.iter().flat_map(|(_, b)| &b.polys).map(|f| 3 * f.pts.len() + 14).sum())
+        };
+        self.kept(Some(wall), key, words, make)
+    }
+
     /// [`cut_prism`] by the cutters that reach the piece, the only ones it reads.
     fn piece(&self, wall: Option<usize>, ring: &[V2], (zb, zt): (f64, f64), cutters: &[&Cutter], tol: Tol) -> Piece {
         let live = live_cutters(ring, zb, zt, cutters, tol);

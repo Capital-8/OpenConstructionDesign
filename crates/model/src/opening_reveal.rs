@@ -126,6 +126,7 @@ pub enum RevealRefusal {
 }
 
 /// The hole of one opening with a reveal row.
+#[derive(Debug)]
 pub(crate) struct WallReveal {
     pub wall: i64,
     pub opening: i64,
@@ -246,10 +247,14 @@ pub(crate) fn place_fills(db: &Connection) -> Result<(), Error> {
         )?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
         .collect::<Result<_, _>>()?;
+    let mut frames: HashMap<i64, f64> = HashMap::new();
     for (wall, text, comp, y, ctype) in rows {
         let Some(r) = OpeningReveal::parse(&text).filter(|r| r.from.is_some()) else { continue };
         let (offset0, thick) = wall_frame(db, wall)?;
-        let frame = frame_depth(db, ctype)?.unwrap_or(0.0);
+        let frame = match frames.get(&ctype) {
+            Some(f) => *f,
+            None => *frames.entry(ctype).or_insert(frame_depth(db, ctype)?.unwrap_or(0.0)),
+        };
         let to = r.middle(offset0, &thick, frame).map(|to| kept_in(to, offset0, &thick, frame));
         if let Some(to) = to.filter(|to| (to - y).abs() > EPS) {
             db.execute("UPDATE comp SET y=?2 WHERE id=?1", params![comp, to])?;
@@ -268,9 +273,14 @@ pub(crate) fn cutters(db: &Connection) -> Result<Vec<(i64, i64)>, Error> {
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let mut out = vec![];
+    let mut types: HashMap<i64, bool> = HashMap::new();
     for (comp, wall, wtype, text) in rows {
         let Some(r) = OpeningReveal::parse(&text) else { continue };
-        if !r.laps.is_zero() || returns(&crate::wall_edit::structure_of(db, wtype, 1.0)?) {
+        let back = match types.get(&wtype) {
+            Some(b) => *b,
+            None => *types.entry(wtype).or_insert(returns(&crate::wall_edit::structure_of(db, wtype, 1.0)?)),
+        };
+        if !r.laps.is_zero() || back {
             out.push((comp, wall));
         }
     }
@@ -539,14 +549,20 @@ impl Model {
     /// The reveal of the opening with its frame's middle moved to `y` from the axis, and the place
     /// it gets: kept between the wall faces, to 0.1 mm; what the depth is measured from stays (the axis when nothing was set).
     pub fn opening_reveal_at(&self, id: i64, y: f64) -> Result<(OpeningReveal, f64), Error> {
-        let (wall, kind): (i64, String) =
-            self.db.query_row("SELECT wall, kind FROM opening WHERE id=?1", [id], |x| Ok((x.get(0)?, x.get(1)?)))?;
+        let (wall, plain) = self.db.query_row(
+            "SELECT wall, along, width, sill, height, kind FROM opening WHERE id=?1",
+            [id],
+            |x| {
+                let o = crate::OpeningSpec { along: x.get(1)?, width: x.get(2)?, sill: x.get(3)?, height: x.get(4)?, kind: x.get(5)? };
+                Ok((x.get::<_, i64>(0)?, o))
+            },
+        )?;
         let (offset0, thick) = wall_frame(&self.db, wall)?;
         let total: f64 = thick.iter().sum();
         // a plain one gets its frame together with its first depth
         let frame = match self.opening_frame_place(id)? {
             Some(p) => p.frame,
-            None => crate::opening_comp::plain_frame(&kind).unwrap_or(0.0),
+            None => crate::opening_comp::plain_frame(&self.db, &plain)?.unwrap_or(0.0),
         };
         let half = (frame / 2.0).min(total / 2.0);
         let y = between(y, offset0 + half, offset0 + total - half);
@@ -587,11 +603,26 @@ impl Model {
     }
 
     /// `joined_parts` of [`Self::walls_with_reveal`], the joins of the level worked out once.
-    #[allow(clippy::type_complexity)]
-    pub fn reveal_wall_parts(&self, level: i64) -> Result<HashMap<i64, Result<Vec<ElementPart>, String>>, Error> {
+    /// `kept(wall, key, build)` gives the body it has for an equal key or takes a new one from `build`.
+    pub fn reveal_wall_parts<T>(
+        &self,
+        level: i64,
+        kept: &mut dyn FnMut(i64, String, &mut dyn FnMut() -> RevealParts) -> T,
+    ) -> Result<HashMap<i64, T>, Error> {
+        let mut out = HashMap::new();
+        if !any(&self.db)? {
+            return Ok(out);
+        }
         let mut bulk = Bulk::many();
-        let walls = self.walls_with_reveal(level)?;
-        Ok(walls.into_iter().map(|w| (w, self.joined_parts_with("wall", w, &mut bulk).map_err(|e| e.to_string()))).collect())
+        let elevated = bulk.level_walls(&self.db, level)?;
+        let mut walls: Vec<i64> = elevated.reveals.iter().filter(|r| r.cells.is_ok()).map(|r| r.wall).collect();
+        walls.dedup();
+        for w in walls {
+            let key = crate::mass::revealed_key(&self.db, level, w, &mut bulk)?;
+            let mut build = || self.joined_parts_with("wall", w, &mut bulk).map_err(|e| e.to_string());
+            out.insert(w, kept(w, key, &mut build));
+        }
+        Ok(out)
     }
 
     /// The open space of the openings of `wall` whose hole is not one box: (opening, boxes from
@@ -629,6 +660,9 @@ impl Model {
         Ok(out)
     }
 }
+
+/// Layers of a wall with its holes, or why they cannot be built.
+pub type RevealParts = Result<Vec<ElementPart>, String>;
 
 /// Boxes `[u0, s0, z0, u1, s1, z1]` in the frame of a wall.
 pub type RevealBoxes = Vec<[f64; 6]>;
