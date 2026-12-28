@@ -314,6 +314,11 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
+/// Dimensions selected in the active plan viewport of the open sheet.
+pub(crate) fn selected_dims() -> Vec<i64> {
+    with(|s| s.ann.dims.ids())
+}
+
 /// The print window is open.
 pub(crate) fn printing() -> bool {
     with(|s| s.print.is_some())
@@ -1258,6 +1263,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 h,
                 rot,
                 s,
+                rgb,
                 layer,
             } => {
                 let px = *h as f32 * k;
@@ -1268,11 +1274,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 if !rect.expand(px * 20.0).contains(p) {
                     continue;
                 }
-                let g = painter.layout_no_wrap(
-                    s.clone(),
-                    egui::FontId::proportional(px),
-                    tone(layer_color(t, *layer)),
-                );
+                let ink = rgb.map_or_else(|| layer_color(t, *layer), |c| Color32::from_rgb(c[0], c[1], c[2]));
+                let g = painter.layout_no_wrap(s.clone(), egui::FontId::proportional(px), tone(ink));
                 let a = -(*rot as f32).to_radians();
                 let asc = px * 0.9;
                 let tl = p + Vec2::new(asc * a.sin(), -asc * a.cos());

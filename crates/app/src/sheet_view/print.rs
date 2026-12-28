@@ -91,6 +91,7 @@ struct PaperText {
     px: f32,
     angle: f32,
     s: String,
+    rgb: Option<[u8; 3]>,
 }
 
 impl Print {
@@ -889,7 +890,7 @@ fn build_page(c: Composed) -> PreviewPage {
                     shapes.push(Prim::Fill(mesh));
                 }
             }
-            Mark::Text { pos, h, rot, s, .. } => {
+            Mark::Text { pos, h, rot, s, rgb, .. } => {
                 let px = h as f32 * k;
                 if px < 0.05 {
                     continue;
@@ -897,7 +898,7 @@ fn build_page(c: Composed) -> PreviewPage {
                 let angle = -(rot as f32).to_radians();
                 let asc = px * 0.9;
                 let at = sp(&pos).to_vec2() + Vec2::new(asc * angle.sin(), -asc * angle.cos());
-                texts.push(PaperText { at, px, angle, s });
+                texts.push(PaperText { at, px, angle, s, rgb });
             }
         }
     }
@@ -947,6 +948,7 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
         if px < 2.0 {
             continue;
         }
+        let ink = t.rgb.map_or(ink, |c| Color32::from_rgb(c[0], c[1], c[2]));
         let g = painter.layout_no_wrap(t.s.clone(), egui::FontId::proportional(px), ink);
         let origin = at(Pos2::ZERO + t.at);
         painter.add(egui::epaint::TextShape::new(origin, g, ink).with_angle(t.angle));

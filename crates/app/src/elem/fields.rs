@@ -1585,6 +1585,23 @@ fn anno_ts_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     m.set_anno_styles(id, ts, ls)
 }
 
+fn anno_ds_get(m: &Model, id: i64) -> Result<String, Error> {
+    let a = m.anno(id)?;
+    if !matches!(a.shape, AnnoShape::Dims { .. }) {
+        return none("only a dimension chain has it");
+    }
+    Ok(a.dim.map_or_else(|| "none".into(), |s| s.name.clone()))
+}
+
+fn anno_ds_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if !matches!(m.anno(id)?.shape, AnnoShape::Dims { .. }) {
+        return none("only a dimension chain has it");
+    }
+    let all: Vec<(i64, String)> = m.dim_styles()?.into_iter().map(|s| (s.id, s.name)).collect();
+    let s = style_of(&all, t, "dimension style")?;
+    m.set_dim_style(s, &[], &[id]).map(|_| ())
+}
+
 fn anno_ls_get(m: &Model, id: i64) -> Result<String, Error> {
     if anno_texty(m, id)? {
         return none("a text note or a spot has a text style");
@@ -2128,6 +2145,7 @@ pub static FIELDS: &[Field] = &[
     field!("anno", "boundary", "yesno", "", [], anno_boundary_get, anno_boundary_set),
     field!("anno", "text_style", "text", "style name or none", ["text_style"], anno_ts_get, anno_ts_set),
     field!("anno", "line_style", "text", "style name or none", ["line_style"], anno_ls_get, anno_ls_set),
+    field!("anno", "dim_style", "text", "style name or none", ["dim_style"], anno_ds_get, anno_ds_set),
 ];
 
 /// Stored columns shown under another name.
@@ -2240,6 +2258,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("anno", "kind", "a note keeps its kind: draw the other one"),
     ("anno", "text_style", "only a text note or a spot has it: set line_style"),
     ("anno", "line_style", "a text note or a spot has a text style: set text_style"),
+    ("anno", "dim_style", "only a dimension chain has it"),
     ("anno", "data", "set text, align, mark, boundary, points or closed, or edit the note on the plan"),
 ];
 
