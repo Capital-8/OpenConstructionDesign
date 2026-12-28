@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Spațiu liber capac peste acoperiș în pantă",
  "gen.rule.fire.stair_head.roof_clear.desc": "Înălțimea liberă a capacului unui acces la terasă deasupra celui mai înalt punct al acoperișului pe care îl traversează.",
  "gen.why.e.fire_exits": "nivelul {k}: {people} ocupanți necesită {n} ieșiri late de {w} m în total; are {have}",
- "gen.why.e.end_stairs": "{n} scări: câte una la fiecare capăt de coridor unde parcursul, ieșirile, fundăturile sau lățimea scării nu erau suficiente cu una singură. Se adaugă una și acolo unde, la pierderea unui loc de scară, ar rămâne prea puține ieșiri sau prea puțină lățime (ipoteza noastră)",
+ "gen.why.e.end_stairs": "{n} scări: câte una la fiecare capăt de coridor unde parcursul, ieșirile, fundăturile sau lățimea scării nu erau suficiente cu una singură",
  "gen.why.e.fire_walls": "{n} piese de perete antifoc de {min} min: compartimente de cel mult {area} m2",
  "gen.why.e.stair_enclosure": "{n} pereți de închidere a scării cu clasa de {min} min",
  "gen.why.e.fix_stair_capacity": "scări suficient de late pentru ocupanții nivelului deservit",

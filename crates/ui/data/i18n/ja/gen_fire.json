@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "勾配屋根上の屋根キャップクリアランス",
  "gen.rule.fire.stair_head.roof_clear.desc": "階段室の屋根が貫通する屋根最高点より上の有効高さ。",
  "gen.why.e.fire_exits": "{k} 階: 居住者 {people} 人には幅 {w} m の出口が合計 {n} 箇所必要です。現状は {have} 箇所",
- "gen.why.e.end_stairs": "階段 {n} 本: 1本では移動距離、出口、行き止まり、階段幅が不足した各廊下端に1本ずつ。階段の位置が1か所失われると出口または幅が不足する場合にも1本追加します (独自の仮定)",
+ "gen.why.e.end_stairs": "階段 {n} 本: 1本では移動距離、出口、行き止まり、階段幅が不足した各廊下端に1本ずつ",
  "gen.why.e.fire_walls": "{min} 分の防火壁 {n} 枚: 区画は最大 {area} m2",
  "gen.why.e.stair_enclosure": "耐火性能 {min} 分の階段囲い壁 {n} 枚",
  "gen.why.e.fix_stair_capacity": "階段が受け持つ階の居住者に十分な幅",

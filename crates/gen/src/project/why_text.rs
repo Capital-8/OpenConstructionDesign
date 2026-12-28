@@ -80,7 +80,7 @@ pub const EN: &[(&str, &str)] = &[
     ("one_level", "one level: {why}"),
     ("exits", "{n} exit(s): {grade} at grade, {ramp} by ramp, {steps} by steps"),
     ("fire_exits", "storey {k}: {people} occupant(s) need {n} exit(s) {w} m wide in all; it has {have}"),
-    ("end_stairs", "{n} stairs: one at each corridor end where travel, exits, dead ends or stair width fell short with one. One is also added where too few exits or too little width would be left with one stair place lost (our own assumption)"),
+    ("end_stairs", "{n} stairs: one at each corridor end where travel, exits, dead ends or stair width fell short with one"),
     ("fire_walls", "{n} fire wall piece(s) of {min} min: compartments of at most {area} m2"),
     ("stair_enclosure", "{n} stair enclosure wall(s) rated {min} min"),
     ("asm_wall", "exterior walls {t} m thick with {ins} m of insulation: U {u} W/m2K, at most {lim}"),

@@ -1859,7 +1859,7 @@ pub(super) fn build_bar_dry(spec: &ProjectSpec) -> Result<GProject, GenError> {
 }
 
 /// A bar with its core stair and at most `ends` end stairs, for wings whose joined floor
-/// shares the stairs. `east`: a single end stair prefers the east end to the west one.
+/// shares the stairs. `east`: a single end stair stands at the east end, not the west one.
 pub(super) fn build_bar_ends(spec: &ProjectSpec, ends: usize, east: bool) -> Result<GProject, GenError> {
     bar(spec, true, ends, east)
 }
@@ -1896,34 +1896,24 @@ fn bar(spec: &ProjectSpec, vent: bool, ends: usize, east: bool) -> Result<GProje
     }
 }
 
-/// The core or deep plan with the stairs its occupants need: the core stair alone, then one at a
-/// corridor end (the preferred one, or the other when only that stands apart from the core stair),
-/// then at both, while a storey above ground falls short of exits, stair
+/// The core or deep plan with the stairs its occupants need: the core stair alone, then one at the
+/// west corridor end, then at both, while a storey above ground falls short of exits, stair
 /// width, exit spacing, travel or dead ends (`egress.stairs_max` in all); stairs still too
 /// narrow then widen up to the stair width rule's range. A variant that does not fit keeps
 /// the last that did, and the reply says why (`fire.head_issues`).
 fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize, east: bool) -> Result<GProject, GenError> {
     let mut p = build_plan(spec, plan, false, 0)?;
     let mut ends = 0;
-    let mut at = 0;
     let most = (rule("egress.stairs_max") as usize).min(1 + cap);
     for e in 1..=2usize {
         if 1 + e > most || !super::fire::stairs_short(spec, &p) {
             break;
         }
-        let (first, other) = if east { (EAST, 1) } else { (1, EAST) };
-        let pick = if e == 1 { first } else { e };
-        match build_plan(spec, plan, false, pick) {
+        let at = if east && e == 1 { EAST } else { e };
+        match build_plan(spec, plan, false, at) {
             Ok(q) => {
-                (p, at, ends) = (q, pick, e);
-                // beside the core stair it would be lost together with it
-                if e == 1 && !super::fire::stairs_apart(spec, &p) {
-                    if let Ok(q) = build_plan(spec, plan, false, other) {
-                        if super::fire::stairs_apart(spec, &q) {
-                            (p, at) = (q, other);
-                        }
-                    }
-                }
+                p = q;
+                ends = e;
             }
             Err(x) => {
                 p.fire.head_issues.push(format!("no room for end stair {e}, the plan keeps {} stair(s): {x}", 1 + ends));
@@ -1936,7 +1926,7 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize, east: b
         let cap = super::rules::def(id).map_or(spec.stair_width, |d| d.max);
         let wide = ProjectSpec { stair_width: need, ..spec.clone() };
         if wide.stair_width <= cap && wide.stair_width > spec.stair_width {
-            match build_plan(&wide, plan, false, at) {
+            match build_plan(&wide, plan, false, if east && ends == 1 { EAST } else { ends }) {
                 Ok(q) => p = GProject { fire: p.fire, ..q },
                 Err(x) => p.fire.head_issues.push(format!("stairs {need:.2} m wide do not fit, they keep {:.2} m: {x}", spec.stair_width)),
             }

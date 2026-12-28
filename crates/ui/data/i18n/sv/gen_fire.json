@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Takets frigång över sadeltak",
  "gen.rule.fire.stair_head.roof_clear.desc": "Fri höjd på ett trapphuvuds tak över takets högsta punkt som det går igenom.",
  "gen.why.e.fire_exits": "våning {k}: {people} person(er) behöver {n} utgång(ar) på totalt {w} m bredd; den har {have}",
- "gen.why.e.end_stairs": "{n} trappor: en vid varje korridorände där gångavstånd, utgångar, återvändsgränder eller trappbredd inte räckte med en. En läggs också till där förlusten av en trapplats skulle lämna för få utgångar eller för liten bredd (vårt eget antagande)",
+ "gen.why.e.end_stairs": "{n} trappor: en vid varje korridorände där gångavstånd, utgångar, återvändsgränder eller trappbredd inte räckte med en",
  "gen.why.e.fire_walls": "{n} brandvägg(ar) på {min} min: brandceller på högst {area} m²",
  "gen.why.e.stair_enclosure": "{n} trapphusvägg(ar) klassade {min} min",
  "gen.why.e.fix_stair_capacity": "trappor tillräckligt breda för personerna på våningen de betjänar",
