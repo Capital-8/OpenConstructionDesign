@@ -986,7 +986,7 @@ mod tests {
         let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
         gs[0].fixed = true;
         gs[0].custom = sec_of_profile(&P::Tube { w: Len::m(0.2), h: Len::m(0.2), t: Len::m(0.008) });
-        let crit = Crit { nodes: vec![tip], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+        let crit = Crit { nodes: vec![tip], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
         let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         d
