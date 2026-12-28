@@ -635,6 +635,89 @@ fn a_drag_of_the_view_cube_turns_around_the_selection() {
     assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
 }
 
+/// The compass ring turns the view around the same pivot, not around the camera's target.
+#[test]
+fn a_drag_of_the_compass_ring_turns_around_the_selection() {
+    use crate::view3d::cube::{center, grab_at, Grab};
+    let (mut r, a, _) = two_walls(Scheme::Pro, 8.0);
+    r.ed.selection = vec![Sel::Wall(a)];
+    r.frame(vec![]);
+    let c = center(r.view.e3.rect.unwrap());
+    let on_ring: Vec<f32> = (0..400).map(|k| k as f32 * 0.5).filter(|d| grab_at(*d, false) == Some(Grab::Ring)).collect();
+    let far = on_ring[on_ring.len() / 2];
+    // between two letters of the compass
+    let at = |deg: f32| c + egui::vec2(deg.to_radians().cos(), deg.to_radians().sin()) * far;
+    let px = |r: &Rig| r.screen(1.5, 0.0, 1.5);
+    let (yaw, mark) = (r.cam().0, px(&r));
+    r.frame(vec![Event::PointerMoved(at(20.0))]);
+    r.frame(vec![Rig::btn(at(20.0), PointerButton::Primary, true, Modifiers::NONE)]);
+    let mut pivot = None;
+    for k in 1..=5 {
+        r.frame(vec![Event::PointerMoved(at(20.0 + 8.0 * k as f32))]);
+        pivot = pivot.or(r.view.nav.pivot);
+    }
+    r.frame(vec![Rig::btn(at(60.0), PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert!((r.cam().0 - yaw).abs() > 0.3, "the ring did not turn the view");
+    assert!(near_xy(pivot.expect("a pivot"), 1.5, 0.0), "{pivot:?}");
+    assert!(px(&r).distance(mark) < 25.0, "the wall ran away: {mark:?} to {:?}", px(&r));
+}
+
+/// A walker before the first wall, looking along y.
+fn walker(r: &mut Rig) {
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch, c.distance) = (-std::f32::consts::FRAC_PI_2, 0.0, 6.0);
+    c.target = Vec3::new(1.5, 0.0, 1.5);
+    r.frame(vec![]);
+    r.view.nav.toggle_walk(&mut r.view.camera);
+    r.frame(vec![]);
+    assert!(r.view.nav.walk.is_some() && r.view.camera.distance <= 1.0);
+}
+
+/// After a walk the target is what one looks at: a pan, a turn and the wheel are in its scale.
+#[test]
+fn leaving_a_walk_aims_at_what_is_seen_and_keeps_the_picture() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    walker(&mut r);
+    let (eye, mark) = (r.view.camera.eye(), r.screen(0.5, 0.0, 1.0));
+    r.frame(vec![Rig::key(Key::Escape, true, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert!(r.view.nav.walk.is_none());
+    let c = &r.view.camera;
+    assert!((c.eye() - eye).length() < 1e-2, "the eye moved: {eye} to {}", c.eye());
+    assert!((5.0..6.5).contains(&c.distance), "aims {} m ahead, the wall is 6 m away", c.distance);
+    assert!(r.screen(0.5, 0.0, 1.0).distance(mark) < 1.0);
+}
+
+/// A parallel view started from a walk shows what the walker saw, not a hand's breadth of it.
+#[test]
+fn a_parallel_view_from_a_walk_shows_the_same_wall() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    walker(&mut r);
+    let ends = |r: &Rig| r.screen(0.5, 0.0, 1.5).distance(r.screen(2.5, 0.0, 1.5));
+    let before = ends(&r);
+    crate::view3d::overlay::set_ortho(&mut r.view, &r.scene, true);
+    r.frame(vec![]);
+    assert!(r.view.camera.ortho && r.view.nav.walk.is_none());
+    assert!((ends(&r) / before - 1.0).abs() < 0.1, "{before} px before, {} after", ends(&r));
+    // and back again
+    crate::view3d::overlay::set_ortho(&mut r.view, &r.scene, false);
+    r.frame(vec![]);
+    assert!((ends(&r) / before - 1.0).abs() < 0.1, "{before} px before, {} after", ends(&r));
+}
+
+/// A parallel view fitted to a small model shows the parts added far away later.
+#[test]
+fn a_parallel_view_shows_what_was_added_after_the_fit() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 400.0);
+    let c = &mut r.view.camera;
+    (c.ortho, c.scene_radius, c.yaw, c.pitch) = (true, 3.0, std::f32::consts::FRAC_PI_2, 0.0);
+    c.target = Vec3::new(1.5, 0.0, 1.0);
+    r.frame(vec![]);
+    let z = r.view.camera.project(Vec3::new(1.5, 400.0, 1.0), 1.6).z;
+    assert!(z > 0.0 && z < 1.0, "the far wall is cut away: {z}");
+}
+
 /// A click on a handle of the section box is no click on the wall behind it.
 #[test]
 fn a_click_on_a_section_box_handle_selects_nothing() {

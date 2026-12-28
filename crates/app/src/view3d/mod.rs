@@ -448,10 +448,25 @@ impl Default for Nav {
     }
 }
 
+/// Turns the camera by `dyaw` radians around the vertical axis through `c`.
+pub(crate) fn turn_z(cam: &mut OrbitCamera, c: Vec3, dyaw: f32) {
+    cam.yaw += dyaw;
+    cam.target = c + ddc_render::glam::Quat::from_rotation_z(dyaw) * (cam.target - c);
+}
+
 impl Nav {
     /// The next frame reads the view's settings from the model again.
     pub(crate) fn reread_view(&mut self) {
         self.north_rev = u64::MAX;
+    }
+
+    /// Words, units and the compass of the main 3D view, for one drawn beside it.
+    pub(crate) fn share_words(&mut self, main: &Nav) {
+        if self.labels_lang != main.labels_lang {
+            self.labels = main.labels.clone();
+            self.labels_lang = main.labels_lang;
+        }
+        (self.units, self.north_deg) = (main.units, main.north_deg);
     }
 
     pub fn t<'a>(&'a self, k: &'a str) -> &'a str {
@@ -515,6 +530,8 @@ impl Nav {
     pub(crate) fn forget_element_state(&mut self) {
         self.set_view_hidden(HashSet::new());
         (self.current, self.temp, self.focus, self.level_view) = (None, None, None, None);
+        // a place in the closed project
+        self.home = None;
         self.rules.clear();
         self.pending.clear();
     }
@@ -594,9 +611,7 @@ impl Nav {
 
     /// Turns the camera by `dyaw` radians around the vertical axis through the model centre.
     pub fn spin(&self, cam: &mut OrbitCamera, dyaw: f32) {
-        let c = self.centre.unwrap_or(cam.target);
-        cam.yaw += dyaw;
-        cam.target = c + ddc_render::glam::Quat::from_rotation_z(dyaw) * (cam.target - c);
+        turn_z(cam, self.centre.unwrap_or(cam.target), dyaw);
     }
 
     /// Smooth transition to a pose.
@@ -939,30 +954,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
     // scene z is measured from the current level: on a level change the camera and box stay
     // in place in model coordinates
     let e = app.ed.scene_elevation();
-    if let Some(old) = app.view.nav.elevation {
-        let dz = (e - old) as f32;
-        if dz != 0.0 {
-            app.view.camera.target.z -= dz;
-            if let Some(b) = &mut app.view.section_box {
-                boxdrag::lower(b, dz);
-            }
-            if let Some(c) = &mut app.view.section_plane {
-                c.lower(dz);
-            }
-            if let Some(p) = &mut app.view.free {
-                p.lower(dz);
-            }
-            // the home view is also in model coordinates
-            if let Some((p, _)) = &mut app.view.nav.home {
-                p.target.z -= dz;
-            }
-            if let Some(f) = &mut app.view.nav.focus {
-                f.shift(dz);
-            }
-            app.view.nav.anim = None;
-        }
-    }
-    app.view.nav.elevation = Some(e);
+    app.view.rebase(e);
     focus::refresh(app);
     game_cut(app);
     crate::pointcloud::set_scene_z0(e);
@@ -1029,11 +1021,8 @@ fn h_xray(a: &mut EditorApp) {
     style(a, VisualStyle::XRay);
 }
 fn h_projection(a: &mut EditorApp) {
-    let c = &mut a.view.camera;
-    c.ortho = !c.ortho;
-    if c.ortho {
-        a.view.nav.walk = None;
-    }
+    let on = !a.view.camera.ortho;
+    overlay::set_ortho(&mut a.view, &a.scene, on);
     a.show_3d();
 }
 fn h_walk(a: &mut EditorApp) {
@@ -1049,7 +1038,7 @@ fn h_orbit_auto(a: &mut EditorApp) {
     n.auto_orbit = !n.auto_orbit;
     if n.auto_orbit {
         n.walk = None;
-        a.view.camera.ortho = false;
+        overlay::set_ortho(&mut a.view, &a.scene, false);
     }
     a.show_3d();
 }
