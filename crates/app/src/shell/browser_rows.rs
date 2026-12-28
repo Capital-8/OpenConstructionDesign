@@ -21,15 +21,17 @@ pub(super) enum LevelAct {
     Duplicate,
     Props,
     AreaPlan,
+    AreaScheme,
 }
 
 /// Rows of a level's context menu: action, icon, label key, command of the shortcut shown.
-pub(super) const LEVEL_ROWS: [(LevelAct, Option<&str>, &str, &str); 5] = [
+pub(super) const LEVEL_ROWS: [(LevelAct, Option<&str>, &str, &str); 6] = [
     (LevelAct::Open, Some("open"), "browser.level.open", crate::ctx_menu::OPEN),
     (LevelAct::Rename, None, "browser.rename", crate::ctx_menu::RENAME),
     (LevelAct::Edit, Some("level-edit"), "browser.level.edit", ""),
     (LevelAct::New, Some("level"), "browser.level.new", ""),
     (LevelAct::AreaPlan, None, "area_plan.menu", ""),
+    (LevelAct::AreaScheme, None, "area_scheme.menu", ""),
 ];
 
 impl EditorApp {
@@ -57,6 +59,12 @@ impl EditorApp {
             LevelAct::AreaPlan => {
                 self.open_level_plan(id);
                 if let Err(e) = self.ed.toggle_area_plan() {
+                    self.ed.status = Some(e.to_string());
+                }
+            }
+            LevelAct::AreaScheme => {
+                self.open_level_plan(id);
+                if let Err(e) = self.ed.toggle_area_scheme() {
                     self.ed.status = Some(e.to_string());
                 }
             }
