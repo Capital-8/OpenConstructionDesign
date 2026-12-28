@@ -123,6 +123,37 @@ pub(crate) fn boolean_facts(m: &ddc_model::Model, table: &str, id: i64) -> Optio
     (!v.is_empty()).then_some(J::Object(v))
 }
 
+/// One parameter with its form and value uncut; a list of rows comes from row `offset` on, as many
+/// rows as the reply holds.
+fn describe_one(c: &Core, a: &J, f: &Family, id: i64, rows: &[ParamRow]) -> Result<Done, String> {
+    let asked = a["name"].as_str().unwrap_or_default().trim();
+    let name = crate::elem::api::listed_name(&c.ed.model, f.table, id, asked).unwrap_or_else(|| asked.to_string());
+    let Some(r) = rows.iter().find(|r| r.name == name) else {
+        let have: Vec<String> = rows.iter().map(|r| fmt::text(&r.name)).collect();
+        return Err(format!("{}:{id} has no parameter {}; it has: {}", f.table, fmt::text(asked), ddc_ai::contract::words(&have)));
+    };
+    let mut o = Out::new(c.max_chars);
+    o.whole().put("ref", &json!(format!("{}:{id}", f.table))).put("name", &json!(r.name)).put("kind", &json!(r.kind));
+    o.put("unit", &json!(r.unit)).put("instance", &json!(r.instance)).put("editable", &json!(r.editable));
+    o.put("formula", &json!(r.formula)).put("origin", &json!(origin_word(r.origin)));
+    let value = r.value.as_deref().unwrap_or_default();
+    let list = serde_json::from_str::<Vec<J>>(value).ok().filter(|l| l.iter().all(|x| x.is_object() || x.is_array()));
+    match list.filter(|l| !l.is_empty()) {
+        Some(l) => {
+            let from = (a["offset"].as_u64().unwrap_or(0) as usize).min(l.len());
+            o.put("total", &json!(l.len())).put("offset", &json!(from));
+            let n = o.list("rows", &l[from..]);
+            if n == 0 && from < l.len() {
+                return Err(format!("row {from} of {} is too long for one answer", fmt::text(&name)));
+            }
+        }
+        None => {
+            o.put("value", &json!(r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX))));
+        }
+    }
+    Ok(o.finish().into())
+}
+
 pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::describe(c, w?, cx);
@@ -136,6 +167,9 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     }
     let (f, id) = elem_of(c, a)?;
     let rows = list(c, f, id)?;
+    if a["name"].is_string() {
+        return describe_one(c, a, f, id, &rows);
+    }
     let params: Vec<J> = rows
         .iter()
         .map(|r| {
@@ -147,7 +181,7 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                 "editable": r.editable,
                 "formula": r.formula,
                 "origin": origin_word(r.origin),
-                "value": r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX)),
+                "value": r.value,
             })
         })
         .collect();
@@ -180,6 +214,10 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         o.put("boolean", &v);
     }
     o.put("edit_by_parts", &json!(matches!(f.edit_parts, Cap::Yes(_))));
+    let long = |t: &str| t.chars().count() > fmt::TEXT_MAX;
+    if rows.iter().any(|r| long(&r.unit) || r.value.as_deref().is_some_and(long)) {
+        o.put("cut", &json!("long units and values are cut here: elem_describe with name reads one parameter whole, before it is changed"));
+    }
     o.list("params", &params);
     if let Some(inst) = part_inst(c, f, id) {
         let dims = m.family_part_dims(inst).unwrap_or_default();
@@ -292,8 +330,11 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let (was, unit) = (row.value.clone(), row.unit.clone());
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name: name.clone(), value, scope }))?;
-    let now = list(c, f, id)?.into_iter().find(|r| r.name == name).and_then(|r| r.value);
-    done.reply.text = with_json(&done.reply.text, "set", &set_facts(&name, was, now, &unit));
+    // the step is in the plan: a failed read back leaves its facts out, it is no error of the write
+    if let Ok(rows) = list(c, f, id) {
+        let now = rows.into_iter().find(|r| r.name == name).and_then(|r| r.value);
+        done.reply.text = with_json(&done.reply.text, "set", &set_facts(&name, was, now, &unit));
+    }
     if let Some(t) = reveal_not_built(&c.ed.model, f.table, id) {
         done.reply.text = with_json(&done.reply.text, "reveal_not_built", &json!(t));
     }
