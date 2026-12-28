@@ -70,8 +70,6 @@ pub struct PlanView {
     body_mesh: Option<Baked>,
     /// Off: every layer is painted shape by shape (reference for the cache tests).
     bake: bool,
-    /// Pan and zoom by the hand, for the kept layers.
-    motion: plan_bake::Motion,
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
     /// The level plan's crop region: frame, drag and the clip of what is drawn.
@@ -203,7 +201,6 @@ impl Default for PlanView {
             crop: Default::default(),
             body_mesh: None,
             bake: true,
-            motion: Default::default(),
         }
     }
 }
@@ -590,10 +587,6 @@ impl PlanView {
         // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
         // cursor, a double middle click fits the level
         let nav = crate::nav_cursor::nav_2d(&resp, ui, false, crate::nav_cursor::read_wheel_nav);
-        let in_motion = self.motion.on(ui.ctx());
-        if nav.zoom != 1.0 || nav.pan != Vec2::ZERO {
-            self.motion.note(ui.input(|i| i.time));
-        }
         self.center = self.center - v2(nav.pan.x as f64 / s, -nav.pan.y as f64 / s);
         if nav.zoom != 1.0 {
             (self.center, self.scale) = zoom_about(self.center, self.scale, nav.zoom as f64, to_w(nav.at));
@@ -954,9 +947,9 @@ impl PlanView {
         self.cull.refresh(cull_key, ed);
         // world view box, grown by the widest stroke/halo so edge items keep their lines
         let view_w = crate::plan_cull::view_bb(to_w(rect.left_top()), to_w(rect.right_bottom()), 12.0 / s);
-        // static layers are tessellated once: same inputs, same shapes, same pixels; a view on
-        // the move moves the mesh (`plan_bake`)
-        let place = Place { at: v2(cx, cy), scale: s, ppp, rect, motion: in_motion };
+        // static layers are tessellated once per scale: same inputs, same shapes, same pixels; a
+        // view moved by whole pixels moves the mesh
+        let place = Place { at: v2(cx, cy), scale: s, ppp, rect };
         let view_px = |grow: Vec2| {
             let r = rect.expand2(grow);
             crate::plan_cull::view_bb(to_w(r.left_top()), to_w(r.right_bottom()), 12.0 / s)
@@ -967,7 +960,7 @@ impl PlanView {
             (cull_key, self.b.vis.gfx.stamp, &ed.selection, ed.level).hash(&mut h);
             let range = self.b.vis.range.as_ref();
             range.map_or(0, |r| Arc::as_ptr(r) as *const () as usize).hash(&mut h);
-            ed.elevation.to_bits().hash(&mut h);
+            [s, ed.elevation].map(f64::to_bits).hash(&mut h);
             let clip = painter.clip_rect();
             [rect.min, rect.max, clip.min, clip.max]
                 .map(|p| [p.x.to_bits(), p.y.to_bits()])
@@ -1348,6 +1341,7 @@ impl PlanView {
             (cull_key, stamp, class_key, self.b.vis.gfx.stamp, &ed.selection, hatch_all).hash(&mut h);
             let range = self.b.vis.range.as_ref();
             range.map_or(0, |r| Arc::as_ptr(r) as *const () as usize).hash(&mut h);
+            s.to_bits().hash(&mut h);
             let clip = painter.clip_rect();
             let ppp = ui.ctx().pixels_per_point();
             [rect.min, rect.max, clip.min, clip.max]
@@ -1467,7 +1461,7 @@ impl PlanView {
         let n_walls = ed.walls.len().min(ed.plan.len());
         if wall_bake.run {
             (0..n_walls).filter(|&i| to_bake(i)).for_each(|i| wall_lines(i, false));
-            // hatching keeps its place on the screen, not on the walls: at rest it is repainted
+            // hatching keeps its place on the screen, not on the walls: a moved view repaints it
             wall_bake.end(ui, &painter, &mut self.wall_mesh, &place, hatch_left != hatch_all);
         }
         if let Some(i) = hovered.and_then(|id| (0..n_walls).find(|&i| ed.walls[i].id == id)) {
@@ -3397,101 +3391,32 @@ mod tests {
         made
     }
 
-    /// `layered_plan` with walls of one material: "plain" has no hatching, "brick" has.
-    fn typed_plan(n: usize, material: &str) -> crate::editor::Editor {
-        let mut ed = layered_plan(n);
-        let layers = [ddc_model::LayerSpec { material: material.into(), thickness: 0.2 }];
-        let ty = ed.model.add_wall_type(material, &layers).unwrap();
-        for w in ed.walls.iter().map(|w| w.id).collect::<Vec<_>>() {
-            ed.model.set_wall_type(w, ty).unwrap();
-        }
-        ed.reload().unwrap();
-        let gfx = crate::view_gfx_ui::layer(&ed, ddc_model::ViewKey::Plan(ed.level));
-        assert_eq!(gfx.wall_hatch(ty).is_some(), material == "brick");
-        ed
-    }
-
     #[test]
     fn a_moved_plan_paints_the_kept_layers_moved() {
-        let made = pan_and_compare(&mut typed_plan(60, "plain"));
+        let mut ed = layered_plan(60);
+        // a type without hatching: its walls move with the view
+        let layers = [ddc_model::LayerSpec { material: "plain".into(), thickness: 0.2 }];
+        let plain = ed.model.add_wall_type("plain", &layers).unwrap();
+        for w in ed.walls.iter().map(|w| w.id).collect::<Vec<_>>() {
+            ed.model.set_wall_type(w, plain).unwrap();
+        }
+        ed.reload().unwrap();
+        let made = pan_and_compare(&mut ed);
         assert!(made.iter().all(|&n| (1..=6).contains(&n)), "tessellated {made:?} times in 24 steps");
     }
 
     #[test]
     fn a_moved_plan_repaints_hatched_walls() {
-        let made = pan_and_compare(&mut typed_plan(12, "brick"));
-        assert!(made[0] > 12 && made[1] <= 6, "tessellated {made:?} times in 24 steps");
-    }
-
-    /// Turns the wheel out and in; the layers are tessellated in few of the frames, and at rest
-    /// the plan is what shape by shape painting gives.
-    fn zoom_and_compare(ed: &mut crate::editor::Editor) {
-        let (ctx, mut th) = crate::layout_contract::driven_ctx();
-        let view = |bake: bool| super::PlanView {
-            bake,
-            center: ddc_geom::v2(1.63, 1.47),
-            scale: 130.0,
-            ..Default::default()
-        };
-        let (mut live, mut kept) = (view(false), view(true));
-        plan_triangles(&mut kept, ed, &ctx, &mut th);
-        for (turn, k) in [("out", 0.97), ("in", 1.04)] {
-            let (mut made, mut seen) = (0, None);
-            for _ in 0..24 {
-                kept.scale *= k;
-                kept.motion.note(ctx.input(|i| i.time));
-                plan_triangles(&mut kept, ed, &ctx, &mut th);
-                let at = kept.wall_mesh.as_ref().map(|m| m.scale());
-                made += usize::from(at != seen);
-                seen = at;
-            }
-            assert!((1..=6).contains(&made), "{turn}: tessellated {made} times in 24 frames");
-            for _ in 0..10 {
-                plan_triangles(&mut kept, ed, &ctx, &mut th);
-            }
-            (live.scale, live.center) = (kept.scale, kept.center);
-            let want = plan_triangles(&mut live, ed, &ctx, &mut th);
-            let got = plan_triangles(&mut kept, ed, &ctx, &mut th);
-            same_picture(&got, &want).unwrap_or_else(|e| panic!("{turn}, at rest: {e}"));
-        }
-    }
-
-    #[test]
-    fn a_zoomed_plan_scales_the_kept_layers_and_is_sharp_at_rest() {
-        zoom_and_compare(&mut typed_plan(60, "plain"));
-        zoom_and_compare(&mut typed_plan(12, "brick"));
-    }
-
-    #[test]
-    fn the_wheel_over_a_plan_sets_it_in_motion_until_it_rests() {
         let mut ed = layered_plan(12);
-        let (ctx, mut th) = crate::layout_contract::driven_ctx();
-        let mut v = super::PlanView { center: ddc_geom::v2(1.6, 1.4), scale: 130.0, ..Default::default() };
-        let mut frame = |v: &mut super::PlanView, events: Vec<egui::Event>| {
-            let tok = crate::ui_kit::from_theme(&th);
-            let raw = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0))),
-                events,
-                ..Default::default()
-            };
-            let _ = ctx.run(raw, |ctx| {
-                let _ = th.apply(ctx);
-                egui::CentralPanel::default().show(ctx, |ui| v.show(ui, &mut ed, &tok));
-            });
-            v.motion.moving()
-        };
-        let at = egui::Event::PointerMoved(Pos2::new(450.0, 320.0));
-        frame(&mut v, vec![at.clone()]);
-        assert!(!frame(&mut v, vec![at]), "a pointer alone moves nothing");
-        let wheel = egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Line,
-            delta: egui::vec2(0.0, 1.0),
-            modifiers: Default::default(),
-        };
-        let was = v.scale;
-        let moving = frame(&mut v, vec![wheel]) || frame(&mut v, vec![]);
-        assert!(moving && v.scale != was, "scale {was} -> {}", v.scale);
-        assert!((0..90).any(|_| !frame(&mut v, vec![])), "never at rest");
+        let layers = [ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }];
+        let brick = ed.model.add_wall_type("brick", &layers).unwrap();
+        for w in ed.walls.iter().map(|w| w.id).collect::<Vec<_>>() {
+            ed.model.set_wall_type(w, brick).unwrap();
+        }
+        ed.reload().unwrap();
+        assert!(crate::view_gfx_ui::layer(&ed, ddc_model::ViewKey::Plan(ed.level)).wall_hatch(brick).is_some());
+        let made = pan_and_compare(&mut ed);
+        assert!(made[0] > 12 && made[1] <= 6, "tessellated {made:?} times in 24 steps");
     }
 
     #[test]
