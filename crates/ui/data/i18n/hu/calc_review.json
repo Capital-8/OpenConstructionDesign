@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "megfelelt",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Elavult: a modell megváltozott a számítás óta. Futtassa újra a számítást.",
+ "calc.run_unknown": "Nem állapítható meg, hogy ezek az eredmények még megfelelnek-e a modellnek. Futtassa újra a számítást.",
+ "calc.modal.left_out": "A modellben szerepel, de ebben a számításban nem: {names}.",
+ "calc.left.slabs": "Ferde födémek",
+ "calc.left.members": "Íves oszlopok és gerendák"
 }

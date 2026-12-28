@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "geslaagd",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Verouderd: het model is na deze berekening gewijzigd. Voer de berekening opnieuw uit.",
+ "calc.run_unknown": "Niet vast te stellen of deze resultaten nog bij het model horen. Voer de berekening opnieuw uit.",
+ "calc.modal.left_out": "Wel in het model, niet in deze berekening: {names}.",
+ "calc.left.slabs": "Hellende vloeren",
+ "calc.left.members": "Gebogen kolommen en liggers"
 }

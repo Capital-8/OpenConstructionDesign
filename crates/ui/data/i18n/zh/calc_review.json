@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "通过",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "已过期：此次计算后模型已更改。请重新运行计算。",
+ "calc.run_unknown": "无法确定这些结果是否仍与模型一致。请重新运行计算。",
+ "calc.modal.left_out": "模型中有但未纳入此次计算：{names}。",
+ "calc.left.slabs": "斜板",
+ "calc.left.members": "曲线柱和曲线梁"
 }

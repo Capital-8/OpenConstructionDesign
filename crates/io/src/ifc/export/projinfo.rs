@@ -122,7 +122,10 @@ pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
         }
         if let Some(r) = run.as_ref().filter(|_| i.kind == "structural") {
             rows.push(("structural.status".into(), r.status.clone()));
-            for (n, x) in r.notes().iter().enumerate() {
+            if i.input != ddc_model::RunValues::Same {
+                rows.push(("structural.model_state".into(), i.input.code().to_string()));
+            }
+            for (n, x) in model.calc_run_notes(r).unwrap_or_else(|_| r.notes()).iter().enumerate() {
                 rows.push((format!("structural.note.{}", n + 1), x.english()));
             }
         }
@@ -195,6 +198,10 @@ mod tests {
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("IFCTEXT('checked')") && t.contains("IFCTEXT('A. Engineer')") && t.contains("IFCTEXT('2026-12-20')"), "{t}");
         assert!(!t.contains("IFCTEXT('unchecked')"));
+        assert!(t.contains("'structural.model_state'") && t.contains("IFCTEXT('not_known')"), "{t}");
+        let state = m.calc_input_state().unwrap();
+        m.add_calc_run(&CalcRun { stats: serde_json::json!({ "input_state": state }), ..run() }, &[]).unwrap();
+        assert!(!export_ifc(&m).unwrap().contains("structural.model_state"));
         let mut r = run();
         r.status = "suspect".into();
         r.stats = serde_json::json!({ "lost": 17280.0 });

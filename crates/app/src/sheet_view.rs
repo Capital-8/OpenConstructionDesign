@@ -660,6 +660,7 @@ fn with_ctx_in<R>(
     refs: Option<&io::SheetRefs>,
     f: impl FnOnce(&Ctx) -> R,
 ) -> R {
+    crate::modal_run::refresh_filters(ed);
     let sched = |k: &str| printed_table(ed, k);
     let text = |k: &str| msg_in(lang, k, &[]);
     let ctx = Ctx {

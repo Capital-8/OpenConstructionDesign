@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "prošla",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Zastarjelo: model je promijenjen nakon ovog proračuna. Ponovno pokrenite proračun.",
+ "calc.run_unknown": "Ne može se utvrditi odgovaraju li ovi rezultati još modelu. Ponovno pokrenite proračun.",
+ "calc.modal.left_out": "U modelu, ali ne u ovom proračunu: {names}.",
+ "calc.left.slabs": "Kose ploče",
+ "calc.left.members": "Zakrivljeni stupovi i grede"
 }

@@ -63,6 +63,11 @@ impl<'a> Facts<'a> {
         if word == key { name.to_string() } else { word }
     }
 
+    /// A name of a run's note in the language of the report.
+    fn named(&self, note: &str, name: &str) -> String {
+        if note == "calc.modal.left_out" { self.t(name) } else { self.material(name) }
+    }
+
     fn num(&self, v: f64, digits: usize) -> String {
         format!("{v:.digits$}").replace('.', &self.sep)
     }
@@ -143,7 +148,7 @@ impl<'a> Facts<'a> {
                     }
                 };
                 let weight = i.lacks_weight.then_some("materials.run_no_density");
-                let warnings = i.values.warning().into_iter().chain(weight).chain(i.origin.iter().copied());
+                let warnings = i.age().into_iter().chain(weight).chain(i.origin.iter().copied());
                 let value = warnings.fold(value, |v, k| format!("{v}; {}", self.t(k)));
                 let label = format!("{}: {}", self.t("calc.review.label"), self.t(&format!("calc.review.kind.{kind}")));
                 Row { id: format!("{section}.review.{}", i.scope), label, fact: Fact::Known(value), cells: vec![] }
@@ -160,8 +165,8 @@ impl<'a> Facts<'a> {
         };
         let m = &run.stats["modal"];
         let mut note = format!("{}.", self.t("calc.modal.note"));
-        for n in run.notes() {
-            let names: Vec<String> = n.names.iter().map(|x| self.material(x)).collect();
+        for n in self.m.calc_run_notes(run).map_err(me)? {
+            let names: Vec<String> = n.names.iter().map(|x| self.named(n.key, x)).collect();
             note = format!("{note} {}", n.fill(&self.t(n.key), &names, |t| self.num(t, 1)));
         }
         for k in self.m.calc_run_warnings(run).map_err(me)? {

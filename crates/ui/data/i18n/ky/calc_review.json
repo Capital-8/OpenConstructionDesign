@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "өттү",
  "calc.modal.unit.hz": "Гц",
  "calc.modal.unit.kn": "кН",
- "calc.modal.unit.s": "с"
+ "calc.modal.unit.s": "с",
+ "calc.run_outdated": "Эскирген: ушул эсептөөдөн кийин модель өзгөргөн. Эсептөөнү кайра иштетиңиз.",
+ "calc.run_unknown": "Бул жыйынтыктар моделге дагы эле туура келерин аныктоо мүмкүн эмес. Эсептөөнү кайра иштетиңиз.",
+ "calc.modal.left_out": "Моделде бар, бирок ушул эсептөөдө жок: {names}.",
+ "calc.left.slabs": "Жантайыңкы плиталар",
+ "calc.left.members": "Ийри мамылар жана устундар"
 }

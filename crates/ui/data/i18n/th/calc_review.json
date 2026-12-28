@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "ผ่าน",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "ล้าสมัย: โมเดลเปลี่ยนไปหลังการคำนวณนี้ โปรดคำนวณใหม่",
+ "calc.run_unknown": "ไม่สามารถบอกได้ว่าผลลัพธ์เหล่านี้ยังตรงกับโมเดลหรือไม่ โปรดคำนวณใหม่",
+ "calc.modal.left_out": "มีในโมเดลแต่ไม่อยู่ในการคำนวณนี้: {names}",
+ "calc.left.slabs": "พื้นเอียง",
+ "calc.left.members": "เสาและคานโค้ง"
 }

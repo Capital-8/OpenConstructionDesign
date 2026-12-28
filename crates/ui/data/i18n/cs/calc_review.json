@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "vyhovuje",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Neaktuální: model se od tohoto výpočtu změnil. Spusťte výpočet znovu.",
+ "calc.run_unknown": "Nelze určit, zda tyto výsledky ještě odpovídají modelu. Spusťte výpočet znovu.",
+ "calc.modal.left_out": "V modelu, ale ne v tomto výpočtu: {names}.",
+ "calc.left.slabs": "Šikmé desky",
+ "calc.left.members": "Zakřivené sloupy a nosníky"
 }

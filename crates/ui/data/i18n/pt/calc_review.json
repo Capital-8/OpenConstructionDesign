@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "passou",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Desatualizado: o modelo mudou depois deste cálculo. Execute novamente o cálculo.",
+ "calc.run_unknown": "Não é possível saber se estes resultados ainda correspondem ao modelo. Execute novamente o cálculo.",
+ "calc.modal.left_out": "No modelo, mas não neste cálculo: {names}.",
+ "calc.left.slabs": "Lajes inclinadas",
+ "calc.left.members": "Pilares e vigas curvos"
 }

@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "trecută",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Neactual: modelul s-a schimbat după acest calcul. Rulați din nou calculul.",
+ "calc.run_unknown": "Nu se poate stabili dacă aceste rezultate mai corespund modelului. Rulați din nou calculul.",
+ "calc.modal.left_out": "În model, dar nu în acest calcul: {names}.",
+ "calc.left.slabs": "Planșee înclinate",
+ "calc.left.members": "Stâlpi și grinzi curbe"
 }

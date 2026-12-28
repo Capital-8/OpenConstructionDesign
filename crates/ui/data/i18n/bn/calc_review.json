@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "উত্তীর্ণ",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "পুরোনো: এই গণনার পরে মডেল বদলেছে। গণনাটি আবার চালান।",
+ "calc.run_unknown": "এই ফলাফলগুলো এখনও মডেলের সঙ্গে মেলে কি না বলা যাচ্ছে না। গণনাটি আবার চালান।",
+ "calc.modal.left_out": "মডেলে আছে কিন্তু এই গণনায় নেই: {names}।",
+ "calc.left.slabs": "ঢালু স্ল্যাব",
+ "calc.left.members": "বাঁকা কলাম ও বিম"
 }

@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "superato",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Non aggiornato: il modello è cambiato dopo questo calcolo. Eseguire di nuovo il calcolo.",
+ "calc.run_unknown": "Non si può stabilire se questi risultati corrispondano ancora al modello. Eseguire di nuovo il calcolo.",
+ "calc.modal.left_out": "Nel modello ma non in questo calcolo: {names}.",
+ "calc.left.slabs": "Solai inclinati",
+ "calc.left.members": "Pilastri e travi curvi"
 }

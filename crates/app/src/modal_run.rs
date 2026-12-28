@@ -80,9 +80,13 @@ fn options(m: &ddc_model::Model) -> RunOptions<'static> {
 
 /// The newest stored run when it has mode shapes for this exact solver input: windows and
 /// reports show the newest run only, so an older match would leave them on other values.
-fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
+fn usable(m: &ddc_model::Model, hash: &str, state: Option<&str>) -> Option<Got> {
     let r = m.calc_runs().ok()?.into_iter().next().filter(|r| r.input_hash == hash)?;
     let id = r.id;
+    // a run without the state of its model could never be called current
+    if r.stats[ddc_model::INPUT_STATE].as_str() != state {
+        return None;
+    }
     // a run without its mass parts comes from a version that left out the slabs
     if !r.stats["modal"]["mass"].is_object() || m.calc_blob(id, "modes").ok()?.is_none() {
         return None;
@@ -113,7 +117,8 @@ pub fn ensure(m: &ddc_model::Model) -> Result<Got, (&'static str, String)> {
     if let Some(why) = m.filter_load_failure() {
         return Err(("modal.err.other", why));
     }
-    if let Some(g) = input_hash(m).and_then(|h| usable(m, &h)) {
+    let state = m.calc_input_state().ok().flatten();
+    if let Some(g) = input_hash(m).and_then(|h| usable(m, &h, state.as_deref())) {
         return Ok(g);
     }
     let filters = m.load_filters();
@@ -152,7 +157,7 @@ pub fn carry(m: &ddc_model::Model, id: i64) -> Result<Carried, String> {
 /// Stores a carried run in `m` unless a run with mode shapes for the same input is there already;
 /// the id of the run `m` now holds.
 pub fn adopt(m: &ddc_model::Model, c: &Carried) -> Result<i64, String> {
-    if let Some(g) = usable(m, &c.row.input_hash) {
+    if let Some(g) = usable(m, &c.row.input_hash, c.row.stats[ddc_model::INPUT_STATE].as_str()) {
         return Ok(g.id);
     }
     let parts: Vec<(&str, &[u8])> = c.parts.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
@@ -215,6 +220,13 @@ fn show(a: &mut EditorApp, mode: Option<usize>, id: i64) {
     if let Ok(Some(r)) = a.ed.model.calc_run(id) {
         let text = done_text(&a.sh.cat, &r);
         a.ed.say(Severity::Warning, text);
+    }
+}
+
+/// Resolves the filter loads for the model as it is now, when a stored result has to be judged.
+pub(crate) fn refresh_filters(ed: &crate::editor::Editor) {
+    if ed.model.needs_load_filters() {
+        ed.model.set_load_filters(crate::ai::modify_plan::load_filters(ed));
     }
 }
 
