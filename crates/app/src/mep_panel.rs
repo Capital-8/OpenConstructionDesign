@@ -47,7 +47,7 @@ struct Part {
 }
 
 fn parts(ed: &Editor, id: i64) -> Result<Vec<Part>, Error> {
-    let cat = crate::mep3d::cat(crate::ui_lang_now());
+    let cat = crate::mep3d::cat(crate::ui_lang());
     let mut out = vec![];
     for j in ed.model.mep_run_joints(id)? {
         let mut add = |text: String, sel: Option<Sel>| out.push(Part { at: j.at, text, sel });
@@ -177,7 +177,7 @@ pub(crate) fn sizing(ui: &mut egui::Ui, ed: &mut Editor, id: i64, spec: &RunSpec
 }
 
 fn sizing_body(ui: &mut egui::Ui, ed: &mut Editor, id: i64, spec: &RunSpec) {
-    let lang = crate::ui_lang_now();
+    let lang = crate::ui_lang();
     let (cat, nf, u) = (crate::mep3d::cat(lang), NumberFormat::for_lang(lang), ed.tool.units);
     let key = egui::Id::new(("mep_panel.ask", id));
     let mut ask = ui.data(|d| d.get_temp::<Ask>(key)).unwrap_or_else(|| Ask {

@@ -70,7 +70,8 @@ fn walls_of(m: &Model) -> Result<Vec<Wall>, String> {
             cut: r.get(9)?,
         })
     });
-    rows.map_err(err)?.collect::<Result<_, _>>().map_err(err)
+    let out = rows.map_err(err)?.collect::<Result<_, _>>().map_err(err);
+    out
 }
 
 /// Floors: plane height and outline.
@@ -106,7 +107,8 @@ fn windows_of(m: &Model) -> Result<Vec<(i64, i64, f64)>, String> {
         .prepare("SELECT id, wall, along + width / 2 FROM opening WHERE kind='window' ORDER BY id")
         .map_err(err)?;
     let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
-    rows.map_err(err)?.collect::<Result<_, _>>().map_err(err)
+    let out = rows.map_err(err)?.collect::<Result<_, _>>().map_err(err);
+    out
 }
 
 fn named(cat: &str, ids: &[i64]) -> Vec<String> {
