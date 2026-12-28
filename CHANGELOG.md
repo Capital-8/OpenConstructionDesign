@@ -3,9 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.4 (unreleased)
+## 2.1.5 (unreleased)
 
 - A wall drawn off its axis under a sloped roof now measures the volume under its middle, not under its axis.
+- Where two layered walls of unequal height meet at a corner, the higher one now runs over the lower one to its far face instead of leaving a notch above it. The layers still turn the corner as high as the lower wall. The 3D view, the schedules, the material breakdown and the IFC export take the same volume.
 
 ## 2.1.3 (2026-12-27)
 

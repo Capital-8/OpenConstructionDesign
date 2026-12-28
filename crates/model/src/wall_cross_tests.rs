@@ -688,3 +688,40 @@ fn a_door_from_the_piece_between_three_walls_past_a_corner_is_taken_once() {
     assert!(wrong.is_empty(), "{wrong:#?}");
     f.same_in_full();
 }
+
+/// Two walls of three layers 0.2 m thick, 4 m long and 3 m high, and 3 m long and 2 m high: the L
+/// of 1.4 m2 over 2 m and 4.1 x 0.2 m2 over the last metre. A window at the corner takes its box
+/// out of the L, whichever wall holds it.
+#[test]
+fn a_higher_layered_wall_runs_over_the_lower_one_at_a_corner() {
+    let lay = |t: f64| LayerSpec { material: format!("M{t}"), thickness: t };
+    for holder in [None, Some(0), Some(1)] {
+        let mut f = fx();
+        let kind = f.m.add_wall_type("Layers", &[lay(0.02), lay(0.15), lay(0.03)]).unwrap();
+        let ids = [((0.0, 0.0), (4.0, 0.0), 0.0, 3.0), ((0.0, 0.0), (0.0, 3.0), 0.0, 2.0)].map(|w| f.typed(w, kind));
+        let mut want = 1.4 * 2.0 + 0.82;
+        if let Some(k) = holder {
+            let window = OpeningSpec { along: 0.05, width: 0.5, sill: 0.5, height: 1.0, kind: "window".into() };
+            f.m.add_opening(ids[k], &window).unwrap();
+            want -= 0.5 * 1.0 * T;
+        }
+        f.adds_up(&ids, want);
+    }
+}
+
+/// A corner with a setting of its own and one of equal heights keep the figures of their joint.
+#[test]
+fn a_layered_corner_that_was_set_or_is_level_gives_nothing_up() {
+    let lay = |t: f64| LayerSpec { material: format!("M{t}"), thickness: t };
+    let mitre = EndPrefs { kind: ddc_geom::wall_edit::JoinKind::Miter, allowed: true };
+    for (height, set, want) in [(2.0, Some(mitre), None), (3.0, None, Some(1.4 * 3.0))] {
+        let mut f = fx();
+        let kind = f.m.add_wall_type("Layers", &[lay(0.02), lay(0.15), lay(0.03)]).unwrap();
+        let ids = [((0.0, 0.0), (4.0, 0.0), 0.0, 3.0), ((0.0, 0.0), (0.0, 3.0), 0.0, height)].map(|w| f.typed(w, kind));
+        if let Some(p) = set {
+            f.m.set_wall_join(ids[0], 0, p).unwrap();
+        }
+        // the mitre leaves 0.79825 m2 to the first wall and 0.60175 m2 to the second
+        f.adds_up(&ids, want.unwrap_or(0.79825 * 3.0 + 0.60175 * height));
+    }
+}

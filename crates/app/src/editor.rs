@@ -2822,7 +2822,7 @@ impl Editor {
             (None, None)
         };
         // where walls run through each other: what each layer gives up to the wall that stays
-        let crossed = if ddc_geom::crossing::pairs(&strips, &bulges, tol).is_empty() {
+        let crossed = if !ddc_geom::crossing::any(&strips, &bulges, tol) {
             Ok(vec![])
         } else {
             let ids: Vec<i64> = self.walls.iter().map(|w| w.id).collect();
@@ -3274,7 +3274,7 @@ fn crossed_outlines(
     z: f64,
 ) -> Vec<(usize, Vec<Vec<V2>>)> {
     let tol = Tol::default();
-    if ddc_geom::crossing::pairs(strips, bulges, tol).is_empty() {
+    if !ddc_geom::crossing::any(strips, bulges, tol) {
         return vec![];
     }
     let Ok(t) = ddc_geom::join_tolerant::arc_walls_tolerant(strips, bulges, prefs, tol) else {

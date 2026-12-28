@@ -153,9 +153,20 @@ pub fn put_layer_roles(
     Ok(())
 }
 
-/// Joint preferences of walls `ids` by end (for `layered::join_with`).
+/// Joint preferences of walls `ids` by end (for `layered::join_with`). A leaning or stacked wall
+/// takes no cuts, so it neither runs over a lower wall at a corner nor is run over.
 pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>, Error> {
     let mut out = vec![[None, None]; ids.len()];
+    let mut odd: HashSet<i64> = crate::walls::leaning_ids(db)?.into_iter().collect();
+    if has_table(db, "wall_stack")? {
+        let mut st = db.prepare_cached("SELECT wall FROM wall_stack")?;
+        for w in st.query_map([], |r| r.get(0))? {
+            odd.insert(w?);
+        }
+    }
+    for (p, _) in out.iter_mut().zip(ids).filter(|(_, id)| odd.contains(*id)) {
+        *p = [Some(EndPrefs { kind: JoinKind::Turn, allowed: true }); 2];
+    }
     if !has_table(db, "wall_join")? {
         return Ok(out);
     }

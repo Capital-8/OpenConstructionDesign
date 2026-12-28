@@ -237,3 +237,18 @@ fn the_piece_between_three_walls_belongs_to_a_wall() {
         assert!((highest - top).abs() < 1e-4, "{walls:?}: {highest}");
     }
 }
+
+/// The higher of two layered walls runs over the lower one: 1.4 m2 of L over 2 m, 4.1 x 0.2 over the rest.
+#[test]
+fn a_layered_wall_over_a_lower_one_is_drawn_as_it_is_counted() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layers = [0.02, 0.15, 0.03].map(|thickness| LayerSpec { material: format!("M{thickness}"), thickness });
+    let wall_type = ed.model.add_wall_type("Layers", &layers).unwrap();
+    let level = ed.level;
+    let specs = [((4.0, 0.0), 3.0), ((0.0, 3.0), 2.0)]
+        .map(|(b, height)| WallSpec { a: (0.0, 0.0), b, level, base_offset: 0.0, height, wall_type, offset0: None });
+    ed.model.add_walls(&specs).unwrap();
+    ed.reload().unwrap();
+    let v = volumes(&ed);
+    assert!((v[0] - 2.4165).abs() < 1e-3 && (v[1] - 1.2035).abs() < 1e-3, "{v:?}");
+}
