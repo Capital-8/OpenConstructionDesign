@@ -414,7 +414,9 @@ fn place_waits(ed: &Editor, a: &Active, q: V2, family: &str, ty: &str) -> bool {
     let Some(spot) = component::Spot::of(ed, a, q, family) else { return false };
     let (z, system, what) = (a.opts.z, a.mep.system, format!("tool.{}", a.kind.key()));
     let (fam, ty) = (family.to_string(), ty.to_string());
-    crate::family_load::later(family, checks, move |ed| {
+    let mut rows = spot.rows().to_vec();
+    rows.extend(system.map(|s| ("mep_system", s)));
+    crate::family_load::later_on(&ed.model, &rows, family, checks, move |ed| {
         let mut place = spot.spec(ed, &fam, &ty);
         place.at.2 = z;
         let plan = z.abs() < 1e-9;
