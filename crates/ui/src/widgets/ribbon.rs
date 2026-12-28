@@ -2494,7 +2494,7 @@ mod tests {
     fn ribbon_labels_short() {
         let (cat, reg) = (Catalog::new(Lang::En), Registry::builtin());
         let get = |id: &str| short_label(&cat, reg.get(id).unwrap());
-        assert_eq!(get("arch.wall_room"), "By outline");
+        assert_eq!(get("arch.wall_room"), "Rectangle");
         assert_eq!(get("arch.column"), "Column");
         assert_eq!(get("arch.curtain_wall"), "Curtain wall");
     }
