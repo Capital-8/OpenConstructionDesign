@@ -12,7 +12,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::analyze::{
     canon_text, lookup, map_lookup, text_ref, Analysis, DELETE, DELETE_CASCADE, RESTORE, TAKE,
 };
-use super::tables::{canon, q, ChildTable, Owner, RefCol, Schema, Table};
+use super::tables::{canon, q, ChildTable, Owner, RefCol, Schema, Table, LOOKS};
 use super::{MergeCase, MergeReport, Prepared};
 use crate::source::Pick;
 use crate::{Error, Snapshots};
@@ -295,6 +295,30 @@ fn dangling(db: &Connection, s: &Schema) -> Result<i64, Error> {
     Ok(n)
 }
 
+/// Rows with a look ([`LOOKS`]) that this side does not have; `write` gives them the built-in one.
+fn clear_looks(db: &Connection, s: &Schema, write: bool) -> Result<Vec<(&'static str, i64)>, Error> {
+    let mut out = vec![];
+    for (table, look) in LOOKS {
+        let Some(t) = s.table(table) else { continue };
+        for r in &t.refs {
+            let RefCol::To { col, parent } = r else { continue };
+            if col != look || s.table(parent).is_none() {
+                continue;
+            }
+            let gone = format!("{c} IS NOT NULL AND {c} NOT IN (SELECT id FROM main.{p})", c = q(col), p = q(parent));
+            let ids: Vec<i64> = db
+                .prepare(&format!("SELECT id FROM main.{} WHERE {gone}", q(table)))?
+                .query_map([], |x| x.get(0))?
+                .collect::<Result<_, _>>()?;
+            if write && !ids.is_empty() {
+                db.execute(&format!("UPDATE main.{} SET {}=NULL WHERE {gone}", q(table), q(col)), [])?;
+            }
+            out.extend(ids.into_iter().map(|i| (*table, i)));
+        }
+    }
+    Ok(out)
+}
+
 fn picks_to_acts(
     db: &Connection,
     a: &Analysis,
@@ -558,7 +582,7 @@ fn insert_new(db: &Connection, s: &Schema, rep: &mut MergeReport) -> Result<(), 
         for r in &t.refs {
             if let RefCol::To { col, parent } = r {
                 // a self reference points at a row of this same insert; the dangling check covers it
-                if s.table(parent).is_some() && parent != n {
+                if s.table(parent).is_some() && parent != n && !LOOKS.contains(&(n.as_str(), col.as_str())) {
                     guard += &format!(
                         " AND (t.{c} IS NULL OR {v} IN (SELECT id FROM main.{p}))",
                         c = q(col),
@@ -626,6 +650,10 @@ pub(crate) fn apply(
 ) -> Result<MergeReport, Error> {
     let s = &a.schema;
     let mut rep = MergeReport::default();
+    for (table, id) in clear_looks(db, s, false)? {
+        snaps.save(db, table, "id", id)?;
+    }
+    clear_looks(db, s, true)?;
     let broken_before = dangling(db, s)?;
     for t in &s.tables {
         snaps.watermark(db, &t.name)?;
@@ -647,6 +675,8 @@ pub(crate) fn apply(
     field_takes(db, a, snaps, picks, &mut rep)?;
     insert_new(db, s, &mut rep)?;
 
+    // rows broken before were saved above, the others were written by this merge
+    clear_looks(db, s, true)?;
     let broken = dangling(db, s)?;
     if broken > broken_before {
         return Err(Error::Conflict(format!(

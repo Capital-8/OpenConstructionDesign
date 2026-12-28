@@ -668,6 +668,36 @@ fn a_section_that_goes_takes_its_tags() {
 }
 
 #[test]
+fn tags_arrive_without_a_type_deleted_on_this_side() {
+    use crate::{TagCat, TagHost, TagSpec, TagType};
+    let d = Dir::new();
+    let tag = |c: &Common, i: usize| TagSpec {
+        level: c.level,
+        host: TagHost::Wall(c.walls[i]),
+        offset: (0.0, 1.0),
+        leader: false,
+    };
+    let prep = |m: &mut Model, c: &Common| {
+        m.add_tags(&[tag(c, 0)]).unwrap();
+        m.add_tag_type(&TagType::starter(TagCat::Wall, "T"), &[]).unwrap();
+    };
+    let (mut mine, mut theirs, c) = start_with(&d, prep);
+    let ty = mine.tag_types().unwrap()[0].id;
+    let old: i64 = mine.db.query_row("SELECT id FROM dim", [], |r| r.get(0)).unwrap();
+    mine.delete_tag_type(ty).unwrap();
+    let new = theirs.add_tags(&[tag(&c, 1)]).unwrap()[0];
+    theirs.set_tag_type(&[old, new], Some(ty)).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(count(&mine, "dim"), 2, "the new tag came");
+    assert_eq!(count(&mine, "dim WHERE annot_type IS NOT NULL"), 0);
+    mine.undo().unwrap();
+    assert_eq!(count(&mine, "dim"), 1);
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();
