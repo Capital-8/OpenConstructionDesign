@@ -18,7 +18,7 @@
  "library.host.none": "حر",
  "library.host.wall": "جدار",
  "library.host.floor": "أرضية",
- "library.host.ceiling": "سقف",
+ "library.host.ceiling": "سقف معلّق",
  "library.host.face": "أي وجه",
  "library.ifc.furniture": "أثاث",
  "library.ifc.proxy": "عنصر عام",
