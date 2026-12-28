@@ -279,6 +279,29 @@ mod tests {
         a.ed.model.level_list().unwrap().iter().any(|l| l.1 == "rl5")
     }
 
+    #[test]
+    fn a_version_that_cannot_be_copied_is_said_once_and_the_save_goes_on() {
+        let (mut a, d) = app("unkept");
+        let own = d.join("house.ddc");
+        save(&mut a, &own);
+        std::fs::write(&own, b"from another machine").unwrap();
+        edit(&mut a);
+        let warnings = |a: &EditorApp| {
+            a.sh.toasts.live.iter().filter(|t| t.level == ddc_ui::notify::Level::Warning).count()
+        };
+        let before = warnings(&a);
+        crate::project::keep_fails_at("create");
+        save(&mut a, &own);
+        edit(&mut a);
+        save(&mut a, &own);
+        crate::project::keep_fails_at("");
+        assert!(failure(&a).is_none());
+        assert!(!unsaved(&a).project());
+        assert_ne!(std::fs::read(&own).unwrap(), b"from another machine");
+        assert_eq!(warnings(&a), before + 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// Another program holds the file while the window closes.
     #[cfg(windows)]
     #[test]
