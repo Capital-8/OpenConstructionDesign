@@ -5,8 +5,8 @@
  "constraints.con.tip.align": "يُبقي الجداران على خط واحد",
  "constraints.con.tip.parallel": "يُبقي الجدران متوازية",
  "constraints.con.tip.perp": "يُبقي الجدران بزاوية قائمة",
- "constraints.con.tip.align_grid": "يُبقي الجدار على أقرب خط شبكي",
- "constraints.con.tip.lock_dist_grid": "يُبقي المسافة من الجدار إلى أقرب خط شبكي",
+ "constraints.con.tip.align_grid": "يُبقي الجدار على أقرب محور",
+ "constraints.con.tip.lock_dist_grid": "يُبقي المسافة من الجدار إلى أقرب محور",
  "constraints.con.tip.level_gap": "يُبقي الفجوة بين المستويات",
  "constraints.con.tip.top_to_level": "يُبقي أعلى الجدار عند المستوى الذي فوقه"
 }
