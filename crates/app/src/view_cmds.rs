@@ -206,15 +206,10 @@ pub(crate) fn view_tabs(a: &EditorApp) -> (Vec<ViewTab>, ViewTab) {
 fn show_tab(a: &mut EditorApp, t: ViewTab) {
     match t {
         ViewTab::Plan => {
-            crate::sheet_view::deactivate();
-            crate::drafting_view::deactivate();
-            a.view3d = false;
-            a.section = None;
+            a.show_plan();
         }
         ViewTab::D3 => {
-            crate::sheet_view::deactivate();
-            crate::drafting_view::deactivate();
-            a.view3d = true;
+            a.show_3d();
         }
         ViewTab::Section(id) => a.open_view(id),
         // a drafting view or a sheet is only listed while it is the open one
@@ -496,16 +491,11 @@ fn current(a: &EditorApp) -> Dest {
 pub(crate) fn go(a: &mut EditorApp, d: Dest) {
     match d {
         Dest::Plan(l) => {
-            crate::sheet_view::deactivate();
-            crate::drafting_view::deactivate();
             a.ed.set_level(l);
-            a.view3d = false;
-            a.section = None;
+            a.show_plan();
         }
         Dest::D3 => {
-            crate::sheet_view::deactivate();
-            crate::drafting_view::deactivate();
-            a.view3d = true;
+            a.show_3d();
             a.section = None;
         }
         Dest::View(id) => a.open_view(id),
@@ -657,6 +647,10 @@ pub(crate) fn open_goto_for_layout(query: &str) {
         };
     });
 }
+
+#[cfg(test)]
+#[path = "view_cover_tests.rs"]
+mod cover_tests;
 
 #[cfg(test)]
 mod tests {

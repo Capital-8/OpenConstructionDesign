@@ -43,14 +43,9 @@ impl EditorApp {
         );
         let cur = self.open_tab();
         let i = order.iter().position(|o| *o == cur).map_or(0, |i| (i + 1) % order.len());
-        crate::sheet_view::deactivate();
-        crate::drafting_view::deactivate();
         match order[i] {
-            OpenTab::Plan => {
-                self.view3d = false;
-                self.section = None;
-            }
-            OpenTab::D3 => self.view3d = true,
+            OpenTab::Plan => self.show_plan(),
+            OpenTab::D3 => self.show_3d(),
             OpenTab::View(id) => self.open_view(id),
         }
     }
