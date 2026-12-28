@@ -780,7 +780,7 @@ pub use field_err::FieldErr;
 pub use stage_err::StageErr;
 pub use assembly::PartQty;
 pub use sheets::{
-    increment_number, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
+    increment_number, number_issues, NumberIssue, NumberPattern, NUMBER_MAX, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
     DSET_CONTENT, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
