@@ -9,6 +9,7 @@
  "dim_style.unset": "Volgens de tekennorm",
  "dim_style.new": "Nieuwe stijl",
  "dim_style.delete": "Stijl verwijderen",
+ "dim_style.delete_ask": "“{name}” verwijderen? Maten met deze stijl: {n}. Ze volgen weer de tekennorm.",
  "dim_style.now": "Nieuwe maten",
  "dim_style.now_tip": "De stijl die nieuwe maten krijgen. Stijlen maak je in de eigenschappen van een geselecteerde maat.",
  "dim_style.chains": "Buitenmaten",

@@ -8,6 +8,8 @@
  "area_scheme.draw": "क्षेत्र बनाएँ",
  "area_scheme.overlap": "रूपरेखा क्षेत्र \"{name}\" पर चढ़ती है",
  "area_scheme.auto": "क्षेत्र {n}",
+ "area_scheme.delete_ask": "“{name}” हटाएं? सभी स्तरों पर इसके क्षेत्र भी हट जाएंगे।",
+ "area_scheme.empty": "इस स्तर पर अभी कोई क्षेत्र नहीं है। पहला बनाएँ।",
  "hint.scheme_area.first": "क्षेत्र की रूपरेखा का पहला बिंदु",
  "hint.scheme_area.pick": "क्षेत्र बनाने के लिए दीवारों के बंद घेरे के अंदर क्लिक करें",
  "tool.scheme_area": "योजना का क्षेत्र"

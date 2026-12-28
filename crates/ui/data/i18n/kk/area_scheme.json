@@ -8,6 +8,8 @@
  "area_scheme.draw": "Аймақ сызу",
  "area_scheme.overlap": "Контур «{name}» аймағымен қабаттасады",
  "area_scheme.auto": "Аймақ {n}",
+ "area_scheme.delete_ask": "“{name}” жойылсын ба? Оның барлық деңгейдегі аймақтары да жойылады.",
+ "area_scheme.empty": "Бұл деңгейде әзірге аймақ жоқ. Біріншісін сызыңыз.",
  "hint.scheme_area.first": "Аймақ контурының бірінші нүктесі",
  "hint.scheme_area.pick": "Аймақ жасау үшін тұйық қабырға контурының ішін басыңыз",
  "tool.scheme_area": "Сұлба аймағы"

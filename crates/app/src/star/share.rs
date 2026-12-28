@@ -113,6 +113,13 @@ pub fn open(app: &mut EditorApp) {
     app.quick.star.share = Some(Box::new(w));
 }
 
+/// The window without a picture: none is painted.
+#[cfg(test)]
+pub(crate) fn open_empty(app: &mut EditorApp) {
+    let w = Window { text: app.sh.cat.t("share.text"), failed: Some(String::new()), ..Window::default() };
+    app.quick.star.share = Some(Box::new(w));
+}
+
 impl Window {
     fn stop(&mut self) {
         if let Some(j) = self.job.take() {
@@ -292,12 +299,12 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 ui.add(egui::Label::new(said).wrap());
             }
             let ready = w.made.is_some();
-            let why = if w.job.is_some() { "busy" } else { "empty" };
+            let why = c.t(if w.job.is_some() { "off_why.busy" } else { "share.not_ready" });
             kit::dialog_footer(ui, |ui| {
-                if kit::primary_button(ui, c.t("share.save"), ready).why_off(why).clicked() {
+                if kit::primary_button(ui, c.t("share.save"), ready).why_hover(why.as_str()).clicked() {
                     act = Some(Act::Save);
                 }
-                if crate::off_why::gate(ui, ready, why, |ui| kit::secondary_button(ui, c.t("share.copy_picture"))).inner.clicked() {
+                if crate::off_why::gate_text(ui, ready, || why.clone(), |ui| kit::secondary_button(ui, c.t("share.copy_picture"))).inner.clicked() {
                     act = Some(Act::CopyPicture);
                 }
                 if kit::cancel_button(ui, c.t("share.close")).clicked() {

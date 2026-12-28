@@ -9,6 +9,7 @@
  "dim_style.unset": "Joonise standardi järgi",
  "dim_style.new": "Uus stiil",
  "dim_style.delete": "Kustuta stiil",
+ "dim_style.delete_ask": "Kas kustutada „{name}“? Selle stiiliga mõõte: {n}. Need järgivad taas joonise standardit.",
  "dim_style.now": "Uued mõõdud",
  "dim_style.now_tip": "Stiil, mille uued mõõdud saavad. Stiile luuakse valitud mõõdu omadustes.",
  "dim_style.chains": "Välismõõdud",

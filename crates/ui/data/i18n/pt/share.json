@@ -28,6 +28,7 @@
  "share.retry": "Tentar novamente",
  "share.copied": "Copiado",
  "share.failed": "Não foi possível criar a imagem: {why}",
+ "share.not_ready": "A imagem ainda não está pronta",
  "share.clipboard_failed": "Não copiado: {why}",
  "cmd.view3d.share": "Partilhar imagem…",
  "cmd.view3d.share.desc": "Desenha a vista 3D num formato pronto para guardar ou copiar. Nada é enviado.",
