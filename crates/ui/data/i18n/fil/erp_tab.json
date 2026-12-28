@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Pareho pa rin ang mga dami.",
  "erp_el.no_price": "Mga elementong walang presyo: {n}",
  "erp_el.other_rev": "Mga elementong may presyo mula sa ibang rebisyon: {n}",
- "erp_el.all_priced": "May presyo ang bawat elemento sa pagtataya."
+ "erp_el.all_priced": "May presyo ang bawat elemento sa pagtataya.",
+ "erp_el.pick": "Pumili ng isa o higit pang elemento ng modelo.",
+ "erp_el.first": "Ang unang {n} lang sa {m} napiling elemento ang hiningi.",
+ "erp_el.found": "Sa inilathalang rebisyon: {n} sa {m} elemento",
+ "erp_el.lacking": "{name}: mga elementong walang halaga: {n}",
+ "erp_revs.time.left_out": "Mga gawaing wala sa iskedyul",
+ "erp_revs.time.assumed": "Mga palagay sa likod ng mga tagal",
+ "erp_revs.time.basis": "{name}: {qty} sa {rate}; pangkat: {crew}; oras bawat araw: {hours}; araw ng trabaho: {days}",
+ "erp_revs.time.by_hand": "{name}: manwal na itinakda sa ERP; araw ng trabaho: {days}",
+ "erp_revs.buy.names": "Mga pakete ng bidding",
+ "erp_revs.buy.issued_one": "{name}: nailabas na",
+ "erp_revs.buy.new": "Mga bagong pakete ng bidding: {n}"
 }

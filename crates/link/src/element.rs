@@ -10,6 +10,9 @@ use serde::Deserialize;
 use crate::loose::{list, num, text};
 use crate::LinkError;
 
+/// Most elements the ERP takes in one question.
+pub const KEYS_MAX: usize = 500;
+
 /// Most documents or remarks one answer holds; it does not say when there are more.
 pub const CONTEXT_MAX: usize = 50;
 
@@ -113,6 +116,8 @@ pub struct Quantity {
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Entry {
+    #[serde(deserialize_with = "text", alias = "document_id")]
+    pub id: Option<String>,
     #[serde(deserialize_with = "text", alias = "title")]
     pub name: Option<String>,
     #[serde(deserialize_with = "text")]
@@ -121,6 +126,17 @@ pub struct Entry {
     pub url: Option<String>,
 }
 
+/// Elements without a quantity of this kind: they are not in its sum.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Lacking {
+    #[serde(deserialize_with = "text")]
+    pub kind: Option<String>,
+    #[serde(deserialize_with = "num")]
+    pub elements: Option<f64>,
+}
+
+/// Quantities are sums over all the elements asked for.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct ElementContext {
@@ -130,7 +146,43 @@ pub struct ElementContext {
     #[serde(deserialize_with = "list")]
     pub quantities: Vec<Quantity>,
     #[serde(deserialize_with = "list")]
+    pub empty: Vec<Lacking>,
+    #[serde(deserialize_with = "list")]
     pub documents: Vec<Entry>,
     #[serde(deserialize_with = "list")]
     pub remarks: Vec<Entry>,
+    /// An answer was full: there may be more documents, more remarks.
+    #[serde(skip)]
+    pub more: (bool, bool),
+}
+
+fn join(mine: &mut Vec<Entry>, new: Vec<Entry>) {
+    for e in new {
+        // one document or remark can belong to elements of two questions
+        if e.id.is_none() || !mine.iter().any(|m| m.id == e.id) {
+            mine.push(e);
+        }
+    }
+}
+
+impl ElementContext {
+    pub(crate) fn full(mut self) -> Self {
+        self.more = (self.documents.len() >= CONTEXT_MAX, self.remarks.len() >= CONTEXT_MAX);
+        self
+    }
+
+    /// Adds the answer about other elements. A sum that lacks a part is no sum: it becomes `None`.
+    pub(crate) fn add(&mut self, o: ElementContext) {
+        self.found = self.found.zip(o.found).map(|(a, b)| a + b);
+        for q in o.quantities {
+            match self.quantities.iter_mut().find(|m| m.kind == q.kind) {
+                Some(m) => m.value = m.value.zip(q.value).map(|(a, b)| a + b),
+                None => self.quantities.push(q),
+            }
+        }
+        self.empty.extend(o.empty);
+        join(&mut self.documents, o.documents);
+        join(&mut self.remarks, o.remarks);
+        self.more = (self.more.0 || o.more.0, self.more.1 || o.more.1);
+    }
 }

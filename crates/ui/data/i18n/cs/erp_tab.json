@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "Množství zůstávají stejná.",
  "erp_el.no_price": "Prvky bez ceny: {n}",
  "erp_el.other_rev": "Prvky s cenami z jiné revize: {n}",
- "erp_el.all_priced": "Každý prvek rozpočtu má cenu."
+ "erp_el.all_priced": "Každý prvek rozpočtu má cenu.",
+ "erp_el.pick": "Vyberte jeden nebo více prvků modelu.",
+ "erp_el.first": "Dotázáno bylo jen prvních {n} z {m} vybraných prvků.",
+ "erp_el.found": "V publikované revizi: {n} z {m} prvků",
+ "erp_el.lacking": "{name}: prvky bez hodnoty: {n}",
+ "erp_revs.time.left_out": "Práce mimo harmonogram",
+ "erp_revs.time.assumed": "Předpoklady dob trvání",
+ "erp_revs.time.basis": "{name}: {qty} při {rate}; četa: {crew}; hodin denně: {hours}; pracovní dny: {days}",
+ "erp_revs.time.by_hand": "{name}: nastaveno ručně v ERP; pracovní dny: {days}",
+ "erp_revs.buy.names": "Soutěžní balíčky",
+ "erp_revs.buy.issued_one": "{name}: již vydáno",
+ "erp_revs.buy.new": "Nové soutěžní balíčky: {n}"
 }
