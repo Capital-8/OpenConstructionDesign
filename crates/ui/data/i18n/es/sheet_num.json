@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Números de hoja…",
+ "sheet_num.title": "Números de hoja",
+ "sheet_num.pattern": "Patrón",
+ "sheet_num.first": "Primer número",
+ "sheet_num.step": "Paso",
+ "sheet_num.now": "Ahora",
+ "sheet_num.new": "Nuevo",
+ "sheet_num.apply": "Renumerar",
+ "sheet_num.none": "No hay hojas marcadas en el juego",
+ "sheet_num.fine": "No hay números repetidos ni faltantes",
+ "sheet_num.twice": "El número {number} está repetido: {a}, {b}",
+ "sheet_num.gap": "Faltan entre {from} y {to}: {n}",
+ "sheet_num.off": "{number} no sigue el patrón {pattern}",
+ "sheet_num.err.pattern": "El patrón es un texto propio con una serie de signos # para el contador, por ejemplo {example}",
+ "sheet_num.err.range": "El primer número y el paso son enteros hasta {max}; el paso es al menos 1"
+}

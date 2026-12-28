@@ -7831,6 +7831,35 @@ fn pen_sets(lang: Lang) {
 
 en_ru!(pen_sets, pen_sets_en, pen_sets_ru);
 
+/// Sheet numbers and DWG layers, both opened from the sheet sets window.
+fn sheet_numbers(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let id = app.ed.model.add_sheet(&ddc_model::SheetDef::new("7", "1")).unwrap();
+    let w = crate::sheet_view::NumbersWin::new(&app.ed, vec![id]);
+    crate::sheet_view::with(|s| s.numbers = Some(w));
+    let p = probe("sheet_numbers", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.numbers = None);
+    let tag = format!("sheet_numbers {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+}
+
+en_ru!(sheet_numbers, sheet_numbers_en, sheet_numbers_ru);
+
+fn dwg_layers(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let w = crate::sheet_view::LayersWin::new(&app.ed);
+    crate::sheet_view::with(|s| s.layers = Some(w));
+    let p = probe("dwg_layers", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.layers = None);
+    let tag = format!("dwg_layers {lang:?}");
+    assert_contract(&tag, &p, false);
+    let name = Catalog::new(lang).t("dwg_layers.col.name");
+    assert!(p.controls.iter().any(|c| c.label.starts_with(&name)), "{tag}: name fields {:?}", p.controls);
+}
+
+en_ru!(dwg_layers, dwg_layers_en, dwg_layers_ru);
+
 /// Stamp template editor opened from the drawing set dialog: name, size, the cell list, the
 /// footer; nothing clipped, every control labelled, in the probe's language.
 fn stamp_template(lang: Lang) {
