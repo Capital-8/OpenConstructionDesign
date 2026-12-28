@@ -76,7 +76,7 @@
  "props.none": "未选择任何内容",
  "props.model": "模型",
  "rgroup.opening": "洞口",
- "rgroup.datum": "楼层与轴网",
+ "rgroup.datum": "标高与轴网",
  "rgroup.struct": "结构",
  "rgroup.grids": "轴网",
  "rgroup.found": "基础",

@@ -14,7 +14,7 @@
   "other": "应用后检查：# 项需要处理"
  },
  "ai_after.group": "{what}：{n}",
- "ai_after.group.clash": "冲突",
+ "ai_after.group.clash": "碰撞",
  "ai_after.group.hosted": "脱离宿主",
  "ai_after.group.room_door": "没有门的房间",
  "ai_after.group.sheet_dims": "没有尺寸标注的图纸",

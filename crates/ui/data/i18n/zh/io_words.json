@@ -13,7 +13,7 @@
  "io.w.est_priced_pct": "已计价体积，%",
  "io.w.est_part_unpriced": "{of} 个层中有 {n} 个无单价",
  "io.w.fixed_point": "固定点",
- "io.w.ifcImpStoreysFlat": "楼层：放置均位于同一平面，标高取自 Elevation 属性",
+ "io.w.ifcImpStoreysFlat": "标高：放置均位于同一平面，标高取自 Elevation 属性",
  "io.w.ifcImpStoreysDisagree": "楼层：放置与 Elevation 不一致，采用放置",
  "io.w.ifcImpComponentUnread": "{type} #{id}：构件未读取：{why}",
  "io.w.ifcImpOpeningOutside": "洞口{who}：位于其墙体之外，已跳过",
