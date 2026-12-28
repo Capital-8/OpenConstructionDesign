@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Esegui",
  "view_cmds.scripts.preview": "Anteprima",
  "view_cmds.scripts.add": "Aggiungi script",
- "view_cmds.scripts.added": "Script aggiunto"
+ "view_cmds.scripts.added": "Script aggiunto",
+ "view_cmds.not_here": "{name}: aprire prima una di queste viste: {views}"
 }
