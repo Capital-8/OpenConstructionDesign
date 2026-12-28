@@ -64,7 +64,7 @@ pub fn enqueue(work: &Path, package: &Path, q: &Queued) -> std::io::Result<PathB
         let _ = std::fs::remove_file(package);
     }
     let meta = serde_json::to_vec_pretty(q).map_err(std::io::Error::other)?;
-    std::fs::write(d.join(format!("{}.json", q.revision_id)), meta)?;
+    ddc_io::fsutil::replace_durably_bytes(&d.join(format!("{}.json", q.revision_id)), &meta).map_err(std::io::Error::other)?;
     Ok(to)
 }
 
