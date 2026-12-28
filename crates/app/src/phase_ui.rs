@@ -261,6 +261,16 @@ fn run(
     }
 }
 
+/// The dates of a phase as one undo step; `false` when the model refuses them.
+fn set_dates(ed: &mut Editor, id: i64, dates: Option<(ddc_model::Date, ddc_model::Date)>, ru: bool) -> bool {
+    let pushes = ed.pushes;
+    let done = run(ed, ru, move |m| m.set_phase_dates(id, dates));
+    if done && ed.pushes > pushes {
+        ed.name_top_step(crate::tr_str(ru, "phui.dates").to_string());
+    }
+    done
+}
+
 /// The model call behind "Demolish" and the assistant's `demolish_elements`.
 pub fn demolish_in_phase(m: &mut ddc_model::Model, items: &[(&str, i64)], phase: i64) -> Result<(), ddc_model::Error> {
     m.demolish(items, phase).map(|_| ())
@@ -335,6 +345,8 @@ struct WinState {
     del: Option<DelAsk>,
     /// Date fields (start, end) per phase: text while being edited.
     dates: std::collections::HashMap<i64, (String, String)>,
+    /// What the model held when a date text was made: an undo makes the text anew.
+    dates_from: std::collections::HashMap<i64, Option<(ddc_model::Date, ddc_model::Date)>>,
 }
 
 /// What a list row or the "Add" field requested.
@@ -784,6 +796,9 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
     for p in phases {
         let id = p.id;
         let stored = ed.model.phase_dates(id).ok().flatten();
+        if st.dates_from.insert(id, stored).is_some_and(|old| old != stored) {
+            st.dates.remove(&id);
+        }
         let buf = st.dates.entry(id).or_insert_with(|| {
             stored.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
         });
@@ -803,15 +818,16 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
         });
         if done {
             let (a, b) = (ddc_model::Date::parse(buf.0.trim()), ddc_model::Date::parse(buf.1.trim()));
-            let r = match (a, b) {
-                (Some(a), Some(b)) => Some(ed.model.set_phase_dates(id, Some((a, b)))),
-                _ if buf.0.trim().is_empty() && buf.1.trim().is_empty() && stored.is_some() => {
-                    Some(ed.model.set_phase_dates(id, None))
-                }
+            let new = match (a, b) {
+                (Some(a), Some(b)) => Some(Some((a, b))),
+                _ if buf.0.trim().is_empty() && buf.1.trim().is_empty() => Some(None),
                 _ => None,
             };
-            if r.is_some_and(|r| r.is_err()) {
-                st.dates.remove(&id);
+            // leaving a field untouched is no edit
+            if let Some(new) = new.filter(|n| *n != stored) {
+                if !set_dates(ed, id, new, ru) {
+                    st.dates.remove(&id);
+                }
             }
         }
     }
@@ -953,6 +969,15 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         crate::schedule::test_room(&mut e);
         e
+    }
+
+    #[test]
+    fn phase_dates_are_one_undo_step() {
+        let mut e = room();
+        let id = e.model.phases().unwrap()[0].id;
+        let day = |d| ddc_model::Date::parse(d).unwrap();
+        let dates = Some((day("2027-03-01"), day("2027-04-01")));
+        e.assert_one_step(|e| assert!(set_dates(e, id, dates, false)), |e| e.model.phase_dates(id).unwrap());
     }
 
     #[test]

@@ -92,6 +92,40 @@ pub(super) fn done_text(redo: bool, name: &str) -> String {
     crate::tr(k, &[("what", name)])
 }
 
+#[cfg(test)]
+impl Editor {
+    /// `act` is one undo step on top of an earlier edit: Ctrl+Z gives back the same document and
+    /// only takes `act` back, Ctrl+Y gives the same result again.
+    pub(crate) fn assert_one_step<T: PartialEq + std::fmt::Debug>(
+        &mut self,
+        act: impl FnOnce(&mut Editor),
+        read: impl Fn(&Editor) -> T,
+    ) {
+        let levels = |e: &Editor| {
+            e.model.sql().query_row("SELECT count(*) FROM level", [], |r| r.get::<_, i64>(0)).unwrap()
+        };
+        let base = levels(self);
+        let earlier = super::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| {
+            m.add_level("Earlier", 41.0).map(|_| ())
+        }));
+        self.run_op(earlier).unwrap();
+        let doc = |e: &Editor| (e.model.content_hash().unwrap(), read(e));
+        let (before, steps) = (doc(self), self.undo_len());
+        act(self);
+        let after = doc(self);
+        assert_ne!(after.1, before.1, "the action changed the document");
+        assert_eq!(self.undo_len(), steps + 1, "one action, one undo step");
+        self.undo();
+        assert_eq!(doc(self), before, "undo");
+        assert_eq!(levels(self), base + 1, "the earlier edit stays");
+        self.redo();
+        assert_eq!(doc(self), after, "redo");
+        self.undo();
+        self.undo();
+        assert_eq!(levels(self), base, "the next undo takes the earlier edit");
+    }
+}
+
 impl Editor {
     /// Label keys: done steps (oldest first) and undone ones (nearest first).
     pub fn history(&self) -> (Vec<String>, Vec<String>) {
