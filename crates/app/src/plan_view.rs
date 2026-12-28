@@ -546,7 +546,8 @@ impl PlanView {
         let bar_px = (bar_len * self.scale) as f32;
         let bar_text = bar_label(bar_len, self.units);
         let lvl = ed.level_name();
-        let view_name = crate::tr("view_gfx.view.plan", &[("name", lvl.as_str())]);
+        let view_name = crate::dependent_ui::active(ed)
+            .map_or_else(|| crate::tr("view_gfx.view.plan", &[("name", lvl.as_str())]), |d| d.name);
         let denom = ed.model.anno_scale(ddc_model::AnnoView::Plan(ed.level)).unwrap_or(100.0);
         let scale_txt = plan_hud::view_scale_text(denom, self.scale);
         let fit_txt = crate::tr("plan.hud.fit", &[]);

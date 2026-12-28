@@ -29,7 +29,7 @@ fn the_plan_menu_offers_duplicate_and_properties_with_hints() {
     crate::set_ui_lang(ddc_ui::i18n::Lang::En);
     let rows = plan_menu_entries();
     let acts: Vec<PlanAct> = rows.iter().map(|r| r.0).collect();
-    assert_eq!(acts, [PlanAct::Duplicate, PlanAct::Properties]);
+    assert_eq!(acts, [PlanAct::Duplicate, PlanAct::Dependent, PlanAct::Properties]);
     for (_, _, label, tip) in rows {
         for k in [label, tip] {
             let key = format!("ux_browser.{k}");

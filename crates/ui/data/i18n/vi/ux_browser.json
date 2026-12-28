@@ -3,5 +3,8 @@
  "ux_browser.dup_tip": "Tạo khung nhìn chi tiết với các ghi chú của mặt bằng này ở cùng tỷ lệ. Bản thân mô hình không được sao chép. Một bước hoàn tác.",
  "ux_browser.dup_done": "Đã tạo “{name}” từ khung nhìn mặt bằng",
  "ux_browser.props": "Thuộc tính",
- "ux_browser.props_tip": "Mở tỷ lệ, mức chi tiết và phạm vi của khung nhìn này trong bảng Thuộc tính."
+ "ux_browser.props_tip": "Mở tỷ lệ, mức chi tiết và phạm vi của khung nhìn này trong bảng Thuộc tính.",
+ "ux_browser.dep": "Khung nhìn phụ thuộc mới",
+ "ux_browser.dep_tip": "Một phần của mặt bằng này với vùng cắt riêng. Tỷ lệ, đồ họa và chú thích vẫn là của mặt bằng.",
+ "ux_browser.dep_part": "Phần"
 }

@@ -182,6 +182,7 @@ pub mod section_steps;
 pub mod view_parts;
 mod cuts;
 mod datum;
+mod dependent;
 mod datum_view;
 pub mod discipline;
 pub mod drawq;
@@ -531,6 +532,7 @@ pub use opt_metrics::{
 pub use ai_option::{materialize_options, Lower, OptionCopy, OptionMode, OptionRec, OptionStatus, OptionStore, RecipeStore, Replay};
 pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
 pub use names::free_name;
+pub use dependent::DependentView;
 pub use ai_plan::{
     fnv1a, fnv1a_more, is_memory_copy, unname_cell, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
     PlanCopies, Rescued, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED, RESCUED_PREFIX,

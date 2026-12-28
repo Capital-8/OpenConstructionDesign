@@ -93,6 +93,8 @@ struct Win {
     /// The plan's crop region as stored, its four fields as typed and why they cannot be set.
     crop: Option<[f64; 4]>,
     crop_text: [String; 4],
+    /// The dependent view the region was read of.
+    dep: Option<i64>,
     crop_err: Option<String>,
     /// The annotation crop field as typed, mm on paper; empty when it is off.
     anno_text: String,
@@ -125,6 +127,10 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
         _ => active,
     };
     let key = ed.cache_key();
+    let dep = crate::dependent_ui::active_id(ed);
+    if st.dep != dep {
+        (st.dep, st.rev) = (dep, None);
+    }
     let new_view = st.view != Some(v);
     if new_view || st.rev != Some(key) {
         st.gone = st.dirty && !new_view && !view_exists(ed, v);
@@ -154,7 +160,7 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
         .map_or(String::new(), |x| x.name);
     st.defs = ed.model.params().unwrap_or_default();
     st.rev = Some(key);
-    st.crop = ed.model.view_crop(v).unwrap_or(None);
+    st.crop = crate::dependent_ui::crop(ed, v);
     st.crop_text = crop_texts(st.crop, active_units());
     st.crop_err = None;
     st.anno_text = anno_text(ed.model.annotation_crop(v).unwrap_or(None));
@@ -368,7 +374,7 @@ fn parse_crop(text: &[String; 4], u: Units) -> Result<[f64; 4], &'static str> {
 }
 
 /// The whole view with a metre around it: where a crop region starts when it is switched on.
-fn whole_view(ed: &Editor, v: ViewKey) -> [f64; 4] {
+pub(crate) fn whole_view(ed: &Editor, v: ViewKey) -> [f64; 4] {
     let bb = match v {
         ViewKey::Plan(_) => ed.model.plan_bbox().ok().flatten(),
         ViewKey::Section(id) => ed
@@ -400,7 +406,9 @@ fn apply_typed_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, u: Units) -> bool
 }
 
 fn set_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, c: Option<[f64; 4]>, u: Units) -> bool {
-    if !super::run(ed, move |m| m.set_view_crop(v, c)) {
+    // a dependent view always has a region: switched off, it takes in the whole plan
+    let c = c.or_else(|| crate::dependent_ui::shows(ed, v).then(|| whole_view(ed, v)));
+    if !crate::dependent_ui::set_crop(ed, v, c) {
         return false;
     }
     st.crop = c;

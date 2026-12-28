@@ -239,6 +239,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("sheet_set", "project level"),
     ("sheet_set_item", "project level"),
     ("viewport", "project level"),
+    ("dependent_view", "project level"),
     ("view_phase", "project level"),
     ("param", "project level"),
     ("site_info", "project level"),

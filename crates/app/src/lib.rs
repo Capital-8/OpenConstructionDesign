@@ -228,6 +228,7 @@ pub mod plan_empty;
 pub mod nav_cursor;
 pub mod nav_keys;
 pub mod nav_scheme;
+pub mod dependent_ui;
 pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;

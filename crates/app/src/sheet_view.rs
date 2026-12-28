@@ -74,6 +74,8 @@ pub use stamp_tpl::{apply_stamp, starter as stamp_starter, TplEditor};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Payload {
     View(ViewRef, String),
+    /// A dependent view of a plan and its name.
+    Dependent(i64, String),
     Schedule(String),
 }
 
@@ -131,6 +133,8 @@ pub struct Sheets {
     ann: crate::modify_tools::ann_edit::AnnEdit,
     title_buf: Option<(i64, String)>,
     open_view: Option<ViewRef>,
+    /// The dependent view to open with it.
+    open_dep: Option<i64>,
     pub props: Option<Props>,
     pub place: Option<Place>,
     pub sets: Option<Sets>,
@@ -689,7 +693,7 @@ pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
         .into_iter()
         .filter_map(|(p, ..)| match p {
             Payload::Schedule(k) => Some(named(k)),
-            Payload::View(..) => None,
+            Payload::View(..) | Payload::Dependent(..) => None,
         })
         .collect()
 }
@@ -912,6 +916,11 @@ pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
         return 100.0;
     };
     let e = framing(ed, &SheetDef::new("", ""), &v).unwrap_or_else(|| io::extent(&d));
+    fit_scale(e, paper)
+}
+
+/// Largest standard scale at which the box `e` fits the sheet field.
+fn fit_scale(e: [f64; 4], paper: (f64, f64)) -> f64 {
     let (w, h) = ((e[2] - e[0]) * 1000.0, (e[3] - e[1]) * 1000.0);
     let (aw, ah) = (paper.0 * 0.62, paper.1 * 0.58);
     SCALES
@@ -947,6 +956,17 @@ pub fn place(
             v.crop = ed.model.sheet(sheet).ok().and_then(|s| framing(ed, &s, &v));
             op(ed, move |m| m.add_viewport(&v).map(|_| ()))
         }
+        Payload::Dependent(id, title) => {
+            let id = *id;
+            let d = ed.model.dependent_view(id).map_err(|e| e.to_string())?;
+            let view = ViewRef::Plan { level: d.level, cut: DEFAULT_CUT };
+            let scale = match scale > 0.0 {
+                true => scale,
+                false => own_scale(&ed.model, view).unwrap_or_else(|| fit_scale(d.crop, paper_of(ed, sheet))),
+            };
+            let v = ViewportDef { sheet, view, scale, center: at, crop: Some(d.crop), title: title.clone() };
+            op(ed, move |m| m.add_dependent_viewport(id, &v).map(|_| ()))
+        }
         Payload::Schedule(key) if schedule::views::is_key(key) => {
             // a view without a number gets one with its placement: one undo step
             let Some((key, defs)) = schedule::views::place_key(ed, key) else {
@@ -978,14 +998,13 @@ pub fn place(
 /// Everything that can be placed: level plans, sections/elevations, schedules.
 /// What the group header counts: drawing views only, not schedules, sheet lists or legends.
 pub fn placeable_view_count(items: &[(Payload, String, String)]) -> usize {
-    items.iter().filter(|i| matches!(i.0, Payload::View(..))).count()
+    items.iter().filter(|i| matches!(i.0, Payload::View(..) | Payload::Dependent(..))).count()
 }
 
 pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
     let mut out = vec![];
     let sheets = ed.model.sheets().unwrap_or_default();
-    let on = |v: ViewRef| -> String {
-        let p = ed.model.placements(v).unwrap_or_default();
+    let numbers = |p: Vec<(i64, i64)>| -> String {
         p.iter()
             .filter_map(|(_, s)| {
                 sheets
@@ -996,6 +1015,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
             .collect::<Vec<_>>()
             .join(", ")
     };
+    let on = |v: ViewRef| numbers(ed.model.placements(v).unwrap_or_default());
     for (id, name, _) in ed.levels() {
         let v = ViewRef::Plan {
             level: id,
@@ -1003,6 +1023,10 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         };
         let label = format!("{} · {name}", tr(ru, "shv.plan"));
         out.push((Payload::View(v, label.clone()), label, on(v)));
+        for d in ed.model.dependent_views(Some(id)).unwrap_or_default() {
+            let at = numbers(ed.model.dependent_placements(d.id).unwrap_or_default());
+            out.push((Payload::Dependent(d.id, d.name.clone()), d.name, at));
+        }
     }
     for (id, spec) in &ed.views {
         let v = ViewRef::View(*id);
@@ -1689,7 +1713,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ];
         painter.extend(egui::Shape::dashed_line(&pts, s, 6.0, 4.0));
         let name = match &*pl {
-            Payload::View(_, n) => n.clone(),
+            Payload::View(_, n) | Payload::Dependent(_, n) => n.clone(),
             Payload::Schedule(k) => item_title(ed, k, ru),
         };
         painter.text(
@@ -1705,7 +1729,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         match place(ed, id, &pl, (m[0], m[1]), 0.0) {
             Ok(()) => {
                 if let Ok(v) = ed.model.viewports(id) {
-                    if matches!(&*pl, Payload::View(..)) {
+                    if matches!(&*pl, Payload::View(..) | Payload::Dependent(..)) {
                         if let Some(last) = v.iter().map(|x| x.0).max() {
                             st.sel = vec![PlacedKind::Viewport(last)];
                         }
@@ -2231,7 +2255,7 @@ fn bar_item(
             }
         }
         Item::OpenView => {
-            if let Some((_, v)) = cx.sel_vp {
+            if let Some((vid, v)) = cx.sel_vp {
                 let r = widgets::with_icons(&ctx, |icons| {
                     Button::secondary(tr(ru, "shv.open_view"))
                         .small()
@@ -2239,6 +2263,7 @@ fn bar_item(
                 });
                 if bar_tip(r, th, ru, it).clicked() {
                     st.open_view = Some(v.view);
+                    st.open_dep = ed.model.viewport_dependent(*vid).ok().flatten();
                 }
             }
         }
@@ -3327,7 +3352,7 @@ pub fn register(app: &mut EditorApp) {
 /// Sheet windows and deferred navigation; called every frame.
 pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;
-    let (opened, open_view) = with(|s| (std::mem::take(&mut s.opened), s.open_view.take()));
+    let (opened, open_view, open_dep) = with(|s| (std::mem::take(&mut s.opened), s.open_view.take(), s.open_dep.take()));
     if opened {
         app.view3d = false;
         app.section = None;
@@ -3336,7 +3361,11 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     match open_view {
         Some(ViewRef::Plan { level, .. }) => {
             deactivate();
+            crate::dependent_ui::close();
             app.ed.set_level(level);
+            if let Some(id) = open_dep {
+                crate::dependent_ui::open(&mut app.ed, id);
+            }
             app.view3d = false;
             app.section = None;
         }
@@ -3666,6 +3695,22 @@ mod tests {
         place(&mut ed, sheet, &Payload::View(view, "Plan".into()), (300.0, 150.0), 20.0).unwrap();
         let scales: Vec<f64> = ed.model.viewports(sheet).unwrap().iter().map(|v| v.1.scale).collect();
         assert_eq!(scales, vec![75.0, 20.0], "a scale named at placement still wins");
+    }
+
+    #[test]
+    fn a_dependent_view_is_placed_with_its_region_at_the_scale_of_the_plan() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sheet = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
+        let id = ed.model.add_dependent_view(ed.level, "West", [0.0, 0.0, 6.0, 5.0]).unwrap();
+        ed.model.set_anno_scale(ddc_model::AnnoView::Plan(ed.level), 25.0).unwrap();
+        let item = place_items(&ed, false).into_iter().find(|i| matches!(i.0, Payload::Dependent(..))).unwrap();
+        place(&mut ed, sheet, &item.0, (200.0, 150.0), 0.0).unwrap();
+        let (vid, v) = ed.model.viewports(sheet).unwrap().remove(0);
+        assert_eq!((v.crop, v.scale, v.title.as_str()), (Some([0.0, 0.0, 6.0, 5.0]), 25.0, "West"));
+        assert_eq!(ed.model.viewport_dependent(vid).unwrap(), Some(id));
+        let again = place_items(&ed, false).into_iter().find(|i| i.0 == item.0).unwrap();
+        assert_eq!(again.2, "A-101", "the browser names the sheet it stands on");
+        assert_eq!(fit_scale([0.0, 0.0, 6.0, 5.0], (420.0, 297.0)), 50.0);
     }
 
     #[test]

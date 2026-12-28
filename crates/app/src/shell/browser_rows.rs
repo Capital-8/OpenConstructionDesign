@@ -20,6 +20,7 @@ impl EditorApp {
                 .any(|l| l.0 == id)
                 .then_some(Target::Level(id)),
             Target::View(id) => self.ed.view_spec(id).map(|_| Target::View(id)),
+            Target::Dependent(id) => self.ed.model.dependent_view(id).ok().map(|_| Target::Dependent(id)),
         }
     }
 
@@ -29,11 +30,19 @@ impl EditorApp {
             Target::Level(id) => {
                 crate::sheet_view::deactivate();
                 crate::drafting_view::deactivate();
+                crate::dependent_ui::close();
                 self.ed.set_level(id);
                 self.view3d = false;
                 self.section = None;
             }
             Target::View(id) => self.open_view(id),
+            Target::Dependent(id) => {
+                crate::sheet_view::deactivate();
+                crate::drafting_view::deactivate();
+                crate::dependent_ui::open(&mut self.ed, id);
+                self.view3d = false;
+                self.section = None;
+            }
         }
         self.chrome.tree.row = Some(t);
     }
@@ -44,6 +53,7 @@ impl EditorApp {
         let old = match t {
             Target::Level(id) => self.ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1),
             Target::View(id) => self.ed.view_spec(id).map(crate::editor::sec::display_name),
+            Target::Dependent(id) => self.ed.model.dependent_view(id).ok().map(|d| d.name),
         };
         let Some(old) = old else { return };
         if !self.prefs.browser_open {
@@ -64,6 +74,9 @@ impl EditorApp {
             Target::View(id) => {
                 self.close_view(id);
                 self.ed.delete_view(id);
+            }
+            Target::Dependent(id) => {
+                crate::dependent_ui::delete(&mut self.ed, id);
             }
         }
         if self.browser_row().is_none() {

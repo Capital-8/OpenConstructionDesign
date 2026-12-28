@@ -265,6 +265,8 @@ impl EditorApp {
         let mut act: Option<(i64, u8)> = None;
         // level: 0 open plan, 1 rename, 2 delete, 3 new
         let mut lact: Option<(i64, u8)> = None;
+        // dependent view: 0 open, 1 rename, 2 delete
+        let mut dact: Option<(Target, u8)> = None;
         let (views, active) = (self.ed.views.clone(), self.section);
         let levels = self.ed.levels();
         let cur_level = self.ed.level;
@@ -354,22 +356,72 @@ impl EditorApp {
                             .filter(|(_, l)| tree_ux::matches(&q, l))
                             .collect();
                         let show3d = tree_ux::matches(&q, &view3d_label);
-                        hits += plans.len() + usize::from(show3d);
+                        // under its plan; found by search, also where the plan's own name does not match
+                        let deps: Vec<ddc_model::DependentView> = self
+                            .ed
+                            .model
+                            .dependent_views(None)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|d| tree_ux::matches(&q, &d.name))
+                            .collect();
+                        hits += plans.len() + deps.len() + usize::from(show3d);
                         let views_t = s.cat.t("browser.views");
-                        let views_n = plans.len() + usize::from(show3d);
-                        if (!plans.is_empty() || show3d)
+                        let views_n = plans.len() + deps.len() + usize::from(show3d);
+                        if (!plans.is_empty() || !deps.is_empty() || show3d)
                             && browser_sec::section(ui, th, &views_t, &views_t, Some(views_n), None)
                                 .open
                         {
-                            for (id, label) in &plans {
-                                let on = plan_on && *id == cur_level;
-                                // as in authoring tools: one click picks the row, a double click opens the view
-                                let r = row(ui, "plan-view", label, "", on).on_hover_text(s.cat.t("browser.open_tip"));
-                                note_row(&r, None, &mut cur_row);
-                                if r.double_clicked() {
-                                    lact = Some((*id, 0));
+                            let dep_on = crate::dependent_ui::active_id(&self.ed).filter(|_| plan_on);
+                            // each plan, then its dependent views; last those whose plan is filtered out
+                            let mut rows: Vec<Result<&(i64, String), &ddc_model::DependentView>> = vec![];
+                            for p in &plans {
+                                rows.push(Ok(p));
+                                rows.extend(deps.iter().filter(|d| d.level == p.0).map(Err));
+                            }
+                            rows.extend(deps.iter().filter(|d| !plans.iter().any(|p| p.0 == d.level)).map(Err));
+                            for item in rows {
+                                let d = match item {
+                                    Ok((id, label)) => {
+                                        let on = plan_on && *id == cur_level && dep_on.is_none();
+                                        // as in authoring tools: one click picks the row, a double click opens the view
+                                        let r = row(ui, "plan-view", label, "", on).on_hover_text(s.cat.t("browser.open_tip"));
+                                        note_row(&r, None, &mut cur_row);
+                                        if r.double_clicked() {
+                                            lact = Some((*id, 0));
+                                        }
+                                        level_menu(&r, *id, &mut lact, &s.cat, th, true);
+                                        continue;
+                                    }
+                                    Err(d) => d,
+                                };
+                                let t = Target::Dependent(d.id);
+                                if self.chrome.tree.active(t) {
+                                    if let Some(st) = self.chrome.tree.rename.as_mut() {
+                                        if let tree_ux::Edit::Done(n) = tree_ux::rename_row(ui, st) {
+                                            renamed = Some((st.target, n));
+                                        }
+                                    }
+                                    continue;
                                 }
-                                level_menu(&r, *id, &mut lact, &s.cat, th, true);
+                                let r = ui
+                                    .horizontal(|ui| {
+                                        ui.add_space(ddc_ui::theme::space::LG);
+                                        row(ui, "plan-view", &d.name, "", dep_on == Some(d.id))
+                                    })
+                                    .inner
+                                    .on_hover_text(s.cat.t("browser.open_tip"));
+                                note_row(&r, Some(t), &mut cur_row);
+                                if let Some(k) = take_key(ui, &r) {
+                                    row_key = Some((t, k));
+                                }
+                                if r.double_clicked() {
+                                    dact = Some((t, 0));
+                                }
+                                if f2 && (r.hovered() || r.has_focus()) {
+                                    dact = Some((t, 1));
+                                }
+                                dependent_menu(&r, t, &mut dact, &s.cat, th);
                             }
                             if show3d {
                                 let r = row(ui, "3d-view", &view3d_label, "", self.view3d)
@@ -642,6 +694,9 @@ impl EditorApp {
                         self.ed.edit_view(id, &v);
                     }
                 }
+                (Target::Dependent(id), Some(n)) => {
+                    crate::dependent_ui::rename(&mut self.ed, id, n);
+                }
                 _ => {}
             }
         }
@@ -658,9 +713,24 @@ impl EditorApp {
             self.view3d = v;
             self.section = None;
         }
+        match dact {
+            Some((t, 0)) => self.row_open(t),
+            Some((t, 1)) => self.row_rename(t),
+            Some((t, _)) => self.row_delete(t),
+            None => {}
+        }
         match lact {
+            Some((id, 8)) => {
+                if crate::dependent_ui::create(&mut self.ed, id).is_some() {
+                    crate::sheet_view::deactivate();
+                    crate::drafting_view::deactivate();
+                    self.view3d = false;
+                    self.section = None;
+                }
+            }
             Some((id, 0)) => {
                 crate::sheet_view::deactivate();
+                crate::dependent_ui::close();
                 self.ed.set_level(id);
                 self.view3d = false;
                 self.section = None;
@@ -2696,6 +2766,7 @@ fn level_menu(
         if plan {
             match crate::browser_ux::plan_menu_rows(ui, th) {
                 Some(crate::browser_ux::PlanAct::Duplicate) => *act = Some((id, 6)),
+                Some(crate::browser_ux::PlanAct::Dependent) => *act = Some((id, 8)),
                 Some(crate::browser_ux::PlanAct::Properties) => *act = Some((id, 7)),
                 None => {}
             }
@@ -2704,6 +2775,23 @@ fn level_menu(
         if ctx_menu::item_icon(ui, th, Some("delete"), &c.t("browser.delete"), ctx_menu::DELETE).clicked() {
             *act = Some((id, 2));
             ui.close();
+        }
+    });
+}
+
+/// Context menu of a dependent view.
+fn dependent_menu(r: &egui::Response, t: Target, act: &mut Option<(Target, u8)>, c: &ddc_ui::Catalog, th: &ddc_ui::Theme) {
+    use crate::ctx_menu;
+    r.context_menu(|ui| {
+        for (k, icon, key, cmd) in [
+            (0, Some("open"), "browser.level.open", ctx_menu::OPEN),
+            (1, None, "browser.rename", ctx_menu::RENAME),
+            (2, Some("delete"), "browser.delete", ctx_menu::DELETE),
+        ] {
+            if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
+                *act = Some((t, k));
+                ui.close();
+            }
         }
     });
 }

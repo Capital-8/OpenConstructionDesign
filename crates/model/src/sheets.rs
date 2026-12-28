@@ -26,7 +26,7 @@ pub use dset::{
 pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
 /// Sheet tables; created on open if missing (independent of the migration order of other migrations).
-pub(crate) const DDL: [(&str, &str); 6] = [
+pub(crate) const DDL: [(&str, &str); 7] = [
     (
         "sheet",
         "CREATE TABLE IF NOT EXISTS sheet(id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE,
@@ -62,13 +62,21 @@ pub(crate) const DDL: [(&str, &str); 6] = [
         "CREATE TABLE IF NOT EXISTS sheet_set_item(sheet_set INTEGER NOT NULL, idx INTEGER NOT NULL,
             sheet INTEGER NOT NULL, PRIMARY KEY(sheet_set, idx));",
     ),
+    (
+        "dependent_view",
+        "CREATE TABLE IF NOT EXISTS dependent_view(id INTEGER PRIMARY KEY, level INTEGER NOT NULL,
+            name TEXT NOT NULL, x0 REAL NOT NULL, y0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL);
+         CREATE INDEX IF NOT EXISTS dependent_view_level ON dependent_view(level);",
+    ),
 ];
 
 /// Sheet table references (child, column, parent); they extend `integrity::REFS`.
-pub(crate) const REFS: [(&str, &str, &str); 10] = [
+pub(crate) const REFS: [(&str, &str, &str); 12] = [
     ("viewport", "sheet", "sheet"),
     ("viewport", "level", "level"),
     ("viewport", "view_def", "view_def"),
+    ("viewport", "dependent", "dependent_view"),
+    ("dependent_view", "level", "level"),
     ("sheet_rev", "sheet", "sheet"),
     ("sheet_schedule", "sheet", "sheet"),
     ("sheet_set_item", "sheet", "sheet"),
@@ -581,6 +589,12 @@ fn take(db: &Connection, inv: Inv, table: &str, col: &str, id: i64) -> Result<In
     let inv = inv.restore(db, table, col, id)?;
     db.execute(&format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
     Ok(inv)
+}
+
+/// A checked viewport written inside an operation of another module; its undo is the row's removal.
+pub(crate) fn insert_viewport(db: &Connection, v: &ViewportDef) -> Result<i64, Error> {
+    check_viewport(db, v)?;
+    write_viewport(db, None, v)
 }
 
 /// A view's viewports go with the view (`col` is level or view_def); inverse commands restore them.

@@ -88,7 +88,7 @@ pub(crate) enum Drawn {
 /// Tables no plan, section or elevation is drawn from: the undo log, the assistant's records, the
 /// lists of sheets and the saved view lines (a section is drawn from the line it is given).
 fn sheet_only(t: &str) -> bool {
-    matches!(t, "op" | "ai_chat" | "ai_audit" | "sheet_rev" | "sheet_schedule" | "sheet_set" | "sheet_set_item" | "view_def")
+    matches!(t, "op" | "ai_chat" | "ai_audit" | "sheet_rev" | "sheet_schedule" | "sheet_set" | "sheet_set_item" | "view_def" | "dependent_view")
 }
 
 /// Tables only plans are drawn from: tags and dimensions, and the sheets, for the scale and the

@@ -3,5 +3,8 @@
  "ux_browser.dup_tip": "Opretter en detaljevisning med dette plantegnings annotationer i samme målestok. Selve modellen kopieres ikke. Ét fortryd-trin.",
  "ux_browser.dup_done": "”{name}” oprettet fra plantegningen",
  "ux_browser.props": "Egenskaber",
- "ux_browser.props_tip": "Åbner denne visnings målestok, detaljeringsgrad og område i panelet Egenskaber."
+ "ux_browser.props_tip": "Åbner denne visnings målestok, detaljeringsgrad og område i panelet Egenskaber.",
+ "ux_browser.dep": "Ny afhængig visning",
+ "ux_browser.dep_tip": "En del af denne plan med sit eget beskæringsområde. Målestok, grafik og annotationer er stadig planens.",
+ "ux_browser.dep_part": "Del"
 }

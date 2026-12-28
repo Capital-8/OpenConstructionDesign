@@ -129,7 +129,8 @@ pub(crate) fn all_refs() -> Vec<(&'static str, &'static str, &'static str)> {
 }
 
 /// Children that are deleted together with their owner and therefore do not block deletion.
-const OWNED: [&str; 41] = [
+const OWNED: [&str; 42] = [
+    "dependent_view",
     "railing_host",
     "scope_on",
     "zone_room",
@@ -556,7 +557,7 @@ impl Model {
             "level",
             "level_delete",
             id,
-            &[("viewport", "level")],
+            &[("viewport", "level"), ("dependent_view", "level")],
             pre,
             |db, inv| {
                 let inv =

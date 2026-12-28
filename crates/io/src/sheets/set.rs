@@ -108,7 +108,13 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
         ViewRef::View3d(_) => ddc_model::ViewKey::ThreeD,
     };
-    let view = m.view_crop(key).map_err(me)?;
+    let mut view = m.view_crop(key).map_err(me)?;
+    // a dependent view of a plan has a region of its own instead of the plan's
+    if let (ViewRef::Plan { level, .. }, Some(c), Some(_)) = (v.view, v.crop, view) {
+        if m.is_dependent_crop(level, c).map_err(me)? {
+            view = None;
+        }
+    }
     Ok(match (v.crop, view) {
         (Some(a), Some(b)) => {
             let c = [a[0].max(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].min(b[3])];
@@ -2522,6 +2528,18 @@ mod tests {
         assert_eq!(notes(&m), (1, model), "the note stands, the walls end where they did");
         m.set_annotation_crop(ViewKey::Plan(lv), Some(1.0)).unwrap();
         assert_eq!(notes(&m).0, 0, "too far out");
+    }
+
+    #[test]
+    fn a_dependent_view_shows_its_own_region_not_the_one_of_the_plan() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        m.set_view_crop(ViewKey::Plan(lv), Some([0.0, 0.0, 4.0, 5.0])).unwrap();
+        let east = m.add_dependent_view(lv, "East", [3.0, 0.0, 9.0, 5.0]).unwrap();
+        let v = vp(a, ViewRef::Plan { level: lv, cut: DEFAULT_CUT }, 100.0, (200.0, 150.0));
+        let id = m.add_dependent_viewport(east, &v).unwrap();
+        assert_eq!(effective_crop(&m, &m.viewport(id).unwrap()).unwrap(), Some([3.0, 0.0, 9.0, 5.0]));
+        assert_eq!(effective_crop(&m, &v).unwrap(), Some([0.0, 0.0, 4.0, 5.0]), "the plan keeps its own");
     }
 
     #[test]
