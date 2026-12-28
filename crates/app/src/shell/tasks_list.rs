@@ -68,6 +68,13 @@ pub const QUIET: &[Quiet] = &[
     },
     Quiet {
         source: Source {
+            view: |_| super::panels::library_ai::job_view(),
+            cancel: |_| super::panels::library_ai::cancel(),
+        },
+        open: |_| super::panels::browser::open_library_window(),
+    },
+    Quiet {
+        source: Source {
             view: |a| a.view_write.view(),
             cancel: |a| a.view_write.cancel(),
         },

@@ -52,6 +52,9 @@ pub fn items(
     let cat = crate::selection::category(ed, first);
     push(SEP);
     push("ai.ask");
+    if matches!(cat, "comp" | "door" | "window") {
+        push("ai.family_similar");
+    }
     push(SEP);
     push("mod.select_similar");
     push("mod.select_similar_project");

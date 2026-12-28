@@ -13,6 +13,7 @@ use egui::{pos2, vec2, Rect, Sense};
 
 use super::panels::library_win::{category_label, family_label};
 use super::EditorApp;
+use crate::ai::make_family::Like;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::fam_pick::{self, Item, LibType, Scope};
 
@@ -379,6 +380,23 @@ enum Out {
     /// The Component tool with the roof window.
     Roof,
     Library,
+    /// The library, to make one from a description; with what was searched for.
+    Create(String),
+}
+
+/// The type `current` as a new family may be like it.
+fn like_of(items: &[Item], current: Option<(&str, &str)>, u: crate::units::Units, lang: ddc_ui::Lang) -> Option<Like> {
+    let it = items.iter().find(|i| current == Some(i.key()))?;
+    let def = it.def.as_ref().map(|d| d.to_string());
+    Some(Like { family: it.family.clone(), ty: it.ty.clone(), sizes: it.size_text(u, lang), def })
+}
+
+/// The category and the type of the one selected element that is made of a family.
+pub(crate) fn selected_like(ed: &mut Editor, lang: ddc_ui::Lang) -> Option<(Scope, Option<Like>)> {
+    let cx = context(ed).filter(|c| matches!(c.target, Target::Opening(_) | Target::Comp(_)))?;
+    let items = fam_pick::list(&ed.model, ed.cache_key(), cx.scope);
+    let current = cx.current.as_ref().map(|c| (c.0.as_str(), c.1.as_str()));
+    Some((cx.scope, like_of(&items, current, ed.tool.units, lang)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -441,7 +459,7 @@ fn list_ui(
         let wrap = Some(egui::TextWrapMode::Wrap);
         egui::WidgetText::from(ddc_ui::rtl::display(t).into_owned()).into_galley(ui, wrap, w, egui::FontSelection::Default).size().y + gap
     });
-    let under = roof_h + th.control_h(ddc_ui::theme::ControlSize::Medium) + gap + space::MD;
+    let under = roof_h + 2.0 * (th.control_h(ddc_ui::theme::ControlSize::Medium) + gap) + space::MD;
     let height = ui.clip_rect().bottom() - ui.cursor().top() - under;
     // the scroll bar floats over the rows: they end where the search field does, scrolled or not
     let bar = ui.spacing().scroll;
@@ -503,6 +521,12 @@ fn list_ui(
     }
     if crate::ui_kit::secondary_button(ui, cat.t("fam_pick.whole")).clicked() {
         out = Some(Out::Library);
+    }
+    let make = cat.t(if current.is_some() { "library_ai.similar" } else { "library_ai.card" });
+    let make = crate::ui_kit::secondary_button(ui, make);
+    note(ui, "create", make.rect);
+    if make.on_hover_text(cat.t("library_ai.create_tip")).clicked() {
+        out = Some(Out::Create(query.clone()));
     }
     out
 }
@@ -608,6 +632,14 @@ impl EditorApp {
             }
             Some(Out::Roof) => arm_roof(&mut self.ed, ui.ctx(), self.sh.cat.lang),
             Some(Out::Library) => super::panels::browser::open_library_on(cx.scope),
+            Some(Out::Create(query)) => {
+                let like = like_of(&items, current, u, cat.lang).or_else(|| {
+                    let (it, _) = plain.filter(|p| p.1)?;
+                    let name = if cx.scope == Scope::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
+                    Some(Like { family: cat.t(name), ty: String::new(), sizes: it.size_text(u, cat.lang), def: None })
+                });
+                super::panels::library_ai::open_create(cx.scope, like, &query);
+            }
             None => {}
         }
         true

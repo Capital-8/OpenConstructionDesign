@@ -38,7 +38,7 @@
 //!   dock browser|props left|right|bottom|float  where that panel stands (not saved)
 //!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
-//!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
+//!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +; ai-door|ai-empty|ai-made|ai-none: a family made from words
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   coord-demo list|accepted|group|card  three models checked against each other, the checks window on the first clash

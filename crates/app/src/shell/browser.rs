@@ -4,6 +4,7 @@
 //! (Category → Family → Type), "Systems" (network kind → system → segments), "Rooms",
 //! tree search. Also the state of the browser windows and `register()` of their commands.
 //! Right-click on a type: "Select all instances" (in view / in project), "Replace type…" (`replace_type`).
+use super::library_ai;
 use super::library_card;
 use super::library_win::{self, Library};
 use super::param_editor::{self, Draft};
@@ -144,12 +145,14 @@ fn open_library(_: &mut EditorApp) {
 
 /// Opens the component library window (search cleared, source and pick kept).
 pub fn open_library_window() {
+    library_ai::forget_seed();
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
 /// Opens the library window on the category of `scope`.
 pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
     use crate::fam_pick::Scope;
+    library_ai::forget_seed();
     let category = match scope {
         Scope::Door => Some(ddc_geom::component::Category::Door),
         Scope::Window => Some(ddc_geom::component::Category::Window),
@@ -170,8 +173,8 @@ pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
 /// recipes: none is built in, so the empty state shows).
 pub fn library_demo(what: &str) -> Result<(), String> {
     let known = ["simple", "advanced", "all", "type2", "turn", "recipes", "part", "part-running"];
-    if what.split('+').any(|w| !known.contains(&w)) {
-        return Err(format!("library-demo {}", known.join("|")));
+    if !library_ai::DEMO.contains(&what) && what.split('+').any(|w| !known.contains(&w)) {
+        return Err(format!("library-demo {}|{}", known.join("|"), library_ai::DEMO.join("|")));
     }
     // a STEP part of the tests: read for real (`part`), or held half way (`part-running`)
     let part = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../io/tests/data/step/cylinder_mm.stp"));
@@ -214,6 +217,7 @@ fn card_demo(ctx: &egui::Context, entries: &[crate::complib::Entry], lib: &mut L
 
 /// Opens the component library window searching for `query` in every category.
 pub fn open_library_search(query: &str) {
+    library_ai::forget_seed();
     with(|s| {
         let lib = s.library.get_or_insert_with(Library::default);
         lib.query = query.to_string();
@@ -228,6 +232,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("mgr.params", open_params);
     app.register_command("mgr.library", open_library);
     app.register_command("mgr.load", pick_family_file);
+    app.register_command("ai.family_similar", library_ai::similar_to_selection);
 }
 
 pub fn ru(app: &EditorApp) -> bool {
@@ -247,10 +252,14 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         }
     }
     poll_family_file(ctx, app);
-    if let Some(mut lib) = with(unpark) {
+    library_ai::frame(ctx, app, with(|s| s.library.is_some()));
+    if let Some(mut lib) = (!library_ai::away()).then(|| with(unpark)).flatten() {
         let entries = library_entries(&app.ed);
         if let Some(w) = with(|s| s.card_demo.take()) {
-            card_demo(ctx, &entries, &mut lib, &w);
+            match library_ai::DEMO.contains(&w.as_str()) {
+                true => library_ai::demo(&app.sh.cat, &mut lib, &w),
+                false => card_demo(ctx, &entries, &mut lib, &w),
+            }
         }
         let mut edit = None;
         lib.loading = with(|s| {
@@ -258,6 +267,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             Some(library_win::Loading { file: j.file(), step: j.progress.now() })
         });
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
+        library_ai::after(app, &mut lib);
         if let Some((name, def)) = lib.load.take() {
             load_family_def(&mut app.ed, &name, def, &app.sh.cat);
         }
@@ -292,6 +302,8 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
                     Ok(()) => crate::gfx::open_path(&d),
                     Err(e) => app.ed.status = Some(e.to_string()),
                 }
+            } else {
+                app.ed.status = Some(app.sh.cat.t("ux_library.from_file_off"));
             }
         }
         let cmd = lib.cmd.take();
@@ -322,6 +334,11 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     }
 }
 
+/// The own families changed on disk: the list is read again.
+pub(super) fn forget_library() {
+    with(|s| s.lib_memo = None);
+}
+
 /// The library window to draw: a parked one comes back (with the search the command set)
 /// once the library command opened the window again.
 fn unpark(s: &mut LaneC) -> Option<Library> {
@@ -329,6 +346,7 @@ fn unpark(s: &mut LaneC) -> Option<Library> {
     Some(match s.parked.take() {
         Some(mut old) => {
             old.query = open.query;
+            old.category = open.category.or(old.category);
             old
         }
         None => open,
@@ -426,7 +444,9 @@ fn cancel_family_file(app: &mut EditorApp) {
 /// «Add to My library» of the preview: the checked families as files of the library folder.
 fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Import) {
     let c = &app.sh.cat;
-    let (Ok(fams), Some(dir)) = (&imp.got, crate::complib::user_dir()) else {
+    let Ok(fams) = &imp.got else { return };
+    let Some(dir) = crate::complib::user_dir() else {
+        app.ed.status = Some(c.t("ux_library.from_file_off"));
         return;
     };
     match crate::complib::import_into_user_dir(&dir, fams) {
@@ -585,6 +605,7 @@ pub(crate) fn drafts_at(ed: &Editor) -> (Option<String>, Option<String>) {
 /// New, Open, import or restore replaced the model: a type dialog or parameter editor of the
 /// old project must not show up over the new one.
 pub(crate) fn on_model_reset() {
+    library_ai::on_model_reset();
     with(|s| {
         s.type_dlg = None;
         s.params = None;

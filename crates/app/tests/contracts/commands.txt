@@ -492,6 +492,7 @@ wall_types.swap | P | - | ? | ? | todo |
 arch.grid_set | P | - | ? | ? | todo |
 ai.next_change | P | - | ? | ? | todo |
 ai.show_draft | P | - | ? | ? | todo |
+ai.family_similar | P | * | 0 | once | run |
 ai.receipt_undo | P | - | ? | ? | todo |
 ai.mode_chat | P | - | ? | ? | todo |
 ai.mode_build | P | - | ? | ? | todo |

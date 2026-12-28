@@ -9,6 +9,7 @@ use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::library_ai;
 use super::library_card;
 use super::param_editor::Draft;
 use crate::complib::{Entry, FileRefusal, Ready, Source};
@@ -281,7 +282,15 @@ pub fn show(
     )
     .stable()
     .open(&mut open)
+    // Esc leaves the made family for the cards first
+    .esc_closes(!library_ai::showing())
     .show(ctx, |ui| {
+        if library_ai::showing() {
+            library_ai::result(ui, th, cat);
+            return;
+        }
+        library_ai::bar(ui, th, cat, lib);
+        ui.add_space(space::SM);
         search(ui, th, cat, lib);
         ui.add_space(space::SM);
         if lib.loading.is_some() {
@@ -618,6 +627,7 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
             let mut budget = THUMBS_PER_FRAME;
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(space::SM, space::SM);
+                library_ai::create_card(ui, th, cat, egui::vec2(CARD_W, CARD_H), &lib.query);
                 for i in idx {
                     let e = &entries[i];
                     let id = ui.id().with(("c.lib.card", i));
@@ -798,37 +808,23 @@ fn paint_thumb(
     }
 }
 
-/// The user library is empty: where to put families, and a button to open that folder.
+/// The user library is empty: make a family, or open the folder families are put in.
 fn empty_user(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
-    let hit = widgets::surface::empty_state(
-        ui,
-        th,
-        None,
-        &cat.t("complib.user_empty"),
-        &cat.t("complib.user_empty_hint"),
-        Some(&cat.t("complib.open_folder")),
-    );
-    if hit {
+    let (title, hint) = (cat.t("complib.user_empty"), cat.t("complib.user_empty_hint"));
+    if library_ai::empty(ui, th, cat, &title, &hint, &lib.query, &cat.t("complib.open_folder")) {
         lib.open_dir = true;
     }
 }
 
-/// Nothing to list: with no query offer to load a family, else to reset the search.
+/// Nothing to list: make what was searched for; else load a family or reset the search.
 fn empty_list(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     let act = empty_action(&lib.query);
     let key = match act {
         EmptyAction::LoadFamily => "empty.library.load",
         EmptyAction::ResetSearch => "empty.library.action",
     };
-    let hit = widgets::surface::empty_state(
-        ui,
-        th,
-        None,
-        &cat.t("empty.library.title"),
-        &cat.t("empty.library.hint"),
-        Some(&cat.t(key)),
-    );
-    if hit {
+    let (title, hint) = (cat.t("empty.library.title"), format!("{}. {}", cat.t("empty.library.hint").trim_end_matches('.'), cat.t("library_ai.empty_hint")));
+    if library_ai::empty(ui, th, cat, &title, &hint, &lib.query, &cat.t(key)) {
         match act {
             EmptyAction::LoadFamily => lib.cmd = Some("file.import"),
             EmptyAction::ResetSearch => lib.query.clear(),
