@@ -86,6 +86,16 @@ fn bound_command_icons_exist_everywhere() {
     }
 }
 
+/// A shortcut shows the sign of a key; words around a key name stay.
+#[test]
+fn a_shortcut_shows_the_sign_of_its_key() {
+    let os = crate::commands::os_keys;
+    assert_eq!(os("Plus"), "+");
+    assert_eq!(os("Alt+Plus / Minus"), "Alt++ / -");
+    assert_eq!(os("EnergyPlus"), "EnergyPlus");
+    assert_eq!(crate::commands::keyboard_names("EnergyPlus Plus"), "EnergyPlus Plus");
+}
+
 /// Colours only from the `icon.*` role tokens (light values in the files), defined in both
 /// themes and unique, so the dark swap is unambiguous. Masks may use #000 / #fff.
 #[test]

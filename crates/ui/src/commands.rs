@@ -223,10 +223,33 @@ pub fn set_mac(on: bool) {
     MAC.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Key names as the keyboard in use prints them; for showing only, never for parsing.
+/// A shortcut as the keyboard in use prints it; for showing only, never for parsing.
 pub fn os_keys(s: &str) -> String {
+    signs(&keyboard_names(s))
+}
+
+/// Modifier names of the keyboard in use inside any text; the words around them stay.
+pub(crate) fn keyboard_names(s: &str) -> String {
     let (mac, lang) = keyboard();
     keys_in(s, mac, lang)
+}
+
+/// The sign a key prints instead of its name; only whole keys of a chord.
+fn signs(chord: &str) -> String {
+    let ends = |c: char| matches!(c, '+' | ' ' | '/');
+    chord
+        .split_inclusive(ends)
+        .map(|piece| {
+            let key = piece.trim_end_matches(ends);
+            let sign = match key {
+                "Plus" => "+",
+                "Minus" => "-",
+                "Equals" => "=",
+                _ => key,
+            };
+            format!("{sign}{}", &piece[key.len()..])
+        })
+        .collect()
 }
 
 /// Mac keyboard or not, and the interface language.
