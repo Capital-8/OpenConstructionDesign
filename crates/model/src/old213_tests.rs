@@ -10,10 +10,13 @@ type Rows = BTreeMap<String, String>;
 
 fn rows(db: &rusqlite::Connection) -> Rows {
     let mut out = Rows::new();
+    // a 2.1.3 file has no `curtain_wall.top_auto` before it is opened: free, as the migration fills it
+    let has: i64 = db.query_row("SELECT count(*) FROM pragma_table_info('curtain_wall') WHERE name='top_auto'", [], |r| r.get(0)).unwrap();
+    let auto = if has == 0 { "0" } else { "top_auto" };
     for sql in [
         "SELECT 'wall ' || w.id, printf('auto %s roof %s top %s core %s volume %.6f', w.top_auto, w.top_roof, w.top_profile, w.top_core, \
          (SELECT total(volume) FROM wall_qty q WHERE q.wall = w.id)) FROM wall w",
-        "SELECT 'curtain ' || id, printf('auto %s top %s', top_auto, top_profile) FROM curtain_wall",
+        &format!("SELECT 'curtain ' || id, printf('auto %s top %s', {auto}, top_profile) FROM curtain_wall"),
     ] {
         let mut st = db.prepare(sql).unwrap();
         for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).unwrap() {
