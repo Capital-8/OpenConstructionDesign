@@ -2710,7 +2710,7 @@ impl ToolHost for Core {
         self.drain_inbox();
         // a step the rate held back shows before the next one runs
         self.partial_tick(cx.cancel.is_cancelled());
-        if let Some(held) = self.chat_history(name, args) {
+        if let Some(held) = self.chat_history(name, args, cx) {
             return held;
         }
         let images = self.images;
