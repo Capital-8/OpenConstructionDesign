@@ -176,6 +176,16 @@ pub struct Bolt {
     pub pitch: Option<f64>,
 }
 
+/// Bolts and anchors that run through the material of a wall.
+#[derive(Clone, Debug)]
+pub struct Undrilled {
+    pub wall: ElKey,
+    pub fixings: Vec<ElKey>,
+    /// The longest way one of them goes inside the wall, m, and its middle.
+    pub depth: f64,
+    pub at: [f64; 3],
+}
+
 #[derive(Clone, Debug)]
 pub struct Rebar {
     pub key: ElKey,
@@ -199,6 +209,7 @@ pub struct Input {
     pub members: Vec<Member>,
     pub plates: Vec<Plate>,
     pub bolts: Vec<Bolt>,
+    pub undrilled: Vec<Undrilled>,
     pub rebar: Vec<Rebar>,
     pub stairs: Vec<Stair>,
     /// Bounds of walls, slabs, columns and footings that carry parts.
@@ -235,6 +246,9 @@ pub const K_BOLT_D: &str = "ai.realism.bolt_dia";
 pub const K_BOLT_HOLE: &str = "ai.realism.bolt_hole";
 pub const K_BOLT_EDGE: &str = "ai.realism.bolt_edge";
 pub const K_BOLT_PITCH: &str = "ai.realism.bolt_pitch";
+/// Fastener depth inside a wall under which nothing is said, m.
+pub const UNDRILLED_MIN: f64 = 0.01;
+pub const K_UNDRILLED: &str = "ai.realism.wall_undrilled";
 pub const K_COVER: &str = "ai.realism.cover";
 pub const K_STIRRUP: &str = "ai.realism.stirrup";
 pub const K_RISER: &str = "ai.realism.stair_riser";
@@ -246,10 +260,10 @@ pub const K_SIZE: &str = "ai.realism.part_size";
 pub const K_OUTSIDE: &str = "ai.realism.outside_outline";
 
 /// Every message key of the pure rules.
-pub const KEYS: [&str; 20] = [
+pub const KEYS: [&str; 21] = [
     K_BENT, K_RADIUS, K_AXIS, K_TINY, K_SLIVER, K_PLATE, K_BOLT_D, K_BOLT_HOLE, K_BOLT_EDGE,
     K_BOLT_PITCH, K_COVER, K_STIRRUP, K_RISER, K_TREAD, K_FLOAT, K_GLASS, K_BULK, K_SIZE,
-    K_OUTSIDE, K_FIXING,
+    K_OUTSIDE, K_FIXING, K_UNDRILLED,
 ];
 
 fn name(k: &ElKey) -> String {
@@ -826,6 +840,11 @@ fn rule_plate(inp: &Input, out: &mut Vec<Issue>) {
 }
 
 fn rule_bolt(inp: &Input, out: &mut Vec<Issue>) {
+    for u in &inp.undrilled {
+        let keys = std::iter::once(u.wall.clone()).chain(u.fixings.iter().cloned()).collect();
+        let args = vec![("n", u.fixings.len().to_string()), ("name", name(&u.wall)), ("depth", txt(u.depth))];
+        out.push(issue(Severity::Warning, keys, Some(u.at), K_UNDRILLED, args, Some(Measure::flag())));
+    }
     for b in &inp.bolts {
         let dm = mm(b.d);
         let k = vec![b.key.clone()];

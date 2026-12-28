@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bolt {0}: the hole is {1} mm for a {2} mm bolt. The hole is the diameter plus 0.5 to 3 mm.",
  "ai.realism.bolt_edge": "Bolt {0} is {1} mm from the plate edge; the minimum is {2} mm (1.2 hole diameters).",
  "ai.realism.bolt_pitch": "Bolt {0} is {1} mm from the next bolt; the minimum pitch is {2} mm (2.2 hole diameters).",
+ "ai.realism.wall_undrilled": "Bolts or anchors in {1} without a hole: {0}, up to {2} mm deep. Cut a hole in the wall for each of them.",
  "ai.realism.cover": "Rebar {0} has a cover of {1} mm; the minimum is {2} mm.",
  "ai.realism.stirrup": "Rebar {0}: stirrup spacing {1} mm is outside {2} to {3} mm.",
  "ai.realism.stair_riser": "Stair {0}: riser {1} mm is outside {2} to {3} mm.",
