@@ -628,6 +628,23 @@ fn merge_keeps_locked_parameter_value() {
 }
 
 #[test]
+fn an_area_scheme_of_the_other_side_arrives_with_its_areas() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    theirs.add_area_scheme("Rent").unwrap();
+    let ring = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
+    theirs.add_scheme_area("Rent", c.level, "Shop", 50.0, vec![ring]).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(mine.area_schemes().unwrap(), ["Rent"]);
+    assert_eq!(mine.scheme_report("Rent").unwrap()[0].counted(), 6.0);
+    mine.undo().unwrap();
+    assert!(mine.area_schemes().unwrap().is_empty());
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();
