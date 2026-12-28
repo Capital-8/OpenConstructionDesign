@@ -158,8 +158,9 @@ struct Reader<'a> {
     set: MeshSet,
     /// all `v` lines, file units
     verts: Vec<[f64; 3]>,
-    /// global vertex -> local index of the current part
-    local: Vec<u32>,
+    /// global vertex -> (part serial, local index); the serial spares a reset per group
+    local: Vec<(u32, u32)>,
+    serial: u32,
     part: Option<Part>,
     group: String,
     object: String,
@@ -174,7 +175,7 @@ impl Reader<'_> {
                 self.set.parts.push(p);
             }
         }
-        self.local.clear();
+        self.serial += 1;
     }
 
     fn start(&mut self) {
@@ -213,15 +214,15 @@ impl Reader<'_> {
 
     fn corner(&mut self, g: usize, scale: f64, y_up: bool) -> u32 {
         if self.local.len() < self.verts.len() {
-            self.local.resize(self.verts.len(), u32::MAX);
+            self.local.resize(self.verts.len(), (u32::MAX, 0));
         }
         let p = self.part.as_mut().expect("part started before faces");
-        if self.local[g] == u32::MAX {
+        if self.local[g].0 != self.serial {
             let [x, y, z] = self.verts[g].map(|c| c * scale);
             p.positions.push(if y_up { [x, -z, y] } else { [x, y, z] });
-            self.local[g] = (p.positions.len() - 1) as u32;
+            self.local[g] = (self.serial, (p.positions.len() - 1) as u32);
         }
-        self.local[g]
+        self.local[g].1
     }
 }
 
@@ -243,6 +244,7 @@ pub fn read_str(
         set: MeshSet::default(),
         verts: vec![],
         local: vec![],
+        serial: 0,
         part: None,
         group: stem,
         object: String::new(),
