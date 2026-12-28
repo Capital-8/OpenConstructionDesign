@@ -63,6 +63,9 @@ pub struct PerfConfig {
     /// Level-of-detail tolerance, pixels (also when idle: indistinguishable from the exact mesh to the eye).
     pub tol_px: f32,
     pub max_impostors: usize,
+    /// Small copies of a moving frame drawn as boxes in shared draw calls, at most; a group past it
+    /// has a draw call of its own.
+    pub max_box_copies: usize,
     /// Occlusion culling; enabled by the app (needs an R32Float colour target).
     pub occlusion: bool,
     pub occlusion_min_tris: u64,
@@ -96,6 +99,7 @@ impl Default for PerfConfig {
             inst_skip_px: 0.75,
             tol_px: 0.5,
             max_impostors: 65_536,
+            max_box_copies: 131_072,
             occlusion: false,
             occlusion_min_tris: 2_000_000,
             shadow_tris: 20_000_000,
