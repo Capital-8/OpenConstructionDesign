@@ -433,7 +433,7 @@ impl SectionView {
         self.own_tags.as_ref().map_or_else(Vec::new, |o| o.tags.clone())
     }
 
-    /// Dimensions selected in a saved plan view.
+    /// Dimensions selected in the plan of a level shown in this pane.
     pub(crate) fn selected_dims(&self) -> Vec<i64> {
         self.ann.dims.ids()
     }
