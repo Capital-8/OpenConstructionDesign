@@ -1,5 +1,5 @@
 {
- "cmd.edit.paste_levels": "Colar nos pisos selecionados…",
+ "cmd.edit.paste_levels": "Colar nos níveis selecionados…",
  "cmd.mod.unjoin": "Desligar geometria",
  "cmd.mod.switch_join": "Inverter ordem de ligação",
  "cmd.mod.group_select": "Selecionar grupo inteiro",
@@ -15,8 +15,8 @@
  "clip.materials_differ": "{n} materiais diferem dos de mesmo nome aqui; mantiveram-se os existentes",
  "clip.clip_empty": "A área de transferência está vazia: copie primeiro os elementos",
  "clip.paste_hint": "Clique no ponto de inserção. Enter cola no cursor, Esc cancela",
- "clip.levels_prompt": "Colar em que pisos",
- "clip.levels_none": "Nenhum piso selecionado",
+ "clip.levels_prompt": "Colar em que níveis",
+ "clip.levels_none": "Nenhum nível selecionado",
  "clip.paste_action": "Colar",
  "clip.match_need_sample": "Selecione uma amostra e depois inicie Igualar propriedades",
  "clip.match_hint": "Clique em elementos da mesma categoria. Esc termina",

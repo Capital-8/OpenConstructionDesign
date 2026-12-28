@@ -7,5 +7,16 @@
  "io.w.room": "Ambiente",
  "io.w.xl_read_only": "Somente leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas.",
  "io.w.fixed_point": "ponto fixo",
- "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
+ "io.w.u_typical": "Contém valores típicos, verifique: {materials}",
+ "io.w.ifcImpStoreysFlat": "pisos: os posicionamentos são planos, níveis obtidos do atributo Elevation",
+ "io.w.ifcLoadsAdded": "o arquivo foi gravado a partir deste projeto ou de uma cópia dele; estes não foram encontrados aqui e são adicionados: {list}",
+ "io.w.ifcImpByHeight": "{n} {class}: em nenhum pavimento do arquivo, colocados em um pavimento pela altura",
+ "io.w.ifcImpOpenJoints": "{n} locais: trechos de tubulação ou duto se encontram sem conexão no arquivo, mantidos como trechos separados com uma junta aberta e sem adicionar cotovelo (para unir dois, limpe a propriedade {property} deles)",
+ "io.w.ifcImpStatusIn": "status {status} no arquivo",
+ "io.w.ifcImpBuiltIn": "construído em {phase} segundo o arquivo",
+ "io.w.ifcImpNoStatusShown": "sem status no arquivo: mostrado como {phase} e gravado sem status (para definir um para todos, use edit_phases com refs [\"all\"] ou informe a fase na importação)",
+ "io.w.ifcImpNoStatusTaken": "sem status no arquivo, considerado {phase}",
+ "io.w.ifcImpPhaseUnknown": "a fase {phase} do arquivo não está neste projeto: seus elementos seguem o próprio status",
+ "io.w.ifcImpPhasesKept": "fases: {n} elementos alterados tanto no arquivo quanto aqui desde a última importação; os seus foram mantidos",
+ "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o arquivo indica outros: {list}"
 }

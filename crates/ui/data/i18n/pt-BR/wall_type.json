@@ -114,5 +114,6 @@
  "wall_type.swap.none_hint": "Selecione paredes na vista e depois troque o seu tipo.",
  "wall_type.swap.already": "As paredes selecionadas já têm este tipo",
  "wall_type.swap.apply": "Trocar",
- "wall_type.swap.done": "Tipo de parede trocado: {n} de {m} paredes"
+ "wall_type.swap.done": "Tipo de parede trocado: {n} de {m} paredes",
+ "type_cat.kind.curtain": "Fachadas-cortina"
 }

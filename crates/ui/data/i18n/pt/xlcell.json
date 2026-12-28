@@ -1,5 +1,5 @@
 {
- "xl.msg.cell_clipped": "o texto foi cortado para caber no limite da célula; somente leitura, edição não aplicada",
+ "xl.msg.cell_clipped": "o texto foi cortado para caber no limite da célula; apenas leitura, edição não aplicada",
  "xlcell.status": "Exportado. {count} células foram encurtadas ou ficaram vazias — veja a janela de detalhes.",
  "xlcell.title": "Células alteradas pela exportação",
  "xlcell.intro": "Estas células não puderam ser gravadas como estão. O valor completo permanece no modelo; a célula fica bloqueada e não pode ser editada na pasta de trabalho.",

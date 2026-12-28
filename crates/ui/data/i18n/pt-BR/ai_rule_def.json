@@ -32,5 +32,7 @@
  "ai.check.din276_bad": "Parâmetro {0}: \"{1}\" não é um grupo de custo DIN 276 (três dígitos, de 100 a 899) em {2} elementos",
  "ai.check.motion_skipped": "Movimento não verificado: {a}; a verificação de interferências cobre apenas a posição desenhada",
  "ai.check.motion_unbounded": "Movimento não verificado: {a}; a fórmula não limita o percurso",
- "ai.check.motion_blocked": "Movimento bloqueado: {a} × {b}"
+ "ai.check.motion_blocked": "Movimento bloqueado: {a} × {b}",
+ "ai.check.room_above_storey": "A divisão tem {0} m de altura num piso de {1} m",
+ "ai.check.stair_no_arrival": "A escada chega sem pavimento: o mais próximo está a {0} m"
 }

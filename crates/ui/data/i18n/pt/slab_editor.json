@@ -3,7 +3,7 @@
  "tool.sketch.cancel_tip": "Descarta todo o contorno; a ferramenta mantém-se ativa (Esc recua um ponto)",
  "tool.sketch.cancel_none": "Ainda nada esboçado",
  "tool.err.no_walls_picked": "Clique primeiro nas paredes do contorno",
- "hint.floor.made": "Criado: Pavimento · clique para o seguinte",
+ "hint.floor.made": "Criado: Laje · clique para a seguinte",
  "hint.struct_slab.made": "Criado: Laje estrutural · clique para o seguinte",
  "hint.ceiling.made": "Criado: Teto · clique para o seguinte",
  "hint.roof.made": "Criado: Cobertura · clique para o seguinte",
