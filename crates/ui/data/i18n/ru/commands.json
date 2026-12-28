@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Шахта",
  "cmd.arch.stair": "Лестница",
  "cmd.arch.wall": "Стена",
- "cmd.arch.wall_room": "Стена по контуру помещения",
+ "cmd.arch.wall_room": "Прямоугольник стен",
  "cmd.arch.window": "Окно",
  "cmd.arch.zone": "Зона",
  "cmd.data.check": "Проверить по правилам",

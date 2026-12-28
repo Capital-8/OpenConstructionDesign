@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Şaft açıklığı",
  "cmd.arch.stair": "Merdiven",
  "cmd.arch.wall": "Duvar",
- "cmd.arch.wall_room": "Oda sınırından duvar",
+ "cmd.arch.wall_room": "Dikdörtgen duvarlar",
  "cmd.arch.window": "Pencere",
  "cmd.arch.zone": "Bölge",
  "cmd.data.check": "Kurallara göre denetle",

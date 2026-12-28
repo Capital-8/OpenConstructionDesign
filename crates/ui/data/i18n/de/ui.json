@@ -50,7 +50,7 @@
  "ribbon.small": "Kleine Schaltflächen",
  "ribbon.overflow": "Mehr",
  "ribbon.more_tip": "Befehle späterer Versionen",
- "cmd.arch.wall_room.short": "Nach Umriss",
+ "cmd.arch.wall_room.short": "Rechteck",
  "cmd.str.wall.short": "Tragende Wand",
  "cmd.mgr.import_cad.short": "Importieren…",
  "rgroup.walls": "Wände und Öffnungen",

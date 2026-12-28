@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Άνοιγμα φρεατίου",
  "cmd.arch.stair": "Σκάλα",
  "cmd.arch.wall": "Τοίχος",
- "cmd.arch.wall_room": "Τοίχος από περίγραμμα χώρου",
+ "cmd.arch.wall_room": "Ορθογώνιο από τοίχους",
  "cmd.arch.window": "Παράθυρο",
  "cmd.arch.zone": "Ζώνη",
  "cmd.data.check": "Έλεγχος με κανόνες",

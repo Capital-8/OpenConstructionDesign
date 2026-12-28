@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Ouverture de gaine",
  "cmd.arch.stair": "Escalier",
  "cmd.arch.wall": "Mur",
- "cmd.arch.wall_room": "Mur d'après le contour de la pièce",
+ "cmd.arch.wall_room": "Rectangle de murs",
  "cmd.arch.window": "Fenêtre",
  "cmd.arch.zone": "Zone",
  "cmd.data.check": "Vérifier selon les règles",

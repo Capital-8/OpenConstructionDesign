@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Lỗ giếng",
  "cmd.arch.stair": "Cầu thang",
  "cmd.arch.wall": "Tường",
- "cmd.arch.wall_room": "Tường theo đường bao phòng",
+ "cmd.arch.wall_room": "Hình chữ nhật tường",
  "cmd.arch.window": "Cửa sổ",
  "cmd.arch.zone": "Khu vực",
  "cmd.data.check": "Kiểm tra theo quy tắc",

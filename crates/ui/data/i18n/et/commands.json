@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Šahti ava",
  "cmd.arch.stair": "Trepp",
  "cmd.arch.wall": "Sein",
- "cmd.arch.wall_room": "Sein ruumi kontuuri järgi",
+ "cmd.arch.wall_room": "Seinte ristkülik",
  "cmd.arch.window": "Aken",
  "cmd.arch.zone": "Tsoon",
  "cmd.data.check": "Kontrolli reeglite vastu",

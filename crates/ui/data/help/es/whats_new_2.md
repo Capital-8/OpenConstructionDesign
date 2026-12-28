@@ -12,7 +12,7 @@ La versión 2.0 trae un proyecto completo a partir de una descripción, una IA q
 4. Todos los comandos del editor están al alcance de la IA, con los mismos comandos que las herramientas: grupos, fases y filtros de fase, etiquetas y numeración, buscar y reemplazar, buhardillas, notas con directriz, cadenas de cotas, límites de área, vistas 3D guardadas, valores bloqueados y cajetines propios. Elija junto al cuadro de texto con qué frecuencia pregunta primero la IA: Hazlo ya, Equilibrado o Pregúntame.
 5. Enlace ERP 2.0: los elementos seleccionados en el ERP se enmarcan en el modelo y la línea de estado indica cuántos se encontraron; publique una revisión en tres pulsaciones desde [[cmd:erp.panel]] y vea si el ERP aceptó o rechazó la última, con su comentario; consulte [[topic:erp_link]].
 6. Editor: arrastre el pinzamiento final de una cota a un punto nuevo; las secciones y alzados tienen un marco de recorte y una profundidad de recorte lejano; los muros cuya parte superior llega al nivel siguiente siguen a ese nivel cuando se mueve; la barra de la herramienta de muro fija la línea de ubicación, el desfase y la cadena; las etiquetas de habitación muestran siempre su número completo.
-7. Documentos: planos de superficies según DIN 277 con categorías, totales por planta, relleno de color y una tabla para los planos; su propio cajetín en planos, PDF y DXF.
+7. Documentos: planos de superficies según DIN 277 con categorías, totales por planta, relleno de color y una tabla para los planos; su propio cajetín en planos y PDF.
 8. IFC: los parámetros de proyecto con un grupo de conjunto de propiedades se escriben en ese conjunto y se leen al importar; las exportaciones CSV y XLSX incluyen el GlobalId IFC de cada elemento.
 
 ## keys

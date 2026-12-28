@@ -52,7 +52,7 @@
  "ribbon.small": "Дрібні кнопки",
  "ribbon.overflow": "Ще",
  "ribbon.more_tip": "Команди наступних версій",
- "cmd.arch.wall_room.short": "За контуром",
+ "cmd.arch.wall_room.short": "Прямокутник",
  "cmd.str.wall.short": "Несуча стіна",
  "cmd.mgr.import_cad.short": "Імпорт…",
  "rgroup.walls": "Стіни та отвори",

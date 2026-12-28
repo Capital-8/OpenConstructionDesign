@@ -152,7 +152,7 @@
 - AI: every editor command is reachable through the same commands as the tools, among them groups, phases, tags and numbering, find and replace, dormers, leader notes and dimension chains; choose how often the AI asks first (Just do it, Balanced, Ask me).
 - ERP link 2.0: selection both ways with a framed result and a found count, the status and comment of the last revision, publish in three presses.
 - Editor: dimension end grips, crop frame and far clip for sections and elevations, walls that follow the level above, location line, offset and chain on the wall tool bar.
-- Documents: area plans per DIN 277 with totals and colour fill; your own title block on sheets, PDF and DXF.
+- Documents: area plans per DIN 277 with totals and colour fill; your own title block on sheets and PDF.
 - IFC: project parameters go into their own property sets and come back on import; CSV and XLSX carry the IFC GlobalId.
 - A new start screen with a first project in four steps and Open from ERP.
 

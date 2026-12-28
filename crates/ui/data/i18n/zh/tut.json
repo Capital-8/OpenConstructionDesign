@@ -42,7 +42,7 @@
  "tut.openings.3": "启用窗工具。",
  "tut.openings.4": "在墙中放置 2 扇窗。",
  "tut.rooms.title": "房间与撤销",
- "tut.rooms.1": "启用“按房间轮廓生成墙”。",
+ "tut.rooms.1": "启用“矩形墙”。",
  "tut.rooms.2": "在平面图的空白处拖出一个矩形，将生成 4 面墙。",
  "tut.rooms.3": "撤销上一步操作：Ctrl+Z。",
  "tut.rooms.4": "重做：Ctrl+Shift+Z。",

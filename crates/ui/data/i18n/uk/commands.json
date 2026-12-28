@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Отвір шахти",
  "cmd.arch.stair": "Сходи",
  "cmd.arch.wall": "Стіна",
- "cmd.arch.wall_room": "Стіна за контуром приміщення",
+ "cmd.arch.wall_room": "Прямокутник стін",
  "cmd.arch.window": "Вікно",
  "cmd.arch.zone": "Зона",
  "cmd.data.check": "Перевірити за правилами",
