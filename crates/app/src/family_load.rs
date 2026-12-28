@@ -18,7 +18,7 @@ use crate::jobs::{JobView, Progress, Watch};
 /// The click waits this long for a small family.
 const SHORT_WAIT: Duration = Duration::from_millis(60);
 /// A task that takes less is never shown.
-const SHOWN_AFTER: f64 = 0.5;
+pub(crate) const SHOWN_AFTER: f64 = 0.5;
 /// Nested geometry needs room.
 const STACK: usize = 64 << 20;
 
@@ -81,6 +81,30 @@ pub fn later(name: &str, checks: Vec<FamilyChecks>, then: impl FnOnce(&mut Edito
         if whole {
             then(ed);
         }
+    })
+}
+
+/// [`later`] for a write that names the `rows` (table, id) of the project: when one of them has
+/// gone meanwhile, its id may belong to another element, so nothing is written and the status says why.
+pub fn later_on(
+    m: &Model,
+    rows: &[(&str, i64)],
+    name: &str,
+    checks: Vec<FamilyChecks>,
+    then: impl FnOnce(&mut Editor) + 'static,
+) -> bool {
+    if checks.is_empty() {
+        return false;
+    }
+    // a row that is not there is refused by the write itself
+    let rows: Vec<_> = rows.iter().filter_map(|&(t, id)| m.watch_row(t, id)).collect();
+    let family = name.to_string();
+    later(name, checks, move |ed| {
+        if rows.iter().all(|r| ed.model.same_row(r)) {
+            return then(ed);
+        }
+        let why = crate::tr("warn.gone", &[]);
+        ed.status = Some(crate::tr("browser.family_load_failed", &[("name", &family), ("e", &why)]));
     })
 }
 
@@ -260,4 +284,4 @@ pub(crate) fn on_model_reset(ed: &mut Editor) {
 
 #[cfg(test)]
 #[path = "family_load_tests.rs"]
-mod tests;
+pub(crate) mod tests;
