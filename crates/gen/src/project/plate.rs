@@ -70,10 +70,6 @@ const WIN_GAP: f64 = 0.6;
 const MAX_WIN_W: f64 = 3.0;
 const NARROW_CLEAR: f64 = 0.2;
 const DOOR_CLEAR: f64 = 0.15;
-/// Width of the outside door of a stair, m.
-const STAIR_EXIT: f64 = 1.2;
-/// Least width of a stair's exit passage between wall axes, m: its outside door, the clearances and the walls.
-const EXIT_LANE: f64 = STAIR_EXIT + 2.0 * DOOR_CLEAR + 0.2;
 
 /// The door of a room of `kind`: its type's width, at least the clear passage the exit and
 /// access rules ask plus the leaf the frame takes off.
@@ -2118,40 +2114,26 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     // by a protected passage of its own to the facade, not through the corridor
     if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
         let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
-        // the passage takes the whole side of its cell first; a side as deep as the core may
-        // swallow the rooms on its way, so then a lane at the landing or along either flight
-        let options = |i: usize| -> Vec<(Vec<P>, (P, P), bool)> {
+        let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
             let (x0, x1) = (c.cells[i].0, c.cells[i].1);
             let n = c.f.n();
-            let mut sides = vec![];
+            let mut v = vec![(c.f.rect(x0, x1, -reach, 0.0), (c.f.at((x0 + x1) / 2.0, -1.0), n))];
             if i == 0 {
-                sides.push((-reach, 0.0, -1.0));
+                v.push((c.f.rect(-reach, 0.0, 0.0, c.d), (c.f.at(-1.0, c.d / 2.0), c.f.u)));
             }
             if i + 1 == c.cells.len() {
-                sides.push((c.w, c.w + reach, c.w + 1.0));
-            }
-            let back = |a: f64, b: f64, lane: bool| (c.f.rect(a, b, -reach, 0.0), (c.f.at((a + b) / 2.0, -1.0), n), lane);
-            let side = |&(a, b, x): &(f64, f64, f64), y0: f64, lane: bool| (c.f.rect(a, b, y0, c.d), (c.f.at(x, (y0 + c.d) / 2.0), c.f.u), lane);
-            let mut v = vec![back(x0, x1, false)];
-            v.extend(sides.iter().map(|s| side(s, 0.0, false)));
-            if c.d > EXIT_LANE {
-                v.extend(sides.iter().map(|s| side(s, c.d - EXIT_LANE, true)));
-            }
-            if x1 - x0 > EXIT_LANE {
-                v.push(back(x0, x0 + EXIT_LANE, true));
-                v.push(back(x1 - EXIT_LANE, x1, true));
+                v.push((c.f.rect(c.w, c.w + reach, 0.0, c.d), (c.f.at(c.w + 1.0, c.d / 2.0), c.f.u)));
             }
             v
         };
-        let mut combos: Vec<Vec<(Vec<P>, (P, P), usize, bool)>> = vec![vec![]];
+        let mut combos: Vec<Vec<(Vec<P>, (P, P), usize)>> = vec![vec![]];
         for &i in &cells {
             combos = combos.into_iter().flat_map(|cb| options(i).into_iter().map(move |o| {
                 let mut cb = cb.clone();
-                cb.push((o.0, o.1, core_first + i, o.2));
+                cb.push((o.0, o.1, core_first + i));
                 cb
             })).collect();
         }
-        combos.sort_by_key(|cb| cb.iter().filter(|x| x.3).count());
         let whole = |ar: &Arrangement, labels: &[Option<Lab>], n: usize| {
             let mut seen: Vec<Lab> = labels.iter().flatten().copied().filter(|l| *l != Lab::Lost).collect();
             seen.dedup();
@@ -2163,7 +2145,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         for cb in combos.iter().filter(|cb| !cb.is_empty() && splits.len() + cb.len() <= 30) {
             let mut all = segs.clone();
             let mut sp = splits.clone();
-            for (q, line_at, ..) in cb {
+            for (q, line_at, _) in cb {
                 ring_segs(q, &mut all);
                 sp.push(*line_at);
             }
@@ -2171,7 +2153,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                 all.push(line(o, dir));
             }
             let a2 = Arrangement::new(&all);
-            let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: Some((c, core_first)), seat: None, stores: stores.clone(), splits: sp, exits: cb.iter().map(|(q, _, r, _)| (q.clone(), *r)).collect() };
+            let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: Some((c, core_first)), seat: None, stores: stores.clone(), splits: sp, exits: cb.iter().map(|(q, _, r)| (q.clone(), *r)).collect() };
             let l0 = a2.label(|p| fl.cls(p));
             // a room the passage cuts in two becomes two rooms of its kind, or its cut-off
             // piece joins the passage
@@ -2359,7 +2341,7 @@ fn finish(
             door(&mut l, &cs, me, &[None], 1.2, win, &|_| true);
         }
         // a stair on the facade opens outside on the ground floor: its own way out, not the lobby's
-        if k == 0 && u.kind == RoomKind::Stair && cs.iter().any(|c| c.has(me, None)) && !door(&mut l, &cs, me, &[None], STAIR_EXIT, win, &|_| true) {
+        if k == 0 && u.kind == RoomKind::Stair && cs.iter().any(|c| c.has(me, None)) && !door(&mut l, &cs, me, &[None], 1.2, win, &|_| true) {
             return Err(infeasible(format!("floor {fl}: stair {} on the facade has no wall long enough for its outside door", u.name)));
         }
         if u.kind.habitable() {
