@@ -12,7 +12,7 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use crate::annot_text::{read_shape, text_notes};
 use crate::ops::Inv;
 use crate::params::{category_of, PVal, ParamSet, ParamType};
-use crate::{AnnoShape, AnnoView, Edit, Error, Model};
+use crate::{AnnoShape, AnnoView, Error, Model};
 
 /// Where a hit lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
