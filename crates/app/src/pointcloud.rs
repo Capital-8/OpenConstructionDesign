@@ -1408,6 +1408,15 @@ fn tol_m(st: &PcUi) -> f64 {
     }
 }
 
+/// What was cancelled, with the button that starts it again: true when pressed.
+fn cancelled_row(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, key: &str) -> bool {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(cat.t(key));
+        ddc_ui::widgets::Button::secondary(&cat.t("ai.common.retry")).show(ui, th).clicked()
+    })
+    .inner
+}
+
 /// Plan slice, floors to make levels at, and the deviation of the model from the scan.
 fn work(
     ui: &mut egui::Ui,
@@ -1428,10 +1437,13 @@ fn work(
     if on != slice_on() {
         set_slice_on(on);
         if on {
-            crate::pointcloud_fit::retry();
+            crate::pointcloud_fit::retry_slice();
         } else {
-            crate::pointcloud_fit::cancel_busy();
+            crate::pointcloud_fit::cancel_slice();
         }
+    }
+    if on && crate::pointcloud_fit::slice_cancelled() && cancelled_row(ui, cat, th, "pointcloud.slice_cancelled") {
+        crate::pointcloud_fit::retry_slice();
     }
     ui.separator();
     ui.strong(cat.t("pointcloud.floors"));
@@ -1450,7 +1462,11 @@ fn work(
         set_floor_pick(!picking);
     }
     let floors = floors.unwrap_or_default();
-    if floors.is_empty() && crate::pointcloud_fit::busy().is_none() {
+    if crate::pointcloud_fit::floors_cancelled() {
+        if cancelled_row(ui, cat, th, "pointcloud.floors_cancelled") {
+            crate::pointcloud_fit::retry_floors();
+        }
+    } else if floors.is_empty() && crate::pointcloud_fit::busy().is_none() {
         ui.label(cat.t("pointcloud.floors_none"));
     }
     for &z in floors.iter().take(12) {

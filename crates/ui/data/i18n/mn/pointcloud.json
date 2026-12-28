@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Өндөр {z} m",
  "pointcloud.floors": "Сканаас олсон шал, тааз",
  "pointcloud.floors_none": "Түвшингүй шал олдсонгүй.",
+ "pointcloud.slice_cancelled": "Түвшний зүсэлтийг тооцоолохыг цуцалсан.",
+ "pointcloud.floors_cancelled": "Шал хайхыг цуцалсан.",
  "pointcloud.level_made": "Скан хийсэн шалан дээр {name} түвшин үүслээ",
  "pointcloud.loaded": "{name}: {n} цэг",
  "pointcloud.loading": "{file} уншиж байна: {total}-ын {done}",

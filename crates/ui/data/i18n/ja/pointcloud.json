@@ -40,6 +40,8 @@
  "pointcloud.slice_tip": "現在のレベルから {lo}～{hi} m 上の点を平面図に描き、壁ツールはそれにスナップします。点に当てはめた壁面、なければ最も近い点にスナップします。",
  "pointcloud.floors": "スキャンで見つかった床と天井",
  "pointcloud.floors_none": "レベルのない床は見つかりません。",
+ "pointcloud.slice_cancelled": "レベルの断面の計算はキャンセルされました。",
+ "pointcloud.floors_cancelled": "床の検索はキャンセルされました。",
  "pointcloud.floor_at": "高さ {z} m",
  "pointcloud.floor_add": "レベルを作成",
  "pointcloud.floor_add_tip": "この高さにレベルを追加します",

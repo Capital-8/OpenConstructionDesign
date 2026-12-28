@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Visina {z} m",
  "pointcloud.floors": "Podovi i stropovi pronađeni u snimci",
  "pointcloud.floors_none": "Nije pronađen pod bez razine.",
+ "pointcloud.slice_cancelled": "Izračun presjeka razine je otkazan.",
+ "pointcloud.floors_cancelled": "Traženje podova je otkazano.",
  "pointcloud.level_made": "Razina {name} stvorena na snimljenom podu",
  "pointcloud.loaded": "{name}: {n} točaka",
  "pointcloud.loading": "Čitanje {file}: {done} od {total}",

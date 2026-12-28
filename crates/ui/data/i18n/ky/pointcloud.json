@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Бийиктик {z} м",
  "pointcloud.floors": "Скандан табылган полдор жана шыптар",
  "pointcloud.floors_none": "Деңгээли жок пол табылган жок.",
+ "pointcloud.slice_cancelled": "Деңгээлдин кесилишин эсептөө токтотулду.",
+ "pointcloud.floors_cancelled": "Полдорду издөө токтотулду.",
  "pointcloud.level_made": "Сканерленген полдо {name} деңгээли түзүлдү",
  "pointcloud.loaded": "{name}: {n} чекит",
  "pointcloud.loading": "{file} окулууда: {done} / {total}",
