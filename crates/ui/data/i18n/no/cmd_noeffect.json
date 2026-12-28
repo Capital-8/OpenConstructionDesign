@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: ingenting er valgt. Velg elementer og kjør kommandoen på nytt.",
  "cmd_noeffect.type": "{name} virker ikke på det valgte ({what}). Velg elementer den kan brukes på.",
  "cmd_noeffect.hidden": "{name}: ingenting er midlertidig skjult eller isolert.",
- "cmd_noeffect.none": "{name} endret ingenting. Kontroller utvalget og den aktive etasjen."
+ "cmd_noeffect.none": "{name} endret ingenting. Kontroller utvalget og den aktive etasjen.",
+ "cmd_noeffect.pinned": "{name} endret ingenting: utvalget har festede elementer. Løsne dem først.",
+ "cmd_noeffect.cat_hidden": "{name}: denne kategorien er skjult i visningen, så nye elementer vises ikke. Slå den på i visningens synlighetsinnstillinger.",
+ "cmd_noeffect.isolated": "{name}: visningen viser bare isolerte elementer, så nye vises ikke. Tilbakestill midlertidig skjuling først.",
+ "cmd_noeffect.filtered": "Ikke valgt: utvalgsfilteret hopper over denne kategorien. Endre filteret på statuslinjen.",
+ "cmd_noeffect.skip_pinned": "Ikke valgt: elementet er festet. Tillat valg av festede elementer på statuslinjen."
 }
