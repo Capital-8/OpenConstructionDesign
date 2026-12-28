@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: no hay nada seleccionado. Seleccione elementos y vuelva a ejecutar el comando.",
  "cmd_noeffect.type": "{name} no funciona con la selección actual ({what}). Seleccione elementos a los que se pueda aplicar.",
  "cmd_noeffect.hidden": "{name}: no hay nada oculto ni aislado temporalmente.",
- "cmd_noeffect.none": "{name} no cambió nada. Revise la selección y el nivel activo."
+ "cmd_noeffect.none": "{name} no cambió nada. Revise la selección y el nivel activo.",
+ "cmd_noeffect.pinned": "{name} no cambió nada: la selección contiene elementos fijados. Desfíjelos primero.",
+ "cmd_noeffect.cat_hidden": "{name}: esta categoría está oculta en la vista, así que los elementos nuevos no se verán. Actívela en la visibilidad de la vista.",
+ "cmd_noeffect.isolated": "{name}: la vista muestra solo elementos aislados, así que los nuevos no se verán. Primero anule la ocultación temporal.",
+ "cmd_noeffect.filtered": "No seleccionado: el filtro de selección omite esta categoría. Cambie el filtro en la barra de estado.",
+ "cmd_noeffect.skip_pinned": "No seleccionado: el elemento está fijado. Permita seleccionar elementos fijados en la barra de estado."
 }
