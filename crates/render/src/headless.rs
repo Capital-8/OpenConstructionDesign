@@ -611,6 +611,7 @@ mod tests {
     use glam::Vec3;
 
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
+    mod box_copies_tests;
     mod edges_tests;
     mod glass_tests;
     mod rest_tests;
