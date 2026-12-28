@@ -19,7 +19,7 @@ use crate::{Error, Model, Snapshots, Target};
 /// Property kind of the project's schemes (ref 0, key: the name, value: the scheme's number).
 pub const SCHEME: &str = "area_scheme";
 /// Key of a scheme's areas on a level, before the scheme's name.
-const AREAS: &str = "DDC_AreaScheme.";
+pub(crate) const AREAS: &str = "DDC_AreaScheme.";
 
 /// Sheet key of a scheme's schedule, before the scheme's number.
 const PLACED: &str = "area_scheme:";
@@ -218,7 +218,7 @@ fn join(areas: &mut Vec<SchemeArea>, from: Vec<SchemeArea>) -> Vec<SchemeArea> {
 }
 
 /// The scheme of the project with this name, compared without case and outer spaces.
-fn like(db: &Connection, name: &str) -> Result<Option<String>, Error> {
+pub(crate) fn like(db: &Connection, name: &str) -> Result<Option<String>, Error> {
     let all: Vec<String> = db
         .prepare("SELECT key FROM prop WHERE kind=?1 AND ref=0 AND typeof(value)='integer' ORDER BY key")?
         .query_map([SCHEME], |r| r.get(0))?
@@ -227,7 +227,7 @@ fn like(db: &Connection, name: &str) -> Result<Option<String>, Error> {
     Ok(all.into_iter().find(|s| s.trim().to_lowercase() == n))
 }
 
-fn register(db: &Connection, name: &str) -> Result<(), Error> {
+pub(crate) fn register(db: &Connection, name: &str) -> Result<(), Error> {
     db.execute(
         "INSERT INTO prop(kind,ref,key,value,unit) SELECT ?1,0,?2,1+max(\
          (SELECT COALESCE(MAX(value),0) FROM prop WHERE kind=?1 AND ref=0 AND typeof(value)='integer'),\
@@ -514,6 +514,18 @@ impl Model {
             Some((_, Value::Text(t), _)) => serde_json::from_str(&t)?,
             _ => vec![],
         })
+    }
+
+    /// Areas, with their scheme, that [`Model::delete_level_into`] would leave out: each lies over one
+    /// of the same scheme on the level that stays.
+    pub fn areas_left_out(&self, level: i64, to: i64) -> Result<Vec<(String, SchemeArea)>, Error> {
+        let mut there = stored(&self.db, to)?;
+        let mut out = vec![];
+        for (key, from) in stored(&self.db, level)? {
+            let left = join(&mut there.remove(&key).unwrap_or_default(), from);
+            out.extend(left.into_iter().map(|a| (key[AREAS.len()..].to_string(), a)));
+        }
+        Ok(out)
     }
 
     /// All storeys, lowest first, that hold an area of `scheme`.
@@ -882,6 +894,8 @@ mod tests {
         m.add_scheme_area("Own", l2, "Free", 50.0, vec![rect(5.0, 0.0, 7.0, 2.0)]).unwrap();
         m.add_scheme_area("Own", l2, "Over", 100.0, vec![rect(1.0, 1.0, 3.0, 3.0)]).unwrap();
         let before = m.scheme_report("Own").unwrap();
+        let left = m.areas_left_out(l2, l1).unwrap();
+        assert_eq!(left.iter().map(|(s, a)| (s.as_str(), a.name.as_str(), a.id)).collect::<Vec<_>>(), [("Own", "Over", 2)]);
         m.delete_level_into(l2, l1).unwrap();
         let got = m.scheme_areas("Own", l1).unwrap();
         let names: Vec<&str> = got.iter().map(|a| a.name.as_str()).collect();

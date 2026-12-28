@@ -4,19 +4,22 @@
 //! the element API (`elem::api`), the same list the properties panel shows.
 
 use super::fmt::{self, Out};
-use super::modify_cmds::add_op;
+use super::modify_cmds::{add_op, with_field, with_json};
 use super::modify_plan::ToolAct;
 use super::plan::PlanOp;
 use super::session::{Core, Done};
 use super::sets::{norm_cat, table_of};
 use crate::elem::fields::area::{self, LEVEL};
+use crate::elem::fields::run_size;
 use crate::elem::{by_table, Cap, Family};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
-use ddc_model::{Driven, Error, ParamOrigin, ParamRow, PartDim, PartScope, TypeScope};
+use ddc_model::{Driven, Error, Model, ParamOrigin, ParamRow, PartDim, PartScope, SizeTry, TypeScope};
 use serde_json::{json, Value as J};
 
 const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
+/// A value named in the answer of `elem_set`; a longer one is read with `elem_describe`.
+const SET_ECHO: usize = 160;
 
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
 /// The id after the colon: a whole number, or `nK` for the K-th element of this plan.
@@ -146,6 +149,50 @@ pub(crate) fn boolean_facts(m: &ddc_model::Model, table: &str, id: i64) -> Optio
     (!v.is_empty()).then_some(J::Object(v))
 }
 
+/// Why a project formula gives this element no value.
+fn fault_of(c: &Core, f: &Family, id: i64, r: &ParamRow) -> Option<String> {
+    let (ParamOrigin::Project(d), true, None) = (r.origin, r.formula, &r.value) else { return None };
+    c.ed.model.param_fault(d, f.table, id).ok().flatten().map(|why| fmt::text(&why.to_string()))
+}
+
+/// One parameter with its form and value uncut; a list of rows comes from row `offset` on, as many
+/// rows as the reply holds.
+fn describe_one(c: &Core, a: &J, f: &Family, id: i64, rows: &[ParamRow]) -> Result<Done, String> {
+    let asked = a["name"].as_str().unwrap_or_default().trim();
+    let name = crate::elem::api::listed_name(&c.ed.model, f.table, id, asked).unwrap_or_else(|| asked.to_string());
+    let Some(r) = rows.iter().find(|r| r.name == name) else {
+        let have: Vec<String> = rows.iter().map(|r| fmt::text(&r.name)).collect();
+        return Err(format!("{}:{id} has no parameter {}; it has: {}", f.table, fmt::text(asked), ddc_ai::contract::words(&have)));
+    };
+    let mut o = Out::new(c.max_chars);
+    o.whole().put("ref", &json!(format!("{}:{id}", f.table))).put("name", &json!(r.name)).put("kind", &json!(r.kind));
+    o.put("unit", &json!(r.unit)).put("instance", &json!(r.instance)).put("editable", &json!(r.editable));
+    o.put("formula", &json!(r.formula)).put("origin", &json!(origin_word(r.origin)));
+    if let Some(why) = fault_of(c, f, id, r) {
+        o.put("why", &json!(why));
+    }
+    let alone = match crate::elem::fields::read_alone(&c.ed.model, f.table, id, &name) {
+        Some(v) => Some(v.map_err(|e| e.to_string())?),
+        None => r.value.clone(),
+    };
+    let value = alone.as_deref().unwrap_or_default();
+    let list = serde_json::from_str::<Vec<J>>(value).ok().filter(|l| l.iter().all(|x| x.is_object() || x.is_array()));
+    match list.filter(|l| !l.is_empty()) {
+        Some(l) => {
+            let from = (a["offset"].as_u64().unwrap_or(0) as usize).min(l.len());
+            o.put("total", &json!(l.len())).put("offset", &json!(from));
+            let n = o.list("rows", &l[from..]);
+            if n == 0 && from < l.len() {
+                return Err(format!("row {from} of {} is too long for one answer", fmt::text(&name)));
+            }
+        }
+        None => {
+            o.put("value", &json!(alone.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX))));
+        }
+    }
+    Ok(o.finish().into())
+}
+
 pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::describe(c, w?, cx);
@@ -159,10 +206,13 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     }
     let (f, id) = elem_of(c, a)?;
     let rows = list(c, f, id)?;
+    if a["name"].is_string() {
+        return describe_one(c, a, f, id, &rows);
+    }
     let params: Vec<J> = rows
         .iter()
         .map(|r| {
-            json!({
+            let mut p = json!({
                 "name": fmt::text(&r.name),
                 "kind": r.kind,
                 "unit": r.unit,
@@ -170,8 +220,12 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                 "editable": r.editable,
                 "formula": r.formula,
                 "origin": origin_word(r.origin),
-                "value": r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX)),
-            })
+                "value": r.value,
+            });
+            if let Some(why) = fault_of(c, f, id, r) {
+                p["why"] = json!(why);
+            }
+            p
         })
         .collect();
     let m = &c.ed.model;
@@ -196,10 +250,17 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if let (true, Ok(q)) = (f.table == "comp", m.component_quantities(id)) {
         o.put("volume_m3", &fmt::qty(q.volume));
     }
+    if let Some(t) = reveal_not_built(m, f.table, id) {
+        o.put("reveal_not_built", &json!(t));
+    }
     if let Some(v) = boolean_facts(m, f.table, id) {
         o.put("boolean", &v);
     }
     o.put("edit_by_parts", &json!(matches!(f.edit_parts, Cap::Yes(_))));
+    let long = |t: &str| t.chars().count() > fmt::TEXT_MAX;
+    if rows.iter().any(|r| long(&r.unit) || r.value.as_deref().is_some_and(long)) {
+        o.put("cut", &json!("long units and values are cut here: elem_describe with name reads one parameter whole, before it is changed"));
+    }
     o.list("params", &params);
     if let Some(inst) = part_inst(c, f, id) {
         let dims = m.family_part_dims(inst).unwrap_or_default();
@@ -238,6 +299,20 @@ fn scope_of(a: &J) -> Result<TypeScope, String> {
         (_, Some(_)) => Err("new_type_name goes with scope new_type".into()),
         (s, None) => Err(format!("scope must be auto, all or new_type, not {}", fmt::text(s))),
     }
+}
+
+/// A run before and after it was sized by its flow.
+fn size_facts(m: &Model, id: i64, ask: &run_size::Ask, was: &SizeTry, now: &SizeTry) -> J {
+    let one = |t: &SizeTry| json!({"size": fmt::text(&t.label), "speed_m_s": fmt::num(t.speed), "loss_pa_m": fmt::num(t.loss)});
+    let air = m.mep_run(id).is_ok_and(|r| r.section.domain == ddc_geom::mep::Domain::Duct);
+    json!({
+        "from": one(was),
+        "to": one(now),
+        "flow": fmt::num(ask.flow),
+        "flow_unit": if air { "m3/h" } else { "l/s" },
+        "flow_from": if ask.of_devices { "connected devices" } else { "the call" },
+        "note": "loss is of a straight, without fittings; the runs joined to this one keep their sizes",
+    })
 }
 
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -303,7 +378,14 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             format!("{}:{id} has no parameter {n}{route}{make}; elem_describe lists them: {have}", f.table)
         })?;
     if !row.editable {
-        let why = if row.formula { "it is computed by a family formula".to_string() } else { crate::elem::api::read_only_why(f.table, &name) };
+        let why = match row.origin {
+            ParamOrigin::Project(d) if row.formula => {
+                let formula = c.ed.model.param_ext(d).ok().and_then(|x| x.formula).unwrap_or_default();
+                format!("it is computed by the project formula {}: set what it reads, or the formula in params of project:0", fmt::text(&formula))
+            }
+            _ if row.formula => "it is computed by a family formula".to_string(),
+            _ => crate::elem::api::read_only_why(f.table, &name),
+        };
         return Err(format!("{} cannot be set: {why}", fmt::text(&name)));
     }
     if !row.instance && scope == TypeScope::Auto {
@@ -316,7 +398,39 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             ));
         }
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name, value, scope }))
+    let (was, unit) = (row.value.clone(), row.unit.clone());
+    let runs = (f.table == "mep_run").then(|| super::mep_net_tools::run_rows(&c.ed.model));
+    let sized = (f.table == "mep_run" && name == run_size::NAME).then(|| run_size::Ask::read(&c.ed.model, id, &value).ok().flatten()).flatten();
+    let sized = sized.and_then(|ask| Some((ask, ask.plan(&c.ed.model, id).ok()?.now)));
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name: name.clone(), value, scope }))?;
+    // the step is in the plan: a failed read back leaves its facts out, it is no error of the write
+    if let Ok(rows) = list(c, f, id) {
+        let now = rows.into_iter().find(|r| r.name == name).and_then(|r| r.value);
+        done.reply.text = with_json(&done.reply.text, "set", &set_facts(&name, was, now, &unit));
+    }
+    if let Some((ask, was)) = sized {
+        if let Ok(now) = ask.plan(&c.ed.model, id) {
+            done.reply.text = with_json(&done.reply.text, "sized", &size_facts(&c.ed.model, id, &ask, &was, &now.now));
+        }
+    }
+    if let Some(t) = runs.and_then(|b| super::mep_net_tools::runs_changed_too(&c.ed.model, &b, id)) {
+        done.reply.text = with_field(&done.reply.text, "connected", &t);
+    }
+    if let Some(t) = reveal_not_built(&c.ed.model, f.table, id) {
+        done.reply.text = with_json(&done.reply.text, "reveal_not_built", &json!(t));
+    }
+    Ok(done)
+}
+
+/// What `elem_set` wrote, read back from the plan: the text asked for may be rounded or refit.
+fn set_facts(name: &str, was: Option<String>, now: Option<String>, unit: &str) -> J {
+    let short = |v: Option<String>| v.map(|v| fmt::clip(&v, SET_ECHO));
+    let mut o = json!({"name": fmt::text(name), "was": short(was), "now": short(now)});
+    // the unit of a list is its whole description, elem_describe has it
+    if !unit.is_empty() && unit.chars().count() <= 24 {
+        o["unit"] = json!(unit);
+    }
+    o
 }
 
 pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -357,6 +471,12 @@ fn library_family(c: &Core, table: &str, id: i64, name: &str) -> Option<String> 
 
 /// Choices of a nested part `elem_describe` lists.
 const NEST_CHOICES: usize = 20;
+
+/// Why the hole stays square although the opening is given an overlap or its wall returns layers.
+fn reveal_not_built(m: &ddc_model::Model, table: &str, id: i64) -> Option<String> {
+    let r = (table == "opening").then(|| m.opening_reveal_refusal(id).ok()).flatten()??;
+    Some(crate::opening_reveal_ui::why(r))
+}
 
 /// `elem_set` of `nest:<part>`: that nested part shows `value` (`Family` or `Family:Type`) on this
 /// element only; empty takes the swap back.

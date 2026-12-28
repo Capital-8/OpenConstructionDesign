@@ -1775,23 +1775,34 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let columns = str_list(&a["columns"]);
     let cat = a["cat"].as_str().unwrap_or_default().to_string();
     let path = super::sched_tool::export_path(a)?;
-    let laid_out = ["group_by", "sort", "filters", "subtotals"].iter().any(|k| !a[*k].is_null());
+    let links = a["links"].as_bool() == Some(true);
+    let laid_out = links || ["group_by", "classification", "sort", "filters", "highlight", "subtotals"].iter().any(|k| !a[*k].is_null());
     let mut group = a["group"].as_str().map(str::to_string);
     let mut opts = super::sched_tool::ExportOpts {
         preset: None,
         path,
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
         scope: super::sched_tool::scope_arg(&c.ed, a)?,
+        links,
     };
+    if links && opts.scope != crate::schedule::Scope::Building {
+        return Err("a linked model has its own levels: give `links` without `levels`".to_string());
+    }
+    let (mut colours, mut linked) = (vec![], None);
     let (total, in_model, filtered);
     if laid_out {
         if !a["filter"].is_null() || group.is_some() {
-            return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
+            return Err("with group_by, classification, sort, filters, highlight, links or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
         // one table of every level gives both counts
-        let (en, ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
+        let (mut en, mut ru) = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building);
+        if links {
+            // the column that names the model can be shown, filtered and grouped by
+            en = crate::schedule::linked::named(&en, "", ddc_ui::i18n::Lang::En);
+            ru = crate::schedule::linked::named(&ru, "", ddc_ui::i18n::Lang::Ru);
+        }
         let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
         preset.scope = opts.scope.clone();
         // recipe columns exist only where a listed component has a recipe, and `lay` skips an unknown one
@@ -1800,8 +1811,21 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             super::sched_tool::preset_of(&en, &ru, a)?;
         }
         let ord = preset.lay(&en, c.ed.tool.units).ord;
+        let units = c.ed.tool.units;
         in_model = ord.len();
         total = match &opts.scope {
+            _ if links => {
+                let key = crate::schedule::linked::KEY.to_string();
+                if !preset.columns.is_empty() && !preset.columns.contains(&key) {
+                    preset.columns.push(key);
+                }
+                let def = super::sched_tool::linked_def(&preset, &en, &opts.title);
+                let m = crate::schedule::multi::build_beside(&c.ed, &def, ddc_ui::i18n::Lang::En, c.project_file().as_deref());
+                let ord = crate::schedule::multi::lay(&m, units).ord;
+                colours = super::sched_tool::colours_reply(&m.table, &ord, &preset.format, units);
+                linked = Some(linked_reply(&c.ed, &m, &ord));
+                ord.len()
+            }
             // a zone over two levels is one row, filed under the lower one
             crate::schedule::Scope::Levels(_) if which == crate::schedule::Cat::Zones => {
                 let named = crate::schedule::build_pair(&c.ed, which, &opts.scope).0;
@@ -1813,6 +1837,10 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
                 .count(),
             _ => in_model,
         };
+        if !links && !preset.format.is_empty() {
+            let listed = crate::schedule::build_pair(&c.ed, which, &opts.scope).0;
+            colours = super::sched_tool::colours_reply(&listed, &preset.lay(&listed, units).ord, &preset.format, units);
+        }
         filtered = !preset.filters.is_empty();
         group = None;
         opts.preset = Some(preset);
@@ -1829,6 +1857,10 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
     }
     let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope, total, filtered, || in_model);
+    if linked.is_none() {
+        let n = c.ed.model.links().map_or(0, |l| l.len());
+        linked = (n > 0).then(|| json!({"note": format!("the rows of the {n} linked models are not in this file: links true adds them")}));
+    }
     c.send(FromWorker::ExportOffer {
         cat,
         filter: a["filter"].as_str().map(str::to_string),
@@ -1840,7 +1872,29 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     o.put("status", &json!("offered"));
     o.put("total", &json!(total));
     o.put("scope", &scope);
+    if !colours.is_empty() {
+        o.put("colours", &json!(colours));
+    }
+    if let Some(l) = linked {
+        o.put("linked_models", &l);
+    }
     Ok(o.finish().into())
+}
+
+/// Rows of each linked model among `ord`, and what the file lacks.
+fn linked_reply(ed: &crate::editor::Editor, m: &crate::schedule::multi::Multi, ord: &[u32]) -> J {
+    let links = ed.model.links().unwrap_or_default();
+    if links.is_empty() {
+        return json!({"listed": [], "note": "the project has no linked model"});
+    }
+    let rows = |id: i64| ord.iter().filter(|&&i| m.links[m.origin[i as usize].0] == Some(id)).count();
+    let read = links.iter().filter(|l| m.links.contains(&Some(l.id)));
+    let listed: Vec<J> = read.map(|l| json!({"model": fmt::text(&l.name), "rows": rows(l.id)})).collect();
+    let mut o = json!({"listed": listed});
+    if !m.lost.is_empty() {
+        o["left_out"] = json!(m.lost.iter().map(|t| fmt::text(t)).collect::<Vec<_>>());
+    }
+    o
 }
 
 /// The person confirms the DWG file on the card; the card runs File > Export for these sheets.

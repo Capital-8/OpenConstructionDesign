@@ -10,7 +10,7 @@ use rusqlite::{params, Connection};
 
 use crate::level_follow::{elevations, Elevations};
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{Error, Model, LEVEL_STEP};
 
 const SAME: f64 = 1e-3;
 /// A run end this near a connector is on it, m.
@@ -178,12 +178,17 @@ fn met(lines: &[Line], z: &Elevations) -> Vec<(usize, usize, f64)> {
     best.into_iter().map(|((i, part), b)| (i, part, b.2)).collect()
 }
 
+/// Whether a level put from `z` to `to` moves: less than the rounding step is none.
+pub(crate) fn moves(z: f64, to: f64) -> bool {
+    (to - z).abs() >= LEVEL_STEP
+}
+
 /// Moves runs and cables with the levels changed since `before`. `ports` are where the connectors
 /// stood then. Levels changed together are followed once, after the last of them.
 pub(crate) fn follow(db: &Connection, before: &Elevations, ports: &[PortAt], mut inv: Inv) -> Result<Inv, Error> {
     let after = elevations(db)?;
     let moved: BTreeMap<i64, f64> = before.iter().filter_map(|(l, z)| Some((*l, after.get(l)? - z))).collect();
-    if moved.values().all(|d| d.abs() < 1e-9) {
+    if !moved.values().any(|d| moves(0.0, *d)) {
         return Ok(inv);
     }
     let shift = |l: i64| moved.get(&l).copied().unwrap_or(0.0);
@@ -235,7 +240,7 @@ pub(crate) fn follow(db: &Connection, before: &Elevations, ports: &[PortAt], mut
         }
     }
     for l in &all {
-        if l.dz.iter().all(|d| d.abs() < 1e-9) {
+        if !l.dz.iter().any(|d| moves(0.0, *d)) {
             continue;
         }
         let pts: Vec<P> = l.pts.iter().zip(&l.part).map(|(p, k)| (p.0, p.1, p.2 + l.dz[*k])).collect();
@@ -355,6 +360,25 @@ mod tests {
         assert!(m.component_ports(None).is_err());
         assert!(good > 0);
         assert_eq!(super::ports(&m).unwrap().len(), good);
+    }
+
+    #[test]
+    fn levels_rounded_a_step_apart_keep_the_riser_joined() {
+        let (mut m, [l1, l2], sa) = house();
+        let low = add(&mut m, sa, l1, &[(0., 0., 2.8), (5., 0., 2.8)]);
+        let riser = add(&mut m, sa, l1, &[(5., 0., 2.8), (5., 0., 6.3)]);
+        let up = add(&mut m, sa, l2, &[(5., 0., 6.3), (9., 0., 6.3)]);
+        let parts = m.mep_network(None).unwrap().parts();
+        // one foot up, the upper level rounded one step higher
+        m.update_levels(&[(l1, "L1".into(), 0.3048), (l2, "L2".into(), 3.804801)]).unwrap();
+        assert_eq!(z(&m, low), [3.1048, 3.1048]);
+        assert_eq!(z(&m, riser), [3.1048, 6.604801]);
+        assert_eq!(z(&m, up), [6.604801, 6.604801]);
+        assert_eq!(m.mep_network(None).unwrap().parts(), parts);
+        // less than a step is no move
+        let was = m.mep_run(up).unwrap().points;
+        m.update_level(l2, "L2", 3.8048012).unwrap();
+        assert_eq!(m.mep_run(up).unwrap().points, was);
     }
 
     #[test]
