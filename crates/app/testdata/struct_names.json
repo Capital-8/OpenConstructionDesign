@@ -1,0 +1,9 @@
+{
+  "en": {"concrete": "Concrete", "steel": "Steel", "timber": "Timber", "brick": "Brick", "insulation": "Insulation"},
+  "fr": {"concrete": "Béton armé", "steel": "Acier", "timber": "Bois", "brick": "Brique", "insulation": "Laine de verre"},
+  "es": {"concrete": "Hormigón", "steel": "Acero", "timber": "Madera", "brick": "Ladrillo", "insulation": "Lana de vidrio"},
+  "ru": {"concrete": "Железобетон", "steel": "Сталь", "timber": "Дерево", "brick": "Кирпич", "insulation": "Минеральная вата"},
+  "el": {"concrete": "Σκυρόδεμα", "steel": "Χάλυβας", "timber": "Ξύλο", "brick": "Τούβλο", "insulation": "Μόνωση"},
+  "ja": {"concrete": "鉄筋コンクリート", "steel": "鋼材", "timber": "木材", "brick": "レンガ", "insulation": "断熱材"},
+  "ar": {"concrete": "خرسانة", "steel": "فولاذ", "timber": "خشب", "brick": "طوب", "insulation": "عزل"}
+}
