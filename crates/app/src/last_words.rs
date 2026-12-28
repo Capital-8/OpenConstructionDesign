@@ -434,6 +434,8 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_shutdown_that_was_called_off_writes_no_line_and_the_real_one_does() {
+        // with one test thread the lines of other tests are here too
+        SAID.with(|s| s.borrow_mut().clear());
         let said = || SAID.with(|s| s.borrow().clone());
         // SAFETY: the handler touches no window for this message
         let hear = |w| unsafe { closing::hear(0, closing::END_SESSION, w, 0) };
