@@ -126,6 +126,15 @@ fn human(job: &Job, r: &JobResult) -> String {
     s
 }
 
+/// The optional line for the person, on a result whose exports all went well.
+fn add_note(j: &mut Value, code: i32, exported: bool) {
+    if code == EXIT_OK && exported {
+        if let Some(line) = ddc_ai::star::take_daily() {
+            j[ddc_ai::star::NOTE_KEY] = json!(line);
+        }
+    }
+}
+
 /// `open`: one job. Returns (stdout text, exit code).
 pub fn open(job: &Job, json_out: bool, quiet: bool) -> (String, i32) {
     if let Some(e) = duplicate_out(std::slice::from_ref(job)) {
@@ -144,6 +153,7 @@ pub fn open(job: &Job, json_out: bool, quiet: bool) -> (String, i32) {
         j["schema"] = json!(LOG_SCHEMA);
         j["command"] = json!("open");
         j["exit"] = json!(code);
+        add_note(&mut j, code, !job.exports.is_empty());
         j.to_string()
     } else {
         human(job, &r)
@@ -312,12 +322,13 @@ pub fn batch(jobs_file: &Path, force: bool, json_out: bool, quiet: bool) -> (Str
         EXIT_PARTIAL
     };
     let text = if json_out {
-        json!({
+        let mut out = json!({
             "schema": LOG_SCHEMA, "command": "batch", "exit": code,
             "summary": {"ok": n("ok"), "partial": n("partial"), "failed": n("failed")},
             "jobs": jobs.iter().zip(&results).map(|(j, r)| job_json(j, r)).collect::<Vec<_>>(),
-        })
-        .to_string()
+        });
+        add_note(&mut out, code, jobs.iter().any(|j| !j.exports.is_empty()));
+        out.to_string()
     } else {
         let mut s: String = jobs
             .iter()

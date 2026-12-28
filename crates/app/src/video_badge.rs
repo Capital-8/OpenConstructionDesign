@@ -131,7 +131,14 @@ fn feed(atlas: &mut Atlas, out: &egui::FullOutput) {
 /// Burns the plate into an RGBA frame (`px` = w*h*4, straight alpha). Runs egui for two passes
 /// without a GPU (the first builds the font atlas) and rasterizes its triangles with alpha blending.
 pub fn stamp(px: &mut [u8], w: u32, h: u32, lines: &[String]) {
-    if lines.is_empty() || w == 0 || h == 0 || px.len() < (w * h * 4) as usize {
+    if !lines.is_empty() {
+        stamp_with(px, w, h, |p, screen| plate(p, screen, lines));
+    }
+}
+
+/// Rasterizes what `draw` paints over an image of `w` by `h` RGBA pixels.
+pub(crate) fn stamp_with(px: &mut [u8], w: u32, h: u32, draw: impl Fn(&egui::Painter, egui::Rect)) {
+    if w == 0 || h == 0 || px.len() < (w * h * 4) as usize {
         return;
     }
     let ctx = egui::Context::default();
@@ -143,7 +150,7 @@ pub fn stamp(px: &mut [u8], w: u32, h: u32, lines: &[String]) {
     let mut atlas = Atlas::new();
     let mut out = egui::FullOutput::default();
     for _ in 0..2 {
-        out = ctx.run(input.clone(), |c| plate(&c.layer_painter(egui::LayerId::background()), c.screen_rect(), lines));
+        out = ctx.run(input.clone(), |c| draw(&c.layer_painter(egui::LayerId::background()), c.screen_rect()));
         feed(&mut atlas, &out);
     }
     for prim in ctx.tessellate(out.shapes, 1.0) {

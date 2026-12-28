@@ -403,6 +403,9 @@ fn save(a: &mut EditorApp, keys: Vec<String>, path: Option<PathBuf>, ending: End
             },
             Err(e) => End::Failed(e),
         };
+        if matches!(end, End::Saved(_)) {
+            crate::star::succeeded(a);
+        }
         let level = if matches!(end, End::Saved(_)) { Level::Success } else { Level::Error };
         let text = told(&end, &a.sh.cat);
         a.sh.toasts.push(level, text, None);
