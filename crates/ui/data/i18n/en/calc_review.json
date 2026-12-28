@@ -47,5 +47,10 @@
  "calc.modal.old_mass": "Out of date: this modal result comes from an earlier version and lacks the own weight of slabs. Periods and earthquake forces can be too small. Run the modal analysis again and have the result checked by an engineer.",
  "calc.suspect_lost": "Check this result: {m} t of slabs and loads found no support and are missing in it.",
  "calc.suspect_balance": "Check this result: loads and reactions do not balance.",
- "calc.suspect_edges": "Check this result: slabs {names} go wholly or mostly to their edge beams or walls. Other columns under them get too little load, so do not design those columns with it."
+ "calc.suspect_edges": "Check this result: slabs {names} go wholly or mostly to their edge beams or walls. Other columns under them get too little load, so do not design those columns with it.",
+ "calc.run_outdated": "Outdated: the model has changed since this calculation. Run the calculation again.",
+ "calc.run_unknown": "It cannot be told whether these results still match the model. Run the calculation again.",
+ "calc.modal.left_out": "In the model but not in this calculation: {names}.",
+ "calc.left.slabs": "Sloped slabs",
+ "calc.left.members": "Curved columns and beams"
 }

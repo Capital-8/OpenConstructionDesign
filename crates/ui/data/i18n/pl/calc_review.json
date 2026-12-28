@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "zaliczony",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Nieaktualne: model zmienił się po tych obliczeniach. Uruchom obliczenia ponownie.",
+ "calc.run_unknown": "Nie można stwierdzić, czy te wyniki nadal odpowiadają modelowi. Uruchom obliczenia ponownie.",
+ "calc.modal.left_out": "W modelu, ale nie w tych obliczeniach: {names}.",
+ "calc.left.slabs": "Płyty pochyłe",
+ "calc.left.members": "Zakrzywione słupy i belki"
 }

@@ -495,6 +495,7 @@ pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
         "no_density": out.input.no_density,
         "modal": out.modal.as_ref().map(crate::seismic::modal_stats),
         "materials": model.frame_materials()?,
+        ddc_model::INPUT_STATE: model.calc_input_state()?,
     });
     let blobs = result_blobs(&out);
     let mut parts: Vec<(&str, &[u8])> = vec![("input", &bytes)];

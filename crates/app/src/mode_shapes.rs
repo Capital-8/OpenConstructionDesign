@@ -193,7 +193,10 @@ pub fn styles(p: &crate::overlay::Palette) -> [Stroke; 2] {
 pub fn notes_text(cat: &ddc_ui::i18n::Catalog, notes: &[ddc_model::RunNote]) -> Vec<String> {
     let label = |n: &String| crate::shell::panels::type_dialog::material_label(cat, cat.lang, n);
     let text = |n: &ddc_model::RunNote| {
-        let names: Vec<String> = n.names.iter().map(label).collect();
+        let names: Vec<String> = match n.key {
+            "calc.modal.left_out" => n.names.iter().map(|k| cat.t(k).to_string()).collect(),
+            _ => n.names.iter().map(label).collect(),
+        };
         n.fill(&cat.t(n.key), &names, |t| fmt_num_lang(t, 1, cat.lang))
     };
     notes.iter().map(text).collect()

@@ -124,7 +124,7 @@ impl Model {
     /// Text keys of the warnings that stand beside the results of the run; what a modal run says
     /// by name in [`CalcRun::notes`] is not said again.
     pub fn calc_run_warnings(&self, r: &CalcRun) -> Result<Vec<&'static str>, Error> {
-        let mut out: Vec<&'static str> = self.calc_run_values(r)?.warning().into_iter().collect();
+        let mut out: Vec<&'static str> = self.calc_run_age(r)?.into_iter().collect();
         if self.calc_run_lacks_weight(r)? && !(r.stats["modal"].is_object() && names_no_density(r)) {
             out.push("materials.run_no_density");
         }

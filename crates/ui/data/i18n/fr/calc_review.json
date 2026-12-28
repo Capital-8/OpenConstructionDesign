@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "réussi",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Obsolète : le modèle a changé depuis ce calcul. Relancez le calcul.",
+ "calc.run_unknown": "Impossible de savoir si ces résultats correspondent encore au modèle. Relancez le calcul.",
+ "calc.modal.left_out": "Dans le modèle mais pas dans ce calcul : {names}.",
+ "calc.left.slabs": "Dalles inclinées",
+ "calc.left.members": "Poteaux et poutres courbes"
 }

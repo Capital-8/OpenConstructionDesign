@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "пройдено",
  "calc.modal.unit.hz": "Гц",
  "calc.modal.unit.kn": "кН",
- "calc.modal.unit.s": "с"
+ "calc.modal.unit.s": "с",
+ "calc.run_outdated": "Застаріло: після цього розрахунку модель змінилася. Запустіть розрахунок знову.",
+ "calc.run_unknown": "Неможливо визначити, чи ці результати ще відповідають моделі. Запустіть розрахунок знову.",
+ "calc.modal.left_out": "Є в моделі, але не ввійшли в цей розрахунок: {names}.",
+ "calc.left.slabs": "Похилі плити",
+ "calc.left.members": "Криволінійні колони та балки"
 }

@@ -669,7 +669,7 @@ fn a_calculation_result_in_the_report_carries_its_engineer_check_status() {
         input_hash: "h1".into(),
         fem_version: "fem".into(),
         status: "ok".into(),
-        stats: serde_json::json!({}),
+        stats: serde_json::json!({ "input_state": m.calc_input_state().unwrap() }),
         pinned: false,
         src: "manual".into(),
         note: String::new(),
@@ -679,12 +679,30 @@ fn a_calculation_result_in_the_report_carries_its_engineer_check_status() {
     assert_eq!(known(&description(&m), &row), "calc.review.unchecked");
     m.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-20", "h1").unwrap();
     assert_eq!(known(&description(&m), &row), "calc.review.report.checked: A. Engineer, 2026-12-20");
+    // the same result beside a model with one more load case
+    let case = ddc_model::LoadCase {
+        id: 0,
+        name: "Snow".into(),
+        category: "snow".into(),
+        self_weight: false,
+        note: String::new(),
+        locked: false,
+        src: "manual".into(),
+    };
+    m.add_load_case(&case).unwrap();
+    assert_eq!(known(&description(&m), &row), "calc.review.report.changed: A. Engineer, 2026-12-20; calc.run_outdated");
+    m.undo().unwrap();
+    assert_eq!(known(&description(&m), &row), "calc.review.report.checked: A. Engineer, 2026-12-20");
+    let old = ddc_model::CalcRun { stats: serde_json::json!({}), ..run.clone() };
+    let old = m.add_calc_run(&old, &[]).unwrap();
+    assert_eq!(known(&description(&m), &format!("structure.review.calc.{old}")), "calc.review.unchecked; calc.run_unknown");
+    m.sql().execute("DELETE FROM calc_run WHERE id=?1", [old]).unwrap();
     m.review_clear(&ddc_model::scope_run(id), "B", "2026-12-21", "wrong input").unwrap();
     assert_eq!(known(&description(&m), &row), "calc.review.unchecked");
 }
 
 fn modal_run(m: &mut Model, sturm_ok: bool) -> i64 {
-    let stats = serde_json::json!({ "modal": {
+    let stats = serde_json::json!({ "input_state": m.calc_input_state().unwrap(), "modal": {
         "check": "Check by a qualified engineer before use.",
         "converged": true,
         "sturm": { "ok": sturm_ok },

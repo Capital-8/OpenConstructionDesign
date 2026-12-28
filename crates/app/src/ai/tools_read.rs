@@ -1374,6 +1374,7 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
         }),
     };
     let mut done: Done = card::summary(&inp, max).into();
+    crate::modal_run::refresh_filters(&c.ed);
     if let Some(v) = super::review_reply::stored(&c.ed.model) {
         done.reply.text = super::review_reply::with_field(&done.reply.text, &v);
     }
