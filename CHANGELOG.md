@@ -69,7 +69,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - After closing a large project its memory is released: in our test on Windows, with 92,000 elements opened in 3D and closed five times, the program ended at about 350 MB instead of about 900 MB.
 - Large IFC exports and saves into the source IFC need less memory.
 - Large models whose walls do not touch export to IFC much faster. In our test with 100,000 separate walls on Linux, export fell from 182 to 12 seconds, writing one moved wall back into the source IFC from 189 to 19 seconds, and saving into the source with a tenth of the walls edited from 199 to 28 seconds, with peak memory down from 1143 to 770 MB. Models with this many joined walls were not measured.
-- Selecting many elements is much lighter on imported models; rooms of a level are found faster.
+- Selecting many elements is much lighter on imported models.
 - Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
 - Without a graphics card the app starts faster. In the browser the generator can be cancelled between variants, and the mouse wheel counts correctly.
 - While the AI assistant drafts a large change, its preview is redrawn less often and holds the app much less.
