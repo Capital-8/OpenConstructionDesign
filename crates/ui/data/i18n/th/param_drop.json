@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: ค่า {values} จะถูกลบ",
  "param_drop.undo": "Ctrl+Z ครั้งเดียวจะนำทั้งหมดกลับมา",
  "param_drop.confirm": "ลบค่าและบันทึก",
- "param_drop.cancel": "ยกเลิก"
+ "param_drop.cancel": "ยกเลิก",
+ "param_drop.title_codes": "ลบรหัสหมวดหมู่หรือไม่?",
+ "param_drop.intro_type": "ชนิดของ {name} เปลี่ยนไป รายการเหล่านี้จึงถูกลบ:",
+ "param_drop.code_line": "{category}: รหัส {code} จะถูกลบ",
+ "param_drop.codes": "รหัสหมวดหมู่: {n}",
+ "param_drop.confirm_codes": "ลบและบันทึก"
 }

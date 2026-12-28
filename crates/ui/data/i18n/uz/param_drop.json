@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} olib tashlanadi",
  "param_drop.undo": "Bitta Ctrl+Z ularning hammasini qaytaradi.",
  "param_drop.confirm": "Qiymatlarni olib tashlash va saqlash",
- "param_drop.cancel": "Bekor qilish"
+ "param_drop.cancel": "Bekor qilish",
+ "param_drop.title_codes": "Toifa kodlari olib tashlansinmi?",
+ "param_drop.intro_type": "{name} turi oʻzgaradi, shuning uchun quyidagilar olib tashlanadi:",
+ "param_drop.code_line": "{category}: {code} kodi olib tashlanadi",
+ "param_drop.codes": "Toifa kodlari: {n}",
+ "param_drop.confirm_codes": "Olib tashlash va saqlash"
 }

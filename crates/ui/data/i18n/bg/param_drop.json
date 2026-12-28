@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} ще бъдат премахнати",
  "param_drop.undo": "Един Ctrl+Z ги връща всички.",
  "param_drop.confirm": "Премахване на стойностите и запазване",
- "param_drop.cancel": "Отказ"
+ "param_drop.cancel": "Отказ",
+ "param_drop.title_codes": "Премахване на кодовете на категории?",
+ "param_drop.intro_type": "Типът на {name} се променя, затова отпадат:",
+ "param_drop.code_line": "{category}: кодът {code} ще бъде премахнат",
+ "param_drop.codes": "Кодове на категории: {n}",
+ "param_drop.confirm_codes": "Премахни и запази"
 }

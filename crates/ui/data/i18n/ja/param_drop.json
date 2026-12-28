@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} が削除されます",
  "param_drop.undo": "Ctrl+Z を 1 回押すとすべて元に戻ります。",
  "param_drop.confirm": "値を削除して保存",
- "param_drop.cancel": "キャンセル"
+ "param_drop.cancel": "キャンセル",
+ "param_drop.title_codes": "カテゴリのコードを削除しますか？",
+ "param_drop.intro_type": "{name} の型が変わるため、次のものが削除されます:",
+ "param_drop.code_line": "{category}: コード {code} が削除されます",
+ "param_drop.codes": "カテゴリのコード: {n}",
+ "param_drop.confirm_codes": "削除して保存"
 }

@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} সরানো হবে",
  "param_drop.undo": "একবার Ctrl+Z দিলে সব ফিরবে।",
  "param_drop.confirm": "মান সরান ও সেভ করুন",
- "param_drop.cancel": "বাতিল"
+ "param_drop.cancel": "বাতিল",
+ "param_drop.title_codes": "বিভাগের কোড সরাবেন?",
+ "param_drop.intro_type": "{name}-এর ধরন বদলাচ্ছে, তাই এগুলি সরে যাবে:",
+ "param_drop.code_line": "{category}: কোড {code} সরানো হবে",
+ "param_drop.codes": "বিভাগের কোড: {n}",
+ "param_drop.confirm_codes": "সরিয়ে সংরক্ষণ করুন"
 }
