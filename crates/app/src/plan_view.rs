@@ -731,6 +731,7 @@ impl PlanView {
                 self.ann_pick(ed, p, &to_w);
             }
         }
+        self.b.no_box = self.drawings.pick_mode;
         let consumed = crop_took || (!key_pan && self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale));
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
