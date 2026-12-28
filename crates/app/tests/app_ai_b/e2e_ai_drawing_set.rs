@@ -353,13 +353,14 @@ fn one_schedule_on_two_sheets_is_exported_in_each_sheets_language() {
                 def.fields.insert(ddc_io::words::SHEET_LANG.into(), l.into());
             }
             let id = ed.model.add_sheet(&def).unwrap();
-            let place = ddc_model::SchedulePlace { sheet: id, schedule: "door".into(), pos: (30.0, 30.0) };
+            let place = ddc_model::SchedulePlace { sheet: id, schedule: "doors".into(), pos: (30.0, 30.0) };
             ed.model.add_schedule_place(&place).unwrap();
             id
         })
         .collect();
     ed.reload().unwrap();
     let (word, tables) = ddc_app::sheet_view::dwg_words(&ed, &ids);
+    assert!(!tables.is_empty(), "the door schedule is printed");
     let sheets = ids.iter().map(|&i| (i, ed.model.sheet(i).unwrap())).collect();
     let mut b = ddc_io::sheets::DwgBuild::new(&ed.model, sheets).unwrap().in_words(word, tables);
     while !b.step(&ed.model).unwrap() {}
