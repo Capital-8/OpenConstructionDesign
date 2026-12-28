@@ -223,6 +223,9 @@ mod edit_gaps_tests;
 #[cfg(test)]
 #[path = "doc_edit_tests.rs"]
 mod doc_edit_tests;
+#[cfg(test)]
+#[path = "agent_lists_tests.rs"]
+mod agent_lists_tests;
 
 #[cfg(test)]
 #[path = "create_type_v1_tests.rs"]

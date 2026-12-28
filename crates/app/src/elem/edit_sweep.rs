@@ -32,9 +32,10 @@ const DOC_EDITS: &[(&str, &[&str])] = &[
     ("material", &["name", "color", "hatch", "density", "conductivity", "specific_heat", "calc_values", "note", "roughness", "metallic", "opacity", "ior", "texture", "texture_size", "normal_map", "rough_map", "tone_map", "tone_size"]),
     ("sheet", &["number", "name", "paper", "landscape", "standard", "title_block"]),
     ("viewport", &["scale", "center", "crop", "title", "detail"]),
-    ("plan_view", &["detail", "graphics", "phase", "range"]),
-    ("section_view", &["detail", "graphics", "phase"]),
+    ("plan_view", &["detail", "graphics", "phase", "range", "annotation_crop", "dependent_views"]),
+    ("section_view", &["detail", "graphics", "phase", "annotation_crop"]),
     ("view_3d", &["detail", "graphics", "phase", "render"]),
+    ("project", &["text_styles"]),
 ];
 
 /// One of each: a material, a sheet with a viewport of the plan, a section; ids by table.
@@ -64,7 +65,7 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
             steps: vec![],
         })
         .unwrap();
-    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0)];
+    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0), ("project", 0)];
     (m, ids.to_vec())
 }
 
