@@ -540,21 +540,31 @@ impl Model {
     /// Replaces the whole requirements pack; an empty list clears it. Every rule must be a
     /// value requirement: the pack never carries other company rules.
     pub fn save_requirements(&mut self, rules: &[RuleDef]) -> Result<(), Error> {
-        if rules.iter().any(|r| !matches!(r.check, RuleCheck::Value { .. })) {
-            return bad("requirements hold value rules only");
-        }
-        let mut ids = HashSet::new();
-        if rules.iter().any(|r| r.id.is_empty() || !ids.insert(r.id.as_str())) {
-            return bad("requirement ids must be unique and not empty");
-        }
-        let text = J::Array(rules.iter().map(rule_json).collect()).to_string();
-        // the text must read back before it replaces what is stored
-        load_pack(&text)?;
+        let text = requirements_text(rules)?;
         if rules.is_empty() && self.ai_policy(REQ_PACK)?.is_none() {
             return Ok(());
         }
         self.policy_op("requirements", REQ_PACK, &text)
     }
+
+    /// The same with no journal entry, for a scratch copy that rolls its journal back on a replan.
+    pub fn save_requirements_in_copy(&self, rules: &[RuleDef]) -> Result<(), Error> {
+        self.set_ai_policy(REQ_PACK, &requirements_text(rules)?)
+    }
+}
+
+fn requirements_text(rules: &[RuleDef]) -> Result<String, Error> {
+    if rules.iter().any(|r| !matches!(r.check, RuleCheck::Value { .. })) {
+        return bad("requirements hold value rules only");
+    }
+    let mut ids = HashSet::new();
+    if rules.iter().any(|r| r.id.is_empty() || !ids.insert(r.id.as_str())) {
+        return bad("requirement ids must be unique and not empty");
+    }
+    let text = J::Array(rules.iter().map(rule_json).collect()).to_string();
+    // the text must read back before it replaces what is stored
+    load_pack(&text)?;
+    Ok(text)
 }
 
 /// How a parameter's values are measured, for the range and unit rules.
