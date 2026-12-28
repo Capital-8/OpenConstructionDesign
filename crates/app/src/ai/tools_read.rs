@@ -2531,6 +2531,7 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let list: Vec<J> = found.iter().take(MAX_FINDINGS).map(lc::Finding::json).collect();
     let drawn = super::as_drawn::fields(&c.ed.model, level, a)?;
+    let building = super::building_check::check(&c.ed.model, &plan, level)?;
     let mut o = out(c);
     o.put("units", &json!({"length": "m"}));
     for (key, value) in &drawn {
@@ -2543,6 +2544,11 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("total", &json!(found.len()));
     o.put("by_rule", &json!(by_rule));
     o.list("findings", &list);
+    if !building.is_empty() {
+        o.put("building_total", &json!(building.len()));
+        let list: Vec<J> = building.iter().take(MAX_FINDINGS).map(lc::Finding::json).collect();
+        o.list("building", &list);
+    }
     if found.is_empty() {
         o.put_own("note", &json!("no layout findings; this covers door clearance, entrance reachability, room width, overlapping rooms, rooms without a door, wall ends that meet nothing and a stair to every storey"));
     }

@@ -139,6 +139,7 @@ pub mod norm_tools;
 pub mod hand;
 pub mod arc_points;
 pub mod as_drawn;
+pub mod building_check;
 pub mod layout_check;
 pub mod qrel;
 pub mod qspatial;
