@@ -80,25 +80,79 @@ impl Bundle {
     }
 }
 
-/// Masks the user-name segment of home-style paths: `\Users\<name>\`, `/Users/<name>/`, `/home/<name>/`.
+/// Folders whose next segment is a person's name.
+const HOMES: [&[u8]; 3] = [b"users", b"home", b"documents and settings"];
+
+/// Length of the path separators `b` starts with: plain, doubled or percent-encoded.
+fn sep_run(b: &[u8]) -> usize {
+    const SEPS: [&[u8]; 6] = [b"\\", b"/", b"%5c", b"%2f", b"%255c", b"%252f"];
+    let mut n = 0;
+    while let Some(s) = SEPS.iter().find(|s| b[n..].starts_with(s)) {
+        n += s.len();
+    }
+    n
+}
+
+/// A character no file name holds; a space or an apostrophe is part of the name.
+fn ends_name(c: u8) -> bool {
+    matches!(c, b'"' | b'<' | b'>' | b'|' | b'*' | b'?' | b':' | b'\r' | b'\n')
+}
+
+fn segment_end(b: &[u8], from: usize) -> usize {
+    (from..b.len()).find(|&i| ends_name(b[i]) || sep_run(&b[i..]) > 0).unwrap_or(b.len())
+}
+
+/// Masks the name after `\Users\`, `/home/` and the like, whole, and everything of a network path,
+/// whose folders may be named after anybody.
 pub fn scrub_paths(text: &str) -> String {
-    let mut out = text.to_string();
-    for marker in ["\\Users\\", "\\users\\", "/Users/", "/users/", "/home/"] {
-        let mut from = 0;
-        while let Some(i) = out[from..].find(marker) {
-            let start = from + i + marker.len();
-            let end = out[start..]
-                .find(|c: char| matches!(c, '\\' | '/' | '"' | '\'' | '\r' | '\n' | ' ' | '<'))
-                .map_or(out.len(), |e| start + e);
-            if end > start && out[start..end] != *MASK {
-                out.replace_range(start..end, MASK);
-                from = start + MASK.len();
-            } else {
-                from = end;
+    // the same length as `text`: only ASCII letters change
+    let low = text.to_ascii_lowercase();
+    let b = low.as_bytes();
+    let (mut out, mut copied, mut i) = (String::with_capacity(text.len()), 0, 0);
+    while i < b.len() {
+        let n = sep_run(&b[i..]);
+        if n == 0 {
+            i += 1;
+            continue;
+        }
+        let mut start = i + n;
+        let fresh = i == 0 || b[i - 1].is_ascii_whitespace() || matches!(b[i - 1], b'"' | b'\'' | b'`' | b'(' | b'[' | b',' | b'=');
+        let mut network = (fresh && n >= 2 && b[i] != b'/') || (n == 2 && low[..i].ends_with("file:"));
+        // `\\?\C:\` is a local path, `\\?\UNC\` a network one
+        if network && matches!(b.get(start), Some(b'?' | b'.')) {
+            let m = sep_run(&b[start + 1..]);
+            network = m > 0 && b[start + 1 + m..].starts_with(b"unc");
+            start += 1;
+        }
+        let masked = if network {
+            Some((start, (start..b.len()).find(|&k| ends_name(b[k])).unwrap_or(b.len())))
+        } else {
+            home_name(b, start)
+        };
+        match masked {
+            Some((from, to)) if to > from => {
+                out.push_str(&text[copied..from]);
+                out.push_str(MASK);
+                (copied, i) = (to, to);
             }
+            _ => i = start,
         }
     }
+    out.push_str(&text[copied..]);
     out
+}
+
+/// The name in `b` when a home folder begins at `start`.
+fn home_name(b: &[u8], start: usize) -> Option<(usize, usize)> {
+    let home = |at: usize| HOMES.iter().find(|h| b[at..].starts_with(h)).map(|h| at + h.len() + usize::from(b.get(at + h.len()) == Some(&b'$')));
+    let end = home(start)?;
+    let n = sep_run(&b[end..]);
+    let from = end + n;
+    // `/home/users/<name>`: the inner folder is the one that holds the names
+    if n == 0 || home(from).is_some_and(|e| sep_run(&b[e..]) > 0) {
+        return None;
+    }
+    Some((from, segment_end(b, from)))
 }
 
 const KEY_MASK: &str = "<key>";
@@ -192,7 +246,10 @@ fn closing_quote(s: &str) -> Option<usize> {
 /// A panic's text for a record: what it quotes (names and values of the project), whole paths and
 /// keys are masked, the program's own words stay.
 pub(crate) fn plain_message(text: &str) -> String {
-    const OWN: [&str; 7] = ["Option::", "Result::", "RefCell", "None", "Some", "Err", "left "];
+    const OWN: [&str; 11] = [
+        "Option::unwrap()", "Option::expect()", "Result::unwrap()", "Result::expect()", "Result::unwrap_err()",
+        "None", "Some", "Ok", "Err", "left == right", "left != right",
+    ];
     const HIDDEN: &str = "<text>";
     let mut out = String::new();
     let mut rest = text;
@@ -203,7 +260,7 @@ pub(crate) fn plain_message(text: &str) -> String {
             closing_quote(body)
         } else {
             let near = body.find('`');
-            if let Some(e) = near.filter(|&e| OWN.iter().any(|o| body[..e].starts_with(o))) {
+            if let Some(e) = near.filter(|&e| OWN.contains(&&body[..e])) {
                 out.push_str(&rest[i..i + e + 2]);
                 rest = &body[e + 1..];
                 continue;
@@ -218,7 +275,11 @@ pub(crate) fn plain_message(text: &str) -> String {
     // a path may hold spaces, so everything after its start goes
     let line = |l: &str| {
         let drive = l.as_bytes().windows(3).position(|w| w[0].is_ascii_alphabetic() && w[1] == b':' && matches!(w[2], b'\\' | b'/'));
-        let start = ["\\\\", "/home/", "/Users/"].iter().filter_map(|m| l.find(m)).chain(drive).min();
+        let low = l.to_ascii_lowercase();
+        let plain = ["\\\\", "/home/", "/users/", "file:"].iter().filter_map(|m| low.find(m));
+        // an encoded path holds no space: it begins at its word
+        let coded = ["%5c", "%2f"].iter().filter_map(|m| low.find(m)).map(|i| l[..i].rfind(' ').map_or(0, |k| k + 1));
+        let start = plain.chain(coded).chain(drive).min();
         start.map_or_else(|| l.to_string(), |i| format!("{}<path>", &l[..i]))
     };
     let out = out.split('\n').map(line).collect::<Vec<_>>().join("\n");
@@ -957,6 +1018,48 @@ mod tests {
         }
         assert!(!plain_message("refused: token=abcdef").contains("abcdef"));
         assert_eq!(plain_message(&"ab ".repeat(5000)).chars().count(), MESSAGE_CAP);
+    }
+
+    #[test]
+    fn a_name_in_a_path_is_masked_whole() {
+        for name in ["Ivan", "Ivan Petrov", "Anna Maria de la Cruz", "O'Brien Pat", "IVANPE~1", "Зоя Иванова", "J. Smith (admin)"] {
+            for (path, want) in [
+                (format!("C:\\Users\\{name}\\work\\a.ddc"), "C:\\Users\\<user>\\work\\a.ddc"),
+                (format!("C:\\\\Users\\\\{name}\\\\a.ddc"), "C:\\\\Users\\\\<user>\\\\a.ddc"),
+                (format!("c:/users/{name}/a.ddc"), "c:/users/<user>/a.ddc"),
+                (format!("\\\\?\\C:\\Users\\{name}\\a.ddc"), "\\\\?\\C:\\Users\\<user>\\a.ddc"),
+                (format!("C:\\Documents and Settings\\{name}\\a.ddc"), "C:\\Documents and Settings\\<user>\\a.ddc"),
+                (format!("/home/{name}/a.ddc"), "/home/<user>/a.ddc"),
+                (format!("/home/users/{name}/a.ddc"), "/home/users/<user>/a.ddc"),
+                (format!("/Users/{name}/a.ddc"), "/Users/<user>/a.ddc"),
+                (format!("\\\\srv\\Users\\{name}\\a.ddc"), "\\\\<user>"),
+                (format!("\\\\srv\\{name}\\a.ddc"), "\\\\<user>"),
+                (format!("\\\\?\\UNC\\srv\\{name}\\a.ddc"), "\\\\?<user>"),
+                (format!("file://srv/{name}/a.ddc"), "file://<user>"),
+            ] {
+                assert_eq!(scrub_paths(&path), want);
+                assert_eq!(scrub_paths(want), want, "masked once");
+                let line = scrub_line_paths(&format!("cannot open {path}: denied"));
+                assert!(line.starts_with("cannot open ") && line.ends_with(": denied") && !line.contains(name), "{line}");
+                assert!(!plain_message(&format!("cannot open {path}")).contains(name));
+            }
+        }
+        for coded in ["file:///C:/Users/Ivan%20Petrov/a.ddc", "C%3A%5CUsers%5CIvan%20Petrov%5Ca.ddc", "x=%2Fhome%2FIvan%20Petrov%2Fa", "%252Fhome%252FIvan%2520Petrov%252Fa"] {
+            let t = scrub_paths(coded);
+            assert!(t.contains(MASK) && !t.contains("Ivan") && !t.contains("Petrov"), "{t}");
+            assert!(!plain_message(coded).contains("Petrov"));
+        }
+        let t = scrub_paths("from /home/ivan petrov/x to C:\\Users\\Anna Maria\\y and D:\\Users\\Li Wei");
+        assert_eq!(t, "from /home/<user>/x to C:\\Users\\<user>\\y and D:\\Users\\<user>");
+        let kept = "at crates/app/src/main.rs:12:5\nhttps://example.org/a b";
+        assert_eq!(scrub_paths(kept), kept);
+    }
+
+    #[test]
+    fn only_the_librarys_own_words_stay_between_backticks() {
+        assert_eq!(plain_message("no room `Somerset house`"), "no room <text>");
+        assert_eq!(plain_message("no room `None of it`"), "no room <text>");
+        assert_eq!(plain_message("assertion `left == right` failed"), "assertion `left == right` failed");
     }
 
     #[test]
