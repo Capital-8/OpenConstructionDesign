@@ -312,6 +312,79 @@ fn a_plain_door_or_window_is_dragged_with_its_whole_frame() {
 }
 
 #[test]
+fn the_first_drag_reads_the_frame_of_the_projects_own_type() {
+    let (mut m, _, _, w, o) = one();
+    m.set_opening_reveal(o, Some(&at_masonry(Laps::default()))).unwrap();
+    let t: i64 = m
+        .sql()
+        .query_row("SELECT c.ctype FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1", [o], |r| r.get(0))
+        .unwrap();
+    let num = ddc_geom::component::Value::Num;
+    let vals = [("Width", 1.0), ("Height", 1.5), ("Sill", 0.9), ("FrameD", 0.12)];
+    m.set_comp_type_values(t, &vals.map(|(n, v)| (n.to_string(), num(v)))).unwrap();
+    // the same size takes that type; another size is made from the first type of the family, 80 mm
+    let small = OpeningSpec { along: 6.0, width: 0.8, sill: 0.9, height: 1.2, kind: "window".into() };
+    let ids = [window(&mut m, w, 4.0), m.add_opening(w, &small).unwrap()];
+    for (id, frame) in ids.into_iter().zip([0.12, 0.08]) {
+        let want = 0.1675 - frame / 2.0;
+        assert!(m.opening_frame_place(id).unwrap().is_none(), "plain");
+        let (r, at) = m.opening_reveal_at(id, 9.0).unwrap();
+        assert!((at - want).abs() < 1e-9, "{at}");
+        m.set_opening_reveal(id, Some(&r)).unwrap();
+        let p = m.opening_frame_place(id).unwrap().unwrap();
+        assert!((p.frame - frame).abs() < 1e-9 && (p.y - want).abs() < 1e-9, "{p:?}");
+    }
+}
+
+#[test]
+fn an_edit_measures_only_the_walls_around_it() {
+    use crate::regen::{set_verify, stats, walls_redone};
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = wall_type(&mut m, "Clad", &LAYERS);
+    returning(&mut m, wt);
+    // 25 houses of four walls, 20 m apart, a window with an overlap in every wall
+    let (mut walls, mut wins) = (vec![], vec![]);
+    for k in 0..25 {
+        let (x, y) = (20.0 * (k % 5) as f64, 20.0 * (k / 5) as f64);
+        let p = [(x, y), (x + 8.0, y), (x + 8.0, y + 8.0), (x, y + 8.0)];
+        for i in 0..4 {
+            walls.push(wall(&mut m, lv, wt, p[i], p[(i + 1) % 4]));
+            wins.push(window(&mut m, walls[walls.len() - 1], 3.0));
+        }
+    }
+    for &o in &wins {
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.03)))).unwrap();
+    }
+    assert_eq!(m.host_cuts().unwrap().len(), 100);
+    // every partial pass is compared with a full one, table by table
+    set_verify(true);
+    let mut edit = |what: &str, most: u64, f: &mut dyn FnMut(&mut Model)| {
+        let (was, n) = (stats(), walls_redone());
+        f(&mut m);
+        let (now, n) = (stats(), walls_redone() - n);
+        assert_eq!((now.0 - was.0, now.1 - was.1), (1, 0), "{what}: one partial pass");
+        assert!((1..=most).contains(&n), "{what}: {n} walls of 100");
+    };
+    // the wall and the two it meets at its corners
+    edit("overlap", 3, &mut |m| m.set_opening_reveal(wins[40], Some(&at_masonry(even(0.05)))).unwrap());
+    edit("undo", 3, &mut |m| m.undo().unwrap());
+    edit("depth", 3, &mut |m| {
+        let r = OpeningReveal { offset: 0.02, ..at_masonry(even(0.03)) };
+        m.set_opening_reveal(wins[7], Some(&r)).unwrap()
+    });
+    let moved = OpeningSpec { along: 4.0, width: 1.0, sill: 0.9, height: 1.5, kind: "window".into() };
+    edit("moved", 3, &mut |m| m.update_opening(wins[60], &moved).unwrap());
+    edit("rule taken away", 3, &mut |m| m.set_opening_reveal(wins[12], None).unwrap());
+    // a partition ends in the wall beside its window
+    let part = WallSpec { a: (22.0, 0.0), b: (22.0, 4.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+    edit("a neighbour", 4, &mut |m| {
+        m.add_wall(&part).unwrap();
+    });
+    set_verify(false);
+}
+
+#[test]
 fn a_frame_deeper_than_the_wall_stands_in_its_middle() {
     for i in 0..1000 {
         let (offset0, t) = (-0.0137 * i as f64, 0.01 + 0.00007 * i as f64);
@@ -329,8 +402,22 @@ fn the_walls_of_a_level_read_together_are_the_same() {
     for o in [o, o2] {
         m.set_opening_reveal(o, Some(&at_masonry(even(0.04)))).unwrap();
     }
-    let all = m.reveal_wall_parts(lv).unwrap();
+    let mut keys = vec![];
+    let all = m
+        .reveal_wall_parts(lv, &mut |w, key, build| {
+            keys.push((w, key));
+            build()
+        })
+        .unwrap();
     assert_eq!(all.len(), 2);
+    // another window: only the text of its own wall changes
+    m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+    let mut now = vec![];
+    m.reveal_wall_parts(lv, &mut |w, key, _| now.push((w, key))).unwrap();
+    assert!(keys.len() == 2 && now.len() == 2);
+    let changed: Vec<i64> = keys.iter().zip(&now).filter(|(a, b)| a != b).map(|(a, _)| a.0).collect();
+    assert_eq!(changed, vec![w]);
+    m.undo().unwrap();
     for w in [w, w2] {
         let mut v = vec![0.0; LAYERS.len()];
         for (k, b) in all[&w].as_ref().unwrap() {
