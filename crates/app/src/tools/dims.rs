@@ -357,12 +357,12 @@ fn mm_on(ed: &Editor, level: i64) -> f64 {
     ed.model.anno_scale(ddc_model::AnnoView::Plan(level)).unwrap_or(100.0) / 1000.0
 }
 
-/// `g`, the geometry of `a` now, as its style draws it.
-fn prims_of(ed: &Editor, a: &ddc_model::Annot, g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
+/// `g`, the geometry of `a` now, as its style draws it at 1:`scale` (None: the scale of the plan).
+fn prims_of(ed: &Editor, a: &ddc_model::Annot, g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, scale: Option<f64>) -> Vec<Prim> {
     let Some(s) = a.style.as_deref() else { return prims(g, len) };
     let feet = ed.tool.units == crate::units::Units::Imperial;
     let sep = if crate::units::decimal_comma(crate::ui_lang()) { "," } else { "." };
-    prims_as(g, &|m| s.length(m, feet, sep), &Look::of(s, mm_on(ed, a.spec.level)))
+    prims_as(g, &|m| s.length(m, feet, sep), &Look::of(s, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0)))
 }
 
 fn polar(c: V2, r: f64, deg: f64) -> V2 {
@@ -523,24 +523,25 @@ fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
 /// Placed dimension of the current level under `p` (capture radius `r`, m) and its part;
 /// the nearest wins, a label counts as distance 0.
 pub fn hit(ed: &Editor, p: V2, r: f64) -> Option<(i64, Part)> {
-    hit_in(ed, ed.level, p, r)
+    hit_in(ed, ed.level, p, r, None)
 }
 
 /// [`hit`] among the dimensions of `level` (a viewport of a sheet shows another level).
-pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64) -> Option<(i64, Part)> {
+pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64, scale: Option<f64>) -> Option<(i64, Part)> {
     let ds = ed.dims_on(level).ok()?;
     let len = len_fn(ed);
     // r is 8 px in the model: label box from an approximate caption glyph size
     let px = r / 8.0;
+    let mm = || scale.map_or_else(|| mm_on(ed, level), |n| n / 1000.0);
     let mut best: Option<(f64, i64, Part)> = None;
     for d in ds.iter() {
-        for pr in prims_of(ed, d, &d.geom, &len) {
+        for pr in prims_of(ed, d, &d.geom, &len, scale) {
             let (dist, part) = match pr {
                 Prim::Seg(a, b, _, part) => (seg_dist(p, a, b), part),
                 Prim::Fill(_) => continue,
                 Prim::Label(c, s) => {
                     // a styled value keeps its paper size: half its height, and as wide as its digits
-                    let half = d.style.as_deref().map_or(0.0, |t| t.height_mm / 2.0 * mm_on(ed, level));
+                    let half = d.style.as_deref().map_or(0.0, |t| t.height_mm / 2.0 * mm());
                     let hw = s.chars().count() as f64 * (3.5 * px).max(half * 0.6);
                     let hh = (7.0 * px).max(half);
                     let q = p - c;
@@ -620,6 +621,8 @@ pub struct DimSel {
     /// The level whose dimensions these are; None: the level of the editor (a sheet viewport
     /// sets the level of its plan).
     pub level: Option<i64>,
+    /// 1:n the view is drawn at; None: the scale of the plan's annotations.
+    pub scale: Option<f64>,
 }
 
 /// Measured point of the selected linear dimension under `p`.
@@ -706,7 +709,7 @@ impl DimSel {
     /// what is selected. False: nothing there and nothing selected.
     pub fn toggle(&mut self, ed: &mut Editor, p: V2, r: f64) -> bool {
         self.drag = None;
-        let Some((id, _)) = hit_in(ed, self.lv(ed), p, r) else {
+        let Some((id, _)) = hit_in(ed, self.lv(ed), p, r, self.scale) else {
             return self.id.is_some();
         };
         let mut ids = self.ids();
@@ -744,7 +747,7 @@ impl DimSel {
             self.id = None;
             return false;
         }
-        match hit_in(ed, self.lv(ed), p, r) {
+        match hit_in(ed, self.lv(ed), p, r, self.scale) {
             Some((id, _)) => {
                 self.pick(id);
                 ed.selection.clear();
@@ -772,7 +775,7 @@ impl DimSel {
         if elem {
             return false;
         }
-        match hit_in(ed, self.lv(ed), p, r) {
+        match hit_in(ed, self.lv(ed), p, r, self.scale) {
             Some((id, part @ (Part::Line | Part::Label))) => {
                 self.pick(id);
                 self.text = part == Part::Label
@@ -995,7 +998,7 @@ pub fn draw(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2, t: &Token
     draw_level(p, ed, ed.level, to_s, t)
 }
 
-/// The placed dimensions of `level`, drawn as on the live plan of that level.
+/// The placed dimensions of `level`, drawn as on the live plan of that level, at its scale.
 pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) -> usize {
     let Ok(ds) = ed.dims_on(level) else {
         return 0;
@@ -1004,7 +1007,7 @@ pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) 
     for d in ds.iter() {
         let own = d.style.as_deref().and_then(|s| s.color).map(|c| Color32::from_rgb(c[0], c[1], c[2]));
         let col = if d.orphan { t.ov().warning } else { own.unwrap_or(t.text) };
-        paint(p, &prims_of(ed, d, &d.geom, &len), to_s, col, 0.0, text_m(ed, d), t);
+        paint(p, &prims_of(ed, d, &d.geom, &len, None), to_s, col, 0.0, text_m(ed, d), t);
     }
     ds.len()
 }
@@ -1030,9 +1033,9 @@ pub fn draw_selected(
     let geom = shown(&a, sel);
     let len = len_fn(ed);
     for o in sel.more.iter().filter_map(|i| find(ed, *i)) {
-        paint(p, &prims_of(ed, &o, &o.geom, &len), to_s, ov.selection, 0.75, text_m(ed, &o), t);
+        paint(p, &prims_of(ed, &o, &o.geom, &len, None), to_s, ov.selection, 0.75, text_m(ed, &o), t);
     }
-    paint(p, &prims_of(ed, &a, &geom, &len), to_s, ov.selection, 0.75, text_m(ed, &a), t);
+    paint(p, &prims_of(ed, &a, &geom, &len, None), to_s, ov.selection, 0.75, text_m(ed, &a), t);
     let hot = sel.drag.is_some() && sel.end.is_none() && !sel.text;
     let arrows = |n: V2| Grip::Arrows(egui::vec2(n.x as f32, -n.y as f32).normalized());
     match &geom {
@@ -1337,6 +1340,7 @@ mod tests {
             end: None,
             text: false,
             level: None,
+            ..Default::default()
         };
         assert!(!s.press(&mut ed, p, r, elem), "the wall drag wins");
         assert!(!s.click(&mut ed, p, r, elem));
