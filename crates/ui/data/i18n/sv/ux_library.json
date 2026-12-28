@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} av {total}",
  "ux_library.load_cancel_tip": "Sluta läsa filen; inget läggs till",
  "ux_library.load_cancelled": "Läsningen av {file} avbröts. Inget lades till.",
- "ux_library.err_inside_out": "{form}: med de här värdena vrängs kroppen ut och in ({from} mm → {to} mm). Inget har ändrats."
+ "ux_library.err_inside_out": "{form}: med de här värdena vrängs kroppen ut och in ({from} mm → {to} mm). Inget har ändrats.",
+ "ux_library.err_nothing_left": "{form}: med de här värdena lämnar urtagen ingenting kvar av kroppen. Inget har ändrats."
 }

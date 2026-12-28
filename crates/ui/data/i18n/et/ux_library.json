@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",
  "ux_library.load_cancel_tip": "Peata faili lugemine; midagi ei lisata",
  "ux_library.load_cancelled": "Faili {file} lugemine tühistati. Midagi ei lisatud.",
- "ux_library.err_inside_out": "{form}: nende väärtustega pöördub keha pahupidi ({from} mm → {to} mm). Midagi ei muudetud."
+ "ux_library.err_inside_out": "{form}: nende väärtustega pöördub keha pahupidi ({from} mm → {to} mm). Midagi ei muudetud.",
+ "ux_library.err_nothing_left": "{form}: nende väärtustega ei jää lõigetest kehast midagi alles. Midagi ei muudetud."
 }
