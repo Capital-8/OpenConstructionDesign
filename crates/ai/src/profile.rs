@@ -211,12 +211,20 @@ pub fn blank(id: String, name: String) -> Profile {
     }
 }
 
-/// The first free id of the form `p<n>`.
+/// A new random id `p<12 hex digits>`: the id names the entry of the key store, so one of a
+/// removed connection never comes back. Older ids (`p1`, `p2`) stay valid.
 pub fn free_id(existing: &[String]) -> String {
-    (1..)
-        .map(|i| format!("p{i}"))
-        .find(|c| !existing.contains(c))
-        .unwrap_or_default()
+    loop {
+        let mut b = [0u8; 6];
+        if getrandom::getrandom(&mut b).is_err() {
+            let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).unwrap_or_default();
+            b.copy_from_slice(&(now.as_nanos() as u64).to_be_bytes()[2..]);
+        }
+        let id = b.iter().fold(String::from("p"), |s, x| format!("{s}{x:02x}"));
+        if !existing.contains(&id) {
+            return id;
+        }
+    }
 }
 
 /// The editor's settings folder (`<config>/ddc-editor`), shared by the window and the CLI.
