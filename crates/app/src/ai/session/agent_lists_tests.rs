@@ -71,3 +71,22 @@ fn a_long_list_is_read_whole_by_name_and_goes_back_unchanged() {
     let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "nothing"}));
     assert!(o.is_error && o.text.contains("text_styles"), "{}", o.text);
 }
+
+/// The rows of one list as an agent reads them, as the text it sends back.
+fn rows_text(r: &mut PureRun, target: &str, name: &str) -> String {
+    let o = r.call("elem_describe", &json!({"ref": target, "name": name}));
+    let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+    v["rows"].to_string()
+}
+
+#[test]
+fn the_own_text_styles_read_by_name_are_no_change() {
+    let mut fx = fixture();
+    let s = ddc_model::TextStyle { name: "Agent own".into(), ..Default::default() };
+    fx.ed.model.add_text_style(&s).unwrap();
+    let own = rows_text(&mut PureRun::of_editor(&fx.ed, "own"), "project:0", "text_styles");
+    assert!(own.contains("Agent own"), "{own}");
+    let head = fx.ed.model.change_head();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &own, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head);
+}
