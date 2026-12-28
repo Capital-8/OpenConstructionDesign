@@ -531,6 +531,7 @@ fn create_schedule() -> Schema {
         ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
+        ("format", opt(desc("Cell colours: area: <10 -> red; mark: empty -> yellow row", str_max(1000)))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
         ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
@@ -3537,7 +3538,7 @@ static CATALOG: &[ToolSpec] = &[
     read("pointcloud_place", "Move, rotate or recolor one point cloud. The model is not changed.", pointcloud_place).as_kind(Kind::View),
     read("pointcloud_toggle", "Show or hide one point cloud, or every cloud when none is named. The model is not changed.", pointcloud_toggle).as_kind(Kind::View),
     read("pointcloud_deviation", "How far the visible scan is from model elements (the target, else every element): points measured, share within tolerance, mean, median, p95, max in mm; colors the cloud by distance in 3D unless color is false. The model is not changed.", pointcloud_deviation).as_kind(Kind::View),
-    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule).at_version(2),
+    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule).at_version(3),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
     propose(

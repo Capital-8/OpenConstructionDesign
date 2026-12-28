@@ -13130,6 +13130,11 @@
             "description": "Column to the text typed in that column's filter row: wood, >=2, !x",
             "type": "object"
           },
+          "format": {
+            "description": "Cell colours: area: <10 -> red; mark: empty -> yellow row",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "group_by": {
             "description": "Up to three group levels, outermost first",
             "items": {
@@ -13236,7 +13241,7 @@
       "summary": "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.",
       "surface": "all",
       "text": "api.cmd.create_schedule",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,

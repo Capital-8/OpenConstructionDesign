@@ -315,6 +315,11 @@
   ],
   "params": {
     "elem_describe.ref": "wall:12, door:5, comp:n3 (new in the plan) or project:0 (lists of the project)",
+    "create_schedule.cat": "Such as wall, door",
+    "create_schedule.columns": "Keys or titles; none: all",
+    "create_schedule.group_by": "Up to three, outermost first",
+    "create_schedule.classification": "System to group by, outermost: DIN276; empty: the first",
+    "create_schedule.filters": "Column to its filter text: wood, >=2, !x",
     "view_snapshot.pose": "One view; none: the screen. plan (level; rect [x0, y0, x1, y1] m frames it), section (id or name), compass N|NE|E|SE|S|SW|W|NW (eye_h m), iso (degrees clockwise from north), top, room \"2.14\" (cut 0.1..1 of storey height), exploded (m between levels) or current (the screen camera)",
     "view_snapshot.labels": "Elements to place in pixels: references, filters (door:*@L3) or query text",
     "query_elements.fields": "More columns: name, mark, globalid, a number or property; bbox; outline; axis",

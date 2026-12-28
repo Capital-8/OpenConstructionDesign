@@ -53,7 +53,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "create_issue": ("edit", False, False, 2),
     "create_level": ("edit", False, False, 1),
     "create_room": ("edit", False, False, 4),
-    "create_schedule": ("query", True, False, 2),
+    "create_schedule": ("query", True, False, 3),
     "create_section": ("edit", False, False, 2),
     "create_terrain": ("edit", False, False, 3),
     "create_type": ("edit", False, False, 2),
@@ -298,7 +298,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "create_issue": (frozenset(["title"]), frozenset(["assignee", "description", "due", "priority", "refs", "selection", "status", "title"])),
     "create_level": (frozenset(["elevation", "name", "title"]), frozenset(["elevation", "name", "title", "why"])),
     "create_room": (frozenset(["level", "title"]), frozenset(["doors", "height", "level", "name", "polygon", "rect", "title", "use", "why", "windows"])),
-    "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "levels", "sort", "subtotals", "title"])),
+    "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "format", "group_by", "levels", "sort", "subtotals", "title"])),
     "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "steps", "title", "why"])),
     "create_terrain": (frozenset(["title"]), frozenset(["boundary", "downhill", "name", "points", "slope", "thickness", "title", "why", "z"])),
     "create_type": (frozenset(["cat", "name", "title"]), frozenset(["cat", "fields", "layers", "name", "title", "why"])),
@@ -1196,10 +1196,10 @@ class Tools:
         """
         return self._run("create_room", {"level": level, "title": title, "doors": doors, "height": height, "name": name, "polygon": polygon, "rect": rect, "use": use, "why": why, "windows": windows})
 
-    def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, format: str | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             cat: Category such as wall, door or room
@@ -1207,13 +1207,14 @@ class Tools:
             subtotals: DIN276, Uniclass...; empty: the first one
             columns: Column keys or titles to show; none: all
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
+            format: Cell colours: area: <10 -> red; mark: empty -> yellow row
             group_by: Up to three group levels, outermost first
             levels: Level names to list; none: the whole building
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Schedule title
         """
-        return self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
+        return self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "format": format, "group_by": group_by, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
 
     def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, steps: list[list[float]] | None = None, why: str | None = None) -> Any:
         """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.
@@ -4750,10 +4751,10 @@ class AsyncTools:
         """
         return await self._run("create_room", {"level": level, "title": title, "doors": doors, "height": height, "name": name, "polygon": polygon, "rect": rect, "use": use, "why": why, "windows": windows})
 
-    async def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    async def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, format: str | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             cat: Category such as wall, door or room
@@ -4761,13 +4762,14 @@ class AsyncTools:
             subtotals: DIN276, Uniclass...; empty: the first one
             columns: Column keys or titles to show; none: all
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
+            format: Cell colours: area: <10 -> red; mark: empty -> yellow row
             group_by: Up to three group levels, outermost first
             levels: Level names to list; none: the whole building
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Schedule title
         """
-        return await self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
+        return await self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "format": format, "group_by": group_by, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
 
     async def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, steps: list[list[float]] | None = None, why: str | None = None) -> Any:
         """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.
