@@ -299,6 +299,7 @@ mod regen;
 pub use regen::Warm;
 mod layer_core;
 mod level_follow;
+mod level_into;
 mod level_services;
 pub use level_follow::Elevations;
 mod lining;

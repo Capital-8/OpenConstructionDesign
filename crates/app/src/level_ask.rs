@@ -64,7 +64,13 @@ pub fn open(ed: &Editor, id: i64, by: Vec<(&'static str, i64)>) {
 
 /// One element of the kind ("Wall"), else the kind's plural.
 pub(crate) fn kind_name(ru: bool, table: &str) -> String {
-    let key = format!("level_ask.kind.{table}");
+    let key = match table {
+        "freeform" => "name.mass.freeform".to_string(),
+        "shell_elem" => "links.kind.shell_elem".to_string(),
+        "gridshell" => "tool.gridshell".to_string(),
+        "steel_conn" => "hist.n_steel".to_string(),
+        _ => format!("level_ask.kind.{table}"),
+    };
     let s = crate::tr_lang(ru, &key, &[]);
     if s == key {
         crate::phase_ui::kind_name(table, ru).to_string()
