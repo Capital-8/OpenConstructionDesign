@@ -85,6 +85,10 @@ pub fn recent_bar(
     r.low = area.height() < LOW_AREA;
     if r.low {
         r.seq = Some(seq);
+        // nor does the timer a command started before the area got low
+        if !r.asked {
+            r.at = None;
+        }
     }
     r.note(seq, now);
     let hold = std::mem::take(&mut r.hold);
