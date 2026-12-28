@@ -470,6 +470,7 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::Link(LinkError::ParentMoved { .. }) => c.t("erp.err.parent_moved"),
         Fail::Link(LinkError::Throttled { retry_after: Some(s) }) => c.tf("erp.err.throttled_in", &[("s", &s.to_string())]),
         Fail::Link(LinkError::Throttled { retry_after: None }) => c.t("erp.err.throttled"),
+        Fail::Disk(d) => c.tf("project.save_failed.body", &[("detail", d)]),
         Fail::WrongProject => c.t("erp_ask.other"),
         Fail::Imported(n) => c.tf("erp.err.imported", &[("n", &n.to_string())]),
         Fail::Queued(_) => c.t("erp.err.queued"),
@@ -1126,6 +1127,15 @@ mod tests {
             // no address known: the text sends to the admin, no button
             assert_eq!(fail_text(c, None, &f).contains("http"), false);
             assert!(fail_action(c, None, &f).is_none());
+        });
+    }
+
+    #[test]
+    fn a_full_disk_is_not_blamed_on_the_erp() {
+        each(|c, _| {
+            let t = fail_text(c, Some(BASE), &Fail::Disk("link.json: disk full".into()));
+            assert_eq!(t, c.tf("project.save_failed.body", &[("detail", "link.json: disk full")]));
+            assert!(t.contains("disk full") && !t.contains("project.save_failed"), "{t}");
         });
     }
 
