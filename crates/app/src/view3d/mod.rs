@@ -1002,7 +1002,10 @@ fn style(a: &mut EditorApp, s: VisualStyle) {
     a.show_3d();
 }
 fn h_perf_stats(a: &mut EditorApp) {
-    a.view.nav.perf.shown = !a.view.nav.perf.shown;
+    // over another view the counters are not in sight: the press shows them
+    let seen = a.view3d && crate::sheet_view::active().is_none() && crate::drafting_view::active().is_none();
+    a.view.nav.perf.shown = !(seen && a.view.nav.perf.shown);
+    a.show_3d();
 }
 fn h_style_cycle(a: &mut EditorApp) {
     let all = VisualStyle::ALL;
@@ -1135,6 +1138,7 @@ fn h_section_face(a: &mut EditorApp) {
 }
 fn h_caps(a: &mut EditorApp) {
     a.view.nav.caps = !a.view.nav.caps;
+    a.show_3d();
 }
 /// Box of a level's 3D view: the whole model in plan, in height from just below the level up to the cut.
 pub fn level_box(bounds: Aabb, cut: f64) -> Aabb {
