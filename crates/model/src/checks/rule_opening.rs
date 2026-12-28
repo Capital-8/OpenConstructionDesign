@@ -317,7 +317,7 @@ fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Erro
                     Severity::Warning,
                     vec![key("opening", id), key("wall", o.id)],
                     None,
-                    "ai.check.wall_in_opening",
+                    "ai.check.wall_across_opening",
                     vec![],
                     Fix::None,
                     Measure::new(deep, IN_OPENING, "m"),

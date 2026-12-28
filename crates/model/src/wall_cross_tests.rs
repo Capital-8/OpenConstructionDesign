@@ -314,7 +314,8 @@ fn column(f: &mut Fx, at: (f64, f64)) -> i64 {
 }
 
 fn column_up_to(f: &mut Fx, at: (f64, f64), top_offset: f64) -> i64 {
-    let member_type = f.m.add_catalog_member_type("R 400x400").unwrap();
+    let found = f.m.member_types().unwrap().into_iter().find(|t| t.1 == "R 400x400").map(|t| t.0);
+    let member_type = found.unwrap_or_else(|| f.m.add_catalog_member_type("R 400x400").unwrap());
     f.m.add_column(&ColumnSpec {
         level: f.level,
         top_level: None,

@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: o topo não está acima da base",
  "ai.check.level_host_differs": "O componente está em outro nível que seu hospedeiro ({0})",
  "ai.check.clash": "Colisão: {a} e {b}",
+ "ai.check.clash_touch": "Contacto: {a} e {b} (comprimento de contacto, sem sobreposição)",
  "ai.check.opening_no_host": "A abertura não tem parede",
  "ai.check.comp_no_host": "O componente hospedado em parede não tem parede",
  "ai.check.opening_outside": "O {0} não cabe dentro de sua parede",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "O ambiente não está fechado por paredes",
  "ai.check.zero_size": "{0}: zero size",
  "ai.check.duplicate": "{0}: elementos no mesmo lugar",
- "ai.check.wall_in_opening": "Há uma parede dentro de um vão de porta ou janela",
+ "ai.check.wall_across_opening": "Há uma parede dentro de um vão de porta ou janela",
  "ai.check.wall_overlap": "Walls overlap along one line",
  "ai.check.param_missing": "O parâmetro {0} está vazio em {1}: {2} elementos",
  "ai.check.room_no_name": "Ambientes sem nome: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "A escada chega sem pavimento: o mais próximo está a {0} m",
  "ai.check.wall_in_opening": "Uma parede termina dentro de {0}",
  "ai.check.grid_clear": "O eixo {0} não passa por nenhuma parede nem pilar",
- "ai.check.grid_not_checked": "Eixos não verificados: o projeto contém malhas importadas",
- "ai.check.clash_touch": "Contacto: {a} e {b} (comprimento de contacto, sem sobreposição)"
+ "ai.check.grid_not_checked": "Eixos não verificados: o projeto contém malhas importadas"
 }

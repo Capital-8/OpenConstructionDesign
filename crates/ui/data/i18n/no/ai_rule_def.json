@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: toppen er ikke over bunnen",
  "ai.check.level_host_differs": "Komponenten er på en annen etasje enn sin vert ({0})",
  "ai.check.clash": "Kollisjon: {a} og {b}",
+ "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlengde, ingen overlapp)",
  "ai.check.opening_no_host": "Åpningen har ingen vegg",
  "ai.check.comp_no_host": "Komponenten på vegg har ingen vegg",
  "ai.check.opening_outside": "{0} passer ikke innenfor veggen",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "Rommet er ikke omsluttet av vegger",
  "ai.check.zero_size": "{0}: null størrelse",
  "ai.check.duplicate": "{0}: elementer på samme sted",
- "ai.check.wall_in_opening": "En vegg står i en dør- eller vindusåpning",
+ "ai.check.wall_across_opening": "En vegg står i en dør- eller vindusåpning",
  "ai.check.wall_overlap": "Vegger overlapper langs én linje",
  "ai.check.param_missing": "Parameter {0} er tom på {1}: {2} elementer",
  "ai.check.room_no_name": "Rom uten navn: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "Trappen ender uten gulv: nærmeste gulv er {0} m unna",
  "ai.check.wall_in_opening": "En vegg ender inne i {0}",
  "ai.check.grid_clear": "Akse {0} går utenom alle vegger og søyler",
- "ai.check.grid_not_checked": "Akser ikke kontrollert: prosjektet inneholder importerte nett",
- "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlengde, ingen overlapp)"
+ "ai.check.grid_not_checked": "Akser ikke kontrollert: prosjektet inneholder importerte nett"
 }

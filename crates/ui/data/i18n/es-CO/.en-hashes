@@ -11,6 +11,7 @@
 "ai.att.fix_thickness": "636fd90f",
 "ai.att.fixed": "cfca4e5a",
 "ai.check.din276_bad": "4cf86f79",
+"ai.check.wall_across_opening": "def3b915",
 "ai.err.key_limit": "ed043dcb",
 "ai.err.key_limit.hint": "eadd20cb",
 "ai.err.limit_cost": "ee8f95ec",
