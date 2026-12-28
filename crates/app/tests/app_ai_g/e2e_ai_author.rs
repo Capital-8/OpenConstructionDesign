@@ -56,7 +56,7 @@ fn change(s: &mut LiveProject, set: J, want: f64) {
 /// A change that would turn a body inside out is refused and nothing moves.
 fn stays(s: &mut LiveProject, set: J, body: &str, litres: f64) {
     let o = refused(s, "update_elements", json!({"title": "u", "target": {"filter": "category=comp"}, "set": set}));
-    assert!(o.contains(body) && o.contains("inside out"), "{o}");
+    assert!(o.contains("invalid_args") && o.contains(body) && o.contains("inside out"), "{o}");
     is_litres(s, litres);
 }
 
