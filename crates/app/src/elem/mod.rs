@@ -21,6 +21,8 @@ pub mod fitting;
 #[cfg(test)]
 pub(crate) mod big_model;
 #[cfg(test)]
+mod open_probe;
+#[cfg(test)]
 mod import_bench;
 #[cfg(test)]
 mod budget;
