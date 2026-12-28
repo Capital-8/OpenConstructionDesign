@@ -3120,6 +3120,7 @@ pub const NEEDS_SELECTION: &[&str] = &[
     "mod.ungroup",
     "mod.group_select",
     "mod.group_edit",
+    "ai.family_similar",
     "mod.family_make",
     "mod.family_edit",
     "mod.demolish",

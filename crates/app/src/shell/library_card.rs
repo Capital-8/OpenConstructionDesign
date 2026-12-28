@@ -440,8 +440,8 @@ fn similar_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry
     }
 }
 
-/// The preview with drag-to-turn and the Turn button.
-fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&str>) {
+/// The picture with drag-to-turn and the Turn button.
+pub(super) fn picture(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&str>) {
     let ctx = ui.ctx().clone();
     let side = ui.available_width().min(PREVIEW as f32);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), side), egui::Sense::click_and_drag());
@@ -472,6 +472,12 @@ fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&
         }
         kit::elided_weak(ui, &cat.t("complib.card.turn_hint"));
     });
+}
+
+/// The picture with its detail level and finish.
+fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&str>) {
+    picture(ui, th, cat, e, ty);
+    let ctx = ui.ctx().clone();
     let names = [cat.t("complib.card.lod_coarse"), cat.t("complib.card.lod_medium"), cat.t("complib.card.lod_fine")];
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut sel = lod_index(&ctx);
@@ -628,6 +634,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
             lib.download = Some((f.name.clone(), e.def.clone()));
         }
     });
+    super::library_ai::own_buttons(ui, th, cat, e);
     ui.add_space(space::SM);
     let ctx = ui.ctx().clone();
     let mut sel = usize::from(mode(&ctx) == Mode::Advanced);

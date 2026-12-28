@@ -502,6 +502,17 @@ fn a_family_the_project_has_is_neither_listed_twice_nor_overwritten() {
 }
 
 #[test]
+fn the_picker_of_a_tool_leads_to_a_family_made_from_words() {
+    let mut h = Hand::new();
+    h.ribbon("arch.door");
+    let (r, sides, whole) = rect_of(&h.ctx, "create").expect("the picker offers it");
+    assert!(sides && whole, "{r:?}");
+    h.click(r.center());
+    let lib = crate::shell::panels::browser::with(|s| s.library.as_ref().and_then(|l| l.category.clone()));
+    assert_eq!(lib.as_deref(), Some("door"));
+}
+
+#[test]
 fn thumbnails_take_the_colours_of_the_materials() {
     let items = list(
         &ddc_model::Model::open(":memory:").unwrap(),
