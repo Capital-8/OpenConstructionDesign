@@ -639,7 +639,8 @@ fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Ed
 /// A tool session on a snapshot of `ed` with `files` attached; the file is the session's copy, removed by the caller.
 fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     use crate::ai::session::pure_exec::PureRun;
-    let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
+    // two sessions of one process must not share the copy
+    let base = ddc_model::temp_dir().join(format!("ddc_tool_{}_{}.ddc", ddc_model::process_id(), ddc_model::clock_nanos()));
     let _ = std::fs::remove_file(&base);
     ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
     let cfg = SessionCfg {
