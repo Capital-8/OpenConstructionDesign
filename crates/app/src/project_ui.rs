@@ -2109,6 +2109,45 @@ mod tests {
     use ddc_model::Model;
     use ddc_ui::{Catalog, Lang, Registry};
 
+    /// Tab, Tab, Enter over what `draw` shows: the second button of the window is pressed.
+    fn tab_tab_enter(mut draw: impl FnMut(&egui::Context)) {
+        let ctx = ddc_ui::theme::headless_ctx();
+        for key in [None, None, Some(egui::Key::Tab), None, Some(egui::Key::Tab), None, Some(egui::Key::Enter), None] {
+            let events = key
+                .map(|key| egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                })
+                .into_iter()
+                .collect();
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, &mut draw);
+        }
+    }
+
+    #[test]
+    fn enter_on_cancel_does_not_open_the_locked_project() {
+        let (mut a, d) = app("lockedkeys");
+        a.project_ui.notice = Some(Notice::Locked(d.join("p.ddc")));
+        tab_tab_enter(|c| notice_window(&mut a, c));
+        assert!(a.project_ui.notice.is_none() && a.project_ui.job.is_none());
+    }
+
+    #[test]
+    fn enter_on_show_opens_the_list_of_changed_figures() {
+        let (mut a, _d) = app("figureskeys");
+        let mut first = true;
+        tab_tab_enter(|c| {
+            if first || a.project_ui.figures.is_some() {
+                old_figures::layout_figures(&mut a, c, first, false);
+                first = false;
+            }
+        });
+        assert!(a.project_ui.figures.is_some(), "Show closed the window");
+    }
+
     #[test]
     fn esc_closes_the_layout_chooser() {
         let (mut a, _d) = app("chooser");
