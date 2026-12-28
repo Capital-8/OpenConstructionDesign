@@ -1091,6 +1091,11 @@ fn about(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
             .color(th.c("text.primary")),
         );
     });
+    ui.label(
+        RichText::new(crate::brand::PUBLISHER)
+            .font(th.font(Role::Caption))
+            .color(th.c("text.secondary")),
+    );
     crate::brand::family_block(ui, th, c);
     let info = licenses_win::about_info(app);
     row_k(ui, th, c, f, BUILD, |ui| {
