@@ -20,7 +20,7 @@
  "mesh_tools.col.convex": "Convexe",
  "mesh_tools.kind.none": "non reconnu",
  "mesh_tools.kind.wall": "Mur",
- "mesh_tools.kind.slab": "Dalle",
+ "mesh_tools.kind.slab": "Plancher",
  "mesh_tools.kind.roof": "Toiture",
  "mesh_tools.kind.column": "Poteau",
  "mesh_tools.kind.beam": "Poutre",
