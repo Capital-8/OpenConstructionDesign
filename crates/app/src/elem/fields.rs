@@ -1670,10 +1670,10 @@ fn anno_ls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 
 /// Every property of `table`.
 pub fn of(table: &str) -> impl Iterator<Item = &'static Field> + '_ {
-    FIELDS.iter().chain(docs::FIELDS).filter(move |f| f.table == table)
+    FIELDS.iter().chain(docs::FIELDS).chain(project::FIELDS).chain(param::FIELDS).chain(tag::FIELDS).chain(dim_style::FIELDS).chain(type_ratings::FIELDS).chain(views::FIELDS).chain(run_size::FIELDS).filter(move |f| f.table == table)
 }
 
-/// A table of materials, sheets, viewports or views: edited by its own window, not in the scene.
+/// A table of materials, sheets, viewports, views or project lists: edited by its own window, not in the scene.
 pub fn is_doc(table: &str) -> bool {
     docs::DOC_TABLES.contains(&table)
 }
@@ -1682,6 +1682,11 @@ pub fn is_doc(table: &str) -> bool {
 mod docs;
 #[path = "step_fields.rs"]
 mod steps;
+
+/// The value of parameter `name` read alone, where that says more than the list of all.
+pub fn read_alone(m: &Model, table: &str, id: i64, name: &str) -> Option<Result<String, Error>> {
+    tag::read_alone(m, table, id, name)
+}
 
 /// The property by its name, when element `id` has it.
 pub fn find(m: &Model, table: &str, id: i64, name: &str) -> Option<&'static Field> {
@@ -1856,7 +1861,7 @@ pub static FIELDS: &[Field] = &[
             "none" | "" => m.set_opening_reveal(id, None),
             t => match ddc_model::OpeningReveal::parse(t) {
                 Some(r) => m.set_opening_reveal(id, Some(&r)),
-                None => bad(format!("not a reveal: {t}")),
+                None => bad(format!("not a reveal: {t}; give the place and five numbers in m, as `outer 0.1 0.03 0.03 0.03 0`, or none")),
             },
         }),
     level!("col", Model::column, Model::update_column),
@@ -1892,7 +1897,19 @@ pub static FIELDS: &[Field] = &[
     field!("curtain_wall", "even_spacing", "list", "[u|v,...] directions", [], cw_even_get, cw_even_set),
     field!("curtain_wall", "grid_lines", "list", LINES_FORM, [], cw_lines_get, cw_lines_set),
     level!("mep_run", Model::mep_run, run_w),
-    plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
+    field!("mep_run", "system", "int", "system id; what the run is joined to goes with it", ["system"],
+        |m, id| Ok(m.mep_run(id)?.system.text()),
+        |m, id, t| super::mep::set_system(m, id, read::<i64>(t)? as f64)),
+    field!("mep_run", "end_elevation", "length", "m, height of the last point; the start stays, level legs share the fall", [],
+        |m, id| Ok(m.mep_run(id)?.points.last().map_or(0.0, |p| p.2).text()),
+        |m, id, t| {
+            let (s, z) = (m.mep_run(id)?, read::<f64>(t)?);
+            if s.points.last().is_some_and(|p| (p.2 - z).abs() < 1e-9) {
+                return Ok(());
+            }
+            let r = ddc_model::with_run_end_z(&s, z).and_then(|s| m.mep_set_run(id, &s));
+            r.map_err(|e| Error::Invalid(super::mep::explain(&e)))
+        }),
     field!("mep_run", "dn", "int", "mm", ["dn"],
         |m, id| {
             let s = m.mep_run(id)?;
@@ -2356,11 +2373,31 @@ mod wall;
 #[path = "fields_area.rs"]
 pub mod area;
 
+#[path = "fields_project.rs"]
+mod project;
+
+#[path = "fields_param.rs"]
+mod param;
+
+#[path = "fields_tag.rs"]
+mod tag;
+
+#[path = "fields_dimstyle.rs"]
+mod dim_style;
+
+#[path = "fields_type.rs"]
+mod type_ratings;
+
+#[path = "fields_view.rs"]
+mod views;
+
 #[path = "fields_host.rs"]
 mod host_cut;
 
 #[path = "fields_port.rs"]
 mod dev_port;
+#[path = "fields_run_size.rs"]
+pub mod run_size;
 
 #[path = "fields_roof_edge.rs"]
 pub mod roof_edge;

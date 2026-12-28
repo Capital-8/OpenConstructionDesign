@@ -1361,8 +1361,19 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "description": "One parameter, its form and value uncut; a list comes as rows",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "offset": {
+            "description": "With name: first row of a long list, 0-based; total says how many there are",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "ref": {
-            "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+            "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan); project:0 for the lists of the whole project (text styles and others)",
             "maxLength": 80,
             "type": "string"
           }
@@ -1431,7 +1442,7 @@
       "summary": "Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.",
       "surface": "all",
       "text": "api.cmd.elem_describe",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -1855,7 +1866,7 @@
             "type": "array"
           },
           "filter": {
-            "description": "Element filter; not with group_by, sort, filters or subtotals",
+            "description": "Element filter; not with group_by, classification, sort, filters, highlight, links or subtotals",
             "type": "string"
           },
           "filters": {
@@ -1874,6 +1885,11 @@
             "maxItems": 3,
             "type": "array"
           },
+          "highlight": {
+            "description": "Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "levels": {
             "description": "Level names to list; none: the whole building",
             "items": {
@@ -1881,6 +1897,10 @@
             },
             "maxItems": 200,
             "type": "array"
+          },
+          "links": {
+            "description": "Rows of linked models too, with a column that names the model; not with levels",
+            "type": "boolean"
           },
           "path": {
             "description": "Relative .xlsx file name in the project folder, e.g. out/walls.xlsx; the person confirms on the card",
@@ -1977,7 +1997,7 @@
       "summary": "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.",
       "surface": "all",
       "text": "api.cmd.export_schedule",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -13138,6 +13158,11 @@
             "maxItems": 3,
             "type": "array"
           },
+          "highlight": {
+            "description": "Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "levels": {
             "description": "Level names to list; none: the whole building",
             "items": {
@@ -13236,7 +13261,7 @@
       "summary": "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.",
       "surface": "all",
       "text": "api.cmd.create_schedule",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -25152,7 +25177,7 @@
           }
         ]
       },
-      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).",
+      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.",
       "surface": "all",
       "text": "api.cmd.elem_set",
       "version": 3
@@ -25317,7 +25342,7 @@
               "additionalProperties": false,
               "properties": {
                 "function": {
-                  "description": "Wall layers only; omitted: guessed from the material",
+                  "description": "Omitted: guessed from the material",
                   "enum": [
                     "structure",
                     "substrate",

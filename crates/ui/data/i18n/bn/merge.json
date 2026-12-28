@@ -86,5 +86,6 @@
  "diff.report_saved": "তুলনা সংরক্ষিত: {file}",
  "diff.report_working": "{file} লেখা হচ্ছে…",
  "merge.settings_taken": "যেসব তালিকা ও IFC শ্রেণি নেওয়া হবে: {n}।",
+ "merge.views_taken": "যেসব ভিউ সেটিং ও খালি এলাকা স্কিম নেওয়া হবে: {n}।",
  "merge.settings_left": "দুই দিকেই বদলানো সেটিং, এখানে যেমন আছে তেমনই রাখা হয়েছে: {n}।"
 }

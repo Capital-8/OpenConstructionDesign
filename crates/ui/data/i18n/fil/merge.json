@@ -86,5 +86,6 @@
  "diff.report_saved": "Na-save ang paghahambing: {file}",
  "diff.report_working": "Isinusulat ang {file}…",
  "merge.settings_taken": "Mga iskedyul at klase ng IFC na kukunin: {n}.",
+ "merge.views_taken": "Mga setting ng view at walang-lamang area scheme na kukunin: {n}.",
  "merge.settings_left": "Mga setting na binago sa magkabilang panig, pinanatili ang narito: {n}."
 }

@@ -86,5 +86,6 @@
  "diff.report_saved": "موازنہ محفوظ ہو گیا: {file}",
  "diff.report_working": "{file} لکھی جا رہی ہے…",
  "merge.settings_taken": "لی جانے والی فہرستیں اور IFC کلاسیں: {n}۔",
+ "merge.views_taken": "لی جانے والی منظر کی ترتیبات اور خالی رقبہ اسکیمیں: {n}۔",
  "merge.settings_left": "دونوں طرف بدلی گئی ترتیبات، یہاں جیسی تھیں ویسی رکھی گئیں: {n}۔"
 }

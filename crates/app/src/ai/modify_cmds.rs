@@ -12,7 +12,7 @@ use super::tools_write::{added_of, note_skips, reply, target_of, title_of, why_o
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_model::{LoadPlace, LoadSet, TagCat};
-use serde_json::Value as J;
+use serde_json::{json, Value as J};
 
 /// Most copies one call makes (`limits::COPIES`, a setting).
 pub fn max_copies() -> usize {
@@ -69,11 +69,18 @@ fn count(a: &J) -> Result<usize, String> {
     }
 }
 
+/// Detached dimensions an answer names; their count is always whole.
+const DETACHED_MAX: usize = 12;
+
 /// Adds the item; the answer names every element it created, such as `wall:12`.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
     ddc_model::take_loose_railings();
     ddc_model::take_left_open();
+    // kept per thread: only the problems of this call are reported
+    ddc_model::take_follow_problems();
+    let before = crate::comp_host_ui::detached(&c.ed.model);
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
+    let lost: Vec<i64> = crate::comp_host_ui::detached(&c.ed.model).into_iter().filter(|d| !before.contains(d)).collect();
     let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
     let corners = crate::status::left_open_text(&ddc_model::take_left_open());
     let created = c
@@ -98,28 +105,35 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     if let Some(t) = corners {
         done.reply.text = with_field(&done.reply.text, "corners", &t);
     }
+    if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
+        done.reply.text = with_field(&done.reply.text, "network", &t);
+    }
+    if !lost.is_empty() {
+        let refs: Vec<String> = lost.iter().take(DETACHED_MAX).map(|d| format!("dim:{d}")).collect();
+        let note = "these dimensions lost what they measure and stay detached; undo of this step attaches them again";
+        done.reply.text = with_json(&done.reply.text, "detached_dimensions", &json!({"count": lost.len(), "refs": refs, "note": note}));
+    }
     Ok(done)
 }
 
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, String> {
     let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
-    // kept per thread: only the problems of this call are reported
-    ddc_model::take_follow_problems();
     super::modify_plan::take_load_answer();
     let mut done = add_op(c, a, cx, PlanOp::Modify { target, act })?;
     if let Some(t) = super::modify_plan::take_load_answer() {
         done.reply.text = with_field(&done.reply.text, "loads", &t);
-    }
-    if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
-        done.reply.text = with_field(&done.reply.text, "network", &t);
     }
     Ok(done)
 }
 
 /// The JSON answer `text` with one more field at its end.
 pub(super) fn with_field(text: &str, key: &str, value: &str) -> String {
+    with_json(text, key, &J::from(value))
+}
+
+pub(super) fn with_json(text: &str, key: &str, value: &J) -> String {
     match text.trim_end().strip_suffix('}') {
-        Some(head) => format!("{head},\"{key}\":{}}}", J::from(value)),
+        Some(head) => format!("{head},\"{key}\":{value}}}"),
         None => text.to_string(),
     }
 }
@@ -313,6 +327,26 @@ pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     add_op(c, a, cx, PlanOp::Tool(ToolAct::AddLevel { name, elevation }))
 }
 
+/// Points of every run and cable as stored: what a moved level carries shows by their change.
+fn service_points(m: &ddc_model::Model) -> std::collections::BTreeMap<(&'static str, i64), String> {
+    let mut out = std::collections::BTreeMap::new();
+    for (table, sql) in [("mep_run", "SELECT id, points FROM mep_run"), ("elec_cable", "SELECT id, points FROM elec_cable")] {
+        let Ok(mut st) = m.sql().prepare(sql) else { continue };
+        let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))) else { continue };
+        out.extend(rows.flatten().map(|(id, pts)| ((table, id), pts)));
+    }
+    out
+}
+
+fn moved_services(m: &ddc_model::Model, before: &std::collections::BTreeMap<(&'static str, i64), String>) -> Option<String> {
+    let now = service_points(m);
+    let moved: Vec<&(&str, i64)> = before.iter().filter(|(k, p)| now.get(*k).is_some_and(|n| n != *p)).map(|x| x.0).collect();
+    let names: Vec<String> = moved.iter().take(20).map(|(t, id)| format!("{}:{id}", cat_of_table(t))).collect();
+    let more = moved.len().saturating_sub(names.len());
+    let tail = if more > 0 { format!(", and {more} more") } else { String::new() };
+    (!moved.is_empty()).then(|| format!("{} runs and cables moved or changed length with the levels: {}{tail}", moved.len(), names.join(", ")))
+}
+
 pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = level_arg(c, a, "level")?;
     let name = name_arg(a, "name")?;
@@ -329,8 +363,17 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         elevation.map(|z| format!(" elevation {z} m")).unwrap_or_default()
     );
     let before = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
+    let services = service_points(&c.ed.model);
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
     done.reply.text = with_field(&done.reply.text, "level", &said);
+    // a kept distance between levels carries others along
+    let moved = super::project_tools::moved_levels(&c.ed.model, &before);
+    if !moved.is_empty() {
+        done.reply.text = with_json(&done.reply.text, "moved_levels", &J::from(moved));
+    }
+    if let Some(t) = moved_services(&c.ed.model, &services) {
+        done.reply.text = with_field(&done.reply.text, "services", &t);
+    }
     let left = c.ed.model.storey_leftovers(&before).map_err(|e| e.to_string())?;
     if !left.is_empty() {
         let names: Vec<String> = left

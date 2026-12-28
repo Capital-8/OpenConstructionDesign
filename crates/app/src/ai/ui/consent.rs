@@ -598,7 +598,7 @@ pub fn export_offer(
     opts: &crate::ai::sched_tool::ExportOpts,
 ) -> Result<bool, String> {
     if let Some(p) = &opts.preset {
-        return export_preset(app, p, &opts.title, opts.path.as_deref());
+        return export_preset(app, p, &opts.title, opts.path.as_deref(), opts.links);
     }
     let which =
         schedule_cat(cat).ok_or_else(|| app.sh.cat.tf("ai.export.unknown", &[("cat", cat)]))?;
@@ -686,16 +686,14 @@ pub fn export_preset(
     p: &crate::schedule::ui::preset::Preset,
     title: &str,
     rel: Option<&str>,
+    links: bool,
 ) -> Result<bool, String> {
-    let units = app.ed.tool.units;
     let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
     let lang = if ru { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
-    let tb = schedule::build_scope(&app.ed, p.cat, lang, &p.scope);
-    let laid = p.lay(&tb, units);
     let Some(path) = destination(app, rel, title)? else {
         return Ok(false);
     };
-    schedule::export_file(None, &tb, &laid.ord, &laid.cols, units, &path, &laid.lines)?;
+    crate::ai::sched_tool::write_schedule(&app.ed, p, title, links, lang, &path)?;
     Ok(true)
 }
 
