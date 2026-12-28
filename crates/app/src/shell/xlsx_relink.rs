@@ -514,8 +514,10 @@ fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, bus
     let width = layout::DIALOG_FORM.min(ctx.screen_rect().width() - 2.0 * space::XL).max(240.0);
     let mut out = None;
     let title = if left.is_some() { "xlsx_recover.title" } else { "xlsx_relink.title" };
+    let mut open = true;
     kit::Dialog::new("xlsx_relink", crate::tr_str(ru, title), kit::DialogSize::Form)
         .id(egui::Id::new("xlsx_relink"))
+        .open(&mut open)
         .show(ctx, |ui| {
             ui.set_width(width);
             let muted = th.sem().text_secondary;
@@ -580,7 +582,7 @@ fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, bus
                 }
             });
         });
-    if out.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if out.is_none() && !open {
         out = Some(Click::Close);
     }
     out

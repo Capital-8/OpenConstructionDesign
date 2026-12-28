@@ -1394,8 +1394,10 @@ impl EditorApp {
             Close,
         }
         let mut pick = Pick::None;
+        let mut open = true;
         kit::Dialog::new("xlsx_overwrite", l(lang, "xlsx_exists.title"), kit::DialogSize::Form)
             .size([400.0, 0.0])
+            .open(&mut open)
             .show(ctx, |ui| {
                 ui.add(egui::Label::new(file(&c.path)).truncate());
                 ui.add_space(SP_SM);
@@ -1427,7 +1429,7 @@ impl EditorApp {
                     }
                 });
             });
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if !open {
             pick = Pick::Close;
         }
         match pick {
@@ -1803,8 +1805,10 @@ impl EditorApp {
         if let Some(mut card) = self.xlsx_card.take() {
             let ru = lang == Lang::Ru;
             let (mut go, mut close) = (false, false);
+            let mut open = true;
             kit::Dialog::new("xlsx_scope", l(lang, "xlsx_scope.title"), kit::DialogSize::Form)
                 .size([340.0, 0.0])
+                .open(&mut open)
                 .show(ctx, |ui| {
                     ui.add(egui::Label::new(l(lang, "xlsx_scope.intro")).wrap());
                     ui.add_space(SP_SM);
@@ -1823,9 +1827,7 @@ impl EditorApp {
                         }
                     });
                 });
-            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-                close = true;
-            }
+            close |= !open;
             if go {
                 card.error = None;
             }
@@ -1839,8 +1841,10 @@ impl EditorApp {
         self.xlsx_relink_card(ctx);
         if self.xlsx_offer {
             let (mut export, mut close) = (false, false);
+            let mut open = true;
             kit::Dialog::new("xlsx_sync_offer", l(lang, "xlw.sync_none_title"), kit::DialogSize::Form)
                 .size([380.0, 0.0])
+                .open(&mut open)
                 .show(ctx, |ui| {
                     ui.add(egui::Label::new(l(lang, "xlw.sync_none")).wrap());
                     ui.add_space(SP_MD);
@@ -1853,9 +1857,7 @@ impl EditorApp {
                         }
                     });
                 });
-            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-                close = true;
-            }
+            close |= !open;
             if export {
                 self.xlsx_export();
             } else if close {
