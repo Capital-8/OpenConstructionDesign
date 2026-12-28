@@ -100,6 +100,12 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             o.put(key, &json!(n));
         }
     }
+    for (key, list) in [("also_taken_over", &plan.more), ("left_in_the_other_file", &plan.left_out)] {
+        if !list.is_empty() {
+            let kinds: serde_json::Map<String, J> = list.iter().map(|(k, n)| (k.to_string(), json!(n))).collect();
+            o.put(key, &J::Object(kinds));
+        }
+    }
     if plan.gaps_left > 0 {
         o.put("gap_rules_not_taken_over", &json!(plan.gaps_left));
     }

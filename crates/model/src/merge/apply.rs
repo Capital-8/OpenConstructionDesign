@@ -701,6 +701,7 @@ pub(crate) fn apply(
     }
     super::settings::write(db, snaps, &a.settings)?;
     (rep.settings, rep.settings_left, rep.views) = (a.settings.taken, a.settings.left, a.settings.views);
+    (rep.more, rep.left_out) = (a.plan.more.clone(), a.plan.left_out.clone());
     remember(db, snaps, p)?;
     Ok(rep)
 }

@@ -87,5 +87,7 @@
  "diff.report_working": "כותב את {file}…",
  "merge.settings_taken": "טבלאות ומחלקות IFC שיועברו: {n}.",
  "merge.views_taken": "הגדרות תצוגה וסכמות שטחים ריקות שיועברו: {n}.",
- "merge.settings_left": "הגדרות שהשתנו בשני הצדדים ונשארו כפי שהן כאן: {n}."
+ "merge.settings_left": "הגדרות שהשתנו בשני הצדדים ונשארו כפי שהן כאן: {n}.",
+ "merge.more_taken": "יועברו גם: {list}.",
+ "merge.left_out": "לא הועברו ונשארו רק בקובץ האחר: {list}."
 }

@@ -87,5 +87,7 @@
  "diff.report_working": "Se scrie {file}…",
  "merge.settings_taken": "Tabele și clase IFC de preluat: {n}.",
  "merge.views_taken": "Setări de vederi și scheme de suprafețe goale de preluat: {n}.",
- "merge.settings_left": "Setări modificate în ambele părți, păstrate ca aici: {n}."
+ "merge.settings_left": "Setări modificate în ambele părți, păstrate ca aici: {n}.",
+ "merge.more_taken": "De preluat și: {list}.",
+ "merge.left_out": "Nepreluat, rămâne doar în celălalt fișier: {list}."
 }

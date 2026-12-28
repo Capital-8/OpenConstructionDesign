@@ -87,5 +87,7 @@
  "diff.report_working": "Zapisování {file}…",
  "merge.settings_taken": "Výkazy a třídy IFC k převzetí: {n}.",
  "merge.views_taken": "Nastavení pohledů a prázdná schémata ploch k převzetí: {n}.",
- "merge.settings_left": "Nastavení změněná na obou stranách, ponechaná jako zde: {n}."
+ "merge.settings_left": "Nastavení změněná na obou stranách, ponechaná jako zde: {n}.",
+ "merge.more_taken": "Dále k převzetí: {list}.",
+ "merge.left_out": "Nepřevzato, zůstává jen v druhém souboru: {list}."
 }

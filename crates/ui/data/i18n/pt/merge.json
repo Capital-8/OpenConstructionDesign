@@ -87,5 +87,7 @@
  "diff.report_working": "A escrever {file}…",
  "merge.settings_taken": "Tabelas e classes IFC a incorporar: {n}.",
  "merge.views_taken": "Definições de vistas e esquemas de áreas vazios a incorporar: {n}.",
- "merge.settings_left": "Definições alteradas dos dois lados, mantidas como estão aqui: {n}."
+ "merge.settings_left": "Definições alteradas dos dois lados, mantidas como estão aqui: {n}.",
+ "merge.more_taken": "Também a incorporar: {list}.",
+ "merge.left_out": "Não incorporado, continua apenas no outro ficheiro: {list}."
 }
