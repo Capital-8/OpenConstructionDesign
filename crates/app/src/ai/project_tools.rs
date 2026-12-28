@@ -146,7 +146,7 @@ fn skipped(c: &Core, item: u32) -> Vec<J> {
         .skips
         .get(&item)
         .map(|v| {
-            let lost = |s: &&Skip| s.why.starts_with(project_plan::REPLACED);
+            let lost = |s: &&Skip| [project_plan::REPLACED, project_plan::MOVED].iter().any(|w| s.why.starts_with(w));
             v.iter()
                 .filter(lost)
                 .chain(v.iter().filter(|s| !lost(s)).take(20))
