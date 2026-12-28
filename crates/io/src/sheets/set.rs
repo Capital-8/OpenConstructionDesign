@@ -161,7 +161,7 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
                 })
                 .cloned()
                 .collect();
-            let dims = super::assembly::overall_dims(extent(&PlanView { prims: own, bbox: d.bbox }));
+            let dims = super::assembly::overall_dims(extent(&PlanView { prims: own, bbox: d.bbox, dims: None }));
             d.prims.extend(dims);
         }
     }
@@ -797,7 +797,7 @@ fn typical_room_numbers(
         // the numbers need the labels of a floor, not its walls; a view range may add more
         floors.push(match m.plan_range_saved(level).map_err(me)? {
             Some(_) => room_numbers(&view_drawing(m, &f)?),
-            None => room_numbers(&PlanView { prims: m.plan_tags(level).map_err(me)?, bbox: [0.0; 4] }),
+            None => room_numbers(&PlanView { prims: m.plan_tags(level).map_err(me)?, bbox: [0.0; 4], dims: None }),
         });
     }
     let refs: Vec<_> = floors.iter().collect();

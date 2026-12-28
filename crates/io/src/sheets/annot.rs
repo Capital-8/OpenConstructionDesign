@@ -5,7 +5,9 @@
 
 use std::sync::OnceLock;
 
+use ddc_geom::dim::Linear;
 use ddc_geom::label::{self, Label, Rect};
+use ddc_geom::v2;
 use ddc_model::{DimEnds, DimGeom, DimStyle, Side};
 use serde_json::Value;
 
@@ -500,6 +502,33 @@ impl Ctx<'_> {
         } else {
             num(self.dim, "first") + tier as f64 * num(self.dim, "step")
         }
+    }
+
+    /// A size of an outer chain in the style of its view, `off` mm out from `pa`-`pb` (paper).
+    /// `middle`: the middle of its chain, from which a figure wider than its size moves away.
+    #[allow(clippy::too_many_arguments)]
+    pub fn outer(&self, pen: &mut Pen, side: Side, [pa, pb]: [[f64; 2]; 2], off: f64, value: f64, style: &DimStyle, middle: [f64; 2]) -> Option<Pending> {
+        let u = norm([pb[0] - pa[0], pb[1] - pa[1]])?;
+        let ul = (pb[0] - pa[0]).hypot(pb[1] - pa[1]);
+        if value.is_nan() || value <= 1e-9 {
+            return None;
+        }
+        // the measured points in metres, so that the figure is `value` in the units of the style
+        let k = value / ul;
+        let m = |p: [f64; 2]| v2(p[0] * k, p[1] * k);
+        let n = super::facing(side, pa, pb);
+        let n = v2(n[0], n[1]);
+        let size = Linear { a: m(pa), b: m(pb), dir: v2(u[0], u[1]), n, base: m(pa) + n * (off * k), text: v2(0.0, 0.0) };
+        let mut p = self.draw(pen, &|q| [q.0 / k, q.1 / k], -1, &DimGeom::Linear(size), Some(style))?;
+        let tw = p.lines.first().map_or(0.0, |(_, t)| text_width(t, p.h));
+        if tw > ul {
+            let (sn, cs) = p.rot.to_radians().sin_cos();
+            let mid = [(pa[0] + pb[0]) / 2.0 - middle[0], (pa[1] + pb[1]) / 2.0 - middle[1]];
+            let by = (ul + tw) / 2.0 + 1.0;
+            let by = if mid[0] * cs + mid[1] * sn < 0.0 { -by } else { by };
+            p.moves.splice(0..0, [by, -by].map(|t| [cs * t, sn * t]));
+        }
+        Some(p)
     }
 
     /// Draws a dimension; returns the label for layout. `tf`: model (m) → sheet (mm);

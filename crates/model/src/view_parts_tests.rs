@@ -33,7 +33,7 @@ fn long_plan() -> PlanView {
             prims.push(dim(0, (x, 0.0), (x + 6.0, 0.0)));
         }
     }
-    PlanView { prims, bbox: [0.0, 0.0, 60.0, 12.0] }
+    PlanView { prims, bbox: [0.0, 0.0, 60.0, 12.0], dims: None }
 }
 
 const ALL: B = [-3.0, -4.0, 62.0, 15.0];
@@ -79,9 +79,10 @@ fn without_axes_the_cut_runs_in_a_wall_and_never_through_an_opening() {
 
 #[test]
 fn every_mark_stands_on_one_part_and_the_dimensions_add_up() {
-    let d = long_plan();
+    let d = PlanView { dims: Some(std::sync::Arc::default()), ..long_plan() };
     let p = parts(&d, 3);
     let shown: Vec<PlanView> = p.iter().map(|q| show(&d, q)).collect();
+    assert!(shown.iter().all(|v| v.dims.is_some()), "a part keeps the style of its chains");
     for id in 1..=10 {
         let n = shown.iter().flat_map(|v| &v.prims).filter(|q| matches!(q, ViewPrim::RoomTag { room, .. } if *room == id)).count();
         assert_eq!(n, 1, "room {id}");
@@ -142,7 +143,7 @@ fn a_tall_view_is_cut_at_its_levels() {
     let prims = (0..=12)
         .map(|k| ViewPrim::Level { name: format!("L{k}"), elevation: 3.0 * k as f64, a: (-1.0, 3.0 * k as f64), b: (21.0, 3.0 * k as f64) })
         .collect();
-    let d = PlanView { prims, bbox: [0.0, 0.0, 20.0, 36.0] };
+    let d = PlanView { prims, bbox: [0.0, 0.0, 20.0, 36.0], dims: None };
     let p = split(&d, [-2.0, -2.0, 24.0, 38.0], 1, 2, (30.0, 26.0), 1.0, 0.1, &HashMap::new()).unwrap();
     let z = p[0].own[1];
     assert!(p[0].own[1] == p[1].own[3] && (z / 3.0 - (z / 3.0).round()).abs() < 1e-9, "{z}");
@@ -188,7 +189,7 @@ fn a_match_line_between_two_buildings_keeps_off_the_chains() {
     for c in 0..3 {
         prims.push(dim(c, (0.0, 20.0), (10.0, 20.0)));
     }
-    let d = PlanView { prims, bbox: [0.0, 0.0, 10.0, 28.0] };
+    let d = PlanView { prims, bbox: [0.0, 0.0, 10.0, 28.0], dims: None };
     // chains stand 10, 18 and 26 mm below the building behind, the bubbles past them: to 4.2 m
     let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 18.0), 1.0, 0.1, &HashMap::new()).unwrap();
     let y = p[0].own[1];
@@ -198,7 +199,7 @@ fn a_match_line_between_two_buildings_keeps_off_the_chains() {
 /// A room whose middle lies by the match line is named on its own side, clear of the line.
 #[test]
 fn a_room_name_stands_clear_of_the_match_line() {
-    let d = PlanView { prims: vec![room(1, (10.3, 4.0)), room(2, (5.0, 4.0))], bbox: [0.0, 0.0, 20.0, 8.0] };
+    let d = PlanView { prims: vec![room(1, (10.3, 4.0)), room(2, (5.0, 4.0))], bbox: [0.0, 0.0, 20.0, 8.0], dims: None };
     let parts = of_crops(&[[0.0, 0.0, 11.0, 8.0], [9.0, 0.0, 20.0, 8.0]]).unwrap();
     let at = |k: usize| -> Vec<(i64, P)> {
         let named = show(&d, &parts[k]).prims.into_iter().filter_map(|q| match q {
@@ -214,7 +215,7 @@ fn a_room_name_stands_clear_of_the_match_line() {
 /// Small rooms in a row at a coarse scale: a name does not leave its room for the next one.
 #[test]
 fn a_room_name_does_not_move_onto_its_neighbour() {
-    let d = PlanView { prims: vec![room(1, (10.3, 4.0)), room(2, (11.8, 4.0))], bbox: [0.0, 0.0, 20.0, 8.0] };
+    let d = PlanView { prims: vec![room(1, (10.3, 4.0)), room(2, (11.8, 4.0))], bbox: [0.0, 0.0, 20.0, 8.0], dims: None };
     let parts = of_crops(&[[0.0, 0.0, 11.0, 8.0], [9.0, 0.0, 20.0, 8.0]]).unwrap();
     let on = show(&d, &parts[1]).prims.into_iter().filter_map(|q| match q {
         ViewPrim::RoomTag { room, pos, .. } => Some((room, pos)),

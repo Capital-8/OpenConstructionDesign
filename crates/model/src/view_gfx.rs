@@ -302,6 +302,8 @@ pub struct ViewGfx {
     pub show_loads: bool,
     /// Constraint marks of unselected elements are left off the plan; on screen only.
     pub show_marks: bool,
+    /// Dimension style of the chains the view makes itself; stored only when there is one.
+    pub dim_style: Option<i64>,
     pub filters: Vec<FilterUse>,
     /// Plan view range; stored only when it differs from the default.
     pub range: ViewRange,
@@ -347,6 +349,9 @@ impl ViewGfx {
         }
         if self.show_marks {
             j["show_marks"] = json!(true);
+        }
+        if let Some(s) = self.dim_style {
+            j["dim_style"] = json!(s);
         }
         if self.range != ViewRange::default() {
             j["range"] = self.range.to_json();
@@ -403,6 +408,7 @@ impl ViewGfx {
             grids_3d: j["grids_3d"].as_bool().unwrap_or(false),
             show_loads: j["show_loads"].as_bool().unwrap_or(false),
             show_marks: j["show_marks"].as_bool().unwrap_or(false),
+            dim_style: j["dim_style"].as_i64(),
             filters,
             range: ViewRange::from_json(&j["range"]),
             render: crate::view_render::ViewRender::from_json(&j["render"]),
@@ -448,6 +454,7 @@ impl ViewGfx {
                     self.grids_3d = from.grids_3d;
                     self.show_loads = from.show_loads;
                     self.show_marks = from.show_marks;
+                    self.dim_style = from.dim_style;
                 }
                 TemplateField::Filters => self.filters = from.filters.clone(),
                 TemplateField::ViewRange => self.range = from.range,
@@ -467,6 +474,12 @@ impl ViewGfx {
             f.over.check()?;
             if load_filter(db, f.filter)?.is_none() {
                 return Err(Error::Invalid(format!("no view filter {}", f.filter)));
+            }
+        }
+        if let Some(s) = self.dim_style {
+            let n: i64 = db.query_row("SELECT count(*) FROM anno_dim_style WHERE id=?1", [s], |r| r.get(0))?;
+            if n == 0 {
+                return Err(Error::Invalid(format!("no such style {s}")));
             }
         }
         Ok(())
@@ -507,7 +520,7 @@ impl TemplateField {
         match self {
             TemplateField::Detail => a.detail == b.detail,
             TemplateField::ThinLines => a.thin_lines == b.thin_lines,
-            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d && a.show_loads == b.show_loads && a.show_marks == b.show_marks,
+            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d && a.show_loads == b.show_loads && a.show_marks == b.show_marks && a.dim_style == b.dim_style,
             TemplateField::Filters => a.filters == b.filters,
             TemplateField::ViewRange => a.range == b.range,
         }
@@ -845,6 +858,38 @@ pub(crate) fn write_view(
         params![k, r, template, spec.to_json()],
     )?;
     Ok(inv)
+}
+
+/// Edits the settings of every view and template; `f` says whether it changed them.
+fn edit_specs(db: &Connection, mut inv: Inv, f: impl Fn(&mut ViewGfx) -> bool) -> Result<Inv, Error> {
+    for (table, key) in [("view_gfx", "rowid"), ("view_template", "id")] {
+        let rows: Vec<(i64, String)> = {
+            let mut st = db.prepare(&format!("SELECT {key}, spec FROM {table}"))?;
+            let v = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        for (k, spec) in rows {
+            let mut g = ViewGfx::from_json(&spec);
+            if f(&mut g) {
+                inv = inv.restore(db, table, key, k)?;
+                db.execute(&format!("UPDATE {table} SET spec=?2 WHERE {key}=?1"), params![k, g.to_json()])?;
+            }
+        }
+    }
+    Ok(inv)
+}
+
+/// Takes a dimension style off every view and template that has it.
+pub(crate) fn drop_dim_style(db: &Connection, inv: Inv, id: i64) -> Result<Inv, Error> {
+    edit_specs(db, inv, |g| {
+        let has = g.dim_style == Some(id);
+        if has {
+            g.dim_style = None;
+        }
+        has
+    })
 }
 
 fn table_exists(db: &Connection, t: &str) -> Result<bool, Error> {
@@ -1206,27 +1251,11 @@ impl Model {
     /// Filter deletion: it leaves all views and templates in the same operation.
     pub fn delete_view_filter(&mut self, id: i64) -> Result<(), Error> {
         self.op("view_filter_delete", move |db| {
-            let mut inv = Inv::default();
-            for (table, key) in [("view_gfx", "rowid"), ("view_template", "id")] {
-                let rows: Vec<(i64, String)> = {
-                    let mut st = db.prepare(&format!("SELECT {key}, spec FROM {table}"))?;
-                    let v = st
-                        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                        .collect::<Result<_, _>>()?;
-                    v
-                };
-                for (k, spec) in rows {
-                    let mut g = ViewGfx::from_json(&spec);
-                    if g.filters.iter().any(|f| f.filter == id) {
-                        inv = inv.restore(db, table, key, k)?;
-                        g.filters.retain(|f| f.filter != id);
-                        db.execute(
-                            &format!("UPDATE {table} SET spec=?2 WHERE {key}=?1"),
-                            params![k, g.to_json()],
-                        )?;
-                    }
-                }
-            }
+            let mut inv = edit_specs(db, Inv::default(), |g| {
+                let n = g.filters.len();
+                g.filters.retain(|f| f.filter != id);
+                g.filters.len() != n
+            })?;
             inv = inv.restore(db, "view_filter", "id", id)?;
             db.execute("DELETE FROM view_filter WHERE id=?1", [id])?;
             Ok(((), id, inv))
