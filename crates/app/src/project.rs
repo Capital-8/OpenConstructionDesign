@@ -200,7 +200,7 @@ pub(crate) fn is_kept_version(p: &Path) -> bool {
 /// The list of kept versions this program made, in its own data folder.
 fn kept_record() -> Option<PathBuf> {
     if cfg!(test) {
-        return Some(ddc_model::temp_dir().join(format!("ddc-test-kept-{}.txt", ddc_model::process_id())));
+        return Some(std::env::temp_dir().join(format!("ddc-test-kept-{}.txt", std::process::id())));
     }
     crate::gfx::data_dir().map(|d| d.join("kept_versions.txt"))
 }
@@ -243,7 +243,7 @@ fn forget_kept(record: &Path, path: &Path) {
 /// Where kept versions go when the project's folder takes none.
 fn kept_dir() -> Option<PathBuf> {
     if cfg!(test) {
-        return Some(ddc_model::temp_dir().join(format!("ddc-test-kept-dir-{}", ddc_model::process_id())));
+        return Some(std::env::temp_dir().join(format!("ddc-test-kept-dir-{}", std::process::id())));
     }
     crate::gfx::data_dir().map(|d| d.join("kept"))
 }
