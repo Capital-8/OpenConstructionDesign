@@ -168,5 +168,20 @@
  "sch.partial_total": "{total} ({n} из {m})",
  "sch.partial_tip": "Частичный итог: значение есть только в {n} из {m} строк. Без значения: {rows}",
  "sch.group_fold": "Свернуть группу",
- "sch.group_unfold": "Развернуть группу"
+ "sch.group_unfold": "Развернуть группу",
+ "sch.fmt.title": "Цвета ячеек",
+ "sch.fmt.tip": "Окрасить ячейки по условию",
+ "sch.fmt.help": "Действует первое подходящее правило. Условия как в строке фильтров: <10, 1..5, empty",
+ "sch.fmt.when": "Условие",
+ "sch.fmt.row": "Вся строка",
+ "sch.fmt.delete": "Удалить правило",
+ "sch.fmt.add": "Добавить правило",
+ "sch.fmt.form_hint": "Столбец: условие -> цвет, через точку с запятой; \"row\" окрашивает всю строку. Пример: area: <10 -> red; mark: empty -> yellow row. Цвета: red, orange, yellow, green, blue, gray.",
+ "sch.fmt.unread": "Не правило: {t}",
+ "sch.fmt.red": "Красный",
+ "sch.fmt.orange": "Оранжевый",
+ "sch.fmt.yellow": "Жёлтый",
+ "sch.fmt.green": "Зелёный",
+ "sch.fmt.blue": "Синий",
+ "sch.fmt.gray": "Серый"
 }
