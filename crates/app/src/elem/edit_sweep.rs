@@ -65,6 +65,7 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
             steps: vec![],
         })
         .unwrap();
+    m.add_text_style(&ddc_model::TextStyle { name: "Sweep".into(), ..Default::default() }).unwrap();
     let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0), ("project", 0)];
     (m, ids.to_vec())
 }
@@ -83,9 +84,15 @@ fn doc_prop(m: &mut ddc_model::Model, table: &str, id: i64, prop: &str) -> Resul
         return Err("not in elem_describe".into());
     };
     let v = p.value.clone().filter(|_| p.editable).ok_or("listed read-only or without a value")?;
+    if table == "project" && v == "[]" {
+        return Err("the fixture has no row of the list".into());
+    }
     let head = m.change_head();
     set(m, table, id, prop, &v, &TypeScope::All).map_err(|e| format!("elem_set refuses its own value: {e}"))?;
     if m.change_head() != head {
+        if table == "project" {
+            return Err("the own rows sent back are a change".into());
+        }
         m.undo().map_err(err)?;
     }
     Ok(())
