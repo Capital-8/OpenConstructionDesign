@@ -1955,7 +1955,11 @@ fn elem_ref() -> Schema {
 }
 
 fn elem_describe() -> Schema {
-    obj(vec![("ref", desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan); project:0 for the lists of the whole project (text styles and others)", str_max(80)))])
+    obj(vec![
+        ("ref", desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan); project:0 for the lists of the whole project (text styles and others)", str_max(80))),
+        ("name", opt(desc("One parameter, its form and value uncut; a list comes as rows", str_max(120)))),
+        ("offset", opt(desc("With name: first row of a long list, 0-based; total says how many there are", int_range(0, 1_000_000)))),
+    ])
 }
 
 fn elem_set() -> Schema {
@@ -3440,7 +3444,7 @@ static CATALOG: &[ToolSpec] = &[
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
     read("get_element", "All fields and parameters of one element.", get_element),
-    read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
+    read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe).at_version(2),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
     read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(4),

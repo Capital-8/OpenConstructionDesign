@@ -85,7 +85,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "edit_type": ("edit", False, True, 1),
     "edit_wall_type": ("edit", False, False, 1),
     "edit_zones": ("edit", False, True, 1),
-    "elem_describe": ("query", True, False, 1),
+    "elem_describe": ("query", True, False, 2),
     "elem_set": ("edit", False, True, 3),
     "elem_set_type": ("edit", False, True, 1),
     "explain": ("query", True, False, 1),
@@ -330,7 +330,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "edit_type": (frozenset(["title"]), frozenset(["allow_pinned", "duplicate_as", "layers", "name", "params", "ref", "sizes", "title", "type", "why", "wrap_ends", "wrap_inserts"])),
     "edit_wall_type": (frozenset(["action", "title", "type"]), frozenset(["action", "align", "function", "layer", "material", "thickness", "title", "type", "why"])),
     "edit_zones": (frozenset(["action", "title"]), frozenset(["action", "kind", "name", "rooms", "title", "why", "zone"])),
-    "elem_describe": (frozenset(["ref"]), frozenset(["ref"])),
+    "elem_describe": (frozenset(["ref"]), frozenset(["name", "offset", "ref"])),
     "elem_set": (frozenset(["name", "ref", "title", "value"]), frozenset(["driven", "name", "new_type_name", "ref", "scope", "title", "value", "why"])),
     "elem_set_type": (frozenset(["ref", "title"]), frozenset(["new_type_name", "ref", "title", "type", "why"])),
     "explain": (frozenset([]), frozenset(["element", "project", "ref"])),
@@ -1722,16 +1722,19 @@ class Tools:
         """
         return self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
-    def elem_describe(self, *, ref: str) -> Any:
+    def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
         """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
             ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
             project:0 for the lists of the whole project (text styles and others)
+            name: One parameter, its form and value uncut; a list comes as rows
+            offset: With name: first row of a long list, 0-based; total says how many
+            there are
         """
-        return self._run("elem_describe", {"ref": ref})
+        return self._run("elem_describe", {"ref": ref, "name": name, "offset": offset})
 
     def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
         """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
@@ -5278,16 +5281,19 @@ class AsyncTools:
         """
         return await self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
-    async def elem_describe(self, *, ref: str) -> Any:
+    async def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
         """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
             ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
             project:0 for the lists of the whole project (text styles and others)
+            name: One parameter, its form and value uncut; a list comes as rows
+            offset: With name: first row of a long list, 0-based; total says how many
+            there are
         """
-        return await self._run("elem_describe", {"ref": ref})
+        return await self._run("elem_describe", {"ref": ref, "name": name, "offset": offset})
 
     async def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
         """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
