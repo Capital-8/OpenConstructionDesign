@@ -99,6 +99,9 @@ pub fn context_keys(app: &EditorApp, hovered: Option<String>) -> Vec<String> {
     }
     if let Some((cat, _)) = app.selection_category() {
         k.push(format!("sel:{cat}"));
+        if matches!(cat.as_str(), "door" | "window") {
+            k.push("sel:opening".into());
+        }
     }
     let view = if crate::sheet_view::active().is_some() {
         "view:sheet"

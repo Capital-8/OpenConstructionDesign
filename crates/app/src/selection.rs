@@ -293,6 +293,14 @@ pub fn category(ed: &Editor, s: Sel) -> &'static str {
     }
 }
 
+/// Catalog key of a category's name; a door and a window share theirs with the context menu.
+pub fn name_key(category: &str) -> String {
+    match category {
+        "door" | "window" => format!("quick.cat.{category}"),
+        _ => format!("selcat.{category}"),
+    }
+}
+
 pub const CATEGORIES: [&str; 25] = [
     "wall",
     "door",
