@@ -616,7 +616,7 @@ impl Model {
         } else {
             Inv::default()
         };
-        if derives && !self.regen.held {
+        if recount && !self.regen.held {
             self.regen.remember(&tx)?;
         }
         crate::phases::begin(&tx)?;
@@ -766,7 +766,7 @@ impl Model {
             inv
         };
         let _fin = crate::perf::span("model.op.log_commit");
-        let inv = if derives && !held { self.regen.with_old(&tx, inv)? } else { inv };
+        let inv = if recount && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let inv = crate::mep::clash_gone(&tx, inv)?;
         let meta = Meta {

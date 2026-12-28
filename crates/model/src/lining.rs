@@ -248,6 +248,13 @@ pub(crate) fn taken(g: &Roof, holes: &[Vec<V2>]) -> f64 {
     Roof { faces: split(g, holes).1, ..g.clone() }.quantities().area
 }
 
+/// The faces of `g` outside and inside the holes, not welded.
+fn split(g: &Roof, holes: &[Vec<V2>]) -> (Vec<ddc_geom::roof::RoofFace>, Vec<ddc_geom::roof::RoofFace>) {
+    let mut inside = vec![];
+    let outside = holes.iter().fold(g.faces.clone(), |f, h| split_faces(f, h, false, &mut inside));
+    (outside, inside)
+}
+
 /// Keeps the cut-outs of a roof; a row that stays as it was is not written, so nothing is redrawn.
 pub(crate) fn store(db: &Connection, id: i64, holes: &[Vec<V2>]) -> Result<(), Error> {
     if holes.is_empty() {

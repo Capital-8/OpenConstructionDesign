@@ -286,3 +286,22 @@ fn a_joined_wall_does_not_take_the_lining_twice() {
     let q = m.roof_quantities(roof).unwrap();
     assert!((q.layers[2].2 - q.geom.area).abs() < 1e-6, "{} m2 of {}", q.layers[2].2, q.geom.area);
 }
+
+/// A phase edit that recomputes the lining of an older file takes its old figures back on undo.
+#[test]
+fn undoing_a_demolition_brings_old_figures_back() {
+    let mut m = Model::open(":memory:").unwrap();
+    let roof = lined_roof(&mut m, 0.0, 0.0);
+    let level = m.roof(roof).unwrap().level;
+    let wall_type = brick_type(&mut m);
+    let w = m.add_wall(&WallSpec { a: (3.0, 4.0), b: (7.0, 4.0), level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
+    m.db.execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let volume = |m: &Model| m.db.query_row("SELECT total(volume) FROM wall_qty", [], |r| r.get::<_, f64>(0)).unwrap();
+    let old = volume(&m);
+    let last = m.phases().unwrap().last().unwrap().id;
+    m.demolish(&[("wall", w)], last).unwrap();
+    assert!(!m.old_figures() && volume(&m) < old, "the demolition recomputed");
+    m.undo().unwrap();
+    assert!(m.old_figures() && (volume(&m) - old).abs() < 1e-9, "{} m3, {old} m3 before", volume(&m));
+}
