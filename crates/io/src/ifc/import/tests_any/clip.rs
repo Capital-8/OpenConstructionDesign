@@ -143,6 +143,23 @@ fn a_wall_of_two_cut_bodies_is_one_wall() {
     top_is(&p, &[(0.0, 2.0), (5.0, 3.0)]);
 }
 
+/// Two leaves with a gap: the middle of the wall lies in neither body. A wall over the gap
+/// has more volume than the leaves, and the report says so.
+#[test]
+fn two_cut_leaves_with_a_gap_are_one_wall() {
+    let mut b = B::new();
+    let mut parts = vec![];
+    for y in [0.0, 1.5 * T] {
+        let x = block(&mut b, 5.0, y, 4.0);
+        parts.push(cut(&mut b, x, [0.0, 0.0, 2.0], [-0.2, 0.0, 1.0]));
+    }
+    wall_of(&mut b, 5.0, &parts);
+    let p = plan_of(&b.finish("IFC4"));
+    assert_eq!(p.walls.len(), 1, "{:?}", p.report);
+    assert!(p.report.approximated.keys().any(|k| k.contains("leave a gap")), "{:?}", p.report.approximated);
+    top_is(&p, &[(0.0, 2.0), (5.0, 3.0)]);
+}
+
 #[test]
 fn a_level_cut_lowers_the_wall() {
     let mut b = B::new();

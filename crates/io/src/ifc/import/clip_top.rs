@@ -21,6 +21,7 @@ const BENT: Why = "exact cut body kept: the wall is not one straight piece";
 
 const LEVELLED: Why = "wall top slopes across the wall, taken level across it with the same volume";
 const JOINT: Why = "a cut at the end of a wall is left to the wall joints";
+const GAP: Why = "the bodies of a wall leave a gap; without a layer for it the wall is solid there";
 const SOLID: Why = "a solid cut out of a wall under a sloped top is not taken over";
 
 /// No body at this height: a top line stays above the base (as the export writes it).
@@ -343,14 +344,23 @@ pub(super) fn read(rd: &mut Rd, e: &Entity, fr: &Frame, axis: Option<(P2, P2)>) 
     let (z0, z1) = z.ok_or(NOT_PRISM)?;
 
     // the plane along the middle of the wall, and the item it runs in
-    let across = || plans.iter().filter_map(|r| r.first()).flatten().map(|p| p.1);
-    let (v0, v1) = (across().fold(f64::INFINITY, f64::min), across().fold(f64::NEG_INFINITY, f64::max));
-    let (mid, thick) = ((v0 + v1) / 2.0, v1 - v0);
-    let within = |r: &[Vec<P2>]| {
-        let x = runs(r.first()?, mid);
+    let faces: Vec<P2> = plans
+        .iter()
+        .filter_map(|r| r.first())
+        .map(|r| r.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |s, p| (s.0.min(p.1), s.1.max(p.1))))
+        .collect();
+    let (v0, v1) = faces.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |s, p| (s.0.min(p.0), s.1.max(p.1)));
+    let (centre, thick) = ((v0 + v1) / 2.0, v1 - v0);
+    let within = |r: &[Vec<P2>], v: f64| {
+        let x = runs(r.first()?, v);
         Some((x.first()?.0, x.last()?.1))
     };
-    let (k, (u0, u1)) = plans.iter().enumerate().find_map(|(k, r)| Some((k, within(r)?))).ok_or(NOT_PRISM)?;
+    // two bodies may meet at the middle or leave a gap there: beside it, then inside each body
+    let (k, mid, (u0, u1)) = [centre, centre + 1e-6, centre - 1e-6]
+        .into_iter()
+        .chain(faces.iter().map(|f| (f.0 + f.1) / 2.0))
+        .find_map(|v| plans.iter().enumerate().find_map(|(k, r)| Some((k, v, within(r, v)?))))
+        .ok_or(NOT_PRISM)?;
     let bx = [u0.min(0.0) - 1.0, u1.max(l) + 1.0, z0 - 1.0, z1 + 1.0];
     let mut gone = vec![];
     let mut tilt = 0.0f64;
@@ -373,43 +383,61 @@ pub(super) fn read(rd: &mut Rd, e: &Entity, fr: &Frame, axis: Option<(P2, P2)>) 
     let (s, t) = (line[0], line[line.len() - 1]);
 
     // the volume under the line against that of the body
-    let (mut plan_area, mut mine) = (0.0, 0.0);
-    for rings in &plans {
-        for (i, r) in rings.iter().enumerate() {
-            let mut r = r.clone();
-            if from {
-                r = side(&r, |p| p.0 - s.0);
+    let under = |line: &[P2]| {
+        let (mut plan_area, mut mine) = (0.0, 0.0);
+        for rings in &plans {
+            for (i, r) in rings.iter().enumerate() {
+                let mut r = r.clone();
+                if from {
+                    r = side(&r, |p| p.0 - s.0);
+                }
+                if to {
+                    r = side(&r, |p| t.0 - p.0);
+                }
+                if r.len() < 3 {
+                    continue;
+                }
+                let ring: Vec<ddc_geom::V2> = r.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
+                let sign = if i == 0 { 1.0 } else { -1.0 };
+                let (o, x) = (ddc_geom::v2(0.0, 0.0), ddc_geom::v2(1.0, 0.0));
+                // a clockwise ring counts the same
+                mine += sign * ddc_geom::top::integral(&ring, o, x, line).abs();
+                plan_area += sign * ddc_geom::poly::area(&ring).abs();
             }
-            if to {
-                r = side(&r, |p| t.0 - p.0);
-            }
-            if r.len() < 3 {
-                continue;
-            }
-            let ring: Vec<ddc_geom::V2> = r.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
-            let sign = if i == 0 { 1.0 } else { -1.0 };
-            let (o, x) = (ddc_geom::v2(0.0, 0.0), ddc_geom::v2(1.0, 0.0));
-            // a clockwise ring counts the same
-            mine += sign * ddc_geom::top::integral(&ring, o, x, &line).abs();
-            plan_area += sign * ddc_geom::poly::area(&ring).abs();
         }
-    }
+        (plan_area, mine)
+    };
+    let (plan_area, mine) = under(&line);
     if !(plan_area > 1e-9 && real > 1e-9) {
         return Err(GONE);
     }
     let mut notes = vec![];
     let off = (real - mine) / plan_area;
-    if (real - mine).abs() > 1e-4 * real + 1e-6 {
+    let differs = |v: f64| (real - v).abs() > 1e-4 * real + 1e-6;
+    if differs(mine) {
         // a slope across the wall that a level edge cuts off: at most half the wall wide
         if off.abs() > tilt * thick / 2.0 + 1e-9 {
             return Err(VOLUME);
         }
         for p in &mut line {
-            p.1 = (p.1 + off).min(z1 - z0);
+            p.1 = (p.1 + off).clamp(0.0, z1 - z0);
+        }
+        // a height held at the base or at the uncut top leaves a part of the shift out
+        if differs(under(&line).1) {
+            return Err(VOLUME);
         }
     }
     if tilt > 1e-6 {
         notes.push(LEVELLED);
+    }
+    let mut bands = faces.clone();
+    bands.sort_by(|p, q| p.0.total_cmp(&q.0));
+    let mut far = v0;
+    for f in &bands {
+        if f.0 > far + 1e-4 && !notes.contains(&GAP) {
+            notes.push(GAP);
+        }
+        far = far.max(f.1);
     }
     if items.iter().any(|i| i.solids > 0) {
         notes.push(SOLID);
