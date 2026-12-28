@@ -3253,7 +3253,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// A saved project with one `Plain` family and `n` instances of it, and the first one's id.
+    /// A saved project with `n` instances of a captured family (one loaded from text is not edited in
+    /// place), and the first one's id.
     fn plain_project(a: &mut EditorApp, d: &Path, name: &str, n: usize) -> (PathBuf, i64) {
         const PLAIN: &str = "ddcf 2\nfamily Plain\ncategory furniture\nhost floor\ntype \"P\"\n\
             extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm) show(3d, elev)\n";
@@ -3263,9 +3264,12 @@ mod tests {
         let fam = a.ed.model.load_family(PLAIN).unwrap();
         let ct = a.ed.model.comp_types(fam).unwrap()[0].0;
         let spec = |x: f64| ddc_model::CompSpec::at(lv, ct, x, 0.0);
-        let first = a.ed.model.add_component(&spec(0.0)).unwrap();
+        let part = a.ed.model.add_component(&spec(0.0)).unwrap();
+        let cat = ddc_geom::component::Category::Furniture;
+        let (_, first) = a.ed.model.family_capture("Set", cat, &[("comp", part)]).unwrap();
+        let set = a.ed.model.component(first).unwrap().ctype;
         for i in 1..n {
-            a.ed.model.add_component(&spec(3.0 * i as f64)).unwrap();
+            a.ed.model.add_component(&ddc_model::CompSpec::at(lv, set, 3.0 * i as f64, 0.0)).unwrap();
         }
         a.ed.reload().unwrap();
         (saved_project(a, d, name), first)
