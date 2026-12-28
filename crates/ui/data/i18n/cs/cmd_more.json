@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Izolace",
  "cmd.arch.roof_extrusion.short": "Vytažením",
  "cmd.view.section_flip.short": "Otočit",
- "cmd.view.section_face.short": "Na ploše"
+ "cmd.view.section_face.short": "Na ploše",
+ "cmd.ctx.floor.link_walls.short": "Propojit se stěnami"
 }

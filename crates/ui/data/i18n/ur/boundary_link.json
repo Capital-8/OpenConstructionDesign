@@ -17,5 +17,15 @@
  "boundary_link.accepted": "کنارے قبول: یہ عام کناروں کے طور پر اپنی جگہ رہتے ہیں",
  "boundary_link.failed": "لاگو نہیں ہو سکا",
  "boundary_link.lost": "ماخذ دیوار حذف ہو چکی",
- "boundary_link.blocked": "دیوار کی پیروی نہیں کر سکتا"
+ "boundary_link.blocked": "دیوار کی پیروی نہیں کر سکتا",
+ "cmd.ctx.floor.link_walls": "کناروں کو دیواروں سے جوڑیں",
+ "boundary_link.none_on_walls": "اس فرش کا کوئی کنارا دیوار پر نہیں ہے",
+ "boundary_link.confirm_walls": "دیواروں پر کنارے: {n}۔ انہیں جوڑنے کے لیے کمانڈ دوبارہ چلائیں",
+ "boundary_link.linked_walls": "دیواروں سے جڑے کنارے: {n}",
+ "boundary_link.follow.moved": "فرش کے ساتھ منتقل کی گئی دیواریں: {n}",
+ "boundary_link.follow.partial": "صرف جزوی طور پر فرش پر، منتقل نہیں کی گئیں: {walls}",
+ "boundary_link.follow.kept": "منتقل نہیں کی گئیں، کوئی کھلا حصہ یا بنایا گیا اوپری سرا نہیں سماتا: {walls}",
+ "boundary_link.follow.columns": "فرش کے ساتھ منتقل کیے گئے ستون: {n}",
+ "boundary_link.follow.columns_kept": "منتقل نہیں کیے گئے، ستون کی کوئی اونچائی باقی نہ رہتی: {columns}",
+ "boundary_link.follow.blocked": "فرش {slab} دیوار {wall} کی پیروی نہیں کر سکتا: اس کا خاکہ ناقابلِ قبول ہو جائے گا"
 }

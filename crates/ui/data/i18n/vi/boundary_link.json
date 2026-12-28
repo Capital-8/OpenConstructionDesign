@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Đã chấp nhận cạnh: chúng giữ nguyên vị trí như cạnh thông thường",
  "boundary_link.failed": "Không áp dụng được",
  "boundary_link.lost": "tường gốc đã bị xóa",
- "boundary_link.blocked": "không thể bám theo tường"
+ "boundary_link.blocked": "không thể bám theo tường",
+ "cmd.ctx.floor.link_walls": "Liên kết cạnh với tường",
+ "boundary_link.none_on_walls": "Không có cạnh nào của sàn này nằm trên tường",
+ "boundary_link.confirm_walls": "Số cạnh nằm trên tường: {n}. Chạy lại lệnh để liên kết",
+ "boundary_link.linked_walls": "Số cạnh đã liên kết với tường: {n}",
+ "boundary_link.follow.moved": "Số tường đã di chuyển theo sàn: {n}",
+ "boundary_link.follow.partial": "Chỉ nằm một phần trên sàn, không di chuyển: {walls}",
+ "boundary_link.follow.kept": "Không di chuyển, lỗ mở hoặc đỉnh đã vẽ sẽ không vừa: {walls}",
+ "boundary_link.follow.columns": "Số cột đã di chuyển theo sàn: {n}",
+ "boundary_link.follow.columns_kept": "Không di chuyển, cột sẽ không còn chiều cao: {columns}",
+ "boundary_link.follow.blocked": "Sàn {slab} không thể bám theo tường {wall}: đường bao của sàn sẽ không hợp lệ"
 }

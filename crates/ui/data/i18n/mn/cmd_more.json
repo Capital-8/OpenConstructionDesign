@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Дулаалга",
  "cmd.arch.roof_extrusion.short": "Экструзээр",
  "cmd.view.section_flip.short": "Эргүүлэх",
- "cmd.view.section_face.short": "Гадаргуу дээр"
+ "cmd.view.section_face.short": "Гадаргуу дээр",
+ "cmd.ctx.floor.link_walls.short": "Ханатай холбох"
 }

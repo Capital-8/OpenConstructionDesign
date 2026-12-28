@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Kanter godtatt: de blir stående på plass som vanlige kanter",
  "boundary_link.failed": "Kunne ikke brukes",
  "boundary_link.lost": "kildeveggen er slettet",
- "boundary_link.blocked": "kan ikke følge veggen"
+ "boundary_link.blocked": "kan ikke følge veggen",
+ "cmd.ctx.floor.link_walls": "Koble kanter til vegger",
+ "boundary_link.none_on_walls": "Ingen kant på dette gulvet ligger på en vegg",
+ "boundary_link.confirm_walls": "Kanter på vegger: {n}. Kjør kommandoen en gang til for å koble dem",
+ "boundary_link.linked_walls": "Kanter koblet til vegger: {n}",
+ "boundary_link.follow.moved": "Vegger flyttet med gulvet: {n}",
+ "boundary_link.follow.partial": "Bare delvis på gulvet, ikke flyttet: {walls}",
+ "boundary_link.follow.kept": "Ikke flyttet, en åpning eller en tegnet overkant ville ikke få plass: {walls}",
+ "boundary_link.follow.columns": "Søyler flyttet med gulvet: {n}",
+ "boundary_link.follow.columns_kept": "Ikke flyttet, søylen ville ikke ha noen høyde igjen: {columns}",
+ "boundary_link.follow.blocked": "Gulvet {slab} kan ikke følge veggen {wall}: omrisset ville bli ugyldig"
 }

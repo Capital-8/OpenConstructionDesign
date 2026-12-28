@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Isolation",
  "cmd.arch.roof_extrusion.short": "Par extrusion",
  "cmd.view.section_flip.short": "Inverser",
- "cmd.view.section_face.short": "Sur face"
+ "cmd.view.section_face.short": "Sur face",
+ "cmd.ctx.floor.link_walls.short": "Associer aux murs"
 }

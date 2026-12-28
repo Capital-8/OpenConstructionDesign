@@ -17,5 +17,15 @@
  "boundary_link.accepted": "รับขอบแล้ว: ขอบจะคงอยู่ที่เดิมเป็นขอบปกติ",
  "boundary_link.failed": "นำไปใช้ไม่ได้",
  "boundary_link.lost": "ผนังต้นทางถูกลบ",
- "boundary_link.blocked": "ไม่สามารถตามผนังได้"
+ "boundary_link.blocked": "ไม่สามารถตามผนังได้",
+ "cmd.ctx.floor.link_walls": "เชื่อมขอบกับผนัง",
+ "boundary_link.none_on_walls": "ไม่มีขอบใดของพื้นนี้อยู่บนผนัง",
+ "boundary_link.confirm_walls": "ขอบที่อยู่บนผนัง: {n} เรียกคำสั่งอีกครั้งเพื่อเชื่อม",
+ "boundary_link.linked_walls": "ขอบที่เชื่อมกับผนัง: {n}",
+ "boundary_link.follow.moved": "ผนังที่ย้ายตามพื้น: {n}",
+ "boundary_link.follow.partial": "อยู่บนพื้นเพียงบางส่วน จึงไม่ย้าย: {walls}",
+ "boundary_link.follow.kept": "ไม่ย้าย เพราะช่องเปิดหรือยอดที่วาดไว้จะใส่ไม่พอ: {walls}",
+ "boundary_link.follow.columns": "เสาที่ย้ายตามพื้น: {n}",
+ "boundary_link.follow.columns_kept": "ไม่ย้าย เพราะเสาจะไม่เหลือความสูง: {columns}",
+ "boundary_link.follow.blocked": "พื้น {slab} ตามผนัง {wall} ไม่ได้: เส้นรอบรูปจะไม่ถูกต้อง"
 }

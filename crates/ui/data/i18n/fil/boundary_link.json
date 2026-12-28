@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Tinanggap ang mga gilid: mananatili sila sa lugar bilang ordinaryong gilid",
  "boundary_link.failed": "Hindi maisagawa",
  "boundary_link.lost": "binurang source wall",
- "boundary_link.blocked": "hindi masundan ang pader"
+ "boundary_link.blocked": "hindi masundan ang pader",
+ "cmd.ctx.floor.link_walls": "I-link ang mga gilid sa pader",
+ "boundary_link.none_on_walls": "Walang gilid ng floor na ito ang nakapatong sa pader",
+ "boundary_link.confirm_walls": "Mga gilid sa pader: {n}. Patakbuhing muli ang command para i-link ang mga ito",
+ "boundary_link.linked_walls": "Mga gilid na naka-link sa pader: {n}",
+ "boundary_link.follow.moved": "Mga pader na inilipat kasama ng floor: {n}",
+ "boundary_link.follow.partial": "Bahagya lang nasa floor, hindi inilipat: {walls}",
+ "boundary_link.follow.kept": "Hindi inilipat, hindi magkakasya ang isang butas o iginuhit na tuktok: {walls}",
+ "boundary_link.follow.columns": "Mga haligi na inilipat kasama ng floor: {n}",
+ "boundary_link.follow.columns_kept": "Hindi inilipat, walang matitirang taas ng haligi: {columns}",
+ "boundary_link.follow.blocked": "Hindi masundan ng floor {slab} ang pader {wall}: magiging di-wasto ang balangkas nito"
 }

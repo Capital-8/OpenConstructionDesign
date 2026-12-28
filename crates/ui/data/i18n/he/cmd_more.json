@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "בידוד",
  "cmd.arch.roof_extrusion.short": "בהבלטה",
  "cmd.view.section_flip.short": "היפוך",
- "cmd.view.section_face.short": "על פאה"
+ "cmd.view.section_face.short": "על פאה",
+ "cmd.ctx.floor.link_walls.short": "קשר לקירות"
 }

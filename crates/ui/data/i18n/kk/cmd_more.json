@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Оқшаулау",
  "cmd.arch.roof_extrusion.short": "Экструзия арқылы",
  "cmd.view.section_flip.short": "Ауыстыру",
- "cmd.view.section_face.short": "Жақта"
+ "cmd.view.section_face.short": "Жақта",
+ "cmd.ctx.floor.link_walls.short": "Қабырғаларға байлау"
 }

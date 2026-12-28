@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Servad võetud vastu: need jäävad paika tavaliste servadena",
  "boundary_link.failed": "Ei õnnestunud rakendada",
  "boundary_link.lost": "lähtesein kustutatud",
- "boundary_link.blocked": "ei saa seinale järgneda"
+ "boundary_link.blocked": "ei saa seinale järgneda",
+ "cmd.ctx.floor.link_walls": "Seo servad seintega",
+ "boundary_link.none_on_walls": "Ükski selle põranda serv ei asu seinal",
+ "boundary_link.confirm_walls": "Seintel olevaid servi: {n}. Käivita käsk uuesti, et need siduda",
+ "boundary_link.linked_walls": "Seintega seotud servi: {n}",
+ "boundary_link.follow.moved": "Koos põrandaga liigutatud seinu: {n}",
+ "boundary_link.follow.partial": "Vaid osaliselt põrandal, ei liigutatud: {walls}",
+ "boundary_link.follow.kept": "Ei liigutatud, ava või joonistatud ülaserv ei mahuks: {walls}",
+ "boundary_link.follow.columns": "Koos põrandaga liigutatud poste: {n}",
+ "boundary_link.follow.columns_kept": "Ei liigutatud, postile ei jääks kõrgust: {columns}",
+ "boundary_link.follow.blocked": "Põrand {slab} ei saa seinale {wall} järgneda: selle kontuur muutuks vigaseks"
 }

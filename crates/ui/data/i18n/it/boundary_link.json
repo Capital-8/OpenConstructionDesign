@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Spigoli accettati: restano al loro posto come spigoli normali",
  "boundary_link.failed": "Impossibile applicare",
  "boundary_link.lost": "muro di origine eliminato",
- "boundary_link.blocked": "impossibile seguire il muro"
+ "boundary_link.blocked": "impossibile seguire il muro",
+ "cmd.ctx.floor.link_walls": "Collega spigoli ai muri",
+ "boundary_link.none_on_walls": "Nessuno spigolo di questo solaio poggia su un muro",
+ "boundary_link.confirm_walls": "Spigoli sui muri: {n}. Esegui di nuovo il comando per collegarli",
+ "boundary_link.linked_walls": "Spigoli collegati ai muri: {n}",
+ "boundary_link.follow.moved": "Muri spostati con il solaio: {n}",
+ "boundary_link.follow.partial": "Solo in parte sul solaio, non spostati: {walls}",
+ "boundary_link.follow.kept": "Non spostati, un’apertura o una sommità disegnata non ci starebbe: {walls}",
+ "boundary_link.follow.columns": "Pilastri spostati con il solaio: {n}",
+ "boundary_link.follow.columns_kept": "Non spostati, al pilastro non resterebbe altezza: {columns}",
+ "boundary_link.follow.blocked": "Il solaio {slab} non può seguire il muro {wall}: il suo contorno non sarebbe valido"
 }

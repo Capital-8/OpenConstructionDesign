@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Kenarlar kabul edildi: olağan kenarlar olarak yerinde kalırlar",
  "boundary_link.failed": "Uygulanamadı",
  "boundary_link.lost": "kaynak duvar silindi",
- "boundary_link.blocked": "duvarı takip edemiyor"
+ "boundary_link.blocked": "duvarı takip edemiyor",
+ "cmd.ctx.floor.link_walls": "Kenarları duvarlara bağla",
+ "boundary_link.none_on_walls": "Bu döşemenin hiçbir kenarı bir duvarın üzerinde değil",
+ "boundary_link.confirm_walls": "Duvar üzerindeki kenarlar: {n}. Bağlamak için komutu yeniden çalıştırın",
+ "boundary_link.linked_walls": "Duvarlara bağlanan kenarlar: {n}",
+ "boundary_link.follow.moved": "Döşemeyle birlikte taşınan duvarlar: {n}",
+ "boundary_link.follow.partial": "Döşemenin üzerinde yalnızca kısmen, taşınmadı: {walls}",
+ "boundary_link.follow.kept": "Taşınmadı, bir boşluk veya çizilen üst sığmazdı: {walls}",
+ "boundary_link.follow.columns": "Döşemeyle birlikte taşınan kolonlar: {n}",
+ "boundary_link.follow.columns_kept": "Taşınmadı, kolonda yükseklik kalmazdı: {columns}",
+ "boundary_link.follow.blocked": "{slab} döşemesi {wall} duvarını takip edemiyor: dış hattı geçersiz olurdu"
 }
