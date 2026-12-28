@@ -299,7 +299,7 @@ fn export_gltf_with(a: &mut EditorApp, render: Option<bool>) {
                 crate::gltf_export::add_view(&mut e.gltf, v);
             }
             c.phase("save.stage.write", 0.85, 1.0);
-            ddc_io::gltf::write_glb_file_with(&e.gltf, &to, &opts)?;
+            crate::export_job::write_beside(&to, Some(c), |to| ddc_io::gltf::write_glb_file_with(&e.gltf, to, &opts))?;
             Ok(e)
         },
         move |a, done| gltf_done(a, &path, render.is_some(), done),
