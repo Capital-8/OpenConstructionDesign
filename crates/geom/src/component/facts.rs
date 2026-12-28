@@ -42,6 +42,8 @@ type Bx = [[f64; 3]; 2];
 pub struct PartFact {
     pub name: String,
     pub copies: usize,
+    /// Size of one copy, m.
+    pub one: [f64; 3],
     /// Box of all its copies, m.
     pub bx: Bx,
     pub volume: f64,
@@ -714,7 +716,10 @@ pub fn facts(f: &Family) -> Facts {
                     q.bx = join(&q.bx, &x.bx);
                     q.volume += p.volume;
                 }
-                None => parts.push(PartFact { name: p.name.clone(), copies: 1, bx: x.bx, volume: p.volume }),
+                None => {
+                    let one = std::array::from_fn(|k| x.bx[1][k] - x.bx[0][k]);
+                    parts.push(PartFact { name: p.name.clone(), copies: 1, one, bx: x.bx, volume: p.volume })
+                }
             }
         }
         let bx = parts.iter().map(|p| p.bx).reduce(|a, b| join(&a, &b)).unwrap_or([[0.0; 3]; 2]);
