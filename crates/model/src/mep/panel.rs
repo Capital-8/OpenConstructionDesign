@@ -246,7 +246,7 @@ impl Model {
                 JointAt::End => s.caps.1,
                 JointAt::Branch => false,
             };
-            out.push(RunJoint { at, point: n.at, runs, port: n.port.clone(), fitting: n.fitting, capped });
+            out.push(RunJoint { at, point: n.at, runs, port: n.port.clone(), fitting: n.fitting.clone(), capped });
         }
         let from = s.points.first().copied().unwrap_or_default();
         let far = |p: (f64, f64, f64)| (p.0 - from.0).hypot(p.1 - from.1).hypot(p.2 - from.2);

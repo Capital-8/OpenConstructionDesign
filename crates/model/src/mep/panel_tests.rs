@@ -91,7 +91,7 @@ fn joints_name_what_meets_the_run() {
     let at: Vec<JointAt> = j.iter().map(|x| x.at).collect();
     assert_eq!(at, [JointAt::Start, JointAt::Branch, JointAt::End]);
     assert!(j[0].capped && j[0].runs.is_empty() && !j[0].open());
-    assert_eq!((&j[1].runs, j[1].fitting), (&vec![branch], Some(FittingKind::Tee)));
+    assert_eq!((&j[1].runs, &j[1].fitting), (&vec![branch], &Some(FittingKind::Tee)));
     assert_eq!(j[2].runs, [next]);
     assert!(m.mep_run_joints(branch).unwrap().last().unwrap().open());
 }
