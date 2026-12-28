@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Kinalkula gamit ang mas lumang paraan: {names}. Patakbuhin muli ang recipe: maaaring magbago ang mga seksiyon at ang resulta.",
  "ai_checks.check.measure": "nasukat {value}, limitasyon {limit}",
  "ai_checks.check.cap": "Ipinapakita ang {shown} sa {total} na natuklasan. Mauuna ang mga error: ayusin ang mga ito at patakbuhin muli.",
  "ai_checks.check.run_again": "Patakbuhin muli",

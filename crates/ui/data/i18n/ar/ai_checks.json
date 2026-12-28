@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "محسوب بطريقة أقدم: {names}. أعد تشغيل الوصفة: قد تتغير المقاطع والنتيجة.",
  "ai_checks.check.measure": "القيمة المقاسة {value}، الحد {limit}",
  "ai_checks.check.cap": "يُعرض {shown} من {total} نتيجة. الأخطاء أولاً: أصلحها ثم أعد التشغيل.",
  "ai_checks.check.run_again": "تشغيل مجدداً",

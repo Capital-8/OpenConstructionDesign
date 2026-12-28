@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Хуучин аргаар тооцоолсон: {names}. Жорыг дахин ажиллуулна уу: огтлол болон үр дүн өөрчлөгдөж болно.",
  "ai_checks.check.measure": "хэмжсэн {value}, хязгаар {limit}",
  "ai_checks.check.cap": "{total}-аас {shown} олдвор харуулж байна. Алдааг эхэлж засаад дахин ажиллуулна уу.",
  "ai_checks.check.run_again": "Дахин ажиллуулах",

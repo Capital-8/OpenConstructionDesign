@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Vypočteno starší metodou: {names}. Spusťte recept znovu: průřezy a výsledek se mohou změnit.",
  "ai_checks.check.measure": "naměřeno {value}, limit {limit}",
  "ai_checks.check.cap": "Zobrazeno {shown} z {total} nálezů. Chyby jsou první: opravte je a spusťte znovu.",
  "ai_checks.check.run_again": "Spustit znovu",

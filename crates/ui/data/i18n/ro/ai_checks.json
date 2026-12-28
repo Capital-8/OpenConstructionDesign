@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Calculat cu o metodă mai veche: {names}. Rulați din nou rețeta: secțiunile și rezultatul se pot schimba.",
  "ai_checks.check.measure": "măsurat {value}, limită {limit}",
  "ai_checks.check.cap": "Se arată {shown} din {total} constatări. Erorile vin primele: remediază-le și rulează din nou.",
  "ai_checks.check.run_again": "Rulează din nou",

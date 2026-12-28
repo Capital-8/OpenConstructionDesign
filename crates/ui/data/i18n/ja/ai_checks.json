@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "以前の方法で計算されています：{names}。レシピを再実行してください。断面と結果が変わる場合があります。",
  "ai_checks.check.measure": "測定値 {value}、上限 {limit}",
  "ai_checks.check.cap": "{total} 件中 {shown} 件を表示しています。エラーを優先して表示します。修正してから再実行してください。",
  "ai_checks.check.run_again": "再実行",

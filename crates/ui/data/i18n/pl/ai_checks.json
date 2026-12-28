@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Obliczono starszą metodą: {names}. Uruchom przepis ponownie: przekroje i wynik mogą się zmienić.",
  "ai_checks.check.measure": "zmierzono {value}, limit {limit}",
  "ai_checks.check.cap": "Pokazano {shown} z {total} wyników. Najpierw błędy: popraw je i uruchom ponownie.",
  "ai_checks.check.run_again": "Uruchom ponownie",

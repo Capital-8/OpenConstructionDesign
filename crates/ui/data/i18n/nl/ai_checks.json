@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Berekend met een oudere methode: {names}. Voer het recept opnieuw uit: doorsneden en resultaat kunnen veranderen.",
  "ai_checks.check.measure": "gemeten {value}, grens {limit}",
  "ai_checks.check.cap": "{shown} van {total} bevindingen worden getoond. Fouten staan eerst: los ze op en voer opnieuw uit.",
  "ai_checks.check.run_again": "Opnieuw uitvoeren",
