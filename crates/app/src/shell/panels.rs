@@ -666,7 +666,7 @@ impl EditorApp {
                     self.chrome.tree.start(Target::Level(id), &l.1);
                 }
             }
-            Some((id, 6)) => {
+            Some((id, LEVEL_AREA_PLAN)) => {
                 // the level opens in its plan, shown as an area plan or as a floor plan again
                 crate::sheet_view::deactivate();
                 self.ed.set_level(id);
@@ -2651,6 +2651,25 @@ fn view_tabs(
     (rest, out)
 }
 
+/// Action code of "Area plan" in the level menu.
+const LEVEL_AREA_PLAN: u8 = 8;
+
+/// Rows of the level menu: action code, icon, text key, command.
+const LEVEL_ROWS: [(u8, Option<&str>, &str, &str); 5] = [
+    (0, Some("open"), "browser.level.open", crate::ctx_menu::OPEN),
+    (5, None, "browser.rename", crate::ctx_menu::RENAME),
+    (1, Some("level-edit"), "browser.level.edit", ""),
+    (3, Some("level"), "browser.level.new", ""),
+    (LEVEL_AREA_PLAN, None, "area_plan.menu", ""),
+];
+
+fn plan_act_code(p: crate::browser_ux::PlanAct) -> u8 {
+    match p {
+        crate::browser_ux::PlanAct::Duplicate => 6,
+        crate::browser_ux::PlanAct::Properties => 7,
+    }
+}
+
 /// Context menu of a level (plan row or level row).
 fn level_menu(
     r: &egui::Response,
@@ -2662,13 +2681,7 @@ fn level_menu(
 ) {
     use crate::ctx_menu;
     r.context_menu(|ui| {
-        for (k, icon, key, cmd) in [
-            (0, Some("open"), "browser.level.open", ctx_menu::OPEN),
-            (5, None, "browser.rename", ctx_menu::RENAME),
-            (1, Some("level-edit"), "browser.level.edit", ""),
-            (3, Some("level"), "browser.level.new", ""),
-            (6, None, "area_plan.menu", ""),
-        ] {
+        for (k, icon, key, cmd) in LEVEL_ROWS {
             if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
                 *act = Some((id, k));
                 ui.close();
@@ -2676,8 +2689,7 @@ fn level_menu(
         }
         if plan {
             match crate::browser_ux::plan_menu_rows(ui, th) {
-                Some(crate::browser_ux::PlanAct::Duplicate) => *act = Some((id, 6)),
-                Some(crate::browser_ux::PlanAct::Properties) => *act = Some((id, 7)),
+                Some(p) => *act = Some((id, plan_act_code(p))),
                 None => {}
             }
         }
@@ -3284,6 +3296,23 @@ mod lane_c_tests {
 pub(crate) fn weight_text(m: crate::editor::wall_mass::WallMass) -> String {
     let t = crate::unit_text::mass_ui_d(m.kg, if m.kg >= 1000.0 { 2 } else { 0 });
     if m.missing > 0 { format!("\u{2265}\u{a0}{t}") } else { t }
+}
+
+#[cfg(test)]
+mod level_menu_tests {
+    use super::*;
+
+    #[test]
+    fn every_row_of_the_level_menu_has_an_action_of_its_own() {
+        use crate::browser_ux::PlanAct;
+        let mut codes: Vec<u8> = LEVEL_ROWS.iter().map(|r| r.0).collect();
+        codes.extend([PlanAct::Duplicate, PlanAct::Properties].map(plan_act_code));
+        codes.push(2); // delete
+        let all = codes.len();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), all, "two rows share an action: {codes:?}");
+    }
 }
 
 #[cfg(test)]
