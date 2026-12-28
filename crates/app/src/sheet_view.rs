@@ -45,6 +45,10 @@ mod pens_ui_tests;
 mod doc_lang_tests;
 mod issue;
 mod levels_dlg;
+mod layers_ui;
+mod numbers_ui;
+#[cfg(test)]
+mod numbers_ui_tests;
 mod print;
 mod print_job;
 pub(crate) use print_job::write_or_beside;
@@ -62,6 +66,8 @@ pub use dset::{
     audit_drawings, audit_made, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
+pub use layers_ui::LayersWin;
+pub use numbers_ui::NumbersWin;
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
 pub use assembly::{make as assembly_make, make_in as assembly_in, plan as assembly_plan, words_of as assembly_words};
 use print::print_window;
@@ -137,6 +143,8 @@ pub struct Sheets {
     pub sets: Option<Sets>,
     /// "Sheets for levels": which levels, at what scale.
     levels: Option<levels_dlg::LevelsDlg>,
+    pub numbers: Option<numbers_ui::NumbersWin>,
+    pub layers: Option<layers_ui::LayersWin>,
     pub print: Option<Print>,
     stamp: Option<issue::StampEdit>,
     issue: Option<issue::Issue>,
@@ -2574,6 +2582,18 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 {
                     *s = Sets::blank(ed, ru);
                 }
+                let number = msg(ru, "sheet_num.open", &[]);
+                if ddc_ui::widgets::Button::quiet(&number).small().show(ui, &th).clicked() {
+                    // the ticked sheets, in project order
+                    let ids = sheets.iter().map(|x| x.0).filter(|i| s.members.contains(i)).collect();
+                    let w = NumbersWin::new(ed, ids);
+                    with(|st| st.numbers = Some(w));
+                }
+                let layers = msg(ru, "dwg_layers.open", &[]);
+                if ddc_ui::widgets::Button::quiet(&layers).small().show(ui, &th).clicked() {
+                    let w = LayersWin::new(ed);
+                    with(|st| st.layers = Some(w));
+                }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
             crate::ui_kit::column(ui, |ui| {
@@ -3312,7 +3332,7 @@ pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
 }
 
 /// Print or a revision with no sheet to take: a way on instead of a dead end.
-fn offer_sheets(app: &mut EditorApp) {
+pub(crate) fn offer_sheets(app: &mut EditorApp) {
     let c = &app.sh.cat;
     let acts = vec![
         ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.make_plans"), PLAN_SHEETS_CMD, true),
@@ -3409,6 +3429,16 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut d) = with(|s| s.levels.take()) {
         if levels_dlg::window(ctx, app, ru, &mut d) {
             with(|s| s.levels = Some(d));
+        }
+    }
+    if let Some(mut w) = with(|s| s.numbers.take()) {
+        if numbers_ui::window(ctx, &mut app.ed, ru, &mut w) {
+            with(|s| s.numbers = Some(w));
+        }
+    }
+    if let Some(mut w) = with(|s| s.layers.take()) {
+        if layers_ui::window(ctx, app, ru, &mut w) {
+            with(|s| s.layers = Some(w));
         }
     }
     if let Some(mut p) = with(|s| s.print.take()) {

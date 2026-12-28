@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Номера листов…",
+ "sheet_num.title": "Номера листов",
+ "sheet_num.pattern": "Шаблон",
+ "sheet_num.first": "Первый номер",
+ "sheet_num.step": "Шаг",
+ "sheet_num.now": "Сейчас",
+ "sheet_num.new": "Новый",
+ "sheet_num.apply": "Перенумеровать",
+ "sheet_num.none": "В наборе не отмечен ни один лист",
+ "sheet_num.fine": "Нет повторов и пропусков",
+ "sheet_num.twice": "Номер {number} повторяется: {a}, {b}",
+ "sheet_num.gap": "Пропущено между {from} и {to}: {n}",
+ "sheet_num.off": "{number} не соответствует шаблону {pattern}",
+ "sheet_num.err.pattern": "Шаблон: свой текст и один ряд знаков # для счётчика, например {example}",
+ "sheet_num.err.range": "Первый номер и шаг: целые числа до {max}, шаг не меньше 1"
+}

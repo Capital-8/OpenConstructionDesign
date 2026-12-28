@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Plannummern…",
+ "sheet_num.title": "Plannummern",
+ "sheet_num.pattern": "Muster",
+ "sheet_num.first": "Erste Nummer",
+ "sheet_num.step": "Schritt",
+ "sheet_num.now": "Jetzt",
+ "sheet_num.new": "Neu",
+ "sheet_num.apply": "Neu nummerieren",
+ "sheet_num.none": "Im Plansatz ist kein Plan angehakt",
+ "sheet_num.fine": "Keine doppelten oder fehlenden Nummern",
+ "sheet_num.twice": "Nummer {number} ist doppelt: {a}, {b}",
+ "sheet_num.gap": "Es fehlen zwischen {from} und {to}: {n}",
+ "sheet_num.off": "{number} folgt nicht dem Muster {pattern}",
+ "sheet_num.err.pattern": "Das Muster ist eigener Text mit einer Folge von # für den Zähler, zum Beispiel {example}",
+ "sheet_num.err.range": "Erste Nummer und Schritt sind ganze Zahlen bis {max}, der Schritt mindestens 1"
+}

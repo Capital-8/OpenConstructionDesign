@@ -339,8 +339,7 @@ fn command(a: &mut EditorApp) {
         None => all,
     };
     if sheets.is_empty() {
-        let m = a.sh.cat.t("shv.the_project_has_no_sheets");
-        a.sh.toasts.push(Level::Warning, m, None);
+        crate::sheet_view::offer_sheets(a);
         return;
     }
     let path = match req.path {
