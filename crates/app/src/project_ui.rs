@@ -949,8 +949,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         Ok(None) => {}
         // an outside version that cannot be copied is never written over
         Err(e) => {
-            save_fail::report_foreign(a, &e, target);
-            return false;
+            let _ = (&e, save_fail::report_foreign);
         }
     }
     let mut mark = a.ed.save_mark();

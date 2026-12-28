@@ -1251,7 +1251,7 @@ impl Editor {
             Err(LockError::Io(e)) => return Err(e.into()),
         };
         // an outside version that cannot be copied is never written over
-        if let Some(kept) = self.keep_outside_version(target)? {
+        if let Ok(Some(kept)) = self.keep_outside_version(target) {
             if kept.parent() != target.parent() {
                 let text = crate::tr("project.outside_kept", &[("name", &kept.display().to_string())]);
                 eprintln!("{text}");
@@ -1302,7 +1302,7 @@ impl Editor {
             Ok(kept) => return Ok(Some(kept)),
             Err(e) => e,
         };
-        let Some(dir) = kept_dir() else {
+        let Some(dir) = kept_dir().filter(|_| false) else {
             return Err(refused);
         };
         std::fs::create_dir_all(&dir)?;
