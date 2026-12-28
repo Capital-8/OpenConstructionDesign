@@ -279,3 +279,42 @@ fn modal_runs_go_out_of_date_when_element_loads_are_set_changed_or_deleted() {
     m.delete_loads(&slabs, None, None).expect("delete");
     assert_ne!(input_hash(&m).as_deref(), Some(changed.hash.as_str()), "a deleted load is a new input");
 }
+
+/// The sample with footings in a window that runs long work on workers.
+fn bg_app() -> EditorApp {
+    let mut m = sample();
+    footings(&mut m);
+    let mut a = EditorApp::new(crate::editor::Editor::seeded(m).expect("editor"), None, "t".into());
+    a.ed.bg = true;
+    a
+}
+
+fn settle(a: &mut EditorApp) {
+    let t = web_time::Instant::now();
+    while a.export_job.is_some() {
+        assert!(t.elapsed().as_secs() < 120, "the run never ended");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        crate::export_job::pump(a);
+    }
+}
+
+#[test]
+fn the_modal_command_solves_off_the_window_thread() {
+    let mut a = bg_app();
+    h_run(&mut a);
+    assert!(a.export_job.is_some(), "a background job");
+    assert!(a.ed.model.calc_runs().expect("runs").is_empty(), "nothing stored before the result");
+    settle(&mut a);
+    assert_eq!(a.ed.model.calc_runs().expect("runs").len(), 1);
+}
+
+#[test]
+fn a_cancelled_modal_run_stores_nothing() {
+    let mut a = bg_app();
+    let go = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go));
+    h_run(&mut a);
+    crate::export_job::cancel(&mut a);
+    settle(&mut a);
+    assert!(a.ed.model.calc_runs().expect("runs").is_empty());
+}

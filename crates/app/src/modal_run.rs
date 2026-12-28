@@ -236,8 +236,52 @@ pub fn adopt_and_show(a: &mut EditorApp, mode: usize, c: &Carried) {
     }
 }
 
+/// Stages of the background run's task card.
+const STAGES: &[&str] = &["save.stage.snapshot", "joint.stage.equations"];
+
+/// [`run_and_show`] off the window thread: solved on a copy of the project, stored in the open
+/// one only when the run ends and was not cancelled. The solver itself runs to its end.
+pub fn start(a: &mut EditorApp, mode: Option<usize>) -> bool {
+    let filters = crate::ai::modify_plan::load_filters(&a.ed);
+    a.ed.model.set_load_filters(filters.clone());
+    let serial = a.ed.model.serial();
+    crate::export_job::start_copy(
+        a,
+        "cmd.str.modal_run",
+        STAGES,
+        None,
+        move |ed, c| {
+            ed.model.set_load_filters(filters);
+            let got = ensure(&ed.model).and_then(|g| carry(&ed.model, g.id).map_err(|why| ("modal.err.other", why)));
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            Ok(got)
+        },
+        move |a, r: Result<Result<Carried, (&'static str, String)>, String>| {
+            // another project was opened meanwhile: the run is not its own
+            if a.ed.model.serial() != serial {
+                return;
+            }
+            let got = match r {
+                Ok(Ok(run)) => adopt(&a.ed.model, &run).map_err(|why| ("modal.err.other", why)),
+                Ok(Err(e)) => Err(e),
+                Err(why) => Err(("modal.err.other", why)),
+            };
+            match got {
+                Ok(id) => show(a, mode, id),
+                Err((key, why)) => a.ed.say(Severity::Refusal, crate::tr(key, &[("why", &why)])),
+            }
+        },
+    )
+}
+
 fn h_run(a: &mut EditorApp) {
-    run_and_show(a, None);
+    if a.ed.bg {
+        start(a, None);
+    } else {
+        run_and_show(a, None);
+    }
 }
 
 pub fn register(a: &mut EditorApp) {
