@@ -118,11 +118,24 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     }
 }
 
+/// Where the name of the scheme whose delete waits for an answer is kept.
+fn ask_id() -> egui::Id {
+    egui::Id::new("area_scheme.ask_delete")
+}
+
+/// The scheme has an area on some level, or that cannot be read.
+fn holds_areas(m: &Model, scheme: &str) -> bool {
+    let empty = |level: i64| matches!(m.scheme_areas(scheme, level), Ok(a) if a.is_empty());
+    m.level_list().map_or(true, |levels| levels.iter().any(|l| !empty(l.0)))
+}
+
 fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t: &Tokens, act: &mut Option<Act>) {
     let th = ddc_ui::theme::of(ui.ctx());
     let units = ed.tool.units;
     let area = |v: f64| crate::units::fmt_area_in(v, units);
+    let ask = ask_id();
     if let Some(c) = chooser(ui, ed) {
+        ui.data_mut(|d| d.remove::<String>(ask));
         *act = Some(Act::Choose(c));
     }
     ui.horizontal(|ui| {
@@ -130,10 +143,30 @@ fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t
             *act = Some(Act::Rename(n));
         }
         if Button::quiet(&tr("drafting_view.delete", &[])).small().show(ui, &th).clicked() {
-            *act = Some(Act::DeleteScheme);
+            if holds_areas(&ed.model, &s.scheme) {
+                ui.data_mut(|d| d.insert_temp(ask, s.scheme.clone()));
+            } else {
+                *act = Some(Act::DeleteScheme);
+            }
         }
     });
+    if ui.data(|d| d.get_temp::<String>(ask)).as_ref() == Some(&s.scheme) {
+        ui_kit::warn_note(ui, tr("area_scheme.delete_ask", &[("name", s.scheme.as_str())]));
+        ui.horizontal_wrapped(|ui| {
+            let yes = ui_kit::confirm_danger_button(ui, tr("drafting_view.delete", &[]), true).clicked();
+            let no = Button::quiet(&tr("sheet_tools.keep", &[])).show(ui, &th).clicked();
+            if yes {
+                *act = Some(Act::DeleteScheme);
+            }
+            if yes || no {
+                ui.data_mut(|d| d.remove::<String>(ask));
+            }
+        });
+    }
     ui.add_space(ddc_ui::sem::space::XS);
+    if s.areas.is_empty() {
+        ui_kit::hint(ui, tr("area_scheme.empty", &[]));
+    }
     for a in &s.areas {
         let picked = ed.scheme_area == Some(a.id);
         let row = ui.horizontal(|ui| {
@@ -219,6 +252,16 @@ mod tests {
                 egui::CentralPanel::default().show(ctx, |ui| legend(ui, ed, ui.max_rect(), &tok));
             });
         }
+    }
+
+    #[test]
+    fn only_a_scheme_with_areas_on_some_level_asks_before_it_goes() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        let s = ed.model.add_area_scheme("Rent").unwrap();
+        assert!(!holds_areas(&ed.model, &s));
+        let other = ed.model.add_level("Upper", 3000.0).unwrap();
+        ed.model.add_scheme_area(&s, other, "One", 100.0, vec![vec![(0.0, 0.0), (2.0, 0.0), (2.0, 3.0), (0.0, 3.0)]]).unwrap();
+        assert!(other != ed.level && holds_areas(&ed.model, &s), "the areas of another level count");
     }
 
     #[test]

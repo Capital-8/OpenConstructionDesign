@@ -7,6 +7,8 @@
  "tagt.usual": "Zwykły tekst etykiety",
  "tagt.default": "Nowe etykiety kategorii otrzymują ten typ",
  "tagt.used": "Etykiety tego typu: {n}. Zmiana jest widoczna we wszystkich.",
+ "tagt.delete_ask": "Usunąć „{name}”? Etykiety tego typu: {n}. Znów pokażą tekst wbudowany.",
+ "tagt.builtin_hint": "Tekstu wbudowanego nie można zmienić. Dla własnego tekstu utwórz nowy typ.",
  "tagt.line": "Wiersz {n}",
  "tagt.add_part": "Dodaj parametr",
  "tagt.prefix": "Przedrostek",

@@ -9,6 +9,7 @@
  "dim_style.unset": "Prema normi crteža",
  "dim_style.new": "Novi stil",
  "dim_style.delete": "Izbriši stil",
+ "dim_style.delete_ask": "Izbrisati „{name}“? Kote s ovim stilom: {n}. Ponovno slijede normu crteža.",
  "dim_style.now": "Nove kote",
  "dim_style.now_tip": "Stil koji dobivaju nove kote. Stilovi se stvaraju u svojstvima odabrane kote.",
  "dim_style.chains": "Vanjske kote",

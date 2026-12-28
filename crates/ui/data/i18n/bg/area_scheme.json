@@ -8,6 +8,8 @@
  "area_scheme.draw": "Начертай площ",
  "area_scheme.overlap": "Контурът се застъпва с площта „{name}“",
  "area_scheme.auto": "Площ {n}",
+ "area_scheme.delete_ask": "Да се изтрие ли „{name}“? Площите ѝ на всички нива също се изтриват.",
+ "area_scheme.empty": "На това ниво още няма площи. Начертайте първата.",
  "hint.scheme_area.first": "Първа точка от контура на площта",
  "hint.scheme_area.pick": "Щракнете в затворен контур от стени, за да създадете площта",
  "tool.scheme_area": "Площ от схемата"

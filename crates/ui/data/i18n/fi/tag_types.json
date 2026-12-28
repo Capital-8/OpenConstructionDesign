@@ -7,6 +7,8 @@
  "tagt.usual": "Tavallinen tunnisteteksti",
  "tagt.default": "Luokan uudet tunnisteet saavat tämän tyypin",
  "tagt.used": "Tämän tyypin tunnisteita: {n}. Muutos näkyy kaikissa.",
+ "tagt.delete_ask": "Poistetaanko “{name}”? Tämän tyypin tunnisteita: {n}. Ne näyttävät taas sisäisen tekstin.",
+ "tagt.builtin_hint": "Sisäistä tekstiä ei voi muuttaa. Luo omalle tekstille uusi tyyppi.",
  "tagt.line": "Rivi {n}",
  "tagt.add_part": "Lisää parametri",
  "tagt.prefix": "Etuliite",

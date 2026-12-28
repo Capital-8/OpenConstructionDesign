@@ -8,6 +8,8 @@
  "area_scheme.draw": "Vẽ vùng",
  "area_scheme.overlap": "Đường bao chồng lên vùng \"{name}\"",
  "area_scheme.auto": "Vùng {n}",
+ "area_scheme.delete_ask": "Xóa “{name}”? Các vùng của nó ở mọi cao độ cũng bị xóa.",
+ "area_scheme.empty": "Cao độ này chưa có vùng nào. Hãy vẽ vùng đầu tiên.",
  "hint.scheme_area.first": "Điểm đầu tiên của đường bao vùng",
  "hint.scheme_area.pick": "Nhấp vào trong vòng tường kín để tạo vùng",
  "tool.scheme_area": "Vùng của sơ đồ"

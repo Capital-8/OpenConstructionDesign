@@ -46,6 +46,36 @@ fn a_layer_table_is_saved_in_one_undo_step() {
 }
 
 #[test]
+fn an_edited_layer_table_is_not_lost_without_an_answer() {
+    use kit::Unsaved::{Discard, Keep, Save};
+    use layers_ui::Next;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut w = LayersWin::new(&ed, false);
+    assert!(!w.close(), "nothing edited: it closes at once");
+    let standard = w.table.clone();
+    w.table.rows[2].name = "Walls".into();
+    let mine = w.table.clone();
+    for next in [Next::Close, Next::Take(standard.clone())] {
+        assert!(w.leave(next) && w.ask.is_some());
+        assert!(w.answer(&mut ed, false, Keep) && w.ask.is_none());
+        assert_eq!(w.table, mine);
+    }
+    assert_eq!(io::dwg_layers(&ed.model).unwrap(), None, "nothing was written");
+    // a refused save keeps window and table
+    w.table.rows[2].name = "a/b".into();
+    assert!(w.close() && w.answer(&mut ed, false, Save));
+    assert_eq!(w.table.rows[2].name, "a/b");
+    w.table = mine.clone();
+    assert!(w.close() && !w.answer(&mut ed, false, Save), "saved and closed");
+    assert_eq!(io::dwg_layers(&ed.model).unwrap(), Some(mine.clone()));
+    // a loaded table replaces the edits after Discard, and is itself not saved yet
+    w.table.rows[0].name = "Edited".into();
+    assert!(w.leave(Next::Take(standard.clone())) && w.answer(&mut ed, false, Discard));
+    assert_eq!(w.table, standard);
+    assert!(w.dirty());
+}
+
+#[test]
 fn a_wrong_layer_file_is_named_in_the_language_of_the_window() {
     use ddc_io::sheets::{LayerFileError as E, LayerTable};
     let row = |r: &str| format!(r#"{{"format":"ocd.dwg_layers","version":1,"rows":[{r}]}}"#);

@@ -28,6 +28,7 @@
  "share.retry": "Opnieuw proberen",
  "share.copied": "Gekopieerd",
  "share.failed": "De afbeelding kon niet worden gemaakt: {why}",
+ "share.not_ready": "De afbeelding is nog niet klaar",
  "share.clipboard_failed": "Niet gekopieerd: {why}",
  "cmd.view3d.share": "Afbeelding delen…",
  "cmd.view3d.share.desc": "Tekent de 3D-weergave in een kant-en-klaar formaat om op te slaan of te kopiëren. Er wordt niets geüpload.",

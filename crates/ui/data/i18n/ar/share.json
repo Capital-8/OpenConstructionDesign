@@ -28,6 +28,7 @@
  "share.retry": "إعادة المحاولة",
  "share.copied": "تم النسخ",
  "share.failed": "تعذّر إنشاء الصورة: {why}",
+ "share.not_ready": "الصورة ليست جاهزة بعد",
  "share.clipboard_failed": "لم يتم النسخ: {why}",
  "cmd.view3d.share": "مشاركة صورة…",
  "cmd.view3d.share.desc": "يرسم العرض ثلاثي الأبعاد بشكل جاهز للحفظ أو النسخ. لا يتم رفع أي شيء.",

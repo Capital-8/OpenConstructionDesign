@@ -168,6 +168,27 @@ fn buttons(ui: &mut egui::Ui, has: bool) -> (bool, bool) {
     .inner
 }
 
+/// The question before the shown style goes; true when it is to go. `pressed`: the delete button.
+fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: usize, pressed: bool) -> bool {
+    let key = egui::Id::new("props.dim_style.ask_delete");
+    let Some(s) = shown.filter(|s| pressed || ui.data(|d| d.get_temp::<i64>(key)) == Some(s.id)) else {
+        ui.data_mut(|d| d.remove::<i64>(key));
+        return false;
+    };
+    ui.data_mut(|d| d.insert_temp(key, s.id));
+    ui_kit::warn_note(ui, crate::tr("dim_style.delete_ask", &[("name", &s.name), ("n", &users.to_string())]));
+    let th = ddc_ui::theme::of(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        let yes = ui_kit::confirm_danger_button(ui, t("dim_style.delete"), true).clicked();
+        let no = ddc_ui::widgets::Button::quiet(&t("sheet_tools.keep")).show(ui, &th).clicked();
+        if yes || no {
+            ui.data_mut(|d| d.remove::<i64>(key));
+        }
+        yes
+    })
+    .inner
+}
+
 fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
     if !ui_kit::heading(ui, &t("dim_style.title")) {
         return;
@@ -187,7 +208,8 @@ fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
             ui_kit::kv(ui, &t("dim_style.users"), seen.dim_users.to_string());
         }
     });
-    let (new, del) = buttons(ui, shown.is_some());
+    let (new, pressed) = buttons(ui, shown.is_some());
+    let del = ask_delete(ui, shown, seen.dim_users, pressed);
     let (dims, chains) = (seen.dims.clone(), seen.chains.clone());
     if let Some(c) = choice {
         run(ed, move |m| m.set_dim_style(c, &dims, &chains).map(|_| ()));

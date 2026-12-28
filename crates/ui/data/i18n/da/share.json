@@ -28,6 +28,7 @@
  "share.retry": "Prøv igen",
  "share.copied": "Kopieret",
  "share.failed": "Billedet kunne ikke laves: {why}",
+ "share.not_ready": "Billedet er ikke klar endnu",
  "share.clipboard_failed": "Ikke kopieret: {why}",
  "cmd.view3d.share": "Del billede…",
  "cmd.view3d.share.desc": "Tegner 3D-visningen i et færdigt format til at gemme eller kopiere. Intet uploades.",

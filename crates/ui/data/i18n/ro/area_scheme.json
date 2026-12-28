@@ -8,6 +8,8 @@
  "area_scheme.draw": "Desenează aria",
  "area_scheme.overlap": "Conturul se suprapune cu aria „{name}”",
  "area_scheme.auto": "Aria {n}",
+ "area_scheme.delete_ask": "Ștergi „{name}”? Se șterg și ariile de la toate nivelurile.",
+ "area_scheme.empty": "Nu există încă arii la acest nivel. Desenează prima arie.",
  "hint.scheme_area.first": "Primul punct al conturului ariei",
  "hint.scheme_area.pick": "Faceți clic în interiorul unui contur închis de pereți pentru a crea aria",
  "tool.scheme_area": "Arie din schemă"

@@ -468,6 +468,8 @@ const WINDOWS_6: &[Window] = &[
     ("pen_sets", || pen_sets(AR)),
     ("sheet_numbers", || sheet_numbers(AR)),
     ("dwg_layers", || dwg_layers(AR)),
+    ("tag_types", || tag_types(AR)),
+    ("share_picture", || share_picture(AR)),
     ("versions_window", || versions_window(AR)),
 ];
 

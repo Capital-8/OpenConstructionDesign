@@ -28,6 +28,7 @@
  "share.retry": "Thử lại",
  "share.copied": "Đã sao chép",
  "share.failed": "Không tạo được ảnh: {why}",
+ "share.not_ready": "Ảnh chưa sẵn sàng",
  "share.clipboard_failed": "Chưa sao chép: {why}",
  "cmd.view3d.share": "Chia sẻ ảnh…",
  "cmd.view3d.share.desc": "Vẽ khung nhìn 3D theo khổ dựng sẵn để lưu hoặc sao chép. Không có gì được tải lên.",
