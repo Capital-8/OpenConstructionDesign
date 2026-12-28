@@ -47,6 +47,8 @@
  "sched.col.net_area": "Бөлменің таза ауданы",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "Қабырға басынан",
+ "sched.col.from_room": "Қай бөлмеден",
+ "sched.col.to_room": "Қай бөлмеге",
  "sched.col.windows": "Терезелер",
  "sched.col.number": "Нөмірі",
  "sched.col.structural": "Жүк көтеретін",

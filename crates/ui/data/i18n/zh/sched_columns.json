@@ -47,6 +47,8 @@
  "sched.col.net_area": "房间净面积",
  "sched.col.perimeter": "周长",
  "sched.col.along": "自墙起点",
+ "sched.col.from_room": "来自房间",
+ "sched.col.to_room": "通向房间",
  "sched.col.windows": "窗",
  "sched.col.number": "数量",
  "sched.col.structural": "承重",

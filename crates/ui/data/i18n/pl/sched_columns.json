@@ -47,6 +47,8 @@
  "sched.col.net_area": "Powierzchnia netto pomieszczenia",
  "sched.col.perimeter": "Obwód",
  "sched.col.along": "Od początku ściany",
+ "sched.col.from_room": "Z pomieszczenia",
+ "sched.col.to_room": "Do pomieszczenia",
  "sched.col.windows": "Okna",
  "sched.col.number": "Numer",
  "sched.col.structural": "Nośny",

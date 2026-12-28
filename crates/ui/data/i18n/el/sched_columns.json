@@ -47,6 +47,8 @@
  "sched.col.net_area": "Καθαρό εμβαδόν χώρου",
  "sched.col.perimeter": "Περίμετρος",
  "sched.col.along": "Από την αρχή του τοίχου",
+ "sched.col.from_room": "Από χώρο",
+ "sched.col.to_room": "Προς χώρο",
  "sched.col.windows": "Παράθυρα",
  "sched.col.number": "Αριθμός",
  "sched.col.structural": "Φέρον",

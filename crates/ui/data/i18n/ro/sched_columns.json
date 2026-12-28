@@ -47,6 +47,8 @@
  "sched.col.net_area": "Suprafața netă a încăperii",
  "sched.col.perimeter": "Perimetru",
  "sched.col.along": "De la începutul peretelui",
+ "sched.col.from_room": "Din încăpere",
+ "sched.col.to_room": "În încăpere",
  "sched.col.windows": "Ferestre",
  "sched.col.number": "Număr",
  "sched.col.structural": "Portant",

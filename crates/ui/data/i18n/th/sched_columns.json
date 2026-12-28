@@ -47,6 +47,8 @@
  "sched.col.net_area": "พื้นที่สุทธิของห้อง",
  "sched.col.perimeter": "เส้นรอบรูป",
  "sched.col.along": "จากจุดเริ่มผนัง",
+ "sched.col.from_room": "จากห้อง",
+ "sched.col.to_room": "ไปห้อง",
  "sched.col.windows": "หน้าต่าง",
  "sched.col.number": "หมายเลข",
  "sched.col.structural": "รับน้ำหนัก",

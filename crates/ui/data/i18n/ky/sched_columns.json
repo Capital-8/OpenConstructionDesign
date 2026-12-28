@@ -47,6 +47,8 @@
  "sched.col.net_area": "Бөлмөнүн таза аянты",
  "sched.col.perimeter": "Периметри",
  "sched.col.along": "Дубалдын башынан",
+ "sched.col.from_room": "Кайсы бөлмөдөн",
+ "sched.col.to_room": "Кайсы бөлмөгө",
  "sched.col.windows": "Терезелер",
  "sched.col.number": "Номери",
  "sched.col.structural": "Көтөргүч",

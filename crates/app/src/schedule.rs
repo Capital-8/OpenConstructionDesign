@@ -10,6 +10,7 @@ pub mod group;
 pub mod multi;
 pub mod multi_ui;
 pub mod recipes;
+pub mod room_cols;
 pub mod rules;
 pub mod ui;
 pub mod views;
@@ -993,6 +994,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
         phases: vec![],
     };
     extra::extend(ed, &mut tb, lang);
+    room_cols::extend(ed, &mut tb, lang, level);
     tb
 }
 

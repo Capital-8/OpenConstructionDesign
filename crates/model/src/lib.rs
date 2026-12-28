@@ -755,7 +755,7 @@ pub use rebar::{
 };
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
-pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, HAND_SIDES};
+pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, RoomPair, HAND_SIDES};
 pub use rooms::{region_holder, room_closers, room_gaps, Boundary, GapSearch, RoomQty, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};

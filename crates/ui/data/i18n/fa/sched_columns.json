@@ -47,6 +47,8 @@
  "sched.col.net_area": "مساحت خالص اتاق",
  "sched.col.perimeter": "محیط",
  "sched.col.along": "از ابتدای دیوار",
+ "sched.col.from_room": "از اتاق",
+ "sched.col.to_room": "به اتاق",
  "sched.col.windows": "پنجره‌ها",
  "sched.col.number": "شماره",
  "sched.col.structural": "باربر",

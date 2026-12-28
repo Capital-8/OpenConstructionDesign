@@ -47,6 +47,8 @@
  "sched.col.net_area": "Нетна площ на помещението",
  "sched.col.perimeter": "Периметър",
  "sched.col.along": "От началото на стената",
+ "sched.col.from_room": "От помещение",
+ "sched.col.to_room": "Към помещение",
  "sched.col.windows": "Прозорци",
  "sched.col.number": "Номер",
  "sched.col.structural": "Носещ",

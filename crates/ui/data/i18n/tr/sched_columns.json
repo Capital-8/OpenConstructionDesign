@@ -47,6 +47,8 @@
  "sched.col.net_area": "Oda net alanı",
  "sched.col.perimeter": "Çevre",
  "sched.col.along": "Duvar başlangıcından",
+ "sched.col.from_room": "Çıkılan mahal",
+ "sched.col.to_room": "Girilen mahal",
  "sched.col.windows": "Pencereler",
  "sched.col.number": "Numara",
  "sched.col.structural": "Taşıyıcı",

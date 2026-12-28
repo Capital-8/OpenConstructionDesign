@@ -3325,6 +3325,8 @@
 "save_guard.refuse.foreign": "c1784eb9",
 "sb.more.desc": "8539a3cc",
 "sb.more.title": "001ced98",
+"sched.col.from_room": "aa49f27c",
+"sched.col.to_room": "59a66ba7",
 "schm.ambiguous_header": "47526dae",
 "schm.bad_formula": "0f971f9f",
 "schm.col.cat": "b2c791b8",

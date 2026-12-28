@@ -47,6 +47,8 @@
  "sched.col.net_area": "Čistá plocha místnosti",
  "sched.col.perimeter": "Obvod",
  "sched.col.along": "Od začátku stěny",
+ "sched.col.from_room": "Z místnosti",
+ "sched.col.to_room": "Do místnosti",
  "sched.col.windows": "Okna",
  "sched.col.number": "Číslo",
  "sched.col.structural": "Nosný",

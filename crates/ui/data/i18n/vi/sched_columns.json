@@ -47,6 +47,8 @@
  "sched.col.net_area": "Diện tích thông thủy của phòng",
  "sched.col.perimeter": "Chu vi",
  "sched.col.along": "Từ đầu tường",
+ "sched.col.from_room": "Từ phòng",
+ "sched.col.to_room": "Đến phòng",
  "sched.col.windows": "Cửa sổ",
  "sched.col.number": "Số",
  "sched.col.structural": "Chịu lực",

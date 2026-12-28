@@ -47,6 +47,8 @@
  "sched.col.net_area": "Neto površina prostorije",
  "sched.col.perimeter": "Opseg",
  "sched.col.along": "Od početka zida",
+ "sched.col.from_room": "Iz prostorije",
+ "sched.col.to_room": "U prostoriju",
  "sched.col.windows": "Prozori",
  "sched.col.number": "Broj",
  "sched.col.structural": "Nosivo",

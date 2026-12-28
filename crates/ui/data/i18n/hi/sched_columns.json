@@ -47,6 +47,8 @@
  "sched.col.net_area": "कमरे का शुद्ध क्षेत्रफल",
  "sched.col.perimeter": "परिधि",
  "sched.col.along": "दीवार की शुरुआत से",
+ "sched.col.from_room": "कमरे से",
+ "sched.col.to_room": "कमरे तक",
  "sched.col.windows": "खिड़कियाँ",
  "sched.col.number": "संख्या",
  "sched.col.structural": "भार-वहन",

@@ -47,6 +47,8 @@
  "sched.col.net_area": "Xonaning sof maydoni",
  "sched.col.perimeter": "Perimetr",
  "sched.col.along": "Devor boshidan",
+ "sched.col.from_room": "Qaysi xonadan",
+ "sched.col.to_room": "Qaysi xonaga",
  "sched.col.windows": "Derazalar",
  "sched.col.number": "Raqami",
  "sched.col.structural": "Tashuvchi",

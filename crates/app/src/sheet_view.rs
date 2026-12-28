@@ -527,7 +527,8 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
 
 /// A schedule as it is read on paper: rows numbered from one instead of by the ids the model
 /// keeps, no references that only name such an id, no phase column that says nothing: demolition
-/// shows whenever anything is demolished, and then so does the phase of creation.
+/// shows whenever anything is demolished, and then so does the phase of creation. The rooms of
+/// a door or window print in a schedule view, whose columns are chosen, not here.
 pub(crate) fn on_paper(tb: &mut schedule::Table) {
     for (k, r) in tb.rows.iter_mut().enumerate() {
         for (v, c) in r.vals.iter_mut().zip(&tb.cols) {
@@ -552,7 +553,8 @@ pub(crate) fn on_paper(tb: &mut schedule::Table) {
             let silent = !demolished
                 && (c.key == schedule::extra::PH_DEMOLISHED
                     || c.key == schedule::extra::PH_CREATED && same(j));
-            !(openings && (c.key == "wall" || c.key == "along") || silent)
+            let rooms = schedule::room_cols::KEYS.contains(&c.key.as_str());
+            !(openings && (c.key == "wall" || c.key == "along" || rooms) || silent)
         })
         .collect();
     let mut on = keep.iter();

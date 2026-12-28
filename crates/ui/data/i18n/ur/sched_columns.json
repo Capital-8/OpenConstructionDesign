@@ -47,6 +47,8 @@
  "sched.col.net_area": "کمرے کا خالص رقبہ",
  "sched.col.perimeter": "پیری میٹر",
  "sched.col.along": "دیوار کے آغاز سے",
+ "sched.col.from_room": "کمرے سے",
+ "sched.col.to_room": "کمرے تک",
  "sched.col.windows": "کھڑکیاں",
  "sched.col.number": "نمبر",
  "sched.col.structural": "لوڈ بیئرنگ",
