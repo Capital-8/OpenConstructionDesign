@@ -11,7 +11,7 @@ use ddc_ui::theme::Role;
 use ddc_ui::Catalog;
 use egui::Ui;
 
-fn money(cat: &Catalog, v: f64) -> String {
+pub(super) fn money(cat: &Catalog, v: f64) -> String {
     crate::units::fmt_num_lang(v, 2, cat.lang)
 }
 

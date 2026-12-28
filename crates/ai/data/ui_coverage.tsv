@@ -12,6 +12,7 @@ ai.mcp_revoke	session	-	revokes MCP client access
 ai.mcp_settings	dialog	-	opens MCP settings
 ai.next_change	nav	-	jumps to next change in draft
 ai.panel	dialog	-	toggles AI panel
+ai.family_similar	dialog	-	opens the library to describe a family like the selected one
 ai.receipt_undo	session	-	undoes last AI receipt
 ai.reject	session	-	discards AI draft
 ai.settings	dialog	-	opens AI settings
