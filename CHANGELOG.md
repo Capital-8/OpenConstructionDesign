@@ -81,10 +81,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Generator
 
-- The second stair of a long building or wing stands at the far end, and a third one is added where the stairs would be too narrow with one of them lost.
-- The opening over a stair ends at its top step. A stair in the middle of a deep floor can reach the street by a narrow protected passage.
+- The opening over a stair ends at its top step.
 - Kitchen appliances and small rooms are no longer left without power.
-- Supply air branches keep away from the WCs of the storey above where possible.
 - The layer to falls of a flat roof is named a screed and is no longer counted as concrete.
 
 ### Right-to-left languages and texts
