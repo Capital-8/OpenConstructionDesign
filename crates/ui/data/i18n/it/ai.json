@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Incolla la chiave: va nell'archivio sicuro del sistema",
  "ai.settings.key_remove": "Rimuovi la chiave",
  "ai.settings.key_store_failed": "Impossibile salvare la chiave nell'archivio sicuro del sistema",
+ "ai.settings.key_delete_failed": "Impossibile eliminare la chiave dall'archivio sicuro del sistema: è ancora su questo computer. La connessione resta nell'elenco: riprovare",
  "ai.settings.key_held": "Questa chiave era nell'indirizzo del servizio e l'archivio sicuro non l'ha accettata. Viene conservata solo fino alla chiusura dell'app ed è stata rimossa dal file su disco: dopo un riavvio, inseriscila di nuovo. Salva riprova con l'archivio",
  "ai.settings.profiles_archived": "Il file delle connessioni salvate non si è potuto leggere. È stato spostato in {path} con il testo simile a chiavi mascherato; può contenere ancora una chiave, quindi eliminalo quando non ti serve più. Le connessioni ripartono vuote: aggiungile di nuovo",
  "ai.settings.profiles_archived_raw": "Il file delle connessioni salvate non si è potuto leggere. È stato spostato in {path}, ma il mascheramento delle chiavi è fallito: potrebbe contenere chiavi in chiaro, quindi eliminalo quando non ti serve più. Le connessioni ripartono vuote: aggiungile di nuovo",

@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Lipește cheia: ajunge în depozitul securizat al sistemului",
  "ai.settings.key_remove": "Elimină cheia",
  "ai.settings.key_store_failed": "Cheia nu a putut fi salvată în depozitul securizat al sistemului",
+ "ai.settings.key_delete_failed": "Cheia nu a putut fi ștearsă din depozitul securizat al sistemului și se află încă pe acest computer. Conexiunea rămâne în listă: încercați din nou",
  "ai.settings.key_held": "Această cheie era în adresa serviciului, iar depozitul securizat nu a putut-o prelua. Este păstrată doar până la închiderea aplicației și a fost eliminată din fișierul de pe disc: după o repornire, introdu-o din nou. Salvează încearcă din nou depozitul",
  "ai.settings.profiles_archived": "Fișierul cu conexiunile salvate nu a putut fi citit. A fost mutat în {path}, cu textele asemănătoare cheilor mascate; poate conține încă o cheie, așa că șterge-l când nu mai ai nevoie de el. Conexiunile încep goale: adaugă-le din nou",
  "ai.settings.profiles_archived_raw": "Fișierul cu conexiunile salvate nu a putut fi citit. A fost mutat în {path}, dar mascarea cheilor a eșuat: poate conține chei în text clar, așa că șterge-l când nu mai ai nevoie de el. Conexiunile încep goale: adaugă-le din nou",

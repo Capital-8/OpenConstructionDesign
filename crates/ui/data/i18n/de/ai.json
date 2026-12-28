@@ -189,6 +189,7 @@
  "ai.settings.key_hint": "Schlüssel einfügen: er wird im sicheren Speicher des Systems abgelegt",
  "ai.settings.key_remove": "Schlüssel entfernen",
  "ai.settings.key_store_failed": "Der Schlüssel konnte nicht im sicheren Speicher des Systems gespeichert werden",
+ "ai.settings.key_delete_failed": "Der Schlüssel konnte nicht aus dem sicheren Speicher des Systems gelöscht werden und liegt noch auf diesem Computer. Die Verbindung bleibt in der Liste: erneut versuchen",
  "ai.settings.key_held": "Dieser Schlüssel stand in der Dienstadresse, und der sichere Speicher hat ihn nicht übernommen. Er wird nur bis zum Schließen der App gehalten und wurde aus der Datei auf dem Datenträger entfernt: nach einem Neustart erneut eingeben. Speichern versucht den Speicher erneut",
  "ai.settings.profiles_archived": "Die gespeicherte Verbindungsdatei konnte nicht gelesen werden. Sie wurde nach {path} verschoben, schlüsselähnlicher Text ist maskiert; sie kann noch einen Schlüssel enthalten, daher löschen, sobald nicht mehr gebraucht. Verbindungen beginnen leer: neu anlegen",
  "ai.settings.profiles_archived_raw": "Die gespeicherte Verbindungsdatei konnte nicht gelesen werden. Sie wurde nach {path} verschoben, aber das Maskieren der Schlüssel ist fehlgeschlagen: Sie kann Schlüssel im Klartext enthalten; löschen, sobald nicht mehr gebraucht. Verbindungen beginnen leer: neu anlegen",

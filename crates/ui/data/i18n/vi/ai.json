@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Dán khóa: khóa sẽ được lưu vào kho bảo mật của hệ thống",
  "ai.settings.key_remove": "Xóa khóa",
  "ai.settings.key_store_failed": "Không thể lưu khóa vào kho bảo mật của hệ thống",
+ "ai.settings.key_delete_failed": "Không thể xóa khóa khỏi kho bảo mật của hệ thống và khóa vẫn còn trên máy tính này. Kết nối vẫn ở trong danh sách: hãy thử lại",
  "ai.settings.key_held": "Khóa này nằm trong địa chỉ dịch vụ và kho bảo mật không nhận được nó. Nó chỉ được giữ đến khi ứng dụng đóng và đã được xóa khỏi tệp trên đĩa: sau khi khởi động lại, hãy nhập lại. Lưu sẽ thử kho bảo mật lần nữa",
  "ai.settings.profiles_archived": "Không đọc được tệp kết nối đã lưu. Tệp đã được chuyển tới {path} với nội dung giống khóa đã che; có thể vẫn chứa khóa, vì vậy hãy xóa khi không cần nữa. Kết nối bắt đầu trống: hãy thêm lại",
  "ai.settings.profiles_archived_raw": "Không đọc được tệp kết nối đã lưu. Tệp đã được chuyển tới {path}, nhưng che khóa thất bại: có thể còn khóa dạng văn bản thường, vì vậy hãy xóa khi không cần nữa. Kết nối bắt đầu trống: hãy thêm lại",

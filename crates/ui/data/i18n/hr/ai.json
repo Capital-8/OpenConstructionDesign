@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Zalijepi ključ: ide u sigurnu pohranu sustava",
  "ai.settings.key_remove": "Ukloni ključ",
  "ai.settings.key_store_failed": "Ključ se nije mogao spremiti u sigurnu pohranu sustava",
+ "ai.settings.key_delete_failed": "Ključ se nije mogao izbrisati iz sigurne pohrane sustava i još je na ovom računalu. Veza ostaje na popisu: pokušajte ponovno",
  "ai.settings.key_held": "Ovaj ključ bio je u adresi servisa, a sigurna pohrana ga nije prihvatila. Čuva se samo dok aplikacija ne bude zatvorena i uklonjen je iz datoteke na disku: nakon ponovnog pokretanja unesi ga ponovno. Spremanje ponovno pokušava pohranu",
  "ai.settings.profiles_archived": "Datoteka spremljenih veza nije se mogla pročitati. Premještena je u {path} s maskiranim tekstom sličnim ključevima; i dalje može sadržavati ključ, zato je obriši kad ti više ne treba. Veze počinju prazne: dodaj ih ponovno",
  "ai.settings.profiles_archived_raw": "Datoteka spremljenih veza nije se mogla pročitati. Premještena je u {path}, ali maskiranje ključeva nije uspjelo: može sadržavati ključeve u običnom tekstu, zato je obriši kad ti više ne treba. Veze počinju prazne: dodaj ih ponovno",

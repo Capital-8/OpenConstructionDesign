@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Kalitni joylashtiring: u tizimning xavfsiz omboriga boradi",
  "ai.settings.key_remove": "Kalitni olib tashlash",
  "ai.settings.key_store_failed": "Kalitni tizimning xavfsiz omboriga saqlab bo'lmadi",
+ "ai.settings.key_delete_failed": "Kalitni tizimning xavfsiz omboridan o'chirib bo'lmadi, u hali ham shu kompyuterda. Ulanish ro'yxatda qoladi: qayta urinib ko'ring",
  "ai.settings.key_held": "Bu kalit servis manzilida edi va xavfsiz omborga saqlanmadi. U faqat ilova yopilguncha saqlanadi va diskdagi fayldan olib tashlandi: qayta ishga tushirgandan keyin uni qaytadan kiriting. Saqlash omborga yana urinib ko'radi",
  "ai.settings.profiles_archived": "Saqlangan ulanishlar fayli o'qilmadi. U {path} ga ko'chirildi, kalitga o'xshash matn yashirilgan; unda hali kalit bo'lishi mumkin, shuning uchun kerak bo'lmaganda uni o'chiring. Ulanishlar bo'sh boshlanadi: ularni qaytadan qo'shing",
  "ai.settings.profiles_archived_raw": "Saqlangan ulanishlar fayli o'qilmadi. U {path} ga ko'chirildi, lekin kalitlarni yashirish amalga oshmadi: ochiq matnda kalitlar bo'lishi mumkin, shuning uchun kerak bo'lmaganda uni o'chiring. Ulanishlar bo'sh boshlanadi: ularni qaytadan qo'shing",
