@@ -1066,14 +1066,20 @@ impl Editor {
         Some((h, Placed { sill: o.sill + w.base_offset, ..*o }))
     }
 
-    /// `key` with the door, window or opening it is about: "Window #5: placed".
+    /// `key` with the door, window or opening it is about, by its mark where it has one:
+    /// "Window W-01: placed", else "Window #5: placed".
     fn opening_said(&self, key: &str, id: i64) -> String {
         let what = match self.opening(id).map(|o| o.kind) {
             Some(Kind::Door) => "props.door",
             Some(Kind::Window) => "props.window",
             _ => "core_tools.void",
         };
-        crate::tr(key, &[("what", &crate::tr(what, &[])), ("id", &id.to_string())])
+        let what = crate::tr(what, &[]);
+        let mark = self.model.mark(ddc_model::TagHost::Opening(id)).unwrap_or_default();
+        if mark.is_empty() {
+            return crate::tr(key, &[("what", &what), ("id", &id.to_string())]);
+        }
+        crate::tr(key, &[("what", &what)]).replace("#{id}", &mark).replace("{id}", &mark)
     }
 
     pub fn opening(&self, id: i64) -> Option<&Placed> {
@@ -3878,6 +3884,31 @@ mod tests {
         assert!(s.starts_with(&done), "{s}");
         assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
         assert!(matches!(e.undo.last(), Some(Cmd::UpdateOpening(..))));
+    }
+
+    #[test]
+    fn a_marked_opening_is_named_by_its_mark() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let t = e.types[1].id;
+        let w = e
+            .model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: e.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        e.reload().unwrap();
+        let spec = OpSpec { wall: w, along: 2.0, ty: OpeningType::door(), flip: Flip::default() };
+        let id = e.apply_add_opening(&spec).unwrap();
+        e.model.set_mark(ddc_model::TagHost::Opening(id), "D-07").unwrap();
+        e.reload().unwrap();
+        let said = e.opening_said("edst.opening_changed", id);
+        assert!(said.contains("D-07") && !said.contains('#'), "{said}");
     }
 
     #[test]
