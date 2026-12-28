@@ -1,0 +1,7 @@
+# The ERP tab, state: linked, window 1920x1080 (made-up project, nobody is asked)
+size 1920x1080
+sample-demo house
+erp-status-demo linked
+tab erp
+frames 8
+shot linked-1920.png
