@@ -694,7 +694,9 @@ impl Model {
 
     pub fn update_ceiling(&mut self, id: i64, s: &CeilingSpec) -> Result<(), Error> {
         check_ceiling(&self.db, s, Some(id))?;
-        self.op("ceiling_edit", |db| {
+        // ducts and cables stay on the devices that hang from it
+        let hung = self.hung_on(crate::Target::Ceiling(id))?;
+        self.keep_joined("ceiling_edit", &hung, |m| m.op("ceiling_edit", |db| {
             if db.query_row("SELECT count(*) FROM ceiling WHERE id=?1", [id], |r| {
                 r.get::<_, i64>(0)
             })? == 0
@@ -707,7 +709,7 @@ impl Model {
                 .restore(db, "ceiling_vertex", "ceiling", id)?;
             write_ceiling(db, s, Some(id))?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     /// Deletes a ceiling with its outline and the components hung from it.
