@@ -591,7 +591,8 @@ async fn bench_async(
     let info = rig.info.clone();
     let device_ms = t_dev.elapsed().as_secs_f64() * 1000.0;
     let t0 = Instant::now();
-    let mut renderer = Renderer::new(&rig.device, rig.targets(), scene);
+    // the constructor of the app's window: a software adapter starts on the lean programs
+    let mut renderer = Renderer::new_on(&rig.device, rig.targets(), scene, &info);
     renderer.set_occlusion(&rig.device, info.backend != wgpu::Backend::Gl);
     renderer.set_adapter(&info);
     renderer.redraw_at_rest = true;
@@ -698,6 +699,41 @@ mod tests {
         assert_eq!(crate::renderer::Work { ghosts: 0, lines: hidden.lines, ..focus }, hidden);
         assert!(focus.lines <= hidden.lines, "no ground grid: {focus:?} {hidden:?}");
         assert!((1..=2).contains(&built), "{built} pipelines");
+    }
+
+    /// The full-screen gate of the edge lines runs only in frames that draw edges: a big model in
+    /// motion has none, a resting one has them all.
+    #[test]
+    fn the_line_gate_costs_nothing_while_a_big_model_moves() {
+        let scene = generate(&spec(3000));
+        let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (320, 200), Quality::Off, VisualStyle::ShadedEdges));
+        let rig = match made {
+            Ok(r) => r,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
+        let mut info = rig.info.clone();
+        info.device_type = wgpu::DeviceType::Cpu;
+        r.set_adapter(&info);
+        r.set_fx(Some(FrameFx { edges: true, ..FrameFx::from_quality(Quality::Off) }));
+        r.redraw_at_rest = true;
+        r.chunks.cfg.big_tris = 0;
+        r.chunks.sync(&rig.device, &scene);
+        let mut cam = OrbitCamera::default();
+        cam.fit(&scene.bounds.unwrap(), 1.6);
+        rig.settle(&mut r, &cam);
+        rig.frame(&mut r, &cam);
+        assert!(r.chunks.has_edges() && r.work().gate == 1, "at rest: {:?}", r.work());
+        for _ in 0..3 {
+            cam.orbit(0.5, 0.0);
+            rig.frame(&mut r, &cam);
+            let w = r.work();
+            assert!(r.chunks.frame_stats().moving && w.faces > 0, "{w:?}");
+            assert_eq!(w.gate, 0, "{w:?}");
+        }
+        rig.settle(&mut r, &cam);
+        rig.frame(&mut r, &cam);
+        assert_eq!(r.work().gate, 1, "at rest again");
     }
 
     /// A refused ghost pipeline is remembered: the frames after it do not ask the device again.

@@ -3259,6 +3259,11 @@ impl Chunks {
         n
     }
 
+    /// Any chunk of this frame is drawn with its edges.
+    pub(crate) fn has_edges(&self) -> bool {
+        self.visible.iter().any(|d| d.edges)
+    }
+
     pub fn has_glass(&self) -> bool {
         self.visible
             .iter()
