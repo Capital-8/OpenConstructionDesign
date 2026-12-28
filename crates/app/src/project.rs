@@ -166,6 +166,23 @@ fn written_since_note(work: &Path, project: &Path) -> bool {
     }
 }
 
+#[cfg(test)]
+thread_local!(static KEEP_FAILS: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") });
+
+/// Test seam: the named step around a kept copy fails on this thread ("" none).
+#[cfg(test)]
+pub(crate) fn keep_fails_at(step: &'static str) {
+    KEEP_FAILS.set(step);
+}
+
+fn keep_step<T>(_step: &str, run: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
+    #[cfg(test)]
+    if KEEP_FAILS.get() == _step {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    run()
+}
+
 /// Kept versions of one project the program may still remove once newer ones exist.
 const KEPT_MAX: usize = 5;
 
@@ -204,7 +221,7 @@ fn write_record(record: &Path, lines: &[(String, PathBuf)]) {
         let _ = std::fs::create_dir_all(d);
     }
     if std::fs::write(&tmp, text).is_ok() {
-        let _ = std::fs::rename(&tmp, record);
+        let _ = keep_step("rename", || std::fs::rename(&tmp, record));
     }
 }
 
@@ -225,7 +242,9 @@ fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std:
     // a save that failed after keeping it, run again; pruning leaves gaps in the numbers
     let same = format!("{stem}.kept-{at}");
     let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    for p in std::fs::read_dir(dir)?.flatten().map(|e| e.path()) {
+    // a folder that cannot be listed still takes the copy
+    let listed = keep_step("list", || std::fs::read_dir(dir)).into_iter().flatten().flatten();
+    for p in listed.map(|e| e.path()) {
         let named = p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&same));
         if named && std::fs::read(&p).is_ok_and(|old| old == new) {
             return Ok(target.with_file_name(p.file_name().unwrap_or_default()));
@@ -240,7 +259,11 @@ fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std:
         }
         n += 1;
     };
-    std::fs::copy(target, &kept)?;
+    if let Err(e) = keep_step("create", || std::fs::copy(target, &kept)) {
+        // half a copy is no version, and on a full disk it takes the save's room
+        let _ = std::fs::remove_file(&kept);
+        return Err(e);
+    }
     let Some(record) = record else {
         return Ok(kept);
     };
@@ -264,7 +287,7 @@ fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std:
             return true;
         };
         if std::fs::read(p).is_ok_and(|b| content_of(&b) == *content) {
-            let _ = std::fs::remove_file(p);
+            let _ = keep_step("delete", || std::fs::remove_file(p));
         }
         false
     });
@@ -1192,7 +1215,12 @@ impl Editor {
             Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
             Err(LockError::Io(e)) => return Err(e.into()),
         };
-        self.keep_outside_version(target)?;
+        // no copy is no reason to leave the person's work unsaved
+        if let Err(e) = self.keep_outside_version(target) {
+            let text = crate::tr("project.outside_not_kept", &[("why", &e.to_string())]);
+            eprintln!("{text}");
+            self.status = Some(text);
+        }
         let mark = self.save_mark();
         match self.project.work_path() {
             Some(w) => save_project_file(w, target, &mut no_progress)?,
@@ -1698,6 +1726,28 @@ mod tests {
             assert_eq!(all(), (v + 1).min(KEPT_MAX));
         }
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Whatever fails around the copy, the save is made; a copy that could not be made is said.
+    #[test]
+    fn no_step_around_a_kept_version_stops_the_save() {
+        for step in ["list", "create", "rename", "delete"] {
+            let d = dir(&format!("keep-{step}"));
+            let own = d.join("house.ddc");
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            ed.save_project_as(&own).unwrap();
+            keep_fails_at(step);
+            for v in 0..=KEPT_MAX {
+                let outside = format!("outside {v}");
+                std::fs::write(&own, &outside).unwrap();
+                ed.status = None;
+                ed.save_project_as(&own).unwrap_or_else(|e| panic!("{step}: {e:?}"));
+                assert_ne!(std::fs::read(&own).unwrap(), outside.as_bytes(), "{step}: saved");
+                assert_eq!(ed.status.is_some(), step == "create", "{step}: {:?}", ed.status);
+            }
+            keep_fails_at("");
+            let _ = std::fs::remove_dir_all(&d);
+        }
     }
 
     #[test]

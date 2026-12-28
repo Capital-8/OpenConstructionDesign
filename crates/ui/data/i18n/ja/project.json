@@ -59,5 +59,6 @@
  "project.repair.also": "一緒に削除: {list}。",
  "project.repair.checking": "壊れた数値を確認中…",
  "project.repair.unchecked": "JSON やテキスト欄内の数値と、空の任意項目は検査されません。",
- "project.outside_kept": "別のプログラムがプロジェクトファイルを変更しました。そのバージョンは {name} として保管されています。"
+ "project.outside_kept": "別のプログラムがプロジェクトファイルを変更しました。そのバージョンは {name} として保管されています。",
+ "project.outside_not_kept": "別のプログラムがプロジェクトファイルを変更しましたが、その版を別にコピーできませんでした。保存によって置き換えられます。{why}"
 }
