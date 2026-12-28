@@ -305,10 +305,10 @@ mod tests {
         crate::gap_ui::tests::put(&ed, &("solid".into(), a), most);
         let mut g = Gaps::default();
         g.sync(&ed, &[target(b)]);
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let mut slowest = 0.0f64;
         for k in 0..20 {
-            let t1 = std::time::Instant::now();
+            let t1 = web_time::Instant::now();
             let s = g.shown(Some(Xform::Move(Vec3::X * (0.01 * k as f32))));
             slowest = slowest.max(t1.elapsed().as_secs_f64() * 1e3);
             assert!(s.len() == 1 && s[0].gap == 0.0, "{s:?}");

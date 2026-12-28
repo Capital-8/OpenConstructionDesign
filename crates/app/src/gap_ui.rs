@@ -433,7 +433,7 @@ pub(crate) mod tests {
         ed.status = None;
         report(&mut ed, std::slice::from_ref(&a));
         assert!(ed.status.is_none() && gap(&ed, &b, &a).is_none(), "1728 x 1728 triangles are not for the window");
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         while tick(&mut ed) {
             assert!(t0.elapsed().as_secs() < 60, "the measure never ended");
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -514,7 +514,7 @@ pub(crate) mod tests {
             assert_eq!(m.threads, 1);
         }
         assert!(ed.status.is_none(), "not before all are known");
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         while tick(&mut ed) {
             assert!(t0.elapsed().as_secs() < 60, "the measure never ended");
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -541,7 +541,7 @@ pub(crate) mod tests {
         };
         let (a, b, c) = (wall(0.0), wall(3.0), wall(9.0));
         ed.reload().unwrap();
-        let title = crate::tr("gap_rule.title", &[]);
+        let title = crate::tr("gap_rule.title", &[]).to_uppercase();
         ed.selection = vec![Sel::Wall(a), Sel::Wall(b), Sel::Wall(c)];
         assert!(!draw(&mut ed).contains(&title), "a rule is between two");
         ed.selection = vec![Sel::Wall(a)];
