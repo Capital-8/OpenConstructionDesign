@@ -711,12 +711,15 @@ impl EditorApp {
             && self.plan.b.dim.is_none()
             && !crate::annot_text::armed();
         let opening = self.ed.opening_mode.then_some(self.ed.otool.ty.kind);
-        let groups = tool_opts::opt_groups(
+        let mut groups = tool_opts::opt_groups(
             self.ed.wall_mode(),
             self.ed.tool.curtain,
             opening,
             wall_opts,
         );
+        if self.plan.b.dim.is_some() {
+            groups.insert(0, tool_opts::dim_group());
+        }
         let mut mods = if kind == opt_ctx::Bar::Selected {
             let keys2 = &self.keys2;
             opt_ctx::modify_buttons(&self.sh.reg, &self.sh.cat, &self.sh.ribbon, |id| {

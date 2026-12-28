@@ -124,11 +124,14 @@ pub(super) enum Item {
     WallMore,
     /// Door/window type of the loaded families for the next placed opening.
     OpeningType,
+    /// Style of the dimensions placed next.
+    DimStyle,
     Units,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GroupId {
+    Dims,
     Arc,
     Curtain,
     Opening,
@@ -141,6 +144,11 @@ pub(super) enum GroupId {
 pub(super) struct Group {
     pub id: GroupId,
     pub items: Vec<Item>,
+}
+
+/// The options of the dimension tools.
+pub(super) fn dim_group() -> Group {
+    Group { id: GroupId::Dims, items: vec![Item::DimStyle] }
 }
 
 /// What the active tool is, for the options row.
@@ -422,6 +430,7 @@ pub(super) fn show(
                 // the option bar pins it after its scroll area
                 Item::WallMore => {}
                 Item::OpeningType => opening_type(ui, th, ru, ed),
+                Item::DimStyle => crate::dim_style_ui::now_row(ui, th, ed),
                 Item::Units => units(ui, th, ru, ed),
             }
         }

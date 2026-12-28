@@ -714,6 +714,7 @@ fn repeated_and_zero_length_edges_are_not_drawn() {
             edge((0.0, 0.0), (0.0, 3.0)),
         ],
         bbox: [0.0, 0.0, 4.0, 3.0],
+        dims: None,
     };
     let s = sheet(&view, "gost", 50.0, gost_fields(), LengthUnits::Metric);
     let n = s
@@ -928,4 +929,88 @@ fn a_dimension_style_sets_height_colour_and_figure_on_paper_in_pdf_and_in_dxf() 
     let dxf = crate::dxf::write_string(&d.to_dxf());
     let packed = (200 << 16) | (16 << 8) | 32;
     assert!(dxf.lines().any(|l| l.trim() == packed.to_string()), "true colour in the DXF");
+}
+
+#[test]
+fn the_outer_chains_of_a_view_are_drawn_in_the_style_the_view_names() {
+    let (plain, mut m) = plan_model();
+    let lv = m.level_list().unwrap()[0].0;
+    let red = [200, 16, 32];
+    let s = ddc_model::DimStyle {
+        name: "Outer".into(),
+        height_mm: 9.0,
+        ends: ddc_model::DimEnds::Dot,
+        units: ddc_model::DimUnits::M,
+        round_mm: 10.0,
+        color: Some(red),
+        ..Default::default()
+    };
+    let id = m.add_dim_style(&s, &[], &[]).unwrap();
+    m.edit_view_gfx(ddc_model::ViewKey::Plan(lv), |g| g.dim_style = Some(id)).unwrap();
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let draw = |v: &PlanView| {
+        compose(&SheetSpec {
+            paper: "A1".into(),
+            landscape: true,
+            standard: "iso".into(),
+            pens: None,
+            fields: BTreeMap::new(),
+            viewports: vec![Viewport { view: v, scale: 50.0, rect: Some([100.0, 100.0, 500.0, 400.0]), title: String::new() }],
+            units: LengthUnits::Metric,
+            area_unit: None,
+            logo: None,
+            words: None,
+        })
+        .unwrap()
+    };
+    let outer: Vec<(Side, u8, f64)> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Dim { side, chain, value, .. } if *chain < ddc_model::INNER_CHAIN => Some((*side, *chain, *value)),
+            _ => None,
+        })
+        .collect();
+    assert!(outer.iter().any(|o| o.1 == 0) && outer.iter().any(|o| o.1 == 1), "{outer:?}");
+    let d = draw(&v);
+    let mut figures: Vec<(String, f64)> = d
+        .marks
+        .iter()
+        .filter_map(|(_, k)| match k {
+            Mark::Text { s, h, rgb: Some(c), layer, .. } if *c == red && *layer == DIMS => Some((s.replace(',', "."), *h)),
+            _ => None,
+        })
+        .collect();
+    let mut want: Vec<(String, f64)> = outer.iter().map(|o| (format!("{:.2}", (o.2 * 100.0).round() / 100.0), 9.0)).collect();
+    figures.sort_by(|a, b| a.0.cmp(&b.0));
+    want.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(figures, want, "every size in metres, 9 mm high");
+    let dots = d.marks.iter().filter(|(_, k)| matches!(k, Mark::Fill { rgb: Some(c), layer, .. } if *c == red && *layer == DIMS)).count();
+    assert_eq!(dots, 2 * outer.len());
+    // the lines of the chains of the south side stand a row of their figures apart
+    let mut rows: Vec<f64> = d
+        .marks
+        .iter()
+        .filter_map(|(_, k)| match k {
+            Mark::Line { pts, rgb: Some(c), layer, .. } if *c == red && *layer == DIMS && pts.len() == 2 && (pts[0][1] - pts[1][1]).abs() < 1e-6 => Some(pts[0][1]),
+            _ => None,
+        })
+        .collect();
+    rows.sort_by(f64::total_cmp);
+    rows.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    let row = 9.0 + s.text_gap_mm + 2.0;
+    assert!(rows.windows(2).any(|w| (w[1] - w[0] - row).abs() < 1e-6), "{rows:?}, wanted {row} apart");
+    // without the setting nothing of the sheet differs from before
+    assert!(plain.dims.is_none());
+    assert!(!draw(&plain).marks.iter().any(|(_, k)| matches!(k, Mark::Text { rgb: Some(_), layer, .. } if *layer == DIMS)));
+}
+
+#[test]
+fn the_rows_of_chains_part_only_for_figures_that_need_it() {
+    let dim = serde_json::json!({"first": 10.0, "step": 8.0});
+    let s = |height_mm| ddc_model::DimStyle { height_mm, text_gap_mm: 1.0, ..Default::default() };
+    assert_eq!(chain_rows(&dim, None), (10.0, 8.0));
+    assert_eq!(chain_rows(&dim, Some(&s(2.5))), (10.0, 8.0));
+    assert_eq!(chain_rows(&dim, Some(&s(6.0))), (10.0, 9.0));
+    assert_eq!(chain_rows(&dim, Some(&s(12.0))), (15.0, 15.0));
 }

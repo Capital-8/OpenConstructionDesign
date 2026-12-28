@@ -76,7 +76,7 @@ fn a_room_name_in_a_section_keeps_off_the_stair() {
     // treads all over the room but for a strip under the ceiling
     let steps: Vec<((f64, f64), (f64, f64))> = (0..12).map(|k| ((0.0, 0.18 * f64::from(k)), (8.0, 0.18 * f64::from(k)))).collect();
     prims.extend(steps.iter().map(|&(a, b)| ViewPrim::Edge { table: "stair", element: 1, class: LineClass::Projection, a, b }));
-    let view = PlanView { prims, bbox: [0.0, 0.0, 8.0, 3.0] };
+    let view = PlanView { prims, bbox: [0.0, 0.0, 8.0, 3.0], dims: None };
     let dr = compose(&SheetSpec {
         paper: "A3".into(),
         landscape: true,
@@ -109,7 +109,7 @@ fn a_level_name_stands_clear_of_the_ground_beside_the_building() {
         let ground = [((-2.0, -0.2), (end, -0.2)), ((end, -0.2), (end, -1.0)), ((end, -1.0), (-2.0, -1.0))];
         let mut prims: Vec<ViewPrim> = ground.iter().map(|&(a, b)| ViewPrim::Edge { table: "toposolid", element: 1, class: LineClass::Projection, a, b }).collect();
         prims.extend([("Ground", 0.0), ("First", 3.0)].map(|(n, z)| ViewPrim::Level { name: n.into(), elevation: z, a: (-1.0, z), b: (12.0, z) }));
-        let view = PlanView { prims, bbox: [-2.0, -1.0, 14.0, 6.0] };
+        let view = PlanView { prims, bbox: [-2.0, -1.0, 14.0, 6.0], dims: None };
         let dr = compose(&SheetSpec {
             paper: "A3".into(),
             landscape: true,
