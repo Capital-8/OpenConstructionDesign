@@ -1970,7 +1970,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             &mut lk.sync.warnings,
         );
         for (comp, connector, keep, here) in kept {
-            mep_links::keep_port(db, comp, connector, keep, here)?;
+            mep_links::keep_port(db, comp, connector, [keep[0] && false, keep[1] && false], here)?;
         }
     }
 
