@@ -14,7 +14,7 @@
 
 use crate::arc::ArcAxis;
 use crate::grid::{bbox_of, Bbox, BoxGrid};
-use crate::layered::{Opening, Strip};
+use crate::layered::{self, Opening, Strip};
 use crate::math::{v2, v3, Tol, V2};
 use crate::mesh::Mesh;
 use crate::profile::Profile;
@@ -402,6 +402,33 @@ pub fn pairs(strips: &[Strip], bulges: &[f64], tol: Tol) -> Vec<(usize, usize)> 
     out
 }
 
+/// A corner where a layered wall runs over a lower one: (wall, at its end b) of the higher one,
+/// then of the lower one.
+pub type Corner = [(usize, bool); 2];
+
+/// The corners [`corner_cuts`] is asked about: ends of two straight layered walls at one point.
+pub fn corners(strips: &[Strip], bulges: &[f64], tol: Tol) -> Vec<Corner> {
+    let ends: Vec<(usize, bool)> = (0..strips.len())
+        .filter(|&i| strips[i].layers.len() > 1 && bulges.get(i).is_none_or(|b| *b == 0.0))
+        .flat_map(|i| [(i, false), (i, true)])
+        .collect();
+    let at = |(i, b): (usize, bool)| if b { strips[i].b } else { strips[i].a };
+    let boxes: Vec<Bbox> = ends.iter().map(|&e| bbox_of(&[at(e)], tol.length)).collect();
+    let grid = BoxGrid::new(&boxes);
+    let (mut out, mut near) = (vec![], vec![]);
+    for (k, &e) in ends.iter().enumerate() {
+        grid.query(&boxes[k], &mut near);
+        let lower = near.iter().map(|&m| ends[m]).filter(|&f| f.0 != e.0 && (at(e) - at(f)).len() <= tol.length);
+        out.extend(lower.filter(|f| layered::over(&strips[e.0], &strips[f.0], tol)).map(|f| [e, f]));
+    }
+    out
+}
+
+/// Some walls of the level may give something up to others.
+pub fn any(strips: &[Strip], bulges: &[f64], tol: Tol) -> bool {
+    !pairs(strips, bulges, tol).is_empty() || !corners(strips, bulges, tol).is_empty()
+}
+
 /// The walls to measure anew when `keep` changes, and the walls to join for that. A joint reads
 /// the walls whose box touches; a wall that runs through another also reads the joints of that one.
 /// `strips` gives the walls of a list with their bulges.
@@ -486,6 +513,23 @@ pub fn cuts(walls: &[Wall], pairs: &[(usize, usize)]) -> Vec<Vec<Cut>> {
     for c in &mut out {
         merge(c);
     }
+    out
+}
+
+/// What the higher wall of each corner gives up over the height of the lower one, so the layers
+/// turn the corner there: `corners` index `walls`, the higher one first.
+pub fn corner_cuts(walls: &[Wall], corners: &[(usize, usize)]) -> Vec<Vec<Cut>> {
+    let mut out: Vec<Vec<Cut>> = walls.iter().map(|_| vec![]).collect();
+    for &(high, low) in corners {
+        let (a, b) = (walls[high].parts(), walls[low].parts());
+        let Some(bb) = shared(&a, &b) else { continue };
+        for (l, pa) in a.iter().enumerate() {
+            for pb in &b {
+                take(pa, l, pb, walls[low].id, &bb, &mut out[high]);
+            }
+        }
+    }
+    out.iter_mut().for_each(merge);
     out
 }
 

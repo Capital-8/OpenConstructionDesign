@@ -18,6 +18,8 @@ pub enum JoinKind {
     Miter,
     /// The main wall is extended with a perpendicular end face to fully overlap; the second butts against it.
     SquareOff,
+    /// Nothing chosen, and a mitre of layers stays one over the whole height; never stored.
+    Turn,
 }
 
 impl JoinKind {
@@ -26,6 +28,7 @@ impl JoinKind {
             JoinKind::Butt => "butt",
             JoinKind::Miter => "miter",
             JoinKind::SquareOff => "square",
+            JoinKind::Turn => "turn",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -41,7 +44,7 @@ impl JoinKind {
         match self {
             JoinKind::Butt => JoinKind::Miter,
             JoinKind::Miter => JoinKind::SquareOff,
-            JoinKind::SquareOff => JoinKind::Butt,
+            JoinKind::SquareOff | JoinKind::Turn => JoinKind::Butt,
         }
     }
 }
@@ -165,7 +168,7 @@ pub fn corner(primary: &Band, secondary: &Band, kind: JoinKind, allowed: bool) -
         }
     };
     match kind {
-        JoinKind::Miter => {
+        JoinKind::Miter | JoinKind::Turn => {
             // near face with near (inner corner), far with far (outer corner)
             let x = |f: Line, g: Line| meet(f.0, f.1, g);
             let p_near = faces_from(primary, secondary, sb);
