@@ -379,6 +379,7 @@ mod tests {
             wake: Arc::new(std::sync::OnceLock::new()),
             memory: false,
             tools_now: Default::default(),
+            pictures: Default::default(),
         };
         let (core, _conv) = super::super::open_core(init).unwrap();
         assert!(!core.ed.model.stopped(), "a running session does not stop its model");

@@ -877,6 +877,8 @@ impl BridgeUi {
                 u.set_gesture(gesture);
                 if bridge.has_calls() {
                     u.set_agent_pictures(app.prefs.ai_pictures.clone());
+                } else if bridge.in_flight() > 0 {
+                    u.tell_agent_pictures(app.prefs.ai_pictures.clone());
                 }
                 bridge.pump(u, &app.ed, Some(view));
             }
