@@ -314,6 +314,7 @@
      "words": ["family", "семейств", "familie", "famille", "familia", "família", "famiglia", "familj", "फ़ैमिली", "ফ্যামিলি", "perhe", "rodzin", "rodin", "obitelj", "család", "семейство", "οικογένεια", "родин", "отбасы", "oila", "aile", "عائلة", "خانواده", "משפחה", "فیملی", "แฟมิลี", "famili", "pamilya", "패밀리", "ファミリ"]}
   ],
   "params": {
+    "elem_describe.ref": "wall:12, door:5, comp:n3 (new in the plan) or project:0 (lists of the project)",
     "view_snapshot.pose": "One view; none: the screen. plan (level; rect [x0, y0, x1, y1] m frames it), section (id or name), compass N|NE|E|SE|S|SW|W|NW (eye_h m), iso (degrees clockwise from north), top, room \"2.14\" (cut 0.1..1 of storey height), exploded (m between levels) or current (the screen camera)",
     "view_snapshot.labels": "Elements to place in pixels: references, filters (door:*@L3) or query text",
     "query_elements.fields": "More columns: name, mark, globalid, a number or property; bbox; outline; axis",
@@ -366,6 +367,7 @@
   "bare": ["view_snapshot.pose", "render_3d.camera"],
   "quiet_limits": ["view_snapshot", "render_plan", "render_3d", "run_checks", "attachments_list", "get_reference"],
   "short": {
+    "elem_set": "Set one parameter of one element of any kind, by its elem_describe name, to a value in the listed unit. A type value shared with other elements needs the person's choice: scope all changes every element of the type, new_type with new_type_name only this one, on a copy. Formula and column values are refused. A family part size is named Top z[1] (solid, clause, 0-based argument); scope and driven are the person's answers. nest:Handle takes another Family or Family:Type here only; empty undoes it. Roof form: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). project:0 lists: a row with id changes that one, without id adds, rows left out stay.",
     "query_elements": "Find elements: totals, facets, rows, a set id. Large model: query_spatial by place, not paging ids.",
     "edit_terrain": "Edit the survey points or the boundary of a terrain (toposolid:ID); the terrain keeps its id. Points are numbered from 0 in the order added; a deleted number is not reused. smooth averages heights inside region, flatten sets them to z.",
     "add_ramp": "A ramp along an axis of points, up to a top level or a rise. The answer says whether it builds and names the problem.",
