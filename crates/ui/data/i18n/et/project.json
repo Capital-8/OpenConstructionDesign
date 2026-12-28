@@ -60,5 +60,18 @@
  "project.repair.also": "Koos nendega eemaldati: {list}.",
  "project.repair.checking": "Rikutud arvude otsimine…",
  "project.repair.unchecked": "JSON- ja tekstiväljadel olevaid arve ning tühje valikulisi välju ei kontrollita.",
- "project.outside_kept": "Teine programm muutis projektifaili. See versioon on alles nimega {name}."
+ "project.outside_kept": "Teine programm muutis projektifaili. See versioon on alles nimega {name}.",
+ "project.locked_other.body": "„{name}“ on avatud arvutis „{host}“. Saate selle avada kirjutuskaitstuna ja salvestada oma muudatused teise nimega.",
+ "project.locked_other.save": "„{name}“ on avatud arvutis „{host}“, seega ei saa sellesse kirjutada. Sulgege see seal või valige teine nimi.",
+ "project.locked_other.hint": "Kui see arvuti on välja lülitatud või programm seal ootamatult lõppes, saate faili üle võtta.",
+ "project.btn.take_over": "Võta üle",
+ "project.take_over.title": "Kas võtta fail üle?",
+ "project.take_over.body": "Kas failiga „{name}“ töötatakse arvutis „{host}“ veel? Küsige enne sealt: pärast ülevõtmist võivad sealsed ja teie muudatused jääda eri versioonidesse.",
+ "project.take_over.failed": "Faili „{name}“ ei saanud üle võtta: see on endiselt kasutusel või selle kausta ei saa kirjutada. Midagi ei muudetud.",
+ "project.kept_many": "Selle projekti alles hoitud versioonid: {n}, {size}. Need jäävad alles, kuni te need eemaldate.",
+ "project.kept_review.body": "Need versioonid kirjutas keegi teine ja need pandi enne salvestamist kõrvale. Ühtegi ei eemaldata, kui te seda siin ei vali.",
+ "project.kept_review.remove": "Eemalda valitud",
+ "project.kept_review.sure": "Kas eemaldada valitud versioonid jäädavalt? Valitud: {n}. Vajutage nuppu uuesti.",
+ "project.kept_review.empty": "Alles hoitud versioone ei ole.",
+ "project.kept_review.done": "Alles hoitud versioone eemaldatud: {n}. Alles, sest kasutusel või muudetud: {left}."
 }

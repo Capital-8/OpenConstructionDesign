@@ -3,6 +3,8 @@
  "cmd.file.import_again.desc": "Új projekt építése a forrásfájlból a jelenlegi állapota szerint.",
  "cmd.file.open_kept": "Megőrzött import megnyitása",
  "cmd.file.open_kept.desc": "Megnyitja a kész importot, amely a nem mentett változásokra figyelmeztető párbeszéd megszakításakor megmaradt.",
+ "cmd.file.review_kept": "Megőrzött változatok áttekintése",
+ "cmd.file.review_kept.desc": "A mentések előtt félretett változatok listázása és a feleslegesek eltávolítása.",
  "cmd.file.show_kept": "A megőrzött változat megjelenítése",
  "cmd.file.show_kept.desc": "A másik program által írt, mentés előtt megőrzött változat megjelenítése a mappájában."
 }

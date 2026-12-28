@@ -60,5 +60,18 @@
  "project.repair.also": "Eliminado junto con ellos: {list}.",
  "project.repair.checking": "Buscando números dañados…",
  "project.repair.unchecked": "No se comprueban los números dentro de campos JSON o de texto ni los campos opcionales vacíos.",
- "project.outside_kept": "Otro programa modificó el archivo de proyecto. Esa versión se conserva como {name}."
+ "project.outside_kept": "Otro programa modificó el archivo de proyecto. Esa versión se conserva como {name}.",
+ "project.locked_other.body": "«{name}» está abierto en el equipo «{host}». Puede abrirlo en modo de solo lectura y guardar sus cambios con otro nombre.",
+ "project.locked_other.save": "«{name}» está abierto en el equipo «{host}», por lo que no se puede escribir. Ciérrelo allí o elija otro nombre.",
+ "project.locked_other.hint": "Si ese equipo se apagó o el programa se cerró allí de forma inesperada, puede tomar el control del archivo.",
+ "project.btn.take_over": "Tomar el control",
+ "project.take_over.title": "¿Tomar el control del archivo?",
+ "project.take_over.body": "¿Alguien sigue trabajando en «{name}» en el equipo «{host}»? Pregunte allí primero: después, los cambios hechos allí y los suyos pueden quedar en versiones separadas.",
+ "project.take_over.failed": "No se pudo tomar el control de «{name}»: sigue en uso o no se puede escribir en su carpeta. No se ha cambiado nada.",
+ "project.kept_many": "Versiones conservadas de este proyecto: {n}, {size}. Permanecen hasta que usted las elimine.",
+ "project.kept_review.body": "Estas versiones las escribió otra persona y se apartaron antes de guardar. No se elimina ninguna que usted no elija aquí.",
+ "project.kept_review.remove": "Eliminar las seleccionadas",
+ "project.kept_review.sure": "¿Eliminar definitivamente las versiones seleccionadas? Seleccionadas: {n}. Pulse el botón de nuevo.",
+ "project.kept_review.empty": "No hay versiones conservadas.",
+ "project.kept_review.done": "Versiones conservadas eliminadas: {n}. Siguen ahí por estar en uso o modificadas: {left}."
 }

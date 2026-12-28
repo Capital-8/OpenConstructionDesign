@@ -257,7 +257,7 @@ impl Guard {
             sticky: s,
             trial: false,
         };
-        let Ok(lock) = ProjectLock::acquire(&dir.join(LOCK)) else {
+        let Ok(lock) = ProjectLock::acquire_local(&dir.join(LOCK)) else {
             return g;
         };
         g.lock = Some(lock);
@@ -680,12 +680,24 @@ pub fn expect_parent_locks(wait: std::time::Duration) {
 /// `ProjectLock::acquire`, which during the handoff window retries a busy lock: the parent
 /// releases it before spawning, but a slow driver teardown may delay its exit.
 pub fn acquire_lock(path: &Path) -> Result<ProjectLock, ddc_model::LockError> {
+    acquire_by(ProjectLock::acquire, path)
+}
+
+/// [`acquire_lock`] for a mark only this computer uses.
+pub fn acquire_local_lock(path: &Path) -> Result<ProjectLock, ddc_model::LockError> {
+    acquire_by(ProjectLock::acquire_local, path)
+}
+
+fn acquire_by(
+    take: fn(&Path) -> Result<ProjectLock, ddc_model::LockError>,
+    path: &Path,
+) -> Result<ProjectLock, ddc_model::LockError> {
     let tries = HANDOFF_UNTIL.get().map_or(0, |u| {
         let left = u.saturating_duration_since(web_time::Instant::now());
         (left.as_millis() / HANDOFF_STEP.as_millis()) as u32
     });
     retry_lock(
-        || ProjectLock::acquire(path),
+        || take(path),
         tries,
         &mut |()| std::thread::sleep(HANDOFF_STEP),
     )

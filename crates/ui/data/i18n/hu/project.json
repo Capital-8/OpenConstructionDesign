@@ -60,5 +60,18 @@
  "project.repair.also": "Velük együtt eltávolítva: {list}.",
  "project.repair.checking": "Sérült számok keresése…",
  "project.repair.unchecked": "A JSON- és szövegmezőkben lévő számokat és az üres nem kötelező mezőket a program nem ellenőrzi.",
- "project.outside_kept": "Egy másik program módosította a projektfájlt. Az a változat {name} néven megmaradt."
+ "project.outside_kept": "Egy másik program módosította a projektfájlt. Az a változat {name} néven megmaradt.",
+ "project.locked_other.body": "A(z) „{name}” meg van nyitva a(z) „{host}” számítógépen. Megnyithatja csak olvasásra, és más néven mentheti a módosításait.",
+ "project.locked_other.save": "A(z) „{name}” meg van nyitva a(z) „{host}” számítógépen, ezért nem írható. Zárja be ott, vagy válasszon másik nevet.",
+ "project.locked_other.hint": "Ha azt a számítógépet kikapcsolták, vagy ott a program váratlanul leállt, átveheti a fájlt.",
+ "project.btn.take_over": "Átvétel",
+ "project.take_over.title": "Átveszi a fájlt?",
+ "project.take_over.body": "Dolgozik még valaki a(z) „{name}” fájlon a(z) „{host}” számítógépen? Előbb kérdezze meg ott: az átvétel után az ottani és az Ön módosításai külön változatokba kerülhetnek.",
+ "project.take_over.failed": "A(z) „{name}” nem vehető át: még használatban van, vagy a mappája nem írható. Semmi sem változott.",
+ "project.kept_many": "A projekt megőrzött változatai: {n}, {size}. Megmaradnak, amíg el nem távolítja őket.",
+ "project.kept_review.body": "Ezeket a változatokat valaki más írta, és mentés előtt lettek félretéve. Csak az törlődik, amit itt kiválaszt.",
+ "project.kept_review.remove": "Kijelöltek eltávolítása",
+ "project.kept_review.sure": "Véglegesen eltávolítja a kijelölt változatokat? Kijelölve: {n}. Nyomja meg újra a gombot.",
+ "project.kept_review.empty": "Nincsenek megőrzött változatok.",
+ "project.kept_review.done": "Eltávolított megőrzött változatok: {n}. Megmaradt, mert használatban van vagy módosult: {left}."
 }

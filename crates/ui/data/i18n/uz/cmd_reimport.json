@@ -3,6 +3,8 @@
  "cmd.file.import_again.desc": "Manba faylidan hozirgi holatida yangi loyiha yaratish.",
  "cmd.file.open_kept": "Saqlangan importni ochish",
  "cmd.file.open_kept.desc": "Saqlanmagan o'zgarishlar so'rovi bekor qilinganda saqlab qolingan tugallangan importni ochish.",
+ "cmd.file.review_kept": "Saqlab qolingan versiyalarni ko'rib chiqish",
+ "cmd.file.review_kept.desc": "Saqlashdan oldin alohida qo'yilgan versiyalarni ko'rsatish va keraksizlarini o'chirish.",
  "cmd.file.show_kept": "Saqlab qolingan versiyani ko'rsatish",
  "cmd.file.show_kept.desc": "Boshqa dastur yozgan va saqlashdan oldin saqlab qolingan versiyani o'z papkasida ko'rsatish."
 }
