@@ -16,6 +16,9 @@ type M4 = [f64; 16];
 /// Limits of one component: far past any furniture or equipment model, well inside memory.
 const MAX_NODES: usize = 1_000_000;
 const MAX_VERTICES: usize = 10_000_000;
+/// Corner references of the whole file: primitives may share one buffer of them. Smaller in tests,
+/// so one does not have to build a hundred million.
+const MAX_INDICES: usize = if cfg!(test) { 3_000_000 } else { 100_000_000 };
 
 const ID: M4 = [
     1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
@@ -212,7 +215,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
         out.name = j["scenes"][scene]["name"].as_str().unwrap_or("").to_string();
     }
     let mut skipped = 0usize;
-    let (mut visits, mut vertices) = (0usize, 0usize);
+    let (mut visits, mut vertices, mut corners) = (0usize, 0usize, 0usize);
     while let Some((n, parent, depth)) = stack.pop() {
         visits += 1;
         if depth > 64 {
@@ -248,6 +251,10 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
                 Some(i) => doc.indices(i as usize)?,
                 None => (0..pos.len() as u32).collect(),
             };
+            corners = corners.saturating_add(idx.len());
+            if corners > MAX_INDICES {
+                return Err(format!("more than {MAX_INDICES} triangle corners"));
+            }
             if idx.iter().any(|&i| i as usize >= pos.len()) {
                 return Err("index out of range".into());
             }
