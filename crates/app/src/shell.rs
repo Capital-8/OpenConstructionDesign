@@ -2798,6 +2798,41 @@ mod tests {
         );
     }
 
+    /// The quality ladder measures the time between frames of a drag, so they must not wait for
+    /// the pointer to move.
+    #[test]
+    fn a_held_drag_in_3d_draws_frame_after_frame() {
+        let mut a = app();
+        a.view3d = true;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut t = 1.0;
+        let mut step = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            t += 0.1;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                time: Some(t),
+                events: ev,
+                ..Default::default()
+            };
+            ctx.run(input, |c| a.ui(c, None)).viewport_output[&egui::ViewportId::ROOT].repaint_delay
+        };
+        for _ in 0..5 {
+            step(&mut a, vec![]);
+        }
+        let (from, to) = (egui::pos2(600.0, 400.0), egui::pos2(680.0, 440.0));
+        let press = egui::Event::PointerButton {
+            pos: from,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        };
+        step(&mut a, vec![egui::Event::PointerMoved(from), press]);
+        step(&mut a, vec![egui::Event::PointerMoved(to)]);
+        let held: Vec<_> = (0..6).map(|_| step(&mut a, vec![])).collect();
+        assert!(held[3..].iter().all(std::time::Duration::is_zero), "{held:?}");
+    }
+
     /// Dragging anywhere over the strip of a single view tab, then closing the other tabs, leaves a
     /// drawn view: no panic and never an empty view area.
     #[test]
