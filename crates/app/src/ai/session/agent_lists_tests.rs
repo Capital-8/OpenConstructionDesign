@@ -168,9 +168,9 @@ fn a_plan_says_what_has_no_tag_and_tags_it_in_one_step() {
     let plan = format!("plan_view:{level}");
     let mut r = PureRun::of_editor(&fx.ed, "tags");
     let tags = |r: &mut PureRun| -> J {
-        let v: J = serde_json::from_str(&r.call("elem_describe", &json!({"ref": plan})).text).unwrap();
-        let p = v["params"].as_array().unwrap().iter().find(|p| p["name"] == "tags").unwrap()["value"].clone();
-        serde_json::from_str(p.as_str().unwrap()).unwrap()
+        let o = r.call("elem_describe", &json!({"ref": plan, "name": "tags"}));
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        serde_json::from_str(v["value"].as_str().unwrap_or_else(|| panic!("{}", o.text))).unwrap()
     };
     let before = tags(&mut r);
     assert_eq!((&before["untagged"]["door"], &before["untagged"]["wall"], &before["tags"]), (&json!(1), &json!(1), &json!([])), "{before}");
@@ -184,6 +184,20 @@ fn a_plan_says_what_has_no_tag_and_tags_it_in_one_step() {
     // nothing left to tag is said, not passed over
     let o = r.call("elem_set", &json!({"title": "t", "ref": plan, "name": "tags", "value": r#"{"tag_all": ["door"]}"#}));
     assert!(o.is_error && o.text.contains("already"), "{}", o.text);
+
+    // many tags: the counts are whole, the first tags are named
+    let wall_type = fx.ed.model.sql().query_row("SELECT wall_type FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    let wall = |i: u32| {
+        let y = 200.0 + 3.0 * f64::from(i);
+        ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
+    };
+    let walls: Vec<_> = (0..120).map(wall).collect();
+    fx.ed.model.add_walls_bound(&walls, &[0.0; 120]).unwrap();
+    fx.ed.model.tag_all(level, &[ddc_model::TagCat::Wall], false).unwrap();
+    fx.ed.reload().unwrap();
+    let many = tags(&mut PureRun::of_editor(&fx.ed, "many"));
+    assert!(many["tag_count"].as_u64().unwrap() >= 120 && many["untagged"]["door"] == 1, "{many}");
+    assert_eq!(many["tags"].as_array().unwrap().len(), 40);
 }
 
 #[test]
