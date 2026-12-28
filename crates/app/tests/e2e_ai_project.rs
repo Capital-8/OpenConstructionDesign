@@ -1167,6 +1167,7 @@ fn a_taller_house_keeps_the_fixtures_of_its_rooms_and_every_note_on_them() {
     s.apply(&mut ed).unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     let now = homes(&ed);
+    println!("MOVED {} of {} noted elements named one by one, reply {} bytes", reply.matches("moved by the revision by").count(), was.len(), reply.len());
     let mut stayed = 0;
     let made: Vec<&(String, String)> = now.iter().filter(|(k, _)| !was.contains_key(k)).map(|x| x.1).collect();
     for ((kind, id), home) in &was {
