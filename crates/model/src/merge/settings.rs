@@ -35,6 +35,8 @@ struct Pair {
     mine: Option<usize>,
     /// Number in this file; 0: never given one.
     number: i64,
+    /// The number of the base schedule belongs to another schedule here.
+    replaced: bool,
 }
 
 /// Schedules of the three files and which of them are the same one.
@@ -44,6 +46,8 @@ pub(crate) struct Schedules {
     base: Vec<J>,
     their: Vec<J>,
     pairs: Vec<Pair>,
+    /// Numbers of the colleague and here, as earlier merges left them.
+    before: BTreeMap<i64, i64>,
     /// A list that cannot be read, or one of a newer version, is left alone.
     unreadable: bool,
 }
@@ -83,6 +87,22 @@ fn find(list: &[J], id: i64, called: &str) -> Option<usize> {
     by_id.or_else(|| list.iter().position(|d| name(d) == called && (id == 0 || number(d) == 0)))
 }
 
+/// Whether `d` is `was` after some edits: a number is given again once its schedule is deleted, so
+/// two of name, categories and columns must agree. `Walls 2` is the name a merge gives `Walls`.
+fn same_origin(was: &J, d: &J) -> bool {
+    let numbered = |a: &str, b: &str| {
+        a.strip_prefix(b).and_then(|r| r.strip_prefix(' ')).is_some_and(|n| n.parse::<u32>().is_ok())
+    };
+    let (a, b) = (name(was), name(d));
+    let named = a == b || numbered(a, b) || numbered(b, a);
+    // a project parameter has another id in the other file
+    let columns = |d: &J| {
+        let mut c = d["columns"].clone();
+        keys_in(&mut c, "", &mut |_, _| Ok(0)).map(|()| c).ok()
+    };
+    [named, was["cats"] == d["cats"], columns(was) == columns(d)].into_iter().filter(|x| *x).count() > 1
+}
+
 /// Pairs the schedules and gives those of the colleague their numbers here (`mg_map`), so the
 /// keys of schedules placed on sheets are translated with the rows.
 pub(crate) fn number_schedules(db: &Connection, p: &Prepared) -> Result<Schedules, Error> {
@@ -103,13 +123,14 @@ pub(crate) fn number_schedules(db: &Connection, p: &Prepared) -> Result<Schedule
     let mut next = taken.last().copied().unwrap_or(0).max(0) + 1;
     let here: BTreeSet<i64> = mine.iter().map(number).filter(|n| *n != 0).collect();
     let mut given: BTreeSet<i64> = before.values().copied().collect();
-    let (mut seen, mut met) = (BTreeSet::new(), BTreeSet::new());
+    let (mut seen, mut met, mut numbered) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     let mut pairs = vec![];
     for (i, t) in their.iter().enumerate() {
         let id = number(t);
-        let mut b = find(&base, id, name(t)).filter(|b| seen.insert(*b));
-        let mut m = match (before.get(&id), b) {
-            (Some(n), _) => mine.iter().position(|d| number(d) == *n),
+        let mut b = find(&base, id, name(t)).filter(|b| same_origin(&base[*b], t) && seen.insert(*b));
+        let known = before.get(&id).copied().filter(|_| b.is_some());
+        let mut m = match (known, b) {
+            (Some(n), _) => mine.iter().position(|d| number(d) == n),
             // merged earlier by a release that left the schedules behind: a number alone says nothing
             (None, Some(x)) if p.peer.is_some() && id != 0 => {
                 let same = |d: &J| name(d) == name(&base[x]) && [0, id].contains(&number(d));
@@ -122,9 +143,10 @@ pub(crate) fn number_schedules(db: &Connection, p: &Prepared) -> Result<Schedule
             (None, None) if no_base(p) => mine.iter().position(|d| name(d) == name(t)),
             (None, None) => None,
         };
-        m = m.filter(|m| met.insert(*m));
-        let to = match (before.get(&id), m) {
-            (Some(n), _) => *n,
+        let replaced = matches!((m, b), (Some(m), Some(b)) if !same_origin(&base[b], &mine[m]));
+        m = m.filter(|m| !replaced && met.insert(*m));
+        let to = match (known.filter(|_| !replaced), m) {
+            (Some(n), _) => n,
             (None, _) if id == 0 => m.map_or(0, |m| number(&mine[m])),
             (None, Some(m)) if number(&mine[m]) != 0 => number(&mine[m]),
             (None, None) if !here.contains(&id) && !given.contains(&id) => id,
@@ -133,13 +155,13 @@ pub(crate) fn number_schedules(db: &Connection, p: &Prepared) -> Result<Schedule
                 next - 1
             }
         };
-        if id != 0 && !before.contains_key(&id) {
+        if id != 0 && numbered.insert(id) && before.get(&id) != Some(&to) {
             given.insert(to);
-            db.execute("INSERT OR IGNORE INTO temp.mg_map(tbl,their,mine) VALUES (?1,?2,?3)", params![NUMBERS, id, to])?;
+            db.execute("INSERT OR REPLACE INTO temp.mg_map(tbl,their,mine) VALUES (?1,?2,?3)", params![NUMBERS, id, to])?;
         }
-        pairs.push(Pair { their: i, base: b, mine: m, number: to });
+        pairs.push(Pair { their: i, base: b, mine: m, number: to, replaced });
     }
-    Ok(Schedules { mine, base, their, pairs, unreadable: false })
+    Ok(Schedules { mine, base, their, pairs, before, unreadable: false })
 }
 
 /// `p:<id>` inside a column key or a formula, with the id the project parameter has here.
@@ -285,8 +307,10 @@ fn schedules(db: &Connection, s: &Schedules, st: &mut Statement, out: &mut Setti
         let t = local(&s.their[x.their], map)?;
         let b = x.base.map(|b| local(&s.base[b], map)).transpose()?;
         let Some(i) = x.mine else {
-            // deleted here: it comes back only with a sheet that shows it
-            if b.is_some() && !came.contains(&number(&s.their[x.their])) {
+            // deleted here: it comes back only with a sheet that shows it, or changed where another
+            // schedule has its number here (it may be this one, renamed and rebuilt)
+            let back = came.contains(&number(&s.their[x.their])) || x.replaced && b.as_ref() != Some(&t);
+            if b.is_some() && !back {
                 out.left += usize::from(b != Some(t));
                 continue;
             }
@@ -334,7 +358,7 @@ fn schedules(db: &Connection, s: &Schedules, st: &mut Statement, out: &mut Setti
     let known: BTreeSet<usize> = s.pairs.iter().filter_map(|x| x.base).collect();
     let used: BTreeSet<usize> = s.pairs.iter().filter_map(|x| x.mine).collect();
     for (_, b) in s.base.iter().enumerate().filter(|(i, _)| !known.contains(i)) {
-        let id = map(NUMBERS, number(b))?;
+        let id = s.before.get(&number(b)).copied().unwrap_or(number(b));
         let same = |d: &J| if id == 0 { number(d) == 0 && name(d) == name(b) } else { number(d) == id };
         let Some(i) = s.mine.iter().position(same).filter(|i| !used.contains(i)) else { continue };
         // the colleague deleted it; it goes when nothing changed here and no sheet here shows it

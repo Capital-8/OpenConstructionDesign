@@ -680,6 +680,18 @@ fn remember(db: &Connection, snaps: &mut Snapshots, p: &Prepared) -> Result<(), 
             db.last_insert_rowid()
         }
     };
+    // a schedule number the colleague gave again stands for another schedule now
+    let given_again: Vec<(i64, i64)> = db
+        .prepare(
+            "SELECT o.rowid, m.mine FROM merge_map o JOIN temp.mg_map m ON m.tbl=o.tbl AND m.their=o.their \
+             WHERE o.peer=?1 AND o.tbl=?2 AND o.mine<>m.mine",
+        )?
+        .query_map(params![peer, super::settings::NUMBERS], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (row, mine) in given_again {
+        snaps.save(db, "merge_map", "rowid", row)?;
+        db.execute("UPDATE merge_map SET mine=?2 WHERE rowid=?1", [row, mine])?;
+    }
     db.execute(
         "INSERT OR IGNORE INTO merge_map(peer,tbl,their,mine) SELECT ?1, tbl, their, mine FROM temp.mg_map",
         [peer],
