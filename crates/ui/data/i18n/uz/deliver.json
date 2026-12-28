@@ -49,7 +49,7 @@
  "deliver.job.ifc": "IFC faylini yozish",
  "deliver.card.after": "Qo'llagandan keyin bu fayllarni yozing",
  "deliver.card.folder": "{dir} papkasiga",
- "deliver.busy": "Fayllar yozilmadi: boshqa topshirish hali davom etmoqda. U tugagach Fayl > Chizmalar va fayllar bo‘limini oching.",
+ "deliver.busy": "Fayllar yozilmadi: boshqa topshirish hali davom etmoqda. U tugagach, Ma'lumot yorlig'ida “Chizmalar va fayllar”ni oching.",
  "deliver.busy_apply": "Qo‘llanmadi: boshqa topshirish hali davom etmoqda. U tugagach qayta qo‘llang.",
  "deliver.card.exists": "{name} mavjud: u saqlanadi, yangi fayl bo‘sh nom oladi",
  "deliver.card.replace": "{name}ni almashtirish",
