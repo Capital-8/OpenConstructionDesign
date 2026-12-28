@@ -32,6 +32,8 @@ pub struct Viewport {
     pub render_words: Option<String>,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
+    /// Selected elements the renderer has no geometry drawn for in its last frame.
+    pub unlit: std::sync::Arc<[(u32, u32)]>,
     /// `sel_set` is one shown range (a clash, a picked face) and not the selection.
     lone: bool,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -163,6 +165,7 @@ impl Viewport {
             settings: Default::default(),
             render_words: None,
             sel_set: std::sync::Arc::from(Vec::new()),
+            unlit: std::sync::Arc::from(Vec::new()),
             lone: false,
             reveal: None,
             follow: None,
