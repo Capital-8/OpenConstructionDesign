@@ -33,6 +33,7 @@ pub mod fold;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
+mod slow_step;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
@@ -332,6 +333,7 @@ pub struct EditorApp {
     pub(crate) import_job: Option<crate::import::Job>,
     /// An export that reads the whole model, on its worker (`export_job`).
     pub(crate) export_job: Option<crate::export_job::ExportJob>,
+    slow: slow_step::SlowSteps,
     pub import_flow: import_win::ImportFlow,
     /// Background open/import of big files, lazy mesh feed (bigfile).
     pub big: crate::bigfile::BigFile,
@@ -691,6 +693,7 @@ impl EditorApp {
             import_path: String::new(),
             import_job: None,
             export_job: None,
+            slow: Default::default(),
             import_flow: Default::default(),
             big: Default::default(),
             chrome: Default::default(),
@@ -935,6 +938,9 @@ impl EditorApp {
     }
 
     pub fn run(&mut self, id: &str) -> bool {
+        if self.defer_step(id) {
+            return true;
+        }
         self.run_as(id, |app| app.run_cmd(id))
     }
 
@@ -1455,6 +1461,7 @@ impl EditorApp {
         let overlay = self.sh.palette.open || self.quick.menu.is_some() || self.chrome.mode.open;
         ui_kit::keys_frame_begin(ctx, overlay);
         self.poll_import(ctx);
+        slow_step::frame(self, ctx);
         tasks_ui::frame(self, ctx, overlay);
         crate::bigfile::frame(self, ctx);
         self.handle_drops(ctx);

@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Undo, redo and delete write the model, which lives on the window thread. On a large model
+//! the card with the step's name is painted first, then the step runs whole; the status line
+//! says how long it took. No Cancel: a step is never left half done.
+
+use std::time::Instant;
+
+use crate::editor::{Editor, Sel};
+use crate::shell::EditorApp;
+
+/// Elements on the level from which a step announces itself. A guess until it is measured.
+const LARGE: usize = 3000;
+
+pub(crate) struct Slow {
+    id: String,
+    /// Frames the card still waits to be on screen.
+    frames: u8,
+    revision: u64,
+    selection: Vec<Sel>,
+}
+
+#[derive(Default)]
+pub(crate) struct SlowSteps {
+    pending: Option<Slow>,
+    /// The last step took a second or more, whatever its size said.
+    was_slow: bool,
+}
+
+fn large(ed: &Editor) -> bool {
+    ed.selection.len() >= LARGE || crate::selection::all(ed).len() >= LARGE
+}
+
+impl EditorApp {
+    /// True when `id` was put off until its card is on screen.
+    pub(super) fn defer_step(&mut self, id: &str) -> bool {
+        let id = self.sh.reg.resolve(id).to_string();
+        if !self.ed.bg || !matches!(id.as_str(), "edit.undo" | "edit.redo" | "mod.delete") {
+            return false;
+        }
+        // a second press while the first waits would act on a model not yet changed
+        if self.slow.pending.is_some() {
+            return true;
+        }
+        if !(self.slow.was_slow || large(&self.ed)) {
+            return false;
+        }
+        self.slow.pending = Some(Slow {
+            id,
+            frames: 2,
+            revision: self.ed.revision,
+            selection: self.ed.selection.clone(),
+        });
+        true
+    }
+}
+
+pub(super) fn frame(a: &mut EditorApp, ctx: &egui::Context) {
+    let Some(s) = a.slow.pending.as_mut() else { return };
+    ctx.request_repaint();
+    let text = match a.sh.reg.get(&s.id) {
+        Some(c) => a.sh.cat.t(&c.label_key()),
+        None => s.id.clone(),
+    };
+    egui::Area::new(egui::Id::new("ddc.slow_step"))
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(format!("{text}…")));
+        });
+    if s.frames > 0 {
+        s.frames -= 1;
+        return;
+    }
+    run(a);
+}
+
+/// Runs the step that waited, unless what it was asked for has changed.
+fn run(a: &mut EditorApp) {
+    let Some(s) = a.slow.pending.take() else { return };
+    if a.ed.revision != s.revision || a.ed.selection != s.selection {
+        return;
+    }
+    let t = Instant::now();
+    a.run_as(&s.id, |a| a.run_cmd(&s.id));
+    let secs = t.elapsed().as_secs_f64();
+    a.slow.was_slow = secs >= 1.0;
+    if let (true, Some(status)) = (a.slow.was_slow, a.ed.status.as_mut()) {
+        status.push_str(&format!(" ({})", crate::jobs::clock(secs)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_on_a_slow_model_waits_for_its_card_and_runs_once() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        a.ed.bg = true;
+        a.slow.was_slow = true;
+        a.run("edit.undo");
+        a.run("edit.undo");
+        assert_eq!(a.ed.walls.len(), 1, "nothing changes before the card is on screen");
+        run(&mut a);
+        assert!(a.ed.walls.is_empty());
+        assert!(a.slow.pending.is_none());
+    }
+
+    #[test]
+    fn a_step_is_dropped_when_the_selection_changed_under_it() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        a.ed.bg = true;
+        a.slow.was_slow = true;
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a.run("mod.delete");
+        a.ed.selection.clear();
+        run(&mut a);
+        assert_eq!(a.ed.walls.len(), 1);
+    }
+}

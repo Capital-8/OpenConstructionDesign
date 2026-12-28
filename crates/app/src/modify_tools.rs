@@ -3207,12 +3207,14 @@ fn h_select_all(a: &mut EditorApp) {
     // behind a section, a drafting view or a sheet the plan is hidden: Delete must not reach it
     let seen = a.view3d || crate::annot_text::on_plan(ed);
     let model = if seen { selection::all(ed) } else { vec![] };
+    let hosts: std::collections::HashMap<i64, i64> = ed.openings.iter().map(|o| (o.id, o.wall)).collect();
+    let host_of = |id: i64| hosts.get(&id).copied();
     let all: Vec<Sel> = model
         .into_iter()
         .chain(cut)
         .chain(solids)
         .chain(notes)
-        .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
+        .filter(|&s| v.visible_hosted(ed, s, &host_of) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
         .collect();
     if all.is_empty() {
         let text = a.sh.cat.t("cmd_buttons.select_all.none");
