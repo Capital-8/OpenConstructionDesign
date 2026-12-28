@@ -1277,3 +1277,16 @@ fn what_is_built_takes_the_place_the_router_booked() {
     assert!(lost.iter().all(|l| *l.0 == ddc_geom::mep::route3d::Why::NoTee), "{lost:?}");
     assert!(lost.len() <= 4, "{lost:?}");
 }
+
+#[test]
+fn undo_of_a_deleted_system_gives_its_circuits_their_network_back() {
+    let (mut m, _, panel, sockets) = office();
+    let sys = m.add_mep_system("Power", SystemKind::ColdWater).unwrap();
+    let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![CircuitDevice { comp: sockets[0], connector: "Power".into(), load: None }]);
+    c.system = Some(sys);
+    m.add_circuit(&c).unwrap();
+    m.delete_mep_system(sys).unwrap();
+    assert_eq!(m.circuits(None).unwrap()[0].spec.system, None);
+    m.undo().unwrap();
+    assert_eq!(m.circuits(None).unwrap()[0].spec.system, Some(sys));
+}
