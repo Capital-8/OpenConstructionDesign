@@ -38,7 +38,7 @@ pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, ru: bo
     rows.iter()
         .map(|r| PickItem {
             id: r.id,
-            name: format!("{}: {}", r.family_name, r.name),
+            name: format!("{}: {}", crate::shell::panels::library_win::family_label_in(crate::ui_lang(), &r.family_name), r.name),
             detail: format!("{} x {}", l(r.width), l(r.height)),
         })
         .collect()
