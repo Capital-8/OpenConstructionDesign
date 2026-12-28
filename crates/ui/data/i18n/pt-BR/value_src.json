@@ -30,5 +30,6 @@
  "origin.unknown": "não está no histórico",
  "origin.held": "Editado à mão: uma nova execução da receita o mantém como está",
  "origin.rebuilt": "Uma nova execução da receita o reconstrói; edite-o à mão para mantê-lo como está",
+ "origin.older_check": "Calculado com um método mais antigo. Execute a receita novamente: as seções e o resultado podem mudar.",
  "origin.ai_values": "Valores preenchidos por IA: {n}, não verificados: {open}"
 }

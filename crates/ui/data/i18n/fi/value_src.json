@@ -40,6 +40,7 @@
  "origin.unknown": "ei historiassa",
  "origin.held": "Muokattu käsin: reseptin uudelleenajo jättää sen ennalleen",
  "origin.rebuilt": "Reseptin uudelleenajo rakentaa sen uudelleen; muokkaa sitä käsin säilyttääksesi sen ennallaan",
+ "origin.older_check": "Laskettu vanhemmalla menetelmällä. Aja resepti uudelleen: poikkileikkaukset ja tulos voivat muuttua.",
  "origin.ai_values": "Tekoälyn täyttämät arvot: {n}, vahvistamatta: {open}",
  "value_source.badge": "lähde",
  "value_source.tip.title": "Arvon lähde",

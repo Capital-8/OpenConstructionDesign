@@ -40,6 +40,7 @@
  "origin.unknown": "không có trong lịch sử",
  "origin.held": "Đã sửa thủ công: chạy lại công thức sẽ giữ nguyên",
  "origin.rebuilt": "Chạy lại công thức sẽ dựng lại nó; hãy sửa thủ công để giữ nguyên",
+ "origin.older_check": "Được tính bằng phương pháp cũ. Hãy chạy lại công thức: tiết diện và kết quả có thể thay đổi.",
  "origin.ai_values": "Giá trị do AI điền: {n}, chưa xác minh: {open}",
  "value_source.badge": "nguồn",
  "value_source.tip.title": "Nguồn của giá trị",
