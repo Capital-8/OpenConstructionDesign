@@ -120,6 +120,9 @@ use crate::Error;
 /// a solid raises the file's `min_reader` to 66, by trigger: an older build cannot read its form.
 /// Without a number of their own: tag types `tag_type`, `dim.annot_type` and the tags of sections
 /// `dim.annot_view` (additive, nullable, by presence, `annot::tags::tag_types`).
+///
+/// No number: dimension styles `anno_dim_style`, `dim.annot_style`, `anno.dim_style` (additive, nullable;
+/// `annot_text::migrate`, `annot::hand_migrate`): an older build draws such a dimension as the standard says.
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// 68 - components on a roof `comp.host_roof`, `comp.host_plumb`, derived `comp_lean` (additive, nullable,
 /// `roof_host::migrate`). A file that holds such a component, or a family that stands plumb, raises
@@ -383,7 +386,7 @@ CREATE TABLE IF NOT EXISTS comp_qty(comp INTEGER PRIMARY KEY, wx REAL NOT NULL, 
     x0 REAL NOT NULL, y0 REAL NOT NULL, z0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL, z1 REAL NOT NULL);
 ";
 
-fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
     Ok(db.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
         [name],

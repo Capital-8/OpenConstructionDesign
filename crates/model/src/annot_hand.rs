@@ -21,7 +21,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "dim", "kind")? {
         return Ok(());
     }
-    for (col, ty) in [("annot_hand", "INTEGER"), ("annot_ex", "REAL"), ("annot_ey", "REAL"), ("annot_rot", "INTEGER"), ("annot_src", "TEXT")] {
+    for (col, ty) in [("annot_hand", "INTEGER"), ("annot_ex", "REAL"), ("annot_ey", "REAL"), ("annot_rot", "INTEGER"), ("annot_src", "TEXT"), ("annot_style", "INTEGER")] {
         if !crate::schema::has_col(db, "dim", col)? {
             db.execute_batch(&format!("ALTER TABLE dim ADD COLUMN {col} {ty}"))?;
         }
@@ -556,7 +556,7 @@ impl Model {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             write_spec(db, id, &s1)?;
             let nid = super::super::insert(db, &s2)?;
-            db.execute("UPDATE dim SET annot_hand=1, (annot_src,auto)=(SELECT annot_src, auto FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
+            db.execute("UPDATE dim SET annot_hand=1, (annot_src,auto,annot_style)=(SELECT annot_src, auto, annot_style FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
             Ok((nid, nid, Inv::default().delete("dim", "id", nid).then(inv)))
         })
     }
