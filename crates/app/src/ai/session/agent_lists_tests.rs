@@ -84,6 +84,24 @@ fn a_category_gets_its_code_and_its_ifc_class_on_the_project() {
     let code = json!([{"system": "Agent S", "category": "wall", "code": "21.10"}]).to_string();
     let read = |m: &ddc_model::Model| m.category_codes("Agent S").unwrap().get("wall").cloned();
     assert_eq!(set_undo(&mut fx.ed, "project:0", "category_codes", &code, read), (None, Some("21.10".to_string())));
+    // the parameter of the system does not lose a code with its category or its type
+    fx.ed.model.set_category_code("Agent S", "wall", Some("21.10")).unwrap();
+    let d = fx.ed.model.param_by_name(&format!("{}Agent S", ddc_model::CLASSIFICATION_PREFIX)).unwrap().unwrap();
+    for v in [json!([{"id": d.id, "categories": ["door"]}]), json!([{"id": d.id, "type": "number"}])] {
+        let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &v.to_string(), &ddc_model::TypeScope::All).unwrap_err().to_string();
+        assert!(e.contains("wall") && e.contains("category_codes"), "{e}");
+        assert_eq!(read(&fx.ed.model).as_deref(), Some("21.10"));
+    }
+    // a property set goes back to the usual one
+    let set_name = |m: &ddc_model::Model| {
+        let d = m.param_by_name("Classification.Agent S").unwrap().unwrap();
+        m.param_set_name(&d).unwrap()
+    };
+    let usual = set_name(&fx.ed.model);
+    let own = json!([{"id": d.id, "ifc_set": "Agent_Set"}]).to_string();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &own, &ddc_model::TypeScope::All).unwrap();
+    let null = json!([{"id": d.id, "ifc_set": null}]).to_string();
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "params", &null, set_name), ("Agent_Set".to_string(), usual));
     let class = |m: &ddc_model::Model| m.ifc_class_table().unwrap().get("furniture").cloned();
     let v = json!([{"category": "furniture", "class": "IfcLamp"}]).to_string();
     assert_eq!(set_undo(&mut fx.ed, "project:0", "ifc_classes", &v, class), (None, Some("IfcLamp".to_string())));
@@ -93,4 +111,57 @@ fn a_category_gets_its_code_and_its_ifc_class_on_the_project() {
         let o = r.call("elem_set", &json!({"title": "t", "ref": "project:0", "name": "ifc_classes", "value": v}));
         assert!(o.is_error && o.text.contains(says), "{}", o.text);
     }
+}
+
+#[test]
+fn a_long_list_is_read_whole_by_name_and_goes_back_unchanged() {
+    let mut fx = fixture();
+    for i in 0..90 {
+        let s = ddc_model::TextStyle { name: format!("Agent style {i:02}"), height_mm: 2.5, ..Default::default() };
+        fx.ed.model.add_text_style(&s).unwrap();
+    }
+    let all: Vec<i64> = fx.ed.model.text_styles().unwrap().into_iter().map(|s| s.id).collect();
+    let mut r = PureRun::of_editor(&fx.ed, "whole");
+    let o = r.call("elem_describe", &json!({"ref": "project:0"}));
+    assert!(!o.is_error && o.text.contains("elem_describe with name"), "{}", o.text);
+
+    let (mut rows, mut calls) = (vec![], 0);
+    while rows.len() < all.len() {
+        let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "text_styles", "offset": rows.len()}));
+        let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+        assert_eq!((o.is_error, v["total"].as_u64()), (false, Some(all.len() as u64)), "{v}");
+        assert!(v["unit"].as_str().unwrap().ends_with("stay") && !o.text.contains("chars cut"), "{v}");
+        let page = v["rows"].as_array().unwrap();
+        assert!(!page.is_empty());
+        rows.extend(page.iter().cloned());
+        calls += 1;
+    }
+    assert!(calls > 1, "the list needs more than one answer");
+    assert_eq!(rows.iter().map(|x| x["id"].as_i64().unwrap()).collect::<Vec<_>>(), all);
+    let head = fx.ed.model.change_head();
+    let back = J::Array(rows).to_string();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &back, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head, "the own rows are no change");
+
+    let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "nothing"}));
+    assert!(o.is_error && o.text.contains("text_styles"), "{}", o.text);
+}
+
+/// The rows of one list as an agent reads them, as the text it sends back.
+fn rows_text(r: &mut PureRun, target: &str, name: &str) -> String {
+    let o = r.call("elem_describe", &json!({"ref": target, "name": name}));
+    let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+    v["rows"].to_string()
+}
+
+#[test]
+fn the_own_text_styles_read_by_name_are_no_change() {
+    let mut fx = fixture();
+    let s = ddc_model::TextStyle { name: "Agent own".into(), ..Default::default() };
+    fx.ed.model.add_text_style(&s).unwrap();
+    let own = rows_text(&mut PureRun::of_editor(&fx.ed, "own"), "project:0", "text_styles");
+    assert!(own.contains("Agent own"), "{own}");
+    let head = fx.ed.model.change_head();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &own, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head);
 }
