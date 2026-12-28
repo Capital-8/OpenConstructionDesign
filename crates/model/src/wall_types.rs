@@ -504,7 +504,7 @@ fn carrier(layers: &[(LayerFn, f64)]) -> Option<usize> {
 }
 
 /// Roles of a type nothing is stored for, as earlier releases showed (and stored) them.
-fn guess_type(base: &[(i64, String, f64)]) -> Vec<LayerFn> {
+pub(crate) fn guess_type(base: &[(i64, String, f64)]) -> Vec<LayerFn> {
     let mut sizes: Vec<(LayerFn, f64)> = base.iter().map(|b| (plain_guess(&b.1), b.2)).collect();
     if let Some(k) = carrier(&sizes) {
         sizes[k].0 = LayerFn::Structure;
