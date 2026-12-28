@@ -674,6 +674,17 @@ pub fn totals(m: &Multi, laid: &Laid) -> Vec<Option<f64>> {
     }
 }
 
+/// [`super::partial`] of column `j`, over the rows of the categories that have the column: a door
+/// without a volume leaves nothing out. A formula column is not judged.
+pub fn partial(m: &Multi, rows: &[u32], j: usize) -> Option<super::Partial> {
+    let of: Vec<u32> = rows
+        .iter()
+        .copied()
+        .filter(|&i| m.colmap[m.origin[i as usize].0].get(j).copied().flatten().is_some())
+        .collect();
+    super::partial(&m.table, &of, j)
+}
+
 // ---------- cell edits as a draft ----------
 
 /// One staged cell. It names the element and the column by key, not by position, so an
@@ -934,12 +945,15 @@ pub fn export_xlsx(
             row
         })
         .collect();
-    let sum_cells = |tot: &[Option<f64>], common: &[super::group::Common], label: C| -> Vec<C> {
+    let sum_cells = |tot: &[Option<f64>], of: &[u32], common: &[super::group::Common], label: C| -> Vec<C> {
         let mut v = vec![C::Text(String::new())];
         for (p, &j) in laid.cols.iter().enumerate() {
             v.push(match tot.get(j).copied().flatten() {
                 Some(x) if x.is_nan() => C::Text("#".into()),
-                Some(x) => C::Subtotal(109, super::export_num(x, tb.cols[j].kind, u)),
+                Some(x) => match partial(m, of, j) {
+                    Some(p) => C::Partial(super::export_num(x, tb.cols[j].kind, u), p.tip()),
+                    None => C::Subtotal(109, super::export_num(x, tb.cols[j].kind, u)),
+                },
                 None if p == 0 => label.clone(),
                 None => C::Text(super::common_text(common.get(j))),
             });
@@ -949,12 +963,17 @@ pub fn export_xlsx(
     let tot = totals(m, laid);
     let trow = m.def.totals.then(|| {
         let n = laid.ord.len().to_string();
-        sum_cells(&tot, &[], C::Text(crate::tr("sch.total", &[("n", &n)])))
+        sum_cells(&tot, &laid.ord, &[], C::Text(crate::tr("sch.total", &[("n", &n)])))
     });
     let mut lines: Vec<L> = vec![];
+    // the rows written so far: a subtotal is of the last `n` of them
+    let mut done: Vec<u32> = vec![];
     for l in &laid.lines {
         lines.push(match l {
-            super::group::Line::Row(pos) => L::Row(*pos),
+            super::group::Line::Row(pos) => {
+                done.extend(laid.ord.get(*pos));
+                L::Row(*pos)
+            }
             super::group::Line::Head { depth, text, n } => L::Head {
                 text: format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize)),
             },
@@ -962,7 +981,7 @@ pub fn export_xlsx(
                 let lab = crate::tr("sch.group_total", &[("n", &n.to_string())]);
                 let lab = C::Text(format!("{}{lab}", "  ".repeat(*depth as usize)));
                 L::Sub {
-                    cells: sum_cells(tot, common, lab),
+                    cells: sum_cells(tot, &done[done.len().saturating_sub(*n)..], common, lab),
                 }
             }
         });
