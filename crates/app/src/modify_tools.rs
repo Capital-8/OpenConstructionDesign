@@ -2517,6 +2517,7 @@ impl Lane {
         let (th_arc, ru) = (ddc_ui::theme::of(ui.ctx()), crate::ui_is_ru());
         let th: &ddc_ui::Theme = &th_arc;
         let (mut open, mut ok, mut arrange) = (true, false, false);
+        let plan = matches!(dlg.target(ed), ddc_model::ViewKey::Plan(_));
         kit::Dialog::new("tag_all", lb.t("tg.title"), kit::DialogSize::Confirm)
             .open(&mut open)
             .show(ui.ctx(), |ui| {
@@ -2559,12 +2560,12 @@ impl Lane {
                 }
                 kit::dialog_footer_split(
                     ui,
-                    |ui| arrange = kit::secondary_button(ui, lb.t("tg.arrange")).clicked(),
+                    |ui| arrange = plan && kit::secondary_button(ui, lb.t("tg.arrange")).clicked(),
                     |ui| ok = kit::primary_action(ui, lb.t("flt.ok"), why.as_deref()),
                 );
             });
         if ok || arrange {
-            let o = if arrange { TagAllDlg::arrange(ed) } else { dlg.commit(ed) };
+            let o = if arrange { dlg.arrange(ed) } else { dlg.commit(ed) };
             self.ann_out(ed, o);
         }
         if ok || arrange || !open {

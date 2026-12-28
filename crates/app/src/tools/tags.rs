@@ -671,8 +671,11 @@ impl TagAllDlg {
     }
 
     /// The labels of the level not placed by hand, set clear of each other and of the plan.
-    pub fn arrange(ed: &mut Editor) -> AnnOut {
-        let lv = ed.level;
+    pub fn arrange(&self, ed: &mut Editor) -> AnnOut {
+        // offered for plans only
+        let ViewKey::Plan(lv) = self.target(ed) else {
+            return AnnOut::Done(crate::tr("sketch_edit.arranged", &[("n", "0")]));
+        };
         let n = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let moved = n.clone();
         let f = OpFn(Arc::new(move |m| m.arrange_labels(lv).map(|k| moved.store(k, std::sync::atomic::Ordering::Relaxed))));
