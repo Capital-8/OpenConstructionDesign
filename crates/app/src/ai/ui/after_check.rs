@@ -7,15 +7,12 @@
 use super::kit;
 use super::Action;
 use crate::ai::plan::PlanView;
-use ddc_model::checks::{after_build, family_rules_touched, CheckScope, Finding, AFTER_CHANGE_BUDGET};
+use ddc_model::checks::{after_build, family_rules_touched, left_out, CheckScope, Finding, AFTER_CHANGE_BUDGET};
 use ddc_model::{ElKey, Model, RowKind};
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Theme};
 use egui::Ui;
 use std::collections::HashSet;
-
-/// Findings kept per Apply; the Checks tab has the rest.
-const LIMIT: usize = ddc_ai::limits::APPLY_FINDINGS.us();
 /// Rows a group shows in the dialog before it names how many more there are.
 const ROWS_PER_GROUP: usize = 5;
 
@@ -65,7 +62,8 @@ pub struct Report {
 impl Report {
     /// Findings that name elements; a rule's "N more" line is not one.
     pub fn count(&self) -> usize {
-        self.found.iter().filter(|f| !f.elements.is_empty()).count()
+        let listed = self.found.iter().filter(|f| !f.elements.is_empty()).count();
+        listed + left_out(&self.found).iter().sum::<usize>()
     }
 }
 
@@ -87,7 +85,7 @@ pub fn run(m: &Model, op_seq: i64, touched: Vec<ElKey>) -> Option<Report> {
         return None;
     }
     let family = family_rules_touched(m, &touched, AFTER_CHANGE_BUDGET);
-    Some(match (after_build(m, &CheckScope::Elements(touched), LIMIT), family) {
+    Some(match (after_build(m, &CheckScope::Elements(touched), usize::MAX), family) {
         (Ok(mut found), Ok(family)) => {
             found.extend(family);
             Report { op_seq, found, failed: false }
@@ -135,15 +133,17 @@ pub fn view(
         super::checks::row(ui, th, cat, units, f, acts, hot);
     }
     for (g, idx) in groups(&r.found) {
-        let n = idx.iter().filter(|&&i| !r.found[i].elements.is_empty()).count();
+        let listed = idx.iter().filter(|&&i| !r.found[i].elements.is_empty()).count();
+        let n = listed + idx.iter().map(|&i| left_out(std::slice::from_ref(&r.found[i])).iter().sum::<usize>()).sum::<usize>();
         let head = cat.tf("ai_after.group", &[("what", &cat.t(g.key())), ("n", &n.to_string())]);
         kit::say(ui, th, &head, Role::Caption, "text.secondary");
         let shown = idx.len().min(ROWS_PER_GROUP);
         for &i in &idx[..shown] {
             super::checks::row(ui, th, cat, units, &r.found[i], acts, hot);
         }
+        let rows = idx[..shown].iter().filter(|&&i| !r.found[i].elements.is_empty()).count();
         if idx.len() > shown {
-            let more = (idx.len() - shown).to_string();
+            let more = (n - rows).to_string();
             kit::caption(ui, th, &cat.tf("ai_after.more", &[("n", &more)]));
         }
     }
