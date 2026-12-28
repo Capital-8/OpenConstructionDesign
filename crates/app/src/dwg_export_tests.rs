@@ -106,6 +106,31 @@ fn cancel_writes_no_file() {
 }
 
 #[test]
+fn the_export_starts_when_the_linked_models_are_read() {
+    use crate::schedule::linked::{self, tests as links};
+    let mut s = links::site("dwg");
+    s.sheet();
+    let ed = std::mem::replace(&mut s.ed, Editor::new_in_memory().unwrap());
+    let mut a = EditorApp::new(ed, None, "test".into());
+    links::hold();
+    request(None, Some(s.dir.join("w.dwg")));
+    a.run(CMD);
+    assert!(waiting() && a.data.dwg.is_none());
+    // Cancel of the reading ends the export too
+    linked::stop();
+    begin(&mut a);
+    assert!(!waiting() && a.data.dwg.is_none() && !s.dir.join("w.dwg").exists());
+    request(None, Some(s.dir.join("w.dwg")));
+    a.run(CMD);
+    assert!(waiting(), "asked for anew");
+    links::go();
+    links::settled();
+    begin(&mut a);
+    assert!(!waiting());
+    assert_eq!(done(finish(&mut a)).sheets, 1);
+}
+
+#[test]
 fn the_run_reports_phase_and_count() {
     let mut a = app(None);
     request(None, Some(std::env::temp_dir().join("ddc-dwg-phase.dwg")));
