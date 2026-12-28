@@ -37,3 +37,34 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn a_door_moved_to_another_wall_names_the_dimension_it_leaves_behind() {
+    use ddc_model::{DimKind, DimRef, DimSpec, LayerSpec, OpeningSpec, WallSpec};
+    let mut fx = fixture();
+    let level = fx.ed.level;
+    let m = &mut fx.ed.model;
+    let wall_type = m.add_wall_type("Agent W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |y| WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let walls = m.add_walls_bound(&[wall(120.0), wall(130.0)], &[0.2, 0.0]).unwrap();
+    let hole = OpeningSpec { along: 3.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = m.add_opening(walls[0], &hole).unwrap();
+    let refs = vec![
+        DimRef::WallEnd { wall: walls[0], face: 0, end: 0 },
+        DimRef::OpeningEdge { opening: door, edge: 0, face: 0 },
+    ];
+    let dim = DimSpec { level, kind: DimKind::ArcLength, refs, dir: (0.0, 0.0), side: 1.0, offset: 0.5, tier: -1, auto: false };
+    let d = m.add_dims(&[dim]).unwrap()[0];
+    fx.ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "host");
+    let mut set = |name: &str, value: String| -> J {
+        let o = r.call("elem_set", &json!({"title": "t", "ref": format!("opening:{door}"), "name": name, "value": value}));
+        assert!(!o.is_error, "{}", o.text);
+        serde_json::from_str(&o.text).unwrap()
+    };
+    // a change that detaches nothing does not speak of dimensions
+    assert!(set("mark", "D91".into())["detached_dimensions"].is_null());
+    let v = set("wall", walls[1].to_string());
+    assert_eq!(v["detached_dimensions"]["refs"], json!([format!("dim:{d}")]), "{v}");
+    assert!(v["detached_dimensions"]["note"].as_str().unwrap().contains("undo"), "{v}");
+}

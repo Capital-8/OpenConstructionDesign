@@ -12,7 +12,7 @@ use super::tools_write::{added_of, note_skips, reply, target_of, title_of, why_o
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_model::{LoadPlace, LoadSet, TagCat};
-use serde_json::Value as J;
+use serde_json::{json, Value as J};
 
 /// Most copies one call makes (`limits::COPIES`, a setting).
 pub fn max_copies() -> usize {
@@ -69,11 +69,16 @@ fn count(a: &J) -> Result<usize, String> {
     }
 }
 
+/// Detached dimensions an answer names; their count is always whole.
+const DETACHED_MAX: usize = 12;
+
 /// Adds the item; the answer names every element it created, such as `wall:12`.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
     ddc_model::take_loose_railings();
     ddc_model::take_left_open();
+    let before = crate::comp_host_ui::detached(&c.ed.model);
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
+    let lost: Vec<i64> = crate::comp_host_ui::detached(&c.ed.model).into_iter().filter(|d| !before.contains(d)).collect();
     let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
     let corners = crate::status::left_open_text(&ddc_model::take_left_open());
     let created = c
@@ -97,6 +102,11 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     }
     if let Some(t) = corners {
         done.reply.text = with_field(&done.reply.text, "corners", &t);
+    }
+    if !lost.is_empty() {
+        let refs: Vec<String> = lost.iter().take(DETACHED_MAX).map(|d| format!("dim:{d}")).collect();
+        let note = "these dimensions lost what they measure and stay detached; undo of this step attaches them again";
+        done.reply.text = with_json(&done.reply.text, "detached_dimensions", &json!({"count": lost.len(), "refs": refs, "note": note}));
     }
     Ok(done)
 }
