@@ -15,5 +15,6 @@
  "save_fail.cause.other": "파일을 쓸 수 없습니다: {detail}",
  "save_fail.save_fail.discard": "저장하지 않고 닫기",
  "save_fail.save_fail.stay": "창 열어 두기",
- "save_fail.cause.missing_folder": "{folder} 폴더가 더 이상 없습니다. 다른 폴더에 저장하거나 복원한 뒤 재시도를 누르세요."
+ "save_fail.cause.missing_folder": "{folder} 폴더가 더 이상 없습니다. 다른 폴더에 저장하거나 복원한 뒤 재시도를 누르세요.",
+ "save_fail.cause.other_version": "다른 프로그램이 프로젝트 파일을 변경했고 그 버전을 따로 복사할 수 없어 아무것도 덮어쓰지 않았습니다. 재시도를 누르거나 다른 이름으로 저장하세요."
 }

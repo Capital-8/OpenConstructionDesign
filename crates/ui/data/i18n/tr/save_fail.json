@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Dosya yazılamadı: {detail}",
  "save_fail.save_fail.discard": "Kaydetmeden kapat",
  "save_fail.save_fail.stay": "Pencereyi açık tut",
- "save_fail.cause.missing_folder": "{folder} klasörü artık yok. Başka bir klasöre kaydedin veya geri yükleyip Yeniden dene'ye basın."
+ "save_fail.cause.missing_folder": "{folder} klasörü artık yok. Başka bir klasöre kaydedin veya geri yükleyip Yeniden dene'ye basın.",
+ "save_fail.cause.other_version": "Başka bir program proje dosyasını değiştirdi ve o sürüm ayrı bir yere kopyalanamadı; bu yüzden hiçbir şeyin üzerine yazılmadı. Yeniden dene’ye basın veya başka bir adla kaydedin."
 }

@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Nie udało się zapisać pliku: {detail}",
  "save_fail.save_fail.discard": "Zamknij bez zapisywania",
  "save_fail.save_fail.stay": "Pozostaw okno otwarte",
- "save_fail.cause.missing_folder": "Folder {folder} już nie istnieje. Zapisz w innym folderze albo go przywróć i naciśnij Ponów."
+ "save_fail.cause.missing_folder": "Folder {folder} już nie istnieje. Zapisz w innym folderze albo go przywróć i naciśnij Ponów.",
+ "save_fail.cause.other_version": "Inny program zmienił plik projektu, a tej wersji nie udało się skopiować na bok, dlatego niczego nie nadpisano. Naciśnij „Ponów” lub zapisz pod inną nazwą."
 }

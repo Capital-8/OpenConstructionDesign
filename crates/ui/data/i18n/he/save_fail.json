@@ -15,5 +15,6 @@
  "save_fail.cause.other": "לא ניתן היה לכתוב את הקובץ: {detail}",
  "save_fail.save_fail.discard": "סגור בלי לשמור",
  "save_fail.save_fail.stay": "השאר את החלון פתוח",
- "save_fail.cause.missing_folder": "התיקייה {folder} אינה קיימת עוד. שמור בתיקייה אחרת, או שחזר אותה ולחץ על נסה שוב."
+ "save_fail.cause.missing_folder": "התיקייה {folder} אינה קיימת עוד. שמור בתיקייה אחרת, או שחזר אותה ולחץ על נסה שוב.",
+ "save_fail.cause.other_version": "תוכנה אחרת שינתה את קובץ הפרויקט, ולא ניתן היה להעתיק את הגרסה ההיא בנפרד, ולכן שום דבר לא נדרס. לחץ על „נסה שוב” או שמור בשם אחר."
 }
