@@ -87,6 +87,11 @@ pub fn in_sheet_language(m: &ddc_model::Model, id: i64) -> SheetLang {
     SheetLang(SHEET_IN.with(|l| l.replace(own)))
 }
 
+/// Key of a printed schedule among those of several sheets: each sheet language has its own.
+pub fn sheet_table_key(schedule: &str) -> String {
+    format!("{}\t{schedule}", sheet_language().unwrap_or_default())
+}
+
 /// The language a model's documents are written in: its stored locale, else `fallback`.
 pub fn model_lang(model: &ddc_model::Model, fallback: &str) -> String {
     if let Some(l) = sheet_language() {
