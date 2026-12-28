@@ -36,7 +36,7 @@
  "mesh_tools.mirror": "Spiegeln",
  "mesh_tools.mirror_x": "Über X",
  "mesh_tools.mirror_y": "Über Y",
- "mesh_tools.cut_at": "Höhe der Geschoss über dem Geschoss",
+ "mesh_tools.cut_at": "Höhe der Ebene über dem Geschoss",
  "mesh_tools.keep_below": "Schneiden, unterhalb behalten",
  "mesh_tools.keep_above": "Schneiden, oberhalb behalten",
  "mesh_tools.split": "Teilen",
