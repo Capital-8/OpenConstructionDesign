@@ -57,9 +57,33 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+  desktop:
+    name: desktop ddc to compare with
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/net-cache
+        continue-on-error: true
+      - name: toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ifc-validate
+          save-if: false
+      - name: build ddc
+        run: cargo build -p ddc-cli --locked && strip target/debug/ddc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-ddc
+          path: target/debug/ddc
+          if-no-files-found: error
+          retention-days: 1
   browser:
     name: web editor in a browser
-    needs: bundle
+    needs: [bundle, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -68,13 +92,20 @@ jobs:
         with:
           name: web-editor-bundle
           path: dist/web-editor
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-ddc
+          path: dist/desktop
       - name: browser
         run: |
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
       - name: tests in the browser (editor_test.py)
         timeout-minutes: 35
-        run: python3 -u tools/web/editor_test.py dist/web-editor --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test.log"; exit "${PIPESTATUS[0]}"
+        run: |
+          chmod +x dist/desktop/ddc
+          export DDC="$PWD/dist/desktop/ddc"
+          python3 -u tools/web/editor_test.py dist/web-editor --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test.log"; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

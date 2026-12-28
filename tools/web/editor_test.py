@@ -14,10 +14,12 @@ import argparse
 import http.server
 import io
 import json
+import os
 import pathlib
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -754,6 +756,44 @@ class T:
         self.shot(p, "report_without_picture")
         p.g.context.close()
         srv.shutdown()
+
+    def web_9_a_saved_project_and_ifc_are_what_the_desktop_writes(self):
+        """The project the browser saves passes the desktop's check, and both write the same IFC of it."""
+        ddc = os.environ.get("DDC")
+        if not ddc:
+            if os.environ.get("CI"):
+                raise AssertionError("DDC names no desktop ddc: nothing to compare with")
+            return print("SKIPPED: set DDC to a desktop ddc to compare with", flush=True)
+
+        def native(*args):
+            r = subprocess.run([ddc, *map(str, args)], capture_output=True, encoding="utf-8", timeout=600)
+            assert r.returncode == 0, f"ddc {args[0]}: exit {r.returncode}\n{r.stdout[-1500:]}\n{r.stderr[-1500:]}"
+
+        p = self.demo()
+        path = self.tmp / "parity.ddc"
+        path.write_bytes(bytes(p.ev("Array.from(window.ddc.ed.save_model())")))
+        native("info", path, "--verify")
+        for schema, title in (("ifc4x3", "Export IFC4.3"), ("ifc4", "Export IFC4"), ("ifc2x3", "Export IFC2x3")):
+            p.key("Control+k")
+            p.g.wait_for_timeout(500)
+            p.g.keyboard.type(title)
+            end, row = time.time() + 10, None
+            while not row:
+                assert time.time() < end, f"the search does not show {title!r}\n{p.dump(p.screen())}"
+                p.g.wait_for_timeout(200)
+                row = next((t for t in p.screen()["texts"] if t["t"] == title + "\u2026"), None)
+            with p.g.expect_download(timeout=240_000) as d:
+                p.click_at(row["x"] + row["w"] / 2, row["y"] + row["h"] / 2)
+            page, desk = self.tmp / f"page_{schema}.ifc", self.tmp / f"desk_{schema}.ifc"
+            d.value.save_as(page)
+            native("open", path, "--export", schema, desk)
+            # the header line with the file name and the time of writing is the only one that may differ
+            a, b = ([x for x in f.read_text(encoding="utf-8").splitlines() if not x.startswith("FILE_NAME(")] for f in (page, desk))
+            off = [(x, y) for x, y in zip(a, b) if x != y]
+            assert any(x.startswith("FILE_SCHEMA(('" + schema.upper()) for x in a), (schema, a[:8])
+            assert a and len(a) == len(b) and not off, f"{schema}: {len(a)} lines in the browser, {len(b)} on the desktop, {len(off)} differ: {off[:5]}"
+            print(f"{schema}: {len(a)} lines, the same in the browser and on the desktop", flush=True)
+        p.g.context.close()
 
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
