@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} verranno rimossi",
  "param_drop.undo": "Un Ctrl+Z li riporta tutti.",
  "param_drop.confirm": "Rimuovi valori e salva",
- "param_drop.cancel": "Annulla"
+ "param_drop.cancel": "Annulla",
+ "param_drop.title_codes": "Rimuovere i codici di categoria?",
+ "param_drop.intro_type": "Il tipo di {name} cambia, quindi si perde:",
+ "param_drop.code_line": "{category}: il codice {code} verrà rimosso",
+ "param_drop.codes": "Codici di categoria: {n}",
+ "param_drop.confirm_codes": "Rimuovi e salva"
 }

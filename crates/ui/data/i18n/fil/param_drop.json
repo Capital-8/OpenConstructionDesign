@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: aalisin ang {values}",
  "param_drop.undo": "Ibabalik lahat ng isang Ctrl+Z.",
  "param_drop.confirm": "Alisin ang mga halaga at i-save",
- "param_drop.cancel": "Kanselahin"
+ "param_drop.cancel": "Kanselahin",
+ "param_drop.title_codes": "Alisin ang mga code ng kategorya?",
+ "param_drop.intro_type": "Nagbabago ang uri ng {name}, kaya mawawala ang mga ito:",
+ "param_drop.code_line": "{category}: aalisin ang code na {code}",
+ "param_drop.codes": "Mga code ng kategorya: {n}",
+ "param_drop.confirm_codes": "Alisin at i-save"
 }

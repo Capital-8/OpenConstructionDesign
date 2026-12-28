@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: буде видалено {values}",
  "param_drop.undo": "Один Ctrl+Z поверне їх усі.",
  "param_drop.confirm": "Видалити значення і зберегти",
- "param_drop.cancel": "Скасувати"
+ "param_drop.cancel": "Скасувати",
+ "param_drop.title_codes": "Видалити коди категорій?",
+ "param_drop.intro_type": "Тип параметра {name} змінюється, тому видаляються:",
+ "param_drop.code_line": "{category}: код {code} буде видалено",
+ "param_drop.codes": "Коди категорій: {n}",
+ "param_drop.confirm_codes": "Видалити та зберегти"
 }

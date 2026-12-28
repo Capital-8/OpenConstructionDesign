@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} akan dihapus",
  "param_drop.undo": "Satu Ctrl+Z mengembalikan semuanya.",
  "param_drop.confirm": "Hapus nilai dan simpan",
- "param_drop.cancel": "Batal"
+ "param_drop.cancel": "Batal",
+ "param_drop.title_codes": "Hapus kode kategori?",
+ "param_drop.intro_type": "Tipe {name} berubah, jadi ini akan hilang:",
+ "param_drop.code_line": "{category}: kode {code} akan dihapus",
+ "param_drop.codes": "Kode kategori: {n}",
+ "param_drop.confirm_codes": "Hapus dan simpan"
 }

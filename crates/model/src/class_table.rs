@@ -194,7 +194,7 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{LayerSpec, PVal, ParamSet, WallSpec};
+    use crate::{LayerSpec, PVal, ParamLoss, ParamSet, WallSpec};
 
     fn walls() -> (Model, Vec<i64>, impl Fn(&mut Model, f64) -> i64) {
         let mut m = Model::open(":memory:").unwrap();
@@ -211,6 +211,44 @@ mod tests {
     fn code(m: &Model, id: i64) -> Option<String> {
         let d = m.param_by_name("Classification.S").unwrap()?;
         m.param_value_of(&d, "wall", id).unwrap().map(|v| v.text())
+    }
+
+    fn lost(category: &str, values: usize, code: Option<&str>) -> ParamLoss {
+        ParamLoss { category: category.into(), values, code: code.map(str::to_string) }
+    }
+
+    #[test]
+    fn a_change_names_the_codes_it_would_remove() {
+        let (mut m, w, _) = walls();
+        m.set_category_code("S", "wall", Some("21.10")).unwrap();
+        m.set_category_code("S", "slab", Some("23.20")).unwrap();
+        let p = m.param_by_name("Classification.S").unwrap().unwrap();
+        let both = vec![lost("wall", 0, Some("21.10")), lost("slab", 0, Some("23.20"))];
+        for name in ["Classification.S", "Classification. S", "Mark"] {
+            let mut to = ParamSpec { name: name.into(), ..p.spec.clone() };
+            m.edit_param(p.id, &to).unwrap();
+            assert_eq!(m.param_losses(p.id, Some(&to)).unwrap(), vec![], "{name}");
+            to.name = "Other".into();
+            assert_eq!(m.param_losses(p.id, Some(&to)).unwrap(), vec![], "a new name keeps the codes");
+            to.categories.retain(|c| c != "wall");
+            assert_eq!(m.param_losses(p.id, Some(&to)).unwrap(), both[..1], "{name}");
+            to = ParamSpec { ptype: ParamType::Number, ..p.spec.clone() };
+            assert_eq!(m.param_losses(p.id, Some(&to)).unwrap(), both, "{name}");
+            assert_eq!(m.param_losses(p.id, None).unwrap(), both, "{name}");
+        }
+        let own = ParamSet { param: p.id, kind: "wall".into(), id: w[0], value: Some(PVal::Text("99".into())) };
+        m.set_param_values(&[own]).unwrap();
+        let mut to = ParamSpec { name: "Mark".into(), ..p.spec.clone() };
+        to.categories.retain(|c| c != "wall");
+        assert_eq!(m.param_losses(p.id, Some(&to)).unwrap(), vec![lost("wall", 1, Some("21.10"))]);
+        // the edit removes exactly what was named, and undo returns it
+        m.edit_param(p.id, &to).unwrap();
+        assert_eq!(m.param_losses(p.id, None).unwrap(), both[1..]);
+        m.undo().unwrap();
+        assert_eq!(m.param_losses(p.id, None).unwrap(), vec![lost("wall", 1, Some("21.10")), both[1].clone()]);
+        // a type change the edit refuses is refused here too
+        to.ptype = ParamType::Number;
+        assert!(matches!(m.param_losses(p.id, Some(&to)), Err(Error::Conflict(_))));
     }
 
     #[test]

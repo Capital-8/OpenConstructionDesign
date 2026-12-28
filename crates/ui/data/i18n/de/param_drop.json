@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} werden entfernt",
  "param_drop.undo": "Ein Strg+Z stellt alle wieder her.",
  "param_drop.confirm": "Werte entfernen und speichern",
- "param_drop.cancel": "Abbrechen"
+ "param_drop.cancel": "Abbrechen",
+ "param_drop.title_codes": "Kategoriecodes entfernen?",
+ "param_drop.intro_type": "Der Typ von {name} ändert sich, daher entfallen:",
+ "param_drop.code_line": "{category}: Der Code {code} wird entfernt",
+ "param_drop.codes": "Kategoriecodes: {n}",
+ "param_drop.confirm_codes": "Entfernen und speichern"
 }
