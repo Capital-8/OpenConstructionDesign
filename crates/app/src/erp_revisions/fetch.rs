@@ -4,9 +4,12 @@
 //! it has today. Only on a press; nothing is sent and no lock is taken.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use ddc_link::{Client, ErpUrl, Impact, LinkError, RevisionView, TokenStore};
 use serde::Deserialize;
+
+use crate::jobs::Progress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevStatus {
@@ -130,6 +133,7 @@ pub fn with_cost(s: &dyn Source, mut r: Revision) -> Revision {
 pub struct Erp {
     client: Client,
     project: String,
+    told: Arc<Progress>,
 }
 
 impl Erp {
@@ -141,9 +145,29 @@ impl Erp {
         Ok(linked.map(|l| Erp {
             client: l.client,
             project: project.to_string(),
+            told: Progress::new(),
         }))
     }
+
+    /// Steps and counts go to `c`, and its Cancel stops the reading.
+    pub fn telling(mut self, c: &Arc<Progress>) -> Erp {
+        self.told = c.clone();
+        self
+    }
+
+    fn step(&self, key: &'static str, lo: f32, hi: f32, bytes: bool) -> impl Fn(u64, u64) -> bool + '_ {
+        self.told.phase(key, lo, hi);
+        self.told.set_bytes(bytes);
+        move |done, total| {
+            self.told.set_total(total);
+            self.told.set(done);
+            !self.told.is_cancelled()
+        }
+    }
 }
+
+/// Steps of the reading in the task card.
+pub const STAGES: &[&str] = &["erp.step.connect", "erp_revs.step.list", "erp_revs.step.diff", "erp_revs.step.cost"];
 
 fn revision(v: RevisionView) -> Result<Revision, String> {
     let status = match v.status.as_str() {
@@ -176,13 +200,13 @@ impl Source for Erp {
     fn revisions(&self) -> Result<Vec<Revision>, String> {
         let all = self
             .client
-            .revisions(&self.project)
+            .revisions_with(&self.project, &self.step(STAGES[1], 0.1, 1.0, false))
             .map_err(|e| e.to_string())?;
         all.into_iter().map(revision).collect()
     }
 
     fn diff(&self, revision_id: &str) -> Result<Option<Vec<u8>>, String> {
-        match self.client.download(revision_id, "diff.json") {
+        match self.client.download_with(revision_id, "diff.json", &self.step(STAGES[2], 0.1, 0.7, true)) {
             Ok(b) => Ok(Some(b)),
             Err(LinkError::NotFound(_)) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -190,6 +214,7 @@ impl Source for Erp {
     }
 
     fn impact(&self, revision_id: &str) -> Result<Option<Impact>, String> {
+        let _ = self.step(STAGES[3], 0.7, 1.0, false);
         match self.client.impact(revision_id) {
             Ok(i) => Ok(Some(i)),
             Err(LinkError::NotFound(_)) => Ok(None),

@@ -26,6 +26,8 @@ enum Done {
     Published(Result<RevisionView, Fail>, bool),
     /// The context read again and the newest revision it names.
     Status(Result<(ddc_link::Context, Option<RevisionView>), Fail>),
+    /// The project was asked for again after it was lost.
+    Locked(Result<erp::Asked, Fail>),
 }
 
 type Job = jobs::Job<Done>;
@@ -58,7 +60,7 @@ pub fn cancel(a: &mut EditorApp) {
 fn is_cancel(d: &Done) -> bool {
     matches!(
         d,
-        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled), _) | Done::Status(Err(Fail::Cancelled))
+        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled), _) | Done::Status(Err(Fail::Cancelled)) | Done::Locked(Err(Fail::Cancelled))
     )
 }
 
@@ -104,6 +106,33 @@ fn ours(a: &EditorApp) -> bool {
     b.model == a.ed.project_id() && (b.path.is_none() || b.path.as_deref() == a.ed.project.path())
 }
 
+/// Ended sessions giving their lock back on a thread of their own: the window never waits for the
+/// ERP. The next connection waits, so that a late release cannot free its new lock; so does the
+/// end of the program.
+#[derive(Default)]
+struct Closing(Option<std::thread::JoinHandle<Option<()>>>);
+
+impl Closing {
+    fn add(&mut self, s: Session) {
+        let before = std::mem::take(self);
+        // without a thread the closure is dropped here, and the session with it
+        self.0 = jobs::spawn_guarded("erp-release", move || drop((before, s)), |_| ()).ok();
+    }
+
+    #[cfg(test)]
+    fn running(&self) -> bool {
+        self.0.as_ref().is_some_and(|t| !t.is_finished())
+    }
+}
+
+impl Drop for Closing {
+    fn drop(&mut self) {
+        if let Some(t) = self.0.take() {
+            let _ = t.join();
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct State {
     pub(super) session: Option<Session>,
@@ -113,8 +142,11 @@ pub struct State {
     /// Connected, while the unsaved work of another project keeps its model from opening.
     waiting: Option<Box<Waiting>>,
     job: Option<Job>,
+    closing: Closing,
     /// The open question before a connection.
     pub(super) ask: Option<super::ask::Ask>,
+    /// Agreed already: runs with the next frame.
+    pub(super) next: Option<super::ask::Act>,
     pub(super) tokens: Tokens,
     message: String,
     status: Option<(Level, String)>,
@@ -210,6 +242,29 @@ fn spawn(a: &mut EditorApp, work: impl FnOnce(&Arc<Progress>) -> Done + Send + '
     clear_status(a);
 }
 
+/// [`spawn`] for a new connection: the lock of the last one is back at the ERP first.
+fn connect(a: &mut EditorApp, work: impl FnOnce(&Arc<Progress>) -> Done + Send + 'static) {
+    let closing = std::mem::take(&mut a.erp.closing);
+    spawn(a, move |c| {
+        c.phase("erp.step.connect", 0.0, 0.0);
+        drop(closing);
+        work(c)
+    });
+}
+
+/// "Take for editing": asks for the project again after it was lost.
+pub(crate) fn relock(a: &mut EditorApp) {
+    if busy(a) || !ours(a) {
+        return;
+    }
+    let Some(s) = &a.erp.session else { return };
+    let (client, project) = (s.linked.client.clone(), s.linked.project_id.clone());
+    spawn(a, move |c| {
+        c.phase("erp.step.connect", 0.0, 1.0);
+        Done::Locked(erp::ask_lock(&client, &project))
+    });
+}
+
 /// Reads a link file and asks; its code is not used before the yes.
 fn ask_open(a: &mut EditorApp, file: PathBuf) {
     let link = match LinkFile::read(&file) {
@@ -290,7 +345,7 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
     disconnect(a);
     a.erp.erp_base = Some(link.erp.base.clone());
     let tokens = a.erp.tokens.clone();
-    spawn(a, move |c| Done::Opened(erp::open_read_with(&file, &link, &*tokens.0, &base, c)));
+    connect(a, move |c| Done::Opened(erp::open_read_with(&file, &link, &*tokens.0, &base, c)));
 }
 
 fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bond>) {
@@ -303,7 +358,7 @@ fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bon
     a.erp.resuming = open;
     a.erp.erp_base = Some(at.base.clone());
     let tokens = a.erp.tokens.clone();
-    spawn(a, move |c| Done::Resumed(erp::resume_at_with(&at, &project, &*tokens.0, &base, c)));
+    connect(a, move |c| Done::Resumed(erp::resume_at_with(&at, &project, &*tokens.0, &base, c)));
 }
 
 /// "Publish to ERP": saves the model (into the work folder when it has no file yet), then
@@ -521,7 +576,12 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
         }
-        Done::Status(Err(e)) => fail(a, &e),
+        Done::Locked(Ok(r)) => {
+            if let Some(s) = a.erp.session.as_mut() {
+                s.locked(r);
+            }
+        }
+        Done::Status(Err(e)) | Done::Locked(Err(e)) => fail(a, &e),
     }
 }
 
@@ -568,17 +628,28 @@ fn settle(a: &mut EditorApp) {
 }
 
 fn stay(a: &mut EditorApp, w: Waiting) {
-    drop(w);
+    a.erp.closing.add(w.session);
     let t = a.sh.cat.t("erp_ask.kept");
     say(a, Level::Info, t);
 }
 
-/// Ends the link and gives the lock back.
-fn disconnect(a: &mut EditorApp) {
+/// Ends the link; the lock goes back on a thread of its own.
+pub(crate) fn disconnect(a: &mut EditorApp) {
     a.erp.bond = None;
-    if let Some(mut s) = a.erp.session.take() {
-        let _ = s.close();
+    if let Some(s) = a.erp.session.take() {
+        a.erp.closing.add(s);
     }
+}
+
+/// A lock is still on its way back to the ERP.
+#[cfg(test)]
+pub(crate) fn closing(a: &EditorApp) -> bool {
+    a.erp.closing.running()
+}
+
+/// The person already said yes to this address: a connection to it is open.
+pub(crate) fn agreed(a: &EditorApp, base: &str) -> bool {
+    a.erp.session.as_ref().is_some_and(|s| s.linked.erp.base == base) && ours(a)
 }
 
 /// Leaving the linked project ends its link; a running upload of it finishes first.
@@ -701,11 +772,6 @@ pub(crate) fn kept_package(a: &EditorApp) -> Option<PathBuf> {
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
-/// «Sending the revision · 3 of 12 MB · 0:07»: phase, count or bytes, time since the start.
-fn running_line(c: &ddc_ui::i18n::Catalog, v: &jobs::JobView) -> String {
-    format!("{} · {}", crate::shell::tasks_ui::run_info(c, v), jobs::clock(v.elapsed))
-}
-
 /// The connection: project, newest revision, who edits, what is running and what went wrong.
 pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
     let step = view(a);
@@ -754,12 +820,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.t("erp_panel.link.none"), Some(th.c("text.secondary")));
     }
     if let Some(v) = &step {
-        ui.horizontal(|ui| {
-            ddc_ui::widgets::surface::spinner(ui, &th);
-            ui.label(th.rich(ddc_ui::theme::Role::Body, &running_line(c, v)));
-        });
-        crate::shell::tasks_ui::run_bar(ui, &th, v);
-        k.cancel = crate::ui_kit::secondary_button(ui, c.t("job.cancel")).clicked();
+        k.cancel = crate::erp_panel::page::running(ui, a, v);
     }
     if let Some((l, t)) = &a.erp.status {
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, t, Some(level_color(&th, *l)));
@@ -767,15 +828,8 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
     if let Some((label, url)) = &a.erp.action {
         crate::ui_kit::hyperlink_to(ui, ddc_ui::rtl::display(label).into_owned(), url);
     }
-    if k.relock && ours(a) {
-        if let Some(s) = a.erp.session.as_mut() {
-            let r = s.take_lock();
-            if let Err(e) = r {
-                fail(a, &e);
-            } else {
-                clear_status(a);
-            }
-        }
+    if k.relock {
+        relock(a);
     }
     if k.status {
         check_status(a);
@@ -825,6 +879,10 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
 
 /// What a frame does besides drawing.
 pub(super) fn frame_work(a: &mut EditorApp, ctx: &egui::Context) {
+    if let Some(go) = a.erp.next.take() {
+        go(a);
+        ctx.request_repaint();
+    }
     poll(a, ctx);
     settle(a);
     leave(a);
