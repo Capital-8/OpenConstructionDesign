@@ -782,8 +782,9 @@ impl Nav {
                 },
             )
         });
+        let held = crate::nav_keys::placed_down(ui.ctx());
         let (keys, dt, esc, toggle, faster, slower, shift) = ui.input(|i| {
-            let k = |a: Key, b: Key| f32::from(u8::from(i.key_down(a) || i.key_down(b)));
+            let k = |a: Key, b: Key| f32::from(u8::from(held.contains(&a) || i.key_down(b)));
             (
                 Move {
                     fwd: k(Key::W, Key::ArrowUp) - k(Key::S, Key::ArrowDown),
@@ -792,9 +793,9 @@ impl Nav {
                 },
                 i.stable_dt.clamp(0.0, 0.1),
                 i.key_pressed(Key::Escape),
-                i.key_pressed(Key::G),
-                i.key_pressed(Key::CloseBracket),
-                i.key_pressed(Key::OpenBracket),
+                crate::nav_keys::placed_pressed(i, Key::G),
+                crate::nav_keys::placed_pressed(i, Key::CloseBracket),
+                crate::nav_keys::placed_pressed(i, Key::OpenBracket),
                 i.modifiers.shift,
             )
         });
