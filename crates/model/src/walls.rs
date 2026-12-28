@@ -145,7 +145,7 @@ impl Model {
             return invalid("level needs a name and a finite elevation");
         }
         let moves = self.level_elevations()?.get(&id).is_some_and(|z| *z != elevation);
-        let mut ports = if moves { crate::level_services::ports(self)? } else { vec![] };
+        let ports = if moves { crate::level_services::ports(self)? } else { vec![] };
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -182,7 +182,7 @@ impl Model {
             let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
             let inv = crate::structure::follow_levels(db, inv)?;
             let inv = crate::level_follow::follow(db, &before, inv)?;
-            let inv = crate::level_services::follow(db, &before, &mut ports, inv)?;
+            let inv = crate::level_services::follow(db, &before, &ports, inv)?;
             Ok(((), id, inv))
         })
     }
