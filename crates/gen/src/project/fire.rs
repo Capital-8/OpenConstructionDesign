@@ -1020,12 +1020,27 @@ fn door_spots(l: &GLayout, spans: &[(usize, f64, f64)], width: f64, clear: f64, 
                 let open = |&along: &f64| {
                     let t = (along + width / 2.0) / dist(w.a, w.b);
                     !into_court(l, wi, (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t))
+                        && !(over && darkens(l, wi, along, width, clear))
                 };
                 out.extend([a, (a + b - width) / 2.0, b - width].into_iter().filter(open).map(|along| (wi, along)));
             }
         }
     }
     out
+}
+
+/// Whether a door at `along` on `wall` would take every window some room has.
+fn darkens(l: &GLayout, wall: usize, along: f64, width: f64, clear: f64) -> bool {
+    let gone = |o: &GOpening| o.wall == wall && o.along + o.width + clear > along && along + width + clear > o.along;
+    let sees = |r: &crate::GRoom, o: &GOpening| {
+        let w = &l.walls[o.wall];
+        let len = dist(w.a, w.b);
+        let d = ((w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len);
+        let t = o.along + o.width / 2.0;
+        [PROBE, -PROBE].iter().any(|&side| inside(&r.polygon, (w.a.0 + d.0 * t - d.1 * side, w.a.1 + d.1 * t + d.0 * side)))
+    };
+    let windows = || l.openings.iter().filter(|o| !o.door);
+    l.rooms.iter().any(|r| windows().any(|o| gone(o) && sees(r, o)) && !windows().any(|o| !gone(o) && sees(r, o)))
 }
 
 /// The door, in place of any window it covers.
