@@ -57,6 +57,16 @@ pub fn start(
     }
 }
 
+/// The window position as the next start reads it. A window is placed before it is on any
+/// monitor, so its position is scaled by the primary monitor's factor (`system`), not by the
+/// factor of the monitor it was saved on (`scale`): store it in those units.
+pub fn saved_pos(pos: (f32, f32), scale: f32, system: Option<f32>) -> (f32, f32) {
+    match system {
+        Some(s) if s > 0.0 && scale.is_finite() && scale > 0.0 => (pos.0 * scale / s, pos.1 * scale / s),
+        _ => pos,
+    }
+}
+
 /// Correction of a fresh window, logical points: the inner size gets smaller by `shrink`, then
 /// the outer frame goes to `pos`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -146,6 +156,15 @@ mod tests {
 
     const WORK_720: [f32; 4] = [0.0, 0.0, 1280.0, 680.0];
     const DESK_720: [f32; 4] = [0.0, 0.0, 1280.0, 720.0];
+
+    #[test]
+    fn a_position_saved_on_another_scale_opens_at_the_same_pixels() {
+        // primary 150 %, the window on a 100 % monitor at pixel (2800, 100)
+        let saved = saved_pos((2800.0, 100.0), 1.0, Some(1.5));
+        assert_eq!((saved.0 * 1.5, saved.1 * 1.5), (2800.0, 100.0));
+        assert_eq!(saved_pos((300.0, 40.0), 1.5, Some(1.5)), (300.0, 40.0));
+        assert_eq!(saved_pos((300.0, 40.0), 2.0, None), (300.0, 40.0));
+    }
 
     #[test]
     fn first_run_fits_small_and_keeps_default_on_large() {
