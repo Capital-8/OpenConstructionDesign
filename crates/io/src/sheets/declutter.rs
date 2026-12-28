@@ -10,7 +10,7 @@ use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
 
 use super::annot::text_width;
 use super::set::clip_seg;
-use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS};
+use super::{tag_half, tag_lines, Mark, BEYOND, CUT, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS};
 
 pub(super) type Seg = ([f64; 2], [f64; 2]);
 pub(super) type Box4 = [f64; 4];
@@ -273,25 +273,31 @@ fn outside(pts: &[[f64; 2]], closed: bool, boxes: &[Box4]) -> Option<Vec<Vec<[f6
 /// them, as a draughtsman leaves a gap for a text; cut outlines, axis bubbles, arrowheads and
 /// frames stay whole.
 pub(super) fn break_lines(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize) {
-    break_on(marks, vp, from, true, &|layer, closed| match layer {
+    break_on(marks, vp, from, true, &|_| true, &|layer, closed| match layer {
         HATCH | OPEN | PROJ | BEYOND => true,
         GRID | LEVELS | DIMS => !closed,
         _ => false,
     });
 }
 
+/// A size that found no place off the walls: the heavy outline under its figure is left out, as a
+/// figure is never printed over a heavy line. Only sizes do this; names and marks move instead.
+pub(super) fn break_cut(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize) {
+    break_on(marks, vp, from, true, &|m| matches!(m, Mark::Text { layer: DIMS, .. }), &|layer, _| layer == CUT);
+}
+
 /// The same for the dashes of the section lines, drawn from mark `from` on: they stop at the
 /// texts drawn before them, not at the numbers in their own heads.
 pub(super) fn break_dashes(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize) {
-    break_on(marks, vp, from, false, &|layer, closed| layer == TAGS && !closed);
+    break_on(marks, vp, from, false, &|_| true, &|layer, closed| layer == TAGS && !closed);
 }
 
-fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own: bool, stops: &dyn Fn(usize, bool) -> bool) {
+fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own: bool, said: &dyn Fn(&Mark) -> bool, stops: &dyn Fn(usize, bool) -> bool) {
     let mut boxes: Vec<Box4> = vec![];
     let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     let cell = |v: f64| (v / CELL).floor() as i64;
     let texts = if own { marks.len() } else { from };
-    for (_, m) in marks[..texts].iter().filter(|(v, _)| *v == Some(vp)) {
+    for (_, m) in marks[..texts].iter().filter(|(v, m)| *v == Some(vp) && said(m)) {
         if let Some(b) = halo(m) {
             for i in cell(b[0])..=cell(b[2]) {
                 for j in cell(b[1])..=cell(b[3]) {
@@ -606,6 +612,17 @@ mod tests {
         assert!((got[0][1][0] - (10.0 - HALO)).abs() < 1e-9 && (got[1][0][0] - (10.0 + w + HALO)).abs() < 1e-9, "{got:?}");
         // the outline of a cut wall is never broken
         assert_eq!(lines(&m, super::super::CUT), [vec![[0.0, 1.0], [40.0, 1.0]]]);
+    }
+
+    #[test]
+    fn a_wall_outline_stops_under_a_size_and_not_under_a_name() {
+        let wall = line([0.0, 1.0], [40.0, 1.0], CUT);
+        let mut m = vec![wall.clone(), text(10.0, 0.0, 0.0, "1850", DIMS)];
+        break_cut(&mut m, 0, 0);
+        assert_eq!(lines(&m, CUT).len(), 2);
+        let mut m = vec![wall, text(10.0, 0.0, 0.0, "Hall", TAGS)];
+        break_cut(&mut m, 0, 0);
+        assert_eq!(lines(&m, CUT).len(), 1);
     }
 
     #[test]

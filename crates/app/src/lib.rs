@@ -228,6 +228,7 @@ pub mod nav_scheme;
 pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;
+mod plan_bake;
 pub mod plan_view;
 mod plan_body_drag;
 pub mod wire_plan;

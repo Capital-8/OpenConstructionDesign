@@ -33,6 +33,7 @@ pub mod framing;
 mod grid;
 pub mod gsolid;
 pub mod host;
+pub mod ring_split;
 mod gsolid_vol;
 pub mod instance;
 /// Parametric feature timeline: parameters, features, minimal rebuild (param1).

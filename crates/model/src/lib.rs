@@ -121,6 +121,10 @@ pub mod sql_count {
     }
 }
 
+/// Up to this many elements are asked for one by one; for more, one statement first tells which
+/// of them have a row at all.
+pub(crate) const ONE_BY_ONE: usize = 16;
+
 mod ai_audit;
 mod gid_gen;
 pub use gid_gen::link_kind_watched;
@@ -749,7 +753,7 @@ pub use rebar::{
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
 pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, HAND_SIDES};
-pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomSpec, SepSpec};
+pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomRings, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
 pub use field_err::FieldErr;

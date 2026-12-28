@@ -1711,7 +1711,10 @@ pub fn compose_stamped(
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
-        ddc_model::perf::timed("sheet.gaps", || declutter::break_lines(pen.out, k, first));
+        ddc_model::perf::timed("sheet.gaps", || {
+            declutter::break_lines(pen.out, k, first);
+            declutter::break_cut(pen.out, k, first);
+        });
         if !vp.title.is_empty() {
             let s = format!("{}  {}", vp.title, scale_text(vp.scale, spec.units));
             let th = wt.tag + 1.5;

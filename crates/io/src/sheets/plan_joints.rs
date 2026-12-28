@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+use ddc_geom::ring_split::split_at_vertices;
+use ddc_geom::{v2, V2};
 use ddc_model::ViewPrim;
 
 type P = (f64, f64);
@@ -28,42 +30,6 @@ pub(super) struct Lines {
     pub parts: Vec<[P; 2]>,
 }
 
-/// The rings with a vertex put wherever a vertex of any ring lies inside one of their edges, so
-/// that where a wall abuts another both have the same edge across the mouth.
-fn split<'a>(rings: impl Iterator<Item = &'a [P]> + Clone) -> Vec<Vec<P>> {
-    const ON: f64 = 1e-5;
-    let mut all: Vec<P> = rings.clone().flatten().copied().collect();
-    all.sort_by(|a, b| a.0.total_cmp(&b.0));
-    rings
-        .map(|r| {
-            let mut out = vec![];
-            for (k, &a) in r.iter().enumerate() {
-                let b = r[(k + 1) % r.len()];
-                out.push(a);
-                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-                let len = dx.hypot(dy);
-                if len <= ON {
-                    continue;
-                }
-                let from = all.partition_point(|v| v.0 < a.0.min(b.0) - ON);
-                let mut on: Vec<(f64, P)> = all[from..]
-                    .iter()
-                    .take_while(|v| v.0 <= a.0.max(b.0) + ON)
-                    .filter_map(|&v| {
-                        let t = ((v.0 - a.0) * dx + (v.1 - a.1) * dy) / len;
-                        let off = ((v.0 - a.0) * dy - (v.1 - a.1) * dx) / len;
-                        (off.abs() < ON && t > ON && t < len - ON).then_some((t, v))
-                    })
-                    .collect();
-                on.sort_by(|x, y| x.0.total_cmp(&y.0));
-                on.dedup_by(|x, y| key(x.1) == key(y.1));
-                out.extend(on.into_iter().map(|v| v.1));
-            }
-            out
-        })
-        .collect()
-}
-
 /// The rings that share an edge; a ring that shares none is not listed and keeps its whole outline.
 pub(super) fn of(prims: &[ViewPrim], stub: f64) -> HashMap<usize, Lines> {
     let rings: Vec<_> = prims
@@ -74,7 +40,8 @@ pub(super) fn of(prims: &[ViewPrim], stub: f64) -> HashMap<usize, Lines> {
             _ => None,
         })
         .collect();
-    let whole = split(rings.iter().map(|r| r.3.as_slice()));
+    let points: Vec<Vec<V2>> = rings.iter().map(|r| r.3.iter().map(|&(x, y)| v2(x, y)).collect()).collect();
+    let whole: Vec<Vec<P>> = split_at_vertices(&points).into_iter().map(|r| r.into_iter().map(|p| (p.x, p.y)).collect()).collect();
     let edges = |r: &'_ [P]| (0..r.len()).map(move |k| (k, r[k], r[(k + 1) % r.len()])).collect::<Vec<_>>();
     let mut owners: HashMap<(Key, Key), Vec<usize>> = HashMap::new();
     for (n, r) in whole.iter().enumerate() {
