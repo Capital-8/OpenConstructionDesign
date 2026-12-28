@@ -36,6 +36,29 @@ fn ids_off(ed: &Editor, table: &str, level: i64) -> Vec<i64> {
     st.query_map([level], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
 }
 
+/// What the added theatre does to every id, printed for the next test.
+#[test]
+fn diag_ids_of_a_wing_with_a_theatre_more() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let spec = json!({"typology": "hospital_wing", "floors": 4});
+    let theatre = json!({"name": "Operating theatre", "kind": "technical", "area": 48, "tags": ["operating"]});
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec}))],
+        done(),
+        vec![tool("revise_project", json!({"changes": {"storey_rooms": {STOREY.to_string(): [theatre]}}}))],
+        done(),
+    ]);
+    let mut s = start(&mut ed, cfg(provider));
+    turn(&mut s, &mut ed, "hospital wing, four floors", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let before = id_rows(&ed);
+    turn(&mut s, &mut ed, "one more operating theatre on the third floor, leave the rest", Mode::Propose);
+    apply_plainly(&mut s, &mut ed);
+    say_changes("theatre", &before, &id_rows(&ed));
+}
+
 #[test]
 fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     let mut ed = Editor::new_in_memory().unwrap();

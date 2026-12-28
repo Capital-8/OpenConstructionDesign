@@ -1071,6 +1071,24 @@ fn every_planned_opening_is_built_on_new_and_added_storeys() {
     }
 }
 
+/// What a taller storey and a steeper roof do to every id, printed for the next test.
+#[test]
+fn diag_ids_of_a_taller_house() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": spec})),
+        tool("revise_project", json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}})),
+    );
+    let mut s = start(&mut ed, cfg(provider));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let before = id_rows(&ed);
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    apply_plainly(&mut s, &mut ed);
+    say_changes("taller", &before, &id_rows(&ed));
+}
+
 #[test]
 fn stairs_shafts_grids_and_the_roof_change_in_place() {
     let mut ed = editor();

@@ -618,3 +618,120 @@ pub fn meets_every_oracle(case_file: &str, s: &mut UiSession, ed: &mut Editor, a
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();
     assert!(!all.is_empty() && failed.is_empty(), "{}: {failed:#?}", case.id);
 }
+
+/// An element as the revision diagnosis lists it.
+#[derive(Clone, PartialEq)]
+pub struct IdRow {
+    /// System and storey.
+    pub home: String,
+    /// What it is there: the ends of a run, the way and name of a circuit.
+    pub what: String,
+    /// All stored about it.
+    pub text: String,
+}
+
+/// Elements by table and id, for [`say_changes`].
+pub fn id_rows(ed: &Editor) -> std::collections::BTreeMap<&'static str, std::collections::BTreeMap<i64, IdRow>> {
+    let m = ed.model.sql();
+    let texts = |sql: &str, id: i64| -> String {
+        let mut st = m.prepare_cached(sql).unwrap();
+        let n = st.column_count();
+        let rows = st.query_map([id], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join(";"))).unwrap();
+        rows.map(|x| x.unwrap()).collect::<Vec<_>>().join("/")
+    };
+    let mut out = std::collections::BTreeMap::new();
+    for t in ["wall", "slab", "room", "opening", "comp", "beam", "col", "stair", "shaft", "grid", "roof", "railing", "curtain_wall", "mep_system", "mep_run", "elec_circuit"] {
+        let sql = match t {
+            "mep_run" => {
+                "SELECT r.id, COALESCE(s.name,'-')||' | '||COALESCE(l.name,'-'), '' FROM mep_run r \
+                 LEFT JOIN mep_system s ON s.id=r.system LEFT JOIN level l ON l.id=r.level"
+                    .to_string()
+            }
+            "elec_circuit" => {
+                "SELECT c.id, COALESCE(s.name,'-')||' | '||COALESCE(l.name,'-'), 'panel '||c.panel||' way '||c.number||' '||c.name \
+                 FROM elec_circuit c LEFT JOIN mep_system s ON s.id=c.system LEFT JOIN comp p ON p.id=c.panel LEFT JOIN level l ON l.id=p.level"
+                    .to_string()
+            }
+            "comp" => {
+                "SELECT c.id, COALESCE(l.name,'-'), f.name||' '||t.name FROM comp c JOIN comp_type t ON t.id=c.ctype \
+                 JOIN comp_family f ON f.id=t.family LEFT JOIN level l ON l.id=c.level"
+                    .to_string()
+            }
+            "opening" => "SELECT o.id, COALESCE(l.name,'-'), '' FROM opening o JOIN wall w ON w.id=o.wall LEFT JOIN level l ON l.id=w.level".to_string(),
+            "wall" | "slab" | "room" => format!("SELECT x.id, COALESCE(l.name,'-'), '' FROM {t} x LEFT JOIN level l ON l.id=x.level"),
+            _ => format!("SELECT id, '-', '' FROM {t}"),
+        };
+        let Ok(mut st) = m.prepare(&sql) else {
+            say(&format!("DIAG no table or column: {t}"));
+            continue;
+        };
+        let heads: Vec<(i64, String, String)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        let mut rows = std::collections::BTreeMap::new();
+        for (id, home, mut what) in heads {
+            let mut text = texts(&format!("SELECT * FROM {t} WHERE id=?1"), id);
+            if t == "mep_run" {
+                let p = ed.model.mep_run(id).unwrap().points;
+                let at = |q: &(f64, f64, f64)| format!("{:.2},{:.2},{:.2}", q.0, q.1, q.2);
+                what = format!("{} .. {}", p.first().map(at).unwrap_or_default(), p.last().map(at).unwrap_or_default());
+            } else if t == "elec_circuit" {
+                text += &texts("SELECT comp, connector, load FROM elec_circuit_dev WHERE circuit=?1 ORDER BY comp, connector", id);
+                text += &texts("SELECT level, points FROM elec_cable WHERE circuit=?1 ORDER BY id", id);
+            }
+            rows.insert(id, IdRow { home, what, text });
+        }
+        out.insert(t, rows);
+    }
+    out
+}
+
+/// Deleted, created and changed ids per table, with system and storey before and after, on
+/// stderr past the capture. An id whose home or way is another one now was given out again.
+pub fn say_changes(
+    case: &str,
+    a: &std::collections::BTreeMap<&'static str, std::collections::BTreeMap<i64, IdRow>>,
+    b: &std::collections::BTreeMap<&'static str, std::collections::BTreeMap<i64, IdRow>>,
+) {
+    for (t, was) in a {
+        let none = std::collections::BTreeMap::new();
+        let now = b.get(t).unwrap_or(&none);
+        let mut of: std::collections::BTreeMap<(&str, String), Vec<String>> = std::collections::BTreeMap::new();
+        for (id, x) in was {
+            match now.get(id) {
+                None => of.entry(("deleted", x.home.clone())).or_default().push(format!("{id} ({})", x.what)),
+                Some(y) if y != x => {
+                    let home = if x.home == y.home { x.home.clone() } else { format!("{} -> {}", x.home, y.home) };
+                    let what = if x.what == y.what { x.what.clone() } else { format!("{} -> {}", x.what, y.what) };
+                    of.entry(("changed", home)).or_default().push(format!("{id} ({what})"));
+                }
+                Some(_) => {}
+            }
+        }
+        for (id, y) in now.iter().filter(|(id, _)| !was.contains_key(*id)) {
+            of.entry(("created", y.home.clone())).or_default().push(format!("{id} ({})", y.what));
+        }
+        let n = |k: &str| of.iter().filter(|x| x.0 .0 == k).map(|x| x.1.len()).sum::<usize>();
+        say(&format!(
+            "DIAG {case} {t}: {} before, {} after; deleted {}, changed {}, created {}",
+            was.len(),
+            now.len(),
+            n("deleted"),
+            n("changed"),
+            n("created")
+        ));
+        for ((k, home), ids) in &of {
+            say(&format!("DIAG {case} {t} {k} [{home}] {}: {}", ids.len(), ids.join("; ")));
+        }
+    }
+}
+
+/// Applies the plan as it is, without the undo checks: the diagnosis reads the model after it.
+pub fn apply_plainly(s: &mut UiSession, ed: &mut Editor) {
+    let rev = s.plan_rev();
+    s.review(Some(rev));
+    assert!(s.wait_idle(ed, WAIT));
+    s.allow_large(true);
+    assert!(s.wait_idle(ed, WAIT));
+    s.apply(ed).unwrap();
+    assert!(s.wait_idle(ed, WAIT));
+}
