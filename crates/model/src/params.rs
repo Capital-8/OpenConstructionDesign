@@ -880,16 +880,7 @@ impl Model {
 
     /// Value for an instance: for a type parameter, the value of its type.
     pub fn param_value_of(&self, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
-        // a type row holds its own value: `kind` names the type table itself
-        let type_row = TYPE_OF.iter().any(|t| t.1 == kind);
-        if d.spec.per_type && !type_row {
-            match type_of(&self.db, kind, id)? {
-                Some((tk, tid)) => raw_value(&self.db, d.spec.ptype, d.id, tk, tid),
-                None => Ok(None),
-            }
-        } else {
-            raw_value(&self.db, d.spec.ptype, d.id, kind, id)
-        }
+        value_of(&self.db, d, kind, id)
     }
 
     /// All own values of a parameter: (table, id) -> value.
@@ -975,6 +966,20 @@ fn by_kind(refs: &[(&'static str, i64)]) -> std::collections::BTreeMap<&'static 
         ids.entry(kind).or_default().push(id.to_string());
     }
     ids.into_iter().map(|(k, v)| (k, format!("[{}]", v.join(",")))).collect()
+}
+
+/// [`Model::param_value_of`] on a connection.
+pub(crate) fn value_of(db: &Connection, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
+    // a type row holds its own value: `kind` names the type table itself
+    let type_row = TYPE_OF.iter().any(|t| t.1 == kind);
+    if d.spec.per_type && !type_row {
+        match type_of(db, kind, id)? {
+            Some((tk, tid)) => raw_value(db, d.spec.ptype, d.id, tk, tid),
+            None => Ok(None),
+        }
+    } else {
+        raw_value(db, d.spec.ptype, d.id, kind, id)
+    }
 }
 
 fn raw_value(

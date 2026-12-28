@@ -810,6 +810,7 @@ fn clear_rooms(m: &Model, scale: f64, d: &mut PlanView) -> Result<(), SheetError
         let TagHost::Room(room) = tag.spec.host else { continue };
         tag.text.finish = None;
         let Some(q) = m.room_quantities(room).map_err(me)? else { continue };
+        let th = super::tag_th(tag, th);
         let words = super::tag_lines(tag, "m\u{b2}", ".", false);
         let (w, h) = super::tag_half(TagCat::Room, &words, th);
         let mut half = ((w + 0.5) * mm, (h + 0.5) * mm);

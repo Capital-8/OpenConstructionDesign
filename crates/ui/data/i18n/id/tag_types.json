@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Tipe tag…",
+ "tagt.title": "Tipe tag",
+ "tagt.type": "Tipe tag",
+ "tagt.builtin": "Teks bawaan",
+ "tagt.new_name": "Tipe tag {n}",
+ "tagt.usual": "Teks tag biasa",
+ "tagt.default": "Tag baru kategori ini memakai tipe ini",
+ "tagt.used": "Tag bertipe ini: {n}. Perubahan tampil di semuanya.",
+ "tagt.line": "Baris {n}",
+ "tagt.add_part": "Tambah parameter",
+ "tagt.prefix": "Awalan",
+ "tagt.suffix": "Akhiran",
+ "tagt.symbol": "Tampilkan satuan",
+ "tagt.decimals": "Desimal",
+ "tagt.give_sel": "Terapkan ke tag terpilih: {n}",
+ "tagt.give_all": "Terapkan ke semua tag kategori",
+ "tagt.no_tags": "Tidak ada tag terpilih",
+ "tagt.save_first": "Simpan tipe dahulu",
+ "tagt.empty": "Tambahkan minimal satu parameter",
+ "tagt.given": "Tag yang berubah: {n}",
+ "tagt.failed": "Tipe tag: {e}"
+}

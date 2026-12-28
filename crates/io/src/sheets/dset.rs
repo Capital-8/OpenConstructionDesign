@@ -2566,6 +2566,9 @@ fn plan_signature(d: &PlanView) -> u64 {
                         t.mark.hash(h);
                     }
                     (tag.cat, &t.name, t.area.map(mm), &t.finish, tag.spec.leader).hash(h);
+                    if t.rows.is_some() {
+                        format!("{:?} {:?}", t.rows, t.height_mm).hash(h);
+                    }
                     (pt(tag.head), pt(tag.anchor)).hash(h);
                 }
                 ViewPrim::SectionCut {
