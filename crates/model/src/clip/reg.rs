@@ -50,6 +50,7 @@ pub(super) const LANE_SPECS: &[Spec] = &[
         dicts: &[
             ("text_style", "anno_text_style"),
             ("line_style", "anno_line_style"),
+            ("dim_style", "anno_dim_style"),
         ],
         tx: &[("data", Tx::AnnoJson)],
         ..B
@@ -125,6 +126,13 @@ pub(super) const LANE_DICTS: &[Dict] = &[
     },
     Dict {
         t: "anno_line_style",
+        key: &["name"],
+        fks: &[],
+        children: &[],
+        create: true,
+    },
+    Dict {
+        t: "anno_dim_style",
         key: &["name"],
         fks: &[],
         children: &[],

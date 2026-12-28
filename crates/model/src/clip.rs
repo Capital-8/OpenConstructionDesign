@@ -592,7 +592,7 @@ const TAIL: &[Spec] = &[
         t: "dim",
         id: ID,
         levels: L,
-        dicts: &[("annot_type", "tag_type")],
+        dicts: &[("annot_type", "tag_type"), ("annot_style", "anno_dim_style")],
         tx: &[("refs", Tx::DimRefs)],
         ..B
     },
