@@ -3139,3 +3139,5 @@ mod tests {
         assert_eq!(a.ed.curtains.len(), 1);
     }
 }
+#[cfg(all(test, feature = "gui"))]
+mod select_shots;
