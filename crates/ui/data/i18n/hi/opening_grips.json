@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "दीवार की दूसरी तरफ़ खुलना (Shift+G)",
  "opening_grips.flip.done": "पलटा गया: {n}",
  "opening_grips.flip.none": "दरवाज़ा या खिड़की चुनें जिसे पलटना है",
- "opening_grips.flip.fail": "नहीं पलटा गया: {why}"
+ "opening_grips.flip.fail": "नहीं पलटा गया: {why}",
+ "opening_grips.overlap": "यह किसी दूसरी ओपनिंग पर चढ़ जाएगा"
 }

@@ -724,6 +724,91 @@ fn qa_3d_section_box_note_waits_for_the_navigation_hint() {
     assert!(note(&ctx).is_some(), "the note of the section box never comes");
 }
 
+/// The arrows of the section box and the navigation hint in one window: none lies on the other, in
+/// a low window and with long words too, and the arrows wait for the end of a press to slide back.
+#[test]
+fn qa_3d_box_arrows_keep_off_the_navigation_hint() {
+    isolate();
+    let reach = crate::view3d::boxdrag::ARROW_REACH_PX;
+    for lang in [Lang::En, Lang::El] {
+        for screen in [(1366.0, 800.0), (1024.0, 640.0)] {
+            let mut app: EditorApp = app_in(lang);
+            app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+            let (ctx, mut th) = driven_ctx();
+            step(&mut app, &ctx, &mut th, screen, vec![]);
+            app.run("view.3d");
+            step(&mut app, &ctx, &mut th, screen, vec![]);
+            app.run("view.section_box");
+            for _ in 0..8 {
+                step(&mut app, &ctx, &mut th, screen, vec![]);
+            }
+            let hint = ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new("layout.v3d_hint"))).flatten();
+            assert_eq!(app.view.nav.strip, hint, "{lang:?} {screen:?}: the view does not know its hint");
+            assert!(hint.is_some() || app.view.nav.hint_waits, "{lang:?} {screen:?}: no hint and nothing said");
+            let Some(hint) = hint else { continue };
+            assert!(!app.view.boxed.placed.is_empty(), "{lang:?} {screen:?}: no arrows");
+            for h in &app.view.boxed.placed {
+                let arrow = egui::Rect::from_center_size(h.screen, egui::Vec2::splat(reach * 2.0));
+                assert!(!arrow.shrink(0.1).intersects(hint), "{lang:?} {screen:?}: {:?} on the hint {hint:?}", h.face);
+            }
+            let at = app.view.boxed.placed[0].screen;
+            let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            step(&mut app, &ctx, &mut th, screen, vec![egui::Event::PointerMoved(at), button(true)]);
+            assert!(app.view.nav.hint_used, "{lang:?} {screen:?}: the press does not end the hint");
+            assert_eq!(app.view.nav.strip, Some(hint), "{lang:?} {screen:?}: an arrow may slide from under the press");
+            step(&mut app, &ctx, &mut th, screen, vec![button(false)]);
+            step(&mut app, &ctx, &mut th, screen, vec![]);
+            assert_eq!(app.view.nav.strip, None, "{lang:?} {screen:?}: the place of the hint stays blocked");
+        }
+    }
+}
+
+/// While "section on a face" waits for its click, its hint is the only one: neither the navigation
+/// hint nor the note of the section box stands beside it.
+#[test]
+fn qa_3d_a_face_to_pick_has_one_hint() {
+    isolate();
+    let screen = (1366.0, 800.0);
+    let mut app: EditorApp = app_in(Lang::En);
+    app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+    let (ctx, mut th) = driven_ctx();
+    step(&mut app, &ctx, &mut th, screen, vec![]);
+    app.run("view.3d");
+    // the box is made round the scene, which the first frame builds
+    step(&mut app, &ctx, &mut th, screen, vec![]);
+    app.run("view.section_box");
+    assert!(app.view.section_box().is_some());
+    let nav = egui::Id::new("layout.v3d_hint");
+    let pick = egui::Id::new("layout.v3d_face_pick");
+    let mut shown = |app: &mut EditorApp| {
+        // the places are kept from the last frame that drew them
+        ctx.data_mut(|d| {
+            d.remove::<Option<egui::Rect>>(nav);
+            d.remove::<egui::Rect>(pick);
+        });
+        step(app, &ctx, &mut th, screen, vec![]);
+        ctx.data(|d| {
+            (
+                d.get_temp::<Option<egui::Rect>>(nav).flatten().is_some(),
+                d.get_temp::<egui::Rect>(pick).is_some(),
+                d.get_temp::<egui::Rect>(crate::view3d::boxdrag::hint_id()).is_some(),
+            )
+        })
+    };
+    for _ in 0..4 {
+        shown(&mut app);
+    }
+    assert_eq!(shown(&mut app), (true, false, false), "the navigation hint comes first");
+    app.run("view.section_face");
+    for _ in 0..3 {
+        assert_eq!(shown(&mut app), (false, true, false), "navigation hint, face to pick, box note");
+    }
+    app.view.nav.hint_used = true;
+    assert_eq!(shown(&mut app), (false, true, false), "the note of the box beside the hint");
+    app.view.face_pick = false;
+    assert_eq!(shown(&mut app), (false, false, true), "the note of the box comes after the pick");
+}
+
 /// The start card of an empty model has its own text path (tiles, lead, hints, recent rows):
 /// in Arabic none of it is drawn unjoined and mirrored.
 #[test]

@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "통합 문서를 내보낸 후 동작",
+ "settings.length_decimals_desc": "밀리미터의 소수점 이하 자릿수 (입력란)",
  "settings.area_decimals_desc": "면적의 소수점 구분자 뒤 자릿수",
  "settings.volume_decimals_desc": "체적의 소수점 구분자 뒤 자릿수",
  "settings.frac_desc": "인치 단위 길이에서 가장 작은 분수 단위",

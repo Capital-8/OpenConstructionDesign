@@ -118,8 +118,12 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
 
 /// The JSON answer `text` with one more field at its end.
 pub(super) fn with_field(text: &str, key: &str, value: &str) -> String {
+    with_json(text, key, &J::from(value))
+}
+
+pub(super) fn with_json(text: &str, key: &str, value: &J) -> String {
     match text.trim_end().strip_suffix('}') {
-        Some(head) => format!("{head},\"{key}\":{}}}", J::from(value)),
+        Some(head) => format!("{head},\"{key}\":{value}}}"),
         None => text.to_string(),
     }
 }
@@ -1508,6 +1512,7 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     let act = match a["action"].as_str().unwrap_or_default() {
         "unlink" => LinkAct::Unlink(edges),
         "accept_lost" => LinkAct::AcceptLost,
+        "link_walls" => LinkAct::OnWalls,
         "link" => {
             let sk = c
                 .ed
@@ -1543,7 +1548,7 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
             }
             LinkAct::Link(links)
         }
-        _ => return Err(bad("action", "one of link, unlink, accept_lost")),
+        _ => return Err(bad("action", "one of link, unlink, accept_lost, link_walls")),
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::BoundaryLinks { host, act }))
 }

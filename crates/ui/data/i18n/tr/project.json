@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Kopya, kaydedilmiş dosyadan oluşturulur; kaydedilmemiş değişiklikler içinde yoktur.",
  "project.repair.also": "Bunlarla birlikte kaldırıldı: {list}.",
  "project.repair.checking": "Bozuk sayılar aranıyor…",
- "project.repair.unchecked": "JSON veya metin alanlarının içindeki sayılar ve boş isteğe bağlı alanlar denetlenmez."
+ "project.repair.unchecked": "JSON veya metin alanlarının içindeki sayılar ve boş isteğe bağlı alanlar denetlenmez.",
+ "project.outside_kept": "Başka bir program proje dosyasını değiştirdi. O sürüm {name} olarak saklandı."
 }

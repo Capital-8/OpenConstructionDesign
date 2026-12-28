@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Što se događa nakon izvoza radne knjige",
+ "settings.length_decimals_desc": "Znamenke iza decimalnog znaka u milimetrima u poljima za unos",
  "settings.area_decimals_desc": "Znamenke iza decimalnog separatora u površinama",
  "settings.volume_decimals_desc": "Znamenke iza decimalnog separatora u volumenima",
  "settings.frac_desc": "Najmanji razlomak inča u imperijalnim duljinama",

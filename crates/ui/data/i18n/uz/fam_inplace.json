@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Qismlarni istalgan asbob bilan tahrirlang, so'ng tugating: har bir nusxa yangilanadi",
  "fam_inplace.not_editing": "Hech qanday oila tahrirlanmayapti",
  "fam_inplace.one_instance": "Bitta oila nusxasini tanlang",
- "fam_inplace.updated": "Oila barcha nusxalarda yangilandi"
+ "fam_inplace.updated": "Oila barcha nusxalarda yangilandi",
+ "fam_inplace.save_waits": "Saqlash javobingizni kutmoqda: barcha nusxalarmi yoki faqat shumi. Hech narsa yopilmadi.",
+ "fam_inplace.save_stopped": "Saqlash toʻxtatildi: oila tahriri hali ochiq. Hech narsa yopilmadi."
 }

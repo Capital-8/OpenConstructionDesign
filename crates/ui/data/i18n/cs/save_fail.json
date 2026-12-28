@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "Složka již neexistuje. Vyberte jinou složku, nebo ji obnovte a stiskněte Zkusit znovu.",
  "save_fail.cause.offline": "Jednotka nebo síťová složka není dostupná. Znovu ji připojte a stiskněte Zkusit znovu, nebo uložte jinam.",
  "save_fail.cause.too_long": "Cesta k souboru je příliš dlouhá. Vyberte kratší složku nebo název souboru.",
- "save_fail.cause.other": "Soubor nelze zapsat: {detail}"
+ "save_fail.cause.other": "Soubor nelze zapsat: {detail}",
+ "save_fail.save_fail.discard": "Zavřít bez uložení",
+ "save_fail.save_fail.stay": "Ponechat okno otevřené",
+ "save_fail.cause.missing_folder": "Složka {folder} již neexistuje. Uložte do jiné složky, nebo ji obnovte a stiskněte Zkusit znovu.",
+ "save_fail.cause.other_version": "Soubor projektu změnil jiný program a tuto verzi se nepodařilo zkopírovat stranou, proto nebylo nic přepsáno. Stiskněte „Zkusit znovu“ nebo uložte pod jiným názvem."
 }

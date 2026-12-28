@@ -174,7 +174,6 @@
  "recover.archive": "Delete snapshot",
  "recover.restored": "Model restored from the snapshot",
  "warn.title": "Warnings · {n}",
- "warn.none": "No warnings",
  "warn.export": "Export…",
  "warn.exported": "Warnings saved: {path}",
  "warn.show": "Show",

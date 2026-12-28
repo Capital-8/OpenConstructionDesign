@@ -785,6 +785,7 @@ pub(crate) fn apply(
     let mut map = Remap::default();
     let mut out = vec![];
     let mut loaded = vec![];
+    let mut hosted_comps = vec![];
     if copy {
         crate::datum_xf::watermarks(db, s, &ts)?;
     }
@@ -848,7 +849,12 @@ pub(crate) fn apply(
                     for (o, no) in dup_rows(db, "opening", "wall", id0, &[("wall", n)])? {
                         map.openings.insert(o, no);
                     }
-                    dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])?;
+                    for (o, no) in dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])? {
+                        hosted_comps.push(("comp", o, no));
+                    }
+                    // older files may still hold a profile of a wall that went on this id
+                    s.save_over(db, "wall_profile", "wall", n)?;
+                    db.execute("DELETE FROM wall_profile WHERE wall=?1", [n])?;
                     dup_rows(db, "wall_profile", "wall", id0, &[("wall", n)])?;
                 }
                 Target::Opening(_) => {
@@ -862,6 +868,7 @@ pub(crate) fn apply(
                             params![c, nc],
                         )?;
                         map.fills.insert(n, nc);
+                        hosted_comps.push(("comp", c, nc));
                     }
                 }
                 Target::Column(_) => {
@@ -1046,12 +1053,21 @@ pub(crate) fn apply(
     // wall tops under roofs: only the walls this edit can reach, not the whole model
     let moved: &[Target] = if copy { &out } else { &ts };
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
-    let (ws, rs) = (pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None }), pick(|t| if let Target::Roof(r) = t { Some(*r) } else { None }));
-    crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
+    let ws = pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None });
+    let rs = pick(|t| match t {
+        Target::Roof(r) => Some(*r),
+        Target::Slab(s) => Some(crate::roof_auto::slab_roof(*s)),
+        _ => None,
+    });
+    crate::roof_auto::retrim_after_xf(db, s, &ws, &rs, if copy { &ws } else { &[] })?;
     if !copy {
         openings_clear(db, &ts, &overlaps)?;
     }
     s.push_first(crate::roof_auto::sync_openings(db, Default::default(), None, left)?);
+    if copy {
+        loaded.extend(hosted_comps);
+        crate::gap_rule::copied(db, s, &loaded)?;
+    }
     Ok(out)
 }
 
@@ -1610,7 +1626,8 @@ fn wall_thickness(db: &Connection, id: i64) -> Result<(f64, f64), Error> {
         [id],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    Ok((total, off0.unwrap_or(total / 2.0)))
+    // the left face; offset0 is the right one
+    Ok((total, crate::walls::wall_offset0_or_centred(off0, total) + total))
 }
 
 /// New end of a straight wall: moving the start changes the openings' `along` and the top profile.
@@ -1793,7 +1810,7 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
     // the walls that followed stand elsewhere under the roof now, and so does the joined end of the moved one
     let mut ids: Vec<i64> = axes.into_keys().collect();
     ids.sort_unstable();
-    crate::roof_auto::retrim_after_xf(db, s, &ids, &[])
+    crate::roof_auto::retrim_after_xf(db, s, &ids, &[], &[])
 }
 
 /// The new ends of the joined walls, in order; `axes` holds the current axis of every wall in
@@ -2328,6 +2345,8 @@ impl Model {
                 return Err(Error::Invalid(format!("slab {slab}: a shaped slab is split in its sketch")));
             }
             let new = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?;
+            // a part cut off is no copy of the person's
+            s.5 = Default::default();
             let Some(&Target::Slab(n)) = new.first() else {
                 return Err(Error::Invalid(format!("slab {slab}: the copy failed")));
             };

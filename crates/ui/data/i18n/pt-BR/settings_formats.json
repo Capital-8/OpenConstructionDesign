@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "O que acontece depois que uma planilha é exportada",
+ "settings.length_decimals_desc": "Dígitos após o separador decimal nos milímetros nos campos de entrada",
  "settings.area_decimals_desc": "Dígitos após o aba decimal nas áreas",
  "settings.volume_decimals_desc": "Dígitos após o aba decimal nos volumes",
  "settings.frac_desc": "Menor fração de polegada em comprimentos imperiais",

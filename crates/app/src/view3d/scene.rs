@@ -540,6 +540,20 @@ fn upload(rs: Option<&RenderState>, _: &Scene) {
     let _ = rs;
 }
 
+/// The scene was dropped with its project: the renderer lets it go too, 3D shown or not.
+#[cfg(feature = "gui")]
+pub(crate) fn release_gone(rs: Option<&RenderState>, scene: &Scene) {
+    let Some(rs) = rs.filter(|_| scene.serial() == 0) else { return };
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<Renderer>() {
+        if r.holds_model() {
+            r.release_model(&rs.device);
+        }
+    }
+}
+
+#[cfg(not(feature = "gui"))]
+pub(crate) fn release_gone(_: Option<&RenderState>, _: &Scene) {}
+
 /// Whether the bounds are similar (a model edit rather than another project): the camera is then not reset.
 fn same_place(a: &Aabb, b: &Aabb) -> bool {
     let (da, db) = ((a.max - a.min).length(), (b.max - b.min).length());
@@ -1170,7 +1184,7 @@ pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
     if Some(fp(&app.scene)) != app.view.nav.deco.out_fp {
         // the base scene was rebuilt (model edit, level or visibility change)
         let base = std::mem::take(&mut app.scene);
-        if app.view.nav.deco.set_base(&app.ed, base) {
+        if app.view.nav.deco.set_base(&app.ed, base) && !app.view.loading_frame {
             app.view.keep_camera();
         }
     }

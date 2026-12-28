@@ -55,6 +55,10 @@ mod wall_memo_tests;
 #[cfg(test)]
 mod base_reads_tests;
 #[cfg(test)]
+mod room_reads_tests;
+#[cfg(test)]
+mod outline_once_tests;
+#[cfg(test)]
 mod wall_off_tests;
 #[cfg(test)]
 mod wall_join_tests;
@@ -223,7 +227,7 @@ enum Cmd {
     /// in it when the third field (tidy) is set; redo applies the same frames again.
     Import(
         std::path::PathBuf,
-        std::sync::Arc<Vec<ddc_io::bridge::proto::Frame>>,
+        std::sync::Arc<ddc_io::bridge::Frames>,
         bool,
     ),
     AddCurtains(Vec<ddc_model::CurtainSpec>, Vec<i64>),
@@ -347,6 +351,8 @@ pub struct Editor {
     /// Level and schema of the last full reload: the scoped reload patches only those lists.
     scoped_key: Option<(i64, i64)>,
     pub selection: Vec<Sel>,
+    /// The element of a linked model picked in 3D: read only, so it is not part of the selection.
+    pub link_pick: Option<crate::isolate::LinkEl>,
     /// Openings of the current floor (side/hinges are read from the model).
     pub openings: Vec<Placed>,
     /// Openings whose fill is a linked component (opening to component): plan and 3D draw the
@@ -379,6 +385,10 @@ pub struct Editor {
     pub room_watch: crate::room_watch::Watch,
     /// Railings the last operation set free, until the status line tells it; see `status.rs`.
     pub(crate) loose_rails: crate::status::Kept,
+    /// Gap rules the last copy could not carry over.
+    pub(crate) gaps_left: crate::status::Kept,
+    /// Gaps measured for this state of the model; Properties and the 3D view share them.
+    pub(crate) gaps: std::cell::RefCell<crate::gap_ui::Measured>,
     /// Open corners of the last step, and whether the status line has had them once.
     pub(crate) corner_note: Option<(String, bool)>,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
@@ -475,6 +485,8 @@ pub struct Editor {
     pub heavy: Option<crate::heavy::Heavy>,
     /// The recompute index of a large model just opened (`index_bg`).
     pub(crate) index_job: index_bg::IndexJob,
+    /// Project number and file of the model the last swap replaced.
+    swapped_from: (Option<i64>, Option<std::path::PathBuf>),
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
@@ -500,6 +512,8 @@ pub struct Editor {
     pub view_thin: std::collections::HashMap<ddc_model::ViewKey, bool>,
     /// Grows when `view_thin` changes, so cached view graphics rebuild.
     pub view_thin_rev: u64,
+    /// Resolved view graphics; see `view_gfx_ui::layer`.
+    pub(crate) view_gfx: std::cell::RefCell<crate::view_gfx_ui::Cache>,
     /// Saved thin-lines preference for views without a session choice (mirrors `Prefs`).
     pub thin_pref: bool,
     /// Full plan axes preference, copied from `Prefs` every frame.
@@ -632,6 +646,7 @@ impl Editor {
             plan_joined: false,
             scoped_key: None,
             selection: vec![],
+            link_pick: None,
             openings: vec![],
             opening_filled: Default::default(),
             fills: Default::default(),
@@ -647,6 +662,8 @@ impl Editor {
             pick_filter: Default::default(),
             room_watch: Default::default(),
             loose_rails: Default::default(),
+            gaps_left: Default::default(),
+            gaps: Default::default(),
             corner_note: None,
             undo_kept: vec![],
             underlays: Default::default(),
@@ -701,6 +718,7 @@ impl Editor {
             hosted: Default::default(),
             heavy: None,
             index_job: Default::default(),
+            swapped_from: (None, None),
             bg: false,
             #[cfg(test)]
             compose_delay: Default::default(),
@@ -715,6 +733,7 @@ impl Editor {
             project: Default::default(),
             view_thin: Default::default(),
             view_thin_rev: 0,
+            view_gfx: Default::default(),
             thin_pref: false,
             axes_pref: false,
             rooms3d_pref: false,
@@ -741,6 +760,17 @@ impl Editor {
         self.swap_model(m, None)
     }
 
+    fn identity(&self) -> (Option<i64>, Option<std::path::PathBuf>) {
+        let uid = self.model.sql().query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0)).ok();
+        (uid, self.project.path().map(std::path::Path::to_path_buf))
+    }
+
+    /// The last swap loaded the same project again: its element ids still mean the same elements.
+    /// Another file with the same number (a copy) counts as another project.
+    pub(crate) fn same_project_as_before(&self) -> bool {
+        self.swapped_from.0.is_some() && self.identity() == self.swapped_from
+    }
+
     /// `replace_model` that also shows `level`. The new model must load first: if it does not,
     /// the old model, its file, level and history all stay.
     pub(crate) fn swap_model(
@@ -748,6 +778,7 @@ impl Editor {
         m: Model,
         level: Option<i64>,
     ) -> Result<(), ddc_model::Error> {
+        let from = self.identity();
         let (old, old_level) = (std::mem::replace(&mut self.model, m), self.level);
         self.fresh_revision();
         // room ids and the change journal belong to the old model: its flags must not carry over
@@ -763,6 +794,7 @@ impl Editor {
             let _ = self.reload();
             return Err(e);
         }
+        self.swapped_from = from;
         crate::shell::xlsx_applied::on_model_replaced(&old, &self.model);
         drop(old);
         // only what opening could not finish: nothing otherwise
@@ -937,7 +969,8 @@ impl Editor {
         let leaning = self.walls.iter().any(|w| !w.lean.is_plain());
         for (s, w) in strips.iter_mut().zip(&self.walls) {
             if !w.lean.is_plain() {
-                let z = (cut_rel - w.base_offset).clamp(0.0, w.height);
+                let high = w.top.iter().flatten().fold(w.height, |h, p| h.max(p.1));
+                let z = (cut_rel - w.base_offset).clamp(0.0, high);
                 *s = ddc_geom::wall_lean::strip_at(s, w.bulge, &w.lean, z);
             }
         }
@@ -2206,6 +2239,8 @@ impl Editor {
         let watch = ddc_model::perf::span("editor.run_op.room_watch");
         let dups = crate::room_watch::snapshot(&self.model);
         drop(watch);
+        // what an undone or redone step followed is not news
+        self.model.take_floor_follow();
         OpBefore { h, dups }
     }
 
@@ -2221,6 +2256,7 @@ impl Editor {
         }
         let mut note = crate::mep_follow::status_text(&w.follow);
         crate::room_watch::note(&mut note, &self.model, &dups);
+        crate::boundary_link_ui::follow_note(&mut note, &mut self.model);
         let r = if crate::mep3d::only_mep(&self.model, h) {
             self.revision += 1;
             // fittings follow their runs
@@ -2420,7 +2456,7 @@ impl Editor {
     pub fn apply_import(
         &mut self,
         input: &std::path::Path,
-        frames: Vec<ddc_io::bridge::proto::Frame>,
+        frames: impl Into<ddc_io::bridge::Frames>,
     ) -> Result<ddc_io::bridge::Report, String> {
         self.apply_import_with(input, frames, |e| e.reload())
     }
@@ -2428,10 +2464,10 @@ impl Editor {
     fn apply_import_with(
         &mut self,
         input: &std::path::Path,
-        frames: Vec<ddc_io::bridge::proto::Frame>,
+        frames: impl Into<ddc_io::bridge::Frames>,
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<ddc_io::bridge::Report, String> {
-        self.import_shared(input, std::sync::Arc::new(frames), true, reload)
+        self.import_shared(input, std::sync::Arc::new(frames.into()), true, reload)
     }
 
     /// Frames arrive from the worker already shared: the history keeps that same `Arc`, nothing
@@ -2440,7 +2476,7 @@ impl Editor {
     pub fn apply_import_arc(
         &mut self,
         input: &std::path::Path,
-        frames: std::sync::Arc<Vec<ddc_io::bridge::proto::Frame>>,
+        frames: std::sync::Arc<ddc_io::bridge::Frames>,
         tidy: bool,
     ) -> Result<ddc_io::bridge::Report, String> {
         self.import_shared(input, frames, tidy, |e| e.reload())
@@ -2449,7 +2485,7 @@ impl Editor {
     fn import_shared(
         &mut self,
         input: &std::path::Path,
-        frames: std::sync::Arc<Vec<ddc_io::bridge::proto::Frame>>,
+        frames: std::sync::Arc<ddc_io::bridge::Frames>,
         tidy: bool,
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<ddc_io::bridge::Report, String> {
@@ -2483,7 +2519,7 @@ impl Editor {
     fn run_import(
         &mut self,
         input: &std::path::Path,
-        frames: &[ddc_io::bridge::proto::Frame],
+        frames: &ddc_io::bridge::Frames,
         tidy: bool,
         reload: impl FnOnce(&mut Self) -> Result<(), ddc_model::Error>,
     ) -> Result<(ddc_io::bridge::Report, Option<String>), String> {
@@ -2825,10 +2861,26 @@ impl Editor {
             triangles: m.triangles.clone(),
         };
         // leaning walls: the join solved again at the top; each piece is lofted base→top
-        let leans: Vec<ddc_geom::wall_lean::Lean> = self.walls.iter().map(|w| w.lean).collect();
+        let mut leans: Vec<ddc_geom::wall_lean::Lean> = self.walls.iter().map(|w| w.lean).collect();
         let lean_any = leans.iter().any(|l| !l.is_plain());
+        // unreadable at once: every wall is asked by itself, and reports its own trouble
+        let extras = self.model.wall_extras().ok();
+        // under a roof a leaning wall is built past its top line and cut by it, layer by layer
+        let (mut tall, mut lean_tops) = (vec![], vec![vec![]; if lean_any { strips.len() } else { 0 }]);
         let (ts, tb) = if lean_any {
-            ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans)
+            tall = strips.clone();
+            for (i, w) in self.walls.iter().enumerate().filter(|(i, _)| !leans[*i].is_plain()) {
+                let Some(top) = &w.top else { continue };
+                let core_top = match &extras {
+                    Some(x) => x.core_tops.get(&w.id).cloned(),
+                    None => self.model.wall_top_core(w.id).ok().flatten(),
+                };
+                let core = if core_top.is_some() { self.model.wall_core_layers(w.wall_type).unwrap_or_default() } else { vec![] };
+                let line = |k: usize| core_top.as_ref().filter(|_| core.get(k) == Some(&true)).unwrap_or(top).clone();
+                lean_tops[i] = (0..strips[i].layers.len()).map(line).collect();
+            }
+            ddc_geom::wall_lean::raise(&mut tall, &mut leans, &lean_tops);
+            ddc_geom::wall_lean::top_strips(&tall, &bulges, &leans)
         } else {
             (vec![], vec![])
         };
@@ -2846,8 +2898,6 @@ impl Editor {
         };
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
-        // unreadable at once: every wall is asked by itself, and reports its own trouble
-        let extras = self.model.wall_extras().ok();
         let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
             let wid = self.walls[i].id;
@@ -2970,7 +3020,7 @@ impl Editor {
                     (Some(w), true) => crate::wall_cuts::Feet::Arc(&w.rings[i], top_arcs.as_ref().map(|t| &t.rings[i][..])),
                     _ => crate::wall_cuts::Feet::Straight(&fps[i], top_fps.get(i).filter(|t| !t.is_empty()).map(|t| &t[..])),
                 };
-                for (l, m) in self.wall_cuts.leaning(i, s, bulges[i], &leans[i], feet, &ops[i], tol).iter() {
+                for (l, m) in self.wall_cuts.leaning(i, &tall[i], bulges[i], &leans[i], feet, &ops[i], &lean_tops[i], tol).iter() {
                     let b = self.wall_cuts.shaped(i, m, &bare, tol);
                     if b.gone {
                         gone(&mut issues);
@@ -3142,7 +3192,7 @@ fn opening_row(r: &rusqlite::Row) -> rusqlite::Result<Placed> {
 const WALL_SQL: &str = "SELECT w.id, w.wtype, w.ax, w.ay, w.bx, w.by, w.height, w.bulge, \
      COALESCE((SELECT SUM(plan_area) FROM wall_qty q WHERE q.wall=w.id),0), \
      COALESCE((SELECT SUM(volume) FROM wall_qty q WHERE q.wall=w.id),0), w.top_profile, \
-     w.base_offset, w.lean, w.top_scale, w.offset0 FROM wall w";
+     w.base_offset, w.lean, w.top_scale, w.offset0, w.top_auto = 1 FROM wall w";
 
 fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
     let top: Option<Vec<(f64, f64)>> = r
@@ -3151,7 +3201,9 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
         .and_then(ddc_model::parse_top_profile);
     let bulge: f64 = r.get(7)?;
     let lean = ddc_geom::wall_lean::Lean::new(r.get(12)?, r.get(13)?);
-    let lean = if top.is_some() || !lean.valid() {
+    // the roof made the top line of a straight wall: it leans up to it
+    let to_roof = bulge == 0.0 && r.get::<_, Option<bool>>(15)?.unwrap_or(false);
+    let lean = if (top.is_some() && !to_roof) || !lean.valid() {
         ddc_geom::wall_lean::Lean::PLAIN
     } else {
         lean
@@ -3260,18 +3312,21 @@ fn footprints_joined(
             return out;
         }
     }
-    let joined = ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol).ok();
-    let rings = strips
-        .iter()
-        .take(n)
-        .enumerate()
-        .map(|(i, s)| wall_footprint(s, joined.as_ref().map(|t| &t.joined), i))
-        .collect();
-    (rings, !arcs && joined.is_some_and(|t| t.left_out.is_empty()))
+    match ddc_geom::join_tolerant::join_tolerant(strips, prefs, tol) {
+        // the join has made the outlines already
+        Ok(t) => {
+            let rings = t.footprints.into_iter().take(n);
+            let rings = rings.map(|w| w.into_iter().flatten().map(|p| p.outer).collect()).collect();
+            (rings, !arcs && t.left_out.is_empty())
+        }
+        Err(_) => (strips.iter().take(n).enumerate().map(|(i, s)| wall_footprint(s, None, i)).collect(), false),
+    }
 }
 
 /// Layer outlines of strip `i` of a join (plain ends without one).
 fn wall_footprint(s: &Strip, joined: Option<&ddc_geom::layered::Joined>, i: usize) -> Vec<Vec<V2>> {
+    #[cfg(test)]
+    outline_once_tests::MADE.with(|c| c.set(c.get() + 1));
     let tol = Tol::default();
     let plain = plain_pieces(s);
     let pieces = joined.map_or(&plain, |j| &j.pieces[i]);
@@ -3337,7 +3392,10 @@ mod tests {
         m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (6.0, 1.0)]))
             .unwrap();
         let note = import_check_note(&m).expect("a finding");
-        assert!(note.contains("above wall top"), "{note}");
+        let first = &m.check_integrity().unwrap()[0].problem;
+        assert!(first.contains("above wall top"), "{first}");
+        assert!(note.contains(&crate::shell::warn::problem_text(first)), "{note}");
+        assert!(!note.contains("above wall top"), "in the user's language: {note}");
         assert!(!note.contains("sketch_hints."), "raw key: {note}");
     }
 
@@ -4715,7 +4773,7 @@ pub(crate) fn import_check_note(m: &ddc_model::Model) -> Option<String> {
         "sketch_hints.import_warn",
         &[
             ("n", &iss.len().to_string()),
-            ("first", &format!("{} {}: {}", first.table, first.id, first.problem)),
+            ("first", &format!("{} {}: {}", first.table, first.id, crate::shell::warn::problem_text(&first.problem))),
         ],
     ))
 }

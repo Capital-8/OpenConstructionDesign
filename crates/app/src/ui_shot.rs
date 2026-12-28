@@ -873,7 +873,7 @@ pub fn run(
                     }
                     let arrow = egui::Rect::from_center_size(h.screen, egui::Vec2::splat(crate::view3d::boxdrag::ARROW_REACH_PX * 2.0));
                     let hint = r.ctx.data(|d| d.get_temp::<egui::Rect>(crate::view3d::boxdrag::hint_id()));
-                    if hint.is_some_and(|t| t.intersects(arrow)) {
+                    if hint.or(app.view.nav.strip).is_some_and(|t| t.intersects(arrow.shrink(0.1))) {
                         return Err(err(&format!("the hint lies on the {:?} handle", h.face)));
                     }
                 }

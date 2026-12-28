@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: üst, tabanın üstünde değil",
  "ai.check.level_host_differs": "Bileşen, ana elemanından ({0}) farklı bir katta",
  "ai.check.clash": "Çakışma: {a} ve {b}",
+ "ai.check.clash_touch": "Temas: {a} ve {b} (temas uzunluğu, çakışma yok)",
  "ai.check.opening_no_host": "Açıklığın duvarı yok",
  "ai.check.comp_no_host": "Duvara bağlı bileşenin duvarı yok",
  "ai.check.opening_outside": "{0} duvarına sığmıyor",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Oda duvarlarla çevrili değil",
  "ai.check.zero_size": "{0}: sıfır boyut",
  "ai.check.duplicate": "{0}: aynı yerde elemanlar",
+ "ai.check.wall_across_opening": "Bir kapı veya pencere boşluğunda duvar duruyor",
  "ai.check.wall_overlap": "Duvarlar bir çizgi boyunca çakışıyor",
  "ai.check.param_missing": "{0} parametresi {1} üzerinde boş: {2} eleman",
  "ai.check.room_no_name": "Adı olmayan odalar: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Merdiven döşemesi olmayan bir yere varıyor: en yakın döşeme {0} m uzakta",
  "ai.check.wall_in_opening": "Bir duvar {0} içinde bitiyor",
  "ai.check.grid_clear": "{0} aksı hiçbir duvar veya kolondan geçmiyor",
- "ai.check.grid_not_checked": "Akslar denetlenmedi: projede içe aktarılan ağlar var",
- "ai.check.clash_touch": "Temas: {a} ve {b} (temas uzunluğu, çakışma yok)"
+ "ai.check.grid_not_checked": "Akslar denetlenmedi: projede içe aktarılan ağlar var"
 }

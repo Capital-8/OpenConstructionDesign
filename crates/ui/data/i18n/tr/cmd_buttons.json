@@ -14,6 +14,7 @@
  "hint.equipment.place": "Ekipman: konumu seçin · Çıkmak için Esc",
  "cmd_buttons.table.opened": "Tablo modelin yanında açıldı",
  "cmd_buttons.circuits.tip": "Bu modelin elektrik devrelerinin listesini açar",
+ "cmd_buttons.v3d.already": "Zaten 3D görünümündesiniz",
  "cmd_buttons.plan.already": "Zaten plan görünümündesiniz",
  "cmd_buttons.select_all.none": "Seçilecek bir şey yok",
  "cmd_buttons.level.above_none": "Üstte kat yok",

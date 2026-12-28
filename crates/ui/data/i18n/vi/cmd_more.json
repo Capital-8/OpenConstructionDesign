@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Cách nhiệt",
  "cmd.arch.roof_extrusion.short": "Theo đùn",
  "cmd.view.section_flip.short": "Đảo phía",
- "cmd.view.section_face.short": "Theo mặt"
+ "cmd.view.section_face.short": "Theo mặt",
+ "cmd.ctx.floor.link_walls.short": "Liên kết với tường"
 }

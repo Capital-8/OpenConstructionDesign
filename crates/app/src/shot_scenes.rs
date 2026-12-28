@@ -1139,6 +1139,163 @@ pub fn doc_house(ed: &mut Editor, lang: ddc_ui::i18n::Lang) -> Result<(), String
     ed.adopt_untitled(m, Some(l1)).map_err(e)
 }
 
+/// A rectangular beam or a plate with a hole, selected for its size arrows.
+fn size_parts(ed: &mut Editor, name: &str) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let sel = if name == "size_beam" {
+        let member_type = m.add_member_type("B 300x500", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").map_err(e)?;
+        let spec = BeamSpec {
+            top_level: None,
+            level,
+            member_type,
+            a: (0.0, 0.0, 3.0),
+            b: (4.0, 0.0, 3.0),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::None,
+            join_end: BeamJoin::None,
+        };
+        crate::editor::Sel::Body(crate::editor::bodies::BodyKind::Beam, m.add_beam(&spec).map_err(e)?)
+    } else {
+        let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+        let mut profile = Section::polygon(rect(0.0, 0.0, 1.2, 0.8));
+        profile.holes.push(ddc_geom::arc::BulgeRing::from_polygon(rect(0.5, 0.3, 0.7, 0.5)));
+        let spec = SolidSpec {
+            level,
+            name: "plate".into(),
+            void: false,
+            material: "Steel".into(),
+            ifc: None,
+            frame: Frame::default(),
+            form: Form::Extrusion { profile, start: 0.0, end: 0.02 },
+        };
+        crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, m.add_solid(&spec).map_err(e)?)
+    };
+    ed.reload().map_err(e)?;
+    ed.selection = vec![sel];
+    Ok(())
+}
+
+/// A wall of this model beside a linked IFC file.
+fn linked(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let w = WallSpec { a: (0.0, -4.0), b: (6.0, -4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    ed.model.add_wall(&w).map_err(e)?;
+    let ifc = concat!(env!("CARGO_MANIFEST_DIR"), "/../io/tests/data/ifc_samples/building-architecture.ifc");
+    ed.model.add_link(ifc, "Site", Default::default()).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
+/// A beam on a column with a pinned joint, 10 kN at its free end, the beam selected. The strengths
+/// are round numbers of no standard; without `all` the one of the weld is missing.
+fn joint_calc(ed: &mut Editor, all: bool) -> Result<(), String> {
+    use ddc_geom::steel::ConnKind;
+    use ddc_model::{FootingStep, Load, LoadCase, SteelConnSpec};
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let ct = m.add_member_type("C", &MemberShape::I { h: 0.2, b: 0.2, tw: 0.009, tf: 0.015 }, "Steel").map_err(e)?;
+    let bt = m.add_member_type("B", &MemberShape::I { h: 0.3, b: 0.15, tw: 0.0071, tf: 0.0107 }, "Steel").map_err(e)?;
+    let col = column(m, level, ct, (0.0, 0.0)).map_err(e)?;
+    let pad = FootingSpec {
+        level,
+        column: Some(col),
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.4 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    m.add_footing(&pad).map_err(e)?;
+    let spec = BeamSpec {
+        top_level: None,
+        level,
+        member_type: bt,
+        a: (0.0, 0.0, 2.5),
+        b: (0.0, 2.0, 2.5),
+        bulge: 0.0,
+        yjust: Just::Center,
+        zjust: Just::Center,
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    let beam = m.add_beam(&spec).map_err(e)?;
+    let members = vec![("column".to_string(), col), ("beam".to_string(), beam)];
+    m.add_steel_conn(&SteelConnSpec { level, kind: ConnKind::Pinned, members, params: Default::default() }).map_err(e)?;
+    let case = LoadCase {
+        id: 0,
+        name: "Q1".into(),
+        category: "permanent".into(),
+        self_weight: false,
+        note: String::new(),
+        locked: false,
+        src: "manual".into(),
+    };
+    let lcase = m.add_load_case(&case).map_err(e)?;
+    let load = Load {
+        id: 0,
+        lcase,
+        kind: "point".into(),
+        target: format!("n:m:beam:{beam}:end"),
+        frame: "global".into(),
+        dir: "-z".into(),
+        value: serde_json::json!({"f": 10e3}),
+        grp: None,
+        locked: false,
+        src: "manual".into(),
+        why: None,
+    };
+    m.add_load(&load).map_err(e)?;
+    let mut set = serde_json::json!({"shear": 200e6, "tension": 300e6, "bearing": 400e6});
+    if all {
+        set["weld"] = 200e6.into();
+    }
+    m.set_calc_setting("joint.strengths", Some(&set)).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection = vec![crate::editor::Sel::Body(crate::editor::bodies::BodyKind::Beam, beam)];
+    Ok(())
+}
+
+/// Two parts 0.3 m apart with a rule of at least 0.5 m, both selected.
+fn gap_rules(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let mut ids = vec![];
+    for (name, x) in [("tank", 0.0), ("pump", 1.3)] {
+        let spec = SolidSpec {
+            level,
+            name: name.into(),
+            void: false,
+            material: "Steel".into(),
+            ifc: None,
+            frame: Frame::default(),
+            form: Form::Extrusion {
+                profile: Section::polygon(vec![v2(x, 0.0), v2(x + 1.0, 0.0), v2(x + 1.0, 1.0), v2(x, 1.0)]),
+                start: 0.0,
+                end: 1.0,
+            },
+        };
+        ids.push(m.add_solid(&spec).map_err(e)?);
+    }
+    let key = |i: usize| ("solid".to_string(), ids[i]);
+    m.set_gap_rule(&key(0), &key(1), ddc_model::GapKind::Min, 0.5).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection = ids.iter().map(|i| crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, *i)).collect();
+    Ok(())
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
@@ -1173,6 +1330,10 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
             assembly_family(ed, include_str!("../../../tests/shots/assembly212/stack.ddcf"))?;
             assembly_half(ed)?;
         }
+        "size_beam" | "size_plate" => size_parts(ed, name)?,
+        "linked" => linked(ed)?,
+        "joint_calc" | "joint_calc_open" => joint_calc(ed, name == "joint_calc")?,
+        "gap_rules" => gap_rules(ed)?,
         _ => return Ok(false),
     }
     Ok(true)

@@ -18,6 +18,7 @@ use crate::shell::EditorApp;
 #[path = "pointcloud_store.rs"]
 mod store;
 pub use store::frame as store_frame;
+pub(crate) use store::project_changed;
 
 /// Points one octree node keeps (one GPU-friendly batch).
 pub const NODE_CAP: usize = 65_536;
@@ -516,15 +517,16 @@ fn layer_of(mut pts: Vec<[f64; 3]>, z: f64) -> Vec<[f64; 3]> {
     pts
 }
 
-static FLOOR_PICK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// per window thread: a project swap elsewhere in the process must not disarm it
+thread_local!(static FLOOR_PICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
 /// A click in 3D makes a level at the scan floor under it (armed from the window).
 pub fn floor_pick() -> bool {
-    FLOOR_PICK.load(std::sync::atomic::Ordering::Relaxed)
+    FLOOR_PICK.get()
 }
 
 pub fn set_floor_pick(on: bool) {
-    FLOOR_PICK.store(on, std::sync::atomic::Ordering::Relaxed);
+    FLOOR_PICK.set(on);
 }
 
 /// Height of the scan floor under the ray: the level plane fitted around the point it meets.
@@ -1565,6 +1567,38 @@ mod tests {
             r: PointCloudRef::new("a.las"),
             data: Arc::new(Data::new(c)),
         }
+    }
+
+    /// Frames the assistant's copy, or a real open, goes through; `true` once the scan is freed.
+    fn freed(scan: &std::sync::Weak<Data>) -> bool {
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(5);
+        while scan.upgrade().is_some() && web_time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        scan.upgrade().is_none()
+    }
+
+    #[test]
+    fn another_project_lets_the_old_scan_go_and_an_assistants_copy_keeps_it() {
+        use crate::{editor::Editor, shell::EditorApp};
+        let mut a = EditorApp::new(Editor::start_project().unwrap(), None, "test".into());
+        store::frame(&mut a);
+        let e = entry(1000, false);
+        let scan = Arc::downgrade(&e.data);
+        with(|s| s.clouds.push(e));
+        store::frame(&mut a);
+        // the assistant's copy and back: no file is read again
+        let kept = a.ed.model.to_bytes().unwrap();
+        a.ed.replace_model(ddc_model::Model::open(":memory:").unwrap()).unwrap();
+        store::frame(&mut a);
+        assert!(scan.upgrade().is_some());
+        a.ed.replace_model(ddc_model::Model::from_bytes(&kept).unwrap()).unwrap();
+        store::frame(&mut a);
+        assert!(scan.upgrade().is_some(), "the scan came back");
+        a.ed.new_project().unwrap();
+        crate::project_ui::after_swap(&mut a);
+        store::frame(&mut a);
+        assert!(freed(&scan), "a closed project's scan stays in memory");
     }
 
     #[test]

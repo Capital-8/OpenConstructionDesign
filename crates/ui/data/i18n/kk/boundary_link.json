@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Жиектер қабылданды: олар орнында қалады, қарапайым жиектер ретінде",
  "boundary_link.failed": "Қолдану мүмкін болмады",
  "boundary_link.lost": "бастапқы қабырға жойылған",
- "boundary_link.blocked": "қабырғаны ілестіре алмайды"
+ "boundary_link.blocked": "қабырғаны ілестіре алмайды",
+ "cmd.ctx.floor.link_walls": "Жиектерді қабырғаларға байланыстыру",
+ "boundary_link.none_on_walls": "Бұл еденнің бірде-бір жиегі қабырғада жатқан жоқ",
+ "boundary_link.confirm_walls": "Қабырғадағы жиектер: {n}. Байланыстыру үшін пәрменді қайта орындаңыз",
+ "boundary_link.linked_walls": "Қабырғаларға байланысқан жиектер: {n}",
+ "boundary_link.follow.moved": "Еденмен бірге жылжытылған қабырғалар: {n}",
+ "boundary_link.follow.partial": "Еденде тек ішінара, жылжытылмады: {walls}",
+ "boundary_link.follow.kept": "Жылжытылмады, ойық немесе сызылған үсті сыймайды: {walls}",
+ "boundary_link.follow.columns": "Еденмен бірге жылжытылған бағандар: {n}",
+ "boundary_link.follow.columns_kept": "Жылжытылмады, бағанға биіктік қалмайды: {columns}",
+ "boundary_link.follow.blocked": "{slab} едені {wall} қабырғасын ілестіре алмайды: оның контуры жарамсыз болады"
 }

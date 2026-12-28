@@ -48,6 +48,16 @@ pub fn placements() -> u64 {
 pub struct Shape {
     pub mesh: Arc<SceneMesh>,
     pub places: Vec<[f64; 3]>,
+    /// Which link element each piece is: one per anchor of a repeated body, else the run of
+    /// triangles of each element in the batch.
+    pub parts: Vec<Part>,
+}
+
+/// A piece of a shape: its element (place in the link's list) and the triangles it owns.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub elem: u32,
+    pub tris: std::ops::Range<usize>,
 }
 
 pub struct Source {
@@ -118,7 +128,7 @@ pub fn build(elems: &[Elem]) -> Source {
     BUILDS.with(|c| c.set(c.get() + 1));
     // shape → (first body, anchors), in order of first sight
     let mut at: HashMap<u64, usize> = HashMap::new();
-    let mut seen: Vec<(usize, Vec<[f64; 3]>)> = vec![];
+    let mut seen: Vec<(Vec<u32>, Vec<[f64; 3]>)> = vec![];
     for (i, e) in elems.iter().enumerate() {
         if e.body.pos.is_empty() || e.body.tri.is_empty() {
             continue;
@@ -126,25 +136,31 @@ pub fn build(elems: &[Elem]) -> Source {
         let a = lo(&e.body);
         let k = shape_key(&e.body, a, cat_of_role(e.role));
         match at.get(&k) {
-            Some(&s) => seen[s].1.push(a),
+            Some(&s) => {
+                seen[s].0.push(i as u32);
+                seen[s].1.push(a);
+            }
             None => {
                 at.insert(k, seen.len());
-                seen.push((i, vec![a]));
+                seen.push((vec![i as u32], vec![a]));
             }
         }
     }
     let mut shapes = vec![];
     let mut instanced = 0;
     let mut cells: BTreeMap<(i64, i64, i64, u8), Vec<(usize, [f64; 3])>> = BTreeMap::new();
-    for (i, places) in seen {
+    for (of, places) in seen {
+        let i = of[0] as usize;
         let cat = cat_of_role(elems[i].role);
         if places.len() >= 2 {
             let mut m = mesh(cat);
             push_local(&mut m, &elems[i].body, places[0]);
             instanced += places.len();
+            let all = 0..m.triangles.len();
             shapes.push(Shape {
                 mesh: Arc::new(m),
                 places,
+                parts: of.into_iter().map(|elem| Part { elem, tris: all.clone() }).collect(),
             });
         } else {
             let a = places[0];
@@ -154,7 +170,7 @@ pub fn build(elems: &[Elem]) -> Source {
     }
     for (c, items) in cells {
         let a = [c.0, c.1, c.2].map(|v| v as f64 * BATCH_CELL);
-        let mut m = mesh(c.3);
+        let (mut m, mut parts) = (mesh(c.3), vec![]);
         for (i, _) in items {
             let b = &elems[i].body;
             if !m.positions.is_empty() && m.positions.len() + b.pos.len() > BATCH_VERTS {
@@ -162,14 +178,18 @@ pub fn build(elems: &[Elem]) -> Source {
                 shapes.push(Shape {
                     mesh: Arc::new(full),
                     places: vec![a],
+                    parts: std::mem::take(&mut parts),
                 });
             }
+            let from = m.triangles.len();
             push_local(&mut m, b, a);
+            parts.push(Part { elem: i as u32, tris: from..m.triangles.len() });
         }
         if !m.positions.is_empty() {
             shapes.push(Shape {
                 mesh: Arc::new(m),
                 places: vec![a],
+                parts,
             });
         }
     }
@@ -220,6 +240,58 @@ pub fn place(src: &Source, link: i64, xf: &Transform, o: SceneOrigin) -> Vec<Ins
             .with_own()
         })
         .collect()
+}
+
+/// `mesh` with the triangles of `parts` only, without the vertices of the rest.
+fn cut_out(mesh: &SceneMesh, parts: &[&Part]) -> SceneMesh {
+    let mut out = SceneMesh { element: mesh.element, tag: mesh.tag, ..Default::default() };
+    for p in parts {
+        let tris = &mesh.triangles[p.tris.clone()];
+        let used = || tris.iter().flatten().copied();
+        let (Some(lo), Some(hi)) = (used().min(), used().max()) else { continue };
+        let base = out.positions.len() as u32;
+        out.positions.extend_from_slice(&mesh.positions[lo as usize..=hi as usize]);
+        out.triangles.extend(tris.iter().map(|t| t.map(|v| v - lo + base)));
+    }
+    out
+}
+
+/// The elements `keep` says yes to, of the groups `all` ([`place`] with `color`): a whole shape is
+/// the same group, only a batch that loses a part of its elements is copied.
+pub fn place_some(
+    src: &Source,
+    all: &[Instanced],
+    (link, xf, color): (i64, &Transform, Option<u32>),
+    o: SceneOrigin,
+    keep: impl Fn(u32) -> bool,
+) -> Vec<Instanced> {
+    let mut out = vec![];
+    for (i, s) in src.shapes.iter().enumerate() {
+        let kept: Vec<usize> = (0..s.parts.len()).filter(|&k| keep(s.parts[k].elem)).collect();
+        if kept.is_empty() {
+            continue;
+        }
+        if kept.len() == s.parts.len() {
+            out.push(all[i].clone());
+            continue;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (group_key(link, src.serial, i), &kept).hash(&mut h);
+        let (mut mesh, mut at) = (s.mesh.clone(), s.places.clone());
+        if s.places.len() == 1 {
+            let parts: Vec<&Part> = kept.iter().map(|&k| &s.parts[k]).collect();
+            mesh = Arc::new(cut_out(&s.mesh, &parts));
+        } else {
+            at = kept.iter().map(|&k| s.places[k]).collect();
+        }
+        let inst = at.iter().map(|&a| Inst { m: matrix(xf, o, a), element: LINK_ELEMENT }).collect();
+        let mut cut = [Instanced::shared(h.finish(), mesh, Arc::new(inst)).with_own()];
+        if let Some(rgb) = color {
+            tint(&mut cut, rgb);
+        }
+        out.extend(cut);
+    }
+    out
 }
 
 /// Draws the groups of one model in `rgb` (0xRRGGBB, carried in the face tag).

@@ -173,7 +173,6 @@
  "recover.archive": "স্ন্যাপশট মুছুন",
  "recover.restored": "স্ন্যাপশট থেকে মডেল ফিরিয়ে আনা হয়েছে",
  "warn.title": "সতর্কতা · {n}",
- "warn.none": "কোনো সতর্কতা নেই",
  "warn.export": "রপ্তানি…",
  "warn.exported": "সতর্কতা সংরক্ষিত: {path}",
  "warn.show": "দেখান",

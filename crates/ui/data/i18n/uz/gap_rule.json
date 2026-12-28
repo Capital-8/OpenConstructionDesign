@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "Elementlar orasidagi oraliq",
+ "gap_rule.now": "Hozirgi oraliq",
+ "gap_rule.rule": "Qoida",
+ "gap_rule.none": "Qoidasiz",
+ "gap_rule.min": "Kamida",
+ "gap_rule.exact": "Aniq",
+ "gap_rule.max": "Ko‘pi bilan",
+ "gap_rule.value": "So‘ralgan oraliq",
+ "gap_rule.unmeasured": "o‘lchab bo‘lmaydi",
+ "gap_rule.broken": "Oraliq qoidasi bajarilmadi: {a} va {b}, oraliq {gap}, so‘ralgan {rule}",
+ "gap_rule.left": "Nusxalanmagan oraliq qoidalari: {n}. Ikki elementdan faqat bittasi nusxalandi.",
+ "ai.check.gap_min": "Oraliq {gap} m, kamida {value} m so‘ralgan",
+ "ai.check.gap_exact": "Oraliq {gap} m, aniq {value} m so‘ralgan",
+ "ai.check.gap_max": "Oraliq {gap} m, ko‘pi bilan {value} m so‘ralgan",
+ "ai.check.gap_unmeasured": "Bu qoidaning oralig‘ini o‘lchab bo‘lmaydi"
+}

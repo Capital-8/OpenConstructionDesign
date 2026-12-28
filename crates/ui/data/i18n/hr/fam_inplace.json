@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Uredite dijelove bilo kojim alatom, zatim završite: ažurira se svaka instanca",
  "fam_inplace.not_editing": "Nijedna obitelj se ne uređuje",
  "fam_inplace.one_instance": "Odaberite jednu instancu obitelji",
- "fam_inplace.updated": "Obitelj ažurirana u svim instancama"
+ "fam_inplace.updated": "Obitelj ažurirana u svim instancama",
+ "fam_inplace.save_waits": "Spremanje čeka vaš odgovor: sve instance ili samo ova. Ništa nije zatvoreno.",
+ "fam_inplace.save_stopped": "Spremanje je zaustavljeno: uređivanje porodice još je otvoreno. Ništa nije zatvoreno."
 }

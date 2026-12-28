@@ -3,6 +3,89 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (2026-12-28)
+
+### New
+
+- A saved picture of the 3D view: in the view properties, "Camera and render", "Save picture" writes the view as it is now into a PNG of the width, height and resolution set there, in the background, with its stage and Cancel. It hides what the view hides. Pictures made from the command line show the linked models too, and end with the reason if one does not finish loading.
+- A click in 3D picks an element of a linked model, read only: the status line names it, and Hide and Isolate work on it. What is hidden there is also left out of the plan and gives no snaps. A click on a linked model no longer switches the current level.
+- Rules for the gap between two elements: with two elements selected, Properties shows the free distance and lets you ask for at least, exactly or at most a given gap. The 3D view draws the gap while a part is dragged, the status line names a broken rule and the Checks tab lists all of them. Copies of both elements keep the rule; otherwise the program says how many rules were not carried over.
+- Preliminary check of steel joints with the forces of the frame calculation and the design strengths you enter; none is built in. It covers foot plates, pinned joints, rigid end plates and the bolts of gussets. It is not a proof of the design and names what it does not calculate.
+- Walls standing on a floor move with it when its height changes, and so do columns. A new floor drawn along walls follows them, and "Link edges to walls" does the same for an existing floor.
+- Size arrows in 3D: every side of a plate or other straight-sided solid, the thickness of a connection plate, and the width and depth of a rectangular beam.
+- A saved 3D view can be renamed in the list of views.
+- Walking in 3D starts at eye height on the current level.
+- Settings, Precision: the number of decimals of metric lengths can be chosen.
+- A room that is not closed shows on the plan where its walls would have to meet.
+- History rows name the elements a step touched and how many.
+- The checks find a wall standing in a door or window of another wall.
+
+### Walls, roofs and quantities
+
+**Quantities of existing projects can change**, mostly when the wall, roof or slab concerned is next edited.
+
+- A sloped slab with nothing above it is a roof for the walls under it. Slabs sloping up to 5 %, ramps, raked floors and slabs that walls stand on stay floors.
+- A curtain wall higher than the roof over it follows the slope of the roof.
+- A leaning or tapered straight wall under a roof ends where it meets the roof as it leans.
+- An arc wall under two roofs of different height steps from one to the other instead of rising in a ramp.
+- A roof that only leans on the facade of a higher building no longer cuts the facade.
+- A wall at the edge of a lower roof, under a higher one covering both of its sides, goes up to the higher one; a wall passing under a roof opening follows the roof across it.
+- Walls beside a roof are trimmed at once after copying walls or editing a shell roof, and a wall piece running out from a house is no longer brought down to a canopy beside it without cause.
+- A column or opening in the piece between three or more walls is taken from the wall that owns it, and the IFC export writes that piece. These volumes change with the first recalculation.
+- A door or window that reaches past a corner or a T into the next wall is cut from that wall too, once.
+- A window or door above the top of its wall is told right after the change that causes it, with how much to lower it.
+- Energy model files carry walls under a sloped roof up to the roof.
+- Energy files (gbXML and IDF): a room under a gable or hip roof, with its outline corners level under the roof (e.g. one room from eave to eave), was written with a flat ceiling; it now has the sloped roof surfaces and gable walls, and its volume reaches up to the roof.
+- One undo of a copied wall also takes back the profile of the copy.
+
+### Views and editing
+
+- 3D: the hand and zoom buttons, the mouse hint, the section box arrows, the tool options and the view cube no longer cover each other, and the name under the pointer has a background.
+- 3D: the right click that ends a chain opens no menu, a value typed during a drag stands in the dimension itself, and a press on a selected element shows no snap mark until it is dragged.
+- A command that does nothing in 3D says why.
+- A view that the user has moved is no longer refitted while the model loads, and hiding during loading keeps the fit.
+- Behind a section handle nothing is highlighted or offered.
+- Family preview: the wheel zooms, the middle button moves, a double middle click fits.
+- Select all takes the annotations of the view on screen; on a section it takes what the section draws. Delete removes selected annotations together with rooms and other elements.
+- One Warnings window shows errors and warnings; the status bar counters open it.
+- The recent commands strip no longer covers the Chat input or the hint of "section on a face".
+- Two-letter commands are recognised also when the screen is busy.
+- Saved selection sets and 3D views remember structural elements by their kind; an older version leaves such elements out of a set and shows them in a view.
+- Properties: long values and type names are no longer cut, door and window types name their family in the interface language, as does the message on a dragged opening.
+- Ribbon: in a narrow window rare groups give way to the main commands first.
+- Duplicate type asks about unsaved edits first. The IFC and RVT default-program switch shows the real state of the system.
+- The recovery banner no longer covers the ribbon, the Recalculate button is no longer cut, the Keys window records while asking about a swap, and a section's visibility settings offer only what it draws.
+
+### Saving and recovery
+
+- "Save copy" no longer overwrites a project that is open in another window, and no longer freezes the window when another program holds the file.
+- A recovery copy older than its project file opens as a new project instead of replacing the later file.
+- A version of the project file written by another program, such as a sync client or another computer, is copied beside it before Save overwrites it, or into the program's data folder if that folder does not take the copy; the message gives the full path, with Show in folder. If no copy can be made, the file is not overwritten and "Save as" is offered.
+- Linux and macOS: Save no longer overwrites a read-only project file.
+- A save that fails while the window closes keeps the window open: try again, save elsewhere or close without saving. Closing during a long job asks: wait, cancel the job or stay. A missing folder is named.
+
+### Speed and memory
+
+- After closing a large project its memory is released: in our test on Windows, with 92,000 elements opened in 3D and closed five times, the program ended at about 350 MB instead of about 900 MB.
+- Large IFC exports and saves into the source IFC need less memory.
+- Large models whose walls do not touch export to IFC much faster. In our test with 100,000 separate walls on Linux, export fell from 182 to 12 seconds, writing one moved wall back into the source IFC from 189 to 19 seconds, and saving into the source with a tenth of the walls edited from 199 to 28 seconds, with peak memory down from 1143 to 770 MB. Models with this many joined walls were not measured.
+- Selecting many elements is much lighter on imported models.
+- Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
+- Without a graphics card the app starts faster. In the browser the generator can be cancelled between variants, and the mouse wheel counts correctly.
+- While the AI assistant drafts a large change, its preview is redrawn less often and holds the app much less.
+
+### Generator
+
+- The opening over a stair ends at its top step.
+- Kitchen appliances and small rooms are no longer left without power.
+- The layer to falls of a flat roof is named a screed and is no longer counted as concrete.
+
+### Right-to-left languages and texts
+
+- The start page, form rows, command search, list marks and key names are laid out from right to left in right-to-left languages (Arabic, Hebrew, Persian and Urdu), and long words wrap inside their box.
+- The question before the AI assistant gets a picture keeps "Allow" waiting until every line has been readable.
+- The AI panel's privacy line names everything that is sent to a cloud service.
+
 ## 2.1.3 (2026-12-27)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.

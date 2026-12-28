@@ -33,7 +33,11 @@
 1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
 1 crates/app/src/open/viewcache.rs std::thread::sleep
 1 crates/app/src/pointcloud.rs std::thread::sleep
-1 crates/app/src/report_shot.rs std::thread::sleep
+2 crates/app/src/report_shot.rs std::thread::sleep
+2 crates/app/src/view3d/picture.rs std::thread::sleep
+# paged.rs-like: the kept-version paths stand behind cfg!(test); report_shot and picture sleeps are headless render and the child painter, hidden in the page
+2 crates/app/src/project.rs std::env::temp_dir
+2 crates/app/src/project.rs std::process::id
 1 crates/app/src/save/job.rs std::thread::sleep
 1 crates/app/src/sheet_view/print.rs std::thread::sleep
 1 crates/app/src/sheet_view/print_job.rs std::sync::mpsc::Receiver::recv

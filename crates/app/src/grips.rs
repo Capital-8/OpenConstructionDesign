@@ -17,7 +17,7 @@ use ddc_model::{
 
 use crate::temp_dims::{self, TempDim};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Wall,
     Slab,
@@ -2321,7 +2321,7 @@ fn drag_to(ed: &mut crate::editor::Editor) -> bool {
     }
     let (preview, error) = match compute(&ed.model, &g, to) {
         Ok(c) => (preview_of(&ed.model, &c), None),
-        Err(e) => (vec![], Some(e.to_string())),
+        Err(e) => (vec![], Some(crate::constraints_ui::report(&e))),
     };
     let d = dims_ed(ed, &g, to).unwrap_or_default();
     if let Some(a) = &mut ed.grip.active {

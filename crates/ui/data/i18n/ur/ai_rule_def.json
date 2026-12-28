@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: اوپری سطح بنیاد سے بلند نہیں",
  "ai.check.level_host_differs": "جزو اپنے میزبان ({0}) سے مختلف منزل پر ہے",
  "ai.check.clash": "ٹکراؤ: {a} اور {b}",
+ "ai.check.clash_touch": "رابطہ: {a} اور {b} (رابطے کی لمبائی، کوئی تداخل نہیں)",
  "ai.check.opening_no_host": "بازش کی کوئی دیوار نہیں",
  "ai.check.comp_no_host": "دیوار پر لگے جزو کی کوئی دیوار نہیں",
  "ai.check.opening_outside": "{0} اپنی دیوار میں فٹ نہیں ہوتا",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "کمرہ دیواروں سے گھرا ہوا نہیں ہے",
  "ai.check.zero_size": "{0}: صفر سائز",
  "ai.check.duplicate": "{0}: ایک ہی جگہ پر عناصر",
+ "ai.check.wall_across_opening": "دروازے یا کھڑکی کے خلا میں ایک دیوار کھڑی ہے",
  "ai.check.wall_overlap": "دیواریں ایک لائن کے ساتھ ملتی ہیں",
  "ai.check.param_missing": "{1} پر پیرامیٹر {0} خالی ہے: {2} عناصر",
  "ai.check.room_no_name": "بغیر نام کے کمرے: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "سیڑھی ایسی جگہ پہنچتی ہے جہاں فرش نہیں: قریب ترین فرش {0} میٹر دور ہے",
  "ai.check.wall_in_opening": "ایک دیوار {0} کے اندر ختم ہوتی ہے",
  "ai.check.grid_clear": "گرڈ {0} کسی دیوار یا ستون سے نہیں گزرتی",
- "ai.check.grid_not_checked": "گرڈ کی جانچ نہیں ہوئی: پروجیکٹ میں درآمد شدہ میش ہیں",
- "ai.check.clash_touch": "رابطہ: {a} اور {b} (رابطے کی لمبائی، کوئی تداخل نہیں)"
+ "ai.check.grid_not_checked": "گرڈ کی جانچ نہیں ہوئی: پروجیکٹ میں درآمد شدہ میش ہیں"
 }

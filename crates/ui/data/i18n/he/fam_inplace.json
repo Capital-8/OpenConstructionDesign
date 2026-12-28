@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "ערוך את החלקים בכל כלי, ואז סיים: כל המופעים מתעדכנים",
  "fam_inplace.not_editing": "אין משפחה הנערכת כרגע",
  "fam_inplace.one_instance": "בחר מופע משפחה אחד",
- "fam_inplace.updated": "המשפחה עודכנה בכל המופעים"
+ "fam_inplace.updated": "המשפחה עודכנה בכל המופעים",
+ "fam_inplace.save_waits": "השמירה ממתינה לתשובתך: כל המופעים או רק זה. שום דבר לא נסגר.",
+ "fam_inplace.save_stopped": "השמירה נעצרה: עריכת המשפחה עדיין פתוחה. שום דבר לא נסגר."
 }

@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Nyílások a fal teteje fölött",
+ "warn.opening_above_roof": "A nyílás teteje {head}, de a tető itt {top} magasságra csökkenti a falat. Tegye lejjebb a nyílást ennyivel: {by}, vagy emelje meg a tetőt.",
+ "warn.opening_above_top": "A nyílás teteje {head}, de a fal itt csak {top} magas. Tegye lejjebb a nyílást ennyivel: {by}, vagy emelje meg a falat."
+}

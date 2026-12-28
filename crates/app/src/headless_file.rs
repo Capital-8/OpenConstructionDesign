@@ -669,8 +669,8 @@ fn export_one(
             vec![]
         }
         "csv" => {
-            let text = ddc_io::table_csv::csv_full(&ed.model)?;
-            ddc_io::fsutil::replace_durably_bytes(out, text.as_ref()).map_err(|e| format!("{}: {e}", out.display()))?;
+            ddc_io::fsutil::replace_durably(out, |p| ddc_io::table_csv::csv_file(&ed.model, p))
+                .map_err(|e| format!("{}: {e}", out.display()))?;
             vec![]
         }
         e if crate::mesh_io::Fmt::of_ext(e).is_some() => {

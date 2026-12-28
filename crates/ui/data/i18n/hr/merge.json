@@ -32,6 +32,7 @@
  "merge.locked": "Zadržano {n} zaključanih vrijednosti.",
  "merge.marks_taken": "Ručno postavljene oznake za preuzimanje: {n}.",
  "merge.marks_left": "Nepreuzete ručno postavljene oznake: {n}.",
+ "merge.gaps_left": "Nepreuzeta pravila razmaka iz drugog projekta: {n}.",
  "merge.done": "Spojeno: {added} dodano, {changed} promijenjeno, {deleted} obrisano, {skipped} preskočeno. Poništi vraća u jednom koraku.",
  "diff.title": "Usporedi verzije",
  "diff.pick": "Odaberi verziju za usporedbu",

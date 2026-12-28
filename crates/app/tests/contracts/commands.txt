@@ -468,10 +468,12 @@ sketch.link_loop | P | - | ? | ? | todo |
 sketch.link_unlink | P | - | ? | ? | todo |
 sketch.link_repick | P | - | ? | ? | todo |
 ctx.floor.link_unlink | P R | floor | ? | ? | todo |
+ctx.floor.link_walls | P R | floor | ? | ? | run |
 ctx.floor.link_accept | P R | floor | ? | ? | todo |
 props.param_lock | P | - | ? | ? | todo |
 file.ifc_replace_original | P A | - | ? | ? | todo |
 file.import_again | P A | - | ? | ? | todo |
+file.show_kept | P A | - | 0 | once | skip | opens the system file manager
 file.open_kept | P A | - | ? | ? | todo |
 ui.pane.next | P A | - | ? | ? | todo |
 ui.pane.prev | P A | - | ? | ? | todo |

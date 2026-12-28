@@ -82,12 +82,14 @@ pub mod sql_count {
         pub statements: i64,
         /// Steps of the SQLite machine: every row looked up, walked or written takes some.
         pub steps: i64,
+        /// Rows the statements handed to the program.
+        pub rows: i64,
         /// Journal entries read by `Model::changes_since`, of any model.
         pub journal: i64,
     }
 
     thread_local! {
-        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, journal: 0 }) };
+        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, rows: 0, journal: 0 }) };
     }
 
     fn add(f: impl FnOnce(&mut Work)) {
@@ -106,6 +108,7 @@ pub mod sql_count {
                 w.statements += 1;
                 w.steps -= i64::from(s.get_status(VmStep));
             }),
+            TraceEvent::Row(_) => add(|w| w.rows += 1),
             TraceEvent::Profile(s, _) => add(|w| w.steps += i64::from(s.get_status(VmStep))),
             _ => {}
         }
@@ -151,6 +154,8 @@ mod ddcf_library_tests;
 mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
+mod floor_follow;
+pub use floor_follow::FloorFollow;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
@@ -386,6 +391,8 @@ pub mod value_src;
 pub mod value_source;
 pub mod depth;
 pub mod scope;
+pub mod gap_rule;
+pub use gap_rule::{GapCopy, GapKind, GapMark, GapRule};
 pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
@@ -752,7 +759,7 @@ pub use rebar::{
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
 pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, HAND_SIDES};
-pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomSpec, SepSpec};
+pub use rooms::{region_holder, room_closers, room_gaps, Boundary, GapSearch, RoomQty, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
 pub use field_err::FieldErr;
@@ -817,7 +824,7 @@ pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};
 pub use walls::{
-    check_bulge, join_tolerant, parse_top_profile, top_profile_text, wall_offset0_or_centred, ElementWarning,
+    check_bulge, join_tolerant, parse_top_profile, top_profile_text, wall_offset0_or_centred, AboveTop, ElementWarning,
     LayerSpec, Lean, OpeningSpec, Swing, WallSpec,
 };
 pub use wall_spline::{SplineLayerQty, SplineWallSpec, MAX_PIECES, SPLINE_TOL, SPLINE_TOL_RANGE};
@@ -995,10 +1002,13 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// What the `filter:` load targets hit, as last resolved by the app; never stored.
     pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
+    floor_follow: FloorFollow,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
     pub(crate) swing_seen: family_motion::Seen,
+    /// Gap rules met by the last copy, until the app takes them.
+    pub(crate) gap_copy: gap_rule::GapCopy,
 }
 
 impl Drop for Model {
@@ -1226,9 +1236,11 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             load_filters: Default::default(),
+            floor_follow: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
+            gap_copy: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides
@@ -1261,7 +1273,7 @@ impl Model {
     #[cfg(feature = "sql-count")]
     pub fn count_sql(&mut self) -> Result<(), Error> {
         use rusqlite::trace::TraceEventCodes as T;
-        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE, Some(sql_count::on_trace))?;
+        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE | T::SQLITE_TRACE_ROW, Some(sql_count::on_trace))?;
         Ok(())
     }
 
@@ -1270,3 +1282,5 @@ impl Model {
         &self.db
     }
 }
+#[cfg(test)]
+mod slab_follow_tests;

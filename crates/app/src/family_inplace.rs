@@ -5,7 +5,7 @@
 //! rebuilds every instance in one undo step, Cancel steps back to where editing began.
 //! The family editor window stays: the bar's "Advanced editor" opens it on the same family.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Mutex};
 
 use ddc_model::{Error, InPlace, Model, PartScope};
@@ -19,6 +19,8 @@ use crate::shell::EditorApp;
 
 struct Editing {
     ses: InPlace,
+    /// Family name, for the unsaved-work question.
+    name: String,
     /// Editor undo depth before the session: Cancel undoes down to it.
     depth: usize,
     /// Temporary hide/isolate before the session; it comes back when the session ends.
@@ -30,9 +32,11 @@ struct Editing {
 
 thread_local! {
     static STATE: RefCell<Option<Editing>> = const { RefCell::new(None) };
+    /// The last Finish went through: what a waiting New, Open or Close asks.
+    static FINISHED: Cell<bool> = const { Cell::new(false) };
 }
 
-fn editing() -> bool {
+pub(crate) fn editing() -> bool {
     STATE.with(|s| s.borrow().is_some())
 }
 
@@ -83,7 +87,59 @@ fn edit(a: &mut EditorApp) {
     a.view.e3.sel.clear();
     a.ed.revision += 1;
     a.ed.status = Some(t("fam_inplace.edit_hint"));
-    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, depth, temp, ask: None }));
+    let name = a.ed.model.family(ses.family).map(|f| f.name).unwrap_or_default();
+    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, name, depth, temp, ask: None }));
+}
+
+/// An open edit is unsaved work like any draft: New, Open and Close ask about it.
+pub(crate) fn draft_name() -> Option<String> {
+    STATE.with(|s| s.borrow().as_ref().map(|e| e.name.clone()))
+}
+
+/// The question's Save: finishes the edit. False keeps it open (refused, or the bar now asks
+/// whether all instances change).
+pub(crate) fn save_draft(a: &mut EditorApp) -> bool {
+    FINISHED.set(false);
+    if editing() {
+        finish(a);
+    }
+    !editing()
+}
+
+/// Whether that Finish went through (false after "back", Cancel, a swap or an error).
+pub(crate) fn finished() -> bool {
+    FINISHED.get()
+}
+
+/// The bar is waiting for "all instances or only this one".
+pub(crate) fn asks_scope() -> bool {
+    STATE.with(|s| s.borrow().as_ref().is_some_and(|e| e.ask.is_some()))
+}
+
+/// The question's Discard: the model goes back to where the edit began.
+pub(crate) fn discard(a: &mut EditorApp) {
+    if editing() {
+        cancel(a);
+    }
+}
+
+/// Another model is in: the session held ids of the old one, so nothing of it is applied.
+pub(crate) fn swapped(a: &mut EditorApp) {
+    if let Some(e) = STATE.with(|s| s.borrow_mut().take()) {
+        a.plan.b.vis.temp = e.temp;
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn begin_for_test(a: &mut EditorApp, inst: i64) -> Vec<(String, i64)> {
+    a.ed.selection = vec![Sel::Comp(inst)];
+    edit(a);
+    STATE.with(|s| s.borrow().as_ref().map(|e| e.ses.members.iter().map(|m| (m.0.to_string(), m.1)).collect())).unwrap_or_default()
+}
+
+#[cfg(test)]
+pub(crate) fn finish_for_test(a: &mut EditorApp) {
+    finish(a);
 }
 
 /// Ends the session: the instance shows again.
@@ -118,6 +174,7 @@ fn finish_as(a: &mut EditorApp, scope: PartScope) {
             });
         }
         Ok(()) => {
+            FINISHED.set(true);
             if let Some(e) = end(a) {
                 a.ed.selection = vec![a.ed.whole(Sel::Comp(e.ses.inst))];
             }
@@ -177,6 +234,18 @@ pub fn register(app: &mut EditorApp) {
     });
 }
 
+/// The person's answer to "all instances or only this one"; `Ask` is "back".
+pub(crate) fn reply_scope(a: &mut EditorApp, scope: PartScope) {
+    STATE.with(|s| {
+        if let Some(e) = s.borrow_mut().as_mut() {
+            e.ask = None;
+        }
+    });
+    if scope != PartScope::Ask {
+        finish_as(a, scope);
+    }
+}
+
 /// The bar shown while a family is edited in place: Finish, Cancel, Advanced editor.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if !editing() {
@@ -206,12 +275,11 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             });
         STATE.with(|s| {
             if let Some(e) = s.borrow_mut().as_mut() {
-                e.ask = if answer.is_some() { None } else { Some((users, name)) };
+                e.ask = Some((users, name));
             }
         });
-        match answer {
-            Some(PartScope::Ask) | None => {}
-            Some(scope) => finish_as(a, scope),
+        if let Some(scope) = answer {
+            reply_scope(a, scope);
         }
         return;
     }

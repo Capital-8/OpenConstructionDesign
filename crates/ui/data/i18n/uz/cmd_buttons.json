@@ -14,6 +14,7 @@
  "hint.equipment.place": "Jihoz: joylashuvni tanlang · Esc — chiqish",
  "cmd_buttons.table.opened": "Jadval model yonida ochildi",
  "cmd_buttons.circuits.tip": "Bu modelning elektr zanjirlari ro'yxatini oching",
+ "cmd_buttons.v3d.already": "Siz allaqachon 3D ko'rinishidasiz",
  "cmd_buttons.plan.already": "Siz allaqachon reja ko'rinishidasiz",
  "cmd_buttons.select_all.none": "Tanlash uchun hech narsa yo'q",
  "cmd_buttons.level.above_none": "Yuqorida sath yo'q",

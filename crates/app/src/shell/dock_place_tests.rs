@@ -408,6 +408,39 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
     crate::set_ui_lang(Lang::En);
 }
 
+/// The buttons for the hand and the zoom stand clear of the cube, its ring and arrows, also in a
+/// view too low to have them at the middle of its edge.
+#[test]
+fn the_3d_buttons_never_lie_on_the_compass_ring() {
+    use ddc_ui::i18n::Lang;
+    let mut moved = 0;
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1366.0, 620.0), (1000.0, 560.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+            a.ed.selection.clear();
+            a.run("view.3d");
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 6);
+            let (view, buttons): (Rect, Rect) =
+                ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_nav"))).expect("the buttons are drawn");
+            let cube = crate::view3d::cube::taken(view, ddc_ui::theme::of(&ctx).d().control);
+            assert!(!buttons.intersects(cube), "{lang:?} {w}x{h}: buttons {buttons:?} on the cube {cube:?}");
+            assert!(view.contains_rect(buttons), "{lang:?} {w}x{h}: buttons {buttons:?} outside {view:?}");
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let hit = hint.flatten().filter(|r| r.intersects(buttons));
+            assert!(hit.is_none(), "{lang:?} {w}x{h}: buttons {buttons:?} on the mouse hint {hit:?}");
+            moved += usize::from((buttons.center().y - view.center().y).abs() > 1.0 || (view.right() - buttons.right() > 40.0 && lang != Lang::Ar));
+        }
+    }
+    assert!(moved > 0, "no view is low enough to need the other place");
+    crate::set_ui_lang(Lang::En);
+}
+
 /// The 3D mouse hint gives way to the card of the selection, in every language and window size.
 #[test]
 fn the_mouse_hint_never_lies_on_the_selection_card() {

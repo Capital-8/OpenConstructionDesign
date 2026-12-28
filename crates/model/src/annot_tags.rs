@@ -886,6 +886,13 @@ impl Model {
         }
     }
 
+    /// [`Model::mark`] of every numbered door and window, in one query.
+    pub fn opening_marks(&self) -> Result<std::collections::HashMap<i64, String>, Error> {
+        let mut st = self.db.prepare_cached("SELECT ref, value FROM prop WHERE kind='opening' AND key='mark'")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, val_text(r.get::<_, Value>(1)?))))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Set the number (one operation). An empty string clears the opening's number.
     pub fn set_mark(&mut self, host: TagHost, text: &str) -> Result<(), Error> {
         let text = text.trim().to_string();

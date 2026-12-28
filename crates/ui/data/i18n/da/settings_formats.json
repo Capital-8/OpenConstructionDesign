@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Hvad der sker, når en regnearksfil er eksporteret",
+ "settings.length_decimals_desc": "Cifre efter decimaltegnet i millimeter i indtastningsfelter",
  "settings.area_decimals_desc": "Antal decimaler efter decimalseparatoren i arealer",
  "settings.volume_decimals_desc": "Antal decimaler efter decimalseparatoren i volumener",
  "settings.frac_desc": "Mindste brøkdel af en tomme i engelske længder",

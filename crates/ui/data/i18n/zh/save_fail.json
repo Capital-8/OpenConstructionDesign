@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "文件夹已不存在。请选择其他文件夹，或将其恢复后按“重试”。",
  "save_fail.cause.offline": "驱动器或网络文件夹不可用。请重新连接后按“重试”，或保存到其他位置。",
  "save_fail.cause.too_long": "文件路径过长。请选择较短的文件夹或文件名。",
- "save_fail.cause.other": "无法写入文件：{detail}"
+ "save_fail.cause.other": "无法写入文件：{detail}",
+ "save_fail.save_fail.discard": "不保存并关闭",
+ "save_fail.save_fail.stay": "保持窗口打开",
+ "save_fail.cause.missing_folder": "文件夹 {folder} 已不存在。请保存到其他文件夹，或将其恢复后按“重试”。",
+ "save_fail.cause.other_version": "其他程序更改了项目文件，且无法将该版本另行复制保存，因此未覆盖任何内容。请按“重试”，或以其他名称保存。"
 }

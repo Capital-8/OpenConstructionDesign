@@ -10,7 +10,7 @@ use crate::shell::form_pic::{Pic, WAIT_FRAMES};
 use crate::shell::report_win::{encode_png, fit};
 use crate::remarks::{self, Cmd};
 use crate::shell::EditorApp;
-use crate::ui_kit::{cancel_button, DialogSize};
+use crate::ui_kit::{cancel_button, DialogSize, KitScroll as _};
 use ddc_geom::v2;
 use ddc_io::bcf::{self, BcfVersion};
 use ddc_model::MarkupKind;
@@ -599,13 +599,16 @@ fn heading(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
     )
 }
 
-fn multiline(ui: &mut egui::Ui, text: &mut String, rows: usize, salt: &str) {
-    ui.add(
+/// Text field of several lines, named for a screen reader by the `label` above it.
+fn multiline(ui: &mut egui::Ui, text: &mut String, rows: usize, salt: &str, label: &egui::Response, name: &str) {
+    let r = ui.add(
         egui::TextEdit::multiline(text)
             .id_salt(salt)
             .desired_rows(rows)
             .desired_width(f32::INFINITY),
     );
+    let r = r.labelled_by(label.id);
+    ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
 }
 
 // ---- new issue dialog ----
@@ -637,54 +640,66 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
         kit::Dialog::new(FORM_KEY, &c.t("issues.new.title"), DialogSize::Form)
             .open(&mut open)
             .show(ctx, |ui| {
-                let lt = c.t("issues.field.title");
-                let lr = heading(ui, th, &lt);
-                TextField::new(form_title)
-                    .id_salt("ag4-new-title")
-                    .labelled_by(lr.id, &lt)
-                    .width(ui.available_width())
-                    .show(ui, th);
-                if title_err {
-                    kit::error_note(ui, th, &c.t("issues.new.title_err"));
-                }
-                ui.add_space(space::SM);
-                heading(ui, th, &c.t("issues.field.description"));
-                multiline(ui, &mut draft.description, 4, "ag4-new-desc");
-                ui.add_space(space::SM);
-                heading(ui, th, &c.t("issues.field.priority"));
-                let refs: Vec<&str> = prios.iter().map(String::as_str).collect();
-                if let Some(i) = widgets::segmented(ui, th, &refs, *form_priority) {
-                    *form_priority = i;
-                }
-                ui.add_space(space::SM);
-                let la = c.t("issues.field.assignee");
-                let lr = heading(ui, th, &la);
-                TextField::new(form_assignee)
-                    .id_salt("ag4-new-assignee")
-                    .labelled_by(lr.id, &la)
-                    .width(ui.available_width())
-                    .show(ui, th);
-                ui.add_space(space::SM);
-                let ld = c.t("issues.field.due");
-                let lr = heading(ui, th, &ld);
-                TextField::new(form_due)
-                    .id_salt("ag4-new-due")
-                    .labelled_by(lr.id, &ld)
-                    .hint(DUE_HINT)
-                    .width(ui.available_width())
-                    .show(ui, th);
-                if due_err {
-                    kit::error_note(ui, th, &c.t("issues.due.invalid"));
-                }
-                ui.add_space(space::SM);
-                kit::caption(ui, th, &c.tf("issues.new.linked", &[("n", n.as_str())]));
-                crate::off_why::gate(ui, have_shot, "empty", |ui| {
-                    widgets::checkbox(ui, th, form_snap, &c.t("issues.new.snapshot"));
-                });
-                if let Some(line) = &pic {
-                    kit::caption(ui, th, line);
-                }
-                kit::caption(ui, th, &c.t("issues.new.view_note"));
+                // the fields scroll in what the buttons leave (their height last frame)
+                let tail_id = egui::Id::new("ag4.issue_new.tail");
+                let tail = ui.data(|d| d.get_temp::<f32>(tail_id)).unwrap_or(0.0);
+                let least = ui.text_style_height(&egui::TextStyle::Body) * 3.0;
+                egui::ScrollArea::vertical()
+                    .id_salt("ag4.issue_new.fields")
+                    .max_height((crate::ui_kit::room_left(ui) - tail).max(least))
+                    .auto_shrink([false, true])
+                    .kit_show(ui, |ui| {
+                        let lt = c.t("issues.field.title");
+                        let lr = heading(ui, th, &lt);
+                        TextField::new(form_title)
+                            .id_salt("ag4-new-title")
+                            .labelled_by(lr.id, &lt)
+                            .width(ui.available_width())
+                            .show(ui, th);
+                        if title_err {
+                            kit::error_note(ui, th, &c.t("issues.new.title_err"));
+                        }
+                        ui.add_space(space::SM);
+                        let lx = c.t("issues.field.description");
+                        let lr = heading(ui, th, &lx);
+                        multiline(ui, &mut draft.description, 4, "ag4-new-desc", &lr, &lx);
+                        ui.add_space(space::SM);
+                        heading(ui, th, &c.t("issues.field.priority"));
+                        let refs: Vec<&str> = prios.iter().map(String::as_str).collect();
+                        if let Some(i) = widgets::segmented(ui, th, &refs, *form_priority) {
+                            *form_priority = i;
+                        }
+                        ui.add_space(space::SM);
+                        let la = c.t("issues.field.assignee");
+                        let lr = heading(ui, th, &la);
+                        TextField::new(form_assignee)
+                            .id_salt("ag4-new-assignee")
+                            .labelled_by(lr.id, &la)
+                            .width(ui.available_width())
+                            .show(ui, th);
+                        ui.add_space(space::SM);
+                        let ld = c.t("issues.field.due");
+                        let lr = heading(ui, th, &ld);
+                        TextField::new(form_due)
+                            .id_salt("ag4-new-due")
+                            .labelled_by(lr.id, &ld)
+                            .hint(DUE_HINT)
+                            .width(ui.available_width())
+                            .show(ui, th);
+                        if due_err {
+                            kit::error_note(ui, th, &c.t("issues.due.invalid"));
+                        }
+                        ui.add_space(space::SM);
+                        kit::caption(ui, th, &c.tf("issues.new.linked", &[("n", n.as_str())]));
+                        crate::off_why::gate(ui, have_shot, "empty", |ui| {
+                            widgets::checkbox(ui, th, form_snap, &c.t("issues.new.snapshot"));
+                        });
+                        if let Some(line) = &pic {
+                            kit::caption(ui, th, line);
+                        }
+                        kit::caption(ui, th, &c.t("issues.new.view_note"));
+                    });
+                let tail_top = ui.cursor().top() - ui.spacing().item_spacing.y;
                 crate::ui_kit::dialog_footer(ui, |ui| {
                     if Button::primary(&c.t("issues.new.create")).show(ui, th).clicked() {
                         if form_title.trim().is_empty() || due_err {
@@ -697,6 +712,8 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                         cancelled = true;
                     }
                 });
+                let tail_now = ui.min_rect().bottom() - tail_top;
+                ui.data_mut(|d| d.insert_temp(tail_id, tail_now));
             });
         open &= !cancelled;
     }
@@ -1096,8 +1113,9 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             kit::error_note(ui, th, &c.t("issues.overdue"));
         }
         ui.add_space(space::SM);
-        heading(ui, th, &c.t("issues.field.description"));
-        multiline(ui, &mut e.description, 4, "ag4-d-desc");
+        let lx = c.t("issues.field.description");
+        let lr = heading(ui, th, &lx);
+        multiline(ui, &mut e.description, 4, "ag4-d-desc", &lr, &lx);
         ui.add_space(space::XS);
         if Button::secondary(&c.t("issues.detail.save"))
             .small()

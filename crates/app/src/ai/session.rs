@@ -760,6 +760,8 @@ pub struct Core {
     pub(super) fam_wait: Option<super::fam_wait::Wait>,
     /// The calls got every report they waited for.
     pub(super) fam_ready: bool,
+    /// Generator variants built a frame each ahead of their call (browser build).
+    pub(super) gen_ahead: super::gen_wait::Ahead,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
     /// The chat tool step running now, if any.
@@ -2350,6 +2352,7 @@ impl Core {
             return;
         }
         super::fam_wait::end(self);
+        super::gen_wait::forget(self);
         ddc_ai::family_check::forget_stopped();
         let status = match &res {
             Ok(TurnEnd::Answered) => "ok",
@@ -2713,7 +2716,8 @@ impl ToolHost for Core {
 
     fn prepare(&mut self, calls: &[(String, J)]) -> bool {
         self.batch_left = calls.iter().filter(|c| critic_hook::is_checked_tool(&c.0)).count();
-        !ddc_ai::family_check::is_stepped() || super::fam_wait::ready(self, calls)
+        !ddc_ai::family_check::is_stepped()
+            || (super::fam_wait::ready(self, calls) && super::gen_wait::ready(self, calls))
     }
 
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
@@ -2912,6 +2916,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         turn_wait: None,
         fam_wait: None,
         fam_ready: false,
+        gen_ahead: Default::default(),
         turn_t0: None,
         step_link: {
             let link = Arc::new(StepLink::default());
@@ -3150,7 +3155,7 @@ impl UiSession {
         let Stepped { core, conv, .. } = &mut **s;
         // no tool may check a family in place here: the frame would stand still
         if ddc_ai::family_check::stepped(|| core.step(conv)) {
-            if core.fam_wait.is_some() {
+            if core.fam_wait.is_some() || core.gen_ahead.waits() {
                 if let Some(ctx) = self.wake.get() {
                     ctx.request_repaint();
                 }

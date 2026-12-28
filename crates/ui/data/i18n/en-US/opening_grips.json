@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Opening to the other side of the wall (Shift+G)",
  "opening_grips.flip.done": "Flipped: {n}",
  "opening_grips.flip.none": "Select a door or window to flip",
- "opening_grips.flip.fail": "Not flipped: {why}"
+ "opening_grips.flip.fail": "Not flipped: {why}",
+ "opening_grips.overlap": "This would overlap another opening"
 }

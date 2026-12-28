@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "Elementtien väli",
+ "gap_rule.now": "Väli nyt",
+ "gap_rule.rule": "Sääntö",
+ "gap_rule.none": "Ei sääntöä",
+ "gap_rule.min": "Vähintään",
+ "gap_rule.exact": "Tasan",
+ "gap_rule.max": "Enintään",
+ "gap_rule.value": "Vaadittu väli",
+ "gap_rule.unmeasured": "ei mitattavissa",
+ "gap_rule.broken": "Välisääntö ei täyty: {a} ja {b}, väli {gap}, vaadittu {rule}",
+ "gap_rule.left": "Kopioimatta jääneet välisäännöt: {n}. Vain toinen kahdesta elementistä kopioitiin.",
+ "ai.check.gap_min": "Väli {gap} m, vaaditaan vähintään {value} m",
+ "ai.check.gap_exact": "Väli {gap} m, vaaditaan tasan {value} m",
+ "ai.check.gap_max": "Väli {gap} m, vaaditaan enintään {value} m",
+ "ai.check.gap_unmeasured": "Tämän säännön väliä ei voi mitata"
+}

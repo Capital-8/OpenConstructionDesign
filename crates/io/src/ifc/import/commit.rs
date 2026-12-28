@@ -1536,6 +1536,11 @@ pub(in crate::ifc) fn commit_with_ctl(
                 id
             }
         };
+        if link.is_some_and(|t| t.top.is_some()) {
+            // the body has shown the top: it shows with it whether the wall leans
+            let [angle, scale, _] = w.lean.unwrap_or([0.0, 1.0, 0.0]);
+            exec(db, "UPDATE wall SET lean=?2, top_scale=?3 WHERE id=?1", params![id, angle, scale])?;
+        }
         lk.done("wall", i, id)?;
         if silent.last().is_some_and(|l| l.0 == i) {
             // the file says nothing of the link: what it said before stays the base

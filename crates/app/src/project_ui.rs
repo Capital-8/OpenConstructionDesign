@@ -143,8 +143,12 @@ pub struct State {
     after_save: Option<Pending>,
     /// Save all stopped on the family overwrite question: the action waits for its answer.
     after_drafts: Option<Pending>,
+    /// That question is "all instances or only this one" of the edit in place.
+    inplace_asks: bool,
     /// Save all is running: family sketches go only once that save succeeds.
     sketches_after_save: bool,
+    /// The version from outside the last Save kept.
+    kept_version: Option<PathBuf>,
     /// Finished Open waiting for the answer about edits made meanwhile.
     opened: Option<Opened>,
     /// Finished import build waiting for the unsaved-work answer.
@@ -157,6 +161,8 @@ pub struct State {
     parked: Option<Recover>,
     allow_close: bool,
     close_now: bool,
+    /// The window was asked to close under a long job: `false` asks, `true` waits for its end.
+    job_close: Option<bool>,
     sent: String,
     applied: String,
     /// A project to open from a surface that has no `EditorApp` at hand (next frame).
@@ -202,9 +208,16 @@ pub fn register(a: &mut EditorApp) {
         ("file.save_as", h_save_as),
         ("file.save_copy", h_save_copy),
         ("file.open_kept", h_open_kept),
+        ("file.show_kept", h_show_kept),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
+    }
+}
+
+fn h_show_kept(a: &mut EditorApp) {
+    if let Some(p) = a.project_ui.kept_version.as_deref() {
+        crate::shell::xlsx_head::show_in_folder(p);
     }
 }
 
@@ -248,7 +261,7 @@ fn h_save_copy(a: &mut EditorApp) {
     let Some(target) = pick_save_path(a) else {
         return;
     };
-    if a.ed.project.path().is_some_and(|p| p == target.as_path()) {
+    if a.ed.is_own_file(&target) {
         status(a, "ai.copy.same");
         return;
     }
@@ -258,16 +271,28 @@ fn h_save_copy(a: &mut EditorApp) {
         return;
     }
     let keep = crate::file_pick::confirm_yes_no(a.sh.cat.t("ai.copy.title"), a.sh.cat.t("ai.copy.journal"));
-    match a.ed.model.save_shared_copy(&target, keep, &mut |_, _| Ok(())) {
+    match a.ed.save_copy_to(&target, keep) {
         Ok(()) => {
             let name = file_name(&target);
             a.ed.status = Some(a.sh.cat.tf("ai.copy.done", &[("name", name.as_str())]));
         }
+        Err(ProjectError::Locked(_)) => locked_target(a, &target),
         Err(e) => {
-            let kind = crate::io_kind::model_kind(&e);
+            let kind = match &e {
+                ProjectError::Model(m) => crate::io_kind::model_kind(m),
+                _ => crate::io_kind::kind_of_text(&e.to_string()),
+            };
             save_fail::report_as(a, kind, &e.to_string(), Again::Copy);
         }
     }
+}
+
+/// The file to be written is open in another window.
+fn locked_target(a: &mut EditorApp, target: &Path) {
+    let name = file_name(target);
+    let title = a.sh.cat.t("project.locked.title");
+    let body = a.sh.cat.tf("project.locked_save.body", &[("name", name.as_str())]);
+    a.project_ui.notice = Some(Notice::Plain { title, body });
 }
 
 /// New project, after the unsaved-changes prompt.
@@ -382,6 +407,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     job_window(a, ctx);
     prompt_window(a, ctx);
     notice_window(a, ctx);
+    job_close_window(a, ctx);
     old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
@@ -404,12 +430,93 @@ fn handle_close(a: &mut EditorApp, ctx: &egui::Context) {
     if a.project_ui.allow_close || !ctx.input(|i| i.viewport().close_requested()) {
         return;
     }
-    if crate::save::hold_close(a, ctx) {
-        return;
-    }
-    if close_requested(a) {
+    if close_asked(a, ctx) {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
     }
+}
+
+/// `true` when the close has to wait.
+fn close_asked(a: &mut EditorApp, ctx: &egui::Context) -> bool {
+    if a.big.asks_at_close() {
+        a.project_ui.job_close = Some(false);
+        return true;
+    }
+    // a silent job would have the prompt's Save refused
+    a.big.stop();
+    crate::save::hold_close(a, ctx) || close_requested(a)
+}
+
+#[derive(Clone, Copy)]
+enum JobClose {
+    Wait,
+    Cancel,
+    Stay,
+}
+
+fn job_close_act(a: &mut EditorApp, ctx: &egui::Context, act: JobClose) {
+    match act {
+        JobClose::Wait => a.project_ui.job_close = Some(true),
+        JobClose::Stay => a.project_ui.job_close = None,
+        JobClose::Cancel => {
+            a.big.stop();
+            a.project_ui.job_close = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+}
+
+fn job_close_window(a: &mut EditorApp, ctx: &egui::Context) {
+    let Some(waiting) = a.project_ui.job_close else {
+        return;
+    };
+    if waiting {
+        if !a.big.asks_at_close() {
+            a.project_ui.job_close = None;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        return;
+    }
+    let mut pick = None;
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    let m = crate::ui_kit::modal_dialog("save.close_job", ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        crate::ui_kit::modal_title(ui, c.t("save.close_job.title").as_str());
+        ui.label(egui::RichText::new(c.t("save.close_job.body")).color(th.c("text.secondary")));
+        // split: a long caption takes a row of its own instead of being cut
+        let (cancel, ()) = crate::ui_kit::dialog_footer_split(
+            ui,
+            |ui| crate::ui_kit::secondary_button(ui, c.t("save.close_job.cancel")).clicked(),
+            |ui| {
+                if crate::ui_kit::primary_action(ui, c.t("save.close_job.wait"), None) {
+                    pick = Some(JobClose::Wait);
+                }
+                if crate::ui_kit::cancel_button(ui, c.t("save_fail.save_fail.stay")).clicked() {
+                    pick = Some(JobClose::Stay);
+                }
+            },
+        );
+        if cancel {
+            pick = Some(JobClose::Cancel);
+        }
+    });
+    if pick.is_none() && m.should_close() {
+        pick = Some(JobClose::Stay);
+    }
+    if let Some(act) = pick {
+        job_close_act(a, ctx, act);
+    }
+}
+
+/// The window was asked to close again after its save was cancelled.
+pub(crate) fn ask_after_cancel(a: &mut EditorApp, target: PathBuf) {
+    a.project_ui.notice = Some(Notice::SaveFailed(SaveFail {
+        kind: crate::io_kind::IoKind::Other,
+        raw: String::new(),
+        again: Again::Save(Some(target)),
+        closing: true,
+        foreign: false,
+    }));
 }
 
 /// The window is asked to close: `true` when the close waits for a running save or a prompt.
@@ -443,6 +550,7 @@ fn workbook_pending(a: &EditorApp) -> usize {
 fn forget_pending(a: &mut EditorApp) {
     a.project_ui.after_save = None;
     a.project_ui.after_drafts = None;
+    a.project_ui.inplace_asks = false;
     a.project_ui.sketches_after_save = false;
     a.project_ui.opened = None;
     let st = &mut a.project_ui;
@@ -484,7 +592,12 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
     );
     // an action waiting on the family overwrite answer keeps waiting: this one is refused
     if a.project_ui.after_drafts.is_some() {
-        status(a, "drafts_overwrite.drafts.ow_wait");
+        let key = if a.project_ui.inplace_asks {
+            "fam_inplace.save_waits"
+        } else {
+            "drafts_overwrite.drafts.ow_wait"
+        };
+        status(a, key);
         if holds {
             release_own(a, &p);
         }
@@ -606,6 +719,11 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.view3d = false;
     a.wall_edit = None;
     a.curtain_edit = None;
+    crate::family_inplace::swapped(a);
+    // ids start again in every file: what is kept by id would hide or edit other elements
+    if !a.ed.same_project_as_before() {
+        a.forget_element_state();
+    }
     a.xlsx = None;
     crate::shell::xlsx_win::forget_link();
     // a book read still running was compared with the old model: its preview never lands here
@@ -616,10 +734,15 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     a.clash = Default::default();
     a.src = Default::default();
     a.links = Default::default();
+    // a journal walk or show of the old project never plays on the new one
+    (a.reveal, a.reveal_job, a.reveal_pack) = (None, None, None);
+    crate::mesh_tools::project_changed();
     // the unsaved prompt was answered before any swap: the list is what the new model stores
     crate::drawing::store::reload(a);
     a.autosave.mark_clean(a.ed.revision);
     crate::bigfile::reset_feed(a);
+    a.release_old_model();
+    crate::pointcloud::project_changed(a);
     show_whole_model(a);
     a.note_session();
     crate::far_note::swapped(a);
@@ -735,6 +858,12 @@ fn save_as_seed(a: &EditorApp) -> (String, Option<PathBuf>) {
     let name =
         a.ed.project_name()
             .unwrap_or_else(|| format!("{}.{}", a.sh.cat.t("project.untitled"), ddc_model::PROJECT_EXT));
+    let name = match name.split_once(".kept-") {
+        Some((stem, _)) if a.ed.project.path().is_some_and(crate::project::is_kept_version) => {
+            format!("{stem} (2).{}", ddc_model::PROJECT_EXT)
+        }
+        _ => name,
+    };
     let own = a.ed.project.path().and_then(Path::parent).map(Path::to_path_buf);
     // a new project has no folder yet: Documents, not wherever the system was last
     (name, own.or_else(|| Some(crate::shell::xlsx_win::writable_default())))
@@ -765,6 +894,14 @@ fn bound_target(a: &EditorApp) -> Option<PathBuf> {
 
 /// `true` when the save began or finished; `false` when there was nothing to do, the name dialog
 /// was cancelled or a message says why not.
+/// Saves to `target`, then closes the window; a failure keeps it and says so.
+pub(crate) fn save_then_close(a: &mut EditorApp, target: PathBuf) {
+    a.project_ui.after_save = Some(Pending::Close);
+    if !start_save(a, Some(target)) {
+        a.project_ui.after_save = None;
+    }
+}
+
 fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     if crate::web_files::in_browser() {
         return web_save::save(a, target.is_some());
@@ -779,7 +916,13 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         save_failed(a, &e, Again::Save(target.clone()));
         return false;
     }
-    let target = match (target, bound_target(a)) {
+    let own = bound_target(a);
+    // a version set aside is nobody's working file without being told so: ask for a name
+    let kept = own.as_deref().is_some_and(crate::project::is_kept_version);
+    if kept && target.is_none() && !unsaved(a).project() {
+        return false;
+    }
+    let target = match (target, own.filter(|_| !kept)) {
         (Some(t), _) => t,
         (None, Some(c)) => {
             if !unsaved(a).project() && c.exists() {
@@ -789,7 +932,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         }
         (None, None) => {
             // a restored copy of a damaged file always asks: no name is picked for it
-            let first = if a.ed.project.recovered_from().is_some() {
+            let first = if kept || a.ed.project.recovered_from().is_some() {
                 None
             } else {
                 crate::save::first_ddc_target(a)
@@ -803,12 +946,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     let lock = match a.ed.project.claim(&target) {
         Ok(l) => l,
         Err(LockError::Busy) => {
-            let name = file_name(&target);
-            let title = a.sh.cat.t("project.locked.title");
-            let body =
-                a.sh.cat
-                    .tf("project.locked_save.body", &[("name", name.as_str())]);
-            a.project_ui.notice = Some(Notice::Plain { title, body });
+            locked_target(a, &target);
             return false;
         }
         Err(LockError::Io(e)) => {
@@ -817,6 +955,22 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             return false;
         }
     };
+    match a.ed.keep_outside_version(&target) {
+        Ok(Some(kept)) => {
+            let beside = kept.parent() == target.parent();
+            let name = if beside { file_name(&kept) } else { kept.display().to_string() };
+            let text = a.sh.cat.tf("project.outside_kept", &[("name", name.as_str())]);
+            let action = a.sh.cat.t("start.menu.reveal");
+            a.sh.toasts.push_cmd(Level::Info, text, action, "file.show_kept");
+            a.project_ui.kept_version = Some(kept);
+        }
+        Ok(None) => {}
+        // an outside version that cannot be copied is never written over
+        Err(e) => {
+            save_fail::report_foreign(a, &e, target);
+            return false;
+        }
+    }
     let mut mark = a.ed.save_mark();
     mark.side = a.autosave.side_mark();
     let lines = thumb_lines(&a.ed);
@@ -882,6 +1036,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
 fn finish_save(a: &mut EditorApp, target: &Path, lock: Option<ProjectLock>, mark: SaveMark) {
     let sketches = std::mem::take(&mut a.project_ui.sketches_after_save);
     if a.ed.project_saved(target, lock, mark) {
+        crate::save::forget_cancelled_close(a);
         crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Project);
         if sketches {
             drafts::saved();
@@ -1004,6 +1159,9 @@ fn poll_job(a: &mut EditorApp) {
             Poll::Running => a.project_ui.job = Some(Running::Save(s)),
             Poll::Done(()) => finish_save(a, &s.target, s.lock, s.mark),
             Poll::Cancelled => {
+                if matches!(a.project_ui.after_save, Some(Pending::Close)) {
+                    crate::save::close_was_cancelled(a);
+                }
                 forget_pending(a);
                 status(a, "job.cancelled");
             }
@@ -1167,6 +1325,16 @@ pub(crate) fn layout_prompt(a: &mut EditorApp, ctx: &egui::Context, held: &[Stri
     a.project_ui.prompt.is_some()
 }
 
+/// Layout probe seam: the question about closing under a job; `arm` asks it. True while shown.
+#[cfg(test)]
+pub(crate) fn layout_close_job(a: &mut EditorApp, ctx: &egui::Context, arm: bool) -> bool {
+    if arm {
+        a.project_ui.job_close = Some(false);
+    }
+    job_close_window(a, ctx);
+    a.project_ui.job_close.is_some()
+}
+
 /// Layout probe seam: whether the answer to the close question would close the window now.
 #[cfg(test)]
 pub(crate) fn layout_closes(a: &EditorApp) -> bool {
@@ -1180,10 +1348,11 @@ pub(crate) fn layout_save_fail(
     ctx: &egui::Context,
     kind: Option<crate::io_kind::IoKind>,
     raw: &str,
+    closing: bool,
 ) -> bool {
     if let Some(kind) = kind {
         let again = save_fail::Again::Save(None);
-        let f = SaveFail { kind, raw: raw.to_string(), again };
+        let f = SaveFail { kind, raw: raw.to_string(), again, closing, foreign: false };
         a.project_ui.notice = Some(Notice::SaveFailed(f));
     }
     if let Some(Notice::SaveFailed(f)) = a.project_ui.notice.take() {
@@ -1293,6 +1462,11 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
                     // not refused: the family window asks first, `resume_drafts` reads the answer
                     a.project_ui.after_drafts = Some(p);
                     status(a, "drafts_overwrite.drafts.ow_wait");
+                } else if crate::family_inplace::asks_scope() {
+                    // not refused either: the bar asks, and the action goes on after the answer
+                    a.project_ui.after_drafts = Some(p);
+                    a.project_ui.inplace_asks = true;
+                    status(a, "fam_inplace.save_waits");
                 } else {
                     forget_pending(a);
                     status(a, "drafts.drafts.refused");
@@ -1310,6 +1484,7 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
             }
         }
         Act::Discard => {
+            crate::family_inplace::discard(a);
             drafts::discard_all();
             proceed(a, p);
         }
@@ -1331,6 +1506,23 @@ fn resume_drafts(a: &mut EditorApp) {
     let Some(p) = a.project_ui.after_drafts.take() else {
         return;
     };
+    if a.project_ui.inplace_asks {
+        if crate::family_inplace::asks_scope() {
+            a.project_ui.after_drafts = Some(p);
+            return;
+        }
+        a.project_ui.inplace_asks = false;
+        if crate::family_inplace::finished() {
+            answer(a, p, Act::Save);
+        } else {
+            forget_pending(a);
+            // an error keeps its own message
+            if a.ed.status == Some(a.sh.cat.t("fam_inplace.save_waits")) {
+                status(a, "fam_inplace.save_stopped");
+            }
+        }
+        return;
+    }
     match crate::family_editor::project_answer() {
         None => a.project_ui.after_drafts = Some(p),
         Some(crate::family_editor::Resume::Go) => answer(a, p, Act::Save),
@@ -2987,6 +3179,188 @@ mod tests {
         let want = Unsaved { model: true, drawings: 1, ..Default::default() };
         assert_eq!(unsaved(&a), want);
         assert_eq!(a.plan.drawings.list.len(), 1);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn another_project_lets_the_old_scene_go() {
+        let (mut a, d) = app("mem214scene");
+        let mut room = crate::editor::Editor::new_in_memory().unwrap();
+        crate::modify_tools::ann_edit::tests::room_with_tag(&mut room);
+        let room = room.model.to_bytes().unwrap();
+        a.ed.replace_model(ddc_model::Model::from_bytes(&room).unwrap()).unwrap();
+        a.view3d = true;
+        a.prepare_3d(None, &crate::ui_kit::light());
+        let old: Vec<_> = a.scene.meshes.iter().map(Arc::downgrade).collect();
+        assert!(!old.is_empty());
+        // as read at start and not yet drawn
+        let read = ddc_render::Scene::shared(a.scene.meshes.clone());
+        let stamp = crate::open::viewcache::stamp(&a.ed);
+        a.opening = Some(crate::open::viewcache::Opening::new(stamp, read, vec![], None));
+        a.ed.new_project().unwrap();
+        after_swap(&mut a);
+        let held = || old.iter().filter(|w| w.upgrade().is_some()).count();
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(5);
+        while held() > 0 && web_time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(held(), 0, "meshes of the closed project stay in memory");
+        // the next project is composed in full
+        a.ed.replace_model(ddc_model::Model::from_bytes(&room).unwrap()).unwrap();
+        after_swap(&mut a);
+        a.view3d = true;
+        a.prepare_3d(None, &crate::ui_kit::light());
+        assert_eq!(a.scene.meshes.len(), old.len());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn hidden_ids_and_the_section_box_stay_with_their_project() {
+        use crate::editor::{Editor, Sel};
+        use crate::modify_tools::ann_edit::tests::room_with_tag;
+        let (mut a, d) = app("swapids");
+        let project = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            room_with_tag(&mut ed);
+            (ed.model.to_bytes().unwrap(), Sel::Wall(ed.walls[0].id))
+        };
+        let (first, wall) = project();
+        let (second, same_id) = project();
+        assert_eq!(wall, same_id, "both files number from the start");
+        let load = |a: &mut EditorApp, b: &[u8]| {
+            a.ed.replace_model(ddc_model::Model::from_bytes(b).unwrap()).unwrap();
+            after_swap(a);
+        };
+        let draw = |a: &mut EditorApp| {
+            a.view3d = true;
+            a.prepare_3d(None, &crate::ui_kit::light());
+            a.scene.meshes.len()
+        };
+        load(&mut a, &first);
+        let all = draw(&mut a);
+        let hide = |a: &mut EditorApp| {
+            a.plan.b.vis.hide(&[wall]);
+            a.view.nav.set_view_hidden([wall].into_iter().collect());
+            a.view.section_box = Some(ddc_render::Aabb::EMPTY);
+        };
+        hide(&mut a);
+        // the same project loaded again keeps them
+        load(&mut a, &first);
+        assert!(a.plan.b.vis.temp_on() && !a.view.nav.view_hidden.is_empty() && a.view.section_box.is_some());
+        load(&mut a, &second);
+        assert!(!a.plan.b.vis.temp_on() && a.view.nav.view_hidden.is_empty() && a.view.section_box.is_none());
+        assert_eq!(draw(&mut a), all, "a part of the new project is missing in 3D");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A saved project with `n` instances of a captured family (one loaded from text is not edited in
+    /// place), and the first one's id.
+    fn plain_project(a: &mut EditorApp, d: &Path, name: &str, n: usize) -> (PathBuf, i64) {
+        const PLAIN: &str = "ddcf 2\nfamily Plain\ncategory furniture\nhost floor\ntype \"P\"\n\
+            extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm) show(3d, elev)\n";
+        a.ed.new_project().unwrap();
+        after_swap(a);
+        let lv = a.ed.level;
+        let fam = a.ed.model.load_family(PLAIN).unwrap();
+        let ct = a.ed.model.comp_types(fam).unwrap()[0].0;
+        let spec = |x: f64| ddc_model::CompSpec::at(lv, ct, x, 0.0);
+        let part = a.ed.model.add_component(&spec(0.0)).unwrap();
+        let cat = ddc_geom::component::Category::Furniture;
+        let (_, first) = a.ed.model.family_capture("Set", cat, &[("comp", part)]).unwrap();
+        let set = a.ed.model.component(first).unwrap().ctype;
+        for i in 1..n {
+            a.ed.model.add_component(&ddc_model::CompSpec::at(lv, set, 3.0 * i as f64, 0.0)).unwrap();
+        }
+        a.ed.reload().unwrap();
+        (saved_project(a, d, name), first)
+    }
+
+    fn parts_left(path: &Path, parts: &[(String, i64)]) -> i64 {
+        let m = Model::open_copy(path.to_str().unwrap()).unwrap();
+        parts
+            .iter()
+            .map(|(t, id)| {
+                let q = format!("SELECT count(*) FROM {t} WHERE id=?1");
+                m.sql().query_row(&q, [id], |r| r.get::<_, i64>(0)).unwrap()
+            })
+            .sum()
+    }
+
+    #[test]
+    fn an_open_family_edit_never_crosses_into_another_project() {
+        use crate::family_inplace::{begin_for_test, editing, finish_for_test};
+        let (mut a, d) = app("inplace-swap");
+        drafts::discard_all();
+        let (other, _) = plain_project(&mut a, &d, "b.ddc", 1);
+        let before = std::fs::read(&other).unwrap();
+        for act in [Act::Save, Act::Discard] {
+            let (mine, inst) = plain_project(&mut a, &d, "a.ddc", 1);
+            let parts = begin_for_test(&mut a, inst);
+            assert!(editing() && !parts.is_empty(), "{:?}", a.ed.status);
+            // saved mid-edit: the model is clean, the open edit still has to be asked about
+            saved_project(&mut a, &d, "a.ddc");
+            request_open(&mut a, other.clone());
+            reply(&mut a, Act::Cancel);
+            assert!(editing() && a.ed.project.path() == Some(mine.as_path()), "cancel keeps all");
+            request_open(&mut a, other.clone());
+            reply(&mut a, act);
+            wait_for_job(&mut a);
+            assert_eq!(a.ed.project.path(), Some(other.as_path()));
+            assert!(!editing(), "the edit mode goes with its project");
+            finish_for_test(&mut a);
+            assert!(!a.ed.is_model_dirty(), "nothing is written into the other project");
+            assert_eq!(a.ed.undo_depth(), 0);
+            if act == Act::Save {
+                assert_eq!(parts_left(&mine, &parts), 0, "the edit was finished and saved");
+            }
+        }
+        assert_eq!(std::fs::read(&other).unwrap(), before);
+        // Discard takes the edit back even if the open then fails
+        let (_, inst) = plain_project(&mut a, &d, "c.ddc", 1);
+        let parts = begin_for_test(&mut a, inst);
+        request_open(&mut a, d.join("missing.ddc"));
+        reply(&mut a, Act::Discard);
+        wait_for_job(&mut a);
+        assert!(!editing());
+        a.project_ui.notice = None;
+        let (table, id) = &parts[0];
+        let q = format!("SELECT count(*) FROM {table} WHERE id=?1");
+        assert_eq!(a.ed.model.sql().query_row(&q, [id], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_shared_family_edit_is_saved_after_all_or_only_this_one() {
+        use crate::family_inplace::{asks_scope, begin_for_test, editing, reply_scope};
+        use ddc_model::PartScope;
+        let (mut a, d) = app("inplace-shared");
+        drafts::discard_all();
+        let (other, _) = plain_project(&mut a, &d, "b.ddc", 1);
+        let one = PartScope::ThisAsNewType("Plain 2".into());
+        for scope in [PartScope::Ask, PartScope::All, one] {
+            let (mine, inst) = plain_project(&mut a, &d, "a.ddc", 2);
+            let parts = begin_for_test(&mut a, inst);
+            request_open(&mut a, other.clone());
+            reply(&mut a, Act::Save);
+            resume_drafts(&mut a);
+            assert!(asks_scope() && a.project_ui.undecided(), "the question is up");
+            assert_eq!(a.ed.status, Some(a.sh.cat.t("fam_inplace.save_waits")));
+            reply_scope(&mut a, scope.clone());
+            resume_drafts(&mut a);
+            wait_for_job(&mut a);
+            assert!(!a.project_ui.undecided());
+            if scope == PartScope::Ask {
+                assert!(editing() && a.ed.project.path() == Some(mine.as_path()), "all stays open");
+                assert_eq!(a.ed.status, Some(a.sh.cat.t("fam_inplace.save_stopped")));
+                crate::family_inplace::discard(&mut a);
+                continue;
+            }
+            assert!(!editing() && a.ed.project.path() == Some(other.as_path()), "{:?}", a.ed.status);
+            assert_eq!(parts_left(&mine, &parts), 0, "finished and saved");
+            let saved = Model::open_copy(mine.to_str().unwrap()).unwrap();
+            let split = saved.family_id("Plain 2").unwrap().is_some();
+            assert_eq!(split, scope != PartScope::All);
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 

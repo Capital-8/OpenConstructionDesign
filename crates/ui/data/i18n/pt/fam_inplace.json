@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Edite as peças com qualquer ferramenta e depois conclua: todas as instâncias são atualizadas",
  "fam_inplace.not_editing": "Nenhuma família está a ser editada",
  "fam_inplace.one_instance": "Selecione uma instância da família",
- "fam_inplace.updated": "Família atualizada em todas as instâncias"
+ "fam_inplace.updated": "Família atualizada em todas as instâncias",
+ "fam_inplace.save_waits": "A gravação aguarda a sua resposta: todas as instâncias ou só esta. Nada foi fechado.",
+ "fam_inplace.save_stopped": "Gravação interrompida: a edição da família continua aberta. Nada foi fechado."
 }

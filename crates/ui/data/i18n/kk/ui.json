@@ -173,7 +173,6 @@
  "recover.archive": "Көшірмені жою",
  "recover.restored": "Модель көшірмеден қалпына келтірілді",
  "warn.title": "Ескертулер · {n}",
- "warn.none": "Ескерту жоқ",
  "warn.export": "Экспорттау…",
  "warn.exported": "Ескертулер сақталды: {path}",
  "warn.show": "Көрсету",

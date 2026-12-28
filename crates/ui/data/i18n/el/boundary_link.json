@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Οι ακμές έγιναν δεκτές: παραμένουν στη θέση τους ως συνηθισμένες ακμές",
  "boundary_link.failed": "Δεν ήταν δυνατή η εφαρμογή",
  "boundary_link.lost": "ο αρχικός τοίχος διαγράφηκε",
- "boundary_link.blocked": "δεν μπορεί να ακολουθήσει τον τοίχο"
+ "boundary_link.blocked": "δεν μπορεί να ακολουθήσει τον τοίχο",
+ "cmd.ctx.floor.link_walls": "Σύνδεση ακμών με τοίχους",
+ "boundary_link.none_on_walls": "Καμία ακμή αυτού του πατώματος δεν βρίσκεται πάνω σε τοίχο",
+ "boundary_link.confirm_walls": "Ακμές πάνω σε τοίχους: {n}. Εκτελέστε ξανά την εντολή για να τις συνδέσετε",
+ "boundary_link.linked_walls": "Ακμές συνδεδεμένες με τοίχους: {n}",
+ "boundary_link.follow.moved": "Τοίχοι που μετακινήθηκαν μαζί με το πάτωμα: {n}",
+ "boundary_link.follow.partial": "Μόνο εν μέρει πάνω στο πάτωμα, δεν μετακινήθηκαν: {walls}",
+ "boundary_link.follow.kept": "Δεν μετακινήθηκαν, ένα άνοιγμα ή μια σχεδιασμένη κορυφή δεν θα χωρούσε: {walls}",
+ "boundary_link.follow.columns": "Υποστυλώματα που μετακινήθηκαν μαζί με το πάτωμα: {n}",
+ "boundary_link.follow.columns_kept": "Δεν μετακινήθηκαν, δεν θα έμενε ύψος υποστυλώματος: {columns}",
+ "boundary_link.follow.blocked": "Το πάτωμα {slab} δεν μπορεί να ακολουθήσει τον τοίχο {wall}: το περίγραμμά του θα ήταν μη έγκυρο"
 }

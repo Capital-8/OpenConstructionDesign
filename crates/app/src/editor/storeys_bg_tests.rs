@@ -128,6 +128,24 @@ fn a_large_model_is_built_off_the_frame_with_the_same_scene() {
     p.same("columns");
 }
 
+/// The last storeys come to a view whose camera the person has moved since its fit.
+#[test]
+fn storeys_that_arrive_do_not_fit_a_moved_camera_again() {
+    let mut p = Pair::new();
+    p.same("opened");
+    let a = &mut p.bg;
+    let all = a.scene.bounds.expect("a picture");
+    a.view.framed(all);
+    a.view.camera.distance += 5.0;
+    // as if far less had been on screen, and the rest arrived with this frame
+    a.view.nav.deco.base_bounds = Some(ddc_render::Aabb { min: ddc_render::glam::Vec3::ZERO, max: ddc_render::glam::Vec3::ONE });
+    a.ed.big.storeys.bg.partial = true;
+    settle(a);
+    assert!(!a.ed.big.storeys.unfinished(), "the storeys arrived");
+    assert!(!a.view.needs_fit(), "the camera is the person's");
+    assert!(a.view.fit_follows(), "an unmoved camera would still be fitted");
+}
+
 #[test]
 fn quick_edits_and_undos_end_in_the_scene_of_the_last_one() {
     let mut p = Pair::new();

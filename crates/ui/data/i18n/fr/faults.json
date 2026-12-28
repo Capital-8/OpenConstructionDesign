@@ -7,7 +7,6 @@
   "one": "# avertissement dans le modèle. Cliquez pour l'afficher.",
   "other": "# avertissements dans le modèle. Cliquez pour voir la liste."
  },
- "faults.title": "Défauts du modèle : {n}",
  "faults.none": "Aucune erreur ni avertissement.",
  "faults.cat.wall": "Mur",
  "faults.cat.slab": "Dalle",

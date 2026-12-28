@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "فاصله بین اجزا",
+ "gap_rule.now": "فاصله کنونی",
+ "gap_rule.rule": "قاعده",
+ "gap_rule.none": "بدون قاعده",
+ "gap_rule.min": "دست‌کم",
+ "gap_rule.exact": "دقیقاً",
+ "gap_rule.max": "حداکثر",
+ "gap_rule.value": "فاصله خواسته‌شده",
+ "gap_rule.unmeasured": "قابل اندازه‌گیری نیست",
+ "gap_rule.broken": "قاعده فاصله رعایت نشده: {a} و {b}، فاصله {gap}، خواسته {rule}",
+ "gap_rule.left": "قاعده‌های فاصله که کپی نشدند: {n}. فقط یکی از دو جزء کپی شد.",
+ "ai.check.gap_min": "فاصله {gap} م، دست‌کم {value} م خواسته شده",
+ "ai.check.gap_exact": "فاصله {gap} م، دقیقاً {value} م خواسته شده",
+ "ai.check.gap_max": "فاصله {gap} م، حداکثر {value} م خواسته شده",
+ "ai.check.gap_unmeasured": "فاصله این قاعده قابل اندازه‌گیری نیست"
+}

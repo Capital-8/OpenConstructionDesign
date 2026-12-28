@@ -1,0 +1,84 @@
+name: gen-table
+# Before/after table of the generator (tools/gen_table.py): devices, unserved items and lost rooms of
+# every typology, made by the programs of two refs. Red when a fault count grew or devices got fewer. By hand only:
+#   gh workflow run gen-table.yml --ref main -f before=v2.1.3 -f after=fix/x
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: ref without the change
+        required: true
+      after:
+        description: ref with the change
+        required: true
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  build:
+    name: ddc ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        side: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs[matrix.side] }}
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: perf-release
+          save-if: false
+      - name: build
+        timeout-minutes: 75
+        run: |
+          cargo build --release --locked -p ddc-cli
+          git rev-parse HEAD > target/release/sha.txt
+      - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
+        with:
+          name: ddc-${{ matrix.side }}
+          path: |
+            target/release/ddc
+            target/release/sha.txt
+          if-no-files-found: error
+          retention-days: 3
+  table:
+    name: before and after
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+      - uses: actions/download-artifact@v4
+        timeout-minutes: 10
+        with:
+          path: bin
+      - name: table
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon0 libwayland-client0 libx11-6 libxcursor1 libxrandr2 libxi6 libgl1 libfontconfig1
+          chmod +x bin/ddc-before/ddc bin/ddc-after/ddc
+          { echo "before $(cat bin/ddc-before/sha.txt), after $(cat bin/ddc-after/sha.txt)"; } | tee table.md
+          set -o pipefail
+          python3 tools/gen_table.py bin/ddc-before/ddc bin/ddc-after/ddc | tee -a table.md && ok=0 || ok=$?
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+          exit $ok

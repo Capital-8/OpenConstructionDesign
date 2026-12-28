@@ -173,7 +173,6 @@
  "recover.archive": "Изтрий копието",
  "recover.restored": "Моделът е възстановен от копието",
  "warn.title": "Предупреждения · {n}",
- "warn.none": "Няма предупреждения",
  "warn.export": "Експорт…",
  "warn.exported": "Предупрежденията са запазени: {path}",
  "warn.show": "Покажи",

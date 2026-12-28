@@ -794,3 +794,27 @@ fn import_notes_are_neither_shown_nor_edited() {
     }
     assert_eq!(ops(&ed), before);
 }
+
+#[test]
+fn the_panel_reads_as_often_for_many_elements_as_for_few() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ids: Vec<i64> = (0..200).map(|_| mesh(&mut ed)).collect();
+    for (i, &id) in ids.iter().enumerate() {
+        put(&ed, id, "Pset_A.Fire", Sql::Text("EI 30".into()), "");
+        put(&ed, id, "Pset_A.Width", Sql::Real(if i < 100 { 0.25 } else { 0.5 }), "m");
+        put(&ed, id, &format!("Pset_A.Own{id}"), Sql::Integer(1), "");
+    }
+    let few = select(&mut ed, &ids[..20]);
+    let many = select(&mut ed, &ids);
+    ed.model.count_sql().unwrap();
+    let mut cost = vec![];
+    for items in [&few, &many] {
+        ddc_model::sql_count::take();
+        let rows = rows_of_in(&ed.model, items, Units::Metric, EN);
+        cost.push(ddc_model::sql_count::take().statements);
+        let lists: Vec<Vec<Prop>> = items.iter().map(|(k, i)| ed.model.props(k, *i).unwrap()).collect();
+        assert_eq!(rows, common_rows_in(&lists, Units::Metric, EN));
+    }
+    assert_eq!(cost[0], cost[1], "one query per table, not per element");
+    assert!(cost[1] <= 3, "{cost:?}");
+}

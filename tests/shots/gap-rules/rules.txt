@@ -1,0 +1,22 @@
+# Two parts nearer than their rule asks: the section in Properties, the gap in 3D, the Checks tab; then a
+# copy of one of them, which says that the rule stayed behind.
+size 1366x900
+scene gap_rules
+run view.3d
+wait 2
+cam 1.5,-5,3.5 1.5,0.5,0.5
+frames 12
+shot pair.png
+run view.warnings
+frames 12
+shot checks.png
+reset
+scene gap_rules
+frames 6
+key escape
+at 0.5,0.5
+run mod.copy
+at 0,0
+at 0,3
+frames 8
+shot copied_one.png

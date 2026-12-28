@@ -81,6 +81,102 @@ fn step_seqs(app: &EditorApp) -> Vec<Vec<i64>> {
     out
 }
 
+/// Steps, newest first, whose elements are counted: reading a step walks the later journal.
+const COUNTED_STEPS: usize = 50;
+/// Element words in one row.
+const COUNTED_KINDS: usize = 2;
+
+/// What the history window has read so far. A done step's rows do not change when a newer step
+/// is added, so each is read once.
+#[derive(Default)]
+struct Elements {
+    db: usize,
+    /// Per journal operation: what tells it from another with the same number, and its rows.
+    rows: std::collections::HashMap<i64, (OpIdentity, Vec<(String, i64)>)>,
+    /// Words per step, index = depth - 1; undone steps keep what they said.
+    words: Vec<String>,
+}
+
+type OpIdentity = (String, i64, Option<i64>);
+
+/// What each step touched ("wall ×4, opening"), index = depth - 1; empty when unknown.
+fn step_elements(app: &EditorApp, kept: &mut Elements) -> Vec<String> {
+    let db = std::ptr::from_ref(app.ed.model.sql()) as usize;
+    if kept.db != db {
+        *kept = Elements { db, ..Elements::default() };
+    }
+    let ops = app.ed.step_ops();
+    let older = ops.len().saturating_sub(COUNTED_STEPS);
+    let journal = app.ed.model.journal(ops.iter().sum()).unwrap_or_default();
+    // newest first: the steps being counted take it from the front
+    let counted: usize = ops[older..].iter().sum();
+    let wanted: std::collections::HashMap<i64, OpIdentity> = journal
+        .into_iter()
+        .take(counted)
+        .map(|e| (e.seq, (e.kind, e.element, e.ts)))
+        .collect();
+    kept.rows.retain(|seq, v| wanted.get(seq) == Some(&v.0));
+    if let Some(&first) = wanted.keys().filter(|q| !kept.rows.contains_key(q)).min() {
+        for (seq, rows) in app.ed.model.op_element_ids_since(first).unwrap_or_default() {
+            if let Some(id) = wanted.get(&seq) {
+                kept.rows.insert(seq, (id.clone(), rows));
+            }
+        }
+    }
+    let one = |seqs: &Vec<i64>| {
+        let rows: std::collections::BTreeSet<&(String, i64)> =
+            seqs.iter().filter_map(|q| kept.rows.get(q)).flat_map(|v| &v.1).collect();
+        let mut words = KINDS.iter().filter_map(|&(table, _)| {
+            let n = rows.iter().filter(|r| r.0.eq_ignore_ascii_case(table)).count();
+            let word = kind_word(&app.sh.cat, table);
+            match n {
+                0 => None,
+                1 => Some(word),
+                n => Some(format!("{word} ×{n}")),
+            }
+        });
+        let mut said = words.by_ref().take(COUNTED_KINDS).collect::<Vec<_>>().join(", ");
+        if words.next().is_some() {
+            said.push_str(", …");
+        }
+        said
+    };
+    let steps = step_seqs(app);
+    let mut words: Vec<String> = steps.iter().enumerate().map(|(i, q)| if i < older { String::new() } else { one(q) }).collect();
+    let undone = app.ed.history().1.len();
+    words.extend(kept.words.iter().skip(steps.len()).take(undone).cloned());
+    kept.words = words.clone();
+    words
+}
+
+/// [`step_elements`], worked out again only after the model or the history changed.
+fn kept_step_elements(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Vec<String>> {
+    type Key = (u64, usize, String);
+    #[derive(Default)]
+    struct Shown {
+        key: Key,
+        words: std::sync::Arc<Vec<String>>,
+        kept: Elements,
+        pass: u64,
+    }
+    let id = egui::Id::new("ddc.history.elements");
+    let key = (app.ed.model.sql().total_changes(), app.ed.undo_len(), app.sh.cat.t("history.kind.wall"));
+    let shown = ctx.data_mut(|d| d.get_temp_mut_or_default::<std::sync::Arc<std::sync::Mutex<Shown>>>(id).clone());
+    let Ok(mut shown) = shown.lock() else { return Default::default() };
+    // the history may have been rewritten while nothing was looking: undone words are stale
+    let pass = ctx.cumulative_pass_nr();
+    if pass > shown.pass + 1 {
+        shown.kept.words.clear();
+        shown.key = Default::default();
+    }
+    shown.pass = pass;
+    if shown.key != key {
+        shown.words = std::sync::Arc::new(step_elements(app, &mut shown.kept));
+        shown.key = key;
+    }
+    shown.words.clone()
+}
+
 /// Tables a conflict may name, with the element word users know them by.
 const KINDS: [(&str, &str); 22] = [
     ("wall", "history.kind.wall"),
@@ -446,6 +542,7 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     let rows = rows(app);
     let marks = ai_marks(app);
+    let elements = kept_step_elements(app, ctx);
     let cur = app.ed.undo_len();
     let c = &app.sh.cat;
     let mut open = app.quick.hist_open;
@@ -517,14 +614,19 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                 .show(ui, |ui| {
                     for (depth, text, undone) in &rows {
                         let k = depth.checked_sub(1).filter(|_| !*undone);
+                        let words = depth.checked_sub(1).and_then(|k| elements.get(k));
                         let mark = k.and_then(|k| marks.get(k)).and_then(|m| m.as_ref());
                         let reverted = mark.is_some_and(|b| b.reverted);
                         let style = row_style(*depth, cur, *undone, reverted);
                         let tip = k.and_then(|k| tips.get(k)).cloned().flatten();
+                        let full = match words.filter(|e| !e.is_empty()) {
+                            Some(e) => format!("{text} · {e}"),
+                            None => text.clone(),
+                        };
                         let spec = RowSpec {
                             id: row_id(*depth),
                             depth: *depth,
-                            text,
+                            text: &full,
                             style,
                             ai: mark.map(|_| strs.badge.as_str()),
                             ai_tip: tip.as_deref(),
@@ -728,6 +830,76 @@ mod tests {
         assert_eq!(a.ed.undo_len(), depth);
         let msg = a.ed.status.clone().unwrap_or_default();
         assert!(!msg.is_empty() && msg != "ai.revert.done", "{msg}");
+    }
+
+    #[test]
+    fn a_history_step_names_its_elements_and_how_many() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(v2(4.0, 3.0)));
+        let got = step_elements(&a, &mut Elements::default());
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0], format!("{} ×4", a.sh.cat.t("history.kind.wall")));
+    }
+
+    #[test]
+    fn a_step_of_many_operations_is_read_once() {
+        let mut a = app();
+        let wall_type = a.ed.model.wall_type_usage().unwrap()[0].id;
+        let level = a.ed.level;
+        let many = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+            for i in 0..500 {
+                let (x, y) = ((i % 25) as f64 * 4.0, (i / 25) as f64 * 3.0);
+                let w = ddc_model::WallSpec { a: (x, y), b: (x + 2.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                m.add_walls(&[w])?;
+            }
+            Ok(())
+        }));
+        a.ed.run_op(many).unwrap();
+        let mut kept = Elements::default();
+        let start = web_time::Instant::now();
+        let got = step_elements(&a, &mut kept);
+        println!("history first read, 500 operations: {:?}", start.elapsed());
+        assert_eq!(got[0], format!("{} ×500", a.sh.cat.t("history.kind.wall")));
+        a.ed.run_op(level_op("Attic", 9.0)).unwrap();
+        let start = web_time::Instant::now();
+        let got = step_elements(&a, &mut kept);
+        println!("history after one more edit: {:?}", start.elapsed());
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[1], a.sh.cat.t("history.kind.level"));
+        a.ed.jump_history(1);
+        assert_eq!(step_elements(&a, &mut kept).len(), 2, "an undone step keeps its words");
+    }
+
+    #[test]
+    fn a_reopened_history_does_not_give_an_undone_step_another_steps_words() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        let shown = |a: &EditorApp| {
+            let mut got = Default::default();
+            let _ = ctx.run(Default::default(), |c| got = kept_step_elements(a, c));
+            got
+        };
+        for (name, z) in [("A", 10.0), ("B", 20.0), ("C", 30.0), ("D", 40.0)] {
+            a.ed.run_op(level_op(name, z)).unwrap();
+        }
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(v2(4.0, 3.0)));
+        a.ed.set_mode(Mode::Select);
+        assert_eq!(shown(&a).len(), 5);
+        a.ed.jump_history(3);
+        assert_eq!(shown(&a).len(), 5, "undone steps keep their words while the window is open");
+        // the window is closed: passes go by without it
+        for _ in 0..3 {
+            let _ = ctx.run(Default::default(), |_| {});
+        }
+        a.ed.run_op(level_op("X", 50.0)).unwrap();
+        a.ed.run_op(level_op("Y", 60.0)).unwrap();
+        a.ed.jump_history(4);
+        let got = shown(&a);
+        assert!(got.get(4).is_none_or(String::is_empty), "{got:?}");
     }
 
     #[test]

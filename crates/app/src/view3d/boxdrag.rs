@@ -362,13 +362,15 @@ pub fn free_spot(ctx: &egui::Context, rect: Rect, p: Pos2) -> bool {
 /// of the picture keeps its arrow inside it.
 pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
     let mut out: Vec<HandlePos> = Vec::new();
+    // the strip is drawn on the view itself: `free_spot` finds no layer there
+    let strip = v.nav.strip.map(|s| s.expand(ARROW_REACH_PX));
     let all = offered(v, handle_positions_turned(&v.camera, rect, aspect, b, v.turn));
     if v.boxed.picking {
         return all;
     }
     for mut h in all {
         let face = h.face;
-        let free = |p: Pos2, out: &[HandlePos]| free_spot(ctx, rect, p) && out.iter().all(|o| o.screen.distance(p) >= APART_PX);
+        let free = |p: Pos2, out: &[HandlePos]| free_spot(ctx, rect, p) && !strip.is_some_and(|s| s.contains(p)) && out.iter().all(|o| o.screen.distance(p) >= APART_PX);
         // a held handle stays where it was taken
         let held = v.boxed.active() == Some(face);
         // a face out of the picture keeps its arrow at the edge, not somewhere across the model
@@ -472,9 +474,9 @@ fn chip(p: &egui::Painter, rect: Rect, at: Pos2, text: String, ov: &crate::overl
     p.galley(min + Vec2::new(8.0, 5.0), galley, ov.selection);
 }
 
-/// Where the hint of the last frame stood (layout checks).
+/// Where the note of the box stood in the last frame (layout checks).
 pub fn hint_id() -> egui::Id {
-    egui::Id::new("layout.v3d_hint")
+    egui::Id::new("layout.v3d_box_note")
 }
 
 /// The box over the model: frame, arrows, and what the person has to know about it.
@@ -525,7 +527,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
             };
             chip(&p, rect, h.screen + Vec2::new(0.0, -32.0), text, ov);
         }
-    } else if !v.boxed.pulled && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) && !super::overlay::hint_due(v) {
+    } else if !v.boxed.pulled && !v.face_pick && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) && !super::overlay::hint_due(v) {
         if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
             let text = v.nav.t("v3d.box.whole").to_owned();
             let galley = p.layout(text.clone(), egui::FontId::proportional(ddc_ui::sem::type_size::TITLE), ov.selection, 340.0);
@@ -1037,6 +1039,40 @@ mod tests {
         ed.redo();
         assert!(sync_undo(&mut v, &mut ed));
         assert_eq!(v.section_box, Some(n));
+    }
+
+    /// Each arrow in turn stands where a hint is written: it slides off it, stays in the picture
+    /// and apart from the others, and is back when the hint goes. A held one stays in the hand.
+    #[test]
+    fn a_box_arrow_keeps_off_the_hint_strip() {
+        let (rect, b) = (Rect::from_min_size(Pos2::ZERO, Vec2::new(1024.0, 640.0)), unit_box());
+        let aspect = rect.width() / rect.height();
+        let ctx = egui::Context::default();
+        let mut v = Viewport::new();
+        v.camera = cam(false);
+        v.section_box = Some(b);
+        let _ = ctx.run(egui::RawInput { screen_rect: Some(rect), ..Default::default() }, |_| ());
+        let places = |v: &Viewport| screen_handles(v, &ctx, rect, aspect, &b);
+        let home = places(&v);
+        assert_eq!(home.len(), 6);
+        for h in &home {
+            let strip = Rect::from_center_size(h.screen, Vec2::new(420.0, 32.0));
+            v.nav.strip = Some(strip);
+            let now = places(&v);
+            for (i, a) in now.iter().enumerate() {
+                let arrow = Rect::from_center_size(a.screen, Vec2::splat(ARROW_REACH_PX * 2.0));
+                assert!(!arrow.shrink(0.1).intersects(strip), "{:?} at {:?} on the strip {strip:?}", a.face, a.screen);
+                assert!(rect.contains(a.screen), "{:?} left the picture", a.face);
+                assert!(now[i + 1..].iter().all(|o| o.screen.distance(a.screen) >= APART_PX), "{:?} on another arrow", a.face);
+            }
+            v.boxed.begin(h.face, b, 0.0);
+            v.boxed.slot = h.slot;
+            let held = places(&v).into_iter().find(|a| a.face == h.face).unwrap();
+            assert!(held.screen.distance(h.screen) < 0.5, "{:?} slid out of the hand", h.face);
+            v.boxed.cancel();
+            v.nav.strip = None;
+            assert!(places(&v).iter().zip(&home).all(|(a, o)| a.screen == o.screen), "an arrow stays away without a hint");
+        }
     }
 
     #[test]

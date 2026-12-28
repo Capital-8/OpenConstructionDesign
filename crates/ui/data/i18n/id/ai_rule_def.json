@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: bagian atas tidak berada di atas dasar",
  "ai.check.level_host_differs": "Komponen berada di level lain dari host-nya ({0})",
  "ai.check.clash": "Tabrakan: {a} dan {b}",
+ "ai.check.clash_touch": "Bersentuhan: {a} dan {b} (panjang kontak, tanpa tumpang tindih)",
  "ai.check.opening_no_host": "Bukaan tidak memiliki dinding",
  "ai.check.comp_no_host": "Komponen berbasis dinding tidak memiliki dinding",
  "ai.check.opening_outside": "{0} tidak muat di dalam dindingnya",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Ruang tidak dibatasi dinding",
  "ai.check.zero_size": "{0}: ukuran nol",
  "ai.check.duplicate": "{0}: elemen di tempat yang sama",
+ "ai.check.wall_across_opening": "Ada dinding di dalam bukaan pintu atau jendela",
  "ai.check.wall_overlap": "Dinding saling tumpang tindih sepanjang satu garis",
  "ai.check.param_missing": "Parameter {0} kosong pada {1}: {2} elemen",
  "ai.check.room_no_name": "Ruang tanpa nama: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Tangga tiba tanpa lantai: lantai terdekat berjarak {0} m",
  "ai.check.wall_in_opening": "Sebuah dinding berakhir di dalam {0}",
  "ai.check.grid_clear": "Grid {0} tidak melewati dinding atau kolom mana pun",
- "ai.check.grid_not_checked": "Grid tidak diperiksa: proyek berisi mesh impor",
- "ai.check.clash_touch": "Bersentuhan: {a} dan {b} (panjang kontak, tanpa tumpang tindih)"
+ "ai.check.grid_not_checked": "Grid tidak diperiksa: proyek berisi mesh impor"
 }

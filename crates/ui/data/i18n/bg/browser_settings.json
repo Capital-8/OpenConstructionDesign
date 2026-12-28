@@ -121,6 +121,7 @@
  "settings.units_desc": "Във всеки панел и на всеки нов елемент",
  "settings.units.metric": "Метрични",
  "settings.units.imperial": "Имперски",
+ "settings.length_decimals": "Дължини, десетични знаци",
  "settings.area_decimals": "Десетични знаци за площ",
  "settings.volume_decimals": "Десетични знаци за обем",
  "settings.frac": "Дробна част на инча",

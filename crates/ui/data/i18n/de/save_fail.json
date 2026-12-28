@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "Der Ordner existiert nicht mehr. Wählen Sie einen anderen Ordner oder stellen Sie ihn wieder her und drücken Sie „Wiederholen“.",
  "save_fail.cause.offline": "Das Laufwerk oder der Netzwerkordner ist nicht verfügbar. Verbinden Sie ihn erneut und drücken Sie „Wiederholen“ oder speichern Sie an einem anderen Ort.",
  "save_fail.cause.too_long": "Der Dateipfad ist zu lang. Wählen Sie einen kürzeren Ordner- oder Dateinamen.",
- "save_fail.cause.other": "Die Datei konnte nicht geschrieben werden: {detail}"
+ "save_fail.cause.other": "Die Datei konnte nicht geschrieben werden: {detail}",
+ "save_fail.save_fail.discard": "Ohne Speichern schließen",
+ "save_fail.save_fail.stay": "Fenster geöffnet lassen",
+ "save_fail.cause.missing_folder": "Der Ordner {folder} existiert nicht mehr. Speichern Sie in einem anderen Ordner oder stellen Sie ihn wieder her und drücken Sie „Wiederholen“.",
+ "save_fail.cause.other_version": "Ein anderes Programm hat die Projektdatei geändert, und diese Fassung konnte nicht beiseite kopiert werden. Deshalb wurde nichts überschrieben. Wählen Sie „Wiederholen“ oder speichern Sie unter einem anderen Namen."
 }

@@ -659,15 +659,16 @@ pub const FAMILIES: &[Family] = &[
     },
 ];
 
-/// Materials, sheets, viewports and views for the element tools only: their values are listed and
+/// Materials, sheets, viewports, views and the project's lists for the element tools only: their values are listed and
 /// set like an element's (`fields::is_doc`), nothing of the scene applies to them.
-static DOC_FAMILIES: [Family; 6] = [
+static DOC_FAMILIES: [Family; 7] = [
     Family { table: "material", ..LEGACY },
     Family { table: "sheet", ..LEGACY },
     Family { table: "viewport", ..LEGACY },
     Family { table: "plan_view", ..LEGACY },
     Family { table: "section_view", ..LEGACY },
     Family { table: "view_3d", ..LEGACY },
+    Family { table: "project", ..LEGACY },
 ];
 
 /// The element tools' entry of a material, sheet, viewport or view table.
@@ -843,8 +844,11 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
     if !ed.selection.iter().any(routed) {
         return false;
     }
-    // panels and annotations are never deleted here: the rest goes, these are reported
-    let (left, rest): (Vec<Sel>, Vec<Sel>) = ed
+    // panels are never deleted here: the rest goes, these are reported. Annotations of the view
+    // on screen go with the rest.
+    let annos = crate::annot_text::deletable(ed);
+    let going: std::collections::HashSet<i64> = annos.iter().copied().collect();
+    let (mut left, rest): (Vec<Sel>, Vec<Sel>) = ed
         .selection
         .iter()
         .copied()
@@ -882,19 +886,20 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
         });
         return true;
     }
+    left.retain(|s| !matches!(s, Sel::Anno(id) if going.contains(id)));
     let left_names = panel_rule::kinds(ed, &left);
     let what = match ed.selection.as_slice() {
         [one] => of_sel(*one).map_or_else(
             || items.len().to_string(),
             |f| crate::tr(&format!("elem.{}.one", f.table), &[]),
         ),
-        _ => items.len().to_string(),
+        _ => (items.len() + annos.len()).to_string(),
     };
     // railings of a deleted stair go first so a stair is never blocked by its own railing
     let (list, _) = stairs::delete_list(&ed.model, items);
     let op = OpFn(Arc::new(move |m: &mut Model| {
         let refs: Vec<(&str, i64)> = list.iter().map(|x| (x.0.as_str(), x.1)).collect();
-        m.delete_items("elem_delete", &refs)
+        m.delete_items_and_annos("elem_delete", &refs, &annos)
     }));
     let (sev, text) = match ed.run_op(op) {
         Ok(()) => {

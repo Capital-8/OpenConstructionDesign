@@ -1089,3 +1089,91 @@ fn a_curtain_grip_in_3d_says_what_it_did_to_a_door() {
     let status = t.ed.status.clone().unwrap_or_default();
     assert!(status.contains("door in cell 0,0"), "{status}");
 }
+
+#[test]
+fn a_beam_takes_its_width_and_depth_from_the_arrows() {
+    let mut t = base();
+    let (b, c) = (beam(&mut t), column(&mut t, (9.0, 9.0)));
+    let o = crate::scene_origin::SceneOrigin::level(0.0);
+    let tb = Target::new(Cat::Beam, b);
+    let m = &mut t.ed.model;
+    let mut s = m.beam(b).unwrap();
+    s.zjust = Just::Pos;
+    m.update_beam(b, &s).unwrap();
+    let size = |m: &Model| crate::grips_size::beam_size(m, b).unwrap().unwrap();
+    // the beam line is at the top face: the bottom one is dragged
+    let g = grip(m, tb, |r| *r == Role3::Section(1));
+    assert!(near(g.pos.z as f64, 2.6) && near(g.anchor.z as f64, 3.0), "{g:?}");
+    let to = g.pos + Vec3::new(1.0, 1.0, -0.2);
+    let edges = super::grips::preview(m, o, &g, to).unwrap();
+    assert!(edges.iter().flatten().any(|p| near(p.z as f64, 2.4)), "{edges:?}");
+    super::grips::apply(m, o, &g, to).unwrap();
+    assert!(near(size(m)[0], 0.4) && near(size(m)[1], 0.6), "{:?}", size(m));
+    let g = grip(m, tb, |r| *r == Role3::Section(0));
+    super::grips::apply(m, o, &g, g.typed(0.25, g.pos)).unwrap();
+    assert!(near(size(m)[0], 0.25) && near(size(m)[1], 0.6), "{:?}", size(m));
+    assert_eq!(m.column(c).unwrap().member_type, t.mt, "the column shares the old type and keeps it");
+    assert!(super::grips::apply(m, o, &g, g.anchor).is_err(), "no width at all");
+    m.undo().unwrap();
+    assert!(near(size(m)[0], 0.4), "one step back");
+}
+
+/// The arrows sit on the faces of the body as it is built, straight or curved, whichever face the
+/// beam line lies in.
+#[test]
+fn the_width_arrow_of_a_beam_sits_on_its_body() {
+    let mut t = base();
+    let b = beam(&mut t);
+    let o = crate::scene_origin::SceneOrigin::level(0.0);
+    let tb = Target::new(Cat::Beam, b);
+    let m = &mut t.ed.model;
+    for bulge in [0.0, 0.5, -0.5] {
+        for just in [Just::Center, Just::Neg, Just::Pos] {
+            let mut s = m.beam(b).unwrap();
+            (s.bulge, s.yjust) = (bulge, just);
+            m.update_beam(b, &s).unwrap();
+            let g = grip(m, tb, |r| *r == Role3::Section(0));
+            let what = format!("bulge {bulge}, {just:?}: {g:?}");
+            assert!(near(((g.pos - g.anchor).length()) as f64, 0.4), "{what}");
+            // across the middle of the span the body reaches from one point to the other
+            let mesh = m.member_mesh("beam", b).unwrap();
+            let mid = |y: f64| (y - f64::from(g.pos.y)).abs().min((y - f64::from(g.anchor.y)).abs());
+            let far = mesh.positions.iter().filter(|p| (p.x - 2.0).abs() < 0.3).map(|p| mid(p.y)).fold(0.0, f64::max);
+            let ends = mesh.positions.iter().map(|p| p.y);
+            let (lo, hi) = (ends.clone().fold(f64::MAX, f64::min), ends.fold(f64::MIN, f64::max));
+            assert!(far < 0.05, "{what}: {far}");
+            // the outer face at the middle is the farthest the body goes
+            let (y0, y1) = (f64::from(g.pos.y.min(g.anchor.y)), f64::from(g.pos.y.max(g.anchor.y)));
+            assert!((y0 - lo).abs() < 0.06 || (y1 - hi).abs() < 0.06, "{what}: {lo} {hi}");
+            if just != Just::Center {
+                // the line of the beam lies in the face that stays
+                let line = f64::from(super::scene3d::beam_rise(&s).y);
+                assert!(near(f64::from(g.anchor.y), line), "{what}: {line}");
+            }
+            let edges = super::grips::preview(m, o, &g, g.pos).unwrap();
+            assert!(edges.iter().flatten().any(|p| near(f64::from(p.y), f64::from(g.pos.y))), "{what}: {edges:?}");
+        }
+    }
+}
+
+#[test]
+fn a_floor_copied_down_leaves_the_walls_on_the_original_alone() {
+    let mut t = base();
+    let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let walls: Vec<i64> = (0..4).map(|k| wall(&mut t, c[k], c[(k + 1) % 4])).collect();
+    let floor = SlabSpec {
+        level: t.ed.level,
+        slab_type: t.st,
+        offset: 0.0,
+        outer: c.to_vec(),
+        holes: vec![],
+    };
+    let slab = t.ed.model.add_slab(&floor).unwrap();
+    let down = Xform::Move(Vec3::new(0.0, 0.0, -3.0));
+    let picked = [Target::new(Cat::Slab, slab)];
+    xform::apply(&mut t.ed.model, 0.0, &picked, &down, true).unwrap();
+    for w in walls {
+        let spec = wall_spec(&t.ed.model, w).unwrap();
+        assert_eq!((spec.base_offset, spec.height), (0.0, 3.0), "wall {w}");
+    }
+}

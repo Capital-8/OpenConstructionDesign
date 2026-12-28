@@ -1197,3 +1197,32 @@ mod tests {
         assert_ne!(Catalog::new(Lang::En).t("find_replace.pick_search"), Catalog::new(Lang::Ru).t("find_replace.pick_search"));
     }
 }
+
+#[cfg(test)]
+mod held_tests {
+    /// Rooms found by name: pins and locks are read once, and each hit says what its element says.
+    #[test]
+    fn a_search_reads_pins_and_locks_once() {
+        let mut cost = vec![];
+        for n in [5i64, 200] {
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            let level = ed.level;
+            let rooms: Vec<ddc_model::RoomSpec> = (0..n)
+                .map(|i| ddc_model::RoomSpec { level, name: "Office".into(), number: i.to_string(), point: (10.0 * i as f64, 0.0), height: 3.0 })
+                .collect();
+            let ids = ed.model.add_rooms(&rooms).unwrap();
+            ed.model.sql().execute("INSERT INTO el_pin(kind,ref) VALUES('room',?1)", [ids[0]]).unwrap();
+            ed.model.set_param_lock(&[("room", ids[1], "name")]).unwrap();
+            ed.model.count_sql().unwrap();
+            ddc_model::sql_count::take();
+            let hits = ed.model.find_text(&ddc_model::FindOpts { query: "Office".into(), ..Default::default() }).unwrap();
+            cost.push(ddc_model::sql_count::take().statements);
+            assert_eq!(hits.len() as i64, n);
+            for h in &hits {
+                assert_eq!(h.pinned, h.id == ids[0]);
+                assert_eq!(h.locked, h.id == ids[1], "{}", h.id);
+            }
+        }
+        assert_eq!(cost[0], cost[1], "not a query per hit");
+    }
+}

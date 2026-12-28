@@ -13,6 +13,8 @@ RSS of the child is its own):
   ddc_save_ms, ddc_verify_ms,          ddc-io open_time.rs speed_bench_big_ddc: a generated 100k-product
   ddc_reopen_ms                          IFC imported, saved as .ddc, checksum-verified, reopened
   ifc_import_ms, ifc_import_rss_mb     same test: import time and peak RSS of the whole test process
+  ifc_export_ms, ifc_export_rss_mb     speed_bench_export_ifc: that project exported to IFC, peak RSS
+                                       of its own process (open project included)
   edit_50k_ms                          elem::budget::elem_property_commit_50k at 50k walls (one edit)
   schedule_50k_ms                      elem::budget::elem_schedule_build_50k at 50k walls
 Times are divided by `calib_cpu` of the same machine before they are compared, so a slower runner
@@ -45,6 +47,7 @@ UNITS = {
     "cold_state_ms": ("ms", True), "cold_first_frame_ms": ("ms", True),
     "ddc_save_ms": ("ms", True), "ddc_verify_ms": ("ms", True), "ddc_reopen_ms": ("ms", True),
     "ifc_import_ms": ("ms", True), "ifc_import_rss_mb": ("MB", False),
+    "ifc_export_ms": ("ms", True), "ifc_export_rss_mb": ("MB", False),
     "edit_50k_ms": ("ms", True), "schedule_50k_ms": ("ms", True),
 }
 
@@ -122,13 +125,20 @@ def one_run(exe):
         for b in BENCH.finditer(out):
             if b["name"] == name:
                 res[field] = float(b["secs"]) * 1e3
-    out, rss = go("big_ddc", exe["io"], ["--ignored", "--nocapture", "speed_bench_big_ddc"])
+    ddc = os.path.join(tempfile.gettempdir(), f"ddc-speed-kept-{os.getpid()}.ddc")
+    out, rss = go("big_ddc", exe["io"], ["--ignored", "--nocapture", "speed_bench_big_ddc"], {"DDC_SPEED_DDC": ddc})
     s = parse_speed(out)
     for k, f in (("import_s", "ifc_import_ms"), ("save_s", "ddc_save_ms"), ("verify_s", "ddc_verify_ms"), ("reopen_s", "ddc_reopen_ms")):
         if k in s:
             res[f] = s[k] * 1e3
     if s:
         res["ifc_import_rss_mb"] = rss
+    out, rss = go("export", exe["io"], ["--ignored", "--nocapture", "speed_bench_export_ifc"], {"DDC_SPEED_DDC": ddc})
+    e = parse_speed(out)
+    if "export_s" in e:
+        res["ifc_export_ms"], res["ifc_export_rss_mb"] = e["export_s"] * 1e3, rss
+    if os.path.exists(ddc):
+        os.remove(ddc)
     return res, calib, bad
 
 
@@ -190,13 +200,13 @@ def selftest():
     assert len(bad) == 1 and "edit_50k_ms" in bad[0], bad
     assert compare(mk(0.05, edit_50k_ms=124.0), base, 0.25)[1] == [], "inside the limit"
     # a machine twice as slow (calib doubled) and twice the times: no regression
-    slow = mk(0.10) | {"metrics": {k: 200.0 for k in UNITS if k != "ifc_import_rss_mb"} | {"ifc_import_rss_mb": 100.0}}
+    slow = mk(0.10) | {"metrics": {k: 100.0 if u == "MB" else 200.0 for k, (u, _) in UNITS.items()}}
     assert compare(slow, base, 0.25)[1] == []
     # memory is not scaled by the machine
     assert len(compare(mk(0.05, ifc_import_rss_mb=140.0), base, 0.25)[1]) == 1
     # tiny absolute change is noise
     small = {"calib_s": 0.05, "metrics": {k: 1.0 for k in UNITS}}
-    twice = {"calib_s": 0.05, "metrics": {k: 2.0 for k in UNITS} | {"ifc_import_rss_mb": 1.0}}
+    twice = {"calib_s": 0.05, "metrics": {k: 1.0 if u == "MB" else 2.0 for k, (u, _) in UNITS.items()}}
     assert compare(twice, small, 0.25)[1] == [], "+1 ms is below the floor"
     # a metric that did not run fails; a missing baseline is "new", never a failure
     gone = mk(0.05)

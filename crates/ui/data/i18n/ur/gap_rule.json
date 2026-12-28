@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "عناصر کے درمیان فاصلہ",
+ "gap_rule.now": "موجودہ فاصلہ",
+ "gap_rule.rule": "قاعدہ",
+ "gap_rule.none": "کوئی قاعدہ نہیں",
+ "gap_rule.min": "کم از کم",
+ "gap_rule.exact": "بالکل",
+ "gap_rule.max": "زیادہ سے زیادہ",
+ "gap_rule.value": "مطلوبہ فاصلہ",
+ "gap_rule.unmeasured": "ناپا نہیں جا سکتا",
+ "gap_rule.broken": "فاصلے کا قاعدہ پورا نہیں: {a} اور {b}، فاصلہ {gap}، مطلوب {rule}",
+ "gap_rule.left": "فاصلے کے قواعد جو کاپی نہیں ہوئے: {n}۔ دو عناصر میں سے صرف ایک کاپی ہوا۔",
+ "ai.check.gap_min": "فاصلہ {gap} م، کم از کم {value} م مطلوب",
+ "ai.check.gap_exact": "فاصلہ {gap} م، بالکل {value} م مطلوب",
+ "ai.check.gap_max": "فاصلہ {gap} م، زیادہ سے زیادہ {value} م مطلوب",
+ "ai.check.gap_unmeasured": "اس قاعدے کا فاصلہ ناپا نہیں جا سکتا"
+}

@@ -807,7 +807,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         // a launch with the link on rewrites the registry only when it points elsewhere
         && !crate::os_assoc::link_current()
     {
-        let req = crate::os_assoc::Req { register: true, default_models: false };
+        let req = crate::os_assoc::Req { register: true, default_models: false, drop_defaults: false };
         a.open.assoc_quiet = true;
         crate::open::assoc_start(a, req);
     }

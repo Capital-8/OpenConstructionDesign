@@ -28,16 +28,14 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
     ];
     let zoom = [("+", t("cmd.view.zoom_in"), 1.0), ("\u{2212}", t("cmd.view.zoom_out"), -1.0)];
     let rtl = v.nav.labels_lang.is_some_and(|l| l.is_rtl());
-    let (side, at) = if rtl {
-        (Align2::LEFT_CENTER, rect.left_center() + egui::vec2(8.0, 0.0))
-    } else {
-        (Align2::RIGHT_CENTER, rect.right_center() + egui::vec2(-8.0, 0.0))
-    };
+    let nav_id = id.with("v3d_nav");
+    let size = ddc_ui::z::on_view_rect(ctx, nav_id).map_or(egui::Vec2::ZERO, |r| r.size());
+    let at = place(rect, super::cube::taken(rect, ddc_ui::theme::of(ctx).d().control), size, rtl);
     let (mut asked, mut held, mut down) = (0.0, v.nav.zoom_btn_held, false);
     let mut fit = false;
     let mut hand = v.nav.hand;
     let dark = v.dark;
-    let r = ddc_ui::z::on_view(ctx, id.with("v3d_nav"), side, at, rect, |ui| {
+    let r = ddc_ui::z::on_view(ctx, nav_id, Align2::LEFT_TOP, at, rect, |ui| {
         frame(dark).show(ui, |ui| {
             ui.vertical(|ui| {
                 let th = ddc_ui::theme::of(ui.ctx());
@@ -71,6 +69,7 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
             });
         });
     });
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_nav"), (rect, r)));
     v.nav.hand = hand;
     v.nav.zoom_btn += asked;
     v.nav.zoom_btn_held = held && down;
@@ -81,6 +80,24 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
         v.refit();
     }
     Some(r)
+}
+
+/// Space between the buttons and the edge of the view, and what stands beside them.
+const GAP: f32 = 8.0;
+
+/// Upper left corner of the buttons (`size`) in the view: at the middle of its edge, in a lower
+/// view under the view cube, and beside the cube where there is no room under it.
+fn place(rect: Rect, cube: Rect, size: egui::Vec2, rtl: bool) -> egui::Pos2 {
+    let x = if rtl { rect.left() + GAP } else { rect.right() - GAP - size.x };
+    let middle = Rect::from_min_size(egui::pos2(x, rect.center().y - size.y / 2.0), size);
+    let cube = cube.expand(GAP);
+    if !middle.intersects(cube) {
+        middle.min
+    } else if cube.bottom() + size.y + GAP <= rect.bottom() {
+        egui::pos2(x, cube.bottom())
+    } else {
+        egui::pos2((cube.left() - size.x).max(rect.left()), middle.top())
+    }
 }
 
 /// Notches of this frame for a zoom button that is down; `held` once it is no short press.

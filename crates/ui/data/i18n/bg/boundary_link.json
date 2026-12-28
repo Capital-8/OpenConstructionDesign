@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Ръбовете са приети: остават на място като обикновени ръбове",
  "boundary_link.failed": "Не може да се приложи",
  "boundary_link.lost": "изходната стена е изтрита",
- "boundary_link.blocked": "не може да следва стената"
+ "boundary_link.blocked": "не може да следва стената",
+ "cmd.ctx.floor.link_walls": "Свържи ръбовете със стените",
+ "boundary_link.none_on_walls": "Нито един ръб на този под не лежи върху стена",
+ "boundary_link.confirm_walls": "Ръбове върху стени: {n}. Изпълнете командата отново, за да ги свържете",
+ "boundary_link.linked_walls": "Свързани със стени ръбове: {n}",
+ "boundary_link.follow.moved": "Преместени стени заедно с пода: {n}",
+ "boundary_link.follow.partial": "Само частично върху пода, не са преместени: {walls}",
+ "boundary_link.follow.kept": "Не са преместени, отвор или начертан връх няма да се побере: {walls}",
+ "boundary_link.follow.columns": "Преместени колони заедно с пода: {n}",
+ "boundary_link.follow.columns_kept": "Не са преместени, няма да остане височина на колоната: {columns}",
+ "boundary_link.follow.blocked": "Подът {slab} не може да следва стената {wall}: контурът му би бил невалиден"
 }

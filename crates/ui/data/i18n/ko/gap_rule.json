@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "요소 간 간격",
+ "gap_rule.now": "현재 간격",
+ "gap_rule.rule": "규칙",
+ "gap_rule.none": "규칙 없음",
+ "gap_rule.min": "최소",
+ "gap_rule.exact": "정확히",
+ "gap_rule.max": "최대",
+ "gap_rule.value": "요구 간격",
+ "gap_rule.unmeasured": "측정할 수 없음",
+ "gap_rule.broken": "간격 규칙 위반: {a} 및 {b}, 간격 {gap}, 요구 {rule}",
+ "gap_rule.left": "복사되지 않은 간격 규칙: {n}. 두 요소 중 하나만 복사되었습니다.",
+ "ai.check.gap_min": "간격 {gap} m, 최소 {value} m 요구",
+ "ai.check.gap_exact": "간격 {gap} m, 정확히 {value} m 요구",
+ "ai.check.gap_max": "간격 {gap} m, 최대 {value} m 요구",
+ "ai.check.gap_unmeasured": "이 규칙의 간격을 측정할 수 없습니다"
+}

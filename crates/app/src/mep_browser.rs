@@ -36,6 +36,13 @@ pub struct MepBrowser {
     msg: Option<String>,
 }
 
+impl MepBrowser {
+    /// Another project: the chosen system, a deletion waiting for its yes and the report go.
+    pub(crate) fn forget_element_state(&mut self) {
+        (self.sel, self.confirm, self.cache, self.msg) = (None, None, None, None);
+    }
+}
+
 /// Findings per page: an imported network can have thousands.
 const ISSUE_PAGE: usize = 100;
 

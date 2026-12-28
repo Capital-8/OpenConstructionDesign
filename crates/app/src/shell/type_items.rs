@@ -32,13 +32,18 @@ pub(crate) fn items(types: &[WallType], u: Units, ru: bool) -> Vec<PickItem> {
         .collect()
 }
 
-/// Door/window types of the loaded families: `Family: Type`, `900 mm x 2100 mm`.
-pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, ru: bool) -> Vec<PickItem> {
-    let l = |v: f64| display_length_lang(v, u, crate::units::lang_of(ru));
+/// Door/window types of the loaded families: `Family: Type`, `900 mm x 2100 mm`, the family
+/// named as in the family picker.
+pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, lang: ddc_ui::Lang) -> Vec<PickItem> {
+    let l = |v: f64| display_length_lang(v, u, lang);
     rows.iter()
         .map(|r| PickItem {
             id: r.id,
-            name: format!("{}: {}", r.family_name, r.name),
+            name: format!(
+                "{}: {}",
+                super::panels::library_win::family_label_in(lang, &r.family_name),
+                ddc_ui::rtl::isolate_ltr_if(&r.name, lang.is_rtl()),
+            ),
             detail: format!("{} x {}", l(r.width), l(r.height)),
         })
         .collect()
@@ -249,6 +254,27 @@ mod tests {
             assert_eq!(plural(false, "type_pick.pick.layers", 2), want("type_pick.pick.layers"));
             assert_ne!(want("type_pick.pick.layers"), Catalog::new(Lang::En).plural("type_pick.pick.layers", 2));
         });
+    }
+
+    #[test]
+    fn door_types_name_their_family_in_the_interface_language() {
+        use ddc_ui::Lang;
+        let rows = [ddc_model::OpeningTypeRow {
+            id: 1,
+            family: 1,
+            family_name: "Single Swing Door".into(),
+            name: "900".into(),
+            width: 0.9,
+            height: 2.1,
+            kind: "door",
+            sill: None,
+        }];
+        for lang in [Lang::De, Lang::Fr] {
+            let own = super::super::panels::library_win::family_label_in(lang, "Single Swing Door");
+            assert_ne!(own, "Single Swing Door", "{lang:?}: no name of its own");
+            let it = opening_items(&rows, Units::Metric, lang);
+            assert_eq!(it[0].name, format!("{own}: 900"), "{lang:?}");
+        }
     }
 
     #[test]

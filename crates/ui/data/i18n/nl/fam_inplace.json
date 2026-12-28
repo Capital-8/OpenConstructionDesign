@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Bewerk de onderdelen met elk gereedschap en rond daarna af: elke instantie wordt bijgewerkt",
  "fam_inplace.not_editing": "Er wordt geen familie bewerkt",
  "fam_inplace.one_instance": "Selecteer één familie-instantie",
- "fam_inplace.updated": "Familie in elke instantie bijgewerkt"
+ "fam_inplace.updated": "Familie in elke instantie bijgewerkt",
+ "fam_inplace.save_waits": "Opslaan wacht op uw antwoord: alle exemplaren of alleen dit. Er is niets gesloten.",
+ "fam_inplace.save_stopped": "Opslaan gestopt: de familiebewerking is nog open. Er is niets gesloten."
 }

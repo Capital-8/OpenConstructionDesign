@@ -319,6 +319,13 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
 
 /// Keyboard shortcut chip: each key in its own rounded cap.
 pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
+    // a key combination is read from the left in every language
+    if ui.layout().prefer_right_to_left() {
+        let size = Vec2::new(keycaps_width(ui.painter(), th, keys), control::KEYCAP_H);
+        let row = egui::Layout::left_to_right(egui::Align::Center);
+        ui.allocate_ui_with_layout(size, row, |ui| keycap(ui, th, keys));
+        return;
+    }
     let font = th.font(Role::Keycap);
     ui.spacing_mut().item_spacing.x = space::XS;
     let keys = crate::commands::os_keys(keys);

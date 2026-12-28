@@ -6,6 +6,8 @@
 //! (UAX #9, `unicode-bidi`) reorders runs so digits and Latin words stay left to right.
 //! Apply once, at draw time (`Theme::rich` does); never to text that is stored, compared or searched.
 use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 use crate::rtl_table::{FORMS, LAM_ALEF};
 
@@ -133,6 +135,7 @@ pub fn isolate(s: &str) -> String {
 /// Puts a number that follows Arabic text (digits with `- . / : ,` between them: a date, a time, a decimal,
 /// a range) into a left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and
 /// the separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
+/// Letters written onto the digits belong to it (3D, 2D/3D, M12).
 /// After Hebrew or Latin the standard rules keep a number whole, and its place in the line stays theirs.
 fn isolate_numbers(line: &str) -> String {
     let cs: Vec<char> = line.chars().collect();
@@ -150,10 +153,12 @@ fn isolate_numbers(line: &str) -> String {
             i += 1;
             continue;
         }
-        let mut j = i;
+        let (mut j, mut latin) = (i, false);
         while j < cs.len() {
+            latin |= cs[j].is_ascii_alphabetic();
+            let word = latin && cs[j] == ' ' && cs.get(j + 1).is_some_and(|c| c.is_ascii_alphabetic());
             let joins = matches!(cs[j], '-' | '.' | '/' | ':' | ',') && cs.get(j + 1).is_some_and(|c| c.is_ascii_digit());
-            if cs[j].is_ascii_digit() || joins {
+            if cs[j].is_ascii_alphanumeric() || joins || word {
                 j += 1;
             } else {
                 break;
@@ -252,6 +257,30 @@ pub fn isolate_ltr_if(s: &str, rtl: bool) -> String {
     }
 }
 
+thread_local! {
+    static WRITTEN: RefCell<Option<HashMap<String, String>>> = const { RefCell::new(None) };
+}
+
+/// From now on this thread keeps the logical text behind every drawn one, for checks that ask a
+/// window for its words ([`written`]).
+pub fn keep_written() {
+    WRITTEN.with(|w| *w.borrow_mut() = Some(HashMap::new()));
+}
+
+/// The logical text `shown` was made from, without directional marks.
+pub fn written(shown: &str) -> Option<String> {
+    WRITTEN.with(|w| w.borrow().as_ref()?.get(shown).cloned())
+}
+
+fn keep(logical: &str, shown: &str) {
+    WRITTEN.with(|w| {
+        if let Some(all) = w.borrow_mut().as_mut() {
+            let plain = logical.chars().filter(|c| !bidi_control(*c)).collect();
+            all.insert(shown.replace(ORDERED, ""), plain);
+        }
+    });
+}
+
 /// Shapes and reorders `s` for drawing. Text without right-to-left letters is returned as is.
 pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     if !has_rtl(s) {
@@ -269,12 +298,33 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
         return Cow::Borrowed(s);
     }
     let shaped = shape_arabic(s);
-    Cow::Owned(shaped.split('\n').map(|l| mark(reorder_line(l, base_rtl))).collect::<Vec<_>>().join("\n"))
+    let shown = shaped.split('\n').map(|l| mark(reorder_line(l, base_rtl))).collect::<Vec<_>>().join("\n");
+    keep(s, &shown);
+    Cow::Owned(shown)
 }
 
 /// `display_for` in the direction of the interface language.
 pub fn display(s: &str) -> Cow<'_, str> {
     display_for(s, crate::i18n::rtl())
+}
+
+/// Where a line that does not fit is cut: after as many letters as fit, never before a mark that
+/// belongs to the letter in front of it. `None` when it fits or cannot be cut.
+fn split_at(s: &str, mut fits: impl FnMut(&str) -> bool) -> Option<usize> {
+    if fits(s) {
+        return None;
+    }
+    let cuts: Vec<usize> = s.char_indices().skip(1).filter(|(_, c)| !is_mark(*c)).map(|(i, _)| i).collect();
+    let (mut lo, mut hi) = (0, cuts.len());
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if fits(&s[..cuts[mid]]) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    cuts.get(lo.saturating_sub(1)).copied()
 }
 
 /// Wraps logical `s` into lines no wider than `max` (measured on the displayed line by `width`), then
@@ -291,15 +341,58 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
             } else {
                 cur = cand;
             }
+            // a word wider than the box (a path, an address) breaks inside itself; it starts its line,
+            // since nothing fits before it
+            let mut rest = word;
+            while let Some(at) = split_at(rest, |t| width(&display_for(t, base_rtl).replace(ORDERED, "")) <= max) {
+                lines.push(rest[..at].to_owned());
+                rest = &rest[at..];
+                // its end keeps its own order beside the words that follow
+                cur = isolate_ltr_if(rest, base_rtl);
+            }
         }
         lines.push(cur);
     }
-    lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n")
+    let shown = lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n");
+    if has_rtl(s) {
+        keep(s, &shown);
+    }
+    shown
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A path or an address without a space stays inside the box, with every letter of it.
+    #[test]
+    fn a_word_wider_than_the_box_breaks_inside_itself() {
+        let width = |t: &str| t.chars().filter(|c| !is_mark(*c)).count() as f32 * 10.0;
+        let path = format!("{}.xlsx", "schedule-of-doors_".repeat(20));
+        for (lead, word) in [
+            ("يستبدل الملف الموجود:", path.clone()),
+            ("מחליף את הקובץ:", path.clone()),
+            ("ملف", "\u{0645}\u{064F}".repeat(90)),
+            ("קובץ", "ש".repeat(300)),
+        ] {
+            let shown = display_wrapped(&format!("{lead} {word}"), true, 200.0, width);
+            for l in shown.split('\n') {
+                let l = l.replace(ORDERED, "");
+                assert!(width(&l) <= 200.0, "{l:?}");
+                assert!(!l.is_empty());
+            }
+            let letters = |t: &str| t.chars().filter(|c| !c.is_whitespace() && *c != ORDERED).count();
+            assert_eq!(letters(&shown), letters(lead) + letters(&word), "{lead}: every letter is there");
+            if word == path {
+                assert!(shown.replace(['\n', ORDERED], "").contains(&path), "{lead}: the name reads on from line to line");
+            }
+        }
+        let shown = display_wrapped(&format!("{}_a- שלום", "b".repeat(20)), true, 200.0, width);
+        assert_eq!(shown.replace(ORDERED, ""), format!("{}\nםולש _a-", "b".repeat(20)), "the end of a name keeps its order");
+        // a box narrower than a letter still ends, and what fits is not touched
+        assert_eq!(display_wrapped("abc", true, 1.0, width), "a\nb\nc");
+        assert_eq!(display_wrapped("abc def", true, 40.0, width), "abc\ndef");
+    }
 
     fn s(cps: &[u32]) -> String {
         cps.iter().filter_map(|c| char::from_u32(*c)).collect()
@@ -471,6 +564,15 @@ mod tests {
         assert_eq!(isolate_numbers("ب 5- x"), format!("ب {LRI}5{PDI}- x"));
         assert_eq!(isolate_numbers("ب x 5"), "ب x 5", "a Latin word between ends the Arabic context");
         assert_eq!(isolate_numbers("no digits"), "no digits");
+    }
+    #[test]
+    fn letters_on_a_digit_stay_with_it() {
+        for n in ["3D", "2D/3D", "3D view", "4K"] {
+            let out = display_for(&format!("عرض {n}"), true).into_owned();
+            assert!(out.contains(n), "{n}: {out}");
+        }
+        let out = display_for("العرض 3D والطابق 2", true).into_owned();
+        assert!(out.contains("3D") && out.find('2') < out.find("3D"), "{out}");
     }
     #[test]
     fn an_isolated_name_keeps_its_order_and_no_control_is_drawn() {

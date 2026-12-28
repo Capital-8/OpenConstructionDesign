@@ -1358,8 +1358,26 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     }) {
         return r;
     }
-    let r = Rc::new(load_rows(ed));
+    let mut out: Vec<Row> = plain_rows(ed).iter().cloned().collect();
+    attach_props(&ed.model, &mut out);
+    let r = Rc::new(out);
     ROWS.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    r
+}
+
+thread_local! {
+    static ROWS_PLAIN: RefCell<Option<(RowsKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+}
+
+/// [`rows`] without the stored properties, for who shows names, marks and levels: an imported
+/// model holds hundreds of thousands of them.
+pub fn plain_rows(ed: &Editor) -> Rc<Vec<Row>> {
+    let key = rows_key(ed);
+    if let Some(r) = ROWS_PLAIN.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return r;
+    }
+    let r = Rc::new(load_rows(ed));
+    ROWS_PLAIN.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
 }
 
@@ -1555,13 +1573,23 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
             Ok(x)
         },
     ));
-    attach_props(&ed.model, &mut out);
     out
 }
 
 /// Stored properties (`prop`: import parameters, hand-set values) of every row of `out`, read
 /// in one pass over the kinds the rows have.
 pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
+    attach_where(m, out, "?1 IS NULL", None);
+}
+
+/// [`attach_props`] that reads the stored rows of these elements only, for a page of a list.
+pub(crate) fn attach_props_at(m: &ddc_model::Model, out: &mut [Row]) {
+    let ids: Vec<String> = out.iter().map(|r| r.id().to_string()).collect();
+    attach_where(m, out, "ref IN (SELECT value FROM json_each(?1))", Some(format!("[{}]", ids.join(","))));
+}
+
+/// The stored properties of `out` that `cond` keeps.
+pub(crate) fn attach_where(m: &ddc_model::Model, out: &mut [Row], cond: &str, arg: Option<String>) {
     let at: HashMap<(&'static str, i64), usize> = out
         .iter()
         .enumerate()
@@ -1572,13 +1600,13 @@ pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
         return;
     }
     let sql = format!(
-        "SELECT kind, ref, key, value FROM prop WHERE kind IN ('{}') ORDER BY kind, ref",
+        "SELECT kind, ref, key, value FROM prop WHERE kind IN ('{}') AND ({cond}) ORDER BY kind, ref",
         kinds.iter().copied().collect::<Vec<_>>().join("','")
     );
     let Ok(mut st) = m.sql().prepare(&sql) else {
         return;
     };
-    let Ok(mut found) = st.query([]) else {
+    let Ok(mut found) = st.query([arg]) else {
         return;
     };
     while let Ok(Some(r)) = found.next() {
@@ -1600,6 +1628,18 @@ pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
             _ => String::new(),
         };
         out[i].props.push((lower(&key), v));
+    }
+}
+
+/// Whether testing `e` can read a stored property: a free word searches them, a compared key
+/// may name one of `stored` (the keys the model holds, each also by [`canon`]).
+pub(crate) fn reads_stored(e: &Expr, stored: &BTreeSet<String>) -> bool {
+    match e {
+        Expr::And(v) | Expr::Or(v) => v.iter().any(|x| reads_stored(x, stored)),
+        Expr::Not(x) => reads_stored(x, stored),
+        Expr::Cat(_) => false,
+        Expr::Text(_) => true,
+        Expr::Cmp { key, .. } => stored.contains(&canon(key)) || stored.contains(&lower(key)),
     }
 }
 
@@ -2648,7 +2688,7 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
 pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     let sels: Vec<Sel> = ed.selection.clone();
     let want: HashSet<Sel> = sels.iter().copied().collect();
-    let all = rows(ed);
+    let all = plain_rows(ed);
     let rs: Vec<&Row> = all
         .iter()
         .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
@@ -2826,6 +2866,31 @@ pub fn prepare_demo(app: &mut EditorApp, id: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_rows_of_the_panel_do_not_read_the_stored_properties() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let wt: i64 = ed.model.sql().query_row("SELECT min(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+        let level = ed.level;
+        let spec = ddc_model::WallSpec { a: (0.0, 0.0), b: (3.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let wall = ed.model.add_wall(&spec).unwrap();
+        for i in 0..2000 {
+            ed.model
+                .sql()
+                .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,?2,'x','')", rusqlite::params![wall, format!("P.{i}")])
+                .unwrap();
+        }
+        ed.model.count_sql().unwrap();
+        ddc_model::sql_count::take();
+        let plain = super::plain_rows(&ed);
+        let light = ddc_model::sql_count::take().steps;
+        let full = super::rows(&ed);
+        let heavy = ddc_model::sql_count::take().steps;
+        assert!(plain.iter().all(|r| r.props.is_empty()));
+        assert!(full.iter().any(|r| r.props.len() == 2000));
+        assert_eq!(plain.len(), full.len());
+        assert!(light < 2000 && heavy > 2000, "{light} {heavy}");
+    }
+
     use super::*;
     use crate::modify_tools::tests::walls;
 

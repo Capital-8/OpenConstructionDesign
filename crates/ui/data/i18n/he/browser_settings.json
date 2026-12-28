@@ -121,6 +121,7 @@
  "settings.units_desc": "בכל חלונית ובכל אלמנט חדש",
  "settings.units.metric": "מטרי",
  "settings.units.imperial": "אימפריאלי",
+ "settings.length_decimals": "ספרות עשרוניות באורכים",
  "settings.area_decimals": "ספרות עשרוניות לשטח",
  "settings.volume_decimals": "ספרות עשרוניות לנפח",
  "settings.frac": "שבר אינץ׳",

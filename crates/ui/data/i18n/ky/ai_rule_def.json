@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: жогорку чек негизден жогору эмес",
  "ai.check.level_host_differs": "Компонент өзүнүн негизинен ({0}) башка кабатта",
  "ai.check.clash": "Кагылышуу: {a} жана {b}",
+ "ai.check.clash_touch": "Тийишүү: {a} жана {b} (тийишүү узундугу, катталышсыз)",
  "ai.check.opening_no_host": "Ачылыштын дубалы жок",
  "ai.check.comp_no_host": "Дубалга таянган компоненттин дубалы жок",
  "ai.check.opening_outside": "{0} дубалына сыйбайт",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Бөлмө дубалдар менен курчалган эмес",
  "ai.check.zero_size": "{0}: нөл өлчөм",
  "ai.check.duplicate": "{0}: бир жерде турган элементтер",
+ "ai.check.wall_across_opening": "Эшиктин же терезенин оюгунда дубал турат",
  "ai.check.wall_overlap": "Дубалдар бир сызык боюнча кесилишет",
  "ai.check.param_missing": "{1} элементтеринде {0} параметри бош: {2} элемент",
  "ai.check.room_no_name": "Аталышы жок бөлмөлөр: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Тепкич полу жок жерге чыгат: эң жакын пол {0} м алыста",
  "ai.check.wall_in_opening": "Дубал {0} ичинде бүтөт",
  "ai.check.grid_clear": "{0} огу бир да дубал же мамы аркылуу өтпөйт",
- "ai.check.grid_not_checked": "Октор текшерилген жок: долбоордо импорттолгон торлор бар",
- "ai.check.clash_touch": "Тийишүү: {a} жана {b} (тийишүү узундугу, катталышсыз)"
+ "ai.check.grid_not_checked": "Октор текшерилген жок: долбоордо импорттолгон торлор бар"
 }

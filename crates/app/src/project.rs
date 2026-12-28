@@ -132,7 +132,11 @@ pub(crate) fn set_nothing_to_save(work: &Path, on: bool) {
 /// file, so every window has its own. The file names only a project this window may save over.
 pub fn write_note(work: &Path, project: Option<&Path>) {
     let (note, tmp) = (beside(work, ".note"), beside(work, ".note.tmp"));
-    let text = project.map_or_else(String::new, |p| p.display().to_string());
+    let mut text = project.map_or_else(String::new, |p| p.display().to_string());
+    // the file as it was when this copy left it: opened or saved
+    if let Some(stamp) = project.and_then(file_stamp) {
+        text = format!("{text}\n{stamp}");
+    }
     // whole or not at all: half a path would offer the snapshot under a wrong name
     if std::fs::write(&tmp, text).is_ok() {
         let _ = std::fs::rename(&tmp, &note);
@@ -144,6 +148,187 @@ pub fn read_note(work: &Path) -> Option<PathBuf> {
     let text = std::fs::read_to_string(beside(work, ".note")).ok()?;
     let line = text.lines().next()?;
     (!line.is_empty()).then(|| PathBuf::from(line))
+}
+
+/// Time of the last write and length of a file.
+fn file_stamp(p: &Path) -> Option<String> {
+    let m = std::fs::metadata(p).ok()?;
+    let at = ddc_model::wtime::modified(&m).ok()?.duration_since(web_time::UNIX_EPOCH).ok()?;
+    Some(format!("{} {}", at.as_nanos(), m.len()))
+}
+
+/// Someone else wrote the project file after this working copy last did: its edits are older
+/// than the file and must not be offered as the file's recovery.
+fn written_since_note(work: &Path, project: &Path) -> bool {
+    let text = std::fs::read_to_string(beside(work, ".note")).unwrap_or_default();
+    match (text.lines().nth(1), file_stamp(project)) {
+        (Some(then), Some(now)) => then != now,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+thread_local!(static KEEP_FAILS: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") });
+
+/// Test seam: the named steps around a kept copy fail on this thread ("" none).
+#[cfg(test)]
+pub(crate) fn keep_fails_at(step: &'static str) {
+    KEEP_FAILS.set(step);
+}
+
+#[cfg(test)]
+fn keep_fails(step: &str) -> bool {
+    KEEP_FAILS.get().split(' ').any(|s| s == step)
+}
+
+fn keep_step<T>(_step: &str, run: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
+    #[cfg(test)]
+    if keep_fails(_step) {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    run()
+}
+
+/// Kept versions of one project the program may still remove once newer ones exist.
+const KEPT_MAX: usize = 5;
+
+/// `<stem>.kept-<time>[-n].<ext>`: a version a Save set aside. Saving asks for another name.
+pub(crate) fn is_kept_version(p: &Path) -> bool {
+    let name = p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    name.rsplit_once(".kept-").is_some_and(|(_, rest)| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The list of kept versions this program made, in its own data folder.
+fn kept_record() -> Option<PathBuf> {
+    if cfg!(test) {
+        return Some(std::env::temp_dir().join(format!("ddc-test-kept-{}.txt", std::process::id())));
+    }
+    crate::gfx::data_dir().map(|d| d.join("kept_versions.txt"))
+}
+
+/// Length and content hash. A build that hashes otherwise finds no match and removes nothing.
+fn content_of(bytes: &[u8]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    format!("{}\t{:x}", bytes.len(), h.finish())
+}
+
+fn record_lines(record: &Path) -> Vec<(String, PathBuf)> {
+    let text = std::fs::read_to_string(record).unwrap_or_default();
+    let parse = |l: &str| l.rsplit_once('\t').map(|(c, p)| (c.to_string(), PathBuf::from(p)));
+    text.lines().filter_map(parse).collect()
+}
+
+fn write_record(record: &Path, lines: &[(String, PathBuf)]) {
+    let text: String = lines.iter().map(|(c, p)| format!("{c}\t{}\n", p.display())).collect();
+    let tmp = record.with_extension("tmp");
+    if let Some(d) = record.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if std::fs::write(&tmp, text).is_ok() {
+        let _ = keep_step("rename", || std::fs::rename(&tmp, record));
+    }
+}
+
+/// The person opened or saved `path`: it is theirs now and is never removed.
+fn forget_kept(record: &Path, path: &Path) {
+    let mut lines = record_lines(record);
+    let n = lines.len();
+    lines.retain(|(_, p)| !same_path(p, path));
+    if lines.len() != n {
+        write_record(record, &lines);
+    }
+}
+
+/// Where kept versions go when the project's folder takes none.
+fn kept_dir() -> Option<PathBuf> {
+    if cfg!(test) {
+        return Some(std::env::temp_dir().join(format!("ddc-test-kept-dir-{}", std::process::id())));
+    }
+    crate::gfx::data_dir().map(|d| d.join("kept"))
+}
+
+fn fill(f: &mut std::fs::File, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    #[cfg(test)]
+    if keep_fails("full") {
+        f.write_all(&bytes[..bytes.len() / 2])?;
+        return Err(std::io::ErrorKind::Other.into());
+    }
+    f.write_all(bytes)?;
+    f.sync_all()
+}
+
+/// Writes a new file that reads back as `bytes`, or leaves none.
+fn write_whole(to: &Path, bytes: &[u8], step: &str) -> std::io::Result<()> {
+    let mut f = keep_step(step, || std::fs::OpenOptions::new().write(true).create_new(true).open(to))?;
+    let written = fill(&mut f, bytes);
+    drop(f);
+    let done = written.and_then(|()| match std::fs::read(to)? == bytes {
+        true => Ok(()),
+        false => Err(std::io::ErrorKind::InvalidData.into()),
+    });
+    if done.is_err() {
+        let _ = std::fs::remove_file(to);
+    }
+    done
+}
+
+/// Copies `target` into `dir` as `<stem>.kept-<at>[-n]`, never over a different version. Older copies are
+/// removed only when `record` says this program made them and they are still exactly that.
+fn keep_copy(target: &Path, dir: &Path, stem: &str, at: &str, record: Option<&Path>) -> std::io::Result<PathBuf> {
+    let new = std::fs::read(target)?;
+    // a save that failed after keeping it, run again; pruning leaves gaps in the numbers
+    let same = format!("{stem}.kept-{at}");
+    // a folder that cannot be listed still takes the copy
+    let listed = keep_step("list", || std::fs::read_dir(dir)).into_iter().flatten().flatten();
+    for p in listed.map(|e| e.path()) {
+        let named = p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&same));
+        if named && std::fs::read(&p).is_ok_and(|old| old == new) {
+            return Ok(dir.join(p.file_name().unwrap_or_default()));
+        }
+    }
+    let mut n = 1;
+    let kept = loop {
+        let tail = if n == 1 { String::new() } else { format!("-{n}") };
+        let to = dir.join(format!("{stem}.kept-{at}{tail}.{PROJECT_EXT}"));
+        if !to.try_exists()? {
+            break to;
+        }
+        n += 1;
+    };
+    let step = if record.is_some() { "beside" } else { "data" };
+    write_whole(&kept, &new, step)?;
+    let Some(record) = record else {
+        return Ok(kept);
+    };
+    let mut lines = record_lines(record);
+    lines.retain(|(_, p)| *p != kept);
+    lines.push((content_of(&new), kept.clone()));
+    // the record is in the order of keeping: the oldest of this project come first
+    let head = format!("{stem}.kept-");
+    let ours = |p: &Path| {
+        p.parent() == kept.parent()
+            && p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&head))
+    };
+    let mut over = lines.iter().filter(|(_, p)| ours(p)).count().saturating_sub(KEPT_MAX);
+    lines.retain(|(content, p)| {
+        if over == 0 || !ours(p) {
+            return true;
+        }
+        over -= 1;
+        // open in a window now: asked again next time
+        let Ok(_lock) = ProjectLock::acquire(p) else {
+            return true;
+        };
+        if std::fs::read(p).is_ok_and(|b| content_of(&b) == *content) {
+            let _ = keep_step("delete", || std::fs::remove_file(p));
+        }
+        false
+    });
+    write_record(record, &lines);
+    Ok(kept)
 }
 
 /// Private working copy of the open project, removed with this value unless a panic is
@@ -379,7 +564,9 @@ pub(crate) fn sweep_dir(work: &Path, autosave: &Path) -> Swept {
 /// A snapshot that passed the check and a promise to offer it: only then may `work` go.
 fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     use crate::shell::recover_win::{mark_undecided, recovery_name};
-    let project = read_note(work);
+    // a copy of an older state of the file comes back bound to no file: a restore and a Save
+    // must not put it over what was written since
+    let project = read_note(work).filter(|p| !written_since_note(work, p));
     let id = work
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
@@ -617,6 +804,8 @@ pub struct ProjectState {
     /// Saved selection filters in the file ([`filters_mark`]): `meta` rows, not journal content.
     saved_filters: u64,
     path: Option<PathBuf>,
+    /// [`file_stamp`] of the file at `path` when it was last read or saved here.
+    stamp: Option<String>,
     /// Name the page around the browser editor gives the project (no file there).
     host_name: Option<String>,
     read_only: bool,
@@ -637,6 +826,15 @@ pub struct ProjectState {
 }
 
 impl ProjectState {
+    /// The one way the project gets its file: what the file holds now is what was seen.
+    fn bind(&mut self, path: Option<PathBuf>) {
+        self.stamp = path.as_deref().and_then(file_stamp);
+        if let Some((record, p)) = kept_record().zip(path.as_deref()) {
+            forget_kept(&record, p);
+        }
+        self.path = path;
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
@@ -961,7 +1159,7 @@ impl Editor {
         p.work = Some(Owner::new(o.work));
         // a kept copy of a damaged file binds nothing: Save never reaches it or the damaged file
         let unbound = o.recovered_from.is_some();
-        p.path = (!unbound).then_some(o.path);
+        p.bind((!unbound).then_some(o.path));
         p.lock = if unbound { None } else { o.lock.or(kept) };
         p.read_only = o.read_only && !unbound;
         p.recovered_from = o.recovered_from;
@@ -1010,7 +1208,7 @@ impl Editor {
         p.work = Some(Owner::new(work));
         p.forced_dirty = true;
         if let Some(path) = project {
-            p.path = Some(path.to_path_buf());
+            p.bind(Some(path.to_path_buf()));
             match crate::gfx_guard::acquire_lock(path) {
                 Ok(l) => p.lock = Some(l),
                 Err(_) => p.read_only = true,
@@ -1024,7 +1222,7 @@ impl Editor {
         let p = &mut self.project;
         p.work = Some(Owner::new(work));
         p.forced_dirty = true;
-        p.path = None;
+        p.bind(None);
         p.lock = None;
         p.read_only = false;
         p.recovered_from = Some(damaged.to_path_buf());
@@ -1053,6 +1251,14 @@ impl Editor {
             Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
             Err(LockError::Io(e)) => return Err(e.into()),
         };
+        // an outside version that cannot be copied is never written over
+        if let Some(kept) = self.keep_outside_version(target)? {
+            if kept.parent() != target.parent() {
+                let text = crate::tr("project.outside_kept", &[("name", &kept.display().to_string())]);
+                eprintln!("{text}");
+                self.status = Some(text);
+            }
+        }
         let mark = self.save_mark();
         match self.project.work_path() {
             Some(w) => save_project_file(w, target, &mut no_progress)?,
@@ -1061,6 +1267,50 @@ impl Editor {
         save_thumb(target, &thumb_lines(self), crate::logo_ui::project_logo(&self.model).as_ref());
         self.project_saved(target, lock, mark);
         Ok(())
+    }
+
+    /// True when `target` is the open project's own file, however the path is written.
+    pub fn is_own_file(&self, target: &Path) -> bool {
+        self.project.path().is_some_and(|p| same_path(p, target))
+    }
+
+    /// "Save copy": a hand-over copy at `target`; the open project stays what it is. The target
+    /// is claimed as for a save: a project open in another window is not replaced.
+    pub fn save_copy_to(&mut self, target: &Path, keep_journal: bool) -> Result<(), ProjectError> {
+        let _lock = match self.project.claim(target) {
+            Ok(l) => l,
+            Err(LockError::Busy) => return Err(ProjectError::Locked(target.to_path_buf())),
+            Err(LockError::Io(e)) => return Err(e.into()),
+        };
+        self.model.save_shared_copy(target, keep_journal, &mut |_, _| Ok(()))?;
+        Ok(())
+    }
+
+    /// Another program or window wrote the project file since it was read or saved here: before
+    /// a Save goes over it, that version is kept beside it.
+    pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<Option<PathBuf>> {
+        let p = &self.project;
+        let (Some(then), Some(now)) = (&p.stamp, file_stamp(target)) else {
+            return Ok(None);
+        };
+        if *then == now || !self.is_own_file(target) {
+            return Ok(None);
+        }
+        let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let at = now.split(' ').next().unwrap_or_default();
+        let beside = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let refused = match keep_copy(target, beside, &stem, at, kept_record().as_deref()) {
+            Ok(kept) => return Ok(Some(kept)),
+            Err(e) => e,
+        };
+        let Some(dir) = kept_dir() else {
+            return Err(refused);
+        };
+        std::fs::create_dir_all(&dir)?;
+        let secs = at.parse::<i64>().unwrap_or_default() / 1_000_000_000;
+        let (y, m, d, ..) = crate::ai::ui::logic::civil_utc(secs);
+        // no record: nothing here is ever removed, and no other project's copy is touched
+        keep_copy(target, &dir, &stem, &format!("{y:04}-{m:02}-{d:02}"), None).map(Some)
     }
 
     /// To be taken when a save or an open begins.
@@ -1092,7 +1342,7 @@ impl Editor {
         if lock.is_some() {
             p.lock = lock;
         }
-        p.path = Some(target.to_path_buf());
+        p.bind(Some(target.to_path_buf()));
         p.read_only = false;
         p.recovered_from = None;
         p.forced_dirty = false;
@@ -1223,6 +1473,36 @@ mod tests {
 
     fn levels(e: &Editor) -> usize {
         e.model.level_list().unwrap().len()
+    }
+
+    /// The target of "Save copy" may be the project another window has open.
+    #[test]
+    fn a_copy_leaves_a_project_open_elsewhere_alone() {
+        let d = dir("copy-locked");
+        let target = d.join("theirs.ddc");
+        std::fs::write(&target, b"the other window's project").unwrap();
+        let held = ProjectLock::acquire(&target).unwrap();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let r = ed.save_copy_to(&target, false);
+        assert!(matches!(r, Err(ProjectError::Locked(_))), "{r:?}");
+        assert_eq!(std::fs::read(&target).unwrap(), b"the other window's project");
+        drop(held);
+        ed.save_copy_to(&target, false).unwrap();
+        assert_ne!(std::fs::read(&target).unwrap(), b"the other window's project");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The own file typed in another case is still the own file.
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_knows_the_own_file_in_another_case() {
+        let d = dir("copy-own");
+        let own = d.join("house.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&own).unwrap();
+        assert!(ed.is_own_file(&d.join("HOUSE.DDC")));
+        assert!(!ed.is_own_file(&d.join("other.ddc")));
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
@@ -1442,6 +1722,192 @@ mod tests {
             .map(|e| e.path())
             .filter(|p| p.to_string_lossy().contains(".snap-"))
             .collect()
+    }
+
+    /// A sync client put another version under the open project: a Save keeps it beside the file.
+    #[test]
+    fn a_save_keeps_a_version_written_from_outside() {
+        let d = dir("outside");
+        let own = d.join("house.ddc");
+        let kept = || -> Vec<Vec<u8>> {
+            let all = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.path());
+            all.filter(|p| p.to_string_lossy().contains(".kept-")).map(|p| std::fs::read(p).unwrap()).collect()
+        };
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&own).unwrap();
+        ed.save_project_as(&own).unwrap();
+        assert!(kept().is_empty(), "nothing wrote it but this editor");
+        std::fs::write(&own, b"from another machine").unwrap();
+        ed.save_project_as(&own).unwrap();
+        assert_eq!(kept(), [b"from another machine".to_vec()]);
+        assert_ne!(std::fs::read(&own).unwrap(), b"from another machine");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The path comes from a restored snapshot: a later write from outside is kept as well.
+    #[test]
+    fn a_restored_project_keeps_a_version_written_later() {
+        let d = dir("restored-outside");
+        let own = d.join("house.ddc");
+        std::fs::write(&own, b"as restored").unwrap();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.project_recovered(WorkFile::create().unwrap(), Some(&own));
+        std::fs::write(&own, b"from another machine").unwrap();
+        let kept = ed.keep_outside_version(&own).unwrap().expect("kept");
+        assert_eq!(std::fs::read(kept).unwrap(), b"from another machine");
+        drop(ed);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Versions of one stamp do not overwrite each other, and unchanged ones do not pile up.
+    #[test]
+    fn kept_versions_neither_replace_each_other_nor_pile_up() {
+        let d = dir("kept-many");
+        let (own, record) = (d.join("house.ddc"), d.join("record.txt"));
+        let all = || {
+            let e = std::fs::read_dir(&d).unwrap().flatten();
+            e.filter(|e| e.file_name().to_string_lossy().contains(".kept-")).count()
+        };
+        for v in 0..KEPT_MAX + 3 {
+            std::fs::write(&own, format!("version {v}")).unwrap();
+            let kept = keep_copy(&own, &d, "house", "1000", Some(&record)).unwrap();
+            assert_eq!(keep_copy(&own, &d, "house", "1000", Some(&record)).unwrap(), kept, "the same version once");
+            assert_eq!(std::fs::read_to_string(kept).unwrap(), format!("version {v}"));
+            assert_eq!(all(), (v + 1).min(KEPT_MAX));
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A listing, record or removal that fails around the copy does not stop the save.
+    #[test]
+    fn no_bookkeeping_around_a_kept_version_stops_the_save() {
+        for step in ["list", "rename", "delete"] {
+            let d = dir(&format!("keep-{step}"));
+            let own = d.join("house.ddc");
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            ed.save_project_as(&own).unwrap();
+            keep_fails_at(step);
+            for v in 0..=KEPT_MAX {
+                let outside = format!("{step} outside {v}");
+                std::fs::write(&own, &outside).unwrap();
+                ed.save_project_as(&own).unwrap_or_else(|e| panic!("{step}: {e:?}"));
+                assert_ne!(std::fs::read(&own).unwrap(), outside.as_bytes(), "{step}: saved");
+                assert!(!kept_holding(&d, outside.as_bytes()).is_empty(), "{step}: kept");
+            }
+            keep_fails_at("");
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
+    fn kept_holding(folder: &Path, bytes: &[u8]) -> Vec<PathBuf> {
+        let listed = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+        listed.filter(|p| is_kept_version(p) && std::fs::read(p).is_ok_and(|b| b == bytes)).collect()
+    }
+
+    /// The project's folder takes no copy: it goes to the data folder, named in full.
+    #[test]
+    fn a_version_the_folder_cannot_take_is_kept_in_the_data_folder() {
+        let d = dir("keep-data");
+        let own = d.join("datahouse.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&own).unwrap();
+        std::fs::write(&own, b"datahouse outside").unwrap();
+        keep_fails_at("beside");
+        ed.save_project_as(&own).unwrap();
+        keep_fails_at("");
+        assert_ne!(std::fs::read(&own).unwrap(), b"datahouse outside");
+        let kept = kept_holding(&kept_dir().unwrap(), b"datahouse outside");
+        assert_eq!(kept.len(), 1);
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.contains(&kept[0].display().to_string()), "{said}");
+        let _ = std::fs::remove_file(&kept[0]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// No place takes a whole copy: the other version stays where it is, and no half of it is left.
+    #[test]
+    fn a_version_that_cannot_be_copied_is_not_written_over() {
+        for (tag, fails) in [("nowhere", "beside data"), ("halfway", "full")] {
+            let d = dir(&format!("keep-{tag}"));
+            let own = d.join(format!("{tag}.ddc"));
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            ed.save_project_as(&own).unwrap();
+            let outside = format!("{tag} outside");
+            std::fs::write(&own, &outside).unwrap();
+            keep_fails_at(fails);
+            assert!(ed.save_project_as(&own).is_err(), "{tag}");
+            keep_fails_at("");
+            assert_eq!(std::fs::read(&own).unwrap(), outside.as_bytes(), "{tag}");
+            for folder in [d.clone(), kept_dir().unwrap()] {
+                let listed = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+                let left = listed.filter(|p| {
+                    let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    name.starts_with(&format!("{tag}.kept-"))
+                });
+                assert_eq!(left.count(), 0, "{tag}: half a copy");
+            }
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
+    #[test]
+    fn a_step_is_undone_after_a_save_and_the_project_is_unsaved_again() {
+        let d = dir("undo-saved");
+        let own = d.join("house.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        add_level(&mut ed, "before the save", 3.0);
+        ed.save_project_as(&own).unwrap();
+        ed.undo();
+        assert!(!ed.model.level_list().unwrap().iter().any(|l| l.1 == "before the save"));
+        assert!(ed.is_dirty(), "the file still holds the level");
+        ed.redo();
+        assert!(ed.model.level_list().unwrap().iter().any(|l| l.1 == "before the save"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Work saved into a kept file, and a kept file that was opened, stay for ever.
+    #[test]
+    fn a_kept_version_the_person_touched_is_never_removed() {
+        let d = dir("kept-touched");
+        let (own, record) = (d.join("house.ddc"), d.join("record.txt"));
+        let keep = |v: usize| {
+            std::fs::write(&own, format!("version {v}")).unwrap();
+            keep_copy(&own, &d, "house", &format!("{}", 1000 + v), Some(&record)).unwrap()
+        };
+        let (edited, opened) = (keep(0), keep(1));
+        std::fs::write(&edited, b"my own work").unwrap();
+        forget_kept(&record, &opened);
+        for v in 2..KEPT_MAX + 6 {
+            keep(v);
+        }
+        assert_eq!(std::fs::read(&edited).unwrap(), b"my own work");
+        assert_eq!(std::fs::read(&opened).unwrap(), b"version 1");
+        assert!(is_kept_version(&edited) && !is_kept_version(&own));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The window died, and then the file was written by another window or a sync client.
+    #[test]
+    fn a_working_copy_older_than_its_file_is_not_offered_as_that_file() {
+        use crate::shell::recover_win::autosave_name;
+        for written in [false, true] {
+            let d = dir(if written { "older-copy" } else { "same-copy" });
+            let (work, auto) = (d.join("work"), d.join("auto"));
+            std::fs::create_dir_all(&work).unwrap();
+            let project = d.join("house.ddc");
+            std::fs::write(&project, b"as opened").unwrap();
+            dead_work(&work, "1-0-1", Some(&project));
+            if written {
+                std::fs::write(&project, b"saved later by someone else").unwrap();
+            }
+            sweep_dir(&work, &auto);
+            let snaps = side_snaps(&auto);
+            assert_eq!(snaps.len(), 1, "{snaps:?}");
+            let name = snaps[0].file_name().unwrap().to_string_lossy().into_owned();
+            assert_eq!(name.starts_with(&autosave_name(Some(&project))), !written, "{name}");
+            assert_eq!(name.starts_with(&autosave_name(None)), written, "{name}");
+            let _ = std::fs::remove_dir_all(d);
+        }
     }
 
     /// Another project opens while the old one is being saved: until the save ends well its

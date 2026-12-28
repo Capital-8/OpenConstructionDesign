@@ -234,6 +234,23 @@ pub fn arrow_at(c: Pos2, s: Step) -> Pos2 {
     }
 }
 
+/// The home button beside the ring around `c`, with buttons `control` high.
+fn home_at(c: Pos2, control: f32) -> egui::Rect {
+    egui::Rect::from_center_size(c + egui::Vec2::new(-SIZE * 1.45, SIZE * 1.45), egui::Vec2::splat(control + 4.0))
+}
+
+/// The row of view buttons with the home button at its right end.
+fn row_at(c: Pos2, control: f32) -> egui::Rect {
+    let home = home_at(c, control);
+    home.union(home.translate(egui::Vec2::new(-(control + 6.0) * CLUSTER.len() as f32, 0.0)))
+}
+
+/// All the cube takes of the canvas: the ring, the step arrows on its rim, the row of buttons.
+pub(crate) fn taken(rect: egui::Rect, control: f32) -> egui::Rect {
+    let ring = zone(rect).expand(ARROW_R - RING_OUT + ARROW_HIT / 2.0);
+    ring.union(row_at(center(rect), control).expand(ddc_ui::theme::space::XXS))
+}
+
 /// Tooltip key of a step arrow.
 /// The buttons left of the home icon: icon and the command name.
 pub const CLUSTER: [(&str, &str); 4] = [
@@ -527,12 +544,9 @@ pub fn show(
     }
 
     // home icon
-    let home = egui::Rect::from_center_size(
-        c + egui::Vec2::new(-SIZE * 1.45, SIZE * 1.45),
-        egui::Vec2::splat(th.d().control + 4.0),
-    );
+    let home = home_at(c, th.d().control);
     // the row of view buttons stands on a plate of its own, not as loose glyphs on the model
-    let row = home.union(home.translate(egui::Vec2::new(-(th.d().control + 6.0) * CLUSTER.len() as f32, 0.0)));
+    let row = row_at(c, th.d().control);
     let edge = egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.overlay"));
     ui.painter().rect(row.expand(ddc_ui::theme::space::XXS), th.radius("md"), th.c("bg.canvas_chip"), edge, egui::StrokeKind::Inside);
     let home_tip = v.nav.t("v3d.home.tip").to_owned();

@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "Le dossier n'existe plus. Choisissez un autre dossier, ou restaurez-le puis appuyez sur Réessayer.",
  "save_fail.cause.offline": "Le lecteur ou le dossier réseau n'est pas disponible. Reconnectez-le et appuyez sur Réessayer, ou enregistrez ailleurs.",
  "save_fail.cause.too_long": "Le chemin du fichier est trop long. Choisissez un dossier ou un nom de fichier plus court.",
- "save_fail.cause.other": "Le fichier n'a pas pu être écrit : {detail}"
+ "save_fail.cause.other": "Le fichier n'a pas pu être écrit : {detail}",
+ "save_fail.save_fail.discard": "Fermer sans enregistrer",
+ "save_fail.save_fail.stay": "Garder la fenêtre ouverte",
+ "save_fail.cause.missing_folder": "Le dossier {folder} n'existe plus. Enregistrez dans un autre dossier, ou restaurez-le puis appuyez sur Réessayer.",
+ "save_fail.cause.other_version": "Un autre programme a modifié le fichier du projet et cette version n’a pas pu être copiée à part ; rien n’a donc été écrasé. Cliquez sur « Réessayer » ou enregistrez sous un autre nom."
 }

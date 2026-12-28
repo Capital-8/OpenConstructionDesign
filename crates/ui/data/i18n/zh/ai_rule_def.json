@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}：顶部不高于底部",
  "ai.check.level_host_differs": "该构件与其宿主位于不同标高（{0}）",
  "ai.check.clash": "碰撞：{a} 与 {b}",
+ "ai.check.clash_touch": "接触：{a} 和 {b}（接触长度，无重叠）",
  "ai.check.opening_no_host": "洞口没有墙体",
  "ai.check.comp_no_host": "依附于墙体的构件没有墙体",
  "ai.check.opening_outside": "{0} 无法放入其墙体内",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "房间未被墙体围合",
  "ai.check.zero_size": "{0}：尺寸为零",
  "ai.check.duplicate": "{0}：位置重复的元素",
+ "ai.check.wall_across_opening": "门窗洞口内有墙",
  "ai.check.wall_overlap": "墙体沿同一直线重叠",
  "ai.check.param_missing": "{0} 上参数 {1} 为空：{2} 个元素",
  "ai.check.room_no_name": "未命名的房间：{0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "楼梯到达处没有楼板：最近的楼板在 {0} m 外",
  "ai.check.wall_in_opening": "有墙体终止在 {0} 内",
  "ai.check.grid_clear": "轴线 {0} 不经过任何墙或柱",
- "ai.check.grid_not_checked": "未检查轴线：项目包含导入的网格",
- "ai.check.clash_touch": "接触：{a} 和 {b}（接触长度，无重叠）"
+ "ai.check.grid_not_checked": "未检查轴线：项目包含导入的网格"
 }

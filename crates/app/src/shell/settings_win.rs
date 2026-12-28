@@ -309,6 +309,7 @@ const LANG: K = K("settings.lang", "settings.lang_desc");
 const UNITS: K = K("settings.units", "settings.units_desc");
 const AREA_DEC: K = K("settings.area_decimals", "settings.area_decimals_desc");
 const VOL_DEC: K = K("settings.volume_decimals", "settings.volume_decimals_desc");
+const LEN_DEC: K = K("settings.length_decimals", "settings.length_decimals_desc");
 const FRAC: K = K("settings.frac", "settings.frac_desc");
 const SMALL_AREA: K = K("settings.small_area", "settings.small_area_desc");
 const SAMPLE: K = K("settings.sample", "settings.sample_desc");
@@ -370,6 +371,7 @@ const ALL_ROWS: &[K] = &[
     UNITS,
     AREA_DEC,
     VOL_DEC,
+    LEN_DEC,
     FRAC,
     SMALL_AREA,
     SAMPLE,
@@ -843,6 +845,14 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
             p.volume_decimals = v as usize;
         }
     });
+    row_k(ui, th, c, f, LEN_DEC, |ui| {
+        let mut v = p.length_decimals as f64;
+        let name = c.t(LEN_DEC.0);
+        let salt = "ddc.settings.len_dec";
+        if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, (0.0, 3.0), "") {
+            p.length_decimals = v as usize;
+        }
+    });
     row_k(ui, th, c, f, FRAC, |ui| {
         let items: Vec<String> = crate::units::FRAC_DENOMS
             .iter()
@@ -860,12 +870,24 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         widgets::toggle_bare(ui, th, &mut p.small_area_in2, &c.t("settings.small_area_on"));
     });
     row_k(ui, th, c, f, SAMPLE, |ui| {
+        let mark = crate::units::ui_decimal_mark();
+        let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
+        let length = sample_length(u, mark, dec, den, &c.t("sb.unit.mm"));
         ui.label(
-            RichText::new(format!("{} · {}", crate::unit_text::area_ui(12.3456), crate::unit_text::vol_ui(1.23456)))
+            RichText::new(format!("{length} · {} · {}", crate::unit_text::area_ui(12.3456), crate::unit_text::vol_ui(1.23456)))
                 .font(th.font(Role::Numeric))
                 .color(th.c("text.primary")),
         );
     });
+}
+
+/// The sample's length: enough digits that each precision step shows.
+fn sample_length(u: Units, mark: crate::units::DecimalMark, dec: usize, den: usize, mm: &str) -> String {
+    let text = crate::ui_kit::len_text_prec(1.234_567_8, u, mark, dec, den);
+    match u {
+        Units::Metric => format!("{text} {mm}"),
+        Units::Imperial => text,
+    }
 }
 
 fn autosave(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
@@ -1123,7 +1145,8 @@ fn about(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
     // a user choice only: nothing is registered unless a button is pressed
     row_k(ui, th, c, f, ASSOC_DEFAULT, |ui| {
         // the row label already says it: the switch alone, named by that label
-        widgets::toggle_bare(ui, th, &mut app.open.assoc_defaults, &c.t(ASSOC_DEFAULT.0));
+        let on = app.open.assoc_defaults.get_or_insert_with(crate::os_assoc::models_default);
+        widgets::toggle_bare(ui, th, on, &c.t(ASSOC_DEFAULT.0));
     });
     row_k(ui, th, c, f, ASSOC, |ui| {
         if widgets::Button::secondary(&c.t("open_file.assoc.remove"))
@@ -1459,9 +1482,11 @@ impl EditorApp {
                     }
                 }
                 Out::Assoc(register) => {
+                    let on = self.open.assoc_defaults;
                     let req = crate::os_assoc::Req {
                         register,
-                        default_models: register && self.open.assoc_defaults,
+                        default_models: register && on == Some(true),
+                        drop_defaults: register && on == Some(false),
                     };
                     crate::open::assoc_start(self, req);
                 }
@@ -1834,5 +1859,15 @@ mod tests {
         for (_, icon) in PAGES {
             assert!(ddc_ui::icons::source(icon).is_some(), "{icon}");
         }
+    }
+
+    #[test]
+    fn the_sample_length_shows_each_decimal_and_its_unit() {
+        use crate::units::{DecimalMark, Units};
+        let at = |d| super::sample_length(Units::Metric, DecimalMark::Point, d, 16, "mm");
+        // 1.2345678 m = 1234.5678 mm
+        assert!(at(1).ends_with("234.6 mm"), "{}", at(1));
+        assert!(at(2).ends_with("234.57 mm"), "{}", at(2));
+        assert!(at(3).ends_with("234.568 mm"), "{}", at(3));
     }
 }

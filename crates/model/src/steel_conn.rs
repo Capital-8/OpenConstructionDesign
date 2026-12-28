@@ -15,6 +15,7 @@ use ddc_geom::member::{Member, Path};
 use ddc_geom::steel::bar::seg_dist;
 use ddc_geom::steel::check::{check, Finding};
 use ddc_geom::steel::forces::{verdict, Verdict};
+use ddc_geom::steel::part::PartQty;
 use ddc_geom::steel::schedule::{schedule, Schedule};
 use ddc_geom::steel::{build, Conn, ConnKind, Params, Role};
 use ddc_geom::V3;
@@ -1167,9 +1168,55 @@ impl Model {
         rows(&self.db, None)
     }
 
+    /// Connections of a member, or the one a solid is a part of.
+    pub fn steel_conns_of(&self, table: &str, id: i64) -> Result<Vec<(i64, SteelConnSpec)>, Error> {
+        if table == "solid" {
+            let mut st = self.db.prepare_cached("SELECT conn FROM steel_conn_part WHERE solid=?1")?;
+            let conn: Option<i64> = st.query_row([id], |r| r.get(0)).optional()?;
+            return conn.map_or(Ok(vec![]), |c| rows(&self.db, Some(c)));
+        }
+        let mut all = if STEEL_MEMBER_KINDS.contains(&table) { rows(&self.db, None)? } else { vec![] };
+        all.retain(|(_, s)| s.members.iter().any(|m| m.0 == table && m.1 == id));
+        Ok(all)
+    }
+
     /// Solid ids of a connection's parts, in part order.
     pub fn steel_conn_parts(&self, id: i64) -> Result<Vec<i64>, Error> {
         Ok(parts_of(&self.db, id)?.into_iter().map(|x| x.1).collect())
+    }
+
+    /// The connection that owns solid `solid`.
+    pub fn steel_conn_of_part(&self, solid: i64) -> Result<Option<i64>, Error> {
+        Ok(self
+            .db
+            .prepare_cached("SELECT conn FROM steel_conn_part WHERE solid=?1")?
+            .query_row([solid], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// The connection and its data when `solid` is a plate that takes its thickness from the
+    /// `plate` parameter; None for its other parts and for a free solid.
+    pub fn steel_conn_plate(&self, solid: i64) -> Result<Option<(i64, SteelConnSpec)>, Error> {
+        let Some(conn) = self.steel_conn_of_part(solid)? else { return Ok(None) };
+        let pos = parts_of(&self.db, conn)?.iter().find(|p| p.1 == solid).map_or(0, |p| p.0 as usize);
+        let Some((_, mut spec)) = rows(&self.db, Some(conn))?.pop() else { return Ok(None) };
+        crate::conn_suggest::fill_mats(&self.db, &mut spec)?;
+        let built = conn_members(&self.db)?;
+        let idx = index(&built);
+        let thick = |s: &SteelConnSpec| {
+            let (c, _) = build_on(&idx, s).ok()?;
+            let p = c.parts.get(pos)?;
+            match p.qty {
+                PartQty::Plate { t, .. } => Some((p.role, t)),
+                _ => None,
+            }
+        };
+        let Some((role, t)) = thick(&spec) else { return Ok(None) };
+        // which plates follow the parameter differs by kind and variant: ask the builder
+        let mut other = spec.clone();
+        other.params.plate = Some(t + 0.002);
+        let follows = thick(&other).is_some_and(|(r, u)| r == role && (u - t - 0.002).abs() < 1e-9);
+        Ok(follows.then_some((conn, spec)))
     }
 
     /// The connection built now, its rule findings and its analysis status (no results yet:

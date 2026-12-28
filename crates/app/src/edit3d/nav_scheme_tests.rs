@@ -339,6 +339,51 @@ fn the_left_drag_on_a_selected_element_moves_it_and_elsewhere_frames() {
     assert_eq!(wall_a(&r, id), before);
 }
 
+/// A click on a handle of the section picks nothing, so the wall behind it is not lit up: before
+/// the pull, while it lasts and after the button is let go.
+#[test]
+fn a_wall_behind_a_handle_of_the_section_is_not_lit_up() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+    r.with_scene();
+    // a box about the wall, one side of it close in front: its handle stands before the wall
+    r.view.section_box = Some(Aabb { min: Vec3::new(-1.0, -0.6, -1.0), max: Vec3::new(7.0, 1.0, 4.0) });
+    r.frame(vec![]);
+    let lit = |r: &Rig| (r.view.hovered.is_some(), r.view.hover_range.is_some());
+    let beside = r.screen(1.0, -0.1, 1.5);
+    r.frame(vec![Event::PointerMoved(beside)]);
+    r.frame(vec![]);
+    assert!(lit(&r).0 && !r.view.overlay_hover, "the wall itself lights up");
+    let over_wall = |r: &Rig, at: Pos2| {
+        let rect = r.view.e3.rect.unwrap();
+        let (x, y) = ((at.x - rect.min.x) / rect.width() * 2.0 - 1.0, 1.0 - (at.y - rect.min.y) / rect.height() * 2.0);
+        let ray = r.view.camera.ray(x, y, rect.width() / rect.height());
+        crate::spatial::pick_where(None, &r.scene, &ray, &|_| true).is_some()
+    };
+    let placed: Vec<_> = r.view.boxed.placed.iter().map(|h| (h.screen, h.axis_px)).collect();
+    let (at, axis) = placed.into_iter().find(|p| over_wall(&r, p.0)).expect("a handle before the wall");
+    // as the window left it at the frame before
+    r.view.hover_range = Some((0, 1));
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    assert!(r.view.overlay_hover, "the pointer is on the handle");
+    assert_eq!(lit(&r), (false, false), "on the handle");
+    let before = r.view.section_box;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    // away and back, so that the handle stands where it stood
+    for d in [20.0, 40.0, 20.0] {
+        r.frame(vec![Event::PointerMoved(at + axis.normalized() * d)]);
+        assert_eq!(lit(&r), (false, false), "during the pull");
+    }
+    assert!(r.view.section_box != before, "the pull moved the side");
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert!(r.view.overlay_hover, "still on the handle");
+    assert_eq!(lit(&r), (false, false), "after the pull");
+}
+
 /// One wall along x in the scene, selected by a click; its id and the screen point it is held at.
 fn selected_wall() -> (Rig, i64, Pos2) {
     let mut r = Rig::new(Scheme::Pro);
@@ -458,6 +503,48 @@ fn a_click_held_for_some_frames_moves_and_copies_nothing() {
         assert_eq!(r.ed.pushes, pushes, "{mods:?}: an undo step without a change");
         assert!(r.view.e3.drag.is_none());
     }
+}
+
+/// A press on a selected wall beside the corner of another one shows no snap mark; the drag of it
+/// does.
+#[test]
+fn a_press_on_a_selected_element_shows_no_snap_mark() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0)), (ddc_geom::v2(3.0, -0.4), ddc_geom::v2(3.0, -4.0))]);
+    r.with_scene();
+    let long = vec![crate::editor::Sel::Wall(r.ed.walls[0].id)];
+    r.view.e3.gizmo = false;
+    // presses all along the wall: some of them are close to a corner of the other one
+    let mut held = 0;
+    for (x, z) in (0..=24).flat_map(|k| [0.1, 0.5, 1.5, 2.4].map(|z| (1.8 + 0.1 * f64::from(k), z))) {
+        r.ed.selection = long.clone();
+        idle(&mut r);
+        let at = r.screen(x, 0.0, z);
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+        for d in [0.0, 1.0, 2.0] {
+            r.frame(vec![Event::PointerMoved(at + egui::vec2(d, 0.0))]);
+            if r.view.e3.body.is_some() {
+                held += 1;
+                assert!(r.view.e3.snap.is_none(), "a snap mark while selecting at {x:.1}, {z}: {:?}", r.view.e3.snap);
+            }
+        }
+        r.frame(vec![Rig::btn(at + egui::vec2(2.0, 0.0), PointerButton::Primary, false, Modifiers::NONE)]);
+    }
+    assert!(held > 100, "the presses hold the wall: {held}");
+    r.ed.selection = long;
+    idle(&mut r);
+    let at = r.screen(1.0, 0.0, 1.0);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    let mut marks = 0;
+    for k in 1..=40 {
+        r.frame(vec![Event::PointerMoved(at + egui::vec2(8.0 * k as f32, 0.0))]);
+        marks += usize::from(r.view.e3.snap.is_some());
+    }
+    assert!(marks > 0, "the drag itself snaps");
+    r.frame(vec![Rig::btn(at + egui::vec2(320.0, 0.0), PointerButton::Primary, false, Modifiers::NONE)]);
 }
 
 /// With the gizmo off the body drag still moves: only past the drag threshold, as one undo step.

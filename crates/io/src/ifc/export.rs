@@ -310,6 +310,57 @@ fn outlines_of(s: &Strip, fp: &[Vec<Vec<V2>>]) -> Result<Vec<Vec<(f64, f64)>>, S
     Ok(vec![simplify(ring)])
 }
 
+/// The piece between three or more walls in the frame of the wall that owns it.
+fn joint_outline(piece: &[V2], loc: &impl Fn(V2) -> (f64, f64)) -> Option<Vec<(f64, f64)>> {
+    let ccw = ddc_geom::poly::area(piece) > 0.0;
+    let mut ring: Vec<(f64, f64)> = piece.iter().map(|&p| loc(p)).collect();
+    if !ccw {
+        ring.reverse();
+    }
+    let ring = simplify(ring);
+    (ring.len() >= 3).then_some(ring)
+}
+
+/// Plan of an opening [u0, u1] in a wall between the faces `v0` and `v1`, in the frame of the wall:
+/// past the faces, except where a joint piece of the wall stands beside one. `None` if none does.
+fn beside_joint(
+    pieces: &[(usize, &Vec<V2>)],
+    loc: &impl Fn(V2) -> (f64, f64),
+    (u0, u1): (f64, f64),
+    (v0, v1): (f64, f64),
+) -> Option<Vec<(f64, f64)>> {
+    let side = |face: f64, out: f64| -> (bool, Vec<(f64, f64)>) {
+        let strip = [v2(u0, face.min(out)), v2(u1, face.min(out)), v2(u1, face.max(out)), v2(u0, face.max(out))];
+        let mut on: Vec<(f64, f64)> = vec![];
+        for (_, piece) in pieces {
+            let ring: Vec<V2> = piece.iter().map(|&p| loc(p)).map(|q| v2(q.0, q.1)).collect();
+            let r = ddc_geom::poly::clip_convex(&ring, &strip);
+            if r.len() >= 3 && ddc_geom::poly::area(&r).abs() > 1e-9 {
+                on.push(r.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.x), m.1.max(p.x))));
+            }
+        }
+        on.sort_by(|a, b| a.0.total_cmp(&b.0));
+        on.dedup_by(|b, a| b.0 <= a.1 + 1e-6 && { a.1 = a.1.max(b.1); true });
+        let (mut pts, mut from) = (vec![(u0, out)], false);
+        for &(a, b) in &on {
+            if a > u0 + 1e-6 {
+                pts.extend([(a, out), (a, face)]);
+            } else {
+                pts[0] = (u0, face);
+            }
+            from = b >= u1 - 1e-6;
+            if !from {
+                pts.extend([(b, face), (b, out)]);
+            }
+        }
+        pts.push((u1, if from { face } else { out }));
+        (!on.is_empty(), pts)
+    };
+    let ((low, mut ring), (high, back)) = (side(v0, v0 - OVERCUT), side(v1, v1 + OVERCUT));
+    ring.extend(back.into_iter().rev());
+    (low || high).then_some(ring)
+}
+
 /// Removes repeated and collinear vertices.
 fn simplify(mut ring: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
@@ -862,16 +913,26 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let (joined, left_out) = ddc_model::join_tolerant(&strips, &bulges, &prefs, tol)
             .map_err(|e| format!("{e:?}"))?;
         let crossed = model.crossing_cuts(&ids, &strips, &bulges, &joined, &left_out).map_err(|e| e.to_string())?;
-        // lean holds on walls with a flat top only, straight or arc (as in the model)
-        let leans: Vec<Lean> = walls
+        // lean holds on walls with a flat top, straight or arc, and on straight ones under a roof (as in the model)
+        let mut leans: Vec<Lean> = walls
             .iter()
             .map(|w| {
-                let ok = w.top.is_none() && w.lean.valid();
+                let ok = (w.top.is_none() || (w.top_auto == 1 && w.bulge == 0.0)) && w.lean.valid();
                 if ok { w.lean } else { Lean::PLAIN }
             })
             .collect();
+        let (mut tall, mut lean_tops) = (strips.clone(), vec![vec![]; strips.len()]);
         let top_join = if leans.iter().any(|l| !l.is_plain()) {
-            let (tops, top_b) = ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans);
+            for (i, w) in walls.iter().enumerate().filter(|(_, w)| w.top.is_some()) {
+                if leans[i].is_plain() {
+                    continue;
+                }
+                let core = if w.top_core.is_some() { model.wall_core_layers(w.wtype).map_err(|e| e.to_string())? } else { vec![] };
+                let line = |k: usize| w.top_core.as_ref().filter(|_| core.get(k) == Some(&true)).or(w.top.as_ref()).cloned().unwrap_or_default();
+                lean_tops[i] = (0..strips[i].layers.len()).map(line).collect();
+            }
+            ddc_geom::wall_lean::raise(&mut tall, &mut leans, &lean_tops);
+            let (tops, top_b) = ddc_geom::wall_lean::top_strips(&tall, &bulges, &leans);
             ddc_model::join_tolerant(&tops, &top_b, &prefs, tol).ok().map(|j| j.0)
         } else {
             None
@@ -928,6 +989,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rows = st.query_map([lid], |x| x.get(0)).or_else(db)?;
             rows.collect::<Result<_, _>>().or_else(db)?
         };
+        // the pieces between three or more walls, each with the layer it belongs to
+        let mut joints: Vec<Vec<(usize, &Vec<V2>)>> = vec![vec![]; walls.len()];
+        for (ring, o) in joined.fillers.iter().zip(&joined.filler_owners) {
+            joints[o.0].push((o.1, ring));
+        }
         let mut spline_ent: BTreeMap<i64, u32> = BTreeMap::new();
         let mut elems = vec![];
         for (i, w) in walls.iter().enumerate() {
@@ -991,7 +1057,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 let core = if split { model.wall_core_layers(w.wtype).unwrap_or_default() } else { vec![] };
                 for (l, rings) in joined.rings[i].iter().enumerate() {
                     let is_core = core.get(l) == Some(&true);
-                    for ring in rings {
+                    let own = joints[i].iter().filter(|j| j.0 == l);
+                    let own: Vec<BulgeRing> = own.map(|j| BulgeRing::from_polygon(j.1.clone())).collect();
+                    for ring in rings.iter().chain(&own) {
                         let flat = ring.tessellate(CHORD_SAG);
                         if arc.is_some() {
                             // the arcs stay exact, the prisms are taken out of the body
@@ -1014,7 +1082,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 for (k, layer) in joined.rings[i].iter().enumerate() {
                     let fp: Vec<Vec<Vec<V2>>> =
                         vec![layer.iter().map(|r| r.tessellate(CHORD_SAG)).collect()];
-                    for ring in outlines_of(st, &fp)? {
+                    let mut rings = outlines_of(st, &fp)?;
+                    for (_, piece) in joints[i].iter().filter(|j| j.0 == k) {
+                        rings.extend(joint_outline(piece, &loc));
+                    }
+                    for ring in rings {
                         let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
                         pts.push(pts[0]);
                         let curve = c.s.add("IFCPOLYLINE", &[list(&pts)]);
@@ -1038,7 +1110,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     .map(|l| l.iter().map(|r| r.tessellate(CHORD_SAG)).collect())
                     .collect();
                 let mut out = vec![];
-                for ring in outlines_of(st, &fp)? {
+                let mut rings = outlines_of(st, &fp)?;
+                rings.extend(joints[i].iter().flat_map(|j| joint_outline(j.1, &loc)));
+                for ring in rings {
                     let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
                     pts.push(pts[0]);
                     out.push(c.s.add("IFCPOLYLINE", &[list(&pts)]));
@@ -1052,7 +1126,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rise = top.map_or(w.height, |t| t.iter().fold(w.height, |m, p| m.max(p.1)));
             let lo = base.map_or(0.0, |b| b.iter().fold(0.0f64, |m, p| m.min(p.1)));
             let flat = vec![(0.0, w.height), (length, w.height)];
-            let clip = (top.is_some() || base.is_some()).then(|| {
+            let clip = (!leaning && (top.is_some() || base.is_some())).then(|| {
                 let t = top.unwrap_or(&flat);
                 let b = base.map_or(&[][..], |b| &b[..]);
                 elevation_solid(&mut c, t, b, length, off0.abs() + total + 1.0, (0.0, 0.0), 0.0)
@@ -1100,9 +1174,15 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 solids.push(less);
             }
             if let (Some(ax), Some(t)) = (arc, arc_top) {
-                let len = ax.length();
-                let mut us = vec![0.0, len];
-                us.extend(t.iter().map(|q| q.0).filter(|u| *u > 1e-9 && *u < len - 1e-9));
+                // from end to end of the body, as its volume: a corner joint carries it past the axis
+                let (lo, hi) = joined.rings[i]
+                    .iter()
+                    .flatten()
+                    .flat_map(|ring| ring.tessellate(CHORD_SAG))
+                    .map(|q| ax.param_of(q))
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), u| (l.min(u), h.max(u)));
+                let mut us = if lo < hi { vec![lo, hi] } else { vec![] };
+                us.extend(t.iter().map(|q| q.0).filter(|u| *u > lo + 1e-9 && *u < hi - 1e-9));
                 us.sort_by(f64::total_cmp);
                 us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
                 let step = (10f64.to_radians() * ax.radius).max(1e-3);
@@ -1129,10 +1209,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         for (l, layer) in joined.rings[i].iter().enumerate() {
                             for pr in layer {
                                 let mut ring = pr.tessellate(CHORD_SAG);
-                                if s0 > 1e-9 {
+                                if s0 > lo + 1e-9 {
                                     ring = clip_half(&ring, ax.center, ax.tangent_at(s0));
                                 }
-                                if s1 < len - 1e-9 {
+                                if s1 < hi - 1e-9 {
                                     ring = clip_half(&ring, ax.center, ax.tangent_at(s1) * -1.0);
                                 }
                                 if ring.len() < 3 {
@@ -1165,10 +1245,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                 }
             }
+            let mut lean_measure = None;
             let kind = if leaning {
                 let top = top_join.as_ref().map(|t| &t.rings[i]);
                 let rings = &joined.rings[i];
-                lean_body(&mut c, (st, w.bulge), &lean, rings, top, &loc, &mut solids)
+                lean_body(&mut c, (&tall[i], w.bulge), &lean, rings, (top, &lean_tops[i]), &loc, (&mut solids, &mut lean_measure))
             } else if clip.is_none() && !carved.is_empty() && carved.len() < solids.len() {
                 // whole layers beside cut ones: all of them as solids, so that one type names the body
                 for &k in &carved {
@@ -1288,7 +1369,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         sill,
                         height: oh,
                     };
-                    let m = ddc_geom::wall_lean::opening_cutter(st, w.bulge, &lean, &o);
+                    let m = ddc_geom::wall_lean::opening_cutter(&tall[i], w.bulge, &lean, &o);
                     let fs = face_set(&mut c, &m, |q| {
                         let (x, y) = loc(v2(q.x, q.y));
                         (x, y, q.z - st.base)
@@ -1302,18 +1383,17 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let wpl = wpl_of(&mut c);
                     let ax = c.axis3(p, ox);
                     let opl = c.placement(Some(wpl), ax);
-                    let p2 = c.point2(0.0, oy);
-                    let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
-                    let rect = c.s.add(
-                        "IFCRECTANGLEPROFILEDEF",
-                        &[
-                            s(".AREA."),
-                            s(NONE),
-                            r(pos2),
-                            real(width),
-                            real(od),
-                        ],
-                    );
+                    let own = if arc.is_none() { &joints[i][..] } else { &[] };
+                    let rect = if let Some(ring) = beside_joint(own, &loc, (along, along + width), (off0, off0 + total)) {
+                        let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0 - oc.0, q.1 - oc.1)).collect();
+                        pts.push(pts[0]);
+                        let poly = c.s.add("IFCPOLYLINE", &[list(&pts)]);
+                        c.s.add("IFCARBITRARYCLOSEDPROFILEDEF", &[s(".AREA."), s(NONE), r(poly)])
+                    } else {
+                        let p2 = c.point2(0.0, oy);
+                        let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
+                        c.s.add("IFCRECTANGLEPROFILEDEF", &[s(".AREA."), s(NONE), r(pos2), real(width), real(od)])
+                    };
                     let o3 = c.point3(0.0, 0.0, 0.0);
                     let sax = c.axis3(o3, None);
                     let sol = c.s.add(
@@ -1456,7 +1536,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 &[list(&[wall]), r(eq)],
             );
             // which roof the wall follows; the import takes it only while the body agrees
-            if arc.is_none() && (w.top_roof.is_some() || (w.top_auto == 2 && any_roof)) {
+            let leans_to_roof = leaning && w.top.is_some();
+            if arc.is_none() && (w.top_roof.is_some() || leans_to_roof || (w.top_auto == 2 && any_roof)) {
                 let label = |v: &str| format!("IFCTEXT({})", text(v));
                 let axis = [w.a.x, w.a.y, w.b.x, w.b.y, *elev + w.base_offset].map(|v| format!("{v:?}")).join(" ");
                 let mut fields = vec![("Auto", label(&w.top_auto.to_string())), ("Axis", label(&axis))];
@@ -1467,6 +1548,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     if let Some(t) = line {
                         fields.push((name, label(&ddc_model::top_profile_text(t))));
                     }
+                }
+                if let Some(m) = lean_measure.filter(|_| leans_to_roof) {
+                    let row = |v: &[f64]| v.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(" ");
+                    fields.push(("Lean", label(&row(&[w.lean.angle, w.lean.top_scale, w.height, tall[i].height]))));
+                    fields.push(("Body", label(&row(&m))));
                 }
                 mep::pset(&mut c, "wall-top-pset", w.id, "DDC_WallTop", wall, fields);
             }
@@ -2593,27 +2679,28 @@ fn lean_body(
     (st, bulge): (&Strip, f64),
     l: &Lean,
     base: &[Vec<BulgeRing>],
-    top: Option<&Vec<Vec<BulgeRing>>>,
+    (top, lines): (Option<&Vec<Vec<BulgeRing>>>, &[Vec<(f64, f64)>]),
     loc: &dyn Fn(V2) -> (f64, f64),
-    out: &mut Vec<u32>,
+    (out, measure): (&mut Vec<u32>, &mut Option<super::wall_body::Measure>),
 ) -> &'static str {
-    use ddc_geom::wall_lean::{is_mapped, loft, paired_polygons, top_bulge_ring};
+    use ddc_geom::wall_lean::{cut_tops, is_mapped, loft, paired_polygons, top_bulge_ring};
     let mut pieces = vec![];
     for (li, rings) in base.iter().enumerate() {
         let tl = top.and_then(|t| t.get(li)).filter(|t| t.len() == rings.len());
         for (k, ring) in rings.iter().enumerate() {
             let t = top_bulge_ring(st, bulge, l, ring, tl.map(|t| &t[k]));
-            pieces.push(paired_polygons(ring, &t, CHORD_SAG));
+            pieces.push((li, paired_polygons(ring, &t, CHORD_SAG)));
         }
     }
     // an oblique extrusion is the lean of a straight wall only (an arc's faces are cones)
     let exact = bulge == 0.0
         && l.top_scale == 1.0
-        && pieces.iter().all(|(b, t)| is_mapped(st, 0.0, l, b, t, 1e-9));
+        && lines.is_empty()
+        && pieces.iter().all(|(_, (b, t))| is_mapped(st, 0.0, l, b, t, 1e-9));
     if exact {
         let (sn, cs) = l.angle.sin_cos();
         let dir = c.s.add("IFCDIRECTION", &[reals(&[0.0, sn, cs])]);
-        for (b, _) in &pieces {
+        for (_, (b, _)) in &pieces {
             let mut pts: Vec<u32> = b
                 .iter()
                 .map(|q| {
@@ -2636,8 +2723,15 @@ fn lean_body(
         }
         return "SweptSolid";
     }
-    for (b, t) in &pieces {
-        let m = loft(b, t, 0.0, st.height);
+    // in the wall frame the base is at 0; a roof cuts the pieces by the top line of their layer
+    let whole = pieces.iter().map(|(li, (b, t))| (*li, loft(b, t, 0.0, st.height))).collect();
+    let cut = cut_tops(&Strip { base: 0.0, ..st.clone() }, whole, lines, Tol::default());
+    let at = |p: &ddc_geom::V3| {
+        let (x, y) = loc(v2(p.x, p.y));
+        [x, y, p.z]
+    };
+    *measure = super::wall_body::measure(cut.iter().flat_map(|(_, m)| m.triangles.iter().map(move |t| t.map(|k| at(&m.positions[k as usize])))));
+    for (_, m) in cut {
         out.push(face_set(c, &m, |p| {
             let (x, y) = loc(v2(p.x, p.y));
             (x, y, p.z)
@@ -4094,5 +4188,55 @@ mod tests {
         assert!((low - 1.0).abs() < 1e-3, "and drop to its 1.0 at the ends: {low}");
         let rep = validate_ifc(t.as_bytes());
         assert!(rep.is_clean(), "{:?}", rep.errors);
+    }
+    /// A corner joint carries an arc wall past its axis ends: there too the exported body goes on
+    /// along the slope of its top, as the model has it.
+    #[test]
+    fn an_arc_wall_with_corners_keeps_its_slope_past_the_axis_ends() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = |t| LayerSpec { material: "Brick".into(), thickness: t };
+        let wt = m.add_wall_type("ext", &[layer(0.4)]).unwrap();
+        let st = m.add_slab_type("roof", &[layer(0.2)]).unwrap();
+        let (a, b, far) = ((0.0, 0.0), (6.0, 0.0), -4.0);
+        let spec = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 9.0, wall_type: wt, offset0: None };
+        let w = m.add_arc_wall(&spec(a, b), 0.3).unwrap();
+        m.add_wall(&spec(a, (0.0, far))).unwrap();
+        m.add_wall(&spec(b, (6.0, far))).unwrap();
+        let ring = vec![(-2.0, -6.0), (8.0, -6.0), (8.0, 6.0), (-2.0, 6.0)];
+        let kind = ddc_model::RoofKind::Footprint { ring, slopes: vec![None, None, None, Some(20.0)], mansard: None };
+        m.add_roof(&ddc_model::RoofSpec { level: lv, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let line = m.wall_top_profile(w).unwrap().expect("cut by the roof");
+        let ax = ddc_geom::arc::ArcAxis::new(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.3, ddc_geom::Tol::default()).unwrap();
+        let t = export_ifc(&m).unwrap();
+        let e = step_entities(&t);
+        let num = |a: &str| a.trim().parse::<f64>().unwrap_or(f64::NAN);
+        let points = |solid: u32| -> Vec<(f64, f64)> {
+            let poly = &e[&refs(&e[&refs(&e[&solid].1[0])[0]].1[2])[0]];
+            let at = |q: u32| e[&q].1[0].trim_matches(|ch| ch == '(' || ch == ')').split(',').map(num).collect::<Vec<f64>>();
+            refs(&poly.1[0]).into_iter().map(at).map(|c| (c[0], c[1])).collect()
+        };
+        // the arc wall is the one with a row of sectors; its frame is the world
+        let bodies = |wall: &(String, Vec<String>)| -> Vec<u32> {
+            let shapes = refs(&wall.1[6]).into_iter().flat_map(|id| refs(&e[&id].1[2]));
+            shapes.filter(|id| e[id].1[1].contains("Body")).flat_map(|id| refs(&e[&id].1[3])).collect()
+        };
+        let items = e.values().filter(|v| v.0 == "IFCWALL").map(bodies).max_by_key(Vec::len).unwrap();
+        assert!(items.len() >= 6, "faceted into sectors: {}", items.len());
+        let (mut from, mut to, mut low, mut high) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+        for id in items {
+            let b = &e[&id];
+            for (x, y) in points(refs(&b.1[1])[0]) {
+                let u = ax.param_of(ddc_geom::v2(x, y));
+                (from, to) = (from.min(u), to.max(u));
+            }
+            for (_, z) in points(refs(&b.1[2])[0]).into_iter().filter(|p| p.1 > 0.5) {
+                (low, high) = (low.min(z), high.max(z));
+            }
+        }
+        assert!(from < -0.05 && to > ax.length() + 0.05, "the corners go past the axis: {from} to {to}");
+        let at = |u: f64| ddc_geom::top::height_at(&line, u);
+        assert!((low - at(from)).abs() < 1e-3, "the low corner is {low} high, the model has {}", at(from));
+        assert!((high - at(to)).abs() < 1e-3, "the high corner is {high} high, the model has {}", at(to));
     }
 }

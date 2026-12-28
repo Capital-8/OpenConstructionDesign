@@ -277,7 +277,7 @@ enum IfcDone {
 
 /// Same for a .rvt through its module.
 enum RvtDone {
-    Frames(Arc<Vec<ddc_io::bridge::proto::Frame>>),
+    Frames(Arc<ddc_io::bridge::Frames>),
     Staged(Staged<ddc_io::bridge::Report>),
 }
 
@@ -314,6 +314,11 @@ impl Running {
             Running::Meshes(j) => j.view(STAGES_MESHES, file),
             Running::MeshFile(_, j) => j.view(STAGES_MESH_FILE, file),
         }
+    }
+
+    /// Only a cache is being built: nothing of the person's is lost by stopping.
+    fn may_stop_silently(&self) -> bool {
+        matches!(self, Running::Meshes(_))
     }
 
     fn cancel(&self) {
@@ -392,6 +397,35 @@ impl BigFile {
     }
 
     /// The job stops at its next check; the model stays as it was.
+    /// Whether closing the window would lose the running job's work.
+    pub(crate) fn asks_at_close(&self) -> bool {
+        self.job.as_ref().is_some_and(|j| !j.may_stop_silently())
+    }
+
+    /// Cancels the job and forgets it: its result is not wanted any more.
+    pub(crate) fn stop(&mut self) {
+        self.cancel_job();
+        self.job = None;
+    }
+
+    /// A job that runs until it is cancelled: a mesh build, or else a drawing read.
+    #[cfg(test)]
+    pub(crate) fn stub_job(&mut self, meshes: bool) {
+        fn run<T: Send + 'static>(title: &'static str) -> Job<T> {
+            Job::spawn(title, |c: &Arc<Progress>| {
+                while !c.is_cancelled() {
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                Err("stopped".to_string())
+            })
+        }
+        self.job = Some(if meshes {
+            Running::Meshes(run("job.title.meshes"))
+        } else {
+            Running::Dxf(run("job.title.meshes"))
+        });
+    }
+
     pub fn cancel_job(&self) {
         if let Some(j) = &self.job {
             j.cancel();

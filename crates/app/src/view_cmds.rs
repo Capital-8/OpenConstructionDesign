@@ -350,10 +350,11 @@ pub(crate) fn selection_box(a: &EditorApp) -> Option<ddc_render::Aabb> {
 
 /// The one level all selected elements are on, when it is not the shown one.
 fn other_level(ed: &Editor) -> Option<i64> {
-    let rows = crate::query::rows(ed);
+    let rows = crate::query::plain_rows(ed);
+    let chosen: std::collections::HashSet<_> = ed.selection.iter().collect();
     let mut lv = rows
         .iter()
-        .filter(|r| ed.selection.contains(&r.sel))
+        .filter(|r| chosen.contains(&r.sel))
         .map(|r| r.level);
     let first = lv.next()?;
     (lv.all(|l| l == first) && first != ed.level).then_some(first)

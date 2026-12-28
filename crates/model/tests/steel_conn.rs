@@ -434,3 +434,39 @@ fn a_file_saved_with_the_old_foot_type_key_still_loads() {
     let row = all.iter().find(|(id, _)| *id == ids[0]).expect("row loads");
     assert_eq!(row.1.kind, ConnKind::FootPlate);
 }
+
+#[test]
+fn the_plate_of_a_connection_is_told_from_its_other_parts() {
+    let mut g = gazebo();
+    let bases = g.m.steel_conn_candidates(Some(ConnKind::FootPlate), None).unwrap();
+    let id = g.m.add_steel_conns(&bases).unwrap()[0];
+    let parts = g.m.steel_conn_parts(id).unwrap();
+    let sized: Vec<i64> = parts.iter().copied().filter(|p| g.m.steel_conn_plate(*p).unwrap().is_some()).collect();
+    assert_eq!(sized.len(), 1, "one base plate, no bolt and no weld");
+    assert!(parts.iter().all(|p| g.m.steel_conn_of_part(*p).unwrap() == Some(id)));
+    let (conn, mut spec) = g.m.steel_conn_plate(sized[0]).unwrap().unwrap();
+    assert_eq!(conn, id);
+    spec.params.plate = Some(0.035);
+    g.m.update_steel_conn(id, &spec).unwrap();
+    let name = |m: &Model| m.solid(sized[0]).unwrap().name;
+    assert!(name(&g.m).contains("PL 35x"), "{}", name(&g.m));
+    g.m.undo().unwrap();
+    assert!(!name(&g.m).contains("PL 35x"), "{}", name(&g.m));
+}
+
+/// How long a click on a part of a joint waits in a big frame; the figure is printed.
+#[test]
+fn a_plate_is_found_among_many_members() {
+    let mut g = gazebo();
+    let bases = g.m.steel_conn_candidates(Some(ConnKind::FootPlate), None).unwrap();
+    let id = g.m.add_steel_conns(&bases[..1]).unwrap()[0];
+    let part = g.m.steel_conn_parts(id).unwrap();
+    let col = part.iter().find_map(|p| g.m.steel_conn_plate(*p).unwrap()).unwrap().1.members[0].1;
+    let s = g.m.column(col).unwrap();
+    let more: Vec<_> = (0..5000).map(|k| ColumnSpec { at: (100.0 + f64::from(k % 100), f64::from(k / 100)), ..s.clone() }).collect();
+    g.m.add_columns(&more).unwrap();
+    let t0 = std::time::Instant::now();
+    let found = part.iter().filter(|p| g.m.steel_conn_plate(**p).unwrap().is_some()).count();
+    println!("a part of a joint among 5000 members: {:.1} ms", t0.elapsed().as_secs_f64() * 1e3 / part.len() as f64);
+    assert_eq!(found, 1);
+}

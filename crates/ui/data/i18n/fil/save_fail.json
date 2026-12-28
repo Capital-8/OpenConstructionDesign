@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "Wala na ang folder. Pumili ng ibang folder, o ibalik ito at pindutin ang Subukan muli.",
  "save_fail.cause.offline": "Hindi available ang drive o network folder. Ikonekta ulit ito at pindutin ang Subukan muli, o mag-save sa ibang lugar.",
  "save_fail.cause.too_long": "Masyadong mahaba ang path ng file. Pumili ng mas maikling folder o pangalan ng file.",
- "save_fail.cause.other": "Hindi naisulat ang file: {detail}"
+ "save_fail.cause.other": "Hindi naisulat ang file: {detail}",
+ "save_fail.save_fail.discard": "Isara nang hindi sine-save",
+ "save_fail.save_fail.stay": "Panatilihing bukas ang window",
+ "save_fail.cause.missing_folder": "Wala na ang folder na {folder}. Mag-save sa ibang folder, o ibalik ito at pindutin ang Subukan muli.",
+ "save_fail.cause.other_version": "Binago ng ibang program ang file ng proyekto, at hindi makopya nang hiwalay ang bersyong iyon, kaya walang na-overwrite. Pindutin ang Subukan muli, o i-save sa ibang pangalan."
 }

@@ -917,6 +917,26 @@ fn issues_form_en_ru() {
     issues(Lang::Ru, true);
 }
 
+/// On a short screen the fields scroll and both buttons stay whole inside the window.
+fn issues_form_short(lang: Lang) {
+    let mut app = app_in(lang);
+    let t = |k: &'static str| crate::tr_in(lang, k, &[]);
+    for (name, screen) in QA_SCREENS {
+        let p = probe_on(dialog_id("ag4.issue_new"), screen, |ctx| crate::issues_ui::layout_frame(&mut app, ctx, true));
+        let tag = format!("ag4.issue_new {name} {lang:?}");
+        assert_card(&tag, &p, lang, Some(&t("issues.new.create")), Some(&t("issues.new.title")));
+        let cancel = named(&p, &t("issues.new.cancel")).unwrap_or_else(|| panic!("{tag}: no Cancel"));
+        assert!(p.inner.expect("window").expand(EPS).contains_rect(cancel.rect), "{tag}: Cancel {:?}", cancel.rect);
+    }
+}
+
+#[test]
+fn issues_form_keeps_its_buttons_on_a_short_screen() {
+    for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Th] {
+        crate::with_test_locale(lang, || issues_form_short(lang));
+    }
+}
+
 fn xlsx_preview(lang: Lang) {
     use crate::shell::xlsx_win::XlsxPreview;
     let mut app = app_in(lang);
@@ -1323,25 +1343,6 @@ fn shortcuts_ru() {
     shortcuts(Lang::Ru);
 }
 
-fn fault_list(lang: Lang, n: usize) {
-    let mut app = app_neutral(lang);
-    let p = probe("ri3.faults", |ctx| crate::shell::faults::layout_frame(&mut app, ctx, n));
-    let tag = format!("faults {n} {lang:?}");
-    assert_contract(&tag, &p, false);
-}
-
-#[test]
-fn fault_list_en() {
-    fault_list(Lang::En, 0);
-    fault_list(Lang::En, 12);
-}
-
-#[test]
-fn fault_list_ru() {
-    fault_list(Lang::Ru, 0);
-    fault_list(Lang::Ru, 12);
-}
-
 fn warning_list(lang: Lang, n: usize) {
     let mut app = app_neutral(lang);
     let p = probe("warnings", |ctx| crate::shell::warn::layout_frame(&mut app, ctx, n));
@@ -1361,12 +1362,14 @@ fn warning_list(lang: Lang, n: usize) {
 fn warning_list_en() {
     warning_list(Lang::En, 0);
     warning_list(Lang::En, 10);
+    warning_list(Lang::En, 12);
 }
 
 #[test]
 fn warning_list_ru() {
     warning_list(Lang::Ru, 0);
     warning_list(Lang::Ru, 10);
+    warning_list(Lang::Ru, 12);
 }
 
 fn autosave(lang: Lang) {
@@ -1977,6 +1980,7 @@ fn ai_access(lang: Lang, on: bool) {
         assert!(r.max.x <= inner.max.x + EPS, "{tag}: drafts line past the window");
         let stem = match lang {
             Lang::Ru => "\u{43f}\u{440}\u{438}\u{43c}\u{435}\u{43d}",
+            Lang::Ar => "\u{62a}\u{637}\u{628}\u{651}\u{642}",
             _ => "apply",
         };
         assert!(drafts.contains(stem), "{tag}: the line names the person's apply");
@@ -2887,9 +2891,11 @@ fn xlsx_workspace(lang: Lang) {
     let quiet = XlCase { changes: 30, no_base: false, proposals: 1, issues: 0, long: false };
     let bare = XlCase { proposals: 0, ..quiet };
     let word = if ru {
-        "\u{41a} \u{41f}\u{420}\u{41e}\u{412}\u{415}\u{420}\u{41a}\u{415}"
+        "\u{41a} \u{41f}\u{420}\u{41e}\u{412}\u{415}\u{420}\u{41a}\u{415}".to_string()
+    } else if lang == Lang::En {
+        "TO CHECK".to_string()
     } else {
-        "TO CHECK"
+        crate::tr_in(lang, "xlsx_confirm.to_check", &[("n", "")]).trim().to_uppercase()
     };
     let mut open_boxes = 0;
     for (name, case) in [("heavy", &heavy), ("long", &long)] {
@@ -2897,7 +2903,7 @@ fn xlsx_workspace(lang: Lang) {
         assert_contract(&format!("xlsx_workspace {name} {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
         assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible; {}", xlsx_stack(&p, case.changes));
-        assert!(p.text.iter().any(|t| t.contains(word)), "{lang:?} {name}: no disclosure");
+        assert!(p.text.iter().any(|t| t.contains(&word)), "{lang:?} {name}: no disclosure");
         let cancel = p
             .controls
             .iter()
@@ -2906,7 +2912,8 @@ fn xlsx_workspace(lang: Lang) {
         let apply = p
             .controls
             .iter()
-            .any(|c| c.role == accesskit::Role::Button && c.rect.left() >= cancel.rect.right());
+            .filter(|c| c.role == accesskit::Role::Button)
+            .any(|c| if lang.is_rtl() { c.rect.right() <= cancel.rect.left() } else { c.rect.left() >= cancel.rect.right() });
         assert!(apply, "{lang:?} {name}: Apply is not in the window");
         open_boxes = checkboxes(&p);
     }
@@ -3378,7 +3385,9 @@ fn data_info_columns(lang: Lang) {
             p.spans.iter().filter(|(t, _)| t == label).map(|(_, r)| *r).collect();
         assert!(!spans.is_empty(), "{lang:?}: label {label:?} not drawn");
         for r in spans {
-            assert!(r.right() <= first.left() - EPS, "{lang:?}: label {label:?} at {r:?} runs into the fields");
+            let win = p.inner.expect("window");
+            let (l, field) = (as_read(r, win, lang), as_read(first, win, lang));
+            assert!(l.right() <= field.left() - EPS, "{lang:?}: label {label:?} at {r:?} runs into the fields");
         }
     }
 }
@@ -3998,12 +4007,31 @@ fn closing_note_probe(lang: Lang) {
     }
 }
 
+fn close_job_probe(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let mut first = true;
+    let p = probe_id(modal_id("save.close_job"), |ctx| {
+        crate::project_ui::layout_close_job(&mut app, ctx, first);
+        first = false;
+    });
+    let tag = format!("save.close_job {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_narrow(&tag, &p);
+    let (mut first, mut shown) = (true, true);
+    pressed(egui::Key::Escape, |ctx| {
+        shown = crate::project_ui::layout_close_job(&mut app, ctx, first);
+        first = false;
+    });
+    assert!(!shown, "{tag}: Esc did not keep the window");
+}
+
 fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);
     let mut first = Some(kind);
     let p = probe_id(modal_id("save_fail.save_fail"), |ctx| {
-        let _ = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw);
+        let _ = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw, false);
     });
     let tag = format!("save_fail.save_fail {lang:?} {kind:?}");
     assert_contract(&tag, &p, false);
@@ -4022,7 +4050,7 @@ fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool)
     let mut first = Some(kind);
     let mut open = true;
     pressed(egui::Key::Escape, |ctx| {
-        open = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw)
+        open = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw, false)
     });
     assert!(!open, "{tag}: Esc did not close");
 }
@@ -4034,6 +4062,21 @@ fn save_failed_all(lang: Lang) {
     let long = format!("{} (os error 5)", "C:/very_long_folder_name/".repeat(4));
     save_failed(lang, IoKind::Other, &long, true);
 }
+
+/// At the window's close the dialog has one answer more: none of the four is cut.
+fn save_failed_closing(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let mut first = Some(crate::io_kind::IoKind::Denied);
+    let p = probe_id(modal_id("save_fail.save_fail"), |ctx| {
+        let _ = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), "os error 5", true);
+    });
+    let tag = format!("save_fail.save_fail closing {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_narrow(&tag, &p);
+}
+
+en_ru!(save_failed_closing, save_failed_closing_en, save_failed_closing_ru);
 
 fn damaged_file(lang: Lang, prev: bool, snaps: bool) {
     let cat = Catalog::new(lang);
@@ -4146,6 +4189,7 @@ fn blocking_both(lang: Lang) {
 en_ru!(template_delete_both, template_delete_en, template_delete_ru);
 en_ru!(unsaved_ask, unsaved_ask_en, unsaved_ask_ru);
 en_ru!(closing_note_probe, closing_note_en, closing_note_ru);
+en_ru!(close_job_probe, close_job_en, close_job_ru);
 en_ru!(save_failed_all, save_failed_en, save_failed_ru);
 en_ru!(damaged_all, damaged_file_en, damaged_file_ru);
 en_ru!(changed_figures, changed_figures_en, changed_figures_ru);
@@ -6588,6 +6632,16 @@ fn qa_key_check_reads_keys_and_not_names() {
     }
 }
 
+/// `r` as it lies when the window is read left to right: in Arabic the window is its mirror image,
+/// so a rule about the left and the right side is asked of the image.
+fn as_read(r: egui::Rect, win: egui::Rect, lang: Lang) -> egui::Rect {
+    if !lang.is_rtl() {
+        return r;
+    }
+    let x = |v: f32| win.left() + win.right() - v;
+    egui::Rect::from_min_max(egui::pos2(x(r.right()), r.top()), egui::pos2(x(r.left()), r.bottom()))
+}
+
 /// What every probed window keeps; `primary` is its default action, `title` its title text.
 fn assert_card(tag: &str, p: &Probe, lang: Lang, primary: Option<&str>, title: Option<&str>) {
     assert_contract(tag, p, false);
@@ -7449,8 +7503,8 @@ fn settings_anatomy_at_desktop_widths(lang: Lang) {
             let screen_r = p.screen.expect("screen");
             assert!(screen_r.expand(EPS).contains_rect(win), "{tag}: window leaves the screen");
             assert!(win.expand(EPS).contains_rect(named(&p, &close).expect("close").rect));
-            let x = named(&p, &close).expect("close").rect;
-            let t = p.spans.iter().find(|(s, _)| *s == title).expect("title span").1;
+            let x = as_read(named(&p, &close).expect("close").rect, win, lang);
+            let t = as_read(p.spans.iter().find(|(s, _)| *s == title).expect("title span").1, win, lang);
             assert!(t.center().x < win.center().x, "{tag}: title not on the left {t:?}");
             assert!(x.center().x > win.center().x, "{tag}: close not on the right {x:?}");
             assert!(p.elided.iter().all(|e| *e != title), "{tag}: title cut");
@@ -7498,17 +7552,17 @@ fn recover_anatomy_at_desktop_widths(lang: Lang) {
         let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
         assert_card(&tag, &p, lang, Some(&restore), Some(&title));
         let win = p.inner.expect("window");
-        let r = named(&p, &restore).expect("restore").rect;
+        let r = as_read(named(&p, &restore).expect("restore").rect, win, lang);
         let foot: Vec<_> = p
             .controls
             .iter()
             .filter(|c| c.role == accesskit::Role::Button)
             .filter(|c| (c.rect.center().y - r.center().y).abs() < 4.0)
             .collect();
-        let right = foot.iter().map(|c| c.rect.right()).fold(0.0f32, f32::max);
+        let right = foot.iter().map(|c| as_read(c.rect, win, lang).right()).fold(0.0f32, f32::max);
         assert!((r.right() - right).abs() <= EPS, "{tag}: primary not last on the right {foot:?}");
         let archive = a.sh.cat.t("recover.archive_move");
-        let ar = named(&p, &archive).unwrap_or_else(|| panic!("{tag}: no {archive:?}")).rect;
+        let ar = as_read(named(&p, &archive).unwrap_or_else(|| panic!("{tag}: no {archive:?}")).rect, win, lang);
         assert!(ar.right() < win.center().x, "{tag}: destructive action not on the left {ar:?}");
         assert!(ar.top() >= r.top() - EPS, "{tag}: destructive action above the footer");
     }

@@ -393,6 +393,7 @@ pub struct EditorApp {
     pub mep_browser: crate::mep_browser::MepBrowser,
     pub pointcloud: crate::pointcloud::PcUi,
     pub hvac_values: crate::hvac_values::HvacValues,
+    pub joint_calc: crate::joint_calc_ui::State,
     pub country_values: crate::country_values::CountryValues,
     pub circuit_edit: crate::circuit_edit::CircuitEdit,
     /// "Level" window: (id of the level being edited or None for a new one, name, elevation as text).
@@ -701,6 +702,7 @@ impl EditorApp {
             mep_browser: Default::default(),
             pointcloud: Default::default(),
             hvac_values: Default::default(),
+            joint_calc: Default::default(),
             country_values: Default::default(),
             circuit_edit: Default::default(),
             level_edit: None,
@@ -1023,7 +1025,9 @@ impl EditorApp {
                 ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
             }
             "view.plan" | "view.plan_here" => {
-                if !self.view3d
+                // the view under an AI tab is not on screen: asking for it leaves the tab
+                if !crate::ai::ui::modes::left_tab()
+                    && !self.view3d
                     && self.section.is_none()
                     && crate::sheet_view::active().is_none()
                     && crate::drafting_view::active().is_none()
@@ -1036,6 +1040,14 @@ impl EditorApp {
                 self.section = None;
             }
             "view.3d" => {
+                if !crate::ai::ui::modes::left_tab()
+                    && self.view3d
+                    && self.section.is_none()
+                    && crate::sheet_view::active().is_none()
+                    && crate::drafting_view::active().is_none()
+                {
+                    ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.v3d.already"));
+                }
                 crate::sheet_view::deactivate();
                 crate::drafting_view::deactivate();
                 self.view3d = true;
@@ -1083,6 +1095,9 @@ impl EditorApp {
                 let b = crate::view3d::boxdrag::bounds_of(&sel, &self.scene)
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
+                if b.is_none() && self.view.section_box.is_none() {
+                    self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
+                }
                 self.view.change_cut(|v| v.toggle_section_box(b));
                 self.view3d = true;
                 self.section = None;
@@ -1093,6 +1108,9 @@ impl EditorApp {
                 self.close_open_tab();
             }
             "view.zoom_fit" => {
+                if self.view3d && self.section.is_none() && self.scene.bounds.is_none() {
+                    self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
+                }
                 self.plan.fit(&self.ed);
                 self.view.refit();
                 self.sview.refit();
@@ -1197,6 +1215,10 @@ impl EditorApp {
             props_shown,
             self.prefs.ai_panel_open,
         ];
+        let now = ctx.input(|i| i.time);
+        // a two-letter command counts from its presses, however late a busy machine shows them
+        let mut pressed = std::mem::take(&mut self.input_frames.letters).into_iter();
+        let mut pressed_at = |c: char| pressed.find(|p| p.0 == c).and_then(|p| p.1).map_or(now, |s| now - s);
         if self.modal_up() {
             pane_focus::apply(ctx, panes, true);
             return;
@@ -1205,14 +1227,16 @@ impl EditorApp {
         let typing = ctx.wants_keyboard_input();
         // a window the person works in keeps the keys that would act on the model behind it
         let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
-        let now = ctx.input(|i| i.time);
-        if self.seq.tick(now).is_some() {
+        let events = ctx.input(|i| i.events.clone());
+        let times: Vec<f64> =
+            events.iter().map(|e| crate::key_times::letter(e).map_or(now, &mut pressed_at)).collect();
+        // the second letter may be in this frame, pressed in time
+        if self.seq.tick(times.iter().copied().fold(now, f64::min)).is_some() {
             self.sh.echo.clear();
         }
         if self.seq.pending().is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
-        let events = ctx.input(|i| i.events.clone());
         for (n, ev) in events.iter().cloned().enumerate() {
             let egui::Event::Key {
                 key,
@@ -1245,7 +1269,7 @@ impl EditorApp {
                         self.run(&id);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
-                    if self.seq_key(physical_key.unwrap_or(key), now) {
+                    if self.seq_key(physical_key.unwrap_or(key), times[n]) {
                         self.drop_letters(ctx, &events, n);
                     }
                 }
@@ -1493,9 +1517,6 @@ impl EditorApp {
         }
         self.refresh_faults();
         self.poll_model_state(ctx);
-        if self.faults.open {
-            self.faults_window(ctx);
-        }
         if self.warnings_open {
             self.warnings_window(ctx);
         }

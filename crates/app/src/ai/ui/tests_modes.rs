@@ -318,6 +318,46 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
     assert_eq!(modes::current(), None, "3D opened: the tab gave way");
 }
 
+/// The recent-commands strip in the real Chat tab: a command does not bring it over the
+/// conversation, and from the status bar's button it stands clear of the input.
+#[test]
+fn recent_strip_keeps_off_the_input_of_the_chat_tab() {
+    for size in [(800.0, 520.0), (1000.0, 640.0), (1366.0, 768.0)] {
+        for state in [State::Setup, State::Idle] {
+            let mut sh = tab_in(Lang::De, AiMode::Chat, state);
+            sh.app.run("view.plan");
+            sh.resize(size);
+            sh.settle();
+            // the strip shows for a few seconds after a use it has not seen yet
+            ddc_ui::frecency::note("view.zoom_fit");
+            sh.settle();
+            // on a low drawing area only the status bar's button brings it
+            let low = sh.app.sbar.recent.low;
+            assert_eq!(sh.app.sbar.recent.rect().is_none(), low, "{size:?} {state:?}: over the plan a command brings it");
+            sh.app.run(AiMode::Chat.command());
+            sh.settle();
+            ddc_ui::frecency::note("view.zoom_all");
+            for n in 0..40 {
+                sh.pass(vec![]);
+                let r = sh.app.sbar.recent.rect();
+                assert!(n < 30 || r.is_none(), "{size:?} {state:?}: over the Chat tab at {r:?}");
+            }
+            let button = egui::pos2(20.0, size.1 - 14.0);
+            for _ in 0..12 {
+                sh.pass(vec![egui::Event::PointerMoved(button)]);
+            }
+            let r = sh.app.sbar.recent.rect().expect("the status bar's button brings the strip");
+            let view = sh.app.chrome.fold.canvas.expect("a view area is drawn");
+            assert!(view.contains_rect(r), "{size:?} {state:?}: strip {r:?} outside the view {view:?}");
+            let input: Option<Option<egui::Rect>> = sh.ctx.data(|d| d.get_temp(egui::Id::new("layout.recent_input")));
+            match input.flatten() {
+                Some(i) => assert!(!r.intersects(i), "{size:?} {state:?}: strip {r:?} on the input {i:?}"),
+                None => assert!(state == State::Setup, "{size:?}: the input is not reported"),
+            }
+        }
+    }
+}
+
 /// The AI modes are one segmented switch before the view tabs: a single framed track
 /// holds the three modes and nothing else, so they do not read as three more documents.
 #[test]
@@ -423,8 +463,23 @@ fn one_setup_card_for_the_whole_panel() {
     }
 }
 
+/// The hosted line names what is really sent, and no language still says "only your requests".
+#[test]
+fn the_hosted_line_names_what_is_sent() {
+    let line = Catalog::new(Lang::En).t("ai_modes.privacy.cloud");
+    for part in ["messages", "project data", "pictures", "attached files"] {
+        assert!(line.contains(part), "{part}: {line}");
+    }
+    assert!(!line.starts_with("Only"), "{line}");
+    let old = [(Lang::De, "Nur Ihre Anfragen"), (Lang::Fr, "Seules vos demandes"), (Lang::Ru, "\u{442}\u{43e}\u{43b}\u{44c}\u{43a}\u{43e} \u{432}\u{430}\u{448}\u{438} \u{437}\u{430}\u{43f}\u{440}\u{43e}\u{441}\u{44b}")];
+    for (lang, claim) in old {
+        let t = Catalog::new(lang).t("ai_modes.privacy.cloud");
+        assert!(!t.contains(claim), "{lang:?}: {t}");
+    }
+}
+
 /// A connected panel says where requests go: a local model keeps them on this computer and
-/// the local network, a hosted one only gets the requests; the setup card has its own line.
+/// the local network, a hosted one gets what the assistant reads; the setup card has its own line.
 #[test]
 fn the_status_says_where_requests_go() {
     for lang in [Lang::En, Lang::Ru] {
@@ -1207,6 +1262,74 @@ fn snap_consent_question_holds_an_address_of_any_length() {
         }
     }
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
+/// A line wider than the question is cut at its sides: nothing is allowed while it is.
+#[test]
+fn snap_consent_question_allows_nothing_cut_at_a_side() {
+    // one row of the widest Arabic sign: no scrolling, and wider than the window unless it wraps
+    let name = "\u{FDFD}".repeat(24);
+    let mut sh = Shell::new(Lang::Ar, (1366.0, 768.0));
+    sh.app.prefs.ai_pictures.clear();
+    connect();
+    with(|st| {
+        st.open = true;
+        st.picture_ask = Some((name.clone(), name.clone()));
+    });
+    sh.settle();
+    sh.settle();
+    super::kit::probe::take();
+    let p = sh.pass(vec![]);
+    let yes = Catalog::new(Lang::Ar).t("ai.pictures.allow");
+    let can = super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled);
+    let own = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.ai.pictures.window"));
+    let lines: Vec<_> = p.lines.iter().filter(|l| l.top == Some(own) && !l.hidden).collect();
+    assert!(!lines.is_empty(), "no question");
+    let cut: Vec<_> = lines.iter().filter(|l| l.rect.left() < l.view.left() - 0.5 || l.rect.right() > l.view.right() + 0.5).map(|l| (l.rect, l.view)).collect();
+    assert!(!can || cut.is_empty(), "allowed with text cut at a side: {cut:?}");
+}
+
+/// At the sizes we support every line wraps inside the question, so "Allow" can be reached.
+#[test]
+fn snap_consent_question_allow_is_reached_at_every_supported_size() {
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        for size in [(800.0, 520.0), (1366.0, 768.0)] {
+            for name in [format!("https://{}", "a".repeat(300)), "\u{FDFD}".repeat(24)] {
+                let at = format!("{lang:?} {size:?} {} characters", name.chars().count());
+                let mut sh = Shell::new(lang, size);
+                sh.app.prefs.ai_pictures.clear();
+                connect();
+                with(|st| {
+                    st.open = true;
+                    st.picture_ask = Some((name.clone(), name.clone()));
+                });
+                sh.settle();
+                let window = egui::Id::new("ddc.ai.pictures.window");
+                let Some(w) = sh.ctx.memory(|m| m.area_rect(window)) else {
+                    fails.push(format!("{at}: no question"));
+                    continue;
+                };
+                sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+                for _ in 0..40 {
+                    sh.pass(vec![egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, -400.0),
+                        modifiers: egui::Modifiers::NONE,
+                    }]);
+                }
+                sh.settle();
+                super::kit::probe::take();
+                sh.pass(vec![]);
+                let yes = cat.t("ai.pictures.allow");
+                if !super::kit::probe::take().iter().any(|b| b.label == yes && b.enabled) {
+                    fails.push(format!("{at}: read to its end and Allow is not reached"));
+                }
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
 }
 
 /// Only "Allow" waits until a text that scrolls is read: "No" never does, and a window with

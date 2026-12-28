@@ -9,7 +9,6 @@
   "few": "# upozorenja u modelu. Kliknite za popis.",
   "other": "# upozorenja u modelu. Kliknite za popis."
  },
- "faults.title": "Greške modela: {n}",
  "faults.none": "Nema grešaka ni upozorenja.",
  "faults.cat.wall": "Zid",
  "faults.cat.slab": "Ploča",

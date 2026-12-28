@@ -1466,7 +1466,7 @@ class Tools:
         """
         return self._run("drop_item", {"item": item})
 
-    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -1475,7 +1475,8 @@ class Tools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges
+            whose wall was deleted become free edges; link_walls: floor edges that
+            already lie on a wall axis or face of its level follow that wall
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -1725,12 +1726,13 @@ class Tools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan)
+            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
+            project:0 for the lists of the whole project (text styles and others)
         """
         return self._run("elem_describe", {"ref": ref})
 
     def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
-        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).
+        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -5018,7 +5020,7 @@ class AsyncTools:
         """
         return await self._run("drop_item", {"item": item})
 
-    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -5027,7 +5029,8 @@ class AsyncTools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges
+            whose wall was deleted become free edges; link_walls: floor edges that
+            already lie on a wall axis or face of its level follow that wall
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -5277,12 +5280,13 @@ class AsyncTools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan)
+            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
+            project:0 for the lists of the whole project (text styles and others)
         """
         return await self._run("elem_describe", {"ref": ref})
 
     async def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
-        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).
+        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
 
         Kind: edit; read only: False; registry version 3.
 

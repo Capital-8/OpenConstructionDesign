@@ -459,6 +459,11 @@ fn current_view(ed: &Editor) -> Option<AnnoView> {
     }
 }
 
+/// Every annotation of the view on screen; none where no annotation view is shown.
+pub(crate) fn shown_ids(ed: &Editor) -> Vec<i64> {
+    current_view(ed).map_or_else(Vec::new, |view| items(ed, view).list.iter().map(|i| i.anno.id).collect())
+}
+
 fn in_view(ed: &Editor, view: AnnoView, id: i64) -> bool {
     items(ed, view).list.iter().any(|i| i.anno.id == id)
 }
@@ -491,6 +496,16 @@ pub fn tool_view(ed: &Editor) -> AnnoView {
         Shown::Drafting(id) => AnnoView::Drafting(id),
         _ => AnnoView::Plan(ed.level),
     }
+}
+
+/// A section or elevation is on screen.
+pub(crate) fn in_section(ed: &Editor) -> bool {
+    matches!(current_view(ed), Some(AnnoView::Section(_)))
+}
+
+/// The plan is on screen: not a section, a drafting view or a sheet that hides it.
+pub(crate) fn on_plan(ed: &Editor) -> bool {
+    matches!(current_view(ed), Some(AnnoView::Plan(_)))
 }
 
 /// A drafting view is on screen: the edit tools work on its items alone.
@@ -873,10 +888,12 @@ pub(crate) fn deletable(ed: &Editor) -> Vec<i64> {
         return chosen;
     }
     match current_view(ed) {
-        Some(view) => chosen
-            .into_iter()
-            .filter(|id| in_view(ed, view, *id))
-            .collect(),
+        // read once: a search per id is quadratic on a view with thousands of tags
+        Some(view) => {
+            let shown: std::collections::HashSet<i64> =
+                items(ed, view).list.iter().map(|i| i.anno.id).collect();
+            chosen.into_iter().filter(|id| shown.contains(id)).collect()
+        }
         None => vec![],
     }
 }

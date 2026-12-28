@@ -142,6 +142,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ctx.floor.clean_outline` | api | `clean_outline` | cleans slab outline after preview |
 | `ctx.floor.link_accept` | api | `edit_boundary_links:accept_lost` | accepts lost boundary links |
 | `ctx.floor.link_unlink` | api | `edit_boundary_links:unlink` | unlinks slab boundary edges |
+| `ctx.floor.link_walls` | api | `edit_boundary_links:link_walls` | links existing slab edges to walls |
 | `ctx.floor.shape` | api | `elem_set:slab.shape` | edits slab shape (vertex, point and line elevations, drain) |
 | `ctx.floor.sketch` | api | `update_elements:floor` | edits slab boundary sketch |
 | `ctx.mep.fitting` | api | `insert_mep_fitting` | transition or end cap on one run |
@@ -246,6 +247,7 @@ Every interactive command is one row below, with one of these kinds.
 | `file.save_copy` | file |  | save copy |
 | `file.save_ifc` | api | `export_ifc` | export IFC |
 | `file.save_ifc_as` | api | `export_ifc` | export IFC as |
+| `file.show_kept` | file |  | show the kept version in its folder |
 | `file.versions` | dialog |  | opens version history |
 | `gen.rules` | dialog |  | opens generation rules window; edits go through rule tools |
 | `help.check_update` | session |  | check for update |

@@ -1373,6 +1373,8 @@ pub struct Chunks {
     /// Vertex tables waiting for the queue (`pump` writes them).
     tables: Tables,
     wanted: Vec<Want>,
+    /// Pieces whose build panicked, with the chunk's stamp (0 for a shape level): not tried again.
+    failed: HashSet<(u64, u64)>,
     ready: VecDeque<Ready>,
     jobs: usize,
     /// Start, build time and drawing time of the last pump that left work pending.
@@ -1457,6 +1459,7 @@ impl Default for Chunks {
             occluder_rev: 0,
             denied: HashSet::new(),
             memory_limited: false,
+            failed: HashSet::new(),
             want_rank: HashMap::new(),
             hot: HashSet::new(),
             hot_key: None,
@@ -2504,6 +2507,8 @@ impl Chunks {
     pub fn pump(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let cfg = self.cfg;
         self.denied.clear();
+        // wanted this frame but left out for good: in `denied` for the boxes, counted apart
+        let mut failed = 0usize;
         self.refresh_rows(device);
         let last = self.provoke_last;
         // built data the last frames could not upload is not piled up further
@@ -2524,7 +2529,18 @@ impl Chunks {
                             c.job = None;
                         }
                     }
-                    Done::Protos(v) => {
+                    Done::Failed { key, stamp } => {
+                        self.failed.insert((key, stamp));
+                        if let Some(&i) = self.by_key.get(&key) {
+                            let c = &mut self.list[i as usize];
+                            c.job = c.job.filter(|s| *s != stamp);
+                        }
+                    }
+                    Done::Protos(v, failed) => {
+                        for key in failed {
+                            self.failed.insert((key, 0));
+                            self.mark_level(key, false);
+                        }
                         for (key, a, b) in v {
                             let Some(&(pk, l)) = self.proto_res.get(&key) else {
                                 continue;
@@ -2640,6 +2656,11 @@ impl Chunks {
                     let c = &self.list[i as usize];
                     let key = c.key;
                     let rank = self.want_rank.get(&key).copied().unwrap_or(0.0);
+                    // counted with what is not shown; an edit of the piece gives it a new stamp
+                    if self.failed.contains(&(key, c.stamp)) {
+                        failed += usize::from(self.denied.insert(key));
+                        continue;
+                    }
                     match &c.src {
                         Src::Inst { rows, proto, .. } => {
                             let deq = self.protos.get(proto).map_or(Deq::UNIT, |p| p.deq);
@@ -2720,6 +2741,10 @@ impl Chunks {
                         fresh += 1;
                         continue;
                     }
+                    if self.failed.contains(&(p.keys[l], 0)) {
+                        failed += usize::from(self.denied.insert(p.keys[l]));
+                        continue;
+                    }
                     let waiting = !self.ready.is_empty();
                     if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting, first)) {
                         deferred += 1;
@@ -2776,7 +2801,8 @@ impl Chunks {
         let pending = self.jobs + self.ready.len() + deferred + fresh;
         self.frame.pending = pending;
         self.busy = (pending > 0).then(|| (since, since.elapsed(), drawn.unwrap_or_default()));
-        self.frame.denied = self.denied.len();
+        self.frame.denied = self.denied.len() - failed;
+        self.frame.failed = failed;
         self.frame.memory_limited = self.memory_limited;
         self.frame.uploaded_bytes = uploaded;
         self.frame.gpu_bytes = self.residency.used();

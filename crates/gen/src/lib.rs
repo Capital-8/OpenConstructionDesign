@@ -20,6 +20,7 @@ mod program;
 pub mod project;
 pub mod sample;
 mod stair;
+mod stair_well;
 pub mod station;
 pub mod steel;
 pub mod steel_bridge;

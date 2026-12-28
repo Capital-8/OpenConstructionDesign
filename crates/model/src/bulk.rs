@@ -293,6 +293,15 @@ fn taken(e: rusqlite::Error, what: &str, name: &str) -> Error {
 impl Model {
     /// Applies all edits in one transaction; any error (including geometry) rolls everything back.
     pub fn apply_edits(&mut self, edits: &[Edit]) -> Result<(), Error> {
+        self.apply_edits_with(edits, true)
+    }
+
+    /// For a workbook, which states every wall itself, and for a copy: nothing follows a floor.
+    pub fn apply_edits_as_stated(&mut self, edits: &[Edit]) -> Result<(), Error> {
+        self.apply_edits_with(edits, false)
+    }
+
+    fn apply_edits_with(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
         self.op("wall_bulk_edit", |db| {
             let mut seen = HashSet::new();
             let mut news: Vec<(&str, &str, i64)> = vec![];
@@ -307,6 +316,25 @@ impl Model {
             let mut defs: Option<Vec<crate::ParamDef>> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
             let mut edited_walls = vec![];
+            // walls that follow a floor whose height this batch changes
+            let busy: HashSet<i64> = edits
+                .iter()
+                .filter_map(|e| match e {
+                    Edit::Wall { id, .. } | Edit::WallShape { id, .. } => Some(*id),
+                    Edit::Delete { table: "wall", id } => Some(*id),
+                    _ => None,
+                })
+                .collect();
+            let busy_columns: HashSet<i64> = edits
+                .iter()
+                .filter_map(|e| match e {
+                    Edit::Column { id, .. } | Edit::DeleteColumn(id) => Some(*id),
+                    Edit::Delete { table: "col", id } => Some(*id),
+                    _ => None,
+                })
+                .collect();
+            let mut followed = vec![];
+            let mut note = crate::FloorFollow::default();
             // the undo of each edit by itself: they run newest first, since an edit saves rows as the
             // ones before it left them
             let mut parts = vec![park_renamed(db, Inv::default(), &mut seen, edits)?];
@@ -677,6 +705,44 @@ impl Model {
                         changed(n, "curtain wall", *id)?;
                     }
                     Edit::Slab { id, level, slab_type, offset } => {
+                        let moves = if follow {
+                            crate::floor_follow::plan(db, *id, *level, *offset, &busy, &mut note)?
+                        } else {
+                            vec![]
+                        };
+                        for m in moves {
+                            let new = |t: &str, i: i64| news.iter().any(|n| n.0 == t && n.2 == i);
+                            if new("wall", m.wall) {
+                                continue;
+                            }
+                            inv = snap(db, inv, &mut seen, "wall", "id", m.wall)?;
+                            exec(
+                                db,
+                                "UPDATE wall SET base_offset=?2, height=?3 WHERE id=?1",
+                                params![m.wall, m.base, m.height],
+                            )?;
+                            // a window the batch adds or sets itself keeps what the batch says
+                            let stated = |o: i64| {
+                                new("opening", o)
+                                    || edits.iter().any(|e| matches!(e, Edit::Opening { id, .. } if *id == o))
+                            };
+                            for (o, sill) in m.sills.into_iter().filter(|s| !stated(s.0)) {
+                                inv = snap(db, inv, &mut seen, "opening", "id", o)?;
+                                exec(db, "UPDATE opening SET sill=?2 WHERE id=?1", params![o, sill])?;
+                            }
+                            followed.push(m.wall);
+                        }
+                        let columns = if follow {
+                            crate::floor_follow::plan_columns(
+                                db, *id, *level, *offset, &busy_columns, &mut note,
+                            )?
+                        } else {
+                            vec![]
+                        };
+                        for (column, base) in columns {
+                            inv = snap(db, inv, &mut seen, "col", "id", column)?;
+                            exec(db, "UPDATE col SET base_offset=?2 WHERE id=?1", params![column, base])?;
+                        }
                         inv = snap(db, inv, &mut seen, "slab", "id", *id)?;
                         let n = exec(
                             db,
@@ -772,10 +838,25 @@ impl Model {
                     match e {
                         Edit::Wall { id, .. } | Edit::WallShape { id, .. } => walls.push(*id),
                         Edit::Roof { id, .. } => roofs.push(*id),
+                        Edit::Slab { id, .. } | Edit::SlabBoundary { id, .. } => roofs.push(crate::roof_auto::slab_roof(*id)),
                         _ => {}
                     }
                 }
-                crate::roof_auto::sync_batch(db, Inv::default(), &walls, &new, &roofs)?
+                walls.extend(&followed);
+                let mut synced = Inv::default();
+                for &w in &followed {
+                    let attached: bool = db.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM wall_attach WHERE wall=?1) \
+                         OR EXISTS(SELECT 1 FROM wall_attach_level WHERE wall=?1)",
+                        [w],
+                        |r| r.get(0),
+                    )?;
+                    if attached {
+                        synced = synced.restore(db, "wall", "id", w)?;
+                        crate::cuts::sync_wall(db, w, true)?;
+                    }
+                }
+                synced.then(crate::roof_auto::sync_batch(db, Inv::default(), &walls, &new, &roofs)?)
             } else {
                 Inv::default()
             };
@@ -789,8 +870,17 @@ impl Model {
             for (t, max) in tops {
                 inv.forget_above(t, max);
             }
-            Ok(((), 0, trimmed.then(after).then(undo).then(inv)))
+            Ok((note, 0, trimmed.then(after).then(undo).then(inv)))
         })
+        .map(|note| self.add_floor_follow(note))
+    }
+
+    fn add_floor_follow(&mut self, note: crate::FloorFollow) {
+        self.floor_follow.moved.extend(note.moved);
+        self.floor_follow.partial.extend(note.partial);
+        self.floor_follow.kept.extend(note.kept);
+        self.floor_follow.columns.extend(note.columns);
+        self.floor_follow.columns_kept.extend(note.columns_kept);
     }
 }
 

@@ -1335,3 +1335,112 @@ fn columns_left_out_by_a_full_edge_beam_are_said_with_the_slab() {
     // every column under the slab meets a beam: nothing to say
     assert!(mass_run(&storey(&RC, true).0).edge_slabs.is_empty());
 }
+
+/// A cantilever beam on a column on its pad: load `p` down at the free end, 4 m from the column.
+fn bracket(p: f64) -> (B, i64, i64) {
+    let mut t = bench();
+    let l1 = t.m.add_level("L1", 3.0).unwrap();
+    let ct = t.mtype("HEB 200", Shape::I { h: 0.2, b: 0.2, tw: 0.009, tf: 0.015 });
+    let bt = t.mtype("IPE 300", Shape::I { h: 0.3, b: 0.15, tw: 0.0071, tf: 0.0107 });
+    let s = ColumnSpec {
+        level: t.l0,
+        top_level: Some(l1),
+        member_type: ct,
+        structural: true,
+        at: (0.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let col = t.m.add_column(&s).unwrap();
+    footing(&mut t.m, t.l0, col);
+    let beam = t.beam(bt, (0.0, 0.0, 2.5), (0.0, 4.0, 2.5));
+    let c = t.case("Q", false);
+    t.load(c, "point", &end(beam), "-z", json!({"f": p}));
+    (t, col, beam)
+}
+
+fn joint(t: &mut B, kind: &str, members: Vec<(String, i64)>) -> i64 {
+    let kind = ddc_geom::steel::ConnKind::parse(kind).unwrap();
+    let s = ddc_model::SteelConnSpec { level: t.l0, kind, members, params: Default::default() };
+    t.m.add_steel_conn(&s).unwrap()
+}
+
+/// A brace that stands on the foot of the column gives its force to the node, not to the column.
+#[test]
+fn the_anchors_carry_the_brace_that_ends_at_the_foot() {
+    use ddc_geom::{v3, V3};
+    let p = 10e3;
+    let (mut t, col, _) = bracket(p);
+    let bt = t.m.beams_on(t.l0).unwrap()[0].1.member_type;
+    t.beam(bt, (0.0, 0.0, 0.0), (0.0, 4.0, 2.5));
+    let foot = joint(&mut t, "foot_plate", vec![("column".into(), col)]);
+    let j = ddc_calc::joint::joint_forces(&t.m, foot, None).unwrap();
+    let a = j.sets[0].actions[0];
+    let (f, m) = a.whole.expect("the support is known");
+    assert!((f - v3(0.0, 0.0, -p)).len() < 1e-3, "{f:?}");
+    let left: V3 = m + (a.at - v3(0.0, 4.0, 2.5)).cross(f);
+    assert!(left.len() < 1e-2, "{left:?}");
+    assert!((a.f - f).len() > 0.1 * p, "the brace takes a share the column does not see: {:?}", a.f);
+}
+
+/// A support that only keeps the foot from sliding does not take the load: a strut below does.
+#[test]
+fn a_foot_held_sideways_only_still_gives_its_load_to_the_anchors() {
+    let p = 10e3;
+    let (mut t, col, _) = bracket(p);
+    let bt = t.m.beams_on(t.l0).unwrap()[0].1.member_type;
+    let strut = t.beam(bt, (0.0, 0.0, 0.0), (2.0, 0.0, -3.0));
+    t.sup(&end(strut), "FFFFFF");
+    t.sup(&format!("n:m:column:{col}:start"), "FFPPPP");
+    let foot = joint(&mut t, "foot_plate", vec![("column".into(), col)]);
+    let j = ddc_calc::joint::joint_forces(&t.m, foot, None).unwrap();
+    let (f, _) = j.sets[0].actions[0].whole.expect("something rises from the foot");
+    assert!((f - ddc_geom::v3(0.0, 0.0, -p)).len() < 1e-3, "{f:?}");
+}
+
+#[test]
+fn joint_forces_balance_the_load_of_the_frame() {
+    use ddc_calc::joint::{joint_forces, joint_forces_watched, missing, verdict, JointError, Missing, Verdict};
+    let p = 10e3;
+    let (mut t, col, beam) = bracket(p);
+    let plate = joint(&mut t, "rigid_end_plate", vec![("column".into(), col), ("beam".into(), beam)]);
+    let foot = joint(&mut t, "foot_plate", vec![("column".into(), col)]);
+    let near = |a: ddc_geom::V3, b: ddc_geom::V3, tol: f64| assert!((a - b).len() <= tol, "{a:?} is not {b:?}");
+    let tip = ddc_geom::v3(0.0, 4.0, 2.5);
+    for (id, member) in [(plate, 1), (foot, 0)] {
+        let j = joint_forces(&t.m, id, None).unwrap();
+        assert!(!j.factored && j.sets.len() == 1 && j.sets[0].name == "Q", "{:?}", j.sets);
+        let a = j.sets[0].actions[0];
+        assert_eq!((j.sets[0].actions.len(), a.member), (1, member));
+        near(a.f, ddc_geom::v3(0.0, 0.0, -p), 1e-3);
+        // wherever the frame cuts the member: about the loaded point nothing is left
+        near(a.m + (a.at - tip).cross(a.f), ddc_geom::V3::default(), 1e-2);
+        assert!((a.at - j.conn.node).len() < 0.3, "at the joint: {:?} {:?}", a.at, j.conn.node);
+    }
+    // a combination of a limit state replaces the bare load case
+    let q = t.m.load_cases().unwrap()[0].id;
+    t.combo("U", vec![(q, 1.5)]);
+    let j = joint_forces(&t.m, plate, None).unwrap();
+    assert!(j.factored && j.sets.len() == 1 && j.sets[0].name == "U");
+    near(j.sets[0].actions[0].f, ddc_geom::v3(0.0, 0.0, -1.5 * p), 1e-3);
+    let s = ddc_geom::steel::load::Strengths { shear: Some(2e8), tension: Some(4e8), bearing: Some(5e8), weld: Some(2e8) };
+    let r = j.check(&s);
+    assert_eq!((r.len(), r[0].member), (1, 1));
+    assert!(r[0].bolts[0].set == "U" && r[0].bolts[0].of.tension > 1e4, "{r:?}");
+    assert!(r[0].ratio().unwrap() > 0.0 && r[0].moment > 1.5 * p * 3.5 && !r[0].unmet, "{r:?}");
+    // everything given and nothing over its limit: still not a full check
+    let strong = ddc_geom::steel::load::Strengths { shear: Some(3e9), tension: Some(3e9), bearing: Some(3e9), weld: Some(3e9) };
+    let r = j.check(&strong);
+    assert!(r[0].ratio().unwrap() < 1.0, "{r:?}");
+    assert_eq!((verdict(&r), missing(&r, &strong)), (Verdict::NotFullyChecked, Missing::default()));
+    let weak = ddc_geom::steel::load::Strengths { shear: Some(1e6), weld: None, ..strong };
+    let r = j.check(&weak);
+    assert_eq!((verdict(&r), missing(&r, &weak)), (Verdict::Fails, Missing { weld: true, ..Missing::default() }));
+    // told to stop, the solve gives no forces
+    assert!(joint_forces_watched(&t.m, plate, None, &mut |_, _, _| false).is_err());
+    // without a load case there is nothing to say
+    t.m.delete_load_case(q, "manual").unwrap();
+    assert!(matches!(joint_forces(&t.m, plate, None), Err(JointError::NoLoads)));
+}

@@ -175,7 +175,6 @@
  "recover.archive": "Видалити копію",
  "recover.restored": "Модель відновлено з копії",
  "warn.title": "Попередження · {n}",
- "warn.none": "Попереджень немає",
  "warn.export": "Експорт…",
  "warn.exported": "Попередження збережено: {path}",
  "warn.show": "Показати",

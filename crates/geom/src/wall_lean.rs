@@ -730,6 +730,70 @@ fn lofted_meshes(
     out
 }
 
+/// Walls with top lines (`lines` by wall and layer: u along the axis, height above the base) made as
+/// high as the highest point of these lines, whatever height is drawn: they are joined at one level, and
+/// their faces go on as they lean and taper. A wall that would taper to nothing ends before that.
+pub fn raise(strips: &mut [Strip], leans: &mut [Lean], lines: &[Vec<Vec<(f64, f64)>>]) {
+    let high = strips
+        .iter()
+        .zip(lines)
+        .flat_map(|(s, l)| l.iter().flatten().map(|p| s.base + p.1))
+        .fold(f64::NEG_INFINITY, f64::max);
+    for ((s, l), _) in strips.iter_mut().zip(leans).zip(lines).filter(|(_, x)| !x.is_empty()) {
+        let mut to = high - s.base;
+        if s.height <= 0.0 || to <= 0.0 || to == s.height {
+            continue;
+        }
+        if l.top_scale < 1.0 {
+            to = to.min(s.height * (1.0 - TOP_SCALE.0 / 2.0) / (1.0 - l.top_scale));
+        }
+        *l = Lean::new(l.angle, l.k(to, s.height));
+        s.height = to;
+    }
+}
+
+/// The layer meshes of a straight leaning wall less what lies above the top line of their layer
+/// (`tops` by layer index; a layer without one stays whole). A layer wholly above is left out.
+pub fn cut_tops(st: &Strip, meshes: Vec<(usize, Mesh)>, tops: &[Vec<(f64, f64)>], tol: crate::Tol) -> Vec<(usize, Mesh)> {
+    use crate::csg::Body;
+    let (d, n) = (st.dir(), st.normal());
+    let mut out = vec![];
+    for (li, m) in meshes {
+        let Some(top) = tops.get(li).filter(|t| !t.is_empty()) else {
+            out.push((li, m));
+            continue;
+        };
+        let (mut u, mut far, mut high) = ((top[0].0, top[top.len() - 1].0), 0.0f64, 0.0f64);
+        for p in &m.positions {
+            let q = v2(p.x, p.y) - st.a;
+            u = (u.0.min(q.dot(d)), u.1.max(q.dot(d)));
+            far = far.max(q.dot(n).abs());
+            high = high.max(p.z - st.base);
+        }
+        if top.iter().all(|p| p.1 >= high - 1e-9) {
+            out.push((li, m));
+            continue;
+        }
+        let (first, last) = (top[0].1, top[top.len() - 1].1);
+        let lid = top.iter().map(|p| p.1).fold(high, f64::max) + 1.0;
+        let mut ring = vec![v2(u.0 - 1.0, first)];
+        ring.extend(top.iter().map(|p| v2(p.0, p.1)));
+        ring.extend([v2(u.1 + 1.0, last), v2(u.1 + 1.0, lid), v2(u.0 - 1.0, lid)]);
+        ring.dedup_by(|p, q| (*p - *q).len() < 1e-9);
+        // drawn in the plane of the axis, then stood up: its depth runs to the right of the wall
+        let mut above = loft(&ring, &ring, -far - 1.0, far + 1.0);
+        for p in &mut above.positions {
+            let q = st.a + d * p.x - n * p.z;
+            *p = v3(q.x, q.y, st.base + p.y);
+        }
+        let cut = Body::from_mesh(&m, 0).subtract(&Body::from_mesh(&above, 1), tol).to_mesh();
+        if !cut.triangles.is_empty() {
+            out.push((li, cut));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 #[path = "wall_lean_tests.rs"]
 mod tests;

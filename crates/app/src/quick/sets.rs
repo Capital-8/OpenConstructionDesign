@@ -32,7 +32,11 @@ pub fn sel_key(s: &Sel) -> (String, i64, u32) {
         Sel::Mep(i) => ("mep", i, 0),
         Sel::Comp(i) => ("comp", i, 0),
         Sel::Anno(i) => ("anno", i, 0),
-        Sel::Ext(c, i) => ("ext", i, u32::from(c)),
+        // by name: a kind added to the lists later must not move what a set holds
+        Sel::Ext(c, i) => match crate::editor::structx::kind_of(c) {
+            Some(name) => return (format!("ext.{name}"), i, 0),
+            None => ("ext", i, u32::from(c)),
+        },
         Sel::Body(k, i) => (k.table(), i, 0),
     };
     (k.to_string(), id, n)
@@ -51,7 +55,10 @@ pub fn sel_of(k: &str, id: i64, n: u32) -> Option<Sel> {
         "comp" => Sel::Comp(id),
         "anno" => Sel::Anno(id),
         "ext" => Sel::Ext(u16::try_from(n).ok()?, id),
-        k => Sel::Body(crate::editor::bodies::BodyKind::from_table(k)?, id),
+        k => match k.strip_prefix("ext.") {
+            Some(name) => Sel::Ext(crate::editor::structx::code_of(name)?, id),
+            None => Sel::Body(crate::editor::bodies::BodyKind::from_table(k)?, id),
+        },
     })
 }
 
@@ -160,5 +167,25 @@ mod tests {
         let back = Sets::from_saved(&s.to_saved());
         assert_eq!(back.list, s.list);
         assert_eq!(sel_of("nope", 1, 0), None);
+    }
+
+    /// A set holds the kind's name: its place in the kind lists moves when a kind is added.
+    #[test]
+    fn a_saved_set_names_the_kind_of_a_structural_element() {
+        use crate::editor::structx::{code_of, CORE_BASE, STRUCT_BASE};
+        for name in [ddc_model::STRUCT_KINDS[1], "roof", "ref_plane"] {
+            let s = Sel::Ext(code_of(name).unwrap(), 7);
+            assert_eq!(sel_key(&s), (format!("ext.{name}"), 7, 0));
+            assert_eq!(sel_of(&format!("ext.{name}"), 7, 0), Some(s));
+        }
+        // sets saved before hold the number
+        for c in [STRUCT_BASE + 1, CORE_BASE + 3] {
+            assert_eq!(sel_of("ext", 7, u32::from(c)), Some(Sel::Ext(c, 7)));
+        }
+        // a code outside the lists has no name
+        let other = Sel::Ext(crate::scene_ids::EXT_FITTING, 7);
+        let (k, id, n) = sel_key(&other);
+        assert_eq!(sel_of(&k, id, n), Some(other));
+        assert_eq!(sel_of("ext.no_such_kind", 7, 0), None);
     }
 }

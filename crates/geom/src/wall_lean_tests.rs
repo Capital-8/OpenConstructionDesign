@@ -319,3 +319,67 @@ fn arc_and_straight_wall_meet_at_the_top() {
     assert!(ax.center.len() < 1e-9 && (ax.radius - (5.0 - sh)).abs() < 1e-9);
     assert_eq!(tb[1], 0.0);
 }
+
+/// A leaning wall under a sloped top keeps thickness times the area under the line: the lean
+/// moves every level of it sideways and changes no area. A line above the wall makes it higher.
+#[test]
+fn a_leaning_wall_cut_by_its_top_line_has_the_area_under_the_line() {
+    let st = strip(v2(1.0, 2.0), v2(7.0, 2.0), 0.3, 3.0);
+    for deg in [-20.0f64, 10.0, 35.0] {
+        // (top line, area under it between 0 and 6)
+        let lines = [
+            (vec![(0.0, 1.0), (6.0, 2.5)], 10.5),
+            (vec![(0.0, 1.0), (3.0, 1.0), (3.0, 2.0), (6.0, 2.0)], 9.0),
+            (vec![(0.0, 3.0), (3.0, 4.5), (6.0, 3.0)], 22.5),
+            (vec![(-0.5, 2.0), (6.5, 2.0)], 12.0),
+        ];
+        for (top, area) in lines {
+            let (mut s, mut l) = ([st.clone()], [Lean::new(deg.to_radians(), 1.0)]);
+            raise(&mut s, &mut l, &[vec![top.clone()]]);
+            let ([s], [l]) = (s, l);
+            let base = vec![vec![crate::Profile::new(rect(&s), vec![], Tol::default()).unwrap()]];
+            let whole = layer_meshes(&s, &l, &base, None, &[], Tol::default());
+            let cut = cut_tops(&s, whole, std::slice::from_ref(&top), Tol::default());
+            assert_eq!(cut.len(), 1);
+            let m = &cut[0].1;
+            assert!(close(m.volume(), area * 0.3, 1e-6), "{deg} deg, {top:?}: {} instead of {}", m.volume(), area * 0.3);
+            assert!(Body::from_mesh(m, 0).check_closed(Tol::default()).is_ok(), "{deg} deg, {top:?}");
+            for p in &m.positions {
+                assert!(p.z <= crate::top::height_at(&top, p.x - 1.0) + 1e-6 || top.len() == 4, "{deg} deg, {top:?}: {p:?}");
+            }
+        }
+    }
+}
+
+/// Leaning walls drawn far above their roof are joined at the height of the roof, not at the drawn one.
+#[test]
+fn walls_drawn_above_their_top_lines_come_down_to_them() {
+    let was = [strip(v2(0.0, 0.0), v2(6.0, 0.0), 0.3, 9.0), strip(v2(6.0, 0.0), v2(6.0, 5.0), 0.3, 9.0)];
+    let leans = [Lean::new(0.35, 0.7), Lean::new(0.35, 1.5)];
+    let (mut s, mut l) = (was.clone(), leans);
+    raise(&mut s, &mut l, &[vec![vec![(0.0, 3.0), (3.0, 4.0), (6.0, 3.0)]], vec![vec![(0.0, 3.0), (5.0, 3.0)]]]);
+    for i in 0..2 {
+        assert!(close(s[i].height, 4.0, 1e-12), "wall {i}: {}", s[i].height);
+        assert!(close(l[i].k(2.0, 4.0), leans[i].k(2.0, 9.0), 1e-12), "wall {i} keeps its faces");
+    }
+}
+
+/// Walls that end at a roof are made equally high before they are joined at the top, and each face stays in its plane.
+#[test]
+fn walls_under_a_roof_are_raised_to_one_level_with_their_faces_kept() {
+    let low = strip(v2(0.0, 0.0), v2(6.0, 0.0), 0.3, 3.0);
+    let up = Strip { base: 0.5, height: 2.0, ..strip(v2(6.0, 0.0), v2(6.0, 5.0), 0.3, 2.0) };
+    let was = [low.clone(), up, low.clone(), low];
+    let leans = [Lean::new(0.2, 0.7), Lean::new(-0.1, 1.5), Lean::new(0.2, 1.0), Lean::new(0.0, 0.1)];
+    let (mut s, mut l) = (was.clone(), leans);
+    raise(&mut s, &mut l, &[vec![vec![(0.0, 2.0), (6.0, 5.0)]], vec![vec![(0.0, 1.0), (5.0, 1.0)]], vec![], vec![vec![(0.0, 9.0)]]]);
+    let high = |i: usize| s[i].base + s[i].height;
+    assert!(close(high(0), 9.0, 1e-12) && close(high(1), 9.0, 1e-12), "{} {}", high(0), high(1));
+    assert_eq!((high(2), l[2]), (3.0, leans[2]), "a flat top stays");
+    assert!(high(3) > 3.0 && high(3) < 9.0 && l[3].top_scale > 0.0, "{} {:?}", high(3), l[3]);
+    for i in 0..4 {
+        for z in [0.0, 1.0, 2.5] {
+            assert!(close(l[i].k(z, s[i].height), leans[i].k(z, was[i].height), 1e-12), "wall {i} at {z}");
+        }
+    }
+}

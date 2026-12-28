@@ -526,6 +526,31 @@ fn wall_core_stops_at_the_roof_structure_and_the_finish_follows() {
     m.assert_integrity();
 }
 
+/// A layer named in text only gets its material row: as insulation it stops being the structure.
+#[test]
+fn a_new_material_row_moves_the_wall_core_under_a_roof() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+    let stype = m.add_slab_type("Roof", &[layer("Rafters", 0.15), layer("Fluff", 0.2)]).unwrap();
+    let wtype = m.add_wall_type("W", &[layer("Brick", 0.2), layer("Plaster", 0.02)]).unwrap();
+    let w = m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (10.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wtype, offset0: None })
+        .unwrap();
+    let r = m
+        .add_roof(&RoofSpec { level, slab_type: stype, offset: 3.0, overhang: 0.4, fascia: 0.0, kind: footprint(vec![Some(30.0); 4]) })
+        .unwrap();
+    let core = |m: &Model| at(&m.wall_top_core(w).unwrap().or_else(|| m.wall_top_profile(w).unwrap()).unwrap(), 5.0);
+    let under = |depth: f64| m.roof_geometry(r).unwrap().underside_at(v2(5.0, 0.0), depth).unwrap();
+    let (whole, rafters) = (under(0.35), under(0.15));
+    assert!((core(&m) - whole).abs() < 0.03, "{} vs {whole}", core(&m));
+    m.add_material(&crate::MaterialSpec { conductivity: Some(0.035), ..crate::material_defaults("Fluff") }).unwrap();
+    assert!((core(&m) - rafters).abs() < 0.03, "{} vs {rafters}", core(&m));
+    m.undo().unwrap();
+    assert!((core(&m) - whole).abs() < 0.03, "undone: {} vs {whole}", core(&m));
+    m.assert_integrity();
+}
+
 #[test]
 fn insulation_threshold_is_a_project_setting() {
     let mut m = Model::open(":memory:").unwrap();

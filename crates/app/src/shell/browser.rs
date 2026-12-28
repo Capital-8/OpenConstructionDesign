@@ -1145,7 +1145,8 @@ fn library_nodes(ed: &Editor, c: &Catalog) -> (Vec<Node>, Vec<Pick>) {
     (nodes, picks)
 }
 
-type TreeKey = (u64, i64, usize, Lang);
+/// The last two: the precision the listed sizes are written with.
+type TreeKey = (u64, i64, usize, Lang, usize, usize);
 
 /// Frame tree: SQL and filtering run only when the model or the query changes.
 struct Tree {
@@ -1589,7 +1590,8 @@ pub fn lane_c(
         )
     });
     let force = expand || !q.trim().is_empty();
-    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang);
+    let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
+    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, dec, den);
     let mut tree = match tree {
         Some(t) if t.key == key && t.query == q => t,
         _ => Tree {

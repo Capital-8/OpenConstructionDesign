@@ -56,6 +56,8 @@ pub struct Snapshots(
     std::collections::HashSet<(String, i64)>,
     /// Marked table to the id ranges up to its mark that no row had ([`Snapshots::track_free_ids`]).
     Option<std::collections::HashMap<String, Vec<(i64, i64)>>>,
+    /// Gap rules met by the copies of this batch.
+    pub(crate) crate::gap_rule::GapCopy,
 );
 
 /// Whether id `r` lies in one of the ranges of [`free_ids`].
@@ -110,7 +112,7 @@ impl Snapshots {
 
     /// Batch watermarks known before the batch body runs (tables of `batch_in`).
     pub(crate) fn with_marks(marks: std::collections::HashMap<String, i64>) -> Self {
-        Snapshots(Inv::default(), Default::default(), marks, Default::default(), None)
+        Snapshots(Inv::default(), Default::default(), marks, Default::default(), None, Default::default())
     }
 
     /// For a batch that deletes rows and writes others: SQLite gives a new row the id after the
@@ -256,7 +258,7 @@ impl Snapshots {
 
     /// An empty snapshot set for a single operation outside a batch (each row is snapshotted once).
     pub(crate) fn new() -> Self {
-        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default(), None)
+        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default(), None, Default::default())
     }
 
     pub(crate) fn into_inv(self) -> Inv {
@@ -631,18 +633,27 @@ impl Model {
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
             kind,
-            "level_edit" | "material_edit" | "material_replace" | "host_opening_add" | "host_opening_edit" | "host_opening_delete" | "shaft_add" | "shaft_edit" | "roof_skylight"
+            "level_edit" | "material_add" | "material_edit" | "material_replace" | "host_opening_add" | "host_opening_edit" | "host_opening_delete" | "shaft_add" | "shaft_edit" | "roof_skylight"
                 | "roof_ext" | "roof_join"
         ) || kind.starts_with("slab_")
             || kind.starts_with("shell_")
             || kind.starts_with("freeform_")
         {
-            let shell = [-element];
-            let roofs = if matches!(kind, "shell_add" | "shell_edit") { &shell[..] } else { &[] };
-            crate::roof_auto::sync_batch(&tx, inv, &[], &[], roofs)?
+            let roofs = match kind {
+                "shell_add" | "shell_edit" => vec![-element],
+                "slab_add" | "slab_slope" | "slab_boundary" => vec![crate::roof_auto::slab_roof(element)],
+                // an edited host moves the shells on it: the walls beside them follow at once
+                _ if kind.starts_with("freeform_") => tx
+                    .prepare_cached("SELECT -id FROM shell_elem WHERE host=?1 AND kind='roof'")?
+                    .query_map([element], |r| r.get(0))?
+                    .collect::<Result<Vec<i64>, _>>()?,
+                _ => vec![],
+            };
+            crate::roof_auto::sync_batch(&tx, inv, &[], &[], &roofs)?
         } else {
             inv
         };
+        let inv = crate::roof_auto::curtains_after_op(&tx, kind, &self.tracker, start, inv)?;
         let passes = crate::perf::span("model.op.passes");
         // railings follow the hosts written so far; those of a deleted host go before the cascades
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::edge_host::WATCH);
@@ -666,7 +677,11 @@ impl Model {
         let inv = crate::groups::after_op(&tx, inv)?;
         // outline edges linked to walls follow them in the same step
         let touch = crate::changes::touch_of(&self.tracker);
-        let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
+        let linked = ["wall", "slab_vertex"];
+        let written = crate::changes::tx_rows(&self.tracker, start, &linked);
+        let mut blocked = vec![];
+        let inv = crate::boundary_link::after_op(&tx, &touch, &written, &mut blocked, inv)?;
+        self.floor_follow.blocked.extend(blocked);
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
@@ -721,7 +736,7 @@ impl Model {
         // locks of deleted rows go with them (a reused rowid starts unlocked)
         let inv = if t.any_deleted() {
             pass_ran();
-            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?)
+            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?)
         } else {
             inv
         };
@@ -863,7 +878,8 @@ impl Model {
     ) -> Result<T, Error> {
         // rowid grows monotonically even for tables with a composite key, so a per-table watermark
         // also undoes children added to already existing parents.
-        self.op(kind, |db| {
+        let mut gaps = crate::gap_rule::GapCopy::default();
+        let out = self.op(kind, |db| {
             let mut before = vec![];
             for t in tables {
                 before.push(db.query_row(
@@ -876,6 +892,7 @@ impl Model {
                 tables.iter().map(|t| t.to_string()).zip(before.iter().copied()).collect(),
             );
             let out = f(db, &mut snaps)?;
+            gaps = std::mem::take(&mut snaps.5);
             let mut inv = Inv::default();
             for (t, max) in tables.iter().zip(before).rev() {
                 // a table the batch added no rows to needs no watermark: with dozens of
@@ -894,7 +911,11 @@ impl Model {
                 );
             }
             Ok((out, 0, inv.then(snaps.close(db)?)))
-        })
+        })?;
+        if !gaps.is_empty() {
+            self.gap_copy = gaps;
+        }
+        Ok(out)
     }
 
     /// Operations from here on write their rows but leave the recompute of derived tables

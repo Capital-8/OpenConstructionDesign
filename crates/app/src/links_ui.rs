@@ -34,6 +34,7 @@ mod clash;
 pub mod coord;
 mod derive;
 pub mod load;
+pub mod pick;
 pub mod source;
 #[cfg(test)]
 mod tests;
@@ -57,12 +58,28 @@ type PlaceKey = (Transform, [u64; 3]);
 /// Links up to this many triangles are cut for the plan on the UI thread (well under 16 ms).
 const INLINE_PLAN_TRIS: usize = 20_000;
 
-type PlanCut = (Vec<(V2, V2)>, Vec<SnapWall>);
+/// Plan lines and snaps, each with its element (its place in the link's list).
+type PlanCut = (Vec<(V2, V2)>, Vec<u32>, Vec<SnapWall>, Vec<u32>);
 
 fn plan_of(elems: &[load::Elem], walls: &[load::LinkWall], xf: &Transform, zc: f64) -> PlanCut {
-    let plan = derive::plan_lines(elems, xf, zc);
+    let (mut plan, mut of) = (vec![], vec![]);
+    for (i, e) in elems.iter().enumerate() {
+        plan.extend(derive::plan_lines(std::slice::from_ref(e), xf, zc));
+        of.resize(plan.len(), i as u32);
+    }
     let snaps = derive::snap_walls(walls, &plan, xf, zc);
-    (plan, snaps)
+    // `snap_walls` gives the snaps of the walls in their order, then one per line or none
+    let wall_elem: HashMap<i64, u32> =
+        elems.iter().enumerate().filter(|(_, e)| e.kind == "wall").map(|(i, e)| (e.id, i as u32)).collect();
+    let mut snap_of = vec![];
+    for w in walls {
+        let n = derive::snap_walls(std::slice::from_ref(w), &[], xf, zc).len();
+        snap_of.resize(snap_of.len() + n, wall_elem.get(&w.id).copied().unwrap_or(u32::MAX));
+    }
+    if snaps.len() > snap_of.len() {
+        snap_of.extend_from_slice(&of);
+    }
+    (plan, of, snaps, snap_of)
 }
 
 struct Loaded {
@@ -70,7 +87,9 @@ struct Loaded {
     /// The placement and cut elevation `plan` and `snaps` were built with.
     key: Option<(Transform, f64)>,
     plan: Vec<(V2, V2)>,
+    plan_elem: Vec<u32>,
     snaps: Vec<SnapWall>,
+    snap_elem: Vec<u32>,
     /// 3D groups at the last placement: the same `Arc`s while placement and level are unchanged.
     placed: Mutex<Option<((PlaceKey, Option<u32>), Arc<Vec<ddc_render::Instanced>>)>>,
     /// Plan cut of a big link running off the UI thread, for this position and cut height.
@@ -83,7 +102,9 @@ impl Loaded {
             data,
             key: None,
             plan: vec![],
+            plan_elem: vec![],
             snaps: vec![],
+            snap_elem: vec![],
             placed: Mutex::new(None),
             plan_job: None,
         }
@@ -128,6 +149,8 @@ pub struct State {
     icons: ddc_ui::icons::IconCache,
     clash: Option<(i64, clash::Found)>,
     snaps_dirty: bool,
+    /// What was hidden when the snaps were gathered ([`crate::isolate::Vis::link_key`]).
+    snaps_vis: Option<crate::isolate::LinkKey>,
     /// Links waiting to load (autoload, "reload all").
     queue: VecDeque<i64>,
     /// Watching link files for changes.
@@ -163,8 +186,10 @@ impl State {
     }
 
     /// Number of the link set in 3D (load, unload); host edits do not change it.
-    pub fn rev3d(&self) -> u64 {
-        self.rev3d
+    /// The picked element is drawn apart, so picking counts too.
+    pub fn rev3d(&self, ed: &Editor) -> u64 {
+        let pick = ed.link_pick.map_or(0, |(s, e)| (s << 32) ^ (u64::from(e) + 1));
+        self.rev3d.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ pick
     }
 
     /// Overall link load progress: (done, total) in the current batch; None if nothing is loading.
@@ -231,6 +256,7 @@ pub fn register(a: &mut EditorApp) {
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
+    pick::frame(a);
     let mut st = std::mem::take(&mut a.links);
     if st.open {
         let acts = window(&mut st, a, ctx);
@@ -246,6 +272,25 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if std::mem::take(&mut a.links.arrived) {
         crate::far_note::arrived(a);
     }
+}
+
+/// Links a hand-made model of walls placed at height `dz`, as if its file had been read.
+#[cfg(test)]
+pub(crate) fn link_walls(a: &mut EditorApp, ctx: &egui::Context, segs: &[((f64, f64), (f64, f64))], dz: f64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::modify_tools::tests::walls(&mut ed, segs);
+    let m = std::mem::replace(&mut ed.model, ddc_model::Model::open(":memory:").unwrap());
+    apply(&mut State::default(), a, Act::Add("missing/site.ifc".into()));
+    frame(a, ctx);
+    let id = a.links.list[0].id;
+    a.links.jobs.clear();
+    a.links.errors.clear();
+    a.links.loaded.insert(id, Loaded::new(load::build(m).unwrap()));
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, a, Act::Update(id, Transform { dz, ..Default::default() }, true));
+    a.links = st;
+    a.links.rev3d += 1;
+    frame(a, ctx);
 }
 
 fn unix_now() -> i64 {
@@ -398,13 +443,14 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             continue;
         }
         if ld.data.source.tris <= INLINE_PLAN_TRIS {
-            let (plan, snaps) = plan_of(&ld.data.elems, &ld.data.walls, &l.xf, zc);
-            (ld.plan, ld.snaps, ld.key) = (plan, snaps, Some(want));
+            let (plan, of, snaps, snap_of) = plan_of(&ld.data.elems, &ld.data.walls, &l.xf, zc);
+            (ld.plan, ld.plan_elem, ld.snaps, ld.snap_elem, ld.key) = (plan, of, snaps, snap_of, Some(want));
             changed = true;
             continue;
         }
         // a big link is cut off the UI thread; the previous lines stay until the new ones come
-        if ld.plan_job.as_ref().is_none_or(|j| j.0 != want) {
+        // one cut in flight: each holds a copy of the walls, and the latest one is asked for next
+        if ld.plan_job.is_none() {
             let (tx, rx) = std::sync::mpsc::channel();
             let (elems, walls, xf) = (ld.data.elems.clone(), ld.data.walls.clone(), l.xf);
             #[cfg(target_arch = "wasm32")]
@@ -417,10 +463,15 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         }
         if let Some((k, rx)) = &ld.plan_job {
             match rx.try_recv() {
-                Ok((plan, snaps)) => {
-                    (ld.plan, ld.snaps, ld.key) = (plan, snaps, Some(*k));
+                Ok((plan, of, snaps, snap_of)) => {
+                    // of an older cut height or placement: not drawn, the latest is cut next
+                    if *k == want {
+                        (ld.plan, ld.plan_elem, ld.snaps, ld.snap_elem, ld.key) = (plan, of, snaps, snap_of, Some(*k));
+                        changed = true;
+                    } else {
+                        ctx.request_repaint();
+                    }
                     ld.plan_job = None;
-                    changed = true;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     ctx.request_repaint_after(Duration::from_millis(50));
@@ -437,7 +488,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         st.snaps_dirty = true;
         ctx.request_repaint();
     }
-    sync_snaps(st, &mut a.ed);
+    sync_snaps(st, &mut a.ed, &a.plan.b.vis);
 }
 
 /// The finished link clash check, on the UI thread; a failure is never shown as "no clashes".
@@ -457,8 +508,9 @@ pub(crate) fn clash_done(a: &mut EditorApp, link: i64, res: Result<clash::Found,
 
 /// Snaps of visible links go in a separate tool list (`tool.link_walls`), not in the
 /// host wall snaps: rebuilding those does not overwrite them and does not depend on their count.
-fn sync_snaps(st: &mut State, ed: &mut Editor) {
-    if !st.snaps_dirty {
+fn sync_snaps(st: &mut State, ed: &mut Editor, vis: &crate::isolate::Vis) {
+    let key = vis.link_key();
+    if !st.snaps_dirty && st.snaps_vis.as_ref() == Some(&key) {
         return;
     }
     ed.tool.link_walls = st
@@ -466,22 +518,38 @@ fn sync_snaps(st: &mut State, ed: &mut Editor) {
         .iter()
         .filter(|l| l.visible)
         .filter_map(|l| st.loaded.get(&l.id))
-        .flat_map(|ld| ld.snaps.iter().copied())
+        .flat_map(|ld| {
+            let serial = ld.data.source.serial;
+            let seen = ld.snaps.iter().zip(&ld.snap_elem).filter(move |(_, e)| vis.link_visible((serial, **e)));
+            seen.map(|(s, _)| *s)
+        })
         .collect();
-    st.snaps_dirty = false;
+    (st.snaps_dirty, st.snaps_vis) = (false, Some(key));
 }
 
-/// 3D hook: instance groups of visible loaded links (gray, not selectable), each link is
+/// 3D hook: instance groups of visible loaded links (gray, read only), each link is
 /// its own source: shapes are shared with the load, and a host edit returns the same `Arc`s.
-pub fn groups(st: &State, ed: &Editor) -> Vec<ddc_render::Instanced> {
+/// What `vis` hides is left out; the picked element comes apart in the colour of a selection.
+pub fn groups(st: &State, ed: &Editor, vis: &crate::isolate::Vis) -> Vec<ddc_render::Instanced> {
     if st.loaded.is_empty() {
         return vec![];
     }
     let links = ed.model.links().unwrap_or_default();
     let mut out = vec![];
     for l in links.iter().filter(|l| l.visible) {
-        if let Some(ld) = st.loaded.get(&l.id) {
-            out.extend(ld.groups(l.id, &l.xf, ed.scene_origin(), st.colors.get(&l.id).copied()).iter().cloned());
+        let Some(ld) = st.loaded.get(&l.id) else { continue };
+        let (src, o, color) = (&ld.data.source, ed.scene_origin(), st.colors.get(&l.id).copied());
+        let picked = ed.link_pick.filter(|p| p.0 == src.serial && vis.link_visible(*p)).map(|p| p.1);
+        let (all, how) = (ld.groups(l.id, &l.xf, o, color), (l.id, &l.xf, color));
+        if picked.is_none() && vis.link_whole(src.serial) {
+            out.extend(all.iter().cloned());
+            continue;
+        }
+        out.extend(source::place_some(src, &all, how, o, |e| Some(e) != picked && vis.link_visible((src.serial, e))));
+        if picked.is_some() {
+            let mut one = source::place_some(src, &all, how, o, |e| Some(e) == picked);
+            source::tint(&mut one, pick::COLOR);
+            out.extend(one);
         }
     }
     out
@@ -517,8 +585,8 @@ impl HostBase {
 
 /// The host scene plus link groups at the end of the instance list (host meshes and categories
 /// are untouched; the "show all" frame includes links).
-pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene) -> ddc_render::Scene {
-    let extra = groups(st, ed);
+pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene, vis: &crate::isolate::Vis) -> ddc_render::Scene {
+    let extra = groups(st, ed, vis);
     if extra.is_empty() {
         return sc;
     }
@@ -528,16 +596,26 @@ pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene) -> ddc_render::Sce
     sc.with_instanced(inst)
 }
 
-/// Plan hook: section lines of visible links, thin, halftone, over the plan in `rect`.
-pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Tokens) {
-    let st = &a.links;
-    let shown: Vec<(&Loaded, Option<u32>)> = st
-        .list
+/// The section lines the plan draws, with the colour of their link: of visible links, without
+/// the elements that `vis` hides or an isolation leaves out.
+fn plan_shown<'a>(st: &'a State, vis: &'a crate::isolate::Vis) -> impl Iterator<Item = (V2, V2, Option<u32>)> + 'a {
+    st.list
         .iter()
         .filter(|l| l.visible)
         .filter_map(|l| Some((st.loaded.get(&l.id)?, st.colors.get(&l.id).copied())))
-        .collect();
-    if shown.is_empty() {
+        .flat_map(move |(ld, color)| {
+            let serial = ld.data.source.serial;
+            ld.plan
+                .iter()
+                .zip(&ld.plan_elem)
+                .filter(move |(_, e)| vis.link_visible((serial, **e)))
+                .map(move |(&(p, q), _)| (p, q, color))
+        })
+}
+
+/// Plan hook: section lines of visible links, thin, halftone, over the plan in `rect`.
+pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Tokens) {
+    if a.links.loaded.is_empty() {
         return;
     }
     let painter = ctx
@@ -546,14 +624,12 @@ pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Toke
     let c = rect.center();
     let (cx, cy, s) = (a.plan.center.x, a.plan.center.y, a.plan.scale);
     let to_s = |p: V2| egui::pos2(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
-    let stroke = egui::Stroke::new(1.0, t.text_dim.gamma_multiply(0.55));
-    for (ld, color) in shown {
-        let stroke = color.map_or(stroke, |c| egui::Stroke::new(1.0, coord::window::rgb(c)));
-        for &(p, q) in &ld.plan {
-            let (u, v) = (to_s(p), to_s(q));
-            if rect.intersects(egui::Rect::from_two_pos(u, v)) {
-                painter.line_segment([u, v], stroke);
-            }
+    let plain = egui::Stroke::new(1.0, t.text_dim.gamma_multiply(0.55));
+    for (p, q, color) in plan_shown(&a.links, &a.plan.b.vis) {
+        let stroke = color.map_or(plain, |c| egui::Stroke::new(1.0, coord::window::rgb(c)));
+        let (u, v) = (to_s(p), to_s(q));
+        if rect.intersects(egui::Rect::from_two_pos(u, v)) {
+            painter.line_segment([u, v], stroke);
         }
     }
 }

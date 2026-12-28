@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Ажлын номыг экспортлосны дараа юу болохыг заана",
+ "settings.length_decimals_desc": "Миллиметр дэх бутархайн тэмдгийн дараах цифр оруулах талбарт",
  "settings.area_decimals_desc": "Талбайн аравтын таслалын дараах цифр",
  "settings.volume_decimals_desc": "Эзлэхүүний аравтын таслалын дараах цифр",
  "settings.frac_desc": "Империйн уртын хамгийн бага бутархай",

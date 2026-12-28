@@ -458,6 +458,111 @@ fn a_room_under_a_sloped_roof_gets_a_sloped_roof_surface() {
     both_formats_pass(&e);
 }
 
+/// A room of 7.7 x 5.7 m between 0.3 m walls on the 8 x 6 m axes, under a roof on a level at 3 m.
+fn attic(kind: ddc_model::RoofKind) -> EnergyModel {
+    let mut m = base("Attic");
+    let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+    let tile = m.add_slab_type("tiles", &[layer("Concrete", 0.2)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let dach = m.add_level("Dach", 3.0).unwrap();
+    let ring = [(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let ws: Vec<WallSpec> = (0..4).map(|i| wall(lv, ext, ring[i], ring[(i + 1) % 4])).collect();
+    m.add_walls(&ws).unwrap();
+    room_at(&mut m, lv, (4.0, 3.0));
+    let spec = ddc_model::RoofSpec { level: dach, slab_type: tile, offset: 0.0, overhang: 0.0, fascia: 0.0, kind };
+    m.add_roof(&spec).unwrap();
+    build(&m).unwrap()
+}
+
+/// Wall area, the lowest and the mean corner height of the roof surfaces.
+fn under_roof_figures(e: &EnergyModel) -> (f64, f64, f64) {
+    let area = e.surfaces.iter().filter(|s| s.source.starts_with("wall:")).map(|s| s.area).sum();
+    let z: Vec<f64> = e.surfaces.iter().filter(|s| s.kind == SurfKind::Roof).flat_map(|s| s.poly.iter().map(|p| p[2])).collect();
+    (area, z.iter().fold(f64::INFINITY, |a, b| a.min(*b)), z.iter().sum::<f64>() / z.len() as f64)
+}
+
+#[test]
+fn the_walls_under_a_shed_roof_end_at_it() {
+    let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let e = attic(ddc_model::RoofKind::Arrow { ring, tail: (0.0, 3.0), head: (8.0, 3.0), rise: 2.0 });
+    let (area, _, mid) = under_roof_figures(&e);
+    // two sloped sides of 7.7 m and the ends of 5.7 m all average the height in the middle
+    assert!((area - (2.0 * 7.7 + 2.0 * 5.7) * mid).abs() < 1e-6, "{area} at {mid}");
+    both_formats_pass(&e);
+}
+
+#[test]
+fn a_gable_wall_is_written_up_to_the_ridge() {
+    let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let slopes = vec![Some(30.0), None, Some(30.0), None];
+    let e = attic(ddc_model::RoofKind::Footprint { ring, slopes, mansard: None });
+    let (area, eaves, _) = under_roof_figures(&e);
+    // eaves all round, and on each 5.7 m end a triangle of 2.85 * tan 30 above them
+    let want = (2.0 * 7.7 + 2.0 * 5.7) * eaves + 5.7 * 2.85 * 30f64.to_radians().tan();
+    assert!((area - want).abs() < 1e-6, "{area} for {want}, eaves {eaves}");
+    both_formats_pass(&e);
+}
+
+#[test]
+fn rooms_under_a_gable_a_hip_and_a_flat_roof_have_the_areas_worked_out_by_hand() {
+    let ring = || vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let (t, cos) = (30f64.to_radians().tan(), 30f64.to_radians().cos());
+    // the underside over the inner face of an eaves wall: roof at 3 m, 0.2 m thick, face 0.15 m in
+    let eaves = 3.0 + 0.15 * t - 0.2 / cos;
+    // the room is 7.7 x 5.7 m and 2.7 m high; a gable end adds a triangle of 2.85 * tan 30 up to the ridge
+    let plan = 7.7 * 5.7;
+    let sides = 2.0 * (7.7 + 5.7);
+    let gable = [Some(30.0), None, Some(30.0), None];
+    let footprint = |slopes: [Option<f64>; 4]| ddc_model::RoofKind::Footprint { ring: ring(), slopes: slopes.to_vec(), mansard: None };
+    // a footprint needs a sloped edge, so the flat roof is an arrow that does not rise
+    let flat = ddc_model::RoofKind::Arrow { ring: ring(), tail: (0.0, 0.0), head: (8.0, 0.0), rise: 0.0 };
+    // above the eaves a gable adds a triangular prism 7.7 m long, a hip a solid with a 2 m ridge
+    let ridge = 2.85 * t;
+    for (form, kind, walls, roof, volume) in [
+        ("gable", footprint(gable), sides * eaves + 5.7 * 2.85 * t, plan / cos, plan * eaves + 7.7 * 5.7 * ridge / 2.0),
+        ("hip", footprint([Some(30.0); 4]), sides * eaves, plan / cos, plan * eaves + ridge * 5.7 * (2.0 * 7.7 + 2.0) / 6.0),
+        ("flat", flat, sides * 2.7, plan, plan * 2.7),
+    ] {
+        let e = attic(kind);
+        let sum = |k: fn(&Surface) -> bool| e.surfaces.iter().filter(|s| k(s)).map(|s| s.area).sum::<f64>();
+        let got = (sum(|s| s.source.starts_with("wall:")), sum(|s| s.kind == SurfKind::Roof), e.spaces[0].volume);
+        assert!((got.0 - walls).abs() < 1e-6, "{form}: walls {} for {walls}", got.0);
+        assert!((got.1 - roof).abs() < 1e-6, "{form}: roof {} for {roof}", got.1);
+        assert!((got.2 - volume).abs() < 1e-6, "{form}: volume {} for {volume}", got.2);
+    }
+}
+
+#[test]
+fn a_wall_shared_with_a_flat_room_keeps_the_room_height_in_either_order() {
+    for seeds in [[(2.0, 3.0), (6.0, 3.0)], [(6.0, 3.0), (2.0, 3.0)]] {
+        let mut m = base("Half attic");
+        let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+        let tile = m.add_slab_type("tiles", &[layer("Concrete", 0.2)]).unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let dach = m.add_level("Dach", 3.0).unwrap();
+        let p = [(0.0, 0.0), (4.0, 0.0), (8.0, 0.0), (8.0, 6.0), (4.0, 6.0), (0.0, 6.0)];
+        let mut ws: Vec<WallSpec> = (0..6).map(|i| wall(lv, ext, p[i], p[(i + 1) % 6])).collect();
+        ws.push(wall(lv, ext, p[1], p[4]));
+        m.add_walls(&ws).unwrap();
+        for s in seeds {
+            room_at(&mut m, lv, s);
+        }
+        // a gable over the left room only, its end on the shared wall
+        let ring = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 6.0), (0.0, 6.0)];
+        let slopes = vec![Some(30.0), None, Some(30.0), None];
+        let kind = ddc_model::RoofKind::Footprint { ring, slopes, mansard: None };
+        let spec = ddc_model::RoofSpec { level: dach, slab_type: tile, offset: 0.0, overhang: 0.0, fascia: 0.0, kind };
+        m.add_roof(&spec).unwrap();
+        let e = build(&m).unwrap();
+        let shared: Vec<_> = e.surfaces.iter().filter(|s| s.tilt == 90.0 && matches!(s.boundary, Boundary::Space(_))).collect();
+        assert!(!shared.is_empty());
+        assert!(e.surfaces.iter().any(|s| s.tilt > 1.0 && s.tilt < 89.0), "the gable roof is over the left room");
+        for s in shared {
+            assert_eq!(s.poly.len(), 4, "{seeds:?}: {:?}", s.poly);
+        }
+    }
+}
+
 /// Nothing is made up: without numbers the file says what is missing, element by element.
 #[test]
 fn a_project_without_numbers_says_what_is_missing_and_invents_none() {

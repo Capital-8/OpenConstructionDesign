@@ -395,7 +395,7 @@ fn form_row<R>(
         let lid = ui
             .allocate_ui_with_layout(
                 egui::vec2(LABEL_W, th.d().control),
-                egui::Layout::left_to_right(egui::Align::Center),
+                ddc_ui::widgets::form::row_layout(ui),
                 |ui| {
                     // the cell keeps its width, so every control starts on one x
                     ui.set_min_width(LABEL_W);
@@ -484,7 +484,7 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
                     let r = ui
                         .allocate_ui_with_layout(
                             egui::vec2(cell, th.d().control),
-                            egui::Layout::left_to_right(egui::Align::Center),
+                            ddc_ui::widgets::form::row_layout(ui),
                             |ui| {
                                 ui.set_min_width(cell);
                                 crate::off_why::gate(ui, ok, "no_types", |ui| {

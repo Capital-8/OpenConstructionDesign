@@ -530,6 +530,27 @@ fn walking_starts_where_the_eye_was() {
 }
 
 #[test]
+fn walking_starts_at_eye_height_on_the_current_level() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.set_level(up);
+    r.settle();
+    assert!(r.a.view.camera.eye().z > 5.0, "seen from above");
+    assert!(r.a.run("view.walk"));
+    r.settle();
+    let c = &r.a.view.camera;
+    assert!((c.eye().z - ddc_render::nav::EYE_HEIGHT).abs() < 1e-3, "over the floor of the level: {}", c.eye().z);
+    assert!(c.pitch.abs() < 1e-3, "looks ahead, not down");
+    // leaving and starting again from where one stands moves nothing
+    let was = c.eye();
+    assert!(r.a.run("view.walk"));
+    assert!(r.a.run("view.walk"));
+    r.settle();
+    assert!((r.a.view.camera.eye() - was).length() < 1e-3);
+}
+
+#[test]
 fn hiding_the_category_of_a_column_leaves_the_other_things() {
     let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
     let w = r.walls()[0];
@@ -543,4 +564,230 @@ fn hiding_the_category_of_a_column_leaves_the_other_things() {
     assert!(r.a.view.nav.temp.is_none(), "not the whole class of other things");
     assert!(r.a.run("view.reveal_3d"));
     assert_eq!(r.draws(c, w), (true, true));
+}
+
+impl Rig {
+    /// Every text drawn in the last frame with its place, and every filled plate.
+    fn drawn(&self) -> (Vec<(String, egui::Rect)>, Vec<egui::Rect>) {
+        fn walk(s: &egui::Shape, texts: &mut Vec<(String, egui::Rect)>, plates: &mut Vec<egui::Rect>) {
+            match s {
+                egui::Shape::Text(t) => texts.push((t.galley.text().to_owned(), t.visual_bounding_rect())),
+                egui::Shape::Rect(r) if r.fill.a() > 128 => plates.push(r.rect),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, texts, plates)),
+                _ => {}
+            }
+        }
+        let (mut texts, mut plates) = (vec![], vec![]);
+        self.shapes.iter().for_each(|s| walk(&s.shape, &mut texts, &mut plates));
+        (texts, plates)
+    }
+
+    /// A right click at `at`, then what the app does with it: whether the quick menu opened.
+    fn right_click_opens_menu(&mut self, at: Pos2) -> bool {
+        self.a.quick.menu = None;
+        self.frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            let t = crate::ui_kit::light();
+            self.a.prepare_3d(None, &t);
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                events: vec![Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE }],
+                ..Default::default()
+            };
+            let a = &mut self.a;
+            let _ = self.ctx.run(input, |c| {
+                pre_input(a, c);
+                egui::CentralPanel::default().show(c, |ui| show(ui, &mut a.view, &a.scene, &mut a.ed));
+                let area = a.view.e3.rect.expect("the view was drawn");
+                crate::quick::menu::right_click(a, c, area);
+            });
+        }
+        self.a.quick.menu.is_some()
+    }
+}
+
+#[test]
+fn the_right_click_that_ends_a_chain_opens_no_menu() {
+    let mut r = Rig::new(&[]);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Wall));
+    r.settle();
+    r.click([0.0, 0.0, 0.0]);
+    r.click([4.0, 0.0, 0.0]);
+    let at = r.screen([4.0, 3.0, 0.0]);
+    assert!(!r.right_click_opens_menu(at), "one click, two effects");
+    assert!(r.a.ed.chain().is_empty(), "the chain is over");
+    r.settle();
+    assert!(r.right_click_opens_menu(at), "with no chain the right button is the menu");
+}
+
+#[test]
+fn a_typed_distance_stands_in_the_dimension_and_nowhere_else() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    r.pick(Target::new(Cat::Wall, w));
+    let (from, to) = (r.screen([1.0, 0.0, 3.0]), r.screen([1.7, 0.0, 3.0]));
+    r.frame(vec![Event::PointerMoved(from)]);
+    r.mouse(from, true);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+    }
+    let numbers = |r: &Rig| -> Vec<String> {
+        r.drawn().0.into_iter().map(|t| t.0).filter(|t| t.chars().any(|c| c.is_ascii_digit())).collect()
+    };
+    let before = numbers(&r);
+    r.typed("1500");
+    r.frame(vec![]);
+    let after = numbers(&r);
+    assert_eq!(after.iter().filter(|t| t.contains('▏')).count(), 1, "{after:?}");
+    assert_eq!(after.len(), before.len(), "the typed text replaces the value: {before:?} {after:?}");
+}
+
+#[test]
+fn the_option_bar_leaves_the_view_cube_free() {
+    let mut r = Rig::new(&BOX);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Floor));
+    r.settle();
+    assert!(r.a.view.e3.plan_tool.is_some(), "the plan's floor tool runs on the level");
+    let control = ddc_ui::theme::of(&r.ctx).d().control;
+    let cube = crate::view3d::cube::taken(r.a.view.e3.rect.unwrap(), control);
+    let bars: Vec<_> = r.drawn().1.into_iter().filter(|p| p.width() > 600.0 && p.height() < 300.0).collect();
+    assert!(!bars.is_empty(), "the bar is drawn");
+    // touching the zone is no overlap
+    assert!(bars.iter().all(|b| !b.shrink(1.0).intersects(cube)), "{bars:?} over {cube:?}");
+}
+
+#[test]
+fn the_name_under_the_pointer_has_a_plate() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let at = r.screen([2.0, 0.0, 3.0]);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    let (texts, plates) = r.drawn();
+    let near = egui::Rect::from_min_size(at, egui::vec2(40.0, 40.0));
+    let name = texts.iter().find(|t| near.contains(t.1.min)).unwrap_or_else(|| panic!("no name at {at:?}: {texts:?}"));
+    assert!(plates.iter().any(|p| p.width() < 500.0 && p.contains_rect(name.1)), "{name:?} on the bare model");
+}
+
+/// A long type name in the first row widened the panel, and the rows below were laid out past
+/// its edge.
+#[test]
+fn a_long_column_name_keeps_the_rows_inside_the_panel() {
+    let right = |name: &str| {
+        let mut r = Rig::new(&[]);
+        let c = r.column((2.0, 2.0));
+        r.a.ed.model.sql().execute("UPDATE member_type SET name=?1", [name]).unwrap();
+        r.a.ed.reload().unwrap();
+        r.a.ed.selection = vec![column_sel(c)];
+        (r.a.prefs.onboarded, r.a.prefs.start_screen) = (true, false);
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                ..Default::default()
+            };
+            let a = &mut r.a;
+            let _ = r.ctx.run(input, |c| a.ui(c, None));
+        }
+        let row = crate::ui_kit::probed(&r.ctx, &crate::tr("geom.type", &[])).expect("the type row is drawn");
+        row.right()
+    };
+    let (short, long) = (right("R1"), right("Cast in place reinforced concrete column 400 x 400 C30/37"));
+    assert!((short - long).abs() < 1.0, "the row ends at {long}, with a short name at {short}");
+}
+
+#[test]
+fn a_saved_view_is_renamed_in_place_and_undo_brings_the_name_back() {
+    use crate::view3d::{saved::apply, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    apply(&mut r.a, Action::Save("First".into()));
+    apply(&mut r.a, Action::Save("Second".into()));
+    let first = r.a.ed.model.view3ds().unwrap()[0].0;
+    let was = r.a.ed.model.view3d(first).unwrap();
+    r.a.view.camera.orbit(80.0, 10.0);
+    apply(&mut r.a, Action::Rename(first, "Entrance".into()));
+    r.settle();
+    let mut now = r.a.ed.model.view3d(first).unwrap();
+    assert_eq!(now.name, "Entrance");
+    now.name = was.name.clone();
+    assert_eq!(now, was, "only the name changes, not what the view shows");
+    let names: Vec<String> = r.a.view.nav.saved.iter().map(|v| v.1.clone()).collect();
+    assert!(names.contains(&"Entrance".to_string()) && names.contains(&"Second".to_string()), "{names:?}");
+    assert!(r.a.run("edit.undo"));
+    assert_eq!(r.a.ed.model.view3d(first).unwrap().name, "First");
+}
+
+#[test]
+fn an_element_of_a_linked_model_is_picked_hidden_and_isolated() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let own = r.walls()[0];
+    let (level, top) = (r.a.ed.level, 6.0);
+    // two walls of different length: both lie in one batch of the link
+    crate::links_ui::link_walls(&mut r.a, &r.ctx, &[((0.0, 2.0), (4.0, 2.0)), ((0.0, 5.0), (3.0, 5.0))], top - 3.0);
+    r.settle();
+    let tris = |r: &Rig| -> usize {
+        let of = |g: &&ddc_render::Instanced| g.proto.element == crate::scene_ids::LINK;
+        r.a.scene.instanced.iter().filter(of).map(|g| g.inst.len() * g.proto.triangles.len()).sum()
+    };
+    let host = |r: &Rig| r.a.scene.meshes.iter().any(|m| r.a.ed.sel_of_element(m.element) == Some(Sel::Wall(own)));
+    let all = tris(&r);
+    assert!(all > 0 && host(&r), "both models are drawn");
+    let click = |r: &mut Rig| {
+        r.click([2.0, 2.0, top]);
+        crate::links_ui::frame(&mut r.a, &r.ctx);
+        r.settle();
+    };
+    click(&mut r);
+    assert!(r.a.ed.link_pick.is_some(), "the linked wall is picked");
+    assert!(r.status().contains("site"), "it says whose it is: {}", r.status());
+    assert_eq!(r.a.ed.level, level, "a click on a linked model is no level switch");
+    assert!(r.a.ed.selection.is_empty(), "no edit command gets it");
+    assert_eq!(tris(&r), all, "a picked element is drawn once");
+
+    assert!(r.a.run("mod.hide"));
+    r.settle();
+    let left = tris(&r);
+    assert!(left > 0 && left < all, "one linked wall of two is hidden: {left} of {all}");
+    assert!(host(&r));
+    r.a.plan.b.vis.reset();
+    r.settle();
+    assert_eq!(tris(&r), all);
+
+    click(&mut r);
+    assert!(r.a.run("mod.isolate"));
+    r.settle();
+    assert_eq!(tris(&r), all - left, "only the picked linked wall stays");
+    assert!(!host(&r));
+    r.a.plan.b.vis.reset();
+
+    // isolating an element of this model leaves no linked model around it
+    r.a.ed.selection = vec![Sel::Wall(own)];
+    crate::links_ui::frame(&mut r.a, &r.ctx);
+    assert!(r.a.ed.link_pick.is_none(), "a selection ends the pick");
+    assert!(r.a.run("mod.isolate"));
+    r.settle();
+    assert_eq!(tris(&r), 0);
+    assert!(host(&r));
+}
+
+/// No panel draws Properties here: the sentence about a broken rule does not wait for one.
+#[test]
+fn a_broken_gap_rule_is_named_without_properties() {
+    use crate::gap_ui::{report, tests as gap};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((0.0, 9.0), (4.0, 9.0))]);
+    let keys: Vec<ddc_model::ElKey> = r.a.ed.walls.iter().map(|w| ("wall".to_string(), w.id)).collect();
+    r.a.ed.model.set_gap_rule(&keys[0], &keys[1], ddc_model::GapKind::Max, 1.0).unwrap();
+    r.settle();
+    gap::put(&r.a.ed, &keys[0], gap::fine([0.0; 3], 1.0, 12));
+    gap::put(&r.a.ed, &keys[1], gap::fine([4.0, 0.0, 0.0], 1.0, 12));
+    r.a.ed.status = None;
+    report(&mut r.a.ed, &keys[..1]);
+    assert!(r.a.ed.status.is_none(), "too much work for the window");
+    let named = |r: &Rig| r.a.ed.status.as_ref().is_some_and(|t| t.contains(&crate::gap_ui::name(&keys[0])));
+    let t0 = std::time::Instant::now();
+    while !named(&r) {
+        assert!(t0.elapsed().as_secs() < 60, "never named: {:?}", r.a.ed.status);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        r.frame(vec![]);
+        // the window ticks this each frame with its tasks
+        crate::gap_ui::tick(&mut r.a.ed);
+    }
 }

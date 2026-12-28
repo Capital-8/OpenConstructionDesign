@@ -464,6 +464,22 @@ fn clip_tri(poly: &[V], t: &Tri) -> Vec<V> {
     out
 }
 
+/// Plan area of the roof pieces and the volume between them and a floor at `z0`.
+fn prism(pieces: &[Vec<P3>], z0: f64) -> (f64, f64) {
+    let (mut plan, mut volume) = (0.0, 0.0);
+    for p in pieces {
+        let (mut a, mut v) = (0.0, 0.0);
+        for w in p.windows(2).skip(1) {
+            let tri = ((w[0][0] - p[0][0]) * (w[1][1] - p[0][1]) - (w[1][0] - p[0][0]) * (w[0][1] - p[0][1])) / 2.0;
+            a += tri;
+            v += tri * ((p[0][2] + w[0][2] + w[1][2]) / 3.0 - z0);
+        }
+        plan += a.abs();
+        volume += v.abs();
+    }
+    (plan, volume)
+}
+
 /// The roof of a room under a sloped roof: the outline lifted onto the roof plane (less the
 /// roof's thickness), or one piece for each roof facet when the outline spans several. `None`
 /// when the roof does not cover the room or is level there.
@@ -475,15 +491,10 @@ fn pitched(tris: &[Tri], ring: &[V], thick: f64) -> Option<Vec<Vec<P3>>> {
     if zs.len() != ring.len() {
         return None;
     }
-    let (lo, hi) = zs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, z| (a.0.min(*z), a.1.max(*z)));
-    if hi - lo <= 0.03 {
-        return None;
-    }
     let lift = |q: V, a: f64, b: f64, c: f64| -> P3 { [q.0, q.1, a * q.0 + b * q.1 + c - thick * (1.0 + a * a + b * b).sqrt()] };
-    if let Some([a, b, c]) = fit_plane(ring, &zs) {
-        return (a.hypot(b) > 0.0175).then(|| vec![ring.iter().map(|&q| lift(q, a, b, c)).collect()]);
-    }
+    // the corners alone do not show a ridge: a gable or a hip is as high at all four of them
     let mut out = vec![];
+    let mut tops: Vec<(V, f64)> = vec![];
     for t in tris {
         let n = cross3(sub3(t[1], t[0]), sub3(t[2], t[0]));
         if n[2].abs() < 1e-12 {
@@ -494,13 +505,87 @@ fn pitched(tris: &[Tri], ring: &[V], thick: f64) -> Option<Vec<Vec<P3>>> {
         let mut piece = clip_tri(ring, t);
         piece.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6);
         if piece.len() >= 3 && signed_area(&piece).abs() > 1e-3 {
+            tops.extend(piece.iter().map(|&q| (q, a * q.0 + b * q.1 + c)));
             out.push(piece.iter().map(|&q| lift(q, a, b, c)).collect::<Vec<_>>());
         }
-        if out.len() > 64 {
-            return None;
+    }
+    let (lo, hi) = tops.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, t| (a.0.min(t.1), a.1.max(t.1)));
+    if hi - lo <= 0.03 {
+        return None;
+    }
+    if let Some([a, b, c]) = fit_plane(ring, &zs) {
+        if tops.iter().all(|&(q, z)| (a * q.0 + b * q.1 + c - z).abs() <= 0.03) {
+            return (a.hypot(b) > 0.0175).then(|| vec![ring.iter().map(|&q| lift(q, a, b, c)).collect()]);
         }
     }
-    (!out.is_empty()).then_some(out)
+    (!out.is_empty() && out.len() <= 64).then_some(out)
+}
+
+/// Height of the roof piece over `q`, a point inside it or on its edge.
+fn piece_z(piece: &[P3], q: V) -> Option<f64> {
+    let ring: Vec<V> = piece.iter().map(|p| (p[0], p[1])).collect();
+    let on_edge = (0..ring.len()).any(|i| {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-18)).clamp(0.0, 1.0);
+        (q.0 - a.0 - dx * t).hypot(q.1 - a.1 - dy * t) < 1e-5
+    });
+    if !on_edge && !inside(q, &ring) {
+        return None;
+    }
+    let mut n = [0.0; 3];
+    for i in 0..piece.len() {
+        let c = cross3(sub3(piece[i], piece[0]), sub3(piece[(i + 1) % piece.len()], piece[0]));
+        for (k, v) in c.iter().enumerate() {
+            n[k] += v;
+        }
+    }
+    let p = piece[0];
+    (n[2].abs() > 1e-12).then(|| p[2] - (n[0] * (q.0 - p[0]) + n[1] * (q.1 - p[1])) / n[2])
+}
+
+/// Gives the wall surface `s` the roof over it for its top: a shed side or a gable instead of the
+/// rectangle of the room height. Left as it is where the roof does not stand clear of the floor
+/// and of its openings along the whole wall.
+fn under_roof(s: &mut Surface, pieces: &[Vec<P3>]) {
+    let (a, b) = (s.poly[1], s.poly[2]);
+    let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let u = ((b[0] - a[0]) / len, (b[1] - a[1]) / len);
+    let along = |p: &P3| (p[0] - a[0]) * u.0 + (p[1] - a[1]) * u.1;
+    let mut cuts = vec![0.0, len];
+    for p in pieces.iter().flatten() {
+        let (t, off) = (along(p), (p[0] - a[0]) * u.1 - (p[1] - a[1]) * u.0);
+        if off.abs() < 1e-5 && t > 1e-5 && t < len - 1e-5 {
+            cuts.push(t);
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup_by(|x, y| (*x - *y).abs() < 1e-5);
+    let z_at = |t: f64| -> Option<f64> {
+        let q = (a[0] + u.0 * t, a[1] + u.1 * t);
+        pieces.iter().filter_map(|p| piece_z(p, q)).fold(None, |m: Option<f64>, z| Some(m.map_or(z, |m| m.max(z))))
+    };
+    let Some(mut top) = cuts.iter().map(|&t| z_at(t).map(|z| (t, z))).collect::<Option<Vec<_>>>() else { return };
+    let under = |o: &Opening| o.poly.iter().all(|p| z_at(along(p).clamp(0.0, len)).is_some_and(|z| p[2] <= z + 1e-6));
+    if top.iter().any(|t| t.1 - a[2] < 1e-3) || !s.openings.iter().all(under) {
+        return;
+    }
+    // a point on the straight line between its neighbours is no corner
+    let mut k = 1;
+    while k + 1 < top.len() {
+        let ((t0, z0), (t1, z1), (t2, z2)) = (top[k - 1], top[k], top[k + 1]);
+        if (z1 - z0 - (z2 - z0) * (t1 - t0) / (t2 - t0)).abs() < 1e-6 {
+            top.remove(k);
+        } else {
+            k += 1;
+        }
+    }
+    let at = |(t, z): (f64, f64)| [a[0] + u.0 * t, a[1] + u.1 * t, z];
+    let mut poly = vec![at(top[0]), a, b];
+    poly.extend(top[1..].iter().rev().map(|&p| at(p)));
+    s.height = top.iter().fold(0.0, |m: f64, p| m.max(p.1 - a[2]));
+    s.area = poly_area(&poly);
+    s.poly = poly;
 }
 
 /// A roof surface on a slope: tilt and azimuth of its normal, width across the slope and height
@@ -1006,6 +1091,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     let mut warnings = vec![];
     let mut roof_cache: HashMap<i64, Vec<Tri>> = HashMap::new();
     let mut sloped_rooms = 0;
+    let mut under_volumes = vec![];
 
     // spaces
     let mut rooms = vec![];
@@ -1423,6 +1509,16 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 match pitched_over {
                     Some(pieces) => {
                         sloped_rooms += 1;
+                        // the stated volume is the one the surfaces enclose, where the pieces cover the room
+                        let (plan, volume) = prism(&pieces, z0);
+                        if (plan - signed_area(outer).abs()).abs() < 0.01 {
+                            under_volumes.push((i, volume));
+                        }
+                        // a wall shared with another room is written once for both: it keeps the room height
+                        let own = |s: &&mut Surface| s.space == i && !matches!(s.boundary, Boundary::Space(_));
+                        for s in surfaces.iter_mut().filter(own).filter(|s| s.tilt == 90.0 && s.source.starts_with("wall:")) {
+                            under_roof(s, &pieces);
+                        }
                         for piece in pieces {
                             surfaces.push(sloped(format!("{src}:{}", r.id), i, con, piece));
                         }
@@ -1432,6 +1528,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
             }
         }
     }
+    for (i, volume) in under_volumes {
+        spaces[i].volume = volume;
+    }
     if gaps > 0 {
         warnings.push(format!(
             "{gaps} room outline edges have no wall and no room behind them: they are written as exterior walls of the default wall"
@@ -1439,7 +1538,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     }
     if sloped_rooms > 0 {
         warnings.push(format!(
-            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the walls stay at the room height"
+            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the outer walls and the volume of the room end at the roof"
         ));
     }
     if other_openings > 0 {

@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0} : le dessus n'est pas au-dessus de la base",
  "ai.check.level_host_differs": "Le composant est sur un autre niveau que son hôte ({0})",
  "ai.check.clash": "Collision : {a} et {b}",
+ "ai.check.clash_touch": "Contact : {a} et {b} (longueur de contact, sans chevauchement)",
  "ai.check.opening_no_host": "L'ouverture n'a pas de mur",
  "ai.check.comp_no_host": "Le composant porté par le mur n'a pas de mur",
  "ai.check.opening_outside": "{0} ne tient pas dans son mur",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "La pièce n'est pas fermée par des murs",
  "ai.check.zero_size": "{0} : dimension nulle",
  "ai.check.duplicate": "{0} : éléments au même emplacement",
+ "ai.check.wall_across_opening": "Un mur se trouve dans une ouverture de porte ou de fenêtre",
  "ai.check.wall_overlap": "Des murs se chevauchent le long d'une même ligne",
  "ai.check.param_missing": "Le paramètre {0} est vide sur {1} : {2} éléments",
  "ai.check.room_no_name": "Pièces sans nom : {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "L’escalier arrive sans plancher : le plancher le plus proche est à {0} m",
  "ai.check.wall_in_opening": "Un mur se termine dans {0}",
  "ai.check.grid_clear": "L’axe {0} ne passe par aucun mur ni poteau",
- "ai.check.grid_not_checked": "Axes non vérifiés : le projet contient des maillages importés",
- "ai.check.clash_touch": "Contact : {a} et {b} (longueur de contact, sans chevauchement)"
+ "ai.check.grid_not_checked": "Axes non vérifiés : le projet contient des maillages importés"
 }

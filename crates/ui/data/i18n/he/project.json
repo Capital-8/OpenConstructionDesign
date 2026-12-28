@@ -58,5 +58,6 @@
  "project.repair.saved_file": "העותק נוצר מהקובץ השמור; שינויים שלא נשמרו אינם בו.",
  "project.repair.also": "הוסרו יחד איתם: {list}.",
  "project.repair.checking": "מחפש מספרים פגומים…",
- "project.repair.unchecked": "מספרים בתוך שדות JSON או טקסט ושדות רשות ריקים אינם נבדקים."
+ "project.repair.unchecked": "מספרים בתוך שדות JSON או טקסט ושדות רשות ריקים אינם נבדקים.",
+ "project.outside_kept": "תוכנה אחרת שינתה את קובץ הפרויקט. הגרסה ההיא נשמרה בשם {name}."
 }

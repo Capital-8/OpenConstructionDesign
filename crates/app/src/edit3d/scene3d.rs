@@ -365,6 +365,12 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// Another project: everything built for the old one, handed out to be freed by the caller.
+    pub(crate) fn release(&mut self) -> Cache {
+        let next = Cache { inst: self.inst.fresh(), slot_epoch: self.slot_epoch + 1, ..Default::default() };
+        std::mem::replace(self, next)
+    }
+
     /// Takes over what was composed on a copy of the model at its change `head`, the feed of
     /// instanced meshes with it: its groups are what the composed parts leave out.
     pub(crate) fn adopt(&mut self, mut built: Cache, head: u64) {
@@ -932,6 +938,13 @@ pub fn beam_frame(bm: &ddc_model::BeamSpec, o: SceneOrigin, e: f64, w: f64, h: f
     };
     let off = y * shift(bm.yjust, w) as f32 + up * shift(bm.zjust, h) as f32;
     (a + off, b + off, up)
+}
+
+/// From the middle of the line between a beam's ends to the middle of the beam itself.
+pub fn beam_rise(bm: &ddc_model::BeamSpec) -> Vec3 {
+    let (a, b) = (ddc_geom::v2(bm.a.0, bm.a.1), ddc_geom::v2(bm.b.0, bm.b.1));
+    let d = ddc_geom::arc::edge_mid(a, b, bm.bulge) - (a + b) * 0.5;
+    SceneOrigin::default().at(d.x, d.y, 0.0)
 }
 
 fn beams(ed: &Editor, lv: i64) -> Vec<Part> {

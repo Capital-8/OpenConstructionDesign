@@ -632,7 +632,12 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all = rows::listed_for(&c.ed, Some(filter));
+    // a colouring may be by a stored property of any hit
+    let all = if a["color"].as_str().is_some() {
+        rows::listed_for(&c.ed, Some(filter))
+    } else {
+        rows::listed_to_test(&c.ed, filter, &q.expr)
+    };
     let env = query::Env::tool(&c.ed);
     query::unknown_names(&q.expr, &env)?;
     let f = query::Filter::new(&q.expr, &env);
@@ -678,7 +683,10 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     c.sets.note_unasked(set, unasked);
     let cols = columns(&fields);
     let model = &c.ed.model;
-    let rows_iter = hits.iter().skip(offset).map(|r| {
+    // only the page is completed: a row the filter saw in full has its properties already
+    let page: Vec<&Row> = hits.iter().skip(offset).take(limit).copied().collect();
+    let page = if rows::is_light(&all) { rows::with_stored(model, &page) } else { page.into_iter().cloned().collect() };
+    let rows_iter = page.iter().map(|r| {
         cols.iter()
             .map(|k| cell(model, r, k, &level))
             .collect::<Vec<J>>()
@@ -858,24 +866,28 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .clone();
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all: Rc<Vec<Row>> = rows::listed(&c.ed);
+    let all: Rc<Vec<Row>> = rows::listed_light(&c.ed);
     let by_key: HashMap<(&'static str, i64), &Row> = all
         .iter()
         .map(|r| ((rows::key_of(r).table(), r.id()), r))
         .collect();
     let cols = columns(&set.fields);
     let total = set.keys.len();
-    let rows_iter = set
-        .keys
-        .iter()
-        .skip(at)
-        .map(|k| match by_key.get(&(k.table(), k.id)) {
-            Some(r) => cols
-                .iter()
-                .map(|f| cell(&c.ed.model, r, f, &level))
-                .collect::<Vec<J>>(),
-            None => vec![json!(k.text()), json!("gone")],
-        });
+    // the stored properties of the page's elements only
+    let asked: Vec<&Key> = set.keys.iter().skip(at).take(PAGE).collect();
+    let found: Vec<&Row> = asked.iter().filter_map(|k| by_key.get(&(k.table(), k.id)).copied()).collect();
+    let mut filled = rows::with_stored(&c.ed.model, &found).into_iter();
+    let page: Vec<(&Key, Option<Row>)> = asked
+        .into_iter()
+        .map(|k| (k, by_key.contains_key(&(k.table(), k.id)).then(|| filled.next()).flatten()))
+        .collect();
+    let rows_iter = page.iter().map(|(k, r)| match r {
+        Some(r) => cols
+            .iter()
+            .map(|f| cell(&c.ed.model, r, f, &level))
+            .collect::<Vec<J>>(),
+        None => vec![json!(k.text()), json!("gone")],
+    });
     Ok(fmt::page(c.max_chars, id, total, None, None, &cols, rows_iter, at, PAGE).into())
 }
 

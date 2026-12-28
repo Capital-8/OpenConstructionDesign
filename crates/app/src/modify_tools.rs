@@ -3100,7 +3100,8 @@ pub fn select_first_tip(ed: &Editor, cmd: &str, ru: bool) -> Option<String> {
     }
     // hide and isolate also take the plan grips in focus
     let by_focus = matches!(cmd, "mod.hide" | "mod.isolate" | "mod.delete") && !ed.grip.focus.is_empty();
-    (!by_focus).then(|| crate::tr_lang(ru, "modify_ops.op.select_first", &[]))
+    let by_link = matches!(cmd, "mod.hide" | "mod.isolate") && ed.link_pick.is_some();
+    (!by_focus && !by_link).then(|| crate::tr_lang(ru, "modify_ops.op.select_first", &[]))
 }
 
 /// Toasts the refusal and returns true when `cmd` has no selection to work on.
@@ -3123,11 +3124,21 @@ fn focused(ed: &crate::editor::Editor) -> Vec<crate::isolate::Part> {
     parts
 }
 
+/// The picked element of a linked model, when nothing of this model is selected.
+fn picked_link(ed: &Editor) -> Option<crate::isolate::LinkEl> {
+    ed.link_pick.filter(|_| ed.selection.is_empty() && ed.grip.focus.is_empty())
+}
+
 fn h_hide(a: &mut EditorApp) {
     if refuse_empty(&mut a.ed, "mod.hide") {
         return;
     }
     labels(a);
+    if let Some(e) = picked_link(&a.ed) {
+        a.plan.b.vis.hide_link(e);
+        a.ed.link_pick = None;
+        return;
+    }
     let parts = focused(&a.ed);
     a.plan.b.vis.hide_parts(&a.ed.selection, &parts);
     a.ed.selection.clear();
@@ -3138,6 +3149,10 @@ fn h_isolate(a: &mut EditorApp) {
         return;
     }
     labels(a);
+    if let Some(e) = picked_link(&a.ed) {
+        a.plan.b.vis.isolate_link(e);
+        return;
+    }
     let sel = a.ed.selection.clone();
     let parts = focused(&a.ed);
     a.plan.b.vis.isolate_parts(&a.ed, &sel, &parts);
@@ -3179,13 +3194,24 @@ fn h_filter(a: &mut EditorApp) {
     }
 }
 fn h_select_all(a: &mut EditorApp) {
+    // a section has its own elements: the ones it draws
+    let cut = a.section.filter(|_| !a.view3d && crate::annot_text::in_section(&a.ed));
+    let cut = cut.map_or_else(Vec::new, |id| a.sview.all(&a.ed, id));
     let v = &a.plan.b.vis;
     let ed = &a.ed;
     let solids = if a.view3d { selection::level_solids(ed) } else { vec![] };
     let beside = crate::view_gfx_ui::plans_beside(a);
-    let all: Vec<Sel> = selection::all(ed)
+    // the texts, dimensions and marks of the view on screen, as the selection box takes them
+    let notes = if a.view3d { vec![] } else { crate::annot_text::shown_ids(ed) };
+    let notes = notes.into_iter().map(Sel::Anno);
+    // behind a section, a drafting view or a sheet the plan is hidden: Delete must not reach it
+    let seen = a.view3d || crate::annot_text::on_plan(ed);
+    let model = if seen { selection::all(ed) } else { vec![] };
+    let all: Vec<Sel> = model
         .into_iter()
+        .chain(cut)
         .chain(solids)
+        .chain(notes)
         .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
         .collect();
     if all.is_empty() {

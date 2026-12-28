@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "Mappen findes ikke længere. Vælg en anden mappe, eller gendan den og tryk på Prøv igen.",
  "save_fail.cause.offline": "Drevet eller netværksmappen er ikke tilgængelig. Forbind den igen og tryk på Prøv igen, eller gem et andet sted.",
  "save_fail.cause.too_long": "Filstien er for lang. Vælg en kortere mappe- eller filnavn.",
- "save_fail.cause.other": "Filen kunne ikke skrives: {detail}"
+ "save_fail.cause.other": "Filen kunne ikke skrives: {detail}",
+ "save_fail.save_fail.discard": "Luk uden at gemme",
+ "save_fail.save_fail.stay": "Hold vinduet åbent",
+ "save_fail.cause.missing_folder": "Mappen {folder} findes ikke længere. Gem i en anden mappe, eller gendan den og tryk på Prøv igen.",
+ "save_fail.cause.other_version": "Et andet program har ændret projektfilen, og den version kunne ikke kopieres til side, så intet blev overskrevet. Tryk på Prøv igen, eller gem under et andet navn."
 }

@@ -121,6 +121,7 @@
  "settings.units_desc": "প্রতিটি প্যানেল ও নতুন উপাদানে",
  "settings.units.metric": "মেট্রিক",
  "settings.units.imperial": "ইম্পেরিয়াল",
+ "settings.length_decimals": "দৈর্ঘ্যের দশমিক স্থান",
  "settings.area_decimals": "এলাকার দশমিক",
  "settings.volume_decimals": "আয়তনের দশমিক",
  "settings.frac": "ইঞ্চির ভগ্নাংশ",

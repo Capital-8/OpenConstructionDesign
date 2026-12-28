@@ -121,6 +121,7 @@
  "settings.units_desc": "Di setiap panel dan elemen baru",
  "settings.units.metric": "Metrik",
  "settings.units.imperial": "Imperial",
+ "settings.length_decimals": "Desimal panjang",
  "settings.area_decimals": "Desimal luas",
  "settings.volume_decimals": "Desimal volume",
  "settings.frac": "Pecahan inci",

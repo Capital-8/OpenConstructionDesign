@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "Fail salvestati täielikult, kuid muudatused jäävad salvestamata märgituks ja järgmine salvestus kirjutab need uuesti: {error}",
  "save.warn.use_original": "Seadet ei muudetud, imporditud fail jäi samaks: {error}",
  "save.warn.open_folder": "Kausta ei õnnestunud avada",
- "cmd.file.ifc_replace_original.desc": "Salvestamisel kirjutatakse tagasi algsesse IFC-faili, hoides varukoopiaid; kehtib ainult algsele failile."
+ "cmd.file.ifc_replace_original.desc": "Salvestamisel kirjutatakse tagasi algsesse IFC-faili, hoides varukoopiaid; kehtib ainult algsele failile.",
+ "save.close_job.title": "Töö alles käib",
+ "save.close_job.body": "Akna saab sulgeda, kui töö lõpeb, või töö saab kohe tühistada.",
+ "save.close_job.wait": "Sulge, kui lõpeb",
+ "save.close_job.cancel": "Tühista töö ja sulge"
 }

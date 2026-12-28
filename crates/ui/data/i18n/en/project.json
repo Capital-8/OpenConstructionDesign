@@ -58,5 +58,6 @@
  "project.repair.saved_file": "The copy is made from the file as saved; unsaved changes are not in it.",
  "project.repair.also": "Removed together with them: {list}.",
  "project.repair.checking": "Looking for damaged numbers…",
- "project.repair.unchecked": "Numbers inside JSON or text fields and empty optional fields are not checked."
+ "project.repair.unchecked": "Numbers inside JSON or text fields and empty optional fields are not checked.",
+ "project.outside_kept": "Another program changed the project file. That version is kept as {name}."
 }

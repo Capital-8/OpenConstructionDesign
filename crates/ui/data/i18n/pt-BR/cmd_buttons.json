@@ -14,6 +14,7 @@
  "hint.equipment.place": "Equipamento: escolha o local · Esc para sair",
  "cmd_buttons.table.opened": "Tabela aberta ao lado do modelo",
  "cmd_buttons.circuits.tip": "Abre a lista de circuitos elétricos deste modelo",
+ "cmd_buttons.v3d.already": "Você já está na vista 3D",
  "cmd_buttons.plan.already": "Você já está na vista de planta",
  "cmd_buttons.select_all.none": "Não há nada para selecionar",
  "cmd_buttons.level.above_none": "Não há nível acima",

@@ -404,6 +404,9 @@ impl Spec {
             hi.0 + dx + g,
             hi.1 + dy + g,
         )];
+        for st in &p.l.stairs {
+            crate::stair_well::open_to_arrival(&mut p.l.slab_holes, st);
+        }
         let sx0 = x_stair + SHAFT_INSET;
         for k in 0..self.shafts {
             let y = SHAFT_INSET + k as f64 * (SHAFT_DEPTH + SHAFT_GAP);

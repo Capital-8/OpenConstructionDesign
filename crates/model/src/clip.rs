@@ -806,6 +806,8 @@ pub struct Clip {
     pub loads: Vec<crate::floor_loads::ClipLoad>,
     /// Material rows, their images and mesh materials by name; used by a paste into another project.
     pub materials: Vec<(String, ClipRows)>,
+    /// Gap rules of the elements taken, those to elements outside as well.
+    pub gaps: Vec<crate::GapRule>,
 }
 
 /// (id, ax, ay, bx, by, level) of the host wall.
@@ -873,7 +875,7 @@ impl Clip {
         let tables = |v: &[(String, ClipRows)]| -> J {
             J::Array(v.iter().map(|(n, r)| json!([n, rows_json(r)])).collect())
         };
-        let body = json!({
+        let mut body = json!({
             "project": self.project,
             "base": self.base_level,
             "levels": self.levels.iter().map(|l| json!([l.0, l.1, l.2])).collect::<Vec<_>>(),
@@ -894,6 +896,9 @@ impl Clip {
                 "members": i.members.iter().map(|m| json!([m.0, m.1, m.2])).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
         });
+        if !self.gaps.is_empty() {
+            body["gaps"] = crate::gap_rule::to_json(&self.gaps);
+        }
         format!("{}\n{MARK}{body}", self.describe())
     }
 
@@ -1064,6 +1069,7 @@ impl Clip {
                 Some(v) => serde_json::from_value(v.clone()).ok()?,
                 None => vec![],
             },
+            gaps: body.get("gaps").map(crate::gap_rule::from_json).unwrap_or_default(),
             instances: body
                 .get("instances")?
                 .as_array()?
@@ -3355,6 +3361,7 @@ fn paste_in(
     p.paste_mesh_materials()?;
     let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
     crate::groups::paste_instances(db, snaps, clip, &p, o)?;
+    crate::gap_rule::pasted(db, snaps, &clip.gaps, &p.new_pairs())?;
     p.report.skipped.extend(left);
     Ok(p.report)
 }
@@ -3362,7 +3369,9 @@ fn paste_in(
 impl Model {
     /// Snapshot of the selection with dependent rows; the model file is unchanged.
     pub fn clip_copy(&self, items: &[(&str, i64)]) -> Result<Clip, Error> {
-        snapshot(&self.db, items, SnapOpts { relations: true })
+        let mut clip = snapshot(&self.db, items, SnapOpts { relations: true })?;
+        clip.gaps = crate::gap_rule::of_clip(&self.db, &clip.tables)?;
+        Ok(clip)
     }
 
     /// Snapshot and delete: one undo step.
@@ -3434,6 +3443,22 @@ impl Model {
             }
             crate::constraints::verify(db)?;
             Ok(all)
+        })
+    }
+
+    /// `delete_items` and the annotations of the view, as one step named `kind`.
+    pub fn delete_items_and_annos(
+        &mut self,
+        kind: &str,
+        items: &[(&str, i64)],
+        annos: &[i64],
+    ) -> Result<(), Error> {
+        self.compound(kind, |m| {
+            // before their hosts: deleting an element may take its own annotations with it
+            if !annos.is_empty() {
+                m.delete_annos(annos)?;
+            }
+            m.delete_items(kind, items)
         })
     }
 

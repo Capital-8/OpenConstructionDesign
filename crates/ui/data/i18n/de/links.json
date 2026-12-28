@@ -2,7 +2,7 @@
  "cmd.mgr.link_add": "Verknüpfung hinzufügen…",
  "cmd.mgr.link_reload": "Verknüpfungen neu laden",
  "links.title": "Verknüpfte Modelle",
- "links.readonly": "Nur lesen: Verknüpfungselemente können nicht gewählt oder bearbeitet werden und werden nie ins Modell geschrieben.",
+ "links.readonly": "Nur lesen: Verknüpfungselemente können nicht bearbeitet werden und werden nie ins Modell geschrieben.",
  "links.format_bad": "Nicht unterstütztes Format: .rvt- oder .ifc-Datei verwenden",
  "links.empty": "Noch keine verknüpften Modelle",
  "links.empty_hint": "Eine Verknüpfung zeigt eine andere .rvt- oder .ifc-Datei in dieser Ansicht als schreibgeschützte Referenz.",

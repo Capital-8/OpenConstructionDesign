@@ -7,6 +7,8 @@ use crate::editor::{Editor, Sel};
 use crate::shell::prop_head;
 use crate::ui_kit as kit;
 use ddc_model::{PVal, ParamDef, ParamType};
+use std::collections::HashSet;
+use std::sync::Arc;
 
 /// One parameter over the selection.
 #[derive(Clone)]
@@ -22,42 +24,51 @@ pub struct MRow {
 pub fn targets(ed: &Editor, sels: &[Sel]) -> (String, Vec<(&'static str, i64)>) {
     let refs: Vec<(&'static str, i64)> =
         sels.iter().filter_map(|s| crate::phase_ui::sel_ref(*s)).collect();
-    let cat_of = |r: &(&'static str, i64)| ed.model.category_of(r.0, r.1).ok().flatten();
-    let Some(cat) = refs.iter().find_map(cat_of) else {
+    let cats = ed.model.categories_of(&refs).unwrap_or_default();
+    let Some(cat) = refs.iter().find_map(|r| cats.get(r).copied()) else {
         return (String::new(), vec![]);
     };
-    let out = refs.into_iter().filter(|r| cat_of(r) == Some(cat)).collect();
+    let out = refs.into_iter().filter(|r| cats.get(r) == Some(&cat)).collect();
     (cat.to_string(), out)
 }
 
-/// Rows of the category's parameters over `targets`.
+/// Rows of the category's parameters over `targets`. The values, types and locks are each read
+/// once, not per element.
 pub fn rows(ed: &Editor, cat: &str, targets: &[(&'static str, i64)]) -> Vec<MRow> {
     let defs = ed.model.params_for(cat).unwrap_or_default();
+    if defs.is_empty() {
+        return vec![];
+    }
+    let types = if defs.iter().any(|d| d.spec.per_type) {
+        ed.model.types_of_rows(targets).unwrap_or_default()
+    } else {
+        Default::default()
+    };
+    let locks: HashSet<(String, i64, String)> = ed.model.param_locks().unwrap_or_default().into_iter().collect();
     defs.into_iter()
         .map(|def| {
-            let vals: Vec<Option<PVal>> = targets
-                .iter()
-                .map(|&(k, id)| ed.model.param_value_of(&def, k, id).ok().flatten())
-                .collect();
-            let common = match vals.split_first() {
-                Some((f, rest)) if rest.iter().any(|v| v != f) => None,
-                Some((f, _)) => Some(f.clone()),
-                None => Some(None),
-            };
-            let locked = targets.iter().filter(|&&(k, id)| locked(ed, &def, k, id)).count();
+            let held = ed.model.param_values(def.id).unwrap_or_default();
+            let name = def.spec.name.trim().to_string();
+            let mut common: Option<Option<PVal>> = None;
+            let (mut differs, mut locked) = (false, 0);
+            for &(kind, id) in targets {
+                // the row that holds the value: the type row for a type parameter
+                let at = if def.spec.per_type { types.get(&(kind, id)).copied() } else { Some((kind, id)) };
+                // a type row holds its own value: `kind` names the type table itself
+                let holder = at.or_else(|| ddc_model::PARAM_TYPE_OF.iter().any(|t| t.1 == kind).then_some((kind, id)));
+                let v = holder.and_then(|(k, i)| held.get(&(k.to_string(), i)).cloned());
+                match &common {
+                    Some(f) => differs |= *f != v,
+                    None => common = Some(v),
+                }
+                if !locks.is_empty() && at.is_some_and(|(k, i)| locks.contains(&(k.to_string(), i, name.clone()))) {
+                    locked += 1;
+                }
+            }
+            let common = if differs { None } else { Some(common.flatten()) };
             MRow { def, common, locked }
         })
         .collect()
-}
-
-/// The value is locked on the row that holds it (the type row for a type parameter).
-fn locked(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> bool {
-    let at = if d.spec.per_type {
-        ed.model.type_of(kind, id).ok().flatten().map(|(tk, tid)| (tk.to_string(), tid))
-    } else {
-        Some((kind.to_string(), id))
-    };
-    at.is_some_and(|(k, i)| ed.model.param_locked(&k, i, &d.spec.name).unwrap_or(false))
 }
 
 fn unit_of(d: &ParamDef, u: crate::units::Units) -> &str {
@@ -70,23 +81,23 @@ fn unit_of(d: &ParamDef, u: crate::units::Units) -> &str {
     }
 }
 
+/// What the block shows: model key, selection, category, its elements, its rows.
+type Shown = ((u64, u64), Vec<Sel>, String, Vec<(&'static str, i64)>, Vec<MRow>);
+
 /// Project parameters block of the multi panel; nothing when the category has none.
 pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
-    let (cat, tg) = targets(ed, sels);
-    if tg.is_empty() {
-        return;
-    }
     let rk = ed.cache_key();
-    let ck = egui::Id::new(("ddc.pparam.multi", &tg));
-    let hit = ui.data(|d| d.get_temp::<((u64, u64), Vec<MRow>)>(ck)).filter(|c| c.0 == rk);
-    let rows = match hit {
-        Some(c) => c.1,
-        None => {
-            let r = rows(ed, &cat, &tg);
-            ui.data_mut(|d| d.insert_temp(ck, (rk, r.clone())));
-            r
-        }
-    };
+    let ck = egui::Id::new("ddc.pparam.multi");
+    // read again only for another selection or a changed model, not every frame
+    let hit = ui.data(|d| d.get_temp::<Arc<Shown>>(ck)).filter(|c| c.0 == rk && c.1 == sels);
+    let shown = hit.unwrap_or_else(|| {
+        let (cat, tg) = targets(ed, sels);
+        let rows = if tg.is_empty() { vec![] } else { rows(ed, &cat, &tg) };
+        let shown = Arc::new((rk, sels.to_vec(), cat, tg, rows));
+        ui.data_mut(|d| d.insert_temp(ck, shown.clone()));
+        shown
+    });
+    let (cat, tg, rows) = (shown.2.clone(), &shown.3, shown.4.clone());
     if rows.is_empty() {
         return;
     }
@@ -218,6 +229,35 @@ mod tests {
             .unwrap();
         ed.reload().unwrap();
         pid
+    }
+
+    #[test]
+    fn the_rows_read_as_often_for_many_elements_as_for_few() {
+        let mut ed = room();
+        let pid = mark(&mut ed, ParamType::Text);
+        let wt: i64 = ed.model.sql().query_row("SELECT min(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+        let level = ed.level;
+        let ids: Vec<i64> = (0..200)
+            .map(|i| {
+                let y = 20.0 + i as f64;
+                let spec = ddc_model::WallSpec { a: (0.0, y), b: (3.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+                ed.model.add_wall(&spec).unwrap()
+            })
+            .collect();
+        ed.reload().unwrap();
+        crate::schedule::extra::edit_param_many(&mut ed, pid, &[("wall", ids[0])], "A-1");
+        let sels: Vec<Sel> = ids.iter().map(|i| Sel::Wall(*i)).collect();
+        ed.model.count_sql().unwrap();
+        let mut cost = vec![];
+        for sels in [&sels[..20], &sels[..]] {
+            ddc_model::sql_count::take();
+            let (cat, tg) = targets(&ed, sels);
+            let got = rows(&ed, &cat, &tg);
+            cost.push(ddc_model::sql_count::take().statements);
+            assert_eq!(tg.len(), sels.len());
+            assert_eq!(got[0].common, None, "one wall has a mark, the others none");
+        }
+        assert_eq!(cost[0], cost[1], "not a query per element");
     }
 
     #[test]

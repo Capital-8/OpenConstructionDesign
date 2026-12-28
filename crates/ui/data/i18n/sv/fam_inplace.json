@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Redigera delarna med valfritt verktyg och slutför sedan: varje instans uppdateras",
  "fam_inplace.not_editing": "Ingen familj redigeras",
  "fam_inplace.one_instance": "Välj en familjeinstans",
- "fam_inplace.updated": "Familjen uppdaterad i alla instanser"
+ "fam_inplace.updated": "Familjen uppdaterad i alla instanser",
+ "fam_inplace.save_waits": "Sparandet väntar på ditt svar: alla instanser eller bara denna. Inget stängdes.",
+ "fam_inplace.save_stopped": "Sparandet stoppades: familjeredigeringen är fortfarande öppen. Inget stängdes."
 }

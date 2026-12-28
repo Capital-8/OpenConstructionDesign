@@ -12,5 +12,9 @@
  "save_fail.cause.missing": "Mapa više ne postoji. Odaberite drugu mapu ili je vratite pa pritisnite Pokušaj ponovo.",
  "save_fail.cause.offline": "Pogon ili mrežna mapa nisu dostupni. Ponovno ih povežite i pritisnite Pokušaj ponovo ili spremite drugdje.",
  "save_fail.cause.too_long": "Putanja datoteke je predugačka. Odaberite kraću mapu ili naziv datoteke.",
- "save_fail.cause.other": "Datoteku nije bilo moguće zapisati: {detail}"
+ "save_fail.cause.other": "Datoteku nije bilo moguće zapisati: {detail}",
+ "save_fail.save_fail.discard": "Zatvori bez spremanja",
+ "save_fail.save_fail.stay": "Ostavi prozor otvoren",
+ "save_fail.cause.missing_folder": "Mapa {folder} više ne postoji. Spremite u drugu mapu ili je vratite pa pritisnite Pokušaj ponovo.",
+ "save_fail.cause.other_version": "Drugi je program promijenio datoteku projekta, a tu verziju nije bilo moguće kopirati sa strane, pa ništa nije prebrisano. Pritisnite „Pokušaj ponovo” ili spremite pod drugim nazivom."
 }

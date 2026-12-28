@@ -28,6 +28,10 @@ pub(super) struct SaveFail {
     pub kind: IoKind,
     pub raw: String,
     pub again: Again,
+    /// The save was the last step of closing the window.
+    pub closing: bool,
+    /// Another program's version of the file could not be copied aside.
+    pub foreign: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +39,8 @@ pub(super) enum FailAct {
     SaveAs,
     Retry,
     Close,
+    /// Close the window and give the unsaved work up.
+    Discard,
 }
 
 /// Texts and offered actions for one cause.
@@ -82,6 +88,34 @@ pub fn save_fail_view(c: &Catalog, kind: IoKind, raw: &str) -> FailView {
     }
 }
 
+/// The folder of the save's target, when it is not there any more.
+fn gone_folder(again: &Again) -> Option<&std::path::Path> {
+    let Again::Save(Some(t)) = again else { return None };
+    t.parent().filter(|d| !d.as_os_str().is_empty() && !d.exists())
+}
+
+/// [`save_fail_view`] of this failure: a folder that is gone is named.
+fn view_of(c: &Catalog, f: &SaveFail) -> FailView {
+    let mut view = save_fail_view(c, f.kind, &f.raw);
+    // the close's save was cancelled: nothing failed
+    if f.closing && f.raw.is_empty() {
+        view.body = format!("{}\n\n{}", c.t("save.close_held"), c.t("save_fail.save_fail.kept"));
+        view.retry = true;
+    }
+    if f.foreign {
+        let cause = c.t("save_fail.cause.other_version");
+        view.body = format!("{cause}\n\n{}", c.t("save_fail.save_fail.kept"));
+        view.retry = true;
+    }
+    if let Some(d) = gone_folder(&f.again) {
+        let d = d.display().to_string();
+        let cause = c.tf("save_fail.cause.missing_folder", &[("folder", d.as_str())]);
+        view.body = format!("{cause}\n\n{}", c.t("save_fail.save_fail.kept"));
+        view.retry = true;
+    }
+    view
+}
+
 /// Shows the failure. Whatever waited for the save (a close, an open) does not run.
 pub(super) fn report(a: &mut EditorApp, raw: &str, again: Again) {
     report_as(a, kind_of_text(raw), raw, again);
@@ -89,21 +123,35 @@ pub(super) fn report(a: &mut EditorApp, raw: &str, again: Again) {
 
 /// As `report`, with the cause already read from a typed error.
 pub(super) fn report_as(a: &mut EditorApp, kind: IoKind, raw: &str, again: Again) {
+    let closing = matches!(a.project_ui.after_save, Some(super::Pending::Close));
     super::forget_pending(a);
     a.project_ui.notice = Some(Notice::SaveFailed(SaveFail {
         kind,
         raw: raw.to_string(),
         again,
+        closing,
+        foreign: false,
     }));
 }
 
+/// The save stopped so as not to write over a version from outside that has no copy.
+pub(super) fn report_foreign(a: &mut EditorApp, e: &std::io::Error, target: std::path::PathBuf) {
+    let kind = crate::io_kind::io_kind(e);
+    report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
+    if let Some(Notice::SaveFailed(f)) = &mut a.project_ui.notice {
+        f.foreign = true;
+    }
+}
+
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
-    let view = save_fail_view(&a.sh.cat, f.kind, &f.raw);
-    let retry = view.retry && f.again != Again::Copy;
+    let view = view_of(&a.sh.cat, &f);
+    // at the window's close the cause may be gone by now: free space, a shorter path does not
+    let retry = (view.retry || f.closing) && f.again != Again::Copy;
     let mut pick = None;
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     let m = kit::modal_dialog("save_fail.save_fail", ctx, |ui| {
-        ui.set_width(layout::DIALOG_FORM);
+        let w = if f.closing { layout::DIALOG_TOOL } else { layout::DIALOG_FORM };
+        ui.set_width(w);
         kit::modal_title(ui, view.title.as_str());
         ui.label(RichText::new(view.body.as_str()).color(th.c("text.secondary")));
         ui.add_space(space::SM);
@@ -117,24 +165,44 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
                     ui.ctx().copy_text(f.raw.clone());
                 }
             });
-        kit::dialog_footer(ui, |ui| {
+        let mut answers = |ui: &mut egui::Ui| {
             if kit::primary_action(ui, c.t("save_fail.save_fail.save_as"), None) {
                 pick = Some(FailAct::SaveAs);
             }
             if retry && kit::secondary_button(ui, c.t("save_fail.save_fail.retry")).clicked() {
                 pick = Some(FailAct::Retry);
             }
-            if kit::cancel_button(ui, c.t("save_fail.save_fail.close")).clicked() {
+            let stay = if f.closing { "save_fail.save_fail.stay" } else { "save_fail.save_fail.close" };
+            if kit::cancel_button(ui, c.t(stay)).clicked() {
                 pick = Some(FailAct::Close);
             }
-        });
+        };
+        if f.closing {
+            let discard = |ui: &mut egui::Ui| {
+                kit::secondary_button(ui, c.t("save_fail.save_fail.discard")).clicked()
+            };
+            if kit::dialog_footer_split(ui, discard, &mut answers).0 {
+                pick = Some(FailAct::Discard);
+            }
+        } else {
+            kit::dialog_footer(ui, &mut answers);
+        }
     });
     if pick.is_none() && m.should_close() {
         pick = Some(FailAct::Close);
     }
     match pick {
         None => a.project_ui.notice = Some(Notice::SaveFailed(f)),
-        Some(act) => redo(a, act, f.again, |a: &mut EditorApp| super::pick_save_path(a)),
+        Some(act) => {
+            if f.closing && matches!(act, FailAct::Retry | FailAct::SaveAs) {
+                a.project_ui.after_save = Some(super::Pending::Close);
+            }
+            redo(a, act, f.again, |a: &mut EditorApp| super::pick_save_path(a));
+            // a Save as dialog cancelled, or a save that did not start: nothing waits to close
+            if a.project_ui.job.is_none() {
+                a.project_ui.after_save = None;
+            }
+        }
     }
 }
 
@@ -147,6 +215,10 @@ pub(super) fn redo(
 ) {
     match (act, again) {
         (FailAct::Close, _) => {}
+        (FailAct::Discard, _) => {
+            crate::save::forgive_target(a);
+            super::answer(a, super::Pending::Close, super::Act::Discard);
+        }
         (_, Again::Copy) => super::h_save_copy(a),
         (FailAct::Retry, Again::Save(t)) => {
             super::start_save(a, t);
@@ -222,6 +294,141 @@ mod tests {
 
     fn has_level(a: &EditorApp) -> bool {
         a.ed.model.level_list().unwrap().iter().any(|l| l.1 == "rl5")
+    }
+
+    /// Neither place takes the copy while the window closes: it stays, and both versions live.
+    #[test]
+    fn closing_over_a_version_with_no_copy_keeps_both() {
+        let (mut a, d) = app("unkept");
+        let own = d.join("house.ddc");
+        save(&mut a, &own);
+        std::fs::write(&own, b"from another machine").unwrap();
+        edit(&mut a);
+        crate::project::keep_fails_at("beside data");
+        super::super::save_then_close(&mut a, own.clone());
+        crate::project::keep_fails_at("");
+        assert!(
+            matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing && f.foreign),
+            "the window says why it stays"
+        );
+        assert!(!a.project_ui.close_now);
+        assert!(unsaved(&a).project() && has_level(&a));
+        assert_eq!(std::fs::read(&own).unwrap(), b"from another machine");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Another program holds the file while the window closes.
+    #[cfg(windows)]
+    #[test]
+    fn a_held_file_keeps_the_closing_window_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (mut a, d) = app("close-held");
+        let p = d.join("p.ddc");
+        edit(&mut a);
+        save(&mut a, &p);
+        crate::save::owe_target(&mut a);
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        let ctx = egui::Context::default();
+        assert!(crate::save::hold_close(&mut a, &ctx), "the close waits for the save");
+        settle(&mut a);
+        assert!(!a.project_ui.close_now);
+        assert!(matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing));
+        redo(&mut a, FailAct::Discard, Again::Save(None), |_| None);
+        assert!(a.project_ui.close_now, "closing without saving is offered");
+        drop(held);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The closing save was cancelled: closing again offers to close without saving.
+    #[cfg(windows)]
+    #[test]
+    fn closing_after_a_cancelled_save_asks() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (mut a, d) = app("close-cancelled");
+        let p = d.join("p.ddc");
+        edit(&mut a);
+        save(&mut a, &p);
+        crate::save::owe_target(&mut a);
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        let ctx = egui::Context::default();
+        assert!(crate::save::hold_close(&mut a, &ctx));
+        match &a.project_ui.job {
+            Some(super::super::Running::Save(s)) => s.job.cancel(),
+            _ => panic!("the save runs as a job"),
+        }
+        settle(&mut a);
+        assert!(failure(&a).is_none(), "a cancel is not a failure");
+        assert!(crate::save::hold_close(&mut a, &ctx));
+        assert!(matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing));
+        drop(held);
+        a.project_ui.notice = None;
+        crate::save::close_was_cancelled(&mut a);
+        save(&mut a, &p);
+        crate::save::hold_close(&mut a, &ctx);
+        settle(&mut a);
+        assert!(failure(&a).is_none(), "saved since: the close does not ask");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A long job does not lock the window open: cancel it and close.
+    #[test]
+    fn closing_under_a_long_job_asks_and_can_close() {
+        let (mut a, d) = app("close-job");
+        a.big.stub_job(false);
+        let ctx = egui::Context::default();
+        assert!(super::super::close_asked(&mut a, &ctx));
+        assert_eq!(a.project_ui.job_close, Some(false), "asked, not just held");
+        super::super::job_close_act(&mut a, &ctx, super::super::JobClose::Cancel);
+        assert!(!super::super::close_asked(&mut a, &ctx));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A mesh build loses nothing when stopped: closing does not ask about it.
+    #[test]
+    fn closing_under_a_mesh_build_does_not_ask() {
+        let (mut a, d) = app("close-meshes");
+        a.big.stub_job(true);
+        assert!(!super::super::close_asked(&mut a, &egui::Context::default()));
+        assert_eq!(a.project_ui.job_close, None);
+        assert!(!a.big.busy(), "a Save from the unsaved prompt is not refused");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The export target still owed is written, after "Cancel and close" and under a silent job.
+    #[test]
+    fn the_target_is_written_when_a_job_is_stopped_to_close() {
+        for meshes in [false, true] {
+            let (mut a, d) = app(if meshes { "target-meshes" } else { "target-cancel" });
+            edit(&mut a);
+            save(&mut a, &d.join("p.ddc"));
+            crate::save::owe_target(&mut a);
+            a.big.stub_job(meshes);
+            let ctx = egui::Context::default();
+            assert!(super::super::close_asked(&mut a, &ctx));
+            if !meshes {
+                super::super::job_close_act(&mut a, &ctx, super::super::JobClose::Cancel);
+                assert!(super::super::close_asked(&mut a, &ctx), "waits for the write");
+            }
+            assert!(matches!(a.project_ui.job, Some(super::super::Running::Save(_))));
+            settle(&mut a);
+            assert!(a.project_ui.close_now);
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
+    #[test]
+    fn a_missing_folder_is_named() {
+        let gone = std::env::temp_dir().join(format!("ddc-rl5-gone-{}", std::process::id()));
+        let f = SaveFail {
+            kind: IoKind::Other,
+            raw: "could not lock".into(),
+            again: Again::Save(Some(gone.join("p.ddc"))),
+            closing: false,
+            foreign: false,
+        };
+        let view = view_of(&Catalog::new(Lang::En), &f);
+        assert!(view.body.contains(&gone.display().to_string()), "{}", view.body);
+        assert!(view.retry);
     }
 
     #[test]

@@ -173,7 +173,6 @@
  "recover.archive": "Pillanatkép törlése",
  "recover.restored": "A modell visszaállítva a pillanatképből",
  "warn.title": "Figyelmeztetések · {n}",
- "warn.none": "Nincs figyelmeztetés",
  "warn.export": "Exportálás…",
  "warn.exported": "Figyelmeztetések mentve: {path}",
  "warn.show": "Megjelenítés",

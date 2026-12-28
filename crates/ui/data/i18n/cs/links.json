@@ -2,7 +2,7 @@
  "cmd.mgr.link_add": "Přidat odkaz…",
  "cmd.mgr.link_reload": "Znovu načíst odkazy",
  "links.title": "Propojené modely",
- "links.readonly": "Pouze pro čtení: prvky odkazu nelze vybírat ani upravovat a nikdy se nezapisují do modelu.",
+ "links.readonly": "Pouze pro čtení: prvky odkazu nelze upravovat a nikdy se nezapisují do modelu.",
  "links.format_bad": "Nepodporovaný formát: použijte soubor .rvt nebo .ifc",
  "links.empty": "Zatím žádné propojené modely",
  "links.empty_hint": "Odkaz zobrazí jiný soubor .rvt nebo .ifc v tomto pohledu jako referenci jen pro čtení.",

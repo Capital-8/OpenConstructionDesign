@@ -123,6 +123,7 @@
  "settings.units_desc": "في كل اللوحات والعناصر الجديدة",
  "settings.units.metric": "مترية",
  "settings.units.imperial": "إمبريالية",
+ "settings.length_decimals": "المنازل العشرية للأطوال",
  "settings.area_decimals": "المنازل العشرية للمساحة",
  "settings.volume_decimals": "المنازل العشرية للحجم",
  "settings.frac": "الكسر البوصي",

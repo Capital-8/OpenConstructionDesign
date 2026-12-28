@@ -331,7 +331,8 @@ impl Model {
                 out.extend(ids.iter().map(|id| (*id, faces[id].gross_volume)));
                 continue;
             };
-            for (wall, _, _, _, volume) in walls.rows {
+            let rows = walls.rows.iter().map(|r| (r.0, r.4));
+            for (wall, volume) in rows.chain(walls.opened) {
                 if let Some(v) = out.get_mut(&wall) {
                     *v += volume;
                 }
@@ -661,15 +662,18 @@ mod tests {
         let (a, b) = (&lv[0].totals, &lv[1].totals);
         assert_eq!(a.walls, 4);
         assert_eq!((a.doors, a.windows), (1, 1));
-        // 6×4 Brick 200 walls, inward: 4 walls of 3 m, footprint area = 6·4 − 5.6·3.6 = 3.84
+        // 6×4 Brick 200 walls, inward: 4 walls, footprint area = 6·4 − 5.6·3.6 = 3.84
         assert!(
             (a.wall_plan_area - 3.84).abs() < 1e-9,
             "{}",
             a.wall_plan_area
         );
-        assert!((a.wall_volume - (3.84 * 3.0 - 0.9 * 2.1 * 0.2 - 1.5 * 1.5 * 0.2)).abs() < 1e-6);
-        // face area: axis length 20 m times 3 m, minus the door and the window; not the footprint
-        let face = 20.0 * 3.0 - 0.9 * 2.1 - 1.5 * 1.5;
+        // they end at the slab, 3 + 0.25 y: south 3 m, north 4 m, the side walls 3.5 m on average; mitred
+        // corners give (6 + 5.6) / 2 * 0.2 = 1.16 m2 and (4 + 3.6) / 2 * 0.2 = 0.76 m2 in plan
+        let gross = 1.16 * (3.0 + 4.0) + 2.0 * 0.76 * 3.5;
+        assert!((a.wall_volume - (gross - 0.9 * 2.1 * 0.2 - 1.5 * 1.5 * 0.2)).abs() < 1e-6, "{}", a.wall_volume);
+        // face area: axis length times height, minus the door and the window; not the footprint
+        let face = 6.0 * (3.0 + 4.0) + 2.0 * 4.0 * 3.5 - 0.9 * 2.1 - 1.5 * 1.5;
         assert!((a.wall_face_area - face).abs() < 1e-9, "{}", a.wall_face_area);
         assert!((a.door_area - 0.9 * 2.1).abs() < 1e-9 && (a.window_area - 1.5 * 1.5).abs() < 1e-9);
         let cat = |k: &str| lv[0].categories.iter().find(|c| c.key == k).map_or(-1.0, |c| c.area);

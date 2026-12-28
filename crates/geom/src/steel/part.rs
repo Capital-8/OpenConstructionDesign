@@ -128,6 +128,8 @@ pub struct BoltInfo {
     pub anchor: bool,
     /// Part indices of the plates the bolt passes through.
     pub plies: Vec<usize>,
+    /// The thinnest wall of the member in the grip, where the grip does not tell it.
+    pub wall: Option<f64>,
 }
 
 impl BoltInfo {
@@ -367,6 +369,7 @@ pub fn bolt_set(
         hole,
         anchor: false,
         plies: vec![],
+        wall: None,
     };
     Ok((parts, info))
 }
@@ -464,6 +467,7 @@ pub fn anchor_set(
         hole: size.anchor_hole,
         anchor: true,
         plies: vec![],
+        wall: None,
     };
     (parts, info)
 }

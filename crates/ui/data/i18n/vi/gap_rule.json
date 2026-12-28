@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "Khoảng hở giữa các cấu kiện",
+ "gap_rule.now": "Khoảng hở hiện tại",
+ "gap_rule.rule": "Quy tắc",
+ "gap_rule.none": "Không có quy tắc",
+ "gap_rule.min": "Ít nhất",
+ "gap_rule.exact": "Đúng bằng",
+ "gap_rule.max": "Nhiều nhất",
+ "gap_rule.value": "Khoảng hở yêu cầu",
+ "gap_rule.unmeasured": "không đo được",
+ "gap_rule.broken": "Không đạt quy tắc khoảng hở: {a} và {b}, khoảng hở {gap}, yêu cầu {rule}",
+ "gap_rule.left": "Quy tắc khoảng hở không được sao chép: {n}. Chỉ một trong hai cấu kiện được sao chép.",
+ "ai.check.gap_min": "Khoảng hở {gap} m, yêu cầu ít nhất {value} m",
+ "ai.check.gap_exact": "Khoảng hở {gap} m, yêu cầu đúng {value} m",
+ "ai.check.gap_max": "Khoảng hở {gap} m, yêu cầu nhiều nhất {value} m",
+ "ai.check.gap_unmeasured": "Không đo được khoảng hở của quy tắc này"
+}

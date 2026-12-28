@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: toppen er ikke over bunden",
  "ai.check.level_host_differs": "Komponenten er på en anden etage end sin vært ({0})",
  "ai.check.clash": "Kollision: {a} og {b}",
+ "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlængde, intet overlap)",
  "ai.check.opening_no_host": "Åbningen har ingen væg",
  "ai.check.comp_no_host": "Komponenten, der sidder i en væg, har ingen væg",
  "ai.check.opening_outside": "{0} passer ikke inde i sin væg",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Rummet er ikke omsluttet af vægge",
  "ai.check.zero_size": "{0}: nulstørrelse",
  "ai.check.duplicate": "{0}: elementer på samme sted",
+ "ai.check.wall_across_opening": "En væg står i en dør- eller vinduesåbning",
  "ai.check.wall_overlap": "Vægge overlapper langs én linje",
  "ai.check.param_missing": "Parameter {0} er tom på {1}: {2} elementer",
  "ai.check.room_no_name": "Rum uden navn: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Trappen ankommer uden gulv: nærmeste gulv er {0} m væk",
  "ai.check.wall_in_opening": "En væg ender inde i {0}",
  "ai.check.grid_clear": "Modullinje {0} går uden om alle vægge og søjler",
- "ai.check.grid_not_checked": "Modullinjer ikke kontrolleret: projektet indeholder importerede mesher",
- "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlængde, intet overlap)"
+ "ai.check.grid_not_checked": "Modullinjer ikke kontrolleret: projektet indeholder importerede mesher"
 }

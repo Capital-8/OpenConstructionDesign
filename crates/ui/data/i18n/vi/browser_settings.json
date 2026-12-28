@@ -121,6 +121,7 @@
  "settings.units_desc": "Trong mọi bảng và phần tử mới",
  "settings.units.metric": "Mét",
  "settings.units.imperial": "Inch-foot",
+ "settings.length_decimals": "Số thập phân của chiều dài",
  "settings.area_decimals": "Số thập phân diện tích",
  "settings.volume_decimals": "Số thập phân thể tích",
  "settings.frac": "Phân số inch",

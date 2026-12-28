@@ -173,7 +173,6 @@
  "recover.archive": "Poista varmuuskopio",
  "recover.restored": "Malli palautettu varmuuskopiosta",
  "warn.title": "Varoitukset · {n}",
- "warn.none": "Ei varoituksia",
  "warn.export": "Vie…",
  "warn.exported": "Varoitukset tallennettu: {path}",
  "warn.show": "Näytä",

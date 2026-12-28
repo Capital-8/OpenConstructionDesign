@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "Зазор между элементами",
+ "gap_rule.now": "Зазор сейчас",
+ "gap_rule.rule": "Правило",
+ "gap_rule.none": "Без правила",
+ "gap_rule.min": "Не меньше",
+ "gap_rule.exact": "Ровно",
+ "gap_rule.max": "Не больше",
+ "gap_rule.value": "Заданный зазор",
+ "gap_rule.unmeasured": "нельзя измерить",
+ "gap_rule.broken": "Правило зазора нарушено: {a} и {b}, зазор {gap}, задано {rule}",
+ "gap_rule.left": "Не скопировано правил зазора: {n}. Скопирован только один из двух элементов.",
+ "ai.check.gap_min": "Зазор {gap} м, задано не меньше {value} м",
+ "ai.check.gap_exact": "Зазор {gap} м, задано ровно {value} м",
+ "ai.check.gap_max": "Зазор {gap} м, задано не больше {value} м",
+ "ai.check.gap_unmeasured": "Зазор этого правила нельзя измерить"
+}

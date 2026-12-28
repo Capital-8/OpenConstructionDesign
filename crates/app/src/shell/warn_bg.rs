@@ -39,11 +39,12 @@ pub fn compute(m: &Model) -> Option<Found> {
 pub fn compute_with(m: &Model, roofs: bool) -> Option<Found> {
     let cut = if roofs { Model::cut_warnings } else { Model::cut_warnings_but_roofs };
     let mut warnings = m.wall_warnings().unwrap_or_default();
-    let parts: [fn(&Model) -> Result<Vec<ElementWarning>, ddc_model::Error>; 4] = [
+    let parts: [fn(&Model) -> Result<Vec<ElementWarning>, ddc_model::Error>; 5] = [
         cut,
         Model::ramp_warnings,
         Model::zone_warnings,
         Model::bool_warnings,
+        Model::opening_warnings,
     ];
     for part in parts {
         if m.stopped() {

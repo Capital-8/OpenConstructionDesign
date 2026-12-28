@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "工作簿导出后执行的操作",
+ "settings.length_decimals_desc": "毫米值小数点后的位数（输入框）",
  "settings.area_decimals_desc": "面积中小数点后的位数",
  "settings.volume_decimals_desc": "体积中小数点后的位数",
  "settings.frac_desc": "英制长度中的最小分数单位",

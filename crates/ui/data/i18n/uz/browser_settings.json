@@ -121,6 +121,7 @@
  "settings.units_desc": "Har bir panel va yangi elementda",
  "settings.units.metric": "Metrik",
  "settings.units.imperial": "Imperial",
+ "settings.length_decimals": "Uzunlik kasr xonalari",
  "settings.area_decimals": "Maydon o'nlik xonalari",
  "settings.volume_decimals": "Hajm o'nlik xonalari",
  "settings.frac": "Dyuym kasri",

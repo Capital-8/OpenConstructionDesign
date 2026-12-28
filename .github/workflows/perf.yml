@@ -193,6 +193,7 @@ jobs:
         run: |
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
           cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_actions 2>&1 | grep -E "BIG|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
+          cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_reopened 2>&1 | grep -E "BIG reopen|meshes|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
         if: ${{ !inputs.open_time && !inputs.family && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build

@@ -19,7 +19,9 @@ pub mod index_job;
 pub(crate) mod nav_ui;
 pub mod overlay;
 pub mod perf_overlay;
+pub mod picture;
 pub mod saved;
+pub mod shown;
 pub mod scene;
 pub mod section_plane;
 pub mod settle;
@@ -81,7 +83,7 @@ impl Default for CatRule {
 }
 
 /// Temporary hiding, isolation or focus of categories (3D only, not saved in the view).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TempCats {
     Hide(BTreeSet<String>),
     Isolate(BTreeSet<String>),
@@ -101,6 +103,7 @@ pub struct Walk {
 pub enum Action {
     Save(String),
     Overwrite(i64),
+    Rename(i64, String),
     Restore(i64),
     Delete(i64),
 }
@@ -173,6 +176,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.views.name",
     "v3d.views.update",
     "v3d.views.delete",
+    "browser.rename",
     "v3d.views.none",
     "v3d.hint.nav",
     "v3d.hint.nav_pro",
@@ -334,6 +338,8 @@ pub struct Nav {
     /// The Systems tab is open: the connectors of all equipment.
     pub ports_all: bool,
     pub save_name: String,
+    /// The saved view whose name is being typed over in the list.
+    pub renaming: Option<(i64, String)>,
     /// Saved 3D views of the model (id, name) and the revision the list was read at.
     pub saved: Vec<(i64, String)>,
     saved_rev: u64,
@@ -357,6 +363,8 @@ pub struct Nav {
     pub hint_used: bool,
     /// The hint has no spot clear of the selection: the status line says it.
     pub hint_waits: bool,
+    /// The strip with a hint at the bottom of the view, as drawn last: the box arrows keep off it.
+    pub strip: Option<egui::Rect>,
     /// A sticky navigation button: the left drag orbits or pans (touchpads, mice without a middle button).
     pub hand: Option<crate::nav_scheme::Hand>,
     /// Zoom keys and buttons of the window.
@@ -381,6 +389,7 @@ impl Default for Nav {
         Self {
             hint_used: false,
             hint_waits: false,
+            strip: None,
             hand: None,
             zoom: Default::default(),
             zoom_btn: 0.0,
@@ -423,6 +432,7 @@ impl Default for Nav {
             ports: true,
             ports_all: false,
             save_name: String::new(),
+            renaming: None,
             saved: vec![],
             saved_rev: u64::MAX,
             current: None,
@@ -500,6 +510,13 @@ impl Nav {
         t[focus::CAT_EQUIPMENT as usize] = other;
         t[focus::CAT_SMALL as usize] = other;
         t
+    }
+
+    pub(crate) fn forget_element_state(&mut self) {
+        self.set_view_hidden(HashSet::new());
+        (self.current, self.temp, self.focus, self.level_view) = (None, None, None, None);
+        self.rules.clear();
+        self.pending.clear();
     }
 
     /// Hidden elements of the open view (empty — the view hides nothing).
@@ -725,6 +742,8 @@ impl Nav {
             None => {
                 cam.ortho = false;
                 cam.to_first_person(1.0);
+                // scene z is measured from the current level
+                cam.stand(0.0);
                 Some(Walk {
                     fly: false,
                     mult: 1.0,

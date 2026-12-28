@@ -65,6 +65,8 @@ def serve(routes):
 
 class Page:
     """One tab with its console, its failed requests and every request that left the machine."""
+    # longest `settle` so far: seconds that count towards its limit, seconds held by the browser
+    longest = [0.0, 0.0]
 
     def __init__(self, ctx, url, ext):
         self.g = ctx.new_page()
@@ -87,9 +89,10 @@ class Page:
         raw = self.ev("window.ddc.ed.screen()")
         return json.loads(raw) if raw else {"frame": 0, "texts": [], "walls": []}
 
-    def settle(self, quiet=0.7, limit=90):
+    def settle(self, quiet=0.7, limit=30):
         """Waits until no new frame came for `quiet` seconds and the last one is painted, then returns it."""
-        end, last, since = time.time() + limit, -1, time.time()
+        t0, waited = time.time(), 0.0
+        end, last, since = t0 + limit, -1, t0
         while time.time() < end:
             s = self.screen()
             if s["frame"] != last:
@@ -99,8 +102,10 @@ class Page:
                 # adapter may hold its picture back far longer than `quiet`
                 held = time.time()
                 self.animation_frames(3)
-                end += time.time() - held
+                waited += time.time() - held
+                end = t0 + limit + waited
                 if self.screen()["frame"] == last:
+                    Page.longest = [max(a, b) for a, b in zip(Page.longest, (time.time() - t0 - waited, waited))]
                     return s
             self.g.wait_for_timeout(120)
         raise AssertionError(f"the editor kept painting for {limit}s\n{self.dump(self.screen())}")
@@ -756,7 +761,7 @@ class T:
         for n in names:
             if self.only and n not in self.only:
                 continue
-            t0 = time.time()
+            t0, Page.longest = time.time(), [0.0, 0.0]
             try:
                 getattr(self, n)()
                 print(f"test {n} ... ok  # {time.time() - t0:.0f}s", flush=True)
@@ -768,6 +773,7 @@ class T:
                 # what was opened last is painted last
                 rows = rows if len(rows) <= 160 else rows[:60] + ["    ..."] + rows[-100:]
                 print("\n".join("    " + l for l in rows), flush=True)
+            print("    longest wait for a still picture: {:.1f}s of its limit, {:.1f}s held by the browser".format(*Page.longest), flush=True)
             for c in self.browser.contexts:
                 c.close()
         ran = len([n for n in names if not self.only or n in self.only])

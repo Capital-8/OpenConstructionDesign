@@ -1773,7 +1773,19 @@ fn finished(spec: &ProjectSpec, mut p: GProject) -> Result<GProject, GenError> {
     // after the guards, which follow the whole roof edge
     super::fire::open_roof(&mut p);
     fit_slab_holes(&mut p);
+    open_stair_wells(&mut p);
     Ok(p)
+}
+
+/// Every opening over a stair of the storey below ends at that stair's upper riser.
+fn open_stair_wells(p: &mut GProject) {
+    let mut all: Vec<&mut PStorey> = p.basements.iter_mut().chain(p.storeys.iter_mut()).collect();
+    all.sort_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    for k in 1..all.len() {
+        for st in all[k - 1].layout.stairs.clone() {
+            crate::stair_well::open_to_arrival(&mut all[k].layout.slab_holes, &st);
+        }
+    }
 }
 
 /// A safety net, not a placement: every slab hole lies on its slab. One across the slab's edge

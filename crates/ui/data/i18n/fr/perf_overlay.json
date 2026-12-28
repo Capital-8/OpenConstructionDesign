@@ -23,6 +23,7 @@
  "v3d.perf.still": "complet",
  "v3d.status.held_memory": "Non dessiné : {v} parties ; la mémoire vidéo est pleine, des boîtes sont affichées à la place",
  "v3d.status.held_budget": "Non dessiné : {v} parties ; au-delà de la limite d’image de ce GPU",
+ "v3d.status.failed": "Non dessiné : {v} parties ; impossible de les préparer",
  "v3d.status.loading": "Chargement de la géométrie : une partie du modèle n’est pas encore à l’écran",
  "v3d.status.coarse": "Formes simplifiées : {v} ; le maillage exact n’est pas en mémoire",
  "v3d.status.view_only": "Vue simplifiée seulement : mémoire libre insuffisante pour modifier ({v} GB nécessaires); les changements, matériaux et couleurs compris, sont enregistrés et s’affichent ici après réouverture",

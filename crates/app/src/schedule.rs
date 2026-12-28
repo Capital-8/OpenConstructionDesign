@@ -413,13 +413,6 @@ pub fn count(ed: &Editor, cat: Cat) -> usize {
 }
 
 /// Category table from the editor's current level (SI units; display via `fmt`).
-/// A door's or window's mark as its tag and the drawing set show it ("" when none).
-fn mark_of(ed: &Editor, id: i64) -> String {
-    ed.model
-        .mark(ddc_model::TagHost::Opening(id))
-        .unwrap_or_default()
-}
-
 pub fn build(ed: &Editor, cat: Cat) -> Table {
     build_in(ed, cat, crate::start_lang())
 }
@@ -807,6 +800,8 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
         Cat::Doors | Cat::Windows => {
             cols = base_cols(cat, lang).expect("openings have base columns");
             let door = cat == Cat::Doors;
+            // the number as the tag and the drawing set show it ("" when none), read once
+            let marks = ed.model.opening_marks().unwrap_or_default();
             for o in openings
                 .iter()
                 .filter(|o| o.kind == if door { OpKind::Door } else { OpKind::Window })
@@ -817,7 +812,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                     sub: 0,
                     vals: vec![
                         n(o.id as f64),
-                        t(mark_of(ed, o.id)),
+                        t(marks.get(&o.id).cloned().unwrap_or_default()),
                         n(o.wall as f64),
                         n(o.width),
                         n(o.height),
@@ -2624,3 +2619,58 @@ mod tests {
 #[cfg(test)]
 #[path = "schedule/fast_tests.rs"]
 mod fast_tests;
+
+#[cfg(test)]
+mod marks_tests {
+    use super::*;
+
+    /// Two levels of nothing but what the test needs: one wall with `n` doors, every third numbered.
+    fn doors(n: usize) -> (crate::editor::Editor, Vec<i64>) {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let wt: i64 = ed.model.sql().query_row("SELECT min(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+        let spec = ddc_model::WallSpec {
+            a: (0.0, 0.0),
+            b: (2.0 * n as f64 + 2.0, 0.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        };
+        let wall = ed.model.add_wall(&spec).unwrap();
+        let ids: Vec<i64> = (0..n)
+            .map(|i| {
+                let door = ddc_model::OpeningSpec { along: 1.0 + 2.0 * i as f64, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                ed.model.add_opening(wall, &door).unwrap()
+            })
+            .collect();
+        ed.model.sql().execute("DELETE FROM prop WHERE kind='opening' AND key='mark'", []).unwrap();
+        for (i, id) in ids.iter().enumerate().step_by(3) {
+            ed.model
+                .sql()
+                .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES('opening',?1,'mark',?2,'')", (id, format!("D{i}")))
+                .unwrap();
+        }
+        ed.reload().unwrap();
+        (ed, ids)
+    }
+
+    #[test]
+    fn a_door_schedule_reads_the_numbers_once() {
+        let mut cost = vec![];
+        for n in [5, 200] {
+            let (mut ed, ids) = doors(n);
+            ed.model.count_sql().unwrap();
+            ddc_model::sql_count::take();
+            let t = build(&ed, Cat::Doors);
+            cost.push(ddc_model::sql_count::take().statements);
+            assert_eq!(t.rows.len(), n);
+            let marks = ed.model.opening_marks().unwrap();
+            for id in &ids {
+                let one = ed.model.mark(ddc_model::TagHost::Opening(*id)).unwrap();
+                assert_eq!(marks.get(id).cloned().unwrap_or_default(), one);
+            }
+        }
+        assert_eq!(cost[0], cost[1], "not a query per door");
+    }
+}

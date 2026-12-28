@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: верх не вище за низ",
  "ai.check.level_host_differs": "Компонент на іншому рівні, ніж його основа ({0})",
  "ai.check.clash": "Колізія: {a} і {b}",
+ "ai.check.clash_touch": "Дотик: {a} і {b} (довжина контакту, без перекриття)",
  "ai.check.opening_no_host": "Отвір не має стіни",
  "ai.check.comp_no_host": "Компонент, закріплений на стіні, не має стіни",
  "ai.check.opening_outside": "{0} не вміщується в свою стіну",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Приміщення не замкнене стінами",
  "ai.check.zero_size": "{0}: нульовий розмір",
  "ai.check.duplicate": "{0}: елементи в одному місці",
+ "ai.check.wall_across_opening": "Стіна стоїть у дверному або віконному прорізі",
  "ai.check.wall_overlap": "Стіни перетинаються вздовж однієї лінії",
  "ai.check.param_missing": "Параметр {0} порожній на {1}: елементів {2}",
  "ai.check.room_no_name": "Приміщення без назви: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Сходи приходять туди, де немає підлоги: найближча підлога за {0} м",
  "ai.check.wall_in_opening": "Стіна закінчується всередині {0}",
  "ai.check.grid_clear": "Вісь {0} не проходить через жодну стіну чи колону",
- "ai.check.grid_not_checked": "Осі не перевірено: у проєкті є імпортовані сітки",
- "ai.check.clash_touch": "Дотик: {a} і {b} (довжина контакту, без перекриття)"
+ "ai.check.grid_not_checked": "Осі не перевірено: у проєкті є імпортовані сітки"
 }

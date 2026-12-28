@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Openingen boven de bovenkant van de wand",
+ "warn.opening_above_roof": "De opening eindigt op {head}, maar het dak verlaagt de wand hier tot {top}. Zet de opening {by} lager of verhoog het dak.",
+ "warn.opening_above_top": "De opening eindigt op {head}, maar de wand is hier maar {top} hoog. Zet de opening {by} lager of verhoog de wand."
+}

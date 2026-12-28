@@ -849,3 +849,130 @@ fn detail_line_takes_typed_lengths_like_the_wall_tool() {
     assert!((pts[2].0 - 3.0).abs() < 1e-6 && (pts[2].1 - 2.0).abs() < 1e-6, "{pts:?}");
     assert!(e.wall_draft().input.is_empty());
 }
+
+#[test]
+fn select_all_takes_the_annotations_of_the_view_on_screen() {
+    let mut e = editor();
+    let (pid, did, _) = plan_and_drafting(&mut e);
+    let notes = |a: &crate::shell::EditorApp| -> Vec<i64> {
+        a.ed.selection.iter().filter_map(|s| match s { Sel::Anno(i) => Some(*i), _ => None }).collect()
+    };
+    let view = e.model.draftings().unwrap()[0].id;
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    sync_view(&mut a.ed, false, None);
+    assert!(a.run("edit.select_all"));
+    assert_eq!(notes(&a), vec![pid], "the plan");
+    sync_drafting(&mut a.ed, view);
+    assert!(a.run("edit.select_all"));
+    assert_eq!(a.ed.selection, vec![Sel::Anno(did)], "the drafting view alone");
+    sync_view(&mut a.ed, false, Some(1));
+    assert!(a.run("edit.select_all"));
+    assert!(notes(&a).is_empty(), "no plan text in a section");
+    sync_view(&mut a.ed, true, None);
+    a.view3d = true;
+    assert!(a.run("edit.select_all"));
+    assert!(notes(&a).is_empty(), "none in 3D");
+    a.view3d = false;
+    sync_view(&mut a.ed, false, None);
+    let other = a.ed.model.add_level("Upper", 9.0).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.set_level(other);
+    assert!(a.run("edit.select_all"));
+    assert!(notes(&a).is_empty(), "another level's text is not taken");
+}
+
+#[test]
+#[ignore = "release figure: --release --ignored --nocapture"]
+fn select_all_time_with_5000_annotations() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let view = AnnoView::Plan(e.level);
+    let shape = items(&e, view).list.iter().find(|i| i.anno.id == id).unwrap().anno.shape.clone();
+    for _ in 1..5000 {
+        e.model.add_anno(view, &shape, None, None).unwrap();
+    }
+    e.reload().unwrap();
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    sync_view(&mut a.ed, false, None);
+    let _ = items(&a.ed, view);
+    let start = std::time::Instant::now();
+    assert!(a.run("edit.select_all"));
+    println!("select all of 5000: {:?}", start.elapsed());
+    assert_eq!(a.ed.selection.len(), 5000);
+}
+
+#[test]
+fn select_all_on_a_section_leaves_the_hidden_plan_alone() {
+    let mut e = editor();
+    let spec = ddc_model::RoomSpec { level: e.level, name: "Study".into(), number: "7".into(), point: (2.0, 2.0), height: 3.0 };
+    e.model.add_room(&spec).unwrap();
+    e.reload().unwrap();
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    let count = |a: &crate::shell::EditorApp| a.ed.model.sql().query_row("SELECT count(*) FROM room", [], |r| r.get::<_, i64>(0)).unwrap();
+    // a section, then a sheet: the plan is behind both
+    for (other, section) in [(false, Some(1)), (true, None)] {
+        sync_view(&mut a.ed, other, section);
+        a.run("edit.select_all");
+        assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+        a.run("mod.delete");
+        a.ed.delete_selection();
+        assert_eq!(count(&a), 1);
+    }
+}
+
+#[test]
+fn select_all_on_a_section_takes_what_it_draws() {
+    let mut e = editor();
+    // the first wall crosses the cut, the second lies behind it
+    crate::modify_tools::tests::walls(&mut e, &[((0.0, 2.0), (6.0, 2.0)), ((40.0, 0.0), (40.0, 4.0))]);
+    let (cut, behind) = (e.walls[0].id, e.walls[1].id);
+    let spec = ddc_model::SectionSpec { kind: ddc_model::ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: true, steps: vec![] };
+    let sec = e.model.add_view_def(&spec).unwrap();
+    e.reload().unwrap();
+    let mut a = crate::shell::EditorApp::new(e, None, "test".into());
+    a.section = Some(sec);
+    sync_view(&mut a.ed, false, Some(sec));
+    assert!(a.run("edit.select_all"));
+    assert!(a.ed.selection.contains(&Sel::Wall(cut)), "{:?}", a.ed.selection);
+    assert!(!a.ed.selection.contains(&Sel::Wall(behind)), "beyond the view depth: {:?}", a.ed.selection);
+}
+
+#[test]
+fn deleting_a_room_with_an_annotation_takes_both_in_one_step() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let spec = ddc_model::RoomSpec { level: e.level, name: "Study".into(), number: "7".into(), point: (2.0, 2.0), height: 3.0 };
+    let room = e.model.add_room(&spec).unwrap();
+    e.reload().unwrap();
+    e.selection = vec![Sel::Room(room), Sel::Anno(id)];
+    assert!(crate::elem::delete_selection(&mut e));
+    assert!(plan(&e).is_empty(), "the annotation goes too");
+    assert!(e.selection.is_empty(), "{:?}", e.selection);
+    let kind: String = e.model.sql().query_row("SELECT kind FROM op ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+    assert_eq!(kind, "elem_delete");
+    assert!(e.status.as_deref().unwrap_or("").contains('2'), "both are counted: {:?}", e.status);
+    e.undo();
+    assert_eq!(plan(&e).len(), 1, "one undo brings both back");
+    assert_eq!(e.model.sql().query_row("SELECT count(*) FROM room", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+}
+
+#[test]
+#[ignore = "release figure: --release --ignored --nocapture"]
+fn delete_time_with_a_room_and_5000_annotations() {
+    let mut e = editor();
+    let id = with_line(&mut e);
+    let view = AnnoView::Plan(e.level);
+    let shape = items(&e, view).list.iter().find(|i| i.anno.id == id).unwrap().anno.shape.clone();
+    let mut all = vec![Sel::Anno(id)];
+    for _ in 1..5000 {
+        all.push(Sel::Anno(e.model.add_anno(view, &shape, None, None).unwrap()));
+    }
+    let spec = ddc_model::RoomSpec { level: e.level, name: "Study".into(), number: "7".into(), point: (2.0, 2.0), height: 3.0 };
+    all.push(Sel::Room(e.model.add_room(&spec).unwrap()));
+    e.reload().unwrap();
+    sync_view(&mut e, false, None);
+    e.selection = all;
+    let start = std::time::Instant::now();
+    assert!(crate::elem::delete_selection(&mut e));
+    println!("delete of a room and 5000: {:?}", start.elapsed());
+}

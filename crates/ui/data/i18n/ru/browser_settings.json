@@ -123,6 +123,7 @@
  "settings.units_desc": "Во всех панелях и новых элементах",
  "settings.units.metric": "Метрические",
  "settings.units.imperial": "Имперские",
+ "settings.length_decimals": "Длины, знаки после запятой",
  "settings.area_decimals": "Знаков у площади",
  "settings.volume_decimals": "Знаков у объёма",
  "settings.frac": "Дробь дюйма",

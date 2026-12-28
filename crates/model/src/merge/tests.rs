@@ -234,6 +234,25 @@ fn hand_placed_marks_alone_are_something_to_merge() {
 }
 
 #[test]
+fn the_gap_rules_of_the_other_side_are_counted_not_taken() {
+    use crate::GapKind;
+    let d = Dir::new();
+    let key = |w: i64| ("wall".to_string(), w);
+    let (mut mine, mut theirs, c) = start_with(&d, |m, c| {
+        m.set_gap_rule(&key(c.walls[0]), &key(c.walls[1]), GapKind::Min, 5.0).unwrap();
+    });
+    theirs.set_gap_rule(&key(c.walls[1]), &key(c.walls[2]), GapKind::Min, 6.0).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert_eq!((plan.gaps_left, plan.nothing), (1, true), "the shared rule is no news: {plan:?}");
+    assert_eq!(mine.gap_rules().unwrap().len(), 1);
+    mine.set_gap_rule(&key(c.walls[1]), &key(c.walls[2]), GapKind::Min, 6.0).unwrap();
+    let p = prepare(&mine, &d);
+    assert_eq!(mine.merge_preview(&p).unwrap().gaps_left, 0, "the same rule is here already");
+}
+
+#[test]
 fn undo_restores_the_exact_hash_in_one_step() {
     let d = Dir::new();
     let (mut mine, mut theirs, c) = start(&d);

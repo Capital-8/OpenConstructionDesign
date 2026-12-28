@@ -9,5 +9,7 @@
  "fam_inplace.edit_hint": "Modifica le parti con qualsiasi strumento, poi termina: ogni istanza si aggiorna",
  "fam_inplace.not_editing": "Nessuna famiglia è in modifica",
  "fam_inplace.one_instance": "Seleziona un'istanza di famiglia",
- "fam_inplace.updated": "Famiglia aggiornata in ogni istanza"
+ "fam_inplace.updated": "Famiglia aggiornata in ogni istanza",
+ "fam_inplace.save_waits": "Il salvataggio attende la risposta: tutte le istanze o solo questa. Non è stato chiuso nulla.",
+ "fam_inplace.save_stopped": "Salvataggio interrotto: la modifica della famiglia è ancora aperta. Non è stato chiuso nulla."
 }

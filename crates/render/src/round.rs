@@ -107,6 +107,18 @@ pub struct RoundCache {
 }
 
 impl RoundCache {
+    /// Lets the meshes of another model go: the cache refits only while pictures are shown, so
+    /// without this it would hold them until then. Stops at the first mesh still in the scene.
+    pub fn keep_for(&mut self, meshes: &[Arc<SceneMesh>], instanced: &[Instanced]) {
+        let shared = meshes.iter().any(|m| {
+            self.elements.get(&m.element).is_some_and(|(held, _)| held.iter().any(|h| Arc::ptr_eq(h, m)))
+        }) || instanced.iter().any(|g| self.protos.contains_key(&(Arc::as_ptr(&g.proto) as usize)));
+        if !shared {
+            self.elements = Default::default();
+            self.protos = Default::default();
+        }
+    }
+
     /// Axes of the elements that are upright bodies of revolution, sorted by element number.
     pub fn find(&mut self, meshes: &[Arc<SceneMesh>], instanced: &[Instanced]) -> Vec<Round> {
         // only plain faces are shaded smooth (`shade::corner_normals`)
@@ -157,6 +169,21 @@ mod tests {
 
     fn rounds(meshes: &[Arc<SceneMesh>]) -> Vec<Round> {
         RoundCache::default().find(meshes, &[])
+    }
+
+    #[test]
+    fn another_models_meshes_are_let_go() {
+        let old = tube(1, (0.0, 0.0), (1.0, 1.0), std::f32::consts::TAU, 24);
+        let held = Arc::downgrade(&old);
+        let mut c = RoundCache::default();
+        let found = c.find(std::slice::from_ref(&old), &[]).len();
+        // the same model after an edit: nothing is fitted again
+        let added = tube(2, (5.0, 0.0), (1.0, 1.0), std::f32::consts::TAU, 24);
+        c.keep_for(&[old.clone(), added], &[]);
+        assert_eq!((c.find(std::slice::from_ref(&old), &[]).len(), c.fitted), (found, 1));
+        drop(old);
+        c.keep_for(&[tube(1, (0.0, 0.0), (1.0, 1.0), std::f32::consts::TAU, 24)], &[]);
+        assert!(held.upgrade().is_none(), "the other model's mesh stays");
     }
 
     /// A tube of `n` facets turned through `sweep` radians about (`cx`, `cy`), radius from `r0` to `r1`.

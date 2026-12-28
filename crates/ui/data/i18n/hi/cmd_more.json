@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "इंसुलेशन",
  "cmd.arch.roof_extrusion.short": "एक्सट्रूज़न से",
  "cmd.view.section_flip.short": "पलटें",
- "cmd.view.section_face.short": "फलक पर"
+ "cmd.view.section_face.short": "फलक पर",
+ "cmd.ctx.floor.link_walls.short": "दीवारों से जोड़ें"
 }

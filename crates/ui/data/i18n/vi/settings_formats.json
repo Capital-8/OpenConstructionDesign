@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Điều gì xảy ra sau khi sổ làm việc được xuất",
+ "settings.length_decimals_desc": "Số chữ số sau dấu thập phân tính bằng milimét trong các ô nhập",
  "settings.area_decimals_desc": "Số chữ số sau dấu thập phân trong diện tích",
  "settings.volume_decimals_desc": "Số chữ số sau dấu thập phân trong thể tích",
  "settings.frac_desc": "Phân số nhỏ nhất của inch trong chiều dài hệ Anh",

@@ -89,6 +89,10 @@ pub struct Viewport {
     /// The box the last automatic fit framed and the camera it left (`cam_key`): until the camera
     /// moves, a scene that grows (other levels, a roof) is framed again.
     auto_fit: Option<(Aabb, [f32; 6])>,
+    /// The next box shown is the one `auto_fit` framed: what was hidden meanwhile is no growth.
+    fit_rebase: bool,
+    /// This frame's scene is the same model still loading: its rebuild leaves the fit alone.
+    pub(crate) loading_frame: bool,
     /// Navigation and 3D view: cube, transitions, walkthrough, style, category rules (`view3d`).
     pub nav: crate::view3d::Nav,
     /// Scene index for ray picking (`spatial`); if it does not match the scene, falls back to brute force.
@@ -98,6 +102,8 @@ pub struct Viewport {
     pub e3: crate::edit3d::Edit3d,
     /// Cursor over the orientation cube, section box handles or overlays (this frame).
     pub overlay_hover: bool,
+    /// Cursor over a handle of the section box or of the free plane (this frame).
+    pub section_hover: bool,
     /// Timed frames while the picture still refines with no input (`view3d::settle`).
     pub settle: crate::view3d::settle::Settle,
     indoors: Option<Indoors>,
@@ -200,10 +206,13 @@ impl Viewport {
             slot: 0,
             fitted: false,
             auto_fit: None,
+            fit_rebase: false,
+            loading_frame: false,
             nav: Default::default(),
             index: None,
             e3: Default::default(),
             overlay_hover: false,
+            section_hover: false,
             settle: Default::default(),
             indoors: None,
         }
@@ -221,6 +230,18 @@ impl Viewport {
         v.fitted = self.fitted;
         v.slot = slot;
         v
+    }
+
+    /// Another project: the section cuts and whatever names an element of the old one go; the
+    /// camera and the style stay.
+    pub(crate) fn forget_element_state(&mut self) {
+        (self.section_box, self.section_plane, self.free, self.turn, self.face_pick) = (None, None, None, 0.0, false);
+        (self.selected, self.click_ray, self.highlight, self.hovered, self.hover_range) = (None, None, None, None, None);
+        self.sel_set = std::sync::Arc::from(Vec::new());
+        self.sel_cache = Default::default();
+        self.boxed = Default::default();
+        self.nav.forget_element_state();
+        self.e3.forget_element_state();
     }
 
     /// Selection, hover and theme are the editor's: a second view shows them like the first.
@@ -251,6 +272,39 @@ impl Viewport {
     pub fn keep_camera(&mut self) {
         self.fitted = true;
         self.auto_fit = None;
+        self.fit_rebase = false;
+    }
+
+    /// Hiding while the model loads keeps the camera and the fit that follows the loading; if
+    /// the loading ended in the same frame and the camera was not moved, that fit is now.
+    pub fn keep_while_loading(&mut self, still: bool) {
+        match self.auto_fit {
+            Some(_) if still => self.fit_rebase = true,
+            Some((_, key)) if key == cam_key(&self.camera) => self.fitted = false,
+            _ => self.keep_camera(),
+        }
+    }
+
+    /// Keeps the picture in place when the view's rectangle changes: the program moved the
+    /// camera, not the person, so the fit that follows the loading stays on.
+    fn follow_rect(&mut self, r0: egui::Rect, rect: egui::Rect) {
+        let untouched = matches!(self.auto_fit, Some((_, key)) if key == cam_key(&self.camera));
+        keep_on_screen(&mut self.camera, r0, rect);
+        if let (true, Some((_, key))) = (untouched, &mut self.auto_fit) {
+            *key = cam_key(&self.camera);
+        }
+    }
+
+    /// As after the first drawn frame of a loading model: fitted to `b`, still following.
+    #[cfg(test)]
+    pub(crate) fn framed(&mut self, b: Aabb) {
+        self.fitted = true;
+        self.auto_fit = Some((b, cam_key(&self.camera)));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fit_follows(&self) -> bool {
+        !self.fitted || self.auto_fit.is_some()
     }
 
     /// Section box of the 3D view (picking and tools ignore what it cuts off).
@@ -369,7 +423,7 @@ impl Viewport {
         let same_window = self.screen.replace(screen) == Some(screen);
         let follow = same_window && self.fitted && self.follow_chrome;
         if let (true, Some((r0, _))) = (follow, self.frame) {
-            keep_on_screen(&mut self.camera, r0, rect);
+            self.follow_rect(r0, rect);
         }
         let aspect = rect.width() / rect.height().max(1.0);
         let ndc = |p: egui::Pos2| {
@@ -387,6 +441,11 @@ impl Viewport {
         let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
             || resp.double_clicked_by(PointerButton::Middle);
         let shown = scene.focus.or(scene.bounds);
+        if std::mem::take(&mut self.fit_rebase) {
+            if let (Some((_, key)), Some(b)) = (self.auto_fit, shown) {
+                self.auto_fit = Some((b, key));
+            }
+        }
         if auto_fit_due(self.fitted, self.auto_fit, &self.camera, shown) && rect.width() > 1.0 {
             if let Some(b) = shown {
                 crate::ai::ui::card::fit_camera(&mut self.camera, &b, aspect, Some(rect));
@@ -550,6 +609,11 @@ impl Viewport {
         // first: a click on a handle must not also pick the element behind it
         let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
             | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
+        // cleared here for this frame's picture: `edit3d` picks only after it is painted
+        self.section_hover = sbox;
+        if sbox {
+            (self.hovered, self.hover_range) = (None, None);
+        }
         self.keys(ui, &resp, scene, aspect);
         let mut clicked = None;
         if resp.clicked() && !sbox && (!self.capture || self.click_through) && self.reveal.is_none() {
@@ -1094,6 +1158,19 @@ mod tests {
                 assert!(x0 >= -1.0 && x1 <= 1.0 && y0 >= -1.0 && y1 <= 1.0, "clipped: {b:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_view_that_changes_size_still_follows_the_loading() {
+        let one = Aabb { min: Vec3::ZERO, max: Vec3::new(10.0, 8.0, 3.0) };
+        let rect = |w: f32| egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(w, 600.0));
+        let mut v = Viewport::new();
+        v.framed(one);
+        v.follow_rect(rect(900.0), rect(600.0));
+        assert_eq!(v.auto_fit.map(|f| f.1), Some(cam_key(&v.camera)), "the program moved it, not the person");
+        v.camera.distance += 5.0;
+        v.follow_rect(rect(600.0), rect(900.0));
+        assert_ne!(v.auto_fit.map(|f| f.1), Some(cam_key(&v.camera)), "a moved camera stays the person's");
     }
 
     #[test]

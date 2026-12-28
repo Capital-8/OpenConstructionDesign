@@ -2289,6 +2289,11 @@ fn create_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     Ok(reply(c, &added_of(added, created)))
 }
 
+/// How many variants a `run_generator` call asks for.
+pub(super) fn variants_of(a: &J) -> u64 {
+    a["variants"].as_u64().unwrap_or(DEFAULT_VARIANTS).clamp(1, 3)
+}
+
 fn run_generator(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = a["id"].as_str().ok_or("id must be text")?.to_string();
     let g = *c
@@ -2298,10 +2303,7 @@ fn run_generator(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .ok_or_else(|| {
             CmdError::wire(ErrorCode::NotFound, format!("no generator {}", fmt::text(&id)))
         })?;
-    let n = a["variants"]
-        .as_u64()
-        .unwrap_or(DEFAULT_VARIANTS)
-        .clamp(1, 3);
+    let n = variants_of(a);
     let params = a["params"].clone();
     let mut variants: Vec<VariantInfo> = vec![];
     let mut slots_needed = 0;
@@ -2312,9 +2314,8 @@ fn run_generator(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         if cx.cancel.is_cancelled() || c.stop.is_cancelled() {
             return Err(CmdError::wire(ErrorCode::Cancelled, "cancelled"));
         }
-        let started = web_time::Instant::now();
-        let built_now = g.build(&params, seed);
-        let build_ms = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+        let (built_now, build_ms) = super::gen_wait::take(c, &id, &params, seed)
+            .unwrap_or_else(|| super::gen_wait::build(g, &params, seed));
         match built_now {
             Ok(result) => {
                 // the same result under another criterion is no choice at all
@@ -2353,7 +2354,7 @@ fn run_generator(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 });
                 built.push(result);
             }
-            Err(e) => last_err = Some(e.to_string()),
+            Err(e) => last_err = Some(e),
         }
     }
     let Some(first) = variants.first().cloned() else {

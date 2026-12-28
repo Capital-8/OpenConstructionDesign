@@ -121,6 +121,7 @@
  "settings.units_desc": "I hvert panel og nyt element",
  "settings.units.metric": "Metriske",
  "settings.units.imperial": "Imperiale",
+ "settings.length_decimals": "Længder, decimaler",
  "settings.area_decimals": "Arealdecimaler",
  "settings.volume_decimals": "Volumendecimaler",
  "settings.frac": "Tommebrøk",

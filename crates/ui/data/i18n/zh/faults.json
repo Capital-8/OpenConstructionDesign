@@ -7,7 +7,6 @@
   "other": "模型中有 # 个警告。单击查看列表。",
   "one": "模型中有 # 个警告。单击查看列表。"
  },
- "faults.title": "模型问题：{n}",
  "faults.none": "没有错误或警告。",
  "faults.cat.wall": "墙",
  "faults.cat.slab": "楼板",

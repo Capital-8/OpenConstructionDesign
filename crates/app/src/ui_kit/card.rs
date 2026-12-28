@@ -73,7 +73,7 @@ pub fn scroll_list<R>(
 pub fn fixed_row<R>(ui: &mut egui::Ui, salt: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let h = theme::of(ui.ctx()).control_h(theme::ControlSize::Medium);
     let size = Vec2::new(ui.available_width(), h);
-    let mut child = strict_child(ui, salt, size, Layout::left_to_right(Align::Center));
+    let mut child = strict_child(ui, salt, size, widgets::form::row_layout(ui));
     add(&mut child)
 }
 
@@ -83,7 +83,7 @@ pub fn fixed_cell<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) 
     let h = ui.spacing().interact_size.y;
     ui.allocate_ui_with_layout(
         Vec2::new(w, h),
-        Layout::left_to_right(Align::Center),
+        widgets::form::row_layout(ui),
         |ui| {
             ui.set_min_width(w);
             ui.set_max_width(w);

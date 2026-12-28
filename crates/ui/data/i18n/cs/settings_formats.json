@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Co se stane po exportu sešitu",
+ "settings.length_decimals_desc": "Číslice za desetinným oddělovačem v milimetrech ve vstupních polích",
  "settings.area_decimals_desc": "Počet desetinných míst u ploch",
  "settings.volume_decimals_desc": "Počet desetinných míst u objemů",
  "settings.frac_desc": "Nejmenší zlomek palce v imperiálních délkách",

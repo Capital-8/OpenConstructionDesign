@@ -1,0 +1,5 @@
+{
+ "warn.kind.opening_above": "Otwory powyżej wierzchu ściany",
+ "warn.opening_above_roof": "Otwór kończy się na {head}, ale dach obniża tu ścianę do {top}. Obniż otwór o {by} lub podnieś dach.",
+ "warn.opening_above_top": "Otwór kończy się na {head}, ale ściana ma tu tylko {top} wysokości. Obniż otwór o {by} lub podwyższ ścianę."
+}

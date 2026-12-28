@@ -426,3 +426,99 @@ fn a_frame_that_leaves_builds_behind_asks_for_the_next() {
     c.pump(&rig.device, &rig.queue);
     assert!(!c.frame_stats().polling && wakes() == before, "and is the last one asked for");
 }
+
+/// Slow frames that upload one piece each while the threads build: what waits for upload stays
+/// bounded, and a piece that waits is not ordered again.
+#[test]
+fn slow_frames_keep_the_waiting_builds_bounded() {
+    const SIDE: u32 = 60;
+    const PIECES: u64 = 96;
+    let Some(rig) = device() else { return };
+    let meshes = (0..PIECES as u32)
+        .map(|e| {
+            let (x0, y0) = ((e % 12) as f32 * 20.0, (e / 12) as f32 * 20.0);
+            let positions = (0..=SIDE)
+                .flat_map(|y| (0..=SIDE).map(move |x| (x, y)))
+                .map(|(x, y)| Vec3::new(x0 + x as f32 * 0.15, y0 + y as f32 * 0.15, ((x + 2 * y) % 5) as f32 * 0.1 * (1.0 + e as f32 * 0.02)).into())
+                .collect();
+            let at = |x: u32, y: u32| y * (SIDE + 1) + x;
+            let triangles = (0..SIDE * SIDE)
+                .flat_map(|k| {
+                    let (x, y) = (k % SIDE, k / SIDE);
+                    [[at(x, y), at(x + 1, y), at(x + 1, y + 1)], [at(x, y), at(x + 1, y + 1), at(x, y + 1)]]
+                })
+                .collect();
+            SceneMesh { element: e, tag: 0, positions, triangles }
+        })
+        .collect();
+    let mut c = Chunks::default();
+    c.cfg.sync_tris = 0;
+    c.cfg.upload_per_frame = 1;
+    c.sync(&rig.device, &Scene::new(meshes));
+    assert_eq!(c.list.len() as u64, PIECES);
+    let eye = Vec3::new(110.0, -150.0, 250.0);
+    let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, Vec3::new(110.0, 70.0, 0.0), Vec3::Z);
+    let (mut most, mut one) = (0, 0);
+    let start = web_time::Instant::now();
+    while c.list.iter().any(|x| x.gpu.is_none()) {
+        assert!(start.elapsed().as_secs() < 300, "not every piece arrived");
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+        // a frame longer than the threads need: they stop at a full shelf, or with nothing left
+        let w = c.workers.as_ref().unwrap();
+        let (mut seen, wait) = (u64::MAX, web_time::Instant::now());
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let runs = w.runs();
+            if runs == seen && (runs == PIECES || w.built().1 >= crate::chunk_build::BUILT_MAX) {
+                break;
+            }
+            seen = runs;
+            assert!(wait.elapsed().as_secs() < 120, "the threads stopped with room on the shelf");
+        }
+        one = c.ready.iter().map(Ready::bytes).fold(one, u64::max);
+        most = most.max(c.ready.iter().map(Ready::bytes).sum::<u64>() + w.built().1);
+    }
+    // a frame takes the whole shelf, the next one fills behind it; each may end one task a thread above
+    let threads = crate::chunks::worker_count() as u64;
+    let bound = 3 * crate::chunk_build::BUILT_MAX + 2 * threads * one;
+    assert!(bound < one * PIECES, "{one} bytes a piece: too few to pass the limit");
+    assert!(most >= crate::chunk_build::BUILT_MAX && most <= bound, "{most} bytes waited, {bound} at most");
+    assert_eq!(c.workers.as_ref().unwrap().runs(), PIECES, "a waiting piece was ordered again");
+}
+
+/// A piece whose build panics is left out and counted; the frames come to rest and do not try it again.
+#[test]
+fn a_piece_that_panics_is_left_out_and_the_view_rests() {
+    let Some(rig) = device() else { return };
+    let mut c = Chunks::default();
+    c.cfg.sync_tris = 0;
+    c.sync(&rig.device, &row());
+    // a triangle that names a vertex the mesh does not have
+    let bad = std::sync::Arc::new(SceneMesh { element: 0, tag: 0, positions: vec![[0.0; 3]], triangles: vec![[0, 1, 2]] });
+    let broken = c.list[0].key;
+    c.list[0].src = Src::Meshes(std::sync::Arc::new(vec![(bad, 0, None)]));
+    let eye = Vec3::new(-10., 0.5, 0.5);
+    let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, Vec3::splat(0.5), Vec3::Z);
+    let frame = |c: &mut Chunks| {
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let start = web_time::Instant::now();
+    loop {
+        frame(&mut c);
+        if c.frame_stats().pending == 0 {
+            break;
+        }
+        assert!(start.elapsed().as_secs() < 60, "the view never rests");
+    }
+    assert!(c.list.iter().all(|x| x.gpu.is_some() != (x.key == broken) && x.job.is_none()));
+    let runs = c.workers.as_ref().unwrap().runs();
+    for _ in 0..5 {
+        frame(&mut c);
+    }
+    let st = c.frame_stats();
+    assert_eq!((st.failed, st.denied, st.pending, st.polling, c.jobs), (1, 0, 0, false, 0));
+    assert_eq!(c.workers.as_ref().unwrap().runs(), runs, "the broken piece was tried again");
+}

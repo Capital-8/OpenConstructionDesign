@@ -975,6 +975,7 @@ impl EditorApp {
             }
             crate::keynote_ui::props(ui, ed, ru);
             crate::phase_ui::props(ui, ed, ru);
+            crate::gap_ui::props(ui, ed);
             ui_kit::hint_footer(ui);
             return;
         }
@@ -1014,7 +1015,7 @@ impl EditorApp {
             if o.kind != Kind::Void {
                 let ru = c.lang == Lang::Ru;
                 let rows = ed.model.opening_types(o.kind.model_name()).unwrap_or_default();
-                let items = type_items::opening_items(&rows, u, ru);
+                let items = type_items::opening_items(&rows, u, c.lang);
                 let cur = ed.model.opening_type(o.id).ok().flatten();
                 let pick = TypePick::new(("fam_type.props", o.id), &items, cur)
                     .texts(type_items::texts(ru))
@@ -1254,7 +1255,7 @@ impl EditorApp {
             {
                 ui_kit::group_title(ui, &c.t("props.instance"));
                 ui_kit::props(ui, "imported", |ui| {
-                    ui_kit::kv_num(ui, &c.t("props.name"), b.name.clone());
+                    ui_kit::kv(ui, &c.t("props.name"), b.name.clone());
                 });
                 match b.kind {
                     K::Mesh => crate::geom_props::mesh_block(ui, ed, &b),
@@ -1298,6 +1299,7 @@ impl EditorApp {
         let ru = self.sh.cat.lang == Lang::Ru;
         crate::keynote_ui::props(ui, &mut self.ed, ru);
         crate::phase_ui::props(ui, &mut self.ed, ru);
+        crate::gap_ui::props(ui, &mut self.ed);
         crate::origin_ui::props(ui, &mut self.ed, ru);
         crate::value_src_ui::bulk_bar(ui, &mut self.ed, ru);
         crate::params_ui::props(ui, &mut self.ed, ru);
@@ -1305,6 +1307,7 @@ impl EditorApp {
         crate::edit3d::joint_view::props(ui, &mut self.ed);
         crate::scope_ui::props(ui, &mut self.ed, ru);
         crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
+        crate::joint_calc_ui::panel(ui, self);
         // whole-model totals only when nothing is selected: a selection shows its own figures
         if self.ed.selection.is_empty() {
             ui.add_space(8.0);
@@ -1690,6 +1693,51 @@ impl EditorApp {
         }
     }
 
+    /// Parts of the 3D picture are still on their way.
+    fn loading_3d(&self) -> bool {
+        self.opening.is_some()
+            || self.warm.is_some()
+            || self.ed.big.storeys.unfinished()
+            || self.paged.as_ref().is_some_and(|p| !p.exact())
+    }
+
+    /// Another project is in: what 3D holds of the old one goes now, not at the next 3D frame,
+    /// and the big parts are freed off the window's thread.
+    pub(crate) fn release_old_model(&mut self) {
+        // `opening` too: with 3D never shown, the scene read at start would stay
+        (self.paged, self.warm, self.opening) = (None, None, None);
+        self.view.nav.deco = Default::default();
+        let parts = self.view.e3.release_model();
+        let big = self.ed.big.release();
+        let parked = self.panes.release_model();
+        let old = (
+            std::mem::take(&mut self.scene),
+            self.host_base.take(),
+            self.view.index.take(),
+            std::mem::take(&mut self.view.nav.perf.index),
+            parts,
+            big,
+            parked,
+        );
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = crate::jobs::spawn_or_later("drop-old-project", move || drop(old), |_| {});
+        #[cfg(target_arch = "wasm32")]
+        drop(old);
+    }
+
+    /// Another project: hidden and isolated ids, section cuts, buffers of the property panel and
+    /// everything else that names an element of the old one.
+    pub(crate) fn forget_element_state(&mut self) {
+        let lane = &mut self.plan.b;
+        lane.vis = Default::default();
+        (lane.ms, lane.hot_tag, lane.tag_edit, lane.drag) = (None, None, None, None);
+        (self.edit, self.wedit, self.cwedit) = (None, None, None);
+        self.view.forget_element_state();
+        self.panes.forget_element_state();
+        self.mep_browser.forget_element_state();
+        self.table.open_view = None;
+    }
+
     pub(crate) fn prepare_3d(&mut self, rs: Option<&RenderState>, t: &Tokens) {
         // 3D has its own view stage; temporary hide and "hidden in view" are shared with the plan
         let mut vis = self.plan.b.vis.clone();
@@ -1715,14 +1763,16 @@ impl EditorApp {
         let fine = self.view.nav.style == ddc_render::VisualStyle::Realistic;
         let restyled = self.ed.big.plants_fine != fine;
         self.ed.big.plants_fine = fine;
+        let was_loading = self.loading_3d();
         // hiding, isolating and showing are not a new model: the camera stays
         let only_seen = self.scene_rev == self.ed.revision && self.scene_vis != vkey && self.host_base.is_some() && !self.clash.dirty3d;
+        self.view.loading_frame = was_loading && self.scene_rev == self.ed.revision && self.host_base.is_some() && !self.clash.dirty3d && !restyled;
         let mut full = self.scene_rev != self.ed.revision
             || restyled
             || self.scene_vis != vkey
             || self.clash.dirty3d
             || self.host_base.is_none();
-        let links_rev = self.links.rev3d();
+        let links_rev = self.links.rev3d(&self.ed);
         let mut relink = self.scene_links != links_rev;
         // a paged opening: the pages stay on the card, edits are drawn over them
         let stamp = crate::open::viewcache::stamp(&self.ed);
@@ -1863,7 +1913,7 @@ impl EditorApp {
                 };
                 let _span = ddc_model::perf::span("frame3d.attach");
                 // linked models: each link has its own groups, greyed out, not selectable
-                let sc = crate::links_ui::attach(&self.links, &self.ed, sc);
+                let sc = crate::links_ui::attach(&self.links, &self.ed, sc, &vis);
                 self.scene_links = links_rev;
                 let b = self.clash.decorate(sc);
                 (b.meshes, b.instanced)
@@ -1895,9 +1945,15 @@ impl EditorApp {
                 if only_seen {
                     // a first fit that is still due is not cancelled
                     if !self.view.needs_fit() {
-                        self.view.keep_camera();
+                        if was_loading {
+                            let still = self.loading_3d();
+                            self.view.keep_while_loading(still);
+                        } else {
+                            self.view.keep_camera();
+                        }
                     }
-                } else if !parts_arrived {
+                } else if !parts_arrived && !self.view.loading_frame {
+                    // storeys and pages that arrive are framed by the automatic fit, until the camera moves
                     self.view.refit();
                 }
             }
@@ -2009,6 +2065,8 @@ impl EditorApp {
         };
         let section = self.section.filter(|_| !self.view3d);
         let ai_3d = ai.is_some_and(|a| a.1 == ai_modes::Preview::D3);
+        // before 3D composes: a scene composed now is not taken for the gone one
+        crate::view3d::scene::release_gone(rs, &self.scene);
         let panes_3d = panes_on && self.panes.shows_3d();
         if panes_3d || (!panes_on && (self.view3d || (split.is_some() && section.is_none())))
             || ai_3d

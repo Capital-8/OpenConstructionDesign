@@ -1,0 +1,33 @@
+# The five remarks: plate behind the name, option bar beside the cube, typed distance in its dimension,
+# no menu on the right click that ends a chain, a long type name inside the panel.
+size 1366x900
+click-demo wall
+run view.3d
+wait 2
+key escape
+cam 5,-9,5 5,0,1.5
+point 683,500
+frames 12
+shot name.png
+run arch.floor
+frames 12
+shot bar.png
+key escape
+key escape
+run arch.wall
+tap 560,560
+point 760,600
+frames 6
+type 2500
+frames 6
+shot typed.png
+key enter
+drag 760,600 0,0 1 r
+frames 8
+shot chain_end.png
+reset
+scene assembly_column
+run view.3d
+wait 2
+frames 12
+shot column.png

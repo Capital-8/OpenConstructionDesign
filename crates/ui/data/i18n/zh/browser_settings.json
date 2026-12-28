@@ -121,6 +121,7 @@
  "settings.units_desc": "应用于所有面板和新建构件",
  "settings.units.metric": "公制",
  "settings.units.imperial": "英制",
+ "settings.length_decimals": "长度小数位数",
  "settings.area_decimals": "面积小数位数",
  "settings.volume_decimals": "体积小数位数",
  "settings.frac": "英寸分数",

@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "ฉนวน",
  "cmd.arch.roof_extrusion.short": "อัดรีด",
  "cmd.view.section_flip.short": "กลับด้าน",
- "cmd.view.section_face.short": "บนผิวหน้า"
+ "cmd.view.section_face.short": "บนผิวหน้า",
+ "cmd.ctx.floor.link_walls.short": "เชื่อมกับผนัง"
 }

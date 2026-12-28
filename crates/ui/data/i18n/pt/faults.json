@@ -7,7 +7,6 @@
   "one": "# aviso no modelo. Clique para mostrá-lo.",
   "other": "# avisos no modelo. Clique para ver a lista."
  },
- "faults.title": "Model faults: {n}",
  "faults.none": "No errors or warnings.",
  "faults.cat.wall": "Wall",
  "faults.cat.slab": "Slab",

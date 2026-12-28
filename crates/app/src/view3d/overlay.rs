@@ -203,12 +203,18 @@ pub fn show(
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box"), box_rect));
 
+    // a press ends the hint; an arrow under that press must not slide away from it
+    let mut strip = v.nav.strip.filter(|_| ui.input(|i| i.pointer.any_down()));
     if v.face_pick {
         let text = v.nav.t("v3d.cut.pick_hint").to_owned();
         let at = rect.center_bottom() + egui::vec2(0.0, -space::MD);
-        ddc_ui::z::on_view(&ctx, id.with("v3d_face_pick"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+        let r = ddc_ui::z::on_view(&ctx, id.with("v3d_face_pick"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
             frame(v.dark).show(ui, |ui| ui.label(text));
         });
+        // the strip of recent commands stands above the hint, not on it
+        crate::foot::note_rect(&ctx, r);
+        strip = Some(r);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_face_pick"), r));
     }
 
     if let Some(w) = v.nav.walk {
@@ -292,8 +298,9 @@ pub fn show(
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
     v.nav.hint_waits = false;
-    // the note of the section box waits for this one (`hint_due`)
-    if !v.nav.hint_used && empty.is_none() && v.free.is_none() {
+    // the note of the section box waits for this one (`hint_due`); this one waits for the click
+    // "section on a face" asks for, as both stand at the bottom of the view
+    if !v.nav.hint_used && empty.is_none() && v.free.is_none() && !v.face_pick {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         let seen = hint_seen(&ctx);
@@ -308,13 +315,14 @@ pub fn show(
             let size_id = hint_id.with(("size", text.as_str()));
             let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
             let sel = crate::ui_kit::free_spot::selection(&ctx);
-            // the toolbar and the card of the selection, as drawn last
+            // the toolbar, the card of the selection and the buttons for the hand, as drawn last
             let cards: Vec<egui::Rect> = [crate::click_edit::BAR_AREA, "ddc.quick.hud"]
                 .into_iter()
                 .filter_map(|name| {
                     let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new(name));
                     ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(layer.id)).flatten())
                 })
+                .chain(ddc_ui::z::on_view_rect(&ctx, id.with("v3d_nav")))
                 .collect();
             // the strip never lies on the selected element or what floats by it: with no free spot it waits
             if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, &cards) {
@@ -329,6 +337,7 @@ pub fn show(
                 // the cards of the bottom corners (recent commands, messages) stand above the strip
                 crate::foot::note_rect(&ctx, r);
                 hint_drawn(&ctx, seen);
+                strip = Some(r);
                 ctx.data_mut(|d| {
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
@@ -348,6 +357,7 @@ pub fn show(
                 });
                 crate::foot::note_rect(&ctx, r);
                 hint_drawn(&ctx, seen);
+                strip = Some(r);
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
@@ -357,6 +367,8 @@ pub fn show(
             }
         }
     }
+
+    v.nav.strip = strip;
 
     // orbit pivot
     if let Some(pv) = v.nav.pivot {
@@ -591,14 +603,22 @@ fn render_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
 }
 
 fn views_menu(v: &mut Viewport, anchor: &egui::Response, th: &ddc_ui::Theme) {
-    egui::Popup::menu(anchor).gap(space::XS).show(|ui| views_body(v, ui, th));
+    // a name is typed in here: only a row's own action or a click outside closes the list
+    let open = egui::Popup::menu(anchor)
+        .gap(space::XS)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| views_body(v, ui, th));
+    if open.is_none() {
+        v.nav.renaming = None;
+    }
 }
 
 fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     let hint = v.nav.t("v3d.views.name").to_owned();
     let save = v.nav.t("v3d.views.save").to_owned();
     let none = v.nav.t("v3d.views.none").to_owned();
-    let (upd, del) = (
+    let (ren, upd, del) = (
+        v.nav.t("browser.rename").to_owned(),
         v.nav.t("v3d.views.update").to_owned(),
         v.nav.t("v3d.views.delete").to_owned(),
     );
@@ -627,12 +647,19 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         if v.nav.saved.is_empty() {
             ui.weak(none);
         }
-        ui.set_min_width(th.d().control * 11.0);
+        // the buttons keep their whole words in any language, the name takes the rest
+        let c = th.d().control;
+        let word = |s: &str| ddc_ui::widgets::Button::quiet(s).small().width(ui, th);
+        let tools = word(&ren) + word(&upd) + c + 4.0 * ui.spacing().item_spacing.x;
+        ui.set_min_width(tools + c * 6.0);
         for (vid, name) in v.nav.saved.clone() {
+            if v.nav.renaming.as_ref().is_some_and(|r| r.0 == vid) {
+                rename_row(v, ui, vid, &name);
+                continue;
+            }
             ui.horizontal(|ui| {
                 let cur = v.nav.current == Some(vid);
-                let c = th.d().control;
-                let name_w = (ui.available_width() - c * 4.5).max(c * 4.0);
+                let name_w = (ui.available_width() - tools).max(c * 4.0);
                 if view_row(ui, th, cur, &name, name_w).clicked() {
                     v.nav.pending.push(Action::Restore(vid));
                     ui.close();
@@ -647,9 +674,36 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
                         v.nav.pending.push(Action::Overwrite(vid));
                         ui.close();
                     }
+                    if ddc_ui::widgets::Button::quiet(&ren).small().show(ui, th).clicked() {
+                        v.nav.renaming = Some((vid, name.clone()));
+                    }
                 });
             });
         }
+    }
+}
+
+/// The name of a saved view as a field: Enter or a click elsewhere keeps the new name, Esc the old one.
+fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
+    let Some((_, text)) = &mut v.nav.renaming else { return };
+    let id = ui.id().with(("v3d_rename", vid));
+    let all = text.chars().count();
+    let r = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(f32::INFINITY));
+    if r.lost_focus() {
+        // taken here: the first Esc ends the field, the list stays for the next one
+        let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let name = text.trim().to_string();
+        if !esc && !name.is_empty() && name != old {
+            v.nav.pending.push(Action::Rename(vid, name));
+        }
+        v.nav.renaming = None;
+    } else if !r.has_focus() {
+        r.request_focus();
+        // the old name is selected: typing replaces it
+        let mut st = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        let c = egui::text::CCursor::new;
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::two(c(0), c(all))));
+        st.store(ui.ctx(), id);
     }
 }
 
@@ -1275,6 +1329,49 @@ mod hint_tests {
             assert!(hint < bar_top, "control {control}: hint bottom {hint} reaches the bar top {bar_top}");
             // the old resting place (a fixed gap over the canvas bottom) was inside the bar
             assert!(canvas_bottom - space::MD > bar_top, "control {control}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::*;
+
+    /// The row with the name field: a frame to take the focus, one to type `text` over the old name,
+    /// one with `key`, which nobody after the row may see again when it is Esc.
+    fn typed(text: &str, key: egui::Key) -> Viewport {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut v = Viewport::new();
+        v.nav.renaming = Some((7, "Old".into()));
+        let press = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        for ev in [vec![], vec![], vec![egui::Event::Text(text.into())], vec![press(key)], vec![]] {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                events: ev,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    if v.nav.renaming.is_some() {
+                        rename_row(&mut v, ui, 7, "Old");
+                    }
+                    assert!(!ui.input(|i| i.key_pressed(egui::Key::Escape)), "Esc would close the list as well");
+                });
+            });
+        }
+        v
+    }
+
+    #[test]
+    fn enter_renames_a_saved_view_and_escape_keeps_the_name() {
+        let v = typed("Lobby ", egui::Key::Enter);
+        assert_eq!(v.nav.pending, vec![Action::Rename(7, "Lobby".into())]);
+        assert!(v.nav.renaming.is_none(), "the field closes");
+        for (text, key) in [("Lobby", egui::Key::Escape), ("  ", egui::Key::Enter), ("Old", egui::Key::Enter)] {
+            let v = typed(text, key);
+            assert!(v.nav.pending.is_empty(), "{text:?} {key:?}: {:?}", v.nav.pending);
+            assert!(v.nav.renaming.is_none());
         }
     }
 }

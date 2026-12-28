@@ -1677,6 +1677,8 @@ impl Model {
                 .first()
                 .copied()
                 .ok_or(Error::Modify(ModifyError::NotFound(t)))?;
+            // a parallel line is a new element, not a copy with its neighbours
+            s.5 = Default::default();
             set_line(db, nt, &o)?;
             if let Target::Curtain(c) = nt {
                 let spec = crate::curtain::read(db, c)?;

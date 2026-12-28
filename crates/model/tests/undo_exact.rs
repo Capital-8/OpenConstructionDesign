@@ -497,3 +497,43 @@ fn undo_exact_random_edits_in_one_step() {
 fn undo_exact_random_edits_long() {
     random_steps(161..3001);
 }
+
+/// Gives a wall of the house a profile of its own.
+fn profiled(h: &mut House) {
+    let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 4.0), (0.0, 3.0)];
+    let p = ddc_geom::sketch::ElevationProfile { outer, holes: vec![] };
+    h.m.set_wall_profile(h.walls[0], Some(&p)).unwrap();
+}
+
+#[test]
+fn undo_exact_copy_of_a_wall_with_a_profile() {
+    one_undo_of("profile_copy", profiled, |h| {
+        h.m.copy_elements(&[Target::Wall(h.walls[0])], &[(0.0, -5.0), (0.0, -9.0)]).unwrap();
+    });
+}
+
+#[test]
+fn undo_exact_mirrored_copy_of_a_wall_with_a_profile() {
+    one_undo_of("profile_mirror", profiled, |h| {
+        h.m.mirror_elements(&[Target::Wall(h.walls[0])], (0.0, -5.0), (1.0, -5.0), true).unwrap();
+    });
+}
+
+/// The wall drawn after the undo takes the number of the copy, not its profile.
+#[test]
+fn a_wall_drawn_after_an_undone_copy_has_no_profile_and_the_copy_works_again() {
+    let mut h = house("profile_again");
+    profiled(&mut h);
+    let copy = |h: &mut House| h.m.copy_elements(&[Target::Wall(h.walls[0])], &[(0.0, -5.0)]);
+    copy(&mut h).unwrap();
+    h.m.undo().unwrap();
+    let wall_type = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [h.walls[0]], |r| r.get(0)).unwrap();
+    let w = WallSpec { a: (20.0, 0.0), b: (24.0, 0.0), level: h.l2, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let drawn = h.m.add_wall(&w).unwrap();
+    assert!(h.m.wall_profile(drawn).unwrap().is_none(), "the new wall has the profile of the undone copy");
+    h.m.undo().unwrap();
+    copy(&mut h).unwrap();
+    let path = h.path.clone();
+    drop(h.m);
+    let _ = std::fs::remove_file(&path);
+}

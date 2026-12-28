@@ -1,0 +1,17 @@
+{
+ "gap_rule.title": "Afstand mellem elementer",
+ "gap_rule.now": "Afstand nu",
+ "gap_rule.rule": "Regel",
+ "gap_rule.none": "Ingen regel",
+ "gap_rule.min": "Mindst",
+ "gap_rule.exact": "Præcis",
+ "gap_rule.max": "Højst",
+ "gap_rule.value": "Ønsket afstand",
+ "gap_rule.unmeasured": "kan ikke måles",
+ "gap_rule.broken": "Afstandsreglen er ikke overholdt: {a} og {b}, afstand {gap}, krævet {rule}",
+ "gap_rule.left": "Afstandsregler, der ikke blev kopieret: {n}. Kun det ene af de to elementer blev kopieret.",
+ "ai.check.gap_min": "Afstand {gap} m, mindst {value} m krævet",
+ "ai.check.gap_exact": "Afstand {gap} m, præcis {value} m krævet",
+ "ai.check.gap_max": "Afstand {gap} m, højst {value} m krævet",
+ "ai.check.gap_unmeasured": "Afstanden i denne regel kan ikke måles"
+}

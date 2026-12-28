@@ -175,7 +175,6 @@
  "recover.archive": "Obriši snimku",
  "recover.restored": "Model vraćen iz snimke",
  "warn.title": "Upozorenja · {n}",
- "warn.none": "Nema upozorenja",
  "warn.export": "Izvezi…",
  "warn.exported": "Upozorenja spremljena: {path}",
  "warn.show": "Prikaži",

@@ -958,7 +958,7 @@ fn edit_groups() -> Schema {
     ])
 }
 
-pub const LINK_ACTIONS: [&str; 3] = ["link", "unlink", "accept_lost"];
+pub const LINK_ACTIONS: [&str; 4] = ["link", "unlink", "accept_lost", "link_walls"];
 
 fn sketch_host() -> Schema {
     desc("The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID", str_max(40))
@@ -969,7 +969,7 @@ fn edit_boundary_links() -> Schema {
         ("title", title()),
         ("why", why()),
         ("host", sketch_host()),
-        ("action", desc("link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges", enum_(&LINK_ACTIONS))),
+        ("action", desc("link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges; link_walls: floor edges that already lie on a wall axis or face of its level follow that wall", enum_(&LINK_ACTIONS))),
         ("edges", opt(desc("Edge indices from list_boundary_links", arr_max(int(), 200)))),
         ("walls", opt(desc("link: wall:ID of the walls to follow", arr_max(str_max(40), 200)))),
     ])
@@ -1903,7 +1903,7 @@ pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.";
-const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).";
+const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: another type of its kind for one element (type: name or id from elem_describe; a family name, loaded or from the library, swaps a component or door to that family in place), or new_type_name: a copy of its type for this element only. Kinds without types refuse.";
 
@@ -1954,7 +1954,7 @@ fn elem_ref() -> Schema {
 }
 
 fn elem_describe() -> Schema {
-    obj(vec![("ref", elem_ref())])
+    obj(vec![("ref", desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan); project:0 for the lists of the whole project (text styles and others)", str_max(80)))])
 }
 
 fn elem_set() -> Schema {

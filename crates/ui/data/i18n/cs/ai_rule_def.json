@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: horní hrana není nad patou",
  "ai.check.level_host_differs": "Komponenta je na jiném podlaží než její hostitel ({0})",
  "ai.check.clash": "Kolize: {a} a {b}",
+ "ai.check.clash_touch": "Dotyk: {a} a {b} (délka styku, bez překrytí)",
  "ai.check.opening_no_host": "Otvor nemá stěnu",
  "ai.check.comp_no_host": "Komponenta hostovaná ve stěně nemá stěnu",
  "ai.check.opening_outside": "{0} se do své stěny nevejde",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Místnost není uzavřena stěnami",
  "ai.check.zero_size": "{0}: nulový rozměr",
  "ai.check.duplicate": "{0}: prvky na stejném místě",
+ "ai.check.wall_across_opening": "Ve dveřním nebo okenním otvoru stojí stěna",
  "ai.check.wall_overlap": "Stěny se překrývají podél jedné přímky",
  "ai.check.param_missing": "Parametr {0} je prázdný u {1}: {2} prvků",
  "ai.check.room_no_name": "Místnosti bez názvu: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Schodiště končí nad místem bez podlahy: nejbližší podlaha je {0} m daleko",
  "ai.check.wall_in_opening": "Stěna končí uvnitř {0}",
  "ai.check.grid_clear": "Osa {0} neprochází žádnou stěnou ani sloupem",
- "ai.check.grid_not_checked": "Osy nezkontrolovány: projekt obsahuje importované sítě",
- "ai.check.clash_touch": "Dotyk: {a} a {b} (délka styku, bez překrytí)"
+ "ai.check.grid_not_checked": "Osy nezkontrolovány: projekt obsahuje importované sítě"
 }

@@ -58,6 +58,21 @@ fn resolve(path: &str, project: Option<&Path>) -> PathBuf {
     }
 }
 
+/// A real open, new or close (never an assistant's copy): the clouds of the project before are
+/// let go now and freed off the window's thread. Readers that still hold one keep it.
+pub fn project_changed(a: &mut EditorApp) {
+    let id = a.ed.project_id();
+    let bound = with(|s| s.bound);
+    if bound != Some(id) {
+        switch(a, id, bound.is_none());
+    }
+    let old = with(|s| std::mem::take(&mut s.parked));
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = crate::jobs::spawn_or_later("drop-old-project", move || drop(old), |_| {});
+    #[cfg(target_arch = "wasm32")]
+    drop(old);
+}
+
 fn switch(a: &mut EditorApp, id: u64, first: bool) {
     let refs = stored(&a.ed.model).unwrap_or_else(|e| {
         eprintln!("point clouds: stored references not read: {e}");
@@ -80,7 +95,9 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
                 s.at = at;
                 s.rev = next_rev();
             }
-            s.parked.clear();
+            if !want.is_empty() {
+                s.parked.clear();
+            }
             s.bound = Some(id);
             s.written = Some(want);
         });
@@ -101,7 +118,11 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
     let unread = with(|s| {
         // the first model keeps clouds added before it (picture runs); another one starts empty
         if !first {
-            let parked = std::mem::take(&mut s.clouds);
+            // through a model without clouds (a copy from before them) the parked ones are kept
+            let mut parked = std::mem::take(&mut s.clouds);
+            if parked.is_empty() {
+                parked = std::mem::take(&mut s.parked);
+            }
             let budget = s.budget;
             *s = Shared {
                 budget,

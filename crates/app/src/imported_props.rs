@@ -7,7 +7,7 @@
 
 use crate::off_why::Why as _;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -80,16 +80,15 @@ impl Refuse {
 
 /// Selected bodies, each once, in selection order.
 pub fn selected(ed: &Editor) -> Vec<Item> {
-    let mut out: Vec<Item> = vec![];
-    for s in &ed.selection {
-        if let Sel::Body(k, id) = s {
-            let it = (k.table(), *id);
-            if !out.contains(&it) {
-                out.push(it);
-            }
-        }
-    }
-    out
+    let mut seen = HashSet::new();
+    ed.selection
+        .iter()
+        .filter_map(|s| match s {
+            Sel::Body(k, id) => Some((k.table(), *id)),
+            _ => None,
+        })
+        .filter(|it| seen.insert(*it))
+        .collect()
 }
 
 /// Number as edit text in the locale of `mark`: up to 6 decimals, trailing zeros dropped, so
@@ -141,56 +140,96 @@ pub fn common_rows_in(lists: &[Vec<Prop>], u: Units, mark: DecimalMark) -> Vec<R
     let Some((first, rest)) = lists.split_first() else {
         return vec![];
     };
-    let maps: Vec<HashMap<&str, (&Sql, &str)>> = rest
-        .iter()
-        .map(|l| {
-            l.iter()
-                .map(|(k, v, unit)| (k.as_str(), (v, unit.as_str())))
-                .collect()
-        })
-        .collect();
-    let mut out = vec![];
-    'keys: for (k, v, unit) in first {
-        let mut all: Vec<(&Sql, &str)> = vec![(v, unit.as_str())];
-        for m in &maps {
-            match m.get(k.as_str()) {
-                Some(e) => all.push(*e),
-                None => continue 'keys,
-            }
-        }
-        let has = |f: fn(&Sql) -> bool| all.iter().any(|(v, _)| f(v));
-        let (text, int, real) = (
-            has(|v| matches!(v, Sql::Text(_))),
-            has(|v| matches!(v, Sql::Integer(_))),
-            has(|v| matches!(v, Sql::Real(_))),
-        );
-        let ty = if has(|v| matches!(v, Sql::Blob(_))) {
-            Ty::Other
-        } else if text && (int || real) {
-            Ty::Mixed
-        } else if text || !(int || real) {
-            Ty::Text
-        } else if real {
-            Ty::Real
-        } else {
-            Ty::Int
-        };
-        let same_unit = all.iter().all(|(_, un)| *un == unit.as_str());
-        let shown = value_text(v, unit, u, mark);
-        let same_value = all.iter().all(|(w, un)| value_text(w, un, u, mark) == shown);
-        out.push(Row {
-            key: k.clone(),
-            value: same_value.then_some(shown),
-            unit: same_unit.then(|| unit.clone()),
-            label: if same_unit {
-                unit_label(unit, u)
-            } else {
-                String::new()
-            },
-            ty,
-        });
+    let mut all = Common::new(first, u, mark);
+    for (k, v, unit) in rest.iter().flatten() {
+        all.add(k, v, unit);
     }
-    out
+    all.rows(lists.len())
+}
+
+/// What the elements read so far hold under one key of the first.
+struct Held<'a> {
+    prop: &'a Prop,
+    shown: String,
+    on: usize,
+    text: bool,
+    int: bool,
+    real: bool,
+    blob: bool,
+    same_unit: bool,
+    same_value: bool,
+}
+
+/// The keys of the first element, narrowed by every further value of them.
+struct Common<'a> {
+    held: Vec<Held<'a>>,
+    at: HashMap<&'a str, usize>,
+    u: Units,
+    mark: DecimalMark,
+}
+
+impl<'a> Common<'a> {
+    fn new(first: &'a [Prop], u: Units, mark: DecimalMark) -> Self {
+        let held = first
+            .iter()
+            .map(|p| Held {
+                prop: p,
+                shown: value_text(&p.1, &p.2, u, mark),
+                on: 1,
+                text: matches!(p.1, Sql::Text(_)),
+                int: matches!(p.1, Sql::Integer(_)),
+                real: matches!(p.1, Sql::Real(_)),
+                blob: matches!(p.1, Sql::Blob(_)),
+                same_unit: true,
+                same_value: true,
+            })
+            .collect();
+        let at = first.iter().enumerate().map(|(i, p)| (p.0.as_str(), i)).collect();
+        Common { held, at, u, mark }
+    }
+
+    /// One value of one further element (an element holds a key once).
+    fn add(&mut self, key: &str, v: &Sql, unit: &str) {
+        let Some(&i) = self.at.get(key) else { return };
+        let h = &mut self.held[i];
+        h.on += 1;
+        h.text |= matches!(v, Sql::Text(_));
+        h.int |= matches!(v, Sql::Integer(_));
+        h.real |= matches!(v, Sql::Real(_));
+        h.blob |= matches!(v, Sql::Blob(_));
+        h.same_unit &= unit == h.prop.2;
+        h.same_value = h.same_value && value_text(v, unit, self.u, self.mark) == h.shown;
+    }
+
+    /// The keys all `n` elements hold.
+    fn rows(self, n: usize) -> Vec<Row> {
+        let u = self.u;
+        self.held
+            .into_iter()
+            .filter(|h| h.on == n)
+            .map(|h| {
+                let ty = if h.blob {
+                    Ty::Other
+                } else if h.text && (h.int || h.real) {
+                    Ty::Mixed
+                } else if h.text || !(h.int || h.real) {
+                    Ty::Text
+                } else if h.real {
+                    Ty::Real
+                } else {
+                    Ty::Int
+                };
+                let (key, _, unit) = h.prop;
+                Row {
+                    key: key.clone(),
+                    value: h.same_value.then_some(h.shown),
+                    unit: h.same_unit.then(|| unit.clone()),
+                    label: if h.same_unit { unit_label(unit, u) } else { String::new() },
+                    ty,
+                }
+            })
+            .collect()
+    }
 }
 
 /// Rows of the selected elements, read from the model.
@@ -200,12 +239,33 @@ pub fn rows_of(m: &Model, items: &[Item], u: Units) -> Vec<Row> {
 
 /// [`rows_of`] with number text in the locale of `mark`.
 pub fn rows_of_in(m: &Model, items: &[Item], u: Units, mark: DecimalMark) -> Vec<Row> {
-    let lists: Vec<Vec<Prop>> = items
-        .iter()
-        .map(|(k, id)| m.props(k, *id).unwrap_or_default())
-        .map(|l| l.into_iter().filter(|p| !ddc_model::is_import_note(&p.0)).collect())
-        .collect();
-    common_rows_in(&lists, u, mark)
+    let Some((&(kind, id), rest)) = items.split_first() else {
+        return vec![];
+    };
+    let mut first = m.props(kind, id).unwrap_or_default();
+    first.retain(|p| !ddc_model::is_import_note(&p.0));
+    let mut all = Common::new(&first, u, mark);
+    // the others: only the keys of the first can be shown, one query per table
+    let mut ids: BTreeMap<&str, Vec<i64>> = BTreeMap::new();
+    for &(k, i) in rest {
+        ids.entry(k).or_default().push(i);
+    }
+    let keys = serde_json::json!(first.iter().map(|p| p.0.as_str()).collect::<Vec<_>>()).to_string();
+    let sql = "SELECT key, value, unit FROM prop WHERE kind=?1 AND ref IN (SELECT value FROM json_each(?2)) \
+               AND key IN (SELECT value FROM json_each(?3))";
+    for (k, list) in ids.iter().filter(|_| !first.is_empty()) {
+        let read = m.sql().prepare_cached(sql).and_then(|mut st| {
+            let mut found = st.query(rusqlite::params![k, serde_json::json!(list).to_string(), keys])?;
+            while let Some(r) = found.next()? {
+                all.add(&r.get::<_, String>(0)?, &r.get(1)?, &r.get::<_, String>(2)?);
+            }
+            Ok(())
+        });
+        if read.is_err() {
+            return vec![];
+        }
+    }
+    all.rows(items.len())
 }
 
 /// Indices of the rows whose key or value contains `q` (any case); all rows for an empty `q`.
@@ -345,23 +405,37 @@ fn set_groups(ed: &mut Editor, groups: Vec<(Sql, Vec<Item>)>, key: &str, unit: &
     run_checked(ed, f)
 }
 
-/// Stored type of `key` on one element; a missing or empty value takes the row's type (text
+/// Stored values of `key` on `items`: one query per table.
+fn stored(m: &Model, items: &[Item], key: &str) -> Result<HashMap<Item, Sql>, rusqlite::Error> {
+    let mut ids: BTreeMap<&str, Vec<i64>> = BTreeMap::new();
+    for &(k, i) in items {
+        ids.entry(k).or_default().push(i);
+    }
+    let mut out = HashMap::new();
+    let mut st = m
+        .sql()
+        .prepare_cached("SELECT ref, value FROM prop WHERE kind=?1 AND key=?2 AND ref IN (SELECT value FROM json_each(?3))")?;
+    for (k, list) in ids {
+        let Some(&(kind, _)) = items.iter().find(|it| it.0 == k) else { continue };
+        let mut found = st.query(rusqlite::params![k, key, serde_json::json!(list).to_string()])?;
+        while let Some(r) = found.next()? {
+            out.insert((kind, r.get(0)?), r.get(1)?);
+        }
+    }
+    Ok(out)
+}
+
+/// Stored type of one element's value; a missing or empty value takes the row's type (text
 /// on a mixed row), so nothing typed ever becomes a number where text was meant.
-fn own_ty(m: &Model, it: Item, key: &str, row_ty: Ty) -> Result<Ty, Refuse> {
-    let v = m
-        .props(it.0, it.1)
-        .map_err(|e| Refuse::Failed(e.to_string()))?
-        .into_iter()
-        .find(|p| p.0 == key)
-        .map(|p| p.1);
-    Ok(match v {
+fn own_ty(v: Option<&Sql>, row_ty: Ty) -> Ty {
+    match v {
         Some(Sql::Text(_)) => Ty::Text,
         Some(Sql::Integer(_)) => Ty::Int,
         Some(Sql::Real(_)) => Ty::Real,
         Some(Sql::Blob(_)) => Ty::Other,
         Some(Sql::Null) | None if row_ty == Ty::Mixed => Ty::Text,
         Some(Sql::Null) | None => row_ty,
-    })
+    }
 }
 
 /// Writes `text` typed into `row` to every item. `Ok(false)`: unchanged, nothing written.
@@ -391,8 +465,9 @@ pub fn commit_in(
     // each element keeps its own type: a number stays a number with its unit, a text stays
     // text; one element that cannot read the typed text refuses the whole edit
     let mut groups: Vec<(Sql, Vec<Item>)> = vec![];
+    let held = stored(&ed.model, items, &row.key).map_err(|e| Refuse::Failed(e.to_string()))?;
     for &it in items {
-        let ty = own_ty(&ed.model, it, &row.key, row.ty)?;
+        let ty = own_ty(held.get(&it), row.ty);
         let v = parse_value(text, ty, unit, ed.tool.units, mark)?;
         match groups.iter_mut().find(|g| g.0 == v) {
             Some(g) => g.1.push(it),

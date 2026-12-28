@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Qué ocurre después de exportar un libro",
+ "settings.length_decimals_desc": "Cifras después del separador decimal en los milímetros en los campos de captura",
  "settings.area_decimals_desc": "Cifras después del separador decimal en áreas",
  "settings.volume_decimals_desc": "Cifras después del separador decimal en volúmenes",
  "settings.frac_desc": "Fracción más pequeña de pulgada en longitudes imperiales",

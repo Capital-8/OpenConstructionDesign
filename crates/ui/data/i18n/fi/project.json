@@ -58,5 +58,6 @@
  "project.repair.saved_file": "Kopio tehdään tallennetusta tiedostosta; tallentamattomat muutokset eivät ole siinä.",
  "project.repair.also": "Niiden mukana poistettiin: {list}.",
  "project.repair.checking": "Etsitään vioittuneita lukuja…",
- "project.repair.unchecked": "JSON- tai tekstikenttien sisällä olevia lukuja ja tyhjiä valinnaisia kenttiä ei tarkisteta."
+ "project.repair.unchecked": "JSON- tai tekstikenttien sisällä olevia lukuja ja tyhjiä valinnaisia kenttiä ei tarkisteta.",
+ "project.outside_kept": "Toinen ohjelma muutti projektitiedostoa. Se versio on säilytetty nimellä {name}."
 }

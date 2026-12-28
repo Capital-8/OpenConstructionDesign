@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: yläreuna ei ole alareunan yläpuolella",
  "ai.check.level_host_differs": "Komponentti on eri tasolla kuin sen isäntä ({0})",
  "ai.check.clash": "Törmäys: {a} ja {b}",
+ "ai.check.clash_touch": "Kosketus: {a} ja {b} (kosketuspituus, ei päällekkäisyyttä)",
  "ai.check.opening_no_host": "Aukolla ei ole seinää",
  "ai.check.comp_no_host": "Seinään kiinnitetyllä komponentilla ei ole seinää",
  "ai.check.opening_outside": "{0} ei mahdu seinänsä sisään",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Huone ei ole seinien sulkema",
  "ai.check.zero_size": "{0}: nolla-kokoinen",
  "ai.check.duplicate": "{0}: elementtejä samassa paikassa",
+ "ai.check.wall_across_opening": "Seinä on oven tai ikkunan aukossa",
  "ai.check.wall_overlap": "Seinät menevät päällekkäin yhdellä linjalla",
  "ai.check.param_missing": "Parametri {0} on tyhjä kohteessa {1}: {2} elementtiä",
  "ai.check.room_no_name": "Nimettömät huoneet: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Porras päättyy kohtaan, jossa ei ole lattiaa: lähin lattia on {0} m päässä",
  "ai.check.wall_in_opening": "Seinä päättyy kohteen {0} sisään",
  "ai.check.grid_clear": "Moduulilinja {0} ei kulje minkään seinän tai pilarin kautta",
- "ai.check.grid_not_checked": "Moduulilinjoja ei tarkistettu: projektissa on tuotuja verkkomalleja",
- "ai.check.clash_touch": "Kosketus: {a} ja {b} (kosketuspituus, ei päällekkäisyyttä)"
+ "ai.check.grid_not_checked": "Moduulilinjoja ei tarkistettu: projektissa on tuotuja verkkomalleja"
 }

@@ -191,6 +191,127 @@ impl Bench {
     }
 }
 
+/// A saved project of `levels` storeys of `nx` by `NY` bays and its element count.
+fn project(file: &std::path::Path, levels: usize, nx: usize) -> i64 {
+    let mut m = Model::open(":memory:").unwrap();
+    let ty = types(&mut m);
+    for k in 0..levels {
+        let lv = m.add_level(&format!("L{k}"), k as f64 * STOREY).unwrap();
+        storey(&mut m, lv, ty, nx, NY);
+    }
+    let n = count(&m);
+    m.save_project_to(file, &mut |_, _| Ok(())).unwrap();
+    n
+}
+
+/// Opens `file` as the window does, draws it in 3D, closes it for a new project. Held memory
+/// (MB) with the project on screen and after the close.
+fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64, (usize, usize)) {
+    b.step(&format!("{name} open"), |a| crate::project_ui::request_open(a, file.to_path_buf()));
+    let end = Instant::now() + Duration::from_secs(600);
+    while b.a.project_ui.undecided() && Instant::now() < end {
+        b.frame();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(count(&b.a.ed.model), elements, "{name}: the project did not open");
+    b.step(&format!("{name} 3D"), |a| a.view3d = true);
+    let meshes: Meshes = b.a.scene.meshes.iter().map(Arc::downgrade).collect();
+    assert!(!meshes.is_empty(), "{name}: nothing in 3D");
+    let open = held();
+    b.step(&format!("{name} close"), |a| {
+        crate::project_ui::request_new(a);
+        // 3D is left alone: what is let go must not depend on drawing it again
+        a.view3d = false;
+    });
+    assert_eq!(count(&b.a.ed.model), 0, "{name}: the project did not close");
+    // they are freed off the window's thread
+    let end = Instant::now() + Duration::from_secs(30);
+    while live(&meshes).0 > 0 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // a kept Weak holds its mesh's allocation: a test that collects them grows by itself
+    let left = live(&meshes);
+    drop(meshes);
+    (open, held(), left)
+}
+
+type Meshes = Vec<std::sync::Weak<ddc_render::SceneMesh>>;
+
+/// Megabytes the program holds, without what the allocator keeps back for later.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn heap_in_use() -> u64 {
+    #[repr(C)]
+    struct Info {
+        arena: usize,
+        ordblks: usize,
+        smblks: usize,
+        hblks: usize,
+        hblkhd: usize,
+        usmblks: usize,
+        fsmblks: usize,
+        uordblks: usize,
+        fordblks: usize,
+        keepcost: usize,
+    }
+    extern "C" {
+        fn mallinfo2() -> Info;
+    }
+    let i = unsafe { mallinfo2() };
+    ((i.uordblks + i.hblkhd) >> 20) as u64
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn heap_in_use() -> u64 {
+    0
+}
+
+/// Meshes still alive: their number and megabytes.
+fn live(m: &Meshes) -> (usize, usize) {
+    let all: Vec<_> = m.iter().filter_map(std::sync::Weak::upgrade).collect();
+    let bytes: usize = all.iter().map(|x| (x.positions.len() + x.triangles.len()) * 12).sum();
+    (all.len(), bytes >> 20)
+}
+
+#[test]
+#[ignore = "heavy, release: perf.yml with big=true"]
+fn big_model_reopened() {
+    const ROUNDS: usize = 10;
+    let dir = std::env::temp_dir().join(format!("ddc_reopen_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::env::set_var("APPDATA", &dir);
+    std::env::set_var("XDG_DATA_HOME", &dir);
+    let levels: usize = std::env::var("DDC_BIG_LEVELS").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
+    // two different projects in turn: nothing of one can stand in for the other
+    let files = [(dir.join("one.ddc"), NX), (dir.join("two.ddc"), NX - 1)];
+    let files = files.map(|(f, nx)| {
+        let n = project(&f, levels, nx);
+        (f, n)
+    });
+
+    crate::update::set_freq(crate::update::Freq::Never);
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "bench".into());
+    a.ed.bg = true;
+    a.view3d = false;
+    let mut b = Bench { a, ctx: egui::Context::default(), t: 0.0 };
+    for _ in 0..5 {
+        b.frame();
+    }
+    let (mut after, mut left) = (vec![], vec![]);
+    for k in 1..=ROUNDS {
+        let (file, n) = &files[(k - 1) % 2];
+        let (open, closed, (count, mb)) = open_and_close(&mut b, file, *n, &format!("round {k}"));
+        let heap = heap_in_use();
+        println!("BIG reopen round {k}, {n} elements: {open} MB resident open, {closed} MB after close, {count} meshes live, {mb} MB of them, {heap} MB of heap in use");
+        after.push(closed);
+        left.push(count);
+    }
+    assert!(left.iter().all(|n| *n == 0), "BIG reopen: meshes of closed projects stay in memory, by round {left:?}");
+    let first = after[0];
+    let allow = (first / 10).max(150);
+    assert!(after.iter().all(|m| *m <= first + allow), "BIG reopen: memory grows with the rounds: {after:?} MB");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn set_heights(ids: Vec<i64>, h: f64) -> OpFn {
     let row = crate::geom_props::rows().into_iter().find(|r| r.kind == "wall" && r.key == "geom.height").expect("wall height row");
     let set = row.set;

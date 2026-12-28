@@ -123,6 +123,7 @@
  "settings.units_desc": "すべてのパネルと新しい要素に適用",
  "settings.units.metric": "メートル法",
  "settings.units.imperial": "インペリアル",
+ "settings.length_decimals": "長さの小数桁数",
  "settings.area_decimals": "面積の小数点以下",
  "settings.volume_decimals": "体積の小数点以下",
  "settings.frac": "インチの分数",

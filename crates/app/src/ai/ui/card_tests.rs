@@ -1299,6 +1299,20 @@ fn the_recent_commands_bar_keeps_clear_of_the_card_and_its_button() {
     set_pill(None);
 }
 
+/// In the smallest window the card takes all of the views, in a bigger one the bar stands beside it.
+#[test]
+fn a_card_fills_the_views_of_the_smallest_window_only() {
+    let v = views(800.0, 520.0);
+    let whole = v.shrink(GAP);
+    set_pill(None);
+    set_cover(Some(whole));
+    assert!(fills(v));
+    let wide = views(1920.0, 1080.0);
+    assert!(!fills(wide) && !recent_area(wide).intersects(whole), "a bigger window has room beside it");
+    set_cover(None);
+    assert!(!fills(v));
+}
+
 #[test]
 fn ctrl_j_passes_only_with_the_keyboard_in_the_assistant() {
     for (layer, want) in [("ddc.ai.card", true), ("ddc.ai.card.button", true), ("another.window", false)] {

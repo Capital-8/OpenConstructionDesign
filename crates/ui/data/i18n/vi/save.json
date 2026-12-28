@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "Tệp đã được lưu đầy đủ, nhưng các chỉnh sửa vẫn được đánh dấu chưa lưu và lần lưu sau sẽ ghi lại: {error}",
  "save.warn.use_original": "Cài đặt không đổi, tệp đã nhập vẫn như cũ: {error}",
  "save.warn.open_folder": "Không mở được thư mục",
- "cmd.file.ifc_replace_original.desc": "Khi lưu, ghi đè lên tệp IFC gốc và giữ bản sao lưu; chỉ áp dụng cho tệp gốc."
+ "cmd.file.ifc_replace_original.desc": "Khi lưu, ghi đè lên tệp IFC gốc và giữ bản sao lưu; chỉ áp dụng cho tệp gốc.",
+ "save.close_job.title": "Một tác vụ vẫn đang chạy",
+ "save.close_job.body": "Cửa sổ có thể đóng khi tác vụ kết thúc, hoặc có thể hủy tác vụ ngay bây giờ.",
+ "save.close_job.wait": "Đóng khi xong",
+ "save.close_job.cancel": "Hủy tác vụ và đóng"
 }

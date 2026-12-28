@@ -4,12 +4,15 @@
 //! the project unit of its measure is written in that unit with the unit entity of its own
 //! (one per distinct label); project-unit values keep `$`.
 
-use std::collections::BTreeMap;
+mod rows;
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::types::Value;
 
 use super::super::step::{list, r, real, text};
 use super::{db, s, Ctx, NONE};
+use rows::{Groups, Key, Row};
 
 const WALL_COMMON: &str = "Pset_WallCommon";
 const IS_EXTERNAL: &str = "IsExternal";
@@ -255,46 +258,36 @@ fn phase_status(sets: &mut Sets, m: &super::phasing::Mark) {
     props.push(("Status".to_string(), Value::Text(m.status.ifc().to_string()), String::new()));
 }
 
-/// One property set per (element, set name) from the model's `prop` rows.
-pub(super) fn write(
-    c: &mut Ctx,
-    model: &ddc_model::Model,
-    base: [u32; 4],
-    wall_ext: &BTreeMap<i64, bool>,
-    marks: &BTreeMap<(String, i64), super::phasing::Mark>,
-) -> Result<(), String> {
-    let mut st = model
-        .sql()
-        .prepare("SELECT kind, ref, key, value, unit FROM prop ORDER BY kind, ref, key")
-        .or_else(db)?;
-    let rows = st
-        .query_map([], |x| {
-            Ok((
-                x.get::<_, String>(0)?,
-                x.get::<_, i64>(1)?,
-                x.get::<_, String>(2)?,
-                x.get::<_, Value>(3)?,
-                x.get::<_, String>(4)?,
-            ))
-        })
-        .or_else(db)?;
-    let mut by: BTreeMap<(String, i64), Sets> = BTreeMap::new();
-    let mut qsets: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
-    let mut classes: BTreeMap<(String, i64), Classes> = BTreeMap::new();
-    let mut vtypes: BTreeMap<(String, i64), BTreeMap<String, String>> = BTreeMap::new();
-    let mut on_type: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
-    for row in rows {
-        let (k, id, key, v, u) = row.or_else(db)?;
-        let (k, id) = carrier(c, k, id);
+/// What the rows of one element say.
+#[derive(Default)]
+struct Element {
+    sets: Sets,
+    qsets: Option<Vec<String>>,
+    vtypes: Option<BTreeMap<String, String>>,
+    on_type: Option<Vec<String>>,
+}
+
+/// Sorts the rows of one element; its classification codes go to `classes`, written last.
+fn element(
+    c: &Ctx,
+    at: &Key,
+    found: Vec<Row>,
+    marks: &[&super::phasing::Mark],
+    classes: &mut BTreeMap<Key, Classes>,
+) -> Element {
+    let (k, id) = (at.0.as_str(), at.1);
+    let mut el = Element::default();
+    let split = |t: &str| t.split(';').map(str::to_string).collect::<Vec<_>>();
+    for (key, v, u) in found {
         if key == crate::ifc::import::TYPE_SETS {
-            if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
-                on_type.insert((k, id), t.split(';').map(str::to_string).collect());
+            if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(at)) {
+                el.on_type = Some(split(t));
             }
             continue;
         }
         if key == crate::ifc::import::QSETS {
             if let Value::Text(t) = &v {
-                qsets.insert((k, id), t.split(';').map(str::to_string).collect());
+                el.qsets = Some(split(t));
             }
             continue;
         }
@@ -302,15 +295,15 @@ pub(super) fn write(
             if let Value::Text(t) = &v {
                 if let Ok(serde_json::Value::Object(m)) = serde_json::from_str(t) {
                     let m = m.into_iter().filter_map(|(k, t)| Some((k, t.as_str()?.to_string()))).collect();
-                    vtypes.insert((k, id), m);
+                    el.vtypes = Some(m);
                 }
             }
             continue;
         }
         let refs = key.strip_prefix(crate::ifc::import::CLASS_REFS);
         if let Some(sys) = refs.or_else(|| key.strip_prefix(CLASS)).filter(|s| !s.is_empty()) {
-            if let (Value::Text(t), true) = (&v, c.prod.contains_key(&(k.clone(), id))) {
-                let e = classes.entry((k, id)).or_default().entry(sys.to_string()).or_default();
+            if let (Value::Text(t), true) = (&v, c.prod.contains_key(at)) {
+                let e = classes.entry(at.clone()).or_default().entry(sys.to_string()).or_default();
                 if refs.is_some() {
                     e.1 = serde_json::from_str(t).ok();
                 } else {
@@ -323,18 +316,36 @@ pub(super) fn write(
         // (`topo`), a stair's flight set on its flights (`stairs`)
         let derived = (k == "project" && (key.starts_with("Site.") || key.starts_with("Georef.")))
             || (k == "stair" && key.starts_with(crate::ifc::import::FLIGHT_SET));
-        if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(&(k.clone(), id)) {
+        if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(at) {
             continue;
         }
         let (set, name) = key.split_once('.').unwrap_or(("Properties", key.as_str()));
         let fill = !c.fill_of.is_empty() && k == "opening";
-        let props = by.entry((k, id)).or_default().entry(set.to_string()).or_default();
+        let props = el.sets.entry(set.to_string()).or_default();
         if fill {
             // the opening's own value comes after the one of its component and wins
             props.retain(|p| p.0 != name);
         }
         props.push((name.to_string(), v, u));
     }
+    for m in marks {
+        phase_status(&mut el.sets, m);
+    }
+    el
+}
+
+/// One property set per (element, set name) from the model's `prop` rows.
+pub(super) fn write(
+    c: &mut Ctx,
+    model: &ddc_model::Model,
+    base: [u32; 4],
+    wall_ext: &BTreeMap<i64, bool>,
+    marks: &BTreeMap<(String, i64), super::phasing::Mark>,
+) -> Result<(), String> {
+    let mut all = model.sql().prepare(rows::ALL).or_else(db)?;
+    let mut of_comp = model.sql().prepare(rows::OF_COMP).or_else(db)?;
+    let mut classes: BTreeMap<Key, Classes> = BTreeMap::new();
+    let mut marked: BTreeMap<Key, Vec<&super::phasing::Mark>> = BTreeMap::new();
     // phased walls wait for their turn below: Status follows the computed IsExternal
     for ((k, id), m) in marks {
         if k == "wall" && wall_ext.contains_key(id) && c.prod.contains_key(&("wall".to_string(), *id)) {
@@ -348,7 +359,7 @@ pub(super) fn write(
             "opening_fill" => "opening",
             k => k,
         };
-        phase_status(by.entry((key.to_string(), *id)).or_default(), m);
+        marked.entry((key.to_string(), *id)).or_default().push(m);
     }
     let mut cache = Cache::new();
     // project parameter values, in the set their group names (DDC_Parameters without one)
@@ -361,34 +372,44 @@ pub(super) fn write(
         .map(|(id, ext)| (*id, *ext))
         .collect();
     let mut walls = walls.into_iter().peekable();
-    let mut by = by.into_iter().peekable();
+    let extra: BTreeSet<Key> = marked.keys().cloned().collect();
+    let mut groups = Groups::new(&mut all, &mut of_comp, c.fill_of.clone(), extra).or_else(db)?;
     loop {
         let next_wall = walls.peek().map(|w| ("wall", w.0));
-        let next_stored = by.peek().map(|((k, id), _)| (k.as_str(), *id));
+        let next_stored = groups.peek().map(|(k, id)| (k.as_str(), *id));
         let wall_turn = match (next_wall, next_stored) {
             (None, None) => break,
             (Some(w), Some(b)) => w <= b,
             (w, _) => w.is_some(),
         };
-        let stored = if !wall_turn || next_stored == next_wall { by.next() } else { None };
-        let ((k, id), sets) = match walls.next_if(|_| wall_turn) {
+        let take = !wall_turn || next_stored == next_wall;
+        let group = if take { groups.next().or_else(db)? } else { None };
+        let stored = group.map(|(key, found)| {
+            let marks = marked.get(&key).map_or(&[][..], Vec::as_slice);
+            let el = element(c, &key, found, marks, &mut classes);
+            (key, el)
+        });
+        let ((k, id), el) = match walls.next_if(|_| wall_turn) {
             Some((id, ext)) => {
-                let mut sets = stored.map(|x| x.1).unwrap_or_default();
-                wall_sets(&mut sets, model, id, ext);
+                let mut el = stored.map(|x| x.1).unwrap_or_default();
+                wall_sets(&mut el.sets, model, id, ext);
                 if let Some(m) = marks.get(&("wall".to_string(), id)) {
-                    phase_status(&mut sets, m);
+                    phase_status(&mut el.sets, m);
                 }
-                (("wall".to_string(), id), sets)
+                (("wall".to_string(), id), el)
             }
             None => match stored {
                 Some(x) => x,
                 None => break,
             },
         };
+        // rows of an element this export does not write leave no set, and there is no product
+        if el.sets.is_empty() {
+            continue;
+        }
         let ent = target(c, &k, id);
-        let qs = qsets.get(&(k.clone(), id));
-        let vt = vtypes.get(&(k.clone(), id));
-        let typed = on_type.get(&(k.clone(), id));
+        let Element { sets, qsets, vtypes, on_type } = el;
+        let (qs, vt, typed) = (qsets.as_ref(), vtypes.as_ref(), on_type.as_ref());
         for (set, props) in sets {
             // properties written on the type object (`elem_types`)
             let props: Vec<_> = props.into_iter().filter(|p| p.0 == "Status" || !typed.is_some_and(|t| t.contains(&format!("{set}.{}", p.0)))).collect();
@@ -899,6 +920,20 @@ mod tests {
             .query_row("SELECT id FROM wall", [], |x| x.get(0))
             .unwrap();
         d.props("wall", id).unwrap()
+    }
+
+    #[test]
+    fn a_row_of_an_element_the_export_does_not_write_is_passed_over() {
+        let m = wall_model(&[]);
+        for (kind, id) in [("comp", 999), ("opening", 998), ("wall", 997)] {
+            m.sql()
+                .execute(
+                    "INSERT INTO prop(kind, ref, key, value, unit) VALUES(?1, ?2, 'Pset_Gone.A', 'x', '')",
+                    rusqlite::params![kind, id],
+                )
+                .unwrap();
+        }
+        assert!(!export_ifc(&m).unwrap().contains("Pset_Gone"));
     }
 
     #[test]

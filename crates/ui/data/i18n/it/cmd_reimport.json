@@ -2,5 +2,7 @@
  "cmd.file.import_again": "Importa di nuovo",
  "cmd.file.import_again.desc": "Crea un nuovo progetto dal file sorgente così com'è ora.",
  "cmd.file.open_kept": "Apri importazione conservata",
- "cmd.file.open_kept.desc": "Apre l'importazione completata che è stata conservata quando è stato annullato l'avviso di modifiche non salvate."
+ "cmd.file.open_kept.desc": "Apre l'importazione completata che è stata conservata quando è stato annullato l'avviso di modifiche non salvate.",
+ "cmd.file.show_kept": "Mostra la versione conservata",
+ "cmd.file.show_kept.desc": "Mostra nella sua cartella la versione scritta da un altro programma, conservata prima di un salvataggio."
 }

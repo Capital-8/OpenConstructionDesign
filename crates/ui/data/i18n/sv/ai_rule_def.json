@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: överkanten är inte över basen",
  "ai.check.level_host_differs": "Komponenten finns på en annan nivå än sin värd ({0})",
  "ai.check.clash": "Krock: {a} och {b}",
+ "ai.check.clash_touch": "Kontakt: {a} och {b} (kontaktlängd, ingen överlappning)",
  "ai.check.opening_no_host": "Öppningen har ingen vägg",
  "ai.check.comp_no_host": "Väggmonterade komponenten har ingen vägg",
  "ai.check.opening_outside": "{0} ryms inte inne i sin vägg",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Rummet är inte inneslutet av väggar",
  "ai.check.zero_size": "{0}: noll storlek",
  "ai.check.duplicate": "{0}: element på samma plats",
+ "ai.check.wall_across_opening": "En vägg står i en dörr- eller fönsteröppning",
  "ai.check.wall_overlap": "Väggar överlappar längs en linje",
  "ai.check.param_missing": "Parametern {0} är tom på {1}: {2} element",
  "ai.check.room_no_name": "Rum utan namn: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Trappan slutar utan golv: närmaste golv är {0} m bort",
  "ai.check.wall_in_opening": "En vägg slutar inne i {0}",
  "ai.check.grid_clear": "Stomlinje {0} går utanför alla väggar och pelare",
- "ai.check.grid_not_checked": "Stomlinjer inte kontrollerade: projektet innehåller importerade nät",
- "ai.check.clash_touch": "Kontakt: {a} och {b} (kontaktlängd, ingen överlappning)"
+ "ai.check.grid_not_checked": "Stomlinjer inte kontrollerade: projektet innehåller importerade nät"
 }

@@ -58,5 +58,6 @@
  "project.repair.saved_file": "De kopie wordt van het opgeslagen bestand gemaakt; niet-opgeslagen wijzigingen staan er niet in.",
  "project.repair.also": "Samen daarmee verwijderd: {list}.",
  "project.repair.checking": "Beschadigde getallen zoeken…",
- "project.repair.unchecked": "Getallen in JSON- of tekstvelden en lege optionele velden worden niet gecontroleerd."
+ "project.repair.unchecked": "Getallen in JSON- of tekstvelden en lege optionele velden worden niet gecontroleerd.",
+ "project.outside_kept": "Een ander programma heeft het projectbestand gewijzigd. Die versie is bewaard als {name}."
 }

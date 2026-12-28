@@ -9,7 +9,7 @@ use crate::ifc::{export_ifc_with, validate_ifc, IfcOptions, IfcSchema};
 use ddc_geom::csg::Body;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v3, Tol};
-use ddc_model::{LayerSpec, Model, WallSpec};
+use ddc_model::{LayerSpec, Model, OpeningSpec, WallSpec};
 
 fn refs(s: &str) -> Vec<u32> {
     s.split('#').skip(1).filter_map(|x| x.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).collect()
@@ -49,6 +49,24 @@ impl File<'_> {
         };
         Body::from_mesh(&mesh, 0)
     }
+
+    /// An opening of a straight wall in the frame of the wall: its box moved to its place.
+    fn hole(&mut self, opening: u32) -> Body {
+        let ids = refs(self.line(opening).1);
+        let named = |s: &Self, ids: &[u32], kind: &str| ids.iter().copied().find(|&i| s.line(i).0 == kind).unwrap();
+        let place = named(self, &ids, "IFCLOCALPLACEMENT");
+        let axis = named(self, &refs(self.line(place).1), "IFCAXIS2PLACEMENT3D");
+        let point = named(self, &refs(self.line(axis).1), "IFCCARTESIANPOINT");
+        let at = self.line(point).1.trim_matches(|c| "(); \r".contains(c));
+        let at: Vec<f64> = at.split(',').map(|x| x.trim().parse().unwrap()).collect();
+        let shape = named(self, &ids, "IFCPRODUCTDEFINITIONSHAPE");
+        let rep = refs(self.line(shape).1)[0];
+        let solid = *refs(self.line(rep).1).last().unwrap();
+        let mut approx = vec![];
+        let m = self.rd.item_mesh(solid, 0, &mut approx).unwrap();
+        let positions = m.p.iter().map(|p| v3(p[0] + at[0], p[1] + at[1], p[2] + at[2])).collect();
+        Body::from_mesh(&Mesh { positions, face_of: vec![0; m.t.len()], triangles: m.t }, 0)
+    }
 }
 
 /// Volumes of the wall bodies in the file, by wall in the order written.
@@ -56,16 +74,22 @@ fn volumes(t: &str) -> Vec<f64> {
     let f = StepFile::parse(t.as_bytes()).unwrap();
     let rd = Rd { f: &f, scale: 1.0, angle: 1.0, frames: Default::default(), maps: Default::default(), fine: Default::default() };
     let mut file = File { t, rd };
-    let walls: Vec<Vec<u32>> = t.lines().filter(|l| l.contains("=IFCWALL(")).map(|l| refs(l.split_once('=').unwrap().1)).collect();
-    walls
+    let of = |kind: &str| -> Vec<(u32, Vec<u32>)> {
+        let lines = t.lines().filter(|l| l.contains(kind));
+        lines.map(|l| l.split_once('=').unwrap()).map(|(id, l)| (refs(id)[0], refs(l))).collect()
+    };
+    let voids: Vec<(u32, u32)> = of("=IFCRELVOIDSELEMENT(").iter().map(|v| (v.1[v.1.len() - 2], v.1[v.1.len() - 1])).collect();
+    of("=IFCWALL(")
         .into_iter()
-        .map(|w| {
+        .map(|(wall, w)| {
             let shape = w.into_iter().find(|&i| file.line(i).0 == "IFCPRODUCTDEFINITIONSHAPE").unwrap();
             let reps = refs(file.line(shape).1);
             let body = reps.into_iter().find(|&i| file.line(i).1.contains("'Body'")).unwrap();
             // the context first, then the items
             let items = refs(file.line(body).1)[1..].to_vec();
-            items.into_iter().map(|i| file.body(i).volume()).sum()
+            let holes: Vec<Body> = voids.iter().filter(|v| v.0 == wall).map(|v| file.hole(v.1)).collect();
+            let left = |b: Body| holes.iter().fold(b, |b, h| b.subtract(h, Tol::default())).volume();
+            items.into_iter().map(|i| left(file.body(i))).sum()
         })
         .collect()
 }
@@ -171,4 +195,53 @@ fn a_wall_cut_in_one_layer_only_is_valid_in_every_schema() {
         assert!(rep.is_clean(), "{schema:?}: {}", rep.brief(12));
     }
     agree_in("one layer", c, &walls, 0.08, 1e-6);
+}
+
+/// Three walls from one point, a door that starts there in each of them in turn.
+#[test]
+fn the_piece_between_three_walls_leaves_with_its_wall_and_without_the_door() {
+    let sloped = |z: f64| vec![(0.0, z), (4.0, 3.4), (4.3, 3.4)];
+    let mut wrong = vec![];
+    let (c30, s30) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+    let wide = [(5.0, 0.0), (-3.0, 3.0), (-3.0, -3.0)];
+    // 30 degrees between neighbours, and one such gap opposite a third wall
+    let sharp = [(5.0, 0.0), (5.0 * c30, 5.0 * s30), (5.0 * s30, 5.0 * c30)];
+    let one_sharp = [(5.0, 0.0), (5.0 * c30, 5.0 * s30), (-5.0, 0.0)];
+    let cases = [("wide", wide), ("sharp", sharp), ("one sharp", one_sharp)];
+    for (name, ends, tops) in cases.into_iter().flat_map(|(n, e)| [(n, e, false), (n, e, true)]) {
+        let walls: Vec<W> = ends
+            .into_iter()
+            .enumerate()
+            .map(|(k, e)| ((0.0, 0.0), e, 0.0, 3.0, if tops { sloped(2.6 + 0.1 * k as f64) } else { vec![] }, 0.0))
+            .collect();
+        for door in [None, Some(0), Some(1), Some(2)] {
+            let mut c = case(&walls);
+            if let Some(d) = door {
+                let o = OpeningSpec { along: 0.0, width: 0.9, sill: 0.0, height: 2.1, kind: "void".into() };
+                c.m.add_opening(c.walls[d], &o).unwrap();
+            }
+            let t = export_ifc_with(&c.m, &IfcOptions::default()).unwrap().0;
+            let rep = validate_ifc(t.as_bytes());
+            assert!(rep.is_clean(), "{}", rep.brief(12));
+            for (g, &w) in volumes(&t).iter().zip(&c.walls) {
+                let q: f64 =
+                    c.m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap();
+                if (g - q).abs() > 1e-5 {
+                    wrong.push(format!("{name}, tops {tops}, door {door:?}: wall {w} is {g} in the file, {q} in the quantities"));
+                }
+            }
+            let mut back = Model::open(":memory:").unwrap();
+            crate::ifc::import_ifc(&mut back, t.as_bytes()).unwrap();
+            let read = |m: &Model| -> Vec<(f64, f64)> {
+                let mut st = m.sql().prepare("SELECT along,width FROM opening").unwrap();
+                let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+                rows.collect::<Result<_, _>>().unwrap()
+            };
+            for (i, o) in read(&c.m).iter().zip(read(&back)) {
+                assert!((i.0 - o.0).abs() < 1e-6 && (i.1 - o.1).abs() < 1e-6, "{name}: door {i:?} comes back as {o:?}");
+            }
+            assert_eq!(read(&back).len(), door.iter().count(), "{name}: doors read back");
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

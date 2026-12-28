@@ -143,6 +143,7 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
             .min_scrolled_height(0.0)
             .max_height(room)
             .show(ui, |ui| {
+                let room_x = ui.available_width();
                 // whatever is wider than the window is cut at its edges, on both sides
                 let edge = ui.visuals().clip_rect_margin;
                 let clip = ui.clip_rect();
@@ -166,14 +167,17 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
                 ui.add_space(space::XS);
                 kit::say(ui, th, &body(&to), Role::Label, "text.primary");
                 kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+                ui.min_rect().width() <= room_x + 1.0
             });
         crate::ui_kit::mark_scroll(ui, &out);
-        // a text that has to scroll is read to its end before it can be allowed
-        let read = out.state.offset.y + out.inner_rect.height() + 1.0 >= out.content_size.y;
+        // a text that has to scroll is read to its end, and none of it is cut at a side, before it can be allowed
+        let read = out.inner && out.state.offset.y + out.inner_rect.height() + 1.0 >= out.content_size.y;
         let top = ui.min_rect().bottom();
         // no key grants it: only a click does
         kit::dialog_footer(ui, |ui| {
-            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).why_off("read_end").clicked() {
+            // the lines wrap; should one still be cut at a side, scrolling would not help and the reason says so
+            let why = if out.inner { "read_end" } else { "read_width" };
+            if Button::primary(&cat.t("ai.pictures.allow")).enabled(read).show(ui, th).why_off(why).clicked() {
                 acts.push(Action::Pictures { key: key.clone(), allow: true });
             }
             if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {

@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Tepi diterima: tetap di tempat sebagai tepi biasa",
  "boundary_link.failed": "Tidak dapat diterapkan",
  "boundary_link.lost": "dinding sumber dihapus",
- "boundary_link.blocked": "tidak dapat mengikuti dinding"
+ "boundary_link.blocked": "tidak dapat mengikuti dinding",
+ "cmd.ctx.floor.link_walls": "Tautkan tepi ke dinding",
+ "boundary_link.none_on_walls": "Tidak ada tepi lantai ini yang berada di atas dinding",
+ "boundary_link.confirm_walls": "Tepi di atas dinding: {n}. Jalankan perintah sekali lagi untuk menautkannya",
+ "boundary_link.linked_walls": "Tepi yang ditautkan ke dinding: {n}",
+ "boundary_link.follow.moved": "Dinding yang dipindahkan bersama lantai: {n}",
+ "boundary_link.follow.partial": "Hanya sebagian di atas lantai, tidak dipindahkan: {walls}",
+ "boundary_link.follow.kept": "Tidak dipindahkan, bukaan atau puncak yang digambar tidak akan muat: {walls}",
+ "boundary_link.follow.columns": "Kolom yang dipindahkan bersama lantai: {n}",
+ "boundary_link.follow.columns_kept": "Tidak dipindahkan, tidak akan tersisa tinggi kolom: {columns}",
+ "boundary_link.follow.blocked": "Lantai {slab} tidak dapat mengikuti dinding {wall}: garis luarnya akan tidak valid"
 }

@@ -144,7 +144,7 @@ fn links_follow_model_undo_and_snaps_append() {
     a.ed.reload().unwrap();
     assert!(!a.ed.tool.link_walls.is_empty());
     a.links = st;
-    let sc = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]));
+    let sc = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]), &Default::default());
     assert!(sc.meshes.is_empty(), "no link geometry in host meshes");
     assert!(sc.instanced.iter().any(|g| g.proto.element == LINK_ELEMENT));
     // hiding is one operation; undo restores visibility
@@ -155,7 +155,7 @@ fn links_follow_model_undo_and_snaps_append() {
         Act::Update(id, Transform::default(), false),
     );
     a.links = st;
-    assert!(groups(&a.links, &a.ed).is_empty());
+    assert!(groups(&a.links, &a.ed, &Default::default()).is_empty());
     a.ed.undo();
     assert!(a.ed.model.link(id).unwrap().unwrap().visible);
     // undoing an add removes the link and its data
@@ -461,4 +461,62 @@ fn without_the_rvt_module_an_rvt_is_refused_at_the_pick_and_the_window_says_so()
         assert!(empty_hint(ru, false).ends_with(&missing), "the empty window says it before a pick");
         assert!(!empty_hint(ru, true).contains(&missing));
     }
+}
+
+#[test]
+fn the_plan_leaves_out_linked_elements_hidden_or_left_out_by_isolation() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    link_walls(&mut a, &ctx, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 8.0), (5.0, 8.0))], 0.0);
+    let serial = a.links.loaded.values().next().unwrap().data.source.serial;
+    // which of the two walls still has lines
+    let drawn = |a: &EditorApp| {
+        let lines: Vec<V2> = plan_shown(&a.links, &a.plan.b.vis).map(|l| l.0).collect();
+        (lines.iter().any(|p| p.y < 4.0), lines.iter().any(|p| p.y > 4.0))
+    };
+    assert_eq!(drawn(&a), (true, true));
+    a.plan.b.vis.hide_link((serial, 0));
+    let hidden = drawn(&a);
+    assert!(hidden.0 != hidden.1, "one wall of the link is hidden: {hidden:?}");
+    a.plan.b.vis.isolate_link((serial, 0));
+    let alone = drawn(&a);
+    assert_eq!(alone, (!hidden.0, !hidden.1), "only the isolated wall");
+}
+
+#[test]
+fn a_hidden_linked_element_is_not_snapped_to() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    link_walls(&mut a, &ctx, &[((0.0, 0.0), (5.0, 0.0)), ((0.0, 8.0), (5.0, 8.0))], 0.0);
+    let serial = a.links.loaded.values().next().unwrap().data.source.serial;
+    // which of the two walls still gives snaps
+    let snapped = |a: &EditorApp| {
+        let s = &a.ed.tool.link_walls;
+        (s.iter().any(|w| w.a.y < 4.0), s.iter().any(|w| w.a.y > 4.0))
+    };
+    assert_eq!(snapped(&a), (true, true));
+    a.plan.b.vis.hide_link((serial, 0));
+    frame(&mut a, &ctx);
+    let hidden = snapped(&a);
+    assert!(hidden.0 != hidden.1, "one wall of the link is hidden: {hidden:?}");
+    a.plan.b.vis.isolate_link((serial, 0));
+    frame(&mut a, &ctx);
+    assert_eq!(snapped(&a), (!hidden.0, !hidden.1), "only the isolated wall");
+    a.plan.b.vis = Default::default();
+    frame(&mut a, &ctx);
+    assert_eq!(snapped(&a), (true, true), "shown again");
+}
+
+#[test]
+fn the_link_key_of_a_frame_shares_the_hidden_set_instead_of_copying_it() {
+    let mut v = crate::isolate::Vis::default();
+    v.hide_link((1, 0));
+    let key = v.link_key();
+    assert!(key == v.link_key(), "nothing changed");
+    assert_eq!(std::sync::Arc::strong_count(&v.links), 2, "the key holds the set itself");
+    v.hide_link((1, 1));
+    assert!(key != v.link_key());
+    v.reset();
+    v.hide_link((1, 0));
+    assert!(key != v.link_key(), "a set written again is never taken for the old one");
 }

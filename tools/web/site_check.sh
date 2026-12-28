@@ -39,8 +39,9 @@ get() { # path, accepted encoding, expected Content-Encoding, expected type, unp
 for e in "br, gzip|br|brotli -dc" "gzip|gzip|gzip -dc" "identity||cat"; do
   IFS='|' read -r accept enc unpack <<< "$e"
   get editor/ddc_web_editor_bg.wasm "$accept" "$enc" application/wasm "$unpack"
-  get editor/ddc_web_editor.js "$accept" "$enc" text/javascript "$unpack"
-  get editor/i18n/de.json "$accept" "$enc" application/json "$unpack"
+  # js and json are left to the host; this Apache honours no-gzip, so they go out as they are
+  get editor/ddc_web_editor.js "$accept" "" text/javascript cat
+  get editor/i18n/de.json "$accept" "" application/json cat
   get samples/a.ddc "$accept" "$enc" "" "$unpack"
 done
 python3 "$WEB/bundle_manifest.py" site-check "$W/www/app" --url http://127.0.0.1:8099/app --version 1 || bad=1

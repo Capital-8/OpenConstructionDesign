@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "ورک بک برآمد ہونے کے بعد کیا ہوگا",
+ "settings.length_decimals_desc": "ملی میٹر میں اعشاریہ کے بعد کے ہندسے اندراج کے خانوں میں",
  "settings.area_decimals_desc": "رقبے میں اعشاری علامت کے بعد ہندسے",
  "settings.volume_decimals_desc": "حجم میں اعشاری علامت کے بعد ہندسے",
  "settings.frac_desc": "امپیریل لمبائیوں میں انچ کا سب سے چھوٹا حصہ",

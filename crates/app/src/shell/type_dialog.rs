@@ -109,6 +109,8 @@ pub use crate::unsaved::{decide_switch, Choice, Switch};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
     Type(Fam, i64),
+    /// A copy of the saved type, then edit the copy.
+    Copy,
     Close,
 }
 
@@ -1113,10 +1115,8 @@ pub fn window(
         }
     }
     if dup {
-        // the copy is made from the saved type, so unsaved edits are settled first
-        if let Some(id) = duplicate(ed, d, ru) {
-            switch = Some(Target::Type(d.fam, id));
-        }
+        // made in `leave`: unsaved edits are settled before the model gets the copy
+        switch = Some(Target::Copy);
     }
     if switch.is_none() {
         if let Some((f, id)) = d.want.take() {
@@ -1190,6 +1190,14 @@ fn leave(
     }
     match t {
         Target::Close => false,
+        Target::Copy => {
+            if let Some(id) = duplicate(ed, d, ru) {
+                let f = d.fam;
+                *d = TypeDraft::load(&ed.model, f, id, u);
+                d.structure = f.layered();
+            }
+            true
+        }
         Target::Type(f, id) => {
             *d = if id < 0 {
                 TypeDraft::first(&ed.model, f, u)
@@ -1612,6 +1620,53 @@ mod tests {
             assert!(!body.contains(bad), "type dialog sets {bad}..: use DialogSize");
         }
         assert!(body.contains("DialogSize::Wide"));
+    }
+
+    #[test]
+    fn duplicate_with_unsaved_edits_asks_before_copying() {
+        fn text_at(s: &egui::Shape, want: &str) -> Option<egui::Rect> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == want => Some(t.visual_bounding_rect()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| text_at(s, want)),
+                _ => None,
+            }
+        }
+        let mut e = ed();
+        let u = e.tool.units;
+        let id = types_of(&e.model, Fam::Wall)[0].0;
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        d.name = "Unsaved name".into();
+        let before = types_of(&e.model, Fam::Wall).len();
+        let th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let cat = ddc_ui::Catalog::new(crate::flag_lang(false));
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut frame = |events: Vec<egui::Event>, e: &mut Editor, d: &mut TypeDraft| {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            ctx.run(input, |ctx| {
+                window(ctx, &th, &cat, false, e, d);
+            })
+        };
+        for _ in 0..3 {
+            frame(vec![], &mut e, &mut d);
+        }
+        let out = frame(vec![], &mut e, &mut d);
+        let label = crate::tr_str(false, "type_dialog.typedial.duplicate");
+        let at = out.shapes.iter().find_map(|c| text_at(&c.shape, label)).expect("Duplicate button").center();
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(vec![egui::Event::PointerMoved(at)], &mut e, &mut d);
+        frame(vec![button(true)], &mut e, &mut d);
+        frame(vec![button(false)], &mut e, &mut d);
+        frame(vec![], &mut e, &mut d);
+        assert_eq!(types_of(&e.model, Fam::Wall).len(), before, "a copy was made before the question was answered");
+        assert_eq!(d.name, "Unsaved name");
+        assert_eq!(pending(&ctx), Some(Target::Copy));
     }
 
     #[test]

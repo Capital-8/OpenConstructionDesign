@@ -572,10 +572,10 @@ impl EditorApp {
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);
                         ui.add_space(space::XL);
+                        let mirrored = self.sh.cat.lang.is_rtl();
                         ui.horizontal_top(|ui| {
                             ui.add_space(pad);
-                            ui.vertical(|ui| {
-                                ui.set_width(w);
+                            column(ui, w, mirrored, |ui| {
                                 if let Some(a) = self.start_body(ui, w, &recent) {
                                     act = Some(a);
                                 }
@@ -659,20 +659,18 @@ impl EditorApp {
 
     fn start_body(&mut self, ui: &mut egui::Ui, w: f32, recent: &[RecentProject]) -> Option<Act> {
         let mut act = None;
+        let mirrored = self.sh.cat.lang.is_rtl();
         self.start_header(ui, &mut act);
         ui.add_space(space::XL);
         self.start_update_notice(ui);
         if w >= 760.0 {
             let left = 280.0;
             let right = w - left - 24.0;
+            // rows follow the column they stand in: right to left puts the actions at the right
             ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(left);
-                    self.start_actions(ui, &mut act);
-                });
+                column(ui, left, mirrored, |ui| self.start_actions(ui, &mut act));
                 ui.add_space(space::XL);
-                ui.vertical(|ui| {
-                    ui.set_width(right);
+                column(ui, right, mirrored, |ui| {
                     self.start_recent(ui, right, recent, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
@@ -726,7 +724,7 @@ impl EditorApp {
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                 let tip = c.t("cmd.mgr.settings");
                 if widgets::icon_button(ui, &mut s.icons, th, "settings", false, &tip).clicked() {
                     *act = Some(Act::Run("mgr.settings"));
@@ -973,9 +971,10 @@ impl EditorApp {
         if keys_live {
             let focus = focused_card(ctx.memory(|m| m.focused()), n);
             let typing = ctx.wants_keyboard_input();
+            let mirrored = c.lang.is_rtl();
             let hit = ctx.input_mut(|i| {
                 GRID_KEYS.iter().find_map(|k| {
-                    let ev = recent_key(*k, focus, cols, n, typing)?;
+                    let ev = recent_key(seen_from_start(*k, mirrored), focus, cols, n, typing)?;
                     i.consume_key(egui::Modifiers::NONE, *k).then_some(ev)
                 })
             });
@@ -1049,7 +1048,10 @@ impl EditorApp {
                         );
                         // a child of its own: a scope would pull the row's cursor back into this
                         // card and lay the next one over it
-                        let row = egui::Layout::left_to_right(egui::Align::Center);
+                        let row = match ui.layout().prefer_right_to_left() {
+                            true => egui::Layout::right_to_left(egui::Align::Center),
+                            false => egui::Layout::left_to_right(egui::Align::Center),
+                        };
                         let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(row).id_salt(("start.card", idx)));
                         let small = ddc_ui::theme::ControlSize::Small;
                         if kind == Kind::Unavailable {
@@ -1063,7 +1065,7 @@ impl EditorApp {
                                 *act = Some(Act::Locate(r.path.clone()));
                             }
                             // its words are longer than the card in most languages: a cross, named by its tip
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                                 let forget = c.t("start.menu.forget");
                                 if widgets::button::IconButton::new(ddc_ui::icons::ctl::CLOSE, &forget).show(ui, th, &mut s.icons).clicked() {
                                     *act = Some(Act::Forget(r.path.clone()));
@@ -1123,7 +1125,7 @@ impl EditorApp {
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         ui.horizontal(|ui| {
             shell_kit::section_title(ui, th, &format!("{} · {head}", c.t("start.news")));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                 if crate::ui_kit::link(ui, c.t("start.news_all")).clicked() {
                     *act = Some(Act::Run("help.whats_new"));
                 }
@@ -1425,18 +1427,42 @@ impl ThumbTile<'_> {
         let name = shell_kit::elided(ui, &r.name, th.font(Role::BodyStrong), name_col, room);
         let y = area.bottom() + 6.0;
         let y2 = y + name.size().y + 2.0;
-        p.galley(egui::pos2(rect.left() + 8.0, y), name, name_col);
+        let x = |w: f32| match ui.layout().prefer_right_to_left() {
+            true => rect.right() - 8.0 - w,
+            false => rect.left() + 8.0,
+        };
+        p.galley(egui::pos2(x(name.size().x), y), name, name_col);
         if self.kind == Kind::Loading {
             // skeleton bar where date and size will be
             let bar = egui::Rect::from_min_size(
-                egui::pos2(rect.left() + 8.0, y2 + 2.0),
+                egui::pos2(x(room * 0.6), y2 + 2.0),
                 Vec2::new(room * 0.6, 10.0),
             );
             p.rect_filled(bar, th.radius("sm"), th.c("border.subtle"));
         } else {
             let sub = shell_kit::elided(ui, self.line, th.font(Role::Caption), sub_col, room);
-            p.galley(egui::pos2(rect.left() + 8.0, y2), sub, sub_col);
+            p.galley(egui::pos2(x(sub.size().x), y2), sub, sub_col);
         }
+    }
+}
+
+/// A column of the start page; its lines and rows start where the language starts them.
+fn column<R>(ui: &mut egui::Ui, w: f32, mirrored: bool, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let align = if mirrored { egui::Align::Max } else { egui::Align::Min };
+    let size = Vec2::new(w, 0.0);
+    ui.allocate_ui_with_layout(size, egui::Layout::top_down(align), |ui| {
+        ui.set_width(w);
+        add(ui)
+    })
+    .inner
+}
+
+/// The arrow as the card grid reads it: right to left the cards run the other way.
+fn seen_from_start(k: egui::Key, mirrored: bool) -> egui::Key {
+    match k {
+        egui::Key::ArrowLeft if mirrored => egui::Key::ArrowRight,
+        egui::Key::ArrowRight if mirrored => egui::Key::ArrowLeft,
+        k => k,
     }
 }
 
@@ -1703,6 +1729,46 @@ mod tests {
                     let (state, button) = (line(&state).expect(&at), line(&button).expect(&at));
                     assert!(state.bottom() <= button.top(), "{at}: {state:?} {button:?}");
                 }
+            }
+        }
+    }
+
+    /// Right to left the start page is a mirror image: actions at the right, their names right
+    /// of nothing but the icon, recent cards running leftwards with their names at the right.
+    #[test]
+    fn start_page_is_mirrored_right_to_left() {
+        let paths: Vec<String> = ["mirror one.ddc", "mirror two.ddc"]
+            .iter()
+            .map(|n| std::env::temp_dir().join(n).display().to_string())
+            .collect();
+        for lang in [Lang::En, Lang::Ar] {
+            for (w, h) in [(800.0, 1400.0), (1366.0, 1400.0)] {
+                crate::with_test_locale(lang, || {
+                    let at = format!("{lang:?} {w}");
+                    let rtl = lang == Lang::Ar;
+                    let mut sh = crate::ai::ui::tests_modes::Shell::new(lang, (w, h));
+                    sh.app.prefs.recent_projects = paths.clone();
+                    sh.app.chrome.start.recent = None;
+                    sh.app.open_start();
+                    let p = sh.settle();
+                    let c = &sh.app.sh.cat;
+                    let line = |key: &str| {
+                        let t = ddc_ui::rtl::display(&c.t(key)).into_owned();
+                        p.lines.iter().find(|l| l.text == t).map(|l| l.rect).unwrap_or_else(|| panic!("{at}: {key}"))
+                    };
+                    let (begin, open) = (line("start.begin"), line("start.open"));
+                    let cards: Vec<egui::Rect> =
+                        (0..2).filter_map(|i| sh.ctx.read_response(card_id(i))).map(|r| r.rect).collect();
+                    assert_eq!(cards.len(), 2, "{at}");
+                    assert_eq!(cards[0].left() > cards[1].left(), rtl, "{at}: {cards:?}");
+                    if w > 1000.0 {
+                        assert_eq!(begin.center().x > line("start.recent").center().x, rtl, "{at}: columns");
+                    }
+                    assert_eq!(open.center().x > w / 2.0, rtl, "{at}: {open:?}");
+                    let name = p.lines.iter().find(|l| l.text == "mirror one").expect(&at).rect;
+                    let (from_left, from_right) = (name.left() - cards[0].left(), cards[0].right() - name.right());
+                    assert_eq!(from_right < from_left, rtl, "{at}: {name:?} in {:?}", cards[0]);
+                });
             }
         }
     }

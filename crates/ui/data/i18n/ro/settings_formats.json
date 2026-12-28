@@ -1,5 +1,6 @@
 {
  "settings.spreadsheet_desc": "Ce se întâmplă după exportul unui registru de calcul",
+ "settings.length_decimals_desc": "Cifre după separatorul zecimal la milimetri în câmpurile de introducere",
  "settings.area_decimals_desc": "Cifre după separatorul zecimal la suprafețe",
  "settings.volume_decimals_desc": "Cifre după separatorul zecimal la volume",
  "settings.frac_desc": "Cea mai mică fracțiune de țol în lungimi imperiale",

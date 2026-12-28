@@ -40,8 +40,8 @@ pub struct State {
     card: Option<Card>,
     /// Command line files after the first one (the start screen keeps the first).
     pub rest_args: Vec<PathBuf>,
-    /// Settings: "also make the default for IFC and RVT".
-    pub assoc_defaults: bool,
+    /// Settings: "also make the default for IFC and RVT"; `None` until read from the system.
+    pub assoc_defaults: Option<bool>,
     assoc: Option<(mpsc::Receiver<Result<(), String>>, bool)>,
     /// The running association job came from the ERP link: silent unless it fails.
     pub assoc_quiet: bool,
@@ -623,6 +623,8 @@ fn poll_assoc(app: &mut EditorApp) {
         Err(mpsc::TryRecvError::Disconnected) => Some(Err(crate::jobs::internal_error())),
     };
     app.open.assoc = None;
+    // the switch is read again: a job may have added or removed the default
+    app.open.assoc_defaults = None;
     let quiet = std::mem::take(&mut app.open.assoc_quiet);
     match got {
         Some(Ok(())) => {

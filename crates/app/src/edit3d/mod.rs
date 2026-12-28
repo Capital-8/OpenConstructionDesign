@@ -14,6 +14,7 @@ pub mod create;
 pub mod del3d;
 pub mod detail3d;
 pub mod exact;
+pub mod gap_live;
 pub mod gizmo;
 pub mod grips;
 pub mod host3d;
@@ -251,6 +252,8 @@ pub struct Edit3d {
     /// frames in a row of one level.
     seen: (u64, i64),
     typing: Option<String>,
+    /// The frame whose right click ended a chain: that click opens no menu.
+    right_used: Option<u64>,
     /// Temporary hide of the app: what it hides among pick-only bodies (rooms) is not picked.
     pub vis: crate::isolate::Vis,
     pub vis_key: Option<crate::isolate::VisKey>,
@@ -267,6 +270,8 @@ pub struct Edit3d {
     ix_last: crate::interact::Scope,
     pub ru: bool,
     grip_cache: Option<((u64, [u64; 3]), Target, Vec<Grip3>)>,
+    /// Gap rules of the selection (`gap_live`).
+    gaps: gap_live::Gaps,
     /// Targets of `scene3d` parts in the view scene (element `EXT_BASE + k`).
     pub(crate) ext: Vec<Target>,
     /// Scene part builds kept between frames (`scene3d::compose_with`).
@@ -294,6 +299,8 @@ pub struct Edit3d {
     host: host3d::State,
     /// A click on another level's body: selected once that level's scene is built.
     reclick: Option<Reclick>,
+    /// The last plain click, for `links_ui::pick`: the scene point on a linked model, or none.
+    pub link_click: Option<Option<Vec3>>,
     /// Ray hits of the last frame under their key: an idle cursor and camera cost no pick.
     hit_memo: pick_fast::HitMemo,
 }
@@ -343,6 +350,29 @@ fn level_at(ed: &Editor, z: f64) -> Option<i64> {
 }
 
 impl Edit3d {
+    /// Another project: pick bodies and part builds of the old one go.
+    pub(crate) fn release_model(&mut self) -> scene3d::Cache {
+        (self.bodies, self.grip_cache, self.vis_key) = (None, None, None);
+        self.shapes = Vec::new();
+        self.grids = Vec::new();
+        self.ext = Vec::new();
+        self.gen += 1;
+        self.cache.release()
+    }
+
+    /// Another project: targets, grips and measurements named elements of the old one.
+    pub(crate) fn forget_element_state(&mut self) {
+        self.sel.clear();
+        self.mirror.clear();
+        (self.hover, self.snap, self.drag, self.body, self.create) = (None, None, None, None, None);
+        (self.edit_dim, self.grip_cache, self.vis_key, self.cycle_at) = (None, None, None, None);
+        self.measure = Default::default();
+        self.ms = Default::default();
+        self.comp_dims = Default::default();
+        self.vis = Default::default();
+        self.pick3.clear();
+    }
+
     /// Scene target map from `scene3d::compose` (called when the scene is rebuilt).
     pub fn set_ext(&mut self, ext: Vec<Target>) {
         self.ext = ext;
@@ -371,6 +401,11 @@ impl Edit3d {
             || matches!(self.tool, Tool::Mep(_))
             // the routed plan tool reads typed lengths and Space (roof edge slope)
             || self.plan_tool.is_some()
+    }
+
+    /// The right click of this frame has already ended a chain.
+    pub(crate) fn took_right_click(&self, ctx: &egui::Context) -> bool {
+        self.right_used.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr())
     }
 
     /// Typed signs belong to a tool, a size or a handle of the 3D view.
@@ -713,6 +748,21 @@ fn under_bar(ctx: &egui::Context, rect: Rect) -> Rect {
         .fold(rect.top(), |t, r| t.max(r.bottom() + space::XS));
     Rect::from_min_max(egui::pos2(rect.left(), top), rect.max)
 }
+
+/// Where a routed tool's option bar goes: [`under_bar`], and beside the view cube, not over it.
+fn bar_room(ctx: &egui::Context, rect: Rect) -> Rect {
+    let mut r = under_bar(ctx, rect);
+    // clear of the view buttons too; a canvas with no room beside them still keeps off the ring
+    let control = ddc_ui::theme::of(ctx).d().control;
+    let spots = [crate::view3d::cube::taken(rect, control), crate::view3d::cube::zone(rect)];
+    if let Some(cube) = spots.into_iter().find(|c| r.top() < c.bottom() && c.left() - r.left() > BAR_MIN_W) {
+        r.max.x = cube.left();
+    }
+    r
+}
+
+/// A canvas narrower than this beside the cube gives the bar its whole width.
+const BAR_MIN_W: f32 = 320.0;
 
 /// A ray hit as `plan_route::on_face` takes it: model point (scene z + `z0`), normal, element.
 fn face_of(h: &pick::Hit3, z0: f64) -> (ddc_geom::V3, ddc_geom::V3, Option<crate::interact::Target>) {
@@ -1074,8 +1124,8 @@ impl Edit3d {
             ray_hits.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
         }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
-        // while the cut is pulled nothing under the pointer is offered
-        let pulling = view.boxed.active().is_some() || view.boxed.hold;
+        // on a handle of the section and while it is pulled nothing under the pointer is offered
+        let pulling = view.section_hover || view.boxed.active().is_some() || view.boxed.hold;
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
             // a body not yet moved is still a click: it needs what it was released over
@@ -1105,7 +1155,13 @@ impl Edit3d {
         let mut exclude = self.snap_exclude(bodies);
         exclude.extend(old);
         let moved = matches!(ed.scene_old(), Some(crate::editor::storeys_bg::Old::All));
+        // a press on a selected element is a click until it has moved like a drag
+        let still = self.body.is_some_and(|b| {
+            let far = pointer.is_some_and(|p| (p - b.press).length() > DRAG_PX);
+            !b.live && !(far && !ui.input(|i| i.pointer.could_any_button_be_click()))
+        });
         let want_snap = !moved
+            && !still
             && (self.tool.snaps() || matches!(self.drag, Some(Drag3::Grip { .. } | Drag3::Gizmo { .. })));
         let step_at = |p: Vec3| math::nice_step(cam.m_per_px(p) * 8.0);
         self.snap = None;
@@ -1176,6 +1232,13 @@ impl Edit3d {
                 None => paint::edges_kept(&painter, &cam, f, s, &view.clip()),
             }
         }
+        // a grip changes the element itself: its rules are judged on release
+        if self.tool == Tool::Select && !matches!(self.drag, Some(Drag3::Grip { .. })) {
+            self.gaps.sync(ed, &self.sel);
+            // a copy takes no rule, the original stays
+            let x = moving.filter(|_| !(mods.ctrl || mods.alt));
+            self.gaps.draw(&painter, &cam, ed, x, [fg, ov.error, bg]);
+        }
         if let Some(h) = &hit {
             if self.tool == Tool::Select || self.tool == Tool::Box || self.tool == Tool::Face {
                 if !sel_bodies.contains(&h.body) {
@@ -1194,13 +1257,8 @@ impl Edit3d {
                     } else {
                         name
                     };
-                    painter.text(
-                        p + Vec2::new(14.0, 14.0),
-                        egui::Align2::LEFT_TOP,
-                        txt,
-                        egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
-                        fg,
-                    );
+                    // on a plate: the model behind may be as light as the text
+                    paint::note(&painter, p + Vec2::new(14.0, 14.0), &txt, fg, bg);
                 }
             }
         }
@@ -1419,6 +1477,10 @@ impl Edit3d {
                 enter = false;
             }
         }
+        // typed text stands in the dimension it changes; the box at the pointer is for the rest
+        let mut typed_shown = false;
+        let mut bar_h = crate::tools::BAR_H;
+        let entry = self.typing.as_ref().map(|t| format!("{t}▏"));
         match &mut self.drag {
             Some(Drag3::Grip { g, to, ok }) => {
                 let typed = self
@@ -1467,9 +1529,10 @@ impl Edit3d {
                 }
                 let angle = matches!(g.axis, Axis3::Ring { .. });
                 let v = g.value(*to);
-                let txt = fmt_value(v, angle, ed);
+                let txt = entry.clone().unwrap_or_else(|| fmt_value(v, angle, ed));
                 if angle {
                     if let Some(c) = cam.to_screen(g.anchor) {
+                        typed_shown = true;
                         paint::label(
                             &painter,
                             c + Vec2::new(0.0, -18.0),
@@ -1480,7 +1543,7 @@ impl Edit3d {
                         );
                     }
                 } else {
-                    paint::dim(&painter, &cam, g.anchor, *to, &txt, fg, bg);
+                    typed_shown = paint::dim(&painter, &cam, g.anchor, *to, &txt, fg, bg).is_some();
                 }
                 if enter {
                     enter = false;
@@ -1507,13 +1570,14 @@ impl Edit3d {
                     None => cur.or(*x),
                 };
                 if let Some(xf) = *x {
-                    let txt = fmt_value(gizmo::Drag::value(&xf), d.is_rotate(), ed);
+                    let txt = entry.clone().unwrap_or_else(|| fmt_value(gizmo::Drag::value(&xf), d.is_rotate(), ed));
                     match xf {
                         Xform::Move(v) => {
-                            paint::dim(&painter, &cam, d.origin, d.origin + v, &txt, fg, bg);
+                            typed_shown = paint::dim(&painter, &cam, d.origin, d.origin + v, &txt, fg, bg).is_some();
                         }
                         _ => {
                             if let Some(c) = cam.to_screen(d.origin) {
+                                typed_shown = true;
                                 paint::label(
                                     &painter,
                                     c + Vec2::new(0.0, -22.0),
@@ -1814,7 +1878,9 @@ impl Edit3d {
                     };
                     let base = p.plane.origin.z;
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
-                    plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked()));
+                    if plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked())) {
+                        self.right_used = Some(ui.ctx().cumulative_pass_nr());
+                    }
                     if click && first && plan_route::points(ed) > 0 {
                         self.plan_z = Some(base);
                     }
@@ -1831,7 +1897,7 @@ impl Edit3d {
                         }
                     }
                 }
-                crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
+                bar_h = crate::tools::options_3d(ui, bar_room(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) if self.plan_tool.is_some() => {
                 // Shift held frees the orthogonal lock and the angle pull, as in the plan
@@ -1839,9 +1905,11 @@ impl Edit3d {
                 if let Some(p) = self.pointer {
                     let p = wall_pick_pointer(ed, p);
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
-                    plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked()));
+                    if plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked())) {
+                        self.right_used = Some(ui.ctx().cumulative_pass_nr());
+                    }
                 }
-                crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
+                bar_h = crate::tools::options_3d(ui, bar_room(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) => {
                 let wp = self.plane;
@@ -1878,7 +1946,7 @@ impl Edit3d {
                                 || fmt_len((cur - last).length(), ed),
                                 |t| format!("{t}▏"),
                             );
-                            paint::dim(&painter, &cam, last, cur, &txt, fg, bg);
+                            typed_shown = paint::dim(&painter, &cam, last, cur, &txt, fg, bg).is_some();
                         }
                     }
                 }
@@ -2043,7 +2111,7 @@ impl Edit3d {
                 .collect();
             crate::tools::measure::paint_picks(&painter, &picks, pointer, &crate::ui_kit::from_theme(&ddc_ui::theme::of(ui.ctx())));
         }
-        if let (Some(t), Some(p), None) = (&self.typing, pointer, &self.edit_dim) {
+        if let (Some(t), Some(p), None, false) = (&self.typing, pointer, &self.edit_dim, typed_shown) {
             paint::input_box(&painter, p, t, ov);
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
@@ -2063,7 +2131,7 @@ impl Edit3d {
                 &painter,
                 // under the view bar and the routed plan tool's option bar
                 under_bar(ui.ctx(), rect).left_top()
-                    + Vec2::new(12.0, if self.plan_tool.is_some() { 12.0 + crate::tools::BAR_H } else { 12.0 }),
+                    + Vec2::new(12.0, if self.plan_tool.is_some() { 12.0 + bar_h } else { 12.0 }),
                 &hint,
                 fg,
                 bg,
@@ -2144,6 +2212,7 @@ impl Edit3d {
         if self.ma.clear_points() || self.host.clear() {
             return;
         }
+        self.link_click = Some(None);
         self.set_tool(Tool::Select);
     }
 
@@ -2182,13 +2251,18 @@ impl Edit3d {
         t: Option<Target>,
         add: bool,
     ) {
-        if t.is_some() || add {
+        if add {
             return;
         }
-        if let Some(r) = ray {
-            if let Some(p) = bodies.other_level_point(scene, r, q) {
-                self.go_level_of(ed, r, p);
-            }
+        self.link_click = Some(None);
+        if t.is_some() {
+            return;
+        }
+        match ray.and_then(|r| Some((r, bodies.other_level_point(scene, r, q)?))) {
+            // a linked model has no level of its own to go to
+            Some((_, (p, true))) => self.link_click = Some(Some(p)),
+            Some((r, (p, false))) => self.go_level_of(ed, r, p),
+            None => {}
         }
     }
 
@@ -2354,6 +2428,7 @@ impl Edit3d {
 
     fn commit_grip(&mut self, ed: &mut Editor, g: Grip3, to: Vec3) {
         let origin = ed.scene_origin();
+        let target = g.target;
         crate::grips::take_warnings();
         let r = ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
             grips::apply(m, origin, &g, to)
@@ -2364,6 +2439,7 @@ impl Edit3d {
                 if let Some(w) = crate::grips::take_warnings() {
                     ed.status = Some(w);
                 }
+                crate::gap_ui::report(ed, &gap_live::keys(&[target]));
             }
         }
         self.grip_cache = None;
@@ -2387,6 +2463,7 @@ impl Edit3d {
     pub(crate) fn commit_xform(&mut self, ed: &mut Editor, x: Xform, copy: bool) {
         let ts = self.sel.clone();
         let note = xform::partial_note(&ts, &x, copy);
+        let keys = gap_live::keys(&ts);
         let z0 = ed.elevation;
         let label = if copy { "edit3d_copy" } else { "edit3d_xform" };
         // a hosted railing is placed by its host, unless the host moves along
@@ -2416,6 +2493,9 @@ impl Edit3d {
                     ed.say(crate::status::Severity::Warning, n);
                 } else if held {
                     ed.say(crate::status::Severity::Warning, crate::tr("e3d.err.fixed", &[]));
+                }
+                if !copy {
+                    crate::gap_ui::report(ed, &keys);
                 }
             }
         }

@@ -1650,10 +1650,10 @@ fn anno_ls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 
 /// Every property of `table`.
 pub fn of(table: &str) -> impl Iterator<Item = &'static Field> + '_ {
-    FIELDS.iter().chain(docs::FIELDS).filter(move |f| f.table == table)
+    FIELDS.iter().chain(docs::FIELDS).chain(project::FIELDS).filter(move |f| f.table == table)
 }
 
-/// A table of materials, sheets, viewports or views: edited by its own window, not in the scene.
+/// A table of materials, sheets, viewports, views or project lists: edited by its own window, not in the scene.
 pub fn is_doc(table: &str) -> bool {
     docs::DOC_TABLES.contains(&table)
 }
@@ -2232,6 +2232,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("railing", "side", "set host: stair <id> left or right"),
     ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
+    ("curtain_wall", "top_auto", "computed: says whether the top follows the roof; set top to shape it by hand"),
     ("opening", "kind", "a door stays a door: delete it and place the other kind"),
     ("opening", "etype", "the door or window type follows the fill: change the type with set_type"),
     ("opening", "swing_side", "only a door has a leaf"),
@@ -2316,6 +2317,9 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 
 #[path = "fields_wall.rs"]
 mod wall;
+
+#[path = "fields_project.rs"]
+mod project;
 
 #[path = "fields_host.rs"]
 mod host_cut;

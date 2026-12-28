@@ -319,6 +319,12 @@ impl SectionView {
         self.fitted = None;
     }
 
+    /// Every element section `id` draws, as a selection frame around all of it takes them.
+    pub(crate) fn all(&mut self, ed: &Editor, id: i64) -> Vec<Sel> {
+        let (lo, hi) = (v2(f64::MIN, f64::MIN), v2(f64::MAX, f64::MAX));
+        self.drawing(ed, id).map_or_else(Vec::new, |d| framed(d, lo, hi, crate::selection::BoxMode::Window))
+    }
+
     /// The drawn drawing (cached by view and model revision).
     fn drawing(&mut self, ed: &Editor, id: i64) -> Option<&Drawing> {
         let pl = self.plan_level;

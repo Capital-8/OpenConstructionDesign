@@ -2,7 +2,7 @@
  "cmd.mgr.link_add": "Tilføj link…",
  "cmd.mgr.link_reload": "Genindlæs links",
  "links.title": "Linkede modeller",
- "links.readonly": "Skrivebeskyttet: linkede elementer kan ikke vælges eller redigeres og skrives aldrig ind i modellen.",
+ "links.readonly": "Skrivebeskyttet: linkede elementer kan ikke redigeres og skrives aldrig ind i modellen.",
  "links.format_bad": "Ikke understøttet format: brug en .rvt- eller .ifc-fil",
  "links.empty": "Ingen linkede modeller endnu",
  "links.empty_hint": "Et link viser en anden .rvt- eller .ifc-fil i denne visning som en skrivebeskyttet reference.",

@@ -165,6 +165,8 @@ pub(crate) fn skipped(n: &str) -> bool {
                 // depth marks and the setting stay with this side's elements
                 | "elem_depth"
                 | "depth_cfg"
+                // gap rules stay with this side's elements, as measurements do
+                | "gap_rule"
         )
         || crate::calc_store::is_run_table(n)
 }

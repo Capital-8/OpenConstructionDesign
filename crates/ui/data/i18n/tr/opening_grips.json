@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Duvarın diğer tarafındaki açılım (Shift+G)",
  "opening_grips.flip.done": "Çevrildi: {n}",
  "opening_grips.flip.none": "Çevirmek için bir kapı veya pencere seçin",
- "opening_grips.flip.fail": "Çevrilmedi: {why}"
+ "opening_grips.flip.fail": "Çevrilmedi: {why}",
+ "opening_grips.overlap": "Başka bir boşlukla çakışır"
 }

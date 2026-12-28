@@ -428,6 +428,17 @@ fn spans(
     reg: &Registry,
     acts: &mut Vec<Act>,
 ) -> Option<String> {
+    // read right to left a long text takes lines of its own: the mark stands beside its column
+    let turned = ui.layout().prefer_right_to_left();
+    if let Some(l) = lead.as_ref().filter(|_| turned) {
+        return ui
+            .horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = space::XS;
+                ui.label(RichText::new(l).strong());
+                kit::column(ui, |ui| spans(ui, None, s, lib, cat, reg, acts)).inner
+            })
+            .inner;
+    }
     let mut go = None;
     let th = theme::of(ui.ctx());
     ui.horizontal_wrapped(|ui| {
@@ -438,7 +449,10 @@ fn spans(
         for x in s {
             match x {
                 Inline::Text(t) => {
-                    ui.label(os_keys(t));
+                    let t = os_keys(t);
+                    // brackets around a key have no letter beside them that tells their side
+                    let bare = turned && !t.chars().any(char::is_alphanumeric);
+                    ui.label(if bare { ddc_ui::rtl::reorder_line(&t, true) } else { t });
                 }
                 Inline::Bold(t) => {
                     ui.label(RichText::new(os_keys(t)).strong());
@@ -614,6 +628,47 @@ mod tests {
         let pc = drawn(false);
         assert!(pc.iter().all(|t| !t.contains("Cmd")), "{pc:?}");
         assert!(pc.iter().filter(|t| t.contains("Ctrl")).count() >= 6, "{pc:?}");
+    }
+
+    /// The mark of a list entry stands on the first line of its text, on the side reading starts
+    /// from, however long the text is.
+    #[test]
+    fn the_mark_of_a_long_entry_stands_beside_its_first_line() {
+        let word = |lang| if lang == Lang::Ar { "\u{62c}\u{62f}\u{627}\u{631}" } else { "wall" };
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            let (cat, lib, reg) = (Catalog::new(lang), Library::builtin(Lang::En), Registry::builtin());
+            for words in [2, 60] {
+                let line = [Inline::Text(vec![word(lang); words].join(" "))];
+                let ctx = theme::headless_ctx();
+                let out = ctx.run(egui::RawInput::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        ui.set_width(320.0);
+                        let side = if lang.is_rtl() { egui::Align::Max } else { egui::Align::Min };
+                        ui.with_layout(egui::Layout::top_down(side), |ui| {
+                            spans(ui, Some("\u{2022}".into()), &line, &lib, &cat, &reg, &mut vec![]);
+                        });
+                    });
+                });
+                let texts: Vec<(bool, egui::Rect)> = (out.shapes.iter())
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Text(t) => {
+                            // a wrapped text starts its first row after what stands before it
+                            let first = t.galley.rows.first()?;
+                            let mut row = first.rect().translate(t.pos.to_vec2());
+                            let x = t.pos.x + first.pos.x;
+                            (row.min.x, row.max.x) = (x + first.glyphs.first()?.pos.x, x + first.glyphs.last()?.max_x());
+                            Some((t.galley.text().trim() == "\u{2022}", row))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let mark = texts.iter().find(|t| t.0).expect("the mark").1;
+                let text = texts.iter().find(|t| !t.0).expect("the text").1;
+                let tag = format!("{lang:?} {words} words: mark {mark:?} text {text:?}");
+                assert!((mark.center().y - text.center().y).abs() < 4.0, "{tag}");
+                assert!(if lang.is_rtl() { mark.left() >= text.right() - 1.0 } else { mark.right() <= text.left() + 1.0 }, "{tag}");
+            }
+        }
     }
 
     #[test]

@@ -1,5 +1,19 @@
 # Neuigkeiten
 
+## 2.1.4
+- 3D-Bild: Die 3D-Ansicht lässt sich als PNG speichern, mit Breite, Höhe und Auflösung aus den Ansichtseigenschaften.
+- Verknüpfte Modelle: Ein Klick in 3D wählt ein Element eines verknüpften Modells, nur lesend; Ausblenden und Isolieren wirken darauf.
+- Abstandsregeln: Zwei gewählte Elemente lassen sich auf einem Mindest-, genauen oder Höchstabstand halten. Die Prüfungen nennen jede verletzte Regel.
+- Stahlanschlüsse: Vorprüfung mit den Kräften der Rahmenberechnung und den von Ihnen eingegebenen Bemessungsfestigkeiten. Sie ist kein statischer Nachweis.
+- Decken: Wände und Stützen, die auf einer Decke stehen, gehen jetzt mit, wenn sich deren Höhe ändert.
+- Wände und Dächer: Wände unter Dächern und geneigten Decken enden in mehr Fällen richtig. Mengen bestehender Projekte können sich ändern, meist bei der nächsten Bearbeitung der betroffenen Wand, des Dachs oder der Decke.
+- Speichern: Hat ein anderes Programm die Projektdatei geändert, wird sie vor dem Überschreiben zur Seite kopiert. Kopie speichern überschreibt kein Projekt mehr, das in einem anderen Fenster offen ist.
+- Schließen: Schlägt das Speichern beim Schließen fehl, bleibt das Fenster offen; bei einer langen Aufgabe fragt das Programm, was zu tun ist.
+- IFC und Speicherbedarf: Große Exporte brauchen weniger Arbeitsspeicher und sind viel schneller, wenn sich Wände nicht berühren. Beim Schließen eines großen Projekts wird der Speicher freigegeben.
+- Energiedateien: Ein Raum unter einem Sattel- oder Walmdach, dessen Umrissecken gleich hoch unter dem Dach liegen, wird mit Dachschrägen und Giebelwänden geschrieben.
+- Warnungen: Ein Fenster zeigt Fehler und Warnungen; die Zähler in der Statusleiste öffnen es.
+- Von rechts nach links: Startseite, Formularzeilen und Befehlssuche sind auf Arabisch, Hebräisch, Persisch und Urdu von rechts nach links aufgebaut.
+
 ## 2.1.3
 - Lasten: Über einen Filter eingegebene Lasten zählen jetzt bei der Bemessung von Bauteilen, Fundamenten und Bewehrung. Bisher wurden sie ohne Hinweis weggelassen. Bemessung neu starten; Größen aus früheren Versionen muss ein Ingenieur prüfen.
 - Lange Wände: Jede Decke an einer langen Wand berücksichtigt deren Last jetzt über die ganze Länge. Bemessung neu starten.

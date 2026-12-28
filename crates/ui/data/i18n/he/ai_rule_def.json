@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: הקצה אינו מעל הבסיס",
  "ai.check.level_host_differs": "הרכיב נמצא במפלס אחר מהמארח שלו ({0})",
  "ai.check.clash": "התנגשות: {a} ו-{b}",
+ "ai.check.clash_touch": "מגע: {a} ו-{b} (אורך מגע, ללא חפיפה)",
  "ai.check.opening_no_host": "לפתח אין קיר",
  "ai.check.comp_no_host": "לרכיב המשויך לקיר אין קיר",
  "ai.check.opening_outside": "ה-{0} לא נכנס בתוך הקיר שלו",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "החדר אינו סגור על ידי קירות",
  "ai.check.zero_size": "{0}: גודל אפס",
  "ai.check.duplicate": "{0}: אלמנטים באותו מקום",
+ "ai.check.wall_across_opening": "קיר עומד בתוך פתח של דלת או חלון",
  "ai.check.wall_overlap": "קירות חופפים לאורך קו אחד",
  "ai.check.param_missing": "הפרמטר {0} ריק ב-{1}: {2} אלמנטים",
  "ai.check.room_no_name": "חדרים ללא שם: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "המדרגות מגיעות למקום בלי רצפה: הרצפה הקרובה במרחק {0} מ׳",
  "ai.check.wall_in_opening": "קיר מסתיים בתוך {0}",
  "ai.check.grid_clear": "ציר {0} אינו עובר באף קיר או עמוד",
- "ai.check.grid_not_checked": "הצירים לא נבדקו: בפרויקט יש רשתות מיובאות",
- "ai.check.clash_touch": "מגע: {a} ו-{b} (אורך מגע, ללא חפיפה)"
+ "ai.check.grid_not_checked": "הצירים לא נבדקו: בפרויקט יש רשתות מיובאות"
 }

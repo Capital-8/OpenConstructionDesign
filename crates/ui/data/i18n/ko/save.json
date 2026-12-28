@@ -59,5 +59,9 @@
  "save.warn.edits_pending": "파일은 완전히 저장되었지만 편집 내용이 미저장으로 남아 다음 저장 때 다시 기록됩니다: {error}",
  "save.warn.use_original": "설정이 변경되지 않았고, 가져온 파일은 그대로 남습니다: {error}",
  "save.warn.open_folder": "폴더를 열 수 없습니다",
- "cmd.file.ifc_replace_original.desc": "저장하면 원본 IFC 파일에 다시 씁니다. 백업을 유지하며, 원본 파일에만 적용됩니다."
+ "cmd.file.ifc_replace_original.desc": "저장하면 원본 IFC 파일에 다시 씁니다. 백업을 유지하며, 원본 파일에만 적용됩니다.",
+ "save.close_job.title": "작업이 아직 실행 중입니다",
+ "save.close_job.body": "작업이 끝나면 창을 닫거나, 지금 작업을 취소할 수 있습니다.",
+ "save.close_job.wait": "끝나면 닫기",
+ "save.close_job.cancel": "작업 취소 후 닫기"
 }

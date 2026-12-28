@@ -442,11 +442,21 @@ fn a_room_no_walls_close_says_so_on_plan_and_in_the_schedule() {
     let id = closed_room(&mut r);
     let why = crate::tr("room.not_enclosed", &[]);
     assert!(!r.seen.contains(&why));
+    let gaps = |r: &Rig| {
+        let id = egui::Id::new(crate::plan_view::ROOM_GAPS);
+        r.ctx.data(|d| d.get_temp::<Vec<(egui::Pos2, egui::Pos2)>>(id)).unwrap_or_default()
+    };
+    assert!(gaps(&r).is_empty(), "a closed room has no gap");
     let wall = r.ed.walls.last().unwrap().id;
     r.ed.selection = vec![Sel::Wall(wall)];
     r.key(Key::Delete);
     r.frame(vec![]);
     assert!(r.seen.contains(&why), "plan of room {id}: {:?}", r.seen);
+    // the search takes a few frames
+    for _ in 0..40 {
+        r.frame(vec![]);
+    }
+    assert_eq!(gaps(&r).len(), 1, "the missing piece is marked on the plan");
     let table = crate::schedule::build(&r.ed, crate::schedule::Cat::Rooms);
     let cell = &table.rows[0].vals[4];
     assert!(

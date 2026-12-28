@@ -9,5 +9,6 @@
  "opening_grips.flip_facing.tip": "Åpning til andre siden av veggen (Shift+G)",
  "opening_grips.flip.done": "Snudd: {n}",
  "opening_grips.flip.none": "Velg en dør eller et vindu for å snu",
- "opening_grips.flip.fail": "Ikke snudd: {why}"
+ "opening_grips.flip.fail": "Ikke snudd: {why}",
+ "opening_grips.overlap": "Det ville overlappe en annen åpning"
 }

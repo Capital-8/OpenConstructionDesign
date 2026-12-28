@@ -324,17 +324,19 @@ impl GfxLayer {
     }
 }
 
+/// One per editor: another one's frame on the same thread must not take or replace its layers.
 #[derive(Default)]
-struct Cache {
+pub(crate) struct Cache {
     key: (u64, u64, u64),
     layers: HashMap<ViewKey, Arc<GfxLayer>>,
     /// Previous view graphics: the stamp changes only if they differ.
     prev: HashMap<ViewKey, Arc<GfxLayer>>,
-    next: u64,
 }
 
+/// Stamps are unique over all editors: a replaced editor never repeats one.
+static STAMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 thread_local! {
-    static CACHE: std::cell::RefCell<Cache> = std::cell::RefCell::default();
     /// View and stamp for which the selection was already checked for hidden elements.
     static PRUNED: std::cell::Cell<Option<(ViewKey, u64)>> = const { std::cell::Cell::new(None) };
 }
@@ -346,28 +348,23 @@ pub fn layer(ed: &Editor, v: ViewKey) -> Arc<GfxLayer> {
 }
 
 fn base_layer(ed: &Editor, v: ViewKey) -> Arc<GfxLayer> {
-    CACHE.with(|c| {
-        let c = &mut *c.borrow_mut();
-        let key = (ed.revision, ed.model.change_head(), ed.view_thin_rev);
-        if c.key != key {
-            c.key = key;
-            c.prev.extend(c.layers.drain());
-        }
-        if let Some(l) = c.layers.get(&v) {
-            return l.clone();
-        }
-        let mut l = GfxLayer::build(ed, v);
-        l.stamp = match c.prev.get(&v) {
-            Some(p) if p.same_view(&l) => p.stamp,
-            _ => {
-                c.next += 1;
-                c.next
-            }
-        };
-        let l = Arc::new(l);
-        c.layers.insert(v, l.clone());
-        l
-    })
+    let c = &mut *ed.view_gfx.borrow_mut();
+    let key = (ed.revision, ed.model.change_head(), ed.view_thin_rev);
+    if c.key != key {
+        c.key = key;
+        c.prev.extend(c.layers.drain());
+    }
+    if let Some(l) = c.layers.get(&v) {
+        return l.clone();
+    }
+    let mut l = GfxLayer::build(ed, v);
+    l.stamp = match c.prev.get(&v) {
+        Some(p) if p.same_view(&l) => p.stamp,
+        _ => STAMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+    };
+    let l = Arc::new(l);
+    c.layers.insert(v, l.clone());
+    l
 }
 
 /// Project material names for selection in layers.
@@ -1057,6 +1054,26 @@ mod tests {
 
     fn add_wall(e: &mut Editor) {
         e.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0))]);
+    }
+
+    /// Journal heads are unique per model, so another editor cannot hit this one's entry; it could evict it.
+    #[test]
+    fn another_editor_on_the_thread_neither_gets_nor_takes_the_view_graphics() {
+        let v = ViewKey::ThreeD;
+        let without = |cat: &'static str| {
+            let mut e = ed();
+            assert!(run(&mut e, move |m| m.set_view_category_visible(v, cat, false).map(drop)));
+            e
+        };
+        let (a, mut b) = (without("door"), without("window"));
+        assert_ne!(a.model.change_head(), b.model.change_head());
+        let hides = |e: &Editor, cat: &str| layer(e, v).paint.hidden_cats.iter().any(|c| c == cat);
+        assert!(hides(&a, "door") && !hides(&a, "window"));
+        assert!(hides(&b, "window") && !hides(&b, "door"), "the other project's graphics");
+        let stamp = layer(&a, v).stamp;
+        add_wall(&mut b);
+        layer(&b, v);
+        assert_eq!(layer(&a, v).stamp, stamp, "another editor's frame changed this one's stamp");
     }
 
     #[test]

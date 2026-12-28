@@ -433,7 +433,7 @@ fn services_of_a_linked_model_are_in_the_legend_of_the_services_view() {
     st.rev3d += 1;
     sync(&mut st, &mut a, &ctx);
     a.links = st;
-    a.scene = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]));
+    a.scene = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]), &Default::default());
     focus::enter(&mut a.view, focus::services());
     focus::refresh(&mut a);
     let legend = &a.view.nav.focus_info.legend;
@@ -463,8 +463,8 @@ fn host_edit_never_touches_link_render_sources() {
     st.rev3d += 1;
     sync(&mut st, &mut a, &ctx);
     a.links = st;
-    let rev3d = a.links.rev3d();
-    let g1 = groups(&a.links, &a.ed);
+    let rev3d = a.links.rev3d(&a.ed);
+    let g1 = groups(&a.links, &a.ed, &Default::default());
     assert!(!g1.is_empty());
     let (b0, p0) = (source::builds(), source::placements());
     // host edits: new walls, each its own revision
@@ -478,7 +478,7 @@ fn host_edit_never_touches_link_render_sources() {
         sync(&mut st, &mut a, &ctx);
         a.links = st;
         let host = ddc_render::Scene::new(vec![]);
-        let sc = attach(&a.links, &a.ed, host);
+        let sc = attach(&a.links, &a.ed, host, &Default::default());
         let g2 = &sc.instanced;
         assert_eq!(g2.len(), g1.len());
         assert!(g1.iter().zip(g2).all(|(x, y)| x.key == y.key
@@ -488,7 +488,7 @@ fn host_edit_never_touches_link_render_sources() {
     assert_eq!(source::builds() - b0, 0, "0 link rebuilds on host edits");
     assert_eq!(source::placements() - p0, 0, "not even new matrices");
     assert_eq!(
-        a.links.rev3d(),
+        a.links.rev3d(&a.ed),
         rev3d,
         "host edits leave the link set as is"
     );
@@ -501,7 +501,7 @@ fn host_edit_never_touches_link_render_sources() {
     apply(&mut st, &mut a, Act::Update(id, moved, true));
     sync(&mut st, &mut a, &ctx);
     a.links = st;
-    let g3 = groups(&a.links, &a.ed);
+    let g3 = groups(&a.links, &a.ed, &Default::default());
     assert!(g1
         .iter()
         .zip(&g3)
@@ -529,6 +529,48 @@ fn host_base_rebuilds_the_scene_without_composing_the_host() {
     let again = b.scene();
     assert!(Arc::ptr_eq(&host.meshes[0], &again.meshes[0]));
     assert_eq!(host.bounds.map(|x| x.max), again.bounds.map(|x| x.max));
+}
+
+/// A click finds the element under it, and what it did not touch stays the same allocation, in a
+/// model with a colour of its own too.
+#[test]
+fn a_pick_in_a_big_link_copies_only_its_own_batch() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/big.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    // boxes of ever other height share no shape, so they fill several batches
+    let n = 6000;
+    let elems: Vec<load::Elem> = (0..n)
+        .map(|i| {
+            let mut e = cube([(i % 100) as f64 * 2.0, (i / 100) as f64 * 2.0, 0.0]);
+            let low = e.body.pos.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
+            for p in e.body.pos.iter_mut().filter(|p| p[2] > low + 1e-6) {
+                p[2] += i as f64 * 1e-3;
+            }
+            e
+        })
+        .collect();
+    let want = 4321usize;
+    let corner = elems[want].body.pos[0];
+    st.loaded.insert(id, Loaded::new(load::finish(elems, vec![], 1)));
+    st.colors.insert(id, 0x3b82f6);
+    let vis = crate::isolate::Vis::default();
+    let before = groups(&st, &a.ed, &vis);
+    assert!(before.len() > 2, "{} batches", before.len());
+    let p = a.ed.scene_origin().to_scene(st.list[0].xf.apply(corner));
+    let hit = pick::at(&st, &a.ed, &vis, p).expect("the corner of a box is on it");
+    assert_eq!(hit.1 as usize, want);
+    a.ed.link_pick = Some(hit);
+    let after = groups(&st, &a.ed, &vis);
+    let kept = before.iter().filter(|b| after.iter().any(|x| Arc::ptr_eq(&b.proto, &x.proto) && Arc::ptr_eq(&b.inst, &x.inst))).count();
+    assert_eq!(kept, before.len() - 1, "of {} batches", before.len());
+    let tris = |g: &[ddc_render::Instanced]| g.iter().map(|g| g.inst.len() * g.proto.triangles.len()).sum::<usize>();
+    assert_eq!(tris(&after), tris(&before), "nothing lost, nothing twice");
 }
 
 #[test]
@@ -560,6 +602,46 @@ fn big_link_plan_is_cut_off_the_ui_thread() {
     assert!(ld.key.is_some() && ld.plan_job.is_none());
     assert!(!ld.plan.is_empty(), "the lines arrive");
     a.links = st;
+}
+
+#[test]
+fn a_new_cut_height_waits_for_the_cut_in_flight() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/big.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    let n = INLINE_PLAN_TRIS / 4 + 100;
+    let elems: Vec<load::Elem> = (0..n)
+        .map(|i| cube([(i % 100) as f64 * 2.0, (i / 100) as f64 * 2.0, 0.5]))
+        .collect();
+    st.loaded.insert(id, Loaded::new(load::finish(elems, vec![], 1)));
+    sync(&mut st, &mut a, &ctx);
+    let first = st.loaded[&id].plan_job.as_ref().map(|j| j.0).expect("background cut");
+    a.ed.elevation += 0.1;
+    sync(&mut st, &mut a, &ctx);
+    // the first is still in flight or has just been dropped; a second never ran beside it
+    assert!(st.loaded[&id].plan_job.as_ref().is_none_or(|j| j.0 == first));
+    let want = (st.list[0].xf, a.ed.elevation + PLAN_CUT);
+    let mut tries = 0;
+    while st.loaded[&id].key != Some(want) && tries < 1000 {
+        std::thread::sleep(Duration::from_millis(10));
+        sync(&mut st, &mut a, &ctx);
+        tries += 1;
+    }
+    assert!(st.loaded[&id].key == Some(want) && !st.loaded[&id].plan.is_empty(), "the latest cut arrives");
+    a.links = st;
+}
+
+#[test]
+fn a_dropped_link_read_is_cancelled() {
+    let job = load::LoadJob::start("missing/x.ifc".into(), "ifc".into(), None, None);
+    let cancel = job.cancel.clone();
+    drop(job);
+    assert!(cancel.load(std::sync::atomic::Ordering::Relaxed));
 }
 
 /// A link model with a wall whose left face is on the axis (body at y in [-t, 0]), a centred one

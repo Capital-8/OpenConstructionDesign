@@ -2,5 +2,7 @@
  "cmd.file.import_again": "Import again",
  "cmd.file.import_again.desc": "Build a new project from the source file as it is now.",
  "cmd.file.open_kept": "Open kept import",
- "cmd.file.open_kept.desc": "Open the finished import that was kept when the unsaved-changes prompt was cancelled."
+ "cmd.file.open_kept.desc": "Open the finished import that was kept when the unsaved-changes prompt was cancelled.",
+ "cmd.file.show_kept": "Show the kept version",
+ "cmd.file.show_kept.desc": "Show in its folder the version another program had written, kept before a save."
 }

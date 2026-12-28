@@ -1102,21 +1102,25 @@ impl Bodies {
         out
     }
 
-    /// The nearest point of a body that is not pickable (another level) under the ray, when no
-    /// pickable body is in front of it.
-    pub fn other_level_point(&self, scene: &Scene, r: &Ray, q: &Query) -> Option<Vec3> {
+    /// The nearest point of a body that is not pickable (another level, a linked model) under the
+    /// ray, when no pickable body is in front of it; true: it lies on a linked model.
+    pub fn other_level_point(&self, scene: &Scene, r: &Ray, q: &Query) -> Option<(Vec3, bool)> {
         let near = self.hits_in(scene, r, q).first().map_or(f32::INFINITY, |h| h.t);
-        let mut best = f32::INFINITY;
+        let (mut best, mut link) = (f32::INFINITY, false);
         for i in self.cands(scene, q, |ix| ix.along(r)) {
             let b = &self.list[i];
             if b.target.is_some() || ray_aabb(r, &b.aabb).is_none() {
                 continue;
             }
             if let Some((t, _)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) {
-                best = best.min(t);
+                if t < best {
+                    best = t;
+                    link = matches!(&b.src, Src::Inst { g, .. }
+                        if scene.instanced.get(*g).is_some_and(|g| g.proto.element == crate::scene_ids::LINK));
+                }
             }
         }
-        (best < near).then(|| r.at(best))
+        (best < near).then(|| (r.at(best), link))
     }
 
     /// More triangles than the feature edges are worked out for.
@@ -1632,7 +1636,7 @@ pub(crate) mod tests {
         let s = Scene::default();
         let q = ALL;
         let p = b.other_level_point(&s, &down(5.0, 0.0), &q).expect("point on the other level");
-        assert!((p.z - 3.0).abs() < 1e-4, "{p:?}");
+        assert!((p.0.z - 3.0).abs() < 1e-4 && !p.1, "{p:?}");
         assert!(b.other_level_point(&s, &down(0.0, 0.0), &q).is_none());
     }
 

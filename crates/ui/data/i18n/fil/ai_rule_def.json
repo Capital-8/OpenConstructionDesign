@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: hindi nasa itaas ng base ang tuktok",
  "ai.check.level_host_differs": "Nasa ibang level ang component kaysa sa host nito ({0})",
  "ai.check.clash": "Banggaan: {a} at {b}",
+ "ai.check.clash_touch": "Dikit: {a} at {b} (haba ng pagdikit, walang patong)",
  "ai.check.opening_no_host": "Walang dingding ang bukas",
  "ai.check.comp_no_host": "Walang dingding ang component na nakakabit sa dingding",
  "ai.check.opening_outside": "Hindi kasya sa dingding nito ang {0}",
@@ -13,6 +14,7 @@
  "ai.check.room_open": "Hindi napapaligiran ng dingding ang kuwarto",
  "ai.check.zero_size": "{0}: zero ang laki",
  "ai.check.duplicate": "{0}: magkakapareho ang mga elemento sa iisang lugar",
+ "ai.check.wall_across_opening": "May pader na nakaharang sa butas ng pinto o bintana",
  "ai.check.wall_overlap": "Nagsasapaw ang mga dingding sa iisang linya",
  "ai.check.param_missing": "Walang laman ang parameter na {0} sa {1}: {2} elemento",
  "ai.check.room_no_name": "Mga kuwartong walang pangalan: {0}",
@@ -40,6 +42,5 @@
  "ai.check.stair_no_arrival": "Dumarating ang hagdan sa walang sahig: ang pinakamalapit na sahig ay {0} m ang layo",
  "ai.check.wall_in_opening": "May pader na nagtatapos sa loob ng {0}",
  "ai.check.grid_clear": "Ang grid {0} ay hindi dumaraan sa anumang pader o haligi",
- "ai.check.grid_not_checked": "Hindi nasuri ang mga grid: may mga inimport na mesh ang proyekto",
- "ai.check.clash_touch": "Dikit: {a} at {b} (haba ng pagdikit, walang patong)"
+ "ai.check.grid_not_checked": "Hindi nasuri ang mga grid: may mga inimport na mesh ang proyekto"
 }

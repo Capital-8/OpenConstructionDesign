@@ -736,3 +736,93 @@ fn over_a_handle_the_view_moves_and_the_element_stays() {
     r.frame(vec![Event::PointerMoved(at + STEP)]);
     assert!(matches!(r.view.e3.drag, Some(Drag3::Gizmo { .. })) && r.view.e3.body.is_none(), "the left button did not pull the handle");
 }
+
+/// The same over a grip and over a handle of the section box, also in the Classic scheme.
+#[test]
+fn over_a_grip_and_a_box_handle_the_middle_button_and_the_wheel_move_the_view() {
+    for scheme in [Scheme::Pro, Scheme::Classic] {
+        for boxed in [false, true] {
+            let what = format!("{scheme:?}, {}", if boxed { "section box handle" } else { "grip" });
+            let (mut r, a, _) = two_walls(scheme, 8.0);
+            r.view.e3.gizmo = false;
+            if boxed {
+                let z = r.ed.elevation as f32;
+                r.view.section_box = Some(Aabb { min: Vec3::new(-0.5, -0.5, z - 0.2), max: Vec3::new(3.5, 0.5, z + 3.2) });
+            } else {
+                r.ed.selection = vec![Sel::Wall(a)];
+            }
+            idle(&mut r);
+            let at = if boxed {
+                r.view.boxed.placed.first().expect("a handle is drawn").screen
+            } else {
+                let g = r.view.e3.grips(&r.ed);
+                let p = g.first().expect("a selected wall has grips").pos;
+                r.screen(f64::from(p.x), f64::from(p.y), f64::from(p.z))
+            };
+            let line = |r: &Rig| r.ed.walls.iter().find(|w| w.id == a).map(|w| format!("{:?}", (w.a, w.b))).unwrap();
+            let (cam, stood, undo) = (r.view.camera.clone(), line(&r), r.ed.undo_depth());
+            let cut = r.view.section_box.map(|b| (b.min, b.max));
+
+            middle(&mut r, at, STEP, |r| {
+                assert!(r.view.e3.drag.is_none() && r.view.boxed.active().is_none(), "{what}: the middle button pulled it");
+            });
+            let c = &r.view.camera;
+            let went = c.target.distance(cam.target) > 0.05 || (c.yaw - cam.yaw).abs() > 0.01;
+            assert!(went, "{what}: the middle button did not move the view");
+
+            r.view.camera = cam.clone();
+            idle(&mut r);
+            r.frame(vec![Event::PointerMoved(at)]);
+            r.frame(vec![]);
+            wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+            idle(&mut r);
+            assert!(r.view.camera.distance < cam.distance * 0.995, "{what}: the wheel did not zoom");
+            assert_eq!((line(&r), r.ed.undo_depth()), (stood, undo), "{what}: the wall changed");
+            assert_eq!(r.view.section_box.map(|b| (b.min, b.max)), cut, "{what}: the box changed");
+        }
+    }
+}
+
+/// The same over the arrow of a dimension label.
+#[test]
+fn over_a_dimension_arrow_the_middle_button_and_the_wheel_move_the_view() {
+    const CAB: &str = "family Cab\ncategory furniture\nparam W length type 600mm\nparam H length instance 800mm\nextrude B rect(0mm, 0mm, W, 400mm) z(0mm, H)\ntype \"A\" W=600mm\n";
+    for scheme in [Scheme::Pro, Scheme::Classic] {
+        let mut r = Rig::new(scheme);
+        r.ed.set_mode(Mode::Select);
+        let family = r.ed.model.load_family(CAB).unwrap();
+        let ctype = r.ed.model.comp_types(family).unwrap()[0].0;
+        let id = r.ed.model.add_component(&ddc_model::CompSpec::at(r.ed.level, ctype, 1.0, 1.0)).unwrap();
+        r.ed.reload().unwrap();
+        r.with_scene();
+        r.view.e3.gizmo = false;
+        r.ed.selection = vec![Sel::Comp(id)];
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(60);
+        while r.view.e3.comp_dims.dims.first_hit().is_none() {
+            assert!(web_time::Instant::now() < end, "{scheme:?}: no dimension arrow");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            r.frame(vec![]);
+        }
+        idle(&mut r);
+        let at = r.view.e3.comp_dims.dims.first_hit().expect("an arrow is drawn").center();
+        let spec = |r: &Rig| {
+            let c = r.ed.model.component(id).unwrap();
+            format!("{:?}", (c.values, r.ed.model.comp_type_values(c.ctype).unwrap()))
+        };
+        let (cam, stood, undo) = (r.view.camera.clone(), spec(&r), r.ed.undo_depth());
+
+        middle(&mut r, at, STEP, |r| assert!(!r.view.e3.comp_dims.dims.dragging(), "{scheme:?}: the middle button pulled it"));
+        let c = &r.view.camera;
+        let went = c.target.distance(cam.target) > 0.05 || (c.yaw - cam.yaw).abs() > 0.01;
+        assert!(went, "{scheme:?}: the middle button did not move the view");
+
+        r.view.camera = cam.clone();
+        idle(&mut r);
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![]);
+        wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+        idle(&mut r);
+        assert!(r.view.camera.distance < cam.distance * 0.995, "{scheme:?}: the wheel did not zoom");
+        assert_eq!((spec(&r), r.ed.undo_depth()), (stood, undo), "{scheme:?}: the component changed");
+    }
+}

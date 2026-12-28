@@ -40,6 +40,8 @@ pub struct Elem {
 /// body lies across the axis (`mid`, as `SnapWall::mid`) and the arc bulge (0: straight).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LinkWall {
+    /// Row of the wall in the link model.
+    pub id: i64,
     pub a: (f64, f64),
     pub b: (f64, f64),
     pub z0: f64,
@@ -53,6 +55,8 @@ pub struct LinkData {
     /// Levels in the link model (the model itself is not kept in memory).
     pub levels: usize,
     pub elems: Arc<Vec<Elem>>,
+    /// Low and high corner of every element, link world: a pick looks at few bodies.
+    pub boxes: Vec<[[f64; 3]; 2]>,
     pub walls: Vec<LinkWall>,
     /// Its own render source: shapes and placements, separate from the host scene.
     pub source: Arc<super::source::Source>,
@@ -93,6 +97,13 @@ pub struct LoadJob {
     /// (phase, done, total); reading an .ifc has no count: (0, 0).
     pub progress: (Phase, u64, u64),
     rx: Receiver<Msg>,
+}
+
+/// Nobody can take the result any more: the thread stops reading.
+impl Drop for LoadJob {
+    fn drop(&mut self) {
+        self.cancel();
+    }
 }
 
 impl LoadJob {
@@ -240,7 +251,7 @@ fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
     let mut st = m.sql().prepare(
         "SELECT w.ax, w.ay, w.bx, w.by, lv.elevation + w.base_offset, w.height, \
          COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0), \
-         w.offset0, w.bulge FROM wall w JOIN level lv ON lv.id=w.level ORDER BY w.id",
+         w.offset0, w.bulge, w.id FROM wall w JOIN level lv ON lv.id=w.level ORDER BY w.id",
     )?;
     let rows = st.query_map([], |r| {
         let z0: f64 = r.get(4)?;
@@ -248,6 +259,7 @@ fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
         let t: f64 = r.get(6)?;
         let off0: Option<f64> = r.get(7)?;
         Ok(LinkWall {
+            id: r.get(9)?,
             a: (r.get(0)?, r.get(1)?),
             b: (r.get(2)?, r.get(3)?),
             z0,
@@ -341,8 +353,14 @@ pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
 /// The render source is built here, in the background load thread.
 pub(super) fn finish(elems: Vec<Elem>, walls: Vec<LinkWall>, levels: usize) -> LinkData {
     let source = Arc::new(super::source::build(&elems));
+    let corners = |b: &Body| {
+        b.pos.iter().fold([[f64::MAX; 3], [f64::MIN; 3]], |[lo, hi], p| {
+            [std::array::from_fn(|k| lo[k].min(p[k])), std::array::from_fn(|k| hi[k].max(p[k]))]
+        })
+    };
     LinkData {
         levels,
+        boxes: elems.iter().map(|e| corners(&e.body)).collect(),
         elems: Arc::new(elems),
         walls,
         source,
