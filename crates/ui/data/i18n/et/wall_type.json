@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Sisestage pinnatakistused, mida kasutate; programmis pole sisseehitatud väärtusi.",
  "wall_type.wt.u_missing": "Tulemust pole: soojusjuhtivus puudub kihil {layers}",
  "wall_type.wt.u_layers": "{u} (ainult kihid, ilma pinnatakistusteta)",
+ "wall_type.wt.u_typical_col": "U-väärtus: tüüpilised väärtused, palun kontrollige",
  "wall_type.wt.bad_conductivity": "Soojusjuhtivus peab olema nullist suurem arv",
  "wall_type.wt.bad_surface": "Pinnatakistus peab olema null või suurem",
  "wall_type.wt.unit_u": "W/(m²·K)",

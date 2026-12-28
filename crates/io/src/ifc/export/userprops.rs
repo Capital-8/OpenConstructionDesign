@@ -470,6 +470,8 @@ fn ratings(
     pvals: &mut PVals,
 ) -> Result<(), String> {
     use ddc_model::type_facts::Layered;
+    const HEAT: &str = "ThermalTransmittance";
+    let lang = crate::words::model_lang(model, "en");
     let err = |e: ddc_model::Error| e.to_string();
     let (walls, slabs) = (model.type_ratings(Layered::Wall).map_err(err)?, model.type_ratings(Layered::Slab).map_err(err)?);
     for (kind, set, sql, of) in [
@@ -492,12 +494,19 @@ fn ratings(
                 continue;
             };
             let word = |s: &String| Some(Value::Text(s.clone())).filter(|_| !s.is_empty());
-            let found = [("FireRating", word(&t.fire)), ("AcousticRating", word(&t.sound)), ("ThermalTransmittance", t.u.map(Value::Real))];
+            let found = [("FireRating", word(&t.fire)), ("AcousticRating", word(&t.sound)), (HEAT, t.u.map(Value::Real))];
             let at = (kind.to_string(), id, set.to_string());
             for (name, v) in found {
                 let param = pvals.get(&at).is_some_and(|p| p.iter().any(|x| x.0.eq_ignore_ascii_case(name)));
                 let Some(v) = v.filter(|_| !param && !own.contains(&(id, format!("{set}.{name}")))) else { continue };
-                let ids = values(c, cache, base, set, &[(name.to_string(), v, String::new())], None);
+                let ids = match t.u.filter(|_| name == HEAT && !t.typical.is_empty()) {
+                    Some(u) => {
+                        let note = crate::words::text_with(&lang, "io.w.u_typical", &[("materials", t.typical.join(", ").as_str())]);
+                        let u = format!("IFCTHERMALTRANSMITTANCEMEASURE({})", real(u));
+                        vec![c.s.add("IFCPROPERTYSINGLEVALUE", &[text(name), text(&note), u, s(NONE)])]
+                    }
+                    None => values(c, cache, base, set, &[(name.to_string(), v, String::new())], None),
+                };
                 pvals.entry(at.clone()).or_default().extend(ids.into_iter().map(|e| (name.to_string(), e)));
             }
         }
@@ -1446,6 +1455,22 @@ mod tests {
         let u = format!("('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)", real(1.0 / (2.0 + n)));
         assert!(t.contains(&u), "{u}");
         assert!(t.contains("IFCLABEL('own')") && !t.contains("IFCLABEL('F 1')"));
+    }
+
+    #[test]
+    fn a_transmittance_with_a_typical_conductivity_says_so() {
+        use ddc_model::type_facts::{Layered, TypeFacts};
+        let mut m = wall_model(&[]);
+        let (_, ty) = wall_ids(&m);
+        let f = TypeFacts { rsi: Some(1.0), rse: Some(1.0), ..Default::default() };
+        m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::material_defaults(&l.material);
+            assert!(s.conductivity.is_some(), "{} has a class value", l.material);
+            m.set_material(&l.material, &s).unwrap();
+        }
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("('ThermalTransmittance','Contains typical values, please check: brick"), "{t}");
     }
 
     #[test]

@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "بغیر مثلث والے {n} پرمیٹو چھوڑ دیے گئے",
  "io.w.compImpNotClosed": "میشز مل کر بند نہیں ہیں: حجم 0 ہے",
  "io.w.compImpFewCorners": "3 سے کم کونوں والے {n} فیس",
- "io.w.compImpNotTessellated": "{n} × {type} ٹیسیلیٹ نہیں ہوئے"
+ "io.w.compImpNotTessellated": "{n} × {type} ٹیسیلیٹ نہیں ہوئے",
+ "io.w.u_typical": "عام قدریں شامل ہیں، براہ کرم جانچیں: {materials}"
 }

@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Nhập các nhiệt trở bề mặt bạn dùng; chương trình không có giá trị sẵn.",
  "wall_type.wt.u_missing": "Không có kết quả: thiếu độ dẫn nhiệt của lớp {layers}",
  "wall_type.wt.u_layers": "{u} (chỉ các lớp, không gồm nhiệt trở bề mặt)",
+ "wall_type.wt.u_typical_col": "Hệ số U: giá trị điển hình, vui lòng kiểm tra",
  "wall_type.wt.bad_conductivity": "Độ dẫn nhiệt phải là số lớn hơn không",
  "wall_type.wt.bad_surface": "Nhiệt trở bề mặt phải bằng không hoặc lớn hơn",
  "wall_type.wt.unit_u": "W/(m²·K)",

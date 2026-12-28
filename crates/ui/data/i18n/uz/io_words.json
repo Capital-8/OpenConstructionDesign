@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "uchburchaklari yo'q {n} ta primitiv o'tkazib yuborildi",
  "io.w.compImpNotClosed": "to'rlar birgalikda yopiq emas: hajmi 0",
  "io.w.compImpFewCorners": "3 tadan kam burchakli {n} ta yoq",
- "io.w.compImpNotTessellated": "{n} × {type} tesselyatsiya qilinmadi"
+ "io.w.compImpNotTessellated": "{n} × {type} tesselyatsiya qilinmadi",
+ "io.w.u_typical": "Odatiy qiymatlar bor, tekshiring: {materials}"
 }

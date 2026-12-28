@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "삼각형이 없는 프리미티브 {n}개를 건너뜀",
  "io.w.compImpNotClosed": "메시들이 함께 닫혀 있지 않음: 체적은 0",
  "io.w.compImpFewCorners": "꼭짓점이 3개 미만인 면 {n}개",
- "io.w.compImpNotTessellated": "{n} × {type} 테셀레이션되지 않음"
+ "io.w.compImpNotTessellated": "{n} × {type} 테셀레이션되지 않음",
+ "io.w.u_typical": "일반값이 포함되어 있으니 확인하세요: {materials}"
 }

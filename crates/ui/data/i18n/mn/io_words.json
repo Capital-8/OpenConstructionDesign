@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "гурвалжингүй {n} примитивийг алгассан",
  "io.w.compImpNotClosed": "торууд хамтдаа битүү биш: эзэлхүүн 0",
  "io.w.compImpFewCorners": "3-аас цөөн булантай {n} тал",
- "io.w.compImpNotTessellated": "{n} × {type} гурвалжлагдаагүй"
+ "io.w.compImpNotTessellated": "{n} × {type} гурвалжлагдаагүй",
+ "io.w.u_typical": "Ердийн утга агуулсан тул шалгана уу: {materials}"
 }

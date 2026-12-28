@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Ilagay ang mga resistensya ng ibabaw na ginagamit mo; walang nakapaloob na halaga ang programa.",
  "wall_type.wt.u_missing": "Walang resulta: kulang ang conductivity ng patong {layers}",
  "wall_type.wt.u_layers": "{u} (mga patong lamang, walang resistensya ng ibabaw)",
+ "wall_type.wt.u_typical_col": "U-value: mga karaniwang halaga, pakisuri",
  "wall_type.wt.bad_conductivity": "Ang conductivity ay dapat numerong higit sa zero",
  "wall_type.wt.bad_surface": "Ang resistensya ng ibabaw ay dapat zero o higit pa",
  "wall_type.wt.unit_u": "W/(m²·K)",

@@ -61,6 +61,7 @@
  "wall_type.wt.surface_note": "Geben Sie Ihre Wärmeübergangswiderstände ein; das Programm hat keine eingebauten Werte.",
  "wall_type.wt.u_missing": "Kein Ergebnis: Wärmeleitfähigkeit fehlt für Schicht {layers}",
  "wall_type.wt.u_layers": "{u} (nur Schichten, ohne Wärmeübergangswiderstände)",
+ "wall_type.wt.u_typical_col": "U-Wert: typische Werte, bitte prüfen",
  "wall_type.wt.bad_conductivity": "Die Wärmeleitfähigkeit muss eine Zahl über null sein",
  "wall_type.wt.bad_surface": "Der Wärmeübergangswiderstand muss null oder größer sein",
  "wall_type.wt.unit_u": "W/(m²·K)",

@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Indtast de overgangsisolanser, du arbejder med; programmet har ingen indbyggede værdier.",
  "wall_type.wt.u_missing": "Intet resultat: varmeledningsevne mangler for lag {layers}",
  "wall_type.wt.u_layers": "{u} (kun lagene, uden overgangsisolanser)",
+ "wall_type.wt.u_typical_col": "U-værdi: typiske værdier, kontrollér venligst",
  "wall_type.wt.bad_conductivity": "Varmeledningsevnen skal være et tal over nul",
  "wall_type.wt.bad_surface": "Overgangsisolansen skal være nul eller mere",
  "wall_type.wt.unit_u": "W/(m²·K)",

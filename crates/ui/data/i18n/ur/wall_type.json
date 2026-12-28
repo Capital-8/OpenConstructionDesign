@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "اپنے استعمال کی سطحی مزاحمتیں درج کریں؛ پروگرام میں کوئی پہلے سے موجود قدر نہیں۔",
  "wall_type.wt.u_missing": "نتیجہ نہیں: اس تہہ کی موصلیت موجود نہیں: {layers}",
  "wall_type.wt.u_layers": "{u} (صرف تہیں، سطحی مزاحمت کے بغیر)",
+ "wall_type.wt.u_typical_col": "U قدر: عام قدریں، براہ کرم جانچیں",
  "wall_type.wt.bad_conductivity": "موصلیت صفر سے بڑا عدد ہونی چاہیے",
  "wall_type.wt.bad_surface": "سطحی مزاحمت صفر یا زیادہ ہونی چاہیے",
  "wall_type.wt.unit_u": "W/(m²·K)",

@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "三角形のないプリミティブ {n} 個をスキップしました",
  "io.w.compImpNotClosed": "メッシュは全体として閉じていません: 体積は 0 です",
  "io.w.compImpFewCorners": "頂点が 3 未満の面が {n} 個あります",
- "io.w.compImpNotTessellated": "{n} × {type} はテッセレーションされていません"
+ "io.w.compImpNotTessellated": "{n} × {type} はテッセレーションされていません",
+ "io.w.u_typical": "標準的な値を含みます。確認してください: {materials}"
 }

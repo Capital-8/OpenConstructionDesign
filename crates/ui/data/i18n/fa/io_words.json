@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} شکل اولیهٔ بدون مثلث نادیده گرفته شد",
  "io.w.compImpNotClosed": "مش‌ها در کنار هم بسته نیستند: حجم 0 است",
  "io.w.compImpFewCorners": "{n} وجه با کمتر از 3 گوشه",
- "io.w.compImpNotTessellated": "{n} × {type} مثلث‌بندی نشد"
+ "io.w.compImpNotTessellated": "{n} × {type} مثلث‌بندی نشد",
+ "io.w.u_typical": "شامل مقادیر معمول است، لطفاً بررسی کنید: {materials}"
 }

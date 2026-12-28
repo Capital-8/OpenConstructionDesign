@@ -5,7 +5,7 @@
 //! thermal transmittance. A layer without a conductivity is named; no number is assumed.
 use crate::ui_kit as kit;
 use crate::units::{fmt_full, parse_field_number, ui_decimal_mark};
-use ddc_model::type_facts::{transmittance, Layered, Transmittance, TypeFacts};
+use ddc_model::type_facts::{transmittance, typical_materials, Layered, Transmittance, TypeFacts};
 use ddc_model::{material_default_hatch, material_defaults, MaterialSpec, Model, LIB_HATCH_PREFIX, MATERIAL_HATCHES};
 use ddc_ui::theme::{control, layout, space, Role};
 use ddc_ui::{widgets, Catalog, Theme};
@@ -139,6 +139,11 @@ impl Physics {
         let films = |s: &str| number(s).ok().flatten();
         transmittance(&l, films(&self.rsi), films(&self.rse))
     }
+
+    /// Materials of the layers whose conductivity is the typical one of their class.
+    pub fn typical(&self, layers: &[(String, f64)]) -> Vec<String> {
+        typical_materials(layers.iter().map(|(m, _)| (m.trim(), self.conductivity(m.trim()).ok().flatten())))
+    }
 }
 
 /// Writes the changed conductivities and hatches into the project's materials. A material that
@@ -244,6 +249,18 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, ru: bool, p: &mut Phys
     note(ui, th, tr("wall_type.wt.surface_note"), "text.secondary");
     let (text, color) = result_text(p, cat, ru, layers);
     kit::labeled_row(ui, tr("wall_type.wt.u"), |ui| note(ui, th, &text, color));
+    if let Some(t) = typical_text(p, cat, ru, layers) {
+        note(ui, th, &t, "warning");
+    }
+}
+
+/// Said under a transmittance that rests on typical conductivities; None without a number.
+pub fn typical_text(p: &Physics, cat: &Catalog, ru: bool, layers: &[(String, f64)]) -> Option<String> {
+    p.result(layers).u?;
+    let label = |m: &String| super::type_dialog::material_label(cat, crate::flag_lang(ru), m);
+    let names: Vec<String> = p.typical(layers).iter().map(label).collect();
+    let list = names.join(", ");
+    (!names.is_empty()).then(|| crate::tr_lang(ru, "io.w.u_typical", &[("materials", list.as_str())]))
 }
 
 /// The transmittance, or which layers keep it from being calculated.

@@ -61,6 +61,7 @@
  "wall_type.wt.surface_note": "使用する表面熱抵抗を入力してください。組み込みの値はありません。",
  "wall_type.wt.u_missing": "計算できません。熱伝導率がない層: {layers}",
  "wall_type.wt.u_layers": "{u}(層のみ、表面熱抵抗を含まない)",
+ "wall_type.wt.u_typical_col": "U値: 標準的な値、要確認",
  "wall_type.wt.bad_conductivity": "熱伝導率は 0 より大きい数値にしてください",
  "wall_type.wt.bad_surface": "表面熱抵抗は 0 以上の数値にしてください",
  "wall_type.wt.unit_u": "W/(m²·K)",
