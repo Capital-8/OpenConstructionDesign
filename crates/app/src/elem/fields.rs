@@ -1592,7 +1592,7 @@ fn anno_texty(m: &Model, id: i64) -> Result<bool, Error> {
 }
 
 /// A style by name in any case or by id; `none` is the project's default style.
-fn style_of(all: &[(i64, String)], t: &str, what: &str) -> Result<Option<i64>, Error> {
+pub(crate) fn style_of(all: &[(i64, String)], t: &str, what: &str) -> Result<Option<i64>, Error> {
     let t = t.trim();
     if t.is_empty() || t == "none" {
         return Ok(None);
@@ -1608,7 +1608,11 @@ fn style_name(all: &[(i64, String)], id: Option<i64>) -> String {
     id.and_then(|id| all.iter().find(|s| s.0 == id)).map_or_else(|| "none".into(), |s| s.1.clone())
 }
 
-fn text_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
+pub(crate) fn dim_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
+    Ok(m.dim_styles()?.into_iter().map(|s| (s.id, s.name)).collect())
+}
+
+pub(crate) fn text_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
     Ok(m.text_styles()?.into_iter().map(|s| (s.id, s.name)).collect())
 }
 
@@ -1644,8 +1648,7 @@ fn anno_ds_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     if !matches!(m.anno(id)?.shape, AnnoShape::Dims { .. }) {
         return none("only a dimension chain has it");
     }
-    let all: Vec<(i64, String)> = m.dim_styles()?.into_iter().map(|s| (s.id, s.name)).collect();
-    let s = style_of(&all, t, "dimension style")?;
+    let s = style_of(&dim_styles(m)?, t, "dimension style")?;
     m.set_dim_style(s, &[], &[id]).map(|_| ())
 }
 
