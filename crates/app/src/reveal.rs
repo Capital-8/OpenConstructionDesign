@@ -180,9 +180,7 @@ fn set_pack(a: &mut crate::shell::EditorApp, map: Option<BTreeMap<u32, u32>>) {
 
 /// A show plays in the full 3D view: no plan, section or sheet beside it.
 fn enter_3d(a: &mut crate::shell::EditorApp) {
-    crate::sheet_view::deactivate();
-    crate::drafting_view::deactivate();
-    a.view3d = true;
+    a.show_3d();
     a.section = None;
 }
 

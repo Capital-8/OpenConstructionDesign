@@ -998,7 +998,7 @@ fn msg(a: &mut EditorApp, key: &str) {
 fn style(a: &mut EditorApp, s: VisualStyle) {
     focus::leave(&mut a.view);
     a.view.nav.style = s;
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_perf_stats(a: &mut EditorApp) {
     a.view.nav.perf.shown = !a.view.nav.perf.shown;
@@ -1029,15 +1029,15 @@ fn h_projection(a: &mut EditorApp) {
     if c.ortho {
         a.view.nav.walk = None;
     }
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_walk(a: &mut EditorApp) {
     a.view.nav.toggle_walk(&mut a.view.camera);
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_orbit_center(a: &mut EditorApp) {
     a.view.nav.toggle_orbit_centre();
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_orbit_auto(a: &mut EditorApp) {
     let n = &mut a.view.nav;
@@ -1046,13 +1046,13 @@ fn h_orbit_auto(a: &mut EditorApp) {
         n.walk = None;
         a.view.camera.ortho = false;
     }
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_home(a: &mut EditorApp) {
     let b = Nav::extents(a.scene.focus.or(a.scene.bounds), a.view.clip());
     let aspect = a.view.nav.aspect;
     a.view.nav.go_home(&mut a.view.camera, b, aspect);
-    a.view3d = true;
+    a.show_3d();
 }
 fn selection_box(a: &EditorApp) -> Option<Aabb> {
     let mut all = Aabb::EMPTY;
@@ -1083,7 +1083,7 @@ fn h_zoom_sel(a: &mut EditorApp) {
             .collect();
     }
     a.view.nav.fit_tight_animated(&mut a.view.camera, &pts, aspect);
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_box_fit(a: &mut EditorApp) {
     let Some(b) = selection_box(a).or(a.scene.focus).or(a.scene.bounds) else {
@@ -1098,14 +1098,14 @@ fn h_box_fit(a: &mut EditorApp) {
         });
         v.nav.level_view = None;
     });
-    a.view3d = true;
+    a.show_3d();
 }
 /// Temporary section plane through the selection (else the model) facing the camera; again: off.
 fn h_section_plane(a: &mut EditorApp) {
     let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
     let sel = selection_box(a);
     if a.view.change_cut(|v| section_plane::toggle(v, bounds, sel)) {
-        a.view3d = true;
+        a.show_3d();
     } else if bounds.or(sel).is_none() {
         msg(a, "v3d.msg.empty");
     }
@@ -1121,7 +1121,7 @@ fn h_section_flip(a: &mut EditorApp) {
         None => section_plane::flip(v, bounds),
     });
     if flipped {
-        a.view3d = true;
+        a.show_3d();
     } else {
         msg(a, "v3d.msg.no_plane");
     }
@@ -1130,7 +1130,7 @@ fn h_section_flip(a: &mut EditorApp) {
 /// waiting: not after all; with such a plane on the view: it goes.
 fn h_section_face(a: &mut EditorApp) {
     free_plane::press(&mut a.view);
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_caps(a: &mut EditorApp) {
     a.view.nav.caps = !a.view.nav.caps;
@@ -1161,17 +1161,17 @@ fn h_level(a: &mut EditorApp) {
     let d = OrbitCamera::default();
     let to = a.view.camera.fit_pose(&bx, aspect, d.yaw, 0.9);
     a.view.nav.go(&a.view.camera, to);
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_save(a: &mut EditorApp) {
     let n = a.view.nav.saved.len() + 1;
     let name = format!("{} {n}", a.sh.cat.t("v3d.view_name"));
     a.view.nav.pending.push(Action::Save(name));
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_vg(a: &mut EditorApp) {
     a.view.nav.vg_open = !a.view.nav.vg_open;
-    a.view3d = true;
+    a.show_3d();
 }
 fn selected_cats(a: &EditorApp) -> BTreeSet<String> {
     a.ed.selection
@@ -1237,7 +1237,7 @@ fn h_services(a: &mut EditorApp) {
         return focus::leave(&mut a.view);
     }
     focus::enter(&mut a.view, focus::services());
-    a.view3d = true;
+    a.show_3d();
 }
 fn h_reveal(a: &mut EditorApp) {
     focus::leave(&mut a.view);

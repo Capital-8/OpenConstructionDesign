@@ -635,9 +635,12 @@ impl EditorApp {
             }
         }
         if let Some(v) = go3d {
-            crate::sheet_view::deactivate();
-            self.view3d = v;
-            self.section = None;
+            if v {
+                self.show_3d();
+                self.section = None;
+            } else {
+                self.show_plan();
+            }
         }
         if let Some((id, act)) = lact {
             self.level_act(ctx, id, act);
@@ -2231,15 +2234,10 @@ impl EditorApp {
                 }
             }
             Some(Tab::Plan) => {
-                crate::sheet_view::deactivate();
-                crate::drafting_view::deactivate();
-                self.view3d = false;
-                self.section = None;
+                self.show_plan();
             }
             Some(Tab::D3) => {
-                crate::sheet_view::deactivate();
-                crate::drafting_view::deactivate();
-                self.view3d = true;
+                self.show_3d();
             }
             Some(Tab::View(id)) => self.open_view(id),
             Some(Tab::Close(id)) => self.close_view(id),

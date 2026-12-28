@@ -445,7 +445,7 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
     app.view.nav.walk = None;
     app.view.nav.elevation = Some(z);
     app.view.keep_camera();
-    app.view3d = true;
+    app.show_3d();
     let (cut, oblique) = cut_of(v, z, app.scene.bounds);
     app.view.section_box = cut.bx;
     app.view.section_plane = None;
