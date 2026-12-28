@@ -116,25 +116,30 @@ fn param_row(m: &mut Model, r: &Row) -> Result<(), Error> {
     m.save_param(was.map(|d| d.id), &s, &x).map(drop)
 }
 
+/// The classification system a parameter of this name holds the codes of, as category_codes finds it.
+fn system_of(name: &str) -> Option<&str> {
+    let system = name.trim().strip_prefix(ddc_model::CLASSIFICATION_PREFIX)?;
+    (!system.is_empty() && system.trim() == system).then_some(system)
+}
+
 /// The window asks a person before stored values go: here such a change is refused.
 fn keeps_values(m: &Model, d: &ParamDef, s: &ParamSpec, x: &ParamExt) -> Result<(), Error> {
     const WAY: &str = "a person does it in the project parameters window, or add a parameter under a new name";
     let name = &d.spec.name;
-    let drops = m.dropped_values(d.id, &s.categories)?;
+    let lost = m.param_losses(d.id, Some(s))?;
+    let drops: Vec<String> = lost.iter().filter(|l| l.values > 0).map(|l| format!("{} on {}", l.values, l.category)).collect();
     if !drops.is_empty() {
-        let drops: Vec<String> = drops.iter().map(|(c, n)| format!("{n} on {c}")).collect();
         return bad(format!("without these categories '{name}' loses stored values ({}): {WAY}", drops.join(", ")));
     }
-    if let Some(system) = d.spec.name.strip_prefix(ddc_model::CLASSIFICATION_PREFIX) {
-        let codes = m.category_codes(system)?;
-        // under another kind of name the codes would be out of reach of this check
-        if !codes.is_empty() && !s.name.starts_with(ddc_model::CLASSIFICATION_PREFIX) {
-            return bad(format!("'{}' holds category codes: its name keeps {}", d.spec.name, ddc_model::CLASSIFICATION_PREFIX));
-        }
-        let lost: Vec<&str> = codes.keys().map(String::as_str).filter(|c| s.ptype != d.spec.ptype || !s.categories.iter().any(|k| k == c)).collect();
-        if !lost.is_empty() {
-            return bad(format!("this change of type or categories deletes the codes of {}: clear them in category_codes first", lost.join(", ")));
-        }
+    let listed = system_of(name).is_some();
+    let codes: Vec<&str> = lost.iter().filter(|l| l.code.is_some()).map(|l| l.category.as_str()).collect();
+    if !codes.is_empty() {
+        let way = if listed { "clear them in category_codes first" } else { WAY };
+        return bad(format!("this change of type or categories deletes the codes of {}: {way}", codes.join(", ")));
+    }
+    // under another kind of name category_codes would not list the codes
+    if listed && system_of(&s.name).is_none() && m.param_losses(d.id, None)?.iter().any(|l| l.code.is_some()) {
+        return bad(format!("'{name}' holds category codes: its name stays {}<system>, without a space after the dot", ddc_model::CLASSIFICATION_PREFIX));
     }
     if x.formula.is_none() || m.param_ext(d.id)?.formula.is_some() {
         return Ok(());
