@@ -25317,7 +25317,7 @@
               "additionalProperties": false,
               "properties": {
                 "function": {
-                  "description": "Wall layers only; omitted: guessed from the material",
+                  "description": "Omitted: guessed from the material",
                   "enum": [
                     "structure",
                     "substrate",

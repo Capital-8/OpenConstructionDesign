@@ -1914,7 +1914,7 @@ fn edit_type() -> Schema {
     let layer = obj(vec![
         ("material", desc("Material name (list_materials)", str_max(128))),
         ("thickness_mm", desc("Millimetres, 0.1 to 5000", num())),
-        ("function", opt(desc("Wall layers only; omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
+        ("function", opt(desc("Omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
         ("wrap", opt(desc("Wall layers only: the layer wraps at inserts and ends", bool_()))),
     ]);
     let param = obj(vec![
