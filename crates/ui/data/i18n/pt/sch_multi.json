@@ -51,5 +51,11 @@
  "schm.dup_header": "Duas colunas partilham o cabeçalho \"{h}\"; uma importação XLSX não as consegue distinguir e ignora ambas.",
  "schm.ambiguous_header": "O cabeçalho \"{h}\" do livro é usado por várias colunas: não lido",
  "schm.refused": "{cat} #{id}, {col}: {why}",
- "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}",
+ "schm.links.on": "Listar também os elementos dos modelos vinculados",
+ "schm.links.col": "Modelo vinculado",
+ "schm.links.hint": "As linhas de modelos vinculados são só de leitura. A coluna \"link\" indica o modelo: mostre-a, ou agrupe e filtre por ela.",
+ "schm.links.reading": "Lendo modelos vinculados: {n}",
+ "schm.links.missing": "O modelo vinculado \"{n}\" falta aqui: carregue-o de novo no projeto salvo",
+ "schm.links.levels": "Os modelos vinculados ficam de fora: só os níveis escolhidos são listados"
 }
