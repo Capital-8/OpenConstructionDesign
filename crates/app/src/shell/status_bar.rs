@@ -40,7 +40,6 @@ const MENU_W: f32 = control::DROPDOWN_W + space::XXXL;
 
 /// Drawing aids, recent commands, frame rate and the save clock of the bar.
 pub struct State {
-    pub grid: bool,
     pub snap: bool,
     pub ortho: bool,
     pub recent: Recent,
@@ -55,7 +54,6 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            grid: true,
             snap: true,
             ortho: crate::angle_aid::ortho_pref(),
             recent: Recent::default(),
@@ -494,7 +492,8 @@ fn h_messages(a: &mut EditorApp) {
 }
 
 fn h_grid(a: &mut EditorApp) {
-    a.sbar.grid = !a.sbar.grid;
+    a.prefs.plan_grid = !a.prefs.plan_grid;
+    a.prefs.save();
     sync(a);
 }
 
@@ -528,7 +527,7 @@ fn snap_on(a: &EditorApp) -> bool {
 /// Drawing aids into the plan tool (a project switch replaces the editor).
 pub fn sync(a: &mut EditorApp) {
     let t = &mut a.ed.tool;
-    t.grid_on = a.sbar.grid;
+    t.grid_on = a.prefs.plan_grid;
     t.snap_on = !t.snap_state.off;
     let was = std::mem::replace(&mut t.ortho, a.sbar.ortho);
     a.sbar.snap = !a.ed.tool.snap_state.off;
@@ -766,7 +765,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
     View {
         opt_level,
         view3d: a.view3d,
-        grid: a.sbar.grid,
+        grid: a.prefs.plan_grid,
         snap: snap_on(a),
         ortho: a.sbar.ortho,
         xyz: cur.map(|p| fmt_xyz(p, u, lang, den)),
