@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: 상단이 기준면보다 위에 있지 않음",
  "ai.check.level_host_differs": "구성요소가 호스트({0})와 다른 레벨에 있습니다",
  "ai.check.clash": "충돌: {a} 및 {b}",
+ "ai.check.clash_touch": "접촉: {a}와(과) {b}(접촉 길이, 겹침 없음)",
  "ai.check.opening_no_host": "개구부에 벽이 없습니다",
  "ai.check.comp_no_host": "벽에 붙은 구성요소에 벽이 없습니다",
  "ai.check.opening_outside": "{0}이(가) 벽 안에 맞지 않습니다",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "룸이 벽으로 둘러싸여 있지 않습니다",
  "ai.check.zero_size": "{0}: 크기가 0",
  "ai.check.duplicate": "{0}: 같은 위치에 요소가 있음",
- "ai.check.wall_in_opening": "문 또는 창 개구부 안에 벽이 있습니다",
+ "ai.check.wall_across_opening": "문 또는 창 개구부 안에 벽이 있습니다",
  "ai.check.wall_overlap": "벽들이 한 선을 따라 겹칩니다",
  "ai.check.param_missing": "{1}의 매개변수 {0}이(가) 비어 있음: 요소 {2}개",
  "ai.check.room_no_name": "이름 없는 룸: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "계단이 바닥 없는 곳에 도착합니다. 가장 가까운 바닥은 {0} m 떨어져 있습니다",
  "ai.check.wall_in_opening": "벽이 {0} 안에서 끝납니다",
  "ai.check.grid_clear": "그리드 {0}이(가) 어떤 벽이나 기둥도 지나지 않습니다",
- "ai.check.grid_not_checked": "그리드를 검사하지 않음: 프로젝트에 가져온 메시가 있습니다",
- "ai.check.clash_touch": "접촉: {a}와(과) {b}(접촉 길이, 겹침 없음)"
+ "ai.check.grid_not_checked": "그리드를 검사하지 않음: 프로젝트에 가져온 메시가 있습니다"
 }

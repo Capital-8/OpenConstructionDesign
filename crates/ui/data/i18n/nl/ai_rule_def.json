@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: de bovenkant ligt niet boven de onderkant",
  "ai.check.level_host_differs": "De component staat op een andere verdieping dan zijn drager ({0})",
  "ai.check.clash": "Botsing: {a} en {b}",
+ "ai.check.clash_touch": "Contact: {a} en {b} (contactlengte, geen overlap)",
  "ai.check.opening_no_host": "De opening heeft geen wand",
  "ai.check.comp_no_host": "De in de wand geplaatste component heeft geen wand",
  "ai.check.opening_outside": "De {0} past niet binnen zijn wand",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "De ruimte is niet omsloten door wanden",
  "ai.check.zero_size": "{0}: nulafmeting",
  "ai.check.duplicate": "{0}: elementen op dezelfde plek",
- "ai.check.wall_in_opening": "Een wand staat in een deur- of raamopening",
+ "ai.check.wall_across_opening": "Een wand staat in een deur- of raamopening",
  "ai.check.wall_overlap": "Wanden overlappen langs één lijn",
  "ai.check.param_missing": "Parameter {0} is leeg bij {1}: {2} elementen",
  "ai.check.room_no_name": "Ruimtes zonder naam: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "De trap komt uit zonder vloer: de dichtstbijzijnde vloer ligt {0} m verder",
  "ai.check.wall_in_opening": "Een wand eindigt in {0}",
  "ai.check.grid_clear": "Stramienlijn {0} loopt langs geen enkele wand of kolom",
- "ai.check.grid_not_checked": "Stramienlijnen niet gecontroleerd: het project bevat geïmporteerde meshes",
- "ai.check.clash_touch": "Contact: {a} en {b} (contactlengte, geen overlap)"
+ "ai.check.grid_not_checked": "Stramienlijnen niet gecontroleerd: het project bevat geïmporteerde meshes"
 }

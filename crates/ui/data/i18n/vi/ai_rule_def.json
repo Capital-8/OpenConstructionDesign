@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: đỉnh không cao hơn đáy",
  "ai.check.level_host_differs": "Cấu kiện nằm ở cao độ khác với phần tử chủ ({0})",
  "ai.check.clash": "Xung đột: {a} và {b}",
+ "ai.check.clash_touch": "Tiếp xúc: {a} và {b} (chiều dài tiếp xúc, không chồng lấn)",
  "ai.check.opening_no_host": "Lỗ mở không có tường",
  "ai.check.comp_no_host": "Cấu kiện gắn tường không có tường",
  "ai.check.opening_outside": "{0} không vừa trong tường của nó",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "Phòng không được tường khép kín",
  "ai.check.zero_size": "{0}: kích thước bằng không",
  "ai.check.duplicate": "{0}: các phần tử ở cùng một vị trí",
- "ai.check.wall_in_opening": "Có tường nằm trong lỗ mở cửa đi hoặc cửa sổ",
+ "ai.check.wall_across_opening": "Có tường nằm trong lỗ mở cửa đi hoặc cửa sổ",
  "ai.check.wall_overlap": "Các tường chồng lên nhau dọc một đường",
  "ai.check.param_missing": "Tham số {0} trống trên {1}: {2} phần tử",
  "ai.check.room_no_name": "Phòng không có tên: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "Cầu thang đến nơi không có sàn: sàn gần nhất cách {0} m",
  "ai.check.wall_in_opening": "Một bức tường kết thúc bên trong {0}",
  "ai.check.grid_clear": "Lưới trục {0} không đi qua tường hay cột nào",
- "ai.check.grid_not_checked": "Chưa kiểm tra lưới trục: dự án có lưới tam giác đã nhập",
- "ai.check.clash_touch": "Tiếp xúc: {a} và {b} (chiều dài tiếp xúc, không chồng lấn)"
+ "ai.check.grid_not_checked": "Chưa kiểm tra lưới trục: dự án có lưới tam giác đã nhập"
 }
