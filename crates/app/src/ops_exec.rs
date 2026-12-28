@@ -143,7 +143,10 @@ fn run_option(
 ) -> Result<(), OptionApplyError> {
     let why: Arc<Mutex<Option<OptionApplyError>>> = Arc::default();
     let cell = why.clone();
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+    let failed = |e: ddc_model::Error| OptionApplyError::Model(e.to_string());
+    let access = crate::ai::access::before(&ed.model).map_err(failed)?;
+    let pushes = ed.pushes;
+    let ran = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
         f(m).map_err(|e| {
             let text = format!("{e:?}");
             if let Ok(mut g) = cell.lock() {
@@ -151,8 +154,15 @@ fn run_option(
             }
             ddc_model::Error::Invalid(text)
         })
-    })))
-    .map_err(|e| {
+    })));
+    if ed.pushes != pushes {
+        // the step is written: a check that cannot be made takes it back like a refusal
+        if let Some(why) = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string())) {
+            ed.drop_last_step();
+            return Err(OptionApplyError::Model(why));
+        }
+    }
+    ran.map_err(|e| {
         let got = why.lock().ok().and_then(|mut g| g.take());
         got.unwrap_or(OptionApplyError::Model(e.to_string()))
     })

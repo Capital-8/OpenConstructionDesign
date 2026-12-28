@@ -1095,6 +1095,7 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         _ => None,
     };
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
+    let access = super::access::before(&cx.ed.model)?;
     let mut held = locked.runs();
     let rebuilt = match own {
         Some(pid) => super::project_plan::own_runs(&cx.ed.model, pid)?,
@@ -1112,7 +1113,11 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         Ok(r) => r.and_then(|steps| settled.map(|()| steps).map_err(PlanError::from)),
         Err(panic) => std::panic::resume_unwind(panic),
     };
-    let res = res.and_then(|steps| match locked.refusal(&cx.ed.model)? {
+    let refused = |m: &Model| match locked.refusal(m)? {
+        None => access.refusal(m),
+        why => Ok(why),
+    };
+    let res = res.and_then(|steps| match refused(&cx.ed.model)? {
         Some(why) => Err(PlanError(why)),
         // a loop that met a stop may have left its work short without an error
         None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),

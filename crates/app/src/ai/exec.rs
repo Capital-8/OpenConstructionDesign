@@ -848,11 +848,12 @@ fn run_stamped(
     m: &mut Model,
     steps: &[ModelStep],
     src: Option<&ddc_model::ValueSrc>,
+    access: &super::access::Access,
 ) -> Result<(), Error> {
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
     let held = super::storey_lock::before(m, None)?.runs();
-    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src)));
+    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || access.held(m, |m| run_steps(m, steps, src))));
     r?;
     // no card stands before a tool, a batch or a changed model: the error takes the step back
     super::rel_value::refuse_misfit(m, &torn)
@@ -1025,9 +1026,11 @@ pub fn apply_begin(
     let top = ed.model.op_top()?;
     let pushes = ed.pushes;
     let steps = p.steps.clone();
+    // as the project allows it now: a person's redo of this step is not asked again
+    let access = super::access::Access::of(&ed.model)?;
     let op = OpFn(Arc::new(move |m: &mut Model| {
         // `src` keeps its time: a redo records the same values as the Apply did
-        let body = |m: &mut Model| run_stamped(m, &steps, src.as_ref());
+        let body = |m: &mut Model| run_stamped(m, &steps, src.as_ref(), &access);
         match &merge {
             Some((id, note)) => m.atomic_merge("wall_ai_plan", *id, note.as_deref(), body),
             None => m.atomic("wall_ai_plan", body),

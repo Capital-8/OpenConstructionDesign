@@ -440,6 +440,8 @@ pub enum Action {
     NewIssue(Box<crate::issues_ui::Draft>),
     /// The guard is fixed when a provider is built: policy changes need a new session.
     RestartSession,
+    /// Whether the assistant and agents may change this kind; open drafts are checked again.
+    Access(crate::ai::access::Kind, bool),
     ProfilesSaved(Vec<Profile>, usize),
     ClosePanel,
     /// Collapse the pinned panel to its strip.
@@ -2588,6 +2590,15 @@ impl PanelUi {
             Action::RestartSession => {
                 self.end_session();
                 self.sync_pictures(app);
+            }
+            Action::Access(k, on) => {
+                let m = &app.ed.model;
+                // from the file, not from the drawn copy
+                let saved = crate::ai::access::Access::of(m).and_then(|a| a.with(k, on).save(m));
+                if let Err(e) = saved {
+                    self.error = Some(AiError::Internal(e.to_string()));
+                }
+                with_session(|s| s.as_mut().map(|u| u.recheck_drafts()));
             }
             Action::ProfilesSaved(list, sel) => {
                 self.profiles = list;

@@ -829,6 +829,9 @@ pub fn conflict_words(c: &str) -> (&'static str, Vec<String>) {
     if super::services::is_out_of_date(c) {
         return ("ai.issue.layout_old", vec![]);
     }
+    if let Some(said) = super::access::said(c) {
+        return ("ai.issue.conflict", vec![said]);
+    }
     let Some(rest) = c.strip_prefix("no family ") else {
         return ("ai.issue.conflict", vec![c.to_string()]);
     };

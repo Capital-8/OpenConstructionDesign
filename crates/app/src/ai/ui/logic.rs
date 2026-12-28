@@ -185,6 +185,10 @@ pub fn err_detail(e: &AiError) -> Option<String> {
         AiError::Provider(t) | AiError::Model(t) | AiError::Internal(t) | AiError::Diverged(t) => t,
         _ => return None,
     };
+    // whole: its end names the setting to change
+    if let Some(said) = crate::ai::access::said(raw) {
+        return Some(said);
+    }
     let one_line = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     let masked = mask_secrets(&one_line);
     if masked.is_empty() {
@@ -1102,6 +1106,9 @@ pub fn all_click_target(state: AllState) -> bool {
 /// An item's conflict as the person reads it: a refusal off the wire becomes its message in
 /// `lang` and its detail; any other text stays as it is.
 pub fn conflict_text(raw: &str, lang: &str) -> String {
+    if let Some(said) = crate::ai::access::said(raw) {
+        return said;
+    }
     let Some(r) = ddc_ai::refusal::from_wire(raw, &|_| None) else {
         return raw.to_string();
     };

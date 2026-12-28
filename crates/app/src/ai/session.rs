@@ -3740,13 +3740,16 @@ impl UiSession {
         let top = ed.model.op_top()?;
         let pushes = ed.pushes;
         let locked = super::storey_lock::before(&ed.model, None)?;
+        let access = super::access::before(&ed.model)?;
         let run = ddc_model::with_held_runs(locked.runs(), || ed.run_ops(env));
         if ed.pushes == pushes {
             // no undo step: the executor wrote nothing or rolled its write back
             run?;
             return Err(AiError::EmptyPlan);
         }
-        if let Some(why) = locked.refusal(&ed.model)? {
+        // the step is written: a check that cannot be made takes it back like a refusal
+        let kinds = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string()));
+        if let Some(why) = locked.refusal(&ed.model)?.or(kinds) {
             ed.drop_last_step();
             return Err(AiError::Model(why));
         }
@@ -3770,6 +3773,11 @@ impl UiSession {
             self.resync_due = false;
             self.force_sync = true;
         }
+    }
+
+    /// A setting drafts are checked by has changed: they are made again on a new copy.
+    pub fn recheck_drafts(&mut self) {
+        self.force_sync = true;
     }
 
     /// An applied proposal waits for the view to reload; no Apply runs until it has.

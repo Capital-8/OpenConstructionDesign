@@ -7,6 +7,7 @@ pub mod card;
 pub mod agent_view;
 pub mod achieved;
 mod achieved_fixed;
+pub mod access;
 #[cfg(test)]
 mod early_edit_tests;
 pub mod edit_scope;

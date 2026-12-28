@@ -108,7 +108,9 @@ fn reason(id: i64, e: &OptionApplyError) -> String {
             "ai.optx.refused",
             &[("code", r.code.key()), ("reason", &r.to_string())],
         ),
-        OptionApplyError::Model(e) => crate::tr("ai.optx.failed", &[("e", e)]),
+        OptionApplyError::Model(e) => {
+            super::access::said(e).unwrap_or_else(|| crate::tr("ai.optx.failed", &[("e", e)]))
+        }
     }
 }
 

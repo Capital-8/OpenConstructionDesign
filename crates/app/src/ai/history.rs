@@ -5,6 +5,7 @@
 //! runs the accepted request its own way (file run: on the copy before it is saved; agent: in its
 //! draft, taken back only on the person's Apply).
 
+use super::access::{self, Access};
 use super::fmt::{self, Out};
 use super::run_end;
 use super::session::{Core, Done};
@@ -222,11 +223,25 @@ pub fn redo_step(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
     Ok(o.finish().into())
 }
 
+/// Refuses to take `seq` back when that changes a kind the project keeps from agents. The model
+/// has no redo of a rolled back journal, so a copy tries it.
+fn may_take_back(m: &Model, seq: i64) -> Result<(), String> {
+    let access = Access::of(m).map_err(db)?;
+    if access.all() {
+        return Ok(());
+    }
+    let mut copy = Model::from_bytes(&m.to_bytes().map_err(db)?).map_err(db)?;
+    let was = access.before(&copy).map_err(db)?;
+    copy.rollback_to(seq - 1).map_err(db)?;
+    was.refusal(&copy).map_err(db)?.map_or(Ok(()), Err)
+}
+
 /// Runs an accepted undo on `ed` outside a live editor history (a file run, or a reopened
 /// project whose editor holds no step): the journal is rolled back and the editor reloaded. The
 /// lines say what the model has now.
 pub fn undo_on_model(ed: &mut Editor, ask: &Ask) -> Result<Vec<String>, String> {
     check_undo(&ed.model, i64::MAX, ask.seq, ask.person_step)?;
+    may_take_back(&ed.model, ask.seq)?;
     run_end::take_back(ed, ask.seq, format!("step {} ({})", ask.seq, ask.what))
 }
 
@@ -243,11 +258,16 @@ pub fn undo_in_editor(ed: &mut Editor, ask: &Ask) -> Result<(Vec<String>, Option
             "the editor's newest undo step is not a model change; nothing was undone".into(),
         ));
     }
+    let access = access::before(&ed.model).map_err(db)?;
     let before = ed.model.op_top().map_err(db)?;
     ed.undo();
     let after = ed.model.op_top().map_err(db)?;
     if after >= before {
         return Err(refuse(ErrorCode::Failed, "the editor did not take the step back".into()));
+    }
+    if let Some(why) = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string())) {
+        ed.redo();
+        return Err(why);
     }
     Ok((vec![format!("undone: step {} ({})", ask.seq, ask.what)], ed.redo_entry_top()))
 }
@@ -262,7 +282,12 @@ pub fn redo_in_editor(ed: &mut Editor, entry: Option<u64>) -> Result<Vec<String>
             return Err(refuse(ErrorCode::NoEffect, why.into()));
         }
     }
+    let access = access::before(&ed.model).map_err(db)?;
     ed.redo();
+    if let Some(why) = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string())) {
+        ed.undo();
+        return Err(why);
+    }
     Ok(vec!["redone: the step the assistant's undo took back".to_string()])
 }
 
