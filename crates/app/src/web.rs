@@ -487,7 +487,7 @@ impl WebEditor {
 
     /// The model as `.ddc` file bytes, for the host to store as a revision.
     pub fn save_model(&self) -> Result<Vec<u8>, JsValue> {
-        self.with(|a| a.ed.model.to_bytes())?.map_err(err)
+        self.with(|a| a.ed.model.to_file_bytes())?.map_err(err)
     }
 
     /// Replaces the model with the generated example (`de` only for now).
