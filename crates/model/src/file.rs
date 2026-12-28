@@ -5,7 +5,8 @@
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OpenFlags};
@@ -357,6 +358,14 @@ pub fn check_snapshot(snap: &Path) -> Result<(), Error> {
     integrity(&db)
 }
 
+/// [`check_snapshot`] of a large file off the UI thread: `stop` ends it early with an error.
+pub fn check_snapshot_until(snap: &Path, stop: &Arc<AtomicBool>) -> Result<(), Error> {
+    let db = Connection::open_with_flags(snap, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let quit = stop.clone();
+    db.progress_handler(1000, Some(move || quit.load(Ordering::Relaxed)))?;
+    integrity(&db)
+}
+
 /// Snapshot for the recovery dialog: time from the name, size, validity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SnapInfo {
@@ -370,6 +379,15 @@ pub struct SnapInfo {
 
 /// Snapshots of `file` with integrity checks, newest first.
 pub fn snapshot_infos(file: &Path) -> Vec<SnapInfo> {
+    let mut v = snapshot_list(file);
+    for s in &mut v {
+        s.damage = check_snapshot(&s.path).err().map(|e| e.to_string());
+    }
+    v
+}
+
+/// [`snapshot_infos`] without reading the files: `damage` is `None` for all of them.
+pub fn snapshot_list(file: &Path) -> Vec<SnapInfo> {
     let pre = snap_prefix(file).map(|p| p.1).unwrap_or_default();
     snapshots_of(file)
         .into_iter()
@@ -381,16 +399,11 @@ pub fn snapshot_infos(file: &Path) -> Vec<SnapInfo> {
                 .and_then(|n| n.parse().ok())
                 .unwrap_or(0);
             let bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-            let damage = match Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-            {
-                Ok(db) => integrity(&db).err().map(|e| e.to_string()),
-                Err(e) => Some(e.to_string()),
-            };
             SnapInfo {
                 path,
                 ms,
                 bytes,
-                damage,
+                damage: None,
             }
         })
         .collect()
@@ -450,6 +463,25 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_running_check_ends_when_it_is_told_to() {
+        let p = std::env::temp_dir().join(format!("ddc-check-until-{}.ddc", std::process::id()));
+        let _ = fs::remove_file(&p);
+        let db = Connection::open(&p).unwrap();
+        db.execute_batch(
+            "CREATE TABLE t(id INTEGER PRIMARY KEY, v TEXT); CREATE INDEX tv ON t(v); \
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<20000) \
+             INSERT INTO t SELECT i, 'v' || i FROM n",
+        )
+        .unwrap();
+        drop(db);
+        let stop = Arc::new(AtomicBool::new(false));
+        assert!(check_snapshot_until(&p, &stop).is_ok());
+        stop.store(true, Ordering::Relaxed);
+        assert!(check_snapshot_until(&p, &stop).is_err(), "not read to its end");
+        let _ = fs::remove_file(&p);
+    }
 
     /// A fixed past schema version, below `schema::VERSION`; independent of later bumps.
     const OLD: i64 = 13;
