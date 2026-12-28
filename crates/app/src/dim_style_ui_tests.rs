@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use super::*;
+use crate::modify_tools::dims::{hit, DimSel};
+use ddc_geom::v2;
+use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, TextNote};
+
+/// Two dimensions of 4 m, their lines at y = 1 and y = 3.
+fn two() -> (Editor, i64, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut add = |y: f64| {
+        let s = DimSpec {
+            level: ed.level,
+            kind: DimKind::Linear,
+            refs: vec![DimRef::Point((0.0, y)), DimRef::Point((4.0, y))],
+            dir: (1.0, 0.0),
+            side: 1.0,
+            offset: 1.0,
+            tier: -1,
+            auto: false,
+        };
+        ed.model.add_dim(&s).unwrap()
+    };
+    let (a, b) = (add(0.0), add(2.0));
+    ed.reload().unwrap();
+    (ed, a, b)
+}
+
+fn draw(ed: &mut Editor, dims: &[i64]) -> (bool, Vec<String>) {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let (mut mine, mut out) = (false, vec![]);
+    for _ in 0..2 {
+        let o = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.set_max_width(320.0);
+                mine = props(ui, ed, dims);
+            });
+        });
+        out = o.shapes.iter().filter_map(|s| match &s.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        }).collect();
+    }
+    (mine, out)
+}
+
+/// Headings are drawn in capitals.
+fn has(v: &[String], k: &str) -> bool {
+    v.iter().any(|x| x.to_uppercase() == t(k).to_uppercase())
+}
+
+#[test]
+fn shift_adds_a_dimension_and_delete_takes_all_in_one_step() {
+    let (mut ed, a, b) = two();
+    let mut s = DimSel::default();
+    assert!(s.click(&mut ed, v2(1.0, 1.0), 0.1, false));
+    assert!(s.toggle(&mut ed, v2(1.0, 3.0), 0.1));
+    assert_eq!(s.ids(), [a, b]);
+    assert!(s.toggle(&mut ed, v2(20.0, 20.0), 0.1), "a miss with Shift keeps the selection");
+    assert!(s.toggle(&mut ed, v2(1.0, 1.0), 0.1));
+    assert_eq!(s.ids(), [b], "a second Shift+click takes it out");
+    assert!(s.toggle(&mut ed, v2(1.0, 1.0), 0.1));
+    let steps = ed.undo_len();
+    assert_eq!(s.delete(&mut ed), Ok(true));
+    assert_eq!((ed.undo_len(), ed.model.dims(ed.level).unwrap().len(), s.ids().len()), (steps + 1, 0, 0));
+    ed.undo();
+    assert_eq!(ed.model.dims(ed.level).unwrap().len(), 2);
+    // a dimension that is gone leaves the selection, the other stays
+    assert!(s.click(&mut ed, v2(1.0, 1.0), 0.1, false) && s.toggle(&mut ed, v2(1.0, 3.0), 0.1));
+    run(&mut ed, move |m| m.delete_dim(a));
+    s.sync(&ed);
+    assert_eq!(s.ids(), [b]);
+}
+
+#[test]
+fn the_panel_shows_the_style_of_the_selected_dimensions() {
+    let (mut ed, a, b) = two();
+    assert!(!draw(&mut ed, &[]).0, "nothing selected: the panel is not the dimensions'");
+    let (mine, v) = draw(&mut ed, &[a]);
+    assert!(mine && has(&v, "dim_style.title") && has(&v, "dim_style.unset") && has(&v, "dim_style.new"));
+    assert!(!has(&v, "dim_style.round"), "no style, nothing to change");
+
+    let made = DimStyle { name: "Walls".into(), ..Default::default() };
+    run(&mut ed, move |m| m.add_dim_style(&made, &[a], &[]).map(|_| ()));
+    let (_, v) = draw(&mut ed, &[a]);
+    for k in ["height", "ends", "ends_size", "text_gap", "witness", "gap", "over", "units", "round", "color", "users", "delete"] {
+        assert!(has(&v, &format!("dim_style.{k}")), "{k}: {v:?}");
+    }
+    let (_, v) = draw(&mut ed, &[a, b]);
+    assert!(has(&v, "dim_style.mixed") && !has(&v, "dim_style.round"));
+
+    // an element picked since: the panel is the element's
+    ed.selection = vec![Sel::Wall(1)];
+    assert!(!draw(&mut ed, &[a]).0);
+}
+
+#[test]
+fn the_panel_shows_the_text_size_of_a_note() {
+    let (mut ed, ..) = two();
+    let view = AnnoView::Plan(ed.level);
+    let id = ed.model.add_anno(view, &AnnoShape::Text(TextNote::new((1.0, 1.0), "note")), None, None).unwrap();
+    ed.reload().unwrap();
+    ed.selection = vec![Sel::Anno(id)];
+    let (mine, v) = draw(&mut ed, &[]);
+    assert!(!mine && has(&v, "dim_style.text_title") && has(&v, "dim_style.height"));
+    assert!(!has(&v, "dim_style.title"));
+}
+
+#[test]
+fn a_built_in_text_style_with_another_size_is_called_by_its_size() {
+    let mut s = TextStyle { name: "text_2_5".into(), ..Default::default() };
+    assert_eq!(crate::annot_text::text_style_label(&s), t("annot_text.tstyle.text_2_5"));
+    s.height_mm = 3.0;
+    assert_eq!(crate::annot_text::text_style_label(&s), crate::annot_text::sized_name(3.0));
+    s.name = "Mine".into();
+    assert_eq!(crate::annot_text::text_style_label(&s), "Mine");
+}
+
+#[test]
+fn the_value_of_a_large_style_is_hit_where_it_is_drawn() {
+    let (mut ed, a, _) = two();
+    // 20 mm at 1:100 is 2 m high
+    let at = v2(2.0, 2.4);
+    assert!(hit(&ed, at, 0.1).is_none());
+    let big = DimStyle { name: "Big".into(), height_mm: 20.0, ..Default::default() };
+    run(&mut ed, move |m| m.add_dim_style(&big, &[a], &[]).map(|_| ()));
+    assert_eq!(hit(&ed, at, 0.1).map(|h| h.0), Some(a));
+}

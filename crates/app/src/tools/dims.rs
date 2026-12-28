@@ -293,6 +293,8 @@ pub enum Part {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Prim {
     Seg(V2, V2, f32, Part),
+    /// A filled end mark: arrow or dot.
+    Fill(Vec<V2>),
     Label(V2, String),
 }
 
@@ -300,6 +302,68 @@ pub enum Prim {
 const TICK: f64 = 0.08;
 const OVER: f64 = 0.15;
 const LIFT: f64 = 0.12;
+
+/// Sizes a dimension is drawn with, m in the model.
+struct Look<'a> {
+    over: f64,
+    lift: f64,
+    gap: f64,
+    witness: bool,
+    /// The style and the metres of a sheet millimetre in this view.
+    style: Option<(&'a ddc_model::DimStyle, f64)>,
+}
+
+impl<'a> Look<'a> {
+    const PLAIN: Look<'static> = Look { over: OVER, lift: LIFT, gap: 0.0, witness: true, style: None };
+
+    fn of(s: &'a ddc_model::DimStyle, mm: f64) -> Self {
+        Look {
+            over: s.over_mm * mm,
+            lift: (s.text_gap_mm + s.height_mm / 2.0) * mm,
+            gap: s.gap_mm * mm,
+            witness: s.witness,
+            style: Some((s, mm)),
+        }
+    }
+
+    /// The end mark at `m` of a line along `d` with normal `n`; `side`: the line runs from `m`
+    /// along `d` (1) or against it (-1).
+    fn end(&self, out: &mut Vec<Prim>, m: V2, d: V2, n: V2, side: f64) {
+        let Some((s, mm)) = self.style else { return tick(out, m, d, n) };
+        let size = s.ends_mm * mm;
+        if size <= 0.0 {
+            return;
+        }
+        match s.ends {
+            ddc_model::DimEnds::Tick => {
+                // one way at both ends, whichever way the line was drawn
+                let d = if d.x < -1e-9 || (d.x.abs() <= 1e-9 && d.y < 0.0) { d * -1.0 } else { d };
+                let k = (d + v2(-d.y, d.x)) * (size / 2.0 / std::f64::consts::SQRT_2);
+                out.push(Prim::Seg(m - k, m + k, 1.5, Part::Witness));
+            }
+            ddc_model::DimEnds::Dot => {
+                out.push(Prim::Fill((0..16).map(|i| polar(m, s.dot_mm() * mm, f64::from(i) * 22.5)).collect()));
+            }
+            ddc_model::DimEnds::Arrow => {
+                let (base, w) = (m + d * (side * size), n * (size / 6.0));
+                out.push(Prim::Fill(vec![m, base + w, base - w]));
+            }
+        }
+    }
+}
+
+/// Metres of a sheet millimetre on the plan of `level`; read only when a dimension has a style.
+fn mm_on(ed: &Editor, level: i64) -> f64 {
+    ed.model.anno_scale(ddc_model::AnnoView::Plan(level)).unwrap_or(100.0) / 1000.0
+}
+
+/// `g`, the geometry of `a` now, as its style draws it.
+fn prims_of(ed: &Editor, a: &ddc_model::Annot, g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
+    let Some(s) = a.style.as_deref() else { return prims(g, len) };
+    let feet = ed.tool.units == crate::units::Units::Imperial;
+    let sep = if crate::units::decimal_comma(crate::ui_lang()) { "," } else { "." };
+    prims_as(g, &|m| s.length(m, feet, sep), &Look::of(s, mm_on(ed, a.spec.level)))
+}
 
 fn polar(c: V2, r: f64, deg: f64) -> V2 {
     let a = deg.to_radians();
@@ -342,18 +406,28 @@ fn unit(a_deg: f64) -> V2 {
 
 /// Primitives of a dimension geometry; `len` formats a length for the label.
 pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
+    prims_as(g, len, &Look::PLAIN)
+}
+
+fn prims_as(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, k: &Look) -> Vec<Prim> {
     use ddc_model::DimGeom as G;
+    let (over, lift) = (k.over, k.lift);
     let mut out = vec![];
     match g {
         G::Linear(l) => {
             let (a, b) = l.line(0.0);
             out.push(Prim::Seg(a, b, 1.0, Part::Line));
             for (q, m) in [(l.a, a), (l.b, b)] {
-                out.push(Prim::Seg(q, m + l.n * OVER, 0.75, Part::Witness));
-                tick(&mut out, m, l.dir, l.n);
+                let d = m - q;
+                let from = q + d * (k.gap / d.len().max(1e-9)).min(1.0);
+                if k.witness {
+                    out.push(Prim::Seg(from, m + l.n * over, 0.75, Part::Witness));
+                }
             }
+            k.end(&mut out, a, l.dir, l.n, 1.0);
+            k.end(&mut out, b, l.dir, l.n, -1.0);
             let mid = (a + b) * 0.5;
-            let at = mid + l.n * LIFT + l.text_shift();
+            let at = mid + l.n * lift + l.text_shift();
             // the text taken off its line keeps a thin leader to the middle of the line
             if l.text.y.abs() > 1e-9 {
                 out.push(Prim::Seg(mid, at, 0.5, Part::Label));
@@ -369,12 +443,14 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
         } => {
             let c = v2(center.0, center.1);
             let mid = arc_segs(&mut out, c, *radius, *a0, *a1);
-            for a in [*a0, *a1] {
+            for (a, side) in [(*a0, 1.0), (*a1, -1.0)] {
                 let rad = unit(a);
-                out.push(Prim::Seg(c, polar(c, radius + OVER, a), 0.75, Part::Witness));
-                tick(&mut out, polar(c, *radius, a), v2(-rad.y, rad.x), rad);
+                if k.witness {
+                    out.push(Prim::Seg(c, polar(c, radius + over, a), 0.75, Part::Witness));
+                }
+                k.end(&mut out, polar(c, *radius, a), v2(-rad.y, rad.x), rad, side);
             }
-            let at = polar(c, radius + LIFT * 1.5, mid);
+            let at = polar(c, radius + lift * 1.5, mid);
             out.push(Prim::Label(at, deg_text(*value)));
         }
         G::Arc {
@@ -386,13 +462,15 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
         } => {
             let c = v2(center.0, center.1);
             let mid = arc_segs(&mut out, c, *radius, *a0, *a1);
-            for a in [*a0, *a1] {
+            for (a, side) in [(*a0, 1.0), (*a1, -1.0)] {
                 let rad = unit(a);
                 let m = polar(c, *radius, a);
-                out.push(Prim::Seg(m - rad * OVER, m + rad * OVER, 0.75, Part::Witness));
-                tick(&mut out, m, v2(-rad.y, rad.x), rad);
+                if k.witness {
+                    out.push(Prim::Seg(m - rad * over, m + rad * over, 0.75, Part::Witness));
+                }
+                k.end(&mut out, m, v2(-rad.y, rad.x), rad, side);
             }
-            out.push(Prim::Label(polar(c, radius + LIFT * 1.5, mid), len(*value)));
+            out.push(Prim::Label(polar(c, radius + lift * 1.5, mid), len(*value)));
         }
         G::Radial {
             center,
@@ -405,11 +483,15 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
             let m = polar(c, *radius, *angle);
             out.push(Prim::Seg(c, m, 1.0, Part::Line));
             // arrowhead on the arc, cross at the centre
-            out.push(Prim::Seg(m, m - (d * 2.0 + n) * TICK, 1.5, Part::Witness));
-            out.push(Prim::Seg(m, m - (d * 2.0 - n) * TICK, 1.5, Part::Witness));
+            if k.style.is_some() {
+                k.end(&mut out, m, d, n, -1.0);
+            } else {
+                out.push(Prim::Seg(m, m - (d * 2.0 + n) * TICK, 1.5, Part::Witness));
+                out.push(Prim::Seg(m, m - (d * 2.0 - n) * TICK, 1.5, Part::Witness));
+            }
             out.push(Prim::Seg(c - d * TICK, c + d * TICK, 0.75, Part::Witness));
             out.push(Prim::Seg(c - n * TICK, c + n * TICK, 0.75, Part::Witness));
-            let at = (c + m) * 0.5 + n * LIFT;
+            let at = (c + m) * 0.5 + n * lift;
             out.push(Prim::Label(at, format!("R {}", len(*radius))));
         }
         G::Spot { at, value } => {
@@ -423,7 +505,7 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
             out.push(Prim::Seg(l, e, 1.0, Part::Line));
             let sign = if *value > 1e-9 { "+" } else { "" };
             let text = format!("{sign}{}", len(*value));
-            out.push(Prim::Label((l + e) * 0.5 + v2(0.0, LIFT), text));
+            out.push(Prim::Label((l + e) * 0.5 + v2(0.0, lift), text));
         }
     }
     out
@@ -452,11 +534,15 @@ pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64) -> Option<(i64, Part)> {
     let px = r / 8.0;
     let mut best: Option<(f64, i64, Part)> = None;
     for d in ds.iter() {
-        for pr in prims(&d.geom, &len) {
+        for pr in prims_of(ed, d, &d.geom, &len) {
             let (dist, part) = match pr {
                 Prim::Seg(a, b, _, part) => (seg_dist(p, a, b), part),
+                Prim::Fill(_) => continue,
                 Prim::Label(c, s) => {
-                    let (hw, hh) = (s.chars().count() as f64 * 3.5 * px, 7.0 * px);
+                    // a styled value keeps its paper size: half its height, and as wide as its digits
+                    let half = d.style.as_deref().map_or(0.0, |t| t.height_mm / 2.0 * mm_on(ed, level));
+                    let hw = s.chars().count() as f64 * (3.5 * px).max(half * 0.6);
+                    let hh = (7.0 * px).max(half);
                     let q = p - c;
                     if q.x.abs() > hw || q.y.abs() > hh {
                         continue;
@@ -523,6 +609,8 @@ pub fn dragged(a: &ddc_model::Annot, from: V2, to: V2) -> Option<(ddc_model::Dim
 #[derive(Clone, Debug, Default)]
 pub struct DimSel {
     pub id: Option<i64>,
+    /// Dimensions selected besides `id` with Shift; they count only while `id` is there.
+    pub more: Vec<i64>,
     /// (dimension, press point, current point), model coordinates.
     pub drag: Option<(i64, V2, V2)>,
     /// The drag moves this measured point (0 or 1) of a linear dimension, not its line.
@@ -603,14 +691,49 @@ impl DimSel {
         self.level.unwrap_or(ed.level)
     }
 
+    /// Every selected dimension.
+    pub fn ids(&self) -> Vec<i64> {
+        self.id.into_iter().flat_map(|i| std::iter::once(i).chain(self.more.iter().copied())).collect()
+    }
+
+    /// Selects `id` alone.
+    pub fn pick(&mut self, id: i64) {
+        self.id = Some(id);
+        self.more.clear();
+    }
+
+    /// Shift+click: adds the dimension under `p` to the selection or takes it out; a miss keeps
+    /// what is selected. False: nothing there and nothing selected.
+    pub fn toggle(&mut self, ed: &mut Editor, p: V2, r: f64) -> bool {
+        self.drag = None;
+        let Some((id, _)) = hit_in(ed, self.lv(ed), p, r) else {
+            return self.id.is_some();
+        };
+        let mut ids = self.ids();
+        match ids.iter().position(|i| *i == id) {
+            Some(k) => _ = ids.remove(k),
+            None => ids.push(id),
+        }
+        self.id = ids.first().copied();
+        self.more = ids.into_iter().skip(1).collect();
+        ed.selection.clear();
+        true
+    }
+
     /// An element selection made elsewhere replaces the dimension selection; a dimension that
     /// is no longer there leaves it.
     pub fn sync(&mut self, ed: &Editor) {
         let Some(id) = self.id.filter(|_| self.drag.is_none()) else {
             return;
         };
-        if !ed.selection.is_empty() || find_in(ed, self.lv(ed), id).is_none() {
+        if !ed.selection.is_empty() {
             self.id = None;
+        } else if !self.more.is_empty() || find_in(ed, self.lv(ed), id).is_none() {
+            let there = ed.dims_on(self.lv(ed)).unwrap_or_default();
+            let mut ids = self.ids();
+            ids.retain(|i| there.iter().any(|a| a.id == *i));
+            self.id = ids.first().copied();
+            self.more = ids.into_iter().skip(1).collect();
         }
     }
 
@@ -623,7 +746,7 @@ impl DimSel {
         }
         match hit_in(ed, self.lv(ed), p, r) {
             Some((id, _)) => {
-                self.id = Some(id);
+                self.pick(id);
                 ed.selection.clear();
                 true
             }
@@ -651,7 +774,7 @@ impl DimSel {
         }
         match hit_in(ed, self.lv(ed), p, r) {
             Some((id, part @ (Part::Line | Part::Label))) => {
-                self.id = Some(id);
+                self.pick(id);
                 self.text = part == Part::Label
                     && find_in(ed, self.lv(ed), id).is_some_and(|a| matches!(a.geom, ddc_model::DimGeom::Linear(_)));
                 self.drag = Some((id, p, p));
@@ -772,6 +895,7 @@ impl DimSel {
         }));
         ed.run_op(f).map_err(op_err)?;
         self.id = Some(made.load(std::sync::atomic::Ordering::Relaxed)).filter(|i| *i != 0).or(self.id);
+        self.more.clear();
         Ok(true)
     }
 
@@ -798,16 +922,18 @@ impl DimSel {
         self.edit(ed, move |m| m.merge_dims(keep, gone))
     }
 
-    /// Del: removes the selected dimension as one undo step. Ok(false): nothing selected.
+    /// Del: removes the selected dimensions as one undo step. Ok(false): nothing selected.
     pub fn delete(&mut self, ed: &mut Editor) -> Result<bool, String> {
         self.drag = None;
-        let Some(id) = self.id.take() else {
-            return Ok(false);
-        };
-        if find_in(ed, self.lv(ed), id).is_none() {
+        let mut ids = self.ids();
+        self.id = None;
+        self.more.clear();
+        let there = ed.dims_on(self.lv(ed)).map_err(op_err)?;
+        ids.retain(|i| there.iter().any(|a| a.id == *i));
+        if ids.is_empty() {
             return Ok(false);
         }
-        let f = OpFn(Arc::new(move |m| m.delete_dim(id)));
+        let f = OpFn(Arc::new(move |m| m.delete_dims(&ids)));
         ed.run_op(f).map(|_| true).map_err(op_err)
     }
 
@@ -822,24 +948,38 @@ impl DimSel {
     }
 }
 
+/// A styled value shrinks with the zoom no further than this, px: it still shows as text.
+const LEAST_TEXT: f32 = 4.0;
+
+/// Height of a styled value in the model, m.
+fn text_m(ed: &Editor, a: &ddc_model::Annot) -> Option<f64> {
+    a.style.as_deref().map(|s| s.height_mm * mm_on(ed, a.spec.level))
+}
+
+/// `text_m`: height of the value in the model; None: the size of screen captions.
 fn paint(
     p: &egui::Painter,
     pr: &[Prim],
     to_s: &dyn Fn(V2) -> Pos2,
     col: Color32,
     extra: f32,
+    text_m: Option<f64>,
     t: &Tokens,
 ) {
     for x in pr {
-        if let Prim::Seg(a, b, w, _) = x {
-            p.line_segment([to_s(*a), to_s(*b)], Stroke::new(w + extra, col));
+        match x {
+            Prim::Seg(a, b, w, _) => _ = p.line_segment([to_s(*a), to_s(*b)], Stroke::new(w + extra, col)),
+            Prim::Fill(ring) => _ = p.add(egui::Shape::convex_polygon(ring.iter().map(|q| to_s(*q)).collect(), col, Stroke::NONE)),
+            Prim::Label(..) => {}
         }
     }
+    let ppm = (to_s(v2(1.0, 0.0)) - to_s(v2(0.0, 0.0))).length();
+    let size = text_m.map_or(ddc_ui::theme::type_size::CAPTION, |h| crate::annot_text::font_step((h as f32 * ppm).max(LEAST_TEXT)));
     for x in pr {
         if let Prim::Label(c, s) = x {
             let g = p.layout_no_wrap(
                 s.clone(),
-                egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
+                egui::FontId::proportional(size),
                 col,
             );
             let r = egui::Rect::from_center_size(to_s(*c), g.size());
@@ -862,13 +1002,14 @@ pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) 
     };
     let len = len_fn(ed);
     for d in ds.iter() {
-        let col = if d.orphan { t.ov().warning } else { t.text };
-        paint(p, &prims(&d.geom, &len), to_s, col, 0.0, t);
+        let own = d.style.as_deref().and_then(|s| s.color).map(|c| Color32::from_rgb(c[0], c[1], c[2]));
+        let col = if d.orphan { t.ov().warning } else { own.unwrap_or(t.text) };
+        paint(p, &prims_of(ed, d, &d.geom, &len), to_s, col, 0.0, text_m(ed, d), t);
     }
     ds.len()
 }
 
-/// The selected dimension over the plan: selection colour, live drag preview, grips at the
+/// The selected dimensions over the plan, the grips on the first of them: selection colour, live drag preview, grips at the
 /// measured points and a move grip on the line.
 pub fn draw_selected(
     p: &egui::Painter,
@@ -887,7 +1028,11 @@ pub fn draw_selected(
     };
     let ov = t.ov();
     let geom = shown(&a, sel);
-    paint(p, &prims(&geom, &len_fn(ed)), to_s, ov.selection, 0.75, t);
+    let len = len_fn(ed);
+    for o in sel.more.iter().filter_map(|i| find(ed, *i)) {
+        paint(p, &prims_of(ed, &o, &o.geom, &len), to_s, ov.selection, 0.75, text_m(ed, &o), t);
+    }
+    paint(p, &prims_of(ed, &a, &geom, &len), to_s, ov.selection, 0.75, text_m(ed, &a), t);
     let hot = sel.drag.is_some() && sel.end.is_none() && !sel.text;
     let arrows = |n: V2| Grip::Arrows(egui::vec2(n.x as f32, -n.y as f32).normalized());
     match &geom {

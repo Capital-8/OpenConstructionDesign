@@ -433,6 +433,11 @@ impl SectionView {
         self.own_tags.as_ref().map_or_else(Vec::new, |o| o.tags.clone())
     }
 
+    /// Dimensions selected in a saved plan view.
+    pub(crate) fn selected_dims(&self) -> Vec<i64> {
+        self.ann.dims.ids()
+    }
+
     /// Shows the plan of `level` at `center` and `scale` (the live plan handing its place over).
     pub fn place_plan(&mut self, level: i64, center: V2, scale: f64) {
         self.plan_level = Some(level);
