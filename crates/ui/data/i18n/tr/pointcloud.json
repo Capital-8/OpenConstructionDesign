@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Yükseklik {z} m",
  "pointcloud.floors": "Taramada bulunan döşeme ve tavanlar",
  "pointcloud.floors_none": "Katı olmayan döşeme bulunamadı.",
+ "pointcloud.slice_cancelled": "Kat kesiti iptal edildi.",
+ "pointcloud.floors_cancelled": "Döşeme araması iptal edildi.",
  "pointcloud.level_made": "Taranan döşemede {name} katı oluşturuldu",
  "pointcloud.loaded": "{name}: {n} nokta",
  "pointcloud.loading": "{file} okunuyor: {done} / {total}",

@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Quota {z} m",
  "pointcloud.floors": "Solai e soffitti trovati nella scansione",
  "pointcloud.floors_none": "Nessun piano senza livello trovato.",
+ "pointcloud.slice_cancelled": "La sezione del livello è stata annullata.",
+ "pointcloud.floors_cancelled": "La ricerca dei pavimenti è stata annullata.",
  "pointcloud.level_made": "Livello {name} creato sul pavimento scansionato",
  "pointcloud.loaded": "{name}: {n} punti",
  "pointcloud.loading": "Lettura di {file}: {done} di {total}",

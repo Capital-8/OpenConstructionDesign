@@ -4411,6 +4411,8 @@
 "phui.show_calendar": "15f34261",
 "plan.hint.describe": "f79a422d",
 "plan.hint.describe.tip": "0cb90d2a",
+"pointcloud.floors_cancelled": "85987c4a",
+"pointcloud.slice_cancelled": "0aabbb16",
 "project.locked.body": "6fcf161f",
 "project.locked_save.body": "01ad5eac",
 "project.newer.body": "c441f623",
