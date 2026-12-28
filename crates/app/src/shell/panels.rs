@@ -1579,9 +1579,10 @@ impl EditorApp {
         };
         let min_h = PanelId::DataTable.min_size().y;
         let avail = ctx.available_rect().height();
-        // a roomy window keeps the views' share; only a lower one gives the rows more
-        let rows_h = if ctx.screen_rect().height() < ROOMY_H { table_rows_h(avail, min_h) } else { min_h };
-        let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(rows_h);
+        let rows_h = table_rows_h(avail, min_h);
+        // a roomy window keeps the views' share; only a lower one lets the rows cut into it
+        let floor = if ctx.screen_rect().height() < ROOMY_H { rows_h } else { min_h };
+        let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(floor);
         let panel = egui::TopBottomPanel::bottom(PanelId::DataTable.egui_id())
             .resizable(true)
             .default_height(if self.prefs.table_height > 0.0 { start_h } else { start_h.max(rows_h) }.min(max_h))
@@ -3125,35 +3126,53 @@ pub(crate) fn table_rows_h(avail: f32, min: f32) -> f32 {
 
 #[cfg(test)]
 mod table_room_tests {
-    /// Screens 1024x640, 1280x800 and 1366x768 at 100, 125 and 150 %, in points.
+    /// Screens 1024x640, 1280x800 and 1366x768 at 100, 125 and 150 %, and 1280x720, in points.
     #[test]
     fn a_schedule_shows_rows_on_every_common_screen() {
+        // what rounding and the strip of view tabs may take
+        const TOL: f32 = 8.0;
+        const ROWS: usize = 3;
+        let mut sizes = vec![egui::vec2(1280.0, 720.0)];
+        for (w, h) in [(1024.0, 640.0), (1280.0, 800.0), (1366.0, 768.0)] {
+            sizes.extend([1.0, 1.25, 1.5].map(|scale| egui::vec2(w / scale, h / scale)));
+        }
+        let mut bad = vec![];
         for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
-            for (w, h) in [(1024.0, 640.0), (1280.0, 800.0), (1366.0, 768.0)] {
-                for scale in [1.0, 1.25, 1.5] {
-                    let size = egui::vec2(w / scale, h / scale);
-                    let mut a = crate::layout_contract::app_in(lang);
-                    let (ctx, mut th) = crate::layout_contract::driven_ctx();
-                    assert!(a.run("view.schedule"));
-                    let id = egui::Id::new("ddc.table.probe");
+            for &size in &sizes {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.ed.set_mode(crate::wall_tool::Mode::Polyline);
+                crate::schedule::test_room(&mut a.ed);
+                a.ed.set_mode(crate::wall_tool::Mode::Select);
+                let (ctx, mut th) = crate::layout_contract::driven_ctx();
+                let id = egui::Id::new("ddc.table.probe");
+                let mut frames = |a: &mut crate::shell::EditorApp| {
                     for _ in 0..8 {
-                        let screen = (size.x, size.y);
-                        crate::layout_contract::pass_on(&ctx, &mut th, id, screen, vec![], &mut |c| a.ui(c, None));
+                        crate::layout_contract::pass_on(&ctx, &mut th, id, (size.x, size.y), vec![], &mut |c| a.ui(c, None));
                     }
-                    let table = egui::containers::panel::PanelState::load(&ctx, ddc_ui::workspace::PanelId::DataTable.egui_id().into())
-                        .expect("the table is shown")
-                        .rect;
-                    // below the bars a window of 500 points has under 370 left, the view keeps 120
-                    let want = match size.y {
-                        y if y >= super::ROOMY_H => 200.0,
-                        y if y >= 600.0 => super::TABLE_ROWS_H,
-                        _ => 130.0,
-                    };
-                    assert!(table.height() >= want - 1.0, "{lang:?} {size:?}: table {}", table.height());
-                    assert!(table.top() > 100.0, "{lang:?} {size:?}: no room left above the table");
+                };
+                frames(&mut a);
+                // the height below the bars, before there is a table
+                let bare = a.chrome.tasks.canvas.expect("a view").height();
+                assert!(a.run("view.schedule"));
+                frames(&mut a);
+                let table = egui::containers::panel::PanelState::load(&ctx, ddc_ui::workspace::PanelId::DataTable.egui_id().into())
+                    .expect("the table is shown")
+                    .rect;
+                let rows = ctx.data(|d| d.get_temp::<usize>(egui::Id::new("ddc.table.whole_rows"))).unwrap_or(0);
+                // a roomy window: what the views' share leaves; a window of 500 points has
+                // under 370 below the bars and the view keeps 120
+                let want = match size.y {
+                    y if y >= super::ROOMY_H => (bare - super::VIEW_MIN_SHARE * y).min(super::TABLE_ROWS_H) - TOL,
+                    y if y >= 600.0 => super::TABLE_ROWS_H - 1.0,
+                    _ => 130.0 - 1.0,
+                };
+                eprintln!("table {lang:?} {size:?}: height {} of wanted {want}, {rows} whole rows", table.height());
+                if table.height() < want || table.top() <= 100.0 || (size.y >= 600.0 && rows < ROWS) {
+                    bad.push(format!("{lang:?} {size:?}: table {} (wanted {want}), top {}, {rows} rows", table.height(), table.top()));
                 }
             }
         }
+        assert!(bad.is_empty(), "the schedule shows too little: {bad:#?}");
     }
 }
 
