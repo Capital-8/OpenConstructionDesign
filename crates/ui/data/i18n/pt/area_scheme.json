@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Esquema de áreas",
+ "area_scheme.menu": "Esquema de áreas próprio sim/não",
+ "area_scheme.new": "Novo esquema de áreas",
+ "area_scheme.share": "Parte contabilizada",
+ "area_scheme.counted": "Área contabilizada",
+ "area_scheme.drawn": "Área desenhada",
+ "area_scheme.draw": "Desenhar área",
+ "area_scheme.overlap": "O contorno sobrepõe-se à área «{name}»",
+ "area_scheme.auto": "Área {n}",
+ "hint.scheme_area.first": "Primeiro ponto do contorno da área",
+ "hint.scheme_area.pick": "Clique dentro de um contorno de paredes fechado para criar a área",
+ "tool.scheme_area": "Área do esquema"
+}

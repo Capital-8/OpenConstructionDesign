@@ -61,6 +61,9 @@ fn gradient(o: &Opts) -> Option<(f64, f64)> {
 }
 
 fn slab_rec(a: &Active, mut outer: Vec<V2>, holes: Vec<Vec<V2>>) -> Rec {
+    if let Some(s) = &a.opts.scheme {
+        return super::scheme_area::rec(a, s, outer, holes);
+    }
     ccw(&mut outer);
     let plane = gradient(&a.opts).and_then(|(gx, gy)| Plane::lowest_on(&outer, gx, gy));
     let ring: Vec<(f64, f64)> = outer.iter().map(|p| tup(*p)).collect();
@@ -211,8 +214,8 @@ pub fn highlight_walls(
     }
 }
 
-/// Option bar fields; true — "Sketch" was pressed.
-pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, u: Units) -> bool {
+/// The way the outline is made: by points, inside a wall loop, from picked walls.
+pub fn mode(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts) {
     let mode = if o.walls {
         2
     } else if o.pick {
@@ -227,6 +230,11 @@ pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, u: Units) -> bool
         o.pick = next == 1;
         o.walls = next == 2;
     }
+}
+
+/// Option bar fields; true: "Sketch" was pressed.
+pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, u: Units) -> bool {
+    mode(ui, cat, o);
     opt_field::len(ui, &cat.t("opt.base_off"), &mut o.base_off, (-5.0, 50.0), u);
     opt_field::percent(ui, &cat.t("opt.slope_pct"), &mut o.slope, (0.0, 100.0));
     if o.slope > 0.0 {

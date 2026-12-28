@@ -518,6 +518,11 @@ impl Model {
                     prims.push(ViewPrim::AreaFill { room: r.room, rgb: c.rgb(), rings: r.rings });
                 }
             }
+        } else if let Some(s) = self.shown_area_scheme(spec.level)? {
+            // an own area scheme: its drawn areas, which belong to no room
+            for a in self.scheme_areas(&s, spec.level)? {
+                prims.push(ViewPrim::AreaFill { room: 0, rgb: a.rgb, rings: a.rings });
+            }
         }
         let mut ops_all: Vec<(usize, OpRow)> = vec![];
         let mut op_st = db.prepare(

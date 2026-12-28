@@ -124,7 +124,7 @@ pub use draw_std::{
     dash_for, dash_runs, profile_of_country, profiles as graphic_standards, screen_width, title_standard, DashRun, DrawStd, HATCH_GREY,
     STD_PREFIX,
 };
-pub use dset_area::{din277 as din277_table, AREA_PLAN};
+pub use dset_area::{din277 as din277_table, scheme as scheme_table, scheme_tables, AREA_PLAN};
 pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, INCOMPLETE, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{

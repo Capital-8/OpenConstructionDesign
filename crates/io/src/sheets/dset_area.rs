@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use ddc_model::checks::norm_pack::{NormPack, PackSet};
 use ddc_model::{AreaLevel, AreaMethod, AreaPlanReport, AreaReport, Din277, FinishSource, Model};
 
-use super::table::Table;
+use super::table::{Swatch, Table};
 use super::{LengthUnits, SheetError};
 
 /// Keys of the two schedules built here.
@@ -18,6 +18,9 @@ pub const AREAS: &str = "areas";
 pub const FINISHES: &str = "finishes";
 /// The DIN 277 area plan schedule: categories by storey.
 pub const AREA_PLAN: &str = "din277";
+
+/// An own area scheme's schedule: this and the scheme's number.
+pub const SCHEME: &str = "area_scheme:";
 
 type Text<'a> = &'a dyn Fn(&str) -> String;
 
@@ -236,6 +239,56 @@ pub fn din277_table(r: &AreaPlanReport, text: Text, units: LengthUnits) -> Table
         rows.push(note);
     }
     Table { title: text("area_plan.title"), header, rows, swatches: vec![] }
+}
+
+/// Key and name of the schedule of every own area scheme.
+pub fn scheme_tables(m: &Model) -> Vec<(String, String)> {
+    let all = m.numbered_schemes().unwrap_or_default();
+    all.into_iter().map(|(n, name)| (format!("{SCHEME}{n}"), name)).collect()
+}
+
+/// The schedule of the own area scheme `key` names: its areas by storey, what is drawn and what
+/// the user counts of it. None: another table; a deleted scheme: an empty table.
+pub fn scheme(m: &Model, key: &str, text: Text, units: LengthUnits) -> Result<Option<Table>, SheetError> {
+    if !key.starts_with(SCHEME) {
+        return Ok(None);
+    }
+    let Some((_, title)) = scheme_tables(m).into_iter().find(|t| t.0 == key) else {
+        return Ok(Some(Table { title: text("area_scheme.title"), ..Table::default() }));
+    };
+    let levels = m.scheme_report(&title).map_err(me)?;
+    let mut t = Table { title, ..Table::default() };
+    if levels.is_empty() {
+        return Ok(Some(t));
+    }
+    let sep = text("dset.area.decimal");
+    let (unit, per) = area_in(units, text);
+    let area = |v: f64| num(v * per, &sep);
+    t.header = vec![
+        String::new(),
+        text("dset.area.col.storey"),
+        text("props.name"),
+        format!("{}, {unit}", text("area_scheme.drawn")),
+        format!("{}, %", text("area_scheme.share")),
+        format!("{}, {unit}", text("area_scheme.counted")),
+    ];
+    let sum = |t: &mut Table, storey: &str, drawn: f64, counted: f64| {
+        t.rows.push(vec![String::new(), storey.into(), text("dset.total"), area(drawn), String::new(), area(counted)]);
+        t.swatches.push(Swatch::None);
+    };
+    for l in &levels {
+        for a in &l.areas {
+            let share = format!("{}", (a.share * 100.0).round() / 100.0).replace('.', &sep);
+            t.rows.push(vec![String::new(), l.name.clone(), a.name.clone(), area(a.area()), share, area(a.counted())]);
+            t.swatches.push(Swatch::Colour { rgb: a.rgb });
+        }
+        if levels.len() > 1 {
+            sum(&mut t, &l.name, l.drawn(), l.counted());
+        }
+    }
+    let (drawn, counted) = levels.iter().fold((0.0, 0.0), |s, l| (s.0 + l.drawn(), s.1 + l.counted()));
+    sum(&mut t, "", drawn, counted);
+    Ok(Some(t))
 }
 
 /// The DIN 277 schedule of the model; no rooms and no outline: an empty table.

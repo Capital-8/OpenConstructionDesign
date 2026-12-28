@@ -27,6 +27,7 @@ pub enum Swatch {
     None,
     Hatch { angles: Vec<f64>, step: f64 },
     Solid { gray: u8 },
+    Colour { rgb: [u8; 3] },
     Line { weight: f64 },
 }
 
@@ -527,6 +528,10 @@ fn draw_swatch(pen: &mut Pen, s: &Swatch, r: [f64; 4], layer: usize) {
         }
         Swatch::Solid { gray } => {
             pen.fill(vec![ring.clone()], *gray, layer);
+            pen.line(ring, true, 0.25, layer);
+        }
+        Swatch::Colour { rgb } => {
+            pen.fill_rgb(vec![ring.clone()], *rgb, layer);
             pen.line(ring, true, 0.25, layer);
         }
         Swatch::Line { weight } => {
