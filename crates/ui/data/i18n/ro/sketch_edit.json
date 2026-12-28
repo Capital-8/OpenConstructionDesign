@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "eticheta a fost ștearsă",
  "sketch_edit.tag_all_done": "toate elementele au deja etichetă",
  "sketch_edit.tag_all_ok": "etichete: {n}",
+ "sketch_edit.arranged": "etichete mutate: {n}",
  "sketch_edit.tag_all_fail": "etichete neplasate: {e}",
  "sketch_edit.dims_ok": "cote în vedere: {after} (era {before})",
  "sketch_edit.dims_fail": "cotele nu au fost create: {e}",

@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "タグを削除しました",
  "sketch_edit.tag_all_done": "すべての要素には既にタグが付いています",
  "sketch_edit.tag_all_ok": "タグ: {n}",
+ "sketch_edit.arranged": "移動したラベル: {n}",
  "sketch_edit.tag_all_fail": "タグを配置できませんでした: {e}",
  "sketch_edit.dims_ok": "ビュー内の寸法: {after}（変更前 {before}）",
  "sketch_edit.dims_fail": "寸法を作成できませんでした: {e}",

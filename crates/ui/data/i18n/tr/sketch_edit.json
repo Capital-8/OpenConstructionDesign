@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "etiket silindi",
  "sketch_edit.tag_all_done": "tüm elemanlar zaten etiketli",
  "sketch_edit.tag_all_ok": "etiketler: {n}",
+ "sketch_edit.arranged": "taşınan etiketler: {n}",
  "sketch_edit.tag_all_fail": "etiketler yerleştirilmedi: {e}",
  "sketch_edit.dims_ok": "görünümdeki ölçüler: {after} (önce {before})",
  "sketch_edit.dims_fail": "ölçüler oluşturulmadı: {e}",
