@@ -6,7 +6,7 @@
  "snap.wall_face": "Lico ściany",
  "snap.grid": "Siatka",
  "snap.intersection": "Przecięcie",
- "snap.grid_axis": "Linia siatki",
+ "snap.grid_axis": "Oś konstrukcyjna",
  "snap.ref_plane": "Płaszczyzna odniesienia",
  "snap.nearest": "Najbliższy",
  "snap.align_x": "Wyrównanie w X do punktu zdalnego",

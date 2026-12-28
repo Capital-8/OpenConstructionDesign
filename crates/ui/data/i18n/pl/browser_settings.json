@@ -146,6 +146,8 @@
  "settings.data_dir_open": "Otwórz folder",
  "props.affects": {
   "one": "Zmiana dotyczy # elementu",
+  "few": "Zmiana dotyczy # elementów",
+  "many": "Zmiana dotyczy # elementów",
   "other": "Zmiana dotyczy # elementów"
  },
  "browser.family_loaded": "rodzina „{name}” wczytana",
@@ -159,10 +161,10 @@
  "browser.run.duct": "Kanał",
  "browser.run.pipe": "Rura",
  "browser.run.tray": "Korytko kablowe",
- "browser.run.conduit": "Rura ochronna",
- "browser.grids": "Siatki",
+ "browser.run.conduit": "Rura osłonowa",
+ "browser.grids": "Osie konstrukcyjne",
  "browser.ref_planes": "Płaszczyzny odniesienia",
- "browser.group.datums": "Siatki i płaszczyzny odniesienia",
+ "browser.group.datums": "Osie konstrukcyjne i płaszczyzny odniesienia",
  "browser.group.systems": "Systemy",
  "browser.group.families": "Rodziny",
  "browser.fam.empty": "Brak typów",

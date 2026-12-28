@@ -18,16 +18,20 @@
  "ctx.idle": "Gotowe",
  "ctx.command": "{name}: wskaż pierwszy punkt [Tab przyciąganie, Spacja strona, L długość]",
  "status.sel": {
-  "=0": "Nic nie zaznaczono",
   "one": "# element zaznaczony",
-  "other": "Zaznaczono: #"
+  "few": "# elementy zaznaczone",
+  "many": "# elementów zaznaczonych",
+  "other": "# elementów zaznaczonych",
+  "=0": "Nic nie zaznaczono"
  },
  "status.level": "Poziom: {name}",
  "status.snaps": "Przyciąganie",
  "status.checks": {
-  "=0": "Brak uwag",
   "one": "# uwaga",
-  "other": "Uwagi: #"
+  "few": "# uwagi",
+  "many": "# uwag",
+  "other": "# uwag",
+  "=0": "Brak uwag"
  },
  "status.regen": "{ms} ms",
  "status.saved": "Zapisano w dzienniku",
@@ -78,9 +82,9 @@
  "props.none": "Nic nie zaznaczono",
  "props.model": "Model",
  "rgroup.opening": "Otwór",
- "rgroup.datum": "Poziomy i siatki",
+ "rgroup.datum": "Poziomy i osie",
  "rgroup.struct": "Konstrukcja",
- "rgroup.grids": "Siatki",
+ "rgroup.grids": "Osie konstrukcyjne",
  "rgroup.found": "Fundamenty",
  "rgroup.rebar": "Zbrojenie",
  "rgroup.hvac": "HVAC",
@@ -188,9 +192,11 @@
  "warn.kind.sketch": "Nieprawidłowy szkic",
  "warn.kind.other": "Inne",
  "warn.count": {
-  "=0": "Brak ostrzeżeń",
   "one": "# ostrzeżenie",
-  "other": "Ostrzeżenia: #"
+  "few": "# ostrzeżenia",
+  "many": "# ostrzeżeń",
+  "other": "# ostrzeżeń",
+  "=0": "Brak ostrzeżeń"
  },
  "hint.section.next": "Przekrój: wskaż koniec linii, widok patrzy na lewo od niej · Spacja odwróć widok · Esc odrzuć punkt",
  "palette.did_you_mean": "Czy chodziło o…"

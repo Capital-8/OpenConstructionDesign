@@ -1,7 +1,7 @@
 {
  "cmd.drawing.to_detail": "Rysunek na detal",
- "cmd.drawing.to_detail.desc": "Zamienia wskazane prymitywy rysunku albo cały rysunek na tej kondygnacji w linie detalu, notatki tekstowe i obszary na rzucie. Rysunek pozostaje bez zmian.",
- "detail_items.st.no_drawing": "Brak rysunku na tej kondygnacji",
+ "cmd.drawing.to_detail.desc": "Zamienia wskazane prymitywy rysunku albo cały rysunek na tym poziomie w linie detalu, notatki tekstowe i obszary na rzucie. Rysunek pozostaje bez zmian.",
+ "detail_items.st.no_drawing": "Brak rysunku na tym poziomie",
  "detail_items.st.nothing": "Nic do konwersji: brak linii, łuków, tekstów i wypełnień na widocznych warstwach",
  "detail_items.st.done": "Dodano elementy detalu: linie {lines}, teksty {texts}, obszary {regions}",
  "detail_items.st.failed": "Nie udało się dodać elementów detalu: {e}",
