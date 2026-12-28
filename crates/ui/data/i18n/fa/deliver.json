@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "نقشه‌ها و فایل‌ها",
- "cmd.file.deliver.desc": "از یک شرح یا از مدل همان‌طور که هست: مجموعه‌نقشه، PDF، DXF، IFC و یک فایل .rvt جدید در یک مرحله",
+ "cmd.file.deliver.desc": "از شرح کار یا از مدل به همان شکل: مجموعه نقشه‌ها، PDF و IFC در یک گام",
  "deliver.title": "نقشه‌ها و فایل‌ها",
  "deliver.brief": "ساختمان را توصیف کنید",
  "deliver.brief_hint": "دفتر کار 5 طبقه، 40 × 18 m، دو هستهٔ پله",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "جایگزینی فایل‌ها و ساخت نقشه‌ها",
  "deliver.go_files": "نوشتن فایل‌ها",
  "deliver.why.nothing": "مجموعه‌نقشه یا حداقل یک فایل را روشن کنید",
- "deliver.why.no_sheets": "برگه‌های چاپی PDF و DXF: مجموعه‌نقشه را روشن کنید",
+ "deliver.why.no_sheets": "PDF برگه‌ها را چاپ می‌کند: مجموعه نقشه‌ها را روشن کنید",
  "deliver.running": "در حال نوشتن فایل‌ها به {dir}",
  "deliver.row.print": "نقشه‌ها",
  "deliver.row.ifc": "مدل IFC",

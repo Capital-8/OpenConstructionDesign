@@ -43,7 +43,7 @@
  "sheets.issue.done": "改訂を追加しました。シート: {n}",
  "sheets.project.open": "プロジェクト情報…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF または DXF を選択してください",
+ "sheets.print.no_format": "PDF または SVG を選択してください",
  "sheets.print.preview": "プレビュー",
  "sheets.print.page": "シート {n} / {of}",
  "sheets.project.missing": "プロジェクト情報ウィンドウは利用できません",

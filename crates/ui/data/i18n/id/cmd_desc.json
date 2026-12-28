@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Sinkronisasi pilihan: elemen yang dipilih di satu tampilan ditampilkan di tampilan lain yang terbuka (denah mengikuti levelnya). Jalankan lagi untuk mematikan.",
  "cmd.view.maximize.desc": "Memperluas tampilan ke seluruh ruang kerja. Jalankan lagi untuk memulihkan tata letak sebelumnya.",
  "cmd.mgr.level_rename.desc": "Mengubah nama atau elevasi level saat ini.",
- "cmd.mgr.level_delete.desc": "Langsung menghapus level saat ini; Urungkan mengembalikannya. Level terakhir tidak dapat dihapus.",
+ "cmd.mgr.level_delete.desc": "Menghapus level saat ini; Urungkan mengembalikannya. Level yang berisi elemen tidak dihapus: sebuah jendela menawarkan untuk memilihnya atau memindahkannya ke level lain. Level terakhir tidak dapat dihapus.",
  "cmd.mgr.settings.desc": "Membuka pengaturan aplikasi umum.",
  "cmd.ai.fix.desc": "AI menyarankan perbaikan untuk hasil pemeriksaan. Tinjau pilihannya dan terapkan yang Anda inginkan.",
  "cmd.app.palette.desc": "Membuka pencarian perintah. Mulai ketik nama lalu tekan Enter.",

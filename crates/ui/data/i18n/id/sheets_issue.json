@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revisi ditambahkan, lembar: {n}",
  "sheets.project.open": "Informasi proyek…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Pilih PDF atau DXF",
+ "sheets.print.no_format": "Pilih PDF atau SVG",
  "sheets.print.preview": "Pratinjau",
  "sheets.print.page": "Lembar {n} dari {of}",
  "sheets.project.missing": "Jendela informasi proyek tidak tersedia",

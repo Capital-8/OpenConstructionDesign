@@ -3660,7 +3660,7 @@
 "pe.empty_params": "ca797690",
 "pe.empty_sizes": "7fb7e701",
 "pens.delete.ask": "2b5c21c3",
-"pens.note": "6e06dc5c",
+"pens.note": "2da7232e",
 "phui.dates": "e7e885e0",
 "phui.kind.curtain_wall": "ccd4ec5f",
 "phui.phase.demolition": "9efc9717",
@@ -4372,7 +4372,10 @@
 "cmd.arch.wall_room.desc": "26760486",
 "cmd.mep.check_system.desc": "73de95d0",
 "cmd.mep.system.desc": "73de95d0",
-"cmd.mgr.level_delete.desc": "6a342349",
+"cmd.mgr.level_delete.desc": "6a50dcaa",
 "cmd.mgr.level_rename.desc": "b02982bd",
-"cmd.mod.reveal.desc": "f33348b7"
+"cmd.mod.reveal.desc": "f33348b7",
+"cmd.file.deliver.desc": "04ee3eba",
+"deliver.why.no_sheets": "d669f44a",
+"sheets.print.no_format": "f9d886ba"
 }

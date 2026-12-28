@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Synchronizace výběru: prvky vybrané v jednom pohledu se zobrazí i v ostatních zobrazených pohledech (půdorys sleduje jejich podlaží). Spusťte znovu pro vypnutí.",
  "cmd.view.maximize.desc": "Rozšíří pohled na celý pracovní prostor. Spusťte znovu pro obnovení předchozího rozvržení.",
  "cmd.mgr.level_rename.desc": "Změní název nebo výšku aktuálního podlaží.",
- "cmd.mgr.level_delete.desc": "Ihned smaže aktuální podlaží; příkaz Zpět ho vrátí. Poslední podlaží smazat nelze.",
+ "cmd.mgr.level_delete.desc": "Smaže aktuální podlaží; příkaz Zpět ho vrátí. Podlaží s prvky se nesmaže: okno nabídne je vybrat nebo přesunout na jiné podlaží. Poslední podlaží smazat nelze.",
  "cmd.mgr.settings.desc": "Otevře obecné nastavení aplikace.",
  "cmd.ai.fix.desc": "AI navrhne opravy k výsledkům kontroly. Prohlédněte možnosti a použijte ty, které chcete.",
  "cmd.app.palette.desc": "Otevře vyhledávání příkazů. Začněte psát název a stiskněte Enter.",
