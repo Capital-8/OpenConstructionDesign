@@ -1328,7 +1328,7 @@ impl ModTool {
                 )),
             },
             (Op::Rotate, [o, r1]) => {
-                let Ok(deg) = crate::units::parse_locale_number(text.trim(), self.mark) else {
+                let Ok(deg) = crate::units::parse_locale_number(text.trim().trim_end_matches('\u{b0}'), self.mark) else {
                     return Out::Refused(crate::tr("modify_ops.op.not_angle", &[("text", &text)]));
                 };
                 let (o, r1) = (*o, *r1);
@@ -1420,11 +1420,9 @@ impl ModTool {
     }
 
     pub fn char(&mut self, ch: char) {
-        // a space inside a number groups thousands (`3 000`); Rotate keeps Space for the centre
-        let group = ch == ' ' && !self.input.is_empty() && self.op != Op::Rotate;
-        // `<` splits a Move or Copy distance from its angle
-        let angle = ch == '<' && matches!(self.op, Op::Move | Op::Copy) && !self.input.contains('<');
-        if (ch.is_ascii_digit() || ".,-=+m".contains(ch) || group || angle) && self.input.len() < 32 {
+        // Rotate keeps Space for the centre
+        let centre = ch == ' ' && self.op == Op::Rotate;
+        if !centre && crate::units::typed_char(&self.input, ch) {
             self.input.push(ch);
         }
     }

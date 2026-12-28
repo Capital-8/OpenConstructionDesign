@@ -1953,14 +1953,10 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         // digits during a drag go to the main temporary dimension
         Event::Char(c)
             if ed.grip.active.is_some()
-                && (ed.grip.typing.is_some()
-                    || c.is_ascii_digit()
-                    || c == '.'
-                    || c == ','
-                    || c == '-') =>
+                && (ed.grip.typing.is_some() || crate::units::typed_char("", c)) =>
         {
             let s = ed.grip.typing.get_or_insert((0, String::new()));
-            if s.1.len() < 32 && (c.is_ascii_alphanumeric() || ".,-+'\"/ ".contains(c)) {
+            if crate::units::typed_char(&s.1, c) {
                 s.1.push(c);
             }
             true
@@ -1973,7 +1969,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 // no typed value: Enter drops the grip where it is
                 return handle(ed, Event::Release(a.now));
             };
-            let v = match crate::units::parse_signed_len(&txt, ed.tool.units) {
+            let v = match crate::units::parse_typed_signed(&txt, ed.tool.units, ed.tool.mark) {
                 Ok(v) => v,
                 Err(e) => {
                     ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
@@ -2037,7 +2033,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         }
         Event::Char(c) if ed.grip.typing.is_some() => {
             if let Some((_, s)) = &mut ed.grip.typing {
-                if s.len() < 32 && (c.is_ascii_alphanumeric() || ".,-+'\"/ ".contains(c)) {
+                if crate::units::typed_char(s, c) {
                     s.push(c);
                 }
             }
@@ -2059,10 +2055,11 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         }
         Event::Key(Key::Enter) if ed.grip.typing.is_some() => {
             let (k, s) = ed.grip.typing.take().expect("typing");
-            let v = match crate::units::parse_signed_len(&s, ed.tool.units) {
+            let v = match crate::units::parse_typed_signed(&s, ed.tool.units, ed.tool.mark) {
                 Ok(v) => v,
                 Err(e) => {
                     ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
+                    ed.grip.typing = Some((k, s));
                     return true;
                 }
             };

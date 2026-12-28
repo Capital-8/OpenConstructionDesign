@@ -986,7 +986,7 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
             return click(ed, d, vw);
         }
         Event::Char(c) => {
-            if (c.is_ascii_digit() || ".,-+<@=*/()m;".contains(c)) && ed.wall_draft().input.len() < 64 {
+            if crate::units::typed_char(&ed.wall_draft().input, c) {
                 ed.wall_draft_mut().input.push(c);
             }
         }

@@ -96,6 +96,8 @@ pub struct Chain {
     pub kind: Mode,
     /// The wall draft's angle lock is on: a session's chain has none.
     pub locked: bool,
+    /// Direction of that lock.
+    pub ray: Option<V2>,
 }
 
 impl Chain {
@@ -110,6 +112,7 @@ impl Chain {
             own: false,
             kind: Mode::Polyline,
             locked: false,
+            ray: None,
         }
     }
 
@@ -153,6 +156,8 @@ pub struct WallTool {
     pub snaps: Vec<Snap>,
     pub snap_idx: usize,
     pub walls: Vec<SnapWall>,
+    /// Exact curves of the arc walls, by index in `walls` (whose entry is only the chord).
+    pub arcs: Vec<(usize, crate::snap_svc::PlanCurve)>,
     /// Snaps to linked models: its own list, untouched by an editor reload.
     pub link_walls: Vec<SnapWall>,
     pub grid: f64,
@@ -224,12 +229,62 @@ pub fn ortho_point(from: V2, p: V2) -> V2 {
     }
 }
 
+/// Typed width and height of a rectangle, on the side of the corner the cursor `c` is on.
+fn sized(c: V2, w: f64, h: f64) -> V2 {
+    v2(if c.x < 0.0 { -w } else { w }, if c.y < 0.0 { -h } else { h })
+}
+
 fn dir_deg(a: f64) -> V2 {
     let r = a.to_radians();
     v2(r.cos(), r.sin())
 }
 
+/// The walls the straight-line snaps see: an arc wall is only its two ends there, the rest of it
+/// answers through its exact curve.
+fn straight_walls<'a>(
+    walls: &'a [SnapWall],
+    links: &[SnapWall],
+    arcs: &[(usize, crate::snap_svc::PlanCurve)],
+) -> std::borrow::Cow<'a, [SnapWall]> {
+    if links.is_empty() && arcs.is_empty() {
+        return std::borrow::Cow::Borrowed(walls);
+    }
+    let mut out: Vec<SnapWall> = Vec::with_capacity(walls.len() + links.len() + arcs.len());
+    let bent: std::collections::HashSet<usize> = arcs.iter().map(|a| a.0).collect();
+    for (i, w) in walls.iter().enumerate() {
+        if bent.contains(&i) {
+            out.extend([w.a, w.b].map(|p| SnapWall { a: p, b: p, half: 0.0, mid: 0.0 }));
+        } else {
+            out.push(*w);
+        }
+    }
+    out.extend_from_slice(links);
+    std::borrow::Cow::Owned(out)
+}
+
 impl WallTool {
+    /// Grid lines, reference planes and room separators of the level.
+    pub fn datum_lines(&self) -> impl Iterator<Item = (V2, V2, SnapKind)> + '_ {
+        let l = &self.layer;
+        l.grids
+            .iter()
+            .map(|g| (g.1, g.2, SnapKind::GridAxis))
+            .chain(l.refs.iter().map(|r| (r.0, r.1, SnapKind::RefPlane)))
+            .chain(l.seps.iter().map(|s| (s.0, s.1, SnapKind::WallAxis)))
+    }
+
+    /// Walls of the level and of the links as straight lines (`straight_walls`).
+    pub fn snap_walls(&self) -> std::borrow::Cow<'_, [SnapWall]> {
+        straight_walls(&self.walls, &self.link_walls, &self.arcs)
+    }
+
+    /// A point was placed: the next one chooses its own snap, axis and step.
+    pub fn point_placed(&mut self) {
+        self.snap_state.clicked();
+        self.ortho_axis = None;
+        self.step_held = None;
+    }
+
     pub fn new() -> Self {
         Self {
             mode: Mode::Polyline,
@@ -240,6 +295,7 @@ impl WallTool {
             snaps: vec![],
             snap_idx: 0,
             walls: vec![],
+            arcs: vec![],
             link_walls: vec![],
             grid: 1.0,
             radius: 0.15,
@@ -371,6 +427,7 @@ impl WallTool {
                 own: true,
                 kind: self.mode,
                 locked,
+                ray: dr.lock_angle.map(dir_deg),
             },
         );
     }
@@ -442,7 +499,7 @@ impl WallTool {
             self.ortho_axis = None;
             return;
         }
-        let grid = if self.grid_on { self.grid } else { 0.0 };
+        let grid = if self.grid_on && !self.no_snap { self.grid } else { 0.0 };
         if !self.snap_on {
             // object snaps off: the grid (its own toggle) and the free point stay
             let ctx = SnapCtx {
@@ -458,11 +515,7 @@ impl WallTool {
             self.aim_axis(p, frame);
             return;
         }
-        let all: std::borrow::Cow<[SnapWall]> = if self.link_walls.is_empty() {
-            std::borrow::Cow::Borrowed(&self.walls)
-        } else {
-            self.walls.iter().chain(&self.link_walls).copied().collect()
-        };
+        let all = straight_walls(&self.walls, &self.link_walls, &self.arcs);
         let ctx = SnapCtx {
             walls: &all,
             draft: &self.last.pts,
@@ -510,12 +563,16 @@ impl WallTool {
                 crate::snap::merge(&mut self.snaps, extra, p);
             }
         }
-        let datum: Vec<(V2, V2, crate::snap::SnapKind)> = self
-            .layer
-            .grids
-            .iter()
-            .map(|g| (g.1, g.2, crate::snap::SnapKind::GridAxis))
-            .chain(self.layer.refs.iter().map(|r| (r.0, r.1, crate::snap::SnapKind::RefPlane)))
+        let mut bent = vec![];
+        for (_, c) in self.arcs.iter().filter(|(_, c)| c.near(p, self.radius)) {
+            c.snaps(p, self.last.from_xy(), self.radius, &mut bent);
+        }
+        if !bent.is_empty() {
+            crate::snap::merge(&mut self.snaps, bent, p);
+        }
+        let datum: Vec<(V2, V2, SnapKind)> = self
+            .datum_lines()
+            .chain(all.iter().map(|w| (w.a, w.b, SnapKind::WallAxis)))
             .filter(|l| (crate::snap::closest_on_segment(p, l.0, l.1).0 - p).len() <= self.radius)
             .collect();
         if !datum.is_empty() {
@@ -545,6 +602,7 @@ impl WallTool {
         if let Some(s) = step.filter(|_| !self.last.locked) {
             crate::snap::merge(&mut self.snaps, vec![s], p);
         }
+        self.aim_axis(p, frame);
         crate::snap_refine::refine_tool(self, p);
         // closing an outline on its first point always wins over the pull
         if let (true, [first, rest @ ..]) = (
@@ -567,10 +625,15 @@ impl WallTool {
                 );
             }
         }
-        // on the held axis a nearest-on-line answer would be projected off its line: it stays out
-        self.aim_axis(p, frame);
+        if let (Some(d), Some(f)) = (self.last.ray, self.last.from_xy()) {
+            self.on_ray(f, d, p);
+        }
+        // on the held axis a nearest-on-line answer would be projected off its line: it stays out,
+        // and the crossing of the axis with the line takes its place
         if let (Some(ax), Some(f)) = (self.ortho_axis, self.last.from_xy()) {
             self.snaps.retain(|s| !crate::angle_aid::on_line(s.kind));
+            let cross = crate::snap_refine::ray_crossings(self, f, crate::angle_aid::project(f, ax, p));
+            crate::snap::merge(&mut self.snaps, cross, p);
             // a guide is kept only where the axis crosses it within reach, so the point lies on both
             let (at, reach) = (crate::angle_aid::project(f, ax, p), self.radius);
             self.snaps.retain_mut(|s| {
@@ -589,6 +652,18 @@ impl WallTool {
         }
         self.snaps = self.profile.gate(std::mem::take(&mut self.snaps));
         self.hold_best(p);
+    }
+
+    /// Answers under a typed angle: each lies on the ray, where the click will place it. Lines
+    /// answer with their crossing, points with their foot on the ray.
+    fn on_ray(&mut self, f: V2, d: V2, p: V2) {
+        let foot = |q: V2| f + d * (q - f).dot(d).max(0.0);
+        self.snaps.retain(|s| s.kind == SnapKind::Free || (crate::angle_aid::binding(s.kind) && !s.kind.slides()));
+        for s in self.snaps.iter_mut().filter(|s| s.kind != SnapKind::Free) {
+            s.p = foot(s.p);
+        }
+        let cross = crate::snap_refine::ray_crossings(self, f, foot(p));
+        crate::snap::merge(&mut self.snaps, cross, p);
     }
 
     /// Pick the answer through `SnapState` (hysteresis, override, Alt hold) and point `snap_idx` at it;
@@ -674,8 +749,8 @@ impl WallTool {
             Event::Release(p) => {
                 self.track_in(dr, p);
                 match dr.rect_start {
-                    Some(s) if self.mode == Mode::Rect && self.rect_ok(s, self.snapped_in(dr)) => {
-                        let e = self.snapped_in(dr);
+                    Some(s) if self.mode == Mode::Rect && self.rect_ok(s, self.rubber_end_in(dr)) => {
+                        let e = self.rubber_end_in(dr);
                         self.commit_rect_in(dr, s, e)
                     }
                     _ => Outcome::Nothing,
@@ -702,11 +777,14 @@ impl WallTool {
     }
 
     fn click_in(&mut self, dr: &mut WallDraft) -> Outcome {
-        let p = self.snapped_in(dr);
-        self.snap_state.clicked();
-        // the next segment chooses its own axis and step
-        self.ortho_axis = None;
-        self.step_held = None;
+        // a typed length, pair or radius is what the preview shows, so the click places it
+        let typed = parse_typed(&dr.input, self.units, self.mark).ok();
+        let radius = self.arc && dr.points.len() == 2 && matches!(typed, Some(Typed::Polar(Some(_), None)));
+        if let (Mode::Polyline, true, Some(t)) = (self.mode, radius, typed) {
+            return self.apply_typed_in(dr, t);
+        }
+        let p = if self.arc { self.snapped_in(dr) } else { self.rubber_end_in(dr) };
+        self.point_placed();
         match self.mode {
             Mode::Select => Outcome::Pick(p),
             Mode::Rect => match dr.rect_start {
@@ -880,6 +958,7 @@ impl WallTool {
                         dr.points.pop();
                     }
                     dr.lock_angle = None;
+                    self.track_in(dr, self.cursor);
                 }
                 Outcome::Nothing
             }
@@ -941,10 +1020,7 @@ impl WallTool {
             let Typed::Pair(w, h) = t else {
                 return Outcome::Error(crate::tr("edit_panels.wt.rect_size", &[]));
             };
-            let c = self.snapped_in(dr) - s;
-            let sx = if c.x < 0.0 { -1.0 } else { 1.0 };
-            let sy = if c.y < 0.0 { -1.0 } else { 1.0 };
-            let p = s + v2(sx * w, sy * h);
+            let p = s + sized(self.snapped_in(dr) - s, w, h);
             dr.input.clear();
             if !self.rect_ok(s, p) {
                 return Outcome::Error("rect zero size".into());
@@ -1033,8 +1109,14 @@ impl WallTool {
     pub fn rubber_end_in(&self, dr: &WallDraft) -> V2 {
         let s = self.snapped_in(dr);
         let Some(l) = self.from_in(dr) else { return s };
+        let typed = parse_typed(&dr.input, self.units, self.mark);
+        match (self.mode, &typed) {
+            (Mode::Rect, Ok(Typed::Pair(w, h))) => return l + sized(s - l, *w, *h),
+            (Mode::Polyline, Ok(Typed::Pair(dx, dy))) => return l + v2(*dx, *dy),
+            _ => {}
+        }
         if self.mode == Mode::Polyline {
-            if let Ok(Typed::Polar(Some(len), ang)) = parse_typed(&dr.input, self.units, self.mark) {
+            if let Ok(Typed::Polar(Some(len), ang)) = typed {
                 let v = s - l;
                 let d = match ang.or(dr.lock_angle) {
                     Some(a) => dir_deg(a),
