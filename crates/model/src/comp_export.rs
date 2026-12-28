@@ -11,7 +11,7 @@ use std::sync::Arc;
 use ddc_geom::component::{classify, Family, Kind, Value};
 use rusqlite::OptionalExtension;
 
-use crate::components::{CompHost, Placement};
+use crate::components::{host_of_cols, CompHost, Placement};
 use crate::params::PVal;
 use crate::{Error, Model};
 
@@ -138,7 +138,7 @@ fn merge_codes(
     out
 }
 
-type RawRow = (i64, i64, i64, String, Option<i64>, Option<i64>, Option<i64>, Placement);
+type RawRow = (i64, i64, i64, String, CompHost, Placement);
 
 impl Model {
     /// Project-parameter classification codes of every component: id -> (system, code), systems
@@ -182,7 +182,7 @@ impl Model {
         let raw: Vec<RawRow> = {
             let mut st = self.db.prepare(
                 "SELECT c.id, c.level, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), c.host_wall, c.host_slab, c.host_ceiling, \
-                 q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c JOIN comp_qty q ON q.comp=c.id \
+                 q.wx, q.wy, q.wz, q.wrot, q.wmirror, COALESCE((SELECT k.tilt FROM comp_lean k WHERE k.comp=c.id), c.tilt), c.host_roof, c.host_plumb FROM comp c JOIN comp_qty q ON q.comp=c.id \
                  WHERE ?1 IS NULL OR c.level=?1 ORDER BY c.id",
             )?;
             let v = st
@@ -192,9 +192,7 @@ impl Model {
                         r.get(1)?,
                         r.get(2)?,
                         r.get(3)?,
-                        r.get(4)?,
-                        r.get(5)?,
-                        r.get(6)?,
+                        host_of_cols((r.get(4)?, r.get(5)?, r.get(6)?), r.get(13)?, r.get(14)?),
                         Placement {
                             origin: (r.get(7)?, r.get(8)?, r.get(9)?),
                             rotation: r.get(10)?,
@@ -211,7 +209,7 @@ impl Model {
         let mut types: HashMap<i64, (i64, String, Vec<(String, Value)>)> = HashMap::new();
         let mut type_codes: HashMap<i64, Vec<(String, String)>> = HashMap::new();
         let mut out = Vec::with_capacity(raw.len());
-        for (id, lvl, ctype, vals, hw, hs, hc, placement) in raw {
+        for (id, lvl, ctype, vals, host, placement) in raw {
             if !types.contains_key(&ctype) {
                 let (fid, name, tvals): (i64, String, String) = self
                     .db
@@ -243,12 +241,6 @@ impl Model {
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;
             let params = resolved_params(f, tv, &iv)
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;
-            let host = match (hw, hs, hc) {
-                (Some(w), _, _) => CompHost::Wall(w),
-                (_, Some(s), _) => CompHost::Floor(s),
-                (_, _, Some(c)) => CompHost::Ceiling(c),
-                _ => CompHost::None,
-            };
             out.push(CompRecord {
                 id,
                 level: lvl,

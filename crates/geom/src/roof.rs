@@ -1385,6 +1385,28 @@ impl Roof {
         self.face_at(p).map(|f| plane_z(f, p))
     }
 
+    /// Where an element standing at plan point `p` meets the top surface: elevation, unit normal
+    /// (upward) and whether `p` is over the roof. Past the eaves the nearest face goes on as a plane.
+    pub fn seat_at(&self, p: V2) -> Option<(f64, V3, bool)> {
+        let flat = |f: &&RoofFace| f.sloped && f.pts.len() >= 3 && newell(&f.pts).z.abs() > 1e-9;
+        let over = self.face_at(p).filter(flat);
+        let off = |f: &RoofFace| {
+            let r = plan(f);
+            let gap = |i: usize| {
+                let (a, b) = (r[i], r[(i + 1) % r.len()]);
+                let d = b - a;
+                let t = ((p - a).dot(d) / d.dot(d).max(1e-30)).clamp(0.0, 1.0);
+                (a + d * t - p).len()
+            };
+            (0..r.len()).map(gap).fold(f64::MAX, f64::min)
+        };
+        let near = || self.faces.iter().filter(flat).min_by(|a, b| off(a).total_cmp(&off(b)));
+        let f = over.or_else(near)?;
+        let n = newell(&f.pts);
+        let k = n.z.signum() / n.len();
+        Some((plane_z(f, p), v3(n.x * k, n.y * k, n.z * k), over.is_some()))
+    }
+
     /// Sloped face above a plan point.
     fn face_at(&self, p: V2) -> Option<&RoofFace> {
         let sloped = || self.faces.iter().filter(|f| f.sloped);
