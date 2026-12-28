@@ -10,7 +10,7 @@ use ddc_model::{Model, PlanView, ViewPrim, ViewRef, DSET_FIELD};
 use super::dset::mark_box;
 use super::mark_room::stem;
 use super::set::Ctx;
-use super::{dashed, text_w, Mark, Pen, SheetDrawing, SheetError, DIMS, GRID, LEVELS, TAGS, TITLES};
+use super::{dashed, text_w, Mark, Pen, SheetDrawing, SheetError, DETAIL, DIMS, GRID, LEVELS, NOTES, TAGS, TITLES};
 
 /// Overlap beyond a match line, sheet mm.
 pub(super) const LAP: f64 = 10.0;
@@ -120,16 +120,34 @@ impl PlacedPart {
     }
 
     /// Lines and fills of view `k` cut at the crop `r`; the marks of the part were chosen by
-    /// [`ddc_model::view_parts::show`] and stay whole.
-    pub(super) fn clip(&self, dr: &mut SheetDrawing, k: usize, r: [f64; 4]) {
+    /// [`ddc_model::view_parts::show`] and stay whole. Where the part has no neighbour, drawn
+    /// details and notes reach `more` mm past `r`; `areas` as in [`SheetDrawing::clip_view`].
+    pub(super) fn clip(&self, dr: &mut SheetDrawing, k: usize, r: [f64; 4], more: f64, areas: bool) {
         let whole = |m: &Mark| match m {
             Mark::Text { .. } => true,
             Mark::Line { layer, .. } | Mark::Arc { layer, .. } | Mark::Fill { layer, .. } => [TAGS, DIMS, GRID, LEVELS, TITLES].contains(layer),
         };
         let mut marks = std::mem::take(&mut dr.marks);
-        self.own_heights(&mut marks, k, dr.transforms[k]);
+        self.own_heights(&mut marks, k, dr.transforms[k], more);
         let (keep, cut): (Vec<_>, Vec<_>) = marks.into_iter().partition(|(v, m)| *v != Some(k) || whole(m));
-        // what the neighbour draws too stands back
+        let note = |m: &Mark| match m {
+            Mark::Fill { rgb: Some(_), layer: DETAIL, .. } if areas => false,
+            m => more > 0.0 && [DETAIL, NOTES].contains(&super::mask::layer_of(m)),
+        };
+        let (notes, cut): (Vec<_>, Vec<_>) = cut.into_iter().partition(|(_, m)| note(m));
+        // the cuts below know nothing of the links of the marks kept whole
+        let links = std::mem::take(&mut dr.links);
+        let mut all = self.laid(dr, k, r, cut);
+        if !notes.is_empty() {
+            let d = self.part().next.map(|n| if n.is_none() { more } else { 0.0 });
+            all.append(&mut self.laid(dr, k, [r[0] - d[0], r[1] - d[1], r[2] + d[0] + d[2], r[3] + d[1] + d[3]], notes));
+        }
+        all.extend(keep);
+        (dr.marks, dr.links) = (all, links);
+    }
+
+    /// `cut` cut at the box `r`, pale beyond the match lines: what the neighbour draws too stands back.
+    fn laid(&self, dr: &mut SheetDrawing, k: usize, r: [f64; 4], cut: Vec<(Option<usize>, Mark)>) -> Vec<(Option<usize>, Mark)> {
         let p = self.part();
         let (sc, mc, s) = dr.transforms[k];
         let on = |i: usize, edge: f64| if p.next[i].is_some() { sc[i % 2] + (p.own[i] - mc[i % 2]) / s } else { edge };
@@ -148,16 +166,15 @@ impl PlacedPart {
             }
             all.append(&mut dr.marks);
         }
-        all.extend(keep);
-        dr.marks = all;
+        all
     }
 
     /// The heights of the ridge and the eaves stand on the part that holds their point. A height
     /// mark is a triangle on that point and the texts after it; a level ends at the right edge.
-    fn own_heights(&self, marks: &mut Vec<(Option<usize>, Mark)>, k: usize, (sc, mc, s): ([f64; 2], [f64; 2], f64)) {
+    fn own_heights(&self, marks: &mut Vec<(Option<usize>, Mark)>, k: usize, (sc, mc, s): ([f64; 2], [f64; 2], f64), more: f64) {
         // how far a level mark may be set off its line, mm
         const OFF: f64 = 10.0;
-        let p = self.part();
+        let p = self.part().past(more * s);
         let at = |q: [f64; 2]| (mc[0] + (q[0] - sc[0]) * s, mc[1] + (q[1] - sc[1]) * s);
         let mut on = true;
         marks.retain(|(v, m)| match m {
