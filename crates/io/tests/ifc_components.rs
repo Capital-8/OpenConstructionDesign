@@ -22,6 +22,7 @@ fn snapshot(m: &Model) -> Snap {
                 CompHost::Wall(_) => "wall",
                 CompHost::Floor(_) => "floor",
                 CompHost::Ceiling(_) => "ceiling",
+                CompHost::Roof { .. } => "roof",
             };
             let vals = format!("{:?}", m.component(r.id).unwrap().values);
             (
