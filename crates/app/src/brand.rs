@@ -9,6 +9,9 @@ use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText, TextureHandle, TextureOptions, Vec2};
 
 pub const PRODUCT: &str = "OpenConstructionDesign";
+/// The publisher as Windows and the About page name it; the author keeps the copyright.
+pub const PUBLISHER: &str = "DataDrivenConstruction UG (haftungsbeschränkt)";
+
 // Config constants for the family links. No source in the repo or docs names these sites:
 // both are confirmed before release (a wrong one only opens the wrong page).
 pub const URL_ERP: &str = "https://openconstructionerp.com";

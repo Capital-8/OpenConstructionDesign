@@ -6,6 +6,9 @@
 //! the dirty flag is taken when the script reruns (the checked-out commit moves).
 //! Also writes the build record kept in the executable image (see `write_build_record`).
 
+#[path = "win_res.rs"]
+mod win_res;
+
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::process::Command;
@@ -154,12 +157,26 @@ fn watch_git() {
     }
 }
 
+/// Icon and version information of ddc-app.exe (MSVC only).
+fn link_resources() {
+    const ICON: &str = "data/brand/design-appicon.ico";
+    println!("cargo:rerun-if-changed={ICON}");
+    println!("cargo:rerun-if-changed=win_res.rs");
+    let ico = std::fs::read(ICON).expect("the application icon is in the tree");
+    let res = win_res::res(&ico, env!("CARGO_PKG_VERSION"), "ddc-app", "OpenConstructionDesign")
+        .expect("the application icon is a whole .ico");
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR is set for build scripts")).join("ddc-app.res");
+    std::fs::write(&out, res).expect("write the resource file");
+    println!("cargo:rustc-link-arg-bin=ddc-app={}", out.display());
+}
+
 fn main() {
     // the window and every Apply done in a frame run on the main thread, which Windows gives
     // 1 MB; the reserve is address space only, so no memory is taken until it is used
     let target = |k: &str| std::env::var(k).unwrap_or_default();
     if target("CARGO_CFG_TARGET_OS") == "windows" && target("CARGO_CFG_TARGET_ENV") == "msvc" {
         println!("cargo:rustc-link-arg-bin=ddc-app=/STACK:16777216");
+        link_resources();
     }
     println!("cargo:rerun-if-env-changed=DDC_BUILD_COMMIT");
     println!("cargo:rerun-if-env-changed=DDC_BUILD_DATE");
