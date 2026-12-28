@@ -128,7 +128,7 @@ fn layout(db: &Connection, s: &StairSpec) -> Result<Stair, Error> {
     def(db, s)?
         .layout()
         .map(|l| Stair { post: s.post, ..l })
-        .map_err(|e| Error::Invalid(format!("stair: {e:?}")))
+        .map_err(|e| Error::Invalid(format!("stair: {e}")))
 }
 
 /// Layout of a stored stair.
@@ -501,7 +501,7 @@ pub(crate) fn prisms(db: &Connection) -> Result<Vec<(i64, String, Prism)>, Error
                 id,
                 spec.material.clone(),
                 Prism {
-                    rings: vec![f.ring(s.tread)],
+                    rings: vec![s.flight_ring(f)],
                     bottom: zf(s.flight_bottom(f)),
                     top: zf(s.flight_top(f)),
                     voids: vec![],
