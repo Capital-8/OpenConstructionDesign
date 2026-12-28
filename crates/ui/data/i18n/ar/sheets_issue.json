@@ -43,7 +43,7 @@
  "sheets.issue.done": "أُضيفت المراجعة، الأوراق: {n}",
  "sheets.project.open": "معلومات المشروع…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "اختر PDF أو DXF",
+ "sheets.print.no_format": "اختر PDF أو SVG",
  "sheets.print.preview": "معاينة",
  "sheets.print.page": "الورقة {n} من {of}",
  "sheets.project.missing": "نافذة معلومات المشروع غير متاحة",

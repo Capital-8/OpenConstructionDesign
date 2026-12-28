@@ -1,6 +1,6 @@
 {
  "pens.title": "Pen sets",
- "pens.note": "Line weights in paper millimetres and text heights for each scale range. Sheets that use this set draw with it on screen, in PDF and in DXF.",
+ "pens.note": "Line weights in paper millimetres and text heights for each scale range. Sheets that use this set draw with it on screen, in PDF and in SVG.",
  "pens.name": "Name",
  "pens.base": "Based on",
  "pens.new_name": "My pens",

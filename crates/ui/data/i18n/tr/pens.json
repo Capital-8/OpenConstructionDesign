@@ -1,6 +1,6 @@
 {
  "pens.title": "Kalem setleri",
- "pens.note": "Kağıt üzerinde milimetre cinsinden çizgi kalınlıkları ve her ölçek aralığı için yazı yükseklikleri. Bu seti kullanan paftalar ekranda, PDF'de ve DXF'de bununla çizilir.",
+ "pens.note": "Kağıt üzerinde milimetre cinsinden çizgi kalınlıkları ve her ölçek aralığı için yazı yükseklikleri. Bu seti kullanan paftalar ekranda, PDF'de ve SVG'de bununla çizilir.",
  "pens.name": "Ad",
  "pens.base": "Temel alınan",
  "pens.new_name": "Kalemlerim",

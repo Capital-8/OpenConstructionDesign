@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Valiku sünkroonimine: ühes vaates valitud elemendid tuuakse teistes näidatud vaadetes nähtavale (plaan järgib nende korrust). Käivita uuesti, et välja lülitada.",
  "cmd.view.maximize.desc": "Laiendab vaate kogu töölauale. Käivita uuesti, et taastada eelmine paigutus.",
  "cmd.mgr.level_rename.desc": "Muudab aktiivse korruse nime või kõrgust.",
- "cmd.mgr.level_delete.desc": "Kustutab aktiivse korruse kohe; tagasivõtmine toob selle tagasi. Viimast korrust kustutada ei saa.",
+ "cmd.mgr.level_delete.desc": "Kustutab aktiivse korruse; tagasivõtmine toob selle tagasi. Elementidega korrust ei kustutata: aken pakub need valida või teisele korrusele viia. Viimast korrust kustutada ei saa.",
  "cmd.mgr.settings.desc": "Avab rakenduse üldised seaded.",
  "cmd.ai.fix.desc": "AI soovitab kontrollitulemuste parandusi. Vaata valikud üle ja rakenda soovitud.",
  "cmd.app.palette.desc": "Avab käsuotsingu. Alusta nime kirjutamist ja vajuta Enter.",

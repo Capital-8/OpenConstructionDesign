@@ -1,6 +1,6 @@
 {
  "pens.title": "Pennensets",
- "pens.note": "Lijndiktes in papiermillimeters en teksthoogtes voor elk schaalbereik. Bladen die deze set gebruiken, tekenen ermee op het scherm, in PDF en in DXF.",
+ "pens.note": "Lijndiktes in papiermillimeters en teksthoogtes voor elk schaalbereik. Bladen die deze set gebruiken, tekenen ermee op het scherm, in PDF en in SVG.",
  "pens.name": "Naam",
  "pens.base": "Gebaseerd op",
  "pens.new_name": "Mijn pennen",

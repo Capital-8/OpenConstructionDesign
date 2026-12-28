@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Чертежи и файлове",
- "cmd.file.deliver.desc": "По задание или от модела такъв, какъвто е: комплектът чертежи, PDF, DXF, IFC и нов .rvt на една стъпка",
+ "cmd.file.deliver.desc": "От задание или от модела такъв, какъвто е: комплект чертежи, PDF и IFC с една стъпка",
  "deliver.title": "Чертежи и файлове",
  "deliver.brief": "Опишете сградата",
  "deliver.brief_hint": "5-етажна офис сграда, 40 × 18 m, две стълбищни ядра",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Замени файловете и създай чертежите",
  "deliver.go_files": "Запиши файловете",
  "deliver.why.nothing": "Включете комплекта чертежи или поне един файл",
- "deliver.why.no_sheets": "PDF и DXF печатат листове: включете комплекта чертежи",
+ "deliver.why.no_sheets": "PDF печата листове: включете комплекта чертежи",
  "deliver.running": "Записване на файлове в {dir}",
  "deliver.row.print": "Чертежи",
  "deliver.row.ifc": "IFC модел",

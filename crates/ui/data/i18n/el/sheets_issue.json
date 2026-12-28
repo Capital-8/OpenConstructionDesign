@@ -43,7 +43,7 @@
  "sheets.issue.done": "Προστέθηκε αναθεώρηση, φύλλα: {n}",
  "sheets.project.open": "Πληροφορίες έργου…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Επιλέξτε PDF ή DXF",
+ "sheets.print.no_format": "Επιλέξτε PDF ή SVG",
  "sheets.print.preview": "Προεπισκόπηση",
  "sheets.print.page": "Φύλλο {n} από {of}",
  "sheets.project.missing": "Το παράθυρο πληροφοριών έργου δεν είναι διαθέσιμο",

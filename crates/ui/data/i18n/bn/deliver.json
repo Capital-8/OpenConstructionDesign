@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "ড্রয়িং ও ফাইল",
- "cmd.file.deliver.desc": "ব্রিফ থেকে বা মডেলের বর্তমান রূপ থেকে: ড্রয়িং সেট, PDF, DXF, IFC ও নতুন .rvt একধাপে",
+ "cmd.file.deliver.desc": "বিবরণ বা বর্তমান মডেল থেকে: ড্রয়িং সেট, PDF ও IFC এক ধাপে",
  "deliver.title": "ড্রয়িং ও ফাইল",
  "deliver.brief": "ভবনটি বর্ণনা করুন",
  "deliver.brief_hint": "5-তলা অফিস, 40 × 18 m, দুটি সিঁড়ির কোর",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "ফাইল প্রতিস্থাপন করুন এবং ড্রয়িং তৈরি করুন",
  "deliver.go_files": "ফাইল লিখুন",
  "deliver.why.nothing": "ড্রয়িং সেট বা অন্তত একটি ফাইল চালু করুন",
- "deliver.why.no_sheets": "PDF ও DXF শিট ছাপা: ড্রয়িং সেট চালু করুন",
+ "deliver.why.no_sheets": "PDF শিট প্রিন্ট করে: ড্রয়িং সেট চালু করুন",
  "deliver.running": "{dir}-এ ফাইল লেখা হচ্ছে",
  "deliver.row.print": "ড্রয়িং",
  "deliver.row.ifc": "IFC মডেল",

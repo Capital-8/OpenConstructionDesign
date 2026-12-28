@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revision tilføjet, ark: {n}",
  "sheets.project.open": "Projektoplysninger…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Vælg PDF eller DXF",
+ "sheets.print.no_format": "Vælg PDF eller SVG",
  "sheets.print.preview": "Eksempel",
  "sheets.print.page": "Ark {n} af {of}",
  "sheets.project.missing": "Vinduet med projektoplysninger er ikke tilgængeligt",

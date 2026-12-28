@@ -378,7 +378,7 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 | `.ddc` project (SQLite) | yes, from every earlier release | yes |
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
 | `.dwg` | R13 to R2018 and later: lines, polylines, curves, hatches, text, dimensions, leaders, tables, blocks with attributes | sheets as DWG R2000: lines, polylines, arcs, circles, hatches, text, blocks with attributes |
-| `.dxf` | text and binary, the same entities as DWG | sheets, one file per sheet |
+| `.dxf` | text and binary, the same entities as DWG | no |
 | PDF | as an underlay | sheets |
 | SVG | no | sheets |
 | XLSX | yes, parameter round trip | parameters, estimate workbook, COBie |
