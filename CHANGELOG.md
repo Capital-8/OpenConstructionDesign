@@ -72,7 +72,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Speed and memory
 
-- Large IFC imports, exports and saves into the source IFC need much less memory.
+- Large IFC exports and saves into the source IFC need less memory.
 - Selecting many elements is much lighter on imported models; rooms of a level are found faster.
 - Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
 - Without a graphics card the app starts faster. In the browser the generator can be cancelled between variants, and the mouse wheel counts correctly.
