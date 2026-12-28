@@ -988,7 +988,7 @@ fn a_door_that_goes_leaves_the_notes_of_the_others_on_their_doors() {
     let stored = Stored { recs, ..Stored::default() };
     let revise = |ed: &mut Editor, doors: &[f64]| {
         let (new, keys) = plan(doors);
-        let got = by_key(&ed.model, &stored, &keys, &plan(&was).0, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new).unwrap();
         let row = |i: usize| got.recs.get(&(slots::OPENINGS + i as u32)).map(|r| r.id);
         let rows: Vec<Option<i64>> = (0..doors.len()).map(row).collect();
         let said = compiling(ed, |cx| {
@@ -1004,4 +1004,73 @@ fn a_door_that_goes_leaves_the_notes_of_the_others_on_their_doors() {
     assert_eq!(rows, [Some(ids[0]), Some(ids[2]), Some(ids[3]), Some(ids[1])]);
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with(&format!("opening {}: {MOVED} by 12.0 m", ids[1])) && said[0].ends_with("Note = door 2"), "{said:?}");
+}
+
+/// Four elements at x = 1, 4, 7, 10; the second is deleted by hand and the revision drops the
+/// first. The others keep their rows and the deleted one keeps its own place, not a neighbour's.
+fn a_deleted_one_takes_no_slot_of_its_neighbours(ed: &mut Editor, mut recs: Recs, first: u32, kind: &str, host: Option<u32>, key: &str) {
+    let ids: Vec<i64> = recs.range(first..first + 4).map(|x| x.1.id).collect();
+    for (rel, r) in &recs {
+        let k = if *rel < first || *rel >= first + 4 { "s1/w".to_string() } else { format!("{key}{}", rel - first + 1) };
+        ed.model.set_prop(&r.table, r.id, ddc_model::KEY_PROP, Some((Value::Text(k), ""))).unwrap();
+    }
+    ed.model.settle_derived().unwrap();
+    for r in recs.values_mut() {
+        r.row = row_hash(&ed.model, &r.table, r.id).unwrap().unwrap();
+    }
+    match kind {
+        "door" => ed.model.delete_opening(ids[1]).unwrap(),
+        _ => ed.model.delete_component(ids[1]).unwrap(),
+    };
+    assert_eq!(key_of(&ed.model, &recs[&(first + 1)].table, ids[1]), None);
+    let plan = |at: &[f64]| {
+        let (mut p, mut keys) = (BTreeMap::new(), BTreeMap::new());
+        if let Some(w) = host {
+            p.insert(w, (0, Place { kind: "wall".into(), points: vec![(0.0, 0.0), (20.0, 0.0)], host: None }));
+            keys.insert(w, "s1/w".to_string());
+        }
+        for (i, x) in at.iter().enumerate() {
+            p.insert(first + i as u32, (0, Place { kind: kind.into(), points: vec![(*x, 0.0)], host }));
+            keys.insert(first + i as u32, format!("{key}{}", i + 1));
+        }
+        (p, keys)
+    };
+    let stored = Stored { recs, ..Stored::default() };
+    let (old, had) = plan(&[1.0, 4.0, 7.0, 10.0]);
+    for (at, want) in [
+        (vec![4.0, 7.0, 10.0], vec![Some(ids[1]), Some(ids[2]), Some(ids[3])]),
+        // its own place is gone as well: the slots are for those that stand
+        (vec![7.0, 10.0], vec![Some(ids[2]), Some(ids[3])]),
+    ] {
+        let (new, keys) = plan(&at);
+        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+        let rows: Vec<Option<i64>> = (0..at.len() as u32).map(|i| got.recs.get(&(first + i)).map(|r| r.id)).collect();
+        assert_eq!(rows, want, "{kind} at {at:?}");
+        assert!(got.moved.is_empty(), "{:?}", got.moved);
+    }
+}
+
+#[test]
+fn a_door_deleted_by_hand_takes_no_slot_of_its_neighbours() {
+    let mut ed = editor();
+    let wall_type = ed.model.add_wall_type("revise", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = WallSpec { a: (0.0, 0.0), b: (20.0, 0.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let wall = ed.model.add_wall(&wall).unwrap();
+    let mut recs = Recs::from([(slots::WALLS, Rec { table: "wall".into(), id: wall, intent: 0, row: 0, what: None })]);
+    for (i, x) in [1.0, 4.0, 7.0, 10.0].iter().enumerate() {
+        let o = OpeningSpec { along: x - 0.45, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let id = ed.model.add_opening(wall, &o).unwrap();
+        recs.insert(slots::OPENINGS + i as u32, Rec { table: "opening".into(), id, intent: 0, row: 0, what: None });
+    }
+    a_deleted_one_takes_no_slot_of_its_neighbours(&mut ed, recs, slots::OPENINGS, "door", Some(slots::WALLS), "s1/w/door-");
+}
+
+#[test]
+fn a_fixture_deleted_by_hand_takes_no_slot_of_its_neighbours() {
+    let mut ed = editor();
+    let (l, first) = (ed.level, slots::fixture_base(0));
+    let ctype = types(&mut ed, "CRAH Unit")[0];
+    let row = [1.0, 4.0, 7.0, 10.0].iter().enumerate().map(|(i, x)| comp(first + i as u32, l, ctype, (*x, 0.0, 0.0))).collect();
+    let (recs, _) = step(&mut ed, &Recs::new(), |cx, sy| sync_group(cx, &mut vec![], sy, row));
+    a_deleted_one_takes_no_slot_of_its_neighbours(&mut ed, recs, first, "CRAH Unit", None, "s1/r/fx-crah#");
 }
