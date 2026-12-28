@@ -5,13 +5,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.4 (2026-12-28)
 
-### Updates and Linux
-
-- **The program now looks for a newer version by itself, also in existing installations.** A minute after the start, at most once in 24 hours and also after a failed attempt, it asks GitHub for the latest release. The request carries no version, system or project data, and nothing is downloaded or installed. Whoever never chose is told before the first request, and whoever said No stays off. To switch it off: Settings, About, Update check, Never. A small message at the bottom tells about a newer version at every start; it can be closed and says how to switch the check off.
-- The button of an empty panel shows its whole label in long languages.
-- The update message reads from the right in Arabic, Hebrew, Persian and Urdu, breaks a long title into a second line, and waits while an open question would push it over a start card.
-- Linux: on a virtual graphics card that cannot show a picture (a black window, seen in containers), the program now draws with the processor by itself and says so in the status bar; `--safe-graphics` also forces software drawing with OpenGL.
-
 ### New
 
 - A saved picture of the 3D view: in the view properties, "Camera and render", "Save picture" writes the view as it is now into a PNG of the width, height and resolution set there, in the background, with its stage and Cancel. It hides what the view hides. Pictures made from the command line show the linked models too, and end with the reason if one does not finish loading.
@@ -42,6 +35,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A door or window that reaches past a corner or a T into the next wall is cut from that wall too, once.
 - A window or door above the top of its wall is told right after the change that causes it, with how much to lower it.
 - Energy model files carry walls under a sloped roof up to the roof.
+- Energy files (gbXML and IDF): a room under a gable or hip roof, with its outline corners level under the roof (e.g. one room from eave to eave), was written with a flat ceiling; it now has the sloped roof surfaces and gable walls, and its volume reaches up to the roof.
 - One undo of a copied wall also takes back the profile of the copy.
 
 ### Views and editing
@@ -74,6 +68,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - After closing a large project its memory is released: in our test on Windows, with 92,000 elements opened in 3D and closed five times, the program ended at about 350 MB instead of about 900 MB.
 - Large IFC exports and saves into the source IFC need less memory.
+- Large models whose walls do not touch export to IFC much faster. In our test with 100,000 separate walls on Linux, export fell from 182 to 12 seconds, writing one moved wall back into the source IFC from 189 to 19 seconds, and saving into the source with a tenth of the walls edited from 199 to 28 seconds, with peak memory down from 1143 to 770 MB. Models with this many joined walls were not measured.
 - Selecting many elements is much lighter on imported models; rooms of a level are found faster.
 - Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
 - Without a graphics card the app starts faster. In the browser the generator can be cancelled between variants, and the mouse wheel counts correctly.
