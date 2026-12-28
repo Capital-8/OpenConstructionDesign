@@ -4,6 +4,7 @@
  "erp.connected": "Ühendatud ERP projektiga «{name}»",
  "erp.published": "Revisjon {n} saadetud ERP-sse",
  "erp.published_late": "Tühistamine jõudis liiga hilja: ERP oli revisjoni {n} juba vastu võtnud",
+ "erp.already": "ERP-s on see seis juba versioonina {n}. Midagi ei saadetud kaks korda",
  "erp.revision": "Viimane revisjon: {n} · {status}",
  "erp.revision.none": "ERP-s pole veel revisjone",
  "erp.status.shared": "ootab kinnitamist",
