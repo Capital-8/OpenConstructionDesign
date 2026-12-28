@@ -3,7 +3,7 @@
 //! Dependent views of a plan: a name and a crop region of their own. Everything else (scale,
 //! range, graphics, dimensions, tags and notes) is the plan's, so an edit in one shows in all.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use crate::drawq::MIN_CROP;
 use crate::ops::Inv;
@@ -40,25 +40,26 @@ fn checked_crop(c: [f64; 4]) -> Result<[f64; 4], Error> {
     Ok(b)
 }
 
+fn taken(db: &Connection, level: i64, name: &str, but: Option<i64>) -> Result<bool, Error> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM dependent_view WHERE level=?1 AND name=?2 AND id<>?3)";
+    Ok(db.query_row(sql, params![level, name, but.unwrap_or(-1)], |r| r.get(0))?)
+}
+
 /// The name as stored; refused when empty or taken by another dependent view of the plan.
 fn checked_name(db: &Connection, level: i64, name: &str, id: Option<i64>) -> Result<String, Error> {
     let name = name.trim();
     if name.is_empty() {
         return Err(Error::Invalid("a view needs a name".into()));
     }
-    let taken: i64 = db.query_row(
-        "SELECT count(*) FROM dependent_view WHERE level=?1 AND name=?2 AND id<>?3",
-        params![level, name, id.unwrap_or(-1)],
-        |r| r.get(0),
-    )?;
-    if taken > 0 {
+    if taken(db, level, name, id)? {
         return Err(Error::Invalid(format!("the plan already has a dependent view '{name}'")));
     }
     Ok(name.to_string())
 }
 
-/// The regions of a storey that moves whole with `ts`, and their viewports, go along; `p`: the
-/// image of a point. A region stays upright: turned, it is the box around its old corners.
+/// The crop regions of a storey that moves whole with `ts` go along: the plan's own, those of its
+/// dependent views and of its viewports on sheets; `p`: the image of a point. A region stays
+/// upright: turned, it is the box around its old corners.
 pub(crate) fn follow(
     db: &Connection,
     s: &mut Snapshots,
@@ -73,12 +74,23 @@ pub(crate) fn follow(
         c
     };
     let levels: Vec<i64> = db
-        .prepare_cached("SELECT DISTINCT level FROM dependent_view ORDER BY level")?
+        .prepare_cached("SELECT id FROM level ORDER BY id")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for level in levels {
-        if !crate::whole_level::moves(db, ts, level)? {
+        let own = crate::drawq::plan_crop(db, level);
+        let more: bool = db
+            .prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM dependent_view WHERE level=?1) \
+                 OR EXISTS(SELECT 1 FROM viewport WHERE level=?1 AND cx0 IS NOT NULL)",
+            )?
+            .query_row([level], |r| r.get(0))?;
+        if !(more || own.is_some()) || !crate::whole_level::moves(db, ts, level)? {
             continue;
+        }
+        if let Some(c) = own {
+            // a second move in the batch is undone before the first
+            s.push_first(crate::drawq::put_plan_crop(db, level, boxed(c))?);
         }
         let ids: Vec<i64> = db
             .prepare_cached("SELECT id FROM dependent_view WHERE level=?1 ORDER BY id")?
@@ -87,26 +99,60 @@ pub(crate) fn follow(
         for id in ids {
             let c = boxed(read(db, id)?.crop);
             s.save(db, "dependent_view", "id", id)?;
-            s.save(db, "viewport", "dependent", id)?;
             db.execute(
                 "UPDATE dependent_view SET x0=?2,y0=?3,x1=?4,y1=?5 WHERE id=?1",
                 params![id, c[0], c[1], c[2], c[3]],
             )?;
-            // a viewport cropped by hand on its sheet keeps that crop, one without a crop has none
-            let own: Vec<(i64, [f64; 4])> = db
-                .prepare_cached("SELECT id,cx0,cy0,cx1,cy1 FROM viewport WHERE dependent=?1 AND cx0 IS NOT NULL ORDER BY id")?
-                .query_map([id], |r| Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])))?
-                .collect::<Result<_, _>>()?;
-            for (vp, crop) in own {
-                let c = boxed(crop);
-                db.execute(
-                    "UPDATE viewport SET cx0=?2,cy0=?3,cx1=?4,cy1=?5 WHERE id=?1",
-                    params![vp, c[0], c[1], c[2], c[3]],
-                )?;
-            }
+        }
+        // a viewport cropped by hand on its sheet keeps that crop, one without a crop has none
+        let placed: Vec<(i64, [f64; 4])> = db
+            .prepare_cached("SELECT id,cx0,cy0,cx1,cy1 FROM viewport WHERE level=?1 AND cx0 IS NOT NULL ORDER BY id")?
+            .query_map([level], |r| Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])))?
+            .collect::<Result<_, _>>()?;
+        for (vp, crop) in placed {
+            let c = boxed(crop);
+            s.save(db, "viewport", "id", vp)?;
+            db.execute(
+                "UPDATE viewport SET cx0=?2,cy0=?3,cx1=?4,cy1=?5 WHERE id=?1",
+                params![vp, c[0], c[1], c[2], c[3]],
+            )?;
         }
     }
     Ok(())
+}
+
+/// The plan of `level`, whose contents go to the level `to`, leaves its dependent views, its notes
+/// and its viewports on sheets to the plan of that level. A name taken there gets a number.
+pub(crate) fn move_plan(db: &Connection, mut inv: Inv, level: i64, to: i64) -> Result<Inv, Error> {
+    let notes = "view_kind='plan' AND view_id=?1";
+    inv = inv
+        .restore(db, "dependent_view", "level", level)?
+        .restore(db, "viewport", "level", level)?
+        .restore_where(db, "anno", notes, &[Value::Integer(level)])?;
+    let ids: Vec<i64> = db
+        .prepare("SELECT id FROM dependent_view WHERE level=?1 ORDER BY id")?
+        .query_map([level], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in ids {
+        let old = read(db, id)?.name;
+        let (mut name, mut k) = (old.clone(), 2);
+        while taken(db, to, &name, None)? {
+            name = format!("{old} {k}");
+            k += 1;
+        }
+        db.execute("UPDATE dependent_view SET level=?2,name=?3 WHERE id=?1", params![id, to, name])?;
+        db.execute("UPDATE viewport SET title=?2 WHERE dependent=?1 AND title=?3", params![id, name, old])?;
+    }
+    if let Some(c) = crate::drawq::plan_crop(db, level) {
+        // a viewport without a crop of its own is cropped as its plan was
+        db.execute(
+            "UPDATE viewport SET cx0=?2,cy0=?3,cx1=?4,cy1=?5 WHERE level=?1 AND dependent IS NULL AND cx0 IS NULL",
+            params![level, c[0], c[1], c[2], c[3]],
+        )?;
+    }
+    db.execute("UPDATE viewport SET level=?2 WHERE level=?1", [level, to])?;
+    db.execute(&format!("UPDATE anno SET view_id=?2 WHERE {notes}"), [level, to])?;
+    Ok(inv)
 }
 
 impl Model {
@@ -256,6 +302,103 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.dependent_views(Some(l)).unwrap().len(), 1);
         assert_eq!(m.dependent_placements(west).unwrap().len(), 1);
+    }
+
+    fn storey(m: &mut Model, level: i64) -> Vec<Target> {
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let c = [(0.0, 0.0), (9.0, 0.0), (9.0, 6.0), (0.0, 6.0)];
+        (0..4)
+            .map(|i| {
+                let (a, b) = (c[i], c[(i + 1) % 4]);
+                let s = WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                Target::Wall(m.add_wall(&s).unwrap())
+            })
+            .collect()
+    }
+
+    fn near(got: Option<[f64; 4]>, want: [f64; 4]) {
+        assert!(got.is_some_and(|g| g.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9)), "{got:?} is not {want:?}");
+    }
+
+    #[test]
+    fn the_plans_own_crop_and_plain_viewports_follow_a_storey_that_moves_whole() {
+        let (mut m, l, _, v) = setup();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let (a, b) = ([0.0, 0.0, 5.0, 6.0], [1.0, 1.0, 3.0, 2.0]);
+        for level in [l, l2] {
+            m.set_view_crop(ViewKey::Plan(level), Some(a)).unwrap();
+        }
+        let hand = m.add_viewport(&ViewportDef { crop: Some(b), ..v.clone() }).unwrap();
+        let open = m.add_viewport(&v).unwrap();
+        let walls = storey(&mut m, l);
+        m.move_elements(&walls, (10.0, 20.0)).unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), [10.0, 20.0, 15.0, 26.0]);
+        near(m.view_crop(ViewKey::Plan(l2)).unwrap(), a);
+        near(m.viewport(hand).unwrap().crop, [11.0, 21.0, 13.0, 22.0]);
+        assert_eq!(m.viewport(open).unwrap().crop, None);
+        m.undo().unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), a);
+        near(m.viewport(hand).unwrap().crop, b);
+        // a quarter turn takes (x, y) to (-y, x)
+        m.rotate_elements(&walls, (0.0, 0.0), std::f64::consts::FRAC_PI_2, false).unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), [-6.0, 0.0, 0.0, 5.0]);
+        near(m.viewport(hand).unwrap().crop, [-2.0, 1.0, -1.0, 3.0]);
+        m.undo().unwrap();
+        m.mirror_elements(&walls, (0.0, 0.0), (0.0, 1.0), false).unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), [-5.0, 0.0, 0.0, 6.0]);
+        m.undo().unwrap();
+        m.move_elements(&walls[..2], (0.0, -1.0)).unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), a);
+        near(m.viewport(hand).unwrap().crop, b);
+    }
+
+    #[test]
+    fn a_plan_follows_the_form_its_walls_hang_on() {
+        let (mut m, l, _, _) = setup();
+        m.set_view_crop(ViewKey::Plan(l), Some([0.0, 0.0, 5.0, 6.0])).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (9.0, 0.0), (9.0, 6.0), (0.0, 6.0)];
+        let form = crate::Form::Extrude { ring, z0: 0.0, h: 3.0, ids: vec![] };
+        let spec = crate::MassSpec { level: l, name: "Block".into(), void: false, inplace: false, form };
+        let id = m.add_mass(&spec).unwrap();
+        for k in 2..6 {
+            m.wall_by_face(id, ddc_geom::csg::ftag(1, k), wt).unwrap();
+        }
+        m.move_mass(id, (10.0, 20.0, 0.0)).unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), [10.0, 20.0, 15.0, 26.0]);
+        m.undo().unwrap();
+        near(m.view_crop(ViewKey::Plan(l)).unwrap(), [0.0, 0.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn a_level_merged_into_another_leaves_it_its_views() {
+        let (mut m, l, _, v) = setup();
+        let up = m.add_level("L2", 3.0).unwrap();
+        let c = [0.0, 0.0, 5.0, 6.0];
+        let on_up = ViewportDef { view: ViewRef::Plan { level: up, cut: DEFAULT_CUT }, title: "Upper".into(), ..v.clone() };
+        m.add_dependent_view(l, "West", c).unwrap();
+        m.add_dependent_view(l, "West 2", c).unwrap();
+        let west = m.add_dependent_view(up, "West", [1.0, 1.0, 4.0, 4.0]).unwrap();
+        let east = m.add_dependent_view(up, "East", c).unwrap();
+        let vp = m.add_dependent_viewport(west, &ViewportDef { title: "West".into(), ..on_up.clone() }).unwrap();
+        m.set_view_crop(ViewKey::Plan(up), Some([0.0, 0.0, 7.0, 7.0])).unwrap();
+        let whole = m.add_viewport(&on_up).unwrap();
+        let line = crate::AnnoShape::Line { pts: vec![(0.0, 0.0), (1.0, 0.0)], closed: false };
+        let note = m.add_anno(crate::AnnoView::Plan(up), &line, None, None).unwrap();
+        m.delete_level_into(up, l).unwrap();
+        assert_eq!(m.annos(crate::AnnoView::Plan(l)).unwrap()[0].id, note);
+        let now = m.dependent_view(west).unwrap();
+        assert_eq!((now.level, now.name.as_str(), now.crop), (l, "West 3", [1.0, 1.0, 4.0, 4.0]));
+        assert_eq!(m.dependent_view(east).unwrap().name, "East");
+        let (a, b) = (m.viewport(vp).unwrap(), m.viewport(whole).unwrap());
+        assert_eq!((a.view, a.title.as_str()), (v.view, "West 3"));
+        assert_eq!((b.view, b.title.as_str(), b.crop), (v.view, "Upper", Some([0.0, 0.0, 7.0, 7.0])));
+        m.assert_integrity();
+        m.undo().unwrap();
+        let back = m.dependent_view(west).unwrap();
+        assert_eq!((back.level, back.name.as_str()), (up, "West"));
+        assert_eq!(m.viewport(whole).unwrap(), on_up);
+        assert_eq!(m.viewport(vp).unwrap().title, "West");
     }
 
     #[test]

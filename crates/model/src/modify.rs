@@ -770,7 +770,8 @@ pub(crate) fn apply(
 
 /// What is drawn over a storey and is no element of its own, once the elements `ts` have moved.
 pub(crate) fn follow_whole(db: &Connection, s: &mut Snapshots, ts: &[Target], xf: &Xf) -> Result<(), Error> {
-    crate::area_scheme::follow(db, s, ts, |p| xf.p(p), xf.mirrored())
+    crate::area_scheme::follow(db, s, ts, |p| xf.p(p), xf.mirrored())?;
+    crate::dependent::follow(db, s, ts, |p| xf.p(p))
 }
 
 /// [`apply`] to the elements alone: a group instance being placed or edited is no moved storey.

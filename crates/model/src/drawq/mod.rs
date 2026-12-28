@@ -381,14 +381,7 @@ impl Model {
     /// Crop region of a plan or section view: [x0, y0, x1, y1] in view coordinates, m (on a
     /// plan the world x and y); None when the view shows everything.
     pub fn view_crop(&self, v: ViewKey) -> Result<Option<[f64; 4]>, Error> {
-        Ok(get(&self.db, &crop_key(v))?.and_then(|j| {
-            let a = j.as_array()?;
-            let mut c = [0.0; 4];
-            for (i, x) in a.iter().take(4).enumerate() {
-                c[i] = x.as_f64()?;
-            }
-            (a.len() == 4).then_some(c)
-        }))
+        Ok(get(&self.db, &crop_key(v))?.as_ref().and_then(region))
     }
 
     /// Sets (with `None` clears) the crop region of a view in one undo step; the corners may
@@ -453,6 +446,24 @@ pub(crate) fn drop_crops(db: &Connection, mut inv: Inv, v: ViewKey) -> Result<In
         }
     }
     Ok(inv)
+}
+
+fn region(j: &J) -> Option<[f64; 4]> {
+    let a = j.as_array()?;
+    let mut c = [0.0; 4];
+    for (i, x) in a.iter().take(4).enumerate() {
+        c[i] = x.as_f64()?;
+    }
+    (a.len() == 4).then_some(c)
+}
+
+/// The crop region of a plan, read inside an operation.
+pub(crate) fn plan_crop(db: &Connection, level: i64) -> Option<[f64; 4]> {
+    region(&stored(db, &crop_key(ViewKey::Plan(level)))?)
+}
+
+pub(crate) fn put_plan_crop(db: &Connection, level: i64, c: [f64; 4]) -> Result<Inv, Error> {
+    put(db, &crop_key(ViewKey::Plan(level)), Some(&serde_json::json!(c)))
 }
 
 /// Smallest side of a crop region, m.
