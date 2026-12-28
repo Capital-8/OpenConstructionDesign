@@ -403,6 +403,15 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
             let mut on = keep.iter();
             r.retain(|_| on.next().copied().unwrap_or(true));
         }
+        // the coloured cells move with their columns
+        for s in &mut t.swatches {
+            if let Swatch::Cells(fills) = s {
+                fills.retain(|f| keep.get(f.0).copied().unwrap_or(false));
+                for f in fills {
+                    f.0 = keep[..f.0].iter().filter(|k| **k).count();
+                }
+            }
+        }
     }
     if own {
         return Ok(t);
@@ -439,8 +448,10 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
         }
     }
     t.rows.push(r);
-    if !t.swatches.is_empty() {
-        t.swatches.push(Swatch::None);
+    match t.swatches.last() {
+        None => {}
+        Some(Swatch::Cells(_)) => t.swatches.push(Swatch::Cells(vec![])),
+        Some(_) => t.swatches.push(Swatch::None),
     }
     Ok(t)
 }

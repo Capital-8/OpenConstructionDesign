@@ -768,12 +768,14 @@ fn totals_are_those_of_the_model() {
         title: "Doors".into(),
         header: ["Mark", "Rating", "Area, m\u{b2}"].map(String::from).to_vec(),
         rows: vec![vec!["D1".into(), String::new(), "1.89".into()]],
-        swatches: vec![],
+        swatches: vec![super::Swatch::Cells(vec![(1, [1; 3]), (2, [2; 3])])],
     };
     let t = with_ctx(&m, |ctx| with_total(&m, "doors", doors, ctx)).unwrap();
     let sum: f64 = m.sql().query_row("SELECT sum(width*height) FROM opening WHERE kind='door'", [], |r| r.get(0)).unwrap();
     assert_eq!(t.header.len(), 2, "{:?}", t.header);
     assert_eq!(t.rows[1][1], format!("{sum:.2}"));
+    // a colour stays with its column, the total line has none
+    assert_eq!(t.swatches, [super::Swatch::Cells(vec![(1, [2; 3])]), super::Swatch::Cells(vec![])]);
 }
 
 /// Columns away from the walls stand on axes; those beside a wall line do not add a second one.

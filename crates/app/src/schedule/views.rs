@@ -86,6 +86,7 @@ pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
             crate::schedule::Scope::Building => vec![],
             crate::schedule::Scope::Levels(ids) => ids.clone(),
         },
+        format: p.format.clone(),
     }
 }
 
@@ -109,6 +110,7 @@ pub fn preset_of_def(d: &MultiDef) -> Option<Preset> {
         filters: d.filters.clone(),
         subtotals: d.totals,
         scope: d.scope(),
+        format: d.format.clone(),
     })
 }
 
@@ -251,14 +253,22 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, scope: Option<&crate::schedule::S
         .iter()
         .map(|&i| cols.iter().map(|&j| cell(&m.table.rows[i as usize].vals[j], j)).collect())
         .collect();
+    let mut swatches = vec![];
+    if !def.format.is_empty() {
+        let of = |i: u32| super::paint::fills(&m.table, &m.table.rows[i as usize], &cols, u);
+        swatches.extend(laid.ord.iter().map(|&i| ddc_io::sheets::Swatch::Cells(of(i))));
+    }
     rows.extend(total_line(&m, &laid, &cols, u, lang));
+    if !swatches.is_empty() {
+        swatches.resize(rows.len(), ddc_io::sheets::Swatch::Cells(vec![]));
+    }
     // a filter that cannot act leaves every row in: the paper says so
     let lost: String = m.lost.iter().map(|l| format!(" \u{b7} {l}")).collect();
     ddc_io::sheets::Table {
         title: format!("{} ({}){lost}", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
         header: cols.iter().map(|&j| header_in(&m.table.cols[j], u, lang)).collect(),
         rows,
-        swatches: vec![],
+        swatches,
     }
 }
 
