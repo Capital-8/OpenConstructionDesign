@@ -326,6 +326,7 @@ impl SectionView {
     pub(crate) fn drop_annotations(&mut self) {
         self.ann = Default::default();
         self.marks = Default::default();
+        self.own_tags = None;
     }
 
     pub fn refit(&mut self) {
@@ -1431,6 +1432,31 @@ fn draw_grips(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Another model can have the same view id and revision: the tags of the old one must go.
+    #[test]
+    fn a_replaced_model_leaves_no_section_tags() {
+        use crate::elem::big_model::{storey, types};
+        use crate::modify_tools::tags::TagAllDlg;
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ty = types(&mut ed.model);
+        let lv = ed.level;
+        storey(&mut ed.model, lv, ty, 3, 2);
+        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true, steps: vec![] };
+        let id = ed.model.add_view_def(&spec).unwrap();
+        ed.reload().unwrap();
+        let mut dlg = TagAllDlg { view: Some(ddc_model::ViewKey::Section(id)), cats: vec![(ddc_model::TagCat::Wall, true)], ..Default::default() };
+        dlg.refresh(&ed);
+        dlg.commit(&mut ed);
+        let prims = ed.model.section_view(&spec, &[]).unwrap().prims;
+        let mut v = SectionView::default();
+        assert!(!v.section_tags(&ed, id, &prims).is_empty());
+
+        let mut other = Editor::new_in_memory().unwrap();
+        other.revision = ed.revision;
+        v.drop_annotations();
+        assert!(v.section_tags(&other, id, &prims).is_empty());
+    }
 
     /// The first picture of a large model comes from a worker, also after an edit and an undo
     /// in between, and is the one drawn in place; stopped, it does not start again by itself.
