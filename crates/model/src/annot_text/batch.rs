@@ -6,7 +6,7 @@
 
 use rusqlite::{params, Connection};
 
-use super::{dash_text, line_styles_in, text_styles_in, view_exists, AnnoShape, AnnoView};
+use super::{dash_text, dim_style_now, line_styles_in, text_styles_in, view_exists, AnnoShape, AnnoView};
 use super::{LineStyle, TextStyle};
 use crate::{Error, Model};
 
@@ -123,6 +123,7 @@ impl Model {
                 }
                 let mut texts = text_styles_in(db)?;
                 let mut lines = line_styles_in(db)?;
+                let dim_style = dim_style_now(db)?;
                 let mut out = Vec::with_capacity(items.len());
                 for it in items {
                     let ts = match &it.text {
@@ -134,15 +135,16 @@ impl Model {
                         None => None,
                     };
                     db.execute(
-                        "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
-                         VALUES (?1,?2,?3,?4,?5,?6)",
+                        "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data,dim_style)
+                         VALUES (?1,?2,?3,?4,?5,?6,?7)",
                         params![
                             k,
                             vid,
                             it.shape.code(),
                             ts,
                             ls,
-                            it.shape.to_json().to_string()
+                            it.shape.to_json().to_string(),
+                            dim_style.filter(|_| matches!(it.shape, AnnoShape::Dims { .. }))
                         ],
                     )?;
                     out.push(db.last_insert_rowid());
