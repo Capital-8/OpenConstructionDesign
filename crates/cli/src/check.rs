@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ddc_model::checks::{run_with_build, CheckScope, Severity};
+use ddc_model::checks::{left_out, run_with_build, totals, CheckScope, Severity};
 use ddc_model::Model;
 use serde_json::json;
 
@@ -146,8 +146,7 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
             return (t, EXIT_FAILED);
         }
     };
-    let count = |s: Severity| found.iter().filter(|f| f.severity == s).count();
-    let (errors, warnings, infos) = (count(Severity::Error), count(Severity::Warning), count(Severity::Info));
+    let [errors, warnings, infos] = totals(&found);
     let code = if found.iter().any(|f| a.fail_on.trips(f.severity)) { EXIT_PARTIAL } else { EXIT_OK };
     if json_out {
         let list: Vec<_> = found
@@ -179,6 +178,12 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
     let mut s = format!("{} errors, {} warnings, {} notes in {}\n", errors, warnings, infos, a.file.display());
     for f in found.iter().filter(|f| f.severity != Severity::Info) {
         s += &format!("  {} {} ({} elements)\n", name(f.severity), f.rule, f.elements.len());
+    }
+    for f in &found {
+        let n: usize = left_out(std::slice::from_ref(f)).iter().sum();
+        if n > 0 {
+            s += &format!("  {n} more of {} are not listed\n", f.rule);
+        }
     }
     for (part, reaches, meets) in &blocked {
         s += &format!("movement blocked: {part} reaches {reaches}, meets {}\n", meets.join(", "));

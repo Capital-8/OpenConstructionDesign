@@ -61,6 +61,7 @@ pub mod norms;
 mod norms_tests;
 
 pub use norm_project::{NormLocale, NormProject, FIRE_CLASSES};
+pub use util::{left_out, totals};
 pub use fix_op::{FixDryRun, FixEnvelope, FixOp, FixParamType, FixVal};
 pub(crate) use rule_param::category_rows;
 pub use rule_req::{
