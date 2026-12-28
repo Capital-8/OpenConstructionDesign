@@ -98,6 +98,25 @@ fn iso_title_block_is_written_in_the_document_language_and_fits_its_cells() {
 }
 
 #[test]
+fn iso_title_block_without_a_document_language_or_in_russian_reads_in_one_language() {
+    let mut ed = editor();
+    let s = sheet(&mut ed, "iso");
+    let cells = io::stamp_cells("iso", "A3", true).unwrap();
+    // no setting: the interface language; a stored Russian wins over an English interface
+    for (code, ui_ru, lang) in [(None, false, Lang::En), (None, true, Lang::Ru), (Some("ru"), false, Lang::Ru)] {
+        let all = in_lang(&mut ed, code, ui_ru, |ed| words(ed, s));
+        for c in &cells {
+            let key = format!("sheets.std.iso.{}", c.key);
+            let label = crate::tr_in(lang, &key, &[]);
+            assert_ne!(label, key, "{code:?}/{ui_ru}: no words");
+            assert!(has(&all, &label), "{code:?}/{ui_ru}: {key} is not \"{label}\": {all:?}");
+            assert!(io::text_width(&label, 1.8) <= c.rect[2] - 2.0, "{code:?}/{ui_ru}: \"{label}\" is wider than its cell");
+        }
+        assert!(has(&all, &crate::tr_in(lang, "sheets.paper.revisions", &[])), "{code:?}/{ui_ru}: {all:?}");
+    }
+}
+
+#[test]
 fn sheet_schedules_follow_the_document_language() {
     let mut ed = editor();
     for (code, ui_ru, title, width) in [
