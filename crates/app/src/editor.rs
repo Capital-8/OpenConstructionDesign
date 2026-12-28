@@ -514,8 +514,6 @@ pub struct Editor {
     pub view_thin: std::collections::HashMap<ddc_model::ViewKey, bool>,
     /// Grows when `view_thin` changes, so cached view graphics rebuild.
     pub view_thin_rev: u64,
-    /// Tells editors apart in per-thread caches: revision and journal head repeat between them.
-    pub(crate) uid: u64,
     /// Resolved view graphics; see `view_gfx_ui::layer`.
     pub(crate) view_gfx: std::cell::RefCell<crate::view_gfx_ui::Cache>,
     /// Saved thin-lines preference for views without a session choice (mirrors `Prefs`).
@@ -737,10 +735,6 @@ impl Editor {
             project: Default::default(),
             view_thin: Default::default(),
             view_thin_rev: 0,
-            uid: {
-                static UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-                UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            },
             view_gfx: Default::default(),
             thin_pref: false,
             axes_pref: false,
