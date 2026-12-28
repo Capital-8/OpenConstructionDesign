@@ -51,7 +51,7 @@ impl Focus {
             Self::Ai => &[],
             Self::Drawings => &["annotate", "view"],
             Self::Model => &["arch", "struct", "systems", "modify"],
-            Self::Data => &["data", "manage"],
+            Self::Data => &["data", "erp", "manage"],
         }
     }
     /// Tab the ribbon opens on.

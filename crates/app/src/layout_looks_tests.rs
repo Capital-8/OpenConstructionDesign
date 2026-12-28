@@ -423,7 +423,7 @@ fn each_focus_builds_its_workspace() {
     let m = &sh.app.prefs.mode_layouts.modes;
     assert_eq!(m.get(&WorkMode::Data), Some(&Focus::Data.layout(&base)));
     assert_eq!(sh.app.sh.ribbon.tab_order[..2], ["annotate", "view"]);
-    assert_eq!(sh.app.sh.ribbon.tab_order[2..], ["data", "manage"]);
+    assert_eq!(sh.app.sh.ribbon.tab_order[2..], ["data", "erp", "manage"]);
 }
 
 fn temp_prefs(name: &str) -> std::path::PathBuf {
