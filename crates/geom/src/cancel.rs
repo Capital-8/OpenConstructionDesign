@@ -210,6 +210,11 @@ pub fn adopt<R>(t: Option<&Token>, f: impl FnOnce() -> R) -> R {
     }
 }
 
+/// Whether the work on this thread is counted against a limit ([`Token::metered`]).
+pub fn metered() -> bool {
+    CURRENT.with(|c| c.borrow().as_ref().is_some_and(|t| t.meter.is_some()))
+}
+
 /// Counts `n` units of work (triangles) against the limit of this thread's token, if it has one.
 pub fn charge(n: usize) {
     CURRENT.with(|c| {
