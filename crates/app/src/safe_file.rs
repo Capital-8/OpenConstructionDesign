@@ -18,21 +18,28 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
 /// non-empty file is first copied to `.bak`, so one good generation always survives.
 pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let tmp = with_suffix(path, "tmp");
-    {
+    let put = || {
         let mut f = ddc_model::fs::File::create(&tmp)?;
         f.write_all(data)?;
-        f.sync_all()?;
+        f.sync_all()
+    };
+    if let Err(e) = put() {
+        // half a file on a full disk would only take more of it
+        let _ = ddc_model::fs::remove_file(&tmp);
+        return Err(e);
     }
-    if ddc_model::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
-        let _ = ddc_model::fs::copy(path, with_suffix(path, "bak"));
-    }
+    let old = ddc_model::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false);
+    let safe = !old || keep_bak(path).is_ok();
     if let Err(e) = ddc_io::fsutil::rename_durably(&tmp, path) {
-        // some Windows setups refuse to replace a busy target: the .bak is already
-        // in place, so remove + rename is safe
-        if path.exists() && ddc_model::fs::remove_file(path).is_ok() {
+        // some Windows setups refuse to replace a busy target: with the .bak in place
+        // remove + rename is safe
+        if safe && path.exists() && ddc_model::fs::remove_file(path).is_ok() {
             let r = ddc_model::fs::rename(&tmp, path);
             if r.is_err() {
                 let _ = ddc_model::fs::remove_file(&tmp);
+                if old {
+                    let _ = ddc_model::fs::copy(with_suffix(path, "bak"), path);
+                }
             }
             return r;
         }
@@ -40,6 +47,16 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
         return Err(e);
     }
     Ok(())
+}
+
+/// Copies `path` to its `.bak`; the previous `.bak` stays when the copy cannot be written whole.
+fn keep_bak(path: &Path) -> std::io::Result<()> {
+    let part = with_suffix(path, "bak.tmp");
+    let r = ddc_model::fs::copy(path, &part).and_then(|_| ddc_model::fs::rename(&part, with_suffix(path, "bak")));
+    if r.is_err() {
+        let _ = ddc_model::fs::remove_file(&part);
+    }
+    r
 }
 
 /// `write_atomic` that first creates the parent folder (a fresh profile has none yet).
@@ -238,5 +255,27 @@ mod tests {
         read_checked(&p, &ok);
         assert_eq!(std::fs::read_to_string(with_suffix(&p, "broken")).unwrap(), "x");
         assert_eq!(std::fs::read_to_string(with_suffix(&p, "broken1")).unwrap(), "y");
+    }
+
+    /// `/dev/full` refuses every byte the way a full disk does.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_disk_keeps_the_file_and_its_backup() {
+        let d = dir("full");
+        let p = d.join("p.txt");
+        write_atomic(&p, b"a=1\n").unwrap();
+        write_atomic(&p, b"a=2\n").unwrap();
+        let text = |p: &Path| std::fs::read_to_string(p).unwrap();
+        let (tmp, bak, bak_tmp) = (with_suffix(&p, "tmp"), with_suffix(&p, "bak"), with_suffix(&p, "bak.tmp"));
+
+        std::os::unix::fs::symlink("/dev/full", &tmp).unwrap();
+        assert!(write_atomic(&p, b"a=3\n").is_err());
+        assert_eq!((text(&p), text(&bak)), ("a=2\n".to_string(), "a=1\n".to_string()));
+        assert!(std::fs::symlink_metadata(&tmp).is_err(), "no half file is left");
+
+        std::os::unix::fs::symlink("/dev/full", &bak_tmp).unwrap();
+        write_atomic(&p, b"a=3\n").unwrap();
+        assert_eq!((text(&p), text(&bak)), ("a=3\n".to_string(), "a=1\n".to_string()));
+        assert!(std::fs::symlink_metadata(&bak_tmp).is_err());
     }
 }
