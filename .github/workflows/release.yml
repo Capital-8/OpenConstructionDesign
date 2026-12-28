@@ -261,7 +261,7 @@ jobs:
           codesign --force --sign - --timestamp=none "pkg/$name/ddc-app" "pkg/$name/ddc"
           codesign --verify --strict --verbose=2 "pkg/$name/ddc-app" "pkg/$name/ddc"
           {
-            echo "macOS build is beta: built by CI, not tested on a Mac."
+            echo "macOS build is beta: CI checked the signature and started the command line tool; no window was opened."
             echo "The binaries are ad-hoc signed, not notarized. If macOS blocks them: System Settings >"
             echo "Privacy & Security > Open Anyway, or run in this folder:"
             echo "  xattr -dr com.apple.quarantine ."
@@ -464,11 +464,12 @@ jobs:
       tag: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
 
-  # last: the record of what the scanned draft holds. Without it the tag publishes nothing.
+  # last: SHA256SUMS.txt, and for a prebuild the record of what the scanned draft holds. Without them
+  # the tag publishes nothing.
   manifest:
     name: record the prebuilt files
     needs: [create, build, build-macos, build-linux-arm64, av-scan]
-    if: ${{ !cancelled() && inputs.sha && needs.av-scan.result == 'success' }}
+    if: ${{ !cancelled() && (inputs.sha && needs.av-scan.result == 'success' || github.event_name == 'push' && needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -478,10 +479,12 @@ jobs:
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          SHA: ${{ inputs.sha }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          SHA: ${{ inputs.sha || github.sha }}
+          PREBUILT: ${{ inputs.sha }}
         run: |
           gh release download "$TAG" -D "$RUNNER_TEMP/draft"
           python3 tools/release_ready.py manifest "$TAG" "$SHA" "$RUNNER_TEMP/draft"
           cat "$RUNNER_TEMP/draft/BUILD.json"
-          gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json" --clobber
+          gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber
+          [ -z "$PREBUILT" ] || gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json" --clobber
