@@ -17,5 +17,8 @@
  "view_range.crop.small": "裁剪区域每边至少 0.1 米",
  "view_range.far": "远裁剪",
  "view_range.far.hint": "视图深度之外不绘制任何内容，图纸和打印中也是如此。",
- "view_range.far.err": "视图深度是大于零的长度"
+ "view_range.far.err": "视图深度是大于零的长度",
+ "view_range.anno": "裁剪区域外的注释",
+ "view_range.anno.hint": "尺寸、标记、轴线和注释可超出裁剪区域的距离,以图纸上的毫米计。留空:与裁剪区域一同结束。",
+ "view_range.anno.err": "请输入 0 到 200 mm"
 }

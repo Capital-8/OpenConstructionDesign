@@ -17,5 +17,8 @@
  "view_range.crop.small": "Uma região de recorte tem pelo menos 0,1 m de lado",
  "view_range.far": "Recorte distante",
  "view_range.far.hint": "Para além da profundidade da vista nada é desenhado, também nas folhas e impressões.",
- "view_range.far.err": "A profundidade da vista é um comprimento maior que zero"
+ "view_range.far.err": "A profundidade da vista é um comprimento maior que zero",
+ "view_range.anno": "Anotações fora do recorte",
+ "view_range.anno.hint": "Quanto as cotas, etiquetas, eixos e notas podem sair da região de recorte, em mm no papel. Vazio: terminam com ela.",
+ "view_range.anno.err": "Introduza de 0 a 200 mm"
 }
