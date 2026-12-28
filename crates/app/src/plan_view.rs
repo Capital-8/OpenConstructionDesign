@@ -2103,7 +2103,9 @@ impl PlanView {
             ed.selection.clear();
             self.ann_menu = Some((p, w));
         } else if let Some((id, _)) = crate::modify_tools::dims::hit(ed, w, r) {
-            self.dims.id = Some(id);
+            if !self.dims.ids().contains(&id) {
+                self.dims.pick(id);
+            }
             self.tag_sel.ids.clear();
             ed.selection.clear();
             self.ann_menu = Some((p, w));
@@ -2148,6 +2150,9 @@ impl PlanView {
             if let Some(p) = resp.interact_pointer_pos() {
                 let w = to_w(p);
                 let elem = dims::element_at(ed, w, r, |s| self.b.vis.visible(ed, s));
+                if !elem && resp.ctx.input(|i| i.modifiers.shift) {
+                    return self.dims.toggle(ed, w, r);
+                }
                 return self.dims.click(ed, w, r, elem);
             }
         }
