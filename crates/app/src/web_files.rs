@@ -734,6 +734,24 @@ mod tests {
         assert!(said.is_some());
     }
 
+    /// "Show in folder" and "Open" of a saved file: a page has neither, and says so.
+    #[test]
+    fn a_folder_the_browser_cannot_show_is_reported() {
+        page(|_| {
+            let p = std::path::Path::new("Downloads/a.xlsx");
+            for (name, open) in [
+                ("save strip", crate::save::report::open_folder as fn(&std::path::Path)),
+                ("book folder", crate::shell::xlsx_head::show_in_folder),
+                ("book", crate::shell::xlsx_job::open_book),
+                ("file", crate::gfx::open_path),
+            ] {
+                crate::file_pick::refused();
+                open(p);
+                assert!(crate::file_pick::refused(), "{name}: silent");
+            }
+        });
+    }
+
     /// A save dialog answers at once; what the export writes there is downloaded in the next frame.
     #[test]
     fn a_file_written_where_the_save_dialog_said_is_downloaded() {

@@ -370,7 +370,10 @@ fn act_on(a: &mut EditorApp, st: &mut ScriptsUi, act: Act) {
             }
         }
         Act::Add => {
-            let Some(dir) = folder() else { return };
+            let Some(dir) = folder().filter(|_| !crate::web_files::in_browser()) else {
+                st.msg = Some(c.t(crate::web_files::DESKTOP));
+                return;
+            };
             let pick = crate::file_pick::Dlg::new()
                 .set_title(c.t("view_cmds.scripts.add"))
                 .add_filter("JSON", &["json"])
@@ -488,6 +491,16 @@ mod tests {
         assert_eq!(list(&d).len(), 2);
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_page_says_why_no_script_can_be_added() {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut st = ScriptsUi::default();
+        crate::web_files::play(true);
+        act_on(&mut a, &mut st, Act::Add);
+        crate::web_files::play(false);
+        assert_eq!(st.msg, Some(a.sh.cat.t(crate::web_files::DESKTOP)));
     }
 
     #[test]

@@ -286,6 +286,9 @@ pub fn show(a: &mut EditorApp, strip: Strip) {
 }
 
 pub(crate) fn open_folder(file: &Path) {
+    if crate::file_pick::refuse_in_browser() {
+        return;
+    }
     let dir = file.parent().unwrap_or(Path::new("."));
     let tool = if cfg!(windows) {
         "explorer"
