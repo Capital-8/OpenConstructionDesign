@@ -25,6 +25,7 @@
  "project.damaged.prev": "Salinan sebelumnya: {name}, disimpan {date}. Dibuka hanya-baca; Simpan akan meminta nama baru.",
  "project.damaged.snap": "Snapshot autosimpan terbaru: {date} ({count} dapat dipakai).",
  "project.damaged.none": "Tidak ditemukan salinan sebelumnya atau snapshot autosimpan dari proyek ini.",
+ "project.damaged.bad": "Salinan rusak: {count}",
  "project.damaged.open_prev": "Buka salinan sebelumnya",
  "project.damaged.snaps": "Snapshot",
  "project.damaged.close": "Tutup",

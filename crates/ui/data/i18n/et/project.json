@@ -25,6 +25,7 @@
  "project.damaged.prev": "Eelmine koopia: {name}, salvestatud {date}. Avaneb kirjutuskaitstult; salvestamisel küsitakse uut nime.",
  "project.damaged.snap": "Uusim automaatsalvestuse hetktõmmis: {date} (kasutatav: {count}).",
  "project.damaged.none": "Selle projekti eelmist koopiat ega automaatsalvestuse hetktõmmist ei leitud.",
+ "project.damaged.bad": "Rikutud koopiad: {count}",
  "project.damaged.open_prev": "Ava eelmine koopia",
  "project.damaged.snaps": "Hetktõmmised",
  "project.damaged.close": "Sulge",

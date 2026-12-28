@@ -25,6 +25,7 @@
  "project.damaged.prev": "Naunang kopya: {name}, na-save {date}. Magbubukas ito nang read-only; magtatanong ang Save ng bagong pangalan.",
  "project.damaged.snap": "Pinakabagong autosave snapshot: {date} ({count} magagamit).",
  "project.damaged.none": "Walang nakitang naunang kopya o autosave snapshot ng proyektong ito.",
+ "project.damaged.bad": "Mga sirang kopya: {count}",
  "project.damaged.open_prev": "Buksan ang naunang kopya",
  "project.damaged.snaps": "Mga snapshot",
  "project.damaged.close": "Isara",

@@ -25,6 +25,7 @@
  "project.damaged.prev": "先前副本:{name},保存于 {date}。以只读方式打开;保存时将要求输入新名称。",
  "project.damaged.snap": "最新自动保存快照:{date}(可用 {count} 个)。",
  "project.damaged.none": "未找到此项目的先前副本或自动保存快照。",
+ "project.damaged.bad": "已损坏的副本：{count}",
  "project.damaged.open_prev": "打开先前副本",
  "project.damaged.snaps": "快照",
  "project.damaged.close": "关闭",

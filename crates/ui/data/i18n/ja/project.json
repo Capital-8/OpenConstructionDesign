@@ -25,6 +25,7 @@
  "project.damaged.prev": "以前のコピー: {name}、保存日時 {date}。読み取り専用で開きます。保存時に新しい名前を尋ねられます。",
  "project.damaged.snap": "最新の自動保存スナップショット: {date} ({count} 件が使用可能)。",
  "project.damaged.none": "このプロジェクトの以前のコピーも自動保存スナップショットも見つかりませんでした。",
+ "project.damaged.bad": "破損したコピー: {count}",
  "project.damaged.open_prev": "以前のコピーを開く",
  "project.damaged.snaps": "スナップショット",
  "project.damaged.close": "閉じる",

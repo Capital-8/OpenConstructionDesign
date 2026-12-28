@@ -25,6 +25,7 @@
  "project.damaged.prev": "پچھلی کاپی: {name}، محفوظ {date}۔ یہ صرف پڑھنے کے لیے کھلے گی؛ محفوظ کرنے پر نیا نام پوچھا جائے گا۔",
  "project.damaged.snap": "تازہ ترین آٹو سیو اسنیپ شاٹ: {date} ({count} قابلِ استعمال)۔",
  "project.damaged.none": "اس پروجیکٹ کی کوئی پچھلی کاپی یا آٹو سیو اسنیپ شاٹ نہیں ملا۔",
+ "project.damaged.bad": "خراب کاپیاں: {count}",
  "project.damaged.open_prev": "پچھلی کاپی کھولیں",
  "project.damaged.snaps": "اسنیپ شاٹس",
  "project.damaged.close": "بند کریں",

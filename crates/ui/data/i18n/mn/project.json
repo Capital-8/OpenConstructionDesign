@@ -25,6 +25,7 @@
  "project.damaged.prev": "Өмнөх хуулбар: {name}, хадгалсан {date}. Зөвхөн уншихаар нээгдэнэ; Хадгалах нь шинэ нэр асууна.",
  "project.damaged.snap": "Хамгийн сүүлийн автомат агшин: {date} ({count} ашиглах боломжтой).",
  "project.damaged.none": "Энэ проектын өмнөх хуулбар эсвэл автомат хадгалсан агшин олдсонгүй.",
+ "project.damaged.bad": "Эвдэрсэн хуулбар: {count}",
  "project.damaged.open_prev": "Өмнөх хуулбарыг нээх",
  "project.damaged.snaps": "Агшингууд",
  "project.damaged.close": "Хаах",

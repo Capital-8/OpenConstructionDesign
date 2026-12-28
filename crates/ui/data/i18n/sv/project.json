@@ -25,6 +25,7 @@
  "project.damaged.prev": "Tidigare kopia: {name}, sparad {date}. Den öppnas skrivskyddad; Spara frågar efter ett nytt namn.",
  "project.damaged.snap": "Senaste autosparade ögonblicksbild: {date} ({count} användbara).",
  "project.damaged.none": "Ingen tidigare kopia eller autosparad ögonblicksbild av detta projekt hittades.",
+ "project.damaged.bad": "Skadade kopior: {count}",
  "project.damaged.open_prev": "Öppna tidigare kopia",
  "project.damaged.snaps": "Ögonblicksbilder",
  "project.damaged.close": "Stäng",

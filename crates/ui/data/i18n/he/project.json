@@ -25,6 +25,7 @@
  "project.damaged.prev": "עותק קודם: {name}, נשמר {date}. ייפתח לקריאה בלבד; שמירה תבקש שם חדש.",
  "project.damaged.snap": "תמונת השמירה האוטומטית האחרונה: {date} ({count} תקינות).",
  "project.damaged.none": "לא נמצא עותק קודם או תמונת שמירה אוטומטית של הפרויקט.",
+ "project.damaged.bad": "עותקים פגומים: {count}",
  "project.damaged.open_prev": "פתיחת העותק הקודם",
  "project.damaged.snaps": "תמונות שמירה",
  "project.damaged.close": "סגירה",
