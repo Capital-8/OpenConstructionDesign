@@ -26,10 +26,9 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
          PRIMARY KEY(comp, kind, ref));\
          CREATE TABLE IF NOT EXISTS opening_shape(opening INTEGER PRIMARY KEY, area REAL NOT NULL);",
     )?;
-    // 1: the hole of `opening_reveal`, measured with the walls; the component takes nothing itself
-    if !crate::schema::has_col(db, "host_cut", "reveal")? {
-        db.execute_batch("ALTER TABLE host_cut ADD COLUMN reveal INTEGER NOT NULL DEFAULT 0")?;
-    }
+    // cuts of `host_cut` that are the hole of `opening_reveal`, measured with the walls. A table of
+    // its own: earlier versions write rows of three values into `host_cut`
+    db.execute_batch("CREATE TABLE IF NOT EXISTS host_cut_reveal(comp INTEGER PRIMARY KEY, wall INTEGER NOT NULL)")?;
     Ok(())
 }
 
@@ -136,7 +135,10 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     cuts.dedup_by_key(|c| (c.0, c.1, c.2));
     shaped.sort_by_key(|s| s.0);
     let old: Vec<(i64, String, i64, bool)> = db
-        .prepare_cached("SELECT comp, kind, ref, reveal FROM host_cut ORDER BY comp, kind, ref")?
+        .prepare_cached(
+            "SELECT h.comp, h.kind, h.ref, EXISTS(SELECT 1 FROM host_cut_reveal r WHERE r.comp=h.comp AND r.wall=h.ref AND h.kind='wall') \
+             FROM host_cut h ORDER BY h.comp, h.kind, h.ref",
+        )?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let mut changed = false;
@@ -145,7 +147,11 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
         changed = !old.iter().filter(|c| !c.3).eq(cuts.iter().filter(|c| !c.3));
         db.execute("DELETE FROM host_cut", [])?;
         for c in &cuts {
-            db.execute("INSERT INTO host_cut VALUES (?1,?2,?3,?4)", params![c.0, c.1, c.2, c.3])?;
+            db.execute("INSERT INTO host_cut VALUES (?1,?2,?3)", params![c.0, c.1, c.2])?;
+        }
+        db.execute("DELETE FROM host_cut_reveal", [])?;
+        for c in cuts.iter().filter(|c| c.3) {
+            db.execute("INSERT INTO host_cut_reveal VALUES (?1,?2)", params![c.0, c.2])?;
         }
     }
     let old: Vec<(i64, f64)> = db

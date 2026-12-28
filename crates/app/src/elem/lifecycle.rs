@@ -60,6 +60,7 @@ fn xf_geom(f: &Family) -> Geom {
 const SKIP_TABLES: [&str; 13] = [
     "host_cut",
     "comp_lean",
+    "host_cut_reveal",
     "opening_shape",
     "mesh_proto",
     "mesh_geo",

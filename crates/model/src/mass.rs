@@ -2499,7 +2499,7 @@ pub(crate) fn revealed_key(db: &Connection, level: i64, id: i64, bulk: &mut Bulk
     let past: Vec<_> = lw.past.iter().filter(|p| p.wall == id).collect();
     let reveals: Vec<_> = lw.reveals.iter().filter(|r| r.wall == id).collect();
     s.push_str(&format!("{core:?}|{base:?}|{layers:?}|{joint:?}|{past:?}|{reveals:?}\n"));
-    let mut own = db.prepare_cached("SELECT 1 FROM host_cut WHERE reveal=1 AND kind='wall' AND comp=?1 AND ref=?2")?;
+    let mut own = db.prepare_cached("SELECT 1 FROM host_cut_reveal WHERE comp=?1 AND wall=?2")?;
     for (k, i) in cutters_in(db, "wall", id, bulk)? {
         if k != "comp" || !own.exists(params![i, id])? {
             s.push_str(&element_sig(db, &k, i, &mut bulk.shapes)?);
@@ -2575,7 +2575,7 @@ fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     let mut targets: Vec<(String, i64)> = vec![];
     let mut seen: HashSet<(String, i64)> = HashSet::new();
     let own: HashSet<i64> = db
-        .prepare_cached("SELECT comp FROM host_cut WHERE reveal=1")?
+        .prepare_cached("SELECT comp FROM host_cut_reveal")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for (w, l) in join_rows(db)? {
