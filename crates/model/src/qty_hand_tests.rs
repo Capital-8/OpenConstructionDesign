@@ -201,32 +201,59 @@ fn pad_and_strip_footings() {
     s.done();
 }
 
-#[test]
-#[ignore = "known, 2.1.5: the top of a wall under a sloped slab is taken at its axis, not over its thickness"]
-fn a_wall_under_a_sloped_slab_follows_it_over_its_thickness() {
-    let mut s = Sheet::default();
-    let (mut m, l) = model();
-    let id = slab(&mut m, l, vec![]);
+fn sloped_slab(m: &mut Model, level: i64) -> impl Fn(f64) -> f64 {
+    let id = slab(m, level, vec![]);
     let slope = ddc_geom::slope::Plane { p0: v2(0.0, 0.0), gx: 0.0, gy: 0.25 };
     m.set_slab_slope(id, Some(slope)).unwrap();
     // the underside, from the slab's own body
     let meshes = crate::slabs::layer_meshes(&m.db, id).unwrap();
     let low = meshes.iter().flat_map(|k| &k.1.positions).map(|p| p.z - 0.25 * p.y).fold(f64::INFINITY, f64::min);
-    let under = |y: f64| low + 0.25 * y;
+    move |y: f64| low + 0.25 * y
+}
+
+/// Walls 4 m long and 0.4 m thick along the contour lines of a slope: axis in the middle and on a face.
+fn thick_walls(m: &mut Model, level: i64, height: f64, y: [f64; 2]) -> [i64; 2] {
     let wall_type = m.add_wall_type("Thick", &[layer(0.4)]).unwrap();
-    let ids = [(4.0, None), (6.0, Some(0.0))].map(|(y, offset0)| {
-        m.add_wall(&WallSpec { a: (2.0, y), b: (6.0, y), level: l, base_offset: 0.0, height: 6.0, wall_type, offset0 }).unwrap()
-    });
+    [(y[0], None), (y[1], Some(0.0))].map(|(y, offset0)| {
+        m.add_wall(&WallSpec { a: (2.0, y), b: (6.0, y), level, base_offset: 0.0, height, wall_type, offset0 }).unwrap()
+    })
+}
+
+#[test]
+fn a_wall_off_its_axis_under_a_slope_has_the_volume_under_its_middle() {
+    let mut s = Sheet::default();
+    let (mut m, l) = model();
+    let under = sloped_slab(&mut m, l);
+    let ids = thick_walls(&mut m, l, 6.0, [4.0, 6.0]);
     for (&w, mid) in ids.iter().zip([4.0, 6.2]) {
         let q = sum(&m, "SELECT SUM(volume) FROM wall_qty WHERE wall=?1", w);
         s.line(&format!("under a sloped slab, wall {w} volume"), q, Some(solid(&m, "wall", w)), Some(4.0 * 0.4 * under(mid)));
     }
+    let (mut m, l) = model();
+    let ring = rect(0.0, 0.0, 10.0, 8.0);
+    let slab_type = m.add_slab_type("R", &[layer(0.2)]).unwrap();
+    let slopes = vec![Some(35.0), None, Some(35.0), None];
+    let kind = RoofKind::Footprint { ring, slopes, mansard: None };
+    let roof = m.add_roof(&RoofSpec { level: l, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+    let g = m.roof_geometry(roof).unwrap();
+    let ids = thick_walls(&mut m, l, 9.0, [1.0, 2.0]);
+    for (&w, mid) in ids.iter().zip([1.0, 2.2]) {
+        let q = sum(&m, "SELECT SUM(volume) FROM wall_qty WHERE wall=?1", w);
+        let hand = 4.0 * 0.4 * g.underside_at(v2(4.0, mid), 0.2).unwrap();
+        s.line(&format!("under a gable roof, wall {w} volume"), q, Some(solid(&m, "wall", w)), Some(hand));
+    }
+    s.done();
+}
+
+#[test]
+#[ignore = "known, 2.1.5: the top of a wall under a slope is level across its thickness"]
+fn a_wall_under_a_sloped_slab_follows_it_over_its_thickness() {
+    let (mut m, l) = model();
+    let under = sloped_slab(&mut m, l);
+    let ids = thick_walls(&mut m, l, 6.0, [4.0, 6.0]);
     for (w, bodies) in ids.iter().zip(crate::roof_wall_tips_tests::drawn(&m, &ids, false)) {
         let gaps = bodies.iter().flat_map(|b| &b.positions).filter(|p| p.z > 1.0).map(|p| p.z - under(p.y));
         let (lo, hi) = gaps.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), g| (lo.min(g), hi.max(g)));
-        if lo < -1e-3 || hi > 1e-3 {
-            s.0.push(format!("wall {w}: its top is {lo} to {hi} m off the underside of the slab"));
-        }
+        assert!(lo > -1e-3 && hi < 1e-3, "wall {w}: its top is {lo} to {hi} m off the underside of the slab");
     }
-    s.done();
 }
