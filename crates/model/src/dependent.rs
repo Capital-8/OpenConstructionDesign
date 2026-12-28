@@ -153,17 +153,6 @@ impl Model {
         let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         Ok(v)
     }
-
-    /// Sheet `sheet` has the plan of `level` cropped to `crop` from a dependent view: the plan's
-    /// own crop region does not limit it. For callers that have the definition and not the row.
-    pub fn is_dependent_crop(&self, sheet: i64, level: i64, crop: [f64; 4]) -> Result<bool, Error> {
-        Ok(self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM viewport WHERE dependent IS NOT NULL AND sheet=?1 AND level=?2
-                AND cx0=?3 AND cy0=?4 AND cx1=?5 AND cy1=?6)",
-            params![sheet, level, crop[0], crop[1], crop[2], crop[3]],
-            |r| r.get(0),
-        )?)
-    }
 }
 
 #[cfg(test)]
