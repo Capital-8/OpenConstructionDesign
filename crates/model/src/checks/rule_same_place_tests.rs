@@ -64,9 +64,14 @@ impl Site {
 
     /// (message, element ids) of every finding about walls in one place.
     fn found(&self) -> Vec<(&'static str, Vec<i64>)> {
-        let rule = rules().iter().find(|r| r.id() == "duplicates").unwrap();
+        self.told_by(&["duplicates"])
+    }
+
+    fn told_by(&self, ids: &[&str]) -> Vec<(&'static str, Vec<i64>)> {
         let mut out = vec![];
-        rule.run(&self.m, &CheckScope::All, &mut out).unwrap();
+        for rule in rules().iter().filter(|r| ids.contains(&r.id())) {
+            rule.run(&self.m, &CheckScope::All, &mut out).unwrap();
+        }
         out.iter()
             .map(|f| (f.msg_key, f.elements.iter().map(|e| e.1).collect()))
             .collect()
@@ -174,39 +179,48 @@ fn a_wall_within_an_opening_shares_no_volume() {
     assert_eq!(s.found(), []);
 }
 
-/// Findings for a wall a→b beside a wall with a door from 2.0 to 2.9 along x.
-fn at_door(a: (f64, f64), b: (f64, f64)) -> Vec<(&'static str, usize)> {
+/// What both rules that look at walls in doors say of a wall a→b beside a wall with a door from
+/// 2.0 to 2.9 along x.
+fn at_door(a: (f64, f64), b: (f64, f64)) -> Vec<&'static str> {
     let mut s = site();
     let host = s.wall((0.0, 0.0), (5.0, 0.0));
     let door = s.opening(host, "door", 2.0, 0.9, 2.1);
     let other = s.wall(a, b);
-    s.found()
-        .into_iter()
-        .map(|(key, ids)| {
-            if key == "ai.check.wall_in_door" {
-                assert_eq!(ids, [other, door]);
-            }
-            (key, ids.len())
-        })
-        .collect()
+    let told = s.told_by(&["duplicates", "opening_overlap"]);
+    for (key, ids) in &told {
+        let pair = if *key == "ai.check.wall_overlap" { [host, other] } else { [door, other] };
+        assert_eq!(ids[..], pair, "{key}");
+    }
+    told.into_iter().map(|t| t.0).collect()
 }
 
 #[test]
-fn a_wall_standing_in_a_door_is_told() {
-    let told = [("ai.check.wall_in_door", 2)];
-    assert_eq!(at_door((2.45, -1.0), (2.45, 1.0)), told, "across");
-    assert_eq!(at_door((2.45, 0.1), (2.45, 2.0)), told, "against the face");
-    assert_eq!(
-        at_door((1.92, 0.0), (1.92, 2.0)),
-        told,
-        "2 cm into the width"
-    );
-    assert_eq!(at_door((1.9, 0.0), (1.9, 2.0)), [], "flush with the reveal");
-    assert_eq!(at_door((2.45, 0.2), (2.45, 2.0)), [], "clear of the face");
-    assert_eq!(at_door((2.0, 0.2), (2.9, 0.2)), [], "a second leaf");
-    // along, in the opening: its part above the head is in the host body too
-    let both = [("ai.check.wall_overlap", 2), ("ai.check.wall_in_door", 2)];
-    assert_eq!(at_door((2.2, 0.0), (2.7, 0.0)), both);
+fn a_wall_standing_in_a_door_is_told_once() {
+    let across = ["ai.check.wall_across_opening"];
+    assert_eq!(at_door((2.45, -1.0), (2.45, 1.0)), across, "across");
+    assert_eq!(at_door((2.45, 0.1), (2.45, 2.0)), across, "against the face");
+    assert_eq!(at_door((1.95, 0.0), (1.95, 2.0)), across, "5 cm into the width");
+    assert_eq!(at_door((2.2, 0.0), (3.2, 0.05)), across, "3 degrees off the host");
+    assert_eq!(at_door((2.2, 0.0), (2.7, 0.0)), ["ai.check.wall_overlap"], "along, in the host body above the head");
+    let none: [&str; 0] = [];
+    assert_eq!(at_door((1.9, 0.0), (1.9, 2.0)), none, "flush with the reveal");
+    assert_eq!(at_door((2.45, 0.2), (2.45, 2.0)), none, "clear of the face");
+    assert_eq!(at_door((2.0, 0.2), (2.9, 0.2)), none, "a second leaf");
+}
+
+#[test]
+fn a_wall_of_the_storey_below_standing_in_a_door_is_told_once() {
+    // a door on the upper storey, a wall across it from the lower one, ending `height` up
+    let told = |height: f64| {
+        let mut s = site();
+        let host = s.tall((0.0, 0.0), (5.0, 0.0), s.high, 3.0);
+        let door = s.opening(host, "door", 2.0, 0.9, 2.1);
+        let below = s.tall((2.45, -1.0), (2.45, 1.0), s.low, height);
+        (s.told_by(&["duplicates", "opening_overlap"]), vec![door, below])
+    };
+    let (found, pair) = told(4.0);
+    assert_eq!(found, [("ai.check.wall_across_opening", pair)]);
+    assert_eq!(told(3.0).0, [], "it ends under the door");
 }
 
 #[test]
