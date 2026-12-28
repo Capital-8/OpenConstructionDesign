@@ -1581,10 +1581,12 @@ impl EditorApp {
             height
         };
         let min_h = PanelId::DataTable.min_size().y;
-        let max_h = table_max_h(ctx.available_rect().height(), ctx.screen_rect().height(), min_h);
+        let avail = ctx.available_rect().height();
+        let rows_h = table_rows_h(avail, min_h);
+        let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(rows_h);
         let panel = egui::TopBottomPanel::bottom(PanelId::DataTable.egui_id())
             .resizable(true)
-            .default_height(start_h.min(max_h))
+            .default_height(if self.prefs.table_height > 0.0 { start_h } else { start_h.max(rows_h) }.min(max_h))
             .min_height(min_h)
             .max_height(max_h)
             .frame(
@@ -3166,6 +3168,46 @@ pub(crate) const VIEW_MIN_SHARE: f32 = 0.4;
 /// `VIEW_MIN_SHARE` of the `window` for the views; never below the table's own minimum.
 pub(crate) fn table_max_h(avail: f32, window: f32, min: f32) -> f32 {
     (avail - VIEW_MIN_SHARE * window).max(min)
+}
+
+/// The height with tabs, actions, header, filters and some rows of the table.
+const TABLE_ROWS_H: f32 = 250.0;
+/// What a low window keeps for the view above the table.
+const VIEW_FLOOR_H: f32 = 120.0;
+
+/// The height the table takes on a low window so that it still shows rows.
+pub(crate) fn table_rows_h(avail: f32, min: f32) -> f32 {
+    TABLE_ROWS_H.min(avail - VIEW_FLOOR_H).max(min)
+}
+
+#[cfg(test)]
+mod table_room_tests {
+    /// Screens 1024x640, 1280x800 and 1366x768 at 100, 125 and 150 %, in points.
+    #[test]
+    fn a_schedule_shows_rows_on_every_common_screen() {
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            for (w, h) in [(1024.0, 640.0), (1280.0, 800.0), (1366.0, 768.0)] {
+                for scale in [1.0, 1.25, 1.5] {
+                    let size = egui::vec2(w / scale, h / scale);
+                    let mut a = crate::layout_contract::app_in(lang);
+                    let (ctx, mut th) = crate::layout_contract::driven_ctx();
+                    assert!(a.run("view.schedule"));
+                    let id = egui::Id::new("ddc.table.probe");
+                    for _ in 0..8 {
+                        let screen = (size.x, size.y);
+                        crate::layout_contract::pass_on(&ctx, &mut th, id, screen, vec![], &mut |c| a.ui(c, None));
+                    }
+                    let table = egui::containers::panel::PanelState::load(&ctx, ddc_ui::workspace::PanelId::DataTable.egui_id().into())
+                        .expect("the table is shown")
+                        .rect;
+                    // below the bars a window of 500 points has under 370 left, the view keeps 120
+                    let want = if size.y >= 600.0 { super::TABLE_ROWS_H } else { 130.0 };
+                    assert!(table.height() >= want - 1.0, "{lang:?} {size:?}: table {}", table.height());
+                    assert!(table.top() > 100.0, "{lang:?} {size:?}: no room left above the table");
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
