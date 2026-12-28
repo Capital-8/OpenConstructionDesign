@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Eski bir yöntemle hesaplandı: {names}. Tarifi yeniden çalıştırın: kesitler ve sonuç değişebilir.",
  "ai_checks.check.measure": "ölçülen {value}, sınır {limit}",
  "ai_checks.check.cap": "{total} bulgudan {shown} tanesi gösteriliyor. Önce hatalar gelir: düzeltin ve yeniden çalıştırın.",
  "ai_checks.check.run_again": "Yeniden çalıştır",

@@ -82,6 +82,7 @@
 "ai.tool.pointcloud_place": "68fef0e4",
 "ai.tool.pointcloud_toggle": "bdb84637",
 "ai.tool.set_loads": "0679eca0",
+"ai_checks.older_method": "495e65dd",
 "ai_limits.attach_files_desc": "49bb7b60",
 "ai_limits.attach_total_desc": "cceac703",
 "ai_limits.copies_desc": "76180778",

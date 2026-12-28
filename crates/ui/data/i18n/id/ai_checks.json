@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Dihitung dengan metode lama: {names}. Jalankan ulang resep: penampang dan hasilnya dapat berubah.",
  "ai_checks.check.measure": "terukur {value}, batas {limit}",
  "ai_checks.check.cap": "Menampilkan {shown} dari {total} temuan. Galat ditampilkan lebih dulu: perbaiki lalu jalankan lagi.",
  "ai_checks.check.run_again": "Jalankan lagi",

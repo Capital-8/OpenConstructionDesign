@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Beräknat med en äldre metod: {names}. Kör receptet igen: tvärsnitt och resultat kan ändras.",
  "ai_checks.check.measure": "mätt {value}, gräns {limit}",
  "ai_checks.check.cap": "Visar {shown} av {total} fynd. Fel visas först: rätta dem och kör på nytt.",
  "ai_checks.check.run_again": "Kör igen",
