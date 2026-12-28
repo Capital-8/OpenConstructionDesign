@@ -286,7 +286,8 @@ fn control_example_foot_plate() {
 fn anchors_take_all_that_ends_at_the_foot() {
     let at = [(-0.15, -0.15), (0.15, -0.15), (0.15, 0.15), (-0.15, 0.15)].map(|(x, y)| v3(x, y, 0.0));
     let flanges = [-0.1, 0.1].map(|x| v3(x, -0.1, 0.0));
-    let c = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &flanges, (0.006, 0.2));
+    let mut c = by_hand(ConnKind::FootPlate, &at, v3(0.0, 0.0, 1.0), (0.02, 0.05), &flanges, (0.006, 0.2));
+    c.bolts.iter_mut().for_each(|b| b.1.anchor = true);
     // the column is pressed, a brace at the same foot lifts and pushes
     let column = act(0, V3::default(), v3(0.0, 0.0, 1.0), v3(0.0, 0.0, -20e3), V3::default());
     let own = check_loaded(&c, &[column], &PAPER)[0].clone();
