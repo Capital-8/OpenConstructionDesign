@@ -38,8 +38,6 @@ const INERT: &[&str] = &[
     // joints only constrain; a drive moves `comp` rows, which regenerate as usual
     "asm_joint",
     "elem_type",
-    "elem_phase",
-    "phase",
     "view_phase",
     "prop",
     "param",
@@ -110,6 +108,7 @@ pub(crate) const DERIVED: &[&str] = &[
     "slab_qty",
     "member_qty",
     "roof_qty",
+    "roof_core_qty",
     "struct_qty",
     "struct_issue",
     "ceiling_qty",
@@ -265,6 +264,11 @@ impl LevelCache {
             pieces: r.pieces,
             overlaps: r.overlaps,
         }
+    }
+
+    fn load(db: &Connection, level: i64, elevation: f64) -> Result<Self, Error> {
+        let w = crate::walls::level_walls(db, level, elevation)?;
+        Ok(Self { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces })
     }
 }
 
@@ -582,7 +586,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     let st = crate::perf::span("regen.full.structure");
     let (members, joins, slabs, taken) = crate::structure::regenerate(db, &layers, &fresh)?;
     drop(st);
-    crate::roofs::regenerate(db)?;
+    crate::roofs::regenerate(db, |l| levels.iter().find(|r| r.polys.0 == l).map(|r| &r.pieces))?;
     let recs: Vec<MemberRec> = if idx.is_some() {
         members
             .iter()
@@ -629,6 +633,8 @@ struct Plan {
     moved: BTreeSet<i64>,
     /// Changed columns, old and new position: the affected walls take their deduction anew.
     col_hits: Vec<([f64; 4], (f64, f64))>,
+    /// A phase changed: which walls stand in a roof's lining is asked anew.
+    lining: bool,
     room_levels: BTreeSet<i64>,
     rooms: BTreeSet<i64>,
     /// Slabs with changed rows.
@@ -678,7 +684,7 @@ impl Plan {
             if inert(t) {
                 continue;
             }
-            if ids.contains(&crate::changes::WHOLE) {
+            if ids.contains(&crate::changes::WHOLE) && t != "elem_phase" {
                 // a batch too long for the tracker to list: connections rebuild only where their
                 // key changed, so all of them (and those with issues left) stand for the list
                 if t != "steel_conn" {
@@ -708,6 +714,15 @@ impl Plan {
                 "railing" => p.rails.extend(ids),
                 "railing_vertex" => points.extend(ids),
                 "steel_conn" => p.conns.extend(ids),
+                // a demolished wall gives the roof its lining back
+                "phase" => p.lining = true,
+                "elem_phase" => {
+                    let mut kind = db.prepare_cached("SELECT kind FROM elem_phase WHERE rowid=?1")?;
+                    for id in ids {
+                        let k: Option<String> = kind.query_row([id], |r| r.get(0)).optional()?;
+                        p.lining |= k.map_or(true, |k| k == "wall" || k == "roof");
+                    }
+                }
                 _ => return Ok(None),
             }
         }
@@ -946,8 +961,17 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
         let walls: Vec<&[WallLayer]> = layers.iter().map(|l| &l[..]).collect();
         crate::structure::apply(db, &mut built, &plans, &walls, &sub, &cut, Some(&p.redo))?;
     }
-    if geo_changed && exists(db, "roof")? {
-        crate::roofs::regenerate(db)?;
+    if (geo_changed || p.lining) && exists(db, "roof")? {
+        let need = crate::lining::levels(db)?;
+        for (l, e) in crate::walls::levels(db)? {
+            if need.contains(&l) && !idx.levels.contains_key(&l) {
+                // a level whose walls cannot be built leaves the lining whole, not the edit undone
+                if let Ok(c) = LevelCache::load(db, l, e) {
+                    idx.levels.insert(l, c);
+                }
+            }
+        }
+        crate::roofs::regenerate(db, |l| idx.levels.get(&l).map(|c| &c.pieces))?;
     }
     let inv = if ext {
         if built.is_empty() {
@@ -1096,11 +1120,7 @@ fn load_levels(db: &Connection, idx: &mut Index, hits: &[([f64; 4], (f64, f64))]
         // a sloped or stepped bottom or top may pass the row's own: a storey of slack
         let (Some(lo), Some(hi)) = (lo.map(|z| e + z - 3.0), hi.map(|z| e + z + 3.0)) else { continue };
         if hits.iter().any(|(_, z)| z.0 <= hi && lo <= z.1) {
-            let w = crate::walls::level_walls(db, l, e)?;
-            idx.levels.insert(
-                l,
-                LevelCache { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces },
-            );
+            idx.levels.insert(l, LevelCache::load(db, l, e)?);
         }
     }
     Ok(())

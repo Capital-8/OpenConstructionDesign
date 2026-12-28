@@ -9,7 +9,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// (child table, column, parent table)
-const REFS: [(&str, &str, &str); 109] = [
+const REFS: [(&str, &str, &str); 110] = [
     ("wall", "level", "level"),
     ("curtain_wall", "level", "level"),
     ("curtain_panel", "cw", "curtain_wall"),
@@ -50,6 +50,7 @@ const REFS: [(&str, &str, &str); 109] = [
     ("roof", "stype", "slab_type"),
     ("roof_vertex", "roof", "roof"),
     ("roof_qty", "roof", "roof"),
+    ("roof_core_qty", "roof", "roof"),
     ("wall", "top_roof", "roof"),
     ("grid", "base_level", "level"),
     ("grid", "top_level", "level"),
@@ -131,7 +132,7 @@ pub(crate) fn all_refs() -> Vec<(&'static str, &'static str, &'static str)> {
 }
 
 /// Children that are deleted together with their owner and therefore do not block deletion.
-const OWNED: [&str; 42] = [
+const OWNED: [&str; 43] = [
     "railing_host",
     "scope_on",
     "zone_room",
@@ -162,6 +163,7 @@ const OWNED: [&str; 42] = [
     "railing_qty",
     "roof_vertex",
     "roof_qty",
+    "roof_core_qty",
     "curtain_panel",
     "wall_type_layer",
     "slab_type_layer",

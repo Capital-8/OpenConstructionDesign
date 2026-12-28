@@ -3,6 +3,15 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.5
+
+### Walls, roofs and quantities
+
+**Quantities of existing projects can change** when the roof or its walls are next edited or recalculated.
+
+- The layers of a roof below its structure stop at the cores of the walls that stand in them and are no longer counted there a second time. A roof whose pitches need a mitre keeps its drawn body; its quantities are cut.
+- Tiles and other thin coverings are no longer taken as the structure of a roof: wall cores no longer run through the insulation up to them.
+
 ## 2.1.4 (2026-12-28)
 
 ### New

@@ -2414,6 +2414,7 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
         "roof" => &[
             "SELECT * FROM roof WHERE id=?1",
             "SELECT * FROM roof_vertex WHERE roof=?1 ORDER BY idx",
+            "SELECT * FROM roof_core_qty WHERE roof=?1",
             "SELECT * FROM slab_type_layer ORDER BY stype,pos",
         ],
         "col" | "beam" => &[

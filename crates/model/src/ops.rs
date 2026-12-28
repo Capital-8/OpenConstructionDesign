@@ -603,7 +603,9 @@ impl Model {
         crate::struct_ext::clear_stash();
         let headroom = self.well_headroom(kind)?;
         let derives = crate::derives(kind) || self.moves_wells(kind)?;
-        if derives {
+        // a phase edit moves nothing, only which walls stand in the lining of a roof
+        let recount = derives || crate::lining::follows(&self.db, kind)?;
+        if recount {
             self.cold_index()?;
         }
         let tx = scope(&mut self.db)?;
@@ -749,7 +751,7 @@ impl Model {
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first
-        let held = derives
+        let held = recount
             && self.regen.held
             && !crate::constraints::any_dist(&tx)?;
         let inv = if held {
@@ -757,7 +759,7 @@ impl Model {
             self.regen.owed = true;
             crate::regen::mark_owed(&tx)?;
             inv
-        } else if derives {
+        } else if recount {
             let _r = crate::perf::span("model.op.regen");
             crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(inv)
         } else {
@@ -773,13 +775,13 @@ impl Model {
             new: None,
         };
         log(&tx, kind, element, meta, &inv)?;
-        crate::regen::seal(&tx, &self.regen, derives && !held)?;
+        crate::regen::seal(&tx, &self.regen, recount && !held)?;
         if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
         tx.commit()?;
-        if derives {
+        if recount {
             self.regen.promote(self.change_head());
         }
         self.adopt_struct();
