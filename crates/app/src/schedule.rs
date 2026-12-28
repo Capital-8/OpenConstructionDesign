@@ -413,6 +413,13 @@ pub fn count(ed: &Editor, cat: Cat) -> usize {
 }
 
 /// Category table from the editor's current level (SI units; display via `fmt`).
+/// A door's or window's mark as its tag and the drawing set show it ("" when none).
+fn mark_of(ed: &Editor, id: i64) -> String {
+    ed.model
+        .mark(ddc_model::TagHost::Opening(id))
+        .unwrap_or_default()
+}
+
 pub fn build(ed: &Editor, cat: Cat) -> Table {
     build_in(ed, cat, crate::start_lang())
 }
@@ -800,8 +807,6 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
         Cat::Doors | Cat::Windows => {
             cols = base_cols(cat, lang).expect("openings have base columns");
             let door = cat == Cat::Doors;
-            // the number as the tag and the drawing set show it ("" when none), read once
-            let marks = ed.model.opening_marks().unwrap_or_default();
             for o in openings
                 .iter()
                 .filter(|o| o.kind == if door { OpKind::Door } else { OpKind::Window })
@@ -812,7 +817,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                     sub: 0,
                     vals: vec![
                         n(o.id as f64),
-                        t(marks.get(&o.id).cloned().unwrap_or_default()),
+                        t(mark_of(ed, o.id)),
                         n(o.wall as f64),
                         n(o.width),
                         n(o.height),
