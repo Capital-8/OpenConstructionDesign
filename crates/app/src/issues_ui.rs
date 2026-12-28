@@ -26,6 +26,8 @@ use ddc_ui::widgets::{self, TextField};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText};
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 pub const LIST_COMMAND: &str = "data.issues";
 pub const NEW_COMMAND: &str = "data.issue_new";
@@ -1454,8 +1456,38 @@ fn export(app: &mut EditorApp, st: &mut State, v: BcfVersion) {
         return;
     };
     st.report.clear();
-    let c = &app.sh.cat;
-    st.info = Some(match bcf::export_file(&app.ed.model, None, v, &path) {
+    if !app.ed.bg {
+        let r = bcf::export_file(&app.ed.model, None, v, &path).map_err(|e| e.to_string());
+        st.info = Some(exported(&app.sh.cat, r, &path));
+        return;
+    }
+    let total = app.ed.model.topic_list(None).map_or(0, |t| t.len());
+    let count = Arc::new(AtomicUsize::new(0));
+    let (got, shown) = (count.clone(), path.clone());
+    crate::export_job::start_file(
+        app,
+        path,
+        total,
+        move |ed, c, to| {
+            let tick = |done: usize, all: usize| {
+                c.set_total(all as u64);
+                c.set(done as u64);
+                !c.is_cancelled()
+            };
+            let n = bcf::export_file_ticked(&ed.model, None, v, to, &tick).map_err(|e| e.to_string())?;
+            got.store(n, Ordering::Relaxed);
+            Ok(())
+        },
+        move |a, r| {
+            let done = exported(&a.sh.cat, r.map(|()| count.load(Ordering::Relaxed)), &shown);
+            ST.with(|s| s.borrow_mut().info = Some(done));
+        },
+    );
+}
+
+/// The line under the window after a BCF export.
+fn exported(c: &ddc_ui::i18n::Catalog, r: Result<usize, String>, path: &std::path::Path) -> (bool, String) {
+    match r {
         Ok(n) => (
             false,
             c.tf(
@@ -1463,11 +1495,8 @@ fn export(app: &mut EditorApp, st: &mut State, v: BcfVersion) {
                 &[("n", &n.to_string()), ("path", &path.display().to_string())],
             ),
         ),
-        Err(e) => (
-            true,
-            c.tf("issues.bcf.export_failed", &[("error", &e.to_string())]),
-        ),
-    });
+        Err(e) => (true, c.tf("issues.bcf.export_failed", &[("error", &e)])),
+    }
 }
 
 /// `--ui-shot` step `issues-demo list|detail|form|bad`: a few issues with assignees and due dates,

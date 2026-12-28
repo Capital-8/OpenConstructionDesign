@@ -443,6 +443,16 @@ fn stand_in_camera(m: &Model, t: &Topic) -> Result<Viewpoint, BcfError> {
 
 /// Writes the issues (`ids`, or all when `None`) as a BCF zip.
 pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec<u8>, BcfError> {
+    export_bytes_ticked(m, ids, v, &|_, _| true)
+}
+
+/// [`export_bytes`] telling `tick` (issues written, all) before each issue; false stops it.
+pub(super) fn export_bytes_ticked(
+    m: &Model,
+    ids: Option<&[i64]>,
+    v: BcfVersion,
+    tick: &dyn Fn(usize, usize) -> bool,
+) -> Result<Vec<u8>, BcfError> {
     let topics: Vec<Topic> = match ids {
         Some(ids) => ids.iter().map(|i| m.topic_get(*i)).collect::<Result<_, _>>()?,
         None => m.topic_all()?,
@@ -483,6 +493,9 @@ pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec
     }
     let mut used = BTreeSet::new();
     for (i, t) in topics.iter().enumerate() {
+        if !tick(i, topics.len()) {
+            return Err(BcfError::Io(std::io::Error::other("cancelled")));
+        }
         let mut dir = folder_name(&guid_out(&t.guid, v), i);
         while !used.insert(dir.clone()) {
             dir.push('x');
