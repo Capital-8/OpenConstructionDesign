@@ -59,6 +59,5 @@
  "project.repair.also": "Đã xóa cùng với chúng: {list}.",
  "project.repair.checking": "Đang tìm số bị hỏng…",
  "project.repair.unchecked": "Số nằm trong trường JSON hoặc văn bản và trường tùy chọn để trống không được kiểm tra.",
- "project.outside_kept": "Một chương trình khác đã thay đổi tệp dự án. Phiên bản đó được giữ lại với tên {name}.",
- "project.outside_not_kept": "Một chương trình khác đã thay đổi tệp dự án và không thể sao riêng phiên bản đó: việc lưu sẽ thay thế nó. {why}"
+ "project.outside_kept": "Một chương trình khác đã thay đổi tệp dự án. Phiên bản đó được giữ lại với tên {name}."
 }
