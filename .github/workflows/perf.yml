@@ -108,11 +108,21 @@ jobs:
           save-if: false
       - name: tests
         run: cargo test -q --locked -p ddc-app --test app_ai_b drawing_set
+      - name: tables test
+        run: cargo test -q --locked -p ddc-app --test app_ai_b one_schedule_on_two
       - name: red control language
         run: |
           git checkout -q a5fd4a5d7 -- crates/app/src/ai/plan.rs
           cargo test -q --locked -p ddc-app --test app_ai_b an_asked_language > red.log 2>&1 || true
           grep -q "test result: FAILED" red.log && echo "RED as expected: language" || { tail -n 30 red.log; exit 1; }
+      - name: red control tables
+        if: always()
+        run: |
+          git checkout -q HEAD -- crates
+          sed -i 's|let key = ddc_io::words::sheet_table_key(k);|let key = k.to_string();|;s|&ddc_io::words::sheet_table_key(k)|k|' crates/app/src/sheet_view.rs crates/app/src/sheet_view/print.rs
+          sed -i 's|&crate::words::sheet_table_key(k)|k|' crates/io/src/sheets/dwg_model.rs
+          cargo test -q --locked -p ddc-app --test app_ai_b one_schedule_on_two > red2.log 2>&1 || true
+          grep -q "test result: FAILED" red2.log && echo "RED as expected: tables" || { tail -n 30 red2.log; exit 1; }
   budgets:
     name: perf budgets (release)
     if: false
