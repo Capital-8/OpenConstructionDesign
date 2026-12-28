@@ -124,6 +124,7 @@ impl eframe::App for WebApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.app.input_frames.apply(ctx, raw);
         crate::plan_view::tab_guard(&self.app, ctx, raw);
+        crate::list_click::guard(ctx, raw);
         let Some(dpr) = web_sys::window().map(|w| w.device_pixel_ratio()) else { return };
         let css = (f64::from(self.canvas.client_width()), f64::from(self.canvas.client_height()));
         let have = (self.canvas.width(), self.canvas.height());

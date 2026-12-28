@@ -22,6 +22,7 @@ pub mod render_look;
 pub mod render_panel;
 mod all_langs;
 pub mod link;
+pub mod list_click;
 #[cfg(test)]
 mod app2_fx;
 #[cfg(test)]

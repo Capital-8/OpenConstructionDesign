@@ -807,6 +807,7 @@ impl eframe::App for Window {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.0.input_frames.apply(ctx, raw);
         ddc_app::plan_view::tab_guard(&self.0, ctx, raw);
+        ddc_app::list_click::guard(ctx, raw);
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {

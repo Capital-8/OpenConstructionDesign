@@ -2142,6 +2142,7 @@ impl EditorApp {
                 if !v.is_positive() {
                     return;
                 }
+                crate::list_click::note_view(ui.ctx(), v);
                 ui.scope_builder(egui::UiBuilder::new().max_rect(v), |ui| {
                     ui.set_clip_rect(v);
                     match preview {
@@ -2160,6 +2161,7 @@ impl EditorApp {
                 });
                 return;
             }
+            crate::list_click::note_view(ui.ctx(), r);
             ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
                 ui.set_clip_rect(r);
                 if panes_on {
