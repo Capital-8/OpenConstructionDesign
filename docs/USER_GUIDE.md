@@ -33,8 +33,8 @@ command palette (**Ctrl+K**). **F1** opens help. Press **Esc** twice to leave an
 ## Walls, floors, roofs and other building elements
 
 - **Wall:** click points to draw a chain; type a length or angle while drawing to enter exact
-  values. Snaps and alignment guides follow existing geometry. **Wall by room outline**
-  creates walls around a closed outline. Wall types define layers; corners and T-joins are
+  values. Snaps and alignment guides follow existing geometry. **Rectangle of walls**
+  draws four walls from two opposite corners. Wall types define layers; corners and T-joins are
   cleaned up automatically.
 - **Door / Window / Wall opening:** pick a host wall and a position.
 - **Floor / Ceiling / Roof:** sketch a boundary or pick walls. Roofs support slopes per edge;
