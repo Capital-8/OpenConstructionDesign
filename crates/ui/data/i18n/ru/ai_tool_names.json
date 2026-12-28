@@ -110,7 +110,7 @@
  "ai.tool.mate_connectors": "Сопрягаю соединители",
  "ai.tool.insert_mep_fitting": "Вставляю фитинг",
  "ai.tool.edit_circuit": "Правлю цепь",
- "ai.tool.panel_schedule": "Строю щитовую ведомость",
+ "ai.tool.panel_schedule": "Строю спецификацию щита",
  "ai.tool.family_find": "Ищу семейства",
  "ai.tool.family_read": "Читаю семейство",
  "ai.tool.family_reference": "Читаю справку по семействам",
@@ -160,6 +160,6 @@
  "ai.tool.convert_coordinates": "Пересчитываю координаты",
  "ai.tool.set_loads": "Задаю нагрузки",
  "ai.tool.list_loads": "Читаю нагрузки",
-  "ai.tool.list_clashes": "Читаю группы пересечений",
-  "ai.tool.review_clashes": "Готовлю разбор пересечений"
+ "ai.tool.list_clashes": "Читаю группы коллизий",
+ "ai.tool.review_clashes": "Готовлю разбор коллизий"
 }

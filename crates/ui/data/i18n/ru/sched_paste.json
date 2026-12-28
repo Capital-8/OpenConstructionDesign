@@ -5,7 +5,7 @@
  "sched_edit.filled_skipped": "Заполнено ячеек: {n}, пропущено {k}: {why}",
  "sched_edit.why_ro": "только чтение: {n}",
  "sched_edit.why_bad": "неверное значение: {n}",
- "sched_edit.no_cell": "Сначала щёлкните ячейку ведомости",
+ "sched_edit.no_cell": "Сначала щёлкните ячейку спецификации",
  "sched_edit.nothing": "Нечего записывать",
  "sched_edit.not_refreshed": "Записано, вид не обновился: {e}",
  "sched_edit.failed": "не изменено: {e}",
