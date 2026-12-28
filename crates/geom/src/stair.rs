@@ -79,6 +79,25 @@ pub enum StairError {
     },
 }
 
+impl std::fmt::Display for StairError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            StairError::Input(why) => f.write_str(why),
+            StairError::Comfort { riser, tread, value } => write!(
+                f,
+                "2 x riser + tread = {value:.3} m is outside the allowed {:.2}..{:.2} m (riser {riser:.3}, tread {tread:.3}); \
+                 change the tread or the riser height",
+                COMFORT.0, COMFORT.1
+            ),
+            StairError::Split { first, total } => write!(
+                f,
+                "each flight needs 2 risers or more: {first} of {total} risers are in the first flight; \
+                 change the split, make the stair straight or lower the riser height"
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Flight {
     /// Lower-left corner (on the first riser line).
@@ -201,7 +220,12 @@ impl StairDef {
         }
         let r = self.height / n as f64;
         if let Shape::Spiral { radius, core, turn } = self.shape {
-            if !(core > 0.0 && radius > core && turn > 0.0 && radius.is_finite() && turn.is_finite()) {
+            if !(core > 0.0
+                && radius > core
+                && turn > 0.0
+                && radius.is_finite()
+                && turn.is_finite())
+            {
                 return Err(StairError::Input("spiral: 0 < core < radius and turn > 0"));
             }
         }
@@ -270,7 +294,10 @@ impl StairDef {
                         let a1 = a0 + theta;
                         let mut ring = arc(radius, a0, a1);
                         ring.extend(arc(core, a1, a0));
-                        Landing { ring: ring.pipe_ccw(), top: z0 + r * (i + 1) as f64 }
+                        Landing {
+                            ring: ring.pipe_ccw(),
+                            top: z0 + r * (i + 1) as f64,
+                        }
                     })
                     .collect()
             }
@@ -362,45 +389,88 @@ impl Stair {
         self.thickness * (1.0 + self.slope().powi(2)).sqrt()
     }
 
+    /// Whether the flight starts on a landing, and whether it ends at one.
+    fn at_landings(&self, f: &Flight) -> (bool, bool) {
+        let at = |z: f64| self.landings.iter().any(|l| (l.top - z).abs() < 1e-9);
+        (at(f.z0), at(f.z0 + self.riser * f.risers as f64))
+    }
+
+    /// The part of the flight under the landing it ends at: (length, underside of the landing above
+    /// the flight bottom). The last tread lies one riser below the landing, so without it the two
+    /// touch only where the landing is thicker than a riser.
+    fn under_landing(&self, f: &Flight) -> Option<(f64, f64)> {
+        let top = self.riser * f.treads() as f64;
+        let under = top + self.riser - self.thickness;
+        if !self.at_landings(f).1 || under <= 1e-9 {
+            return None;
+        }
+        let depth = match self.shape {
+            Shape::U { .. } => self.landing_depth,
+            _ => f.width,
+        };
+        let long = ((under - top + self.waist()) / self.slope()).min(depth);
+        (long > 1e-9).then_some((long, under))
+    }
+
+    /// Plan ring of the whole flight, with its part under a landing; the walked part is [`Flight::ring`].
+    pub fn flight_ring(&self, f: &Flight) -> Vec<V2> {
+        let under = self.under_landing(f).map_or(0.0, |u| u.0);
+        let l = self.tread * f.treads() as f64 + under;
+        let (s, d, r) = (f.start, f.dir, f.right() * f.width);
+        vec![s, s + r, s + r + d * l, s + d * l].pipe_ccw()
+    }
+
     /// Flight profile (u, z measured from the flight bottom), counter-clockwise.
     pub fn flight_profile(&self, f: &Flight) -> Vec<(f64, f64)> {
         let (r, t) = (self.riser, self.tread);
         let m = f.treads();
-        let l = t * m as f64;
-        let top = r * m as f64;
-        let dv = self.waist();
-        let u0 = dv / self.slope();
-        let mut p = if u0 < l && top - dv > 0.0 {
-            vec![(0.0, 0.0), (u0, 0.0), (l, top - dv)]
-        } else {
-            vec![(0.0, 0.0), (l, 0.0)]
-        };
+        let (l, top) = (t * m as f64, r * m as f64);
+        let mut p = self.flight_bottom(f);
+        if let Some((long, under)) = self.under_landing(f) {
+            p.extend([(l + long, under), (l, under)]);
+        }
         p.push((l, top));
         for i in (1..m).rev() {
             p.push((t * i as f64, r * (i + 1) as f64));
             p.push((t * i as f64, r * i as f64));
         }
         p.push((0.0, r));
+        p.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9);
         p
     }
 
     /// Flight top for sections: polyline (u, h) with vertical risers.
     pub fn flight_top(&self, f: &Flight) -> Vec<(f64, f64)> {
         let (r, t) = (self.riser, self.tread);
+        let l = t * f.treads() as f64;
         let mut p = vec![(0.0, r)];
         for i in 1..f.treads() {
             p.push((t * i as f64, r * i as f64));
             p.push((t * i as f64, r * (i + 1) as f64));
         }
-        p.push((t * f.treads() as f64, r * f.treads() as f64));
+        p.push((l, r * f.treads() as f64));
+        if let Some((long, under)) = self.under_landing(f) {
+            p.extend([(l, under), (l + long, under)]);
+        }
         p
     }
 
-    /// Flight underside for sections: polyline (u, h).
+    /// Flight underside for sections: polyline (u, h). A flight from a landing starts at the
+    /// underside of the landing, one from the floor on the floor.
     pub fn flight_bottom(&self, f: &Flight) -> Vec<(f64, f64)> {
-        let p = self.flight_profile(f);
-        let k = if p[2].0 == p[1].0 { 2 } else { 3 };
-        p[..k].to_vec()
+        let end = self.tread * f.treads() as f64 + self.under_landing(f).map_or(0.0, |u| u.0);
+        let floor = if self.at_landings(f).0 {
+            -self.thickness
+        } else {
+            0.0
+        };
+        let (s, dv) = (self.slope(), self.waist());
+        let u0 = (dv + floor) / s;
+        if u0 < end && s * end - dv > floor {
+            vec![(0.0, floor), (u0, floor), (end, s * end - dv)]
+        } else {
+            vec![(0.0, floor), (end, floor)]
+        }
     }
 
     /// Stringer profiles (u, z measured from the flight bottom), counter-clockwise.
@@ -442,7 +512,12 @@ impl Stair {
             walk += l * f.width;
         }
         run += self.tread * self.winders.len() as f64;
-        let la: f64 = self.landings.iter().chain(&self.winders).map(|l| poly::area(&l.ring)).sum();
+        let la: f64 = self
+            .landings
+            .iter()
+            .chain(&self.winders)
+            .map(|l| poly::area(&l.ring))
+            .sum();
         let lv = la * self.thickness;
         // a spiral's newel carries its treads as stringers carry a flight
         if let Some((r, z0, z1)) = self.spiral_newel() {
@@ -507,7 +582,10 @@ impl Stair {
         }
         if let Some((r, z0, z1)) = self.spiral_newel() {
             if let Ok(p) = Profile::new(r, vec![], tol) {
-                if let Ok(m) = Solid::extrude(&p, z1 - z0, tol).translated_z(z0).triangulate() {
+                if let Ok(m) = Solid::extrude(&p, z1 - z0, tol)
+                    .translated_z(z0)
+                    .triangulate()
+                {
                     out.push(m);
                 }
             }
@@ -559,7 +637,11 @@ impl Stair {
             let q = c + d * (rad / d.len().max(1e-12));
             v3(q.x, q.y, z)
         };
-        let mut out: Vec<V3> = self.winders.iter().filter_map(|l| Some(at(*l.ring.first()?, l.top))).collect();
+        let mut out: Vec<V3> = self
+            .winders
+            .iter()
+            .filter_map(|l| Some(at(*l.ring.first()?, l.top)))
+            .collect();
         // the top tread's outer arc ends half way round its ring
         if let Some(l) = self.winders.last() {
             if let Some(&end) = l.ring.get((l.ring.len() / 2).saturating_sub(1)) {
@@ -573,7 +655,9 @@ impl Stair {
     pub fn rail_paths(&self) -> [Vec<V3>; 2] {
         match self.shape {
             // left of the ascent is the core side
-            Shape::Spiral { radius, core, .. } => [self.spiral_edge(core), self.spiral_edge(radius)],
+            Shape::Spiral { radius, core, .. } => {
+                [self.spiral_edge(core), self.spiral_edge(radius)]
+            }
             _ => self.edge_paths(),
         }
     }
@@ -741,7 +825,8 @@ pub struct Railing {
 const MAX_BALUSTERS: f64 = 50_000.0;
 /// Risers of one stair: a flight up 300 m.
 pub(crate) const MAX_RISERS: usize = 2_000;
-pub(crate) const TOO_MANY_RISERS: &str = "a stair has 1 to 2000 risers: lower the height or raise max_riser";
+pub(crate) const TOO_MANY_RISERS: &str =
+    "a stair has 1 to 2000 risers: lower the height or raise max_riser";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RailingLayout {
@@ -795,21 +880,26 @@ impl Railing {
     }
 
     /// Posts at vertices and at spacing no greater than the given one; balusters evenly between posts.
+    /// A step straight up (a flight that starts at a landing) stands on the post it has, and a path
+    /// that comes back to its start has one post there.
     pub fn layout(&self) -> RailingLayout {
-        let mut posts = vec![];
+        let mut posts: Vec<V3> = vec![];
         let mut bal = vec![];
         let mut len = 0.0;
-        for (k, w) in self.path.windows(2).enumerate() {
+        for w in self.path.windows(2) {
             let (a, b) = (w[0], w[1]);
             let l = (b - a).len();
             if l < 1e-12 {
                 continue;
             }
             len += l;
-            let n = ((l / self.post_spacing - 1e-9).ceil() as usize).max(1);
-            if k == 0 || posts.is_empty() {
+            if posts.is_empty() {
                 posts.push(a);
             }
+            if upright(a, b) {
+                continue;
+            }
+            let n = ((l / self.post_spacing - 1e-9).ceil() as usize).max(1);
             for i in 1..=n {
                 let p = a + (b - a) * (i as f64 / n as f64);
                 let q = a + (b - a) * ((i - 1) as f64 / n as f64);
@@ -820,6 +910,9 @@ impl Railing {
                 }
                 posts.push(p);
             }
+        }
+        if posts.len() > 2 && (posts[0] - posts[posts.len() - 1]).len() < 1e-6 {
+            posts.pop();
         }
         let up = v3(0.0, 0.0, self.height - self.rail.1 / 2.0);
         RailingLayout {
@@ -855,23 +948,98 @@ impl Railing {
                 out.push(box_mesh(&ring, &[p.z; 4], below));
             }
         }
-        for w in self.path.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            let d = v2(b.x - a.x, b.y - a.y);
-            if d.len() < 1e-12 {
-                continue;
-            }
-            let n = v2(-d.y, d.x) * (self.rail.0 / 2.0 / d.len());
-            let (pa, pb) = (v2(a.x, a.y), v2(b.x, b.y));
-            let z0 = [a.z, b.z, b.z, a.z].map(|z| z + below);
-            out.push(box_mesh(
-                &[pa - n, pb - n, pb + n, pa + n],
-                &z0,
-                self.rail.1,
-            ));
-        }
+        self.rail_links(&mut out);
         out
     }
+
+    /// One body per link of the handrail, mitred with the next one in plan. The section stands
+    /// square to the link, so a link is as big as section by length on any slope.
+    fn rail_links(&self, out: &mut Vec<Mesh>) {
+        let (hw, hh) = (self.rail.0 / 2.0, self.rail.1 / 2.0);
+        let axis = self.height - hh;
+        let links: Vec<(V3, V3)> = self
+            .path
+            .windows(2)
+            .map(|w| (w[0], w[1]))
+            .filter(|(a, b)| (*b - *a).len() > 1e-12)
+            .collect();
+        let flat = |k: usize| -> Option<(V2, f64)> {
+            let (a, b) = links[k];
+            let d = v2(b.x - a.x, b.y - a.y);
+            (!upright(a, b)).then(|| (d * (1.0 / d.len()), d.len()))
+        };
+        let back = match (links.first(), links.last()) {
+            (Some(a), Some(b)) => links.len() > 2 && (a.0 - b.1).len() < 1e-6,
+            _ => false,
+        };
+        // how far the left face of link `k` runs on past its end (its right face stays as far behind)
+        let mitre = |k: usize, next: usize| -> f64 {
+            let (Some((d, l)), Some((e, m))) = (flat(k), flat(next)) else {
+                return 0.0;
+            };
+            let run = -hw * d.cross(e) / (1.0 + d.dot(e)).max(1e-9);
+            // a hairpin or a link shorter than its mitre ends square
+            if d.dot(e) < -0.5 || run.abs() * 2.0 > l.min(m) {
+                0.0
+            } else {
+                run
+            }
+        };
+        let n = links.len();
+        for (k, &(a, b)) in links.iter().enumerate() {
+            let Some((d, l)) = flat(k) else {
+                let side = (0..k)
+                    .rev()
+                    .chain(k + 1..n)
+                    .find_map(flat)
+                    .map_or(v2(1.0, 0.0), |f| f.0);
+                let (u, v) = (side * hh, v2(-side.y, side.x) * hw);
+                let c = v2(a.x, a.y);
+                let z = a.z.min(b.z) + axis;
+                out.push(box_mesh(
+                    &[c - u - v, c + u - v, c + u + v, c - u + v],
+                    &[z; 4],
+                    (b.z - a.z).abs(),
+                ));
+                continue;
+            };
+            let end = if k + 1 < n {
+                mitre(k, k + 1)
+            } else if back {
+                mitre(k, 0)
+            } else {
+                0.0
+            };
+            let start = if k > 0 {
+                mitre(k - 1, k)
+            } else if back {
+                mitre(n - 1, 0)
+            } else {
+                0.0
+            };
+            let s = (b.z - a.z) / l;
+            let tall = self.rail.1 * (1.0 + s * s).sqrt();
+            let nl = v2(-d.y, d.x) * hw;
+            let at = |u: f64, side: f64| {
+                (
+                    v2(a.x, a.y) + d * u + nl * side,
+                    a.z + axis + s * u - tall / 2.0,
+                )
+            };
+            let c = [
+                at(start, -1.0),
+                at(l - end, -1.0),
+                at(l + end, 1.0),
+                at(-start, 1.0),
+            ];
+            out.push(box_mesh(&c.map(|c| c.0), &c.map(|c| c.1), tall));
+        }
+    }
+}
+
+/// A step straight up or down.
+fn upright(a: V3, b: V3) -> bool {
+    v2(b.x - a.x, b.y - a.y).len() < 1e-9
 }
 
 /// Prism over a quadrilateral (counter-clockwise) with per-vertex bottom elevations and height h.
@@ -985,7 +1153,11 @@ mod tests {
 
     #[test]
     fn spiral_winds_treads_round_the_core() {
-        let mut d = def(Shape::Spiral { radius: 1.2, core: 0.3, turn: 4.2 });
+        let mut d = def(Shape::Spiral {
+            radius: 1.2,
+            core: 0.3,
+            turn: 4.2,
+        });
         d.height = 2.8;
         d.max_riser = 0.2;
         d.base_z = 0.0;
@@ -999,44 +1171,82 @@ mod tests {
         assert!(!s.meshes().is_empty());
         let q = s.quantities();
         assert!(q.walk_area > 0.0);
-        assert!(COMFORT.0 <= q.comfort && q.comfort <= COMFORT.1, "{}", q.comfort);
+        assert!(
+            COMFORT.0 <= q.comfort && q.comfort <= COMFORT.1,
+            "{}",
+            q.comfort
+        );
     }
 
     #[test]
     fn spiral_treads_hang_on_a_newel_from_floor_to_top() {
-        let mut d = def(Shape::Spiral { radius: 1.4, core: 0.2, turn: 4.2 });
+        let mut d = def(Shape::Spiral {
+            radius: 1.4,
+            core: 0.2,
+            turn: 4.2,
+        });
         d.height = 2.8;
         d.max_riser = 0.2;
         d.base_z = 0.0;
         d.angle = 0.0;
         let mut s = d.layout().unwrap();
         let bare = s.quantities().volume;
-        assert_eq!(s.meshes().len(), s.winders.len(), "no post unless asked for");
+        assert_eq!(
+            s.meshes().len(),
+            s.winders.len(),
+            "no post unless asked for"
+        );
         // a wide core is an open well even when a post is asked for
-        let mut open = def(Shape::Spiral { radius: 2.2, core: 1.0, turn: 2.0 });
+        let mut open = def(Shape::Spiral {
+            radius: 2.2,
+            core: 1.0,
+            turn: 2.0,
+        });
         (open.height, open.max_riser) = (2.8, 0.2);
         let mut open = open.layout().unwrap();
         let v = open.quantities().volume;
         open.post = true;
-        assert_eq!((open.meshes().len(), open.quantities().volume), (open.winders.len(), v));
+        assert_eq!(
+            (open.meshes().len(), open.quantities().volume),
+            (open.winders.len(), v)
+        );
         s.post = true;
         assert!(s.quantities().volume > bare);
         let ms = s.meshes();
         let tall: Vec<&Mesh> = ms
             .iter()
-            .filter(|m| m.positions.iter().any(|p| p.z < 1e-9) && m.positions.iter().any(|p| (p.z - 2.8).abs() < 1e-9))
+            .filter(|m| {
+                m.positions.iter().any(|p| p.z < 1e-9)
+                    && m.positions.iter().any(|p| (p.z - 2.8).abs() < 1e-9)
+            })
             .collect();
         assert_eq!(tall.len(), 1, "one column runs the whole rise");
         let n = tall[0];
         assert!(n.is_watertight());
-        let (lo, hi) = n.positions.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.x), hi.max(p.x)));
-        assert!((hi - lo - 0.4).abs() < 0.02, "the column fills the core: {}", hi - lo);
-        assert!((s.quantities().stringer_volume - n.volume()).abs() < 1e-6, "its volume is counted");
+        let (lo, hi) = n
+            .positions
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+                (lo.min(p.x), hi.max(p.x))
+            });
+        assert!(
+            (hi - lo - 0.4).abs() < 0.02,
+            "the column fills the core: {}",
+            hi - lo
+        );
+        assert!(
+            (s.quantities().stringer_volume - n.volume()).abs() < 1e-6,
+            "its volume is counted"
+        );
     }
 
     #[test]
     fn spiral_needs_a_core_inside_its_radius() {
-        let mut d = def(Shape::Spiral { radius: 1.2, core: 0.0, turn: 4.2 });
+        let mut d = def(Shape::Spiral {
+            radius: 1.2,
+            core: 0.0,
+            turn: 4.2,
+        });
         d.height = 2.8;
         d.max_riser = 0.2;
         assert!(matches!(d.layout(), Err(StairError::Input(_))));
@@ -1075,5 +1285,101 @@ mod tests {
             .meshes()
             .iter()
             .all(|m| m.is_watertight() && m.volume() > 0.0));
+    }
+
+    /// A landing thinner than a riser lies above the last tread: the flight runs on under it, and
+    /// the next flight starts at its underside, so the stair is one piece.
+    #[test]
+    fn flights_and_landings_touch() {
+        for shape in [
+            Shape::L {
+                left: true,
+                first: None,
+            },
+            Shape::U {
+                left: false,
+                first: None,
+                gap: 0.1,
+            },
+        ] {
+            for thickness in [0.1, 0.15, 0.25] {
+                let mut d = def(shape);
+                d.thickness = thickness;
+                let s = d.layout().unwrap();
+                let under = s.landings[0].top - thickness;
+                let f = &s.flights[0];
+                let l = s.tread * f.treads() as f64;
+                let on_edge = |p: &[(f64, f64)], z0: f64, u: f64| {
+                    // height of the profile on the line u, met by the edge of the landing
+                    let z: Vec<f64> = p
+                        .iter()
+                        .filter(|q| (q.0 - u).abs() < 1e-9)
+                        .map(|q| z0 + q.1)
+                        .collect();
+                    (
+                        z.iter().copied().fold(f64::MAX, f64::min),
+                        z.iter().copied().fold(f64::MIN, f64::max),
+                    )
+                };
+                let p = s.flight_profile(f);
+                let lies_under = p
+                    .iter()
+                    .any(|q| q.0 > l + 0.02 && (f.z0 + q.1 - under).abs() < 1e-9);
+                let beside = on_edge(&p, f.z0, l).1 > under + 0.02;
+                assert!(
+                    lies_under || beside,
+                    "{shape:?} {thickness}: flight 1 does not touch the landing"
+                );
+                let g = &s.flights[1];
+                let q = on_edge(&s.flight_profile(g), g.z0, 0.0);
+                assert!(
+                    (q.0 - under).abs() < 1e-9,
+                    "{shape:?} {thickness}: flight 2 starts at {q:?}"
+                );
+                let q = s.quantities();
+                let v: f64 = s.meshes().iter().map(|m| m.volume()).sum();
+                assert!((v - q.volume).abs() < 1e-9 * q.volume);
+                assert!(s.meshes().iter().all(|m| m.is_watertight()));
+            }
+        }
+    }
+
+    fn rails(path: Vec<V3>) -> Railing {
+        Railing {
+            path,
+            height: 0.9,
+            post_spacing: 1.0,
+            baluster_spacing: 0.12,
+            post: 0.05,
+            baluster: 0.02,
+            rail: (0.05, 0.04),
+        }
+    }
+
+    #[test]
+    fn a_closed_railing_has_one_post_where_it_closes() {
+        let r = rails(vec![
+            v3(0.0, 0.0, 0.0),
+            v3(3.0, 0.0, 0.0),
+            v3(3.0, 2.0, 0.0),
+            v3(0.0, 2.0, 0.0),
+            v3(0.0, 0.0, 0.0),
+        ]);
+        assert_eq!(r.quantities().posts, 10);
+    }
+
+    /// Slope 3:4 for 5 m, then a level link at a right angle: the bodies hold what the schedule says.
+    #[test]
+    fn a_handrail_on_a_slope_is_as_big_as_its_schedule() {
+        let r = rails(vec![
+            v3(0.0, 0.0, 0.0),
+            v3(4.0, 0.0, 3.0),
+            v3(4.0, 2.0, 3.0),
+        ]);
+        let q = r.quantities();
+        let m = r.meshes();
+        let v: f64 = m[q.posts + q.balusters..].iter().map(|m| m.volume()).sum();
+        assert!((q.rail_volume - 0.05 * 0.04 * 7.0).abs() < 1e-12);
+        assert!((v - q.rail_volume).abs() < 1e-9, "{v} of {}", q.rail_volume);
     }
 }
