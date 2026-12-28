@@ -47,6 +47,8 @@
  "sched.col.net_area": "Superficie netta del locale",
  "sched.col.perimeter": "Perimetro",
  "sched.col.along": "Dall'inizio del muro",
+ "sched.col.from_room": "Dal locale",
+ "sched.col.to_room": "Al locale",
  "sched.col.windows": "Finestre",
  "sched.col.number": "Numero",
  "sched.col.structural": "Portante",

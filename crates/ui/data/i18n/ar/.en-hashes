@@ -3875,6 +3875,8 @@
 "sched.cat.grids": "db3a6167",
 "sched.cat.panels": "1acecfb7",
 "sched.col.curtain": "fb212721",
+"sched.col.from_room": "aa49f27c",
+"sched.col.to_room": "59a66ba7",
 "sched_ops.no_curtain": "f8322d2e",
 "schm.ambiguous_header": "47526dae",
 "schm.bad_formula": "0f971f9f",

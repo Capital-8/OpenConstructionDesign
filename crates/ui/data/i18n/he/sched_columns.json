@@ -47,6 +47,8 @@
  "sched.col.net_area": "שטח נטו של החדר",
  "sched.col.perimeter": "היקף",
  "sched.col.along": "מתחילת הקיר",
+ "sched.col.from_room": "מחדר",
+ "sched.col.to_room": "לחדר",
  "sched.col.windows": "חלונות",
  "sched.col.number": "מספר",
  "sched.col.structural": "נושא עומס",
