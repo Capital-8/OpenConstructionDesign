@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Numeri delle tavole…",
+ "sheet_num.title": "Numeri delle tavole",
+ "sheet_num.pattern": "Schema",
+ "sheet_num.first": "Primo numero",
+ "sheet_num.step": "Passo",
+ "sheet_num.now": "Attuale",
+ "sheet_num.new": "Nuovo",
+ "sheet_num.apply": "Rinumera",
+ "sheet_num.none": "Nessuna tavola è spuntata nel set",
+ "sheet_num.fine": "Nessun numero doppio o mancante",
+ "sheet_num.twice": "Il numero {number} è usato due volte: {a}, {b}",
+ "sheet_num.gap": "Mancanti tra {from} e {to}: {n}",
+ "sheet_num.off": "{number} non segue lo schema {pattern}",
+ "sheet_num.err.pattern": "Lo schema è un testo a scelta con una sola serie di segni # per il contatore, per esempio {example}",
+ "sheet_num.err.range": "Il primo numero e il passo sono numeri interi fino a {max}, il passo almeno 1"
+}

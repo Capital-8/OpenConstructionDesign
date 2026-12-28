@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "شماره برگه‌ها…",
+ "sheet_num.title": "شماره برگه‌ها",
+ "sheet_num.pattern": "الگو",
+ "sheet_num.first": "شماره نخست",
+ "sheet_num.step": "گام",
+ "sheet_num.now": "فعلی",
+ "sheet_num.new": "جدید",
+ "sheet_num.apply": "شماره‌گذاری دوباره",
+ "sheet_num.none": "هیچ برگه‌ای در مجموعه علامت نخورده است",
+ "sheet_num.fine": "شماره تکراری یا جاافتاده‌ای نیست",
+ "sheet_num.twice": "شماره {number} دو بار به کار رفته است: {a}، {b}",
+ "sheet_num.gap": "جاافتاده بین {from} و {to}: {n}",
+ "sheet_num.off": "{number} با الگوی {pattern} سازگار نیست",
+ "sheet_num.err.pattern": "الگو متن دلخواه شماست با یک رشته از نشانه‌های # برای شمارنده، برای نمونه {example}",
+ "sheet_num.err.range": "شماره نخست و گام عدد صحیح تا {max} هستند و گام دست‌کم 1 است"
+}

@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "শিট নম্বর…",
+ "sheet_num.title": "শিট নম্বর",
+ "sheet_num.pattern": "প্যাটার্ন",
+ "sheet_num.first": "প্রথম নম্বর",
+ "sheet_num.step": "ধাপ",
+ "sheet_num.now": "এখন",
+ "sheet_num.new": "নতুন",
+ "sheet_num.apply": "নতুন করে নম্বর দিন",
+ "sheet_num.none": "সেটে কোনো শিট টিক দেওয়া নেই",
+ "sheet_num.fine": "কোনো দ্বৈত বা বাদ পড়া নম্বর নেই",
+ "sheet_num.twice": "নম্বর {number} দুবার ব্যবহৃত হয়েছে: {a}, {b}",
+ "sheet_num.gap": "{from} ও {to} এর মধ্যে নেই: {n}",
+ "sheet_num.off": "{number} প্যাটার্ন {pattern} মানে না",
+ "sheet_num.err.pattern": "প্যাটার্ন হলো আপনার নিজের লেখা, যাতে কাউন্টারের জন্য # চিহ্নের একটি সারি থাকে, যেমন {example}",
+ "sheet_num.err.range": "প্রথম নম্বর ও ধাপ {max} পর্যন্ত পূর্ণ সংখ্যা, ধাপ অন্তত 1"
+}
