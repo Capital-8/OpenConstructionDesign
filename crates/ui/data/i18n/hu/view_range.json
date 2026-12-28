@@ -17,5 +17,8 @@
  "view_range.crop.small": "A kivágási terület oldala legalább 0,1 m",
  "view_range.far": "Távoli vágás",
  "view_range.far.hint": "A nézet mélységén túl semmi sem rajzolódik, a lapokon és nyomtatásban sem.",
- "view_range.far.err": "A nézet mélysége nullánál nagyobb hossz"
+ "view_range.far.err": "A nézet mélysége nullánál nagyobb hossz",
+ "view_range.anno": "Feliratok a kivágáson túl",
+ "view_range.anno.hint": "Mennyire nyúlhatnak túl a méretek, címkék, tengelyek és jegyzetek a kivágási területen, mm-ben a papíron. Üres: vele együtt végződnek.",
+ "view_range.anno.err": "Adjon meg 0 és 200 mm közötti értéket"
 }

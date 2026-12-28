@@ -17,5 +17,8 @@
  "view_range.crop.small": "Una región de recorte mide al menos 0,1 m por lado",
  "view_range.far": "Recorte lejano",
  "view_range.far.hint": "Más allá de la profundidad de vista no se dibuja nada, tampoco en planos e impresiones.",
- "view_range.far.err": "La profundidad de vista es una longitud mayor que cero"
+ "view_range.far.err": "La profundidad de vista es una longitud mayor que cero",
+ "view_range.anno": "Anotaciones fuera del recorte",
+ "view_range.anno.hint": "Cuánto pueden salir las cotas, etiquetas, ejes y notas de la región de recorte, en mm sobre papel. Vacío: terminan con ella.",
+ "view_range.anno.err": "Introduzca de 0 a 200 mm"
 }

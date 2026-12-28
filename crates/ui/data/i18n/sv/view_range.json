@@ -17,5 +17,8 @@
  "view_range.crop.small": "Ett beskärningsområde är minst 0,1 m per sida",
  "view_range.far": "Bortre beskärning",
  "view_range.far.hint": "Bortom vydjupet ritas inget, inte heller på ark och utskrifter.",
- "view_range.far.err": "Vydjupet är en längd större än noll"
+ "view_range.far.err": "Vydjupet är en längd större än noll",
+ "view_range.anno": "Anteckningar utanför beskärningen",
+ "view_range.anno.hint": "Hur långt mått, etiketter, stomlinjer och noteringar får stå utanför beskärningsområdet, i mm på papper. Tomt: de slutar med det.",
+ "view_range.anno.err": "Ange 0 till 200 mm"
 }

@@ -6419,5 +6419,8 @@
 "cmd.app.show_log": "4e3fd0b3",
 "cmd.app.show_log.desc": "b08653db",
 "report.ended.notice": "01ca7aeb",
-"dlg.dw.browser": "f03b872e"
+"dlg.dw.browser": "f03b872e",
+"view_range.anno": "3bd290fe",
+"view_range.anno.err": "2e9fb291",
+"view_range.anno.hint": "bd4320e7"
 }
