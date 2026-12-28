@@ -2381,6 +2381,103 @@ fn heads(p: &GProject) -> &[ddc_gen::project::GStairHead] {
     &p.fire.stair_heads
 }
 
+/// Where the stair heads stand along a facade wall of the top storey, as runs of its length:
+/// there its parapet would stand in the head's wall and its exit door.
+fn under_heads(p: &GProject, w: &ddc_gen::GWall) -> Vec<(f64, f64)> {
+    let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
+    let len = d.0.hypot(d.1);
+    // the lower half of split levels carries its parapet half a storey under the heads
+    let low = p.site.split.as_ref().is_some_and(|sp| sp.is_low(((w.a.0 + w.b.0) * 0.5, (w.a.1 + w.b.1) * 0.5)));
+    if w.role != WallRole::Exterior || w.bulge != 0.0 || len < 0.05 || low {
+        return vec![];
+    }
+    let u = (d.0 / len, d.1 / len);
+    let along = |q: (f64, f64)| (q.0 - w.a.0) * u.0 + (q.1 - w.a.1) * u.1;
+    let off = |q: (f64, f64)| ((q.1 - w.a.1) * u.0 - (q.0 - w.a.0) * u.1).abs();
+    let reach = WallRole::Exterior.thickness();
+    let mut runs = vec![];
+    for hd in heads(p) {
+        let n = hd.ring.len();
+        for j in 0..n {
+            let (a, b) = (hd.ring[j], hd.ring[(j + 1) % n]);
+            let (s, t) = (along(a).min(along(b)).max(0.0), along(a).max(along(b)).min(len));
+            if off(a) < reach && off(b) < reach && t - s > 0.05 {
+                runs.push((s, t));
+            }
+        }
+    }
+    runs.sort_by(|x, y| x.0.total_cmp(&y.0));
+    runs.dedup_by(|next, kept| {
+        let joined = next.0 <= kept.1 + 0.05;
+        if joined {
+            kept.1 = kept.1.max(next.1);
+        }
+        joined
+    });
+    runs
+}
+
+/// The top of a wall `len` long and `full` high that steps down to `low` over `runs`.
+fn stepped_top(len: f64, full: f64, low: f64, runs: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut top = vec![];
+    let mut from = 0.0;
+    for &(s, t) in runs {
+        if s - from > 0.05 {
+            top.extend([(from, full), (s, full)]);
+        }
+        let s = if s - from > 0.05 { s } else { from };
+        let t = if len - t > 0.05 { t } else { len };
+        top.extend([(s, low), (t, low)]);
+        from = t;
+    }
+    if len - from > 0.0 {
+        top.extend([(from, full), (len, full)]);
+    }
+    top
+}
+
+/// Steps the parapet of the top storey's facade walls down under the stair heads: the walls keep
+/// their slots, openings and joints. A wall changed by hand is left as it is.
+fn step_parapets(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync, p: &GProject, parapet: f64) -> Result<(), PlanError> {
+    let Some(top) = p.storeys.last() else { return Ok(()) };
+    let base = slots::block_base(slots::storey_block(p.storeys.len() - 1, p.basements.len())) + slots::WALLS;
+    for (i, w) in top.layout.walls.iter().enumerate() {
+        if w.role != WallRole::Exterior || w.bulge != 0.0 {
+            continue;
+        }
+        let rel = base + i as u32;
+        let Some(rec) = sy.recs.get(&rel).filter(|r| r.table == "wall") else { continue };
+        let id = rec.id;
+        if !sy.fresh.contains(&rel) && row_hash(&cx.ed.model, "wall", id)? != Some(rec.row) {
+            continue;
+        }
+        let sql = "SELECT height, top_profile, top_auto FROM wall WHERE id=?1";
+        let row: Option<(f64, Option<String>, i64)> =
+            cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        let Some((full, now, auto)) = row else { continue };
+        let now = now.as_deref().and_then(ddc_model::parse_top_profile);
+        let runs = under_heads(p, w);
+        let want = if runs.is_empty() {
+            // a step left from a head that is gone; a top the roof drives is not ours
+            if auto != 0 || now.is_none() {
+                continue;
+            }
+            vec![]
+        } else {
+            let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+            let want = stepped_top(len, full, full - parapet, &runs);
+            let same = |t: &Vec<(f64, f64)>| t.len() == want.len() && t.iter().zip(&want).all(|(x, y)| (x.0 - y.0).abs() < 1e-6 && (x.1 - y.1).abs() < 1e-6);
+            if auto == 0 && now.as_ref().is_some_and(same) {
+                continue;
+            }
+            want
+        };
+        push(cx, out, ModelStep::WallTop { id, top: want })?;
+        sy.fresh.insert(rel);
+    }
+    Ok(())
+}
+
 /// Stair heads on the roof level: four walls rated as the stair, the exit door in the edge the
 /// flight arrives at, and the cover; the walls stand on the roof level through the deck. Walls,
 /// doors and covers are groups of their own, so a door finds its wall made.
@@ -3391,6 +3488,10 @@ pub fn compile(
                 push(cx, out, ModelStep::Release { id })?;
             }
         }
+    }
+    // after the roofs, so that no roof trim writes over the step
+    if flat {
+        step_parapets(cx, out, &mut sy, p, flat_deck + PARAPET)?;
     }
     let mech_types = match &mech {
         Some(c) => mech_types(cx, out, c)?,
