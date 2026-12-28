@@ -206,7 +206,7 @@ fn project(file: &std::path::Path, levels: usize, nx: usize) -> i64 {
 
 /// Opens `file` as the window does, draws it in 3D, closes it for a new project. Held memory
 /// (MB) with the project on screen and after the close.
-fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64, (usize, usize)) {
+fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str, in_3d: bool) -> (u64, u64, (usize, usize)) {
     b.step(&format!("{name} open"), |a| crate::project_ui::request_open(a, file.to_path_buf()));
     let end = Instant::now() + Duration::from_secs(600);
     while b.a.project_ui.undecided() && Instant::now() < end {
@@ -214,9 +214,11 @@ fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &s
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(count(&b.a.ed.model), elements, "{name}: the project did not open");
-    b.step(&format!("{name} 3D"), |a| a.view3d = true);
+    if in_3d {
+        b.step(&format!("{name} 3D"), |a| a.view3d = true);
+    }
     let meshes: Meshes = b.a.scene.meshes.iter().map(Arc::downgrade).collect();
-    assert!(!meshes.is_empty(), "{name}: nothing in 3D");
+    assert!(!in_3d || !meshes.is_empty(), "{name}: nothing in 3D");
     let open = held();
     b.step(&format!("{name} close"), |a| {
         crate::project_ui::request_new(a);
@@ -275,6 +277,17 @@ fn live(m: &Meshes) -> (usize, usize) {
 #[test]
 #[ignore = "heavy, release: perf.yml with big=true"]
 fn big_model_reopened() {
+    reopen(true);
+}
+
+/// The same rounds without 3D: what the project's data alone leaves behind.
+#[test]
+#[ignore = "heavy, release: perf.yml with big=true"]
+fn big_model_reopened_flat() {
+    reopen(false);
+}
+
+fn reopen(in_3d: bool) {
     const ROUNDS: usize = 10;
     let dir = std::env::temp_dir().join(format!("ddc_reopen_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -299,9 +312,9 @@ fn big_model_reopened() {
     let (mut after, mut left) = (vec![], vec![]);
     for k in 1..=ROUNDS {
         let (file, n) = &files[(k - 1) % 2];
-        let (open, closed, (count, mb)) = open_and_close(&mut b, file, *n, &format!("round {k}"));
+        let (open, closed, (count, mb)) = open_and_close(&mut b, file, *n, &format!("round {k}"), in_3d);
         let heap = heap_in_use();
-        println!("BIG reopen round {k}, {n} elements: {open} MB resident open, {closed} MB after close, {count} meshes live, {mb} MB of them, {heap} MB of heap in use");
+        println!("BIG reopen 3D {in_3d} round {k}, {n} elements: {open} MB resident open, {closed} MB after close, {count} meshes live, {mb} MB of them, {heap} MB of heap in use");
         after.push(closed);
         left.push(count);
     }
