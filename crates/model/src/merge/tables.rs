@@ -100,6 +100,8 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("option_member", "option_id", "design_option"),
     // a linked outline edge may outlive its wall (state «source deleted»): merge-only ref
     ("boundary_link", "wall", "wall"),
+    ("dim", "annot_type", "tag_type"),
+    ("dim", "annot_view", "view_def"),
 ];
 
 /// "Kind + id" references in main tables and parts (kind is a table name).
