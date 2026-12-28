@@ -1,7 +1,7 @@
 {
  "cmd.data.mesh_convert": "Siatki na elementy…",
  "cmd.data.mesh_edit": "Edytuj siatki",
- "mesh_tools.title": "Zaimportowane siatki",
+ "mesh_tools.title": "Zaimportowane osie",
  "mesh_tools.tab.convert": "Konwertuj na elementy",
  "mesh_tools.tab.edit": "Edytuj siatki",
  "mesh_tools.all": "Wszystkie kategorie",
@@ -46,7 +46,7 @@
  "mesh_tools.apply": "Zastosuj",
  "mesh_tools.yes": "tak",
  "mesh_tools.no": "nie",
- "mesh_tools.no_targets": "Zaznacz siatki na liście",
+ "mesh_tools.no_targets": "Zaznacz osie na liście",
  "mesh_tools.converted": "Przekonwertowano siatek: {n}",
  "mesh_tools.converted_some": "Przekonwertowano: {n}, nie powiodło się: {failed}",
  "mesh_tools.done": "Gotowe",

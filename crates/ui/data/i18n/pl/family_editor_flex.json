@@ -7,7 +7,7 @@
  "fe.col.default": "Domyślne",
  "fe.col.trial": "Próba",
  "fe.col.result": "Wynik",
- "fe.solid.sweep": "Przemiataj",
+ "fe.solid.sweep": "Przeciągnij",
  "fe.solid.remove_why": "Najpierw wybierz definicję",
  "fe.solids.empty": "Brak brył",
  "fe.solids.empty_hint": "Wybierz rodzaj poniżej, ustaw granice i dodaj pierwszą bryłę.",
