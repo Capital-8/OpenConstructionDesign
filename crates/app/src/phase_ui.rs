@@ -127,7 +127,7 @@ pub fn kind_name(kind: &str, ru: bool) -> &str {
 /// Per-phase graphics of view elements; recomputed when the model or the view phase changes.
 #[derive(Clone, Debug, Default)]
 pub struct PhaseLayer {
-    key: Option<(u64, ViewKey, ViewPhase)>,
+    key: Option<(u64, u64, ViewKey, ViewPhase)>,
     pub hide: HashSet<Sel>,
     pub half: HashSet<Sel>,
     pub dashed: HashSet<Sel>,
@@ -142,7 +142,7 @@ impl PhaseLayer {
             *self = Self::default();
             return;
         };
-        let key = (ed.revision, v, vp);
+        let key = (ed.uid, ed.revision, v, vp);
         if self.key == Some(key) {
             return;
         }
