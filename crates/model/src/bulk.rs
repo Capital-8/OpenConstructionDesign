@@ -570,6 +570,7 @@ impl Model {
                         inv = snap(db, inv, &mut seen, "comp", "host_slab", *id)?;
                         exec(db, "DELETE FROM comp WHERE host_slab=?1", [id])?;
                         changed(exec(db, "DELETE FROM slab WHERE id=?1", [id])?, "slab", *id)?;
+                        inv = crate::sketch::drop_sketch(db, inv, "slab", *id)?;
                         gone_slabs.push(*id);
                     }
                     "opening" => {

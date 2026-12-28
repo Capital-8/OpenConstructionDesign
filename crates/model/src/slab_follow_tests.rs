@@ -32,7 +32,7 @@ impl Room {
     }
     fn slab(&mut self, outer: &[(f64, f64)]) -> i64 {
         let s = SlabSpec { level: self.lv, slab_type: self.st, offset: 0.0, outer: outer.to_vec(), holes: vec![] };
-        self.m.add_slab(&s).unwrap()
+        self.m.add_drawn_slab(&s).unwrap()
     }
     fn offset(&mut self, slab: i64, offset: f64) {
         let e = Edit::Slab { id: slab, level: self.lv, slab_type: self.st, offset };
@@ -71,6 +71,30 @@ fn a_floor_drawn_along_walls_follows_them() {
     assert!(after[0].iter().filter(|p| (p.0 - 7.0).abs() < 1e-9).count() == 2, "{after:?}");
     r.m.undo().unwrap();
     assert_eq!(r.m.slab_rings(slab).unwrap(), before);
+}
+
+/// A plan's floor keeps the outline it was given: its walls may change after it is made.
+#[test]
+fn a_floor_added_by_a_plan_is_not_linked() {
+    let mut r = room();
+    let s = SlabSpec { level: r.lv, slab_type: r.st, offset: 0.0, outer: RECT.to_vec(), holes: vec![] };
+    let slab = r.m.add_slabs(&[s]).unwrap()[0];
+    assert_eq!(r.links(slab), 0);
+    assert!(r.m.sketch_of(crate::SketchHost::Slab(slab)).unwrap().is_none());
+    let before = r.m.slab_rings(slab).unwrap();
+    r.m.set_wall_axis(r.walls[1], (7.0, 0.0), (7.0, 4.0)).unwrap();
+    assert_eq!(r.m.slab_rings(slab).unwrap(), before);
+}
+
+#[test]
+fn a_linked_floor_deleted_in_a_batch_leaves_no_sketch() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    r.m.apply_edits(&[Edit::Delete { table: "slab", id: slab }]).unwrap();
+    assert!(r.m.check_integrity().unwrap().is_empty());
+    r.m.undo().unwrap();
+    assert_eq!(r.links(slab), 4);
+    assert!(r.m.sketch_of(crate::SketchHost::Slab(slab)).unwrap().is_some());
 }
 
 #[test]
