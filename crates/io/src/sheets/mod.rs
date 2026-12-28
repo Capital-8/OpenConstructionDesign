@@ -126,7 +126,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, scheme as scheme_table, scheme_tables, AREA_PLAN};
-pub use dwg_layers::{dwg_layers, save_dwg_layers, LayerIssue, LayerRow, LayerTable, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
+pub use dwg_layers::{dwg_layers, save_dwg_layers, LayerFileError, LayerIssue, LayerRow, LayerTable, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, INCOMPLETE, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{

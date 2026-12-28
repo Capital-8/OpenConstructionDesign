@@ -70,6 +70,37 @@ impl std::fmt::Display for LayerIssue {
     }
 }
 
+/// Why a layer file, or the table a project keeps, gives no table.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LayerFileError {
+    /// Larger than [`LAYER_FILE_MAX`].
+    Size,
+    Format,
+    /// The version the file states.
+    Version(String),
+    /// Row from 1 and the unknown part it names.
+    Part(usize, String),
+    /// The name, colour or weight of this part is missing or of a wrong kind.
+    Value(usize),
+    Row(LayerIssue),
+    /// The project itself could not be read.
+    Project(String),
+}
+
+impl std::fmt::Display for LayerFileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LayerFileError::Size => write!(f, "layer file larger than {LAYER_FILE_MAX} bytes"),
+            LayerFileError::Format => write!(f, "not a layer file (format {FORMAT})"),
+            LayerFileError::Version(v) => write!(f, "layer file version {v}; this program reads version {VERSION}"),
+            LayerFileError::Part(r, p) => write!(f, "row {r}: unknown part '{p}'; allowed: {}", LAYERS.join(", ")),
+            LayerFileError::Value(k) => write!(f, "{}: name, colour or weight cannot be read", LAYERS.get(*k).copied().unwrap_or("?")),
+            LayerFileError::Row(i) => i.fmt(f),
+            LayerFileError::Project(e) => f.write_str(e),
+        }
+    }
+}
+
 impl LayerTable {
     pub fn issues(&self) -> Vec<LayerIssue> {
         let mut out = vec![];
@@ -104,38 +135,35 @@ impl LayerTable {
     }
 
     /// A table from a layer file; parts the file leaves out keep the program's own layer.
-    pub fn from_text(text: &str) -> Result<LayerTable, SheetError> {
-        let bad = |m: String| SheetError(m);
+    pub fn from_text(text: &str) -> Result<LayerTable, LayerFileError> {
+        use LayerFileError as E;
         if text.len() > LAYER_FILE_MAX {
-            return Err(bad(format!("file: {} bytes; at most {LAYER_FILE_MAX}", text.len())));
+            return Err(E::Size);
         }
-        let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| bad(format!("file: not JSON ({e})")))?;
+        let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| E::Format)?;
         if v["format"].as_str() != Some(FORMAT) {
-            return Err(bad(format!("format: a layer file has format {FORMAT}")));
+            return Err(E::Format);
         }
         if v["version"].as_u64() != Some(VERSION) {
-            return Err(bad(format!("version: {}; this program reads version {VERSION}", v["version"])));
+            return Err(E::Version(v["version"].to_string()));
         }
-        let rows = v["rows"].as_array().ok_or_else(|| bad("rows: missing".into()))?;
         let mut t = LayerTable::default();
-        for (i, r) in rows.iter().enumerate() {
+        for (i, r) in v["rows"].as_array().ok_or(E::Format)?.iter().enumerate() {
             let part = r["part"].as_str().unwrap_or_default();
-            let Some(k) = LAYERS.iter().position(|l| *l == part) else {
-                return Err(bad(format!("row {}, part: '{part}'; allowed: {}", i + 1, LAYERS.join(", "))));
-            };
-            let name = r["name"].as_str().ok_or_else(|| bad(format!("{part}, name: missing")))?;
+            let k = LAYERS.iter().position(|l| *l == part).ok_or_else(|| E::Part(i + 1, part.into()))?;
+            let name = r["name"].as_str().ok_or(E::Value(k))?;
             let color = match &r["color"] {
                 Value::Null => 0,
-                c => c.as_u64().and_then(|c| u8::try_from(c).ok()).ok_or_else(|| bad(format!("{part}, color: a whole number 0..255")))?,
+                c => c.as_u64().and_then(|c| u8::try_from(c).ok()).ok_or(E::Value(k))?,
             };
             let weight = match &r["weight"] {
                 Value::Null => 0.0,
-                w => w.as_f64().ok_or_else(|| bad(format!("{part}, weight: a number in mm")))?,
+                w => w.as_f64().ok_or(E::Value(k))?,
             };
             t.rows[k] = LayerRow { name: name.trim().into(), color, weight };
         }
-        match t.issues().first() {
-            Some(i) => Err(bad(i.to_string())),
+        match t.issues().into_iter().next() {
+            Some(i) => Err(E::Row(i)),
             None => Ok(t),
         }
     }
@@ -171,10 +199,12 @@ impl LayerTable {
                 Entity::Insert(x) => &mut x.common,
                 Entity::AttDef(x) => &mut x.common,
                 Entity::Unknown(rec) => {
-                    if let Some(p) = rec.iter_mut().find(|p| p.code == 8) {
-                        if let Some(i) = at(&p.value) {
-                            p.value = self.rows[i].name.trim().to_string();
-                        }
+                    let Some(p) = rec.iter_mut().find(|p| p.code == 8) else { continue };
+                    let Some(i) = at(&p.value) else { continue };
+                    p.value = self.rows[i].name.trim().to_string();
+                    // a grey fill takes the layer's colour, one a view coloured keeps its own
+                    if self.rows[i].color > 0 {
+                        rec.retain(|p| p.code != 420 || !grey(&p.value));
                     }
                     continue;
                 }
@@ -193,9 +223,14 @@ impl LayerTable {
     }
 }
 
+/// A 24-bit colour without a hue.
+fn grey(rgb: &str) -> bool {
+    rgb.trim().parse::<u32>().is_ok_and(|c| (c >> 16) & 255 == (c >> 8) & 255 && (c >> 8) & 255 == c & 255)
+}
+
 /// The project's own layer table, if it has one.
-pub fn dwg_layers(m: &Model) -> Result<Option<LayerTable>, SheetError> {
-    let rows = m.props(KIND, 0).map_err(|e| SheetError(e.to_string()))?;
+pub fn dwg_layers(m: &Model) -> Result<Option<LayerTable>, LayerFileError> {
+    let rows = m.props(KIND, 0).map_err(|e| LayerFileError::Project(e.to_string()))?;
     Ok(match rows.into_iter().find(|p| p.0 == KEY) {
         Some((_, Sql::Text(t), _)) => Some(LayerTable::from_text(&t)?),
         _ => None,
