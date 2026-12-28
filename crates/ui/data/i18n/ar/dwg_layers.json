@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "علامات المناسيب",
  "dwg_layers.part.schedules": "الجداول",
  "dwg_layers.part.detail": "التفاصيل والتعبئة اللونية",
- "dwg_layers.part.notes": "الملاحظات"
+ "dwg_layers.part.notes": "الملاحظات",
+ "dwg_layers.note_colors": "تأخذ التعبئات الرمادية لون الطبقة أيضًا. وتحتفظ الخطوط والتعبئات الملونة في المنظر بلونها.",
+ "dwg_layers.unreadable": "تعذرت قراءة جدول طبقات هذا المشروع، لذا استُخدمت الطبقات الافتراضية. لاستبداله افتح مجموعات الأوراق ثم طبقات DWG واضغط حفظ.",
+ "dwg_layers.err.size": "ملف الطبقات أكبر من {max} كيلوبايت",
+ "dwg_layers.err.format": "هذا ليس ملف طبقات",
+ "dwg_layers.err.version": "لا يقرأ هذا البرنامج الإصدار {version} من ملف الطبقات",
+ "dwg_layers.err.part": "الصف {row}: لا يوجد جزء رسم باسم {part}",
+ "dwg_layers.err.value": "{part}: تعذرت قراءة الاسم أو اللون أو السماكة"
 }

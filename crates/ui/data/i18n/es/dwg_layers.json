@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Marcas de nivel",
  "dwg_layers.part.schedules": "Tablas",
  "dwg_layers.part.detail": "Detalles y rellenos de color",
- "dwg_layers.part.notes": "Notas"
+ "dwg_layers.part.notes": "Notas",
+ "dwg_layers.note_colors": "Los rellenos grises también toman el color de la capa. Las líneas y rellenos coloreados en una vista conservan el suyo.",
+ "dwg_layers.unreadable": "No se puede leer la tabla de capas de este proyecto, así que se usaron las capas predeterminadas. Para sustituirla, abra los conjuntos de láminas, Capas DWG, y pulse Guardar.",
+ "dwg_layers.err.size": "El archivo de capas supera {max} KB",
+ "dwg_layers.err.format": "Este no es un archivo de capas",
+ "dwg_layers.err.version": "Este programa no lee la versión {version} del archivo de capas",
+ "dwg_layers.err.part": "Fila {row}: no existe la parte del dibujo {part}",
+ "dwg_layers.err.value": "{part}: no se puede leer el nombre, el color o el grosor"
 }

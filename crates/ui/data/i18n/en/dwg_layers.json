@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Level marks",
  "dwg_layers.part.schedules": "Schedules",
  "dwg_layers.part.detail": "Details and colour fills",
- "dwg_layers.part.notes": "Notes"
+ "dwg_layers.part.notes": "Notes",
+ "dwg_layers.note_colors": "Grey fills take the layer colour too. Lines and fills coloured in a view keep their own.",
+ "dwg_layers.unreadable": "The layer table of this project cannot be read, so the default layers were used. To replace it, open Sheet sets, DWG layers and press Save.",
+ "dwg_layers.err.size": "The layer file is larger than {max} KB",
+ "dwg_layers.err.format": "This is not a layer file",
+ "dwg_layers.err.version": "This program does not read version {version} of the layer file",
+ "dwg_layers.err.part": "Row {row}: there is no drawing part {part}",
+ "dwg_layers.err.value": "{part}: the name, colour or weight cannot be read"
 }
