@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "此构件没有值:{name}",
  "params_ext.err_in_use": "用于 {name} 的公式。{why}",
  "params_ext.pset": "IFC 属性集",
- "params_ext.pset_all": "此组的所有参数共用"
+ "params_ext.pset_all": "此组的所有参数共用",
+ "cls.table": "类别表",
+ "cls.table_lead": "类别的编码适用于没有自身编码的构件,包括新构件。",
+ "cls.ifc_class": "IFC 类",
+ "cls.from_family": "与族相同",
+ "cls.pick": "选择没有编码的构件",
+ "cls.all_coded": "每个构件都有编码"
 }

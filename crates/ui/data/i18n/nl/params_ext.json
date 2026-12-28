@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Geen waarde op dit element: {name}",
  "params_ext.err_in_use": "Gebruikt in de formule van {name}. {why}",
  "params_ext.pset": "IFC-eigenschappenset",
- "params_ext.pset_all": "Hetzelfde voor alle parameters van deze groep"
+ "params_ext.pset_all": "Hetzelfde voor alle parameters van deze groep",
+ "cls.table": "Tabel met categorieën",
+ "cls.table_lead": "De code van een categorie geldt voor de elementen zonder eigen code, ook nieuwe.",
+ "cls.ifc_class": "IFC-klasse",
+ "cls.from_family": "Zoals in de familie",
+ "cls.pick": "Elementen zonder code selecteren",
+ "cls.all_coded": "Elk element heeft een code"
 }

@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Walang halaga sa elementong ito: {name}",
  "params_ext.err_in_use": "Ginagamit sa pormula ng {name}. {why}",
  "params_ext.pset": "IFC property set",
- "params_ext.pset_all": "Pareho para sa lahat ng parameter ng grupong ito"
+ "params_ext.pset_all": "Pareho para sa lahat ng parameter ng grupong ito",
+ "cls.table": "Talahanayan ng mga kategorya",
+ "cls.table_lead": "Ang code ng kategorya ay para sa mga elemento nitong walang sariling code, pati ang mga bago.",
+ "cls.ifc_class": "IFC class",
+ "cls.from_family": "Gaya ng nasa pamilya",
+ "cls.pick": "Piliin ang mga elementong walang code",
+ "cls.all_coded": "May code ang bawat elemento"
 }

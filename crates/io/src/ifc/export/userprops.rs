@@ -448,6 +448,14 @@ pub(super) fn write(
             );
         }
     }
+    // the parameter wins over a stored code; the parts of the file's reference stay for a code
+    // that is still the same
+    for (at, by) in param_codes(c, model)? {
+        let el = classes.entry(at).or_default();
+        for (sys, code) in by {
+            el.entry(sys).or_default().0 = Some(code);
+        }
+    }
     classify(c, &classes);
     for ((k, id, set), ps) in pvals {
         let ent = target(c, &k, id);
@@ -618,8 +626,10 @@ fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), Classes>) {
             } else {
                 // the shown form is `<code> <name>`: the first word is the identification
                 match code.split_once(char::is_whitespace) {
-                    Some((id, name)) => vec![[Some(id.to_string()), Some(name.trim().to_string()), None]],
-                    None => vec![[Some(code.to_string()), None, None]],
+                    Some((id, name)) if format!("{id} {name}") == code && name == name.trim() => {
+                        vec![[Some(id.to_string()), Some(name.to_string()), None]]
+                    }
+                    _ => vec![[Some(code.to_string()), None, None]],
                 }
             };
             // Source is required in IFC2X3; the system name is all we know of a publisher
@@ -814,53 +824,82 @@ fn pvalue(
 /// Empty values are not written.
 type PVals = BTreeMap<(String, i64, String), Vec<(String, u32)>>;
 
+/// Classification system a text parameter `Classification.<system>` holds the codes of.
+fn system_of(d: &ddc_model::ParamDef) -> Option<&str> {
+    let s = d.spec.name.strip_prefix(ddc_model::CLASSIFICATION_PREFIX).map(str::trim);
+    s.filter(|s| !s.is_empty() && d.spec.ptype == ddc_model::ParamType::Text)
+}
+
+/// Codes of the classification parameters by written element: system -> code.
+pub(super) fn param_codes(c: &Ctx, model: &ddc_model::Model) -> Result<BTreeMap<Key, BTreeMap<String, String>>, String> {
+    let mut out: BTreeMap<Key, BTreeMap<String, String>> = BTreeMap::new();
+    for d in &model.params().map_err(|e| format!("params: {e}"))? {
+        let Some(sys) = system_of(d) else { continue };
+        for (at, v) in placed(c, model, d)? {
+            let code = v.text().trim().to_string();
+            if !code.is_empty() {
+                out.entry(at).or_default().insert(sys.to_string(), code);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Values of a parameter on the elements this export writes; a type value on each of its elements.
+fn placed(c: &Ctx, model: &ddc_model::Model, d: &ddc_model::ParamDef) -> Result<Vec<(Key, ddc_model::PVal)>, String> {
+    let e = |e: ddc_model::Error| format!("params: {e}");
+    let vals = model.param_values(d.id).map_err(e)?;
+    if vals.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
+    if d.spec.per_type {
+        let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
+            .iter()
+            .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
+            .map(|x| x.1)
+            .collect();
+        for (k, id) in c.prod.keys() {
+            if !tables.contains(&k.as_str()) {
+                continue;
+            }
+            if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
+                if let Some(v) = vals.get(&(tt.to_string(), tid)) {
+                    got.push(((k.clone(), *id), v.clone()));
+                }
+            }
+        }
+        if tables.contains(&"comp") {
+            for (comp, opening) in &c.fill_of {
+                let on = ("opening".to_string(), *opening);
+                let ty = model.type_of("comp", *comp).map_err(e)?;
+                let v = ty.and_then(|(tt, tid)| vals.get(&(tt.to_string(), tid)));
+                if let Some(v) = v.filter(|_| !got.iter().any(|g| g.0 == on)) {
+                    got.push((on, v.clone()));
+                }
+            }
+        }
+    } else {
+        for (key, v) in &vals {
+            let on = carrier(c, key.0.clone(), key.1);
+            if c.prod.contains_key(&on) && (on == *key || !vals.contains_key(&on)) {
+                got.push((on, v.clone()));
+            }
+        }
+        // param_values is a HashMap: without this the entity numbering differs per export
+        got.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    Ok(got)
+}
+
 fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<PVals, String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
     let mut by = PVals::new();
-    for d in &defs {
+    // a classification code goes out as a reference (`param_codes`)
+    for d in defs.iter().filter(|d| system_of(d).is_none()) {
         let set = model.param_set_name(d).map_err(e)?;
-        let vals = model.param_values(d.id).map_err(e)?;
-        if vals.is_empty() {
-            continue;
-        }
-        let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
-        if d.spec.per_type {
-            let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
-                .iter()
-                .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
-                .map(|x| x.1)
-                .collect();
-            for (k, id) in c.prod.keys() {
-                if !tables.contains(&k.as_str()) {
-                    continue;
-                }
-                if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
-                    if let Some(v) = vals.get(&(tt.to_string(), tid)) {
-                        got.push(((k.clone(), *id), v.clone()));
-                    }
-                }
-            }
-            if tables.contains(&"comp") {
-                for (comp, opening) in &c.fill_of {
-                    let on = ("opening".to_string(), *opening);
-                    let ty = model.type_of("comp", *comp).map_err(e)?;
-                    let v = ty.and_then(|(tt, tid)| vals.get(&(tt.to_string(), tid)));
-                    if let Some(v) = v.filter(|_| !got.iter().any(|g| g.0 == on)) {
-                        got.push((on, v.clone()));
-                    }
-                }
-            }
-        } else {
-            for (key, v) in &vals {
-                let on = carrier(c, key.0.clone(), key.1);
-                if c.prod.contains_key(&on) && (on == *key || !vals.contains_key(&on)) {
-                    got.push((on, v.clone()));
-                }
-            }
-            // param_values is a HashMap: without this the entity numbering differs per export
-            got.sort_by(|a, b| a.0.cmp(&b.0));
-        }
+        let got = placed(c, model, d)?;
         for ((k, id), v) in got {
             if let Some(p) = pvalue(c, cache, base, d, &v) {
                 by.entry((k, id, set.clone())).or_default().push((d.spec.name.clone(), p));
@@ -1425,6 +1464,52 @@ mod tests {
         let (ew, _) = wall_ids(&e);
         let keys: Vec<String> = e.props("wall", ew).unwrap().into_iter().map(|p| p.0).collect();
         assert!(keys.iter().any(|k| k == "Site.Fire data.Rating") && keys.iter().any(|k| k == "Site.Fire data.Gap"));
+    }
+
+    #[test]
+    fn ifc_roundtrip_of_a_category_code_is_one_reference_and_returns_the_same_code() {
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        for (sys, code) in [("Site", "21.10 Outer walls"), ("DIN 276", "331"), ("Gap", "A  B")] {
+            m.set_category_code(sys, "wall", Some(code)).unwrap();
+        }
+        let refs = |t: &str| {
+            let mut v: Vec<String> = t
+                .lines()
+                .filter(|l| l.contains("=IFCCLASSIFICATIONREFERENCE("))
+                .map(|l| l.split_once('(').unwrap().1.splitn(4, ',').take(3).collect::<Vec<_>>().join(","))
+                .collect();
+            v.sort();
+            v
+        };
+        let t = export_ifc(&m).unwrap();
+        let r = refs(&t);
+        assert_eq!(r.iter().filter(|x| *x == "$,'21.10','Outer walls'").count(), 1, "{r:?}");
+        assert_eq!(r.iter().filter(|x| *x == "$,'331',$").count(), 1, "{r:?}");
+        assert_eq!(r.iter().filter(|x| *x == "$,'A  B',$").count(), 1, "{r:?}");
+        assert!(!t.contains("IFCPROPERTYSINGLEVALUE('Classification."), "a code is not a property too");
+        // into a project with the systems: the parameter holds the code
+        let mut d = Model::open(":memory:").unwrap();
+        for sys in ["Site", "DIN 276", "Gap"] {
+            d.set_category_code(sys, "wall", Some("other")).unwrap();
+        }
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        for (sys, code) in [("Site", "21.10 Outer walls"), ("DIN 276", "331"), ("Gap", "A  B")] {
+            let p = d.param_by_name(&format!("Classification.{sys}")).unwrap().unwrap();
+            assert_eq!(d.param_value_of(&p, "wall", dw).unwrap(), Some(PVal::Text(code.into())), "{sys}");
+        }
+        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Classification.")), "no second copy");
+        assert_eq!(refs(&export_ifc(&d).unwrap()), r);
+        // back into the same project: the code stays the one of the category
+        import_ifc(&mut m, t.as_bytes()).unwrap();
+        m.set_category_code("Site", "wall", Some("22")).unwrap();
+        let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+        assert_eq!(m.param_value_of(&p, "wall", w).unwrap(), Some(PVal::Text("22".into())));
+        // without the system the code stays a property and goes out again the same
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, t.as_bytes()).unwrap();
+        assert_eq!(refs(&export_ifc(&e).unwrap()), r);
     }
 
     #[test]

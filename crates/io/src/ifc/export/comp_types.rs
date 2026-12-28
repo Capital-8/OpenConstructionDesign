@@ -108,6 +108,7 @@ pub(super) fn write(
     types: &BTreeMap<i64, Members>,
 ) -> Result<(), String> {
     let mut systems: BTreeMap<String, u32> = BTreeMap::new();
+    let classes = model.ifc_class_table().map_err(|e| e.to_string())?;
     for (&ctype, t) in types {
         if t.members.is_empty() {
             continue;
@@ -144,9 +145,9 @@ pub(super) fn write(
                 &[list(&props)],
             )
         });
-        let (class, pre) = &fam.ifc;
+        let (class, pre) = ddc_model::ifc_of(&classes, &fam);
         let (type_class, assembly, pre) = match type_class(class) {
-            Some((tc, a)) => (tc, a, pre.as_str()),
+            Some((tc, a)) => (tc, a, pre),
             None => ("IFCBUILDINGELEMENTPROXYTYPE", false, "NOTDEFINED"),
         };
         // a door without a stated operation takes the one its joints show
@@ -206,6 +207,39 @@ pub(super) fn write(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_class_chosen_for_a_category_goes_to_element_type_and_record_and_comes_back() {
+        use ddc_model::{CompSpec, Model};
+        for c in ddc_model::IFC_CLASSES {
+            assert!(type_class(c).is_some(), "{c}");
+        }
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let fam = m
+            .load_family("family Blade\ncategory generic\nhost none\nparam Size length type 10mm\ntype \"Default\" Size=10mm\nextrude Marker rect(-Size, -Size, Size, Size) z(0, Size)\n")
+            .unwrap();
+        let ct = m.comp_types(fam).unwrap()[0].0;
+        m.add_component(&CompSpec::at(l, ct, 0.5, 0.5)).unwrap();
+        let before = crate::ifc::export_ifc(&m).unwrap();
+        assert!(before.contains("=IFCBUILDINGELEMENTPROXY(") && !before.contains("'IfcClass'"));
+        m.set_category_ifc_class("generic", Some("IfcMedicalDevice")).unwrap();
+        let t = crate::ifc::export_ifc(&m).unwrap();
+        assert!(t.contains("=IFCMEDICALDEVICE(") && t.contains("=IFCMEDICALDEVICETYPE("), "element and type");
+        assert!(!t.contains("=IFCBUILDINGELEMENTPROXY("));
+        assert_eq!(m.component_records(None).unwrap()[0].ifc_class, "IfcMedicalDevice");
+        let mut d = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut d, t.as_bytes()).unwrap();
+        assert_eq!(d.ifc_class_table().unwrap(), m.ifc_class_table().unwrap());
+        assert!(crate::ifc::export_ifc(&d).unwrap().contains("=IFCMEDICALDEVICE("));
+        d.undo().unwrap();
+        assert!(d.ifc_class_table().unwrap().is_empty(), "the choice goes with the import");
+        // a choice of this project stands against the one of a file
+        let mut e = Model::open(":memory:").unwrap();
+        e.set_category_ifc_class("generic", Some("IfcTank")).unwrap();
+        crate::ifc::import_ifc(&mut e, t.as_bytes()).unwrap();
+        assert_eq!(e.ifc_class_table().unwrap()["generic"], "IfcTank");
+    }
 
     #[test]
     fn every_category_default_class_has_a_type_class() {

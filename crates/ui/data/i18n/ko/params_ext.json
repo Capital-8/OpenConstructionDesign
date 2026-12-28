@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "이 요소에 값이 없습니다: {name}",
  "params_ext.err_in_use": "{name}의 수식에 사용됩니다. {why}",
  "params_ext.pset": "IFC 속성 세트",
- "params_ext.pset_all": "이 그룹의 모든 매개변수에 동일"
+ "params_ext.pset_all": "이 그룹의 모든 매개변수에 동일",
+ "cls.table": "카테고리 표",
+ "cls.table_lead": "카테고리 코드는 자체 코드가 없는 요소에 적용되며 새 요소도 포함됩니다.",
+ "cls.ifc_class": "IFC 클래스",
+ "cls.from_family": "패밀리와 같음",
+ "cls.pick": "코드 없는 요소 선택",
+ "cls.all_coded": "모든 요소에 코드가 있습니다"
 }

@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Fără valoare la acest element: {name}",
  "params_ext.err_in_use": "Folosit în formula {name}. {why}",
  "params_ext.pset": "Set de proprietăți IFC",
- "params_ext.pset_all": "Același pentru toți parametrii acestui grup"
+ "params_ext.pset_all": "Același pentru toți parametrii acestui grup",
+ "cls.table": "Tabelul categoriilor",
+ "cls.table_lead": "Codul unei categorii se aplică elementelor ei fără cod propriu, inclusiv celor noi.",
+ "cls.ifc_class": "Clasă IFC",
+ "cls.from_family": "Ca în familie",
+ "cls.pick": "Selectează elementele fără cod",
+ "cls.all_coded": "Fiecare element are un cod"
 }

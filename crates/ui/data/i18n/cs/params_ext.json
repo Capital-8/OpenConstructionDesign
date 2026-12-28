@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "U tohoto prvku chybí hodnota: {name}",
  "params_ext.err_in_use": "Použito ve vzorci {name}. {why}",
  "params_ext.pset": "Sada vlastností IFC",
- "params_ext.pset_all": "Stejná pro všechny parametry této skupiny"
+ "params_ext.pset_all": "Stejná pro všechny parametry této skupiny",
+ "cls.table": "Tabulka kategorií",
+ "cls.table_lead": "Kód kategorie platí pro její prvky bez vlastního kódu, i pro nové.",
+ "cls.ifc_class": "Třída IFC",
+ "cls.from_family": "Podle rodiny",
+ "cls.pick": "Vybrat prvky bez kódu",
+ "cls.all_coded": "Každý prvek má kód"
 }

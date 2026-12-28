@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Aucune valeur sur cet élément : {name}",
  "params_ext.err_in_use": "Utilisé dans la formule de {name}. {why}",
  "params_ext.pset": "Jeu de propriétés IFC",
- "params_ext.pset_all": "Le même pour tous les paramètres de ce groupe"
+ "params_ext.pset_all": "Le même pour tous les paramètres de ce groupe",
+ "cls.table": "Table des catégories",
+ "cls.table_lead": "Le code d’une catégorie s’applique à ses éléments sans code propre, y compris les nouveaux.",
+ "cls.ifc_class": "Classe IFC",
+ "cls.from_family": "Comme dans la famille",
+ "cls.pick": "Sélectionner les éléments sans code",
+ "cls.all_coded": "Chaque élément a un code"
 }

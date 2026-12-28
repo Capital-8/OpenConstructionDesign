@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Tidak ada nilai pada elemen ini: {name}",
  "params_ext.err_in_use": "Dipakai dalam rumus {name}. {why}",
  "params_ext.pset": "Set properti IFC",
- "params_ext.pset_all": "Sama untuk semua parameter grup ini"
+ "params_ext.pset_all": "Sama untuk semua parameter grup ini",
+ "cls.table": "Tabel kategori",
+ "cls.table_lead": "Kode kategori berlaku untuk elemennya yang tidak punya kode sendiri, termasuk yang baru.",
+ "cls.ifc_class": "Kelas IFC",
+ "cls.from_family": "Seperti di keluarga",
+ "cls.pick": "Pilih elemen tanpa kode",
+ "cls.all_coded": "Setiap elemen punya kode"
 }

@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Inget värde på detta element: {name}",
  "params_ext.err_in_use": "Används i formeln för {name}. {why}",
  "params_ext.pset": "IFC-egenskapsuppsättning",
- "params_ext.pset_all": "Samma för alla parametrar i gruppen"
+ "params_ext.pset_all": "Samma för alla parametrar i gruppen",
+ "cls.table": "Tabell över kategorier",
+ "cls.table_lead": "En kategoris kod gäller för dess element utan egen kod, även nya.",
+ "cls.ifc_class": "IFC-klass",
+ "cls.from_family": "Som i familjen",
+ "cls.pick": "Välj element utan kod",
+ "cls.all_coded": "Alla element har en kod"
 }

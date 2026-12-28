@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "لا قيمة لهذا العنصر: {name}",
  "params_ext.err_in_use": "مستخدم في صيغة {name}. {why}",
  "params_ext.pset": "مجموعة خصائص IFC",
- "params_ext.pset_all": "نفسها لكل معلمات هذه المجموعة"
+ "params_ext.pset_all": "نفسها لكل معلمات هذه المجموعة",
+ "cls.table": "جدول الفئات",
+ "cls.table_lead": "يسري رمز الفئة على عناصرها التي ليس لها رمز خاص، بما فيها الجديدة.",
+ "cls.ifc_class": "فئة IFC",
+ "cls.from_family": "كما في العائلة",
+ "cls.pick": "تحديد العناصر بلا رمز",
+ "cls.all_coded": "لكل عنصر رمز"
 }

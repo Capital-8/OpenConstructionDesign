@@ -227,6 +227,11 @@ pub(super) fn target(
     } else {
         vec![(name, None)]
     };
+    // a classification reference stands for the parameter named like its whole key
+    let cands = match p.key.starts_with(ddc_model::CLASSIFICATION_PREFIX) {
+        true => std::iter::once((p.key.as_str(), None)).chain(cands).collect(),
+        false => cands,
+    };
     // cached: every property of a large file asks once. The exact-case lookup uses the name
     // index; the case-insensitive scan runs only when it finds nothing.
     let look = |sql: &str, n: &str, g: Option<&str>| -> Result<Option<(i64, String, String, i64, String)>, Error> {

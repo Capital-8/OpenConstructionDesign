@@ -216,6 +216,29 @@ struct Entry {
     def: ParamDef,
     formula: Option<(String, Result<Expr, ExprError>)>,
     default: Option<PVal>,
+    /// Category -> value that goes before the default.
+    cats: Vec<(String, PVal)>,
+}
+
+impl Entry {
+    /// Value of a row without its own: the one of its category, else the default.
+    fn fallback(&self, at: &At) -> Option<PVal> {
+        let of = |c: &str| self.cats.iter().find(|x| x.0 == c).map(|x| x.1.clone());
+        let v = match at.cat {
+            Some(c) => of(c),
+            // a type table may serve several categories: only what they agree on
+            None => {
+                let s = &self.def.spec;
+                let mut vs = TYPE_OF
+                    .iter()
+                    .filter(|t| t.1 == at.kind && s.categories.iter().any(|c| c == t.0))
+                    .map(|t| of(t.0));
+                let first = vs.next().flatten();
+                first.filter(|f| vs.all(|v| v.as_ref() == Some(f)))
+            }
+        };
+        v.or_else(|| self.default.clone())
+    }
 }
 
 /// Every parameter with its formula, by name.
@@ -248,10 +271,20 @@ impl Book {
                 ext.insert(id, x);
             }
         }
+        let mut cats: HashMap<i64, Vec<(String, PVal)>> = HashMap::new();
+        {
+            let mut st = db.prepare_cached("SELECT param, category, dflt FROM pparam_cat WHERE dflt IS NOT NULL")?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?)))?;
+            for r in rows {
+                let (p, c, v) = r?;
+                cats.entry(p).or_default().push((c, PVal::Text(v)));
+            }
+        }
         let mut book = Book { all: vec![], by: HashMap::new() };
         for def in load_defs(db)? {
             let (formula, dflt) = ext.remove(&def.id).unwrap_or((None, Value::Null));
-            book.push(def, formula, dflt);
+            let i = book.push(def, formula, dflt);
+            book.all[i].cats = cats.remove(&book.all[i].def.id).unwrap_or_default();
         }
         Ok(book)
     }
@@ -264,7 +297,7 @@ impl Book {
             let e = parse(&f);
             (f, e)
         });
-        self.all.push(Entry { def, formula, default });
+        self.all.push(Entry { def, formula, default, cats: vec![] });
         i
     }
 
@@ -378,7 +411,7 @@ impl Book {
         };
         let Some((_, parsed)) = &me.formula else {
             let own = raw_value(db, s.ptype, me.def.id, kind, id)?;
-            return Ok(Ok(own.or_else(|| me.default.clone().filter(|_| bound))));
+            return Ok(Ok(own.or_else(|| me.fallback(at).filter(|_| bound))));
         };
         if !bound {
             return Ok(Ok(None));
@@ -451,10 +484,15 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
             db.execute_batch(&format!("ALTER TABLE pparam ADD COLUMN {c} {ty}"))?;
         }
     }
+    if !crate::schema::has_col(db, "pparam_cat", "dflt")? {
+        db.execute_batch("ALTER TABLE pparam_cat ADD COLUMN dflt TEXT")?;
+    }
     let when = format!("WHEN {}", used("NEW."));
     db.execute_batch(&format!(
         "CREATE TRIGGER IF NOT EXISTS pparam_ext_new AFTER INSERT ON pparam {when} BEGIN {CLAIM}; END;
-         CREATE TRIGGER IF NOT EXISTS pparam_ext_set AFTER UPDATE ON pparam {when} BEGIN {CLAIM}; END;"
+         CREATE TRIGGER IF NOT EXISTS pparam_ext_set AFTER UPDATE ON pparam {when} BEGIN {CLAIM}; END;
+         CREATE TRIGGER IF NOT EXISTS pparam_cat_ext_new AFTER INSERT ON pparam_cat WHEN NEW.dflt IS NOT NULL BEGIN {CLAIM}; END;
+         CREATE TRIGGER IF NOT EXISTS pparam_cat_ext_set AFTER UPDATE ON pparam_cat WHEN NEW.dflt IS NOT NULL BEGIN {CLAIM}; END;"
     ))?;
     Ok(())
 }
@@ -468,14 +506,24 @@ fn used(row: &str) -> String {
 /// Puts [`EXT_READER`] back after a migration has written the plain claim.
 pub(crate) fn claim(db: &Connection) -> Result<(), Error> {
     debug_assert!(CLAIM.contains(&EXT_READER.to_string()));
-    db.execute(&format!("{CLAIM} AND EXISTS(SELECT 1 FROM pparam WHERE {})", used("")), [])?;
+    db.execute(&format!("{CLAIM} AND (EXISTS(SELECT 1 FROM pparam WHERE {}) OR EXISTS(SELECT 1 FROM pparam_cat WHERE dflt IS NOT NULL))", used("")), [])?;
     Ok(())
+}
+
+/// Category values of `id`, for an edit that writes the categories anew.
+pub(super) fn cat_values(db: &Connection, id: i64) -> Result<Vec<(String, String)>, Error> {
+    let mut st = db.prepare_cached("SELECT category, dflt FROM pparam_cat WHERE param=?1 AND dflt IS NOT NULL")?;
+    let rows = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// True: values of `id` do not all stand in `pparam_val`.
 pub(super) fn has(db: &Connection, id: i64) -> Result<bool, Error> {
     Ok(db
-        .prepare_cached("SELECT 1 FROM pparam WHERE id=?1 AND (formula IS NOT NULL OR dflt IS NOT NULL)")?
+        .prepare_cached(
+            "SELECT 1 FROM pparam WHERE id=?1 AND (formula IS NOT NULL OR dflt IS NOT NULL \
+             OR EXISTS(SELECT 1 FROM pparam_cat WHERE param=?1 AND dflt IS NOT NULL))",
+        )?
         .exists([id])?)
 }
 
@@ -816,6 +864,20 @@ impl Model {
             .filter(|e| matches!(&e.formula, Some((_, Ok(x))) if Book::names(x).contains(&me)))
             .map(|e| e.def.spec.name.clone())
             .collect())
+    }
+
+    /// [`Model::param_value_of`] for many rows (table, id): definitions are read once.
+    pub fn param_values_on(&self, d: &ParamDef, rows: &[(&str, i64)]) -> Result<Vec<Option<PVal>>, Error> {
+        if !has(&self.db, d.id)? {
+            return rows.iter().map(|&(k, id)| self.param_value_of(d, k, id)).collect();
+        }
+        let book = Book::load(&self.db)?;
+        let Some(i) = book.at(d.id) else {
+            return Ok(vec![None; rows.len()]);
+        };
+        rows.iter()
+            .map(|&(k, id)| Ok(book.value(&self.db, i, &row_at(&self.db, k, id)?, &mut HashMap::new())?.unwrap_or(None)))
+            .collect()
     }
 
     /// Why a formula gives this row no value; None: it has one, or no formula is involved.

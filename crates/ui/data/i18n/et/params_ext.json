@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Sellel elemendil pole väärtust: {name}",
  "params_ext.err_in_use": "Kasutusel parameetri {name} valemis. {why}",
  "params_ext.pset": "IFC omaduste komplekt",
- "params_ext.pset_all": "Sama kõigil selle rühma parameetritel"
+ "params_ext.pset_all": "Sama kõigil selle rühma parameetritel",
+ "cls.table": "Kategooriate tabel",
+ "cls.table_lead": "Kategooria kood kehtib selle elementidele, millel oma koodi pole, ka uutele.",
+ "cls.ifc_class": "IFC klass",
+ "cls.from_family": "Nagu perekonnas",
+ "cls.pick": "Vali koodita elemendid",
+ "cls.all_coded": "Igal elemendil on kood"
 }

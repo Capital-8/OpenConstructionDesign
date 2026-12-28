@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Sem valor neste elemento: {name}",
  "params_ext.err_in_use": "Usado na fórmula de {name}. {why}",
  "params_ext.pset": "Conjunto de propriedades IFC",
- "params_ext.pset_all": "O mesmo para todos os parâmetros deste grupo"
+ "params_ext.pset_all": "O mesmo para todos os parâmetros deste grupo",
+ "cls.table": "Tabela de categorias",
+ "cls.table_lead": "O código de uma categoria aplica-se aos seus elementos sem código próprio, incluindo os novos.",
+ "cls.ifc_class": "Classe IFC",
+ "cls.from_family": "Como na família",
+ "cls.pick": "Selecionar elementos sem código",
+ "cls.all_coded": "Todos os elementos têm código"
 }

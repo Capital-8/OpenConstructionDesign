@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Ei arvoa tällä elementillä: {name}",
  "params_ext.err_in_use": "Käytössä parametrin {name} kaavassa. {why}",
  "params_ext.pset": "IFC-ominaisuusjoukko",
- "params_ext.pset_all": "Sama kaikille tämän ryhmän parametreille"
+ "params_ext.pset_all": "Sama kaikille tämän ryhmän parametreille",
+ "cls.table": "Luokkataulukko",
+ "cls.table_lead": "Luokan koodi koskee sen elementtejä, joilla ei ole omaa koodia, myös uusia.",
+ "cls.ifc_class": "IFC-luokka",
+ "cls.from_family": "Kuten perheessä",
+ "cls.pick": "Valitse elementit ilman koodia",
+ "cls.all_coded": "Jokaisella elementillä on koodi"
 }

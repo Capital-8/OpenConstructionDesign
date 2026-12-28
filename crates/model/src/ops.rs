@@ -87,6 +87,11 @@ fn free_ids(db: &Connection, table: &str, max: i64) -> Result<Vec<(i64, i64)>, E
 }
 
 impl Snapshots {
+    /// The `meta` value of `key` before it is changed; once per key and batch.
+    pub(crate) fn meta(&mut self, key: &str, was: Option<Value>) {
+        self.0 = std::mem::take(&mut self.0).meta(key, was);
+    }
+
     /// Saves the rows `table WHERE col=id` (once per batch) before they are changed.
     pub fn save(&mut self, db: &Connection, table: &str, col: &str, id: i64) -> Result<(), Error> {
         if self.1.insert((table.into(), col.into(), id)) {

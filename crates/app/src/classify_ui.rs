@@ -3,7 +3,8 @@
 //! `data.classify` ("Classifications"): assigns a classification code to the selected elements
 //! or to every element of their categories. A system is a text project parameter named
 //! `Classification.<system>` (the name the IFC import gives classification references), bound
-//! to the categories it is used on. Assign and clear are one undo step each.
+//! to the categories it is used on. Assign and clear are one undo step each. The table under it
+//! gives a category its code and its IFC class and lists what has no code.
 
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
@@ -40,6 +41,9 @@ pub struct Win {
     pub code: String,
     pub scope: Scope,
     pub note: Option<String>,
+    /// Codes being typed in the table: category -> text.
+    drafts: BTreeMap<String, String>,
+    gaps: Option<(u64, String, std::rc::Rc<Vec<Gap>>)>,
 }
 
 thread_local! {
@@ -237,6 +241,147 @@ pub fn summary(cat: &Catalog, ts: &[Target]) -> String {
         .join(", ")
 }
 
+/// A category of the project under one system.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gap {
+    pub cat: &'static str,
+    pub count: usize,
+    /// Elements without a code: (table, id).
+    pub missing: Vec<(&'static str, i64)>,
+}
+
+/// Every category with elements, and those of them without a code of `system`.
+pub fn gaps(ed: &Editor, system: &str) -> Vec<Gap> {
+    let system = system.trim();
+    let def = ed.model.param_by_name(&format!("{PREFIX}{system}")).ok().flatten();
+    // components may have the code from their family
+    let coded: std::collections::HashSet<i64> = ed
+        .model
+        .component_records(None)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| r.classification.iter().any(|c| c.0 == system && !c.1.trim().is_empty()))
+        .map(|r| r.id)
+        .collect();
+    let mut out: Vec<Gap> = vec![];
+    let mut done: Vec<&str> = vec![];
+    for &(_, table) in PARAM_CATEGORIES.iter() {
+        if done.contains(&table) {
+            continue;
+        }
+        done.push(table);
+        let rows: Vec<(&'static str, i64)> = ids_of(ed, table).into_iter().map(|id| (table, id)).collect();
+        if rows.is_empty() {
+            continue;
+        }
+        let cats = ed.model.categories_of(&rows).unwrap_or_default();
+        let vals = def.as_ref().and_then(|d| ed.model.param_values_on(d, &rows).ok());
+        for (i, row) in rows.iter().enumerate() {
+            let Some(&cat) = cats.get(row) else { continue };
+            let at = out.iter().position(|g| g.cat == cat).unwrap_or_else(|| {
+                out.push(Gap { cat, count: 0, missing: vec![] });
+                out.len() - 1
+            });
+            out[at].count += 1;
+            let own = vals.as_ref().and_then(|v| v[i].as_ref()).is_some_and(|v| !v.text().trim().is_empty());
+            if !own && !(table == "comp" && coded.contains(&row.1)) {
+                out[at].missing.push(*row);
+            }
+        }
+    }
+    out
+}
+
+/// Code of `system` for a category, one undo step; blank clears it.
+pub fn set_code(ed: &mut Editor, system: &str, cat: &str, code: &str) -> Result<(), String> {
+    let system = system.trim().to_string();
+    if system.chars().count() > SYSTEM_MAX {
+        return Err("cls.err.long_system".into());
+    }
+    let (cat, code) = (cat.to_string(), code.to_string());
+    ed.run_op(OpFn(Arc::new(move |m| m.set_category_code(&system, &cat, Some(&code))))).map_err(|e| e.to_string())
+}
+
+/// IFC class of a component category, one undo step; None: as in the family.
+pub fn set_class(ed: &mut Editor, cat: &str, class: Option<&str>) -> Result<(), String> {
+    let (cat, class) = (cat.to_string(), class.map(str::to_string));
+    ed.run_op(OpFn(Arc::new(move |m| m.set_category_ifc_class(&cat, class.as_deref())))).map_err(|e| e.to_string())
+}
+
+fn code_table(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) {
+    let system = w.system.trim().to_string();
+    if !w.gaps.as_ref().is_some_and(|g| g.0 == ed.revision && g.1 == system) {
+        if w.gaps.as_ref().is_some_and(|g| g.1 != system) {
+            w.drafts.clear();
+        }
+        w.gaps = Some((ed.revision, system.clone(), gaps(ed, &system).into()));
+    }
+    let list = w.gaps.as_ref().map(|g| g.2.clone()).unwrap_or_default();
+    let stored = ed.model.category_codes(&system).unwrap_or_default();
+    let mut write: Option<(&'static str, String)> = None;
+    kit::props(ui, "cls.table.codes", |ui| {
+        for g in list.iter().filter(|g| g.cat != "comp") {
+            let was = stored.get(g.cat).cloned().unwrap_or_default();
+            let mut buf = w.drafts.get(g.cat).cloned().unwrap_or_else(|| was.clone());
+            let name = category_label(cat, g.cat);
+            let r = kit::kv_text(ui, &name, &mut buf, "", "", "", egui::Align::Min);
+            if r.lost_focus() {
+                w.drafts.remove(g.cat);
+                if buf.trim() != was {
+                    write = Some((g.cat, buf));
+                }
+            } else if r.has_focus() || r.changed() {
+                w.drafts.insert(g.cat.into(), buf);
+            }
+        }
+    });
+    if let Some((c, code)) = write {
+        w.note = set_code(ed, &system, c, &code).err().map(|e| told(cat, &e));
+    }
+    kit::section_title(ui, cat.t("cls.no_code"));
+    let open: Vec<&Gap> = list.iter().filter(|g| !g.missing.is_empty()).collect();
+    if open.is_empty() {
+        ui.add(egui::Label::new(cat.t("cls.all_coded")).wrap());
+        return;
+    }
+    kit::props(ui, "cls.table.gaps", |ui| {
+        for g in &open {
+            kit::kv(ui, &category_label(cat, g.cat), format!("{} / {}", g.missing.len(), g.count));
+        }
+    });
+    if kit::secondary_button(ui, cat.t("cls.pick")).clicked() {
+        ed.selection = open.iter().flat_map(|g| &g.missing).filter_map(|&(t, id)| crate::clip_tools::sel_of(t, id)).collect();
+    }
+}
+
+fn class_table(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) {
+    kit::section_title(ui, cat.t("cls.ifc_class"));
+    let table = ed.model.ifc_class_table().unwrap_or_default();
+    let family = cat.t("cls.from_family");
+    let items: Vec<&str> = std::iter::once(family.as_str()).chain(ddc_model::IFC_CLASSES).collect();
+    let mut set: Option<(&'static str, usize)> = None;
+    kit::props(ui, "cls.table.classes", |ui| {
+        for c in ddc_model::class_categories() {
+            let mut at = table.get(c).and_then(|v| items.iter().skip(1).position(|i| i == v)).map_or(0, |i| i + 1);
+            let name = crate::shell::panels::library_win::category_label(cat, c);
+            if kit::kv_dropdown(ui, &name, ("cls.class", c), &mut at, &items).changed() {
+                set = Some((c, at));
+            }
+        }
+    });
+    if let Some((c, at)) = set {
+        w.note = set_class(ed, c, (at > 0).then(|| items[at])).err().map(|e| told(cat, &e));
+    }
+}
+
+fn told(cat: &Catalog, e: &str) -> String {
+    if e.starts_with("cls.") {
+        cat.t(e)
+    } else {
+        cat.tf("cls.err.other", &[("e", e)])
+    }
+}
+
 fn text_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, label: &str, salt: &str, buf: &mut String) {
     kit::labeled_row_id(ui, label, |ui, lid| {
         TextField::new(buf).labelled_by(lid, label).id_salt(salt).show(ui, th);
@@ -294,6 +439,12 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
             });
         });
     }
+    kit::section_title(ui, cat.t("cls.table"));
+    if !w.system.trim().is_empty() {
+        ui.add(egui::Label::new(cat.t("cls.table_lead")).wrap());
+        code_table(ui, w, ed, cat);
+    }
+    class_table(ui, w, ed, cat);
     if let Some(n) = &w.note {
         ui.add(egui::Label::new(n.as_str()).wrap());
     }
@@ -335,6 +486,7 @@ pub fn open_for_layout(system: &str, code: &str, scope: Scope) {
             code: code.into(),
             scope,
             note: None,
+            ..Default::default()
         }
     });
 }
@@ -474,6 +626,29 @@ mod tests {
     }
 
     #[test]
+    fn a_category_code_empties_the_list_of_what_has_none_in_one_undo_step() {
+        let mut ed = room_editor();
+        let n = ed.walls.len();
+        let walls = |ed: &Editor| gaps(ed, "S").into_iter().find(|g| g.cat == "wall").unwrap();
+        assert_eq!((walls(&ed).count, walls(&ed).missing.len()), (n, n));
+        set_code(&mut ed, "S", "wall", "21").unwrap();
+        assert_eq!((walls(&ed).count, walls(&ed).missing.len()), (n, 0));
+        ed.undo();
+        assert_eq!(walls(&ed).missing.len(), n);
+        assert!(systems(&ed).is_empty());
+    }
+
+    #[test]
+    fn a_class_of_a_category_is_one_undo_step() {
+        let mut ed = room_editor();
+        set_class(&mut ed, "furniture", Some("IfcLamp")).unwrap();
+        assert_eq!(ed.model.ifc_class_table().unwrap()["furniture"], "IfcLamp");
+        ed.undo();
+        assert!(ed.model.ifc_class_table().unwrap().is_empty());
+        assert!(set_class(&mut ed, "door", Some("IfcLamp")).is_err());
+    }
+
+    #[test]
     fn every_text_is_in_both_languages() {
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
@@ -482,7 +657,8 @@ mod tests {
                 "cls.elements", "cls.count", "cls.system", "cls.code", "cls.now", "cls.no_code",
                 "cls.assign", "cls.clear", "cls.done", "cls.cleared", "cls.err.nothing",
                 "cls.err.no_system", "cls.err.long_system", "cls.err.no_code", "cls.err.scope_kind",
-                "cls.err.not_text", "cls.err.other", "view_gfx.cat.wall", "dlg.close",
+                "cls.err.not_text", "cls.err.other", "cls.table", "cls.table_lead", "cls.ifc_class",
+                "cls.from_family", "cls.pick", "cls.all_coded", "view_gfx.cat.wall", "dlg.close",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }

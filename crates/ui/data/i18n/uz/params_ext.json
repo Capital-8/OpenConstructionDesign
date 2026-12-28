@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Bu elementda qiymat yo‘q: {name}",
  "params_ext.err_in_use": "{name} formulasida ishlatiladi. {why}",
  "params_ext.pset": "IFC xususiyatlar to‘plami",
- "params_ext.pset_all": "Bu guruhning barcha parametrlari uchun bir xil"
+ "params_ext.pset_all": "Bu guruhning barcha parametrlari uchun bir xil",
+ "cls.table": "Kategoriyalar jadvali",
+ "cls.table_lead": "Kategoriya kodi o‘z kodi yo‘q elementlarga, yangilariga ham qo‘llanadi.",
+ "cls.ifc_class": "IFC sinfi",
+ "cls.from_family": "Oiladagidek",
+ "cls.pick": "Kodsiz elementlarni tanlash",
+ "cls.all_coded": "Har bir elementning kodi bor"
 }

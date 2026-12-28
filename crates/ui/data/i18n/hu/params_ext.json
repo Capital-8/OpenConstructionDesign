@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Ezen az elemen nincs érték: {name}",
  "params_ext.err_in_use": "A(z) {name} képlete használja. {why}",
  "params_ext.pset": "IFC tulajdonságkészlet",
- "params_ext.pset_all": "A csoport minden paraméterére azonos"
+ "params_ext.pset_all": "A csoport minden paraméterére azonos",
+ "cls.table": "Kategóriák táblázata",
+ "cls.table_lead": "A kategória kódja a saját kód nélküli elemeire érvényes, az újakra is.",
+ "cls.ifc_class": "IFC osztály",
+ "cls.from_family": "Mint a családban",
+ "cls.pick": "Kód nélküli elemek kijelölése",
+ "cls.all_coded": "Minden elemnek van kódja"
 }

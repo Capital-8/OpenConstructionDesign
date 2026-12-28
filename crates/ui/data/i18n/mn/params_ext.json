@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Энэ элементэд утга алга: {name}",
  "params_ext.err_in_use": "{name}-ийн томьёонд ашигласан. {why}",
  "params_ext.pset": "IFC шинж чанарын багц",
- "params_ext.pset_all": "Энэ бүлгийн бүх параметрт ижил"
+ "params_ext.pset_all": "Энэ бүлгийн бүх параметрт ижил",
+ "cls.table": "Ангиллын хүснэгт",
+ "cls.table_lead": "Ангиллын код нь өөрийн кодгүй элементүүдэд, шинэд ч үйлчилнэ.",
+ "cls.ifc_class": "IFC анги",
+ "cls.from_family": "Гэр бүлд байгаагаар",
+ "cls.pick": "Кодгүй элементүүдийг сонгох",
+ "cls.all_coded": "Элемент бүр кодтой"
 }

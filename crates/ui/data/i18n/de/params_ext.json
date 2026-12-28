@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Kein Wert an diesem Element: {name}",
  "params_ext.err_in_use": "In der Formel von {name} verwendet. {why}",
  "params_ext.pset": "IFC-Eigenschaftssatz",
- "params_ext.pset_all": "Gleich für alle Parameter dieser Gruppe"
+ "params_ext.pset_all": "Gleich für alle Parameter dieser Gruppe",
+ "cls.table": "Tabelle der Kategorien",
+ "cls.table_lead": "Der Code einer Kategorie gilt für ihre Elemente ohne eigenen Code, auch für neue.",
+ "cls.ifc_class": "IFC-Klasse",
+ "cls.from_family": "Wie in der Familie",
+ "cls.pick": "Elemente ohne Code auswählen",
+ "cls.all_coded": "Jedes Element hat einen Code"
 }

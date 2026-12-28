@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Ingen værdi på dette element: {name}",
  "params_ext.err_in_use": "Bruges i formlen for {name}. {why}",
  "params_ext.pset": "IFC-egenskabssæt",
- "params_ext.pset_all": "Det samme for alle parametre i denne gruppe"
+ "params_ext.pset_all": "Det samme for alle parametre i denne gruppe",
+ "cls.table": "Tabel over kategorier",
+ "cls.table_lead": "En kategoris kode gælder for dens elementer uden egen kode, også nye.",
+ "cls.ifc_class": "IFC-klasse",
+ "cls.from_family": "Som i familien",
+ "cls.pick": "Vælg elementer uden kode",
+ "cls.all_coded": "Alle elementer har en kode"
 }

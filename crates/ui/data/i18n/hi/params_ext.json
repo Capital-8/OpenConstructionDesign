@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "इस तत्व पर कोई मान नहीं: {name}",
  "params_ext.err_in_use": "{name} के सूत्र में प्रयुक्त। {why}",
  "params_ext.pset": "IFC गुण सेट",
- "params_ext.pset_all": "इस समूह के सभी पैरामीटर के लिए समान"
+ "params_ext.pset_all": "इस समूह के सभी पैरामीटर के लिए समान",
+ "cls.table": "श्रेणियों की तालिका",
+ "cls.table_lead": "श्रेणी का कोड उसके उन तत्वों पर लागू होता है जिनका अपना कोड नहीं है, नए तत्वों पर भी।",
+ "cls.ifc_class": "IFC वर्ग",
+ "cls.from_family": "फ़ैमिली के अनुसार",
+ "cls.pick": "बिना कोड वाले तत्व चुनें",
+ "cls.all_coded": "हर तत्व का कोड है"
 }

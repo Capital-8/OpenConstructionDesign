@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "এই উপাদানে মান নেই: {name}",
  "params_ext.err_in_use": "{name} এর সূত্রে ব্যবহৃত। {why}",
  "params_ext.pset": "IFC প্রপার্টি সেট",
- "params_ext.pset_all": "এই গ্রুপের সব প্যারামিটারের জন্য একই"
+ "params_ext.pset_all": "এই গ্রুপের সব প্যারামিটারের জন্য একই",
+ "cls.table": "বিভাগের সারণি",
+ "cls.table_lead": "বিভাগের কোড নিজস্ব কোডহীন উপাদানে প্রযোজ্য, নতুনগুলিতেও।",
+ "cls.ifc_class": "IFC ক্লাস",
+ "cls.from_family": "ফ্যামিলির মতো",
+ "cls.pick": "কোড ছাড়া উপাদান নির্বাচন করুন",
+ "cls.all_coded": "প্রতিটি উপাদানের কোড আছে"
 }

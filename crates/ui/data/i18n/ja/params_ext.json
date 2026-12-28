@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "この要素に値がありません: {name}",
  "params_ext.err_in_use": "{name} の数式で使われています。{why}",
  "params_ext.pset": "IFCプロパティセット",
- "params_ext.pset_all": "このグループの全パラメータで共通"
+ "params_ext.pset_all": "このグループの全パラメータで共通",
+ "cls.table": "カテゴリの表",
+ "cls.table_lead": "カテゴリのコードは、固有のコードがない要素に適用されます(新しい要素も含む)。",
+ "cls.ifc_class": "IFCクラス",
+ "cls.from_family": "ファミリのとおり",
+ "cls.pick": "コードのない要素を選択",
+ "cls.all_coded": "すべての要素にコードがあります"
 }

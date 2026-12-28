@@ -161,11 +161,12 @@ impl Model {
         };
         for d in &defs {
             let system = d.spec.name[CLASSIFICATION_PREFIX.len()..].to_string();
-            for &id in &ids {
-                if let Some(v) = self.param_value_of(d, "comp", id)? {
+            let rows: Vec<(&str, i64)> = ids.iter().map(|&id| ("comp", id)).collect();
+            for (v, id) in self.param_values_on(d, &rows)?.into_iter().zip(&ids) {
+                if let Some(v) = v {
                     let code = pval_text(&v);
                     if !code.is_empty() {
-                        out.entry(id).or_default().push((system.clone(), code));
+                        out.entry(*id).or_default().push((system.clone(), code));
                     }
                 }
             }
@@ -207,6 +208,7 @@ impl Model {
             v
         };
         let classes = self.component_classifications()?;
+        let table = self.ifc_class_table()?;
         let mut fams: HashMap<i64, (String, Arc<Family>)> = HashMap::new();
         let mut types: HashMap<i64, (i64, String, Vec<(String, Value)>)> = HashMap::new();
         let mut type_codes: HashMap<i64, Vec<(String, String)>> = HashMap::new();
@@ -249,6 +251,7 @@ impl Model {
                 (_, _, Some(c)) => CompHost::Ceiling(c),
                 _ => CompHost::None,
             };
+            let (ifc_class, ifc_predefined) = crate::ifc_of(&table, f);
             out.push(CompRecord {
                 id,
                 level: lvl,
@@ -258,8 +261,8 @@ impl Model {
                 type_name: tname.clone(),
                 category: f.category.name(),
                 hosting: f.hosting.name(),
-                ifc_class: f.ifc.0.clone(),
-                ifc_predefined: f.ifc.1.clone(),
+                ifc_class: ifc_class.to_string(),
+                ifc_predefined: ifc_predefined.to_string(),
                 host,
                 placement,
                 vals,

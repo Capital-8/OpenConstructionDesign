@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "Nema vrijednosti na ovom elementu: {name}",
  "params_ext.err_in_use": "Koristi se u formuli {name}. {why}",
  "params_ext.pset": "IFC skup svojstava",
- "params_ext.pset_all": "Isti za sve parametre ove grupe"
+ "params_ext.pset_all": "Isti za sve parametre ove grupe",
+ "cls.table": "Tablica kategorija",
+ "cls.table_lead": "Kôd kategorije vrijedi za njezine elemente bez vlastitog kôda, i za nove.",
+ "cls.ifc_class": "IFC klasa",
+ "cls.from_family": "Kao u obitelji",
+ "cls.pick": "Odaberi elemente bez kôda",
+ "cls.all_coded": "Svaki element ima kôd"
 }

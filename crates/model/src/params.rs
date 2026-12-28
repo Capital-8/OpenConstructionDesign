@@ -327,6 +327,11 @@ fn from_sql(t: ParamType, v: Value) -> Option<PVal> {
     })
 }
 
+/// Id and type of the parameter `name`.
+pub(crate) fn param_id(db: &Connection, name: &str) -> Result<Option<(i64, ParamType)>, Error> {
+    Ok(load_defs(db)?.into_iter().find(|d| d.spec.name == name).map(|d| (d.id, d.spec.ptype)))
+}
+
 pub(crate) fn load_defs(db: &Connection) -> Result<Vec<ParamDef>, Error> {
     let mut cats: HashMap<i64, Vec<String>> = HashMap::new();
     {
@@ -517,12 +522,16 @@ fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
         "UPDATE pparam SET name=?2, ptype=?3, per_type=?4, unit=?5, grp=?6, guid=?7 WHERE id=?1",
         params![id, name, s.ptype.key(), i64::from(s.per_type), s.unit, s.group, s.guid],
     )?;
+    let codes = ext::cat_values(db, id)?;
     db.execute("DELETE FROM pparam_cat WHERE param=?1", [id])?;
     for c in &s.categories {
         db.execute(
             "INSERT OR IGNORE INTO pparam_cat(param, category) VALUES (?1,?2)",
             params![id, c],
         )?;
+    }
+    for (c, v) in codes.iter().filter(|_| s.ptype == old.spec.ptype) {
+        db.execute("UPDATE pparam_cat SET dflt=?3 WHERE param=?1 AND category=?2", params![id, c, v])?;
     }
     // values of elements in the removed categories
     let defs = load_defs(db)?;

@@ -1776,6 +1776,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("room_sep", k, id)?;
     }
+    ddc_model::adopt_classes(db, lk.snaps, &pl.comp_classes)?;
     let mut comp_ids: Vec<i64> = Vec::with_capacity(pl.comps.len());
     for (k, c) in pl.comps.iter().enumerate() {
         let fam = ddc_model::family_into(db, &c.def)?;

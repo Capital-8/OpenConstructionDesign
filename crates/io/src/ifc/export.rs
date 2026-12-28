@@ -1671,7 +1671,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     comp_types::write(&mut c, model, &comp_type_out)?;
     let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
     lap.to("ifc.post.classify");
-    classify_auto::write(&mut c, model, &wall_ext);
+    classify_auto::write(&mut c, model, &wall_ext)?;
     elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
@@ -1796,6 +1796,7 @@ fn components(
             .or_else(db)?;
         rows.collect::<Result<_, _>>().or_else(db)?
     };
+    let classes = model.ifc_class_table().map_err(|e| e.to_string())?;
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
     let num = |v: f64| format!("{v:?}");
@@ -1867,14 +1868,14 @@ fn components(
             "IFCPRODUCTDEFINITIONSHAPE",
             &[s(NONE), s(NONE), list(&[rep])],
         );
-        let (class, pre) = &fam.ifc;
+        let (class, pre) = ddc_model::ifc_of(&classes, &fam);
         let name = format!("{}:{}", w.fname, w.tname);
         let ent = if let Some(f) = &fill {
             c.fill_of.insert(w.id, f.opening);
             // the operation its joints show, as on the type; a body whose x runs against the
             // door's slides the other way
             let against = (w.wmirror != 0) != ((wr - f.at[3]).cos() < 0.0);
-            let moving = (fam.category.name() == "door" && matches!(pre.as_str(), "" | "DOOR" | "NOTDEFINED"))
+            let moving = (fam.category.name() == "door" && matches!(pre, "" | "DOOR" | "NOTDEFINED"))
                 .then(|| fam.door_operation(&res))
                 .flatten();
             // the side the joints or the family statement name, seen from the door's own face
@@ -1926,6 +1927,8 @@ fn components(
         let props: Vec<u32> = fields
             .into_iter()
             .chain(own.into_iter().flatten())
+            // the choice of this project, for the way back
+            .chain(classes.get(fam.category.name()).map(|v| ("IfcClass", label(v))))
             .map(|(n, v)| {
                 c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
             })

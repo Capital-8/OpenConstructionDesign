@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "اس عنصر پر کوئی قدر نہیں: {name}",
  "params_ext.err_in_use": "{name} کے فارمولے میں استعمال ہوتا ہے۔ {why}",
  "params_ext.pset": "IFC خصوصیات کا سیٹ",
- "params_ext.pset_all": "اس گروپ کے تمام پیرامیٹرز کے لیے ایک ہی"
+ "params_ext.pset_all": "اس گروپ کے تمام پیرامیٹرز کے لیے ایک ہی",
+ "cls.table": "زمروں کی جدول",
+ "cls.table_lead": "زمرے کا کوڈ اس کے ان عناصر پر لاگو ہوتا ہے جن کا اپنا کوڈ نہیں، نئے عناصر پر بھی۔",
+ "cls.ifc_class": "IFC کلاس",
+ "cls.from_family": "فیملی کے مطابق",
+ "cls.pick": "بغیر کوڈ والے عناصر منتخب کریں",
+ "cls.all_coded": "ہر عنصر کا کوڈ ہے"
 }

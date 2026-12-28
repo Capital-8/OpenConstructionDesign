@@ -19,5 +19,11 @@
  "params_ext.err_no_value": "برای این عنصر مقداری ندارد: {name}",
  "params_ext.err_in_use": "در فرمول {name} به کار رفته است. {why}",
  "params_ext.pset": "مجموعه ویژگی IFC",
- "params_ext.pset_all": "برای همه پارامترهای این گروه یکسان"
+ "params_ext.pset_all": "برای همه پارامترهای این گروه یکسان",
+ "cls.table": "جدول دسته‌ها",
+ "cls.table_lead": "کد دسته برای عناصر بدون کد خودش اعمال می‌شود، از جمله عناصر جدید.",
+ "cls.ifc_class": "کلاس IFC",
+ "cls.from_family": "مانند خانواده",
+ "cls.pick": "انتخاب عناصر بدون کد",
+ "cls.all_coded": "همه عناصر کد دارند"
 }

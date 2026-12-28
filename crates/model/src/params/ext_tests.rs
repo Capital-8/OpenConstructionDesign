@@ -267,7 +267,9 @@ fn a_shared_file_and_plain_parameters_are_as_before_and_new_parts_raise_the_read
     // the file of an older build: no such columns, no such triggers
     f.m.db
         .execute_batch(
-            "DROP TRIGGER pparam_ext_new; DROP TRIGGER pparam_ext_set; ALTER TABLE pparam DROP COLUMN formula;
+            "DROP TRIGGER pparam_ext_new; DROP TRIGGER pparam_ext_set;
+             DROP TRIGGER pparam_cat_ext_new; DROP TRIGGER pparam_cat_ext_set; ALTER TABLE pparam_cat DROP COLUMN dflt;
+             ALTER TABLE pparam DROP COLUMN formula;
              ALTER TABLE pparam DROP COLUMN dflt; ALTER TABLE pparam DROP COLUMN tip;
              ALTER TABLE pparam DROP COLUMN pset;
              UPDATE meta SET value=66 WHERE key='schema_version'",
