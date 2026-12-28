@@ -8,7 +8,8 @@ use ddc_model::{Error, Model, TextStyle};
 use serde_json::{json, Map, Value as J};
 
 const TEXT_STYLES: &str = "[{\"name\": text, \"height_mm\": mm on paper, \"bold\", \"underline\", \"frame\": true or false},...]: \
-     styles of text notes; a row without id adds a style, styles left out stay";
+     styles of text notes; a row without id adds a style, with id changes what it names and its notes follow, styles left \
+     out stay; used_by (notes) is only read";
 
 pub static FIELDS: &[Field] = &[Field {
     table: "project",
@@ -69,6 +70,14 @@ impl<'a> Row<'a> {
             None => bad(format!("a new row needs a name; to change one give its id: {}", self.form)),
         }
     }
+
+    /// A value that is only listed: the same text back is fine, another one is refused.
+    pub fn only_read(&self, k: &str, now: Option<&J>) -> Result<(), Error> {
+        match self.o.get(k) {
+            Some(v) if Some(v) != now => bad(format!("{k} is only read: {}", self.form)),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Every row of the list `t` through `f`, all of them one undo step; an error names its row.
@@ -94,14 +103,15 @@ pub(super) fn each(
 }
 
 fn text_styles_get(m: &Model, _: i64) -> Result<String, Error> {
-    let row = |s: TextStyle| {
-        json!({"id": s.id, "name": s.name, "height_mm": s.height_mm, "bold": s.bold, "underline": s.underline, "frame": s.frame})
+    let row = |s: TextStyle| -> Result<J, Error> {
+        Ok(json!({"id": s.id, "name": s.name, "height_mm": s.height_mm, "bold": s.bold, "underline": s.underline, "frame": s.frame,
+            "used_by": m.text_style_users(s.id)?}))
     };
-    Ok(J::Array(m.text_styles()?.into_iter().map(row).collect()).to_string())
+    Ok(J::Array(m.text_styles()?.into_iter().map(row).collect::<Result<_, _>>()?).to_string())
 }
 
 fn text_styles_set(m: &mut Model, _: i64, t: &str) -> Result<(), Error> {
-    each(m, t, &["id", "name", "height_mm", "bold", "underline", "frame"], TEXT_STYLES, text_style_set)
+    each(m, t, &["id", "name", "height_mm", "bold", "underline", "frame", "used_by"], TEXT_STYLES, text_style_set)
 }
 
 fn text_style_set(m: &mut Model, r: &Row) -> Result<(), Error> {
@@ -110,6 +120,8 @@ fn text_style_set(m: &mut Model, r: &Row) -> Result<(), Error> {
         Some(id) => Some(all.iter().find(|s| s.id == id).ok_or_else(|| Error::Invalid(format!("no text style {id}")))?),
         None => None,
     };
+    let users = was.map(|w| m.text_style_users(w.id)).transpose()?.map(|n| json!(n));
+    r.only_read("used_by", users.as_ref())?;
     let base = was.cloned().unwrap_or_default();
     let s = TextStyle {
         id: base.id,
@@ -126,7 +138,7 @@ fn text_style_set(m: &mut Model, r: &Row) -> Result<(), Error> {
         return Ok(());
     }
     if was.is_some() {
-        return bad("a text style that exists is not changed here: add one under a new name");
+        return m.update_text_style(&s);
     }
     if all.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name)) {
         return bad(format!("a text style \"{}\" exists already", s.name));

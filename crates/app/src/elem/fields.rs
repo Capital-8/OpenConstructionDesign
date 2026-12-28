@@ -1623,7 +1623,7 @@ fn anno_ls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 
 /// Every property of `table`.
 pub fn of(table: &str) -> impl Iterator<Item = &'static Field> + '_ {
-    FIELDS.iter().chain(docs::FIELDS).chain(project::FIELDS).filter(move |f| f.table == table)
+    FIELDS.iter().chain(docs::FIELDS).chain(project::FIELDS).chain(dim_style::FIELDS).filter(move |f| f.table == table)
 }
 
 /// A table of materials, sheets, viewports, views or project lists: edited by its own window, not in the scene.
@@ -2275,6 +2275,9 @@ mod wall;
 
 #[path = "fields_project.rs"]
 mod project;
+
+#[path = "fields_dimstyle.rs"]
+mod dim_style;
 
 #[path = "fields_host.rs"]
 mod host_cut;

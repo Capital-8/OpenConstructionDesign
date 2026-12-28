@@ -37,3 +37,38 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn a_dimension_style_is_added_changed_and_deleted_on_the_project() {
+    let mut fx = fixture();
+    let read = |m: &ddc_model::Model| m.dim_styles().unwrap().into_iter().map(|s| (s.name, s.height_mm, s.ends.code(), s.color)).collect::<Vec<_>>();
+    let new = r##"[{"name": "Agent dims", "height_mm": 3.5, "ends": "arrow", "color": "#c80000"}]"##;
+    let made = set_undo(&mut fx.ed, "project:0", "dim_styles", new, read).1;
+    assert!(made.contains(&("Agent dims".to_string(), 3.5, "arrow", Some([200, 0, 0]))), "{made:?}");
+
+    let set = |m: &mut ddc_model::Model, n: &str, v: &str| crate::elem::api::set(m, "project", 0, n, v, &ddc_model::TypeScope::All);
+    set(&mut fx.ed.model, "dim_styles", new).unwrap();
+    let id = fx.ed.model.dim_styles().unwrap().into_iter().find(|s| s.name == "Agent dims").unwrap().id;
+    let one = |v: J| json!([v]).to_string();
+    let wider = set_undo(&mut fx.ed, "project:0", "dim_styles", &one(json!({"id": id, "height_mm": 5})), read).1;
+    assert!(wider.contains(&("Agent dims".to_string(), 5.0, "arrow", Some([200, 0, 0]))), "what the row leaves out stays: {wider:?}");
+    // the style new dimensions take is read and set by name
+    let now = |m: &ddc_model::Model| m.dim_style_now().unwrap();
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "new_dim_style", "none", now), (Some(id), None));
+    // a wrong word names the ones there are; a count is only read
+    for (v, says) in [(json!({"id": id, "ends": "star"}), "tick, arrow, dot"), (json!({"id": id, "used_by": 9}), "only read"), (json!({"name": "agent DIMS"}), "exists already")] {
+        let e = set(&mut fx.ed.model, "dim_styles", &one(v)).unwrap_err().to_string();
+        assert!(e.contains(says) && e.contains("row 1"), "{e}");
+    }
+    let gone = set_undo(&mut fx.ed, "project:0", "dim_styles", &one(json!({"id": id, "delete": true})), read).1;
+    assert!(gone.iter().all(|s| s.0 != "Agent dims"), "{gone:?}");
+}
+
+#[test]
+fn a_text_style_changes_by_its_id_and_the_notes_follow() {
+    let mut fx = fixture();
+    let id = fx.ed.model.add_text_style(&ddc_model::TextStyle { name: "Agent note".into(), ..Default::default() }).unwrap();
+    let v = json!([{"id": id, "height_mm": 4}]).to_string();
+    let read = |m: &ddc_model::Model| m.text_styles().unwrap().into_iter().find(|s| s.id == id).map(|s| (s.name, s.height_mm));
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "text_styles", &v, read).1, Some(("Agent note".into(), 4.0)));
+}
