@@ -11,7 +11,7 @@
   ],
   "stage": "M3",
   "group": "modify",
-  "context": ["*", "!opening", "!room", "!anno"]
+  "context": ["*", "!opening", "!door", "!window", "!room", "!anno"]
  },
  {
   "id": "mod.family_finish",

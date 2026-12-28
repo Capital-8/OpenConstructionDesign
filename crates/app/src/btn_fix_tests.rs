@@ -192,3 +192,31 @@ fn fitting_button_selects_the_fittings_of_the_level_when_no_run_is_selected() {
     assert!(a.ed.selection.is_empty());
     assert!(a.ed.status.is_some());
 }
+
+fn with_door(kind: &str) -> (EditorApp, i64) {
+    let mut a = walled();
+    let spec = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: kind.into() };
+    let id = a.ed.model.add_opening(a.ed.walls[0].id, &spec).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.selection = vec![Sel::Opening(id)];
+    (a, id)
+}
+
+#[test]
+fn a_door_and_a_window_get_the_buttons_made_for_them() {
+    for kind in ["door", "window"] {
+        let (a, id) = with_door(kind);
+        let (cat, name) = a.selection_category().unwrap();
+        assert_eq!(cat, kind);
+        assert!(!name.contains('.'), "raw key: {name}");
+        let ids: Vec<_> = a.sh.reg.contextual(&cat).into_iter().map(|c| c.id.clone()).collect();
+        for want in ["mod.wall_edit", "mod.distribute", "mod.demolish"] {
+            assert!(ids.iter().any(|x| x == want), "{kind}: no {want} on the ribbon");
+        }
+        let menu = crate::quick::menu::items(&a.ed, &a.sh.reg, None, false, 0, &|_| true);
+        assert!(menu.iter().any(|x| x == "edit.flip_hand"), "{kind}: no flip in the menu: {menu:?}");
+        assert!(!menu.iter().any(|x| x == "mod.family_make"), "{kind}: a family from an opening");
+        let said = crate::elem::panel_rule::kinds(&a.ed, &[Sel::Opening(id)]);
+        assert!(!said.contains('.'), "raw key in a refusal: {said}");
+    }
+}
