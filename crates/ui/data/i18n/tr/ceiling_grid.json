@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Karo düzeni",
+ "ceiling_grid.on": "Karoları yerleştir",
+ "ceiling_grid.centred": "Ortalı",
+ "ceiling_grid.corner": "Köşeden",
+ "ceiling_grid.click": "Tıklanan noktadan",
+ "ceiling_grid.full": "Tam karolar",
+ "ceiling_grid.cut": "Kesik karolar",
+ "ceiling_grid.joints": "Derz uzunluğu",
+ "ceiling_grid.centre": "Düzeni ortala",
+ "ceiling_grid.x": "Başlangıç X",
+ "ceiling_grid.y": "Başlangıç Y"
+}

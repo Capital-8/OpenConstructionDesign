@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Растер на плочите",
+ "ceiling_grid.on": "Разположи плочи",
+ "ceiling_grid.centred": "Центриран",
+ "ceiling_grid.corner": "От ъгъл",
+ "ceiling_grid.click": "От мястото на щракване",
+ "ceiling_grid.full": "Цели плочи",
+ "ceiling_grid.cut": "Рязани плочи",
+ "ceiling_grid.joints": "Дължина на фугите",
+ "ceiling_grid.centre": "Центрирай растера",
+ "ceiling_grid.x": "Начало X",
+ "ceiling_grid.y": "Начало Y"
+}

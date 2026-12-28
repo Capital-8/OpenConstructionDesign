@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Хавтангийн тор",
+ "ceiling_grid.on": "Хавтан байрлуулах",
+ "ceiling_grid.centred": "Төвөөс",
+ "ceiling_grid.corner": "Булангаас",
+ "ceiling_grid.click": "Товшсон цэгээс",
+ "ceiling_grid.full": "Бүтэн хавтан",
+ "ceiling_grid.cut": "Зүссэн хавтан",
+ "ceiling_grid.joints": "Заадасны урт",
+ "ceiling_grid.centre": "Торыг төвлүүлэх",
+ "ceiling_grid.x": "Эхлэл X",
+ "ceiling_grid.y": "Эхлэл Y"
+}

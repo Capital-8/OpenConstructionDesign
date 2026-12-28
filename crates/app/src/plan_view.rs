@@ -1323,6 +1323,7 @@ impl PlanView {
             painter.add(egui::Shape::line(pts, under));
         }
         bake_end(ui, &painter, &mut self.body_mesh, body_key, body_from);
+        crate::ceiling_grid_ui::paint_plan(&painter, ed, &to_s, Stroke::new(t.lw[2], ov.selection));
         // an area plan: every room in the colour of its DIN 277 category, under the walls
         if let Some(a) = &ed.area_plan {
             for r in &ed.rooms {
