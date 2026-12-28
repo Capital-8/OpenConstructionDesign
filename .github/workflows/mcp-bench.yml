@@ -30,7 +30,8 @@ jobs:
       - name: measure in turn
         run: |
           for round in 1 2 3; do
-            for k in before after; do
-              (cd ../$k/crates/app && DDC_BIG_LEVELS=2 ../../../$k.bin big_model_actions --ignored --nocapture 2>&1 | grep -E "^BIG|^SEL|panicked|test result" | awk '!/^SEL/ || n[$2]++ < 12' | sed "s/^/$k $round: /") || true
+            for v in before after after-no-outlines; do
+              k=${v%-no-outlines}; off=$([ $k = $v ] || echo DDC_NO_SEL=1)
+              (cd ../$k/crates/app && env $off DDC_BIG_LEVELS=2 ../../../$k.bin big_model_actions --ignored --nocapture 2>&1 | grep -E "^BIG|^SEL|panicked|test result" | awk '!/^SEL/ || n[$2]++ < 12' | sed "s/^/$v $round: /") || true
             done
           done
