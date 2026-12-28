@@ -355,28 +355,29 @@ impl Axis {
             let h2 = r * r - (c - a - d * t).dot(c - a - d * t);
             let h = h2.max(0.0).sqrt();
             // touching is not crossing
-            if h2 <= (r * 1e-3).powi(2) { vec![] } else { vec![a + d * (t - h), a + d * (t + h)] }
+            if h2 <= (r * 1e-3).powi(2) { [None, None] } else { [Some(a + d * (t - h)), Some(a + d * (t + h))] }
         };
         let hits = match (self, o) {
             (Axis::Line(a, b), Axis::Line(c, d)) => {
                 let (u, v) = (*b - *a, *d - *c);
                 let x = u.cross(v);
                 // nearly parallel walls lie along each other, they do not cross
-                if x.abs() <= 1e-3 * u.len() * v.len() { vec![] } else { vec![*a + u * ((*c - *a).cross(v) / x)] }
+                if x.abs() <= 1e-3 * u.len() * v.len() { return false }
+                [Some(*a + u * ((*c - *a).cross(v) / x)), None]
             }
             (Axis::Line(a, b), Axis::Arc(x)) | (Axis::Arc(x), Axis::Line(a, b)) => on_circle(x.center, x.radius, *a, *b),
             (Axis::Arc(x), Axis::Arc(y)) => {
                 let e = y.center - x.center;
                 let l = e.len();
                 if l <= tol.length {
-                    vec![]
+                    [None, None]
                 } else {
                     let m = x.center + e * (((x.radius.powi(2) - y.radius.powi(2)) / (l * l) + 1.0) / 2.0);
                     on_circle(x.center, x.radius, m, m + v2(-e.y, e.x))
                 }
             }
         };
-        hits.into_iter().any(|p| self.inside(p, tol) && o.inside(p, tol))
+        hits.into_iter().flatten().any(|p| self.inside(p, tol) && o.inside(p, tol))
     }
 }
 
