@@ -122,6 +122,7 @@
  "ai.tool.load_requirements": "تحميل المتطلبات",
  "ai.tool.load_tools": "تحميل الأدوات",
  "ai.tool.help": "قراءة المساعدة",
+ "ai.tool.erp_read": "قراءة ما يحفظه نظام ERP عن المشروع",
  "ai.tool.undo_last": "التراجع عن آخر تغيير",
  "ai.tool.elem_describe": "وصف عنصر",
  "ai.tool.site_context": "أنظر إلى محيط الموقع",

@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Kobler til forsyning til utstyr",
  "ai.tool.tag_elements": "Merker elementer",
  "ai.tool.trim_lines": "Forbereder en trimming",
+ "ai.tool.erp_read": "Leser prosjektdata i ERP",
  "ai.tool.undo_last": "Angrer den siste endringen",
  "ai.tool.undo_step": "Forbereder en angring",
  "ai.tool.unlock": "Låser opp elementer",

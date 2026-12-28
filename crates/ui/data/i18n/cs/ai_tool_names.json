@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Připojování přívodů k zařizovacím předmětům",
  "ai.tool.tag_elements": "Popisování prvků štítky",
  "ai.tool.trim_lines": "Příprava oříznutí",
+ "ai.tool.erp_read": "Čtení údajů projektu z ERP",
  "ai.tool.undo_last": "Vracení poslední změny",
  "ai.tool.undo_step": "Příprava vrácení zpět",
  "ai.tool.unlock": "Odemykání prvků",

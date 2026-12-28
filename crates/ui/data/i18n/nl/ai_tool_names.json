@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "De toevoer naar toestellen aansluiten",
  "ai.tool.tag_elements": "Elementen labelen",
  "ai.tool.trim_lines": "Het bijsnijden voorbereiden",
+ "ai.tool.erp_read": "De projectgegevens in het ERP lezen",
  "ai.tool.undo_last": "De laatste wijziging ongedaan maken",
  "ai.tool.undo_step": "Ongedaan maken voorbereiden",
  "ai.tool.unlock": "Elementen ontgrendelen",
