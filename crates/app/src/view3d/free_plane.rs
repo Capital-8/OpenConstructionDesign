@@ -140,8 +140,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32) -> bo
 
 /// Where the pull arrow of the plane stands, if it is in the picture.
 pub fn pull_at(v: &Viewport, rect: Rect, aspect: f32) -> Option<Pos2> {
-    let inner = rect.shrink(22.0);
-    to_screen(v, rect, aspect, v.free?.grip()).map(|q| q.clamp(inner.min, inner.max))
+    to_screen(v, rect, aspect, v.free?.grip()).map(|q| super::boxdrag::keep_inside(q, rect))
 }
 
 /// Where the turn knob of a standing plane is.
@@ -155,8 +154,7 @@ pub fn knob_at(v: &Viewport, rect: Rect, aspect: f32) -> Option<Pos2> {
         .into_iter()
         .filter_map(|u| to_screen(v, rect, aspect, grip + u))
         .fold(1.0f32, |m, e| m.max((e - at).length()));
-    let inner = rect.shrink(22.0);
-    to_screen(v, rect, aspect, grip + along * (ARM_PX / per_m)).map(|q| q.clamp(inner.min, inner.max))
+    to_screen(v, rect, aspect, grip + along * (ARM_PX / per_m)).map(|q| super::boxdrag::keep_inside(q, rect))
 }
 
 /// The plane's handles, drawn over the model.
