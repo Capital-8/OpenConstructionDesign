@@ -60,5 +60,18 @@
  "project.repair.also": "Zusammen damit entfernt: {list}.",
  "project.repair.checking": "Beschädigte Zahlen werden gesucht…",
  "project.repair.unchecked": "Zahlen in JSON- oder Textfeldern und leere optionale Felder werden nicht geprüft.",
- "project.outside_kept": "Ein anderes Programm hat die Projektdatei geändert. Diese Version wird als {name} aufbewahrt."
+ "project.outside_kept": "Ein anderes Programm hat die Projektdatei geändert. Diese Version wird als {name} aufbewahrt.",
+ "project.locked_other.body": "„{name}“ ist auf dem Computer „{host}“ geöffnet. Sie können die Datei schreibgeschützt öffnen und Ihre Änderungen unter einem anderen Namen speichern.",
+ "project.locked_other.save": "„{name}“ ist auf dem Computer „{host}“ geöffnet und kann deshalb nicht geschrieben werden. Schließen Sie die Datei dort oder wählen Sie einen anderen Namen.",
+ "project.locked_other.hint": "Wenn dieser Computer ausgeschaltet wurde oder das Programm dort unerwartet beendet wurde, können Sie die Datei übernehmen.",
+ "project.btn.take_over": "Übernehmen",
+ "project.take_over.title": "Datei übernehmen?",
+ "project.take_over.body": "Wird „{name}“ am Computer „{host}“ noch bearbeitet? Fragen Sie zuerst dort nach: Nach der Übernahme können die dortigen Änderungen und Ihre in getrennten Versionen landen.",
+ "project.take_over.failed": "„{name}“ konnte nicht übernommen werden: Die Datei ist noch in Gebrauch oder ihr Ordner ist nicht beschreibbar. Es wurde nichts geändert.",
+ "project.kept_many": "Aufbewahrte Versionen dieses Projekts: {n}, {size}. Sie bleiben, bis Sie sie entfernen.",
+ "project.kept_review.body": "Diese Versionen hat jemand anderes geschrieben; sie wurden vor dem Speichern beiseitegelegt. Es wird nur entfernt, was Sie hier auswählen.",
+ "project.kept_review.remove": "Ausgewählte entfernen",
+ "project.kept_review.sure": "Die ausgewählten Versionen endgültig entfernen? Ausgewählt: {n}. Klicken Sie erneut auf die Schaltfläche.",
+ "project.kept_review.empty": "Es gibt keine aufbewahrten Versionen.",
+ "project.kept_review.done": "Entfernte aufbewahrte Versionen: {n}. Noch vorhanden, weil in Gebrauch oder geändert: {left}."
 }

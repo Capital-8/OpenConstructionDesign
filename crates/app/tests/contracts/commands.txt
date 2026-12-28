@@ -475,6 +475,7 @@ props.param_lock | P | - | ? | ? | todo |
 file.ifc_replace_original | P A | - | ? | ? | todo |
 file.import_again | P A | - | ? | ? | todo |
 file.show_kept | P A | - | 0 | once | skip | opens the system file manager
+file.review_kept | P A | - | 0 | once | skip | reads the user's own list of kept files
 file.open_kept | P A | - | ? | ? | todo |
 ui.pane.next | P A | - | ? | ? | todo |
 ui.pane.prev | P A | - | ? | ? | todo |

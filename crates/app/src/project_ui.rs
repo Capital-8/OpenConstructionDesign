@@ -8,14 +8,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ddc_model::{
-    open_project_copy, save_project_file, Error, LockError, ProjectError, ProjectLock,
+    open_project_copy, save_project_file_guarded, Error, LockError, ProjectError, ProjectLock,
 };
 use ddc_ui::notify::Level;
 use ddc_ui::Theme;
 use egui::{self, RichText};
 
 use crate::jobs::{Job, Poll, Progress, CANCELLED};
-use crate::project::{save_thumb, thumb_lines, with_project_ext, Opened, SaveMark, WorkFile};
+use crate::project::outside::Outside;
+use crate::project::{file_stamp, save_thumb, thumb_lines, with_project_ext, Opened, SaveMark, WorkFile};
 use crate::shell::recover_win::{release_held, settle_recovery, Recover};
 use crate::shell::EditorApp;
 
@@ -25,6 +26,8 @@ mod drafts_contract;
 #[cfg(test)]
 mod drafts_overwrite_tests;
 pub(crate) mod damaged;
+mod kept;
+mod other_computer;
 mod repair;
 pub(crate) use repair::offer as offer_repair;
 mod save_fail;
@@ -99,6 +102,7 @@ struct SaveJob {
     target: PathBuf,
     lock: Option<ProjectLock>,
     mark: SaveMark,
+    outside: Outside,
 }
 
 struct OpenJob {
@@ -122,6 +126,10 @@ enum Running {
 enum Notice {
     /// Another instance holds the file: offers opening it read-only.
     Locked(PathBuf),
+    /// Another computer holds it: its name, and "Take over" behind a second question.
+    OtherComputer(other_computer::OtherComputer),
+    /// Versions set aside before saves, for the person to remove.
+    Kept(kept::Review),
     Plain {
         title: String,
         body: String,
@@ -209,6 +217,7 @@ pub fn register(a: &mut EditorApp) {
         ("file.save_copy", h_save_copy),
         ("file.open_kept", h_open_kept),
         ("file.show_kept", h_show_kept),
+        ("file.review_kept", kept::h_review),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
@@ -276,7 +285,7 @@ fn h_save_copy(a: &mut EditorApp) {
             let name = file_name(&target);
             a.ed.status = Some(a.sh.cat.tf("ai.copy.done", &[("name", name.as_str())]));
         }
-        Err(ProjectError::Locked(_)) => locked_target(a, &target),
+        Err(ProjectError::Locked(_)) => locked_target(a, &target, Again::Copy),
         Err(e) => {
             let kind = match &e {
                 ProjectError::Model(m) => crate::io_kind::model_kind(m),
@@ -287,8 +296,12 @@ fn h_save_copy(a: &mut EditorApp) {
     }
 }
 
-/// The file to be written is open in another window.
-fn locked_target(a: &mut EditorApp, target: &Path) {
+/// The file to be written is open in another window or on another computer.
+fn locked_target(a: &mut EditorApp, target: &Path, again: Again) {
+    if let Some(n) = other_computer::notice(a, target, Some(again)) {
+        a.project_ui.notice = Some(n);
+        return;
+    }
     let name = file_name(target);
     let title = a.sh.cat.t("project.locked.title");
     let body = a.sh.cat.tf("project.locked_save.body", &[("name", name.as_str())]);
@@ -784,7 +797,8 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         match a.ed.project.claim(&path) {
             Ok(l) => (l, false),
             Err(LockError::Busy) => {
-                a.project_ui.notice = Some(Notice::Locked(path));
+                let other = other_computer::notice(a, &path, None);
+                a.project_ui.notice = Some(other.unwrap_or(Notice::Locked(path)));
                 return;
             }
             // the folder takes no lock file: nothing could be saved there either
@@ -805,6 +819,7 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
     let job = Job::spawn("job.title.open", move |c: &Arc<Progress>| {
         c.phase("job.stage.open", 0.0, 0.9);
         let mut step = |done: u64, total: u64| progress(c, done, total);
+        let stamp = file_stamp(&path);
         let r = open_project_copy(&path, work.path(), !read_only, &mut step);
         if c.is_cancelled() {
             return Err(CANCELLED.to_string());
@@ -818,6 +833,7 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
             path,
             lock,
             read_only,
+            stamp,
             recovered_from: None,
         }))
     });
@@ -961,7 +977,8 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     let lock = match a.ed.project.claim(&target) {
         Ok(l) => l,
         Err(LockError::Busy) => {
-            locked_target(a, &target);
+            let again = Again::Save(Some(target.clone()));
+            locked_target(a, &target, again);
             return false;
         }
         Err(LockError::Io(e)) => {
@@ -970,15 +987,9 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             return false;
         }
     };
+    let outside = Outside::watch(&target);
     match a.ed.keep_outside_version(&target) {
-        Ok(Some(kept)) => {
-            let beside = kept.parent() == target.parent();
-            let name = if beside { file_name(&kept) } else { kept.display().to_string() };
-            let text = a.sh.cat.tf("project.outside_kept", &[("name", name.as_str())]);
-            let action = a.sh.cat.t("start.menu.reveal");
-            a.sh.toasts.push_cmd(Level::Info, text, action, "file.show_kept");
-            a.project_ui.kept_version = Some(kept);
-        }
+        Ok(Some(k)) => kept::tell(a, &target, vec![k]),
         Ok(None) => {}
         // an outside version that cannot be copied is never written over
         Err(e) => {
@@ -993,8 +1004,14 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     let (want, missing) = crate::drawing::store::expected(a);
     let Some(work) = a.ed.project.work_path().map(Path::to_path_buf) else {
         // in memory: no second connection can reach it, so it saves on this thread
-        let r = a.ed.model.save_project_to(&target, &mut |_, _| Ok(()));
+        let mut guard = |tmp: &Path, to: &Path| outside.before_rename(tmp, to);
+        let r = a.ed.model.save_project_guarded(&target, &mut |_, _| Ok(()), &mut guard);
+        kept::tell(a, &target, outside.take_kept());
         if let Err(e) = r {
+            if let Some(e) = outside.take_refused() {
+                save_fail::report_foreign(a, &e, target);
+                return false;
+            }
             let kind = crate::io_kind::model_kind(&e);
             save_fail::report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
             return false;
@@ -1004,7 +1021,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             Ok(()) => {
                 save_thumb(&target, &lines, logo.as_ref());
                 crate::collab::versions_win::after_save(&target);
-                finish_save(a, &target, lock, mark);
+                finish_save(a, &target, lock, mark, outside.written());
                 true
             }
             Err(e) => {
@@ -1015,6 +1032,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     };
     let to = target.clone();
     let held = a.ed.project.save_hold();
+    let seen = outside.clone();
     #[cfg(test)]
     let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn("project.job.save", move |c: &Arc<Progress>| {
@@ -1022,7 +1040,8 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         crate::export_job::hold(c, go);
         c.phase("project.stage.save", 0.0, 1.0);
         let mut step = |done: u64, total: u64| progress(c, done, total);
-        let r = save_project_file(&work, &to, &mut step)
+        let mut guard = |tmp: &Path, to: &Path| seen.before_rename(tmp, to);
+        let r = save_project_file_guarded(&work, &to, &mut step, &mut guard)
             .map_err(|e| {
                 if c.is_cancelled() {
                     CANCELLED.to_string()
@@ -1044,13 +1063,20 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         target,
         lock,
         mark,
+        outside,
     }));
     true
 }
 
-fn finish_save(a: &mut EditorApp, target: &Path, lock: Option<ProjectLock>, mark: SaveMark) {
+fn finish_save(
+    a: &mut EditorApp,
+    target: &Path,
+    lock: Option<ProjectLock>,
+    mark: SaveMark,
+    stamp: Option<String>,
+) {
     let sketches = std::mem::take(&mut a.project_ui.sketches_after_save);
-    if a.ed.project_saved(target, lock, mark) {
+    if a.ed.project_saved(target, lock, mark, stamp) {
         crate::save::forget_cancelled_close(a);
         crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Project);
         if sketches {
@@ -1126,7 +1152,10 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
 fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
     let path = j.path.as_path();
     match e {
-        ProjectError::Locked(p) => a.project_ui.notice = Some(Notice::Locked(p)),
+        ProjectError::Locked(p) => {
+            let other = other_computer::notice(a, &p, None);
+            a.project_ui.notice = Some(other.unwrap_or(Notice::Locked(p)));
+        }
         ProjectError::Newer { found, supported } => {
             let (found, supported) = (found.to_string(), supported.to_string());
             let c = &a.sh.cat;
@@ -1187,18 +1216,28 @@ fn poll_job(a: &mut EditorApp) {
     };
     match run {
         // a file already replaced stays replaced, however late Cancel was pressed
-        Running::Save(mut s) => match s.job.poll_finished() {
-            Poll::Running => a.project_ui.job = Some(Running::Save(s)),
-            Poll::Done(()) => finish_save(a, &s.target, s.lock, s.mark),
-            Poll::Cancelled => {
-                if matches!(a.project_ui.after_save, Some(Pending::Close)) {
-                    crate::save::close_was_cancelled(a);
-                }
-                forget_pending(a);
-                status(a, "job.cancelled");
+        Running::Save(mut s) => {
+            let end = s.job.poll_finished();
+            if !matches!(end, Poll::Running) {
+                // set aside is set aside, however the save ended
+                kept::tell(a, &s.target, s.outside.take_kept());
             }
-            Poll::Failed(e) => save_failed(a, &e, Again::Save(Some(s.target))),
-        },
+            match end {
+                Poll::Running => a.project_ui.job = Some(Running::Save(s)),
+                Poll::Done(()) => finish_save(a, &s.target, s.lock, s.mark, s.outside.written()),
+                Poll::Cancelled => {
+                    if matches!(a.project_ui.after_save, Some(Pending::Close)) {
+                        crate::save::close_was_cancelled(a);
+                    }
+                    forget_pending(a);
+                    status(a, "job.cancelled");
+                }
+                Poll::Failed(e) => match s.outside.take_refused() {
+                    Some(e) => save_fail::report_foreign(a, &e, s.target),
+                    None => save_failed(a, &e, Again::Save(Some(s.target))),
+                },
+            }
+        }
         Running::Open(mut j) => match j.job.poll() {
             Poll::Running => a.project_ui.job = Some(Running::Open(j)),
             // the prompt came before the Open began: what was done since has not been asked about
@@ -1615,6 +1654,8 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         None => return,
         Some(Notice::SaveFailed(f)) => return save_fail::window(a, ctx, f),
         Some(Notice::Damaged(d)) => return damaged::window(a, ctx, d),
+        Some(Notice::OtherComputer(o)) => return other_computer::window(a, ctx, o),
+        Some(Notice::Kept(r)) => return kept::window(a, ctx, r),
         Some(n) => n,
     };
     let c = &a.sh.cat;
@@ -1650,8 +1691,11 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             });
         }
-        // drawn by `save_fail::window` and `damaged::window` above
-        Notice::SaveFailed(_) | Notice::Damaged(_) => {}
+        // drawn by windows of their own above
+        Notice::SaveFailed(_)
+        | Notice::Damaged(_)
+        | Notice::OtherComputer(_)
+        | Notice::Kept(_) => {}
     });
     if let Some(pid) = switch {
         // the other window is the answer: nothing else to do here
@@ -2174,6 +2218,28 @@ mod tests {
         }
     }
 
+    /// A version lands while the save job runs: kept, told, and the project stays saved.
+    #[test]
+    fn a_version_that_arrives_under_the_save_job_is_kept_and_told() {
+        let (mut a, d) = app("arrivesjob");
+        let p = d.join("house.ddc");
+        assert!(start_save(&mut a, Some(p.clone())));
+        wait_for_job(&mut a);
+        add_level(&mut a, "mine", 9.0);
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        assert!(start_save(&mut a, None));
+        std::fs::write(&p, b"from another machine").unwrap();
+        go.store(true, std::sync::atomic::Ordering::Relaxed);
+        wait_for_job(&mut a);
+        let kept = a.project_ui.kept_version.clone().expect("told");
+        assert_eq!(std::fs::read(&kept).unwrap(), b"from another machine");
+        assert_ne!(std::fs::read(&p).unwrap(), b"from another machine");
+        assert!(!unsaved(&a).project());
+        assert!(a.ed.keep_outside_version(&p).unwrap().is_none(), "the save's own file is known");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[test]
     fn enter_on_cancel_does_not_open_the_locked_project() {
         let (mut a, d) = app("lockedkeys");
@@ -2231,7 +2297,7 @@ mod tests {
         d
     }
 
-    fn app(tag: &str) -> (EditorApp, PathBuf) {
+    pub(super) fn app(tag: &str) -> (EditorApp, PathBuf) {
         let d = dir(tag);
         let mut a = EditorApp::new(Editor::start_project().unwrap(), None, "test".into());
         a.prefs.autosave_dir = d.join("auto").display().to_string();
@@ -2281,7 +2347,7 @@ mod tests {
         a.ed.model.level_list().unwrap().iter().any(|l| l.1 == name)
     }
 
-    fn wait_for_job(a: &mut EditorApp) {
+    pub(super) fn wait_for_job(a: &mut EditorApp) {
         // a hang guard, not a speed check: a loaded runner may starve the worker for a long time
         let end = web_time::Instant::now() + Duration::from_secs(120);
         while web_time::Instant::now() < end {
