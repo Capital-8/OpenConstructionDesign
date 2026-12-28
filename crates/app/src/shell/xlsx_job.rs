@@ -682,6 +682,9 @@ fn place(
 
 /// Opens the book in the program the system associates with it.
 pub fn open_book(path: &Path) {
+    if crate::file_pick::refuse_in_browser() {
+        return;
+    }
     #[cfg(windows)]
     let r = std::process::Command::new("explorer").arg(path).spawn();
     #[cfg(not(windows))]
