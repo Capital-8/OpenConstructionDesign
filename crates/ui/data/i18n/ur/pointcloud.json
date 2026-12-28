@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "بلندی {z} m",
  "pointcloud.floors": "اسکین میں ملے فرش اور چھتیں",
  "pointcloud.floors_none": "بغیر لیول والا کوئی فرش نہیں ملا۔",
+ "pointcloud.slice_cancelled": "لیول کی تراش منسوخ کر دی گئی۔",
+ "pointcloud.floors_cancelled": "فرش کی تلاش منسوخ کر دی گئی۔",
  "pointcloud.level_made": "اسکین شدہ فرش پر لیول {name} بنایا گیا",
  "pointcloud.loaded": "{name}: {n} نقاط",
  "pointcloud.loading": "{file} پڑھی جا رہی ہے: {total} میں سے {done}",

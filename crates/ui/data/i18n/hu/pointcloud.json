@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Magasság: {z} m",
  "pointcloud.floors": "A szkenben talált padlók és mennyezetek",
  "pointcloud.floors_none": "Nem található szint nélküli padló.",
+ "pointcloud.slice_cancelled": "A szint metszetének számítása megszakítva.",
+ "pointcloud.floors_cancelled": "A padlók keresése megszakítva.",
  "pointcloud.level_made": "{name} szint létrehozva a beszkennelt padlón",
  "pointcloud.loaded": "{name}: {n} pont",
  "pointcloud.loading": "{file} beolvasása: {done} / {total}",

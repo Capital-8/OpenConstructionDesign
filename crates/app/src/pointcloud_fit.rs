@@ -57,8 +57,10 @@ pub fn band(ed: &Editor) -> Option<(f64, f64)> {
 struct Bg<K, T> {
     run: Option<(K, Job<T>)>,
     have: Option<(K, Arc<T>)>,
-    /// Cancelled or failed for this key: not started again until the key changes or `retry`.
-    stop: Option<K>,
+    /// Cancelled (`true`) or failed for this key: not started again for it until a retry.
+    stop: Option<(K, bool)>,
+    /// The key last asked for.
+    asked: Option<K>,
 }
 
 impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
@@ -67,7 +69,21 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
             run: None,
             have: None,
             stop: None,
+            asked: None,
         }
+    }
+
+    /// Stops the job now: nobody has to poll it for it to be gone.
+    fn cancel(&mut self) {
+        if let Some((k, j)) = self.run.take() {
+            j.cancel();
+            self.stop = Some((k, true));
+        }
+    }
+
+    /// The result last asked for was cancelled and not started again.
+    fn cancelled(&self) -> bool {
+        matches!((&self.stop, &self.asked), (Some((k, true)), Some(a)) if k == a)
     }
 
     /// The result for `key` if it is ready; else starts `work` (once) and gives `None`.
@@ -75,6 +91,7 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
     where
         F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
     {
+        self.asked = Some(key.clone());
         if self.run.as_ref().is_some_and(|(k, _)| *k != key) {
             if let Some((_, j)) = self.run.take() {
                 j.cancel();
@@ -87,8 +104,12 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
                     self.have = Some((k.clone(), Arc::new(t)));
                     self.run = None;
                 }
-                Poll::Failed(_) | Poll::Cancelled => {
-                    self.stop = Some(k.clone());
+                Poll::Failed(_) => {
+                    self.stop = Some((k.clone(), false));
+                    self.run = None;
+                }
+                Poll::Cancelled => {
+                    self.stop = Some((k.clone(), true));
                     self.run = None;
                 }
             }
@@ -98,7 +119,7 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
                 return Some(t.clone());
             }
         }
-        if self.run.is_none() && self.stop.as_ref() != Some(&key) {
+        if self.run.is_none() && self.stop.as_ref().is_none_or(|s| s.0 != key) {
             self.run = Some((key, Job::spawn(title, work)));
         }
         None
@@ -208,19 +229,34 @@ pub fn busy_view() -> Option<crate::jobs::JobView> {
     s.or_else(|| floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).job_view())
 }
 
-/// Stops the slice and floor jobs; they stay stopped until the clouds change or `retry`.
+/// Stops the slice and floor jobs; they stay stopped until the clouds change or a retry.
 pub fn cancel_busy() {
-    for j in slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).run.iter() {
-        j.1.cancel();
-    }
-    for j in floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).run.iter() {
-        j.1.cancel();
-    }
+    cancel_slice();
+    floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancel();
 }
 
-/// Lets stopped slice and floor jobs start again.
-pub fn retry() {
+/// Stops the slice job alone: the floor search goes on when slices are switched off.
+pub fn cancel_slice() {
+    slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancel();
+}
+
+/// The slice the plan last asked for was cancelled.
+pub fn slice_cancelled() -> bool {
+    slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancelled()
+}
+
+/// The floor search of the clouds as they are now was cancelled.
+pub fn floors_cancelled() -> bool {
+    floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancelled()
+}
+
+/// Lets a stopped slice job start again.
+pub fn retry_slice() {
     slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).stop = None;
+}
+
+/// Lets a stopped floor search start again.
+pub fn retry_floors() {
     floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).stop = None;
 }
 
@@ -550,6 +586,41 @@ mod tests {
         bg.stop = None;
         assert_eq!(*wait(|| bg.get(1, "job.title.pointcloud_slice", |_| Ok(2))), 2);
         assert_eq!(*wait(|| bg.get(2, "job.title.pointcloud_slice", |_| Ok(3))), 3);
+    }
+
+    #[test]
+    fn a_cancelled_slice_says_so_and_starts_again_only_when_asked() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        assert!(floors().is_none() && slice(1.0, 1.4).is_none(), "both only started");
+        cancel_busy();
+        assert!(slice_cancelled() && floors_cancelled());
+        assert!(slice(1.0, 1.4).is_none() && floors().is_none() && busy().is_none(), "no restart by itself");
+        // another level and back
+        wait(|| slice(2.0, 2.4));
+        assert!(!slice_cancelled());
+        assert!(slice(1.0, 1.4).is_none() && slice_cancelled() && busy().is_none());
+        retry_slice();
+        assert!(!wait(|| slice(1.0, 1.4)).pts.is_empty());
+        retry_floors();
+        wait(floors);
+        assert!(!slice_cancelled() && !floors_cancelled());
+        clear();
+    }
+
+    /// The checkbox switched off and on again before anyone polled the cancelled job.
+    #[test]
+    fn a_slice_switched_off_and_on_while_computed_comes() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        assert!(slice(1.0, 1.4).is_none(), "only started");
+        cancel_slice();
+        assert!(busy().is_none(), "no task is left being cancelled");
+        retry_slice();
+        assert!(!wait(|| slice(1.0, 1.4)).pts.is_empty());
+        clear();
     }
 
     #[test]
