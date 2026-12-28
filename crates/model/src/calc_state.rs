@@ -14,6 +14,10 @@ use crate::{AnPanel, Analytical, CalcRun, Error, Model, ReviewState, RunNote, Ru
 /// Where a run keeps the code in its stats.
 pub const INPUT_STATE: &str = "input_state";
 
+/// Raised when the same model gives other results than before: runs of the earlier method are
+/// then outdated although the model has not changed.
+const METHOD: u32 = 1;
+
 /// Text keys of element kinds the calculation has no place for, with their English names.
 pub(crate) const LEFT_OUT_KINDS: [(&str, &str); 8] = [
     ("elem.roof.many", "Roofs"),
@@ -76,7 +80,7 @@ impl Model {
 
     fn read_input_state(&self) -> Result<Option<String>, Error> {
         let an = self.analytical()?;
-        let mut parts: Vec<String> = vec![];
+        let mut parts = vec![format!("method {METHOD}")];
         let mut mats: HashMap<&str, String> = HashMap::new();
         let mut used = BTreeSet::new();
         for m in an.members.iter().filter(|m| m.role != "excluded") {
