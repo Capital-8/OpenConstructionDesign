@@ -8,7 +8,7 @@
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol};
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::annot::{parse_ref, refs_text};
 use crate::ops::{Inv, Snapshots};
@@ -713,12 +713,8 @@ fn ordered(ts: &[Target]) -> Vec<Target> {
         Target::Mass(_) => 2,
         _ => 0,
     };
-    let mut v: Vec<Target> = vec![];
-    for t in ts {
-        if !v.contains(t) {
-            v.push(*t);
-        }
-    }
+    let mut seen = HashSet::new();
+    let mut v: Vec<Target> = ts.iter().copied().filter(|t| seen.insert(*t)).collect();
     v.sort_by_key(rank);
     v
 }
@@ -1700,6 +1696,17 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
         [],
         |r| r.get::<_, i64>(0),
     )? > 0;
+    // read once per move: a query for every pair of walls took minutes on a large level
+    let pairs = |sql: &str| -> Result<HashSet<(i64, i64)>, Error> {
+        let mut st = db.prepare(sql)?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    let held = if pin_table { pairs("SELECT ref, 0 FROM el_pin WHERE kind='wall'")? } else { HashSet::new() };
+    let off = if join_table { pairs("SELECT wall, end_ FROM wall_join WHERE allowed=0")? } else { HashSet::new() };
+    let stays: HashSet<i64> = moved.iter().copied().collect();
+    let mut levels: HashMap<i64, Ends> = HashMap::new();
+    let mut taken: HashSet<(i64, bool)> = HashSet::new();
     let mut out: Vec<JoinedEnd> = vec![];
     for &h in &moved {
         let (level, a, b, bulge): (i64, P, P, f64) = db.query_row(
@@ -1710,45 +1717,22 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
         if bulge.abs() > 1e-9 || len(sub(b, a)) < 1e-9 {
             continue;
         }
-        let mut q = db.prepare_cached("SELECT id,ax,ay,bx,by FROM wall WHERE level=?1 AND id<>?2 AND abs(bulge)<1e-9")?;
-        let rows: Vec<(i64, P, P)> = q
-            .query_map(params![level, h], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?
-            .collect::<Result<_, _>>()?;
-        for (n, na, nb) in rows {
-            if moved.contains(&n) {
+        if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(level) {
+            let walls = level_walls(db, level)?;
+            e.insert(Ends::new(walls.into_iter().filter(|w| w.3.abs() < 1e-9 && !stays.contains(&w.0))));
+        }
+        for (n, end_b, p) in levels[&level].on(a, b) {
+            if held.contains(&(n, 0)) || off.contains(&(n, end_b as i64)) || !taken.insert((n, end_b)) {
                 continue;
             }
-            if pin_table {
-                let pinned: i64 = db.query_row("SELECT count(*) FROM el_pin WHERE kind='wall' AND ref=?1", [n], |r| r.get(0))?;
-                if pinned > 0 {
-                    continue;
-                }
-            }
-            for (end_b, p) in [(false, na), (true, nb)] {
-                if out.iter().any(|j| j.wall == n && j.end_b == end_b) || seg_dist(p, a, b) > JOIN_TOL {
-                    continue;
-                }
-                if join_table {
-                    let allowed: Option<i64> = db
-                        .query_row(
-                            "SELECT allowed FROM wall_join WHERE wall=?1 AND end_=?2",
-                            params![n, end_b as i64],
-                            |r| r.get(0),
-                        )
-                        .optional()?;
-                    if allowed == Some(0) {
-                        continue;
-                    }
-                }
-                let corner = if len(sub(p, a)) <= JOIN_TOL {
-                    Some((h, false))
-                } else if len(sub(p, b)) <= JOIN_TOL {
-                    Some((h, true))
-                } else {
-                    None
-                };
-                out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
-            }
+            let corner = if len(sub(p, a)) <= JOIN_TOL {
+                Some((h, false))
+            } else if len(sub(p, b)) <= JOIN_TOL {
+                Some((h, true))
+            } else {
+                None
+            };
+            out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
         }
     }
     Ok(out)
@@ -1761,6 +1745,31 @@ fn seg_dist(p: P, a: P, b: P) -> f64 {
     let d = sub(b, a);
     let t = (dot(sub(p, a), d) / dot(d, d)).clamp(0.0, 1.0);
     len(sub(p, add(a, scale(d, t))))
+}
+
+/// Wall ends sorted by x: the ones on a segment are found without reading every wall.
+struct Ends(Vec<(P, i64, bool)>);
+
+impl Ends {
+    fn new(walls: impl Iterator<Item = Row>) -> Self {
+        let mut v: Vec<(P, i64, bool)> = walls.flat_map(|(n, a, b, _)| [(a, n, false), (b, n, true)]).collect();
+        v.sort_by(|x, y| x.0 .0.total_cmp(&y.0 .0));
+        Ends(v)
+    }
+
+    /// Ends within `JOIN_TOL` of the segment `a`-`b`, by wall id and then end a before b.
+    fn on(&self, a: P, b: P) -> Vec<(i64, bool, P)> {
+        let (lo, hi) = (a.0.min(b.0) - JOIN_TOL, a.0.max(b.0) + JOIN_TOL);
+        let from = self.0.partition_point(|e| e.0 .0 < lo);
+        let mut out: Vec<(i64, bool, P)> = self.0[from..]
+            .iter()
+            .take_while(|e| e.0 .0 <= hi)
+            .filter(|e| seg_dist(e.0, a, b) <= JOIN_TOL)
+            .map(|e| (e.1, e.2, e.0))
+            .collect();
+        out.sort_unstable_by_key(|e| (e.0, e.1));
+        out
+    }
 }
 
 /// Each joined end goes to where its wall's line meets the moved axis (a collinear one moves
@@ -1910,27 +1919,36 @@ fn left_behind(db: &Connection, new: &[(i64, P, P)]) -> Result<Vec<(i64, Stayed)
     let mut out: Vec<(i64, Stayed)> = vec![];
     for (level, was) in &old {
         let walls = &levels[level];
-        for &(n, na, nb, bulge) in walls.iter().filter(|o| !changed.contains(&o.0)) {
-            for (end_b, p) in [(false, na), (true, nb)] {
-                if out.iter().any(|x| x.0 == n) || !was.iter().any(|&(a, b)| on(p, a, b)) || new.iter().any(|x| on(p, x.1, x.2)) {
-                    continue;
-                }
-                // the two halves of a wall running through a node never move
-                let through = walls.iter().any(|o| {
-                    o.0 != n
-                        && !changed.contains(&o.0)
-                        && (len(sub(o.1, p)) <= JOIN_TOL || len(sub(o.2, p)) <= JOIN_TOL)
-                        && cross(unit(sub(nb, na)), unit(sub(o.2, o.1))).abs() < 1e-6
-                });
-                let spline = crate::wall_spline::refuse_piece(db, n).is_err();
-                if through || (bulge.abs() > 1e-9 && !spline) {
-                    continue;
-                }
-                if pinned(db, "wall", n)? {
-                    out.push((n, Stayed::Pinned));
-                } else if spline || join_off(db, n, end_b)? {
-                    out.push((n, Stayed::JoinOff));
-                }
+        let by_id: HashMap<i64, &Row> = walls.iter().map(|w| (w.0, w)).collect();
+        let ends = Ends::new(walls.iter().copied().filter(|o| !changed.contains(&o.0)));
+        let mut touched: Vec<(i64, bool)> = was
+            .iter()
+            .filter(|&&(a, b)| len(sub(b, a)) > 1e-9)
+            .flat_map(|&(a, b)| ends.on(a, b).into_iter().map(|e| (e.0, e.1)))
+            .collect();
+        touched.sort_unstable();
+        touched.dedup();
+        for (n, end_b) in touched {
+            let &(_, na, nb, bulge) = by_id[&n];
+            let p = if end_b { nb } else { na };
+            if out.iter().any(|x| x.0 == n) || new.iter().any(|x| on(p, x.1, x.2)) {
+                continue;
+            }
+            // the two halves of a wall running through a node never move
+            let through = walls.iter().any(|o| {
+                o.0 != n
+                    && !changed.contains(&o.0)
+                    && (len(sub(o.1, p)) <= JOIN_TOL || len(sub(o.2, p)) <= JOIN_TOL)
+                    && cross(unit(sub(nb, na)), unit(sub(o.2, o.1))).abs() < 1e-6
+            });
+            let spline = crate::wall_spline::refuse_piece(db, n).is_err();
+            if through || (bulge.abs() > 1e-9 && !spline) {
+                continue;
+            }
+            if pinned(db, "wall", n)? {
+                out.push((n, Stayed::Pinned));
+            } else if spline || join_off(db, n, end_b)? {
+                out.push((n, Stayed::JoinOff));
             }
         }
     }
@@ -2235,13 +2253,14 @@ impl Model {
         let joined = joined_ends(db, ts)?;
         let mut axes: HashMap<i64, (P, P)> = HashMap::new();
         let mut order = vec![];
-        let moved = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None });
-        for w in moved.chain(joined.iter().map(|j| j.wall)) {
+        let moved: Vec<i64> = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect();
+        let picked: HashSet<i64> = moved.iter().copied().collect();
+        for w in moved.into_iter().chain(joined.iter().map(|j| j.wall)) {
             if axes.contains_key(&w) {
                 continue;
             }
             let r = wall_row(db, w)?;
-            let mv = ts.contains(&Target::Wall(w));
+            let mv = picked.contains(&w);
             axes.insert(w, if mv { (add(r.a, v), add(r.b, v)) } else { (r.a, r.b) });
             order.push(w);
         }
