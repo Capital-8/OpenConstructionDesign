@@ -4,12 +4,19 @@
 // `bundle_manifest.py site` writes BUILD: v (version + digest, the page's ?v=), files {path: sha256},
 // core (kept at install). One cache per build, so code and data of two builds never meet.
 const BUILD = null;
-const PREFIX = "ddc-app-";
-const NAME = PREFIX + BUILD.v;
 const PAGE_WAIT_MS = 6000; // a network that answers nothing must not hold the kept page
+const ROOM = 128 * 1024 * 1024; // left free for the unsaved work the editor keeps in IndexedDB
 const scope = () => new URL(self.registration.scope);
+// caches belong to the origin: the folder is in the name, so a second copy of the demo keeps its own
+const PREFIX = `ddc-app:${scope().pathname}:`;
+const NAME = PREFIX + BUILD.v;
 const keyOf = (path) => new URL(path, scope()).href;
 const others = async () => (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== NAME);
+// builds made before this one; a later one may be installing right now
+const older = async () => {
+  const all = (await caches.keys()).filter((k) => k.startsWith(PREFIX));
+  return all.slice(0, Math.max(0, all.indexOf(NAME)));
+};
 
 async function sha(res) {
   const sum = await crypto.subtle.digest("SHA-256", await res.clone().arrayBuffer());
@@ -44,6 +51,8 @@ async function fill() {
 }
 
 async function install() {
+  const { quota, usage } = (await self.navigator?.storage?.estimate?.()) ?? {};
+  if (quota - usage < BUILD.size + ROOM) throw new Error("too little storage for an offline copy");
   try {
     try {
       await fill();
@@ -64,7 +73,7 @@ async function install() {
 
 // only this worker's caches: IndexedDB holds the person's unsaved work and is never touched
 async function activate() {
-  for (const name of (await others()).slice(0, -1)) await caches.delete(name);
+  for (const name of (await older()).slice(0, -1)) await caches.delete(name);
   await self.clients.claim();
 }
 
@@ -73,14 +82,16 @@ async function kept(name, path) {
   return (await caches.open(name)).match(keyOf(path));
 }
 
-// the page comes from the network while there is one, so nobody is held on an old version
+// The page comes from the network while there is one, so nobody is held on an old version. The kept
+// one stands in only for no answer, a stalled body or a server error: a redirect or "gone" holds.
 async function page(request) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), PAGE_WAIT_MS);
   let answer = null;
   try {
     answer = await fetch(request, { signal: stop.signal });
-    if (answer.ok) return answer;
+    if (answer.ok) return new Response(await answer.arrayBuffer(), answer);
+    if (answer.status < 500) return answer;
   } catch {
     // offline
   } finally {
@@ -92,21 +103,41 @@ async function page(request) {
   return answer ?? fetch(request);
 }
 
-async function file(request, path, v) {
-  // a page of another build (an open tab after an update, or a page newer than this worker)
-  if (v && v !== BUILD.v) return (await kept(PREFIX + v, path)) ?? fetch(request);
-  let hit = await kept(NAME, path);
-  if (!hit && !v) for (const name of await others()) hit ??= await kept(name, path);
-  if (hit) return hit;
+// a module import names no build itself; the script that imports it does
+function buildOf(request) {
+  for (const url of [request.url, request.referrer]) {
+    const v = url && URL.canParse(url) && new URL(url).searchParams.get("v");
+    if (v) return v;
+  }
+  return null;
+}
+
+async function fromNetwork(request, path) {
   const r = await fetch(request);
   if (!r.ok || !BUILD.files[path]) return r;
-  if ((await sha(r)) !== BUILD.files[path]) return Response.error();
+  if ((await sha(r)) !== BUILD.files[path]) return null;
   try {
     await (await caches.open(NAME)).put(keyOf(path), r.clone());
   } catch {
     // no room: it loads, it is just not kept
   }
   return r;
+}
+
+async function file(request, path) {
+  const v = buildOf(request);
+  // a page of another build (an open tab after an update, or a page newer than this worker)
+  if (v && v !== BUILD.v) return (await kept(PREFIX + v, path)) ?? fetch(request);
+  if (v) return (await kept(NAME, path)) ?? (await fromNetwork(request, path)) ?? Response.error();
+  // no build known: what the server has now, and the kept copy only without it
+  try {
+    return (await fromNetwork(request, path)) ?? fetch(request);
+  } catch (e) {
+    let hit = await kept(NAME, path);
+    for (const name of await others()) hit ??= await kept(name, path);
+    if (hit) return hit;
+    throw e;
+  }
 }
 
 self.addEventListener("install", (e) => e.waitUntil(install()));
@@ -123,12 +154,20 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   const v = url.searchParams.get("v");
-  if (BUILD.files[path] || (v && v !== BUILD.v)) e.respondWith(file(request, path, v));
+  if (BUILD.files[path] || (v && v !== BUILD.v)) e.respondWith(file(request, path));
 });
 
 self.addEventListener("message", (e) => {
   if (e.data?.type === "version") e.source?.postMessage({ type: "version", v: BUILD.v });
   if (e.data?.type !== "keep" || !Array.isArray(e.data.paths)) return;
   const wanted = e.data.paths.filter((p) => Object.hasOwn(BUILD.files, p));
-  e.waitUntil(Promise.all(wanted.map((p) => keep(p).catch(() => {}))));
+  e.waitUntil(Promise.all(wanted.map((p) => keep(p).catch(() => {}))).then(() => drop(e.data.v)));
 });
+
+// the only page open runs this build: the one before is in nobody's use, its room goes back
+async function drop(v) {
+  if (v !== BUILD.v) return;
+  const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (open.filter((c) => c.url.startsWith(scope().href)).length !== 1) return;
+  for (const name of await older()) await caches.delete(name);
+}
