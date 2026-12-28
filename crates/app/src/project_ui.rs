@@ -3120,7 +3120,7 @@ mod tests {
         (saved_project(a, d, name), first)
     }
 
-    fn parts_left(path: &Path, parts: &[(String, i64)]) -> i64 {
+    fn parts_left(path: &Path, parts: &[(&str, i64)]) -> i64 {
         let m = Model::open_copy(path.to_str().unwrap()).unwrap();
         parts
             .iter()
