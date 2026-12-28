@@ -15,5 +15,6 @@
  "save_fail.cause.other": "تعذّرت كتابة الملف: {detail}",
  "save_fail.save_fail.discard": "إغلاق دون حفظ",
  "save_fail.save_fail.stay": "إبقاء النافذة مفتوحة",
- "save_fail.cause.missing_folder": "المجلد {folder} لم يعد موجودًا. احفظ في مجلد آخر، أو استعده واضغط «إعادة المحاولة»."
+ "save_fail.cause.missing_folder": "المجلد {folder} لم يعد موجودًا. احفظ في مجلد آخر، أو استعده واضغط «إعادة المحاولة».",
+ "save_fail.cause.other_version": "غيّر برنامج آخر ملف المشروع، وتعذّر نسخ تلك النسخة جانبًا، لذا لم يُستبدل أي شيء. اضغط «إعادة المحاولة» أو احفظ باسم آخر."
 }

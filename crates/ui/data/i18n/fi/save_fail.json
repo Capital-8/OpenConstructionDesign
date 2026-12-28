@@ -15,5 +15,6 @@
  "save_fail.cause.other": "Tiedostoa ei voitu kirjoittaa: {detail}",
  "save_fail.save_fail.discard": "Sulje tallentamatta",
  "save_fail.save_fail.stay": "Pidä ikkuna auki",
- "save_fail.cause.missing_folder": "Kansiota {folder} ei enää ole. Tallenna toiseen kansioon tai palauta se ja paina Yritä uudelleen."
+ "save_fail.cause.missing_folder": "Kansiota {folder} ei enää ole. Tallenna toiseen kansioon tai palauta se ja paina Yritä uudelleen.",
+ "save_fail.cause.other_version": "Toinen ohjelma muutti projektitiedostoa, eikä tuota versiota voitu kopioida talteen, joten mitään ei korvattu. Paina Yritä uudelleen tai tallenna toisella nimellä."
 }

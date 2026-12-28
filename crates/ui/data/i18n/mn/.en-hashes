@@ -5291,6 +5291,7 @@
 "save.close_job.title": "a5ef35dc",
 "save.close_job.wait": "4869d7f3",
 "save_fail.cause.missing_folder": "dd6d0d95",
+"save_fail.cause.other_version": "08af5ae6",
 "save_fail.save_fail.discard": "1b5b7f80",
 "save_fail.save_fail.stay": "bf036597",
 "save_guard.refuse.foreign": "c1784eb9",
