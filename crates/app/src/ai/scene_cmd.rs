@@ -432,9 +432,9 @@ fn wall_rows(m: &Model) -> Vec<WallRow> {
     all
 }
 
-/// Doors with an id above `opening_from` in outer walls above the ground floor and no floor
-/// outside: door, level, the point outside.
-pub(super) fn doors_to_air(m: &Model, opening_from: i64) -> Vec<(i64, i64, P2)> {
+/// Doors with an id above `opening_from` in outer walls at least `drop` above the ground and no
+/// floor outside: door, level, the point outside.
+pub(super) fn doors_to_air(m: &Model, opening_from: i64, drop: f64) -> Vec<(i64, i64, P2)> {
     let walls = wall_rows(m);
     // the ground: the lowest wall base, a basement below 0 aside
     let Some(lowest) = walls.iter().map(|w| w.4).min_by(f64::total_cmp).map(|z| z.max(0.0)) else { return vec![] };
@@ -471,7 +471,7 @@ pub(super) fn doors_to_air(m: &Model, opening_from: i64) -> Vec<(i64, i64, P2)> 
     for (door, wall, along) in doors {
         // a door in a curved wall has no straight normal: not judged
         let Some(w) = walls.iter().find(|w| w.0 == wall && !w.6) else { continue };
-        if w.4 < lowest + 0.5 {
+        if w.4 < lowest + drop {
             continue;
         }
         let l = dist(w.2, w.3).max(EPS);
@@ -498,7 +498,7 @@ pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String
     let walls = wall_rows(m);
     let names = levels(m).unwrap_or_default();
     let name = |lv: i64| names.iter().find(|l| l.0 == lv).map_or(format!("level:{lv}"), |l| l.1.clone());
-    let mut out: Vec<String> = doors_to_air(m, opening_from)
+    let mut out: Vec<String> = doors_to_air(m, opening_from, 0.5)
         .into_iter()
         .map(|(door, lv, _)| {
             format!(
