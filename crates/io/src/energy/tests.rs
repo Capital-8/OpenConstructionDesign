@@ -504,6 +504,30 @@ fn a_gable_wall_is_written_up_to_the_ridge() {
 }
 
 #[test]
+fn rooms_under_a_gable_a_hip_and_a_flat_roof_have_the_areas_worked_out_by_hand() {
+    let ring = || vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let (t, cos) = (30f64.to_radians().tan(), 30f64.to_radians().cos());
+    // the underside over the inner face of an eaves wall: roof at 3 m, 0.2 m thick, face 0.15 m in
+    let eaves = 3.0 + 0.15 * t - 0.2 / cos;
+    // the room is 7.7 x 5.7 m and 2.7 m high; a gable end adds a triangle of 2.85 * tan 30 up to the ridge
+    let plan = 7.7 * 5.7;
+    let sides = 2.0 * (7.7 + 5.7);
+    let gable = [Some(30.0), None, Some(30.0), None];
+    for (form, slopes, walls, roof) in [
+        ("gable", gable, sides * eaves + 5.7 * 2.85 * t, plan / cos),
+        ("hip", [Some(30.0); 4], sides * eaves, plan / cos),
+        ("flat", [None; 4], sides * 2.7, plan),
+    ] {
+        let e = attic(ddc_model::RoofKind::Footprint { ring: ring(), slopes: slopes.to_vec(), mansard: None });
+        let sum = |k: fn(&Surface) -> bool| e.surfaces.iter().filter(|s| k(s)).map(|s| s.area).sum::<f64>();
+        let got = (sum(|s| s.source.starts_with("wall:")), sum(|s| s.kind == SurfKind::Roof), e.spaces[0].volume);
+        assert!((got.0 - walls).abs() < 1e-6, "{form}: walls {} for {walls}", got.0);
+        assert!((got.1 - roof).abs() < 1e-6, "{form}: roof {} for {roof}", got.1);
+        assert!((got.2 - plan * 2.7).abs() < 1e-6, "{form}: volume {}", got.2);
+    }
+}
+
+#[test]
 fn a_wall_shared_with_a_flat_room_keeps_the_room_height_in_either_order() {
     for seeds in [[(2.0, 3.0), (6.0, 3.0)], [(6.0, 3.0), (2.0, 3.0)]] {
         let mut m = base("Half attic");
