@@ -68,6 +68,7 @@ pub struct DwgBuild {
     done: Vec<(SheetDef, SheetDrawing)>,
     notes: Vec<String>,
     units: LengthUnits,
+    layers: Option<super::LayerTable>,
 }
 
 impl DwgBuild {
@@ -77,7 +78,7 @@ impl DwgBuild {
             return Err(NO_SHEET.into());
         }
         let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
-        Ok(DwgBuild { words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric })
+        Ok(DwgBuild { words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric, layers: super::dwg_layers(m).map_err(|e| e.to_string())? })
     }
 
     /// Dimension captions and level marks in these units (default metric).
@@ -137,7 +138,7 @@ impl DwgBuild {
             return Err("the sheets are not all composed".into());
         }
         let list: Vec<_> = self.done.iter().map(|(d, s)| (d.number.as_str(), d.name.as_str(), s)).collect();
-        let (bytes, report, log) = super::to_dwg(&list)?;
+        let (bytes, report, log) = super::to_dwg_on(&list, self.layers.as_ref())?;
         let mut notes = self.notes;
         notes.extend(log);
         Ok(DwgFile { bytes, report, sheets: self.done.len(), notes })

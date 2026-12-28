@@ -42,6 +42,7 @@ mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
 mod doc_packs;
+mod dwg_layers;
 mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
@@ -125,6 +126,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, scheme as scheme_table, scheme_tables, AREA_PLAN};
+pub use dwg_layers::{dwg_layers, save_dwg_layers, LayerIssue, LayerRow, LayerTable, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, INCOMPLETE, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
@@ -2092,6 +2094,14 @@ pub fn layout_name(number: &str, name: &str, taken: &[String]) -> String {
 pub fn to_dwg(
     sheets: &[(&str, &str, &SheetDrawing)],
 ) -> Result<(Vec<u8>, crate::dwg::DwgWriteReport, Vec<String>), String> {
+    to_dwg_on(sheets, None)
+}
+
+/// [`to_dwg`] on the layers of `layers`.
+pub fn to_dwg_on(
+    sheets: &[(&str, &str, &SheetDrawing)],
+    layers: Option<&LayerTable>,
+) -> Result<(Vec<u8>, crate::dwg::DwgWriteReport, Vec<String>), String> {
     let Some(((n0, m0, first), rest)) = sheets.split_first() else {
         return Err("no sheet to export".into());
     };
@@ -2117,6 +2127,9 @@ pub fn to_dwg(
         ));
     }
     let pairs: Vec<(&str, &str)> = blocks.iter().map(|b| b.as_str()).zip(names.iter().map(|n| n.as_str())).collect();
+    if let Some(t) = layers {
+        t.apply(&mut doc);
+    }
     let (bytes, rep) = crate::dwg::write_bytes_named(&doc, &pairs).map_err(|e| e.to_string())?;
     log.extend(rep.log());
     let logos = sheets.iter().filter(|s| s.2.logo.is_some()).count();
