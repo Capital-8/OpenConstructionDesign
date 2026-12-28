@@ -297,6 +297,7 @@ impl Scene {
     }
     /// Bounds of every element in the ranges, in one walk over the scene.
     pub fn bounds_of_set(&self, set: &[(u32, u32)]) -> Option<Aabb> {
+        BOUNDS_PASSES.with(|n| n.set(n.get() + 1));
         let mut r: Vec<(u32, u32)> = set.iter().copied().filter(|x| x.0 < x.1).collect();
         r.sort_unstable();
         let mut merged: Vec<(u32, u32)> = Vec::with_capacity(r.len());
@@ -352,29 +353,16 @@ impl Scene {
         self.elem_boxes.get_or_init(build).clone()
     }
     /// Bounds of elements in the range [start, end).
-    pub fn bounds_of(&self, r: (u32, u32)) -> Option<Aabb> {
-        self.bounds_of_set(&[r])
-    }
-
-    /// Box of every element of a merged range set, in one pass over the scene whatever the
-    /// number of ranges: a large selection is asked for its box every frame.
-    pub fn bounds_of_set(&self, set: &[(u32, u32)]) -> Option<Aabb> {
+    pub fn bounds_of(&self, (a, b): (u32, u32)) -> Option<Aabb> {
         BOUNDS_PASSES.with(|n| n.set(n.get() + 1));
-        let merged;
-        let set = if crate::selset::is_merged(set) {
-            set
-        } else {
-            merged = crate::selset::merge_ranges(set.to_vec());
-            &merged[..]
-        };
         let mut all = Aabb::EMPTY;
         self.meshes
             .iter()
             .zip(&self.boxes)
-            .filter(|(m, bx)| crate::selset::contains(set, m.element) && !bx.is_empty())
+            .filter(|(m, bx)| m.element >= a && m.element < b && !bx.is_empty())
             .for_each(|(_, bx)| all.union(bx));
         for g in &self.instanced {
-            for i in g.inst.iter().filter(|i| crate::selset::contains(set, i.element)) {
+            for i in g.inst.iter().filter(|i| i.element >= a && i.element < b) {
                 all.union(&g.world_bounds(i));
             }
         }
