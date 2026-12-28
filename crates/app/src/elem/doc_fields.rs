@@ -4,7 +4,7 @@
 //! Each value is written by the same model call as its editor (materials window, sheet view,
 //! visibility/graphics window), so `elem_set` meets the same checks and makes one undo step.
 //! Refs: `material:<id>`, `sheet:<id>`, `viewport:<id>`, `plan_view:<level id>`,
-//! `section_view:<view id>`, `view_3d:0`.
+//! `section_view:<view id>`, `view_3d:0`; `project:0` is in `fields_project`.
 
 use super::Field;
 use ddc_model::{
@@ -14,7 +14,7 @@ use ddc_model::{
 use serde_json::{json, Value as J};
 
 /// Tables of this module: `elem_describe` and `elem_set` take them as refs.
-pub const DOC_TABLES: [&str; 6] = ["material", "sheet", "viewport", "plan_view", "section_view", "view_3d"];
+pub const DOC_TABLES: [&str; 7] = ["material", "sheet", "viewport", "plan_view", "section_view", "view_3d", "project"];
 
 fn bad<T>(msg: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(msg.into()))
