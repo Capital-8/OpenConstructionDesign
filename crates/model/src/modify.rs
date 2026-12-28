@@ -2290,6 +2290,16 @@ impl Model {
         Ok(())
     }
 
+    /// Move by `v` that lets go of the joins: walls and beams outside `ts` stay where they are.
+    pub fn move_disjoined(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
+        self.mep_follow("wall_move", ts, false, |m| {
+            m.modify("wall_move", |db, s| {
+                validate(db, ts)?;
+                apply(db, s, ts, Xf::translate(v), false).map(|_| ())
+            })
+        })
+    }
+
     /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each
     /// moved straight wall and of each joined wall that follows it. Refused like the move.
     pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
