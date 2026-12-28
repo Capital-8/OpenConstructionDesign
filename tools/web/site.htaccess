@@ -41,4 +41,8 @@ ForceType application/octet-stream
 <FilesMatch "\.html$">
 Header set Cache-Control "no-cache"
 </FilesMatch>
+# the host would keep a .js for a week: the service worker is asked for every time
+<FilesMatch "^sw\.js$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
 </IfModule>

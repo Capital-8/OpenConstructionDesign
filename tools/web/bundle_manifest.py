@@ -11,7 +11,8 @@
   release <dist> --tag vX.Y.Z [--out DIR]           release zip (files + .br/.gz) and latest-web.json feed
                                                     (`ddc-web-release/1`); .br needs `pip install brotli`
   site <release zip> <app>                          adds the zip's .br/.gz copies, packed samples and the
-                                                    .htaccess that serves them to a prepared site folder;
+                                                    .htaccess that serves them to a prepared site folder,
+                                              and sw.js so that the page opens offline;
                                                     copies left from an earlier build are removed first
   site-check <app> [--url U --version V]            every copy unpacks to its file; with --url also that the
                                                     site at U sends the files of <app>, packed once
@@ -267,6 +268,40 @@ def site_problems(app):
     return out
 
 
+def offline(app):
+    """Write sw.js and offline.js into the site folder and give the page a ?v= of its own build, so a
+    second deploy of the same version is another build too. No index.html: no demo, nothing to do."""
+    app = Path(app)
+    page = app / "index.html"
+    if not page.is_file():
+        return None
+    doc = json.loads((app / "editor" / MANIFEST).read_text(encoding="utf-8"))
+    text, n = re.subn(r'const V = "[^"]*"', f'const V = "{doc["version"]}"', page.read_text(encoding="utf-8"))
+    if n != 1:
+        raise ValueError("index.html: the version line is not there")
+    page.write_bytes(text.encode("utf-8"))
+    (app / "offline.js").write_bytes((HERE / "offline.js").read_bytes())
+    paths = ["index.html", "offline.js", f"editor/{MANIFEST}"]
+    paths += [f"editor/{f['path']}" for f in doc["files"]]
+    paths += [p.relative_to(app).as_posix() for p in sorted((app / "samples").glob("*.ddc"))]
+    files = {p: sha256(app / p) for p in paths}
+    worker = (HERE / "sw.js").read_text(encoding="utf-8")
+    digest = hashlib.sha256((worker + json.dumps(files, sort_keys=True)).encode("utf-8")).hexdigest()
+    v = f"{doc['version']}-{digest[:12]}"
+    page.write_bytes(text.replace(f'const V = "{doc["version"]}"', f'const V = "{v}"').encode("utf-8"))
+    files["index.html"] = sha256(page)
+    # what the demo needs to open; languages, help and fonts are kept when first used
+    first = ("index.html", "offline.js", f"editor/{MANIFEST}", "editor/ddc_web_editor.js",
+             "editor/ddc_web_editor_bg.wasm", "editor/device.js", "samples/housing.ddc")
+    core = [p for p in files if p in first or p.startswith("editor/snippets/")]
+    build = {"v": v, "files": files, "core": core}
+    if worker.count("const BUILD = null;") != 1:
+        raise ValueError("sw.js: no place for the build")
+    out = worker.replace("const BUILD = null;", f"const BUILD = {json.dumps(build, separators=(',', ':'))};")
+    (app / "sw.js").write_bytes(out.encode("utf-8"))
+    return build
+
+
 def site(zpath, app):
     """Add the packed copies and the .htaccess to a site folder holding the same bundle in `editor/`.
     Copies that were there before are removed, also when the rest fails."""
@@ -292,6 +327,7 @@ def site(zpath, app):
         Path(f"{p}.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
         n += 2
     (app / ".htaccess").write_bytes((HERE / "site.htaccess").read_bytes())
+    offline(app)
     problems = site_problems(app)
     if problems:
         raise ValueError("; ".join(problems))

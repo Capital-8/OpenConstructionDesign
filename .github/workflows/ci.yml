@@ -357,6 +357,7 @@ jobs:
       - name: bundle tools
         run: |
           python tools/test_bundle_manifest.py
+          python tools/test_web_offline.py
           python tools/test_web_entry.py
           python tools/test_wasm_lint.py
 
