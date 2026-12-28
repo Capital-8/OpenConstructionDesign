@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Šroub {0}: otvor je {1} mm pro šroub {2} mm. Otvor je průměr plus 0,5 až 3 mm.",
  "ai.realism.bolt_edge": "Šroub {0} je {1} mm od hrany plechu; minimum je {2} mm (1,2násobek průměru otvoru).",
  "ai.realism.bolt_pitch": "Šroub {0} je {1} mm od dalšího šroubu; minimální rozteč je {2} mm (2,2násobek průměru otvoru).",
+ "ai.realism.wall_undrilled": "Šrouby nebo kotvy v {1} bez otvoru: {0}, hloubka až {2} mm. Vytvořte ve stěně otvor pro každý z nich.",
  "ai.realism.cover": "Výztuž {0} má krytí {1} mm; minimum je {2} mm.",
  "ai.realism.stirrup": "Výztuž {0}: rozteč třmínků {1} mm je mimo rozsah {2} až {3} mm.",
  "ai.realism.stair_riser": "Schodiště {0}: výška stupně {1} mm je mimo rozsah {2} až {3} mm.",

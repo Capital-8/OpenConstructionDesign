@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "볼트 {0}: 구멍은 {1} mm이며, {2} mm 볼트에 대해 구멍은 직경에 0.5~3 mm를 더한 값이어야 합니다.",
  "ai.realism.bolt_edge": "볼트 {0}은(는) 플레이트 가장자리에서 {1} mm 떨어져 있습니다. 최소값은 {2} mm입니다 (구멍 직경의 1.2배).",
  "ai.realism.bolt_pitch": "볼트 {0}은(는) 다음 볼트와 {1} mm 떨어져 있습니다. 최소 피치는 {2} mm입니다 (구멍 직경의 2.2배).",
+ "ai.realism.wall_undrilled": "{1} 안에 구멍이 없는 볼트 또는 앵커: {0}개, 깊이 최대 {2} mm. 각각에 대해 벽에 구멍을 내십시오.",
  "ai.realism.cover": "철근 {0}의 피복은 {1} mm이며, 최소값은 {2} mm입니다.",
  "ai.realism.stirrup": "철근 {0}: 띠철근 간격 {1} mm가 {2}~{3} mm 범위를 벗어납니다.",
  "ai.realism.stair_riser": "계단 {0}: 챌판 {1} mm가 {2}~{3} mm 범위를 벗어납니다.",

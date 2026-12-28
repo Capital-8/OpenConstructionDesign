@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bullone {0}: il foro è {1} mm per un bullone da {2} mm. Il foro è il diametro più da 0,5 a 3 mm.",
  "ai.realism.bolt_edge": "Il bullone {0} è a {1} mm dal bordo della piastra; il minimo è {2} mm (1,2 diametri del foro).",
  "ai.realism.bolt_pitch": "Il bullone {0} è a {1} mm dal bullone successivo; il passo minimo è {2} mm (2,2 diametri del foro).",
+ "ai.realism.wall_undrilled": "Bulloni o ancoraggi in {1} senza foro: {0}, fino a {2} mm di profondità. Praticare un foro nel muro per ciascuno.",
  "ai.realism.cover": "Il ferro d'armatura {0} ha un copriferro di {1} mm; il minimo è {2} mm.",
  "ai.realism.stirrup": "Ferro d'armatura {0}: passo delle staffe {1} mm fuori da {2} a {3} mm.",
  "ai.realism.stair_riser": "Scala {0}: alzata {1} mm fuori da {2} a {3} mm.",

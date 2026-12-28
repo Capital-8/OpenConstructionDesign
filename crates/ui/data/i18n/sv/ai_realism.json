@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bult {0}: hålet är {1} mm för en {2} mm bult. Hålet är diametern plus 0,5 till 3 mm.",
  "ai.realism.bolt_edge": "Bult {0} ligger {1} mm från plåtkanten; minimum är {2} mm (1,2 håldiametrar).",
  "ai.realism.bolt_pitch": "Bult {0} ligger {1} mm från nästa bult; minsta avstånd är {2} mm (2,2 håldiametrar).",
+ "ai.realism.wall_undrilled": "Bultar eller ankare i {1} utan hål: {0}, upp till {2} mm djupt. Gör ett hål i väggen för var och en.",
  "ai.realism.cover": "Armering {0} har en täckning på {1} mm; minimum är {2} mm.",
  "ai.realism.stirrup": "Armering {0}: bygelavstånd {1} mm ligger utanför {2} till {3} mm.",
  "ai.realism.stair_riser": "Trappa {0}: steghöjd {1} mm ligger utanför {2} till {3} mm.",

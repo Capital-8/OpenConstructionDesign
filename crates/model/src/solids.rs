@@ -623,7 +623,7 @@ fn ids(db: &Connection, level: Option<i64>) -> Result<Vec<i64>, Error> {
     Ok(r.collect::<Result<_, _>>()?)
 }
 
-fn hosts_of(db: &Connection, id: i64) -> Result<Vec<(String, i64)>, Error> {
+pub(crate) fn hosts_of(db: &Connection, id: i64) -> Result<Vec<(String, i64)>, Error> {
     let mut st =
         db.prepare("SELECT kind, ref FROM solid_host WHERE solid=?1 ORDER BY kind, ref")?;
     let r = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
