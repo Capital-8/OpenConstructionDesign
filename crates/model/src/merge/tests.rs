@@ -646,6 +646,57 @@ fn a_tag_of_the_other_side_keeps_its_own_type() {
 }
 
 #[test]
+fn a_tag_type_of_the_other_side_shows_its_own_parameter_in_its_own_text_style() {
+    use crate::{TagCat, TagPart, TagSrc, TagType};
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let param = |m: &mut Model, name: &str| {
+        m.add_param(&crate::ParamSpec {
+            name: name.into(),
+            ptype: crate::ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["wall".into()],
+        })
+        .unwrap()
+    };
+    let style = |m: &mut Model, name: &str| {
+        let mut s = m.text_styles().unwrap().remove(0);
+        s.name = name.into();
+        m.add_text_style(&s).unwrap()
+    };
+    let (a, b) = (param(&mut mine, "Mine"), param(&mut theirs, "Theirs"));
+    assert_eq!(a, b, "both new parameters have one number");
+    assert_eq!(style(&mut mine, "Mine"), style(&mut theirs, "Theirs"));
+    let text = theirs.text_styles().unwrap().into_iter().find(|s| s.name == "Theirs").unwrap().id;
+    let mut ty = TagType::starter(TagCat::Wall, "T");
+    ty.rows = vec![vec![TagPart::new(TagSrc::Param(b, "Theirs".into()))]];
+    ty.text_style = Some(text);
+    theirs.add_tag_type(&ty, &[]).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let sql = "SELECT id FROM pparam WHERE name='Theirs'";
+    let here: i64 = mine.db.query_row(sql, [], |r| r.get(0)).unwrap();
+    assert_ne!(here, b);
+    let got = mine.tag_types().unwrap().remove(0);
+    assert_eq!(got.rows[0][0].src, TagSrc::Param(here, "Theirs".into()));
+    let style = mine.text_styles().unwrap().into_iter().find(|s| Some(s.id) == got.text_style).unwrap();
+    assert_eq!(style.name, "Theirs");
+}
+
+#[test]
+fn references_of_tags_do_not_move_tables_in_the_text_hash() {
+    let m = Model::open(":memory:").unwrap();
+    let s = tables::load(&m.db, &[]).unwrap();
+    let at = |n: &str| s.index(n).unwrap();
+    assert!(at("dim") < at("tag_type") && at("dim") < at("view_def"));
+}
+
+#[test]
 fn a_section_that_goes_takes_its_tags() {
     let d = Dir::new();
     let (mut m, _, c) = start(&d);
