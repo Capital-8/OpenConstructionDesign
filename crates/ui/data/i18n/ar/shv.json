@@ -61,7 +61,7 @@
  "shv.new_sheet": "+ ورقة جديدة",
  "shv.drag_onto_the_sheet_or_double_clic": "اسحب إلى الورقة أو انقر مرتين",
  "shv.edit": "تحرير…",
- "shv.every_level_plan_is_already_on_a_s": "كل مخططات الطوابق موضوعة بالفعل على ورقة",
+ "shv.every_level_plan_is_already_on_a_s": "كل مخططات المستويات موضوعة بالفعل على ورقة",
  "shv.sheets_created": "تم إنشاء الأوراق",
  "shv.open_a_sheet_or_create_one": "افتح ورقة أو أنشئ واحدة",
  "shv.new_sheet_2": "ورقة جديدة",
@@ -123,6 +123,6 @@
  "shv.fld.iso.issue_date": "تاريخ الإصدار",
  "shv.no_sheets.make_plans": "إنشاء أوراق المساقط",
  "shv.no_sheets.new_sheet": "ورقة جديدة…",
- "shv.no_sheets.why": "الطباعة والمراجعات تحتاج إلى ورقة. أنشئ ورقة مسقط لكل طابق دفعة واحدة، أو جهّز ورقة بنفسك.",
- "shv.no_sheets.nothing": "لا يحتوي أي طابق على عناصر للرسم بعد"
+ "shv.no_sheets.why": "الطباعة والمراجعات تحتاج إلى ورقة. أنشئ ورقة مسقط لكل مستوى دفعة واحدة، أو جهّز ورقة بنفسك.",
+ "shv.no_sheets.nothing": "لا يحتوي أي مستوى على عناصر للرسم بعد"
 }

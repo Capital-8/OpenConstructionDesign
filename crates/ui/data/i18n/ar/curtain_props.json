@@ -1,6 +1,6 @@
 {
  "curtain_props.cw.panel": "اللوح",
- "curtain_props.cw.panel_cell": "الخلية {i}×{j} · الواجهة الزجاجية رقم {id}",
+ "curtain_props.cw.panel_cell": "الخلية {i}×{j} · الجدار الستائري رقم {id}",
  "curtain_props.cw.kind": "النوع",
  "curtain_props.cw.kind.glazed": "زجاج",
  "curtain_props.cw.kind.solid": "مصمت",
@@ -18,5 +18,5 @@
  "curtain_props.cw.wall": "حدّد الجدار",
  "curtain_props.cw.panel_hint": "Esc — التحديد · Ctrl+Z — تراجع",
  "curtain_props.cw.status.panel": "اللوح {i}×{j} ← {kind}",
- "e3d.err.cw_height": "يجب أن يتجاوز ارتفاع الواجهة الزجاجية 100 مم"
+ "e3d.err.cw_height": "يجب أن يتجاوز ارتفاع الجدار الستائري 100 مم"
 }

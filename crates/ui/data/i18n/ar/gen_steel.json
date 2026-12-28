@@ -31,11 +31,11 @@
  "gen.rule.steel.bridge.stair_flight_rise.title": "ارتفاع مرقاة الدرج",
  "gen.rule.steel.bridge.stair_landing.desc": "طول المبسط بين مرقاتي درج المدخل.",
  "gen.rule.steel.bridge.stair_landing.title": "طول مبسط الدرج",
- "gen.rule.steel.bridge.stair_riser.desc": "أكبر قائم لسلالم المدخل.",
+ "gen.rule.steel.bridge.stair_riser.desc": "أكبر قائم لأدراج المدخل.",
  "gen.rule.steel.bridge.stair_riser.title": "قائم درج المدخل",
  "gen.rule.steel.bridge.stair_thickness.desc": "سماكة بلاطة مرقاة درج المدخل.",
  "gen.rule.steel.bridge.stair_thickness.title": "سماكة درج المدخل",
- "gen.rule.steel.bridge.stair_width.desc": "العرض الصافي لسلالم المدخل؛ 0 هو العرض الصافي بين حواجز السطح.",
+ "gen.rule.steel.bridge.stair_width.desc": "العرض الصافي لأدراج المدخل؛ 0 هو العرض الصافي بين حواجز السطح.",
  "gen.rule.steel.bridge.stair_width.title": "عرض درج المدخل",
  "gen.rule.steel.check.f_allow.desc": "الإجهاد المسموح في الفحص الأولي للعناصر. إجهاد تشغيل متحفظ، وليس قيمة تصميمية.",
  "gen.rule.steel.check.f_allow.title": "الإجهاد المسموح",
@@ -151,8 +151,8 @@
  "gen.rule.steel.out.roof_rise.title": "ارتفاع سقف الكابينة",
  "gen.rule.steel.out.stair_flight.desc": "القوائم في الشاحط",
  "gen.rule.steel.out.stair_flight.title": "أكبر عدد من القوائم في شاحط درج واحد قبل البسطة",
- "gen.rule.steel.out.stair_riser.desc": "ارتفاع درجة واحدة من السلالم في الأرجل.",
- "gen.rule.steel.out.stair_riser.title": "ارتفاع قائمة واحدة من السلالم في الأرجل.",
- "gen.rule.steel.out.stair_width.desc": "العرض الصافي للسلالم داخل الأرجل؛ خيار تصميمي، يحدّه عرض الرجل.",
- "gen.rule.steel.out.stair_width.title": "عرض السلم"
+ "gen.rule.steel.out.stair_riser.desc": "ارتفاع درجة واحدة من الأدراج في الأرجل.",
+ "gen.rule.steel.out.stair_riser.title": "ارتفاع قائمة واحدة من الأدراج في الأرجل.",
+ "gen.rule.steel.out.stair_width.desc": "العرض الصافي للأدراج داخل الأرجل؛ خيار تصميمي، يحدّه عرض الرجل.",
+ "gen.rule.steel.out.stair_width.title": "عرض الدرج"
 }

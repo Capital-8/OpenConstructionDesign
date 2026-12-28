@@ -52,7 +52,7 @@
  "api.cmd.reset_view": "استعادة العرض",
  "api.cmd.create_schedule": "تنسيق جدول",
  "api.cmd.find_missing": "العناصر ذات المعلمات الفارغة",
- "api.cmd.create_grids": "إنشاء مجموعة خطوط شبكية",
+ "api.cmd.create_grids": "إنشاء مجموعة محاور",
  "api.cmd.check_requirements": "فحص متطلبات المعلومات",
  "api.cmd.check_ids": "فحص النموذج وفق IDS",
  "api.cmd.export_ids_report": "حفظ تقرير فحص IDS",
@@ -72,7 +72,7 @@
  "api.cmd.ops_propose": "اقتراح مغلف عمليات للتطبيق",
  "api.cmd.project_info": "ملف المشروع والوحدات والمستويات",
  "api.cmd.export_ifc": "تصدير المشروع إلى IFC",
- "api.cmd.export_pdf": "طباعة اللوحات في ملف PDF داخل مجلد التصدير",
+ "api.cmd.export_pdf": "طباعة الأوراق في ملف PDF داخل مجلد التصدير",
  "api.cmd.export_xlsx": "كتابة ملف XLSX: مصنف أو تقدير أو جدول",
  "api.cmd.save_project": "حفظ المشروع المفتوح",
  "api.cmd.measure": "قياس المسافات والزوايا والمساحات بين المراجع",
@@ -99,7 +99,7 @@
  "api.cmd.merge_copy": "دمج نسخة الزميل",
  "api.cmd.source_reimport": "إعادة استيراد مصدر من ملفه",
  "api.cmd.set_3d_view": "ملاءمة تكبير المنظر ثلاثي الأبعاد أو تشغيل صندوق المقطع أو إيقافه",
- "api.cmd.underlay_on_sheets": "عرض قائمة الرسوم المرجعية وتشغيلها على اللوحات وفي الطباعة",
+ "api.cmd.underlay_on_sheets": "عرض قائمة الرسوم المرجعية وتشغيلها على الأوراق وفي الطباعة",
  "api.cmd.place_underlay": "وضع صورة مرفقة أو صفحة PDF ممسوحة ضوئيًا تحت المخطط بمقياس معروف",
  "api.cmd.open_sample": "فتح المشروع النموذجي",
  "api.cmd.list_groups": "عرض مجموعات العناصر مع نسخها وأعضائها",
@@ -111,6 +111,6 @@
  "api.cmd.list_loads": "سرد الأحمال على العناصر",
  "api.cmd.site_context": "سياق الموقع: المباني المجاورة وبيانات الخريطة والمسافات إليها وساعات الشمس والظل",
  "api.cmd.convert_coordinates": "تحويل موضع بين أنظمة الإحداثيات، مع الشبكات الوطنية والارتفاعات",
-  "api.cmd.list_clashes": "عرض فحوص التعارض ومجموعاتها",
-  "api.cmd.review_clashes": "تعيين حالة التعارض والمسؤول والتعليق"
+ "api.cmd.list_clashes": "عرض فحوص التعارض ومجموعاتها",
+ "api.cmd.review_clashes": "تعيين حالة التعارض والمسؤول والتعليق"
 }
