@@ -580,6 +580,9 @@ impl St<'_> {
     }
 }
 
+/// Report name of a hatch drawn with fewer lines than its pattern has.
+const THINNED: &str = "HATCH (dense pattern, drawn with fewer lines)";
+
 /// Fill in world coordinates: loops mapped, pattern clipped in the entity plane, then mapped.
 fn fill(st: &mut St, f: &Fill, m: &Aff, ctx: Option<&Ctx>) {
     let Some(mm) = with_ocs(m, &f.common) else {
@@ -602,9 +605,11 @@ fn fill(st: &mut St, f: &Fill, m: &Aff, ctx: Option<&Ctx>) {
         let segs = match st.patterns.get(&key) {
             Some(s) => s.clone(),
             None => {
-                let s = std::rc::Rc::new(
-                    lower::pattern_segments(&f.loops, &f.lines, 20_000).unwrap_or_default(),
-                );
+                let (s, thinned) = lower::pattern_thinned(&f.loops, &f.lines, 20_000);
+                if thinned {
+                    *st.out.lower.unsupported_types.entry(THINNED.into()).or_default() += 1;
+                }
+                let s = std::rc::Rc::new(s);
                 // top-level fills are seen once; only block bodies repeat
                 if ctx.is_some() {
                     st.patterns.insert(key, s.clone());
