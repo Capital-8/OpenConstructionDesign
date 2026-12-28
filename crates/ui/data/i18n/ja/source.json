@@ -103,7 +103,7 @@
  "src.field.height": "高さ",
  "src.field.base_offset": "基準オフセット",
  "src.field.width": "幅",
- "src.field.sill": "下枠高さ",
+ "src.field.sill": "腰高",
  "src.field.along": "位置",
  "src.field.thickness": "厚さ",
  "src.status.mass_change": "再取り込みを中止: ファイルが取り込み済み要素のほとんどと一致しません (別のプロジェクトか、ID が変更されています)。そのままマージするには「大量の変更を許可」にチェックを入れてください",

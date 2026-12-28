@@ -5,7 +5,7 @@
  "agent_draft.type.roof": "屋根",
  "agent_draft.type.ceiling": "天井",
  "agent_draft.type.stair": "一体型",
- "agent_draft.type.railing": "手摺",
+ "agent_draft.type.railing": "手すり",
  "agent_draft.type.shaft": "シャフト",
  "agent_draft.type.axis": "通り芯 6.5 mm",
  "agent_draft.type.refplane": "参照面"
