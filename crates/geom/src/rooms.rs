@@ -365,10 +365,16 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
     // A component's boundary is a hole of the smallest bounded face of another component surrounding it.
     let mut holes: Vec<Vec<usize>> = vec![vec![]; pos_faces.len()];
     let mut outlines = vec![];
+    // only a face whose box holds the point can surround it; walls standing apart are each
+    // a component of their own, so scanning every face would grow with their square
+    let fboxes: Vec<_> = pos_faces.iter().map(|f| bbox_of(&f.0, 0.0)).collect();
+    let fgrid = BoxGrid::new(&fboxes);
+    let mut cand = vec![];
     for (k, (ring, comp)) in neg.iter().enumerate() {
-        let host = pos_faces
+        fgrid.query(&bbox_of(&ring[..1], 0.0), &mut cand);
+        let host = cand
             .iter()
-            .enumerate()
+            .map(|&i| (i, &pos_faces[i]))
             .inspect(|_| looked(1))
             .filter(|(_, f)| f.1 != *comp && point_in_ring(ring[0], &f.0) > 0)
             .min_by(|a, b| signed_area(&a.1 .0).total_cmp(&signed_area(&b.1 .0)))
@@ -385,7 +391,6 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
     }
     let wboxes: Vec<_> = walls.iter().map(|w| bbox_of(w, 0.0)).collect();
     let wgrid = BoxGrid::new(&wboxes);
-    let mut cand = vec![];
     let mut rooms = vec![];
     for (i, (ring, _)) in pos_faces.iter().enumerate() {
         let mut rings: Vec<&[V2]> = vec![ring];
@@ -506,6 +511,28 @@ mod tests {
         };
         let (small, big) = (per_wall(12), per_wall(36));
         assert!(small >= 4.0, "the edges of a wall are looked at: {small}");
+        assert!(big <= 1.5 * small, "{big} looks per wall, {small} on the small level");
+    }
+
+    /// Walls that touch nothing are each a part of their own: the search for what surrounds a
+    /// part still grows in step with them.
+    #[test]
+    fn regions_of_separate_walls_grow_in_step() {
+        let per_wall = |n: usize| {
+            let axes: Vec<_> = (0..n * n)
+                .map(|k| {
+                    let (x, y) = (6.0 * (k % n) as f64, 6.0 * (k / n) as f64);
+                    ((x, y), (x, y + 4.0))
+                })
+                .collect();
+            let polys = footprints(&axes, 0.2);
+            LOOKED.with(|c| c.set(0));
+            let a = arrange(&polys, Tol::default());
+            assert!(a.rooms.is_empty());
+            assert_eq!(a.outlines.len(), n * n);
+            LOOKED.with(|c| c.get()) as f64 / axes.len() as f64
+        };
+        let (small, big) = (per_wall(12), per_wall(36));
         assert!(big <= 1.5 * small, "{big} looks per wall, {small} on the small level");
     }
 
