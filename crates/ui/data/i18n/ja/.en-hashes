@@ -4193,5 +4193,7 @@
 "view_cmds.not_here": "e886199d",
 "merge.settings_left": "1097be40",
 "merge.settings_taken": "8616e517",
-"merge.views_taken": "52936934"
+"merge.views_taken": "52936934",
+"cmd.arch.wall_room": "20a029a5",
+"tut.rooms.1": "025e96a1"
 }

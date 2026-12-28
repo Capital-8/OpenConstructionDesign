@@ -4,7 +4,7 @@
 @commands help.tutorial help.sample help.whats_new app.help app.palette
 @see interface walls doors_windows schedules export
 
-La forma más rápida de empezar es el tutorial interactivo "Primeros pasos" ([[cmd:help.tutorial]]): seis lecciones breves: interfaz, muros, puertas y ventanas, muro por contorno de habitación con deshacer, niveles y una cubierta, cotas y vistas. Para ver primero un modelo terminado, abre la casa de ejemplo de dos plantas ([[cmd:help.sample]]).
+La forma más rápida de empezar es el tutorial interactivo "Primeros pasos" ([[cmd:help.tutorial]]): seis lecciones breves: interfaz, muros, puertas y ventanas, rectángulo de muros con deshacer, niveles y una cubierta, cotas y vistas. Para ver primero un modelo terminado, abre la casa de ejemplo de dos plantas ([[cmd:help.sample]]).
 
 La ayuda siempre está a mano: `F1` abre el tema de la herramienta activa, del elemento seleccionado o de la vista actual.
 

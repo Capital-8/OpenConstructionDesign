@@ -55,7 +55,7 @@
  "ribbon.small": "Мелкие кнопки",
  "ribbon.overflow": "Ещё",
  "ribbon.more_tip": "Команды следующих версий",
- "cmd.arch.wall_room.short": "По контуру",
+ "cmd.arch.wall_room.short": "Прямоугольник",
  "cmd.str.wall.short": "Несущая стена",
  "cmd.mgr.import_cad.short": "Импорт…",
  "rgroup.walls": "Стены и проёмы",

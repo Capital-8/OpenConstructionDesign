@@ -42,7 +42,7 @@
  "tut.openings.3": "Turn on the Window tool.",
  "tut.openings.4": "Place 2 windows in walls.",
  "tut.rooms.title": "A room and undo",
- "tut.rooms.1": "Turn on Wall by room outline.",
+ "tut.rooms.1": "Turn on Rectangle of walls.",
  "tut.rooms.2": "Drag a rectangle in an empty part of the plan — you get 4 walls.",
  "tut.rooms.3": "Undo the last action: Ctrl+Z.",
  "tut.rooms.4": "Redo it: Ctrl+Shift+Z.",

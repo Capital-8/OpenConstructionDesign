@@ -50,7 +50,7 @@
  "ribbon.small": "小さいボタン",
  "ribbon.overflow": "その他",
  "ribbon.more_tip": "後のバージョンのコマンド",
- "cmd.arch.wall_room.short": "外形から",
+ "cmd.arch.wall_room.short": "矩形",
  "cmd.str.wall.short": "構造壁",
  "cmd.mgr.import_cad.short": "読み込み…",
  "rgroup.walls": "壁と開口",

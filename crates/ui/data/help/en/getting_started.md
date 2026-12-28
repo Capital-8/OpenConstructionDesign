@@ -4,7 +4,7 @@
 @commands help.tutorial help.sample help.whats_new app.help app.palette
 @see interface walls doors_windows schedules export
 
-The fastest way to get going is the interactive "First steps" tutorial ([[cmd:help.tutorial]]): six short lessons - interface, walls, doors and windows, wall by room outline with undo, levels and a roof, dimensions and views. To look at a finished model first, open the sample two-storey house ([[cmd:help.sample]]).
+The fastest way to get going is the interactive "First steps" tutorial ([[cmd:help.tutorial]]): six short lessons - interface, walls, doors and windows, a rectangle of walls with undo, levels and a roof, dimensions and views. To look at a finished model first, open the sample two-storey house ([[cmd:help.sample]]).
 
 Help is always at hand: `F1` opens the topic for the active tool, the selected element or the current view.
 

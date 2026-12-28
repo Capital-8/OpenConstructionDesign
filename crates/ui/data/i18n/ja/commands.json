@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "シャフト開口",
  "cmd.arch.stair": "階段",
  "cmd.arch.wall": "壁",
- "cmd.arch.wall_room": "部屋の輪郭から壁",
+ "cmd.arch.wall_room": "矩形の壁",
  "cmd.arch.window": "窓",
  "cmd.arch.zone": "ゾーン",
  "cmd.data.check": "ルールに対して確認",

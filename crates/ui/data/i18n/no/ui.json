@@ -50,7 +50,7 @@
  "ribbon.small": "Små knapper",
  "ribbon.overflow": "Mer",
  "ribbon.more_tip": "Kommandoer fra senere versjoner",
- "cmd.arch.wall_room.short": "Etter kontur",
+ "cmd.arch.wall_room.short": "Rektangel",
  "cmd.str.wall.short": "Bærevegg",
  "cmd.mgr.import_cad.short": "Importer…",
  "rgroup.walls": "Vegger og åpninger",

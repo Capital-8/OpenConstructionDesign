@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Босоо нүхний нээлт",
  "cmd.arch.stair": "Шат",
  "cmd.arch.wall": "Хана",
- "cmd.arch.wall_room": "Өрөөний хүрээгээр хана",
+ "cmd.arch.wall_room": "Ханын тэгш өнцөгт",
  "cmd.arch.window": "Цонх",
  "cmd.arch.zone": "Бүс",
  "cmd.data.check": "Дүрмээр шалгах",

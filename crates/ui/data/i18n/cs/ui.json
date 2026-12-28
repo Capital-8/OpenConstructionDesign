@@ -52,7 +52,7 @@
  "ribbon.small": "Malá tlačítka",
  "ribbon.overflow": "Více",
  "ribbon.more_tip": "Příkazy pozdějších verzí",
- "cmd.arch.wall_room.short": "Podle obrysu",
+ "cmd.arch.wall_room.short": "Obdélník",
  "cmd.str.wall.short": "Nosná stěna",
  "cmd.mgr.import_cad.short": "Import…",
  "rgroup.walls": "Stěny a otvory",
