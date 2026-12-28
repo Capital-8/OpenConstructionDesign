@@ -1466,8 +1466,12 @@ pub fn filter_key_names(ed: &Editor) -> Vec<String> {
             }
         }
     }
-    if listed.iter().any(|r| r.cat == "room") && !known.iter().any(|x| x == rows::ROOM) {
-        known.push(rows::ROOM.to_string());
+    if listed.iter().any(|r| r.cat == "room") {
+        for k in [rows::ROOM, rows::WINDOWS, rows::DOORS] {
+            if !known.iter().any(|x| x == k) {
+                known.push(k.to_string());
+            }
+        }
     }
     known
 }
@@ -3112,6 +3116,16 @@ pub(super) fn compile_delete(
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
     let mut edits = vec![];
+    // a stair takes its railings along, as a wall its openings
+    let mut keys = keys.to_vec();
+    for stair in keys.clone().iter().filter(|k| k.0 == "stair") {
+        for id in stair_railings(&cx.ed.model, stair.1)? {
+            let k: ElKey = ("railing".into(), id);
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+    }
     // openings first: deleting a wall takes its openings with it
     for (t, id) in keys.iter().filter(|k| k.0 == "opening") {
         edits.push(Edit::Delete { table: "opening", id: *id });
@@ -3149,10 +3163,21 @@ pub(super) fn compile_delete(
     if !edits.is_empty() {
         push(cx, out, ModelStep::Edits(edits))?;
     }
+    // a stair still held by a railing is refused
+    late.sort_by_key(|s| !matches!(s, ModelStep::Delete { table: "railing", .. }));
     for s in late {
         push(cx, out, s)?;
     }
     Ok(())
+}
+
+fn stair_railings(m: &ddc_model::Model, stair: i64) -> Result<Vec<i64>, PlanError> {
+    let read = || -> rusqlite::Result<Vec<i64>> {
+        let mut st = m.sql().prepare("SELECT id FROM railing WHERE stair=?1 ORDER BY id")?;
+        let ids = st.query_map([stair], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+        Ok(ids)
+    };
+    read().map_err(|e| PlanError(e.to_string()))
 }
 
 /// The category of a new type; the type tables' own names (`wall_type`, `member_type`) count.
@@ -3571,15 +3596,33 @@ pub struct ItemTally {
     own: HashSet<ElKey>,
     seen: HashMap<ElKey, u8>,
     c: (usize, usize, usize),
+    /// Rows this item wrote, when the plan already held others.
+    wrote: Option<ddc_model::Changes>,
 }
 
 impl ItemTally {
     pub fn new(steps: &[ModelStep]) -> ItemTally {
         let own = steps.iter().flat_map(exec::created_keys).collect();
-        ItemTally { own, seen: HashMap::new(), c: (0, 0, 0) }
+        ItemTally { own, seen: HashMap::new(), c: (0, 0, 0), wrote: None }
+    }
+
+    /// The diff reads whole tables against the base: a later item of a plan leaves out the rows
+    /// only an earlier one wrote.
+    pub fn after_others(mut self, touched: &ddc_model::Changes) -> ItemTally {
+        self.wrote = Some(touched.clone());
+        self
     }
 
     pub fn add(&mut self, diff: &ModelDiff) {
+        let mine;
+        let diff = match &self.wrote {
+            Some(w) => {
+                let own = |r: &ddc_model::RowDiff| w.whole(&r.table) || w.rows.get(&r.table).is_some_and(|ids| ids.contains(&r.rowid));
+                mine = ModelDiff { rows: diff.rows.iter().filter(|r| own(r)).cloned().collect(), truncated: diff.truncated };
+                &mine
+            }
+            None => diff,
+        };
         // an element left as it was is still there: `finish` must not take it for deleted
         for k in diff.rows.iter().filter_map(|r| r.owner.as_ref()).filter(|k| counted(&k.0)) {
             self.seen.entry(k.clone()).or_default();
@@ -3626,6 +3669,14 @@ impl ItemTally {
                 RowKind::Deleted => self.c.2 += 1,
             }
         }
+    }
+
+    /// The elements counted as changed, in order.
+    pub fn changed(&self) -> Vec<ElKey> {
+        let mut v: Vec<ElKey> =
+            self.seen.iter().filter(|(k, bits)| **bits & 3 != 0 && **bits & 4 == 0 && !self.own.contains(*k)).map(|(k, _)| k.clone()).collect();
+        v.sort();
+        v
     }
 
     pub fn finish(self, st: &PlanState, touched: &ddc_model::Changes) -> (usize, usize, usize) {

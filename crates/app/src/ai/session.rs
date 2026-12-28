@@ -706,6 +706,8 @@ pub struct Core {
     pub run_own: Result<(i64, String), String>,
     /// The surface runs an accepted `undo_step` (a file run, an agent's draft); the chat window does not.
     pub hist_open: bool,
+    /// The elements the newest plan item changed: a moved wall takes its neighbours along.
+    pub last_changed: Vec<ddc_model::ElKey>,
     /// No person looks at this run (a file run, `ddc ai`): a screen-only request says so.
     pub windowless: bool,
     /// The surface has an editor history a `redo_step` may use.
@@ -1215,6 +1217,9 @@ impl Core {
         }
         let geometry = matches!(op, PlanOp::Geometry { .. });
         let mut tally = plan::ItemTally::new(&steps);
+        if !self.plan.items.is_empty() {
+            tally = tally.after_others(&touched);
+        }
         let mut beyond: Vec<ddc_model::ElKey> = vec![];
         let read = match &limit {
             Some((scope, before)) => super::edit_scope::closure(&self.ed.model, scope).and_then(|after| {
@@ -1263,6 +1268,7 @@ impl Core {
                 return Err(e);
             }
         };
+        self.last_changed = tally.changed();
         let counts = tally.finish(&self.plan, &touched);
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
@@ -2711,6 +2717,9 @@ impl ToolHost for Core {
         self.drain_inbox();
         // a step the rate held back shows before the next one runs
         self.partial_tick(cx.cancel.is_cancelled());
+        if let Some(held) = self.chat_history(name, args) {
+            return held;
+        }
         let images = self.images;
         let before = self.plan.next_item;
         let out = self.call_tool(name, args, cx, images);
@@ -2898,6 +2907,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         run_apply: None,
         run_own: Err("undo is not available here".into()),
         hist_open: false,
+        last_changed: Vec::new(),
         windowless: false,
         hist_redo: false,
         hist_ask: None,
@@ -5081,6 +5091,9 @@ mod opening_type_name_tests;
 mod qto_e2e_tests;
 #[cfg(test)]
 mod modal_tool_tests;
+#[cfg(test)]
+#[path = "session/daily_tests.rs"]
+mod daily_tests;
 
 #[cfg(test)]
 mod tool_error_tests {
