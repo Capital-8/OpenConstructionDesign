@@ -764,6 +764,7 @@ pub(crate) fn apply(
     let out = apply_elements(db, s, ts, xf, copy)?;
     if !copy {
         crate::area_scheme::follow(db, s, ts, |p| xf.p(p), xf.mirrored())?;
+        crate::dependent::follow(db, s, ts, |p| xf.p(p))?;
     }
     Ok(out)
 }
