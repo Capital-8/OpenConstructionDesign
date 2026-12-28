@@ -317,3 +317,93 @@ fn copies_of_unequal_size_are_not_told_as_one() {
     let f = facts_of(&mut LiveProject::open(None).unwrap(), fam);
     assert_eq!(f["parts"]["rows"][0][2], json!({"least": [100, 100, 100], "most": [100, 100, 300]}), "{f}");
 }
+
+/// Defines and places one; gives the reference of the instance.
+fn placed(s: &mut LiveProject, fam: J) -> String {
+    let name = fam["name"].as_str().unwrap().to_string();
+    call(s, "define_family", json!({"title": name, "family": fam}));
+    call(s, "create_type", json!({"title": "t", "cat": "comp", "name": "T", "fields": {"family": name}}));
+    let o = call(s, "create_elements", json!({"title": "p", "cat": "comp", "items": [{"type": "T", "at": [0, 0]}]}));
+    serde_json::from_str::<J>(&o).unwrap()["created"][0].as_str().unwrap().to_string()
+}
+
+fn two_materials() -> J {
+    family("Two stuffs", "none", &[("W", "length", "200mm")], json!([
+        {"name": "Plate", "extrude": {"rect": [0, 0, "W", "W"]}, "z": [0, 100], "material": "Steel"},
+        {"name": "Slot", "void": true, "cuts": ["Plate"], "extrude": {"rect": [0, 0, "W/2", "W"]}, "z": [0, 100]},
+        {"name": "Peg", "extrude": {"rect": [1000, 0, 1100, 100]}, "z": [0, 100], "material": "Oak"}]))
+}
+
+#[test]
+fn a_volume_is_the_bodies_not_the_box_around_them() {
+    let mut s = LiveProject::open(None).unwrap();
+    let id = placed(&mut s, two_materials());
+    let o = call(&mut s, "measure", json!({"kind": "volume", "a": id}));
+    let v: J = serde_json::from_str(&o).unwrap();
+    assert!((v["value"].as_f64().unwrap() - 0.003).abs() < 1e-4 && v["source"] == "exact", "{o}");
+}
+
+#[test]
+fn quantities_by_material_name_the_materials_of_a_family() {
+    let mut s = LiveProject::open(None).unwrap();
+    placed(&mut s, two_materials());
+    let o = call(&mut s, "quantities", json!({"target": "category=comp", "group_by": "material"}));
+    let v: J = serde_json::from_str(&o).unwrap();
+    let of = |name: &str| v["groups"].as_array().unwrap().iter().find(|g| g["key"] == name).and_then(|g| g["volume"].as_f64());
+    assert!((of("Steel").unwrap() - 0.002).abs() < 1e-4, "{o}");
+    assert!((of("Oak").unwrap() - 0.001).abs() < 1e-4, "{o}");
+}
+
+#[test]
+fn a_part_buried_in_its_wall_or_past_its_end_is_told() {
+    let mut fam = family("Panel on a wall", "wall", &[("W", "length", "400mm")], json!([
+        {"name": "Body", "extrude": {"rect": [0, 30, "W", 130]}, "z": [200, 600]}]));
+    fam["category"] = json!("equipment");
+    let mut s = LiveProject::open(None).unwrap();
+    call(&mut s, "define_family", json!({"title": "f", "family": fam}));
+    call(&mut s, "create_type", json!({"title": "t", "cat": "comp", "name": "T", "fields": {"family": "Panel on a wall"}}));
+    let o = call(&mut s, "create_elements", json!({"title": "w", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]}));
+    let wall = serde_json::from_str::<J>(&o).unwrap()["created"][0].clone();
+    let mut put = |at: J| call(&mut s, "create_elements", json!({"title": "p", "cat": "comp", "items": [{"type": "T", "host": wall, "at": at}]}));
+    let buried = put(json!([1, 0]));
+    assert!(buried.contains("inside the wall") && buried.contains("offset left of the centreline"), "{buried}");
+    let past = put(json!([4.9, 0.6]));
+    assert!(past.contains("passes the end of the wall by 300 mm"), "{past}");
+    let clear = put(json!([2, 0.6]));
+    assert!(!clear.contains("warnings"), "{clear}");
+}
+
+const HINGED: &str = "ddcf 4\nfamily Hinged\ncategory casework\nhost none\nparam W length type 600mm\n\
+extrude Carcass rect(0, 0, W, 500mm) z(0, 700mm) mat(\"Oak\")\nextrude Leaf rect(0, -20mm, W, 0) z(0, 700mm) mat(\"Oak\")\n\
+joint LeftDoor hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n";
+
+#[test]
+fn header_lines_are_not_demanded_for_placing_and_a_placed_door_opens() {
+    let mut s = LiveProject::open(None).unwrap();
+    let o = call(&mut s, "load_family", json!({"title": "l", "def": HINGED, "place": {"at": [0, 0]}}));
+    let id = serde_json::from_str::<J>(&o).unwrap()["created"][0].clone();
+    let set = |v: J| json!({"title": "o", "target": {"refs": [id]}, "set": v});
+    call(&mut s, "update_elements", set(json!({"joint:LeftDoor": "45deg"})));
+    let o = refused(&mut s, "update_elements", set(json!({"joint:NoSuch": "45deg"})));
+    assert!(o.contains("unknown joint"), "{o}");
+}
+
+#[test]
+fn a_refusal_says_what_to_write() {
+    let mut s = LiveProject::open(None).unwrap();
+    let text = "family Legs\ncategory furniture\nhost none\nparam R length type 300mm\nparam C length type R - 50mm\n\
+extrude B rect(0, 0, C, C) z(0, R)\n";
+    let o = refused(&mut s, "load_family", json!({"title": "l", "def": text}));
+    assert!(o.contains("a formula starts with `=`") && !o.contains("chars cut"), "{o}");
+    let fam = family("Named stuff", "none", &[("W", "length", "100mm")], json!([
+        {"name": "B", "extrude": {"rect": [0, 0, "W", "W"]}, "z": [0, "W"], "mat": "Steel"}]));
+    let o = refused(&mut s, "define_family", json!({"title": "n", "family": fam}));
+    assert!(o.contains("material") && o.contains("in place of"), "{o}");
+    let o = call(&mut s, "create_elements", json!({"title": "r", "cat": "roof", "items": [{"ring": [[0, 0], [4, 0], [4, 4], [0, 4]]}]}));
+    let roof = serde_json::from_str::<J>(&o).unwrap()["created"][0].clone();
+    placed(&mut s, two_materials());
+    let o = refused(&mut s, "create_elements", json!({"title": "h", "cat": "comp", "items": [{"type": "T", "host": roof, "at": [1, 1]}]}));
+    assert!(o.contains("leave host out") && o.contains("invalid_args"), "{o}");
+    let o = call(&mut s, "family_reference", json!({}));
+    assert!(o.contains("limit Width") && o.contains("kind generic") && o.contains("offset left of the centreline"), "{o}");
+}
