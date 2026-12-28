@@ -383,9 +383,12 @@ pub fn mark_undecided(folder: &Path, project: Option<&Path>) -> std::io::Result<
     std::fs::create_dir_all(folder)?;
     let text = project.map_or_else(String::new, |p| p.display().to_string());
     // the first line is the project; the second says which release left the promise
-    std::fs::write(undecided_file(folder, project), format!("{text}
+    // on the disk before the caller removes the working file: half a promise offers nothing
+    let text = format!("{text}
 version {}
-", env!("CARGO_PKG_VERSION")))
+", env!("CARGO_PKG_VERSION"));
+    ddc_io::fsutil::replace_durably_bytes(&undecided_file(folder, project), text.as_bytes())
+        .map_err(std::io::Error::other)
 }
 
 /// The release that wrote the promise of a project's recovery; `None` for a file of an older release.
