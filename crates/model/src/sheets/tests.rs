@@ -619,6 +619,10 @@ fn numbers_by_a_pattern_and_what_the_check_finds() {
     assert_eq!(number_issues(&list(&["A-101", "A-102", "A-105", "A-201"]), None), [gap("A-102", "A-105", 2)]);
     let twice = NumberIssue::Twice { number: "a-101 ".into(), a: "A-101".into(), b: "a-101 ".into() };
     assert_eq!(number_issues(&list(&["A-101", "a-101 "]), None), [twice]);
+    // so it is with a pattern, while a hole across the hundred is still found
+    let a = NumberPattern { text: "A-###".into(), first: 101, step: 1 };
+    assert_eq!(number_issues(&list(&["A-101", "A-102", "A-201"]), Some(&a)), []);
+    assert_eq!(number_issues(&list(&["A-198", "A-201"]), Some(&a)), [gap("A-198", "A-201", 2)]);
     let found = number_issues(&list(&["OFF-05-A", "OFF-20-A", "X"]), Some(&p));
     assert_eq!(found, [NumberIssue::Off { number: "X".into() }, gap("OFF-05-A", "OFF-20-A", 2)]);
 }
