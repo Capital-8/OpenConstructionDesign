@@ -161,6 +161,7 @@
  "fe.host.floor": "Hébergée par sol",
  "fe.host.ceiling": "Hébergée par plafond",
  "fe.host.face": "Hébergée par face",
+ "fe.host.plumb": "Reste d'aplomb sur un toit incliné",
  "fe.drag.determined": "Le plan {name} est déterminé par des contraintes et ne peut pas bouger : {list}",
  "fe.drag.planes": "plans de référence",
  "fe.drag.hint": "Glissez pour modifier {name} ou tapez un nombre ; flèches par pas, Échap annule",

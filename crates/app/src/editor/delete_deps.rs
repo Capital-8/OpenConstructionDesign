@@ -137,6 +137,7 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
     let mut d = Deps::default();
     let walls = ids(items, "wall");
     let slabs = ids(items, "slab");
+    let roofs = ids(items, "roof");
     let rooms_sel = ids(items, "room");
     let mut openings = ids(items, "opening");
     let mut comps = ids(items, "comp");
@@ -176,7 +177,7 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
         d.unknown |= n.is_none();
         d.rooms = n.map_or(0, |n| n as usize);
     }
-    let hosts: Vec<String> = [("host_wall", &walls), ("host_slab", &slabs)]
+    let hosts: Vec<String> = [("host_wall", &walls), ("host_slab", &slabs), ("host_roof", &roofs)]
         .iter()
         .filter(|h| !h.1.is_empty())
         .map(|h| format!("{} IN ({})", h.0, csv(h.1)))
@@ -513,6 +514,37 @@ mod tests {
         assert!(s.contains(&crate::tr_n("del.k.door", 2)), "{s}");
         assert_eq!(e.status_severity(), Some(crate::status::Severity::Info));
         assert_eq!(e.undo_len(), steps + 1);
+    }
+
+    #[test]
+    fn a_roof_says_how_many_go_with_it_and_one_undo_brings_all_back() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let level = e.level;
+        let boards = [ddc_model::LayerSpec { material: "Wood".into(), thickness: 0.2 }];
+        let slab_type = e.model.add_slab_type("Boards", &boards).unwrap();
+        let kind = ddc_model::RoofKind::Footprint {
+            ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+            slopes: vec![Some(30.0), None, None, None],
+            mansard: None,
+        };
+        let roof = ddc_model::RoofSpec { level, slab_type, offset: 0.0, overhang: 0.0, fascia: 0.0, kind };
+        let roof = e.model.add_roof(&roof).unwrap();
+        let text = "family Panel\ncategory generic\nhost none\nparam H length type 50mm\nextrude B rect(0, 0, 1m, 1m) z(0, H)\ntype \"Std\" H=50mm\n";
+        let family = e.model.load_family(text).unwrap();
+        let ctype = e.model.comp_types(family).unwrap()[0].0;
+        for x in [2.0, 5.0] {
+            let mut s = ddc_model::CompSpec::at(level, ctype, x, 3.0);
+            s.host = ddc_model::CompHost::roof(roof);
+            e.model.add_component(&s).unwrap();
+        }
+        e.reload().unwrap();
+        let d = collect(e.model.sql(), &[("roof".to_string(), roof)], level);
+        assert!(d.counts.contains(&("comp", 2)), "{:?}", d.counts);
+        let before: Vec<_> = ["roof", "comp"].iter().map(|t| dump(&e, t)).collect();
+        e.model.delete_roof(roof).unwrap();
+        assert!(e.model.components(None).unwrap().is_empty());
+        e.model.undo().unwrap();
+        assert_eq!(["roof", "comp"].iter().map(|t| dump(&e, t)).collect::<Vec<_>>(), before);
     }
 
     #[test]

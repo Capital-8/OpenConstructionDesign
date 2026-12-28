@@ -36,7 +36,8 @@ const LINKS: &str = "SELECT winner_kind, winner, loser_kind, loser FROM geom_joi
     UNION ALL SELECT 'comp', comp, kind, ref FROM host_cut
     UNION ALL SELECT 'slab', slab, 'wall', wall FROM wall_attach
     UNION ALL SELECT 'comp', id, 'wall', host_wall FROM comp WHERE host_wall IS NOT NULL
-    UNION ALL SELECT 'comp', id, 'slab', host_slab FROM comp WHERE host_slab IS NOT NULL";
+    UNION ALL SELECT 'comp', id, 'slab', host_slab FROM comp WHERE host_slab IS NOT NULL
+    UNION ALL SELECT 'comp', id, 'roof', host_roof FROM comp WHERE host_roof IS NOT NULL";
 
 /// More changed rows of one table than this: not looked up, the sheet is laid out again.
 const MAX_ROWS: usize = 20_000;

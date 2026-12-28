@@ -161,6 +161,7 @@
  "fe.host.floor": "מאורחת ברצפה",
  "fe.host.ceiling": "מאורחת בתקרה",
  "fe.host.face": "מאורחת על פאה",
+ "fe.host.plumb": "עומד אנכית על גג משופע",
  "fe.drag.determined": "מישור {name} נקבע על ידי אילוצים ואינו יכול לזוז: {list}",
  "fe.drag.planes": "מישורי ייחוס",
  "fe.drag.hint": "גררו לשינוי {name} או הקלידו מספר; מקשי החצים בצעדים, Esc מחזיר",

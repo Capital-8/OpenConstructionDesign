@@ -242,6 +242,7 @@ fn links(table: &str) -> Option<&'static [(&'static str, &'static str)]> {
             ("host_wall", "wall"),
             ("host_slab", "slab"),
             ("host_ceiling", "ceiling"),
+            ("host_roof", "roof"),
         ],
         "comp_type" => &[("family", "comp_family")],
         "mep_run" => &[LV, ("system", "mep_system")],

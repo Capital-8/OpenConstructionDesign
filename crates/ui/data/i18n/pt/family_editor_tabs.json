@@ -161,6 +161,7 @@
  "fe.host.floor": "Apoiada no piso",
  "fe.host.ceiling": "Apoiada no teto",
  "fe.host.face": "Apoiada numa face",
+ "fe.host.plumb": "Fica a prumo numa cobertura inclinada",
  "fe.drag.determined": "O plano {name} é determinado pelas restrições e não pode mover-se: {list}",
  "fe.drag.planes": "planos de referência",
  "fe.drag.hint": "Arraste para alterar {name} ou escreva um número; setas por passos, Esc repõe",

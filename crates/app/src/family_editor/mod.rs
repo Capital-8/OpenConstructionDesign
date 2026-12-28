@@ -1538,6 +1538,13 @@ fn header(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
                     let r = s.doc.set_host(HOSTS[i]);
                     s.apply(cat, r);
                 }
+                if matches!(f.hosting, Hosting::None | Hosting::Floor | Hosting::Face) {
+                    let mut plumb = f.plumb;
+                    if widgets::checkbox(ui, th, &mut plumb, &cat.t("fe.host.plumb")).changed() {
+                        let r = s.doc.set_plumb(plumb);
+                        s.apply(cat, r);
+                    }
+                }
                 let shown = s
                     .ty
                     .clone()
