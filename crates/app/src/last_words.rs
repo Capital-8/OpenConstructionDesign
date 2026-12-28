@@ -16,6 +16,8 @@ use std::sync::OnceLock;
 pub const FAULT: &str = "unexpected end:";
 /// Starts the line about memory the system refused; the program may live on after it.
 pub const REFUSED: &str = "memory refused:";
+/// Starts the line of a run the system closes: a shutdown, a restart, a sign-out.
+pub const CLOSED: &str = "closed by the system:";
 /// Bytes one run may add to its log after the start.
 pub const LOG_MAX: u64 = 256 * 1024;
 /// Refused requests one run notes.
@@ -51,12 +53,176 @@ impl std::fmt::Write for Line {
     }
 }
 
-/// From now on the end of this run is noted in `log`.
-pub fn arm(log: &Path) {
+/// The log tells that the system closed the run, and of no fault before that.
+pub(crate) fn by_system(log: &str) -> bool {
+    log.lines().any(|l| l.starts_with(CLOSED)) && !log.lines().any(|l| l.starts_with(FAULT))
+}
+
+/// From now on the end of this run is noted in `log`; for a window also that the system closes it.
+pub fn arm(log: &Path, window: bool) {
     let Ok(f) = std::fs::OpenOptions::new().append(true).open(log) else { return };
     if LOG.set(f).is_ok() {
         #[cfg(windows)]
         fault::watch();
+        if window {
+            #[cfg(any(unix, windows))]
+            closing::watch();
+        }
+    }
+}
+
+#[cfg(any(unix, windows))]
+fn closed(how: &str) {
+    let mut l = Line::new();
+    let _ = writeln!(l, "{CLOSED} {how}");
+    put(&l);
+}
+
+/// Windows tells every top-level window about the end of the session. A hidden one on its own
+/// thread hears it even while the program's window is busy; the message never reaches winit's hook.
+#[cfg(windows)]
+mod closing {
+    use super::closed;
+    use std::ffi::c_void;
+
+    pub(super) const END_SESSION: u32 = 0x0016;
+
+    type Proc = unsafe extern "system" fn(isize, u32, usize, isize) -> isize;
+
+    #[allow(dead_code)] // the layout is the system's
+    #[repr(C)]
+    struct Class {
+        style: u32,
+        proc_: Proc,
+        class_extra: i32,
+        window_extra: i32,
+        instance: isize,
+        icon: isize,
+        cursor: isize,
+        brush: isize,
+        menu: *const u16,
+        name: *const u16,
+    }
+
+    #[allow(dead_code)] // the layout is the system's
+    #[repr(C)]
+    struct Msg {
+        window: isize,
+        message: u32,
+        w: usize,
+        l: isize,
+        time: u32,
+        at: [i32; 2],
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn RegisterClassW(c: *const Class) -> u16;
+        #[allow(clippy::too_many_arguments)]
+        fn CreateWindowExW(
+            ex: u32,
+            class: *const u16,
+            title: *const u16,
+            style: u32,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+            parent: isize,
+            menu: isize,
+            instance: isize,
+            param: *const c_void,
+        ) -> isize;
+        fn GetMessageW(m: *mut Msg, window: isize, from: u32, to: u32) -> i32;
+        fn DispatchMessageW(m: *const Msg) -> isize;
+        fn DefWindowProcW(window: isize, message: u32, w: usize, l: isize) -> isize;
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> isize;
+    }
+
+    /// `w` is 0 when the shutdown was called off.
+    pub(super) unsafe extern "system" fn hear(window: isize, message: u32, w: usize, l: isize) -> isize {
+        if message == END_SESSION {
+            if w != 0 {
+                closed("end of the session");
+            }
+            return 0;
+        }
+        DefWindowProcW(window, message, w, l)
+    }
+
+    pub(super) fn watch() {
+        let _ = std::thread::Builder::new().name("session end".into()).spawn(|| {
+            let name: Vec<u16> = "ddc_session_end\0".encode_utf16().collect();
+            // SAFETY: `name` and the structs outlive the calls; a window of this thread is served by its loop
+            unsafe {
+                let instance = GetModuleHandleW(std::ptr::null());
+                let class = Class {
+                    style: 0,
+                    proc_: hear,
+                    class_extra: 0,
+                    window_extra: 0,
+                    instance,
+                    icon: 0,
+                    cursor: 0,
+                    brush: 0,
+                    menu: std::ptr::null(),
+                    name: name.as_ptr(),
+                };
+                if RegisterClassW(&class) == 0 {
+                    return;
+                }
+                // never shown, but top-level: a message-only window gets no word of the session
+                let (n, none) = (name.as_ptr(), std::ptr::null());
+                if CreateWindowExW(0, n, n, 0, 0, 0, 0, 0, 0, 0, instance, none) == 0 {
+                    return;
+                }
+                let mut m: Msg = std::mem::zeroed();
+                while GetMessageW(&mut m, 0, 0, 0) > 0 {
+                    DispatchMessageW(&m);
+                }
+            }
+        });
+    }
+}
+
+/// A sign-out or a shutdown ends the program with a signal.
+#[cfg(unix)]
+mod closing {
+    use super::closed;
+
+    const HANGUP: i32 = 1;
+    const TERMINATE: i32 = 15;
+    const DEFAULT: usize = 0;
+    const IGNORED: usize = 1;
+
+    extern "C" {
+        fn signal(sig: i32, handler: usize) -> usize;
+        fn raise(sig: i32) -> i32;
+    }
+
+    /// Only `write` and the default action: both are allowed inside a signal.
+    extern "C" fn hear(sig: i32) {
+        closed("asked to end");
+        // SAFETY: plain calls of the C library; the default action ends the program
+        unsafe {
+            signal(sig, DEFAULT);
+            raise(sig);
+        }
+    }
+
+    pub(super) fn watch() {
+        for sig in [HANGUP, TERMINATE] {
+            // SAFETY: `hear` has the signature of a handler and lives as long as the program
+            unsafe {
+                if signal(sig, hear as extern "C" fn(i32) as usize) == IGNORED {
+                    signal(sig, IGNORED);
+                }
+            }
+        }
     }
 }
 
@@ -247,6 +413,24 @@ mod tests {
         assert_eq!(l.bytes().len(), 400);
         let l = refused_line(17_179_869_184, 912);
         assert_eq!(l.bytes(), b"memory refused: 17179869184 bytes asked for, 912 MB held\n");
+    }
+
+    #[test]
+    fn a_shutdown_is_told_from_a_fault() {
+        let closed = format!("run 1, version 1\n{CLOSED} end of the session\n");
+        assert!(by_system(&closed));
+        assert!(!by_system("run 1, version 1\n"));
+        assert!(!by_system(&format!("{closed}{FAULT} code 0xc0000005\n")));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_shutdown_that_was_called_off_is_answered_like_the_real_one() {
+        // SAFETY: the handler touches no window for this message
+        unsafe {
+            assert_eq!(closing::hear(0, closing::END_SESSION, 0, 0), 0);
+            assert_eq!(closing::hear(0, closing::END_SESSION, 1, 0), 0);
+        }
     }
 
     #[test]
