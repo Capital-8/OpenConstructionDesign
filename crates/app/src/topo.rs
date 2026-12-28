@@ -932,7 +932,7 @@ fn h_properties(app: &mut EditorApp) {
 }
 /// A GeoJSON / CityJSON file goes to the site context; false when the file is something else.
 fn import_site(ed: &mut Editor, path: &std::path::Path) -> bool {
-    let Ok(bytes) = std::fs::read(path) else { return false };
+    let Ok(bytes) = ddc_model::fs::read(path) else { return false };
     if ddc_io::site::detect(&bytes).is_none() {
         return false;
     }

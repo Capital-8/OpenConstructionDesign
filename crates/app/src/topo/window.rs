@@ -802,7 +802,7 @@ const PREVIEW_ROWS: usize = 8;
 /// Open the import window for a file; IFC and other formats are imported immediately.
 pub fn open_import(ed: &mut Editor, path: &Path) {
     let kind = match ddc_io::topo::kind_of(path) {
-        Some(SourceKind::Xyz) => match std::fs::read(path) {
+        Some(SourceKind::Xyz) => match ddc_model::fs::read(path) {
             Ok(b) => {
                 let text = String::from_utf8_lossy(&b).into_owned();
                 let head = text.lines().take(60).collect::<Vec<_>>().join("\n");
@@ -815,7 +815,7 @@ pub fn open_import(ed: &mut Editor, path: &Path) {
             Err(e) => return super::import_error(ed, &format!("{}: {e}", path.display())),
         },
         Some(SourceKind::Dxf) => {
-            let doc = match std::fs::read(path)
+            let doc = match ddc_model::fs::read(path)
                 .map_err(|e| format!("{}: {e}", path.display()))
                 .and_then(|b| ddc_io::dxf::read_bytes(&b).map_err(|e| e.to_string()))
             {

@@ -359,6 +359,7 @@ jobs:
         run: |
           python tools/test_bundle_manifest.py
           python tools/test_web_entry.py
+          python tools/test_web_parity.py
           python tools/test_wasm_lint.py
 
   # The bundle in a real browser (tools/web/editor_test.py): its log names each check as a test.
