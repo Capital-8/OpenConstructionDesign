@@ -259,6 +259,10 @@ fn snap_prefix(path: &Path) -> Option<(PathBuf, String)> {
     Some((dir, format!("{name}.snap-")))
 }
 
+/// The last millisecond of the year 9999. A file name with a larger number is not one of ours:
+/// the clock types cannot hold it.
+pub(crate) const LAST_STAMP_MS: i64 = 253_402_300_799_999;
+
 /// Snapshots of the file, newest first.
 pub fn snapshots_of(path: &Path) -> Vec<PathBuf> {
     let Some((dir, pre)) = snap_prefix(path) else {
@@ -275,7 +279,7 @@ pub fn snapshots_of(path: &Path) -> Vec<PathBuf> {
         .flatten()
         .filter_map(|e| {
             let n = e.file_name().into_string().ok()?;
-            let ts = n.strip_prefix(&pre)?.parse::<u128>().ok()?;
+            let ts = n.strip_prefix(&pre)?.parse::<u128>().ok().filter(|t| *t <= LAST_STAMP_MS as u128)?;
             Some((ts, dir.join(n)))
         })
         .collect();
@@ -598,6 +602,24 @@ mod tests {
             Err(e) => panic!("wrong error {e}"),
             Ok(_) => panic!("garbage opened"),
         }
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// Such a name used to be the newest snapshot: every later one was numbered after it.
+    #[test]
+    fn a_name_with_an_impossible_time_is_no_snapshot() {
+        let d = dir("stamp");
+        let p = d.join("a.ddc");
+        let m = Model::open(p.to_str().unwrap()).unwrap();
+        let odd = [u64::MAX as u128, u128::MAX].map(|t| d.join(format!("a.ddc.snap-{t}")));
+        for f in &odd {
+            fs::write(f, b"not ours").unwrap();
+        }
+        assert!(snapshots_of(&p).is_empty());
+        let made: Vec<PathBuf> = (0..KEEP_SNAPSHOTS + 1).map(|_| m.autosave().unwrap()).collect();
+        assert_eq!(snapshots_of(&p).first(), made.last());
+        assert!(snapshot_infos(&p).iter().all(|s| s.ms <= LAST_STAMP_MS as u128));
+        assert!(odd.iter().all(|f| f.exists()), "a file that is not ours is not removed");
         let _ = fs::remove_dir_all(d);
     }
 
