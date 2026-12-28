@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} 个构件：长度已从英寸换算为米",
  "io.w.ifcImpFeet": "{n} 个构件：长度已从英尺换算为米",
  "io.w.ifcImpByHeight": "{n} 个 {class}：不在文件的任何楼层中，已按高度归入楼层",
+ "io.w.ifcImpClassesLeft": "未采用文件中选择的 IFC 类，本项目已有构件或自己的选择：{list}",
  "io.w.ifcImpPhaseLine": "{n} 个构件：{how}",
  "io.w.ifcImpOpenJoints": "{n} 处：管道或风管管段在文件中相接但没有管件，保留为带开放接口的独立管段，未添加弯头（如需连接两段，请清除它们的 {property} 属性）",
  "io.w.ifcImpStatusIn": "文件中的状态为 {status}",

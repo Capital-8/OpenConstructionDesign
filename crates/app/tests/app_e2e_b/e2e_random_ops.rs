@@ -755,7 +755,7 @@ fn pval(r: &mut Rng, t: ParamType) -> Option<PVal> {
         return Some(PVal::Text("mismatch".into()));
     }
     Some(match t {
-        ParamType::Text => PVal::Text(format!("v{}", r.below(10))),
+        ParamType::Text | ParamType::Material | ParamType::Reference => PVal::Text(format!("v{}", r.below(10))),
         ParamType::Int => PVal::Int(r.below(100) as i64),
         ParamType::YesNo => PVal::Bool(r.below(2) == 0),
         _ => PVal::Num(r.f(0.0, 50.0)),

@@ -50,6 +50,8 @@ pub struct Outcome {
     pub removed: usize,
     /// Locked parameter values the file would change, kept: (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// IFC classes of component categories the file chose and this project did not take.
+    pub classes_left: ddc_model::ClassTable,
 }
 
 impl Outcome {
@@ -63,6 +65,7 @@ impl Outcome {
         rep.conflicts = self.conflicts;
         rep.removed = self.removed;
         rep.locked = self.locked;
+        rep.classes_left = self.classes_left;
         rep.warnings.extend(self.warnings);
     }
 }
@@ -1810,6 +1813,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("room_sep", k, id)?;
     }
+    lk.sync.classes_left = ddc_model::adopt_classes(db, &mut *lk.snaps, &pl.comp_classes)?;
     // model id of each planned roof; before the components that stand on them
     let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
     let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();

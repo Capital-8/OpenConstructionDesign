@@ -66,6 +66,7 @@
   "io.w.ifcImpInches": "{n} elements: lengths converted from inches to metres",
   "io.w.ifcImpFeet": "{n} elements: lengths converted from feet to metres",
   "io.w.ifcImpByHeight": "{n} {class}: in no storey of the file, put on a storey by height",
+  "io.w.ifcImpClassesLeft": "IFC classes chosen in the file were not taken, this project has components or a choice of its own: {list}",
   "io.w.ifcImpPhaseLine": "{n} elements: {how}",
   "io.w.ifcImpOpenJoints": "{n} places: pipe or duct runs meet with no fitting in the file, kept as separate runs with an open joint and no elbow added (to join two, clear their {property} property)",
   "io.w.ifcImpStatusIn": "status {status} in the file",

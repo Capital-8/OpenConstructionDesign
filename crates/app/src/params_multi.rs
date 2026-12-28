@@ -4,9 +4,10 @@
 //! shared value or `<varies>`; one edit writes every selected element in one undo step. A mixed
 //! value is never written unless its field is edited.
 use crate::editor::{Editor, Sel};
+use crate::params_ui::ext as pext;
 use crate::shell::prop_head;
 use crate::ui_kit as kit;
-use ddc_model::{PVal, ParamDef, ParamType};
+use ddc_model::{PVal, ParamDef};
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ pub struct MRow {
     pub common: Option<Option<PVal>>,
     /// Elements whose value of this parameter is locked.
     pub locked: usize,
+    pub ext: pext::Info,
 }
 
 /// The parameter category of the first element and the selected elements that share it.
@@ -66,19 +68,10 @@ pub fn rows(ed: &Editor, cat: &str, targets: &[(&'static str, i64)]) -> Vec<MRow
                 }
             }
             let common = if differs { None } else { Some(common.flatten()) };
-            MRow { def, common, locked }
+            let ext = pext::info(ed, &def, None, crate::ui_lang_now());
+            MRow { def, common, locked, ext }
         })
         .collect()
-}
-
-fn unit_of(d: &ParamDef, u: crate::units::Units) -> &str {
-    match d.spec.ptype {
-        ParamType::Length => crate::schedule::Kind::Len.unit(u),
-        ParamType::Area => crate::schedule::Kind::Area.unit(u),
-        ParamType::Volume => crate::schedule::Kind::Vol.unit(u),
-        ParamType::Number => d.spec.unit.as_str(),
-        _ => "",
-    }
 }
 
 /// What the block shows: model key, selection, category, its elements, its rows.
@@ -87,7 +80,7 @@ type Shown = ((u64, u64), Vec<Sel>, String, Vec<(&'static str, i64)>, Vec<MRow>)
 /// Project parameters block of the multi panel; nothing when the category has none.
 pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
     let rk = ed.cache_key();
-    let ck = egui::Id::new("ddc.pparam.multi");
+    let ck = egui::Id::new(("ddc.pparam.multi", crate::tr_str(ru, "params_ext.is_default")));
     // read again only for another selection or a changed model, not every frame
     let hit = ui.data(|d| d.get_temp::<Arc<Shown>>(ck)).filter(|c| c.0 == rk && c.1 == sels);
     let shown = hit.unwrap_or_else(|| {
@@ -126,30 +119,35 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
                     Some(v) => crate::params_ui::shown(v, d.spec.ptype, u, ru),
                     None => String::new(),
                 };
+                let unit = pext::unit_of(d, u);
+                if r.ext.formula {
+                    let v = if r.common.is_none() { varies } else { cur.as_str() };
+                    pext::computed_cell(ui, &key, v, unit, &r.ext);
+                    continue;
+                }
                 if r.locked >= tg.len() {
                     // every value is locked: read only, as on one element
                     let v = if r.common.is_none() { varies.to_string() } else { cur };
                     kit::kv(ui, &key, v);
                     continue;
                 }
-                if d.spec.ptype == ParamType::YesNo {
-                    let mut names = vec![
-                        crate::tr_str(ru, "sketch_edit.yes"),
-                        crate::tr_str(ru, "sketch_edit.no"),
-                        crate::tr_str(ru, "params_list.not_set"),
-                    ];
+                if !r.ext.choices.is_empty() {
+                    let mut items: Vec<&str> = r.ext.choices.iter().map(String::as_str).collect();
+                    let n = items.len();
                     let mut at = match &r.common {
-                        Some(v) => crate::params_ui::yn_index(v),
+                        Some(v) => {
+                            let held = v.as_ref().map(|v| v.text()).unwrap_or_default();
+                            pext::index(d.spec.ptype, &held, &r.ext.choices)
+                        }
                         None => {
-                            names.push(varies);
-                            3
+                            items.push(varies);
+                            n
                         }
                     };
-                    let items: Vec<&str> = names.clone();
                     let id = ("ddc.pparam.multi.yn", d.id);
                     let c = kit::kv_dropdown(ui, &key, id, &mut at, &items);
-                    if c.changed() && at < 3 {
-                        commit = Some((d.id, crate::params_ui::yn_commit(at).to_string()));
+                    if c.changed() && at < n {
+                        commit = Some((d.id, pext::commit(d.spec.ptype, at, &r.ext.choices)));
                     }
                     continue;
                 }
@@ -158,13 +156,13 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
                     _ => cur.clone(),
                 };
                 let hint = if r.common.is_none() { varies } else { "" };
-                let unit = unit_of(d, u);
-                let align = if d.spec.ptype == ParamType::Text {
+                let align = if d.spec.ptype.textual() {
                     egui::Align::LEFT
                 } else {
                     egui::Align::RIGHT
                 };
-                let resp = kit::kv_text(ui, &key, &mut buf, unit, tip, hint, align);
+                let own_tip = if r.ext.tip.is_empty() { tip.to_string() } else { format!("{}\n{tip}", r.ext.tip) };
+                let resp = kit::kv_text(ui, &key, &mut buf, unit, &own_tip, hint, align);
                 if resp.has_focus() {
                     focus = Some((d.id, buf));
                 } else if focus.as_ref().is_some_and(|f| f.0 == d.id) {
@@ -201,6 +199,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
 mod tests {
     use super::*;
     use crate::wall_tool::{Event, Mode};
+    use ddc_model::ParamType;
     use ddc_geom::v2;
 
     fn room() -> Editor {
@@ -229,6 +228,39 @@ mod tests {
             .unwrap();
         ed.reload().unwrap();
         pid
+    }
+
+    #[test]
+    fn a_formula_and_a_default_show_in_the_rows_and_in_the_schedule() {
+        use ddc_model::{PVal, ParamExt, ParamSpec};
+        let mut ed = room();
+        let spec = |name: &str, ptype| ParamSpec {
+            name: name.into(),
+            ptype,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["wall".into()],
+        };
+        let base = ParamExt { default: Some(PVal::Num(2.0)), tooltip: "Clear".into(), ..Default::default() };
+        let twice = ParamExt { formula: Some("Base * 2".into()), ..Default::default() };
+        ed.model.save_param(None, &spec("Base", ParamType::Number), &base).unwrap();
+        let pid = ed.model.save_param(None, &spec("Twice", ParamType::Number), &twice).unwrap();
+        ed.reload().unwrap();
+        let sels: Vec<Sel> = ed.scene.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        let (cat, tg) = targets(&ed, &sels);
+        let rows = rows(&ed, &cat, &tg);
+        assert_eq!(rows[0].common, Some(Some(PVal::Num(2.0))));
+        assert!(rows[0].ext.tip.contains("Clear") && !rows[0].ext.formula);
+        assert_eq!(rows[1].common, Some(Some(PVal::Num(4.0))));
+        assert!(rows[1].ext.formula && rows[1].ext.tip.contains("Base * 2"));
+        let tb = crate::schedule::build(&ed, crate::schedule::Cat::Walls);
+        let c = tb.cols.iter().position(|c| c.key == format!("p:{pid}")).expect("the column");
+        assert_eq!(tb.cols[c].edit, crate::schedule::Edit::No);
+        assert!(tb.rows.iter().all(|r| matches!(r.vals[c], crate::schedule::Val::N(x) if x == 4.0)));
+        assert_eq!(crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "7"), 0);
+        assert_eq!(ed.model.param_values(pid).unwrap().len(), sels.len());
     }
 
     #[test]

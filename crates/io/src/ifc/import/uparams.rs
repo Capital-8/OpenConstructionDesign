@@ -65,6 +65,7 @@ fn scale(unit: &str) -> Option<(char, f64)> {
         "cm3" => ('V', 1e-6),
         "kg" => ('M', 1.0),
         "g" => ('M', 1e-3),
+        "deg" => ('D', 1.0),
         _ => return None,
     })
 }
@@ -89,12 +90,13 @@ fn fit(ptype: &str, punit: &str, v: &PVal, unit: &str) -> Option<Value> {
         }
     };
     match (ptype, v) {
-        ("text", PVal::Text(s)) => Some(Value::Text(s.clone())),
+        ("text" | "material" | "reference", PVal::Text(s)) => Some(Value::Text(s.clone())),
         ("yesno", PVal::Bool(b)) => Some(Value::Integer(i64::from(*b))),
         ("int", PVal::Int(i)) => Some(Value::Integer(*i)),
         ("length", _) => si('L'),
         ("area", _) => si('A'),
         ("volume", _) => si('V'),
+        ("angle", _) => si('D'),
         ("number", _) => {
             let x = real?;
             let x = match (scale(unit), scale(punit)) {
@@ -216,7 +218,7 @@ pub(super) fn target(
     let Some((set, name)) = p.key.split_once('.').filter(|(s, n)| !s.is_empty() && !n.is_empty()) else {
         return Ok(None);
     };
-    // another set holds a parameter only where the parameter names it as its group
+    // another set holds a parameter only where its group goes to that set
     let grouped = format!("{set}.") != PREFIX;
     // a grouped parameter is matched on the whole key: its group (written trimmed) or name may
     // hold a dot, which the split above cannot tell from the separator
@@ -224,6 +226,11 @@ pub(super) fn target(
         p.key.match_indices('.').filter(|(i, _)| *i > 0 && *i + 1 < p.key.len()).map(|(i, _)| (&p.key[i + 1..], Some(&p.key[..i]))).collect()
     } else {
         vec![(name, None)]
+    };
+    // a classification reference stands for the parameter named like its whole key
+    let cands = match p.key.starts_with(ddc_model::CLASSIFICATION_PREFIX) {
+        true => std::iter::once((p.key.as_str(), None)).chain(cands).collect(),
+        false => cands,
     };
     // cached: every property of a large file asks once. The exact-case lookup uses the name
     // index; the case-insensitive scan runs only when it finds nothing.
@@ -233,14 +240,16 @@ pub(super) fn target(
             .query_row(params![n, g.unwrap_or("")], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
             .optional()?)
     };
+    // the chosen set, else the group
+    const SET: &str = "coalesce(nullif(trim(pset),''), trim(grp))";
     const PICK: &str = "SELECT id, name, ptype, per_type, unit FROM pparam WHERE ";
     let mut found = None;
     for exact in [true, false] {
         for (n, g) in &cands {
             let sql = match (exact, g.is_some()) {
-                (true, true) => format!("{PICK}name=?1 AND trim(grp) <> '' AND trim(grp)=?2 COLLATE NOCASE"),
+                (true, true) => format!("{PICK}name=?1 AND {SET} <> '' AND {SET}=?2 COLLATE NOCASE"),
                 (true, false) => format!("{PICK}name=?1 AND ?2=?2"),
-                (false, true) => format!("{PICK}name=?1 COLLATE NOCASE AND trim(grp) <> '' AND trim(grp)=?2 COLLATE NOCASE"),
+                (false, true) => format!("{PICK}name=?1 COLLATE NOCASE AND {SET} <> '' AND {SET}=?2 COLLATE NOCASE"),
                 (false, false) => format!("{PICK}name=?1 COLLATE NOCASE AND ?2=?2"),
             };
             found = look(&sql, n, *g)?;
@@ -277,6 +286,7 @@ pub(super) fn target(
                 (PVal::Real(_), "m") => ("length", ""),
                 (PVal::Real(_), "m2") => ("area", ""),
                 (PVal::Real(_), "m3") => ("volume", ""),
+                (PVal::Real(_), "deg") => ("angle", ""),
                 (PVal::Real(_), u) => ("number", u),
             };
             fit(ptype, unit, &p.value, &p.unit).map(|value| Target {
@@ -342,11 +352,12 @@ pub(super) fn merge(
         return Ok(false);
     };
     let mine = t.mine(db, kind, id)?;
-    // a locked value is kept without a merge decision; a change of the file is reported
+    // a locked or computed value is kept without a merge decision; a change of the file is reported
     if let Some(pid) = t.pid {
         if let Some(s) = t.slot(db, pid, kind, id)? {
-            if ddc_model::source::uparam_locked(db, &s)? {
-                if mine != t.theirs() {
+            let computed = ddc_model::source::uparam_computed(db, &s, &t.value)?;
+            if computed.is_some() || ddc_model::source::uparam_locked(db, &s)? {
+                if !computed.unwrap_or(mine == t.theirs()) {
                     merge.stats.locked.push((kind.to_string(), id, t.name.clone()));
                 }
                 return Ok(true);

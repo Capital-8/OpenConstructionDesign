@@ -101,6 +101,9 @@ fn project_kind(t: ParamType) -> (&'static str, &'static str) {
         ParamType::Area => ("area", "m2"),
         ParamType::Volume => ("volume", "m3"),
         ParamType::YesNo => ("yesno", ""),
+        ParamType::Angle => ("angle", "deg"),
+        ParamType::Material => ("material", ""),
+        ParamType::Reference => ("reference", ""),
     }
 }
 
@@ -231,13 +234,14 @@ impl Model {
         for d in self.params_for(cat)? {
             let (kind, unit) = project_kind(d.spec.ptype);
             let unit = if unit.is_empty() { d.spec.unit.clone() } else { unit.into() };
+            let formula = self.param_ext(d.id)?.formula.is_some();
             out.push(ParamRow {
                 name: d.spec.name.clone(),
                 kind,
                 unit,
                 instance: !d.spec.per_type,
-                editable: true,
-                formula: false,
+                editable: !formula,
+                formula,
                 origin: Origin::Project(d.id),
                 value: self.param_value_of(&d, table, id)?.map(|v| v.text()),
             });
