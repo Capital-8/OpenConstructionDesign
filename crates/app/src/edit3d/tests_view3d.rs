@@ -9,6 +9,9 @@ use ddc_geom::{v2, v3};
 use ddc_model::{OpeningSpec, RailingSpec, RoomSpec, SlabSpec};
 use egui::{Event, Key, PointerButton, Pos2};
 
+#[path = "edit_mouse_tests.rs"]
+mod edit_mouse;
+
 struct Rig {
     a: EditorApp,
     ctx: egui::Context,
