@@ -628,6 +628,38 @@ fn merge_keeps_locked_parameter_value() {
 }
 
 #[test]
+fn dimensions_of_the_other_side_keep_their_own_style() {
+    use crate::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, DimStyle};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let style = |n: &str| DimStyle { name: n.into(), ..Default::default() };
+    let a = mine.add_dim_style(&style("Mine"), &[], &[]).unwrap();
+    let dim = DimSpec {
+        level: c.level,
+        kind: DimKind::Linear,
+        refs: vec![DimRef::Point((0.0, 0.0)), DimRef::Point((3.0, 0.0))],
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 1.0,
+        tier: 0,
+        auto: false,
+    };
+    let dim = theirs.add_dim(&dim).unwrap();
+    let shape = AnnoShape::Dims { pts: vec![(0.0, 0.0), (6.0, 0.0)], at: (0.0, -1.0) };
+    let chain = theirs.add_anno(AnnoView::Plan(c.level), &shape, None, None).unwrap();
+    let b = theirs.add_dim_style(&style("Theirs"), &[dim], &[chain]).unwrap();
+    assert_eq!(a, b, "both new styles have one number");
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    for (t, col) in [("dim", "annot_style"), ("anno", "dim_style")] {
+        let sql = format!("SELECT s.name FROM {t} x JOIN anno_dim_style s ON s.id=x.{col}");
+        assert_eq!(mine.db.query_row(&sql, [], |r| r.get::<_, String>(0)).unwrap(), "Theirs", "{t}");
+    }
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();
