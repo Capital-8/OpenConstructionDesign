@@ -2418,7 +2418,7 @@ impl EditorApp {
     pub(crate) fn first_run_chooser(&mut self, ctx: &egui::Context) {
         let mut pick = None;
         let mut done = false;
-        let _ = crate::ui_kit::modal_dialog("first_run", ctx, |ui| {
+        let modal = crate::ui_kit::modal_dialog("first_run", ctx, |ui| {
             let th = &self.sh.theme;
             let c = &self.sh.cat;
             crate::ui_kit::modal_title(ui, c.t("dlg.first.title"));
@@ -2433,7 +2433,8 @@ impl EditorApp {
         if let Some(id) = pick {
             self.set_layout(&id);
         }
-        if done {
+        // Esc and a click beside it close the chooser too; the picked layout is already on
+        if done || modal.should_close() {
             self.force_chooser = false;
             self.prefs.first_run_done = true;
             self.prefs.save();
