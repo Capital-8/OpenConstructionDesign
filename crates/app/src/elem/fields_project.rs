@@ -145,11 +145,11 @@ fn text_style_set(m: &mut Model, r: &Row) -> Result<(), Error> {
     if was == Some(&s) {
         return Ok(());
     }
+    if all.iter().any(|x| x.id != s.id && x.name.eq_ignore_ascii_case(&s.name)) {
+        return bad(format!("a text style \"{}\" exists already", s.name));
+    }
     if was.is_some() {
         return m.update_text_style(&s);
-    }
-    if all.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name)) {
-        return bad(format!("a text style \"{}\" exists already", s.name));
     }
     m.add_text_style(&s).map(drop)
 }
