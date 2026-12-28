@@ -140,7 +140,7 @@ fn storeys_that_arrive_do_not_fit_a_moved_camera_again() {
     // as if far less had been on screen, and the rest arrived with this frame
     a.view.nav.deco.base_bounds = Some(ddc_render::Aabb { min: ddc_render::glam::Vec3::ZERO, max: ddc_render::glam::Vec3::ONE });
     a.ed.big.storeys.bg.partial = true;
-    frame(a);
+    settle(a);
     assert!(!a.ed.big.storeys.unfinished(), "the storeys arrived");
     assert!(!a.view.needs_fit(), "the camera is the person's");
     assert!(a.view.fit_follows(), "an unmoved camera would still be fitted");

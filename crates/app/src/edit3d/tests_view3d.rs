@@ -787,5 +787,7 @@ fn a_broken_gap_rule_is_named_without_properties() {
         assert!(t0.elapsed().as_secs() < 60, "never named: {:?}", r.a.ed.status);
         std::thread::sleep(std::time::Duration::from_millis(5));
         r.frame(vec![]);
+        // the window ticks this each frame with its tasks
+        crate::gap_ui::tick(&mut r.a.ed);
     }
 }

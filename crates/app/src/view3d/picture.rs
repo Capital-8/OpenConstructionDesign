@@ -532,7 +532,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(200));
             stop.cancel();
         });
-        let began = std::time::Instant::now();
+        let began = web_time::Instant::now();
         assert_eq!(run(cmd, &dir.0.join("words.txt"), &c), Err(CANCELLED.to_string()));
         assert!(began.elapsed() < Duration::from_secs(30));
         t.join().unwrap();
