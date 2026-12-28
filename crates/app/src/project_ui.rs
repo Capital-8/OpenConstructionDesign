@@ -3049,8 +3049,8 @@ mod tests {
         a.ed.new_project().unwrap();
         after_swap(&mut a);
         let held = || old.iter().filter(|w| w.upgrade().is_some()).count();
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while held() > 0 && std::time::Instant::now() < end {
+        let end = web_time::Instant::now() + std::time::Duration::from_secs(5);
+        while held() > 0 && web_time::Instant::now() < end {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(held(), 0, "meshes of the closed project stay in memory");
