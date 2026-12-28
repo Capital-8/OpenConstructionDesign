@@ -341,7 +341,9 @@ impl Model {
 
     /// DIN 277 totals of every storey with rooms or a closed outline, and of the building.
     pub fn area_plan_report(&self) -> Result<AreaPlanReport, Error> {
-        let rooms = self.area_rooms(None)?;
+        let off = self.not_counted()?;
+        let mut rooms = self.area_rooms(None)?;
+        rooms.retain(|r| !crate::left_out(&off, "room", r.room));
         let mut rep = AreaPlanReport::default();
         for (level, name, elevation) in self.level_list()? {
             let mine: Vec<&AreaRoom> = rooms.iter().filter(|r| r.level == level).collect();

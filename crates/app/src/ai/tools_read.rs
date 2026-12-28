@@ -220,7 +220,8 @@ fn get_context(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         }));
     }
     let all = rows::rows(&c.ed);
-    let count = |cat: &str| all.iter().filter(|r| r.cat == cat).count();
+    let off = c.ed.model.not_counted().unwrap_or_default();
+    let count = |cat: &str| all.iter().filter(|r| r.cat == cat && !ddc_model::left_out(&off, cat, r.id())).count();
     o.put("totals", &json!({
         "walls": t.walls, "doors": t.doors, "windows": t.windows, "slabs": t.slabs, "rooms": t.rooms, "curtains": t.curtains,
         "solids": count("solid"), "masses": count("mass"),
@@ -1338,7 +1339,8 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
     let mut cats: BTreeMap<String, usize> = BTreeMap::new();
     let mut types: BTreeMap<(String, String), usize> = BTreeMap::new();
     let mut rooms = vec![];
-    for r in all.iter() {
+    let off = c.ed.model.not_counted().unwrap_or_default();
+    for r in all.iter().filter(|r| !ddc_model::left_out(&off, rows::key_of(r).table(), r.id())) {
         *per_level.entry(r.level).or_default() += 1;
         *cats.entry(r.cat.to_string()).or_default() += 1;
         if r.cat == "room" {
@@ -1408,10 +1410,14 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         J::String(f) => Some(super::plan::Targets::Filter(f.clone())),
         t => Some(target_of(c, t)?),
     };
-    let keys: Vec<Key> = match &target {
+    let mut keys: Vec<Key> = match &target {
         None => rows::rows(&c.ed).iter().map(rows::key_of).collect(),
         Some(t) => c.resolve_target(t).map_err(|e| e.0)?,
     };
+    let named = keys.len();
+    let off = c.ed.model.not_counted().unwrap_or_default();
+    keys.retain(|k| !ddc_model::left_out(&off, k.table(), k.id));
+    let in_options = named - keys.len();
     let unasked = target.map(|t| super::plan::unasked_of(&c.ed, &c.sets, &t)).unwrap_or_default();
     let group_by = match a["group_by"].as_str() {
         None => "cat",
@@ -1553,6 +1559,10 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     }
     o.put("group_by", &json!(group_by));
     o.put("not_measured", &json!(total - measured.len()));
+    if in_options > 0 {
+        o.put("left_out_in_options", &json!(in_options));
+        o.put("left_out_why", &json!("elements of design options that are not the primary one of their set are never counted"));
+    }
     o.list("groups", &list);
     Ok(o.finish().into())
 }
@@ -1575,13 +1585,14 @@ fn schedule_rows<'a>(
         }
         None => None,
     };
+    let off = c.ed.model.not_counted().unwrap_or_default();
     let of_cat = |r: &Row| r.cat == cat || (cat == "opening" && (r.cat == "door" || r.cat == "window"));
     let f = filter.as_ref().map(|q| query::Filter::new(&q.expr, &env));
     let scope = super::sched_tool::scope_arg(&c.ed, a)?;
     // the matches of every level are counted on the way past
     let every = std::cell::Cell::new(0);
     let wanted = |r: &Row| {
-        if !(of_cat(r) && f.as_ref().is_none_or(|f| f.test(r))) {
+        if !(of_cat(r) && f.as_ref().is_none_or(|f| f.test(r))) || ddc_model::left_out(&off, rows::key_of(r).table(), r.id()) {
             return false;
         }
         every.set(every.get() + 1);

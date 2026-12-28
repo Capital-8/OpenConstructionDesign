@@ -189,7 +189,8 @@ pub fn collect_layers(m: &mut Model) -> Result<Vec<ElementLayer>, String> {
     collect_layers_ro(m)
 }
 
-/// The same without writing to the model: an element without a key is named `table:id`.
+/// The same without writing to the model; elements of options that are not primary are left out
+/// ([`Model::not_counted`]). An element without a key is named `table:id`.
 pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
     let levels: HashMap<i64, String> = m
         .level_list()
@@ -198,6 +199,7 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
         .map(|(id, n, _)| (id, n))
         .collect();
     let roles = stored_roles(m)?;
+    let off = m.not_counted().map_err(|e| e.to_string())?;
     let mut density: HashMap<String, Option<f64>> = HashMap::new();
     let mut out = vec![];
     for c in CATS {
@@ -226,6 +228,9 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
         let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
         for v in rows {
             let id = i(&v[0]).ok_or("element id is not an integer")?;
+            if ddc_model::left_out(&off, c.table, id) {
+                continue;
+            }
             let material = s(&v[4]).unwrap_or_default();
             if is_air(&material) {
                 continue;

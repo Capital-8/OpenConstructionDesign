@@ -4,9 +4,13 @@
 //! option; elements outside options are the main model. A view shows the selected option of each
 //! set, by default the set's primary option. Accepting an option moves its elements into the
 //! main model and deletes the elements of the other options, in one journal operation.
-//! Limitation: quantities, rooms and schedules are computed over the whole model, ignoring options.
+//! Schedules, estimates, area reports and the elements table count the main model and the primary
+//! options ([`Model::not_counted`]). Limitation: walls, openings and rooms are measured with every
+//! option in place, so an opening of an option still cuts a wall of the main model, and the gross
+//! area of a storey takes the walls of every option.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -110,6 +114,55 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<Issue>, Error> {
     Ok(out)
 }
 
+/// Whether `off` ([`Model::not_counted`]) leaves the element out.
+pub fn left_out(off: &HiddenByOption, table: &str, id: i64) -> bool {
+    off.get(table).is_some_and(|ids| ids.contains(&id))
+}
+
+/// Adds everything that cannot exist without the elements of `all`: [`with_dependents`] for many
+/// elements, a query per table and not per element.
+fn hang_on(db: &Connection, all: &mut HiddenByOption) -> Result<(), Error> {
+    const AT_ONCE: usize = 500;
+    let s = tables::load(db, &[])?;
+    let mut fresh: Vec<(String, Vec<i64>)> = all.iter().map(|(t, ids)| (t.clone(), ids.iter().copied().collect())).collect();
+    while let Some((table, ids)) = fresh.pop() {
+        for d in &s.tables {
+            for r in &d.refs {
+                let (col, of_kind) = match r {
+                    RefCol::To { col, parent } if hangs(d, col, parent, &table) => (col, String::new()),
+                    RefCol::Poly { kind, col } => (col, format!(" AND {}=?1", tables::q(kind))),
+                    _ => continue,
+                };
+                let mut found: Vec<i64> = vec![];
+                for part in ids.chunks(AT_ONCE) {
+                    let list: Vec<String> = part.iter().map(i64::to_string).collect();
+                    let sql = format!(
+                        "SELECT id FROM {} WHERE {} IN ({}) AND ?1=?1{of_kind}",
+                        tables::q(&d.name),
+                        tables::q(col),
+                        list.join(",")
+                    );
+                    let mut st = db.prepare(&sql)?;
+                    let got = st.query_map([&table], |x| x.get(0))?;
+                    found.extend(got.collect::<Result<Vec<i64>, _>>()?);
+                }
+                let known = all.entry(d.name.clone()).or_default();
+                found.retain(|i| known.insert(*i));
+                if !found.is_empty() {
+                    fresh.push((d.name.clone(), found));
+                }
+            }
+        }
+    }
+    all.retain(|_, ids| !ids.is_empty());
+    Ok(())
+}
+
+/// Whether a row of `d` cannot exist without the element of `table` its column `col` names.
+fn hangs(d: &tables::Table, col: &str, parent: &str, table: &str) -> bool {
+    parent == table && (d.notnull.contains(col) || HOSTED.iter().any(|(a, b)| *a == d.name && *b == col))
+}
+
 /// An element and everything that cannot exist without it (openings, placed components).
 fn with_dependents(
     db: &Connection,
@@ -124,11 +177,7 @@ fn with_dependents(
     for d in &s.tables {
         for r in &d.refs {
             let sql = match r {
-                RefCol::To { col, parent }
-                    if parent == table
-                        && (d.notnull.contains(col)
-                            || HOSTED.iter().any(|(a, b)| *a == d.name && b == col)) =>
-                {
+                RefCol::To { col, parent } if hangs(d, col, parent, table) => {
                     format!(
                         "SELECT id FROM {} WHERE {}=?1 AND ?2=?2",
                         tables::q(&d.name),
@@ -433,6 +482,30 @@ impl Model {
         Ok(out)
     }
 
+    /// What no quantity counts: the members of options other than the primary one of their set,
+    /// with everything that hangs on them (a door added later is no member itself). Whatever a
+    /// view shows, there is one answer for the whole model.
+    pub fn not_counted(&self) -> Result<Arc<HiddenByOption>, Error> {
+        self.read_cached("not_counted", 0, 0, || {
+            let mut out = HiddenByOption::new();
+            {
+                let mut st = self.db.prepare_cached(
+                    "SELECT m.kind, m.ref FROM option_member m JOIN design_option o ON o.id=m.option_id \
+                     WHERE m.option_id IS NOT \
+                       (SELECT p.id FROM design_option p WHERE p.set_id=o.set_id AND p.is_primary=1 LIMIT 1)",
+                )?;
+                let mut rows = st.query([])?;
+                while let Some(r) = rows.next()? {
+                    out.entry(r.get::<_, String>(0)?).or_default().insert(r.get(1)?);
+                }
+            }
+            if !out.is_empty() {
+                hang_on(&self.db, &mut out)?;
+            }
+            Ok(Arc::new(out))
+        })
+    }
+
     /// Accepts an option: its elements go into the main model, the other options of the set are
     /// deleted with their elements, and the set disappears. One operation.
     pub fn accept_option(&mut self, id: i64) -> Result<AcceptReport, Error> {
@@ -585,6 +658,58 @@ mod tests {
         assert_eq!(n, 0);
         m.undo().unwrap();
         assert_eq!(m.content_hash().unwrap(), before);
+    }
+
+    #[test]
+    fn what_hangs_on_an_option_that_is_not_primary_is_not_counted() {
+        let (mut m, lv, t) = model();
+        let door = crate::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let main = wall(&mut m, lv, t, 0.0);
+        assert!(m.not_counted().unwrap().is_empty());
+        let (a, b) = (wall(&mut m, lv, t, 10.0), wall(&mut m, lv, t, 20.0));
+        let (set, oa) = m.add_option_set("Entrance", "A").unwrap();
+        let ob = m.add_option(set, "B").unwrap();
+        m.add_to_option(oa, &item(a)).unwrap();
+        m.add_to_option(ob, &item(b)).unwrap();
+        // added after the walls joined their options: the doors are no members
+        let (da, db) = (m.add_opening(a, &door).unwrap(), m.add_opening(b, &door).unwrap());
+        let off = m.not_counted().unwrap();
+        assert!(left_out(&off, "wall", b) && left_out(&off, "opening", db), "{off:?}");
+        assert!(!left_out(&off, "wall", a) && !left_out(&off, "opening", da) && !left_out(&off, "wall", main));
+        // a view that shows B changes no quantity; making B primary does
+        m.set_view_option(ViewKey::ThreeD, set, ob).unwrap();
+        assert!(left_out(&m.not_counted().unwrap(), "wall", b));
+        m.set_primary_option(ob).unwrap();
+        let off = m.not_counted().unwrap();
+        assert!(left_out(&off, "wall", a) && left_out(&off, "opening", da) && !left_out(&off, "wall", b));
+    }
+
+    #[test]
+    fn the_summary_counts_the_columns_of_the_primary_option_only() {
+        let (mut m, lv, _) = model();
+        let ty = m.add_member_type("C", &crate::MemberShape::Rect { b: 0.3, h: 0.3 }, "concrete").unwrap();
+        let mut at = |x: f64| {
+            m.add_column(&crate::ColumnSpec {
+                level: lv,
+                top_level: None,
+                member_type: ty,
+                structural: true,
+                at: (x, 0.0),
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .unwrap()
+        };
+        let (_, a, b) = (at(0.0), at(5.0), at(10.0));
+        let (set, oa) = m.add_option_set("Frame", "A").unwrap();
+        let ob = m.add_option(set, "B").unwrap();
+        m.add_to_option(oa, &[("col".to_string(), a)]).unwrap();
+        m.add_to_option(ob, &[("col".to_string(), b)]).unwrap();
+        let columns = |of: Option<i64>| m.level_totals_in(of).unwrap()[0].categories.iter().find(|c| c.key == "column").map(|c| c.count);
+        assert_eq!(columns(None), Some(2));
+        assert_eq!(columns(Some(ob)), Some(2));
     }
 
     #[test]

@@ -722,7 +722,7 @@ pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
 pub use old_figures::{QtyChange, QtyMeasure, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
-pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
+pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSet};
 pub use num_text::{parse_invariant, parse_stored};
 pub use params::{
     new_guid, parse_shared, parse_value, shared_text, PVal, ParamDef, ParamSet, ParamSpec,

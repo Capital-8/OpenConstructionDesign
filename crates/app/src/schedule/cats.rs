@@ -566,10 +566,18 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Ro
     if sql.is_empty() {
         return (cols, vec![]);
     }
+    let mut sql = std::borrow::Cow::Borrowed(sql);
+    if cat == Cat::Zones {
+        let off = ed.model.not_counted().unwrap_or_default();
+        if let Some(rooms) = off.get("room") {
+            let ids: Vec<String> = rooms.iter().map(i64::to_string).collect();
+            sql = sql.replace("zr.zone=z.id", &format!("zr.zone=z.id AND zr.room NOT IN ({})", ids.join(","))).into();
+        }
+    }
     let kinds: Vec<K> = cols.iter().map(|c| c.kind).collect();
     let coded: Vec<bool> = cols.iter().map(|c| CODED.contains(&c.key.as_str())).collect();
     let n = cols.len();
-    let got = ed.model.sql().prepare(sql).and_then(|mut st| {
+    let got = ed.model.sql().prepare(&sql).and_then(|mut st| {
         st.query_map([level], |r| {
             (0..n)
                 .map(|i| r.get::<_, Value>(i))
