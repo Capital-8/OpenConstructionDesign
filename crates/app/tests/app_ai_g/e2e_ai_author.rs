@@ -302,6 +302,12 @@ fn a_size_by_name_below_zero_is_refused_not_flipped() {
         let o = refused(&mut s, "define_family", json!({"title": "s", "family": fam}));
         assert!(o.contains("must be positive") && o.contains("width"), "{rect}: {o}");
     }
+    let mut fam = family("Outer", "none", &[("W", "length", "600mm")], json!([{"name": "B", "extrude": {"rect": [0, 0, "W", "W"]}, "z": [0, 40]}]));
+    fam["families"] = json!([family("Inner", "none", &[("W", "length", "600mm")], json!([
+        {"name": "C", "extrude": {"rect": {"x": 0, "y": 0, "width": "W - 1000mm", "depth": 300}}, "z": [0, 40]}]))]);
+    fam["nests"] = json!([{"name": "In", "family": "Inner", "at": [0, 0, 40]}]);
+    let o = refused(&mut s, "define_family", json!({"title": "s", "family": fam}));
+    assert!(o.contains("must be positive") && o.contains("/families/0"), "{o}");
 }
 
 #[test]
