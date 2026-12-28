@@ -338,7 +338,17 @@ fn every_pier_is_sized_for_its_own_reaction() {
     ));
     let piers: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P pier at x = ")).collect();
     assert_eq!(piers.len(), 6, "{:?}", r.log);
-    assert!(piers.iter().all(|l| l.contains("|passes|") && l.contains(" kN, ratio ")), "{piers:?}");
+    assert!(piers.iter().all(|l| l.contains("|passes|") && l.contains(", ratio ")), "{piers:?}");
+    // vertical and sideways force of the first pier at x
+    let forces = |x: &str| -> Vec<f64> {
+        let l = piers.iter().find(|l| l.contains(x)).unwrap();
+        let words: Vec<&str> = l.split([' ', ',']).collect();
+        words.windows(2).filter(|w| w[1] == "kN").map(|w| w[0].parse().unwrap()).collect()
+    };
+    let (end, mid) = (forces("x = 15.0 m"), forces("x = 30.0 m"));
+    // an even load on four spans: 1.143 q l on the outer piers, 0.929 q l on the middle one
+    assert!((end[0] / mid[0] - 1.143 / 0.929).abs() < 0.08, "{piers:?}");
+    assert!(end[1] > 0.0 && mid[1] > 0.0, "the wind reaches the piers: {piers:?}");
 }
 
 /// A pier 60 x 60 x 2.9 mm cannot carry a bridge: the whole does not pass and the pier is named.
