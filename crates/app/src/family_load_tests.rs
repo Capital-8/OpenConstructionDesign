@@ -20,14 +20,14 @@ fn click(ed: &mut Editor, name: &str, x: f64) {
 }
 
 /// The next checks wait for a message, and the click does not wait for them.
-fn slow() -> Sender<()> {
+pub(crate) fn slow() -> Sender<()> {
     let (tx, rx) = channel();
     HOLD.with(|h| *h.borrow_mut() = Some(rx));
     WAIT.with(|w| w.set(Some(Duration::ZERO)));
     tx
 }
 
-fn finish(ed: &mut Editor) {
+pub(crate) fn finish(ed: &mut Editor) {
     let from = web_time::Instant::now();
     while step(ed) {
         assert!(from.elapsed() < Duration::from_secs(300), "the checks hang");
@@ -101,6 +101,38 @@ fn a_family_asked_for_in_one_project_is_not_written_into_the_next() {
     let _ = go.send(());
     assert!(!step(&mut ed));
     assert_eq!(families(&ed), 0);
+}
+
+/// A level taken from the project while the family is checked: what became of its id decides.
+fn level_meanwhile(name: &str, change: impl FnOnce(&mut Editor, i64)) -> (bool, Editor) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let id = ed.model.add_level("Watched", 30.0).unwrap();
+    let go = slow();
+    let wrote = std::rc::Rc::new(std::cell::Cell::new(false));
+    let w = wrote.clone();
+    let checks = new_family(&ed.model, name, &def(name));
+    assert!(later_on(&ed.model, &[("level", id)], name, checks, move |_| w.set(true)));
+    change(&mut ed, id);
+    go.send(()).unwrap();
+    finish(&mut ed);
+    (wrote.get(), ed)
+}
+
+#[test]
+fn an_id_given_to_another_element_meanwhile_is_not_written_to() {
+    let (wrote, ed) = level_meanwhile("LoadReuse", |ed, id| {
+        ed.model.undo().unwrap();
+        assert_eq!(ed.model.add_level("Other", 40.0).unwrap(), id, "the id is given again");
+    });
+    assert!(!wrote);
+    let why = crate::tr("warn.gone", &[]);
+    assert!(ed.status.as_deref().is_some_and(|s| s.contains(&why) && s.contains("LoadReuse")), "{:?}", ed.status);
+    let (wrote, _) = level_meanwhile("LoadGone", |ed, _| ed.model.undo().unwrap());
+    assert!(!wrote, "the element is gone");
+    let (wrote, _) = level_meanwhile("LoadEdited", |ed, id| {
+        ed.model.sql().execute("UPDATE level SET name='Renamed' WHERE id=?1", [id]).unwrap();
+    });
+    assert!(wrote, "an edited element is the same one");
 }
 
 #[test]
