@@ -61,6 +61,7 @@
  "wall_type.wt.surface_note": "أدخل مقاومات السطح التي تعمل بها؛ لا توجد قيم مضمّنة في البرنامج.",
  "wall_type.wt.u_missing": "لا نتيجة: الموصلية غير موجودة للطبقة {layers}",
  "wall_type.wt.u_layers": "{u} (الطبقات فقط، دون مقاومات السطح)",
+ "wall_type.wt.u_typical_col": "معامل انتقال الحرارة U: قيم نموذجية، يرجى التحقق",
  "wall_type.wt.bad_conductivity": "يجب أن تكون الموصلية رقمًا أكبر من الصفر",
  "wall_type.wt.bad_surface": "يجب أن تكون مقاومة السطح صفرًا أو أكثر",
  "wall_type.wt.unit_u": "W/(m²·K)",

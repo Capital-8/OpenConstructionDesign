@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitivas sem triângulos ignoradas",
  "io.w.compImpNotClosed": "as malhas não são fechadas em conjunto: o volume é 0",
  "io.w.compImpFewCorners": "{n} faces com menos de 3 cantos",
- "io.w.compImpNotTessellated": "{n} × {type} sem tesselação"
+ "io.w.compImpNotTessellated": "{n} × {type} sem tesselação",
+ "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
 }

@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "ป้อนความต้านทานผิวที่คุณใช้ โปรแกรมไม่มีค่าในตัว",
  "wall_type.wt.u_missing": "ไม่มีผลลัพธ์: ขาดค่าการนำความร้อนของชั้น {layers}",
  "wall_type.wt.u_layers": "{u} (เฉพาะชั้นวัสดุ ไม่รวมความต้านทานผิว)",
+ "wall_type.wt.u_typical_col": "ค่า U: ค่าทั่วไป โปรดตรวจสอบ",
  "wall_type.wt.bad_conductivity": "ค่าการนำความร้อนต้องเป็นตัวเลขมากกว่าศูนย์",
  "wall_type.wt.bad_surface": "ความต้านทานผิวต้องเป็นศูนย์หรือมากกว่า",
  "wall_type.wt.unit_u": "W/(m²·K)",

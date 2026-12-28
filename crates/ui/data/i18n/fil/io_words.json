@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitive na walang tatsulok ang nilaktawan",
  "io.w.compImpNotClosed": "hindi sarado nang magkakasama ang mga mesh: 0 ang volume",
  "io.w.compImpFewCorners": "{n} face na may kulang sa 3 sulok",
- "io.w.compImpNotTessellated": "{n} × {type} hindi na-tessellate"
+ "io.w.compImpNotTessellated": "{n} × {type} hindi na-tessellate",
+ "io.w.u_typical": "May mga karaniwang halaga, pakisuri: {materials}"
 }

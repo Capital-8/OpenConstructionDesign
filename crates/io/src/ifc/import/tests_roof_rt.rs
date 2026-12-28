@@ -116,6 +116,60 @@ fn read(text: &str) -> Model {
     m
 }
 
+/// Material, function and whether it is a guess, of the layers under one floor, roof or ceiling.
+fn functions(m: &Model, table: &str) -> Vec<(String, ddc_model::LayerFn, bool)> {
+    let st: i64 = m.sql().query_row(&format!("SELECT stype FROM {table}"), [], |r| r.get(0)).unwrap();
+    m.slab_type_layers_full(st).unwrap().into_iter().map(|l| (l.material, l.function, l.guessed)).collect()
+}
+
+fn layer_lines(t: &str) -> Vec<String> {
+    let mut v: Vec<String> = t
+        .lines()
+        .filter_map(|l| l.split_once("IFCMATERIALLAYER(")?.1.split_once(',').map(|x| x.1.to_string()))
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn layer_functions_of_floors_roofs_and_ceilings_come_back() {
+    use ddc_model::{CeilingSpec, LayerFn, SlabSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    // the names of the last type say a function themselves: nobody chose one there
+    let sets = [
+        ("Floor", [("Tiles", 0.01, Some(LayerFn::Finish2)), ("Timber", 0.2, Some(LayerFn::Structure))]),
+        ("Roof", [("Timber", 0.05, Some(LayerFn::Substrate)), ("Concrete", 0.2, None)]),
+        ("Ceiling", [("Cladding board", 0.03, None), ("Backing", 0.01, None)]),
+    ];
+    let ids = sets.map(|(name, layers)| {
+        let specs = layers.map(|(m, thickness, _)| LayerSpec { material: m.into(), thickness });
+        let id = m.add_slab_type(name, &specs).unwrap();
+        let mut l = m.slab_type_layers_full(id).unwrap();
+        for (l, (_, _, f)) in l.iter_mut().zip(layers) {
+            if let Some(f) = f {
+                (l.function, l.guessed) = (f, false);
+            }
+        }
+        m.edit_slab_type(id, name, &l).unwrap();
+        id
+    });
+    let outer = rect(10.0, 8.0);
+    m.add_slab(&SlabSpec { level: lv, slab_type: ids[0], offset: 0.0, outer: outer.clone(), holes: vec![] }).unwrap();
+    flat(&mut m, lv, ids[1]);
+    m.add_ceiling(&CeilingSpec { level: lv, slab_type: ids[2], height: 2.5, outer, holes: vec![] }).unwrap();
+    let first = text(&m, IfcSchema::Ifc4);
+    let mut back = read(&first);
+    for t in ["slab", "roof", "ceiling"] {
+        assert_eq!(functions(&back, t), functions(&m, t), "{t}");
+    }
+    assert_eq!(functions(&back, "slab")[0].1, LayerFn::Finish2);
+    assert_eq!(layer_lines(&text(&back, IfcSchema::Ifc4)), layer_lines(&first));
+    back.undo().unwrap();
+    let left = "SELECT COUNT(*) FROM prop WHERE kind='slab_type'";
+    assert_eq!(back.sql().query_row(left, [], |r| r.get::<_, i64>(0)).unwrap(), 0, "one undo step");
+}
+
 fn round_trip(build: Build) {
     let m = model(build);
     let want = shot(&m);

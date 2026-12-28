@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "пропуснати {n} примитива без триъгълници",
  "io.w.compImpNotClosed": "мрежите не са затворени заедно: обемът е 0",
  "io.w.compImpFewCorners": "{n} стени с по-малко от 3 ъгъла",
- "io.w.compImpNotTessellated": "{n} × {type} не са триангулирани"
+ "io.w.compImpNotTessellated": "{n} × {type} не са триангулирани",
+ "io.w.u_typical": "Съдържа типични стойности, моля проверете: {materials}"
 }

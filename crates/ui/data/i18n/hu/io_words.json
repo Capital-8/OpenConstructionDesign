@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} háromszög nélküli primitív kihagyva",
  "io.w.compImpNotClosed": "a hálók együtt sem zártak: a térfogat 0",
  "io.w.compImpFewCorners": "{n} lapnak 3-nál kevesebb sarka van",
- "io.w.compImpNotTessellated": "{n} × {type} nincs tesszellálva"
+ "io.w.compImpNotTessellated": "{n} × {type} nincs tesszellálva",
+ "io.w.u_typical": "Jellemző értékeket tartalmaz, kérjük, ellenőrizze: {materials}"
 }

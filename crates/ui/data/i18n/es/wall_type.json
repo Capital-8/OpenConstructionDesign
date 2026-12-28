@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Introduzca las resistencias superficiales que utiliza; el programa no tiene valores incorporados.",
  "wall_type.wt.u_missing": "Sin resultado: falta la conductividad de la capa {layers}",
  "wall_type.wt.u_layers": "{u} (solo las capas, sin resistencias superficiales)",
+ "wall_type.wt.u_typical_col": "Transmitancia U: valores típicos, compruébelos",
  "wall_type.wt.bad_conductivity": "La conductividad debe ser un número mayor que cero",
  "wall_type.wt.bad_surface": "La resistencia superficial debe ser cero o mayor",
  "wall_type.wt.unit_u": "W/(m²·K)",

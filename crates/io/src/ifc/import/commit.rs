@@ -1059,6 +1059,8 @@ fn layered_type(
     }
     if table == "wall_type" {
         ddc_model::put_layer_roles(db, snaps, id, &t.roles)?;
+    } else {
+        ddc_model::type_facts::put_slab_layer_roles(db, snaps, id, &t.layers, &t.roles)?;
     }
     Ok(id)
 }

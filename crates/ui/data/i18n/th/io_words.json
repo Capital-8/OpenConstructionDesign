@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "ข้ามพริมิทีฟที่ไม่มีสามเหลี่ยม {n} รายการ",
  "io.w.compImpNotClosed": "เมชทั้งหมดรวมกันไม่ปิดสนิท: ปริมาตรเป็น 0",
  "io.w.compImpFewCorners": "มีหน้า {n} หน้าที่มีมุมน้อยกว่า 3 มุม",
- "io.w.compImpNotTessellated": "{n} × {type} ไม่ได้แบ่งเป็นรูปสามเหลี่ยม"
+ "io.w.compImpNotTessellated": "{n} × {type} ไม่ได้แบ่งเป็นรูปสามเหลี่ยม",
+ "io.w.u_typical": "มีค่าทั่วไป โปรดตรวจสอบ: {materials}"
 }

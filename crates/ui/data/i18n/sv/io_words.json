@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitiver utan trianglar hoppades över",
  "io.w.compImpNotClosed": "näten är inte slutna tillsammans: volymen är 0",
  "io.w.compImpFewCorners": "{n} ytor med färre än 3 hörn",
- "io.w.compImpNotTessellated": "{n} × {type} inte tessellerade"
+ "io.w.compImpNotTessellated": "{n} × {type} inte tessellerade",
+ "io.w.u_typical": "Innehåller typiska värden, kontrollera: {materials}"
 }

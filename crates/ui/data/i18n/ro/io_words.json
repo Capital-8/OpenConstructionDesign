@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitive fără triunghiuri omise",
  "io.w.compImpNotClosed": "plasele nu sunt închise împreună: volumul este 0",
  "io.w.compImpFewCorners": "{n} fețe cu mai puțin de 3 colțuri",
- "io.w.compImpNotTessellated": "{n} × {type} netesselate"
+ "io.w.compImpNotTessellated": "{n} × {type} netesselate",
+ "io.w.u_typical": "Conține valori tipice, verificați: {materials}"
 }

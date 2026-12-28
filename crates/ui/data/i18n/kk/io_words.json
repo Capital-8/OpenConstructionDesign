@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "үшбұрыштары жоқ {n} примитив өткізіп жіберілді",
  "io.w.compImpNotClosed": "торлар бірге тұйықталмаған: көлемі 0",
  "io.w.compImpFewCorners": "бұрышы 3-тен аз {n} жақ",
- "io.w.compImpNotTessellated": "{n} × {type} тесселяцияланбады"
+ "io.w.compImpNotTessellated": "{n} × {type} тесселяцияланбады",
+ "io.w.u_typical": "Типтік мәндер бар, тексеріңіз: {materials}"
 }

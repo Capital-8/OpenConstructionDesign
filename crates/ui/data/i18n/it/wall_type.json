@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Inserisci le resistenze superficiali che usi; il programma non ha valori predefiniti.",
  "wall_type.wt.u_missing": "Nessun risultato: manca la conducibilità dello strato {layers}",
  "wall_type.wt.u_layers": "{u} (solo strati, senza resistenze superficiali)",
+ "wall_type.wt.u_typical_col": "Trasmittanza U: valori tipici, da verificare",
  "wall_type.wt.bad_conductivity": "La conducibilità deve essere un numero maggiore di zero",
  "wall_type.wt.bad_surface": "La resistenza superficiale deve essere zero o maggiore",
  "wall_type.wt.unit_u": "W/(m²·K)",
