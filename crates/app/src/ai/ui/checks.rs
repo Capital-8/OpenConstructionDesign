@@ -143,8 +143,61 @@ impl Drop for FamilyRun {
     }
 }
 
+/// All rules of a large model, run one by one on a worker over a copy of it.
+struct RulesRun {
+    stamp: Stamp,
+    /// None: a rule failed.
+    rx: std::sync::mpsc::Receiver<Option<Vec<Finding>>>,
+    done: Arc<AtomicUsize>,
+    total: usize,
+    started: web_time::Instant,
+    token: ddc_geom::cancel::Token,
+}
+
+impl RulesRun {
+    /// None when no copy or thread can be had: the caller runs the rules in place.
+    fn start(ed: &Editor) -> Option<Self> {
+        let copy = ed.model.worker_copy().ok()?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let done = Arc::new(AtomicUsize::new(0));
+        let token = ddc_geom::cancel::Token::new();
+        let ids: Vec<&'static str> = rules().iter().chain(build_rules()).map(|r| r.id()).collect();
+        let total = ids.len();
+        let (count, own) = (done.clone(), token.clone());
+        let job = move || {
+            let Ok(m) = copy.open() else { return };
+            let found = ddc_geom::cancel::scope(&own, || {
+                let mut all = vec![];
+                for id in ids {
+                    if own.is_cancelled() {
+                        return None;
+                    }
+                    all.extend(run_with_build(&m, Some(&[id]), &CheckScope::All, usize::MAX).ok()?);
+                    count.fetch_add(1, Ordering::Relaxed);
+                }
+                all.sort_by_key(|f| f.severity);
+                Some(all)
+            });
+            let _ = tx.send(found);
+        };
+        crate::jobs::spawn_guarded_sized("check-model", Some(64 << 20), job, |_| {}).ok()?;
+        Some(RulesRun { stamp: Stamp::of(ed), rx, done, total, started: web_time::Instant::now(), token })
+    }
+}
+
+impl Drop for RulesRun {
+    fn drop(&mut self) {
+        self.token.cancel();
+    }
+}
+
 #[derive(Default)]
 pub struct Checks {
+    /// A run of all rules on its worker.
+    rules: Option<RulesRun>,
+    /// Tests: a model of any size goes to the worker.
+    #[cfg(test)]
+    worker_always: bool,
     pub(super) ran: bool,
     findings: Vec<Finding>,
     /// Findings the rules produced, before the list was cut to `FINDINGS_MAX`.
@@ -180,6 +233,13 @@ impl Checks {
     /// `run`, and the result counts as the state of the model.
     pub fn run_on(&mut self, ed: &Editor) {
         self.family = None;
+        self.rules = None;
+        if ed.bg && !cfg!(target_arch = "wasm32") && self.too_slow_here(&ed.model) {
+            self.rules = RulesRun::start(ed);
+            if self.rules.is_some() {
+                return;
+            }
+        }
         // the family rules measure bodies: the other rules run here, those on a worker
         let ids: Vec<&str> = rules().iter().chain(build_rules()).map(|r| r.id()).filter(|id| *id != "family_rules").collect();
         let found = run_with_build(&ed.model, Some(&ids), &CheckScope::All, usize::MAX);
@@ -196,8 +256,55 @@ impl Checks {
         }
     }
 
+    /// The size from which the warnings leave the frame too.
+    fn too_slow_here(&self, m: &Model) -> bool {
+        #[cfg(test)]
+        if self.worker_always {
+            return true;
+        }
+        crate::shell::warn_bg::Bg::default().is_large(m)
+    }
+
+    /// Takes the finished run of all rules; true while it still runs.
+    fn poll_rules(&mut self) -> bool {
+        let Some(run) = &self.rules else { return false };
+        match run.rx.try_recv() {
+            Err(std::sync::mpsc::TryRecvError::Empty) => return true,
+            Ok(Some(all)) => {
+                keep(run.stamp.clone(), all);
+                self.rules = None;
+                self.take_last();
+            }
+            Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.rules = None;
+                self.fail();
+            }
+        }
+        false
+    }
+
+    /// Count, time and cancel of the run of all rules; a cancel keeps the earlier result.
+    fn rules_progress(&mut self, ui: &mut Ui, th: &ddc_ui::Theme, cat: &Catalog) {
+        if !self.poll_rules() {
+            return;
+        }
+        let Some(run) = &self.rules else { return };
+        let (done, total) = (run.done.load(Ordering::Relaxed), run.total);
+        let time = crate::jobs::clock(run.started.elapsed().as_secs_f64());
+        let mut stop = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("{}: {done} / {total} · {time}", cat.t("job.title.checks")));
+            stop = Button::quiet(&cat.t("job.cancel")).show(ui, th).clicked();
+        });
+        if stop {
+            self.rules = None;
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+    }
+
     /// Takes the worker's result when it is there; shows count, time and cancel until then.
     fn family_progress(&mut self, ui: &mut Ui, m: &Model, th: &ddc_ui::Theme, cat: &Catalog) {
+        self.rules_progress(ui, th, cat);
         let Some(run) = &self.family else { return };
         match run.rx.try_recv() {
             Ok(measured) => {
@@ -883,6 +990,33 @@ mod tests {
             });
         }
         (run, acts)
+    }
+
+    fn settle(c: &mut Checks) {
+        let t = web_time::Instant::now();
+        while c.poll_rules() {
+            assert!(t.elapsed().as_secs() < 120, "the check never ended");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_large_model_is_checked_off_the_window_thread_with_the_same_findings() {
+        let (mut ed, _, _) = crate::room_watch::tests::square_room();
+        let mut here = Checks::default();
+        here.run_on(&ed);
+        ed.bg = true;
+        let mut there = Checks { worker_always: true, ..Checks::default() };
+        there.run_on(&ed);
+        assert!(there.rules.is_some() && !there.ran, "nothing shown before the worker ends");
+        settle(&mut there);
+        assert_eq!(there.total, here.total);
+        assert_eq!(there.counts(), here.counts());
+
+        // cancel: the earlier result stays
+        there.run_on(&ed);
+        there.rules = None;
+        assert_eq!(there.counts(), here.counts());
     }
 
     #[test]
