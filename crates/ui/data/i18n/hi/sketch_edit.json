@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "टैग हटाया गया",
  "sketch_edit.tag_all_done": "सभी तत्वों पर टैग पहले से है",
  "sketch_edit.tag_all_ok": "टैग: {n}",
+ "sketch_edit.arranged": "खिसकाए गए लेबल: {n}",
  "sketch_edit.tag_all_fail": "टैग नहीं लगे: {e}",
  "sketch_edit.dims_ok": "दृश्य में आयाम: {after} (पहले {before})",
  "sketch_edit.dims_fail": "आयाम नहीं बने: {e}",

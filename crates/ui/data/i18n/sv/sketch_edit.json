@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "märkning borttagen",
  "sketch_edit.tag_all_done": "alla element har redan en märkning",
  "sketch_edit.tag_all_ok": "märkningar: {n}",
+ "sketch_edit.arranged": "flyttade etiketter: {n}",
  "sketch_edit.tag_all_fail": "märkningar placerades inte: {e}",
  "sketch_edit.dims_ok": "mått i vyn: {after} (var {before})",
  "sketch_edit.dims_fail": "mått skapades inte: {e}",

@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "حُذف الوسم",
  "sketch_edit.tag_all_done": "كل العناصر موسومة بالفعل",
  "sketch_edit.tag_all_ok": "الوسوم: {n}",
+ "sketch_edit.arranged": "التسميات المنقولة: {n}",
  "sketch_edit.tag_all_fail": "لم توضع الوسوم: {e}",
  "sketch_edit.dims_ok": "الأبعاد في العرض: {after} (كانت {before})",
  "sketch_edit.dims_fail": "لم تُنشأ الأبعاد: {e}",

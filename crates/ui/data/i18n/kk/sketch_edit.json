@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "белгі жойылды",
  "sketch_edit.tag_all_done": "барлық элементтерде белгі бар",
  "sketch_edit.tag_all_ok": "белгілер: {n}",
+ "sketch_edit.arranged": "жылжытылған белгілер: {n}",
  "sketch_edit.tag_all_fail": "белгілер қойылмады: {e}",
  "sketch_edit.dims_ok": "көріністегі өлшемдер: {after} (бұрын {before})",
  "sketch_edit.dims_fail": "өлшемдер жасалмады: {e}",

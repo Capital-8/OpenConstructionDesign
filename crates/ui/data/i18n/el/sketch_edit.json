@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "η σήμανση διαγράφηκε",
  "sketch_edit.tag_all_done": "όλα τα στοιχεία έχουν ήδη σήμανση",
  "sketch_edit.tag_all_ok": "σημάνσεις: {n}",
+ "sketch_edit.arranged": "ετικέτες που μετακινήθηκαν: {n}",
  "sketch_edit.tag_all_fail": "οι σημάνσεις δεν τοποθετήθηκαν: {e}",
  "sketch_edit.dims_ok": "διαστάσεις στην προβολή: {after} (ήταν {before})",
  "sketch_edit.dims_fail": "οι διαστάσεις δεν δημιουργήθηκαν: {e}",

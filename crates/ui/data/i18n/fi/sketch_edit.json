@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "tunniste poistettu",
  "sketch_edit.tag_all_done": "kaikilla elementeillä on jo tunniste",
  "sketch_edit.tag_all_ok": "tunnisteet: {n}",
+ "sketch_edit.arranged": "siirrettyjä tunnisteita: {n}",
  "sketch_edit.tag_all_fail": "tunnisteita ei sijoitettu: {e}",
  "sketch_edit.dims_ok": "mitat näkymässä: {after} (oli {before})",
  "sketch_edit.dims_fail": "mittoja ei luotu: {e}",
