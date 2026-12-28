@@ -393,7 +393,16 @@ pub fn set_note(project: &Path, version: &Path, note: &Note) -> Result<Version, 
 fn write_note(version: &Path, note: &Note) -> Result<(), Error> {
     let text = serde_json::to_string_pretty(note).map_err(|e| Error::Invalid(e.to_string()))?;
     let at = note_path(version);
-    fs::write(&at, text).map_err(|e| Error::Invalid(refusal(folder(&at), &e)))
+    let tmp = at.with_extension("json.tmp");
+    let put = || {
+        fs::write(&tmp, text)?;
+        fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
+        fs::rename(&tmp, &at)
+    };
+    put().map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        Error::Invalid(refusal(folder(&at), &e))
+    })
 }
 
 fn not_kept(project: &Path, version: &Path) -> Error {
