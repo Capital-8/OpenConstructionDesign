@@ -525,7 +525,7 @@ fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "fam_type.pick"));
         pick = TypePick::new(("fam_type.ribbon", kind.model_name()), &items, ed.otool.ty.like)
-            .texts(super::type_items::texts_tool(ru))
+            .texts(opening_texts(ru, kind))
             .hover(tr(ru, "fam_type.pick_tip"))
             .show(ui, th);
     });
@@ -534,6 +534,14 @@ fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
             ed.pick_family_type(id, it.width, it.height, it.sill);
         }
     }
+}
+
+/// The picker's words: with no family chosen it names what the next click places.
+fn opening_texts(ru: bool, kind: crate::opening_tool::Kind) -> ddc_ui::widgets::PickTexts {
+    let mut texts = super::type_items::texts_tool(ru);
+    let plain = if kind == crate::opening_tool::Kind::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
+    texts.mixed = tr(ru, plain);
+    texts
 }
 
 /// Preset values of `f` as quiet buttons; the one equal to the value shows selected.
@@ -836,5 +844,24 @@ mod tests {
             assert!(h <= th.d().control + 0.5, "{dens:?}: {h}");
             assert_eq!(v, 1.5);
         }
+    }
+}
+
+#[cfg(test)]
+mod one_door_name_tests {
+    use ddc_ui::i18n::Lang;
+
+    /// The tool's picker, the family list and the placed door call the plain door the same.
+    #[test]
+    fn the_plain_door_has_one_name() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            let name = crate::catalog().t_in(lang, "fam_pick.simple_door");
+            let placed = crate::shell::panels::library_win::family_label_in(lang, "Door Single");
+            assert_eq!(placed, name, "{lang:?}");
+            let window = crate::shell::panels::library_win::family_label_in(lang, "Window Fixed");
+            assert_eq!(window, crate::catalog().t_in(lang, "fam_pick.simple_window"), "{lang:?}");
+        }
+        let picker = super::opening_texts(false, crate::opening_tool::Kind::Door).mixed;
+        assert_eq!(picker, super::tr(false, "fam_pick.simple_door"));
     }
 }
