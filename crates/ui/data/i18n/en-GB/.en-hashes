@@ -454,5 +454,10 @@
 "dim_style.chains_tip": "ef03eaba",
 "cmd.app.show_log": "4e3fd0b3",
 "cmd.app.show_log.desc": "b08653db",
-"report.ended.notice": "01ca7aeb"
+"report.ended.notice": "01ca7aeb",
+"cmd_noeffect.pinned": "79f39205",
+"cmd_noeffect.cat_hidden": "4d3aa43b",
+"cmd_noeffect.isolated": "1083083e",
+"cmd_noeffect.filtered": "4b980c60",
+"cmd_noeffect.skip_pinned": "b54bc24e"
 }
