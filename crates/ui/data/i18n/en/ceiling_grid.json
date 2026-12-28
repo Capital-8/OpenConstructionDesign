@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Tile grid",
+ "ceiling_grid.on": "Lay out tiles",
+ "ceiling_grid.centred": "Centred",
+ "ceiling_grid.corner": "From a corner",
+ "ceiling_grid.click": "From the click",
+ "ceiling_grid.full": "Whole tiles",
+ "ceiling_grid.cut": "Cut tiles",
+ "ceiling_grid.joints": "Length of joints",
+ "ceiling_grid.centre": "Centre the grid",
+ "ceiling_grid.x": "Start X",
+ "ceiling_grid.y": "Start Y"
+}

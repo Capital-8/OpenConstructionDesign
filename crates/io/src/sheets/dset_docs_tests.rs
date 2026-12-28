@@ -1692,6 +1692,23 @@ fn ceiling_labels_stay_in_their_rooms() {
     assert!(seen >= 14, "{seen}");
 }
 
+/// The ceiling plan draws the joints of a ceiling laid out in tiles, and only of such a ceiling.
+#[test]
+fn the_ceiling_plan_shows_the_tile_joints() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let slab_type = m.add_slab_type("Tiles", &[LayerSpec { material: "Mineral".into(), thickness: 0.02 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (1.8, 0.0), (1.8, 1.2), (0.0, 1.2)];
+    let id = m.add_ceiling(&ddc_model::CeilingSpec { level, slab_type, height: 2.7, outer, holes: vec![] }).unwrap();
+    let edges = |m: &Model| shown(m, level, &super::Content::Ceiling).count(|p| matches!(p, ViewPrim::Edge { table: "ceiling", .. }));
+    let plain = edges(&m);
+    let g = ddc_model::CeilingGrid { module: (0.6, 0.6), origin: (0.0, 0.0), angle: 0.0 };
+    m.set_ceiling_grid(id, Some(&g)).unwrap();
+    let joints = m.ceiling_tiles(id).unwrap().unwrap().lines.len();
+    assert!(joints >= 3, "two joints across and one along");
+    assert_eq!(edges(&m), plain + joints);
+}
+
 /// The heights of an elevation, the marks of its levels among them, are read apart.
 #[test]
 fn the_heights_of_an_elevation_stand_apart() {

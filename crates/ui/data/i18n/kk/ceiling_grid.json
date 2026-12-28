@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Тақта торы",
+ "ceiling_grid.on": "Тақталарды төсеу",
+ "ceiling_grid.centred": "Ортадан",
+ "ceiling_grid.corner": "Бұрыштан",
+ "ceiling_grid.click": "Басылған жерден",
+ "ceiling_grid.full": "Бүтін тақталар",
+ "ceiling_grid.cut": "Кесілген тақталар",
+ "ceiling_grid.joints": "Жіктер ұзындығы",
+ "ceiling_grid.centre": "Торды ортаға қою",
+ "ceiling_grid.x": "Басы X",
+ "ceiling_grid.y": "Басы Y"
+}
