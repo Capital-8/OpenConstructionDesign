@@ -741,6 +741,38 @@ mod tests {
     }
 
     #[test]
+    fn what_an_earlier_frame_hides_is_not_refined_unless_selected() {
+        let v = view(20.0);
+        // a wall 1 m from the eye over the whole picture (reverse depth: near / distance)
+        let wall = HiZ::new(4, 4, vec![0.1; 16], v.view_proj, v.eye);
+        let behind = PagingView {
+            hidden: Some(&wall),
+            ..v
+        };
+        let asked = |p: &mut Pager, v: &PagingView<'_>, selected: &[PartId]| {
+            let mut ids: Vec<u32> = p.plan(v, selected).wants.iter().map(|w| w.part.0).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(asked(&mut Pager::new(tree(), 1 << 20), &behind, &[]), [0]);
+        let mut p = Pager::new(tree(), 1 << 20);
+        assert_eq!(asked(&mut p, &behind, &[PartId(2)]), [0, 1, 2]);
+        // an open sky hides nothing
+        let sky = HiZ::new(4, 4, vec![0.0; 16], v.view_proj, v.eye);
+        let open = PagingView {
+            hidden: Some(&sky),
+            ..v
+        };
+        assert_eq!(asked(&mut Pager::new(tree(), 1 << 20), &open, &[]), [0, 1, 2]);
+        // the camera has moved on since that frame: it says nothing any more
+        let moved = PagingView {
+            hidden: Some(&wall),
+            ..view(30.0)
+        };
+        assert_eq!(asked(&mut Pager::new(tree(), 1 << 20), &moved, &[]), [0, 1, 2]);
+    }
+
+    #[test]
     fn what_is_out_of_view_is_not_refined() {
         let mut p = Pager::new(tree(), 1 << 20);
         let eye = Vec3::new(-20.0, 0.0, 0.0);
