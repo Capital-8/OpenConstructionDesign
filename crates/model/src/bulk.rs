@@ -344,7 +344,7 @@ impl Model {
                 let e = resolved.as_ref().unwrap_or(e0);
                 match e {
                     Edit::NewParam(sp) => {
-                        let (_, i) = crate::params::insert_def(db, sp, Inv::default())?;
+                        let i = crate::params::insert_or_bind(db, sp)?;
                         inv = i.then(inv);
                         defs = None;
                     }
