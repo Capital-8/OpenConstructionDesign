@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Plattenraster",
+ "ceiling_grid.on": "Platten verlegen",
+ "ceiling_grid.centred": "Mittig",
+ "ceiling_grid.corner": "Ab einer Ecke",
+ "ceiling_grid.click": "Ab dem Klickpunkt",
+ "ceiling_grid.full": "Ganze Platten",
+ "ceiling_grid.cut": "Geschnittene Platten",
+ "ceiling_grid.joints": "Fugenlänge",
+ "ceiling_grid.centre": "Raster zentrieren",
+ "ceiling_grid.x": "Start X",
+ "ceiling_grid.y": "Start Y"
+}

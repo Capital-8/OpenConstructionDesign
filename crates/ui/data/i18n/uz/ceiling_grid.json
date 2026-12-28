@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Plita to‘ri",
+ "ceiling_grid.on": "Plitalarni terish",
+ "ceiling_grid.centred": "Markazdan",
+ "ceiling_grid.corner": "Burchakdan",
+ "ceiling_grid.click": "Bosilgan joydan",
+ "ceiling_grid.full": "Butun plitalar",
+ "ceiling_grid.cut": "Kesilgan plitalar",
+ "ceiling_grid.joints": "Choklar uzunligi",
+ "ceiling_grid.centre": "To‘rni markazlash",
+ "ceiling_grid.x": "Boshi X",
+ "ceiling_grid.y": "Boshi Y"
+}

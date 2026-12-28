@@ -162,6 +162,7 @@ mod calc_store;
 mod calc_weight;
 mod floor_loads;
 mod load_entry;
+mod ceiling_grid;
 mod changes;
 pub mod checks;
 mod clip;
@@ -703,6 +704,7 @@ pub use mep::{
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
 pub use mep_fit::{fitting_key, FittingRef};
+pub use ceiling_grid::{CeilingGrid, GridStart, Tiles as CeilingTiles, CEILING_GRID, MODULE as CEILING_MODULE};
 pub use mesh_edit::{
     recognize_mesh_data, ConvertReport, Converted, MeshInfo, MeshPlan, MeshPlanCache, MeshRow,
     CONVERTED_FROM, MERGED_FROM,
