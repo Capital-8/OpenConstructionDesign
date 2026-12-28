@@ -1996,6 +1996,12 @@ impl Renderer {
         self.sel.set(ranges);
     }
 
+    /// Elements of the selection or hover the last frame could not draw: not uploaded yet, over
+    /// the memory budget, or a box far away. The application outlines them instead.
+    pub fn unlit(&self) -> std::sync::Arc<[(u32, u32)]> {
+        self.chunks.unlit.clone()
+    }
+
     /// Budgets of the next frames; applies at once, without touching geometry.
     /// Point cloud points of the next frames (`None`: none); see `points::PointFrame`.
     pub fn set_points(&mut self, f: Option<crate::points::PointFrame>) {

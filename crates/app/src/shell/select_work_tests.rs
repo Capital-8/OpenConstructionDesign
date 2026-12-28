@@ -60,6 +60,11 @@ fn a_frame_passes_over_the_scene_as_often_for_a_large_selection() {
 
 /// Outline segments a resting 3D frame draws with `selected` of 40 walls selected.
 fn outline_lines(selected: usize, budget: usize, style: ddc_render::VisualStyle) -> usize {
+    outline_lines_waiting(selected, budget, style, 0)
+}
+
+/// [`outline_lines`] with the geometry of the first `waiting` selected walls not drawn yet.
+fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::VisualStyle, waiting: usize) -> usize {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     a.chrome.start.open = false;
     let level = a.ed.level;
@@ -92,6 +97,9 @@ fn outline_lines(selected: usize, budget: usize, style: ddc_render::VisualStyle)
     for _ in 0..14 {
         run(&mut a);
     }
+    let first: Vec<_> = a.ed.selection.iter().take(waiting).filter_map(|&s| a.ed.element_range(s)).collect();
+    assert_eq!(first.len(), waiting);
+    a.view.unlit = ddc_render::selset::merge_ranges(first).into();
     run(&mut a)
         .iter()
         .filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == crate::overlay::OUTLINE_PX))
@@ -110,4 +118,27 @@ fn a_selection_over_the_budget_outlines_only_the_active_element() {
     for style in [Wireframe, XRay] {
         assert_eq!(outline_lines(10, 3 * one, style), 10 * one, "no faces to light: {style:?}");
     }
+}
+
+#[test]
+fn a_selected_element_the_renderer_cannot_light_keeps_a_mark() {
+    use ddc_render::VisualStyle::ShadedEdges;
+    let one = outline_lines(1, usize::MAX, ShadedEdges);
+    // budget of three walls: the active one, and up to three more of those waiting
+    let budget = 3 * one;
+    assert_eq!(outline_lines_waiting(10, budget, ShadedEdges, 2), 3 * one, "two waiting walls");
+    assert_eq!(outline_lines_waiting(10, budget, ShadedEdges, 6), 4 * one + 12, "three of six, one box for the rest");
+}
+
+#[test]
+fn only_drawn_highlighted_elements_count_as_lit() {
+    use crate::edit3d::pick::Src;
+    use crate::edit3d::sel_outline::is_lit;
+    let mut mesh_scene = ddc_render::Scene::default();
+    mesh_scene.meshes.push(ddc_render::SceneMesh { element: 7, ..Default::default() });
+    let wall = Src::Scene(vec![0]);
+    assert!(is_lit(&wall, &mesh_scene, &[(7, 8)], &[]));
+    assert!(!is_lit(&wall, &mesh_scene, &[(8, 9)], &[]), "not highlighted");
+    assert!(!is_lit(&wall, &mesh_scene, &[(7, 8)], &[(7, 8)]), "not drawn yet");
+    assert!(!is_lit(&Src::Own { pos: vec![], tris: vec![] }, &mesh_scene, &[(0, 99)], &[]), "no scene element");
 }

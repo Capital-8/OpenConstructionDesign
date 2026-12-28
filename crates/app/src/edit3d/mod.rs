@@ -1168,7 +1168,12 @@ impl Edit3d {
         };
         let active = self.sel.last().and_then(|t| bodies.of(*t));
         let style = view.nav.drawn_style();
-        for i in sel_outline::outlined(bodies, scene, &sel_bodies, active, &view.sel_set, style, budget) {
+        let (drawn, rest) = sel_outline::outlined(bodies, scene, &sel_bodies, active, &view.sel_set, &view.unlit, style, budget);
+        if let Some(b) = rest {
+            let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
+            paint::edges_kept(&painter, &cam, &sel_outline::box_edges(&b), s, &view.clip());
+        }
+        for i in drawn {
             let f = &bodies.feature(i, scene).edges;
             let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
             match moving {
