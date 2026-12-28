@@ -83,6 +83,34 @@ pub struct Part {
     pub size: f64,
 }
 
+impl Built {
+    /// `volume` split between the materials of the bodies, by what each holds after its cuts.
+    /// Empty when no shown body closes a volume.
+    pub fn volume_by_material(&self) -> Vec<(String, f64)> {
+        let mut held = vec![0.0; self.parts.len()];
+        let m = &self.mesh;
+        for (t, k) in m.triangles.iter().zip(&m.face_of) {
+            let [a, b, c] = t.map(|i| m.positions[i as usize]);
+            if let Some(h) = held.get_mut(*k as usize) {
+                *h += a.x * (b.y * c.z - b.z * c.y) + a.y * (b.z * c.x - b.x * c.z) + a.z * (b.x * c.y - b.y * c.x);
+            }
+        }
+        let mut out: Vec<(String, f64)> = vec![];
+        for (p, v) in self.parts.iter().zip(held).filter(|(p, _)| !p.void) {
+            let v = v.abs() / 6.0;
+            match out.iter_mut().find(|o| o.0 == p.material) {
+                Some(o) => o.1 += v,
+                None => out.push((p.material.clone(), v)),
+            }
+        }
+        out.retain(|o| o.1 > 0.0);
+        let all: f64 = out.iter().map(|o| o.1).sum();
+        // curved bodies are meshed, so the shares are scaled to the exact total
+        out.iter_mut().for_each(|o| o.1 *= self.volume / all);
+        out
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Built {
     /// Bodies visible in 3D, voids cut out at medium and fine; `face_of` is the body index in `parts`.

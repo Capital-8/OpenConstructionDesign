@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Hentikan pembacaan file; tidak ada yang ditambahkan",
  "ux_library.load_cancelled": "Pembacaan {file} dibatalkan. Tidak ada yang ditambahkan.",
  "ux_library.err_inside_out": "{form}: dengan nilai ini bentuknya terbalik ke luar ({from} mm → {to} mm). Tidak ada yang diubah.",
- "ux_library.err_nothing_left": "{form}: dengan nilai ini potongan tidak menyisakan apa pun dari bentuknya. Tidak ada yang diubah."
+ "ux_library.err_nothing_left": "{form}: dengan nilai ini potongan tidak menyisakan apa pun dari bentuknya. Tidak ada yang diubah.",
+ "ux_library.err_rule": "{form}: nilai ini melanggar aturan \"{rule}\". Tidak ada yang diubah."
 }

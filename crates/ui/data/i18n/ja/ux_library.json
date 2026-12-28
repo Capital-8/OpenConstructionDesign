@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "ファイルの読み込みを中止します。何も追加されません",
  "ux_library.load_cancelled": "{file} の読み込みを取り消しました。何も追加されていません。",
  "ux_library.err_inside_out": "{form}: この値では形状が裏返ります（{from} mm → {to} mm）。何も変更されていません。",
- "ux_library.err_nothing_left": "{form}: この値では切り欠きによって形状が何も残りません。何も変更されていません。"
+ "ux_library.err_nothing_left": "{form}: この値では切り欠きによって形状が何も残りません。何も変更されていません。",
+ "ux_library.err_rule": "{form}: これらの値はルール「{rule}」に違反します。何も変更されていません。"
 }

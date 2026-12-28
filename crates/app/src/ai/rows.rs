@@ -1065,10 +1065,29 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     ];
     let faces = m.wall_face_areas().unwrap_or_default();
     // a placed family has no layer table: its exact volume (bodies minus cuts) stands for it
-    for id in sql_rows(m, "SELECT id FROM comp ORDER BY id", |r| r.get::<_, i64>(0)) {
-        if let Ok(q) = m.component_quantities(id) {
+    // equal types with equal own values are built once
+    let mut split: std::collections::HashMap<(i64, String), Vec<(String, f64)>> = Default::default();
+    let own = sql_rows(m, "SELECT id, ctype, vals FROM comp ORDER BY id", |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+    });
+    for (id, ctype, vals) in own {
+        let Ok(q) = m.component_quantities(id) else { continue };
+        let shares = split.entry((ctype, vals)).or_insert_with(|| {
+            let built = m.component_built(id, ddc_geom::component::Lod::Medium);
+            built.map(|(_, _, b)| b.volume_by_material()).unwrap_or_default()
+        });
+        let all: f64 = shares.iter().map(|s| s.1).sum();
+        if all <= 0.0 {
             out.push(ElemMaterial { table: "comp", id, material: "component".to_string(), volume: q.volume, area: 0.0 });
+            continue;
         }
+        out.extend(shares.iter().map(|(name, v)| ElemMaterial {
+            table: "comp",
+            id,
+            material: if name.trim().is_empty() { "component".to_string() } else { name.clone() },
+            volume: q.volume * v / all,
+            area: 0.0,
+        }));
     }
     for (table, sql) in sources {
         out.extend(sql_rows(m, sql, |r| {

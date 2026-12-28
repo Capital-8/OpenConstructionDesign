@@ -432,10 +432,22 @@ fn fam_err(e: impl std::fmt::Display) -> Error {
 
 /// Refusal of a whole definition text: the error, then each bad line with its reason and fix.
 pub(crate) fn def_err(def: &str, e: FamilyError) -> Error {
-    let notes: Vec<String> = repair::repair(def).notes.iter().take(5).map(|n| n.to_string()).collect();
+    let main = e.to_string();
+    let all = repair::repair(def).notes;
+    // what the error says already, its lists, and what only follows from a line left out, are not said again
+    let follows = |k: usize| all[..k].iter().any(|p| all[k].reason == format!("unknown name '{}'", p.name));
+    let notes: Vec<String> = (0..all.len())
+        .filter(|k| !main.contains(&all[*k].reason) && !follows(*k))
+        .take(5)
+        .map(|k| {
+            let mut n = all[k].clone();
+            n.reason = n.reason.split("; known: ").next().unwrap_or_default().to_string();
+            n.to_string()
+        })
+        .collect();
     match notes.is_empty() {
-        true => fam_err(e),
-        false => fam_err(format!("{e}; {}", notes.join("; "))),
+        true => fam_err(main),
+        false => fam_err(format!("{main}; {}", notes.join("; "))),
     }
 }
 
@@ -738,6 +750,51 @@ fn placement(r: &Row) -> Option<Placement> {
         .iter()
         .all(|v| v.is_finite())
         .then_some(p)
+}
+
+/// A body on a straight wall that cuts nothing out of it and still stands in it or past its ends.
+pub struct InWall {
+    pub wall: i64,
+    /// Depth of the body inside the wall, m.
+    pub inside: f64,
+    /// How far it passes the start or the end of the wall, m.
+    pub past: f64,
+    /// Offsets of the two faces left of the centreline, m.
+    pub faces: (f64, f64),
+}
+
+fn in_wall(db: &Connection, id: i64) -> Result<Option<InWall>, Error> {
+    let Some(r) = rows(db, "WHERE c.id=?1", Some(id))?.pop() else { return Ok(None) };
+    let (CompHost::Wall(wall), Some((a, b, bulge, _)), Some(p)) = (r.host, r.wall, placement(&r)) else { return Ok(None) };
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let length = dx.hypot(dy);
+    let mut cache = Cache::default();
+    let Some(res) = cache.resolve(db, r.ctype, &r.vals)? else { return Ok(None) };
+    let (f, _) = cache.ctype(db, r.ctype)?;
+    // a door, window or recessed part is meant to be in its wall
+    if bulge != 0.0 || length < 1e-9 || !f.host_voids(&res, Lod::Medium).map_err(fam_err)?.is_empty() {
+        return Ok(None);
+    }
+    let (off, t): (Option<f64>, f64) = db.query_row(
+        "SELECT offset0, (SELECT COALESCE(SUM(thickness), 0) FROM wall_type_layer WHERE wtype=wall.wtype) FROM wall WHERE id=?1",
+        [wall],
+        |x| Ok((x.get(0)?, x.get(1)?)),
+    )?;
+    let off = off.unwrap_or(-t / 2.0);
+    let [lo, hi] = f.build_check(&res, Lod::Medium).map_err(fam_err)?.bbox;
+    let tx = (dx / length, dy / length);
+    let (mut s, mut n) = ([f64::MAX, f64::MIN], [f64::MAX, f64::MIN]);
+    for (x, y) in [(lo.x, lo.y), (hi.x, lo.y), (hi.x, hi.y), (lo.x, hi.y)] {
+        let w = p.apply((x, y, 0.0));
+        let (rx, ry) = (w.0 - a.0, w.1 - a.1);
+        let (u, v) = (rx * tx.0 + ry * tx.1, ry * tx.0 - rx * tx.1);
+        s = [s[0].min(u), s[1].max(u)];
+        n = [n[0].min(v), n[1].max(v)];
+    }
+    let inside = (n[1].min(off + t) - n[0].max(off)).max(0.0);
+    let past = (-s[0]).max(s[1] - length).max(0.0);
+    let found = inside > 0.005 || past > 0.005;
+    Ok(found.then_some(InWall { wall, inside, past, faces: (off, off + t) }))
 }
 
 /// What instance `id` takes out of its host (`host_voids`). A door or window in a leaning wall
@@ -1509,6 +1566,14 @@ impl Model {
                 continue;
             }
             let lv = check(&self.db, &mut cache, s)?;
+            // own values no instance of this type holds yet are new ones; copies are not
+            if !s.values.is_empty() && !checked.contains_key(&key) && !held(&self.db, key.0, &key.1)? {
+                let (f, tv) = cache.ctype(&self.db, s.ctype)?;
+                let iv = f.assignments(&key.1).map_err(fam_err)?;
+                if let (Ok(was), Ok(now)) = (f.resolve(&tv, &[]), f.resolve(&tv, &iv)) {
+                    keeps_rules(&f, &was, &now)?;
+                }
+            }
             checked.insert(key, ());
             rows.push(lv);
         }
@@ -1612,6 +1677,10 @@ impl Model {
             db.execute("DELETE FROM solid_comp WHERE comp=?1", [id])?;
             Ok(((), id, inv))
         }))
+    }
+
+    pub fn component_in_wall(&self, id: i64) -> Result<Option<InWall>, Error> {
+        in_wall(&self.db, id)
     }
 
     pub fn component(&self, id: i64) -> Result<CompSpec, Error> {
@@ -2360,7 +2429,36 @@ pub(crate) fn keeps_sides(
     if empty(&now) && !empty(&was) {
         return Err(Error::Field(crate::FieldErr::NothingLeft { family: f.name.clone() }));
     }
-    Ok(())
+    keeps_rules(f, &was, &now)
+}
+
+/// A rule newly broken, or broken still with a value it follows changed, refuses the change.
+fn keeps_rules(f: &Family, was: &Resolved, now: &Resolved) -> Result<(), Error> {
+    use ddc_geom::component::rules;
+    if !rules::has_rules(f) {
+        return Ok(());
+    }
+    let broken: Vec<_> = rules::check(f, now).into_iter().filter(|b| !b.unmeasured).collect();
+    if broken.is_empty() {
+        return Ok(());
+    }
+    let old = rules::check(f, was);
+    let moved = |p: &String| format!("{:?}", was.quantity(p)) != format!("{:?}", now.quantity(p));
+    let new = broken.into_iter().find(|b| {
+        !old.iter().any(|o| o.rule == b.rule && o.text == b.text) || b.change.iter().any(&moved)
+    });
+    match new {
+        Some(b) => Err(Error::Field(crate::FieldErr::RuleBroken {
+            family: f.name.clone(),
+            rule: b.why.unwrap_or(b.text),
+        })),
+        None => Ok(()),
+    }
+}
+
+fn held(db: &Connection, ctype: i64, vals: &str) -> Result<bool, Error> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM comp WHERE ctype=?1 AND vals=?2)";
+    Ok(db.query_row(sql, rusqlite::params![ctype, vals], |r| r.get(0))?)
 }
 
 /// The distinct own values of the instances of one type.

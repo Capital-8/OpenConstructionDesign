@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Ihinto ang pagbasa ng file; walang idinadagdag",
  "ux_library.load_cancelled": "Kinansela ang pagbasa ng {file}. Walang naidagdag.",
  "ux_library.err_inside_out": "{form}: sa mga halagang ito ay mababaligtad ang hugis ({from} mm → {to} mm). Walang binago.",
- "ux_library.err_nothing_left": "{form}: sa mga halagang ito ay walang natitira sa hugis pagkatapos ng mga bawas. Walang binago."
+ "ux_library.err_nothing_left": "{form}: sa mga halagang ito ay walang natitira sa hugis pagkatapos ng mga bawas. Walang binago.",
+ "ux_library.err_rule": "{form}: nilalabag ng mga value na ito ang tuntuning \"{rule}\". Walang binago."
 }

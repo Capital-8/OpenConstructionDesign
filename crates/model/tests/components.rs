@@ -757,3 +757,22 @@ fn a_stored_empty_type_stops_nothing() {
     near(m.component_quantities(id).unwrap().volume, 0.0, 1e-12);
     m.set_comp_type_values(t, &full).unwrap();
 }
+
+#[test]
+fn a_new_value_against_a_rule_is_refused_and_a_stored_one_stays_usable() {
+    let def = "family Ruled\ncategory generic\nhost none\nparam Width length type 100mm\n\
+param Height length type 100mm\nextrude B rect(0, 0, Width, Width) z(0, Height)\n";
+    let mut m = Model::open(":memory:").unwrap();
+    let fam = m.load_family(def).unwrap();
+    let wide = |w: f64, h: f64| vec![("Width".to_string(), ParamValue::Num(w)), ("Height".to_string(), ParamValue::Num(h))];
+    let old = m.add_comp_type(fam, "Wide", &wide(3.0, 0.1)).unwrap();
+    // the rule arrives after the value, as in a project made before it was demanded
+    let ruled = format!("{def}rule Width <= 2000mm \"too wide\"\n");
+    m.sql().execute("UPDATE comp_family SET def=?1 WHERE id=?2", rusqlite::params![ruled, fam]).unwrap();
+    m.set_comp_type_values(old, &wide(3.0, 0.5)).unwrap();
+    for refused in [m.set_comp_type_values(old, &wide(3.5, 0.5)), m.add_comp_type(fam, "New", &wide(2.5, 0.1)).map(drop)] {
+        let e = refused.unwrap_err().to_string();
+        assert!(e.contains("too wide"), "{e}");
+    }
+    m.set_comp_type_values(old, &wide(1.5, 0.5)).unwrap();
+}

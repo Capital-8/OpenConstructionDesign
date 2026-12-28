@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Oprește citirea fișierului; nu se adaugă nimic",
  "ux_library.load_cancelled": "Citirea {file} a fost anulată. Nu s-a adăugat nimic.",
  "ux_library.err_inside_out": "{form}: cu aceste valori corpul se întoarce pe dos ({from} mm → {to} mm). Nu s-a modificat nimic.",
- "ux_library.err_nothing_left": "{form}: cu aceste valori decupările nu lasă nimic din corp. Nu s-a modificat nimic."
+ "ux_library.err_nothing_left": "{form}: cu aceste valori decupările nu lasă nimic din corp. Nu s-a modificat nimic.",
+ "ux_library.err_rule": "{form}: aceste valori încalcă regula „{rule}”. Nu s-a modificat nimic."
 }
