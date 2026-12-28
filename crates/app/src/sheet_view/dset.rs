@@ -207,13 +207,13 @@ fn sheet_error(e: io::SheetError) -> ddc_model::Error {
     ddc_model::Error::Invalid(e.0)
 }
 
-/// Model schedules a set carries, as the schedule window shows them.
-fn set_tables(ed: &Editor) -> Vec<SetTable> {
+/// Model schedules a set carries, as the schedule window shows them, in the set's language.
+fn set_tables(ed: &Editor, lang: Lang) -> Vec<SetTable> {
     let of = |k: &&str| {
-        let (table, from) = super::schedule_rows(ed, k)?;
+        let (table, from) = super::schedule_rows(ed, k, lang)?;
         let col = from.cols.iter().position(|c| c.key == if *k == "rooms" { "number" } else { "mark" });
         let ids = from.rows.iter().map(|r| r.id).collect();
-        let finish = super::finish_of(&from, ed.tool.units, crate::doc_lang::doc_lang(&ed.model));
+        let finish = super::finish_of(&from, ed.tool.units, lang);
         Some(SetTable { key: k.to_string(), table, named: col.map(|c| (c, ids)), finish })
     };
     io::SCHEDULES.iter().filter_map(of).collect()
@@ -378,9 +378,9 @@ fn set_ids(ed: &Editor) -> Result<Vec<i64>, String> {
 pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Result<Vec<i64>, String> {
     let ui = ui.lang();
     let ru = ui == Lang::Ru;
-    let tables = set_tables(ed);
-    let units = lu(ed.tool.units);
     let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
+    let tables = set_tables(ed, lang);
+    let units = lu(ed.tool.units);
     op_in(ed, ru, move |m| {
         m.atomic("drawing_set", |m| {
             let p = io::finish(tag_and_plan(m, &o, lang, &tables, units))?;
@@ -410,9 +410,9 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
         None,
         move |mut ed, c| {
             let work = async move {
-            let tables = set_tables(&ed);
-            let units = lu(ed.tool.units);
             let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
+            let tables = set_tables(&ed, lang);
+            let units = lu(ed.tool.units);
             // the card shows how many views are done of how many
             let card = c.clone();
             let tell = std::rc::Rc::new(move |done: usize, total: usize| {
