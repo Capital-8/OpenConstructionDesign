@@ -31,7 +31,7 @@ This product includes third-party software and data:
 - Arabic letter forms from the Unicode Character Database, Copyright (c) 1991-2025 Unicode,
   Inc., Unicode License v3 (https://www.unicode.org/license.txt).
 - Contains public sector information licensed under the Open Government Licence v3.0
-  (crates/model/data/norms/packs/uk/).
+  (crates/model/data/norms/packs/uk/, and source open-adb2 in packs/generic/).
 
 Details for every bundled data file: DATA_LICENSES.md.
 

@@ -10,7 +10,8 @@ Unless listed below, every data file in this repository was written by the proje
 licensed under AGPL-3.0, including:
 
 - UI strings and translations (`crates/ui/data/**`)
-- command definitions, design tokens, interface icons (`docs/design/icons_v4`, except as noted below)
+- command definitions, design tokens, interface icons (`docs/design/icons_v4`, `assets/icons3`, `assets/icons_pick`, `assets/icons_r`, except as noted
+  below)
 - the component family library (`crates/model/data/library.ddcf`) and generator rules
   (`crates/gen/data/**`)
 - steel tables (`crates/geom/data/steel/*.csv`)

@@ -37,7 +37,9 @@ PRECOMPRESS = (".wasm", ".js", ".json", ".ttf")  # the ERP serves these precompr
 MANIFEST = "manifest.json"
 BRIDGE_MAJORS = [1]
 # fetched by the page when the interface language needs them (crates/ui/src/assets.rs), not at start
-ON_DEMAND = ("i18n/", "help/", "fonts/")
+ON_DEMAND = ("i18n/", "help/", "fonts/", "licenses/")
+# the hosted editor hands out code and fonts, so their terms go with it
+TERMS = ("LICENSE", "NOTICE", "DATA_LICENSES.md", "THIRD_PARTY_LICENSES.txt")
 # compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en in crates/ui/build.rs
 BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmojiMarks.ttf",
                   "NotoLanguageNames.ttf"}
@@ -144,6 +146,13 @@ def assets(dist, ui):
             continue
         rel = f"fonts/{f.name}"
         (dist / "fonts").mkdir(parents=True, exist_ok=True)
+        (dist / rel).write_bytes(f.read_bytes())
+        out.append(rel)
+    terms = [ui.parents[1] / n for n in TERMS]
+    terms += sorted((ui / "assets/fonts").glob("*.txt")) + sorted((ui / "assets/fonts/i18n").glob("OFL*.txt"))
+    for f in (f for f in terms if f.is_file()):
+        rel = f"licenses/{f.name}" if f.suffix else f"licenses/{f.name}.txt"
+        (dist / "licenses").mkdir(parents=True, exist_ok=True)
         (dist / rel).write_bytes(f.read_bytes())
         out.append(rel)
     return out
