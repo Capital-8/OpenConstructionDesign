@@ -2216,12 +2216,16 @@ mod tests {
         assert_eq!(cut(vec!["a".into(), "b".into(), "c".into()], 2), ["a", "b", "and 1 more"]);
     }
 
-    /// Columns of `col` at the corners of `l` by `w`, two beams of `beam` along x, a 200 slab.
     fn bay(l: f64, w: f64, col: &MemberShape, beam: Option<&MemberShape>) -> Model {
+        bay_of(l, w, col, beam, "Concrete", "Concrete")
+    }
+
+    /// Columns of `col` at the corners of `l` by `w`, two beams of `beam` along x, a 200 slab.
+    fn bay_of(l: f64, w: f64, col: &MemberShape, beam: Option<&MemberShape>, frame: &str, slab: &str) -> Model {
         let mut m = Model::open(":memory:").unwrap();
         let l0 = m.add_level("A", 0.0).unwrap();
         let l1 = m.add_level("B", 3.5).unwrap();
-        let c = m.add_member_type("C", col, "Concrete").unwrap();
+        let c = m.add_member_type("C", col, frame).unwrap();
         for x in [0.0, l] {
             for y in [0.0, w] {
                 let s = ColumnSpec {
@@ -2239,7 +2243,7 @@ mod tests {
             }
         }
         if let Some(shape) = beam {
-            let t = m.add_member_type("B", shape, "Concrete").unwrap();
+            let t = m.add_member_type("B", shape, frame).unwrap();
             for y in [0.0, w] {
                 let s = BeamSpec {
                     top_level: None,
@@ -2263,7 +2267,7 @@ mod tests {
             .add_slab_type(
                 "S 200",
                 &[LayerSpec {
-                    material: "Concrete".into(),
+                    material: slab.into(),
                     thickness: 0.2,
                 }],
             )
@@ -2278,6 +2282,102 @@ mod tests {
         })
         .unwrap();
         m
+    }
+
+    const COL: MemberShape = MemberShape::Rect { b: 0.4, h: 0.4 };
+    const BEAM: MemberShape = MemberShape::Rect { b: 0.3, h: 0.5 };
+
+    fn names() -> serde_json::Map<String, J> {
+        serde_json::from_str(include_str!("../../testdata/struct_names.json")).unwrap()
+    }
+
+    /// Own weight, load of the floor and total of the first unit of a kind, kN.
+    fn weights(m: &Model, kind: Kind) -> (f64, f64, f64) {
+        let td = take_down(m, &Loads::default());
+        let u = td.units.iter().find(|u| u.kind == kind).unwrap();
+        (u.own, u.spread, u.total())
+    }
+
+    #[test]
+    fn a_frame_weighs_and_is_sized_alike_whatever_language_names_its_material() {
+        // 0.4 x 0.4 x 3.5 m = 0.56 m3 and 0.3 x 0.5 x 6 m = 0.9 m3, by 25, 5 and 78.5 kN/m3
+        for (kind, column, beam) in [("concrete", 14.0, 22.5), ("timber", 2.8, 4.5), ("steel", 43.96, 70.65)] {
+            let mut first: Option<(String, String)> = None;
+            for (lang, n) in names() {
+                let m = bay_of(6.0, 4.0, &COL, Some(&BEAM), n[kind].as_str().unwrap(), n["concrete"].as_str().unwrap());
+                let (c, b) = (weights(&m, Kind::Column), weights(&m, Kind::Beam));
+                assert!((c.0 - column).abs() < 1e-6 && (b.0 - beam).abs() < 1e-6, "{lang} {kind}: {c:?} {b:?}");
+                let shapes = |f: &Frame| f.swaps.iter().map(|s| format!("{} {} {}", s.0, s.1, f.types[s.2].1.text())).collect::<Vec<_>>();
+                let sized = size_frame(&m, None, &Loads::default()).map(|(f, r)| (shapes(&f), r.lines, r.forces));
+                let bars = reinforce(&m, &["columns", "beams", "slabs"].map(String::from), None, &Loads::default(), None).unwrap();
+                let laid: Vec<String> = bars.0.bars.iter().map(|b| format!("{:?} {} {:?}", b.host, b.mm, b.layout)).collect();
+                let hosts = bars.0.bars.iter().filter(|b| b.host.0 != "slab").count();
+                assert_eq!(hosts > 0, kind == "concrete", "{lang} {kind}: bars only in concrete");
+                assert!(laid.iter().any(|b| b.contains("slab")), "{lang} {kind}: the slab has its mesh");
+                assert!(!bars.1.notes.iter().any(|n| n.contains("not recognised")), "{lang}: {:?}", bars.1.notes);
+                let got = (format!("{c:?} {b:?} {sized:?}"), format!("{laid:?} {:?}", bars.1.lines));
+                match &first {
+                    None => first = Some(got),
+                    Some(f) => assert_eq!(&got, f, "{lang} {kind}"),
+                }
+            }
+        }
+    }
+
+    /// The 6 by 4 m bay with one wall of `layers` under a slab edge.
+    fn with_wall(layers: &[(&str, f64)]) -> Model {
+        let mut m = bay_of(6.0, 4.0, &COL, Some(&BEAM), "Concrete", "Concrete");
+        let l: Vec<LayerSpec> = layers.iter().map(|(n, t)| LayerSpec { material: (*n).into(), thickness: *t }).collect();
+        let wall_type = m.add_wall_type("W", &l).unwrap();
+        let level = m.level_list().unwrap()[0].0;
+        m.add_wall(&ddc_model::WallSpec { a: (0.0, 2.0), b: (6.0, 2.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+        m
+    }
+
+    fn wall_of(m: &Model) -> super::super::struct_load::Unit {
+        take_down(m, &Loads::default()).units.into_iter().find(|u| u.kind == Kind::Wall).unwrap()
+    }
+
+    #[test]
+    fn a_brick_wall_with_insulation_is_neither_steel_nor_concrete_in_any_language() {
+        // 6 x 3 m of 0.24 x 18 + 0.12 x 0.5 = 4.38 kN/m2
+        for (lang, n) in names() {
+            let m = with_wall(&[(n["brick"].as_str().unwrap(), 0.24), (n["insulation"].as_str().unwrap(), 0.12)]);
+            let u = wall_of(&m);
+            assert!((u.own - 78.84).abs() < 1e-6, "{lang}: {}", u.own);
+        }
+    }
+
+    #[test]
+    fn a_sandwich_wall_is_the_concrete_that_carries_it() {
+        let two = [("Mineral wool", 0.2), ("Concrete", 0.18)];
+        let three = [("Concrete", 0.06), ("Mineral wool", 0.14), ("Concrete", 0.18)];
+        for layers in [&two[..], &three[..]] {
+            let m = with_wall(layers);
+            let (f, rep) = reinforce(&m, &["walls".to_string()], None, &Loads::default(), None).unwrap();
+            assert_eq!(f.bars.len(), 1, "{layers:?}: {:?}", rep.notes);
+            assert!(rep.lines.iter().any(|l| l.contains("wall 180 mm")), "{:?}", rep.lines);
+        }
+    }
+
+    #[test]
+    fn a_material_nobody_knows_is_named_and_never_taken_for_steel() {
+        let m = bay_of(6.0, 4.0, &COL, Some(&BEAM), "Zorbium", "Concrete");
+        // 0.56 m3 by the 25 kN/m3 the note names
+        assert!((weights(&m, Kind::Column).0 - 14.0).abs() < 1e-6);
+        let notes = take_down(&m, &Loads::default()).notes;
+        assert!(notes.iter().any(|n| n.contains("'Zorbium'") && n.contains("not recognised") && n.contains("25.0 kN/m3")), "{notes:?}");
+        let e = size_frame(&m, None, &Loads::default()).err().expect("nothing can be sized");
+        assert!(e.contains("NOT sized") && e.contains("Zorbium") && !e.contains("passes the rule already"), "{e}");
+    }
+
+    #[test]
+    fn a_density_entered_on_the_material_stands_before_its_name() {
+        let mut m = bay_of(6.0, 4.0, &COL, None, "Concrete", "Concrete");
+        m.sql().execute("DELETE FROM material WHERE name='Concrete'", []).unwrap();
+        m.add_material(&ddc_model::MaterialSpec { density: Some(2000.0), ..ddc_model::material_defaults("Concrete") }).unwrap();
+        // 0.56 m3 x 2000 kg/m3 x 9.80665 m/s2
+        assert!((weights(&m, Kind::Column).0 - 10.983_448).abs() < 1e-6, "{:?}", weights(&m, Kind::Column));
     }
 
     /// The section a sizing gives the members of `table`, if it changes them.

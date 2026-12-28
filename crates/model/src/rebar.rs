@@ -2753,6 +2753,32 @@ mod tests {
     }
 
     #[test]
+    fn bars_of_a_wall_with_two_concrete_leaves_lie_in_the_one_that_carries() {
+        let (mut m, l0, _) = setup();
+        let layers = [("Concrete", 0.06), ("Mineral wool", 0.14), ("Concrete", 0.18)]
+            .map(|(n, t)| LayerSpec { material: n.into(), thickness: t });
+        let wt = m.add_wall_type("sandwich", &layers).unwrap();
+        let wall = m
+            .add_walls(&[WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: l0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }])
+            .unwrap()[0];
+        let t10 = rtype(&m, 10);
+        let mesh = RebarLayout::Area { faces: Faces::Both, angle: 0.0, spacing: 0.2, minor_type: t10.id, minor_spacing: 0.2 };
+        m.add_rebar_sets(&[set("wall", wall, t10.id, mesh)]).unwrap();
+        let across = |m: &Model| {
+            let bars = m.rebar_bars(None).unwrap();
+            let ys = bars.iter().flat_map(|b| b.bar.points(b.bar.d).into_iter().map(|p| p.y));
+            ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)))
+        };
+        // 0.38 thick about its axis: the third layer is y 0.01 to 0.19
+        let (lo, hi) = across(&m);
+        assert!(lo > 0.01 && lo < 0.06 && hi < 0.19 && hi > 0.14, "{lo} {hi}");
+        // bars laid under the older mark keep their place between the outer faces
+        m.sql().execute("UPDATE rebar_cover SET cover=1 WHERE face='core'", []).unwrap();
+        m.set_rebar_covers(&[("wall".into(), wall)], &[("face".into(), 0.025)]).unwrap();
+        assert!(across(&m).0 < -0.13, "{:?}", across(&m));
+    }
+
+    #[test]
     fn footing_bottom_mat() {
         let (mut m, l0, _) = setup();
         let fid = m
