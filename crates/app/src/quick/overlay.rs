@@ -337,6 +337,7 @@ mod tests {
         let _ = ctx.run(egui::RawInput { screen_rect: Some(area), ..Default::default() }, |ctx| {
             super::tips(&mut a, ctx, area);
         });
+        crate::help::ui_tour::close();
         assert!(ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.tips"))).is_none());
     }
 
