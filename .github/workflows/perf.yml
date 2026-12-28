@@ -110,6 +110,8 @@ jobs:
         run: |
           cargo test -q --locked -p ddc-io --lib sheets::
           cargo test -q --locked -p ddc-io --lib declutter
+          cargo test -q --locked -p ddc-geom --lib ring_split
+          cargo test -q --locked -p ddc-app --lib plan_view
           cargo test -q --locked -p ddc-app --test app_ai_b drawing_set
           cargo test -q --locked -p ddc-app --lib dset_tool
           cargo test -q --locked -p ddc-model --lib sheets
@@ -138,6 +140,9 @@ jobs:
           red zero -p ddc-io --lib a_storey_without_rooms
           sed -i 's|if !\[TAGS, DIMS, LEVELS, NOTES\]|if ![TAGS, DIMS, LEVELS]|' crates/io/src/sheets/declutter.rs
           red note -p ddc-io --lib a_line_stops_at_a_note
+          sed -i 's|^            declutter::break_cut(pen.out, k, first);|            let _ = declutter::break_cut;|' crates/io/src/sheets/mod.rs
+          sed -i 's|break_on(marks, vp, from, true, &\|m\| matches!.*$|let _ = (marks, vp, from);|' crates/io/src/sheets/declutter.rs
+          red cut -p ddc-io --lib a_wall_outline_stops
           exit $bad
       - name: pictures
         if: always()
