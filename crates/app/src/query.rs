@@ -1358,8 +1358,26 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     }) {
         return r;
     }
-    let r = Rc::new(load_rows(ed));
+    let mut out: Vec<Row> = plain_rows(ed).iter().cloned().collect();
+    attach_props(&ed.model, &mut out);
+    let r = Rc::new(out);
     ROWS.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    r
+}
+
+thread_local! {
+    static ROWS_PLAIN: RefCell<Option<(RowsKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+}
+
+/// [`rows`] without the stored properties, for who shows names, marks and levels: an imported
+/// model holds hundreds of thousands of them.
+pub fn plain_rows(ed: &Editor) -> Rc<Vec<Row>> {
+    let key = rows_key(ed);
+    if let Some(r) = ROWS_PLAIN.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return r;
+    }
+    let r = Rc::new(load_rows(ed));
+    ROWS_PLAIN.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
 }
 
@@ -1555,7 +1573,6 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
             Ok(x)
         },
     ));
-    attach_props(&ed.model, &mut out);
     out
 }
 
@@ -2648,7 +2665,7 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
 pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     let sels: Vec<Sel> = ed.selection.clone();
     let want: HashSet<Sel> = sels.iter().copied().collect();
-    let all = rows(ed);
+    let all = plain_rows(ed);
     let rs: Vec<&Row> = all
         .iter()
         .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
@@ -2826,6 +2843,31 @@ pub fn prepare_demo(app: &mut EditorApp, id: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_rows_of_the_panel_do_not_read_the_stored_properties() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let wt: i64 = ed.model.sql().query_row("SELECT min(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+        let level = ed.level;
+        let spec = ddc_model::WallSpec { a: (0.0, 0.0), b: (3.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let wall = ed.model.add_wall(&spec).unwrap();
+        for i in 0..2000 {
+            ed.model
+                .sql()
+                .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,?2,'x','')", rusqlite::params![wall, format!("P.{i}")])
+                .unwrap();
+        }
+        ed.model.count_sql().unwrap();
+        ddc_model::sql_count::take();
+        let plain = super::plain_rows(&ed);
+        let light = ddc_model::sql_count::take().steps;
+        let full = super::rows(&ed);
+        let heavy = ddc_model::sql_count::take().steps;
+        assert!(plain.iter().all(|r| r.props.is_empty()));
+        assert!(full.iter().any(|r| r.props.len() == 2000));
+        assert_eq!(plain.len(), full.len());
+        assert!(light < 2000 && heavy > 2000, "{light} {heavy}");
+    }
+
     use super::*;
     use crate::modify_tools::tests::walls;
 
