@@ -51,28 +51,14 @@ pub struct RoomItem {
 }
 
 pub(super) fn load_rooms(m: &Model, level: i64) -> Vec<RoomItem> {
-    let rows: Vec<(i64, String, String)> = m
-        .sql()
-        .prepare("SELECT id, name, number FROM room WHERE level=?1 ORDER BY id")
-        .and_then(|mut st| {
-            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect()
-        })
-        .unwrap_or_default();
-    rows.into_iter()
-        .filter_map(|(id, name, number)| {
-            let q = m.room_quantities(id).ok().flatten()?;
-            let rings = q
-                .rings
-                .iter()
-                .map(|r| r.iter().map(|&(x, y)| v2(x, y)).collect())
-                .collect();
-            Some(RoomItem {
-                id,
-                name,
-                number,
-                rings,
-            })
+    m.level_room_rings(level)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| RoomItem {
+            id: r.id,
+            name: r.name,
+            number: r.number,
+            rings: r.rings.into_iter().map(|r| r.into_iter().map(|(x, y)| v2(x, y)).collect()).collect(),
         })
         .collect()
 }
