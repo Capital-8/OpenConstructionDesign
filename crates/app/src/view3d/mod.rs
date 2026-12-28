@@ -1002,7 +1002,7 @@ fn style(a: &mut EditorApp, s: VisualStyle) {
 }
 fn h_perf_stats(a: &mut EditorApp) {
     // over another view the counters are not in sight: the press shows them
-    let seen = a.view3d && crate::sheet_view::active().is_none() && crate::drafting_view::active().is_none();
+    let seen = (a.view3d || a.panes.shows_3d()) && crate::sheet_view::active().is_none() && crate::drafting_view::active().is_none();
     a.view.nav.perf.shown = !(seen && a.view.nav.perf.shown);
     a.show_3d();
 }
