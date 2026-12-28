@@ -84,6 +84,21 @@ pub enum LockView {
     Released,
 }
 
+/// Who has the project lock after asking for it.
+pub enum Asked {
+    Mine(ddc_link::Lock),
+    Held(String),
+}
+
+/// Asks for the project lock. Network only: the caller gives the answer to [`Session::locked`].
+pub fn ask_lock(client: &ddc_link::Client, project_id: &str) -> Result<Asked, Fail> {
+    match client.take_lock(project_id) {
+        Ok(l) => Ok(Asked::Mine(l)),
+        Err(LinkError::LockHeld { held_by, .. }) => Ok(Asked::Held(held_by)),
+        Err(e) => Err(e.into()),
+    }
+}
+
 pub struct Session {
     pub linked: Linked,
     pub ctx: Context,
@@ -131,17 +146,20 @@ impl Session {
             return Ok(());
         }
         self.keeper = None;
-        match self.linked.client.take_lock(&self.linked.project_id) {
-            Ok(l) => {
+        let r = ask_lock(&self.linked.client, &self.linked.project_id)?;
+        self.locked(r);
+        Ok(())
+    }
+
+    /// The answer of [`ask_lock`], which may have run on another thread.
+    pub fn locked(&mut self, r: Asked) {
+        self.keeper = None;
+        match r {
+            Asked::Mine(l) => {
                 self.held_by = Some(l.held_by);
                 self.keeper = Some(Keeper::start(self.linked.client.clone(), &self.linked.project_id, l.expires_at, ddc_link::HEARTBEAT));
-                Ok(())
             }
-            Err(LinkError::LockHeld { held_by, .. }) => {
-                self.held_by = Some(held_by);
-                Ok(())
-            }
-            Err(e) => Err(e.into()),
+            Asked::Held(by) => self.held_by = Some(by),
         }
     }
 
