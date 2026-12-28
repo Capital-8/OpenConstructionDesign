@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategorie",
  "schm.unknown_col": "Unbekannte Spalte: {k}",
+ "schm.filter_lost": "Filter nicht angewendet, es gibt keine Spalte {k}",
  "schm.bad_formula": "Formel „{n}“: {e}",
  "schm.f.agg_arg": "{f}: Eine Spalte wird erwartet, zum Beispiel {f}([Fläche])",
  "schm.f.agg_here": "{f}: Eine Gruppenfunktion ist hier nicht verwendbar",

@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "หมวดหมู่",
  "schm.unknown_col": "ไม่รู้จักคอลัมน์: {k}",
+ "schm.filter_lost": "ไม่ได้ใช้ตัวกรอง ไม่มีคอลัมน์ {k}",
  "schm.bad_formula": "สูตร \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: ต้องการหนึ่งคอลัมน์ เช่น {f}([Area])",
  "schm.f.agg_here": "{f}: ใช้ฟังก์ชันกลุ่มที่นี่ไม่ได้",

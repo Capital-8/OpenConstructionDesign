@@ -62,16 +62,19 @@ impl Preset {
 
 impl View {
     /// Shows `p` as this view's own state for its category: the person's filters, groups and
-    /// sorting there are replaced, and every one of them can be changed again.
-    pub fn apply_preset(&mut self, ed: &Editor, p: &Preset) {
+    /// sorting there are replaced, and every one of them can be changed again. Returns the
+    /// columns of filters the table no longer has: those filters do not act.
+    pub fn apply_preset(&mut self, ed: &Editor, p: &Preset) -> Vec<String> {
         let tb = schedule::build_in(ed, p.cat, self.lang);
         self.scope = p.scope.clone();
         let n = tb.cols.len();
         let mut t = TabState::default();
         t.filters = vec![String::new(); n];
-        for (k, f) in &p.filters {
-            if let Some(j) = index(&tb, k) {
-                t.filters[j] = f.clone();
+        let mut lost = vec![];
+        for (k, f) in p.filters.iter().filter(|f| !f.1.trim().is_empty()) {
+            match index(&tb, k) {
+                Some(j) => t.filters[j] = f.clone(),
+                None => lost.push(k.clone()),
             }
         }
         t.hidden = tb
@@ -95,6 +98,7 @@ impl View {
         self.key = None;
         self.active = None;
         self.dirty = true;
+        lost
     }
 
     /// This tab as a schedule view named `name`: the shown columns in order, filters, sort,

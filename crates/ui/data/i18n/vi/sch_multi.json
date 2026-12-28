@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Hạng mục",
  "schm.unknown_col": "Cột không xác định: {k}",
+ "schm.filter_lost": "Chưa áp dụng bộ lọc, không có cột {k}",
  "schm.bad_formula": "Công thức \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: cần một cột, ví dụ {f}([Area])",
  "schm.f.agg_here": "{f}: không thể dùng hàm nhóm ở đây",

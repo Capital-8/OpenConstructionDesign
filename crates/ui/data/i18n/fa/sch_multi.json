@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "دسته",
  "schm.unknown_col": "ستون ناشناخته: {k}",
+ "schm.filter_lost": "فیلتر اعمال نشد، ستون {k} وجود ندارد",
  "schm.bad_formula": "فرمول «{n}»: {e}",
  "schm.f.agg_arg": "{f}: یک ستون انتظار می‌رود، برای مثال {f}([Area])",
  "schm.f.agg_here": "{f}: تابع گروه را نمی‌توان اینجا به کار برد",
