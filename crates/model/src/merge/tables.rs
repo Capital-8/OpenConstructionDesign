@@ -100,8 +100,14 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("option_member", "option_id", "design_option"),
     // a linked outline edge may outlive its wall (state «source deleted»): merge-only ref
     ("boundary_link", "wall", "wall"),
+];
+
+/// References of annotations. They do not move a table in the order of a file read alone: the
+/// text hash of older releases walks the tables in that order.
+const NOTE_REFS: &[(&str, &str, &str)] = &[
     ("dim", "annot_type", "tag_type"),
     ("dim", "annot_view", "view_def"),
+    ("tag_type", "text_style", "anno_text_style"),
 ];
 
 /// References of annotations. They do not move a table in the order of a file read alone: the
@@ -133,6 +139,7 @@ pub(crate) const LOOKS: &[(&str, &str)] = &[
     ("anno", "dim_style"),
     ("anno", "text_style"),
     ("anno", "line_style"),
+    ("tag_type", "text_style"),
 ];
 
 /// "Kind + id" references in main tables and parts (kind is a table name).
