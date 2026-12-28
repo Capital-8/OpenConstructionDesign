@@ -139,6 +139,11 @@ thread_local! {
     static CACHE: RefCell<(Weak<Vec<Drawing>>, tess::Cache)> = RefCell::new((Weak::new(), tess::Cache::for_sheets()));
 }
 
+/// Another project: the lines of the list shown last go.
+pub(crate) fn forget() {
+    CACHE.with(|c| *c.borrow_mut() = (Weak::new(), tess::Cache::for_sheets()));
+}
+
 impl Placed {
     /// Viewport on the sheet.
     pub fn vp(&self) -> usize {
