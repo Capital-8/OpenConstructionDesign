@@ -277,15 +277,28 @@ pub fn rich_tooltip_reason(
 
 /// Tooltip with the spec 2.14 timing and placement: shown after `TIP_DELAY_S` of hover (at
 /// once within `TIP_REPEAT_S` of the previous one), faded in over `TIP_FADE_S`, `TIP_GAP` from
-/// the anchor and never over it. Also shown for a disabled anchor.
+/// the anchor and never over it. Also shown for a disabled anchor. A press or a key puts it away
+/// until the pointer comes back.
 fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
     use crate::ctx_tips::{tip_delay, tip_rect_dir, TIP_FADE_S};
     let ctx = &resp.ctx;
     let now = ctx.input(|i| i.time);
     let start_key = resp.id.with("ddc.tip.start");
     let last_key = egui::Id::new("ddc.tip.last_shown");
-    let over = resp.hovered() || (resp.contains_pointer() && !ctx.input(|i| i.pointer.any_down()));
-    if !over {
+    let shut_key = resp.id.with("ddc.tip.shut");
+    let here = resp.hovered() || resp.contains_pointer();
+    let used = here && ctx.input(|i| {
+        i.pointer.any_down() || i.pointer.any_pressed() || i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+    });
+    let shut = ctx.data_mut(|d| {
+        if used {
+            d.insert_temp(shut_key, true);
+        } else if !here {
+            d.remove_temp::<bool>(shut_key);
+        }
+        d.get_temp::<bool>(shut_key).is_some()
+    });
+    if !here || shut {
         if ctx.data_mut(|d| d.get_temp::<f64>(start_key)).is_some() {
             ctx.data_mut(|d| d.remove_temp::<f64>(start_key));
             // rearm the fade for the next show
@@ -797,6 +810,46 @@ mod tip_tests {
             out.push(ctx.memory(|m| m.area_rect(tip_id.get())));
         }
         (anchor, out)
+    }
+
+    #[test]
+    fn a_click_or_a_key_puts_the_tooltip_away_until_the_pointer_comes_back() {
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let press = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let key = egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        for by_key in [false, true] {
+            let ctx = crate::theme::headless_ctx();
+            let mut at = egui::Pos2::ZERO;
+            let mut frame = |t: f64, events: &dyn Fn(egui::Pos2) -> Vec<egui::Event>| -> bool {
+                let input = egui::RawInput { events: events(at), time: Some(t), ..Default::default() };
+                let out = ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let r = ui.button("anchor");
+                        at = r.rect.center();
+                        rich_tooltip(r, &th, "Title", "", "");
+                    });
+                });
+                out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "Title"))
+            };
+            let none = |_: egui::Pos2| vec![];
+            let on = |p: egui::Pos2| vec![egui::Event::PointerMoved(p)];
+            let away = |_: egui::Pos2| vec![egui::Event::PointerMoved(egui::pos2(900.0, 700.0))];
+            frame(1.0, &none);
+            frame(1.1, &on);
+            frame(1.7, &none);
+            assert!(frame(1.9, &none), "shown after the delay");
+            match by_key {
+                true => frame(2.0, &|_| vec![key.clone()]),
+                false => frame(2.0, &|p| vec![press(p, true), press(p, false)]),
+            };
+            for t in [2.1, 3.0, 4.0] {
+                assert!(!frame(t, &none), "still there at {t}, by key: {by_key}");
+            }
+            frame(5.0, &away);
+            frame(5.1, &on);
+            frame(5.7, &none);
+            assert!(frame(5.9, &none), "shown again");
+        }
     }
 
     /// Texts of the key marks both painters draw on this keyboard.
