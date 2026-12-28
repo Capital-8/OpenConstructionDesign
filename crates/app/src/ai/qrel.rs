@@ -721,7 +721,7 @@ mod tests {
                 Op { id: 4, wall: 1, cat: "door", along: 1.0, width: 0.9 },
                 Op { id: 5, wall: 2, cat: "door", along: 1.0, width: 0.9 },
             ],
-            comps: vec![Cm { id: 3, level: 1, at: (2.0, 0.0), wall: Some(1), slab: None, ceiling: None }],
+            comps: vec![Cm { id: 3, level: 1, at: (2.0, 0.0), wall: Some(1), slab: None, ceiling: None, roof: None }],
             ..Rel::default()
         };
         let f = run_relations(&r, &q("wall:1", "hosts")).unwrap();
