@@ -13,7 +13,8 @@
   ],
   "stage": "M1",
   "context": [
-   "opening"
+   "door",
+   "window"
   ]
  },
  {
@@ -30,7 +31,8 @@
   ],
   "stage": "M1",
   "context": [
-   "opening"
+   "door",
+   "window"
   ]
  }
 ]
