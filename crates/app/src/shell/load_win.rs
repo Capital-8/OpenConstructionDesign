@@ -836,6 +836,34 @@ mod tests {
         assert_eq!(end_lines(&a.sh.cat, &empty), vec![a.sh.cat.t("load.done.clean")]);
     }
 
+    /// The summary must not be taken from the model the file is about to replace.
+    #[test]
+    fn an_open_ends_only_with_its_own_model_in_place() {
+        let path = std::env::temp_dir().join(format!("ddc_load_end_{}.ddc", std::process::id()));
+        let mut src = crate::layout_contract::app_in(Lang::En);
+        src.ed.replace_model(crate::help::sample::build(true).unwrap()).unwrap();
+        src.ed.save_project_as(&path).unwrap();
+        let want = crate::open::summary::from_model(&src.ed.model, "").native_total();
+        assert!(want > 0);
+        drop(src);
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let id = egui::Id::new(("ddc.dialog", KEY));
+        a.project_ui.open_request = Some(path.clone());
+        let t = Instant::now();
+        while a.chrome.load.end.is_none() {
+            assert!(t.elapsed() < Duration::from_secs(60), "the open never ended");
+            std::thread::sleep(Duration::from_millis(5));
+            let mut f = |ctx: &egui::Context| {
+                crate::project_ui::frame(&mut a, ctx);
+                window(&mut a, ctx);
+            };
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+        }
+        assert_eq!(crate::open::summary::from_model(&a.ed.model, "").native_total(), want);
+        let _ = std::fs::remove_file(path);
+    }
+
     #[test]
     fn done_closes_by_itself_failed_waits_for_the_user() {
         let t0 = Instant::now();
