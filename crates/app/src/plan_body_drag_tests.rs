@@ -516,3 +516,50 @@ fn snap_marks_appear_only_while_something_is_drawn() {
         );
     }
 }
+
+impl Rig {
+    fn click(&mut self, x: f64, y: f64) {
+        let p = self.at(x, y);
+        self.move_to(p);
+        self.button(p, true);
+        self.release(p);
+    }
+}
+
+#[test]
+fn an_arc_wall_is_picked_on_its_arc_and_not_on_its_chord() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    let id = r.ed.walls[0].id;
+    // from (0, 2) to (4, 2) through (2, 1)
+    r.ed.model.set_wall_bulge(id, 0.5).unwrap();
+    r.ed.reload().unwrap();
+    r.frame(vec![]);
+    r.click(2.0, 1.0);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(id)]);
+    r.click(2.0, 2.0);
+    assert!(r.ed.selection.is_empty(), "the empty chord took {:?}", r.ed.selection);
+}
+
+#[test]
+fn a_selection_box_starts_inside_a_room() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    closed_room(&mut r);
+    let below = r.ed.walls[1].id;
+    let before = r.starts();
+    r.drag((3.2, 0.5), (1.0, 0.0));
+    assert!(r.ed.selection.contains(&Sel::Wall(below)), "{:?}", r.ed.selection);
+    assert_eq!(r.starts(), before);
+}
+
+#[test]
+fn a_drag_on_a_selected_wall_moves_it_and_draws_no_box_in_a_room() {
+    let mut r = Rig::new(Scheme::Pro, 1);
+    closed_room(&mut r);
+    let id = r.ed.walls[0].id;
+    r.ed.selection = vec![Sel::Wall(id)];
+    r.frame(vec![]);
+    let y = r.starts()[0].1;
+    r.drag((1.0, 2.0), (1.0, 1.5));
+    assert!((r.starts()[0].1 - y).abs() > 0.3, "the wall stayed");
+    assert_eq!(r.ed.selection, vec![Sel::Wall(id)]);
+}
