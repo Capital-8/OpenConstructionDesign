@@ -27,3 +27,5 @@ Ein Planblatt ist eine Zeichnungsseite im Standardformat (A0-A4, ANSI A-E), auf 
 - Doppelklick auf eine Zelle des Plankopfs setzt ihren Wert für dieses Planblatt. Werte, die für alle Planblätter gelten, stammen aus [[cmd:mgr.project_info]].
 - Langer Text in einer Liste wird innerhalb seiner Spalte umbrochen. Eine Liste wird innerhalb des Rahmens in Spalten geteilt. Passen die Zeilen dennoch nicht, nennt das Planblatt, wie viele nicht angezeigt werden, und die Symbolleiste sowie der Druckbericht warnen.
 - Schnittmarken in Grundrissen zeigen Ansichtsnummer und Planblattnummer und aktualisieren sich bei der Neunummerierung von Planblättern.
+- „Neue abhängige Ansicht“ im Menü eines Grundrisses im Projektbrowser erzeugt einen Teil dieses Grundrisses mit eigenem Zuschnitt zum Platzieren auf einem Plan.
+- „Beschriftung über den Zuschnitt“ im Fenster der Ansichtsgrafik lässt Maße, Kennzeichnungen und Notizen um eine Strecke auf dem Papier über den Zuschnitt hinausragen.

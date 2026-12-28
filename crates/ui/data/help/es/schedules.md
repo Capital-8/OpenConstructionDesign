@@ -22,3 +22,4 @@ Una tabla de planificación es una vista de datos en vivo del modelo: las filas 
 - Las mediciones provienen de la geometría real: se tienen en cuenta capas, huecos y cortes.
 - Las columnas de muros incluyen longitud, altura, espesor, área en planta y área lateral.
 - ¿Necesitas condiciones ("puertas de más de 900")? Usa una consulta: [[topic:query_bulk]].
+- Un filtro, agrupación u orden por una columna que no se muestra sigue aplicándose, también en las hojas y en Excel.

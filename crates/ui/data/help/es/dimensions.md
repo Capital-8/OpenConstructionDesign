@@ -24,3 +24,5 @@ Las cotas son permanentes (una anotación de la vista) o temporales (se muestran
 - Unidades y precisión: [[topic:units]]; puedes escribir `3500`, `3.5m`, `12'6"`.
 - Las cotas se ajustan a las rejillas de ejes y a las caras de los muros: usa `Tab` para alternar entre ellas.
 - Las cotas temporales muestran las distancias a los muros y ejes vecinos mientras colocas un elemento.
+- Un estilo de cota (altura del texto, extremos, líneas auxiliares, unidad, redondeo, color) se define en las propiedades de una cota seleccionada; `Shift+clic` selecciona más cotas, y un cambio en el estilo cambia todas las que lo tienen.
+- «Cotas nuevas» en las opciones de una herramienta de cota fija el estilo de las siguientes; «Cotas exteriores» en las propiedades de una planta o sección da estilo a las cadenas que la vista dibuja sola.

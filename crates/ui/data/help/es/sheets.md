@@ -27,3 +27,5 @@ Una hoja es una página de dibujo de tamaño estándar (A0-A4, ANSI A-E) en la q
 - Haz doble clic en una celda del cajetín para definir su valor en esta hoja. Los valores comunes a todas las hojas provienen de [[cmd:mgr.project_info]].
 - El texto largo de una tabla de planificación se ajusta dentro de su columna. Una tabla de planificación se divide en columnas dentro del marco. Si aun así las filas no caben, la hoja indica cuántas no se muestran, y la barra de herramientas y el informe de impresión lo advierten.
 - Las marcas de sección en las plantas muestran el número de vista y el número de hoja y se actualizan al renumerar las hojas.
+- «Nueva vista dependiente» en el menú de una planta en el navegador del proyecto crea una parte de esa planta con su propia región de recorte para colocarla en una hoja.
+- «Anotaciones fuera del recorte» en la ventana de gráficos de vista permite que cotas, etiquetas y notas sobresalgan de la región de recorte una distancia sobre el papel.
