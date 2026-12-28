@@ -302,6 +302,8 @@ impl Model {
     }
 
     fn apply_edits_with(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
+        let levels = edits.iter().any(|e| matches!(e, Edit::Level { .. }));
+        let mut ports = if levels { crate::level_services::ports(self)? } else { vec![] };
         self.op("wall_bulk_edit", |db| {
             let mut seen = HashSet::new();
             let mut news: Vec<(&str, &str, i64)> = vec![];
@@ -432,6 +434,7 @@ impl Model {
                         changed(n, "level", *id)?;
                         inv = inv.then(crate::constraints::propagate_levels(db, *id)?);
                         inv = crate::level_follow::follow(db, &before, inv)?;
+                        inv = crate::level_services::follow(db, &before, &mut ports, inv)?;
                     }
                     Edit::NewLevel { name, elevation } => {
                         exec(
