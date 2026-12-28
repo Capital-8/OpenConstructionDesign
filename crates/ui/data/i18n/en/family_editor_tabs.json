@@ -169,6 +169,7 @@
  "fe.host.no_kind": "“{family}” does not go there: {takes}",
  "fe.host.no_same": "It is on this host already",
  "fe.host.no_place": "There is no place for it on this host",
+ "fe.host.no_group": "Group members cannot go to a host outside the group: ungroup first",
  "fe.drag.determined": "Plane {name} is determined by constraints and cannot move: {list}",
  "fe.drag.planes": "reference planes",
  "fe.drag.hint": "Drag to change {name} or type a number; arrow keys step, Esc returns",

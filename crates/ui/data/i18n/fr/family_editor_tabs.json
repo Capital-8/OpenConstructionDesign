@@ -169,6 +169,7 @@
  "fe.host.no_kind": "« {family} » ne peut pas aller là : {takes}",
  "fe.host.no_same": "L’élément est déjà sur cet hôte",
  "fe.host.no_place": "Il n’y a pas de place pour cet élément sur cet hôte",
+ "fe.host.no_group": "Les éléments d’un groupe ne peuvent pas aller sur un hôte extérieur au groupe : dégroupez d’abord",
  "fe.drag.determined": "Le plan {name} est déterminé par des contraintes et ne peut pas bouger : {list}",
  "fe.drag.planes": "plans de référence",
  "fe.drag.hint": "Glissez pour modifier {name} ou tapez un nombre ; flèches par pas, Échap annule",

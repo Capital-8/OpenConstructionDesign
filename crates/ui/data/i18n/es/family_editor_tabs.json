@@ -169,6 +169,7 @@
  "fe.host.no_kind": "«{family}» no se puede colocar ahí: {takes}",
  "fe.host.no_same": "Ya está en este anfitrión",
  "fe.host.no_place": "No hay sitio para este elemento en este anfitrión",
+ "fe.host.no_group": "Los elementos de un grupo no pueden pasar a un anfitrión fuera del grupo: desagrupe primero",
  "fe.drag.determined": "El plano {name} está determinado por las restricciones y no puede moverse: {list}",
  "fe.drag.planes": "planos de referencia",
  "fe.drag.hint": "Arrastre para cambiar {name} o escriba un número; flechas por pasos, Esc vuelve",
