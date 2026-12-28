@@ -8,6 +8,7 @@
  "norms.never": "Noch keine Normprüfung gelaufen.",
  "norms.clean": "Keine der {n} Regeln ist verletzt.",
  "norms.unconfirmed": "Regeln mit unbestätigter Zahl (nicht an der Quelle geprüft): {n}. Sie gelten nicht als erfüllt, bitte prüfen.",
+ "norms.no_value": "Prüfungen ohne Wert: {n}. Kein Wert eingetragen, bitte eigenen eintragen.",
  "norms.filter.error": "Fehler",
  "norms.filter.warning": "Warnungen",
  "norms.filter.info": "Hinweise",

@@ -8,6 +8,7 @@
  "norms.never": "Még nem futott normaellenőrzés.",
  "norms.clean": "A(z) {n} szabály egyike sem sérült.",
  "norms.unconfirmed": "Meg nem erősített számot használó szabályok (a forrással nem egyeztetve): {n}. Nem számítanak teljesültnek, kérjük, ellenőrizze.",
+ "norms.no_value": "Érték nélküli ellenőrzések: {n}. Nincs megadott érték, adja meg a sajátját.",
  "norms.filter.error": "Hibák",
  "norms.filter.warning": "Figyelmeztetések",
  "norms.filter.info": "Megjegyzések",

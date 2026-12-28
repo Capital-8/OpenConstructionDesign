@@ -802,34 +802,31 @@ fn uk_pack_follows_the_space_standard() {
     assert_eq!(p.dim("building.second_stair_height").unwrap().value, serde_json::json!(18.0));
 }
 
+/// Listed as waiting for the user's number, with no rule and so no check that could pass.
+fn without_number(id: &str, rules: &[&str]) -> NormPack {
+    let p = PackSet::embedded().resolve(id).unwrap();
+    for r in rules {
+        assert!(p.rules_without_number.iter().any(|x| x == r) && p.rule(r).is_none(), "{id}: {r}");
+    }
+    p
+}
+
 #[test]
-fn us_pack_is_si_after_conversion() {
-    let p = country_pack("us", &["generic", "us"], "US", 19);
-    let near = |id: &str, v: f64| {
-        let x = p.rule(id).unwrap().value.unwrap();
-        assert!((x - v).abs() < 0.002, "{id}: {x} vs {v}");
-    };
-    near("us.res.riser", 0.19685);
-    near("us.res.tread", 0.254);
-    near("us.off.riser", 0.1778);
-    near("us.res.h", 2.1336);
-    near("us.egr.off", 91.44);
-    near("us.res.corr", 0.9144);
-    // adopted editions differ: only the accessible-route width is verified
-    let verified: Vec<&str> = p.rules.iter().filter(|r| r.pack == "us" && r.verified).map(|r| r.id.as_str()).collect();
-    assert_eq!(verified, ["us.acc.corr"]);
+fn us_pack_ships_no_number_of_a_paid_model_code() {
+    let p = without_number("us", &["us.res.riser", "us.res.tread", "us.off.riser", "us.res.h", "us.egr.off", "us.res.corr"]);
+    assert!(p.dim("egress.travel_max").is_none() && p.na.contains_key("egress.travel_max"));
     assert_eq!(p.meta["units"]["display"].as_str(), Some("imperial"));
 }
 
 #[test]
 fn ua_and_kz_packs_are_standalone_hints() {
-    for (id, c, h) in [("ua", "UA", 2.5), ("kz", "KZ", 2.7)] {
+    for (id, c, h) in [("ua", "UA", 2.5)] {
         let p = country_pack(id, &["generic", id], c, 19);
         assert!(p.rules.iter().all(|r| !r.verified), "{id}: no number is checked yet");
         assert_eq!(p.rule(&format!("{id}.res.h")).unwrap().value, Some(h));
         assert!(p.rule("generic.stair.step").is_none());
     }
-    let kz = PackSet::embedded().resolve("kz").unwrap();
+    let kz = without_number("kz", &["kz.res.h", "kz.step"]);
     assert_eq!(kz.kind_of_name(crate::test_ru::ru("room_bedroom")), Some("bedroom"));
     assert_eq!(kz.kind_of_name(crate::test_ru::ru("room_bedroom_kk")), Some("bedroom"));
     let (general, ct) = (kz.dim("corridor.width_min").unwrap(), kz.dim("corridor.width_min.corridor_type").unwrap());
@@ -886,7 +883,7 @@ fn cn_pack_is_verified_against_the_standard_text_except_the_door() {
         ["cn.pub.sw", "cn.pub.corr", "cn.corr.h", "cn.stair.headroom", "cn.res.riser", "cn.res.tread", "cn.res.sw", "cn.res.h", "cn.day"]
     );
     assert!(p.rules.iter().filter(|r| r.pack == "cn").all(|r| r.verified), "read in the 2022 clause text");
-    assert!(!p.dim("door.clear_min").unwrap().verified, "the excerpt read has no door clauses");
+    assert!(p.dim("door.clear_min").is_none() && p.na.contains_key("door.clear_min"), "the excerpt read has no door clauses");
     assert_eq!(p.rule("cn.pub.corr").unwrap().value, Some(1.3));
     assert_eq!(p.rule("cn.stair.headroom").unwrap().value, Some(2.2));
     assert!(p.rule("generic.stair.headroom").is_none());
@@ -894,15 +891,9 @@ fn cn_pack_is_verified_against_the_standard_text_except_the_door() {
 }
 
 #[test]
-fn in_pack_follows_nbcs_part_f() {
-    let p = wave_pack("in", "IN", "hi", 10);
-    let r = p.rule("in.apt.sw").unwrap();
-    assert!(r.verified && r.value == Some(1.25) && r.applies.typology == ["apartment", "apartment_section"]);
-    assert_eq!(p.rule("in.house.riser").unwrap().value, Some(0.175));
-    assert_eq!(p.rule("in.off.tread").unwrap().value, Some(0.3));
-    assert_eq!(p.rule("in.egr.res").unwrap().value, Some(30.0));
-    assert!(p.rule("generic.egress.distance").is_none());
-    assert_eq!(p.dim("door.exit_clear_min").unwrap().value, serde_json::json!(1.0));
+fn in_pack_ships_no_number_of_the_priced_national_code() {
+    let p = without_number("in", &["in.apt.sw", "in.house.riser", "in.off.tread", "in.egr.res"]);
+    assert!(p.dim("door.exit_clear_min").is_none() && p.na.contains_key("door.exit_clear_min"));
 }
 
 #[test]
@@ -946,10 +937,10 @@ fn code_check_doors_guards_headroom_with_fixes() {
 }
 
 /// Packs of the largest construction markets and UI locales.
-const WORLD: [(&str, &str); 16] = [
+const WORLD: [(&str, &str); 14] = [
     ("jp", "generic"), ("kr", "generic"), ("au", "generic"), ("ca", "generic"), ("it", "eu"), ("nl", "eu"),
-    ("se", "eu"), ("tr", "generic"), ("ae", "generic"), ("sa", "generic"), ("mx", "generic"), ("ar", "generic"),
-    ("za", "generic"), ("id", "generic"), ("vn", "generic"), ("cz", "eu"),
+    ("se", "eu"), ("tr", "generic"), ("ae", "generic"), ("mx", "generic"), ("ar", "generic"),
+    ("id", "generic"), ("vn", "generic"), ("cz", "eu"),
 ];
 
 #[test]
@@ -1305,9 +1296,6 @@ fn every_shipped_row_states_where_its_number_comes_from() {
 
 #[test]
 fn an_open_number_is_marked_and_listed_as_not_passed() {
-    let p = PackSet::embedded().resolve("in").unwrap();
-    let r = p.rule("in.apt.sw").unwrap();
-    assert!(r.verified && r.status == RowStatus::Paid && rests_on_open(r, &p));
     for id in ["us", "za", "in", "sa", "de"] {
         let p = PackSet::embedded().resolve(id).unwrap();
         for r in p.rules.iter().filter(|r| r.status.open()) {
@@ -1519,10 +1507,7 @@ fn every_pack_defines_or_lists_each_stair_ramp_door_key() {
 }
 
 /// Pack rule -> the dimension holding the same limit.
-const WIRED: [(&str, &str, &str); 5] = [
-    ("us", "us.stair.riser_min", "stair.riser_min"),
-    ("us", "us.stair.headroom", "stair.headroom_min"),
-    ("us", "us.door.height", "door.height_min"),
+const WIRED: [(&str, &str, &str); 2] = [
     ("uk", "uk.step", "stair.step_rule"),
     ("ca", "ca.stair.riser_min", "stair.riser_min"),
 ];
@@ -1649,4 +1634,21 @@ fn spain_states_its_own_occupant_areas() {
 fn a_rule_reading_an_open_dim_is_marked_too() {
     let p = PackSet::embedded().resolve("de").unwrap();
     assert!(rests_on_open(p.rule("generic.access.door_width").unwrap(), &p));
+}
+
+#[test]
+fn a_check_whose_number_was_taken_out_is_listed_and_not_dropped() {
+    let set = PackSet::embedded();
+    let m = Model::open(":memory:").unwrap();
+    let mut seen = 0;
+    for id in set.ids() {
+        let p = set.resolve(id).unwrap();
+        let ctx = PackCtx { depth: 5, discipline: "*".into(), ..PackCtx::default() };
+        let rep = run_pack(&m, &p, &CheckScope::All, &ctx).unwrap();
+        for r in &p.rules_without_number {
+            seen += 1;
+            assert!(rep.no_value.contains(r) && !rep.ran.contains(r), "{id} {r}");
+        }
+    }
+    assert!(seen > 0);
 }

@@ -8,6 +8,7 @@
  "norms.never": "Kontrola podle norem ještě neproběhla.",
  "norms.clean": "Žádné z {n} pravidel není porušeno.",
  "norms.unconfirmed": "Pravidla s nepotvrzeným číslem (neověřeným podle zdroje): {n}. Nepovažují se za splněná, zkontrolujte je.",
+ "norms.no_value": "Kontroly bez hodnoty: {n}. Hodnota není zadána, zadejte vlastní.",
  "norms.filter.error": "Chyby",
  "norms.filter.warning": "Varování",
  "norms.filter.info": "Poznámky",

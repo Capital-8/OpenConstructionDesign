@@ -8,6 +8,7 @@
  "norms.never": "Er is nog geen normcontrole uitgevoerd.",
  "norms.clean": "Geen van de {n} regels wordt overtreden.",
  "norms.unconfirmed": "Regels met een onbevestigd getal (niet aan de bron getoetst): {n}. Ze tellen niet als voldaan, controleer ze.",
+ "norms.no_value": "Controles zonder waarde: {n}. Geen waarde ingevoerd, voer uw eigen waarde in.",
  "norms.filter.error": "Fouten",
  "norms.filter.warning": "Waarschuwingen",
  "norms.filter.info": "Opmerkingen",

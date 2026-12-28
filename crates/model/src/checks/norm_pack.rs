@@ -431,6 +431,9 @@ pub struct Conventions {
     pub net_share: f64,
 }
 
+/// How the note of a row starts whose number was taken out because its source is paid.
+pub const NO_NUMBER_NOTE: &str = "No number is shipped: the source is a paid standard";
+
 /// One resolved pack: its chain merged root first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NormPack {
@@ -452,6 +455,8 @@ pub struct NormPack {
     pub purpose: BTreeMap<String, String>,
     /// Dim keys and rule ids the country marks not applicable (`"na": true`), with the reason.
     pub na: BTreeMap<String, String>,
+    /// Rule ids taken out because their number is not shipped ([`NO_NUMBER_NOTE`]).
+    pub rules_without_number: Vec<String>,
 }
 
 impl NormPack {
@@ -1007,9 +1012,13 @@ impl PackSet {
         let known_kind = |k: &str| room_kinds.contains_key(k);
         let mut out_rules = vec![];
         let mut na = BTreeMap::new();
+        let mut rules_without_number = vec![];
         for (rid, v) in rules {
             if v["disabled"].as_bool() == Some(true) {
                 if v["na"] == J::Bool(true) {
+                    if s(&v, "note").starts_with(NO_NUMBER_NOTE) {
+                        rules_without_number.push(rid.clone());
+                    }
                     na.insert(rid, s(&v, "note"));
                 }
                 continue;
@@ -1120,6 +1129,7 @@ impl PackSet {
             room_kinds,
             purpose,
             na,
+            rules_without_number,
         })
     }
 }

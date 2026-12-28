@@ -8,6 +8,7 @@
  "norms.never": "No norm check has run yet.",
  "norms.clean": "None of the {n} rules is broken.",
  "norms.unconfirmed": "Rules with an unconfirmed number (not checked against the source): {n}. They do not count as passed, please check.",
+ "norms.no_value": "Checks without a value: {n}. No value entered, please enter yours.",
  "norms.filter.error": "Errors",
  "norms.filter.warning": "Warnings",
  "norms.filter.info": "Notes",

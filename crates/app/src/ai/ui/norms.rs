@@ -57,6 +57,8 @@ pub struct Norms {
     failed: bool,
     /// Rules that ran on an unconfirmed number: said so, never counted as passed.
     open: usize,
+    /// Checks of the chosen pack that have no number.
+    no_value: usize,
     rules: Vec<NormRule>,
     /// Why the shipped pack did not load; shown instead of an empty, clean-looking list.
     load_error: Option<String>,
@@ -205,6 +207,7 @@ impl Norms {
             }
             None => run_norms(m, &self.rules, &CheckScope::All),
         };
+        self.no_value = 0;
         // only rules that ran: one skipped for typology or region is not counted
         self.open = self.chosen.as_ref().map_or(0, |p| {
             let ctx = PackCtx {
@@ -213,6 +216,7 @@ impl Norms {
                 ..PackCtx::default()
             };
             run_pack(m, p, &CheckScope::All, &ctx).map_or(0, |r| {
+                self.no_value = r.no_value.len();
                 r.unconfirmed.iter().filter(|id| self.rules.iter().any(|x| &x.def.id == *id)).count()
             })
         });
@@ -375,6 +379,9 @@ pub(crate) fn view(
     }
     if nm.open > 0 {
         kit::warn_note(ui, th, &cat.tf("norms.unconfirmed", &[("n", &nm.open.to_string())]));
+    }
+    if nm.no_value > 0 {
+        kit::warn_note(ui, th, &cat.tf("norms.no_value", &[("n", &nm.no_value.to_string())]));
     }
     if nm.findings.is_empty() {
         let n = nm.rules.len().saturating_sub(nm.open);

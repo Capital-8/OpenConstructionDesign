@@ -8,6 +8,7 @@
  "norms.never": "Nessuna verifica di norma è ancora stata eseguita.",
  "norms.clean": "Nessuna delle {n} regole è violata.",
  "norms.unconfirmed": "Regole con un numero non confermato (non verificato sulla fonte): {n}. Non valgono come superate, controllare.",
+ "norms.no_value": "Controlli senza valore: {n}. Nessun valore inserito, inserire il proprio.",
  "norms.filter.error": "Errori",
  "norms.filter.warning": "Avvisi",
  "norms.filter.info": "Note",

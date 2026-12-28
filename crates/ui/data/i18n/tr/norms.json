@@ -8,6 +8,7 @@
  "norms.never": "Henüz norm kontrolü çalıştırılmadı.",
  "norms.clean": "{n} kuralın hiçbiri ihlal edilmiyor.",
  "norms.unconfirmed": "Doğrulanmamış sayı kullanan kurallar (kaynaktan kontrol edilmedi): {n}. Geçti sayılmaz, lütfen kontrol edin.",
+ "norms.no_value": "Değeri olmayan kontroller: {n}. Değer girilmedi, lütfen kendi değerinizi girin.",
  "norms.filter.error": "Hatalar",
  "norms.filter.warning": "Uyarılar",
  "norms.filter.info": "Notlar",

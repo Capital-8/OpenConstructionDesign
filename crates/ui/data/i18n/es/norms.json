@@ -8,6 +8,7 @@
  "norms.never": "Aún no se ha ejecutado ninguna comprobación de norma.",
  "norms.clean": "Ninguna de las {n} reglas se incumple.",
  "norms.unconfirmed": "Reglas con un número sin confirmar (no cotejado con la fuente): {n}. No cuentan como superadas, compruébelas.",
+ "norms.no_value": "Comprobaciones sin valor: {n}. No se ha introducido ningún valor, introduzca el suyo.",
  "norms.filter.error": "Errores",
  "norms.filter.warning": "Advertencias",
  "norms.filter.info": "Notas",

@@ -473,6 +473,10 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("advice", &json!(rep.findings.len() - rep.hard().count()));
     o.put("rules_ran", &json!(rep.ran));
     o.put("rules_unconfirmed", &json!(rep.unconfirmed));
+    if !rep.no_value.is_empty() {
+        o.put("rules_without_value", &json!(rep.no_value));
+        o.put("without_value_note", &json!("no value entered, please enter yours: these checks judged nothing and are not passed"));
+    }
     let skipped: Vec<J> = rep.skipped.iter().map(|(id, why)| json!({"rule": id, "why": why})).collect();
     o.put("rules_skipped", &json!(skipped));
     let items: Vec<J> = rep

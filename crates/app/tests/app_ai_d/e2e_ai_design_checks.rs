@@ -303,34 +303,13 @@ fn rooms_over_their_occupancy_are_found_with_exits_and_door_width() {
     let before = live_hash(&ed.model);
     let r = results(&mut ed, vec![("norms_check", json!({"pack": "us", "discipline": "fire"}))]);
     assert!(!r[0].1, "{:?}", r[0]);
-    let f = findings(&r[0].0, "generic.egress.occupancy");
-    let of = |room: i64, what: &str| -> Vec<&J> {
-        f.iter().copied().filter(|x| x["refs"][0] == format!("room:{room}") && x["what"] == what).collect()
-    };
-    let over = of(meeting, "occupants_over");
-    assert_eq!(over.len(), 1, "{f:?}");
-    let held = over[0]["required"].as_f64().unwrap();
-    assert_eq!(over[0]["measured"].as_f64(), Some(60.0));
-    assert!(held > 15.0 && held < 22.0, "about 28 m2 / 1.39 m2 a person: {held}");
-    assert!(over[0]["document"].as_str().unwrap().contains("International Building Code"), "{}", over[0]);
-    assert!(over[0]["clause"].as_str().unwrap().contains("1004.5"), "{}", over[0]);
-    assert!(over[0]["text"].as_str().unwrap().contains("60 occupants stated"), "{}", over[0]["text"]);
-    let exits = of(meeting, "exits_min");
-    assert_eq!(exits.len(), 1, "60 people need a second door over the one-exit 50: {f:?}");
-    assert_eq!((exits[0]["measured"].as_f64(), exits[0]["required"].as_f64()), (Some(1.0), Some(2.0)));
-    assert_eq!(refs_of(exits[0]), [format!("room:{meeting}"), format!("opening:{a_door}")]);
-    assert!(exits[0]["clause"].as_str().unwrap().contains("1006"), "{}", exits[0]);
-    assert_eq!(of(hall, "occupants_over").len(), 1, "{f:?}");
-    assert!(of(hall, "exits_min").is_empty(), "two doors: {f:?}");
-    let width = of(hall, "exit_width");
-    assert_eq!(width.len(), 1, "200 x 5.1 mm is more than 1.0 m of doors: {f:?}");
-    assert_eq!(width[0]["measured"].as_f64(), Some(1.0));
-    assert!(width[0]["required"].as_f64().unwrap() > 1.0);
-    assert!(f.iter().all(|x| x["refs"][0] != format!("room:{office}")), "{f:?}");
-    for x in &f {
-        assert_located(x);
-    }
-    assert_eq!(live_hash(&ed.model), before, "read only");
+    // no number of a paid model code is shipped: nothing is judged, and the answer says so
+    assert!(findings(&r[0].0, "generic.egress.occupancy").is_empty(), "{:?}", r[0]);
+    let without = r[0].0["rules_without_value"].as_array().unwrap();
+    assert!(without.iter().any(|x| x == "generic.egress.occupancy"), "{without:?}");
+    assert!(r[0].0["without_value_note"].as_str().unwrap().contains("enter yours"), "{:?}", r[0]);
+    assert_eq!(live_hash(&ed.model), before);
+    let _ = (a_door, meeting, hall, office);
 }
 
 #[test]

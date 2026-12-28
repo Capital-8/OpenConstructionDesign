@@ -8,6 +8,7 @@
  "norms.never": "Kontrola normy jeszcze nie była uruchomiona.",
  "norms.clean": "Żadna z {n} reguł nie jest naruszona.",
  "norms.unconfirmed": "Reguły z niepotwierdzoną liczbą (niesprawdzoną w źródle): {n}. Nie są uznawane za spełnione, proszę sprawdzić.",
+ "norms.no_value": "Sprawdzenia bez wartości: {n}. Nie wpisano wartości, wpisz własną.",
  "norms.filter.error": "Błędy",
  "norms.filter.warning": "Ostrzeżenia",
  "norms.filter.info": "Uwagi",

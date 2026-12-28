@@ -8,6 +8,7 @@
  "norms.never": "Ingen normkontroll er kjørt ennå.",
  "norms.clean": "Ingen av de {n} reglene er brutt.",
  "norms.unconfirmed": "Regler med et ubekreftet tall (ikke kontrollert mot kilden): {n}. De regnes ikke som bestått, kontroller dem.",
+ "norms.no_value": "Kontroller uten verdi: {n}. Ingen verdi oppgitt, oppgi din egen.",
  "norms.filter.error": "Feil",
  "norms.filter.warning": "Advarsler",
  "norms.filter.info": "Merknader",

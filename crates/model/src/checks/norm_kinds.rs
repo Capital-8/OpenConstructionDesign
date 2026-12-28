@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value as J;
 
-use super::norm_pack::{NormPack, PackCheck, PackRule, Programme};
+use super::norm_pack::{NormPack, NO_NUMBER_NOTE, PackCheck, PackRule, Programme};
 use super::norms::run_norms;
 use super::util::Within;
 use super::{CheckScope, Severity};
@@ -1330,6 +1330,8 @@ pub struct PackReport {
     pub skipped: Vec<(String, String)>,
     /// Rules that ran on an unconfirmed or paid-source number: no finding is not a pass.
     pub unconfirmed: Vec<String>,
+    /// Checks that cannot judge for lack of a shipped number: rule ids, to be entered by the user.
+    pub no_value: Vec<String>,
 }
 
 impl PackReport {
@@ -1354,6 +1356,23 @@ pub fn rests_on_open(r: &PackRule, pack: &NormPack) -> bool {
             }
             _ => false,
         }
+}
+
+/// Rules taken out for lack of a number, and live rules reading a dim that lacks one.
+fn without_value(pack: &NormPack) -> Vec<String> {
+    let lacks = |k: &str| pack.na.get(k).is_some_and(|n| n.starts_with(NO_NUMBER_NOTE));
+    let mut out = pack.rules_without_number.clone();
+    out.extend(pack.rules.iter().filter(|r| reads(r, pack, &lacks)).map(|r| r.id.clone()));
+    out
+}
+
+fn reads(r: &PackRule, pack: &NormPack, key: &dyn Fn(&str) -> bool) -> bool {
+    match &r.check {
+        PackCheck::Kind(NormKind::Dim { min_dim, max_dim, .. }) => [min_dim, max_dim].into_iter().flatten().any(|k| key(k)),
+        PackCheck::Kind(NormKind::Occupancy { .. }) => pack.na.keys().any(|k| k.starts_with("egress.") && key(k)),
+        PackCheck::Kind(NormKind::Programme { typology }) => pack.programme(typology).is_none_or(|p| p.variants.is_empty()),
+        _ => false,
+    }
 }
 
 fn skip_reason(r: &PackRule, ctx: &PackCtx, floors: usize) -> Option<&'static str> {
@@ -1427,7 +1446,7 @@ pub fn run_pack(m: &Model, pack: &NormPack, scope: &CheckScope, ctx: &PackCtx) -
         els.is_empty() && matches!(scope, CheckScope::All)
             || els.iter().any(|k| w.has(&k.0, k.1) && lvl_ok(k))
     };
-    let mut rep = PackReport::default();
+    let mut rep = PackReport { no_value: without_value(pack), ..PackReport::default() };
     for r in pack.rules(ctx.depth, &ctx.discipline) {
         if let Some(why) = skip_reason(r, ctx, floors) {
             rep.skipped.push((r.id.clone(), why.to_string()));

@@ -8,6 +8,7 @@
  "norms.never": "尚未运行规范检查。",
  "norms.clean": "{n} 条规则均未被违反。",
  "norms.unconfirmed": "使用未确认数值的规则（未对照来源核对）：{n} 条。它们不算通过，请核对。",
+ "norms.no_value": "没有数值的检查：{n}。尚未输入数值，请输入您自己的数值。",
  "norms.filter.error": "错误",
  "norms.filter.warning": "警告",
  "norms.filter.info": "备注",

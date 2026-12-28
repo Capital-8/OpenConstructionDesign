@@ -8,6 +8,7 @@
  "norms.never": "Provjera prema normi još nije pokrenuta.",
  "norms.clean": "Nijedno od {n} pravila nije prekršeno.",
  "norms.unconfirmed": "Pravila s nepotvrđenim brojem (nije provjeren prema izvoru): {n}. Ne smatraju se zadovoljenima, provjerite.",
+ "norms.no_value": "Provjere bez vrijednosti: {n}. Vrijednost nije unesena, unesite svoju.",
  "norms.filter.error": "Greške",
  "norms.filter.warning": "Upozorenja",
  "norms.filter.info": "Napomene",

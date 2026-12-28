@@ -8,6 +8,7 @@
  "norms.never": "Normitarkistusta ei ole vielä ajettu.",
  "norms.clean": "Mikään {n} säännöstä ei ole rikki.",
  "norms.unconfirmed": "Säännöt, joissa on vahvistamaton luku (ei tarkistettu lähteestä): {n}. Niitä ei lasketa läpäistyiksi, tarkista.",
+ "norms.no_value": "Tarkistuksia ilman arvoa: {n}. Arvoa ei ole annettu, anna oma arvosi.",
  "norms.filter.error": "Virheet",
  "norms.filter.warning": "Varoitukset",
  "norms.filter.info": "Huomautukset",
