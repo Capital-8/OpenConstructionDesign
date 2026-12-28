@@ -22,7 +22,8 @@ mod view_sweep;
 use std::collections::BTreeSet;
 use std::thread;
 
-use ddc_app::editor::{Editor, Sel};
+use ddc_app::editor::bodies::BodyKind;
+use ddc_app::editor::{structx, Editor, Sel};
 use ddc_app::modify_tools::{gate_for, Op};
 use ddc_app::shell::EditorApp;
 use ddc_model::{
@@ -72,6 +73,10 @@ enum Scenario {
     Project,
     Wall,
     Mixed,
+    Door,
+    Floor,
+    Roof,
+    Column,
 }
 
 impl Scenario {
@@ -81,6 +86,10 @@ impl Scenario {
             Scenario::Project => "project",
             Scenario::Wall => "project+wall",
             Scenario::Mixed => "project+mixed",
+            Scenario::Door => "project+door",
+            Scenario::Floor => "project+floor",
+            Scenario::Roof => "project+roof",
+            Scenario::Column => "project+column",
         }
     }
 }
@@ -295,6 +304,14 @@ fn app_for(sc: Scenario) -> EditorApp {
     a.ed.selection = match sc {
         Scenario::Empty | Scenario::Project => vec![],
         Scenario::Wall => first("wall").map(Sel::Wall).into_iter().collect(),
+        Scenario::Door => first("opening").map(Sel::Opening).into_iter().collect(),
+        Scenario::Floor => first("slab").map(Sel::Slab).into_iter().collect(),
+        Scenario::Roof => {
+            first("roof").map(|id| Sel::Ext(structx::ROOF_CODE, id)).into_iter().collect()
+        }
+        Scenario::Column => {
+            first("col").map(|id| Sel::Body(BodyKind::Column, id)).into_iter().collect()
+        }
         Scenario::Mixed => [
             first("wall").map(Sel::Wall),
             first("opening").map(Sel::Opening),
@@ -327,6 +344,16 @@ fn frame_with(
     t: &mut f64,
     events: Vec<egui::Event>,
 ) -> BTreeSet<String> {
+    frame_text(a, ctx, t, events).0
+}
+
+/// The windows of a frame, and what its controls and texts say with their on/off state.
+fn frame_text(
+    a: &mut EditorApp,
+    ctx: &egui::Context,
+    t: &mut f64,
+    events: Vec<egui::Event>,
+) -> (BTreeSet<String>, BTreeSet<String>) {
     *t += 0.05;
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
@@ -339,9 +366,18 @@ fn frame_with(
     };
     let out = ctx.run(input, |c| a.ui(c, None));
     let mut wins = BTreeSet::new();
+    let mut texts = BTreeSet::new();
     if let Some(u) = out.platform_output.accesskit_update {
         let root = u.tree.as_ref().map(|tr| tr.root);
         for (id, node) in u.nodes {
+            texts.insert(format!(
+                "{:?}|{:?}|{:?}|{:?}|{:?}",
+                node.role(),
+                node.label(),
+                node.value(),
+                node.toggled(),
+                node.is_selected()
+            ));
             if node.role() == accesskit::Role::Window && Some(id) != root {
                 wins.insert(node.label().unwrap_or("").to_string());
             }
@@ -350,7 +386,7 @@ fn frame_with(
     if ctx.memory(|m| m.top_modal_layer()).is_some() {
         wins.insert("<modal>".into());
     }
-    wins
+    (wins, texts)
 }
 
 // ---------------------------------------------------------------- one run
@@ -560,6 +596,125 @@ fn every_command_on_the_project_with_a_wall_selected() {
 #[test]
 fn every_command_on_the_project_with_a_mixed_selection() {
     sweep(Scenario::Mixed);
+}
+
+// ---------------------------------------------------------------- a visible answer
+
+/// Commands that draw, edit and select the model.
+const DRAW: [&str; 13] = [
+    "arch.", "str.", "struct.", "mep.", "ann.", "mod.", "edit.", "sel.", "ctx.", "mass.", "e3d.",
+    "sketch.", "elem.",
+];
+
+/// What a person sees of the state: every text and switch on screen, the message, the selection,
+/// the running tool, the view and the model.
+#[derive(PartialEq)]
+struct Seen {
+    texts: BTreeSet<String>,
+    said: (u64, usize, Option<String>),
+    selection: Vec<Sel>,
+    tool: Option<&'static str>,
+    view: (bool, Option<i64>),
+    content: u64,
+}
+
+fn seen(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64) -> Seen {
+    let texts = frame_text(a, ctx, t, vec![]).1;
+    Seen {
+        texts,
+        said: (a.ed.status_seq, a.sh.toasts.history.len(), a.ed.status.clone()),
+        selection: a.ed.selection.clone(),
+        tool: a.active_command(),
+        view: (a.view3d, a.section),
+        content: a.ed.model.content_hash().unwrap(),
+    }
+}
+
+/// `id` pressed once leaves something to see: a result or a message, never a raw catalog key.
+fn answers(id: &str, sc: Scenario) -> Option<String> {
+    let mut a = app_for(sc);
+    let ctx = new_ctx();
+    let mut t = 0.0;
+    frame(&mut a, &ctx, &mut t);
+    frame(&mut a, &ctx, &mut t);
+    let before = seen(&mut a, &ctx, &mut t);
+    if !a.run(id) {
+        return Some(format!("{}[{id}]: no handler", sc.name()));
+    }
+    frame(&mut a, &ctx, &mut t);
+    let after = seen(&mut a, &ctx, &mut t);
+    if after == before {
+        return Some(format!("{}[{id}]: nothing to see", sc.name()));
+    }
+    let raw = after.said.2.filter(|s| !s.contains(' ') && a.sh.cat.t(s) != *s);
+    raw.map(|s| format!("{}[{id}]: raw key {s}", sc.name()))
+}
+
+/// The commands with a selection of one kind are those that name a kind or can be repeated.
+fn answered(sc: Scenario, prefixes: &[&str]) {
+    isolate();
+    let reg = Registry::builtin();
+    let whole = matches!(sc, Scenario::Empty | Scenario::Project);
+    let ids: Vec<String> = swept()
+        .into_iter()
+        .filter(|id| prefixes.iter().any(|p| id.starts_with(p)))
+        .filter(|id| {
+            reg.get(id).is_some_and(|c| c.alias.is_none() && (whole || c.repeatable || !c.context.is_empty()))
+        })
+        .collect();
+    let mut bad = vec![];
+    for chunk in ids.chunks(PAR) {
+        let runs: Vec<_> = chunk
+            .iter()
+            .map(|id| {
+                let id2 = id.clone();
+                (id, on_thread(format!("{}:{id}", sc.name()), move || answers(&id2, sc)))
+            })
+            .collect();
+        for (id, h) in runs {
+            match h.join() {
+                Ok(v) => bad.extend(v),
+                Err(p) => bad.push(format!("{}[{id}]: panicked: {}", sc.name(), panic_text(&*p))),
+            }
+        }
+    }
+    eprintln!("visible answer {}: {} commands", sc.name(), ids.len());
+    assert!(bad.is_empty(), "{} without an answer:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn drawing_commands_answer_on_an_empty_project() {
+    answered(Scenario::Empty, &DRAW);
+}
+
+#[test]
+fn drawing_commands_answer_on_the_project() {
+    answered(Scenario::Project, &DRAW);
+}
+
+#[test]
+fn drawing_commands_answer_on_a_wall() {
+    answered(Scenario::Wall, &DRAW);
+}
+
+#[test]
+fn drawing_commands_answer_on_a_door() {
+    answered(Scenario::Door, &DRAW);
+}
+
+#[test]
+fn drawing_commands_answer_on_a_floor() {
+    answered(Scenario::Floor, &DRAW);
+}
+
+#[test]
+fn drawing_commands_answer_on_a_roof() {
+    answered(Scenario::Roof, &DRAW);
+}
+
+#[test]
+fn drawing_commands_answer_on_a_column() {
+    answered(Scenario::Column, &DRAW);
 }
 
 // ---------------------------------------------------------------- coverage and fixture

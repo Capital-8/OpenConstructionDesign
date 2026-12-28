@@ -594,7 +594,7 @@ mod tests {
         let reg = super::Registry::builtin();
         let ids = |k: &str| reg.contextual(k).into_iter().map(|c| c.id.as_str()).collect::<Vec<_>>();
         let mut bad = vec![];
-        for k in ["opening", "room", "anno"] {
+        for k in ["opening", "door", "window", "room", "anno"] {
             for id in ["mod.family_make", "mod.family_edit"] {
                 if ids(k).contains(&id) {
                     bad.push(format!("{k}: {id}"));
