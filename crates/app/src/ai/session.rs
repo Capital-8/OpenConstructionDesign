@@ -675,6 +675,9 @@ pub struct Core {
     /// Envelopes from `ops_propose`, waiting for the person's Apply.
     pub proposals: mcp_ops::Proposals,
     pub critic_cycles: u8,
+    /// Reviews of this turn that handed findings back, and every finding they told.
+    pub critic_rounds: u8,
+    pub critic_told: critic_hook::Seen,
     /// Findings the last critic round left open; the card shows them with the round count.
     pub critic_left: usize,
     /// Realism findings the model had before this request's first draft step; the critic does not
@@ -2182,6 +2185,8 @@ impl Core {
         }
         let mut last = None;
         self.critic_cycles = 0;
+        self.critic_rounds = 0;
+        self.critic_told.clear();
         self.critic_left = 0;
         self.critic_before = None;
         self.critic_last = None;
@@ -2871,6 +2876,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         drafts: agent_draft::AgentDrafts::default(),
         proposals: mcp_ops::Proposals::default(),
         critic_cycles: 0,
+        critic_rounds: 0,
+        critic_told: Default::default(),
         critic_left: 0,
         critic_before: None,
         critic_last: None,

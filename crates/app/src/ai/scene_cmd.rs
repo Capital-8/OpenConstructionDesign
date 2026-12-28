@@ -357,7 +357,7 @@ pub fn inner_point(p: &[P2]) -> P2 {
     best.1
 }
 
-fn seg_dist(q: P2, a: P2, b: P2) -> f64 {
+pub(super) fn seg_dist(q: P2, a: P2, b: P2) -> f64 {
     let ab = sub(b, a);
     let l2 = dot(ab, ab);
     let t = if l2 > 0.0 { (dot(sub(q, a), ab) / l2).clamp(0.0, 1.0) } else { 0.0 };
@@ -365,13 +365,13 @@ fn seg_dist(q: P2, a: P2, b: P2) -> f64 {
 }
 
 /// Inside the outline or on its edge.
-fn covers(p: &[P2], q: P2) -> bool {
+pub(super) fn covers(p: &[P2], q: P2) -> bool {
     let n = p.len();
     (0..n).any(|i| seg_dist(q, p[i], p[(i + 1) % n]) < 0.05) || strictly_inside(p, q)
 }
 
 /// Roofs of the model: id, level, the height of their plane, outline.
-fn old_roofs(m: &Model) -> Vec<(i64, i64, f64, Vec<P2>)> {
+pub(super) fn old_roofs(m: &Model) -> Vec<(i64, i64, f64, Vec<P2>)> {
     let q = "SELECT r.id, r.level, l.elevation + r.offset FROM roof r JOIN level l ON l.id=r.level ORDER BY r.id";
     let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
     let rows: Vec<(i64, i64, f64)> = match st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))) {
@@ -420,22 +420,22 @@ fn ray_hits(p: P2, d: P2, a: P2, b: P2) -> bool {
     t > 1e-6 && (-1e-9..=1.0 + 1e-9).contains(&u)
 }
 
-/// What a copy up leaves wrong, for its reply: doors of copied outer walls above the lowest
-/// storey that open into the air (an entrance copied up), and roofs the copied walls rise
-/// through or stand on. `wall_from`, `opening_from`: the highest ids before the copy.
-pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String> {
-    // (id, level, a, b, base z, top z, curved)
-    type W = (i64, i64, P2, P2, f64, f64, bool);
+/// `(id, level, a, b, base z, top z, curved)`.
+type WallRow = (i64, i64, P2, P2, f64, f64, bool);
+
+fn wall_rows(m: &Model) -> Vec<WallRow> {
     let q = "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, l.elevation + w.base_offset + w.height, COALESCE(w.bulge, 0)<>0 \
              FROM wall w JOIN level l ON l.id=w.level";
-    let walls: Vec<W> = match m.sql().prepare(q) {
-        Ok(mut st) => {
-            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?, r.get(8)?)));
-            let all: Vec<W> = rows.map(|r| r.flatten().collect()).unwrap_or_default();
-            all
-        }
-        Err(_) => return vec![],
-    };
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?, r.get(8)?)));
+    let all: Vec<WallRow> = rows.map(|r| r.flatten().collect()).unwrap_or_default();
+    all
+}
+
+/// Doors with an id above `opening_from` in outer walls above the ground floor and no floor
+/// outside: door, level, the point outside.
+pub(super) fn doors_to_air(m: &Model, opening_from: i64) -> Vec<(i64, i64, P2)> {
+    let walls = wall_rows(m);
     // the ground: the lowest wall base, a basement below 0 aside
     let Some(lowest) = walls.iter().map(|w| w.4).min_by(f64::total_cmp).map(|z| z.max(0.0)) else { return vec![] };
     let slabs = |level: i64| -> Vec<Vec<P2>> {
@@ -457,38 +457,56 @@ pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String
         };
         ids.into_iter().map(ring).filter(|r| r.len() >= 3).collect()
     };
+    let doors: Vec<(i64, i64, f64)> =
+        match m.sql().prepare("SELECT id, wall, along + width / 2 FROM opening WHERE id>?1 AND lower(kind) LIKE '%door%' ORDER BY id") {
+            Ok(mut st) => {
+                let v: Vec<(i64, i64, f64)> =
+                    st.query_map([opening_from], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map(|r| r.flatten().collect()).unwrap_or_default();
+                v
+            }
+            Err(_) => vec![],
+        };
+    let mut floors: HashMap<i64, Vec<Vec<P2>>> = HashMap::new();
     let mut out = vec![];
-    let doors: Vec<(i64, i64)> = match m.sql().prepare("SELECT id, wall FROM opening WHERE id>?1 AND lower(kind) LIKE '%door%' ORDER BY id") {
-        Ok(mut st) => {
-            let v: Vec<(i64, i64)> = st.query_map([opening_from], |r| Ok((r.get(0)?, r.get(1)?))).map(|r| r.flatten().collect()).unwrap_or_default();
-            v
-        }
-        Err(_) => vec![],
-    };
-    let names = levels(m).unwrap_or_default();
-    let name = |lv: i64| names.iter().find(|l| l.0 == lv).map_or(format!("level:{lv}"), |l| l.1.clone());
-    for (door, wall) in doors {
+    for (door, wall, along) in doors {
         // a door in a curved wall has no straight normal: not judged
         let Some(w) = walls.iter().find(|w| w.0 == wall && !w.6) else { continue };
         if w.4 < lowest + 0.5 {
             continue;
         }
         let l = dist(w.2, w.3).max(EPS);
-        let n = (-(w.3 .1 - w.2 .1) / l, (w.3 .0 - w.2 .0) / l);
-        let mid = ((w.2 .0 + w.3 .0) / 2.0, (w.2 .1 + w.3 .1) / 2.0);
-        let floors = slabs(w.1);
-        let into_air = [n, (-n.0, -n.1)].into_iter().any(|d| {
-            let p = (mid.0 + d.0 * 0.3, mid.1 + d.1 * 0.3);
+        let u = ((w.3 .0 - w.2 .0) / l, (w.3 .1 - w.2 .1) / l);
+        let n = (-u.1, u.0);
+        let at = (w.2 .0 + u.0 * along, w.2 .1 + u.1 * along);
+        let floors = floors.entry(w.1).or_insert_with(|| slabs(w.1));
+        let air = [n, (-n.0, -n.1)].into_iter().find_map(|d| {
+            let p = (at.0 + d.0 * 0.3, at.1 + d.1 * 0.3);
             let outside = !walls.iter().any(|o| o.0 != w.0 && o.1 == w.1 && ray_hits(p, d, o.2, o.3));
-            outside && !floors.iter().any(|f| covers(f, p))
+            (outside && !floors.iter().any(|f| covers(f, p))).then_some(p)
         });
-        if into_air {
-            out.push(format!(
-                "door:{door} on {:?} opens into the air from an outer wall above the ground floor: delete it or make it a window",
-                name(w.1)
-            ));
+        if let Some(p) = air {
+            out.push((door, w.1, p));
         }
     }
+    out
+}
+
+/// What a copy up leaves wrong, for its reply: doors of copied outer walls above the lowest
+/// storey that open into the air (an entrance copied up), and roofs the copied walls rise
+/// through or stand on. `wall_from`, `opening_from`: the highest ids before the copy.
+pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String> {
+    let walls = wall_rows(m);
+    let names = levels(m).unwrap_or_default();
+    let name = |lv: i64| names.iter().find(|l| l.0 == lv).map_or(format!("level:{lv}"), |l| l.1.clone());
+    let mut out: Vec<String> = doors_to_air(m, opening_from)
+        .into_iter()
+        .map(|(door, lv, _)| {
+            format!(
+                "door:{door} on {:?} opens into the air from an outer wall above the ground floor: delete it or make it a window",
+                name(lv)
+            )
+        })
+        .collect();
     for (id, lv, z, ring) in old_roofs(m) {
         let hit = walls.iter().filter(|w| w.0 > wall_from && !w.6).find(|w| {
             let mid = ((w.2 .0 + w.3 .0) / 2.0, (w.2 .1 + w.3 .1) / 2.0);

@@ -504,6 +504,31 @@ fn free_wall_ends(p: &Plan, level: i64) -> Vec<(i64, P)> {
     out
 }
 
+/// Whether a door of `level` leads from a room to the outside.
+fn has_entrance(p: &Plan, level: i64) -> bool {
+    let rooms: Vec<&Room> = p.space.rooms.iter().filter(|r| r.level == level).collect();
+    p.doors.iter().filter_map(|d| frame(d, &p.walls)).filter(|f| f.w.level == level).any(|f| {
+        let (c, off) = (f.d.along + f.d.width / 2.0, f.w.thick / 2.0 + 0.4);
+        room_at(&rooms, f.at(c, off)).is_none() != room_at(&rooms, f.at(c, -off)).is_none()
+    })
+}
+
+/// The levels a chain of stairs joins to `from`, itself included.
+fn joined_by_stairs(p: &Plan, from: i64) -> BTreeSet<i64> {
+    let mut seen = BTreeSet::from([from]);
+    let mut q = vec![from];
+    while let Some(l) = q.pop() {
+        for (a, b) in &p.stairs {
+            for (x, y) in [(*a, *b), (*b, *a)] {
+                if x == l && seen.insert(y) {
+                    q.push(y);
+                }
+            }
+        }
+    }
+    seen
+}
+
 /// Findings of one level, or of every level that has walls or rooms.
 pub fn check(p: &Plan, level: Option<i64>, min_width: f64) -> Vec<Finding> {
     let mut levels: BTreeSet<i64> = p.walls.iter().map(|w| w.level).collect();
@@ -512,18 +537,27 @@ pub fn check(p: &Plan, level: Option<i64>, min_width: f64) -> Vec<Finding> {
     if let Some(l) = level {
         levels.retain(|x| *x == l);
     }
-    // the lowest level with content is entered from outside; every other one by a stair
-    let lowest = p.levels.iter().map(|l| l.0).find(|l| all.contains(l)).or_else(|| all.iter().next().copied());
+    // the lowest level with an entrance (or with content, when none has one) is entered from
+    // outside; every other one by a chain of stairs from it
+    let order = || p.levels.iter().map(|l| l.0).filter(|l| all.contains(l));
+    let entry = order().find(|l| has_entrance(p, *l)).or_else(|| order().next()).or_else(|| all.iter().next().copied());
+    let joined = entry.map(|l| joined_by_stairs(p, l)).unwrap_or_default();
     let mut out = vec![];
     for l in levels {
         check_level(p, l, min_width, &mut out);
-        if Some(l) != lowest && !p.stairs.iter().any(|s| s.0 == l || s.1 == l) {
+        if !joined.contains(&l) {
+            let touched = p.stairs.iter().any(|s| s.0 == l || s.1 == l);
+            let text = if touched {
+                format!("no chain of stairs joins {} to {}", name_of(p, l), entry.map_or_else(String::new, |e| name_of(p, e)))
+            } else {
+                format!("{} has walls or rooms but no stair reaches it", name_of(p, l))
+            };
             out.push(Finding {
                 rule: "level_no_stair",
                 error: false,
                 level: l,
                 refs: vec![],
-                text: format!("{} has walls or rooms but no stair reaches it", name_of(p, l)),
+                text,
             });
         }
     }
@@ -591,6 +625,21 @@ mod tests {
         assert_eq!(named(&p), vec![2]);
         p.stairs = vec![(1, 2)];
         assert!(named(&p).is_empty());
+    }
+
+    #[test]
+    fn a_stair_between_two_upper_storeys_does_not_join_them_to_the_ground() {
+        let mut p = square(false);
+        for l in [2, 3] {
+            p.walls.extend(square(false).walls.into_iter().map(|w| Wl { id: w.id + 10 * l, level: l, ..w }));
+        }
+        p.levels = vec![(1, "Ground".into()), (2, "First".into()), (3, "Second".into())];
+        p.stairs = vec![(2, 3)];
+        let found: Vec<Finding> = check(&p, None, MIN_WIDTH).into_iter().filter(|f| f.rule == "level_no_stair").collect();
+        assert_eq!(found.iter().map(|f| f.level).collect::<Vec<_>>(), vec![2, 3]);
+        assert_eq!(found[0].text, "no chain of stairs joins First to Ground");
+        p.stairs.push((1, 2));
+        assert!(check(&p, None, MIN_WIDTH).iter().all(|f| f.rule != "level_no_stair"));
     }
 
     #[test]
