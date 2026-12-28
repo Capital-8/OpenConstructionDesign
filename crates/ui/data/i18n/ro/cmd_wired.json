@@ -202,7 +202,7 @@
  "whereis.ann.tag": "etichetă, extindere, marcaj, etichetă element",
  "whereis.ann.text": "notă, text de adnotare, text etichetă",
  "whereis.ann.cloud": "nor de revizie, marcaj, adnotare",
- "whereis.ann.region": "hașură, regiune umplută, umplere, umplere cu model",
+ "whereis.ann.region": "hașură, regiune umplută, umplere, umplere cu model, mască",
  "whereis.ann.detail_line": "linie, polilinie, linie de desen, linie 2D",
  "whereis.ann.spot_elev": "marcaj de nivel, marcaj de înălțime, cotă de nivel, marcaj de elevație",
  "whereis.app.history": "istoric de anulare, jurnal, listă istoric",

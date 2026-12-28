@@ -202,7 +202,7 @@
  "whereis.ann.tag": "címke, felirat, jelölés, elemcímke",
  "whereis.ann.text": "megjegyzés, jegyzetszöveg, címkeszöveg",
  "whereis.ann.cloud": "felhő-módosítás, piros jelölés, jelölés",
- "whereis.ann.region": "kitöltés, kitöltött terület, kitöltés, mintázat",
+ "whereis.ann.region": "kitöltés, kitöltött terület, kitöltés, mintázat, maszk",
  "whereis.ann.detail_line": "vonal, polivonal, rajzvonal, 2D-s vonal",
  "whereis.ann.spot_elev": "szintjelölés, magasságjelölés, pontszint, homlokzati jelölés",
  "whereis.app.history": "visszavonási előzmények, napló, előzménylista",

@@ -1460,6 +1460,45 @@ fn shade(col: Color32, paper: Color32, gray: u8) -> Color32 {
     )
 }
 
+fn is_region(a: &Anno) -> bool {
+    matches!(a.shape, AnnoShape::Region { .. })
+}
+
+/// Filled, hatched and masking regions: over the model and under dimensions, tags and axes, as on
+/// a sheet. Called before those are painted; [`draw`] paints the rest.
+pub fn draw_regions(
+    painter: &egui::Painter,
+    rect: Rect,
+    ed: &Editor,
+    t: &Tokens,
+    to_s: &dyn Fn(V2) -> Pos2,
+    view: AnnoView,
+) {
+    let its = items(ed, view);
+    let ppm = f64::from((to_s(v2(1.0, 0.0)) - to_s(v2(0.0, 0.0))).length());
+    let k = its.scale / 1000.0;
+    let pt = Paint {
+        p: painter,
+        to_s,
+        t,
+        mm_px: k * ppm,
+        k,
+    };
+    let chosen = if ed.tool_armed() { vec![] } else { anno_ids(ed) };
+    let moving = with(|s| s.drag.as_ref().filter(|d| d.view == view).map(|d| d.id));
+    for it in its.list.iter().filter(|i| is_region(&i.anno) && Some(i.anno.id) != moving) {
+        let seen = it.bbox.is_none_or(|b| {
+            let c = [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])].map(|q| to_s(p2(q)));
+            Rect::from_points(&c).intersects(rect.expand(t.spacing))
+        });
+        if seen {
+            let col = if chosen.contains(&it.anno.id) { t.accent } else { t.cut };
+            let skip = if it.hatch.1 * pt.mm_px < HATCH_MIN_PX { it.hatch.0 } else { 0 };
+            pt.strokes(&it.strokes[skip..], &it.fills, col);
+        }
+    }
+}
+
 struct Paint<'a> {
     p: &'a egui::Painter,
     to_s: &'a dyn Fn(V2) -> Pos2,
@@ -1622,7 +1661,7 @@ pub fn draw(
         ];
         Rect::from_points(&corners).intersects(rect.expand(t.spacing))
     };
-    for it in &its.list {
+    for it in its.list.iter().filter(|i| !is_region(&i.anno)) {
         if Some(it.anno.id) == editing || Some(it.anno.id) == moving_id {
             continue;
         }

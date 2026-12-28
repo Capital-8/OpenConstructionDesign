@@ -202,7 +202,7 @@
  "whereis.ann.tag": "étiquette, repère, marque, étiquette d'élément",
  "whereis.ann.text": "note, texte d'annotation, texte d'étiquette",
  "whereis.ann.cloud": "nuage de révision, marque de révision, annotation de révision",
- "whereis.ann.region": "hachure, région remplie, remplissage, motif de remplissage",
+ "whereis.ann.region": "hachure, région remplie, remplissage, motif de remplissage, masque",
  "whereis.ann.detail_line": "ligne, polyligne, ligne de détail, ligne 2D",
  "whereis.ann.spot_elev": "repère de niveau, cote de niveau, cote ponctuelle, repère d'altitude",
  "whereis.app.history": "historique des annulations, journal, liste d'historique",

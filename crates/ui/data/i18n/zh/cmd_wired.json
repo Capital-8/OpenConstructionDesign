@@ -202,7 +202,7 @@
  "whereis.ann.tag": "标签、引线注释、标记、构件标记",
  "whereis.ann.text": "备注、注释文字、标签文字",
  "whereis.ann.cloud": "修订云线、红线、标记",
- "whereis.ann.region": "填充、填充区域、图案、图案填充",
+ "whereis.ann.region": "填充、填充区域、图案、图案填充、遮罩",
  "whereis.ann.detail_line": "线、折线、详图线、二维线",
  "whereis.ann.spot_elev": "标高标记、高度标记、点标高、立面标记",
  "whereis.app.history": "撤销历史、日志、历史列表",
