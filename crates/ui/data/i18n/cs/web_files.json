@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} má {size} MB, prohlížeč přijme nejvýše {max} MB. Otevřete ho v programu pro počítač.",
  "web_files.worker_failed": "Prohlížeč nemá pro tento soubor dost paměti. Otevřete ho v programu pro počítač.",
  "web_files.ai_off": "AI vyžaduje program pro počítač nebo připojeného hostitele. Otevřete projekt tam.",
- "web_files.look": "Příprava materiálů a světla"
+ "web_files.look": "Příprava materiálů a světla",
+ "web_files.original.choose": "Vybrat originál…",
+ "web_files.original.write": "Zapsat nový soubor",
+ "web_files.original.new": "Z projektu se zapíše nový soubor IFC. Nebude v něm to, co obsahuje originál, ale tento projekt ne.",
+ "web_files.original.missing": "Stránka nemá originál {name} po ruce. Vyberte jej a vaše změny se zapíší do něj.",
+ "web_files.original.other": "{name} není soubor, ze kterého byl tento projekt otevřen, nebo se od té doby změnil.",
+ "web_files.original.cannot": "Tyto změny nelze zapsat do {name}."
 }

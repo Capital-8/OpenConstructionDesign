@@ -214,6 +214,18 @@ pub fn saving() -> bool {
     SAVE.with(|s| s.borrow().is_some())
 }
 
+/// Bytes on their way to a download: in the page they stay outside the program's own memory.
+#[cfg(target_arch = "wasm32")]
+pub type Data = js_sys::Uint8Array;
+#[cfg(not(target_arch = "wasm32"))]
+pub type Data = Vec<u8>;
+
+/// As [`download`], for bytes that are there as [`Data`].
+#[cfg(not(target_arch = "wasm32"))]
+pub fn hand(name: &str, data: Data) -> Result<(), String> {
+    download(name, &data)
+}
+
 /// Gives `bytes` to the person as the file `name`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
@@ -232,20 +244,25 @@ pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    hand(name, Data::from(bytes))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn hand(name: &str, data: Data) -> Result<(), String> {
     let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
     if !crate::file_pick::may_leave(&[ext.to_string()]) {
         return Err(crate::tr("requant.old.title", &[]));
     }
-    click(name, bytes).map_err(|e| format!("{name}: {e:?}"))
+    click(name, &data).map_err(|e| format!("{name}: {e:?}"))
 }
 
 #[cfg(target_arch = "wasm32")]
-fn click(name: &str, bytes: &[u8]) -> Result<(), wasm_bindgen::JsValue> {
+fn click(name: &str, data: &Data) -> Result<(), wasm_bindgen::JsValue> {
     use wasm_bindgen::{closure::Closure, JsCast, JsValue};
     let no = || JsValue::from_str("no page");
     let win = web_sys::window().ok_or_else(no)?;
     let doc = win.document().ok_or_else(no)?;
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+    let parts = js_sys::Array::of1(data);
     let blob = web_sys::Blob::new_with_u8_array_sequence(&parts)?;
     let url = web_sys::Url::create_object_url_with_blob(&blob)?;
     let a: web_sys::HtmlAnchorElement = doc.create_element("a")?.unchecked_into();

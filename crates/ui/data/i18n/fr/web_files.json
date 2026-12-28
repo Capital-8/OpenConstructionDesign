@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} fait {size} Mo, le navigateur accepte {max} Mo au plus. Ouvrez-le dans le programme de bureau.",
  "web_files.worker_failed": "Le navigateur n'a pas assez de mémoire pour ce fichier. Ouvrez-le dans le programme de bureau.",
  "web_files.ai_off": "L'IA a besoin du programme de bureau ou d'un hôte connecté. Ouvrez-y votre projet pour l'utiliser.",
- "web_files.look": "Préparation des matériaux et de la lumière"
+ "web_files.look": "Préparation des matériaux et de la lumière",
+ "web_files.original.choose": "Choisir l'original…",
+ "web_files.original.write": "Écrire un nouveau fichier",
+ "web_files.original.new": "Un nouveau fichier IFC est écrit à partir du projet. Ce que l'original contient et que ce projet n'a pas n'y figure pas.",
+ "web_files.original.missing": "La page n'a pas l'original {name} sous la main. Choisissez-le et vos modifications y seront écrites.",
+ "web_files.original.other": "{name} n'est pas le fichier à partir duquel ce projet a été ouvert, ou il a changé depuis.",
+ "web_files.original.cannot": "Ces modifications ne peuvent pas être écrites dans {name}."
 }

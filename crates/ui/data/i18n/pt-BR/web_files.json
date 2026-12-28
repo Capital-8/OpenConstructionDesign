@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} tem {size} MB, o navegador aceita no máximo {max} MB. Abra-o no programa para computador.",
  "web_files.worker_failed": "O navegador não tem memória suficiente para este arquivo. Abra-o no programa para computador.",
  "web_files.ai_off": "A IA precisa do programa para computador ou de um servidor conectado. Abra seu projeto lá.",
- "web_files.look": "Preparando materiais e luz"
+ "web_files.look": "Preparando materiais e luz",
+ "web_files.original.choose": "Escolher o original…",
+ "web_files.original.write": "Gravar um novo arquivo",
+ "web_files.original.new": "Um novo arquivo IFC é gravado a partir do projeto. O que o original contém e este projeto não, não estará nele.",
+ "web_files.original.missing": "A página não tem o original {name} à mão. Escolha-o e suas alterações serão gravadas nele.",
+ "web_files.original.other": "{name} não é o arquivo do qual este projeto foi aberto, ou mudou desde então.",
+ "web_files.original.cannot": "Estas alterações não podem ser gravadas em {name}."
 }

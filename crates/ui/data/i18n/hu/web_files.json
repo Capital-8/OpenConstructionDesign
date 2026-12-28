@@ -5,5 +5,11 @@
  "web_files.too_big": "A(z) {name} mérete {size} MB, a böngésző legfeljebb {max} MB-ot fogad. Nyissa meg az asztali programban.",
  "web_files.worker_failed": "A böngészőnek kevés a memóriája ehhez a fájlhoz. Nyissa meg az asztali programban.",
  "web_files.ai_off": "Az MI-hez az asztali program vagy egy csatlakoztatott kiszolgáló kell. Nyissa meg ott a projektjét.",
- "web_files.look": "Anyagok és fény előkészítése"
+ "web_files.look": "Anyagok és fény előkészítése",
+ "web_files.original.choose": "Eredeti kiválasztása…",
+ "web_files.original.write": "Új fájl írása",
+ "web_files.original.new": "A projektből új IFC-fájl készül. Nem lesz benne az, amit az eredeti tartalmaz, de ez a projekt nem.",
+ "web_files.original.missing": "Az eredeti {name} nem áll az oldal rendelkezésére. Válassza ki, és a módosításai abba kerülnek.",
+ "web_files.original.other": "A(z) {name} nem az a fájl, amelyből ezt a projektet megnyitották, vagy azóta megváltozott.",
+ "web_files.original.cannot": "Ezek a módosítások nem írhatók ebbe a fájlba: {name}."
 }

@@ -4007,6 +4007,34 @@ fn closing_note_probe(lang: Lang) {
     }
 }
 
+fn web_new_file(lang: Lang) {
+    use crate::save::web::{layout_ask, Why};
+    let cat = Catalog::new(lang);
+    for why in [Why::Missing, Why::Other, Why::Cannot] {
+        let mut app = app_neutral(lang);
+        let mut first = Some(why.clone());
+        let p = probe("save.web_new", |ctx| {
+            layout_ask(&mut app, ctx, first.take());
+        });
+        let tag = format!("save.web_new {lang:?} {why:?}");
+        assert_contract(&tag, &p, false);
+        assert_language(&tag, &p, lang);
+        assert_narrow(&tag, &p);
+        let mut want = vec![cat.t("dlg.cancel"), cat.t("web_files.original.write")];
+        if why != Why::Cannot {
+            want.insert(0, cat.t("web_files.original.choose"));
+        }
+        assert_footer(&tag, &p, &want);
+        for (key, stays) in [(egui::Key::Enter, true), (egui::Key::Escape, false)] {
+            let mut app = app_neutral(lang);
+            let (mut first, mut shown) = (Some(why.clone()), false);
+            pressed(key, |ctx| shown = layout_ask(&mut app, ctx, first.take()));
+            assert_eq!(shown, stays, "{tag}: {key:?}");
+            assert!(!crate::web_files::saving(), "{tag}: {key:?} wrote a file");
+        }
+    }
+}
+
 fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);
@@ -4155,6 +4183,7 @@ fn blocking_both(lang: Lang) {
 en_ru!(template_delete_both, template_delete_en, template_delete_ru);
 en_ru!(unsaved_ask, unsaved_ask_en, unsaved_ask_ru);
 en_ru!(closing_note_probe, closing_note_en, closing_note_ru);
+en_ru!(web_new_file, web_new_file_en, web_new_file_ru);
 en_ru!(save_failed_all, save_failed_en, save_failed_ru);
 en_ru!(damaged_all, damaged_file_en, damaged_file_ru);
 en_ru!(changed_figures, changed_figures_en, changed_figures_ru);

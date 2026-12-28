@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} is {size} MB, de browser neemt hoogstens {max} MB aan. Open het in het desktopprogramma.",
  "web_files.worker_failed": "De browser heeft te weinig geheugen voor dit bestand. Open het in het desktopprogramma.",
  "web_files.ai_off": "AI heeft het desktopprogramma of een verbonden host nodig. Open uw project daar.",
- "web_files.look": "Materialen en licht voorbereiden"
+ "web_files.look": "Materialen en licht voorbereiden",
+ "web_files.original.choose": "Origineel kiezen…",
+ "web_files.original.write": "Nieuw bestand schrijven",
+ "web_files.original.new": "Vanuit het project wordt een nieuw IFC-bestand geschreven. Wat het origineel bevat en dit project niet, staat er niet in.",
+ "web_files.original.missing": "De pagina heeft het origineel {name} niet bij de hand. Kies het en uw wijzigingen komen erin.",
+ "web_files.original.other": "{name} is niet het bestand waaruit dit project is geopend, of het is sindsdien gewijzigd.",
+ "web_files.original.cannot": "Deze wijzigingen kunnen niet in {name} worden geschreven."
 }

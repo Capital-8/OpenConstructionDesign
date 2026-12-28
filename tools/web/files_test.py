@@ -184,6 +184,9 @@ def a_model_file_comes_in(p):
         p.command("Export IFC", 500)
     ifc = TMP / "house.ifc"
     d.value.save_as(ifc)
+    # a line the editor's model has no place for: a save must hand it back
+    head, end, tail = ifc.read_text(encoding="utf-8").rpartition("ENDSEC;")
+    ifc.write_bytes(f"{head}#900001=IFCPERSON($,'Kept by the save',$,$,$,$,$,$);\n{end}{tail}".encode())
     p.open("?new")
     p.g.mouse.click(894, 487)  # Discard: the drawn walls were kept, the next page offers them
     p.g.wait_for_timeout(1500)
@@ -196,11 +199,16 @@ def a_model_file_comes_in(p):
     got = p.model()[0]["wall"]
     p.g.wait_for_timeout(2000)
     p.shot("ifc_open")
+    with p.g.expect_download(timeout=120_000) as d:
+        p.command("Export IFC", 500)
+    back = TMP / "house-back.ifc"
+    d.value.save_as(back)
+    kept = d.value.suggested_filename == "house-edited.ifc" and back.read_bytes() == ifc.read_bytes()
     p.open("?new")
     drop(p, "house.ifc", ifc.read_text(encoding="utf-8"))
     dropped = p.until(lambda: p.model()[0]["wall"] > 0) and p.model()[0]["wall"] == got
     p.shot("ifc_drop")
-    return chosen and dropped, [f"{walls} walls out, {got} in, dropped {dropped}"]
+    return chosen and kept and dropped, [f"{walls} walls out, {got} in, original kept {kept}, dropped {dropped}"]
 
 
 def a_drawing_comes_in(p):

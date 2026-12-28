@@ -17,6 +17,7 @@ pub mod job;
 pub mod patch;
 pub mod pill;
 pub mod report;
+pub(crate) mod web;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -90,6 +91,8 @@ pub struct State {
     confirm_writes: bool,
     /// An empty model was refused over a file with content: the offer to replace or save as.
     pub(crate) refusal: Option<Refusal>,
+    /// The browser asks before it writes a new file instead of patching the original.
+    pub(crate) web_ask: Option<web::Ask>,
     /// Ctrl+S chose this `.ddc` by itself; its toast offers another place.
     first_ddc: Option<PathBuf>,
     /// `src_target` changed since the last `.ddc` save: written silently on close.
@@ -245,7 +248,7 @@ fn resolve(a: &EditorApp) -> Option<Resolved> {
 
 pub(crate) fn save_ifc(a: &mut EditorApp) {
     if crate::web_files::in_browser() {
-        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+        return web::save(a);
     }
     if a.save.running.is_some() {
         a.save.queued = true;
@@ -278,7 +281,7 @@ fn with_ifc_ext(p: PathBuf) -> PathBuf {
 
 fn save_ifc_as(a: &mut EditorApp) {
     if crate::web_files::in_browser() {
-        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+        return web::save(a);
     }
     ask_path(a, save_ifc_as_to);
 }
@@ -321,7 +324,7 @@ pub(crate) fn save_ifc_as_to(a: &mut EditorApp, path: PathBuf) {
 /// `data.export_ifc`: asks for a file and exports a copy; the Save target stays as it was.
 fn export_ifc_copy(a: &mut EditorApp) {
     if crate::web_files::in_browser() {
-        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+        return web::save(a);
     }
     if a.save.running.is_some() {
         status(a, "job.busy");
@@ -1073,6 +1076,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     confirm_card(a, ctx);
     refusal_card(a, ctx);
     closing_note(a, ctx);
+    web::window(a, ctx);
 }
 
 #[cfg(test)]

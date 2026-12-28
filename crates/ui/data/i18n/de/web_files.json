@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} hat {size} MB, der Browser nimmt höchstens {max} MB. Öffnen Sie die Datei im Desktop-Programm.",
  "web_files.worker_failed": "Der Browser hat zu wenig Speicher für diese Datei. Öffnen Sie sie im Desktop-Programm.",
  "web_files.ai_off": "KI braucht das Desktop-Programm oder einen verbundenen Host. Öffnen Sie Ihr Projekt dort.",
- "web_files.look": "Materialien und Licht werden vorbereitet"
+ "web_files.look": "Materialien und Licht werden vorbereitet",
+ "web_files.original.choose": "Original auswählen…",
+ "web_files.original.write": "Neue Datei schreiben",
+ "web_files.original.new": "Aus dem Projekt wird eine neue IFC-Datei geschrieben. Was das Original enthält und dieses Projekt nicht, fehlt darin.",
+ "web_files.original.missing": "Die Seite hat das Original {name} nicht zur Hand. Wählen Sie es aus, dann kommen Ihre Änderungen hinein.",
+ "web_files.original.other": "{name} ist nicht die Datei, aus der dieses Projekt geöffnet wurde, oder sie wurde seitdem geändert.",
+ "web_files.original.cannot": "Diese Änderungen lassen sich nicht in {name} schreiben."
 }

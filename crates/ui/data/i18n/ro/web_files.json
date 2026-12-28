@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} are {size} MB, browserul acceptă cel mult {max} MB. Deschideți-l în programul desktop.",
  "web_files.worker_failed": "Browserul nu are destulă memorie pentru acest fișier. Deschideți-l în programul desktop.",
  "web_files.ai_off": "IA are nevoie de programul desktop sau de o gazdă conectată. Deschideți acolo proiectul.",
- "web_files.look": "Se pregătesc materialele și lumina"
+ "web_files.look": "Se pregătesc materialele și lumina",
+ "web_files.original.choose": "Alegeți originalul…",
+ "web_files.original.write": "Scrie un fișier nou",
+ "web_files.original.new": "Din proiect se scrie un fișier IFC nou. Ce conține originalul și acest proiect nu are nu va fi în el.",
+ "web_files.original.missing": "Pagina nu are la îndemână originalul {name}. Alegeți-l, iar modificările se scriu în el.",
+ "web_files.original.other": "{name} nu este fișierul din care a fost deschis acest proiect sau s-a schimbat între timp.",
+ "web_files.original.cannot": "Aceste modificări nu pot fi scrise în {name}."
 }

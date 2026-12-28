@@ -26,6 +26,12 @@ Left out in the browser, because a web page cannot do them or should not:
 - the converters for closed formats that run as separate programs
 - the system clipboard; copy and paste work inside the editor
 
+Saving an opened IFC puts the edits into the original, as on the desktop, so data the editor does
+not hold stays in the file. The page needs the original for it: the file chosen since the page was
+loaded, up to 1 GB. A reloaded page, an opened `.ddc` or a project from a host has none; the editor
+then asks to choose the original again or to write a new file, before anything is downloaded.
+The commands that name an IFC version always write a new file.
+
 Unsaved work survives a closed tab or a crash: before every save to the ERP, and when the tab is
 hidden, the editor keeps one copy per project in the browser's IndexedDB (at most 32 MiB, 30 days).
 The ERP taking the draft removes the copy. At the next open the editor asks "Restore unsaved
