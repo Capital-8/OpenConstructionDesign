@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} Elemente: Längen von Zoll in Meter umgerechnet",
  "io.w.ifcImpFeet": "{n} Elemente: Längen von Fuß in Meter umgerechnet",
  "io.w.ifcImpByHeight": "{n} {class}: in keinem Geschoss der Datei, nach Höhe einem Geschoss zugeordnet",
+ "io.w.ifcImpClassesLeft": "In der Datei gewählte IFC-Klassen wurden nicht übernommen, dieses Projekt hat Bauteile oder eine eigene Wahl: {list}",
  "io.w.ifcImpPhaseLine": "{n} Elemente: {how}",
  "io.w.ifcImpOpenJoints": "{n} Stellen: Rohr- oder Kanalstränge treffen in der Datei ohne Formstück aufeinander, als getrennte Stränge mit offener Verbindung und ohne ergänzten Bogen beibehalten (um zwei zu verbinden, deren Eigenschaft {property} leeren)",
  "io.w.ifcImpStatusIn": "Status {status} in der Datei",

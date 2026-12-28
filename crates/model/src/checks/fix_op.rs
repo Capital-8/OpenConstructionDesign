@@ -29,6 +29,9 @@ pub enum FixParamType {
     Area,
     Volume,
     YesNo,
+    Angle,
+    Material,
+    Reference,
 }
 
 impl From<ParamType> for FixParamType {
@@ -41,6 +44,9 @@ impl From<ParamType> for FixParamType {
             ParamType::Area => Self::Area,
             ParamType::Volume => Self::Volume,
             ParamType::YesNo => Self::YesNo,
+            ParamType::Angle => Self::Angle,
+            ParamType::Material => Self::Material,
+            ParamType::Reference => Self::Reference,
         }
     }
 }
@@ -55,6 +61,9 @@ impl From<FixParamType> for ParamType {
             FixParamType::Area => Self::Area,
             FixParamType::Volume => Self::Volume,
             FixParamType::YesNo => Self::YesNo,
+            FixParamType::Angle => Self::Angle,
+            FixParamType::Material => Self::Material,
+            FixParamType::Reference => Self::Reference,
         }
     }
 }

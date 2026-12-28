@@ -469,8 +469,9 @@ impl Columns<'_> {
             };
             if let Some((kind, rcol)) = link {
                 let sql = format!(
-                    "SELECT e.id, v.value FROM {table} e JOIN pparam_val v \
+                    "SELECT e.id, v.value FROM {table} e JOIN {} v \
                      ON v.param=?1 AND v.kind=?2 AND v.ref=e.{rcol} WHERE 1=1{}",
+                    crate::params::val_table(self.db, d.id)?,
                     id_list(scope, "e.id")
                 );
                 let args = [Value::Integer(d.id), Value::Text(kind.to_string())];

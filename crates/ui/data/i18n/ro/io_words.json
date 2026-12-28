@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elemente: lungimile au fost convertite din inchi în metri",
  "io.w.ifcImpFeet": "{n} elemente: lungimile au fost convertite din picioare în metri",
  "io.w.ifcImpByHeight": "{n} {class}: nu se află în niciun nivel din fișier, plasate pe un nivel după înălțime",
+ "io.w.ifcImpClassesLeft": "Clasele IFC alese în fișier nu au fost preluate, acest proiect are componente sau propria alegere: {list}",
  "io.w.ifcImpPhaseLine": "{n} elemente: {how}",
  "io.w.ifcImpOpenJoints": "{n} locuri: trasee de țevi sau tubulaturi se întâlnesc fără fiting în fișier, păstrate ca trasee separate cu o îmbinare deschisă și fără cot adăugat (pentru a uni două, ștergeți proprietatea lor {property})",
  "io.w.ifcImpStatusIn": "stare {status} în fișier",

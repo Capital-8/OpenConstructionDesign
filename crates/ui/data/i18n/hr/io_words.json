@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elemenata: duljine pretvorene iz inča u metre",
  "io.w.ifcImpFeet": "{n} elemenata: duljine pretvorene iz stopa u metre",
  "io.w.ifcImpByHeight": "{n} {class}: nisu ni na jednoj etaži u datoteci, smješteni na etažu prema visini",
+ "io.w.ifcImpClassesLeft": "IFC klase odabrane u datoteci nisu preuzete, ovaj projekt ima komponente ili vlastiti odabir: {list}",
  "io.w.ifcImpPhaseLine": "{n} elemenata: {how}",
  "io.w.ifcImpOpenJoints": "{n} mjesta: dionice cijevi ili kanala spajaju se bez spojnog komada u datoteci, zadržane kao zasebne dionice s otvorenim spojem i bez dodanog koljena (za spajanje dviju izbrišite njihovo svojstvo {property})",
  "io.w.ifcImpStatusIn": "status {status} u datoteci",
