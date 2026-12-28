@@ -25,7 +25,8 @@ pub(super) struct Kept {
 pub(super) struct Damaged {
     pub path: PathBuf,
     pub detail: String,
-    /// The newest of `_ddc_backup/<name>.prev`, `.original` and `<name>.bak-v*`.
+    /// The newest usable one of the kept versions, `_ddc_backup/<name>.prev`, `.original` and
+    /// `<name>.bak-v*`.
     pub prev: Option<Kept>,
     /// Newest usable autosave snapshot of this project and how many usable ones there are.
     pub snaps: Option<(SystemTime, usize)>,
@@ -48,11 +49,9 @@ pub(super) enum Act {
     Close,
 }
 
-/// Copies the save pipeline and format upgrades keep for `path`, newest first.
-pub(super) fn kept_copies(path: &Path) -> Vec<Kept> {
-    let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
-        return vec![];
-    };
+/// Newest copy that saves and format upgrades kept for `path` and that is whole.
+fn newest_copy(path: &Path) -> Option<Kept> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned())?;
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let bak = dir.join(crate::save::job::BACKUP_DIR);
     let mut found = vec![bak.join(format!("{name}.prev")), bak.join(format!("{name}.original"))];
@@ -64,19 +63,32 @@ pub(super) fn kept_copies(path: &Path) -> Vec<Kept> {
     }
     let mut out: Vec<Kept> = found
         .into_iter()
-        .filter(|p| p.is_file() && ddc_model::probe_project(p).is_ok())
+        .filter(|p| p.is_file())
         .filter_map(|p| {
             let at = std::fs::metadata(&p).and_then(|m| ddc_model::wtime::modified(&m)).ok()?;
             Some(Kept { path: p, at })
         })
         .collect();
+    // every save of a project keeps a version
+    out.extend(ddc_model::versions::list(path).unwrap_or_default().into_iter().map(|v| Kept {
+        at: UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(v.at_ms).unwrap_or(0)),
+        path: v.path,
+    }));
     out.sort_by(|a, b| b.at.cmp(&a.at));
-    out
+    // a full check reads the whole file: only until one passes
+    out.into_iter()
+        .find(|k| ddc_model::probe_project(&k.path).is_ok() && ddc_model::check_snapshot(&k.path).is_ok())
+}
+
+/// `path` was a project once: the file is empty or gone, or copies are kept for it. A cut write
+/// or a sync client leaves such files, and they read as "not a project".
+pub(super) fn was_project(d: &Damaged) -> bool {
+    std::fs::metadata(&d.path).is_ok_and(|m| m.is_file() && m.len() == 0) || d.prev.is_some() || d.snaps.is_some()
 }
 
 /// What can stand in for the damaged `path`; `autosave` is the snapshot folder.
 pub(super) fn find(path: &Path, detail: String, autosave: Option<&Path>) -> Damaged {
-    let prev = kept_copies(path).into_iter().next();
+    let prev = newest_copy(path);
     let snaps = autosave.and_then(|d| recover_win::all_for(d, path)).and_then(|r| {
         let good: Vec<_> = r.snaps.iter().filter(|s| s.damage.is_none()).collect();
         let newest = good.iter().map(|s| s.ms).max()?;
@@ -123,7 +135,9 @@ pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
     let detail = crate::ui_err::humanize(&d.detail, ru);
     let mut v = vec![c.tf("project.damaged.body", &[("detail", detail.as_str())])];
     if let Some(p) = &d.prev {
-        let name = super::file_name(&p.path);
+        // a version is named by its time and hash: the project's name says more
+        let version = ddc_model::versions::kept_at(&p.path).is_some();
+        let name = super::file_name(if version { &d.path } else { &p.path });
         let date = recover_win::fmt_time(p.at);
         v.push(c.tf("project.damaged.prev", &[("name", name.as_str()), ("date", date.as_str())]));
     }
@@ -152,7 +166,13 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
     let mut pick = None;
     let m = kit::modal_dialog("project.damaged", ctx, |ui| {
         ui.set_width(layout::DIALOG_FORM);
-        let title = if d.opened { "project.repair.title" } else { "project.damaged.title" };
+        let title = if d.opened {
+            "project.repair.title"
+        } else if d.path.exists() {
+            "project.damaged.title"
+        } else {
+            "recover.file_missing"
+        };
         kit::modal_title(ui, c.t(title));
         for l in &body {
             ui.label(RichText::new(l.as_str()).color(th.c("text.secondary")));
@@ -268,6 +288,32 @@ mod tests {
             assert_ne!(label(&c, Act::OpenPrev), "project.damaged.open_prev");
         }
         assert_eq!(std::fs::read(&file).unwrap(), before, "the damaged file is not touched");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A project saved twice and then damaged: its kept versions are offered, a damaged one is
+    /// passed over.
+    #[test]
+    fn the_newest_whole_version_of_a_damaged_project_is_offered() {
+        use ddc_model::versions::{self, Keep};
+        let d = scratch("versions");
+        let file = d.join("a.ddc");
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.save_project_as(&file).unwrap();
+        let now = 1_800_000_000_000;
+        let first = versions::record(&file, now, &Keep::default()).unwrap().added.unwrap();
+        ed.model.add_level("second", 30.0).unwrap();
+        ed.save_project_as(&file).unwrap();
+        let second = versions::record(&file, now + 1000, &Keep::default()).unwrap().added.unwrap();
+        std::fs::write(&file, b"not a database").unwrap();
+        let dm = find(&file, "file is not a database".into(), None);
+        assert_eq!(dm.prev.as_ref().map(|k| &k.path), Some(&second.path));
+        assert_eq!(actions(&dm), vec![Act::OpenPrev, Act::Close]);
+        let l = lines(&Catalog::new(Lang::En), &dm, false);
+        assert!(l[1].contains("a.ddc"), "{}", l[1]);
+        std::fs::write(&second.path, b"junk").unwrap();
+        let dm = find(&file, "x".into(), None);
+        assert_eq!(dm.prev.map(|k| k.path), Some(first.path));
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -986,21 +986,38 @@ fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
             a.project_ui.notice = Some(Notice::Plain { title, body });
         }
         ProjectError::Damaged(d) => {
-            let dir = a.prefs.autosave_folder();
-            let mut dm = damaged::find(path, d, dir.as_deref());
-            dm.since = Some((j.mark, j.drawings));
+            let dm = find_copies(a, d, j);
             a.project_ui.notice = Some(Notice::Damaged(dm));
         }
         ProjectError::NotProject(_) => {
+            let dm = find_copies(a, "file is not a database".into(), j);
+            if damaged::was_project(&dm) {
+                a.project_ui.notice = Some(Notice::Damaged(dm));
+                return;
+            }
             let c = &a.sh.cat;
             let (title, body) = (c.t("project.not_project.title"), c.t("project.not_project.body"));
             a.project_ui.notice = Some(Notice::Plain { title, body });
         }
         other => {
             let detail = other.to_string();
+            // the file is gone but its folder is there: not a share that is away
+            if !path.exists() && path.parent().is_some_and(Path::is_dir) {
+                let dm = find_copies(a, detail.clone(), j);
+                if damaged::was_project(&dm) {
+                    a.project_ui.notice = Some(Notice::Damaged(dm));
+                    return;
+                }
+            }
             plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
         }
     }
+}
+
+fn find_copies(a: &EditorApp, detail: String, j: &OpenJob) -> damaged::Damaged {
+    let mut dm = damaged::find(&j.path, detail, a.prefs.autosave_folder().as_deref());
+    dm.since = Some((j.mark, j.drawings));
+    dm
 }
 
 /// A message with `{detail}` in the words of the application.
@@ -2253,6 +2270,35 @@ mod tests {
         a.project_ui.prompt = None;
         forget_pending(&mut a);
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A project emptied by a cut write or removed by a sync client: its kept version is offered
+    /// and brings the work back, bound to no file.
+    #[test]
+    fn an_emptied_or_removed_project_offers_its_kept_version() {
+        for gone in [false, true] {
+            let (mut a, d) = app(if gone { "r215gone" } else { "r215empty" });
+            add_level(&mut a, "kept work", 9.0);
+            let file = saved_project(&mut a, &d, "house.ddc");
+            do_new(&mut a);
+            assert!(!has_level(&a, "kept work"));
+            if gone {
+                std::fs::remove_file(&file).unwrap();
+            } else {
+                std::fs::write(&file, b"").unwrap();
+            }
+            start_open(&mut a, file.clone(), false);
+            wait_for_job(&mut a);
+            let Some(Notice::Damaged(dm)) = a.project_ui.notice.take() else {
+                panic!("gone {gone}: the dialog with the copies");
+            };
+            assert!(dm.prev.is_some(), "gone {gone}");
+            damaged::run(&mut a, damaged::Act::OpenPrev, dm);
+            wait_for_job(&mut a);
+            assert!(has_level(&a, "kept work"), "gone {gone}");
+            assert!(a.ed.project.path().is_none(), "Save asks for a name");
+            let _ = std::fs::remove_dir_all(d);
+        }
     }
 
     /// A damaged file with a `.prev` and one snapshot of its own; returns (file, prev, snap).
