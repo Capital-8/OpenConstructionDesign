@@ -71,13 +71,16 @@ function Stop-App {
 function Get-Release($t) {
     $d = Join-Path $dl $t
     New-Item -ItemType Directory -Force $d | Out-Null
-    gh release download $t --repo $repo --dir $d --clobber -p SHA256SUMS.txt -p '*-windows-x64-setup.exe' -p '*-windows-x64.zip'
+    gh release download $t --repo $repo --dir $d --clobber -p AV-SCAN.txt -p '*-windows-x64-setup.exe' -p '*-windows-x64.zip'
     if ($LASTEXITCODE -ne 0) { throw "download of $t failed" }
-    $sums = Get-Content (Join-Path $d 'SHA256SUMS.txt')
-    foreach ($f in Get-ChildItem $d -File | Where-Object Name -ne 'SHA256SUMS.txt') {
+    # AV-SCAN.txt carries the hashes of every release; SHA256SUMS.txt is added by hand
+    $sums = Get-Content (Join-Path $d 'AV-SCAN.txt') | Where-Object { $_ -match '^file: ' }
+    $listed = gh release view $t --repo $repo --json assets -q '.assets[].name'
+    Check "$t has SHA256SUMS.txt" (@($listed) -contains 'SHA256SUMS.txt')
+    foreach ($f in Get-ChildItem $d -File | Where-Object Name -ne 'AV-SCAN.txt') {
         $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
-        $line = @($sums | Where-Object { $_ -match "\s\*?$([regex]::Escape($f.Name))$" })
-        Check "$t checksum $($f.Name)" ($line.Count -eq 1 -and $line[0].StartsWith($h)) "$h"
+        $line = @($sums | Where-Object { $_ -match "^file: $([regex]::Escape($f.Name)) \|" })
+        Check "$t checksum $($f.Name)" ($line.Count -eq 1 -and $line[0].EndsWith("sha256=$h")) "$h"
     }
     return $d
 }
