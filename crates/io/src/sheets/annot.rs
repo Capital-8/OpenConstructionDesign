@@ -6,7 +6,7 @@
 use std::sync::OnceLock;
 
 use ddc_geom::label::{self, Label, Rect};
-use ddc_model::{DimGeom, Side};
+use ddc_model::{DimEnds, DimGeom, DimStyle, Side};
 use serde_json::Value;
 
 use super::{arc_pts, fmt_num, format_length, num, paper_mm, LengthUnits, Pen, Weights, DIMS};
@@ -62,6 +62,7 @@ pub(super) struct Pending {
     pub rot: f64,
     pub layer: usize,
     pub moves: Vec<[f64; 2]>,
+    pub rgb: Option<[u8; 3]>,
 }
 
 /// Line extents: from the descender (−0.25 h) to the cap height (0.8 h), with rotation.
@@ -131,8 +132,12 @@ pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect]) {
     let pick = label::place(&obstacles, &labels);
     for (p, k) in items.iter().zip(pick) {
         let m = p.moves.get(k).copied().unwrap_or([0.0, 0.0]);
+        let from = pen.out.len();
         for (q, t) in &p.lines {
             pen.text([q[0] + m[0], q[1] + m[1]], p.h, p.rot, t, p.layer);
+        }
+        if let Some(c) = p.rgb {
+            super::ink(&mut pen.out[from..], c);
         }
     }
 }
@@ -188,6 +193,7 @@ fn along(s: String, mid: [f64; 2], u: [f64; 2], n: [f64; 2], h: f64, gap: f64) -
         rot,
         layer: DIMS,
         moves,
+        rgb: None,
     }
 }
 
@@ -340,8 +346,8 @@ impl Ctx<'_> {
             placed.push(r);
             lines.push((da, db));
             pen.line(vec![da, db], false, self.wt.dim, DIMS);
-            self.tick(pen, da, it.u, it.n);
-            self.tick(pen, db, [-it.u[0], -it.u[1]], it.n);
+            self.tick(pen, da, it.u, it.n, None);
+            self.tick(pen, db, [-it.u[0], -it.u[1]], it.n, None);
             for (q, t) in &text.lines {
                 pen.text(*q, text.h, text.rot, t, text.layer);
             }
@@ -412,6 +418,7 @@ pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pen
         rot: 0.0,
         layer,
         moves,
+        rgb: None,
     }
 }
 
@@ -437,13 +444,25 @@ pub(super) struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
-    fn tick(&self, pen: &mut Pen, p: [f64; 2], u: [f64; 2], n: [f64; 2]) {
-        let sz = num(self.dim, "size");
-        if super::text(self.dim, "terminator") == "dot" {
-            pen.fill(vec![arc_pts(p, super::DOT_R, 0.0, 360.0)], 0, DIMS);
+    fn tick(&self, pen: &mut Pen, p: [f64; 2], u: [f64; 2], n: [f64; 2], style: Option<&DimStyle>) {
+        let (ends, sz, dot) = match style {
+            Some(s) if s.ends_mm <= 0.0 => return,
+            Some(s) => (s.ends.code(), s.ends_mm, s.dot_mm()),
+            None => (super::text(self.dim, "terminator"), num(self.dim, "size"), super::DOT_R),
+        };
+        if ends == DimEnds::Dot.code() {
+            pen.fill(vec![arc_pts(p, dot, 0.0, 360.0)], 0, DIMS);
             return;
         }
-        if super::text(self.dim, "terminator") == "tick" {
+        // a styled tick leans one way at both ends, so two sizes of a chain share it
+        let (u, n) = match style {
+            Some(_) if ends == DimEnds::Tick.code() => {
+                let (s, c) = readable(u).to_radians().sin_cos();
+                ([c, s], [-s, c])
+            }
+            _ => (u, n),
+        };
+        if ends == DimEnds::Tick.code() {
             let t = [
                 (u[0] + n[0]) * sz / 2.0 / 2f64.sqrt(),
                 (u[1] + n[1]) * sz / 2.0 / 2f64.sqrt(),
@@ -457,6 +476,10 @@ impl Ctx<'_> {
         } else {
             let base = [p[0] + u[0] * sz, p[1] + u[1] * sz];
             let hw = sz / 6.0;
+            if style.is_some() {
+                pen.fill(vec![vec![p, [base[0] + n[0] * hw, base[1] + n[1] * hw], [base[0] - n[0] * hw, base[1] - n[1] * hw]]], 0, DIMS);
+                return;
+            }
             pen.line(
                 vec![
                     p,
@@ -479,16 +502,41 @@ impl Ctx<'_> {
         }
     }
 
-    /// Draws a dimension; returns the label for layout. `tf` — model (m) → sheet (mm).
+    /// Draws a dimension; returns the label for layout. `tf` — model (m) → sheet (mm);
+    /// `style` — its own dimension style instead of the look of the standard.
     pub fn draw(
         &self,
         pen: &mut Pen,
         tf: &dyn Fn((f64, f64)) -> [f64; 2],
         tier: i32,
         g: &DimGeom,
+        style: Option<&DimStyle>,
     ) -> Option<Pending> {
-        let (gap, over) = (num(self.dim, "gap"), num(self.dim, "overshoot"));
-        let (wd, th, tg) = (self.wt.dim, self.wt.dim_text, num(self.dim, "text_gap"));
+        let from = pen.out.len();
+        let label = self.draw_marks(pen, tf, tier, g, style);
+        let Some(c) = style.and_then(|s| s.color) else { return label };
+        super::ink(&mut pen.out[from..], c);
+        label.map(|p| Pending { rgb: Some(c), ..p })
+    }
+
+    fn draw_marks(
+        &self,
+        pen: &mut Pen,
+        tf: &dyn Fn((f64, f64)) -> [f64; 2],
+        tier: i32,
+        g: &DimGeom,
+        style: Option<&DimStyle>,
+    ) -> Option<Pending> {
+        let wd = self.wt.dim;
+        let (gap, over, th, tg) = style.map_or_else(
+            || (num(self.dim, "gap"), num(self.dim, "overshoot"), self.wt.dim_text, num(self.dim, "text_gap")),
+            |s| (s.gap_mm, s.over_mm, s.height_mm, s.text_gap_mm),
+        );
+        let witness = style.is_none_or(|s| s.witness);
+        let length = |m: f64| match style {
+            Some(s) => s.length(m, self.units == LengthUnits::Imperial, self.sep),
+            None => format_length(m, self.units),
+        };
         let extra = self.tier(tier);
         match g {
             DimGeom::Linear(l) => {
@@ -502,7 +550,7 @@ impl Ctx<'_> {
                 for (p, d) in [(pa, da), (pb, db)] {
                     let e = norm([d[0] - p[0], d[1] - p[1]]).unwrap_or(n);
                     let len = ((d[0] - p[0]).powi(2) + (d[1] - p[1]).powi(2)).sqrt();
-                    if len > gap {
+                    if witness && len > gap {
                         pen.line(
                             vec![
                                 [p[0] + e[0] * gap, p[1] + e[1] * gap],
@@ -514,8 +562,8 @@ impl Ctx<'_> {
                         );
                     }
                 }
-                self.tick(pen, da, u, n);
-                self.tick(pen, db, [-u[0], -u[1]], n);
+                self.tick(pen, da, u, n, style);
+                self.tick(pen, db, [-u[0], -u[1]], n, style);
                 let line_mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
                 // a hand shift of the value text (m on the model): the text leaves the line, a thin leader stays
                 let sv = l.text_shift();
@@ -530,7 +578,7 @@ impl Ctx<'_> {
                     line_mid
                 };
                 Some(along(
-                    format_length(l.value(), self.units),
+                    length(l.value()),
                     mid,
                     u,
                     n,
@@ -555,7 +603,7 @@ impl Ctx<'_> {
                 };
                 for (a, s) in [(*a0, 1.0), (*a1, -1.0)] {
                     let e = dir(a);
-                    if extra > gap {
+                    if witness && extra > gap {
                         pen.line(
                             vec![
                                 [c[0] + e[0] * (r0 + gap), c[1] + e[1] * (r0 + gap)],
@@ -567,13 +615,13 @@ impl Ctx<'_> {
                         );
                     }
                     let tan = [-e[1] * s, e[0] * s];
-                    self.tick(pen, [c[0] + e[0] * rp, c[1] + e[1] * rp], tan, e);
+                    self.tick(pen, [c[0] + e[0] * rp, c[1] + e[1] * rp], tan, e, style);
                 }
                 let sweep = (a1 - a0).rem_euclid(360.0);
                 let e = dir(a0 + sweep / 2.0);
                 let mid = [c[0] + e[0] * rp, c[1] + e[1] * rp];
                 Some(along(
-                    format_length(*value, self.units),
+                    length(*value),
                     mid,
                     [-e[1], e[0]],
                     e,
@@ -592,9 +640,9 @@ impl Ctx<'_> {
                 let e = [t.cos(), t.sin()];
                 let tip = [c[0] + e[0] * rp, c[1] + e[1] * rp];
                 pen.line(vec![c, tip], false, wd, DIMS);
-                self.tick(pen, tip, [-e[0], -e[1]], [-e[1], e[0]]);
+                self.tick(pen, tip, [-e[0], -e[1]], [-e[1], e[0]], style);
                 let mid = [c[0] + e[0] * rp * 0.5, c[1] + e[1] * rp * 0.5];
-                let s = format!("R{}", format_length(*radius, self.units));
+                let s = format!("R{}", length(*radius));
                 Some(along(s, mid, e, [-e[1], e[0]], th, tg))
             }
             DimGeom::Angular {
@@ -618,6 +666,7 @@ impl Ctx<'_> {
                         [c[0] + e[0] * rp, c[1] + e[1] * rp],
                         [-e[1] * s, e[0] * s],
                         e,
+                        style,
                     );
                 }
                 let sweep = (a1 - a0).rem_euclid(360.0);
