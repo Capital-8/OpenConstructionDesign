@@ -1,6 +1,6 @@
 {
  "cmd.view.sheet_set": "Blattsatz",
- "cmd.view.sheets_for_levels": "Blätter für Ebenen…",
+ "cmd.view.sheets_for_levels": "Blätter für Geschosse…",
  "cmd.view.print_sheets": "Blätter drucken…",
  "browser.sheets": "Blätter",
  "browser.sheet_sets": "Blattsätze",
@@ -22,7 +22,7 @@
  "sheets.err.what.sheet_set": "Blattsatz",
  "sheets.err.what.viewport": "Ansichtsfenster",
  "sheets.err.what.schedule": "Liste auf dem Blatt",
- "sheets.err.what.level": "Ebene",
+ "sheets.err.what.level": "Geschoss",
  "sheets.err.what.view": "Ansicht",
  "sheets.err.scale": "Maßstab 1:{scale} ist nicht zulässig (positiven Wert bis 1:100000 verwenden)",
  "sheets.err.cut": "Schnitthöhe muss eine endliche Zahl sein",

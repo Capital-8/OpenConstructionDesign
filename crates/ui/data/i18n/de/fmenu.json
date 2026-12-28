@@ -4,6 +4,6 @@
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binär (.glb)",
  "fmenu.export.render_scene": "Render-Szene (.glb, Kamera, Sonne)",
- "fmenu.export.render_scene_instanced": "Render-Szene (.glb, Kamera, Sonne, Instanzen)",
+ "fmenu.export.render_scene_instanced": "Render-Szene (.glb, Kamera, Sonne, Exemplare)",
  "fmenu.export.pdf": "PDF (Blätter)"
 }

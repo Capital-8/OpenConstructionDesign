@@ -39,7 +39,7 @@
  "io.w.ifcImpRoomOpenOnWalls": "{room}: Umriss liegt auf Wänden, ist aber nicht geschlossen; Fläche 0",
  "io.w.ifcImpRoomOpen": "{room}: Umriss nicht geschlossen; Fläche 0",
  "io.w.ifcImpRoomsClosed": "Durch Trennlinien entlang des Raumumrisses geschlossene Räume: {n}",
- "io.w.ifcImpVoidNotCut": "#{id}: Öffnung nicht aus ihrer Decke oder ihrem Dach ausgeschnitten ({why}); das Wirtsbauteil bleibt ganz",
+ "io.w.ifcImpVoidNotCut": "#{id}: Öffnung nicht aus ihrer Decke oder ihrem Dach ausgeschnitten ({why}); das Basisbauteil bleibt ganz",
  "io.w.ifcImpPortsSkipped": "IfcRelConnectsPorts: übersprungene Verbindungen: {n}, {why} (erste: #{id})",
  "io.w.ifcImpConnectorNoSystem": "Verbinder {connector}: System „{name}“ wurde nicht importiert, Verknüpfung übersprungen",
  "io.w.ifcImpConnectorSkipped": "Verbinder {connector}: Verknüpfung übersprungen: {why}",

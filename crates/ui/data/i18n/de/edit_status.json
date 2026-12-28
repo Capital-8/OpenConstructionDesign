@@ -5,7 +5,7 @@
  "edit_status.mt.count_min": "Die Anzahl der Kopien muss 2 oder mehr sein",
  "edit_status.mt.not_angle": "Kein Winkel: {text}",
  "edit_status.mt.not_length": "Keine Länge: {text}",
- "edit_status.seed.level": "Ebene 1",
+ "edit_status.seed.level": "Geschoss 1",
  "edit_status.seed.wt_masonry": "Mauerwerk 200",
  "edit_status.ed.opening_placed": "{what} #{id}: platziert",
  "edit_status.ed.opening_not_placed": "Öffnung nicht platziert: {e}",

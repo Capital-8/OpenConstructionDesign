@@ -59,9 +59,9 @@
  "ai.tool.flip_openings": "Drehe Öffnungen um",
  "ai.tool.join_elements": "Verbinde Elemente",
  "ai.tool.repeat_storey": "Wiederhole ein Geschoss",
- "ai.tool.create_level": "Bereite eine Ebene vor",
- "ai.tool.edit_level": "Bereite eine Ebenenänderung vor",
- "ai.tool.delete_level": "Bereite das Löschen einer Ebene vor",
+ "ai.tool.create_level": "Bereite ein Geschoss vor",
+ "ai.tool.edit_level": "Bereite eine Geschossänderung vor",
+ "ai.tool.delete_level": "Bereite das Löschen eines Geschosses vor",
  "ai.tool.clean_outline": "Bereinige einen Umriss",
  "ai.tool.join_geometry": "Verbinde Geometrie",
  "ai.tool.rename_view": "Benenne eine Ansicht um",
@@ -75,7 +75,7 @@
  "ai.tool.place_footings": "Platziere Fundamente",
  "ai.tool.set_material": "Bereite eine Materialänderung vor",
  "ai.tool.add_revision_cloud": "Füge eine Revisionswolke hinzu",
- "ai.tool.place_viewport": "Platziere eine Ansicht auf dem Plan",
+ "ai.tool.place_viewport": "Platziere eine Ansicht auf dem Blatt",
  "ai.tool.check_drawings": "Prüfe die Zeichnungen",
  "ai.tool.dimension_view": "Bemaße einen Schnitt",
  "ai.tool.set_georef": "Lege die Georeferenz fest",
@@ -160,6 +160,6 @@
  "ai.tool.convert_coordinates": "Koordinaten werden umgerechnet",
  "ai.tool.set_loads": "Lasten werden gesetzt",
  "ai.tool.list_loads": "Lasten werden gelesen",
-  "ai.tool.list_clashes": "Kollisionsgruppen werden gelesen",
-  "ai.tool.review_clashes": "Kollisionsprüfung wird vorbereitet"
+ "ai.tool.list_clashes": "Kollisionsgruppen werden gelesen",
+ "ai.tool.review_clashes": "Kollisionsprüfung wird vorbereitet"
 }
