@@ -570,18 +570,6 @@ fn typed_chip(typed: &str, units: crate::units::Units, ru: bool) -> String {
     }
 }
 
-#[cfg(test)]
-mod typed_chip_tests {
-    #[test]
-    fn a_refused_box_length_names_its_field() {
-        use crate::units::{UnitField, Units};
-        assert_eq!(super::typed_chip("250", Units::Metric, false), "250_");
-        let bad = super::typed_chip("2q", Units::Metric, false);
-        let field = crate::tr_lang(false, UnitField::Distance.key(), &[]);
-        assert!(bad.starts_with("2q_  ") && bad.contains(&field), "{bad}");
-    }
-}
-
 /// Union of the selected elements' bounds.
 pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
     bounds_of(&v.sel_set, scene)
@@ -1144,5 +1132,17 @@ mod tests {
         e.begin(FACES[1], unit_box(), 0.0);
         assert!(e.is_hot(FACES[1]));
         assert!(!e.is_hot(FACES[0]));
+    }
+}
+
+#[cfg(test)]
+mod typed_chip_tests {
+    #[test]
+    fn a_refused_box_length_names_its_field() {
+        use crate::units::{UnitField, Units};
+        assert_eq!(super::typed_chip("250", Units::Metric, false), "250_");
+        let bad = super::typed_chip("2q", Units::Metric, false);
+        let field = crate::tr_lang(false, UnitField::Distance.key(), &[]);
+        assert!(bad.starts_with("2q_  ") && bad.contains(&field), "{bad}");
     }
 }
