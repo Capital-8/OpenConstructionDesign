@@ -29,7 +29,7 @@ public static class Win {
 '@
 [Win]::SetProcessDPIAware() | Out-Null
 
-function Say($m) { $m; Add-Content (Join-Path $out 'results.txt') $m -Encoding utf8 }
+function Say($m) { Write-Host $m; Add-Content (Join-Path $out 'results.txt') $m -Encoding utf8 }
 function Check($what, $ok, $detail = '') {
     if ($ok) { Say "ok    $what $detail" } else { Say "FAIL  $what $detail"; $script:bad += $what }
 }
