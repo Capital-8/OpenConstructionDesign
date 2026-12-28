@@ -29,6 +29,7 @@ for f in "$src"/*; do
   case ${f##*/} in ddc|ddc-app) ;; *) cp "$f" "$dir/usr/share/doc/openconstructiondesign/" ;; esac
 done
 cp "$here/APPIMAGE-NOTICE.txt" "$dir/usr/share/doc/openconstructiondesign/"
+cp -r "$here/appimage-licenses" "$dir/usr/share/doc/openconstructiondesign/appimage-runtime-licenses"
 cp "$here/openconstructiondesign.desktop" "$dir/"
 cp "$here/../../crates/app/data/brand/design-appicon-512.svg" "$dir/openconstructiondesign.svg"
 cp "$here/AppRun" "$dir/AppRun"
