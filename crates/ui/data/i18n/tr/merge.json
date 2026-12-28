@@ -64,7 +64,7 @@
  "options.first_name": "Seçenek 1",
  "options.to_main": "Seçimi ana modele taşı",
  "options.to_main_hint": "Seçili elemanlar artık hiçbir seçeneğe ait olmaz",
- "options.limit": "Miktarlar, odalar ve tablolar tüm seçenekleri sayar.",
+ "options.limit": "Miktarlar, odalar ve çizelgeler tüm seçenekleri sayar.",
  "options.accept_title": "Seçeneği kabul et",
  "options.accept_text": "“{name}” ana modelin parçası olur. Bu kümenin diğer seçenekleri ve {n} elemanı silinir. Geri al, işlemi geri alır.",
  "options.delete_title": "Seçeneği sil",

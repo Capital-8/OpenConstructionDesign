@@ -1,4 +1,4 @@
 {
  "number_input.bad_number": "Sayı değil: ondalık nokta ile rakam girin (1.5)",
- "number_input.at_grids_tip": "Bu seviyede her grid kesişimine kolon yerleştir"
+ "number_input.at_grids_tip": "Bu katta her aks kesişimine kolon yerleştir"
 }
