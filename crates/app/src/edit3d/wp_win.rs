@@ -237,7 +237,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
             e.plane_elev = a.ed.elevation;
         }
         Act::Face | Act::Points => {
-            a.view3d = true;
+            a.show_tool_view(true);
             a.view.e3.set_tool(if act == Act::Face { Tool::Face } else { Tool::Pick3 });
             return true;
         }
@@ -272,7 +272,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
             return true;
         }
     }
-    a.view3d = true;
+    a.show_tool_view(true);
     a.ed.status = Some(super::tr(ru, "e3d.wp.set"));
     true
 }
