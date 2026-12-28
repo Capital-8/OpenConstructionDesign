@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import release_notes as r
+import release_ready
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = "# Changelog\n\n## 1.7.0 (2027-01-01)\n\n### New\n- Roofs.\n\n## 1.6.1 (2026-12-03)\n\n- Walls.\n"
@@ -18,19 +19,34 @@ class ReleaseNotes(unittest.TestCase):
         self.assertNotIn("- Walls.", text)
 
     def test_every_packaged_file_is_named(self):
-        text = r.notes("v1.6.1", LOG)
+        self.assertEqual(sorted(end for end, _ in r.ROWS), sorted(release_ready.REQUIRED_FILES))
         flow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-        for end in ["windows-x64.zip", "linux-x64.tar.gz"]:
+        for end in ["windows-x64.zip", "linux-x64.tar.gz", "linux-arm64-beta.tar.gz"]:
             self.assertIn(f"$name-{end}", flow)
-            self.assertIn(f"-{end}", text)
-        for arch in ["arm64", "x64"]:
-            self.assertIn(f"-macos-{arch}-beta.tar.gz", text)
-        self.assertIn("$name-linux-arm64-beta.tar.gz", flow)
-        self.assertIn("-linux-arm64-beta.tar.gz", text)
+        text = r.notes("v2.1.3", LOG)
+        for end, _ in r.ROWS:
+            self.assertIn(f"`{r.asset_name('v2.1.3', end)}`", text)
+
+    def test_names_are_those_of_a_real_release(self):
+        assets = [r.asset_name("v2.1.3", end) for end, _ in r.ROWS]
+        self.assertIn("OpenConstructionDesign-2.1.3-windows-x64-setup.exe", assets)
+        self.assertIn("OpenConstructionDesign-v2.1.3-windows-x64.zip", assets)
+        r.notes("v2.1.3", LOG, assets)
+
+    def test_a_missing_file_is_an_error(self):
+        assets = [r.asset_name("v2.1.3", end) for end, _ in r.ROWS if end != "-setup.exe"]
+        with self.assertRaisesRegex(SystemExit, "setup.exe"):
+            r.notes("v2.1.3", LOG, assets)
+
+    def test_the_installer_and_the_disk_images_come_first(self):
+        table = r.files_table("v2.1.3")
+        order = [table.index(x) for x in ("-setup.exe`", "-windows-x64.zip`", "-arm64-beta.dmg`", "-arm64-beta.tar.gz`")]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn("No installation and", table)
 
     def test_warning_help_is_there(self):
         text = r.notes("v1.6.1", LOG)
-        for part in ["Run anyway", "com.apple.quarantine", "SHA-256"]:
+        for part in ["Run anyway", "com.apple.quarantine", "SHA-256", "glibc 2.35", "leave the protection"]:
             self.assertIn(part, text)
 
     def test_preview_tag_says_test_build_and_takes_its_version(self):
