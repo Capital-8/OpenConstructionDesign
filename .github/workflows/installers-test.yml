@@ -1,14 +1,41 @@
 name: installers-test
 # Narrow check of the unsigned installers. Stand-in executables: the installer logic does not depend on the real app.
 on:
+  # with a tag: walk the published Windows files of that release (packaging/windows/smoke_published.ps1)
   workflow_dispatch:
+    inputs:
+      tag: {description: 'release to walk, e.g. v2.1.4; empty runs the stand-in checks', default: ''}
+      from: {description: 'release to update from', default: 'v2.1.3'}
   # a new workflow cannot be dispatched before it is on main: run on pushes of the packaging files
   push:
     paths: ['packaging/**', '.github/workflows/installers-test.yml']
+    branches-ignore: ['fix/install-path-214']   # this branch is run by hand with a tag
 permissions:
   contents: read
 jobs:
+  published:
+    name: published Windows files
+    if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
+    runs-on: windows-latest
+    timeout-minutes: 40
+    # write only so that a draft release can be downloaded; the token is given to that script alone
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: install, start, open, update, remove
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          FROM: ${{ inputs.from }}
+        run: ./packaging/windows/smoke_published.ps1 -Tag $env:TAG -From $env:FROM
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: smoke-published, path: smoke}
   windows:
+    if: github.event_name == 'push' || inputs.tag == ''
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +95,7 @@ jobs:
         if: always()
         with: {name: install-log, path: install.log, if-no-files-found: ignore}
   macos-dmg:
+    if: github.event_name == 'push' || inputs.tag == ''
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
