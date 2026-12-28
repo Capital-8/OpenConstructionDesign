@@ -202,7 +202,7 @@
  "whereis.ann.tag": "label, callout, marka, tag ng elemento",
  "whereis.ann.text": "note, annotation text, label text, teksto",
  "whereis.ann.cloud": "ulap ng rebisyon, redline, markup",
- "whereis.ann.region": "hatch, filled region, punan, pattern na punan",
+ "whereis.ann.region": "hatch, filled region, punan, pattern na punan, maskara",
  "whereis.ann.detail_line": "linya, polyline, draft line, 2d na linya",
  "whereis.ann.spot_elev": "level mark, height mark, spot level, marka ng elevasyon",
  "whereis.app.history": "undo history, journal, history list, kasaysayan",

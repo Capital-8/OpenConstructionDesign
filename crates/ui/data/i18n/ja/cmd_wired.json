@@ -204,7 +204,7 @@
  "whereis.ann.tag": "ラベル、引出線、マーク、要素タグ",
  "whereis.ann.text": "注記、注釈テキスト、ラベル テキスト",
  "whereis.ann.cloud": "改訂雲マーク、赤入れ、マークアップ",
- "whereis.ann.region": "ハッチ、塗りつぶし領域、塗り、パターン塗り",
+ "whereis.ann.region": "ハッチ、塗りつぶし領域、塗り、パターン塗り、マスク",
  "whereis.ann.detail_line": "線、ポリライン、製図線、2D 線",
  "whereis.ann.spot_elev": "レベルマーク、高さマーク、スポットレベル、立面マーク",
  "whereis.app.history": "取り消し履歴、ジャーナル、履歴一覧",

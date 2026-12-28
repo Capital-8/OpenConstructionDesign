@@ -202,7 +202,7 @@
  "whereis.ann.tag": "etykieta, wynoska, znacznik, oznaczenie elementu",
  "whereis.ann.text": "uwaga, tekst adnotacji, tekst etykiety",
  "whereis.ann.cloud": "chmura poprawek, zaznaczenie, adnotacja",
- "whereis.ann.region": "kreskowanie, obszar wypełniony, wypełnienie, wzór wypełnienia",
+ "whereis.ann.region": "kreskowanie, obszar wypełniony, wypełnienie, wzór wypełnienia, maska",
  "whereis.ann.detail_line": "linia, polilinia, linia rysunkowa, linia 2D",
  "whereis.ann.spot_elev": "znacznik poziomu, znacznik wysokości, rzędna punktowa, znacznik rzędnej",
  "whereis.app.history": "historia cofania, dziennik, lista historii",
