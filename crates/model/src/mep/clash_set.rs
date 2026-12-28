@@ -1325,8 +1325,9 @@ impl Model {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// One journal entry: undo gives the pair its status and comment back.
     pub fn clash_set_status(
-        &self,
+        &mut self,
         test: &str,
         a: &ElKey,
         b: &ElKey,
@@ -1335,15 +1336,38 @@ impl Model {
     ) -> Result<(), Error> {
         self.clash_table()?;
         let (a, b) = key_order(a, b);
-        let n = self.db.execute(
-            "UPDATE clash_item SET status=?5, comment=?6 \
-             WHERE test=?7 AND ka=?1 AND ia=?2 AND kb=?3 AND ib=?4",
-            params![a.0, a.1, b.0, b.1, status.name(), comment, test],
-        )?;
-        if n == 0 {
+        let was: Option<(String, String)> = self
+            .db
+            .query_row(
+                "SELECT status, comment FROM clash_item \
+                 WHERE test=?5 AND ka=?1 AND ia=?2 AND kb=?3 AND ib=?4",
+                params![a.0, a.1, b.0, b.1, test],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some(was) = was else {
             return invalid("clash: no such pair");
+        };
+        if was.0 == status.name() && was.1 == comment {
+            return Ok(());
         }
-        Ok(())
+        const SET: &str = "UPDATE clash_item SET status=?5, comment=?6 \
+             WHERE test=?7 AND ka=?1 AND ia=?2 AND kb=?3 AND ib=?4";
+        self.op("clash_status", |db| {
+            use rusqlite::types::Value as V;
+            let text = |s: &str| V::Text(s.to_string());
+            let old = vec![
+                text(&a.0),
+                V::Integer(a.1),
+                text(&b.0),
+                V::Integer(b.1),
+                text(&was.0),
+                text(&was.1),
+                text(test),
+            ];
+            db.execute(SET, params![a.0, a.1, b.0, b.1, status.name(), comment, test])?;
+            Ok(((), 0, crate::ops::Inv::default().sql(SET, old)))
+        })
     }
 
     /// Forgets all stored pairs.

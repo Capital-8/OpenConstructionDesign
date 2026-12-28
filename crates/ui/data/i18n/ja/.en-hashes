@@ -4108,5 +4108,20 @@
 "sch.fmt.title": "41f50ceb",
 "sch.fmt.unread": "5ac49df3",
 "sch.fmt.when": "2738c637",
-"sch.fmt.yellow": "6ca50646"
+"sch.fmt.yellow": "6ca50646",
+"hist.n_attach": "d4c591dc",
+"hist.n_calc": "c24c7eb9",
+"hist.n_clash": "c0f9934a",
+"hist.n_cloud": "078c1a35",
+"hist.n_constraint": "b42b10e7",
+"hist.n_doc": "7e226c98",
+"hist.n_gap_rule": "8bf96a38",
+"hist.n_mesh": "0498fcb9",
+"hist.n_recipe": "c5cd408d",
+"hist.n_rule": "c8798c6f",
+"hist.n_steel": "c65b0acd",
+"hist.n_tag": "81343c71",
+"hist.n_unused": "97187fd0",
+"hist.op_changed": "1fec7613",
+"hist.op_deleted": "6374bd2f"
 }

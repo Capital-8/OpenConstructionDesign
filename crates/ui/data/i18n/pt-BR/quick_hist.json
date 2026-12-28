@@ -149,5 +149,20 @@
  "hist.mass_step": "Massa: {what}",
  "hist.slab_edit": "Laje alterada",
  "hist.roof_edit": "Cobertura alterada",
- "hist.reach": "Modo do assistente alterado"
+ "hist.reach": "Modo do assistente alterado",
+ "hist.op_changed": "Alteração: {what}",
+ "hist.op_deleted": "Exclusão: {what}",
+ "hist.n_attach": "Anexo",
+ "hist.n_calc": "Configurações de cálculo",
+ "hist.n_rule": "Regra de verificação",
+ "hist.n_clash": "Status do conflito",
+ "hist.n_constraint": "Restrição",
+ "hist.n_doc": "Textos dos documentos",
+ "hist.n_gap_rule": "Regra de juntas",
+ "hist.n_mesh": "Malha",
+ "hist.n_cloud": "Nuvem de pontos",
+ "hist.n_unused": "Itens não utilizados",
+ "hist.n_recipe": "Receita de família",
+ "hist.n_steel": "Ligação metálica",
+ "hist.n_tag": "Identificador"
 }

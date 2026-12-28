@@ -150,5 +150,20 @@
  "hist.slab_edit": "Laje alterada",
  "hist.roof_edit": "Cobertura alterada",
  "hist.reach": "Modo do assistente alterado",
- "quick.hud.all": "Todos os comandos para a seleção"
+ "quick.hud.all": "Todos os comandos para a seleção",
+ "hist.op_changed": "Alteração: {what}",
+ "hist.op_deleted": "Eliminação: {what}",
+ "hist.n_attach": "Anexo",
+ "hist.n_calc": "Definições de cálculo",
+ "hist.n_rule": "Regra de verificação",
+ "hist.n_clash": "Estado do conflito",
+ "hist.n_constraint": "Restrição",
+ "hist.n_doc": "Textos dos documentos",
+ "hist.n_gap_rule": "Regra de juntas",
+ "hist.n_mesh": "Malha",
+ "hist.n_cloud": "Nuvem de pontos",
+ "hist.n_unused": "Elementos não utilizados",
+ "hist.n_recipe": "Receita de família",
+ "hist.n_steel": "Ligação metálica",
+ "hist.n_tag": "Etiqueta"
 }

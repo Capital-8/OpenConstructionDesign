@@ -150,5 +150,20 @@
  "hist.slab_edit": "Ploča promijenjena",
  "hist.roof_edit": "Krov promijenjen",
  "hist.reach": "Način asistenta promijenjen",
- "quick.hud.all": "Sve naredbe za odabir"
+ "quick.hud.all": "Sve naredbe za odabir",
+ "hist.op_changed": "Promjena: {what}",
+ "hist.op_deleted": "Brisanje: {what}",
+ "hist.n_attach": "Privitak",
+ "hist.n_calc": "Postavke proračuna",
+ "hist.n_rule": "Pravilo provjere",
+ "hist.n_clash": "Status kolizije",
+ "hist.n_constraint": "Ograničenje",
+ "hist.n_doc": "Tekstovi dokumenata",
+ "hist.n_gap_rule": "Pravilo razmaka",
+ "hist.n_mesh": "Mreža",
+ "hist.n_cloud": "Oblak točaka",
+ "hist.n_unused": "Nekorištene stavke",
+ "hist.n_recipe": "Recept obitelji",
+ "hist.n_steel": "Čelični spoj",
+ "hist.n_tag": "Oznaka"
 }

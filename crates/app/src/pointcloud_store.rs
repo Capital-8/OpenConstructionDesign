@@ -10,6 +10,7 @@ use std::sync::Arc;
 use ddc_io::pointcloud::PointCloudRef;
 
 use super::{load, next_rev, set_floor_pick, with, Data, Entry, Shared};
+use crate::editor::OpFn;
 use crate::jobs::{Job, Poll};
 use crate::shell::EditorApp;
 
@@ -25,6 +26,7 @@ pub fn frame(a: &mut EditorApp) -> bool {
         switch(a, id, bound.is_none());
     }
     poll(a);
+    follow_undo(a);
     write(a);
     a.pointcloud.restore.is_some()
 }
@@ -74,6 +76,8 @@ pub fn project_changed(a: &mut EditorApp) {
 }
 
 fn switch(a: &mut EditorApp, id: u64, first: bool) {
+    let (seen, json) = (a.ed.cache_key(), a.ed.model.pointclouds_json().ok().flatten());
+    with(|s| (s.seen, s.stored) = (seen, json.clone()));
     let refs = stored(&a.ed.model).unwrap_or_else(|e| {
         eprintln!("point clouds: stored references not read: {e}");
         vec![]
@@ -129,6 +133,7 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
                 parked,
                 ..super::init()
             };
+            (s.seen, s.stored) = (seen, json);
             set_floor_pick(false);
         }
         s.bound = Some(id);
@@ -150,6 +155,11 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
         s.rev = next_rev();
         s.missing.clone()
     });
+    read(a, unread);
+}
+
+/// Reads the files of `unread` (the references listed as not read) off the window's thread.
+fn read(a: &mut EditorApp, unread: Vec<PointCloudRef>) {
     if unread.is_empty() {
         return;
     }
@@ -222,24 +232,112 @@ fn land(s: &mut Shared, list: Restored) -> Vec<(String, String)> {
     notes
 }
 
+/// Undo and redo change the stored list under the window: the clouds follow it.
+fn follow_undo(a: &mut EditorApp) {
+    let at = a.ed.cache_key();
+    if with(|s| std::mem::replace(&mut s.seen, at) == at) {
+        return;
+    }
+    let json = a.ed.model.pointclouds_json().ok().flatten();
+    if with(|s| std::mem::replace(&mut s.stored, json.clone()) == json) {
+        return;
+    }
+    let Ok(refs) = stored(&a.ed.model) else {
+        return;
+    };
+    let want: Vec<String> = refs.iter().filter_map(|r| serde_json::to_string(r).ok()).collect();
+    if with(|s| placed(&keys(s)) != placed(&want)) {
+        adopt(a, refs, want);
+    }
+}
+
+/// The clouds of `refs`; one still loaded keeps its points and the way it is shown, one taken
+/// out before is read from its file again.
+fn adopt(a: &mut EditorApp, refs: Vec<PointCloudRef>, mut want: Vec<String>) {
+    if let Some(j) = a.pointcloud.restore.take() {
+        j.cancel();
+    }
+    want.sort();
+    let unread = with(|s| {
+        let mut have = std::mem::take(&mut s.clouds);
+        s.missing.clear();
+        for mut r in refs {
+            match have.iter().position(|e| e.r.path == r.path) {
+                Some(i) => {
+                    let e = have.remove(i);
+                    (r.visible, r.color, r.point_px) = (e.r.visible, e.r.color, e.r.point_px);
+                    s.clouds.push(Entry { r, data: e.data });
+                }
+                None => s.missing.push(r),
+            }
+        }
+        // as the model holds it: a newer way of showing is written after, with no step
+        s.written = Some(want);
+        s.rev = next_rev();
+        s.missing.clone()
+    });
+    read(a, unread);
+}
+
+/// What undo covers of stored references: the file, its name and where it is put. Visibility,
+/// colors and point size are how it is shown.
+fn placed(keys: &[String]) -> Vec<String> {
+    let mut k: Vec<String> = keys
+        .iter()
+        .filter_map(|j| serde_json::from_str::<PointCloudRef>(j).ok())
+        .map(|r| PointCloudRef { visible: true, color: Default::default(), point_px: 2.0, ..r })
+        .filter_map(|r| serde_json::to_string(&r).ok())
+        .collect();
+    k.sort();
+    k
+}
+
 /// Stores the references when they differ from what the model holds; the project then has
-/// unsaved changes, and the autosave snapshot carries them.
+/// unsaved changes, and the autosave snapshot carries them. Adding, removing and placing a cloud
+/// are one undo step each.
 fn write(a: &mut EditorApp) {
-    let json = with(|s| {
+    if crate::ai::apply_job::away() {
+        return;
+    }
+    let changed = with(|s| {
         let k = keys(s);
         if s.written.as_ref() == Some(&k) {
             return None;
         }
-        s.written = Some(k);
         let refs: Vec<&PointCloudRef> = all(s).collect();
-        Some((!refs.is_empty()).then(|| serde_json::to_string(&refs).unwrap_or_default()))
+        let json = (!refs.is_empty()).then(|| serde_json::to_string(&refs).unwrap_or_default());
+        Some((k, json, s.written.clone().unwrap_or_default()))
     });
-    let Some(json) = json else {
+    let Some((k, json, was)) = changed else {
         return;
     };
-    if let Err(e) = a.ed.model.set_pointclouds_json(json.as_deref()) {
+    let count = k.len().cmp(&was.len());
+    let step = placed(&k) != placed(&was);
+    // a value dragged or typed is one step: written when it is let go
+    if step && count.is_eq() && a.pointcloud.holding {
+        return;
+    }
+    let done = if step {
+        let save = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.set_pointclouds_json(json.as_deref())));
+        let pushes = a.ed.pushes;
+        let done = a.ed.run_op(save);
+        let named = match count {
+            std::cmp::Ordering::Greater => Some("hist.tool_add"),
+            std::cmp::Ordering::Less => Some("hist.op_deleted"),
+            std::cmp::Ordering::Equal => None,
+        };
+        if let Some(key) = named.filter(|_| a.ed.pushes != pushes) {
+            a.ed.name_top_step(crate::tr(key, &[("what", &crate::tr("hist.n_cloud", &[]))]));
+        }
+        done
+    } else {
+        a.ed.model.set_pointclouds_view(json.as_deref())
+    };
+    if let Err(e) = done {
         eprintln!("point clouds: references not written: {e}");
     }
+    let (at, json) = (a.ed.cache_key(), a.ed.model.pointclouds_json().ok().flatten());
+    with(|s| (s.written, s.seen, s.stored) = (Some(k), at, json));
     a.ed.mark_unsaved();
     a.autosave.note_side_edit();
 }
