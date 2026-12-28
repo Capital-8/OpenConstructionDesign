@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "A(z) {0} csavar: a lyuk {1} mm egy {2} mm-es csavarhoz. A lyuk átmérője plusz 0,5–3 mm.",
  "ai.realism.bolt_edge": "A(z) {0} csavar {1} mm-re van a lemez szélétől; a minimum {2} mm (1,2 lyukátmérő).",
  "ai.realism.bolt_pitch": "A(z) {0} csavar a következő csavartól {1} mm-re van; a minimális osztás {2} mm (2,2 lyukátmérő).",
+ "ai.realism.wall_undrilled": "Csavarok vagy horgonyok furat nélkül itt: {1}; darabszám: {0}, mélység legfeljebb {2} mm. Készítsen a falba furatot mindegyiknek.",
  "ai.realism.cover": "A(z) {0} betonacél betonfedése {1} mm; a minimum {2} mm.",
  "ai.realism.stirrup": "A(z) {0} betonacél: a kengyelosztás {1} mm, {2} és {3} mm között kell legyen.",
  "ai.realism.stair_riser": "{0} lépcső: a lépcsőfok magassága {1} mm, {2} és {3} mm között kell legyen.",

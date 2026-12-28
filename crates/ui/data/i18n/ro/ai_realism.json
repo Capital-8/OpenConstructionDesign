@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Șurubul {0}: gaura are {1} mm pentru un șurub de {2} mm. Gaura este diametrul plus 0,5 până la 3 mm.",
  "ai.realism.bolt_edge": "Șurubul {0} este la {1} mm de marginea plăcii; minimul este {2} mm (1,2 diametre de gaură).",
  "ai.realism.bolt_pitch": "Șurubul {0} este la {1} mm de următorul șurub; pasul minim este {2} mm (2,2 diametre de gaură).",
+ "ai.realism.wall_undrilled": "Șuruburi sau ancore în {1} fără gaură: {0}, până la {2} mm adâncime. Faceți câte o gaură în perete pentru fiecare.",
  "ai.realism.cover": "Armătura {0} are un strat de acoperire de {1} mm; minimul este {2} mm.",
  "ai.realism.stirrup": "Armătura {0}: distanța etrierilor {1} mm este în afara intervalului {2} până la {3} mm.",
  "ai.realism.stair_riser": "Scara {0}: contrapasul {1} mm este în afara intervalului {2} până la {3} mm.",
