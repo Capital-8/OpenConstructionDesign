@@ -1,7 +1,7 @@
 {
  "first.title": "Primeiro projeto",
  "first.step": "Passo {n} de {m}",
- "first.1": "Desenhe uma divisão: prima Mostrar e arraste um retângulo na planta. Aparecem quatro paredes.",
+ "first.1": "Desenhe um compartimento: prima Mostrar e arraste um retângulo na planta. Aparecem quatro paredes.",
  "first.2": "Coloque uma porta: prima Mostrar e clique numa das paredes.",
  "first.3": "Coloque uma janela: prima Mostrar e clique noutra parede.",
  "first.4": "Veja o projeto em 3D: prima Mostrar.",
@@ -13,7 +13,7 @@
  "first.close": "Fechar guia",
  "first.close_tip": "Fecha o guia; o projeto fica como está",
  "first.start": "Primeiro projeto em 4 passos",
- "first.start_sub": "Um projeto novo: uma divisão, uma porta, uma janela e 3D, verificados ao longo do caminho",
+ "first.start_sub": "Um projeto novo: um compartimento, uma porta, uma janela e 3D, verificados ao longo do caminho",
  "start.erp": "Abrir a partir do ERP",
  "start.erp_sub": "Um ficheiro de ligação .ddclink do seu projeto no ERP; o editor pergunta antes de ligar",
  "start.news2": "Novidades da 2.0",

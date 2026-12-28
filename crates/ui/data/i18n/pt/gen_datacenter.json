@@ -83,7 +83,7 @@
  "gen.why.e.dc_dn_plant": "coletores da central: DN {dn} transporta {flow} L/s a {v} m/s",
  "gen.why.e.dc_gensets": "{n} geradores de {kw} kW para {load} kW de carga da instalação, {spare} de reserva",
  "gen.why.e.dc_no_feed": "alimentador de caminho de cabos {hall} {path}: sem UPS no percurso {path}, a extremidade fica tapada",
- "gen.why.e.dc_no_room_chillers": "sem sala técnica nem espaço no pátio para {n} chillers: marque uma divisão como cooling_plant ou altere dc.yard_side",
+ "gen.why.e.dc_no_room_chillers": "sem sala técnica nem espaço no pátio para {n} chillers: marque um compartimento como cooling_plant ou altere dc.yard_side",
  "gen.why.e.dc_no_room_ups": "sem espaço para o UPS do percurso {path}: marque uma divisão como ups_room ou dê-lhe esse nome",
  "gen.why.e.dc_orient": "{hall}: as filas correm entre as paredes das unidades de refrigeração a {span} m uma da outra, {throw} m de alcance a partir de cada uma",
  "gen.why.e.dc_pdus": "{hall}: {n} PDU nas extremidades de {rows} filas, uma por percurso de energia",

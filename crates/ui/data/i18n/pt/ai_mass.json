@@ -4,7 +4,7 @@
  "ai.issue.wipe": "O plano eliminaria todos os {1} elementos do modelo ({0} eliminados). Nunca é aplicado num só passo",
  "ai.issue.delete_allowed": "Elementos que serão eliminados: {0}",
  "ai.issue.delete_other": "Outros elementos eliminados além destes trechos: {0}",
- "ai.issue.runs_rebuilt": "{0} trechos gerados de tubos e dutos são reconstruídos em novos lugares e {1} novos são criados. Alterados à mão: {2}. Fixados e mantidos: {3}",
+ "ai.issue.runs_rebuilt": "{0} trechos gerados de tubos e condutas são reconstruídos em novos lugares e {1} novos são criados. Alterados à mão: {2}. Fixados e mantidos: {3}",
  "ai.issue.runs_noted": "Substituídos, e as alterações feitas à mão perdem-se com eles: {0}",
  "ai.plan.delete_allow": "Permitir eliminar {n} elementos",
  "ai.issue.torn_blocked": "O troço {0} ({1}) fica no lugar sem ligação: não consegue acompanhar {2}",

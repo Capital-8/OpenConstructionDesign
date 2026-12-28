@@ -4,5 +4,7 @@
  "ai.tool.list_loads": "Lendo cargas",
  "ai.tool.list_clashes": "Lendo grupos de interferências",
  "ai.tool.review_clashes": "Preparando a revisão de interferências",
- "ai.tool.set_display_units": "Definindo as unidades de exibição"
+ "ai.tool.set_display_units": "Definindo as unidades de exibição",
+ "ai.tool.create_schedule": "A preparar um mapa",
+ "ai.tool.panel_schedule": "A construir um mapa de quadro elétrico"
 }

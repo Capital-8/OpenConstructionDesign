@@ -29,5 +29,7 @@
  "modify_ops.con.align_grid": "Alinhar à linha de grade",
  "modify_ops.con.lock_dist_grid": "Travar distância à linha de grade",
  "modify_ops.con.level_gap": "Travamento do espaçamento entre níveis",
- "modify_ops.con.top_to_level": "Topo até o nível"
+ "modify_ops.con.top_to_level": "Topo até o nível",
+ "modify_ops.line.curtain_edit": "A malha desta fachada-cortina foi editada à mão: reponha-a primeiro",
+ "modify_ops.line.curtain_panel": "Uma porta, uma janela ou um painel desta fachada-cortina seria cortado ou perdido"
 }

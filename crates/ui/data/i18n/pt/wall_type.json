@@ -123,7 +123,7 @@
  "type_cat.kind.comp": "Famílias",
  "type_cat.kind.stair": "Escadas",
  "type_cat.kind.railing": "Guardas",
- "type_cat.kind.curtain": "Fachadas-cortina",
+ "type_cat.kind.curtain": "Paredes-cortina",
  "type_cat.search": "Pesquisar tipos",
  "type_cat.empty": "Sem tipos",
  "type_cat.empty_hint": "Nada corresponde à pesquisa.",
