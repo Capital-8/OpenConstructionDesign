@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Raster ploča",
+ "ceiling_grid.on": "Rasporedi ploče",
+ "ceiling_grid.centred": "Centrirano",
+ "ceiling_grid.corner": "Od kuta",
+ "ceiling_grid.click": "Od mjesta klika",
+ "ceiling_grid.full": "Cijele ploče",
+ "ceiling_grid.cut": "Rezane ploče",
+ "ceiling_grid.joints": "Duljina fuga",
+ "ceiling_grid.centre": "Centriraj raster",
+ "ceiling_grid.x": "Početak X",
+ "ceiling_grid.y": "Početak Y"
+}

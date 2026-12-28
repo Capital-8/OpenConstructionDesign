@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "شبکهٔ تایل",
+ "ceiling_grid.on": "چیدن تایل‌ها",
+ "ceiling_grid.centred": "وسط‌چین",
+ "ceiling_grid.corner": "از گوشه",
+ "ceiling_grid.click": "از محل کلیک",
+ "ceiling_grid.full": "تایل‌های کامل",
+ "ceiling_grid.cut": "تایل‌های بریده",
+ "ceiling_grid.joints": "طول درزها",
+ "ceiling_grid.centre": "وسط‌چین کردن شبکه",
+ "ceiling_grid.x": "شروع X",
+ "ceiling_grid.y": "شروع Y"
+}

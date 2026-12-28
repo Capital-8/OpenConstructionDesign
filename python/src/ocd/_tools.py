@@ -1721,7 +1721,7 @@ class Tools:
         return self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     def elem_describe(self, *, ref: str) -> Any:
-        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.
+        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
 
         Kind: query; read only: True; registry version 1.
 
@@ -5274,7 +5274,7 @@ class AsyncTools:
         return await self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     async def elem_describe(self, *, ref: str) -> Any:
-        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.
+        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
 
         Kind: query; read only: True; registry version 1.
 

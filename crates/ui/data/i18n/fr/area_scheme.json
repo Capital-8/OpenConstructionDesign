@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Plan de surfaces",
+ "area_scheme.menu": "Plan de surfaces personnel oui/non",
+ "area_scheme.new": "Nouveau plan de surfaces",
+ "area_scheme.share": "Part comptée",
+ "area_scheme.counted": "Surface comptée",
+ "area_scheme.drawn": "Surface dessinée",
+ "area_scheme.draw": "Dessiner une surface",
+ "area_scheme.overlap": "Le contour chevauche la surface « {name} »",
+ "area_scheme.auto": "Surface {n}",
+ "hint.scheme_area.first": "Premier point du contour de la surface",
+ "hint.scheme_area.pick": "Cliquez dans un contour de murs fermé pour créer la surface",
+ "tool.scheme_area": "Surface du plan"
+}

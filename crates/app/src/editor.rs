@@ -27,6 +27,7 @@ thread_local! {
 }
 
 pub mod area_plan;
+pub mod area_scheme;
 pub mod bodies;
 pub mod busy;
 pub mod cw;
@@ -443,6 +444,12 @@ pub struct Editor {
     pub rooms: Vec<RoomItem>,
     /// The current level's plan as a DIN 277 area plan (`area_plan`); None: a floor plan.
     pub area_plan: Option<area_plan::Shown>,
+    /// The own area scheme the current level's plan shows, with its areas there.
+    pub area_scheme: Option<area_scheme::Shown>,
+    /// The scheme area picked in the legend.
+    pub scheme_area: Option<i64>,
+    /// Room labels the shown plan painted: level, then room, box corners (`room_label_pick`).
+    pub room_labels: (i64, Vec<(i64, V2, V2)>),
     /// Tags of the current level (a per-frame cache of `Model::tags`: hit-test and drawing).
     pub tags: Vec<ddc_model::Tag>,
     /// Imported bodies of the current level (plan outline, picking, editing).
@@ -697,6 +704,9 @@ impl Editor {
             pick_cw: Default::default(),
             rooms: vec![],
             area_plan: None,
+            area_scheme: None,
+            scheme_area: None,
+            room_labels: Default::default(),
             tags: vec![],
             bodies: vec![],
             bodies_through: vec![],
@@ -1009,6 +1019,7 @@ impl Editor {
         self.shaped = self.model.shaped_openings()?;
         self.rooms = levels::load_rooms(&self.model, self.level);
         self.area_plan = area_plan::load(&self.model, self.level);
+        self.area_scheme = area_scheme::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
         self.bodies = self.body_cache.level(&self.model, self.level);
         self.bodies_through = self.body_cache.through(self.level, self.elevation);
@@ -1883,7 +1894,10 @@ impl Editor {
     /// What a click at `p` selects, among items `ok` admits. Pure: hover, measure and the
     /// context menu ask the same question without touching the selection.
     pub fn pick_at(&self, p: V2, ok: &dyn Fn(Sel) -> bool) -> Option<Sel> {
-        if let Some(id) = self.opening_at(p).filter(|&id| ok(Sel::Opening(id))) {
+        // a click right on a room's label means the room, not the door or wall next to it
+        let label = self.room_label_pick(p).filter(|&id| ok(Sel::Room(id)));
+        let door = self.opening_at(p).filter(|&id| label.is_none() && ok(Sel::Opening(id)));
+        if let Some(id) = door {
             return Some(Sel::Opening(id));
         }
         let f = |c: Option<(Sel, f64)>| c.filter(|c| ok(c.0));
@@ -1916,6 +1930,7 @@ impl Editor {
             .walls
             .iter()
             .enumerate()
+            .filter(|_| label.is_none())
             // distance first: only the few walls under the cursor reach the (costlier) view
             // and filter predicates, so a hover over a big plan stays cheap
             .filter_map(|(i, w)| {
@@ -1935,7 +1950,7 @@ impl Editor {
             (Some(h), Some((c, d))) if d < h.1 => Some(c),
             (Some(h), _) => Some(Sel::Wall(h.0)),
             (None, Some((c, _))) => Some(c),
-            (None, None) => None,
+            (None, None) => label.map(Sel::Room),
         }
     }
 

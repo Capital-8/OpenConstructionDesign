@@ -275,6 +275,24 @@ pub(crate) fn movable(db: &Connection, ids: &[i64]) -> Result<Vec<i64>, Error> {
     Ok(out)
 }
 
+/// Every form that moves when the forms `ids` move: the parts of a result, and a result all parts
+/// of which move.
+pub(crate) fn moved_with(db: &Connection, ids: &[i64]) -> Result<HashSet<i64>, Error> {
+    let mut out: HashSet<i64> = movable(db, ids)?.into_iter().collect();
+    let all = links(db, "result<>?1", GONE)?;
+    loop {
+        let n = out.len();
+        for l in &all {
+            if [l.a, l.b].iter().all(|p| *p == GONE || out.contains(p)) {
+                out.insert(l.result);
+            }
+        }
+        if out.len() == n {
+            return Ok(out);
+        }
+    }
+}
+
 /// Shifts the part of the linked result `id` that was deleted; false when it has both parts.
 /// The result is recomputed by [`follow_all`] once the other part has moved too.
 pub(crate) fn shift_gone(db: &Connection, id: i64, d: (f64, f64, f64)) -> Result<bool, Error> {

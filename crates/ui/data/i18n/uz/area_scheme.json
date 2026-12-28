@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Maydonlar sxemasi",
+ "area_scheme.menu": "O‘z maydonlar sxemasi yoq/o‘chir",
+ "area_scheme.new": "Yangi maydonlar sxemasi",
+ "area_scheme.share": "Hisobga olinadigan ulush",
+ "area_scheme.counted": "Hisobga olingan maydon",
+ "area_scheme.drawn": "Chizilgan maydon",
+ "area_scheme.draw": "Hudud chizish",
+ "area_scheme.overlap": "Kontur “{name}” hududi bilan ustma-ust tushadi",
+ "area_scheme.auto": "Hudud {n}",
+ "hint.scheme_area.first": "Hudud konturining birinchi nuqtasi",
+ "hint.scheme_area.pick": "Hudud yaratish uchun yopiq devor konturi ichini bosing",
+ "tool.scheme_area": "Sxema hududi"
+}

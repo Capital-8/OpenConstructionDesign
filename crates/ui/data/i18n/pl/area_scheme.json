@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Schemat powierzchni",
+ "area_scheme.menu": "Własny schemat powierzchni wł./wył.",
+ "area_scheme.new": "Nowy schemat powierzchni",
+ "area_scheme.share": "Udział zaliczany",
+ "area_scheme.counted": "Powierzchnia zaliczona",
+ "area_scheme.drawn": "Powierzchnia narysowana",
+ "area_scheme.draw": "Rysuj obszar",
+ "area_scheme.overlap": "Obrys nachodzi na obszar „{name}”",
+ "area_scheme.auto": "Obszar {n}",
+ "hint.scheme_area.first": "Pierwszy punkt obrysu obszaru",
+ "hint.scheme_area.pick": "Kliknij wewnątrz zamkniętego obrysu ścian, aby utworzyć obszar",
+ "tool.scheme_area": "Obszar schematu"
+}

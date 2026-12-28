@@ -880,6 +880,13 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
     let mut sketch = false;
     let o = &mut a.opts;
     match a.kind {
+        Kind::Floor if o.scheme.is_some() => {
+            let before = (o.pick, o.walls);
+            super::scheme_area::options(ui, &a.cat, o, u);
+            if before != (o.pick, o.walls) {
+                super::floor::mode_changed(&mut a.picked, &mut a.pts);
+            }
+        }
         Kind::Floor | Kind::StructSlab => {
             let before = (o.pick, o.walls);
             sketch = super::floor::options(ui, &a.cat, o, u);
@@ -926,6 +933,15 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         Kind::Ceiling => {
             opt_field::len(ui, &a.cat.t("opt.height"), &mut o.height, (0.5, 20.0), u);
             opt_field::toggle(ui, &a.cat.t("opt.auto"), &mut o.pick);
+            opt_field::toggle(ui, &a.cat.t("ceiling_grid.title"), &mut o.grid);
+            if o.grid {
+                let side = ddc_model::CEILING_MODULE;
+                opt_field::len(ui, &a.cat.t("props.length"), &mut o.module.0, side, u);
+                opt_field::len(ui, &a.cat.t("props.width"), &mut o.module.1, side, u);
+                let starts: Vec<String> = super::ceiling::STARTS.iter().map(|k| a.cat.t(k)).collect();
+                opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false);
+                opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut o.rot_deg, opt_field::FULL_TURN);
+            }
         }
         Kind::Stair => {
             let before = o.stair_shape;

@@ -1199,17 +1199,20 @@ impl ModTool {
         )
     }
 
-    /// Move with masses: elements are one operation, the masses another (hosts follow),
-    /// all is one editor undo step.
+    /// Move with masses: they and the elements are one operation (hosts follow, and a storey that
+    /// moves whole is seen as one), with the annotations one editor undo step.
     fn move_masses(&mut self, ed: &mut Editor, ts: Vec<Target>, masses: Vec<i64>, v: V2) -> Out {
         use crate::mass_tools::{steps_rec, Step};
-        let mut steps: Vec<Step> = vec![];
-        if !ts.is_empty() {
-            steps.push(Box::new(move |m: &mut Model| {
+        let mut ts = ts;
+        let alone = ts.is_empty();
+        ts.extend(masses.iter().copied().map(Target::Mass));
+        let mut steps: Vec<Step> = vec![Box::new(move |m: &mut Model| {
+            if alone {
+                m.move_masses(&masses, (v.x, v.y, 0.0))
+            } else {
                 m.move_elements(&ts, (v.x, v.y))
-            }));
-        }
-        steps.push(Box::new(move |m: &mut Model| m.move_masses(&masses, (v.x, v.y, 0.0))));
+            }
+        })];
         let xf = ddc_model::AnnoXf::Move((v.x, v.y));
         steps.extend(crate::annot_text::tool_step(&self.targets, vec![xf], false));
         match ed.apply_ext(steps_rec("undo.mass.move", steps)) {

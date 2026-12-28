@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Areaschema",
+ "area_scheme.menu": "Eget areaschema på/av",
+ "area_scheme.new": "Nytt areaschema",
+ "area_scheme.share": "Medräknad andel",
+ "area_scheme.counted": "Medräknad area",
+ "area_scheme.drawn": "Ritad area",
+ "area_scheme.draw": "Rita area",
+ "area_scheme.overlap": "Konturen överlappar arean \"{name}\"",
+ "area_scheme.auto": "Area {n}",
+ "hint.scheme_area.first": "Första punkten i areans kontur",
+ "hint.scheme_area.pick": "Klicka inom en sluten väggkontur för att skapa arean",
+ "tool.scheme_area": "Area i schemat"
+}

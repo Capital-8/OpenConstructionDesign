@@ -64,3 +64,44 @@ fn the_din277_schedule_totals_nrf_kgf_and_bgf_by_storey() {
     assert_eq!(row("area_plan.sum.bgf")[1..], ["24.00", "24.00"]);
     assert!(t.rows.iter().any(|r| r[0] == "area_plan.guessed"), "a guessed category is said so");
 }
+
+#[test]
+fn an_own_scheme_prints_its_areas_and_sums_what_the_user_counts() {
+    let (mut m, l1) = box_with_room("Corridor");
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+    m.add_area_scheme("Lettable").unwrap();
+    // 5 x 3 less a 1 x 1 shaft = 14, whole; 5 x 2 = 10 at a quarter; upstairs 4 x 2.5 = 10, whole
+    m.add_scheme_area("Lettable", l1, "Shop", 100.0, vec![rect(0.2, 0.2, 5.2, 3.2), rect(1.0, 1.0, 2.0, 2.0)]).unwrap();
+    m.add_scheme_area("Lettable", l1, "Balcony", 25.0, vec![rect(0.0, 5.0, 5.0, 7.0)]).unwrap();
+    m.add_scheme_area("Lettable", l2, "Shop", 100.0, vec![rect(0.0, 0.0, 4.0, 2.5)]).unwrap();
+    assert!(colour_fills(&m, l1).is_empty(), "a scheme prints only where the plan shows it");
+    m.show_area_scheme(l1, "Lettable").unwrap();
+    let rgb: Vec<[u8; 3]> = m.scheme_areas("Lettable", l1).unwrap().iter().map(|a| a.rgb).collect();
+    assert_eq!(colour_fills(&m, l1), rgb);
+
+    let text = |k: &str| if k == "dset.area.decimal" { ".".to_string() } else { k.to_string() };
+    let table = |m: &Model, key: &str| scheme_table(m, key, &text, LengthUnits::Metric).unwrap().unwrap();
+    let key = scheme_tables(&m)[0].0.clone();
+    let t = table(&m, &key);
+    let rows: Vec<String> = t.rows.iter().map(|r| r[1..].join("|")).collect();
+    assert_eq!(
+        rows,
+        [
+            "L1|Shop|14.00|100|14.00",
+            "L1|Balcony|10.00|25|2.50",
+            "L1|dset.total|24.00||16.50",
+            "L2|Shop|10.00|100|10.00",
+            "L2|dset.total|10.00||10.00",
+            "|dset.total|34.00||26.50",
+        ]
+    );
+    assert_eq!(t.swatches.len(), t.rows.len());
+    assert!(t.rows.iter().all(|r| r.len() == t.header.len()));
+    // a table on a sheet keeps its scheme under a new name; without the scheme it is empty
+    m.rename_area_scheme("Lettable", "Rent").unwrap();
+    assert_eq!((table(&m, &key).title, table(&m, &key).rows), ("Rent".to_string(), t.rows));
+    m.delete_area_scheme("Rent").unwrap();
+    assert!(table(&m, &key).rows.is_empty());
+    assert!(scheme_table(&m, "doors", &text, LengthUnits::Metric).unwrap().is_none());
+}

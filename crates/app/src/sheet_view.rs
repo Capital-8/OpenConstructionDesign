@@ -1025,6 +1025,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         )
         .chain(io::LEGENDS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::AREA_PLAN.to_string()))
+        .chain(io::scheme_tables(&ed.model).into_iter().map(|t| t.0))
         .chain(io::SET_BLOCKS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::OPENING_TYPES.to_string()))
         .chain(io::documents(&ed.model).unwrap_or_default());
@@ -1062,6 +1063,9 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
             Some(s) => format!("{list}: {}", s.1),
             None => list,
         };
+    }
+    if let Some((_, name)) = io::scheme_tables(&ed.model).into_iter().find(|t| t.0 == key) {
+        return format!("{}: {name}", msg(ru, "area_scheme.title", &[]));
     }
     match key {
         io::LEGEND_MATERIALS => msg(ru, "sheets.item.legend_materials", &[]),

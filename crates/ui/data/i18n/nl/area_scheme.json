@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Oppervlakteschema",
+ "area_scheme.menu": "Eigen oppervlakteschema aan/uit",
+ "area_scheme.new": "Nieuw oppervlakteschema",
+ "area_scheme.share": "Meegeteld deel",
+ "area_scheme.counted": "Meegetelde oppervlakte",
+ "area_scheme.drawn": "Getekende oppervlakte",
+ "area_scheme.draw": "Oppervlak tekenen",
+ "area_scheme.overlap": "De omtrek overlapt het oppervlak \"{name}\"",
+ "area_scheme.auto": "Oppervlak {n}",
+ "hint.scheme_area.first": "Eerste punt van de omtrek van het oppervlak",
+ "hint.scheme_area.pick": "Klik binnen een gesloten wandomtrek om het oppervlak te maken",
+ "tool.scheme_area": "Oppervlak van het schema"
+}

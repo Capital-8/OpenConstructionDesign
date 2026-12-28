@@ -1037,3 +1037,36 @@ fn computed_values_are_not_offered_as_new_parameters_and_a_window_keeps_its_kind
     let o = r.call("elem_set", &json!({"title": "t", "ref": window, "name": "Glazing code", "value": "A1"}));
     assert!(o.is_error && o.text.replace('\\', "").contains(r#""cats":["window"]"#), "{}", o.text);
 }
+
+#[test]
+fn a_ceiling_grid_and_the_area_schemes_of_a_level_are_read_and_set_by_the_field_tools() {
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, ids) = (fx.ed, fx.ids);
+    let (ceiling, lv) = (ids["ceiling"], ed.level);
+    let level = format!("level:{lv}");
+    let mut r = PureRun::of_editor(&ed, "uni_area_fields");
+    let grid = json!({"title": "t", "ref": format!("ceiling:{ceiling}"), "name": "grid", "value": r#"{"module": [1, 1]}"#});
+    let o = r.call("elem_set", &grid);
+    assert!(!o.is_error, "{}", o.text);
+    // 4 x 3 m counted at half: 6 m2
+    let areas = r#"[{"scheme": "Rent", "areas": [{"name": "Shop", "share": 50, "rings": [[[0,0],[4,0],[4,3],[0,3]]]}]}]"#;
+    let o = r.call("elem_set", &json!({"title": "t", "ref": level, "name": "area_schemes", "value": areas}));
+    assert!(!o.is_error, "{}", o.text);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": level, "name": "area_plan", "value": "scheme:Rent"}));
+    assert!(!o.is_error, "{}", o.text);
+    let o = r.call("elem_describe", &json!({"ref": level}));
+    let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+    assert_eq!(v["area_sums"][0]["scheme"], "Rent");
+    assert_eq!((v["area_sums"][0]["drawn_m2"].as_f64(), v["area_sums"][0]["counted_m2"].as_f64()), (Some(12.0), Some(6.0)));
+    let o = r.call("elem_describe", &json!({"ref": format!("ceiling:{ceiling}")}));
+    assert!(o.text.contains("module"), "{}", o.text);
+    applied(&r, &mut ed);
+    let t = ed.model.ceiling_tiles(ceiling).unwrap().unwrap();
+    assert_eq!((t.full, t.cut), (36, 0));
+    assert_eq!(ed.model.shown_area_scheme(lv).unwrap().as_deref(), Some("Rent"));
+    ed.undo();
+    assert!(ed.model.ceiling_grid(ceiling).unwrap().is_none() && ed.model.area_schemes().unwrap().is_empty());
+    let mut r = PureRun::of_editor(&ed, "uni_area_wrong");
+    let o = r.call("elem_set", &json!({"title": "t", "ref": "level:999999", "name": "area_plan", "value": "none"}));
+    assert!(o.is_error && o.text.contains("no level"), "{}", o.text);
+}

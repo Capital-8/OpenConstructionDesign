@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Területséma",
+ "area_scheme.menu": "Saját területséma be/ki",
+ "area_scheme.new": "Új területséma",
+ "area_scheme.share": "Beszámított hányad",
+ "area_scheme.counted": "Beszámított terület",
+ "area_scheme.drawn": "Rajzolt terület",
+ "area_scheme.draw": "Terület rajzolása",
+ "area_scheme.overlap": "A körvonal átfedi ezt a területet: „{name}”",
+ "area_scheme.auto": "Terület {n}",
+ "hint.scheme_area.first": "A terület körvonalának első pontja",
+ "hint.scheme_area.pick": "Kattintson egy zárt falkörön belülre a terület létrehozásához",
+ "tool.scheme_area": "A séma területe"
+}

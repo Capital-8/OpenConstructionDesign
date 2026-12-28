@@ -2793,7 +2793,14 @@ impl Model {
             for &id in &all {
                 inv = inv.then(shift_in(db, id, d)?);
             }
-            Ok(((), first, inv.then(follow_shifted(db, &all)?)))
+            inv = inv.then(follow_shifted(db, &all)?);
+            if d.0 != 0.0 || d.1 != 0.0 {
+                let ts: Vec<crate::Target> = ids.iter().map(|id| crate::Target::Mass(*id)).collect();
+                let mut s = crate::Snapshots::new();
+                crate::modify::follow_whole(db, &mut s, &ts, &crate::modify::Xf::translate((d.0, d.1)))?;
+                inv = inv.then(s.into_inv());
+            }
+            Ok(((), first, inv))
         })
     }
 
@@ -4211,6 +4218,28 @@ mod tests {
                 .unwrap();
             assert!((off - 10.0).abs() < 1e-9, "{off}");
         }
+    }
+
+    #[test]
+    fn a_wall_on_a_form_moves_once_with_the_form_and_a_joined_wall() {
+        let (mut m, lv, _, wt) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let walls: Vec<i64> = (2..6).map(|k| m.wall_by_face(id, ftag(1, k), wt).unwrap()).collect();
+        let at = |m: &Model| -> Vec<(f64, f64)> {
+            let pts = |w: &i64| {
+                let sql = "SELECT ax,ay,bx,by FROM wall WHERE id=?1";
+                let e: [f64; 4] = m.sql().query_row(sql, [w], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).unwrap();
+                [(e[0], e[1]), (e[2], e[3])]
+            };
+            walls.iter().flat_map(pts).collect()
+        };
+        let was = at(&m);
+        m.move_elements(&[crate::Target::Wall(walls[0]), crate::Target::Mass(id)], (3.0, 1.0)).unwrap();
+        for (a, b) in was.iter().zip(at(&m)) {
+            assert!((b.0 - a.0 - 3.0).abs() < 1e-9 && (b.1 - a.1 - 1.0).abs() < 1e-9, "{a:?} {b:?}");
+        }
+        m.undo().unwrap();
+        assert_eq!(at(&m), was);
     }
 
     #[test]

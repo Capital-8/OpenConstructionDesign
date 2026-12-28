@@ -555,6 +555,18 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
     cols.push(col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No));
 }
 
+/// Whole and cut tiles of the ceilings laid out in a grid.
+fn tiles(ed: &Editor, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Row]) {
+    for r in rows.iter_mut() {
+        let t = ed.model.ceiling_tiles(r.id).ok().flatten();
+        let cell = |n: Option<usize>| n.map_or(Val::T(String::new()), |n| Val::N(n as f64));
+        r.vals.push(cell(t.as_ref().map(|t| t.full)));
+        r.vals.push(cell(t.as_ref().map(|t| t.cut)));
+    }
+    cols.push(col("tiles", tl(lang, "ceiling_grid.full"), K::Int, E::No));
+    cols.push(col("tiles_cut", tl(lang, "ceiling_grid.cut"), K::Int, E::No));
+}
+
 pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
     if cat == Cat::Rebar {
         return rebar(ed, lang, level);
@@ -607,6 +619,9 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Ro
         Cat::Columns | Cat::Beams | Cat::Footings | Cat::StripFootings | Cat::Rafts | Cat::Braces | Cat::Trusses | Cat::BeamSystems
     ) {
         weight(ed, cat, lang, &mut cols, &mut rows);
+    }
+    if cat == Cat::Ceilings {
+        tiles(ed, lang, &mut cols, &mut rows);
     }
     if cat == Cat::Components {
         if let Some(d) = cols.iter().position(|c| c.key == IFC_COL) {

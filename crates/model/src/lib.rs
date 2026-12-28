@@ -162,6 +162,7 @@ mod calc_store;
 mod calc_weight;
 mod floor_loads;
 mod load_entry;
+mod ceiling_grid;
 mod changes;
 mod class_table;
 pub mod checks;
@@ -375,6 +376,8 @@ pub mod views_axes;
 mod views_inner;
 mod views_kept;
 mod area_std;
+mod area_scheme;
+mod whole_level;
 pub mod din277;
 mod finishes;
 #[cfg(test)]
@@ -704,6 +707,7 @@ pub use mep::{
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
 pub use mep_fit::{fitting_key, FittingRef};
+pub use ceiling_grid::{CeilingGrid, GridStart, Tiles as CeilingTiles, CEILING_GRID, MODULE as CEILING_MODULE};
 pub use mesh_edit::{
     recognize_mesh_data, ConvertReport, Converted, MeshInfo, MeshPlan, MeshPlanCache, MeshRow,
     CONVERTED_FROM, MERGED_FROM,
@@ -819,6 +823,7 @@ pub use view_render::{Ground, RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
+pub use area_scheme::{SchemeArea, SchemeLevel, SKIPPED_AREA, SKIP_OVERLAP};
 pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};

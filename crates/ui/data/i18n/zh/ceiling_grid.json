@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "板块网格",
+ "ceiling_grid.on": "排布板块",
+ "ceiling_grid.centred": "居中",
+ "ceiling_grid.corner": "从角点",
+ "ceiling_grid.click": "从点击处",
+ "ceiling_grid.full": "整块板",
+ "ceiling_grid.cut": "切割板",
+ "ceiling_grid.joints": "接缝长度",
+ "ceiling_grid.centre": "网格居中",
+ "ceiling_grid.x": "起点 X",
+ "ceiling_grid.y": "起点 Y"
+}

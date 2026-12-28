@@ -162,7 +162,7 @@ pub(crate) struct Xf {
 }
 
 impl Xf {
-    fn translate(v: P) -> Self {
+    pub(crate) fn translate(v: P) -> Self {
         Xf {
             m: [[1.0, 0.0], [0.0, 1.0]],
             t: v,
@@ -480,7 +480,7 @@ pub(crate) fn turn_members(
         return Ok(());
     }
     validate(db, &ts)?;
-    apply(db, s, &ts, *xf, false)?;
+    apply_elements(db, s, &ts, *xf, false)?;
     Ok(())
 }
 
@@ -554,7 +554,10 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
         Target::Curtain(i) => s.save(db, "curtain_panel", "cw", i)?,
         Target::Slab(i) => s.save(db, "slab_vertex", "slab", i)?,
         Target::Solid(i) => s.save(db, "solid_host", "solid", i)?,
-        Target::Ceiling(i) => s.save(db, "ceiling_vertex", "ceiling", i)?,
+        Target::Ceiling(i) => {
+            s.save(db, "ceiling_vertex", "ceiling", i)?;
+            s.save(db, "prop", "ref", i)?;
+        }
         Target::Raft(i) => s.save(db, "raft_vertex", "raft", i)?,
         Target::BeamSystem(i) => s.save(db, "beam_system_vertex", "sys", i)?,
         Target::Railing(i) => s.save(db, "railing_vertex", "railing", i)?,
@@ -748,8 +751,29 @@ pub(crate) fn openings_clear(db: &Connection, ts: &[Target], before: &[(i64, i64
     }
 }
 
-/// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of `ts`.
+/// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of
+/// `ts`. What is drawn over a storey follows when the whole storey moves.
 pub(crate) fn apply(
+    db: &Connection,
+    s: &mut Snapshots,
+    ts: &[Target],
+    xf: Xf,
+    copy: bool,
+) -> Result<Vec<Target>, Error> {
+    let out = apply_elements(db, s, ts, xf, copy)?;
+    if !copy {
+        follow_whole(db, s, ts, &xf)?;
+    }
+    Ok(out)
+}
+
+/// What is drawn over a storey and is no element of its own, once the elements `ts` have moved.
+pub(crate) fn follow_whole(db: &Connection, s: &mut Snapshots, ts: &[Target], xf: &Xf) -> Result<(), Error> {
+    crate::area_scheme::follow(db, s, ts, |p| xf.p(p), xf.mirrored())
+}
+
+/// [`apply`] to the elements alone: a group instance being placed or edited is no moved storey.
+fn apply_elements(
     db: &Connection,
     s: &mut Snapshots,
     ts: &[Target],
@@ -1470,6 +1494,7 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
         }
         Target::Solid(id) => crate::solids::transform(db, id, xf.m, xf.t)?,
         Target::Ceiling(id) => {
+            crate::ceiling_grid::transform(db, id, |p| xf.p(p), |v| xf.dir(v))?;
             let rings = crate::shafts::ceiling_rings(db, id)?;
             db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [id])?;
             for (ri, r) in rings.iter().enumerate() {
@@ -1717,6 +1742,8 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
         [],
         |r| r.get::<_, i64>(0),
     )? > 0;
+    // a form in `ts` puts its walls on its faces itself: dragged as well they would move twice
+    let hosted = crate::whole_level::carried(db, ts)?;
     let mut out: Vec<JoinedEnd> = vec![];
     for &h in &moved {
         let (level, a, b, bulge): (i64, P, P, f64) = db.query_row(
@@ -1732,7 +1759,7 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
             .query_map(params![level, h], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?
             .collect::<Result<_, _>>()?;
         for (n, na, nb) in rows {
-            if moved.contains(&n) {
+            if moved.contains(&n) || hosted.contains(&("wall".to_string(), n)) {
                 continue;
             }
             if pin_table {

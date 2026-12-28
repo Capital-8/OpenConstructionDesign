@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Plattrutnät",
+ "ceiling_grid.on": "Lägg plattor",
+ "ceiling_grid.centred": "Centrerat",
+ "ceiling_grid.corner": "Från ett hörn",
+ "ceiling_grid.click": "Från klicket",
+ "ceiling_grid.full": "Hela plattor",
+ "ceiling_grid.cut": "Kapade plattor",
+ "ceiling_grid.joints": "Foglängd",
+ "ceiling_grid.centre": "Centrera rutnätet",
+ "ceiling_grid.x": "Start X",
+ "ceiling_grid.y": "Start Y"
+}

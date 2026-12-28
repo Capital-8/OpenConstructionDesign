@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Κάνναβος πλακών",
+ "ceiling_grid.on": "Διάταξη πλακών",
+ "ceiling_grid.centred": "Στο κέντρο",
+ "ceiling_grid.corner": "Από γωνία",
+ "ceiling_grid.click": "Από το κλικ",
+ "ceiling_grid.full": "Ολόκληρες πλάκες",
+ "ceiling_grid.cut": "Κομμένες πλάκες",
+ "ceiling_grid.joints": "Μήκος αρμών",
+ "ceiling_grid.centre": "Κεντράρισμα καννάβου",
+ "ceiling_grid.x": "Αρχή X",
+ "ceiling_grid.y": "Αρχή Y"
+}

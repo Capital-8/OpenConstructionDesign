@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Plaatide võrk",
+ "ceiling_grid.on": "Paiguta plaadid",
+ "ceiling_grid.centred": "Keskel",
+ "ceiling_grid.corner": "Nurgast",
+ "ceiling_grid.click": "Klõpsu kohast",
+ "ceiling_grid.full": "Terved plaadid",
+ "ceiling_grid.cut": "Lõigatud plaadid",
+ "ceiling_grid.joints": "Vuukide pikkus",
+ "ceiling_grid.centre": "Joonda võrk keskele",
+ "ceiling_grid.x": "Algus X",
+ "ceiling_grid.y": "Algus Y"
+}

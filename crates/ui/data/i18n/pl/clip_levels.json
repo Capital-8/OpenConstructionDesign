@@ -9,5 +9,6 @@
  "clip.why.refs": "Wymiar potrzebuje mierzonych elementów: skopiuj je razem z nim",
  "clip.why.rooms": "Strefa to lista pomieszczeń: skopiuj razem z nią jej pomieszczenia",
  "clip.why.same_level": "Elementy są już na tej kondygnacji: wybierz inną",
- "clip.why.view": "Adnotacja przekroju lub arkusza pozostaje w swoim widoku"
+ "clip.why.view": "Adnotacja przekroju lub arkusza pozostaje w swoim widoku",
+ "clip.why.area": "Pominięto obszary, które nałożyłyby się na inny obszar tego samego schematu"
 }

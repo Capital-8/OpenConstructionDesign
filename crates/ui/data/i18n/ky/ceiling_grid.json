@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Плита торчосу",
+ "ceiling_grid.on": "Плиталарды төшөө",
+ "ceiling_grid.centred": "Ортодон",
+ "ceiling_grid.corner": "Бурчтан",
+ "ceiling_grid.click": "Басылган жерден",
+ "ceiling_grid.full": "Бүтүн плиталар",
+ "ceiling_grid.cut": "Кесилген плиталар",
+ "ceiling_grid.joints": "Жиктердин узундугу",
+ "ceiling_grid.centre": "Торчону ортого коюу",
+ "ceiling_grid.x": "Башы X",
+ "ceiling_grid.y": "Башы Y"
+}

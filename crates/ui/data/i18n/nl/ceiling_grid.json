@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Plafondraster",
+ "ceiling_grid.on": "Platen leggen",
+ "ceiling_grid.centred": "Gecentreerd",
+ "ceiling_grid.corner": "Vanuit een hoek",
+ "ceiling_grid.click": "Vanaf de klik",
+ "ceiling_grid.full": "Hele platen",
+ "ceiling_grid.cut": "Gesneden platen",
+ "ceiling_grid.joints": "Voeglengte",
+ "ceiling_grid.centre": "Raster centreren",
+ "ceiling_grid.x": "Begin X",
+ "ceiling_grid.y": "Begin Y"
+}

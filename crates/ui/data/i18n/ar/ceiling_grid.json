@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "شبكة البلاطات",
+ "ceiling_grid.on": "توزيع البلاطات",
+ "ceiling_grid.centred": "في الوسط",
+ "ceiling_grid.corner": "من زاوية",
+ "ceiling_grid.click": "من موضع النقر",
+ "ceiling_grid.full": "بلاطات كاملة",
+ "ceiling_grid.cut": "بلاطات مقصوصة",
+ "ceiling_grid.joints": "طول الفواصل",
+ "ceiling_grid.centre": "توسيط الشبكة",
+ "ceiling_grid.x": "البداية X",
+ "ceiling_grid.y": "البداية Y"
+}
