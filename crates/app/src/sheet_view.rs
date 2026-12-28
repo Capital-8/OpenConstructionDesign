@@ -615,6 +615,7 @@ pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
 pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64], lang: Lang) -> std::collections::HashMap<String, io::Table> {
     let mut out = std::collections::HashMap::new();
     for &id in sheets {
+        let _words = ddc_io::words::in_sheet_language(&ed.model, id);
         for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
             let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
             if !out.contains_key(k) {
@@ -707,7 +708,7 @@ fn with_ctx_in<R>(
 ) -> R {
     crate::modal_run::refresh_filters(ed);
     let sched = |k: &str| printed_table_in(ed, k, lang);
-    let text = |k: &str| msg_in(lang, k, &[]);
+    let text = |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[]);
     let ctx = Ctx {
         units: lu(ed.tool.units),
         schedules: &sched,
@@ -853,7 +854,7 @@ fn composed_live(
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
             let sched = |k: &str| tables.get(k).cloned();
-            let text = |k: &str| msg_in(lang, k, &[]);
+            let text = |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[]);
             let c = Ctx {
                 units,
                 schedules: &sched,

@@ -191,7 +191,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
         let id = match prev {
             Some((id, s)) => {
                 // a stamp value typed by hand on the sheet stays where the plan has none
-                for (k, v) in s.fields.iter().filter(|(k, _)| ![DSET_LEVELS, PENS_FIELD, DSET_CONTENT, DSET_SCOPE].contains(&k.as_str())) {
+                for (k, v) in s.fields.iter().filter(|(k, _)| ![DSET_LEVELS, PENS_FIELD, DSET_CONTENT, DSET_SCOPE, "document_lang"].contains(&k.as_str())) {
                     let e = def.fields.entry(k.clone()).or_default();
                     if e.is_empty() {
                         e.clone_from(v);
