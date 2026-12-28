@@ -103,18 +103,22 @@ fn me(e: ddc_model::Error) -> SheetError {
 /// The crop a viewport draws with: its own, the view's crop region, or where both are set the
 /// part they share (an empty overlap keeps the viewport's own).
 pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
+    // a dependent view of a plan has a region of its own instead of the plan's
+    if let (ViewRef::Plan { level, .. }, Some(c)) = (v.view, v.crop) {
+        if m.is_dependent_crop(v.sheet, level, c).map_err(me)? {
+            return Ok(v.crop);
+        }
+    }
+    crop_in_view(m, v)
+}
+
+fn crop_in_view(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
     let key = match v.view {
         ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
         ViewRef::View3d(_) => ddc_model::ViewKey::ThreeD,
     };
-    let mut view = m.view_crop(key).map_err(me)?;
-    // a dependent view of a plan has a region of its own instead of the plan's
-    if let (ViewRef::Plan { level, .. }, Some(c), Some(_)) = (v.view, v.crop, view) {
-        if m.is_dependent_crop(level, c).map_err(me)? {
-            view = None;
-        }
-    }
+    let view = m.view_crop(key).map_err(me)?;
     Ok(match (v.crop, view) {
         (Some(a), Some(b)) => {
             let c = [a[0].max(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].min(b[3])];
@@ -1017,8 +1021,11 @@ fn credit_lines(credit: &[String], frame_w: f64, stamp_w: f64) -> (Vec<String>, 
 pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetError> {
     let s = m.sheet(id).map_err(me)?;
     let mut vps = m.viewports(id).map_err(me)?;
-    for (_, v) in &mut vps {
-        v.crop = effective_crop(m, v)?;
+    for (vid, v) in &mut vps {
+        // a part of a plan keeps the region it has on the sheet, one changed there by hand too
+        if v.crop.is_none() || m.viewport_dependent(*vid).map_err(me)?.is_none() {
+            v.crop = crop_in_view(m, v)?;
+        }
     }
     let levels = m.level_list().map_err(me)?;
     let own;
@@ -2540,6 +2547,16 @@ mod tests {
         let id = m.add_dependent_viewport(east, &v).unwrap();
         assert_eq!(effective_crop(&m, &m.viewport(id).unwrap()).unwrap(), Some([3.0, 0.0, 9.0, 5.0]));
         assert_eq!(effective_crop(&m, &v).unwrap(), Some([0.0, 0.0, 4.0, 5.0]), "the plan keeps its own");
+        // changed by hand on the sheet
+        let mine = ViewportDef { crop: Some([2.0, 1.0, 9.0, 4.0]), ..m.viewport(id).unwrap() };
+        m.update_viewport(id, &mine).unwrap();
+        assert_eq!(effective_crop(&m, &mine).unwrap(), mine.crop);
+        let f = doors;
+        let at = compose_sheet(&m, a, &ctx(&f)).unwrap().placed;
+        assert!(at.iter().any(|p| p.kind == PlacedKind::Viewport(id) && p.model_c == [5.5, 2.5]), "{at:?}");
+        // the same box on a plain viewport of another sheet stays inside the plan's region
+        let b = m.add_sheet(&SheetDef::new("A-102", "Plan")).unwrap();
+        assert_eq!(effective_crop(&m, &ViewportDef { sheet: b, ..mine }).unwrap(), Some([2.0, 1.0, 4.0, 4.0]));
     }
 
     #[test]

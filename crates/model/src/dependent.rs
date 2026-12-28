@@ -154,10 +154,15 @@ impl Model {
         Ok(v)
     }
 
-    /// `crop` is the region of a dependent view of the plan of `level`: the plan's own crop
-    /// region does not limit it.
-    pub fn is_dependent_crop(&self, level: i64, crop: [f64; 4]) -> Result<bool, Error> {
-        Ok(self.dependent_views(Some(level))?.iter().any(|d| d.crop == crop))
+    /// Sheet `sheet` has the plan of `level` cropped to `crop` from a dependent view: the plan's
+    /// own crop region does not limit it. For callers that have the definition and not the row.
+    pub fn is_dependent_crop(&self, sheet: i64, level: i64, crop: [f64; 4]) -> Result<bool, Error> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM viewport WHERE dependent IS NOT NULL AND sheet=?1 AND level=?2
+                AND cx0=?3 AND cy0=?4 AND cx1=?5 AND cy1=?6)",
+            params![sheet, level, crop[0], crop[1], crop[2], crop[3]],
+            |r| r.get(0),
+        )?)
     }
 }
 

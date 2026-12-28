@@ -247,6 +247,7 @@ impl Editor {
 
     /// Make a level active: new elements are placed on it, the plan shows it.
     pub fn set_level(&mut self, id: i64) {
+        crate::dependent_ui::close();
         if id == self.level || !self.levels().iter().any(|l| l.0 == id) {
             return;
         }
