@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",
  "ux_library.load_cancel_tip": "Файлды окууну токтотуу; эч нерсе кошулбайт",
- "ux_library.load_cancelled": "{file} окуу жокко чыгарылды. Эч нерсе кошулган жок."
+ "ux_library.load_cancelled": "{file} окуу жокко чыгарылды. Эч нерсе кошулган жок.",
+ "ux_library.err_inside_out": "{form}: бул маанилер менен дене ичи сыртына оодарылат ({from} мм → {to} мм). Эч нерсе өзгөргөн жок."
 }

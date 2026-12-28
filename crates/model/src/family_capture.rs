@@ -624,7 +624,7 @@ impl Model {
                             n = format!("{base} ({k})");
                             k += 1;
                         }
-                        m.add_comp_type(cfid, &n, &tvals)?
+                        m.add_stored_type(cfid, &n, &tvals)?
                     }
                 };
                 let at = pl.apply((p.at[0] - o.x, p.at[1] - o.y, p.at[2] - o.z));
