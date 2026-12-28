@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "mærke slettet",
  "sketch_edit.tag_all_done": "alle elementer er allerede mærket",
  "sketch_edit.tag_all_ok": "mærker: {n}",
+ "sketch_edit.arranged": "flyttede etiketter: {n}",
  "sketch_edit.tag_all_fail": "mærker ikke placeret: {e}",
  "sketch_edit.dims_ok": "mål i visningen: {after} (var {before})",
  "sketch_edit.dims_fail": "mål ikke oprettet: {e}",

@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "тег өчүрүлдү",
  "sketch_edit.tag_all_done": "бардык элементтерде мурунтан эле тег бар",
  "sketch_edit.tag_all_ok": "тегтер: {n}",
+ "sketch_edit.arranged": "жылдырылган белгилер: {n}",
  "sketch_edit.tag_all_fail": "тегтер коюлган жок: {e}",
  "sketch_edit.dims_ok": "көрүнүштөгү өлчөмдөр: {after} (мурун {before})",
  "sketch_edit.dims_fail": "өлчөмдөр түзүлгөн жок: {e}",

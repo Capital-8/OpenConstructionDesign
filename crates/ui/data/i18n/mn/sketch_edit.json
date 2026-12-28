@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "шошгыг устгалаа",
  "sketch_edit.tag_all_done": "бүх элемент аль хэдийн шошготой байна",
  "sketch_edit.tag_all_ok": "шошго: {n}",
+ "sketch_edit.arranged": "зөөсөн шошго: {n}",
  "sketch_edit.tag_all_fail": "шошго тавигдсангүй: {e}",
  "sketch_edit.dims_ok": "харагдацад хэмжээ: {after} (өмнө {before})",
  "sketch_edit.dims_fail": "хэмжээ үүсээгүй: {e}",
