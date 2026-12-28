@@ -25,6 +25,9 @@ pub struct Queued {
     /// The ERP got all of it and gave no clear answer: when it does not have it, it is not sent again.
     #[serde(default)]
     pub unsure: bool,
+    /// Left in `out/` by a crash or a full disk: whether the ERP got it is not known.
+    #[serde(default)]
+    pub found: bool,
 }
 
 /// A queued package the ERP has now.
@@ -101,36 +104,36 @@ fn bring(package: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Finished packages a crash or a full disk left without an entry go back into the queue; one the
-/// ERP has already is recognised there by its id. Those set aside stay out.
+/// Finished packages a crash or a full disk left in `out/` go into the queue; one the ERP has
+/// already is recognised there by its id. `queue/` is not searched: a package without an entry
+/// there was set aside.
 pub fn recover(work: &Path, project_id: &str) {
-    for d in [work.join("out"), dir(work)] {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
-        for p in rd.filter_map(Result::ok).map(|e| e.path()) {
-            let Some(id) = p.file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
-            if p.extension().is_none_or(|x| x != "ddcrev") || aside(work, &id).exists() {
-                continue;
-            }
-            if entry(work, &id).is_file() {
-                let _ = bring(&p, &dir(work).join(format!("{id}.ddcrev")));
-                continue;
-            }
-            let Ok(m) = super::package::verify(&p) else { continue };
-            if m["revision_id"] != id.as_str() || m["project_ref"]["erp_project_id"] != project_id {
-                continue;
-            }
-            let at = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
-            let secs = at.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_secs() as i64);
-            let model = m["files"].as_array().and_then(|f| f.iter().find(|x| x["path"] == "model.ddc"));
-            let q = Queued {
-                revision_id: id,
-                parent: m["parent_revision_id"].as_str().map(String::from),
-                queued_at: secs,
-                source: model.and_then(|x| x["sha256"].as_str()).map(String::from),
-                unsure: false,
-            };
-            let _ = enqueue(work, &p, &q);
+    let Ok(rd) = std::fs::read_dir(work.join("out")) else { return };
+    for p in rd.filter_map(Result::ok).map(|e| e.path()) {
+        let Some(id) = p.file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
+        if p.extension().is_none_or(|x| x != "ddcrev") || aside(work, &id).exists() {
+            continue;
         }
+        if entry(work, &id).is_file() {
+            let _ = bring(&p, &dir(work).join(format!("{id}.ddcrev")));
+            continue;
+        }
+        let Ok(m) = super::package::verify(&p) else { continue };
+        if m["revision_id"] != id.as_str() || m["project_ref"]["erp_project_id"] != project_id {
+            continue;
+        }
+        let at = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+        let secs = at.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_secs() as i64);
+        let model = m["files"].as_array().and_then(|f| f.iter().find(|x| x["path"] == "model.ddc"));
+        let q = Queued {
+            revision_id: id,
+            parent: m["parent_revision_id"].as_str().map(String::from),
+            queued_at: secs,
+            source: model.and_then(|x| x["sha256"].as_str()).map(String::from),
+            unsure: false,
+            found: true,
+        };
+        let _ = enqueue(work, &p, &q);
     }
 }
 
@@ -175,7 +178,7 @@ pub fn drain(client: &Client, project_id: &str, work: &Path, on: &dyn Fn(u64, u6
                 sent.push(Sent { view, source: q.source, before: true });
                 continue;
             }
-            Err(LinkError::NotFound(_)) if q.unsure && (0..STORING).contains(&(now() - q.queued_at)) => return Drained::Storing(sent),
+            Err(LinkError::NotFound(_)) if (q.unsure || q.found) && (0..STORING).contains(&(now() - q.queued_at)) => return Drained::Storing(sent),
             // the open file is packed anew, so nothing is lost
             Err(LinkError::NotFound(_)) if q.unsure => {
                 let _ = std::fs::remove_file(dir(work).join(format!("{}.ddcrev", q.revision_id)));
@@ -222,6 +225,12 @@ pub fn set_aside(work: &Path, q: &Queued) {
     }
 }
 
+/// A package in `out/` for a manual hand-over: [`recover`] leaves it alone.
+pub fn hold(work: &Path, id: &str) {
+    let _ = std::fs::create_dir_all(dir(work));
+    let _ = std::fs::write(aside(work, id), b"");
+}
+
 fn aside(work: &Path, id: &str) -> PathBuf {
     dir(work).join(format!("{id}.aside"))
 }
@@ -243,7 +252,7 @@ mod tests {
         for (i, at) in [(1, 30), (2, 10), (3, 20)] {
             let p = w.join(format!("p{i}.ddcrev"));
             std::fs::write(&p, b"pkg").unwrap();
-            enqueue(&w, &p, &Queued { revision_id: format!("r{i}"), parent: None, queued_at: at, source: None, unsure: false }).unwrap();
+            enqueue(&w, &p, &Queued { revision_id: format!("r{i}"), parent: None, queued_at: at, source: None, unsure: false, found: false }).unwrap();
             assert!(!p.exists(), "the package moves into the queue");
         }
         std::fs::remove_file(w.join("queue/r3.ddcrev")).unwrap();
@@ -261,7 +270,7 @@ mod tests {
     fn put(w: &Path, pid: &str, rid: &str, parent: Option<&str>, at: i64) {
         let p = w.join(format!("{rid}.tmp"));
         std::fs::write(&p, ddc_link::mock::package(pid, rid, parent, &[])).unwrap();
-        enqueue(w, &p, &Queued { revision_id: rid.into(), parent: parent.map(String::from), queued_at: at, source: None, unsure: false }).unwrap();
+        enqueue(w, &p, &Queued { revision_id: rid.into(), parent: parent.map(String::from), queued_at: at, source: None, unsure: false, found: false }).unwrap();
     }
 
     #[test]
@@ -286,22 +295,46 @@ mod tests {
         std::fs::write(&out, ddc_link::mock::package(&pid, &rid, None, &[])).unwrap();
         let block = ddc_io::fsutil::part_path(&entry(&w, &rid));
         std::fs::create_dir_all(&block).unwrap();
-        let q = Queued { revision_id: rid.clone(), parent: None, queued_at: 1, source: None, unsure: false };
+        let q = Queued { revision_id: rid.clone(), parent: None, queued_at: 1, source: None, unsure: false, found: false };
         assert!(enqueue(&w, &out, &q).is_err());
         assert!(out.is_file() && list(&w).is_empty(), "neither entry nor package went over");
         std::fs::remove_dir(&block).unwrap();
         recover(&w, &pid);
         let ids = |w: &Path| list(w).into_iter().map(|q| q.revision_id).collect::<Vec<_>>();
         assert_eq!(ids(&w), [rid.clone()]);
-        // a package that lost its entry in the queue itself
-        std::fs::remove_file(entry(&w, &rid)).unwrap();
-        assert!(list(&w).is_empty());
-        recover(&w, &pid);
-        assert_eq!(ids(&w), [rid.clone()]);
-        // set aside on purpose: it does not come back
+        assert!(list(&w)[0].found);
+        // set aside on purpose, also by an earlier version that left no mark: it does not come back
         set_aside(&w, &list(&w)[0]);
         recover(&w, &pid);
+        assert!(list(&w).is_empty());
+        std::fs::remove_file(aside(&w, &rid)).unwrap();
+        recover(&w, &pid);
         assert!(list(&w).is_empty() && w.join(format!("queue/{rid}.ddcrev")).is_file());
+        // kept in out/ for a manual hand-over
+        let kept = new_id(2);
+        let out = w.join(format!("out/{kept}.ddcrev"));
+        std::fs::write(&out, ddc_link::mock::package(&pid, &kept, None, &[])).unwrap();
+        hold(&w, &kept);
+        recover(&w, &pid);
+        assert!(list(&w).is_empty() && out.is_file());
+    }
+
+    /// Found after a crash: it waits while the ERP may still store it, then goes under its own id.
+    #[test]
+    fn a_found_package_waits_and_is_then_sent_once() {
+        let (erp, w) = (ddc_link::mock::MockErp::start(), tmp("found"));
+        let l = linked(&erp, &w);
+        let (pid, rid) = (erp.project_id.clone(), new_id(1));
+        l.client.take_lock(&pid).unwrap();
+        std::fs::create_dir_all(w.join("out")).unwrap();
+        std::fs::write(w.join(format!("out/{rid}.ddcrev")), ddc_link::mock::package(&pid, &rid, None, &[])).unwrap();
+        recover(&w, &pid);
+        assert!(matches!(drain(&l.client, &pid, &w, &|_, _| true), Drained::Storing(_)));
+        assert!(erp.state().uploads.is_empty());
+        let old = Queued { queued_at: 1, ..list(&w).remove(0) };
+        std::fs::write(entry(&w, &rid), serde_json::to_vec(&old).unwrap()).unwrap();
+        assert!(matches!(drain(&l.client, &pid, &w, &|_, _| true), Drained::Clear(s) if s.len() == 1));
+        assert_eq!(erp.state().uploads.len(), 1);
     }
 
     /// A lost answer seconds ago: the ERP may still store the package, so nothing goes beside it.
