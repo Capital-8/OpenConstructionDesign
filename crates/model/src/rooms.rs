@@ -565,7 +565,7 @@ impl Model {
 
     pub fn delete_room(&mut self, id: i64) -> Result<(), Error> {
         self.op("room_delete", |db| {
-            let inv = Inv::default().restore(db, "room", "id", id)?;
+            let inv = Inv::default();
             let inv = crate::zones::drop_room(db, inv, id)?;
             if db.execute("DELETE FROM room WHERE id=?1", [id])? == 0 {
                 return invalid(format!("no such room {id}"));
