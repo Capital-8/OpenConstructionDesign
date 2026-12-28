@@ -45,6 +45,8 @@ fn commands_of_the_3d_view_bring_it_on_screen() {
         "view.save_3d",
         "view.vg_3d",
         "view.services_3d",
+        "view.section_caps",
+        "view.perf_stats",
     ];
     let mut bad = vec![];
     for id in ids {
@@ -69,4 +71,14 @@ fn the_section_tool_starts_on_a_plan_in_sight() {
             assert!(a.ed.section_tool().is_some(), "{id}");
         }
     }
+}
+
+#[test]
+fn the_frame_counters_are_shown_when_the_press_comes_from_another_view() {
+    let mut a = covered(true, true);
+    a.view.nav.perf.shown = true;
+    assert!(a.run("view.perf_stats"));
+    assert!(a.view.nav.perf.shown && a.view3d && free());
+    assert!(a.run("view.perf_stats"));
+    assert!(!a.view.nav.perf.shown);
 }
