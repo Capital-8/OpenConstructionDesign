@@ -2891,6 +2891,7 @@ impl Renderer {
             .bounds
             .map_or(0.0, |b| (b.max - b.min).length() * fx.draw_distance);
         // the window size, not the scaled one: a scale step must not change the level of detail
+        self.chunks.begin_view(self.view);
         self.chunks.cull(vp, full, eye, hiz_now);
         self.chunks.pump(device, queue);
         self.chunks.flush_tables(queue, self.view);
