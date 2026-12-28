@@ -1068,7 +1068,7 @@ mod tests {
         frames(&mut job, &s.ed);
         let o = job.into_outcome();
         assert!(to.exists() && !o.cancelled && o.sheets == 1);
-        let tables = sheet_tables(&s.ed, &[sheet]);
+        let tables = sheet_tables(&s.ed, &[sheet], crate::doc_lang::doc_lang(&s.ed.model));
         assert_eq!(tables.values().next().unwrap().rows.len(), 9, "8 walls and the total");
     }
 
