@@ -119,7 +119,7 @@ impl SheetsStep {
                 // a 3D view is a picture of the model: no dimension chains of its own
                 Op::Dims(Some(ViewRef::View3d(_))) => {}
                 Op::Dims(Some(ViewRef::Plan { level, .. })) => {
-                    made.extend(m.auto_dimension(*level)?.into_iter().map(|id| ("dim", id)));
+                    made.extend(m.dimension_level(*level)?.into_iter().map(|id| ("dim", id)));
                 }
                 Op::Dims(v) => {
                     let id = match v {
