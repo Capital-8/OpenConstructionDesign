@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "עבר",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "לא עדכני: המודל השתנה אחרי החישוב הזה. יש להריץ את החישוב שוב.",
+ "calc.run_unknown": "לא ניתן לדעת אם התוצאות עדיין תואמות את המודל. יש להריץ את החישוב שוב.",
+ "calc.modal.left_out": "במודל אך לא בחישוב הזה: {names}.",
+ "calc.left.slabs": "תקרות משופעות",
+ "calc.left.members": "עמודים וקורות מעוקלים"
 }

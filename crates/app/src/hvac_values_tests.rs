@@ -502,3 +502,41 @@ fn a_number_not_checked_against_the_source_says_so_in_every_language() {
         assert!(!t.is_empty() && t != "hvac_values.not_verified_note" && t != en, "{lang:?} {t}");
     }
 }
+
+/// The window says that a stored result is older than the model, and undo takes that back.
+#[test]
+fn the_window_calls_a_structural_result_outdated_after_an_edit_of_its_input() {
+    let mut app = app();
+    let m = &mut app.ed.model;
+    let run = ddc_model::CalcRun {
+        id: 0,
+        created: 0,
+        input_hash: "h1".into(),
+        fem_version: "fem".into(),
+        status: "ok".into(),
+        stats: serde_json::json!({ "input_state": m.calc_input_state().unwrap(), "materials": m.frame_materials().unwrap() }),
+        pinned: false,
+        src: "manual".into(),
+        note: String::new(),
+    };
+    let id = m.add_calc_run(&run, &[]).unwrap();
+    m.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-28", "h1").unwrap();
+    let shown = |m: &Model| {
+        let d = load(m).unwrap();
+        (d.warnings.contains(&"calc.run_outdated"), d.structural.unwrap().1.is_checked())
+    };
+    assert_eq!(shown(m), (false, true));
+    let case = ddc_model::LoadCase {
+        id: 0,
+        name: "Zz9 snow".into(),
+        category: "snow".into(),
+        self_weight: false,
+        note: String::new(),
+        locked: false,
+        src: "manual".into(),
+    };
+    m.add_load_case(&case).unwrap();
+    assert_eq!(shown(m), (true, false));
+    m.undo().unwrap();
+    assert_eq!(shown(m), (false, true));
+}

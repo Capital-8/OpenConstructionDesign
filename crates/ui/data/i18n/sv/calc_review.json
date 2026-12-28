@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "godkänd",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Inaktuellt: modellen har ändrats efter den här beräkningen. Kör beräkningen igen.",
+ "calc.run_unknown": "Det går inte att avgöra om resultaten fortfarande stämmer med modellen. Kör beräkningen igen.",
+ "calc.modal.left_out": "Finns i modellen men inte i den här beräkningen: {names}.",
+ "calc.left.slabs": "Lutande bjälklag",
+ "calc.left.members": "Böjda pelare och balkar"
 }

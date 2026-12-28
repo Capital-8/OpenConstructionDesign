@@ -47,5 +47,10 @@
  "calc.modal.old_mass": "Veraltet: Dieses modale Ergebnis stammt aus einer früheren Version, ihm fehlt das Eigengewicht der Decken. Perioden und Erdbebenkräfte können zu klein sein. Modalanalyse erneut ausführen und das Ergebnis von einem Ingenieur prüfen lassen.",
  "calc.suspect_lost": "Dieses Ergebnis prüfen: {m} t an Decken und Lasten haben kein Auflager gefunden und fehlen darin.",
  "calc.suspect_balance": "Dieses Ergebnis prüfen: Lasten und Auflagerkräfte sind nicht im Gleichgewicht.",
- "calc.suspect_edges": "Dieses Ergebnis prüfen: Die Decken {names} gehen ganz oder größtenteils auf ihre Randträger oder Wände. Andere Stützen darunter erhalten zu wenig Last und dürfen damit nicht bemessen werden."
+ "calc.suspect_edges": "Dieses Ergebnis prüfen: Die Decken {names} gehen ganz oder größtenteils auf ihre Randträger oder Wände. Andere Stützen darunter erhalten zu wenig Last und dürfen damit nicht bemessen werden.",
+ "calc.run_outdated": "Veraltet: Das Modell wurde nach dieser Berechnung geändert. Bitte neu berechnen.",
+ "calc.run_unknown": "Es lässt sich nicht feststellen, ob diese Ergebnisse noch zum Modell passen. Bitte neu berechnen.",
+ "calc.modal.left_out": "Im Modell, aber nicht in dieser Berechnung: {names}.",
+ "calc.left.slabs": "Geneigte Decken",
+ "calc.left.members": "Gekrümmte Stützen und Träger"
 }

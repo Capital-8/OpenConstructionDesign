@@ -144,6 +144,7 @@ fn the_window_says_in_every_language_what_a_modal_run_leaves_out() {
         note("calc.suspect_balance", None, &[]),
         note("calc.no_density", None, &["Zz9", "Zz8"]),
         note("calc.modal.mass_basis", Some(12.34), &[]),
+        note("calc.modal.left_out", None, &["elem.roof.many", "calc.left.slabs", "calc.left.members", "type_dialog.warn.cat.gridshell"]),
     ];
     let en = notes_text(&Catalog::new(Lang::En), &all);
     let files: Vec<String> = all.iter().map(RunNote::english).collect();
@@ -151,7 +152,7 @@ fn the_window_says_in_every_language_what_a_modal_run_leaves_out() {
     for &l in Lang::ALL {
         let got = notes_text(&Catalog::new(l), &all);
         for (g, e) in got.iter().zip(&en) {
-            assert!(!g.contains("calc.") && !g.contains('{') && (l.code().starts_with("en") || g != e), "{}: {g}", l.code());
+            assert!(!g.contains("calc.") && !g.contains("elem.") && !g.contains("_dialog") && !g.contains('{') && (l.code().starts_with("en") || g != e), "{}: {g}", l.code());
         }
         let n = fmt_num_lang(12.34, 1, l);
         assert!(got[1].contains(&n) && got[4].contains(&n) && got[3].contains("Zz9, Zz8"), "{}", l.code());

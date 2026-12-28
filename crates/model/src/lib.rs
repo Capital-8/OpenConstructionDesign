@@ -236,6 +236,8 @@ pub mod material_look;
 pub mod material_hatch;
 mod calc_outdated;
 pub use calc_outdated::{FrameMaterial, RunValues};
+mod calc_state;
+pub use calc_state::INPUT_STATE;
 mod material_rate;
 mod material_values;
 mod material_surface;
@@ -999,6 +1001,8 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// What the `filter:` load targets hit, as last resolved by the app; never stored.
     pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
+    /// The state of the model they were resolved for.
+    pub(crate) load_filters_at: std::cell::Cell<Option<changes::ContentMark>>,
     floor_follow: FloorFollow,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
@@ -1233,6 +1237,7 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             load_filters: Default::default(),
+            load_filters_at: Default::default(),
             floor_follow: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),

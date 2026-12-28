@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "đạt",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Đã cũ: mô hình đã thay đổi sau lần tính toán này. Hãy chạy lại tính toán.",
+ "calc.run_unknown": "Không thể xác định các kết quả này còn khớp với mô hình hay không. Hãy chạy lại tính toán.",
+ "calc.modal.left_out": "Có trong mô hình nhưng không có trong tính toán này: {names}.",
+ "calc.left.slabs": "Sàn dốc",
+ "calc.left.members": "Cột và dầm cong"
 }

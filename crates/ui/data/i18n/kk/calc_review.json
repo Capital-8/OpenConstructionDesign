@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "өтті",
  "calc.modal.unit.hz": "Гц",
  "calc.modal.unit.kn": "кН",
- "calc.modal.unit.s": "с"
+ "calc.modal.unit.s": "с",
+ "calc.run_outdated": "Ескірген: осы есептеуден кейін модель өзгерген. Есептеуді қайта іске қосыңыз.",
+ "calc.run_unknown": "Бұл нәтижелердің модельге әлі сәйкес келетінін анықтау мүмкін емес. Есептеуді қайта іске қосыңыз.",
+ "calc.modal.left_out": "Модельде бар, бірақ осы есептеуде жоқ: {names}.",
+ "calc.left.slabs": "Көлбеу плиталар",
+ "calc.left.members": "Қисық бағандар мен арқалықтар"
 }

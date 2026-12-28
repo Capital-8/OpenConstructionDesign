@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "موفق",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "قدیمی: مدل پس از این محاسبه تغییر کرده است. محاسبه را دوباره اجرا کنید.",
+ "calc.run_unknown": "نمی‌توان گفت این نتایج هنوز با مدل مطابقت دارند یا نه. محاسبه را دوباره اجرا کنید.",
+ "calc.modal.left_out": "در مدل هست ولی در این محاسبه نیست: {names}.",
+ "calc.left.slabs": "دال‌های شیب‌دار",
+ "calc.left.members": "ستون‌ها و تیرهای خمیده"
 }

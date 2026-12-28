@@ -207,6 +207,24 @@ fn a_stored_run_without_its_mass_parts_never_answers() {
     assert!(new.notes().iter().all(|n| n.key != "calc.modal.old_mass"), "{:?}", new.notes());
 }
 
+/// "Calculate again" on a result of 2.1.3 solves, although the solver input is the same.
+#[test]
+fn a_stored_run_without_the_state_of_its_model_is_solved_again() {
+    let mut m = sample();
+    footings(&mut m);
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let mut old = carry(&m, g.id).expect("carry");
+    old.row.stats.as_object_mut().expect("stats").remove(ddc_model::INPUT_STATE).expect("a new run keeps its state");
+    let mut other = sample();
+    footings(&mut other);
+    adopt(&other, &old).expect("adopt");
+    let age = |m: &Model| m.review_items().expect("items").iter().find(|i| i.kind == "structural").expect("run").age();
+    assert_eq!(age(&other), Some("calc.run_unknown"));
+    let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(h.fresh && h.hash == g.hash);
+    assert_eq!(age(&other), None);
+}
+
 /// A run suspect for every reason there is: the longest notice.
 fn suspect_run() -> ddc_model::CalcRun {
     let mut m = sample();

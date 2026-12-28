@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "bestått",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Utdatert: modellen er endret etter denne beregningen. Kjør beregningen på nytt.",
+ "calc.run_unknown": "Det kan ikke avgjøres om disse resultatene fortsatt passer til modellen. Kjør beregningen på nytt.",
+ "calc.modal.left_out": "I modellen, men ikke med i denne beregningen: {names}.",
+ "calc.left.slabs": "Skrå dekker",
+ "calc.left.members": "Buede søyler og bjelker"
 }
