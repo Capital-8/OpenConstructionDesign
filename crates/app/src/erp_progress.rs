@@ -276,7 +276,8 @@ pub(crate) fn element_url(a: &EditorApp) -> Result<String, &'static str> {
     if s.book.is_none() {
         return Err("erp_tab.off.no_status");
     }
-    if crate::link::pick::keys_of_selection(&a.ed).len() != 1 {
+    // one element is looked up at most: this runs every frame
+    if a.ed.selection.len() > 1 || crate::link::pick::keys_of_selection(&a.ed).len() != 1 {
         return Err("erp_status.card.none");
     }
     let url = picked(a, s).and_then(|(_, e)| e.open_url(s.base.as_deref()?));
@@ -311,7 +312,7 @@ pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
         return;
     }
     let Some(project) = s.project.clone() else { return };
-    let no_key = a.sh.cat.t("erp_revs.no_key");
+    let (no_key, kept) = (a.sh.cat.t("erp_revs.no_key"), a.sh.cat.t("erp_tab.key.kept"));
     let keys = s.keys.clone().unwrap_or_else(|| Arc::new(ddc_link::OsKeyring));
     s.failed = None;
     let run = jobs::Job::spawn(TITLE, move |c| {
@@ -327,6 +328,7 @@ pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
         match l.client.element_status_with(&project, &on) {
             Ok(b) => Ok(Told::Book(b)),
             Err(ddc_link::LinkError::NotFound(_)) => Ok(Told::NoRoute),
+            Err(e) if ddc_link::drop_refused(&e, &url, &project, &*keys) => Err(format!("{e}. {kept}")),
             Err(e) => Err(e.to_string()),
         }
     });

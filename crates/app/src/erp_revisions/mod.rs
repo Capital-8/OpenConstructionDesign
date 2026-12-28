@@ -75,7 +75,7 @@ pub struct State {
     /// Its project there.
     project: Option<String>,
     /// Keys of a test; the key store of the system when there is none.
-    keys: Option<Arc<dyn ddc_link::TokenStore>>,
+    pub(crate) keys: Option<Arc<dyn ddc_link::TokenStore>>,
     failed: Option<String>,
     job: Option<Job>,
     /// The ERP was asked and answered.
@@ -538,7 +538,7 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
     let Some(project) = s.project.clone() else {
         return;
     };
-    let no_key = a.sh.cat.t("erp_revs.no_key");
+    let (no_key, kept) = (a.sh.cat.t("erp_revs.no_key"), a.sh.cat.t("erp_tab.key.kept"));
     let keys = s
         .keys
         .clone()
@@ -549,10 +549,21 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
         let erp = fetch::Erp::open(&base, &project, &*keys)
             .and_then(|e| e.ok_or(no_key))
             .map(|e| e.telling(c));
+        let erp = match (erp, &of) {
+            (Ok(e), _) => e,
+            (Err(e), None) => return Msg::Revisions(Err(e)),
+            (Err(e), Some(_)) => return Msg::Revision(Err(e)),
+        };
+        let told = |e: String| match erp.key_stays(&*keys) {
+            true => format!("{e}. {kept}"),
+            false => e,
+        };
         match of {
-            None => Msg::Revisions(erp.and_then(|e| fetch::list(&e))),
+            None => Msg::Revisions(fetch::list(&erp).map_err(told)),
             Some(r) => Msg::Revision(
-                erp.and_then(|e| fetch::with_diff(&e, r).map(|r| fetch::with_cost(&e, r))),
+                fetch::with_diff(&erp, r)
+                    .map(|r| fetch::with_cost(&erp, r))
+                    .map_err(told),
             ),
         }
     });
