@@ -136,6 +136,8 @@ jobs:
           t cargo test -p ddc-app --lib ai::geo
           t cargo test -p ddc-model --lib family_
           t cargo test -p ddc-model --lib comp
+          t cargo test -p ddc-model --test components a_stored_empty
+          t cargo test -p ddc-model --test family_capture
           t cargo test -p ddc-geom --lib component
           t cargo test -p ddc-ai
           [ -z "$red" ]
