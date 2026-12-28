@@ -1235,3 +1235,28 @@ fn a_drain_laid_by_hand_gets_the_least_fall_of_the_country() {
         assert!(close(fall, want, 0.01), "{c} {kind:?}: {fall}");
     }
 }
+
+/// A branch to a connector with a width and a height is a rectangle of that size: a duct to a duct
+/// connector, a tray to a tray connector.
+#[test]
+fn a_rectangular_connector_gets_a_rectangular_branch() {
+    for (domain, kind) in [(Domain::Duct, SystemKind::SupplyAir), (Domain::CableTray, SystemKind::Power)] {
+        let (mut m, l) = model();
+        let sys = m.add_mep_system("S", kind).unwrap();
+        let fam = m
+            .load_family(&format!(
+                "family Unit\ncategory equipment\nhost none\nparam W length type 600mm\ntype \"Std\" W=600mm\n\
+                 extrude B rect(0, 0, W, 400mm) z(0, 500mm)\n\
+                 connector Out {} at(W / 2, 200mm, 500mm) dir(0, 0, 1) size(300mm, 100mm)\n",
+                domain.name()
+            ))
+            .unwrap();
+        let ty = m.comp_type_id(fam, "Std").unwrap().unwrap();
+        let comp = m.add_component(&CompSpec::at(l, ty, 0.0, 0.0)).unwrap();
+        let sec = Section::new(domain, Shape::Rect { w: 0.4, h: 0.2 });
+        m.add_mep_run(&RunSpec::new(sys, l, sec, vec![(-6.0, 5.0, 3.0), (6.0, 5.0, 3.0)])).unwrap();
+        let run = m.mep_attach(comp, "Out", Some(sys)).unwrap().expect("a branch is drawn");
+        let got = m.mep_run(run).unwrap().section;
+        assert_eq!((got.domain, got.shape), (domain, Shape::Rect { w: 0.3, h: 0.1 }));
+    }
+}
