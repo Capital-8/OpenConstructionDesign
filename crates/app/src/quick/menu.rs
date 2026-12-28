@@ -75,6 +75,10 @@ pub fn items(
             push("edit.paste_params");
         }
     }
+    if matches!(cat, "door" | "window") {
+        push("edit.flip_hand");
+        push("edit.flip_facing");
+    }
     push(SEP);
     push("edit.copy");
     push("edit.cut");

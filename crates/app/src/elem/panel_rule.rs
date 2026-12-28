@@ -38,7 +38,7 @@ pub fn kinds(ed: &Editor, items: &[Sel]) -> String {
         let n = if matches!(s, Sel::Panel(..)) {
             crate::tr("elem.panel", &[])
         } else {
-            crate::tr(&format!("selcat.{}", crate::selection::category(ed, s)), &[])
+            crate::tr(&crate::selection::name_key(crate::selection::category(ed, s)), &[])
         };
         if !names.contains(&n) {
             names.push(n);
