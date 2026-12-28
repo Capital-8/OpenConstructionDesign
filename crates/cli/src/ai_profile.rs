@@ -251,10 +251,18 @@ pub fn run_in(
                 .iter()
                 .position(|p| p.id == *which || p.name == *which)
                 .ok_or(format!("no connection {which}"))?;
+            // the key first: a connection off the list could not be named for another try
+            if let Err(e) = keys.remove(&list[i].id) {
+                let none_stored = match keys.get(&list[i].id) {
+                    Ok(k) => k.is_none(),
+                    Err(_) => list[i].auth == AuthKind::None,
+                };
+                if !none_stored {
+                    return Err(format!("the stored key was not removed, the connection stays: {e}"));
+                }
+            }
             let p = list.remove(i);
             save_profiles(dir, &list).map_err(|e| e.to_string())?;
-            keys.remove(&p.id)
-                .map_err(|e| format!("the stored key was not removed: {e}"))?;
             Ok((
                 format!("ok: removed {} ({})\n", p.name, p.id),
                 json!({"removed": p.id}),
@@ -310,6 +318,36 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ddc_cli_aiprof_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
+    }
+
+    /// Holds a key and refuses to delete it.
+    struct KeepingStore(MemoryStore);
+
+    impl SecretStore for KeepingStore {
+        fn get(&self, id: &str) -> Result<Option<Secret>, ddc_ai::SecretError> {
+            self.0.get(id)
+        }
+        fn set(&self, id: &str, k: Secret) -> Result<(), ddc_ai::SecretError> {
+            self.0.set(id, k)
+        }
+        fn remove(&self, _: &str) -> Result<(), ddc_ai::SecretError> {
+            Err(ddc_ai::SecretError::Store("refused".into()))
+        }
+    }
+
+    #[test]
+    fn a_connection_whose_key_cannot_be_removed_stays_listed() {
+        let (dir, keys) = (tmp("keep"), KeepingStore(MemoryStore::new()));
+        let env = |k: &str| (k == KEY_ENV).then(|| "sk-test-secret-123".to_string());
+        let add = args(&["add", "--name", "gw", "--preset", "gateway", "--model", "vendor/m"]);
+        run_in(&add, &dir, &keys, &env).unwrap();
+        let rm = args(&["remove", "gw"]);
+        let said = run_in(&rm, &dir, &keys, &env).unwrap_err();
+        assert!(!said.contains("sk-test-secret-123"), "{said}");
+        assert_eq!(load_profiles(&dir).unwrap().len(), 1, "it can be tried again");
+        run_in(&rm, &dir, &keys.0, &env).unwrap();
+        assert!(load_profiles(&dir).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
