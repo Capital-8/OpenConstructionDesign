@@ -33,6 +33,7 @@ fn sheet(text: &str) -> SheetDrawing {
             h: 3.5,
             rot: 0.0,
             s: text.into(),
+            rgb: None,
             layer: 0,
         },
     ];
