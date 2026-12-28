@@ -1807,7 +1807,11 @@ pub static FIELDS: &[Field] = &[
         |m, id, t| m.set_mark(ddc_model::TagHost::Opening(id), t)),
     field!("opening", "wall", "int", "id of the wall it is in; another one takes it at the nearest place", ["wall"],
         |m, id| Ok(m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0))?.to_string()),
-        |m, id, t| m.rehost_opening(id, read(t)?, None)),
+        |m, id, t| {
+            let to: i64 = read(t)?;
+            let now: i64 = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0))?;
+            if to == now { Ok(()) } else { m.rehost_opening(id, to, None) }
+        }),
     field!("opening", "swing_side", "yesno", "yes: right of the wall direction", ["swing_side"],
         |m, id| Ok(door_swing(m, id)?.side.text()),
         |m, id, t| {

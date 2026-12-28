@@ -277,6 +277,43 @@ fn a_window_does_not_land_on_another_one() {
 }
 
 #[test]
+fn a_dimension_of_the_window_goes_along_with_it() {
+    use crate::{DimKind, DimRef, DimSpec};
+    let mut s = house(":memory:");
+    let t = window(&mut s.m);
+    let (o, _) = s.m.add_opening_component(s.a, t, 3.0, Swing::default()).unwrap();
+    let edge = |edge| DimRef::OpeningEdge { opening: o, edge, face: 0 };
+    let dim = DimSpec {
+        level: s.level,
+        kind: DimKind::Linear,
+        refs: vec![edge(0), edge(1)],
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 0.5,
+        tier: -1,
+        auto: false,
+    };
+    let d = s.m.add_dims(&[dim.clone()]).unwrap();
+    s.m.rehost_opening(o, s.b, None).unwrap();
+    // it still measures the same window: a second one like it can be drawn there
+    s.m.add_dims(&[dim]).unwrap();
+    let n: i64 = s.m.sql().query_row("SELECT COUNT(*) FROM dim WHERE id=?1", [d[0]], |r| r.get(0)).unwrap();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn a_window_of_a_group_stays_with_the_walls_of_the_group() {
+    let mut s = house(":memory:");
+    let t = window(&mut s.m);
+    let (o, c) = s.m.add_opening_component(s.a, t, 3.0, Swing::default()).unwrap();
+    s.m.group_create("G", &[("wall", s.a), ("opening", o), ("comp", c)]).unwrap();
+    let before = s.m.content_hash().unwrap();
+    assert!(s.m.rehost_opening_refusal(o, s.b).is_some());
+    assert!(s.m.rehost_opening(o, s.b, None).is_err());
+    assert_eq!(s.m.content_hash().unwrap(), before);
+}
+
+#[test]
 fn after_the_change_it_goes_with_the_new_host_only() {
     let mut s = house(":memory:");
     let (plug, win) = (boxed(&mut s.m, "Plug", "face", false), window(&mut s.m));
