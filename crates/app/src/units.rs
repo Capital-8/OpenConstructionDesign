@@ -1588,7 +1588,7 @@ mod field_name_tests {
                 if p.extension().map_or(true, |x| x != "rs") {
                     continue;
                 }
-                let rel = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\', "/");
+                let rel = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
                 let src = std::fs::read_to_string(&p).unwrap_or_default();
                 let body = src.split("#[cfg(test)]").next().unwrap_or("");
                 let parses = ["parse_length(", "parse_length_in(", "parse_edit_length_lang(", "parse_signed_len("]
@@ -1606,9 +1606,7 @@ mod field_name_tests {
                 }
             }
         }
-        assert!(lacking.is_empty(), "inputs lacking the field name:
-{}", lacking.join("
-"));
+        assert!(lacking.is_empty(), "inputs lacking the field name:\n{}", lacking.join("\n"));
     }
 
     #[test]
