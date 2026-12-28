@@ -722,14 +722,14 @@ impl Model {
 
     /// The view of a saved section/elevation.
     pub fn draw_view_def(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
-        let mut v = self.section_view_of(id, grids)?;
+        let mut v = self.section_view_annotated(id, grids)?;
         self.add_section_tags(id, &mut v.prims)?;
         self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
         Ok(v)
     }
 
     /// The drawing of a saved section with its annotations, before its tags and hides.
-    pub(crate) fn section_view_of(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
+    pub(crate) fn section_view_annotated(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
         let lod = self.view_lod(crate::phases::ViewKey::Section(id))?;
         let mut v = self.section_view_at(&self.view_def(id)?, grids, lod)?;
         let annos = crate::annot_text::view_prims(self, crate::AnnoView::Section(id))?;
