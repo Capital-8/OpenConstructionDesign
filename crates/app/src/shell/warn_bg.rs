@@ -414,7 +414,8 @@ pub(crate) mod tests {
     fn closing_stops_the_check() {
         let m = Model::open(":memory:").unwrap();
         let mut bg = Bg::default();
-        assert!(bg.step(&m, (1, 1), false).unwrap().is_none());
+        bg.after_picture((1, 1));
+        assert!(bg.step(&m, (1, 1)).unwrap().is_none());
         let stop = bg.flight.as_ref().unwrap().stop.clone();
         drop(bg);
         assert!(stop.load(Ordering::Relaxed));
