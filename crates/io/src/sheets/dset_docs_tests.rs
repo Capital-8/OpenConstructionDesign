@@ -1995,3 +1995,14 @@ fn the_building_height_ends_at_the_built_walls() {
     let row = all.iter().flat_map(|s| &s.1).find(|r| r.id == "building.height").expect("height row");
     assert!(matches!(&row.fact, Fact::Known(v) if v.starts_with("5.8")), "{:?}", row.fact);
 }
+
+/// A storey without rooms has no area, not minus none.
+#[test]
+fn a_storey_without_rooms_has_no_minus_zero() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("Ground", 0.0).unwrap();
+    let cat = catalog("en");
+    let t = super::dset_area::areas(&m, &|k| cat.get(k).cloned().unwrap_or_else(|| k.to_string()), super::LengthUnits::Metric).unwrap();
+    assert!(t.rows.iter().any(|r| r.iter().any(|c| c == "0.00")), "{:?}", t.rows);
+    assert!(t.rows.iter().flatten().all(|c| c != "-0.00"), "{:?}", t.rows);
+}

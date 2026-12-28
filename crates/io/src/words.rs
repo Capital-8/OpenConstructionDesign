@@ -60,8 +60,38 @@ pub fn saying() -> String {
     SAID_IN.with(|l| l.borrow().clone())
 }
 
+/// The field of a sheet that words it in a language other than the project's.
+pub const SHEET_LANG: &str = "document_lang";
+
+thread_local! {
+    static SHEET_IN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The own language of the sheet being worded on this thread, if it has one.
+pub fn sheet_language() -> Option<String> {
+    SHEET_IN.with(|l| l.borrow().clone())
+}
+
+/// Puts back the outer sheet's language when dropped.
+pub struct SheetLang(Option<String>);
+
+impl Drop for SheetLang {
+    fn drop(&mut self) {
+        SHEET_IN.with(|l| *l.borrow_mut() = self.0.take());
+    }
+}
+
+/// Until the guard drops, words asked on this thread are those of sheet `id`.
+pub fn in_sheet_language(m: &ddc_model::Model, id: i64) -> SheetLang {
+    let own = m.sheet(id).ok().and_then(|s| s.fields.get(SHEET_LANG).filter(|l| !l.is_empty()).cloned());
+    SheetLang(SHEET_IN.with(|l| l.replace(own)))
+}
+
 /// The language a model's documents are written in: its stored locale, else `fallback`.
 pub fn model_lang(model: &ddc_model::Model, fallback: &str) -> String {
+    if let Some(l) = sheet_language() {
+        return l;
+    }
     match model.document_lang() {
         Ok(Some(l)) => l,
         _ if fallback.trim().is_empty() => "en".to_string(),

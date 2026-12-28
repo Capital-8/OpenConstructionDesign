@@ -981,6 +981,7 @@ fn credit_lines(credit: &[String], frame_w: f64, stamp_w: f64) -> (Vec<String>, 
 
 /// The whole model sheet `id`: viewports, captions, revisions, schedules, title-block auto fields.
 pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetError> {
+    let _words = crate::words::in_sheet_language(m, id);
     let s = m.sheet(id).map_err(me)?;
     let mut vps = m.viewports(id).map_err(me)?;
     for (_, v) in &mut vps {

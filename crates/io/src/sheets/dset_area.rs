@@ -46,7 +46,8 @@ pub fn project_pack(m: &Model, text: Text) -> Result<NormPack, SheetError> {
 }
 
 fn num(v: f64, sep: &str) -> String {
-    format!("{v:.2}").replace('.', sep)
+    // a sum over nothing is -0.0 and would print with a minus
+    format!("{:.2}", v + 0.0).replace('.', sep)
 }
 
 /// The area unit of the sheet and how many of it a square metre makes.
