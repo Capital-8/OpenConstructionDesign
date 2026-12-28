@@ -38,6 +38,9 @@ plan target map; the model does the work in one op (`mirror_elements`, `array_li
 **Plan tools in 3D**: `plan_route`. Any plan tool armed while the 3D view is idle (`live`: the
 editor scope is drafting, placing or moving and not the 3D bridge session) gets the 3D pointer on
 the active level plane and the keys, through `Editor::input`, as in plan; no per-tool list.
+A tool that takes free points gets the plan place of the object corner or edge under the cursor
+(`takes_corners`, `on_corner`), not the level point behind it. Drags take the same object snaps only:
+a face or plane point behind the pulled handle is never its aim.
 
 **Section plane**: `view3d::section_plane` — a section box with five faces outside the model and one
 face (the plane) inside; only its grip is drawn. Picking, snaps and undo come with the box.
