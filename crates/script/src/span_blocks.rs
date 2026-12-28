@@ -108,9 +108,9 @@ fn framed(name: &str, roles: &'static [&'static str], des: &Option<Design>, grou
     out
 }
 
-fn pier_part(at: &str, text: &str, ratio: Option<f64>, n: f64, r: &Rules) -> Part {
+fn pier_part(at: &str, text: &str, ratio: Option<f64>, n: f64, h: f64, r: &Rules) -> Part {
     match ratio {
-        Some(x) => Part::ratio(at, &["pier"], x, r.get("util_max"), format!("{text}, {:.0} kN, ratio {x:.2}", n / 1e3)),
+        Some(x) => Part::ratio(at, &["pier"], x, r.get("util_max"), format!("{text}, {:.0} kN and {:.0} kN sideways, ratio {x:.2}", n / 1e3, h / 1e3)),
         None => Part::new(at, &["pier"], State::NotShown, "the given section could not be read"),
     }
 }
@@ -760,7 +760,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             let (text, ratio) = sv::pier(pier_sec.as_ref(), n, hz, height, &r);
             let at = format!("pier at x = {:.1} m", xs[k]);
             if rz.is_some() {
-                parts.push(pier_part(&at, &text, ratio, n, &r));
+                parts.push(pier_part(&at, &text, ratio, n, hz, &r));
                 seat_parts(&mut parts, &format!("of the {at}"), rz);
             }
             let pp = match &pier_user {
@@ -793,7 +793,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         let n = if known { n } else { 1.5e6 };
         let (text, ratio) = sv::pier(pier_sec.as_ref(), n, hz.max(5e4), if known { far } else { ra.zs[1].max(2.0) }, &r);
         if known {
-            parts.push(pier_part("ramp piers", &text, ratio, n, &r));
+            parts.push(pier_part("ramp piers", &text, ratio, n, hz.max(5e4), &r));
         }
         let cp = match &pier_user {
             Some(p) => p.clone(),
