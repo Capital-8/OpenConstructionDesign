@@ -65,6 +65,13 @@ pub(crate) fn follow(
     ts: &[Target],
     p: impl Fn((f64, f64)) -> (f64, f64),
 ) -> Result<(), Error> {
+    let boxed = |[x0, y0, x1, y1]: [f64; 4]| {
+        let mut c = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for q in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(&p) {
+            c = [c[0].min(q.0), c[1].min(q.1), c[2].max(q.0), c[3].max(q.1)];
+        }
+        c
+    };
     let levels: Vec<i64> = db
         .prepare_cached("SELECT DISTINCT level FROM dependent_view ORDER BY level")?
         .query_map([], |r| r.get(0))?
@@ -78,21 +85,25 @@ pub(crate) fn follow(
             .query_map([level], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
         for id in ids {
-            let [x0, y0, x1, y1] = read(db, id)?.crop;
-            let mut c = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-            for q in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(&p) {
-                c = [c[0].min(q.0), c[1].min(q.1), c[2].max(q.0), c[3].max(q.1)];
-            }
+            let c = boxed(read(db, id)?.crop);
             s.save(db, "dependent_view", "id", id)?;
             s.save(db, "viewport", "dependent", id)?;
             db.execute(
                 "UPDATE dependent_view SET x0=?2,y0=?3,x1=?4,y1=?5 WHERE id=?1",
                 params![id, c[0], c[1], c[2], c[3]],
             )?;
-            db.execute(
-                "UPDATE viewport SET cx0=?2,cy0=?3,cx1=?4,cy1=?5 WHERE dependent=?1",
-                params![id, c[0], c[1], c[2], c[3]],
-            )?;
+            // a viewport cropped by hand on its sheet keeps that crop, one without a crop has none
+            let own: Vec<(i64, [f64; 4])> = db
+                .prepare_cached("SELECT id,cx0,cy0,cx1,cy1 FROM viewport WHERE dependent=?1 AND cx0 IS NOT NULL ORDER BY id")?
+                .query_map([id], |r| Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])))?
+                .collect::<Result<_, _>>()?;
+            for (vp, crop) in own {
+                let c = boxed(crop);
+                db.execute(
+                    "UPDATE viewport SET cx0=?2,cy0=?3,cx1=?4,cy1=?5 WHERE id=?1",
+                    params![vp, c[0], c[1], c[2], c[3]],
+                )?;
+            }
         }
     }
     Ok(())
@@ -282,6 +293,19 @@ mod tests {
         near(&m, [0.0, 0.0, 5.0, 6.0]);
         m.copy_elements(&walls, &[(30.0, 0.0)]).unwrap();
         near(&m, [0.0, 0.0, 5.0, 6.0]);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        // a viewport cropped by hand moves with its own crop, one without a crop gets none
+        let mut hand = m.viewport(vp).unwrap();
+        hand.crop = Some([1.0, 1.0, 3.0, 2.0]);
+        m.update_viewport(vp, &hand).unwrap();
+        m.move_elements(&walls, (10.0, 20.0)).unwrap();
+        assert_eq!(m.viewport(vp).unwrap().crop, Some([11.0, 21.0, 13.0, 22.0]));
+        m.undo().unwrap();
+        hand.crop = None;
+        m.update_viewport(vp, &hand).unwrap();
+        m.move_elements(&walls, (10.0, 20.0)).unwrap();
+        assert_eq!(m.viewport(vp).unwrap().crop, None);
     }
 
     #[test]
