@@ -27,6 +27,8 @@ fn rev(n: u32) -> Revision {
         changed: None,
         removed: None,
         cost: None,
+        time: None,
+        buy: None,
     }
 }
 
@@ -772,4 +774,75 @@ fn the_estimate_change_is_shown_and_leads_to_its_elements() {
     assert!(has(&painted(&mut app), &c.t("erp_revs.cost.no_estimate")));
     drop(app);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+struct Effects(Result<Option<Value>, String>, Result<Option<Value>, String>);
+
+impl fetch::Source for Effects {
+    fn revisions(&self) -> Result<Vec<Revision>, String> {
+        Ok(vec![])
+    }
+    fn diff(&self, _: &str) -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
+    fn schedule(&self, _: &str) -> Result<Option<ddc_link::ScheduleImpact>, String> {
+        self.0.clone().map(|v| v.map(|v| serde_json::from_value(v).unwrap()))
+    }
+    fn procurement(&self, _: &str) -> Result<Option<ddc_link::ProcurementImpact>, String> {
+        self.1.clone().map(|v| v.map(|v| serde_json::from_value(v).unwrap()))
+    }
+}
+
+/// The page of a revision with these answers about schedule and purchasing.
+fn effects(name: &str, time: Result<Option<Value>, String>, buy: Result<Option<Value>, String>) -> String {
+    let dir = tmp(name);
+    let mut app = linked_app(&dir, "https://erp.example");
+    app.erp_revs.take_revisions(vec![fetch::with_effects(&Effects(time, buy), told(3))]);
+    let seen = painted(&mut app).join("\n");
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+    seen
+}
+
+#[test]
+fn schedule_and_purchasing_changes_are_shown_as_the_erp_told_them() {
+    let c = Catalog::new(Lang::En);
+    let time = json!({"schedule": true, "complete": false,
+        "rows": [{"label": "Plaster", "storey": "Level 1", "delta_days": 1}, {"label": "Exterior walls", "storey": null, "delta_days": -4},
+                 {"label": "Roof", "delta_days": 0}, {"label": "New work", "delta_days": null}],
+        "totals": {"current_finish": "2027-06-10", "after_finish": "2027-06-12", "delta_days": 2},
+        "rate_missing": [{"label": "Plumbing"}]});
+    let buy = json!({"procurement": true, "rows": [
+            {"label": "door-90x210", "unit": "pcs", "current_quantity": "12.0000", "new_quantity": "14.0000", "quantity_delta": "2.0000"},
+            {"label": "same", "unit": "m2", "current_quantity": "1.0000", "new_quantity": "1.0000", "quantity_delta": "0.0000"},
+            {"label": "untold", "unit": "m2", "quantity_delta": "3.0000"}],
+        "totals": {"packages_affected": 1, "issued_packages_affected": 1}});
+    let seen = effects("effects", Ok(Some(time)), Ok(Some(buy)));
+    for t in [
+        c.tf("erp_tab.from_to", &[("name", &c.t("erp_revs.time.finish")), ("old", "2027-06-10"), ("new", "2027-06-12")]),
+        c.tf("erp_revs.time.delta", &[("d", "+2")]),
+        "Exterior walls: \u{2212}4".into(),
+        "Plumbing".into(),
+        c.tf("erp_revs.buy.issued", &[("n", "1")]),
+        c.tf("erp_tab.from_to", &[("name", "door-90x210"), ("old", "12.00"), ("new", "14.00 pcs")]),
+    ] {
+        assert!(seen.replace('\n', " ").contains(&t), "{t}: {seen}");
+    }
+    let at = |t: &str| seen.find(t).unwrap_or_else(|| panic!("{t}: {seen}"));
+    assert!(at("Exterior walls") < at("Plaster"), "the largest change first");
+    for t in ["Roof", "New work", "untold"] {
+        assert!(!seen.contains(t), "nothing is told about {t}: {seen}");
+    }
+}
+
+/// A project without schedule or take-off, an older ERP and a failure are three different things.
+#[test]
+fn no_data_no_route_and_a_failure_are_told_apart() {
+    let c = Catalog::new(Lang::En);
+    let bare = effects("effects_bare", Ok(Some(json!({"schedule": false}))), Ok(Some(json!({"procurement": false}))));
+    assert!(bare.contains(&c.t("erp_revs.time.none")) && bare.contains(&c.t("erp_revs.buy.none")), "{bare}");
+    let old = effects("effects_old", Ok(None), Ok(None)).replace('\n', " ");
+    assert_eq!(old.matches(&c.t("erp_el.no_route")).count(), 2, "{old}");
+    let bad = effects("effects_bad", Err("timed out".into()), Ok(None));
+    assert!(bad.contains(&c.tf("erp_revs.failed", &[("e", "timed out")])), "{bad}");
 }
