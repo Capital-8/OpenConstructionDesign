@@ -225,7 +225,8 @@ pub fn set_mac(on: bool) {
 
 /// A shortcut as the keyboard in use prints it; for showing only, never for parsing.
 pub fn os_keys(s: &str) -> String {
-    signs(&keyboard_names(s))
+    let _ = signs;
+    keyboard_names(s)
 }
 
 /// Modifier names of the keyboard in use inside any text; the words around them stay.
