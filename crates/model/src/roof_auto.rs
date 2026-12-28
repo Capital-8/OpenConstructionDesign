@@ -52,6 +52,8 @@ struct Cand {
     lean: crate::Lean,
     /// How far a leaning corner carries the body past the start and the end of the axis at its top, m.
     spread: [f64; 2],
+    /// The top as earlier versions took it, over the axis whatever the faces.
+    on_axis: bool,
 }
 
 /// A straight axis stretch: chord `a`->`b`, starting at length `u0`, `k` is axis length per chord length.
@@ -533,6 +535,7 @@ fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error>
                 if l.valid() && r.get::<_, f64>(9)? == 0.0 { l } else { crate::Lean::PLAIN }
             },
             spread: [0.0; 2],
+            on_axis: false,
         })
     };
     let mut out = vec![];
@@ -780,6 +783,37 @@ fn leaning_segments(r: &Ctx, c: &Cand, side: f64, t: f64, shell: Option<f64>) ->
     Some(out)
 }
 
+/// The underside over the middle of the wall's thickness, which gives its volume under a slope;
+/// over the axis where the two do not see the same length of roof.
+fn middle(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
+    let axis = segments(r, c, core);
+    #[cfg(test)]
+    if AXIS_TOPS.get() {
+        return axis;
+    }
+    let side = (c.faces[0] + c.faces[1]) / 2.0;
+    if c.on_axis || side.abs() < EPS {
+        return axis;
+    }
+    let mid = segments_at(r, c, side, if core { r.ts } else { r.t }, None);
+    // the stretches of the wall under the roof, whatever the faces cut them into
+    let spans = |s: &[[f64; 4]]| {
+        let mut all: Vec<(f64, f64)> = s.iter().map(|s| (s[0], s[2])).collect();
+        all.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut out: Vec<(f64, f64)> = vec![];
+        for (lo, hi) in all {
+            match out.last_mut() {
+                Some(l) if lo <= l.1 + 1e-6 => l.1 = l.1.max(hi),
+                _ => out.push((lo, hi)),
+            }
+        }
+        out
+    };
+    let (m, a) = (spans(&mid), spans(&axis));
+    let same = m.len() == a.len() && m.iter().zip(&a).all(|(m, a)| (m.0 - a.0).abs() < 1e-6 && (m.1 - a.1).abs() < 1e-6);
+    if same { mid } else { axis }
+}
+
 /// The same on the line `side` m to the left of the axis, `t` below the planes of the roof
 /// (`shell`: the depth in a shell, None is its underside).
 fn segments_at(r: &Ctx, c: &Cand, side: f64, t: f64, shell: Option<f64>) -> Vec<[f64; 4]> {
@@ -826,7 +860,7 @@ const STEEPEST: f64 = 4.0;
 /// The underside along the axis, kept below the top of the roof on both faces of the wall:
 /// across a slope the low face of a wall thicker than the roof would come out of it.
 fn covered(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
-    let mut segs = segments(r, c, core);
+    let mut segs = middle(r, c, core);
     for side in c.faces {
         // on a slope the face comes out only where |side| * sin(slope) is over the thickness
         if segs.is_empty() || side.abs() <= (1.0 - COVER) * r.t {
@@ -1541,7 +1575,7 @@ impl Lines {
                 // its first metres: the roof over them is the roof of the building, not one beside it
                 let (near, far) = if p < q { (o.a, o.b) } else { (o.b, o.a) };
                 let far = near + (far - near) * (FIRST / l).min(1.0);
-                let start = Cand { id: o.id, level: 0, a: (near.x, near.y), b: (far.x, far.y), bulge: 0.0, base: 0.0, height: 0.0, auto: 0, top_roof: None, faces: [0.0; 2], of: None, lean: crate::Lean::PLAIN, spread: [0.0; 2] };
+                let start = Cand { id: o.id, level: 0, a: (near.x, near.y), b: (far.x, far.y), bulge: 0.0, base: 0.0, height: 0.0, auto: 0, top_roof: None, faces: [0.0; 2], of: None, lean: crate::Lean::PLAIN, spread: [0.0; 2], on_axis: false };
                 let under: f64 = segments(r, &start, false).iter().map(|s| s[2] - s[0]).sum();
                 away = away || under < start.len() / 2.0;
             }
@@ -1880,6 +1914,8 @@ pub(crate) fn sync_batch(db: &Connection, inv: Inv, walls: &[i64], new: &[i64], 
 thread_local! {
     /// Tops are written in the shape of older versions, as a file of theirs holds them.
     pub(crate) static OLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Tops are taken over the axis, as 2.1.3 took them.
+    pub(crate) static AXIS_TOPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -2070,9 +2106,9 @@ fn sync_after(
             let own_edit = own.contains(&c.id) || by_other;
             let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
             let but = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
-            let trimmed_as = |over: &[&Ctx], across: bool| {
-                let line = now.and_then(|_| in_line(ws, &c, &may, &rl, but)).and_then(|l| shape_as(&l, over, now, &caps, across));
-                let alone = || if n < asked || c.auto == 1 { shape_as(&c, over, now, &caps, across) } else { None };
+            let trimmed_as = |c: &Cand, over: &[&Ctx], across: bool| {
+                let line = now.and_then(|_| in_line(ws, c, &may, &rl, but)).and_then(|l| shape_as(&l, over, now, &caps, across));
+                let alone = || if n < asked || c.auto == 1 { shape_as(c, over, now, &caps, across) } else { None };
                 // the row does not bring a wall down onto an opening that fits without it
                 match line {
                     Some(l) if !fits(&l.0) => alone().map(|p| if fits(&p.0) { p } else { l }),
@@ -2080,7 +2116,7 @@ fn sync_after(
                     line => line,
                 }
             };
-            let trimmed = |over: &[&Ctx]| trimmed_as(over, true);
+            let trimmed = |over: &[&Ctx]| trimmed_as(&c, over, true);
             let stands = |r: &Ctx| facade(ws, &c, r, None);
             let over: Vec<&Ctx> = near.iter().copied().filter(|r| now.is_none() || !(parapet(&c, r, &near, &rl) || stands(r))).collect();
             // walls just drawn or edited made it the facade of a building
@@ -2100,7 +2136,7 @@ fn sync_after(
                 };
                 // only a top an older version cut stays cut: any other difference follows from what was drawn
                 if !kept {
-                    let cuts = [trimmed(&near), trimmed_as(&near, false), shape(&c, &near, None)];
+                    let cuts = [trimmed(&near), trimmed_as(&c, &near, false), shape(&c, &near, None)];
                     for (text, core, primary) in cuts.iter().flatten() {
                         if c.top_roof == (*primary > 0).then_some(*primary) && same_top(db, c.id, text, core.as_deref())? {
                             got = cuts[0].clone();
@@ -2109,17 +2145,47 @@ fn sync_after(
                     }
                 }
             }
+            // a top that 2.1.3 took over the axis keeps until its own wall or roof changes
+            let off = (c.faces[0] + c.faces[1]).abs() > EPS;
+            let held = |g: &(String, Option<String>, i64)| {
+                Ok::<_, Error>(c.top_roof == (g.2 > 0).then_some(g.2) && same_top(db, c.id, &g.0, g.1.as_deref())?)
+            };
+            if c.auto == 1 && !touched && !closed && why.is_empty() && !got.as_ref().map_or(Ok(false), held)? {
+                let old = Cand { on_axis: true, ..c };
+                let mut tops = vec![];
+                if off {
+                    for over in [&over, &near] {
+                        tops.extend([true, false].map(|across| trimmed_as(&old, over, across)));
+                    }
+                    tops.push(shape(&old, &near, None));
+                }
+                // a wall beside a roof takes its top off the middle even when its axis is centred
+                if now.is_some() {
+                    let axis = beside(ws, &old, &may, &rl, but);
+                    tops.extend([true, false].map(|across| axis.as_ref().and_then(|l| shape_as(l, &may, now, &caps, across)).filter(|g| fits(&g.0))));
+                }
+                let mut kept = false;
+                for g in tops.iter().flatten() {
+                    kept = kept || held(g)?;
+                }
+                if kept {
+                    continue;
+                }
+            }
             if !touched && (near.len() > 1 || near.iter().any(|r| r.closed.is_some())) {
                 let axis = beside(ws, &c, &may, &rl, but);
-                unbridged.extend([trimmed_as(&over, false), trimmed_as(&near, false), axis.and_then(|l| shape_as(&l, &may, now, &caps, false))]);
+                unbridged.extend([trimmed_as(&c, &over, false), trimmed_as(&c, &near, false), axis.and_then(|l| shape_as(&l, &may, now, &caps, false))]);
             }
             if !touched && slab_over {
                 let roofs: Vec<&Ctx> = over.iter().copied().filter(|r| r.id >= SLABS).collect();
-                let line = in_line(ws, &c, &roofs, &rl, None);
-                before_slabs.extend([true, false].map(|across| {
-                    let of = |l: &Cand| shape_as(l, &roofs, now, &caps_before, across);
-                    line.as_ref().and_then(of).or_else(|| of(&c))
-                }));
+                // over the middle, and over the axis as those versions took it
+                for own in [Cand { ..c }, Cand { on_axis: true, ..c }] {
+                    let line = in_line(ws, &own, &roofs, &rl, None);
+                    before_slabs.extend([true, false].map(|across| {
+                        let of = |l: &Cand| shape_as(l, &roofs, now, &caps_before, across);
+                        line.as_ref().and_then(of).or_else(|| of(&own))
+                    }));
+                }
             }
             if got.is_none() && now.is_some() {
                 got = beside(ws, &c, &may, &rl, but).and_then(|l| shape(&l, &may, now)).filter(|g| fits(&g.0));
@@ -2229,7 +2295,7 @@ pub(crate) fn curtains_after_op(db: &Connection, kind: &str, tracker: &std::sync
         let s = crate::curtain::read(db, id)?;
         let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
         let half = depth(&s.border).max(depth(&s.interior)) / 2.0;
-        let c = Cand { id: -id, level: s.level, a: s.a, b: s.b, bulge: s.bulge, base: elev + s.base_offset, height: s.height, auto, top_roof: None, faces: [-half, half], of: None, lean: crate::Lean::PLAIN, spread: [0.0; 2] };
+        let c = Cand { id: -id, level: s.level, a: s.a, b: s.b, bulge: s.bulge, base: elev + s.base_offset, height: s.height, auto, top_roof: None, faces: [-half, half], of: None, lean: crate::Lean::PLAIN, spread: [0.0; 2], on_axis: false };
         let wb = wall_box(&c);
         let near: Vec<&Ctx> = roofs
             .iter()
