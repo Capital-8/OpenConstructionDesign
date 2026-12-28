@@ -561,6 +561,7 @@ fn exchange_of(
         .kids_named("DocumentReference")
         .chain(top.kids_named("DocumentReferences").flat_map(|d| d.kids_named("DocumentReference")))
         .collect();
+    let mut carried = 0u64;
     for (i, r) in refs.into_iter().enumerate() {
         let guid = r
             .attr("Guid")
@@ -610,9 +611,10 @@ fn exchange_of(
         } else {
             continue;
         }
-        b.docs.push(d);
         // each reference holds its own copy of the document
-        if carried_bytes(&b) > MAX_TOTAL_BYTES {
+        carried += d.file.as_ref().map_or(0, |f| f.data.len() as u64);
+        b.docs.push(d);
+        if carried > MAX_TOTAL_BYTES {
             return Err(BcfError::TooLarge("documents referenced many times".into()));
         }
     }
