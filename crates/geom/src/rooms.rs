@@ -32,6 +32,28 @@ impl Region {
     }
 }
 
+/// Finds the region a point lies in among the regions whose box holds it, not among all.
+pub struct RegionFinder {
+    grid: BoxGrid,
+    near: Vec<usize>,
+}
+
+impl RegionFinder {
+    pub fn new(regions: &[Region]) -> Self {
+        let boxes: Vec<_> = regions.iter().map(|g| bbox_of(&g.outer, 0.0)).collect();
+        RegionFinder { grid: BoxGrid::new(&boxes), near: vec![] }
+    }
+
+    /// The first of `regions`, those the finder was made of, that contains `p`.
+    pub fn first(&mut self, regions: &[Region], p: V2) -> Option<usize> {
+        self.grid.query(&[p.x, p.y, p.x, p.y], &mut self.near);
+        self.near.iter().copied().find(|&i| {
+            looked(1);
+            regions[i].contains(p)
+        })
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Arrangement {
     /// Rooms, ascending by first (lexicographically smallest) vertex.
@@ -534,6 +556,51 @@ mod tests {
         };
         let (small, big) = (per_wall(12), per_wall(36));
         assert!(big <= 1.5 * small, "{big} looks per wall, {small} on the small level");
+    }
+
+    /// The finder names the region a scan of all of them names, on a grid with a ring inside
+    /// every third room, for points in rooms, in holes, on faces, in walls and outside; and a
+    /// room of a big level costs as many looks as one of a small level.
+    #[test]
+    fn the_finder_names_the_region_a_scan_names() {
+        let per_room = |n: usize| {
+            let (c, mut axes) = (|k: usize| 4.0 * k as f64, vec![]);
+            for i in 0..n {
+                for j in 0..=n {
+                    axes.push(((c(i), c(j)), (c(i + 1), c(j))));
+                    axes.push(((c(j), c(i)), (c(j), c(i + 1))));
+                }
+            }
+            for k in (0..n * n).step_by(3) {
+                let (x, y) = (c(k % n) + 1.0, c(k / n) + 1.0);
+                let p = [(x, y), (x + 2.0, y), (x + 2.0, y + 2.0), (x, y + 2.0)];
+                axes.extend((0..4).map(|i| (p[i], p[(i + 1) % 4])));
+            }
+            let rooms = arrange(&footprints(&axes, 0.2), Tol::default()).rooms;
+            assert!(rooms.iter().any(|r| !r.holes.is_empty()));
+            let mut finder = RegionFinder::new(&rooms);
+            let scan = |p: V2| rooms.iter().position(|r| r.contains(p));
+            let mut hits = 0;
+            for i in 0..=8 * n {
+                for j in 0..=8 * n {
+                    let p = v2(0.5 * i as f64 - 0.1, 0.5 * j as f64 + 0.1);
+                    let found = finder.first(&rooms, p);
+                    assert_eq!(found, scan(p), "{p:?}");
+                    hits += usize::from(found.is_some());
+                }
+            }
+            assert!(hits > n * n);
+            for p in [v2(f64::NAN, 1.0), v2(1e300, -1e300), v2(-50.0, 3.0)] {
+                assert_eq!(finder.first(&rooms, p), scan(p));
+            }
+            LOOKED.with(|c| c.set(0));
+            for k in 0..n * n {
+                finder.first(&rooms, v2(c(k % n) + 0.5, c(k / n) + 0.5)).unwrap();
+            }
+            LOOKED.with(|c| c.get()) as f64 / (n * n) as f64
+        };
+        let (small, big) = (per_room(6), per_room(18));
+        assert!(small >= 1.0 && big <= 1.5 * small, "{big} looks per room, {small} on the small level");
     }
 
     fn rect(w: f64, h: f64) -> Vec<((f64, f64), (f64, f64))> {

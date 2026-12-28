@@ -5,7 +5,7 @@
 //! wall/room edit in the same transaction (like `wall_qty`), with no "stale" flag; no `room_qty`
 //! row means the room is not enclosed. Under a roof the volume ends at its underside (`room_roof`).
 
-use ddc_geom::rooms::{arrange_with_lines, Arrangement, Region};
+use ddc_geom::rooms::{arrange_with_lines, Arrangement, Region, RegionFinder};
 use ddc_geom::{v2, Tol, V2};
 use rusqlite::{params, Connection};
 
@@ -181,7 +181,7 @@ pub(crate) fn regenerate(
                 e[3].max(boxes[i][3]),
             ];
         }
-        let mut cache: std::collections::HashMap<Vec<usize>, Arrangement> = Default::default();
+        let mut cache: std::collections::HashMap<Vec<usize>, (Vec<Region>, RegionFinder)> = Default::default();
         // one region, one count: the lowest room id keeps the quantities (rooms come by id)
         let mut held: std::collections::HashSet<(Vec<usize>, usize)> = Default::default();
         let mut held_rings: std::collections::HashSet<String> = Default::default();
@@ -205,7 +205,7 @@ pub(crate) fn regenerate(
                 .filter(|(_, b)| overlap(b, &reach))
                 .map(|(c, _)| *c)
                 .collect();
-            let a = cache.entry(key.clone()).or_insert_with_key(|key| {
+            let (regions, finder) = cache.entry(key.clone()).or_insert_with_key(|key| {
                 let n = polys.len();
                 let key: std::collections::HashSet<usize> = key.iter().copied().collect();
                 let ps: Vec<Vec<V2>> = (0..n)
@@ -216,13 +216,15 @@ pub(crate) fn regenerate(
                     .filter(|&i| key.contains(&comp[n + i]))
                     .map(|i| lines[i])
                     .collect();
-                arrange_with_lines(&ps, &ls, Tol::default())
+                let rooms = arrange_with_lines(&ps, &ls, Tol::default()).rooms;
+                let finder = RegionFinder::new(&rooms);
+                (rooms, finder)
             });
-            let Some(gi) = a.rooms.iter().position(|g| g.contains(v2(x, y))) else {
+            let Some(gi) = finder.first(regions, v2(x, y)) else {
                 open_rooms.push((id, h));
                 continue;
             };
-            let g = &a.rooms[gi];
+            let g = &regions[gi];
             let ring_pts = region_rings(g);
             let rings = serde_json::to_string(&ring_pts)?;
             let new_region = held.insert((key, gi));
@@ -310,7 +312,8 @@ pub fn room_closers(
         })
         .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
     let polys = room_wall_polys(db, level, elev)?;
-    let a = arrange_with_lines(&polys, &level_lines(db, level)?, Tol::default());
+    let regions = arrange_with_lines(&polys, &level_lines(db, level)?, Tol::default()).rooms;
+    let mut finder = RegionFinder::new(&regions);
     let boxes: Vec<Bbox> = polys
         .iter()
         .map(|r| bbox(r.iter().copied(), NEAR))
@@ -325,7 +328,7 @@ pub fn room_closers(
     Ok(rooms
         .iter()
         .map(|((x, y), ring)| {
-            if a.rooms.iter().any(|g| g.contains(v2(*x, *y))) {
+            if finder.first(&regions, v2(*x, *y)).is_some() {
                 return None;
             }
             let n = ring.len();
@@ -894,7 +897,7 @@ impl Model {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
             })?
             .collect::<Result<_, _>>()?;
-        let mut regions: std::collections::HashMap<i64, Vec<Region>> = Default::default();
+        let mut regions: std::collections::HashMap<i64, (Vec<Region>, RegionFinder)> = Default::default();
         let mut first: std::collections::HashMap<(i64, usize), i64> = Default::default();
         let mut first_rings: std::collections::HashMap<(i64, String), i64> = Default::default();
         let mut listed = std::collections::HashSet::new();
@@ -911,9 +914,12 @@ impl Model {
                 continue;
             };
             if !regions.contains_key(level) {
-                regions.insert(*level, arrangement(&self.db, *level)?.rooms);
+                let rooms = arrangement(&self.db, *level)?.rooms;
+                let finder = RegionFinder::new(&rooms);
+                regions.insert(*level, (rooms, finder));
             }
-            let held = match regions[level].iter().position(|r| r.contains(v2(*x, *y))) {
+            let at = regions.get_mut(level).and_then(|(all, finder)| finder.first(all, v2(*x, *y)));
+            let held = match at {
                 Some(i) => *first.entry((*level, i)).or_insert(*id),
                 None => *first_rings.entry((*level, g.clone())).or_insert(*id),
             };
