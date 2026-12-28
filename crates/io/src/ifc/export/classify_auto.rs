@@ -58,10 +58,13 @@ fn user_codes(model: &ddc_model::Model) -> BTreeMap<(String, i64), BTreeMap<Stri
     out
 }
 
-/// `external`: wall id to IsExternal. A `Classification.<system>` property of an element wins
-/// over the built-in code of that system: the property is written by `userprops`, not here.
-pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i64, bool>) {
-    let user = user_codes(model);
+/// `external`: wall id to IsExternal. A `Classification.<system>` property or parameter of an element
+/// wins over the built-in code of that system: it is written by `userprops`, not here.
+pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i64, bool>) -> Result<(), String> {
+    let mut user = user_codes(model);
+    for (at, by) in super::userprops::param_codes(c, model)? {
+        user.entry(at).or_default().extend(by.into_iter().map(|(sys, code)| (sys, (code, String::new()))));
+    }
     // (system, code, name) -> products
     let mut by: BTreeMap<(String, String, String), Vec<u32>> = BTreeMap::new();
     let keys: Vec<((String, i64), u32)> = c.prod.iter().map(|(k, &e)| (k.clone(), e)).collect();
@@ -95,4 +98,5 @@ pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i
         let key = format!("auto-class/{sys}/{code}");
         c.rel("IFCRELASSOCIATESCLASSIFICATION", &key, 0, &[list(&ents), r(refe)]);
     }
+    Ok(())
 }

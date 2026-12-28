@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementen: lengtes omgerekend van inches naar meters",
  "io.w.ifcImpFeet": "{n} elementen: lengtes omgerekend van voet naar meters",
  "io.w.ifcImpByHeight": "{n} {class}: in geen verdieping van het bestand, op hoogte aan een verdieping toegewezen",
+ "io.w.ifcImpClassesLeft": "IFC-klassen uit het bestand zijn niet overgenomen, dit project heeft componenten of een eigen keuze: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementen: {how}",
  "io.w.ifcImpOpenJoints": "{n} plaatsen: leiding- of kanaaltracés komen in het bestand samen zonder hulpstuk, behouden als aparte tracés met een open verbinding en zonder toegevoegde bocht (om er twee te verbinden, wist u hun eigenschap {property})",
  "io.w.ifcImpStatusIn": "status {status} in het bestand",

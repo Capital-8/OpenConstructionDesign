@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elemento: na-convert ang mga haba mula pulgada patungong metro",
  "io.w.ifcImpFeet": "{n} elemento: na-convert ang mga haba mula talampakan patungong metro",
  "io.w.ifcImpByHeight": "{n} {class}: wala sa anumang palapag ng file, inilagay sa isang palapag ayon sa taas",
+ "io.w.ifcImpClassesLeft": "Hindi kinuha ang mga IFC class na pinili sa file, may mga component o sariling pinili ang proyektong ito: {list}",
  "io.w.ifcImpPhaseLine": "{n} elemento: {how}",
  "io.w.ifcImpOpenJoints": "{n} lugar: nagtatagpo ang mga takbo ng tubo o duct nang walang fitting sa file, pinanatiling magkahiwalay na takbo na may bukas na dugtungan at walang idinagdag na siko (para pagdugtungin ang dalawa, burahin ang kanilang property na {property})",
  "io.w.ifcImpStatusIn": "status na {status} sa file",

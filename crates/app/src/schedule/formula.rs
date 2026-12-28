@@ -54,7 +54,7 @@ fn is_symbol(c: char) -> bool {
     !(c.is_alphanumeric() || "_.[(),;+-*/=<>".contains(c))
 }
 
-fn parse_msg(e: &expr::ExprError) -> String {
+pub(crate) fn parse_msg(e: &expr::ExprError) -> String {
     let max = |n: usize| n.to_string();
     match &e.code {
         Code::TooLong => crate::tr("sch.f.too_long", &[("max", &max(MAX_LEN))]),
@@ -154,7 +154,7 @@ fn name_dim(d: Dim) -> String {
 }
 
 /// The wording of an evaluation error in the interface language.
-fn fail_msg(f: Fail) -> String {
+pub(crate) fn fail_msg(f: Fail) -> String {
     match f.code {
         Code::DivZero => crate::tr("sch.f.div0", &[]),
         Code::NotFinite => crate::tr("sch.f.not_finite", &[]),

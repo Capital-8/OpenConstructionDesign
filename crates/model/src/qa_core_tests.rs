@@ -213,7 +213,7 @@ fn layer_fn_guess() {
 #[test]
 fn param_type_numeric() {
     for t in ParamType::ALL {
-        assert_eq!(t.numeric(), !matches!(t, ParamType::Text | ParamType::YesNo));
+        assert_eq!(t.numeric(), !matches!(t, ParamType::Text | ParamType::YesNo | ParamType::Material | ParamType::Reference));
     }
 }
 

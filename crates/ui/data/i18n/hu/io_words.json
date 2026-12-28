@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elem: a hosszak hüvelykről méterre átszámítva",
  "io.w.ifcImpFeet": "{n} elem: a hosszak lábról méterre átszámítva",
  "io.w.ifcImpByHeight": "{n} {class}: a fájl egyik szintjén sincs, magasság alapján szintre helyezve",
+ "io.w.ifcImpClassesLeft": "A fájlban választott IFC osztályok nem lettek átvéve, a projektben vannak komponensek vagy saját választás: {list}",
  "io.w.ifcImpPhaseLine": "{n} elem: {how}",
  "io.w.ifcImpOpenJoints": "{n} hely: cső- vagy légcsatornaszakaszok idom nélkül találkoznak a fájlban, külön szakaszként maradtak nyitott csatlakozással, könyök hozzáadása nélkül (kettő összekötéséhez törölje a {property} tulajdonságukat)",
  "io.w.ifcImpStatusIn": "állapot a fájlban: {status}",

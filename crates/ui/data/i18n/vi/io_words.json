@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} cấu kiện: chiều dài đã chuyển đổi từ inch sang mét",
  "io.w.ifcImpFeet": "{n} cấu kiện: chiều dài đã chuyển đổi từ feet sang mét",
  "io.w.ifcImpByHeight": "{n} {class}: không thuộc tầng nào trong tệp, đã đặt vào một tầng theo cao độ",
+ "io.w.ifcImpClassesLeft": "Các lớp IFC chọn trong tệp không được lấy, dự án này đã có cấu kiện hoặc lựa chọn riêng: {list}",
  "io.w.ifcImpPhaseLine": "{n} cấu kiện: {how}",
  "io.w.ifcImpOpenJoints": "{n} vị trí: các tuyến ống hoặc ống gió gặp nhau mà tệp không có phụ kiện, được giữ là các tuyến riêng với mối nối hở và không thêm co (để nối hai tuyến, hãy xóa thuộc tính {property} của chúng)",
  "io.w.ifcImpStatusIn": "trạng thái {status} trong tệp",
