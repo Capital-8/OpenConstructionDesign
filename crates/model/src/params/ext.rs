@@ -21,7 +21,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// `min_reader` of a file that holds a formula, a default or a type an older build cannot read.
-pub(crate) const EXT_READER: i64 = 69;
+pub(crate) const EXT_READER: i64 = 70;
 
 /// Set of the parameters without a group.
 pub const DEFAULT_SET: &str = "DDC_Parameters";
@@ -511,7 +511,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-const CLAIM: &str = "UPDATE meta SET value=69 WHERE key='min_reader' AND CAST(value AS INTEGER)<69";
+const CLAIM: &str = "UPDATE meta SET value=70 WHERE key='min_reader' AND CAST(value AS INTEGER)<70";
 
 fn used(row: &str) -> String {
     format!("({row}formula IS NOT NULL OR {row}dflt IS NOT NULL OR {row}ptype IN ('angle','material','reference'))")
