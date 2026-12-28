@@ -22,6 +22,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, v3, Tol};
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::family_proof::Text;
 use crate::ops::Inv;
 use crate::views::{LineClass, ViewPrim};
 use crate::{Error, Model};
@@ -1222,9 +1223,8 @@ impl Model {
         if self.family_id(&f.name)?.is_some() {
             return invalid(format!("component family {} already exists", f.name));
         }
-        for t in &f.types {
-            let r = f.resolve(&t.values, &[]).map_err(|e| def_err(def, e))?;
-            f.build_check(&r, Lod::Medium).map_err(|e| def_err(def, e))?;
+        if !f.types.is_empty() {
+            crate::family_proof::check_all(&Text::of(def), &f).map_err(|e| def_err(def, e))?;
         }
         self.op("comp_family_add", |db| {
             let id = family_into(db, def)?;
@@ -2207,16 +2207,22 @@ impl Model {
 
 /// All instances selected by `filter` (on the comp table) must build.
 /// All family types build (including those with no instances in the project).
+fn text_of_family(db: &Connection, family: i64) -> Result<Text, Error> {
+    let q = "SELECT def FROM comp_family WHERE id=?1";
+    let def = db.prepare_cached(q)?.query_row([family], |r| r.get::<_, String>(0)).optional()?;
+    Ok(Text::of(&def.ok_or_else(|| Error::Invalid(format!("no component family {family}")))?))
+}
+
 pub(crate) fn check_types(db: &Connection, family: i64) -> Result<(), Error> {
     let mut st = db.prepare("SELECT id FROM comp_type WHERE family=?1")?;
     let ids: Vec<i64> = st
         .query_map([family], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     let mut cache = Cache::default();
+    let text = text_of_family(db, family)?;
     for id in ids {
         let (f, tv) = cache.ctype(db, id)?;
-        let r = f.resolve(&tv, &[]).map_err(fam_err)?;
-        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
+        text.builds(&f, &tv, &[]).map_err(fam_err)?;
     }
     Ok(())
 }
@@ -2259,59 +2265,33 @@ pub(crate) fn reload_into(
     };
     check(id)?;
     // nesting: the embedded copy is refreshed from the project family
-    let mut work = vec![(f.name.clone(), def.to_string())];
-    let mut seen = vec![id];
-    let mut nested = 0;
-    while let Some((name, text)) = work.pop() {
-        let mut st = db.prepare("SELECT id, def FROM comp_family")?;
-        let all: Vec<(i64, String)> = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        for (pid, pdef) in all {
-            if seen.contains(&pid) {
-                continue;
-            }
-            let mut doc = ddc_geom::component::doc::FamDoc::new(pdef);
-            if !doc
-                .stmts()
-                .iter()
-                .any(|s| s.head == "begin" && s.name == name)
-            {
-                continue;
-            }
-            doc.add_nested(&text).map_err(fam_err)?;
-            let ptext = doc.text().to_string();
-            inv = inv.restore(db, "comp_family", "id", pid)?;
-            db.execute(
-                "UPDATE comp_family SET def=?2 WHERE id=?1",
-                params![pid, ptext],
-            )?;
-            check(pid)?;
-            seen.push(pid);
-            nested += 1;
-            let pname: String =
-                db.query_row("SELECT name FROM comp_family WHERE id=?1", [pid], |r| {
-                    r.get(0)
-                })?;
-            work.push((pname, ptext));
-        }
+    let all = crate::family_proof::family_texts(db)?;
+    let nested = crate::family_proof::embedding(&all, id, &f.name, def).map_err(fam_err)?;
+    for (pid, ptext) in &nested {
+        inv = inv.restore(db, "comp_family", "id", *pid)?;
+        db.execute("UPDATE comp_family SET def=?2 WHERE id=?1", params![pid, ptext])?;
+        check(*pid)?;
     }
-    Ok((inv, nested))
+    Ok((inv, nested.len()))
 }
 
 pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error> {
     let mut st = db.prepare(&format!(
-        "SELECT DISTINCT ctype, vals FROM comp WHERE {filter}"
+        "SELECT DISTINCT c.ctype, c.vals, t.family FROM (SELECT * FROM comp WHERE {filter}) c JOIN comp_type t ON t.id=c.ctype"
     ))?;
-    let combos: Vec<(i64, String)> = st
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+    let combos: Vec<(i64, String, i64)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
     let mut cache = Cache::default();
-    for (ctype, vals) in combos {
+    let mut texts: HashMap<i64, Text> = HashMap::new();
+    for (ctype, vals, family) in combos {
         let (f, tv) = cache.ctype(db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
-        let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        f.build_check(&r, Lod::Medium).map_err(fam_err)?;
+        let text = match texts.entry(family) {
+            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+            std::collections::hash_map::Entry::Vacant(e) => e.insert(text_of_family(db, family)?),
+        };
+        text.builds(&f, &tv, &iv).map_err(fam_err)?;
     }
     Ok(())
 }

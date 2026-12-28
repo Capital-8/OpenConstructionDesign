@@ -203,6 +203,7 @@ mod family_names;
 #[cfg(test)]
 mod family_names_tests;
 mod family_edit;
+mod family_proof;
 mod family_motion;
 #[cfg(test)]
 mod family_motion_tests;
@@ -627,6 +628,7 @@ pub use ddc_geom::stair::{
     RailingLayout, RailingQty, Shape as StairShape, Stair, StairPlan, StairQty,
 };
 pub use drawing::{Entity, Style, Vertex};
+pub use family_proof::{check_family_def, family_box, family_builds_made, FamilyChecks, FamilyWrite};
 pub use family_edit::{CatalogLoad, DocSave, FamilyLoad, TypeOverwrite};
 pub use fastload::{with_bulk, Cached};
 pub use file::{

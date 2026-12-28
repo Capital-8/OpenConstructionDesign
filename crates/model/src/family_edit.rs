@@ -6,7 +6,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use ddc_geom::component::{catalog, thumb, Family, FamilyType, Lod};
+use ddc_geom::component::{catalog, thumb, Family, FamilyType};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::components::{family_into, reload_into};
@@ -124,14 +124,8 @@ impl Model {
         overwrite_types: bool,
     ) -> Result<FamilyLoad, Error> {
         let f = Family::parse(def).map_err(|e| crate::components::def_err(def, e))?;
-        for t in &f.types {
-            let r = f.resolve(&t.values, &[]).map_err(|e| crate::components::def_err(def, e))?;
-            f.build_check(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
-        }
-        if f.types.is_empty() {
-            let r = f.resolve(&[], &[]).map_err(|e| crate::components::def_err(def, e))?;
-            f.build_check(&r, Lod::Medium).map_err(|e| crate::components::def_err(def, e))?;
-        }
+        let text = crate::family_proof::Text::of(def);
+        crate::family_proof::check_all(&text, &f).map_err(|e| crate::components::def_err(def, e))?;
         let existing = self.family_id(&f.name)?;
         let before = existing.map(|id| self.family_def(id)).transpose()?;
         crate::components::refuse_unknown_marks(&f, before.as_deref())?;
