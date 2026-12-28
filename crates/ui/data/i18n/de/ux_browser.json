@@ -3,5 +3,8 @@
  "ux_browser.dup_tip": "Erstellt eine Detailansicht mit den Beschriftungen dieses Grundrisses im gleichen Maßstab. Das Modell selbst wird nicht kopiert. Ein Undo-Schritt.",
  "ux_browser.dup_done": "„{name}“ aus der Grundrissansicht erstellt",
  "ux_browser.props": "Eigenschaften",
- "ux_browser.props_tip": "Öffnet Maßstab, Detailgrad und Ansichtsbereich dieser Ansicht im Eigenschaften-Panel."
+ "ux_browser.props_tip": "Öffnet Maßstab, Detailgrad und Ansichtsbereich dieser Ansicht im Eigenschaften-Panel.",
+ "ux_browser.dep": "Neue abhängige Ansicht",
+ "ux_browser.dep_tip": "Ein Teil dieses Grundrisses mit eigenem Zuschneidebereich. Maßstab, Grafik und Beschriftung bleiben die des Grundrisses.",
+ "ux_browser.dep_part": "Teil"
 }

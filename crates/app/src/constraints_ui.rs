@@ -406,7 +406,8 @@ fn shown<'a>(ed: &Editor, all: &'a [Marker]) -> Vec<&'a Marker> {
     }
     let v = ddc_model::ViewKey::Plan(ed.level);
     let walls: std::collections::HashSet<i64> = ed.walls.iter().map(|w| w.id).collect();
-    let crop = ed.model.read_cached("badge_crop", ed.level, 0, || ed.model.view_crop(v)).ok().flatten();
+    let dep = crate::dependent_ui::active_id(ed).unwrap_or(0);
+    let crop = ed.model.read_cached("badge_crop", ed.level, dep, || Ok(crate::dependent_ui::crop(ed, v))).ok().flatten();
     let inside = |p: V2| {
         crop.is_none_or(|c| {
             (c[0].min(c[2])..=c[0].max(c[2])).contains(&p.x) && (c[1].min(c[3])..=c[1].max(c[3])).contains(&p.y)

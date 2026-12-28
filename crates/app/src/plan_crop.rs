@@ -23,8 +23,8 @@ const TOP: u8 = 8;
 pub struct CropUi {
     /// The edges held and the region as dragged so far.
     drag: Option<(u8, [f64; 4])>,
-    /// `Editor::cache_key` and view the stored region was read under.
-    cache: Option<((u64, u64), ViewKey, Option<[f64; 4]>)>,
+    /// `Editor::cache_key`, open dependent view and view the stored region was read under.
+    cache: Option<((u64, u64), Option<i64>, ViewKey, Option<[f64; 4]>)>,
     /// The annotation crop, mm on paper, read under the same key.
     past: Option<((u64, u64), ViewKey, f64)>,
 }
@@ -83,12 +83,12 @@ impl CropUi {
         if let Some((_, c)) = self.drag {
             return Some(c);
         }
-        let key = ed.cache_key();
+        let (key, dep) = (ed.cache_key(), crate::dependent_ui::active_id(ed));
         match self.cache {
-            Some((k, w, c)) if k == key && w == v => c,
+            Some((k, d, w, c)) if k == key && d == dep && w == v => c,
             _ => {
-                let c = ed.model.view_crop(v).unwrap_or(None);
-                self.cache = Some((key, v, c));
+                let c = crate::dependent_ui::crop(ed, v);
+                self.cache = Some((key, dep, v, c));
                 c
             }
         }
@@ -151,8 +151,8 @@ impl CropUi {
         }
         if resp.drag_stopped_by(primary) || !ui.input(|i| i.pointer.primary_down()) {
             let (_, done) = self.drag.take().unwrap_or((edges, held));
-            if Some(done) != ed.model.view_crop(v).unwrap_or(None) {
-                crate::view_gfx_ui::run(ed, move |m| m.set_view_crop(v, Some(done)));
+            if Some(done) != crate::dependent_ui::crop(ed, v) {
+                crate::dependent_ui::set_crop(ed, v, Some(done));
             }
         }
         true
