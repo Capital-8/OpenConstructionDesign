@@ -760,7 +760,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri libfontconfig1 libxkbcommon-x11-0 xvfb imagemagick
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 libfontconfig1 libxkbcommon-x11-0 xvfb imagemagick
       - name: published files of the release
         env:
           GH_TOKEN: ${{ github.token }}

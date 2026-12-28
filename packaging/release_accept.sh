@@ -116,7 +116,8 @@ shot house.png" && cp "$work/run/house.png" "$out/"
 [ -f "$work/run/old.ddc" ] && shot new-opens-old "size 1280x800
 lang en
 open old.ddc
-assert walls >=4"
+assert walls >=4
+shot opened.png"
 if [ -f "$work/run/house.ddc" ]; then
   ( cd "$work/run" && "$cli" open house.ddc --export ifc house.ifc --export glb house.glb ) > "$out/export.log" 2>&1 \
     && grep -q IFCWALL "$work/run/house.ifc" && say "export: ok" || fail "export of IFC/GLB"
