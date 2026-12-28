@@ -2380,7 +2380,7 @@ impl Lane {
             let rows: Vec<sel_panels::CatRow> = counts
                 .iter()
                 .map(|(c, n)| sel_panels::CatRow {
-                    label: lb.t(&format!("flt.cat.{c}")),
+                    label: crate::tr(&crate::selection::category_label_key(c), &[]),
                     count: n.to_string(),
                     on: self.filter_keep.contains(c),
                 })
