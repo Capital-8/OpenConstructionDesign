@@ -1,9 +1,9 @@
 {
  "dwg_table.copy": "Tabelle kopieren",
- "dwg_table.copy_tip": "Die Mengenermittlung nach Ebenen als Tabelle für eine Tabellenkalkulation kopieren",
+ "dwg_table.copy_tip": "Die Mengenermittlung nach Layern als Tabelle für eine Tabellenkalkulation kopieren",
  "dwg_table.copied": "Mengenermittlung kopiert (tabulatorgetrennt)",
  "dwg_table.total": "Summe",
- "dwg_table.col.layer": "Ebene",
+ "dwg_table.col.layer": "Layer",
  "dwg_table.col.count": "Anzahl",
  "dwg_table.col.len": "Länge, {unit}",
  "dwg_table.col.area": "Fläche, {unit}",

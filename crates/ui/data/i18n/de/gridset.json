@@ -1,8 +1,8 @@
 {
  "ai.issue.skipped": "{0} {1} übersprungen: {2}",
  "ai.issue.skipped_more": "{0} weitere Elemente übersprungen",
- "ai.schedule.rows": "Auszug {cat}: {n} Zeilen",
- "ai.schedule.open": "Auszug öffnen",
+ "ai.schedule.rows": "Liste {cat}: {n} Zeilen",
+ "ai.schedule.open": "Liste öffnen",
  "cmd.arch.grid_set": "Achsenraster",
  "cmd.arch.grid_set.desc": "Erstellt zwei Achsenscharen gleichzeitig: Anzahl, Abstand, erste Beschriftung (1, 2, 3 oder A, B, C), Winkel und Ursprung. Ein Rückgängig-Schritt.",
  "gridset.title": "Achsenraster",

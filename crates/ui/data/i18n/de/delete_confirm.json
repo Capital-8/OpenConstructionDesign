@@ -51,8 +51,8 @@
   "other": "# ausgewählte Elemente nehmen diese mit:"
  },
  "del.confirm.levels": {
-  "one": "# davon liegt auf einer anderen Ebene",
-  "other": "# davon liegen auf anderen Ebenen"
+  "one": "# davon liegt in einem anderen Geschoss",
+  "other": "# davon liegen in anderen Geschossen"
  },
  "del.confirm.all": "Alle löschen",
  "del.confirm.cancel": "Abbrechen"

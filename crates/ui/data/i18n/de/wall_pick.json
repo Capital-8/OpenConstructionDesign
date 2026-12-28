@@ -6,7 +6,7 @@
  "hint.wall_pick.center_chain": "Wand nach Linie: Linie wählen, um ihre Kette zu übernehmen · Achse auf der Linie · F Fläche · Tab eine Linie",
  "hint.wall_pick.face_chain": "Wand nach Linie: Linie wählen, um ihre Kette zu übernehmen · Fläche auf der Linie · F Achse · Tab eine Linie",
  "wall_pick.st.start": "Zeichnungslinie wählen. F: Achse oder Fläche, Tab: verbundene Kette",
- "wall_pick.st.no_lines": "Keine sichtbaren Zeichnungslinien auf dieser Ebene",
+ "wall_pick.st.no_lines": "Keine sichtbaren Zeichnungslinien in diesem Geschoss",
  "wall_pick.st.miss": "Hier keine Zeichnungslinie",
  "wall_pick.st.on_wall": "Diese Linie liegt bereits unter Wand {id}",
  "wall_pick.st.tight": "Der Flächenversatz passt nicht: Ein Abschnitt der Kette ist kürzer als die Wanddicke"
