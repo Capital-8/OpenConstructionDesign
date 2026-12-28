@@ -387,6 +387,8 @@ mod wall_cross;
 mod wall_cross_tests;
 #[cfg(test)]
 mod qty_three_tests;
+#[cfg(test)]
+mod old213_tests;
 mod wall_edit;
 mod zones;
 pub use wall_edit::{put_layer_roles, WallChange, WallExtras};
