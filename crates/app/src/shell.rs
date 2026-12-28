@@ -1316,6 +1316,13 @@ impl EditorApp {
             else {
                 continue;
             };
+            // Ctrl+A while a dimension is typed belongs to the value, not to the model behind it
+            if key == egui::Key::A
+                && modifiers.command
+                && (crate::sel_dims::typing().is_some() || self.ed.grip.typing.is_some())
+            {
+                continue;
+            }
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
@@ -3211,6 +3218,45 @@ mod tests {
         let csp = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
         run(&mut a, vec![key(egui::Key::P, csp)]);
         assert!(a.sh.palette.open);
+    }
+
+    #[test]
+    fn ctrl_a_while_a_dimension_is_typed_leaves_the_selection() {
+        let mut a = app();
+        let t = a.ed.types[1].id;
+        a.ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: a.ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        a.ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        let run = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            let size = egui::vec2(1280.0, 720.0);
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+            let input = egui::RawInput { screen_rect, events: ev, ..Default::default() };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        };
+        let ctrl_a = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        run(&mut a, vec![]);
+        crate::sel_dims::set_typing(Some((0, "12".into())));
+        run(&mut a, vec![ctrl_a.clone()]);
+        assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+        crate::sel_dims::set_typing(None);
+        run(&mut a, vec![ctrl_a]);
+        assert!(!a.ed.selection.is_empty(), "with no value typed it selects all");
     }
 
     /// Keyboard scenario through the window: "6000 Enter", then "<30 Enter", "3000 Enter".
