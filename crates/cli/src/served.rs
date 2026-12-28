@@ -186,7 +186,11 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     export::reset_view();
     // the command line's advice means nothing to a client
     let warnings = warnings.map_err(|e| if e.contains("--auto-sheets") { "the model has no level or sheet to print".to_string() } else { e })?;
-    Ok(data(json!({"written": out.display().to_string(), "warnings": warnings})))
+    let mut said = json!({"written": out.display().to_string(), "warnings": warnings});
+    if let Some(line) = ddc_ai::star::take() {
+        said[ddc_ai::star::NOTE_KEY] = json!(line);
+    }
+    Ok(data(said))
 }
 
 /// Compass names and camera presets as the yaw and pitch `ddc render` takes.

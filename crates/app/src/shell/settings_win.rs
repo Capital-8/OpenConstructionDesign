@@ -303,6 +303,7 @@ const ROOMS3D: K = K("settings.rooms3d", "settings.rooms3d_desc");
 const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const TOUCHPAD: K = K("settings.nav_touchpad", "settings.nav_touchpad_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
+const NOTE: K = K("settings.agent_note", "settings.agent_note_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
 const ANGLE: K = K("snap_refine.settings.angle_step", "snap_refine.settings.angle_step_desc");
@@ -365,6 +366,7 @@ const ALL_ROWS: &[K] = &[
     NAV_SCHEME,
     TOUCHPAD,
     START,
+    NOTE,
     RESET_PANELS,
     SNAP,
     ANGLE,
@@ -629,6 +631,9 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     });
     row_k(ui, th, c, f, START, |ui| {
         widgets::toggle_bare(ui, th, &mut p.start_screen, &c.t("settings.start_screen_on"));
+    });
+    row_k(ui, th, c, f, NOTE, |ui| {
+        widgets::toggle_bare(ui, th, &mut p.star.agent_note, &c.t("settings.agent_note_on"));
     });
     #[cfg(feature = "link")]
     row_k(ui, th, c, f, K("erp.settings", "erp.settings_desc"), |ui| {

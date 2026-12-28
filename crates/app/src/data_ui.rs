@@ -373,6 +373,7 @@ fn gltf_done(
     let shown = path.display().to_string();
     match done {
         Ok(e) => {
+            crate::star::succeeded(a);
             for i in &e.issues {
                 eprintln!("glTF: {i}");
             }

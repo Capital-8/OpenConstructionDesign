@@ -30,6 +30,8 @@ struct Shot {
     sun: Option<ddc_render::sun::SunAt>,
     sky: Option<ddc_render::SkyPreset>,
     safe: bool,
+    /// Another background than the view's, `#rrggbb`.
+    bg: Option<&'static str>,
 }
 
 /// The command line of the program that paints `file` into `out`, less what `shown` hides.
@@ -46,6 +48,9 @@ fn args(file: &Path, shown: Option<&Path>, out: &Path, s: &Shot) -> Vec<std::ffi
     }
     if let Some(k) = s.sky {
         put("--sky", k.key().to_string());
+    }
+    if let Some(b) = s.bg {
+        put("--bg", b.to_string());
     }
     if s.safe {
         v.push("--safe-graphics".into());
@@ -148,8 +153,9 @@ fn with_dpi(mut png: Vec<u8>, dpi: u32) -> Result<Vec<u8>, String> {
     Ok(png)
 }
 
-/// On the worker: `ed` is its own copy of the project.
-fn paint(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &Shot, to: &Path, c: &Progress) -> Result<Vec<String>, String> {
+/// On the worker: `ed` is its own copy of the project. The picture as the painting program
+/// wrote it, and the linked models it found changed.
+fn painted(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &Shot, c: &Progress) -> Result<(Vec<u8>, Vec<String>), String> {
     let dir = Folder::new()?;
     let (file, out, hides) = (dir.0.join("view.ddc"), dir.0.join("view.png"), dir.0.join("shown.json"));
     shown.write(&hides)?;
@@ -161,12 +167,41 @@ fn paint(ed: &mut Editor, (spec, shown): (&ddc_model::View3dSpec, &Shown), s: &S
     run(cmd, &words, c)?;
     let changed = changed_links(&String::from_utf8_lossy(&std::fs::read(&words).unwrap_or_default()));
     c.phase(STAGES[2], 0.85, 1.0);
-    let png = with_dpi(std::fs::read(&out).map_err(|e| e.to_string())?, s.dpi)?;
+    let png = std::fs::read(&out).map_err(|e| e.to_string())?;
     if c.is_cancelled() {
         return Err(CANCELLED.to_string());
     }
-    ddc_io::fsutil::replace_durably_bytes(to, &png)?;
+    Ok((png, changed))
+}
+
+fn paint(ed: &mut Editor, view: (&ddc_model::View3dSpec, &Shown), s: &Shot, to: &Path, c: &Progress) -> Result<Vec<String>, String> {
+    let (png, changed) = painted(ed, view, s, c)?;
+    ddc_io::fsutil::replace_durably_bytes(to, &with_dpi(png, s.dpi)?)?;
     Ok(changed)
+}
+
+/// The stages [`painting`] goes through.
+pub(crate) const PAINT_STAGES: &[&str] = STAGES;
+
+/// The 3D view as it stands, ready to be painted on a worker at `size` with the background `bg`.
+/// A picture narrower than the window steps the camera back, so the sides are not cut off.
+pub(crate) fn painting(
+    a: &EditorApp,
+    size: (u32, u32),
+    bg: Option<&'static str>,
+    window_aspect: f32,
+) -> impl FnOnce(&mut Editor, &Progress) -> Result<Vec<u8>, String> + Send + 'static {
+    let mut spec = super::saved::current_spec(a, VIEW);
+    spec.camera.distance *= step_back(window_aspect, size);
+    let hides = Shown::of(a);
+    let shot = Shot { size, bg, ..shot(&a.ed, a.view.sun, a.view.sky) };
+    move |ed, c| painted(ed, (&spec, &hides), &shot, c).map(|(png, _)| png)
+}
+
+fn step_back(window_aspect: f32, (w, h): (u32, u32)) -> f64 {
+    let picture = f64::from(w) / f64::from(h.max(1));
+    let window = f64::from(window_aspect);
+    if window > 0.0 { (window / picture).max(1.0) } else { 1.0 }
 }
 
 /// Asks where to, then paints the 3D view as it is now with the size of its properties.
@@ -185,7 +220,7 @@ pub fn ask(a: &mut EditorApp) {
 /// The picture as the properties of the 3D view ask for it.
 fn shot(ed: &Editor, sun: Option<ddc_render::sun::SunAt>, sky: Option<ddc_render::SkyPreset>) -> Shot {
     let r = ed.model.view_gfx(ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
-    Shot { size: r.export_px, dpi: r.dpi, sun, sky, safe: std::env::args().any(|s| s == "--safe-graphics") }
+    Shot { size: r.export_px, dpi: r.dpi, sun, sky, bg: None, safe: std::env::args().any(|s| s == "--safe-graphics") }
 }
 
 fn start(a: &mut EditorApp, mut to: PathBuf) {
@@ -230,6 +265,7 @@ mod tests {
             sun: ddc_render::sun::SunAt::parse("48.1,172,15.5"),
             sky: Some(ddc_render::SkyPreset::Evening),
             safe: true,
+            bg: Some("#ffffff"),
         };
         let mut argv = vec!["ddc-app".to_string()];
         argv.extend(args(Path::new("a b.ddc"), None, Path::new("o.png"), &s).into_iter().map(|x| x.into_string().unwrap()));
@@ -237,6 +273,8 @@ mod tests {
         assert_eq!((fa.file, fa.screenshot), ("a b.ddc".into(), Some("o.png".into())));
         assert_eq!(crate::report_shot::saved_view_name(&fa.view), Some(VIEW));
         assert_eq!((fa.size, fa.look.sun, fa.look.sky), (s.size, s.sun, s.sky));
+        assert_eq!(fa.look.bg, Some(crate::report_shot::Bg::Rgb([255, 255, 255])));
+        assert_eq!((step_back(1.6, (1920, 1200)), step_back(1.6, (1080, 1350)), step_back(0.0, (1, 1))), (1.0, 2.0, 1.0));
     }
 
     #[test]

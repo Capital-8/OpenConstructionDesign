@@ -37,6 +37,7 @@ pub mod secret;
 pub mod self_check;
 pub mod skills;
 mod sse;
+pub mod star;
 pub mod teardown;
 pub mod toolset;
 

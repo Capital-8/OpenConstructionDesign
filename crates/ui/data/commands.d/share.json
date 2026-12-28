@@ -1,0 +1,13 @@
+[
+ {
+  "id": "view3d.share",
+  "dialog": true,
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "view",
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "view"
+ }
+]

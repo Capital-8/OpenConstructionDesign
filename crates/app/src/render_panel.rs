@@ -204,6 +204,10 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
         if ddc_ui::widgets::Button::secondary(&label).small().show(ui, &th).on_hover_text(tr("export_tip")).clicked() {
             crate::file_pick::later_on_ui(crate::view3d::picture::ask);
         }
+        let share = crate::tr("share.button", &[]);
+        if ddc_ui::widgets::Button::secondary(&share).small().show(ui, &th).on_hover_text(crate::tr("share.button_tip", &[])).clicked() {
+            crate::file_pick::later_on_ui(crate::star::share::open);
+        }
     }
     ui.label(egui::RichText::new(tr("tip")).small().weak());
     if let Some(r) = next {

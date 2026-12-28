@@ -231,6 +231,9 @@ pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
 fn ended(app: &mut EditorApp, run: &Run, ru: bool, shown: bool) {
     let ok = run.rows().iter().all(|r| matches!(r.state, RowState::Done { .. }));
     let dir = run.target().dir.display().to_string();
+    if ok {
+        crate::star::succeeded(app);
+    }
     let (level, text) = if ok {
         let t = crate::tr_lang(ru, "deliver.toast.done", &[("dir", &dir)]);
         (Level::Success, t)

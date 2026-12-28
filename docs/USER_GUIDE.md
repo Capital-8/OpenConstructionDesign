@@ -161,6 +161,13 @@ ddc batch jobs.json                            # many independent jobs
 
 `ddc --help` lists all commands, export formats and exit codes.
 
+## Share a picture
+
+"Share…" in the 3D view's render properties (or "Share picture" in the command search) paints the
+view as a landscape, square or portrait picture, with a choice of background and an optional
+caption. Save it, or copy the picture and the text. Nothing is uploaded. Map and terrain credits
+stay on the picture.
+
 ## Where to go next
 
 - [docs/user/ai-assistant.md](user/ai-assistant.md): providers, preview and Apply.
