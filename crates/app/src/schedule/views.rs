@@ -87,12 +87,16 @@ pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
             crate::schedule::Scope::Levels(ids) => ids.clone(),
         },
         format: p.format.clone(),
+        links: false,
     }
 }
 
 /// How the schedule table shows `d`: one category and plain columns. A view over several
-/// categories or with formula columns opens in the project schedules window instead.
+/// categories, with formula columns or linked models opens in the project schedules window instead.
 pub fn preset_of_def(d: &MultiDef) -> Option<Preset> {
+    if d.links {
+        return None;
+    }
     let [cat] = d.cats.as_slice() else { return None };
     let mut columns = vec![];
     for c in &d.columns {
