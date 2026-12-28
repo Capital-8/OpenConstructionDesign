@@ -106,7 +106,7 @@ pub(crate) fn needs_window(name: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "{name} needs the editor window. Without it every write is queued and saved by itself; take one back with drop_item and its item number"
+        "{name} needs the editor window. Without it writes are queued, and saved only when the server was started with --out; take one back with drop_item and its item number"
     ))
 }
 

@@ -209,7 +209,8 @@ pub const NEEDS_WINDOW: [&str; 24] = [
 /// Whether a server with no editor window can run `name`: pictures it draws itself, views of the
 /// open window and tools above the proposing tier it cannot.
 pub fn runs_without_window(name: &str) -> bool {
-    if NEEDS_WINDOW.contains(&name) {
+    // family_quick asks the model for itself, which a call with no chat behind it is not allowed to
+    if NEEDS_WINDOW.contains(&name) || name == "family_quick" {
         return false;
     }
     let pictures = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D];
@@ -674,6 +675,7 @@ mod tests {
             }
         }
         assert_eq!(Profile::Core.headless_list().as_array().unwrap().len(), Profile::Core.list().as_array().unwrap().len());
+        assert!(!runs_without_window("family_quick"));
         assert!(describe_tool_headless("create_issue").is_none() && describe_tool_headless("request_apply").is_some());
     }
 
