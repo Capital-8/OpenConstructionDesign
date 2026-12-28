@@ -2751,5 +2751,9 @@
 "dim_style.text_named": "a42eb9fa",
 "dim_style.hint": "353b3f9f",
 "dim_style.hint_unset": "c43d3e4c",
-"dim_style.hint_unset_text": "ca452c4f"
+"dim_style.hint_unset_text": "ca452c4f",
+"dim_style.now": "d8486362",
+"dim_style.now_tip": "28904472",
+"dim_style.chains": "d6521cd0",
+"dim_style.chains_tip": "ef03eaba"
 }

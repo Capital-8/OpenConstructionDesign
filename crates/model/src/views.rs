@@ -160,6 +160,8 @@ pub struct PlanView {
     pub prims: Vec<ViewPrim>,
     /// [xmin, ymin, xmax, ymax] of wall sections (without dimensions), m.
     pub bbox: [f64; 4],
+    /// Style of the outer chains in `prims`; `None`: as the drawing standard says.
+    pub dims: Option<std::sync::Arc<crate::DimStyle>>,
 }
 
 impl PlanView {
@@ -866,7 +868,7 @@ impl Model {
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
         ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
-        Ok(PlanView { prims, bbox })
+        Ok(PlanView { prims, bbox, dims: self.chain_style(crate::phases::ViewKey::Plan(spec.level))? })
     }
 }
 

@@ -2285,6 +2285,9 @@ fn opts_row(
         widgets::elided_label(ui, &title, th.font(Role::BodyStrong), th.sem().text_primary);
         ui.separator();
         draft_opts(ui, &th, &c, k, &mut o, &l, &mut act);
+        if k == Kind::DimChain {
+            crate::dim_style_ui::now_row(ui, th, ed);
+        }
     } else if let Some(it) = chosen {
         selected_opts(ui, &th, &c, &it.anno, &l, &mut act);
     }

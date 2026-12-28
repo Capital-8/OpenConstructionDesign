@@ -27,7 +27,7 @@ mod tests;
 
 pub use batch::AnnoBatchItem;
 pub use dim_style::{DimEnds, DimStyle, DimUnits};
-pub(crate) use dim_style::{style_col, shared as shared_dim_styles, Worn as WornStyles};
+pub(crate) use dim_style::{now as dim_style_now, style_col, shared as shared_dim_styles, Worn as WornStyles};
 pub use drafting::DraftingDef;
 pub use layout::{dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, AnnoCtx, AnnoStroke, MAX_DASHES};
 pub use legend::{LegendDef, LegendPlace, LegendRow, LegendSwatch};
@@ -1398,15 +1398,16 @@ impl Model {
                 return Err(Error::Invalid(format!("no such view {k} {vid}")));
             }
             db.execute(
-                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
-                 VALUES (?1,?2,?3,?4,?5,?6)",
+                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data,dim_style)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7)",
                 params![
                     k,
                     vid,
                     shape.code(),
                     text_style,
                     line_style,
-                    shape.to_json().to_string()
+                    shape.to_json().to_string(),
+                    if matches!(shape, AnnoShape::Dims { .. }) { dim_style_now(db)? } else { None }
                 ],
             )?;
             let id = db.last_insert_rowid();

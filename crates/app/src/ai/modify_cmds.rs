@@ -1265,6 +1265,7 @@ pub fn set_view_props(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         far_clip,
         far_depth: num("far_depth", "metres")?,
         template,
+        dims: None,
     };
     if patch.is_empty() {
         return Err(CmdError::wire(ErrorCode::NoEffect, "give at least one property to change".to_string()).into());

@@ -1010,10 +1010,18 @@ impl SectionView {
         // storey height chain on the left: extension lines, 45-degree ticks, text along the line
         for p in &d.prims {
             if let ViewPrim::Dim {
-                chain, a, b, value, ..
+                chain, a, b, value, side,
             } = p
             {
                 let off = 28.0 + 22.0 * *chain as f32;
+                if let Some(s) = d.dims.as_deref().filter(|_| *chain < ddc_model::INNER_CHAIN) {
+                    let mm = denom / 1000.0;
+                    let row = (s.height_mm + s.text_gap_mm + 2.0) * mm * (1.0 + *chain as f64);
+                    let ppm = (to_s((1.0, 0.0)) - to_s((0.0, 0.0))).length().max(1e-6);
+                    let pr = crate::tools::dims::chain_prims(ed, s, *side, [*a, *b], row.max((off / ppm) as f64), mm);
+                    crate::tools::dims::paint_chain(&painter, &pr, s, mm, &|q: V2| to_s((q.x, q.y)), t);
+                    continue;
+                }
                 let (pa, pb) = (to_s(*a), to_s(*b));
                 let x = pa.x - off;
                 let (da, db) = (egui::pos2(x, pa.y), egui::pos2(x, pb.y));

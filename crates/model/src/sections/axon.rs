@@ -86,7 +86,7 @@ impl Model {
                 b: (l.b.x, l.b.y),
             });
         }
-        Ok(PlanView { prims, bbox: if bb[0].is_finite() { bb } else { [0.0; 4] } })
+        Ok(PlanView { prims, bbox: if bb[0].is_finite() { bb } else { [0.0; 4] }, dims: None })
     }
 }
 

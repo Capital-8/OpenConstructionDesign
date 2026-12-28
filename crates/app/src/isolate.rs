@@ -618,7 +618,7 @@ mod tests {
                 b: (1.0, 0.0),
             };
             let prims = vec![edge("roof", 8), edge("col", 5), edge("wall", 3)];
-            let mut d = PlanView { prims, bbox: [0.0; 4] };
+            let mut d = PlanView { prims, bbox: [0.0; 4], dims: None };
             v.filter_drawing(&ed, &mut d);
             let of = |q: &ViewPrim| match q {
                 ViewPrim::Edge { table, element, .. } => Some((table.to_string(), *element)),

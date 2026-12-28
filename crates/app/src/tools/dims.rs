@@ -360,9 +360,38 @@ fn mm_on(ed: &Editor, level: i64) -> f64 {
 /// `g`, the geometry of `a` now, as its style draws it at 1:`scale` (None: the scale of the plan).
 fn prims_of(ed: &Editor, a: &ddc_model::Annot, g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, scale: Option<f64>) -> Vec<Prim> {
     let Some(s) = a.style.as_deref() else { return prims(g, len) };
+    styled(ed, s, g, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0))
+}
+
+/// `g` as style `s` draws it; `mm`: metres of a sheet millimetre.
+fn styled(ed: &Editor, s: &ddc_model::DimStyle, g: &ddc_model::DimGeom, mm: f64) -> Vec<Prim> {
     let feet = ed.tool.units == crate::units::Units::Imperial;
     let sep = if crate::units::decimal_comma(crate::ui_lang()) { "," } else { "." };
-    prims_as(g, &|m| s.length(m, feet, sep), &Look::of(s, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0)))
+    prims_as(g, &|m| s.length(m, feet, sep), &Look::of(s, mm))
+}
+
+/// A size of a chain the view makes itself, in the style the view names: `ends` measured, the
+/// line `off` metres out to `side`; `mm`: metres of a sheet millimetre.
+pub(crate) fn chain_prims(ed: &Editor, s: &ddc_model::DimStyle, side: ddc_model::Side, ends: [(f64, f64); 2], off: f64, mm: f64) -> Vec<Prim> {
+    use ddc_model::Side as S;
+    let [a, b] = ends.map(|q| v2(q.0, q.1));
+    let n = match side {
+        S::South => v2(0.0, -1.0),
+        S::North => v2(0.0, 1.0),
+        S::West => v2(-1.0, 0.0),
+        S::East => v2(1.0, 0.0),
+    };
+    let len = (b - a).len();
+    if len.is_nan() || len <= 1e-9 {
+        return vec![];
+    }
+    let g = ddc_geom::dim::Linear { a, b, dir: (b - a) * (1.0 / len), n, base: a + n * off, text: v2(0.0, 0.0) };
+    styled(ed, s, &ddc_model::DimGeom::Linear(g), mm)
+}
+
+pub(crate) fn paint_chain(p: &egui::Painter, pr: &[Prim], s: &ddc_model::DimStyle, mm: f64, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
+    let col = s.color.map_or(t.text, |c| Color32::from_rgb(c[0], c[1], c[2]));
+    paint(p, pr, to_s, col, 0.0, Some(s.height_mm * mm), t);
 }
 
 fn polar(c: V2, r: f64, deg: f64) -> V2 {

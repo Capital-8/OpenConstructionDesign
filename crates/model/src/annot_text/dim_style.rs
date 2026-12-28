@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Dimension styles: named types next to the text and line styles. A dimension of a plan
 //! (`dim.annot_style`) or a chain of a view (`anno.dim_style`) refers to one; without a style it is
-//! drawn as the drawing standard says. Sizes are sheet mm.
+//! drawn as the drawing standard says. The style chosen last is the one new dimensions take, and a
+//! view may name one for the chains it makes itself (`ViewGfx::dim_style`). Sizes are sheet mm.
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -10,6 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::batch::free_name;
 use super::{no_anno, TextStyle};
 use crate::ops::Inv;
+use crate::phases::ViewKey;
 use crate::{Error, Model};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -248,6 +250,32 @@ const IS_DIM: &str = "kind<>'tag'";
 const IS_CHAIN: &str = "kind='dims'";
 const HAS_TEXT: &str = "kind IN ('text','spot')";
 
+/// The style new dimensions take: the one chosen last in the project; one that is gone is none.
+pub(crate) fn now(db: &Connection) -> Result<Option<i64>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT s.id FROM meta m JOIN anno_dim_style s ON s.id=m.value WHERE m.key='dim_style_now'",
+    )?;
+    Ok(st.query_row([], |r| r.get(0)).optional()?)
+}
+
+/// Remembers `style` as the one chosen last; undo puts the old one back.
+fn choose(db: &Connection, inv: Inv, style: Option<i64>) -> Result<Inv, Error> {
+    const PUT: &str = "INSERT INTO meta(key,value) VALUES ('dim_style_now',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value";
+    const DROP: &str = "DELETE FROM meta WHERE key='dim_style_now'";
+    let was: Option<i64> = db.query_row("SELECT value FROM meta WHERE key='dim_style_now'", [], |r| r.get(0)).optional()?;
+    if was == style {
+        return Ok(inv);
+    }
+    match style {
+        Some(s) => db.execute(PUT, [s])?,
+        None => db.execute(DROP, [])?,
+    };
+    Ok(match was {
+        Some(w) => inv.sql(PUT, vec![Sql::Integer(w)]),
+        None => inv.sql(DROP, vec![]),
+    })
+}
+
 fn give_dims(db: &Connection, inv: Inv, dims: &[i64], annos: &[i64], style: Option<i64>) -> Result<(usize, Inv), Error> {
     let (a, inv) = give(db, inv, DIM, IS_DIM, dims, style)?;
     let (b, inv) = give(db, inv, ANNO, IS_CHAIN, annos, style)?;
@@ -276,9 +304,10 @@ fn insert(db: &Connection, s: &DimStyle) -> Result<i64, Error> {
 }
 
 /// The styles automatic dimensions wore before they are made again: by what they measure, and the
-/// one they all shared, for a dimension that was not there before.
+/// one they all shared, for a dimension that was not there before. Where there were none, a
+/// dimension keeps the style new ones take.
 pub(crate) struct Worn {
-    by_refs: BTreeMap<String, i64>,
+    by_refs: BTreeMap<String, Option<i64>>,
     all: Option<i64>,
 }
 
@@ -290,17 +319,17 @@ impl Worn {
         for id in ids {
             let (refs, style): (String, Option<i64>) = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
             seen.insert(style);
-            if let Some(s) = style {
-                by_refs.insert(refs, s);
-            }
+            let e = by_refs.entry(refs).or_insert(style);
+            *e = style.or(*e);
         }
         let all = if seen.len() == 1 { seen.into_iter().next().flatten() } else { None };
         Ok(Self { by_refs, all })
     }
 
     pub(crate) fn put(&self, db: &Connection, id: i64, refs: &str) -> Result<(), Error> {
-        if let Some(s) = self.by_refs.get(refs).copied().or(self.all) {
-            db.execute("UPDATE dim SET annot_style=?2 WHERE id=?1", [id, s])?;
+        if !self.by_refs.is_empty() {
+            let s = self.by_refs.get(refs).copied().unwrap_or(self.all);
+            db.execute("UPDATE dim SET annot_style=?2 WHERE id=?1", params![id, s])?;
         }
         Ok(())
     }
@@ -311,13 +340,30 @@ impl Model {
         styles_in(&self.db)
     }
 
+    /// The style new dimensions take: the one chosen last in the project.
+    pub fn dim_style_now(&self) -> Result<Option<i64>, Error> {
+        if !crate::schema::has_table(&self.db, "anno_dim_style")? {
+            return Ok(None);
+        }
+        now(&self.db)
+    }
+
+    /// The style of the chains view `v` makes itself; `None`: the look of the drawing standard.
+    pub fn chain_style(&self, v: ViewKey) -> Result<Option<Arc<DimStyle>>, Error> {
+        let Some(id) = self.view_gfx(v)?.effective.dim_style else {
+            return Ok(None);
+        };
+        Ok(self.dim_styles()?.into_iter().find(|s| s.id == id).map(Arc::new))
+    }
+
     /// A new style (a taken name gets a number) worn at once by the dimensions `dims` and the
-    /// view chains `annos`: one operation. Its id.
+    /// view chains `annos`, and by the dimensions made after it: one operation. Its id.
     pub fn add_dim_style(&mut self, s: &DimStyle, dims: &[i64], annos: &[i64]) -> Result<i64, Error> {
         s.check()?;
         self.op("anno_dim_style", |db| {
             let id = insert(db, s)?;
             let (_, inv) = give_dims(db, Inv::default(), dims, annos, Some(id))?;
+            let inv = choose(db, inv, Some(id))?;
             Ok((id, id, inv.delete("anno_dim_style", "id", id)))
         })
     }
@@ -364,20 +410,27 @@ impl Model {
             known(db, "anno_dim_style", id)?;
             let (dims, annos) = wearers(db, id)?;
             let inv = Inv::default().restore(db, "anno_dim_style", "id", id)?;
-            let (_, inv) = give_dims(db, inv, &dims, &annos, None)?;
+            let (_, mut inv) = give_dims(db, inv, &dims, &annos, None)?;
+            if now(db)? == Some(id) {
+                inv = choose(db, inv, None)?;
+            }
+            // the number may be given to another style later
+            let inv = crate::view_gfx::drop_dim_style(db, inv, id)?;
             db.execute("DELETE FROM anno_dim_style WHERE id=?1", [id])?;
             Ok(((), id, inv))
         })
     }
 
     /// Gives a style (`None`: the look of the drawing standard) to dimensions of plans and to
-    /// chains of views, one operation; the count that changed.
+    /// chains of views, one operation; the count that changed. New dimensions take it from now on,
+    /// so without any dimension this only chooses the style of the next ones.
     pub fn set_dim_style(&mut self, style: Option<i64>, dims: &[i64], annos: &[i64]) -> Result<usize, Error> {
         self.op("anno_dim_set", |db| {
             if let Some(s) = style {
                 known(db, "anno_dim_style", s)?;
             }
             let (n, inv) = give_dims(db, Inv::default(), dims, annos, style)?;
+            let inv = choose(db, inv, style)?;
             Ok((n, dims.first().or(annos.first()).copied().unwrap_or(0), inv))
         })
     }

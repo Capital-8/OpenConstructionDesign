@@ -599,6 +599,13 @@ fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first:
     out
 }
 
+/// How far out the first implicit chain stands and the step to the next one, mm: as the standard
+/// says, wider for the figures of `style` that need it.
+pub(super) fn chain_rows(dim: &Value, style: Option<&ddc_model::DimStyle>) -> (f64, f64) {
+    let need = style.map_or(0.0, |s| s.height_mm + s.text_gap_mm + 2.0);
+    (num(dim, "first").max(need), num(dim, "step").max(need))
+}
+
 /// End `p` of an axis running from `q`, moved on along the axis until it is `gap` outside the
 /// chains of the side it points to; an axis askew to them, or a side without chains, keeps its end.
 fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<([f64; 2], f64)>; 4], gap: f64) -> [f64; 2] {
@@ -1154,7 +1161,9 @@ pub fn compose_stamped(
                 level_at.insert(e.0, y);
             }
         }
-        let chains = outer_chains(prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        let chain_style = vp.view.dims.as_deref();
+        let (row0, row) = chain_rows(&dim, chain_style);
+        let chains = outer_chains(prims, &tf, row0, row);
         // the middle of every chain along it: a figure too wide for its size stands on the outer side
         let mut middle: BTreeMap<(Side, u8), ([f64; 2], f64)> = BTreeMap::new();
         for p in prims {
@@ -1165,7 +1174,7 @@ pub fn compose_stamped(
             }
         }
         // the figures of a chain stand on its line
-        let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
+        let past = num(&dim, "gap") + chain_style.map_or(num(&dim, "text_gap") + wt.dim_text, |s| s.text_gap_mm + s.height_mm);
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
@@ -1548,6 +1557,12 @@ pub fn compose_stamped(
                 } if *chain >= ddc_model::INNER_CHAIN => {
                     inner.extend(actx.inner(*side, tf(*a), tf(*b), *value, *chain == ddc_model::RADIUS_CHAIN));
                 }
+                ViewPrim::Dim { side, chain, a, b, value } if chain_style.is_some() => {
+                    let (sum, n) = middle.get(&(*side, *chain)).copied().unwrap_or_default();
+                    let mid = [sum[0] / n.max(1.0), sum[1] / n.max(1.0)];
+                    let off = row0 + *chain as f64 * row;
+                    chain_texts.extend(chain_style.and_then(|s| actx.outer(&mut pen, *side, [tf(*a), tf(*b)], off, *value, s, mid)));
+                }
                 ViewPrim::Dim {
                     side,
                     chain,
@@ -1557,7 +1572,7 @@ pub fn compose_stamped(
                 } => {
                     let (pa, pb) = (tf(*a), tf(*b));
                     let n = facing(*side, pa, pb);
-                    let o = num(&dim, "first") + *chain as f64 * num(&dim, "step");
+                    let o = row0 + *chain as f64 * row;
                     let (gap, over, ext) = (
                         num(&dim, "gap"),
                         num(&dim, "overshoot"),

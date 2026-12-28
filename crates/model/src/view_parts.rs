@@ -197,7 +197,7 @@ pub fn show(d: &PlanView, p: &Part) -> PlanView {
         prims.extend(q);
     }
     once(&mut prims);
-    PlanView { prims, bbox: p.crop }
+    PlanView { prims, bbox: p.crop, dims: d.dims.clone() }
 }
 
 /// A chain that on this part measures the same as the one inside it goes, and those outside it
