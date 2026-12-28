@@ -550,7 +550,7 @@ pub use annot::{
 };
 pub use annot_text::{
     dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
-    AnnoXf, DetailDef, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
+    AnnoXf, DetailDef, DimEnds, DimStyle, DimUnits, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
     LegendPlace, LegendRow, LegendSwatch, LineStyle, RegionFill, SpotKind, SpotValue, TextAlign,
     TextNote, TextStyle,
 };

@@ -118,6 +118,8 @@ use crate::Error;
 /// that holds one raises its `min_reader` to `mass::TURNED_READER`.
 /// 66 - solids with chamfered or rounded edges (`def.kind` "edged"; no new table or column). Such
 /// a solid raises the file's `min_reader` to 66, by trigger: an older build cannot read its form.
+/// No number: dimension styles `anno_dim_style`, `dim.annot_style`, `anno.dim_style` (additive, nullable;
+/// `annot_text::migrate`, `annot::hand_migrate`): an older build draws such a dimension as the standard says.
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
@@ -376,7 +378,7 @@ CREATE TABLE IF NOT EXISTS comp_qty(comp INTEGER PRIMARY KEY, wx REAL NOT NULL, 
     x0 REAL NOT NULL, y0 REAL NOT NULL, z0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL, z1 REAL NOT NULL);
 ";
 
-fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
     Ok(db.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
         [name],

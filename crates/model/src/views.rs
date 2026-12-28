@@ -102,6 +102,8 @@ pub enum ViewPrim {
         tier: i32,
         orphan: bool,
         geom: crate::DimGeom,
+        /// Its dimension style; `None`: the look of the drawing standard.
+        style: Option<std::sync::Arc<crate::DimStyle>>,
     },
     /// Saved measurement (`Model::measures_in_view`): a line `a`-`b` (equal points when it has
     /// no span) and its number; `value` None says why in `reason` (never a zero).
@@ -795,6 +797,7 @@ impl Model {
             tier: a.spec.tier,
             orphan: a.orphan,
             geom: a.geom,
+            style: a.style,
         }));
         for i in self.measures_in_view(crate::phases::ViewKey::Plan(spec.level))? {
             let (v, _, reason) = i.value.parts();

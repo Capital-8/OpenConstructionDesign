@@ -18,6 +18,7 @@ use crate::views::ViewPrim;
 use crate::{Error, Model};
 
 mod batch;
+mod dim_style;
 mod drafting;
 mod layout;
 mod legend;
@@ -25,6 +26,8 @@ mod legend;
 mod tests;
 
 pub use batch::AnnoBatchItem;
+pub use dim_style::{DimEnds, DimStyle, DimUnits};
+pub(crate) use dim_style::{style_col, shared as shared_dim_styles, Worn as WornStyles};
 pub use drafting::DraftingDef;
 pub use layout::{dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, AnnoCtx, AnnoStroke, MAX_DASHES};
 pub use legend::{LegendDef, LegendPlace, LegendRow, LegendSwatch};
@@ -89,6 +92,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     let line = !table_exists(db, "anno_line_style")?;
     let detail = !table_exists(db, "anno_detail_def")?;
     db.execute_batch(DDL)?;
+    dim_style::migrate(db)?;
     for (name, h, b, u, f) in TEXT_SEED.into_iter().filter(|_| text) {
         db.execute(
             "INSERT OR IGNORE INTO anno_text_style(name,height_mm,bold,underline,frame)
@@ -900,6 +904,8 @@ pub struct Anno {
     pub line: LineStyle,
     pub detail: Option<DetailDef>,
     pub spot: Option<SpotValue>,
+    /// Style of a dimension chain; `None`: the built-in look.
+    pub dim: Option<std::sync::Arc<DimStyle>>,
 }
 
 pub(super) struct Styles {
@@ -1010,6 +1016,7 @@ impl Styles {
                 .unwrap_or_default(),
             detail,
             spot,
+            dim: None,
         })
     }
 }
@@ -1163,14 +1170,15 @@ fn parse_row(kind: &str, data: &str) -> Option<AnnoShape> {
 pub(crate) fn annos_in(m: &Model, view: AnnoView) -> Result<Vec<Anno>, Error> {
     let db = &m.db;
     let (k, id) = view.code();
-    let rows: Vec<(i64, String, Option<i64>, Option<i64>, String)> = {
-        let mut st = db.prepare_cached(
-            "SELECT id,kind,text_style,line_style,data FROM anno
+    let rows: Vec<(i64, String, Option<i64>, Option<i64>, String, Option<i64>)> = {
+        let mut st = db.prepare_cached(&format!(
+            "SELECT id,kind,text_style,line_style,data,{} FROM anno
              WHERE view_kind=?1 AND view_id=?2 ORDER BY id",
-        )?;
+            style_col(db, "anno", "dim_style")?
+        ))?;
         let v = st
             .query_map(params![k, id], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
             })?
             .collect::<Result<_, _>>()?;
         v
@@ -1179,14 +1187,17 @@ pub(crate) fn annos_in(m: &Model, view: AnnoView) -> Result<Vec<Anno>, Error> {
         return Ok(vec![]);
     }
     let styles = Styles::load(db)?;
+    let dims = shared_dim_styles(db)?;
     let mut out = Vec::with_capacity(rows.len());
-    for (aid, kind, ts, ls, data) in rows {
+    for (aid, kind, ts, ls, data, ds) in rows {
         // one corrupted row does not blank the view and sheet; the integrity check reports it
         let Some(shape) = parse_row(&kind, &data) else {
             eprintln!("annotation {aid}: bad data, skipped");
             continue;
         };
-        out.push(styles.resolve(m, aid, view, shape, ts, ls)?);
+        let mut a = styles.resolve(m, aid, view, shape, ts, ls)?;
+        a.dim = ds.and_then(|i| dims.get(&i).cloned());
+        out.push(a);
     }
     out.sort_by_key(|a| a.shape.order());
     Ok(out)
@@ -1469,18 +1480,18 @@ impl Model {
             let mut out = Vec::with_capacity(ids.len() * xfs.len());
             for &id in ids {
                 let shape = read_shape(db, id)?;
-                let (vk, vid, ts, ls): (String, i64, Option<i64>, Option<i64>) = db.query_row(
-                    "SELECT view_kind,view_id,text_style,line_style FROM anno WHERE id=?1",
+                let (vk, vid, ts, ls, ds): (String, i64, Option<i64>, Option<i64>, Option<i64>) = db.query_row(
+                    "SELECT view_kind,view_id,text_style,line_style,dim_style FROM anno WHERE id=?1",
                     [id],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
                 )?;
                 for &x in xfs {
                     let copy = shape.transformed(x);
                     copy.check()?;
                     db.execute(
-                        "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
-                         VALUES (?1,?2,?3,?4,?5,?6)",
-                        params![vk, vid, copy.code(), ts, ls, copy.to_json().to_string()],
+                        "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data,dim_style)
+                         VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                        params![vk, vid, copy.code(), ts, ls, copy.to_json().to_string(), ds],
                     )?;
                     let n = db.last_insert_rowid();
                     inv = inv.delete("anno", "id", n);

@@ -1089,6 +1089,7 @@ impl Model {
             return Ok(vec![]);
         }
         self.op("dim_auto_walls", |db| {
+            let worn = crate::annot_text::WornStyles::of(db, &stale)?;
             let mut inv = Inv::default();
             for id in stale {
                 inv = inv.restore(db, "dim", "id", id)?;
@@ -1098,6 +1099,7 @@ impl Model {
             for s in &specs {
                 let id = super::insert(db, s)?;
                 db.execute("UPDATE dim SET auto=?2 WHERE id=?1", [id, LOOSE])?;
+                worn.put(db, id, &refs_text(&s.refs))?;
                 inv = Inv::default().delete("dim", "id", id).then(inv);
                 ids.push(id);
             }
@@ -1142,6 +1144,8 @@ pub(super) fn replace_linear(
         if dealt.contains(&refs) {
             continue;
         }
+        let gone: Vec<i64> = old.iter().filter(|(_, k, r, _)| *r == refs && k == "linear").map(|o| o.0).collect();
+        let worn = crate::annot_text::WornStyles::of(db, &gone)?;
         for (id, k, r, _) in &old {
             if *r == refs && k == "linear" {
                 inv = inv.restore(db, "dim", "id", *id)?;
@@ -1149,6 +1153,7 @@ pub(super) fn replace_linear(
             }
         }
         let id = super::insert(db, s)?;
+        worn.put(db, id, &refs)?;
         inv = Inv::default().delete("dim", "id", id).then(inv);
         ids.push(id);
     }

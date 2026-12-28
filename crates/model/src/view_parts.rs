@@ -180,7 +180,9 @@ pub fn show(d: &PlanView, p: &Part) -> PlanView {
                 b: at(*a, *b, t1),
                 value: value * (t1 - t0),
             }),
-            ViewPrim::Annot { dim, tier, orphan, geom } => piece(geom, p).map(|geom| ViewPrim::Annot { dim: *dim, tier: *tier, orphan: *orphan, geom }),
+            ViewPrim::Annot { dim, tier, orphan, geom, style } => {
+                piece(geom, p).map(|geom| ViewPrim::Annot { dim: *dim, tier: *tier, orphan: *orphan, geom, style: style.clone() })
+            }
             ViewPrim::Anno { item } => {
                 let mut item = item.clone();
                 let keep = match &mut item.shape {

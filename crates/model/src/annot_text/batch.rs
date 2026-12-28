@@ -37,7 +37,7 @@ fn same_line(a: &LineStyle, b: &LineStyle) -> bool {
 }
 
 /// A style name not used yet in `table`: `base`, then `base 2`, `base 3`, ...
-fn free_name(db: &Connection, table: &str, base: &str) -> Result<String, Error> {
+pub(super) fn free_name(db: &Connection, table: &str, base: &str) -> Result<String, Error> {
     let base = if base.trim().is_empty() { "style" } else { base.trim() };
     let sql = format!("SELECT count(*) FROM {table} WHERE name=?1");
     crate::free_name(base, |k| format!("{base} {k}"), |name| {
