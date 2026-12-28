@@ -35,7 +35,7 @@ const DOC_EDITS: &[(&str, &[&str])] = &[
     ("plan_view", &["detail", "graphics", "phase", "range"]),
     ("section_view", &["detail", "graphics", "phase"]),
     ("view_3d", &["detail", "graphics", "phase", "render"]),
-    ("project", &["text_styles"]),
+    ("project", &["text_styles", "wall_type_ratings", "slab_type_ratings"]),
 ];
 
 /// One of each: a material, a sheet with a viewport of the plan, a section; ids by table.

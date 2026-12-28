@@ -6,7 +6,7 @@
 //! [`edit`] writes everything one request asks as one undo step.
 
 use ddc_geom::wall_edit::Wrap;
-use ddc_model::{Align, Error, LayerFn, LayerSpec, MepResize, Model, PropWrite, TypeKind, TypeLayer, TypeRef};
+use ddc_model::{Align, Error, LayerFn, MepResize, Model, PropWrite, TypeKind, TypeLayer, TypeRef};
 use rusqlite::types::Value;
 
 /// Longest type, material or parameter name, in characters.
@@ -45,7 +45,7 @@ pub enum Target {
 pub struct LayerIn {
     pub material: String,
     pub thickness_mm: f64,
-    /// A `LayerFn` key; `None` guesses it from the material (walls only).
+    /// A `LayerFn` key; `None` guesses it from the material.
     pub function: Option<String>,
     /// The layer wraps at inserts and ends (walls only); `None` keeps it.
     pub wrap: Option<bool>,
@@ -201,8 +201,8 @@ fn layers_of(kind: TypeKind, ls: &[LayerIn]) -> Result<Vec<TypeLayer>, String> {
             ));
         }
         let given = l.function.as_deref().map(str::trim).filter(|s| !s.is_empty());
-        if kind != TypeKind::Wall && (given.is_some() || l.wrap.is_some()) {
-            return Err(format!("layers[{n}]: function and wrap are stored for wall layers only"));
+        if kind != TypeKind::Wall && l.wrap.is_some() {
+            return Err(format!("layers[{n}]: wrap is stored for wall layers only"));
         }
         let f = match given {
             None => LayerFn::guess(&mat),
@@ -408,10 +408,7 @@ pub fn apply(m: &mut Model, c: &Checked) -> Result<Done, Error> {
             TypeKind::Wall => {
                 m.edit_wall_type(t.id, &name, ls, Align::Core)?;
             }
-            _ => {
-                let specs: Vec<LayerSpec> = ls.iter().map(TypeLayer::spec).collect();
-                m.set_slab_type(t.id, &name, &specs)?;
-            }
+            _ => m.edit_slab_type(t.id, &name, ls)?,
         }
         total = Some(ls.iter().map(|l| l.thickness).sum::<f64>() * 1000.0);
     }
@@ -474,20 +471,17 @@ pub fn layers(m: &Model, t: TypeRef) -> Result<Vec<LayerIn>, String> {
                 wrap: None,
             })
             .collect()),
-        TypeKind::Slab => {
-            let mut st = m
-                .sql()
-                .prepare("SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos")
-                .map_err(|x| x.to_string())?;
-            let v = st
-                .query_map([t.id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))
-                .map_err(|x| x.to_string())?
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|x| x.to_string())?;
-            Ok(v.into_iter()
-                .map(|(material, t)| LayerIn { material, thickness_mm: t * 1000.0, function: None, wrap: None })
-                .collect())
-        }
+        TypeKind::Slab => Ok(m
+            .slab_type_layers_full(t.id)
+            .map_err(e)?
+            .into_iter()
+            .map(|l| LayerIn {
+                material: l.material,
+                thickness_mm: l.thickness * 1000.0,
+                function: (!l.guessed).then(|| l.function.key().to_string()),
+                wrap: None,
+            })
+            .collect()),
         k => Err(format!("a {} type has no layers", k.name())),
     }
 }

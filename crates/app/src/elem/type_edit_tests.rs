@@ -114,11 +114,20 @@ fn every_refusal_names_what_is_allowed() {
     assert!(e.contains("no mep_system:999999"), "{e}");
     let e = parse_target("door_type:1").unwrap_err();
     assert!(e.contains("wall_type, slab_type, member_type, stair_type, railing_type, curtain_type, mep_system"), "{e}");
-    // a slab layer stores no function
+    // a floor keeps the function of a layer, not a wrap
     let mut s = ctx("slab");
     let st = Target::Type(type_of(&s.ed.model, "slab", s.id));
-    let e = err_of(&mut s.ed.model, st, with(vec![layer("concrete", 200.0, Some("structure"))]));
+    let wrapped = LayerIn { wrap: Some(true), ..layer("concrete", 200.0, None) };
+    let e = err_of(&mut s.ed.model, st, with(vec![wrapped]));
     assert!(e.contains("wall layers only"), "{e}");
+    let m = &mut s.ed.model;
+    let screed = with(vec![layer("concrete", 50.0, Some("finish1")), layer("concrete", 200.0, None)]);
+    edit(m, st, &screed).unwrap();
+    let Target::Type(t) = st else { unreachable!() };
+    let now: Vec<Option<String>> = layers(m, t).unwrap().into_iter().map(|l| l.function).collect();
+    assert_eq!(now, [Some("finish1".to_string()), None]);
+    m.undo().unwrap();
+    assert!(layers(m, t).unwrap().iter().all(|l| l.function.is_none()), "one undo step");
 }
 
 #[test]

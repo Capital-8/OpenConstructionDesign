@@ -37,3 +37,30 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn a_wall_type_gets_its_ratings_and_says_its_u_value() {
+    let mut fx = fixture();
+    let m = &mut fx.ed.model;
+    m.add_material(&ddc_model::MaterialSpec { conductivity: Some(0.04), ..ddc_model::material_defaults("Agent wool") }).unwrap();
+    let layer = ddc_model::LayerSpec { material: "Agent wool".into(), thickness: 0.2 };
+    let id = m.add_wall_type("Agent insulated", &[layer]).unwrap();
+    let row = |m: &ddc_model::Model| -> J {
+        let f = crate::elem::fields::of("project").find(|f| f.name == "wall_type_ratings").unwrap();
+        let v: J = serde_json::from_str(&(f.get)(m, 0).unwrap()).unwrap();
+        v.as_array().unwrap().iter().find(|t| t["id"] == id).cloned().unwrap()
+    };
+    let one = |v: J| json!([v]).to_string();
+    let half = set_undo(&mut fx.ed, "project:0", "wall_type_ratings", &one(json!({"id": id, "rsi": 0.13})), row).1;
+    assert_eq!(half["u_needs"], "rse", "{half}");
+    // 1 / (0.13 + 0.2 / 0.04 + 0.04) = 0.1934
+    let v = one(json!({"id": id, "fire": "R 60", "rsi": 0.13, "rse": 0.04}));
+    let full = set_undo(&mut fx.ed, "project:0", "wall_type_ratings", &v, row).1;
+    assert_eq!((&full["u"], &full["fire"]), (&json!(0.193), &json!("R 60")), "{full}");
+    // a calculated value and a value below zero are refused
+    let mut r = PureRun::of_editor(&fx.ed, "ratings");
+    for bad in [json!({"id": id, "u": 0.1}), json!({"id": id, "rsi": -1}), json!({"id": id + 999, "fire": "x"})] {
+        let o = r.call("elem_set", &json!({"title": "t", "ref": "project:0", "name": "wall_type_ratings", "value": one(bad.clone())}));
+        assert!(o.is_error, "{bad}: {}", o.text);
+    }
+}
