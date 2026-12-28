@@ -1605,7 +1605,7 @@ impl Bulk {
         Bulk { many: true, ..Bulk::default() }
     }
 
-    fn level_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<crate::walls::LevelWalls>, Error> {
+    pub(crate) fn level_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<crate::walls::LevelWalls>, Error> {
         if let Some(l) = self.levels.get(&level) {
             return Ok(l.clone());
         }
@@ -2479,6 +2479,35 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
     Ok(s)
 }
 
+/// Everything [`joined_parts_in`] reads for a wall with a reveal: equal texts, equal bodies. The
+/// joined outlines of the wall stand for its neighbours.
+pub(crate) fn revealed_key(db: &Connection, level: i64, id: i64, bulk: &mut Bulk) -> Result<String, Error> {
+    let lw = bulk.level_walls(db, level)?;
+    let mut s = String::new();
+    dump(db, "SELECT * FROM wall WHERE id=?1", id, &mut s)?;
+    dump(
+        db,
+        "SELECT along,width,sill,height,id,id IN (SELECT opening FROM opening_shape) FROM opening WHERE wall=?1 ORDER BY id",
+        id,
+        &mut s,
+    )?;
+    let wtype: i64 = db.query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0))?;
+    let core = crate::layer_core::wall_core(db, wtype)?;
+    let base = crate::cuts::base_profile(db, &mut bulk.shapes, id)?;
+    let layers: Vec<_> = lw.layers.iter().filter(|l| l.0 == id).collect();
+    let joint = lw.pieces.get(&id).map(|p| (&p.fillers, p.band));
+    let past: Vec<_> = lw.past.iter().filter(|p| p.wall == id).collect();
+    let reveals: Vec<_> = lw.reveals.iter().filter(|r| r.wall == id).collect();
+    s.push_str(&format!("{core:?}|{base:?}|{layers:?}|{joint:?}|{past:?}|{reveals:?}\n"));
+    let mut own = db.prepare_cached("SELECT 1 FROM host_cut WHERE reveal=1 AND kind='wall' AND comp=?1 AND ref=?2")?;
+    for (k, i) in cutters_in(db, "wall", id, bulk)? {
+        if k != "comp" || !own.exists(params![i, id])? {
+            s.push_str(&element_sig(db, &k, i, &mut bulk.shapes)?);
+        }
+    }
+    Ok(s)
+}
+
 /// Level elevations changed since the last check (including by a batch edit).
 fn levels_changed(db: &Connection) -> Result<bool, Error> {
     let mut s = String::new();
@@ -2545,7 +2574,15 @@ impl WallColumns {
 fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     let mut targets: Vec<(String, i64)> = vec![];
     let mut seen: HashSet<(String, i64)> = HashSet::new();
+    let own: HashSet<i64> = db
+        .prepare_cached("SELECT comp FROM host_cut WHERE reveal=1")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
     for (w, l) in join_rows(db)? {
+        // measured with the wall itself
+        if w.0 == "comp" && own.contains(&w.1) {
+            continue;
+        }
         let t = if is_void(db, &l.0, l.1)? { w } else { l };
         if seen.insert(t.clone()) {
             targets.push(t);
