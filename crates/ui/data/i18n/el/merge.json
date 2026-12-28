@@ -84,5 +84,7 @@
  "diff.report_file": "σύγκριση εκδόσεων",
  "diff.report_model": "το ανοιχτό μοντέλο",
  "diff.report_saved": "Η σύγκριση αποθηκεύτηκε: {file}",
- "diff.report_working": "Εγγραφή {file}…"
+ "diff.report_working": "Εγγραφή {file}…",
+ "merge.settings_taken": "Πίνακες και κλάσεις IFC προς μεταφορά: {n}.",
+ "merge.settings_left": "Ρυθμίσεις που άλλαξαν και στις δύο πλευρές και έμειναν όπως εδώ: {n}."
 }

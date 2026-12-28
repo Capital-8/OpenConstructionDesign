@@ -18,6 +18,7 @@
 mod analyze;
 mod apply;
 mod base;
+mod settings;
 pub(crate) mod tables;
 #[cfg(test)]
 mod tests;
@@ -125,6 +126,10 @@ pub struct MergePlan {
     pub marks_left: usize,
     /// Gap rules the colleague set or changed; they stay in that file.
     pub gaps_left: usize,
+    /// Schedules and IFC classes an apply would take over, and those both sides changed: they
+    /// stay as they are here.
+    pub settings: usize,
+    pub settings_left: usize,
     /// Everything already matches: nothing to apply.
     pub nothing: bool,
 }
@@ -147,6 +152,10 @@ pub struct MergeReport {
     pub marks_left: usize,
     /// Gap rules the colleague set or changed; they stay in that file.
     pub gaps_left: usize,
+    /// Schedules and IFC classes taken from the colleague's file, and those both sides changed:
+    /// they stayed as they were here.
+    pub settings: usize,
+    pub settings_left: usize,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {

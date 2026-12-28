@@ -4523,6 +4523,8 @@
 "merge.no_base": "9e779b8b",
 "merge.nothing": "81349e87",
 "merge.pick": "3e00bc1c",
+"merge.settings_left": "1097be40",
+"merge.settings_taken": "8616e517",
 "merge.title": "24f331a3",
 "merge.working": "aaf73d59",
 "mesh_recognize.only_confident": "50ffe8d6",

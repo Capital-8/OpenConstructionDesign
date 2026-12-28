@@ -84,5 +84,7 @@
  "diff.report_file": "versiyalarni taqqoslash",
  "diff.report_model": "ochiq model",
  "diff.report_saved": "Taqqoslash saqlandi: {file}",
- "diff.report_working": "{file} yozilmoqda…"
+ "diff.report_working": "{file} yozilmoqda…",
+ "merge.settings_taken": "Olinadigan jadvallar va IFC sinflari: {n}.",
+ "merge.settings_left": "Ikkala tomonda o‘zgartirilgan, bu yerdagidek qoldirilgan sozlamalar: {n}."
 }

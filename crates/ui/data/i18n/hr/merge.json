@@ -84,5 +84,7 @@
  "diff.report_file": "usporedba verzija",
  "diff.report_model": "otvoreni model",
  "diff.report_saved": "Usporedba spremljena: {file}",
- "diff.report_working": "Zapisivanje {file}…"
+ "diff.report_working": "Zapisivanje {file}…",
+ "merge.settings_taken": "Iskazi i klase IFC za preuzimanje: {n}.",
+ "merge.settings_left": "Postavke promijenjene na obje strane, zadržane kao ovdje: {n}."
 }

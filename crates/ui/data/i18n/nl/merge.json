@@ -84,5 +84,7 @@
  "diff.report_file": "versievergelijking",
  "diff.report_model": "het geopende model",
  "diff.report_saved": "Vergelijking opgeslagen: {file}",
- "diff.report_working": "{file} schrijven…"
+ "diff.report_working": "{file} schrijven…",
+ "merge.settings_taken": "Over te nemen staten en IFC-klassen: {n}.",
+ "merge.settings_left": "Aan beide kanten gewijzigde instellingen, hier ongewijzigd gelaten: {n}."
 }

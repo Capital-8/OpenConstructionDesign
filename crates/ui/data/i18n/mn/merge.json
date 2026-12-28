@@ -84,5 +84,7 @@
  "diff.report_file": "хувилбарын харьцуулалт",
  "diff.report_model": "нээлттэй загвар",
  "diff.report_saved": "Харьцуулалт хадгалагдлаа: {file}",
- "diff.report_working": "{file} бичиж байна…"
+ "diff.report_working": "{file} бичиж байна…",
+ "merge.settings_taken": "Авах хүснэгт ба IFC анги: {n}.",
+ "merge.settings_left": "Хоёр талд өөрчлөгдсөн, энд байгаагаар үлдээсэн тохиргоо: {n}."
 }
