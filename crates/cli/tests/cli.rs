@@ -49,7 +49,7 @@ fn fixture(dir: &Path) -> (PathBuf, PathBuf) {
 }
 
 fn ddc(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ddc"))
+    Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(args)
         .arg("--quiet")
         .output()
@@ -539,7 +539,7 @@ fn refuses_to_overwrite_input() {
     ]);
     assert_eq!(o.status.code(), Some(1));
     assert!(good.is_file());
-    assert!(Command::new(env!("CARGO_BIN_EXE_ddc"))
+    assert!(Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(["info", s(&ddc_file), "--quiet"])
         .status()
         .unwrap()
@@ -993,7 +993,7 @@ fn batch_refuses_two_exports_to_one_file() {
 fn a_non_utf8_file_name_does_not_panic() {
     use std::os::unix::ffi::OsStrExt;
     let name = std::ffi::OsStr::from_bytes(b"/tmp/\xff\xfe.ddc");
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .arg("info")
         .arg(name)
         .output()
@@ -1006,7 +1006,7 @@ fn a_non_utf8_file_name_does_not_panic() {
 fn a_non_utf16_file_name_does_not_panic() {
     use std::os::windows::ffi::OsStringExt;
     let name = std::ffi::OsString::from_wide(&[0x61, 0xD800, 0x2E, 0x69, 0x66, 0x63]);
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .arg("info")
         .arg(name)
         .output()

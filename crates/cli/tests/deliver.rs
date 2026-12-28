@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn ddc(args: &[&str]) -> (String, i32) {
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).env_remove("DDC_APP").output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).env_remove("DDC_APP").output().unwrap();
     (format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)), o.status.code().unwrap_or(-1))
 }
 
@@ -77,7 +77,7 @@ fn an_editor_that_is_not_there_is_said_and_the_files_stay() {
     let d = tmp("open");
     let work = d.join("a.ddc").to_string_lossy().into_owned();
     ddc(&["new", &work, "--quiet"]);
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(["deliver", &work, "--to", &d.join("r").to_string_lossy(), "--open"])
         .env("DDC_APP", d.join("no-such-editor"))
         .output()

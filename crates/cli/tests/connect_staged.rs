@@ -21,7 +21,7 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn ddc(args: &[&str]) -> (String, String, i32) {
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(args)
         .env_remove("DDC_MCP_TOKEN")
         .env_remove("DDC_MCP_PORT")
@@ -142,7 +142,7 @@ fn the_connection_check_says_what_is_wrong_and_the_next_step_when_nothing_listen
 #[test]
 fn the_stdio_bridge_answers_a_client_at_once_while_the_editor_is_closed() {
     let port = free_port().to_string();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(["mcp", "stdio"])
         .env("DDC_MCP_PORT", &port)
         .env("DDC_MCP_TOKEN", "t".repeat(32))

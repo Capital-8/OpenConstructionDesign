@@ -17,7 +17,7 @@ fn s(p: &Path) -> &str {
 /// Runs `ddc args`; None when it is still running after `wait`.
 fn ddc(args: &[&str], wait: Duration) -> Option<(bool, f64)> {
     let t = Instant::now();
-    let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let mut c = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(args)
         .arg("--quiet")
         .stdout(Stdio::null())
