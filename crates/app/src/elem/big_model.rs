@@ -206,7 +206,7 @@ fn project(file: &std::path::Path, levels: usize, nx: usize) -> i64 {
 
 /// Opens `file` as the window does, draws it in 3D, closes it for a new project. Held memory
 /// (MB) with the project on screen and after the close.
-fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64, Meshes) {
+fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64, (usize, usize)) {
     b.step(&format!("{name} open"), |a| crate::project_ui::request_open(a, file.to_path_buf()));
     let end = Instant::now() + Duration::from_secs(600);
     while b.a.project_ui.undecided() && Instant::now() < end {
@@ -229,10 +229,41 @@ fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &s
     while live(&meshes).0 > 0 && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(10));
     }
-    (open, held(), meshes)
+    // a kept Weak holds its mesh's allocation: a test that collects them grows by itself
+    let left = live(&meshes);
+    drop(meshes);
+    (open, held(), left)
 }
 
 type Meshes = Vec<std::sync::Weak<ddc_render::SceneMesh>>;
+
+/// Megabytes the program holds, without what the allocator keeps back for later.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn heap_in_use() -> u64 {
+    #[repr(C)]
+    struct Info {
+        arena: usize,
+        ordblks: usize,
+        smblks: usize,
+        hblks: usize,
+        hblkhd: usize,
+        usmblks: usize,
+        fsmblks: usize,
+        uordblks: usize,
+        fordblks: usize,
+        keepcost: usize,
+    }
+    extern "C" {
+        fn mallinfo2() -> Info;
+    }
+    let i = unsafe { mallinfo2() };
+    ((i.uordblks + i.hblkhd) >> 20) as u64
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn heap_in_use() -> u64 {
+    0
+}
 
 /// Meshes still alive: their number and megabytes.
 fn live(m: &Meshes) -> (usize, usize) {
@@ -266,13 +297,11 @@ fn big_model_reopened() {
         b.frame();
     }
     let (mut after, mut left) = (vec![], vec![]);
-    let mut closed_meshes: Vec<Meshes> = vec![];
     for k in 1..=ROUNDS {
         let (file, n) = &files[(k - 1) % 2];
-        let (open, closed, meshes) = open_and_close(&mut b, file, *n, &format!("round {k}"));
-        closed_meshes.push(meshes);
-        let (count, mb) = closed_meshes.iter().map(live).fold((0, 0), |s, l| (s.0 + l.0, s.1 + l.1));
-        println!("BIG reopen round {k}, {n} elements: {open} MB resident open, {closed} MB after close, {count} meshes live, {mb} MB of them");
+        let (open, closed, (count, mb)) = open_and_close(&mut b, file, *n, &format!("round {k}"));
+        let heap = heap_in_use();
+        println!("BIG reopen round {k}, {n} elements: {open} MB resident open, {closed} MB after close, {count} meshes live, {mb} MB of them, {heap} MB of heap in use");
         after.push(closed);
         left.push(count);
     }
