@@ -471,7 +471,7 @@ fn refs_of<'a>(v: &'a [(String, i64)]) -> Vec<(&'a str, i64)> {
 pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
     Ok(match s {
         DraftStep::Dims(specs) => rows("dim", m.add_dims(specs)?),
-        DraftStep::AutoDims { level } => rows("dim", m.auto_dimension(*level)?),
+        DraftStep::AutoDims { level } => rows("dim", m.dimension_level(*level)?),
         DraftStep::ChainDims { level, walls } => rows("dim", m.auto_dimension_chain(*level, walls)?),
         DraftStep::Anno { level, shape } => vec![("anno", m.add_anno(AnnoView::Plan(*level), shape, None, None)?)],
         DraftStep::Match { sample, targets } => {
