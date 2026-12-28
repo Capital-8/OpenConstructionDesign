@@ -1,0 +1,8 @@
+#!/bin/sh
+# `X.AppImage ddc ...` runs the command line tool, anything else the editor.
+here=$(dirname "$(readlink -f "$0")")
+if [ "${1:-}" = ddc ]; then
+  shift
+  exec "$here/usr/bin/ddc" "$@"
+fi
+exec "$here/usr/bin/ddc-app" "$@"

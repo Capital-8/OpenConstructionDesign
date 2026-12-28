@@ -357,9 +357,54 @@ jobs:
           name: linux-arm64-beta
           path: ${{ env.ASSET }}
 
+  # beside the .tar.gz, never instead of it: a failure here does not stop the other files
+  appimage:
+    name: AppImage ${{ matrix.arch }}
+    needs: [create, build, build-linux-arm64]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-linux-arm64.result == 'success' }}
+    continue-on-error: true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, os: ubuntu-22.04, pattern: "*-linux-x64.tar.gz", suffix: linux-x64}
+          - {arch: aarch64, os: ubuntu-22.04-arm, pattern: "*-linux-arm64-beta.tar.gz", suffix: linux-arm64-beta}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || env.TAG }}
+      - name: graphics driver for the test start
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1
+      - name: build and start
+        run: |
+          if ! gh release download "$TAG" -p "${{ matrix.pattern }}" -D pkg; then
+            echo "no packaged build of $TAG: no AppImage"; exit 0
+          fi
+          img="OpenConstructionDesign-${TAG//\//-}-${{ matrix.suffix }}.AppImage"
+          sh packaging/linux/appimage.sh pkg/*.tar.gz "${TAG#v}" "$img"
+          sh packaging/linux/appimage_test.sh "$img"
+          sha256sum "$img" > "$img.sha256"
+          gh release upload "$TAG" "$img" "$img.sha256" --clobber
+          echo "IMG=$img" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: env.IMG != ''
+        with:
+          name: appimage-${{ matrix.arch }}
+          path: |
+            ${{ env.IMG }}
+            ${{ env.IMG }}.sha256
+          retention-days: 7
+
   av-scan:
     name: antivirus scan
-    needs: [create, build, build-macos, build-linux-arm64]
+    needs: [create, build, build-macos, build-linux-arm64, appimage]
     # only a real release with all packages built; a failed build leaves no scan file. A trial prebuild
     # goes to no outside service: it stays without a scan and a manifest, so it can never be published
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-macos.result != 'failure' && needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}

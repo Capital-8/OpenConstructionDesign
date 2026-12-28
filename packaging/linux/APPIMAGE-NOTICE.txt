@@ -1,0 +1,5 @@
+This AppImage starts with the AppImage type 2 runtime (MIT license), unchanged, release 20251108:
+https://github.com/AppImage/type2-runtime
+The runtime is a separate program that only mounts the image. It links statically musl libc (MIT),
+libfuse (LGPL 2.1), squashfuse (BSD 2-clause), zstd (BSD 3-clause) and zlib (zlib license);
+their sources and license texts are linked from the address above.
