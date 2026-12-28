@@ -73,6 +73,8 @@ pub struct ReviewItem {
     pub state: ReviewState,
     /// Material values it was calculated with, against those of the model now.
     pub values: crate::RunValues,
+    /// The whole input it was calculated from, against that of the model now.
+    pub input: crate::RunValues,
     /// A material had no density: its own weight is not in the results.
     pub lacks_weight: bool,
     /// Where its material values come from: text keys of what is not the user's sourced word.
@@ -107,6 +109,13 @@ fn scope_checked(scope: &str) -> Result<(), Error> {
     match scope_ok(scope) {
         true => Ok(()),
         false => Err(Error::Invalid("review scope: 1 to 40 of A-Z, a-z, 0-9, _ and .".into())),
+    }
+}
+
+impl ReviewItem {
+    /// Text key saying that the result is outdated or that this cannot be told.
+    pub fn age(&self) -> Option<&'static str> {
+        crate::calc_state::age(self.values, self.input)
     }
 }
 
@@ -173,14 +182,15 @@ impl Model {
         let mut v = vec![];
         if let Some(r) = self.calc_runs()?.into_iter().next() {
             let scope = scope_run(r.id);
-            let state = self.review_state(&scope, &r.input_hash)?;
+            let state = self.calc_run_review(&r)?;
+            let input = self.calc_run_input(&r)?;
             let (values, lacks_weight) = (self.calc_run_values(&r)?, self.calc_run_lacks_weight(&r)?);
             let origin = self.calc_run_origin_warnings(&r)?;
-            v.push(ReviewItem { scope, kind: "structural", state, values, lacks_weight, origin });
+            v.push(ReviewItem { scope, kind: "structural", state, values, input, lacks_weight, origin });
         }
         if let Some(h) = self.heating_result_hash()? {
             let state = self.review_state(SCOPE_HEATING, &h)?;
-            v.push(ReviewItem { scope: SCOPE_HEATING.into(), kind: "heating", state, values: Default::default(), lacks_weight: false, origin: vec![] });
+            v.push(ReviewItem { scope: SCOPE_HEATING.into(), kind: "heating", state, values: Default::default(), input: Default::default(), lacks_weight: false, origin: vec![] });
         }
         Ok(v)
     }
@@ -197,7 +207,8 @@ impl Model {
                     let mut j = json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "material_values": i.values.code(), "own_weight_missing": i.lacks_weight, "material_origin": i.origin, "by": by, "date": date });
                     if let Some(r) = run.as_ref().filter(|_| i.kind == "structural") {
                         j["run_status"] = json!(r.status);
-                        j["notes"] = r.notes().iter().map(crate::RunNote::english).collect();
+                        j["model_state"] = json!(i.input.code());
+                        j["notes"] = self.calc_run_notes(r).unwrap_or_else(|_| r.notes()).iter().map(crate::RunNote::english).collect();
                     }
                     j
                 })

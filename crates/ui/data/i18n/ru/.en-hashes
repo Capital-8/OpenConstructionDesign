@@ -586,5 +586,10 @@
 "v3d.stale.line": "4dc7d69f",
 "warn.kind.opening_above": "3dca33eb",
 "warn.opening_above_roof": "ef74f285",
-"warn.opening_above_top": "8f61d419"
+"warn.opening_above_top": "8f61d419",
+"calc.run_outdated": "ba20ef4b",
+"calc.run_unknown": "1b4e712e",
+"calc.modal.left_out": "eb8bb2ae",
+"calc.left.slabs": "2a435ee8",
+"calc.left.members": "ae4b9aba"
 }

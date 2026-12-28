@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "o'tdi",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Eskirgan: bu hisobdan keyin model oʻzgargan. Hisobni qayta ishga tushiring.",
+ "calc.run_unknown": "Bu natijalar modelga hali ham mosligini aniqlab boʻlmaydi. Hisobni qayta ishga tushiring.",
+ "calc.modal.left_out": "Modelda bor, lekin bu hisobda yoʻq: {names}.",
+ "calc.left.slabs": "Qiya plitalar",
+ "calc.left.members": "Egri ustunlar va toʻsinlar"
 }

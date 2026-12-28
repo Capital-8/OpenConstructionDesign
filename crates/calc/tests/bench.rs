@@ -1552,8 +1552,129 @@ fn a_check_does_not_hold_for_a_model_with_another_input_and_holds_again_after_un
         let s = structural(&t.m).state;
         assert_eq!(s.code(), "changed_since_check", "{name}: the check belongs to an earlier model");
         assert_eq!(s.by_date(), Some(("A. Engineer", "2026-12-28")), "{name}: the mark is kept");
+        let j = t.m.review_json().unwrap();
+        assert_eq!((&j[0]["status"], &j[0]["model_state"]), (&json!("changed_since_check"), &json!("other")), "{name}");
+        let r = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+        assert!(t.m.calc_run_warnings(&r).unwrap().iter().any(|k| k.ends_with(".run_outdated")), "{name}");
         t.m.undo().unwrap();
         assert_eq!(input_of(&t.m), o.input_hash, "{name}: undone");
         assert!(structural(&t.m).state.is_checked(), "{name}: the checked model is back");
     }
+}
+
+#[test]
+fn an_edit_the_solver_does_not_get_leaves_the_check_as_it_is() {
+    let (mut t, _, _, [g, l, c], wall) = checked_storey();
+    let l1 = upper(&t);
+    let o = run(&t.m, &project_options(&t.m)).unwrap();
+    let scope = ddc_model::scope_run(o.run_id.unwrap());
+    t.m.review_mark(&scope, "A. Engineer", "2026-12-28", &o.input_hash).unwrap();
+    let ct: i64 = t.m.sql().query_row("SELECT id FROM member_type WHERE name='C'", [], |r| r.get(0)).unwrap();
+    let ft: i64 = t.m.sql().query_row("SELECT id FROM slab_type WHERE name='F0'", [], |r| r.get(0)).unwrap();
+    let strength = ddc_model::MatSet { key: ddc_model::MatKey::Yield, si: Some(235e6), source: "test".into() };
+    let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let edits: Vec<Edit> = vec![
+        ("level name", Box::new(move |m| m.update_level(l1, "First floor", HC).unwrap())),
+        ("column type name", Box::new(move |m| m.set_member_type(ct, "Post", &rect(COL, COL), "Steel").unwrap())),
+        ("slab type name", Box::new(move |m| {
+            m.set_slab_type(ft, "Floor", &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        })),
+        ("material colour", Box::new(|m| {
+            let spec = ddc_model::MaterialSpec { color: Some(0x00aa_3311), ..m.material("Steel").unwrap().spec };
+            m.set_material("Steel", &spec).unwrap();
+        })),
+        ("yield strength", Box::new(move |m| m.set_material_values("Steel", std::slice::from_ref(&strength)).unwrap())),
+        ("door in a wall", Box::new(move |m| {
+            m.add_opening(wall, &door).unwrap();
+        })),
+        ("load case name", Box::new(move |m| {
+            let old = m.load_cases().unwrap().into_iter().find(|x| x.id == g).unwrap();
+            m.set_load_case(g, &LoadCase { name: "Permanent".into(), note: "n".into(), ..old }).unwrap();
+        })),
+        ("reason of a load", Box::new(move |m| {
+            let old = m.loads(None).unwrap().into_iter().find(|x| x.id == l).unwrap();
+            m.set_load(l, &Load { why: Some("screed".into()), ..old }).unwrap();
+        })),
+        ("combination name", Box::new(move |m| {
+            let old = m.load_combos().unwrap().into_iter().find(|x| x.id == c).unwrap();
+            m.set_load_combo(c, &LoadCombo { name: "Strength".into(), ..old }).unwrap();
+        })),
+    ];
+    for (name, edit) in edits {
+        edit(&mut t.m);
+        let i = structural(&t.m);
+        assert!(i.state.is_checked() && i.age().is_none(), "{name}: {i:?}");
+    }
+}
+
+#[test]
+fn a_seismic_value_of_the_project_outdates_a_run() {
+    use ddc_model::country_profile::Val;
+    let (mut t, ..) = checked_storey();
+    // arbitrary test values, not from any code
+    t.m.set_country_value("seismic.spectrum", Some(Val::Word("asce7".into()))).unwrap();
+    for (k, v) in [("seismic.sds", 0.87), ("seismic.sd1", 0.41), ("seismic.tl", 7.3)] {
+        t.m.set_country_value(k, Some(Val::Num(v))).unwrap();
+    }
+    let o = run(&t.m, &project_options(&t.m)).unwrap();
+    assert!(!o.modal.unwrap().rs.is_empty(), "the run has an earthquake part");
+    assert_eq!(structural(&t.m).age(), None);
+    t.m.set_country_value("seismic.sds", Some(Val::Num(0.9))).unwrap();
+    assert_eq!(structural(&t.m).age(), Some("calc.run_outdated"));
+    t.m.undo().unwrap();
+    assert_eq!(structural(&t.m).age(), None);
+}
+
+/// A result of 2.1.3 has no state of its model: neither current nor called wrong.
+#[test]
+fn a_run_stored_without_its_state_says_that_it_cannot_be_judged() {
+    let (mut t, ..) = checked_storey();
+    let o = run(&t.m, &project_options(&t.m)).unwrap();
+    let mut r = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    r.stats.as_object_mut().unwrap().remove(ddc_model::INPUT_STATE).expect("a new run keeps its state");
+    let id = t.m.add_calc_run(&r, &[]).unwrap();
+    t.m.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-28", &r.input_hash).unwrap();
+    let r = t.m.calc_run(id).unwrap().unwrap();
+    let i = structural(&t.m);
+    assert_eq!(i.age(), Some("calc.run_unknown"));
+    assert!(i.state.is_checked(), "the mark is not taken away on a guess");
+    assert_eq!(t.m.calc_run_warnings(&r).unwrap(), ["calc.run_unknown"]);
+    assert_eq!(t.m.review_json().unwrap()[0]["model_state"], "not_known");
+}
+
+/// The hits of a filter load are an input: known only when they were resolved for this model.
+#[test]
+fn a_filter_load_is_judged_by_what_it_hits_now() {
+    let (mut t, _, slab, [g, ..], _) = checked_storey();
+    t.load(g, "area", "filter:category=floor", "-z", json!({"p": 700.0}));
+    let key = format!("p:slab:{slab}");
+    let hits = |m: &Model, keys: &[&str]| {
+        m.set_load_filters(vec![("category=floor".into(), Ok(keys.iter().map(|k| k.to_string()).collect()))]);
+    };
+    hits(&t.m, &[&key]);
+    let find = |_: &str| Ok(vec![key.clone()]);
+    run(&t.m, &RunOptions { resolver: Some(&find), ..project_options(&t.m) }).unwrap();
+    assert_eq!(structural(&t.m).age(), None);
+    hits(&t.m, &[&key, "p:slab:99"]);
+    assert_eq!(structural(&t.m).age(), Some("calc.run_outdated"));
+    t.m.add_level("Roof", 9.0).unwrap();
+    assert!(t.m.needs_load_filters());
+    assert_eq!(structural(&t.m).age(), Some("calc.run_unknown"), "not resolved since the edit");
+    hits(&t.m, &[&key]);
+    assert!(!t.m.needs_load_filters());
+    assert_eq!(structural(&t.m).age(), None);
+}
+
+#[test]
+fn a_modal_run_names_the_elements_it_leaves_out_only_when_there_are_any() {
+    let (mut t, ..) = checked_storey();
+    let o = run(&t.m, &project_options(&t.m)).unwrap();
+    let r = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    let told = |m: &Model| m.calc_run_notes(&r).unwrap().into_iter().find(|n| n.key == "calc.modal.left_out");
+    assert_eq!(told(&t.m), None);
+    let l1 = upper(&t);
+    let stair = ddc_model::StairSpec::straight(t.l0, l1, (20.0, 0.5), 0.0);
+    t.m.add_stair(&stair).unwrap();
+    assert_eq!(told(&t.m).unwrap().english(), "In the model but not in this calculation: Stairs.");
+    assert_eq!(structural(&t.m).age(), None, "a stair is no input of the calculation");
 }

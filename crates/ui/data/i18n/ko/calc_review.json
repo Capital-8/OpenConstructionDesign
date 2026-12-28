@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "통과",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "오래된 결과: 이 계산 이후 모델이 변경되었습니다. 계산을 다시 실행하세요.",
+ "calc.run_unknown": "이 결과가 아직 모델과 맞는지 판단할 수 없습니다. 계산을 다시 실행하세요.",
+ "calc.modal.left_out": "모델에 있지만 이 계산에 포함되지 않음: {names}.",
+ "calc.left.slabs": "경사 슬래브",
+ "calc.left.members": "곡선 기둥과 보"
 }

@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "тэнцсэн",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Хуучирсан: энэ тооцооноос хойш загвар өөрчлөгдсөн. Тооцоог дахин ажиллуулна уу.",
+ "calc.run_unknown": "Эдгээр үр дүн загварт одоо ч тохирч байгаа эсэхийг тогтоох боломжгүй. Тооцоог дахин ажиллуулна уу.",
+ "calc.modal.left_out": "Загварт байгаа ч энэ тооцоонд ороогүй: {names}.",
+ "calc.left.slabs": "Налуу хавтан",
+ "calc.left.members": "Муруй багана ба дам нуруу"
 }

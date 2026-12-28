@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "lulus",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Usang: model telah berubah setelah perhitungan ini. Jalankan lagi perhitungannya.",
+ "calc.run_unknown": "Tidak dapat dipastikan apakah hasil ini masih sesuai dengan model. Jalankan lagi perhitungannya.",
+ "calc.modal.left_out": "Ada di model tetapi tidak dalam perhitungan ini: {names}.",
+ "calc.left.slabs": "Pelat miring",
+ "calc.left.members": "Kolom dan balok lengkung"
 }

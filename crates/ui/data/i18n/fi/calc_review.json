@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "hyväksytty",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Vanhentunut: malli on muuttunut tämän laskennan jälkeen. Suorita laskenta uudelleen.",
+ "calc.run_unknown": "Ei voida sanoa, vastaavatko nämä tulokset vielä mallia. Suorita laskenta uudelleen.",
+ "calc.modal.left_out": "Mallissa mutta ei tässä laskennassa: {names}.",
+ "calc.left.slabs": "Kaltevat laatat",
+ "calc.left.members": "Kaarevat pilarit ja palkit"
 }

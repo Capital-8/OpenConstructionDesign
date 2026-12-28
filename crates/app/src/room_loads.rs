@@ -126,14 +126,15 @@ pub(crate) fn section(
     }
     if let Some(state) = rv.state.clone() {
         cx.text(ui, &cat.t("calc.review.kind.heating"), s.text_primary);
-        review_block(ui, cx, &state, rv, acts, ddc_model::SCOPE_HEATING, None);
+        review_block(ui, cx, &state, rv, acts, (ddc_model::SCOPE_HEATING, None), None);
     }
     if let Some((scope, state, hash)) = rv.structural.clone() {
         cx.text(ui, &cat.t("calc.review.kind.structural"), s.text_primary);
         for key in &rv.warnings {
             crate::ui_kit::warn_note(ui, cat.t(key));
         }
-        review_block(ui, cx, &state, rv, acts, &scope, Some(hash));
+        let old = rv.warnings.iter().copied().find(|k| k.ends_with(".run_outdated"));
+        review_block(ui, cx, &state, rv, acts, (&scope, old), Some(hash));
     }
     crate::mode_shapes::block(ui, cx, &rv.modes);
     let Some((at, r)) = last else {
@@ -197,7 +198,7 @@ fn review_block(
     state: &ddc_model::ReviewState,
     rv: &mut ReviewUi,
     acts: &mut Vec<crate::hvac_values::Act>,
-    scope: &str,
+    (scope, old): (&str, Option<&'static str>),
     hash: Option<String>,
 ) {
     let (cat, th) = (cx.cat, cx.th);
@@ -207,8 +208,10 @@ fn review_block(
     ui.horizontal_wrapped(|ui| {
         ui.label(cat.t("calc.review.name"));
         ui.add(egui::TextEdit::singleline(&mut rv.by).char_limit(80).desired_width(160.0));
-        let ok = !rv.by.trim().is_empty();
-        let tip = if ok { cat.t("calc.review.mark_tip") } else { cat.t("calc.review.mark_off") };
+        // an outdated result is calculated again before anyone checks it
+        let ok = !rv.by.trim().is_empty() && old.is_none();
+        let off = old.unwrap_or("calc.review.mark_off");
+        let tip = if ok { cat.t("calc.review.mark_tip") } else { cat.t(off) };
         let label = cat.t("calc.review.mark");
         let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "").show(ui, th));
         if hit.inner.why_text(&tip).clicked() {

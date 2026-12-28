@@ -47,5 +47,10 @@
  "calc.modal.sturm_ok": "успешна",
  "calc.modal.unit.hz": "Hz",
  "calc.modal.unit.kn": "kN",
- "calc.modal.unit.s": "s"
+ "calc.modal.unit.s": "s",
+ "calc.run_outdated": "Остаряло: моделът е променен след това изчисление. Стартирайте изчислението отново.",
+ "calc.run_unknown": "Не може да се установи дали тези резултати още отговарят на модела. Стартирайте изчислението отново.",
+ "calc.modal.left_out": "Има ги в модела, но не са в това изчисление: {names}.",
+ "calc.left.slabs": "Наклонени плочи",
+ "calc.left.members": "Криволинейни колони и греди"
 }
