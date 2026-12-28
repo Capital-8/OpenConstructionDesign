@@ -607,6 +607,7 @@ ai.limits.large	session	-	AI turn limits of the project: large
 ai.limits.normal	session	-	AI turn limits of the project: stock
 ai.consent.grant	session	-	lets the project send to the active AI connection
 view.assembly_sheet	api	create_views	assembly sheet of the selection; action assembly
+view3d.share	dialog	-	opens the Share picture window; ddc --screenshot paints the same view
 data.export_gbxml	api	export_energy	exports the energy model as gbXML
 data.export_idf	api	export_energy	exports the energy model as EnergyPlus IDF
 ui.style.ai	session	-	sets the panels and mouse for working with AI
