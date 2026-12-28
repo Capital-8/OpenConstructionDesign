@@ -315,7 +315,7 @@ pub fn measure_of(c: &Core, kind: &str, a: &Tgt, b: Option<&Tgt>) -> Result<Meas
                 if mine.is_empty() {
                     return Err(CmdError::wire(
                         ErrorCode::InvalidArgs,
-                        format!("no measured body volume for this element; quantities lists what is measured"),
+                        "no measured body volume for this element; quantities lists what is measured".to_string(),
                     ));
                 }
                 Ok(Meas { value: mine.iter().sum(), unit: "m3", source: EXACT, at: None })
