@@ -628,20 +628,37 @@ fn seen(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64) -> Seen {
     }
 }
 
-/// `id` pressed once leaves something to see: a result or a message, never a raw catalog key.
-fn answers(id: &str, sc: Scenario) -> Option<String> {
+/// What was seen before and after `id` pressed once; `mute` runs a command that does nothing.
+fn press(id: &str, sc: Scenario, mute: bool) -> Option<(Seen, Seen, EditorApp)> {
     let mut a = app_for(sc);
+    if mute {
+        a.handlers.insert(id.to_string(), |_| {});
+    }
     let ctx = new_ctx();
     let mut t = 0.0;
     frame(&mut a, &ctx, &mut t);
     frame(&mut a, &ctx, &mut t);
     let before = seen(&mut a, &ctx, &mut t);
     if !a.run(id) {
-        return Some(format!("{}[{id}]: no handler", sc.name()));
+        return None;
     }
     frame(&mut a, &ctx, &mut t);
     let after = seen(&mut a, &ctx, &mut t);
-    if after == before {
+    Some((before, after, a))
+}
+
+/// `id` pressed once leaves something to see: a result or a message, never a raw catalog key.
+fn answers(id: &str, sc: Scenario, mute: bool) -> Option<String> {
+    let Some((before, after, a)) = press(id, sc, mute) else {
+        return Some(format!("{}[{id}]: no handler", sc.name()));
+    };
+    let plain = before.said == after.said
+        && before.selection == after.selection
+        && before.tool == after.tool
+        && before.view == after.view
+        && before.content == after.content;
+    // some texts change on any press: only a difference from a command that does nothing counts
+    if plain && press(id, sc, true).is_some_and(|(_, idle, _)| idle.texts == after.texts) {
         return Some(format!("{}[{id}]: nothing to see", sc.name()));
     }
     let raw = after.said.2.filter(|s| !s.contains(' ') && a.sh.cat.t(s) != *s);
@@ -666,7 +683,7 @@ fn answered(sc: Scenario, prefixes: &[&str]) {
             .iter()
             .map(|id| {
                 let id2 = id.clone();
-                (id, on_thread(format!("{}:{id}", sc.name()), move || answers(&id2, sc)))
+                (id, on_thread(format!("{}:{id}", sc.name()), move || answers(&id2, sc, false)))
             })
             .collect();
         for (id, h) in runs {
@@ -678,6 +695,15 @@ fn answered(sc: Scenario, prefixes: &[&str]) {
     }
     eprintln!("visible answer {}: {} commands", sc.name(), ids.len());
     assert!(bad.is_empty(), "{} without an answer:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn a_command_that_does_nothing_is_found() {
+    isolate();
+    for id in ["str.rebar_toggle", "e3d.gizmo", "sel.sets"] {
+        let h = on_thread(format!("mute:{id}"), move || answers(id, Scenario::Project, true));
+        assert!(h.join().unwrap().is_some(), "{id}: silence went unseen");
+    }
 }
 
 #[test]
