@@ -14,10 +14,11 @@ for l in sys.stdin:
 fix=$(exes "$ROOT" "$ROOT/target")
 git worktree add -f "$W/base" $BASE
 cp crates/io/tests/mem_compare.rs "$W/base/crates/io/tests/"
+cp crates/io/src/ifc/patch/mod.rs "$W/base/crates/io/src/ifc/patch/"  # the stage clock, same on both
 base=$(exes "$W/base" "$W/target-base")
 run() { # $1 = side, $2 = step, $3 = file it leaves; sets secs and rss
   local exe=$base; [ $1 = fix ] && exe=$fix
-  CMP_DIR=$W CMP_STEP=$2 CMP_OUT=$3 /usr/bin/time -f "%M" -o "$W/rss" \
+  CMP_DIR=${DIR:-$W} CMP_STEP=$2 CMP_OUT=$3 /usr/bin/time -f "%M" -o "$W/rss" \
     "$exe" --ignored --nocapture --exact cmp_step > "$W/out" || { tail -n 30 "$W/out"; exit 1; }
   secs=$(grep -o 'step=[a-z]* secs=[0-9.]*' "$W/out" | cut -d= -f3); rss=$(cat "$W/rss")
 }
@@ -86,12 +87,31 @@ one() { # $1 = step, $2 = extension of what it leaves, $3 = sides
   done
 }
 compare() { python3 "$W/cmp.py" "$W" $1 | tee -a mem_compare.txt || failed=1; }
-# where the import's own peak sits: parse alone, parse and plan, then the whole import
-for step in parse plan; do one $step none "base fix"; done
+# equality against BASE first: a time limit must not cut it off
 for step in import zip phase bridge; do one $step ddc "base fix"; compare $step; done
 # one edited model for both sides, so that the patched files can be compared byte for byte
 cp "$W/base.import.ddc" "$W/edited.ddc"
+CMP_EDIT=many; export CMP_EDIT
 run base edit "$W/edited.ddc"
 echo "edit $secs $rss" | tee -a mem_compare.txt
 for step in patch save; do one $step ifc "base fix"; compare $step; done
+# the import's own peak: parse alone, parse and plan (the whole import is above)
+for step in parse plan; do one $step none fix; done
+# how save-into-source grows, with one changed value, one moved wall and a tenth edited
+for count in 25000 50000 100000; do
+  export CMP_N=$count
+  DIR=$W/n$count; mkdir -p "$DIR"
+  run fix gen "$W/unused"
+  run fix import "$DIR/imported.ddc"
+  echo "grow $count import $secs $rss" | tee -a mem_compare.txt
+  for mode in prop move many; do
+    export CMP_EDIT=$mode
+    cp "$DIR/imported.ddc" "$DIR/edited.run.ddc"
+    run fix edit "$DIR/edited.run.ddc"
+    echo "grow $count edit-$mode $secs $rss" | tee -a mem_compare.txt
+    run fix patch "$DIR/$mode.ifc"
+    echo "grow $count patch-$mode $secs $rss" | tee -a mem_compare.txt
+    grep -o 'CMP .*' "$W/out" | tee -a mem_compare.txt || true
+  done
+done
 exit $failed

@@ -14,7 +14,9 @@ use ddc_io::job::Progress;
 use ddc_model::source::SqlValue;
 use ddc_model::{LayerSpec, Model, Target, WallSpec};
 
-const N: usize = 100_000;
+fn n() -> usize {
+    std::env::var("CMP_N").map_or(100_000, |v| v.parse().unwrap())
+}
 const SAMPLE: &str = env!("CARGO_BIN_EXE_ddc-bridge-sample");
 const SHARED_MATERIAL_REL: u32 = 56;
 const SHARED_CONTAINMENT_REL: u32 = 57;
@@ -156,12 +158,19 @@ END-ISO-10303-21;
 }
 
 /// Marks, comments, moves, deletes and new walls on the imported model.
-fn edit(m: &mut Model) {
+/// `mode` "prop" changes one value of one wall, "move" moves one wall.
+fn edit(m: &mut Model, mode: &str) {
+    let n = n();
     let key = m.sources().unwrap().remove(0).source;
     let (mut moves, mut deletes) = (vec![], 0);
-    for i in 0..N {
+    for i in 0..n {
         let f = fate(i);
-        if f == Fate::Untouched || (i / 200) % 10 != 0 {
+        let wanted = match mode {
+            "prop" => i == 0,
+            "move" => i == 5,
+            _ => (i / 200) % 10 == 0,
+        };
+        if f == Fate::Untouched || !wanted {
             continue;
         }
         let (kind, id) = m.element_by_guid(&key, &wall_guid(i)).unwrap().unwrap();
@@ -192,8 +201,13 @@ fn edit(m: &mut Model) {
             Fate::Untouched => {}
         }
     }
+    if !moves.is_empty() {
+        m.move_elements(&moves, (1.0, 0.5)).unwrap();
+    }
+    if mode != "many" {
+        return;
+    }
     assert!(deletes > 0);
-    m.move_elements(&moves, (1.0, 0.5)).unwrap();
     let level: i64 = m
         .sql()
         .query_row("SELECT id FROM level", [], |r| r.get(0))
@@ -203,7 +217,7 @@ fn edit(m: &mut Model) {
         thickness: 0.2,
     };
     let t = m.add_wall_type("added", &[layer]).unwrap();
-    for k in 0..N / 200 {
+    for k in 0..n / 200 {
         let (ax, ay) = (-20.0, 6.0 * k as f64);
         m.add_wall(&WallSpec {
             a: (ax, ay),
@@ -233,7 +247,7 @@ fn cmp_step() {
     let src = dir.join("src.ifc");
     let mut t = Instant::now();
     match step.as_str() {
-        "gen" => std::fs::write(&src, big_ifc(N)).unwrap(),
+        "gen" => std::fs::write(&src, big_ifc(n())).unwrap(),
         "parse" => {
             let b = std::fs::read(&src).unwrap();
             drop(StepFile::parse_tolerant(&b).unwrap());
@@ -252,14 +266,17 @@ fn cmp_step() {
             let mut m = fresh(&out);
             let input = dir.join("src.ifc");
             let o = RunOptions {
-                extra_args: vec!["--walls".into(), N.to_string()],
+                extra_args: vec!["--walls".into(), n().to_string()],
                 ..Default::default()
             };
             t = Instant::now();
             let frames = bridge::collect(SAMPLE.as_ref(), &input, &o, &mut |_| {}).unwrap();
             bridge::import_frames(&mut m, &input, frames).unwrap();
         }
-        "edit" => edit(&mut Model::open(out.to_str().unwrap()).unwrap()),
+        "edit" => {
+            let mode = var("CMP_EDIT");
+            edit(&mut Model::open(out.to_str().unwrap()).unwrap(), &mode)
+        }
         // "save" is what the app does over the source file: hash, patch, read back, move the base
         "patch" | "save" => {
             let m = Model::open(dir.join("edited.run.ddc").to_str().unwrap()).unwrap();

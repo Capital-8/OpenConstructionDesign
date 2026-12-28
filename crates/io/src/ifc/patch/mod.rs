@@ -897,13 +897,22 @@ pub fn patch_file(
     out: &Path,
     ctl: Option<&Arc<Progress>>,
 ) -> Result<PatchOutput, PatchError> {
+    // run only: seconds of each stage
+    let mut at = std::time::Instant::now();
+    let mut lap = |what: &str| {
+        println!("CMP lap {what}={:.3}", at.elapsed().as_secs_f64());
+        at = std::time::Instant::now();
+    };
     if is_same_file(src, out) {
         return Err(failed("the output file is the source file; choose another name"));
     }
     check_source(model, source, src, ctl)?;
+    lap("read-source");
     check_shared(model, source)?;
     check_repeated(model, source)?;
+    lap("shared-and-repeated");
     let mut work = gather(model, source)?;
+    lap("compare-model");
     let cuts = crate::ifc::cuts_left_out(model, Some(source)).map_err(failed)?;
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
@@ -917,7 +926,9 @@ pub fn patch_file(
             ..Default::default()
         });
     }
+    lap("cuts-left-out");
     let ix = Index::scan(src, ctl)?;
+    lap("scan-source");
     if ix.schema.is_none() {
         return Err(doubt(DOUBT_SCHEMA, format!("schema {}", ix.schema_name)));
     }
@@ -975,7 +986,9 @@ pub fn patch_file(
             .count() as u64;
         o.remove = c.removed;
     }
+    lap("cut-removed");
     props::drop_sets_of_removed(&ix, src, &mut o, ctl)?;
+    lap("drop-sets");
 
     let u = if work.geom.is_empty()
         && work.added.is_empty()
@@ -991,9 +1004,11 @@ pub fn patch_file(
             graft::run(model, &ix, src, out, u, &mut work, &mut o, ctl)?;
         }
     }
+    lap("units-and-graft");
     if !work.types.is_empty() {
         types::apply(&ix, src, &work.types, &mut o, ctl)?;
     }
+    lap("types");
     let owners = quantity_owners(&ix, &o);
     let dropped = props::drop_quantities(&ix, src, &owners, &mut o, ctl)?;
     if dropped > 0 {
@@ -1001,12 +1016,14 @@ pub fn patch_file(
             "{dropped} quantity sets of changed elements removed: they no longer held"
         ));
     }
+    lap("quantities");
     if let Some(u) = &u {
         if !work.props.is_empty() {
             props::apply(model, source, &ix, src, u, &work.props, &mut o, ctl)?;
         }
     }
 
+    lap("props");
     let mut created = false;
     let bytes = match copy(src, out, &o, ctl, &mut created) {
         Ok(b) => b,
@@ -1020,6 +1037,7 @@ pub fn patch_file(
         }
     };
 
+    lap("write");
     let mut guids: HashSet<String> = ix
         .rooted
         .iter()
