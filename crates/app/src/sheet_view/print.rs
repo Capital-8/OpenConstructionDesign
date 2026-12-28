@@ -794,7 +794,8 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .path()
         .filter(|f| !f.is_empty())
         .map(std::path::PathBuf::from);
-    let schedules = super::sheet_tables(ed, &[key.sheet]);
+    let lang = crate::doc_lang::doc_lang(&ed.model);
+    let schedules = super::sheet_tables(ed, &[key.sheet], lang);
     BuildReq {
         file,
         sheet: key.sheet,
@@ -802,7 +803,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         pages: key.pages,
         paper: key.paper.clone().map(|s| (s, key.landscape)),
         units: lu(key.units),
-        lang: crate::doc_lang::doc_lang(&ed.model),
+        lang,
         schedules,
         underlays: ed.underlays.clone(),
     }

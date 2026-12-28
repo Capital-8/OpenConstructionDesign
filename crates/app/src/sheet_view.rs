@@ -396,17 +396,24 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
     }
-    schedule_rows(ed, key).map(|(t, tb)| finish_of(&tb, ed.tool.units, doc_lang(&ed.model)).apply(t))
+    let lang = doc_lang(&ed.model);
+    schedule_rows(ed, key, lang).map(|(t, tb)| finish_of(&tb, ed.tool.units, lang).apply(t))
 }
 
 /// The table a sheet prints for `key`: the rows of [`schedule_table`] and, for a category
 /// schedule, its total line as the footer; the sheet keeps it where it prints a total and drops
 /// it where it does not, so the rows and the box the layout reserves stay one per element plus one.
 pub fn printed_table(ed: &Editor, key: &str) -> Option<io::Table> {
+    printed_table_in(ed, key, doc_lang(&ed.model))
+}
+
+/// Same, in the language of the sheet words: the sheet knows the total line by its word, so a
+/// table in another language would get a second one.
+fn printed_table_in(ed: &Editor, key: &str, lang: Lang) -> Option<io::Table> {
     if schedule::views::is_key(key) {
-        return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
+        return schedule::views::sheet_table(ed, key, lang);
     }
-    schedule_rows(ed, key).map(|(t, tb)| finish_of(&tb, ed.tool.units, doc_lang(&ed.model)).printed(t))
+    schedule_rows(ed, key, lang).map(|(t, tb)| finish_of(&tb, ed.tool.units, lang).printed(t))
 }
 
 /// What a printed category schedule gets beyond its cells: the order a reader looks things up in
@@ -498,11 +505,11 @@ fn scoped_title(ed: &Editor, c: Cat, scope: &schedule::Scope, lang: Lang) -> Str
     }
 }
 
-/// A category schedule as printed, and the one it is printed from.
-fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
+/// A category schedule as printed in `lang`, and the one it is printed from.
+fn schedule_rows(ed: &Editor, key: &str, lang: Lang) -> Option<(io::Table, schedule::Table)> {
     let (base, scope) = schedule::split_scope(key);
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == base)?;
-    let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
+    let u = ed.tool.units;
     let scope = scope.unwrap_or_else(|| schedule::Scope::placed(ed, c));
     let mut tb = schedule::build_scope(ed, c, lang, &scope);
     on_paper(&mut tb);
@@ -574,14 +581,15 @@ pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
     }
 }
 
-/// The tables the schedules of `sheets` print, by the key the sheet composer asks for.
-pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64]) -> std::collections::HashMap<String, io::Table> {
+/// The tables the schedules of `sheets` print, by the key the sheet composer asks for; `lang` is
+/// the language of the sheet words.
+pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64], lang: Lang) -> std::collections::HashMap<String, io::Table> {
     let mut out = std::collections::HashMap::new();
     for &id in sheets {
         for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
             let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
             if !out.contains_key(k) {
-                if let Some(t) = printed_table(ed, k) {
+                if let Some(t) = printed_table_in(ed, k, lang) {
                     out.insert(k.to_string(), t);
                 }
             }
@@ -634,7 +642,7 @@ pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String>
 /// states none, whatever the interface speaks) and the project's schedules.
 pub fn dwg_words(ed: &Editor, sheets: &[i64]) -> (io::Words, std::collections::HashMap<String, io::Table>) {
     let lang = crate::doc_lang::doc_lang_in(&ed.model, Lang::En);
-    (Box::new(move |k: &str| msg_in(lang, k, &[])), sheet_tables(ed, sheets))
+    (Box::new(move |k: &str| msg_in(lang, k, &[])), sheet_tables(ed, sheets, lang))
 }
 
 fn with_ctx<R>(
@@ -669,7 +677,7 @@ fn with_ctx_in<R>(
     f: impl FnOnce(&Ctx) -> R,
 ) -> R {
     crate::modal_run::refresh_filters(ed);
-    let sched = |k: &str| printed_table(ed, k);
+    let sched = |k: &str| printed_table_in(ed, k, lang);
     let text = |k: &str| msg_in(lang, k, &[]);
     let ctx = Ctx {
         units: lu(ed.tool.units),
@@ -777,7 +785,7 @@ fn composed_live(
         st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
-        let tables = sheet_tables(ed, &[id]);
+        let tables = sheet_tables(ed, &[id], lang);
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
