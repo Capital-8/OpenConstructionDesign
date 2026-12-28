@@ -109,6 +109,31 @@ fn a_renumbered_sheet_changes_the_match_label() {
     assert!(texts(&m, on[0].0).iter().any(|t| t.starts_with("Match line ") && t.ends_with("Z-77")));
 }
 
+/// A dependent view placed by hand on a sheet of the set: the set made again leaves it alone and
+/// updates its own plan, and the parts of the plan stay parts.
+#[test]
+fn a_dependent_view_on_a_set_sheet_is_not_the_plan_of_the_set() {
+    let (mut m, _, ids) = set();
+    let on = first_plan(&m, &ids);
+    let (sheet, own, plan) = on[0].clone();
+    let ViewRef::Plan { level, .. } = plan.view else { panic!("not a plan") };
+    let parts = placed(&m).unwrap();
+    let crop = [1.0, 1.0, 5.0, 4.0];
+    let dep = m.add_dependent_view(level, "Stair", crop).unwrap();
+    let vp = m.add_dependent_viewport(dep, &ViewportDef { center: (60.0, 60.0), title: "Stair".into(), ..plan.clone() }).unwrap();
+    assert_eq!(placed(&m).unwrap(), parts, "the plan is still in the same parts");
+    // the set's own viewport is gone: what is left on the sheet must not be taken for it
+    m.delete_viewport(own).unwrap();
+    let opt = DsetOptions { standard: "iso".into(), paper: Some("A3".into()), scale: Some(50.0), schedules: false, ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
+    m.apply_drawing_set(&p.plan).unwrap();
+    let now = m.viewports(sheet).unwrap();
+    let kept = now.iter().find(|v| v.0 == vp).expect("the dependent view stays on the sheet");
+    assert_eq!((kept.1.crop, kept.1.center), (Some(crop), (60.0, 60.0)));
+    assert_eq!(m.viewport_dependent(vp).unwrap(), Some(dep));
+    assert!(now.iter().any(|v| v.0 != vp && v.1.crop == plan.crop && v.1.center == plan.center), "the set's plan is back: {now:?}");
+}
+
 #[test]
 fn a_view_that_fits_is_left_whole() {
     let (mut m, _) = building(2).unwrap();
