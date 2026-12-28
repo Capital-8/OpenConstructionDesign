@@ -144,7 +144,7 @@ fn bucket_denom(b: i32) -> u32 {
 
 #[derive(Default)]
 struct Cache {
-    key: Option<(u64, u64, i64, i32, u64)>,
+    key: Option<(u64, u64, u64, i64, i32, u64)>,
     layer: Option<Arc<RangeLayer>>,
 }
 
@@ -158,7 +158,7 @@ thread_local! {
 /// editor lists, before `Vis::stash`, after the view graphics `base` are known.
 pub fn layer(ed: &Editor, level: i64, px_per_m: f64, base: &Arc<GfxLayer>) -> Option<Arc<RangeLayer>> {
     let b = bucket(denom_of(px_per_m));
-    let key = (ed.revision, ed.model.change_head(), level, b, ed.view_thin_rev);
+    let key = (ed.uid, ed.revision, ed.model.change_head(), level, b, ed.view_thin_rev);
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
         if c.key != Some(key) {
