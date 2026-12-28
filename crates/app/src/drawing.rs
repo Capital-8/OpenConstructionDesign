@@ -1263,6 +1263,7 @@ impl Drawings {
         }));
         // the result is shown on the drawing's level; on error the level is restored
         let prev = ed.level;
+        let _open = crate::dependent_ui::Keep::new();
         if level != prev {
             ed.set_level(level);
         }

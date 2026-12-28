@@ -5,6 +5,8 @@
 //! unknown view or category is refused by name.
 
 use crate::e2e_ai_common::*;
+use ddc_ai::{fake::ScriptedProvider, Mode};
+use ddc_app::ai::ViewCtx;
 use ddc_model::ViewKey;
 use serde_json::json;
 
@@ -32,6 +34,31 @@ fn hiding_a_category_and_cropping_a_plan_go_through_the_hands_commands() {
     assert!(ed.model.view_gfx(ViewKey::ThreeD).unwrap().effective.categories.get("wall").map_or(true, |g| g.visible));
     ed.undo();
     assert!(shown(&ed) && ed.model.view_crop(ViewKey::Plan(l)).unwrap().is_none(), "one undo step takes both back");
+}
+
+#[test]
+fn the_crop_of_a_plan_shown_through_a_dependent_view_is_the_one_of_that_view() {
+    let mut ed = walls();
+    let l = ed.level;
+    let plan = format!("level:{l}");
+    let part = ed.model.add_dependent_view(l, "East", [0.0, 0.0, 10.0, 6.0]).unwrap();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("set_view_crop", json!({"title": "None", "view": plan, "clear": true})),
+        tool("set_view_crop", json!({"title": "East half", "view": plan, "crop": [5.0, 0.0, 10.0, 6.0]})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    let view = ViewCtx { part: Some(part), ..view_of(&ed) };
+    s.send_turn(&mut ed, "go".to_string(), view, Mode::Propose).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let results = tool_results(&provider);
+    assert!(results[0].1 && results[0].0.contains("East"), "it cannot lose its region: {results:?}");
+    assert!(!results[1].1, "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    let d = ed.model.dependent_view(part).unwrap();
+    assert_eq!((d.name.as_str(), d.crop), ("East", [5.0, 0.0, 10.0, 6.0]));
+    assert!(ed.model.view_crop(ViewKey::Plan(l)).unwrap().is_none(), "the plan keeps its own");
+    ed.undo();
+    assert_eq!(ed.model.dependent_view(part).unwrap().crop, [0.0, 0.0, 10.0, 6.0]);
 }
 
 #[test]
