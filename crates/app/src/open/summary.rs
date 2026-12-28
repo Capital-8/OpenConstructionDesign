@@ -25,7 +25,7 @@ const ROW_H: f32 = 24.0;
 const SELECT_MAX: usize = 20_000;
 
 /// Native categories counted from the model: (key of `open_summary.cat.<key>`, table).
-const NATIVE: [(&str, &str); 12] = [
+const NATIVE: [(&str, &str); 22] = [
     ("wall", "wall"),
     ("opening", "opening"),
     ("slab", "slab"),
@@ -38,6 +38,16 @@ const NATIVE: [(&str, &str); 12] = [
     ("ceiling", "ceiling"),
     ("mep_run", "mep_run"),
     ("comp", "comp"),
+    ("brace", "brace"),
+    ("stair", "stair"),
+    ("railing", "railing"),
+    ("solid", "solid"),
+    ("mass", "mass"),
+    ("truss", "truss"),
+    ("toposolid", "toposolid"),
+    ("iso_footing", "iso_footing"),
+    ("strip_footing", "strip_footing"),
+    ("raft", "raft"),
 ];
 
 pub enum Kind {
@@ -712,6 +722,15 @@ fn panel(ctx: &egui::Context, s: &ImportSummary, ru: bool) -> Option<Act> {
 mod tests {
     use super::*;
     use crate::editor::Editor;
+
+    #[test]
+    fn braced_frames_are_counted_among_the_elements() {
+        let mut e = Editor::start_project().unwrap();
+        let member_type = e.model.member_type_for_section("HEA 200").unwrap();
+        let spec = ddc_model::BraceSpec { level: e.level, member_type, a: (0.0, 0.0, 0.0), b: (0.0, 0.0, 3.0), start: None, end: None, rotation: 0.0 };
+        e.model.add_brace(&spec).unwrap();
+        assert_eq!(from_model(&e.model, "").native, vec![("brace".to_string(), 1)]);
+    }
 
     #[test]
     fn summary_counts_equal_model_counts() {
