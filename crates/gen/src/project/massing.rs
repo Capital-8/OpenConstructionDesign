@@ -709,17 +709,13 @@ fn add_wing_hvac(into: &mut GHvac, h: &GHvac, quarter: u8, at: P, off: &[usize],
             let (x, y) = turn(p.0, p.1);
             *p = (x, y, p.2);
         });
-        if d.net != super::HOOD_NET {
-            d.net += net0;
-        }
+        d.net += net0;
         d
     }));
     into.links.extend(h.links.iter().map(|l| {
         let mut l = l.clone();
         l.fixture += if l.storey >= n { plant0 } else { off[l.storey] };
-        if l.net != super::HOOD_NET {
-            l.net += net0;
-        }
+        l.net += net0;
         l
     }));
     into.flow = (into.flow.0 + h.flow.0, into.flow.1 + h.flow.1);
