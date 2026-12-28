@@ -1392,7 +1392,7 @@ pub(crate) fn layout_damaged(
         let at = web_time::SystemTime::now();
         let path = PathBuf::from("C:/projects/storage_building_block_b_revision_7.ddc");
         let kept = path.with_file_name("storage_building_block_b_revision_7.ddc.prev");
-        let copies = |on: bool, n: u64| {
+        let copies = |on: bool, n: u64| -> Vec<damaged::Kept> {
             let of = |i| damaged::Kept {
                 path: kept.with_extension(format!("{i}")),
                 at: at - std::time::Duration::from_secs(3600 * i),
