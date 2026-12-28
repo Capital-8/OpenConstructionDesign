@@ -82,7 +82,7 @@ fn a_port_moved_or_disconnected_here_stays_so() {
     let main = RunSpec::pipe(san, level, PipeMaterial::Pvc, 100, vec![(0.0, 0.0, 0.1), (6.0, 0.0, 0.1)]).unwrap();
     p.add_mep_run(&main).unwrap();
     p.mep_connect(sink, "Waste", san).unwrap();
-    p.sql().execute("UPDATE mep_port SET flow=0.5", []).unwrap();
+    p.mep_set_port_flow(sink, "Waste", Some(0.5)).unwrap();
     let file = export_ifc(&p).unwrap();
 
     let mut m = Model::open(":memory:").unwrap();
@@ -104,7 +104,7 @@ fn a_port_moved_or_disconnected_here_stays_so() {
     assert_eq!(port(&m), (Some("SAN-2".into()), Some(0.8)), "moved here");
 
     // a new flow in the file is taken, the system moved here stays
-    p.sql().execute("UPDATE mep_port SET flow=1.2", []).unwrap();
+    p.mep_set_port_flow(sink, "Waste", Some(1.2)).unwrap();
     read(&mut m, &export_ifc(&p).unwrap());
     assert_eq!(port(&m), (Some("SAN-2".into()), Some(1.2)), "the flow of the file");
 

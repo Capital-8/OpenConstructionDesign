@@ -702,8 +702,9 @@ mod tests {
         m.add_to_option(primary, &[("col".into(), columns[0])]).unwrap();
         m.add_to_option(other, &[("col".into(), columns[1])]).unwrap();
         let slab_type = m.add_slab_type("T", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
-        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-        let kind = RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+        // a flat 10 x 8 deck: a footprint roof needs a sloped edge
+        let deck = |x: f64| RoofKind::Extrusion { a: (x, 0.0), b: (x + 10.0, 0.0), profile: vec![(0.0, 0.0), (10.0, 0.0)], depth: 8.0 };
+        let kind = deck(0.0);
         m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
         let outer = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
         m.add_ceiling(&CeilingSpec { level, slab_type, height: 2.6, outer, holes: vec![] }).unwrap();
@@ -741,8 +742,7 @@ mod tests {
         footing(&mut m, 0.0);
         solid(&mut m, 0.0);
         let (far_footing, far_solid) = (footing(&mut m, 5.0), solid(&mut m, 5.0));
-        let ring = vec![(20.0, 0.0), (30.0, 0.0), (30.0, 8.0), (20.0, 8.0)];
-        let kind = RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+        let kind = deck(20.0);
         let far_roof = m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
         let others = [("iso_footing".into(), far_footing), ("solid".into(), far_solid), ("roof".into(), far_roof)];
         m.add_to_option(other, &others).unwrap();
