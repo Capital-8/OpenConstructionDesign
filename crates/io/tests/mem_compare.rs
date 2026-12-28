@@ -328,7 +328,7 @@ fn cmp_step() {
                 if step == "perf-export" {
                     ddc_io::ifc::export_ifc_file(&m, &out, "cmp.ifc", None).unwrap();
                 } else {
-                    patch_file(&m, &key.unwrap(), &src, &out, None).unwrap();
+                    patch_file(&m, key.as_ref().unwrap(), &src, &out, None).unwrap();
                 }
             });
             for p in phases.iter().filter(|p| p.ms > 100.0) {
