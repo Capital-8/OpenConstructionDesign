@@ -445,5 +445,9 @@
 "dim_style.now": "d8486362",
 "dim_style.now_tip": "28904472",
 "dim_style.chains": "d6521cd0",
-"dim_style.chains_tip": "ef03eaba"
+"dim_style.chains_tip": "ef03eaba",
+"dwg_layers.note": "c4341272",
+"dwg_layers.col.color": "0683c358",
+"dwg_layers.err.same": "34c60715",
+"dwg_layers.part.detail": "875fe21c"
 }
