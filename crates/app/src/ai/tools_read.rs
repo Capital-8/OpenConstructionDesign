@@ -1924,14 +1924,14 @@ fn checks_summary(scope: &CheckScope, ran: &[&str], found: &[Finding]) -> String
         _ => "the whole model".to_string(),
     };
     let pass = ran.iter().filter(|r| !found.iter().any(|f| f.rule == **r)).count();
-    let n = |s: Severity| found.iter().filter(|f| f.severity == s).count();
+    let [errors, warnings, notes] = ddc_model::checks::totals(found);
     format!(
         "checked {what} against rules [{}]: {pass} pass, {} findings ({} error, {} warning, {} info)",
         ran.join(", "),
-        found.len(),
-        n(Severity::Error),
-        n(Severity::Warning),
-        n(Severity::Info),
+        errors + warnings + notes,
+        errors,
+        warnings,
+        notes,
     )
 }
 
@@ -2006,9 +2006,22 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
     if let Some(least) = a["severity"].as_str() {
-        found.retain(|f| {
-            let s = severity(f.severity);
-            s == "error" || (least == "warning" && s != "info")
+        let want = |s: &str| s == "error" || (least == "warning" && s != "info") || least == "info";
+        found.retain_mut(|f| {
+            if f.msg_key != "ai.check.more" {
+                return want(severity(f.severity));
+            }
+            // the line counts what a cap left out: of the asked severities only
+            let [e, w, n] = ddc_model::checks::left_out(std::slice::from_ref(f));
+            let count = [(e, "error"), (w, "warning"), (n, "info")];
+            let count: usize = count.iter().filter(|c| want(c.1)).map(|c| c.0).sum();
+            let of = |want: bool, v: usize| if want { v } else { 0 };
+            f.args = vec![
+                ("count", count.to_string()),
+                ("errors", of(want("error"), e).to_string()),
+                ("warnings", of(want("warning"), w).to_string()),
+            ];
+            count > 0
         });
     }
     found.sort_by_key(|f| f.severity);
@@ -2016,6 +2029,8 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let total = true_total(&found);
     let summary = checks_summary(&scope, &ran, &found);
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    // before the page is cut: the line may be on another page
+    let cut_clashes = found.iter().any(|f| f.rule == "clashes" && f.msg_key == "ai.check.more");
     let listed = found.len();
     let skip = a["offset"].as_u64().map_or(0, |n| n as usize).min(listed);
     found.drain(..skip);
@@ -2049,6 +2064,9 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("total", &json!(total));
     if !by_kind.is_empty() {
         o.put("clashes_by_kind", &json!(by_kind));
+        if cut_clashes {
+            o.put("clashes_by_kind_note", &json!("counts the listed clashes only; total has them all"));
+        }
     }
     o.put("rules_ran", &json!(ran));
     o.put("rules_not_run", &json!(not_run));
