@@ -47,6 +47,8 @@
  "sched.col.net_area": "صافي مساحة الغرفة",
  "sched.col.perimeter": "المحيط",
  "sched.col.along": "من بداية الجدار",
+ "sched.col.from_room": "من الغرفة",
+ "sched.col.to_room": "إلى الغرفة",
  "sched.col.windows": "النوافذ",
  "sched.col.number": "العدد",
  "sched.col.structural": "حامل",

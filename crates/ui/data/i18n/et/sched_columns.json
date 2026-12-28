@@ -47,6 +47,8 @@
  "sched.col.net_area": "Ruumi netopind",
  "sched.col.perimeter": "Ümbermõõt",
  "sched.col.along": "Seina algusest",
+ "sched.col.from_room": "Ruumist",
+ "sched.col.to_room": "Ruumi",
  "sched.col.windows": "Aknad",
  "sched.col.number": "Nr",
  "sched.col.structural": "Kandev",

@@ -47,6 +47,8 @@
  "sched.col.net_area": "Net room area",
  "sched.col.perimeter": "Perimeter",
  "sched.col.along": "From wall start",
+ "sched.col.from_room": "From room",
+ "sched.col.to_room": "To room",
  "sched.col.windows": "Windows",
  "sched.col.number": "Number",
  "sched.col.structural": "Load-bearing",

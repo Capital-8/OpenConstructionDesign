@@ -47,6 +47,8 @@
  "sched.col.net_area": "Helyiség nettó területe",
  "sched.col.perimeter": "Kerület",
  "sched.col.along": "Fal kezdetétől",
+ "sched.col.from_room": "Helyiségből",
+ "sched.col.to_room": "Helyiségbe",
  "sched.col.windows": "Ablakok",
  "sched.col.number": "Szám",
  "sched.col.structural": "Teherhordó",

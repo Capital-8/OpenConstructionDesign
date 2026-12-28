@@ -47,6 +47,8 @@
  "sched.col.net_area": "Rummets nettoarea",
  "sched.col.perimeter": "Omkrets",
  "sched.col.along": "Från väggens start",
+ "sched.col.from_room": "Från rum",
+ "sched.col.to_room": "Till rum",
  "sched.col.windows": "Fönster",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Bärande",

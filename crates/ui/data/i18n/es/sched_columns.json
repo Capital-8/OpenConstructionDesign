@@ -47,6 +47,8 @@
  "sched.col.net_area": "Superficie útil",
  "sched.col.perimeter": "Perímetro",
  "sched.col.along": "Desde el inicio del muro",
+ "sched.col.from_room": "Desde local",
+ "sched.col.to_room": "Hacia local",
  "sched.col.windows": "Ventanas",
  "sched.col.number": "Número",
  "sched.col.structural": "Portante",

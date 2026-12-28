@@ -47,6 +47,8 @@
  "sched.col.net_area": "Netto romareal",
  "sched.col.perimeter": "Omkrets",
  "sched.col.along": "Fra veggstart",
+ "sched.col.from_room": "Fra rom",
+ "sched.col.to_room": "Til rom",
  "sched.col.windows": "Vinduer",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Bærende",

@@ -47,6 +47,8 @@
  "sched.col.net_area": "Nettoraumfläche",
  "sched.col.perimeter": "Umfang",
  "sched.col.along": "Ab Wandanfang",
+ "sched.col.from_room": "Von Raum",
+ "sched.col.to_room": "Nach Raum",
  "sched.col.windows": "Fenster",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Tragend",

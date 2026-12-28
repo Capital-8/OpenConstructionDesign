@@ -47,6 +47,8 @@
  "sched.col.net_area": "室の正味面積",
  "sched.col.perimeter": "周長",
  "sched.col.along": "壁の始点から",
+ "sched.col.from_room": "出る側の部屋",
+ "sched.col.to_room": "入る側の部屋",
  "sched.col.windows": "窓",
  "sched.col.number": "番号",
  "sched.col.structural": "耐力壁",

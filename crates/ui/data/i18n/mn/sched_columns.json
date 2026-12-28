@@ -47,6 +47,8 @@
  "sched.col.net_area": "Өрөөний цэвэр талбай",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "Ханын эхлэлээс",
+ "sched.col.from_room": "Аль өрөөнөөс",
+ "sched.col.to_room": "Аль өрөөнд",
  "sched.col.windows": "Цонх",
  "sched.col.number": "Дугаар",
  "sched.col.structural": "Ачаа тээгч",

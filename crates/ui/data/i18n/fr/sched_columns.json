@@ -47,6 +47,8 @@
  "sched.col.net_area": "Surface nette de la pièce",
  "sched.col.perimeter": "Périmètre",
  "sched.col.along": "Depuis le début du mur",
+ "sched.col.from_room": "Depuis la pièce",
+ "sched.col.to_room": "Vers la pièce",
  "sched.col.windows": "Fenêtres",
  "sched.col.number": "Numéro",
  "sched.col.structural": "Porteur",
