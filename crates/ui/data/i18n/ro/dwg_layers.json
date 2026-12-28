@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Cote de nivel",
  "dwg_layers.part.schedules": "Extrase",
  "dwg_layers.part.detail": "Detalii și umpleri colorate",
- "dwg_layers.part.notes": "Note"
+ "dwg_layers.part.notes": "Note",
+ "dwg_layers.note_colors": "Și umplerile gri primesc culoarea stratului. Liniile și umplerile colorate într-o vedere își păstrează culoarea.",
+ "dwg_layers.unreadable": "Tabelul de straturi al acestui proiect nu poate fi citit, așa că s-au folosit straturile implicite. Pentru a-l înlocui, deschideți Seturi de planșe, Straturi DWG și apăsați Salvează.",
+ "dwg_layers.err.size": "Fișierul de straturi este mai mare de {max} KB",
+ "dwg_layers.err.format": "Acesta nu este un fișier de straturi",
+ "dwg_layers.err.version": "Acest program nu citește versiunea {version} a fișierului de straturi",
+ "dwg_layers.err.part": "Rândul {row}: nu există partea de desen {part}",
+ "dwg_layers.err.value": "{part}: numele, culoarea sau grosimea nu pot fi citite"
 }

@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Marcas de nível",
  "dwg_layers.part.schedules": "Tabelas",
  "dwg_layers.part.detail": "Detalhes e preenchimentos de cor",
- "dwg_layers.part.notes": "Notas"
+ "dwg_layers.part.notes": "Notas",
+ "dwg_layers.note_colors": "Os preenchimentos cinzentos também assumem a cor da camada. As linhas e os preenchimentos coloridos numa vista mantêm a sua.",
+ "dwg_layers.unreadable": "Não é possível ler a tabela de camadas deste projeto, por isso foram usadas as camadas padrão. Para a substituir, abra Conjuntos de folhas, Camadas DWG e prima Guardar.",
+ "dwg_layers.err.size": "O arquivo de camadas tem mais de {max} KB",
+ "dwg_layers.err.format": "Este não é um arquivo de camadas",
+ "dwg_layers.err.version": "Este programa não lê a versão {version} do arquivo de camadas",
+ "dwg_layers.err.part": "Linha {row}: não existe a parte do desenho {part}",
+ "dwg_layers.err.value": "{part}: não é possível ler o nome, a cor ou a espessura"
 }

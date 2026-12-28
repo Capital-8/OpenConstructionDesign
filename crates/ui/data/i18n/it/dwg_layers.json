@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Simboli di livello",
  "dwg_layers.part.schedules": "Abachi",
  "dwg_layers.part.detail": "Dettagli e riempimenti colore",
- "dwg_layers.part.notes": "Note"
+ "dwg_layers.part.notes": "Note",
+ "dwg_layers.note_colors": "Anche i riempimenti grigi prendono il colore del layer. Linee e riempimenti colorati in una vista mantengono il proprio.",
+ "dwg_layers.unreadable": "La tabella dei layer di questo progetto non è leggibile, quindi sono stati usati i layer predefiniti. Per sostituirla, apri Set di tavole, Layer DWG e premi Salva.",
+ "dwg_layers.err.size": "Il file dei layer supera {max} KB",
+ "dwg_layers.err.format": "Questo non è un file di layer",
+ "dwg_layers.err.version": "Questo programma non legge la versione {version} del file dei layer",
+ "dwg_layers.err.part": "Riga {row}: la parte del disegno {part} non esiste",
+ "dwg_layers.err.value": "{part}: nome, colore o spessore non leggibili"
 }

@@ -2,5 +2,7 @@
  "dwg_layers.note": "Layers of the DWG export. Color is a CAD index from 1 to 255, weight is in mm. 0 keeps what is drawn.",
  "dwg_layers.col.color": "Color",
  "dwg_layers.err.same": "{part}: same layer as {other}, so color and weight must be the same",
- "dwg_layers.part.detail": "Details and color fills"
+ "dwg_layers.part.detail": "Details and color fills",
+ "dwg_layers.note_colors": "Grey fills take the layer color too. Lines and fills colored in a view keep their own.",
+ "dwg_layers.err.value": "{part}: the name, color or weight cannot be read"
 }

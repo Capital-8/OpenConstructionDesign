@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Mga marka ng antas",
  "dwg_layers.part.schedules": "Mga schedule",
  "dwg_layers.part.detail": "Mga detalye at punong kulay",
- "dwg_layers.part.notes": "Mga tala"
+ "dwg_layers.part.notes": "Mga tala",
+ "dwg_layers.note_colors": "Ang mga abuhing puno ay kumukuha rin ng kulay ng layer. Ang mga linya at punong kinulayan sa isang view ay nananatili sa sarili nilang kulay.",
+ "dwg_layers.unreadable": "Hindi mabasa ang talaan ng layer ng proyektong ito, kaya ginamit ang default na mga layer. Para palitan ito, buksan ang Mga sheet set, Mga DWG layer at pindutin ang I-save.",
+ "dwg_layers.err.size": "Mas malaki sa {max} KB ang file ng layer",
+ "dwg_layers.err.format": "Hindi ito file ng layer",
+ "dwg_layers.err.version": "Hindi binabasa ng program na ito ang bersyong {version} ng file ng layer",
+ "dwg_layers.err.part": "Row {row}: walang bahagi ng drawing na {part}",
+ "dwg_layers.err.value": "{part}: hindi mabasa ang pangalan, kulay o kapal"
 }

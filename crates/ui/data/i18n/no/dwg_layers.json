@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Kotemerker",
  "dwg_layers.part.schedules": "Skjemaer",
  "dwg_layers.part.detail": "Detaljer og fargefyll",
- "dwg_layers.part.notes": "Notater"
+ "dwg_layers.part.notes": "Notater",
+ "dwg_layers.note_colors": "Grå fyll får også lagets farge. Linjer og fyll som er farget i en visning, beholder sin egen.",
+ "dwg_layers.unreadable": "Prosjektets lagtabell kan ikke leses, så standardlagene ble brukt. For å erstatte den, åpne Arksett, DWG-lag og trykk Lagre.",
+ "dwg_layers.err.size": "Lagfilen er større enn {max} KB",
+ "dwg_layers.err.format": "Dette er ikke en lagfil",
+ "dwg_layers.err.version": "Dette programmet leser ikke versjon {version} av lagfilen",
+ "dwg_layers.err.part": "Rad {row}: det finnes ingen tegningsdel {part}",
+ "dwg_layers.err.value": "{part}: navnet, fargen eller linjetykkelsen kan ikke leses"
 }

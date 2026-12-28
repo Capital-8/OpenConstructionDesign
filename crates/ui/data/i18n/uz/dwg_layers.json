@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Sath belgilari",
  "dwg_layers.part.schedules": "Spetsifikatsiyalar",
  "dwg_layers.part.detail": "Tugunlar va rangli to‘ldirishlar",
- "dwg_layers.part.notes": "Izohlar"
+ "dwg_layers.part.notes": "Izohlar",
+ "dwg_layers.note_colors": "Kulrang to‘ldirishlar ham qatlam rangini oladi. Ko‘rinishda bo‘yalgan chiziq va to‘ldirishlar o‘z rangini saqlaydi.",
+ "dwg_layers.unreadable": "Bu loyihaning qatlamlar jadvalini o‘qib bo‘lmaydi, shuning uchun standart qatlamlar ishlatildi. Uni almashtirish uchun Varaq to'plamlari, DWG qatlamlari oynasini ochib, Saqlash tugmasini bosing.",
+ "dwg_layers.err.size": "Qatlamlar fayli {max} KB dan katta",
+ "dwg_layers.err.format": "Bu qatlamlar fayli emas",
+ "dwg_layers.err.version": "Bu dastur qatlamlar faylining {version} versiyasini o‘qimaydi",
+ "dwg_layers.err.part": "{row}-qator: chizmaning {part} qismi yo‘q",
+ "dwg_layers.err.value": "{part}: nom, rang yoki qalinlikni o‘qib bo‘lmaydi"
 }
