@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Rise of any step at most 200 mm (170 mm where Part S accessibility applies)."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Going of a tread at least 250 mm; going plus twice the rise between 570 and 650 mm."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.tread"
@@ -97,6 +99,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Escape routes for up to 100 persons need 1000 mm width, rising with occupant numbers; Part M absolute stair minimum is 750 mm, Part S 900 mm."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.sw"
@@ -128,6 +131,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "General stairway width at least 750 mm between enclosing walls or balustrades."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.house.sw"
@@ -166,6 +170,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Bedrooms need 2.4 m over at least 6 m2; other dwelling habitable rooms 2.4 m over 70 percent of floor and 2.1 m elsewhere."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.res.h"
@@ -201,6 +206,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Habitable rooms not otherwise listed, which covers office rooms, need 2.4 m; passages 2.1 m."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.off.h"
@@ -237,6 +243,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Clear walking width of an accessible route at least 900 mm; passing spaces 1.5 x 1.5 m at 5 m intervals where narrower than 1.5 m."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.acc.corr"
@@ -270,6 +277,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Beyond 45 m to the nearest escape door a second escape route with emergency route is required; emergency routes allow 45 m, or 60 m with life-safety sprinklers."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.egr.res"
@@ -302,6 +310,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Same 45 m rule applies to all occupancies including offices; 60 m with life-safety sprinklers and protected walls."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.egr.off"
@@ -336,6 +345,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Window opening area at least a tenth of room floor area in buildings other than small category-1 F2/H3/H4 buildings (minimum 0.2 m2)."
    },
+   "status": "paid",
    "verified": true,
    "severity": "error",
    "id": "za.day"

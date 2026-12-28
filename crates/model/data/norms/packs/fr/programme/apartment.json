@@ -42,6 +42,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "decret2002-120",
+   "status": "unconfirmed",
    "clause": "art. 4 typical flat programme",
    "verified": false
   },
@@ -89,6 +90,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "decret2002-120",
+   "status": "unconfirmed",
    "clause": "art. 4 typical flat programme",
    "verified": false
   },
@@ -146,6 +148,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "decret2002-120",
+   "status": "unconfirmed",
    "clause": "art. 4 typical flat programme",
    "verified": false
   },
@@ -208,6 +211,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "decret2002-120",
+   "status": "unconfirmed",
    "clause": "art. 4 typical flat programme",
    "verified": false
   }

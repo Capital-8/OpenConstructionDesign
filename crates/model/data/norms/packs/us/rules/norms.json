@@ -26,6 +26,7 @@
     "clause": "R311.7.5.1 riser height as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.res.riser"
@@ -56,6 +57,7 @@
     "clause": "R311.7.5.2 tread depth as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.res.tread"
@@ -86,6 +88,7 @@
     "clause": "R311.7.1 stair width as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.res.sw"
@@ -114,6 +117,7 @@
     "clause": "1011.5.2 riser height as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.off.riser"
@@ -142,6 +146,7 @@
     "clause": "1011.5.2 tread depth as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.off.tread"
@@ -170,6 +175,7 @@
     "clause": "1011.2 stair width, 36 in where occupant load is below 50 as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.off.sw"
@@ -203,6 +209,7 @@
     "clause": "R311.6 hallway width as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.res.corr"
@@ -234,6 +241,7 @@
     "clause": "1020.2 corridor width, 36 in where occupant load is below 50 as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.off.corr"
@@ -268,6 +276,7 @@
     "url": "https://www.ada.gov/assets/pdfs/2010-design-standards.pdf",
     "edition": "2010"
    },
+   "status": "paid",
    "verified": true,
    "severity": "warning",
    "id": "us.acc.corr"
@@ -303,6 +312,7 @@
     "clause": "R305.1 ceiling height of habitable rooms as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.res.h"
@@ -335,6 +345,7 @@
     "clause": "1208.2 ceiling height of occupiable spaces as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.off.h"
@@ -368,6 +379,7 @@
     "clause": "R304.1 habitable room area as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.bed.a"
@@ -401,6 +413,7 @@
     "clause": "R304.1 habitable room area as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.liv.a"
@@ -434,6 +447,7 @@
     "clause": "R304.2 minimum room dimension as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.bed.w"
@@ -467,6 +481,7 @@
     "clause": "R304.2 minimum room dimension as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.liv.w"
@@ -498,6 +513,7 @@
     "clause": "Table 1004.5 business occupant load factor (gross floor area per person)",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.off.a"
@@ -529,6 +545,7 @@
     "clause": "Table 1017.2 group R, sprinklered as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.egr.res"
@@ -558,6 +575,7 @@
     "clause": "Table 1017.2 group B, sprinklered as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.egr.off"
@@ -590,6 +608,7 @@
     "clause": "R303.1 glazing 8 % of floor area as-adopted by the state or city",
     "note": "official text not reachable in this session (publisher site blocked)"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.day"
@@ -631,6 +650,7 @@
     "clause": "1011.5.2",
     "note": "value as in the pack dimension, clause not re-read in this pass"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.stair.riser_min"
@@ -655,6 +675,7 @@
     "clause": "1011.3",
     "note": "value as in the pack dimension, clause not re-read in this pass"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.stair.headroom"
@@ -679,6 +700,7 @@
     "clause": "1010.1.1",
     "note": "value as in the pack dimension, clause not re-read in this pass"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "us.door.height"

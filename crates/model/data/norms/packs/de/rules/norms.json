@@ -26,6 +26,7 @@
     "clause": "4.5(4), table 4: riser 14 to 19 cm",
     "note": "workplace rule, used here as guidance for other buildings"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.res.riser"
@@ -56,6 +57,7 @@
     "clause": "4.5(4), table 4: tread 26 to 32 cm",
     "note": "workplace rule, used here as guidance for other buildings"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.res.tread"
@@ -85,6 +87,7 @@
     "clause": "par. 36(5): usable width of necessary stairs at least 1 m",
     "note": "text of the 2000 act (official act, UrhG par. 5), since replaced; check the code of the state"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.res.sw"
@@ -113,6 +116,7 @@
     "clause": "par. 36(5): 0.8 m in houses with up to two dwellings",
     "note": "text of the 2000 act (official act, UrhG par. 5), since replaced; check the code of the state"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.stair.sw_house"
@@ -141,6 +145,7 @@
     "clause": "4.5(4), riser 14 to 19 cm",
     "note": "read 2026-11-13: baua.de ASR A1.8 (Mar 2022, amended GMBl 2024 p.412), unofficial text"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.off.riser"
@@ -169,6 +174,7 @@
     "clause": "4.5(4), tread 26 to 32 cm",
     "note": "read 2026-11-13: baua.de ASR A1.8 (Mar 2022, amended GMBl 2024 p.412), unofficial text"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.off.tread"
@@ -197,6 +203,7 @@
     "clause": "stairs, flight width",
     "note": "baua.de returns HTTP 403; value matches an unofficial copy of the ASR text (marked inoffizieller Text), not accepted as primary"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.off.sw"
@@ -225,6 +232,7 @@
     "clause": "4.5(4), stride length 2s+a of 59 to 65 cm",
     "note": "read 2026-11-13: baua.de ASR A1.8 (Mar 2022, amended GMBl 2024 p.412), unofficial text"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.step"
@@ -256,6 +264,7 @@
     "clause": "traffic routes, width by number of users",
     "note": "baua.de returns HTTP 403; value matches an unofficial copy of the ASR text (marked inoffizieller Text), not accepted as primary"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.off.corr"
@@ -289,6 +298,7 @@
     "clause": "par. 52(4): corridors at least 1.50 m wide",
     "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "de.acc.corr"
@@ -323,6 +333,7 @@
     "doc": "mbo2022",
     "clause": "par. 47(1) clear height of habitable rooms"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "de.res.h"
@@ -355,6 +366,7 @@
     "clause": "6(2), clear height at least 2.50 m up to 50 m2",
     "note": "read 2026-11-13: baua.de ASR A1.2 (Sep 2013, amended GMBl 2022 p.241), unofficial text"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.off.h"
@@ -386,6 +398,7 @@
     "clause": "5(3), at least 8 m2 for one workplace",
     "note": "read 2026-11-13: baua.de ASR A1.2 (Sep 2013, amended GMBl 2022 p.241), unofficial text"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.off.a"
@@ -418,6 +431,7 @@
     "url": "https://bauministerkonferenz.de/Dokumente/42323530.pdf",
     "edition": "2020 (MBO Nov 2002, amended 25.09.2020)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.egr.res"
@@ -447,6 +461,7 @@
     "clause": "5(2) no. 1, main escape route up to 35 m",
     "note": "read 2026-11-13: baua.de ASR A2.3 (PDF dated 2024-10-29), unofficial text"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.egr.off"
@@ -480,6 +495,7 @@
     "url": "https://bauministerkonferenz.de/Dokumente/42323530.pdf",
     "edition": "2020 (MBO Nov 2002, amended 25.09.2020)"
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "de.day"

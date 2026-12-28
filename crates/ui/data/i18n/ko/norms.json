@@ -7,6 +7,7 @@
  "norms.run_again": "다시 실행",
  "norms.never": "아직 규정 검사를 실행하지 않았습니다.",
  "norms.clean": "{n}개 규칙 중 위반된 규칙이 없습니다.",
+ "norms.unconfirmed": "미확인 수치를 쓰는 규칙(출처와 대조하지 않음): {n}개. 통과로 보지 않으니 확인하세요.",
  "norms.filter.error": "오류",
  "norms.filter.warning": "경고",
  "norms.filter.info": "참고",

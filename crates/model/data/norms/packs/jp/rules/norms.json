@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "For stairs serving upper floors with over 200 m2 of habitable rooms (typical shared apartment stairs): riser at most 20 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.riser"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Same row: tread at least 24 cm (21 cm in row 4)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.tread"
@@ -95,6 +97,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Same row: stair and landing width at least 120 cm (75 cm in row 4)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.sw"
@@ -126,6 +129,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs inside a dwelling (not shared apartment stairs) may have risers up to 23 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.house.riser"
@@ -157,6 +161,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Stairs inside a dwelling may have treads as small as 15 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.house.tread"
@@ -188,6 +193,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Dwelling stairs fall in the general row: width at least 75 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.house.sw"
@@ -226,6 +232,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Habitable rooms need a ceiling height of at least 2.1 m (average where the ceiling varies)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.res.h"
@@ -261,6 +268,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "The same 2.1 m applies to any habitable room including offices; occupational health rules may demand more."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.off.h"
@@ -297,6 +305,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Corridors on the accessible route need a clear width of at least 120 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.acc.corr"
@@ -330,6 +339,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Walking distance from a room in an apartment/hotel type use to a direct stair; 50 m when main structure is fire-resistant/quasi-fire-resistant/noncombustible, else 30 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.egr.res"
@@ -362,6 +372,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Same limit for general rooms such as offices: 50 m with fire-rated or noncombustible structure, 40 m otherwise; plus 10 m with quasi-noncombustible finishes (Art. 120 para 2)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.egr.off"
@@ -396,6 +407,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Effective daylight opening area must be at least one seventh of the floor area of dwelling living rooms; it is effective area, not nominal glazing."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "jp.day"
