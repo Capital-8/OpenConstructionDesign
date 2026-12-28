@@ -111,7 +111,7 @@ fn a_part_and_a_member_lead_to_the_joint() {
     let (ed, conn, beam) = frame();
     let mut a = app(ed);
     let ctx = ddc_ui::theme::headless_ctx();
-    let title = tr("joint.title", &[]);
+    let title = tr("joint.title", &[]).to_uppercase();
     a.ed.selection = vec![];
     assert!(!draw(&ctx, &mut a).contains(&title));
     let part = a.ed.model.steel_conn_parts(conn).unwrap()[0];
