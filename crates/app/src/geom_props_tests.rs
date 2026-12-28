@@ -938,6 +938,7 @@ fn commit_skipped_when_text_unchanged() {
 
 #[test]
 fn multi_num_field_reads_the_ui_decimal_mark() {
+    use crate::ui_kit::read_plain as parse_num_mark;
     use crate::units::DecimalMark::{Comma as RU, Point as EN};
     assert_eq!(parse_num_mark("1,000 mm", "mm", EN), Some(1000.0));
     assert_eq!(parse_num_mark("1,000.5", "mm", EN), Some(1000.5));

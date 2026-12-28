@@ -174,7 +174,7 @@ pub struct Big {
     /// How many times the plan index was rebuilt.
     pub plan_builds: std::sync::atomic::AtomicUsize,
     /// Property field buffers of the selected run.
-    pub(crate) edit: Option<(i64, [String; 6])>,
+    pub(crate) edit: Option<(i64, [String; 2])>,
     pub timing: Timing,
     /// Meshes the scene draws as cache instances (`edit3d::mesh_inst`): the provider skips them.
     pub instanced_meshes: std::collections::HashSet<i64>,
@@ -1123,19 +1123,16 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         .map_or(0.0, |l| l.2);
     let (w, h) = spec.section.shape.wh();
     let round = matches!(spec.section.shape, MepShape::Round { .. });
-    if ed.big.edit.as_ref().is_none_or(|e| e.0 != id) {
-        let f = |x: f64| crate::units::edit_length(x, u);
-        let rel = ddc_model::start_z(&spec) - lvl_z;
-        let end = spec.points.last().map_or(0.0, |p| p.2) - lvl_z;
-        let pct = ddc_ui::widgets::field::format_number(
-            ddc_model::run_slope_pct(&spec),
-            2,
-            ddc_ui::widgets::NumberFormat::for_lang(lang),
-        );
-        ed.big.edit = Some((
-            id,
-            [f(w), f(h), f(spec.section.insulation), f(rel), pct, f(end)],
-        ));
+    let rel = ddc_model::start_z(&spec) - lvl_z;
+    let end = spec.points.last().map_or(0.0, |p| p.2) - lvl_z;
+    let pct = ddc_ui::widgets::field::format_number(
+        ddc_model::run_slope_pct(&spec),
+        2,
+        ddc_ui::widgets::NumberFormat::for_lang(lang),
+    );
+    // [typed, stored]: undo or an edit elsewhere drops the typed text
+    if ed.big.edit.as_ref().is_none_or(|e| e.0 != id || e.1[1] != pct) {
+        ed.big.edit = Some((id, [pct.clone(), pct]));
     }
     let systems: Vec<ddc_model::MepSystem> = ed
         .model
@@ -1181,11 +1178,17 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                 });
             });
             let tip = &t("mep3d.tip");
-            let [bw, bh, bi, bz, bs, be] = buf;
-            if let Some(x) = ui_kit::kv_length(ui, &t("geom.z_start"), bz, u, &t("mep.panel.start_tip")) {
+            let [bs, _] = buf;
+            let un = crate::units::unit_label(u);
+            let max = crate::units::MAX_LEN;
+            let len = |ui: &mut egui::Ui, k: &str, v: f64, lo: f64, tip: &str| {
+                let salt = egui::Id::new(("mep_run_len", id, k));
+                ui_kit::kv_opt(ui, salt, &t(k), Some(v), ui_kit::NumKind::Len(u), lo, max, un, tip, "")
+            };
+            if let Some(x) = len(ui, "geom.z_start", rel, -max, &t("mep.panel.start_tip")) {
                 pick(ddc_model::with_elevation(&spec, lvl_z + x), &mut commit, &mut refused, &rejected);
             }
-            if let Some(x) = ui_kit::kv_length(ui, &t("geom.z_end"), be, u, &t("mep.panel.end_tip")) {
+            if let Some(x) = len(ui, "geom.z_end", end, -max, &t("mep.panel.end_tip")) {
                 pick(ddc_model::with_run_end_z(&spec, lvl_z + x), &mut commit, &mut refused, &rejected);
             }
             let slope_err = t(SLOPE_ERR);
@@ -1266,7 +1269,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
             let mut s = spec.clone();
             s.slope = 0.0;
             if round {
-                if let Some(d) = ui_kit::kv_length(ui, &t("mep3d.diameter"), bw, u, tip) {
+                if let Some(d) = len(ui, "mep3d.diameter", w, 0.001, tip) {
                     s.section.shape = MepShape::Round { d };
                     s.dn = None;
                     commit = Some(s.clone());
@@ -1276,22 +1279,18 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                     MepShape::Oval { .. } => MepShape::Oval { w, h },
                     _ => MepShape::Rect { w, h },
                 };
-                if let Some(x) = ui_kit::kv_length(ui, &t("mep3d.width"), bw, u, tip) {
+                if let Some(x) = len(ui, "mep3d.width", w, 0.001, tip) {
                     s.section.shape = mk(x, h);
                     commit = Some(s.clone());
                 }
-                if let Some(y) = ui_kit::kv_length(ui, &t("mep3d.height"), bh, u, tip) {
+                if let Some(y) = len(ui, "mep3d.height", h, 0.001, tip) {
                     s.section.shape = mk(w, y);
                     commit = Some(s.clone());
                 }
             }
-            if let Some(x) = ui_kit::kv_length(ui, &t("mep3d.insulation"), bi, u, tip) {
-                if x < 0.0 {
-                    refused = Some(t("mep.err.insulation"));
-                } else {
-                    s.section.insulation = x;
-                    commit = Some(s);
-                }
+            if let Some(x) = len(ui, "mep3d.insulation", spec.section.insulation, 0.0, tip) {
+                s.section.insulation = x;
+                commit = Some(s);
             }
         });
         if reset {

@@ -36,9 +36,6 @@ pub struct LaneC {
     pub query: String,
     /// Multi-selection category in properties.
     pub multi_cat: Option<&'static str>,
-    /// Multi-selection height buffer: (id set, text).
-    pub multi_h: Option<(Vec<i64>, String)>,
-    pub multi_o: Option<(Vec<i64>, [String; 3])>,
     /// Expand tree groups (demo/search).
     pub expand: bool,
     /// Tree nodes expanded by the user.
@@ -594,8 +591,6 @@ pub(crate) fn on_model_reset() {
     with(|s| {
         s.type_dlg = None;
         s.params = None;
-        s.multi_h = None;
-        s.multi_o = None;
         s.drafts_memo = None;
     });
 }
