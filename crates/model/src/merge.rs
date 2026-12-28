@@ -156,6 +156,8 @@ pub struct MergeReport {
     /// they stayed as they were here.
     pub settings: usize,
     pub settings_left: usize,
+    /// Areas of the colleague's scheme left out over areas of the same scheme here.
+    pub areas_left: usize,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {

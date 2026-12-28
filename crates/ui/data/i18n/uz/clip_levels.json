@@ -9,5 +9,6 @@
  "clip.why.refs": "O'lchov o'lchaydigan elementlarga muhtoj: ularni u bilan birga nusxalang",
  "clip.why.rooms": "Zona bu xonalar ro'yxati: uning xonalarini u bilan birga nusxalang",
  "clip.why.same_level": "Elementlar allaqachon shu qavatda: boshqasini tanlang",
- "clip.why.view": "Kesim yoki varaqning izohi o'z ko'rinishida qoladi"
+ "clip.why.view": "Kesim yoki varaqning izohi o'z ko'rinishida qoladi",
+ "clip.why.area": "O‘sha sxemaning boshqa maydoni ustiga tushadigan maydonlar qoldirildi"
 }

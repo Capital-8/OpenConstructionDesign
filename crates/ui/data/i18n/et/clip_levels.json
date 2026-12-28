@@ -9,5 +9,6 @@
  "clip.why.refs": "Mõõtmine vajab elemente, mida ta mõõdab: kopeeri need koos sellega",
  "clip.why.rooms": "Tsoon on ruumide loend: kopeeri ruumid koos sellega",
  "clip.why.same_level": "Elemendid on juba sellel korrusel: vali teine",
- "clip.why.view": "Lõike või joonislehe märkus jääb oma vaatesse"
+ "clip.why.view": "Lõike või joonislehe märkus jääb oma vaatesse",
+ "clip.why.area": "Alad, mis kattuksid sama skeemi teise alaga, jäeti välja"
 }

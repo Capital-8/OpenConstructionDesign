@@ -1,4 +1,5 @@
 {
+ "clip.why.area": "Pominięto obszary, które nałożyłyby się na inny obszar tego samego schematu",
  "clip.why.axis": "Oś analityczna podąża za swoim elementem: skopiuj element",
  "clip.why.height": "Wysokość terenu nie jest znana: skopiuj go ponownie",
  "clip.why.host": "Element należy do swojego elementu nadrzędnego: skopiuj go razem z nim",
