@@ -28,9 +28,10 @@ pub fn tool_key(ed: &Editor) -> Option<String> {
 pub fn track(app: &mut EditorApp) {
     let k = tool_key(&app.ed);
     if k != app.quick.tool_was && k.is_some() {
-        if app.section.is_some() {
-            app.section = None;
-        }
+        // the tool draws in the plan or in 3D: nothing else may stay over them
+        crate::sheet_view::deactivate();
+        crate::drafting_view::deactivate();
+        app.section = None;
         restore(&mut app.ed, &app.quick.ux);
     }
     app.quick.tool_was = k;
