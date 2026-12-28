@@ -809,6 +809,17 @@ impl Model {
 
     /// Saves a project rule; the same id replaces the earlier one.
     pub fn save_rule(&mut self, r: &RuleDef) -> Result<(), Error> {
+        let text = self.rules_with(r)?;
+        self.policy_op("check_rule", KEY_RULES, &text)
+    }
+
+    /// The same with no journal entry, for a scratch copy that rolls its journal back on a replan.
+    pub fn save_rule_in_copy(&self, r: &RuleDef) -> Result<(), Error> {
+        let text = self.rules_with(r)?;
+        self.set_ai_policy(KEY_RULES, &text)
+    }
+
+    fn rules_with(&self, r: &RuleDef) -> Result<String, Error> {
         if r.id.is_empty() {
             return bad("empty id");
         }
@@ -820,8 +831,7 @@ impl Model {
             Some(o) => *o = r.clone(),
             None => list.push(r.clone()),
         }
-        let text = J::Array(list.iter().map(rule_json).collect()).to_string();
-        self.policy_op("check_rule", KEY_RULES, &text)
+        Ok(J::Array(list.iter().map(rule_json).collect()).to_string())
     }
 }
 
