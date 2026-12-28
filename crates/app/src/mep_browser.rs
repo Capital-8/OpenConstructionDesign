@@ -407,15 +407,15 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
     let unit = flow.name(cat);
     ui.label(RichText::new(&c.name).strong());
     let qty = |v: f64| match cx.units {
-        Units::Metric => format!("{v:.*}", flow.decimals),
+        Units::Metric => crate::units::fmt_num_lang(v, flow.decimals, cat.lang),
         Units::Imperial => flow.num(v, cat.lang),
     };
     let speed_text = |v: f64| match cx.units {
-        Units::Metric => format!("{v:.1}"),
+        Units::Metric => crate::units::fmt_num_lang(v, 1, cat.lang),
         Units::Imperial => speed.num(v, cat.lang),
     };
     let length_text = |v: f64, d: usize| match cx.units {
-        Units::Metric => format!("{v:.d$}"),
+        Units::Metric => crate::units::fmt_num_lang(v, d, cat.lang),
         Units::Imperial => fmt_len(v, cx.units, cx.ru),
     };
     let (summary, length_col) = match cx.units {
@@ -824,5 +824,15 @@ mod tests {
         let c = Catalog::new(Lang::Ru);
         let body = c.tf("mep_browser.delete.body", &[("name", "S1"), ("n", "3")]);
         assert!(body.contains("S1") && body.contains('3'));
+    }
+}
+
+#[cfg(test)]
+mod number_tests {
+    #[test]
+    fn mep_figures_use_the_decimal_mark_of_the_language() {
+        assert_eq!(crate::units::fmt_num_lang(12.5, 1, ddc_ui::Lang::De), "12,5");
+        let src = include_str!("mep_browser.rs").split("#[cfg(test)]").next().unwrap();
+        assert!(!src.contains("format!(\"{v:."), "a figure in this panel skips the language's number style");
     }
 }
