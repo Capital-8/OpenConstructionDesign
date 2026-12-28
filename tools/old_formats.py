@@ -30,6 +30,8 @@ door{wall = south, at = 2}
 window{wall = north, at = 3}
 room{at = vec3(5, 3, 0), name = "Living", number = "101"}
 """
+# up to 1.5.0-preview.1 a wall takes from/to
+HOUSE_LUA_OLD = HOUSE_LUA.replace("wall{a = ", "wall{from = ").replace(", b = vec3(x1", ", to = vec3(x1")
 # a release opens an IFC only to run a script on it: one small solid aside
 MARKER_LUA = """
 part("marker", extrude({{0, 0}, {1, 0}, {1, 1}, {0, 1}}, vec3(20, 0, 0), vec3(20, 0, 1)), "concrete #cccccc")
@@ -39,7 +41,7 @@ STEPS = [
                      "doors": [{"wall_side": "south"}], "windows": [{"wall_side": "north"}]}),
     ("create_elements", {"title": "Floor", "cat": "floor",
                          "items": [{"outer": [[0, 0], [10, 0], [10, 6], [0, 6]]}]}),
-    ("create_drawing_set", {}),
+    ("create_drawing_set", {"title": "Sheets"}),
 ]
 
 
@@ -137,7 +139,7 @@ def back(out, tag, new):
         must([new, "run", "--new", Path("examples/family_house.lua").resolve(), "--out", work / "a.ddc"])
         _, floor = STEPS[1]
         must([new, "tool", "create_elements", json.dumps(floor), "--project", work / "a.ddc", "--out", work / "b.ddc"])
-        must([new, "tool", "create_drawing_set", "{}", "--project", work / "b.ddc", "--out", sample])
+        must([new, "tool", "create_drawing_set", json.dumps(STEPS[2][1]), "--project", work / "b.ddc", "--out", sample])
         old = program(tag, work, log)
         if old is None:
             sys.exit(f"{tag}: no program")
@@ -166,6 +168,57 @@ def back(out, tag, new):
         return 1 if wrong else 0
 
 
+def write_manifest(out, rows):
+    head = ["file", "release", "route", "format", *TABLES, "wall_volume"]
+    (out / "manifest.tsv").write_text("".join("\t".join(str(c) for c in r) + "\n" for r in [head, *rows]))
+
+
+def by_tool(ddc, tag, d, empty, log):
+    """The file the tools of a release write, when they give it walls."""
+    last = d / "0.ddc"
+    run([ddc, "new", last], log)
+    for i, (name, args) in enumerate(STEPS, 1):
+        nxt = d / f"{i}.ddc"
+        ok, _ = run([ddc, "tool", name, json.dumps(args), "--project", last, "--out", nxt], log)
+        if ok and nxt.is_file():
+            last = nxt
+        else:
+            empty.append(f"{tag}: {name} refused")
+    return last if last.name != "0.ddc" and figures(last)[1] else None
+
+
+def one(tag, work, out, ifc, rows, empty, log):
+    ddc = program(tag, work, log)
+    if ddc is None:
+        empty.append(f"{tag}: no program")
+        return
+    _, help_text = run([ddc, "--help"], log)
+    d = work / tag
+    target = d / f"house_{tag}.ddc"
+    route = None
+    if "ddc tool " in help_text:
+        made = by_tool(ddc, tag, d, empty, log)
+        if made:
+            made.rename(target)
+            route = "tool"
+    if route is None and "run --new" in help_text:
+        for script in ("house.lua", "house_old.lua"):
+            ok, _ = run([ddc, "run", "--new", work / script, "--out", target], log)
+            if ok and figures(target)[1]:
+                route = "script"
+                break
+            target.unlink(missing_ok=True)
+    if route:
+        keep(target, tag, route, out, rows)
+    if ifc.is_file():
+        second = d / f"ifc_{tag}.ddc"
+        ok, _ = run([ddc, "run", ifc, work / "marker.lua", "--out", second], log)
+        if ok and figures(second)[1]:
+            keep(second, tag, "ifc", out, rows)
+    elif route:
+        run([ddc, "open", target, "--export", "ifc", ifc], log)
+
+
 def main():
     out = Path(sys.argv[1]).resolve()
     work = out.parent / "old_formats_work"
@@ -173,50 +226,23 @@ def main():
     work.mkdir()
     (work / "house.lua").write_text(HOUSE_LUA)
     (work / "marker.lua").write_text(MARKER_LUA)
+    (work / "house_old.lua").write_text(HOUSE_LUA_OLD)
     ifc = work / "house.ifc"
     rows, empty = [], []
     log = (out / "log.txt").open("w")
     for tag in sys.argv[2:]:
         log.write(f"== {tag}\n")
-        ddc = program(tag, work, log)
-        if ddc is None:
-            empty.append(f"{tag}: no program")
-            continue
-        _, help_text = run([ddc, "--help"], log)
-        d = work / tag
         made = len(rows)
-        target = d / f"house_{tag}.ddc"
-        if "ddc tool " in help_text:
-            last = d / "0.ddc"
-            ok, _ = run([ddc, "new", last], log)
-            for i, (name, args) in enumerate(STEPS, 1):
-                nxt = d / f"{i}.ddc"
-                ok, _ = run([ddc, "tool", name, json.dumps(args), "--project", last, "--out", nxt], log)
-                if ok and nxt.is_file():
-                    last = nxt
-                else:
-                    empty.append(f"{tag}: {name} refused")
-            if last.name != "0.ddc":
-                last.rename(target)
-                keep(target, tag, "tool", out, rows)
-        elif "run --new" in help_text:
-            ok, _ = run([ddc, "run", "--new", work / "house.lua", "--out", target], log)
-            if ok:
-                keep(target, tag, "script", out, rows)
-        if not ifc.is_file() and target.is_file():
-            run([ddc, "open", target, "--export", "ifc", ifc], log)
-        elif ifc.is_file():
-            second = d / f"ifc_{tag}.ddc"
-            ok, _ = run([ddc, "run", ifc, work / "marker.lua", "--out", second], log)
-            if ok:
-                keep(second, tag, "ifc", out, rows)
+        # one broken release must not lose the files of the others
+        try:
+            one(tag, work, out, ifc, rows, empty, log)
+        except Exception as e:
+            empty.append(f"{tag}: {e!r}")
         if len(rows) == made:
             empty.append(f"{tag}: no file written")
-    head = ["file", "release", "route", "format", *TABLES, "wall_volume"]
-    text = "".join("\t".join(str(c) for c in r) + "\n" for r in [head, *rows])
-    (out / "manifest.tsv").write_text(text)
+        write_manifest(out, rows)
     log.write("\n".join(empty) + "\n")
-    print(text)
+    print((out / "manifest.tsv").read_text())
     print("\n".join(empty))
     return 0 if rows else 1
 
