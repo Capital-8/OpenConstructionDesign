@@ -748,6 +748,20 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::far_note::swapped(a);
 }
 
+/// Caches of the window thread that no window owns: each held a part of the closed project until
+/// the same question was asked about the next one.
+pub(crate) fn forget_shared() {
+    crate::query::forget_rows();
+    crate::ai::rows::forget();
+    crate::ai::qspatial::forget();
+    crate::editor::structx::forget_level_parts();
+    crate::rebar_scene::forget_pick_sets();
+    crate::params_ui::forget_fields();
+    crate::mat_tex::forget_pictures();
+    crate::drawing::pics::forget();
+    crate::drawing::sheets::forget();
+}
+
 /// Plan and 3D views fitted to the model that was just put in: what every way of opening a
 /// model (file, example, the web host's bytes) shows first.
 pub(crate) fn show_whole_model(a: &mut EditorApp) {

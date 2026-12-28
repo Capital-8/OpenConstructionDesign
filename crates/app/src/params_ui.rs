@@ -118,6 +118,11 @@ thread_local! {
     static BUF: RefCell<HashMap<(i64, &'static str, i64), (String, String)>> = RefCell::new(HashMap::new());
 }
 
+/// Another project: its elements carry the same ids, so no typed text may wait for them.
+pub(crate) fn forget_fields() {
+    BUF.with(|b| *b.borrow_mut() = HashMap::new());
+}
+
 #[cfg(test)]
 thread_local! {
     /// Rects drawn in the last frame, by tag (category key or "save"), for the layout tests.
