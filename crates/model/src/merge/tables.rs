@@ -135,6 +135,7 @@ pub(crate) fn skipped(n: &str) -> bool {
                 | "solid_cut"
                 | "host_cut"
                 | "comp_lean"
+                | "host_cut_reveal"
                 | "opening_shape"
                 | "solid_base"
                 | "shaft_cut"
