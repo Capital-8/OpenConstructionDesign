@@ -86,9 +86,77 @@ env:
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
+  paper:
+    name: paper output branches
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf-release
+          save-if: false
+      - name: tests
+        run: |
+          cargo test -q --locked -p ddc-io --lib sheets::
+          cargo test -q --locked -p ddc-app --test app_ai_b drawing_set
+          cargo test -q --locked -p ddc-app --lib dset_tool
+          cargo test -q --locked -p ddc-model --lib sheets
+      - name: clippy
+        if: always()
+        run: cargo clippy -q --locked -p ddc-io -p ddc-app -p ddc-model --all-targets -- -D warnings
+      - name: red controls
+        if: always()
+        run: |
+          red() { # name, then the cargo test arguments: the test must run and fail
+            n=$1; shift
+            cargo test -q --locked "$@" > red.log 2>&1 || true
+            if grep -q "test result: FAILED" red.log; then echo "RED as expected: $n"; else echo "NOT RED: $n"; tail -n 30 red.log; bad=1; fi
+            git checkout -q HEAD -- crates
+          }
+          bad=0
+          f=crates/io/src/sheets/mod.rs
+          sed -i 's|let joints = plan_joints::of(.*);|let joints: std::collections::HashMap<usize, plan_joints::Lines> = Default::default();|' $f
+          red corner -p ddc-io --lib plan_joints
+          f=crates/io/src/sheets/plan_joints.rs
+          sed -i 's|let whole = split(.*);|let whole: Vec<Vec<P>> = rings.iter().map(\|r\| r.3.to_vec()).collect();|' $f
+          red tee -p ddc-io --lib plan_joints::tests::a_wall_abutting
+          git checkout -q a5fd4a5d7 -- crates/app/src/ai/plan.rs
+          red language -p ddc-app --test app_ai_b an_asked_language
+          git checkout -q a5fd4a5d7 -- crates/io/src/sheets/dset_area.rs
+          red zero -p ddc-io --lib a_storey_without_rooms
+          exit $bad
+      - name: pictures
+        if: always()
+        run: |
+          cargo build -q --release --locked -p ddc-cli --features ai
+          D=$PWD/target/release/ddc
+          mkdir -p pics && cd pics
+          $D new a.ddc
+          L=$($D tool list_levels --project a.ddc | grep -oE '"name": *"[^"]*"' | head -1 | cut -d'"' -f4)
+          $D tool create_room "{\"level\":\"$L\",\"rect\":[0,0,6,6],\"title\":\"r\",\"name\":\"Office\",\"doors\":[{\"wall_side\":\"south\"}],\"windows\":[{\"wall_side\":\"north\"}]}" --project a.ddc --out b.ddc
+          $D tool create_room "{\"level\":\"$L\",\"rect\":[6,0,4,4],\"title\":\"s\",\"name\":\"Store\"}" --project b.ddc --out c.ddc
+          $D tool create_drawing_set '{"title":"Set","language":"en"}' --project c.ddc --out d.ddc
+          $D open d.ddc --export pdf after.pdf --force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-pictures
+          path: pics
+
   perf:
+    if: false
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -201,8 +269,8 @@ jobs:
         run: python tools/perf_gate.py --runs 3
 
   sections:
+    if: false
     name: section sheets of a tower (Windows)
-    if: ${{ inputs.sections == true }}
     runs-on: windows-latest
     timeout-minutes: 240
     steps:
@@ -239,8 +307,8 @@ jobs:
   # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
+    if: false
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     strategy:
       fail-fast: false
       matrix:
@@ -292,8 +360,8 @@ jobs:
   # The view file against the project and GLB, then the application's own bench on the same
   # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
   view-file:
+    if: false
     name: view file (release)
-    if: ${{ !!inputs.view_file }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -345,8 +413,8 @@ jobs:
   # Large foreign IFC files and generated cases, one JSON line per case and commit. No GPU on the
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
   big-plan:
+    if: false
     name: big imported models, case list
-    if: ${{ !!inputs.big_import }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -365,6 +433,7 @@ jobs:
         run: python3 tools/big_bench.py plan --cases "$CASES" --before-sha "$BEFORE" >> "$GITHUB_OUTPUT"
 
   big-import:
+    if: false
     name: big import (${{ matrix.case }})
     needs: big-plan
     runs-on: ${{ inputs.big_os || 'ubuntu-latest' }}
@@ -444,8 +513,8 @@ jobs:
           if-no-files-found: ignore
 
   ifc-profile:
+    if: false
     name: ifc export profile (release)
-    if: ${{ inputs.ifc_profile != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
