@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "立面",
+ "level_props.level.elevation": "レベル高さ",
  "level_props.level.storey": "階高",
  "level_props.level.storey_up": "{name} まで。上のレベルも同じ量だけ移動します。",
  "level_props.level.storey_down": "下のレベル {name} からの寸法です。",
  "level_props.level.storey_none": "寸法の基準になる他のレベルがありません。",
- "level_props.level.storey_bad": "0 より大きい高さを入力してください（例: {ex}）。"
+ "level_props.level.storey_bad": "0 より大きい高さを入力してください（例: {ex}）。",
+ "level_props.level.from": "基準レベル",
+ "level_props.level.zero": "プロジェクトの原点高さ",
+ "level_props.level.from_zero": "プロジェクトの原点高さから {v}",
+ "level_props.level.storey_under": "上のレベル {name} までの寸法です。",
+ "level_props.level.plan_sheet": "平面図シートを作成",
+ "level_props.level.plan_sheet_tip": "新しいレベルの平面図を専用のシートに配置します。元に戻す操作 1 回で両方が取り消されます。",
+ "level_props.sheets.pick": "レベルを 1 つ以上選択してください"
 }

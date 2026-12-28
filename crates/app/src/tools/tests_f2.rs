@@ -831,6 +831,37 @@ fn level_names_follow_the_level_below() {
 }
 
 #[test]
+fn a_level_name_counts_on_only_where_it_counts() {
+    use crate::editor::levels::next_name;
+    let auto = |n: &str| crate::tr("level.auto_name", &[("n", n)]);
+    let cellar = |n: &str| crate::tr("level.auto_below", &[("n", n)]);
+    let at = |ls: &[(&str, f64)], z: f64| {
+        let ls: Vec<_> = ls.iter().enumerate().map(|(i, l)| (i as i64 + 1, l.0.to_string(), l.1)).collect();
+        next_name(&ls, z)
+    };
+    // the number stands behind, in front, or is not a number of a storey at all
+    for (below, want) in [
+        ("Level 1", "Level 2".to_string()),
+        ("L09", "L10".into()),
+        ("1. OG", "2. OG".into()),
+        ("1 floor", "2 floor".into()),
+        ("Block-1", "Block-2".into()),
+        ("1st floor", auto("2")),
+        ("Roof +9.00", auto("2")),
+        ("9.00 roof", auto("2")),
+        ("Ground floor", auto("2")),
+    ] {
+        assert_eq!(at(&[(below, 0.0)], 3.0), want, "above {below}");
+    }
+    // basements: downwards by their own number, and the ground floor starts anew
+    let b1 = cellar("1");
+    assert_eq!(at(&[("Level 1", 0.0)], -2.8), b1);
+    assert_eq!(at(&[(&b1, -2.8), ("Level 1", 0.0)], -5.6), cellar("2"));
+    assert_eq!(at(&[(&b1, -2.8)], 0.0), auto("1"), "not the second basement");
+    assert_eq!(at(&[(&b1, -2.8), ("Ground floor", 0.0)], 3.0), auto("2"), "a basement is no storey");
+}
+
+#[test]
 fn void_is_its_own_category_and_is_picked_by_ray() {
     let mut e = ed();
     walls(&mut e);

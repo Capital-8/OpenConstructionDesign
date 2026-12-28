@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "Höjd",
+ "level_props.level.elevation": "Höjdläge",
  "level_props.level.storey": "Våningshöjd",
  "level_props.level.storey_up": "Upp till {name}. Nivåerna ovanför flyttas lika mycket.",
  "level_props.level.storey_down": "Mätt från {name}, nivån under.",
  "level_props.level.storey_none": "Det finns ingen annan nivå att mäta till.",
- "level_props.level.storey_bad": "Ange en höjd över 0, till exempel {ex}."
+ "level_props.level.storey_bad": "Ange en höjd över 0, till exempel {ex}.",
+ "level_props.level.from": "Referensvåning",
+ "level_props.level.zero": "Projektets nollnivå",
+ "level_props.level.from_zero": "{v} från projektets nollnivå",
+ "level_props.level.storey_under": "Mätt upp till {name}, nivån över.",
+ "level_props.level.plan_sheet": "Skapa ett planblad",
+ "level_props.level.plan_sheet_tip": "Lägger planen för den nya våningen på ett eget blad. En ångring tar bort båda.",
+ "level_props.sheets.pick": "Välj minst en våning"
 }
