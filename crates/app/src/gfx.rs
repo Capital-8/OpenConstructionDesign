@@ -89,9 +89,10 @@ pub fn x_has_dri3() -> Option<bool> {
 }
 
 #[cfg(feature = "gui")]
-/// Linux without Vulkan or in software: a multisampled OpenGL window can stay blank with no error.
-pub fn single_sample_window(linux: bool, pick: Pick) -> bool {
-    linux && (pick.software || pick.backends == wgpu::Backends::GL)
+/// Linux drawing on the processor: a multisampled window can stay blank there with no error. A
+/// graphics card keeps its samples, so its lines stay smooth.
+pub fn single_sample_window(linux: bool, pick: Pick, adapter: &str) -> bool {
+    linux && (pick.software || adapter.contains(", Cpu,"))
 }
 
 #[cfg(feature = "gui")]
@@ -515,11 +516,12 @@ mod tests {
     }
 
     #[test]
-    fn a_linux_window_through_opengl_or_software_has_one_sample() {
-        let p = |backends, software| Pick { backends, software };
-        assert!(single_sample_window(true, p(wgpu::Backends::GL, false)) && single_sample_window(true, p(wgpu::Backends::all(), true)));
-        assert!(!single_sample_window(true, p(wgpu::Backends::VULKAN, false)));
-        assert!(!single_sample_window(false, p(wgpu::Backends::GL, false)));
+    fn only_a_linux_window_drawn_by_the_processor_has_one_sample() {
+        let p = |software| Pick { backends: wgpu::Backends::GL, software };
+        let (cpu, card) = ("llvmpipe (Gl, Cpu, driver  )", "Mesa Intel(R) UHD (Gl, IntegratedGpu, driver  )");
+        assert!(single_sample_window(true, p(false), cpu) && single_sample_window(true, p(true), card));
+        assert!(!single_sample_window(true, p(false), card), "a graphics card keeps smooth lines");
+        assert!(!single_sample_window(false, p(true), cpu));
     }
 
     #[test]

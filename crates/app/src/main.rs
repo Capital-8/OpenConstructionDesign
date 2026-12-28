@@ -549,7 +549,8 @@ fn main() -> Result<(), String> {
             std::env::set_var("DDC_GFX_VIRTUAL", "1");
             return relaunch_safe(&mut log);
         }
-        if gfx::single_sample_window(cfg!(target_os = "linux"), pick) {
+        if gfx::single_sample_window(cfg!(target_os = "linux"), pick, &desc) {
+            log.line("drawing on the processor: the window uses one sample");
             gfx::set_window_samples(1);
         }
         let chosen = gfx::ladder_position(&gfx::recovery_ladder(), pick);
