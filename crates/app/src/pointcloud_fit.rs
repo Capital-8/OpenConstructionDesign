@@ -77,6 +77,8 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
     fn cancel(&mut self) {
         if let Some((k, j)) = self.run.take() {
             j.cancel();
+            // never polled again, so the status bar hears of the end here
+            crate::jobs::record_end(j.title, crate::jobs::Ended::Cancelled, None);
             self.stop = Some((k, true));
         }
     }
@@ -203,6 +205,7 @@ fn counted<'a>(vis: &'a [Entry], ctl: &'a Progress) -> impl Iterator<Item = [f64
 pub fn slice(z0: f64, z1: f64) -> Option<Arc<Slice>> {
     let vis = visible();
     if vis.is_empty() {
+        slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).asked = None;
         return None;
     }
     let key = (crate::pointcloud::rev(), z0.to_bits(), z1.to_bits());
@@ -310,6 +313,7 @@ pub fn floor_heights(vis: &[Entry], ctl: &Progress) -> Vec<f64> {
 pub fn floors() -> Option<Arc<Vec<f64>>> {
     let vis = visible();
     if vis.is_empty() {
+        floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).asked = None;
         return Some(Arc::new(vec![]));
     }
     let rev = crate::pointcloud::rev();
@@ -594,7 +598,9 @@ mod tests {
         clear();
         add(wall(0.0));
         assert!(floors().is_none() && slice(1.0, 1.4).is_none(), "both only started");
+        let _ = crate::jobs::take_end();
         cancel_busy();
+        assert_eq!(crate::jobs::take_end().map(|e| e.ended), Some(crate::jobs::Ended::Cancelled), "the status bar");
         assert!(slice_cancelled() && floors_cancelled());
         assert!(slice(1.0, 1.4).is_none() && floors().is_none() && busy().is_none(), "no restart by itself");
         // another level and back
@@ -607,6 +613,22 @@ mod tests {
         wait(floors);
         assert!(!slice_cancelled() && !floors_cancelled());
         clear();
+    }
+
+    #[test]
+    fn with_no_cloud_left_nothing_is_said_to_be_cancelled() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        assert!(floors().is_none() && slice(1.0, 1.4).is_none(), "both only started");
+        cancel_busy();
+        wait(|| {
+            let _ = (slice(1.0, 1.4), floors());
+            (slice_cancelled() && floors_cancelled()).then_some(())
+        });
+        clear();
+        let _ = (slice(1.0, 1.4), floors());
+        assert!(!slice_cancelled() && !floors_cancelled());
     }
 
     /// The checkbox switched off and on again before anyone polled the cancelled job.
