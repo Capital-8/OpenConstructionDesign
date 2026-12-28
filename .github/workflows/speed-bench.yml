@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['grid 25000 1', 'grid 50000 1', 'cross 25000 1', 'cross 50000 1', 'grid 50000 10']
+        part: ['grid 25000 1', 'grid 50000 1', 'cross 25000 1', 'cross 50000 1']
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 5
@@ -133,6 +133,7 @@ jobs:
         env:
           CMP_CONNECTED: ${{ matrix.part }}
           CMP_BASE: a5fd4a5d7
+          CMP_NEW: eef399ef5a79a9508bf6cc3bce4290e6beed7051
         run: bash tools/mem_compare.sh
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}

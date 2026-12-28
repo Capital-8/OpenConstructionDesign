@@ -12,10 +12,19 @@ for l in sys.stdin:
         print(m["executable"])'
 }
 fix=$(exes "$ROOT" "$ROOT/target")
+cp "$fix" /tmp/cmp/fix.exe; fix=/tmp/cmp/fix.exe
 git worktree add -f "$W/base" $BASE
 cp crates/io/tests/mem_compare.rs "$W/base/crates/io/tests/"
 cp crates/io/src/ifc/patch/mod.rs "$W/base/crates/io/src/ifc/patch/"  # the stage clock, same on both
 base=$(exes "$W/base" "$W/target-base")
+# a third tree, the repair on top of this one
+if [ -n "${CMP_NEW:-}" ]; then
+  git worktree add -f "$W/new" "$CMP_NEW"
+  cp crates/io/tests/mem_compare.rs "$W/new/crates/io/tests/"
+  cp crates/io/src/ifc/patch/mod.rs "$W/new/crates/io/src/ifc/patch/"
+  new=$(exes "$W/new" "$ROOT/target")
+  cp "$new" "$W/new.exe"; new=$W/new.exe
+fi
 run() { # $1 = side, $2 = step, $3 = file it leaves; sets secs and rss
   local exe=$base; [ $1 = fix ] && exe=$fix
   CMP_DIR=${DIR:-$W} CMP_STEP=$2 CMP_OUT=$3 /usr/bin/time -f "%M" -o "$W/rss" \
@@ -29,7 +38,8 @@ connected() {
   DIR=$W/c; mkdir -p "$DIR"; : > mem_compare.txt
   say() { tee -a mem_compare.txt; }
   part() { # $1 = side, $2 = step, $3 = file it leaves: at most 7 minutes, a slower step is a finding
-    local exe=$base s0 rc=0; [ $1 = fix ] && exe=$fix
+    local exe=$base s0 rc=0
+    case $1 in fix) exe=$fix ;; new) exe=$new ;; esac
     s0=$(date +%s)
     CMP_DIR=$DIR CMP_STEP=$2 CMP_OUT=$3 timeout 420 "$exe" --ignored --nocapture --exact cmp_step > "$W/out" 2>&1 || rc=$?
     { grep -o 'CMP .*' "$W/out" || true; } | sed "s/^CMP/$kind $CMP_N x$CMP_FLOORS $1/" | say
@@ -37,10 +47,10 @@ connected() {
     echo "$kind $CMP_N x$CMP_FLOORS $1 $2 STOPPED rc=$rc after $(($(date +%s) - s0)) s" | say; tail -n 5 "$W/out"; return 1
   }
   # one file for both sides; the older build makes it, the newer one can read it
-  part fix connected "$DIR/fix.ddc" || failed=1
+  for side in fix new; do part $side connected "$DIR/$side.ddc" || failed=1; done
   part base connected "$DIR/base.ddc" || return 1
   for step in ops reads rooms perf-export; do
-    for side in base fix; do
+    for side in base fix new; do
       rm -f "$DIR"/edited.run.ddc*; cp "$DIR/base.ddc" "$DIR/edited.run.ddc"
       part $side $step "$DIR/$side.$step.ifc" || true
     done
@@ -51,21 +61,24 @@ connected() {
   cp "$DIR/base.perf-export.ifc" "$DIR/src.ifc"
   part fix import "$DIR/ignored.ddc" || failed=1
   part base import "$DIR/moved.ddc" && part base nudge "$DIR/moved.ddc" || return 1
-  for side in base fix; do
+  for side in base fix new; do
     rm -f "$DIR"/edited.run.ddc*; cp "$DIR/moved.ddc" "$DIR/edited.run.ddc"
     part $side save "$DIR/$side.save.ifc" || true
   done
   same save
 }
-same() { # against another release the text may differ on purpose: only CMP_STRICT makes it a failure
-  local a="$DIR/base.$1.ifc" b="$DIR/fix.$1.ifc"
+same() { # 2.1.3 may write other text on purpose; the repair must write what this tree writes
+  equal base fix $1 || true
+  equal fix new $1 || failed=1
+}
+equal() { # $1, $2 = sides, $3 = step
+  local a="$DIR/$1.$3.ifc" b="$DIR/$2.$3.ifc"
   if [ -s "$a" ] && [ -s "$b" ] && cmp -s <(grep -av '^FILE_NAME' "$a") <(grep -av '^FILE_NAME' "$b"); then
-    echo "$CMP_PROJECT $1: EQUAL, $(wc -l < "$b") lines" | tee -a mem_compare.txt
-  else
-    echo "$CMP_PROJECT $1: DIFFERENT" | tee -a mem_compare.txt
-    diff <(grep -av '^FILE_NAME' "$a") <(grep -av '^FILE_NAME' "$b") | cut -c1-300 | sed -n 1,6p || true
-    [ "${CMP_STRICT:-0}" = 0 ] || failed=1
+    echo "$CMP_PROJECT $3 $1/$2: EQUAL, $(wc -l < "$b") lines" | tee -a mem_compare.txt; return 0
   fi
+  echo "$CMP_PROJECT $3 $1/$2: DIFFERENT" | tee -a mem_compare.txt
+  diff <(grep -av '^FILE_NAME' "$a") <(grep -av '^FILE_NAME' "$b") | cut -c1-300 | sed -n 1,6p || true
+  return 1
 }
 if [ -n "${CMP_CONNECTED:-}" ]; then
   failed=0
