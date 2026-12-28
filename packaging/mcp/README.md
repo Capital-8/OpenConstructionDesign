@@ -1,12 +1,14 @@
 MCP bundle and registry entry. Not published anywhere yet.
 
-Unpack the release archive of one platform, then:
+Unpack the five release archives, then:
 
-    python packaging/mcp/build.py 2.1.3 <unpacked folder> out/ --platform win32
+    python packaging/mcp/build.py 2.1.3 out/ --windows-x64 <dir> --linux-x64 <dir> \
+        --linux-arm64 <dir> --macos-arm64 <dir> --macos-x64 <dir>
 
-`out/` gets the `.mcpb` bundle and `server.json` with its sha256. Attach the bundle to the GitHub
-release first: the registry entry points there. Then publish `server.json` with `mcp-publisher`
-(GitHub sign-in by a member of the organisation). macOS bundles are arm64.
+`out/` gets five `.mcpb` bundles and one `server.json` that lists them. Attach the bundles to the
+GitHub release first: the registry entry points there. Then publish `server.json` with
+`mcp-publisher` (GitHub sign-in by a member of the organisation). A bundle manifest names the system
+but not the processor: take the bundle whose file name matches the machine.
 
 Formats followed:
 
