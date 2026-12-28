@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.datadrivenconstruction/openconstructiondesign",
+  "title": "OpenConstructionDesign",
+  "description": "CAD-BIM editor your AI agent can drive: read and change building models, export IFC.",
+  "version": "{{VERSION}}",
+  "websiteUrl": "https://openconstructiondesign.com",
+  "repository": { "url": "https://github.com/datadrivenconstruction/OpenConstructionDesign", "source": "github" },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v{{VERSION}}/{{ASSET}}",
+      "fileSha256": "{{SHA256}}",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}
