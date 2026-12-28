@@ -220,3 +220,18 @@ fn a_door_and_a_window_get_the_buttons_made_for_them() {
         assert!(!said.contains('.'), "raw key in a refusal: {said}");
     }
 }
+
+#[test]
+fn a_command_names_only_categories_a_selection_can_have() {
+    let a = app();
+    let mut bad = vec![];
+    for c in a.sh.reg.all() {
+        for k in &c.context {
+            let k = k.trim_start_matches('!');
+            if k != "*" && !crate::selection::CATEGORIES.contains(&k) {
+                bad.push(format!("{}: {k}", c.id));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "never shown for these: {bad:?}");
+}
