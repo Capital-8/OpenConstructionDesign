@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} kolmiotonta primitiiviä ohitettu",
  "io.w.compImpNotClosed": "verkot eivät yhdessä ole suljettuja: tilavuus on 0",
  "io.w.compImpFewCorners": "{n} tahkoa, joilla on alle 3 kulmaa",
- "io.w.compImpNotTessellated": "{n} × {type} jäi tesseloimatta"
+ "io.w.compImpNotTessellated": "{n} × {type} jäi tesseloimatta",
+ "io.w.u_typical": "Sisältää tyypillisiä arvoja, tarkista: {materials}"
 }

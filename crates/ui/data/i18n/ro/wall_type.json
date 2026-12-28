@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Introduceți rezistențele superficiale pe care le folosiți; programul nu are valori încorporate.",
  "wall_type.wt.u_missing": "Fără rezultat: lipsește conductivitatea stratului {layers}",
  "wall_type.wt.u_layers": "{u} (doar straturile, fără rezistențe superficiale)",
+ "wall_type.wt.u_typical_col": "Coeficient U: valori tipice, verificați",
  "wall_type.wt.bad_conductivity": "Conductivitatea trebuie să fie un număr peste zero",
  "wall_type.wt.bad_surface": "Rezistența superficială trebuie să fie zero sau mai mare",
  "wall_type.wt.unit_u": "W/(m²·K)",

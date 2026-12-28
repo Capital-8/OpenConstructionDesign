@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "үч бурчтуктары жок {n} примитив өткөрүп жиберилди",
  "io.w.compImpNotClosed": "торчолор биргеликте жабык эмес: көлөмү 0",
  "io.w.compImpFewCorners": "3төн аз бурчу бар {n} грань",
- "io.w.compImpNotTessellated": "{n} × {type} тесселяцияланган жок"
+ "io.w.compImpNotTessellated": "{n} × {type} тесселяцияланган жок",
+ "io.w.u_typical": "Типтүү маанилер бар, текшериңиз: {materials}"
 }

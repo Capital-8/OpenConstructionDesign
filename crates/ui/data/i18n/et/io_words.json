@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} kolmnurkadeta primitiivi jäeti vahele",
  "io.w.compImpNotClosed": "võrgud pole koos suletud: ruumala on 0",
  "io.w.compImpFewCorners": "{n} tahku vähem kui 3 nurgaga",
- "io.w.compImpNotTessellated": "{n} × {type} tesselleerimata"
+ "io.w.compImpNotTessellated": "{n} × {type} tesselleerimata",
+ "io.w.u_typical": "Sisaldab tüüpilisi väärtusi, palun kontrollige: {materials}"
 }

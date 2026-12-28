@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Skriv inn overgangsmotstandene du bruker; programmet har ingen innebygde verdier.",
  "wall_type.wt.u_missing": "Ikke noe resultat: varmeledningsevne mangler for lag {layers}",
  "wall_type.wt.u_layers": "{u} (bare lagene, uten overgangsmotstander)",
+ "wall_type.wt.u_typical_col": "U-verdi: typiske verdier, kontroller",
  "wall_type.wt.bad_conductivity": "Varmeledningsevnen må være et tall over null",
  "wall_type.wt.bad_surface": "Overgangsmotstanden må være null eller mer",
  "wall_type.wt.unit_u": "W/(m²·K)",

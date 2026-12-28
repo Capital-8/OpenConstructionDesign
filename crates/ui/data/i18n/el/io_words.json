@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "παραλείφθηκαν {n} πρωτογενή σχήματα χωρίς τρίγωνα",
  "io.w.compImpNotClosed": "τα πλέγματα δεν είναι κλειστά μεταξύ τους: ο όγκος είναι 0",
  "io.w.compImpFewCorners": "{n} όψεις με λιγότερες από 3 γωνίες",
- "io.w.compImpNotTessellated": "{n} × {type} χωρίς τριγωνοποίηση"
+ "io.w.compImpNotTessellated": "{n} × {type} χωρίς τριγωνοποίηση",
+ "io.w.u_typical": "Περιέχει τυπικές τιμές, ελέγξτε τις: {materials}"
 }

@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Zadejte odpory povrchů, se kterými pracujete; program nemá vestavěné hodnoty.",
  "wall_type.wt.u_missing": "Bez výsledku: chybí vodivost vrstvy {layers}",
  "wall_type.wt.u_layers": "{u} (jen vrstvy, bez odporů povrchů)",
+ "wall_type.wt.u_typical_col": "Hodnota U: typické hodnoty, zkontrolujte",
  "wall_type.wt.bad_conductivity": "Vodivost musí být číslo větší než nula",
  "wall_type.wt.bad_surface": "Odpor povrchu musí být nula nebo více",
  "wall_type.wt.unit_u": "W/(m²·K)",

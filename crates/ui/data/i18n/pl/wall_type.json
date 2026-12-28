@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Podaj opory przejmowania ciepła, z których korzystasz; program nie ma wbudowanych wartości.",
  "wall_type.wt.u_missing": "Brak wyniku: brakuje przewodności warstwy {layers}",
  "wall_type.wt.u_layers": "{u} (same warstwy, bez oporów przejmowania)",
+ "wall_type.wt.u_typical_col": "Współczynnik U: wartości typowe, sprawdź",
  "wall_type.wt.bad_conductivity": "Przewodność musi być liczbą większą od zera",
  "wall_type.wt.bad_surface": "Opór przejmowania musi być równy zero lub większy",
  "wall_type.wt.unit_u": "W/(m²·K)",

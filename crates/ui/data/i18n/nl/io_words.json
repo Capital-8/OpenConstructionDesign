@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitieven zonder driehoeken overgeslagen",
  "io.w.compImpNotClosed": "de meshes zijn samen niet gesloten: het volume is 0",
  "io.w.compImpFewCorners": "{n} vlakken met minder dan 3 hoekpunten",
- "io.w.compImpNotTessellated": "{n} × {type} niet getesselleerd"
+ "io.w.compImpNotTessellated": "{n} × {type} niet getesselleerd",
+ "io.w.u_typical": "Bevat typische waarden, controleer deze: {materials}"
 }

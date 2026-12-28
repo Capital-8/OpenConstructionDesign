@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "已跳过 {n} 个没有三角形的图元",
  "io.w.compImpNotClosed": "这些网格合起来并未闭合：体积为 0",
  "io.w.compImpFewCorners": "有 {n} 个面的顶点少于 3 个",
- "io.w.compImpNotTessellated": "{n} × {type} 未进行三角剖分"
+ "io.w.compImpNotTessellated": "{n} × {type} 未进行三角剖分",
+ "io.w.u_typical": "包含典型值，请核对：{materials}"
 }

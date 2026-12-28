@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "ত্রিভুজবিহীন {n}টি প্রিমিটিভ বাদ দেওয়া হয়েছে",
  "io.w.compImpNotClosed": "মেশগুলো একত্রে বদ্ধ নয়: আয়তন 0",
  "io.w.compImpFewCorners": "3টির কম কোণযুক্ত {n}টি ফেস",
- "io.w.compImpNotTessellated": "{n} × {type} টেসেলেট করা হয়নি"
+ "io.w.compImpNotTessellated": "{n} × {type} টেসেলেট করা হয়নি",
+ "io.w.u_typical": "সাধারণ মান রয়েছে, যাচাই করুন: {materials}"
 }
