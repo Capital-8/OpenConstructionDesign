@@ -456,6 +456,9 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     if let Some(args) = level_update(a) {
         return super::modify_cmds::edit_level(c, &args, cx);
     }
+    if let Some(done) = super::draft_cmds::style_update(c, a, cx) {
+        return done;
+    }
     let target = target_of(c, &a["target"])?;
     let set_arg = a["set"].as_object().ok_or("set must be an object")?;
     if set_arg.is_empty() {
