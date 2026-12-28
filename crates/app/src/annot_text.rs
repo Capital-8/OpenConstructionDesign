@@ -1471,7 +1471,7 @@ struct Paint<'a> {
 }
 
 /// Font size step is a quarter octave: zooming does not fill the atlas with glyphs of every size.
-fn font_step(px: f32) -> f32 {
+pub(crate) fn font_step(px: f32) -> f32 {
     2f32.powf((px.log2() * 4.0).round() / 4.0).min(TEXT_MAX_PX)
 }
 
@@ -1632,7 +1632,8 @@ pub fn draw(
         let col = if chosen.contains(&it.anno.id) {
             t.accent
         } else {
-            t.cut
+            let own = it.anno.dim.as_ref().and_then(|s| s.color);
+            own.map_or(t.cut, |c| Color32::from_rgb(c[0], c[1], c[2]))
         };
         let skip = if it.hatch.1 * pt.mm_px < HATCH_MIN_PX {
             it.hatch.0
@@ -1798,6 +1799,26 @@ pub(crate) fn text_style_name(name: &str) -> String {
     name_of(&cat(), "annot_text.tstyle", name)
 }
 
+/// Name of a text style of `h` mm.
+pub(crate) fn sized_name(h: f64) -> String {
+    crate::tr("dim_style.text_named", &[("h", &crate::units::fmt_num(h, crate::units::decimals_of(h)))])
+}
+
+/// A built-in style is called by its translated name while it has its first size.
+pub(crate) fn text_style_label(s: &ddc_model::TextStyle) -> String {
+    let first = match s.name.as_str() {
+        "text_2_5" | "note_frame" => 2.5,
+        "text_3_5" => 3.5,
+        "text_5" => 5.0,
+        "title_7" => 7.0,
+        _ => return s.name.clone(),
+    };
+    if s.name != "note_frame" && (s.height_mm - first).abs() > 1e-9 {
+        return sized_name(s.height_mm);
+    }
+    crate::tr(&format!("annot_text.tstyle.{}", s.name), &[])
+}
+
 struct Lists {
     text: Vec<(Option<i64>, String)>,
     line: Vec<(Option<i64>, String)>,
@@ -1817,7 +1838,7 @@ fn lists(ed: &Editor, c: &Catalog) -> Lists {
             .text_styles()
             .unwrap_or_default()
             .into_iter()
-            .map(|s| (Some(s.id), name_of(c, "annot_text.tstyle", &s.name))),
+            .map(|s| (Some(s.id), text_style_label(&s))),
     );
     let mut line = vec![dflt()];
     line.extend(

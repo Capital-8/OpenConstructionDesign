@@ -827,6 +827,14 @@ impl EditorApp {
             },
             section_box: self.view.section_box.is_some(),
         };
+        // the selected dimensions of the view that is shown
+        let sel_dims = if crate::sheet_view::active().is_some() {
+            crate::sheet_view::selected_dims()
+        } else if self.section.is_some() {
+            self.sview.selected_dims()
+        } else {
+            self.plan.dims.ids()
+        };
         let mut view_act = None;
         let mut view_below = false;
         let spot = self.place(Which::Props).spot;
@@ -929,6 +937,10 @@ impl EditorApp {
         let picking = self.family_picker(ui, true);
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
+        if crate::dim_style_ui::props(ui, ed, &sel_dims) {
+            ui_kit::hint_footer(ui);
+            return;
+        }
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() && !picking {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {

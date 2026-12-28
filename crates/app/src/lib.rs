@@ -82,6 +82,7 @@ mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
 mod dim_drag;
+mod dim_style_ui;
 mod dim_look;
 mod grip;
 pub(crate) mod joint_preview;
