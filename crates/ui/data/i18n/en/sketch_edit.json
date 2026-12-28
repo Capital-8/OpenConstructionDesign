@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "tag deleted",
  "sketch_edit.tag_all_done": "all elements are already tagged",
  "sketch_edit.tag_all_ok": "tags: {n}",
+ "sketch_edit.arranged": "labels moved: {n}",
  "sketch_edit.tag_all_fail": "tags not placed: {e}",
  "sketch_edit.dims_ok": "dimensions in view: {after} (was {before})",
  "sketch_edit.dims_fail": "dimensions not created: {e}",

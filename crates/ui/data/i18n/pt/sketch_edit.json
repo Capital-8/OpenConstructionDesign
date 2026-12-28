@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "etiqueta excluída",
  "sketch_edit.tag_all_done": "todos os elementos já têm etiqueta",
  "sketch_edit.tag_all_ok": "etiquetas: {n}",
+ "sketch_edit.arranged": "rótulos movidos: {n}",
  "sketch_edit.tag_all_fail": "etiquetas não colocadas: {e}",
  "sketch_edit.dims_ok": "cotas na vista: {after} (eram {before})",
  "sketch_edit.dims_fail": "cotas não criadas: {e}",

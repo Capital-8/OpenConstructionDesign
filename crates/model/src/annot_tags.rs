@@ -344,12 +344,10 @@ fn wall_segs(cx: &mut Ctx, level: i64) -> Result<Vec<(V2, V2, f64)>, Error> {
     Ok(out)
 }
 
-/// Placement without overlaps: the first candidate clear of placed tags and walls; with none
-/// near, a far place with a leader (the third value: a leader is needed).
-fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
-    let (w, h) = tag_size(info.cat, &info.text);
+/// Places next to the host, best first.
+fn near_cands(info: &HostInfo, w: f64, h: f64) -> Vec<V2> {
     let (n, d) = (info.normal, info.along);
-    let cands: Vec<V2> = match info.cat {
+    match info.cat {
         TagCat::Door | TagCat::Window => {
             let k = 0.2 + h / 2.0 + w.max(h) * 0.25;
             let mut v = vec![];
@@ -380,7 +378,14 @@ fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
             v2(0.0, 1.4),
         ],
         TagCat::Comp => vec![v2(0.0, 0.6), v2(0.0, -0.6), v2(0.9, 0.0), v2(-0.9, 0.0)],
-    };
+    }
+}
+
+/// Placement without overlaps: the first candidate clear of placed tags and walls; with none
+/// near, a far place with a leader (the third value: a leader is needed).
+fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
+    let (w, h) = tag_size(info.cat, &info.text);
+    let cands = near_cands(info, w, h);
     let rect = |o: V2| {
         let c = info.anchor + o;
         (c - v2(w / 2.0, h / 2.0), c + v2(w / 2.0, h / 2.0))
@@ -1331,6 +1336,8 @@ impl Model {
 }
 
 #[path = "annot_tags_bins.rs"]
+#[path = "annot_arrange.rs"]
+mod arrange;
 mod bins;
 #[path = "annot_hand.rs"]
 mod hand;

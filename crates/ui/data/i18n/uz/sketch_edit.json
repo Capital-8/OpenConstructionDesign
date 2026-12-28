@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "yorliq o'chirildi",
  "sketch_edit.tag_all_done": "barcha elementlarda yorliq allaqachon bor",
  "sketch_edit.tag_all_ok": "yorliqlar: {n}",
+ "sketch_edit.arranged": "koʻchirilgan belgilar: {n}",
  "sketch_edit.tag_all_fail": "yorliqlar qo'yilmadi: {e}",
  "sketch_edit.dims_ok": "ko'rinishdagi o'lchamlar: {after} (oldin {before})",
  "sketch_edit.dims_fail": "o'lchamlar yaratilmadi: {e}",

@@ -1468,6 +1468,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "dt.edit",
     "tg.leader",
     "tg.title",
+    "tg.arrange",
     "tg.new",
     "tg.cat.door",
     "tg.cat.window",
@@ -2514,7 +2515,7 @@ impl Lane {
         let lb = self.labels.clone();
         let (th_arc, ru) = (ddc_ui::theme::of(ui.ctx()), crate::ui_is_ru());
         let th: &ddc_ui::Theme = &th_arc;
-        let (mut open, mut ok) = (true, false);
+        let (mut open, mut ok, mut arrange) = (true, false, false);
         kit::Dialog::new("tag_all", lb.t("tg.title"), kit::DialogSize::Confirm)
             .open(&mut open)
             .show(ui.ctx(), |ui| {
@@ -2551,15 +2552,17 @@ impl Lane {
                 if let Some(w) = &why {
                     sel_panels::note(ui, th, w);
                 }
-                kit::dialog_footer(ui, |ui| {
-                    ok = kit::primary_action(ui, lb.t("flt.ok"), why.as_deref());
-                });
+                kit::dialog_footer_split(
+                    ui,
+                    |ui| arrange = kit::secondary_button(ui, lb.t("tg.arrange")).clicked(),
+                    |ui| ok = kit::primary_action(ui, lb.t("flt.ok"), why.as_deref()),
+                );
             });
-        if ok {
-            let o = dlg.commit(ed);
+        if ok || arrange {
+            let o = if arrange { TagAllDlg::arrange(ed) } else { dlg.commit(ed) };
             self.ann_out(ed, o);
         }
-        if ok || !open {
+        if ok || arrange || !open {
             self.tag_all = None;
         }
     }

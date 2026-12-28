@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "ลบป้ายแล้ว",
  "sketch_edit.tag_all_done": "องค์ประกอบทั้งหมดมีป้ายแล้ว",
  "sketch_edit.tag_all_ok": "ป้าย: {n}",
+ "sketch_edit.arranged": "ป้ายกำกับที่ย้าย: {n}",
  "sketch_edit.tag_all_fail": "ยังไม่ได้วางป้าย: {e}",
  "sketch_edit.dims_ok": "ขนาดในมุมมอง: {after} (เดิม {before})",
  "sketch_edit.dims_fail": "ยังไม่ได้สร้างขนาด: {e}",
