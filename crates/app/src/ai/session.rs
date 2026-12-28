@@ -116,6 +116,8 @@ pub struct ViewCtx {
     pub underlays: Vec<super::view_tools::UnderlayInfo>,
     /// The saved project file, for the version history tools; never part of the prompt.
     pub project: Option<PathBuf>,
+    /// The dependent view the plan on screen is shown through: its crop region is the one cut.
+    pub part: Option<i64>,
 }
 
 /// `Done`: the project lives in memory, so the UI already made the copy with `snapshot_to`.
@@ -1393,6 +1395,7 @@ impl Core {
         work.set_stop(Some(Arc::new(move || stop.is_cancelled() || ddc_geom::cancel::requested())));
         self.ed.replace_model(work)?;
         self.ed.set_units(self.view.units);
+        let _open = crate::dependent_ui::Keep::new();
         self.ed.set_level(self.view.level);
         self.copy_head = self.ed.model.change_head();
         self.base_seq = self.ed.model.op_top()?;
@@ -1405,6 +1408,7 @@ impl Core {
             self.ed.set_units(view.units);
         }
         if view.level != self.view.level {
+            let _open = crate::dependent_ui::Keep::new();
             self.ed.set_level(view.level);
         }
         self.view = view;

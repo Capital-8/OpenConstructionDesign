@@ -254,6 +254,7 @@ impl Marks {
         let mut copy = opened?;
         copy.model.rollback_to(b).map_err(|e| e.to_string())?;
         copy.reload().map_err(|e| e.to_string())?;
+        let _open = crate::dependent_ui::Keep::new();
         copy.set_level(ed.level);
         Ok(copy)
     }

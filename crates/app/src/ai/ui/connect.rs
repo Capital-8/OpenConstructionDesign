@@ -735,6 +735,7 @@ pub fn view_ctx(app: &EditorApp, with_selection: bool) -> ViewCtx {
         cut: Some(app.view.clip()).filter(|c| !c.is_none()),
         underlays: crate::ai::view_tools::underlays(app),
         project: app.ed.project.path().map(std::path::Path::to_path_buf),
+        part: crate::dependent_ui::shown(app),
         ..ViewCtx::default()
     }
 }
