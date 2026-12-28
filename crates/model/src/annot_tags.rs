@@ -26,7 +26,7 @@ pub enum TagHost {
 }
 
 impl TagHost {
-    fn table(self) -> &'static str {
+    pub fn table(self) -> &'static str {
         match self {
             TagHost::Wall(_) => "wall",
             TagHost::Opening(_) => "opening",

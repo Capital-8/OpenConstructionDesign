@@ -638,6 +638,11 @@ impl SectionView {
             return;
         };
 
+        // on the drawing as the model gives it, like the sheet: a join takes a piece of a cut and
+        // would move the middle the tag stands from
+        let own = if plan_level.is_none() && spec.is_some() { self.section_tags(ed, id, &d.prims) } else { vec![] };
+        let mut own = Drawing { prims: own.into_iter().map(|tag| ViewPrim::Tag { tag }).collect(), bbox: d.bbox };
+        vis.filter_drawing(ed, &mut own);
         vis.filter_drawing(ed, &mut d);
         // parts hidden on screen give their place back, so the cuts join after the filter
         let mut lines = vec![];
@@ -654,8 +659,8 @@ impl SectionView {
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
-        // before the shifts of the marks: a room's tag counts from the place the program gave it
-        let own = if plan_level.is_none() && spec.is_some() { self.section_tags(ed, id, &d.prims) } else { vec![] };
+        gfx.paint.retain_prims(&mut own.prims);
+        let own: Vec<ddc_model::Tag> = own.prims.into_iter().filter_map(|p| if let ViewPrim::Tag { tag } = p { Some(tag) } else { None }).collect();
         d.prims.retain(|p| {
             !matches!(p, ViewPrim::RoomTag { room, .. } if own.iter().any(|t| t.spec.host == ddc_model::TagHost::Room(*room)))
         });
@@ -1432,6 +1437,50 @@ fn draw_grips(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A slab takes the foot of the walls it cuts; the tag stands at the same place on the screen
+    /// and on the sheet all the same.
+    #[test]
+    fn tags_of_joined_walls_stand_alike_on_screen_and_sheet() {
+        use crate::modify_tools::ann_edit::tests::Rig;
+        use crate::modify_tools::tags::TagAllDlg;
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.3 };
+        let slab_type = ed.model.add_slab_type("S test", &[layer]).unwrap();
+        let outer = vec![(-1.0, -1.0), (7.0, -1.0), (7.0, 5.0), (-1.0, 5.0)];
+        ed.model.add_slab(&ddc_model::SlabSpec { level: ed.level, slab_type, offset: 0.1, outer, holes: vec![] }).unwrap();
+        let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -2.0), b: (3.0, 6.0), depth: 10.0, far_clip: false, steps: vec![] };
+        let id = ed.model.add_view_def(&spec).unwrap();
+        ed.reload().unwrap();
+        let mut dlg = TagAllDlg { view: Some(ddc_model::ViewKey::Section(id)), cats: vec![(ddc_model::TagCat::Wall, true)], ..Default::default() };
+        dlg.refresh(&ed);
+        dlg.commit(&mut ed);
+
+        let mut sheet: Vec<ddc_model::Tag> = ed.model.draw_view_def(id, &[]).unwrap().prims.into_iter().filter_map(|p| if let ViewPrim::Tag { tag } = p { Some(tag) } else { None }).collect();
+        assert!(sheet.len() >= 2, "{}", sheet.len());
+        let raw = ed.model.section_view(&spec, &[]).unwrap().prims;
+        let joined = ed.model.section_tags(id, &ddc_model::cut_join::join(&raw).prims).unwrap();
+        let moved = |t: &ddc_model::Tag| joined.iter().any(|j| j.id == t.id && (j.anchor.1 - t.anchor.1).abs() > 0.01);
+        assert!(sheet.iter().any(moved), "the slab takes a piece of a wall, else this proves nothing");
+
+        let (mut v, vis, t) = (SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
+        let mut ms: Option<crate::tools::measure::MeasureTool> = None;
+        let mut rig = Rig::new();
+        for _ in 0..4 {
+            rig.frame(vec![], |ui| v.show(ui, &mut ed, id, &t, &vis, &mut ms));
+        }
+        let mut screen = v.ann.tags.own.clone().expect("the view hands its tags to the hand tool");
+        screen.sort_by_key(|t| t.id);
+        sheet.sort_by_key(|t| t.id);
+        assert_eq!(screen.len(), sheet.len());
+        for (a, b) in screen.iter().zip(&sheet) {
+            assert_eq!(a.id, b.id);
+            for (p, q) in [(a.anchor, b.anchor), (a.head, b.head)] {
+                assert!((p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6, "screen {p:?}, sheet {q:?}");
+            }
+        }
+    }
 
     /// Another model can have the same view id and revision: the tags of the old one must go.
     #[test]
