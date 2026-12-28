@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bout {0}: het gat is {1} mm voor een bout van {2} mm. Het gat is de diameter plus 0,5 tot 3 mm.",
  "ai.realism.bolt_edge": "Bout {0} staat {1} mm van de plaatrand; het minimum is {2} mm (1,2 maal de gatdiameter).",
  "ai.realism.bolt_pitch": "Bout {0} staat {1} mm van de volgende bout; de minimale hart-op-hart-afstand is {2} mm (2,2 maal de gatdiameter).",
+ "ai.realism.wall_undrilled": "Bouten of ankers in {1} zonder gat: {0}, tot {2} mm diep. Maak voor elk een gat in de wand.",
  "ai.realism.cover": "Wapeningsstaaf {0} heeft een dekking van {1} mm; het minimum is {2} mm.",
  "ai.realism.stirrup": "Wapeningsstaaf {0}: beugelhart-op-hart {1} mm valt buiten {2} tot {3} mm.",
  "ai.realism.stair_riser": "Trap {0}: optrede {1} mm valt buiten {2} tot {3} mm.",

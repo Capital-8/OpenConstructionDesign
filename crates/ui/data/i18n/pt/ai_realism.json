@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Parafuso {0}: o furo tem {1} mm para um parafuso de {2} mm. O furo deve ser o diâmetro mais 0,5 a 3 mm.",
  "ai.realism.bolt_edge": "O parafuso {0} está a {1} mm da borda da chapa; o mínimo é {2} mm (1,2 diâmetro do furo).",
  "ai.realism.bolt_pitch": "O parafuso {0} está a {1} mm do próximo; o espaçamento mínimo é {2} mm (2,2 diâmetros do furo).",
+ "ai.realism.wall_undrilled": "Parafusos ou ancoragens em {1} sem furo: {0}, até {2} mm de profundidade. Abra um furo na parede para cada um.",
  "ai.realism.cover": "A armadura {0} tem cobrimento de {1} mm; o mínimo é {2} mm.",
  "ai.realism.stirrup": "Armadura {0}: espaçamento dos estribos de {1} mm está fora da faixa de {2} a {3} mm.",
  "ai.realism.stair_riser": "Escada {0}: espelho de {1} mm está fora da faixa de {2} a {3} mm.",

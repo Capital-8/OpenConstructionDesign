@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Schraube {0}: das Loch ist {1} mm für eine Schraube von {2} mm. Das Loch ist der Durchmesser plus 0,5 bis 3 mm.",
  "ai.realism.bolt_edge": "Schraube {0} liegt {1} mm vom Blechrand entfernt; das Minimum ist {2} mm (1,2 Lochdurchmesser).",
  "ai.realism.bolt_pitch": "Schraube {0} liegt {1} mm von der nächsten Schraube entfernt; der Mindestabstand ist {2} mm (2,2 Lochdurchmesser).",
+ "ai.realism.wall_undrilled": "Schrauben oder Anker in {1} ohne Loch: {0}, bis zu {2} mm tief. Für jede Befestigung ein Loch in der Wand vorsehen.",
  "ai.realism.cover": "Bewehrung {0} hat eine Betondeckung von {1} mm; das Minimum ist {2} mm.",
  "ai.realism.stirrup": "Bewehrung {0}: Bügelabstand {1} mm liegt außerhalb von {2} bis {3} mm.",
  "ai.realism.stair_riser": "Treppe {0}: Steigung {1} mm liegt außerhalb von {2} bis {3} mm.",

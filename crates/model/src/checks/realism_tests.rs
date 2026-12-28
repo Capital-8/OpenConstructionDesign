@@ -1037,6 +1037,54 @@ impl House {
     }
 }
 
+/// A round bar 16 mm across the first wall of `house` at x, z, from `y` on, `long`.
+fn bar(level: i64, (x, z): (f64, f64), y: f64, long: f64, material: &str) -> SolidSpec {
+    let ring = (0..12).map(|i| f64::from(i) * std::f64::consts::PI / 6.0).map(|a| v2(0.008 * a.cos(), 0.008 * a.sin()));
+    let profile = Section::polygon(ring.collect());
+    let mut s = solid(level, material, Form::Extrusion { profile, start: 0.0, end: long });
+    s.frame = Frame { o: v3(x, y, z), x: v3(1.0, 0.0, 0.0), y: v3(0.0, 0.0, -1.0), z: v3(0.0, 1.0, 0.0) };
+    s
+}
+
+/// A bolt or anchor in the material of a wall is told, one finding for the wall; with a hole, or
+/// for a screw, a plain bar and a bolt beside the wall there is none.
+#[test]
+fn anchors_need_a_hole_in_their_wall() {
+    let said = |h: &House| -> Vec<(usize, f64)> {
+        let inp = super::realism_input::collect(&h.m).unwrap();
+        assert_eq!(analyze(&inp).iter().filter(|i| i.msg_key == K_UNDRILLED).count(), inp.undrilled.len());
+        inp.undrilled.iter().map(|u| (u.fixings.len(), u.depth)).collect()
+    };
+    let mut h = house();
+    h.walls(3.0);
+    let level = h.level;
+    // the wall is 0.2 m thick about y = 0
+    let mut screw = bar(level, (2.0, 1.0), -0.3, 0.6, "S355");
+    screw.ifc = Some(crate::solids::SolidIfc::new("IfcMechanicalFastener", Some("SCREW")).unwrap());
+    h.m.add_solid(&screw).unwrap();
+    h.m.add_solid(&bar(level, (2.5, 1.0), -0.3, 0.6, "S355")).unwrap();
+    h.m.add_solid(&bar(level, (3.0, 1.0), -0.3, 0.2, "S355;bolt=M16")).unwrap();
+    assert!(said(&h).is_empty(), "{:?}", said(&h));
+    // one through the wall by its tag, one 0.1 m into it by its class
+    h.m.add_solid(&bar(level, (4.0, 1.0), -0.3, 0.6, "S355;bolt=M16")).unwrap();
+    let mut anchor = bar(level, (4.5, 1.0), -0.3, 0.3, "S355");
+    anchor.ifc = Some(crate::solids::SolidIfc::new("IfcMechanicalFastener", Some("ANCHORBOLT")).unwrap());
+    h.m.add_solid(&anchor).unwrap();
+    let all = said(&h);
+    assert!(all.len() == 1 && all[0].0 == 2 && (all[0].1 - 0.2).abs() < 0.01, "{all:?}");
+    // a hole for the first leaves the second
+    let mut hole = bar(level, (4.0, 1.0), -0.3, 0.6, "");
+    hole.void = true;
+    h.m.add_solid(&hole).unwrap();
+    let all = said(&h);
+    assert!(all.len() == 1 && all[0].0 == 1 && (all[0].1 - 0.1).abs() < 0.01, "{all:?}");
+    // an opening is a hole too
+    let wall: i64 = h.m.sql().query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let o = crate::OpeningSpec { along: 4.4, width: 0.2, sill: 0.9, height: 0.2, kind: "window".into() };
+    h.m.add_opening(wall, &o).unwrap();
+    assert!(said(&h).is_empty(), "{:?}", said(&h));
+}
+
 fn hip() -> crate::RoofKind {
     crate::RoofKind::Footprint { ring: RING.to_vec(), slopes: vec![Some(30.0); 4], mansard: None }
 }
