@@ -328,6 +328,15 @@ pub const HIT_PX: f32 = 28.0;
 /// A handle whose face is outside the picture waits this far inside its edge.
 const MARGIN_PX: f32 = 22.0;
 
+/// `p` moved into `rect`, `MARGIN_PX` off its edges; the middle on a side too short for both margins.
+pub(super) fn keep_inside(p: Pos2, rect: Rect) -> Pos2 {
+    let axis = |v: f32, lo: f32, hi: f32| {
+        let (a, b) = (lo + MARGIN_PX, hi - MARGIN_PX);
+        if a <= b { v.clamp(a, b) } else { (lo + hi) * 0.5 }
+    };
+    Pos2::new(axis(p.x, rect.min.x, rect.max.x), axis(p.y, rect.min.y, rect.max.y))
+}
+
 /// Where a handle may stand on its face, as shares of the half sides; the centre first.
 const SLOTS: [(f32, f32); 17] = [
     (0.0, 0.0), (0.0, 0.5), (0.5, 0.0), (0.0, -0.5), (-0.5, 0.0), (0.5, 0.5), (-0.5, 0.5), (0.5, -0.5), (-0.5, -0.5),
@@ -397,7 +406,7 @@ pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32
             }
             None => {
                 // no spot on the face itself: the nearest free one around it
-                let from = h.screen.clamp(rect.shrink(MARGIN_PX).min, rect.shrink(MARGIN_PX).max);
+                let from = keep_inside(h.screen, rect);
                 let around = (0..10).flat_map(|r| (0..8).map(move |k| from + Vec2::angled(k as f32 * std::f32::consts::FRAC_PI_4) * (r as f32 * 36.0)));
                 h.screen = around.into_iter().find(|&p| free(p, &out)).unwrap_or(from);
             }
@@ -756,6 +765,17 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
 mod tests {
     use super::*;
     use ddc_render::Ray;
+
+    #[test]
+    fn a_handle_stays_inside_a_view_lower_than_its_margins() {
+        let far = Pos2::new(-500.0, 900.0);
+        let wide = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(400.0, 300.0));
+        assert_eq!(keep_inside(far, wide), Pos2::new(32.0, 298.0));
+        let low = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(400.0, 30.0));
+        assert_eq!(keep_inside(far, low), Pos2::new(32.0, 35.0));
+        let tiny = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(8.0, 1.0));
+        assert_eq!(keep_inside(far, tiny), tiny.center());
+    }
 
     /// The tooltip of one arrow over the place of the next: that arrow stays where it was seen.
     #[test]
