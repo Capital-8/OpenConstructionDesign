@@ -75,6 +75,7 @@ Every interactive command is one row below, with one of these kinds.
 | `app.recent_bar` | view |  | toggles recent commands bar |
 | `app.repeat` | session |  | repeats last command (meta) |
 | `app.report` | dialog |  | opens report window |
+| `app.show_log` | file |  | show the log in its folder |
 | `app.tips` | session |  | reopens tips card |
 | `app.where_is` | session |  | command locator |
 | `arch.ceiling` | api | `create_elements:ceiling` | ceiling by loop |

@@ -10,5 +10,16 @@
    "P"
   ],
   "stage": "M2"
+ },
+ {
+  "id": "app.show_log",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M2"
  }
 ]

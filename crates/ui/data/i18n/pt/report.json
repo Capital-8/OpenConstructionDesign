@@ -19,5 +19,8 @@
  "report.failed": "O pacote não pôde ser guardado: {err}",
  "report.model.fail": "A cópia do modelo não pôde ser feita; nada foi guardado: {err}",
  "report.crash.notice": "A sessão anterior terminou com uma falha.",
- "report.crash.action": "Relatar um problema"
+ "report.crash.action": "Relatar um problema",
+ "cmd.app.show_log": "Mostrar o registo",
+ "cmd.app.show_log.desc": "Mostra na pasta o registo do último encerramento inesperado ou o registo de arranque. Permanece neste computador.",
+ "report.ended.notice": "A sessão anterior terminou de forma inesperada."
 }
