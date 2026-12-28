@@ -36,8 +36,9 @@ applied as one undo step and saved to --out (never over --project).
                order in one process on one copy of the project: a later call sees what an earlier one
                queued. Each call's answer is reported. With --out the whole list is applied as one
                undo step; if any call fails nothing is applied or saved.
-  where        ddc tool list marks every tool: cli (runs here) or window (needs the images of the
-               open window, or only changes its view: show, isolate, color; not available in ddc tool)
+  where        ddc tool list marks every tool: cli (runs here), window (needs the images of the
+               open window, or only changes its view: show, isolate, color) or chat (needs the person
+               or the model of the editor's chat); only cli tools run in ddc tool
 
 Element filter: a tool argument named filter (or target) takes one text, the same words as
 the editor's search box:
@@ -213,7 +214,8 @@ pub fn where_runs(s: &ToolSpec) -> &'static str {
     } else if card_export(s.name).is_some() {
         "chat"
     } else if catalog::allowed_at(s, ceiling, false) {
-        "cli"
+        // a card to the person, or a model asked for itself: only the editor has either
+        if ddc_ai::mcp::tools::runs_on_command_line(s.name) { "cli" } else { "chat" }
     } else if catalog::allowed_at(s, ceiling, true) {
         "window"
     } else {
@@ -366,6 +368,11 @@ const CHAT_ONLY_PICTURE: &str = "makes an image, so it runs in the chat only; sh
 /// A catalog tool above the tier a command line runs at.
 const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 
+/// A tool that answers with a card, or starts something only the editor window goes on with.
+const NEEDS_THE_PERSON: &str = "needs the person in the editor window (a card or a window of its own), so it runs in the chat only";
+const NO_REDO: &str = "a run on a file has no redo (the editor's chat only); call the tool that made the step again";
+const ASKS_A_MODEL: &str = "asks a language model itself, so it runs in the editor's chat only";
+
 /// What a command line does instead of a tool that only changes the open window's view.
 const VIEW_ONLY: &str = "only changes what the open window shows (selection, hiding, colors), so it runs in the chat only; to find the elements use: ddc tool query_elements";
 
@@ -378,7 +385,13 @@ fn why_not_here(name: &str) -> String {
         return VIEW_ONLY.to_string();
     }
     let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
-    let why = if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
+    let why = if name == "family_quick" {
+        ASKS_A_MODEL
+    } else if name == "redo_step" {
+        NO_REDO
+    } else if ddc_ai::mcp::tools::NEEDS_WINDOW.contains(&name) {
+        NEEDS_THE_PERSON
+    } else if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
         CHAT_ONLY_PICTURE
     } else if images.contains(&name) {
         CHAT_ONLY
