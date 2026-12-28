@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Çalıştır",
  "view_cmds.scripts.preview": "Önizleme",
  "view_cmds.scripts.add": "Betik ekle",
- "view_cmds.scripts.added": "Betik eklendi"
+ "view_cmds.scripts.added": "Betik eklendi",
+ "view_cmds.not_here": "{name}: önce şu görünümlerden birini açın: {views}"
 }

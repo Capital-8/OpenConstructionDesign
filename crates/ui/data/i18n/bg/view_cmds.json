@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Изпълни",
  "view_cmds.scripts.preview": "Преглед",
  "view_cmds.scripts.add": "Добавяне на скрипт",
- "view_cmds.scripts.added": "Скриптът е добавен"
+ "view_cmds.scripts.added": "Скриптът е добавен",
+ "view_cmds.not_here": "{name}: първо отворете един от тези изгледи: {views}"
 }

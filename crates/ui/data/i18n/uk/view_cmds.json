@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Запустити",
  "view_cmds.scripts.preview": "Попередній перегляд",
  "view_cmds.scripts.add": "Додати скрипт",
- "view_cmds.scripts.added": "Скрипт додано"
+ "view_cmds.scripts.added": "Скрипт додано",
+ "view_cmds.not_here": "{name}: спочатку відкрийте один із цих видів: {views}"
 }
