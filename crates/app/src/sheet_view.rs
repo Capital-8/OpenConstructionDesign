@@ -627,7 +627,7 @@ pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String>
 /// states none, whatever the interface speaks) and the project's schedules.
 pub fn dwg_words(ed: &Editor, sheets: &[i64]) -> (io::Words, std::collections::HashMap<String, io::Table>) {
     let lang = crate::doc_lang::doc_lang_in(&ed.model, Lang::En);
-    (Box::new(move |k: &str| msg_in(lang, k, &[])), sheet_tables(ed, sheets))
+    (Box::new(move |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[])), sheet_tables(ed, sheets))
 }
 
 fn with_ctx<R>(
