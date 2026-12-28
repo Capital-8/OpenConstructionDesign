@@ -26,22 +26,18 @@ pub fn tool_key(ed: &Editor) -> Option<String> {
 /// Once per frame: on tool start apply defaults (a section gives way to plan); while active,
 /// remember values.
 pub fn track(app: &mut EditorApp) {
+    restore_now(app);
+    remember(app);
+}
+
+/// On tool start: its view and its defaults (palette arguments are applied on top).
+pub fn restore_now(app: &mut EditorApp) {
     let k = tool_key(&app.ed);
-    if k != app.quick.tool_was && k.is_some() {
+    if k.is_some() && k != app.quick.tool_was {
         // the tool draws in the plan or in 3D: nothing else may stay over them
         crate::sheet_view::deactivate();
         crate::drafting_view::deactivate();
         app.section = None;
-        restore(&mut app.ed, &app.quick.ux);
-    }
-    app.quick.tool_was = k;
-    remember(app);
-}
-
-/// Apply the defaults now (palette arguments are applied on top).
-pub fn restore_now(app: &mut EditorApp) {
-    let k = tool_key(&app.ed);
-    if k.is_some() && k != app.quick.tool_was {
         restore(&mut app.ed, &app.quick.ux);
     }
     app.quick.tool_was = k;

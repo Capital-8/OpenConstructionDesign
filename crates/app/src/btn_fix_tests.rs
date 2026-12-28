@@ -308,3 +308,19 @@ fn show_reinforcement_answers_when_the_model_has_none() {
     assert_eq!(a.ed.status, Some(crate::tr("rebar.schedule.empty", &[])));
     assert_eq!(a.ed.hosted.rebar, on, "nothing to show or hide, so the switch stays");
 }
+
+#[test]
+fn a_tool_started_with_palette_values_does_not_stay_behind_the_sheet() {
+    let mut a = walled();
+    crate::quick::defaults::track(&mut a);
+    a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-103", "c")).unwrap();
+    crate::sheet_view::deactivate();
+    assert!(a.run("view.place"));
+    assert!(crate::sheet_view::active().is_some());
+    assert!(a.run("arch.wall"));
+    assert!(crate::quick::args::apply(&mut a, "arch.wall", "wall 3000"));
+    crate::quick::defaults::track(&mut a);
+    let left = crate::sheet_view::active();
+    crate::sheet_view::deactivate();
+    assert_eq!(left, None, "the sheet covers the wall tool");
+}
