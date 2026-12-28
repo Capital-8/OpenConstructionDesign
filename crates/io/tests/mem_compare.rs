@@ -297,6 +297,21 @@ fn cmp_step() {
                 base_rebase(&m, &key, &p).unwrap();
             }
         }
+        "perf-export" | "perf-patch" => {
+            let m = Model::open(dir.join("edited.run.ddc").to_str().unwrap()).unwrap();
+            let key = m.sources().unwrap().remove(0).source;
+            t = Instant::now();
+            let ((), phases) = ddc_model::perf::scoped(|| {
+                if step == "perf-export" {
+                    ddc_io::ifc::export_ifc_file(&m, &out, "cmp.ifc", None).unwrap();
+                } else {
+                    patch_file(&m, &key, &src, &out, None).unwrap();
+                }
+            });
+            for p in phases.iter().filter(|p| p.ms > 100.0) {
+                println!("CMP perf {} ms={:.0} calls={}", p.name, p.ms, p.calls);
+            }
+        }
         other => panic!("{other}"),
     }
     println!("CMP step={step} secs={:.3}", t.elapsed().as_secs_f64());
