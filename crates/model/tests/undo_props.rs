@@ -13,6 +13,7 @@ use ddc_model::{
     BeamJoin, BeamSpec, ColumnSpec, DimKind, DimRef, DimSpec, GridSpec, LayerSpec, Model,
     OpeningSpec, RoofKind, RoofSpec, ShaftSpec, SlabSpec, Spacing, StairSpec, Target, WallSpec,
 };
+use ddc_model::links::Transform;
 use reader_claim::{is_claim_row, ReaderClaim};
 use rusqlite::types::Value;
 
@@ -103,7 +104,6 @@ fn dump_without(m: &Model, skipped: &[&str]) -> Vec<(String, Vec<String>)> {
         let n = q.column_count();
         let skip: Vec<usize> = q
             .column_names()
-            .iter()
             .enumerate()
             .filter(|(_, c)| t == "op" && skipped.contains(c))
             .map(|(i, _)| i)
@@ -219,6 +219,11 @@ enum Op {
     MoveLevel(f64),
     AddLevel(String, f64),
     DropLevel(i64),
+    Cut(Vec<(&'static str, i64)>),
+    PasteToLevel(Vec<(&'static str, i64)>, i64),
+    AddLink(u32),
+    MoveLink(i64, f64, bool),
+    RemoveLink(i64),
 }
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Vec<(f64, f64)> {
@@ -456,6 +461,11 @@ fn apply(m: &mut Model, op: &Op) -> bool {
             m.update_level(level, "L2", *z)
         }
         Op::AddLevel(n, z) => m.add_level(n, *z).map(drop),
+        Op::Cut(v) => m.clip_cut(v).map(drop),
+        Op::PasteToLevel(v, level) => m.clip_copy(v).and_then(|c| m.clip_paste_levels(&c, &[*level])).map(drop),
+        Op::AddLink(n) => m.add_link(&format!("/nowhere/l{n}.ifc"), "", Transform::default()).map(drop),
+        Op::MoveLink(i, d, visible) => m.update_link(*i, Transform { dx: *d, ..Default::default() }, *visible),
+        Op::RemoveLink(i) => m.remove_link(*i),
         Op::DropLevel(i) => {
             let keep = ids(m, "level")[0];
             m.delete_level_into(*i, keep)
@@ -622,8 +632,8 @@ fn targets(v: &[(&'static str, i64)]) -> Vec<Target> {
 /// [`gen`] with the commands that act on what is already there.
 fn gen_more(r: &mut Rng, m: &Model, b: &Base) -> Op {
     loop {
-        let kind = r.below(40);
-        if kind >= 18 {
+        let kind = r.below(45);
+        if kind >= 23 {
             return gen(r, m, b);
         }
         let sel = selection(r, m);
@@ -650,6 +660,11 @@ fn gen_more(r: &mut Rng, m: &Model, b: &Base) -> Op {
             13 => Some(Op::MoveLevel(r.f(2.4, 4.5))),
             14 => Some(Op::AddLevel(format!("X{}", r.below(1000)), r.f(6.0, 30.0))),
             15 => ids(m, "level").get(2..).and_then(|l| pick(r, l)).map(Op::DropLevel),
+            16 => (!sel.is_empty()).then(|| Op::Cut(sel.clone())),
+            17 => pick(r, &ids(m, "level")).filter(|_| !sel.is_empty()).map(|l| Op::PasteToLevel(sel.clone(), l)),
+            18 => Some(Op::AddLink(r.below(1000) as u32)),
+            19 => pick(r, &ids(m, "model_link")).map(|l| Op::MoveLink(l, v.0, copy)),
+            20 => pick(r, &ids(m, "model_link")).map(Op::RemoveLink),
             _ => (!t.is_empty()).then(|| Op::Move(t, v)),
         };
         if let Some(op) = op {
@@ -683,6 +698,29 @@ fn bad_value(m: &Model) -> Option<String> {
     None
 }
 
+/// Groups name only living elements and definitions, and the links can still be read.
+fn dangling(m: &Model) -> Option<String> {
+    let db = m.sql();
+    let count = |q: &str| db.query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    if count("SELECT count(*) FROM sqlite_master WHERE name='group_member'") > 0 {
+        let mut st = db.prepare("SELECT DISTINCT kind FROM group_member").unwrap();
+        let kinds: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+        for k in kinds {
+            let q = format!("SELECT count(*) FROM group_member WHERE kind='{k}' AND ref NOT IN (SELECT id FROM \"{k}\")");
+            if count(&q) > 0 {
+                return Some(format!("a group keeps a deleted {k}"));
+            }
+        }
+        if count("SELECT count(*) FROM group_member WHERE inst NOT IN (SELECT id FROM group_inst)") > 0 {
+            return Some("a member of a deleted group instance".into());
+        }
+        if count("SELECT count(*) FROM group_inst WHERE grp NOT IN (SELECT id FROM el_group)") > 0 {
+            return Some("an instance of a deleted group".into());
+        }
+    }
+    m.links().err().map(|e| format!("links: {e}"))
+}
+
 /// Runs `ops` on a project file and checks what must hold after each; `Err` starts with the rule.
 fn broken(ops: &[Op], path: &str) -> Result<(), String> {
     let _ = std::fs::remove_file(path);
@@ -711,6 +749,9 @@ fn broken(ops: &[Op], path: &str) -> Result<(), String> {
         if !issues.is_empty() {
             return Err(format!("integrity: step {step} {op:?}: {issues:?}"));
         }
+        if let Some(v) = dangling(&m) {
+            return Err(format!("dangling: step {step} {op:?}: {v}"));
+        }
         if let Some(v) = bad_value(&m) {
             return Err(format!("value: step {step} {op:?}: {v}"));
         }
@@ -726,6 +767,9 @@ fn broken(ops: &[Op], path: &str) -> Result<(), String> {
     assert_eq!(journal_len(&m) - start, done.len() as i64);
     for k in (0..done.len()).rev() {
         m.undo().map_err(|e| format!("undo: {:?}: {e}", done[k]))?;
+        if let Some(v) = dangling(&m) {
+            return Err(format!("dangling: undo of {:?}: {v}", done[k]));
+        }
         let now = dump(&m);
         if now != states[k] {
             return Err(format!("undo: {:?}{}", done[k], diff(&now, &states[k])));
