@@ -411,6 +411,67 @@ fn dist_to_run(p: (f64, f64, f64), m: &PMep) -> f64 {
     best
 }
 
+/// What the file says of one component port.
+pub(super) struct StatedPort<'a> {
+    /// Index in `Plan::comps`.
+    pub comp: usize,
+    pub connector: &'a str,
+    /// The system of the run it is connected to.
+    pub system: &'a str,
+    pub flow: Option<f64>,
+}
+
+pub(super) fn stated_ports(pl: &Plan) -> Vec<StatedPort<'_>> {
+    pl.mep_links
+        .iter()
+        .filter_map(|l| match (&l.a, &l.b) {
+            (PEnd::Port { comp, connector, flow, .. }, PEnd::Run { run, .. })
+            | (PEnd::Run { run, .. }, PEnd::Port { comp, connector, flow, .. }) => Some(StatedPort {
+                comp: *comp,
+                connector,
+                system: &pl.meps[*run].system,
+                flow: *flow,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// (system, flow) of the port as stored here; `None` without a row.
+pub(super) fn port_here(db: &Connection, comp: i64, connector: &str) -> Result<Option<(Option<i64>, Option<f64>)>, Error> {
+    let table: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='mep_port')", [], |r| r.get(0))?;
+    if !table {
+        return Ok(None);
+    }
+    Ok(db
+        .query_row("SELECT system, flow FROM mep_port WHERE comp=?1 AND connector=?2", params![comp, connector], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?)
+}
+
+/// Puts `here` back into the fields `keep` (system, flow) of a port [`apply`] has written (which
+/// noted the row for undo). No row here and nothing new in the file: the port stays unconnected.
+pub(super) fn keep_port(db: &Connection, comp: i64, connector: &str, keep: [bool; 2], here: Option<(Option<i64>, Option<f64>)>) -> Result<(), Error> {
+    match here {
+        None if keep[0] => {
+            db.execute("DELETE FROM mep_port WHERE comp=?1 AND connector=?2", params![comp, connector])?;
+        }
+        None => {}
+        Some((system, flow)) => {
+            for (field, keep, value) in [
+                ("system", keep[0], system.map_or(rusqlite::types::Value::Null, Into::into)),
+                ("flow", keep[1], flow.map_or(rusqlite::types::Value::Null, Into::into)),
+            ] {
+                if keep {
+                    db.execute(&format!("UPDATE mep_port SET {field}=?3 WHERE comp=?1 AND connector=?2"), params![comp, connector, value])?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Applies the connections after the runs and components are in the model. `comp_ids` are the
 /// rows of `Plan::comps`; `systems` maps the system names of the file to rows. Returns the number
 /// of device links stored.
