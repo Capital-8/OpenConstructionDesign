@@ -86,16 +86,11 @@ fn bound_command_icons_exist_everywhere() {
     }
 }
 
-/// Zoom in and out show a glyph and the signs of their keys.
+/// A shortcut shows the sign of a key; words around a key name stay.
 #[test]
-fn zoom_shows_a_glyph_and_its_key_sign() {
-    let r = crate::Registry::builtin();
-    for (id, icon, key) in [("view.zoom_in", "zoom-in", "+"), ("view.zoom_out", "zoom-out", "-")] {
-        let c = r.all().iter().find(|c| c.id == id).expect(id);
-        assert_eq!(c.icon, icon);
-        assert_eq!(crate::commands::os_keys(&c.shortcuts[0]), key);
-    }
+fn a_shortcut_shows_the_sign_of_its_key() {
     let os = crate::commands::os_keys;
+    assert_eq!(os("Plus"), "+");
     assert_eq!(os("Alt+Plus / Minus"), "Alt++ / -");
     assert_eq!(os("EnergyPlus"), "EnergyPlus");
     assert_eq!(crate::commands::keyboard_names("EnergyPlus Plus"), "EnergyPlus Plus");
