@@ -216,7 +216,8 @@ mod tests {
                 } else {
                     label.to_string()
                 };
-                let found = seen.iter().find(|t| t.0 == label || t.0 == drawn);
+                // Hebrew lines also carry an invisible mark at each end
+                let found = seen.iter().find(|t| t.0 == label || t.0.trim_matches('\u{2063}') == drawn);
                 assert!(
                     found.is_some_and(|t| !t.1),
                     "{lang:?} {w}x{h}: {label:?} cut or missing: {seen:?}"
