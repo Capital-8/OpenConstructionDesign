@@ -198,6 +198,8 @@ fn letter(e: &Event) -> bool {
 
 /// Reads the zoom keys. Call it once per pass, before the views and the tools read the keyboard.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
+    // every pass, or a key released while nothing walks stays held
+    placed_down(ctx);
     let (pass, nr) = (ctx.cumulative_pass_nr(), ctx.cumulative_frame_nr());
     let mut st = std::mem::take(&mut app.view.nav.zoom);
     let new_frame = st.last != nr;
