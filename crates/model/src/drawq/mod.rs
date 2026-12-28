@@ -445,6 +445,16 @@ fn anno_crop_key(v: ViewKey) -> String {
     format!("acrop:{k}:{r}")
 }
 
+/// The crop regions of a deleted view go with it: a later one may take its id.
+pub(crate) fn drop_crops(db: &Connection, mut inv: Inv, v: ViewKey) -> Result<Inv, Error> {
+    for key in [crop_key(v), anno_crop_key(v)] {
+        if stored(db, &key).is_some() {
+            inv = inv.then(put(db, &key, None)?);
+        }
+    }
+    Ok(inv)
+}
+
 /// Smallest side of a crop region, m.
 pub const MIN_CROP: f64 = 0.1;
 
