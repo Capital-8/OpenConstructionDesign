@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use ddc_geom::component::define::{self, Rejection};
+use ddc_geom::component::expr;
 use ddc_geom::component::{name, Category, Hosting, Kind};
 use serde_json::{json, Map, Value as J};
 
@@ -52,6 +53,8 @@ pub struct Prepared {
     pub def: J,
     pub repairs: Vec<String>,
     pub problems: Vec<Problem>,
+    /// Sizes given by name, `(path, formula)`: each must stay above zero.
+    sizes: Vec<(String, String)>,
 }
 
 impl Prepared {
@@ -1528,7 +1531,16 @@ fn named_outlines(o: &mut Map<String, J>, p: &mut Prepared) {
                 for (k, x) in m.iter_mut() {
                     let path = format!("{path}/{k}");
                     let list = x.as_object().and_then(|n| match k.as_str() {
-                        "rect" => named_rect(n),
+                        "rect" => named_rect(n).inspect(|_| {
+                            for size in ["width", "depth"] {
+                                let Some(s) = n.get(size).and_then(term) else { continue };
+                                let at = format!("{path}/{size}");
+                                if s.strip_prefix('-').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()) && r.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')) {
+                                    problem(p, at.clone(), "geometry", format!("width and depth must be positive, got {s}"), Some(SIGN_FIX.into()));
+                                }
+                                p.sizes.push((at, s));
+                            }
+                        }),
                         "circle" => named_circle(n),
                         _ => None,
                     });
@@ -1547,6 +1559,31 @@ fn named_outlines(o: &mut Map<String, J>, p: &mut Prepared) {
     for list in ["forms", "symbols"] {
         for (i, it) in list_mut(o, list).into_iter().flatten().enumerate() {
             walk(it, format!("/{list}/{i}"), p);
+        }
+    }
+}
+
+const SIGN_FIX: &str = "give the size without a sign; x, y or cx, cy place the rect";
+
+/// A size given by name is above zero at the defaults and in every type: the corners it turns into
+/// are put in order, so a negative one would build unnoticed.
+fn named_sizes_hold(p: &mut Prepared) {
+    if p.sizes.is_empty() || !p.problems.is_empty() {
+        return;
+    }
+    let Ok(d) = family_def_from_json(&p.def.to_string()) else { return };
+    let Ok(a) = define::define(&d) else { return };
+    let f = &a.family;
+    let sizes = std::mem::take(&mut p.sizes);
+    let types = f.types.iter().map(|t| (format!("type {}", t.name), t.values.clone()));
+    for (when, values) in std::iter::once(("the defaults".to_string(), vec![])).chain(types) {
+        let Ok(r) = f.resolve(&values, &[]) else { continue };
+        for (path, s) in &sizes {
+            // a formula that reads a copy number has no value here
+            let Some(v) = expr::parse(s).ok().and_then(|e| e.eval(&|n| r.nums.get(n).copied()).ok()) else { continue };
+            if v.v <= 0.0 {
+                problem(p, path.clone(), "geometry", format!("width and depth must be positive: {s} is not at {when}"), Some(SIGN_FIX.into()));
+            }
         }
     }
 }
@@ -1765,6 +1802,7 @@ pub fn prepare(src: &J) -> Prepared {
     check(&mut p, &org);
     let late: Vec<Problem> = p.problems.split_off(n);
     p.problems.extend(late.into_iter().filter(|x| !unit_items.contains(&head(&x.path))));
+    named_sizes_hold(&mut p);
     p
 }
 
