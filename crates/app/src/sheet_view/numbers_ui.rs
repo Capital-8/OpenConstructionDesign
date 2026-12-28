@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::ui_kit::GridExt as _;
-use ddc_model::{number_issues, NumberIssue, NumberPattern, NUMBER_MAX};
+use ddc_model::{number_issues, number_key, NumberIssue, NumberPattern, NUMBER_MAX};
 use ddc_ui::widgets;
 
 const FIELD_W: f32 = 96.0;
@@ -45,8 +45,8 @@ impl NumbersWin {
         let mut out = vec![];
         for (i, id) in self.ids.iter().enumerate() {
             let (Some((_, s)), Some(new)) = (all.iter().find(|x| x.0 == *id), p.number(i)) else { continue };
-            if let Some((_, o)) = all.iter().find(|x| !self.ids.contains(&x.0) && x.1.number == new) {
-                return Err(msg(ru, "sheets.err.number_taken", &[("number", &new), ("name", &o.name)]));
+            if let Some((_, o)) = all.iter().find(|x| !self.ids.contains(&x.0) && number_key(&x.1.number) == number_key(&new)) {
+                return Err(msg(ru, "sheets.err.number_taken", &[("number", &o.number), ("name", &o.name)]));
             }
             out.push((s.number.clone(), new));
         }

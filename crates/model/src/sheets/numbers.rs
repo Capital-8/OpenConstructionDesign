@@ -75,6 +75,11 @@ pub enum NumberIssue {
     Off { number: String },
 }
 
+/// A number as the check compares it: without spaces, in small letters.
+pub fn number_key(number: &str) -> String {
+    number.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase()
+}
+
 /// Text before the last digits, the digits, text after them.
 fn split(s: &str) -> Option<(&str, &str, &str)> {
     let end = s.rfind(|c: char| c.is_ascii_digit())? + 1;
@@ -82,14 +87,14 @@ fn split(s: &str) -> Option<(&str, &str, &str)> {
     Some((&s[..start], &s[start..end], &s[end..]))
 }
 
-/// What is wrong with the numbers of `sheets`. Without a pattern (or off it) a series is the same
-/// text around the counter within one hundred, so A-104 to A-201 is no gap.
+/// What is wrong with the numbers of `sheets`. A series is the pattern's numbers, or the same text
+/// around the counter within one hundred; A-104 to A-201 is no gap in either.
 pub fn number_issues(sheets: &[(i64, SheetDef)], pattern: Option<&NumberPattern>) -> Vec<NumberIssue> {
     let mut out = vec![];
     let mut seen: BTreeMap<String, &SheetDef> = BTreeMap::new();
     let mut series: BTreeMap<(bool, String, u64, String), BTreeMap<u64, &str>> = BTreeMap::new();
     for (_, s) in sheets {
-        let same: String = s.number.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase();
+        let same = number_key(&s.number);
         if let Some(a) = seen.get(&same) {
             out.push(NumberIssue::Twice { number: s.number.clone(), a: a.name.clone(), b: s.name.clone() });
             continue;
@@ -112,6 +117,10 @@ pub fn number_issues(sheets: &[(i64, SheetDef)], pattern: Option<&NumberPattern>
         let step = pattern.filter(|_| *own).map_or(1, |p| u64::from(p.step.max(1)));
         let all: Vec<_> = nums.iter().collect();
         for w in all.windows(2) {
+            // a new hundred that starts at its beginning is a part of the set, not a gap
+            if w[0].0 / 100 != w[1].0 / 100 && w[1].0 % 100 <= 1 && w[1].0 - w[0].0 > step.max(10) {
+                continue;
+            }
             let missing = (w[1].0 - w[0].0).div_ceil(step) - 1;
             if missing > 0 {
                 out.push(NumberIssue::Gap { from: w[0].1.to_string(), to: w[1].1.to_string(), missing });
