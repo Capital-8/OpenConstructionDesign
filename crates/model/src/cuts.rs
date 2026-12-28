@@ -1084,9 +1084,11 @@ impl Model {
 
     /// Bottoms of `walls` in order; each slab's shape is built once.
     pub fn wall_base_profiles(&self, walls: &[i64]) -> Result<Vec<Option<Vec<(f64, f64)>>>, Error> {
+        // up to this many walls are asked one by one; of a whole level nearly every wall stands
+        // flat, so one statement first tells which do not
+        const FEW: usize = 16;
         let mut sh = Shapes::default();
-        // nearly every wall stands flat: for a whole level only the others are read one by one
-        let shaped: Option<std::collections::HashSet<i64>> = if walls.len() > crate::ONE_BY_ONE {
+        let shaped: Option<std::collections::HashSet<i64>> = if walls.len() > FEW {
             let mut st = self
                 .db
                 .prepare("SELECT wall FROM wall_attach WHERE side='base' UNION SELECT wall FROM wall_profile")?;

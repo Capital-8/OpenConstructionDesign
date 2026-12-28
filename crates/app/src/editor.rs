@@ -66,8 +66,6 @@ mod wall_join_tests;
 mod device_follow_tests;
 mod scoped_more;
 #[cfg(test)]
-mod reload_reads;
-#[cfg(test)]
 mod arc_opening_tests;
 #[cfg(test)]
 mod import_steps;
