@@ -60,6 +60,7 @@ const INERT: &[&str] = &[
     "datum_extent",
     "view_def",
     "viewport",
+    "dependent_view",
     "ref_plane",
     "topo_pad",
     "topo_point",

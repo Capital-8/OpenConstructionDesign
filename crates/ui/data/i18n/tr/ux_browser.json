@@ -3,5 +3,8 @@
  "ux_browser.dup_tip": "Bu planın ek açıklamalarını aynı ölçekte içeren bir detay görünümü oluşturur. Modelin kendisi kopyalanmaz. Tek bir geri alma adımı.",
  "ux_browser.dup_done": "Plan görünümünden “{name}” oluşturuldu",
  "ux_browser.props": "Özellikler",
- "ux_browser.props_tip": "Bu görünümün ölçeğini, ayrıntı düzeyini ve aralığını Özellikler panelinde açar."
+ "ux_browser.props_tip": "Bu görünümün ölçeğini, ayrıntı düzeyini ve aralığını Özellikler panelinde açar.",
+ "ux_browser.dep": "Yeni bağımlı görünüm",
+ "ux_browser.dep_tip": "Bu planın kendi kırpma bölgesi olan bir parçası. Ölçek, grafik ve açıklamalar planınki olarak kalır.",
+ "ux_browser.dep_part": "Parça"
 }

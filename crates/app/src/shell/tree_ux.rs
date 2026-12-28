@@ -7,6 +7,8 @@
 pub enum Target {
     Level(i64),
     View(i64),
+    /// A dependent view of a plan.
+    Dependent(i64),
 }
 
 #[derive(Clone, Debug)]
