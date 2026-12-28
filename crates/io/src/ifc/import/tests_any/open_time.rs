@@ -284,6 +284,16 @@ fn speed_bench_export_ifc() {
     let _ = writeln!(std::io::stderr(), "SPEED-BENCH export_s={export:.4}");
 }
 
+/// Writes a generated file of about 200 MB to `DDC_OPEN_TIME_IFC`; measure it with
+/// [`open_time_of_a_local_file_per_stage`] in a second process, so that the peak is the open's.
+#[test]
+#[ignore = "needs DDC_OPEN_TIME_IFC"]
+fn write_a_200_mb_file() {
+    let p = std::env::var("DDC_OPEN_TIME_IFC").expect("DDC_OPEN_TIME_IFC");
+    let n = (2_000 * 200_000_000_u64 / foreign(2_000).len() as u64) as usize;
+    ddc_model::fs::write(std::path::Path::new(&p), foreign(n)).unwrap();
+}
+
 /// A real file given by `DDC_OPEN_TIME_IFC`, stage by stage; such files are not in the tree.
 #[test]
 #[ignore = "needs DDC_OPEN_TIME_IFC"]

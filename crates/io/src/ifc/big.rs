@@ -107,7 +107,45 @@ fn stream_options(size: u64) -> StreamOptions {
 }
 
 fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    // identity by content: hashed beside the read and plan, on the worker, not in the commit
+    let stop = || ctl.is_cancelled();
+    let (pl, file) = stamped_beside(path, &stop, || parse_and_plan(path, ctl));
+    let mut pl = pl?;
+    pl.file = file;
+    crate::ifc::laps::mark("hash");
+    Ok(pl)
+}
+
+/// Runs `work` while a second thread takes the file's stamp. A file that changed before both
+/// had ended reads as changed. The browser has no threads: there one follows the other.
+fn stamped_beside<T>(
+    path: &Path,
+    stop: &(dyn Fn() -> bool + Sync),
+    work: impl FnOnce() -> T,
+) -> (T, Option<super::import::IfcFile>) {
     let before = ddc_model::source::file::stat_of(path).ok();
+    let read = || super::import::IfcFile::read(path, stop);
+    let (out, mut file) = if cfg!(target_arch = "wasm32") {
+        let out = work();
+        (out, read())
+    } else {
+        std::thread::scope(|s| {
+            let hash = s.spawn(read);
+            let out = work();
+            (out, hash.join().ok().flatten())
+        })
+    };
+    if let (Some(f), Some(b)) = (file.as_mut(), before) {
+        // the hash may have ended before `work` did: look at the file once more
+        if ddc_model::source::file::stat_of(path).ok() != Some(b) {
+            f.stamp.stat = Stat::default();
+        }
+        keep_as_read(&mut f.stamp, b, path);
+    }
+    (out, file)
+}
+
+fn parse_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
     ctl.phase("job.stage.read", 0.0, 0.45);
     let tmp = if is_zip_file(path)? {
         Some(unzip_to_temp(path, ddc_model::clock_nanos())?)
@@ -147,12 +185,6 @@ fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
         pl.spool = Some(Arc::new(s.finish().map_err(io)?));
     }
     crate::ifc::laps::mark("spool");
-    // identity by content: hashed here, on the worker, not in the commit
-    pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
-    if let (Some(f), Some(b)) = (pl.file.as_mut(), before) {
-        keep_as_read(&mut f.stamp, b, path);
-    }
-    crate::ifc::laps::mark("hash");
     Ok(pl)
 }
 
@@ -758,10 +790,32 @@ mod tests {
             let rb = commit_plan(&mut b, &pl).unwrap();
             assert_eq!(ra, rb, "{name}: report");
             same_model(&a, &b, name);
+            for t in ["level", "wall", "opening", "slab"] {
+                let q = format!("SELECT * FROM {t} ORDER BY id");
+                assert_eq!(rows(&a, &q), rows(&b, &q), "{name}: {t} rows");
+            }
+            let whole = FileStamp::of(&p).unwrap();
+            assert_eq!(pl.file.as_ref().map(|f| &f.stamp), Some(&whole), "{name}: stamp");
             b.undo().unwrap();
             assert_eq!(count(&b, "mesh"), 0, "{name}: one undo step");
         }
         assert!(spooled > 0, "no fixture streamed a mesh");
+    }
+
+    #[test]
+    fn a_file_changed_while_it_is_planned_reads_as_changed() {
+        let p = std::env::temp_dir().join(format!("ddc-stamp-beside-{}.ifc", std::process::id()));
+        std::fs::write(&p, "as planned").unwrap();
+        let (_, same) = stamped_beside(&p, &|| false, || ());
+        assert_eq!(same.unwrap().stamp, FileStamp::of(&p).unwrap());
+        let (_, file) = stamped_beside(&p, &|| false, || {
+            // long enough for the hash to have ended first, as with a short file
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::fs::write(&p, "saved again, and longer").unwrap();
+        });
+        let hash = file.unwrap().stamp.hash;
+        assert!(hash.starts_with("moved:"), "{hash}");
+        let _ = std::fs::remove_file(&p);
     }
 
     /// `n` generic meshes of 200 triangles each, exported to an IFC file.
