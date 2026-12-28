@@ -476,7 +476,6 @@ limits! {
         tools: ["color_by"], doc: "at most {n} legend rows; rarer values fold into one", src: ["app/src/ai/view_tools.rs::MAX_ROWS"];
     UI_FINDINGS = "ui_findings", 500, Count, G, "findings drawn in the checks list",
         tools: [], doc: "", src: ["app/src/ai/ui/checks.rs::FINDINGS_MAX"];
-        tools: [], doc: "", src: ["app/src/ai/ui/after_check.rs::LIMIT"];
     COMPARE_TILES = "compare_tiles", 4, Count, G, "variants side by side on one screen",
         tools: [], doc: "", src: ["app/src/ai/ui/compare_logic.rs::TILES_MAX"];
     UI_DETAIL = "ui_detail", 300, Chars, G, "a step detail line on screen is a summary",
