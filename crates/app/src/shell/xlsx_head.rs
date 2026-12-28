@@ -130,6 +130,9 @@ pub fn reveal(file: &std::path::Path, screenshot: bool) -> bool {
 
 /// The click handler: honours the process-wide screenshot flag.
 pub fn show_in_folder(file: &std::path::Path) {
+    if crate::file_pick::refuse_in_browser() {
+        return;
+    }
     let _ = reveal(file, crate::shot_press::native_blocked());
 }
 
