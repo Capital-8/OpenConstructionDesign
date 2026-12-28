@@ -6,6 +6,8 @@ use crate::shell::EditorApp;
 use ddc_ui::frecency;
 
 pub const BAR_MAX: usize = 6;
+/// Below this height of the drawing area the strip waits to be asked for.
+const LOW_AREA: f32 = 360.0;
 
 /// How long recent commands stay above the status bar after a command runs.
 pub const RECENT_SECS: f64 = 4.0;
@@ -24,6 +26,8 @@ pub struct Recent {
     asked: bool,
     /// Where the strip was drawn last: hovering it keeps it.
     rect: Option<egui::Rect>,
+    /// The drawing area is low: a command does not bring the strip.
+    pub(crate) low: bool,
 }
 
 impl Recent {
@@ -77,6 +81,11 @@ pub fn recent_bar(
     let now = ctx.input(|i| i.time);
     let seq = frecency::with(|u| u.seq);
     let r = &mut app.sbar.recent;
+    // on a low window the strip stays folded after a command; its status bar button opens it
+    r.low = area.height() < LOW_AREA;
+    if r.low {
+        r.seq = Some(seq);
+    }
     r.note(seq, now);
     let hold = std::mem::take(&mut r.hold);
     if hold {
@@ -377,6 +386,26 @@ mod tests {
         for chip in [h.name, h.scale, h.fit] {
             assert!(hud::shown(chip) && !strip.intersects(chip), "{strip:?} over {chip:?}");
         }
+    }
+
+    /// On a low window a command does not put the strip over the model; the button still does.
+    #[test]
+    fn recent_strip_stays_folded_on_a_low_window() {
+        let mut app = crate::layout_contract::app_in(ddc_ui::Lang::De);
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 300.0));
+        let ctx = crate::layout_contract::font_ctx();
+        let mut frame = |app: &mut crate::shell::EditorApp| {
+            let _ = ctx.run(Default::default(), |ctx| super::recent_bar(app, ctx, area, &mut vec![]));
+        };
+        ddc_ui::frecency::note("mgr.scope");
+        frame(&mut app);
+        ddc_ui::frecency::note("mgr.scope");
+        frame(&mut app);
+        assert!(app.sbar.recent.rect.is_none(), "{:?}", app.sbar.recent.rect);
+        app.sbar.recent.hold = true;
+        frame(&mut app);
+        frame(&mut app);
+        assert!(app.sbar.recent.rect.is_some(), "the button opens it");
     }
 
     /// A name up to the limit shows whole, a longer one is cut to it.
