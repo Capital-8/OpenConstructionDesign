@@ -573,7 +573,6 @@ fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     let virt = autosave.join(recovery_name(project.as_deref(), &id));
     let snap = ddc_model::autosave_file(work, &virt, 1)?;
     ddc_model::check_snapshot(&snap)?;
-    let snap = after_file(snap, &virt, project.as_deref())?;
     if matches!(probe_project(&snap), Err(ProjectError::NotProject(_))) {
         let bare = no_tables(&snap);
         let _ = std::fs::remove_file(&snap);
@@ -582,26 +581,6 @@ fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     }
     mark_undecided(autosave, project.as_deref())?;
     Ok(())
-}
-
-/// The clock of a file server may run ahead of this one: a snapshot that looks older than its
-/// project is never offered, so it takes a time just after the file's.
-fn after_file(snap: PathBuf, family: &Path, project: Option<&Path>) -> std::io::Result<PathBuf> {
-    let saved = project
-        .and_then(|p| ddc_model::wtime::modified(&std::fs::metadata(p).ok()?).ok())
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_millis());
-    let pre = beside(family, ".snap-");
-    let at = snap
-        .to_string_lossy()
-        .strip_prefix(&*pre.to_string_lossy())
-        .and_then(|ms| ms.parse::<u128>().ok());
-    if at.is_none_or(|at| at > saved) {
-        return Ok(snap);
-    }
-    let to = beside(&pre, &(saved + 1).to_string());
-    std::fs::rename(&snap, &to)?;
-    Ok(to)
 }
 
 fn no_tables(path: &Path) -> bool {
@@ -2039,10 +2018,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// The project lies on a server whose clock is ahead: the edits are offered all the same.
+    /// The project lies on a server whose clock is ahead: the edits are offered all the same,
+    /// also after "Later".
     #[test]
     fn a_file_time_ahead_of_this_clock_does_not_hide_the_edits() {
-        use crate::shell::recover_win::pending_recoveries;
+        use crate::shell::recover_win::{hold_snapshots, pending_recoveries};
         let d = dir("clock-ahead");
         let (work, auto) = (d.join("work"), d.join("auto"));
         std::fs::create_dir_all(&work).unwrap();
@@ -2058,6 +2038,7 @@ mod tests {
             assert_eq!(offers[0].project.as_deref(), Some(proj.as_path()));
             assert_eq!(offers[0].snaps.len(), 1);
             assert!(offers[0].snaps[0].damage.is_none());
+            assert_eq!(hold_snapshots(&auto, &offers[0].snaps), 0);
         }
         let _ = std::fs::remove_dir_all(d);
     }
