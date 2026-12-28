@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "ایلیویشن",
+ "level_props.level.elevation": "لیول کی بلندی",
  "level_props.level.storey": "منزل کی اونچائی",
  "level_props.level.storey_up": "{name} تک۔ اوپر کے لیول اتنے ہی فاصلے سے سرکتے ہیں۔",
  "level_props.level.storey_down": "نیچے کے لیول {name} سے ناپی گئی۔",
  "level_props.level.storey_none": "ناپنے کے لیے کوئی اور لیول نہیں ہے۔",
- "level_props.level.storey_bad": "0 سے زیادہ اونچائی درج کریں، مثلاً {ex}۔"
+ "level_props.level.storey_bad": "0 سے زیادہ اونچائی درج کریں، مثلاً {ex}۔",
+ "level_props.level.from": "حوالہ لیول",
+ "level_props.level.zero": "پروجیکٹ کا صفر",
+ "level_props.level.from_zero": "پروجیکٹ کے صفر سے {v}",
+ "level_props.level.storey_under": "اوپر کے لیول {name} تک ناپی گئی۔",
+ "level_props.level.plan_sheet": "پلان شیٹ بنائیں",
+ "level_props.level.plan_sheet_tip": "نئے لیول کا پلان اپنی الگ شیٹ پر رکھتا ہے۔ ایک بار واپس کرنے سے دونوں ہٹ جاتے ہیں۔",
+ "level_props.sheets.pick": "کم از کم ایک لیول منتخب کریں"
 }
