@@ -37,3 +37,56 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn an_annotation_crop_is_read_and_set_on_a_plan_and_a_section() {
+    let mut fx = fixture();
+    let level = fx.ed.level;
+    let v = ddc_model::ViewKey::Plan(level);
+    let plan = format!("plan_view:{level}");
+    let read = |m: &ddc_model::Model| m.annotation_crop(v).unwrap();
+    assert_eq!(set_undo(&mut fx.ed, &plan, "annotation_crop", "12.5", read), (None, Some(12.5)));
+    let mut r = PureRun::of_editor(&fx.ed, "acrop");
+    // more than the 200 mm of the window is refused with the range and the unit
+    let o = r.call("elem_set", &json!({"title": "t", "ref": plan, "name": "annotation_crop", "value": "300"}));
+    assert!(o.is_error && o.text.contains("200 mm"), "{}", o.text);
+}
+
+#[test]
+fn a_dependent_view_is_made_placed_changed_and_deleted_through_elem_set() {
+    let mut fx = fixture();
+    let level = fx.ed.level;
+    let sheet = fx.ed.model.add_sheet(&ddc_model::SheetDef::new("A-77", "Parts")).unwrap();
+    let plan = format!("plan_view:{level}");
+    let read = |m: &ddc_model::Model| {
+        let all = m.dependent_views(Some(level)).unwrap();
+        all.into_iter().map(|d| (d.name, d.crop, m.dependent_placements(d.id).unwrap().len())).collect::<Vec<_>>()
+    };
+    let make = json!([{"name": "West", "crop": [0, 0, 5, 6], "place": {"sheet": sheet, "center": [200, 150], "scale": 50}}]).to_string();
+    let made = set_undo(&mut fx.ed, &plan, "dependent_views", &make, read).1;
+    assert_eq!(made, vec![("West".to_string(), [0.0, 0.0, 5.0, 6.0], 1)]);
+    let set = |ed: &mut crate::editor::Editor, v: &str| {
+        crate::elem::api::set(&mut ed.model, "plan_view", level, "dependent_views", v, &ddc_model::TypeScope::All)
+    };
+    set(&mut fx.ed, &make).unwrap();
+    let id = fx.ed.model.dependent_views(Some(level)).unwrap()[0].id;
+    // the region changes and the viewport on the sheet with it
+    let wider = json!([{"id": id, "crop": [0, 0, 7, 6]}]).to_string();
+    let vp = fx.ed.model.dependent_placements(id).unwrap()[0].0;
+    let crop = set_undo(&mut fx.ed, &plan, "dependent_views", &wider, |m| m.viewport(vp).unwrap().crop).1;
+    assert_eq!(crop, Some([0.0, 0.0, 7.0, 6.0]));
+    // its own text back is no change
+    let mut r = PureRun::of_editor(&fx.ed, "dep");
+    let o = r.call("elem_describe", &json!({"ref": plan}));
+    let v: J = serde_json::from_str(&o.text).unwrap();
+    let own = v["params"].as_array().unwrap().iter().find(|p| p["name"] == "dependent_views").unwrap()["value"].as_str().unwrap().to_string();
+    assert!(own.contains("West") && own.contains(&format!("\"sheet\":{sheet}")), "{own}");
+    let head = fx.ed.model.change_head();
+    set(&mut fx.ed, &own).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head);
+    // a view of another plan is not this plan's, and a new one needs a region
+    assert!(set(&mut fx.ed, &json!([{"id": id + 1000, "name": "X"}]).to_string()).is_err());
+    assert!(set(&mut fx.ed, r#"[{"name": "East"}]"#).is_err());
+    let gone = json!([{"id": id, "delete": true}]).to_string();
+    assert_eq!(set_undo(&mut fx.ed, &plan, "dependent_views", &gone, read).1, vec![]);
+}
