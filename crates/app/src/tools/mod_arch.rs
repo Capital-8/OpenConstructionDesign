@@ -97,7 +97,7 @@ pub use ui::{options, options_3d, paint, paint_layer, BAR_H};
 
 use crate::editor::Editor;
 use crate::shell::EditorApp;
-use crate::snap::{self, SnapKind};
+use crate::snap::SnapKind;
 use crate::temp_dims::{self, TempDim};
 use crate::units::{parse_typed, Typed};
 use crate::wall_tool::{Event, Key, Mode};
@@ -885,13 +885,29 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         Event::Move(p) => track(ed, a, p),
         Event::Click(p) => {
             track(ed, a, p);
-            let q = a.cur;
+            // a typed value is what the preview shows, so the click places it
+            let q = shown(ed, a);
+            ed.wall_draft_mut().input.clear();
+            a.edit = None;
+            if q != a.cur {
+                a.cur = q;
+                refresh(ed, a);
+            }
             click(ed, a, q);
+            ed.tool.point_placed();
         }
         Event::Press(_) | Event::Release(_) => {}
-        Event::Char(' ') => space(a),
+        // Shift+M as in the wall tool: only midpoints answer until the next click
+        Event::Char('M') if ed.wall_draft().input.is_empty() => {
+            let on = ed.tool.snap_state.over.is_none();
+            ed.tool.set_snap_override(on.then_some(SnapKind::Midpoint));
+            let p = ed.tool.cursor;
+            track(ed, a, p);
+        }
+        // a space inside a typed value belongs to it (`3 000`, `6 1/2"`)
+        Event::Char(' ') if ed.wall_draft().input.is_empty() => space(a),
         Event::Char(c) => {
-            if (c.is_ascii_digit() || ".,-+<@=*/()m".contains(c)) && ed.wall_draft().input.len() < 64 {
+            if crate::units::typed_char(&ed.wall_draft().input, c) {
                 ed.wall_draft_mut().input.push(c);
             }
         }
@@ -907,6 +923,8 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
                 a.pts.pop();
                 a.slopes.truncate(a.pts.len());
                 a.mep.drop_last();
+                let p = ed.tool.cursor;
+                track(ed, a, p);
             }
         }
         Event::Key(Key::Escape) => {
@@ -938,16 +956,11 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
     true
 }
 
-/// Plan reference lines: grid lines, reference planes, wall axes.
-fn datum_lines(ed: &Editor) -> Vec<(V2, V2, SnapKind)> {
-    let l = &ed.tool.layer;
-    l.grids
-        .iter()
-        .map(|g| (g.1, g.2, SnapKind::GridAxis))
-        .chain(l.refs.iter().map(|r| (r.0, r.1, SnapKind::RefPlane)))
-        .chain(l.seps.iter().map(|s| (s.0, s.1, SnapKind::WallAxis)))
-        .chain(ed.walls.iter().map(|w| (w.a, w.b, SnapKind::WallAxis)))
-        .collect()
+/// Plan reference lines: grid lines, reference planes, separators, straight wall axes (the chord
+/// of an arc wall is not on the wall).
+fn datum_lines(ed: &Editor) -> Vec<(V2, V2)> {
+    let walls = ed.walls.iter().filter(|w| w.bulge == 0.0).map(|w| (w.a, w.b));
+    ed.tool.datum_lines().map(|l| (l.0, l.1)).chain(walls).collect()
 }
 
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
@@ -958,9 +971,6 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     let corners = matches!(a.kind, Kind::Gridshell | Kind::Route) || loop_shapes::active(a);
     let straight = !corners && !matches!(a.kind.shape(), Shape::Point);
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight));
-    let extra = snap::datum_candidates(&datum_lines(ed), p, ed.tool.radius);
-    snap::merge(&mut ed.tool.snaps, extra, p);
-    ed.tool.snap_idx = 0;
     a.cur = ed.wall_snapped();
     a.seen = true;
     mep::snap(ed, a, p);
@@ -969,7 +979,7 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
 
 /// Temporary dimensions and validity of the current preview.
 fn refresh(ed: &Editor, a: &mut Active) {
-    let refs: Vec<(V2, V2)> = datum_lines(ed).iter().map(|l| (l.0, l.1)).collect();
+    let refs = datum_lines(ed);
     a.dims = match (a.kind.shape(), a.pts.last()) {
         _ if matches!(a.kind, Kind::Zone | Kind::Room) || a.opts.walls => vec![],
         (Shape::Point, _) | (_, None) => temp_dims::for_point(a.cur, &refs),
@@ -1025,6 +1035,15 @@ fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
     crate::wall_tool::typed_target(t, *a.pts.last()?, a.cur)
 }
 
+/// The point the next click places and the preview draws to: the typed value while it reads as
+/// one, else the snapped cursor.
+pub fn shown(ed: &Editor, a: &Active) -> V2 {
+    if ed.wall_draft().input.is_empty() {
+        return a.cur;
+    }
+    typed_point(ed, a).unwrap_or(a.cur)
+}
+
 fn enter(ed: &mut Editor, a: &mut Active) {
     if !ed.wall_draft().input.is_empty() {
         match typed_point(ed, a) {
@@ -1032,6 +1051,7 @@ fn enter(ed: &mut Editor, a: &mut Active) {
                 ed.wall_draft_mut().input.clear();
                 a.edit = None;
                 a.cur = q;
+                refresh(ed, a);
                 click(ed, a, q);
             }
             None => {

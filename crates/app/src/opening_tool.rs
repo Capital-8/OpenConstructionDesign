@@ -4,7 +4,7 @@
 //! checks (outside the wall, above the wall, overlap), plan symbol.
 
 use crate::snap::{closest_on_segment, dot};
-use crate::units::{parse_length, Units};
+use crate::units::Units;
 use crate::wall_tool::{Event, Key};
 use ddc_geom::detail::opening::{DoorType, Placement};
 use ddc_geom::detail::plan::{door_symbol, PlanPrim};
@@ -452,6 +452,8 @@ pub enum OpOutcome {
 pub struct OpeningTool {
     pub ty: OpeningType,
     pub units: Units,
+    /// Decimal mark the typed offset is read in.
+    pub mark: crate::units::DecimalMark,
     pub input: String,
     pub cursor: V2,
     /// "From end" snap offset, m.
@@ -475,6 +477,7 @@ impl OpeningTool {
         Self {
             ty: OpeningType::door(),
             units: Units::Metric,
+            mark: crate::units::ui_decimal_mark(),
             input: String::new(),
             cursor: v2(0.0, 0.0),
             end_offset: 0.25,
@@ -505,6 +508,11 @@ impl OpeningTool {
                 self.step,
                 self.radius,
             );
+            // a typed offset shows where Enter or a click would place the opening
+            let (along, snap) = match self.typed_offset() {
+                Ok(off) if skip.is_none() => (self.along_from_end(w, off), AlongSnap::Typed),
+                _ => (along, snap),
+            };
             let error = validate(w, &self.openings, skip, along, &self.ty).err();
             Preview {
                 wall: i,
@@ -513,6 +521,20 @@ impl OpeningTool {
                 error,
             }
         });
+    }
+
+    fn typed_offset(&self) -> Result<f64, crate::units::InputError> {
+        let none = crate::expr_field::Scope::none();
+        crate::units::parse_edit_length_lang(&self.input, self.units, &none, self.mark)
+    }
+
+    /// Offset `off` of the opening edge from the wall end nearest the cursor.
+    fn along_from_end(&self, w: &HostWall, off: f64) -> f64 {
+        if w.along_of(self.cursor) <= w.len() / 2.0 {
+            off
+        } else {
+            w.len() - off - self.ty.width
+        }
     }
 
     fn commit(&self) -> OpOutcome {
@@ -529,7 +551,7 @@ impl OpeningTool {
 
     /// Typing `1000` Enter: offset of the opening edge from the wall end nearest the cursor.
     fn apply_typed(&mut self) -> OpOutcome {
-        let parsed = parse_length(&self.input, self.units);
+        let parsed = self.typed_offset();
         let Some(pv) = self.preview.clone() else {
             return OpOutcome::Error(PlaceError::NoWall.to_string());
         };
@@ -541,12 +563,7 @@ impl OpeningTool {
         };
         self.input.clear();
         let w = self.walls[pv.wall];
-        let s = w.along_of(self.cursor);
-        let along = if s <= w.len() / 2.0 {
-            off
-        } else {
-            w.len() - off - self.ty.width
-        };
+        let along = self.along_from_end(&w, off);
         let error = validate(&w, &self.openings, None, along, &self.ty).err();
         self.preview = Some(Preview {
             wall: pv.wall,
@@ -557,6 +574,13 @@ impl OpeningTool {
         self.commit()
     }
 
+    /// The preview after the typed text changed; without one the cursor is on no wall yet.
+    fn retype(&mut self) {
+        if self.preview.is_some() {
+            self.update(self.cursor, None);
+        }
+    }
+
     pub fn handle(&mut self, e: Event) -> OpOutcome {
         match e {
             Event::Move(p) | Event::Press(p) | Event::Release(p) => {
@@ -565,9 +589,10 @@ impl OpeningTool {
             }
             Event::Click(p) => {
                 self.update(p, None);
+                self.input.clear();
                 self.commit()
             }
-            Event::Char(' ') => {
+            Event::Char(' ') if self.input.is_empty() => {
                 self.flip.side = !self.flip.side;
                 OpOutcome::Nothing
             }
@@ -576,18 +601,21 @@ impl OpeningTool {
                 OpOutcome::Nothing
             }
             Event::Char(c) => {
-                if !c.is_control() && self.input.len() < 64 {
+                if crate::units::typed_char(&self.input, c) {
                     self.input.push(c);
+                    self.retype();
                 }
                 OpOutcome::Nothing
             }
             Event::Key(Key::Backspace) => {
                 self.input.pop();
+                self.retype();
                 OpOutcome::Nothing
             }
             Event::Key(Key::Escape) if self.input.is_empty() => OpOutcome::Exit,
             Event::Key(Key::Escape) => {
                 self.input.clear();
+                self.retype();
                 OpOutcome::Nothing
             }
             Event::Key(Key::Enter) if !self.input.is_empty() => self.apply_typed(),
