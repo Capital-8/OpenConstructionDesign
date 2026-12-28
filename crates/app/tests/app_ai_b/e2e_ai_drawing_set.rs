@@ -331,3 +331,42 @@ fn an_asked_language_stays_with_the_asked_set() {
     let _own = ddc_io::words::in_sheet_language(&ed.model, id);
     assert!(arabic(&word("dset.notes.title")));
 }
+
+#[test]
+fn one_schedule_on_two_sheets_is_exported_in_each_sheets_language() {
+    fn words(d: &ddc_io::sheets::SheetDrawing) -> Vec<String> {
+        let text = |m: &(_, ddc_io::sheets::Mark)| match &m.1 {
+            // the "sheet n of m" counter depends on the set asked for
+            ddc_io::sheets::Mark::Text { s, .. } if !s.contains('/') => Some(s.clone()),
+            _ => None,
+        };
+        d.marks.iter().filter_map(text).collect()
+    }
+    let mut ed = Editor::new_in_memory().unwrap();
+    build_into(&mut ed.model, 1).unwrap();
+    ed.model.set_document_lang(Some("de")).unwrap();
+    let ids: Vec<i64> = [("X-901", None), ("X-902", Some("fr"))]
+        .into_iter()
+        .map(|(number, lang)| {
+            let mut def = ddc_model::SheetDef::new(number, "Doors");
+            if let Some(l) = lang {
+                def.fields.insert(ddc_io::words::SHEET_LANG.into(), l.into());
+            }
+            let id = ed.model.add_sheet(&def).unwrap();
+            let place = ddc_model::SchedulePlace { sheet: id, schedule: "door".into(), pos: (30.0, 30.0) };
+            ed.model.add_schedule_place(&place).unwrap();
+            id
+        })
+        .collect();
+    ed.reload().unwrap();
+    let (word, tables) = ddc_app::sheet_view::dwg_words(&ed, &ids);
+    let sheets = ids.iter().map(|&i| (i, ed.model.sheet(i).unwrap())).collect();
+    let mut b = ddc_io::sheets::DwgBuild::new(&ed.model, sheets).unwrap().in_words(word, tables);
+    while !b.step(&ed.model).unwrap() {}
+    let exported: Vec<Vec<String>> = b.drawings().map(words).collect();
+    for (id, got) in ids.iter().zip(&exported) {
+        let shown = words(&ddc_app::sheet_view::compose_doc(&ed, *id).unwrap().drawing);
+        let missing: Vec<_> = shown.iter().filter(|w| !got.contains(w)).collect();
+        assert!(missing.is_empty(), "sheet {id}: {missing:?} of the screen is not exported: {got:?}");
+    }
+}
