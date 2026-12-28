@@ -1187,6 +1187,18 @@ pub(crate) fn effective_lean(db: &Connection, id: i64, top: bool) -> Result<Lean
     Ok(if top || !l.valid() { Lean::PLAIN } else { l })
 }
 
+/// `effective_lean` of these walls of one level, read together.
+fn level_leans(db: &Connection, level: i64, walls: &[WallRow]) -> Result<Vec<Lean>, Error> {
+    let mut st = db.prepare_cached("SELECT id, lean, top_scale FROM wall WHERE level=?1")?;
+    let stored: std::collections::HashMap<i64, Lean> = st
+        .query_map([level], |r| Ok((r.get(0)?, Lean::new(r.get(1)?, r.get(2)?))))?
+        .collect::<Result<_, _>>()?;
+    Ok(walls
+        .iter()
+        .map(|w| stored.get(&w.0).filter(|l| w.5.is_none() && l.valid()).map_or(Lean::PLAIN, |&l| l))
+        .collect())
+}
+
 /// A lean on this wall is refused: bad numbers or a top profile.
 pub(crate) fn check_lean(db: &Connection, id: i64, l: &Lean) -> Result<(), Error> {
     if !l.valid() {
@@ -1354,32 +1366,56 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<WallRow> {
 
 /// A wall strip and its layer materials.
 fn wall_strip(db: &Connection, w: &WallRow, elevation: f64) -> Result<(Strip, Vec<String>), Error> {
-    let (_, wtype, [ax, ay, bx, by, base_offset, height], offset0, _, _) = w;
+    Ok(strip_of(w, &read_type(db, w.1)?, elevation))
+}
+
+/// What a strip takes from its wall type: (material, thickness, join priority) by position.
+type TypeLayers = Vec<(String, f64, u8)>;
+
+/// The strips of many walls with their types read once each.
+fn strips_of(db: &Connection, walls: &[WallRow], elevation: f64) -> Result<Vec<(Strip, Vec<String>)>, Error> {
+    let mut types: std::collections::HashMap<i64, TypeLayers> = Default::default();
+    walls
+        .iter()
+        .map(|w| {
+            let t = match types.entry(w.1) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => e.insert(read_type(db, w.1)?),
+            };
+            Ok(strip_of(w, t, elevation))
+        })
+        .collect()
+}
+
+fn read_type(db: &Connection, wtype: i64) -> Result<TypeLayers, Error> {
     let layers: Vec<(String, f64)> = db
         .prepare_cached(
             "SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
         )?
         .query_map([wtype], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
+    let meta = crate::wall_edit::layer_meta(db, wtype)?;
+    Ok(layers
+        .into_iter()
+        .enumerate()
+        .map(|(k, (m, t))| (m, t, meta.get(k).map_or(Layer::DEFAULT_PRIORITY, |m| m.2)))
+        .collect())
+}
+
+fn strip_of(w: &WallRow, layers: &TypeLayers, elevation: f64) -> (Strip, Vec<String>) {
+    let (_, _, [ax, ay, bx, by, base_offset, height], offset0, _, _) = w;
     let total: f64 = layers.iter().map(|l| l.1).sum();
-    let meta = crate::wall_edit::layer_meta(db, *wtype)?;
-    Ok((
+    (
         Strip {
             a: v2(*ax, *ay),
             b: v2(*bx, *by),
-            layers: layers
-                .iter()
-                .enumerate()
-                .map(|(k, l)| {
-                    Layer::with_priority(l.1, meta.get(k).map_or(Layer::DEFAULT_PRIORITY, |m| m.2))
-                })
-                .collect(),
+            layers: layers.iter().map(|l| Layer::with_priority(l.1, l.2)).collect(),
             offset0: wall_offset0_or_centred(*offset0, total),
             base: elevation + base_offset,
             height: *height,
         },
-        layers.into_iter().map(|l| l.0).collect(),
-    ))
+        layers.iter().map(|l| l.0.clone()).collect(),
+    )
 }
 
 /// An element warning: the model is computed, but something is wrong with this element.
@@ -1524,8 +1560,67 @@ pub const ROOM_CUT: f64 = 1.2;
 pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
     match leaning_section(db, level, elevation)? {
         Some(p) => Ok(p),
-        None => Ok(level_walls(db, level, elevation)?.polys),
+        None => plan_polys(db, level, elevation),
     }
+}
+
+/// `level_walls(..).polys` without quantities, openings, shapes and faces, which are read wall
+/// by wall: the queries here do not grow with the walls.
+fn plan_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let _tables = crate::wall_edit::TableMemo::start();
+    let (strips, _): (Vec<_>, Vec<_>) = strips_of(db, &walls, elevation)?.into_iter().unzip();
+    let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
+    let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
+    let prefs = crate::wall_edit::join_prefs(db, &ids)?;
+    let Joined { walls: joined, undrawn, .. } =
+        join_walls(&strips, &bulges, &prefs, Tol::default()).map_err(|e| join_error(&walls, e))?;
+    let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
+    reject_undrawn(db, &lost)?;
+    let mut polys: Vec<Vec<ddc_geom::V2>> =
+        joined.rings.iter().flatten().flatten().map(|r| r.tessellate(CHORD_SAG)).collect();
+    let fillers = joined.fillers.into_iter().zip(joined.filler_owners).collect();
+    polys.extend(sorted_fillers(fillers).into_iter().map(|f| f.0));
+    Ok(polys)
+}
+
+/// A join error, naming the wall by its id and the fix: the join counts walls by index.
+fn join_error(walls: &[WallRow], e: JoinError) -> Error {
+    let wall = |strip: usize| walls.get(strip).map_or_else(|| "a wall".to_string(), |w| format!("wall {}", w.0));
+    Error::Geom(match e {
+        JoinError::Arc { strip, cause } => format!("{}: arc {cause}", wall(strip)),
+        JoinError::ZeroLength { strip } => {
+            format!("{} has zero length: its two ends are the same point; give it two different ends", wall(strip))
+        }
+        JoinError::NonFinite { strip } => format!(
+            "{}: a coordinate or size is not a finite number or is too large; keep positions within 100 km",
+            wall(strip)
+        ),
+        JoinError::NoLayers { strip } => format!("{} has no layers: give it a wall type with at least one layer", wall(strip)),
+        e => e.to_string(),
+    })
+}
+
+type Filler = (Vec<ddc_geom::V2>, (usize, usize));
+
+/// The order does not depend on the wall set: a partial recompute assembles the same footprints.
+fn sorted_fillers(mut fillers: Vec<Filler>) -> Vec<Filler> {
+    fillers.sort_by(|a, b| {
+        a.1.cmp(&b.1).then_with(|| {
+            let key = |f: &[ddc_geom::V2]| f.iter().flat_map(|p| [p.x, p.y]).collect::<Vec<f64>>();
+            let (x, y) = (key(&a.0), key(&b.0));
+            x.iter()
+                .zip(&y)
+                .map(|(u, v)| u.total_cmp(v))
+                .find(|o| o.is_ne())
+                .unwrap_or(x.len().cmp(&y.len()))
+        })
+    });
+    fillers
 }
 
 /// The joined wall section at `ROOM_CUT` when some wall of the level leans or tapers; None
@@ -1540,10 +1635,7 @@ pub(crate) fn leaning_section(
         let rows = st.query_map([level], wall_row)?;
         rows.collect::<Result<_, _>>()?
     };
-    let leans: Vec<Lean> = walls
-        .iter()
-        .map(|w| effective_lean(db, w.0, w.5.is_some()))
-        .collect::<Result<_, _>>()?;
+    let leans = level_leans(db, level, &walls)?;
     if leans.iter().all(Lean::is_plain) {
         return Ok(None);
     }
@@ -1644,39 +1736,16 @@ fn build_walls(
 ) -> Result<LevelWalls, Error> {
     let _tables = crate::wall_edit::TableMemo::start();
     let tol = Tol::default();
-    // the join counts walls by index: the message names the wall by its id and the fix
-    let wall = |strip: usize| walls.get(strip).map_or_else(|| "a wall".to_string(), |w| format!("wall {}", w.0));
-    let geom = |e: JoinError| {
-        Error::Geom(match e {
-            JoinError::Arc { strip, cause } => format!("{}: arc {cause}", wall(strip)),
-            JoinError::ZeroLength { strip } => {
-                format!("{} has zero length: its two ends are the same point; give it two different ends", wall(strip))
-            }
-            JoinError::NonFinite { strip } => format!(
-                "{}: a coordinate or size is not a finite number or is too large; keep positions within 100 km",
-                wall(strip)
-            ),
-            JoinError::NoLayers { strip } => format!("{} has no layers: give it a wall type with at least one layer", wall(strip)),
-            e => e.to_string(),
-        })
-    };
     let wanted = |id: i64| keep.is_none_or(|k| k.contains(&id));
-    let mut mats: Vec<Vec<String>> = vec![];
-    let mut strips = vec![];
-    let mut bulges = vec![];
-    for w in walls {
-        let (strip, m) = wall_strip(db, w, elevation)?;
-        strips.push(strip);
-        mats.push(m);
-        bulges.push(w.4);
-    }
+    let (strips, mats): (Vec<Strip>, Vec<Vec<String>>) = strips_of(db, walls, elevation)?.into_iter().unzip();
+    let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
     let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
     let prefs = crate::wall_edit::join_prefs(db, &ids)?;
     let Joined {
         walls: joined,
         pairs: overlaps,
         undrawn,
-    } = join_walls(&strips, &bulges, &prefs, tol).map_err(geom)?;
+    } = join_walls(&strips, &bulges, &prefs, tol).map_err(|e| join_error(walls, e))?;
     let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
     reject_undrawn(db, &lost)?;
     // only kept walls read their crossings: the warnings keep none
@@ -1786,7 +1855,7 @@ fn build_walls(
             JoinError::OpeningOutside { opening, .. } => {
                 outside_wall(walls[i].0, os[opening].0, &ops[opening], alen, Some(s.height))
             }
-            e => geom(e),
+            e => join_error(walls, e),
         })?;
         // sloped/stepped top: the area*height prism is replaced by the integral of height over the plan
         if let Some(top) = &top {
@@ -1858,24 +1927,14 @@ fn build_walls(
         tops.push(top);
     }
     // A joint filler of 3+ walls goes wholly to the owner, otherwise the sum of walls is less than the union.
-    // the order does not depend on the wall set: a partial recompute assembles the same footprints
-    let mut fillers: Vec<(Vec<ddc_geom::V2>, (usize, usize))> = joined
-        .fillers
-        .into_iter()
-        .zip(joined.filler_owners)
-        .filter(|(_, o)| wanted(walls[o.0].0))
-        .collect();
-    fillers.sort_by(|a, b| {
-        a.1.cmp(&b.1).then_with(|| {
-            let key = |f: &[ddc_geom::V2]| f.iter().flat_map(|p| [p.x, p.y]).collect::<Vec<f64>>();
-            let (x, y) = (key(&a.0), key(&b.0));
-            x.iter()
-                .zip(&y)
-                .map(|(u, v)| u.total_cmp(v))
-                .find(|o| o.is_ne())
-                .unwrap_or(x.len().cmp(&y.len()))
-        })
-    });
+    let fillers = sorted_fillers(
+        joined
+            .fillers
+            .into_iter()
+            .zip(joined.filler_owners)
+            .filter(|(_, o)| wanted(walls[o.0].0))
+            .collect(),
+    );
     for (poly, &(w, l)) in fillers.iter().map(|(p, o)| (p, o)) {
         let area = ddc_geom::profile::signed_area(poly).abs();
         qtys[w][l].plan_area += area;
@@ -2411,6 +2470,78 @@ mod tests {
 
     fn full_walls(db: &Connection, level: i64, elevation: f64) -> Result<Checked, Error> {
         Ok((level_walls(db, level, elevation)?, vec![]))
+    }
+
+    #[test]
+    fn room_walls_read_together_are_those_of_the_full_walls() {
+        use ddc_geom::wall_edit::{EndPrefs, JoinKind};
+        let mut m = Model::open(":memory:").unwrap();
+        let ext = m.add_wall_type("ext", &layers()).unwrap();
+        let thin = m.add_wall_type("thin", &[LayerSpec { material: "gyps".into(), thickness: 0.08 }]).unwrap();
+        let level = m.add_level("L1", 3.0).unwrap();
+        let add = |m: &mut Model, a: (f64, f64), b: (f64, f64), wall_type, bulge| {
+            let w = WallSpec { a, b, level, base_offset: 0.0, height: 2.8, wall_type, offset0: None };
+            m.add_arc_wall(&w, bulge).unwrap()
+        };
+        let south = add(&mut m, (0.0, 0.0), (9.0, 0.0), ext, 0.0);
+        let east = add(&mut m, (9.0, 0.0), (9.0, 6.0), ext, 0.0);
+        add(&mut m, (9.0, 6.0), (0.0, 6.0), ext, 0.2);
+        add(&mut m, (0.0, 6.0), (0.0, 0.0), ext, 0.0);
+        for x in [2.0, 4.0, 6.0] {
+            add(&mut m, (x, 0.0), (x, 6.0), thin, 0.0);
+        }
+        add(&mut m, (0.0, 3.0), (9.0, 3.0), thin, 0.0); // crosses the three
+        add(&mut m, (4.0, 3.0), (6.0, 6.0), thin, 0.0); // a junction of many
+        m.set_wall_join(south, 1, EndPrefs { kind: JoinKind::Butt, allowed: true }).unwrap();
+        m.set_wall_join(east, 1, EndPrefs { kind: JoinKind::Butt, allowed: false }).unwrap();
+        m.add_opening(south, &op_spec("void", 2.5, 1.0, 0.0, 2.0)).unwrap();
+        // a wall of three layers, a sloped top, a column in a wall, a separator, a storey above
+        let three = [("render", 0.02), ("brick", 0.25), ("gyps", 0.0125)]
+            .map(|(material, thickness)| LayerSpec { material: material.into(), thickness });
+        let three = m.add_wall_type("three", &three).unwrap();
+        let sloped = add(&mut m, (7.5, 0.0), (7.5, 6.0), three, 0.0);
+        m.set_wall_top_profile(sloped, Some(&[(0.0, 2.0), (6.0, 3.0)])).unwrap();
+        let section = ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 };
+        let column = m.add_member_type("C", &section, "Concrete").unwrap();
+        m.add_column(&crate::ColumnSpec {
+            level,
+            top_level: None,
+            member_type: column,
+            structural: true,
+            at: (2.0, 0.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .unwrap();
+        let sep = ((0.0, 4.5), (2.0, 4.5));
+        m.add_room_sep(&crate::SepSpec { level, a: sep.0, b: sep.1 }).unwrap();
+        let upper = m.add_level("L2", 6.0).unwrap();
+        let above = WallSpec { a: (1.0, 1.0), b: (8.0, 1.0), level: upper, base_offset: 0.0, height: 2.8, wall_type: ext, offset0: None };
+        m.add_wall(&above).unwrap();
+
+        let full = level_walls(&m.db, level, 3.0).unwrap().polys;
+        assert!(full.len() > 9);
+        assert_eq!(plan_polys(&m.db, level, 3.0).unwrap(), full);
+        // the rooms and so their areas are those of the full walls
+        let line = [(v2(sep.0 .0, sep.0 .1), v2(sep.1 .0, sep.1 .1))];
+        let want = ddc_geom::rooms::arrange_with_lines(&full, &line, Tol::default()).rooms;
+        let got = m.room_regions(level).unwrap();
+        assert!(got.len() > 6, "{}", got.len());
+        let rings = |r: &[ddc_geom::rooms::Region]| r.iter().map(|r| (r.outer.clone(), r.holes.clone())).collect::<Vec<_>>();
+        assert_eq!(rings(&got), rings(&want));
+
+        // leaning walls: the leans read together are those read wall by wall
+        m.set_wall_lean(east, Lean::new(0.05, 1.0)).unwrap();
+        let walls: Vec<WallRow> = {
+            let mut st = m.db.prepare(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id")).unwrap();
+            let rows = st.query_map([level], wall_row).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
+        let one: Vec<Lean> = walls.iter().map(|w| effective_lean(&m.db, w.0, w.5.is_some()).unwrap()).collect();
+        assert!(one.iter().any(|l| !l.is_plain()));
+        assert_eq!(level_leans(&m.db, level, &walls).unwrap(), one);
     }
 
     #[test]
