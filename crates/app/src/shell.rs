@@ -183,6 +183,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::source_ui::register,
     crate::links_ui::register,
     crate::rebar_ui::register,
+    crate::comp_host_ui::register,
     crate::project_ui::register,
     crate::open::register,
     crate::save::register,
@@ -1567,6 +1568,7 @@ impl EditorApp {
         }
         crate::roof_edge_ui::ui(self, ctx);
         crate::rebar_ui::ui(self, ctx);
+        crate::comp_host_ui::ui(self, ctx);
         crate::level_ask::ui(self, ctx);
         self.watch_finite(ctx);
         self.refresh_warnings();

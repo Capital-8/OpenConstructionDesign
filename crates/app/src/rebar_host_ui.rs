@@ -73,6 +73,7 @@ fn selected(app: &EditorApp) -> Vec<i64> {
 /// Starts the pick of a new host for the sets.
 pub fn arm(m: &Model, sets: &[i64]) {
     rebar_ui::cancel_pick();
+    crate::comp_host_ui::cancel();
     let sets = sets
         .iter()
         .filter_map(|&id| {
