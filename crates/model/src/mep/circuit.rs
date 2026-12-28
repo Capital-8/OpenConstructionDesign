@@ -675,11 +675,17 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
         inv = inv.restore(db, "elec_circuit_dev", "id", id)?;
         db.execute("DELETE FROM elec_circuit_dev WHERE id=?1", [id])?;
     }
-    db.execute(
-        "UPDATE elec_circuit SET system=NULL WHERE system IS NOT NULL \
-         AND system NOT IN (SELECT id FROM mep_system)",
-        [],
-    )?;
+    let loose: Vec<i64> = db
+        .prepare_cached(
+            "SELECT id FROM elec_circuit WHERE system IS NOT NULL \
+             AND system NOT IN (SELECT id FROM mep_system)",
+        )?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in loose {
+        inv = inv.restore(db, "elec_circuit", "id", id)?;
+        db.execute("UPDATE elec_circuit SET system=NULL WHERE id=?1", [id])?;
+    }
     Ok(inv)
 }
 
