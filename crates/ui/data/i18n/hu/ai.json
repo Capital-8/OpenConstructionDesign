@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Illessze be a kulcsot: a rendszer biztonságos tárolójába kerül",
  "ai.settings.key_remove": "Kulcs eltávolítása",
  "ai.settings.key_store_failed": "A kulcsot nem lehetett elmenteni a rendszer biztonságos tárolójába",
+ "ai.settings.key_delete_failed": "A kulcsot nem lehetett törölni a rendszer biztonságos tárolójából, és még ezen a számítógépen van. A kapcsolat a listában marad: próbálja újra",
  "ai.settings.key_held": "Ez a kulcs a szolgáltatás címében volt, és a biztonságos tároló nem vette át. Csak az alkalmazás bezárásáig marad meg, a lemezen lévő fájlból pedig eltávolítottuk: újraindítás után újra meg kell adni. A Mentés újra megpróbálja a tárolót",
  "ai.settings.profiles_archived": "A mentett kapcsolatok fájlja nem olvasható. Áthelyeztük ide: {path}, a kulcsszerű szövegeket maszkolva; kulcsot még tartalmazhat, ezért törölje, ha már nincs rá szüksége. A kapcsolatok üresen indulnak: adja meg őket újra",
  "ai.settings.profiles_archived_raw": "A mentett kapcsolatok fájlja nem olvasható. Áthelyeztük ide: {path}, de a kulcsok maszkolása nem sikerült: a kulcsok egyszerű szövegként lehetnek benne, ezért törölje, ha már nincs rá szüksége. A kapcsolatok üresen indulnak: adja meg őket újra",

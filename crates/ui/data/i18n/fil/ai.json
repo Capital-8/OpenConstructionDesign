@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "I-paste ang key: mapupunta ito sa secure store ng sistema",
  "ai.settings.key_remove": "Alisin ang key",
  "ai.settings.key_store_failed": "Hindi na-save ang key sa secure store ng sistema",
+ "ai.settings.key_delete_failed": "Hindi nabura ang key sa secure store ng sistema at nasa computer na ito pa rin. Mananatili sa listahan ang koneksyon: subukang muli",
  "ai.settings.key_held": "Nasa address ng serbisyo ang key na ito at hindi ito tinanggap ng secure store. Nakatago lang ito hanggang magsara ang app at inalis na sa file sa disk: pagkatapos mag-restart, ilagay muli ito. Susubukan ulit ng Save ang store",
  "ai.settings.profiles_archived": "Hindi mabasa ang file ng naka-save na koneksyon. Inilipat ito sa {path} na tinakpan ang mga key-like na teksto; maaaring may key pa ito, kaya burahin ito kapag hindi mo na kailangan. Magsisimulang walang laman ang mga koneksyon: idagdag muli ang mga ito",
  "ai.settings.profiles_archived_raw": "Hindi mabasa ang file ng naka-save na koneksyon. Inilipat ito sa {path}, pero nabigo ang pagtakip sa mga key nito: maaaring nasa plain text pa ang mga key, kaya burahin ito kapag hindi mo na kailangan. Magsisimulang walang laman ang mga koneksyon: idagdag muli ang mga ito",

@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Lim inn nøkkelen: den går til systemets sikre lagring",
  "ai.settings.key_remove": "Fjern nøkkelen",
  "ai.settings.key_store_failed": "Nøkkelen kunne ikke lagres i systemets sikre lagring",
+ "ai.settings.key_delete_failed": "Nøkkelen kunne ikke slettes fra systemets sikre lagring og ligger fortsatt på denne datamaskinen. Tilkoblingen blir i listen: prøv igjen",
  "ai.settings.key_held": "Denne nøkkelen sto i tjenesteadressen, og den sikre lagringen tok den ikke imot. Den beholdes bare til appen lukkes, og er fjernet fra filen på disken: etter omstart må du skrive den inn på nytt. Lagre prøver den sikre lagringen igjen",
  "ai.settings.profiles_archived": "Filen med lagrede tilkoblinger kunne ikke leses. Den ble flyttet til {path} med nøkkellignende tekst skjult; den kan fortsatt inneholde en nøkkel, så slett den når du ikke trenger den lenger. Tilkoblinger starter tomme: legg dem til på nytt",
  "ai.settings.profiles_archived_raw": "Filen med lagrede tilkoblinger kunne ikke leses. Den ble flyttet til {path}, men skjuling av nøklene feilet: den kan inneholde nøkler i klartekst, så slett den når du ikke trenger den lenger. Tilkoblinger starter tomme: legg dem til på nytt",

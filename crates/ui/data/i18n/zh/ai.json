@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "粘贴密钥：它将保存到系统安全存储中",
  "ai.settings.key_remove": "删除密钥",
  "ai.settings.key_store_failed": "无法将密钥保存到系统安全存储中",
+ "ai.settings.key_delete_failed": "无法从系统安全存储中删除密钥，密钥仍在此计算机上。连接保留在列表中：请重试",
  "ai.settings.key_held": "此密钥原本位于服务地址中，但安全存储未能保存。它仅保留到应用关闭，并已从磁盘文件中移除：重启后请重新输入。保存时会再次尝试写入安全存储",
  "ai.settings.profiles_archived": "无法读取已保存的连接文件。该文件已移至 {path}，其中类似密钥的文本已被遮盖；其中可能仍含有密钥，不再需要时请将其删除。连接将从空白开始：请重新添加",
  "ai.settings.profiles_archived_raw": "无法读取已保存的连接文件。该文件已移至 {path}，但遮盖其中密钥失败：其中可能以明文保存密钥，不再需要时请将其删除。连接将从空白开始：请重新添加",

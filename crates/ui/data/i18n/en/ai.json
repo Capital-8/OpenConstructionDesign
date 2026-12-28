@@ -189,6 +189,7 @@
  "ai.settings.key_hint": "Paste the key: it goes to the system's secure store",
  "ai.settings.key_remove": "Remove the key",
  "ai.settings.key_store_failed": "The key could not be saved to the system's secure store",
+ "ai.settings.key_delete_failed": "The key could not be deleted from the system's secure store and is still on this computer. The connection stays in the list: try again",
  "ai.settings.key_held": "This key was in the service address and the secure store did not take it. It is kept only until the app closes and was removed from the file on disk: after a restart, enter it again. Save tries the store again",
  "ai.settings.profiles_archived": "The saved connections file could not be read. It was moved to {path} with key-like text masked; it may still hold a key, so delete it once you no longer need it. Connections start empty: add them again",
  "ai.settings.profiles_archived_raw": "The saved connections file could not be read. It was moved to {path}, but masking its keys failed: it may hold keys in plain text, so delete it once you no longer need it. Connections start empty: add them again",
