@@ -318,7 +318,7 @@ fn build(
         let _ = std::fs::remove_file(&part);
         return fail("internal", format!("the written package does not match its manifest: {e}"));
     }
-    std::fs::rename(&part, &a.out).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", a.out.display()), details: None })?;
+    ddc_io::fsutil::commit_part(&part, &a.out).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", a.out.display()), details: None })?;
     step("zip", t, steps, progress)?;
 
     let left_out = notes.iter().filter(|n| n["left_out"] == true).count();
