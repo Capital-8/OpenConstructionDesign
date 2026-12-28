@@ -79,7 +79,7 @@ fn is_number(s: &str) -> bool {
 fn without_note(s: &str) -> &str {
     let s = s.trim();
     match s.find(['(', '\u{ff08}']) {
-        Some(i) if s.ends_with([')', '\u{ff09}']) => &s[..i],
+        Some(i) if i > 0 && s.ends_with([')', '\u{ff09}']) => &s[..i],
         _ => s,
     }
 }
