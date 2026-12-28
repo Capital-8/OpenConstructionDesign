@@ -4,6 +4,7 @@
  "erp.connected": "Đã kết nối với dự án ERP «{name}»",
  "erp.published": "Đã gửi bản sửa đổi {n} lên ERP",
  "erp.published_late": "Hủy quá muộn: bản sửa đổi {n} đã được ERP chấp nhận",
+ "erp.already": "ERP đã có trạng thái này ở bản phát hành {n}. Không có gì bị gửi hai lần",
  "erp.revision": "Bản sửa đổi mới nhất: {n} · {status}",
  "erp.revision.none": "Chưa có bản sửa đổi nào trong ERP",
  "erp.status.shared": "đang chờ chấp nhận",
