@@ -45,6 +45,25 @@ fn count(m: &Model, table: &str) -> i64 {
     m.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
 }
 
+/// What the release that wrote `file` counted (`tools/old_formats.py`), if it is listed.
+fn recorded(m: &Model, file: &str, manifest: &Path) {
+    let text = std::fs::read_to_string(manifest).unwrap_or_default();
+    let Some(row) = text.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|r| r[0] == file) else {
+        return;
+    };
+    for (i, table) in ["wall", "opening", "slab", "room", "sheet"].iter().enumerate() {
+        let want: i64 = row[4 + i].parse().unwrap();
+        let got = if want == 0 { 0 } else { count(m, table) };
+        assert_eq!(got, want, "{file}: {table}");
+    }
+    let want: f64 = row[9].parse().unwrap();
+    let got: f64 = m
+        .sql()
+        .query_row("SELECT coalesce(sum(volume), 0.0) FROM wall_qty", [], |r| r.get(0))
+        .unwrap();
+    assert!((got - want).abs() <= 1e-3 * want, "{file}: wall volume {want} opened as {got}");
+}
+
 #[test]
 fn every_earlier_release_file_is_opened_edited_and_saved() {
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/golden");
@@ -67,6 +86,7 @@ fn every_earlier_release_file_is_opened_edited_and_saved() {
         assert!(m.check_integrity().unwrap().is_empty(), "{name}: {:?}", m.check_integrity());
         let (walls, openings) = (count(&m, "wall"), count(&m, "opening"));
         assert!(walls > 0, "{name}: no walls");
+        recorded(&m, stem, &golden.join("manifest.tsv"));
         let opened = rows(&m);
 
         m.add_grid(&GridSpec::line("Z", (30.0, -1.0), (30.0, 7.0))).unwrap();
