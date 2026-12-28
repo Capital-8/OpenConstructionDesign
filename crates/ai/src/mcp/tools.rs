@@ -674,6 +674,21 @@ mod tests {
         }
     }
 
+    /// An agent that knows only the descriptions writes its first envelope from this example.
+    #[test]
+    fn the_envelope_example_of_the_ops_tools_is_accepted() {
+        for name in [OPS_DRY_RUN, OPS_PROPOSE] {
+            let tool = describe_tool(name).unwrap();
+            let text = tool["inputSchema"]["properties"][ENVELOPE_ARG]["description"].as_str().unwrap();
+            let (_, example) = text.split_once("Example: ").expect("an example to copy");
+            let raw: J = serde_json::from_str(example).expect("the example is JSON");
+            let env = ddc_ops::Envelope::from_value(raw).expect("the example parses");
+            assert_eq!(env.v, ddc_ops::OP_VERSION);
+            assert!(text.contains(&format!("envelope v{}", ddc_ops::OP_VERSION)), "{text}");
+            assert!(env.check().is_empty(), "{:?}", env.check().len());
+        }
+    }
+
     #[test]
     fn no_tool_reaches_settings_tokens_files_network_or_sql() {
         for n in names() {
