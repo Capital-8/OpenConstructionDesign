@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Lapraszter",
+ "ceiling_grid.on": "Lapok kiosztása",
+ "ceiling_grid.centred": "Középre",
+ "ceiling_grid.corner": "Saroktól",
+ "ceiling_grid.click": "A kattintástól",
+ "ceiling_grid.full": "Egész lapok",
+ "ceiling_grid.cut": "Vágott lapok",
+ "ceiling_grid.joints": "Fugák hossza",
+ "ceiling_grid.centre": "Raszter középre",
+ "ceiling_grid.x": "Kezdet X",
+ "ceiling_grid.y": "Kezdet Y"
+}

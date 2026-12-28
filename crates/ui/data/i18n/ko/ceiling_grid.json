@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "타일 격자",
+ "ceiling_grid.on": "타일 배치",
+ "ceiling_grid.centred": "중앙",
+ "ceiling_grid.corner": "모서리부터",
+ "ceiling_grid.click": "클릭 위치부터",
+ "ceiling_grid.full": "온장 타일",
+ "ceiling_grid.cut": "절단 타일",
+ "ceiling_grid.joints": "줄눈 길이",
+ "ceiling_grid.centre": "격자 중앙 정렬",
+ "ceiling_grid.x": "시작점 X",
+ "ceiling_grid.y": "시작점 Y"
+}

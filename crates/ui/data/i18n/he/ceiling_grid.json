@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "רשת אריחים",
+ "ceiling_grid.on": "פריסת אריחים",
+ "ceiling_grid.centred": "ממורכז",
+ "ceiling_grid.corner": "מפינה",
+ "ceiling_grid.click": "מנקודת הלחיצה",
+ "ceiling_grid.full": "אריחים שלמים",
+ "ceiling_grid.cut": "אריחים חתוכים",
+ "ceiling_grid.joints": "אורך המישקים",
+ "ceiling_grid.centre": "מרכוז הרשת",
+ "ceiling_grid.x": "התחלה X",
+ "ceiling_grid.y": "התחלה Y"
+}

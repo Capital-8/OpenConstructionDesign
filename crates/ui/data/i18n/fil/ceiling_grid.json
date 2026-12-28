@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Grid ng tile",
+ "ceiling_grid.on": "Ilatag ang mga tile",
+ "ceiling_grid.centred": "Nakagitna",
+ "ceiling_grid.corner": "Mula sa sulok",
+ "ceiling_grid.click": "Mula sa pinindot",
+ "ceiling_grid.full": "Buong tile",
+ "ceiling_grid.cut": "Pinutol na tile",
+ "ceiling_grid.joints": "Haba ng mga dugtong",
+ "ceiling_grid.centre": "Igitna ang grid",
+ "ceiling_grid.x": "Simula X",
+ "ceiling_grid.y": "Simula Y"
+}

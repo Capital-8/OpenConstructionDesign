@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Platerutenett",
+ "ceiling_grid.on": "Legg plater",
+ "ceiling_grid.centred": "Sentrert",
+ "ceiling_grid.corner": "Fra et hjørne",
+ "ceiling_grid.click": "Fra klikket",
+ "ceiling_grid.full": "Hele plater",
+ "ceiling_grid.cut": "Kuttede plater",
+ "ceiling_grid.joints": "Fugelengde",
+ "ceiling_grid.centre": "Sentrer rutenettet",
+ "ceiling_grid.x": "Start X",
+ "ceiling_grid.y": "Start Y"
+}
