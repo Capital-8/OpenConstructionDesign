@@ -356,7 +356,7 @@ pub fn check_snapshot(snap: &Path) -> Result<(), Error> {
 
 /// [`check_snapshot`] of a large file off the UI thread: `stop` ends it early with an error.
 pub fn check_snapshot_until(snap: &Path, stop: &Arc<AtomicBool>) -> Result<(), Error> {
-    let db = Connection::open_with_flags(snap, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut db = Connection::open_with_flags(snap, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let quit = stop.clone();
     db.progress_handler(1000, Some(move || quit.load(Ordering::Relaxed)))?;
     integrity(&db)
