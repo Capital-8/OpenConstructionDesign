@@ -61,8 +61,15 @@ pub(super) fn complete(doc: &mut DxfDocument) {
                 break name;
             }
         };
-        r.retain(|p| p.code != 2);
-        r.insert(1, Pair::new(2, name.clone()));
+        // in its place among the common dimension data, for a record written back to a file
+        match r.iter().position(|p| p.code == 2) {
+            Some(i) => r[i].value = name.clone(),
+            None => {
+                let i = r.iter().position(|p| p.code == 100 && p.value.trim() == "AcDbDimension");
+                let i = i.or_else(|| r.iter().position(|p| p.code == 8)).unwrap_or(0);
+                r.insert(i + 1, Pair::new(2, name.clone()));
+            }
+        }
         let mut b = Block::new(name);
         b.flags = 1;
         b.entities = entities;
@@ -236,9 +243,11 @@ fn head(out: &mut Vec<Entity>, color: Option<i32>, s: &Sizes, tip: P, d: P) {
 }
 
 /// The figure as the style writes it: precision, rounding, zeros, decimal mark, feet and inches.
-fn figure(v: &Vars, len: f64) -> String {
-    let mut x = len * match v.num(144, "$DIMLFAC", 1.0, 1.0).abs() {
+fn figure(v: &Vars, len: f64, paper: bool) -> String {
+    let mut x = len * match v.num(144, "$DIMLFAC", 1.0, 1.0) {
         k if k > 0.0 => k,
+        // a negative factor is meant for sheets only
+        k if k < 0.0 && paper => -k,
         _ => 1.0,
     };
     let round = v.num(45, "$DIMRND", 0.0, 0.0);
@@ -279,9 +288,10 @@ fn figure(v: &Vars, len: f64) -> String {
 /// The text shown: the author's own words, with the figure in place of `<>`.
 fn caption(rec: &[Pair], v: &Vars, sign: &str, len: f64) -> String {
     let own = rec.iter().find(|p| p.code == 1).map_or("", |p| p.value.as_str());
+    let paper = rec.iter().any(|p| p.code == 67 && p.value.trim() == "1");
     let value = || {
         let post = v.raw(3).unwrap_or("").split("[]").next().unwrap_or("").to_string();
-        let n = format!("{sign}{}", figure(v, len));
+        let n = format!("{sign}{}", figure(v, len, paper));
         if post.contains("<>") { post.replace("<>", &n) } else { n + &post }
     };
     match own {
@@ -296,7 +306,9 @@ fn caption(rec: &[Pair], v: &Vars, sign: &str, len: f64) -> String {
 fn picture(rec: &[Pair], st: &Styles) -> Option<Vec<Entity>> {
     // the points are world ones, the middle of the text is in the plane of the record
     let flip = super::expand::flip_of(&Common { extra: rec.to_vec(), ..Default::default() })?;
-    let mid = point(rec, 11).map(|p| if flip { [-p[0], p[1]] } else { p });
+    // zeros nobody placed by hand (flag 128) are a point the writer left out
+    let placed = extra_f(rec, 70, 0.0) as i64 & 128 != 0;
+    let mid = point(rec, 11).filter(|p| placed || *p != [0.0, 0.0]).map(|p| if flip { [-p[0], p[1]] } else { p });
     let v = Vars::of(rec, st);
     let (cd, ce, ct) = (v.color(176, "$DIMCLRD"), v.color(177, "$DIMCLRE"), v.color(178, "$DIMCLRT"));
     let mut out = vec![];
