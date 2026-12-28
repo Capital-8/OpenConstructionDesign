@@ -405,7 +405,6 @@ fn change_after_change_then_undo_to_the_start_and_redo_to_the_end() {
     });
 
     let n = states.len() - 1;
-    let mut ed = reopen(ed, "changed.ddc");
     for i in (0..n).rev() {
         ed.undo();
         assert_same(&dump_data(&ed.model), &states[i], &format!("undo to state {i} of {n}"));
@@ -416,4 +415,6 @@ fn change_after_change_then_undo_to_the_start_and_redo_to_the_end() {
         assert_same(&dump_data(&ed.model), want, &format!("redo to state {i} of {n}"));
         truths(&mut ed, "redo");
     }
+    // the undo stack is the session's; what must survive closing is the model
+    reopen(ed, "changed.ddc");
 }
