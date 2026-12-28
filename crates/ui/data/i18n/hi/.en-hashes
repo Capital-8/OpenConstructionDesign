@@ -6312,5 +6312,6 @@
 "erp_revs.time.by_hand": "5e450bc2",
 "erp_revs.buy.names": "ae3c6716",
 "erp_revs.buy.issued_one": "46ad8b6b",
-"erp_revs.buy.new": "b465d9c4"
+"erp_revs.buy.new": "b465d9c4",
+"ai.tool.erp_read": "31128070"
 }

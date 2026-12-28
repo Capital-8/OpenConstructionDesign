@@ -122,6 +122,7 @@
  "ai.tool.load_requirements": "Cargando requisitos",
  "ai.tool.load_tools": "Cargando herramientas",
  "ai.tool.help": "Leyendo la ayuda",
+ "ai.tool.erp_read": "Leyendo los datos del proyecto en el ERP",
  "ai.tool.undo_last": "Deshaciendo el último cambio",
  "ai.tool.elem_describe": "Describiendo un elemento",
  "ai.tool.site_context": "Mirando el entorno del solar",
