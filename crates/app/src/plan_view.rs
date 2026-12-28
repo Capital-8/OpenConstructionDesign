@@ -2639,9 +2639,10 @@ fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Toke
     );
     let (bw, bh) = (label.size().x + 24.0, label.size().y + 12.0);
     let card = hint_card_with(painter, rect, t, &texts, rtl, bh + 8.0);
+    note_start_card(ui.ctx(), card);
     let x = if rtl { card.right() - 16.0 - bw } else { card.left() + 16.0 };
     let b = egui::Rect::from_min_size(egui::pos2(x, card.bottom() - 12.0 - bh), Vec2::new(bw, bh));
-    let resp = ui.interact(b, egui::Id::new("ddc.plan.describe.btn"), egui::Sense::click());
+    let resp = ui.interact(b, describe_button_id(), egui::Sense::click());
     if resp.hovered() || resp.has_focus() {
         painter.rect_filled(b, t.radius as f32, t.accent.gamma_multiply(0.12));
     }
@@ -2652,6 +2653,40 @@ fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Toke
     if resp.clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(describe_id(), true));
     }
+}
+
+fn start_cards_id() -> egui::Id {
+    egui::Id::new("ddc.plan.start_cards")
+}
+
+/// A card that helps to start was drawn here.
+pub(crate) fn note_start_card(ctx: &egui::Context, r: egui::Rect) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| {
+        let v = d.get_temp_mut_or_default::<(u64, Vec<egui::Rect>)>(start_cards_id());
+        if v.0 != pass {
+            *v = (pass, vec![]);
+        }
+        v.1.push(r);
+    });
+}
+
+/// The start cards drawn this frame or the last one.
+#[doc(hidden)]
+pub fn start_cards(ctx: &egui::Context) -> Vec<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    let noted = ctx.data(|d| d.get_temp::<(u64, Vec<egui::Rect>)>(start_cards_id()));
+    noted.filter(|(p, _)| *p + 1 >= pass).map(|(_, v)| v).unwrap_or_default()
+}
+
+fn describe_button_id() -> egui::Id {
+    egui::Id::new("ddc.plan.describe.btn")
+}
+
+/// What can be seen of "Describe the project" on the start card, while it is drawn.
+#[doc(hidden)]
+pub fn describe_button(ctx: &egui::Context) -> Option<egui::Rect> {
+    ctx.read_response(describe_button_id()).map(|r| r.interact_rect).filter(|r| r.is_positive())
 }
 
 fn describe_id() -> egui::Id {

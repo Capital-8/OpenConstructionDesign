@@ -1575,3 +1575,214 @@ fn snap_consent_question_is_not_asked_where_pictures_are_allowed() {
     let p = sh.settle();
     assert!(has_text(&p, REPLY), "the talk is not shown");
 }
+
+/// Set for the process that shows the popup: what it tells is one per process, and the other
+/// tests of this program run without it.
+const POPUP_ALONE: &str = "DDC_TEST_POPUP_BESIDE_QUESTION";
+
+/// The question never lies over the plan card's own Apply, on an AI tab or beside the panel.
+#[test]
+fn snap_consent_question_keeps_off_the_plan_apply() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the scripted model calls the generator
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::Ar] {
+        for cmd in [AiMode::Chat.command(), "ai.panel"] {
+            let cat = Catalog::new(lang);
+            let mut sh = Shell::new(lang, (1366.0, 768.0));
+            sh.app.prefs.ai_pictures.clear();
+            connect();
+            draft(&mut sh.app);
+            sh.app.run(cmd);
+            sh.settle();
+            let name = "https://api.example.com".to_string();
+            with(|st| st.picture_ask = Some((name.clone(), name.clone())));
+            for _ in 0..3 {
+                sh.settle();
+            }
+            let p = sh.settle();
+            let at = format!("{lang:?} {cmd}");
+            let Some(w) = sh.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.ai.pictures.window"))) else {
+                fails.push(format!("{at}: no question"));
+                continue;
+            };
+            match control(&p, &apply_label(&cat)) {
+                Some(c) if !w.intersects(c.rect) => {}
+                c => fails.push(format!("{at}: Apply {:?} under the question {w:?}", c.map(|c| c.rect))),
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+}
+
+/// The question does not jump from under the pointer, nor while a button is held: it moves after.
+#[test]
+fn snap_consent_question_moves_only_with_the_hand_away() {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the scripted model calls the generator
+    let button = |pressed| egui::Event::PointerButton {
+        pos: egui::pos2(2.0, 766.0),
+        button: egui::PointerButton::Middle,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut fails: Vec<String> = vec![];
+    for held in [false, true] {
+        let mut covered = 0;
+        for lang in [Lang::En, Lang::Ar] {
+            for cmd in [AiMode::Chat.command(), "ai.panel"] {
+                let cat = Catalog::new(lang);
+                let mut sh = Shell::new(lang, (1366.0, 768.0));
+                sh.app.prefs.ai_pictures.clear();
+                connect();
+                draft(&mut sh.app);
+                sh.app.run(cmd);
+                sh.settle();
+                if held {
+                    sh.pass(vec![egui::Event::PointerMoved(egui::pos2(2.0, 766.0))]);
+                    sh.pass(vec![button(true)]);
+                } else {
+                    sh.pass(vec![egui::Event::PointerMoved(egui::pos2(683.0, 384.0))]);
+                }
+                let name = "https://api.example.com".to_string();
+                with(|st| st.picture_ask = Some((name.clone(), name.clone())));
+                let on_apply = |sh: &mut Shell| {
+                    sh.settle();
+                    let p = sh.settle();
+                    let w = sh.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.ai.pictures.window")));
+                    w.zip(control(&p, &apply_label(&cat))).is_some_and(|(w, c)| w.intersects(c.rect))
+                };
+                if !on_apply(&mut sh) {
+                    continue;
+                }
+                covered += 1;
+                sh.pass(vec![if held { button(false) } else { egui::Event::PointerGone }]);
+                if on_apply(&mut sh) {
+                    fails.push(format!("{lang:?} {cmd} held {held}: still over Apply"));
+                }
+            }
+        }
+        if covered == 0 {
+            fails.push(format!("held {held}: the question never waited over Apply"));
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+}
+
+/// The popup of a newer version never lies over the question: it stands beside it or waits, both
+/// answers can be clicked, and it is there after either of them.
+#[test]
+fn snap_consent_question_and_the_update_popup_keep_apart() {
+    if std::env::var_os(POPUP_ALONE).is_some() {
+        return popup_beside_the_question();
+    }
+    let name = format!("{}::snap_consent_question_and_the_update_popup_keep_apart", module_path!().split_once("::").unwrap().1);
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name.as_str(), "--nocapture"])
+        .env(POPUP_ALONE, "1")
+        .output()
+        .unwrap();
+    let (said, err) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    println!("{said}");
+    assert!(out.status.success() && said.contains("1 passed"), "{said}\n{err}");
+}
+
+/// The popup as the last frame drew it.
+fn popup_drawn(sh: &Shell, p: &Probe) -> Option<egui::Rect> {
+    let id = egui::Id::new("ddc.toasts");
+    let live = sh.app.sh.toasts.live.iter().any(crate::update::is_popup);
+    let seen = p.lines.iter().any(|l| l.top.is_some_and(|t| t.id == id));
+    (live && seen).then(|| sh.ctx.memory(|m| m.area_rect(id))).flatten()
+}
+
+fn popup_beside_the_question() {
+    let window = egui::Id::new("ddc.ai.pictures.window");
+    let mut fails: Vec<String> = vec![];
+    for lang in [Lang::En, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let (yes, no) = (cat.t("ai.pictures.allow"), cat.t("ai.consent.no"));
+        for size in [(1366.0, 768.0), crate::win_geom::MIN] {
+            let mut beside = 0;
+            for (i, n) in [20, 200, 300, 400, 500, 600, 700, 2000].into_iter().enumerate() {
+                for allow in [true, false] {
+                    let at = format!("{lang:?} {size:?} {n} characters, {}", if allow { "Allow" } else { "No" });
+                    let name = format!("https://{}", "a".repeat(n));
+                    crate::update::demo_reset();
+                    let mut sh = Shell::new(lang, size);
+                    sh.app.prefs.ai_pictures.clear();
+                    connect();
+                    with(|st| st.open = true);
+                    let ask = || with(|st| st.picture_ask = Some((name.clone(), name.clone())));
+                    // either of them may be there first
+                    if i % 2 == 0 {
+                        crate::update::demo(&mut sh.app, "toast").unwrap();
+                        sh.settle();
+                        ask();
+                    } else {
+                        ask();
+                        sh.settle();
+                        crate::update::demo(&mut sh.app, "toast").unwrap();
+                    }
+                    sh.settle();
+                    let mut stood = None;
+                    for f in 0..12 {
+                        let p = sh.pass(vec![]);
+                        let screen = p.screen.unwrap();
+                        let Some(w) = sh.ctx.memory(|m| m.area_rect(window)).filter(|_| control(&p, &no).is_some()) else {
+                            fails.push(format!("{at}, frame {f}: no question"));
+                            continue;
+                        };
+                        let popup = popup_drawn(&sh, &p);
+                        if let Some(r) = popup.filter(|r| r.intersects(w)) {
+                            fails.push(format!("{at}, frame {f}: the popup {r:?} lies over the question {w:?}"));
+                        }
+                        for b in [&yes, &no] {
+                            let free = std::iter::zip(&p.controls, &p.covered)
+                                .any(|(c, over)| c.label == *b && !over && !c.clipped_out && screen.contains_rect(c.rect));
+                            if !free {
+                                fails.push(format!("{at}, frame {f}: the button {b:?} is not free, popup {popup:?}"));
+                            }
+                        }
+                        if f > 0 && popup.is_some() != stood.is_some() {
+                            fails.push(format!("{at}, frame {f}: the popup comes and goes"));
+                        }
+                        stood = popup;
+                    }
+                    beside += usize::from(stood.is_some());
+                    println!("{at}: question {:?}, popup {stood:?}", sh.ctx.memory(|m| m.area_rect(window)));
+                    if allow {
+                        // a long address is read to its end first
+                        let w = sh.ctx.memory(|m| m.area_rect(window)).unwrap();
+                        sh.pass(vec![egui::Event::PointerMoved(w.center())]);
+                        for _ in 0..30 {
+                            sh.pass(vec![egui::Event::MouseWheel {
+                                unit: egui::MouseWheelUnit::Point,
+                                delta: egui::vec2(0.0, -400.0),
+                                modifiers: egui::Modifiers::NONE,
+                            }]);
+                        }
+                    }
+                    let p = sh.settle();
+                    let Some(c) = control(&p, if allow { &yes } else { &no }).map(|c| c.rect.center()) else {
+                        fails.push(format!("{at}: nothing to click"));
+                        continue;
+                    };
+                    sh.click(c);
+                    let given = sh.app.prefs.ai_pictures.get(&name).copied();
+                    if given != Some(allow) || with(|st| st.picture_ask.is_some()) {
+                        fails.push(format!("{at}: the click gave {given:?}"));
+                    }
+                    sh.settle();
+                    let p = sh.settle();
+                    if popup_drawn(&sh, &p).is_none() {
+                        fails.push(format!("{at}: the popup is not back after the answer"));
+                    }
+                }
+            }
+            println!("{lang:?} {size:?}: beside the question in {beside} of 16");
+            if size.0 > 1000.0 && beside == 0 {
+                fails.push(format!("{lang:?} {size:?}: room beside the question, and the popup never stands there"));
+            }
+        }
+    }
+    crate::update::demo_reset();
+    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
