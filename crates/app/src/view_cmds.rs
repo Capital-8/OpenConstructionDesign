@@ -222,6 +222,15 @@ fn show_tab(a: &mut EditorApp, t: ViewTab) {
     }
 }
 
+/// The plan canvas is on screen: the open view, or drawn beside 3D or the section.
+pub(crate) fn plan_on_screen(a: &EditorApp) -> bool {
+    match view_tabs(a).1 {
+        ViewTab::Sheet(_) | ViewTab::Drafting(_) => false,
+        ViewTab::Plan => true,
+        ViewTab::D3 | ViewTab::Section(_) => with(|s| s.plan.is_some()),
+    }
+}
+
 /// The views command `id` works in, by name, when none of them is shown: it would act on a view
 /// hidden behind the open one.
 pub(crate) fn not_here(a: &EditorApp, id: &str) -> Option<String> {
@@ -236,9 +245,8 @@ pub(crate) fn not_here(a: &EditorApp, id: &str) -> Option<String> {
     let ok = match view_tabs(a).1 {
         ViewTab::Sheet(_) | ViewTab::Drafting(_) => false,
         ViewTab::Plan => true,
-        // a plan drawn beside 3D or the section is on screen too
-        ViewTab::D3 => kinds.len() > 1 || with(|s| s.plan.is_some()),
-        ViewTab::Section(_) => kinds.len() > 2 || with(|s| s.plan.is_some()),
+        ViewTab::D3 => kinds.len() > 1 || plan_on_screen(a),
+        ViewTab::Section(_) => kinds.len() > 2 || plan_on_screen(a),
     };
     (!ok).then(|| kinds.iter().map(|k| crate::tr(k, &[])).collect::<Vec<_>>().join(", "))
 }
@@ -913,6 +921,16 @@ mod tests {
         let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
         note_rects(r, egui::Rect::NOTHING);
         assert!(not_here(&a, "view.underlay").is_none(), "the plan stands beside the section");
+        // the assistant crops the dependent view shown there, and the plan when none is shown
+        let level = a.ed.level;
+        let part = crate::dependent_ui::create(&mut a.ed, level).unwrap();
+        assert_eq!(crate::dependent_ui::shown(&a), Some(part));
+        (a.section, a.view3d) = (None, true);
+        assert_eq!(crate::dependent_ui::shown(&a), Some(part), "beside 3D");
+        note_rects(egui::Rect::NOTHING, r);
+        assert_eq!(crate::dependent_ui::shown(&a), None, "3D alone");
+        crate::dependent_ui::close();
+        (a.section, a.view3d) = (Some(1), false);
         note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
 
         a.section = None;
