@@ -1,8 +1,8 @@
 {
  "cmd.file.import_again": "Importar novamente",
- "cmd.file.import_again.desc": "Criar um novo projeto a partir do arquivo de origem como ele está agora.",
+ "cmd.file.import_again.desc": "Criar um novo projeto a partir do ficheiro de origem como ele está agora.",
  "cmd.file.open_kept": "Abrir importação mantida",
- "cmd.file.open_kept.desc": "Abrir a importação concluída que foi mantida quando o aviso de alterações não salvas foi cancelado.",
+ "cmd.file.open_kept.desc": "Abrir a importação concluída que foi mantida quando o aviso de alterações não guardadas foi cancelado.",
  "cmd.file.show_kept": "Mostrar a versão mantida",
  "cmd.file.show_kept.desc": "Mostrar na respectiva pasta a versão escrita por outro programa, mantida antes de salvar."
 }

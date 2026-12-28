@@ -1,7 +1,7 @@
 {
  "edst.arc_wall_added": "parede curva adicionada",
- "edst.spreadsheet_failed": "Falha na importação de uma planilha: {e}",
- "edst.spreadsheet_imported": "Importação de uma planilha: {summary}",
+ "edst.spreadsheet_failed": "Falha na importação de uma folha de cálculo: {e}",
+ "edst.spreadsheet_imported": "Importação de uma folha de cálculo: {summary}",
  "edst.import_failed": "falha na importação: {e}",
  "edst.import_view_stale": "importação concluída, vista não atualizada: {e}",
  "edst.move_cancelled": "deslocação cancelada",

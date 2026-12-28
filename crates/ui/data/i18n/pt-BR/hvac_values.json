@@ -1,0 +1,7 @@
+{
+ "hvac_values.f.velocity.room": "Velocidade do ar nas divisões",
+ "hvac_values.f.noise.room": "Ruído nas divisões",
+ "hvac_values.a.rooms_in_use": "divisões em uso",
+ "hvac_values.a.rooms_not_in_use": "divisões fora de uso",
+ "hvac_values.n.by_room_volume": "O regulamento define o valor pelo volume da divisão por pessoa"
+}
