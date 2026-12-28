@@ -580,7 +580,7 @@ fn sole_default(db: &Connection, t: &TagType, id: i64, mut inv: Inv) -> Result<I
 
 impl Model {
     pub fn tag_types(&self) -> Result<Vec<TagType>, Error> {
-        Ok(all(&self.db)?.into_values().collect())
+        self.read_cached("tag_types", 0, 0, || Ok(all(&self.db)?.into_values().collect()))
     }
 
     /// Ids of the tags of category `cat`, in every view.
@@ -596,11 +596,14 @@ impl Model {
 
     /// How many tags have type `id`, in every view.
     pub fn tag_type_usage(&self, id: i64) -> Result<usize, Error> {
-        if !there(&self.db)? {
-            return Ok(0);
-        }
-        let n: i64 = self.db.query_row("SELECT count(*) FROM dim WHERE annot_type=?1 AND kind='tag'", [id], |r| r.get(0))?;
-        Ok(n as usize)
+        // the window of tag types asks on every frame, and the count walks every tag
+        self.read_cached("tag_type_usage", id, 0, || {
+            if !there(&self.db)? {
+                return Ok(0);
+            }
+            let n: i64 = self.db.query_row("SELECT count(*) FROM dim WHERE annot_type=?1 AND kind='tag'", [id], |r| r.get(0))?;
+            Ok(n as usize)
+        })
     }
 
     /// Creates a tag type and gives it to `tags` of its category in the same step.
