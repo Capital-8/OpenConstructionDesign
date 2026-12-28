@@ -1167,6 +1167,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         name: text(o.get("name"), "/name")?,
         category,
         hosting,
+        plumb: flag(o.get("plumb"), "/plumb")?,
         tables,
         params,
         refs: list(o, "refs", reference)?,

@@ -319,6 +319,8 @@ pub struct FamilyDef {
     pub name: String,
     pub category: Category,
     pub hosting: Hosting,
+    /// Stands plumb on a sloped roof (`Family::plumb`).
+    pub plumb: bool,
     /// Size tables the formulas read with `lookup`.
     pub tables: Vec<Arc<Table>>,
     pub params: Vec<ParamDef>,
@@ -797,7 +799,7 @@ impl FamilyDef {
         let mut out: Vec<(String, String)> = vec![
             (format!("family {}", self.name), "/name".into()),
             (format!("category {}", self.category.name()), "/category".into()),
-            (format!("host {}", self.hosting.name()), "/hosting".into()),
+            (format!("host {}{}", self.hosting.name(), if self.plumb { super::PLUMB } else { "" }), "/hosting".into()),
         ];
         if top {
             out.push(("status draft".into(), "/name".into()));

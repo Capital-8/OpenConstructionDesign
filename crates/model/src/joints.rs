@@ -139,7 +139,7 @@ fn pose(db: &Connection, comp: i64) -> Result<(Pose, f64), Error> {
     let row = db
         .query_row(
             "SELECT c.x, c.y, c.z, c.rotation, c.mirror, \
-             c.host_wall IS NOT NULL OR c.host_slab IS NOT NULL OR c.host_ceiling IS NOT NULL, \
+             c.host_wall IS NOT NULL OR c.host_slab IS NOT NULL OR c.host_ceiling IS NOT NULL OR c.host_roof IS NOT NULL, \
              l.elevation, c.tilt FROM comp c JOIN level l ON l.id = c.level WHERE c.id = ?1",
             [comp],
             |r| {

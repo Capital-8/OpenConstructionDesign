@@ -182,7 +182,7 @@ impl Model {
             }
             let g = self.roof_geometry(id)?;
             let lines = g.edges().into_iter().map(|e| (e.0, e.1)).collect();
-            out.push(("roof", id, self.roof_mesh(id)?, Some(lines)));
+            out.push(("roof", id, self.roof_mesh_open(id)?, Some(lines)));
         }
         // a form belongs to every storey it spans, not only to its own level
         let band = match level {

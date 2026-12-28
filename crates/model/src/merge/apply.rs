@@ -18,10 +18,11 @@ use crate::source::Pick;
 use crate::{Error, Snapshots};
 
 /// Components on a host are deleted with it even though the reference is optional.
-pub(crate) const HOSTED: [(&str, &str); 3] = [
+pub(crate) const HOSTED: [(&str, &str); 4] = [
     ("comp", "host_wall"),
     ("comp", "host_slab"),
     ("comp", "host_ceiling"),
+    ("comp", "host_roof"),
 ];
 
 fn delete_kids(

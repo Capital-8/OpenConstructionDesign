@@ -555,6 +555,10 @@ pub struct PComp {
     /// Same relative to the storey — used when the host did not come along.
     pub world: ([f64; 4], bool),
     pub host: PCompHost,
+    /// Tilt in the instance's frame, x y z w: its own, and with the slope of its roof.
+    pub tilt: [Option<[f64; 4]>; 2],
+    /// Its own word about standing plumb on a roof.
+    pub plumb: Option<bool>,
     /// The opening this door or window fills.
     pub fills: Option<usize>,
 }
@@ -564,6 +568,7 @@ pub enum PCompHost {
     None,
     Wall(usize),
     Slab(usize),
+    Roof(usize),
 }
 
 /// Colour (0xRRGGBB) and SI properties of a material named in the file; only set values.
@@ -2449,6 +2454,13 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             hosts.insert(g, PCompHost::Slab(k));
         }
     }
+    let mut roof_ents: Vec<(u32, usize)> = roof_ent.iter().map(|(&e, &k)| (e, k)).collect();
+    roof_ents.sort_unstable();
+    for &(e, k) in &roof_ents {
+        if let Some(g) = f.get(e).and_then(|x| Rd::arg(x, 0).as_str()) {
+            hosts.insert(g, PCompHost::Roof(k));
+        }
+    }
     // port owners for the connections read after the loop
     let mut run_ent: HashMap<u32, usize> = HashMap::new();
     let mut comp_ent: HashMap<u32, usize> = HashMap::new();
@@ -2699,6 +2711,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     local: frame,
                     world: frame,
                     host: PCompHost::None,
+                    tilt: [None; 2],
+                    plumb: None,
                     fills: None,
                 });
                 pl.report.type_families += 1;
@@ -2973,7 +2987,14 @@ fn component(
     if host == PCompHost::None && kv.get("HostKind").is_some_and(|k| k == "wall") {
         return Err("host wall not imported");
     }
+    let tilt = |k: &str| -> Option<[f64; 4]> {
+        let v: Vec<f64> = kv.get(k)?.split_whitespace().filter_map(|x| x.parse().ok()).filter(|x: &f64| x.is_finite()).collect();
+        <[f64; 4]>::try_from(v).ok().filter(|q| q.iter().any(|x| *x != 0.0))
+    };
+    let own = tilt("Tilt");
     Ok(PComp {
+        tilt: [own, tilt("WorldTilt").or(own)],
+        plumb: kv.get("Plumb").map(|p| p == "1"),
         def: get("Definition")?,
         type_name: get("Type")?,
         type_vals: get("TypeValues")?,
