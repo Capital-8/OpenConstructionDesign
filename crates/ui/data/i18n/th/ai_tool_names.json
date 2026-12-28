@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "กำลังต่อน้ำเข้าสุขภัณฑ์",
  "ai.tool.tag_elements": "กำลังติดแท็กองค์ประกอบ",
  "ai.tool.trim_lines": "กำลังเตรียมการตัดแต่ง",
+ "ai.tool.erp_read": "กำลังอ่านข้อมูลโครงการใน ERP",
  "ai.tool.undo_last": "กำลังเลิกทำการเปลี่ยนแปลงล่าสุด",
  "ai.tool.undo_step": "กำลังเตรียมเลิกทำ",
  "ai.tool.unlock": "กำลังปลดล็อกองค์ประกอบ",

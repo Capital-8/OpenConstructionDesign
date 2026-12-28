@@ -122,6 +122,7 @@
  "ai.tool.load_requirements": "Lade Anforderungen",
  "ai.tool.load_tools": "Lade Werkzeuge",
  "ai.tool.help": "Lese die Hilfe",
+ "ai.tool.erp_read": "Lese die Projektdaten im ERP",
  "ai.tool.undo_last": "Mache die letzte Änderung rückgängig",
  "ai.tool.elem_describe": "Beschreibe ein Element",
  "ai.tool.site_context": "Ich sehe mir das Umfeld des Grundstücks an",
