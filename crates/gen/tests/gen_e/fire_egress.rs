@@ -155,6 +155,38 @@ fn every_wing_keeps_a_way_out_when_stairs_standing_together_are_lost() {
     }
 }
 
+/// Stair places of storey `k` as (stairs in all, stairs of the biggest place).
+fn places(st: &PStorey) -> (usize, usize) {
+    let g = stair_groups(st);
+    (g.iter().map(Vec::len).sum(), g.iter().map(Vec::len).max().unwrap_or(0))
+}
+
+#[test]
+fn stairs_stand_apart_and_are_wide_enough_with_one_place_lost() {
+    let form = |t: &str, massing: &str| json!({"typology": t, "floors": 3, "design": {"massing": massing}});
+    for (name, brief) in [
+        ("data_school", serde_json::from_str(include_str!("../data/school.json")).unwrap()),
+        ("school_l", form("school", "l")),
+        ("school_u", form("school", "u")),
+        ("office_l", form("office", "l")),
+        ("long_office", long_office(json!({}))),
+    ] {
+        let (s, p) = built(brief);
+        let m = fire::measure(&s, &p);
+        for (k, st) in p.storeys.iter().enumerate().skip(1) {
+            let (all, most) = places(st);
+            assert_eq!(most, 1, "{name}, storey {k}: {most} stairs side by side");
+            let wings = p.copies as usize;
+            assert!(all >= 2 * wings, "{name}, storey {k}: {all} stair(s) in {wings} wing(s)");
+            let flights = &p.storeys[k - 1].layout.stairs;
+            let widest = flights.iter().map(|g| g.width).fold(0.0, f64::max);
+            let left = flights.iter().map(|g| g.width).sum::<f64>() - widest;
+            let need = f64::from(m[k].people) * s.rules.get("egress.stair_per_person");
+            assert!(left >= need - 1e-9, "{name}, storey {k}: {left:.2} m of stairs left for {need:.2} m");
+        }
+    }
+}
+
 #[test]
 fn a_stepped_office_names_the_floors_short_of_a_stair() {
     let (s, p) = built(serde_json::from_str(include_str!("../data/office.json")).unwrap());
