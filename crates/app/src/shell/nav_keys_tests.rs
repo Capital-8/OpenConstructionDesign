@@ -354,3 +354,21 @@ fn the_keys_zoom_a_section_and_a_sheet() {
     assert!(close(f64::from(crate::sheet_view::zoom_now().unwrap()), k0), "fit shows the whole sheet");
     crate::sheet_view::deactivate();
 }
+
+#[test]
+fn a_walk_key_let_go_while_a_field_has_focus_does_not_stay_held() {
+    let mut w = Win::new();
+    let key = |k: Key, pressed| Event::Key { key: k, physical_key: Some(k), pressed, repeat: false, modifiers: Modifiers::NONE };
+    let _ = w.ctx.run(egui::RawInput { events: vec![key(Key::W, true)], ..Default::default() }, |c| {
+        assert!(crate::nav_keys::placed_down(c).contains(&Key::W));
+    });
+    // nothing walks now: only the frame call sees the release
+    let (a, mut text) = (&mut w.a, String::new());
+    let _ = w.ctx.run(egui::RawInput { events: vec![key(Key::W, false)], ..Default::default() }, |c| {
+        egui::CentralPanel::default().show(c, |ui| ui.text_edit_singleline(&mut text).request_focus());
+        crate::nav_keys::frame(a, c);
+    });
+    let _ = w.ctx.run(egui::RawInput { events: vec![key(Key::A, true)], ..Default::default() }, |c| {
+        assert!(!crate::nav_keys::placed_down(c).contains(&Key::W), "W is still held");
+    });
+}
