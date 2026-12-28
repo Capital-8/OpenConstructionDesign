@@ -84,5 +84,7 @@
  "diff.hint.ghosts": "Hinzugefügte und geänderte Elemente als getönte Hüllen, entfernte als gestrichelte Geister zeigen; die Arten oben wählen, was zu sehen ist",
  "diff.ghosts_working": "Geister werden erstellt…",
  "diff.ghosts_failed": "Die Geister konnten nicht erstellt werden: {e}",
- "diff.report_working": "{file} wird geschrieben…"
+ "diff.report_working": "{file} wird geschrieben…",
+ "merge.settings_taken": "Zu übernehmende Bauteillisten und IFC-Klassen: {n}.",
+ "merge.settings_left": "Auf beiden Seiten geänderte Einstellungen, hier unverändert belassen: {n}."
 }

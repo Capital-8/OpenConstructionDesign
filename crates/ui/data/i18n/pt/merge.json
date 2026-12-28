@@ -84,5 +84,7 @@
  "diff.report_file": "comparação de versões",
  "diff.report_model": "o modelo aberto",
  "diff.report_saved": "Comparação guardada: {file}",
- "diff.report_working": "A escrever {file}…"
+ "diff.report_working": "A escrever {file}…",
+ "merge.settings_taken": "Tabelas e classes IFC a incorporar: {n}.",
+ "merge.settings_left": "Definições alteradas dos dois lados, mantidas como estão aqui: {n}."
 }

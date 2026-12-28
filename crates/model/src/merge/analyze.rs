@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use rusqlite::{params, Connection, OptionalExtension, Statement};
 use serde_json::Value as J;
 
+use super::settings;
 use super::tables::{self, canon, mapped, q, ChildTable, RefCol, Schema, Table};
 use super::{FieldConflict, MergeCase, MergeConflict, MergeCounts, MergePlan, Prepared};
 use crate::source::{decide, enc, same_value, show, Decision, SqlValue};
@@ -65,6 +66,7 @@ pub(crate) struct Take {
 pub(crate) struct Analysis {
     pub schema: Schema,
     pub takes: Vec<Take>,
+    pub settings: settings::Settings,
     pub plan: MergePlan,
 }
 
@@ -423,6 +425,7 @@ pub(crate) fn canon_text(
             }
             serde_json::to_string(&out)?
         }
+        ("sheet_schedule", "schedule") => settings::placed_key(text, map)?,
         _ => text.to_string(),
     })
 }
@@ -433,6 +436,7 @@ pub(crate) fn text_ref(table: &str) -> Option<(&'static str, Option<&'static str
         "dim" => Some(("refs", None)),
         "constraint_rule" => Some(("walls", Some("kind"))),
         "sweep" => Some(("hosts", Some("host_kind"))),
+        "sheet_schedule" => Some(("schedule", None)),
         _ => None,
     }
 }
@@ -768,6 +772,7 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     for t in &schema.tables {
         map_table(db, t)?;
     }
+    let schedules = settings::number_schedules(db, p)?;
     for t in &schema.tables {
         diff_table(db, t, identity)?;
     }
@@ -779,9 +784,13 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     };
     let takes = by_fields(db, &schema, &mut plan)?;
     sum_up(db, &mut plan)?;
+    let settings = settings::compare(db, p, &schedules)?;
+    (plan.settings, plan.settings_left) = (settings.taken, settings.left);
+    plan.nothing &= settings.taken == 0 && settings.left == 0;
     Ok(Analysis {
         schema,
         takes,
+        settings,
         plan,
     })
 }

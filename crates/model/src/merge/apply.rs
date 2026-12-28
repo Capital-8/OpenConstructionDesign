@@ -653,6 +653,8 @@ pub(crate) fn apply(
             broken - broken_before
         )));
     }
+    super::settings::write(db, snaps, &a.settings)?;
+    (rep.settings, rep.settings_left) = (a.settings.taken, a.settings.left);
     remember(db, snaps, p)?;
     Ok(rep)
 }

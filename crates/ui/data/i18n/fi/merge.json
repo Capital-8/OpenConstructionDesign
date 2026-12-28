@@ -84,5 +84,7 @@
  "diff.report_file": "versiovertailu",
  "diff.report_model": "avoin malli",
  "diff.report_saved": "Vertailu tallennettu: {file}",
- "diff.report_working": "Kirjoitetaan {file}…"
+ "diff.report_working": "Kirjoitetaan {file}…",
+ "merge.settings_taken": "Tuotavat luettelot ja IFC-luokat: {n}.",
+ "merge.settings_left": "Molemmilla puolilla muutetut asetukset, pidetty kuten täällä: {n}."
 }

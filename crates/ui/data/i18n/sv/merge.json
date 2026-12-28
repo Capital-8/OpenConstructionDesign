@@ -84,5 +84,7 @@
  "diff.report_file": "versionsjämförelse",
  "diff.report_model": "den öppna modellen",
  "diff.report_saved": "Jämförelsen sparad: {file}",
- "diff.report_working": "Skriver {file}…"
+ "diff.report_working": "Skriver {file}…",
+ "merge.settings_taken": "Förteckningar och IFC-klasser att ta över: {n}.",
+ "merge.settings_left": "Inställningar som ändrats på båda sidor, behållna som här: {n}."
 }

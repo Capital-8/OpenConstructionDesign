@@ -84,5 +84,7 @@
  "diff.report_file": "版本比较",
  "diff.report_model": "当前打开的模型",
  "diff.report_saved": "比较结果已保存：{file}",
- "diff.report_working": "正在写入 {file}…"
+ "diff.report_working": "正在写入 {file}…",
+ "merge.settings_taken": "将接收的明细表和 IFC 类: {n}。",
+ "merge.settings_left": "双方都改过、保留此处内容的设置: {n}。"
 }

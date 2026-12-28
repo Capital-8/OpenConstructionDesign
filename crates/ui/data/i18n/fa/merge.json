@@ -84,5 +84,7 @@
  "diff.report_file": "مقایسه نسخه‌ها",
  "diff.report_model": "مدل باز",
  "diff.report_saved": "مقایسه ذخیره شد: {file}",
- "diff.report_working": "در حال نوشتن {file}…"
+ "diff.report_working": "در حال نوشتن {file}…",
+ "merge.settings_taken": "جدول‌ها و کلاس‌های IFC که منتقل می‌شوند: {n}.",
+ "merge.settings_left": "تنظیماتی که در هر دو طرف تغییر کرده و همان‌گونه که اینجاست مانده‌اند: {n}."
 }

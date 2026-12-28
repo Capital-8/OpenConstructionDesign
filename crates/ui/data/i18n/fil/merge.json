@@ -84,5 +84,7 @@
  "diff.report_file": "paghahambing ng bersiyon",
  "diff.report_model": "ang bukas na modelo",
  "diff.report_saved": "Na-save ang paghahambing: {file}",
- "diff.report_working": "Isinusulat ang {file}…"
+ "diff.report_working": "Isinusulat ang {file}…",
+ "merge.settings_taken": "Mga iskedyul at klase ng IFC na kukunin: {n}.",
+ "merge.settings_left": "Mga setting na binago sa magkabilang panig, pinanatili ang narito: {n}."
 }

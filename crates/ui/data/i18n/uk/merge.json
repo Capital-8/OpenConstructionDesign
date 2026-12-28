@@ -84,5 +84,7 @@
  "diff.report_file": "порівняння версій",
  "diff.report_model": "відкрита модель",
  "diff.report_saved": "Порівняння збережено: {file}",
- "diff.report_working": "Запис {file}…"
+ "diff.report_working": "Запис {file}…",
+ "merge.settings_taken": "Буде перенесено специфікацій і класів IFC: {n}.",
+ "merge.settings_left": "Змінено з обох боків, залишено як тут, налаштувань: {n}."
 }

@@ -84,5 +84,7 @@
  "diff.hint.ghosts": "追加・変更された要素を色付きシェル、削除された要素を破線のゴーストで表示します。上の種類で表示対象を選びます",
  "diff.ghosts_working": "ゴーストを作成中…",
  "diff.ghosts_failed": "ゴーストを作成できませんでした: {e}",
- "diff.report_working": "{file} を書き込み中…"
+ "diff.report_working": "{file} を書き込み中…",
+ "merge.settings_taken": "取り込む集計表と IFC クラス: {n}。",
+ "merge.settings_left": "両方で変更され、こちらのまま残した設定: {n}。"
 }
