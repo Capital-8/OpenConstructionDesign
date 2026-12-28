@@ -108,6 +108,7 @@ const STUB_MARK: &str = "[earlier conversation compacted";
 const STUB_KEEP_CHARS: usize = 900;
 const STUB_REQUEST_CHARS: usize = 80;
 const IMAGE_GONE: &str = "[image omitted]";
+const PICTURE_HELD: &str = "picture not sent: the person does not allow pictures of the model now";
 const SETTLED: &str = "…[read in an earlier turn; ask again for the rest]";
 /// How many times one request is shrunk and repeated after `ContextTooLong`.
 const MAX_SHRINKS: u32 = crate::limits::SHRINKS.u32v();
@@ -381,7 +382,12 @@ pub struct Conversation {
     undo_tool: bool,
     /// the person's consent to pictures, read at every request; None: not asked here
     snapshots: Option<Arc<AtomicBool>>,
+    /// the same consent where it is kept, asked right before a request with such pictures leaves
+    picture_check: Option<PictureCheck>,
 }
+
+/// Whether pictures of the model may leave now.
+pub type PictureCheck = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// Requests a group offered before a turn gets to prove useful.
 const HINT_STEPS: u32 = 2;
@@ -665,6 +671,55 @@ fn drop_old_images(messages: &mut [Message], turn_start: usize) {
     }
 }
 
+/// Tools whose pictures go without the consent: the model asked for a render or for a file of the
+/// person. A picture of any other tool needs it.
+const FREE_PICTURES: [&str; 5] =
+    [catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE, catalog::ATTACHMENTS_READ];
+
+/// Where the chat's own messages hold a picture that needs the consent: one of the self-check, or
+/// of a tool outside `FREE_PICTURES`. A call id is unique only within its answer, so a result
+/// belongs to the last assistant message before it.
+fn bound_pictures(messages: &[Message]) -> Vec<(usize, usize)> {
+    let mut free: Vec<&str> = Vec::new();
+    let mut out = Vec::new();
+    for (i, m) in messages.iter().enumerate() {
+        if m.role == Role::Assistant {
+            free.clear();
+        }
+        for (k, p) in m.parts.iter().enumerate() {
+            match p {
+                Part::ToolCall { id, name, .. } if FREE_PICTURES.contains(&name.as_str()) => free.push(id),
+                Part::Image(_) => out.push((i, k)),
+                Part::ToolResult { id, images, .. } if !images.is_empty() && !free.contains(&id.as_str()) => out.push((i, k)),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+fn drop_pictures(messages: &mut [Message], at: &[(usize, usize)]) {
+    for &(i, k) in at {
+        match &mut messages[i].parts[k] {
+            Part::ToolResult { content, images, .. } => {
+                images.clear();
+                *content = with_picture_note(content);
+            }
+            p => *p = Part::Text(format!("[{PICTURE_HELD}]")),
+        }
+    }
+}
+
+/// Inside a JSON object, so the ids of the result stay readable when it is settled.
+fn with_picture_note(content: &str) -> String {
+    if let Ok(J::Object(m)) = serde_json::from_str::<J>(content) {
+        if let Some(head) = content.trim_end().strip_suffix('}').filter(|_| !m.is_empty()) {
+            return format!("{head},\"picture_note\":{}}}", J::from(PICTURE_HELD));
+        }
+    }
+    format!("{content} [{PICTURE_HELD}]")
+}
+
 /// The request a turn opened with, shortened: the last text part is the person's own words.
 fn request_head(m: &Message) -> Option<String> {
     let t = m.parts.iter().rev().find_map(|p| match p {
@@ -914,6 +969,7 @@ impl Conversation {
             count_ratio: 1.0,
             undo_tool: false,
             snapshots: None,
+            picture_check: None,
         }
     }
 
@@ -924,6 +980,24 @@ impl Conversation {
     /// The snapshot tool is offered only while `on` holds: a call made without it is refused.
     pub fn set_snapshots(&mut self, on: Arc<AtomicBool>) {
         self.snapshots = Some(on);
+    }
+
+    /// Asked before every request that carries a picture needing the consent. It can only narrow
+    /// what `set_snapshots` allows.
+    pub fn set_picture_check(&mut self, check: PictureCheck) {
+        self.picture_check = Some(check);
+    }
+
+    /// Pictures of earlier steps go again with every request: without the consent as it stands
+    /// now they leave the history, and the calls that made them keep their answers.
+    fn hold_pictures(&mut self) {
+        let held = bound_pictures(&self.messages);
+        if held.is_empty() {
+            return;
+        }
+        if self.snapshots_off() || self.picture_check.as_ref().is_some_and(|may| !may()) {
+            drop_pictures(&mut self.messages, &held);
+        }
     }
 
     fn snapshots_off(&self) -> bool {
@@ -1138,7 +1212,7 @@ impl Conversation {
                 ev(e);
             }
         };
-        let res = self.stream_with_retries(&[], deadline, &mut quiet);
+        let res = self.stream_with_retries(&[], deadline, false, &mut quiet);
         if let Ok(acc) = &res {
             if acc.stop.is_none() || acc.any || acc.sent {
                 self.account(acc, &mut turn, &mut quiet);
@@ -1321,7 +1395,7 @@ impl Conversation {
             let attempt = match held {
                 Some(step) => Ok(step),
                 None => loop {
-                    let r = self.stream_with_retries(&tools, deadline, ev);
+                    let r = self.stream_with_retries(&tools, deadline, true, ev);
                     if matches!(r, Err(ProviderError::ContextTooLong))
                         && shrinks < MAX_SHRINKS
                         && self.shrink(&mut turn_start)
@@ -1924,16 +1998,21 @@ impl Conversation {
         TurnEnd::Answered
     }
 
+    /// `chat`: the request carries the chat's own messages, whose pictures are held to the consent.
     fn stream_with_retries(
-        &self,
+        &mut self,
         tools: &[ToolSchema],
         deadline: Instant,
+        chat: bool,
         ev: &mut dyn FnMut(ConvoEvent),
     ) -> Result<StepAcc, ProviderError> {
         let mut attempts = 0u32;
         // the browser cannot wait inside a frame: there the mailbox asks the host again
         let retries = if cfg!(target_arch = "wasm32") { 0 } else { MAX_RETRIES };
         loop {
+            if chat {
+                self.hold_pictures();
+            }
             let req = ChatRequest {
                 model: self.profile.model_for(self.role),
                 messages: &self.messages,
@@ -4150,6 +4229,126 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
             .flat_map(|m| m.parts.clone())
             .any(|part| matches!(part, Part::ToolResult { images, .. } if !images.is_empty()));
         assert!(!carried);
+    }
+
+    fn request_pictures(r: &crate::fake::RecordedRequest) -> usize {
+        let of = |p: &Part| match p {
+            Part::Image(_) => 1,
+            Part::ToolResult { images, .. } => images.len(),
+            _ => 0,
+        };
+        r.messages.iter().flat_map(|m| &m.parts).map(of).sum()
+    }
+
+    /// The switch still says yes; what is asked at the sending says no after `yes` questions.
+    fn asked_at_sending(c: &mut Conversation, yes: usize) {
+        c.set_snapshots(Arc::new(AtomicBool::new(true)));
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        c.set_picture_check(Arc::new(move || asked.fetch_add(1, Ordering::Relaxed) < yes));
+    }
+
+    #[test]
+    fn a_picture_whose_consent_is_gone_at_the_sending_stays_here() {
+        for yes in [0, 1, 9] {
+            let script = vec![
+                vec![tool("view_snapshot", json!({}))],
+                vec![tool("get_context", json!({}))],
+                vec![text("ok")],
+                vec![text("ok")],
+            ];
+            let p = ScriptedProvider::new(script);
+            let mut c = conv(&p, Limits::default());
+            asked_at_sending(&mut c, yes);
+            let mut host = Host { images: vec![snapshot()], reply: json!({ "wall_id": 7 }).to_string(), ..Host::default() };
+            turn(&mut c, Mode::ReadOnly, &mut host).0.unwrap();
+            turn(&mut c, Mode::ReadOnly, &mut host).0.unwrap();
+            let sent: Vec<bool> = p.requests().iter().map(|r| request_pictures(r) > 0).collect();
+            let want = match yes {
+                0 => [false, false, false, false],
+                1 => [false, true, false, false],
+                _ => [false, true, true, true],
+            };
+            assert_eq!(sent, want, "{yes} times yes");
+            assert_every_call_answered(c.messages());
+            let all = results(c.messages());
+            assert_eq!(all.len(), 2);
+            if yes == 0 {
+                for (_, content, is_error) in &all {
+                    let v: J = serde_json::from_str(content).expect("still an object");
+                    assert!(v["wall_id"] == 7 && v["picture_note"].is_string() && !is_error, "{content}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_retry_asks_for_the_consent_again() {
+        let p = ScriptedProvider::new(vec![
+            vec![tool("view_snapshot", json!({}))],
+            vec![Script::Err(ProviderError::Network("cut".into()))],
+            vec![text("ok")],
+        ]);
+        let mut c = conv(&p, Limits::default());
+        c.backoff = Duration::from_millis(1);
+        asked_at_sending(&mut c, 1);
+        let mut host = Host { images: vec![snapshot()], ..Host::default() };
+        turn(&mut c, Mode::ReadOnly, &mut host).0.unwrap();
+        let sent: Vec<usize> = p.requests().iter().map(request_pictures).collect();
+        assert_eq!(sent, [0, 1, 0], "the second attempt of the same request goes without");
+    }
+
+    #[test]
+    fn self_check_pictures_need_the_consent_at_the_sending() {
+        for (yes, want) in [(9, 1), (0, 0)] {
+            let p = ScriptedProvider::new(vec![vec![delete("s1")], vec![text("Done.")], vec![text("Matches.")]]);
+            let mut c = conv(&p, Limits { self_checks_build: 1, ..Limits::default() });
+            asked_at_sending(&mut c, yes);
+            let mut host = Host { views: vec![check_view()], ..Host::default() };
+            turn(&mut c, Mode::Propose, &mut host).0.unwrap();
+            assert_eq!(request_pictures(p.requests().last().unwrap()), want, "{yes} times yes");
+        }
+    }
+
+    #[test]
+    fn asked_for_renders_and_files_go_without_the_consent() {
+        for name in FREE_PICTURES {
+            let mut c = conv(&ScriptedProvider::new(vec![]), Limits::default());
+            c.set_snapshots(Arc::new(AtomicBool::new(false)));
+            c.set_picture_check(Arc::new(|| false));
+            c.messages.push(Message::text(Role::User, "look"));
+            let call = Part::ToolCall { id: "f1".into(), name: name.into(), args: json!({}) };
+            c.messages.push(Message { role: Role::Assistant, parts: vec![call] });
+            let res = Part::ToolResult { id: "f1".into(), content: "{}".into(), images: vec![snapshot()], is_error: false };
+            c.messages.push(Message { role: Role::Tool, parts: vec![res] });
+            c.hold_pictures();
+            assert!(c.messages.iter().flat_map(|m| &m.parts).any(|p| matches!(p, Part::ToolResult { images, .. } if images.len() == 1)), "{name}");
+        }
+    }
+
+    /// A server that sends no ids gets "call_0" in every answer.
+    #[test]
+    fn a_free_picture_does_not_free_another_call_of_the_same_id() {
+        for names in [[catalog::RENDER_PLAN, catalog::VIEW_SNAPSHOT], [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN]] {
+            let mut c = conv(&ScriptedProvider::new(vec![]), Limits::default());
+            c.set_picture_check(Arc::new(|| false));
+            c.messages.push(Message::text(Role::User, "look"));
+            for name in names {
+                let id = "call_0".to_string();
+                let call = Part::ToolCall { id: id.clone(), name: name.into(), args: json!({}) };
+                c.messages.push(Message { role: Role::Assistant, parts: vec![call] });
+                let res = Part::ToolResult { id, content: "{}".into(), images: vec![snapshot()], is_error: false };
+                c.messages.push(Message { role: Role::Tool, parts: vec![res] });
+            }
+            c.hold_pictures();
+            let parts = c.messages.iter().flat_map(|m| &m.parts);
+            let kept: Vec<bool> = parts
+                .filter_map(|p| match p {
+                    Part::ToolResult { images, .. } => Some(!images.is_empty()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(kept, names.map(|n| n == catalog::RENDER_PLAN), "{names:?}");
+        }
     }
 
     #[test]

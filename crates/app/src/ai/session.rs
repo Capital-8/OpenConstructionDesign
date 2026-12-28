@@ -639,6 +639,8 @@ pub struct Core {
     pub(super) agent: Option<String>,
     /// The person's picture answers for external agents; `None` where no window keeps any.
     pub(super) agent_pictures: Option<super::picture_consent::Answers>,
+    /// The consent asked again when a picture leaves.
+    pub(super) pictures: Arc<super::picture_consent::Live>,
     /// The marks of the draft as the last build step left them, with what they were read at.
     seen_marks: Option<((u64, i64), super::see_result::Marks)>,
     session: String,
@@ -2781,6 +2783,7 @@ struct WorkerInit {
     /// The copies in memory (stepped session, browser build), not in a temp folder.
     memory: bool,
     tools_now: super::tool_progress::Slot,
+    pictures: Arc<super::picture_consent::Live>,
 }
 
 fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
@@ -2797,6 +2800,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         wake,
         memory,
         tools_now,
+        pictures,
     } = init;
     let copies: Box<dyn CopyStore> = if memory {
         Box::new(MemCopies::new(&cfg.session)?)
@@ -2816,6 +2820,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     conv.set_lang(lang);
     conv.share_live(live);
     conv.set_snapshots(cfg.allow_snapshots.clone());
+    let asked = pictures.clone();
+    conv.set_picture_check(Arc::new(move || asked.chat()));
     let mut core = Core {
         live_file: None,
         live_unsaved: false,
@@ -2846,6 +2852,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         batch_left: 0,
         agent: None,
         agent_pictures: None,
+        pictures,
         seen_marks: None,
         session: cfg.session,
         // the journal travels with the project: the host only, never a path or query key
@@ -3034,6 +3041,7 @@ pub fn live_policy(ed: &Editor) -> McpPolicy {
 pub struct UiSession {
     /// The worker's tool call running now (`tool_progress`).
     pub(crate) tools_now: super::tool_progress::Slot,
+    pictures: Arc<super::picture_consent::Live>,
     /// The worker without a thread (browser build), stepped in `pump_core`.
     stepped: Option<Box<Stepped>>,
     /// What the worker was last told of the project file (`ToWorker::File`).
@@ -3188,6 +3196,7 @@ impl UiSession {
         let wake = Arc::new(OnceLock::new());
         let (done_tx, done_rx) = mpsc::channel::<()>();
         let tools_now = super::tool_progress::Slot::default();
+        let pictures = Arc::new(super::picture_consent::Live::default());
         let init = WorkerInit {
             cfg,
             source,
@@ -3201,6 +3210,7 @@ impl UiSession {
             wake: wake.clone(),
             memory: stepped,
             tools_now: tools_now.clone(),
+            pictures: pictures.clone(),
         };
         let (join, stepped_worker) = if stepped {
             // a failed open already sent Failed + Idle; the dropped sender then ends the session
@@ -3225,6 +3235,7 @@ impl UiSession {
         let mut s = UiSession {
             told_file: None,
             tools_now,
+            pictures,
             stepped: stepped_worker,
             memory: stepped,
             tx: to_tx,
@@ -3415,6 +3426,7 @@ impl UiSession {
             return Err(AiError::Busy);
         }
         self.ready_for_turn(ed)?;
+        self.tell_file(ed);
         self.cancel.reset();
         self.busy = true;
         self.partial = None;
@@ -3570,6 +3582,7 @@ impl UiSession {
     }
 
     fn tell_file(&mut self, ed: &Editor) {
+        self.pictures.set_file(ed.model.sql().path());
         let now = (ed.project.path().map(std::path::Path::to_path_buf), ed.is_dirty());
         if self.told_file.as_ref() != Some(&now) {
             let (project, unsaved) = now.clone();
@@ -3616,7 +3629,18 @@ impl UiSession {
         self.agent_call(ed, call, view);
     }
 
+    /// Also for calls already under way: their pictures are asked about once more before the reply.
+    pub fn tell_agent_pictures(&self, answers: super::picture_consent::Answers) {
+        self.pictures.set_agents(answers);
+    }
+
+    /// The person's one-time yes for the chat's address stands beside the project's answer.
+    pub fn set_pictures_once(&self, on: bool) {
+        self.pictures.set_once(on);
+    }
+
     pub fn set_agent_pictures(&self, answers: super::picture_consent::Answers) {
+        self.tell_agent_pictures(answers.clone());
         self.send(ToWorker::SetAgentPictures(answers));
     }
 
