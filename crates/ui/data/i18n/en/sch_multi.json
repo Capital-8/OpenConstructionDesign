@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Category",
  "schm.unknown_col": "Unknown column: {k}",
+ "schm.filter_lost": "Filter not applied, there is no column {k}",
  "schm.bad_formula": "Formula \"{n}\": {e}",
  "schm.refused": "{cat} #{id}, {col}: {why}",
  "schm.f.agg_arg": "{f}: one column is expected, for example {f}([Area])",

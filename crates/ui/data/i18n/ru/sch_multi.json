@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Категория",
  "schm.unknown_col": "Неизвестный столбец: {k}",
+ "schm.filter_lost": "Фильтр не применён, нет столбца {k}",
  "schm.bad_formula": "Формула «{n}»: {e}",
  "schm.refused": "{cat} №{id}, {col}: {why}",
  "schm.f.agg_arg": "{f}: нужен один столбец, например {f}([Площадь])",

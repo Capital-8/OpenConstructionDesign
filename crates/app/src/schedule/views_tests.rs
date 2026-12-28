@@ -461,3 +461,125 @@ fn the_level_of_a_bare_schedule_is_looked_up_once_and_follows_the_model() {
     e.replace_model(other.model.worker_copy().unwrap().open().unwrap()).unwrap();
     assert_eq!(level(&e), Scope::Building);
 }
+
+/// A view of the long walls, saved while the length it filters by is not shown.
+fn hidden_filter(e: &mut Editor) -> MultiDef {
+    let mut v = View::default();
+    v.lang = Lang::En;
+    let tb = crate::schedule::build_in(e, Cat::Walls, Lang::En);
+    let columns: Vec<String> = tb.cols.iter().map(|c| c.key.clone()).filter(|k| k != "len").collect();
+    let p = Preset {
+        cat: Cat::Walls,
+        columns,
+        group: vec![],
+        sort: Some(("len".into(), false)),
+        filters: vec![("len".into(), ">5000".into())],
+        subtotals: true,
+        scope: Default::default(),
+    };
+    assert!(v.apply_preset(e, &p).is_empty());
+    v.sync(e);
+    assert_eq!(v.ord.len(), 2, "the window lists the two long walls");
+    let d = create(e, v.tab_def("Long walls").unwrap()).unwrap();
+    assert!(!d.columns.contains(&ColSpec::Param("len".into())), "the filtered column is not shown");
+    // what the project keeps, as an older version wrote it too
+    let kept = list(e).remove(0);
+    assert_eq!(kept.filters, vec![("len".to_string(), ">5000".to_string())]);
+    kept
+}
+
+/// The rows and the total are the same in the window, on a sheet, in the project schedules and
+/// in the files, whether the filtered column is shown or not.
+#[test]
+fn a_filter_by_a_hidden_column_acts_on_the_sheet_and_in_the_files() {
+    use crate::schedule::{csv_text, order, totals, Units};
+    let u = Units::Metric;
+    let mut e = room();
+    let d = hidden_filter(&mut e);
+    let tb = crate::schedule::build_in(&e, Cat::Walls, Lang::En);
+    let at = |k: &str| tb.cols.iter().position(|c| c.key == k).unwrap();
+    let mut by = vec![String::new(); tb.cols.len()];
+    by[at("len")] = ">5000".into();
+    let ord = order(&tb, &by, None, u);
+    assert_eq!(ord.len(), 2);
+    let want = totals(&tb, &ord)[at("vol")].unwrap();
+    let all = totals(&tb, &[0, 1, 2, 3])[at("vol")].unwrap();
+    assert!(want < all - 0.1, "{want} of {all}");
+    let shown = fmt(&Val::N(want), Kind::Vol, u);
+
+    let t = sheet_view::printed_table(&e, &key(&d)).unwrap();
+    assert_eq!(t.rows.len(), 3, "two walls and the total: {:?}", t.rows);
+    assert_eq!(t.header.len(), d.columns.len(), "the hidden column stays hidden: {:?}", t.header);
+    assert!(t.rows[2].contains(&shown), "{shown}: {:?}", t.rows[2]);
+
+    let m = multi::build(&e, &d, Lang::En);
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    let laid = multi::lay(&m, u);
+    assert_eq!(laid.ord.len(), 2);
+    assert_eq!(laid.cols.len(), d.columns.len() + 1, "the category and the shown columns");
+    let vol = m.table.cols.iter().position(|c| c.key == "vol").unwrap();
+    assert!((multi::totals(&m, &laid)[vol].unwrap() - want).abs() < 1e-9);
+
+    let csv = csv_text(&m.table, &laid.ord, &laid.cols, u, &laid.lines, false);
+    assert_eq!(csv.lines().filter(|l| l.starts_with(&*Cat::Walls.title_in(Lang::En))).count(), 2, "{csv}");
+    let p = std::env::temp_dir().join(format!("ddc_hidden_filter_{}.xlsx", std::process::id()));
+    multi::export_xlsx(&e.model, &m, &laid, u, &p).unwrap();
+    let (_, grid) = ddc_io::xlsx::read_sheet_cells(&p, Some(&multi::sheet_name(&d))).unwrap();
+    let _ = std::fs::remove_file(&p);
+    let walls = |r: &&Vec<ddc_io::xlsx::SheetCell>| matches!(r.first(), Some(ddc_io::xlsx::SheetCell::Text(s)) if s.starts_with("walls:"));
+    assert_eq!(grid.iter().filter(walls).count(), 2);
+}
+
+#[test]
+fn a_hidden_column_groups_and_sorts_and_group_functions_see_it() {
+    let e = room();
+    let mut d = MultiDef {
+        name: "Walls".into(),
+        cats: vec![Cat::Walls],
+        columns: vec![ColSpec::Param("vol".into()), ColSpec::Formula { name: "Rows".into(), expr: "count(vol)".into() }],
+        group: vec!["id".into()],
+        totals: true,
+        ..Default::default()
+    };
+    let u = crate::schedule::Units::Metric;
+    let m = multi::build(&e, &d, Lang::En);
+    let laid = multi::lay(&m, u);
+    let heads = laid.lines.iter().filter(|l| matches!(l, crate::schedule::group::Line::Head { .. })).count();
+    assert_eq!(heads, 4, "a group per wall");
+    assert!(m.table.rows.iter().all(|r| r.vals[2] == Val::N(1.0)), "the count is of one group");
+    d.group.clear();
+    d.sort = Some(("len".into(), false));
+    let m = multi::build(&e, &d, Lang::En);
+    let len = m.table.cols.iter().position(|c| c.key == "len").unwrap();
+    let laid = multi::lay(&m, u);
+    let got: Vec<f64> = laid
+        .ord
+        .iter()
+        .map(|&i| match m.table.rows[i as usize].vals[len] {
+            Val::N(x) => (x * 1000.0).round(),
+            _ => f64::NAN,
+        })
+        .collect();
+    assert_eq!(got, vec![6000.0, 6000.0, 4000.0, 4000.0]);
+}
+
+/// A filter whose column the project no longer has cannot act: the sheet, the files and the
+/// window say so.
+#[test]
+fn a_filter_without_its_column_is_named_where_all_rows_are_shown() {
+    let mut e = room();
+    let mut d = long_walls(&e);
+    d.filters = vec![("p:99".into(), ">1".into())];
+    let d = create(&mut e, d).unwrap();
+    let said = crate::tr_in(Lang::En, "schm.filter_lost", &[("k", "p:99")]);
+    let t = views_title(&e, &d);
+    assert!(t.contains(&said), "{t}");
+    let m = multi::build(&e, &d, Lang::En);
+    assert!(m.table.scope.contains(&said) && m.notes.contains(&said), "{} {:?}", m.table.scope, m.notes);
+    let mut v = View::default();
+    assert_eq!(v.apply_preset(&e, &preset_of_def(&d).unwrap()), vec!["p:99".to_string()]);
+}
+
+fn views_title(e: &Editor, d: &MultiDef) -> String {
+    laid_table(e, d, None, Lang::En).title
+}

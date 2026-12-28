@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Toifa",
  "schm.unknown_col": "Noma'lum ustun: {k}",
+ "schm.filter_lost": "Filtr qoʻllanmadi, {k} ustuni yoʻq",
  "schm.bad_formula": "\"{n}\" formulasi: {e}",
  "schm.f.agg_arg": "{f}: bitta ustun kutiladi, masalan {f}([Area])",
  "schm.f.agg_here": "{f}: guruh funksiyasini bu yerda ishlatib bo'lmaydi",

@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "类别",
  "schm.unknown_col": "未知列：{k}",
+ "schm.filter_lost": "筛选未生效，没有列 {k}",
  "schm.bad_formula": "公式“{n}”：{e}",
  "schm.f.agg_arg": "{f}：需要一列，例如 {f}([Area])",
  "schm.f.agg_here": "{f}：此处不能使用分组函数",
