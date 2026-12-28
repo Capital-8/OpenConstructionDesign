@@ -12,7 +12,8 @@ use crate::ui_kit as kit;
 use ddc_io::site::crs::{self, Crs};
 use ddc_io::site::national::{self, National};
 use ddc_io::site::web::{Cache, Net, Run};
-use ddc_ui::i18n::Catalog;
+use crate::units::Units;
+use ddc_ui::i18n::{Catalog, Lang};
 use ddc_ui::theme::Theme;
 use ddc_ui::widgets::{Button, TextField};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -196,12 +197,11 @@ impl State {
     }
 }
 
-/// Metres as the person reads them: millimetres below a centimetre, else centimetres.
-fn acc(v: f64) -> String {
-    if v < 0.01 {
-        format!("{:.0} mm", v * 1000.0)
-    } else {
-        format!("{:.0} cm", v * 100.0)
+/// An accuracy as every other length reads; inches finer than usual, so 1 mm does not read as nothing.
+fn acc(v: f64, u: Units, lang: Lang) -> String {
+    match u {
+        Units::Metric => crate::units::display_length_lang(v, u, lang),
+        Units::Imperial => crate::units::format_length_den(v, u, 64),
     }
 }
 
@@ -249,6 +249,8 @@ pub fn section(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, st: &mut State, b: 
         }
     }
     let Some(s) = system_of(b) else { return };
+    let units = crate::units::active_units();
+    let acc = |v: f64| acc(v, units, cat.lang);
     let mut t = match s.fit_m {
         Some((h, Some(v))) => cat.t("site_crs.fit").replace("{h}", &acc(h)).replace("{v}", &acc(v)),
         Some((h, None)) => cat.t("site_crs.fit_h").replace("{h}", &acc(h)),
@@ -358,7 +360,12 @@ mod tests {
     }
 
     #[test]
-    fn accuracy_reads_in_millimetres_or_centimetres() {
-        assert_eq!([acc(0.001), acc(0.002), acc(0.01), acc(0.1)], ["1 mm", "2 mm", "1 cm", "10 cm"]);
+    fn accuracy_reads_in_the_units_and_language_of_the_project() {
+        let all = [0.001, 0.002, 0.01, 0.1];
+        let metric = all.map(|v| acc(v, Units::Metric, Lang::En));
+        assert_eq!(metric, ["1\u{a0}mm", "2\u{a0}mm", "10\u{a0}mm", "100\u{a0}mm"]);
+        assert_eq!(acc(0.002, Units::Metric, Lang::Ru), "2\u{a0}мм");
+        assert_eq!(acc(0.001, Units::Imperial, Lang::En), "0'-0 3/64\"");
+        assert_eq!(acc(0.1, Units::Imperial, Lang::En), "0'-3 15/16\"");
     }
 }
