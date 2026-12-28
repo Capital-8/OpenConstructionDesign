@@ -1327,6 +1327,21 @@ impl Model {
         if self.comp_type_id(family, name)?.is_some() || name.trim().is_empty() {
             return invalid(format!("component type '{name}' exists or is empty"));
         }
+        keeps_sides(&f, (&[], &[]), (values, &[]))?;
+        self.add_stored_type(family, name, values)
+    }
+
+    /// `add_comp_type` for a type that already exists in another model: taken as it is.
+    pub(crate) fn add_stored_type(
+        &mut self,
+        family: i64,
+        name: &str,
+        values: &[(String, Value)],
+    ) -> Result<i64, Error> {
+        let f = self.family(family)?;
+        if self.comp_type_id(family, name)?.is_some() || name.trim().is_empty() {
+            return invalid(format!("component type '{name}' exists or is empty"));
+        }
         let r = f.resolve(values, &[]).map_err(fam_err)?;
         f.build_check(&r, Lod::Medium).map_err(fam_err)?;
         let vals = f.assignments_text(values);
@@ -1393,6 +1408,8 @@ impl Model {
             if let Some(id) = self.comp_type_id(family, name.trim())? {
                 let old = self.comp_type_values(id)?;
                 keeps_sides(&f, (old.as_slice(), &[][..]), (values.as_slice(), &[][..]))?;
+            } else {
+                keeps_sides(&f, (&[], &[]), (values, &[]))?;
             }
             rows.push((name.trim().to_string(), f.assignments_text(values)));
         }
@@ -2331,7 +2348,7 @@ pub(crate) fn keeps_sides(
     // values that no longer resolve can still be put right
     let Ok(was) = f.resolve(old.0, old.1) else { return Ok(()) };
     match f.turned_inside_out(&was, &now) {
-        Some(why) => Err(fam_err(why)),
+        Some((form, from, to)) => Err(Error::Field(crate::FieldErr::InsideOut { form, from, to })),
         None => Ok(()),
     }
 }

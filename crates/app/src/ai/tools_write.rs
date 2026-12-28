@@ -1817,11 +1817,6 @@ fn plan_type_with(
                 "a family is typed and placed as cat \"comp\", also a {word}: create_type {{\"cat\": \"comp\", \"name\": ..., \"fields\": {{\"family\": \"{}\"}}}}, then create_elements cat \"comp\" with that type, host and at",
                 fmt::text(fam))));
         }
-        if c.refused_families.iter().any(|n| *n == fmt::text(fam)) {
-            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!(
-                "define_family refused \"{}\", so there is no such family yet: correct what its answer named and send define_family again, then create_type",
-                fmt::text(fam))));
-        }
     }
     let table = match cat {
         "wall" => "wall_type",
@@ -1859,6 +1854,11 @@ fn plan_type_with(
             };
             let of = super::fam_find::type_values(&all, fam, &fields["values"])?;
             if of.is_none() {
+                if c.refused_families.iter().any(|n| *n == fmt::text(fam)) {
+                    return Err(CmdError::wire(ErrorCode::InvalidArgs, format!(
+                        "define_family refused \"{}\", so there is no such family yet: correct what its answer named and send define_family again, then create_type",
+                        fmt::text(fam))));
+                }
                 return Err(super::mep_tools::no_family(&all, fam));
             }
             of

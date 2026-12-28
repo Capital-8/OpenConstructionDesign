@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done} من {total}",
  "ux_library.load_cancel_tip": "إيقاف قراءة الملف؛ لا تتم إضافة أي شيء",
- "ux_library.load_cancelled": "أُلغيت قراءة {file}. لم تتم إضافة أي شيء."
+ "ux_library.load_cancelled": "أُلغيت قراءة {file}. لم تتم إضافة أي شيء.",
+ "ux_library.err_inside_out": "{form}: بهذه القيم ينقلب الجسم من الداخل إلى الخارج ({from} مم ← {to} مم). لم يتغير شيء."
 }

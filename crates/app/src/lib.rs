@@ -529,6 +529,18 @@ pub fn tr_lang(ru: bool, key: &str, args: &[(&str, &str)]) -> String {
     s
 }
 
+/// A model error as a person reads it: a typed field refusal in the UI language, else its own words.
+pub(crate) fn said(e: &ddc_model::Error) -> String {
+    match e {
+        ddc_model::Error::Field(f) => {
+            let args = f.args();
+            let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            tr(f.key(), &args)
+        }
+        e => e.to_string(),
+    }
+}
+
 /// As `tr`, for a locale code; unknown codes and missing keys fall back to English.
 pub fn tr_locale(code: &str, key: &str, args: &[(&str, &str)]) -> String {
     let lang = ddc_ui::i18n::Lang::from_code(code);

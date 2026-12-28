@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done} din {total}",
  "ux_library.load_cancel_tip": "Oprește citirea fișierului; nu se adaugă nimic",
- "ux_library.load_cancelled": "Citirea {file} a fost anulată. Nu s-a adăugat nimic."
+ "ux_library.load_cancelled": "Citirea {file} a fost anulată. Nu s-a adăugat nimic.",
+ "ux_library.err_inside_out": "{form}: cu aceste valori corpul se întoarce pe dos ({from} mm → {to} mm). Nu s-a modificat nimic."
 }
