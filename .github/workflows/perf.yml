@@ -113,3 +113,9 @@ jobs:
           git checkout -q a5fd4a5d7 -- crates/app/src/ai/plan.rs
           cargo test -q --locked -p ddc-app --test app_ai_b an_asked_language > red.log 2>&1 || true
           grep -q "test result: FAILED" red.log && echo "RED as expected: language" || { tail -n 30 red.log; exit 1; }
+  budgets:
+    name: perf budgets (release)
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
