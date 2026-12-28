@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} ma {size} MB, przeglądarka przyjmuje najwyżej {max} MB. Otwórz go w programie na komputer.",
  "web_files.worker_failed": "Przeglądarka ma za mało pamięci na ten plik. Otwórz go w programie na komputer.",
  "web_files.ai_off": "AI wymaga programu na komputer lub połączonego hosta. Otwórz tam swój projekt.",
- "web_files.look": "Przygotowanie materiałów i światła"
+ "web_files.look": "Przygotowanie materiałów i światła",
+ "web_files.original.choose": "Wybierz oryginał…",
+ "web_files.original.write": "Zapisz nowy plik",
+ "web_files.original.new": "Z projektu zapisywany jest nowy plik IFC. Nie będzie w nim tego, co zawiera oryginał, a czego nie ma w tym projekcie.",
+ "web_files.original.missing": "Strona nie ma pod ręką oryginału {name}. Wybierz go, a zmiany zostaną w nim zapisane.",
+ "web_files.original.other": "{name} nie jest plikiem, z którego otwarto ten projekt, lub zmienił się od tego czasu.",
+ "web_files.original.cannot": "Tych zmian nie można zapisać w {name}."
 }
