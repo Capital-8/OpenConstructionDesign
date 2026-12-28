@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
-use crate::modify_tools::dims::{hit, DimSel};
+use crate::modify_tools::dims::{hit, hit_in, DimSel};
 use ddc_geom::v2;
 use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, TextNote};
 
@@ -125,4 +125,59 @@ fn the_value_of_a_large_style_is_hit_where_it_is_drawn() {
     let big = DimStyle { name: "Big".into(), height_mm: 20.0, ..Default::default() };
     run(&mut ed, move |m| m.add_dim_style(&big, &[a], &[]).map(|_| ()));
     assert_eq!(hit(&ed, at, 0.1).map(|h| h.0), Some(a));
+    // in a viewport at 1:20 the same value is 0.4 m high
+    assert!(hit_in(&ed, ed.level, at, 0.1, Some(20.0)).is_none());
+    assert_eq!(hit_in(&ed, ed.level, v2(2.0, 1.3), 0.1, Some(20.0)).map(|h| h.0), Some(a));
+}
+
+#[test]
+fn a_3d_view_shows_no_dimension_as_selected() {
+    let (ed, a, _) = two();
+    let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+    app.view3d = false;
+    app.section = None;
+    app.plan.dims.pick(a);
+    assert_eq!(app.shown_dims(), [a]);
+    app.view3d = true;
+    assert!(app.shown_dims().is_empty());
+    app.view3d = false;
+    assert_eq!(app.shown_dims(), [a], "back on the plan it is still the selected one");
+}
+
+/// Sizes of the texts drawn for the dimensions of `level` at 100 px per metre.
+fn text_px(ed: &Editor, level: i64) -> Vec<f32> {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let tok = crate::ui_kit::light();
+    let o = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let to_s = |q: ddc_geom::V2| egui::pos2(q.x as f32 * 100.0 + 200.0, 600.0 - q.y as f32 * 100.0);
+            crate::modify_tools::dims::draw_level(ui.painter(), ed, level, &to_s, &tok);
+        });
+    });
+    let texts = o.shapes.iter().filter_map(|s| match &s.shape {
+        egui::Shape::Text(t) => t.galley.job.sections.first().map(|x| x.format.font_id.size),
+        _ => None,
+    });
+    texts.collect()
+}
+
+#[test]
+fn a_plan_pane_draws_a_styled_dimension_at_the_scale_of_its_own_level() {
+    let (mut ed, a, b) = two();
+    let here = ed.level;
+    let there = ed.model.add_level("Upper", 3.0).unwrap();
+    let big = DimStyle { name: "Big".into(), height_mm: 5.0, ..Default::default() };
+    run(&mut ed, move |m| m.add_dim_style(&big, &[a, b], &[]).map(|_| ()));
+    ed.model.set_anno_scale(AnnoView::Plan(here), 50.0).unwrap();
+    ed.model.set_anno_scale(AnnoView::Plan(there), 200.0).unwrap();
+    ed.reload().unwrap();
+    let step = crate::annot_text::font_step;
+    assert_eq!(text_px(&ed, here), [step(25.0); 2], "5 mm at 1:50 is 0.25 m");
+    // the pane of `here` keeps its scale while another level is the active one
+    ed.level = there;
+    ed.reload().unwrap();
+    assert_eq!(text_px(&ed, here), [step(25.0); 2]);
+    ed.model.set_anno_scale(AnnoView::Plan(here), 100.0).unwrap();
+    ed.reload().unwrap();
+    assert_eq!(text_px(&ed, here), [step(50.0); 2]);
 }
