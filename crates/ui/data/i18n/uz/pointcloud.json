@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Balandlik {z} m",
  "pointcloud.floors": "Skanda topilgan pol va shiftlar",
  "pointcloud.floors_none": "Qavatsiz pol topilmadi.",
+ "pointcloud.slice_cancelled": "Daraja kesimini hisoblash bekor qilindi.",
+ "pointcloud.floors_cancelled": "Pollarni qidirish bekor qilindi.",
  "pointcloud.level_made": "Skanerlangan polda {name} qavati yaratildi",
  "pointcloud.loaded": "{name}: {n} ta nuqta",
  "pointcloud.loading": "{file} o'qilmoqda: {done} / {total}",

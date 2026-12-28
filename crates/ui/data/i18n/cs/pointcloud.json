@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Výška {z} m",
  "pointcloud.floors": "Podlahy a stropy nalezené ve skenu",
  "pointcloud.floors_none": "Nenalezena žádná podlaha bez podlaží.",
+ "pointcloud.slice_cancelled": "Výpočet řezu podlaží byl zrušen.",
+ "pointcloud.floors_cancelled": "Hledání podlah bylo zrušeno.",
  "pointcloud.level_made": "Podlaží {name} vytvořeno na naskenované podlaze",
  "pointcloud.loaded": "{name}: {n} bodů",
  "pointcloud.loading": "Čtení {file}: {done} z {total}",

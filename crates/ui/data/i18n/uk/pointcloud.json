@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Висота {z} м",
  "pointcloud.floors": "Підлоги та стелі, знайдені в скані",
  "pointcloud.floors_none": "Підлог без рівня не знайдено.",
+ "pointcloud.slice_cancelled": "Обчислення зрізу рівня скасовано.",
+ "pointcloud.floors_cancelled": "Пошук підлог скасовано.",
  "pointcloud.level_made": "Рівень {name} створено на відсканованій підлозі",
  "pointcloud.loaded": "{name}: {n} точок",
  "pointcloud.loading": "Зчитування {file}: {done} з {total}",

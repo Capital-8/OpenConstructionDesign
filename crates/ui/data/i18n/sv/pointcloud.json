@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Höjd {z} m",
  "pointcloud.floors": "Golv och tak som hittats i skanningen",
  "pointcloud.floors_none": "Inget golv utan nivå hittades.",
+ "pointcloud.slice_cancelled": "Beräkningen av nivåns snitt avbröts.",
+ "pointcloud.floors_cancelled": "Sökningen efter golv avbröts.",
  "pointcloud.level_made": "Nivån {name} skapad vid det skannade golvet",
  "pointcloud.loaded": "{name}: {n} punkter",
  "pointcloud.loading": "Läser {file}: {done} av {total}",
