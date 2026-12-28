@@ -401,7 +401,16 @@ fn services(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
         let word = f.t(&key);
         let label = if word == key || word == name { name } else { format!("{word} ({name})") };
         let q = f.m.mep_quantities(Some(id)).map_err(me)?;
-        let sizes: Vec<String> = q.sizes.iter().map(|s| format!("{} {}", s.size, f.metres(s.length))).collect();
+        // the material is named where one size is there in two
+        let sizes: Vec<String> = q
+            .sizes
+            .iter()
+            .map(|s| {
+                let twice = q.sizes.iter().any(|o| o.size == s.size && o.domain == s.domain && o.material != s.material);
+                let of = s.material.filter(|_| twice).map(|m| format!(" ({})", f.material(m.name()))).unwrap_or_default();
+                format!("{}{of} {}", s.size, f.metres(s.length))
+            })
+            .collect();
         out.push(f.known(format!("{prefix}.system.{id}"), label, sizes.join("; ")));
     }
     Ok(out)
