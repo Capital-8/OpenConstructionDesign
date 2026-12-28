@@ -83,12 +83,10 @@ pub fn recent_bar(
     let r = &mut app.sbar.recent;
     // on a low window the strip stays folded after a command; its status bar button opens it
     r.low = area.height() < LOW_AREA;
-    if r.low {
+    if r.low && !r.asked {
+        // a timer started on a taller window must not bring it either
         r.seq = Some(seq);
-        // nor does the timer a command started before the area got low
-        if !r.asked {
-            r.at = None;
-        }
+        r.at = None;
     }
     r.note(seq, now);
     let hold = std::mem::take(&mut r.hold);
@@ -118,7 +116,8 @@ pub fn recent_bar(
     if let Some(s) = app.sbar.recent.left(now).filter(|_| show) {
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(s));
     }
-    if fade <= 0.0 || ids.is_empty() {
+    let folded = app.sbar.recent.low && !app.sbar.recent.asked && !hold;
+    if fade <= 0.0 || ids.is_empty() || folded {
         app.sbar.recent.rect = None;
         app.sbar.recent.asked = false;
         return;
