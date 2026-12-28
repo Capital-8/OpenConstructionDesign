@@ -502,8 +502,8 @@ impl Ctx<'_> {
         }
     }
 
-    /// Draws a dimension; returns the label for layout. `tf` — model (m) → sheet (mm);
-    /// `style` — its own dimension style instead of the look of the standard.
+    /// Draws a dimension; returns the label for layout. `tf`: model (m) → sheet (mm);
+    /// `style`: its own dimension style instead of the look of the standard.
     pub fn draw(
         &self,
         pen: &mut Pen,
