@@ -386,10 +386,10 @@ fn elevation(db: &Connection, l: i64) -> Result<Option<f64>, Error> {
     })
 }
 
-/// After editing the elevation of level `edited`: level pitches carry linked levels along (walk over
+/// After editing the elevations of the levels `edited`: level pitches carry linked levels along (walk over
 /// `level_gap` rules, a contradiction is a conflict), then wall tops by `top_level` are brought
 /// to the elevations. Returns the inverse commands.
-pub(crate) fn propagate_levels(db: &Connection, edited: i64) -> Result<Inv, Error> {
+pub(crate) fn propagate_levels(db: &Connection, edited: &[i64]) -> Result<Inv, Error> {
     let rules: Vec<(i64, ConstraintSpec)> = load(db)?
         .into_iter()
         .filter(|(_, s)| s.on_levels())
@@ -399,8 +399,10 @@ pub(crate) fn propagate_levels(db: &Connection, edited: i64) -> Result<Inv, Erro
     }
     let mut inv = Inv::default();
     let mut z: BTreeMap<i64, f64> = BTreeMap::new();
-    if let Some(e) = elevation(db, edited)? {
-        z.insert(edited, e);
+    for &l in edited {
+        if let Some(e) = elevation(db, l)? {
+            z.insert(l, e);
+        }
     }
     let mut todo: Vec<i64> = z.keys().copied().collect();
     while let Some(l) = todo.pop() {
@@ -438,7 +440,7 @@ pub(crate) fn propagate_levels(db: &Connection, edited: i64) -> Result<Inv, Erro
     }
     for (&l, &e) in &z {
         let old = elevation(db, l)?.expect("level");
-        if l == edited || old == e {
+        if edited.contains(&l) || old == e {
             continue;
         }
         inv = inv.sql(
@@ -695,7 +697,7 @@ impl Model {
             let inv = if s.kind == ConstraintKind::TopToLevel {
                 apply_tops(db, Inv::default())?
             } else if s.on_levels() {
-                propagate_levels(db, s.walls[0])?
+                propagate_levels(db, &s.walls[..1])?
             } else {
                 propagate_refs(db, &s.refs()[..1])?
             };
