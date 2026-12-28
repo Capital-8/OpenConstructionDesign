@@ -162,7 +162,7 @@ pub(crate) struct Xf {
 }
 
 impl Xf {
-    fn translate(v: P) -> Self {
+    pub(crate) fn translate(v: P) -> Self {
         Xf {
             m: [[1.0, 0.0], [0.0, 1.0]],
             t: v,
@@ -759,9 +759,14 @@ pub(crate) fn apply(
 ) -> Result<Vec<Target>, Error> {
     let out = apply_elements(db, s, ts, xf, copy)?;
     if !copy {
-        crate::dependent::follow(db, s, ts, |p| xf.p(p))?;
+        follow_whole(db, s, ts, &xf)?;
     }
     Ok(out)
+}
+
+/// What is drawn over a storey and is no element of its own, once the elements `ts` have moved.
+pub(crate) fn follow_whole(db: &Connection, s: &mut Snapshots, ts: &[Target], xf: &Xf) -> Result<(), Error> {
+    crate::dependent::follow(db, s, ts, |p| xf.p(p))
 }
 
 /// [`apply`] to the elements alone: a group instance being placed or edited is no moved storey.
@@ -1733,6 +1738,8 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
         [],
         |r| r.get::<_, i64>(0),
     )? > 0;
+    // a form in `ts` puts its walls on its faces itself: dragged as well they would move twice
+    let hosted = crate::whole_level::carried(db, ts)?;
     let mut out: Vec<JoinedEnd> = vec![];
     for &h in &moved {
         let (level, a, b, bulge): (i64, P, P, f64) = db.query_row(
@@ -1748,7 +1755,7 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
             .query_map(params![level, h], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?
             .collect::<Result<_, _>>()?;
         for (n, na, nb) in rows {
-            if moved.contains(&n) {
+            if moved.contains(&n) || hosted.contains(&("wall".to_string(), n)) {
                 continue;
             }
             if pin_table {

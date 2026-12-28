@@ -469,6 +469,7 @@ impl Model {
                 })
                 .map(|(c, col, _)| (c, col))
                 .collect();
+            inv = crate::dependent::move_plan(db, inv, id, to)?;
             // every snapshot before any update: a row on both base and top level is taken unchanged
             for (child, col) in &refs {
                 inv = inv.restore(db, child, col, id)?;
