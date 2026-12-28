@@ -35,7 +35,12 @@ pub struct BarItem {
 }
 
 /// The one projection switch (view bar and the cube's menu): orthographic ends a walk.
-pub fn set_ortho(v: &mut crate::viewport::Viewport, on: bool) {
+pub fn set_ortho(v: &mut crate::viewport::Viewport, scene: &Scene, on: bool) {
+    if v.camera.ortho != on {
+        // both projections agree at the target: it goes to what is looked at
+        v.aim(scene);
+        v.nav.anim = None;
+    }
     v.camera.ortho = on;
     if on {
         v.nav.walk = None;
@@ -141,7 +146,7 @@ pub fn show(
                         &tip,
                     );
                     if b.clicked() {
-                        set_ortho(v, !v.camera.ortho);
+                        set_ortho(v, scene, !v.camera.ortho);
                     }
                     let tip = v.nav.t(views.tip).to_owned();
                     let b = ddc_ui::widgets::icon_button(
