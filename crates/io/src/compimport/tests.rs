@@ -238,6 +238,26 @@ fn a_model_that_claims_more_than_it_holds_is_refused() {
 }
 
 #[test]
+fn triangles_from_one_shared_buffer_are_counted_for_the_whole_file() {
+    let prim = serde_json::json!({"attributes": {"POSITION": 0}, "indices": 1});
+    let j = serde_json::json!({
+        "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": vec![prim; 100]}],
+        "buffers": [
+            {"byteLength": 36, "uri": format!("data:;base64,{}", "A".repeat(48))},
+            {"byteLength": 60_000, "uri": format!("data:;base64,{}", "A".repeat(80_000))},
+        ],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}, {"buffer": 1, "byteLength": 60_000}],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5121, "count": 60_000, "type": "SCALAR"},
+        ],
+    });
+    let e = gltf::read(&serde_json::to_vec(&j).unwrap(), None).unwrap_err();
+    assert!(e.contains("triangle corners"), "{e}");
+}
+
+#[test]
 fn a_large_honest_model_still_opens() {
     // 100 000 nodes under one root
     let kids: Vec<usize> = (1..=100_000).collect();
