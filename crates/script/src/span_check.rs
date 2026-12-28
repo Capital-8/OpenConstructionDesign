@@ -191,11 +191,17 @@ pub(crate) fn ladder(l: Ladder) -> Vec<Sec> {
 }
 
 /// Torsion constant of a rectangular tube: the shear flow round the wall (Bredt) plus the wall's own
-/// twist, never more than the solid outline.
+/// twist, never more than the solid outline. Exact for thin walls, up to 6 % too soft for thick ones.
 fn tube_torsion(w: f64, h: f64, t: f64) -> f64 {
     let (bm, hm) = (w - t, h - t);
     let u = 2.0 * (bm + hm);
     (4.0 * (bm * hm).powi(2) * t / u + u * t.powi(3) / 3.0).min(rect_torsion(w, h))
+}
+
+/// Torsion modulus of a rectangular tube at the middle of the outer long side: the shear flow and
+/// the twist of the wall add up there. Exact for thin walls, on the safe side for thick ones.
+fn tube_torsion_modulus(w: f64, h: f64, t: f64) -> f64 {
+    2.0 * (w - t) * (h - t) * t / (1.0 + 2.0 * t / w.min(h))
 }
 
 /// Properties of the profile a script gave. Closed-form shapes only; the others (angles,
@@ -234,7 +240,7 @@ pub(crate) fn sec_of_profile(p: &ddc_ops::Profile) -> Option<Sec> {
             let (wi, hi) = (w - 2.0 * t, h - 2.0 * t);
             let iy = (w * h.powi(3) - wi * hi.powi(3)) / 12.0;
             let iz = (h * w.powi(3) - hi * wi.powi(3)) / 12.0;
-            Some(sec(w * h - wi * hi, iy, iz, (tube_torsion(w, h, t), 2.0 * (w - t) * (h - t) * t), h, w))
+            Some(sec(w * h - wi * hi, iy, iz, (tube_torsion(w, h, t), tube_torsion_modulus(w, h, t)), h, w))
         }
         P::I { h, b, tw, tf } | P::H { h, b, tw, tf } => {
             let (h, b, tw, tf) = (h.to_m(), b.to_m(), tw.to_m(), tf.to_m());
@@ -961,12 +967,29 @@ mod tests {
     fn torsion_stress_is_measured_and_named_as_not_checked() {
         let (a, b, p) = (3.0, 2.0, 10e3);
         let d = bent_arm(a, b, p);
-        // T = P b + g b^2 / 2 (factored) over 2 A_m t, against fy / sqrt 3
+        // T = P b + g b^2 / 2 (factored) over 2 A_m t, times 1 + 2 t / w, against fy / sqrt 3
         let r = Rules::new();
         let g = (0.2f64.powi(2) - 0.184f64.powi(2)) * DENSITY * GRAV;
-        let tau = (p * b * r.get("gamma_live") + g * b * b / 2.0 * r.get("gamma_dead")) / (2.0 * 0.192f64.powi(2) * 0.008);
+        let tau = (p * b * r.get("gamma_live") + g * b * b / 2.0 * r.get("gamma_dead")) * 1.08 / (2.0 * 0.192f64.powi(2) * 0.008);
         assert!(rel(d.torsion, tau / (r.get("fy") * 1e6 / 3f64.sqrt())) < 1e-6, "{}", d.torsion);
         assert!(d.notes.iter().any(|n| n.starts_with("torsion:")), "{:?}", d.notes);
+    }
+
+    /// The torsion modulus of a tube against the largest shear stress of the same finite-difference
+    /// solutions (outer face, 1 mm grid): never more than 0.1 % over it.
+    #[test]
+    fn torsion_modulus_of_a_tube_does_not_overstate_the_resistance() {
+        use ddc_ops::{Len, Profile as P};
+        for (w, h, t, want, low) in [
+            (0.2, 0.2, 0.008, 5.46018e-4, 0.99),
+            (0.2, 0.2, 0.04, 1.48805e-3, 0.95),
+            (0.1, 0.2, 0.02, 4.42808e-4, 0.90),
+            (0.2, 0.4, 0.06, 3.98938e-3, 0.85),
+            (0.2, 0.2, 0.08, 1.66161e-3, 0.75),
+        ] {
+            let got = sec_of_profile(&P::Tube { w: Len::m(w), h: Len::m(h), t: Len::m(t) }).unwrap().wt;
+            assert!(got < want * 1.001 && got > want * low, "{w} x {h} x {t}: {got} vs {want}");
+        }
     }
 
     /// A hanger in tension carries factored load over its area; the ratio is the same
