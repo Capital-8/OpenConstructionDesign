@@ -1309,6 +1309,8 @@ pub struct PackFinding {
     /// Proposed fix: set this field of the element to this value (m). Only for a formula of
     /// one settable field (`settable`); an agent drafts it, the person applies it.
     pub fix: Option<(String, f64)>,
+    /// Rests on an unconfirmed or paid-source number: say "please check".
+    pub open: bool,
 }
 
 /// The value a `min`/`max` hit of a one-field formula proposes for its element.
@@ -1401,6 +1403,7 @@ fn finding(r: &PackRule, pack: &NormPack, h: Hit) -> PackFinding {
         what: h.what.to_string(),
         detail: h.detail,
         fix: None,
+        open: rests_on_open(r, pack),
     }
 }
 

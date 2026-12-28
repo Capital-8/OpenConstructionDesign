@@ -385,3 +385,13 @@ fn an_office_file_fills_another_project_in_one_undo_step() {
         assert_eq!(b.own_country_values().unwrap(), before);
     }
 }
+
+#[test]
+fn a_german_project_states_no_door_height_until_the_user_enters_one() {
+    let mut m = model();
+    m.set_project_country("de").unwrap();
+    assert!(m.country_field("door.height_min").unwrap().plain().is_none());
+    assert!(m.country_rules().unwrap().iter().all(|r| r.field.key != "door.height_min"), "no check, so no pass");
+    m.set_country_value("door.height_min", Some(Val::Num(2.0))).unwrap();
+    assert!(m.country_rules().unwrap().iter().any(|r| r.field.key == "door.height_min" && r.number == 2.0));
+}
