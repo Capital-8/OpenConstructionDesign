@@ -230,6 +230,35 @@ fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &s
     while kept() > 0 && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(10));
     }
+    if kept() > 0 {
+        // probe: which owner lets them go
+        let say = |what: &str| {
+            std::thread::sleep(Duration::from_secs(3));
+            let strong = meshes.iter().map(std::sync::Weak::strong_count).max().unwrap_or(0);
+            println!("BIG reopen diag {name}: after {what}: {} of {} left, at most {strong} owners", kept(), meshes.len());
+        };
+        say("30 s");
+        for _ in 0..100 {
+            b.frame();
+        }
+        say("100 frames");
+        std::thread::sleep(Duration::from_secs(120));
+        say("2 more minutes");
+        b.a.view.e3 = Default::default();
+        say("edit3d");
+        b.a.view = Default::default();
+        say("view");
+        b.a.panes = Default::default();
+        say("panes");
+        b.a.scene = Default::default();
+        say("scene");
+        drop(std::mem::replace(&mut b.a.ed, Editor::new_in_memory().unwrap()));
+        say("editor");
+        b.a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "probe".into());
+        say("whole app");
+        ddc_render::pick::drop_dead_trees();
+        say("pick trees");
+    }
     let left = kept();
     assert_eq!(left, 0, "{name}: {left} meshes of the closed project stay in memory");
     (open, held())
