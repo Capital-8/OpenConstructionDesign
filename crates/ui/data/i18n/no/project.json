@@ -25,6 +25,7 @@
  "project.damaged.prev": "Forrige kopi: {name}, lagret {date}. Den åpnes skrivebeskyttet; ved lagring spørres det etter nytt navn.",
  "project.damaged.snap": "Nyeste automatiske øyeblikksbilde: {date} ({count} brukbare).",
  "project.damaged.none": "Fant ingen tidligere kopi eller automatisk lagret øyeblikksbilde av dette prosjektet.",
+ "project.damaged.bad": "Skadede kopier: {count}",
  "project.damaged.open_prev": "Åpne forrige kopi",
  "project.damaged.snaps": "Øyeblikksbilder",
  "project.damaged.close": "Lukk",

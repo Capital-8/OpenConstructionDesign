@@ -25,6 +25,7 @@
  "project.damaged.prev": "আগের কপি: {name}, সংরক্ষিত {date}। এটি শুধু-পঠনযোগ্য খুলবে; সংরক্ষণ করলে নতুন নাম চাওয়া হবে।",
  "project.damaged.snap": "সর্বশেষ অটোসেভ স্ন্যাপশট: {date} ({count} ব্যবহারযোগ্য)।",
  "project.damaged.none": "এই প্রকল্পের আগের কপি বা অটোসেভ স্ন্যাপশট পাওয়া যায়নি।",
+ "project.damaged.bad": "ক্ষতিগ্রস্ত কপি: {count}",
  "project.damaged.open_prev": "আগের কপি খুলুন",
  "project.damaged.snaps": "স্ন্যাপশট",
  "project.damaged.close": "বন্ধ করুন",

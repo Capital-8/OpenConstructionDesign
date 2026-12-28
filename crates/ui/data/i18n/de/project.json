@@ -25,6 +25,7 @@
  "project.damaged.prev": "Frühere Kopie: {name}, gespeichert {date}. Sie öffnet sich schreibgeschützt; Speichern fragt nach einem neuen Namen.",
  "project.damaged.snap": "Neueste automatische Sicherung: {date} ({count} brauchbar).",
  "project.damaged.none": "Keine frühere Kopie und keine automatische Sicherung dieses Projekts gefunden.",
+ "project.damaged.bad": "Beschädigte Kopien: {count}",
  "project.damaged.open_prev": "Frühere Kopie öffnen",
  "project.damaged.snaps": "Sicherungen",
  "project.damaged.close": "Schließen",

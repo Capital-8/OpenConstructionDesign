@@ -25,6 +25,7 @@
  "project.damaged.prev": "Aiempi kopio: {name}, tallennettu {date}. Se avautuu vain luku -tilassa; Tallenna pyytää uutta nimeä.",
  "project.damaged.snap": "Uusin automaattitallennus: {date} ({count} käytettävissä).",
  "project.damaged.none": "Tästä projektista ei löytynyt aiempaa kopiota eikä automaattitallennuksen varmuuskopiota.",
+ "project.damaged.bad": "Vioittuneet kopiot: {count}",
  "project.damaged.open_prev": "Avaa aiempi kopio",
  "project.damaged.snaps": "Varmuuskopiot",
  "project.damaged.close": "Sulje",
