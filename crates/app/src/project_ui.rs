@@ -1575,7 +1575,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
     let mut keep = true;
     let mut read_only = None;
     let mut switch = None;
-    let enter = ctx.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = crate::ui_kit::free_enter(ctx);
     let resp = egui::Modal::new(egui::Id::new("f1.notice")).show(ctx, |ui| match &n {
         Notice::Locked(path) => {
             let name = file_name(path);
@@ -2108,6 +2108,24 @@ mod tests {
     use crate::editor::{Editor, OpFn};
     use ddc_model::Model;
     use ddc_ui::{Catalog, Lang, Registry};
+
+    #[test]
+    fn esc_closes_the_layout_chooser() {
+        let (mut a, _d) = app("chooser");
+        a.force_chooser = true;
+        let ctx = ddc_ui::theme::headless_ctx();
+        let esc = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![], vec![], vec![esc]] {
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| a.first_run_chooser(c));
+        }
+        assert!(!a.force_chooser);
+    }
 
     #[test]
     fn prompt_discard_only_from_the_danger_button() {

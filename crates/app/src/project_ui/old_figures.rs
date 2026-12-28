@@ -132,7 +132,7 @@ fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Said) {
     let th = &a.sh.theme;
     let mut keep = true;
     let mut show = None;
-    let enter = ctx.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = crate::ui_kit::free_enter(ctx);
     let resp = crate::ui_kit::dialog::modal_dialog("f1.requant", ctx, |ui| {
         let (n, moved) = (r.done.changes.len(), r.done.moved.len());
         let mut line = if n > 0 { c.plural("requant.line", n as u64) } else { String::new() };
