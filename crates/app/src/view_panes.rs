@@ -498,7 +498,8 @@ impl Panes {
     /// into the active pane.
     pub fn focus(&mut self, src: Src) {
         let shown = self.shown();
-        let hit = shown.iter().copied().find(|&i| self.panes[i].src == src).or_else(|| {
+        // of two panes with the same view the active one stays
+        let hit = self.pane_of(src).or_else(|| {
             let any_3d = src == Src::D3(self.main);
             shown.iter().copied().find(|&i| any_3d && matches!(self.panes[i].src, Src::D3(_)))
         });

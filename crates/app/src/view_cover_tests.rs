@@ -114,3 +114,15 @@ fn a_command_that_names_a_view_activates_its_pane() {
     assert_eq!(a.panes.active_src(), Src::Plan(a.ed.level));
     assert_eq!(a.ed.status, None, "the plan was not the open view");
 }
+
+#[test]
+fn of_two_panes_with_one_plan_the_active_one_stays() {
+    use crate::view_panes::Src;
+    let mut a = covered(true, false);
+    assert!(a.run("view.panes"));
+    let plan = Src::Plan(a.ed.level);
+    (a.panes.panes[0].src, a.panes.panes[1].src) = (plan, plan);
+    a.panes.active = 1;
+    assert!(a.run("view.plan"));
+    assert_eq!(a.panes.active, 1);
+}
