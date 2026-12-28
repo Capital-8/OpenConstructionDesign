@@ -74,7 +74,7 @@ impl EditorApp {
     fn no_effect_reason(&self, id: &str) -> (&'static str, Vec<(&'static str, String)>) {
         let name = ("name", self.label(id));
         // it works on what is hidden, not on the selection
-        if self.sh.reg.resolve(id) == "mod.reveal" {
+        if matches!(self.sh.reg.resolve(id), "mod.reveal" | "mod.apply_hide") {
             return ("cmd_noeffect.hidden", vec![name]);
         }
         let ctx = self.sh.reg.get(self.sh.reg.resolve(id)).map(|c| c.context.clone()).unwrap_or_default();
@@ -191,8 +191,11 @@ mod tests {
             assert_eq!(a.ed.status_seq, seq, "{hide}, then reveal: {:?}", a.ed.status);
         }
         assert!(a.run("mod.reveal"));
-        let want = a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label("mod.reveal").as_str())]);
-        assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
+        for id in ["mod.reveal", "mod.apply_hide"] {
+            assert!(a.run(id));
+            let want = a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label(id).as_str())]);
+            assert_eq!(a.ed.status.as_deref(), Some(want.as_str()), "{id}");
+        }
     }
 
     /// Every watched command, with and without a selection, either did something or said why.
