@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Nomor lembar…",
+ "sheet_num.title": "Nomor lembar",
+ "sheet_num.pattern": "Pola",
+ "sheet_num.first": "Nomor pertama",
+ "sheet_num.step": "Langkah",
+ "sheet_num.now": "Sekarang",
+ "sheet_num.new": "Baru",
+ "sheet_num.apply": "Nomori ulang",
+ "sheet_num.none": "Tidak ada lembar yang dicentang dalam set",
+ "sheet_num.fine": "Tidak ada nomor ganda atau hilang",
+ "sheet_num.twice": "Nomor {number} dipakai dua kali: {a}, {b}",
+ "sheet_num.gap": "Hilang antara {from} dan {to}: {n}",
+ "sheet_num.off": "{number} tidak mengikuti pola {pattern}",
+ "sheet_num.err.pattern": "Pola adalah teks Anda sendiri dengan satu deret tanda # untuk penghitung, misalnya {example}",
+ "sheet_num.err.range": "Nomor pertama dan langkah adalah bilangan bulat hingga {max}, langkah paling sedikit 1"
+}

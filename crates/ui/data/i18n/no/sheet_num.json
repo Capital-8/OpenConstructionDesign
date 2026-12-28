@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Tegningsnumre…",
+ "sheet_num.title": "Tegningsnumre",
+ "sheet_num.pattern": "Mønster",
+ "sheet_num.first": "Første nummer",
+ "sheet_num.step": "Trinn",
+ "sheet_num.now": "Nå",
+ "sheet_num.new": "Nytt",
+ "sheet_num.apply": "Nummerer på nytt",
+ "sheet_num.none": "Ingen ark er haket av i settet",
+ "sheet_num.fine": "Ingen doble eller manglende numre",
+ "sheet_num.twice": "Nummer {number} er brukt to ganger: {a}, {b}",
+ "sheet_num.gap": "Mangler mellom {from} og {to}: {n}",
+ "sheet_num.off": "{number} følger ikke mønsteret {pattern}",
+ "sheet_num.err.pattern": "Mønsteret er din egen tekst med én rekke #-tegn for telleren, for eksempel {example}",
+ "sheet_num.err.range": "Første nummer og trinnet er hele tall opp til {max}, trinnet minst 1"
+}

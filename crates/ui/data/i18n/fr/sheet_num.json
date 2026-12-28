@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Numéros de feuilles…",
+ "sheet_num.title": "Numéros de feuilles",
+ "sheet_num.pattern": "Modèle",
+ "sheet_num.first": "Premier numéro",
+ "sheet_num.step": "Pas",
+ "sheet_num.now": "Actuel",
+ "sheet_num.new": "Nouveau",
+ "sheet_num.apply": "Renuméroter",
+ "sheet_num.none": "Aucune feuille n'est cochée dans le jeu",
+ "sheet_num.fine": "Aucun numéro en double ni manquant",
+ "sheet_num.twice": "Le numéro {number} est utilisé deux fois : {a}, {b}",
+ "sheet_num.gap": "Manquants entre {from} et {to} : {n}",
+ "sheet_num.off": "{number} ne suit pas le modèle {pattern}",
+ "sheet_num.err.pattern": "Le modèle est votre propre texte avec une seule suite de signes # pour le compteur, par exemple {example}",
+ "sheet_num.err.range": "Le premier numéro et le pas sont des entiers jusqu'à {max}, le pas valant au moins 1"
+}

@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Номера на листове…",
+ "sheet_num.title": "Номера на листове",
+ "sheet_num.pattern": "Шаблон",
+ "sheet_num.first": "Първи номер",
+ "sheet_num.step": "Стъпка",
+ "sheet_num.now": "Сега",
+ "sheet_num.new": "Нов",
+ "sheet_num.apply": "Преномерирай",
+ "sheet_num.none": "В комплекта не е отметнат нито един лист",
+ "sheet_num.fine": "Няма повторени или липсващи номера",
+ "sheet_num.twice": "Номер {number} се използва два пъти: {a}, {b}",
+ "sheet_num.gap": "Липсват между {from} и {to}: {n}",
+ "sheet_num.off": "{number} не следва шаблона {pattern}",
+ "sheet_num.err.pattern": "Шаблонът е ваш собствен текст с един ред знаци # за брояча, например {example}",
+ "sheet_num.err.range": "Първият номер и стъпката са цели числа до {max}, стъпката е поне 1"
+}

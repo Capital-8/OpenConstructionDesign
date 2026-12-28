@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Čísla výkresů…",
+ "sheet_num.title": "Čísla výkresů",
+ "sheet_num.pattern": "Vzor",
+ "sheet_num.first": "První číslo",
+ "sheet_num.step": "Krok",
+ "sheet_num.now": "Nyní",
+ "sheet_num.new": "Nové",
+ "sheet_num.apply": "Přečíslovat",
+ "sheet_num.none": "V sadě není zaškrtnutý žádný list",
+ "sheet_num.fine": "Žádná čísla se neopakují ani nechybí",
+ "sheet_num.twice": "Číslo {number} je použito dvakrát: {a}, {b}",
+ "sheet_num.gap": "Chybí mezi {from} a {to}: {n}",
+ "sheet_num.off": "{number} neodpovídá vzoru {pattern}",
+ "sheet_num.err.pattern": "Vzor je váš vlastní text s jednou řadou znaků # pro počítadlo, například {example}",
+ "sheet_num.err.range": "První číslo a krok jsou celá čísla do {max}, krok alespoň 1"
+}

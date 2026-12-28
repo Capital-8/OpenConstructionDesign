@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "图纸编号…",
+ "sheet_num.title": "图纸编号",
+ "sheet_num.pattern": "格式",
+ "sheet_num.first": "起始编号",
+ "sheet_num.step": "步长",
+ "sheet_num.now": "当前",
+ "sheet_num.new": "新编号",
+ "sheet_num.apply": "重新编号",
+ "sheet_num.none": "图纸集中未勾选任何图纸",
+ "sheet_num.fine": "没有重复或缺失的编号",
+ "sheet_num.twice": "编号 {number} 使用了两次：{a}、{b}",
+ "sheet_num.gap": "{from} 和 {to} 之间缺少：{n}",
+ "sheet_num.off": "{number} 不符合格式 {pattern}",
+ "sheet_num.err.pattern": "格式是您自定义的文本，其中用一组连续的 # 号表示计数器，例如 {example}",
+ "sheet_num.err.range": "起始编号和步长是不超过 {max} 的整数，步长至少为 1"
+}
