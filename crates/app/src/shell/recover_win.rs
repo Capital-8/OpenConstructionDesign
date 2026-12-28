@@ -990,10 +990,7 @@ impl EditorApp {
     /// Another project was opened or it received a file: the note goes next to the working copy. A read-only
     /// project after a crash comes back without a name: "Save" will ask for a new one.
     pub(crate) fn note_session(&self) {
-        let p = &self.ed.project;
-        if let Some(w) = p.work_path() {
-            crate::project::write_note(w, p.path().filter(|_| !p.read_only()));
-        }
+        self.ed.project.write_note();
     }
 
     /// Read-only window with no edits: a snapshot protects nothing, the file is intact anyway.
@@ -1047,7 +1044,7 @@ impl EditorApp {
         if let Some(dir) = &now {
             begin_session(dir);
             let _ = std::fs::remove_file(dir.join(SESSION_ENDED));
-            self.autosave.instance = ProjectLock::acquire(&dir.join(SESSION_INSTANCE)).ok();
+            self.autosave.instance = ProjectLock::acquire_local(&dir.join(SESSION_INSTANCE)).ok();
         }
         self.autosave.bound = now;
     }
@@ -1287,7 +1284,7 @@ impl EditorApp {
         let Some(dir) = self.prefs.autosave_folder() else {
             return;
         };
-        let instance = crate::gfx_guard::acquire_lock(&dir.join(SESSION_INSTANCE));
+        let instance = crate::gfx_guard::acquire_local_lock(&dir.join(SESSION_INSTANCE));
         self.autosave.instance = instance.ok();
         self.autosave.bound = Some(dir.clone());
         self.note_session();

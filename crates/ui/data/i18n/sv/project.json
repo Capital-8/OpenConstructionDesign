@@ -60,5 +60,18 @@
  "project.repair.also": "Borttaget tillsammans med dem: {list}.",
  "project.repair.checking": "Söker efter skadade tal…",
  "project.repair.unchecked": "Tal i JSON- eller textfält och tomma valfria fält kontrolleras inte.",
- "project.outside_kept": "Ett annat program har ändrat projektfilen. Den versionen har behållits som {name}."
+ "project.outside_kept": "Ett annat program har ändrat projektfilen. Den versionen har behållits som {name}.",
+ "project.locked_other.body": "”{name}” är öppen på datorn ”{host}”. Du kan öppna den skrivskyddad och spara dina ändringar under ett annat namn.",
+ "project.locked_other.save": "”{name}” är öppen på datorn ”{host}” och kan därför inte skrivas. Stäng den där eller välj ett annat namn.",
+ "project.locked_other.hint": "Om datorn har stängts av eller programmet där avslutades oväntat kan du ta över filen.",
+ "project.btn.take_over": "Ta över",
+ "project.take_over.title": "Ta över filen?",
+ "project.take_over.body": "Arbetar någon fortfarande med ”{name}” på datorn ”{host}”? Fråga där först: efter övertagandet kan ändringarna där och dina hamna i skilda versioner.",
+ "project.take_over.failed": "”{name}” kunde inte tas över: den används fortfarande eller så går det inte att skriva i mappen. Inget ändrades.",
+ "project.kept_many": "Behållna versioner av det här projektet: {n}, {size}. De finns kvar tills du tar bort dem.",
+ "project.kept_review.body": "De här versionerna skrevs av någon annan och lades undan före en sparning. Ingen tas bort om du inte väljer den här.",
+ "project.kept_review.remove": "Ta bort valda",
+ "project.kept_review.sure": "Ta bort de valda versionerna permanent? Valda: {n}. Tryck på knappen igen.",
+ "project.kept_review.empty": "Det finns inga behållna versioner.",
+ "project.kept_review.done": "Behållna versioner borttagna: {n}. Finns kvar eftersom de används eller har ändrats: {left}."
 }

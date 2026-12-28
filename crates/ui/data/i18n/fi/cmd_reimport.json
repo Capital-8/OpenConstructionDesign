@@ -3,6 +3,8 @@
  "cmd.file.import_again.desc": "Rakenna uusi projekti lähdetiedostosta sellaisena kuin se nyt on.",
  "cmd.file.open_kept": "Avaa säilytetty tuonti",
  "cmd.file.open_kept.desc": "Avaa valmis tuonti, joka säilytettiin, kun tallentamattomien muutosten kysely peruutettiin.",
+ "cmd.file.review_kept": "Tarkista säilytetyt versiot",
+ "cmd.file.review_kept.desc": "Luettele ennen tallennusta sivuun siirretyt versiot ja poista ne, joita et enää tarvitse.",
  "cmd.file.show_kept": "Näytä säilytetty versio",
  "cmd.file.show_kept.desc": "Näytä kansiossaan toisen ohjelman kirjoittama versio, joka säilytettiin ennen tallennusta."
 }

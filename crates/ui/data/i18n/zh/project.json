@@ -60,5 +60,18 @@
  "project.repair.also": "一并删除：{list}。",
  "project.repair.checking": "正在查找损坏的数值…",
  "project.repair.unchecked": "不检查 JSON 或文本字段中的数值以及空的可选字段。",
- "project.outside_kept": "另一个程序更改了项目文件。该版本已保留为 {name}。"
+ "project.outside_kept": "另一个程序更改了项目文件。该版本已保留为 {name}。",
+ "project.locked_other.body": "“{name}”已在计算机“{host}”上打开。您可以以只读方式打开它，并用其他名称保存更改。",
+ "project.locked_other.save": "“{name}”已在计算机“{host}”上打开，因此无法写入。请在那里关闭它，或选择其他名称。",
+ "project.locked_other.hint": "如果那台计算机已关机，或其上的程序意外停止，您可以接管该文件。",
+ "project.btn.take_over": "接管",
+ "project.take_over.title": "要接管该文件吗？",
+ "project.take_over.body": "计算机“{host}”上是否还有人在处理“{name}”？请先询问：接管之后，那边的更改和您的更改可能会留在不同的版本中。",
+ "project.take_over.failed": "无法接管“{name}”：文件仍在使用中，或其文件夹无法写入。未做任何更改。",
+ "project.kept_many": "此项目保留的版本：{n}，{size}。在您删除之前会一直保留。",
+ "project.kept_review.body": "这些版本由他人写入，并在保存前另行保留。只有您在此处选择的版本才会被删除。",
+ "project.kept_review.remove": "删除所选",
+ "project.kept_review.sure": "要永久删除所选版本吗？已选：{n}。请再次按下按钮。",
+ "project.kept_review.empty": "没有保留的版本。",
+ "project.kept_review.done": "已删除的保留版本：{n}。因正在使用或已更改而仍存在：{left}。"
 }

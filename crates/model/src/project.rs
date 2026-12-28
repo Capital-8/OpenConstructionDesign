@@ -229,6 +229,20 @@ pub fn replace_file(
     wait: Duration,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
+    replace_guarded(tmp, dst, wait, on_step, &mut |_, _| Ok(()))
+}
+
+/// Asked with (new file, file to be replaced) right before every try to rename: an error stops
+/// the save with both files as they were.
+pub type RenameGuard<'a> = dyn FnMut(&Path, &Path) -> Result<(), Error> + 'a;
+
+fn replace_guarded(
+    tmp: &Path,
+    dst: &Path,
+    wait: Duration,
+    on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+    guard: &mut RenameGuard,
+) -> Result<(), Error> {
     // outside Windows a rename goes over a read-only file: the person's protection stands
     if cfg!(unix) && fs::metadata(dst).is_ok_and(|m| m.permissions().readonly()) {
         return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).into());
@@ -236,6 +250,7 @@ pub fn replace_file(
     let started = Instant::now();
     let mut pause = Duration::from_millis(50);
     loop {
+        guard(tmp, dst)?;
         match rename_over(tmp, dst) {
             Ok(()) => return Ok(()),
             Err(e) if may_clear(&e, dst) && started.elapsed() < wait => {
@@ -257,10 +272,11 @@ fn replace(
     dst: &Path,
     wait: Duration,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+    guard: &mut RenameGuard,
 ) -> Result<(), Error> {
     settle_log(dst)?;
     cut("settled");
-    replace_file(tmp, dst, wait, on_step)?;
+    replace_guarded(tmp, dst, wait, on_step, guard)?;
     cut("renamed");
     remove_stale_temps(dst);
     Ok(())
@@ -282,6 +298,15 @@ pub(crate) fn safe_write(
     dst: &Path,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
+    safe_write_guarded(src, dst, on_step, &mut |_, _| Ok(()))
+}
+
+fn safe_write_guarded(
+    src: &Connection,
+    dst: &Path,
+    on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+    guard: &mut RenameGuard,
+) -> Result<(), Error> {
     let tmp = file::tmp_path(dst);
     let mut res = backup_into(src, &tmp, true, &mut *on_step);
     if res.is_ok() {
@@ -290,7 +315,7 @@ pub(crate) fn safe_write(
     }
     if res.is_ok() {
         cut("stamped");
-        res = replace(&tmp, dst, RENAME_WAIT, on_step);
+        res = replace(&tmp, dst, RENAME_WAIT, on_step, guard);
     }
     if res.is_err() {
         remove_db_files(&tmp);
@@ -305,11 +330,21 @@ pub fn save_project_file(
     dst: &Path,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<(), Error> {
+    save_project_file_guarded(work, dst, on_step, &mut |_, _| Ok(()))
+}
+
+/// [`save_project_file`] that asks `guard` right before the old file is replaced.
+pub fn save_project_file_guarded(
+    work: &Path,
+    dst: &Path,
+    on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+    guard: &mut RenameGuard,
+) -> Result<(), Error> {
     fs::metadata(work)?;
     let src = Connection::open(work)?;
     src.busy_timeout(Duration::from_secs(5))?;
     src.execute_batch("BEGIN; SELECT count(*) FROM sqlite_master;")?;
-    let res = safe_write(&src, dst, on_step);
+    let res = safe_write_guarded(&src, dst, on_step, guard);
     let _ = src.execute_batch("COMMIT;");
     res
 }
@@ -402,10 +437,20 @@ impl Model {
         dst: &Path,
         on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
     ) -> Result<(), Error> {
+        self.save_project_guarded(dst, on_step, &mut |_, _| Ok(()))
+    }
+
+    /// [`Model::save_project_to`] that asks `guard` right before the old file is replaced.
+    pub fn save_project_guarded(
+        &self,
+        dst: &Path,
+        on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+        guard: &mut RenameGuard,
+    ) -> Result<(), Error> {
         if cfg!(target_arch = "wasm32") {
             return Ok(crate::fs::write(dst, self.to_file_bytes()?)?);
         }
-        safe_write(&self.db, dst, on_step)
+        safe_write_guarded(&self.db, dst, on_step, guard)
     }
 
     /// Copy of the project for another person. Cloud consent is per project and per person, so
@@ -437,7 +482,7 @@ impl Model {
             }
         }
         if res.is_ok() {
-            res = replace(&tmp, dst, COPY_WAIT, on_step);
+            res = replace(&tmp, dst, COPY_WAIT, on_step, &mut |_, _| Ok(()));
         }
         if res.is_err() {
             remove_db_files(&tmp);
@@ -453,80 +498,243 @@ pub enum LockError {
     Io(std::io::Error),
 }
 
+/// Who holds a lock, from its side file `<target>.lock.host`: process, computer, one-time mark.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LockHolder {
+    pub pid: String,
+    pub host: String,
+    token: String,
+}
+
 /// Lock on `<target>.lock`, held while this value lives. The system releases it when the process
-/// dies, so a crash leaves no stale lock.
+/// dies, so a crash leaves no stale lock on this computer. A lock another computer left on a
+/// shared folder goes only by [`ProjectLock::take_over`].
 #[derive(Debug)]
 pub struct ProjectLock {
     file: Option<File>,
     path: PathBuf,
+    /// Mark in the `.host` file; `None`: a lock without a computer name.
+    token: Option<String>,
 }
 
 impl ProjectLock {
-    /// Process that holds the lock of `target` right now, from its side file; `None` when it is
-    /// free or the file is unreadable. The files a killed process left behind say nothing: when
-    /// the lock can be taken the owner is gone, the files are removed and nobody holds it.
+    /// Process of this computer that holds the lock of `target` right now, from its side file;
+    /// `None` when it is free, held on another computer, or the file is unreadable. The files a
+    /// killed process left behind say nothing: when the lock can be taken the owner is gone, the
+    /// files are removed and nobody holds it.
     pub fn holder_pid(target: &Path) -> Option<u32> {
         let (lock, pid) = (side(target, ".lock"), side(target, ".lock.pid"));
         if lock.exists() || pid.exists() {
-            if let Ok(f) = take_lock(&lock) {
+            if let Ok(f) = take_lock(&lock, true) {
+                let _ = fs::remove_file(side(&lock, ".host"));
+                let _ = fs::remove_file(&pid);
                 drop(f);
                 let _ = fs::remove_file(&lock);
-                let _ = fs::remove_file(&pid);
                 return None;
             }
         }
-        fs::read_to_string(side(target, ".lock.pid"))
-            .ok()?
-            .trim()
-            .parse()
-            .ok()
+        if foreign_holder(&lock).is_some() {
+            return None;
+        }
+        fs::read_to_string(pid).ok()?.trim().parse().ok()
+    }
+
+    /// The other computer whose lock made [`ProjectLock::acquire`] answer `Busy`.
+    pub fn other_computer(target: &Path) -> Option<LockHolder> {
+        foreign_holder(&side(target, ".lock"))
+    }
+
+    /// False when the system knows the other computer still holds the file open.
+    pub fn may_take_over(target: &Path) -> bool {
+        cfg!(not(windows)) || File::open(side(target, ".lock")).is_ok()
     }
 
     pub fn acquire(target: &Path) -> Result<Self, LockError> {
+        Self::take(target, true)
+    }
+
+    /// Lock on a file only this computer uses (working files, session marks): carries no computer
+    /// name, so renaming the computer never strands it.
+    pub fn acquire_local(target: &Path) -> Result<Self, LockError> {
+        Self::take(target, false)
+    }
+
+    fn take(target: &Path, shared: bool) -> Result<Self, LockError> {
         let path = side(target, ".lock");
-        let file = take_lock(&path)?;
+        let file = take_lock(&path, shared)?;
         // the lock file itself cannot be read by others while it is held: the owner is told apart
         // by a second small file, for "switch to that window"
         let _ = fs::write(side(target, ".lock.pid"), crate::process_id().to_string());
+        // older programs read the pid files whole, so the computer has a file of its own
+        let token = host_name().filter(|_| shared).and_then(|host| {
+            let token = new_token();
+            let text = format!("{}\n{host}\n{token}", crate::process_id());
+            fs::write(side(&path, ".host"), text).ok().map(|()| token)
+        });
         Ok(Self {
             file: Some(file),
             path,
+            token,
         })
+    }
+
+    /// Removes the lock the person was shown as `shown` and takes it. `Busy` when somebody else
+    /// holds it by now or the other computer still has the file open.
+    pub fn take_over(target: &Path, shown: &LockHolder) -> Result<Self, LockError> {
+        let path = side(target, ".lock");
+        if read_holder(&path).as_ref() != Some(shown) {
+            // released meanwhile, or taken by another program: the usual rules
+            return Self::acquire(target);
+        }
+        clear_lock(&path, shown)?;
+        Self::acquire(target)
+    }
+
+    /// False once another computer or an older program took this lock over.
+    pub fn is_ours(&self) -> bool {
+        let Some(token) = self.token.as_ref().filter(|_| cfg!(not(windows))) else {
+            // the open handle is the lock
+            return true;
+        };
+        match fs::read_to_string(&self.path) {
+            Ok(pid) if pid.trim() != crate::process_id().to_string() => return false,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
+            _ => {}
+        }
+        fs::read_to_string(side(&self.path, ".host"))
+            .map_or(true, |t| t.lines().nth(2) == Some(token.as_str()))
     }
 }
 
 impl Drop for ProjectLock {
     fn drop(&mut self) {
+        if !self.is_ours() {
+            return;
+        }
+        // the side files go while the lock is held: later they could be the next holder's
+        if self.token.is_some() {
+            let _ = fs::remove_file(side(&self.path, ".host"));
+        }
+        let _ = fs::remove_file(side(&self.path, ".pid"));
         self.file.take();
         let _ = fs::remove_file(&self.path);
-        let mut pid = self.path.as_os_str().to_owned();
-        pid.push(".pid");
-        let _ = fs::remove_file(PathBuf::from(pid));
     }
+}
+
+fn new_token() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let at = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    format!("{at:x}-{}", SEQ.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Name of this computer; `None` when the system does not tell, then locks work without it.
+fn host_name() -> Option<&'static str> {
+    static NAME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    #[cfg(windows)]
+    let ask = || std::env::var("COMPUTERNAME").ok();
+    #[cfg(not(windows))]
+    let ask = || {
+        let run = |cmd: &str, args: &[&str]| {
+            let out = std::process::Command::new(cmd).args(args).output().ok()?;
+            let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            (out.status.success() && !name.is_empty()).then_some(name)
+        };
+        // the network may rename the plain host name of a Mac from day to day
+        cfg!(target_os = "macos")
+            .then(|| run("scutil", &["--get", "LocalHostName"]))
+            .flatten()
+            .or_else(|| run("uname", &["-n"]))
+    };
+    NAME.get_or_init(|| ask().map(|n| clean_host(&n)).filter(|n| !n.is_empty()))
+        .as_deref()
+}
+
+/// One short line: the name comes from a file others write and is shown in a window.
+fn clean_host(name: &str) -> String {
+    name.trim().chars().filter(|c| !c.is_control()).take(64).collect()
+}
+
+/// The `.host` file beside `lock`, when it belongs to the lock as it is now: an older program
+/// that took the lock since wrote only its pid.
+fn read_holder(lock: &Path) -> Option<LockHolder> {
+    let text = fs::read_to_string(side(lock, ".host")).ok()?;
+    let mut lines = text.lines();
+    let (pid, host, token) = (lines.next()?, clean_host(lines.next()?), lines.next()?);
+    let pid_in = |p: &Path| {
+        let t = fs::read_to_string(p).ok()?.trim().to_string();
+        (!t.is_empty()).then_some(t)
+    };
+    // on Windows the lock file is empty and cannot be read while held
+    let now = pid_in(lock).or_else(|| pid_in(&side(lock, ".pid")))?;
+    (now == pid && !host.is_empty()).then(|| LockHolder {
+        pid: pid.to_string(),
+        host,
+        token: token.to_string(),
+    })
+}
+
+fn foreign_holder(lock: &Path) -> Option<LockHolder> {
+    let me = host_name()?;
+    read_holder(lock).filter(|h| !h.host.eq_ignore_ascii_case(me))
 }
 
 #[cfg(windows)]
-fn take_lock(path: &Path) -> Result<File, LockError> {
+fn open_exclusive(path: &Path, create: bool) -> Result<File, LockError> {
     use std::os::windows::fs::OpenOptionsExt;
     const SHARING_VIOLATION: i32 = 32;
     const LOCK_VIOLATION: i32 = 33;
-    match fs::OpenOptions::new()
+    fs::OpenOptions::new()
+        .read(true)
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create(create)
+        .truncate(false)
         .share_mode(0)
         .open(path)
+        .map_err(|e| match e.raw_os_error() {
+            Some(SHARING_VIOLATION | LOCK_VIOLATION) => LockError::Busy,
+            _ => LockError::Io(e),
+        })
+}
+
+/// An open handle proves a live holder on Windows only: a pid inside the file is the lock of a
+/// computer of another kind, which holds no handle.
+#[cfg(windows)]
+fn take_lock(path: &Path, shared: bool) -> Result<File, LockError> {
+    use std::io::Read;
+    let mut f = open_exclusive(path, true)?;
+    let mut pid = String::new();
+    let _ = f.read_to_string(&mut pid);
+    if shared && !pid.trim().is_empty() && foreign_holder(path).is_some_and(|h| h.pid == pid.trim())
     {
-        Ok(f) => Ok(f),
-        Err(e) if matches!(e.raw_os_error(), Some(SHARING_VIOLATION | LOCK_VIOLATION)) => {
-            Err(LockError::Busy)
-        }
-        Err(e) => Err(LockError::Io(e)),
+        return Err(LockError::Busy);
     }
+    let _ = f.set_len(0);
+    Ok(f)
+}
+
+/// Removes the lock of `shown`; the exclusive handle keeps a second person out meanwhile.
+#[cfg(windows)]
+fn clear_lock(path: &Path, shown: &LockHolder) -> Result<(), LockError> {
+    let f = match open_exclusive(path, false) {
+        Err(LockError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        r => r?,
+    };
+    // the pid file answers for the lock, which nobody can read now
+    let same = fs::read_to_string(side(path, ".host"))
+        .is_ok_and(|t| t.lines().nth(2) == Some(shown.token.as_str()));
+    if !same {
+        return Err(LockError::Busy);
+    }
+    f.set_len(0).map_err(LockError::Io)?;
+    let _ = fs::remove_file(side(path, ".host"));
+    Ok(())
 }
 
 #[cfg(not(windows))]
-fn take_lock(path: &Path) -> Result<File, LockError> {
+fn take_lock(path: &Path, shared: bool) -> Result<File, LockError> {
     use std::io::Write;
     for _ in 0..2 {
         match fs::OpenOptions::new()
@@ -539,9 +747,19 @@ fn take_lock(path: &Path) -> Result<File, LockError> {
                 return Ok(f);
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                let pid = fs::read_to_string(path).unwrap_or_default();
-                if pid_alive(pid.trim()) {
+                let busy = || {
+                    (shared && foreign_holder(path).is_some())
+                        || pid_alive(fs::read_to_string(path).unwrap_or_default().trim())
+                };
+                if busy() {
                     return Err(LockError::Busy);
+                }
+                // another computer may be between its lock and its name
+                if shared && read_holder(path).is_none() {
+                    std::thread::sleep(HOST_WAIT);
+                    if busy() {
+                        return Err(LockError::Busy);
+                    }
                 }
                 let _ = fs::remove_file(path);
             }
@@ -549,6 +767,31 @@ fn take_lock(path: &Path) -> Result<File, LockError> {
         }
     }
     Err(LockError::Busy)
+}
+
+#[cfg(not(windows))]
+const HOST_WAIT: Duration = Duration::from_millis(300);
+
+/// Removes the lock of `shown`. It is moved off first and looked at: of two people who answer at
+/// once, the second finds the new lock of the first in hand and puts it back.
+#[cfg(not(windows))]
+fn clear_lock(path: &Path, shown: &LockHolder) -> Result<(), LockError> {
+    let off = side(path, &format!(".off-{}", new_token()));
+    match fs::rename(path, &off) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        r => r.map_err(LockError::Io)?,
+    }
+    let pid = fs::read_to_string(&off).unwrap_or_default();
+    let named = fs::read_to_string(side(path, ".host"))
+        .is_ok_and(|t| t.lines().nth(2) == Some(shown.token.as_str()));
+    if !named || !(pid.trim().is_empty() || pid.trim() == shown.pid) {
+        let _ = fs::hard_link(&off, path);
+        let _ = fs::remove_file(&off);
+        return Err(LockError::Busy);
+    }
+    let _ = fs::remove_file(side(path, ".host"));
+    let _ = fs::remove_file(&off);
+    Ok(())
 }
 
 #[cfg(not(windows))]
@@ -1053,6 +1296,109 @@ mod tests {
         assert_eq!(crate::snapshots_of(&virt), vec![snap]);
         assert!(autosave_file(&d.join("gone.ddc"), &virt, 3).is_err());
         drop(m);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// The lock files as another computer leaves them.
+    fn lock_of(target: &Path, pid: &str, host: &str, inside: bool) {
+        fs::write(side(target, ".lock"), if inside { pid } else { "" }).unwrap();
+        fs::write(side(target, ".lock.pid"), pid).unwrap();
+        fs::write(side(target, ".lock.host"), format!("{pid}\n{host}\nmark-{host}")).unwrap();
+    }
+
+    #[test]
+    fn the_guard_is_asked_before_the_rename_and_can_stop_it() {
+        let d = dir("guard");
+        let (work, dst) = (d.join("work.ddc"), d.join("house.ddc"));
+        let m = working(&work, 1);
+        fs::write(&dst, b"arrived").unwrap();
+        let mut seen = 0;
+        let r = save_project_file_guarded(&work, &dst, &mut go, &mut |tmp, to| {
+            seen += 1;
+            assert!(tmp.exists() && fs::read(to).unwrap() == b"arrived");
+            Err(Error::Invalid("stop".into()))
+        });
+        assert!(r.is_err());
+        assert_eq!((seen, fs::read(&dst).unwrap()), (1, b"arrived".to_vec()));
+        no_temp(&d);
+        m.save_project_guarded(&dst, &mut go, &mut |_, _| {
+            seen += 1;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(seen, 2);
+        assert_ne!(fs::read(&dst).unwrap(), b"arrived");
+        drop(m);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_lock_of_another_computer_stays_until_the_person_takes_it_over() {
+        let d = dir("lockhost");
+        let p = d.join("house.ddc");
+        lock_of(&p, "999999", "FAR-AWAY", true);
+        assert!(matches!(ProjectLock::acquire(&p), Err(LockError::Busy)));
+        assert_eq!(ProjectLock::holder_pid(&p), None, "no window here to switch to");
+        assert!(side(&p, ".lock").exists() && side(&p, ".lock.host").exists());
+        let shown = ProjectLock::other_computer(&p).unwrap();
+        assert_eq!(shown.host, "FAR-AWAY");
+        assert!(ProjectLock::may_take_over(&p));
+        // the question was about a computer that is not the holder any more
+        lock_of(&p, "999998", "THIRD", true);
+        assert!(matches!(ProjectLock::take_over(&p, &shown), Err(LockError::Busy)));
+        assert_eq!(ProjectLock::other_computer(&p).unwrap().host, "THIRD");
+        let shown = ProjectLock::other_computer(&p).unwrap();
+        let mine = ProjectLock::take_over(&p, &shown).unwrap();
+        assert!(mine.is_ours() && ProjectLock::other_computer(&p).is_none());
+        assert!(matches!(ProjectLock::acquire(&p), Err(LockError::Busy)));
+        drop(mine);
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 0, "nothing is left beside the project");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_lock_without_a_computer_name_works_as_before() {
+        let d = dir("lockold");
+        let p = d.join("house.ddc");
+        fs::write(side(&p, ".lock"), "999999").unwrap();
+        fs::write(side(&p, ".lock.pid"), "999999").unwrap();
+        drop(ProjectLock::acquire(&p).unwrap());
+        // an older program took the lock after another computer: the name is not its own
+        lock_of(&p, "999999", "FAR-AWAY", true);
+        fs::write(side(&p, ".lock"), "999998").unwrap();
+        assert!(ProjectLock::other_computer(&p).is_none());
+        drop(ProjectLock::acquire(&p).unwrap());
+        // the program's own files on this computer never ask about the name
+        lock_of(&p, "999999", "FAR-AWAY", true);
+        drop(ProjectLock::acquire_local(&p).unwrap());
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_pid_files_hold_only_the_pid_older_programs_read() {
+        let d = dir("lockplain");
+        let p = d.join("house.ddc");
+        let lock = ProjectLock::acquire(&p).unwrap();
+        let pid = std::process::id().to_string();
+        assert_eq!(fs::read_to_string(side(&p, ".lock.pid")).unwrap(), pid);
+        if cfg!(not(windows)) {
+            assert_eq!(fs::read_to_string(side(&p, ".lock")).unwrap(), pid);
+        }
+        drop(lock);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_lock_taken_over_elsewhere_is_not_removed_by_its_old_holder() {
+        let d = dir("locklost");
+        let p = d.join("house.ddc");
+        let lock = ProjectLock::acquire(&p).unwrap();
+        assert!(lock.is_ours());
+        lock_of(&p, "999999", "FAR-AWAY", true);
+        assert!(!lock.is_ours());
+        drop(lock);
+        assert_eq!(ProjectLock::other_computer(&p).unwrap().host, "FAR-AWAY");
         let _ = fs::remove_dir_all(d);
     }
 }

@@ -60,5 +60,18 @@
  "project.repair.also": "Usunięto razem z nimi: {list}.",
  "project.repair.checking": "Wyszukiwanie uszkodzonych liczb…",
  "project.repair.unchecked": "Liczby w polach JSON i tekstowych oraz puste pola opcjonalne nie są sprawdzane.",
- "project.outside_kept": "Inny program zmienił plik projektu. Tamta wersja została zachowana jako {name}."
+ "project.outside_kept": "Inny program zmienił plik projektu. Tamta wersja została zachowana jako {name}.",
+ "project.locked_other.body": "Plik „{name}” jest otwarty na komputerze „{host}”. Możesz otworzyć go tylko do odczytu i zapisać zmiany pod inną nazwą.",
+ "project.locked_other.save": "Plik „{name}” jest otwarty na komputerze „{host}”, więc nie można go zapisać. Zamknij go tam lub wybierz inną nazwę.",
+ "project.locked_other.hint": "Jeśli tamten komputer został wyłączony lub program nieoczekiwanie zakończył tam działanie, możesz przejąć plik.",
+ "project.btn.take_over": "Przejmij",
+ "project.take_over.title": "Przejąć plik?",
+ "project.take_over.body": "Czy na komputerze „{host}” ktoś nadal pracuje nad plikiem „{name}”? Najpierw tam zapytaj: po przejęciu zmiany stamtąd i Twoje mogą trafić do osobnych wersji.",
+ "project.take_over.failed": "Nie udało się przejąć pliku „{name}”: jest nadal używany lub nie można zapisywać w jego folderze. Nic nie zostało zmienione.",
+ "project.kept_many": "Zachowane wersje tego projektu: {n}, {size}. Pozostaną, dopóki ich nie usuniesz.",
+ "project.kept_review.body": "Te wersje zapisał ktoś inny; zostały odłożone przed zapisem. Żadna nie zostanie usunięta, jeśli nie wybierzesz jej tutaj.",
+ "project.kept_review.remove": "Usuń wybrane",
+ "project.kept_review.sure": "Trwale usunąć wybrane wersje? Wybrano: {n}. Naciśnij przycisk ponownie.",
+ "project.kept_review.empty": "Nie ma zachowanych wersji.",
+ "project.kept_review.done": "Usunięte zachowane wersje: {n}. Nadal istnieją, bo są używane lub zmienione: {left}."
 }
