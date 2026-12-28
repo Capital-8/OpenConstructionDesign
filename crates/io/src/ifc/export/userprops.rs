@@ -364,6 +364,7 @@ pub(super) fn write(
     let mut cache = Cache::new();
     // project parameter values, in the set their group names (DDC_Parameters without one)
     let mut pvals = params(c, model, base, &mut cache)?;
+    ratings(c, model, base, &mut cache, &mut pvals)?;
     // Elements in key order, each wall's computed flag joined to its sets only when its turn
     // comes: the sets of every wall together are hundreds of megabytes on a large model.
     let walls: Vec<(i64, bool)> = wall_ext
@@ -457,6 +458,51 @@ pub(super) fn write(
         c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(s)]);
     }
     depth(c, model)
+}
+
+/// Ratings and thermal transmittance an element has from its layered type, in the standard set
+/// of its class; its own property or a project parameter of the name wins.
+fn ratings(
+    c: &mut Ctx,
+    model: &ddc_model::Model,
+    base: [u32; 4],
+    cache: &mut Cache,
+    pvals: &mut PVals,
+) -> Result<(), String> {
+    use ddc_model::type_facts::Layered;
+    let err = |e: ddc_model::Error| e.to_string();
+    let (walls, slabs) = (model.type_ratings(Layered::Wall).map_err(err)?, model.type_ratings(Layered::Slab).map_err(err)?);
+    for (kind, set, sql, of) in [
+        ("wall", WALL_COMMON, "SELECT id, wtype FROM wall ORDER BY id", &walls),
+        ("slab", "Pset_SlabCommon", "SELECT id, stype FROM slab ORDER BY id", &slabs),
+        ("roof", "Pset_RoofCommon", "SELECT id, stype FROM roof ORDER BY id", &slabs),
+        ("ceiling", "Pset_CoveringCommon", "SELECT id, stype FROM ceiling ORDER BY id", &slabs),
+    ] {
+        if of.is_empty() {
+            continue;
+        }
+        let mut st = model.sql().prepare(sql).or_else(db)?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?))).or_else(db)?;
+        let elems: Vec<(i64, Option<i64>)> = rows.collect::<Result<_, _>>().or_else(db)?;
+        let mut st = model.sql().prepare("SELECT ref, key FROM prop WHERE kind=?1 AND key LIKE ?2||'.%'").or_else(db)?;
+        let rows = st.query_map([kind, set], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).or_else(db)?;
+        let own: BTreeSet<(i64, String)> = rows.collect::<Result<_, _>>().or_else(db)?;
+        for (id, ty) in elems {
+            let Some(t) = ty.and_then(|t| of.get(&t)).filter(|_| c.prod.contains_key(&(kind.to_string(), id))) else {
+                continue;
+            };
+            let word = |s: &String| Some(Value::Text(s.clone())).filter(|_| !s.is_empty());
+            let found = [("FireRating", word(&t.fire)), ("AcousticRating", word(&t.sound)), ("ThermalTransmittance", t.u.map(Value::Real))];
+            let at = (kind.to_string(), id, set.to_string());
+            for (name, v) in found {
+                let param = pvals.get(&at).is_some_and(|p| p.iter().any(|x| x.0.eq_ignore_ascii_case(name)));
+                let Some(v) = v.filter(|_| !param && !own.contains(&(id, format!("{set}.{name}")))) else { continue };
+                let ids = values(c, cache, base, set, &[(name.to_string(), v, String::new())], None);
+                pvals.entry(at.clone()).or_default().extend(ids.into_iter().map(|e| (name.to_string(), e)));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// One Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value.
@@ -1375,6 +1421,44 @@ mod tests {
         // an element without a depth writes no set
         let plain = export_ifc(&wall_model(&[])).unwrap();
         assert!(!plain.contains("'DDC_Depth'"));
+    }
+
+    #[test]
+    fn type_ratings_reach_the_walls_and_an_own_value_wins() {
+        use ddc_model::type_facts::{Layered, TypeFacts};
+        let mut m = wall_model(&[]);
+        let (w, ty) = wall_ids(&m);
+        assert!(!export_ifc(&m).unwrap().contains("'FireRating'"));
+        let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
+        m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('F 1'),$)"));
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('AcousticRating',$,IFCLABEL('S 1'),$)"));
+        assert!(!t.contains("'ThermalTransmittance'"), "a conductivity is missing");
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            // each layer gives exactly 1 m2K/W
+            let s = ddc_model::MaterialSpec { conductivity: Some(l.thickness), ..ddc_model::material_defaults(&l.material) };
+            m.set_material(&l.material, &s).unwrap();
+        }
+        let n = m.wall_type_layers_full(ty).unwrap().len() as f64;
+        m.set_prop("wall", w, "Pset_WallCommon.FireRating", Some((Value::Text("own".into()), ""))).unwrap();
+        let t = export_ifc(&m).unwrap();
+        let u = format!("('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)", real(1.0 / (2.0 + n)));
+        assert!(t.contains(&u), "{u}");
+        assert!(t.contains("IFCLABEL('own')") && !t.contains("IFCLABEL('F 1')"));
+    }
+
+    #[test]
+    fn a_chosen_layer_function_is_the_category_of_the_layer() {
+        let mut m = wall_model(&[]);
+        let (_, ty) = wall_ids(&m);
+        let name: String = m.sql().query_row("SELECT name FROM wall_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
+        let of = |t: &str, c: &str| t.lines().any(|x| x.contains("IFCMATERIALLAYER(") && x.contains(c));
+        assert!(of(&export_ifc(&m).unwrap(), ",'brick',$,$,$)"), "a guess is not written");
+        let mut l = m.wall_type_layers_full(ty).unwrap();
+        l.iter_mut().for_each(|l| (l.function, l.guessed) = (ddc_model::wall_types::LayerFn::Structure, false));
+        m.edit_wall_type(ty, &name, &l, ddc_model::wall_types::Align::Core).unwrap();
+        assert!(of(&export_ifc(&m).unwrap(), ",'brick',$,'LoadBearing',$)"));
     }
 
     #[test]
