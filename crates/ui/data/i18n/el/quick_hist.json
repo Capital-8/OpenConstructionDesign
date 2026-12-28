@@ -150,5 +150,20 @@
  "hist.slab_edit": "Η πλάκα άλλαξε",
  "hist.roof_edit": "Η στέγη άλλαξε",
  "hist.reach": "Η λειτουργία βοηθού άλλαξε",
- "quick.hud.all": "Όλες οι εντολές για την επιλογή"
+ "quick.hud.all": "Όλες οι εντολές για την επιλογή",
+ "hist.op_changed": "Αλλαγή: {what}",
+ "hist.op_deleted": "Διαγραφή: {what}",
+ "hist.n_attach": "Συνημμένο",
+ "hist.n_calc": "Ρυθμίσεις υπολογισμού",
+ "hist.n_rule": "Κανόνας ελέγχου",
+ "hist.n_clash": "Κατάσταση σύγκρουσης",
+ "hist.n_constraint": "Περιορισμός",
+ "hist.n_doc": "Κείμενα εγγράφων",
+ "hist.n_gap_rule": "Κανόνας κενών",
+ "hist.n_mesh": "Πλέγμα",
+ "hist.n_cloud": "Νέφος σημείων",
+ "hist.n_unused": "Αχρησιμοποίητα στοιχεία",
+ "hist.n_recipe": "Συνταγή οικογένειας",
+ "hist.n_steel": "Μεταλλική σύνδεση",
+ "hist.n_tag": "Ετικέτα"
 }

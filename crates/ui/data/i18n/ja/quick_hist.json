@@ -150,5 +150,20 @@
  "hist.mass_step": "マス: {what}",
  "hist.slab_edit": "床を変更",
  "hist.roof_edit": "屋根を変更",
- "hist.reach": "アシスタントのモードを変更"
+ "hist.reach": "アシスタントのモードを変更",
+ "hist.op_changed": "{what}を変更",
+ "hist.op_deleted": "{what}を削除",
+ "hist.n_attach": "添付",
+ "hist.n_calc": "計算設定",
+ "hist.n_rule": "チェックルール",
+ "hist.n_clash": "干渉の状態",
+ "hist.n_constraint": "拘束",
+ "hist.n_doc": "図書の文言",
+ "hist.n_gap_rule": "目地ルール",
+ "hist.n_mesh": "メッシュ",
+ "hist.n_cloud": "点群",
+ "hist.n_unused": "未使用の項目",
+ "hist.n_recipe": "ファミリのレシピ",
+ "hist.n_steel": "鉄骨接合部",
+ "hist.n_tag": "タグ"
 }

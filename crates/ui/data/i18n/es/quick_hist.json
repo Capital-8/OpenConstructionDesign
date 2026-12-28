@@ -150,5 +150,20 @@
  "hist.mass_step": "Masa: {what}",
  "hist.slab_edit": "Forjado modificado",
  "hist.roof_edit": "Cubierta modificada",
- "hist.reach": "Modo del asistente modificado"
+ "hist.reach": "Modo del asistente modificado",
+ "hist.op_changed": "Cambio: {what}",
+ "hist.op_deleted": "Eliminado: {what}",
+ "hist.n_attach": "Adjunto",
+ "hist.n_calc": "Ajustes de cálculo",
+ "hist.n_rule": "Regla de comprobación",
+ "hist.n_clash": "Estado de la colisión",
+ "hist.n_constraint": "Restricción",
+ "hist.n_doc": "Textos de documentos",
+ "hist.n_gap_rule": "Regla de juntas",
+ "hist.n_mesh": "Malla",
+ "hist.n_cloud": "Nube de puntos",
+ "hist.n_unused": "Elementos sin usar",
+ "hist.n_recipe": "Receta de familia",
+ "hist.n_steel": "Unión de acero",
+ "hist.n_tag": "Etiqueta"
 }

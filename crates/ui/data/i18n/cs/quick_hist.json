@@ -150,5 +150,20 @@
  "hist.slab_edit": "Podlaha změněna",
  "hist.roof_edit": "Střecha změněna",
  "hist.reach": "Režim asistenta změněn",
- "quick.hud.all": "Všechny příkazy pro výběr"
+ "quick.hud.all": "Všechny příkazy pro výběr",
+ "hist.op_changed": "Změna: {what}",
+ "hist.op_deleted": "Odstranění: {what}",
+ "hist.n_attach": "Příloha",
+ "hist.n_calc": "Nastavení výpočtu",
+ "hist.n_rule": "Kontrolní pravidlo",
+ "hist.n_clash": "Stav kolize",
+ "hist.n_constraint": "Vazba",
+ "hist.n_doc": "Texty dokumentů",
+ "hist.n_gap_rule": "Pravidlo mezer",
+ "hist.n_mesh": "Síť",
+ "hist.n_cloud": "Mračno bodů",
+ "hist.n_unused": "Nepoužité položky",
+ "hist.n_recipe": "Recept rodiny",
+ "hist.n_steel": "Ocelový spoj",
+ "hist.n_tag": "Popisek"
 }

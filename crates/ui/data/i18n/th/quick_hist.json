@@ -150,5 +150,20 @@
  "hist.slab_edit": "เปลี่ยนพื้นแล้ว",
  "hist.roof_edit": "เปลี่ยนหลังคาแล้ว",
  "hist.reach": "เปลี่ยนโหมดผู้ช่วยแล้ว",
- "quick.hud.all": "คำสั่งทั้งหมดสำหรับการเลือก"
+ "quick.hud.all": "คำสั่งทั้งหมดสำหรับการเลือก",
+ "hist.op_changed": "แก้ไข: {what}",
+ "hist.op_deleted": "ลบ: {what}",
+ "hist.n_attach": "ไฟล์แนบ",
+ "hist.n_calc": "การตั้งค่าการคำนวณ",
+ "hist.n_rule": "กฎการตรวจสอบ",
+ "hist.n_clash": "สถานะการชนกัน",
+ "hist.n_constraint": "ข้อจำกัด",
+ "hist.n_doc": "ข้อความในเอกสาร",
+ "hist.n_gap_rule": "กฎช่องว่าง",
+ "hist.n_mesh": "เมช",
+ "hist.n_cloud": "พอยต์คลาวด์",
+ "hist.n_unused": "รายการที่ไม่ได้ใช้",
+ "hist.n_recipe": "สูตรแฟมิลี",
+ "hist.n_steel": "จุดต่อเหล็ก",
+ "hist.n_tag": "แท็ก"
 }

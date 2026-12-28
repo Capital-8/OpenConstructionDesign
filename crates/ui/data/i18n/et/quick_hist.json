@@ -150,5 +150,20 @@
  "hist.slab_edit": "Põrand muudetud",
  "hist.roof_edit": "Katus muudetud",
  "hist.reach": "Assistendi režiim muudetud",
- "quick.hud.all": "Kõik valiku käsud"
+ "quick.hud.all": "Kõik valiku käsud",
+ "hist.op_changed": "Muudetud: {what}",
+ "hist.op_deleted": "Kustutatud: {what}",
+ "hist.n_attach": "Manus",
+ "hist.n_calc": "Arvutuse seaded",
+ "hist.n_rule": "Kontrollireegel",
+ "hist.n_clash": "Kokkupõrke olek",
+ "hist.n_constraint": "Piirang",
+ "hist.n_doc": "Dokumentide tekstid",
+ "hist.n_gap_rule": "Vahe reegel",
+ "hist.n_mesh": "Võrk",
+ "hist.n_cloud": "Punktipilv",
+ "hist.n_unused": "Kasutamata üksused",
+ "hist.n_recipe": "Perekonna retsept",
+ "hist.n_steel": "Terasliide",
+ "hist.n_tag": "Silt"
 }
