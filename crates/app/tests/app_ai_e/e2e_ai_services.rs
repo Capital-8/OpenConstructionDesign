@@ -833,3 +833,49 @@ fn every_air_terminal_of_the_office_is_joined() {
     }
     assert!(grilles >= 60, "{grilles} grilles");
 }
+
+/// Floors a person drew on the walls are linked to them. Services cut such a floor: an edit the
+/// layout does not read leaves it without a conflict, a replay keeps it, and it applies as drafted.
+#[test]
+fn services_cut_a_floor_a_person_drew_on_its_walls() {
+    let mut ed = build("house_garage");
+    let old: Vec<(i64, i64, i64, f64)> = {
+        let mut st = ed.model.sql().prepare("SELECT id, level, stype, offset FROM slab ORDER BY id").unwrap();
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+        rows.map(|r| r.unwrap()).collect()
+    };
+    let mut floors = vec![];
+    for (id, level, slab_type, offset) in old {
+        let mut rings = ed.model.slab_rings(id).unwrap();
+        let outer = rings.remove(0);
+        ed.model.delete_slab(id).unwrap();
+        let spec = ddc_model::SlabSpec { level, slab_type, offset, outer, holes: rings };
+        let new = ed.model.add_slab(&spec).unwrap();
+        if !ed.model.boundary_links(ddc_model::SketchHost::Slab(new)).unwrap().is_empty() {
+            floors.push((new, ed.model.slab_rings(new).unwrap()));
+        }
+    }
+    ed.reload().unwrap();
+    assert!(!floors.is_empty(), "no floor is linked to its walls");
+
+    let settle = |s: &mut ddc_app::ai::UiSession, ed: &mut Editor| {
+        let t = Instant::now();
+        while !s.wait_idle(ed, WAIT) {
+            assert!(t.elapsed().as_secs() < 600, "the draft was not replayed: {}", s.idle_report());
+        }
+    };
+    let (mut s, _) = draft(&mut ed, tool("layout_services", json!({"title": "Building services"})));
+    assert_eq!(state_of(&s), (1, None));
+    // a storey renamed by the person: the draft goes to a new copy and compares what it wrote
+    ed.model.sql().execute("UPDATE level SET name=name || ' A'", []).unwrap();
+    settle(&mut s, &mut ed);
+    assert_eq!(state_of(&s), (1, None), "a storey name is no conflict");
+    // undone and laid again on the same copy
+    s.set_checked(vec![]);
+    settle(&mut s, &mut ed);
+    assert_eq!(state_of(&s), (1, None));
+
+    apply_and_check(&mut s, &mut ed);
+    let cut = floors.iter().any(|(f, was)| ed.model.slab_rings(*f).unwrap() != *was);
+    assert!(cut, "the services cut no linked floor");
+}
