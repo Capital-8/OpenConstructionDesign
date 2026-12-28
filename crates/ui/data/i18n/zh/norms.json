@@ -7,6 +7,7 @@
  "norms.run_again": "重新运行",
  "norms.never": "尚未运行规范检查。",
  "norms.clean": "{n} 条规则均未被违反。",
+ "norms.unconfirmed": "使用未确认数值的规则（未对照来源核对）：{n} 条。它们不算通过，请核对。",
  "norms.filter.error": "错误",
  "norms.filter.warning": "警告",
  "norms.filter.info": "备注",

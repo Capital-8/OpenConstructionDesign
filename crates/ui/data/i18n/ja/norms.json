@@ -7,6 +7,7 @@
  "norms.run_again": "再実行",
  "norms.never": "規範チェックはまだ実行されていません。",
  "norms.clean": "{n} 件のルールのうち、破られているものはありません。",
+ "norms.unconfirmed": "未確認の数値を使うルール（出典との照合なし）：{n}件。合格とは数えません。確認してください。",
  "norms.filter.error": "エラー",
  "norms.filter.warning": "警告",
  "norms.filter.info": "注記",

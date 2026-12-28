@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Common stairs have a riser of at most 18 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Common stairs have a tread of at least 26 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.tread"
@@ -98,6 +100,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Common stairs have a clear width of at least 120 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.sw"
@@ -136,6 +139,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Ceiling of a habitable room is at least 2.1 m, counting beams or the slab underside where no ceiling exists."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.res.h"
@@ -171,6 +175,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Same 2.1 m ceiling rule applies to offices, which are not in the exempted use list."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.off.h"
@@ -207,6 +212,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Accessible corridor clear width is at least 1.2 m, and 1.5 m may be used with rooms on both sides."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.acc.corr"
@@ -240,6 +246,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Walking distance to a direct stair is 30 m generally, raised to 50 m where main structure is fire-resistant or noncombustible; 40 m on floors 16+ of tall apartments."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.egr.res"
@@ -272,6 +279,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Offices of fire-resistant or noncombustible structure use the same 50 m limit."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.egr.off"
@@ -306,6 +314,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Window area for daylight in a habitable room is at least one tenth of that room's floor area."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "kr.day"

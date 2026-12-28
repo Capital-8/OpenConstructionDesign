@@ -184,6 +184,13 @@ pub fn run_pack_norms(
             clause: None,
         });
     }
+    // said on every row of such a rule, so the list and its export carry it
+    for f in &mut out {
+        if let Some(r) = pack.rules.iter().find(|r| r.id == f.rule_id && r.status.open()) {
+            let c = f.clause.take().unwrap_or_else(|| r.clause.clone());
+            f.clause = Some(format!("{c}{}", r.status.mark(r.verified)));
+        }
+    }
     out.sort_by(|a, b| {
         (a.severity, a.rule_index, &a.elements).cmp(&(b.severity, b.rule_index, &b.elements))
     });

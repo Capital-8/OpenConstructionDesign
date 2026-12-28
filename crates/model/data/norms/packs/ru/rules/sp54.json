@@ -9,6 +9,7 @@
     "doc": "sp54.13330",
     "clause": "table 5.1"
    },
+   "status": "read",
    "severity": "error",
    "applies": {
     "typology": [
@@ -34,6 +35,7 @@
     "doc": "sp54.13330",
     "clause": "App. A.2.2"
    },
+   "status": "read",
    "severity": "error",
    "applies": {
     "typology": [

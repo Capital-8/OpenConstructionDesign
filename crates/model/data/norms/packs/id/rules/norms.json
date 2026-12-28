@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Public stair riser between 15 and 17 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "id.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Public stair tread at least 30 cm."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "id.tread"
@@ -98,6 +100,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Exit stair and landing width at least 90 cm for up to 50 people and 112 cm above that."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "id.sw"
@@ -134,6 +137,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Corridor effective width at least 92 cm for a wheelchair user, with 152 cm recommended for passing."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "id.acc.corr"
@@ -167,6 +171,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Total travel distance to an exit in new apartment buildings without sprinklers is 53 m (99 m with sprinklers)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "id.egr.res"
@@ -199,6 +204,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Total travel distance to an exit in new office (business) buildings without sprinklers is 61 m (91 m with sprinklers)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "id.egr.off"

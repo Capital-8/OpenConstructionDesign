@@ -8,6 +8,12 @@ Rule `text` (and dim `text`) holds English only. Translations live in the UI loc
 `norm_dim.<pack>.<dim key>`; a missing one falls back to English. Inline `<locale>` entries
 in a user pack still load and win over the bundle.
 
+## Row status
+Every row says where its number comes from: `read` (in the source named), `own` (our choice, not a
+norm value), `unconfirmed` (free official text not read yet), `paid` (attributed to a paid source),
+`none` (no number). `unconfirmed` and `paid` rows are shown with a "please check" mark, never give
+a hard finding and are listed apart from the rules that passed.
+
 ## Reference key set
 The `de` pack is the reference: every key and rule it owns must appear in a full pack
 (`FULL_PACKS` in `norm_pack_tests.rs`) as a number, as `"unlimited": true` (the source sets no
