@@ -94,7 +94,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "export_ids_report": ("query", True, False, 1),
     "export_ifc": ("export", False, False, 1),
     "export_pdf": ("export", False, False, 1),
-    "export_schedule": ("export", True, False, 3),
+    "export_schedule": ("export", True, False, 4),
     "export_xlsx": ("export", False, False, 1),
     "extend_line": ("edit", False, True, 1),
     "family_draft": ("session", False, False, 2),
@@ -339,7 +339,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "export_ids_report": (frozenset([]), frozenset(["format", "ifc", "path"])),
     "export_ifc": (frozenset(["file"]), frozenset(["file"])),
     "export_pdf": (frozenset(["file"]), frozenset(["file", "sheets"])),
-    "export_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filter", "filters", "group", "group_by", "levels", "path", "sort", "subtotals", "title"])),
+    "export_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filter", "filters", "group", "group_by", "highlight", "levels", "links", "path", "sort", "subtotals", "title"])),
     "export_xlsx": (frozenset(["file"]), frozenset(["file", "kind"])),
     "extend_line": (frozenset(["line", "line_at", "title", "to"]), frozenset(["line", "line_at", "title", "to", "to_at", "why"])),
     "family_draft": (frozenset([]), frozenset(["base_family", "name", "patch", "text"])),
@@ -1843,28 +1843,33 @@ class Tools:
         """
         return self._run("export_pdf", {"file": file, "sheets": sheets})
 
-    def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, highlight: str | None = None, levels: list[str] | None = None, links: bool | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.
 
-        Kind: export; read only: True; registry version 3.
+        Kind: export; read only: True; registry version 4.
 
         Args:
             cat: Category such as wall, door or room
             classification: Classification system to group by, outermost, with
             subtotals: DIN276, Uniclass...; empty: the first one
             columns: Column keys or titles; none: all
-            filter: Element filter; not with group_by, sort, filters or subtotals
+            filter: Element filter; not with group_by, classification, sort, filters,
+            highlight, links or subtotals
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
             group: One group column; for more levels use group_by
             group_by: Up to three group levels, outermost first
+            highlight: Cell colours, numbers in the unit of the column header: area: <10
+            -> red; mark: empty -> yellow row
             levels: Level names to list; none: the whole building
+            links: Rows of linked models too, with a column that names the model; not
+            with levels
             path: Relative .xlsx file name in the project folder, e.g. out/walls.xlsx;
             the person confirms on the card
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Sheet title
         """
-        return self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "levels": levels, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
+        return self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "highlight": highlight, "levels": levels, "links": links, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
 
     def export_xlsx(self, *, file: str, kind: str | None = None) -> Any:
         """Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.
@@ -5402,28 +5407,33 @@ class AsyncTools:
         """
         return await self._run("export_pdf", {"file": file, "sheets": sheets})
 
-    async def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    async def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, highlight: str | None = None, levels: list[str] | None = None, links: bool | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.
 
-        Kind: export; read only: True; registry version 3.
+        Kind: export; read only: True; registry version 4.
 
         Args:
             cat: Category such as wall, door or room
             classification: Classification system to group by, outermost, with
             subtotals: DIN276, Uniclass...; empty: the first one
             columns: Column keys or titles; none: all
-            filter: Element filter; not with group_by, sort, filters or subtotals
+            filter: Element filter; not with group_by, classification, sort, filters,
+            highlight, links or subtotals
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
             group: One group column; for more levels use group_by
             group_by: Up to three group levels, outermost first
+            highlight: Cell colours, numbers in the unit of the column header: area: <10
+            -> red; mark: empty -> yellow row
             levels: Level names to list; none: the whole building
+            links: Rows of linked models too, with a column that names the model; not
+            with levels
             path: Relative .xlsx file name in the project folder, e.g. out/walls.xlsx;
             the person confirms on the card
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Sheet title
         """
-        return await self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "levels": levels, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
+        return await self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "highlight": highlight, "levels": levels, "links": links, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
 
     async def export_xlsx(self, *, file: str, kind: str | None = None) -> Any:
         """Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.

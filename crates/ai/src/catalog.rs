@@ -281,15 +281,17 @@ fn export_schedule() -> Schema {
         ("cat", desc("Category such as wall, door or room", str_())),
         ("title", opt(desc("Sheet title", str_max(80)))),
         ("path", opt(desc("Relative .xlsx file name in the project folder, e.g. out/walls.xlsx; the person confirms on the card", str_max(200)))),
-        ("filter", opt(desc("Element filter; not with group_by, sort, filters or subtotals", str_()))),
+        ("filter", opt(desc("Element filter; not with group_by, classification, sort, filters, highlight, links or subtotals", str_()))),
         ("columns", opt(desc("Column keys or titles; none: all", arr_max(str_(), 24)))),
         ("group", opt(desc("One group column; for more levels use group_by", str_()))),
         ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
         ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
+        ("highlight", opt(desc("Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row", str_max(1000)))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
         ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
+        ("links", opt(desc("Rows of linked models too, with a column that names the model; not with levels", bool_()))),
     ])
 }
 
@@ -3460,7 +3462,7 @@ static CATALOG: &[ToolSpec] = &[
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
     read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(4),
     read("schedule", "Tabular schedule of a category.", schedule).at_version(2),
-    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(3),
+    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(4),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(4),

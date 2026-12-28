@@ -1866,7 +1866,7 @@
             "type": "array"
           },
           "filter": {
-            "description": "Element filter; not with group_by, sort, filters or subtotals",
+            "description": "Element filter; not with group_by, classification, sort, filters, highlight, links or subtotals",
             "type": "string"
           },
           "filters": {
@@ -1885,6 +1885,11 @@
             "maxItems": 3,
             "type": "array"
           },
+          "highlight": {
+            "description": "Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "levels": {
             "description": "Level names to list; none: the whole building",
             "items": {
@@ -1892,6 +1897,10 @@
             },
             "maxItems": 200,
             "type": "array"
+          },
+          "links": {
+            "description": "Rows of linked models too, with a column that names the model; not with levels",
+            "type": "boolean"
           },
           "path": {
             "description": "Relative .xlsx file name in the project folder, e.g. out/walls.xlsx; the person confirms on the card",
@@ -1988,7 +1997,7 @@
       "summary": "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.",
       "surface": "all",
       "text": "api.cmd.export_schedule",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
