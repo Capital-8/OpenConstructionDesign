@@ -22,13 +22,13 @@ jobs:
           export CARGO_TARGET_DIR="$PWD/target"
           T=$(cygpath -m "$RUNNER_TEMP"); echo "T=$T" >> "$GITHUB_ENV"
           k=0
-          build() { # revision, number, share: on or off
+          build() { # revision, number, inst-box: on or off
             git fetch -q --depth 1 origin "$1"
             git worktree add -q --detach "../t$2" "$1"
             python tools/render_pair.py patch "../t$2"
-            if [ "$3" = off ]; then
-              sed -i 's/pub(crate) fn share(&mut self, scene: &Scene, draws: u64) -> Option<Scene> {/&\n        if draws > 0 { return None; }/' "../t$2/crates/render/src/share.rs"
-              grep -q 'if draws > 0 { return None; }' "../t$2/crates/render/src/share.rs"
+            if [ "$3" = off ]; then # the moving frame as before 58a01238c
+              sed -i 's/let fit = if l == p.box_level {/let fit = if false \&\& l == p.box_level {/' "../t$2/crates/render/src/chunks.rs"
+              grep -q 'let fit = if false && l == p.box_level {' "../t$2/crates/render/src/chunks.rs"
             fi
             (cd "../t$2" && cargo build -q --release --locked -p ddc-app)
             cp target/release/ddc-app.exe "$T/b$2.exe"
@@ -37,4 +37,4 @@ jobs:
           build a5fd4a5d7f4b0fd42ac9597e0cfb68a888182116 1 on
           build a5fd4a5d7f4b0fd42ac9597e0cfb68a888182116 2 off
       - name: measure in turn
-        run: ROUNDS=2 ONLY=100000 PYTHONUTF8=1 python tools/render_pair.py 2.1.2 "$T/b0.exe" 2.1.3 "$T/b1.exe" 2.1.3-no-share "$T/b2.exe"
+        run: ROUNDS=2 ONLY=100000 PYTHONUTF8=1 python tools/render_pair.py 2.1.2 "$T/b0.exe" 2.1.3 "$T/b1.exe" 2.1.3-no-inst-box "$T/b2.exe"
