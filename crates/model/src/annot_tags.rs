@@ -1280,6 +1280,7 @@ impl Model {
             ("wall", "SELECT id FROM opening WHERE wall=?1", "opening"),
             ("wall", "SELECT id FROM comp WHERE host_wall=?1", "comp"),
             ("slab", "SELECT id FROM comp WHERE host_slab=?1", "comp"),
+            ("roof", "SELECT id FROM comp WHERE host_roof=?1", "comp"),
         ];
         for &(t, id) in items {
             for (host, sql, table) in hosted {
