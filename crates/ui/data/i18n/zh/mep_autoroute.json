@@ -28,5 +28,5 @@
  "mep.err.no_targets": "没有可布线至的接口。",
  "mep.err.system_kind": "同名系统的类型不同。",
  "mep.err.riser_blocked": "竖井与结构相交：请移动竖井。",
- "mep.err.no_panel_port": "配电盘没有管线接口。"
+ "mep.err.no_panel_port": "配电盘没有线管接口。"
 }

@@ -5,6 +5,6 @@
  "ai.size.trim": "截断以适配",
  "ai.size.trim_tip": "截去消息末尾使其适配。点击前不会截断任何内容。",
  "ai.size.drop_view": "排除该视图",
- "ai.size.drop_level": "排除该楼层",
+ "ai.size.drop_level": "排除该标高",
  "ai.size.drop_selection": "排除该选择集"
 }

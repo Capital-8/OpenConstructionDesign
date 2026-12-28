@@ -5,7 +5,7 @@
  "import_queue.import_again": "重新导入",
  "import_queue.kept": "已保留完成的导入",
  "import_queue.open_it": "打开",
- "import_queue.sum.head": "导入：{editable} 个可编辑（墙 {walls}、开口 {open}、楼板 {slabs}、房间 {rooms}、其他 {other}），{meshes} 个为网格",
+ "import_queue.sum.head": "导入：{editable} 个可编辑（墙 {walls}、洞口 {open}、楼板 {slabs}、房间 {rooms}、其他 {other}），{meshes} 个为网格",
  "import_queue.sum.unchanged": "，未更改 {n}",
  "import_queue.sum.updated": "，已更新 {n}",
  "import_queue.sum.missing": "，源文件中缺失 {n}（已保留）",
