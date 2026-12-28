@@ -192,3 +192,119 @@ fn fitting_button_selects_the_fittings_of_the_level_when_no_run_is_selected() {
     assert!(a.ed.selection.is_empty());
     assert!(a.ed.status.is_some());
 }
+
+fn with_door(kind: &str) -> (EditorApp, i64) {
+    let mut a = walled();
+    let spec = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: kind.into() };
+    let id = a.ed.model.add_opening(a.ed.walls[0].id, &spec).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.selection = vec![Sel::Opening(id)];
+    (a, id)
+}
+
+#[test]
+fn a_door_and_a_window_get_the_buttons_made_for_them() {
+    for kind in ["door", "window"] {
+        let (a, id) = with_door(kind);
+        let (cat, name) = a.selection_category().unwrap();
+        assert_eq!(cat, kind);
+        assert!(!name.contains('.'), "raw key: {name}");
+        let ids: Vec<_> = a.sh.reg.contextual(&cat).into_iter().map(|c| c.id.clone()).collect();
+        for want in ["mod.wall_edit", "mod.distribute", "mod.demolish"] {
+            assert!(ids.iter().any(|x| x == want), "{kind}: no {want} on the ribbon");
+        }
+        let menu = crate::quick::menu::items(&a.ed, &a.sh.reg, None, false, 0, &|_| true);
+        assert!(menu.iter().any(|x| x == "edit.flip_hand"), "{kind}: no flip in the menu: {menu:?}");
+        assert!(!menu.iter().any(|x| x == "mod.family_make"), "{kind}: a family from an opening");
+        let said = crate::elem::panel_rule::kinds(&a.ed, &[Sel::Opening(id)]);
+        assert!(!said.contains('.'), "raw key in a refusal: {said}");
+    }
+}
+
+#[test]
+fn a_command_names_only_categories_a_selection_can_have() {
+    let a = app();
+    let mut bad = vec![];
+    for c in a.sh.reg.all() {
+        for k in &c.context {
+            let k = k.trim_start_matches('!');
+            if k != "*" && !crate::selection::CATEGORIES.contains(&k) {
+                bad.push(format!("{}: {k}", c.id));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "never shown for these: {bad:?}");
+}
+
+#[test]
+fn a_3d_tool_pressed_from_the_plan_starts_and_is_not_switched_off() {
+    let mut a = walled();
+    for id in ["e3d.wall", "e3d.measure.angle"] {
+        assert!(a.run(id));
+        let lit = a.active_command();
+        assert!(lit.is_some(), "{id}: no tool in 3D");
+        assert!(a.run("view.plan"));
+        assert!(a.run(id));
+        assert!(a.view3d, "{id}: still the plan");
+        assert_eq!(a.active_command(), lit, "{id}: the second press left no tool");
+    }
+    // in sight, a second press of the button ends the tool as before
+    assert!(a.run("e3d.wall"));
+    assert_eq!(a.active_command(), Some("e3d.wall"));
+    assert!(a.run("e3d.wall"));
+    assert_eq!(a.active_command(), None);
+}
+
+#[test]
+fn a_drawing_tool_does_not_start_behind_an_open_sheet() {
+    let mut a = walled();
+    let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-102", "b")).unwrap();
+    let mut hidden = vec![];
+    for id in ["arch.wall", "arch.door", "arch.floor", "mass.extrude", "mass.push_pull", "e3d.wall", "e3d.wp_level"] {
+        crate::sheet_view::deactivate();
+        assert!(a.run("view.place"));
+        assert_eq!(crate::sheet_view::active(), Some(sheet));
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+        a.ed.opening_mode = false;
+        crate::quick::defaults::track(&mut a);
+        assert!(a.run(id), "{id}");
+        crate::quick::defaults::track(&mut a);
+        if crate::sheet_view::active().is_some() {
+            hidden.push(id);
+        }
+    }
+    crate::sheet_view::deactivate();
+    assert!(hidden.is_empty(), "the sheet covers the tool: {hidden:?}");
+}
+
+#[test]
+fn a_refused_group_edit_keeps_its_list() {
+    let mut a = walled();
+    let w: Vec<i64> = a.ed.walls.iter().map(|w| w.id).collect();
+    a.ed.model.group_create("A", &[("wall", w[0])]).unwrap();
+    a.ed.model.group_create("B", &[("wall", w[2])]).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.selection = vec![Sel::Wall(w[0])];
+    assert!(a.run("mod.group_edit"));
+    a.ed.selection.clear();
+    assert!(a.run("mod.group_add"));
+    assert_eq!(a.ed.status, Some(crate::tr("clip.nothing_selected", &[])));
+    // a member of another group is refused; the edit goes on
+    a.ed.selection = vec![Sel::Wall(w[2])];
+    assert!(a.run("mod.group_add"));
+    assert!(a.run("mod.group_finish"));
+    assert_ne!(a.ed.status, Some(crate::tr("clip.group_updated", &[])));
+    assert!(a.run("mod.group_remove"));
+    assert_eq!(a.ed.status, Some(crate::tr("clip.member_removed", &[])), "the edit was lost");
+    assert!(a.run("mod.group_finish"));
+    assert_eq!(a.ed.status, Some(crate::tr("clip.group_updated", &[])));
+}
+
+#[test]
+fn show_reinforcement_answers_when_the_model_has_none() {
+    let mut a = walled();
+    let on = a.ed.hosted.rebar;
+    assert!(a.run("str.rebar_toggle"));
+    assert_eq!(a.ed.status, Some(crate::tr("rebar.schedule.empty", &[])));
+    assert_eq!(a.ed.hosted.rebar, on, "nothing to show or hide, so the switch stays");
+}
