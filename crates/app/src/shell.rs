@@ -1388,6 +1388,10 @@ impl EditorApp {
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
+        #[cfg(feature = "gui")]
+        if let Some(r) = rs.and_then(|rs| rs.renderer.read().callback_resources.get::<ddc_render::Renderer>().map(ddc_render::Renderer::unlit)) {
+            self.view.unlit = r;
+        }
         self.sync_level_tool();
         crate::set_ui_lang(self.sh.cat.lang);
         if self.chrome.full != self.chrome.full_sent {
