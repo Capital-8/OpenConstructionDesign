@@ -836,6 +836,10 @@ fn group_add_member(a: &mut EditorApp, add: bool) {
         a.ed.status = Some(t("clip.not_editing"));
         return;
     }
+    if list.is_empty() {
+        a.ed.status = Some(t("clip.nothing_selected"));
+        return;
+    }
     with(|s| {
         if let Some((_, adds, removes)) = &mut s.editing {
             for x in list {
@@ -859,13 +863,16 @@ fn group_add_member(a: &mut EditorApp, add: bool) {
 }
 
 fn group_finish(a: &mut EditorApp) {
-    let Some((inst, adds, removes)) = with(|s| s.editing.take()) else {
+    let Some((inst, adds, removes)) = with(|s| s.editing.clone()) else {
         a.ed.status = Some(t("clip.not_editing"));
         return;
     };
-    run(&mut a.ed, "clip.group_updated", move |m| {
+    // a refused edit stays open with its list
+    if run(&mut a.ed, "clip.group_updated", move |m| {
         m.group_finish_edit(inst, &refs(&adds), &refs(&removes)).map(|_| ())
-    });
+    }) {
+        with(|s| s.editing = None);
+    }
 }
 
 /// Abandon the instance edit: the definition and other instances are unchanged.
