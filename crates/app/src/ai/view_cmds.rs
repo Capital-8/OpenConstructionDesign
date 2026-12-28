@@ -68,7 +68,7 @@ pub fn set_view_visibility(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
 }
 
 /// `set_view_crop`: a view's crop region set or cleared, as view properties and the frame on the
-/// canvas do, and a section's far clip depth, as the V/V window sets it.
+/// canvas do (of a plan on screen through a dependent view: that view's region), and a section's far clip depth, as the V/V window sets it.
 pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let view = view_arg(c, a)?;
     if view == ViewKey::ThreeD {
@@ -105,7 +105,16 @@ pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             }
         }
     };
-    let now = c.ed.model.view_crop(view).map_err(|e| e.to_string())?;
+    // on screen that plan is shown through its open dependent view: the region is that one's
+    let part = c.view.part.and_then(|id| c.ed.model.dependent_view(id).ok()).filter(|d| view == ViewKey::Plan(d.level));
+    if let (Some(d), Some(None)) = (&part, &crop) {
+        let why = format!("the open dependent view {} always has a crop region; give crop, or open the plan itself", super::fmt::text(&d.name));
+        return Err(bad("clear", &why));
+    }
+    let now = match &part {
+        Some(d) => Some(d.crop),
+        None => c.ed.model.view_crop(view).map_err(|e| e.to_string())?,
+    };
     let far_same = match (far, view) {
         (Some(f), ViewKey::Section(id)) => {
             let s = c.ed.model.view_def(id).map_err(|e| e.to_string())?;
@@ -116,7 +125,7 @@ pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if crop.is_none_or(|x| x == now) && far_same {
         return Err(CmdError::wire(ErrorCode::NoEffect, "that view has that crop region and far clip already"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewCrop { view, crop, far }))
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewCrop { view, part: part.map(|d| d.id), crop, far }))
 }
 
 /// `save_view3d`: a named 3D view saved with its camera, style and section box, or deleted, through
