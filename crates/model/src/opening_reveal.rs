@@ -6,6 +6,8 @@
 //! component follows it when the wall is flipped or takes another type ([`place_fills`]). The
 //! shape of the hole is worked out once, with the walls ([`of_wall`]); body and quantities read it.
 
+use std::collections::HashMap;
+
 use ddc_geom::csg::Body;
 pub use ddc_geom::reveal::Laps;
 use ddc_geom::reveal::{cells, delta, reach, Cell, RevealHole};
@@ -14,6 +16,7 @@ use ddc_geom::poly::{area, clip_convex};
 use ddc_geom::{v2, V2};
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::mass::{Bulk, ElementPart};
 use crate::ops::Inv;
 use crate::walls::{PastHole, WallLayer};
 use crate::{Error, Model};
@@ -225,7 +228,12 @@ fn kept_in(y: f64, offset0: f64, thick: &[f64], frame: f64) -> f64 {
     }
     let total: f64 = thick.iter().sum();
     let half = frame.min(total) / 2.0;
-    y.clamp(offset0 + half, offset0 + total - half)
+    between(y, offset0 + half, offset0 + total - half)
+}
+
+/// `clamp` for limits that rounding may put a hair the wrong way round (a frame as deep as the wall).
+fn between(y: f64, lo: f64, hi: f64) -> f64 {
+    y.max(lo).min(hi)
 }
 
 /// Before a recompute: moves the components with a depth rule to where it puts them now.
@@ -531,12 +539,17 @@ impl Model {
     /// The reveal of the opening with its frame's middle moved to `y` from the axis, and the place
     /// it gets: kept between the wall faces, to 0.1 mm; what the depth is measured from stays (the axis when nothing was set).
     pub fn opening_reveal_at(&self, id: i64, y: f64) -> Result<(OpeningReveal, f64), Error> {
-        let wall: i64 = self.db.query_row("SELECT wall FROM opening WHERE id=?1", [id], |x| x.get(0))?;
+        let (wall, kind): (i64, String) =
+            self.db.query_row("SELECT wall, kind FROM opening WHERE id=?1", [id], |x| Ok((x.get(0)?, x.get(1)?)))?;
         let (offset0, thick) = wall_frame(&self.db, wall)?;
         let total: f64 = thick.iter().sum();
-        let frame = self.opening_frame_place(id)?.map_or(0.0, |p| p.frame);
+        // a plain one gets its frame together with its first depth
+        let frame = match self.opening_frame_place(id)? {
+            Some(p) => p.frame,
+            None => crate::opening_comp::plain_frame(&kind).unwrap_or(0.0),
+        };
         let half = (frame / 2.0).min(total / 2.0);
-        let y = y.clamp(offset0 + half, offset0 + total - half);
+        let y = between(y, offset0 + half, offset0 + total - half);
         let mut r = self.opening_reveal(id)?.unwrap_or_default();
         let from = r.from.unwrap_or(DepthFrom::Axis);
         r = OpeningReveal { from: Some(from), offset: 0.0, laps: r.laps };
@@ -571,6 +584,14 @@ impl Model {
         let mut v: Vec<i64> = lw.reveals.iter().filter(|r| r.cells.is_ok()).map(|r| r.wall).collect();
         v.dedup();
         Ok(v)
+    }
+
+    /// `joined_parts` of [`Self::walls_with_reveal`], the joins of the level worked out once.
+    #[allow(clippy::type_complexity)]
+    pub fn reveal_wall_parts(&self, level: i64) -> Result<HashMap<i64, Result<Vec<ElementPart>, String>>, Error> {
+        let mut bulk = Bulk::many();
+        let walls = self.walls_with_reveal(level)?;
+        Ok(walls.into_iter().map(|w| (w, self.joined_parts_with("wall", w, &mut bulk).map_err(|e| e.to_string()))).collect())
     }
 
     /// The open space of the openings of `wall` whose hole is not one box: (opening, boxes from
