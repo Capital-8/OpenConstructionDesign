@@ -12,7 +12,7 @@ pub const NAME: &str = "size_by_flow";
 
 const FORM: &str = "{\"flow\": m3/h of air or l/s of water, left out: what the connected devices ask for, and \"speed\": at most, m/s, \
      or \"loss\": at most, Pa/m of a straight}: this run takes the smallest size drawn in the project that keeps the limit, the runs \
-     joined to it keep theirs; size is only read; a whole system is sized with mep_plan_sizes";
+     joined to it keep theirs; size is only read; a whole system is sized by elem_set size_speed or size_friction of mep_system:ID";
 
 pub static FIELDS: &[Field] =
     &[Field { table: "mep_run", name: NAME, kind: "list", unit: FORM, cols: &[], get: size_get, set: size_set }];
