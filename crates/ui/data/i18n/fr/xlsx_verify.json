@@ -12,7 +12,7 @@
  "xlsx_verify.t.wall": "Mur",
  "xlsx_verify.t.opening": "Ouverture",
  "xlsx_verify.t.room": "Pièce",
- "xlsx_verify.t.slab": "Dalle",
+ "xlsx_verify.t.slab": "Plancher",
  "xlsx_verify.t.level": "Niveau",
  "xlsx_verify.t.wall_type": "Type de mur",
  "xlsx_verify.t.slab_type": "Type de dalle",

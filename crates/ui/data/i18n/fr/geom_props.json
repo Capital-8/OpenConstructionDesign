@@ -13,7 +13,7 @@
  "geom_props.pinned_note": "{n} épinglé(s) : les modifications de cette sélection sont refusées tant qu’ils ne sont pas désépinglés",
  "geom_props.kind.wall": "Murs",
  "geom_props.kind.opening": "Portes et fenêtres",
- "geom_props.kind.slab": "Dalles",
+ "geom_props.kind.slab": "Planchers",
  "geom_props.kind.roof": "Toitures",
  "geom_props.kind.col": "Poteaux",
  "geom_props.kind.beam": "Poutres",

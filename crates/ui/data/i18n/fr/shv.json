@@ -2,7 +2,7 @@
  "shv.scope_all": "tout le bâtiment",
  "shv.scope": "Portée",
  "shv.plan": "Plan",
- "shv.schedule": "Tableau",
+ "shv.schedule": "Nomenclature",
  "shv.active_view_drag_the_frame_sides_t": "Vue active · faites glisser les côtés du cadre pour recadrer · Échap pour quitter",
  "shv.landscape": "Paysage",
  "shv.portrait": "Portrait",
@@ -16,7 +16,7 @@
  "shv.print": "Imprimer…",
  "shv.fit": "Ajuster",
  "shv.no_views_to_place": "Aucune vue à placer",
- "shv.create_a_plan_a_section_or_a_sched": "Créez un plan, une coupe ou un tableau",
+ "shv.create_a_plan_a_section_or_a_sched": "Créez un plan, une coupe ou une nomenclature",
  "shv.on_sheet": "sur la feuille",
  "shv.scale": "Échelle",
  "shv.fit_to_sheet": "ajuster à la feuille",
@@ -42,14 +42,14 @@
   "other": "# vues"
  },
  "shv.del.schedules": {
-  "one": "# tableau",
-  "other": "# tableaux"
+  "one": "# nomenclature",
+  "other": "# nomenclatures"
  },
  "shv.del.confirm": "Supprimer la feuille",
  "shv.del.cancel": "Annuler",
  "shv.del.done": "Feuille {name} supprimée · Ctrl+Z la restaure",
  "shv.view": "Vue",
- "shv.schedule_2": "tableau",
+ "shv.schedule_2": "nomenclature",
  "shv.new_sheet": "+ Nouvelle feuille",
  "shv.drag_onto_the_sheet_or_double_clic": "Faites glisser sur la feuille ou double-cliquez",
  "shv.edit": "Modifier…",
