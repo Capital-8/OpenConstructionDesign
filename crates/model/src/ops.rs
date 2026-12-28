@@ -1228,6 +1228,33 @@ pub(crate) fn inv_sql_allowed(sql: &str) -> Result<(), Error> {
     }
 }
 
+/// Replays the steps of a journal entry that write one of `tables` on a copy of them; false when
+/// one of them needs more than these tables.
+pub(crate) fn replay_some(db: &Connection, inv: &str, tables: &[&str]) -> Result<bool, Error> {
+    let J::Array(stmts) = serde_json::from_str::<J>(inv)? else {
+        return Ok(false);
+    };
+    for s in &stmts {
+        let sql = s[0].as_str().unwrap_or_default();
+        let args: Vec<Value> = s[1].as_array().map_or(vec![], |a| a.iter().map(from_json).collect());
+        if sql.starts_with('@') {
+            if args.iter().any(|a| matches!(a, Value::Text(t) if tables.contains(&t.as_str()))) {
+                return Ok(false);
+            }
+            continue;
+        }
+        let mut words = sql.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).filter(|w| !w.is_empty());
+        let verbs = ["INSERT", "OR", "REPLACE", "IGNORE", "INTO", "DELETE", "FROM", "UPDATE", "main"];
+        if !words.find(|w| !verbs.contains(w)).is_some_and(|t| tables.contains(&t)) {
+            continue;
+        }
+        if inv_sql_allowed(sql).is_err() || db.execute(sql, params_from_iter(args.iter())).is_err() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Rolls the file's journal back to entry `to` (it is kept, inclusive) without recomputing derived data:
 /// the file copy becomes the state at that history point (the merge base).
 pub(crate) fn rewind(db: &mut Connection, to: i64) -> Result<(), Error> {

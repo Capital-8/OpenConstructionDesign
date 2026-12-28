@@ -87,5 +87,7 @@
  "diff.report_working": "{file} を書き込み中…",
  "merge.settings_taken": "取り込む集計表と IFC クラス: {n}。",
  "merge.views_taken": "取り込むビュー設定と空の面積スキーム: {n}。",
- "merge.settings_left": "両方で変更され、こちらのまま残した設定: {n}。"
+ "merge.settings_left": "両方で変更され、こちらのまま残した設定: {n}。",
+ "merge.more_taken": "ほかに取り込むもの: {list}。",
+ "merge.left_out": "取り込まれず、相手のファイルにのみ残るもの: {list}。"
 }

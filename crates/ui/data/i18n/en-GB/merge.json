@@ -76,5 +76,7 @@
  "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
  "merge.settings_taken": "Schedules and IFC classes to take over: {n}.",
  "merge.views_taken": "View settings and empty area schemes to take over: {n}.",
- "merge.settings_left": "Settings changed on both sides, kept as they are here: {n}."
+ "merge.settings_left": "Settings changed on both sides, kept as they are here: {n}.",
+ "merge.more_taken": "Also to take over: {list}.",
+ "merge.left_out": "Not taken over, still only in the other file: {list}."
 }

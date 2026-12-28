@@ -807,6 +807,11 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     let settings = settings::compare(db, p, &schedules)?;
     (plan.settings, plan.settings_left, plan.views) = (settings.taken, settings.left, settings.views);
     plan.nothing &= settings.taken == 0 && settings.left == 0 && settings.views == 0 && settings.schemes.is_empty();
+    plan.nothing &= settings.more.is_empty();
+    (plan.more, plan.left_out) = (settings.more.clone(), settings.kept.clone());
+    for (kind, n) in super::left::out(db, p)? {
+        super::left::add(&mut plan.left_out, kind, n);
+    }
     Ok(Analysis {
         schema,
         takes,
