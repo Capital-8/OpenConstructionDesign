@@ -775,6 +775,8 @@ export async function mount(element, host) {
     stored: false, // the ERP holds the draft st.draftId names
     chatUsed: false, // only then does a save ask the ERP for its figures again
     erpTimer: 0,
+    erpBusy: 0, // the opening (st.opens) whose query is not answered yet
+    erpAgain: false,
     erpLast: 0,
     base: null, // the ERP's time of the draft these edits build on
     bigPkg: false, // the last package was big: the next save shows its card at once
@@ -1610,6 +1612,7 @@ export async function mount(element, host) {
       st.stored = false;
     }
     st.open = m;
+    st.loc = m.locale || "en";
     ed.set_erp(JSON.stringify(m.erp || {}));
     queueErp();
     ed.set_locale(m.locale || "en");
@@ -1796,6 +1799,10 @@ export async function mount(element, host) {
   const erpTopics = () => (st.open?.ai?.chat ? st.open.erp?.read || [] : []).filter((t) => ["estimate", "rules", "revision"].includes(t));
   function queueErp() {
     if (st.erpTimer || st.gone || !erpTopics().length) return;
+    if (st.erpBusy === st.opens) { // one at a time: an older answer never follows a newer one
+      st.erpAgain = true;
+      return;
+    }
     st.erpTimer = setTimeout(askErp, Math.max(0, st.erpLast + erpGapMs() - Date.now()));
   }
   async function askErp() {
@@ -1803,10 +1810,14 @@ export async function mount(element, host) {
     const [gen, topics] = [st.opens, erpTopics()];
     if (st.gone || !topics.length) return;
     st.erpLast = Date.now();
+    st.erpBusy = gen;
+    st.erpAgain = false;
     const r = await ask({ type: "erp_query", topics, ...(st.stored && st.draftId ? { draft_revision_id: st.draftId } : {}) }, undefined, replyMs());
-    // an answer for another project, or a failed one, tells nothing
-    if (st.gone || gen !== st.opens || !r.ok) return;
-    ed.set_erp_state(JSON.stringify({ estimate: r.estimate, rules: r.rules, revision: r.revision }));
+    // an answer for another project tells nothing
+    if (st.gone || gen !== st.opens) return;
+    st.erpBusy = 0;
+    ed.set_erp_state(JSON.stringify(r.ok ? { estimate: r.estimate, rules: r.rules, revision: r.revision } : { failed: true }));
+    if (st.erpAgain) queueErp();
   }
   async function erpChat(req) {
     if (!st.open?.ai?.available) return aiReply({ status: "unavailable" }, null, null, st.loc);
