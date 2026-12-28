@@ -225,6 +225,9 @@ fn a_new_dimension_takes_the_style_chosen_last() {
     let note = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Text(TextNote::new((1.0, 1.0), "note")), None, None).unwrap();
     assert_eq!(of(&m, &[d], &[c]), [Some(a)]);
     assert!(m.anno(note).unwrap().dim.is_none(), "a note is no dimension");
+    let shape = m.anno(c).unwrap().shape;
+    let many = m.add_annos_batch(AnnoView::Plan(lv), &[crate::AnnoBatchItem { shape, text: None, line: None }]).unwrap();
+    assert_eq!(of(&m, &[], &many), [Some(a)]);
     let auto = m.auto_dimension(lv).unwrap();
     assert_eq!(of(&m, &auto, &[]), [Some(a)]);
 
