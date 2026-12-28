@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "レベル記号",
  "dwg_layers.part.schedules": "集計表",
  "dwg_layers.part.detail": "詳細と塗りつぶし",
- "dwg_layers.part.notes": "注記"
+ "dwg_layers.part.notes": "注記",
+ "dwg_layers.note_colors": "灰色の塗りつぶしにも画層の色が付きます。ビューで色を付けた線と塗りつぶしはそのままです。",
+ "dwg_layers.unreadable": "このプロジェクトの画層表を読み取れないため、既定の画層を使いました。置き換えるには、シートセットの「DWG 画層」を開いて保存してください。",
+ "dwg_layers.err.size": "画層ファイルが {max} KB を超えています",
+ "dwg_layers.err.format": "画層ファイルではありません",
+ "dwg_layers.err.version": "このプログラムは画層ファイルのバージョン {version} を読めません",
+ "dwg_layers.err.part": "{row} 行目: 図面の部分 {part} はありません",
+ "dwg_layers.err.value": "{part}: 名前、色、太さのいずれかを読み取れません"
 }

@@ -18,6 +18,9 @@ fn ticked_sheets_get_the_pattern_in_one_undo_step() {
     assert!(w.plan(&ed, false).unwrap_err().contains("B-002"), "another sheet has it");
     assert!(numbers_ui::apply(&mut ed, false, &w).is_err());
     assert_eq!(numbers(&ed), ["1", "2", "B-002"]);
+    w.text = "b-###".into();
+    assert!(w.plan(&ed, false).unwrap_err().contains("B-002"), "letter case makes no new number");
+    w.text = "B-###".into();
     w.first = 10.0;
     numbers_ui::apply(&mut ed, false, &w).unwrap();
     assert_eq!(numbers(&ed), ["B-010", "B-011", "B-002"]);
@@ -31,13 +34,33 @@ fn ticked_sheets_get_the_pattern_in_one_undo_step() {
 #[test]
 fn a_layer_table_is_saved_in_one_undo_step() {
     let mut ed = Editor::new_in_memory().unwrap();
-    let mut w = LayersWin::new(&ed);
+    let mut w = LayersWin::new(&ed, false);
     w.table.rows[2].name = "Walls".into();
     layers_ui::save(&mut ed, false, &w.table).unwrap();
-    assert_eq!(LayersWin::new(&ed).table, w.table);
+    assert_eq!(LayersWin::new(&ed, false).table, w.table);
     w.table.rows[2].name = "a/b".into();
     assert!(!layers_ui::issue_text(false, &w.table.issues()[0]).starts_with("dwg_layers."));
     assert!(layers_ui::save(&mut ed, false, &w.table).is_err());
     ed.undo();
     assert_eq!(io::dwg_layers(&ed.model).unwrap(), None);
+}
+
+#[test]
+fn a_wrong_layer_file_is_named_in_the_language_of_the_window() {
+    use ddc_io::sheets::{LayerFileError as E, LayerTable};
+    let row = |r: &str| format!(r#"{{"format":"ocd.dwg_layers","version":1,"rows":[{r}]}}"#);
+    let files = [
+        (" ".repeat(ddc_io::sheets::LAYER_FILE_MAX + 1), E::Size),
+        ("{}".into(), E::Format),
+        (row("").replace(":1", ":2"), E::Version("2".into())),
+        (row(r#"{"part":"x","name":"y"}"#), E::Part(1, "x".into())),
+        (row(r#"{"part":"Cut"}"#), E::Value(2)),
+    ];
+    for (text, want) in files {
+        let e = LayerTable::from_text(&text).unwrap_err();
+        assert_eq!(e, want);
+        let (en, ru) = (layers_ui::file_error_text(false, &e), layers_ui::file_error_text(true, &e));
+        assert!(!en.starts_with("dwg_layers.") && en != ru, "{en} / {ru}");
+        assert!(ru.chars().any(|c| ('а'..='я').contains(&c)), "{ru}");
+    }
 }
