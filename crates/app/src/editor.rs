@@ -1039,6 +1039,17 @@ impl Editor {
         wall_index(&self.walls, wall).map(|i| self.host(&self.walls[i]))
     }
 
+    /// Where `o` stands in space: the straight wall at the middle of its layers, and the opening
+    /// with its sill above the level (the model counts it from the wall's bottom).
+    pub fn opening_stand(&self, o: &Placed) -> Option<(HostWall, Placed)> {
+        let w = &self.walls[wall_index(&self.walls, o.wall)?];
+        let h = self.host(w).flat(o.along, o.width);
+        let total = 2.0 * h.half;
+        let off = h.normal() * (ddc_model::wall_offset0_or_centred(w.offset0, total) + h.half);
+        let h = HostWall { a: h.a + off, b: h.b + off, ..h };
+        Some((h, Placed { sill: o.sill + w.base_offset, ..*o }))
+    }
+
     /// `key` with the door, window or opening it is about: "Window #5: placed".
     fn opening_said(&self, key: &str, id: i64) -> String {
         let what = match self.opening(id).map(|o| o.kind) {
@@ -2758,9 +2769,9 @@ impl Editor {
 
     /// The pane in an opening a family fills: never drawn, a click through the family meets it.
     pub fn pick_pane(&self, o: &Placed) -> Option<ddc_geom::mesh::Mesh> {
-        let h = self.host_of(o.wall).filter(|_| o.kind != Kind::Void)?;
+        let (h, o) = self.opening_stand(o).filter(|_| o.kind != Kind::Void)?;
         let tol = Tol::default();
-        let p = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol).ok()?;
+        let p = ddc_geom::Profile::new(Self::pane(&h, &o), vec![], tol).ok()?;
         ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill).triangulate().ok()
     }
 
@@ -3085,11 +3096,10 @@ impl Editor {
             if o.kind == Kind::Void {
                 continue;
             }
-            let Some(h) = self.host_of(o.wall) else {
+            // everything below stands on the opening's own straight axis
+            let Some((h, stand)) = self.opening_stand(o) else {
                 continue;
             };
-            // everything below stands on the opening's own straight axis
-            let h = h.flat(o.along, o.width);
             let el = (self.walls.len() + k) as u32;
             let start = meshes.len();
             // in a leaning wall the fill turns about its sill line with the normal cut
@@ -3117,14 +3127,14 @@ impl Editor {
                 continue;
             }
             if !filled && h.half > 0.01 {
-                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail, origin));
+                meshes.extend(opening_fill::meshes(&h, &stand, el, lod, &self.detail, origin));
                 tilt_from(&mut meshes);
                 continue;
             }
-            let Ok(p) = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol) else {
+            let Ok(p) = ddc_geom::Profile::new(Self::pane(&h, &stand), vec![], tol) else {
                 continue;
             };
-            let solid = ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill);
+            let solid = ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(stand.sill);
             if let Ok(m) = solid.triangulate() {
                 meshes.push(SceneMesh {
                     element: (self.walls.len() + k) as u32,
@@ -4502,6 +4512,36 @@ mod tests {
         assert!(issues.is_empty(), "{issues:?}");
         // in the half-plane x <= 3 the wall plan area is 3.1·0.2·2 + 0.2·3.8 = 2.0 m²
         near(scene_volume(&sc, |el| el < 4), 12.0 - 0.2 * 2.0);
+    }
+
+    #[test]
+    fn plain_leaf_follows_the_base_and_the_axis_offset_of_its_wall() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let (_, win) = place_door_and_window(&mut e);
+        let o = *e.opening(win).unwrap();
+        // middle in x of the window and of its wall (the east one, x = 6), and the window's bottom
+        let stand = |e: &Editor| {
+            let span = |el: usize, k: usize| {
+                let sc = e.scene_report().0;
+                let v: Vec<f64> = sc.meshes.iter().filter(|m| m.element == el as u32).flat_map(|m| &m.positions).map(|p| f64::from(p[k])).collect();
+                (v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(f64::MIN, f64::max))
+            };
+            let mid = |(lo, hi): (f64, f64)| (lo + hi) / 2.0;
+            let wi = e.walls.iter().position(|w| w.id == o.wall).unwrap();
+            let el = e.walls.len() + e.openings.iter().position(|x| x.id == win).unwrap();
+            let pane = e.pick_pane(e.opening(win).unwrap()).unwrap();
+            let low = pane.positions.iter().map(|p| p.z).fold(f64::MAX, f64::min);
+            (mid(span(wi, 0)), mid(span(el, 0)), span(el, 2).0, low)
+        };
+        let (wall0, leaf0, bottom0, pane0) = stand(&e);
+        e.model.sql().execute("UPDATE wall SET base_offset=0.5, offset0=0.0 WHERE id=?1", [o.wall]).unwrap();
+        e.reload().unwrap();
+        let (wall1, leaf1, bottom1, pane1) = stand(&e);
+        // the 0.2 m wall now stands beside its axis: its middle is 0.1 m off it
+        near((wall1 - wall0).abs(), 0.1);
+        near(leaf1 - wall1, leaf0 - wall0);
+        near(bottom1 - bottom0, 0.5);
+        near(pane1 - pane0, 0.5);
     }
 
     #[test]
