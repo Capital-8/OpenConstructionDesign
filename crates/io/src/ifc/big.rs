@@ -7,6 +7,7 @@
 
 use ddc_model::source::file::{FileStamp, Stat};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use ddc_model::Model;
@@ -109,32 +110,52 @@ fn stream_options(size: u64) -> StreamOptions {
 fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
     // identity by content: hashed beside the read and plan, on the worker, not in the commit
     let stop = || ctl.is_cancelled();
-    let (pl, file) = stamped_beside(path, &stop, || parse_and_plan(path, ctl));
-    let mut pl = pl?;
+    let (mut pl, file) =
+        stamped_beside(path, &stop, super::import::IfcFile::read, || parse_and_plan(path, ctl))?;
     pl.file = file;
     crate::ifc::laps::mark("hash");
     Ok(pl)
 }
 
-/// Runs `work` while a second thread takes the file's stamp. A file that changed before both
-/// had ended reads as changed. The browser has no threads: there one follows the other.
-fn stamped_beside<T>(
+/// Sets the flag when dropped: a failed or panicking plan stops the hash at its next block.
+struct StopOnDrop<'a>(&'a AtomicBool);
+
+impl Drop for StopOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Runs `work` while a second thread takes the file's stamp with `read`. Where that thread gives
+/// none, `read` runs once more on this one. A file that changed before both had ended reads as
+/// changed. The browser has no threads: there one follows the other.
+fn stamped_beside<T, E>(
     path: &Path,
     stop: &(dyn Fn() -> bool + Sync),
-    work: impl FnOnce() -> T,
-) -> (T, Option<super::import::IfcFile>) {
+    read: impl Fn(&Path, &dyn Fn() -> bool) -> Option<super::import::IfcFile> + Sync,
+    work: impl FnOnce() -> Result<T, E>,
+) -> Result<(T, Option<super::import::IfcFile>), E> {
     let before = ddc_model::source::file::stat_of(path).ok();
-    let read = || super::import::IfcFile::read(path, stop);
-    let (out, mut file) = if cfg!(target_arch = "wasm32") {
-        let out = work();
-        (out, read())
+    let failed = AtomicBool::new(false);
+    let done = || stop() || failed.load(Ordering::Relaxed);
+    let beside = || read(path, &done);
+    let (out, taken) = if cfg!(target_arch = "wasm32") {
+        (work(), None)
     } else {
         std::thread::scope(|s| {
-            let hash = s.spawn(read);
+            let hash = s.spawn(beside);
+            let guard = StopOnDrop(&failed);
             let out = work();
+            if out.is_ok() {
+                std::mem::forget(guard);
+            } else {
+                drop(guard);
+            }
             (out, hash.join().ok().flatten())
         })
     };
+    let out = out?;
+    let mut file = taken.or_else(|| read(path, stop));
     if let (Some(f), Some(b)) = (file.as_mut(), before) {
         // the hash may have ended before `work` did: look at the file once more
         if ddc_model::source::file::stat_of(path).ok() != Some(b) {
@@ -142,7 +163,7 @@ fn stamped_beside<T>(
         }
         keep_as_read(&mut f.stamp, b, path);
     }
-    (out, file)
+    Ok((out, file))
 }
 
 fn parse_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
@@ -384,6 +405,7 @@ mod tests {
     use crate::ifc::{export_ifc, import_ifc};
     use ddc_model::{LayerSpec, WallSpec};
     use super::spool;
+    use super::super::import::IfcFile;
 
     #[test]
     fn the_decode_caches_follow_the_file_size() {
@@ -802,19 +824,66 @@ mod tests {
         assert!(spooled > 0, "no fixture streamed a mesh");
     }
 
+    fn stamp_file(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("ddc-stamp-{tag}-{}.ifc", std::process::id()));
+        std::fs::write(&p, "as planned").unwrap();
+        p
+    }
+
     #[test]
     fn a_file_changed_while_it_is_planned_reads_as_changed() {
-        let p = std::env::temp_dir().join(format!("ddc-stamp-beside-{}.ifc", std::process::id()));
-        std::fs::write(&p, "as planned").unwrap();
-        let (_, same) = stamped_beside(&p, &|| false, || ());
+        let p = stamp_file("changed");
+        let ok = || Ok::<(), ()>(());
+        let (_, same) = stamped_beside(&p, &|| false, IfcFile::read, ok).unwrap();
         assert_eq!(same.unwrap().stamp, FileStamp::of(&p).unwrap());
-        let (_, file) = stamped_beside(&p, &|| false, || {
+        let (_, file) = stamped_beside(&p, &|| false, IfcFile::read, || {
             // long enough for the hash to have ended first, as with a short file
             std::thread::sleep(std::time::Duration::from_millis(200));
             std::fs::write(&p, "saved again, and longer").unwrap();
-        });
+            ok()
+        })
+        .unwrap();
         let hash = file.unwrap().stamp.hash;
         assert!(hash.starts_with("moved:"), "{hash}");
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_failed_plan_stops_the_hash_instead_of_waiting_for_it() {
+        let p = stamp_file("failed");
+        let stopped = AtomicBool::new(false);
+        // a hash of a very big file: it ends only when told to, or after ten seconds
+        let read = |_: &Path, stop: &dyn Fn() -> bool| -> Option<IfcFile> {
+            for _ in 0..1000 {
+                if stop() {
+                    stopped.store(true, Ordering::Relaxed);
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            None
+        };
+        let got = stamped_beside(&p, &|| false, read, || Err::<(), &str>("damaged"));
+        assert_eq!(got.err(), Some("damaged"));
+        assert!(stopped.load(Ordering::Relaxed));
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_hash_thread_that_dies_or_cannot_read_leaves_the_stamp_to_a_second_pass() {
+        let p = stamp_file("second");
+        for dies in [true, false] {
+            let beside = std::thread::current().id();
+            let read = |path: &Path, stop: &dyn Fn() -> bool| {
+                if std::thread::current().id() == beside {
+                    return IfcFile::read(path, stop);
+                }
+                assert!(!dies, "the hash thread dies");
+                None
+            };
+            let (_, file) = stamped_beside(&p, &|| false, read, || Ok::<(), ()>(())).unwrap();
+            assert_eq!(file.unwrap().stamp, FileStamp::of(&p).unwrap(), "dies: {dies}");
+        }
         let _ = std::fs::remove_file(&p);
     }
 
