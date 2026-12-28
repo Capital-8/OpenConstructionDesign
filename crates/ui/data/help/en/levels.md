@@ -8,7 +8,7 @@ Levels define heights: walls, floors and floor plans are attached to them. A pla
 
 ## steps
 1. Switch levels and see their elevations in the project browser or in a section / elevation ([[topic:sections_elevations]]).
-2. Run [[cmd:mgr.level]] (`LV`): the "New level" dialog asks for a name and an elevation in metres (for example `3,000`); the level is created and made active.
+2. Run [[cmd:mgr.level]] (`LV`): the "New level" dialog asks for a name, an elevation and a storey height; the two heights follow each other, and the name follows the elevation until you type one. Under "Reference level" choose what the elevation is measured from; "Create a plan sheet" also puts the plan on a sheet. The level is created and made active.
 3. A plan view always belongs to the active level; [[cmd:view.plan]] returns to the plan.
 4. [[cmd:mgr.level_rename]] (`LR`) opens the "Level" dialog for the current level (name and elevation); [[cmd:mgr.level_delete]] (`LX`) deletes the current level.
 5. Switch storeys with `Ctrl+PageUp` / `Ctrl+PageDown`.
