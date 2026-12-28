@@ -94,6 +94,7 @@ mod tests_output;
 #[cfg(test)]
 mod tests_area_plan;
 mod mark_room;
+mod mask;
 mod view_level;
 mod view_part;
 #[cfg(test)]
@@ -1695,6 +1696,7 @@ pub fn compose_stamped(
                 pen.text(at, th, 0.0, &s, LEVELS);
             }
         }
+        mask::order(&mut pen.out[first..], prims);
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
@@ -1807,6 +1809,7 @@ impl SheetDrawing {
     /// space 1:1, m (inverse view transform; annotations in model metres). The DWG export
     /// writes it; the DXF text of it is for tests only.
     pub fn to_dxf(&self) -> dxf::DxfDocument {
+        let marks = mask::cut(&self.marks);
         let lw = |w: f64| {
             const OK: [i32; 24] = [
                 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120,
@@ -1823,7 +1826,7 @@ impl SheetDrawing {
                 layer,
             } = m
             {
-                // a white mask on a dark CAD background would look like a white blot
+                // what lies under a mask is cut already; a white fill would be a blot on a dark background
                 if *gray == 255 && rgb.is_none() {
                     return vec![];
                 }
@@ -1909,10 +1912,10 @@ impl SheetDrawing {
             }]
         };
         // a dashed line is one entity with its linetype, as CAD draws and edits it
-        let runs = draw_std::dash_runs(&self.marks);
+        let runs = draw_std::dash_runs(&marks);
         let run_at: std::collections::HashMap<usize, &draw_std::DashRun> = runs.iter().map(|r| (r.start, r)).collect();
         let joined = |r: &draw_std::DashRun, f: &dyn Fn([f64; 2]) -> [f64; 2], k: f64| -> Vec<dxf::Entity> {
-            let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&self.marks[r.start].1, &self.marks[r.end - 1].1) else {
+            let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&marks[r.start].1, &marks[r.end - 1].1) else {
                 return vec![];
             };
             let mut common = dxf::Common::on_layer(LAYERS[*layer]);
@@ -1929,8 +1932,8 @@ impl SheetDrawing {
         let walk = |of_view: bool| -> Vec<dxf::Entity> {
             let mut out = vec![];
             let mut i = 0;
-            while i < self.marks.len() {
-                let (vp, m) = &self.marks[i];
+            while i < marks.len() {
+                let (vp, m) = &marks[i];
                 type Tf = Box<dyn Fn([f64; 2]) -> [f64; 2]>;
                 let tf: Option<(Tf, f64)> = match (of_view, vp) {
                     (false, _) => {

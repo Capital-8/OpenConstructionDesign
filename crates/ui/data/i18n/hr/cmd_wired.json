@@ -202,7 +202,7 @@
  "whereis.ann.tag": "oznaka, izvlačenje, oznaka elementa",
  "whereis.ann.text": "bilješka, tekst anotacije, tekst oznake",
  "whereis.ann.cloud": "revizijski oblak, crvena oznaka, označavanje",
- "whereis.ann.region": "šrafura, ispunjeno područje, ispuna, uzorak ispune",
+ "whereis.ann.region": "šrafura, ispunjeno područje, ispuna, uzorak ispune, maska",
  "whereis.ann.detail_line": "linija, polilinija, crtačka linija, 2D linija",
  "whereis.ann.spot_elev": "oznaka razine, oznaka visine, točkasta kota, oznaka kote",
  "whereis.app.history": "povijest poništavanja, dnevnik, popis povijesti",

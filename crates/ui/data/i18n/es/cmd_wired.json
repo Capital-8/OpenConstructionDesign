@@ -203,7 +203,7 @@
  "whereis.ann.tag": "etiqueta, llamada, marca, etiqueta de elemento",
  "whereis.ann.text": "nota, texto de anotación, texto de etiqueta",
  "whereis.ann.cloud": "nube de revisión, marca de revisión, anotación",
- "whereis.ann.region": "trama, región rellena, relleno, patrón de relleno",
+ "whereis.ann.region": "trama, región rellena, relleno, patrón de relleno, máscara",
  "whereis.ann.detail_line": "línea, polilínea, línea de dibujo, línea 2D",
  "whereis.ann.spot_elev": "marca de nivel, marca de altura, cota puntual, marca de cota",
  "whereis.app.history": "historial de deshacer, diario, lista de historial",

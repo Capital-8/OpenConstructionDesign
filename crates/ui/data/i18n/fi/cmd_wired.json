@@ -202,7 +202,7 @@
  "whereis.ann.tag": "tunniste, viitemerkintä, merkintä, elementtitunniste",
  "whereis.ann.text": "huomautus, merkinnän teksti, tekstitunniste",
  "whereis.ann.cloud": "revisiopilvi, punamerkintä, merkintä",
- "whereis.ann.region": "täyttö, täytetty alue, kuviotäyttö",
+ "whereis.ann.region": "täyttö, täytetty alue, kuviotäyttö, peite",
  "whereis.ann.detail_line": "viiva, polyviiva, luonnosviiva, 2D-viiva",
  "whereis.ann.spot_elev": "korkeusmerkki, korkeusmerkintä, pistekorkeus",
  "whereis.app.history": "kumoushistoria, päiväkirja, historialuettelo",

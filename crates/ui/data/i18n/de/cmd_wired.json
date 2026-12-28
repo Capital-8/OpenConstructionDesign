@@ -204,7 +204,7 @@
  "whereis.ann.tag": "Beschriftung, Hinweis, Marke, Elementkennzeichnung",
  "whereis.ann.text": "Notiz, Anmerkungstext, Beschriftungstext",
  "whereis.ann.cloud": "Revisionswolke, Rotstift, Markierung",
- "whereis.ann.region": "Schraffur, gefüllter Bereich, Füllung, Musterfüllung",
+ "whereis.ann.region": "Schraffur, gefüllter Bereich, Füllung, Musterfüllung, Maske",
  "whereis.ann.detail_line": "Linie, Polylinie, Hilfslinie, 2D-Linie",
  "whereis.ann.spot_elev": "Höhenmarke, Höhenkote, Punkthöhe, Kotenmarke",
  "whereis.app.history": "Rückgängig-Verlauf, Journal, Verlaufsliste",

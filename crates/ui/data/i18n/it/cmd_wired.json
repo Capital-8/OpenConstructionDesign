@@ -202,7 +202,7 @@
  "whereis.ann.tag": "etichetta, richiamo, contrassegno, etichetta elemento",
  "whereis.ann.text": "nota, testo di annotazione, testo etichetta",
  "whereis.ann.cloud": "nuvola di revisione, revisione, annotazione",
- "whereis.ann.region": "tratteggio, regione campita, riempimento, motivo",
+ "whereis.ann.region": "tratteggio, regione campita, riempimento, motivo, maschera",
  "whereis.ann.detail_line": "linea, polilinea, linea di dettaglio, linea 2d",
  "whereis.ann.spot_elev": "quota di livello, quota puntuale, quota di altezza",
  "whereis.app.history": "cronologia annullamenti, giornale, elenco cronologia",

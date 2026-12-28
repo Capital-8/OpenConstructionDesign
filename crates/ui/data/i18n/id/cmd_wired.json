@@ -202,7 +202,7 @@
  "whereis.ann.tag": "label, callout, tanda, tag elemen",
  "whereis.ann.text": "catatan, teks anotasi, label teks",
  "whereis.ann.cloud": "awan revisi, redline, markup",
- "whereis.ann.region": "hatch, area terisi, isian, isian pola",
+ "whereis.ann.region": "hatch, area terisi, isian, isian pola, masker",
  "whereis.ann.detail_line": "garis, polyline, garis gambar, garis 2d",
  "whereis.ann.spot_elev": "tanda level, tanda tinggi, spot level, tanda elevasi",
  "whereis.app.history": "riwayat undo, jurnal, daftar riwayat",

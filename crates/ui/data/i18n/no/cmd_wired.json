@@ -202,7 +202,7 @@
  "whereis.ann.tag": "merkelapp, referanse, markering, elementmerke",
  "whereis.ann.text": "notat, annoteringstekst, merketekst",
  "whereis.ann.cloud": "revisjonsky, rødstrek, markering",
- "whereis.ann.region": "skravering, fylt område, fyll, mønsterfyll",
+ "whereis.ann.region": "skravering, fylt område, fyll, mønsterfyll, maske",
  "whereis.ann.detail_line": "linje, polylinje, tegnelinje, 2D-linje",
  "whereis.ann.spot_elev": "nivåmerke, høydemerke, punktkote, kotemerke",
  "whereis.app.history": "angrehistorikk, journal, historikkliste",

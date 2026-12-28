@@ -2447,6 +2447,28 @@ mod tests {
         }
     }
 
+    /// The whole house under a mask: PDF and CAD lose its walls, the dimensions stay on top.
+    #[test]
+    fn a_masking_region_hides_the_model_on_paper_and_in_cad() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        m.add_viewport(&vp(a, cut, 100.0, (200.0, 150.0))).unwrap();
+        let f = doors;
+        let bare = compose_sheet(&m, a, &ctx(&f)).unwrap().drawing;
+        assert!(dxf_on(&bare, "Cut") > 0);
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 6.0), (-1.0, 6.0)];
+        let mask = AnnoShape::Region { rings: vec![ring], fill: RegionFill::Mask, boundary: false };
+        m.add_anno(AnnoView::Plan(lv), &mask, None, None).unwrap();
+        let d = compose_sheet(&m, a, &ctx(&f)).unwrap().drawing;
+        assert_eq!(dxf_on(&d, "Cut"), 0);
+        assert_eq!(dxf_on(&d, "Dims"), dxf_on(&bare, "Dims"));
+        let at = d.marks.iter().position(|(_, m)| matches!(m, Mark::Fill { gray: 255, layer: super::super::DETAIL, .. })).unwrap();
+        let on = |m: &Mark| super::super::mask::layer_of(m);
+        assert!(d.marks[at..].iter().all(|(_, m)| on(m) != super::super::CUT), "walls lie under the mask");
+        assert!(d.marks[..at].iter().all(|(_, m)| on(m) != super::super::DIMS), "dimensions lie over it");
+    }
+
     #[test]
     fn annotation_text_height_is_paper_size_at_any_viewport_scale() {
         let (mut m, lv, _) = house();

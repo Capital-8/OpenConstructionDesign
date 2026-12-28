@@ -202,7 +202,7 @@
  "whereis.ann.tag": "popisek, výnosník, značka, označení prvku",
  "whereis.ann.text": "poznámka, text anotace, popisek",
  "whereis.ann.cloud": "revizní oblak, červené označení, poznámka",
- "whereis.ann.region": "šrafa, vyplněná oblast, výplň, vzor",
+ "whereis.ann.region": "šrafa, vyplněná oblast, výplň, vzor, maska",
  "whereis.ann.detail_line": "čára, lomená čára, kreslicí čára, 2D čára",
  "whereis.ann.spot_elev": "kóta výšky, značka výšky, bodová kóta, výškový bod",
  "whereis.app.history": "historie změn, deník, seznam historie",

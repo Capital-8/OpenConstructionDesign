@@ -1002,6 +1002,8 @@ impl SectionView {
                 }
             }
         }
+        let anno_to_s = |q: V2| to_s((q.x, q.y));
+        crate::annot_text::draw_regions(&painter, rect, ed, t, &anno_to_s, anno_view);
         // storey height chain on the left: extension lines, 45-degree ticks, text along the line
         for p in &d.prims {
             if let ViewPrim::Dim {
@@ -1050,7 +1052,6 @@ impl SectionView {
                 painter.galley(r.min + Vec2::new(4.0, 2.0), g, t.text_dim);
             }
         }
-        let anno_to_s = |q: V2| to_s((q.x, q.y));
         if let Some(l) = plan_level {
             // dimensions and tags of that level as its live plan draws them
             crate::modify_tools::dims::draw_level(&painter, ed, l, &anno_to_s, t);

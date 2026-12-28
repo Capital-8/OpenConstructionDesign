@@ -860,6 +860,7 @@ pub fn show(
     {
         ed.selection.clear();
     }
+    crate::annot_text::draw_regions(&painter, rect, ed, t, &to_s, view);
     crate::annot_text::draw(ui, &painter, rect, ed, t, &to_s, view);
     lane.draw_drafting(ui, &painter, ed, &to_s, t);
 

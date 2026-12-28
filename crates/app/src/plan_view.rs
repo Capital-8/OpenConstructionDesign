@@ -1737,6 +1737,7 @@ impl PlanView {
         crate::loads_ui::paint_plan(&painter, ed, &self.b.vis, &to_s);
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
+        crate::annot_text::draw_regions(&painter, rect, ed, t, &to_s, ddc_model::AnnoView::Plan(ed.level));
         crate::tools::paint_layer(&painter, ed, t, &to_s);
         room_labels(&painter, ed, t, &to_s, s, &arrows);
         // while dimensioning, the selection's handles and temporary values only cover the references
