@@ -17,7 +17,7 @@ app/src/link/erp.rs	fetch_model	1	work folder of a request, made anew each time
 app/src/link/erp.rs	generate	1	work folder of a request, made anew each time
 app/src/link/erp.rs	parent_package	1	work folder of a request, made anew each time
 app/src/link/erp.rs	start	1	work folder of a request, made anew each time
-app/src/link/queue.rs	enqueue	2	a new revision in the queue, the package it copies stays
+app/src/link/queue.rs	enqueue	2	new files of a queued revision, no older file is written over; a failed entry leaves the package unlisted
 app/src/links_ui/bench.rs	corpus	1	developer tool, its output is named on the command line
 app/src/links_ui/coord/window.rs	demo	2	a temp file of its own name in the temp folder
 app/src/main.rs	recover_demo	1	developer tool, its output is named on the command line
