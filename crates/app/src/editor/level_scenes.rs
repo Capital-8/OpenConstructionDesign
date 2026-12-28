@@ -7,7 +7,7 @@
 //! model `storeys_bg` builds the missing bodies on a worker and hands them in here.
 
 use super::levels::{OTHER_LEVEL, SITE};
-use super::Editor;
+use super::{Editor, Sel};
 use crate::view_gfx_ui::GfxLayer;
 use ddc_model::Changes;
 use ddc_render::SceneMesh;
@@ -36,6 +36,8 @@ pub(super) struct Storey {
     /// Heights before the shift by `dz`, mesh by mesh: another active level shifts them again
     /// without a rounding step.
     z: Vec<f32>,
+    /// The wall or slab behind each mesh: in the scene all of them carry `OTHER_LEVEL`.
+    of: Vec<Option<Sel>>,
     walls: HashSet<i64>,
     openings: HashSet<i64>,
     /// The model moved on: shown only until a worker brings the new bodies.
@@ -164,7 +166,25 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, own: Option<&Own>, ch: &Changes
     Some(Dirty { levels: out, stray })
 }
 
+/// A body by its vertices: the scene may show an equal mesh of an earlier build.
+pub(crate) fn body_key(m: &SceneMesh) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    m.triangles.len().hash(&mut h);
+    m.positions.iter().for_each(|p| p.map(f32::to_bits).hash(&mut h));
+    h.finish()
+}
+
 impl LevelScenes {
+    /// Walls and slabs of the storeys that are not active, by [`body_key`].
+    pub(crate) fn sources(&self) -> HashMap<u64, Sel> {
+        self.by
+            .values()
+            .flat_map(|s| s.meshes.iter().zip(&s.of))
+            .filter_map(|(m, of)| Some((body_key(m), (*of)?)))
+            .collect()
+    }
+
     /// Marks the bodies the model left behind since the last call; returns the 3D paint.
     /// Before any level switch: the graphics cache is tied to the revision.
     /// See `Big::rebase`.
@@ -268,6 +288,7 @@ impl Editor {
             dz,
             meshes: vec![],
             z: vec![],
+            of: vec![],
             walls: self.walls.iter().map(|w| w.id).collect(),
             openings: self.openings.iter().map(|o| o.id).collect(),
             stale: false,
@@ -281,7 +302,9 @@ impl Editor {
             return Some(s);
         }
         for m in self.scene().meshes {
-            let Some(tag) = gfx.level_tag(self.sel_of_element(m.element), m.tag) else { continue };
+            let sel = self.sel_of_element(m.element);
+            let Some(tag) = gfx.level_tag(sel, m.tag) else { continue };
+            s.of.push(sel.filter(|s| matches!(s, Sel::Wall(_) | Sel::Slab(_))));
             let mut m = Arc::try_unwrap(m).unwrap_or_else(|a| (*a).clone());
             m.element = if m.element == SITE { SITE } else { OTHER_LEVEL };
             m.tag = tag;
