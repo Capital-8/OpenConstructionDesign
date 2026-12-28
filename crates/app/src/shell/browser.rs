@@ -96,22 +96,16 @@ pub fn with<R>(f: impl FnOnce(&mut LaneC) -> R) -> R {
 fn open_types(app: &mut EditorApp) {
     let u = app.ed.tool.units;
     let m = &app.ed.model;
-    let d = match app.ed.selection.first() {
-        Some(Sel::Wall(id)) => app
-            .ed
-            .walls
-            .iter()
-            .find(|w| w.id == *id)
-            .map(|w| TypeDraft::load(m, Fam::Wall, w.wall_type, u)),
-        Some(Sel::Slab(id)) => m
-            .sql()
-            .query_row("SELECT stype FROM slab WHERE id=?1", [*id], |r| r.get(0))
-            .ok()
-            .map(|t| TypeDraft::load(m, Fam::Slab, t, u)),
-        _ => None,
+    // a selected wall, floor, roof or ceiling: straight to the layers of its type
+    let of = app.ed.selection.first().and_then(|s| crate::phase_ui::sel_ref(*s));
+    let layered = of.and_then(|(table, id)| m.type_of(table, id).ok().flatten()).and_then(|(table, id)| {
+        let fam = [Fam::Wall, Fam::Slab].into_iter().find(|f| f.layered_kind().is_some_and(|k| k.table() == table))?;
+        Some((fam, id))
+    });
+    if let Some((fam, id)) = layered {
+        return super::with_type_dialog(&app.ed, fam, id);
     }
-    .unwrap_or_else(|| TypeDraft::first(m, Fam::Wall, u));
-    let mut d = d;
+    let mut d = TypeDraft::first(m, Fam::Wall, u);
     d.structure = d.fam.layered();
     with(|s| type_dialog::open_in(&mut s.type_dlg, d, m));
 }
@@ -1656,8 +1650,8 @@ pub fn lane_c(
     }
     let u = ed.tool.units;
     match out {
-        Some(Do::Edit(Act::Type(Fam::Wall, id))) => {
-            super::wall_type_editor::open(&ed.model, id, u);
+        Some(Do::Edit(Act::Type(f, id))) if f.layered_kind().is_some() => {
+            super::with_type_dialog(ed, f, id);
         }
         Some(Do::Edit(Act::Type(f, id))) => {
             let mut d = TypeDraft::load(&ed.model, f, id, u);

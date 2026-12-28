@@ -1639,6 +1639,11 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64) {
     if let Some((r, v)) = pending {
         commit(ed, &r, id, v);
     }
+    if matches!(kind, "slab" | "roof" | "ceiling") && ui_kit::secondary_button(ui, tr("type_pick.pick.edit", &[])).clicked() {
+        if let Ok(Some((_, t))) = ed.model.type_of(kind, id) {
+            crate::shell::panels::with_type_dialog(ed, crate::shell::panels::type_dialog::Fam::Slab, t);
+        }
+    }
     // the kinds whose own panel has no material field
     if matches!(kind, "stair" | "railing") {
         material_row(ui, ed, kind, id, kw);

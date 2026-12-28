@@ -42,6 +42,16 @@ impl Fam {
     pub fn layered(self) -> bool {
         matches!(self, Fam::Wall | Fam::Slab)
     }
+
+    /// The kind the layer editor opens for this family.
+    pub fn layered_kind(self) -> Option<ddc_model::type_facts::Layered> {
+        use ddc_model::type_facts::Layered;
+        match self {
+            Fam::Wall => Some(Layered::Wall),
+            Fam::Slab => Some(Layered::Slab),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

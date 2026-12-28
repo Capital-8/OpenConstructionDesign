@@ -1442,7 +1442,16 @@ impl PlanView {
                 None if gfx.coarse() => overlay::Hatch::None,
                 None => overlay::Hatch::None,
             };
-            for o in outlines {
+            // high detail level: every layer in its own material
+            let layers = gfx.wall_layers.get(&w.wall_type).filter(|_| gfx.fine());
+            for (k, o) in outlines.iter().enumerate() {
+                let name = layers.and_then(|l| Some(l[outline_layer(w, l, k, outlines.len(), o)?].0.as_str()));
+                let (fill, pattern) = name.map_or((fill, pattern), |n| {
+                    let class = crate::section_view::mat_class(n);
+                    let base = gfx.mat_color(n).unwrap_or(if class == other { t.poche } else { t.mat[class] });
+                    let own = ov.state_fill(sel, gfx.fill(Sel::Wall(w.id), base));
+                    (own, crate::view_gfx_ui::hatch_of_key(gfx.mat_hatch(n)))
+                });
                 let pts: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
                 if sel {
                     for i in 0..o.len() {
@@ -1457,6 +1466,11 @@ impl PlanView {
                     Stroke::new(0.75, fill),
                 ));
                 overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
+                // a hatch of the project's own library is not among the overlay's patterns
+                let own = name.map(|n| gfx.mat_hatch(n)).filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX));
+                if let Some(k) = own.filter(|_| hatch_left > 0) {
+                    crate::view_gfx_ui::paint_hatch(&painter, &[pts], k, 0.0, hatch_st);
+                }
             }
         }
         let wall_lines = |i: usize, hot: bool| {
@@ -2528,6 +2542,24 @@ fn ids_print(ids: impl Iterator<Item = i64>) -> u64 {
     h
 }
 
+/// Layer of outline `k` of `n` of a wall. A straight wall's layers lie side by side across its
+/// axis, however a join cuts them; an arc wall's outlines are only told apart one per layer.
+fn outline_layer(w: &crate::editor::Wall, layers: &[(String, f64)], k: usize, n: usize, o: &[V2]) -> Option<usize> {
+    let axis = w.b - w.a;
+    let len = axis.len();
+    if w.bulge != 0.0 || o.is_empty() || len <= 0.0 {
+        return (n == layers.len()).then_some(k);
+    }
+    let (nx, ny) = (-axis.y / len, axis.x / len);
+    let off = o.iter().map(|p| (p.x - w.a.x) * nx + (p.y - w.a.y) * ny).sum::<f64>() / o.len() as f64;
+    let mut top = ddc_model::wall_offset0_or_centred(w.offset0, layers.iter().map(|l| l.1).sum());
+    layers.iter().position(|l| {
+        let from = top;
+        top += l.1;
+        off > from && off < top
+    })
+}
+
 /// Material class of each wall type: the main (thickest) layer; a type without a material
 /// is classified by name.
 fn wall_classes(ed: &Editor) -> Vec<(i64, usize)> {
@@ -2790,6 +2822,34 @@ pub(crate) fn timed_move(ed: &mut Editor, ms: u64, mv: Input) {
 #[cfg(test)]
 mod tests {
     use egui::{self, Pos2};
+
+    #[test]
+    fn a_joined_outline_finds_its_layer_across_the_wall() {
+        use ddc_geom::v2;
+        let mut w = crate::editor::Wall {
+            id: 1,
+            bulge: 0.0,
+            wall_type: 1,
+            a: v2(0.0, 0.0),
+            b: v2(0.0, 4.0),
+            base_offset: 0.0,
+            height: 3.0,
+            plan_area: 0.0,
+            volume: 0.0,
+            top: None,
+            base: None,
+            lean: Default::default(),
+            offset0: None,
+        };
+        let l = [("a".to_string(), 0.1), ("b".to_string(), 0.3)];
+        // up the page: the left normal is -x, total 0.4 centred, so layer 0 is x 0.1..0.2
+        let ring = |x0: f64, x1: f64| [v2(x0, 0.0), v2(x1, 0.5), v2(x1, 4.0), v2(x0, 4.0)];
+        assert_eq!(super::outline_layer(&w, &l, 2, 3, &ring(0.2, 0.1)), Some(0));
+        assert_eq!(super::outline_layer(&w, &l, 0, 3, &ring(0.1, -0.2)), Some(1));
+        w.bulge = 0.5;
+        assert_eq!(super::outline_layer(&w, &l, 1, 3, &ring(0.1, -0.2)), None);
+        assert_eq!(super::outline_layer(&w, &l, 1, 2, &ring(0.1, -0.2)), Some(1));
+    }
 
     /// No line of the "Start modelling" card leaves it, in any language, on wide and narrow plans.
     #[test]

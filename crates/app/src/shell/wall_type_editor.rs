@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Wall type editor: the layer table (function, material, thickness, priority) with add,
-//! remove, duplicate and reorder (drag or arrows), a live section with the total thickness,
-//! the face that placed walls keep, rename and "Duplicate type". OK writes one undo step.
+//! Editor of layered types: walls, and the shared types of floors, roofs and ceilings. The layer
+//! table (function, material, thickness, priority of wall layers) with add, remove, duplicate and
+//! reorder (drag or arrows), a live section with hatches and the total thickness, the face that
+//! placed walls keep, rename and "Duplicate type". OK writes one undo step.
 use crate::off_why::Why as _;
 use super::type_dialog::{material_label, MATERIALS};
+use super::type_physics::{self as physics, Physics};
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
 use crate::units::{edit_length, parse_edit_length, unit_label_in, Units};
+use ddc_model::type_facts::Layered;
 use ddc_model::wall_types::{self as wt, Align, LayerFn, TypeLayer};
-use ddc_model::Model;
+use ddc_model::{Model, TypeKind, TypeRef, TypeTable};
 use ddc_ui::theme::{control, layout, space, stroke, Role};
 use ddc_ui::{widgets, Catalog, Theme};
 use egui::{self, RichText};
@@ -34,13 +37,15 @@ pub struct Row {
 /// The type being edited; nothing reaches the model before OK.
 #[derive(Clone, Debug)]
 pub struct WallTypeDraft {
+    pub kind: Layered,
     pub id: i64,
     pub name: String,
     pub rows: Vec<Row>,
     pub align: Align,
     pub units: Units,
-    /// Placed walls of the type.
+    /// Placed elements of the type.
     pub walls: usize,
+    pub physics: Physics,
     /// Why the last OK failed.
     pub error: Option<String>,
     stored_name: String,
@@ -52,17 +57,36 @@ fn conn_of(m: &Model) -> usize {
     m.sql() as *const rusqlite::Connection as usize
 }
 
+type Writer = Arc<dyn Fn(&mut Model, i64, &str, &[TypeLayer], Align) -> Result<(), ddc_model::Error> + Send + Sync>;
+
+/// (id, name) of every type of the kind.
+fn types_of(m: &Model, kind: Layered) -> Vec<(i64, String)> {
+    match kind {
+        Layered::Wall => m.wall_type_usage().map(|v| v.into_iter().map(|t| (t.id, t.name)).collect()),
+        Layered::Slab => m.types_of(TypeKind::Slab, None).map(|v| v.into_iter().map(|t| (t.r.id, t.name)).collect()),
+    }
+    .unwrap_or_default()
+}
+
 impl WallTypeDraft {
     pub fn load(m: &Model, id: i64, u: Units) -> Result<Self, String> {
+        Self::load_of(m, Layered::Wall, id, u)
+    }
+
+    pub fn load_of(m: &Model, kind: Layered, id: i64, u: Units) -> Result<Self, String> {
         let e = |e: ddc_model::Error| e.to_string();
-        let name = m
-            .wall_type_usage()
-            .map_err(e)?
+        let name = types_of(m, kind)
             .into_iter()
-            .find(|t| t.id == id)
-            .map(|t| t.name)
-            .ok_or_else(|| format!("no wall type {id}"))?;
-        let stored = m.wall_type_layers_full(id).map_err(e)?;
+            .find(|t| t.0 == id)
+            .map(|t| t.1)
+            .ok_or_else(|| format!("no {} {id}", kind.table()))?;
+        let (stored, placed) = match kind {
+            Layered::Wall => (m.wall_type_layers_full(id).map_err(e)?, m.walls_of_type(id).map_err(e)?.len()),
+            Layered::Slab => (
+                m.slab_type_layers_full(id).map_err(e)?,
+                m.type_use_count(TypeRef::new(TypeKind::Slab, id)).map_err(e)?,
+            ),
+        };
         let rows = stored
             .iter()
             .map(|l| Row {
@@ -74,12 +98,14 @@ impl WallTypeDraft {
             })
             .collect();
         Ok(WallTypeDraft {
+            kind,
             id,
             name: name.clone(),
             rows,
             align: Align::Core,
             units: u,
-            walls: m.walls_of_type(id).map_err(e)?.len(),
+            walls: placed,
+            physics: Physics::load(m, kind, id).map_err(e)?,
             error: None,
             stored_name: name,
             stored,
@@ -106,6 +132,16 @@ impl WallTypeDraft {
         self.thickness(i)
             .is_none()
             .then(|| crate::tr_str(ru, "wall_type.wt.bad_thickness"))
+    }
+
+    /// Material and thickness of every row as far as it reads (0 for a bad thickness).
+    fn sizes(&self) -> Vec<(String, f64)> {
+        let t = |i| self.thickness(i).unwrap_or(0.0);
+        self.rows.iter().enumerate().map(|(i, r)| (r.material.trim().to_string(), t(i))).collect()
+    }
+
+    fn materials(&self) -> Vec<String> {
+        self.rows.iter().map(|r| r.material.trim().to_string()).collect()
     }
 
     pub fn total(&self) -> Option<f64> {
@@ -138,7 +174,11 @@ impl WallTypeDraft {
             return Some(p.into());
         }
         if self.name.trim() != self.stored_name && self.name_taken(m) {
-            return Some(crate::tr_str(ru, "wall_type.wt.name_taken").into());
+            let key = if self.kind == Layered::Wall { "wall_type.wt.name_taken" } else { "wall_type.wt.name_taken_any" };
+            return Some(crate::tr_str(ru, key).into());
+        }
+        if let Some(p) = self.physics.problem(&self.materials(), ru) {
+            return Some(p.into());
         }
         if !self.dirty() {
             return Some(crate::tr_str(ru, "wall_type.wt.no_changes").into());
@@ -148,18 +188,19 @@ impl WallTypeDraft {
 
     fn name_taken(&self, m: &Model) -> bool {
         let n = self.name.trim();
-        m.wall_type_usage()
-            .map(|v| v.iter().any(|t| t.id != self.id && t.name == n))
-            .unwrap_or(false)
+        types_of(m, self.kind).iter().any(|t| t.0 != self.id && t.1 == n)
     }
 
     pub fn dirty(&self) -> bool {
         // choosing the role a layer was guessed to have is a change too
         let chosen = self.rows.iter().zip(&self.stored).any(|(r, s)| r.guessed != s.guessed);
-        chosen || self.name.trim() != self.stored_name || self.layers().as_ref() != Some(&self.stored)
+        chosen
+            || self.name.trim() != self.stored_name
+            || self.layers().as_ref() != Some(&self.stored)
+            || self.physics.changed(&self.materials())
     }
 
-    /// Placed walls that change thickness on OK (0 when the total stays).
+    /// Placed elements that change thickness on OK (0 when the total stays).
     pub fn resized_walls(&self) -> usize {
         let old = wt::total(&self.stored);
         match self.total() {
@@ -223,7 +264,7 @@ impl WallTypeDraft {
         }
     }
 
-    /// The model step of OK: name, layers and the alignment rule in one operation.
+    /// The model step of OK: name, layers, alignment rule, ratings and materials together.
     pub fn op(&self, ru: bool) -> Result<OpFn, String> {
         let mut layers = self
             .layers()
@@ -232,9 +273,25 @@ impl WallTypeDraft {
         layers.iter_mut().for_each(|l| l.guessed = false);
         let (id, name, align) = (self.id, self.name.trim().to_string(), self.align);
         wt::check_type(&name, &layers).map_err(|e| e.to_string())?;
-        Ok(OpFn(Arc::new(move |m: &mut Model| {
-            m.edit_wall_type(id, &name, &layers, align).map(|_| ())
-        })))
+        let write = self.writer(ru)?;
+        Ok(OpFn(Arc::new(move |m: &mut Model| write(m, id, &name, &layers, align))))
+    }
+
+    /// Writes the whole draft into the type of the given id.
+    fn writer(&self, ru: bool) -> Result<Writer, String> {
+        let mats = self.materials();
+        if let Some(p) = self.physics.problem(&mats, ru) {
+            return Err(p.to_string());
+        }
+        let (kind, facts, edits) = (self.kind, self.physics.facts().unwrap_or_default(), self.physics.material_edits(&mats));
+        Ok(Arc::new(move |m: &mut Model, id: i64, name: &str, layers: &[TypeLayer], align: Align| {
+            match kind {
+                Layered::Wall => m.edit_wall_type(id, name, layers, align).map(|_| ())?,
+                Layered::Slab => m.edit_slab_type(id, name, layers)?,
+            }
+            m.set_type_facts(kind, id, &facts)?;
+            physics::write_materials(m, &edits)
+        }))
     }
 }
 
@@ -252,16 +309,21 @@ pub fn is_open() -> bool {
 
 /// Opens the editor on wall type `id`; unsaved edits are kept (false: another type has them).
 pub fn open(m: &Model, id: i64, u: Units) -> bool {
+    open_of(m, Layered::Wall, id, u)
+}
+
+/// [`open`] for a type of any layered kind.
+pub fn open_of(m: &Model, kind: Layered, id: i64, u: Units) -> bool {
     with(|o| {
         if let Some(d) = o.as_ref().filter(|d| d.conn == conn_of(m)) {
-            if d.id == id {
+            if d.id == id && d.kind == kind {
                 return true;
             }
             if d.dirty() {
                 return false;
             }
         }
-        match WallTypeDraft::load(m, id, u) {
+        match WallTypeDraft::load_of(m, kind, id, u) {
             Ok(d) => {
                 *o = Some(d);
                 true
@@ -288,10 +350,24 @@ pub fn apply(ed: &mut Editor, d: &mut WallTypeDraft, ru: bool) -> bool {
     let n = resized.to_string();
     ed.status = Some(crate::tr_lang(
         ru,
-        "wall_type.wt.saved",
+        match d.kind {
+            Layered::Wall => "wall_type.wt.saved",
+            Layered::Slab => "wall_type.wt.saved_slab",
+        },
         &[("name", d.name.trim()), ("n", n.as_str())],
     ));
     true
+}
+
+/// `base`, or the first of "base 2", "base 3"... no type of the kind uses.
+fn free_name(m: &Model, kind: Layered, base: &str) -> Result<String, String> {
+    if kind == Layered::Wall {
+        return m.free_wall_type_name(base).map_err(|e| e.to_string());
+    }
+    let used = types_of(m, kind);
+    let free = |n: &String| !used.iter().any(|t| t.1 == *n);
+    let mut names = std::iter::once(base.to_string()).chain((2..).map(|k| format!("{base} {k}")));
+    names.find(free).ok_or_else(|| base.to_string())
 }
 
 /// Saves the draft as a new type (the edited one stays as stored); its id.
@@ -300,22 +376,26 @@ pub fn duplicate_type(ed: &mut Editor, d: &WallTypeDraft, ru: bool) -> Result<i6
         .layers()
         .ok_or_else(|| crate::tr_str(ru, "wall_type.wt.bad_thickness").to_string())?;
     let base = if d.name.trim().is_empty() { d.stored_name.clone() } else { d.name.clone() };
-    let name = ed.model.free_wall_type_name(base.trim()).map_err(|e| e.to_string())?;
-    let (id, n2) = (d.id, name.clone());
+    let name = free_name(&ed.model, d.kind, base.trim())?;
+    let (kind, id, n2, write) = (d.kind, d.id, name.clone(), d.writer(ru)?);
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        let nid = m.duplicate_wall_type(id, &n2)?;
-        m.edit_wall_type(nid, &n2, &layers, Align::Core).map(|_| ())
+        let nid = match kind {
+            Layered::Wall => m.duplicate_wall_type(id, &n2)?,
+            Layered::Slab => m.duplicate_type(TypeTable::Slab, id, &n2)?,
+        };
+        write(m, nid, &n2, &layers, Align::Core)
     })))
     .map_err(|e| e.to_string())?;
-    let nid = ed
-        .model
-        .wall_type_usage()
-        .map_err(|e| e.to_string())?
+    let nid = types_of(&ed.model, d.kind)
         .into_iter()
-        .find(|t| t.name == name)
-        .map(|t| t.id)
+        .find(|t| t.1 == name)
+        .map(|t| t.0)
         .ok_or_else(|| name.clone())?;
-    ed.status = Some(crate::tr_lang(ru, "wall_type.wt.duplicated", &[("name", name.as_str())]));
+    let key = match d.kind {
+        Layered::Wall => "wall_type.wt.duplicated",
+        Layered::Slab => "wall_type.wt.saved_slab",
+    };
+    ed.status = Some(crate::tr_lang(ru, key, &[("name", name.as_str())]));
     Ok(nid)
 }
 
@@ -366,15 +446,15 @@ fn cell<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R
 #[derive(Clone, Copy)]
 struct LayerDrag(usize);
 
-/// Column widths: grip, number, function, material, thickness, priority, actions.
-fn columns(avail: f32, button: f32) -> [f32; 7] {
+/// Column widths: grip, number, function, material, thickness, priority (walls only), actions.
+fn columns(avail: f32, button: f32, kind: Layered) -> [f32; 7] {
     let fixed = [
         space::LG,
         space::XL,
         control::DROPDOWN_W,
         0.0,
         layout::PROP_VALUE,
-        control::HIT_MIN * 2.5,
+        if kind == Layered::Wall { control::HIT_MIN * 2.5 } else { 0.0 },
         button * 4.0 + space::XS * 3.0,
     ];
     let gaps = space::SM * 6.0;
@@ -425,7 +505,7 @@ fn table(
         .inner_margin(egui::Margin::same(space::SM as i8))
         .show(ui, |ui| {
             ui.set_min_width(avail - 2.0 * space::SM);
-            let w = columns((avail - 2.0 * space::SM).min(ui.available_width()), th.d().control + space::XS);
+            let w = columns((avail - 2.0 * space::SM).min(ui.available_width()), th.d().control + space::XS, d.kind);
             ui.spacing_mut().item_spacing.x = space::SM;
             ui.horizontal(|ui| {
                 let heads = [
@@ -437,7 +517,7 @@ fn table(
                     crate::tr_str(ru, "wall_type.wt.h_priority"),
                     "",
                 ];
-                for (h, w) in heads.iter().zip(w) {
+                for (h, w) in heads.iter().zip(w).filter(|x| x.1 > 0.0) {
                     caption(ui, th, h, w);
                 }
             });
@@ -446,7 +526,7 @@ fn table(
                     ui,
                     th,
                     crate::tr_str(ru, "wall_type.wt.no_layers"),
-                    crate::tr_str(ru, "wall_type.wt.no_layers_hint"),
+                    crate::tr_str(ru, if d.kind == Layered::Wall { "wall_type.wt.no_layers_hint" } else { "wall_type.wt.del_last_any" }),
                 );
             }
             let (lo, hi) = d.layers().map_or((usize::MAX, 0), |l| wt::core_range(&l));
@@ -529,6 +609,7 @@ fn row_ui(
     let (ids, core) = (ls.ids, ls.core);
     let n = d.rows.len();
     let bad = d.row_problem(i, ru).is_some();
+    let walls = d.kind == Layered::Wall;
     let r = &mut d.rows[i];
     cell(ui, w[0], |ui| {
         let size = egui::vec2(w[0], control::HIT_MIN);
@@ -598,13 +679,15 @@ fn row_ui(
             )
             .show(ui, th);
     });
-    cell(ui, w[5], |ui| {
-        let mut sel = usize::from(r.priority.clamp(1, 9) - 1);
-        let salt = ("ag3.wt.pr", i);
-        if widgets::dropdown(ui, th, salt, &mut sel, &PRIORITIES, Some(w[5])).changed() {
-            r.priority = sel as u8 + 1;
-        }
-    });
+    if walls {
+        cell(ui, w[5], |ui| {
+            let mut sel = usize::from(r.priority.clamp(1, 9) - 1);
+            let salt = ("ag3.wt.pr", i);
+            if widgets::dropdown(ui, th, salt, &mut sel, &PRIORITIES, Some(w[5])).changed() {
+                r.priority = sel as u8 + 1;
+            }
+        });
+    }
     cell(ui, w[6], |ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         let tr = |k: &'static str| crate::tr_str(ru, k);
@@ -617,15 +700,16 @@ fn row_ui(
         if widgets::glyph_button(ui, "copy", n < MAX_LAYERS, tr("wall_type.wt.dup_layer")).clicked() {
             acts.dup = Some(i);
         }
-        let del_tip = if n > 1 { tr("wall_type.wt.del_layer") } else { tr("wall_type.wt.del_last") };
+        let last = if walls { "wall_type.wt.del_last" } else { "wall_type.wt.del_last_any" };
+        let del_tip = if n > 1 { tr("wall_type.wt.del_layer") } else { tr(last) };
         if widgets::glyph_button(ui, "delete", n > 1, del_tip).clicked() {
             acts.del = Some(i);
         }
     });
 }
 
-/// The section across the wall: layers to scale, exterior on the left, the core between
-/// dashed marks, and the total.
+/// The section: layers to scale with their hatches and the total. A wall has its exterior on the
+/// left and its core between dashed marks, a floor or roof lies with its top layer on top.
 fn section(ui: &mut egui::Ui, th: &Theme, ru: bool, d: &WallTypeDraft) {
     let h = control::HIT_MIN * 3.0;
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), egui::Sense::hover());
@@ -634,43 +718,47 @@ fn section(ui: &mut egui::Ui, th: &Theme, ru: bool, d: &WallTypeDraft) {
     let cap = th.font(Role::Caption);
     let muted = th.c("text.secondary");
     let inner = r.shrink2(egui::vec2(space::MD, space::LG));
-    p.text(
-        egui::pos2(inner.left(), r.top() + space::XXS),
-        egui::Align2::LEFT_TOP,
-        crate::tr_str(ru, "wall_type.wt.exterior"),
-        cap.clone(),
-        muted,
-    );
-    p.text(
-        egui::pos2(inner.right(), r.top() + space::XXS),
-        egui::Align2::RIGHT_TOP,
-        crate::tr_str(ru, "wall_type.wt.interior"),
-        cap.clone(),
-        muted,
-    );
+    let lying = d.kind == Layered::Slab;
+    let (first, last, end) = if lying {
+        let at = egui::pos2(inner.left(), r.bottom() - space::XXS);
+        ("rebar.face.top", "rebar.face.bottom", (at, egui::Align2::LEFT_BOTTOM))
+    } else {
+        let at = egui::pos2(inner.right(), r.top() + space::XXS);
+        ("wall_type.wt.exterior", "wall_type.wt.interior", (at, egui::Align2::RIGHT_TOP))
+    };
+    let start = egui::pos2(inner.left(), r.top() + space::XXS);
+    p.text(start, egui::Align2::LEFT_TOP, crate::tr_str(ru, first), cap.clone(), muted);
+    p.text(end.0, end.1, crate::tr_str(ru, last), cap.clone(), muted);
     let ts: Vec<f64> = (0..d.rows.len()).map(|i| d.thickness(i).unwrap_or(0.0)).collect();
     let tot: f64 = ts.iter().sum();
     if tot <= 0.0 {
         return;
     }
     let (lo, hi) = d.layers().map_or((usize::MAX, usize::MAX), |l| wt::core_range(&l));
-    let mut x = inner.left();
+    let mut x = if lying { inner.top() } else { inner.left() };
     let mut marks = vec![];
+    let hatch = egui::Stroke::new(stroke::HAIRLINE, th.c("canvas.cut"));
     for (i, (row, t)) in d.rows.iter().zip(&ts).enumerate() {
-        let w = (*t / tot) as f32 * inner.width();
-        let at = egui::pos2(x, inner.top());
-        let band = egui::Rect::from_min_size(at, egui::vec2(w, inner.height()));
+        let w = (*t / tot) as f32 * if lying { inner.height() } else { inner.width() };
+        let band = if lying {
+            egui::Rect::from_min_size(egui::pos2(inner.left(), x), egui::vec2(inner.width(), w))
+        } else {
+            egui::Rect::from_min_size(egui::pos2(x, inner.top()), egui::vec2(w, inner.height()))
+        };
         p.rect_filled(band, 0.0, mat_color(th, &row.material));
+        let ring = vec![band.left_top(), band.right_top(), band.right_bottom(), band.left_bottom()];
+        let key = d.physics.hatch_of(row.material.trim());
+        crate::view_gfx_ui::paint_hatch(p, &[ring], key, space::SM, hatch);
         p.rect_stroke(
             band,
             0.0,
             egui::Stroke::new(stroke::HAIRLINE, th.c("canvas.cut")),
             egui::StrokeKind::Inside,
         );
-        if i == lo {
+        if i == lo && !lying {
             marks.push(x);
         }
-        if i == hi {
+        if i == hi && !lying {
             marks.push(x + w);
         }
         x += w;
@@ -723,13 +811,13 @@ pub fn window(
     let (mut open, mut ok, mut cancel, mut dup) = (true, false, false, false);
     let mut switch: Option<i64> = None;
     let extra = crate::view_gfx_ui::project_materials(ed);
-    let types: Vec<(i64, String)> = ed
-        .model
-        .wall_type_usage()
-        .map(|v| v.into_iter().map(|t| (t.id, t.name)).collect())
-        .unwrap_or_default();
+    let types = types_of(&ed.model, d.kind);
+    let (title, uses_key, resizes_key) = match d.kind {
+        Layered::Wall => ("wall_type.wt.title", "wall_type.wt.uses", "wall_type.wt.resizes"),
+        Layered::Slab => ("wall_type.wt.title_slab", "wall_type.wt.uses_slab", "wall_type.wt.resizes_slab"),
+    };
     let blocked = d.blocked(&ed.model, ru);
-    kit::Dialog::new("wall_type_editor", tr("wall_type.wt.title"), kit::DialogSize::Workspace)
+    kit::Dialog::new("wall_type_editor", tr(title), kit::DialogSize::Workspace)
         .open(&mut open)
         .show(ctx, |ui| {
             kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
@@ -768,20 +856,25 @@ pub fn window(
             ui.add_space(space::SM);
             section(ui, th, ru, d);
             ui.add_space(space::SM);
-            kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
-                let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
-                let at = usize::from(d.align == Align::Exterior);
-                if let Some(i) = widgets::segmented(ui, th, &items, at) {
-                    d.align = if i == 0 { Align::Core } else { Align::Exterior };
-                }
-            });
+            let sizes = d.sizes();
+            physics::show(ui, th, cat, ru, &mut d.physics, &sizes);
+            ui.add_space(space::SM);
+            if d.kind == Layered::Wall {
+                kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
+                    let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
+                    let at = usize::from(d.align == Align::Exterior);
+                    if let Some(i) = widgets::segmented(ui, th, &items, at) {
+                        d.align = if i == 0 { Align::Core } else { Align::Exterior };
+                    }
+                });
+            }
             let n = d.walls.to_string();
-            let uses = crate::tr_lang(ru, "wall_type.wt.uses", &[("n", n.as_str())]);
+            let uses = crate::tr_lang(ru, uses_key, &[("n", n.as_str())]);
             ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
             let resized = d.resized_walls();
             if resized > 0 {
                 let k = resized.to_string();
-                kit::warn_note(ui, crate::tr_lang(ru, "wall_type.wt.resizes", &[("n", k.as_str())]));
+                kit::warn_note(ui, crate::tr_lang(ru, resizes_key, &[("n", k.as_str())]));
             }
             if let Some(e) = &d.error {
                 let t = RichText::new(e.as_str()).font(th.font(Role::Label));
@@ -795,7 +888,7 @@ pub fn window(
     if dup {
         match duplicate_type(ed, d, ru) {
             Ok(nid) => {
-                if let Ok(nd) = WallTypeDraft::load(&ed.model, nid, d.units) {
+                if let Ok(nd) = WallTypeDraft::load_of(&ed.model, d.kind, nid, d.units) {
                     *d = nd;
                 }
             }
@@ -804,7 +897,7 @@ pub fn window(
         return true;
     }
     if let Some(id) = switch.filter(|id| *id != d.id) {
-        if let Ok(nd) = WallTypeDraft::load(&ed.model, id, d.units) {
+        if let Ok(nd) = WallTypeDraft::load_of(&ed.model, d.kind, id, d.units) {
             *d = nd;
         }
         return true;
@@ -823,6 +916,8 @@ pub(crate) enum Case {
     Plain,
     /// Many layers, a long name and a thickness change (the warning shows).
     Busy,
+    /// A floor type with a layer that lacks its conductivity.
+    Floor,
 }
 
 #[cfg(test)]
@@ -833,12 +928,22 @@ pub(crate) fn test_editor() -> Editor {
     ed
 }
 
+#[cfg(test)]
+fn floor_draft(ed: &Editor) -> WallTypeDraft {
+    let id = types_of(&ed.model, Layered::Slab)[0].0;
+    WallTypeDraft::load_of(&ed.model, Layered::Slab, id, ed.tool.units).unwrap()
+}
+
 /// The editor drawn headless in an explicit language, for the layout contract.
 #[cfg(test)]
 pub(crate) fn layout_probe(ru: bool, case: Case) -> crate::layout_contract::Probe {
     let mut ed = test_editor();
     let id = ed.walls[0].wall_type;
-    let mut d = WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
+    let mut d = if case == Case::Floor {
+        floor_draft(&ed)
+    } else {
+        WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap()
+    };
     if case == Case::Busy {
         d.name = "Long wall type name ".repeat(4);
         for i in 0..6 {
@@ -963,6 +1068,69 @@ mod tests {
         ed.undo();
         assert_eq!(ed.can_undo(), before);
         assert_eq!(ed.model.wall_type_layers_full(d.id).unwrap().len(), d.rows.len() - 1);
+    }
+
+    #[test]
+    fn conductivity_ratings_and_hatch_are_one_undo_step() {
+        let mut ed = test_editor();
+        let mut d = draft(&ed);
+        d.rows.truncate(1);
+        d.rows[0].material = "Zz test".into();
+        d.rows[0].thickness = edit_length(0.5, d.units);
+        let mats = d.materials();
+        assert_eq!(d.physics.result(&d.sizes()).missing, [0]);
+        d.physics.cond.insert("Zz test".into(), "x".into());
+        let bad = crate::tr_str(false, "wall_type.wt.bad_conductivity");
+        assert_eq!(d.blocked(&ed.model, false).as_deref(), Some(bad));
+        d.physics.cond.insert("Zz test".into(), "2".into());
+        d.physics.hatch.insert("Zz test".into(), "cross".into());
+        d.physics.fire = "A 1".into();
+        (d.physics.rsi, d.physics.rse) = ("1".into(), "2".into());
+        assert_eq!(d.physics.material_edits(&mats).len(), 1);
+        // 1 + 0.5/2 + 2 = 3.25
+        assert!((d.physics.result(&d.sizes()).u.unwrap() - 1.0 / 3.25).abs() < 1e-12);
+        let before = ed.undo_depth();
+        assert!(apply(&mut ed, &mut d, false));
+        let row = |ed: &Editor| ed.model.material_rows().unwrap().into_iter().find(|m| m.spec.name == "Zz test");
+        let spec = row(&ed).unwrap().spec;
+        assert_eq!((spec.conductivity, spec.hatch.as_str()), (Some(2.0), "cross"));
+        let got = ed.model.type_ratings(Layered::Wall).unwrap()[&d.id].clone();
+        assert_eq!(got.fire, "A 1");
+        assert!((got.u.unwrap() - 1.0 / 3.25).abs() < 1e-12);
+        ed.undo();
+        assert_eq!(ed.undo_depth(), before);
+        assert!(row(&ed).is_none());
+        assert!(ed.model.type_ratings(Layered::Wall).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_hatch_alone_does_not_store_the_typical_conductivity() {
+        let mut m = Model::open(":memory:").unwrap();
+        physics::write_materials(&mut m, &[("concrete".into(), None, Some("dots".into()))]).unwrap();
+        let s = m.material_rows().unwrap().remove(0).spec;
+        assert_eq!((s.hatch.as_str(), s.conductivity), ("dots", None));
+    }
+
+    #[test]
+    fn floor_types_are_edited_reordered_and_copied_here_too() {
+        let mut ed = test_editor();
+        let mut d = floor_draft(&ed);
+        let n = d.rows.len();
+        assert!(d.add(None));
+        d.rows[n].material = "Zz top".into();
+        assert!(d.move_to(n, 0));
+        d.rows[0].function = LayerFn::Finish2;
+        let before = ed.undo_depth();
+        assert!(apply(&mut ed, &mut d, false), "{:?}", d.error);
+        let got = ed.model.slab_type_layers_full(d.id).unwrap();
+        assert_eq!((got.len(), got[0].material.as_str(), got[0].function), (n + 1, "Zz top", LayerFn::Finish2));
+        assert!(got.iter().all(|l| !l.guessed));
+        let nid = duplicate_type(&mut ed, &floor_draft(&ed), false).unwrap();
+        assert_eq!(ed.model.slab_type_layers_full(nid).unwrap(), got);
+        ed.undo();
+        ed.undo();
+        assert_eq!(ed.undo_depth(), before);
+        assert_eq!(ed.model.slab_type_layers_full(d.id).unwrap().len(), n);
     }
 
     #[test]

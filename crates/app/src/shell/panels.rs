@@ -37,6 +37,8 @@ pub(crate) mod type_dialog;
 pub(crate) mod type_items;
 #[path = "type_library.rs"]
 pub(crate) mod type_library;
+#[path = "type_physics.rs"]
+mod type_physics;
 #[path = "wall_type_editor.rs"]
 pub(crate) mod wall_type_editor;
 use ddc_ui::widgets::type_pick::{Pick, TypePick};
@@ -2691,8 +2693,8 @@ fn level_menu(
 
 /// Open the type dialog for `id`.
 pub(crate) fn with_type_dialog(ed: &Editor, fam: type_dialog::Fam, id: i64) {
-    if fam == type_dialog::Fam::Wall {
-        wall_type_editor::open(&ed.model, id, ed.tool.units);
+    if let Some(kind) = fam.layered_kind() {
+        wall_type_editor::open_of(&ed.model, kind, id, ed.tool.units);
         return;
     }
     let mut d = type_dialog::TypeDraft::load(&ed.model, fam, id, ed.tool.units);

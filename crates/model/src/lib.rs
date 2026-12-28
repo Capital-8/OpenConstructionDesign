@@ -493,6 +493,7 @@ mod qa_misc_tests;
 mod topic_clip;
 mod topics;
 pub mod markup;
+pub mod type_facts;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
