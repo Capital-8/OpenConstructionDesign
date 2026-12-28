@@ -917,9 +917,13 @@ impl PlanView {
         if let Some(r) = crop {
             self.crop.paint(&full, r, t);
         }
-        let painter = match crop {
-            Some(r) => full.with_clip_rect(r.intersect(rect)),
-            None => full,
+        // dimensions, tags, axes and notes may reach past it by the annotation crop
+        let (painter, notes) = match crop {
+            Some(r) => {
+                let past = self.crop.annotation_rect(ed, ddc_model::ViewKey::Plan(ed.level), r, self.scale);
+                (full.with_clip_rect(r.intersect(rect)), full.with_clip_rect(past.intersect(rect)))
+            }
+            None => (full.clone(), full),
         };
         let ov = t.ov();
         // grid: fine and coarse (×10), X/Y axes through the origin
@@ -1758,9 +1762,9 @@ impl PlanView {
         crate::loads_ui::paint_plan(&painter, ed, &self.b.vis, &to_s);
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
-        crate::annot_text::draw_regions(&painter, rect, ed, t, &to_s, ddc_model::AnnoView::Plan(ed.level));
-        crate::tools::paint_layer(&painter, ed, t, &to_s);
-        self.room_boxes = room_labels(&painter, ed, t, &to_s, s, &arrows)
+        crate::annot_text::draw_regions(&notes, rect, ed, t, &to_s, ddc_model::AnnoView::Plan(ed.level));
+        crate::tools::paint_layer(&notes, ed, t, &to_s);
+        self.room_boxes = room_labels(&notes, ed, t, &to_s, s, &arrows)
             .into_iter()
             .map(|(id, r)| {
                 let (a, b) = (to_w(r.left_top()), to_w(r.right_bottom()));
@@ -1920,7 +1924,7 @@ impl PlanView {
         crate::ai::preview::paint_plan(&painter, rect, ed, t, &to_s);
         crate::solid_tools::paint(ui, &painter, rect, ed, t, &to_s);
         let anno_view = ddc_model::AnnoView::Plan(ed.level);
-        crate::annot_text::draw(ui, &painter, rect, ed, t, &to_s, anno_view);
+        crate::annot_text::draw(ui, &notes, rect, ed, t, &to_s, anno_view);
         warn_markers(&painter, ed, &self.warn_walls, to_s, ov);
         for (lo, hi, role) in &self.clash_marks {
             let col = [ov.warning, ov.selection, ov.error][(*role).min(2) as usize];
@@ -1974,8 +1978,8 @@ impl PlanView {
         crate::area_plan_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         crate::area_scheme_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         self.b.draw(ui, &painter, ed, &to_s, rect, t);
-        crate::modify_tools::dims::draw_selected(&painter, ed, &self.dims, &to_s, t);
-        crate::modify_tools::tag_hand::draw_selected(&painter, ed, &self.tag_sel, &to_s, t);
+        crate::modify_tools::dims::draw_selected(&notes, ed, &self.dims, &to_s, t);
+        crate::modify_tools::tag_hand::draw_selected(&notes, ed, &self.tag_sel, &to_s, t);
         let r = 8.0 / self.scale;
         crate::modify_tools::tag_hand::menu(ui, ed, &mut self.tag_sel, &mut self.dims, &mut self.ann_menu, r);
         crate::tools::options(ui, rect, ed, t);

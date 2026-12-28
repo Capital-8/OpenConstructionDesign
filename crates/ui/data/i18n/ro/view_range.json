@@ -17,5 +17,8 @@
  "view_range.crop.small": "O regiune de decupare are cel puțin 0,1 m pe latură",
  "view_range.far": "Decupare îndepărtată",
  "view_range.far.hint": "Dincolo de adâncimea vederii nu se desenează nimic, nici pe planșe și la tipărire.",
- "view_range.far.err": "Adâncimea vederii este o lungime mai mare decât zero"
+ "view_range.far.err": "Adâncimea vederii este o lungime mai mare decât zero",
+ "view_range.anno": "Adnotări în afara decupării",
+ "view_range.anno.hint": "Cât pot ieși cotele, etichetele, axele și notele din regiunea de decupare, în mm pe hârtie. Gol: se termină odată cu ea.",
+ "view_range.anno.err": "Introduceți între 0 și 200 mm"
 }

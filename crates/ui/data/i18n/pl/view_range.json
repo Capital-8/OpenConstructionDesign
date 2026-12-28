@@ -17,5 +17,8 @@
  "view_range.crop.small": "Obszar kadrowania ma co najmniej 0,1 m boku",
  "view_range.far": "Dalekie przycięcie",
  "view_range.far.hint": "Poza głębokością widoku nic nie jest rysowane, także na arkuszach i wydrukach.",
- "view_range.far.err": "Głębokość widoku to długość większa od zera"
+ "view_range.far.err": "Głębokość widoku to długość większa od zera",
+ "view_range.anno": "Opisy poza kadrem",
+ "view_range.anno.hint": "Jak daleko wymiary, etykiety, osie i uwagi mogą wychodzić poza obszar kadrowania, w mm na papierze. Puste: kończą się razem z nim.",
+ "view_range.anno.err": "Podaj od 0 do 200 mm"
 }

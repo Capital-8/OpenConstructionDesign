@@ -55,8 +55,12 @@ pub fn view_foot(
     let pens = super::sheet_pens(m, s)?.0;
     let (shows, marks) = marks_on(m, s, v, ctx)?;
     let mut f = footprint(d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks, crop)?;
-    f.l += more;
-    f.b += more;
+    // annotations may stand past the crop
+    let past = if crop.is_some() { super::set::annotation_crop(m, &v.view)? } else { 0.0 };
+    f.l += more + past;
+    f.b += more + past;
+    f.r += past;
+    f.t += past;
     Ok(f)
 }
 

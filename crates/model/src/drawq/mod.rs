@@ -417,6 +417,32 @@ impl Model {
         let val = crop.map(|b| serde_json::json!(b));
         self.op("drawq_style", move |db| Ok(((), 0, put(db, &key, val.as_ref())?)))
     }
+
+    /// The annotation crop of a view: how far, in mm of paper, dimensions, tags, axes, levels and
+    /// notes reach past its crop region. `None`: they end at the region, as the model does.
+    pub fn annotation_crop(&self, v: ViewKey) -> Result<Option<f64>, Error> {
+        Ok(get(&self.db, &anno_crop_key(v))?.and_then(|j| j.as_f64()))
+    }
+
+    /// Sets (with `None` clears) the annotation crop of a plan or section, one undo step.
+    pub fn set_annotation_crop(&mut self, v: ViewKey, mm: Option<f64>) -> Result<(), Error> {
+        if v == ViewKey::ThreeD {
+            return Err(Error::Invalid("a 3D view has no crop region".into()));
+        }
+        if mm.is_some_and(|x| !(x.is_finite() && (0.0..=MAX_ANNO_CROP).contains(&x))) {
+            return Err(Error::Invalid("the annotation crop is 0 to 200 mm on paper".into()));
+        }
+        let (key, val) = (anno_crop_key(v), mm.map(|x| serde_json::json!(x)));
+        self.op("drawq_style", move |db| Ok(((), 0, put(db, &key, val.as_ref())?)))
+    }
+}
+
+/// Largest annotation crop, mm on paper.
+pub const MAX_ANNO_CROP: f64 = 200.0;
+
+fn anno_crop_key(v: ViewKey) -> String {
+    let (k, r) = v.parts();
+    format!("acrop:{k}:{r}")
 }
 
 /// Smallest side of a crop region, m.
@@ -665,6 +691,21 @@ mod tests {
         let v = m.plan_view_ranged(lv, vec![]).unwrap();
         assert!(classes(&v, ids[1]).is_empty());
         assert!(!classes(&v, ids[0]).is_empty() || v.count(|p| matches!(p, ViewPrim::Cut { .. })) > 0);
+    }
+
+    #[test]
+    fn an_annotation_crop_is_stored_per_view_and_undone_in_one_step() {
+        let mut m = Model::open(":memory:").unwrap();
+        let v = ViewKey::Plan(m.add_level("L", 0.0).unwrap());
+        assert_eq!(m.annotation_crop(v).unwrap(), None, "a file without one keeps its look");
+        m.set_annotation_crop(v, Some(15.0)).unwrap();
+        assert_eq!(m.annotation_crop(v).unwrap(), Some(15.0));
+        m.undo().unwrap();
+        assert_eq!(m.annotation_crop(v).unwrap(), None);
+        for bad in [-1.0, f64::NAN, MAX_ANNO_CROP + 1.0] {
+            assert!(m.set_annotation_crop(v, Some(bad)).is_err(), "{bad}");
+        }
+        assert!(m.set_annotation_crop(ViewKey::ThreeD, Some(5.0)).is_err());
     }
 
     #[test]
