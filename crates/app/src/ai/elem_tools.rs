@@ -238,6 +238,9 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if let (true, Ok(q)) = (f.table == "comp", m.component_quantities(id)) {
         o.put("volume_m3", &fmt::qty(q.volume));
     }
+    if let Some(t) = reveal_not_built(m, f.table, id) {
+        o.put("reveal_not_built", &json!(t));
+    }
     if let Some(v) = boolean_facts(m, f.table, id) {
         o.put("boolean", &v);
     }
@@ -380,6 +383,9 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(t) = runs.and_then(|b| super::mep_net_tools::runs_changed_too(&c.ed.model, &b, id)) {
         done.reply.text = with_field(&done.reply.text, "connected", &t);
     }
+    if let Some(t) = reveal_not_built(&c.ed.model, f.table, id) {
+        done.reply.text = with_json(&done.reply.text, "reveal_not_built", &json!(t));
+    }
     Ok(done)
 }
 
@@ -432,6 +438,12 @@ fn library_family(c: &Core, table: &str, id: i64, name: &str) -> Option<String> 
 
 /// Choices of a nested part `elem_describe` lists.
 const NEST_CHOICES: usize = 20;
+
+/// Why the hole stays square although the opening is given an overlap or its wall returns layers.
+fn reveal_not_built(m: &ddc_model::Model, table: &str, id: i64) -> Option<String> {
+    let r = (table == "opening").then(|| m.opening_reveal_refusal(id).ok()).flatten()??;
+    Some(crate::opening_reveal_ui::why(r))
+}
 
 /// `elem_set` of `nest:<part>`: that nested part shows `value` (`Family` or `Family:Type`) on this
 /// element only; empty takes the swap back.

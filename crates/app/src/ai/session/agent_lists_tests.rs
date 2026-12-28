@@ -396,3 +396,30 @@ fn a_run_given_another_system_says_which_runs_went_with_it() {
     let o = PureRun::of_editor(&fx.ed, "run_steep").call("elem_set", &json!({"title": "t", "ref": target, "name": "end_elevation", "value": "-20"}));
     assert!(o.is_error && !o.text.contains("mep.err."), "{}", o.text);
 }
+
+#[test]
+fn a_reveal_the_wall_cannot_build_says_why_in_the_answer() {
+    let mut fx = fixture();
+    let m = &mut fx.ed.model;
+    let level = m.add_level("Agent R", 80.0).unwrap();
+    let layer = |t: f64| ddc_model::LayerSpec { material: "Brick".into(), thickness: t };
+    let wall_type = m.add_wall_type("Agent clad", &[layer(0.1), layer(0.2)]).unwrap();
+    let mut wall = |a, b| {
+        m.add_wall(&ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap()
+    };
+    let w = wall((0.0, 0.0), (8.0, 0.0));
+    wall((0.0, 0.0), (0.0, 5.0));
+    let hole = |along: f64| ddc_model::OpeningSpec { along, width: 1.0, sill: 0.9, height: 1.5, kind: "window".into() };
+    let (near, far) = (m.add_opening(w, &hole(0.17)).unwrap(), m.add_opening(w, &hole(4.0)).unwrap());
+    let mut r = PureRun::of_editor(&fx.ed, "reveal");
+    let mut set = |id: i64, v: &str| r.call("elem_set", &json!({"title": "t", "ref": format!("opening:{id}"), "name": "reveal", "value": v}));
+    let o = set(far, "outer 0.1 0.03 0.03 0.03 0.03");
+    assert!(!o.is_error && !o.text.contains("reveal_not_built"), "{}", o.text);
+    let o = set(near, "outer 0.1 0.03 0.03 0.03 0.03");
+    assert!(!o.is_error && o.text.contains("reveal_not_built"), "{}", o.text);
+    // a text that is no reveal gets an example with the unit
+    let o = set(far, "outer 0.1");
+    assert!(o.is_error && o.text.contains("in m, as"), "{}", o.text);
+    let o = r.call("elem_describe", &json!({"ref": format!("opening:{near}")}));
+    assert!(o.text.contains("reveal_not_built"), "{}", o.text);
+}
