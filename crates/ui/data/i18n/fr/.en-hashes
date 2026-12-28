@@ -6449,5 +6449,12 @@
 "cmd.app.show_log": "4e3fd0b3",
 "cmd.app.show_log.desc": "b08653db",
 "report.ended.notice": "01ca7aeb",
-"dlg.dw.browser": "f03b872e"
+"dlg.dw.browser": "f03b872e",
+"cmd.arch.wall_room.desc": "26760486",
+"cmd.mep.check_system.desc": "73de95d0",
+"cmd.mep.system.desc": "73de95d0",
+"cmd.mgr.level_delete.desc": "6a342349",
+"cmd.mgr.level_rename.desc": "b02982bd",
+"cmd.mod.reveal.desc": "f33348b7",
+"cmd.str.at_grids.desc": "e1d68e38"
 }

@@ -2855,7 +2855,7 @@
 "cmd.mgr.grid": "76ba2310",
 "cmd.mgr.grid.desc": "cdda1ad0",
 "cmd.str.at_grids": "b399fc5d",
-"cmd.str.at_grids.desc": "04164322",
+"cmd.str.at_grids.desc": "e1d68e38",
 "cmd.str.grid": "76ba2310",
 "cmd.str.grid.desc": "4a5b55c1",
 "cmd.view.drawing_set.desc": "0408455f",
@@ -3069,5 +3069,11 @@
 "cmd_noeffect.isolated": "1083083e",
 "cmd_noeffect.filtered": "4b980c60",
 "cmd_noeffect.skip_pinned": "b54bc24e",
-"whereis.ann.region": "98cc366e"
+"whereis.ann.region": "98cc366e",
+"cmd.arch.wall_room.desc": "26760486",
+"cmd.mod.reveal.desc": "f33348b7",
+"cmd.mgr.level_delete.desc": "6a342349",
+"cmd.mgr.level_rename.desc": "b02982bd",
+"cmd.mep.system.desc": "73de95d0",
+"cmd.mep.check_system.desc": "73de95d0"
 }

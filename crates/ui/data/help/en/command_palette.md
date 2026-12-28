@@ -19,7 +19,6 @@ The `Ctrl+K` palette finds everything: commands, views, levels, elements, parame
 - `Ctrl+Shift+K` - "Where is..."
 - `Ctrl+F` - find text
 - `Ctrl+H` - find and replace text
-- `Ctrl+P` - go to view
 
 ## tips
 - The palette also lists elements, views, levels and saved project filters.

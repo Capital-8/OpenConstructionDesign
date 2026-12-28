@@ -4,7 +4,7 @@
 @commands mass.extrude mass.revolve mass.sweep mass.blend mass.swept_blend mass.void mass.push_pull mass.fillet mass.chamfer mass.shell mass.offset mass.split_face mass.push_region mass.draft mass.paint
 @see mass_booleans mass_by_face views_3d
 
-「フォーム」タブは、コンセプトのボリューム設計用です。フォームは安定した面を持つソリッドで、後からその面の上に壁、床、屋根、カーテンウォールを作成します。
+「マッシング」タブは、コンセプトのボリューム設計用です。フォームは安定した面を持つソリッドで、後からその面の上に壁、床、屋根、カーテンウォールを作成します。
 
 ## steps
 1. [[cmd:mass.extrude]] を実行し、平面で輪郭の点をクリックします。`Enter` で輪郭を閉じ、高さを入力します。その他の方法:[[cmd:mass.revolve]](中心、半径、高さ)、[[cmd:mass.sweep]](パス、断面サイズ)、[[cmd:mass.blend]]、[[cmd:mass.swept_blend]]。

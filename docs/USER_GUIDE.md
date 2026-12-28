@@ -23,12 +23,12 @@ command palette (**Ctrl+K**). **F1** opens help. Press **Esc** twice to leave an
 ## Levels, grids and reference planes
 
 1. **Architecture → Level** (or **Manage → New level**) adds a level by elevation. Rename or
-   delete it with **Manage → Edit level / Delete level**.
+   delete it by right-clicking the level in the project browser (**Edit level…**, **Delete level**).
 2. **Ctrl+PageUp / Ctrl+PageDown** moves the plan view one level up or down; **Ctrl+1**
    opens the plan of the current level.
 3. **Architecture → Grid** and **Reference plane** create datums that walls, columns and
    dimensions can snap and lock to.
-4. **Manage → Coordinates and georeference** sets the project's survey position.
+4. **Manage → Project information** (Coordinates and north) sets the project's survey position.
 
 ## Walls, floors, roofs and other building elements
 
@@ -41,7 +41,7 @@ command palette (**Ctrl+K**). **F1** opens help. Press **Esc** twice to leave an
   floors support sloped tops and shape editing. **Shaft opening** cuts through several floors.
 - **Curtain wall:** draw like a wall, then edit the grid, panels and mullions.
 - **Stair / Railing / Ramp**, **Room / Room separator / Zone**, and **Component** for
-  furniture and equipment from the library (**Manage → Library / Load family**).
+  furniture and equipment from the library (**Manage → Library**).
 - Select an element to edit its parameters in **Properties** (**Ctrl+Alt+P**) or drag its
   grips. The **Modify** tab moves, copies, rotates, mirrors, arrays, offsets, trims, splits
   and aligns.
@@ -65,7 +65,7 @@ command palette (**Ctrl+K**). **F1** opens help. Press **Esc** twice to leave an
 - Draw runs point by point; fittings (elbows, tees, crosses, transitions, caps) are derived
   from the network automatically.
 - **Create system** groups runs and components; **Connect into** joins a run to another run
-  or a component; **Auto-route** proposes a route; **Check system** reports open ends and
+  or a component; **Auto-route** proposes a route; **System browser** reports open ends and
   inconsistencies.
 
 ## Views, annotation and sheets
@@ -122,7 +122,7 @@ Apply.
 
 ## Scripting
 
-- **Manage → Scripts and nodes** manages edit scripts (JSON). **Preview** shows what a
+- **Manage → Scripts** manages edit scripts (JSON). **Preview** shows what a
   script would create, change and delete; **Run** applies it as one undo step.
 - **Manage → Record actions to script**: start, edit, stop. The recorded edits become a
   reusable script.

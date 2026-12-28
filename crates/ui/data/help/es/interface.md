@@ -13,7 +13,7 @@ Las vistas se abren en pestañas sobre el lienzo. [[cmd:view.goto]] lista todas 
 ## steps
 1. El navegador de proyecto muestra el árbol de niveles, secciones, alzados, hojas y tablas de planificación. Un doble clic abre una vista en una pestaña.
    En la fila de una vista o nivel, `Enter` la abre, `F2` la renombra y `Del` la elimina (un paso de deshacer); los mismos comandos están en el menú contextual de la fila y en la paleta.
-2. En la cinta elige una pestaña ("Arquitectura", "Estructura", "Formas", "Datos", ...) y una herramienta. Al seleccionar un elemento aparece la pestaña "Modificar | categoría".
+2. En la cinta elige una pestaña ("Arquitectura", "Estructura", "Volúmenes", "Datos", ...) y una herramienta. Al seleccionar un elemento aparece la pestaña "Modificar | categoría".
 3. El panel de propiedades muestra los parámetros y el tipo de la selección.
 4. La barra de estado muestra la indicación de la herramienta activa (pasos y teclas); los números escritos aparecen junto al cursor.
 5. La barra de estado también muestra el estado del autoguardado y el contador de advertencias.
