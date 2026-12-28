@@ -534,7 +534,8 @@ impl Viewport {
         {
             let letters = ui.input(|i| i.pointer.secondary_down());
             let arrows = self.highlight.is_none();
-            let axes = ui.input(|i| crate::nav_scheme::move_axes(i, letters));
+            let placed = crate::nav_keys::placed_down(ui.ctx());
+            let axes = ui.input(|i| crate::nav_scheme::move_axes(i, &placed, letters));
             let axes = if arrows || letters { axes } else { (0.0, 0.0, 0.0) };
             if axes != (0.0, 0.0, 0.0) {
                 let dt = ui.input(|i| i.stable_dt);

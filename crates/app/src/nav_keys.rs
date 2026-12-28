@@ -122,6 +122,46 @@ fn sign(t: &str) -> bool {
     matches!(t, "+" | "-" | "=" | "\u{2212}" | "\u{2013}" | "\u{2260}" | "\u{b1}")
 }
 
+/// Keys that are down, by their place on the keyboard: WASD stays one cluster on AZERTY, where
+/// the logical keys of those places are ZQSD. Call it in every pass that reads them.
+#[derive(Clone, Default)]
+struct Placed {
+    pass: u64,
+    down: std::collections::HashSet<Key>,
+}
+
+pub fn placed_down(ctx: &egui::Context) -> std::collections::HashSet<Key> {
+    let pass = ctx.cumulative_pass_nr();
+    let id = Id::new("ddc.nav.placed");
+    let mut st = ctx.data(|d| d.get_temp::<Placed>(id)).unwrap_or_default();
+    if st.pass != pass {
+        st.pass = pass;
+        ctx.input(|i| {
+            for e in &i.events {
+                if let Event::Key { key, physical_key, pressed, .. } = e {
+                    let k = physical_key.unwrap_or(*key);
+                    if *pressed {
+                        st.down.insert(k);
+                    } else {
+                        st.down.remove(&k);
+                    }
+                }
+            }
+            // egui lets every key go when the window loses the focus
+            if i.keys_down.is_empty() {
+                st.down.clear();
+            }
+        });
+        ctx.data_mut(|d| d.insert_temp(id, st.clone()));
+    }
+    st.down
+}
+
+/// A press in this pass of the key at the place of `at`.
+pub fn placed_pressed(i: &egui::InputState, at: Key) -> bool {
+    i.events.iter().any(|e| matches!(e, Event::Key { key, physical_key, pressed: true, .. } if physical_key.unwrap_or(*key) == at))
+}
+
 /// The command a key press belongs to: its direction and whether the chord is a plain key.
 fn chord(app: &EditorApp, key: Key, m: Modifiers) -> Option<(f32, bool)> {
     // "+" needs Shift on many keyboards
@@ -410,5 +450,29 @@ pub mod pinch {
         assert_eq!([m.of(0, 1), m.of(0, 2)], [false, false], "the second event waits");
         m.settle(0);
         assert!(m.of(0, 1), "a held event keeps its mark");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn walk_keys_are_taken_by_place() {
+        let ctx = egui::Context::default();
+        let ev = |pressed| Event::Key {
+            key: Key::Z,
+            physical_key: Some(Key::W),
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        let mut seen = vec![];
+        for events in [vec![ev(true)], vec![], vec![ev(false)]] {
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                seen.push(placed_down(c).contains(&Key::W));
+            });
+        }
+        assert_eq!(seen, [true, true, false]);
     }
 }
