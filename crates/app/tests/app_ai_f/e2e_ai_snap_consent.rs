@@ -160,3 +160,77 @@ fn snap_consent_of_the_chat_holds_screenshots_not_asked_renders() {
         assert!(n > 0, "render_sheet with the box {allowed}: {n}");
     }
 }
+
+/// Walls in a project file with a saved yes, and a second connection to that file.
+fn walls_on_a_file(name: &str) -> (Editor, ddc_model::Model, std::path::PathBuf) {
+    let mut ed = walls();
+    let file = std::env::temp_dir().join(format!("ddc_snap_send_{name}_{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    ed.save_project_as(&file).unwrap();
+    let path = ed.model.sql().path().filter(|p| !p.is_empty()).expect("the project is a file").to_string();
+    let other = ddc_model::Model::open(&path).unwrap();
+    other.set_ai_policy("egress.snapshots", "1").unwrap();
+    (ed, other, file)
+}
+
+/// The window has not looked again since another one said no: its switch still says yes.
+#[test]
+fn snap_consent_is_asked_of_the_project_when_the_request_leaves() {
+    let shot = || ("view_snapshot", json!({"pose": {"top": true}, "max_px": 256}));
+    let cases = [
+        (shot(), "1", false, true),
+        (shot(), "0", false, false),
+        (shot(), "0", true, true),
+        (("define_family", shelf()), "1", false, true),
+        (("define_family", shelf()), "0", false, false),
+        (("render_plan", json!({})), "0", false, true),
+    ];
+    for (i, ((name, args), project, once, goes)) in cases.into_iter().enumerate() {
+        let (mut ed, other, file) = walls_on_a_file(&format!("chat{i}"));
+        let ok = || vec![Script::Text("done".to_string())];
+        let p = ScriptedProvider::new(vec![vec![tool(name, args)], ok(), ok(), ok()]);
+        let mut c = cfg(p.clone());
+        c.profile.images = true;
+        c.limits.self_checks = 1;
+        c.allow_snapshots.store(true, Ordering::Relaxed);
+        let mut s = start(&mut ed, c);
+        s.set_pictures_once(once);
+        other.set_ai_policy("egress.snapshots", project).unwrap();
+        turn(&mut s, &mut ed, "go", Mode::Propose);
+        assert_eq!(pictures(&p) > 0, goes, "{name}, project {project}, once {once}");
+        drop((s, ed, other));
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+/// The worker runs only when it is pumped, so the no comes after the call was queued.
+#[test]
+fn snap_consent_taken_back_while_an_agents_call_waits_holds_its_picture() {
+    let yes = |on: bool| ddc_app::ai::picture_consent::Answers::from([(ddc_app::ai::picture_consent::agent_key("agent"), on)]);
+    for case in ["kept", "project", "agent"] {
+        let (mut ed, other, file) = walls_on_a_file(case);
+        let c = cfg(ScriptedProvider::new(vec![]));
+        let mut s = UiSession::start_stepped(&ed, c, view_of(&ed)).unwrap();
+        assert!(s.wait_idle(&mut ed, WAIT));
+        s.set_agent_pictures(yes(true));
+        let (tx, rx) = mpsc::channel();
+        s.mcp(&ed, McpCall::new("agent", "render_3d", json!({}), tx));
+        match case {
+            "project" => other.set_ai_policy("egress.snapshots", "0").unwrap(),
+            "agent" => s.tell_agent_pictures(yes(false)),
+            _ => {}
+        }
+        let until = Instant::now() + WAIT;
+        let o = loop {
+            s.pump_core(&mut ed);
+            if let Ok(o) = rx.try_recv() {
+                break o;
+            }
+            assert!(Instant::now() < until, "no answer from the worker");
+        };
+        assert!(!o.is_error, "{case}: {}", o.text);
+        assert_eq!(!o.images.is_empty(), case == "kept", "{case}: {}", o.text);
+        drop((s, ed, other));
+        let _ = std::fs::remove_file(file);
+    }
+}
