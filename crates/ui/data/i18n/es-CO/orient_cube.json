@@ -54,7 +54,7 @@
  "orient_cube.wp.face": "Plano de trabajo",
  "orient_cube.wp.level": "{level} {offset}",
  "orient_cube.wp.level_plane": "Planta {level}",
- "orient_cube.wp.grid": "Rejilla {name}",
+ "orient_cube.wp.grid": "Eje {name}",
  "orient_cube.wp.now_named": "Plano con nombre «{name}»",
  "snap.work_plane": "Plano de trabajo"
 }

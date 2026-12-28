@@ -11,7 +11,7 @@
  "schm.f.round_digits": "el número de decimales de round debe ser un número entero",
  "schm.f.condition": "la condición de if debe ser un número o una comparación",
  "cmd.mgr.schedules": "Tablas del proyecto",
- "cmd.mgr.schedules.desc": "Abre las tablas de planificación del proyecto: varias categorías en una tabla, columnas de fórmula, ediciones de celda como borrador, exportación e importación XLSX.",
+ "cmd.mgr.schedules.desc": "Abre las tablas del proyecto: varias categorías en una tabla, columnas de fórmula, ediciones de celda como borrador, exportación e importación XLSX.",
  "schm.ui.title": "Tablas del proyecto",
  "schm.ui.schedule": "Tabla",
  "schm.ui.new": "Nueva",
