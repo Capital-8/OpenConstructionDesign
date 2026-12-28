@@ -4007,6 +4007,25 @@ fn closing_note_probe(lang: Lang) {
     }
 }
 
+fn close_job_probe(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let mut first = true;
+    let p = probe_id(modal_id("save.close_job"), |ctx| {
+        crate::project_ui::layout_close_job(&mut app, ctx, first);
+        first = false;
+    });
+    let tag = format!("save.close_job {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_narrow(&tag, &p);
+    let (mut first, mut shown) = (true, true);
+    pressed(egui::Key::Escape, |ctx| {
+        shown = crate::project_ui::layout_close_job(&mut app, ctx, first);
+        first = false;
+    });
+    assert!(!shown, "{tag}: Esc did not keep the window");
+}
+
 fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);
@@ -4155,6 +4174,7 @@ fn blocking_both(lang: Lang) {
 en_ru!(template_delete_both, template_delete_en, template_delete_ru);
 en_ru!(unsaved_ask, unsaved_ask_en, unsaved_ask_ru);
 en_ru!(closing_note_probe, closing_note_en, closing_note_ru);
+en_ru!(close_job_probe, close_job_en, close_job_ru);
 en_ru!(save_failed_all, save_failed_en, save_failed_ru);
 en_ru!(damaged_all, damaged_file_en, damaged_file_ru);
 en_ru!(changed_figures, changed_figures_en, changed_figures_ru);
