@@ -155,7 +155,7 @@
  "where.keys": "Tasten: {keys}",
  "where.show": "Anzeigen",
  "where.run": "Ausführen",
- "whereis.arch.floor": "Decke, Platte, Deckenplatte, Geschossdecke",
+ "whereis.arch.floor": "Decke, Platte, Deckenplatte, Geschossdecke, Boden, Fußboden",
  "whereis.arch.component": "Familie, Block, Objekt, Möbel, Objekt platzieren, Objekt einfügen",
  "whereis.arch.refplane": "Konstruktionslinie, Hilfslinie, Bezugslinie, Achslinie",
  "whereis.arch.room": "Raum, Fläche, Räumlichkeit, Raumkennzeichnung, Raumbegrenzung",

@@ -153,7 +153,7 @@
  "where.keys": "Tasti: {keys}",
  "where.show": "Mostra",
  "where.run": "Esegui",
- "whereis.arch.floor": "solaio, impalcato, piano del solaio",
+ "whereis.arch.floor": "solaio, impalcato, piano del solaio, pavimento",
  "whereis.arch.component": "famiglia, blocco, oggetto, arredo, inserisci oggetto",
  "whereis.arch.refplane": "linea di costruzione, linea guida, linea di riferimento, asse",
  "whereis.arch.room": "spazio, area, locale, etichetta locale, contorno locale",

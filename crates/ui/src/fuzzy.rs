@@ -108,6 +108,9 @@ pub fn best(query: &str, fields: &[&str]) -> Option<i32> {
     direct.max(swapped)
 }
 
+/// The comma of each script a synonym list is written in.
+const LIST_MARKS: [char; 4] = [',', '、', '，', '،'];
+
 /// Other names a person may type for command `id` (`whereis.<id>`, comma separated) in the UI
 /// language, English and Russian: the one vocabulary of the palette and "Where is...". The browser
 /// build takes only the catalogs it already holds: a synonym is not worth a download.
@@ -119,7 +122,7 @@ pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
         if t == k {
             continue;
         }
-        for w in t.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+        for w in t.split(LIST_MARKS).map(str::trim).filter(|w| !w.is_empty()) {
             if !v.iter().any(|x| x.eq_ignore_ascii_case(w)) {
                 v.push(w.to_string());
             }
@@ -209,6 +212,30 @@ mod tests {
         assert_eq!(vocabulary_langs(Lang::En, only_built_in), [Lang::En]);
         assert_eq!(vocabulary_langs(Lang::De, only_built_in), [Lang::De, Lang::En]);
         assert_eq!(vocabulary_langs(Lang::En, |_| true), [Lang::En, Lang::Ru]);
+    }
+
+    #[test]
+    fn roofs_and_floor_slabs_are_found_by_everyday_words() {
+        let top = |l: Lang, q: &str| rank(l, q).into_iter().take(3).collect::<Vec<_>>();
+        for (lang, word) in [
+            (Lang::En, "slab"),
+            (Lang::Es, "suelo"),
+            (Lang::Uk, "підлога"),
+            (Lang::Zh, "地板"),
+            (Lang::Pl, "podłoga"),
+        ] {
+            assert!(top(lang, word).iter().any(|c| c == "arch.floor"), "{lang:?} {word}: {:?}", top(lang, word));
+        }
+        for (lang, word, id) in [
+            (Lang::En, "gable", "arch.roof_gable"),
+            (Lang::De, "Walmdach", "arch.roof_hip"),
+            (Lang::Zh, "单坡屋顶", "arch.roof_shed"),
+        ] {
+            assert!(top(lang, word).iter().any(|c| c == id), "{lang:?} {word}: {:?}", top(lang, word));
+        }
+        for w in vocabulary(&Catalog::new(Lang::Ja), "arch.floor") {
+            assert!(!w.contains('、'), "{w}");
+        }
     }
 
     #[test]
