@@ -662,7 +662,7 @@ fn export_json(a: &mut EditorApp) {
     else {
         return;
     };
-    match std::fs::write(&p, js) {
+    match ddc_io::fsutil::replace_durably_bytes(&p, js.as_ref()) {
         Ok(()) => a.ed.say(
             Severity::Info,
             crate::tr("rebar.saved", &[("path", &p.display().to_string())]),

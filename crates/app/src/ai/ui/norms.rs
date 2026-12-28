@@ -707,7 +707,7 @@ impl ddc_io::requirements::ToCell for Cell {
 
 /// Findings with the pack in use; a partial pack is labelled `complete: false` in the file.
 pub fn write_json(rules: &[NormRule], findings: &[NormFinding], pack: Option<&NormPack>, path: &Path) -> Result<(), String> {
-    std::fs::write(path, findings_json_for(rules, findings, pack)).map_err(|e| e.to_string())
+    ddc_io::fsutil::replace_durably_bytes(path, findings_json_for(rules, findings, pack).as_ref())
 }
 
 /// Asks for a file name and writes the findings; false when the person cancelled.
