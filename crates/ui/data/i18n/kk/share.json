@@ -28,6 +28,7 @@
  "share.retry": "Қайталау",
  "share.copied": "Көшірілді",
  "share.failed": "Сурет жасалмады: {why}",
+ "share.not_ready": "Сурет әлі дайын емес",
  "share.clipboard_failed": "Көшірілмеді: {why}",
  "cmd.view3d.share": "Суретпен бөлісу…",
  "cmd.view3d.share.desc": "3D көріністі сақтауға немесе көшіруге дайын пішінде салады. Ештеңе жүктелмейді.",

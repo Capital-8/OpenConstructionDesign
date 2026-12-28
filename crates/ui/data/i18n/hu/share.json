@@ -28,6 +28,7 @@
  "share.retry": "Újra",
  "share.copied": "Másolva",
  "share.failed": "A kép nem készült el: {why}",
+ "share.not_ready": "A kép még nem készült el",
  "share.clipboard_failed": "Nem sikerült másolni: {why}",
  "cmd.view3d.share": "Kép megosztása…",
  "cmd.view3d.share.desc": "A 3D nézetet kész alakban rajzolja meg mentéshez vagy másoláshoz. Semmi sem kerül feltöltésre.",

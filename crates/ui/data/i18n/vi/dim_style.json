@@ -9,6 +9,7 @@
  "dim_style.unset": "Theo tiêu chuẩn bản vẽ",
  "dim_style.new": "Kiểu mới",
  "dim_style.delete": "Xóa kiểu",
+ "dim_style.delete_ask": "Xóa “{name}”? Số kích thước dùng kiểu này: {n}. Chúng sẽ lại theo tiêu chuẩn bản vẽ.",
  "dim_style.now": "Kích thước mới",
  "dim_style.now_tip": "Kiểu mà các kích thước mới sẽ nhận. Kiểu được tạo trong thuộc tính của một kích thước đã chọn.",
  "dim_style.chains": "Kích thước ngoài",

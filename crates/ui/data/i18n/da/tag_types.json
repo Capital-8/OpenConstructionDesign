@@ -7,6 +7,8 @@
  "tagt.usual": "Sædvanlig mærketekst",
  "tagt.default": "Nye mærker i kategorien får denne type",
  "tagt.used": "Mærker af denne type: {n}. En ændring ses i dem alle.",
+ "tagt.delete_ask": "Slet “{name}”? Mærker af denne type: {n}. De viser igen den indbyggede tekst.",
+ "tagt.builtin_hint": "Den indbyggede tekst kan ikke ændres. Opret en ny type til din egen tekst.",
  "tagt.line": "Linje {n}",
  "tagt.add_part": "Tilføj en parameter",
  "tagt.prefix": "Præfiks",

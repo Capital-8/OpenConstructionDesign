@@ -6,7 +6,7 @@
 use crate::editor::{Editor, OpFn};
 use crate::off_why::Why as _;
 use crate::status::Severity;
-use crate::ui_kit as kit;
+use crate::ui_kit::{self as kit, Unsaved as Choice};
 use ddc_model::{ParamType, Tag, TagCat, TagPart, TagSrc, TagType, TagUnit};
 use ddc_ui::theme::{control, space, Role};
 use ddc_ui::widgets::{self, Button, TextField};
@@ -20,6 +20,10 @@ const AFFIX_W: f32 = control::FIELD_MIN_W * 1.2;
 const UNIT_W: f32 = control::DROPDOWN_W * 0.7;
 /// Decimals offered.
 const MOST_DECIMALS: u8 = 4;
+/// Height a window may take, the part of it round the lines, and the least the lines get.
+const LINES_ROOM: f32 = 640.0;
+const LINES_ROUND: f32 = 260.0;
+const LINES_MIN: f32 = 120.0;
 
 thread_local! {
     static ST: RefCell<Option<Dlg>> = const { RefCell::new(None) };
@@ -40,6 +44,8 @@ pub(crate) struct Dlg {
     start: Option<TagType>,
     /// What waits for the answer about an edited draft.
     ask: Option<Next>,
+    /// Delete was pressed and waits for the answer.
+    ask_delete: bool,
 }
 
 /// A step that leaves the draft.
@@ -53,13 +59,6 @@ pub(crate) enum Next {
     New(bool),
     /// The window opened again on other tags.
     Open(Box<Dlg>),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Choice {
-    Keep,
-    Save,
-    Discard,
 }
 
 /// Opens the window for the selected tags (their first gives category and type), or for doors.
@@ -132,7 +131,7 @@ fn write<R: 'static>(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Resul
 impl Dlg {
     pub fn new(ed: &Editor, tags: &[Tag]) -> Self {
         let cat = tags.first().map_or(TagCat::Door, |t| t.cat);
-        let mut d = Dlg { model: ed.model.serial(), cat, ids: tags.iter().map(|t| t.id).collect(), draft: None, saved: None, start: None, ask: None };
+        let mut d = Dlg { model: ed.model.serial(), cat, ids: tags.iter().map(|t| t.id).collect(), draft: None, saved: None, start: None, ask: None, ask_delete: false };
         let types = ed.model.tag_types().unwrap_or_default();
         let kind = tags.first().and_then(|t| t.text.kind);
         d.choose(types.into_iter().find(|t| Some(t.id) == kind));
@@ -140,6 +139,7 @@ impl Dlg {
     }
 
     fn choose(&mut self, ty: Option<TagType>) {
+        self.ask_delete = false;
         self.saved = ty.clone();
         self.start = ty.clone();
         self.draft = ty;
@@ -207,6 +207,7 @@ impl Dlg {
             Some(t) => TagType { id: 0, name, default: false, ..t },
             None => TagType::starter(self.cat, &name),
         };
+        self.ask_delete = false;
         self.saved = None;
         self.start = Some(new.clone());
         self.draft = Some(new);
@@ -345,6 +346,7 @@ fn unit_label(u: TagUnit) -> String {
 
 enum Act {
     Save,
+    AskDelete(bool),
     Delete,
     Give(Vec<i64>),
     Leave(Next),
@@ -366,7 +368,10 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor) {
     if asked {
         // the window under the question takes no input, Esc included
         (opened, act) = (true, None);
-        if let Some(c) = question(ctx, &dlg, &types) {
+        let name = dlg.draft.as_ref().map(|d| d.name.trim()).filter(|n| !n.is_empty());
+        let title = name.map_or_else(|| t("tagt.title"), str::to_string);
+        let why = dlg.blocked(&types).map(t);
+        if let Some(c) = kit::ask_unsaved(ctx, "tag_types.ask", title, why.as_deref()) {
             match dlg.answer(ed, c) {
                 Ok(stay) => opened = stay,
                 Err(m) => ed.say(Severity::Refusal, m),
@@ -382,6 +387,10 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor) {
             Ok(())
         }
         Some(Act::Save) => dlg.save(ed),
+        Some(Act::AskDelete(on)) => {
+            dlg.ask_delete = on;
+            Ok(())
+        }
         Some(Act::Delete) => dlg.delete(ed),
         Some(Act::Give(ids)) => dlg.give(ed, ids).map(|n| ed.say(Severity::Info, crate::tr("tagt.given", &[("n", &n.to_string())]))),
         None => Ok(()),
@@ -392,32 +401,6 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor) {
     if opened {
         ST.with(|s| *s.borrow_mut() = Some(dlg));
     }
-}
-
-/// Keep editing, Save or Discard, as for an edited family.
-fn question(ctx: &egui::Context, dlg: &Dlg, types: &[TagType]) -> Option<Choice> {
-    let mut pick = None;
-    let m = kit::modal_dialog("tag_types.ask", ctx, |ui| {
-        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
-        let name = dlg.draft.as_ref().map(|d| d.name.trim()).filter(|n| !n.is_empty());
-        kit::modal_title(ui, name.map_or_else(|| t("tagt.title"), str::to_string));
-        let th = ddc_ui::theme::of(ui.ctx());
-        ui.label(egui::RichText::new(t("ai.status.tip.unsaved")).color(th.c("text.secondary")));
-        let why = dlg.blocked(types).map(t);
-        kit::dialog_footer(ui, |ui| {
-            if kit::primary_action(ui, t("profile_sketch.ask.keep"), None) {
-                pick = Some(Choice::Keep);
-            }
-            if kit::primary_click(ui, t("dlg.save"), why.as_deref()) {
-                pick = Some(Choice::Save);
-            }
-            if kit::confirm_danger_button(ui, t("profile_sketch.ask.discard_changes"), true).clicked() {
-                pick = Some(Choice::Discard);
-            }
-        });
-    });
-    // Esc or a click beside it keeps editing
-    pick.or_else(|| m.should_close().then_some(Choice::Keep))
 }
 
 fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Option<Act> {
@@ -453,9 +436,17 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
             act = Some(Act::Leave(Next::New(true)));
         }
     });
+    ui.add_space(space::SM);
     if let Some(d) = &mut dlg.draft {
-        ui.add_space(space::SM);
-        edit(ui, th, ed, d);
+        // the lines scroll, the buttons below them stay in reach
+        let room = (ui.ctx().screen_rect().height() * 0.9).min(LINES_ROOM) - LINES_ROUND;
+        egui::ScrollArea::vertical()
+            .id_salt("tagt.lines")
+            .max_height(room.max(LINES_MIN))
+            .auto_shrink([false, true])
+            .show(ui, |ui| edit(ui, th, ed, d));
+    } else {
+        kit::hint(ui, t("tagt.builtin_hint"));
     }
     ui.add_space(space::SM);
     // only a type the tags would really show can be given
@@ -479,14 +470,26 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
     });
     if dlg.draft.is_some() {
         let why = dlg.blocked(types).map(t);
-        let stored = dlg.saved.is_some();
+        let (stored, asking) = (dlg.saved.as_ref(), dlg.ask_delete);
+        if let (true, Some(s)) = (asking, stored) {
+            let n = ed.model.tag_type_usage(s.id).unwrap_or(0).to_string();
+            kit::warn_note(ui, crate::tr("tagt.delete_ask", &[("name", &s.name), ("n", &n)]));
+        }
         let (del, save) = kit::dialog_footer_split(
             ui,
-            |ui| stored && Button::danger_text(&t("annot_text.legend.delete")).show(ui, th).clicked(),
+            |ui| {
+                stored?;
+                if !asking {
+                    return kit::danger_button(ui, t("annot_text.legend.delete"), true).clicked().then_some(Act::AskDelete(true));
+                }
+                let yes = kit::confirm_danger_button(ui, t("annot_text.legend.delete"), true).clicked();
+                let no = Button::quiet(&t("sheet_tools.keep")).show(ui, th).clicked();
+                if yes { Some(Act::Delete) } else { no.then_some(Act::AskDelete(false)) }
+            },
             |ui| kit::primary_action(ui, t("dlg.save"), why.as_deref()),
         );
-        if del {
-            act = Some(Act::Delete);
+        if del.is_some() {
+            act = del;
         } else if save {
             act = Some(Act::Save);
         }
@@ -588,6 +591,19 @@ fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &
         widgets::close_button(ui, &t("annot_text.legend.remove")).clicked()
     })
     .inner
+}
+
+/// The window with a stored type of several lines, at the question before a delete.
+#[cfg(test)]
+pub(crate) fn open_asking(ed: &mut Editor) {
+    let mut d = Dlg::new(ed, &[]);
+    d.start(&[], false);
+    if let Some(t) = &mut d.draft {
+        t.rows.extend(TagSrc::of(d.cat).iter().map(|s| vec![TagPart::new(s.clone())]));
+    }
+    d.save(ed).expect("a new type is saved");
+    d.ask_delete = true;
+    ST.with(|s| *s.borrow_mut() = Some(d));
 }
 
 #[cfg(test)]

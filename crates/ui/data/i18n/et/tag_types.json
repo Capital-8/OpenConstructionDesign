@@ -7,6 +7,8 @@
  "tagt.usual": "Tavaline sildi tekst",
  "tagt.default": "Kategooria uued sildid saavad selle tüübi",
  "tagt.used": "Seda tüüpi silte: {n}. Muudatus on näha kõigis.",
+ "tagt.delete_ask": "Kas kustutada „{name}“? Seda tüüpi silte: {n}. Need näitavad taas sisseehitatud teksti.",
+ "tagt.builtin_hint": "Sisseehitatud teksti ei saa muuta. Oma teksti jaoks looge uus tüüp.",
  "tagt.line": "Rida {n}",
  "tagt.add_part": "Lisa parameeter",
  "tagt.prefix": "Eesliide",

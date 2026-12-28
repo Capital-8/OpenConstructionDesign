@@ -28,6 +28,7 @@
  "share.retry": "다시 시도",
  "share.copied": "복사했습니다",
  "share.failed": "그림을 만들 수 없습니다: {why}",
+ "share.not_ready": "그림이 아직 준비되지 않았습니다",
  "share.clipboard_failed": "복사하지 못했습니다: {why}",
  "cmd.view3d.share": "그림 공유…",
  "cmd.view3d.share.desc": "3D 뷰를 정해진 형태로 그려 저장하거나 복사합니다. 아무것도 업로드하지 않습니다.",

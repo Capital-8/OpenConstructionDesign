@@ -7964,6 +7964,78 @@ fn dwg_layers(lang: Lang) {
 
 en_ru!(dwg_layers, dwg_layers_en, dwg_layers_ru);
 
+/// A tag type of several lines at the question before its delete, on a screen of `screen` points.
+fn tag_types_on(lang: Lang, screen: (f32, f32)) {
+    use crate::modify_tools::tag_types_ui as win;
+    let mut app = app_neutral(lang);
+    win::open_asking(&mut app.ed);
+    let p = probe_on(dialog_id("tag_types"), screen, |ctx| win::show(ctx, &mut app.ed));
+    win::close();
+    let tag = format!("tag_types {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let cat = Catalog::new(lang);
+    for k in ["annot_text.legend.delete", "sheet_tools.keep", "dlg.save"] {
+        assert!(!button(&p, &tag, &cat.t(k)).clipped_out, "{tag}: {k} is out of reach");
+    }
+}
+
+fn tag_types(lang: Lang) {
+    tag_types_on(lang, SCREEN);
+}
+
+en_ru!(tag_types, tag_types_en, tag_types_ru);
+
+/// "Share picture" before there is a picture: the buttons that need one are off.
+fn share_picture_on(lang: Lang, screen: (f32, f32)) {
+    let mut app = app_neutral(lang);
+    crate::star::share::open_empty(&mut app);
+    let p = probe_on(dialog_id("share_picture"), screen, |ctx| crate::star::share::frame(&mut app, ctx));
+    let tag = format!("share_picture {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let cat = Catalog::new(lang);
+    for k in ["share.save", "share.copy_picture", "share.close"] {
+        assert!(!button(&p, &tag, &cat.t(k)).clipped_out, "{tag}: {k} is out of reach");
+    }
+}
+
+fn share_picture(lang: Lang) {
+    share_picture_on(lang, SCREEN);
+}
+
+en_ru!(share_picture, share_picture_en, share_picture_ru);
+
+/// The question over an edited layer table.
+fn dwg_layers_ask(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let mut w = crate::sheet_view::LayersWin::new(&app.ed, lang == Lang::Ru);
+    w.table.rows[0].name = "Mine".into();
+    assert!(w.close(), "an edited table does not close unasked");
+    crate::sheet_view::with(|s| s.layers = Some(w));
+    let id = egui::Id::new(("ddc.modal", "dwg_layers.ask"));
+    let p = probe_id(id, |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.layers = None);
+    let tag = format!("dwg_layers_ask {lang:?}");
+    let cat = Catalog::new(lang);
+    for k in ["profile_sketch.ask.keep", "dlg.save", "profile_sketch.ask.discard_changes"] {
+        assert!(!button(&p, &tag, &cat.t(k)).clipped_out, "{tag}: {k} is out of reach");
+    }
+}
+
+en_ru!(dwg_layers_ask, dwg_layers_ask_en, dwg_layers_ask_ru);
+
+/// Long German words on a laptop screen.
+#[test]
+fn new_windows_fit_a_laptop_in_german() {
+    const LAPTOP: (f32, f32) = (1366.0, 768.0);
+    tag_types_on(Lang::De, LAPTOP);
+    share_picture_on(Lang::De, LAPTOP);
+    dwg_layers(Lang::De);
+    dwg_layers_ask(Lang::De);
+    sheet_numbers(Lang::De);
+}
+
 /// Stamp template editor opened from the drawing set dialog: name, size, the cell list, the
 /// footer; nothing clipped, every control labelled, in the probe's language.
 fn stamp_template(lang: Lang) {

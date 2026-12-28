@@ -9,6 +9,7 @@
  "dim_style.unset": "製図規格に従う",
  "dim_style.new": "新しいスタイル",
  "dim_style.delete": "スタイルを削除",
+ "dim_style.delete_ask": "「{name}」を削除しますか？このスタイルの寸法: {n}。再び製図規格に従います。",
  "dim_style.now": "新しい寸法",
  "dim_style.now_tip": "新しい寸法に付くスタイルです。スタイルは選択した寸法のプロパティで作成します。",
  "dim_style.chains": "外側の寸法",

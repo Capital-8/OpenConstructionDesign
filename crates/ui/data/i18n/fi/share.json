@@ -28,6 +28,7 @@
  "share.retry": "Yritä uudelleen",
  "share.copied": "Kopioitu",
  "share.failed": "Kuvaa ei voitu tehdä: {why}",
+ "share.not_ready": "Kuva ei ole vielä valmis",
  "share.clipboard_failed": "Ei kopioitu: {why}",
  "cmd.view3d.share": "Jaa kuva…",
  "cmd.view3d.share.desc": "Piirtää 3D-näkymän valmiiseen muotoon tallennettavaksi tai kopioitavaksi. Mitään ei lähetetä.",

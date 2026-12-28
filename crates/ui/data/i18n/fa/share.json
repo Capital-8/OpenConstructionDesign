@@ -28,6 +28,7 @@
  "share.retry": "تلاش دوباره",
  "share.copied": "رونوشت شد",
  "share.failed": "تصویر ساخته نشد: {why}",
+ "share.not_ready": "تصویر هنوز آماده نیست",
  "share.clipboard_failed": "رونوشت نشد: {why}",
  "cmd.view3d.share": "هم‌رسانی تصویر…",
  "cmd.view3d.share.desc": "نمای سه‌بعدی را در قالبی آماده برای ذخیره یا رونوشت رسم می‌کند. چیزی بارگذاری نمی‌شود.",
