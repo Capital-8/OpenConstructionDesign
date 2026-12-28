@@ -181,6 +181,10 @@ pub(crate) fn write(db: &Connection, snaps: &mut Snapshots, takes: &[Take]) -> R
                 db.last_insert_rowid()
             }
         };
+        // rows written anew may take numbers below the watermark that were free
+        for part in ["issue_elem", "issue_doc"] {
+            snaps.push_front(&format!("DELETE FROM {part} WHERE issue=?1"), vec![Value::Integer(id)]);
+        }
         if !t.set.is_empty() {
             let cols: Vec<String> = t.set.iter().enumerate().map(|(n, (i, _))| format!("{}=?{}", FIELDS[*i], n + 2)).collect();
             let args = [Value::Integer(id)].into_iter().chain(t.set.iter().map(|x| x.1.clone()));
