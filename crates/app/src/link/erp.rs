@@ -26,6 +26,8 @@ pub enum Fail {
     Generate(String),
     Publish(String),
     Io(String),
+    /// A file could not be written; the old one is whole.
+    Disk(String),
     /// The revision (its number) is a converter model wrapped by the ERP: nothing to open or diff against.
     Imported(u32),
     /// The user pressed Cancel: nothing was kept (no half-written revision or model).
@@ -44,7 +46,7 @@ impl std::fmt::Display for Fail {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Fail::Link(e) => e.fmt(f),
-            Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) => f.write_str(m),
+            Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) | Fail::Disk(m) => f.write_str(m),
             Fail::Cancelled => f.write_str("cancelled"),
             Fail::WrongProject => f.write_str("not the project this link was made for"),
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
@@ -63,6 +65,11 @@ impl From<LinkError> for Fail {
 
 fn io(p: &Path, e: std::io::Error) -> Fail {
     Fail::Io(format!("{}: {e}", p.display()))
+}
+
+/// Writes a file of the work folder; on any failure the old one stays whole.
+fn put(p: &Path, bytes: &[u8]) -> Result<(), Fail> {
+    ddc_io::fsutil::replace_durably_bytes(p, bytes).map_err(|e| Fail::Disk(format!("{}: {e}", p.display())))
 }
 
 /// The work folder of one ERP project.
@@ -133,7 +140,7 @@ impl Session {
         let meta = json!({"schema": "ddc-link-work/1", "project_uid": uid, "erp_url": linked.erp.base, "project_id": linked.project_id,
                           "project_name": ctx.project.name});
         let p = work.join("link.json");
-        std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))?;
+        put(&p, &serde_json::to_vec_pretty(&meta).unwrap_or_default())?;
         let mut s = Session { linked, ctx, work, keeper: None, held_by: None, generated_from: None, revision: None };
         s.take_lock()?;
         Ok(s)
@@ -358,7 +365,7 @@ pub fn bind_work(work: &Path, uid: i64) -> Result<(), Fail> {
     let mut meta: Value = serde_json::from_slice(&std::fs::read(&p).map_err(|e| io(&p, e))?)
         .map_err(|e| Fail::Io(format!("{}: {e}", p.display())))?;
     meta["project_uid"] = json!(uid);
-    std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))
+    put(&p, &serde_json::to_vec_pretty(&meta).unwrap_or_default())
 }
 
 /// The work folder holding `file`, when `file` came from an ERP project.
@@ -390,7 +397,7 @@ fn fetch_model(s: &mut Session, revision_id: &str, c: &Arc<Progress>) -> Result<
         return Err(Fail::Link(LinkError::Protocol("model.ddc does not match its manifest hash".into())));
     }
     let out = s.work.join(format!("R{}.ddc", rev.number));
-    std::fs::write(&out, &bytes).map_err(|e| io(&out, e))?;
+    put(&out, &bytes)?;
     s.revision = Some(rev);
     Ok(out)
 }
@@ -400,7 +407,7 @@ fn generate(s: &mut Session) -> Result<PathBuf, Fail> {
     let brief = s.ctx.brief.clone().ok_or_else(|| Fail::Generate("the ERP project has no brief yet".into()))?;
     let v = brief["version"].as_i64().unwrap_or(0);
     let bp = s.work.join(format!("brief-v{v}.json"));
-    std::fs::write(&bp, serde_json::to_vec_pretty(&brief).unwrap_or_default()).map_err(|e| io(&bp, e))?;
+    put(&bp, &serde_json::to_vec_pretty(&brief).unwrap_or_default())?;
     let out = s.work.join(format!("generated-v{v}.ddc"));
     if out.exists() {
         std::fs::remove_file(&out).map_err(|e| io(&out, e))?;
@@ -590,7 +597,7 @@ impl PublishJob {
                 let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
                 let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source, unsure };
                 return Err(match super::queue::enqueue(&self.work, &out, &q) {
-                    Err(e) => io(&out, e),
+                    Err(e) => Fail::Disk(format!("{}: {e}", out.display())),
                     Ok(_) if stop => Fail::Cancelled,
                     Ok(_) if unsure => e.into(),
                     Ok(_) => Fail::Queued(rid),
@@ -637,7 +644,7 @@ impl PublishJob {
         m["files"] = json!([entry]);
         let entries = vec![("manifest.json".to_string(), serde_json::to_vec(&m).unwrap_or_default()), (path, bytes)];
         let zip = package::zip_bytes(&entries, &|_| false).map_err(Fail::Io)?;
-        std::fs::write(&stub, zip).map_err(|e| io(&stub, e))?;
+        put(&stub, &zip)?;
         Ok(stub)
     }
 }
@@ -682,6 +689,34 @@ pub(super) fn upload_tick(c: &Progress, replied: &std::cell::Cell<bool>, d: u64,
 #[cfg(test)]
 mod step_tests {
     use super::*;
+
+    /// A folder in the place of the side file, and on Linux a full disk: the old file stays whole.
+    #[test]
+    fn a_failed_write_keeps_the_old_work_file() {
+        let d = std::env::temp_dir().join(format!("ddc_erp_put_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("link.json");
+        let old = r#"{"project_uid": 1}"#;
+        std::fs::write(&p, old).unwrap();
+        let part = ddc_io::fsutil::part_path(&p);
+        let refused = || {
+            let e = bind_work(&d, 2);
+            assert!(matches!(&e, Err(Fail::Disk(m)) if m.contains("link.json")), "{e:?}");
+            assert_eq!(std::fs::read_to_string(&p).unwrap(), old);
+        };
+        std::fs::create_dir(&part).unwrap();
+        refused();
+        std::fs::remove_dir(&part).unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            std::os::unix::fs::symlink("/dev/full", &part).unwrap();
+            refused();
+        }
+        bind_work(&d, 2).unwrap();
+        assert_eq!(work_uid(&d), Some(2));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn only_a_package_the_erp_may_have_is_asked_about() {
