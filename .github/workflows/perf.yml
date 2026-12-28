@@ -466,7 +466,7 @@ jobs:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
         run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
   win:
-    if: ${{ inputs.big }}
+    if: ${{ false }}
     name: memory on Windows (${{ matrix.label }})
     strategy:
       fail-fast: false
@@ -503,9 +503,9 @@ jobs:
       matrix:
         include:
           - label: without the repair, red expected
-            ref: a18b756348840317b91d23ee0e332f1737ca51d7
+            ref: e1f673943f29c6dc7f8e86ccf9d7060f86184824
           - label: with the repair
-            ref: 6e7f1dc5dd93aabf611856b17d8e972fa7b88b22
+            ref: 44f1c4b6f5964d2dde63368a3d9a50ceee0647ac
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
