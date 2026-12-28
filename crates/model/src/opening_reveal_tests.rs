@@ -384,6 +384,47 @@ fn an_edit_measures_only_the_walls_around_it() {
     set_verify(false);
 }
 
+/// `n` walls far apart, each with a window that has a depth and an overlap.
+#[cfg(feature = "sql-count")]
+fn street(n: usize) -> (Model, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = wall_type(&mut m, "Clad", &LAYERS);
+    let wins = (0..n)
+        .map(|k| {
+            let y = 5.0 * k as f64;
+            let w = wall(&mut m, lv, wt, (0.0, y), (8.0, y));
+            let o = window(&mut m, w, 2.0);
+            m.set_opening_reveal(o, Some(&at_masonry(even(0.03)))).unwrap();
+            o
+        })
+        .collect();
+    m.count_sql().unwrap();
+    (m, wins)
+}
+
+#[cfg(feature = "sql-count")]
+#[test]
+fn an_edit_takes_the_same_statements_however_many_windows_have_a_rule() {
+    let taken = |n: usize| {
+        let (m, wins) = street(n);
+        crate::sql_count::take();
+        super::place_fills(&m.db).unwrap();
+        let place = crate::sql_count::take().statements;
+        m.db.execute("UPDATE opening SET reveal=NULL WHERE id=?1", [wins[1]]).unwrap();
+        crate::sql_count::take();
+        crate::host_voids::sync(&m.db).unwrap();
+        let sync = crate::sql_count::take().statements;
+        assert_eq!(m.host_cuts().unwrap().len(), n - 1);
+        let own: i64 = m.db.query_row("SELECT count(*) FROM host_cut_reveal", [], |r| r.get(0)).unwrap();
+        assert_eq!(own as usize, n - 1);
+        (place, sync)
+    };
+    let few = taken(3);
+    assert!(few.0 > 0 && few.1 > 0);
+    assert_eq!(taken(12), few);
+}
+
 #[test]
 fn filled_openings_without_a_rule_keep_their_figures_in_a_partial_pass() {
     use crate::regen::{set_verify, stats};
