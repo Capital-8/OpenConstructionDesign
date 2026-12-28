@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} sẽ bị xóa",
  "param_drop.undo": "Một lần Ctrl+Z sẽ khôi phục tất cả.",
  "param_drop.confirm": "Xóa giá trị và lưu",
- "param_drop.cancel": "Hủy"
+ "param_drop.cancel": "Hủy",
+ "param_drop.title_codes": "Xóa mã danh mục?",
+ "param_drop.intro_type": "Kiểu của {name} thay đổi nên các mục sau sẽ mất:",
+ "param_drop.code_line": "{category}: mã {code} sẽ bị xóa",
+ "param_drop.codes": "Mã danh mục: {n}",
+ "param_drop.confirm_codes": "Xóa và lưu"
 }

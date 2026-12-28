@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} fjernes",
  "param_drop.undo": "Ét Ctrl+Z henter dem alle tilbage.",
  "param_drop.confirm": "Fjern værdier og gem",
- "param_drop.cancel": "Annullér"
+ "param_drop.cancel": "Annullér",
+ "param_drop.title_codes": "Fjern kategorikoder?",
+ "param_drop.intro_type": "Typen af {name} ændres, så disse forsvinder:",
+ "param_drop.code_line": "{category}: koden {code} fjernes",
+ "param_drop.codes": "Kategorikoder: {n}",
+ "param_drop.confirm_codes": "Fjern og gem"
 }

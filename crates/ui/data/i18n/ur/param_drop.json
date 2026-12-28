@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} ہٹائی جائیں گی",
  "param_drop.undo": "ایک Ctrl+Z سب واپس لاتا ہے۔",
  "param_drop.confirm": "قدریں ہٹائیں اور محفوظ کریں",
- "param_drop.cancel": "منسوخ کریں"
+ "param_drop.cancel": "منسوخ کریں",
+ "param_drop.title_codes": "زمروں کے کوڈ ہٹائیں؟",
+ "param_drop.intro_type": "{name} کی قسم بدل رہی ہے، اس لیے یہ ہٹ جائیں گے:",
+ "param_drop.code_line": "{category}: کوڈ {code} ہٹا دیا جائے گا",
+ "param_drop.codes": "زمروں کے کوڈ: {n}",
+ "param_drop.confirm_codes": "ہٹائیں اور محفوظ کریں"
 }

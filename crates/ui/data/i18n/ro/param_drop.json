@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} vor fi eliminate",
  "param_drop.undo": "Un singur Ctrl+Z le readuce pe toate.",
  "param_drop.confirm": "Elimină valorile și salvează",
- "param_drop.cancel": "Anulează"
+ "param_drop.cancel": "Anulează",
+ "param_drop.title_codes": "Eliminați codurile de categorie?",
+ "param_drop.intro_type": "Tipul parametrului {name} se schimbă, de aceea dispar:",
+ "param_drop.code_line": "{category}: codul {code} va fi eliminat",
+ "param_drop.codes": "Coduri de categorie: {n}",
+ "param_drop.confirm_codes": "Elimină și salvează"
 }

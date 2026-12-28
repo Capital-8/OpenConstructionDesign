@@ -187,7 +187,7 @@ fn undo_that_in_a_read_only_turn_queues_nothing() {
 #[test]
 fn concrete_is_known_under_its_name_in_every_language() {
     for &l in ddc_ui::i18n::Lang::ALL {
-        let name = ddc_ui::Catalog::new(l).tr("mat.concrete").to_string();
+        let name = ddc_ui::Catalog::new(l).t("mat.concrete").to_string();
         assert!(ddc_model::names_concrete(&name), "{l:?}: {name}");
     }
 }

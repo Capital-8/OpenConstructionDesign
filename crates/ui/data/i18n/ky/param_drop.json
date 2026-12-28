@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} өчүрүлөт",
  "param_drop.undo": "Бир Ctrl+Z аларды баарын кайтарат.",
  "param_drop.confirm": "Маанилерди өчүрүп, сактоо",
- "param_drop.cancel": "Жокко чыгаруу"
+ "param_drop.cancel": "Жокко чыгаруу",
+ "param_drop.title_codes": "Категориялардын коддорун өчүрөсүзбү?",
+ "param_drop.intro_type": "{name} түрү өзгөрөт, ошондуктан булар өчүрүлөт:",
+ "param_drop.code_line": "{category}: {code} коду өчүрүлөт",
+ "param_drop.codes": "Категориялардын коддору: {n}",
+ "param_drop.confirm_codes": "Өчүрүп, сактоо"
 }
