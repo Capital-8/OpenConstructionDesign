@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Klistra in nyckeln: den går till systemets säkra lager",
  "ai.settings.key_remove": "Ta bort nyckeln",
  "ai.settings.key_store_failed": "Nyckeln kunde inte sparas i systemets säkra lager",
+ "ai.settings.key_delete_failed": "Nyckeln kunde inte tas bort från systemets säkra lager och finns kvar på den här datorn. Anslutningen ligger kvar i listan: försök igen",
  "ai.settings.key_held": "Den här nyckeln fanns i tjänsteadressen och det säkra lagret tog den inte. Den behålls bara till appen stängs och togs bort från filen på disken: efter en omstart måste du ange den igen. Spara försöker lagret igen",
  "ai.settings.profiles_archived": "Filen med sparade anslutningar kunde inte läsas. Den flyttades till {path} med nyckelliknande text maskerad; den kan fortfarande innehålla en nyckel, så ta bort den när du inte längre behöver den. Anslutningarna startar tomma: lägg till dem igen",
  "ai.settings.profiles_archived_raw": "Filen med sparade anslutningar kunde inte läsas. Den flyttades till {path}, men maskeringen av dess nycklar misslyckades: den kan innehålla nycklar i klartext, så ta bort den när du inte längre behöver den. Anslutningarna startar tomma: lägg till dem igen",

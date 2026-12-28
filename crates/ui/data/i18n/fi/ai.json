@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Liitä avain: se menee järjestelmän suojattuun tallennustilaan",
  "ai.settings.key_remove": "Poista avain",
  "ai.settings.key_store_failed": "Avainta ei voitu tallentaa järjestelmän suojattuun tallennustilaan",
+ "ai.settings.key_delete_failed": "Avainta ei voitu poistaa järjestelmän suojatusta tallennustilasta, ja se on edelleen tällä tietokoneella. Yhteys pysyy luettelossa: yritä uudelleen",
  "ai.settings.key_held": "Tämä avain oli palveluosoitteessa, eikä suojattu tallennus ottanut sitä vastaan. Se säilytetään vain sovelluksen sulkemiseen asti, ja se poistettiin tiedostosta levyllä: käynnistyksen jälkeen anna se uudelleen. Tallenna yrittää tallennusta uudelleen",
  "ai.settings.profiles_archived": "Tallennettujen yhteyksien tiedostoa ei voitu lukea. Se siirrettiin kohteeseen {path} avainta muistuttavat tekstit peitettyinä; se voi silti sisältää avaimen, joten poista se, kun et enää tarvitse sitä. Yhteydet alkavat tyhjinä: lisää ne uudelleen",
  "ai.settings.profiles_archived_raw": "Tallennettujen yhteyksien tiedostoa ei voitu lukea. Se siirrettiin kohteeseen {path}, mutta avainten peittäminen epäonnistui: se voi sisältää avaimia selkokielisinä, joten poista se, kun et enää tarvitse sitä. Yhteydet alkavat tyhjinä: lisää ne uudelleen",

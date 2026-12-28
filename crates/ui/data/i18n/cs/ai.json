@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Vložte klíč: uloží se do bezpečného úložiště systému",
  "ai.settings.key_remove": "Odebrat klíč",
  "ai.settings.key_store_failed": "Klíč nelze uložit do bezpečného úložiště systému",
+ "ai.settings.key_delete_failed": "Klíč nelze smazat z bezpečného úložiště systému a stále je v tomto počítači. Připojení zůstává v seznamu: zkuste to znovu",
  "ai.settings.key_held": "Tento klíč byl v adrese služby a bezpečné úložiště jej nepřijalo. Zůstane jen do zavření aplikace a ze souboru na disku byl odstraněn: po restartu jej zadejte znovu. Uložit zkusí úložiště znovu",
  "ai.settings.profiles_archived": "Soubor s uloženými připojeními nešel přečíst. Byl přesunut do {path} s maskovaným textem připomínajícím klíče; může stále obsahovat klíč, takže jej smažte, až nebude potřeba. Připojení začínají prázdná: přidejte je znovu",
  "ai.settings.profiles_archived_raw": "Soubor s uloženými připojeními nešel přečíst. Byl přesunut do {path}, ale maskování jeho klíčů selhalo: může obsahovat klíče v čisté podobě, takže jej smažte, až nebude potřeba. Připojení začínají prázdná: přidejte je znovu",

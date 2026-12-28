@@ -108,6 +108,8 @@ pub struct Settings {
     job: Option<Receiver<JobMsg>>,
     outcome: Option<Outcome>,
     save_error: Option<String>,
+    /// Id of the connection whose stored key could not be deleted.
+    key_left: Option<String>,
     local_only: bool,
     snapshots: bool,
     pictures: crate::ai::picture_consent::Answers,
@@ -314,6 +316,7 @@ impl Settings {
         self.currencies = connect::currencies();
         self.sel = sel.min(self.draft.len().saturating_sub(1));
         self.save_error = None;
+        self.key_left = None;
         self.local_only = connect::policy_flag(m, "egress.local_only", false);
         self.snapshots = connect::snapshots_on(m);
         self.auto_snap = connect::policy_flag(m, "ai.auto_snapshots", true);
@@ -561,6 +564,36 @@ impl Settings {
         self.key.clear();
         self.held.clear();
         Ok(())
+    }
+
+    /// Deletes the stored key of `p`; a refusal is kept for the note. A store that cannot be read
+    /// either holds back only a connection that may have a key in it.
+    fn drop_key(&mut self, store: &dyn SecretStore, p: &Profile) -> bool {
+        let gone = store.remove(&p.id).is_ok()
+            || match store.get(&p.id) {
+                Ok(k) => k.is_none(),
+                Err(_) => p.auth == AuthKind::None || !self.saved.contains(&p.id),
+            };
+        self.key_left = (!gone).then(|| p.id.clone());
+        gone
+    }
+
+    /// Takes the shown connection off the list, but only once its key has left the store.
+    fn remove_shown(&mut self, store: &dyn SecretStore) {
+        let Some(p) = self.draft.get(self.sel).cloned() else {
+            return;
+        };
+        if self.drop_key(store, &p) {
+            self.draft.remove(self.sel);
+            self.sel = self.sel.min(self.draft.len().saturating_sub(1));
+            self.load_form();
+        }
+    }
+
+    /// The note about a key that is still in the store, on its own connection only.
+    fn key_left_note(&self) -> Option<&'static str> {
+        let shown = self.draft.get(self.sel).map(|p| &p.id);
+        (self.key_left.is_some() && self.key_left.as_ref() == shown).then_some("ai.settings.key_delete_failed")
     }
 
     fn poll(&mut self) {
@@ -1281,9 +1314,9 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
         }
         keys::forget(ctx, headers_field_id());
     }
-    let id = p.id.clone();
+    let shown = p.clone();
     if forget_key {
-        s.key_stored = connect::store().remove(&id).is_err();
+        s.key_stored = !s.drop_key(&**connect::store(), &shown);
         s.key.clear();
         forget_key_field(ctx);
     }
@@ -1367,10 +1400,7 @@ fn connections(
             Button::danger(&gone_label).small()
         };
         if !s.draft.is_empty() && gone_btn.show(ui, th).clicked() {
-            let gone = s.draft.remove(s.sel);
-            let _ = connect::store().remove(&gone.id);
-            s.sel = s.sel.min(s.draft.len().saturating_sub(1));
-            s.load_form();
+            s.remove_shown(&**connect::store());
         }
     });
     if s.draft.is_empty() {
@@ -1439,6 +1469,9 @@ fn status_and_footer(
     }
     if let Some(e) = &s.save_error {
         kit::error_note(ui, th, e);
+    }
+    if let Some(k) = s.key_left_note() {
+        kit::error_note(ui, th, &cat.t(k));
     }
     if blocked.is_some() {
         kit::caption(ui, th, &block_reason);
@@ -2684,6 +2717,48 @@ mod tests {
             }
         }
         assert_eq!(held_note(false), None);
+    }
+
+    /// Holds a key and refuses to delete it.
+    struct KeepingStore(ddc_ai::MemoryStore);
+
+    impl SecretStore for KeepingStore {
+        fn get(&self, id: &str) -> Result<Option<Secret>, ddc_ai::SecretError> {
+            self.0.get(id)
+        }
+        fn set(&self, id: &str, k: Secret) -> Result<(), ddc_ai::SecretError> {
+            self.0.set(id, k)
+        }
+        fn remove(&self, _: &str) -> Result<(), ddc_ai::SecretError> {
+            Err(ddc_ai::SecretError::Store(format!("refused {FAKE_KEY}")))
+        }
+    }
+
+    #[test]
+    fn a_connection_whose_key_cannot_be_deleted_stays_and_says_so() {
+        let mut s = one_profile();
+        s.draft.push(connect::blank_profile("p2".into(), "y".into()));
+        s.saved = vec!["p1".into(), "p2".into()];
+        let keeping = KeepingStore(ddc_ai::MemoryStore::new());
+        keeping.set("p1", Secret::new(FAKE_KEY)).unwrap();
+        s.remove_shown(&keeping);
+        assert_eq!(s.draft.len(), 2, "the key is still stored, so the connection stays");
+        let note = s.key_left_note().expect("the refusal is told");
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
+            let t = ddc_ui::Catalog::new(lang).t(note);
+            assert!(t != note && !t.contains(FAKE_KEY));
+        }
+        // the note belongs to its own connection
+        s.sel = 1;
+        assert_eq!(s.key_left_note(), None);
+        // nothing is stored for the second one: a refusal does not hold it
+        s.remove_shown(&keeping);
+        assert_eq!(s.draft.len(), 1);
+        // the next try succeeds
+        s.sel = 0;
+        s.remove_shown(&keeping.0);
+        assert!(s.draft.is_empty() && s.key_left_note().is_none());
+        assert!(keeping.get("p1").unwrap().is_none());
     }
 
     #[test]

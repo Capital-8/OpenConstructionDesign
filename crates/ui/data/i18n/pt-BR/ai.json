@@ -181,6 +181,7 @@
  "ai.settings.key_hint": "Cole a chave: ela vai para o cofre seguro do sistema",
  "ai.settings.key_remove": "Remover a chave",
  "ai.settings.key_store_failed": "Não foi possível salvar a chave no cofre seguro do sistema",
+ "ai.settings.key_delete_failed": "Não foi possível excluir a chave do cofre seguro do sistema e ela continua neste computador. A conexão permanece na lista: tente novamente",
  "ai.settings.key_held": "Esta chave estava no endereço do serviço e o cofre seguro não a aceitou. Fica guardada apenas até a aplicação fechar e foi removida do arquivo no disco: após um reinício, introduza-a novamente. Salvar volta a tentar o cofre",
  "ai.settings.profiles_archived": "Não foi possível ler o arquivo de ligações guardadas. Foi movido para {path} com o texto semelhante a chaves ocultado; pode ainda conter uma chave, por isso elimine-o quando já não for necessário. As ligações começam vazias: adicione-as novamente",
  "ai.settings.profiles_archived_raw": "Não foi possível ler o arquivo de ligações guardadas. Foi movido para {path}, mas a ocultação das chaves falhou: pode conter chaves em texto simples, por isso elimine-o quando já não for necessário. As ligações começam vazias: adicione-as novamente",
