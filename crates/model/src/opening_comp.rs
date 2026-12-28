@@ -485,6 +485,25 @@ impl Model {
             .optional()?)
     }
 
+    /// Takes the plain leaf and swing out of `prims` where the family in the door opening draws
+    /// its own in `symbols`: a door stands in a plan once, as on screen.
+    pub(crate) fn drop_filled_symbols(&self, symbols: &[crate::ViewPrim], prims: &mut Vec<crate::ViewPrim>) -> Result<(), Error> {
+        use crate::ViewPrim as P;
+        let drawn: std::collections::HashSet<i64> =
+            symbols.iter().filter_map(|p| if let P::Edge { element, .. } = p { Some(*element) } else { None }).collect();
+        if drawn.is_empty() {
+            return Ok(());
+        }
+        let mut st = self.db.prepare_cached("SELECT opening, comp FROM opening_comp")?;
+        let links = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+        let filled: std::collections::HashSet<i64> = links.into_iter().filter(|l| drawn.contains(&l.1)).map(|l| l.0).collect();
+        prims.retain(|p| match p {
+            P::DoorLeaf { opening, .. } | P::DoorSwing { opening, .. } => !filled.contains(opening),
+            _ => true,
+        });
+        Ok(())
+    }
+
     /// Type of the component that fills the opening, if any, through the type store.
     pub fn opening_type_ref(&self, opening: i64) -> Result<Option<crate::TypeRef>, Error> {
         match self.opening_component(opening)? {
@@ -506,12 +525,13 @@ impl Model {
             return Err(Error::Invalid(format!("no component type {ctype}")));
         }
         let (kind, w, h, sill) = sizes(self, ctype)?;
-        let (wall, along, width, level): (i64, f64, f64, i64) = self
+        let (wall, along, width, level, side, hinge): (i64, f64, f64, i64, bool, bool) = self
             .db
             .query_row(
-                "SELECT o.wall, o.along, o.width, w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1",
+                "SELECT o.wall, o.along, o.width, w.level, o.swing_side, o.swing_hinge \
+                 FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1",
                 [opening],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
             )
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no opening {opening}")))?;
@@ -551,6 +571,7 @@ impl Model {
                 }
                 None => {
                     let cid = insert(db, &spec, level, &vals)?;
+                    turn_fill(db, cid, hinge, side)?;
                     db.execute(
                         "INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)",
                         params![opening, cid],
@@ -830,6 +851,53 @@ mod tests {
 
     fn door(along: f64) -> OpeningSpec {
         OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }
+    }
+
+    #[test]
+    fn a_door_given_a_type_is_drawn_once_in_the_plan_and_opens_as_before() {
+        use crate::ViewPrim as P;
+        for (side, hinge) in [(false, false), (true, false), (false, true), (true, true)] {
+            let swing = Swing { side, hinge };
+            let (mut m, w) = model();
+            let level: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+            // a door made from a type at once, for its type and for the way its family stands
+            let (_, made) = m.add_opening_typed(w, &door(1.0), swing, None).unwrap();
+            let made = m.component(made).unwrap();
+            let plain = m.add_opening_with(w, &door(3.0), swing).unwrap();
+            let typed = m.add_opening_with(w, &door(5.0), swing).unwrap();
+            let marks = |m: &Model, id: i64| -> Vec<(f64, f64)> {
+                let v = m.plan_view(&crate::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+                v.prims
+                    .iter()
+                    .filter_map(|p| match p {
+                        P::DoorLeaf { opening, b, .. } if *opening == id => Some(*b),
+                        P::DoorSwing { opening, center, .. } if *opening == id => Some(*center),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            let before = marks(&m, typed);
+            assert_eq!(before.len(), 2, "{swing:?}: leaf and arc of the plain door");
+            m.set_opening_component_type(typed, made.ctype).unwrap();
+            assert!(marks(&m, typed).is_empty(), "{swing:?}: the plain symbol beside the family's");
+            assert_eq!(marks(&m, plain).len(), 2, "{swing:?}: a door without a type keeps its symbol");
+
+            let c = m.opening_component(typed).unwrap().unwrap();
+            let s = m.component(c).unwrap();
+            assert_eq!((s.mirror, s.rotation), (made.mirror, made.rotation), "{swing:?}");
+            // the tip of the open leaf: the point of the family's symbol farthest from the wall
+            let lines = m.components_plan(level, crate::Lod::Medium).unwrap();
+            let ends = lines.iter().filter_map(|p| match p {
+                P::Edge { element, a, b, .. } if *element == c => Some([*a, *b]),
+                _ => None,
+            });
+            let tip = ends.flatten().max_by(|p, q| p.1.abs().total_cmp(&q.1.abs())).unwrap();
+            let leaf = before[0];
+            assert!(tip.1 * leaf.1 > 0.0 && (tip.0 - leaf.0).abs() < 0.2, "{swing:?}: {tip:?}, the door opened to {leaf:?}");
+
+            m.undo().unwrap();
+            assert_eq!(marks(&m, typed), before, "{swing:?}: undo");
+        }
     }
 
     #[test]
