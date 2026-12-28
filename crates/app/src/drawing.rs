@@ -963,11 +963,13 @@ impl Drawings {
     }
 
     /// The drawing placed last (by `add`/`add_underlay`) is one undo step: Ctrl+Z takes the import
-    /// back as a whole, Ctrl+Y returns it.
+    /// back as a whole, Ctrl+Y returns it. A new drawing starts pale under the model.
     pub fn record_import(&mut self) {
         let Some(at) = self.list.len().checked_sub(1) else {
             return;
         };
+        self.list[at].halftone = true;
+        self.touch();
         let back = at.checked_sub(1).map(|k| self.list[k].id);
         self.steps.push(Step::imported(self.list[at].id, at, back));
     }

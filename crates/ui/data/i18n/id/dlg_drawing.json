@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Jendela",
  "dlg.dw.class.rooms": "Ruang",
  "dlg.dw.class.grids": "Grid",
- "dlg.dw.class.columns": "Kolom"
+ "dlg.dw.class.columns": "Kolom",
+ "dlg.dw.browser": "Underlay"
 }

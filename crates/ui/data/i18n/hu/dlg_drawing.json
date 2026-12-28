@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Ablakok",
  "dlg.dw.class.rooms": "Helyiségek",
  "dlg.dw.class.grids": "Rácsok",
- "dlg.dw.class.columns": "Pillérek"
+ "dlg.dw.class.columns": "Pillérek",
+ "dlg.dw.browser": "Alátétrajzok"
 }

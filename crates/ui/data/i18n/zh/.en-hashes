@@ -6418,5 +6418,6 @@
 "hist.op_deleted": "6374bd2f",
 "cmd.app.show_log": "4e3fd0b3",
 "cmd.app.show_log.desc": "b08653db",
-"report.ended.notice": "01ca7aeb"
+"report.ended.notice": "01ca7aeb",
+"dlg.dw.browser": "f03b872e"
 }
