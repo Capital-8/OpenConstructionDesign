@@ -228,6 +228,13 @@ fn cut_instruction_room(width: f32, n: &Need, first: f32, f: Fit) -> Fit {
     f
 }
 
+/// What fits left of a version `w` wide in the corner; `None`: it would cost a label, the cursor
+/// or a part of the hint, so the bar goes without it.
+fn beside_version(width: f32, w: f32, n: &Need, first: Option<f32>, f: Fit) -> Option<Fit> {
+    let g = instruction_whole(width - w - ITEM_GAP, n, first);
+    (g.labels && g.hidden == 0 && g.coords == f.coords && g.hint >= f.hint).then_some(g)
+}
+
 // ---------------------------------------------------------------- formatting (pure)
 
 /// One coordinate in project units with group separators: «12,346» / «12 346» (mm), «1,250'-6"».
@@ -574,7 +581,11 @@ enum Act {
     Warnings,
     /// Open the assistant (a click on its status never closes it).
     ShowAi,
+    CopyVersion,
 }
+
+/// The program version, as the About window shows it.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Notification center as the bar shows it: counts and the newest lines.
 #[derive(Default)]
@@ -894,6 +905,11 @@ pub fn show(a: &mut EditorApp, ui: &mut egui::Ui) {
             Act::MsgsClear => a.sh.toasts.clear_history(),
             Act::Warnings => a.warnings_open = true,
             Act::ShowAi => crate::ai::ui::open_panel(a),
+            Act::CopyVersion => {
+                ui.ctx().copy_text(VERSION.to_string());
+                let msg = a.sh.cat.t("about.copied");
+                a.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+            }
             Act::Task(tasks_ui::PillAct::Retry(cmd)) => {
                 a.chrome.tasks.calm = Default::default();
                 a.run(cmd);
@@ -1057,7 +1073,18 @@ impl Painter<'_> {
                 })
                 .collect(),
         };
-        let f = instruction_whole(full.width(), &need, hint_w.widths.first().copied());
+        let first = hint_w.widths.first().copied();
+        let f = instruction_whole(full.width(), &need, first);
+        let version = self.text(ui, VERSION, Role::Status, "text.secondary");
+        let version_w = version.size().x + 2.0 * space::XS;
+        let beside = beside_version(full.width(), version_w, &need, first, f);
+        let f = beside.unwrap_or(f);
+        let mut end = full.right() - PAD;
+        if beside.is_some() {
+            let r = Rect::from_center_size(egui::pos2(end - version_w / 2.0, cy), Vec2::new(version_w, BTN));
+            self.version(ui, r, version);
+            end -= version_w + ITEM_GAP;
+        }
         // --- left
         let mut x = full.left() + PAD;
         let rect =
@@ -1121,7 +1148,7 @@ impl Painter<'_> {
         }
         let left_end = full.left() + PAD + f.left;
         // --- right
-        let mut x = full.right() - PAD;
+        let mut x = end;
         for (i, (item, ch)) in items.iter().enumerate().rev() {
             if i < f.hidden {
                 break;
@@ -1143,7 +1170,7 @@ impl Painter<'_> {
             let r = Rect::from_center_size(egui::pos2(x - BTN / 2.0, cy), Vec2::splat(BTN));
             self.overflow(ui, r, &items[..f.hidden], v);
         }
-        let right_start = full.right() - PAD - f.right;
+        let right_start = end - f.right;
         // --- centre
         if f.hint > 0.0 {
             let lo = hint_x(left_end);
@@ -1159,6 +1186,21 @@ impl Painter<'_> {
                     resp.on_hover_text(h.as_str());
                 }
             }
+        }
+    }
+
+    /// The program version in the corner; a click copies it.
+    fn version(&mut self, ui: &egui::Ui, r: Rect, g: Arc<Galley>) {
+        let (th, c) = (self.th, self.c);
+        let resp = ui.interact(r, sb_id("version"), Sense::click());
+        let fg = paint_state(ui, th, r, &resp, false);
+        ui.painter().galley(egui::pos2(r.left() + space::XS, r.center().y - g.size().y / 2.0), g, fg);
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let title = format!("{} {VERSION}", c.t("about.version"));
+        let resp = widgets::rich_tooltip(resp, th, &title, &c.t("about.copy"), "");
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &title));
+        if resp.clicked() {
+            self.acts.push(Act::CopyVersion);
         }
     }
 

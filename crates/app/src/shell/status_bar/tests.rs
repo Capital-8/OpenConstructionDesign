@@ -868,6 +868,57 @@ fn the_bar_says_checking_until_the_first_check_has_ended() {
     assert!(title.ends_with(&word), "{title}");
 }
 
+/// The version takes free room only: no label, cursor or part of the hint goes for it.
+#[test]
+fn the_version_never_costs_what_the_bar_already_shows() {
+    let n = need(520.0);
+    let mut shown = 0;
+    let mut w = 2560.0;
+    while w >= 200.0 {
+        let f = fit(w, &n);
+        if let Some(g) = beside_version(w, 40.0, &n, None, f) {
+            assert_eq!((g.coords, g.labels, g.hidden), (f.coords, true, 0), "w {w}");
+            assert!(g.hint >= f.hint && g.used() + 40.0 + ITEM_GAP <= w + 0.01, "w {w}: {g:?}");
+            shown += 1;
+        }
+        w -= 4.0;
+    }
+    assert!(shown > 0);
+    let wide = fit(2560.0, &n);
+    assert!(beside_version(2560.0, 40.0, &n, None, wide).is_some());
+    assert!(beside_version(200.0, 40.0, &n, None, fit(200.0, &n)).is_none());
+}
+
+#[test]
+fn a_click_on_the_version_copies_it() {
+    let ctx = font_ctx();
+    let mut a = app();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(2560.0, 200.0));
+    let mut t = 0.0;
+    let mut frame = |a: &mut EditorApp, events: Vec<egui::Event>| {
+        t += 0.1;
+        let raw = egui::RawInput { screen_rect: Some(screen), time: Some(t), events, ..Default::default() };
+        ctx.run(raw, |ctx| {
+            egui::TopBottomPanel::bottom("bar").exact_height(28.0).show(ctx, |ui| show(a, ui));
+        })
+    };
+    frame(&mut a, vec![]);
+    frame(&mut a, vec![]);
+    let at = ctx.read_response(sb_id("version")).expect("the version is on a wide bar").rect.center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut out = vec![];
+    for e in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)]] {
+        out.extend(frame(&mut a, e).platform_output.commands);
+    }
+    let want = env!("CARGO_PKG_VERSION");
+    assert!(out.iter().any(|c| matches!(c, egui::OutputCommand::CopyText(s) if s == want)), "{out:?}");
+}
+
 /// The problem count the assistant's status shows opens the warning list, not the chat.
 #[test]
 fn a_click_on_the_problems_status_opens_the_warning_list() {
