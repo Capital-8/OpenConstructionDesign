@@ -1707,7 +1707,7 @@ impl EditorApp {
         (self.paged, self.warm, self.opening) = (None, None, None);
         self.view.nav.deco = Default::default();
         let parts = self.view.e3.release_model();
-        let storeys = self.ed.big.storeys.release();
+        let big = self.ed.big.release();
         let parked = self.panes.release_model();
         let old = (
             std::mem::take(&mut self.scene),
@@ -1715,7 +1715,7 @@ impl EditorApp {
             self.view.index.take(),
             std::mem::take(&mut self.view.nav.perf.index),
             parts,
-            storeys,
+            big,
             parked,
         );
         #[cfg(not(target_arch = "wasm32"))]
