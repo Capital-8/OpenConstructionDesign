@@ -23,3 +23,4 @@ A wall type consists of layers (masonry, insulation, finish, ...), each with its
 ## tips
 - A type edit is a single operation: one `Ctrl+Z` brings everything back.
 - If a layer "disappears" at a joint, check the layer priorities.
+- "Edit type…" in the Properties of a wall, floor, roof or ceiling opens its layers. The U-value is calculated from the conductivities and the surface resistances you enter; fire and sound ratings are your own text.

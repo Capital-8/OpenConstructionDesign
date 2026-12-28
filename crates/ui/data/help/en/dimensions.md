@@ -24,3 +24,5 @@ Dimensions are permanent (a view annotation) or temporary (shown while placing o
 - Units and precision: [[topic:units]]; you can type `3500`, `3.5m`, `12'6"`.
 - Dimensions pick up grids and wall faces: use `Tab` to switch between them.
 - Temporary dimensions show distances to neighbouring walls and grids while you place an element.
+- A dimension style (text height, line ends, extension lines, unit, rounding, colour) is set in the Properties of a selected dimension; `Shift+click` selects more dimensions, and a change of the style changes every dimension that has it.
+- "New dimensions" in the options of a dimension tool sets the style of the next ones; "Outer dimensions" in the properties of a plan or section styles the chains the view draws by itself.

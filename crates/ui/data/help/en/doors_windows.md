@@ -22,3 +22,5 @@ Doors and windows are inserted into walls; the wall opening and its layers are b
 ## tips
 - Change the type of the selection with `CY` ([[cmd:mod.change_type]]).
 - A selected door shows temporary dimensions; click a number and type a new value.
+- "Place in the wall" in the Properties of a door or window sets how deep it stands and how far the wall overlaps the frame; the depth can also be dragged in plan. Where a stepped hole cannot be cut, the reason is shown.
+- "Change host…" in the Properties of one selected door, window or family moves it to another host: click the new one and press `Enter`; `Esc` cancels.

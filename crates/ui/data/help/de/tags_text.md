@@ -20,3 +20,5 @@ Annotationen beschriften Elemente in einer Ansicht: Eine Beschriftung liest Elem
 ## tips
 - Eine Beschriftung mit leerer Nummer zeigt "?".
 - Beschriftungen gehören zu einer Ansicht: In einem anderen Grundriss müssen sie gesondert platziert werden.
+- Rechtsklick auf eine gewählte Kennzeichnung und „Kennzeichnungstyp…“: ein Typ enthält Parameter, Präfix, Suffix, Einheit und Dezimalstellen des Textes, und eine Änderung erscheint in allen seinen Kennzeichnungen.
+- „Beschriftungen anordnen“ im Fenster „Alle kennzeichnen“ rückt nicht von Hand gesetzte Kennzeichnungen voneinander, von Wänden und Planlinien ab.

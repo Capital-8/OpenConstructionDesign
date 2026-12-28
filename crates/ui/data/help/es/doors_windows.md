@@ -22,3 +22,5 @@ Las puertas y ventanas se insertan en muros; el hueco del muro y sus capas se co
 ## tips
 - Cambia el tipo de la selección con `CY` ([[cmd:mod.change_type]]).
 - Una puerta seleccionada muestra cotas temporales; haz clic en un número y escribe un valor nuevo.
+- «Posición en el muro» en las propiedades de una puerta o ventana fija su profundidad y cuánto cubre el muro el marco; la profundidad también se arrastra en planta. Si no se puede abrir un hueco escalonado, se indica el motivo.
+- «Cambiar anfitrión…» en las propiedades de una puerta, ventana o familia seleccionada la pasa a otro anfitrión: haga clic en el nuevo y pulse `Enter`; `Esc` cancela.

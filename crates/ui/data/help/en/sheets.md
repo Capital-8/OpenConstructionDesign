@@ -27,3 +27,5 @@ A sheet is a drawing page of a standard size (A0-A4, ANSI A-E) on which views ar
 - Double-click a title block cell to set its value on this sheet. Values shared by all sheets come from [[cmd:mgr.project_info]].
 - Long text in a schedule wraps inside its column. A schedule splits into columns within the frame. If rows still do not fit, the sheet says how many are not shown, and the toolbar and the print report warn you.
 - Section marks on plans show the view number and sheet number and update when sheets are renumbered.
+- "New dependent view" in the menu of a plan in the project browser makes a part of that plan with its own crop region, to place on a sheet.
+- "Annotations past the crop" in the view graphics window lets dimensions, tags and notes stand outside the crop region by a distance on paper.

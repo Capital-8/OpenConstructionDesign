@@ -23,3 +23,4 @@ Trassen sind Lüftungskanäle, Rohre, Kabelrinnen und Leerrohre. Sie werden in 3
 - Durchdringungen mit dem Tragwerk prüfen: [[topic:clash]].
 - Trassen werden im Grundriss und in 3D angezeigt.
 - Ausstattung und Endgeräte: [[topic:mep_equipment]].
+- Die Eigenschaften eines gewählten Strangs enthalten Anfangs- und Endhöhe, Gefälle, System und verbundene Teile; „Größe aus Durchfluss“ schlägt eine Größe aus Durchfluss und zulässiger Geschwindigkeit oder Druckverlust vor.

@@ -23,3 +23,4 @@ Los trazados son conductos, tuberías, bandejas portacables y canalizaciones. Se
 - Comprueba las intersecciones con la estructura: [[topic:clash]].
 - Los trazados se muestran en planta y en 3D.
 - Equipos y terminales: [[topic:mep_equipment]].
+- Las propiedades de un tramo seleccionado incluyen la altura inicial y final, la pendiente, el sistema y las partes conectadas; «Tamaño según caudal» propone un tamaño según el caudal y la velocidad o pérdida de presión admitida.

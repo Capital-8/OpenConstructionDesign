@@ -20,3 +20,5 @@ Las anotaciones rotulan elementos en una vista: una etiqueta lee parámetros del
 ## tips
 - Una etiqueta con un número vacío muestra "?".
 - Las etiquetas pertenecen a una vista: en otra planta hay que colocarlas por separado.
+- Haga clic derecho en una etiqueta seleccionada y elija «Tipo de etiqueta…»: el tipo guarda los parámetros, prefijo, sufijo, unidad y decimales del texto, y un cambio se ve en todas sus etiquetas.
+- «Organizar etiquetas» en la ventana «Etiquetar todo» separa entre sí, de los muros y de las líneas de la planta las etiquetas no colocadas a mano.

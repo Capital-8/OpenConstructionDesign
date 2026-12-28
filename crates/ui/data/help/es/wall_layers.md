@@ -23,3 +23,4 @@ Un tipo de muro se compone de capas (fábrica, aislamiento, acabado, ...), cada 
 ## tips
 - Una edición de tipo es una sola operación: un `Ctrl+Z` lo devuelve todo.
 - Si una capa "desaparece" en una unión, revisa las prioridades de las capas.
+- «Editar tipo…» en las propiedades de un muro, suelo, cubierta o techo abre sus capas. El valor U se calcula con las conductividades y las resistencias superficiales que usted introduce; las clasificaciones de fuego y sonido son texto propio.
