@@ -74,6 +74,8 @@ const SCENE_FILES: &[&str] = &[
     "test", "fuzz", "shot", "contract", "demo", "matrix", "_accept", "scoped_", "budget", "sweep",
     "lifecycle", "fixture", "bench", "qa_",
 ];
+/// Product code whose name only looks like a scene: checked like any other.
+const NOT_SCENE: &[&str] = &["ai/session/lifecycle.rs", "ai/shot_tool.rs", "ai/snapshot.rs", "ai/ui/budget.rs"];
 const SCENE_FNS: &[&str] = &["demo", "layout", "test", "spawn"];
 
 /// The code of a file: no comment lines, nothing from its test module on.
@@ -195,7 +197,7 @@ fn no_write_to_the_model_outside_an_undo_step() {
     let mut bad = vec![];
     let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     for (file, path) in sources(app) {
-        if SCENE_FILES.iter().any(|s| file.contains(s)) {
+        if !NOT_SCENE.contains(&file.as_str()) && SCENE_FILES.iter().any(|s| file.contains(s)) {
             continue;
         }
         for (f, body) in functions(&code(&path)) {
