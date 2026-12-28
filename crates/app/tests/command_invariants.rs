@@ -16,6 +16,8 @@
 //! `DDC_CMDINV_ONLY=mod.,edit.copy` limits the sweep to id prefixes (local debugging).
 
 mod e2e_common;
+#[path = "command_invariants/view_sweep.rs"]
+mod view_sweep;
 
 use std::collections::BTreeSet;
 use std::thread;
