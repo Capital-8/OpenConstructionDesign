@@ -1458,78 +1458,51 @@ pub fn kv_text(
     r
 }
 
-/// Length field: type + Enter, ▴/▾ steppers (10 mm, Shift ×10) or drag the label to scrub
-/// (1 mm per point). Returns the new value in metres when a change is committed.
-pub fn kv_length(ui: &mut egui::Ui, k: &str, buf: &mut String, u: Units, tip: &str) -> Option<f64> {
-    kv_length_hint(ui, k, buf, u, tip, "")
-}
-
-/// `kv_length` with a hint in the empty field (e.g. "<various>" for multi-selection).
-pub fn kv_length_hint(
-    ui: &mut egui::Ui,
-    k: &str,
-    buf: &mut String,
-    u: Units,
-    tip: &str,
-    hint: &str,
-) -> Option<f64> {
+/// Number row of one value or of a whole selection. `cur` is the stored value, `None` when the
+/// elements differ (an empty field with `hint`). Enter, Tab or a click away commit a changed text,
+/// Esc restores; the stepper and a drag of the label move the value. Returns the new value only
+/// when it differs; the text being typed is kept only while the field has the focus.
+#[allow(clippy::too_many_arguments)]
+pub fn kv_opt(ui: &mut egui::Ui, salt: egui::Id, k: &str, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, unit: &str, tip: &str, hint: &str) -> Option<f64> {
     if let Some(mut row) = mirrored_row(ui) {
-        return kv_length_hint(&mut row, k, buf, u, tip, hint);
+        return kv_opt(&mut row, salt, k, cur, kind, lo, hi, unit, tip, hint);
     }
+    let ru = crate::ui_is_ru();
+    let cur = cur.filter(|v| !v.is_nan());
     let label = key(ui, k).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-    let mut out = None;
-    let cur = parse_edit_length(buf, u);
-    let fast = ui.input(|i| i.modifiers.shift);
-    let step = if fast { 0.1 } else { 0.01 };
-    let tip = if length_text_invalid(buf, u) {
-        crate::tr("units.err.parse", &[])
-    } else {
-        tip.to_string()
-    };
+    let drag_id = salt.with("scrub");
+    let mut scrub = ui.data(|d| d.get_temp::<f64>(drag_id));
+    if label.dragged() {
+        if let Some(v) = scrub.or(cur) {
+            let fast = if ui.input(|i| i.modifiers.shift) { 10.0 } else { 1.0 };
+            let v = (v + f64::from(label.drag_delta().x) * fast * kind.step() * 0.1).clamp(lo, hi);
+            ui.data_mut(|d| d.insert_temp(drag_id, v));
+            scrub = Some(v);
+        }
+    }
     let th = ddc_ui::theme::of(ui.ctx());
-    let label_id = label.id;
-    let bad = length_text_invalid(buf, u);
-    let r = cell(
+    let typed = cell(
         ui,
         VAL_W,
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
-            // the stepper lives inside the field, so stepped and plain fields end at one x
-            let f = ddc_ui::widgets::TextField::new(buf)
-                .labelled_by(label_id, k)
-                .right_aligned()
-                .stepper(true)
-                .error(bad)
-                .hint(hint)
-                .width(VAL_W)
-                .show(ui, &th);
-            if f.step != 0 {
-                if let Some(v) = cur {
-                    let nv = (v + f64::from(f.step) * step).max(0.0);
-                    *buf = edit_length(nv, u);
-                    out = Some(nv);
-                }
-            }
+            let r = opt_field(ui, &th, salt, scrub.or(cur), kind, lo, hi, ru, label.id, k, VAL_W, hint, tip);
             #[cfg(test)]
             probe(ui, k, ui.min_rect());
-            f.response.on_hover_text(tip)
+            r
         },
     );
-    unit_cell(ui, crate::units::unit_label(u));
+    unit_cell(ui, unit);
     ui.end_row();
-    if label.dragged() {
-        if let Some(v) = cur {
-            let dx = label.drag_delta().x as f64;
-            *buf = edit_length((v + dx * step * 0.1).max(0.0), u);
-        }
+    if let (true, Some(v)) = (label.drag_stopped(), scrub) {
+        ui.data_mut(|d| d.remove_temp::<f64>(drag_id));
+        // the value the row showed at the end of the drag
+        return match opt_step(&opt_text(Some(v), kind, ru), cur, kind, lo, hi, ru) {
+            LenStep::Set(n) => Some(n),
+            _ => None,
+        };
     }
-    if label.drag_stopped() {
-        out = parse_edit_length(buf, u);
-    }
-    if track_field(ui, &r, buf) == FieldEnd::Apply {
-        out = parse_edit_length(buf, u);
-    }
-    out
+    typed
 }
 
 /// Length field in current units: same format and parsing as in properties and status.
@@ -1561,6 +1534,14 @@ impl NumKind {
     pub const DEG: Self = Self::Plain { decimals: 2, step: 1.0 };
     pub const PCT: Self = Self::Plain { decimals: 2, step: 0.1 };
     pub const COUNT: Self = Self::Plain { decimals: 0, step: 1.0 };
+
+    /// One press of the stepper: 10 mm for a length.
+    fn step(self) -> f64 {
+        match self {
+            Self::Len(_) => 0.01,
+            Self::Plain { step, .. } => step,
+        }
+    }
 }
 
 /// Field text of a length in the locale of `mark`, at the project display precision
@@ -1582,6 +1563,8 @@ pub enum LenStep {
     /// A typed value that differs from the stored one.
     Set(f64),
     Refuse(InputError),
+    /// A number, but not one this field takes.
+    OutOfRange,
 }
 
 /// Decides a commit from the typed `text`, the `shown` text of the stored value `v`.
@@ -1589,11 +1572,89 @@ pub fn len_step(text: &str, shown: &str, v: f64, u: Units, lo: f64, hi: f64, mar
     if text.trim() == shown {
         return LenStep::Keep;
     }
-    match len_commit(text, u, lo, hi, mark) {
-        Ok(n) if n == v => LenStep::Keep,
-        Ok(n) => LenStep::Set(n),
+    match len_commit(text, u, f64::NEG_INFINITY, f64::INFINITY, mark) {
+        Ok(n) => match ddc_ui::widgets::field::within(n, lo, hi, 0.0005) {
+            Some(n) if n == v => LenStep::Keep,
+            Some(n) => LenStep::Set(n),
+            None => LenStep::OutOfRange,
+        },
         Err(e) => LenStep::Refuse(e),
     }
+}
+
+/// Number typed with or without the `unit` of its row.
+pub fn read_plain(text: &str, unit: &str, mark: DecimalMark) -> Option<f64> {
+    let t = text.trim();
+    let t = if unit.is_empty() { t } else { t.trim_end_matches(unit) };
+    crate::units::parse_field_number(t.trim(), mark).ok()
+}
+
+/// Field text of a row's value; different values (`None`) are an empty field.
+fn opt_text(v: Option<f64>, kind: NumKind, ru: bool) -> String {
+    let Some(v) = v else { return String::new() };
+    match kind {
+        NumKind::Len(u) => len_text(v, u, crate::units::flag_mark(ru)),
+        NumKind::Plain { decimals, .. } => {
+            let nf = ddc_ui::widgets::NumberFormat { group: None, ..crate::units::flag_format(ru) };
+            let s = ddc_ui::widgets::field::format_number(v, decimals, nf);
+            if s.contains(nf.decimal) {
+                s.trim_end_matches('0').trim_end_matches(nf.decimal).to_string()
+            } else {
+                s
+            }
+        }
+    }
+}
+
+/// [`len_step`] for any row kind.
+fn opt_step(text: &str, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, ru: bool) -> LenStep {
+    let mark = crate::units::flag_mark(ru);
+    let shown = opt_text(cur, kind, ru);
+    match kind {
+        NumKind::Len(u) => len_step(text, &shown, cur.unwrap_or(f64::NAN), u, lo, hi, mark),
+        NumKind::Plain { .. } if text.trim() == shown => LenStep::Keep,
+        NumKind::Plain { decimals, .. } => {
+            let read = ["", "%", "\u{b0}"].iter().find_map(|unit| read_plain(text, unit, mark));
+            let Some(n) = read else { return LenStep::Refuse(InputError::NotNumber(1)) };
+            let n = if decimals == 0 { n.round() } else { n };
+            match ddc_ui::widgets::field::within(n, lo, hi, 0.5 * 0.1f64.powi(decimals as i32)) {
+                Some(n) if Some(n) == cur => LenStep::Keep,
+                Some(n) => LenStep::Set(n),
+                None => LenStep::OutOfRange,
+            }
+        }
+    }
+}
+
+/// The reason a typed value was refused, in words; None when it was taken.
+fn refused_text(step: &LenStep, kind: NumKind, lo: f64, hi: f64, ru: bool) -> Option<String> {
+    match step {
+        LenStep::Keep | LenStep::Set(_) => None,
+        LenStep::OutOfRange => {
+            let f = |x: f64| match kind {
+                NumKind::Len(u) => crate::units::display_length(x, u),
+                NumKind::Plain { .. } => opt_text(Some(x), kind, ru),
+            };
+            Some(crate::tr_lang(ru, "geom_props.out_of_range", &[("lo", &f(lo)), ("hi", &f(hi))]))
+        }
+        LenStep::Refuse(e) => Some(match kind {
+            NumKind::Len(_) => e.text(ru),
+            NumKind::Plain { .. } => crate::tr_lang(ru, "number_input.bad_number", &[]),
+        }),
+    }
+}
+
+/// Says the refusals the fields of this window met since the last frame.
+pub fn say_refusals(ctx: &egui::Context, ed: &mut crate::editor::Editor) {
+    use ddc_ui::widgets::field::{take_refusal, Why};
+    let Some(r) = take_refusal(ctx) else { return };
+    let why = match r.why {
+        Why::NotNumber => crate::tr("number_input.bad_number", &[]),
+        Why::Range { lo, hi } => crate::tr("geom_props.out_of_range", &[("lo", &lo), ("hi", &hi)]),
+        Why::Text(t) => t,
+    };
+    let why = if r.label.is_empty() { why } else { crate::units::named_reason(crate::ui_is_ru(), &r.label, &why) };
+    ed.say(crate::status::Severity::Refusal, crate::tr("units.err.kept", &[("reason", &why)]));
 }
 
 /// Typed length to metres, clamped to `lo..=hi`; refused text gives the reason and no value.
@@ -1629,50 +1690,68 @@ pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f6
 /// [`len_field`] `w` points wide.
 #[allow(clippy::too_many_arguments)]
 fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
-    let mark = crate::units::flag_mark(ru);
+    match opt_field(ui, th, id, Some(*v), NumKind::Len(u), lo, hi, ru, label_id, k, w, "", "") {
+        Some(n) => {
+            *v = n;
+            true
+        }
+        None => false,
+    }
+}
+
+/// The one typed-number field behind [`len_field`] and [`kv_opt`].
+#[allow(clippy::too_many_arguments)]
+fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32, hint: &str, tip: &str) -> Option<f64> {
     let buf_id = id.with("buf");
-    let stored = ui.data(|d| d.get_temp::<String>(buf_id));
-    let shown = len_text(*v, u, mark);
-    let mut text = stored.clone().unwrap_or_else(|| shown.clone());
-    let bad = stored.as_deref().and_then(|s| len_commit(s, u, lo, hi, mark).err());
-    let reason = bad.as_ref().map(|e| e.in_unit_field(crate::units::UnitField::Value, ru)).unwrap_or_default();
+    let tried_id = id.with("refused");
+    let (stored, tried) = ui.data(|d| (d.get_temp::<String>(buf_id), d.get_temp::<String>(tried_id)));
+    // a number on its way into the range is no error until it was refused
+    let reason = stored.as_ref().and_then(|s| {
+        let step = opt_step(s, cur, kind, lo, hi, ru);
+        if step == LenStep::OutOfRange && tried.as_ref() != Some(s) {
+            return None;
+        }
+        refused_text(&step, kind, lo, hi, ru)
+    });
+    let mut text = stored.unwrap_or_else(|| opt_text(cur, kind, ru));
+    let spoken = reason.as_ref().map(|why| crate::units::named_reason(ru, k, why)).unwrap_or_default();
     let out = ddc_ui::widgets::field::TextField::new(&mut text)
         .id_salt(id)
         .labelled_by(label_id, k)
-        .error(bad.is_some())
-        .error_text(&reason)
+        .error(reason.is_some())
+        .error_text(&spoken)
+        .hint(hint)
         .right_aligned()
         .stepper(true)
         .width(w)
         .show(ui, th);
-    let mut done = false;
+    let hover = reason.as_deref().unwrap_or(tip);
+    if !hover.is_empty() {
+        out.response.clone().on_hover_text(hover);
+    }
     if out.step != 0 {
         // 10 mm a press, Shift ×10, as the Up/Down keys of the other number fields
-        let fast = ui.input(|i| i.modifiers.shift);
-        let k = f64::from(out.step) * if fast { 0.1 } else { 0.01 };
-        let n = (*v + k).clamp(lo, hi);
-        if n != *v {
-            *v = n;
-            done = true;
-        }
+        let fast = if ui.input(|i| i.modifiers.shift) { 10.0 } else { 1.0 };
         ui.data_mut(|d| d.remove_temp::<String>(buf_id));
-        return done;
+        return cur
+            .map(|v| (v + f64::from(out.step) * kind.step() * fast).clamp(lo, hi))
+            .filter(|n| Some(*n) != cur);
     }
     let mut keep = out.response.has_focus();
+    let mut done = None;
     if out.committed && !out.cancelled {
-        match len_step(&text, &shown, *v, u, lo, hi, mark) {
-            LenStep::Set(n) => {
-                *v = n;
-                done = true;
-            }
-            LenStep::Keep => {}
-            LenStep::Refuse(_) if ui.input(|i| i.key_pressed(egui::Key::Enter)) => {
+        let step = opt_step(&text, cur, kind, lo, hi, ru);
+        if let Some(why) = refused_text(&step, kind, lo, hi, ru) {
+            ddc_ui::widgets::field::note_refusal(ui.ctx(), k, ddc_ui::widgets::field::Why::Text(why));
+            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 // stays open with the error: a dialog must not read this Enter as its action
                 ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
                 out.response.request_focus();
+                ui.data_mut(|d| d.insert_temp(tried_id, text.clone()));
                 keep = true;
             }
-            LenStep::Refuse(_) => {}
+        } else if let LenStep::Set(n) = step {
+            done = Some(n);
         }
     }
     if keep {
