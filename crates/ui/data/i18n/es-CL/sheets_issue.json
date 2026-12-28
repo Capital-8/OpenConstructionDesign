@@ -46,7 +46,7 @@
  "sheets.issue.done": "Revisión añadida, planos: {n}",
  "sheets.project.open": "Información del proyecto…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Elija PDF o DXF",
+ "sheets.print.no_format": "Elija PDF o SVG",
  "sheets.print.preview": "Vista previa",
  "sheets.print.page": "Plano {n} de {of}",
  "sheets.project.missing": "La ventana de información del proyecto no está disponible",

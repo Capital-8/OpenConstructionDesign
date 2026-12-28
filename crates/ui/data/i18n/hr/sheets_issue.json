@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revizija dodana, listova: {n}",
  "sheets.project.open": "Podaci o projektu…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Odaberite PDF ili DXF",
+ "sheets.print.no_format": "Odaberite PDF ili SVG",
  "sheets.print.preview": "Pregled",
  "sheets.print.page": "List {n} od {of}",
  "sheets.project.missing": "Prozor s podacima o projektu nije dostupan",

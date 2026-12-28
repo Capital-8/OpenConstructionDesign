@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Synkronisering av markering: element som markeras i en vy visas i de andra visade vyerna (planen följer deras våning). Kör igen för att stänga av.",
  "cmd.view.maximize.desc": "Utökar vyn till hela arbetsytan. Kör igen för att återställa föregående layout.",
  "cmd.mgr.level_rename.desc": "Ändrar namnet eller höjden på den aktuella nivån.",
- "cmd.mgr.level_delete.desc": "Tar bort den aktuella nivån direkt; Ångra hämtar tillbaka den. Den sista nivån kan inte tas bort.",
+ "cmd.mgr.level_delete.desc": "Tar bort den aktuella nivån; Ångra hämtar tillbaka den. En nivå med element tas inte bort: ett fönster erbjuder att markera dem eller flytta dem till en annan nivå. Den sista nivån kan inte tas bort.",
  "cmd.mgr.settings.desc": "Öppnar programmets allmänna inställningar.",
  "cmd.ai.fix.desc": "AI föreslår rättelser för kontrollresultat. Granska alternativen och tillämpa de du vill ha.",
  "cmd.app.palette.desc": "Öppnar kommandosökning. Börja skriva ett namn och tryck på Enter.",

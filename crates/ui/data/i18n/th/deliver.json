@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "แบบและไฟล์",
- "cmd.file.deliver.desc": "จากโจทย์หรือจากโมเดลตามที่เป็น: ชุดแบบ PDF DXF IFC และไฟล์ .rvt ใหม่ในขั้นตอนเดียว",
+ "cmd.file.deliver.desc": "จากคำอธิบายหรือโมเดลตามที่เป็นอยู่: ชุดแบบ PDF และ IFC ในขั้นตอนเดียว",
  "deliver.title": "แบบและไฟล์",
  "deliver.brief": "อธิบายอาคาร",
  "deliver.brief_hint": "สำนักงาน 5 ชั้น 40 × 18 m สองแกนบันได",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "แทนที่ไฟล์และสร้างแบบ",
  "deliver.go_files": "เขียนไฟล์",
  "deliver.why.nothing": "เปิดชุดแบบหรืออย่างน้อยหนึ่งไฟล์",
- "deliver.why.no_sheets": "แผ่นงาน PDF และ DXF: เปิดชุดแบบ",
+ "deliver.why.no_sheets": "PDF พิมพ์แผ่นแบบ: เปิดชุดแบบ",
  "deliver.running": "กำลังเขียนไฟล์ไปยัง {dir}",
  "deliver.row.print": "แบบ",
  "deliver.row.ifc": "โมเดล IFC",

@@ -43,7 +43,7 @@
  "sheets.issue.done": "Naidagdag ang revision, mga sheet: {n}",
  "sheets.project.open": "Impormasyon ng proyekto…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Pumili ng PDF o DXF",
+ "sheets.print.no_format": "Pumili ng PDF o SVG",
  "sheets.print.preview": "Silip",
  "sheets.print.page": "Sheet {n} ng {of}",
  "sheets.project.missing": "Hindi available ang window ng impormasyon ng proyekto",

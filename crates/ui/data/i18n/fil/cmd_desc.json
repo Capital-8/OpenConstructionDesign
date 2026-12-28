@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Selection sync: ang mga elementong napili sa isang view ay ipinapakita sa iba pang nakabukas na view (sumusunod ang plan sa level nila). Patakbuhin ulit para i-off.",
  "cmd.view.maximize.desc": "Pinalalaki ang view sa buong workspace. Patakbuhin ulit para ibalik ang dating layout.",
  "cmd.mgr.level_rename.desc": "Binabago ang pangalan o taas ng kasalukuyang level.",
- "cmd.mgr.level_delete.desc": "Binubura agad ang kasalukuyang level; ibinabalik ito ng Undo. Hindi mabubura ang huling level.",
+ "cmd.mgr.level_delete.desc": "Binubura ang kasalukuyang level; ibinabalik ito ng Undo. Hindi binubura ang level na may elemento: may window na nag-aalok piliin o ilipat ang mga ito sa ibang level. Hindi mabubura ang huling level.",
  "cmd.mgr.settings.desc": "Binubuksan ang pangkalahatang setting ng application.",
  "cmd.ai.fix.desc": "Nagmumungkahi ang AI ng mga ayos para sa mga resulta ng check. Suriin ang mga opsyon at ilapat ang mga gusto mo.",
  "cmd.app.palette.desc": "Binubuksan ang paghahanap ng command. Simulan i-type ang pangalan at pindutin ang Enter.",

@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Sincronizarea selecției: elementele selectate într-o vedere sunt aduse în vedere și în celelalte vederi afișate (planul urmează nivelul lor). Rulați din nou pentru a o dezactiva.",
  "cmd.view.maximize.desc": "Extinde vederea pe tot spațiul de lucru. Rulați din nou pentru a reveni la aspectul anterior.",
  "cmd.mgr.level_rename.desc": "Modifică numele sau cota nivelului curent.",
- "cmd.mgr.level_delete.desc": "Șterge imediat nivelul curent; Anulare îl readuce. Ultimul nivel nu poate fi șters.",
+ "cmd.mgr.level_delete.desc": "Șterge nivelul curent; Anulare îl readuce. Un nivel cu elemente nu se șterge: o fereastră propune selectarea lor sau mutarea pe alt nivel. Ultimul nivel nu poate fi șters.",
  "cmd.mgr.settings.desc": "Deschide setările generale ale aplicației.",
  "cmd.ai.fix.desc": "AI propune corecturi pentru rezultatele verificării. Analizați opțiunile și aplicați-le pe cele dorite.",
  "cmd.app.palette.desc": "Deschide căutarea de comenzi. Începeți să tastați un nume și apăsați Enter.",

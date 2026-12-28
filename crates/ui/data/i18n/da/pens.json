@@ -1,6 +1,6 @@
 {
  "pens.title": "Pennesæt",
- "pens.note": "Linjetykkelser i millimeter på papir og teksthøjder for hvert målforholdsinterval. Ark, der bruger dette sæt, tegner med det på skærmen, i PDF og i DXF.",
+ "pens.note": "Linjetykkelser i millimeter på papir og teksthøjder for hvert målforholdsinterval. Ark, der bruger dette sæt, tegner med det på skærmen, i PDF og i SVG.",
  "pens.name": "Navn",
  "pens.base": "Baseret på",
  "pens.new_name": "Mine penne",

@@ -1,6 +1,6 @@
 {
  "pens.title": "Jeux de plumes",
- "pens.note": "Épaisseurs de trait en millimètres sur papier et hauteurs de texte pour chaque plage d'échelles. Les feuilles qui utilisent ce jeu dessinent avec lui à l'écran, en PDF et en DXF.",
+ "pens.note": "Épaisseurs de trait en millimètres sur papier et hauteurs de texte pour chaque plage d'échelles. Les feuilles qui utilisent ce jeu dessinent avec lui à l'écran, en PDF et en SVG.",
  "pens.name": "Nom",
  "pens.base": "Basé sur",
  "pens.new_name": "Mes plumes",

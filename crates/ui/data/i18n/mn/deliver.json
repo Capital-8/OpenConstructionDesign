@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Зураг ба файлууд",
- "cmd.file.deliver.desc": "Брифээс эсвэл одоогийн загвараас: зургийн багц, PDF, DXF, IFC ба шинэ .rvt нэг алхамаар",
+ "cmd.file.deliver.desc": "Даалгавраас эсвэл загвараас байгаагаар нь: зургийн багц, PDF, IFC нэг алхмаар",
  "deliver.title": "Зураг ба файлууд",
  "deliver.brief": "Барилгаа тодорхойлно уу",
  "deliver.brief_hint": "5 давхар оффис, 40 × 18 м, хоёр шатны цөм",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Файлуудыг солих, зургуудыг үүсгэх",
  "deliver.go_files": "Файл бичих",
  "deliver.why.nothing": "Зургийн багц эсвэл дор хаяж нэг файлыг асаана уу",
- "deliver.why.no_sheets": "PDF ба DXF хэвлэх хуудас: зургийн багцыг асаана уу",
+ "deliver.why.no_sheets": "PDF хуудсуудыг хэвлэнэ: зургийн багцыг асаана уу",
  "deliver.running": "{dir} руу файл бичиж байна",
  "deliver.row.print": "Зургууд",
  "deliver.row.ifc": "IFC загвар",

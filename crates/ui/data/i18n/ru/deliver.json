@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Чертежи и файлы",
- "cmd.file.deliver.desc": "По описанию или по модели как есть: комплект листов, PDF, DXF, IFC и новый файл .rvt за один шаг",
+ "cmd.file.deliver.desc": "По описанию или по модели как есть: комплект листов, PDF и IFC за один шаг",
  "deliver.title": "Чертежи и файлы",
  "deliver.brief": "Опишите здание",
  "deliver.brief_hint": "Офис на 5 этажей, 40 × 18 м, две лестничные клетки",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Заменить файлы и создать чертежи",
  "deliver.go_files": "Записать файлы",
  "deliver.why.nothing": "Включите комплект листов или хотя бы один файл",
- "deliver.why.no_sheets": "PDF и DXF печатают листы: включите комплект листов",
+ "deliver.why.no_sheets": "PDF печатает листы: включите комплект листов",
  "deliver.running": "Запись файлов в {dir}",
  "deliver.row.print": "Чертежи",
  "deliver.row.ifc": "Модель IFC",

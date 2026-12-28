@@ -1,6 +1,6 @@
 {
  "pens.title": "Conjuntos de penas",
- "pens.note": "Espessuras de linha em milímetros no papel e alturas de texto para cada intervalo de escala. As folhas que usam este conjunto desenham com ele no ecrã, em PDF e em DXF.",
+ "pens.note": "Espessuras de linha em milímetros no papel e alturas de texto para cada intervalo de escala. As folhas que usam este conjunto desenham com ele no ecrã, em PDF e em SVG.",
  "pens.name": "Nome",
  "pens.base": "Baseado em",
  "pens.new_name": "As minhas penas",

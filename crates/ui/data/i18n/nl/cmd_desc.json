@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Selectiesynchronisatie: elementen die in de ene weergave zijn geselecteerd, worden in de andere getoonde weergaven in beeld gebracht (de plattegrond volgt hun verdieping). Voer opnieuw uit om het uit te zetten.",
  "cmd.view.maximize.desc": "Vergroot de weergave tot de volledige werkruimte. Voer opnieuw uit om de vorige indeling te herstellen.",
  "cmd.mgr.level_rename.desc": "Wijzigt de naam of de hoogte van het huidige niveau.",
- "cmd.mgr.level_delete.desc": "Verwijdert het huidige niveau direct; Ongedaan maken haalt het terug. Het laatste niveau kan niet worden verwijderd.",
+ "cmd.mgr.level_delete.desc": "Verwijdert het huidige niveau; Ongedaan maken haalt het terug. Een niveau met elementen wordt niet verwijderd: een venster biedt aan ze te selecteren of naar een ander niveau te verplaatsen. Het laatste niveau kan niet worden verwijderd.",
  "cmd.mgr.settings.desc": "Opent de algemene applicatie-instellingen.",
  "cmd.ai.fix.desc": "AI stelt oplossingen voor controleresultaten voor. Bekijk de opties en pas toe wat u wilt.",
  "cmd.app.palette.desc": "Opent de opdrachtzoeker. Begin met typen van een naam en druk op Enter.",
