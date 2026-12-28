@@ -517,15 +517,16 @@ fn layer_of(mut pts: Vec<[f64; 3]>, z: f64) -> Vec<[f64; 3]> {
     pts
 }
 
-static FLOOR_PICK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// per window thread: a project swap elsewhere in the process must not disarm it
+thread_local!(static FLOOR_PICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
 /// A click in 3D makes a level at the scan floor under it (armed from the window).
 pub fn floor_pick() -> bool {
-    FLOOR_PICK.load(std::sync::atomic::Ordering::Relaxed)
+    FLOOR_PICK.get()
 }
 
 pub fn set_floor_pick(on: bool) {
-    FLOOR_PICK.store(on, std::sync::atomic::Ordering::Relaxed);
+    FLOOR_PICK.set(on);
 }
 
 /// Height of the scan floor under the ray: the level plane fitted around the point it meets.
