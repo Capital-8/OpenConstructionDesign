@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenConstructionDesign
+Comment=CAD and BIM editor
+Exec=ddc-app %f
+Icon=openconstructiondesign
+Terminal=false
+Categories=Graphics;Engineering;

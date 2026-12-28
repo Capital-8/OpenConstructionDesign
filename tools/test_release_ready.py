@@ -398,7 +398,10 @@ def workflow(name):
 class Wiring(unittest.TestCase):
     def test_a_prebuild_builds_the_candidate_and_leaves_nothing_public(self):
         flow = workflow("release.yml")
-        self.assertEqual(flow.count("ref: ${{ inputs.sha || env.TAG }}"), 3)
+        self.assertEqual(flow.count("ref: ${{ inputs.sha || env.TAG }}"), 4)
+        # the AppImage is scanned with the rest, and a release never waits for it
+        self.assertIn("needs: [create, build, build-macos, build-linux-arm64, appimage]", flow)
+        self.assertFalse([f for f in rr.REQUIRED_FILES if "AppImage" in f])
         self.assertEqual(flow.count("github.event_name == 'workflow_dispatch' && !inputs.sha }}"), 2)
         self.assertIn('gh release create "$TAG" $pre --draft ', flow)
         # a target commit with other workflow files than main is refused to the token of a run
