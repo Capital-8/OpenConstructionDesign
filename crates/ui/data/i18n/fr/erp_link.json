@@ -4,6 +4,7 @@
  "erp.connected": "Connecté au projet ERP « {name} »",
  "erp.published": "Révision {n} envoyée à l'ERP",
  "erp.published_late": "Annulation trop tardive : la révision {n} a déjà été acceptée par l'ERP",
+ "erp.already": "L'ERP a déjà cet état en tant que révision {n}. Rien n'a été envoyé deux fois",
  "erp.revision": "Dernière révision : {n} · {status}",
  "erp.revision.none": "Aucune révision dans l'ERP pour l'instant",
  "erp.status.shared": "en attente d'acceptation",

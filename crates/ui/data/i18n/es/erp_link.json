@@ -4,6 +4,7 @@
  "erp.connected": "Conectado al proyecto del ERP «{name}»",
  "erp.published": "Revisión {n} enviada al ERP",
  "erp.published_late": "La cancelación llegó tarde: el ERP ya aceptó la revisión {n}",
+ "erp.already": "El ERP ya tiene este estado como revisión {n}. No se envió nada dos veces",
  "erp.revision": "Última revisión: {n} · {status}",
  "erp.revision.none": "Todavía no hay revisiones en el ERP",
  "erp.status.shared": "pendiente de aceptación",
