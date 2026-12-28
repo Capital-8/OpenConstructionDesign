@@ -143,12 +143,14 @@ thread_local! {
     static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// No system dialog in a page: remembered so the next frame says so.
-fn refuse_in_browser() {
-    if crate::web_files::in_browser() {
+/// No system dialog, folder window or other program in a page: true there, and the next frame says so.
+pub(crate) fn refuse_in_browser() -> bool {
+    let page = crate::web_files::in_browser();
+    if page {
         REFUSED.with(|r| r.set(true));
         wake();
     }
+    page
 }
 
 /// Tests that play the page: a dialog it does not have was asked for since the last call.

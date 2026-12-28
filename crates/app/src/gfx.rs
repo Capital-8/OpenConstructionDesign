@@ -339,6 +339,9 @@ pub fn message_box(title: &str, body: &str, _buttons: Buttons) -> Answer {
 
 /// Opens a file in its default app (the startup log); failures are ignored.
 pub fn open_path(p: &std::path::Path) {
+    if crate::file_pick::refuse_in_browser() {
+        return;
+    }
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(p).spawn();
     #[cfg(target_os = "macos")]
