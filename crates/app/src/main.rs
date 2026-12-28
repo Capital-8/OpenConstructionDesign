@@ -828,7 +828,11 @@ impl eframe::App for Window {
             });
             if let (Some((o, i)), true) = (rect, normal) {
                 ddc_app::win_geom::track(ddc_app::win_geom::Geom {
-                    pos: (o.min.x, o.min.y),
+                    pos: ddc_app::win_geom::saved_pos(
+                        (o.min.x, o.min.y),
+                        ctx.pixels_per_point(),
+                        ddc_app::win::system_scale(),
+                    ),
                     size: (i.width(), i.height()),
                 });
             }
