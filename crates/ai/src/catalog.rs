@@ -2273,7 +2273,7 @@ fn make_family() -> Schema {
 /// What the values of each outline mean; the tool description and the loaded grammar carry it.
 macro_rules! outline_help {
     () => {
-        "Outline values, lengths in `unit`, in the plane of `dir` (z: x, y): rect [x0, y0, x1, y1] two opposite corners, so [0, 0, 600, 300] is 600 x 300 (or by name {x, y, width, depth} from a corner, {cx, cy, width, depth} around the middle); circle [cx, cy, r] r the RADIUS (or {cx, cy, radius|diameter}); ellipse [cx, cy, rx, ry] half axes; rrect [x0, y0, x1, y1, r]; ring [cx, cy, R, r] outer and inner radius; frame [x0, y0, x1, y1, wall]; ngon [cx, cy, across flats, n]; superellipse [cx, cy, rx, ry, n]; egg [cx, cy, width, length, k]; poly [[x, y], ...] corners. Thickness of an extrude: z [from, to] along `dir`. "
+        "Outline values, lengths in `unit`, in the plane of `dir` (z: x, y): rect [x0, y0, x1, y1] two opposite corners, so [0, 0, 600, 300] is 600 x 300 (or by name {x, y, width, depth} from a corner, {cx, cy, width, depth} around the middle); circle [cx, cy, r] r the RADIUS (or {cx, cy, radius|diameter}); ellipse [cx, cy, rx, ry] half axes; rrect [x0, y0, x1, y1, r]; ring [cx, cy, R, r] outer and inner radius; frame [x0, y0, x1, y1, wall]; ngon [cx, cy, across flats, n]; superellipse [cx, cy, rx, ry, n]; egg [cx, cy, width, length, k]; poly [[x, y], ...] corners. A circle by name with no centre is at 0, 0. A revolve reads them as (r from the axis, h along it), a sweep as (left, up) of its path. Thickness of an extrude: z [from, to] along `dir`. "
     };
 }
 pub(crate) use outline_help;
