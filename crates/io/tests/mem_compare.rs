@@ -374,7 +374,7 @@ fn build(m: &mut Model, project: &str) {
         }
         vec![w]
     } else {
-        let brief = serde_json::json!({"typology": project, "floors": 6,
+        let brief = serde_json::json!({"typology": project, "floors": if project == "school_campus" { 5 } else { 6 },
             "design": {"massing": "courtyard"}});
         let p = build_project(&parse_spec(&brief).unwrap()).unwrap();
         p.storeys
