@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Tip de etichetă…",
+ "tagt.title": "Tipuri de etichete",
+ "tagt.type": "Tip de etichetă",
+ "tagt.builtin": "Text încorporat",
+ "tagt.new_name": "Tip de etichetă {n}",
+ "tagt.usual": "Text obișnuit al etichetei",
+ "tagt.default": "Etichetele noi ale categoriei primesc acest tip",
+ "tagt.used": "Etichete de acest tip: {n}. O modificare apare în toate.",
+ "tagt.line": "Rândul {n}",
+ "tagt.add_part": "Adaugă un parametru",
+ "tagt.prefix": "Prefix",
+ "tagt.suffix": "Sufix",
+ "tagt.symbol": "Arată unitatea",
+ "tagt.decimals": "Zecimale",
+ "tagt.give_sel": "Atribuie etichetelor selectate: {n}",
+ "tagt.give_all": "Atribuie tuturor etichetelor categoriei",
+ "tagt.no_tags": "Nicio etichetă selectată",
+ "tagt.save_first": "Salvați întâi tipul",
+ "tagt.empty": "Adăugați cel puțin un parametru",
+ "tagt.given": "Etichete modificate: {n}",
+ "tagt.failed": "Tipuri de etichete: {e}"
+}

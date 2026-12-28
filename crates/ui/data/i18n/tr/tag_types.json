@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Etiket tipi…",
+ "tagt.title": "Etiket tipleri",
+ "tagt.type": "Etiket tipi",
+ "tagt.builtin": "Yerleşik metin",
+ "tagt.new_name": "Etiket tipi {n}",
+ "tagt.usual": "Olağan etiket metni",
+ "tagt.default": "Kategorinin yeni etiketleri bu tipi alır",
+ "tagt.used": "Bu tipteki etiketler: {n}. Değişiklik hepsinde görünür.",
+ "tagt.line": "Satır {n}",
+ "tagt.add_part": "Parametre ekle",
+ "tagt.prefix": "Ön ek",
+ "tagt.suffix": "Son ek",
+ "tagt.symbol": "Birimi göster",
+ "tagt.decimals": "Ondalık basamak",
+ "tagt.give_sel": "Seçili etiketlere ver: {n}",
+ "tagt.give_all": "Kategorinin tüm etiketlerine ver",
+ "tagt.no_tags": "Seçili etiket yok",
+ "tagt.save_first": "Önce tipi kaydedin",
+ "tagt.empty": "En az bir parametre ekleyin",
+ "tagt.given": "Değişen etiketler: {n}",
+ "tagt.failed": "Etiket tipleri: {e}"
+}

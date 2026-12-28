@@ -118,6 +118,8 @@ use crate::Error;
 /// that holds one raises its `min_reader` to `mass::TURNED_READER`.
 /// 66 - solids with chamfered or rounded edges (`def.kind` "edged"; no new table or column). Such
 /// a solid raises the file's `min_reader` to 66, by trigger: an older build cannot read its form.
+/// Without a number of their own: tag types `tag_type`, `dim.annot_type` and the tags of sections
+/// `dim.annot_view` (additive, nullable, by presence, `annot::tags::tag_types`).
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// 68 - components on a roof `comp.host_roof`, `comp.host_plumb`, derived `comp_lean` (additive, nullable,
 /// `roof_host::migrate`). A file that holds such a component, or a family that stands plumb, raises

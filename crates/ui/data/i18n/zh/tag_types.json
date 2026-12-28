@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "标记类型…",
+ "tagt.title": "标记类型",
+ "tagt.type": "标记类型",
+ "tagt.builtin": "内置文字",
+ "tagt.new_name": "标记类型 {n}",
+ "tagt.usual": "常规标记文字",
+ "tagt.default": "该类别的新标记使用此类型",
+ "tagt.used": "此类型的标记：{n}。更改会显示在所有标记中。",
+ "tagt.line": "第 {n} 行",
+ "tagt.add_part": "添加参数",
+ "tagt.prefix": "前缀",
+ "tagt.suffix": "后缀",
+ "tagt.symbol": "显示单位",
+ "tagt.decimals": "小数位数",
+ "tagt.give_sel": "应用于所选标记：{n}",
+ "tagt.give_all": "应用于该类别的所有标记",
+ "tagt.no_tags": "未选择标记",
+ "tagt.save_first": "请先保存类型",
+ "tagt.empty": "请至少添加一个参数",
+ "tagt.given": "已更改的标记：{n}",
+ "tagt.failed": "标记类型：{e}"
+}

@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Typ štítku…",
+ "tagt.title": "Typy štítků",
+ "tagt.type": "Typ štítku",
+ "tagt.builtin": "Vestavěný text",
+ "tagt.new_name": "Typ štítku {n}",
+ "tagt.usual": "Obvyklý text štítku",
+ "tagt.default": "Nové štítky kategorie dostanou tento typ",
+ "tagt.used": "Štítky tohoto typu: {n}. Změna se projeví ve všech.",
+ "tagt.line": "Řádek {n}",
+ "tagt.add_part": "Přidat parametr",
+ "tagt.prefix": "Předpona",
+ "tagt.suffix": "Přípona",
+ "tagt.symbol": "Zobrazit jednotku",
+ "tagt.decimals": "Desetinná místa",
+ "tagt.give_sel": "Použít pro vybrané štítky: {n}",
+ "tagt.give_all": "Použít pro všechny štítky kategorie",
+ "tagt.no_tags": "Není vybrán žádný štítek",
+ "tagt.save_first": "Nejprve uložte typ",
+ "tagt.empty": "Přidejte alespoň jeden parametr",
+ "tagt.given": "Změněné štítky: {n}",
+ "tagt.failed": "Typy štítků: {e}"
+}

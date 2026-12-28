@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Kennzeichnungstyp…",
+ "tagt.title": "Kennzeichnungstypen",
+ "tagt.type": "Kennzeichnungstyp",
+ "tagt.builtin": "Integrierter Text",
+ "tagt.new_name": "Kennzeichnungstyp {n}",
+ "tagt.usual": "Üblicher Kennzeichnungstext",
+ "tagt.default": "Neue Kennzeichnungen der Kategorie erhalten diesen Typ",
+ "tagt.used": "Kennzeichnungen dieses Typs: {n}. Eine Änderung zeigt sich in allen.",
+ "tagt.line": "Zeile {n}",
+ "tagt.add_part": "Parameter hinzufügen",
+ "tagt.prefix": "Präfix",
+ "tagt.suffix": "Suffix",
+ "tagt.symbol": "Einheit anzeigen",
+ "tagt.decimals": "Dezimalstellen",
+ "tagt.give_sel": "Den gewählten Kennzeichnungen geben: {n}",
+ "tagt.give_all": "Allen Kennzeichnungen der Kategorie geben",
+ "tagt.no_tags": "Keine Kennzeichnung gewählt",
+ "tagt.save_first": "Zuerst den Typ speichern",
+ "tagt.empty": "Mindestens einen Parameter hinzufügen",
+ "tagt.given": "Geänderte Kennzeichnungen: {n}",
+ "tagt.failed": "Kennzeichnungstypen: {e}"
+}

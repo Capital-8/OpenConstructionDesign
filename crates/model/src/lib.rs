@@ -558,8 +558,8 @@ pub use measure::{
     Reason as MeasureReason, Value as MeasureValue,
 };
 pub use annot::{
-    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagOrient, TagHost,
-    TagSpec, TagText,
+    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagCell, TagFmt, TagHost,
+    TagOrient, TagPart, TagSpec, TagSrc, TagText, TagType, TagUnit, TagVal,
 };
 pub use annot_text::{
     dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,

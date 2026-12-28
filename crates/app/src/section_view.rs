@@ -13,6 +13,17 @@ use ddc_model::cut_join::{CutEdge, Joined};
 use ddc_model::{LineClass, PlanView as Drawing, SectionSpec, ViewKind, ViewPrim};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
+/// `dim.level` of the tags of a section: no level has it.
+const NO_LEVEL: i64 = 0;
+
+struct OwnTags {
+    /// View and editor revision.
+    key: (i64, u64),
+    any: bool,
+    prims: Vec<ViewPrim>,
+    tags: Vec<ddc_model::Tag>,
+}
+
 #[derive(Default)]
 pub struct SectionView {
     pub center: V2,
@@ -50,6 +61,8 @@ pub struct SectionView {
     crop: crate::plan_crop::CropUi,
     /// Tags and dimensions of a plan view, edited by hand.
     ann: crate::modify_tools::ann_edit::AnnEdit,
+    /// The tags of the section and the drawing they were placed on.
+    own_tags: Option<OwnTags>,
     /// Level marks, grid bubbles and room tags of a section or elevation, placed by hand.
     marks: crate::modify_tools::ann_edit::MarkSel,
     /// The cuts of the section as they meet, with the primitives they were joined from.
@@ -406,6 +419,19 @@ impl SectionView {
         self.tags.as_ref().map_or(&[], |c| c.2.as_slice())
     }
 
+    /// Tags of the saved section `id` on `prims`, read again after a model edit or when the
+    /// drawing shows something else.
+    fn section_tags(&mut self, ed: &Editor, id: i64, prims: &[ViewPrim]) -> Vec<ddc_model::Tag> {
+        let fresh = self.own_tags.as_ref().is_some_and(|o| o.key == (id, ed.revision) && (!o.any || o.prims == prims));
+        if !fresh {
+            // a view with no tags keeps no drawing to compare
+            let any = ed.model.has_section_tags(id).unwrap_or(false);
+            let (prims, tags) = if any { (prims.to_vec(), ed.model.section_tags(id, prims).unwrap_or_default()) } else { (vec![], vec![]) };
+            self.own_tags = Some(OwnTags { key: (id, ed.revision), any, prims, tags });
+        }
+        self.own_tags.as_ref().map_or_else(Vec::new, |o| o.tags.clone())
+    }
+
     /// Shows the plan of `level` at `center` and `scale` (the live plan handing its place over).
     pub fn place_plan(&mut self, level: i64, center: V2, scale: f64) {
         self.plan_level = Some(level);
@@ -627,6 +653,11 @@ impl SectionView {
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
+        // before the shifts of the marks: a room's tag counts from the place the program gave it
+        let own = if plan_level.is_none() && spec.is_some() { self.section_tags(ed, id, &d.prims) } else { vec![] };
+        d.prims.retain(|p| {
+            !matches!(p, ViewPrim::RoomTag { room, .. } if own.iter().any(|t| t.spec.host == ddc_model::TagHost::Room(*room)))
+        });
         if plan_level.is_none() {
             // the marks stand where the user put them (the sheet's copy gets the same shifts)
             let _ = ed.model.place_view_hands(key, &mut d.prims);
@@ -787,12 +818,25 @@ impl SectionView {
             && match plan_level {
                 Some(l) => {
                     let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
+                    self.ann.tags.own = None;
                     self.ann.input(ui, &resp, ed, l, l, 0.0, &to_m, r)
                 }
                 None if spec.is_some() => {
                     let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
-                    let r = crate::overlay::GRIP_HIT_PX as f64 / s;
-                    self.marks.input(ui, &resp, ed, key, &handles, &|p| to_w(p), r)
+                    let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
+                    self.ann.bind(id, NO_LEVEL, 0.0);
+                    self.ann.tags.own = Some(own.clone());
+                    // a mark being dragged keeps the pointer
+                    if !self.marks.active() && self.ann.input(ui, &resp, ed, id, NO_LEVEL, 0.0, &to_m, r) {
+                        self.marks.key = None;
+                        true
+                    } else {
+                        let took = self.marks.input(ui, &resp, ed, key, &handles, &to_m, r);
+                        if took {
+                            self.ann.tags.ids.clear();
+                        }
+                        took
+                    }
                 }
                 None => false,
             };
@@ -1058,6 +1102,8 @@ impl SectionView {
             crate::modify_tools::tags::draw_tag_list(&painter, tags, &anno_to_s, t, None);
             self.ann.draw(ed, &painter, &|q| to_s((q.x, q.y)), t);
         } else if spec.is_some() {
+            crate::modify_tools::tags::draw_tag_list(&painter, &own, &anno_to_s, t, None);
+            self.ann.draw(ed, &painter, &anno_to_s, t);
             let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
             self.marks.draw(&painter, &handles, &|q| to_s((q.x, q.y)), t);
         }
