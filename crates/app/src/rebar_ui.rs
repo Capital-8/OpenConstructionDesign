@@ -648,6 +648,15 @@ pub fn register(app: &mut EditorApp) {
 }
 
 fn export_json(a: &mut EditorApp) {
+    export_json_with(a, || {
+        crate::file_pick::Dlg::new()
+            .add_filter("JSON", &["json"])
+            .set_file_name("analytical.json")
+            .save_file()
+    });
+}
+
+fn export_json_with(a: &mut EditorApp, pick: impl FnOnce() -> Option<std::path::PathBuf>) {
     let js = match a.ed.model.analytical_json() {
         Ok(j) => j,
         Err(e) => {
@@ -655,11 +664,7 @@ fn export_json(a: &mut EditorApp) {
             return;
         }
     };
-    let Some(p) = crate::file_pick::Dlg::new()
-        .add_filter("JSON", &["json"])
-        .set_file_name("analytical.json")
-        .save_file()
-    else {
+    let Some(p) = pick() else {
         return;
     };
     match ddc_io::fsutil::replace_durably_bytes(&p, js.as_bytes()) {
@@ -1423,6 +1428,32 @@ mod tests {
             |_| freezes += 1,
         );
         (writes, freezes)
+    }
+
+    #[test]
+    fn an_analytical_export_that_fails_keeps_the_old_file() {
+        let d = std::env::temp_dir().join(format!("ddc-analytical-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("analytical.json");
+        std::fs::write(&p, "old").unwrap();
+        let mut app = test_app();
+        let said = app.ed.status_seq;
+        export_json_with(&mut app, || None);
+        assert_eq!(app.ed.status_seq, said, "cancel says nothing");
+
+        // a folder with the name of the side file refuses the write on every system
+        let part = d.join("analytical.json.part");
+        std::fs::create_dir(&part).unwrap();
+        export_json_with(&mut app, || Some(p.clone()));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "old");
+        assert!(matches!(app.ed.status_sev, Some((Severity::Error, _))));
+
+        std::fs::remove_dir(&part).unwrap();
+        export_json_with(&mut app, || Some(p.clone()));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), app.ed.model.analytical_json().unwrap());
+        assert!(matches!(app.ed.status_sev, Some((Severity::Info, _))));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -812,6 +812,28 @@ mod tests {
     }
 
     #[test]
+    fn currencies_that_cannot_be_saved_leave_the_old_ones() {
+        let d = std::env::temp_dir().join(format!("ddc-currency-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let of = |c: &str| vec![("p1".to_string(), c.to_string())];
+        save_currencies_in(Some(d.clone()), &of("GBP")).unwrap();
+        assert_eq!(load_currencies_in(Some(&d)), of("GBP"));
+
+        // a folder with the name of the side file refuses the write on every system
+        let side = d.join(format!("{CURRENCY_FILE}.tmp"));
+        std::fs::create_dir(&side).unwrap();
+        assert!(save_currencies_in(Some(d.clone()), &of("CHF")).is_err());
+        assert_eq!(load_currencies_in(Some(&d)), of("GBP"));
+
+        std::fs::remove_dir(&side).unwrap();
+        save_currencies_in(Some(d.clone()), &of("CHF")).unwrap();
+        assert_eq!(load_currencies_in(Some(&d)), of("CHF"));
+        assert!(save_currencies_in(None, &of("CHF")).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn no_address_or_model_counts_as_no_profile() {
         let m = model();
         assert_eq!(gate(&m, None, None), Gate::NoProfile);
