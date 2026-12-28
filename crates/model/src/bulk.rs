@@ -302,6 +302,8 @@ impl Model {
     }
 
     fn apply_edits_with(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
+        let levels = edits.iter().any(|e| matches!(e, Edit::Level { .. }));
+        let ports = if levels { crate::level_services::ports(self)? } else { vec![] };
         self.op("wall_bulk_edit", |db| {
             let mut seen = HashSet::new();
             let mut news: Vec<(&str, &str, i64)> = vec![];
@@ -333,6 +335,7 @@ impl Model {
                     _ => None,
                 })
                 .collect();
+            let stood = if levels { Some(crate::level_follow::elevations(db)?) } else { None };
             let mut followed = vec![];
             let mut note = crate::FloorFollow::default();
             // the undo of each edit by itself: they run newest first, since an edit saves rows as the
@@ -809,6 +812,9 @@ impl Model {
                     }
                 }
                 parts.push(inv);
+            }
+            if let Some(before) = &stood {
+                parts.push(crate::level_services::follow(db, before, &ports, Inv::default())?);
             }
             let after = crate::constraints::retop_walls(db, Inv::default(), &edited_walls)?;
             let after = crate::roof_edge::drop_hosts(db, after, "wall", &gone_walls)?;

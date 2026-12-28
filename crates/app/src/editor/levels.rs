@@ -391,6 +391,7 @@ impl Editor {
             return Err(crate::tr("level.need_name", &[]));
         }
         let all = self.levels();
+        let up = all.iter().any(|l| l.0 == id && elevation > l.2);
         // levels below the old elevation stay, also when this one is lowered past them
         let floor = all.iter().find(|l| l.0 == id).map_or(elevation, |l| l.2.max(elevation)) + 0.001;
         let mut above: Vec<(i64, String, f64)> = all.into_iter().filter(|l| l.0 != id && l.2 > floor).collect();
@@ -410,7 +411,9 @@ impl Editor {
         }
         let own = (id, name.clone(), elevation);
         let moves = move |m: &mut Model| -> Result<(), Error> {
-            for (id, name, z) in std::iter::once(&own).chain(&above) {
+            // a level going up goes after those above it, so what stands on them is still told apart
+            let (first, last) = if up { (None, Some(&own)) } else { (Some(&own), None) };
+            for (id, name, z) in first.into_iter().chain(&above).chain(last) {
                 m.update_level(*id, name, *z)?;
             }
             Ok(())
@@ -686,6 +689,23 @@ mod tests {
         wall(&mut e, (0.0, 0.0), (5.0, 0.0));
         e.try_edit_level(top, "Top", 103.4).unwrap();
         assert!(e.status.as_deref().is_some_and(|s| s.contains("wall:")), "{:?}", e.status);
+    }
+
+    #[test]
+    fn a_raised_storey_carries_a_run_through_the_one_above() {
+        use ddc_geom::mep::{Domain, Section, Shape};
+        use ddc_model::{RunSpec, SystemKind};
+        let mut e = Editor::new_in_memory().unwrap();
+        let base = e.model.add_level("Base", 100.0).unwrap();
+        let top = e.model.add_level("Top", 103.5).unwrap();
+        let sa = e.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let duct = |level, pts: &[(f64, f64, f64)]| RunSpec::new(sa, level, Section::new(Domain::Duct, Shape::Round { d: 0.2 }), pts.to_vec());
+        e.model.add_mep_run(&duct(top, &[(20., 0., 106.), (24., 0., 106.)])).unwrap();
+        let pts = [(0., 0., 102.8), (5., 0., 102.8), (5., 0., 106.3), (9., 0., 106.3)];
+        let run = e.model.add_mep_run(&duct(base, &pts)).unwrap();
+        e.try_edit_storey(base, "Base", 103.0, 3.5).unwrap();
+        let z: Vec<f64> = e.model.mep_run(run).unwrap().points.iter().map(|p| (p.2 * 1e6).round() / 1e6).collect();
+        assert_eq!(z, [105.8, 105.8, 109.3, 109.3]);
     }
 
     #[test]

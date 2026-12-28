@@ -58,6 +58,41 @@ fn foreign_segments_become_runs_in_their_systems() {
     assert_eq!(p.elems.iter().filter(|e| e.kind == "mep_run").count(), 2);
 }
 
+/// The segment kind is on the segment or on its type; NOTDEFINED on the segment says nothing.
+#[test]
+fn a_foreign_conduit_is_no_cable_tray() {
+    let domain = |own: &str, of_type: &str| {
+        let seg = format!("#50=IFCCABLECARRIERSEGMENT('0000000000000000000P11',$,'C 1',$,$,#12,#37,$,{own});\n\
+#80=IFCCABLECARRIERSEGMENTTYPE('0000000000000000000T01',$,'T',$,$,$,$,$,$,.{of_type}.);\n\
+#81=IFCRELDEFINESBYTYPE('0000000000000000000T02',$,$,$,(#50),#80);\n");
+        let t = network()
+            .replace("#50=IFCPIPESEGMENT('0000000000000000000P11',$,'Pipe 1',$,$,#12,#37,$,.RIGIDSEGMENT.);\n", &seg)
+            .replace(".HEATING.", ".ELECTRICAL.");
+        assert!(t.contains(&seg));
+        let p = plan_bytes(t.as_bytes()).unwrap();
+        p.meps.iter().find(|m| m.system == "Heating Supply").expect("the carrier is a run").spec.section.domain
+    };
+    use ddc_model::MepDomain::{CableTray, Conduit};
+    assert_eq!(domain(".CONDUITSEGMENT.", "NOTDEFINED"), Conduit);
+    assert_eq!(domain("$", "CONDUITSEGMENT"), Conduit);
+    assert_eq!(domain(".NOTDEFINED.", "CONDUITSEGMENT"), Conduit);
+    assert_eq!(domain(".CABLETRAYSEGMENT.", "CONDUITSEGMENT"), CableTray);
+}
+
+/// The profile of a duct is the outside of its wall: the run is as big as in the file.
+#[test]
+fn a_foreign_duct_with_a_wall_keeps_its_outside() {
+    let t = network().replace(
+        "#42=IFCRECTANGLEPROFILEDEF(.AREA.,$,#21,0.4,0.2);",
+        "#42=IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,$,#21,0.4,0.2,0.01,$,$);",
+    );
+    let p = plan_bytes(t.as_bytes()).unwrap();
+    let s = p.meps.iter().find(|m| m.system == "AHU-1").expect("duct system").spec.section;
+    let (w, h) = s.outer().wh();
+    assert!((w - 0.4).abs() < 1e-9 && (h - 0.2).abs() < 1e-9, "{w} {h}");
+    assert!((s.wall - 0.01).abs() < 1e-9);
+}
+
 #[test]
 fn foreign_segments_land_in_the_model() {
     let mut m = Model::open(":memory:").unwrap();
