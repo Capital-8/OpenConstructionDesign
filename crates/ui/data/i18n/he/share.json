@@ -28,6 +28,7 @@
  "share.retry": "ניסיון נוסף",
  "share.copied": "הועתק",
  "share.failed": "לא ניתן היה ליצור את התמונה: {why}",
+ "share.not_ready": "התמונה עדיין לא מוכנה",
  "share.clipboard_failed": "לא הועתק: {why}",
  "cmd.view3d.share": "שיתוף תמונה…",
  "cmd.view3d.share.desc": "מציירת את תצוגת התלת-ממד בצורה מוכנה לשמירה או להעתקה. דבר אינו מועלה.",

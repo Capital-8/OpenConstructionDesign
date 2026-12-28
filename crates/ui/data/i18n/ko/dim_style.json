@@ -9,6 +9,7 @@
  "dim_style.unset": "도면 표준에 따름",
  "dim_style.new": "새 스타일",
  "dim_style.delete": "스타일 삭제",
+ "dim_style.delete_ask": "“{name}”을(를) 삭제할까요? 이 스타일의 치수: {n}. 다시 도면 표준을 따릅니다.",
  "dim_style.now": "새 치수",
  "dim_style.now_tip": "새 치수에 적용되는 스타일입니다. 스타일은 선택한 치수의 속성에서 만듭니다.",
  "dim_style.chains": "바깥 치수",

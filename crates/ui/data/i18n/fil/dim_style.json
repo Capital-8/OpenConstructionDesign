@@ -9,6 +9,7 @@
  "dim_style.unset": "Ayon sa pamantayan ng guhit",
  "dim_style.new": "Bagong estilo",
  "dim_style.delete": "Burahin ang estilo",
+ "dim_style.delete_ask": "Burahin ang “{name}”? Mga sukat na may ganitong estilo: {n}. Susunod ulit sila sa pamantayan ng guhit.",
  "dim_style.now": "Mga bagong sukat",
  "dim_style.now_tip": "Ang estilong kukunin ng mga bagong sukat. Ginagawa ang mga estilo sa mga katangian ng napiling sukat.",
  "dim_style.chains": "Mga sukat sa labas",

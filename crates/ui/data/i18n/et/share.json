@@ -28,6 +28,7 @@
  "share.retry": "Proovi uuesti",
  "share.copied": "Kopeeritud",
  "share.failed": "Pilti ei saanud teha: {why}",
+ "share.not_ready": "Pilt pole veel valmis",
  "share.clipboard_failed": "Ei kopeeritud: {why}",
  "cmd.view3d.share": "Jaga pilti…",
  "cmd.view3d.share.desc": "Joonistab 3D-vaate valmis kujul salvestamiseks või kopeerimiseks. Midagi ei laadita üles.",

@@ -28,6 +28,7 @@
  "share.retry": "Zkusit znovu",
  "share.copied": "Zkopírováno",
  "share.failed": "Obrázek se nepodařilo vytvořit: {why}",
+ "share.not_ready": "Obrázek ještě není hotový",
  "share.clipboard_failed": "Nezkopírováno: {why}",
  "cmd.view3d.share": "Sdílet obrázek…",
  "cmd.view3d.share.desc": "Vykreslí 3D pohled v hotovém tvaru k uložení nebo zkopírování. Nic se nenahrává.",

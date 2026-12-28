@@ -28,6 +28,7 @@
  "share.retry": "ลองอีกครั้ง",
  "share.copied": "คัดลอกแล้ว",
  "share.failed": "สร้างรูปไม่ได้: {why}",
+ "share.not_ready": "รูปยังไม่พร้อม",
  "share.clipboard_failed": "ไม่ได้คัดลอก: {why}",
  "cmd.view3d.share": "แชร์รูปภาพ…",
  "cmd.view3d.share.desc": "วาดมุมมอง 3 มิติในรูปทรงสำเร็จรูปเพื่อบันทึกหรือคัดลอก ไม่มีการอัปโหลด",

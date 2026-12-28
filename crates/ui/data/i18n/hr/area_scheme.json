@@ -8,6 +8,8 @@
  "area_scheme.draw": "Crtaj površinu",
  "area_scheme.overlap": "Obris se preklapa s površinom „{name}”",
  "area_scheme.auto": "Površina {n}",
+ "area_scheme.delete_ask": "Izbrisati „{name}“? Brišu se i njezine površine na svim razinama.",
+ "area_scheme.empty": "Na ovoj razini još nema površina. Nacrtajte prvu.",
  "hint.scheme_area.first": "Prva točka obrisa površine",
  "hint.scheme_area.pick": "Kliknite unutar zatvorenog obrisa zidova za izradu površine",
  "tool.scheme_area": "Površina sheme"

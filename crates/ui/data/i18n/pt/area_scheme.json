@@ -8,6 +8,8 @@
  "area_scheme.draw": "Desenhar área",
  "area_scheme.overlap": "O contorno sobrepõe-se à área «{name}»",
  "area_scheme.auto": "Área {n}",
+ "area_scheme.delete_ask": "Eliminar “{name}”? As suas áreas em todos os níveis também são eliminadas.",
+ "area_scheme.empty": "Ainda não há áreas neste nível. Desenhe a primeira.",
  "hint.scheme_area.first": "Primeiro ponto do contorno da área",
  "hint.scheme_area.pick": "Clique dentro de um contorno de paredes fechado para criar a área",
  "tool.scheme_area": "Área do esquema"

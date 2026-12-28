@@ -9,6 +9,7 @@
  "dim_style.unset": "Çizim standardına göre",
  "dim_style.new": "Yeni stil",
  "dim_style.delete": "Stili sil",
+ "dim_style.delete_ask": "“{name}” silinsin mi? Bu stildeki ölçüler: {n}. Yeniden çizim standardına uyarlar.",
  "dim_style.now": "Yeni ölçüler",
  "dim_style.now_tip": "Yeni ölçülerin aldığı stil. Stiller, seçili bir ölçünün özelliklerinde oluşturulur.",
  "dim_style.chains": "Dış ölçüler",

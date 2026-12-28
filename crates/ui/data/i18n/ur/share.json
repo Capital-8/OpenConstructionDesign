@@ -28,6 +28,7 @@
  "share.retry": "دوبارہ کوشش",
  "share.copied": "کاپی ہو گیا",
  "share.failed": "تصویر نہیں بن سکی: {why}",
+ "share.not_ready": "تصویر ابھی تیار نہیں",
  "share.clipboard_failed": "کاپی نہیں ہوا: {why}",
  "cmd.view3d.share": "تصویر شیئر کریں…",
  "cmd.view3d.share.desc": "3D منظر کو محفوظ یا کاپی کرنے کے لیے تیار شکل میں بناتا ہے۔ کچھ اپ لوڈ نہیں ہوتا۔",

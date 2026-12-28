@@ -5,10 +5,11 @@
 use std::time::Duration;
 
 use ddc_ui::notify::Level;
-use ddc_ui::widgets::Button;
+use ddc_ui::widgets::{checkbox, radio, Button};
 
 use super::REPO_URL;
 use crate::jobs::{Job, Poll};
+use crate::off_why::Why as _;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use crate::view3d::picture;
@@ -108,6 +109,13 @@ pub fn open(app: &mut EditorApp) {
         ..Window::default()
     };
     w.paint(app);
+    app.quick.star.share = Some(Box::new(w));
+}
+
+/// The window without a picture: none is painted.
+#[cfg(test)]
+pub(crate) fn open_empty(app: &mut EditorApp) {
+    let w = Window { text: app.sh.cat.t("share.text"), failed: Some(String::new()), ..Window::default() };
     app.quick.star.share = Some(Box::new(w));
 }
 
@@ -291,10 +299,12 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             }
             let ready = w.made.is_some();
             kit::dialog_footer(ui, |ui| {
-                if kit::primary_button(ui, c.t("share.save"), ready).clicked() {
+                let why = c.t("share.not_ready");
+                if kit::primary_button(ui, c.t("share.save"), ready).why_hover(why.as_str()).clicked() {
                     act = Some(Act::Save);
                 }
-                if ui.add_enabled_ui(ready, |ui| kit::secondary_button(ui, c.t("share.copy_picture"))).inner.clicked() {
+                let copy = ui.add_enabled_ui(ready, |ui| kit::secondary_button(ui, c.t("share.copy_picture"))).inner;
+                if copy.why_hover(why).clicked() {
                     act = Some(Act::CopyPicture);
                 }
                 if kit::cancel_button(ui, c.t("share.close")).clicked() {
@@ -394,7 +404,9 @@ fn options(
     for f in Format::ALL {
         let (w, h) = f.size();
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(format, f, c.t(f.key()));
+            if radio(ui, &th, *format == f, &c.t(f.key())).clicked() {
+                *format = f;
+            }
             ui.label(egui::RichText::new(format!("{w} × {h}")).weak().small());
         });
     }
@@ -402,11 +414,13 @@ fn options(
     ui.label(egui::RichText::new(c.t("share.background")).strong());
     ui.horizontal_wrapped(|ui| {
         for g in Ground::ALL {
-            ui.radio_value(ground, g, c.t(g.key()));
+            if radio(ui, &th, *ground == g, &c.t(g.key())).clicked() {
+                *ground = g;
+            }
         }
     });
     ui.add_space(8.0);
-    ui.checkbox(caption, c.t("share.caption_on"));
+    checkbox(ui, &th, caption, &c.t("share.caption_on"));
     ui.add_space(8.0);
     let label = ui.label(egui::RichText::new(c.t("share.text_label")).strong());
     ui.add(egui::TextEdit::multiline(text).desired_rows(4).desired_width(f32::INFINITY)).labelled_by(label.id);
