@@ -441,6 +441,42 @@ fn the_3d_buttons_never_lie_on_the_compass_ring() {
     crate::set_ui_lang(Lang::En);
 }
 
+/// In a low view the mouse hint is a small button, in a tall one the whole text.
+#[test]
+fn a_low_3d_view_shows_the_mouse_hint_as_a_button() {
+    use ddc_ui::i18n::Lang;
+    let mut low = 0;
+    for lang in [Lang::En, Lang::Ar] {
+        for (w, h) in [(800.0, 420.0), (800.0, 520.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            a.welcome_closed = true;
+            a.chrome.onboard.quiet = true;
+            crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+            a.ed.selection.clear();
+            a.run("view.3d");
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 8);
+            let (view, _): (Rect, Rect) =
+                ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_nav"))).expect("the view is drawn");
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let hint = hint.flatten().expect("the mouse hint is drawn");
+            assert!(view.contains_rect(hint), "{lang:?} {w}x{h}: {hint:?} outside {view:?}");
+            if view.height() < 340.0 {
+                low += 1;
+                assert!(hint.width() < 80.0 && hint.height() < 60.0, "{lang:?} {w}x{h}: {hint:?} covers a low view");
+            } else {
+                assert!(hint.width() > 200.0, "{lang:?} {w}x{h}: {hint:?} is not the whole hint");
+            }
+        }
+    }
+    assert!(low > 0, "no window has a low view");
+    crate::set_ui_lang(Lang::En);
+}
+
 /// The 3D mouse hint gives way to the card of the selection, in every language and window size.
 #[test]
 fn the_mouse_hint_never_lies_on_the_selection_card() {

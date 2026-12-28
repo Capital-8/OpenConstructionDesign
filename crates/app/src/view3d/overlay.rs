@@ -324,8 +324,34 @@ pub fn show(
                 })
                 .chain(ddc_ui::z::on_view_rect(&ctx, id.with("v3d_nav")))
                 .collect();
+            // a low view keeps the model free: the hint waits behind a button
+            if rect.height() < HINT_SHORT_BELOW {
+                let size_id = hint_id.with("short.size");
+                let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
+                if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, &cards) {
+                    let title = v.nav.t("v3d.nav.card_new").to_owned();
+                    let body = keys.map_or_else(|| text.clone(), |k| format!("{text}\n{k}"));
+                    let r = ddc_ui::z::on_view(&ctx, hint_id.with("short"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+                        frame(v.dark).show(ui, |ui| {
+                            let th = ddc_ui::theme::of(ui.ctx());
+                            let b = ddc_ui::widgets::Button::secondary("?").small().show(ui, &th);
+                            ddc_ui::widgets::rich_tooltip(b, &th, &title, &body, "");
+                        });
+                    });
+                    crate::foot::note_rect(&ctx, r);
+                    hint_drawn(&ctx, seen);
+                    strip = Some(r);
+                    ctx.data_mut(|d| {
+                        d.insert_temp(size_id, r.size());
+                        d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
+                    });
+                } else {
+                    v.nav.hint_waits = true;
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
+                }
+            }
             // the strip never lies on the selected element or what floats by it: with no free spot it waits
-            if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, &cards) {
+            else if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel, &cards) {
                 let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
                     frame(v.dark).show(ui, |ui| {
                         ui.label(text);
@@ -397,6 +423,8 @@ pub fn show(
 /// How long the navigation hint is on screen when nothing is done in the view, s. It asks for no
 /// frame of its own, so an idle window stays asleep: the hint goes at the first frame after that.
 const HINT_S: f64 = 20.0;
+/// Views lower than this show the navigation hint as a "?" button.
+const HINT_SHORT_BELOW: f32 = 340.0;
 
 /// The navigation hint is on screen or about to be: the note of the section box waits, so that
 /// one hint shows at a time.
