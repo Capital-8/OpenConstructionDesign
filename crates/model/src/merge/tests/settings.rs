@@ -102,6 +102,84 @@ fn a_schedule_changed_on_both_sides_keeps_the_fields_of_this_side_and_is_counted
     assert_eq!(list(&mine), [with(def(1, "A new"), "totals", json!(true)), b, c]);
 }
 
+fn doors(id: i64, name: &str) -> J {
+    json!({"id": id, "name": name, "cats": ["doors"], "columns": [{"col": "w"}], "filters": [], "sort": null, "group": [], "totals": false})
+}
+
+#[test]
+fn two_new_schedules_on_a_number_given_again_both_stay() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| save(m, &[def(1, "A"), def(2, "B")]));
+    // each side deleted B and gave its number to a schedule of its own
+    let mut rooms = doors(2, "Rooms");
+    rooms["cats"] = json!(["rooms"]);
+    save(&mut mine, &[def(1, "A"), rooms.clone()]);
+    save(&mut theirs, &[def(1, "A"), doors(2, "Doors")]);
+    let sheet = theirs.add_sheet(&SheetDef::new("A-1", "S")).unwrap();
+    theirs.add_schedule_place(&SchedulePlace { sheet, schedule: "sched:2~all".into(), pos: (10.0, 10.0) }).unwrap();
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!((rep.settings, rep.settings_left), (1, 0));
+    assert_eq!(list(&mine), [def(1, "A"), rooms, doors(3, "Doors")]);
+    let key: String = mine.db.query_row("SELECT schedule FROM sheet_schedule", [], |r| r.get(0)).unwrap();
+    assert_eq!(key, "sched:3~all");
+}
+
+#[test]
+fn a_number_given_again_after_a_merge_brings_the_new_schedule_once() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    save(&mut mine, &[def(1, "Mine")]);
+    save(&mut theirs, &[def(1, "Theirs")]);
+    drop(theirs);
+    merge(&mut mine, &d);
+    let mut kept = def(2, "Theirs");
+    kept["totals"] = json!(true);
+    save(&mut mine, &[def(1, "Mine"), kept.clone()]);
+    let maps = |m: &Model| -> Vec<i64> {
+        let mut st = m.db.prepare("SELECT mine FROM merge_map WHERE tbl='schedule_def'").unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        v
+    };
+    assert_eq!(maps(&mine), [2]);
+    let mut theirs = open(&d.file("theirs.ddc"));
+    save(&mut theirs, &[doors(1, "Doors")]);
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    // the deleted one was changed here: it stays and is counted
+    assert_eq!((rep.settings, rep.settings_left), (1, 1));
+    assert_eq!(list(&mine), [def(1, "Mine"), kept.clone(), doors(3, "Doors")]);
+    assert_eq!(maps(&mine), [3]);
+    mine.undo().unwrap();
+    assert_eq!((list(&mine), maps(&mine)), (vec![def(1, "Mine"), kept.clone()], vec![2]));
+    merge(&mut mine, &d);
+
+    let mut theirs = open(&d.file("theirs.ddc"));
+    let mut edited = doors(1, "Doors");
+    edited["totals"] = json!(true);
+    save(&mut theirs, &[edited]);
+    drop(theirs);
+    merge(&mut mine, &d);
+    let mut here = doors(3, "Doors");
+    here["totals"] = json!(true);
+    assert_eq!(list(&mine), [def(1, "Mine"), kept, here], "the later edit finds its schedule");
+}
+
+#[test]
+fn an_edit_of_a_schedule_whose_number_is_another_here_arrives() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| save(m, &[def(1, "A")]));
+    save(&mut mine, &[doors(1, "Doors")]);
+    let mut a = def(1, "A");
+    a["totals"] = json!(true);
+    save(&mut theirs, &[a.clone()]);
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!((rep.settings, rep.settings_left), (1, 0));
+    a["id"] = json!(2);
+    assert_eq!(list(&mine), [doors(1, "Doors"), a]);
+}
+
 #[test]
 fn a_deleted_schedule_goes_unless_it_changed_or_a_sheet_here_shows_it() {
     let d = Dir::new();
