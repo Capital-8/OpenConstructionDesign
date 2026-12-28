@@ -403,6 +403,11 @@ fn build_agent(_local: bool, _sends_secret: bool) -> Result<ureq::Agent, Provide
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn build_agent(local: bool, sends_secret: bool) -> Result<ureq::Agent, ProviderError> {
+    Ok(agent_builder(local, sends_secret)?.build())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn agent_builder(local: bool, sends_secret: bool) -> Result<ureq::AgentBuilder, ProviderError> {
     let tls =
         native_tls::TlsConnector::new().map_err(|e| ProviderError::Network(format!("tls: {e}")))?;
     let builder = ureq::AgentBuilder::new()
@@ -418,9 +423,9 @@ pub(crate) fn build_agent(local: bool, sends_secret: bool) -> Result<ureq::Agent
         .try_proxy_from_env(!local)
         .https_only(sends_secret && !local);
     Ok(if local {
-        builder.resolver(loopback_only).build()
+        builder.resolver(loopback_only)
     } else {
-        builder.build()
+        builder
     })
 }
 
@@ -907,6 +912,65 @@ mod tests {
         let (r, sent) = run_sent(p.as_ref(), &[Message::text(Role::User, "hi")], &[]);
         assert!(matches!(r, Err(ProviderError::Network(_))), "{r:?}");
         assert!(sent.is_empty());
+    }
+
+    /// A provider off the machine, reached through the proxy at `proxy`.
+    fn through_proxy(proxy: &str) -> HttpProvider {
+        let mut pf = fake::profile();
+        pf.base_url = "https://api.example.invalid/v1".to_string();
+        pf.auth = AuthKind::Bearer;
+        let guard = EgressGuard {
+            local_only: false,
+            consented_host: Some("https://api.example.invalid".to_string()),
+        };
+        let wire = Box::new(crate::proto_chat::ChatWire::for_base(&pf.base_url));
+        let mut p = HttpProvider::new(&pf, Some(Secret::new(KEY)), guard, wire).unwrap();
+        Arc::get_mut(&mut p.cfg).unwrap().agent = agent_builder(false, true)
+            .unwrap()
+            .proxy(ureq::Proxy::new(proxy).unwrap())
+            .build();
+        p
+    }
+
+    /// The failure is one to try again, says nothing was sent and shows no secret.
+    fn fails_unsent(p: &HttpProvider) {
+        let (r, sent) = run_sent(p, &[Message::text(Role::User, "private words")], &[]);
+        let Err(ProviderError::Network(e)) = r else {
+            panic!("{r:?}");
+        };
+        assert!(!e.is_empty() && !e.contains(KEY) && !e.contains("proxy-pass"), "{e}");
+        assert!(sent.is_empty(), "nothing reached the provider");
+        let list = p.list_models();
+        assert!(matches!(list, Err(ProviderError::Network(_))), "{list:?}");
+    }
+
+    #[test]
+    fn a_proxy_that_is_not_there_is_a_network_error() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        fails_unsent(&through_proxy(&format!("http://user:proxy-pass@127.0.0.1:{port}")));
+    }
+
+    #[test]
+    fn a_proxy_that_refuses_is_a_network_error_and_sees_neither_key_nor_text() {
+        for status in ["407 Proxy Authentication Required", "403 Forbidden", "502 Bad Gateway"] {
+            let srv = serve(response(status, "", b"blocked by the proxy"), 0);
+            let at = srv.base.trim_start_matches("http://").trim_end_matches("/v1");
+            fails_unsent(&through_proxy(&format!("http://user:proxy-pass@{at}")));
+            let seen = srv.seen.lock().unwrap();
+            assert!(!seen.is_empty(), "{status}: the call went to the proxy");
+            for s in seen.iter() {
+                assert!(s.starts_with("CONNECT api.example.invalid:443 "), "{status}: {s}");
+                assert!(!s.contains(KEY) && !s.contains("private words"), "{status}: {s}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_proxy_that_hangs_up_is_a_network_error() {
+        let srv = serve(Vec::new(), 0);
+        let at = srv.base.trim_start_matches("http://").trim_end_matches("/v1");
+        fails_unsent(&through_proxy(&format!("http://{at}")));
+        assert!(srv.hits.load(Ordering::SeqCst) > 0);
     }
 
     /// A transport error names the address: a query key of any name is masked, also when

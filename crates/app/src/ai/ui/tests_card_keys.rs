@@ -48,6 +48,49 @@ fn wall_item(id: u32) -> PlanItem {
     }
 }
 
+/// "Explain" asks about the selected elements in an answers-only turn; without a selection it
+/// says so and sends nothing.
+#[test]
+fn explain_asks_about_the_selection_and_changes_nothing() {
+    use ddc_ai::fake::{Script, ScriptedProvider};
+    let say = |t: &str| vec![Script::Text(t.into())];
+    let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let w = a.ed.model.add_wall(&ddc_model::WallSpec {
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        level: a.ed.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: a.ed.types[0].id,
+        offset0: None,
+    });
+    a.ed.reload().unwrap();
+    let script = ScriptedProvider::new(vec![say("hello"), say("It is a wall.")]);
+    super::demo::start(&mut a, "explain", "hi", script.clone(), ddc_ai::Mode::ReadOnly, false).unwrap();
+    let top = a.ed.model.op_top().unwrap();
+
+    super::h_explain(&mut a);
+    assert_eq!(script.requests().len(), 1, "nothing is selected: nothing is sent");
+
+    a.ed.selection = vec![Sel::Wall(w.unwrap())];
+    super::h_explain(&mut a);
+    let done = crate::ai::with_session(|s| {
+        s.as_mut().is_some_and(|u| u.wait_idle(&mut a.ed, std::time::Duration::from_secs(60)))
+    });
+    assert!(done, "the turn ended");
+    let sent = script.requests();
+    assert_eq!(sent.len(), 2);
+    let last = &sent[1];
+    let words = format!("{:?}", last.messages);
+    assert!(words.contains(&a.sh.cat.t("ai.prompt.explain")), "{words}");
+    assert!(words.contains("selected=1"), "{words}");
+    assert_eq!(a.ed.model.op_top().unwrap(), top, "the model stays as it was");
+    super::with(|st| {
+        assert!(st.open && st.use_selection && st.error.is_none(), "{:?}", st.error);
+        assert_eq!(st.last.as_ref().map(|l| l.1), Some(ddc_ai::Mode::ReadOnly));
+    });
+}
+
 fn plan(ed: &Editor) -> Arc<PlanView> {
     plan_of(ed, vec![wall_item(1), wall_item(2)])
 }
