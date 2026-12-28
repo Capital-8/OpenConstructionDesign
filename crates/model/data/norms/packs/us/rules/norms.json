@@ -8,41 +8,7 @@
   {"id": "us.off.sw", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {"id": "us.res.corr", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {"id": "us.off.corr", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
-  {
-   "depth": 2,
-   "discipline": "arch",
-   "applies": {
-    "typology": [
-     "apartment",
-     "apartment_section",
-     "office"
-    ],
-    "room_kind": [
-     "corridor"
-    ]
-   },
-   "check": {
-    "kind": "formula",
-    "cat": "room",
-    "expr": "width",
-    "min": 0.914
-   },
-   "unit": "m",
-   "value": 0.914,
-   "text": {
-    "en": "Accessible-route corridor clear width at least 0.914 m"
-   },
-   "source": {
-    "doc": "icc-a117.1",
-    "clause": "403.5 clear width of an accessible route",
-    "url": "https://www.ada.gov/assets/pdfs/2010-design-standards.pdf",
-    "edition": "2010"
-   },
-   "status": "paid",
-   "verified": true,
-   "severity": "warning",
-   "id": "us.acc.corr"
-  },
+  {"id": "us.acc.corr", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {"id": "us.res.h", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {"id": "us.off.h", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {"id": "us.bed.a", "disabled": true, "na": true, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
