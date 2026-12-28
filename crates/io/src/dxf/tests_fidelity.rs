@@ -432,5 +432,30 @@ fn a_dense_hatch_keeps_lines_and_is_named() {
     let u = Underlay::from_dxf(&bare_dims(big), 0.001);
     let n = u.fills[0].segs.len();
     assert!((5_000..=20_000).contains(&n), "{n} lines");
-    assert!(u.unknown.keys().any(|k| k.starts_with("HATCH (dense")), "{:?}", u.unknown);
+    assert!(u.unknown.contains_key("some lines of a dense HATCH"), "{:?}", u.unknown);
+}
+
+#[test]
+fn a_sheet_factor_and_an_unset_text_point_leave_a_model_dimension_right() {
+    let dim = |paper: &str| {
+        format!(
+            "0\nDIMENSION\n8\nDIM\n{paper}100\nAcDbDimension\n3\nPLAN\n70\n0\n10\n4000\n20\n1000\n11\n0\n21\n0\n\
+             13\n0\n23\n0\n14\n4000\n24\n0\n1001\nACAD\n1000\nDSTYLE\n1002\n{{\n1070\n144\n1040\n-100\n1002\n}}\n"
+        )
+    };
+    let d = bare_dims(&(dim("") + &dim("67\n1\n")));
+    let words: Vec<(&str, [f64; 2])> = d
+        .blocks
+        .iter()
+        .flat_map(|b| &b.entities)
+        .filter_map(|e| match e {
+            Entity::MText(t) => Some((t.text.as_str(), [t.pos[0], t.pos[1]])),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(words.iter().map(|w| w.0).collect::<Vec<_>>(), ["4000", "400000"]);
+    assert!(words.iter().all(|w| (w.1[0] - 2000.0).abs() < 1e-6 && w.1[1] > 1000.0), "{words:?}");
+    let Entity::Unknown(r) = &d.entities[0] else { panic!("{:?}", d.entities[0]) };
+    let i = r.iter().position(|p| p.code == 2).unwrap();
+    assert_eq!(r[i - 1], Pair::new(100, "AcDbDimension"));
 }
