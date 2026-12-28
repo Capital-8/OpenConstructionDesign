@@ -118,8 +118,12 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
 
 /// The JSON answer `text` with one more field at its end.
 pub(super) fn with_field(text: &str, key: &str, value: &str) -> String {
+    with_json(text, key, &J::from(value))
+}
+
+pub(super) fn with_json(text: &str, key: &str, value: &J) -> String {
     match text.trim_end().strip_suffix('}') {
-        Some(head) => format!("{head},\"{key}\":{}}}", J::from(value)),
+        Some(head) => format!("{head},\"{key}\":{value}}}"),
         None => text.to_string(),
     }
 }
