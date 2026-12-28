@@ -30,6 +30,7 @@ pub mod ctx_chips;
 pub mod demo;
 pub mod depth_chip;
 pub mod draft_badge;
+pub mod family_link;
 pub mod first_frame;
 pub mod found;
 pub mod glyph;

@@ -30,6 +30,8 @@ pub struct Ask {
     pub target: Vec<String>,
     /// The text of the project family to change.
     pub base: Option<String>,
+    /// The text of a family the new one is like.
+    pub like: Option<String>,
 }
 
 /// One model request made outside the conversation, for its journal and totals.
@@ -145,6 +147,9 @@ pub fn messages(ask: &Ask) -> Vec<Message> {
     }
     if let Some(b) = &ask.base {
         user.push_str(&format!("Change this family, keep its name:\n{}\n", b.trim()));
+    }
+    if let Some(l) = &ask.like {
+        user.push_str(&format!("Write a new family of this kind under a new name, with what the brief asks. For comparison:\n{}\n", l.trim()));
     }
     user.push_str(&format!("Brief: {}", ask.brief.trim()));
     vec![system(wants_recipes(ask.base.as_deref().unwrap_or_default(), &ask.brief)), Message::text(Role::User, user)]
@@ -272,11 +277,10 @@ fn request(
     };
     let t0 = Instant::now();
     let mut acc = StepAcc::default();
-    // the family text is not an answer to read: only progress passes through
-    let mut on_event = |e: ConvoEvent| {
-        if !matches!(e, ConvoEvent::Text(_)) {
-            ev(e);
-        }
+    // the family text is not an answer to read: only how much of it came passes through
+    let mut on_event = |e: ConvoEvent| match e {
+        ConvoEvent::Text(t) => ev(ConvoEvent::Progress { tokens: estimate_text_tokens(&t) }),
+        e => ev(e),
     };
     let res = stream_once(&*link.provider, &req, cancel, t0 + WALL, &mut acc, &mut on_event);
     if res.is_ok() || acc.any || (acc.sent && acc.stop.is_some()) {
