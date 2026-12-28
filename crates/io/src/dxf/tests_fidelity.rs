@@ -373,3 +373,64 @@ fn pictures_are_found_beside_the_drawing() {
     let _ = std::fs::remove_file(dir.join("site.png"));
     let _ = std::fs::remove_dir(&dir);
 }
+
+/// A drawing whose dimensions have points only, as many programs write them.
+fn bare_dims(dims: &str) -> DxfDocument {
+    let s = format!(
+        "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n\
+         0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nDIMSTYLE\n70\n1\n\
+         0\nDIMSTYLE\n2\nPLAN\n70\n0\n40\n100\n140\n3\n41\n2\n42\n1\n44\n1.5\n271\n0\n177\n1\n178\n3\n\
+         0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n{dims}0\nENDSEC\n0\nEOF\n"
+    );
+    read_str(&s).unwrap()
+}
+
+#[test]
+fn a_dimension_without_a_picture_is_drawn_from_its_points() {
+    let d = bare_dims(
+        "0\nDIMENSION\n8\nDIM\n62\n5\n3\nPLAN\n70\n0\n10\n4000\n20\n1000\n13\n0\n23\n0\n14\n4000\n24\n200\n50\n0\n",
+    );
+    let u = Underlay::from_dxf(&d, 0.001);
+    assert!(u.unknown.is_empty(), "{:?}", u.unknown);
+    let is = |a: (f64, f64), b: (f64, f64)| {
+        let near = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).hypot(p.1 - q.1) < 1e-9;
+        u.lines.iter().find(|l| near(l.a, a) && near(l.b, b)).unwrap_or_else(|| panic!("{a:?} {b:?}: {:?}", u.lines))
+    };
+    let blue = is((0.0, 1.0), (4.0, 1.0));
+    let red = is((0.0, 0.1), (0.0, 1.15));
+    is((4.0, 0.3), (4.0, 1.15));
+    assert_eq!(u.pens[blue.pen as usize].color, Some([0, 0, 255]), "the line takes the colour of the dimension");
+    assert_eq!(u.pens[red.pen as usize].color, Some([255, 0, 0]), "the extension line that of its style");
+    assert_eq!((u.lines.len(), u.fills.len(), u.texts.len()), (3, 2, 1));
+    let t = &u.texts[0];
+    assert_eq!((t.text.as_str(), t.layer.as_str()), ("4000", "DIM"));
+    near(t.height, 0.3);
+    assert!((t.pos.0 - 2.0).abs() < 1e-9 && t.pos.1 > 1.0, "{:?}", t.pos);
+
+    let (_, rep) = import(&d);
+    assert_eq!((rep.inserts, rep.skipped_unknown), (1, 0), "{rep:?}");
+}
+
+#[test]
+fn radius_words_and_undrawn_kinds_of_dimensions() {
+    let d = bare_dims(
+        "0\nDIMENSION\n8\nDIM\n3\nPLAN\n1\n<> typ.\n70\n4\n10\n0\n20\n0\n15\n0\n25\n2500\n\
+         0\nDIMENSION\n8\nDIM\n3\nPLAN\n1\nsee plan\n70\n1\n10\n0\n20\n900\n13\n0\n23\n0\n14\n3000\n24\n0\n\
+         0\nDIMENSION\n8\nDIM\n3\nPLAN\n70\n2\n10\n0\n20\n0\n13\n0\n23\n0\n14\n1\n24\n0\n15\n0\n25\n1\n",
+    );
+    let u = Underlay::from_dxf(&d, 0.001);
+    let texts: Vec<&str> = u.texts.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(texts, ["R2500 typ.", "see plan"]);
+    assert_eq!(u.unknown.get("DIMENSION"), Some(&1), "an angle is still named: {:?}", u.unknown);
+}
+
+#[test]
+fn a_dense_hatch_keeps_lines_and_is_named() {
+    let big = "0\nHATCH\n8\nH\n10\n0\n20\n0\n30\n0\n2\nANSI31\n70\n0\n71\n0\n91\n1\n92\n2\n72\n0\n73\n1\n93\n4\n\
+               10\n0\n20\n0\n10\n100000\n20\n0\n10\n100000\n20\n100000\n10\n0\n20\n100000\n97\n0\n75\n0\n76\n1\n\
+               52\n0\n41\n1\n77\n0\n78\n1\n53\n0\n43\n0\n44\n0\n45\n0\n46\n1\n79\n0\n98\n0\n";
+    let u = Underlay::from_dxf(&bare_dims(big), 0.001);
+    let n = u.fills[0].segs.len();
+    assert!((5_000..=20_000).contains(&n), "{n} lines");
+    assert!(u.unknown.keys().any(|k| k.starts_with("HATCH (dense")), "{:?}", u.unknown);
+}
