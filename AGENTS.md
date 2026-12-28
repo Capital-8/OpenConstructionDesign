@@ -20,6 +20,9 @@ OpenConstructionERP (cost estimation from model quantities) and OpenConstruction
 | `crates/gen` | building and structure generators |
 | `crates/render`, `crates/app` | renderer and desktop application |
 | `crates/ai` | assistant tools and the MCP server |
+| `crates/cli` | the `ddc` command line (`ddc --help`) |
+| `crates/script` | Lua geometry scripts; samples in `examples/` |
+| `python/` | the Python client (`docs/python-api.md`) |
 | `docs/` | architecture, building, user guide, API |
 
 Each crate's `lib.rs` starts with a short map of its modules.
