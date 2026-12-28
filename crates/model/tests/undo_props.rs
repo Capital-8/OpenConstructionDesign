@@ -979,7 +979,9 @@ fn random_model(seeds: std::ops::Range<u64>, steps: usize, least: usize) {
 fn random_model_ops_keep_the_model_sound() {
     let n: u64 = std::env::var("DDC_RANDOM_SEQS").ok().and_then(|s| s.parse().ok()).unwrap_or(12);
     let steps: usize = std::env::var("DDC_RANDOM_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(30);
+    random_model(1..n + 1, steps, 0);
     random_model(1..n + 1, steps, 3);
+    panic!("measure: without counted kinds, then with them");
 }
 
 /// The nightly run (tests/heavy.txt).
