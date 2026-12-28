@@ -173,13 +173,16 @@ pub fn extend(ed: &Editor, tb: &mut Table, ru: impl AsLang) {
         }
         tb.cols.push(c);
     }
-    prop_cols(ed, tb, kind);
+    prop_cols(ed, tb, kind, ru.lang());
 }
 
 /// Properties that read like a parameter but arrive as plain properties (an imported fire
 /// rating, a room's department): one text column each, named as the property is, unless a
 /// project parameter of that name already shows them.
-fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str) {
+fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str, lang: ddc_ui::Lang) {
+    if matches!(tb.cat, Cat::Walls | Cat::Slabs | Cat::Roofs | Cat::Ceilings) {
+        rating_cols(ed, tb, kind, lang);
+    }
     let words: &[&str] = match tb.cat {
         Cat::Walls | Cat::Doors | Cat::Windows => &["firerating", "fireresistance"],
         Cat::Rooms => &["department"],
@@ -220,6 +223,68 @@ fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str) {
             r.vals.push(Val::T(by.get(&r.id).map_or(String::new(), |s| s.to_string())));
         }
         tb.cols.push(col(*w, title, K::Text, E::No));
+    }
+}
+
+/// Fire rating, sound rating and thermal transmittance the types carry: a column each once some
+/// row's type has the value. The element's own property wins over its type's.
+fn rating_cols(ed: &Editor, tb: &mut Table, kind: &str, lang: ddc_ui::Lang) {
+    use ddc_model::type_facts::Layered;
+    let m = &ed.model;
+    let of = m.type_ratings(if kind == "wall" { Layered::Wall } else { Layered::Slab }).unwrap_or_default();
+    if of.is_empty() {
+        return;
+    }
+    let mine: Vec<_> = tb.rows.iter().map(|r| of.get(&m.type_of(kind, r.id).ok().flatten()?.1)).collect();
+    let own = |name: &str| -> std::collections::HashMap<i64, Val> {
+        let sql = "SELECT ref, value FROM prop WHERE kind=?1 \
+                   AND lower(replace(replace(replace(key,' ',''),'_',''),'-','')) LIKE '%'||?2 ORDER BY ref, key DESC";
+        let read = |r: &rusqlite::Row| {
+            let v = match r.get::<_, rusqlite::types::Value>(1)? {
+                rusqlite::types::Value::Real(x) => Val::N(x),
+                rusqlite::types::Value::Integer(i) => Val::N(i as f64),
+                rusqlite::types::Value::Text(t) => Val::T(t),
+                _ => Val::T(String::new()),
+            };
+            Ok((r.get(0)?, v))
+        };
+        let found = m.sql().prepare(sql).and_then(|mut st| st.query_map([kind, name], read)?.collect());
+        found.unwrap_or_default()
+    };
+    let mut cols = vec![];
+    let texts: [(&str, &str, fn(&ddc_model::type_facts::TypeRatings) -> &String); 2] = [
+        ("firerating", "sketch_edit.seed_fire", |t| &t.fire),
+        ("acousticrating", "wall_type.wt.sound", |t| &t.sound),
+    ];
+    for (key, title, get) in texts {
+        if mine.iter().flatten().any(|t| !get(t).is_empty()) {
+            let own = own(key);
+            let cell = |(i, r): (usize, &Row)| match own.get(&r.id) {
+                Some(Val::N(x)) => Val::T(x.to_string()),
+                Some(v) => v.clone(),
+                None => Val::T(mine[i].map_or(String::new(), |t| get(t).clone())),
+            };
+            let vals: Vec<Val> = tb.rows.iter().enumerate().map(cell).collect();
+            cols.push((col(key, super::tl(lang, title), K::Text, E::No), vals));
+        }
+    }
+    if mine.iter().flatten().any(|t| t.u.is_some()) {
+        let own = own("thermaltransmittance");
+        let title = format!("{}, {}", super::tl(lang, "doctext.thermal"), super::tl(lang, "wall_type.wt.unit_u"));
+        let empty = || Val::T(String::new());
+        let cell = |(i, r): (usize, &Row)| {
+            own.get(&r.id).cloned().unwrap_or_else(|| mine[i].and_then(|t| t.u).map_or_else(empty, Val::N))
+        };
+        let vals: Vec<Val> = tb.rows.iter().enumerate().map(cell).collect();
+        cols.push((col("u_value", title, K::Num, E::No), vals));
+    }
+    drop(mine);
+    for (c, vals) in cols {
+        if tb.cols.iter().any(|x| x.title == c.title) {
+            continue; // a project parameter of that name shows it
+        }
+        tb.rows.iter_mut().zip(vals).for_each(|(r, v)| r.vals.push(v));
+        tb.cols.push(c);
     }
 }
 
@@ -788,6 +853,36 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         super::super::tests::room(&mut e);
         e
+    }
+
+    #[test]
+    fn type_ratings_get_columns_and_the_own_value_wins() {
+        use ddc_model::type_facts::{Layered, TypeFacts};
+        let mut e = ed_with_walls();
+        let has = |t: &Table, k: &str| t.cols.iter().position(|c| c.key == k);
+        let t = build(&e, Cat::Walls);
+        assert!(["firerating", "acousticrating", "u_value"].iter().all(|k| has(&t, k).is_none()));
+        let ty = e.walls[0].wall_type;
+        let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
+        e.model.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        let mut sum = 2.0;
+        for l in e.model.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::MaterialSpec { conductivity: Some(0.5), ..ddc_model::material_defaults(&l.material) };
+            e.model.set_material(&l.material, &s).unwrap();
+            sum += l.thickness / 0.5;
+        }
+        let own = e.walls[1].id;
+        let v = Some((rusqlite::types::Value::Text("own".into()), ""));
+        e.model.set_prop("wall", own, "Pset_WallCommon.FireRating", v).unwrap();
+        let t = build(&e, Cat::Walls);
+        let (fire, sound, heat) = (has(&t, "firerating"), has(&t, "acousticrating"), has(&t, "u_value"));
+        for r in t.rows.iter().filter(|r| e.walls.iter().any(|w| w.id == r.id && w.wall_type == ty)) {
+            let want = if r.id == own { "own" } else { "F 1" };
+            assert!(matches!(&r.vals[fire.unwrap()], Val::T(s) if s == want));
+            assert!(matches!(&r.vals[sound.unwrap()], Val::T(s) if s == "S 1"));
+            assert!(matches!(r.vals[heat.unwrap()], Val::N(x) if (x - 1.0 / sum).abs() < 1e-12));
+        }
+        assert!(t.rows.iter().all(|r| r.vals.len() == t.cols.len()));
     }
 
     #[test]

@@ -425,6 +425,24 @@ fn s(x: &str) -> String {
     x.to_string()
 }
 
+/// One material layer; its category is the function somebody chose, a guessed one is not written.
+fn material_layer(c: &mut Ctx, l: &ddc_model::wall_types::TypeLayer) -> u32 {
+    use ddc_model::wall_types::LayerFn;
+    let category = match l.function {
+        LayerFn::Structure => "LoadBearing",
+        LayerFn::Substrate => "Substrate",
+        LayerFn::Insulation => "Insulation",
+        LayerFn::Air => "Air",
+        LayerFn::Membrane => "Membrane",
+        LayerFn::Finish1 => "Finish",
+        LayerFn::Finish2 => "Finish2",
+    };
+    let category = if l.guessed { s(NONE) } else { text(category) };
+    let mid = c.material(&l.material);
+    let args = [r(mid), real(l.thickness), s(NONE), text(&l.material), s(NONE), category, s(NONE)];
+    c.s.add("IFCMATERIALLAYER", &args)
+}
+
 pub fn export_ifc(model: &Model) -> Result<String, String> {
     export_ifc_with_warnings(model).map(|(t, _)| t)
 }
@@ -677,36 +695,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         rows.collect::<Result<_, _>>().or_else(db)?
     };
     for (tid, tname) in &types {
-        let layers: Vec<(String, f64)> = {
-            let mut st = sql
-                .prepare(
-                    "SELECT material,thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
-                )
-                .or_else(db)?;
-            let rows = st
-                .query_map([tid], |x| Ok((x.get(0)?, x.get(1)?)))
-                .or_else(db)?;
-            rows.collect::<Result<_, _>>().or_else(db)?
-        };
-        let mut ids = vec![];
-        for (m, t) in &layers {
-            let mid = c.material(m);
-            ids.push(c.s.add(
-                "IFCMATERIALLAYER",
-                &[
-                    r(mid),
-                    real(*t),
-                    s(NONE),
-                    text(m),
-                    s(NONE),
-                    s(NONE),
-                    s(NONE),
-                ],
-            ));
-        }
+        let layers = model.wall_type_layers_full(*tid).map_err(|e| e.to_string())?;
+        let ids: Vec<u32> = layers.iter().map(|l| material_layer(&mut c, l)).collect();
         let set =
             c.s.add("IFCMATERIALLAYERSET", &[list(&ids), text(tname), s(NONE)]);
-        layer_sets.insert(*tid, (set, layers.iter().map(|l| l.1).sum()));
+        layer_sets.insert(*tid, (set, layers.iter().map(|l| l.thickness).sum()));
     }
 
     // --- slab layer sets (layer 0 is the top; usage runs downward from the top face)
@@ -721,36 +714,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         rows.collect::<Result<_, _>>().or_else(db)?
     };
     for (tid, tname) in &stypes {
-        let layers: Vec<(String, f64)> = {
-            let mut st = sql
-                .prepare(
-                    "SELECT material,thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos",
-                )
-                .or_else(db)?;
-            let rows = st
-                .query_map([tid], |x| Ok((x.get(0)?, x.get(1)?)))
-                .or_else(db)?;
-            rows.collect::<Result<_, _>>().or_else(db)?
-        };
-        let mut ids = vec![];
-        for (m, t) in &layers {
-            let mid = c.material(m);
-            ids.push(c.s.add(
-                "IFCMATERIALLAYER",
-                &[
-                    r(mid),
-                    real(*t),
-                    s(NONE),
-                    text(m),
-                    s(NONE),
-                    s(NONE),
-                    s(NONE),
-                ],
-            ));
-        }
+        let layers = model.slab_type_layers_full(*tid).map_err(|e| e.to_string())?;
+        let ids: Vec<u32> = layers.iter().map(|l| material_layer(&mut c, l)).collect();
         let set =
             c.s.add("IFCMATERIALLAYERSET", &[list(&ids), text(tname), s(NONE)]);
-        slab_sets.insert(*tid, (set, layers.iter().map(|l| l.1).sum()));
+        slab_sets.insert(*tid, (set, layers.iter().map(|l| l.thickness).sum()));
     }
     let dir_down = c.s.add("IFCDIRECTION", &[reals(&[0.0, 0.0, -1.0])]);
 
