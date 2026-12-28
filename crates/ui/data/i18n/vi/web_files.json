@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} có dung lượng {size} MB, trình duyệt nhận tối đa {max} MB. Hãy mở bằng chương trình trên máy tính.",
  "web_files.worker_failed": "Trình duyệt không đủ bộ nhớ cho tệp này. Hãy mở bằng chương trình trên máy tính.",
  "web_files.ai_off": "AI cần chương trình trên máy tính hoặc máy chủ đã kết nối. Hãy mở dự án của bạn ở đó.",
- "web_files.look": "Đang chuẩn bị vật liệu và ánh sáng"
+ "web_files.look": "Đang chuẩn bị vật liệu và ánh sáng",
+ "web_files.original.choose": "Chọn tệp gốc…",
+ "web_files.original.write": "Ghi tệp mới",
+ "web_files.original.new": "Một tệp IFC mới được ghi từ dự án. Những gì có trong tệp gốc mà dự án này không có sẽ không nằm trong đó.",
+ "web_files.original.missing": "Trang không có sẵn tệp gốc {name}. Hãy chọn tệp đó để ghi các thay đổi của bạn vào.",
+ "web_files.original.other": "{name} không phải là tệp mà dự án này được mở từ đó, hoặc đã thay đổi kể từ đó.",
+ "web_files.original.cannot": "Không thể ghi các thay đổi này vào {name}."
 }
