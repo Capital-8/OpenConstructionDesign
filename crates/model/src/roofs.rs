@@ -775,7 +775,7 @@ pub(crate) fn reattach_soft(db: &Connection, id: i64, mut inv: Inv) -> Result<In
 pub(crate) fn regenerate<'a>(db: &Connection, pieces: impl Fn(i64) -> Option<&'a crate::walls::Pieces>) -> Result<(), Error> {
     db.execute("DELETE FROM roof_qty", [])?;
     db.execute("DELETE FROM roof_core_qty WHERE roof NOT IN (SELECT id FROM roof)", [])?;
-    let cores = crate::lining::cores(db)?;
+    let mut cores = None;
     for id in ids(db, "SELECT id FROM roof WHERE ?1=?1 ORDER BY id", 0)? {
         // a roof that cannot be built stays without quantities (shown in problems) and does not
         // block edits of other elements
@@ -789,11 +789,16 @@ pub(crate) fn regenerate<'a>(db: &Connection, pieces: impl Fn(i64) -> Option<&'a
         let volumes = g.layer_volumes(&thick);
         let total: f64 = thick.iter().sum();
         let structure = crate::layer_core::roof_structure_depth(db, s.slab_type)?;
-        let holes = if cores.is_empty() || structure > total - 1e-9 {
-            vec![]
-        } else {
-            let full = geometry_of(db, id, &s).unwrap_or_else(|_| g.clone());
-            crate::lining::holes(db, id, &full, (structure, total), &cores, &pieces)?
+        // the walls under the roofs are read once, for the first roof with a layer they can stand in
+        if structure <= total - 1e-9 && cores.is_none() {
+            cores = Some(crate::lining::cores(db)?);
+        }
+        let holes = match &cores {
+            Some(c) if structure <= total - 1e-9 && !c.is_empty() => {
+                let full = geometry_of(db, id, &s).unwrap_or_else(|_| g.clone());
+                crate::lining::holes(db, id, &full, (structure, total), c, &pieces)?
+            }
+            _ => vec![],
         };
         let taken = crate::lining::taken(&g, &holes);
         crate::lining::store(db, id, &holes)?;
