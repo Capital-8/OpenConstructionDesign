@@ -301,16 +301,39 @@ pub(crate) struct WallQ<'a> {
 
 pub(crate) type QtyRow = (i64, i64, String, f64, f64);
 
+/// What `adjust_rows` reads once for the walls of one build.
+#[derive(Default)]
+pub(crate) struct Dressing {
+    /// Walls with a stacked type and walls with a sweep.
+    of: Option<(HashSet<i64>, HashSet<i64>)>,
+    /// `structure_of` by type and height.
+    structures: HashMap<(i64, u64), Structure>,
+}
+
+fn walls_in(db: &Connection, table: &str) -> Result<HashSet<i64>, Error> {
+    if !has_table(db, table)? {
+        return Ok(HashSet::new());
+    }
+    let mut st = db.prepare_cached(&format!("SELECT wall FROM {table}"))?;
+    let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
 /// Edit-driven corrections of a wall's `wall_qty` rows: profiles (a protrusion is a "sweep" row, a groove is cut from
 /// the layers of that face), structure regions (volume moves to the region's material), layer returns at
 /// openings and free end faces, a stacked type (tier rows instead of layers).
-pub(crate) fn adjust_rows(db: &Connection, w: &WallQ, rows: &mut Vec<QtyRow>) -> Result<(), Error> {
+pub(crate) fn adjust_rows(db: &Connection, read: &mut Dressing, w: &WallQ, rows: &mut Vec<QtyRow>) -> Result<(), Error> {
     let n = w.thick.len();
     let mine: Vec<usize> = (0..rows.len()).filter(|&k| rows[k].0 == w.id).collect();
     if mine.len() != n || n == 0 {
         return Ok(());
     }
-    if let Some(tiers) = wall_tiers(db, w.id, w.height)? {
+    if read.of.is_none() {
+        read.of = Some((walls_in(db, "wall_stack")?, walls_in(db, "wall_sweep")?));
+    }
+    let (stacked, swept) = read.of.as_ref().map_or((false, false), |(a, b)| (a.contains(&w.id), b.contains(&w.id)));
+    let tiers = if stacked { wall_tiers(db, w.id, w.height)? } else { None };
+    if let Some(tiers) = tiers {
         rows.retain(|r| r.0 != w.id);
         for (k, (t, name)) in tiers.iter().enumerate() {
             let band = t.z1 - t.z0;
@@ -330,7 +353,10 @@ pub(crate) fn adjust_rows(db: &Connection, w: &WallQ, rows: &mut Vec<QtyRow>) ->
         return Ok(());
     }
     let total: f64 = w.thick.iter().sum();
-    let s = structure_of(db, w.wtype, w.height)?;
+    let s = match read.structures.entry((w.wtype, w.height.to_bits())) {
+        std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+        std::collections::hash_map::Entry::Vacant(e) => e.insert(structure_of(db, w.wtype, w.height)?),
+    };
     // returns at openings and free end faces (within the type's layers, with no double counting at joints)
     let mut delta = vec![0.0; n];
     for h in &w.holes {
@@ -356,7 +382,7 @@ pub(crate) fn adjust_rows(db: &Connection, w: &WallQ, rows: &mut Vec<QtyRow>) ->
         rows[k].4 = (rows[k].4 + delta[l]).max(0.0);
     }
     // profiles: face "left" is at the last layer (offset0 + total), "right" at the first
-    let sweeps = sweeps_db(db, w.id)?;
+    let sweeps = if swept { sweeps_db(db, w.id)? } else { vec![] };
     let mut extra = vec![];
     for (k, (_, sw)) in sweeps.iter().enumerate() {
         let on = SweepOn {
