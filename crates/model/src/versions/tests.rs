@@ -323,3 +323,10 @@ fn quantities_and_cost_change_between_two_versions() {
     let back = qty::compare_quantities(&one.path, &empty.path, &d.0.join("q3")).unwrap();
     assert!(back.iter().any(|x| x.material == "brick" && x.volume_change() < -3.0), "{back:?}");
 }
+
+#[test]
+fn a_name_with_an_impossible_time_is_no_version() {
+    assert_eq!(parse(&format!("{NOW}.ddc")), Some((NOW, None)));
+    assert_eq!(parse(&format!("{}.ddc", i64::MAX)), None);
+    assert_eq!(parse(&format!("{}-00000000000000ff.ddc", i64::MAX)), None);
+}
