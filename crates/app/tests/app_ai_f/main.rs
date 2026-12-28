@@ -32,3 +32,4 @@ mod e2e_ai_room;
 mod e2e_ai_station;
 mod e2e_ai_res_steel;
 mod e2e_ai_trees;
+mod e2e_ai_workflow;

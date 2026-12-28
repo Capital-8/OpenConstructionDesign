@@ -12,6 +12,7 @@ mod e2e_property;
 mod e2e_save_reopen;
 mod e2e_showcase;
 mod e2e_underlay;
+mod workflows;
 mod e2e_xlsx;
 mod e2e_xlsx_fuzz;
 mod e2e_xlsx_ifc;
