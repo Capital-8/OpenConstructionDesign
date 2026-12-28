@@ -84,5 +84,7 @@
  "diff.report_file": "ورژن کا موازنہ",
  "diff.report_model": "کھلا ماڈل",
  "diff.report_saved": "موازنہ محفوظ ہو گیا: {file}",
- "diff.report_working": "{file} لکھی جا رہی ہے…"
+ "diff.report_working": "{file} لکھی جا رہی ہے…",
+ "merge.settings_taken": "لی جانے والی فہرستیں اور IFC کلاسیں: {n}۔",
+ "merge.settings_left": "دونوں طرف بدلی گئی ترتیبات، یہاں جیسی تھیں ویسی رکھی گئیں: {n}۔"
 }

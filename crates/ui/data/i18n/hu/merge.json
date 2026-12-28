@@ -84,5 +84,7 @@
  "diff.report_file": "verzió-összehasonlítás",
  "diff.report_model": "a megnyitott modell",
  "diff.report_saved": "Összehasonlítás mentve: {file}",
- "diff.report_working": "{file} írása…"
+ "diff.report_working": "{file} írása…",
+ "merge.settings_taken": "Átveendő kimutatások és IFC-osztályok: {n}.",
+ "merge.settings_left": "Mindkét oldalon módosított, itteni állapotukban megtartott beállítások: {n}."
 }

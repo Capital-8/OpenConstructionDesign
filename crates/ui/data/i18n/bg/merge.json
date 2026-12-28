@@ -84,5 +84,7 @@
  "diff.report_file": "сравнение на версии",
  "diff.report_model": "отвореният модел",
  "diff.report_saved": "Сравнението е записано: {file}",
- "diff.report_working": "Записване на {file}…"
+ "diff.report_working": "Записване на {file}…",
+ "merge.settings_taken": "Спецификации и класове IFC за прехвърляне: {n}.",
+ "merge.settings_left": "Настройки, променени от двете страни и оставени както са тук: {n}."
 }

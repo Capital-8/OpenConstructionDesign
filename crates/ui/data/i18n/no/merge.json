@@ -84,5 +84,7 @@
  "diff.report_file": "versjonssammenligning",
  "diff.report_model": "den åpne modellen",
  "diff.report_saved": "Sammenligning lagret: {file}",
- "diff.report_working": "Skriver {file}…"
+ "diff.report_working": "Skriver {file}…",
+ "merge.settings_taken": "Tabeller og IFC-klasser som overtas: {n}.",
+ "merge.settings_left": "Innstillinger endret på begge sider, beholdt som her: {n}."
 }

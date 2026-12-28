@@ -84,5 +84,7 @@
  "diff.report_file": "comparaison de versions",
  "diff.report_model": "le modèle ouvert",
  "diff.report_saved": "Comparaison enregistrée : {file}",
- "diff.report_working": "Écriture de {file}…"
+ "diff.report_working": "Écriture de {file}…",
+ "merge.settings_taken": "Nomenclatures et classes IFC à reprendre : {n}.",
+ "merge.settings_left": "Réglages modifiés des deux côtés, conservés tels qu’ici : {n}."
 }

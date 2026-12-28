@@ -84,5 +84,7 @@
  "diff.report_file": "versioonide võrdlus",
  "diff.report_model": "avatud mudel",
  "diff.report_saved": "Võrdlus salvestatud: {file}",
- "diff.report_working": "Kirjutan {file}…"
+ "diff.report_working": "Kirjutan {file}…",
+ "merge.settings_taken": "Ülevõetavad tabelid ja IFC-klassid: {n}.",
+ "merge.settings_left": "Mõlemal poolel muudetud sätted, jäetud nii nagu siin: {n}."
 }

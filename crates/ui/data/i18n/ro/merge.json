@@ -84,5 +84,7 @@
  "diff.report_file": "comparație de versiuni",
  "diff.report_model": "modelul deschis",
  "diff.report_saved": "Comparație salvată: {file}",
- "diff.report_working": "Se scrie {file}…"
+ "diff.report_working": "Se scrie {file}…",
+ "merge.settings_taken": "Tabele și clase IFC de preluat: {n}.",
+ "merge.settings_left": "Setări modificate în ambele părți, păstrate ca aici: {n}."
 }

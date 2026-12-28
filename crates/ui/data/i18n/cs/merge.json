@@ -84,5 +84,7 @@
  "diff.report_file": "porovnání verzí",
  "diff.report_model": "otevřený model",
  "diff.report_saved": "Porovnání uloženo: {file}",
- "diff.report_working": "Zapisování {file}…"
+ "diff.report_working": "Zapisování {file}…",
+ "merge.settings_taken": "Výkazy a třídy IFC k převzetí: {n}.",
+ "merge.settings_left": "Nastavení změněná na obou stranách, ponechaná jako zde: {n}."
 }
