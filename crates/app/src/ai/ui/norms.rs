@@ -10,7 +10,7 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::shell::EditorApp;
 use crate::units::{self, Units};
-use ddc_model::checks::norm_kinds::rests_on_open;
+use ddc_model::checks::norm_kinds::run_pack;
 use ddc_model::checks::norm_kinds::PackCtx;
 use ddc_model::checks::norms::{
     findings_json_for, pack_norm_rules, run_norms, run_pack_norms, text_key, STARTER_PACK_ID, NormFinding, NormRule,
@@ -205,8 +205,16 @@ impl Norms {
             }
             None => run_norms(m, &self.rules, &CheckScope::All),
         };
+        // only rules that ran: one skipped for typology or region is not counted
         self.open = self.chosen.as_ref().map_or(0, |p| {
-            p.rules.iter().filter(|r| self.rules.iter().any(|x| x.def.id == r.id) && rests_on_open(r, p)).count()
+            let ctx = PackCtx {
+                typology: (!self.locale.typology.is_empty()).then(|| self.locale.typology.clone()),
+                region: (!self.locale.region.is_empty()).then(|| self.locale.region.clone()),
+                ..PackCtx::default()
+            };
+            run_pack(m, p, &CheckScope::All, &ctx).map_or(0, |r| {
+                r.unconfirmed.iter().filter(|id| self.rules.iter().any(|x| &x.def.id == *id)).count()
+            })
         });
         match found {
             Ok(f) => {

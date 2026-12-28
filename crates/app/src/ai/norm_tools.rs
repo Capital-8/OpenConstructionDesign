@@ -12,7 +12,7 @@ use super::tools_read::scope_of;
 use ddc_ai::CallCx;
 use ddc_model::checks::norm_kinds::{run_pack, PackCtx};
 use ddc_gen::project::presets::{self, Preset};
-use ddc_model::checks::norm_pack::{NormPack, PackCheck, PackSet, Programme, Variant};
+use ddc_model::checks::norm_pack::{RowStatus, NormPack, PackCheck, PackSet, Programme, Variant};
 use ddc_model::checks::Severity;
 use ddc_model::country_profile::{self, rules::checkable, CountryField, CountryValue, Layer, Topic, Val};
 use serde_json::{json, Value as J};
@@ -116,6 +116,17 @@ fn put_country(o: &mut Out, c: &Core, topics: &[Topic], hit: &dyn Fn(&str) -> bo
 /// Said beside every norm entry that is not checked against its source; the answer to the person repeats it.
 pub const UNVERIFIED_NOTE: &str = "Not verified against the official source. Check local regulations.";
 
+/// A pack row's `status`; an open one is never handed out as verified.
+fn mark_row(mut j: J, verified: bool, status: RowStatus) -> J {
+    let ok = verified && !status.open();
+    j["verified"] = json!(ok);
+    j["status"] = json!(status.name());
+    if status.open() {
+        j["status_note"] = json!(status.mark(verified).trim_start_matches(", "));
+    }
+    mark_unverified(j, ok)
+}
+
 /// `unverified_note` on an entry that is not checked against its source.
 fn mark_unverified(mut j: J, verified: bool) -> J {
     if !verified {
@@ -130,7 +141,24 @@ const COUNTRY_NOTE: &str = "country_values are a draft: a licensed engineer chec
 /// names pack, document and clause, and says `unverified` for a number not checked against
 /// its source; a number outside the rule's range is left to the layers below.
 pub fn rule_norms(p: &NormPack) -> J {
-    ddc_gen::project::rules::norms_from(|k| p.dim_cite(k))
+    ddc_gen::project::rules::norms_from(|k| pack_cite(p, k))
+}
+
+/// Our own round numbers for a key the pack ships none for: 30 m3/h of fresh air per person
+/// and one person per 10 m2 (3.0 m3/h per m2), outdoors -15 C in winter and 32 C in summer.
+const OWN_ASSUMPTIONS: [(&str, f64, &str); 4] = [
+    ("climate.heating_design_temp", -15.0, "-15 C"),
+    ("climate.cooling_design_temp", 32.0, "32 C"),
+    ("ventilation.oa_per_person", 30.0, "30 m3/h per person"),
+    ("ventilation.oa_per_area", 3.0, "30 m3/h per person x 0.1 person per m2"),
+];
+
+/// The pack's number, else our own assumption where the pack says it ships none, said so.
+fn pack_cite(p: &NormPack, key: &str) -> Option<(J, String)> {
+    p.dim_cite(key).or_else(|| {
+        let (_, v, basis) = OWN_ASSUMPTIONS.iter().find(|a| a.0 == key && p.na.contains_key(key))?;
+        Some((json!(v), format!("{} {key}: own assumption {basis}, not a norm value, please check", p.id)))
+    })
 }
 
 /// The generator rules by the project's own values, which win over the pack.
@@ -144,7 +172,7 @@ fn norms_with_own(p: Option<&NormPack>, own: &BTreeMap<&'static str, Val>) -> J 
         };
         match own.get(key) {
             Some(Val::Num(v)) => Some((json!(v), format!("{key}, value entered in this project"))),
-            _ => p?.dim_cite(k),
+            _ => pack_cite(p?, k),
         }
     })
 }
@@ -215,8 +243,7 @@ fn variant_json(p: &NormPack, v: &Variant) -> J {
     let mut raw = v.raw.clone();
     raw["source"] = source_json(p, &v.source);
     raw["clause"] = json!(v.clause);
-    raw["verified"] = json!(v.verified);
-    mark_unverified(raw, v.verified)
+    mark_row(raw, v.verified, v.status)
 }
 
 fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -249,14 +276,14 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .filter(|r| hit(&r.id) || r.text.values().any(|t| hit(t)))
                 .map(|r| {
                     let engine = matches!(r.check, PackCheck::Legacy(_));
-                    mark_unverified(json!({
+                    mark_row(json!({
                         "engine_rule": engine,
                         "id": r.id, "pack": r.pack, "text": r.text, "kind": r.kind,
                         "source": source_json(&p, &r.source), "clause": r.clause,
-                        "value": r.value, "unit": r.unit, "verified": r.verified,
+                        "value": r.value, "unit": r.unit,
                         "example": r.example, "depth": r.depth, "discipline": r.discipline,
                         "applies": r.raw["applies"], "check": r.raw["check"],
-                    }), r.verified)
+                    }), r.verified, r.status)
                 })
                 .collect();
             o.put("total", &json!(items.len()));
@@ -267,7 +294,7 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .dims
                 .iter()
                 .filter(|d| hit(&d.key))
-                .map(|d| mark_unverified(json!({"key": d.key, "value": d.value, "unit": d.unit, "source": source_json(&p, &d.source), "clause": d.clause, "verified": d.verified}), d.verified))
+                .map(|d| mark_row(json!({"key": d.key, "value": d.value, "unit": d.unit, "source": source_json(&p, &d.source), "clause": d.clause}), d.verified, d.status))
                 .collect();
             if !country.is_empty() {
                 put_country(&mut o, c, &[Topic::Building, Topic::Structure, Topic::Standards], &hit)?;
@@ -462,8 +489,8 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 "document": f.source, "clause": f.clause,
                 "text": finding_text(f, rule, &at), "where": at,
             });
-            if let Some(r) = p.rule(&f.rule_id).filter(|r| r.status.open()) {
-                j["unconfirmed"] = json!(r.status.mark(r.verified).trim_start_matches(", "));
+            if f.open {
+                j["unconfirmed"] = json!("unconfirmed number, please check");
             }
             if let Some((field, v)) = &f.fix {
                 j["fix"] = fix_json(field, *v);
@@ -558,6 +585,15 @@ mod tests {
 
     fn norms(id: &str) -> J {
         rule_norms(&PackSet::embedded().resolve(id).unwrap())
+    }
+
+    #[test]
+    fn a_pack_without_a_number_gives_our_own_assumption_and_says_so() {
+        let n = norms("de");
+        for (rule, v) in [("mep.hvac.oa_area", 3.0), ("mep.hvac.oa_person", 30.0), ("mep.hvac.t_out_winter", -15.0)] {
+            assert_eq!(n[rule]["value"], json!(v), "{rule}");
+            assert!(n[rule]["cite"].as_str().unwrap().contains("own assumption"), "{rule} {}", n[rule]["cite"]);
+        }
     }
 
     #[test]

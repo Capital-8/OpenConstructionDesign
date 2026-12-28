@@ -104,6 +104,7 @@ fn already(pack: &NormPack, r: &PackRule) -> bool {
             && a.height_min.is_none()
             && a.height_max.is_none();
         p.verified
+            && !p.status.open()
             && open
             && b == bare
             && (same(min, lo) || same(max, hi))
