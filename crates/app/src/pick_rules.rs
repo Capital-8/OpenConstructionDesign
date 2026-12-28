@@ -80,7 +80,7 @@ pub fn hover_at(ed: &Editor, vis: &Vis, p: V2) -> Option<Sel> {
 type HoverKey = (
     [u64; 3],
     i64,
-    [usize; 6],
+    [usize; 7],
     u64,
     bool,
     BTreeSet<&'static str>,
@@ -109,6 +109,7 @@ pub fn hover_cached(ed: &Editor, vis: &Vis, p: V2) -> Option<Sel> {
             range,
             ed.walls.len(),
             ed.selection.len(),
+            ed.room_labels.1.len(),
         ],
         ed.revision ^ vis.gfx.stamp.rotate_left(32),
         ed.pick_filter.skip_pinned,

@@ -680,6 +680,21 @@ impl Editor {
         })
     }
 
+    /// The room whose painted label holds `p`; none where a door or a wall itself lies under it.
+    pub fn room_label_pick(&self, p: V2) -> Option<i64> {
+        let (level, boxes) = &self.room_labels;
+        let id = boxes
+            .iter()
+            .rev()
+            .find(|(_, a, b)| *level == self.level && p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y)?
+            .0;
+        let on_wall = self.walls.iter().any(|w| {
+            let half = self.type_by_id(w.wall_type).map_or(0.05, |t| t.thickness() / 2.0);
+            (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len() <= half
+        });
+        (!on_wall).then_some(id)
+    }
+
     /// 3D of all levels: the active one is pickable (like `scene`), the others are shifted by
     /// elevation, with element `OTHER_LEVEL`.
     pub fn scene_all(&mut self) -> Scene {
