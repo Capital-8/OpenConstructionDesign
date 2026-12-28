@@ -8,6 +8,7 @@ use super::prop_multi;
 use crate::opening_tool::Kind;
 use super::dock_place::{self, Spot, Which};
 use super::{prop_head, prop_rows};
+use super::browser_rows::LevelAct;
 use super::tree_ux::{self, Target};
 use crate::ai::ui::modes::{self as ai_modes, AiMode};
 use ddc_ui::widgets::shell_kit;
@@ -262,8 +263,7 @@ impl EditorApp {
         let mut go3d = None;
         let mut open: Option<i64> = None;
         let mut act: Option<(i64, u8)> = None;
-        // level: 0 open plan, 1 rename, 2 delete, 3 new
-        let mut lact: Option<(i64, u8)> = None;
+        let mut lact: Option<(i64, LevelAct)> = None;
         let (views, active) = (self.ed.views.clone(), self.section);
         let levels = self.ed.levels();
         let cur_level = self.ed.level;
@@ -366,7 +366,7 @@ impl EditorApp {
                                 let r = row(ui, "plan-view", label, "", on).on_hover_text(s.cat.t("browser.open_tip"));
                                 note_row(&r, None, &mut cur_row);
                                 if r.double_clicked() {
-                                    lact = Some((*id, 0));
+                                    lact = Some((*id, LevelAct::Open));
                                 }
                                 level_menu(&r, *id, &mut lact, &s.cat, th, true);
                             }
@@ -491,7 +491,7 @@ impl EditorApp {
                             )
                         });
                         if lev.as_ref().is_some_and(|l| l.add) {
-                            lact = Some((0, 3));
+                            lact = Some((0, LevelAct::New));
                         }
                         if lev.is_some_and(|l| l.open) {
                             for (id, name, z) in found {
@@ -515,18 +515,18 @@ impl EditorApp {
                                     row_key = Some((Target::Level(*id), k));
                                 }
                                 if r.double_clicked() {
-                                    lact = Some((*id, 1));
+                                    lact = Some((*id, LevelAct::Edit));
                                 } else if r.clicked() {
-                                    lact = Some((*id, 4));
+                                    lact = Some((*id, LevelAct::Pick));
                                 }
                                 if f2 && (r.hovered() || r.has_focus()) {
-                                    lact = Some((*id, 5));
+                                    lact = Some((*id, LevelAct::Rename));
                                 }
                                 level_menu(&r, *id, &mut lact, &s.cat, th, false);
                             }
                             if !searching {
                                 if browser_sec::add_row(ui, th, &lev_add, "") {
-                                    lact = Some((0, 3));
+                                    lact = Some((0, LevelAct::New));
                                 }
                             }
                         }
@@ -639,45 +639,8 @@ impl EditorApp {
             self.view3d = v;
             self.section = None;
         }
-        match lact {
-            Some((id, 0)) => {
-                crate::sheet_view::deactivate();
-                self.ed.set_level(id);
-                self.view3d = false;
-                self.section = None;
-            }
-            Some((id, 1)) => self.start_level_edit(Some(id)),
-            Some((id, 2)) => {
-                self.ed.delete_level(id);
-            }
-            Some((_, 3)) => self.start_level_edit(None),
-            Some((id, 6)) => {
-                crate::browser_ux::duplicate_plan(&mut self.ed, id);
-            }
-            Some((id, 7)) => {
-                crate::sheet_view::deactivate();
-                self.ed.set_level(id);
-                self.view3d = false;
-                self.section = None;
-                crate::view_props::ask_open(ctx);
-            }
-            Some((id, 5)) => {
-                if let Some(l) = levels.iter().find(|l| l.0 == id) {
-                    self.chrome.tree.start(Target::Level(id), &l.1);
-                }
-            }
-            Some((id, 6)) => {
-                // the level opens in its plan, shown as an area plan or as a floor plan again
-                crate::sheet_view::deactivate();
-                self.ed.set_level(id);
-                self.view3d = false;
-                self.section = None;
-                if let Err(e) = self.ed.toggle_area_plan() {
-                    self.ed.status = Some(e.to_string());
-                }
-            }
-            Some((id, _)) => self.ed.set_level(id),
-            None => {}
+        if let Some((id, act)) = lact {
+            self.level_act(ctx, id, act);
         }
         if let Some(id) = open {
             self.open_view(id);
@@ -2694,20 +2657,14 @@ fn view_tabs(
 fn level_menu(
     r: &egui::Response,
     id: i64,
-    act: &mut Option<(i64, u8)>,
+    act: &mut Option<(i64, LevelAct)>,
     c: &ddc_ui::Catalog,
     th: &ddc_ui::Theme,
     plan: bool,
 ) {
     use crate::ctx_menu;
     r.context_menu(|ui| {
-        for (k, icon, key, cmd) in [
-            (0, Some("open"), "browser.level.open", ctx_menu::OPEN),
-            (5, None, "browser.rename", ctx_menu::RENAME),
-            (1, Some("level-edit"), "browser.level.edit", ""),
-            (3, Some("level"), "browser.level.new", ""),
-            (6, None, "area_plan.menu", ""),
-        ] {
+        for (k, icon, key, cmd) in super::browser_rows::LEVEL_ROWS {
             if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
                 *act = Some((id, k));
                 ui.close();
@@ -2715,14 +2672,14 @@ fn level_menu(
         }
         if plan {
             match crate::browser_ux::plan_menu_rows(ui, th) {
-                Some(crate::browser_ux::PlanAct::Duplicate) => *act = Some((id, 6)),
-                Some(crate::browser_ux::PlanAct::Properties) => *act = Some((id, 7)),
+                Some(crate::browser_ux::PlanAct::Duplicate) => *act = Some((id, LevelAct::Duplicate)),
+                Some(crate::browser_ux::PlanAct::Properties) => *act = Some((id, LevelAct::Props)),
                 None => {}
             }
         }
         ddc_ui::widgets::menu_divider(ui, th);
         if ctx_menu::item_icon(ui, th, Some("delete"), &c.t("browser.delete"), ctx_menu::DELETE).clicked() {
-            *act = Some((id, 2));
+            *act = Some((id, LevelAct::Delete));
             ui.close();
         }
     });
