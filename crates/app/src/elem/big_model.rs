@@ -111,7 +111,33 @@ pub(crate) struct Bench {
     pub(crate) t: f64,
 }
 
+/// Memory only this process holds, MB. The program's own reader is not used: the commit measured
+/// before it existed is built with this same file.
+#[cfg(windows)]
+fn held() -> u64 {
+    #[allow(dead_code)] // the layout is the system's
+    #[repr(C)]
+    #[derive(Default)]
+    struct Counters {
+        cb: u32,
+        page_faults: u32,
+        sizes: [usize; 8],
+        private: usize,
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn K32GetProcessMemoryInfo(h: isize, c: *mut Counters, cb: u32) -> i32;
+    }
+    let mut c = Counters { cb: std::mem::size_of::<Counters>() as u32, ..Default::default() };
+    // SAFETY: `c` is a writable PROCESS_MEMORY_COUNTERS_EX of the size given
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+    assert!(ok != 0, "no memory counters");
+    c.private as u64 >> 20
+}
+
 /// Memory the process holds now, MB.
+#[cfg(not(windows))]
 fn held() -> u64 {
     let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let kb = s.lines().find_map(|l| l.strip_prefix("VmRSS:")).and_then(|l| l.split_whitespace().next()?.parse::<u64>().ok());
@@ -272,10 +298,33 @@ fn live(m: &Meshes) -> (usize, usize) {
     (all.len(), bytes >> 20)
 }
 
+/// Slope of the straight line nearest to the values, per step.
+fn growth(v: &[u64]) -> f64 {
+    let n = v.len() as f64;
+    let (mx, my) = ((n - 1.0) / 2.0, v.iter().sum::<u64>() as f64 / n);
+    let (mut up, mut down) = (0.0, 0.0);
+    for (i, y) in v.iter().enumerate() {
+        let dx = i as f64 - mx;
+        up += dx * (*y as f64 - my);
+        down += dx * dx;
+    }
+    if down > 0.0 { up / down } else { 0.0 }
+}
+
+#[test]
+fn growth_is_the_slope_of_the_values() {
+    assert_eq!(growth(&[10, 30, 50, 70]), 20.0);
+    assert_eq!(growth(&[40, 40, 40]), 0.0);
+    assert!(growth(&[40, 60, 40, 60, 40]).abs() < 1e-9);
+    assert_eq!((growth(&[7]), growth(&[]).is_nan()), (0.0, false));
+}
+
 #[test]
 #[ignore = "heavy, release: perf.yml with big=true"]
 fn big_model_reopened() {
-    const ROUNDS: usize = 10;
+    let rounds: usize = std::env::var("DDC_BIG_ROUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    // one file again and again: then a round adds only what the program forgets to let go
+    let same = std::env::var("DDC_BIG_SAME").is_ok_and(|v| v == "1");
     let dir = std::env::temp_dir().join(format!("ddc_reopen_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::env::set_var("APPDATA", &dir);
@@ -297,14 +346,16 @@ fn big_model_reopened() {
         b.frame();
     }
     let (mut after, mut left) = (vec![], vec![]);
-    for k in 1..=ROUNDS {
-        let (file, n) = &files[(k - 1) % 2];
+    for k in 1..=rounds {
+        let (file, n) = &files[if same { 0 } else { (k - 1) % 2 }];
         let (open, closed, (count, mb)) = open_and_close(&mut b, file, *n, &format!("round {k}"));
         let heap = heap_in_use();
         println!("BIG reopen round {k}, {n} elements: {open} MB resident open, {closed} MB after close, {count} meshes live, {mb} MB of them, {heap} MB of heap in use");
         after.push(closed);
         left.push(count);
     }
+    // the first half fills the bounded caches: only a growth of the second half is a leak
+    println!("BIG reopen growth: {:.1} MB a round over the last {} rounds", growth(&after[rounds / 2..]), rounds - rounds / 2);
     assert!(left.iter().all(|n| *n == 0), "BIG reopen: meshes of closed projects stay in memory, by round {left:?}");
     let first = after[0];
     let allow = (first / 10).max(150);
