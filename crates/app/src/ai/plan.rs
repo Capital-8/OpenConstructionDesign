@@ -2051,8 +2051,10 @@ fn route_fam_params<'a>(
             let key = a.key.trim().to_lowercase();
             if let Some(path) = key.strip_prefix(ddc_geom::component::joint::KEY) {
                 let top = f.ext.joints.iter().find(|j| j.name.to_lowercase() == path).map(|j| j.name.clone());
-                let query::Val::Lit(text) = &a.val else {
-                    return Err(PlanError(format!("{key} takes the position itself, such as 45deg or 200mm")));
+                let text = &match &a.val {
+                    query::Val::Lit(t) => t.clone(),
+                    query::Val::Metres(x) => format!("{x}m"),
+                    _ => return Err(PlanError(format!("{key} takes the position itself, such as 45deg or 200mm"))),
                 };
                 let name = format!("{}{}", ddc_geom::component::joint::KEY, top.as_deref().unwrap_or(path));
                 let of = changed.entry((k.id, fid)).or_default();
