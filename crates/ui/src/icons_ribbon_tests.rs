@@ -95,6 +95,10 @@ fn zoom_shows_a_glyph_and_its_key_sign() {
         assert_eq!(c.icon, icon);
         assert_eq!(crate::commands::os_keys(&c.shortcuts[0]), key);
     }
+    let os = crate::commands::os_keys;
+    assert_eq!(os("Alt+Plus / Minus"), "Alt++ / -");
+    assert_eq!(os("EnergyPlus"), "EnergyPlus");
+    assert_eq!(crate::commands::keyboard_names("EnergyPlus Plus"), "EnergyPlus Plus");
 }
 
 /// Colours only from the `icon.*` role tokens (light values in the files), defined in both
