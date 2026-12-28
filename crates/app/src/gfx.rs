@@ -82,6 +82,13 @@ pub fn ladder_position(ladder: &[Pick], pick: Pick) -> u32 {
 
 static WINDOW_SAMPLES: AtomicU32 = AtomicU32::new(4);
 
+/// The 4x window stays blank, without an error, on Mesa's software renderer and on the virgl
+/// virtual card (seen on an X server without DRI3); such a window draws with one sample.
+#[cfg(feature = "gui")]
+pub fn single_sample_window(linux: bool, pick: Pick, adapter: &str) -> bool {
+    linux && (pick.software || adapter.contains(", Cpu,") || adapter.starts_with("virgl "))
+}
+
 /// Multisampling of the window's own pass. The renderer's output pipeline must match it.
 pub fn window_samples() -> u32 {
     WINDOW_SAMPLES.load(Ordering::Relaxed)
@@ -441,6 +448,25 @@ impl StartupLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_linux_window_on_the_processor_or_on_virgl_has_one_sample() {
+        let p = |software| Pick {
+            backends: wgpu::Backends::GL,
+            software,
+        };
+        let cpu = "llvmpipe (Gl, Cpu, driver  )";
+        let virgl = "virgl (Mali-G57 MC2) (Gl, IntegratedGpu, driver  )";
+        let card = "Mesa Intel(R) UHD (Gl, IntegratedGpu, driver  )";
+        assert!(single_sample_window(true, p(false), cpu));
+        assert!(single_sample_window(true, p(true), card));
+        assert!(single_sample_window(true, p(false), virgl));
+        assert!(
+            !single_sample_window(true, p(false), card),
+            "a graphics card keeps smooth lines"
+        );
+        assert!(!single_sample_window(false, p(true), virgl));
+    }
 
     #[test]
     fn recovery_never_uses_hardware_gl_and_a_gl_crash_goes_to_software() {
