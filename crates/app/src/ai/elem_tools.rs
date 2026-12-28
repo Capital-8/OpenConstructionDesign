@@ -170,7 +170,11 @@ fn describe_one(c: &Core, a: &J, f: &Family, id: i64, rows: &[ParamRow]) -> Resu
     if let Some(why) = fault_of(c, f, id, r) {
         o.put("why", &json!(why));
     }
-    let value = r.value.as_deref().unwrap_or_default();
+    let alone = match crate::elem::fields::read_alone(&c.ed.model, f.table, id, &name) {
+        Some(v) => Some(v.map_err(|e| e.to_string())?),
+        None => r.value.clone(),
+    };
+    let value = alone.as_deref().unwrap_or_default();
     let list = serde_json::from_str::<Vec<J>>(value).ok().filter(|l| l.iter().all(|x| x.is_object() || x.is_array()));
     match list.filter(|l| !l.is_empty()) {
         Some(l) => {
@@ -182,7 +186,7 @@ fn describe_one(c: &Core, a: &J, f: &Family, id: i64, rows: &[ParamRow]) -> Resu
             }
         }
         None => {
-            o.put("value", &json!(r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX))));
+            o.put("value", &json!(alone.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX))));
         }
     }
     Ok(o.finish().into())
