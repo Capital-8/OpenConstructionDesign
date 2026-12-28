@@ -4266,7 +4266,8 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
             let want = match yes {
                 0 => [false, false, false, false],
                 1 => [false, true, false, false],
-                _ => [false, true, true, true],
+                // the next turn settles the picture out, consented or not
+                _ => [false, true, true, false],
             };
             assert_eq!(sent, want, "{yes} times yes");
             assert_every_call_answered(c.messages());
