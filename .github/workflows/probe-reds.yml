@@ -13,4 +13,4 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: python3 -u tools/probe_reds.py
+      - run: python3 -u tools/probe_gap.py
