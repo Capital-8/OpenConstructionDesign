@@ -23,3 +23,4 @@ Ein Wandtyp besteht aus Schichten (Mauerwerk, Dämmung, Putz, ...), jede mit eig
 ## tips
 - Eine Typänderung ist eine einzelne Operation: Ein `Ctrl+Z` stellt alles wieder her.
 - Verschwindet eine Schicht an einer Verbindung, die Schichtprioritäten prüfen.
+- „Typ bearbeiten…“ in den Eigenschaften einer Wand, Decke, eines Daches oder einer Unterdecke öffnet die Schichten. Der U-Wert wird aus den Wärmeleitfähigkeiten und den von Ihnen eingegebenen Übergangswiderständen berechnet; Brand- und Schallschutzangaben sind Ihr eigener Text.
