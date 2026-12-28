@@ -269,8 +269,12 @@ impl WallTypeDraft {
         let mut layers = self
             .layers()
             .ok_or_else(|| crate::tr_str(ru, "wall_type.wt.bad_thickness").to_string())?;
-        // the window shows the role of every layer: OK stores them as chosen
-        layers.iter_mut().for_each(|l| l.guessed = false);
+        // the window shows the role of every layer: OK stores them as chosen, unless only a
+        // rating, a resistance or a material changed
+        let picked = self.rows.iter().zip(&self.stored).any(|(r, s)| r.guessed != s.guessed);
+        if picked || layers != self.stored || self.name.trim() != self.stored_name {
+            layers.iter_mut().for_each(|l| l.guessed = false);
+        }
         let (id, name, align) = (self.id, self.name.trim().to_string(), self.align);
         wt::check_type(&name, &layers).map_err(|e| e.to_string())?;
         let write = self.writer(ru)?;
@@ -1101,6 +1105,17 @@ mod tests {
         assert_eq!(ed.undo_depth(), before);
         assert!(row(&ed).is_none());
         assert!(ed.model.type_ratings(Layered::Wall).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_rating_alone_leaves_guessed_functions_guesses() {
+        let mut ed = test_editor();
+        let mut d = floor_draft(&ed);
+        assert!(d.stored.iter().all(|l| l.guessed));
+        d.physics.fire = "A 1".into();
+        assert!(apply(&mut ed, &mut d, false));
+        assert!(ed.model.slab_type_layers_full(d.id).unwrap().iter().all(|l| l.guessed));
+        assert_eq!(ed.model.type_facts(Layered::Slab, d.id).unwrap().fire, "A 1");
     }
 
     #[test]
