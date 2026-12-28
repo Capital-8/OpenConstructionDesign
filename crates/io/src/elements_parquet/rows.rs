@@ -616,11 +616,11 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
                         out.notes.push(Note { key: key.clone(), field: "length_m", what: "run points could not be read".into() });
                     }
                     let domain = s(&v[17]).unwrap_or_default();
-                    ifc = match domain.as_str() {
-                        "duct" => "IfcDuctSegment",
-                        "pipe" => "IfcPipeSegment",
-                        "cable" | "electrical" => "IfcCableCarrierSegment",
-                        _ => "IfcBuildingElementProxy",
+                    ifc = match ddc_model::MepDomain::parse(&domain) {
+                        Some(ddc_model::MepDomain::Duct) => "IfcDuctSegment",
+                        Some(ddc_model::MepDomain::Pipe) => "IfcPipeSegment",
+                        Some(ddc_model::MepDomain::CableTray | ddc_model::MepDomain::Conduit) => "IfcCableCarrierSegment",
+                        None => "IfcBuildingElementProxy",
                     }
                     .into();
                     tkey = format!("mep/{}", slug(&tname));
