@@ -161,6 +161,7 @@
  "fe.host.floor": "바닥 호스트",
  "fe.host.ceiling": "천장 호스트",
  "fe.host.face": "면 호스트",
+ "fe.host.plumb": "경사 지붕 위에 수직으로 섬",
  "fe.drag.determined": "평면 {name}은(는) 제약으로 고정되어 이동할 수 없습니다: {list}",
  "fe.drag.planes": "참조 평면",
  "fe.drag.hint": "끌어서 {name} 변경 또는 숫자 입력, 화살표 키로 단계 조정, Esc로 되돌리기",

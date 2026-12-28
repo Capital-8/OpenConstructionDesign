@@ -161,6 +161,7 @@
  "fe.host.floor": "Vezano uz pod",
  "fe.host.ceiling": "Vezano uz strop",
  "fe.host.face": "Vezano uz plohu",
+ "fe.host.plumb": "Stoji okomito na kosom krovu",
  "fe.drag.determined": "Ravnina {name} određena je ograničenjima i ne može se pomaknuti: {list}",
  "fe.drag.planes": "referentne ravnine",
  "fe.drag.hint": "Povucite za promjenu {name} ili upišite broj; strelice u koracima, Esc vraća",

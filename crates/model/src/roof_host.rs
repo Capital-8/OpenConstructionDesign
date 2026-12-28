@@ -107,6 +107,12 @@ impl RoofSeat {
         (p.0 - n.0 * off, p.1 - n.1 * off, off)
     }
 
+    /// World placement of an element whose foot is over (x, y).
+    pub fn place(&self, (x, y, off): (f64, f64, f64), rotation: f64, plumb: bool) -> crate::Placement {
+        let tilt = if plumb { None } else { self.lean(rotation, None) };
+        crate::Placement { origin: self.origin(x, y, off, plumb), rotation, mirror: false, tilt }
+    }
+
     /// Tilt in the instance's frame that lays an element turned by `rotation` into the slope,
     /// after its own `tilt`.
     pub(crate) fn lean(&self, rotation: f64, tilt: Option<[f64; 4]>) -> Option<[f64; 4]> {

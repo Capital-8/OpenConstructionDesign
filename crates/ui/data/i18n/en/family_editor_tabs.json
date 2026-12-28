@@ -161,6 +161,7 @@
  "fe.host.floor": "Floor-hosted",
  "fe.host.ceiling": "Ceiling-hosted",
  "fe.host.face": "Face-hosted",
+ "fe.host.plumb": "Stands upright on a sloped roof",
  "fe.drag.determined": "Plane {name} is determined by constraints and cannot move: {list}",
  "fe.drag.planes": "reference planes",
  "fe.drag.hint": "Drag to change {name} or type a number; arrow keys step, Esc returns",

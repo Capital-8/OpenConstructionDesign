@@ -465,9 +465,15 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             Some(d) => d.to_radians(),
             None => turn.unwrap_or(0.0),
         };
+        let host_roof = roof_ref(&c.ed.model, &o["host"]).map_err(tag)?;
+        let plumb = super::tools_write::plumb_of(o).map_err(tag)?;
         let host_wall = super::place_fit::wall_ref(&o["host"]).ok().flatten();
         // a face family goes where it is put: on a wall it touches, at the ceiling when lifted to it, else on the floor
         let hosting = match (fam_hosting, o["host"].as_str()) {
+            (Some(Hosting::Wall | Hosting::Ceiling), _) if host_roof.is_some() => {
+                return Err(tag("a wall or ceiling family cannot stand on a roof".into()));
+            }
+            (Some(_), _) if host_roof.is_some() => Some(Hosting::None),
             (Some(Hosting::Face), Some("floor")) => Some(Hosting::Floor),
             (Some(Hosting::Face), Some("ceiling")) => Some(Hosting::Ceiling),
             (Some(Hosting::Face), Some(_)) if host_wall.is_some() || o["host"] == "wall" => Some(Hosting::Wall),
@@ -498,6 +504,11 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                 place.at.1 += side * -ft.lo.1;
             }
         }
+        if let Some(id) = host_roof {
+            // z is off the roof, the turn counts from the eaves
+            place.host = ddc_model::CompHost::Roof { id, plumb };
+            place.rotation += c.ed.model.roof_seat(id, x, y).map_or(0.0, |s| s.along());
+        }
         // a floor or ceiling family sits on the slab or ceiling under its point, as the tool places it
         match hosting {
             Some(ddc_geom::component::Hosting::Floor) => {
@@ -527,7 +538,8 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             _ => {}
         }
         // a listed item keeps clear of walls, door swings, what stands there and the items before it
-        if generated.is_none() && o["overlap"] != true {
+        // what stands on a roof has nothing to do with the rooms under it
+        if generated.is_none() && o["overlap"] != true && host_roof.is_none() {
             if let ddc_model::CompHost::Wall(wid) = place.host {
                 if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, super::place_fit::span(place.at.0, place.rotation, &ft), place.at.2) {
                     return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("it would hang in {what}; move at along the wall, or set overlap true to keep it"))));
@@ -608,6 +620,13 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         out.list("rooms", &list);
     }
     Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
+}
+
+/// `host: "roof:ID"` of an item; a roof that is not there is refused.
+fn roof_ref(m: &Model, v: &J) -> Result<Option<i64>, String> {
+    let Some(s) = v.as_str().filter(|s| s.starts_with("roof")) else { return Ok(None) };
+    let id = s.strip_prefix("roof:").and_then(|n| n.parse().ok()).ok_or("host: a roof is named by its id, roof:ID")?;
+    m.roof(id).map(|_| Some(id)).map_err(|_| format!("no {s}"))
 }
 
 fn no_host(family: &str, table: &str, level: i64, at: (f64, f64)) -> String {

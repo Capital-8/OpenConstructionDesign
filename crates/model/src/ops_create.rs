@@ -281,9 +281,12 @@ fn comp_spec(m: &mut Model, run: &mut Run, el: &NewEl, old: Option<CompSpec>) ->
     let roof = host.as_ref().and_then(|h| resolve_as(m, run, h, Cat::Roof).ok());
     if let Some(id) = roof {
         let seat = m.roof_seat(id, p[0], p[1]).ok_or_else(|| bad_value("the roof cannot be built").at("/el/host"))?;
-        let plumb = m.stands_plumb(ctype, None)?;
-        pos = seat.foot(p[0], p[1], (p[0], p[1], p[2]), plumb);
-        on = CompHost::roof(id);
+        on = match old.as_ref().map(|s| s.host) {
+            Some(h @ CompHost::Roof { id: same, .. }) if same == id => h,
+            _ => CompHost::roof(id),
+        };
+        let own = if let CompHost::Roof { plumb, .. } = on { plumb } else { None };
+        pos = seat.foot(p[0], p[1], (p[0], p[1], p[2]), m.stands_plumb(ctype, own)?);
     } else if let Some(h) = host {
         let wall = resolve_as(m, run, h, Cat::Wall).map_err(|e| e.at("/el/host"))?;
         let (ax, ay, bx, by, bulge): (f64, f64, f64, f64, f64) = m.db.query_row(
