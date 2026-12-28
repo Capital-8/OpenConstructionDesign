@@ -44,6 +44,7 @@ impl AnnEdit {
         self.tags.level = Some(level);
         self.tags.scale = scale;
         self.dims.level = Some(level);
+        self.dims.scale = Some(scale).filter(|s| *s > 0.0);
     }
 
     /// Tags and dimensions that are gone, or an element selected elsewhere, end the selection.
@@ -98,7 +99,7 @@ impl AnnEdit {
             self.dims.id = None;
             ed.selection.clear();
             self.menu = Some((at, p));
-        } else if let Some((id, _)) = dims::hit_in(ed, level, p, r) {
+        } else if let Some((id, _)) = dims::hit_in(ed, level, p, r, self.dims.scale) {
             if !self.dims.ids().contains(&id) {
                 self.dims.pick(id);
             }
