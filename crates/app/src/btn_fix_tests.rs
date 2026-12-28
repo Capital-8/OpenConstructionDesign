@@ -254,3 +254,25 @@ fn a_3d_tool_pressed_from_the_plan_starts_and_is_not_switched_off() {
     assert!(a.run("e3d.wall"));
     assert_eq!(a.active_command(), None);
 }
+
+#[test]
+fn a_drawing_tool_does_not_start_behind_an_open_sheet() {
+    let mut a = walled();
+    let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-102", "b")).unwrap();
+    let mut hidden = vec![];
+    for id in ["arch.wall", "arch.door", "arch.floor", "mass.extrude", "mass.push_pull", "e3d.wall", "e3d.wp_level"] {
+        crate::sheet_view::deactivate();
+        assert!(a.run("view.place"));
+        assert_eq!(crate::sheet_view::active(), Some(sheet));
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+        a.ed.opening_mode = false;
+        crate::quick::defaults::track(&mut a);
+        assert!(a.run(id), "{id}");
+        crate::quick::defaults::track(&mut a);
+        if crate::sheet_view::active().is_some() {
+            hidden.push(id);
+        }
+    }
+    crate::sheet_view::deactivate();
+    assert!(hidden.is_empty(), "the sheet covers the tool: {hidden:?}");
+}

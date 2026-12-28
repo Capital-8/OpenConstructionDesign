@@ -1732,7 +1732,7 @@ macro_rules! handlers {
     ($($f:ident => $c:expr),* $(,)?) => {
         $(fn $f(app: &mut EditorApp) {
             let c = $c;
-            app.view3d = !c.in_plan();
+            app.show_tool_view(!c.in_plan());
             arm(&mut app.ed, c, app.sh.cat.lang);
             if c.on_surface() {
                 // a freeform already selected in 3D is the pick
