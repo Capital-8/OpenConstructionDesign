@@ -5,7 +5,7 @@
 use std::process::Command;
 
 fn ddc(args: &[&str]) -> (String, i32) {
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).output().unwrap();
     let t = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
     (t, o.status.code().unwrap())
 }

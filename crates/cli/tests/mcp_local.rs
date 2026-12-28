@@ -22,7 +22,7 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn ddc(args: &[&str]) -> (String, i32) {
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).output().unwrap();
     (format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)), o.status.code().unwrap_or(-1))
 }
 
@@ -35,7 +35,7 @@ struct Client {
 
 impl Client {
     fn start(args: &[&str], dir: &Path) -> Client {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
             .args(["mcp", "stdio"])
             .args(args)
             .current_dir(dir)
@@ -234,7 +234,7 @@ fn a_bare_start_opens_a_file_the_agent_names() {
 
 #[test]
 fn the_http_server_tells_a_stdio_client_the_right_command() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(["tool", "serve"])
         .env("DDC_MCP_TOKEN", "t".repeat(32))
         .stdin(Stdio::piped())

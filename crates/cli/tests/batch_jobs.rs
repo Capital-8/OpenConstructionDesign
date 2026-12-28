@@ -35,7 +35,7 @@ fn one_bad_job_does_not_cancel_the_batch() {
     ]});
     let jf = d.join("jobs.json");
     std::fs::write(&jf, jobs.to_string()).unwrap();
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["batch", s(&jf), "--json", "--quiet"]).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(["batch", s(&jf), "--json", "--quiet"]).output().unwrap();
     assert_eq!(o.status.code(), Some(1), "partial: {}", String::from_utf8_lossy(&o.stdout));
     let v: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert!(good.exists(), "the valid job ran");
@@ -75,7 +75,7 @@ fn the_log_names_the_job_the_ifc_schema_and_refuses_a_workbook_under_another_ext
         if json {
             a.push("--json");
         }
-        Command::new(env!("CARGO_BIN_EXE_ddc")).args(&a).output().unwrap()
+        Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(&a).output().unwrap()
     };
     let o = run(true);
     let v: Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&o.stdout)));
