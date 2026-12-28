@@ -311,6 +311,14 @@ pub fn write_bundle(root: &Path, b: &Bundle) -> Result<PathBuf, String> {
     let ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
+    #[cfg(feature = "link")]
+    if crate::web_files::in_browser() {
+        // no folders in a page: one zip goes to the downloads
+        let zip = crate::web_io::downloads().join(format!("report-{ms}.zip"));
+        let bytes = crate::link::package::zip_bytes(&b.files, &|_| false)?;
+        ddc_io::fsutil::replace_durably_bytes(&zip, &bytes)?;
+        return Ok(zip);
+    }
     let mut dir = root.join(format!("report-{ms}"));
     // a name never reused: a failed write must remove only its own folder
     let mut n = 1;
@@ -581,8 +589,8 @@ fn model_copy(app: &mut EditorApp) -> Result<Vec<u8>, String> {
         .model
         .save_shared_copy(&tmp, false, &mut |_, _| Ok(()))
         .map_err(|e| e.to_string())
-        .and_then(|()| std::fs::read(&tmp).map_err(|e| e.to_string()));
-    let _ = std::fs::remove_file(&tmp);
+        .and_then(|()| ddc_model::fs::read(&tmp).map_err(|e| e.to_string()));
+    let _ = ddc_model::fs::remove_file(&tmp);
     r
 }
 
@@ -871,6 +879,23 @@ mod tests {
         // the failed bundle left no folder behind
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A page has no folder to write: the same files come down as one zip.
+    #[cfg(feature = "link")]
+    #[test]
+    fn a_page_downloads_the_bundle_as_one_file() {
+        let b = build(&filled(), &Facts::default(), Some("boom"), None, None);
+        crate::web_files::play(true);
+        let p = write_bundle(Path::new("no-such-root"), &b);
+        crate::web_files::play(false);
+        let p = p.unwrap();
+        assert_eq!(p.parent(), Some(crate::web_io::downloads().as_path()));
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&p).unwrap()).unwrap();
+        assert!(z.by_name("report.txt").is_ok() && z.by_name("crash.txt").is_ok());
+        drop(z);
+        let _ = std::fs::remove_file(&p);
+        assert!(!Path::new("no-such-root").exists());
     }
 
     fn cats() -> [Catalog; 2] {

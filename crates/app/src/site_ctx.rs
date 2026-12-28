@@ -231,7 +231,7 @@ pub fn occluders(ed: &mut Editor) -> Occluders {
 
 /// Reads a file, converts it to the project system and stores it as a layer: one undo step.
 pub fn import_file(ed: &mut Editor, path: &std::path::Path, o: &Options) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     import_bytes(ed, &bytes, &file, o)
 }

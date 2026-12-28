@@ -290,10 +290,11 @@ fn exchange(
         if t.is_some() {
             rows.extend(["fe.csv.export", "fe.csv.copy", "fe.csv.save_file"].map(|k| cat.t(k)));
         }
-        match (menu_rows(&menu, th, &rows), t) {
+        let row = menu_rows(&menu, th, &rows).or_else(|| crate::file_pick::ready("ui:size-csv").then_some(0));
+        match (row, t) {
             (Some(0), _) => {
-                if let Some(p) = crate::file_pick::Dlg::new().add_filter("CSV", &["csv", "txt"]).pick_file() {
-                    match std::fs::read_to_string(&p) {
+                if let Some(p) = crate::file_pick::Dlg::new().add_filter("CSV", &["csv", "txt"]).pick_file_for("ui:size-csv") {
+                    match ddc_model::fs::read_to_string(&p) {
                         Ok(x) => s.f.tb.csv = catalog::strip_bom(&x).to_string(),
                         Err(e) => s.msg = Some((true, e.to_string())),
                     }

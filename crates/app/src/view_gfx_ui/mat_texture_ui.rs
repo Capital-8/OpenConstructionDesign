@@ -138,7 +138,9 @@ fn preview(ctx: &egui::Context, st: &mut St) -> Option<egui::TextureId> {
 }
 
 /// Chosen image file as a slot: the path as it is, or the PNG bytes stored in the project.
+/// A page has no path to come back to: there the picture always goes into the project.
 fn file_act(path: &str, embed: bool, scale: f64, rot: f64) -> Result<Act, String> {
+    let embed = embed || crate::web_files::in_browser();
     let bytes = ddc_model::fs::read(path.trim()).map_err(|_| t("mat_texture.tex.bad_image"))?;
     if crate::mat_tex::decode_image(&bytes).is_none() {
         return Err(t("mat_texture.tex.bad_image"));
@@ -377,6 +379,25 @@ fn map_rows(ui: &mut egui::Ui, st: &mut St, u: Units, loc: Loc) -> Option<Act> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picture chosen in a page is gone after a reload unless the project holds it.
+    #[test]
+    fn a_page_puts_the_picture_into_the_project() {
+        let p = ddc_model::temp_dir().join(format!("ddc_page_tex_{}.png", ddc_model::process_id()));
+        let png = crate::shell::report_win::encode_png(&[9; 16], 2, 2).unwrap();
+        std::fs::write(&p, png).unwrap();
+        let path = p.display().to_string();
+        let source = |r: Result<Act, String>| match r {
+            Ok(Act::Set(t, img)) => (matches!(t.source, TextureSource::Embedded), img.is_some()),
+            _ => panic!("the picture was refused"),
+        };
+        assert_eq!(source(file_act(&path, false, 1.0, 0.0)), (false, false), "the desktop keeps the path");
+        crate::web_files::play(true);
+        let r = file_act(&path, false, 1.0, 0.0);
+        crate::web_files::play(false);
+        let _ = std::fs::remove_file(&p);
+        assert_eq!(source(r), (true, true));
+    }
 
     /// Context with the named font weights (table headers, tabs, labels): a bare one panics.
     fn font_ctx() -> egui::Context {
