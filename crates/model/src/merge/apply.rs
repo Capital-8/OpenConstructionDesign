@@ -645,6 +645,7 @@ pub(crate) fn apply(
     take_rows(db, s, snaps, &mut rep)?;
     field_takes(db, a, snaps, picks, &mut rep)?;
     insert_new(db, s, &mut rep)?;
+    crate::area_scheme::adopt(db)?;
 
     let broken = dangling(db, s)?;
     if broken > broken_before {

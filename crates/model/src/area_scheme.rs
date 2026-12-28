@@ -214,6 +214,26 @@ pub(crate) fn move_level(db: &Connection, mut inv: Inv, level: i64, to: i64) -> 
     Ok(inv)
 }
 
+/// Lists the schemes whose areas a merge brought to the levels without the scheme itself.
+pub(crate) fn adopt(db: &Connection) -> Result<(), Error> {
+    let names: Vec<String> = db
+        .prepare(
+            "SELECT DISTINCT substr(key,?1+1) FROM prop WHERE kind='level' AND substr(key,1,?1)=?2 \
+             AND substr(key,?1+1) NOT IN (SELECT key FROM prop WHERE kind=?3 AND ref=0) ORDER BY 1",
+        )?
+        .query_map(params![AREAS.len() as i64, AREAS, SCHEME], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for name in names {
+        db.execute(
+            "INSERT INTO prop(kind,ref,key,value,unit) SELECT ?1,0,?2,1+max(\
+             (SELECT COALESCE(MAX(value),0) FROM prop WHERE kind=?1 AND ref=0 AND typeof(value)='integer'),\
+             (SELECT COALESCE(MAX(seq),0) FROM op)),''",
+            params![SCHEME, name],
+        )?;
+    }
+    Ok(())
+}
+
 impl Model {
     /// Names of the project's area schemes, in alphabetical order.
     pub fn area_schemes(&self) -> Result<Vec<String>, Error> {
