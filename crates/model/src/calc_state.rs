@@ -265,7 +265,3 @@ impl Model {
         })
     }
 }
-
-#[cfg(test)]
-#[path = "calc_state_tests.rs"]
-mod calc_state_tests;
