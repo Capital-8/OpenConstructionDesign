@@ -21,7 +21,7 @@
  "sheets.err.what.sheet": "лист",
  "sheets.err.what.sheet_set": "набор листов",
  "sheets.err.what.viewport": "видовой экран",
- "sheets.err.what.schedule": "ведомость на листе",
+ "sheets.err.what.schedule": "спецификация на листе",
  "sheets.err.what.level": "уровень",
  "sheets.err.what.view": "вид",
  "sheets.err.scale": "Масштаб 1:{scale} недопустим (нужно положительное значение до 1:100000)",

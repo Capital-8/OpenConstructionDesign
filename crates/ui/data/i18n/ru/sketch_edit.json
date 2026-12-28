@@ -72,7 +72,7 @@
  "sketch_edit.pe_nowall": "наведите на стену",
  "sketch_edit.pe_nonpos": "размер проёма должен быть > 0",
  "sketch_edit.pe_outside": "проём выходит за стену: {wall}, нужно {need}",
- "sketch_edit.pe_tall": "проём выше стены: порог+высота = {top} > {h}",
+ "sketch_edit.pe_tall": "проём выше стены: подоконник+высота = {top} > {h}",
  "sketch_edit.pe_overlap": "пересекается с проёмом #{other}",
  "sketch_edit.p_name": "Имя",
  "sketch_edit.p_data_type": "Тип данных",
