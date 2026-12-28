@@ -6,10 +6,11 @@
 
 use ddc_geom::math::V3;
 use ddc_geom::mep::{Domain, Shape};
-use rusqlite::OptionalExtension;
+use rusqlite::{params, OptionalExtension};
 
 use super::edit::with_dn;
-use super::{invalid, p3, read_run, RunSpec, TOL};
+use super::{invalid, p3, read_run, without_open_end, RunSpec, OPEN_JOINT, TOL};
+use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// Size of the part after the cut: a catalog DN for pipes, a section shape for the rest.
@@ -109,8 +110,53 @@ impl Model {
             let was_ok = m.net_builds(s.system);
             m.update_mep_run(run, &a)?;
             let id = m.add_mep_run(&b)?;
+            m.share_props(run, id)?;
             m.mep_valid(s.system, was_ok).map_err(|_| Error::Invalid("mep.err.no_room".into()))?;
             Ok(id)
+        })
+    }
+}
+
+/// Takes the open joint of end `gone` off run `run`.
+fn drop_open_end(db: &rusqlite::Connection, run: i64, gone: u8) -> Result<(), Error> {
+    let words: Option<String> = db
+        .query_row(
+            "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+            params![run, OPEN_JOINT],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if let Some(w) = words {
+        db.execute(
+            "UPDATE prop SET value=?3 WHERE kind='mep_run' AND ref=?1 AND key=?2",
+            params![run, OPEN_JOINT, without_open_end(&w, gone)],
+        )?;
+    }
+    Ok(())
+}
+
+impl Model {
+    /// The part `new` cut off the end of `run` gets its properties; the cut itself is joined.
+    fn share_props(&mut self, run: i64, new: i64) -> Result<(), Error> {
+        self.op("mep_run_props", |db| {
+            let inv = Inv::default().restore_where(db, "prop", "kind='mep_run' AND ref=?1", &[run.into()])?;
+            db.execute(
+                "INSERT OR IGNORE INTO prop(kind,ref,key,value,unit) SELECT kind,?2,key,value,unit FROM prop \
+                 WHERE kind='mep_run' AND ref=?1 AND key NOT IN (?3,?4)",
+                params![run, new, crate::keys::KEY_PROP, crate::keys::MINTED_PROP],
+            )?;
+            drop_open_end(db, run, 1)?;
+            drop_open_end(db, new, 0)?;
+            Ok(((), run, inv.sql("DELETE FROM prop WHERE kind='mep_run' AND ref=?1", vec![new.into()])))
+        })
+    }
+
+    /// End `end` of the run joins what it meets from now on.
+    pub(super) fn close_joint(&mut self, run: i64, end: u8) -> Result<(), Error> {
+        self.op("mep_run_props", |db| {
+            let inv = Inv::default().restore_where(db, "prop", "kind='mep_run' AND ref=?1", &[run.into()])?;
+            drop_open_end(db, run, end)?;
+            Ok(((), run, inv))
         })
     }
 }
@@ -147,6 +193,47 @@ mod tests {
         assert_eq!(m.mep_runs(Some(sa)).unwrap(), vec![r]);
         assert_eq!(m.mep_run(r).unwrap().points.len(), 2);
         assert_eq!(m.mep_network(Some(sa)).unwrap().count(FittingKind::Transition), 0);
+    }
+
+    #[test]
+    fn a_run_with_an_open_end_gets_its_transition_and_both_parts_the_properties() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (sa, r) = duct(&mut m, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]);
+        for (key, value) in [(OPEN_JOINT, "end"), ("Mark", "A1")] {
+            m.sql()
+                .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('mep_run',?1,?2,?3,'')", params![r, key, value])
+                .unwrap();
+        }
+        let read = |m: &Model, id: i64, key: &str| -> Option<String> {
+            m.sql()
+                .query_row("SELECT value FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2", params![id, key], |x| x.get(0))
+                .optional()
+                .unwrap()
+        };
+        let b = m.mep_insert_transition(r, 5.0, NewSize::Shape(Shape::Round { d: 0.25 })).unwrap();
+        assert_eq!(m.mep_network(Some(sa)).unwrap().count(FittingKind::Transition), 1);
+        assert_eq!(read(&m, r, OPEN_JOINT).as_deref(), Some(""));
+        assert_eq!(read(&m, b, OPEN_JOINT).as_deref(), Some("end"));
+        assert_eq!(read(&m, b, "Mark").as_deref(), Some("A1"));
+        m.undo().unwrap();
+        assert_eq!(read(&m, r, OPEN_JOINT).as_deref(), Some("end"));
+        assert_eq!(read(&m, b, "Mark"), None);
+    }
+
+    #[test]
+    fn an_open_end_that_is_connected_joins_the_other_run() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (sa, main) = duct(&mut m, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]);
+        let mut s = m.mep_run(main).unwrap();
+        s.points = vec![(4.0, 5.0, 3.0), (4.0, 2.0, 3.0)];
+        let branch = m.add_mep_run(&s).unwrap();
+        for (id, value) in [(main, ""), (branch, "end")] {
+            m.sql()
+                .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('mep_run',?1,?2,?3,'')", params![id, OPEN_JOINT, value])
+                .unwrap();
+        }
+        m.mep_connect_end(branch, 1, Some(main)).unwrap();
+        assert_eq!(m.mep_network(Some(sa)).unwrap().count(FittingKind::Tee), 1);
     }
 
     #[test]
