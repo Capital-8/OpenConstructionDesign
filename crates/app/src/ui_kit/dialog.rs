@@ -838,6 +838,14 @@ pub fn window_over(ctx: &egui::Context, r: egui::Rect) -> bool {
         .any(|(id, _)| ctx.memory(|m| m.area_rect(*id)).is_some_and(|w| w.intersects(r)))
 }
 
+/// Where the open windows stand: what a message must not cover.
+pub fn window_rects(ctx: &egui::Context) -> Vec<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    let st = stack(ctx);
+    let live = st.items.iter().filter(|(_, seen)| seen + 1 >= pass);
+    live.filter_map(|(id, _)| ctx.memory(|m| m.area_rect(*id))).collect()
+}
+
 /// Registers the window. A new one owns the keyboard from the next frame, so the key press that
 /// opened it cannot also act on it. A Hud stays out: it belongs to the canvas and its tool.
 fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
