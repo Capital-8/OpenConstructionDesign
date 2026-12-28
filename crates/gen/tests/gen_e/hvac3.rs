@@ -427,3 +427,28 @@ fn the_mechanical_design_follows_both_units_and_both_shafts() {
     let rooms = terminal_rooms(&s, &p);
     assert!(m.air.terms.iter().all(|t| t.run.is_some()), "{} terminals, {} rooms", m.air.terms.len(), rooms.len());
 }
+
+#[test]
+fn a_cooker_hood_has_its_own_exhaust_duct_to_outdoors() {
+    let spec = json!({"typology": "house", "floors": 2, "services": true});
+    let p = build_project(&parse_spec(&spec).unwrap()).unwrap();
+    let mut hoods = 0;
+    for l in p.hvac.links.iter().filter(|l| l.connector == "Exhaust") {
+        let f = &p.storeys[l.storey].layout.fixtures[l.fixture];
+        let near = |q: &(f64, f64, f64)| (q.0 - f.at.0).hypot(q.1 - f.at.1);
+        let d = p.hvac.ducts.iter().filter(|d| d.storey == l.storey).min_by(|a, b| near(&a.points[0]).total_cmp(&near(&b.points[0]))).unwrap();
+        let (a, b) = (d.points[0], d.points[1]);
+        assert!((a.0 - b.0).hypot(a.1 - b.1) < 1e-6 && b.2 > a.2, "{}: {a:?} to {b:?}", f.family);
+        // its own duct, on no unit's network, ending outside every room
+        assert!(l.net == ddc_gen::project::HOOD_NET && d.net == l.net, "{}: net {}", f.family, l.net);
+        let e = d.points.last().unwrap();
+        let outside = p.storeys[l.storey].layout.rooms.iter().all(|r| {
+            let x = r.polygon.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
+            let y = r.polygon.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
+            !(e.0 > x.0 && e.0 < x.1 && e.1 > y.0 && e.1 < y.1)
+        });
+        assert!(outside, "{}: ends at {e:?} inside a room", f.family);
+        hoods += 1;
+    }
+    assert!(hoods >= 1, "the house has a hood on the extract");
+}
