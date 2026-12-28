@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Парақ нөмірлері…",
+ "sheet_num.title": "Парақ нөмірлері",
+ "sheet_num.pattern": "Үлгі",
+ "sheet_num.first": "Бірінші нөмір",
+ "sheet_num.step": "Қадам",
+ "sheet_num.now": "Қазір",
+ "sheet_num.new": "Жаңа",
+ "sheet_num.apply": "Қайта нөмірлеу",
+ "sheet_num.none": "Жинақта бірде-бір парақ белгіленбеген",
+ "sheet_num.fine": "Қайталанған не жетіспейтін нөмір жоқ",
+ "sheet_num.twice": "{number} нөмірі екі рет қолданылған: {a}, {b}",
+ "sheet_num.gap": "{from} мен {to} арасында жетіспейді: {n}",
+ "sheet_num.off": "{number} {pattern} үлгісіне сәйкес емес",
+ "sheet_num.err.pattern": "Үлгі дегеніміз есептегішке арналған бір # белгілер тізбегі бар өз мәтініңіз, мысалы {example}",
+ "sheet_num.err.range": "Бірінші нөмір мен қадам {max} дейінгі бүтін сандар, қадам кемінде 1"
+}

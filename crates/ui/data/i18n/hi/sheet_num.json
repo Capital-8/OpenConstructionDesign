@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "शीट संख्याएँ…",
+ "sheet_num.title": "शीट संख्याएँ",
+ "sheet_num.pattern": "पैटर्न",
+ "sheet_num.first": "पहली संख्या",
+ "sheet_num.step": "अंतराल",
+ "sheet_num.now": "अभी",
+ "sheet_num.new": "नई",
+ "sheet_num.apply": "फिर से संख्या दें",
+ "sheet_num.none": "सेट में कोई शीट चुनी नहीं गई है",
+ "sheet_num.fine": "कोई दोहरी या छूटी संख्या नहीं",
+ "sheet_num.twice": "संख्या {number} दो बार प्रयुक्त है: {a}, {b}",
+ "sheet_num.gap": "{from} और {to} के बीच छूटी: {n}",
+ "sheet_num.off": "{number} पैटर्न {pattern} के अनुसार नहीं है",
+ "sheet_num.err.pattern": "पैटर्न आपका अपना पाठ है जिसमें काउंटर के लिए # चिह्नों की एक पंक्ति हो, उदाहरण के लिए {example}",
+ "sheet_num.err.range": "पहली संख्या और अंतराल {max} तक पूर्णांक हैं, अंतराल कम से कम 1"
+}

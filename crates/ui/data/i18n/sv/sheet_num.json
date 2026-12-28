@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Ritningsnummer…",
+ "sheet_num.title": "Ritningsnummer",
+ "sheet_num.pattern": "Mönster",
+ "sheet_num.first": "Första nummer",
+ "sheet_num.step": "Steg",
+ "sheet_num.now": "Nu",
+ "sheet_num.new": "Nytt",
+ "sheet_num.apply": "Numrera om",
+ "sheet_num.none": "Inget blad är ikryssat i uppsättningen",
+ "sheet_num.fine": "Inga dubbla eller saknade nummer",
+ "sheet_num.twice": "Nummer {number} används två gånger: {a}, {b}",
+ "sheet_num.gap": "Saknas mellan {from} och {to}: {n}",
+ "sheet_num.off": "{number} följer inte mönstret {pattern}",
+ "sheet_num.err.pattern": "Mönstret är din egen text med en rad #-tecken för räknaren, till exempel {example}",
+ "sheet_num.err.range": "Första numret och steget är heltal upp till {max}, steget minst 1"
+}
