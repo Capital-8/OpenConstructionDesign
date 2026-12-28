@@ -371,3 +371,21 @@ fn a_saved_project_opens_the_same_and_walls_and_floors_ask_for_no_newer_program(
     drop(m);
     let _ = std::fs::remove_file(&p);
 }
+
+#[test]
+fn the_overlaps_of_a_window_stay_at_their_jambs_in_a_wall_that_runs_the_other_way() {
+    let mut s = house(":memory:");
+    let t = window(&mut s.m);
+    let (o, _) = s.m.add_opening_component(s.a, t, 3.0, Swing { side: false, hinge: false }).unwrap();
+    let laps = |start, end| crate::Laps { start, end, top: 0.05, bottom: 0.0 };
+    let r = crate::OpeningReveal { from: Some(crate::DepthFrom::Axis), offset: 0.0, laps: laps(0.02, 0.06) };
+    s.m.sql().execute("UPDATE opening SET reveal=?2 WHERE id=?1", rusqlite::params![o, r.text()]).unwrap();
+    let before = s.m.content_hash().unwrap();
+    s.m.rehost_opening(o, s.b, None).unwrap();
+    assert_eq!(s.m.opening_reveal(o).unwrap().unwrap().laps, laps(0.06, 0.02));
+    s.m.rehost_opening(o, s.a, None).unwrap();
+    assert_eq!(s.m.opening_reveal(o).unwrap().unwrap().laps, laps(0.02, 0.06));
+    s.m.undo().unwrap();
+    s.m.undo().unwrap();
+    assert_eq!(s.m.content_hash().unwrap(), before);
+}
