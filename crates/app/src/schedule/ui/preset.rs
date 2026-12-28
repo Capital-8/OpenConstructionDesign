@@ -21,6 +21,8 @@ pub struct Preset {
     pub filters: Vec<(String, String)>,
     pub subtotals: bool,
     pub scope: schedule::Scope,
+    /// Cell colours by condition.
+    pub format: Vec<schedule::paint::Rule>,
 }
 
 /// What a preset shows on a table.
@@ -84,6 +86,7 @@ impl View {
             .collect();
         t.group = p.group.clone();
         t.subtotals = p.subtotals;
+        t.format = p.format.clone();
         t.sort = p
             .sort
             .as_ref()
@@ -129,6 +132,7 @@ impl View {
                 .collect(),
             subtotals: t.subtotals,
             scope: self.scope.clone(),
+            format: t.format.clone(),
         }
     }
 }
@@ -159,6 +163,7 @@ mod tests {
             filters: vec![],
             subtotals: true,
             scope: Default::default(),
+            format: vec![],
         };
         let mut v = View::default();
         v.lang = ddc_ui::i18n::Lang::En;
@@ -189,6 +194,7 @@ mod tests {
             filters: vec![],
             subtotals: false,
             scope: Default::default(),
+            format: vec![],
         };
         let l = p.lay(&tb, ed.tool.units);
         assert_eq!(l.ord.len(), n);

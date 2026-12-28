@@ -9,6 +9,7 @@ pub mod formula;
 pub mod group;
 pub mod multi;
 pub mod multi_ui;
+pub mod paint;
 pub mod recipes;
 pub mod room_cols;
 pub mod rules;
@@ -343,6 +344,8 @@ pub struct Table {
     pub levels: std::collections::HashMap<i64, i64>,
     /// The scope in words for a title or note; empty for a table of the editor's level.
     pub scope: String,
+    /// Cell colours by condition, set by the view that shows the table.
+    pub format: Vec<paint::Rule>,
 }
 
 pub fn wall_length(w: &crate::editor::Wall) -> f64 {
@@ -992,6 +995,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
         rows,
         row_phase: vec![], levels: Default::default(), scope: Default::default(),
         phases: vec![],
+        format: vec![],
     };
     extra::extend(ed, &mut tb, lang);
     room_cols::extend(ed, &mut tb, lang, level);
@@ -1610,6 +1614,7 @@ pub fn pdf_bytes(
     let data = |i: u32| PdfLine {
         cells: cols.iter().map(|&j| shown(&tb.rows[i as usize].vals[j], j)).collect(),
         kind: LineKind::Body,
+        fills: paint::fills(tb, &tb.rows[i as usize], cols, u),
     };
     let sums = |tot: &[Option<f64>], part: &[Option<Partial>], common: &[group::Common], label: String| PdfLine {
         cells: cols
@@ -1622,6 +1627,7 @@ pub fn pdf_bytes(
             })
             .collect(),
         kind: LineKind::Sum,
+        fills: vec![],
     };
     let mut out: Vec<PdfLine> = vec![];
     if lines.is_empty() {
@@ -1637,6 +1643,7 @@ pub fn pdf_bytes(
             group::Line::Head { depth, text, n } => out.push(PdfLine {
                 cells: vec![format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize))],
                 kind: LineKind::Head,
+                fills: vec![],
             }),
             group::Line::Sub { depth, tot, n, common, part, .. } => {
                 let lab = tl(lang, "sch.group_total").replace("{n}", &n.to_string());
@@ -1802,6 +1809,8 @@ fn export_book(
             },
         })
         .collect();
+    let mut fills: Vec<Vec<(usize, [u8; 3])>> =
+        rows.iter().map(|&i| paint::fills(tb, &tb.rows[i as usize], cols, u)).collect();
     let (mut headers, mut formats, mut data, mut trow) = (headers, formats, data, trow);
     if let Some(model) = keyed {
         // leading element Id: the import matches rows by it. Total and subtotal lines leave it
@@ -1812,6 +1821,7 @@ fn export_book(
             let r = &tb.rows[i as usize];
             row.insert(0, xlsx_in::id_cell(tb.cat, r.id, r.sub));
         }
+        fills.iter_mut().flatten().for_each(|f| f.0 += 1);
         trow.insert(0, C::Text(String::new()));
         for l in &mut out {
             if let L::Sub { cells } = l {
@@ -1822,14 +1832,14 @@ fn export_book(
             out = (0..data.len()).map(L::Row).collect();
         }
         let key = xlsx_in::key_grid(model, &headers, &data);
-        return ddc_io::xlsx::export_noted_table_lines(
-            path, &sheet, &headers, &formats, &data, &out, Some(&trow), Some(&key), &tb.scope,
+        return ddc_io::xlsx::export_filled_table_lines(
+            path, &sheet, &headers, &formats, &data, &out, Some(&trow), Some(&key), &tb.scope, &fills,
         );
     }
     if lines.is_empty() {
         out = (0..data.len()).map(L::Row).collect();
     }
-    ddc_io::xlsx::export_noted_table_lines(path, &sheet, &headers, &formats, &data, &out, Some(&trow), None, &tb.scope)
+    ddc_io::xlsx::export_filled_table_lines(path, &sheet, &headers, &formats, &data, &out, Some(&trow), None, &tb.scope, &fills)
 }
 
 /// Apply a cell edit via an editor command (a single undoable operation).
@@ -1842,7 +1852,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
         let (here, selected) = (ed.level, ed.selection.clone());
         ed.set_level(level);
         if ed.level == level {
-            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], phases: tb.phases.clone(), levels: Default::default(), scope: String::new() };
+            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], phases: tb.phases.clone(), levels: Default::default(), scope: String::new(), format: vec![] };
             apply_edit(ed, &near, 0, 0, text);
             ed.set_level(here);
             ed.selection = selected;
@@ -2395,7 +2405,7 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(), phases: vec![] };
+        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(), phases: vec![], format: vec![] };
         let mut ord: Vec<u32> = (0..5).collect();
         let by: &[usize] = if grouped { &[0] } else { &[] };
         group::sort(&tb, &mut ord, by);
@@ -2444,7 +2454,7 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(), phases: vec![] };
+        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(), phases: vec![], format: vec![] };
         let mut ord: Vec<u32> = (0..4).collect();
         group::sort(&tb, &mut ord, &[0]);
         let lines = group::lines(&tb, &ord, &[0], true, Units::Metric);
@@ -2639,6 +2649,7 @@ mod tests {
             rows: vec![],
             row_phase: vec![None; 3], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         };
         for (i, (l, k)) in [(2.0, 1.0), (5.0, 4.0), (3.0, 2.0)].into_iter().enumerate() {
             t.rows.push(Row {
