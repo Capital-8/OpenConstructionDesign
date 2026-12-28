@@ -53,7 +53,7 @@ pub(super) fn soften(marks: &mut [(Option<usize>, Mark)], thin: f64) {
 
 /// Category and band of a primitive for the cut and projection styles: cut rings and section cuts
 /// are cut lines, everything else is seen. None for annotations, which no style touches.
-fn prim_class(p: &ViewPrim) -> Option<(&'static str, Band)> {
+pub(super) fn prim_class(p: &ViewPrim) -> Option<(&'static str, Band)> {
     Some(match p {
         ViewPrim::Cut { .. } => ("wall", Band::Cut),
         ViewPrim::DoorLeaf { .. } | ViewPrim::DoorSwing { .. } => ("door", Band::Seen),

@@ -34,5 +34,14 @@
  "dwg_layers.err.format": "Este no es un archivo de capas",
  "dwg_layers.err.version": "Este programa no lee la versión {version} del archivo de capas",
  "dwg_layers.err.part": "Fila {row}: no existe la parte del dibujo {part}",
- "dwg_layers.err.value": "{part}: no se puede leer el nombre, el color o el grosor"
+ "dwg_layers.err.value": "{part}: no se puede leer el nombre, el color o el grosor",
+ "dwg_layers.by_category": "Por categoría",
+ "dwg_layers.by_category_note": "Un nombre vacío conserva la capa de la parte del dibujo. Aquí los rellenos grises conservan su tono.",
+ "dwg_layers.col.category": "Categoría",
+ "dwg_layers.band.cut": "{category}, en corte",
+ "dwg_layers.band.view": "{category}, en vista",
+ "dwg_layers.presets": "Tablas listas:",
+ "dwg_layers.preset.category": "Por categoría",
+ "dwg_layers.preset.weight": "Por grosor de línea",
+ "dwg_layers.links_left": "Los modelos vinculados no se escriben en el DWG, ni como geometría ni como referencias: {names}"
 }

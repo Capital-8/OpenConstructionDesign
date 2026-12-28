@@ -1067,7 +1067,7 @@ fn a_layer_table_lives_in_the_project_and_refuses_faults() {
     assert_eq!(dwg_layers(&m).unwrap().as_ref(), Some(&t));
     m.undo().unwrap();
     assert_eq!(dwg_layers(&m).unwrap(), None);
-    for text in ["{}", "[", r#"{"format":"ocd.dwg_layers","version":2,"rows":[]}"#, r#"{"format":"ocd.dwg_layers","version":1,"rows":[{"part":"x","name":"y"}]}"#] {
+    for text in ["{}", "[", r#"{"format":"ocd.dwg_layers","version":3,"rows":[]}"#, r#"{"format":"ocd.dwg_layers","version":1,"rows":[{"part":"x","name":"y"}]}"#, r#"{"format":"ocd.dwg_layers","version":2,"rows":[],"categories":[{"category":"door","part":"cut","name":"y"}]}"#] {
         assert!(LayerTable::from_text(text).is_err(), "{text}");
     }
 }
@@ -1100,4 +1100,118 @@ fn an_unreadable_layer_table_does_not_stop_the_dwg() {
     // the way out the note names
     save_dwg_layers(&mut m, &LayerTable::default()).unwrap();
     assert_eq!(dwg_layers(&m), Ok(None));
+}
+
+/// Row of a category in `LayerTable::cats`.
+fn cat_row(cat: &str, cut: bool) -> usize {
+    (0..).map_while(super::layer_cat).position(|c| c == (cat, cut)).unwrap()
+}
+
+/// The room of [`plan_model`] on a sheet at 1:50.
+fn house_on_a_sheet() -> (Model, Vec<(i64, ddc_model::SheetDef)>) {
+    let mut m = plan_model().1;
+    let level = m.level_list().unwrap()[0].0;
+    let id = m.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let view = ddc_model::ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    m.add_viewport(&ddc_model::ViewportDef { sheet: id, view, scale: 50.0, center: (170.0, 170.0), crop: None, title: String::new() }).unwrap();
+    let sheets = vec![(id, m.sheet(id).unwrap())];
+    (m, sheets)
+}
+
+/// Layers of the lines, polylines and arcs of a DWG, with how many are on each.
+fn used_layers(bytes: &[u8]) -> BTreeMap<String, usize> {
+    let doc = crate::dwg::read_bytes(bytes).unwrap();
+    let mut out = BTreeMap::new();
+    for e in doc.blocks.iter().flat_map(|b| &b.entities) {
+        let layer = match e {
+            crate::dxf::Entity::Line(x) => &x.common.layer,
+            crate::dxf::Entity::LwPolyline(x) => &x.common.layer,
+            crate::dxf::Entity::Arc(x) => &x.common.layer,
+            _ => continue,
+        };
+        *out.entry(layer.clone()).or_insert(0) += 1;
+    }
+    out
+}
+
+#[test]
+fn a_category_goes_on_its_own_dwg_layer_cut_and_in_view_apart() {
+    let (mut m, sheets) = house_on_a_sheet();
+    let plain = model_to_dwg(&m, sheets.clone()).unwrap();
+    let before = used_layers(&plain.bytes);
+    let mut t = LayerTable::default();
+    t.cats[cat_row("wall", true)] = LayerRow { name: "Shell".into(), color: 1, weight: 0.7 };
+    t.cats[cat_row("door", false)] = LayerRow { name: "Leaves".into(), color: 3, weight: 0.0 };
+    save_dwg_layers(&mut m, &t).unwrap();
+    let sorted = model_to_dwg(&m, sheets.clone()).unwrap();
+    let after = used_layers(&sorted.bytes);
+    assert_eq!(after.get("Shell"), before.get("Cut"), "{before:?} {after:?}");
+    assert!(after["Shell"] > 0 && !after.contains_key("Cut"));
+    // windows have no layer of their own and stay with the drawing part
+    assert!(after["Leaves"] > 0 && after["Openings"] > 0);
+    assert_eq!(after["Leaves"] + after["Openings"], before["Openings"]);
+    assert!(after.keys().all(|k| !k.contains('@')), "{after:?}");
+    let doc = crate::dwg::read_bytes(&sorted.bytes).unwrap();
+    let shell = doc.layers.iter().find(|l| l.name == "Shell").unwrap();
+    assert_eq!(shell.color, 1);
+    assert!(shell.extra.iter().any(|p| p.code == 370 && p.value.trim() == "70"), "{:?}", shell.extra);
+    // without the table the file is the one from before
+    m.undo().unwrap();
+    assert_eq!(model_to_dwg(&m, sheets).unwrap().bytes, plain.bytes);
+}
+
+#[test]
+fn categories_change_neither_the_drawing_nor_a_print() {
+    let (m, sheets) = house_on_a_sheet();
+    let draw = || {
+        let text = |k: &str| k.to_string();
+        let ctx = Ctx { units: Default::default(), schedules: &|_| None, index: None, paper: None, text: &text, refs: None };
+        print_composed(&m, sheets[0].0, &ctx).unwrap().drawing
+    };
+    let plain = draw();
+    let mut sorted = super::dwg_layers::by_category(true, draw);
+    assert_ne!(sorted.marks, plain.marks);
+    for (_, k) in &mut sorted.marks {
+        let (Mark::Line { layer, .. } | Mark::Text { layer, .. } | Mark::Arc { layer, .. } | Mark::Fill { layer, .. }) = k;
+        *layer = super::dwg_layers::part_of(*layer);
+    }
+    assert_eq!(sorted.marks, plain.marks, "the same marks in the same order");
+    assert_eq!(draw().marks, plain.marks, "sorting ends with its call");
+}
+
+#[test]
+fn ready_layer_tables_are_sound_and_travel_as_files() {
+    for (k, _) in LAYER_CATS {
+        assert!(ddc_model::GFX_CATEGORIES.iter().any(|c| c.0 == k), "{k}");
+    }
+    let rows = (0..).map_while(super::layer_cat).count();
+    assert_eq!(LayerTable::default().cats.len(), rows);
+    for t in [LayerTable::by_category(), LayerTable::by_weight()] {
+        assert!(t.issues().is_empty(), "{:?}", t.issues());
+        assert_eq!((t.rows.len(), t.cats.len()), (LAYERS.len(), rows));
+        assert_eq!(LayerTable::from_text(&t.to_text()).unwrap(), t);
+    }
+    assert!(LayerTable::by_category().to_text().contains("\"version\": 2"));
+    assert!(LayerTable::by_weight().to_text().contains("\"version\": 1"), "older programs read it");
+    // a colour without a layer, and one layer with two colours
+    let mut t = LayerTable::default();
+    let (wall, slab) = (cat_row("wall", true), cat_row("slab", true));
+    t.cats[wall].color = 5;
+    assert_eq!(t.issues(), [LayerIssue::Name(LAYERS.len() + wall)]);
+    t.cats[wall].name = "cut".into();
+    assert_eq!(t.issues(), [LayerIssue::Same(LAYERS.len() + wall, CUT)]);
+    t.cats[wall].name = "Solid".into();
+    t.cats[slab] = LayerRow { name: "SOLID".into(), color: 6, weight: 0.0 };
+    assert_eq!(t.issues(), [LayerIssue::Same(LAYERS.len() + slab, LAYERS.len() + wall)]);
+}
+
+#[test]
+fn the_dwg_export_names_the_links_it_leaves_out() {
+    let (mut m, sheets) = house_on_a_sheet();
+    assert!(!model_to_dwg(&m, sheets.clone()).unwrap().notes.iter().any(|n| n.contains("Linked")));
+    m.add_link("dir/Frame.ifc", "", Default::default()).unwrap();
+    let hidden = m.add_link("dir/Pipes.ifc", "", Default::default()).unwrap();
+    m.update_link(hidden, Default::default(), false).unwrap();
+    let notes = model_to_dwg(&m, sheets).unwrap().notes;
+    assert!(notes[0].contains("Linked") && notes[0].contains("Frame") && !notes[0].contains("Pipes"), "{notes:?}");
 }

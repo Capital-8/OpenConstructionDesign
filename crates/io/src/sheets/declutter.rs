@@ -311,7 +311,7 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             continue;
         };
         // stopped: the line stays whole and the composing ends with an error
-        let near: Vec<Box4> = if v == Some(vp) && stops(layer, closed) && !requested() {
+        let near: Vec<Box4> = if v == Some(vp) && stops(super::dwg_layers::part_of(layer), closed) && !requested() {
             let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
             for p in &pts {
                 for k in 0..2 {
