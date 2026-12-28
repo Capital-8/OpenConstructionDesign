@@ -493,7 +493,7 @@ pub enum Mark {
         h: f64,
         rot: f64,
         s: String,
-        /// Colour from a dimension style; None — black.
+        /// Colour from a dimension style; None: black.
         rgb: Option<[u8; 3]>,
         layer: usize,
     },
