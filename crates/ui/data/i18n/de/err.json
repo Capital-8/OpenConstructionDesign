@@ -38,7 +38,7 @@
  "err.geom": "Die Geometrie konnte nicht erstellt werden — Größe oder Position ändern",
  "err.invalid": "Ungültiger Wert: {msg} — Eingabe korrigieren",
  "err.referenced": "Das Element wird von anderen Elementen verwendet ({n}) — zuerst löschen oder neu zuweisen",
- "err.opening_outside": "Die Einfügung würde außerhalb ihres Trägers enden — in die Wand verschieben",
+ "err.opening_outside": "Die Einfügung würde außerhalb ihres Basisbauteils enden – in die Wand verschieben",
  "err.component_outside": "Das Bauteil würde außerhalb der Wand enden — innerhalb verschieben",
  "err.off_wall": "Der Punkt liegt nicht auf der Wand — auf die Wand selbst klicken",
  "err.newer": "Die Datei wurde mit einem neueren Editor gespeichert (Format {a}, unterstützt {b}) — das Programm aktualisieren",

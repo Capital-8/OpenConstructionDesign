@@ -46,7 +46,7 @@
  "solid.host.solid": "Volumenkörper",
  "solid.cuts": "Ausschnitte",
  "solid.cuts.none": "Keine",
- "solid.is_void": "Aussparung (schneidet Träger)",
+ "solid.is_void": "Aussparung (schneidet Basisbauteil)",
  "solid.grips": "Die Griffe im Grundriss ziehen: Eckpunkte von Profil und Pfad, die Mitte verschiebt das Element",
  "solid.delete": "Löschen",
  "solid.tip.enter": "Wert eingeben und Enter drücken",

@@ -64,7 +64,7 @@
  "options.first_name": "Variante 1",
  "options.to_main": "Auswahl ins Hauptmodell verschieben",
  "options.to_main_hint": "Die gewählten Elemente gehören keiner Variante mehr an",
- "options.limit": "Mengen, Räume und Auszüge zählen alle Varianten.",
+ "options.limit": "Mengen, Räume und Listen zählen alle Varianten.",
  "options.accept_title": "Variante übernehmen",
  "options.accept_text": "„{name}“ wird Teil des Hauptmodells. Die übrigen Varianten dieses Satzes und ihre {n} Elemente werden gelöscht. Rückgängig macht es.",
  "options.delete_title": "Variante löschen",
