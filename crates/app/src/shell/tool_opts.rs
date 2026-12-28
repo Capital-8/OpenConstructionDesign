@@ -419,7 +419,8 @@ pub(super) fn show(
                 Item::Level => level(ui, th, ru, ed),
                 Item::WallType => wall_type(ui, th, ru, ed),
                 Item::WallLine => wall_line(ui, th, ru, ed),
-                Item::WallMore => wall_more(ui, th, icons, ru, ed),
+                // the option bar pins it after its scroll area
+                Item::WallMore => {}
                 Item::OpeningType => opening_type(ui, th, ru, ed),
                 Item::Units => units(ui, th, ru, ed),
             }
@@ -492,7 +493,7 @@ fn wall_line(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
 }
 
 /// "More" popover of the wall tool: sideways offset and chain.
-fn wall_more(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, ru: bool, ed: &mut Editor) {
+pub(super) fn wall_more(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, ru: bool, ed: &mut Editor) {
     let tip = tr(ru, "opt.wall_more");
     let more = widgets::icon_button(ui, icons, th, "context-menu", false, &tip);
     more.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip.as_str()));

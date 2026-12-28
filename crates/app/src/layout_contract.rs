@@ -6502,6 +6502,18 @@ fn option_bar_narrow(lang: Lang) {
     }
 }
 
+/// A bar too long for its window (Arabic words are wider) keeps "more" inside it.
+#[test]
+fn an_overflowing_option_bar_keeps_more_in_sight() {
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        let size = (700.0, 520.0);
+        let (p, a) = option_bar(lang, size, wall_tool_on);
+        let tip = a.sh.cat.t("opt.wall_more");
+        let more = named(&p, &tip).unwrap_or_else(|| panic!("{lang:?}: no more button"));
+        assert!(!more.clipped_out && more.rect.right() <= size.0 + EPS, "{lang:?}: more {:?}", more.rect);
+    }
+}
+
 /// A narrow window has a low row and a bar that scrolls sideways: the scroll bar takes no
 /// height from it, so no text is cut and nothing grows below the row.
 #[test]

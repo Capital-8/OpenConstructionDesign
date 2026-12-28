@@ -772,8 +772,12 @@ impl EditorApp {
         // what does not fit scrolls sideways instead of being cut or growing the bar
         // the scroll bar floats over the row: a gutter of its own would cut a low row in half
         ui.spacing_mut().scroll.floating_allocated_width = 0.0;
+        // "more" stays in sight when the rest of a tool's options overflow
+        let more = kind == opt_ctx::Bar::Tool && groups.iter().any(|g| g.items.contains(&tool_opts::Item::WallMore));
+        let kept = if more { self.sh.theme.d().control + ui.spacing().item_spacing.x } else { 0.0 };
         let bar_out = egui::ScrollArea::horizontal()
             .id_salt("ddc.optbar")
+            .max_width(ui.available_width() - kept)
             .auto_shrink([true, true])
             // a thin floating bar on overflow: a narrow window reaches every control by mouse
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
@@ -831,6 +835,10 @@ impl EditorApp {
                 });
             });
         crate::ui_kit::mark_hscroll_viewport(ui.ctx(), bar_out.inner_rect);
+        if more {
+            let ru = self.sh.cat.lang == Lang::Ru;
+            tool_opts::wall_more(ui, &self.sh.theme, &mut self.sh.icons, ru, &mut self.ed);
+        }
         if isolate {
             fire.push("mod.isolate".into());
         }
