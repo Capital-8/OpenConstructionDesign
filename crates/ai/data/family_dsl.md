@@ -80,6 +80,15 @@ rule apart all
 rule Width - 2 * Board >= 300mm "why"
 ```
 
+## Header, limits, wall hosts
+
+A library file starts `ddcf 2` (`ddcf 4` with joints) and carries `version 1.0.0`, `uid <32 hex>`, `kind generic`
+and `param Description text type "..."`, the same for `Manufacturer`, `CostUnit`, `Classification.<system>`;
+`load_family` only warns when they are missing.
+`limit Width 300mm 3000mm` (min max, `_` for none): a value outside is refused, as is a new one breaking a `rule`.
+`host wall`: placed with `create_elements`, `at` = [distance from the wall start, offset left of the centreline,
+height above the wall base]; offset 0 is the centreline, a face is half the thickness away.
+
 ## Reference planes, constraints, nesting
 
 ```text
@@ -104,15 +113,6 @@ end
 
 Parameter formulas cannot read free planes and lines (the sketch solves them later); solids, nests and the
 insertion point can.
-
-## Header, limits, wall hosts
-
-A library file starts `ddcf 2` (`ddcf 4` with joints) and carries `version 1.0.0`, `uid <32 hex>`, `kind generic`
-and `param Description text type "..."`, the same for `Manufacturer`, `CostUnit`, `Classification.<system>`;
-`load_family` only warns when they are missing.
-`limit Width 300mm 3000mm` (min max, `_` for none): a value outside is refused, as is a new one breaking a `rule`.
-`host wall`: placed with `create_elements`, `at` = [distance from the wall start, offset left of the centreline,
-height above the wall base]; offset 0 is the centreline, a face is half the thickness away.
 
 ## Joints (ddcf 4)
 

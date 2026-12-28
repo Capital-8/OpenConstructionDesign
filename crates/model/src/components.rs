@@ -437,7 +437,7 @@ pub(crate) fn def_err(def: &str, e: FamilyError) -> Error {
     // what the error says already, its lists, and what only follows from a line left out, are not said again
     let follows = |k: usize| all[..k].iter().any(|p| all[k].reason == format!("unknown name '{}'", p.name));
     let notes: Vec<String> = (0..all.len())
-        .filter(|k| !main.contains(&all[*k].reason) && !follows(*k))
+        .filter(|k| !(main.contains(&format!("line {}", all[*k].line)) && main.contains(&all[*k].reason)) && !follows(*k))
         .take(5)
         .map(|k| {
             let mut n = all[k].clone();
