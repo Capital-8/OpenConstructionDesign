@@ -428,8 +428,9 @@ impl Adaptive {
             self.ema + (s - self.ema) * EMA
         };
         self.hold = self.hold.saturating_add(1);
-        let slow = self.ema > target * DOWN_AT && s > target * DOWN_AT;
-        self.over = if slow { self.over + 1 } else { 0 };
+        // not reset by one frame on time: a mix of one and two refreshes is slow too
+        let slow = self.ema > target * DOWN_AT;
+        self.over = if slow { self.over + 1 } else { self.over.saturating_sub(1) };
         self.streak = if ms >= 2.0 * target { self.streak + 1 } else { 0 };
         self.under = if self.ema < target * UP_AT {
             self.under + 1
@@ -441,6 +442,11 @@ impl Adaptive {
             self.held += 1;
         } else if slow {
             self.held = 0;
+        }
+        // a rung tried and held counts for one failed try less
+        if self.climbed && self.hold >= UP_FRAMES && self.over == 0 {
+            self.climbed = false;
+            self.backoff = self.backoff.saturating_sub(1);
         }
         let top = self.rungs.len() - 1;
         let down = self.over >= DOWN_FRAMES || self.streak >= SLOW_STREAK;
@@ -979,10 +985,26 @@ mod tests {
         };
         let first = climb(&mut a);
         assert_eq!(a.current(), ladder(&b)[0]);
-        run(&mut a, 30.0, 20);
+        run(&mut a, 30.0, 12);
         assert_eq!(a.lowered_count(), 2);
         let second = climb(&mut a);
         assert!(second > first + first / 2, "{first} then {second}");
+        // the try that holds is forgiven
+        run(&mut a, 16.7, 40);
+        run(&mut a, 30.0, 12);
+        assert_eq!(a.lowered_count(), 3);
+        let third = climb(&mut a);
+        assert!(third < second, "{second} then {third}");
+    }
+
+    #[test]
+    fn a_mix_of_one_and_two_refreshes_is_slow() {
+        let mut a = Adaptive::new(Budgets::of(Tier::Balanced, GpuClass::Discrete));
+        for _ in 0..40 {
+            run(&mut a, 16.7, 2);
+            run(&mut a, 33.3, 1);
+        }
+        assert!(a.lowered_count() > 0);
     }
 
     #[test]
