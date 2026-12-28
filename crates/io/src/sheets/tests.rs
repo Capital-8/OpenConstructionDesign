@@ -206,7 +206,13 @@ fn sheet_scale_and_frame_geometry() {
             _ => None,
         })
         .collect();
-    assert_eq!(cuts.len(), v.count(|p| matches!(p, ViewPrim::Cut { .. })));
+    // every cut piece is outlined; a piece of a corner is one or two open runs, without the mitre
+    assert!(cuts.len() >= v.count(|p| matches!(p, ViewPrim::Cut { .. })));
+    let slanted = s.marks.iter().any(|(_, m)| match m {
+        Mark::Line { pts, layer, .. } if *layer == CUT => pts.windows(2).any(|w| (w[1][0] - w[0][0]).abs() > 1e-3 && (w[1][1] - w[0][1]).abs() > 1e-3),
+        _ => false,
+    });
+    assert!(!slanted, "a mitre seam in the outline");
     assert!(cuts.iter().all(|c| c.1 == 0.8));
     let total: f64 = cuts.iter().map(|c| c.0).sum();
     assert!(total > 120.0, "{total}");

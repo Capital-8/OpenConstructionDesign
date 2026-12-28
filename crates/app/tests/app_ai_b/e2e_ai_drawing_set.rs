@@ -315,7 +315,7 @@ fn an_asked_language_stays_with_the_asked_set() {
     let before = words(&ed, own);
     let call = tool("create_drawing_set", json!({"title": "Drawings", "language": "ar"}));
     let (mut s, p) = run(&mut ed, vec![call]);
-    assert!(tool_results(&p).iter().all(|r| !r.1), "{p:?}");
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
     apply_and_check(&mut s, &mut ed);
     assert_eq!(ed.model.document_lang().unwrap().as_deref(), Some("de"));
     assert_eq!(words(&ed, own), before, "the sheet made before keeps its language");
