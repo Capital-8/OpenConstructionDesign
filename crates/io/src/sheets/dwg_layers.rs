@@ -95,7 +95,7 @@ impl std::fmt::Display for LayerFileError {
             LayerFileError::Version(v) => write!(f, "layer file version {v}; this program reads version {VERSION}"),
             LayerFileError::Part(r, p) => write!(f, "row {r}: unknown part '{p}'; allowed: {}", LAYERS.join(", ")),
             LayerFileError::Value(k) => write!(f, "{}: name, colour or weight cannot be read", LAYERS.get(*k).copied().unwrap_or("?")),
-            LayerFileError::Row(i) => i.fmt(f),
+            LayerFileError::Row(i) => write!(f, "{i}"),
             LayerFileError::Project(e) => f.write_str(e),
         }
     }
