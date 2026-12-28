@@ -486,7 +486,8 @@ pub(crate) struct Design {
     pub secs: f64,
     /// Solver work done, in `WORK_PER_S` units: the sizing budget counts this.
     pub work: f64,
-    /// Largest factored support reaction per support node: (node index, [Fx, Fy, Fz] N).
+    /// Largest factored support reaction per support node: (node index, [Fx, Fy, Fz] N); the
+    /// sideways and the vertical part each from its own worst combination.
     pub react: Vec<(usize, [f64; 3])>,
     pub notes: Vec<String>,
 }
@@ -604,7 +605,10 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             match react.iter_mut().find(|x| x.0 == *n) {
                 Some(x) => {
                     if v[2].abs() > x.1[2].abs() {
-                        x.1 = v;
+                        x.1[2] = v[2];
+                    }
+                    if v[0].hypot(v[1]) > x.1[0].hypot(x.1[1]) {
+                        (x.1[0], x.1[1]) = (v[0], v[1]);
                     }
                 }
                 None => react.push((*n, v)),

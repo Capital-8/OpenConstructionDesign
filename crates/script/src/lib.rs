@@ -40,6 +40,7 @@ mod source;
 mod span_blocks;
 #[cfg(feature = "lua")]
 mod span_check;
+#[cfg(feature = "lua")]
 mod span_verdict;
 #[cfg(feature = "lua")]
 mod stdlib;
