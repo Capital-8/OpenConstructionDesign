@@ -11,7 +11,7 @@
 use super::rules::rule;
 use super::svc;
 use ddc_geom::mep;
-use super::{AirSys, HOOD_NET, GAirLink, GDuct, GHvac, GProject, ProjectSpec, RoofKind, RoomKind};
+use super::{AirSys, GAirLink, GDuct, GHvac, GProject, ProjectSpec, RoofKind, RoomKind};
 use crate::{GFixture, GShaft, GenError};
 use ddc_geom::mep::duct_sizing::{
     friction_rect, pick_rect, pick_round, velocity, MAX_ASPECT, ROUND_MM,
@@ -252,19 +252,22 @@ pub fn air_ports(f: &GFixture) -> Vec<(&'static str, (f64, f64, f64))> {
     super::svc::air_outlets(f).into_iter().map(|(name, at, _)| (name, at)).collect()
 }
 
-/// Every fixture with its own duct connector (a cooker hood) in a ventilated room gets its own
-/// exhaust duct: up into the ceiling void, then out through the nearest outside wall. It never
-/// joins the unit's return network.
+/// Each appliance with an air outlet (a cooker hood) ducted to the extract terminal of its
+/// room: it tees into the terminal's own branch where a level straight of the branch has room
+/// for the tee, so the terminal's neck stays a plain connector; up from the outlet to that
+/// straight's level, then across to it, and the branch is split there as the mains are at
+/// their taps. Without such room it joins the neck.
 fn duct_outlets(p: &mut GProject) {
     use ddc_geom::math::{v3, V3};
     let mut ducts = vec![];
     let mut links = vec![];
+    // (branch duct, segment, tee point)
+    let mut cuts: Vec<(usize, usize, V3)> = vec![];
     for (k, st) in p.storeys.iter().enumerate() {
         let fx = &st.layout.fixtures;
-        let rooms: Vec<_> = st.layout.rooms.iter().map(|r| super::svc::bbox(&r.polygon)).collect();
         for (i, f) in fx.iter().enumerate() {
             for (name, at, size) in super::svc::air_outlets(f) {
-                let room = rooms.iter().copied().find(|b| super::svc::inside((at.0, at.1), b));
+                let room = st.layout.rooms.iter().map(|r| super::svc::bbox(&r.polygon)).find(|b| super::svc::inside((at.0, at.1), b));
                 let neck = p.hvac.links.iter().filter(|l| l.storey == k && l.sys == AirSys::Extract).find_map(|l| {
                     let t = fx.get(l.fixture)?;
                     let (_, q) = air_ports(t).into_iter().find(|c| c.0 == l.connector)?;
@@ -273,45 +276,75 @@ fn duct_outlets(p: &mut GProject) {
                 let Some(q) = neck else { continue };
                 // the terminal's own branch tells the air the room extracts
                 let z = st.elevation + q.2;
-                let flow = p
+                let bi = p
                     .hvac
                     .ducts
                     .iter()
-                    .find(|d| d.points.last().is_some_and(|e| (e.0 - q.0).hypot(e.1 - q.1) < svc::EPS && (e.2 - z).abs() < svc::EPS))
-                    .map_or(0.0, |d| d.flow);
-                let short = rule("services.hvac.drop_bend") * size;
+                    .position(|d| d.points.last().is_some_and(|e| (e.0 - q.0).hypot(e.1 - q.1) < svc::EPS && (e.2 - z).abs() < svc::EPS))
+                    .filter(|b| !cuts.iter().any(|c| c.0 == *b));
+                let branch = bi.map(|b| &p.hvac.ducts[b]);
+                let flow = branch.map_or(0.0, |d| d.flow);
+                let sec = svc::duct_section((size, 0.0));
+                let r = |u| mep::default_bend_radius(&sec, u);
+                let leg = mep::junction_leg(&sec);
                 let from = v3(at.0, at.1, st.elevation + at.2);
-                let under = st.elevation + st.height - svc::slab() - rule("services.hvac.top_gap") - size / 2.0;
-                let up = v3(from.x, from.y, under.max(from.z + short));
-                // a step past the last room in each direction, walls between rooms bridged
-                let out = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
-                    .into_iter()
-                    .map(|(x, y): (f64, f64)| {
-                        let mut t = 0.0;
-                        while rooms.iter().any(|b| {
-                            let grown = [b[0] - 0.3, b[1] - 0.3, b[2] + 0.3, b[3] + 0.3];
-                            super::svc::inside((at.0 + x * t, at.1 + y * t), &grown)
-                        }) {
-                            t += 0.1;
-                        }
-                        (t + 0.2, x, y)
-                    })
-                    .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .expect("four directions");
-                let mut pts: Vec<V3> = vec![from, up, v3(up.x + out.1 * out.0, up.y + out.2 * out.0, up.z)];
-                mep::fit_bends(&mut pts, &|_| short, (0.0, 0.0), Some(0.0));
+                // the level straight of the branch whose tee window lies nearest the outlet
+                let tee = branch.and_then(|d| {
+                    let bs = svc::duct_section(d.size);
+                    let rb = d.bend.unwrap_or_else(|| mep::default_bend_radius(&bs, false).max(mep::default_bend_radius(&bs, true)));
+                    let m = mep::junction_leg(&bs).max(rb) + mep::junction_leg(&bs) + leg;
+                    let pts: Vec<V3> = d.points.iter().map(|e| v3(e.0, e.1, e.2)).collect();
+                    pts.windows(2)
+                        .enumerate()
+                        .filter(|(_, w)| (w[1].z - w[0].z).abs() < svc::EPS && (w[1] - w[0]).len() > 2.0 * m)
+                        .map(|(si, w)| {
+                            let dir = (w[1] - w[0]).normalized();
+                            let u = (from - w[0]).dot(dir);
+                            let j = w[0] + dir * u.clamp(m, (w[1] - w[0]).len() - m);
+                            (j, dir, u - (j - w[0]).dot(dir), si)
+                        })
+                        .min_by(|a, b| (a.0 - from).len().total_cmp(&(b.0 - from).len()))
+                });
+                let mut pts: Vec<V3> = match tee {
+                    // up to the straight's level, along it into its window, then square across
+                    Some((j, dir, off, si)) => {
+                        cuts.push((bi.expect("a tee is on a branch"), si, j));
+                        let up = v3(from.x, from.y, j.z);
+                        vec![from, up, up - dir * off, j]
+                    }
+                    None => vec![from, v3(at.0, at.1, z), v3(q.0, at.1, z), v3(q.0, q.1, z)],
+                };
+                pts.dedup_by(|a, b| (*a - *b).len() < svc::EPS);
+                let end = if tee.is_some() { leg } else { 0.0 };
+                mep::fit_bends(&mut pts, &r, (0.0, end), Some(0.0));
+                let net = branch.map_or(0, |d| d.net);
                 ducts.push(GDuct {
-                    net: HOOD_NET,
+                    net,
                     sys: AirSys::Extract,
                     storey: k,
                     points: pts.iter().map(|q| (q.x, q.y, q.z)).collect(),
-                    size: (size, 0.0),
-                    flow: hood_q(flow),
-                    bend: Some(short),
+                    // a reducer at the outlet: never wider than the branch it tees into
+                    size: (if tee.is_some() { size.min(branch.map_or(size, |d| de(d.size))) } else { size }, 0.0),
+                    flow: if tee.is_some() { hood_q(flow) } else { flow },
+                    bend: None,
                 });
-                links.push(GAirLink { storey: k, fixture: i, connector: name, sys: AirSys::Extract, net: HOOD_NET });
+                links.push(GAirLink { storey: k, fixture: i, connector: name, sys: AirSys::Extract, net });
             }
         }
+    }
+    // each tee splits its branch: the part up to the tee and the part on to the terminal
+    cuts.sort_by(|a, b| b.0.cmp(&a.0));
+    for (bi, si, j) in cuts {
+        let d = p.hvac.ducts[bi].clone();
+        let jt = (j.x, j.y, j.z);
+        let mut head: Vec<(f64, f64, f64)> = d.points[..=si].to_vec();
+        head.push(jt);
+        let mut tail = vec![jt];
+        tail.extend_from_slice(&d.points[si + 1..]);
+        p.hvac.ducts[bi].points = head;
+        // past the tee the grille draws what the hood does not
+        let flow = d.flow - hood_q(d.flow);
+        p.hvac.ducts.insert(bi + 1, GDuct { points: tail, flow, ..d });
     }
     p.hvac.ducts.extend(ducts);
     p.hvac.links.extend(links);
@@ -2242,7 +2275,7 @@ fn design_prep<'a>(
                 let depth = (sv.far - sv.near).abs() - 2.0 * dn.wall_keep;
                 let d0 = round(&dn, q, dn.v_branch);
                 let row = row_pitch(&dn, d0);
-                // a room with a hood keeps one extract branch
+                // a hood's outlet tees into the room's one extract branch
                 let hood = s == 1 && {
                     let st = &cx.p.storeys[k];
                     st.layout.fixtures.iter().any(|fx| !super::svc::air_outlets(fx).is_empty() && super::svc::inside(fx.at, &[sv.r.0, sv.r.1, sv.r.2, sv.r.3]))

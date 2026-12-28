@@ -1352,16 +1352,16 @@ fn overlap(a: &[f64; 6], b: &[f64; 6], gap: f64) -> bool {
 
 /// The box `bx` of the stretch `a`-`b` cut down to its height beside `o`: a falling pipe is as
 /// high as its fall only over its whole length.
-fn beside(a: V3, b: V3, bx: &[f64; 6], o: &[f64; 6]) -> [f64; 6] {
+fn beside(a: V3, b: V3, bx: &[f64; 6], o: &[f64; 6], gap: f64) -> [f64; 6] {
     let d = b - a;
     if d.z.abs() < 1e-9 || d.z.abs() > d.x.hypot(d.y) {
         return *bx;
     }
     let (i, p, l) = if d.x.abs() >= d.y.abs() { (0, a.x, d.x) } else { (1, a.y, d.y) };
-    // the section leans and turns with the axis; 0.1 m is the largest gap asked for
+    // the section leans and turns with the axis
     let half = (bx[5] - bx[2] - d.z.abs()) / 2.0;
     let across = (bx[4 - i] - bx[1 - i] - if i == 0 { d.y.abs() } else { d.x.abs() }) / 2.0;
-    let margin = across + half + 0.1;
+    let margin = across + half + gap;
     let (s, t) = ((o[i] - margin - p) / l, (o[i + 3] + margin - p) / l);
     let (s, t) = (s.min(t).max(0.0), s.max(t).min(1.0));
     if s > t {
@@ -1373,8 +1373,7 @@ fn beside(a: V3, b: V3, bx: &[f64; 6], o: &[f64; 6]) -> [f64; 6] {
 
 /// Whether two stretches with their boxes come nearer than `gap`.
 fn meet(a: (V3, V3, &[f64; 6]), b: (V3, V3, &[f64; 6]), gap: f64) -> bool {
-    debug_assert!(gap <= 0.1, "`beside` leaves room for 0.1 m only");
-    overlap(a.2, b.2, gap) && overlap(&beside(a.0, a.1, a.2, b.2), &beside(b.0, b.1, b.2, a.2), gap)
+    overlap(a.2, b.2, gap) && overlap(&beside(a.0, a.1, a.2, b.2, gap), &beside(b.0, b.1, b.2, a.2, gap), gap)
 }
 
 fn on_seg(p: V3, a: V3, b: V3) -> bool {
