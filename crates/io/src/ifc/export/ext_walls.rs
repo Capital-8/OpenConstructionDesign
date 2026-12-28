@@ -207,6 +207,7 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
         if geoms.is_empty() {
             continue;
         }
+        let _: i64 = sql.query_row("SELECT count(*) FROM wall a, wall b WHERE a.level=?1 AND b.level=?1", [lid], |r| r.get(0)).map_err(e)?;
         let regions = model.wall_regions(lid).unwrap_or_default();
         out.extend(resolve(model, &regions, &geoms));
     }
