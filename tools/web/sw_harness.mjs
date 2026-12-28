@@ -6,11 +6,11 @@ import { join } from "node:path";
 
 const [OLD, NEW] = process.argv.slice(2);
 const ROOT = "https://site.test/app/";
-const server = { dir: OLD, down: false, tampered: null, asked: [] };
-const net = async (input) => {
+const server = { dir: OLD, down: false, tampered: null, answer: null };
+const net = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   if (server.down) throw new TypeError("offline");
-  server.asked.push(url.pathname);
+  if (server.answer && url.pathname === "/app/") return server.answer(init);
   const rel = url.pathname.slice("/app/".length) || "index.html";
   const file = join(server.dir, rel);
   if (rel === server.tampered) return new Response("other bytes");
@@ -19,6 +19,8 @@ const net = async (input) => {
 
 const store = new Map(); // name -> Map(url -> bytes), in creation order
 let quota = Infinity; // files all caches may hold
+let room = 2 ** 40; // bytes the browser says are free
+let tabs = [ROOT];
 const caches = {
   async open(name) {
     if (!store.has(name)) store.set(name, new Map());
@@ -44,7 +46,8 @@ function worker(dir) {
   const told = [];
   const self = {
     registration: { scope: ROOT },
-    clients: { claim: async () => told.push("claim") },
+    navigator: { storage: { estimate: async () => ({ quota: room, usage: 0 }) } },
+    clients: { claim: async () => told.push("claim"), matchAll: async () => tabs.map((url) => ({ url })) },
     skipWaiting: async () => told.push("skip"),
     addEventListener: (t, f) => (on[t] = f),
   };
@@ -59,10 +62,15 @@ function worker(dir) {
     install: () => wait("install"),
     activate: () => wait("activate"),
     message: (data, source) => wait("message", { data, source }),
+    async status(path) {
+      let answer;
+      on.fetch({ request: { url: new URL(path, ROOT).href, mode: "navigate", method: "GET" }, respondWith: (p) => (answer = p) });
+      return (await answer).status;
+    },
     /** The answer the page gets: its text, "error", or "passed" when the worker stays out. */
-    async get(path, { mode = "no-cors", method = "GET" } = {}) {
+    async get(path, { mode = "no-cors", method = "GET", referrer = "" } = {}) {
       let answer = null;
-      on.fetch({ request: { url: new URL(path, ROOT).href, mode, method }, respondWith: (p) => (answer = p) });
+      on.fetch({ request: { url: new URL(path, ROOT).href, mode, method, referrer }, respondWith: (p) => (answer = p) });
       if (!answer) return "passed";
       try {
         const r = await answer;
@@ -119,7 +127,17 @@ out.full.offline = await wasm(one, v1);
 server.down = false;
 
 // online, the old worker hands the new page to the new files
-out.before_takeover = { page: (await page(one)).includes(v2), wasm: await wasm(one, v2) };
+const glue = `${ROOT}editor/ddc_web_editor.js?v=${v2}`;
+out.before_takeover = { page: (await page(one)).includes(v2), wasm: await wasm(one, v2), snippet: await one.get("editor/snippets/a-1/x.js", { referrer: glue }) };
+
+out.answers = {};
+const stalled = (init) => ({ ok: true, status: 200, arrayBuffer: () => new Promise((_, no) => init.signal.addEventListener("abort", () => no(new Error("aborted")))) });
+for (const [name, answer] of [["410", () => new Response("", { status: 410 })], ["404", () => new Response("", { status: 404 })],
+  ["redirect", () => ({ ok: false, status: 0, type: "opaqueredirect" })], ["503", () => new Response("", { status: 503 })], ["stalled", stalled]]) {
+  server.answer = answer;
+  out.answers[name] = await one.status("./");
+}
+server.answer = null;
 
 // the new build takes over; the tab still on the old one keeps getting old files
 await two.install();
@@ -134,6 +152,18 @@ out.after = {
   wasm: await wasm(two, v2),
   language_came_along: await two.get(`editor/i18n/de.json?v=${v2}`),
 };
+
+server.down = false;
+tabs = [ROOT, `${ROOT}?lang=de`];
+await two.message({ type: "keep", paths: [], v: v2 });
+out.two_tabs = store.size;
+tabs = [ROOT, "https://site.test/other"];
+await two.message({ type: "keep", paths: [], v: v2 });
+out.one_tab = [...store.keys()];
+
+room = 1000;
+out.no_room = { installed: await worker(NEW).install().then(() => true, () => false), caches: store.size };
+room = 2 ** 40;
 
 // offline.js: a note only when a worker of another build has taken over; no reload by itself
 async function visit(v, answers) {

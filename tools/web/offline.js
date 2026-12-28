@@ -33,7 +33,7 @@ export async function watch({ v, note, reload }) {
   const paths = performance.getEntriesByType("resource")
     .map((r) => (r.name.startsWith(root) ? r.name.slice(root.length).split("?")[0] : ""))
     .filter((p) => /^editor\/(i18n|help|fonts)\//.test(p));
-  worker?.postMessage({ type: "keep", paths });
+  worker?.postMessage({ type: "keep", paths, v });
   let last = Date.now();
   const check = () => {
     if (document.visibilityState !== "visible" || Date.now() - last < CHECK_MS) return;

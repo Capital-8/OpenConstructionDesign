@@ -294,7 +294,7 @@ def offline(app):
     first = ("index.html", "offline.js", f"editor/{MANIFEST}", "editor/ddc_web_editor.js",
              "editor/ddc_web_editor_bg.wasm", "editor/device.js", "samples/housing.ddc")
     core = [p for p in files if p in first or p.startswith("editor/snippets/")]
-    build = {"v": v, "files": files, "core": core}
+    build = {"v": v, "files": files, "core": core, "size": sum((app / p).stat().st_size for p in core)}
     if worker.count("const BUILD = null;") != 1:
         raise ValueError("sw.js: no place for the build")
     out = worker.replace("const BUILD = null;", f"const BUILD = {json.dumps(build, separators=(',', ':'))};")

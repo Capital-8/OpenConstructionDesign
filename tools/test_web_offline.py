@@ -3,6 +3,7 @@
 """The online demo offline and across updates: `bundle_manifest.py site` writes sw.js, which runs with
 stand-ins (tools/web/sw_harness.mjs; python -m unittest tools/test_web_offline.py). Needs node."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,8 @@ def app(root, build):
     return bm.offline(root)
 
 
-@unittest.skipUnless(shutil.which("node"), "node not installed")
+# in CI a missing node fails the run instead of passing it untested
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "node not installed")
 class WebOffline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -62,23 +64,31 @@ class WebOffline(unittest.TestCase):
         self.assertEqual(self.out["outside"], ["passed"] * 5)
 
     def test_a_damaged_or_too_big_update_leaves_the_old_build(self):
-        name = [f"ddc-app-{self.out['v1']}"]
+        name = [f"ddc-app:/app/:{self.out['v1']}"]
         self.assertEqual(self.out["tampered"], {"installed": False, "skipped": False, "caches": name})
         self.assertEqual(self.out["full"], {"installed": False, "caches": name,
                                             "offline": "ddc_web_editor_bg.wasm old"})
 
     def test_update_never_mixes_builds(self):
         new = "ddc_web_editor_bg.wasm new"
-        self.assertEqual(self.out["before_takeover"], {"page": True, "wasm": new})
+        self.assertEqual(self.out["before_takeover"], {"page": True, "wasm": new, "snippet": "snippets/a-1/x.js new"})
         t = self.out["takeover"]
         self.assertEqual((t["old_tab"], t["new_tab"], t["says"]), ("ddc_web_editor_bg.wasm old", new, self.out["v2"]))
-        self.assertEqual(t["caches"], [f"ddc-app-{self.out['v1']}", f"ddc-app-{self.out['v2']}"])
+        self.assertEqual(t["caches"], [f"ddc-app:/app/:{self.out['v1']}", f"ddc-app:/app/:{self.out['v2']}"])
         self.assertEqual(self.out["after"], {"page": True, "wasm": new, "language_came_along": "i18n/de.json new"})
+
+    def test_only_a_silent_or_failing_server_shows_the_kept_page(self):
+        self.assertEqual(self.out["answers"], {"410": 410, "404": 404, "redirect": 0, "503": 200, "stalled": 200})
+
+    def test_storage_is_left_for_unsaved_work(self):
+        self.assertEqual(self.out["no_room"], {"installed": False, "caches": 1})
+        self.assertEqual(self.out["two_tabs"], 2)
+        self.assertEqual(self.out["one_tab"], [f"ddc-app:/app/:{self.out['v2']}"])
 
     def test_the_page_says_reload_and_waits_for_the_person(self):
         same, newer = self.out["same"], self.out["newer"]
         self.assertEqual(same["registered"], ["sw.js", "./", "none"])
-        self.assertIn({"type": "keep", "paths": ["editor/i18n/de.json"]}, same["posted"])
+        self.assertIn({"type": "keep", "paths": ["editor/i18n/de.json"], "v": self.out["v2"]}, same["posted"])
         self.assertEqual((same["notes"], same["after"]), (0, 0))
         self.assertEqual((newer["notes"], newer["before"], newer["after"]), (1, 0, 1))
 
