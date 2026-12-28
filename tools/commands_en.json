@@ -1,6 +1,6 @@
 {
  "arch.wall": "Wall",
- "arch.wall_room": "Wall by room outline",
+ "arch.wall_room": "Rectangle of walls",
  "arch.curtain_wall": "Curtain wall",
  "arch.door": "Door",
  "arch.window": "Window",
