@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Relatar um problema…",
  "cmd.app.report.desc": "Descreve o que deu errado e salva um pacote neste computador: seu texto, dados da versão e do sistema, uma imagem da janela e o último registro de falha. Nada é enviado.",
+ "cmd.app.show_log": "Mostrar o registo",
+ "cmd.app.show_log.desc": "Mostra na pasta o registo do último encerramento inesperado ou o registo de arranque. Permanece neste computador.",
  "report.title": "Relatar um problema",
  "report.what": "O que aconteceu",
  "report.expected": "O que você esperava",
@@ -19,5 +21,6 @@
  "report.failed": "O pacote não pôde ser salvo: {err}",
  "report.model.fail": "A cópia do modelo não pôde ser feita; nada foi salvo: {err}",
  "report.crash.notice": "A sessão anterior terminou com uma falha.",
+ "report.ended.notice": "A sessão anterior terminou de forma inesperada.",
  "report.crash.action": "Relatar um problema"
 }

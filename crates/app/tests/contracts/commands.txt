@@ -463,6 +463,7 @@ view.snap_toggle | P | - | 0 | once | todo |
 view.ortho_toggle | P | - | 0 | once | todo |
 help.check_update | P R A | - | 0 | once | todo |
 app.report | P | - | 0 | once | todo |
+app.show_log | P | - | 0 | once | skip | opens the system file manager
 sketch.link_loop | P | - | ? | ? | todo |
 sketch.link_unlink | P | - | ? | ? | todo |
 sketch.link_repick | P | - | ? | ? | todo |

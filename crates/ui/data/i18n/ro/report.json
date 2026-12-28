@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Raportează o problemă…",
  "cmd.app.report.desc": "Descrie ce a mers prost și salvează un pachet pe acest computer: textul dvs., datele despre versiune și sistem, o imagine a ferestrei și ultima înregistrare de blocare. Nimic nu este trimis.",
+ "cmd.app.show_log": "Afișează jurnalul",
+ "cmd.app.show_log.desc": "Afișează în dosar înregistrarea ultimei încheieri neașteptate sau jurnalul de pornire. Rămâne pe acest computer.",
  "report.title": "Raportează o problemă",
  "report.what": "Ce s-a întâmplat",
  "report.expected": "Ce ați așteptat",
@@ -19,5 +21,6 @@
  "report.failed": "Pachetul nu a putut fi salvat: {err}",
  "report.model.fail": "Copia modelului nu a putut fi făcută, nimic nu a fost salvat: {err}",
  "report.crash.notice": "Sesiunea anterioară s-a încheiat cu o blocare.",
+ "report.ended.notice": "Sesiunea anterioară s-a încheiat neașteptat.",
  "report.crash.action": "Raportează o problemă"
 }

@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Prijavi problem…",
  "cmd.app.report.desc": "Opisuje što je pošlo po zlu i sprema paket na ovom računalu: vaš tekst, podatke o verziji i sustavu, sliku prozora i zadnji zapis o padu. Ništa se ne šalje.",
+ "cmd.app.show_log": "Prikaži zapisnik",
+ "cmd.app.show_log.desc": "Prikazuje u mapi zapis o posljednjem neočekivanom završetku ili zapisnik pokretanja. Ostaje na ovom računalu.",
  "report.title": "Prijavi problem",
  "report.what": "Što se dogodilo",
  "report.expected": "Što ste očekivali",
@@ -19,5 +21,6 @@
  "report.failed": "Paket nije bilo moguće spremiti: {err}",
  "report.model.fail": "Kopija modela nije izrađena, ništa nije spremljeno: {err}",
  "report.crash.notice": "Prethodna sesija završila je padom.",
+ "report.ended.notice": "Prethodna sesija neočekivano je završila.",
  "report.crash.action": "Prijavi problem"
 }

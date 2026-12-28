@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Ilmoita ongelmasta…",
  "cmd.app.report.desc": "Kuvaa, mikä meni vikaan, ja tallentaa paketin tälle tietokoneelle: tekstisi, version ja järjestelmätiedot, ikkunakuvan sekä viimeisimmän kaatumistiedon. Mitään ei lähetetä.",
+ "cmd.app.show_log": "Näytä loki",
+ "cmd.app.show_log.desc": "Näyttää kansiossaan viimeisimmän odottamattoman päättymisen tallenteen tai käynnistyslokin. Se pysyy tällä tietokoneella.",
  "report.title": "Ilmoita ongelmasta",
  "report.what": "Mitä tapahtui",
  "report.expected": "Mitä odotit",
@@ -19,5 +21,6 @@
  "report.failed": "Pakettia ei voitu tallentaa: {err}",
  "report.model.fail": "Mallin kopiota ei voitu tehdä, mitään ei tallennettu: {err}",
  "report.crash.notice": "Edellinen istunto päättyi kaatumiseen.",
+ "report.ended.notice": "Edellinen istunto päättyi odottamatta.",
  "report.crash.action": "Ilmoita ongelmasta"
 }

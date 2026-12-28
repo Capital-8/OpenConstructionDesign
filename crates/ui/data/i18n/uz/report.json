@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Muammo haqida xabar berish…",
  "cmd.app.report.desc": "Nima noto'g'ri ketganini tasvirlaydi va bu kompyuterda to'plam saqlaydi: matningiz, versiya va tizim ma'lumotlari, oyna rasmi va oxirgi nosozlik yozuvi. Hech narsa yuborilmaydi.",
+ "cmd.app.show_log": "Jurnalni ko'rsatish",
+ "cmd.app.show_log.desc": "Oxirgi kutilmagan tugash yozuvini yoki ishga tushirish jurnalini papkasida ko'rsatadi. U shu kompyuterda qoladi.",
  "report.title": "Muammo haqida xabar berish",
  "report.what": "Nima bo'ldi",
  "report.expected": "Kutilgan natija",
@@ -19,5 +21,6 @@
  "report.failed": "To'plamni saqlab bo'lmadi: {err}",
  "report.model.fail": "Model nusxasini yaratib bo'lmadi, hech narsa saqlanmadi: {err}",
  "report.crash.notice": "Oldingi seans nosozlik bilan tugadi.",
+ "report.ended.notice": "Oldingi seans kutilmaganda tugadi.",
  "report.crash.action": "Muammo haqida xabar berish"
 }

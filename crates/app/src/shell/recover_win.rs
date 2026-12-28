@@ -29,6 +29,8 @@ pub fn register(a: &mut EditorApp) {
 pub const UNTITLED: &str = "untitled.ddc";
 /// Session marker: present at startup means the previous session did not exit cleanly.
 pub const SESSION_LOCK: &str = "session.lock";
+/// The marker of a session that did not end itself, until this start has looked at it.
+const SESSION_ENDED: &str = "session.ended";
 /// The lock is held by a running instance: while it is held, another session's marker is not a crash.
 const SESSION_INSTANCE: &str = "session.instance";
 /// Snapshots deferred with the "Later" button: outside autosave rotation, offered at every startup.
@@ -447,12 +449,53 @@ pub fn pending_recoveries(folder: &Path) -> Vec<Recover> {
 }
 
 /// Session started: marker in the autosave folder; returns whether a marker already existed (crash exit).
+/// The old marker waits as `SESSION_ENDED` until `check_recovery` knows whether its window lives.
 pub fn begin_session(folder: &Path) -> bool {
     let lock = folder.join(SESSION_LOCK);
     let crashed = lock.exists();
+    if crashed {
+        let _ = std::fs::rename(&lock, folder.join(SESSION_ENDED));
+    }
     let _ = std::fs::create_dir_all(folder);
     let _ = std::fs::write(&lock, ddc_model::process_id().to_string());
     crashed
+}
+
+/// Bytes of the ended session's own log its record takes.
+const TAIL_MAX: usize = 32 * 1024;
+
+/// A session that was gone without a panic (a fault in a driver, no memory, ended by the system)
+/// left its marker and its log: together they become one record beside the crash notes. Nothing
+/// when a crash note of that session already tells it.
+fn record_silent_end(folder: &Path, logs: Option<&Path>, now: SystemTime) -> Option<PathBuf> {
+    let mark = folder.join(SESSION_ENDED);
+    let pid = std::fs::read_to_string(&mark).ok()?;
+    let since = file_time_of(&mark);
+    let _ = std::fs::remove_file(&mark);
+    let log = logs.and_then(|d| crate::gfx::log_of(d, pid.trim()));
+    let at = |t: SystemTime| t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let noted = last_crash_note(folder).and_then(|p| record_ms(&p)).zip(since).is_some_and(|(n, s)| n >= at(s));
+    // a job's panic the program lived through is noted too: a fault in the log came after it
+    let fault = log.as_deref().is_some_and(|l| l.contains(crate::last_words::FAULT));
+    if noted && !fault {
+        return None;
+    }
+    write_silent_end(folder, at(now), since, log.as_deref())
+}
+
+fn write_silent_end(folder: &Path, ms: u128, since: Option<SystemTime>, log: Option<&str>) -> Option<PathBuf> {
+    let log = log.unwrap_or("not kept");
+    let mut from = log.len().saturating_sub(TAIL_MAX);
+    while !log.is_char_boundary(from) {
+        from += 1;
+    }
+    let note = format!(
+        "OpenConstructionDesign ended without a message\nstarted: {}\nfound at the next start: {}\n\nend of its log:\n{}\n",
+        since.map_or_else(|| "unknown".into(), fmt_time),
+        fmt_time(ms_time(ms)),
+        super::report_win::scrub_line_paths(&log[from..])
+    );
+    write_record(folder, ENDED, ms, note)
 }
 
 /// Clean exit: the marker is removed (an app file, not a user file).
@@ -585,10 +628,16 @@ pub fn install_crash_handler(folder: Option<PathBuf>) {
             let ms = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis());
+            let at = info.location().map(|l| l.to_string()).unwrap_or_default();
+            let stack = std::backtrace::Backtrace::force_capture().to_string();
             let note = format!(
-                "OpenConstructionDesign crash\ntime: {}\npanic: {info}\n\n{}\n",
+                "OpenConstructionDesign crash\nversion: {}\ntime: {}\npanic: thread {} at {}\n{}\n\n{}\n",
+                env!("CARGO_PKG_VERSION"),
                 fmt_time(SystemTime::now()),
-                std::backtrace::Backtrace::force_capture()
+                std::thread::current().name().unwrap_or("without a name"),
+                super::report_win::scrub_paths(&at),
+                super::report_win::plain_message(&crate::jobs::payload_text(info.payload())),
+                super::report_win::scrub_paths(&stack)
             );
             write_crash_note(d, ms, note);
         }
@@ -605,8 +654,17 @@ const CRASH_WAIT: Duration = Duration::from_secs(10);
 /// A stuck button or an endless drag defers snapshots at most this long.
 pub const GESTURE_CAP: Duration = Duration::from_secs(5 * 60);
 
+/// Crash notes kept in `_archive`; the oldest of them are removed.
+pub const CRASH_ARCHIVED: usize = 12;
+const CRASH: &str = "crash-";
+const ENDED: &str = "ended-";
+
 /// Writes `crash-<ms>.txt` (clipped to `CRASH_NOTE_MAX`) and rotates the older notes.
-pub fn write_crash_note(folder: &Path, ms: u128, mut note: String) {
+pub fn write_crash_note(folder: &Path, ms: u128, note: String) {
+    let _ = write_record(folder, CRASH, ms, note);
+}
+
+fn write_record(folder: &Path, kind: &str, ms: u128, mut note: String) -> Option<PathBuf> {
     if note.len() > CRASH_NOTE_MAX {
         let mut cut = CRASH_NOTE_MAX;
         while !note.is_char_boundary(cut) {
@@ -614,8 +672,34 @@ pub fn write_crash_note(folder: &Path, ms: u128, mut note: String) {
         }
         note.truncate(cut);
     }
-    let _ = std::fs::write(folder.join(format!("crash-{ms}.txt")), note);
+    let file = folder.join(format!("{kind}{ms}.txt"));
+    let written = std::fs::write(&file, note).is_ok();
     rotate_crash_notes(folder);
+    written.then_some(file)
+}
+
+/// The moment in the name of a crash note or of a record of a silent end.
+fn record_ms(p: &Path) -> Option<u128> {
+    let n = p.file_name()?.to_str()?.strip_suffix(".txt")?;
+    n.strip_prefix(CRASH).or_else(|| n.strip_prefix(ENDED))?.parse().ok()
+}
+
+/// The record of an end without a panic.
+pub(crate) fn is_silent_end(p: &Path) -> bool {
+    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(ENDED))
+}
+
+/// Crash notes and records of silent ends, oldest first.
+fn records(folder: &Path) -> Vec<PathBuf> {
+    let files = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+    let mut v: Vec<(u128, PathBuf)> = files.filter_map(|p| Some((record_ms(&p)?, p))).collect();
+    v.sort();
+    v.into_iter().map(|x| x.1).collect()
+}
+
+/// The newest record of an unexpected end of either kind.
+pub(crate) fn last_record(folder: &Path) -> Option<PathBuf> {
+    records(folder).pop()
 }
 
 fn crash_notes(folder: &Path) -> Vec<PathBuf> {
@@ -627,16 +711,16 @@ fn crash_notes(folder: &Path) -> Vec<PathBuf> {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("crash-") && n.ends_with(".txt"))
+                .is_some_and(|n| n.starts_with(CRASH) && n.ends_with(".txt"))
         })
         .collect();
     v.sort();
     v
 }
 
-/// Only the newest `CRASH_KEEP` notes stay; the rest move to `_archive` (never deleted).
+/// Only the newest `CRASH_KEEP` records stay; the rest move to `_archive`, which keeps `CRASH_ARCHIVED`.
 fn rotate_crash_notes(folder: &Path) {
-    let notes = crash_notes(folder);
+    let notes = records(folder);
     let old = notes.len().saturating_sub(CRASH_KEEP);
     if old == 0 {
         return;
@@ -647,6 +731,10 @@ fn rotate_crash_notes(folder: &Path) {
         if let Some(name) = n.file_name() {
             let _ = std::fs::rename(n, archive.join(name));
         }
+    }
+    let kept = records(&archive);
+    for n in &kept[..kept.len().saturating_sub(CRASH_ARCHIVED)] {
+        let _ = std::fs::remove_file(n);
     }
 }
 
@@ -825,6 +913,7 @@ impl EditorApp {
         }
         if let Some(dir) = &now {
             begin_session(dir);
+            let _ = std::fs::remove_file(dir.join(SESSION_ENDED));
             self.autosave.instance = ProjectLock::acquire(&dir.join(SESSION_INSTANCE)).ok();
         }
         self.autosave.bound = now;
@@ -1073,7 +1162,20 @@ impl EditorApp {
         if crashed && self.autosave.instance.is_some() {
             let _ = mark_undecided(&dir, None);
         }
+        let logs = crate::gfx::logs_dir();
+        let told = if self.autosave.instance.is_some() {
+            record_silent_end(&dir, logs.as_deref(), SystemTime::now()).is_some()
+        } else {
+            // its window lives: the marker is that window's again
+            let _ = std::fs::rename(dir.join(SESSION_ENDED), dir.join(SESSION_LOCK));
+            false
+        };
         let swept = crate::project::sweep_work(&dir);
+        // a second window has no marker, only the work it left
+        if swept.ended > 0 && !told && super::report_win::unannounced(&dir).is_none() {
+            let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+            let _ = write_silent_end(&dir, ms, None, None);
+        }
         self.autosave.queue = pending_recoveries(&dir);
         self.recover = self.autosave.queue.pop();
         if !swept.kept.is_empty() {
@@ -2533,6 +2635,72 @@ mod tests {
         let archived = crash_notes(&d.join("_archive"));
         assert_eq!(archived.len() as u128, extra, "older notes moved, never deleted");
         assert_eq!(last_crash_note(&d), kept.last().cloned());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn ended_session(d: &Path, pid: &str) {
+        std::fs::create_dir_all(d.join("logs")).unwrap();
+        std::fs::write(d.join(SESSION_LOCK), pid).unwrap();
+        assert!(begin_session(d));
+        assert!(d.join(SESSION_ENDED).exists());
+    }
+
+    fn unix(ms: u64) -> SystemTime {
+        UNIX_EPOCH + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn a_session_gone_without_a_panic_leaves_one_record_with_its_own_log() {
+        let d = scratch("silent_end");
+        ended_session(&d, "41");
+        let logs = d.join("logs");
+        std::fs::write(logs.join("startup.log"), "run 42, version 1\nthis run\n").unwrap();
+        let old = format!("run 41, version 1\n{} code 0xc0000005\nC:\\Users\\Ivan\\x\n", crate::last_words::FAULT);
+        std::fs::write(logs.join("startup.1.log"), old).unwrap();
+        let p = record_silent_end(&d, Some(&logs), SystemTime::now()).expect("a record");
+        let t = std::fs::read_to_string(&p).unwrap();
+        assert!(t.contains("0xc0000005") && !t.contains("this run") && !t.contains("Ivan"), "{t}");
+        assert!(is_silent_end(&p) && last_record(&d) == Some(p.clone()));
+        assert!(last_crash_note(&d).is_none(), "the recovery dialog shows notes of panics only");
+        assert!(record_silent_end(&d, Some(&logs), SystemTime::now()).is_none(), "told once");
+        assert_eq!(super::super::report_win::crash_notice(&d), Some(p));
+        assert!(super::super::report_win::crash_notice(&d).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_crash_note_of_the_session_is_enough_unless_a_fault_came_after_it() {
+        let d = scratch("noted_end");
+        let logs = d.join("logs");
+        let later = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() + 60_000;
+        ended_session(&d, "41");
+        write_crash_note(&d, later, "panic".into());
+        std::fs::write(logs.join("startup.log"), "run 41, version 1\n").unwrap();
+        assert!(record_silent_end(&d, Some(&logs), SystemTime::now()).is_none());
+        // a job panicked, the program went on and a driver ended it later
+        ended_session(&d, "41");
+        std::fs::write(logs.join("startup.log"), format!("run 41, version 1\n{} x\n", crate::last_words::FAULT)).unwrap();
+        assert!(record_silent_end(&d, Some(&logs), unix(later as u64 + 1)).is_some());
+        // a note of an earlier session tells nothing about this one
+        let e = scratch("noted_before");
+        ended_session(&e, "41");
+        write_crash_note(&e, 1_700_000_000_000, "panic".into());
+        assert!(record_silent_end(&e, None, SystemTime::now()).is_some());
+        let _ = (std::fs::remove_dir_all(&d), std::fs::remove_dir_all(&e));
+    }
+
+    #[test]
+    fn records_stay_within_their_limits() {
+        let d = scratch("record_limits");
+        for i in 0..(CRASH_KEEP + CRASH_ARCHIVED + 5) as u128 {
+            let kind = if i % 2 == 0 { CRASH } else { ENDED };
+            assert!(write_record(&d, kind, 1_700_000_000_000 + i, "x".repeat(CRASH_NOTE_MAX * 2)).is_some());
+        }
+        assert_eq!(records(&d).len(), CRASH_KEEP);
+        assert_eq!(records(&d.join("_archive")).len(), CRASH_ARCHIVED);
+        let long = "é".repeat(TAIL_MAX);
+        let p = write_silent_end(&d, 1_800_000_000_000, None, Some(&long)).unwrap();
+        assert!(std::fs::metadata(p).unwrap().len() < TAIL_MAX as u64 + 1024);
         let _ = std::fs::remove_dir_all(&d);
     }
 

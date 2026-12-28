@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Hiba jelentése…",
  "cmd.app.report.desc": "Leírja, mi romlott el, és csomagot ment erre a számítógépre: a szövegedet, a build- és rendszeradatokat, az ablak képét és az utolsó összeomlási naplót. Semmi sem kerül elküldésre.",
+ "cmd.app.show_log": "Napló megjelenítése",
+ "cmd.app.show_log.desc": "A mappájában mutatja a legutóbbi váratlan leállás feljegyzését vagy az indítási naplót. Ezen a számítógépen marad.",
  "report.title": "Hiba jelentése",
  "report.what": "Mi történt",
  "report.expected": "Mit vártál",
@@ -19,5 +21,6 @@
  "report.failed": "A csomagot nem sikerült menteni: {err}",
  "report.model.fail": "A modell másolatát nem sikerült elkészíteni, semmi sem lett mentve: {err}",
  "report.crash.notice": "Az előző munkamenet összeomlással ért véget.",
+ "report.ended.notice": "Az előző munkamenet váratlanul ért véget.",
  "report.crash.action": "Hiba jelentése"
 }

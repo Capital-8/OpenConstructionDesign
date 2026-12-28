@@ -21,9 +21,13 @@ use web_time::{SystemTime, UNIX_EPOCH};
 
 const SEEN: &str = "crash_announced.txt";
 const CRASH_CAP: usize = 64 * 1024;
+/// Characters of a panic's own text a record keeps.
+const MESSAGE_CAP: usize = 2000;
 const SHOT_MAX_PX: usize = 1600;
 const MASK: &str = "<user>";
 pub const COMMAND: &str = "app.report";
+/// Shows the record of the last unexpected end, or the start log, in its folder.
+pub const LOG_COMMAND: &str = "app.show_log";
 const FORM_KEY: &str = "report";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -167,6 +171,58 @@ fn scrub_line(line: &str) -> String {
         }
     }
     out
+}
+
+/// Masks user names in paths, keys and `name=value` secrets. Unlike [`scrub_secrets`] it takes no
+/// lock, so a panic hook may call it whatever the thread held.
+pub(crate) fn scrub_line_paths(text: &str) -> String {
+    scrub_paths(&text.split('\n').map(scrub_line).collect::<Vec<_>>().join("\n"))
+}
+
+/// End of a quoted text that began before `s`, past its escapes.
+fn closing_quote(s: &str) -> Option<usize> {
+    let mut escaped = false;
+    s.char_indices().find_map(|(i, c)| {
+        let end = c == '"' && !escaped;
+        escaped = c == '\\' && !escaped;
+        end.then_some(i)
+    })
+}
+
+/// A panic's text for a record: what it quotes (names and values of the project), whole paths and
+/// keys are masked, the program's own words stay.
+pub(crate) fn plain_message(text: &str) -> String {
+    const OWN: [&str; 7] = ["Option::", "Result::", "RefCell", "None", "Some", "Err", "left "];
+    const HIDDEN: &str = "<text>";
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find(['"', '`']) {
+        let (head, body) = (&rest[..i], &rest[i + 1..]);
+        out.push_str(head);
+        let end = if rest[i..].starts_with('"') {
+            closing_quote(body)
+        } else {
+            let near = body.find('`');
+            if let Some(e) = near.filter(|&e| OWN.iter().any(|o| body[..e].starts_with(o))) {
+                out.push_str(&rest[i..i + e + 2]);
+                rest = &body[e + 1..];
+                continue;
+            }
+            // a cut text stands between backticks unescaped: the last one ends it
+            body.rfind('`')
+        };
+        out.push_str(HIDDEN);
+        rest = end.map_or("", |e| &body[e + 1..]);
+    }
+    out.push_str(rest);
+    // a path may hold spaces, so everything after its start goes
+    let line = |l: &str| {
+        let drive = l.as_bytes().windows(3).position(|w| w[0].is_ascii_alphabetic() && w[1] == b':' && matches!(w[2], b'\\' | b'/'));
+        let start = ["\\\\", "/home/", "/Users/"].iter().filter_map(|m| l.find(m)).chain(drive).min();
+        start.map_or_else(|| l.to_string(), |i| format!("{}<path>", &l[..i]))
+    };
+    let out = out.split('\n').map(line).collect::<Vec<_>>().join("\n");
+    scrub_line_paths(&out).chars().take(MESSAGE_CAP).collect()
 }
 
 /// Wipes every key this session made (the AI settings' scrub list), then masks API keys,
@@ -334,17 +390,45 @@ pub fn write_bundle(root: &Path, b: &Bundle) -> Result<PathBuf, String> {
     }
 }
 
+/// The newest record of an unexpected end that nobody was told about.
+pub(crate) fn unannounced(folder: &Path) -> Option<PathBuf> {
+    let note = super::recover_win::last_record(folder)?;
+    let name = note.file_name()?.to_string_lossy().to_string();
+    let told = std::fs::read_to_string(folder.join(SEEN)).is_ok_and(|s| s.trim() == name);
+    (!told).then_some(note)
+}
+
 /// The newest crash record not yet announced. Marks it announced, so the next call is `None`.
 pub fn crash_notice(folder: &Path) -> Option<PathBuf> {
-    let note = super::recover_win::last_crash_note(folder)?;
-    let name = note.file_name()?.to_string_lossy().to_string();
-    let seen = folder.join(SEEN);
-    if std::fs::read_to_string(&seen).is_ok_and(|s| s.trim() == name) {
-        return None;
-    }
+    let note = unannounced(folder)?;
     // a failed mark repeats the notice at the next start; hiding a crash would be worse
-    let _ = std::fs::write(&seen, &name);
+    let _ = std::fs::write(folder.join(SEEN), note.file_name()?.to_string_lossy().as_bytes());
     Some(note)
+}
+
+/// One sentence about the end of the last session, with its record and the report form.
+fn announce(app: &mut EditorApp, record: &Path) {
+    let c = &app.sh.cat;
+    let text = if super::recover_win::is_silent_end(record) { "report.ended.notice" } else { "report.crash.notice" };
+    let acts = vec![
+        ddc_ui::notify::ToastAction::new(c.t("cmd.app.show_log"), LOG_COMMAND, true),
+        ddc_ui::notify::ToastAction::new(c.t("report.crash.action"), COMMAND, false),
+    ];
+    let text = c.t(text);
+    app.sh.toasts.push_choice(Level::Warning, text, None, acts);
+}
+
+/// What there is to show of the last unexpected end: its record, else the log of this run.
+fn log_to_show(records: Option<&Path>, logs: Option<&Path>) -> Option<PathBuf> {
+    let log = || logs.map(|d| d.join("startup.log")).filter(|p| p.is_file());
+    records.and_then(super::recover_win::last_record).or_else(log)
+}
+
+fn show_log(app: &mut EditorApp) {
+    let (records, logs) = (app.prefs.autosave_folder(), crate::gfx::logs_dir());
+    if let Some(p) = log_to_show(records.as_deref(), logs.as_deref()) {
+        super::xlsx_head::show_in_folder(&p);
+    }
 }
 
 /// Downscaled copy of an RGBA image whose longer side is at most `max` pixels.
@@ -416,6 +500,7 @@ pub fn register(app: &mut EditorApp) {
             }
         })
     });
+    app.register_command(LOG_COMMAND, show_log);
 }
 
 pub(super) fn facts(app: &EditorApp) -> Facts {
@@ -476,10 +561,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     if !st.checked {
         st.checked = true;
         if let Some(dir) = app.prefs.autosave_folder() {
-            if crash_notice(&dir).is_some() {
-                let c = &app.sh.cat;
-                let (text, act) = (c.t("report.crash.notice"), c.t("report.crash.action"));
-                app.sh.toasts.push_cmd(Level::Warning, text, act, COMMAND);
+            // after a lost graphics device the new window says so itself
+            let restarted = std::env::var_os("DDC_GFX_RESETS").is_some();
+            if let Some(record) = crash_notice(&dir).filter(|_| !restarted) {
+                announce(app, &record);
             }
         }
     }
@@ -511,7 +596,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 st.crash = app
                     .prefs
                     .autosave_folder()
-                    .and_then(|d| super::recover_win::last_crash_note(&d))
+                    .and_then(|d| super::recover_win::last_record(&d))
                     .and_then(|p| std::fs::read_to_string(p).ok());
                 st.stage = Stage::Open;
             } else {
@@ -856,6 +941,47 @@ mod tests {
         assert!(crash_notice(&d).is_some());
         assert!(crash_notice(&d).is_none());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_record_keeps_the_programs_words_and_no_names_of_the_project() {
+        let own = "called `Option::unwrap()` on a `None` value";
+        assert_eq!(plain_message(own), own);
+        let got = plain_message(r#"called `Result::unwrap()` on an `Err` value: Bad(787, "Villa \"Anna\" east") end"#);
+        assert_eq!(got, "called `Result::unwrap()` on an `Err` value: Bad(787, <text>) end");
+        let got = plain_message("byte index 4 is not a char boundary; it is inside 'x' (bytes 3..5) of `Villa `Anna``");
+        assert!(got.ends_with("of <text>") && !got.contains("Anna"), "{got}");
+        assert_eq!(plain_message("unclosed \"Villa"), "unclosed <text>");
+        for p in ["cannot read C:\\Work files\\Villa Anna.ddc", "cannot read /home/ivan/Villa Anna.ddc", "cannot read \\\\srv\\Villa Anna.ddc"] {
+            assert_eq!(plain_message(p), "cannot read <path>");
+        }
+        assert!(!plain_message("refused: token=abcdef").contains("abcdef"));
+        assert_eq!(plain_message(&"ab ".repeat(5000)).chars().count(), MESSAGE_CAP);
+    }
+
+    #[test]
+    fn the_way_to_the_log_is_the_record_else_the_start_log() {
+        let d = tmp("log_way");
+        let logs = d.join("logs");
+        assert!(log_to_show(Some(&d), Some(&logs)).is_none());
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("startup.log"), "a").unwrap();
+        assert_eq!(log_to_show(Some(&d), Some(&logs)), Some(logs.join("startup.log")));
+        std::fs::write(d.join("ended-5.txt"), "b").unwrap();
+        assert_eq!(log_to_show(Some(&d), Some(&logs)), Some(d.join("ended-5.txt")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_notice_offers_the_log_first_and_the_report() {
+        for (name, key) in [("crash-1.txt", "report.crash.notice"), ("ended-1.txt", "report.ended.notice")] {
+            let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            announce(&mut a, Path::new(name));
+            let t = a.sh.toasts.live.last().unwrap();
+            assert!(t.text.starts_with(a.sh.cat.t(key).trim_end_matches('.')), "{}", t.text);
+            let cmds: Vec<_> = t.actions.iter().map(|x| x.command.as_str()).collect();
+            assert_eq!(cmds, [LOG_COMMAND, COMMAND]);
+        }
     }
 
     #[test]

@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Rapportér et problem…",
  "cmd.app.report.desc": "Beskriver, hvad der gik galt, og gemmer en pakke på denne computer: din tekst, build- og systemdata, et billede af vinduet og den seneste nedbrudsrapport. Intet sendes.",
+ "cmd.app.show_log": "Vis loggen",
+ "cmd.app.show_log.desc": "Viser optegnelsen om den seneste uventede afslutning eller startloggen i dens mappe. Den bliver på denne computer.",
  "report.title": "Rapportér et problem",
  "report.what": "Hvad der skete",
  "report.expected": "Hvad du forventede",
@@ -19,5 +21,6 @@
  "report.failed": "Pakken kunne ikke gemmes: {err}",
  "report.model.fail": "Kopien af modellen kunne ikke laves, intet blev gemt: {err}",
  "report.crash.notice": "Den forrige session endte med et nedbrud.",
+ "report.ended.notice": "Den forrige session sluttede uventet.",
  "report.crash.action": "Rapportér et problem"
 }

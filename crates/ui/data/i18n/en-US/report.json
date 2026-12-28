@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Report a problem…",
  "cmd.app.report.desc": "Describes what went wrong and saves a bundle on this computer: your text, build and system facts, a window picture and the last crash record. Nothing is sent.",
+ "cmd.app.show_log": "Show the log",
+ "cmd.app.show_log.desc": "Shows the record of the last unexpected end, or the start log, in its folder. It stays on this computer.",
  "report.title": "Report a problem",
  "report.what": "What happened",
  "report.expected": "What you expected",
@@ -19,5 +21,6 @@
  "report.failed": "The bundle could not be saved: {err}",
  "report.model.fail": "The model copy could not be made, nothing was saved: {err}",
  "report.crash.notice": "The previous session ended with a crash.",
+ "report.ended.notice": "The previous session ended unexpectedly.",
  "report.crash.action": "Report a problem"
 }

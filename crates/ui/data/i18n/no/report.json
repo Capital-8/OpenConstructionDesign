@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Meld fra om et problem…",
  "cmd.app.report.desc": "Beskriver hva som gikk galt og lagrer en pakke på denne maskinen: teksten din, bygg- og systemopplysninger, et bilde av vinduet og siste krasjlogg. Ingenting sendes.",
+ "cmd.app.show_log": "Vis loggen",
+ "cmd.app.show_log.desc": "Viser oppføringen om den siste uventede avslutningen eller oppstartsloggen i mappen. Den blir på denne maskinen.",
  "report.title": "Meld fra om et problem",
  "report.what": "Hva som skjedde",
  "report.expected": "Hva du forventet",
@@ -19,5 +21,6 @@
  "report.failed": "Pakken kunne ikke lagres: {err}",
  "report.model.fail": "Modellkopien kunne ikke lages, og ingenting ble lagret: {err}",
  "report.crash.notice": "Forrige økt endte med en krasj.",
+ "report.ended.notice": "Forrige økt ble uventet avsluttet.",
  "report.crash.action": "Meld fra om et problem"
 }

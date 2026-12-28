@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Informar de un problema…",
  "cmd.app.report.desc": "Describe lo ocurrido y guarda un paquete en este equipo: su texto, datos de la compilación y del sistema, una captura de la ventana y el último registro de fallo. No se envía nada.",
+ "cmd.app.show_log": "Mostrar el registro",
+ "cmd.app.show_log.desc": "Muestra en su carpeta el registro del último cierre inesperado o el registro de inicio. Permanece en este equipo.",
  "report.title": "Informar de un problema",
  "report.what": "Qué ocurrió",
  "report.expected": "Lo que esperaba",
@@ -19,5 +21,6 @@
  "report.failed": "No se pudo guardar el paquete: {err}",
  "report.model.fail": "No se pudo crear la copia del modelo; no se guardó nada: {err}",
  "report.crash.notice": "La sesión anterior terminó con un fallo.",
+ "report.ended.notice": "La sesión anterior terminó de forma inesperada.",
  "report.crash.action": "Informar de un problema"
 }

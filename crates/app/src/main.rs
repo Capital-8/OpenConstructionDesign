@@ -24,6 +24,10 @@ use ddc_geom::v2;
 use ddc_render::{headless, OrbitCamera};
 use web_time::Instant;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[global_allocator]
+static MEMORY: ddc_app::last_words::Noted = ddc_app::last_words::Noted;
+
 struct Args {
     grid: (usize, usize),
     frames: u32,
@@ -707,12 +711,23 @@ impl ddc_app::gfx_guard::LossActions for AppLoss<'_> {
     fn save(&mut self) -> Result<(), ddc_app::gfx_guard::SnapFail> {
         let snap = ddc_app::gfx_guard::save_for_loss(self.app);
         ddc_app::quick::save_now(self.app);
-        StartupLog::append(&format!("device lost: snapshot {snap:?}"));
+        // no path: it may name the person and the project
+        let how = match &snap {
+            Ok(Some(_)) => "written",
+            Ok(None) => "not needed",
+            Err(_) => "failed",
+        };
+        StartupLog::append(&format!("device lost: snapshot {how}"));
         snap.map(|_| ())
     }
     fn save_as(&mut self) -> Result<Option<std::path::PathBuf>, String> {
         let r = ddc_app::gfx_guard::save_as_for_loss(self.app);
-        StartupLog::append(&format!("device lost: save as {r:?}"));
+        let how = match &r {
+            Ok(Some(_)) => "written",
+            Ok(None) => "cancelled",
+            Err(_) => "failed",
+        };
+        StartupLog::append(&format!("device lost: save as {how}"));
         r
     }
     fn persist_rung(&mut self, rung: u32) {

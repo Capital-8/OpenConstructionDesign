@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Sorun bildir…",
  "cmd.app.report.desc": "Neyin ters gittiğini tanımlar ve bu bilgisayarda bir paket kaydeder: metniniz, sürüm ve sistem bilgileri, pencere görüntüsü ve son çökme kaydı. Hiçbir şey gönderilmez.",
+ "cmd.app.show_log": "Günlüğü göster",
+ "cmd.app.show_log.desc": "Son beklenmedik kapanışın kaydını veya başlangıç günlüğünü klasöründe gösterir. Bu bilgisayarda kalır.",
  "report.title": "Sorun bildir",
  "report.what": "Ne oldu",
  "report.expected": "Beklediğiniz",
@@ -19,5 +21,6 @@
  "report.failed": "Paket kaydedilemedi: {err}",
  "report.model.fail": "Model kopyası oluşturulamadı, hiçbir şey kaydedilmedi: {err}",
  "report.crash.notice": "Önceki oturum bir çökmeyle sonlandı.",
+ "report.ended.notice": "Önceki oturum beklenmedik şekilde sona erdi.",
  "report.crash.action": "Sorun bildir"
 }

@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Een probleem melden…",
  "cmd.app.report.desc": "Beschrijft wat er misging en slaat een bundel op deze computer op: uw tekst, build- en systeemgegevens, een venstervoorbeeld en het laatste crashverslag. Er wordt niets verzonden.",
+ "cmd.app.show_log": "Logboek tonen",
+ "cmd.app.show_log.desc": "Toont in de map het verslag van het laatste onverwachte einde of het startlogboek. Het blijft op deze computer.",
  "report.title": "Een probleem melden",
  "report.what": "Wat er is gebeurd",
  "report.expected": "Wat u verwachtte",
@@ -19,5 +21,6 @@
  "report.failed": "De bundel kon niet worden opgeslagen: {err}",
  "report.model.fail": "De kopie van het model kon niet worden gemaakt; er is niets opgeslagen: {err}",
  "report.crash.notice": "De vorige sessie is met een crash beëindigd.",
+ "report.ended.notice": "De vorige sessie is onverwacht beëindigd.",
  "report.crash.action": "Een probleem melden"
 }
