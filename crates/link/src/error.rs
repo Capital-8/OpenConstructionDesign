@@ -21,8 +21,10 @@ pub enum LinkError {
     NoToken,
     /// 403 with the ERP's reason.
     Forbidden(String),
-    /// 404 with the ERP's reason.
+    /// 404 of the Design module with the ERP's reason: it is not there, or this person has no access.
     NotFound(String),
+    /// 404 that is not of the Design module: an older ERP without the route, or another server.
+    NoRoute(String),
     /// 409 on taking the lock: someone else edits the project.
     LockHeld { held_by: String, expires_at: String },
     /// 409: this editor no longer holds the lock (heartbeat or upload). Publish waits until the
@@ -75,6 +77,7 @@ impl fmt::Display for LinkError {
             LinkError::NoToken => f.write_str("no access to this ERP project is stored: open a link from the ERP"),
             LinkError::Forbidden(m) => write!(f, "not allowed: {m}"),
             LinkError::NotFound(m) => write!(f, "not found: {m}"),
+            LinkError::NoRoute(m) => write!(f, "this address has no such ERP function: {m}"),
             LinkError::LockHeld { held_by, expires_at } => write!(f, "{held_by} is editing this project (until {expires_at})"),
             LinkError::LockLost => f.write_str("the editing lock was lost: take it again before publishing"),
             LinkError::ParentMoved { .. } => f.write_str("a newer revision is in the ERP: publish again to build on it"),
