@@ -669,11 +669,7 @@ pub fn dim_auto(ed: &mut Editor) -> AnnOut {
     }
     let lv = ed.level;
     let f = if walls.is_empty() {
-        // the openings of partitions too, as annotate_plans does
-        OpFn(Arc::new(move |m| {
-            m.auto_dimension(lv)?;
-            m.dimension_loose_openings(lv).map(|_| ())
-        }))
+        OpFn(Arc::new(move |m| m.dimension_level(lv).map(|_| ())))
     } else {
         OpFn(Arc::new(move |m| {
             m.auto_dimension_chain(lv, &walls).map(|_| ())
