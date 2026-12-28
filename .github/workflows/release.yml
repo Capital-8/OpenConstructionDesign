@@ -357,11 +357,12 @@ jobs:
           name: linux-arm64-beta
           path: ${{ env.ASSET }}
 
-  # beside the .tar.gz, never instead of it: a failure here does not stop the other files
+  # beside the .tar.gz, never instead of it: a failure here does not stop the other files.
+  # Each architecture goes on its own: a failed build of one leaves the other its AppImage.
   appimage:
     name: AppImage ${{ matrix.arch }}
     needs: [create, build, build-linux-arm64]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-linux-arm64.result == 'success' }}
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build-linux-arm64.result == 'success') }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -373,26 +374,45 @@ jobs:
           - {arch: aarch64, os: ubuntu-22.04-arm, pattern: "*-linux-arm64-beta.tar.gz", suffix: linux-arm64-beta}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.sha || env.TAG }}
+          persist-credentials: false
       - name: graphics driver for the test start
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1
-      - name: build and start
+      - name: the packaged build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release download "$TAG" -p "${{ matrix.pattern }}" -D pkg; then
-            echo "no packaged build of $TAG: no AppImage"; exit 0
+          if gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "${{ matrix.pattern }}" -D pkg; then
+            echo "HAVE=1" >> "$GITHUB_ENV"
+          else
+            echo "no packaged build of $TAG: no AppImage"
           fi
+      # no token in this step: it runs a downloaded tool and the program itself
+      - name: build and start
+        if: env.HAVE == '1'
+        run: |
           img="OpenConstructionDesign-${TAG//\//-}-${{ matrix.suffix }}.AppImage"
+          src="OpenConstructionDesign-${TAG//\//-}-appimage-runtime-sources.tar.gz"
           sh packaging/linux/appimage.sh pkg/*.tar.gz "${TAG#v}" "$img"
+          sh packaging/linux/appimage_sources.sh "$src"
           sh packaging/linux/appimage_test.sh "$img"
           sha256sum "$img" > "$img.sha256"
-          gh release upload "$TAG" "$img" "$img.sha256" --clobber
           echo "IMG=$img" >> "$GITHUB_ENV"
+          echo "SRC=$src" >> "$GITHUB_ENV"
+      - name: upload
+        if: env.IMG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the sources first: no AppImage is offered without them; the other architecture may have been faster
+          gh release upload "$TAG" "$SRC" -R "$GITHUB_REPOSITORY" ||
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -qxF "$SRC"
+          gh release upload "$TAG" "$IMG" "$IMG.sha256" -R "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v4
         if: env.IMG != ''
         with:

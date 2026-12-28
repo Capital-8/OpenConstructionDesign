@@ -1,5 +1,9 @@
-This AppImage starts with the AppImage type 2 runtime (MIT license), unchanged, release 20251108:
-https://github.com/AppImage/type2-runtime
-The runtime is a separate program that only mounts the image. It links statically musl libc (MIT),
-libfuse (LGPL 2.1), squashfuse (BSD 2-clause), zstd (BSD 3-clause) and zlib (zlib license);
-their sources and license texts are linked from the address above.
+This AppImage starts with the AppImage type 2 runtime, unchanged, release 20251108
+(https://github.com/AppImage/type2-runtime). It is a separate program that only mounts the image.
+It links statically: libfuse 3.15.0 (LGPL 2.1, with the patch of the runtime), squashfuse 0.5.2,
+zstd, zlib, mimalloc and musl libc. Their license texts are in appimage-runtime-licenses/.
+
+Source: the release that carries this AppImage also carries a file ending in
+-appimage-runtime-sources.tar.gz with the runtime, its libfuse patch and build scripts, libfuse
+and squashfuse, so that the runtime can be changed and linked again. For three years we also send
+it on request: info@datadrivenconstruction.io

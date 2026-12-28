@@ -33,6 +33,12 @@ class ReleaseNotes(unittest.TestCase):
         self.assertIn("OpenConstructionDesign-v2.1.3-windows-x64.zip", assets)
         r.notes("v2.1.3", LOG, assets)
 
+    def test_the_appimage_and_the_start_without_fuse_are_named(self):
+        # the page is written before the builds, so the line stands whether or not the file arrives
+        text = r.files_table("v2.1.5")
+        for part in (".AppImage", "--appimage-extract-and-run", "-appimage-runtime-sources.tar.gz"):
+            self.assertIn(part, text)
+
     def test_a_missing_file_is_an_error(self):
         assets = [r.asset_name("v2.1.3", end) for end, _ in r.ROWS if end != "-setup.exe"]
         with self.assertRaisesRegex(SystemExit, "setup.exe"):
