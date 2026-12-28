@@ -19,6 +19,11 @@ pub fn screens() -> Option<([f32; 4], [f32; 4])> {
     imp::screens()
 }
 
+/// Pixels per point of the units `screens` answers in: the system (primary monitor) scale.
+pub fn system_scale() -> Option<f32> {
+    imp::system_scale()
+}
+
 /// Work area of the monitor a window rect (physical pixels) is on, or the nearest one to it, as
 /// `[left, top, right, bottom]` in physical pixels. None where the system gives no answer.
 pub fn work_area_at(rect: [f32; 4]) -> Option<[f32; 4]> {
@@ -60,6 +65,12 @@ mod imp {
             !h.is_null() && GetMonitorInfoW(h, m.as_mut_ptr()) != 0
         };
         ok.then(|| [m[5], m[6], m[7], m[8]].map(|v| v as f32))
+    }
+
+    pub fn system_scale() -> Option<f32> {
+        // SAFETY: a plain query without pointers.
+        let dpi = unsafe { GetDpiForSystem() };
+        (dpi >= 96).then(|| dpi as f32 / 96.0)
     }
 
     pub fn screens() -> Option<([f32; 4], [f32; 4])> {
@@ -141,6 +152,9 @@ mod imp {
         false
     }
     pub fn style_title_bar(_: &str, _: bool) {}
+    pub fn system_scale() -> Option<f32> {
+        None
+    }
     pub fn screens() -> Option<([f32; 4], [f32; 4])> {
         None
     }
