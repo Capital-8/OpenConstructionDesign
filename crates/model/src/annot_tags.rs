@@ -1344,9 +1344,9 @@ impl Model {
     }
 }
 
-#[path = "annot_tags_bins.rs"]
 #[path = "annot_arrange.rs"]
 mod arrange;
+#[path = "annot_tags_bins.rs"]
 mod bins;
 #[path = "annot_hand.rs"]
 mod hand;
