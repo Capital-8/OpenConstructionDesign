@@ -888,8 +888,13 @@ impl Core {
 
     /// The chat's own `undo_step` or `redo_step`: a card of its own, held for the person's Apply.
     /// `None`: another tool, or a run without a window, where nobody could press Apply.
-    pub(super) fn chat_history(&mut self, name: &str, args: &J) -> Option<ToolOutcome> {
+    pub(super) fn chat_history(&mut self, name: &str, args: &J, cx: &CallCx<'_>) -> Option<ToolOutcome> {
         if self.windowless || self.hist_open || !matches!(name, "undo_step" | "redo_step") {
+            return None;
+        }
+        let spec = catalog::find(name)?;
+        // the common path refuses these with its own words
+        if cx.cancel.is_cancelled() || !catalog::allowed(spec, cx.mode, self.images) {
             return None;
         }
         let refused = |code, why: &str| Some(CmdError::new(code, why).outcome());
@@ -902,7 +907,6 @@ impl Core {
                 "the plan holds items that are not applied yet: drop_item takes one back; undo_step is for steps already applied",
             );
         }
-        let spec = catalog::find(name)?;
         Some(self.history_request(spec, args, CHAT_ACTOR))
     }
 
