@@ -11,6 +11,7 @@ mod fit;
 mod foreign;
 mod gsolid;
 pub use gsolid::{PMass, PSolid};
+mod clip_top;
 mod host_voids;
 mod matdef;
 mod loads;
@@ -639,6 +640,8 @@ pub struct Plan {
     pub wall_tops: Vec<(usize, WallTop)>,
     /// Walls whose `DDC_WallTop` their body does not confirm.
     pub wall_loose: Vec<usize>,
+    /// Walls whose top was read from the cuts of their body.
+    pub wall_cut: Vec<usize>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -2044,6 +2047,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     crate::ifc::laps::mark("curtains");
     // openings; those voiding a slab or roof are cut once the hosts are read
     let mut slab_voids: Vec<(u32, u32)> = vec![];
+    // openings of the walls that keep their cut body: cut into it when it is read
+    let mut kept_voids: HashMap<u32, Vec<u32>> = HashMap::new();
     // doors and windows of this exporter that carry the component filling the opening
     let mut filled: Vec<(u32, usize, HashMap<String, String>)> = vec![];
     for (id, ty) in f.iter() {
@@ -2057,6 +2062,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 |h: &u32| f.type_of(*h).is_some_and(|t| is_slab(t) || t == "IFCROOF");
             if let Some(h) = host.filter(slab_or_roof) {
                 slab_voids.push((id, h));
+                continue;
+            }
+            if let Some(h) = host.filter(|h| why_native.get(h).is_some_and(|w| clip_top::kept(w))) {
+                kept_voids.entry(h).or_default().push(id);
                 continue;
             }
             let why = match host {
@@ -2744,7 +2753,13 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             None => {}
         }
         match product_mesh(&mut rd, e) {
-            Ok((m, approx)) => {
+            Ok((mut m, approx)) => {
+                for v in kept_voids.remove(&id).unwrap_or_default() {
+                    let tool = f.get(v).ok_or("missing entity").and_then(|v| product_mesh(&mut rd, v));
+                    if let Err(why) = tool.and_then(|(t, _)| tess::cut_solid(&mut m, &t, tess::CUT_TRIS)) {
+                        pl.report.skip(f.type_of(v).unwrap_or("IFCOPENINGELEMENT"), why);
+                    }
+                }
                 for a in approx {
                     *pl.report
                         .approximated
@@ -2824,6 +2839,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     .push(format!("{ty} #{id} '{name}': skipped, no usable body ({why})"));
             }
         }
+    }
+    let lost: usize = kept_voids.values().map(Vec::len).sum();
+    if lost > 0 {
+        *pl.report.skipped.entry("IFCOPENINGELEMENT: host wall not imported".into()).or_default() += lost;
     }
     crate::ifc::laps::mark("meshes");
     let known = mep_links::Known {
@@ -3337,32 +3356,6 @@ fn quad_axis(mut r: Vec<V3>) -> Result<(V3, V3, f64), Why> {
     Ok((p0, p1, thick))
 }
 
-/// Half-space cuts of the body (DIFFERENCE chain of the single body item): (point, normal of
-/// the removed side), product frame.
-fn clip_planes(rd: &mut Rd, e: &Entity) -> Result<Vec<(V3, V3)>, Why> {
-    let items = rd.body_items(e)?;
-    let &[mut id] = items.as_slice() else {
-        return Ok(vec![]);
-    };
-    let mut out = vec![];
-    for _ in 0..32 {
-        if !matches!(
-            rd.f.type_of(id),
-            Some("IFCBOOLEANCLIPPINGRESULT" | "IFCBOOLEANRESULT")
-        ) {
-            break;
-        }
-        let b = rd.ent(id, &[])?;
-        if Rd::arg(b, 0).as_enum() == Some("DIFFERENCE") {
-            if let Some((o, n, _)) = rd.half_space(Rd::reference(b, 2)?)? {
-                out.push((o, n));
-            }
-        }
-        id = Rd::reference(b, 1)?;
-    }
-    Ok(out)
-}
-
 /// Elevations a body is intersected with: an extrusion across the element (horizontal
 /// direction) whose profile outlines the element's side view; world rings and direction.
 fn elevation_rings(rd: &mut Rd, e: &Entity, fr: &Frame) -> Vec<(Vec<V3>, V3)> {
@@ -3521,63 +3514,6 @@ fn straight_runs(prof: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     out
 }
 
-/// Top of a straight wall a→b (bottom at `z0`, flat top at `height`) under clipping planes:
-/// (u along the axis, h above the bottom); `None` when no plane lowers the top.
-fn top_profile(
-    a: (f64, f64),
-    b: (f64, f64),
-    z0: f64,
-    height: f64,
-    planes: &[(V3, V3)],
-) -> Result<Option<Vec<(f64, f64)>>, Why> {
-    let l = (b.0 - a.0).hypot(b.1 - a.1);
-    let d = ((b.0 - a.0) / l, (b.1 - a.1) / l);
-    let mut lines = vec![(height, 0.0)];
-    for (o, n) in planes {
-        if n[2] <= 1e-6 {
-            if n[2] < -1e-6 {
-                return Err("clipped from below");
-            }
-            continue; // vertical cuts trim the ends: joins do that natively
-        }
-        let c = o[2] - (n[0] * (a.0 - o[0]) + n[1] * (a.1 - o[1])) / n[2] - z0;
-        let k = -(n[0] * d.0 + n[1] * d.1) / n[2];
-        lines.push((c, k));
-    }
-    if lines.len() == 1 {
-        return Ok(None);
-    }
-    let mut us = vec![0.0, l];
-    for i in 0..lines.len() {
-        for j in i + 1..lines.len() {
-            let (ci, ki) = lines[i];
-            let (cj, kj) = lines[j];
-            if (ki - kj).abs() > 1e-12 {
-                let u = (cj - ci) / (ki - kj);
-                if u > 1e-9 && u < l - 1e-9 {
-                    us.push(u);
-                }
-            }
-        }
-    }
-    us.sort_by(f64::total_cmp);
-    us.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
-    let h = |u: f64| {
-        lines
-            .iter()
-            .map(|(c, k)| c + k * u)
-            .fold(f64::INFINITY, f64::min)
-    };
-    let prof: Vec<(f64, f64)> = us.iter().map(|&u| (snap(u), snap(h(u)))).collect();
-    if prof.iter().any(|p| !(p.1 > 1e-6) || !p.1.is_finite()) {
-        return Err("clipped to zero height");
-    }
-    if prof.iter().all(|p| (p.1 - height).abs() < 1e-9) {
-        return Ok(None);
-    }
-    Ok(Some(straight_runs(prof)))
-}
-
 /// Layer offset of body points from a plan segment (left of a→b positive; arcs: radial).
 fn offsets(segs: &[((f64, f64), (f64, f64), f64)], pts: &[V3]) -> (f64, f64) {
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -3686,6 +3622,27 @@ fn wall(
     if height.is_nan() || height <= 0.0 {
         return Err("zero height");
     }
+    let straight = match segs[..] {
+        [(a, b, bulge)] if bulge == 0.0 => Some((a, b)),
+        _ => None,
+    };
+    // before a level or a type is made: a wall may be refused here
+    let cut = match clip_top::read(rd, e, &fr, straight) {
+        Ok(c) => c,
+        Err(why) if clip_top::kept(why) => return Err(why),
+        Err(why) => {
+            let what = format!("{}: cuts of a wall not read ({why})", f.type_of(id).unwrap_or("IFCWALL"));
+            *pl.report.approximated.entry(what).or_default() += 1;
+            None
+        }
+    };
+    if let (Some(c), [s]) = (&cut, &mut segs[..]) {
+        (s.0, s.1) = (c.a, c.b);
+        for what in &c.notes {
+            let what = format!("{}: {what}", f.type_of(id).unwrap_or("IFCWALL"));
+            *pl.report.approximated.entry(what).or_default() += 1;
+        }
+    }
     let level = level_for(pl, storey, zmin);
     let base_offset = snap(zmin - pl.levels[level].elevation);
 
@@ -3764,24 +3721,15 @@ fn wall(
             (wt, offset0)
         }
     };
-    let planes: Vec<(V3, V3)> = clip_planes(rd, e)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(o, n)| (fr.apply(o), fr.dir(n)))
-        .collect();
     let elevations = elevation_rings(rd, e, &fr);
     let single = segs.len() == 1;
     let mut ids = vec![];
     for (a, b, bulge) in segs {
-        let (top, h) = if bulge == 0.0 && !planes.is_empty() {
-            match top_profile(a, b, zmin, height, &planes) {
-                Ok(Some(t)) => {
-                    let h = t.iter().map(|p| p.1).fold(0.0, f64::max);
-                    (Some(t), h)
-                }
-                Ok(None) => (None, height),
-                Err(_) => (None, height),
+        let (top, h) = if let Some(c) = &cut {
+            if c.top.is_some() {
+                pl.wall_cut.push(pl.walls.len());
             }
+            (c.top.clone(), c.height)
         } else if bulge == 0.0 && !elevations.is_empty() {
             // several axis pieces share one body: each keeps to its own ends
             let reach = if single { along(a, b, &pts) } else { (0.0, 0.0) };

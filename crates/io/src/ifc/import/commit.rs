@@ -1491,6 +1491,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         .map(|(g, l)| (g.to_string(), l.1))
         .collect();
     let mut silent: Vec<(usize, Option<i64>)> = vec![];
+    let cut: HashSet<usize> = pl.wall_cut.iter().copied().collect();
+    // walls new here whose top is only a line so far: row, plan index
+    let mut unlinked: BTreeMap<i64, usize> = BTreeMap::new();
     for (i, w) in pl.walls.iter().enumerate() {
         let link = tops.get(&i);
         let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
@@ -1563,6 +1566,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 let id = db.last_insert_rowid();
                 if lk.dead.is_some() {
                     dead_link(&mut lk, i, id, w, link.is_some() || loose.contains(&i))?;
+                } else if cut.contains(&i) && link.is_none() && !loose.contains(&i) {
+                    unlinked.insert(id, i);
                 }
                 id
             }
@@ -2414,6 +2419,12 @@ pub(in crate::ifc) fn commit_with_ctl(
             params![wl[*i], roof, t.auto, top],
         )?;
         lk.wall_base(*i, wl[*i], "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
+    }
+    let ids: Vec<i64> = unlinked.keys().copied().collect();
+    for (id, roof) in ddc_model::link_matching_tops(db, &ids)? {
+        let Some(&i) = unlinked.get(&id) else { continue };
+        lk.wall_base(i, id, "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
+        lk.wall_base(i, id, "top_auto", ddc_model::source::enc(&SqlValue::Integer(1)));
     }
     // the base of a kept link ends with its roof; the link itself goes when the roof is deleted
     let gone: HashSet<i64> = was_roof.iter().filter(|(g, _)| !lk.seen.contains(*g)).map(|r| *r.1).collect();

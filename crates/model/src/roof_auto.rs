@@ -2441,6 +2441,71 @@ pub fn sync_roof_walls(db: &Connection, snaps: &mut crate::Snapshots, ids: &[i64
     Ok(())
 }
 
+/// Profile, core line, roof, mode and height of a wall.
+type TopRow = (Option<String>, Option<String>, Option<i64>, i64, f64);
+
+fn top_rows(db: &Connection) -> Result<std::collections::BTreeMap<i64, TopRow>, Error> {
+    let mut st = db.prepare_cached("SELECT id, top_profile, top_core, top_roof, coalesce(top_auto, 0), height FROM wall")?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Two top lines agree over an axis of length `l`, within 2 mm; the inside of each stretch is
+/// compared, because a step has two heights at one place.
+fn same_line(a: &[(f64, f64)], b: &[(f64, f64)], l: f64) -> bool {
+    let mut us: Vec<f64> = a.iter().chain(b).map(|p| p.0).filter(|u| *u > 0.0 && *u < l).collect();
+    us.extend([0.0, l]);
+    us.sort_by(f64::total_cmp);
+    us.windows(2).filter(|w| w[1] - w[0] > 1e-3).all(|w| {
+        [0.05, 0.5, 0.95].iter().map(|k| w[0] + (w[1] - w[0]) * k).all(|u| {
+            (ddc_geom::top::height_at(a, u) - ddc_geom::top::height_at(b, u)).abs() <= 2e-3
+        })
+    })
+}
+
+/// Links each of `walls` to its roof when the rule, asked for a free wall in its place, gives the
+/// top the wall already has; the stored line stays. No other row changes. Returns (wall, roof).
+pub fn link_matching_tops(db: &Connection, walls: &[i64]) -> Result<Vec<(i64, Option<i64>)>, Error> {
+    if walls.is_empty() || bases(db, &slab_roofs(db)?)?.is_empty() {
+        return Ok(vec![]);
+    }
+    let was = top_rows(db)?;
+    let line = |t: &Option<String>| t.as_deref().and_then(crate::walls::parse_top_profile);
+    let mut asked = std::collections::BTreeSet::new();
+    for id in walls {
+        let Some(t) = was.get(id).and_then(|w| line(&w.0)) else { continue };
+        let high = t.iter().map(|p| p.1).fold(0.0, f64::max);
+        db.prepare_cached("UPDATE wall SET top_profile=NULL, top_core=NULL, top_roof=NULL, top_auto=0, height=?2 WHERE id=?1")?
+            .execute(params![id, high])?;
+        asked.insert(*id);
+    }
+    // a roof that cannot be built links nothing; the rows go back all the same
+    let ruled = sync(db, Inv::default(), Some(&asked.iter().copied().collect::<Vec<_>>())).is_ok();
+    let now = top_rows(db)?;
+    let mut out = vec![];
+    for (id, old) in &was {
+        let Some(new) = now.get(id).filter(|n| *n != old) else { continue };
+        let mut row = old.clone();
+        if ruled && new.3 == 1 && asked.contains(id) {
+            let l: f64 = db.query_row(
+                "SELECT (bx-ax)*(bx-ax) + (by-ay)*(by-ay) FROM wall WHERE id=?1",
+                [id],
+                |r| r.get::<_, f64>(0),
+            )?;
+            if let (Some(a), Some(b)) = (line(&old.0), line(&new.0)) {
+                // a core line of its own would add volume the file does not have
+                if same_line(&a, &b, l.sqrt()) && line(&new.1).is_none_or(|c| same_line(&a, &c, l.sqrt())) {
+                    (row.2, row.3) = (new.2, 1);
+                    out.push((*id, new.2));
+                }
+            }
+        }
+        db.prepare_cached("UPDATE wall SET top_profile=?2, top_core=?3, top_roof=?4, top_auto=?5, height=?6 WHERE id=?1")?
+            .execute(params![id, row.0, row.1, row.2, row.3, row.4])?;
+    }
+    Ok(out)
+}
+
 impl crate::Model {
     /// The roof rule leads this wall's top (it follows the roof by itself).
     pub fn wall_top_auto(&self, wall: i64) -> bool {

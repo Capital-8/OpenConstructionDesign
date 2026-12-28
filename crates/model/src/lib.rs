@@ -303,7 +303,7 @@ mod level_services;
 pub use level_follow::Elevations;
 mod lining;
 mod roof_auto;
-pub use roof_auto::sync_roof_walls;
+pub use roof_auto::{link_matching_tops, sync_roof_walls};
 mod roof_rules;
 pub use roof_rules::{rule_info as roof_rule_info, RoofRule, RULES as ROOF_RULES};
 #[cfg(test)]
