@@ -42,8 +42,9 @@ type Bx = [[f64; 3]; 2];
 pub struct PartFact {
     pub name: String,
     pub copies: usize,
-    /// Size of one copy, m.
+    /// Box size of one copy along x, y, z, m: the least and the most over the copies.
     pub one: [f64; 3],
+    pub most: [f64; 3],
     /// Box of all its copies, m.
     pub bx: Bx,
     pub volume: f64,
@@ -710,16 +711,16 @@ pub fn facts(f: &Family) -> Facts {
         let mut parts: Vec<PartFact> = vec![];
         for x in bodies(&b) {
             let p = &b.parts[x.part];
+            let one: [f64; 3] = std::array::from_fn(|k| x.bx[1][k] - x.bx[0][k]);
             match parts.iter_mut().find(|q| q.name == p.name) {
                 Some(q) => {
                     q.copies += 1;
+                    q.one = std::array::from_fn(|k| q.one[k].min(one[k]));
+                    q.most = std::array::from_fn(|k| q.most[k].max(one[k]));
                     q.bx = join(&q.bx, &x.bx);
                     q.volume += p.volume;
                 }
-                None => {
-                    let one = std::array::from_fn(|k| x.bx[1][k] - x.bx[0][k]);
-                    parts.push(PartFact { name: p.name.clone(), copies: 1, one, bx: x.bx, volume: p.volume })
-                }
+                None => parts.push(PartFact { name: p.name.clone(), copies: 1, one, most: one, bx: x.bx, volume: p.volume }),
             }
         }
         let bx = parts.iter().map(|p| p.bx).reduce(|a, b| join(&a, &b)).unwrap_or([[0.0; 3]; 2]);
