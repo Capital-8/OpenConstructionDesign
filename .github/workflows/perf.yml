@@ -525,7 +525,7 @@ jobs:
           set +e
           cargo test -q --locked -p ddc-app --lib -- --exact view_gfx_ui::tests::another_editor_on_the_thread_neither_gets_nor_takes_the_view_graphics 2>&1 | grep -E -A6 "test result|panicked|^error|^ +-->"; a=${PIPESTATUS[0]}; test $a = 0
   pump:
-    if: ${{ inputs.big }}
+    if: ${{ false }}
     name: slow-frame render test
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -556,3 +556,30 @@ jobs:
           t "control without the limit, red expected" env; ctl=$?
           echo "PUMP all=$all fixed2=$fixed2 fixed1=$fixed1 old2=$old2 old1=$old1 control=$ctl"
           test $all = 0 -a $fixed2 = 0 -a $fixed1 = 0 -a $ctl != 0
+  f2:
+    if: ${{ inputs.big }}
+    name: f2 view reds
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f5ed7d2b3523c10b18c85f77872e672fab7114cb
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - name: the modules, then the control
+        run: |
+          set +e
+          t() { cargo test --locked -p ddc-app --lib -- project_ui:: pointcloud family_inplace family_part 2>&1 | grep -E -A3 "test result|panicked|^error"; return ${PIPESTATUS[0]}; }
+          echo "F2 fixed"; t; a=$?
+          sed -i 's/^    crate::family_inplace::swapped(a);/    /' crates/app/src/project_ui.rs
+          git diff --stat
+          echo "F2 control without swapped(), red expected"; t; c=$?
+          echo "F2 fixed=$a control=$c"
+          test $a = 0 -a $c != 0
