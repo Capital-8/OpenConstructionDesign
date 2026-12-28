@@ -715,7 +715,7 @@ jobs:
       - name: libraries, Xvfb and the virtual card
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev libegl1 libgl1-mesa-dri xvfb virgl-server imagemagick
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev libegl1 libgl1-mesa-dri xvfb x11-utils virgl-server imagemagick
       - name: the published package
         env:
           GH_TOKEN: ${{ github.token }}
