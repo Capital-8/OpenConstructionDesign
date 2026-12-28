@@ -280,6 +280,9 @@ pub(super) fn builtin_table(
     if let Some(t) = super::report::table(m, key, ctx.units, text)? {
         return Ok(Some(t));
     }
+    if let Some(t) = super::dset_area::scheme(m, key, text, ctx.units)? {
+        return Ok(Some(t));
+    }
     match key {
         super::dset_area::AREAS => super::dset_area::areas(m, text, ctx.units).map(Some),
         super::dset_area::FINISHES => super::dset_area::finishes(m, text, ctx.units).map(Some),

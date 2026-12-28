@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Pindalaskeem",
+ "area_scheme.menu": "Oma pindalaskeem sisse/välja",
+ "area_scheme.new": "Uus pindalaskeem",
+ "area_scheme.share": "Arvestatav osa",
+ "area_scheme.counted": "Arvestatud pindala",
+ "area_scheme.drawn": "Joonestatud pindala",
+ "area_scheme.draw": "Joonesta ala",
+ "area_scheme.overlap": "Kontuur kattub alaga „{name}“",
+ "area_scheme.auto": "Ala {n}",
+ "hint.scheme_area.first": "Ala kontuuri esimene punkt",
+ "hint.scheme_area.pick": "Ala loomiseks klõpsake suletud seinakontuuri sees",
+ "tool.scheme_area": "Skeemi ala"
+}

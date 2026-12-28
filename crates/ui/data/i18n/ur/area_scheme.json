@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "رقبہ اسکیم",
+ "area_scheme.menu": "اپنی رقبہ اسکیم آن/آف",
+ "area_scheme.new": "نئی رقبہ اسکیم",
+ "area_scheme.share": "شمار ہونے والا حصہ",
+ "area_scheme.counted": "شمار شدہ رقبہ",
+ "area_scheme.drawn": "کھینچا گیا رقبہ",
+ "area_scheme.draw": "علاقہ بنائیں",
+ "area_scheme.overlap": "خاکہ علاقے \"{name}\" پر چڑھتا ہے",
+ "area_scheme.auto": "علاقہ {n}",
+ "hint.scheme_area.first": "علاقے کے خاکے کا پہلا نقطہ",
+ "hint.scheme_area.pick": "علاقہ بنانے کے لیے دیواروں کے بند گھیرے کے اندر کلک کریں",
+ "tool.scheme_area": "اسکیم کا علاقہ"
+}

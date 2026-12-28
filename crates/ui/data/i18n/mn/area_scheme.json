@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Талбайн схем",
+ "area_scheme.menu": "Өөрийн талбайн схем асаах/унтраах",
+ "area_scheme.new": "Шинэ талбайн схем",
+ "area_scheme.share": "Тооцох хувь",
+ "area_scheme.counted": "Тооцсон талбай",
+ "area_scheme.drawn": "Зурсан талбай",
+ "area_scheme.draw": "Талбай зурах",
+ "area_scheme.overlap": "Хүрээ «{name}» талбайтай давхцаж байна",
+ "area_scheme.auto": "Талбай {n}",
+ "hint.scheme_area.first": "Талбайн хүрээний эхний цэг",
+ "hint.scheme_area.pick": "Талбай үүсгэхийн тулд битүү ханын хүрээн дотор товшино уу",
+ "tool.scheme_area": "Схемийн талбай"
+}

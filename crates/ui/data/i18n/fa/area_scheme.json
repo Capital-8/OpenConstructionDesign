@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "طرح مساحت‌ها",
+ "area_scheme.menu": "روشن/خاموش کردن طرح مساحت شخصی",
+ "area_scheme.new": "طرح مساحت جدید",
+ "area_scheme.share": "سهم محاسبه‌شده",
+ "area_scheme.counted": "مساحت محاسبه‌شده",
+ "area_scheme.drawn": "مساحت ترسیم‌شده",
+ "area_scheme.draw": "رسم ناحیه",
+ "area_scheme.overlap": "مرز با ناحیهٔ «{name}» هم‌پوشانی دارد",
+ "area_scheme.auto": "ناحیهٔ {n}",
+ "hint.scheme_area.first": "نقطهٔ اول مرز ناحیه",
+ "hint.scheme_area.pick": "برای ساخت ناحیه، داخل یک محیط بستهٔ دیوار کلیک کنید",
+ "tool.scheme_area": "ناحیهٔ طرح"
+}

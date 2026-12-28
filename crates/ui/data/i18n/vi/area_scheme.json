@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Sơ đồ diện tích",
+ "area_scheme.menu": "Bật/tắt sơ đồ diện tích riêng",
+ "area_scheme.new": "Sơ đồ diện tích mới",
+ "area_scheme.share": "Phần được tính",
+ "area_scheme.counted": "Diện tích được tính",
+ "area_scheme.drawn": "Diện tích đã vẽ",
+ "area_scheme.draw": "Vẽ vùng",
+ "area_scheme.overlap": "Đường bao chồng lên vùng \"{name}\"",
+ "area_scheme.auto": "Vùng {n}",
+ "hint.scheme_area.first": "Điểm đầu tiên của đường bao vùng",
+ "hint.scheme_area.pick": "Nhấp vào trong vòng tường kín để tạo vùng",
+ "tool.scheme_area": "Vùng của sơ đồ"
+}

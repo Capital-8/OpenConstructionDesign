@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "面积方案",
+ "area_scheme.menu": "自定义面积方案 开/关",
+ "area_scheme.new": "新建面积方案",
+ "area_scheme.share": "计入比例",
+ "area_scheme.counted": "计入面积",
+ "area_scheme.drawn": "绘制面积",
+ "area_scheme.draw": "绘制区域",
+ "area_scheme.overlap": "轮廓与区域“{name}”重叠",
+ "area_scheme.auto": "区域 {n}",
+ "hint.scheme_area.first": "区域轮廓的第一个点",
+ "hint.scheme_area.pick": "在闭合墙体内点击以创建区域",
+ "tool.scheme_area": "方案的区域"
+}

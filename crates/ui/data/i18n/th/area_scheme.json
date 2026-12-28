@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "ผังพื้นที่",
+ "area_scheme.menu": "เปิด/ปิดผังพื้นที่ของตนเอง",
+ "area_scheme.new": "ผังพื้นที่ใหม่",
+ "area_scheme.share": "สัดส่วนที่นับ",
+ "area_scheme.counted": "พื้นที่ที่นับ",
+ "area_scheme.drawn": "พื้นที่ที่วาด",
+ "area_scheme.draw": "วาดพื้นที่",
+ "area_scheme.overlap": "เส้นขอบทับซ้อนกับพื้นที่ \"{name}\"",
+ "area_scheme.auto": "พื้นที่ {n}",
+ "hint.scheme_area.first": "จุดแรกของเส้นขอบพื้นที่",
+ "hint.scheme_area.pick": "คลิกภายในแนวผนังปิดเพื่อสร้างพื้นที่",
+ "tool.scheme_area": "พื้นที่ในผัง"
+}

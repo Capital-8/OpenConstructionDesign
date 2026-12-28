@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "면적 계획",
+ "area_scheme.menu": "사용자 면적 계획 켜기/끄기",
+ "area_scheme.new": "새 면적 계획",
+ "area_scheme.share": "산입 비율",
+ "area_scheme.counted": "산입 면적",
+ "area_scheme.drawn": "작도 면적",
+ "area_scheme.draw": "영역 그리기",
+ "area_scheme.overlap": "윤곽이 영역 \"{name}\"과(와) 겹칩니다",
+ "area_scheme.auto": "영역 {n}",
+ "hint.scheme_area.first": "영역 윤곽의 첫 점",
+ "hint.scheme_area.pick": "닫힌 벽 안쪽을 클릭하여 영역 만들기",
+ "tool.scheme_area": "계획의 영역"
+}

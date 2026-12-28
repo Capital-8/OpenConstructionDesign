@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "مخطط المساحات",
+ "area_scheme.menu": "تشغيل/إيقاف مخطط مساحات خاص",
+ "area_scheme.new": "مخطط مساحات جديد",
+ "area_scheme.share": "النسبة المحتسبة",
+ "area_scheme.counted": "المساحة المحتسبة",
+ "area_scheme.drawn": "المساحة المرسومة",
+ "area_scheme.draw": "رسم مساحة",
+ "area_scheme.overlap": "يتداخل المحيط مع المساحة \"{name}\"",
+ "area_scheme.auto": "مساحة {n}",
+ "hint.scheme_area.first": "النقطة الأولى لمحيط المساحة",
+ "hint.scheme_area.pick": "انقر داخل محيط جدران مغلق لإنشاء المساحة",
+ "tool.scheme_area": "مساحة في المخطط"
+}
