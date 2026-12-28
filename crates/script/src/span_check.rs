@@ -457,6 +457,8 @@ pub(crate) struct Crit {
     pub f_min: f64,
     /// Limit of each of `nodes` when they lie in spans of different length; empty: `limit` for all.
     pub own: Vec<f64>,
+    /// Beams (start, middle, end) whose own sag is told.
+    pub sag: Vec<[V3; 3]>,
 }
 
 #[derive(Debug, Default)]
@@ -486,10 +488,12 @@ pub(crate) struct Design {
     pub secs: f64,
     /// Solver work done, in `WORK_PER_S` units: the sizing budget counts this.
     pub work: f64,
-    /// Largest factored support reaction per support node: (node index, [Fx, Fy, Fz] N); the
-    /// sideways and the vertical part each from its own worst combination.
-    pub react: Vec<(usize, [f64; 3])>,
+    /// Largest factored support reaction per support node: (node index,
+    /// [Fx, Fy, Fz, least Fz] N), each part from its own worst combination; below 0 it pulls.
+    pub react: Vec<(usize, [f64; 4])>,
     pub notes: Vec<String>,
+    /// The largest sag of the beams of `Crit::sag` in relation to its length: (sag, length), m.
+    pub sag: Option<(f64, f64)>,
 }
 
 fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
@@ -556,7 +560,8 @@ struct Result_ {
     /// The limit where it occurs, m.
     limit: f64,
     f1: f64,
-    react: Vec<(usize, [f64; 3])>,
+    react: Vec<(usize, [f64; 4])>,
+    sag: Option<(f64, f64)>,
 }
 
 #[cfg(test)]
@@ -598,10 +603,10 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
         }
     }
     let f1 = if dead > 1e-9 { 0.18 * (GRAV / dead).sqrt() } else { f64::INFINITY };
-    let mut react: Vec<(usize, [f64; 3])> = vec![];
+    let mut react: Vec<(usize, [f64; 4])> = vec![];
     for c in 1..=3 {
         for (n, f) in &sol.combos[c].reactions {
-            let v = [f[0], f[1], f[2]];
+            let v = [f[0], f[1], f[2], f[2]];
             match react.iter_mut().find(|x| x.0 == *n) {
                 Some(x) => {
                     if v[2].abs() > x.1[2].abs() {
@@ -610,12 +615,22 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
                     if v[0].hypot(v[1]) > x.1[0].hypot(x.1[1]) {
                         (x.1[0], x.1[1]) = (v[0], v[1]);
                     }
+                    x.1[3] = x.1[3].min(v[2]);
                 }
                 None => react.push((*n, v)),
             }
         }
     }
-    Ok(Result_ { util, nmax, defl, limit, f1, react })
+    let mut sag: Option<(f64, f64)> = None;
+    for [a, m, b] in &crit.sag {
+        let (Some(i), Some(k), Some(j)) = (lat.find(*a), lat.find(*m), lat.find(*b)) else { continue };
+        let z = |n: usize| sol.combos[0].disp[n][2];
+        let (s, l) = (((z(i) + z(j)) / 2.0 - z(k)).abs(), a.sub(*b).len());
+        if sag.is_none_or(|x| s / l > x.0 / x.1) {
+            sag = Some((s, l));
+        }
+    }
+    Ok(Result_ { util, nmax, defl, limit, f1, react, sag })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -826,7 +841,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, f1: 0.0, react: vec![] });
+    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, f1: 0.0, react: vec![], sag: None });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
@@ -846,6 +861,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     d.limit = x.limit;
     d.f1 = x.f1;
     d.react = x.react;
+    d.sag = x.sag;
     d.util = x.util;
     d.force = x.nmax;
     d.mass = lat
@@ -890,7 +906,7 @@ mod tests {
         let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
         gs[0].fixed = true;
         let s = ladder(Ladder::Beam)[gs[0].idx].clone();
-        let crit = Crit { nodes: vec![V3::new(l, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![] };
+        let crit = Crit { nodes: vec![V3::new(l, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
         let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
@@ -912,7 +928,7 @@ mod tests {
         gs[0].fixed = true;
         let s = ladder(Ladder::Round)[gs[0].idx].clone();
         let r = Rules::new();
-        let crit = Crit { nodes: vec![bot], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![] };
+        let crit = Crit { nodes: vec![bot], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
         let d = design(&lat, &mut gs, &crit, &r, BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         let w = s.a * l * DENSITY * GRAV;
@@ -933,7 +949,7 @@ mod tests {
             let mut r = Rules::new();
             r.set("util_max", util).unwrap();
             let mut gs = vec![Group::new("strut", Ladder::Chs, false)];
-            let crit = Crit { nodes: vec![b], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![] };
+            let crit = Crit { nodes: vec![b], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
             let d = design(&lat, &mut gs, &crit, &r, BUDGET);
             (d, gs[0].idx)
         };
@@ -968,7 +984,7 @@ mod tests {
         }
         let mid = at(n / 2, n / 2);
         lat.load(1, mid, [0.0, 0.0, -400e3]);
-        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0, own: vec![] };
+        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0, own: vec![], sag: vec![] };
         let size = |budget: f64| {
             let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
             let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
@@ -1023,7 +1039,7 @@ mod tests {
         }
         let mid = at(n / 2, n / 2);
         lat.load(1, mid, [0.0, 0.0, -400e3]);
-        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0, own: vec![] };
+        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0, own: vec![], sag: vec![] };
         let size = |budget: f64| {
             let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
             let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);

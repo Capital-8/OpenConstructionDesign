@@ -121,7 +121,7 @@ fn half_depth(p: &Profile) -> f64 {
     ((e[1] - e[0]).max(e[3] - e[2])) / 2.0
 }
 
-fn rz_at(lat: &Lat, d: &Design, p: V3) -> Option<[f64; 3]> {
+fn rz_at(lat: &Lat, d: &Design, p: V3) -> Option<[f64; 4]> {
     let n = lat.find(p)?;
     d.react.iter().find(|r| r.0 == n).map(|r| r.1)
 }
@@ -597,6 +597,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         stiff: vec![B_GIRDER, B_CHORD, B_ARCH, B_STAY, B_PYLON],
         f_min: if footbridge { r.get("f_min") } else { 0.0 },
         own: vec![],
+        sag: vec![],
     };
     let des = run_design(lua, &lat, &mut groups, &crit, &r, size)?;
     let sized = des.as_ref().is_some_and(|d| d.failed.is_none());
@@ -684,7 +685,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                 }
             }
         }
-        let rc = Crit { nodes: cn, limit: 2.0 * ramp_bay / r.get(defl_rule), total: false, stiff: vec![0], f_min: 0.0, own };
+        let rc = Crit { nodes: cn, limit: 2.0 * ramp_bay / r.get(defl_rule), total: false, stiff: vec![0], f_min: 0.0, own, sag: vec![] };
         rdes = run_design(lua, &rlat, &mut rgroups, &rc, &r, size)?;
         let rsized = rdes.as_ref().is_some_and(|d| d.failed.is_none());
         for (g, grp) in rgroups.iter().enumerate() {
@@ -716,22 +717,24 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         em.panel("deck", &q, deck_t, &deck_m)?;
     }
     // supports: bearing pad sized by the reaction, abutment or pier below it
-    let pad = |rz: Option<[f64; 3]>| -> f64 {
+    let pad = |rz: Option<[f64; 4]>| -> f64 {
         let n = rz.map_or(0.0, |f| f[2].abs());
         (n / (r.get("bearing_stress") * 1e6)).sqrt().clamp(0.3, 1.5)
     };
-    let foot = |rz: Option<[f64; 3]>| -> f64 {
-        let n = rz.map_or(0.0, |f| f[2].abs()) / 1.4;
-        (n / (r.get("soil") * 1e3)).sqrt().clamp(1.6, 9.0)
-    };
+    // `m`: factored moment at the pier foot, N m
+    let foot = |rz: Option<[f64; 4]>, m: f64| rz.map_or(1.6, |f| sv::footing(f[2], f[3], m, r.get("soil") * 1e3));
     let pad_of = |x: f64, y: f64, side: f64| [x - side / 2.0, x + side / 2.0, y - side / 2.0, y + side / 2.0];
     // a pad or footing at its largest size may still be too small
-    let seat_parts = |parts: &mut Vec<Part>, at: &str, rz: Option<[f64; 3]>| {
+    let seat_parts = |parts: &mut Vec<Part>, at: &str, rz: Option<[f64; 4]>, m: f64| {
         let Some(f) = rz else { return };
-        let (n, p, w) = (f[2].abs(), pad(rz), foot(rz));
+        let (n, p, w) = (f[2].abs(), pad(rz), foot(rz, m));
         let (most, soil) = (r.get("bearing_stress"), r.get("soil"));
-        let (s, q) = (n / (p * p) / 1e6, n / 1.4 / (w * w) / 1e3);
+        let (s, q) = (n / (p * p) / 1e6, sv::soil_pressure(f[2], f[3], m, w) / 1e3);
         parts.push(Part::ratio(format!("bearing {at}"), &["bearing"], s / most, 1.0, format!("{s:.0} of {most} MPa under a {p:.2} m pad")));
+        if f[3] < -1e3 {
+            let why = format!("lifted by {:.0} kN and not anchored: move or add supports", -f[3] / 1e3);
+            parts.push(Part::new(format!("support {at}"), &["bearing"], State::Fails, why));
+        }
         if at.contains("pier") {
             parts.push(Part::ratio(format!("footing {at}"), &["footing"], q / soil, 1.0, format!("{q:.0} of {soil} kPa under a {w:.1} m footing")));
         }
@@ -745,7 +748,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         let i = if dir < 0.0 { 0 } else { bays };
         for s in [-1.0, 1.0] {
             let rz = nodes_rz(&lat, &des, d(i, s));
-            seat_parts(&mut parts, &format!("on the abutment at x = {x_end:.1} m"), rz);
+            seat_parts(&mut parts, &format!("on the abutment at x = {x_end:.1} m"), rz, 0.0);
             let side = pad(rz);
             slab_box(&mut em, &lw, "bearing", pad_of(x_end, s * w2, side), bear_top, bh, &mat)?;
         }
@@ -760,7 +763,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             let at = format!("pier at x = {:.1} m", xs[k]);
             if rz.is_some() {
                 parts.push(pier_part(&at, &text, ratio, n, hz, &r));
-                seat_parts(&mut parts, &format!("of the {at}"), rz);
+                seat_parts(&mut parts, &format!("of the {at}"), rz, hz * height);
             }
             let pp = match &pier_user {
                 Some(p) => p.clone(),
@@ -769,13 +772,14 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             em.member("pier", &pp, lw(v(xs[k], s * w2, 0.0)), lw(v(xs[k], s * w2, seat)), &mat)?;
             let side = pad(rz);
             slab_box(&mut em, &lw, "bearing", pad_of(xs[k], s * w2, side), bear_top, bh, &mat)?;
-            let fs = foot(rz);
+            let fs = foot(rz, hz * height);
             slab_box(&mut em, &lw, "footing", pad_of(xs[k], s * w2, fs), 0.0, 0.8, &conc)?;
         }
     }
     if let Some(ra) = &ramp {
         let nb = ra.xs.len() - 1;
         let hr = half_depth(&rprofs[0]);
+        let ramp_foot = |f: [f64; 4], z: f64| f[0].hypot(f[1]).max(5e4) * z;
         // one column section for all ramp piers, from the largest reaction and the highest pier
         let (mut n, mut hz, mut far) = (0.0f64, 0.0f64, 0.0f64);
         for t in (1..nb).filter(|t| rpier_at(ra, *t)) {
@@ -784,7 +788,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                     n = n.max(f[2].abs());
                     hz = hz.max(f[0].hypot(f[1]));
                     far = far.max(ra.zs[t]);
-                    seat_parts(&mut parts, &format!("of the ramp pier {:.1} m from the abutment", ra.xs[t]), Some(f));
+                    seat_parts(&mut parts, &format!("of the ramp pier {:.1} m from the abutment", ra.xs[t]), Some(f), ramp_foot(f, ra.zs[t]));
                 }
             }
         }
@@ -827,7 +831,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                     let rz = nodes_rz(&rlat, &rdes, v(ra.xs[t], s * w2, ra.zs[t]));
                     em.member("pier", &cp, lw(p0), lw(v(p0.x, p0.y, btop - bh)), &mat)?;
                     slab_box(&mut em, &lw, "bearing", pad_of(p0.x, p0.y, pad(rz)), btop, bh, &mat)?;
-                    slab_box(&mut em, &lw, "footing", pad_of(p0.x, p0.y, foot(rz)), 0.0, 0.8, &conc)?;
+                    slab_box(&mut em, &lw, "footing", pad_of(p0.x, p0.y, foot(rz, rz.map_or(0.0, |f| ramp_foot(f, ra.zs[t])))), 0.0, 0.8, &conc)?;
                 }
             }
             if railing {
@@ -859,7 +863,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         r.get("bearing_stress"),
         sc::why_of("bearing_stress")
     ));
-    extra.push(format!("footings: plan from the service reaction over {} kPa [soil]; {}", r.get("soil"), sc::why_of("soil")));
+    extra.push(format!("footings: plan from the service reaction and the moment at the pier foot over {} kPa [soil]; {}", r.get("soil"), sc::why_of("soil")));
     let mut des = des;
     if let Some(rd) = &rdes {
         let part = |i: usize| if rgroups[i].fixed { "given by the script".to_string() } else { sc::text_of(&rgroups[i]) };
@@ -899,7 +903,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     }
     list.append(&mut parts);
     if !kp.is_empty() || ramp.is_some() {
-        list.push(Part::open("thickness and tilting of the pier footings", &["pier", "bearing", "footing"]));
+        list.push(Part::open("thickness, bars and sliding of the pier footings", &["pier", "bearing", "footing"]));
     }
     list.push(Part::open("bearings beyond their pressure", &["bearing"]));
     list.push(Part::open("abutments with their footings", &["abutment", "footing"]));
@@ -1056,6 +1060,7 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
         stiff: vec![S_CHORD, S_WEB],
         f_min: 0.0,
         own: vec![],
+        sag: vec![],
     };
     let des = run_design(lua, &lat, &mut groups, &crit, &r, size)?;
     let sized = des.as_ref().is_some_and(|d| d.failed.is_none());
@@ -1178,6 +1183,8 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
     let crane_z = o.len_in("crane_z", 0.0, 0.0, 100.0)?;
     let gates = o.int("gates", 0, 0, 20)? as usize;
     let gate_h = o.len_in("gate_h", 0.0, 0.0, 100.0)?;
+    // permitted sag of a crane beam as span / n; there is no built-in limit
+    let crane_defl = o.num("crane_defl", 0.0, 0.0, 5000.0)?;
     let size = o.flag("size", true)?;
     let steel = o.mat("material", "S355")?;
     let deck_m = o.mat("deck_material", "steel deck")?;
@@ -1289,6 +1296,7 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
     }
     let mut crane_nodes: Vec<V3> = vec![];
     let mut runway_mid: Vec<(V3, V3)> = vec![];
+    let mut runway: Vec<[V3; 3]> = vec![];
     if split {
         let mut mids: [Vec<V3>; 2] = [vec![], vec![]];
         for (n, row) in [&row_a, &row_b].iter().enumerate() {
@@ -1299,6 +1307,7 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
                 el(&mut els, "crane_beam", pa, mid, H_RUNWAY, false);
                 el(&mut els, "crane_beam", mid, pb, H_RUNWAY, false);
                 crane_nodes.push(mid);
+                runway.push([pa, mid, pb]);
                 mids[n].push(mid);
             }
         }
@@ -1337,6 +1346,7 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
         stiff: vec![H_CHORD, H_BOTTOM, H_DIAG],
         f_min: 0.0,
         own: vec![],
+        sag: runway,
     };
     let des = if col_at.is_empty() { None } else { run_design(lua, &lat, &mut groups, &crit, &r, size)? };
     let sized = des.as_ref().is_some_and(|d| d.failed.is_none());
@@ -1407,7 +1417,8 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
         list.push(Part::open("roof deck", &["deck"]));
     }
     if split {
-        list.push(Part::open("deflection of the crane beams", &[]));
+        let sag = des.as_ref().filter(|d| d.failed.is_none()).and_then(|d| d.sag);
+        list.push(sv::crane(sag, crane_defl));
         list.push(Part::open("crane girder (span / 25 only)", &["crane_girder"]));
     }
     if gates > 0 {

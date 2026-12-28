@@ -351,6 +351,21 @@ fn every_pier_is_sized_for_its_own_reaction() {
     assert!(end[1] > 0.0 && mid[1] > 0.0, "the wind reaches the piers: {piers:?}");
 }
 
+/// The last ramp run of a deck 6 m up at 1:20 is 40 m, the one before 10 m: the pier between is
+/// lifted. Four or more metres of moment arm also widen the footings over 1.6 m.
+#[test]
+fn a_pier_that_is_lifted_fails_the_bridge() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'girder', span = 20, bays = 4, width = 4.5, deck_z = 6, ramp_slope = 0.05}}\n{PROBE}{PARTS}"
+    ));
+    assert_eq!(num(&r, "ok"), 0.0, "{:?}", r.log);
+    assert!(
+        r.log.iter().any(|l| l.starts_with("P support of the ramp pier 70.0 m from the abutment|fails|lifted by ")),
+        "{:?}",
+        r.log
+    );
+}
+
 /// A pier 60 x 60 x 2.9 mm cannot carry a bridge: the whole does not pass and the pier is named.
 #[test]
 fn a_pier_given_too_thin_fails_the_bridge() {

@@ -82,7 +82,7 @@ pub fn block_lines(name: &str) -> Vec<&'static str> {
 /// (group, {nodes, counts, parts}) and refuses unknown options.
 pub const BLOCKS: &str = "\
 tower{floors, floor_h, radius, sides, twist, taper, system=diagrid|columns, module, slab_t, core_r (0 = none), core_t, diagonal, column, beam, center}
-space_frame{nx, ny, bay, depth, height, columns=corners|perimeter|none, column_every, chord, bottom, diagonal, column, deck, crane_z (runway beams + crane girder), gates (sliding leaves), gate_h, header, origin, angle, size, rules}
+space_frame{nx, ny, bay, depth, height, columns=corners|perimeter|none, column_every, chord, bottom, diagonal, column, deck, crane_z (runway beams + crane girder), gates (sliding leaves), gate_h, crane_defl (permitted sag of the crane beams as span / n; not given = shown, not checked), header, origin, angle, size, rules}
 arch{from, to, kind=catenary|parabolic|circular|pointed, rise, segments, profile, role}
 vault{span, length, kind, rise, arches, segments, rib, purlin, panels (thickness, 0 = none), origin, angle}
 helix_stair{center, height, r_out, going 0.22-0.40, riser_max <= 0.20, column, clockwise, start}
