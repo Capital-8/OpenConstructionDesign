@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The selected element in the ERP, a part of the ERP page: its works with their prices, and its
-//! quantities, documents and open remarks. Read only on a press and after the person agreed to
+//! The selected elements in the ERP, a part of the ERP page: the works of one with their prices,
+//! and the quantities, documents and open remarks of up to 500 together. Read only on a press and after the person agreed to
 //! the address; a price the ERP does not have is named as missing, never as zero.
 
 use crate::off_why::Why as _;
@@ -19,6 +19,9 @@ use crate::ui_kit as kit;
 
 const TITLE: &str = "erp_revs.busy";
 const STAGES: &[&str] = &["erp.step.connect", "erp_revs.step.list", "erp_el.ask", "erp_el.about"];
+
+/// Element keys of a selection.
+pub(crate) type Keys = Arc<Vec<String>>;
 
 /// The works of one revision.
 #[derive(Clone, Debug)]
@@ -49,15 +52,15 @@ pub(crate) enum Told {
     NoWorks,
     /// Nothing was sent to the ERP yet.
     NoRevision,
-    About(String, ElementContext),
+    About(Keys, ElementContext),
     NoAbout,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum What {
     Works,
-    /// Documents and remarks of the element with this key.
-    About(String),
+    /// Quantities, documents and remarks of these elements together.
+    About(Keys),
 }
 
 struct Job {
@@ -76,7 +79,9 @@ pub struct State {
     no_revision: bool,
     session: bool,
     pub(crate) works: Option<Works>,
-    pub(crate) about: Option<(String, ElementContext)>,
+    pub(crate) about: Option<(Keys, ElementContext)>,
+    /// The selection the keys were looked up for, with the state of the model.
+    picked: Option<(u64, Vec<crate::editor::Sel>, Keys)>,
 }
 
 /// The ERP and its project this model came from, when the person allows the link.
@@ -85,12 +90,16 @@ fn place(a: &EditorApp) -> Option<(String, String)> {
     Some((p.base.clone()?, p.project.clone()?)).filter(|_| a.prefs.erp_link)
 }
 
-/// The one selected element; its key is looked up for one element at most.
-fn picked(a: &EditorApp) -> Option<String> {
-    if a.ed.selection.len() != 1 {
-        return None;
+/// Keys of the selected elements, looked up once per selection: this runs every frame.
+fn picked(a: &mut EditorApp) -> Keys {
+    if let Some((rev, of, keys)) = &a.erp_element.picked {
+        if *rev == a.ed.revision && *of == a.ed.selection {
+            return keys.clone();
+        }
     }
-    crate::link::pick::keys_of_selection(&a.ed).pop()
+    let keys = Arc::new(crate::link::pick::keys_of_selection(&a.ed));
+    a.erp_element.picked = Some((a.ed.revision, a.ed.selection.clone(), keys.clone()));
+    keys
 }
 
 /// Asks the ERP after the person agreed to its address.
@@ -150,10 +159,10 @@ fn read(client: &ddc_link::Client, project: &str, what: What, c: &jobs::Progress
                 Err(e) => Err(e),
             }
         }
-        What::About(key) => {
+        What::About(keys) => {
             c.phase(STAGES[3], 0.1, 1.0);
-            match client.element_context(project, &key) {
-                Ok(x) => Ok(Told::About(key, x)),
+            match client.element_context(project, &keys, &on) {
+                Ok(x) => Ok(Told::About(keys, x)),
                 Err(LinkError::NoRoute(_)) => Ok(Told::NoAbout),
                 Err(e) => Err(e),
             }
@@ -241,7 +250,8 @@ fn section(ui: &mut Ui, a: &mut EditorApp) {
         return;
     }
     let mut acts = vec![];
-    draw(ui, a, &mut acts);
+    let keys = picked(a);
+    draw(ui, a, &keys, &mut acts);
     for act in acts {
         match act {
             Act::Ask(w) => ask(a, w),
@@ -282,17 +292,16 @@ fn lacks(ui: &mut Ui, a: &EditorApp, w: &Works, acts: &mut Vec<Act>) {
     }
 }
 
-fn draw(ui: &mut Ui, a: &EditorApp, acts: &mut Vec<Act>) {
+fn draw(ui: &mut Ui, a: &EditorApp, keys: &Keys, acts: &mut Vec<Act>) {
     let (c, th, s) = (&a.sh.cat, &a.sh.theme, &a.erp_element);
-    let key = picked(a);
     let busy = s.job.is_some().then_some("erp_revs.busy");
     let off = busy.or(s.no_works.then_some("erp_el.no_route"));
     if button(ui, a, "erp_el.ask", off) {
         acts.push(Act::Ask(What::Works));
     }
-    let off = busy.or(s.no_about.then_some("erp_el.no_route")).or(key.is_none().then_some("erp_status.card.none"));
+    let off = busy.or(s.no_about.then_some("erp_el.no_route")).or(keys.is_empty().then_some("erp_el.pick"));
     if button(ui, a, "erp_el.about", off) {
-        acts.extend(key.clone().map(|k| Act::Ask(What::About(k))));
+        acts.push(Act::Ask(What::About(keys.clone())));
     }
     if view(a).is_some_and(|v| crate::erp_panel::page::running(ui, a, &v)) {
         acts.push(Act::Stop);
@@ -308,12 +317,16 @@ fn draw(ui: &mut Ui, a: &EditorApp, acts: &mut Vec<Act>) {
     if let Some(w) = &s.works {
         lacks(ui, a, w, acts);
     }
-    let Some(key) = key else { return note(ui, a, &c.t("erp_status.card.none")) };
-    if let Some(w) = &s.works {
-        works(ui, a, w, &key);
+    if keys.is_empty() {
+        return note(ui, a, &c.t("erp_el.pick"));
     }
-    if let Some((_, x)) = s.about.as_ref().filter(|(k, _)| *k == key) {
-        about(ui, a, x, acts);
+    match (&s.works, keys.as_slice()) {
+        (Some(w), [key]) => works(ui, a, w, key),
+        (Some(_), _) => note(ui, a, &c.t("erp_status.card.none")),
+        _ => {}
+    }
+    if let Some((_, x)) = s.about.as_ref().filter(|(k, _)| k == keys) {
+        about(ui, a, x, keys.len(), acts);
     }
 }
 
@@ -374,27 +387,40 @@ fn kind(k: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-fn about(ui: &mut Ui, a: &EditorApp, x: &ElementContext, acts: &mut Vec<Act>) {
+fn about(ui: &mut Ui, a: &EditorApp, x: &ElementContext, picked: usize, acts: &mut Vec<Act>) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     ui.add_space(space::SM);
-    if x.found == Some(0.0) {
-        note(ui, a, &c.t("erp_el.not_found"));
+    let asked = picked.min(ddc_link::KEYS_MAX);
+    let whole = |v: f64| num(a, v, 0);
+    if picked > asked {
+        let t = c.tf("erp_el.first", &[("n", &whole(asked as f64)), ("m", &whole(picked as f64))]);
+        say(ui, th, Role::Body, &t, Some(th.c("warning")));
+    }
+    match x.found {
+        Some(n) if asked > 1 => note(ui, a, &c.tf("erp_el.found", &[("n", &whole(n)), ("m", &whole(asked as f64))])),
+        Some(0.0) => note(ui, a, &c.t("erp_el.not_found")),
+        _ => {}
     }
     for q in &x.quantities {
         if let (Some((name, unit)), Some(v)) = (q.kind.as_deref().and_then(kind), q.value) {
             note(ui, a, format!("{}: {} {unit}", c.t(name), num(a, v, if unit.is_empty() { 0 } else { 2 })).trim_end());
+            // a sum says how many of the elements are not in it
+            let lack: f64 = x.empty.iter().filter(|e| e.kind == q.kind).filter_map(|e| e.elements).sum();
+            if asked > 1 && lack > 0.0 {
+                note(ui, a, &c.tf("erp_el.lacking", &[("name", &c.t(name)), ("n", &whole(lack))]));
+            }
         }
     }
     let base = a.erp_progress.base.as_deref().unwrap_or_default();
     if x.documents.is_empty() && x.remarks.is_empty() {
         note(ui, a, &c.t("erp_el.nothing"));
     }
-    for (title, list) in [("erp_el.documents", &x.documents), ("erp_el.remarks", &x.remarks)] {
+    for (title, list, more) in [("erp_el.documents", &x.documents, x.more.0), ("erp_el.remarks", &x.remarks, x.more.1)] {
         if list.is_empty() {
             continue;
         }
         // the ERP stops at this number without a word
-        let more = if list.len() >= ddc_link::CONTEXT_MAX { "+" } else { "" };
+        let more = if more { "+" } else { "" };
         say(ui, th, Role::Body, &format!("{} ({}{more})", c.t(title), list.len()), None);
         for e in list {
             let name = e.name.clone().unwrap_or_else(|| "\u{2013}".into());
