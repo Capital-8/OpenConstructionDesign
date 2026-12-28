@@ -2437,8 +2437,9 @@ fn stepped_top(len: f64, full: f64, low: f64, runs: &[(f64, f64)]) -> Vec<(f64, 
 }
 
 /// Steps the parapet of the top storey's facade walls down under the stair heads: the walls keep
-/// their slots, openings and joints. A wall changed by hand is left as it is.
-fn step_parapets(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync, p: &GProject, parapet: f64) -> Result<(), PlanError> {
+/// their slots, openings and joints. A wall changed by hand and the pieces of a kept spline wall
+/// (`absorbed`) are left as they are.
+fn step_parapets(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync, p: &GProject, absorbed: &BTreeSet<u32>, parapet: f64) -> Result<(), PlanError> {
     let Some(top) = p.storeys.last() else { return Ok(()) };
     let base = slots::block_base(slots::storey_block(p.storeys.len() - 1, p.basements.len())) + slots::WALLS;
     for (i, w) in top.layout.walls.iter().enumerate() {
@@ -2448,7 +2449,9 @@ fn step_parapets(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync
         let rel = base + i as u32;
         let Some(rec) = sy.recs.get(&rel).filter(|r| r.table == "wall") else { continue };
         let id = rec.id;
-        if !sy.fresh.contains(&rel) && row_hash(&cx.ed.model, "wall", id)? != Some(rec.row) {
+        // by the rows from before the revision wrote: the roof rule may have changed this top since
+        let by_hand = sy.held.contains(&id) || (rec.row == 0 && !sy.fresh.contains(&rel));
+        if by_hand || absorbed.contains(&rel) {
             continue;
         }
         let sql = "SELECT height, top_profile, top_auto FROM wall WHERE id=?1";
@@ -3491,7 +3494,7 @@ pub fn compile(
     }
     // after the roofs, so that no roof trim writes over the step
     if flat {
-        step_parapets(cx, out, &mut sy, p, flat_deck + PARAPET)?;
+        step_parapets(cx, out, &mut sy, p, &absorbed, flat_deck + PARAPET)?;
     }
     let mech_types = match &mech {
         Some(c) => mech_types(cx, out, c)?,
