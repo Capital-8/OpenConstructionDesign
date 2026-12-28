@@ -9,7 +9,7 @@ local function ring(x, h)
   return out
 end
 local function outline(x) return {vec3(x, 0, 0), vec3(x + 10, 0, 0), vec3(x + 10, 8, 0), vec3(x, 8, 0)} end
-for _, house in ipairs{{0, {2, 4}}, {20, {}}} do
+for _, house in ipairs{{0, {1, 3}}, {20, {}}} do
   local x, gables = house[1], house[2]
   local w = ring(x, 6)
   wall{a = vec3(x + 5, 0, 0), b = vec3(x + 5, 8, 0), height = 6}
@@ -19,4 +19,4 @@ for _, house in ipairs{{0, {2, 4}}, {20, {}}} do
   roof{outline = outline(x), slope = "35 deg", offset = 3, overhang = 0.4, gables = gables}
 end
 ring(40, 2.5)
-roof{outline = outline(40), slope = "35 deg", offset = 3, gables = {2, 4}}
+roof{outline = outline(40), slope = "35 deg", offset = 3, gables = {1, 3}}
