@@ -66,6 +66,20 @@ fn a_mep_run_has_the_length_of_its_axis() {
 }
 
 #[test]
+fn every_kind_of_run_has_its_ifc_class() {
+    let (mut m, lv) = base();
+    let sys = m.add_mep_system("PW", SystemKind::Power).unwrap();
+    for (dom, shape) in [
+        (MepDomain::CableTray, MepShape::Rect { w: 0.3, h: 0.1 }),
+        (MepDomain::Conduit, MepShape::Round { d: 0.025 }),
+    ] {
+        m.add_mep_run(&RunSpec::new(sys, lv, MepSection::new(dom, shape), vec![(0.0, 0.0, 3.0), (4.0, 0.0, 3.0)])).unwrap();
+    }
+    assert_eq!(rows_of(&mut m, "IfcCableCarrierSegment").len(), 2);
+    assert!(rows_of(&mut m, "IfcBuildingElementProxy").is_empty());
+}
+
+#[test]
 fn a_door_with_a_component_is_one_element() {
     let (mut m, _lv, w) = with_wall();
     let o = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
