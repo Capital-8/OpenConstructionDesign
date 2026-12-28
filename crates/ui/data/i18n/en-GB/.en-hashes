@@ -408,5 +408,12 @@
 "settings.agent_note": "cc0002b7",
 "settings.agent_note_desc": "a115732b",
 "settings.agent_note_on": "5e8749eb",
-"star.title_again": "0bc9772c"
+"star.title_again": "0bc9772c",
+"level_props.level.from": "382d4d5e",
+"level_props.level.from_zero": "89929b52",
+"level_props.level.plan_sheet": "77cb17d3",
+"level_props.level.plan_sheet_tip": "90553167",
+"level_props.level.storey_under": "6052a259",
+"level_props.level.zero": "98d4e828",
+"level_props.sheets.pick": "9988388f"
 }

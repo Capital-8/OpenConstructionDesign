@@ -7170,6 +7170,23 @@ en_ru!(qa_xlsx_foreign, qa_xlsx_foreign_en, qa_xlsx_foreign_ru);
 en_ru!(qa_settings, qa_settings_en, qa_settings_ru);
 en_ru!(qa_selection_filter, qa_selection_filter_en, qa_selection_filter_ru);
 en_ru!(qa_level, qa_level_en, qa_level_ru);
+
+/// "Sheets for levels": a level to choose and one that is on a sheet already.
+fn qa_sheet_levels(lang: Lang) {
+    let ru = lang == Lang::Ru;
+    for (name, screen) in QA_SCREENS {
+        let mut a = app_neutral(lang);
+        crate::sheet_view::add_level_sheets(&mut a.ed, ru, None).unwrap();
+        a.ed.try_add_level("Upper floor of the main building with a very long name", 3.0).unwrap();
+        a.run("view.sheets_for_levels");
+        let p = probe_on(dialog_id("sheet_levels"), screen, |ctx| crate::sheet_view::windows(ctx, &mut a));
+        crate::sheet_view::with(|s| *s = Default::default());
+        let tag = format!("sheet_levels {name} {lang:?}");
+        assert_card(&tag, &p, lang, Some(&crate::tr_lang(ru, "dlg.create", &[])), None);
+    }
+}
+
+en_ru!(qa_sheet_levels, qa_sheet_levels_en, qa_sheet_levels_ru);
 en_ru!(qa_open_card, qa_open_card_en, qa_open_card_ru);
 en_ru!(qa_save_report, qa_save_report_en, qa_save_report_ru);
 en_ru!(qa_recover, qa_recover_en, qa_recover_ru);

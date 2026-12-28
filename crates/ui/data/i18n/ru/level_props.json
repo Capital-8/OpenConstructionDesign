@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "До уровня {name}. Уровни выше сдвигаются на ту же величину.",
  "level_props.level.storey_down": "От нижнего уровня {name}.",
  "level_props.level.storey_none": "Нет другого уровня, до которого можно измерить.",
- "level_props.level.storey_bad": "Введите высоту больше 0, например {ex}."
+ "level_props.level.storey_bad": "Введите высоту больше 0, например {ex}.",
+ "level_props.level.from": "Опорный уровень",
+ "level_props.level.zero": "Ноль проекта",
+ "level_props.level.from_zero": "{v} от нуля проекта",
+ "level_props.level.storey_under": "До верхнего уровня {name}.",
+ "level_props.level.plan_sheet": "Создать лист с планом",
+ "level_props.level.plan_sheet_tip": "Помещает план нового уровня на отдельный лист. Одна отмена убирает и то и другое.",
+ "level_props.sheets.pick": "Выберите хотя бы один уровень"
 }

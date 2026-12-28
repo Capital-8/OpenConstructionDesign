@@ -2912,5 +2912,12 @@
 "wall_type.wt.unit_u": "6554fea0",
 "wall_type.wt.uses_slab": "fbbc7b8b",
 "io.w.u_typical": "0a19849e",
-"wall_type.wt.u_typical_col": "4d3b4f46"
+"wall_type.wt.u_typical_col": "4d3b4f46",
+"level_props.level.from": "382d4d5e",
+"level_props.level.from_zero": "89929b52",
+"level_props.level.plan_sheet": "77cb17d3",
+"level_props.level.plan_sheet_tip": "90553167",
+"level_props.level.storey_under": "6052a259",
+"level_props.level.zero": "98d4e828",
+"level_props.sheets.pick": "9988388f"
 }
