@@ -63,7 +63,7 @@ const EXEMPT: &[(&str, &str)] = &[
     ),
     (
         "issues_ui.rs",
-        "new-issue form of a modal dialog; an issue exists only after Create, Cancel drops the text",
+        "new-issue form of a modal dialog; an issue exists only after Create, X and Esc ask about typed text",
     ),
     (
         "shell/wall_type_editor.rs",

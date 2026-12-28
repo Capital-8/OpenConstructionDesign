@@ -9,6 +9,7 @@ use crate::off_why::Why as _;
 use crate::shell::form_pic::{Pic, WAIT_FRAMES};
 use crate::shell::EditorApp;
 use crate::ui_kit::{self as kit, DialogSize};
+use crate::unsaved::Switch;
 use crate::ai::ui::kit::Button;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::{space, Role};
@@ -53,6 +54,10 @@ impl Form {
     /// Buttons stay off until the first field has text.
     pub fn ready(&self) -> bool {
         !self.what.trim().is_empty()
+    }
+
+    fn typed(&self) -> bool {
+        [&self.what, &self.expected, &self.steps].iter().any(|t| !t.trim().is_empty())
     }
 }
 
@@ -397,6 +402,8 @@ struct State {
     error: Option<String>,
     /// Save was pressed with the required field empty: show the inline error.
     tried: bool,
+    /// The question of a form closed with something typed.
+    ask: crate::unsaved::CloseAsk,
     /// Size of the project file on disk, when it has one.
     model_size: Option<u64>,
 }
@@ -605,6 +612,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
     let c = &app.sh.cat;
     let mut act = None;
     let mut open = true;
+    st.ask.hold(ctx);
     let th: &Theme = &app.sh.theme;
     let preview = report_text(&st.form, &facts(app), st.crash.as_deref());
     let pic = st.pic.line(c);
@@ -683,8 +691,14 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
                 }
             });
         });
-    if !open {
-        act = Some(Act::Close);
+    let (name, main) = (c.t("report.title"), c.t("report.save"));
+    let words = crate::unsaved::Words { key: "report.unsaved", name: &name, apply: &main };
+    match st.ask.settle(ctx, c.lang == ddc_ui::Lang::Ru, &words, !open, st.form.typed()) {
+        Switch::Now | Switch::DiscardThenGo => act = Some(Act::Close),
+        Switch::ApplyThenGo if st.form.ready() => act = Some(Act::Save),
+        // the first field is missing: the form stays and says so
+        Switch::ApplyThenGo => st.tried = true,
+        Switch::Ask | Switch::Stay => {}
     }
     act
 }
@@ -816,6 +830,38 @@ mod tests {
         };
         let b = build(&on, &Facts::default(), None, None, Some(vec![1]));
         assert!(b.has("model.ddc"));
+    }
+
+    /// Esc in the open form; what the window asks for after a few frames.
+    fn esc_in(form: Form) -> bool {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let app = EditorApp::new(ed, None, "test".into());
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut st = State { form, ..State::default() };
+        let mut closed = false;
+        for n in 0..5 {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 520.0))),
+                ..Default::default()
+            };
+            if n == 2 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |c| closed |= matches!(window(&app, c, &mut st), Some(Act::Close)));
+        }
+        closed
+    }
+
+    #[test]
+    fn esc_closes_an_empty_report_and_asks_about_a_typed_one() {
+        assert!(esc_in(Form::default()));
+        assert!(!esc_in(Form { steps: "1. open".into(), ..Form::default() }));
     }
 
     #[test]

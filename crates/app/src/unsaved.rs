@@ -118,9 +118,84 @@ pub fn ask(
     pick.or_else(|| esc_answer(false, asked_before, esc))
 }
 
+/// The words of a [`CloseAsk`]: the modal's key, the window's name and its main button.
+pub struct Words<'a> {
+    pub key: &'a str,
+    pub name: &'a str,
+    pub apply: &'a str,
+}
+
+/// The close question of a form window: X or Esc with something typed asks first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CloseAsk {
+    asking: bool,
+    asked_before: bool,
+}
+
+impl CloseAsk {
+    /// Call before the window is drawn: an open question gets this frame's Esc.
+    pub fn hold(&self, ctx: &egui::Context) {
+        if self.asking {
+            hold_esc(ctx);
+        }
+    }
+
+    /// Call after the window is drawn: draws the open question and says what the window does.
+    /// `Now` and `DiscardThenGo` close it, `ApplyThenGo` is its main button, `Ask` and `Stay` keep it.
+    pub fn settle(&mut self, ctx: &egui::Context, ru: bool, w: &Words<'_>, close: bool, dirty: bool) -> Switch {
+        if !self.asking {
+            if !close {
+                return Switch::Stay;
+            }
+            let next = decide_switch(dirty, None);
+            if next == Switch::Ask {
+                *self = Self { asking: true, asked_before: false };
+                ctx.request_repaint();
+            }
+            return next;
+        }
+        let body = crate::tr_str(ru, "project.unsaved.body");
+        let Some(choice) = ask(ctx, ru, w.key, w.name, body, w.apply, self.asked_before) else {
+            self.asked_before = true;
+            return Switch::Ask;
+        };
+        *self = Self::default();
+        decide_switch(true, Some(choice))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Runs a window that is closed in frame 0; the frames after it get `events`.
+    fn close_then(dirty: bool, events: Vec<egui::Event>) -> Vec<Switch> {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut q = CloseAsk::default();
+        let words = Words { key: "unsaved.test", name: "Form", apply: "Save" };
+        let mut out = Vec::new();
+        for (n, ev) in [vec![], vec![], vec![], events].into_iter().enumerate() {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 520.0))),
+                events: ev,
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |c| {
+                q.hold(c);
+                out.push(q.settle(c, false, &words, n == 0, dirty));
+            });
+        }
+        out
+    }
+
+    #[test]
+    fn a_form_with_typed_text_asks_before_it_closes_and_esc_keeps_it() {
+        assert_eq!(close_then(false, vec![])[0], Switch::Now, "an empty form just closes");
+        let kept = close_then(true, vec![key(egui::Key::Escape)]);
+        assert_eq!(kept, [Switch::Ask, Switch::Ask, Switch::Ask, Switch::Stay]);
+        let saved = close_then(true, vec![key(egui::Key::Enter)]);
+        assert_eq!(saved[3], Switch::ApplyThenGo);
+    }
 
     #[test]
     fn rule_matches_the_type_dialog() {

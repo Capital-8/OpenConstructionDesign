@@ -11,6 +11,7 @@ use crate::shell::report_win::{encode_png, fit};
 use crate::remarks::{self, Cmd};
 use crate::shell::EditorApp;
 use crate::ui_kit::{cancel_button, DialogSize, KitScroll as _};
+use crate::unsaved::Switch;
 use ddc_geom::v2;
 use ddc_io::bcf::{self, BcfVersion};
 use ddc_model::MarkupKind;
@@ -145,6 +146,9 @@ struct State {
     form_priority: usize,
     form_snap: bool,
     tried: bool,
+    /// The question of a form closed with something typed, and the form as it opened.
+    ask: crate::unsaved::CloseAsk,
+    opened: Vec<String>,
     shot: Option<Vec<u8>>,
     pic: Pic,
     view: Option<Viewpoint>,
@@ -264,6 +268,8 @@ fn begin(app: &mut EditorApp, st: &mut State, mut d: Draft) {
     st.form_snap = true;
     st.tried = false;
     st.draft = d;
+    st.ask = Default::default();
+    st.opened = st.typed();
     st.stage = Stage::Capture(0);
 }
 
@@ -613,8 +619,22 @@ fn multiline(ui: &mut egui::Ui, text: &mut String, rows: usize, salt: &str, labe
 
 // ---- new issue dialog ----
 
+impl State {
+    /// What a person can type into the new-issue form.
+    fn typed(&self) -> Vec<String> {
+        vec![
+            self.form_title.clone(),
+            self.draft.description.clone(),
+            self.form_assignee.clone(),
+            self.form_due.clone(),
+            self.form_priority.to_string(),
+        ]
+    }
+}
+
 fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
     let (mut open, mut create, mut cancelled) = (true, false, false);
+    st.ask.hold(ctx);
     {
         let c = &app.sh.cat;
         let th = &app.sh.theme;
@@ -715,14 +735,24 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 let tail_now = ui.min_rect().bottom() - tail_top;
                 ui.data_mut(|d| d.insert_temp(tail_id, tail_now));
             });
-        open &= !cancelled;
+    }
+    let (name, main) = (app.sh.cat.t("issues.new.title"), app.sh.cat.t("issues.new.create"));
+    let words = crate::unsaved::Words { key: "issues.new.unsaved", name: &name, apply: &main };
+    let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
+    let changed = st.typed() != st.opened;
+    match st.ask.settle(ctx, ru, &words, !open, changed) {
+        Switch::Now | Switch::DiscardThenGo => cancelled = true,
+        // the same as the button: a missing title keeps the form and is shown
+        Switch::ApplyThenGo if st.form_title.trim().is_empty() || !due_ok(&st.form_due) => st.tried = true,
+        Switch::ApplyThenGo => create = true,
+        Switch::Ask | Switch::Stay => {}
     }
     if create {
         create_issue(app, st);
         st.stage = Stage::Idle;
         st.shot = None;
         st.pic = Pic::Done;
-    } else if !open {
+    } else if cancelled {
         st.stage = Stage::Idle;
         st.shot = None;
         st.pic = Pic::Done;

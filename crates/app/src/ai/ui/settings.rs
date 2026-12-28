@@ -14,6 +14,7 @@ use ddc_ai::{
     Protocol, Role, Secret, SecretStore, StreamEvent, ToolCalling, ToolSchema,
 };
 use crate::units::{self, DecimalMark, NumError};
+use crate::unsaved::Switch;
 use ddc_model::Model;
 use ddc_ui::theme::Role as FontRole;
 use egui::{self, TextEdit, Ui};
@@ -79,6 +80,13 @@ fn spawn_failed() -> Outcome {
     }
 }
 
+/// The connections with their currencies, never the keys.
+#[derive(Default, PartialEq)]
+struct Stored {
+    list: Vec<Profile>,
+    currencies: Vec<String>,
+}
+
 #[derive(Default)]
 pub struct Settings {
     loaded: bool,
@@ -110,6 +118,11 @@ pub struct Settings {
     save_error: Option<String>,
     /// Id of the connection whose stored key could not be deleted.
     key_left: Option<String>,
+    /// The question of a window closed with unsaved connections; what it compares with: the
+    /// connections as stored and the text fields as the form was filled.
+    ask: crate::unsaved::CloseAsk,
+    stored: Stored,
+    filled: Vec<String>,
     local_only: bool,
     snapshots: bool,
     pictures: crate::ai::picture_consent::Answers,
@@ -341,6 +354,7 @@ impl Settings {
             simple::Mode::Advanced
         };
         self.load_form();
+        self.mark_stored();
     }
 
     /// The form of the selected profile; the store is asked here, not per frame.
@@ -377,6 +391,7 @@ impl Settings {
                 self.key_stored = false;
             }
         }
+        self.filled = self.fields();
     }
 
     /// The id of a new connection; nothing is stored under it.
@@ -444,7 +459,44 @@ impl Settings {
             .or_else(|| price_date_err(&self.price_date))
     }
 
+    fn as_listed(&self) -> Stored {
+        Stored {
+            list: self.draft.clone(),
+            currencies: self.draft.iter().map(|p| connect::currency_for(&self.currencies, &p.id)).collect(),
+        }
+    }
+
+    fn fields(&self) -> Vec<String> {
+        [
+            &self.headers,
+            &self.price_in,
+            &self.price_out,
+            &self.price_date,
+            &self.exec_model,
+            &self.exec_price_in,
+            &self.exec_price_out,
+            &self.currency,
+        ]
+        .map(|t| t.trim().to_string())
+        .to_vec()
+    }
+
+    /// Something here is not stored yet. Choosing another connection puts the fields of the
+    /// former one into the list, so the fields count for the shown one only.
+    fn unsaved(&self) -> bool {
+        let shown = self.draft.get(self.sel).map(|p| &p.id);
+        let held = self.held.iter().any(|(id, k)| Some(id) == shown && *k == self.key);
+        self.as_listed() != self.stored || self.fields() != self.filled || (!self.key.is_empty() && !held)
+    }
+
+    /// The state now is what is stored: after loading and after Save.
+    fn mark_stored(&mut self) {
+        self.stored = self.as_listed();
+        self.filled = self.fields();
+    }
+
     fn close(&mut self, ctx: &egui::Context) {
+        self.ask = Default::default();
         self.key.clear();
         self.held.clear();
         self.loaded = false;
@@ -535,6 +587,7 @@ impl Settings {
             self.save_error = Some(cat.tf("ai.settings.save_failed", &[("why", &why)]));
         }
         connect::set_currencies(self.currencies.clone());
+        self.mark_stored();
         self.saved = self.draft.iter().map(|p| p.id.clone()).collect();
         acts.push(Action::ProfilesSaved(self.draft.clone(), self.sel));
     }
@@ -1974,8 +2027,10 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec
     let (th, cat) = (cx.th, cx.cat);
     let title = cat.t("cmd.ai.settings");
     let s = &mut st.settings;
+    let mut open = true;
+    s.ask.hold(ctx);
     Dialog::new("ai.settings", &title, DialogSize::Tool)
-        .open(&mut st.settings_open)
+        .open(&mut open)
         .scroll_body()
         .show(ctx, |ui| {
             mode_switch(ui, s, cx);
@@ -2002,6 +2057,18 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec
                 _ => mcp(ui, cx, acts),
             }
         });
+    let main = cat.t("ai.common.save");
+    let words = crate::unsaved::Words { key: "ai.settings.unsaved", name: &title, apply: &main };
+    let dirty = !open && s.unsaved();
+    match s.ask.settle(ctx, cat.lang == ddc_ui::Lang::Ru, &words, !open, dirty) {
+        Switch::Now | Switch::DiscardThenGo => st.settings_open = false,
+        // a refused value or key keeps the window; it says why
+        Switch::ApplyThenGo => {
+            s.save(ctx, cat, acts);
+            st.settings_open = s.unsaved() || s.save_error.is_some();
+        }
+        Switch::Ask | Switch::Stay => {}
+    }
 }
 
 #[cfg(test)]
@@ -2795,6 +2862,28 @@ mod tests {
         let id = s.new_id(&vault);
         assert!(vault.get("p1").unwrap().is_some());
         assert!(vault.get(&id).unwrap().is_none());
+    }
+
+    #[test]
+    fn typed_text_of_a_connection_counts_as_unsaved_until_it_is_stored() {
+        let mut s = one_profile();
+        s.load_form();
+        s.mark_stored();
+        assert!(!s.unsaved(), "nothing typed");
+        s.commit_form();
+        assert!(!s.unsaved(), "reading the form back changes nothing");
+        s.key = FAKE_KEY.into();
+        assert!(s.unsaved(), "a typed key");
+        s.key.clear();
+        s.price_in = "3".into();
+        assert!(s.unsaved(), "a typed price");
+        s.commit_form();
+        s.load_form();
+        assert!(s.unsaved(), "still unsaved after another connection was looked at");
+        s.mark_stored();
+        assert!(!s.unsaved());
+        s.draft.push(connect::blank_profile("p2".into(), "y".into()));
+        assert!(s.unsaved(), "a new connection");
     }
 
     #[test]
