@@ -236,7 +236,15 @@ pub(crate) fn append(text: &str) -> bool {
     true
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Lines this thread put, with or without a log.
+    static SAID: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn put(l: &Line) {
+    #[cfg(test)]
+    let _ = SAID.try_with(|s| s.borrow_mut().push(String::from_utf8_lossy(l.bytes()).into_owned()));
     if let Some(mut f) = LOG.get() {
         let _ = f.write_all(l.bytes());
     }
@@ -425,12 +433,15 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn a_shutdown_that_was_called_off_is_answered_like_the_real_one() {
+    fn a_shutdown_that_was_called_off_writes_no_line_and_the_real_one_does() {
+        let said = || SAID.with(|s| s.borrow().clone());
         // SAFETY: the handler touches no window for this message
-        unsafe {
-            assert_eq!(closing::hear(0, closing::END_SESSION, 0, 0), 0);
-            assert_eq!(closing::hear(0, closing::END_SESSION, 1, 0), 0);
-        }
+        let hear = |w| unsafe { closing::hear(0, closing::END_SESSION, w, 0) };
+        assert_eq!(hear(0), 0);
+        assert!(said().is_empty(), "called off: {:?}", said());
+        assert_eq!(hear(1), 0);
+        assert_eq!(said(), [format!("{CLOSED} end of the session\n")]);
+        assert!(by_system(&said()[0]));
     }
 
     #[test]
