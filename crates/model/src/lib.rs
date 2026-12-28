@@ -82,12 +82,14 @@ pub mod sql_count {
         pub statements: i64,
         /// Steps of the SQLite machine: every row looked up, walked or written takes some.
         pub steps: i64,
+        /// Rows the statements handed to the program.
+        pub rows: i64,
         /// Journal entries read by `Model::changes_since`, of any model.
         pub journal: i64,
     }
 
     thread_local! {
-        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, journal: 0 }) };
+        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, rows: 0, journal: 0 }) };
     }
 
     fn add(f: impl FnOnce(&mut Work)) {
@@ -106,6 +108,7 @@ pub mod sql_count {
                 w.statements += 1;
                 w.steps -= i64::from(s.get_status(VmStep));
             }),
+            TraceEvent::Row(_) => add(|w| w.rows += 1),
             TraceEvent::Profile(s, _) => add(|w| w.steps += i64::from(s.get_status(VmStep))),
             _ => {}
         }
@@ -1263,7 +1266,7 @@ impl Model {
     #[cfg(feature = "sql-count")]
     pub fn count_sql(&mut self) -> Result<(), Error> {
         use rusqlite::trace::TraceEventCodes as T;
-        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE, Some(sql_count::on_trace))?;
+        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE | T::SQLITE_TRACE_ROW, Some(sql_count::on_trace))?;
         Ok(())
     }
 

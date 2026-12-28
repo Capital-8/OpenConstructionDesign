@@ -14,7 +14,7 @@ use ddc_model::true_north::{side_of, survey_dir};
 use ddc_model::Model;
 use rusqlite::types::Value as Sql;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -28,6 +28,7 @@ pub(super) type CacheKey = (u64, u64, u64);
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
     static LISTED: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+    static LIGHT: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
     static WITH_EXT: RefCell<Option<(CacheKey, bool, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
@@ -50,16 +51,7 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     }) {
         return r;
     }
-    let mut out: Vec<Row> = query::rows(ed).iter().cloned().collect();
-    let palette = out.len();
-    extend(&ed.model, &mut out);
-    // the palette rows come with theirs
-    query::attach_props(&ed.model, &mut out[palette..]);
-    file_quantities(&mut out[palette..]);
-    global_ids(&ed.model, &mut out);
-    merge_params(&ed.model, &mut out);
-    phase_props(&ed.model, &mut out);
-    let r = Rc::new(out);
+    let r = Rc::new(build(ed, true));
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
 }
@@ -72,6 +64,34 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
         return r;
     }
     let _s = ddc_model::perf::span("ai.rows.listed");
+    let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
+    out.extend(more_rows(ed, true));
+    let r = Rc::new(out);
+    LISTED.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    r
+}
+
+/// The rows of `rows`, without the stored properties (`prop`) when `stored` is off.
+fn build(ed: &Editor, stored: bool) -> Vec<Row> {
+    let mut out: Vec<Row> =
+        (if stored { query::rows(ed) } else { query::plain_rows(ed) }).iter().cloned().collect();
+    let palette = out.len();
+    extend(&ed.model, &mut out);
+    // the palette rows come with theirs
+    if stored {
+        query::attach_props(&ed.model, &mut out[palette..]);
+        file_quantities(&mut out[palette..]);
+    } else {
+        file_numbers(&ed.model, &mut out[palette..]);
+    }
+    global_ids(&ed.model, &mut out);
+    merge_params(&ed.model, &mut out);
+    phase_props(&ed.model, &mut out);
+    out
+}
+
+/// The rows `listed` adds to `rows`.
+fn more_rows(ed: &Editor, stored: bool) -> Vec<Row> {
     let mut more = vec![];
     for (table, sql) in MORE_SQL {
         let Some(f) = crate::elem::by_table(table) else { continue };
@@ -98,15 +118,91 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
             }
         }
     }
-    query::attach_props(&ed.model, &mut more);
+    if stored {
+        query::attach_props(&ed.model, &mut more);
+    }
     global_ids(&ed.model, &mut more);
     merge_params(&ed.model, &mut more);
     phase_props(&ed.model, &mut more);
-    let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
-    out.extend(more);
+    more
+}
+
+/// [`listed`] without the stored properties: what a list needs when its filter names none;
+/// [`with_stored`] completes the rows of the page shown.
+pub fn listed_light(ed: &Editor) -> Rc<Vec<Row>> {
+    let key = cache_key(ed);
+    if let Some(r) = LIGHT.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return r;
+    }
+    let mut out = build(ed, false);
+    out.extend(more_rows(ed, false));
     let r = Rc::new(out);
-    LISTED.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    LIGHT.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
+}
+
+/// Whether `all` came from [`listed_light`].
+pub fn is_light(all: &Rc<Vec<Row>>) -> bool {
+    LIGHT.with(|c| c.borrow().as_ref().is_some_and(|x| Rc::ptr_eq(&x.1, all)))
+}
+
+/// The keys of the stored properties, as a filter can name them.
+pub fn stored_keys(m: &Model) -> BTreeSet<String> {
+    let keys = sql_rows(m, "SELECT DISTINCT key FROM prop", |r| r.get::<_, String>(0));
+    keys.iter().flat_map(|k| [k.to_lowercase(), query::canon(k)]).collect()
+}
+
+/// The keys of the stored properties of listed elements, lowercase as a row holds them.
+pub fn listed_stored_keys(m: &Model, rows: &[Row]) -> BTreeSet<String> {
+    let kinds: std::collections::HashSet<&str> = rows.iter().map(|r| key_of(r).table()).collect();
+    sql_rows(m, "SELECT DISTINCT kind, key FROM prop", |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .into_iter()
+        .filter(|(kind, _)| kinds.contains(kind.as_str()))
+        .map(|(_, key)| key.to_lowercase())
+        .collect()
+}
+
+/// The rows `filter` is tested on: with the stored properties only when it can read one.
+pub fn listed_to_test(ed: &Editor, filter: &str, e: &query::Expr) -> Rc<Vec<Row>> {
+    if asks_exterior(Some(filter)) || query::reads_stored(e, &stored_keys(&ed.model)) {
+        listed_for(ed, Some(filter))
+    } else {
+        listed_light(ed)
+    }
+}
+
+/// Copies of light rows with their stored properties, read for these elements only; the order
+/// of a row's properties is that of [`listed`].
+pub fn with_stored(m: &Model, page: &[&Row]) -> Vec<Row> {
+    let mut out: Vec<Row> = page.iter().map(|r| (*r).clone()).collect();
+    let had: Vec<Vec<(String, String)>> = out.iter_mut().map(|r| std::mem::take(&mut r.props)).collect();
+    query::attach_props_at(m, &mut out);
+    for (r, mut had) in out.iter_mut().zip(had) {
+        let head = had.iter().take_while(|p| p.0 == FAMILY_CATEGORY).count();
+        let tail = had.split_off(head);
+        had.append(&mut r.props);
+        had.extend(tail);
+        r.props = had;
+    }
+    out
+}
+
+/// [`file_quantities`] without the rest of the stored properties: only the quantity rows are read.
+fn file_numbers(m: &Model, out: &mut [Row]) {
+    if !out.iter().any(|r| r.cat == "imported" && r.nums.is_empty()) {
+        return;
+    }
+    let had: Vec<usize> = out.iter().map(|r| r.props.len()).collect();
+    let mut cond = "?1 IS NULL AND (key LIKE 'ifc.quantitysets'".to_string();
+    for name in FILE_QUANTITIES.iter().flat_map(|q| q.1) {
+        cond += &format!(" OR key LIKE '%.{name}'");
+    }
+    cond.push(')');
+    query::attach_where(m, out, &cond, None);
+    file_quantities(out);
+    for (r, n) in out.iter_mut().zip(had) {
+        r.props.truncate(n);
+    }
 }
 
 /// Whether a filter text reads `is_external` or `interior`: those need the wall flags, which cost
