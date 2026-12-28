@@ -1385,7 +1385,9 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     let (ids, mut ops): (Vec<i64>, Vec<(f64, f64, f64, f64)>) = db
         .prepare_cached("SELECT along,width,sill,height,id FROM opening WHERE wall=?1 \
              AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
-        .query_map([id], |r| Ok((r.get(4)?, (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))))?
+        .query_map([id], |r| -> rusqlite::Result<(i64, (f64, f64, f64, f64))> {
+            Ok((r.get(4)?, (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        })?
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .unzip();

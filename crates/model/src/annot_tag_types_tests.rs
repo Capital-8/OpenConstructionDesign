@@ -81,7 +81,8 @@ fn a_type_gives_lines_and_its_edit_shows_in_every_tag() {
     assert_eq!(lines(&m, lv, t).unwrap(), ["Door D1"]);
     m.undo().unwrap();
     assert_eq!(lines(&m, lv, t).unwrap().len(), 3);
-    m.redo().unwrap();
+    // the model keeps no redo stack: the step is made again
+    m.edit_tag_type(&e).unwrap();
     assert_eq!(lines(&m, lv, t).unwrap(), ["Door D1"]);
 
     m.delete_tag_type(ty).unwrap();

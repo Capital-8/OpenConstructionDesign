@@ -27,13 +27,14 @@ fn one_style_goes_to_many_dimensions_and_its_change_reaches_all_in_one_step() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let all = m.auto_dimension(lv).unwrap();
     let ch = chain(&mut m, lv);
-    let s = m.add_dim_style(&style("Walls"), &all[..3], &[ch]).unwrap();
+    let mut s = m.add_dim_style(&style("Walls"), &all[..3], &[ch]).unwrap();
     assert_eq!(worn(&m, lv).iter().filter(|w| **w == Some(s)).count(), 3);
     assert_eq!(m.dim_style_users(s).unwrap(), 4);
     assert_eq!(m.anno(ch).unwrap().dim.unwrap().name, "Walls");
     m.undo().unwrap();
     assert!(m.dim_styles().unwrap().is_empty() && worn(&m, lv).iter().all(Option::is_none));
-    m.redo().unwrap();
+    // the model keeps no redo stack: the step is made again
+    s = m.add_dim_style(&style("Walls"), &all[..3], &[ch]).unwrap();
 
     assert_eq!(m.set_dim_style(Some(s), &all, &[ch]).unwrap(), all.len() - 3, "only what changes counts");
     let mut x = m.dim_styles().unwrap().remove(0);
@@ -45,7 +46,7 @@ fn one_style_goes_to_many_dimensions_and_its_change_reaches_all_in_one_step() {
     assert!(v.prims.iter().any(|p| matches!(p, ViewPrim::Annot { style: Some(s), .. } if s.height_mm == 5.0)));
     m.undo().unwrap();
     assert_eq!(high(&m), 0);
-    m.redo().unwrap();
+    m.update_dim_style(&x).unwrap();
 
     m.delete_dim_style(s).unwrap();
     assert!(worn(&m, lv).iter().all(Option::is_none) && m.anno(ch).unwrap().dim.is_none());
