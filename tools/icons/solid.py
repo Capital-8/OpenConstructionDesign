@@ -226,6 +226,7 @@ def draw(name, m, dark):
 def write(root):
     import solid_annotate  # noqa: F401  (registers its drawings)
     import solid_arch  # noqa: F401  (registers its drawings)
+    import solid_erp  # noqa: F401  (registers its drawings)
     import solid_file  # noqa: F401  (registers its drawings)
     import solid_forms  # noqa: F401  (registers its drawings)
     import solid_iso  # noqa: F401  (registers its drawings)
