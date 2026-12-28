@@ -628,6 +628,46 @@ fn merge_keeps_locked_parameter_value() {
 }
 
 #[test]
+fn a_tag_of_the_other_side_keeps_its_own_type() {
+    use crate::{TagCat, TagHost, TagSpec, TagType};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let a = mine.add_tag_type(&TagType::starter(TagCat::Wall, "Mine"), &[]).unwrap();
+    let tag = TagSpec { level: c.level, host: TagHost::Wall(c.walls[0]), offset: (0.0, 1.0), leader: false };
+    let tags = theirs.add_tags(&[tag]).unwrap();
+    let b = theirs.add_tag_type(&TagType::starter(TagCat::Wall, "Theirs"), &tags).unwrap();
+    assert_eq!(a, b, "both new types have one number");
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let sql = "SELECT t.name FROM dim d JOIN tag_type t ON t.id=d.annot_type";
+    assert_eq!(mine.db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap(), "Theirs");
+}
+
+#[test]
+fn a_section_that_goes_takes_its_tags() {
+    let d = Dir::new();
+    let (mut m, _, c) = start(&d);
+    let sec = crate::SectionSpec {
+        kind: crate::ViewKind::Section,
+        name: "S".into(),
+        a: (1.0, -2.0),
+        b: (1.0, 2.0),
+        depth: 5.0,
+        far_clip: false,
+        steps: vec![],
+    };
+    let sec = m.add_view_def(&sec).unwrap();
+    let tag = crate::TagSpec { level: c.level, host: crate::TagHost::Wall(c.walls[0]), offset: (0.0, 1.0), leader: false };
+    let tags = m.add_tags(&[tag.clone(), tag]).unwrap();
+    m.db.execute("UPDATE dim SET annot_view=?1 WHERE id=?2", [sec, tags[0]]).unwrap();
+    let s = tables::load(&m.db, &[]).unwrap();
+    drop_row(&m.db, &s, &mut crate::Snapshots::new(), "view_def", sec).unwrap();
+    assert_eq!(count(&m, "dim"), 1, "the tag of the plan stays");
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();

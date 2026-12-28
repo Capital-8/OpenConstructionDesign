@@ -17,8 +17,9 @@ use super::{MergeCase, MergeReport, Prepared};
 use crate::source::Pick;
 use crate::{Error, Snapshots};
 
-/// Components on a host are deleted with it even though the reference is optional.
-pub(crate) const HOSTED: [(&str, &str); 3] = [
+/// Components on a host, and tags of a section, are deleted with it even though the reference is optional.
+pub(crate) const HOSTED: [(&str, &str); 4] = [
+    ("dim", "annot_view"),
     ("comp", "host_wall"),
     ("comp", "host_slab"),
     ("comp", "host_ceiling"),
