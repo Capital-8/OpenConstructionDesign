@@ -148,7 +148,7 @@ fn describe_category() -> Schema {
 
 fn query_elements() -> Schema {
     obj(vec![
-        ("filter", desc("Filter text; numbers in project units, point decimal (1.5). Quote a level in full: level=\"Floor 3\"; a bare level=3 is the third by elevation", str_())),
+        ("filter", desc("Filter text. Lengths with a unit: width<0.9 m (bare: mm or inch). Room keys: windows, doors. level=\"Floor 3\"; bare level=3: the third up", str_())),
         ("fields", opt(desc("Columns beside ref, type, lvl: name, mark, globalid (IFC, filterable), a number or property; bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of a beam, brace, column or straight solid", arr(str_())))),
         ("limit", opt(int_range(1, 200))),
         ("offset", opt(desc("Rows to skip: the number after @ in next (CLI, MCP)", int_range(0, 1_000_000)))),

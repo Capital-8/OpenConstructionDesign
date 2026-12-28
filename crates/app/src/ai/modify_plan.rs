@@ -877,6 +877,17 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
         ModifyAct::RepeatStorey { count, step, name } => {
             // the panel's Paste to levels: one copy of the storey onto each new level
             let mut base: Option<i64> = None;
+            // the copy of a wall brings its openings: `level="..."` names them too
+            let mut own = Vec::with_capacity(rows.len());
+            for r in rows {
+                let host: Option<i64> = (r.0 == "opening")
+                    .then(|| m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [r.1], |q| q.get(0)).ok())
+                    .flatten();
+                if !host.is_some_and(|w| rows.contains(&("wall", w))) {
+                    own.push(*r);
+                }
+            }
+            let rows = &own[..];
             for (t, id) in rows {
                 let at: i64 = m
                     .sql()

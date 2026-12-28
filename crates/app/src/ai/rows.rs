@@ -210,15 +210,21 @@ fn file_numbers(m: &Model, out: &mut [Row]) {
 pub fn asks_exterior(filter: Option<&str>) -> bool {
     filter.is_some_and(|t| {
         let t = t.to_lowercase();
-        t.contains(IS_EXTERNAL) || t.contains(INTERIOR) || t.contains(FACADE) || t.contains(ORIENTATION) || asks_room(&t)
+        t.contains(IS_EXTERNAL) || t.contains(INTERIOR) || t.contains(FACADE) || t.contains(ORIENTATION)
+            || [ROOM, WINDOWS, DOORS].iter().any(|k| asks_key(&t, k))
     })
 }
 
-/// `room` as a key (`room=204`), not as the category word.
-fn asks_room(t: &str) -> bool {
-    t.match_indices(ROOM).any(|(i, _)| {
+/// Columns whose values are worked out only when asked for.
+pub(super) fn computed(field: &str) -> bool {
+    [IS_EXTERNAL, INTERIOR, FACADE, ORIENTATION, ROOM, WINDOWS, DOORS].contains(&field.to_lowercase().as_str())
+}
+
+/// `key` read as a key (`room=204`), not as the category word.
+fn asks_key(t: &str, key: &str) -> bool {
+    t.match_indices(key).any(|(i, _)| {
         let before_ok = t[..i].chars().next_back().map_or(true, |c| !c.is_alphanumeric() && c != '_');
-        let after = t[i + ROOM.len()..].trim_start();
+        let after = t[i + key.len()..].trim_start();
         before_ok && after.starts_with(['=', '!', '~', ':', '<', '>'])
     })
 }
@@ -688,8 +694,11 @@ fn exterior(m: &Model, out: &mut [Row]) {
 pub const FACADE: &str = "facade";
 pub const ORIENTATION: &str = "orientation";
 pub const ROOM: &str = "room";
+/// How many windows and doors stand on a room's outline.
+pub const WINDOWS: &str = "windows";
+pub const DOORS: &str = "doors";
 /// How far from a room's outline a wall or opening still counts as the room's own.
-const ROOM_REACH: f64 = 0.3;
+pub(super) const ROOM_REACH: f64 = 0.3;
 
 /// Which way the outer face of a wall looks, in plan axes: the chord's normal for a straight
 /// wall, the normal at each point of the arc for a curved one.
@@ -738,14 +747,14 @@ impl Facing {
 /// An arc wall is told apart into segments of this turn when it is given its facades, degrees.
 const ARC_STEP_DEG: f64 = 10.0;
 
-fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
+pub(super) fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64, reach: f64) -> bool {
     rings.iter().any(|ring| {
         (0..ring.len()).any(|i| {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let l2 = dx * dx + dy * dy;
             let t = if l2 < 1e-12 { 0.0 } else { (((x - a.0) * dx + (y - a.1) * dy) / l2).clamp(0.0, 1.0) };
-            (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= ROOM_REACH
+            (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= reach
         })
     })
 }
@@ -800,17 +809,38 @@ fn place(ed: &Editor, out: &mut [Row]) {
     let named: HashMap<i64, (String, String)> =
         out.iter().filter(|r| r.cat == "room").map(|r| (r.id(), (r.mark.clone(), r.name.clone()))).collect();
     let at: HashMap<(&str, i64), &super::qspatial::El> = space.els.iter().map(|e| ((e.cat, e.id), e)).collect();
+    // the axis of a thick wall is farther from the outline than the usual reach
+    let thick: HashMap<i64, f64> = out
+        .iter()
+        .filter(|r| r.cat == "wall")
+        .filter_map(|r| Some((r.id(), r.nums.iter().find(|n| n.0 == "thickness")?.1)))
+        .collect();
+    let mut count: HashMap<i64, (usize, usize)> = HashMap::new();
     for r in out.iter_mut().filter(|r| r.cat != "room") {
         let Some(e) = at.get(&(r.cat, r.id())) else { continue };
         let (cx, cy) = ((e.lo[0] + e.hi[0]) / 2.0, (e.lo[1] + e.hi[1]) / 2.0);
         let on_outline = matches!(r.cat, "wall" | "door" | "window" | "opening");
+        let wall = if r.cat == "wall" { Some(r.id()) } else { hosts.get(&r.id()).filter(|_| on_outline).map(|h| h.0) };
+        let reach = wall.and_then(|w| thick.get(&w)).map_or(ROOM_REACH, |t| ROOM_REACH.max(t / 2.0 + 0.05));
         for room in space.rooms.iter().filter(|q| q.level == e.level) {
-            let hit = super::qspatial::inside_ring(&room.rings, cx, cy) || (on_outline && near_ring(&room.rings, cx, cy));
+            let hit = super::qspatial::inside_ring(&room.rings, cx, cy) || (on_outline && near_ring(&room.rings, cx, cy, reach));
+            if hit {
+                let n = count.entry(room.id).or_default();
+                n.0 += usize::from(r.cat == "window");
+                n.1 += usize::from(r.cat == "door");
+            }
             let Some((num, name)) = named.get(&room.id).filter(|_| hit) else { continue };
             for v in [num, name].into_iter().filter(|v| !v.is_empty()) {
                 r.props.push((ROOM.to_string(), v.clone()));
             }
         }
+    }
+    // a room without an outline is not told to have none
+    let outlined: std::collections::HashSet<i64> = space.rooms.iter().filter(|q| !q.rings.is_empty()).map(|q| q.id).collect();
+    for r in out.iter_mut().filter(|r| r.cat == "room" && outlined.contains(&r.id())) {
+        let n = count.get(&r.id()).copied().unwrap_or_default();
+        r.nums.push((WINDOWS, n.0 as f64));
+        r.nums.push((DOORS, n.1 as f64));
     }
 }
 
@@ -819,8 +849,8 @@ pub const GLOBAL_ID: &str = "globalid";
 
 /// Values the program computes and only adds to the rows: filters read them, nothing sets them.
 /// A name here is there, so a refusal never offers to make a parameter of it.
-pub(crate) const ROW_ONLY: [&str; 11] = [
-    FAMILY_CATEGORY, IS_EXTERNAL, INTERIOR, FACADE, ORIENTATION, ROOM, GLOBAL_ID, "phase", "phase_demolished",
+pub(crate) const ROW_ONLY: [&str; 13] = [
+    FAMILY_CATEGORY, IS_EXTERNAL, INTERIOR, FACADE, ORIENTATION, ROOM, WINDOWS, DOORS, GLOBAL_ID, "phase", "phase_demolished",
     "phase_status", "side",
 ];
 

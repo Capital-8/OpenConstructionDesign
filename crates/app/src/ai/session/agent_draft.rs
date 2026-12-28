@@ -23,6 +23,9 @@ pub(super) const VIEW_GAP: Duration = Duration::from_millis(100);
 /// A large draft's card costs more than `VIEW_GAP`: its gap grows with the cost, up to this.
 const VIEW_GAP_MAX: Duration = ddc_ai::limits::VIEW_GAP_MAX.dur();
 
+/// The draft that holds an undo or redo asked for in the built-in chat.
+pub const CHAT_ACTOR: &str = "AI";
+
 /// What the agent reads with every queued write.
 pub fn queued_note(number: u32) -> String {
     format!("queued in draft #{number}, pending user Apply")
@@ -881,6 +884,26 @@ impl Core {
             ("result", J::String(out.text.clone())),
         ]);
         ToolOutcome { text, ..out }
+    }
+
+    /// The chat's own `undo_step` or `redo_step`: a card of its own, held for the person's Apply.
+    /// `None`: another tool, or a run without a window, where nobody could press Apply.
+    pub(super) fn chat_history(&mut self, name: &str, args: &J) -> Option<ToolOutcome> {
+        if self.windowless || self.hist_open || !matches!(name, "undo_step" | "redo_step") {
+            return None;
+        }
+        let refused = |code, why: &str| Some(CmdError::new(code, why).outcome());
+        if self.scope.is_some() {
+            return refused(ErrorCode::NotAllowed, "not available while the edit is limited to the selection");
+        }
+        if !self.plan.items.is_empty() {
+            return refused(
+                ErrorCode::Conflict,
+                "the plan holds items that are not applied yet: drop_item takes one back; undo_step is for steps already applied",
+            );
+        }
+        let spec = catalog::find(name)?;
+        Some(self.history_request(spec, args, CHAT_ACTOR))
     }
 
     /// The person's ticks: Apply takes only the ticked operations.

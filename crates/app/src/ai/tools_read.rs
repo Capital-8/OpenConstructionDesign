@@ -633,7 +633,9 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
     // a colouring may be by a stored property of any hit
-    let all = if a["color"].as_str().is_some() {
+    let all = if fields.iter().any(|f| rows::computed(f)) {
+        rows::listed_for(&c.ed, Some(rows::FACADE))
+    } else if a["color"].as_str().is_some() {
         rows::listed_for(&c.ed, Some(filter))
     } else {
         rows::listed_to_test(&c.ed, filter, &q.expr)
@@ -681,7 +683,12 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
     c.sets.note_unasked(set, unasked);
-    let cols = columns(&fields);
+    // every room has the type "Room": without its name and number the rows say nothing
+    let shown = match fields.is_empty() && !hits.is_empty() && hits.iter().all(|r| r.cat == "room") {
+        true => vec!["mark".to_string(), "name".to_string()],
+        false => fields,
+    };
+    let cols = columns(&shown);
     let model = &c.ed.model;
     // only the page is completed: a row the filter saw in full has its properties already
     let page: Vec<&Row> = hits.iter().skip(offset).take(limit).copied().collect();
@@ -1394,10 +1401,13 @@ struct Sum {
     concrete: f64,
 }
 
-/// A layer material that is poured or cast concrete (blocks of aerated concrete are masonry).
-fn is_concrete(material: &str) -> bool {
-    let m = material.to_lowercase();
-    (m.contains("concrete") || m.contains("beton") || m.contains("hormig")) && !m.contains("aerated") && !m.contains("autoclaved")
+/// Where poured concrete is expected: a material here that is not counted as concrete is named.
+const STRUCTURE: [&str; 8] = ["wall", "slab", "col", "beam", "iso_footing", "strip_footing", "raft", "stair"];
+
+fn by_volume(sums: BTreeMap<String, f64>) -> Vec<J> {
+    let mut v: Vec<(String, f64)> = sums.into_iter().collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.into_iter().map(|(m, x)| json!({"material": m, "volume": fmt::qty(x)})).collect()
 }
 
 fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1435,7 +1445,8 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         q.volume * d
     };
     let kgs: Vec<f64> = mats.iter().map(&mut kg_of).collect();
-    let cons: Vec<f64> = mats.iter().map(|q| if is_concrete(&q.material) { q.volume } else { 0.0 }).collect();
+    let poured = c.ed.model.concrete_of(mats.iter().map(|q| q.material.as_str())).map_err(|e| e.to_string())?;
+    let cons: Vec<f64> = mats.iter().map(|q| if poured.contains(&q.material) { q.volume } else { 0.0 }).collect();
     let mut groups: BTreeMap<String, Sum> = BTreeMap::new();
     let mut measured: std::collections::HashSet<(&'static str, i64)> =
         std::collections::HashSet::new();
@@ -1553,6 +1564,23 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     }
     o.put("group_by", &json!(group_by));
     o.put("not_measured", &json!(total - measured.len()));
+    let (mut counted, mut left): (BTreeMap<String, f64>, BTreeMap<String, f64>) = Default::default();
+    for q in mats.iter().filter(|q| q.volume > 0.0) {
+        if poured.contains(&q.material) {
+            *counted.entry(q.material.clone()).or_default() += q.volume;
+        } else if STRUCTURE.contains(&q.table) {
+            let name = if q.material.trim().is_empty() { "(no material)" } else { &q.material };
+            *left.entry(name.to_string()).or_default() += q.volume;
+        }
+    }
+    if !counted.is_empty() || !left.is_empty() {
+        o.put("concrete_volume", &fmt::qty(counted.values().sum::<f64>()));
+        o.list_capped("concrete_counted", &by_volume(counted), 1500);
+        if !left.is_empty() {
+            o.list_capped("concrete_not_counted", &by_volume(left), 1500);
+            o.put("concrete_note", &json!("when you give a concrete amount, also name the materials in concrete_not_counted: one of them may be concrete under another name"));
+        }
+    }
     o.list("groups", &list);
     Ok(o.finish().into())
 }

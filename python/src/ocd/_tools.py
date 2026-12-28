@@ -2971,8 +2971,8 @@ class Tools:
         Kind: query; read only: True; registry version 3.
 
         Args:
-            filter: Filter text; numbers in project units, point decimal (1.5). Quote a
-            level in full: level="Floor 3"; a bare level=3 is the third by elevation
+            filter: Filter text. Lengths with a unit: width<0.9 m (bare: mm or inch).
+            Room keys: windows, doors. level="Floor 3"; bare level=3: the third up
             color: Also color the hits on screen by this, as color_by does
             fields: Columns beside ref, type, lvl: name, mark, globalid (IFC,
             filterable), a number or property; bbox {min, max} m; outline of a floor,
@@ -6524,8 +6524,8 @@ class AsyncTools:
         Kind: query; read only: True; registry version 3.
 
         Args:
-            filter: Filter text; numbers in project units, point decimal (1.5). Quote a
-            level in full: level="Floor 3"; a bare level=3 is the third by elevation
+            filter: Filter text. Lengths with a unit: width<0.9 m (bare: mm or inch).
+            Room keys: windows, doors. level="Floor 3"; bare level=3: the third up
             color: Also color the hits on screen by this, as color_by does
             fields: Columns beside ref, type, lvl: name, mark, globalid (IFC,
             filterable), a number or property; bbox {min, max} m; outline of a floor,
