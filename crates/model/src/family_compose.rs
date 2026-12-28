@@ -198,8 +198,28 @@ pub(crate) fn kind_of(q: &J) -> Option<Kind> {
     Kind::parse(t).or_else(|| kind_alias(t).and_then(Kind::parse))
 }
 
-fn category_alias(c: &str) -> Option<&'static str> {
-    Some(match c.trim().to_lowercase().replace([' ', '-'], "_").as_str() {
+/// A category in any letter case, with spaces or hyphens, run together or in the plural.
+fn category_spelled(c: &str) -> Option<&'static str> {
+    let low = c.trim().to_lowercase().replace([' ', '-'], "_");
+    let bare = |s: &str| s.replace('_', "");
+    let same = |w: &str| Category::ALL.into_iter().map(Category::name).find(|n| bare(n) == bare(w));
+    same(&low).or_else(|| low.strip_suffix('s').and_then(same)).or_else(|| category_alias(&low))
+}
+
+fn host_spelled(h: &str) -> Option<&'static str> {
+    let low = h.trim().to_lowercase().replace([' ', '-'], "_");
+    Some(match low.as_str() {
+        "" | "free" | "standalone" | "freestanding" | "free_standing" | "floor_standing" => "none",
+        "slab" => "floor",
+        _ => {
+            let w = ["_hosted", "_mounted", "_based"].into_iter().find_map(|s| low.strip_suffix(s)).unwrap_or(&low);
+            Hosting::parse(w).or_else(|| w.strip_suffix('s').and_then(Hosting::parse))?.name()
+        }
+    })
+}
+
+fn category_alias(low: &str) -> Option<&'static str> {
+    Some(match low {
         "pipe_accessory" | "pipe_accessories" | "pipe_fittings" | "fitting" | "valve" | "valves" | "pipe" => "pipe_fitting",
         "duct_accessory" | "duct_fittings" | "duct" | "damper" => "duct_fitting",
         "mechanical_equipment" | "mechanical" | "machine" | "pump" | "tank" => "equipment",
@@ -278,36 +298,26 @@ const NO_UNIT_FIX: &str = "write it with its unit (\"500mm\") or declare \"unit\
 fn repair_header(o: &mut Map<String, J>, p: &mut Prepared) {
     if let Some(c) = o.get("category").and_then(|c| c.as_str()).map(str::to_string) {
         if Category::parse(&c).is_none() {
-            match category_alias(&c) {
+            match category_spelled(&c) {
                 Some(n) => {
                     o.insert("category".into(), json!(n));
                     p.repairs.push(format!("category {c} read as {n}"));
                 }
-                None => problem(
-                    p,
-                    "/category",
-                    "schema",
-                    format!("unknown category {c}"),
-                    Some("furniture, casework, plumbing, lighting, equipment, air_terminal, electrical, door, window, stairs, structural, pipe_fitting, duct_fitting, generic".into()),
-                ),
+                None => {
+                    let all: Vec<&str> = Category::ALL.into_iter().map(Category::name).collect();
+                    problem(p, "/category", "schema", format!("unknown category {c}"), Some(all.join(", ")))
+                }
             }
         }
     }
     if let Some(h) = o.get("host").and_then(|c| c.as_str()).map(str::to_string) {
         if Hosting::parse(&h).is_none() {
-            let n = match h.trim().to_lowercase().as_str() {
-                "" | "free" | "standalone" | "freestanding" | "free_standing" | "floor_standing" => Some("none"),
-                "walls" | "wall_hosted" => Some("wall"),
-                "ceiling_hosted" | "ceilings" => Some("ceiling"),
-                "floor_hosted" | "floors" | "slab" => Some("floor"),
-                _ => None,
-            };
-            match n {
+            match host_spelled(&h) {
                 Some(n) => {
                     o.insert("host".into(), json!(n));
                     p.repairs.push(format!("host {h} read as {n}"));
                 }
-                None => problem(p, "/host", "schema", format!("unknown host {h}"), Some("none, wall, floor, ceiling or face".into())),
+                None => problem(p, "/host", "schema", format!("unknown host {h}"), Some("none, wall, floor, ceiling or face; a door or a window says so in `category` and stands on host wall".into())),
             }
         }
     }
@@ -1469,6 +1479,7 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     part_names(o, p);
     natural_shapes(o, p);
     bare_numbers(o, unit, p);
+    named_outlines(o, p);
     smooth_defaults(o, p);
     hollow_rounds(o, p);
     fix_case(o, p);
@@ -1505,6 +1516,91 @@ fn natural_shapes(o: &mut Map<String, J>, p: &mut Prepared) {
             }
         }
     }
+}
+
+/// A rect or circle written with named values, as the positional list the grammar keeps. After
+/// `bare_numbers`: every value has its unit by then.
+fn named_outlines(o: &mut Map<String, J>, p: &mut Prepared) {
+    fn walk(v: &mut J, path: String, p: &mut Prepared) {
+        match v {
+            J::Array(a) => a.iter_mut().enumerate().for_each(|(i, x)| walk(x, format!("{path}/{i}"), p)),
+            J::Object(m) => {
+                for (k, x) in m.iter_mut() {
+                    let path = format!("{path}/{k}");
+                    let list = x.as_object().and_then(|n| match k.as_str() {
+                        "rect" => named_rect(n),
+                        "circle" => named_circle(n),
+                        _ => None,
+                    });
+                    match list {
+                        Some(l) => {
+                            p.repairs.push(format!("{path} read as {}", J::from(l.clone())));
+                            *x = J::from(l);
+                        }
+                        None => walk(x, path, p),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for list in ["forms", "symbols"] {
+        for (i, it) in list_mut(o, list).into_iter().flatten().enumerate() {
+            walk(it, format!("/{list}/{i}"), p);
+        }
+    }
+}
+
+fn term(v: &J) -> Option<String> {
+    match v {
+        J::String(s) => Some(s.clone()),
+        J::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+fn is_zero(s: &str) -> bool {
+    s.trim_start_matches('0').chars().all(|c| c.is_ascii_alphabetic()) && s.starts_with('0')
+}
+
+fn plus(a: &str, b: &str) -> String {
+    if is_zero(a) { b.to_string() } else { format!("({a}) + ({b})") }
+}
+
+/// `x, y` the corner the size grows from, or `cx, cy` the middle; nothing else is unambiguous.
+fn named_rect(n: &Map<String, J>) -> Option<Vec<String>> {
+    let get = |k: &str| n.get(k).and_then(term);
+    let (w, d) = (get("width")?, get("depth")?);
+    if n.len() != 4 {
+        return None;
+    }
+    if let (Some(x), Some(y)) = (get("x"), get("y")) {
+        let (x1, y1) = (plus(&x, &w), plus(&y, &d));
+        return Some(vec![x, y, x1, y1]);
+    }
+    let (cx, cy) = (get("cx")?, get("cy")?);
+    let edge = |c: &str, size: &str, sign: &str| match (is_zero(c), sign) {
+        (true, "-") => format!("-(({size}) / 2)"),
+        (true, _) => format!("({size}) / 2"),
+        _ => format!("({c}) {sign} ({size}) / 2"),
+    };
+    Some(vec![edge(&cx, &w, "-"), edge(&cy, &d, "-"), edge(&cx, &w, "+"), edge(&cy, &d, "+")])
+}
+
+/// `radius` or `diameter`, the centre as `cx, cy` or `x, y`, both or neither (then 0, 0).
+fn named_circle(n: &Map<String, J>) -> Option<Vec<String>> {
+    let get = |k: &str| n.get(k).and_then(term);
+    let r = match (get("radius"), get("diameter")) {
+        (Some(r), None) => r,
+        (None, Some(d)) => format!("({d}) / 2"),
+        _ => return None,
+    };
+    let centre = [("cx", "cy"), ("x", "y")].into_iter().find_map(|(a, b)| Some((get(a)?, get(b)?)));
+    if n.len() != if centre.is_some() { 3 } else { 1 } {
+        return None;
+    }
+    let (x, y) = centre.unwrap_or_else(|| ("0mm".into(), "0mm".into()));
+    Some(vec![x, y, r])
 }
 
 /// `{"polar": [6, 0, 0]}` or `{"polar": "6, 0, 0"}` as `polar(6, 0, 0)`. Two keys have no order.

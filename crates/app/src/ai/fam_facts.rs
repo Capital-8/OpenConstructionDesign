@@ -71,15 +71,17 @@ pub fn to_json(f: &Facts, keep: u8) -> J {
     }
     let Some(first) = f.types.iter().find(|t| t.broken.is_none()) else { return o };
     if keep == 0 {
+        let one = first.parts.iter().take(PARTS_LISTED).map(|p| (fmt::text(&p.name), json!(p.one.map(mm))));
+        o["part_sizes"] = J::Object(one.collect());
         return o;
     }
     let row = |p: &PartFact| {
         let [a, b] = p.bx;
-        json!([fmt::text(&p.name), p.copies, mm(a[0]), mm(b[0]), mm(a[1]), mm(b[1]), mm(a[2]), mm(b[2]), litres(p.volume)])
+        json!([fmt::text(&p.name), p.copies, p.one.map(mm), mm(a[0]), mm(b[0]), mm(a[1]), mm(b[1]), mm(a[2]), mm(b[2]), litres(p.volume)])
     };
     o["parts"] = json!({
         "type": fmt::text(&first.name),
-        "cols": "name, copies, x from, x to, y from, y to, z from, z to, litres; copies together, mm",
+        "cols": "name, copies, size of one [x, y, z], x from, x to, y from, y to, z from, z to, litres; mm, from and to cover all copies",
         "rows": first.parts.iter().take(PARTS_LISTED).map(row).collect::<Vec<_>>(),
     });
     if first.parts.len() > PARTS_LISTED {
@@ -269,7 +271,7 @@ mod tests {
         assert!(check.contains("behind the wall") && check.contains("y must be >= 0"), "{}", o.text);
         // types come in the order of their names
         assert_eq!(j["facts"]["types"][1]["size"], json!([600, 300, 30]), "{}", o.text);
-        assert_eq!(j["facts"]["parts"]["rows"][0], json!(["Board", 1, 0, 1200, -300, 0, 1000, 1030, 10.8]), "{}", o.text);
+        assert_eq!(j["facts"]["parts"]["rows"][0], json!(["Board", 1, [1200, 300, 30], 0, 1200, -300, 0, 1000, 1030, 10.8]), "{}", o.text);
         assert_eq!(j["facts"]["parts_changed"]["Small"]["Board"], json!([600, 300, 30]));
         let o = run.call("define_family", &def("0mm", "300mm"));
         let j: J = serde_json::from_str(&o.text).unwrap();

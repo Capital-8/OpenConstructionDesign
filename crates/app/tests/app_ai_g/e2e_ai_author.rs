@@ -238,3 +238,54 @@ fn a_new_type_that_turns_a_body_over_or_leaves_nothing_is_refused() {
     refused(&mut s, "define_family", json!({"title": "c", "family": bad}));
     call(&mut s, "create_type", typed("Again", "Bored block", json!({})));
 }
+
+/// What the answer of `define_family` measured.
+fn facts_of(s: &mut LiveProject, fam: J) -> J {
+    let o = call(s, "define_family", json!({"title": "f", "family": fam}));
+    let v: J = serde_json::from_str(&o).unwrap();
+    assert!(v["facts"].is_object(), "{o}");
+    v["facts"].clone()
+}
+
+#[test]
+fn outlines_by_name_mean_one_thing_and_the_answer_tells_every_size() {
+    let fam = family("Named outlines", "none", &[("W", "length", "1350mm"), ("D", "length", "450mm"), ("Dia", "length", "300mm")], json!([
+        {"name": "Board", "extrude": {"rect": {"x": 0, "y": 0, "width": "W", "depth": "D"}}, "z": [0, 40]},
+        {"name": "Post", "extrude": {"circle": {"cx": "W/2", "cy": "D/2", "diameter": "Dia"}}, "z": [40, 1040]},
+        {"name": "Cap", "extrude": {"rect": {"cx": "W/2", "cy": "D/2", "width": 400, "depth": 400}}, "z": [1040, 1060]}]));
+    let f = facts_of(&mut LiveProject::open(None).unwrap(), fam.clone());
+    assert_eq!(f["types"][0]["size"], json!([1350, 450, 1060]), "{f}");
+    let sizes: Vec<J> = f["parts"]["rows"].as_array().unwrap().iter().map(|r| r[2].clone()).collect();
+    assert_eq!(sizes, [json!([1350, 450, 40]), json!([300, 300, 1000]), json!([400, 400, 20])], "{f}");
+    let mut s = build(fam);
+    is_litres(&mut s, 98.186);
+    change(&mut s, json!({"Dia": "200mm"}), 58.916);
+}
+
+#[test]
+fn a_cut_that_takes_nothing_and_a_loose_part_are_told_at_once() {
+    let fam = family("Loose ends", "none", &[("W", "length", "600mm")], json!([
+        {"name": "Board", "extrude": {"rect": [0, 0, "W", 300]}, "z": [0, 40]},
+        {"name": "Knob", "extrude": {"circle": {"x": 100, "y": 100, "radius": 20}}, "z": [200, 240]},
+        {"name": "Drain", "void": true, "extrude": {"circle": {"radius": 20}}, "z": [500, 600]}]));
+    let check = facts_of(&mut LiveProject::open(None).unwrap(), fam)["check"].to_string();
+    assert!(check.contains("Knob floats") && check.contains("Drain takes nothing"), "{check}");
+}
+
+#[test]
+fn usual_spellings_of_category_and_host_are_read_and_a_refusal_lists_the_choices() {
+    let mut s = LiveProject::open(None).unwrap();
+    let mut fam = family("Spelled", "none", &[("W", "length", "100mm")], json!([{"name": "B", "extrude": {"rect": [0, 0, "W", "W"]}, "z": [0, "W"]}]));
+    fam["category"] = json!("Pipe Fitting");
+    fam["host"] = json!("wall mounted");
+    let o = call(&mut s, "define_family", json!({"title": "s", "family": fam}));
+    assert!(o.contains("read as pipe_fitting") && o.contains("read as wall"), "{o}");
+    fam["name"] = json!("Unspelled");
+    fam["category"] = json!("cable tray");
+    fam["host"] = json!("window");
+    let o = refused(&mut s, "define_family", json!({"title": "s", "family": fam}));
+    assert!(o.contains("pipe_fitting") && o.contains("generic") && o.contains("ceiling") && o.contains("host wall"), "{o}");
+    let by_size = family("Sized", "none", &[("W", "length", "100mm")], json!([{"name": "B", "extrude": {"rect": {"width": "W", "depth": "W"}}, "z": [0, "W"]}]));
+    let o = refused(&mut s, "define_family", json!({"title": "s", "family": by_size}));
+    assert!(o.contains("two opposite corners") && o.contains("cx, cy, width, depth"), "{o}");
+}
