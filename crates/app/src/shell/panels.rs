@@ -1719,7 +1719,7 @@ impl EditorApp {
             parked,
         );
         #[cfg(not(target_arch = "wasm32"))]
-        std::thread::spawn(move || drop(old));
+        let _ = crate::jobs::spawn_or_later("drop-old-project", move || drop(old), |_| {});
         #[cfg(target_arch = "wasm32")]
         drop(old);
     }
