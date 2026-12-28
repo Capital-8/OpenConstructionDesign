@@ -119,7 +119,7 @@
  "dlg.dw.row.door": "drzwi {w} mm{fam}",
  "dlg.dw.row.window": "okno {w} mm{fam}",
  "dlg.dw.row.room": "pomieszczenie {num} {name} ({a} m²)",
- "dlg.dw.row.grid": "siatka {name}",
+ "dlg.dw.row.grid": "oś {name}",
  "dlg.dw.row.col_round": "słup Ø{d}",
  "dlg.dw.row.col_rect": "słup {b}×{h}",
  "dlg.dw.click_hint": "Kliknij element w rzucie, aby go zaakceptować lub odrzucić.",
@@ -157,6 +157,6 @@
  "dlg.dw.class.doors": "Drzwi",
  "dlg.dw.class.windows": "Okna",
  "dlg.dw.class.rooms": "Pomieszczenia",
- "dlg.dw.class.grids": "Siatki",
+ "dlg.dw.class.grids": "Osie konstrukcyjne",
  "dlg.dw.class.columns": "Słupy"
 }

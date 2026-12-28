@@ -25,7 +25,7 @@
  "pens.col.dim_text": "Tekst wymiarów",
  "pens.col.dim_text.tip": "Wysokość wartości wymiarów, mm na papierze",
  "pens.col.grid_text": "Tekst siatki",
- "pens.col.grid_text.tip": "Wysokość nazw linii siatki, mm na papierze",
+ "pens.col.grid_text.tip": "Wysokość nazw osi konstrukcyjnej, mm na papierze",
  "pens.row.add": "Dodaj wiersz",
  "pens.row.add.tip": "Dodaje zakres skal przed ostatnim wierszem",
  "pens.row.add.full": "Zestaw piór może mieć najwyżej {max} wierszy",

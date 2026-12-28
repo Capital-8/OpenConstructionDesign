@@ -1,10 +1,14 @@
 {
  "faults.errors": {
   "one": "Błąd w modelu: #. Kliknij, aby go pokazać.",
+  "few": "Błędy w modelu: #. Kliknij, aby zobaczyć listę.",
+  "many": "Błędy w modelu: #. Kliknij, aby zobaczyć listę.",
   "other": "Błędy w modelu: #. Kliknij, aby zobaczyć listę."
  },
  "faults.warnings": {
   "one": "Ostrzeżenie w modelu: #. Kliknij, aby je pokazać.",
+  "few": "Ostrzeżenia w modelu: #. Kliknij, aby zobaczyć listę.",
+  "many": "Ostrzeżenia w modelu: #. Kliknij, aby zobaczyć listę.",
   "other": "Ostrzeżenia w modelu: #. Kliknij, aby zobaczyć listę."
  },
  "faults.none": "Brak błędów i ostrzeżeń.",
@@ -12,7 +16,7 @@
  "faults.cat.slab": "Płyta",
  "faults.cat.opening": "Otwór",
  "faults.cat.curtain_wall": "Ściana osłonowa",
- "faults.cat.ramp": "Rampa",
+ "faults.cat.ramp": "Pochylnia",
  "faults.cat.zone": "Strefa",
  "faults.cat.model_data": "Dane pliku",
  "faults.data_nonfinite": "Nieskończona liczba w tabeli {table}, wiersz {row}. Plik może być uszkodzony.",

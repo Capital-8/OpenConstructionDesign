@@ -1,58 +1,84 @@
 {
  "del.k.door": {
   "one": "# drzwi",
-  "other": "Drzwi: #"
+  "few": "# drzwi",
+  "many": "# drzwi",
+  "other": "# drzwi"
  },
  "del.k.window": {
   "one": "# okno",
-  "other": "Okna: #"
+  "few": "# okna",
+  "many": "# okien",
+  "other": "# okien"
  },
  "del.k.opening": {
   "one": "# otwór",
-  "other": "Otwory: #"
+  "few": "# otwory",
+  "many": "# otworów",
+  "other": "# otworów"
  },
  "del.k.comp": {
-  "one": "# zagnieżdżony komponent",
-  "other": "Zagnieżdżone komponenty: #"
+  "one": "# osadzony komponent",
+  "few": "# osadzone komponenty",
+  "many": "# osadzonych komponentów",
+  "other": "# osadzonych komponentów"
  },
  "del.k.rebar": {
   "one": "# zestaw zbrojenia",
-  "other": "Zestawy zbrojenia: #"
+  "few": "# zestawy zbrojenia",
+  "many": "# zestawów zbrojenia",
+  "other": "# zestawów zbrojenia"
  },
  "del.k.port": {
-  "one": "# zagnieżdżony port MEP",
-  "other": "Zagnieżdżone porty MEP: #"
+  "one": "# osadzony port MEP",
+  "few": "# osadzone porty MEP",
+  "many": "# osadzonych portów MEP",
+  "other": "# osadzonych portów MEP"
  },
  "del.k.joist": {
   "one": "# belka",
-  "other": "Belki: #"
+  "few": "# belki",
+  "many": "# belek",
+  "other": "# belek"
  },
  "del.k.railing": {
   "one": "# balustrada",
-  "other": "Balustrady: #"
+  "few": "# balustrady",
+  "many": "# balustrad",
+  "other": "# balustrad"
  },
  "del.k.tag": {
-  "one": "# znacznik",
-  "other": "Znaczniki: #"
+  "one": "# etykieta",
+  "few": "# etykiety",
+  "many": "# etykiet",
+  "other": "# etykiet"
  },
  "del.k.dim": {
   "one": "# wymiar (odłączony)",
-  "other": "Wymiary (odłączone): #"
+  "few": "# wymiary (odłączone)",
+  "many": "# wymiarów (odłączonych)",
+  "other": "# wymiarów (odłączonych)"
  },
  "del.also": "Dotyczy także: {list}",
  "del.rooms": {
   "one": "# pomieszczenie traci ścianę graniczną",
-  "other": "Pomieszczenia tracą ścianę graniczną: #"
+  "few": "# pomieszczenia tracą ścianę graniczną",
+  "many": "# pomieszczeń traci ścianę graniczną",
+  "other": "# pomieszczeń traci ścianę graniczną"
  },
  "del.cancelled": "Usuwanie anulowane, nic nie zmieniono",
  "del.confirm.title": "Usuń wraz z zależnościami",
  "del.confirm.lead": {
   "one": "# zaznaczony element zabiera ze sobą:",
-  "other": "Zaznaczenie (#) zabiera ze sobą:"
+  "few": "# zaznaczone elementy zabierają ze sobą:",
+  "many": "# zaznaczonych elementów zabiera ze sobą:",
+  "other": "# zaznaczonych elementów zabiera ze sobą:"
  },
  "del.confirm.levels": {
   "one": "# z nich jest na innym poziomie",
-  "other": "Na innych poziomach: #"
+  "few": "# z nich są na innych poziomach",
+  "many": "# z nich jest na innych poziomach",
+  "other": "# z nich jest na innych poziomach"
  },
  "del.confirm.all": "Usuń wszystko",
  "del.confirm.cancel": "Anuluj"
