@@ -312,6 +312,8 @@ pub fn on_swap(a: &mut EditorApp) {
                 a.plan.center = v2(v.cx, v.cy);
                 a.plan.scale = v.scale;
             } else {
+                // the kept camera is measured from this level, not from the one shown before
+                a.view.rebase(a.ed.elevation);
                 show_3d(a, v.cam);
             }
         }
@@ -467,6 +469,28 @@ mod tests {
         assert_eq!([c.target.x, c.target.y, c.target.z], [4.0, 5.0, 6.0]);
         assert_eq!((c.yaw, c.distance, c.fov_y, c.ortho), (1.1, 77.0, 0.9, true));
         assert!((c.pitch - 0.3).abs() < 1e-6);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The project shown before stood on another elevation: the kept camera is not moved by it.
+    #[test]
+    fn a_kept_camera_does_not_follow_the_level_of_the_project_before() {
+        let d = scratch("reopen_level");
+        let p = d.join("a.ddc");
+        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        a.ed.save_project_as(&p).unwrap();
+        a.open.views = store(vec![]);
+        a.view3d = true;
+        a.view.camera.target.z = 6.0;
+        let key = p.to_string_lossy().into_owned();
+        assert!(a.open.views.put(&key, current(&a)));
+        let here = a.ed.elevation;
+        a.view.nav.elevation = Some(here + 9.0);
+        crate::project_ui::after_swap(&mut a);
+        a.prepare_3d(None, &crate::ui_kit::light());
+        assert!(a.view3d);
+        assert_eq!(a.view.camera.target.z, 6.0, "moved by the levels of the other project");
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
     }

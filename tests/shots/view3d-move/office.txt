@@ -1,0 +1,23 @@
+# A bigger building close by and from far away: coplanar faces, edges and what the far distance keeps.
+size 1280x800
+sample-demo office
+run view.3d
+wait 4
+run view.zoom_fit
+frames 10
+shot fit.png
+zoom 6
+frames 10
+shot near.png
+zoom 0.02
+frames 10
+shot far.png
+run view.zoom_fit
+frames 6
+run view.projection
+zoom 0.1
+frames 10
+shot parallel_far.png
+zoom 60
+frames 10
+shot parallel_near.png
