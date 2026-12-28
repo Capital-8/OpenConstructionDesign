@@ -631,6 +631,7 @@ fn view_of(app: &EditorApp) -> ViewCtx {
         cut: Some(app.view.clip()).filter(|c| !c.is_none()),
         underlays: super::view_tools::underlays(app),
         project: app.ed.project.path().map(std::path::Path::to_path_buf),
+        part: crate::dependent_ui::shown(app),
         ..ViewCtx::default()
     }
 }

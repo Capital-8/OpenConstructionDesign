@@ -357,6 +357,7 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
         return;
     }
     let keep = ed.level;
+    let _open = crate::dependent_ui::Keep::new();
     let span = ddc_model::perf::span("preview.rows");
     if ed.reload().is_err() {
         return;
