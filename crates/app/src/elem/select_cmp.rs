@@ -35,7 +35,7 @@ fn cmp_make() {
         face_of: vec![0; 4],
     };
     let (positions, indices) = ddc_model::mesh_blobs(&mesh);
-    m.batch_walls("cmp_meshes", |db| {
+    m.batch_walls("wall_import_test", |db| {
         for i in 0..10_000 {
             db.execute(
                 "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,'Pump',?2,?3,?4)",
