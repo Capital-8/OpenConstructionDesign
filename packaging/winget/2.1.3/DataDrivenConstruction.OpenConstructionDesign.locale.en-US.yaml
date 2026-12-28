@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+PackageIdentifier: DataDrivenConstruction.OpenConstructionDesign
+PackageVersion: 2.1.3
+PackageLocale: en-US
+Publisher: DataDrivenConstruction UG (haftungsbeschränkt)
+PublisherUrl: https://openconstructiondesign.com
+PublisherSupportUrl: https://github.com/datadrivenconstruction/OpenConstructionDesign/issues
+Author: Artem Boiko
+PackageName: OpenConstructionDesign
+PackageUrl: https://openconstructiondesign.com
+License: AGPL-3.0-only
+LicenseUrl: https://github.com/datadrivenconstruction/OpenConstructionDesign/blob/main/LICENSE
+ShortDescription: Free, open-source CAD-BIM editor that you and your AI agent use. IFC in and out, desktop and CLI.
+Tags:
+  - bim
+  - cad
+  - ifc
+  - architecture
+  - construction
+ReleaseNotesUrl: https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v2.1.3
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

@@ -1,0 +1,29 @@
+{
+  "manifest_version": "0.3",
+  "name": "openconstructiondesign",
+  "display_name": "OpenConstructionDesign",
+  "version": "{{VERSION}}",
+  "description": "CAD-BIM editor your AI agent can drive: read and change building models, export IFC.",
+  "long_description": "Connects your AI agent to OpenConstructionDesign. With the editor open (and its MCP server turned on) changes arrive as a draft that you apply or reject. Without the editor, the agent works on a project file and saves the result as a new file.",
+  "author": { "name": "DataDrivenConstruction UG (haftungsbeschränkt)", "url": "https://openconstructiondesign.com" },
+  "repository": { "type": "git", "url": "https://github.com/datadrivenconstruction/OpenConstructionDesign" },
+  "homepage": "https://openconstructiondesign.com",
+  "documentation": "https://github.com/datadrivenconstruction/OpenConstructionDesign/blob/main/docs/user/ai-assistant.md",
+  "support": "https://github.com/datadrivenconstruction/OpenConstructionDesign/issues",
+  "license": "AGPL-3.0-only",
+  "keywords": ["bim", "cad", "ifc", "construction", "architecture"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/{{BINARY}}",
+    "mcp_config": {
+      "command": "${__dirname}/server/{{BINARY}}",
+      "args": ["mcp", "stdio", "--compact"]
+    }
+  },
+  "tools": [
+    { "name": "connection_status", "description": "Checks the connection to the editor and says what to do next." },
+    { "name": "open_project_file", "description": "Opens or creates a project file and switches to the full tool list, without the editor window." }
+  ],
+  "tools_generated": true,
+  "compatibility": { "platforms": ["{{PLATFORM}}"] }
+}
