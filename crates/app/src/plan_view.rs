@@ -1208,7 +1208,7 @@ impl PlanView {
                         .request_repaint_after(std::time::Duration::from_secs_f64(left));
                 } else if let (true, Some(s)) = (self.htip.visible(now, busy), hot) {
                     let cat = crate::selection::category(ed, s);
-                    let key = format!("flt.cat.{cat}");
+                    let key = crate::selection::category_label_key(cat);
                     let name = crate::tr(&key, &[]);
                     let name = if name == key { cat.to_string() } else { name };
                     let text = crate::plan_hovertip::tip_text(

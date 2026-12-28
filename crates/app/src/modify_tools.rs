@@ -922,7 +922,7 @@ impl ModTool {
             let n = if matches!(s, Sel::Panel(..)) {
                 crate::tr("elem.panel", &[])
             } else {
-                crate::tr(&format!("selcat.{}", selection::category(ed, s)), &[])
+                crate::tr(&selection::category_label_key(selection::category(ed, s)), &[])
             };
             if !names.contains(&n) {
                 names.push(n);
@@ -2378,7 +2378,7 @@ impl Lane {
             let rows: Vec<sel_panels::CatRow> = counts
                 .iter()
                 .map(|(c, n)| sel_panels::CatRow {
-                    label: lb.t(&format!("flt.cat.{c}")),
+                    label: crate::tr(&crate::selection::category_label_key(c), &[]),
                     count: n.to_string(),
                     on: self.filter_keep.contains(c),
                 })
