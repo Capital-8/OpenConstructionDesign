@@ -78,6 +78,13 @@ on:
       sections_before:
         description: full commit measured in turn with this one on the same machine (with sections)
         default: ""
+      reopen:
+        description: only the memory held after each of 20 rounds of opening and closing a project
+        type: boolean
+        default: false
+      reopen_before:
+        description: full commit measured after this one on the same machine (with reopen)
+        default: ""
   workflow_call:
 permissions:
   contents: read
@@ -88,7 +95,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.reopen }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -235,13 +242,59 @@ jobs:
             done
           done
 
+  reopen:
+    name: memory of a project opened 20 times (${{ matrix.os }})
+    if: ${{ inputs.reopen == true }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - name: 20 rounds of one file, 20 of two files in turn
+        env:
+          BEFORE: ${{ inputs.reopen_before }}
+          DDC_BIG_ROUNDS: "20"
+        run: |
+          fail=0
+          rounds() {
+            for same in 1 0; do
+              DDC_BIG_SAME=$same cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_reopened 2>&1 | grep -E "BIG reopen|meshes|test result|panicked|^error|^ +-->" | sed "s/^/$1 same=$same: /"
+              test ${PIPESTATUS[0]} -eq 0 || fail=1
+            done
+          }
+          rounds after
+          # the earlier commit with this commit's measuring test, so both are read the same way
+          if [ -n "$BEFORE" ]; then
+            here=$(git rev-parse HEAD)
+            git fetch -q --depth 1 origin "$BEFORE"
+            git checkout -q "$BEFORE"
+            git checkout -q "$here" -- crates/app/src/elem/big_model.rs
+            after=$fail; rounds before; fail=$after
+          fi
+          test $fail -eq 0
+
   # Synthetic office models of 100k and 250k elements: open, first frame, plan regeneration,
   # selection, memory, IFC export (crates/app elem/scale_budget.rs) and, where an adapter exists,
   # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections && !inputs.reopen }}
     strategy:
       fail-fast: false
       matrix:
