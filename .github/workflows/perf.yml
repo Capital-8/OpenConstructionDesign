@@ -273,8 +273,7 @@ jobs:
           fail=0
           rounds() {
             for same in 1 0; do
-              DDC_BIG_SAME=$same cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_reopened 2>&1 | grep -E "BIG reopen|meshes|test result|panicked|^error|^ +-->" | sed "s/^/$1 same=$same: /"
-              test ${PIPESTATUS[0]} -eq 0 || fail=1
+              DDC_BIG_SAME=$same cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_reopened 2>&1 | grep -E "BIG reopen|meshes|test result|panicked|^error|^ +-->" | sed "s/^/$1 same=$same: /" || fail=1
             done
           }
           rounds after
