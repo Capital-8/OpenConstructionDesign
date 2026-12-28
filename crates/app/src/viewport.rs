@@ -438,7 +438,7 @@ impl Viewport {
             let b = tl.active_box(scene, f);
             self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.clip().box_bounds().as_ref()).cam;
         }
-        let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
+        let fit = fit_key(ui, &resp)
             || resp.double_clicked_by(PointerButton::Middle);
         let shown = scene.focus.or(scene.bounds);
         if std::mem::take(&mut self.fit_rebase) {
@@ -1097,6 +1097,13 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
 }
 
+/// F over the view fits it, unless a field, button or window has the keyboard.
+fn fit_key(ui: &egui::Ui, resp: &egui::Response) -> bool {
+    resp.hovered()
+        && ui.input(|i| i.modifiers.is_none() && i.key_pressed(egui::Key::F))
+        && crate::nav_keys::keyboard_free(ui.ctx(), Some(resp.id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1186,6 +1193,40 @@ mod tests {
         cam.orbit(30.0, 0.0);
         assert!(!auto_fit_due(true, last, &cam, Some(all)), "the user moved the camera: it stays");
         assert!(!auto_fit_due(true, None, &cam, Some(all)), "a restored view stays");
+    }
+
+    #[test]
+    fn f_typed_into_a_field_does_not_fit_the_view() {
+        for typing in [false, true] {
+            let ctx = egui::Context::default();
+            let mut text = String::new();
+            let mut fit = false;
+            for frame in 0..3 {
+                let mut events = vec![egui::Event::PointerMoved(Pos2::new(100.0, 200.0))];
+                if frame == 2 {
+                    events.push(egui::Event::Key {
+                        key: egui::Key::F,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
+                let screen = egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 400.0));
+                let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let _ = ctx.run(raw, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let field = ui.text_edit_singleline(&mut text);
+                        if typing {
+                            field.request_focus();
+                        }
+                        let (_, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+                        fit |= fit_key(ui, &resp);
+                    });
+                });
+            }
+            assert_eq!(fit, !typing, "typing {typing}");
+        }
     }
 
     #[test]
