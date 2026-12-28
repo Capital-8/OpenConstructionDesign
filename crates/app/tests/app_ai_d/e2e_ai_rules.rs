@@ -259,7 +259,7 @@ fn a_refused_brief_keeps_its_why_not_and_the_context_lists_projects() {
 #[test]
 fn a_revised_project_keeps_the_norm_values_it_was_generated_with() {
     let mut ed = editor();
-    let norms = json!({"mep.hvac.oa_person": {"value": 25.2, "cite": "stored"}});
+    let norms = json!({"mep.hvac.oa_person": {"value": 27.0, "cite": "stored"}});
     let spec = json!({"typology": "office", "floors": 2, "norms": norms});
     let done = || vec![Script::Text("done".to_string())];
     let provider = ScriptedProvider::new(vec![
