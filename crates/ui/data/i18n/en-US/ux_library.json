@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} of {total}",
  "ux_library.load_cancel_tip": "Stop reading the file; nothing is added",
  "ux_library.load_cancelled": "Reading {file} was cancelled. Nothing was added.",
- "ux_library.err_inside_out": "{form}: with these values it turns inside out ({from} mm → {to} mm). Nothing was changed."
+ "ux_library.err_inside_out": "{form}: with these values it turns inside out ({from} mm → {to} mm). Nothing was changed.",
+ "ux_library.err_nothing_left": "{form}: with these values the cuts leave nothing of the body. Nothing was changed."
 }

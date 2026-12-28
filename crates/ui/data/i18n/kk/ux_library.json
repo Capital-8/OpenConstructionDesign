@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",
  "ux_library.load_cancel_tip": "Файлды оқуды тоқтату; ештеңе қосылмайды",
  "ux_library.load_cancelled": "{file} оқу тоқтатылды. Ештеңе қосылмады.",
- "ux_library.err_inside_out": "{form}: бұл мәндермен дене ішкі жағымен сыртқа аударылады ({from} мм → {to} мм). Ештеңе өзгертілмеді."
+ "ux_library.err_inside_out": "{form}: бұл мәндермен дене ішкі жағымен сыртқа аударылады ({from} мм → {to} мм). Ештеңе өзгертілмеді.",
+ "ux_library.err_nothing_left": "{form}: бұл мәндермен ойықтар денеден ештеңе қалдырмайды. Ештеңе өзгертілмеді."
 }

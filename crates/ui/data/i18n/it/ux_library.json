@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} di {total}",
  "ux_library.load_cancel_tip": "Interrompi la lettura del file; non viene aggiunto nulla",
  "ux_library.load_cancelled": "Lettura di {file} annullata. Non è stato aggiunto nulla.",
- "ux_library.err_inside_out": "{form}: con questi valori il solido si rivolta ({from} mm → {to} mm). Non è stato modificato nulla."
+ "ux_library.err_inside_out": "{form}: con questi valori il solido si rivolta ({from} mm → {to} mm). Non è stato modificato nulla.",
+ "ux_library.err_nothing_left": "{form}: con questi valori i tagli non lasciano nulla del solido. Non è stato modificato nulla."
 }

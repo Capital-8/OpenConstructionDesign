@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",
  "ux_library.load_cancel_tip": "파일 읽기를 중지합니다. 아무것도 추가되지 않습니다",
  "ux_library.load_cancelled": "{file} 읽기가 취소되었습니다. 아무것도 추가되지 않았습니다.",
- "ux_library.err_inside_out": "{form}: 이 값에서는 형상이 뒤집힙니다({from} mm → {to} mm). 아무것도 변경되지 않았습니다."
+ "ux_library.err_inside_out": "{form}: 이 값에서는 형상이 뒤집힙니다({from} mm → {to} mm). 아무것도 변경되지 않았습니다.",
+ "ux_library.err_nothing_left": "{form}: 이 값에서는 절단 후 형상이 남지 않습니다. 아무것도 변경되지 않았습니다."
 }

@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",
  "ux_library.load_cancel_tip": "Dừng đọc tệp; không thêm gì",
  "ux_library.load_cancelled": "Đã hủy đọc {file}. Không có gì được thêm.",
- "ux_library.err_inside_out": "{form}: với các giá trị này khối bị lộn trong ra ngoài ({from} mm → {to} mm). Không có gì thay đổi."
+ "ux_library.err_inside_out": "{form}: với các giá trị này khối bị lộn trong ra ngoài ({from} mm → {to} mm). Không có gì thay đổi.",
+ "ux_library.err_nothing_left": "{form}: với các giá trị này các phần cắt không để lại gì của khối. Không có gì thay đổi."
 }
