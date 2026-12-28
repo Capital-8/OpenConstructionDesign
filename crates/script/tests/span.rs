@@ -270,6 +270,39 @@ fn stadium_roof_has_trusses_columns_back_stays_and_a_seating_bowl() {
     assert!((num(&r, "ratio") - 4.0).abs() < 1e-9);
 }
 
+/// Prints what the check of the last block call says, as `W line` and `N line`.
+const SAID: &str = "
+for _, l in ipairs(info.check.why) do print('W ' .. l) end
+for _, l in ipairs(info.check.notes) do print('N ' .. l) end
+";
+
+/// A ramp 1.9 m high at 1:10 has no piers: each girder is one simple span of 19 m with a load P of
+/// 5 kN/m2 x 9.5 m x 2 m = 95 kN in the middle. I 400x200 (web 10, flanges 16) has I = 2.77595e-4 m4,
+/// so P L^3 / 48 E I = 232.9 mm, over cos(slope) = 234.0 mm, against 20 m / 400 = 50 mm.
+#[test]
+fn a_ramp_is_calculated_with_the_given_girder_and_counts_in_the_verdict() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'girder', span = 6, bays = 2, width = 4, deck_z = 1.9, ramp_slope = 0.1, girder = 'I 400x200'}}\n{PROBE}{SAID}"
+    ));
+    let line = r.log.iter().find(|l| l.starts_with("W ramps:")).unwrap_or_else(|| panic!("{:?}", r.log));
+    let defl: f64 = line.split("deflection ").nth(1).and_then(|s| s.split(' ').next()).unwrap().parse().unwrap();
+    assert!((defl - 234.0).abs() <= 2.0, "{line}");
+    assert!(line.contains(" of 50 mm"), "{line}");
+    assert!(num(&r, "util") <= 0.95 && num(&r, "defl") <= num(&r, "limit"), "the span itself holds: {:?}", r.log);
+    assert_eq!(num(&r, "ok"), 0.0, "{:?}", r.log);
+    assert!(r.log.iter().any(|l| l.starts_with("N approach ramps: ")), "{:?}", r.log);
+}
+
+/// One chord profile fixes both layers, so both are checked with it.
+#[test]
+fn a_space_frame_with_only_the_chord_given_checks_the_bottom_layer_too() {
+    let r = ok(&format!(
+        "local g, info = space_frame{{nx = 6, ny = 6, bay = 3, height = 8, chord = 'CHS 168.3x10'}}\n{PROBE}{SAID}"
+    ));
+    assert!(!r.log.iter().any(|l| l.contains("was not checked")), "{:?}", r.log);
+    assert!(r.log.iter().any(|l| l.starts_with("W bottom: given by the script (ratio ")), "{:?}", r.log);
+}
+
 #[test]
 fn the_long_span_recipes_build_clean_and_check() {
     for name in ["tied_arch_bridge", "hangar_space_frame", "stadium_roof", "truss_footbridge", "cable_stayed_footbridge", "space_frame_hall"] {
