@@ -1,7 +1,7 @@
 {
  "clip.why.nothing": "No se pegó nada",
  "clip.why.no_level": "Los ejes y planos de referencia no tienen nivel: ya cruzan todas las plantas",
- "clip.why.rooms": "Una zona es una lista de locales: copie los locales junto con ella",
+ "clip.why.rooms": "Una zona es una lista de espacios: copie los espacios junto con ella",
  "clip.why.height": "No se conoce la altura del terreno: cópielo de nuevo",
  "clip.why.rebar": "Las barras viven en su anfitrión: copie el anfitrión con ellas o muévalas con «Otro elemento…»",
  "clip.why.axis": "Un eje analítico sigue a su elemento: copie el elemento",

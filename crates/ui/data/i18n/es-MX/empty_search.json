@@ -1,6 +1,6 @@
 {
  "empty.browser_search.title": "No se ha encontrado nada",
- "empty.browser_search.hint": "Ninguna vista, nivel, tipo o local coincide con esta búsqueda.",
+ "empty.browser_search.hint": "Ninguna vista, nivel, tipo o espacio coincide con esta búsqueda.",
  "empty.browser_search.action": "Borrar búsqueda",
  "empty.xl_filtered.title": "Ninguna entrada coincide con los filtros",
  "empty.xl_filtered.hint": "Active más tipos, elija otra hoja o cambie el texto de búsqueda.",
