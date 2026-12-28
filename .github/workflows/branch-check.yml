@@ -742,7 +742,7 @@ jobs:
           retention-days: 7
 
   linux-release-accept:
-    name: accept published Linux ${{ matrix.arch }}
+    name: accept published ${{ matrix.name }}
     if: ${{ inputs.accept_release && !inputs.compile_only }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -750,25 +750,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {arch: x64, os: ubuntu-22.04}
-          - {arch: arm64, os: ubuntu-22.04-arm}
+          - {name: Linux x64, arch: x64, os: ubuntu-22.04}
+          - {name: Linux arm64, arch: arm64, os: ubuntu-22.04-arm}
+          - {name: macOS arm64, arch: arm64, os: macos-latest}
+          - {name: macOS x64, arch: x64, os: macos-15-intel}
     steps:
       - uses: actions/checkout@v4
-      - name: graphics driver
+      - name: graphics driver and screen tools
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1
-      - name: acceptance of the published package
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri libfontconfig1 libxkbcommon-x11-0 xvfb imagemagick
+      - name: published files of the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.accept_release }}
-        run: |
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "*-linux-${{ matrix.arch }}*.tar.gz" -D pkg
-          ACCEPT_OUT=accept-out sh packaging/linux/accept.sh pkg/*.tar.gz
+        run: sh packaging/release_accept.sh "$TAG" ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux-release-accept-${{ matrix.arch }}
+          name: release-accept-${{ matrix.os }}
           path: accept-out
           if-no-files-found: ignore
           retention-days: 7
