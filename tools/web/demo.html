@@ -210,7 +210,10 @@
     // no key ever reaches a web page: the assistant answers with how to use AI in the desktop version
     ed.set_ai_host(() => Promise.resolve(JSON.stringify({ bridge: "ddc-web-bridge/1", text: `${t.ai} ${RELEASES}`, finish: "stop" })));
     enter(3); await paint();
-    ed.load_model(new Uint8Array(await model));
+    ed.read_model(new Uint8Array(await model));
+    await paint();
+    ed.show_model();
+    await paint();
     ed.set_project_name(t.name);
     // a bundle of another version may lack the file: the editor starts all the same
     const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await device;

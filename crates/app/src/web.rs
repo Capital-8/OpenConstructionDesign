@@ -271,13 +271,15 @@ pub fn example_editor() -> Result<Editor, String> {
 pub struct WebEditor {
     runner: eframe::WebRunner,
     host: Rc<RefCell<Host>>,
+    /// Read by `read_model`, not yet shown.
+    read: RefCell<Option<Model>>,
 }
 
 #[wasm_bindgen]
 impl WebEditor {
     #[wasm_bindgen(constructor)]
     pub fn new() -> WebEditor {
-        WebEditor { runner: eframe::WebRunner::new(), host: Default::default() }
+        WebEditor { runner: eframe::WebRunner::new(), host: Default::default(), read: Default::default() }
     }
 
     /// Starts on the canvas `canvas_id` with an empty model or the DE example (`example`).
@@ -467,6 +469,18 @@ impl WebEditor {
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
         let m = Model::from_bytes(bytes).map_err(err)?;
+        self.adopt(m)
+    }
+
+    /// `load_model` in two calls, so the page answers between reading the file and showing it.
+    pub fn read_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
+        *self.read.borrow_mut() = Some(Model::from_bytes(bytes).map_err(err)?);
+        Ok(())
+    }
+
+    /// Shows the model of the last `read_model`.
+    pub fn show_model(&self) -> Result<(), JsValue> {
+        let m = self.read.borrow_mut().take().ok_or_else(|| err("no model was read"))?;
         self.adopt(m)
     }
 

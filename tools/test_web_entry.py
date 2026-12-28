@@ -606,8 +606,13 @@ class WebDemo(unittest.TestCase):
         out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html")],
                              capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
         run = json.loads(out)
-        self.assertEqual(run["log"], ["i18n/ar.json", "fonts/NotoSansArabic.ttf", "shown"])
+        self.assertEqual([x for x in run["log"] if x != "frame between"], ["i18n/ar.json", "fonts/NotoSansArabic.ttf", "shown"])
         self.assertEqual(run["fetched"].count("manifest.json"), 1)
+
+    def test_the_page_draws_a_frame_between_reading_the_sample_and_showing_it(self):
+        out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html")],
+                             capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
+        self.assertIn("frame between", json.loads(out)["log"])
 
     def test_a_bundle_without_the_device_rule_still_starts(self):
         for touch in ([], ["touch"]):
