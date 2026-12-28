@@ -97,5 +97,16 @@
  "erp_revs.buy.same": "ปริมาณคงเดิม",
  "erp_el.no_price": "องค์ประกอบที่ไม่มีราคา: {n}",
  "erp_el.other_rev": "องค์ประกอบที่ใช้ราคาจากรีวิชันอื่น: {n}",
- "erp_el.all_priced": "ทุกองค์ประกอบในประมาณการมีราคา"
+ "erp_el.all_priced": "ทุกองค์ประกอบในประมาณการมีราคา",
+ "erp_el.pick": "เลือกองค์ประกอบของโมเดลอย่างน้อยหนึ่งรายการ",
+ "erp_el.first": "สอบถามเพียง {n} รายการแรกจาก {m} องค์ประกอบที่เลือก",
+ "erp_el.found": "ในรีวิชันที่เผยแพร่: {n} จาก {m} องค์ประกอบ",
+ "erp_el.lacking": "{name}: องค์ประกอบที่ไม่มีค่า: {n}",
+ "erp_revs.time.left_out": "งานที่ไม่อยู่ในกำหนดการ",
+ "erp_revs.time.assumed": "สมมติฐานของระยะเวลา",
+ "erp_revs.time.basis": "{name}: {qty} ที่ {rate}; ทีมงาน: {crew}; ชั่วโมงต่อวัน: {hours}; วันทำงาน: {days}",
+ "erp_revs.time.by_hand": "{name}: ตั้งค่าเองใน ERP; วันทำงาน: {days}",
+ "erp_revs.buy.names": "แพ็กเกจประมูล",
+ "erp_revs.buy.issued_one": "{name}: ออกแล้ว",
+ "erp_revs.buy.new": "แพ็กเกจประมูลใหม่: {n}"
 }

@@ -6037,5 +6037,16 @@
 "erp_revs.buy.same": "1228b599",
 "erp_el.no_price": "3d5c3a05",
 "erp_el.other_rev": "3d5aa6cf",
-"erp_el.all_priced": "21ce4697"
+"erp_el.all_priced": "21ce4697",
+"erp_el.pick": "34036bd4",
+"erp_el.first": "6b2ad40e",
+"erp_el.found": "f33ed627",
+"erp_el.lacking": "03f6a310",
+"erp_revs.time.left_out": "388c5b88",
+"erp_revs.time.assumed": "fdf02e08",
+"erp_revs.time.basis": "24219481",
+"erp_revs.time.by_hand": "5e450bc2",
+"erp_revs.buy.names": "ae3c6716",
+"erp_revs.buy.issued_one": "46ad8b6b",
+"erp_revs.buy.new": "b465d9c4"
 }

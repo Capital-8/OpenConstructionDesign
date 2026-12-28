@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Hajmlar o'zgarmaydi.",
  "erp_el.no_price": "Narxsiz elementlar: {n}",
  "erp_el.other_rev": "Narxi boshqa reviziyadan olingan elementlar: {n}",
- "erp_el.all_priced": "Smetadagi har bir elementning narxi bor."
+ "erp_el.all_priced": "Smetadagi har bir elementning narxi bor.",
+ "erp_el.pick": "Modelning bir yoki bir nechta elementini tanlang.",
+ "erp_el.first": "Tanlangan {m} elementdan faqat dastlabki {n} tasi so'raldi.",
+ "erp_el.found": "E'lon qilingan reviziyada: {m} elementdan {n} tasi",
+ "erp_el.lacking": "{name}: qiymatsiz elementlar: {n}",
+ "erp_revs.time.left_out": "Jadvalga kirmagan ishlar",
+ "erp_revs.time.assumed": "Davomiyliklar asosidagi taxminlar",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; brigada: {crew}; kuniga soat: {hours}; ish kunlari: {days}",
+ "erp_revs.time.by_hand": "{name}: ERPda qo'lda belgilangan; ish kunlari: {days}",
+ "erp_revs.buy.names": "Tender paketlari",
+ "erp_revs.buy.issued_one": "{name}: allaqachon chiqarilgan",
+ "erp_revs.buy.new": "Yangi tender paketlari: {n}"
 }

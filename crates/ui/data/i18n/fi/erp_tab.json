@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Määrät pysyvät samoina.",
  "erp_el.no_price": "Elementtejä ilman hintaa: {n}",
  "erp_el.other_rev": "Elementtejä, joiden hinnat ovat toisesta revisiosta: {n}",
- "erp_el.all_priced": "Kaikilla kustannusarvion elementeillä on hinta."
+ "erp_el.all_priced": "Kaikilla kustannusarvion elementeillä on hinta.",
+ "erp_el.pick": "Valitse yksi tai useampi mallin elementti.",
+ "erp_el.first": "Vain ensimmäiset {n} / {m} valittua elementtiä haettiin.",
+ "erp_el.found": "Julkaistussa revisiossa: {n} / {m} elementtiä",
+ "erp_el.lacking": "{name}: elementtejä ilman arvoa: {n}",
+ "erp_revs.time.left_out": "Aikataulun ulkopuoliset työt",
+ "erp_revs.time.assumed": "Kestojen oletukset",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; työryhmä: {crew}; tunteja päivässä: {hours}; työpäiviä: {days}",
+ "erp_revs.time.by_hand": "{name}: asetettu käsin ERP:ssä; työpäiviä: {days}",
+ "erp_revs.buy.names": "Tarjouspaketit",
+ "erp_revs.buy.issued_one": "{name}: jo lähetetty",
+ "erp_revs.buy.new": "Uudet tarjouspaketit: {n}"
 }

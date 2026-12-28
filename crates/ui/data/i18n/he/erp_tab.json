@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "הכמויות לא משתנות.",
  "erp_el.no_price": "רכיבים ללא מחיר: {n}",
  "erp_el.other_rev": "רכיבים עם מחירים מגרסה אחרת: {n}",
- "erp_el.all_priced": "לכל רכיב באומדן יש מחיר."
+ "erp_el.all_priced": "לכל רכיב באומדן יש מחיר.",
+ "erp_el.pick": "יש לבחור רכיב אחד או יותר במודל.",
+ "erp_el.first": "התבקשו רק {n} הרכיבים הראשונים מתוך {m} שנבחרו.",
+ "erp_el.found": "בגרסה שפורסמה: {n} מתוך {m} רכיבים",
+ "erp_el.lacking": "{name}: רכיבים ללא ערך: {n}",
+ "erp_revs.time.left_out": "עבודות מחוץ ללוח הזמנים",
+ "erp_revs.time.assumed": "ההנחות שמאחורי משכי הזמן",
+ "erp_revs.time.basis": "{name}: {qty} לפי {rate}; צוות: {crew}; שעות ביום: {hours}; ימי עבודה: {days}",
+ "erp_revs.time.by_hand": "{name}: נקבע ידנית ב-ERP; ימי עבודה: {days}",
+ "erp_revs.buy.names": "חבילות מכרז",
+ "erp_revs.buy.issued_one": "{name}: כבר הונפקה",
+ "erp_revs.buy.new": "חבילות מכרז חדשות: {n}"
 }

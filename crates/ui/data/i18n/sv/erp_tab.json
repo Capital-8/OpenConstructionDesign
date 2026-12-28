@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Mängderna är oförändrade.",
  "erp_el.no_price": "Element utan pris: {n}",
  "erp_el.other_rev": "Element med priser från en annan revision: {n}",
- "erp_el.all_priced": "Alla element i kalkylen har ett pris."
+ "erp_el.all_priced": "Alla element i kalkylen har ett pris.",
+ "erp_el.pick": "Välj ett eller flera element i modellen.",
+ "erp_el.first": "Bara de första {n} av {m} valda element hämtades.",
+ "erp_el.found": "I den publicerade revisionen: {n} av {m} element",
+ "erp_el.lacking": "{name}: element utan värde: {n}",
+ "erp_revs.time.left_out": "Arbeten utanför tidplanen",
+ "erp_revs.time.assumed": "Antaganden bakom varaktigheterna",
+ "erp_revs.time.basis": "{name}: {qty} vid {rate}; arbetslag: {crew}; timmar per dag: {hours}; arbetsdagar: {days}",
+ "erp_revs.time.by_hand": "{name}: satt för hand i ERP; arbetsdagar: {days}",
+ "erp_revs.buy.names": "Upphandlingspaket",
+ "erp_revs.buy.issued_one": "{name}: redan utskickat",
+ "erp_revs.buy.new": "Nya upphandlingspaket: {n}"
 }

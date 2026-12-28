@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Die Mengen bleiben gleich.",
  "erp_el.no_price": "Elemente ohne Preis: {n}",
  "erp_el.other_rev": "Elemente mit Preisen aus einer anderen Revision: {n}",
- "erp_el.all_priced": "Jedes Element der Kalkulation hat einen Preis."
+ "erp_el.all_priced": "Jedes Element der Kalkulation hat einen Preis.",
+ "erp_el.pick": "Wählen Sie ein oder mehrere Elemente des Modells.",
+ "erp_el.first": "Nur die ersten {n} von {m} gewählten Elementen wurden abgefragt.",
+ "erp_el.found": "In der veröffentlichten Revision: {n} von {m} Elementen",
+ "erp_el.lacking": "{name}: Elemente ohne Wert: {n}",
+ "erp_revs.time.left_out": "Arbeiten außerhalb des Terminplans",
+ "erp_revs.time.assumed": "Annahmen hinter den Dauern",
+ "erp_revs.time.basis": "{name}: {qty} bei {rate}; Kolonne: {crew}; Stunden pro Tag: {hours}; Arbeitstage: {days}",
+ "erp_revs.time.by_hand": "{name}: im ERP von Hand gesetzt; Arbeitstage: {days}",
+ "erp_revs.buy.names": "Vergabepakete",
+ "erp_revs.buy.issued_one": "{name}: bereits ausgegeben",
+ "erp_revs.buy.new": "Neue Vergabepakete: {n}"
 }

@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "The quantities stay the same.",
  "erp_el.no_price": "Elements without a price: {n}",
  "erp_el.other_rev": "Elements with prices from another revision: {n}",
- "erp_el.all_priced": "Every element in the estimate has a price."
+ "erp_el.all_priced": "Every element in the estimate has a price.",
+ "erp_el.pick": "Select one or more elements of the model.",
+ "erp_el.first": "Only the first {n} of {m} selected elements were asked for.",
+ "erp_el.found": "In the published revision: {n} of {m} elements",
+ "erp_el.lacking": "{name}: elements without a value: {n}",
+ "erp_revs.time.left_out": "Works not in the schedule",
+ "erp_revs.time.assumed": "Assumptions behind the durations",
+ "erp_revs.time.basis": "{name}: {qty} at {rate}; crew: {crew}; hours per day: {hours}; working days: {days}",
+ "erp_revs.time.by_hand": "{name}: set by hand in the ERP; working days: {days}",
+ "erp_revs.buy.names": "Tender packages",
+ "erp_revs.buy.issued_one": "{name}: already issued",
+ "erp_revs.buy.new": "New tender packages: {n}"
 }

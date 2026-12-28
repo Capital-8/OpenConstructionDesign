@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "De hoeveelheden blijven gelijk.",
  "erp_el.no_price": "Elementen zonder prijs: {n}",
  "erp_el.other_rev": "Elementen met prijzen uit een andere revisie: {n}",
- "erp_el.all_priced": "Elk element in de begroting heeft een prijs."
+ "erp_el.all_priced": "Elk element in de begroting heeft een prijs.",
+ "erp_el.pick": "Selecteer een of meer elementen van het model.",
+ "erp_el.first": "Alleen de eerste {n} van {m} geselecteerde elementen zijn opgevraagd.",
+ "erp_el.found": "In de gepubliceerde revisie: {n} van {m} elementen",
+ "erp_el.lacking": "{name}: elementen zonder waarde: {n}",
+ "erp_revs.time.left_out": "Werken buiten de planning",
+ "erp_revs.time.assumed": "Aannames achter de duren",
+ "erp_revs.time.basis": "{name}: {qty} bij {rate}; ploeg: {crew}; uren per dag: {hours}; werkdagen: {days}",
+ "erp_revs.time.by_hand": "{name}: met de hand ingesteld in het ERP; werkdagen: {days}",
+ "erp_revs.buy.names": "Aanbestedingspakketten",
+ "erp_revs.buy.issued_one": "{name}: al uitgegeven",
+ "erp_revs.buy.new": "Nieuwe aanbestedingspakketten: {n}"
 }

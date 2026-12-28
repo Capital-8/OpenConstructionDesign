@@ -97,5 +97,16 @@
  "erp_revs.buy.same": "数量は変わりません。",
  "erp_el.no_price": "価格のない要素: {n}",
  "erp_el.other_rev": "別のリビジョンの価格を使う要素: {n}",
- "erp_el.all_priced": "見積のすべての要素に価格があります。"
+ "erp_el.all_priced": "見積のすべての要素に価格があります。",
+ "erp_el.pick": "モデルの要素を 1 つ以上選択してください。",
+ "erp_el.first": "選択した {m} 件のうち最初の {n} 件だけを問い合わせました。",
+ "erp_el.found": "公開済みのリビジョン: {m} 件中 {n} 件の要素",
+ "erp_el.lacking": "{name}: 値のない要素: {n}",
+ "erp_revs.time.left_out": "工程表に含まれない作業",
+ "erp_revs.time.assumed": "期間の前提",
+ "erp_revs.time.basis": "{name}: {qty}、{rate}、作業班: {crew}、1 日の時間: {hours}、稼働日: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP で手動設定、稼働日: {days}",
+ "erp_revs.buy.names": "入札パッケージ",
+ "erp_revs.buy.issued_one": "{name}: 発行済み",
+ "erp_revs.buy.new": "新しい入札パッケージ: {n}"
 }

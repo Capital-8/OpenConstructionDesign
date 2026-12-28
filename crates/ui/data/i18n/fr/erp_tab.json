@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Les quantités restent les mêmes.",
  "erp_el.no_price": "Éléments sans prix : {n}",
  "erp_el.other_rev": "Éléments avec des prix d'une autre révision : {n}",
- "erp_el.all_priced": "Chaque élément du devis a un prix."
+ "erp_el.all_priced": "Chaque élément du devis a un prix.",
+ "erp_el.pick": "Sélectionnez un ou plusieurs éléments du modèle.",
+ "erp_el.first": "Seuls les {n} premiers éléments sur {m} sélectionnés ont été demandés.",
+ "erp_el.found": "Dans la révision publiée : {n} éléments sur {m}",
+ "erp_el.lacking": "{name} : éléments sans valeur : {n}",
+ "erp_revs.time.left_out": "Travaux hors planning",
+ "erp_revs.time.assumed": "Hypothèses des durées",
+ "erp_revs.time.basis": "{name} : {qty} à {rate} ; équipe : {crew} ; heures par jour : {hours} ; jours ouvrés : {days}",
+ "erp_revs.time.by_hand": "{name} : fixé à la main dans l'ERP ; jours ouvrés : {days}",
+ "erp_revs.buy.names": "Lots d'appel d'offres",
+ "erp_revs.buy.issued_one": "{name} : déjà lancé",
+ "erp_revs.buy.new": "Nouveaux lots : {n}"
 }

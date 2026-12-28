@@ -107,5 +107,16 @@
  "erp_revs.buy.same": "تبقى الكميات كما هي.",
  "erp_el.no_price": "عناصر بدون سعر: {n}",
  "erp_el.other_rev": "عناصر بأسعار من مراجعة أخرى: {n}",
- "erp_el.all_priced": "لكل عنصر في التقدير سعر."
+ "erp_el.all_priced": "لكل عنصر في التقدير سعر.",
+ "erp_el.pick": "حدد عنصرًا أو أكثر من النموذج.",
+ "erp_el.first": "طُلبت أول {n} فقط من {m} من العناصر المحددة.",
+ "erp_el.found": "في المراجعة المنشورة: {n} من {m} من العناصر",
+ "erp_el.lacking": "{name}: عناصر بلا قيمة: {n}",
+ "erp_revs.time.left_out": "أعمال خارج الجدول الزمني",
+ "erp_revs.time.assumed": "افتراضات المدد",
+ "erp_revs.time.basis": "{name}: {qty} بمعدل {rate}؛ الفريق: {crew}؛ ساعات اليوم: {hours}؛ أيام العمل: {days}",
+ "erp_revs.time.by_hand": "{name}: حُدد يدويًا في ERP؛ أيام العمل: {days}",
+ "erp_revs.buy.names": "حزم المناقصات",
+ "erp_revs.buy.issued_one": "{name}: صدرت بالفعل",
+ "erp_revs.buy.new": "حزم مناقصات جديدة: {n}"
 }

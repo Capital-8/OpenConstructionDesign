@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Miktarlar aynı kalıyor.",
  "erp_el.no_price": "Fiyatsız öğeler: {n}",
  "erp_el.other_rev": "Fiyatları başka revizyondan gelen öğeler: {n}",
- "erp_el.all_priced": "Keşifteki her öğenin fiyatı var."
+ "erp_el.all_priced": "Keşifteki her öğenin fiyatı var.",
+ "erp_el.pick": "Modelden bir veya daha fazla öğe seçin.",
+ "erp_el.first": "Seçili {m} öğeden yalnızca ilk {n} öğe soruldu.",
+ "erp_el.found": "Yayımlanan revizyonda: {n} / {m} öğe",
+ "erp_el.lacking": "{name}: değeri olmayan öğeler: {n}",
+ "erp_revs.time.left_out": "İş programı dışındaki işler",
+ "erp_revs.time.assumed": "Sürelerin varsayımları",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; ekip: {crew}; günlük saat: {hours}; iş günü: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP'de elle ayarlandı; iş günü: {days}",
+ "erp_revs.buy.names": "İhale paketleri",
+ "erp_revs.buy.issued_one": "{name}: zaten yayımlandı",
+ "erp_revs.buy.new": "Yeni ihale paketleri: {n}"
 }

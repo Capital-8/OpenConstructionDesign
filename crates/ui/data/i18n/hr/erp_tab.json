@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "Količine ostaju iste.",
  "erp_el.no_price": "Elementi bez cijene: {n}",
  "erp_el.other_rev": "Elementi s cijenama iz druge revizije: {n}",
- "erp_el.all_priced": "Svaki element u troškovniku ima cijenu."
+ "erp_el.all_priced": "Svaki element u troškovniku ima cijenu.",
+ "erp_el.pick": "Odaberite jedan ili više elemenata modela.",
+ "erp_el.first": "Zatraženo je samo prvih {n} od {m} odabranih elemenata.",
+ "erp_el.found": "U objavljenoj reviziji: {n} od {m} elemenata",
+ "erp_el.lacking": "{name}: elementi bez vrijednosti: {n}",
+ "erp_revs.time.left_out": "Radovi izvan vremenskog plana",
+ "erp_revs.time.assumed": "Pretpostavke trajanja",
+ "erp_revs.time.basis": "{name}: {qty} uz {rate}; ekipa: {crew}; sati dnevno: {hours}; radni dani: {days}",
+ "erp_revs.time.by_hand": "{name}: ručno postavljeno u ERP-u; radni dani: {days}",
+ "erp_revs.buy.names": "Natječajni paketi",
+ "erp_revs.buy.issued_one": "{name}: već izdano",
+ "erp_revs.buy.new": "Novi natječajni paketi: {n}"
 }

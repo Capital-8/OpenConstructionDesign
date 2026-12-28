@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Kogused jäävad samaks.",
  "erp_el.no_price": "Hinnata elemente: {n}",
  "erp_el.other_rev": "Teise revisjoni hindadega elemente: {n}",
- "erp_el.all_priced": "Kõigil eelarve elementidel on hind."
+ "erp_el.all_priced": "Kõigil eelarve elementidel on hind.",
+ "erp_el.pick": "Valige üks või mitu mudeli elementi.",
+ "erp_el.first": "Küsiti ainult esimest {n} elementi valitud {m} hulgast.",
+ "erp_el.found": "Avaldatud revisjonis: {n} / {m} elementi",
+ "erp_el.lacking": "{name}: väärtuseta elemente: {n}",
+ "erp_revs.time.left_out": "Ajakavast väljas tööd",
+ "erp_revs.time.assumed": "Kestuste eeldused",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; brigaad: {crew}; tunde päevas: {hours}; tööpäevi: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP-s käsitsi määratud; tööpäevi: {days}",
+ "erp_revs.buy.names": "Hankepaketid",
+ "erp_revs.buy.issued_one": "{name}: juba väljastatud",
+ "erp_revs.buy.new": "Uued hankepaketid: {n}"
 }

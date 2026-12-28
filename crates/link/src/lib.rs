@@ -24,8 +24,8 @@ mod token;
 
 pub use client::{Client, ClientInfo, Exchanged, RevisionView, API, LINK_VERSIONS};
 pub use context::{AiProfile, Context, LatestRevision, Lock, Permissions, Project};
-pub use effect::{ActivityChange, ProcurementImpact, ScheduleImpact, ScheduleTotals, TakeoffChange, TakeoffTotals, Unrated};
-pub use element::{ElementContext, Entry, LineRow, LinesBook, Quantity, Work, CONTEXT_MAX};
+pub use effect::{ActivityChange, Basis, Package, ProcurementImpact, ScheduleImpact, ScheduleTotals, TakeoffChange, TakeoffTotals, Unrated};
+pub use element::{ElementContext, Entry, LineRow, LinesBook, Lacking, Quantity, Work, CONTEXT_MAX, KEYS_MAX};
 pub use error::LinkError;
 pub use impact::{Impact, ImpactElements, ImpactRow, ImpactTotals};
 pub use keeper::{Keeper, LockState, HEARTBEAT};

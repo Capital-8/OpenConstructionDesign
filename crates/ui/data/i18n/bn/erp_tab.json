@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "পরিমাণ একই থাকে।",
  "erp_el.no_price": "দাম ছাড়া উপাদান: {n}",
  "erp_el.other_rev": "অন্য সংশোধনের দামসহ উপাদান: {n}",
- "erp_el.all_priced": "প্রাক্কলনের প্রতিটি উপাদানের দাম আছে।"
+ "erp_el.all_priced": "প্রাক্কলনের প্রতিটি উপাদানের দাম আছে।",
+ "erp_el.pick": "মডেলের এক বা একাধিক উপাদান নির্বাচন করুন।",
+ "erp_el.first": "নির্বাচিত {m}টির মধ্যে শুধু প্রথম {n}টি উপাদান চাওয়া হয়েছে।",
+ "erp_el.found": "প্রকাশিত সংশোধনে: {m}টির মধ্যে {n}টি উপাদান",
+ "erp_el.lacking": "{name}: মান ছাড়া উপাদান: {n}",
+ "erp_revs.time.left_out": "সময়সূচির বাইরের কাজ",
+ "erp_revs.time.assumed": "মেয়াদের অনুমান",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; দল: {crew}; দৈনিক ঘণ্টা: {hours}; কর্মদিবস: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP-তে হাতে নির্ধারিত; কর্মদিবস: {days}",
+ "erp_revs.buy.names": "দরপত্র প্যাকেজ",
+ "erp_revs.buy.issued_one": "{name}: ইতিমধ্যে জারি",
+ "erp_revs.buy.new": "নতুন দরপত্র প্যাকেজ: {n}"
 }

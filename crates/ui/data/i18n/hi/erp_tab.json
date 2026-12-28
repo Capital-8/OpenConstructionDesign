@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "मात्राएँ वही रहती हैं।",
  "erp_el.no_price": "बिना कीमत वाले तत्व: {n}",
  "erp_el.other_rev": "दूसरे संशोधन की कीमतों वाले तत्व: {n}",
- "erp_el.all_priced": "अनुमान के हर तत्व की कीमत है।"
+ "erp_el.all_priced": "अनुमान के हर तत्व की कीमत है।",
+ "erp_el.pick": "मॉडल के एक या अधिक तत्व चुनें।",
+ "erp_el.first": "चुने गए {m} में से केवल पहले {n} तत्व पूछे गए।",
+ "erp_el.found": "प्रकाशित संशोधन में: {m} में से {n} तत्व",
+ "erp_el.lacking": "{name}: बिना मान वाले तत्व: {n}",
+ "erp_revs.time.left_out": "कार्यक्रम से बाहर के कार्य",
+ "erp_revs.time.assumed": "अवधियों की मान्यताएँ",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; दल: {crew}; प्रतिदिन घंटे: {hours}; कार्य दिवस: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP में हाथ से तय; कार्य दिवस: {days}",
+ "erp_revs.buy.names": "निविदा पैकेज",
+ "erp_revs.buy.issued_one": "{name}: पहले से जारी",
+ "erp_revs.buy.new": "नए निविदा पैकेज: {n}"
 }

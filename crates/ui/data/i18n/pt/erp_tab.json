@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "As quantidades não mudam.",
  "erp_el.no_price": "Elementos sem preço: {n}",
  "erp_el.other_rev": "Elementos com preços de outra revisão: {n}",
- "erp_el.all_priced": "Todos os elementos do orçamento têm preço."
+ "erp_el.all_priced": "Todos os elementos do orçamento têm preço.",
+ "erp_el.pick": "Selecione um ou mais elementos do modelo.",
+ "erp_el.first": "Só foram pedidos os primeiros {n} de {m} elementos selecionados.",
+ "erp_el.found": "Na revisão publicada: {n} de {m} elementos",
+ "erp_el.lacking": "{name}: elementos sem valor: {n}",
+ "erp_revs.time.left_out": "Trabalhos fora do cronograma",
+ "erp_revs.time.assumed": "Pressupostos das durações",
+ "erp_revs.time.basis": "{name}: {qty} a {rate}; equipa: {crew}; horas por dia: {hours}; dias úteis: {days}",
+ "erp_revs.time.by_hand": "{name}: definido à mão no ERP; dias úteis: {days}",
+ "erp_revs.buy.names": "Pacotes de concurso",
+ "erp_revs.buy.issued_one": "{name}: já emitido",
+ "erp_revs.buy.new": "Novos pacotes de concurso: {n}"
 }

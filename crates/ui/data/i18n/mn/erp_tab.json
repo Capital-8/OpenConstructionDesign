@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Тоо хэмжээ хэвээр байна.",
  "erp_el.no_price": "Үнэгүй элемент: {n}",
  "erp_el.other_rev": "Өөр хувилбарын үнэтэй элемент: {n}",
- "erp_el.all_priced": "Төсвийн элемент бүр үнэтэй байна."
+ "erp_el.all_priced": "Төсвийн элемент бүр үнэтэй байна.",
+ "erp_el.pick": "Загварын нэг буюу хэд хэдэн элементийг сонгоно уу.",
+ "erp_el.first": "Сонгосон {m} элементээс зөвхөн эхний {n} элементийг асуусан.",
+ "erp_el.found": "Нийтэлсэн хувилбарт: {m} элементээс {n}",
+ "erp_el.lacking": "{name}: утгагүй элемент: {n}",
+ "erp_revs.time.left_out": "Хуваарьт ороогүй ажил",
+ "erp_revs.time.assumed": "Хугацааны таамаглал",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; баг: {crew}; өдрийн цаг: {hours}; ажлын өдөр: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP-д гараар тохируулсан; ажлын өдөр: {days}",
+ "erp_revs.buy.names": "Тендерийн багц",
+ "erp_revs.buy.issued_one": "{name}: аль хэдийн гаргасан",
+ "erp_revs.buy.new": "Шинэ тендерийн багц: {n}"
 }

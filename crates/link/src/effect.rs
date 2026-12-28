@@ -18,6 +18,31 @@ pub struct ActivityChange {
     /// Whole working days.
     #[serde(deserialize_with = "num")]
     pub delta_days: Option<f64>,
+    #[serde(deserialize_with = "num")]
+    pub new_days: Option<f64>,
+    /// The duration was set by hand in the ERP and stays.
+    #[serde(deserialize_with = "yes", rename = "override")]
+    pub by_hand: Option<bool>,
+    #[serde(deserialize_with = "part")]
+    pub provenance: Option<Basis>,
+}
+
+/// What the ERP worked a duration out from.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Basis {
+    #[serde(deserialize_with = "num")]
+    pub quantity: Option<f64>,
+    #[serde(deserialize_with = "text")]
+    pub quantity_unit: Option<String>,
+    #[serde(deserialize_with = "num")]
+    pub labour_h_per_unit: Option<f64>,
+    #[serde(deserialize_with = "text")]
+    pub rate_unit: Option<String>,
+    #[serde(deserialize_with = "num")]
+    pub crew: Option<f64>,
+    #[serde(deserialize_with = "num")]
+    pub hours_per_day: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -31,12 +56,14 @@ pub struct ScheduleTotals {
     pub delta_days: Option<f64>,
 }
 
-/// A work the ERP has no duration for: it is missing from the result.
+/// A work the ERP has no duration for or does not plan, with the reason in its words.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Unrated {
     #[serde(deserialize_with = "text")]
     pub label: Option<String>,
+    #[serde(deserialize_with = "text", alias = "missing")]
+    pub reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -55,8 +82,29 @@ pub struct ScheduleImpact {
     pub totals: Option<ScheduleTotals>,
     #[serde(deserialize_with = "list")]
     pub rate_missing: Vec<Unrated>,
+    #[serde(deserialize_with = "list")]
+    pub not_scheduled: Vec<Unrated>,
     #[serde(deserialize_with = "yes")]
     pub complete: Option<bool>,
+}
+
+/// A tender package of the ERP.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Package {
+    #[serde(deserialize_with = "text")]
+    pub id: Option<String>,
+    #[serde(deserialize_with = "text")]
+    pub name: Option<String>,
+    #[serde(deserialize_with = "text")]
+    pub status: Option<String>,
+}
+
+impl Package {
+    /// Bidders have it already.
+    pub fn issued(&self) -> bool {
+        matches!(self.status.as_deref(), Some("issued" | "collecting" | "evaluating" | "awarded" | "closed"))
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -72,6 +120,8 @@ pub struct TakeoffChange {
     pub new_quantity: Option<f64>,
     #[serde(deserialize_with = "num")]
     pub quantity_delta: Option<f64>,
+    #[serde(deserialize_with = "part")]
+    pub package: Option<Package>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -79,6 +129,8 @@ pub struct TakeoffChange {
 pub struct TakeoffTotals {
     #[serde(deserialize_with = "num")]
     pub packages_affected: Option<f64>,
+    #[serde(deserialize_with = "num")]
+    pub packages_new: Option<f64>,
     #[serde(deserialize_with = "num")]
     pub issued_packages_affected: Option<f64>,
 }

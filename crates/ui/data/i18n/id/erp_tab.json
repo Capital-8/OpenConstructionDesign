@@ -97,5 +97,16 @@
  "erp_revs.buy.same": "Volume tetap sama.",
  "erp_el.no_price": "Elemen tanpa harga: {n}",
  "erp_el.other_rev": "Elemen dengan harga dari revisi lain: {n}",
- "erp_el.all_priced": "Setiap elemen dalam estimasi memiliki harga."
+ "erp_el.all_priced": "Setiap elemen dalam estimasi memiliki harga.",
+ "erp_el.pick": "Pilih satu atau beberapa elemen model.",
+ "erp_el.first": "Hanya {n} pertama dari {m} elemen terpilih yang diminta.",
+ "erp_el.found": "Dalam revisi yang diterbitkan: {n} dari {m} elemen",
+ "erp_el.lacking": "{name}: elemen tanpa nilai: {n}",
+ "erp_revs.time.left_out": "Pekerjaan di luar jadwal",
+ "erp_revs.time.assumed": "Asumsi di balik durasi",
+ "erp_revs.time.basis": "{name}: {qty} dengan {rate}; regu: {crew}; jam per hari: {hours}; hari kerja: {days}",
+ "erp_revs.time.by_hand": "{name}: diatur manual di ERP; hari kerja: {days}",
+ "erp_revs.buy.names": "Paket tender",
+ "erp_revs.buy.issued_one": "{name}: sudah diterbitkan",
+ "erp_revs.buy.new": "Paket tender baru: {n}"
 }

@@ -268,6 +268,9 @@ fn parse<T: DeserializeOwned>(what: &str, bytes: &[u8]) -> Result<T, LinkError> 
     })
 }
 
+/// Longest query in bytes: a web server before the ERP often refuses addresses over 8 KB.
+const QUERY_MAX: usize = 6000;
+
 /// Percent-encodes a value of a query.
 fn encode_query(v: &str) -> String {
     encode_path(v).replace('/', "%2F")
@@ -540,10 +543,38 @@ impl Client {
         }
     }
 
-    /// `GET /projects/{id}/element-context` of one element: quantities, documents, open remarks.
-    pub fn element_context(&self, project_id: &str, key: &str) -> Result<crate::ElementContext, LinkError> {
-        let path = format!("/projects/{project_id}/element-context?keys={}", encode_query(key));
-        self.get_json(&path, "the element data")
+    /// `GET /projects/{id}/element-context` of these elements (at most [`crate::KEYS_MAX`], each
+    /// once): quantities, documents, open remarks together. Long lists go in several questions,
+    /// one after the other. `on` gets `(elements read, in all)`; its `false` stops the reading.
+    pub fn element_context(&self, project_id: &str, keys: &[String], on: &dyn Fn(u64, u64) -> bool) -> Result<crate::ElementContext, LinkError> {
+        let keys = &keys[..keys.len().min(crate::KEYS_MAX)];
+        let mut all: Option<crate::ElementContext> = None;
+        let mut done = 0;
+        while done < keys.len() {
+            let mut query = String::new();
+            let from = done;
+            while let Some(k) = keys.get(done) {
+                let k = encode_query(k);
+                if !query.is_empty() && query.len() + k.len() + 6 > QUERY_MAX {
+                    break;
+                }
+                query.push_str(if query.is_empty() { "keys=" } else { "&keys=" });
+                query.push_str(&k);
+                done += 1;
+            }
+            debug_assert!(done > from);
+            let path = format!("/projects/{project_id}/element-context?{query}");
+            let part: crate::ElementContext = self.get_json(&path, "the element data")?;
+            let part = part.full();
+            match &mut all {
+                Some(a) => a.add(part),
+                None => all = Some(part),
+            }
+            if !on(done as u64, keys.len() as u64) {
+                return Err(LinkError::Network("cancelled".into()));
+            }
+        }
+        Ok(all.unwrap_or_default())
     }
 
     /// `GET /projects/{id}/element-status`, every page: work status, dates and cost per element

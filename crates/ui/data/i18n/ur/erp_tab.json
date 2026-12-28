@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "مقداریں وہی رہتی ہیں۔",
  "erp_el.no_price": "بغیر قیمت عناصر: {n}",
  "erp_el.other_rev": "دوسری نظرثانی کی قیمتوں والے عناصر: {n}",
- "erp_el.all_priced": "تخمینے کے ہر عنصر کی قیمت موجود ہے۔"
+ "erp_el.all_priced": "تخمینے کے ہر عنصر کی قیمت موجود ہے۔",
+ "erp_el.pick": "ماڈل کے ایک یا زیادہ عناصر منتخب کریں۔",
+ "erp_el.first": "{m} منتخب عناصر میں سے صرف پہلے {n} پوچھے گئے۔",
+ "erp_el.found": "شائع شدہ نظرثانی میں: {m} میں سے {n} عناصر",
+ "erp_el.lacking": "{name}: بغیر قدر عناصر: {n}",
+ "erp_revs.time.left_out": "شیڈول سے باہر کام",
+ "erp_revs.time.assumed": "مدتوں کے مفروضے",
+ "erp_revs.time.basis": "{name}: {qty}، {rate}؛ عملہ: {crew}؛ فی دن گھنٹے: {hours}؛ کام کے دن: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP میں ہاتھ سے مقرر؛ کام کے دن: {days}",
+ "erp_revs.buy.names": "ٹینڈر پیکج",
+ "erp_revs.buy.issued_one": "{name}: پہلے سے جاری",
+ "erp_revs.buy.new": "نئے ٹینڈر پیکج: {n}"
 }
