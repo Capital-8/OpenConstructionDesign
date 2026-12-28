@@ -268,6 +268,29 @@ fn b5_propped_cantilever_udl() {
 }
 
 #[test]
+fn two_spans_loaded_on_the_first_lift_the_far_end() {
+    // three moments: 2 M (L1 + L2) = w L1^3 / 4, so M = w L1^3 / 8 (L1 + L2) over the middle support;
+    // Ra = w L1 / 2 - M / L1, Rc = -M / L2 (pulls down), Rb = w L1 - Ra - Rc
+    let (l1, l2, w) = (6.0, 4.0, 5e3);
+    let mut t = bench();
+    let s = t.mtype("S", rect(0.1, 0.3));
+    let b1 = t.beam(s, (0.0, 0.0, 0.0), (l1, 0.0, 0.0));
+    let b2 = t.beam(s, (l1, 0.0, 0.0), (l1 + l2, 0.0, 0.0));
+    t.sup(&start(b1), "FFFFPP");
+    t.sup(&end(b1), "PFFPPP");
+    t.sup(&end(b2), "PFFPPP");
+    let c = t.case("w", false);
+    t.load(c, "line", &format!("m:beam:{b1}"), "-z", json!({"q1": w}));
+    let o = t.solve();
+    let m = w * l1.powi(3) / (8.0 * (l1 + l2));
+    let (ra, rc) = (w * l1 / 2.0 - m / l1, -m / l2);
+    close("two spans M", end_force(&o, 0, &format!("m:beam:{b1}#0"), 1)[4].abs(), m, TOL);
+    close("two spans Ra", reaction(&o, 0, &start(b1))[2], ra, TOL);
+    close("two spans Rb", reaction(&o, 0, &end(b1))[2], w * l1 - ra - rc, TOL);
+    close("two spans Rc", reaction(&o, 0, &end(b2))[2], rc, TOL);
+}
+
+#[test]
 fn b6_torsion_bar() {
     // theta = T L / (G J), J = pi d^4 / 32 (solid circle); T = P e from a lever at the tip
     // lever longer than the 0.6 m snap tolerance, or its far end snaps onto the bar tip
