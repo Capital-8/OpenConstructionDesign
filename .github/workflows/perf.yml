@@ -496,6 +496,7 @@ jobs:
           rc=0
           cargo test -q --no-fail-fast -p ddc-app --lib -- table_room_tests ux_layout_tests toast_and_window_tests low_start_card_tests welcome_card plan_empty one_door_name_tests fam_pick level_help_tests keys_win palette_rows recent_strip a_window_that_opens_is_an_effect an_overflowing_option_bar > app.log 2>&1 || rc=1
           cargo test -q --no-fail-fast -p ddc-app --test update_popup --test update_cards >> app.log 2>&1 || rc=1
+          cargo test -q -p ddc-app --lib table_room_tests -- --nocapture 2>&1 | grep -E "^table |whole rows|test result" >> app.log
           cat app.log; exit $rc
       - name: clippy
         if: always()
@@ -512,6 +513,20 @@ jobs:
             (cd "shots/$n" && timeout 600 "$root/target/debug/ddc-app" --ui-shot script.txt --no-recovery > run.log 2>&1) || { echo "failed: $n"; tail -5 "shots/$n/run.log"; rc=1; }
           done
           find shots -name '*.png' | wc -l; exit $rc
+      - name: the two start card tests on plain dd7e22bda
+        if: always()
+        run: |
+          git fetch -q --depth=1 origin dd7e22bda4d8a5823ddbbc61ed07b3a1bdc994ab
+          git worktree add -q "$RUNNER_TEMP/plain" FETCH_HEAD
+          export CARGO_TARGET_DIR="$PWD/target"
+          cd "$RUNNER_TEMP/plain"
+          sed -i 's/\.expect("the button of the start card");/.unwrap_or_else(|| panic!("{at}: the button of the start card"));/' crates/app/tests/update_popup.rs
+          rc=0
+          for t in update_popup_clears_the_button_of_the_start_card update_popup_cuts_only_the_column_it_stands_under; do
+            cargo test -q --no-fail-fast -p ddc-app --test update_popup "$t" > plain.log 2>&1 || rc=1
+            cat plain.log
+          done
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
