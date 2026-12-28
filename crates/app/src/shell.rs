@@ -3256,19 +3256,12 @@ mod toast_and_window_tests {
                     run(&mut a);
                 }
                 a.sh.toasts.push(ddc_ui::notify::Level::Info, "zzprobe", None);
-                let mut out = run(&mut a);
-                for _ in 0..3 {
-                    out = run(&mut a);
+                for _ in 0..4 {
+                    run(&mut a);
                 }
                 let windows = crate::ui_kit::window_rects(&ctx);
                 assert!(!windows.is_empty(), "{lang:?} {size:?}: no window");
-                let message = out
-                    .shapes
-                    .iter()
-                    .find(|c| matches!(&c.shape, egui::Shape::Text(t) if t.galley.text().contains("zzprobe")))
-                    .unwrap_or_else(|| panic!("{lang:?} {size:?}: no message"))
-                    .shape
-                    .visual_bounding_rect();
+                let message = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts"))).unwrap_or_else(|| panic!("{lang:?} {size:?}: no message"));
                 for w in windows {
                     assert!(!message.intersects(w), "{lang:?} {size:?}: {message:?} lies on {w:?}");
                 }
