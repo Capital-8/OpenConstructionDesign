@@ -144,8 +144,8 @@ impl Model {
     /// The schemes with their numbers, which a new name does not change: a sheet names its
     /// schedule by them.
     pub fn numbered_schemes(&self) -> Result<Vec<(i64, String)>, Error> {
-        let mut v: Vec<(i64, String)> = self
-            .props(SCHEME, 0)?
+        let all = self.read_cached("area_schemes", 0, 0, || self.props(SCHEME, 0))?;
+        let mut v: Vec<(i64, String)> = all
             .into_iter()
             .filter_map(|(name, v, _)| match v {
                 Value::Integer(n) => Some((n, name)),

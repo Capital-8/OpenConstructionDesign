@@ -337,7 +337,7 @@ impl Worn {
 
 impl Model {
     pub fn dim_styles(&self) -> Result<Vec<DimStyle>, Error> {
-        styles_in(&self.db)
+        self.read_cached("dim_styles", 0, 0, || styles_in(&self.db))
     }
 
     /// The style new dimensions take: the one chosen last in the project.

@@ -735,7 +735,7 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<crate::Issue>, Error> {
 impl Model {
     /// All project parameters (by group and name).
     pub fn params(&self) -> Result<Vec<ParamDef>, Error> {
-        load_defs(&self.db)
+        self.read_cached("params", 0, 0, || load_defs(&self.db))
     }
 
     /// Parameters bound to a category (`CATEGORIES`).
