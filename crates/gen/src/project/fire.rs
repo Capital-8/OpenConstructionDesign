@@ -399,53 +399,8 @@ pub fn exits_missing(spec: &ProjectSpec, p: &GProject) -> Vec<String> {
         .collect()
 }
 
-/// Our own assumption, not a value of any standard: stairs whose middles are closer than this
-/// can be lost to one fire or one blocked landing, so they count as one way out.
-const ONE_WAY_OUT_WITHIN: f64 = 10.0;
-
-/// Flight width of each place a storey's `flights` stand in; stairs side by side are one place.
-/// On a small plate the spacing `egress.exit_separation` asks for is enough to stand apart.
-fn stair_places(spec: &ProjectSpec, st: &PStorey, flights: &[crate::GStair]) -> Vec<f64> {
-    let (lo, hi) = plate(&st.layout);
-    let near = ONE_WAY_OUT_WITHIN.min(spec.rules.get("egress.exit_separation") * dist(lo, hi));
-    let mut places: Vec<(Vec<P>, f64)> = vec![];
-    for g in flights {
-        let at = stair_mid(g);
-        let (beside, mut rest): (Vec<_>, Vec<_>) =
-            places.into_iter().partition(|(pts, _)| pts.iter().any(|q| dist(at, *q) < near - ON));
-        let mut one = (vec![at], g.width);
-        for (pts, w) in beside {
-            one.0.extend(pts);
-            one.1 += w;
-        }
-        rest.push(one);
-        places = rest;
-    }
-    places.into_iter().map(|p| p.1).collect()
-}
-
-/// Whether every stair of the lowest storey stands in a place of its own.
-pub(super) fn stairs_apart(spec: &ProjectSpec, p: &GProject) -> bool {
-    p.storeys.first().is_none_or(|st| stair_places(spec, st, &st.layout.stairs).len() == st.layout.stairs.len())
-}
-
-/// Whether a storey above ground that needs two exits or more has too few separate stair places,
-/// or too little stair width left when its widest place is lost.
-fn reserve_short(spec: &ProjectSpec, p: &GProject) -> bool {
-    let mut live: Vec<crate::GStair> = vec![];
-    (1..p.storeys.len()).any(|k| {
-        live = on_the_way(&p.storeys[k - 1], (k > 1).then_some(&live[..]));
-        let people: u32 = people_of(spec, &p.storeys[k]).iter().sum();
-        let need = exits_needed(spec, people);
-        let places = stair_places(spec, &p.storeys[k], &live);
-        let left = places.iter().sum::<f64>() - places.iter().copied().fold(0.0, f64::max);
-        need >= 2 && (places.len() < need || left < f64::from(people) * spec.rules.get("egress.stair_per_person") - ON)
-    })
-}
-
 /// Whether one more stair would help a bar: a storey above ground short of exits, of stair
-/// width, of exit spacing, with a corridor end too long, a room too far from an exit, or
-/// without a reserve when one stair place is lost.
+/// width, of exit spacing, with a corridor end too long, or a room too far from an exit.
 pub(super) fn stairs_short(spec: &ProjectSpec, p: &GProject) -> bool {
     let travel = spec.rules.get("egress.max_travel");
     let far = |k: usize, st: &PStorey| {
@@ -456,14 +411,13 @@ pub(super) fn stairs_short(spec: &ProjectSpec, p: &GProject) -> bool {
         return true;
     }
     let m = measure(spec, p);
-    let short = m.iter().enumerate().skip(1).any(|(k, f)| {
+    m.iter().enumerate().skip(1).any(|(k, f)| {
         f.exits < f.need
             || stair_short(spec, f).is_some()
             || f.dead_end > spec.rules.get("egress.dead_end") + ON
             || f.separation.is_some_and(|x| x < spec.rules.get("egress.exit_separation") - ON)
             || far(k, &p.storeys[k])
-    });
-    short || reserve_short(spec, p)
+    })
 }
 
 /// Flight width the storey's occupants need, when the stairs below fall short of it.
