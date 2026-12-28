@@ -65,7 +65,7 @@ Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assista
 Any client that speaks MCP over HTTP can connect. It gets the same catalog as the built-in
 assistant: 221 tools in version 2.1.1, 89 that read the model and 132 that change it.
 
-**With the editor open.** Turn on **MCP server** in the AI settings, copy the setup it shows and
+**With the editor open.** In the AI settings open the **AI agents** tab, turn on **Let AI agents connect**, press **Copy AI agent config** and
 paste it into your client:
 
 ```json
@@ -378,7 +378,7 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 | `.ddc` project (SQLite) | yes, from every earlier release | yes |
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
 | `.dwg` | R13 to R2018 and later: lines, polylines, curves, hatches, text, dimensions, leaders, tables, blocks with attributes | sheets as DWG R2000: lines, polylines, arcs, circles, hatches, text, blocks with attributes |
-| `.dxf` | text and binary, the same entities as DWG | no |
+| `.dxf` | text and binary, the same entities as DWG | sheets, one file per sheet |
 | PDF | as an underlay | sheets |
 | SVG | no | sheets |
 | XLSX | yes, parameter round trip | parameters, estimate workbook, COBie |

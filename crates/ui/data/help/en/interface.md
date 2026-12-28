@@ -13,7 +13,7 @@ Views open in tabs over the canvas. [[cmd:view.goto]] lists every view of the pr
 ## steps
 1. The project browser shows the tree of levels, sections, elevations, sheets and schedules. Double-click opens a view in a tab.
    On a view or level row `Enter` opens it, `F2` renames it and `Del` deletes it (one undo step); the same commands are in the row's context menu and in the palette.
-2. On the ribbon pick a tab ("Architecture", "Structure", "Forms", "Data", ...) and a tool. Selecting an element shows the "Modify | category" tab.
+2. On the ribbon pick a tab ("Architecture", "Structure", "Massing", "Data", ...) and a tool. Selecting an element shows the "Modify | category" tab.
 3. The properties panel shows the parameters and the type of the selection.
 4. The status bar shows the hint for the active tool (steps and keys); typed numbers appear next to the cursor.
 5. The status bar also shows the autosave state and the warnings counter.

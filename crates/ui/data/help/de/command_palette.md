@@ -19,7 +19,6 @@ Die Palette `Ctrl+K` findet alles: Befehle, Ansichten, Geschosse, Elemente, Para
 - `Ctrl+Shift+K` - "Wo ist..."
 - `Ctrl+F` - Text suchen
 - `Ctrl+H` - Text suchen und ersetzen
-- `Ctrl+P` - zu Ansicht wechseln
 
 ## tips
 - Die Palette listet auch Elemente, Ansichten, Geschosse und gespeicherte Projektfilter.

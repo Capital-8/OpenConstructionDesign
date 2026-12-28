@@ -6,7 +6,7 @@
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
 | `.rvt`, `.rfa` | through an optional bridge module, distributed separately (see below) | no |
 | `.dwg` (R13 and newer) | yes (own decoder, partial coverage) | sheets |
-| `.dxf` (text and binary) | yes (own decoder, partial coverage) | no |
+| `.dxf` (text and binary) | yes (own decoder, partial coverage) | sheets only, one file per sheet |
 | XLSX | yes | yes (round trip of parameters), estimate workbook, COBie |
 | CSV | no | element table |
 | BCF 2.1 and 3.0 | yes | yes |

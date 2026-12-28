@@ -2854,5 +2854,12 @@
 "save.close_job.body": "b29fd448",
 "save.close_job.wait": "4869d7f3",
 "save.close_job.cancel": "f69cc525",
-"save_fail.cause.other_version": "08af5ae6"
+"save_fail.cause.other_version": "08af5ae6",
+"cmd.arch.wall_room.desc": "26760486",
+"cmd.mod.reveal.desc": "f33348b7",
+"cmd.str.at_grids.desc": "e1d68e38",
+"cmd.mgr.level_delete.desc": "6a342349",
+"cmd.mgr.level_rename.desc": "b02982bd",
+"cmd.mep.system.desc": "73de95d0",
+"cmd.mep.check_system.desc": "73de95d0"
 }

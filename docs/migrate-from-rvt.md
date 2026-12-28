@@ -19,23 +19,23 @@ know to the ones here and lists the ways to bring existing work across.
 | In a `.rvt` project | In OCD | Notes |
 |---|---|---|
 | Project file | One `.ddc` file | An SQLite database with a versioned format; older files always open ([formats](user/formats.md)). |
-| Family (`.rfa`) | Component family in the model | Families live inside the project: **Manage → Family editor**, **Library / Load family**. See [families](user/families.md). |
+| Family (`.rfa`) | Component family in the model | Families live inside the project: **Manage → Family editor**, **Manage → Library**. See [families](user/families.md). |
 | Family type | Type of a component, wall, floor, roof or member | Change a type parameter and every instance follows. |
 | System families (walls, floors, roofs) | Wall, floor and roof types with layers | Layers carry material and thickness; the core and wrapping are set per type. |
 | Instance and type parameters | Instance and type parameters | Shown in **Properties** (**Ctrl+Alt+P**) and in schedules. |
 | Shared and project parameters | **Manage → Project parameters** | Assigned per category; exported as property sets in IFC. |
 | Formulas and constraints in a family | Family parameters and edit constraints | **Manage → Family parameters**; dimension locks, equal and alignment constraints in the model. |
-| Worksets | Linked models, merge and locks | There are no worksets. Link the other disciplines' IFC files (**Manage → Add link…**), combine a colleague's copy of the project with **Data → Merge with a colleague's file…**, and lock parameter values or pin elements to protect them. |
+| Worksets | Linked models, merge and locks | There are no worksets. Link the other disciplines' IFC files (**Manage → Linked models**), combine a colleague's copy of the project with **Data → Merge with a colleague's file…**, and lock parameter values or pin elements to protect them. |
 | Phases and phase filters | **Manage → Phases** | Elements carry a created and a demolished phase; views show a phase. |
 | Design options | **Manage → Design options** | Option sets with a primary option. |
 | Groups | Groups | **Modify → Place group / Edit group**. |
 | Views (plans, sections, elevations, 3D) | Views | **View** tab: plans per level, **Section**, **Compass elevations**, **3D view** (**Ctrl+3**). |
-| View templates, filters, object styles | View templates, view filters, object styles | **View → View template**; visibility and graphics per view. |
+| View templates, filters, object styles | View templates, view filters, object styles | **View → Apply view template**; visibility and graphics per view. |
 | Sheets and title blocks | Sheets | **View → New sheet**; place plans, sections and schedules at scale. PDF and SVG output with real line weights. |
 | Schedules and quantities | **Manage → Project schedules** | Rows per element or type with any parameter; quantities are computed from the geometry. |
 | Tags, dimensions, text, detail items | Annotation | **Annotate** tab, including **Tag all untagged**. |
 | Linked models | Linked models | Link IFC files (or `.rvt` through a bridge) for reference; they stay read-only. |
-| Coordinates (project base, survey point) | **Manage → Coordinates and georeference** | Set before importing so linked files line up. |
+| Coordinates (project base, survey point) | **Manage → Project information** | Set before importing so linked files line up. |
 
 ## Import paths
 

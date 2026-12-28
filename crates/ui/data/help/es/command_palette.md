@@ -19,7 +19,6 @@ La paleta `Ctrl+K` lo encuentra todo: comandos, vistas, niveles, elementos, par�
 - `Ctrl+Shift+K` - "¿Dónde está...?"
 - `Ctrl+F` - buscar texto
 - `Ctrl+H` - buscar y reemplazar texto
-- `Ctrl+P` - ir a la vista
 
 ## tips
 - La paleta también lista elementos, vistas, niveles y filtros de proyecto guardados.

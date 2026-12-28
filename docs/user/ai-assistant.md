@@ -9,7 +9,7 @@ directly.
 2. The assistant plans on a scratch copy of the model using the same editing tools you have:
    one catalog of tools, shared with MCP clients and `ddc tool`.
 3. You see a plan card, a preview and a diff of what would change.
-4. **Apply** merges the change into your model as a single undo step. **Discard** drops it.
+4. **Apply** merges the change into your model as a single undo step. **Reject** drops it.
 
 ## Choose your provider
 
@@ -35,7 +35,7 @@ service of its own.
 Other programs, such as a coding agent, use the same tools over MCP. `ddc tool list` prints the
 catalog.
 
-**With the editor.** Turn on the MCP server in the AI settings. It listens on this machine only
+**With the editor.** In the AI settings open the **AI agents** tab and turn on **Let AI agents connect**; **Copy AI agent config** gives the setup for your client. The server listens on this machine only
 (`127.0.0.1:47621` unless you choose another port) and asks for its access token. Changes show the
 same preview and wait for Apply. A client that starts a program is given `ddc mcp stdio`: it reads
 the token itself and answers the handshake also while the editor is closed. **Check connection**

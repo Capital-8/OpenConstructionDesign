@@ -9,9 +9,9 @@ The model is exported to open formats: IFC for exchange between BIM tools, glTF 
 ## steps
 1. IFC: `IF` ([[cmd:data.export_ifc]]) - pick the version and scope (whole project or selection).
 2. glTF: `XG` ([[cmd:data.export_gltf]]) - the whole model, all levels, with element ids and properties in node extras. What is hidden or cut in the 3D view is exported too.
-   STL: `XS` ([[cmd:data.export_stl]]) and OBJ: `XO` ([[cmd:data.export_obj]]) - the whole model or the selection, in metres or millimetres. OBJ writes an `.mtl` file next to it, one group per element named by its id.
+   STL: `XL` ([[cmd:data.export_stl]]) and OBJ: `XO` ([[cmd:data.export_obj]]) - the whole model or the selection, in metres or millimetres. OBJ writes an `.mtl` file next to it, one group per element named by its id.
 3. Sheets to PDF/SVG: `XP` ([[cmd:data.export_pdf]]) - [[topic:printing]].
-4. Spreadsheet: menu "File > Export to XLSX..." and the schedule table menu ".xlsx export" - [[topic:xlsx_sync]].
+4. Spreadsheet: menu "File > Export to XLSX spreadsheet…" and the schedule table menu ".xlsx export" - [[topic:xlsx_sync]].
 5. Pick a file name in the save dialog; the status line reports the result.
 6. To verify, open the result in a third-party viewer or import it back ([[topic:import_ifc]]).
 
