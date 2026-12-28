@@ -189,3 +189,26 @@ fn a_project_replaced_before_the_worker_starts_is_still_exported() {
     assert!(names.iter().any(|n| n == "of the first project"), "{names:?}");
     assert!(!work.exists() && !work.with_extension("ddc.discard").exists(), "goes with the export");
 }
+
+#[test]
+fn a_cancel_during_the_write_keeps_the_old_file_and_leaves_nothing_else() {
+    let d = std::env::temp_dir().join(format!("ddc-beside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let to = d.join("a.obj");
+    std::fs::write(&to, "old").unwrap();
+    let c = Progress::new();
+    let r = write_beside(&to, Some(&c), |p| {
+        std::fs::write(p, "new").unwrap();
+        std::fs::write(p.with_extension("mtl"), "m").unwrap();
+        c.cancel();
+        Ok(())
+    });
+    assert_eq!(r, Err(CANCELLED.to_string()));
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "old");
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "no second file, no folder left");
+    write_beside(&to, None, |p| std::fs::write(p, "new").map_err(|e| e.to_string())).unwrap();
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "new");
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+    let _ = std::fs::remove_dir_all(&d);
+}
