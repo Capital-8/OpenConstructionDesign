@@ -6,12 +6,13 @@
 //! first `;` never change the material.
 
 use ddc_geom::arc::BulgeRing;
+use ddc_geom::csg::Body;
 use ddc_geom::gsolid::{Form, Frame, Path3, Section};
 use ddc_geom::{v3, V2, V3};
 
 use super::realism::{
     min_bend_radius, near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair,
-    AXIS_TOL, MIN_WALL,
+    Undrilled, AXIS_TOL, MIN_WALL, UNDRILLED_MIN,
 };
 use std::collections::HashMap;
 
@@ -458,7 +459,7 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
         .query_row("SELECT MIN(elevation) FROM level", [], |r| r.get::<_, Option<f64>>(0))
         .ok()
         .flatten();
-    solids(m, &mut inp)?;
+    let fixings = solids(m, &mut inp)?;
     rebar(m, &mut inp);
     stairs(m, &mut inp);
     if let Ok((ids, bodies)) = m.structure_bodies() {
@@ -474,6 +475,7 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
             }
         }
     }
+    undrilled(m, &fixings, &mut inp)?;
     roofs_and_curtains(m, &mut inp)?;
     other_carriers(m, &mut inp);
     let levels: Vec<f64> =
@@ -492,7 +494,88 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     Ok(inp)
 }
 
-fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
+/// A bolt or anchor: its element, bounds and the ends of its axis.
+struct Fixing {
+    key: (String, i64),
+    bbox: [f64; 6],
+    axis: ([f64; 3], [f64; 3]),
+}
+
+/// The axis of a bolt or anchor by its tag or IFC class; screws and nails cut their own way.
+fn fixing(b: &Built, tags: &Tags, ifc: Option<&SolidIfc>) -> Option<Fixing> {
+    let class = ifc.is_some_and(|c| c.class == "IfcMechanicalFastener" && matches!(c.predefined.as_str(), "BOLT" | "ANCHORBOLT"));
+    if tags.bolt.is_none() && !class {
+        return None;
+    }
+    let bbox = b.part.bbox;
+    let axis = match b.ext {
+        Some((a, d)) => (a, [a[0] + d[0], a[1] + d[1], a[2] + d[2]]),
+        None => {
+            let k = (0..3).max_by(|i, j| (bbox[i + 3] - bbox[*i]).total_cmp(&(bbox[j + 3] - bbox[*j])))?;
+            let mut a = [0, 1, 2].map(|i| (bbox[i] + bbox[i + 3]) / 2.0);
+            let mut e = a;
+            (a[k], e[k]) = (bbox[k], bbox[k + 3]);
+            (a, e)
+        }
+    };
+    Some(Fixing { key: b.part.key.clone(), bbox, axis })
+}
+
+/// Most points looked at along one fixing.
+const FIXING_POINTS: usize = 400;
+
+/// Bolts and anchors whose axis runs through the material left of a wall after its openings,
+/// joins and voids.
+fn undrilled(m: &Model, fixings: &[Fixing], inp: &mut Input) -> Result<(), Error> {
+    if fixings.is_empty() {
+        return Ok(());
+    }
+    let mut voids = vec![];
+    for (id, s) in m.void_solids()? {
+        if let Ok(mesh) = crate::solids::mesh_of(&m.db, &s) {
+            voids.push((crate::solids::hosts_of(&m.db, id)?, Body::from_mesh(&mesh, 0)));
+        }
+    }
+    let apart = |a: &[f64; 6], b: &[f64; 6]| (0..3).any(|k| a[k] >= b[k + 3] || a[k + 3] <= b[k]);
+    let walls: Vec<_> = inp.built.iter().filter(|b| b.0 .0 == "wall").cloned().collect();
+    for (wall, bounds) in walls {
+        let near: Vec<&Fixing> = fixings.iter().filter(|f| !apart(&f.bbox, &bounds)).collect();
+        if near.is_empty() {
+            continue;
+        }
+        let body = match m.joined_body("wall", wall.1) {
+            Ok(b) => b,
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            // a wall that does not build is named by its own check
+            Err(_) => continue,
+        };
+        let cuts = |hosts: &[(String, i64)]| hosts.is_empty() || hosts.contains(&wall);
+        let solid = |p: V3| body.contains(p) && !voids.iter().any(|(hosts, v)| cuts(hosts) && v.contains(p));
+        let (mut found, mut deepest) = (vec![], (0.0, [0.0; 3]));
+        for f in near {
+            let (a, b) = (v3(f.axis.0[0], f.axis.0[1], f.axis.0[2]), v3(f.axis.1[0], f.axis.1[1], f.axis.1[2]));
+            let long = (b - a).len();
+            let n = ((long / (UNDRILLED_MIN / 4.0)).ceil() as usize).clamp(1, FIXING_POINTS);
+            let inside: Vec<V3> = (0..n).map(|i| a + (b - a) * ((i as f64 + 0.5) / n as f64)).filter(|p| solid(*p)).collect();
+            let depth = inside.len() as f64 * long / n as f64;
+            if depth < UNDRILLED_MIN {
+                continue;
+            }
+            found.push(f.key.clone());
+            if depth > deepest.0 {
+                let p = inside[inside.len() / 2];
+                deepest = (depth, [p.x, p.y, p.z]);
+            }
+        }
+        if !found.is_empty() {
+            inp.undrilled.push(Undrilled { wall, fixings: found, depth: deepest.0, at: deepest.1 });
+        }
+    }
+    Ok(())
+}
+
+fn solids(m: &Model, inp: &mut Input) -> Result<Vec<Fixing>, Error> {
+    let mut fixings = vec![];
     let mut built: Vec<(Built, Tags)> = vec![];
     // parts of a steel connection are detailed and checked by its own rules (steel::check):
     // their plates sit on member faces, not axes, and their welds and washers are thin
@@ -524,6 +607,7 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
             let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
             b.part.min_dim = own.min(length_of(&s.form)).max(0.0);
         }
+        fixings.extend(fixing(&b, &tags, s.ifc.as_ref()));
         built.push((b, tags));
     }
     joints(&built, inp);
@@ -531,7 +615,7 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         inp.parts.push(b.part);
         inp.members.extend(b.member);
     }
-    Ok(())
+    Ok(fixings)
 }
 
 /// Whether a part of this material and section exists a millimetre thin: any known material but

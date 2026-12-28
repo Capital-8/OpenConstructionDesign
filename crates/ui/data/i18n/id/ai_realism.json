@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Baut {0}: lubangnya {1} mm untuk baut {2} mm. Lubang adalah diameter ditambah 0,5 sampai 3 mm.",
  "ai.realism.bolt_edge": "Baut {0} berjarak {1} mm dari tepi pelat; minimumnya {2} mm (1,2 diameter lubang).",
  "ai.realism.bolt_pitch": "Baut {0} berjarak {1} mm dari baut berikutnya; jarak minimum {2} mm (2,2 diameter lubang).",
+ "ai.realism.wall_undrilled": "Baut atau angkur di {1} tanpa lubang: {0}, sedalam hingga {2} mm. Buat lubang di dinding untuk masing-masing.",
  "ai.realism.cover": "Tulangan {0} memiliki selimut beton {1} mm; minimumnya {2} mm.",
  "ai.realism.stirrup": "Tulangan {0}: jarak sengkang {1} mm di luar {2} sampai {3} mm.",
  "ai.realism.stair_riser": "Tangga {0}: tinggi antrede {1} mm di luar {2} sampai {3} mm.",

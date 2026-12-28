@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bolt {0}: ang butas ay {1} mm para sa bolt na {2} mm. Ang butas ay diameter plus 0.5 hanggang 3 mm.",
  "ai.realism.bolt_edge": "Ang bolt {0} ay {1} mm mula sa gilid ng plate; ang minimum ay {2} mm (1.2 diameter ng butas).",
  "ai.realism.bolt_pitch": "Ang bolt {0} ay {1} mm mula sa susunod na bolt; ang minimum na pitch ay {2} mm (2.2 diameter ng butas).",
+ "ai.realism.wall_undrilled": "Mga bolt o anchor sa {1} na walang butas: {0}, hanggang {2} mm ang lalim. Gumawa ng butas sa dingding para sa bawat isa.",
  "ai.realism.cover": "Ang rebar {0} ay may cover na {1} mm; ang minimum ay {2} mm.",
  "ai.realism.stirrup": "Rebar {0}: ang spacing ng stirrup na {1} mm ay labas sa {2} hanggang {3} mm.",
  "ai.realism.stair_riser": "Hagdan {0}: ang riser na {1} mm ay labas sa {2} hanggang {3} mm.",
