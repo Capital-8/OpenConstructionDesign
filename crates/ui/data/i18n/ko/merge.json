@@ -84,5 +84,7 @@
  "diff.report_file": "버전 비교",
  "diff.report_model": "열려 있는 모델",
  "diff.report_saved": "비교 결과 저장됨: {file}",
- "diff.report_working": "{file} 쓰는 중…"
+ "diff.report_working": "{file} 쓰는 중…",
+ "merge.settings_taken": "가져올 일람표와 IFC 클래스: {n}.",
+ "merge.settings_left": "양쪽에서 변경되어 여기 값 그대로 둔 설정: {n}."
 }

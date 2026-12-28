@@ -84,5 +84,7 @@
  "diff.report_file": "нұсқаларды салыстыру",
  "diff.report_model": "ашық модель",
  "diff.report_saved": "Салыстыру сақталды: {file}",
- "diff.report_working": "{file} жазылуда…"
+ "diff.report_working": "{file} жазылуда…",
+ "merge.settings_taken": "Алынатын кестелер мен IFC кластары: {n}.",
+ "merge.settings_left": "Екі жақта да өзгертіліп, осындағыдай қалдырылған баптаулар: {n}."
 }

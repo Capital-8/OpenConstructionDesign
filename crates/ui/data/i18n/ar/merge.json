@@ -84,5 +84,7 @@
  "diff.hint.ghosts": "اعرض العناصر المضافة والمتغيّرة كأغلفة ملوّنة والمحذوفة كأشباح متقطعة؛ الأنواع أعلاه تحدد ما يظهر",
  "diff.ghosts_working": "جارٍ بناء الأشباح…",
  "diff.ghosts_failed": "تعذّر بناء الأشباح: {e}",
- "diff.report_working": "جارٍ كتابة {file}…"
+ "diff.report_working": "جارٍ كتابة {file}…",
+ "merge.settings_taken": "الجداول وفئات IFC التي ستُنقل: {n}.",
+ "merge.settings_left": "إعدادات تغيّرت في الجانبين وبقيت كما هي هنا: {n}."
 }

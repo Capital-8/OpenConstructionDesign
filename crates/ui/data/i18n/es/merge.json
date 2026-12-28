@@ -84,5 +84,7 @@
  "diff.hint.ghosts": "Muestra los elementos añadidos y cambiados como cáscaras teñidas y los eliminados como fantasmas discontinuos; los tipos de arriba eligen qué se ve",
  "diff.ghosts_working": "Creando los fantasmas…",
  "diff.ghosts_failed": "No se pudieron crear los fantasmas: {e}",
- "diff.report_working": "Escribiendo {file}…"
+ "diff.report_working": "Escribiendo {file}…",
+ "merge.settings_taken": "Tablas y clases IFC que se incorporarán: {n}.",
+ "merge.settings_left": "Ajustes cambiados en ambos lados, se conservan los de aquí: {n}."
 }

@@ -32,6 +32,8 @@ impl Drop for Dir {
     }
 }
 
+mod settings;
+
 struct Common {
     level: i64,
     types: (i64, i64),

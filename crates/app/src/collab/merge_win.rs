@@ -443,7 +443,12 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                         ui.label(a.sh.cat.t("merge.nothing"));
                     } else {
                         counts(ui, a, &r.plan);
-                        for (key, n) in [("merge.marks_taken", r.plan.marks), ("merge.marks_left", r.plan.marks_left)] {
+                        for (key, n) in [
+                            ("merge.marks_taken", r.plan.marks),
+                            ("merge.marks_left", r.plan.marks_left),
+                            ("merge.settings_taken", r.plan.settings),
+                            ("merge.settings_left", r.plan.settings_left),
+                        ] {
                             if n > 0 {
                                 ui.label(a.sh.cat.tf(key, &[("n", &n.to_string())]));
                             }
@@ -526,6 +531,12 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
             };
             let msg = if rep.gaps_left > 0 {
                 let more = a.sh.cat.tf("merge.gaps_left", &[("n", &rep.gaps_left.to_string())]);
+                format!("{msg} {more}")
+            } else {
+                msg
+            };
+            let msg = if rep.settings_left > 0 {
+                let more = a.sh.cat.tf("merge.settings_left", &[("n", &rep.settings_left.to_string())]);
                 format!("{msg} {more}")
             } else {
                 msg
