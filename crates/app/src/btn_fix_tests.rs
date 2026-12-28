@@ -235,3 +235,22 @@ fn a_command_names_only_categories_a_selection_can_have() {
     }
     assert!(bad.is_empty(), "never shown for these: {bad:?}");
 }
+
+#[test]
+fn a_3d_tool_pressed_from_the_plan_starts_and_is_not_switched_off() {
+    let mut a = walled();
+    for id in ["e3d.wall", "e3d.measure.angle"] {
+        assert!(a.run(id));
+        let lit = a.active_command();
+        assert!(lit.is_some(), "{id}: no tool in 3D");
+        assert!(a.run("view.plan"));
+        assert!(a.run(id));
+        assert!(a.view3d, "{id}: still the plan");
+        assert_eq!(a.active_command(), lit, "{id}: the second press left no tool");
+    }
+    // in sight, a second press of the button ends the tool as before
+    assert!(a.run("e3d.wall"));
+    assert_eq!(a.active_command(), Some("e3d.wall"));
+    assert!(a.run("e3d.wall"));
+    assert_eq!(a.active_command(), None);
+}

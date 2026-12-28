@@ -2589,9 +2589,11 @@ pub fn grip_to(
 // ---- commands ----
 
 fn open(a: &mut EditorApp, t: Tool) {
-    a.view3d = true;
+    // a tool left on under another view is shown again, not switched off unseen
+    let seen = a.sees_3d();
+    a.show_tool_view(true);
     let e = &mut a.view.e3;
-    let t = if e.tool == t && t != Tool::Select {
+    let t = if seen && e.tool == t && t != Tool::Select {
         Tool::Select
     } else {
         t
@@ -2599,8 +2601,15 @@ fn open(a: &mut EditorApp, t: Tool) {
     e.set_tool(t);
 }
 
+/// Another measuring kind keeps the running tool on.
+fn open_measure(a: &mut EditorApp) {
+    if a.view.e3.tool != Tool::Measure || !a.sees_3d() {
+        open(a, Tool::Measure);
+    }
+}
+
 fn wp_ref(a: &mut EditorApp) {
-    a.view3d = true;
+    a.show_tool_view(true);
     let rps = a.ed.model.ref_planes().unwrap_or_default();
     let e = &mut a.view.e3;
     let cur = match e.plane.source {
@@ -2628,7 +2637,7 @@ fn wp_ref(a: &mut EditorApp) {
 pub fn register(a: &mut EditorApp) {
     scene3d::connect();
     a.register_command("e3d.gizmo", |a| {
-        a.view3d = true;
+        a.show_tool_view(true);
         let e = &mut a.view.e3;
         e.gizmo = !e.gizmo;
         e.set_tool(Tool::Select);
@@ -2637,45 +2646,31 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("e3d.measure", |a| open(a, Tool::Measure));
     a.register_command("e3d.measure.distance", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Distance;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.measure.gap", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Clear;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.measure.angle", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Angle;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.measure.area", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Area;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.measure.volume", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Volume;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.measure.slope", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Slope;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.measure.chain", |a| {
         a.view.e3.ms.mode = measure_saved::Mode::Chain;
-        if a.view.e3.tool != Tool::Measure {
-            open(a, Tool::Measure);
-        }
+        open_measure(a);
     });
     a.register_command("e3d.snap", |a| {
         // one switch for plan and 3D: the same toggle as F3 in the status bar
@@ -2691,7 +2686,7 @@ pub fn register(a: &mut EditorApp) {
         ));
     });
     a.register_command("e3d.wp_level", |a| {
-        a.view3d = true;
+        a.show_tool_view(true);
         let e = &mut a.view.e3;
         e.plane_user = false;
         e.plane = WorkPlane::level(a.ed.level, 0.0);

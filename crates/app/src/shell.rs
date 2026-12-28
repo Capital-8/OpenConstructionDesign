@@ -1179,6 +1179,28 @@ impl EditorApp {
         self.view3d = false;
     }
 
+    /// The full 3D view is what is drawn: no sheet or drafting view over it, no other active pane.
+    pub(crate) fn sees_3d(&self) -> bool {
+        self.view3d
+            && crate::sheet_view::active().is_none()
+            && crate::drafting_view::active().is_none()
+            && (!self.panes.on || matches!(self.panes.active_src(), crate::view_panes::Src::D3(_)))
+    }
+
+    /// Brings up the view a tool draws in: the 3D view, or the plan of the active level.
+    pub(crate) fn show_tool_view(&mut self, in_3d: bool) {
+        use crate::view_panes::Src;
+        crate::sheet_view::deactivate();
+        crate::drafting_view::deactivate();
+        if self.panes.on {
+            self.panes.focus(if in_3d { Src::D3(self.panes.main) } else { Src::Plan(self.ed.level) });
+        }
+        self.view3d = in_3d;
+        if !in_3d {
+            self.section = None;
+        }
+    }
+
     /// Close a view tab; the neighbouring tab or the plan becomes active.
     pub fn close_view(&mut self, id: i64) {
         let k = self.tabs.iter().position(|t| *t == id);
