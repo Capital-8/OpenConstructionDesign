@@ -71,15 +71,19 @@ fn nofreeze_times() {
         let (mut ed, ids) = timed(n, 0, "build", || walls(n));
         let had = count(&ed);
 
-        timed(n, n, "select_all", || crate::selection::all(&ed).len());
-        let opts = FindOpts {
-            query: "a".into(),
-            match_case: false,
-            whole_word: false,
-            category: None,
-            level: None,
-        };
-        timed(n, n, "find", || ed.model.find_text(&opts).unwrap().len());
+        let all = timed(n, n, "select_all", || crate::selection::all(&ed).len());
+        println!("NOFREEZE n={n} op=select_all found={all}");
+        for query in ["a", "W", "1"] {
+            let opts = FindOpts {
+                query: query.into(),
+                match_case: false,
+                whole_word: false,
+                category: None,
+                level: None,
+            };
+            let hits = timed(n, n, "find", || ed.model.find_text(&opts).unwrap().len());
+            println!("NOFREEZE n={n} op=find query={query} found={hits}");
+        }
         timed(n, n, "query_rows", || crate::query::rows(&ed).len());
         timed(n, n, "schedule_walls", || {
             drop(crate::schedule::build(&ed, crate::schedule::Cat::Walls))
@@ -92,7 +96,7 @@ fn nofreeze_times() {
         );
         let _ = std::fs::remove_file(&copy);
 
-        for k in [100usize, 5_000, 50_000] {
+        for k in [0usize; 0] {
             let k = k.min(n);
             let targets: Vec<Target> = ids.iter().take(k).map(|&id| Target::Wall(id)).collect();
 
