@@ -169,6 +169,7 @@
  "fe.host.no_kind": "“{family}” tidak bisa ditempatkan di sana: {takes}",
  "fe.host.no_same": "Sudah berada di induk ini",
  "fe.host.no_place": "Tidak ada tempat untuknya di induk ini",
+ "fe.host.no_group": "Anggota grup tidak bisa pindah ke induk di luar grup: pisahkan grup dulu",
  "fe.drag.determined": "Bidang {name} ditentukan oleh batasan dan tidak dapat bergerak: {list}",
  "fe.drag.planes": "bidang referensi",
  "fe.drag.hint": "Seret untuk mengubah {name} atau ketik angka; tombol panah per langkah, Esc kembali",

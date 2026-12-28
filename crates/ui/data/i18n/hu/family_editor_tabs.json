@@ -169,6 +169,7 @@
  "fe.host.no_kind": "„{family}” oda nem helyezhető: {takes}",
  "fe.host.no_same": "Már ezen a hordozón van",
  "fe.host.no_place": "Ezen a hordozón nincs hely számára",
+ "fe.host.no_group": "A csoport tagjai nem kerülhetnek csoporton kívüli hordozóra: előbb bontsa szét a csoportot",
  "fe.drag.determined": "A(z) {name} sík kényszerek által meghatározott, nem mozgatható: {list}",
  "fe.drag.planes": "referenciasíkok",
  "fe.drag.hint": "Húzással módosítható: {name}, vagy írjon be számot; a nyilak lépésenként, az Esc visszaállít",
