@@ -127,6 +127,10 @@ fn keeps_values(m: &Model, d: &ParamDef, s: &ParamSpec, x: &ParamExt) -> Result<
     }
     if let Some(system) = d.spec.name.strip_prefix(ddc_model::CLASSIFICATION_PREFIX) {
         let codes = m.category_codes(system)?;
+        // under another kind of name the codes would be out of reach of this check
+        if !codes.is_empty() && !s.name.starts_with(ddc_model::CLASSIFICATION_PREFIX) {
+            return bad(format!("'{}' holds category codes: its name keeps {}", d.spec.name, ddc_model::CLASSIFICATION_PREFIX));
+        }
         let lost: Vec<&str> = codes.keys().map(String::as_str).filter(|c| s.ptype != d.spec.ptype || !s.categories.iter().any(|k| k == c)).collect();
         if !lost.is_empty() {
             return bad(format!("this change of type or categories deletes the codes of {}: clear them in category_codes first", lost.join(", ")));

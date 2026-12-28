@@ -145,6 +145,9 @@ fn a_category_gets_its_code_and_its_ifc_class_on_the_project() {
         assert!(e.contains("wall") && e.contains("category_codes"), "{e}");
         assert_eq!(read(&fx.ed.model).as_deref(), Some("21.10"));
     }
+    let v = json!([{"id": d.id, "name": "Plain"}]).to_string();
+    let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &v, &ddc_model::TypeScope::All).unwrap_err().to_string();
+    assert!(e.contains("holds category codes"), "{e}");
     // a property set goes back to the usual one
     let set_name = |m: &ddc_model::Model| {
         let d = m.param_by_name("Classification.Agent S").unwrap().unwrap();
