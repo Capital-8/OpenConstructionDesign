@@ -642,6 +642,10 @@ pub fn register(app: &mut EditorApp) {
     });
     app.register_command("str.analytical_export", export_json);
     app.register_command("str.rebar_toggle", |a| {
+        if a.ed.model.rebar_set_schedule(None).is_ok_and(|v| v.is_empty()) {
+            a.ed.say(Severity::Refusal, t("rebar.schedule.empty"));
+            return;
+        }
         a.ed.hosted.rebar = !a.ed.hosted.rebar;
         refresh_views(a);
     });

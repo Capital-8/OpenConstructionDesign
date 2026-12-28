@@ -299,3 +299,12 @@ fn a_refused_group_edit_keeps_its_list() {
     assert!(a.run("mod.group_finish"));
     assert_eq!(a.ed.status, Some(crate::tr("clip.group_updated", &[])));
 }
+
+#[test]
+fn show_reinforcement_answers_when_the_model_has_none() {
+    let mut a = walled();
+    let on = a.ed.hosted.rebar;
+    assert!(a.run("str.rebar_toggle"));
+    assert_eq!(a.ed.status, Some(crate::tr("rebar.schedule.empty", &[])));
+    assert_eq!(a.ed.hosted.rebar, on, "nothing to show or hide, so the switch stays");
+}
