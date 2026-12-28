@@ -91,6 +91,46 @@ pub(crate) fn pier(given: Option<&Option<Sec>>, n: f64, h: f64, len: f64, r: &Ru
     }
 }
 
+/// Largest pressure under a square footing of side `b` (m) from `n` (N) and `m` (N m), Pa; the
+/// soil takes no tension.
+fn pressure(n: f64, m: f64, b: f64) -> f64 {
+    let e = m / n.max(1e-9);
+    if e <= b / 6.0 {
+        n / (b * b) * (1.0 + 6.0 * e / b)
+    } else if e < b / 2.0 {
+        2.0 * n / (3.0 * b * (b / 2.0 - e))
+    } else {
+        f64::INFINITY
+    }
+}
+
+/// The same for the factored reaction `n` and for the least one `low`, each with the factored
+/// moment `m`. A pier that is lifted is told apart: only `n` counts then.
+pub(crate) fn soil_pressure(n: f64, low: f64, m: f64, b: f64) -> f64 {
+    let (n, m) = (n.abs() / 1.4, m / 1.4);
+    let most = pressure(n, m, b);
+    if low > 1e3 { most.max(pressure(low.min(n), m, b)) } else { most }
+}
+
+/// Side of a square footing on soil of `soil` Pa: 1.6 to 9 m.
+pub(crate) fn footing(n: f64, low: f64, m: f64, soil: f64) -> f64 {
+    let mut b = (n.abs() / 1.4 / soil).sqrt().clamp(1.6, 9.0);
+    while b < 9.0 && soil_pressure(n, low, m, b) > soil * (1.0 + 1e-9) {
+        b = (b + 0.05).min(9.0);
+    }
+    b
+}
+
+/// The sag of the crane beams against the limit the script gave as span / `n`.
+pub(crate) fn crane(sag: Option<(f64, f64)>, n: f64) -> Part {
+    let Some((s, l)) = sag else { return Part::open("deflection of the crane beams", &[]) };
+    let is = format!("{:.1} mm, span / {:.0}", s * 1e3, l / s.max(1e-9));
+    if n <= 0.0 {
+        return Part::open(format!("deflection of the crane beams ({is}; no limit given, set crane_defl)"), &[]);
+    }
+    Part::ratio("deflection of the crane beams", &[], s * n / l, 1.0, format!("{is}, permitted span / {n:.0}"))
+}
+
 pub(crate) struct Verdict {
     pub text: String,
     /// Everything required is shown to hold.
@@ -126,6 +166,29 @@ mod tests {
 
     fn roles(r: &[&str]) -> BTreeSet<String> {
         r.iter().map(|x| x.to_string()).collect()
+    }
+
+    /// 280 kN and 28 kN m factored are 200 kN and 20 kN m: e = 0.1 m, on 2 m x 2 m
+    /// 50 kPa x (1 + 0.3) = 65 kPa. With 160 kN m, e = 0.8 m > b / 6: 2 x 200 / (3 x 2 x 0.2) = 333 kPa.
+    #[test]
+    fn the_moment_at_the_foot_raises_the_soil_pressure() {
+        assert!((soil_pressure(280e3, 280e3, 28e3, 2.0) - 65e3).abs() < 1.0);
+        assert!((soil_pressure(280e3, 280e3, 224e3, 2.0) - 333_333.3).abs() < 1.0);
+        // the least reaction, 50 kN with 20 kN m: e = 0.4 m, 2 x 50 / (3 x 2 x 0.6) = 27.8 kPa stays below
+        assert!((soil_pressure(280e3, 50e3, 28e3, 2.0) - 65e3).abs() < 1.0);
+        assert!(soil_pressure(280e3, 15e3, 28e3, 2.0).is_infinite(), "15 kN with e = 1.33 m tips over");
+        // no moment: sqrt(1120 / 1.4 / 200) = 2 m
+        assert!((footing(1120e3, 800e3, 0.0, 200e3) - 2.0).abs() < 1e-9);
+        assert!(footing(1120e3, 800e3, 224e3, 200e3) > 2.2);
+    }
+
+    /// 10 mm on 6 m is span / 600.
+    #[test]
+    fn the_crane_beam_is_held_to_the_limit_given_and_to_no_other() {
+        let sag = Some((0.010, 6.0));
+        let none = crane(sag, 0.0);
+        assert!(none.state == State::NotChecked && none.name.contains("10.0 mm, span / 600"), "{none:?}");
+        assert_eq!((crane(sag, 500.0).state, crane(sag, 700.0).state), (State::Passes, State::Fails));
     }
 
     #[test]
