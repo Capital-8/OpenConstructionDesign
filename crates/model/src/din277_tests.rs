@@ -60,6 +60,19 @@ fn one_box_totals_nrf_kgf_and_bgf() {
 }
 
 #[test]
+fn a_room_of_an_option_not_chosen_is_in_no_area_report() {
+    let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+    let room = office(&m);
+    let (set, _) = m.add_option_set("Plan", "A").unwrap();
+    let b = m.add_option(set, "B").unwrap();
+    m.add_to_option(b, &[("room".to_string(), room)]).unwrap();
+    let r = m.area_plan_report().unwrap();
+    assert!(r.rooms.is_empty() && r.total.nrf() == 0.0, "{:?}", r.rooms);
+    m.set_primary_option(b).unwrap();
+    assert_eq!(m.area_plan_report().unwrap().rooms.len(), 1);
+}
+
+#[test]
 fn a_category_is_one_set_op_and_one_undo_step() {
     let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
     let id = office(&m);
