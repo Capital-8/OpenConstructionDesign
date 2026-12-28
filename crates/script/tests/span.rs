@@ -58,6 +58,7 @@ print('K ratio ' .. c.span_depth)
 print('K mass ' .. c.mass_t)
 print('K freq ' .. c.f1_hz)
 print('K ok ' .. (c.ok and 1 or 0))
+print('K strength ' .. (c.strength_ok and 1 or 0))
 print('K notes ' .. #c.notes)
 print('K why ' .. #c.why)
 ";
@@ -91,7 +92,9 @@ fn arch_footbridge_has_hangers_bearings_abutments_piers_and_ramps() {
 fn arch_footbridge_passes_its_own_checks_and_is_proportioned() {
     let r = probe(H10);
     assert!(num(&r, "ok") == 1.0 || num(&r, "notes") >= 1.0, "a failing check says why: {:?}", r.log);
-    assert_eq!(num(&r, "ok"), 1.0, "strength and deflection pass: {:?}", r.log);
+    assert_eq!(num(&r, "strength"), 1.0, "strength and deflection pass: {:?}", r.log);
+    let slow = r.log.iter().any(|l| l.contains("strength passes, vibration NOT shown: "));
+    assert_eq!(num(&r, "ok") == 1.0, !slow, "a vibration not shown is no pass: {:?}", r.log);
     assert!(num(&r, "util") <= 0.95 + 1e-9, "util {}", num(&r, "util"));
     assert!(num(&r, "util") > 0.3, "sections are not wildly oversized: {}", num(&r, "util"));
     assert!(num(&r, "defl") <= num(&r, "limit") + 1e-9, "{} > {}", num(&r, "defl"), num(&r, "limit"));
@@ -276,9 +279,10 @@ for _, l in ipairs(info.check.why) do print('W ' .. l) end
 for _, l in ipairs(info.check.notes) do print('N ' .. l) end
 ";
 
-/// A ramp 1.9 m high at 1:10 has no piers: each girder is one simple span of 19 m with a load P of
-/// 5 kN/m2 x 9.5 m x 2 m = 95 kN in the middle. I 400x200 (web 10, flanges 16) has I = 2.77595e-4 m4,
-/// so P L^3 / 48 E I = 232.9 mm, over cos(slope) = 234.0 mm, against 20 m / 400 = 50 mm.
+/// A ramp 1.9 m high at 1:10 has no piers: each girder is one simple span of 19 m under
+/// 5 kN/m2 x 2 m = 10 kN/m, seven loads P of 23.75 kN at its eighths. I 400x200 (web 10, flanges 16)
+/// has I = 2.77595e-4 m4, so 0.102865 P L^3 / E I = 287.4 mm (even load: 5/384 q L^4 / E I = 291 mm),
+/// over cos(slope) = 288.9 mm, against 19 m / 400 = 47.5 mm.
 #[test]
 fn a_ramp_is_calculated_with_the_given_girder_and_counts_in_the_verdict() {
     let r = ok(&format!(
@@ -286,8 +290,8 @@ fn a_ramp_is_calculated_with_the_given_girder_and_counts_in_the_verdict() {
     ));
     let line = r.log.iter().find(|l| l.starts_with("W ramps:")).unwrap_or_else(|| panic!("{:?}", r.log));
     let defl: f64 = line.split("deflection ").nth(1).and_then(|s| s.split(' ').next()).unwrap().parse().unwrap();
-    assert!((defl - 234.0).abs() <= 2.0, "{line}");
-    assert!(line.contains(" of 50 mm"), "{line}");
+    assert!((defl - 288.9).abs() <= 2.0, "{line}");
+    assert!(line.contains(" of 48 mm") || line.contains(" of 47 mm"), "{line}");
     assert!(num(&r, "util") <= 0.95 && num(&r, "defl") <= num(&r, "limit"), "the span itself holds: {:?}", r.log);
     assert_eq!(num(&r, "ok"), 0.0, "{:?}", r.log);
     assert!(r.log.iter().any(|l| l.starts_with("N approach ramps: ")), "{:?}", r.log);
@@ -303,12 +307,70 @@ fn a_space_frame_with_only_the_chord_given_checks_the_bottom_layer_too() {
     assert!(r.log.iter().any(|l| l.starts_with("W bottom: given by the script (ratio ")), "{:?}", r.log);
 }
 
+/// The log lines `P name|state|why` of the parts in the verdict.
+const PARTS: &str = "
+for _, p in ipairs(info.check.parts) do print('P ' .. p.name .. '|' .. p.state .. '|' .. p.why) end
+for _, u in ipairs(info.check.unlisted) do print('U ' .. u) end
+";
+
+#[test]
+fn every_part_of_a_block_has_an_entry_in_the_verdict() {
+    for call in [
+        "bridge{kind = 'truss', span = 36, width = 4, depth = 3, bays = 9, deck_z = 4, piers = 2, ramp_slope = 0.1}",
+        "bridge{kind = 'girder', span = 30, width = 4, bays = 6, deck_z = 5, piers = 1}",
+        H10,
+        "bridge{kind = 'cable_stayed', span = 80, width = 4, bays = 16, pylon_h = 30, pylon_at = 0.3, deck_z = 6}",
+        "stadium_roof{a = 60, b = 42, depth = 24, bays = 32, divisions = 5, height = 28, bowl = true}",
+        "space_frame{nx = 12, ny = 8, bay = 4, depth = 3, height = 14, columns = 'perimeter', crane_z = 8, gates = 2, deck = 0.1}",
+    ] {
+        let r = ok(&format!("local g, info = {call}\n{PARTS}"));
+        assert!(!r.log.iter().any(|l| l.starts_with("U ")), "{call}: {:?}", r.log);
+        assert!(r.log.iter().any(|l| l.contains(" not checked: ")), "{call}: {:?}", r.log);
+        assert!(r.log.iter().any(|l| l.starts_with("P joints of the other members|not_checked|")), "{call}: {:?}", r.log);
+    }
+}
+
+/// With piers the inner supports take more than the ends, and each pier has a section of its own.
+#[test]
+fn every_pier_is_sized_for_its_own_reaction() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'girder', span = 60, bays = 12, width = 5, piers = 3, deck_z = 7}}\n{PARTS}"
+    ));
+    let piers: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P pier at x = ")).collect();
+    assert_eq!(piers.len(), 6, "{:?}", r.log);
+    assert!(piers.iter().all(|l| l.contains("|passes|") && l.contains(" kN, ratio ")), "{piers:?}");
+}
+
+/// A pier 60 x 60 x 2.9 mm cannot carry a bridge: the whole does not pass and the pier is named.
+#[test]
+fn a_pier_given_too_thin_fails_the_bridge() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'girder', span = 60, bays = 12, width = 5, piers = 2, deck_z = 7, pier = 'CHS 60.3x2.9'}}\n{PROBE}{PARTS}"
+    ));
+    assert_eq!(num(&r, "ok"), 0.0, "{:?}", r.log);
+    assert!(num(&r, "util") <= 0.95 + 1e-9, "the span itself holds: {:?}", r.log);
+    assert!(r.log.iter().any(|l| l.starts_with("bridge check:") && l.contains("does not pass: pier at x = 20.0 m")), "{:?}", r.log);
+}
+
+/// On soil of 50 kPa a footing of the largest side, 9 m, carries 4050 kN; a pier has 50 m x 6 m of
+/// deck (0.93 to 1.14 times that, continuous over three piers).
+#[test]
+fn a_footing_at_its_largest_size_that_is_not_enough_fails_the_bridge() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'girder', span = 200, bays = 40, width = 12, piers = 3, deck_z = 8, deck = 0.2, rules = {{soil = 50, live_deck = 10}}}}\n{PROBE}{PARTS}"
+    ));
+    // 6 kN/m2 permanent and 10 imposed: (1.35 x 6 + 1.5 x 10) / 1.4 x 0.93 x 300 m2 = 4600 kN or more
+    let over = r.log.iter().any(|l| l.starts_with("P footing of the pier") && l.contains("|fails|"));
+    assert_eq!(over, r.log.iter().any(|l| l.contains("does not pass: ") && l.contains("footing of the pier")), "{:?}", r.log);
+    assert!(over && num(&r, "ok") == 0.0, "{:?}", r.log);
+}
+
 #[test]
 fn the_long_span_recipes_build_clean_and_check() {
     for name in ["tied_arch_bridge", "hangar_space_frame", "stadium_roof", "truss_footbridge", "cable_stayed_footbridge", "space_frame_hall"] {
         let r = ok(recipe(name).unwrap());
         assert!(
-            r.log.iter().any(|l| l.contains(" check: ratio ") && l.ends_with("passes")),
+            r.log.iter().any(|l| l.contains(" check: ratio ") && (l.ends_with(", passes") || l.contains("strength passes, vibration NOT shown: "))),
             "{name} does not pass its own check: {:?}",
             r.log
         );
@@ -423,9 +485,9 @@ fn every_long_span_recipe_analyses_a_held_model() {
         let src = recipe(name).unwrap().replacen(call, &format!("local _g, info = {call}"), 1);
         let r = ok(&format!("{src}
 print('K free ' .. info.check.free_ends)
-print('K ok ' .. (info.check.ok and 1 or 0))"));
+print('K strength ' .. (info.check.strength_ok and 1 or 0))"));
         assert_eq!(num(&r, "free"), 0.0, "{name}: {:?}", r.log);
-        assert_eq!(num(&r, "ok"), 1.0, "{name}: {:?}", r.log);
+        assert_eq!(num(&r, "strength"), 1.0, "{name}: {:?}", r.log);
     }
 }
 
