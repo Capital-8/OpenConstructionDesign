@@ -1420,6 +1420,8 @@ enum Owner {
     None,
     Own,
     KindRef(usize, usize),
+    /// The host element of an outline row; none for a host that is no element.
+    Host(usize, usize),
     Parent(usize, &'static str),
 }
 
@@ -1593,6 +1595,10 @@ impl Table {
                 (Value::Text(kind), Value::Integer(id)) => Some((kind.clone(), *id)),
                 _ => None,
             },
+            Owner::Host(k, r) => match (v.get(k)?, v.get(r)?) {
+                (Value::Text(kind), Value::Integer(id)) if is_element(kind) => Some((kind.clone(), *id)),
+                _ => None,
+            },
             Owner::Parent(c, parent) => match v.get(c)? {
                 Value::Integer(id) => Some((parent.to_string(), *id)),
                 _ => None,
@@ -1612,6 +1618,12 @@ fn owner_rule(table: &str, cols: &[String], has_alias: bool) -> Owner {
     if matches!(table, "prop" | "pparam_val" | "elem_phase") {
         if let (Some(k), Some(r)) = (at("kind"), at("ref")) {
             return Owner::KindRef(k, r);
+        }
+    }
+    // an undo brings these rows back under another rowid: only the host names them
+    if matches!(table, "sketch" | "boundary_link" | "boundary_link_auto") {
+        if let (Some(k), Some(r)) = (at("host_kind"), at("host")) {
+            return Owner::Host(k, r);
         }
     }
     if is_element(table) {

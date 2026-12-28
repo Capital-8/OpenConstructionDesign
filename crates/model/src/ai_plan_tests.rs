@@ -1070,6 +1070,40 @@ fn diff_ignores_new_rowid_of_the_same_keyed_row_and_service_tables() {
     assert_eq!(d, ModelDiff::default(), "service tables are not compared");
 }
 
+/// A draft undoes and replays its steps, an Apply writes them once: both must read the same.
+#[test]
+fn a_cut_in_a_linked_floor_reads_the_same_after_an_undo() {
+    type Print = (Option<ElKey>, String, RowKind, Vec<CellDiff>);
+    let c = copies("linked-floor");
+    let mut m = open_live(&c);
+    let wt = m.add_wall_type("W", &layer("Brick", 0.2)).unwrap();
+    let st = m.add_slab_type("S", &layer("Concrete", 0.2)).unwrap();
+    let outer = ring(0.0, 0.0, 6.0, 4.0);
+    let mut slabs = vec![];
+    for (name, z) in [("L1", 0.0), ("L2", 3.0)] {
+        let level = m.add_level(name, z).unwrap();
+        m.add_wall(&wall_at(level, wt, (0.0, 0.0), (6.0, 0.0))).unwrap();
+        let spec = SlabSpec { level, slab_type: st, offset: 0.0, outer: outer.clone(), holes: vec![] };
+        slabs.push(m.add_slab(&spec).unwrap());
+    }
+    Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
+    let cut = |m: &mut Model| -> (i64, Vec<Print>) {
+        m.set_slab_boundary(slabs[0], &outer, &[ring(2.0, 1.0, 0.3, 0.3)]).unwrap();
+        let d = m.diff_from(&c.base, &all(), usize::MAX).unwrap();
+        let rowid = rows_of(&d, "sketch", RowKind::Changed)[0].rowid;
+        let mut v: Vec<Print> = d.rows.into_iter().map(|r| (r.owner, r.table, r.kind, r.cells)).collect();
+        v.sort_by_key(|r| format!("{r:?}"));
+        (rowid, v)
+    };
+    let (first, once) = cut(&mut m);
+    m.undo().unwrap();
+    let (second, again) = cut(&mut m);
+    assert_ne!(first, second, "the undo brought the outline back under another rowid");
+    assert_eq!(once, again);
+    let sketch = once.iter().find(|r| r.1 == "sketch").unwrap();
+    assert_eq!(sketch.0, key("slab", slabs[0]));
+}
+
 #[test]
 fn changing_the_current_phase_makes_the_plan_stale_and_shows_in_the_diff() {
     let c = copies("phase");
