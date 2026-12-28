@@ -1,0 +1,65 @@
+# Writes straight to their path that lose nothing of the user (tools/test_direct_writes.py).
+# file under crates/, function, number of writes, reason
+app/src/ai/eval/recorded.rs	run_recorded	1	a temp file of its own name in the temp folder
+app/src/ai/eval/replay.rs	save	1	developer tool, its output is named on the command line
+app/src/ai/eval/run.rs	open_base	1	a temp file of its own name in the temp folder
+app/src/ai/headless.rs	open_at	1	a temp file of its own name in the temp folder
+app/src/ai/options_keep.rs	move_file	1	the target has a time stamp in its name, the original goes only after the copy
+app/src/ai/shot_tool.rs	save_picture	1	developer tool, its output is named on the command line
+app/src/bin/ddc-ai-eval.rs	main	1	developer tool, its output is named on the command line
+app/src/gfx_bench.rs	run	1	developer tool, its output is named on the command line
+app/src/gfx_guard.rs	begin_with	1	start marker of the app, holds nothing of the user
+app/src/gfx_guard.rs	chosen	1	start marker of the app, holds nothing of the user
+app/src/gfx_guard.rs	save	1	graphics fallback of the app, found again on the next start
+app/src/headless_file.rs	execute	1	a temp file of its own name in the temp folder
+app/src/link/erp.rs	bind_work	1	work folder of a request, made anew each time
+app/src/link/erp.rs	fetch_model	1	work folder of a request, made anew each time
+app/src/link/erp.rs	generate	1	work folder of a request, made anew each time
+app/src/link/erp.rs	parent_package	1	work folder of a request, made anew each time
+app/src/link/erp.rs	start	1	work folder of a request, made anew each time
+app/src/link/queue.rs	enqueue	2	a new revision in the queue, the package it copies stays
+app/src/links_ui/bench.rs	corpus	1	developer tool, its output is named on the command line
+app/src/links_ui/coord/window.rs	demo	2	a temp file of its own name in the temp folder
+app/src/main.rs	recover_demo	1	developer tool, its output is named on the command line
+app/src/open/viewcache.rs	store_bytes	1	note of a cache entry, the cache is built again
+app/src/project.rs	drop	1	empty marker of the app, holds nothing of the user
+app/src/project.rs	set_nothing_to_save	1	empty marker of the app, holds nothing of the user
+app/src/qa_accept.rs	flush	1	developer tool, its output is named on the command line
+app/src/reveal.rs	export_frames	1	developer tool, its output is named on the command line
+app/src/safe_file.rs	write_atomic	1	puts the .bak back after a refused rename
+app/src/save/job.rs	copy_synced	1	the caller names a side file and renames it
+app/src/shell/recover_win.rs	begin_session	1	session lock of the app, holds nothing of the user
+app/src/shell/recover_win.rs	bump_later	1	a count of the app, holds nothing of the user
+app/src/shell/recover_win.rs	mark_undecided	1	marker of the app beside the kept copy, the copy itself stays
+app/src/shell/recover_win.rs	write_crash_note	1	a new file with the time in its name
+app/src/shell/report_win.rs	crash_notice	1	marker of the app: which crash note was shown
+app/src/shot_timing.rs	report	1	developer tool, its output is named on the command line
+app/src/ui_kit/dialog.rs	forget_geometry_key	1	window places, a lost write only loses a position
+app/src/ui_kit/dialog.rs	geom_put	1	window places, a lost write only loses a position
+app/src/ui_shot.rs	run	2	developer tool, its output is named on the command line
+app/src/view3d/picture.rs	run	1	a temp file of its own name in the temp folder
+app/src/view3d/shown.rs	write	1	a temp file of its own name in the temp folder
+cli/src/export.rs	svg_sheets	2	the caller names a side file and renames it
+cli/src/local.rs	choose	1	a copy under a free name, the project stays
+cli/src/serve.rs	token	1	a new token for each start, the old one is of no use
+gen/src/project/presets.rs	save_to	1	not called by the app yet
+io/src/fsutil.rs	replace_durably_bytes	1	the safe write itself
+io/src/fsutil.rs	save_book	1	the caller names a side file and renames it
+io/src/ifc/big.rs	unzip_to_temp	1	a temp file of its own name in the temp folder
+io/src/ifc/export.rs	write_ifc_file	1	called by tests only
+io/src/ifc/export/sink.rs	create	1	the caller names a side file and renames it
+io/src/ifc/export/sink.rs	export_ifc_file	1	the caller names a side file and renames it
+io/src/ifc/export/sink.rs	export_rows	1	the caller names a side file and renames it
+io/src/ifc/patch/mod.rs	copy	1	the caller names a side file and renames it
+io/src/ifc/patch/mod.rs	patch_file	1	the caller names a side file and renames it
+io/src/revision.rs	unpack_model	1	work folder of a request, made anew each time
+io/src/table_csv.rs	csv_file	1	the caller names a side file and renames it
+io/src/xlsx/id_write.rs	rewrite	1	the caller names a side file and renames it
+model/src/ai_plan.rs	backup_to_while	1	browser only: its file store is memory
+model/src/ai_plan.rs	prepare	1	note in the folder of a new draft
+model/src/ai_plan.rs	rescue_drafts	1	a count beside a draft, the draft itself stays
+model/src/ai_plan.rs	reserve	1	probes the free space and is removed at once
+model/src/journal_walk.rs	journal_walk	1	a temp file of its own name in the temp folder
+model/src/project.rs	acquire	1	lock owner beside the project, holds nothing of the user
+model/src/project.rs	save_project_to	1	browser only: its file store is memory
+model/src/project.rs	take_lock	1	lock file, holds nothing of the user

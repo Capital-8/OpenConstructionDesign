@@ -117,6 +117,7 @@ jobs:
       - run: python tools/test_release_ready.py
       - run: python tools/test_repo_checks.py
       - run: python tools/test_net_files.py
+      - run: python tools/test_direct_writes.py
       # for the test jobs, which start much later
       - name: files from the net
         if: ${{ !cancelled() }}
