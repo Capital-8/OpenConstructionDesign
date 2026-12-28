@@ -1,0 +1,10 @@
+# The ERP tab, state: off, window 1280x720 (made-up project, nobody is asked)
+size 1280x720
+sample-demo house
+run erp.panel
+tab erp
+frames 8
+shot off-1280.png
+tab data
+frames 6
+shot data-1280.png
