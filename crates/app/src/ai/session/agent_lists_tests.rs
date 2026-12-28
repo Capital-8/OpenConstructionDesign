@@ -37,3 +37,60 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn a_project_parameter_with_a_formula_is_made_and_says_why_it_has_no_value() {
+    let mut fx = fixture();
+    let wall = fx.ids["wall"];
+    let read = |m: &ddc_model::Model| {
+        let one = |n: &str| m.param_by_name(n).unwrap().map(|d| m.param_ext(d.id).unwrap());
+        (one("Agent layers").map(|x| x.default), one("Agent cost").map(|x| x.formula))
+    };
+    let two = json!([{"name": "Agent layers", "type": "number", "categories": ["wall"]},
+        {"name": "Agent cost", "type": "number", "categories": ["wall"], "formula": "[Agent layers] * 3"}]);
+    let made = set_undo(&mut fx.ed, "project:0", "params", &two.to_string(), read).1;
+    assert_eq!(made, (Some(None), Some(Some("[Agent layers] * 3".to_string()))));
+
+    let set = |m: &mut ddc_model::Model, v: &J| crate::elem::api::set(m, "project", 0, "params", &v.to_string(), &ddc_model::TypeScope::All);
+    set(&mut fx.ed.model, &two).unwrap();
+    let id = fx.ed.model.param_by_name("Agent layers").unwrap().unwrap().id;
+    let target = format!("wall:{wall}");
+    let cost = |ed: &crate::editor::Editor| -> J {
+        let o = PureRun::of_editor(ed, "cost").call("elem_describe", &json!({"ref": target}));
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        v["params"].as_array().unwrap().iter().find(|p| p["name"] == "Agent cost").cloned().unwrap()
+    };
+    let c = cost(&fx.ed);
+    assert!(c["value"].is_null() && c["why"].as_str().unwrap().contains("Agent layers"), "{c}");
+    // the default of what it reads gives it a value
+    let v = json!([{"id": id, "default": 2}]);
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "params", &v.to_string(), read).1 .0, Some(Some(ddc_model::PVal::Num(2.0))));
+    set(&mut fx.ed.model, &v).unwrap();
+    assert_eq!(cost(&fx.ed)["value"], "6");
+    let o = PureRun::of_editor(&fx.ed, "cost2").call("elem_set", &json!({"title": "t", "ref": target, "name": "Agent cost", "value": "9"}));
+    assert!(o.is_error && o.text.contains("[Agent layers] * 3"), "{}", o.text);
+    // a circle and the loss of stored values are refused with the reason
+    let e = set(&mut fx.ed.model, &json!([{"id": id, "formula": "[Agent cost] + 1"}])).unwrap_err().to_string();
+    assert!(e.contains("circle"), "{e}");
+    let own = ddc_model::ParamSet { param: id, kind: "wall".into(), id: wall, value: Some(ddc_model::PVal::Num(4.0)) };
+    fx.ed.model.set_param_values(&[own]).unwrap();
+    let e = set(&mut fx.ed.model, &json!([{"id": id, "categories": ["door"]}])).unwrap_err().to_string();
+    assert!(e.contains("1 on wall"), "{e}");
+}
+
+#[test]
+fn a_category_gets_its_code_and_its_ifc_class_on_the_project() {
+    let mut fx = fixture();
+    let code = json!([{"system": "Agent S", "category": "wall", "code": "21.10"}]).to_string();
+    let read = |m: &ddc_model::Model| m.category_codes("Agent S").unwrap().get("wall").cloned();
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "category_codes", &code, read), (None, Some("21.10".to_string())));
+    let class = |m: &ddc_model::Model| m.ifc_class_table().unwrap().get("furniture").cloned();
+    let v = json!([{"category": "furniture", "class": "IfcLamp"}]).to_string();
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "ifc_classes", &v, class), (None, Some("IfcLamp".to_string())));
+    let mut r = PureRun::of_editor(&fx.ed, "classes");
+    for (cat, class, says) in [("furniture", "IfcWall", "IfcLamp"), ("door", "IfcLamp", "furniture")] {
+        let v = json!([{"category": cat, "class": class}]).to_string();
+        let o = r.call("elem_set", &json!({"title": "t", "ref": "project:0", "name": "ifc_classes", "value": v}));
+        assert!(o.is_error && o.text.contains(says), "{}", o.text);
+    }
+}

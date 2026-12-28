@@ -139,7 +139,7 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     let params: Vec<J> = rows
         .iter()
         .map(|r| {
-            json!({
+            let mut p = json!({
                 "name": fmt::text(&r.name),
                 "kind": r.kind,
                 "unit": r.unit,
@@ -148,7 +148,13 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                 "formula": r.formula,
                 "origin": origin_word(r.origin),
                 "value": r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX)),
-            })
+            });
+            if let (ParamOrigin::Project(d), true, None) = (r.origin, r.formula, &r.value) {
+                if let Ok(Some(why)) = c.ed.model.param_fault(d, f.table, id) {
+                    p["why"] = json!(fmt::text(&why.to_string()));
+                }
+            }
+            p
         })
         .collect();
     let m = &c.ed.model;
@@ -274,7 +280,14 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             format!("{}:{id} has no parameter {n}{route}{make}; elem_describe lists them: {have}", f.table)
         })?;
     if !row.editable {
-        let why = if row.formula { "it is computed by a family formula".to_string() } else { crate::elem::api::read_only_why(f.table, &name) };
+        let why = match row.origin {
+            ParamOrigin::Project(d) if row.formula => {
+                let formula = c.ed.model.param_ext(d).ok().and_then(|x| x.formula).unwrap_or_default();
+                format!("it is computed by the project formula {}: set what it reads, or the formula in params of project:0", fmt::text(&formula))
+            }
+            _ if row.formula => "it is computed by a family formula".to_string(),
+            _ => crate::elem::api::read_only_why(f.table, &name),
+        };
         return Err(format!("{} cannot be set: {why}", fmt::text(&name)));
     }
     if !row.instance && scope == TypeScope::Auto {

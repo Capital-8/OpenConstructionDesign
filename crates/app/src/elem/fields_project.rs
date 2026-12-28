@@ -69,6 +69,14 @@ impl<'a> Row<'a> {
             None => bad(format!("a new row needs a name; to change one give its id: {}", self.form)),
         }
     }
+
+    /// A value that is only listed: the same text back is fine, another one is refused.
+    pub fn only_read(&self, k: &str, now: Option<&J>) -> Result<(), Error> {
+        match self.o.get(k) {
+            Some(v) if Some(v) != now => bad(format!("{k} is only read: {}", self.form)),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Every row of the list `t` through `f`, all of them one undo step; an error names its row.
