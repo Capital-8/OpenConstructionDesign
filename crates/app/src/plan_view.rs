@@ -57,6 +57,8 @@ pub struct PlanView {
     pub drawings: crate::drawing::Drawings,
     /// Wall outline edge counter: avoids rebuilding every frame (key is `EdgesStamp`).
     edges: (Option<EdgesStamp>, std::collections::HashMap<EdgeKey, u32>),
+    /// `ed.plan` with the outline edges split where walls touch; made with `edges`.
+    outlines: Vec<Vec<Vec<V2>>>,
     /// Material class per wall type; key is the editor revision and the change counter.
     classes: ((u64, u64), Vec<(i64, usize)>),
     /// Hidden-element masks for `Vis::stash`; key is `edges_stamp`.
@@ -223,6 +225,7 @@ impl Default for PlanView {
             ann_menu: None,
             drawings: crate::drawing::Drawings::new(),
             edges: (None, Default::default()),
+            outlines: vec![],
             classes: ((u64::MAX, 0), vec![]),
             stash_masks: Default::default(),
             cull: Default::default(),
@@ -1340,9 +1343,12 @@ impl PlanView {
         let key = |p: V2| ((p.x * 1e5).round() as i64, (p.y * 1e5).round() as i64);
         // `ed.plan` changes when the model is re-read and for a frame without hidden walls (`Vis::stash`)
         let stamp = edges_stamp(ed, &self.b.vis);
-        if self.edges.0 != Some(stamp) {
+        if self.edges.0 != Some(stamp) || self.outlines.len() != ed.plan.len() {
             self.edges.1.clear();
-            for o in ed.plan.iter().flatten() {
+            let rings: Vec<&[V2]> = ed.plan.iter().flatten().map(Vec::as_slice).collect();
+            let mut split = ddc_geom::ring_split::split_at_vertices(&rings).into_iter();
+            self.outlines = ed.plan.iter().map(|w| split.by_ref().take(w.len()).collect()).collect();
+            for o in self.outlines.iter().flatten() {
                 for i in 0..o.len() {
                     let (a, b) = (key(o[i]), key(o[(i + 1) % o.len()]));
                     *self
@@ -1442,15 +1448,18 @@ impl PlanView {
                 None if gfx.coarse() => overlay::Hatch::None,
                 None => overlay::Hatch::None,
             };
-            for o in outlines {
-                let pts: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
-                if sel {
-                    for i in 0..o.len() {
-                        if outer(o[i], o[(i + 1) % o.len()]) {
-                            painter.line_segment([pts[i], pts[(i + 1) % pts.len()]], halo);
+            if sel {
+                for o in &self.outlines[i] {
+                    for k in 0..o.len() {
+                        let (a, b) = (o[k], o[(k + 1) % o.len()]);
+                        if outer(a, b) {
+                            painter.line_segment([to_s(a), to_s(b)], halo);
                         }
                     }
                 }
+            }
+            for o in outlines {
+                let pts: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
                 painter.add(egui::Shape::convex_polygon(
                     pts.clone(),
                     fill,
@@ -1460,7 +1469,7 @@ impl PlanView {
             }
         }
         let wall_lines = |i: usize, hot: bool| {
-            let (w, outlines) = (&ed.walls[i], &ed.plan[i]);
+            let (w, outlines) = (&ed.walls[i], &self.outlines[i]);
             let sel = selset.contains(&Sel::Wall(w.id));
             let gfx = &self.b.vis.gfx;
             let w_id = Sel::Wall(w.id);
