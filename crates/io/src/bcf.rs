@@ -312,7 +312,18 @@ pub fn export_file(
     v: BcfVersion,
     path: &std::path::Path,
 ) -> Result<usize, BcfError> {
-    let bytes = export_bytes(m, ids, v)?;
+    export_file_ticked(m, ids, v, path, &|_, _| true)
+}
+
+/// [`export_file`] with the count and stop of [`write::export_bytes_ticked`].
+pub fn export_file_ticked(
+    m: &Model,
+    ids: Option<&[i64]>,
+    v: BcfVersion,
+    path: &std::path::Path,
+    tick: &dyn Fn(usize, usize) -> bool,
+) -> Result<usize, BcfError> {
+    let bytes = write::export_bytes_ticked(m, ids, v, tick)?;
     let n = match ids {
         Some(i) => i.len(),
         None => m.topic_list(None)?.len(),
