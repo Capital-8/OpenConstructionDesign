@@ -37,6 +37,8 @@ mod line_tools_tests;
 pub mod tags;
 #[path = "tools/tag_hand.rs"]
 pub mod tag_hand;
+#[path = "tools/tag_types_ui.rs"]
+pub mod tag_types_ui;
 #[path = "tools/ann_edit.rs"]
 pub mod ann_edit;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
@@ -2214,7 +2216,6 @@ impl Lane {
         }
         self.options(ui, ed, rect, t);
         self.filter_window(ui, ed, crate::ui_is_ru());
-        self.tag_all_window(ui, ed);
     }
 
     /// One frame of the open selection filter in the given language, for the layout contract.
@@ -2507,7 +2508,7 @@ impl Lane {
     }
 
     /// "Tag all": categories with the count of untagged elements, a leader, OK.
-    fn tag_all_window(&mut self, ui: &mut egui::Ui, ed: &mut Editor) {
+    pub fn tag_all_window(&mut self, ui: &mut egui::Ui, ed: &mut Editor) {
         let Some(dlg) = &mut self.tag_all else {
             return;
         };
@@ -2547,6 +2548,10 @@ impl Lane {
                 }
                 ui.add_space(ddc_ui::theme::space::SM);
                 ddc_ui::widgets::checkbox(ui, th, &mut dlg.leader, &lb.t("tg.leader"));
+                let types = crate::tr_lang(ru, "tagt.menu", &[]);
+                if ddc_ui::widgets::Button::quiet(&types).show(ui, th).clicked() {
+                    tag_types_ui::open(ed, &[]);
+                }
                 let why = sel_panels::tag_ok_block(dlg.chosen().len())
                     .map(|k| crate::tr_lang(ru, k, &[]));
                 if let Some(w) = &why {
@@ -3042,7 +3047,13 @@ fn h_tag_all(a: &mut EditorApp) {
         return;
     }
     labels(a);
-    a.plan.b.tag_all = Some(TagAllDlg::default());
+    let view = match crate::view_gfx_ui::active_view(a) {
+        // a 3D view has no tags: the plan of the level is meant
+        ddc_model::ViewKey::ThreeD => None,
+        ddc_model::ViewKey::Plan(l) if l == a.ed.level => None,
+        v => Some(v),
+    };
+    a.plan.b.tag_all = Some(TagAllDlg { view, ..TagAllDlg::default() });
 }
 fn h_dim_auto(a: &mut EditorApp) {
     if crate::annot_text::in_drafting(&a.ed) {

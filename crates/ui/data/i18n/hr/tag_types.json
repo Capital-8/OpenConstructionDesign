@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Vrsta oznake…",
+ "tagt.title": "Vrste oznaka",
+ "tagt.type": "Vrsta oznake",
+ "tagt.builtin": "Ugrađeni tekst",
+ "tagt.new_name": "Vrsta oznake {n}",
+ "tagt.usual": "Uobičajeni tekst oznake",
+ "tagt.default": "Nove oznake kategorije dobivaju ovu vrstu",
+ "tagt.used": "Oznake ove vrste: {n}. Promjena se vidi u svima.",
+ "tagt.line": "Redak {n}",
+ "tagt.add_part": "Dodaj parametar",
+ "tagt.prefix": "Prefiks",
+ "tagt.suffix": "Sufiks",
+ "tagt.symbol": "Prikaži jedinicu",
+ "tagt.decimals": "Decimale",
+ "tagt.give_sel": "Dodijeli odabranim oznakama: {n}",
+ "tagt.give_all": "Dodijeli svim oznakama kategorije",
+ "tagt.no_tags": "Nijedna oznaka nije odabrana",
+ "tagt.save_first": "Najprije spremite vrstu",
+ "tagt.empty": "Dodajte barem jedan parametar",
+ "tagt.given": "Promijenjene oznake: {n}",
+ "tagt.failed": "Vrste oznaka: {e}"
+}

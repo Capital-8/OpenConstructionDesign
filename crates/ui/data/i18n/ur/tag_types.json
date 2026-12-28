@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "ٹیگ کی قسم…",
+ "tagt.title": "ٹیگ کی اقسام",
+ "tagt.type": "ٹیگ کی قسم",
+ "tagt.builtin": "پہلے سے موجود متن",
+ "tagt.new_name": "ٹیگ کی قسم {n}",
+ "tagt.usual": "ٹیگ کا معمول کا متن",
+ "tagt.default": "زمرے کے نئے ٹیگ یہ قسم لیں گے",
+ "tagt.used": "اس قسم کے ٹیگ: {n}۔ تبدیلی سب میں نظر آتی ہے۔",
+ "tagt.line": "سطر {n}",
+ "tagt.add_part": "پیرامیٹر شامل کریں",
+ "tagt.prefix": "سابقہ",
+ "tagt.suffix": "لاحقہ",
+ "tagt.symbol": "اکائی دکھائیں",
+ "tagt.decimals": "اعشاریہ مقامات",
+ "tagt.give_sel": "منتخب ٹیگ کو دیں: {n}",
+ "tagt.give_all": "زمرے کے تمام ٹیگ کو دیں",
+ "tagt.no_tags": "کوئی ٹیگ منتخب نہیں",
+ "tagt.save_first": "پہلے قسم محفوظ کریں",
+ "tagt.empty": "کم از کم ایک پیرامیٹر شامل کریں",
+ "tagt.given": "تبدیل شدہ ٹیگ: {n}",
+ "tagt.failed": "ٹیگ کی اقسام: {e}"
+}

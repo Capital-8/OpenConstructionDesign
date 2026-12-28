@@ -1793,6 +1793,11 @@ fn name_of(cat: &Catalog, prefix: &str, name: &str) -> String {
     }
 }
 
+/// Name of a text style as the interface shows it.
+pub(crate) fn text_style_name(name: &str) -> String {
+    name_of(&cat(), "annot_text.tstyle", name)
+}
+
 struct Lists {
     text: Vec<(Option<i64>, String)>,
     line: Vec<(Option<i64>, String)>,

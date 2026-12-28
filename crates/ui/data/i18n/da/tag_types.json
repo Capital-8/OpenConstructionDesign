@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Mærketype…",
+ "tagt.title": "Mærketyper",
+ "tagt.type": "Mærketype",
+ "tagt.builtin": "Indbygget tekst",
+ "tagt.new_name": "Mærketype {n}",
+ "tagt.usual": "Sædvanlig mærketekst",
+ "tagt.default": "Nye mærker i kategorien får denne type",
+ "tagt.used": "Mærker af denne type: {n}. En ændring ses i dem alle.",
+ "tagt.line": "Linje {n}",
+ "tagt.add_part": "Tilføj en parameter",
+ "tagt.prefix": "Præfiks",
+ "tagt.suffix": "Suffiks",
+ "tagt.symbol": "Vis enheden",
+ "tagt.decimals": "Decimaler",
+ "tagt.give_sel": "Giv til de valgte mærker: {n}",
+ "tagt.give_all": "Giv til alle mærker i kategorien",
+ "tagt.no_tags": "Intet mærke er valgt",
+ "tagt.save_first": "Gem typen først",
+ "tagt.empty": "Tilføj mindst én parameter",
+ "tagt.given": "Ændrede mærker: {n}",
+ "tagt.failed": "Mærketyper: {e}"
+}

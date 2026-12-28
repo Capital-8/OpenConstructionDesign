@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "टैग का प्रकार…",
+ "tagt.title": "टैग प्रकार",
+ "tagt.type": "टैग का प्रकार",
+ "tagt.builtin": "अंतर्निहित पाठ",
+ "tagt.new_name": "टैग प्रकार {n}",
+ "tagt.usual": "सामान्य टैग पाठ",
+ "tagt.default": "श्रेणी के नए टैग यह प्रकार लेंगे",
+ "tagt.used": "इस प्रकार के टैग: {n}। बदलाव सभी में दिखता है।",
+ "tagt.line": "पंक्ति {n}",
+ "tagt.add_part": "पैरामीटर जोड़ें",
+ "tagt.prefix": "उपसर्ग",
+ "tagt.suffix": "प्रत्यय",
+ "tagt.symbol": "इकाई दिखाएँ",
+ "tagt.decimals": "दशमलव स्थान",
+ "tagt.give_sel": "चुने टैग को दें: {n}",
+ "tagt.give_all": "श्रेणी के सभी टैग को दें",
+ "tagt.no_tags": "कोई टैग नहीं चुना गया",
+ "tagt.save_first": "पहले प्रकार सहेजें",
+ "tagt.empty": "कम से कम एक पैरामीटर जोड़ें",
+ "tagt.given": "बदले गए टैग: {n}",
+ "tagt.failed": "टैग प्रकार: {e}"
+}

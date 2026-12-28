@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Címketípus…",
+ "tagt.title": "Címketípusok",
+ "tagt.type": "Címketípus",
+ "tagt.builtin": "Beépített szöveg",
+ "tagt.new_name": "Címketípus {n}",
+ "tagt.usual": "Szokásos címkeszöveg",
+ "tagt.default": "A kategória új címkéi ezt a típust kapják",
+ "tagt.used": "Ilyen típusú címkék: {n}. A változás mindegyiken látszik.",
+ "tagt.line": "{n}. sor",
+ "tagt.add_part": "Paraméter hozzáadása",
+ "tagt.prefix": "Előtag",
+ "tagt.suffix": "Utótag",
+ "tagt.symbol": "Mértékegység megjelenítése",
+ "tagt.decimals": "Tizedesjegyek",
+ "tagt.give_sel": "A kijelölt címkékre: {n}",
+ "tagt.give_all": "A kategória összes címkéjére",
+ "tagt.no_tags": "Nincs kijelölt címke",
+ "tagt.save_first": "Előbb mentse a típust",
+ "tagt.empty": "Adjon hozzá legalább egy paramétert",
+ "tagt.given": "Módosított címkék: {n}",
+ "tagt.failed": "Címketípusok: {e}"
+}
