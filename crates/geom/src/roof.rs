@@ -1801,6 +1801,16 @@ impl Roof {
         if let Some(cells) = self.mitre(t) {
             return self.mitred_mesh(&cells);
         }
+        self.mesh_by(|_| t)
+    }
+
+    /// Whether the body built `t` deep has a mitre, which a thickness per face cannot carry.
+    pub fn mitres(&self, t: f64) -> bool {
+        self.mitre(t).is_some()
+    }
+
+    /// The body with a thickness of its own under each face (by its index), without a mitre.
+    pub fn mesh_by(&self, depth: impl Fn(usize) -> f64) -> Mesh {
         let mut m = Mesh::default();
         let key = |p: V3| {
             let k = |v: f64| (v * 1e7).round() as i64;
@@ -1824,17 +1834,18 @@ impl Roof {
             .enumerate()
             .filter(|f| f.1.sloped)
             .collect();
-        let dz = |f: &RoofFace| {
+        let deepest = (0..self.faces.len()).map(&depth).fold(1.0, f64::max);
+        let dz = |i: usize, f: &RoofFace| {
             let n = newell(&f.pts);
-            t * n.len() / n.z.abs()
+            depth(i) * n.len() / n.z.abs()
         };
         // faces of one slope share the identical drop (no sliver walls from rounding)
         let mut drops: Vec<f64> = vec![];
         for f in &sloped {
-            let d = dz(f.1);
+            let d = dz(f.0, f.1);
             let same = drops
                 .iter()
-                .find(|&&e: &&f64| (e - d).abs() < 1e-9 * t.max(1.0));
+                .find(|&&e: &&f64| (e - d).abs() < 1e-9 * deepest);
             drops.push(same.copied().unwrap_or(d));
         }
         for (&(fi, f), &d) in sloped.iter().zip(&drops) {
