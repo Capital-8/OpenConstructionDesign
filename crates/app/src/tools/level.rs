@@ -79,3 +79,19 @@ fn h_level(app: &mut EditorApp) {
 pub fn register(app: &mut EditorApp) {
     app.register_command("arch.level", h_level);
 }
+
+#[cfg(test)]
+mod level_help_tests {
+    use ddc_ui::i18n::Lang;
+
+    /// On a plan the command opens a window: its help says so.
+    #[test]
+    fn the_level_help_tells_about_the_plan() {
+        for (lang, word) in [(Lang::En, "plan view"), (Lang::De, "Grundriss"), (Lang::Ar, "المسقط")] {
+            for id in ["cmd.arch.level.desc", "cmd.str.level.desc", "cmd.mgr.level.desc"] {
+                let text = crate::catalog().t_in(lang, id);
+                assert!(text.contains(word), "{lang:?} {id}: {text}");
+            }
+        }
+    }
+}
