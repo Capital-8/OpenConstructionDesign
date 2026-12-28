@@ -124,7 +124,7 @@ pub fn plan_of(ed: &Editor) -> Result<Plan, String> {
         .collect::<Result<_, _>>()
         .map_err(sql_err)?;
     let mut st = db
-        .prepare("SELECT id FROM comp WHERE host_wall IS NOT NULL OR host_slab IS NOT NULL OR host_ceiling IS NOT NULL")
+        .prepare("SELECT id FROM comp WHERE host_wall IS NOT NULL OR host_slab IS NOT NULL OR host_ceiling IS NOT NULL OR host_roof IS NOT NULL")
         .map_err(sql_err)?;
     p.hosted = st
         .query_map([], |x| x.get(0))

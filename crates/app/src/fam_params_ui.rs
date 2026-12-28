@@ -30,6 +30,8 @@ struct View {
     inst_vals: Vec<(String, Value)>,
     planes: Vec<CompPlane>,
     types: TypesTable,
+    /// On a roof: whether it stands upright there.
+    plumb: Option<bool>,
 }
 
 /// The family of a component instance.
@@ -48,6 +50,10 @@ fn read(m: &Model, id: i64) -> Option<View> {
     Some(View {
         fid,
         ctype: s.ctype,
+        plumb: match s.host {
+            ddc_model::CompHost::Roof { plumb, .. } => m.stands_plumb(s.ctype, plumb).ok(),
+            _ => None,
+        },
         type_name: m
             .comp_types(fid)
             .ok()?
@@ -256,6 +262,18 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     rule_notes(ui, ed, id);
     if ui_kit::heading(ui, tr_str(ru, "fam_params.title")) {
         params(ui, ed, &v, id, rk, ru);
+        if let Some(mut on) = v.plumb {
+            let th = ddc_ui::theme::of(ui.ctx());
+            if ddc_ui::widgets::checkbox(ui, &th, &mut on, tr_str(ru, "fe.host.plumb")).changed() {
+                run(ed, move |m| {
+                    let mut s = m.component(id)?;
+                    if let ddc_model::CompHost::Roof { plumb, .. } = &mut s.host {
+                        *plumb = Some(on);
+                    }
+                    m.mep_update_device(id, &s).map(|_| ())
+                });
+            }
+        }
     }
     if ui_kit::heading(ui, tr_str(ru, "fam_params.types")) {
         types(ui, ed, &v, ru);

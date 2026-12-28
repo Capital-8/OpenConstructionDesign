@@ -161,6 +161,7 @@
  "fe.host.floor": "Golvburen",
  "fe.host.ceiling": "Takburen",
  "fe.host.face": "Ytburen",
+ "fe.host.plumb": "Står lodrätt på ett lutande tak",
  "fe.drag.determined": "Plan {name} är fastställd av villkor och kan inte flyttas: {list}",
  "fe.drag.planes": "referensplan",
  "fe.drag.hint": "Dra för att ändra {name} eller skriv ett tal; piltangenter i steg, Esc återgår",

@@ -161,6 +161,7 @@
  "fe.host.floor": "Su solaio",
  "fe.host.ceiling": "Su soffitto",
  "fe.host.face": "Su faccia",
+ "fe.host.plumb": "Sta a piombo su un tetto inclinato",
  "fe.drag.determined": "Il piano {name} è determinato dai vincoli e non può spostarsi: {list}",
  "fe.drag.planes": "piani di riferimento",
  "fe.drag.hint": "Trascinare per modificare {name} o digitare un numero; frecce a passi, Esc annulla",

@@ -201,6 +201,7 @@ impl Plan {
             let hosted: &[(&str, &str)] = match t.as_str() {
                 "wall" => &[("opening", "wall"), ("comp", "host_wall")],
                 "slab" => &[("comp", "host_slab")],
+                "roof" => &[("comp", "host_roof")],
                 _ => &[],
             };
             for (ct, col) in hosted {
