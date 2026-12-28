@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Отметки уровней",
  "dwg_layers.part.schedules": "Ведомости",
  "dwg_layers.part.detail": "Детали и заливки",
- "dwg_layers.part.notes": "Примечания"
+ "dwg_layers.part.notes": "Примечания",
+ "dwg_layers.note_colors": "Серые заливки тоже берут цвет слоя. Линии и заливки, окрашенные в виде, сохраняют свой.",
+ "dwg_layers.unreadable": "Таблицу слоёв проекта не удалось прочитать, взяты слои по умолчанию. Чтобы заменить её, откройте наборы листов, «Слои DWG» и нажмите «Сохранить».",
+ "dwg_layers.err.size": "Файл слоёв больше {max} КБ",
+ "dwg_layers.err.format": "Это не файл слоёв",
+ "dwg_layers.err.version": "Программа не читает версию {version} файла слоёв",
+ "dwg_layers.err.part": "Строка {row}: нет части чертежа {part}",
+ "dwg_layers.err.value": "{part}: не удалось прочитать имя, цвет или толщину"
 }

@@ -7848,7 +7848,7 @@ en_ru!(sheet_numbers, sheet_numbers_en, sheet_numbers_ru);
 
 fn dwg_layers(lang: Lang) {
     let mut app = app_neutral(lang);
-    let w = crate::sheet_view::LayersWin::new(&app.ed);
+    let w = crate::sheet_view::LayersWin::new(&app.ed, lang == Lang::Ru);
     crate::sheet_view::with(|s| s.layers = Some(w));
     let p = probe("dwg_layers", |ctx| crate::sheet_view::windows(ctx, &mut app));
     crate::sheet_view::with(|s| s.layers = None);
