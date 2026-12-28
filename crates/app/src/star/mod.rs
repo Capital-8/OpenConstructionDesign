@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! One calm card after the first file a person made, and the "Share picture" window.
+//! The card asks once, at most once more, and sends nothing: its button opens the project's page.
+use std::time::Duration;
+
+use ddc_ui::widgets::Button;
+
+use crate::shell::EditorApp;
+
+pub mod share;
+
+#[cfg(test)]
+mod tests;
+
+pub use ddc_ai::star::REPO_URL;
+
+/// After "Later" the card waits this long, and then for another file.
+pub const LATER_S: u64 = 14 * 24 * 3600;
+/// Times the card is ever shown.
+const SHOWN_MAX: u8 = 2;
+const CARD_W: f32 = 340.0;
+const INSET: f32 = 12.0;
+/// Below this the view has no room for the card, which waits.
+const MIN_VIEW: egui::Vec2 = egui::vec2(360.0, 240.0);
+const COMMAND: &str = "view3d.share";
+
+/// What `prefs.txt` keeps.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marks {
+    pub shown: u8,
+    /// Time the card was last shown, seconds since 1970.
+    pub last_s: u64,
+    pub never: bool,
+    /// The line for agents and scripts (`ddc_ai::star`).
+    pub agent_note: bool,
+    /// Caption on a shared picture.
+    pub caption: bool,
+}
+
+impl Default for Marks {
+    fn default() -> Self {
+        Marks { shown: 0, last_s: 0, never: false, agent_note: true, caption: true }
+    }
+}
+
+impl Marks {
+    /// Reads one `key=value` of the settings file.
+    pub fn read(&mut self, k: &str, v: &str) {
+        match k {
+            "star.shown" => self.shown = v.parse().unwrap_or(self.shown),
+            "star.last" => self.last_s = v.parse().unwrap_or(self.last_s),
+            "star.never" => self.never = v == "1",
+            ddc_ai::star::PREF_KEY => self.agent_note = v != "0",
+            "share.caption" => self.caption = v != "0",
+            _ => {}
+        }
+    }
+
+    pub fn text(&self) -> String {
+        format!(
+            "star.shown={}\nstar.last={}\nstar.never={}\n{}={}\nshare.caption={}\n",
+            self.shown,
+            self.last_s,
+            u8::from(self.never),
+            ddc_ai::star::PREF_KEY,
+            u8::from(self.agent_note),
+            u8::from(self.caption)
+        )
+    }
+
+    /// A file made at `now` may bring the card.
+    pub fn due(&self, now: u64) -> bool {
+        !self.never && self.shown < SHOWN_MAX && (self.shown == 0 || now >= self.last_s.saturating_add(LATER_S))
+    }
+}
+
+/// What lives only while the program runs.
+#[derive(Default)]
+pub struct State {
+    /// A file was made and the card waits for a calm moment.
+    pub(crate) pending: bool,
+    /// The card is up, or steps aside for a moment.
+    pub(crate) up: bool,
+    /// Shown in this run: not a second time.
+    pub(crate) done: bool,
+    /// Project id of the open sample: its files do not count.
+    pub(crate) sample: Option<u64>,
+    /// Width over height of the model view in the last frame.
+    pub(crate) view_aspect: f32,
+    pub(crate) share: Option<Box<share::Window>>,
+}
+
+fn now_s() -> u64 {
+    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// Call where a person's export or print has ended well.
+pub fn succeeded(app: &mut EditorApp) {
+    succeeded_at(app, now_s());
+}
+
+pub(crate) fn succeeded_at(app: &mut EditorApp, now: u64) {
+    let sample = app.quick.star.sample == Some(app.ed.project_id());
+    if !sample && !app.quick.star.done && app.prefs.star.due(now) {
+        app.quick.star.pending = true;
+    }
+}
+
+pub fn register(app: &mut EditorApp) {
+    app.register_command(COMMAND, share::open);
+}
+
+/// Nothing else wants the person's eye.
+fn calm(app: &EditorApp, ctx: &egui::Context) -> bool {
+    app.prefs.first_run_done
+        && crate::quick::idle(app)
+        && app.sh.toasts.live.is_empty()
+        && !app.quick.tips.open
+        && app.quick.ux.ctx_tips.current().is_none()
+        && !app.quick.keys_open
+        && !app.quick.hist_open
+        && !crate::help::ui_tour::is_open()
+        && !crate::help::guiding()
+        && !crate::file_pick::dialog_open()
+        && app.export_job.is_none()
+        && app.save.running.is_none()
+        && !app.big.busy()
+        && !crate::ai::apply_job::busy()
+        && !crate::ai::ui::agent_busy()
+        && app.quick.star.share.is_none()
+        && ctx.memory(|m| m.top_modal_layer().is_none())
+}
+
+/// Where the card goes: the lower corner at the far end of the reading direction.
+fn corner(area: egui::Rect, rtl: bool) -> (egui::Align2, egui::Pos2) {
+    if rtl {
+        (egui::Align2::LEFT_BOTTOM, area.left_bottom() + egui::vec2(INSET, -INSET))
+    } else {
+        (egui::Align2::RIGHT_BOTTOM, area.right_bottom() + egui::vec2(-INSET, -INSET))
+    }
+}
+
+/// A window stands where the card was.
+fn covered(ctx: &egui::Context, card: egui::Id) -> bool {
+    // the window list has its own lock: ids first, then asked
+    let over: Vec<egui::Id> = ctx.memory(|m| {
+        let Some(at) = m.area_rect(card) else { return vec![] };
+        let under = |l: &egui::LayerId| l.id != card && m.area_rect(l.id).is_some_and(|r| r.intersects(at));
+        m.areas().visible_layer_ids().into_iter().filter(under).map(|l| l.id).collect()
+    });
+    over.into_iter().any(|w| ddc_ui::z::is_window(ctx, w))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Act {
+    None,
+    Open,
+    Later,
+    Never,
+}
+
+/// Once per frame from `quick::frame`.
+pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
+    if area.height() > 1.0 {
+        app.quick.star.view_aspect = area.width() / area.height();
+    }
+    share::frame(app, ctx);
+    let st = &app.quick.star;
+    if !st.pending && !st.up {
+        return;
+    }
+    let id = egui::Id::new("ddc.star.card");
+    if area.width() < MIN_VIEW.x || area.height() < MIN_VIEW.y || !calm(app, ctx) || covered(ctx, id) {
+        // the moment is looked for again; egui draws nothing meanwhile
+        ctx.request_repaint_after(Duration::from_secs(1));
+        return;
+    }
+    if app.quick.star.pending {
+        app.quick.star.pending = false;
+        app.quick.star.up = true;
+        app.quick.star.done = true;
+        app.prefs.star.shown = app.prefs.star.shown.saturating_add(1);
+        app.prefs.star.last_s = now_s();
+        // counted when it appears: closing the program does not bring it back sooner
+        app.prefs.save();
+    }
+    match card(app, ctx, id, area) {
+        Act::None => {}
+        Act::Later => app.quick.star.up = false,
+        act => {
+            app.quick.star.up = false;
+            app.prefs.star.never = true;
+            app.prefs.save();
+            if act == Act::Open {
+                ctx.open_url(egui::OpenUrl::new_tab(REPO_URL));
+            }
+        }
+    }
+}
+
+/// A solid five-pointed star.
+fn star_mark(ui: &mut egui::Ui, size: f32, color: egui::Color32) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    let (c, outer) = (r.center() + egui::vec2(0.0, size * 0.04), size * 0.52);
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(c, color);
+    for i in 0..10u32 {
+        let a = std::f32::consts::PI * (i as f32 / 5.0 - 0.5);
+        let d = if i % 2 == 0 { outer } else { outer * 0.44 };
+        mesh.colored_vertex(c + d * egui::vec2(a.cos(), a.sin()), color);
+    }
+    for i in 0..10u32 {
+        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % 10);
+    }
+    ui.painter().add(mesh);
+}
+
+fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect) -> Act {
+    let th = ddc_ui::theme::of(ctx);
+    let c = &app.sh.cat;
+    let (title, body) = (c.t("star.title"), c.t("star.body"));
+    let (open, later, never) = (c.t("star.open"), c.t("star.later"), c.t("star.never"));
+    let rtl = c.lang.is_rtl();
+    let (pivot, at) = corner(area, rtl);
+    let mut act = Act::None;
+    egui::Area::new(id).order(ddc_ui::z::Z::Canvas.order()).pivot(pivot).fixed_pos(at).show(ctx, |ui| {
+        egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
+            let w = CARD_W.min(area.width() - 2.0 * INSET) - 28.0;
+            ui.set_width(w);
+            let start = if rtl { egui::Align::Max } else { egui::Align::Min };
+            ui.with_layout(egui::Layout::top_down(start), |ui| {
+                let row = if rtl { egui::Layout::right_to_left } else { egui::Layout::left_to_right };
+                ui.with_layout(row(egui::Align::Center).with_main_wrap(true), |ui| {
+                    star_mark(ui, 20.0, ui.visuals().hyperlink_color);
+                    ui.add(egui::Label::new(egui::RichText::new(title).strong()).wrap());
+                });
+                ui.add(egui::Label::new(body).wrap());
+                ui.add_space(8.0);
+                ui.with_layout(row(egui::Align::Center).with_main_wrap(true), |ui| {
+                    let b = Button::primary(&open).small().show(ui, &th);
+                    if b.clicked() {
+                        act = Act::Open;
+                    }
+                    let l = Button::secondary(&later).small().show(ui, &th);
+                    if l.clicked() {
+                        act = Act::Later;
+                    }
+                    // Esc belongs to the drawing; it closes the card only from inside it
+                    if (b.has_focus() || l.has_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        act = Act::Later;
+                    }
+                });
+                if Button::quiet(&never).small().show(ui, &th).clicked() {
+                    act = Act::Never;
+                }
+            });
+        });
+    });
+    act
+}

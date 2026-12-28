@@ -373,6 +373,9 @@ fn command(a: &mut EditorApp) {
 
 /// How an ended run is told: a toast (it also lands in the status line). Notes go to the log.
 fn tell(a: &mut EditorApp, end: &End) {
+    if matches!(end, End::Done(_)) {
+        crate::star::succeeded(a);
+    }
     let c = &a.sh.cat;
     let (level, text) = match end {
         End::Done(w) => {

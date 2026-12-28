@@ -148,6 +148,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::query::register,
     crate::tools::register,
     crate::quick::register,
+    crate::star::register,
     crate::mass_tools::register,
     crate::edit_bind::register,
     crate::grips_opening::register,

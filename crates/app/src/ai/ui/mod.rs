@@ -2960,6 +2960,11 @@ pub fn panel_shown() -> bool {
     SHOWN.with(|v| v.get())
 }
 
+/// The AI is at work.
+pub(crate) fn agent_busy() -> bool {
+    with_session(|s| s.as_ref().is_some_and(|u| u.is_busy()))
+}
+
 /// The question about pictures as this frame draws it; messages keep off it.
 pub fn picture_question(ctx: &egui::Context) -> Option<egui::Rect> {
     consent::picture_window_rect(ctx)
