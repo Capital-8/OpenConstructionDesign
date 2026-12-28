@@ -1,0 +1,162 @@
+[
+ {"ask": "Move this wall by 30 cm",
+  "calls": [
+   ["move_elements", {"title": "t", "target": {"refs": ["wall:5"]}, "by": [0.3, 0, 0]}]],
+  "answer": [[0, "/changes/changed", 4], [0, "/changed_refs", ["door:12", "wall:5", "wall:6", "wall:7"]]],
+  "model": [["SELECT ax FROM wall WHERE id=5", 6.3], ["SELECT bx FROM wall WHERE id=5", 6.3], ["SELECT ax FROM wall WHERE id=7", 6.3]]},
+ {"ask": "Make all windows on floor 2 wider by 20 cm",
+  "calls": [
+   ["query_elements", {"filter": "window and level=\"Level 2\""}],
+   ["update_elements", {"title": "t", "target": {"set": "s1"}, "set": {"width": "+0.2 m"}}]],
+  "answer": [[0, "/total", 8], [1, "/changes/changed", 8]],
+  "model": [["SELECT count(*) FROM opening WHERE kind='window' AND abs(width-1.6)<1e-6 AND wall IN (SELECT id FROM wall WHERE level=2)", 8], ["SELECT count(*) FROM opening WHERE kind='window' AND abs(width-1.4)<1e-6", 8]]},
+ {"ask": "Which rooms have no window?",
+  "calls": [
+   ["query_elements", {"filter": "room and windows=0"}],
+   ["delete_elements", {"title": "t", "target": {"filter": "window and room=\"102\""}}],
+   ["query_elements", {"filter": "room and windows=0"}]],
+  "answer": [[0, "/total", 0], [1, "/changes/deleted", 2], [2, "/total", 1], [2, "/rows/0/0", "room:2"], [2, "/rows/0/4", "Hall"]],
+  "model": [["SELECT count(*) FROM opening WHERE kind='window'", 14]]},
+ {"ask": "How many windows and doors does each room have?",
+  "calls": [
+   ["query_elements", {"filter": "room", "fields": ["name", "windows", "doors"]}]],
+  "answer": [[0, "/total", 8], [0, "/rows/0/3", "Living room"], [0, "/rows/0/4", 2], [0, "/rows/0/5", 3]],
+  "model": []},
+ {"ask": "Make a sheet with the plan and the door list",
+  "calls": [
+   ["edit_sheets", {"title": "t", "views": ["level:1", "doors"], "sheet": "A-200", "name": "Plan and doors"}]],
+  "answer": [],
+  "model": [["SELECT count(*) FROM sheet WHERE number='A-200' AND name='Plan and doors'", 1], ["SELECT count(*) FROM viewport v JOIN sheet s ON s.id=v.sheet WHERE s.number='A-200' AND v.level=1", 1], ["SELECT min(1,count(*)) FROM sheet_schedule k JOIN sheet s ON s.id=k.sheet WHERE s.name='Plan and doors'", 1]]},
+ {"ask": "How much concrete is there?",
+  "calls": [
+   ["quantities", {"group_by": "material"}]],
+  "answer": [[0, "/concrete_volume", "*"], [0, "/concrete_counted/0/volume", "*"], [0, "/concrete_note", "*"]],
+  "model": []},
+ {"ask": "Delete all doors of floor 1",
+  "calls": [
+   ["delete_elements", {"title": "t", "target": {"filter": "door and level=\"Level 1\""}}]],
+  "answer": [[0, "/changes/deleted", 5]],
+  "model": [["SELECT count(*) FROM opening WHERE kind='door'", 4], ["SELECT count(*) FROM wall", 14]]},
+ {"ask": "Rename Study to Office",
+  "calls": [
+   ["update_elements", {"title": "t", "target": {"filter": "room and name=\"Study\""}, "set": {"name": "Office"}}]],
+  "answer": [[0, "/changes/changed", 1]],
+  "model": [["SELECT count(*) FROM room WHERE name='Office' AND number='104'", 1], ["SELECT count(*) FROM room WHERE name='Study'", 0]]},
+ {"ask": "How many doors are on floor 1?",
+  "calls": [
+   ["query_elements", {"filter": "door and level=\"Level 1\"", "limit": 1}]],
+  "answer": [[0, "/total", 5]],
+  "model": []},
+ {"ask": "How large is the kitchen?",
+  "calls": [
+   ["query_elements", {"filter": "room and name=\"Kitchen\"", "fields": ["name", "area"]}]],
+  "answer": [[0, "/total", 1], [0, "/rows/0/3", "Kitchen"]],
+  "model": []},
+ {"ask": "Make the partitions of floor 1 like the outer walls",
+  "calls": [
+   ["replace_type", {"title": "t", "target": {"filter": "wall and level=\"Level 1\" and type=\"Partition 120\""}, "to": "Exterior 380"}]],
+  "answer": [],
+  "model": [["SELECT count(*) FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE t.name='Exterior 380'", 11]]},
+ {"ask": "Make the walls of floor 2 2.8 m high",
+  "calls": [
+   ["update_elements", {"title": "t", "target": {"filter": "wall and level=\"Level 2\""}, "set": {"height": "2.8 m"}}]],
+  "answer": [],
+  "model": [["SELECT count(*) FROM wall WHERE abs(height-2.8)<1e-6", 7]]},
+ {"ask": "Add a door between the kitchen and the study",
+  "calls": [
+   ["create_elements", {"title": "t", "cat": "door", "items": [{"wall": "wall:7", "along": 3.5, "width": 0.9, "height": 2.1}]}]],
+  "answer": [[0, "/changes/created", 1]],
+  "model": [["SELECT count(*) FROM opening WHERE wall=7 AND kind='door'", 2]]},
+ {"ask": "Copy floor 2 on top",
+  "calls": [
+   ["repeat_storey", {"title": "t", "target": {"filter": "level=\"Level 2\""}, "count": 1, "step": 3.0}]],
+  "answer": [[0, "/levels_created", 1]],
+  "model": [["SELECT count(*) FROM level", 3], ["SELECT count(*) FROM wall", 21], ["SELECT count(*) FROM opening", 37], ["SELECT count(*) FROM room", 12]]},
+ {"ask": "Turn the table by 90 degrees",
+  "calls": [
+   ["rotate_elements", {"title": "t", "target": {"refs": ["comp:1"]}, "center": [3.0, 2.5], "angle": 90}]],
+  "answer": [],
+  "model": [["SELECT count(*) FROM comp WHERE id=1 AND abs(x-3)<1e-6 AND abs(y-2.5)<1e-6 AND rotation<>0", 1]]},
+ {"ask": "The kitchen door should hinge on the other side",
+  "calls": [
+   ["flip_openings", {"title": "t", "target": {"refs": ["door:9"]}, "flip": "hand"}]],
+  "answer": [],
+  "model": [["SELECT swing_hinge FROM opening WHERE id=9", 1]]},
+ {"ask": "Make the insulation 160 mm",
+  "calls": [
+   ["edit_wall_type", {"title": "t", "type": "Exterior 380", "action": "resize", "layer": 3, "thickness": 0.16}]],
+  "answer": [],
+  "model": [["SELECT count(*) FROM wall_type_layer WHERE material='insulation' AND abs(thickness-0.16)<1e-6", 1]]},
+ {"ask": "Where are the columns?",
+  "calls": [
+   ["query_elements", {"filter": "column", "fields": ["bbox"]}]],
+  "answer": [[0, "/total", 3]],
+  "model": []},
+ {"ask": "Which doors are narrower than 95 cm?",
+  "calls": [
+   ["query_elements", {"filter": "door and width<0.95 m"}]],
+  "answer": [[0, "/total", 8]],
+  "model": []},
+ {"ask": "What does the house cost?",
+  "calls": [
+   ["quantities", {"group_by": "cost"}]],
+  "answer": [[0, "/total", "*"]],
+  "model": []},
+ {"ask": "Delete that window",
+  "calls": [
+   ["delete_elements", {"title": "t", "target": {"refs": ["window:1"]}}]],
+  "answer": [[0, "/changes/deleted", 1]],
+  "model": [["SELECT count(*) FROM opening WHERE id=1", 0]]},
+ {"ask": "Delete the kitchen door, then make one window 1.8 m wide",
+  "calls": [
+   ["delete_elements", {"title": "t", "target": {"refs": ["door:9"]}}],
+   ["update_elements", {"title": "t", "target": {"refs": ["window:3"]}, "set": {"width": "1.8 m"}}]],
+  "answer": [[0, "/changes/deleted", 1], [1, "/changes/deleted", 0], [1, "/changes/changed", 1]],
+  "model": [["SELECT count(*) FROM opening WHERE kind='door'", 8], ["SELECT width FROM opening WHERE id=3", 1.8]]},
+ {"ask": "All doors must be EI30",
+  "calls": [
+   ["add_param", {"title": "t", "name": "Fire rating", "ptype": "text", "cats": ["door"]}],
+   ["update_elements", {"title": "t", "target": {"filter": "door"}, "set": {"Fire rating": "EI30"}}]],
+  "answer": [],
+  "model": [["SELECT count(*) FROM pparam_val v JOIN pparam p ON p.id=v.param WHERE p.name='Fire rating' AND v.value='EI30'", 9]]},
+ {"ask": "Check the model for errors",
+  "calls": [
+   ["run_checks", {"severity": "error"}]],
+  "answer": [[0, "/rules_failed", []]],
+  "model": []},
+ {"ask": "How far apart are the columns?",
+  "calls": [
+   ["measure", {"kind": "distance", "a": "column:1", "b": "column:2"}]],
+  "answer": [[0, "/value", 4.5]],
+  "model": []},
+ {"ask": "Raise floor 2 by 20 cm",
+  "calls": [
+   ["edit_level", {"title": "t", "level": "Level 2", "elevation": 3.2}]],
+  "answer": [],
+  "model": [["SELECT elevation FROM level WHERE id=2", 3.2]]},
+ {"ask": "Give me the door list",
+  "calls": [
+   ["schedule", {"cat": "door"}]],
+  "answer": [[0, "/rows/0/0", "door:9"], [0, "/rows/8/0", "door:25"]],
+  "model": []},
+ {"ask": "Which room is that door in?",
+  "calls": [
+   ["query_relations", {"ref": "door:9", "rel": "in_room"}]],
+  "answer": [[0, "/total", 2]],
+  "model": []},
+ {"ask": "Delete the stair",
+  "calls": [
+   ["delete_elements", {"title": "t", "target": {"refs": ["stair:1"]}}]],
+  "answer": [[0, "/changes/deleted", 3], [0, "/also_deleted/count", 2]],
+  "model": [["SELECT count(*) FROM stair", 0], ["SELECT count(*) FROM railing", 0]]},
+ {"ask": "Copy the table two metres to the right",
+  "calls": [
+   ["copy_elements", {"title": "t", "target": {"refs": ["comp:1"]}, "offsets": [[2.0, 0, 0]]}]],
+  "answer": [[0, "/changes/created", 1]],
+  "model": [["SELECT count(*) FROM comp WHERE abs(x-5)<1e-6 AND abs(y-2.5)<1e-6", 1]]},
+ {"ask": "Hide the furniture on the plan of floor 1",
+  "calls": [
+   ["set_view_visibility", {"title": "t", "view": "level:1", "category": "comp", "visible": false}]],
+  "answer": [],
+  "model": []}
+]
