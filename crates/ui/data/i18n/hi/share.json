@@ -28,6 +28,7 @@
  "share.retry": "फिर कोशिश करें",
  "share.copied": "कॉपी हो गया",
  "share.failed": "चित्र नहीं बन सका: {why}",
+ "share.not_ready": "चित्र अभी तैयार नहीं है",
  "share.clipboard_failed": "कॉपी नहीं हुआ: {why}",
  "cmd.view3d.share": "चित्र साझा करें…",
  "cmd.view3d.share.desc": "3D दृश्य को सहेजने या कॉपी करने के लिए तैयार आकार में बनाता है। कुछ भी अपलोड नहीं होता।",

@@ -28,6 +28,7 @@
  "share.retry": "আবার চেষ্টা",
  "share.copied": "কপি হয়েছে",
  "share.failed": "ছবি তৈরি করা যায়নি: {why}",
+ "share.not_ready": "ছবি এখনও তৈরি হয়নি",
  "share.clipboard_failed": "কপি হয়নি: {why}",
  "cmd.view3d.share": "ছবি শেয়ার…",
  "cmd.view3d.share.desc": "সংরক্ষণ বা কপি করার জন্য 3D ভিউ তৈরি আকৃতিতে আঁকে। কিছুই আপলোড হয় না।",

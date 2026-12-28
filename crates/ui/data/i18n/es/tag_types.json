@@ -7,6 +7,8 @@
  "tagt.usual": "Texto habitual de etiqueta",
  "tagt.default": "Las etiquetas nuevas de la categoría toman este tipo",
  "tagt.used": "Etiquetas de este tipo: {n}. Un cambio se ve en todas.",
+ "tagt.delete_ask": "¿Eliminar “{name}”? Etiquetas de este tipo: {n}. Volverán a mostrar el texto integrado.",
+ "tagt.builtin_hint": "El texto integrado no se puede cambiar. Cree un tipo nuevo para su propio texto.",
  "tagt.line": "Línea {n}",
  "tagt.add_part": "Añadir un parámetro",
  "tagt.prefix": "Prefijo",

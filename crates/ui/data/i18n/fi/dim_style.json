@@ -9,6 +9,7 @@
  "dim_style.unset": "Piirustusstandardin mukaan",
  "dim_style.new": "Uusi tyyli",
  "dim_style.delete": "Poista tyyli",
+ "dim_style.delete_ask": "Poistetaanko “{name}”? Tämän tyylin mittoja: {n}. Ne noudattavat taas piirustusstandardia.",
  "dim_style.now": "Uudet mitat",
  "dim_style.now_tip": "Tyyli, jonka uudet mitat saavat. Tyylit luodaan valitun mitan ominaisuuksissa.",
  "dim_style.chains": "Ulkomitat",

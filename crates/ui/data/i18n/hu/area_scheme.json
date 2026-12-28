@@ -8,6 +8,8 @@
  "area_scheme.draw": "Terület rajzolása",
  "area_scheme.overlap": "A körvonal átfedi ezt a területet: „{name}”",
  "area_scheme.auto": "Terület {n}",
+ "area_scheme.delete_ask": "Törli ezt: „{name}”? A területei minden szinten törlődnek.",
+ "area_scheme.empty": "Ezen a szinten még nincs terület. Rajzolja meg az elsőt.",
  "hint.scheme_area.first": "A terület körvonalának első pontja",
  "hint.scheme_area.pick": "Kattintson egy zárt falkörön belülre a terület létrehozásához",
  "tool.scheme_area": "A séma területe"

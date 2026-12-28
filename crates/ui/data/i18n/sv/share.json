@@ -28,6 +28,7 @@
  "share.retry": "Försök igen",
  "share.copied": "Kopierat",
  "share.failed": "Bilden kunde inte skapas: {why}",
+ "share.not_ready": "Bilden är inte klar än",
  "share.clipboard_failed": "Inte kopierat: {why}",
  "cmd.view3d.share": "Dela bild…",
  "cmd.view3d.share.desc": "Ritar 3D-vyn i ett färdigt format att spara eller kopiera. Inget laddas upp.",

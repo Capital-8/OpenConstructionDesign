@@ -9,6 +9,7 @@
  "dim_style.unset": "A rajzi szabvány szerint",
  "dim_style.new": "Új stílus",
  "dim_style.delete": "Stílus törlése",
+ "dim_style.delete_ask": "Törli ezt: „{name}”? Ilyen stílusú méretek: {n}. Ismét a rajzi szabványt követik.",
  "dim_style.now": "Új méretek",
  "dim_style.now_tip": "A stílus, amelyet az új méretek kapnak. Stílus egy kijelölt méret tulajdonságainál hozható létre.",
  "dim_style.chains": "Külső méretek",

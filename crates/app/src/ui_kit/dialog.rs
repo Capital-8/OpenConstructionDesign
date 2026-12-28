@@ -1215,6 +1215,39 @@ pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)
     });
 }
 
+/// The answer to `ask_unsaved`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsaved {
+    Keep,
+    Save,
+    Discard,
+}
+
+/// Question before a step that would lose edits. Enter, Esc and a click beside it keep editing;
+/// `blocked` says why the edits cannot be saved.
+pub fn ask_unsaved(ctx: &egui::Context, key: &str, title: String, blocked: Option<&str>) -> Option<Unsaved> {
+    let t = |k: &str| crate::tr(k, &[]);
+    let mut pick = None;
+    let m = modal_dialog(key, ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        modal_title(ui, title);
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.label(RichText::new(t("ai.status.tip.unsaved")).color(th.c("text.secondary")));
+        dialog_footer(ui, |ui| {
+            if primary_action(ui, t("profile_sketch.ask.keep"), None) {
+                pick = Some(Unsaved::Keep);
+            }
+            if primary_click(ui, t("dlg.save"), blocked) {
+                pick = Some(Unsaved::Save);
+            }
+            if confirm_danger_button(ui, t("profile_sketch.ask.discard_changes"), true).clicked() {
+                pick = Some(Unsaved::Discard);
+            }
+        });
+    });
+    pick.or_else(|| m.should_close().then_some(Unsaved::Keep))
+}
+
 /// Title inside a modal, the same style as a window title.
 pub fn modal_title(ui: &mut egui::Ui, text: impl Into<String>) {
     ui.label(RichText::new(text.into()).heading());

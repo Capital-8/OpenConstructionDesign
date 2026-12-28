@@ -8,6 +8,8 @@
  "area_scheme.draw": "Rita area",
  "area_scheme.overlap": "Konturen överlappar arean \"{name}\"",
  "area_scheme.auto": "Area {n}",
+ "area_scheme.delete_ask": "Ta bort “{name}”? Dess areor på alla nivåer tas också bort.",
+ "area_scheme.empty": "Det finns inga areor på den här nivån än. Rita den första.",
  "hint.scheme_area.first": "Första punkten i areans kontur",
  "hint.scheme_area.pick": "Klicka inom en sluten väggkontur för att skapa arean",
  "tool.scheme_area": "Area i schemat"

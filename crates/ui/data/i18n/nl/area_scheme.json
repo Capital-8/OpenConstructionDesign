@@ -8,6 +8,8 @@
  "area_scheme.draw": "Oppervlak tekenen",
  "area_scheme.overlap": "De omtrek overlapt het oppervlak \"{name}\"",
  "area_scheme.auto": "Oppervlak {n}",
+ "area_scheme.delete_ask": "“{name}” verwijderen? De oppervlakken op alle verdiepingen gaan ook weg.",
+ "area_scheme.empty": "Nog geen oppervlakken op deze verdieping. Teken het eerste.",
  "hint.scheme_area.first": "Eerste punt van de omtrek van het oppervlak",
  "hint.scheme_area.pick": "Klik binnen een gesloten wandomtrek om het oppervlak te maken",
  "tool.scheme_area": "Oppervlak van het schema"

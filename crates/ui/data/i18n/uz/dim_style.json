@@ -9,6 +9,7 @@
  "dim_style.unset": "Chizma standarti bo‘yicha",
  "dim_style.new": "Yangi uslub",
  "dim_style.delete": "Uslubni o‘chirish",
+ "dim_style.delete_ask": "“{name}” oʻchirilsinmi? Bu uslubdagi oʻlchamlar: {n}. Ular yana chizma standartiga amal qiladi.",
  "dim_style.now": "Yangi o‘lchamlar",
  "dim_style.now_tip": "Yangi o‘lchamlar oladigan uslub. Uslublar tanlangan o‘lcham xossalarida yaratiladi.",
  "dim_style.chains": "Tashqi o‘lchamlar",

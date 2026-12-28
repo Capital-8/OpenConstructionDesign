@@ -28,6 +28,7 @@
  "share.retry": "重试",
  "share.copied": "已复制",
  "share.failed": "无法生成图片：{why}",
+ "share.not_ready": "图片尚未准备好",
  "share.clipboard_failed": "未复制：{why}",
  "cmd.view3d.share": "分享图片…",
  "cmd.view3d.share.desc": "按现成版式绘制三维视图，可保存或复制。不会上传任何内容。",

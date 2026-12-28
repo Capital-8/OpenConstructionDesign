@@ -28,6 +28,7 @@
  "share.retry": "Pokušaj ponovno",
  "share.copied": "Kopirano",
  "share.failed": "Sliku nije bilo moguće izraditi: {why}",
+ "share.not_ready": "Slika još nije spremna",
  "share.clipboard_failed": "Nije kopirano: {why}",
  "cmd.view3d.share": "Podijeli sliku…",
  "cmd.view3d.share.desc": "Crta 3D prikaz u gotovom obliku za spremanje ili kopiranje. Ništa se ne prenosi.",
