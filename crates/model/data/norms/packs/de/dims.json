@@ -196,32 +196,8 @@
    "paraphrase": "Extended buildings must be divided by internal fire walls at spacings of no more than 40 m.",
    "note": "read 2026-11-14: bauministerkonferenz.de/Dokumente/42323530.pdf; MBO Fassung Nov 2002, amended 25.09.2020 (2022 amendment not read); Muster-Industriebaurichtlinie uses area-based compartments for industrial buildings (not read)"
   },
-  {
-   "key": "fire.compartment_wall_rating",
-   "value": 90,
-   "unit": "min",
-   "source": "mbo2022",
-   "status": "paid",
-   "clause": "MBO §30 Abs.3 S.1 (Brandwand: feuerbeständig, nichtbrennbar, with mechanical load); §29 Abs.3 Trennwand min. feuerhemmend",
-   "verified": false,
-   "url": "https://bauministerkonferenz.de/Dokumente/42323530.pdf",
-   "accessed": "2026-11-14",
-   "paraphrase": "Internal fire walls must be fire-resistant (feuerbeständig) and non-combustible even under added mechanical loading; ordinary partitions need the floor's resistance, at least feuerhemmend.",
-   "note": "unverifiable_free: searched 2026-11-14: MBO §29/§30 read (bauministerkonferenz.de/Dokumente/42323530.pdf) and name the classes, but the minute figures (feuerbeständig = 90, feuerhemmend = 30 for Trennwand floor) come from the MVV TB / DIN 4102 / EN 13501 convention, not MBO text"
-  },
-  {
-   "key": "fire.stair_enclosure_rating",
-   "value": 60,
-   "unit": "min",
-   "source": "mbo2022",
-   "status": "paid",
-   "clause": "MBO §35 Abs.4 S.1 Nr.2 (Gebäudeklasse 4, up to 13 m: hochfeuerhemmend under mechanical load); Nr.3 GK 3 feuerhemmend",
-   "verified": false,
-   "url": "https://bauministerkonferenz.de/Dokumente/42323530.pdf",
-   "accessed": "2026-11-14",
-   "paraphrase": "Escape-stair enclosure walls in class-4 buildings (up to 13 m) must be highly fire-retardant including mechanical impact; class 3 only fire-retardant.",
-   "note": "unverifiable_free: searched 2026-11-14: clause read in the MBO PDF, but the minute conversion (hochfeuerhemmend = 60, feuerhemmend = 30) is from MVV TB / DIN 4102-2 / EN 13501, not MBO text"
-  },
+  {"key": "fire.compartment_wall_rating", "na": true, "value": null, "unit": "min", "verified": false, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
+  {"key": "fire.stair_enclosure_rating", "na": true, "value": null, "unit": "min", "verified": false, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {
    "key": "fire.stair_enclosure_rating_tall",
    "value": 90,

@@ -1,15 +1,6 @@
 {
  "items": [
-  {
-   "key": "door.clear_min",
-   "value": 0.8,
-   "unit": "m",
-   "source": "gb55031",
-   "status": "paid",
-   "clause": "6.5.2 to 6.5.4 door clear width 0.80 m",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14 for GB 55031 door clear width; only an unofficial full-text mirror, a paid translation and Beijing municipal excerpts surfaced, none with a readable door clause"
-  },
+  {"key": "door.clear_min", "na": true, "value": null, "unit": "m", "verified": false, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {
    "key": "stair.landing_min",
    "value": 1.2,
@@ -30,16 +21,7 @@
    "verified": true,
    "note": "read 2026-11-13: GB 55031-2022 clause text in the Beijing planning bureau standards excerpt, ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202209/P020220929592779805981.pdf"
   },
-  {
-   "key": "egress.travel_max",
-   "value": 40.0,
-   "unit": "m",
-   "source": "gb55031",
-   "status": "paid",
-   "clause": "evacuation distance",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: GB 50016 PDFs on a Shenzhen government host and a university host have non-extractable CJK text (no OCR available); official standards portal gives view-only access; the residential table was not read"
-  },
+  {"key": "egress.travel_max", "na": true, "value": null, "unit": "m", "verified": false, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {
    "key": "daylight.window_floor_ratio",
    "value": 0.143,
