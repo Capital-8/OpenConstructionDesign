@@ -146,12 +146,19 @@ fn skipped(c: &Core, item: u32) -> Vec<J> {
         .skips
         .get(&item)
         .map(|v| {
-            let lost = |s: &&Skip| [project_plan::REPLACED, project_plan::MOVED].iter().any(|w| s.why.starts_with(w));
-            v.iter()
-                .filter(lost)
-                .chain(v.iter().filter(|s| !lost(s)).take(20))
-                .map(|s| json!({"element": format!("{} {}", s.cat, s.id), "why": s.why}))
-                .collect()
+            let starts = |s: &Skip, w: &str| s.why.starts_with(w);
+            let (lost, rest): (Vec<&Skip>, Vec<&Skip>) = v.iter().partition(|s| starts(s, project_plan::REPLACED));
+            let (moved, kept): (Vec<&Skip>, Vec<&Skip>) = rest.into_iter().partition(|s| starts(s, project_plan::MOVED));
+            let (told, more) = moved.split_at(moved.len().min(20));
+            let name = |s: &Skip| format!("{} {}", s.cat, s.id);
+            let one = |s: &&Skip| json!({"element": name(s), "why": s.why});
+            let mut out: Vec<J> = lost.iter().chain(told).chain(kept.iter().take(20)).map(one).collect();
+            if !more.is_empty() {
+                let names: Vec<String> = more.iter().map(|s| name(s)).collect();
+                let why = format!("{} too; check what was put on them by hand", project_plan::MOVED);
+                out.push(json!({"elements": names, "why": why}));
+            }
+            out
         })
         .unwrap_or_default()
 }
@@ -233,7 +240,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     }
     let kept = skipped(c, added.0);
     if !kept.is_empty() {
-        o.put("kept_hand_edits", &J::from(kept));
+        o.list("kept_hand_edits", &kept);
     }
     if !edited.is_empty() {
         o.put("edits_kept", &edits_kept(&edited));
@@ -542,7 +549,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     }
     let kept = skipped(c, id);
     if !kept.is_empty() {
-        o.put("kept_hand_edits", &J::from(kept));
+        o.list("kept_hand_edits", &kept);
     }
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
