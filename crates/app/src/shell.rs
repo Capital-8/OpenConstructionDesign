@@ -1682,7 +1682,12 @@ impl EditorApp {
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();
         // an open window first, its buttons stay free; the list's last entry stays the last
-        keep.splice(0..0, crate::ui_kit::window_rects(ctx));
+        let windows = crate::ui_kit::window_rects(ctx);
+        keep.splice(0..0, windows.iter().copied());
+        // no room for a whole card off a wide window: a narrow one stands beside it
+        if windows.iter().any(|w| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *w)) {
+            s.toasts.one_line = true;
+        }
         // the popup alone goes above the button of the start card: its height does not follow its place
         let alone = s.toasts.one_line && s.toasts.live.len() == 1;
         let lifted = |bottom: f32, keep: &[egui::Rect]| {
