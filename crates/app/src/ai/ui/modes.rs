@@ -360,6 +360,11 @@ pub fn leave() {
     super::with(|st| st.modes.leave());
 }
 
+/// `leave` for a command that names a view: true when an AI tab was over it.
+pub fn left_tab() -> bool {
+    super::with(|st| st.modes.cur.take().is_some())
+}
+
 /// Width of the AI tabs for `paint_tabs`, separator included.
 pub fn tabs_width(ui: &Ui, cat: &Catalog) -> f32 {
     let font = ddc_ui::typo::font(Role::Tab);

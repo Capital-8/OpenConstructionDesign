@@ -1024,7 +1024,9 @@ impl EditorApp {
                 ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
             }
             "view.plan" | "view.plan_here" => {
-                if !self.view3d
+                // the view under an AI tab is not on screen: asking for it leaves the tab
+                if !crate::ai::ui::modes::left_tab()
+                    && !self.view3d
                     && self.section.is_none()
                     && crate::sheet_view::active().is_none()
                     && crate::drafting_view::active().is_none()
@@ -1037,7 +1039,8 @@ impl EditorApp {
                 self.section = None;
             }
             "view.3d" => {
-                if self.view3d
+                if !crate::ai::ui::modes::left_tab()
+                    && self.view3d
                     && self.section.is_none()
                     && crate::sheet_view::active().is_none()
                     && crate::drafting_view::active().is_none()
