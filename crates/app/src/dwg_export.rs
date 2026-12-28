@@ -418,7 +418,8 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
         kit::Dialog::new("dwg", c.t("dwg.title"), kit::DialogSize::Form)
             .id(egui::Id::new("ddc.dwg"))
             .stable()
-            .esc_closes(false)
+            // a running export stops by its button, the note of a failed one goes by Esc too
+            .esc_closes(run.finished())
             .open(&mut open)
             .show(ctx, |ui| match run.end() {
                 Some(End::Failed(e)) => {
