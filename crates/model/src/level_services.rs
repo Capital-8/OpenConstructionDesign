@@ -17,6 +17,8 @@ const SAME: f64 = 1e-3;
 const PORT_TOL: f64 = 5e-3;
 /// Shortest vertical leg left of a cable, m.
 const CABLE_LEG: f64 = 0.05;
+/// What a run drops to within this depth under its own floor hangs on that floor, m.
+const HANG: f64 = 0.5;
 
 /// A device connector: its place and the level its device stands on.
 pub(crate) struct PortAt {
@@ -36,7 +38,9 @@ pub(crate) fn ports(m: &Model) -> Result<Vec<PortAt>, Error> {
     let mut st = m.db.prepare("SELECT id, level FROM comp")?;
     let level: BTreeMap<i64, i64> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     // a family that does not build has no connectors, and is no reason to refuse the level
-    let all = m.component_ports(None).unwrap_or_default();
+    let all = m
+        .component_ports(None)
+        .unwrap_or_else(|_| level.keys().flat_map(|c| m.component_ports(Some(*c)).unwrap_or_default()).collect());
     let mut out: Vec<PortAt> =
         all.iter().filter_map(|p| Some(PortAt { at: p.at, level: *level.get(&p.comp)? })).collect();
     out.sort_by(|a, b| a.at.0.total_cmp(&b.at.0));
@@ -175,8 +179,8 @@ fn met(lines: &[Line], z: &Elevations) -> Vec<(usize, usize, f64)> {
 }
 
 /// Moves runs and cables with the levels changed since `before`. `ports` are where the connectors
-/// stood then and are moved along.
-pub(crate) fn follow(db: &Connection, before: &Elevations, ports: &mut [PortAt], mut inv: Inv) -> Result<Inv, Error> {
+/// stood then. Levels changed together are followed once, after the last of them.
+pub(crate) fn follow(db: &Connection, before: &Elevations, ports: &[PortAt], mut inv: Inv) -> Result<Inv, Error> {
     let after = elevations(db)?;
     let moved: BTreeMap<i64, f64> = before.iter().filter_map(|(l, z)| Some((*l, after.get(l)? - z))).collect();
     if moved.values().all(|d| d.abs() < 1e-9) {
@@ -188,14 +192,16 @@ pub(crate) fn follow(db: &Connection, before: &Elevations, ports: &mut [PortAt],
     for l in &mut all {
         let own = before.get(&l.level).copied().unwrap_or(0.0);
         let bottom = l.pts.iter().map(|p| p.2).fold(f64::INFINITY, f64::min);
+        let top = l.pts.iter().map(|p| p.2).fold(f64::NEG_INFINITY, f64::max);
         for part in 0..l.dz.len() {
             let low = l.low(part);
-            // an upper storey the run rises into carries what lies on it
-            let upper = storeys
+            // another storey carries what the run rises onto, or drops to well under its own floor
+            let down = top >= own - SAME && low < own - HANG;
+            let other = storeys
                 .iter()
-                .filter(|s| s.1 > own + SAME && s.1 > bottom + SAME && s.1 <= low + SAME)
+                .filter(|s| s.1 <= low + SAME && (down || (s.1 > own + SAME && s.1 > bottom + SAME)))
                 .max_by(|a, b| a.1.total_cmp(&b.1));
-            l.dz[part] = shift(upper.map_or(l.level, |s| s.0));
+            l.dz[part] = shift(other.map_or(l.level, |s| s.0));
         }
         for i in 0..l.pts.len() {
             let p = l.pts[i];
@@ -236,15 +242,12 @@ pub(crate) fn follow(db: &Connection, before: &Elevations, ports: &mut [PortAt],
         inv = inv.restore(db, l.table, "id", l.id)?;
         db.execute(&format!("UPDATE {} SET points=?2 WHERE id=?1", l.table), params![l.id, crate::points_text(&pts)])?;
     }
-    for p in ports {
-        p.at.2 += shift(p.level);
-    }
     Ok(inv)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{CompSpec, Model, RunSpec, SystemKind};
+    use crate::{CompSpec, Edit, Model, RunSpec, SystemKind};
     use ddc_geom::mep::{Domain, Section, Shape};
 
     fn z(m: &Model, run: i64) -> Vec<f64> {
@@ -308,6 +311,50 @@ mod tests {
         assert!((now.2 - at.2 - 0.5).abs() < 1e-9, "the device moved: {at:?} {now:?}");
         assert!((m.mep_run(run).unwrap().points[1].2 - now.2).abs() < 1e-6);
         assert_eq!(z(&m, run)[0], 0.5);
+    }
+
+    #[test]
+    fn levels_changed_together_carry_a_run_through_both() {
+        let (mut m, [l1, l2], sa) = house();
+        add(&mut m, sa, l2, &[(20., 0., 6.0), (24., 0., 6.0)]);
+        let run = add(&mut m, sa, l1, &[(0., 0., 2.8), (5., 0., 2.8), (5., 0., 6.3), (9., 0., 6.3)]);
+        let level = |id, name: &str, elevation| Edit::Level { id, name: name.into(), elevation };
+        for batch in [[level(l1, "L1", 3.0), level(l2, "L2", 6.5)], [level(l2, "L2", 6.5), level(l1, "L1", 3.0)]] {
+            m.apply_edits(&batch).unwrap();
+            assert_eq!(z(&m, run), [5.8, 5.8, 9.3, 9.3]);
+            m.undo().unwrap();
+            assert_eq!(z(&m, run), [2.8, 2.8, 6.3, 6.3]);
+        }
+    }
+
+    #[test]
+    fn a_run_led_down_a_storey_stays_there() {
+        let (mut m, [l1, l2], sa) = house();
+        add(&mut m, sa, l1, &[(20., 0., 2.8), (24., 0., 2.8)]);
+        let down = add(&mut m, sa, l2, &[(0., 0., 6.), (5., 0., 6.), (5., 0., 2.8), (9., 0., 2.8)]);
+        let hung = add(&mut m, sa, l2, &[(0., 9., 4.2), (5., 9., 4.2), (5., 9., 3.2), (9., 9., 3.2)]);
+        m.update_level(l2, "L2", 4.0).unwrap();
+        assert_eq!(z(&m, down), [6.5, 6.5, 2.8, 2.8]);
+        assert_eq!(z(&m, hung), [4.7, 4.7, 3.7, 3.7]);
+    }
+
+    #[test]
+    fn a_family_that_does_not_build_leaves_the_other_connectors() {
+        let (mut m, [l1, _], sa) = house();
+        add(&mut m, sa, l1, &[(20., 0., 2.8), (24., 0., 2.8)]);
+        let mut put = |name: &str, x: f64| {
+            let f = m.load_library_family(name).unwrap();
+            let t = m.comp_types(f).unwrap()[0].0;
+            m.add_component(&CompSpec::at(l1, t, x, 1.0)).unwrap();
+            f
+        };
+        put("Exhaust Grille", 7.0);
+        let sink = put("Sink", 2.0);
+        let good = super::ports(&m).unwrap().iter().filter(|p| p.at.0 > 5.0).count();
+        m.db.execute("UPDATE comp_family SET def='connector' WHERE id=?1", [sink]).unwrap();
+        assert!(m.component_ports(None).is_err());
+        assert!(good > 0);
+        assert_eq!(super::ports(&m).unwrap().len(), good);
     }
 
     #[test]
