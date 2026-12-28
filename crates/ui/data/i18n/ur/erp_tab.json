@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "منصوبے کی ERP میں ابھی مقداری پیمائش نہیں۔",
  "erp_revs.buy.packages": "متاثرہ ٹینڈر پیکج: {n}",
  "erp_revs.buy.issued": "پہلے سے جاری: {n}",
- "erp_revs.buy.same": "مقداریں وہی رہتی ہیں۔"
+ "erp_revs.buy.same": "مقداریں وہی رہتی ہیں۔",
+ "erp_el.no_price": "بغیر قیمت عناصر: {n}",
+ "erp_el.other_rev": "دوسری نظرثانی کی قیمتوں والے عناصر: {n}",
+ "erp_el.all_priced": "تخمینے کے ہر عنصر کی قیمت موجود ہے۔"
 }

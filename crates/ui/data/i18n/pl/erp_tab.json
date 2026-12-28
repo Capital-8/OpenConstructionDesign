@@ -98,5 +98,8 @@
  "erp_revs.buy.none": "Projekt nie ma jeszcze przedmiaru w ERP.",
  "erp_revs.buy.packages": "Pakiety przetargowe objęte zmianą: {n}",
  "erp_revs.buy.issued": "Już wydane: {n}",
- "erp_revs.buy.same": "Ilości pozostają bez zmian."
+ "erp_revs.buy.same": "Ilości pozostają bez zmian.",
+ "erp_el.no_price": "Elementy bez ceny: {n}",
+ "erp_el.other_rev": "Elementy z cenami z innej rewizji: {n}",
+ "erp_el.all_priced": "Każdy element kosztorysu ma cenę."
 }

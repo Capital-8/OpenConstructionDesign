@@ -98,5 +98,8 @@
  "erp_revs.buy.none": "У проекта пока нет ведомости объёмов в ERP.",
  "erp_revs.buy.packages": "Затронуто тендерных пакетов: {n}",
  "erp_revs.buy.issued": "Уже выдано: {n}",
- "erp_revs.buy.same": "Объёмы не меняются."
+ "erp_revs.buy.same": "Объёмы не меняются.",
+ "erp_el.no_price": "Элементы без цены: {n}",
+ "erp_el.other_rev": "Элементы с ценами из другой ревизии: {n}",
+ "erp_el.all_priced": "У каждого элемента сметы есть цена."
 }

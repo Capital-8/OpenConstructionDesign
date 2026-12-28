@@ -188,3 +188,35 @@ fn prices_are_read_from_the_published_revision() {
     assert_eq!(pick(vec![rev(1, "rejected"), rev(2, "shared")]), Some(2));
     assert_eq!(pick(vec![rev(1, "rejected")]), None);
 }
+
+/// The whole estimate: which elements lack a price, and the way to them in the model.
+#[test]
+fn elements_without_a_price_are_counted_and_selected() {
+    let (erp, mut a, key) = sent("el_lacks");
+    let other = a.ed.walls[1].id;
+    a.ed.selection = vec![Sel::Wall(other)];
+    let second = picked(&a).unwrap();
+    a.ed.selection.clear();
+    let (yes, no) = (json!({"text": "Masonry", "share": "10.00"}), json!({"text": "Plaster", "share": null}));
+    let rows = json!([{"element_key": key, "state": "changed", "works": [yes]}, {"element_key": second, "state": "unpriced", "works": [yes, no]},
+        {"element_key": "not/here", "state": "unpriced", "works": [no]}]);
+    put(&erp, "/lines?part=1", page(1, 1, rows));
+    read_all(&mut a, What::Works);
+    let seen = painted(&mut a);
+    let c = &a.sh.cat;
+    for t in [c.tf("erp_el.no_price", &[("n", "2")]), c.tf("erp_el.other_rev", &[("n", "1")])] {
+        assert!(seen.contains(&t), "{t}: {seen}");
+    }
+    assert!(!seen.contains(&c.t("erp_el.all_priced")));
+    let said = c.tf("erp_pick.some", &[("n", "1"), ("m", "2"), ("k", "1")]);
+    let keys = a.erp_element.works.as_ref().unwrap().no_price.clone();
+    show(&mut a, &keys);
+    assert_eq!(a.ed.selection, vec![Sel::Wall(other)]);
+    assert!(a.sh.toasts.history.iter().any(|h| h.1 == said), "{:?}", a.sh.toasts.history);
+    // all priced: said in words, with nothing to press
+    let one = json!([{"element_key": key, "state": "priced", "works": [yes]}]);
+    put(&erp, "/lines?part=1", page(1, 1, one));
+    read_all(&mut a, What::Works);
+    let seen = painted(&mut a);
+    assert!(seen.contains(&a.sh.cat.t("erp_el.all_priced")) && !seen.contains(&a.sh.cat.t("erp_revs.show")), "{seen}");
+}

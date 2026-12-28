@@ -4525,5 +4525,8 @@
 "erp_revs.buy.none": "1cfe8d67",
 "erp_revs.buy.packages": "4fc4408d",
 "erp_revs.buy.issued": "49f12504",
-"erp_revs.buy.same": "1228b599"
+"erp_revs.buy.same": "1228b599",
+"erp_el.no_price": "3d5c3a05",
+"erp_el.other_rev": "3d5aa6cf",
+"erp_el.all_priced": "21ce4697"
 }

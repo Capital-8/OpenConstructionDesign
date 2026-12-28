@@ -94,5 +94,8 @@
  "erp_revs.buy.none": "프로젝트에 아직 ERP 물량 산출이 없습니다.",
  "erp_revs.buy.packages": "영향받는 입찰 패키지: {n}",
  "erp_revs.buy.issued": "이미 발행됨: {n}",
- "erp_revs.buy.same": "물량은 그대로입니다."
+ "erp_revs.buy.same": "물량은 그대로입니다.",
+ "erp_el.no_price": "가격이 없는 요소: {n}",
+ "erp_el.other_rev": "다른 리비전의 가격을 쓰는 요소: {n}",
+ "erp_el.all_priced": "견적의 모든 요소에 가격이 있습니다."
 }

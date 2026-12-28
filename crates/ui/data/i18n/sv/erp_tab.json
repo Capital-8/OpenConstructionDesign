@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Projektet har ingen mängdförteckning i ERP än.",
  "erp_revs.buy.packages": "Berörda upphandlingspaket: {n}",
  "erp_revs.buy.issued": "Redan utskickade: {n}",
- "erp_revs.buy.same": "Mängderna är oförändrade."
+ "erp_revs.buy.same": "Mängderna är oförändrade.",
+ "erp_el.no_price": "Element utan pris: {n}",
+ "erp_el.other_rev": "Element med priser från en annan revision: {n}",
+ "erp_el.all_priced": "Alla element i kalkylen har ett pris."
 }

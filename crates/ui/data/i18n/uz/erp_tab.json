@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Loyihaning ERPda hajm hisobi hali yo'q.",
  "erp_revs.buy.packages": "Ta'sirlangan tender paketlari: {n}",
  "erp_revs.buy.issued": "Allaqachon chiqarilgan: {n}",
- "erp_revs.buy.same": "Hajmlar o'zgarmaydi."
+ "erp_revs.buy.same": "Hajmlar o'zgarmaydi.",
+ "erp_el.no_price": "Narxsiz elementlar: {n}",
+ "erp_el.other_rev": "Narxi boshqa reviziyadan olingan elementlar: {n}",
+ "erp_el.all_priced": "Smetadagi har bir elementning narxi bor."
 }

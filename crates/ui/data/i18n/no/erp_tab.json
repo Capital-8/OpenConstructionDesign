@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Prosjektet har ingen mengdeberegning i ERP ennå.",
  "erp_revs.buy.packages": "Berørte anbudspakker: {n}",
  "erp_revs.buy.issued": "Allerede sendt ut: {n}",
- "erp_revs.buy.same": "Mengdene er uendret."
+ "erp_revs.buy.same": "Mengdene er uendret.",
+ "erp_el.no_price": "Elementer uten pris: {n}",
+ "erp_el.other_rev": "Elementer med priser fra en annen revisjon: {n}",
+ "erp_el.all_priced": "Alle elementer i kalkylen har en pris."
 }

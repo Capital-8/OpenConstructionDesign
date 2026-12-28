@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "परियोजना का ERP में अभी मात्रा आकलन नहीं है।",
  "erp_revs.buy.packages": "प्रभावित निविदा पैकेज: {n}",
  "erp_revs.buy.issued": "पहले से जारी: {n}",
- "erp_revs.buy.same": "मात्राएँ वही रहती हैं।"
+ "erp_revs.buy.same": "मात्राएँ वही रहती हैं।",
+ "erp_el.no_price": "बिना कीमत वाले तत्व: {n}",
+ "erp_el.other_rev": "दूसरे संशोधन की कीमतों वाले तत्व: {n}",
+ "erp_el.all_priced": "अनुमान के हर तत्व की कीमत है।"
 }

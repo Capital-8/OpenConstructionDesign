@@ -98,5 +98,8 @@
  "erp_revs.buy.none": "Proiectul nu are încă un antemăsurător în ERP.",
  "erp_revs.buy.packages": "Pachete de licitație afectate: {n}",
  "erp_revs.buy.issued": "Deja emise: {n}",
- "erp_revs.buy.same": "Cantitățile rămân aceleași."
+ "erp_revs.buy.same": "Cantitățile rămân aceleași.",
+ "erp_el.no_price": "Elemente fără preț: {n}",
+ "erp_el.other_rev": "Elemente cu prețuri din altă revizie: {n}",
+ "erp_el.all_priced": "Fiecare element din deviz are preț."
 }

@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "El proyecto aún no tiene mediciones en el ERP.",
  "erp_revs.buy.packages": "Paquetes de licitación afectados: {n}",
  "erp_revs.buy.issued": "Ya emitidos: {n}",
- "erp_revs.buy.same": "Las cantidades no cambian."
+ "erp_revs.buy.same": "Las cantidades no cambian.",
+ "erp_el.no_price": "Elementos sin precio: {n}",
+ "erp_el.other_rev": "Elementos con precios de otra revisión: {n}",
+ "erp_el.all_priced": "Todos los elementos del presupuesto tienen precio."
 }
