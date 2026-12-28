@@ -49,7 +49,7 @@
  "deliver.job.ifc": "IFC-faili kirjutamine",
  "deliver.card.after": "Pärast rakendamist kirjuta need failid",
  "deliver.card.folder": "kausta {dir}",
- "deliver.busy": "Faile ei kirjutatud: teine väljastus alles käib. Kui see lõpeb, avage Fail > Joonised ja failid.",
+ "deliver.busy": "Faile ei kirjutatud: teine väljastus on veel käimas. Kui see lõpeb, avage vahekaardil Andmed „Joonised ja failid“.",
  "deliver.busy_apply": "Ei rakendatud: teine väljastus alles käib. Rakendage uuesti, kui see lõpeb.",
  "deliver.card.exists": "{name} on olemas: see jääb alles, uus fail saab vaba nime",
  "deliver.card.replace": "Asenda {name}",
