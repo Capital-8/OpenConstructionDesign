@@ -43,6 +43,7 @@ mod nav_scheme_tests;
 pub mod ramp3d;
 mod room3d;
 pub mod scene3d;
+pub mod sel_outline;
 pub mod snap;
 pub mod struct3d;
 pub mod wp_win;
@@ -232,6 +233,8 @@ pub struct Edit3d {
     /// Selection in 3D: targets of the editor's shared selection and targets without `Sel` (roofs, columns, ...).
     pub sel: Vec<Target>,
     mirror: Vec<Sel>,
+    /// Replaces `sel_outline::OUTLINE_SEGMENTS` (tests).
+    pub outline_budget: Option<usize>,
     pub hover: Option<Target>,
     /// Scene point under the cursor (body hit, else work plane); the 3D paste anchor.
     pub cursor_pt: Option<Vec3>,
@@ -1158,7 +1161,14 @@ impl Edit3d {
             Some(Drag3::Gizmo { x: Some(x), .. }) => Some(*x),
             _ => None,
         };
-        for &i in &sel_bodies {
+        // a moved selection is shown only by its outlines
+        let budget = match moving {
+            Some(_) => usize::MAX,
+            None => self.outline_budget.unwrap_or(sel_outline::OUTLINE_SEGMENTS),
+        };
+        let active = self.sel.last().and_then(|t| bodies.of(*t));
+        let style = view.nav.drawn_style();
+        for i in sel_outline::outlined(bodies, scene, &sel_bodies, active, &view.sel_set, style, budget) {
             let f = &bodies.feature(i, scene).edges;
             let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
             match moving {
