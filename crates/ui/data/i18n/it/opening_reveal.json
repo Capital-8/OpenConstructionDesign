@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Posizione nel muro",
+ "opening_reveal.from": "Misurato da",
+ "opening_reveal.axis": "Asse del muro",
+ "opening_reveal.outer": "Faccia esterna",
+ "opening_reveal.inner": "Faccia interna",
+ "opening_reveal.layer": "Lato esterno dello strato {n}: {name}",
+ "opening_reveal.offset": "Scostamento verso l’interno",
+ "opening_reveal.over": "Muro sopra il telaio",
+ "opening_reveal.left": "Sinistra, vista dall’esterno",
+ "opening_reveal.right": "Destra, vista dall’esterno",
+ "opening_reveal.why.wall": "Foro rettangolare: il muro è curvo, inclinato o sovrapposto",
+ "opening_reveal.why.family": "Foro rettangolare: la famiglia non indica la profondità del telaio o taglia una forma propria",
+ "opening_reveal.why.joint": "Foro rettangolare: un’estremità, un angolo o un incrocio del muro è troppo vicino",
+ "opening_reveal.why.edge": "Foro rettangolare: il bordo del muro o un’altra apertura è troppo vicino",
+ "opening_reveal.why.size": "Foro rettangolare: le sovrapposizioni non lasciano nulla di aperto"
+}

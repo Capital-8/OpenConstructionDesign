@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Място в стената",
+ "opening_reveal.from": "Измерване от",
+ "opening_reveal.axis": "Ос на стената",
+ "opening_reveal.outer": "Външно лице",
+ "opening_reveal.inner": "Вътрешно лице",
+ "opening_reveal.layer": "Външна страна на слой {n}: {name}",
+ "opening_reveal.offset": "Отместване навътре",
+ "opening_reveal.over": "Стена върху рамката",
+ "opening_reveal.left": "Отляво, гледано отвън",
+ "opening_reveal.right": "Отдясно, гледано отвън",
+ "opening_reveal.why.wall": "Правоъгълен отвор: стената е извита, наклонена или съставна по височина",
+ "opening_reveal.why.family": "Правоъгълен отвор: семейството не задава дълбочина на рамката или изрязва собствена форма",
+ "opening_reveal.why.joint": "Правоъгълен отвор: край, ъгъл или съединение на стената е твърде близо",
+ "opening_reveal.why.edge": "Правоъгълен отвор: ръбът на стената или друг отвор е твърде близо",
+ "opening_reveal.why.size": "Правоъгълен отвор: застъпванията не оставят нищо отворено"
+}

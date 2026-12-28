@@ -66,7 +66,13 @@ fn left(u: V2) -> V2 {
     v2(-u.y, u.x)
 }
 
-/// Grips of one opening: move along the wall; doors and windows also get the two flips.
+/// The depth handle stands a quarter in from the first jamb, clear of the move handle.
+fn depth_at(a: V2, u: V2, s: &OpeningSpec, y: f64) -> V2 {
+    a + u * (s.along + s.width * 0.25) + left(u) * y
+}
+
+/// Grips of one opening: move along the wall; doors and windows also get their jambs,
+/// the depth in the wall and the two flips.
 /// Voids and openings in arc walls keep the slide drag and the panel only.
 pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
     let r = row(m, id)?;
@@ -86,6 +92,8 @@ pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
         for k in [0, 1] {
             out.push(mk(Role::Side(k), a + u * (r.spec.along + r.spec.width * f64::from(k))));
         }
+        let y = m.opening_frame_place(id)?.map_or(0.0, |p| p.y);
+        out.push(mk(Role::Depth, depth_at(a, u, &r.spec, y)));
         out.push(mk(Role::FlipFacing, c + left(u) * FACING_OFF));
         out.push(mk(Role::FlipHand, c + u * (r.spec.width / 2.0 + HAND_OFF)));
     }
@@ -131,6 +139,11 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
             }
             check_free(m, id, r.wall, &spec)?;
         }
+        Role::Depth if spec.kind != "void" => {
+            let (rv, y) = m.opening_reveal_at(id, (to - a).dot(left(u)))?;
+            let p0 = a + u * spec.along + left(u) * y;
+            return Ok(Change::Reveal(id, rv, p0, p0 + u * spec.width));
+        }
         Role::FlipHand => swing.hinge = !swing.hinge,
         Role::FlipFacing => swing.side = !swing.side,
         _ => return Err(Error::Invalid("not an opening grip".into())),
@@ -172,14 +185,31 @@ pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
     go().unwrap_or_default()
 }
 
+/// From the outer face of the wall to the outer face of the frame dragged to `to`.
+pub fn depth_gap(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
+    let go = || -> Result<Vec<TempDim>, Error> {
+        let r = row(m, g.id)?;
+        let (Some((a, u, _)), Some(p)) = (axis(m, r.wall)?, m.opening_frame_place(g.id)?) else { return Ok(vec![]) };
+        let (_, y) = m.opening_reveal_at(g.id, (to - a).dot(left(u)))?;
+        let value = y - p.frame / 2.0 - p.faces.0;
+        let at = |s: f64| depth_at(a, u, &r.spec, s);
+        Ok(if value < 0.0 { vec![] } else { vec![TempDim { a: at(p.faces.0), b: at(p.faces.0 + value), value }] })
+    };
+    go().unwrap_or_default()
+}
+
 /// Where to drop the Move grip so that the typed `gap` holds: the jamb next to the reference stays
 /// `value` away from it, on the side the dimension was drawn from. None for any other dimension.
 pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
-    if g.kind != Kind::Opening || g.role != Role::Move {
+    if g.kind != Kind::Opening || !matches!(g.role, Role::Move | Role::Depth) {
         return None;
     }
     let r = row(m, g.id).ok()?;
     let (a, u, _) = axis(m, r.wall).ok()??;
+    if g.role == Role::Depth {
+        let p = m.opening_frame_place(g.id).ok()??;
+        return Some(depth_at(a, u, &r.spec, p.faces.0 + value + p.frame / 2.0));
+    }
     let on_axis = |p: V2| left(u).dot(p - a).abs() < 1e-6;
     if !on_axis(d.a) || !on_axis(d.b) {
         return None;
@@ -418,6 +448,32 @@ mod tests {
         e.undo();
         let s = row(&e.model, d).unwrap().spec;
         assert!((s.along - 1.0).abs() < 1e-9 && (s.width - 0.9).abs() < 1e-9, "{s:?}");
+    }
+
+    #[test]
+    fn the_depth_grip_moves_the_frame_across_the_wall() {
+        let (mut e, w, d, _) = setup();
+        assert!(e.model.opening_frame_place(d).unwrap().is_none(), "a plain door stands on the axis");
+        let g = find(&e.model, d, Role::Depth);
+        // a quarter of 0.9 m from the first jamb, on the axis
+        assert!((g.pos - v2(1.225, 0.0)).len() < 1e-9, "{:?}", g.pos);
+        let h = g.clone();
+        e.run_op(OpFn(Arc::new(move |m: &mut Model| apply(m, &h, v2(3.0, 0.02))))).unwrap();
+        let r = e.model.opening_reveal(d).unwrap().unwrap();
+        assert!(r.from == Some(ddc_model::DepthFrom::Axis) && (r.offset - 0.02).abs() < 1e-9, "{r:?}");
+        let s = row(&e.model, d).unwrap().spec;
+        assert!((s.along - 1.0).abs() < 1e-9 && (s.width - 0.9).abs() < 1e-9, "{s:?}");
+        let g = find(&e.model, d, Role::Depth);
+        assert!((g.pos - v2(1.225, 0.02)).len() < 1e-9, "{:?}", g.pos);
+        // typed: 10 mm from the outer face of the wall to the frame
+        let dims = crate::grips::dims(&e.model, &g, g.pos).unwrap();
+        assert_eq!(dims.len(), 1);
+        crate::grips::apply_value(&mut e.model, &g, &dims[0], 0.01).unwrap();
+        let p = e.model.opening_frame_place(d).unwrap().unwrap();
+        assert!((p.y - p.frame / 2.0 - p.faces.0 - 0.01).abs() < 1e-4, "{p:?}");
+        assert!(e.model.walls_with_reveal(e.level).unwrap().is_empty(), "wall {w} keeps its square hole");
+        let v = e.model.add_opening(w, &spec(8.0, "void")).unwrap();
+        assert!(all_grips(&e.model, Kind::Opening, v).unwrap().iter().all(|g| g.role != Role::Depth));
     }
 
     #[test]

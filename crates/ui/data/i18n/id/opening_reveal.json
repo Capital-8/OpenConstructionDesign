@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Posisi di dinding",
+ "opening_reveal.from": "Diukur dari",
+ "opening_reveal.axis": "Sumbu dinding",
+ "opening_reveal.outer": "Muka luar",
+ "opening_reveal.inner": "Muka dalam",
+ "opening_reveal.layer": "Sisi luar lapisan {n}: {name}",
+ "opening_reveal.offset": "Geser ke dalam",
+ "opening_reveal.over": "Dinding menutupi kusen",
+ "opening_reveal.left": "Kiri, dilihat dari luar",
+ "opening_reveal.right": "Kanan, dilihat dari luar",
+ "opening_reveal.why.wall": "Lubang persegi: dinding melengkung, miring, atau bertumpuk",
+ "opening_reveal.why.family": "Lubang persegi: famili tidak memberi kedalaman kusen atau memotong bentuknya sendiri",
+ "opening_reveal.why.joint": "Lubang persegi: ujung, sudut, atau pertemuan dinding terlalu dekat",
+ "opening_reveal.why.edge": "Lubang persegi: tepi dinding atau bukaan lain terlalu dekat",
+ "opening_reveal.why.size": "Lubang persegi: tumpang tindih tidak menyisakan bukaan"
+}

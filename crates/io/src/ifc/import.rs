@@ -449,6 +449,8 @@ pub struct POpening {
     pub kind: String,
     /// Door only: (opens to the right of the wall axis, hinge at the far end).
     pub swing: (bool, bool),
+    /// Place in the wall and overlap of the wall on the frame, as this program wrote it.
+    pub reveal: Option<String>,
 }
 
 /// Room separator: segment on a level.
@@ -2108,6 +2110,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     height,
                     kind: kind.into(),
                     swing,
+                    reveal: pset(f, &props, id, "DDC_OpeningReveal")
+                        .and_then(|kv| kv.get("Rule").cloned())
+                        .filter(|t| kind != "void" && ddc_model::OpeningReveal::parse(t).is_some()),
                 });
                 link(&mut pl, "opening", n, id, guid_of(id));
                 if let (Some(x), true) = (filler, kind != "void") {
@@ -5332,6 +5337,9 @@ impl crate::Importer for IfcImporter {
 mod tests_any;
 #[cfg(test)]
 mod tests_roof_rt;
+#[cfg(test)]
+#[path = "import/tests_reveal.rs"]
+mod tests_reveal;
 #[cfg(test)]
 mod tests_storey;
 

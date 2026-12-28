@@ -989,6 +989,26 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rows = st.query_map([lid], |x| x.get(0)).or_else(db)?;
             rows.collect::<Result<_, _>>().or_else(db)?
         };
+        // openings with a place of their own in the wall: the rule and the offset of the frame
+        let mut placed: BTreeMap<i64, (String, f64)> = BTreeMap::new();
+        {
+            let mut st = sql
+                .prepare(
+                    "SELECT o.id, o.reveal, c.y FROM opening o JOIN opening_comp l ON l.opening=o.id \
+                     JOIN comp c ON c.id=l.comp JOIN wall w ON w.id=o.wall WHERE o.reveal IS NOT NULL AND w.level=?1",
+                )
+                .or_else(db)?;
+            let rows = st.query_map([lid], |x| Ok((x.get(0)?, (x.get(1)?, x.get(2)?)))).or_else(db)?;
+            for r in rows {
+                let (id, v) = r.or_else(db)?;
+                placed.insert(id, v);
+            }
+        }
+        let rebated: BTreeMap<i64, ddc_model::RevealBoxes> = if placed.is_empty() {
+            BTreeMap::new()
+        } else {
+            model.level_reveal_boxes(lid).map_err(|e| e.to_string())?.into_iter().map(|b| (b.1, b.2)).collect()
+        };
         // the pieces between three or more walls, each with the layer it belongs to
         let mut joints: Vec<Vec<(usize, &Vec<V2>)>> = vec![vec![]; walls.len()];
         for (ring, o) in joined.fillers.iter().zip(&joined.filler_owners) {
@@ -1352,7 +1372,32 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let (lo, hi) = ax.opening_depth(width, off0 - OVERCUT, off0 + total + OVERCUT);
                     (hi - lo, (hi + lo) / 2.0 - (off0 + total / 2.0))
                 });
-                let (opl, sol, okind) = if let Some((m, _)) = shaped.get(&oid) {
+                let (opl, sol, okind) = if let Some(boxes) = rebated.get(&oid) {
+                    let p = c.point3(oc.0, oc.1, sill);
+                    let wpl = wpl_of(&mut c);
+                    let ax = c.axis3(p, ox);
+                    let opl = c.placement(Some(wpl), ax);
+                    // each part reaches past the face or into the wider part behind it
+                    let last = boxes.len() - 1;
+                    let parts = boxes.iter().enumerate().map(|(k, b)| {
+                        let s0 = if k == 0 { b[1] - OVERCUT } else { b[1] };
+                        let s1 = if k == last || boxes[k + 1][3] - boxes[k + 1][0] > b[3] - b[0] || boxes[k + 1][5] - boxes[k + 1][2] > b[5] - b[2] {
+                            b[4] + OVERCUT
+                        } else {
+                            b[4]
+                        };
+                        let p2 = c.point2((b[0] + b[3]) / 2.0 - oc.0, (s0 + s1) / 2.0 - oc.1);
+                        let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
+                        let rect = c.s.add(
+                            "IFCRECTANGLEPROFILEDEF",
+                            &[s(".AREA."), s(NONE), r(pos2), real(b[3] - b[0]), real(s1 - s0)],
+                        );
+                        let o3 = c.point3(0.0, 0.0, b[2] - sill);
+                        let sax = c.axis3(o3, None);
+                        c.s.add("IFCEXTRUDEDAREASOLID", &[r(rect), r(sax), r(c.dir_z), real(b[5] - b[2])])
+                    });
+                    (opl, parts.collect::<Vec<_>>(), "SweptSolid")
+                } else if let Some((m, _)) = shaped.get(&oid) {
                     let fs = face_set(&mut c, m, |q| {
                         let (x, y) = loc(v2(q.x, q.y));
                         (x, y, q.z - st.base)
@@ -1360,7 +1405,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let o3 = c.point3(0.0, 0.0, 0.0);
                     let wpl = wpl_of(&mut c);
                     let ax = c.axis3(o3, None);
-                    (c.placement(Some(wpl), ax), fs, "Tessellation")
+                    (c.placement(Some(wpl), ax), vec![fs], "Tessellation")
                 } else if leaning {
                     // the model's cutter: a box normal to the leaning surface
                     let o = ddc_geom::layered::Opening {
@@ -1377,7 +1422,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let o3 = c.point3(0.0, 0.0, 0.0);
                     let wpl = wpl_of(&mut c);
                     let ax = c.axis3(o3, None);
-                    (c.placement(Some(wpl), ax), fs, "Tessellation")
+                    (c.placement(Some(wpl), ax), vec![fs], "Tessellation")
                 } else {
                     let p = c.point3(oc.0, oc.1, sill);
                     let wpl = wpl_of(&mut c);
@@ -1400,11 +1445,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         "IFCEXTRUDEDAREASOLID",
                         &[r(rect), r(sax), r(c.dir_z), real(oh)],
                     );
-                    (opl, sol, "SweptSolid")
+                    (opl, vec![sol], "SweptSolid")
                 };
                 let rep = c.s.add(
                     "IFCSHAPEREPRESENTATION",
-                    &[r(body_ctx), text("Body"), text(okind), list(&[sol])],
+                    &[r(body_ctx), text("Body"), text(okind), list(&sol)],
                 );
                 let opds = c.s.add(
                     "IFCPRODUCTDEFINITIONSHAPE",
@@ -1418,10 +1463,16 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     &[s(NONE), r(opl), r(opds), s(NONE), s(".OPENING.")],
                 );
                 c.rel("IFCRELVOIDSELEMENT", "void", oid, &[r(wall), r(open)]);
+                if let Some((rule, _)) = placed.get(&oid) {
+                    let v = format!("IFCTEXT({})", text(rule));
+                    mep::pset(&mut c, "opening-reveal-pset", oid, "DDC_OpeningReveal", open, vec![("Rule", v)]);
+                }
                 if kind == "door" || kind == "window" {
                     let door = kind == "door";
                     // on a leaning wall the fill turns about its sill line with the cut
                     let (sn, cs) = lean.angle.sin_cos();
+                    // where the frame stands across a straight wall; else in its middle
+                    let fy = placed.get(&oid).filter(|_| arc.is_none()).map_or(oc.1, |v| v.1);
                     let p = if leaning {
                         // the centre at offset `oo` turns about the sill line: across by
                         // oo (cos - 1) + shift, down by oo sin (radially on an arc wall)
@@ -1434,7 +1485,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         };
                         c.point3(x, y, sill - oo * sn)
                     } else {
-                        c.point3(oc.0, oc.1, sill)
+                        c.point3(oc.0, fy, sill)
                     };
                     // Doors swing toward their local +Y: opening to the wall's right turns the
                     // door frame by 180 degrees about Z.
@@ -1478,7 +1529,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         None => d,
                     };
                     let t = if door && side { t * -1.0 } else { t };
-                    let at = w.a + d * oc.0 + n * oc.1;
+                    let at = w.a + d * oc.0 + n * if leaning { oc.1 } else { fy };
                     let f = opening_fill::Fill {
                         opening: oid,
                         door,

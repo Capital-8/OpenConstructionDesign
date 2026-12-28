@@ -74,6 +74,17 @@ impl OpeningReveal {
         r.valid().then_some(r)
     }
 
+    /// The same place of the frame: the offset from what this is measured from to where `p` is.
+    pub fn at(mut self, p: FramePlace) -> Self {
+        self.offset = match self.from {
+            None => 0.0,
+            Some(DepthFrom::Axis) => p.y,
+            Some(DepthFrom::Layer(k)) => p.y - p.frame / 2.0 - p.edges.get(k).copied().unwrap_or(p.faces.1),
+        };
+        self.offset = (self.offset * 1e4).round() / 1e4;
+        self
+    }
+
     fn valid(&self) -> bool {
         let l = self.laps;
         self.offset.is_finite()
@@ -427,13 +438,15 @@ pub(crate) fn mirror_laps(db: &Connection, cond: &str, arg: i64) -> Result<(), E
 }
 
 /// Place of the frame across the wall, offsets from the axis.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FramePlace {
     /// Middle of the frame.
     pub y: f64,
     pub frame: f64,
     /// Outer and inner face of the wall.
     pub faces: (f64, f64),
+    /// Outer face of each layer.
+    pub edges: Vec<f64>,
 }
 
 impl Model {
@@ -506,12 +519,18 @@ impl Model {
         let Some((wall, y, ctype)) = row else { return Ok(None) };
         let (offset0, thick) = wall_frame(&self.db, wall)?;
         let frame = frame_depth(&self.db, ctype)?.unwrap_or(0.0);
-        Ok(Some(FramePlace { y, frame, faces: (offset0, offset0 + thick.iter().sum::<f64>()) }))
+        let mut edges = vec![];
+        let mut s = offset0;
+        for t in &thick {
+            edges.push(s);
+            s += t;
+        }
+        Ok(Some(FramePlace { y, frame, faces: (offset0, s), edges }))
     }
 
-    /// The reveal of the opening with its frame's middle moved to `y` from the axis, kept between
-    /// the wall faces; what the depth is measured from stays (the axis when nothing was set).
-    pub fn opening_reveal_at(&self, id: i64, y: f64) -> Result<OpeningReveal, Error> {
+    /// The reveal of the opening with its frame's middle moved to `y` from the axis, and the place
+    /// it gets: kept between the wall faces, to 0.1 mm; what the depth is measured from stays (the axis when nothing was set).
+    pub fn opening_reveal_at(&self, id: i64, y: f64) -> Result<(OpeningReveal, f64), Error> {
         let wall: i64 = self.db.query_row("SELECT wall FROM opening WHERE id=?1", [id], |x| x.get(0))?;
         let (offset0, thick) = wall_frame(&self.db, wall)?;
         let total: f64 = thick.iter().sum();
@@ -523,7 +542,7 @@ impl Model {
         r = OpeningReveal { from: Some(from), offset: 0.0, laps: r.laps };
         let zero = r.middle(offset0, &thick, frame).unwrap_or(0.0);
         r.offset = ((y - zero) * 1e4).round() / 1e4;
-        Ok(r)
+        Ok((r, zero + r.offset))
     }
 
     /// Why the wall has a square hole around this opening although its reveal asks for more.
@@ -542,28 +561,38 @@ impl Model {
         Ok(lw.reveals.iter().find(|r| r.opening == id).and_then(|r| r.cells.as_ref().err().copied()))
     }
 
+    /// Walls of a level whose layers go another way around a door or window than its rectangle.
+    pub fn walls_with_reveal(&self, level: i64) -> Result<Vec<i64>, Error> {
+        if !any(&self.db)? {
+            return Ok(vec![]);
+        }
+        let elevation: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| x.get(0))?;
+        let lw = crate::walls::level_walls(&self.db, level, elevation)?;
+        let mut v: Vec<i64> = lw.reveals.iter().filter(|r| r.cells.is_ok()).map(|r| r.wall).collect();
+        v.dedup();
+        Ok(v)
+    }
+
     /// The open space of the openings of `wall` whose hole is not one box: (opening, boxes from
     /// outside inwards), a box as `[u0, s0, z0, u1, s1, z1]`: along the axis, across from it and
     /// above the wall base.
-    pub fn opening_reveal_boxes(&self, wall: i64) -> Result<Vec<(i64, Vec<[f64; 6]>)>, Error> {
-        let has: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM opening WHERE wall=?1 AND reveal IS NOT NULL)",
-            [wall],
-            |x| x.get(0),
-        )?;
-        if !has {
+    pub fn opening_reveal_boxes(&self, wall: i64) -> Result<Vec<(i64, RevealBoxes)>, Error> {
+        let level: i64 = self.db.query_row("SELECT level FROM wall WHERE id=?1", [wall], |x| x.get(0))?;
+        let all = self.level_reveal_boxes(level)?;
+        Ok(all.into_iter().filter(|b| b.0 == wall).map(|b| (b.1, b.2)).collect())
+    }
+
+    /// [`Self::opening_reveal_boxes`] of every wall of a level: (wall, opening, boxes).
+    pub fn level_reveal_boxes(&self, level: i64) -> Result<Vec<(i64, i64, RevealBoxes)>, Error> {
+        if !any(&self.db)? {
             return Ok(vec![]);
         }
-        let (level, elevation): (i64, f64) = self.db.query_row(
-            "SELECT w.level, l.elevation FROM wall w JOIN level l ON l.id=w.level WHERE w.id=?1",
-            [wall],
-            |x| Ok((x.get(0)?, x.get(1)?)),
-        )?;
+        let elevation: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| x.get(0))?;
         let lw = crate::walls::level_walls(&self.db, level, elevation)?;
         let mut out = vec![];
-        for r in lw.reveals.iter().filter(|r| r.wall == wall) {
+        for r in &lw.reveals {
             let Ok(cells) = &r.cells else { continue };
-            let mut boxes: Vec<[f64; 6]> = vec![];
+            let mut boxes: RevealBoxes = vec![];
             for c in cells {
                 let h = c.hole;
                 let b = [r.at.0 + h[0], r.offset0 + c.d0, r.at.1 + h[1], r.at.0 + h[2], r.offset0 + c.d1, r.at.1 + h[3]];
@@ -573,12 +602,15 @@ impl Model {
                 }
             }
             if boxes.len() > 1 {
-                out.push((r.opening, boxes));
+                out.push((r.wall, r.opening, boxes));
             }
         }
         Ok(out)
     }
 }
+
+/// Boxes `[u0, s0, z0, u1, s1, z1]` in the frame of a wall.
+pub type RevealBoxes = Vec<[f64; 6]>;
 
 #[cfg(test)]
 #[path = "opening_reveal_tests.rs"]

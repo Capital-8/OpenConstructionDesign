@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "दीवार में स्थिति",
+ "opening_reveal.from": "यहाँ से मापा",
+ "opening_reveal.axis": "दीवार का अक्ष",
+ "opening_reveal.outer": "बाहरी सतह",
+ "opening_reveal.inner": "भीतरी सतह",
+ "opening_reveal.layer": "परत {n} की बाहरी ओर: {name}",
+ "opening_reveal.offset": "भीतर की ओर ऑफ़सेट",
+ "opening_reveal.over": "फ़्रेम पर दीवार",
+ "opening_reveal.left": "बाएँ, बाहर से देखने पर",
+ "opening_reveal.right": "दाएँ, बाहर से देखने पर",
+ "opening_reveal.why.wall": "आयताकार छेद: दीवार घुमावदार, झुकी या स्टैक की हुई है",
+ "opening_reveal.why.family": "आयताकार छेद: फ़ैमिली फ़्रेम की गहराई नहीं देती या अपना आकार काटती है",
+ "opening_reveal.why.joint": "आयताकार छेद: दीवार का सिरा, कोना या जोड़ बहुत पास है",
+ "opening_reveal.why.edge": "आयताकार छेद: दीवार का किनारा या दूसरा ओपनिंग बहुत पास है",
+ "opening_reveal.why.size": "आयताकार छेद: ओवरलैप कुछ भी खुला नहीं छोड़ते"
+}

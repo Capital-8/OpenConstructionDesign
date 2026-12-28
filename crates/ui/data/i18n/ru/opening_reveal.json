@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Место в стене",
+ "opening_reveal.from": "Отсчёт от",
+ "opening_reveal.axis": "Ось стены",
+ "opening_reveal.outer": "Наружная грань",
+ "opening_reveal.inner": "Внутренняя грань",
+ "opening_reveal.layer": "Наружная сторона слоя {n}: {name}",
+ "opening_reveal.offset": "Смещение внутрь",
+ "opening_reveal.over": "Четверть: стена поверх рамы",
+ "opening_reveal.left": "Слева, если смотреть снаружи",
+ "opening_reveal.right": "Справа, если смотреть снаружи",
+ "opening_reveal.why.wall": "Прямоугольный проём: стена изогнута, наклонена или составная по высоте",
+ "opening_reveal.why.family": "Прямоугольный проём: семейство не задаёт глубину рамы или вырезает свою форму",
+ "opening_reveal.why.joint": "Прямоугольный проём: слишком близко конец, угол или примыкание стены",
+ "opening_reveal.why.edge": "Прямоугольный проём: слишком близко край стены или другой проём",
+ "opening_reveal.why.size": "Прямоугольный проём: четверти не оставляют просвета"
+}

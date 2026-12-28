@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Position dans le mur",
+ "opening_reveal.from": "Mesuré depuis",
+ "opening_reveal.axis": "Axe du mur",
+ "opening_reveal.outer": "Face extérieure",
+ "opening_reveal.inner": "Face intérieure",
+ "opening_reveal.layer": "Côté extérieur de la couche {n} : {name}",
+ "opening_reveal.offset": "Décalage vers l’intérieur",
+ "opening_reveal.over": "Mur devant le cadre",
+ "opening_reveal.left": "Gauche, vu de l’extérieur",
+ "opening_reveal.right": "Droite, vu de l’extérieur",
+ "opening_reveal.why.wall": "Baie rectangulaire : le mur est courbe, incliné ou empilé",
+ "opening_reveal.why.family": "Baie rectangulaire : la famille ne donne pas la profondeur du cadre ou découpe sa propre forme",
+ "opening_reveal.why.joint": "Baie rectangulaire : une extrémité, un angle ou une jonction du mur est trop proche",
+ "opening_reveal.why.edge": "Baie rectangulaire : le bord du mur ou une autre ouverture est trop proche",
+ "opening_reveal.why.size": "Baie rectangulaire : les recouvrements ne laissent rien d’ouvert"
+}

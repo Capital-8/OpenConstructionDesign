@@ -1053,6 +1053,9 @@ impl EditorApp {
                 }
             });
             crate::geom_props::show(ui, ed, "opening", o.id);
+            if o.kind != Kind::Void {
+                crate::opening_reveal_ui::show(ui, ed, o.id);
+            }
             let (mut flip_facing, mut flip_hand) = (false, false);
             if o.kind != Kind::Void {
                 ui.horizontal(|ui| {

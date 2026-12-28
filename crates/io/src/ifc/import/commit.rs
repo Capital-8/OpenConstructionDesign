@@ -1591,6 +1591,10 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
+        // a file without the rule says nothing of it: the one set here stays
+        if let Some(t) = &o.reveal {
+            exec(db, "UPDATE opening SET reveal=?2 WHERE id=?1", params![id, t])?;
+        }
         opening_ids.insert(i, id);
         lk.opening_done(i, id, &o.kind, wl[o.wall])?;
         lk.link_only("opening_fill", i, id)?;

@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Plassering i veggen",
+ "opening_reveal.from": "Målt fra",
+ "opening_reveal.axis": "Veggakse",
+ "opening_reveal.outer": "Utside",
+ "opening_reveal.inner": "Innside",
+ "opening_reveal.layer": "Utsiden av sjikt {n}: {name}",
+ "opening_reveal.offset": "Forskyvning innover",
+ "opening_reveal.over": "Vegg over karmen",
+ "opening_reveal.left": "Venstre, sett utenfra",
+ "opening_reveal.right": "Høyre, sett utenfra",
+ "opening_reveal.why.wall": "Rektangulært hull: veggen er buet, skrå eller stablet",
+ "opening_reveal.why.family": "Rektangulært hull: familien oppgir ikke karmdybde eller skjærer sin egen form",
+ "opening_reveal.why.joint": "Rektangulært hull: en veggende, et hjørne eller en tilslutning er for nær",
+ "opening_reveal.why.edge": "Rektangulært hull: veggkanten eller en annen åpning er for nær",
+ "opening_reveal.why.size": "Rektangulært hull: overlappene etterlater ingen åpning"
+}
