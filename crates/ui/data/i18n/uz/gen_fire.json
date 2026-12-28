@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Qiya tom ustidagi qalpoq bo'shlig'i",
  "gen.rule.fire.stair_head.roof_clear.desc": "Zina boshi qalpog'ining u o'tadigan tomning eng baland nuqtasidan yuqoridagi bo'sh balandligi.",
  "gen.why.e.fire_exits": "{k}-qavat: {people} kishi uchun jami kengligi {w} m bo'lgan {n} ta chiqish kerak; bor: {have}",
- "gen.why.e.end_stairs": "{n} ta zina: har bir yo'lak uchida bittadan, bu yerda bitta zina bilan yurish masofasi, chiqishlar, berk uchlar yoki zina kengligi yetmagan. Bitta zina joyi yo'qolganda chiqishlar yoki kenglik yetmay qoladigan joyga ham bitta qo'shiladi (o'z taxminimiz)",
+ "gen.why.e.end_stairs": "{n} ta zina: har bir yo'lak uchida bittadan, bu yerda bitta zina bilan yurish masofasi, chiqishlar, berk uchlar yoki zina kengligi yetmagan",
  "gen.why.e.fire_walls": "{min} daqiqalik {n} ta o't to'siq devori qismi: bo'limlar ko'pi bilan {area} m2",
  "gen.why.e.stair_enclosure": "{min} daqiqalik {n} ta zina qafasi devori",
  "gen.why.e.fix_stair_capacity": "zinalar o'zi xizmat qiladigan qavat odamlariga yetarli kenglikda",

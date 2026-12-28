@@ -46,7 +46,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Folga da tampa sobre cobertura inclinada",
  "gen.rule.fire.stair_head.roof_clear.desc": "Altura livre da tampa da casa de escada acima do ponto mais alto da cobertura que ela atravessa.",
  "gen.why.e.fire_exits": "pavimento {k}: {people} ocupante(s) precisam de {n} saída(s) de {w} m de largura no total; há {have}",
- "gen.why.e.end_stairs": "{n} escadas: uma em cada ponta de corredor onde percurso, saídas, becos sem saída ou largura de escada ficavam insuficientes com uma só. Acrescenta-se também uma onde, perdido um local de escada, restariam poucas saídas ou pouca largura (premissa nossa)",
+ "gen.why.e.end_stairs": "{n} escadas: uma em cada ponta de corredor onde percurso, saídas, becos sem saída ou largura de escada ficavam insuficientes com uma só",
  "gen.why.e.fire_walls": "{n} trecho(s) de parede corta-fogo de {min} min: compartimentos de no máximo {area} m2",
  "gen.why.e.stair_enclosure": "{n} parede(s) de enclausuramento de escada com resistência de {min} min",
  "gen.why.e.fix_stair_capacity": "escadas largas o bastante para os ocupantes do pavimento que atendem",

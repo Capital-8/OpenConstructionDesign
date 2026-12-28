@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Jarak bebas tutup di atas atap miring",
  "gen.rule.fire.stair_head.roof_clear.desc": "Tinggi bersih tutup kepala tangga di atas titik atap tertinggi yang dilaluinya.",
  "gen.why.e.fire_exits": "lantai {k}: {people} penghuni memerlukan total {n} pintu keluar selebar {w} m; yang ada {have}",
- "gen.why.e.end_stairs": "{n} tangga: satu di setiap ujung koridor yang jarak tempuh, pintu keluar, ujung buntu, atau lebar tangganya tidak cukup dengan satu tangga. Satu juga ditambahkan bila hilangnya satu lokasi tangga menyisakan terlalu sedikit pintu keluar atau lebar (asumsi kami sendiri)",
+ "gen.why.e.end_stairs": "{n} tangga: satu di setiap ujung koridor yang jarak tempuh, pintu keluar, ujung buntu, atau lebar tangganya tidak cukup dengan satu tangga",
  "gen.why.e.fire_walls": "{n} bagian dinding api {min} menit: kompartemen paling besar {area} m²",
  "gen.why.e.stair_enclosure": "{n} dinding selubung tangga berperingkat {min} menit",
  "gen.why.e.fix_stair_capacity": "tangga cukup lebar untuk penghuni lantai yang dilayaninya",

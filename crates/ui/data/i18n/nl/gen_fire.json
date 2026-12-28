@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Vrije hoogte kap boven hellend dak",
  "gen.rule.fire.stair_head.roof_clear.desc": "Vrije hoogte van een trappenhuisdak boven het hoogste dakpunt waar het doorheen gaat.",
  "gen.why.e.fire_exits": "verdieping {k}: {people} aanwezige(n) hebben in totaal {n} uitgang(en) van {w} m breed nodig; er zijn er {have}",
- "gen.why.e.end_stairs": "{n} trappen: één aan elk gangeinde waar loopafstand, uitgangen, doodlopende gangen of trapbreedte met één trap tekortschoten. Er komt er ook een bij waar bij verlies van één trapplaats te weinig uitgangen of breedte zouden overblijven (eigen aanname)",
+ "gen.why.e.end_stairs": "{n} trappen: één aan elk gangeinde waar loopafstand, uitgangen, doodlopende gangen of trapbreedte met één trap tekortschoten",
  "gen.why.e.fire_walls": "{n} brandwand(en) van {min} min: compartimenten van maximaal {area} m2",
  "gen.why.e.stair_enclosure": "{n} trappenhuiswand(en) met {min} min brandwerendheid",
  "gen.why.e.fix_stair_capacity": "trappen breed genoeg voor de aanwezigen van de verdieping die ze bedienen",

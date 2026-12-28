@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Razmak kape iznad kosog krova",
  "gen.rule.fire.stair_head.roof_clear.desc": "Svijetla visina kape stubišne kućice iznad najviše točke krova kroz koju prolazi.",
  "gen.why.e.fire_exits": "etaža {k}: {people} korisnika treba ukupno {n} izlaza širine {w} m; ima ih {have}",
- "gen.why.e.end_stairs": "{n} stubišta: po jedno na svakom kraju hodnika gdje su put, izlazi, slijepi krajevi ili širina stubišta bili nedovoljni s jednim. Jedno se dodaje i ondje gdje bi gubitkom jednog mjesta sa stubištem ostalo premalo izlaza ili širine (naša pretpostavka)",
+ "gen.why.e.end_stairs": "{n} stubišta: po jedno na svakom kraju hodnika gdje su put, izlazi, slijepi krajevi ili širina stubišta bili nedovoljni s jednim",
  "gen.why.e.fire_walls": "{n} komad(a) protupožarnog zida od {min} min: sektori najviše {area} m²",
  "gen.why.e.stair_enclosure": "{n} zid(ova) stubišnog zatvora, otpornost {min} min",
  "gen.why.e.fix_stair_capacity": "stubišta dovoljno široka za korisnike etaže koju opslužuju",
