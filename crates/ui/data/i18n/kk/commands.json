@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Шахта ойығы",
  "cmd.arch.stair": "Баспалдақ",
  "cmd.arch.wall": "Қабырға",
- "cmd.arch.wall_room": "Бөлме контуры бойынша қабырға",
+ "cmd.arch.wall_room": "Қабырғалардан тіктөртбұрыш",
  "cmd.arch.window": "Терезе",
  "cmd.arch.zone": "Аймақ",
  "cmd.data.check": "Ережелермен тексеру",

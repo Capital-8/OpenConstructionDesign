@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "פתח ארובה",
  "cmd.arch.stair": "גרם מדרגות",
  "cmd.arch.wall": "קיר",
- "cmd.arch.wall_room": "קיר לפי קו מתאר חדר",
+ "cmd.arch.wall_room": "מלבן קירות",
  "cmd.arch.window": "חלון",
  "cmd.arch.zone": "אזור",
  "cmd.data.check": "בדוק מול כללים",

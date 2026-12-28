@@ -7,7 +7,7 @@
  "tut.spreadsheet.2": "在 XLSX 电子表格 中打开工作簿，修改单元格并保存。此处的预览会显示更改。",
  "tut.spreadsheet.3": "检查预览并点击“应用到模型”。Ctrl+Z 可撤销。",
  "tut.house.title": "您的第一座房屋",
- "tut.house.1": "开启“按房间轮廓绘制墙”，一次绘制四面墙。",
+ "tut.house.1": "开启“矩形墙”，一次绘制四面墙。",
  "tut.house.2": "在平面图上拖出一个矩形，大小与房屋相近。",
  "tut.house.3": "开启“楼板”。",
  "tut.house.4": "点击四个外角，然后按 Enter。",

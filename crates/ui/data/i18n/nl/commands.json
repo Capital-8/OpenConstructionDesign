@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Schachtopening",
  "cmd.arch.stair": "Trap",
  "cmd.arch.wall": "Wand",
- "cmd.arch.wall_room": "Wand op basis van ruimtecontour",
+ "cmd.arch.wall_room": "Rechthoek van wanden",
  "cmd.arch.window": "Raam",
  "cmd.arch.zone": "Gebied",
  "cmd.data.check": "Controleren tegen regels",

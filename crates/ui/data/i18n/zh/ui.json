@@ -48,7 +48,7 @@
  "ribbon.small": "小按钮",
  "ribbon.overflow": "更多",
  "ribbon.more_tip": "后续版本的命令",
- "cmd.arch.wall_room.short": "按轮廓",
+ "cmd.arch.wall_room.short": "矩形",
  "cmd.str.wall.short": "结构墙",
  "cmd.mgr.import_cad.short": "导入…",
  "rgroup.walls": "墙与洞口",

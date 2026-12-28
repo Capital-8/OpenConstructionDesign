@@ -5706,7 +5706,7 @@
 "tut.deliver.4": "af03d480",
 "tut.deliver.5": "8f603b94",
 "tut.deliver.title": "dc46068a",
-"tut.house.1": "9b7b8d4b",
+"tut.house.1": "0b080a51",
 "tut.house.10": "a0af9483",
 "tut.house.2": "8db0b747",
 "tut.house.3": "54105ecb",
@@ -5969,5 +5969,7 @@
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
 "xlsx_scope.cat_stairs": "801d7859",
-"xlsx_scope.none": "44cde2d9"
+"xlsx_scope.none": "44cde2d9",
+"cmd.arch.wall_room": "20a029a5",
+"tut.rooms.1": "025e96a1"
 }

@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Шахта тешиги",
  "cmd.arch.stair": "Тепкич",
  "cmd.arch.wall": "Дубал",
- "cmd.arch.wall_room": "Бөлмө контуру боюнча дубал",
+ "cmd.arch.wall_room": "Дубалдардан тик бурчтук",
  "cmd.arch.window": "Терезе",
  "cmd.arch.zone": "Зона",
  "cmd.data.check": "Эрежелер менен текшерүү",

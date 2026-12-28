@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "শ্যাফট ওপেনিং",
  "cmd.arch.stair": "সিঁড়ি",
  "cmd.arch.wall": "দেয়াল",
- "cmd.arch.wall_room": "রুমের আউটলাইন থেকে দেয়াল",
+ "cmd.arch.wall_room": "দেয়ালের আয়তক্ষেত্র",
  "cmd.arch.window": "জানালা",
  "cmd.arch.zone": "জোন",
  "cmd.data.check": "নিয়মের সাথে পরীক্ষা",

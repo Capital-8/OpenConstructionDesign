@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Abertura de poço",
  "cmd.arch.stair": "Escada",
  "cmd.arch.wall": "Parede",
- "cmd.arch.wall_room": "Parede pelo contorno do espaço",
+ "cmd.arch.wall_room": "Retângulo de paredes",
  "cmd.arch.window": "Janela",
  "cmd.arch.zone": "Zona",
  "cmd.data.check": "Verificar por regras",

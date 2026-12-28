@@ -50,7 +50,7 @@
  "ribbon.small": "Botones pequeños",
  "ribbon.overflow": "Más",
  "ribbon.more_tip": "Comandos de versiones posteriores",
- "cmd.arch.wall_room.short": "Por contorno",
+ "cmd.arch.wall_room.short": "Rectángulo",
  "cmd.str.wall.short": "Muro estructural",
  "cmd.mgr.import_cad.short": "Importar…",
  "rgroup.walls": "Muros y huecos",

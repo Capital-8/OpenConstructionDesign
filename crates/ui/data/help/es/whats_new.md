@@ -152,7 +152,7 @@
 - IA: todos los comandos del editor están disponibles con los mismos comandos que las herramientas, entre ellos grupos, fases, etiquetas y numeración, buscar y reemplazar, buhardillas, notas con directriz y cadenas de cotas; elija con qué frecuencia pregunta primero la IA (Hazlo ya, Equilibrado, Pregúntame).
 - Enlace ERP 2.0: selección en ambos sentidos con el resultado enmarcado y el número encontrado, estado y comentario de la última revisión, publicar en tres pulsaciones.
 - Editor: pinzamientos finales de cotas, marco de recorte y recorte lejano en secciones y alzados, muros que siguen al nivel superior, línea de ubicación, desfase y cadena en la barra de la herramienta de muro.
-- Documentos: planos de superficies según DIN 277 con totales y relleno de color; su propio cajetín en planos, PDF y DXF.
+- Documentos: planos de superficies según DIN 277 con totales y relleno de color; su propio cajetín en planos y PDF.
 - IFC: los parámetros de proyecto van a sus propios conjuntos de propiedades y vuelven al importar; CSV y XLSX incluyen el GlobalId IFC.
 - Una nueva pantalla de inicio con un primer proyecto en cuatro pasos y Abrir desde el ERP.
 

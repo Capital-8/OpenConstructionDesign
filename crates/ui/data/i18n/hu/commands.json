@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Aknanyílás",
  "cmd.arch.stair": "Lépcső",
  "cmd.arch.wall": "Fal",
- "cmd.arch.wall_room": "Fal helyiség körvonala szerint",
+ "cmd.arch.wall_room": "Faltéglalap",
  "cmd.arch.window": "Ablak",
  "cmd.arch.zone": "Zóna",
  "cmd.data.check": "Ellenőrzés a szabályok szerint",

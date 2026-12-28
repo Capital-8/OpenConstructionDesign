@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Skaktåbning",
  "cmd.arch.stair": "Trappe",
  "cmd.arch.wall": "Væg",
- "cmd.arch.wall_room": "Væg efter rumkontur",
+ "cmd.arch.wall_room": "Rektangel af vægge",
  "cmd.arch.window": "Vindue",
  "cmd.arch.zone": "Zone",
  "cmd.data.check": "Kontrollér mod regler",

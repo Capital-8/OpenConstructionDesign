@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "竖井开洞",
  "cmd.arch.stair": "楼梯",
  "cmd.arch.wall": "墙",
- "cmd.arch.wall_room": "按房间轮廓绘制墙",
+ "cmd.arch.wall_room": "矩形墙",
  "cmd.arch.window": "窗",
  "cmd.arch.zone": "分区",
  "cmd.data.check": "按规则检查",

@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Apertura di cavedio",
  "cmd.arch.stair": "Scala",
  "cmd.arch.wall": "Muro",
- "cmd.arch.wall_room": "Muro dal contorno del locale",
+ "cmd.arch.wall_room": "Rettangolo di muri",
  "cmd.arch.window": "Finestra",
  "cmd.arch.zone": "Zona",
  "cmd.data.check": "Verifica con le regole",

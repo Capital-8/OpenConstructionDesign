@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Shaft opening",
  "cmd.arch.stair": "Stair",
  "cmd.arch.wall": "Wall",
- "cmd.arch.wall_room": "Wall by room outline",
+ "cmd.arch.wall_room": "Rectangle of walls",
  "cmd.arch.window": "Window",
  "cmd.arch.zone": "Zone",
  "cmd.data.check": "Check against rules",

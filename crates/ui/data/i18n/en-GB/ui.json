@@ -51,7 +51,7 @@
  "ribbon.small": "Small buttons",
  "ribbon.overflow": "More",
  "ribbon.more_tip": "Commands of later versions",
- "cmd.arch.wall_room.short": "By outline",
+ "cmd.arch.wall_room.short": "Rectangle",
  "cmd.str.wall.short": "Structural wall",
  "cmd.mgr.import_cad.short": "Import…",
  "rgroup.walls": "Walls",

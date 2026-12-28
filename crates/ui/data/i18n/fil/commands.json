@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Butas ng poso",
  "cmd.arch.stair": "Hagdan",
  "cmd.arch.wall": "Pader",
- "cmd.arch.wall_room": "Pader ayon sa outline ng kuwarto",
+ "cmd.arch.wall_room": "Parihaba ng mga pader",
  "cmd.arch.window": "Bintana",
  "cmd.arch.zone": "Sona",
  "cmd.data.check": "Suriin laban sa rules",

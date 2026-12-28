@@ -50,7 +50,7 @@
  "ribbon.small": "작은 버튼",
  "ribbon.overflow": "더 보기",
  "ribbon.more_tip": "이후 버전의 명령",
- "cmd.arch.wall_room.short": "외곽선 기준",
+ "cmd.arch.wall_room.short": "직사각형",
  "cmd.str.wall.short": "구조 벽",
  "cmd.mgr.import_cad.short": "가져오기…",
  "rgroup.walls": "벽과 개구부",

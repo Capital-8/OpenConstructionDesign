@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "샤프트 개구부",
  "cmd.arch.stair": "계단",
  "cmd.arch.wall": "벽",
- "cmd.arch.wall_room": "실 외곽선으로 벽 만들기",
+ "cmd.arch.wall_room": "직사각형 벽",
  "cmd.arch.window": "창",
  "cmd.arch.zone": "구역",
  "cmd.data.check": "규칙에 따라 검사",

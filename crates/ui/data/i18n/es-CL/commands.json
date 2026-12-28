@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Hueco de patinillo",
  "cmd.arch.stair": "Escalera",
  "cmd.arch.wall": "Muro",
- "cmd.arch.wall_room": "Muro según contorno del local",
+ "cmd.arch.wall_room": "Rectángulo de muros",
  "cmd.arch.window": "Ventana",
  "cmd.arch.zone": "Zona",
  "cmd.data.check": "Comprobar con reglas",

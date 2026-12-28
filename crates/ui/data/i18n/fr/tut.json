@@ -42,7 +42,7 @@
  "tut.openings.3": "Activez l'outil Fenêtre.",
  "tut.openings.4": "Placez 2 fenêtres dans les murs.",
  "tut.rooms.title": "Une pièce et l'annulation",
- "tut.rooms.1": "Activez Mur par contour de pièce.",
+ "tut.rooms.1": "Activez Rectangle de murs.",
  "tut.rooms.2": "Tracez un rectangle dans une partie vide du plan : vous obtenez 4 murs.",
  "tut.rooms.3": "Annulez la dernière action : Ctrl+Z.",
  "tut.rooms.4": "Rétablissez-la : Ctrl+Maj+Z.",

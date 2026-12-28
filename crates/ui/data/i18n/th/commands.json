@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "ช่องเปิดแนวดิ่ง",
  "cmd.arch.stair": "บันได",
  "cmd.arch.wall": "ผนัง",
- "cmd.arch.wall_room": "ผนังตามขอบห้อง",
+ "cmd.arch.wall_room": "ผนังสี่เหลี่ยมผืนผ้า",
  "cmd.arch.window": "หน้าต่าง",
  "cmd.arch.zone": "โซน",
  "cmd.data.check": "ตรวจตามกฎ",

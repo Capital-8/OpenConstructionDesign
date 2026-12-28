@@ -2864,5 +2864,7 @@
 "cmd.mep.check_system.desc": "73de95d0",
 "deliver.why.no_sheets": "d669f44a",
 "cmd.file.deliver.desc": "04ee3eba",
-"sheets.print.no_format": "f9d886ba"
+"sheets.print.no_format": "f9d886ba",
+"cmd.arch.wall_room": "20a029a5",
+"tut.rooms.1": "025e96a1"
 }

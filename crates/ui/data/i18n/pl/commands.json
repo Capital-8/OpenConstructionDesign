@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Otwór szybu",
  "cmd.arch.stair": "Schody",
  "cmd.arch.wall": "Ściana",
- "cmd.arch.wall_room": "Ściana wg zarysu pomieszczenia",
+ "cmd.arch.wall_room": "Prostokąt ze ścian",
  "cmd.arch.window": "Okno",
  "cmd.arch.zone": "Strefa",
  "cmd.data.check": "Sprawdź wg reguł",

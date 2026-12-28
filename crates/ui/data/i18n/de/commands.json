@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Schachtöffnung",
  "cmd.arch.stair": "Treppe",
  "cmd.arch.wall": "Wand",
- "cmd.arch.wall_room": "Wand nach Raumkontur",
+ "cmd.arch.wall_room": "Wandrechteck",
  "cmd.arch.window": "Fenster",
  "cmd.arch.zone": "Zone",
  "cmd.data.check": "Gegen Regeln prüfen",

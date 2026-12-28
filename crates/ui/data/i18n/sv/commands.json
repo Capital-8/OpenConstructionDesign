@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Schaktöppning",
  "cmd.arch.stair": "Trappa",
  "cmd.arch.wall": "Vägg",
- "cmd.arch.wall_room": "Vägg efter rumskontur",
+ "cmd.arch.wall_room": "Rektangel av väggar",
  "cmd.arch.window": "Fönster",
  "cmd.arch.zone": "Zon",
  "cmd.data.check": "Kontrollera mot regler",
