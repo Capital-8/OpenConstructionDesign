@@ -31,6 +31,8 @@ const READ_TIMEOUT: Duration = Duration::from_secs(120);
 const UPLOAD_READ_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 #[cfg(not(target_arch = "wasm32"))]
 const WRITE_TIMEOUT: Duration = Duration::from_secs(120);
+/// Heartbeat and lock release: the end of the program waits for them.
+const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 const ERROR_BODY_MAX: u64 = 1 << 20;
 const JSON_BODY_MAX: u64 = 64 << 20;
 /// A revision file larger than this is refused rather than held in memory.
@@ -392,7 +394,10 @@ impl Client {
     }
 
     fn post_json<T: DeserializeOwned>(&self, call: Call, path: &str, body: Option<&Value>, what: &str) -> Result<T, LinkError> {
-        let r = self.request(&self.agent, "POST", path)?.set("Accept", "application/json");
+        let mut r = self.request(&self.agent, "POST", path)?.set("Accept", "application/json");
+        if call == Call::Heartbeat {
+            r = r.timeout(LOCK_TIMEOUT);
+        }
         let res = match body {
             Some(b) => r.set("Content-Type", "application/json").send_string(&b.to_string()),
             None => r.call(),
@@ -441,7 +446,7 @@ impl Client {
 
     /// `DELETE /projects/{id}/lock`.
     pub fn release_lock(&self, project_id: &str) -> Result<(), LinkError> {
-        let r = self.request(&self.agent, "DELETE", &format!("/projects/{project_id}/lock"))?;
+        let r = self.request(&self.agent, "DELETE", &format!("/projects/{project_id}/lock"))?.timeout(LOCK_TIMEOUT);
         self.finish(Call::Other, r.call()).map(|_| ())
     }
 
@@ -602,6 +607,17 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_silent_erp_does_not_hold_the_lock_release_up() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let erp = ErpUrl::parse(&format!("http://{}", l.local_addr().unwrap())).unwrap();
+        let c = Client::new(&erp).unwrap();
+        let t = std::time::Instant::now();
+        assert!(matches!(c.release_lock("p"), Err(LinkError::Network(_))));
+        assert!(matches!(c.heartbeat("p"), Err(LinkError::Network(_))));
+        assert!(t.elapsed() < LOCK_TIMEOUT * 4, "{:?}", t.elapsed());
+    }
 
     #[test]
     fn detail_forms() {
