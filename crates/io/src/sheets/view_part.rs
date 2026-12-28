@@ -76,6 +76,10 @@ pub(super) fn placed(m: &Model) -> Result<Vec<PlacedPart>, SheetError> {
         let details = m.viewport_details(id).map_err(me)?;
         for (vid, v) in m.viewports(id).map_err(me)? {
             let Some(crop) = v.crop else { continue };
+            // a dependent view put here by hand is no part of the set's plan
+            if m.viewport_dependent(vid).map_err(me)?.is_some() {
+                continue;
+            }
             let detail = details.iter().find(|d| d.0 == vid).map_or("", |d| d.1.as_str());
             let one = (vid, crop, number(detail, &s.number));
             match views.iter_mut().find(|g| g.0 == v.view) {

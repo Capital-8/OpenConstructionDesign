@@ -589,8 +589,14 @@ fn axis_lines(lines: &[(f64, f64)]) -> Vec<f64> {
 }
 
 /// Viewports of an earlier run are updated in order (their ids stay); extras go, new ones add.
+/// A dependent view placed by hand is not one of them: it keeps its place and region.
 fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64], extra: Option<ViewportDef>) -> Result<(), Error> {
-    let old = m.viewports(id)?;
+    let mut old = vec![];
+    for v in m.viewports(id)? {
+        if m.viewport_dependent(v.0)?.is_none() {
+            old.push(v);
+        }
+    }
     let mut defs: Vec<ViewportDef> = vec![];
     for v in &sh.viewports {
         let view = match v.view {
