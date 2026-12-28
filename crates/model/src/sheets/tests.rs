@@ -605,3 +605,35 @@ fn revisions_not_copied() {
     assert!(m.revisions(c).unwrap().is_empty());
     assert_eq!(m.revisions(s).unwrap().len(), 1);
 }
+
+#[test]
+fn numbers_by_a_pattern_and_what_the_check_finds() {
+    let p = NumberPattern { text: "OFF-##-A".into(), first: 5, step: 5 };
+    assert_eq!((p.number(0), p.number(19)), (Some("OFF-05-A".into()), Some("OFF-100-A".into())));
+    for bad in ["A", "A-#-#", "", "##########"] {
+        assert!(!NumberPattern { text: bad.into(), ..p.clone() }.text_ok(), "{bad}");
+    }
+    let list = |n: &[&str]| -> Vec<(i64, SheetDef)> { n.iter().map(|n| (0, SheetDef::new(n, n))).collect() };
+    let gap = |from: &str, to: &str, missing| NumberIssue::Gap { from: from.into(), to: to.into(), missing };
+    // the next hundred is a series of its own
+    assert_eq!(number_issues(&list(&["A-101", "A-102", "A-105", "A-201"]), None), [gap("A-102", "A-105", 2)]);
+    let twice = NumberIssue::Twice { number: "a-101 ".into(), a: "A-101".into(), b: "a-101 ".into() };
+    assert_eq!(number_issues(&list(&["A-101", "a-101 "]), None), [twice]);
+    let found = number_issues(&list(&["OFF-05-A", "OFF-20-A", "X"]), Some(&p));
+    assert_eq!(found, [NumberIssue::Off { number: "X".into() }, gap("OFF-05-A", "OFF-20-A", 2)]);
+}
+
+#[test]
+fn numbering_by_a_pattern_is_one_undo_step_and_a_clash_changes_nothing() {
+    let mut m = Model::open(":memory:").unwrap();
+    let ids: Vec<i64> = ["1", "2", "S-02"].iter().map(|n| m.add_sheet(&SheetDef::new(n, "x")).unwrap()).collect();
+    let numbers = |m: &Model| -> Vec<String> { m.sheets().unwrap().into_iter().map(|s| s.1.number).collect() };
+    let p = NumberPattern { text: "S-##".into(), first: 1, step: 1 };
+    assert!(m.number_sheets_by(&ids[..2], &p).is_err());
+    assert_eq!((numbers(&m), m.sheet_number_pattern().unwrap()), (vec!["1".into(), "2".into(), "S-02".into()], None));
+    m.number_sheets_by(&ids, &p).unwrap();
+    assert_eq!(numbers(&m), ["S-01", "S-02", "S-03"]);
+    assert_eq!(m.sheet_number_pattern().unwrap(), Some(p));
+    m.undo().unwrap();
+    assert_eq!((numbers(&m), m.sheet_number_pattern().unwrap()), (vec!["1".into(), "2".into(), "S-02".into()], None));
+}
