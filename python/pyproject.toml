@@ -9,7 +9,8 @@ description = "Python client for OpenConstructionDesign: every editor command as
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
-authors = [{ name = "DataDrivenConstruction" }]
+authors = [{ name = "Artem Boiko" }]
+maintainers = [{ name = "DataDrivenConstruction UG (haftungsbeschränkt)", email = "info@datadrivenconstruction.io" }]
 keywords = ["bim", "cad", "construction", "mcp", "jupyter"]
 classifiers = [
   "Development Status :: 4 - Beta",
