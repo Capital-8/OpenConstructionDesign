@@ -1260,3 +1260,30 @@ fn a_rectangular_connector_gets_a_rectangular_branch() {
         assert_eq!((got.domain, got.shape), (domain, Shape::Rect { w: 0.3, h: 0.1 }));
     }
 }
+
+/// A diffuser in a ceiling takes its branch along when the ceiling is lifted or gets another height.
+#[test]
+fn a_ceiling_drags_the_branches_of_its_devices() {
+    let (mut m, l, comp, stub) = diffuser_on_main();
+    let layers = [crate::LayerSpec { material: "Gypsum".into(), thickness: 0.0125 }];
+    let t = m.add_slab_type("C", &layers).unwrap();
+    let mut c = crate::CeilingSpec {
+        level: l,
+        slab_type: t,
+        height: 2.7,
+        outer: vec![(-20.0, -20.0), (20.0, -20.0), (20.0, 20.0), (-20.0, 20.0)],
+        holes: vec![],
+    };
+    let id = m.add_ceiling(&c).unwrap();
+    m.sql().execute("UPDATE comp SET host_ceiling=?1, z=0 WHERE id=?2", params![id, comp]).unwrap();
+    assert!(stub_end_at_port(&m, comp, stub));
+    let before = m.mep_run(stub).unwrap();
+    c.height = 2.8;
+    m.update_ceiling(id, &c).unwrap();
+    assert!(stub_end_at_port(&m, comp, stub), "height edited");
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(stub).unwrap(), before);
+    m.lift_elements(&[crate::Target::Ceiling(id)], 0.1).unwrap();
+    assert!(stub_end_at_port(&m, comp, stub), "lifted");
+    assert_ne!(m.mep_run(stub).unwrap(), before);
+}
