@@ -32,6 +32,8 @@ pub struct Row {
     pub priority: u8,
     /// The function was guessed and not touched since; OK stores it as chosen, a copy keeps it.
     pub guessed: bool,
+    /// The text shown for the stored thickness, and that thickness in metres: the text is rounded.
+    exact: Option<(String, f64)>,
 }
 
 /// The type being edited; nothing reaches the model before OK.
@@ -95,6 +97,7 @@ impl WallTypeDraft {
                 function: l.function,
                 priority: l.priority,
                 guessed: l.guessed,
+                exact: Some((edit_length(l.thickness, u), l.thickness)),
             })
             .collect();
         Ok(WallTypeDraft {
@@ -120,7 +123,8 @@ impl WallTypeDraft {
     /// Thickness of row `i` in metres, when it reads as a positive length.
     pub fn thickness(&self, i: usize) -> Option<f64> {
         let r = self.rows.get(i)?;
-        parse_edit_length(&r.thickness, self.units).filter(|t| *t > 0.0 && t.is_finite())
+        let kept = r.exact.as_ref().filter(|e| e.0 == r.thickness).map(|e| e.1);
+        kept.or_else(|| parse_edit_length(&r.thickness, self.units)).filter(|t| *t > 0.0 && t.is_finite())
     }
 
     /// What is wrong with row `i`, in the given language.
@@ -222,6 +226,7 @@ impl WallTypeDraft {
             function: f,
             priority: f.priority(),
             guessed: true,
+            exact: None,
         };
         self.rows.insert(k, row);
         true
@@ -1117,6 +1122,25 @@ mod tests {
         assert!(apply(&mut ed, &mut d, false));
         assert!(ed.model.slab_type_layers_full(d.id).unwrap().iter().all(|l| l.guessed));
         assert_eq!(ed.model.type_facts(Layered::Slab, d.id).unwrap().fire, "A 1");
+    }
+
+    /// In feet and inches 203 mm shows as 8 in, which reads back as 203.2 mm.
+    #[test]
+    fn an_untouched_thickness_keeps_its_exact_value_in_inches() {
+        let mut ed = test_editor();
+        ed.tool.units = Units::Imperial;
+        let id = types_of(&ed.model, Layered::Slab)[0].0;
+        let l = |m: &str, thickness| ddc_model::LayerSpec { material: m.into(), thickness };
+        ed.model.set_slab_type(id, "Exact", &[l("tile", 0.011), l("concrete", 0.203)]).unwrap();
+        let mut d = floor_draft(&ed);
+        let read = parse_edit_length(&d.rows[1].thickness, d.units).unwrap();
+        assert!((read - 0.203).abs() > 1e-5, "the text is rounded: {read}");
+        assert!(!d.dirty());
+        d.physics.fire = "A 1".into();
+        assert!(apply(&mut ed, &mut d, false));
+        let got = ed.model.slab_type_layers_full(id).unwrap();
+        assert!(got.iter().all(|l| l.guessed));
+        assert_eq!((got[0].thickness, got[1].thickness), (0.011, 0.203));
     }
 
     #[test]
