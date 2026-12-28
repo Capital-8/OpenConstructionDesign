@@ -106,19 +106,7 @@
    "paraphrase": "A building of 24 m or more is high-rise whatever its use.",
    "note": "read 2026-11-15: dfes.goa.gov.in copy of the code part on fire and life safety (2026)"
   },
-  {
-   "key": "corridor.width_min",
-   "value": 1.0,
-   "unit": "m",
-   "source": "nbcs2026-f",
-   "status": "paid",
-   "clause": "4.4.2.4.2 a) corridor not narrower than the exit doorways it serves; 4.4.2.4.1 b) exit doorway at least 1000 mm",
-   "verified": false,
-   "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
-   "accessed": "2026-11-15",
-   "paraphrase": "An egress corridor is at least as wide as its exit doors, 1000 mm or more.",
-   "note": "derived by the editor from two read clauses"
-  },
+  {"key": "corridor.width_min", "na": true, "value": null, "unit": "m", "verified": false, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {
    "key": "stair.riser_max",
    "value": 0.15,
@@ -145,19 +133,7 @@
    "paraphrase": "A residential stair tread is at least 250 mm.",
    "note": "same clause as rule in.res.tread"
   },
-  {
-   "key": "guard.height_min",
-   "value": 1.0,
-   "unit": "m",
-   "source": "nbcs2026-f",
-   "status": "paid",
-   "clause": "4.4.2.4.3.4 h), handrails on external stairs 1000 to 1200 mm high",
-   "verified": false,
-   "url": "https://dfes.goa.gov.in/wp-content/uploads/2026/05/sp7_2026_nbcs-212-1480.pdf",
-   "accessed": "2026-11-15",
-   "paraphrase": "External stair handrails stand 1000 to 1200 mm high.",
-   "note": "the clause is for external stairs; a general guard height in other code parts was not read"
-  },
+  {"key": "guard.height_min", "na": true, "value": null, "unit": "m", "verified": false, "note": "No number is shipped: the source is a paid standard. The user enters their own."},
   {
    "key": "door.clear_min.accessible",
    "value": 0.9,
