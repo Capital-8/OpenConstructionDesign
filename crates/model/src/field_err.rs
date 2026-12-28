@@ -92,11 +92,11 @@ impl std::fmt::Display for FieldErr {
             FieldErr::FilterRuleParam => f.write_str("filter rule without a parameter"),
             FieldErr::NothingLeft { family } => write!(
                 f,
-                "component: {family}: with these values the voids leave nothing of the bodies; nothing was changed. Make the voids smaller or move them"
+                "invalid: component: {family}: with these values the voids leave nothing of the bodies; nothing was changed. Make the voids smaller or move them"
             ),
             FieldErr::InsideOut { form, from, to } => write!(
                 f,
-                "component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Choose values that leave it on the same side of zero"
+                "invalid: component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Choose values that leave it on the same side of zero"
             ),
         }
     }
