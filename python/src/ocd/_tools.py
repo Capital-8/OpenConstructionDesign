@@ -80,7 +80,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "edit_level": ("edit", False, True, 2),
     "edit_mass": ("edit", False, True, 2),
     "edit_phases": ("edit", False, True, 1),
-    "edit_sheets": ("edit", False, True, 2),
+    "edit_sheets": ("edit", False, True, 3),
     "edit_terrain": ("edit", False, True, 2),
     "edit_type": ("edit", False, True, 1),
     "edit_wall_type": ("edit", False, False, 1),
@@ -325,7 +325,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "edit_level": (frozenset(["level", "title"]), frozenset(["elevation", "level", "name", "title", "why"])),
     "edit_mass": (frozenset(["action", "mass", "title"]), frozenset(["action", "angle", "distance", "faces", "mass", "material", "region", "title", "why"])),
     "edit_phases": (frozenset(["action", "title"]), frozenset(["action", "after", "created", "demolished", "name", "phase", "refs", "title", "why"])),
-    "edit_sheets": (frozenset(["title"]), frozenset(["arrange", "crop", "dimension", "fields", "hide", "name", "paper", "remove", "renumber_from", "scale", "section_through", "sheet", "show", "standard", "title", "views", "why"])),
+    "edit_sheets": (frozenset(["title"]), frozenset(["arrange", "crop", "dimension", "fields", "hide", "move", "name", "paper", "remove", "renumber_from", "scale", "section_through", "sheet", "show", "standard", "title", "views", "why"])),
     "edit_terrain": (frozenset(["action", "terrain", "title"]), frozenset(["action", "boundary", "by", "indices", "passes", "points", "region", "terrain", "title", "to", "why", "z"])),
     "edit_type": (frozenset(["title"]), frozenset(["allow_pinned", "duplicate_as", "layers", "name", "params", "ref", "sizes", "title", "type", "why", "wrap_ends", "wrap_inserts"])),
     "edit_wall_type": (frozenset(["action", "title", "type"]), frozenset(["action", "align", "function", "layer", "material", "thickness", "title", "type", "why"])),
@@ -1602,10 +1602,10 @@ class Tools:
         """
         return self._run("edit_phases", {"action": action, "title": title, "after": after, "created": created, "demolished": demolished, "name": name, "phase": phase, "refs": refs, "why": why})
 
-    def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost", "us"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
+    def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, move: bool | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost", "us"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             title: Item title, shown to the person
@@ -1615,6 +1615,8 @@ class Tools:
             dimension: Dimension the views named and the new section
             fields: Title block texts; empty clears
             hide: Categories to hide in the views, such as furniture, mep, grid, dim
+            move: With sheet: take the views named off the sheets they stand on; without
+            it they stay there too
             name: Name of the sheet
             paper: Paper such as A1, or fit: the smallest that holds the views. Like
             standard, fields and arrange: for sheet, else the views' sheets, else every
@@ -1628,8 +1630,9 @@ class Tools:
             along its flight, wall:ID across it, room:ID or any other along its longer
             side
             sheet: Sheet number, sheet:ID or name; a number that does not exist makes
-            the sheet. Views named go there, from where they stand. Without it: views
-            keep their sheets, new ones get a new sheet
+            the sheet. Views named go there; one that stands on another sheet stays on
+            it too (see move). Without it: views keep their sheets, new ones get a new
+            sheet
             show: Categories to show again
             standard: Frame and title block
             views: What it is about: plans, sections, elevations, all; or level:ID,
@@ -1638,7 +1641,7 @@ class Tools:
             doc:rooms
             why: One-sentence reason, for the history
         """
-        return self._run("edit_sheets", {"title": title, "arrange": arrange, "crop": crop, "dimension": dimension, "fields": fields, "hide": hide, "name": name, "paper": paper, "remove": remove, "renumber_from": renumber_from, "scale": scale, "section_through": section_through, "sheet": sheet, "show": show, "standard": standard, "views": views, "why": why})
+        return self._run("edit_sheets", {"title": title, "arrange": arrange, "crop": crop, "dimension": dimension, "fields": fields, "hide": hide, "move": move, "name": name, "paper": paper, "remove": remove, "renumber_from": renumber_from, "scale": scale, "section_through": section_through, "sheet": sheet, "show": show, "standard": standard, "views": views, "why": why})
 
     def edit_terrain(self, *, action: Literal["add_points", "move_points", "delete_points", "set_boundary", "smooth", "flatten"], terrain: str, title: str, boundary: list[list[float]] | None = None, by: list[float] | None = None, indices: list[int] | None = None, passes: int | None = None, points: list[list[float]] | None = None, region: list[list[float]] | None = None, to: list[list[float]] | None = None, why: str | None = None, z: float | None = None) -> Any:
         """Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] lifts); delete_points removes them (3 must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3); flatten sets them to z. Points are numbered from 0 in the order added; a deleted number is not reused.
@@ -5154,10 +5157,10 @@ class AsyncTools:
         """
         return await self._run("edit_phases", {"action": action, "title": title, "after": after, "created": created, "demolished": demolished, "name": name, "phase": phase, "refs": refs, "why": why})
 
-    async def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost", "us"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
+    async def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, move: bool | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost", "us"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             title: Item title, shown to the person
@@ -5167,6 +5170,8 @@ class AsyncTools:
             dimension: Dimension the views named and the new section
             fields: Title block texts; empty clears
             hide: Categories to hide in the views, such as furniture, mep, grid, dim
+            move: With sheet: take the views named off the sheets they stand on; without
+            it they stay there too
             name: Name of the sheet
             paper: Paper such as A1, or fit: the smallest that holds the views. Like
             standard, fields and arrange: for sheet, else the views' sheets, else every
@@ -5180,8 +5185,9 @@ class AsyncTools:
             along its flight, wall:ID across it, room:ID or any other along its longer
             side
             sheet: Sheet number, sheet:ID or name; a number that does not exist makes
-            the sheet. Views named go there, from where they stand. Without it: views
-            keep their sheets, new ones get a new sheet
+            the sheet. Views named go there; one that stands on another sheet stays on
+            it too (see move). Without it: views keep their sheets, new ones get a new
+            sheet
             show: Categories to show again
             standard: Frame and title block
             views: What it is about: plans, sections, elevations, all; or level:ID,
@@ -5190,7 +5196,7 @@ class AsyncTools:
             doc:rooms
             why: One-sentence reason, for the history
         """
-        return await self._run("edit_sheets", {"title": title, "arrange": arrange, "crop": crop, "dimension": dimension, "fields": fields, "hide": hide, "name": name, "paper": paper, "remove": remove, "renumber_from": renumber_from, "scale": scale, "section_through": section_through, "sheet": sheet, "show": show, "standard": standard, "views": views, "why": why})
+        return await self._run("edit_sheets", {"title": title, "arrange": arrange, "crop": crop, "dimension": dimension, "fields": fields, "hide": hide, "move": move, "name": name, "paper": paper, "remove": remove, "renumber_from": renumber_from, "scale": scale, "section_through": section_through, "sheet": sheet, "show": show, "standard": standard, "views": views, "why": why})
 
     async def edit_terrain(self, *, action: Literal["add_points", "move_points", "delete_points", "set_boundary", "smooth", "flatten"], terrain: str, title: str, boundary: list[list[float]] | None = None, by: list[float] | None = None, indices: list[int] | None = None, passes: int | None = None, points: list[list[float]] | None = None, region: list[list[float]] | None = None, to: list[list[float]] | None = None, why: str | None = None, z: float | None = None) -> Any:
         """Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] lifts); delete_points removes them (3 must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3); flatten sets them to z. Points are numbered from 0 in the order added; a deleted number is not reused.

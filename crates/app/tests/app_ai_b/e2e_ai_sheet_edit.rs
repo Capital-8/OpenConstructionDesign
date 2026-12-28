@@ -182,7 +182,7 @@ fn an_elevation_moves_to_the_sheet_of_the_sections() {
     let was = ed.model.placements(ViewRef::View(el)).unwrap();
     assert_ne!(was[0].1, to);
     let number = ed.model.sheet(to).unwrap().number;
-    edit(&mut ed, json!({"views": [format!("view:{el}")], "sheet": number, "paper": "fit"}));
+    edit(&mut ed, json!({"views": [format!("view:{el}")], "sheet": number, "paper": "fit", "move": true}));
     assert_eq!(ed.model.placements(ViewRef::View(el)).unwrap(), [(was[0].0, to)], "the same viewport on the other sheet");
 }
 
@@ -402,3 +402,22 @@ fn a_site_around_the_building_does_not_grow_a_new_view() {
     let c = v.crop.expect("cut to the building");
     assert!(c[2] - c[0] < 100.0 && c[3] - c[1] < 100.0, "{c:?}");
 }
+
+#[test]
+fn a_view_on_another_sheet_stays_there_unless_moved() {
+    let mut ed = with_set();
+    let el = of_kind(&ed, ViewKind::Elevation)[0];
+    let was = ed.model.placements(ViewRef::View(el)).unwrap();
+    let from = ed.model.sheet(was[0].1).unwrap().number;
+    let r = edit(&mut ed, json!({"views": [format!("view:{el}")], "sheet": "A-960", "paper": "fit"}));
+    let new = sheet_of(&ed, "A-960");
+    let now = ed.model.placements(ViewRef::View(el)).unwrap();
+    assert_eq!(now.iter().map(|p| p.1).collect::<Vec<_>>(), [was[0].1, new], "{r}");
+    assert_eq!(now[0], was[0], "the first placement, which marks refer to, is the one it was");
+    assert_eq!(r["also_on"], json!(format!("also on {from}; pass move:true to move it")), "{r}");
+    // asked to move, both placements come together and the old sheet is reported empty or not
+    let r = edit(&mut ed, json!({"views": [format!("view:{el}")], "sheet": "A-960", "move": true}));
+    let now = ed.model.placements(ViewRef::View(el)).unwrap();
+    assert!(now.iter().all(|p| p.1 == new), "{now:?} {r}");
+}
+

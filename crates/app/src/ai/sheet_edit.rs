@@ -700,6 +700,8 @@ struct Draft {
     empty: Vec<String>,
     /// A new view was cut to the building, leaving the site around it off.
     framed: bool,
+    /// Sheets that keep a view the call also puts elsewhere.
+    also: Vec<String>,
 }
 
 fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
@@ -711,6 +713,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
     let before = load(m)?;
     let remove = flag(a, "remove", false)?;
     let arrange = flag(a, "arrange", false)?;
+    let take = flag(a, "move", false)?;
     let dimension = flag(a, "dimension", false)?;
     let scale = match &a["scale"] {
         J::Null => None,
@@ -723,6 +726,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
     let mut pre = vec![];
     let mut post = vec![];
     let mut framed = false;
+    let mut also: Vec<String> = vec![];
 
     // an enlarged part of a plan: the crop names the level when no view does
     let mut crop = None;
@@ -857,12 +861,27 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                         continue;
                     }
                     let mut seen = false;
+                    // a view stays where it stands unless `move` is asked: elsewhere it gets a placement of its own
+                    let home = place_of(&all, at);
+                    let keep = home.filter(|_| !take);
+                    let there = home.is_some_and(|t| all[t].items.iter().any(|i| same_view(view, &i.def.view) && !is_part(&i.def, bb)));
+                    let mut copy: Option<(ViewportDef, f64)> = None;
+                    let mut on: Vec<String> = vec![];
                     for k in 0..all.len() {
+                        let number = all[k].def.number.clone();
                         for i in 0..all[k].items.len() {
                             if !same_view(view, &all[k].items[i].def.view) || is_part(&all[k].items[i].def, bb) {
                                 continue;
                             }
                             seen = true;
+                            if keep.is_some_and(|t| t != k) {
+                                let it = &all[k].items[i];
+                                copy.get_or_insert_with(|| (it.def.clone(), it.more));
+                                if !on.contains(&number) {
+                                    on.push(number.clone());
+                                }
+                                continue;
+                            }
                             if let Some(s) = scale {
                                 rescale(&mut all[k].items[i].def, s);
                             }
@@ -870,15 +889,25 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                             all[k].pack |= changed;
                             all[k].touched |= changed;
                         }
-                        if let Some(t) = place_of(&all, at).filter(|t| *t != k) {
+                        if let Some(t) = home.filter(|t| take && *t != k) {
                             let (go, stay): (Vec<Item>, Vec<Item>) =
                                 std::mem::take(&mut all[k].items).into_iter().partition(|i| same_view(view, &i.def.view) && !is_part(&i.def, bb));
                             all[k].items = stay;
                             all[k].touched |= !go.is_empty();
-                            all[t].items.extend(go);
+                            // the sheet it goes to needs one placement, not one from every sheet
+                            if !all[t].items.iter().any(|i| same_view(view, &i.def.view) && !is_part(&i.def, bb)) {
+                                all[t].items.extend(go.into_iter().take(1));
+                            }
                         }
                     }
-                    if !seen && (!*group || target.is_some() || !some_placed) {
+                    if let Some((def, more)) = copy.filter(|_| !there) {
+                        let mut i = Item { id: None, was: None, def, draw: None, more };
+                        if let Some(s) = scale {
+                            rescale(&mut i.def, s);
+                        }
+                        put.push(i);
+                        also.extend(on.into_iter().filter(|n| !also.contains(n)).collect::<Vec<_>>());
+                    } else if !seen && (!*group || target.is_some() || !some_placed) {
                         put.push(new_item(*view, title, scale, None));
                     }
                 }
@@ -1020,7 +1049,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
         let shows = |w: &&Work| w.items.iter().any(|i| want.iter().any(|x| matches!(x, Want::View { view, .. } if same_view(view, &i.def.view))));
         look = all.iter().find(shows).map(|w| w.def.number.clone());
     }
-    Ok(Draft { ops, look, empty, framed })
+    Ok(Draft { ops, look, empty, framed, also })
 }
 
 /// An enlarged part of a plan: cut to less than half of the building `bb`. It keeps its sheet and
@@ -1167,6 +1196,10 @@ pub fn edit_sheets(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     with_json(&mut done, "sheets", &list);
     if d.framed {
         with_json(&mut done, "framed", &json!("cut to the building; the site around it is left off (1:200 or coarser shows it)"));
+    }
+    if !d.also.is_empty() {
+        let on: Vec<String> = d.also.iter().map(|n| fmt::text(n)).collect();
+        with_json(&mut done, "also_on", &json!(format!("also on {}; pass move:true to move it", on.join(", "))));
     }
     if !d.empty.is_empty() {
         with_json(&mut done, "empty_sheets", &json!(d.empty));

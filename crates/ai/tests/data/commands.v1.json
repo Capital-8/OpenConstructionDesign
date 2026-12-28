@@ -22830,7 +22830,7 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "name": {
+          "name": {
                   "maxLength": 40,
                   "type": "string"
                 },
@@ -22856,6 +22856,10 @@
             },
             "maxItems": 20,
             "type": "array"
+          },
+          "move": {
+            "description": "With sheet: take the views named off the sheets they stand on; without it they stay there too",
+            "type": "boolean"
           },
           "name": {
             "description": "Name of the sheet",
@@ -22886,7 +22890,7 @@
             "type": "string"
           },
           "sheet": {
-            "description": "Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there, from where they stand. Without it: views keep their sheets, new ones get a new sheet",
+            "description": "Sheet number, sheet:ID or name; a number that does not exist makes the sheet. Views named go there; one that stands on another sheet stays on it too (see move). Without it: views keep their sheets, new ones get a new sheet",
             "maxLength": 80,
             "type": "string"
           },
@@ -23032,7 +23036,7 @@
       "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.",
       "surface": "all",
       "text": "api.cmd.edit_sheets",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
