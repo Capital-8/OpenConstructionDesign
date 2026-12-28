@@ -1977,10 +1977,10 @@ fn unsized_name(item: &str) -> impl Iterator<Item = char> + '_ {
     item.chars().filter(|c| !c.is_ascii_digit())
 }
 
-/// Moves each record to the slot that asks for its element's key; the fixtures and openings of
-/// one kind in a room or wall go to theirs by place, all together, as their numbers run on when
-/// one goes. A row whose key is gone is reused for an element of its kind on its floor, in its
-/// place and on its host. While the floors stay the same, a fixture may also have changed its
+/// Moves each record to the slot that asks for its element's key. A row whose key is gone is
+/// reused for an element of its kind on its floor, in its place and on its host. While the floors
+/// stay the same, the fixtures and openings of one kind in a room or wall go to theirs by place,
+/// all together, as their numbers run on when one goes; then a fixture may also have changed its
 /// size and an opening its wall within the same rooms. Any other goes past all slots, where
 /// `delete_gone` finds it.
 fn by_key(
@@ -2001,6 +2001,9 @@ fn by_key(
         .filter_map(|r| r.as_u64().map(|r| r as u32))
         .collect();
     let (mut recs, mut keyed, mut unkeyed, mut gone) = (BTreeMap::new(), vec![], vec![], vec![]);
+    // another storey is another layout: there an element keeps to its number
+    let floors = |p: &BTreeMap<u32, (u32, Place)>| p.values().map(|x| x.0).collect::<BTreeSet<u32>>();
+    let same_floors = floors(old) == floors(new);
     let mut grouped = vec![];
     for (&rel, r) in &s.recs {
         if r.table == "mep_run" || splines.contains(&rel) {
@@ -2009,7 +2012,7 @@ fn by_key(
         }
         match key_of(m, &r.table, r.id) {
             None => unkeyed.push((rel, r.clone())),
-            Some(key) if matches!(r.table.as_str(), "comp" | "opening") && old.contains_key(&rel) => {
+            Some(key) if same_floors && matches!(r.table.as_str(), "comp" | "opening") && old.contains_key(&rel) => {
                 let by_hand = row_hash(m, &r.table, r.id)? != Some(r.row);
                 grouped.push(Left { rel, rec: r.clone(), key, by_hand });
             }
@@ -2076,9 +2079,7 @@ fn by_key(
             None => rest.extend(in_place(g, &s.recs, &mut recs, &mut own_key, keys, old, new)),
         }
     }
-    let floors = |p: &BTreeMap<u32, (u32, Place)>| p.values().map(|x| x.0).collect::<BTreeSet<u32>>();
-    // another storey is another layout
-    if floors(old) == floors(new) {
+    if same_floors {
         let (hand, free): (Vec<Left>, Vec<Left>) = rest.into_iter().partition(|g| g.by_hand);
         rest = hand;
         rest.extend(place(&mut recs, free, Alike::Resized));
@@ -2265,7 +2266,7 @@ fn name_moved(cx: &mut CompileCx<'_>, moved: &[(String, i64, f64)]) -> Result<()
         }
         let notes = net::hand_edits(&cx.ed.model, table, *id)?;
         if !notes.is_empty() {
-            let why = format!("{MOVED} by {far:.1} m; check that what was put on it by hand still belongs there: {}", notes.join(", "));
+            let why = format!("{MOVED} by {far:.1} m; check what was put on it by hand: {}", notes.join(", "));
             skip(cx, table, *id, &why);
         }
     }
