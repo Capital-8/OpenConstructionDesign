@@ -429,7 +429,7 @@ fn scale_text(s: f64) -> String {
 fn feet(m: &Model, w: &mut Work, grow: bool, ctx: &io::Ctx) -> Result<Vec<Foot>, String> {
     let one = |w: &Work, i: &Item, scale: f64| {
         let v = ViewportDef { scale, ..i.def.clone() };
-        io::view_foot(m, &w.def, &v, i.draw.as_ref(), i.more, ctx).map_err(|e| e.0)
+        io::placed_foot(m, &w.def, i.id, &v, i.draw.as_ref(), i.more, ctx).map_err(|e| e.0)
     };
     let mut out = vec![];
     for i in &w.items {
@@ -1110,7 +1110,7 @@ fn auto_scale(m: &Model, w: &Work, i: &Item, ctx: &io::Ctx) -> Result<f64, Strin
     let ok = |s: f64| {
         let crop = on_building(m, &w.def, i, s, ctx).ok().flatten().or(i.def.crop);
         let v = ViewportDef { scale: s, crop, ..i.def.clone() };
-        io::view_foot(m, &w.def, &v, i.draw.as_ref(), i.more, ctx).is_ok_and(|f| io::fits(&area, &f))
+        io::placed_foot(m, &w.def, i.id, &v, i.draw.as_ref(), i.more, ctx).is_ok_and(|f| io::fits(&area, &f))
     };
     if let Some(s) = crate::sheet_view::own_scale(m, i.def.view).filter(|s| ok(*s)) {
         return Ok(s);

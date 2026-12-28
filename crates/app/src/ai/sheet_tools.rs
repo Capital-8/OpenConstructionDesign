@@ -100,8 +100,8 @@ fn sheet_of(m: &Model, a: &J) -> Result<(i64, String, String), String> {
 }
 
 /// The paper size [w, h] in metres of what viewport `v` draws: its crop, or the whole view.
-fn model_size(m: &Model, v: &ViewportDef) -> Result<[f64; 2], String> {
-    let b = match io::effective_crop(m, v).map_err(|e| e.0)? {
+fn model_size(m: &Model, vp: i64, v: &ViewportDef) -> Result<[f64; 2], String> {
+    let b = match io::placed_crop(m, Some(vp), v).map_err(|e| e.0)? {
         Some(c) => c,
         None => io::extent(&io::view_drawing(m, v).map_err(|e| e.0)?),
     };
@@ -140,12 +140,12 @@ pub fn place_viewport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     let area = SheetArea::of(m, sheet).map_err(|e| e.0)?;
     let composed = crate::sheet_view::compose_doc(&c.ed, sheet)?;
     let (rect, now) = io::viewport_reach(&composed, vp).ok_or_else(|| coded(ErrorCode::NotFound, "the viewport is not drawn on its sheet"))?;
-    let reach = if (scale - old.scale).abs() < 1e-9 { now } else { now.rescaled(rect, model_size(m, &old)?, old.scale, scale) };
+    let reach = if (scale - old.scale).abs() < 1e-9 { now } else { now.rescaled(rect, model_size(m, vp, &old)?, old.scale, scale) };
     let Some(range) = area.centres(&reach) else {
         let fits = FIT_SCALES
             .iter()
             .filter(|s| **s > scale)
-            .find(|s| area.centres(&now.rescaled(rect, model_size(m, &old).unwrap_or([0.0, 0.0]), old.scale, **s)).is_some());
+            .find(|s| area.centres(&now.rescaled(rect, model_size(m, vp, &old).unwrap_or([0.0, 0.0]), old.scale, **s)).is_some());
         let hint = fits.map_or(String::new(), |s| format!("; 1:{s} fits"));
         let why = format!("args.scale: {}{hint}", range_text(&area, &reach, scale, &paper));
         return Err(coded(ErrorCode::InvalidArgs, why));

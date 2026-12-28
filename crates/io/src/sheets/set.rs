@@ -103,16 +103,6 @@ fn me(e: ddc_model::Error) -> SheetError {
 /// The crop a viewport draws with: its own, the view's crop region, or where both are set the
 /// part they share (an empty overlap keeps the viewport's own).
 pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
-    // a dependent view of a plan has a region of its own instead of the plan's
-    if let (ViewRef::Plan { level, .. }, Some(c)) = (v.view, v.crop) {
-        if m.is_dependent_crop(v.sheet, level, c).map_err(me)? {
-            return Ok(v.crop);
-        }
-    }
-    crop_in_view(m, v)
-}
-
-fn crop_in_view(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
     let key = match v.view {
         ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
@@ -126,6 +116,17 @@ fn crop_in_view(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetErr
         }
         (a, b) => a.or(b),
     })
+}
+
+/// [`effective_crop`] of viewport `id` as `v` has it: one placed from a dependent view of a plan
+/// keeps the region it has on the sheet, the plan's own does not limit it.
+pub fn placed_crop(m: &Model, id: Option<i64>, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
+    if let (Some(id), Some(_)) = (id, v.crop) {
+        if m.viewport_dependent(id).map_err(me)?.is_some() {
+            return Ok(v.crop);
+        }
+    }
+    effective_crop(m, v)
 }
 
 /// How far, mm, the annotations of a view reach past its crop on paper.
@@ -1022,10 +1023,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let s = m.sheet(id).map_err(me)?;
     let mut vps = m.viewports(id).map_err(me)?;
     for (vid, v) in &mut vps {
-        // a part of a plan keeps the region it has on the sheet, one changed there by hand too
-        if v.crop.is_none() || m.viewport_dependent(*vid).map_err(me)?.is_none() {
-            v.crop = crop_in_view(m, v)?;
-        }
+        v.crop = placed_crop(m, Some(*vid), v)?;
     }
     let levels = m.level_list().map_err(me)?;
     let own;
@@ -2545,18 +2543,36 @@ mod tests {
         let east = m.add_dependent_view(lv, "East", [3.0, 0.0, 9.0, 5.0]).unwrap();
         let v = vp(a, ViewRef::Plan { level: lv, cut: DEFAULT_CUT }, 100.0, (200.0, 150.0));
         let id = m.add_dependent_viewport(east, &v).unwrap();
-        assert_eq!(effective_crop(&m, &m.viewport(id).unwrap()).unwrap(), Some([3.0, 0.0, 9.0, 5.0]));
+        assert_eq!(placed_crop(&m, Some(id), &m.viewport(id).unwrap()).unwrap(), Some([3.0, 0.0, 9.0, 5.0]));
         assert_eq!(effective_crop(&m, &v).unwrap(), Some([0.0, 0.0, 4.0, 5.0]), "the plan keeps its own");
         // changed by hand on the sheet
         let mine = ViewportDef { crop: Some([2.0, 1.0, 9.0, 4.0]), ..m.viewport(id).unwrap() };
         m.update_viewport(id, &mine).unwrap();
-        assert_eq!(effective_crop(&m, &mine).unwrap(), mine.crop);
+        assert_eq!(placed_crop(&m, Some(id), &mine).unwrap(), mine.crop);
         let f = doors;
         let at = compose_sheet(&m, a, &ctx(&f)).unwrap().placed;
         assert!(at.iter().any(|p| p.kind == PlacedKind::Viewport(id) && p.model_c == [5.5, 2.5]), "{at:?}");
-        // the same box on a plain viewport of another sheet stays inside the plan's region
-        let b = m.add_sheet(&SheetDef::new("A-102", "Plan")).unwrap();
-        assert_eq!(effective_crop(&m, &ViewportDef { sheet: b, ..mine }).unwrap(), Some([2.0, 1.0, 4.0, 4.0]));
+    }
+
+    #[test]
+    fn two_plain_viewports_with_the_box_of_a_dependent_one_stay_in_the_region_of_the_plan() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        m.set_view_crop(ViewKey::Plan(lv), Some([0.0, 0.0, 4.0, 5.0])).unwrap();
+        let mut v = vp(a, ViewRef::Plan { level: lv, cut: DEFAULT_CUT }, 100.0, (100.0, 100.0));
+        v.crop = Some([3.0, 0.0, 9.0, 5.0]);
+        let one = m.add_viewport(&v).unwrap();
+        let two = m.add_viewport(&ViewportDef { center: (200.0, 100.0), ..v.clone() }).unwrap();
+        let east = m.add_dependent_view(lv, "East", [3.0, 0.0, 9.0, 5.0]).unwrap();
+        let part = m.add_dependent_viewport(east, &ViewportDef { center: (300.0, 100.0), ..v }).unwrap();
+        let of = |id: i64| placed_crop(&m, Some(id), &m.viewport(id).unwrap()).unwrap();
+        assert_eq!(of(one), Some([3.0, 0.0, 4.0, 5.0]));
+        assert_eq!(of(two), Some([3.0, 0.0, 4.0, 5.0]));
+        assert_eq!(of(part), Some([3.0, 0.0, 9.0, 5.0]));
+        let f = doors;
+        let placed = compose_sheet(&m, a, &ctx(&f)).unwrap().placed;
+        let mid = |id: i64| placed.iter().find(|p| p.kind == PlacedKind::Viewport(id)).map(|p| p.model_c);
+        assert_eq!([mid(one), mid(two), mid(part)], [Some([3.5, 2.5]), Some([3.5, 2.5]), Some([6.0, 2.5])]);
     }
 
     #[test]

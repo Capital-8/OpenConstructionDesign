@@ -103,7 +103,7 @@ mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
-pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, table_on, table_size, view_foot, view_zero, Page};
+pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, placed_foot, table_on, table_size, view_foot, view_zero, Page};
 pub use view_level::Zero;
 pub use dset::building_crop;
 pub use dset::{
@@ -140,7 +140,7 @@ pub use pens::{
     TEXT_MM as PEN_TEXT_MM, TEMPLATE_MAX_BYTES as PEN_TEMPLATE_MAX_BYTES, WEIGHT_COLS as PEN_WEIGHT_COLS, WEIGHT_MM as PEN_WEIGHT_MM,
 };
 pub use set::{
-    compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, markup_overlay, print_composed, print_page,
+    compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, markup_overlay, placed_crop, print_composed, print_page,
     print_sheet, sheet_size, to_pdf, MarkupOverlay, MARKUP_LAYER,
     unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
     POCHE_FROM,
