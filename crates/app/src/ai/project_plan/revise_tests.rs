@@ -849,6 +849,38 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     assert_eq!(skips, vec![named]);
 }
 
+/// A parameter of a leaf is on the filling component, which has no record of its own.
+#[test]
+fn a_changed_door_leaf_keeps_its_door_and_wall() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    ed.model.migrate_openings_to_components().unwrap();
+    let door = "SELECT count(*) FROM opening WHERE id=?1 AND kind='door'";
+    let is_door = |id: i64| ed.model.sql().query_row(door, [id], |r| r.get::<_, i64>(0)).unwrap() == 1;
+    let (&door_rel, rec) = prev.iter().find(|(_, r)| r.table == "opening" && is_door(r.id)).unwrap();
+    let id = rec.id;
+    let wall: i64 = ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap();
+    let comp = ed.model.opening_component(id).unwrap().unwrap();
+    let mut spec = ed.model.component(comp).unwrap();
+    spec.values.push(("LeafT".into(), ddc_geom::component::Value::Num(0.06)));
+    ed.model.update_component(comp, &spec).unwrap();
+    assert_eq!(row_hash(&ed.model, "opening", id).unwrap(), Some(rec.row), "only the leaf changed");
+    let wall_rel = *prev.iter().find(|(_, r)| r.table == "wall" && r.id == wall).unwrap().0;
+    let without = |rel: u32| -> BTreeSet<u32> { prev.keys().copied().filter(|r| *r != rel).collect() };
+
+    let asked = without(wall_rel);
+    let (_, skips) = step(&mut ed, &prev, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));
+    let named = format!("wall {wall}: holds an element made or changed by hand: kept although the revision removes it");
+    assert_eq!(skips, vec![named]);
+
+    let asked = without(door_rel);
+    let (recs, skips) = step(&mut ed, &prev, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));
+    assert_eq!(recs.get(&door_rel).map(|r| r.id), Some(id), "{skips:?}");
+    let named = format!("opening {id}: changed by hand after Apply: kept although the revision removes it");
+    assert_eq!(skips, vec![named]);
+}
+
 /// A wall the revision removes stays while it holds a window or a component changed by hand,
 /// whether the component is still asked for or not.
 #[test]
