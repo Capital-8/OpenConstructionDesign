@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Taas {z} m",
  "pointcloud.floors": "Mga sahig at kisame na nakita sa scan",
  "pointcloud.floors_none": "Walang nakitang sahig na walang antas.",
+ "pointcloud.slice_cancelled": "Kinansela ang slice ng level.",
+ "pointcloud.floors_cancelled": "Kinansela ang paghahanap ng sahig.",
  "pointcloud.level_made": "Nagawa ang antas {name} sa na-scan na sahig",
  "pointcloud.loaded": "{name}: {n} punto",
  "pointcloud.loading": "Binabasa ang {file}: {done} sa {total}",

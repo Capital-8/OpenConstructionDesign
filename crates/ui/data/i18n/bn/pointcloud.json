@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "উচ্চতা {z} m",
  "pointcloud.floors": "স্ক্যানে পাওয়া মেঝে ও সিলিং",
  "pointcloud.floors_none": "লেভেল ছাড়া কোনো মেঝে পাওয়া যায়নি।",
+ "pointcloud.slice_cancelled": "লেভেলের স্লাইস বাতিল করা হয়েছে।",
+ "pointcloud.floors_cancelled": "মেঝে খোঁজা বাতিল করা হয়েছে।",
  "pointcloud.level_made": "স্ক্যান করা মেঝেতে {name} লেভেল তৈরি হয়েছে",
  "pointcloud.loaded": "{name}: {n}টি বিন্দু",
  "pointcloud.loading": "{file} পড়া হচ্ছে: {total}-এর মধ্যে {done}",

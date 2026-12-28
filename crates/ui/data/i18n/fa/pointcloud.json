@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "ارتفاع {z} m",
  "pointcloud.floors": "کف‌ها و سقف‌های یافته‌شده در پیمایش",
  "pointcloud.floors_none": "کف بدون ترازی پیدا نشد.",
+ "pointcloud.slice_cancelled": "محاسبهٔ برش تراز لغو شد.",
+ "pointcloud.floors_cancelled": "جستجوی کف‌ها لغو شد.",
  "pointcloud.level_made": "تراز {name} در کف پیمایش‌شده ساخته شد",
  "pointcloud.loaded": "{name}: {n} نقطه",
  "pointcloud.loading": "در حال خواندن {file}: {done} از {total}",

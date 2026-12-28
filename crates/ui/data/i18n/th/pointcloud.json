@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "ความสูง {z} m",
  "pointcloud.floors": "พื้นและฝ้าเพดานที่พบในการสแกน",
  "pointcloud.floors_none": "ไม่พบพื้นที่ยังไม่มีระดับ",
+ "pointcloud.slice_cancelled": "ยกเลิกการคำนวณส่วนตัดของระดับแล้ว",
+ "pointcloud.floors_cancelled": "ยกเลิกการค้นหาพื้นแล้ว",
  "pointcloud.level_made": "สร้างระดับ {name} ที่พื้นจากการสแกนแล้ว",
  "pointcloud.loaded": "{name}: {n} จุด",
  "pointcloud.loading": "กำลังอ่าน {file}: {done} จาก {total}",

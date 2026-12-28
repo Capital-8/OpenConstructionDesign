@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "ऊँचाई {z} m",
  "pointcloud.floors": "स्कैन में मिले फ़र्श और सीलिंग",
  "pointcloud.floors_none": "बिना स्तर वाला कोई फ़र्श नहीं मिला।",
+ "pointcloud.slice_cancelled": "स्तर का स्लाइस रद्द कर दिया गया।",
+ "pointcloud.floors_cancelled": "फ़र्श की खोज रद्द कर दी गई।",
  "pointcloud.level_made": "स्कैन किए फ़र्श पर स्तर {name} बनाया गया",
  "pointcloud.loaded": "{name}: {n} बिंदु",
  "pointcloud.loading": "{file} पढ़ी जा रही है: {total} में से {done}",
