@@ -67,7 +67,6 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("opt.arc", OPEN),
     ("plan.room", OPEN),
     ("rebar.add", OPEN),
-    ("rebar.schedule", OPEN),
     ("recover.archive", OPEN),
     ("recover.col", SLUG),
     ("recover.original", OPEN),
