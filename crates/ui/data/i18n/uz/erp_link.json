@@ -4,6 +4,7 @@
  "erp.connected": "«{name}» ERP loyihasiga ulangan",
  "erp.published": "{n}-reviziya ERP ga yuborildi",
  "erp.published_late": "Bekor qilish kech qoldi: {n}-tahrirni ERP allaqachon qabul qilgan",
+ "erp.already": "ERP'da bu holat {n}-revizya sifatida allaqachon bor. Hech narsa ikki marta yuborilmadi",
  "erp.revision": "So‘nggi reviziya: {n} · {status}",
  "erp.revision.none": "ERP da hali reviziyalar yo‘q",
  "erp.status.shared": "qabul qilinishini kutmoqda",
