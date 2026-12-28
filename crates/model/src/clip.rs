@@ -1764,6 +1764,38 @@ fn read_dicts(
             }
         }
     }
+    read_type_props(db, clip)
+}
+
+/// Types whose ratings, surface resistances and layer functions are property rows.
+const PROP_TYPES: [&str; 2] = ["wall_type", "slab_type"];
+/// Their rows among the dictionaries of a snapshot; a version without them passes them over.
+const TYPE_PROP: &str = "type_prop";
+
+/// Property rows of the types in the snapshot; the keys of a type belong to its own project.
+fn read_type_props(db: &Connection, clip: &mut Clip) -> Result<(), Error> {
+    let mut rows = vec![];
+    for t in PROP_TYPES {
+        let Some(r) = clip.dict_rows(t) else { continue };
+        let Some(i) = r.cols.iter().position(|c| c == "id") else { continue };
+        for id in r.rows.iter().filter_map(|x| int(&x[i])) {
+            rows.extend(select_rows(
+                db,
+                "SELECT kind,ref,key,value,unit FROM prop WHERE kind=?1 AND ref=?2 AND key NOT IN (?3,?4) ORDER BY key",
+                5,
+                &[
+                    Value::Text(t.into()),
+                    Value::Integer(id),
+                    Value::Text(crate::keys::KEY_PROP.into()),
+                    Value::Text(crate::keys::MINTED_PROP.into()),
+                ],
+            )?);
+        }
+    }
+    if !rows.is_empty() {
+        let cols = ["kind", "ref", "key", "value", "unit"].map(String::from).to_vec();
+        clip.dicts.push((TYPE_PROP.to_string(), ClipRows { cols, rows }));
+    }
     Ok(())
 }
 
@@ -2497,6 +2529,14 @@ impl<'a> Paster<'a> {
             return Ok(());
         }
         let clip = self.clip;
+        if let Some(r) = clip.dict_rows(TYPE_PROP).filter(|r| r.cols.len() == 5) {
+            for x in r.rows.iter().filter(|x| matches!(&x[0], Value::Text(k) if k == d.t) && int(&x[1]) == Some(old)) {
+                self.db.execute(
+                    "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,?5)",
+                    rusqlite::params![d.t, new, x[2], x[3], x[4]],
+                )?;
+            }
+        }
         for (child, col, fks) in d.children {
             let Some(r) = clip.dict_rows(child) else {
                 continue;
