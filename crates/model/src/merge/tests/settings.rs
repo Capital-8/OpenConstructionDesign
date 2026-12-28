@@ -166,6 +166,26 @@ fn a_number_given_again_after_a_merge_brings_the_new_schedule_once() {
 }
 
 #[test]
+fn a_schedule_the_colleague_took_from_here_does_not_come_back_as_a_copy() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    save(&mut mine, &[def(1, "Mine")]);
+    save(&mut theirs, &[doors(1, "Doors")]);
+    mine.snapshot_to(&d.file("sent.ddc")).unwrap();
+    let p = prepare_merge(&theirs.merge_lineage().unwrap(), &d.file("sent.ddc"), &d.file("their_work")).unwrap();
+    let plan = theirs.merge_preview(&p).unwrap();
+    theirs.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(list(&theirs), [doors(1, "Doors"), def(2, "Mine")]);
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!((rep.settings, rep.settings_left), (1, 0));
+    assert_eq!(list(&mine), [def(1, "Mine"), doors(3, "Doors")]);
+    let q = prepare(&mine, &d);
+    let again = mine.merge_preview(&q).unwrap();
+    assert!(again.nothing, "a second merge brings nothing: {again:?}");
+}
+
+#[test]
 fn an_edit_of_a_schedule_whose_number_is_another_here_arrives() {
     let d = Dir::new();
     let (mut mine, mut theirs, _) = start_with(&d, |m, _| save(m, &[def(1, "A")]));

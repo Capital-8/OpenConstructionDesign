@@ -128,7 +128,9 @@ pub(crate) fn number_schedules(db: &Connection, p: &Prepared) -> Result<Schedule
     for (i, t) in their.iter().enumerate() {
         let id = number(t);
         let mut b = find(&base, id, name(t)).filter(|b| same_origin(&base[*b], t) && seen.insert(*b));
-        let known = before.get(&id).copied().filter(|_| b.is_some());
+        // one the colleague took from this file is not in the base
+        let taken_here = |n: i64| mine.iter().any(|d| number(d) == n && same_origin(d, t));
+        let known = before.get(&id).copied().filter(|n| b.is_some() || taken_here(*n));
         let mut m = match (known, b) {
             (Some(n), _) => mine.iter().position(|d| number(d) == n),
             // merged earlier by a release that left the schedules behind: a number alone says nothing
