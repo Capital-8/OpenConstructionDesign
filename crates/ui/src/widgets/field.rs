@@ -10,6 +10,49 @@ use egui::{
     StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
 };
 
+/// Why a field did not take what was typed into it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Why {
+    NotNumber,
+    /// The number is outside `lo..=hi`, both as the field would show them.
+    Range { lo: String, hi: String },
+    /// A reason already in words.
+    Text(String),
+}
+
+/// A typed value that was refused; the field shows the stored one again or stays open.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refusal {
+    pub label: String,
+    pub why: Why,
+}
+
+fn refusal_id() -> Id {
+    Id::new("ddc.field.refusal")
+}
+
+/// Keeps a refusal for the application, which has the words and the place to say it.
+pub fn note_refusal(ctx: &egui::Context, label: &str, why: Why) {
+    ctx.data_mut(|d| d.insert_temp(refusal_id(), Refusal { label: label.to_string(), why }));
+    ctx.request_repaint();
+}
+
+/// The refusal no one has told the user yet.
+pub fn take_refusal(ctx: &egui::Context) -> Option<Refusal> {
+    ctx.data_mut(|d| {
+        let r = d.get_temp::<Refusal>(refusal_id());
+        d.remove_temp::<Refusal>(refusal_id());
+        r
+    })
+}
+
+/// `v` inside `lo..=hi`; None outside. `slack` forgives the rounding of a shown limit.
+pub fn within(v: f64, lo: f64, hi: f64, slack: f64) -> Option<f64> {
+    // a small positive minimum must still refuse zero
+    let low = if lo > 0.0 { slack.min(lo / 2.0) } else { slack };
+    (v >= lo - low && v <= hi + slack).then(|| v.clamp(lo, hi))
+}
+
 /// What happened to a field this pass.
 #[derive(Debug, Clone)]
 pub struct FieldOutput {
@@ -737,7 +780,10 @@ impl<'a> NumberField<'a> {
         let mut buf = edit
             .as_ref()
             .map_or_else(|| shown.clone(), |e| e.text.clone());
-        let invalid = edit.is_some() && parse_number(&buf, format).is_none();
+        // a number on its way into the range is no error until it was refused
+        let tried_id = id.with("refused");
+        let tried = ui.data(|d| d.get_temp::<String>(tried_id));
+        let invalid = edit.is_some() && (parse_number(&buf, format).is_none() || tried.as_ref() == Some(&buf));
         let mut f = TextField::new(&mut buf)
             .id(id)
             .right_aligned()
@@ -798,15 +844,29 @@ impl<'a> NumberField<'a> {
             ui.data_mut(|d| d.remove_temp::<NumberEdit>(buf_id));
             if let Some(at_focus) = at_focus {
                 if !out.cancelled && buf != at_focus {
-                    match parse_number(&buf, format) {
-                        Some(v) => {
-                            let v = v.clamp(min, max);
+                    let limit = |v: f64| {
+                        if v.is_finite() {
+                            format!("{}{unit}", format_number(v, decimals, format))
+                        } else {
+                            String::from(if v < 0.0 { "-\u{221e}" } else { "\u{221e}" })
+                        }
+                    };
+                    let slack = 0.5 * 0.1f64.powi(decimals as i32);
+                    let read = parse_number(&buf, format)
+                        .ok_or(Why::NotNumber)
+                        .and_then(|v| within(v, min, max, slack).ok_or_else(|| Why::Range { lo: limit(min), hi: limit(max) }));
+                    if let Err(why) = &read {
+                        note_refusal(ui.ctx(), label, why.clone());
+                    }
+                    match read {
+                        Ok(v) => {
                             if v != *value {
                                 *value = v;
                                 out.committed = true;
                             }
                         }
-                        None if ui.input(|i| i.key_pressed(Key::Enter)) => {
+                        Err(_) if ui.input(|i| i.key_pressed(Key::Enter)) => {
+                            ui.data_mut(|d| d.insert_temp(tried_id, buf.clone()));
                             // stays open with the error: a dialog must not read this Enter as
                             // its primary action and run with the old value
                             ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
@@ -818,7 +878,7 @@ impl<'a> NumberField<'a> {
                             };
                             ui.data_mut(|d| d.insert_temp(buf_id, edit));
                         }
-                        None => out.cancelled = true,
+                        Err(_) => out.cancelled = true,
                     }
                 }
             }

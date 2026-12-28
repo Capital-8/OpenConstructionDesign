@@ -2137,51 +2137,6 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
     }
 }
 
-fn num_text(v: f64) -> String {
-    format!("{}", (v * 100.0).round() / 100.0)
-}
-
-fn parse_num(s: &str, unit: &str) -> Option<f64> {
-    parse_num_mark(s, unit, crate::units::ui_decimal_mark())
-}
-
-/// [`parse_num`] in the locale of `mark`: English `1,000` is a thousand, `1,5` is refused.
-fn parse_num_mark(s: &str, unit: &str, mark: crate::units::DecimalMark) -> Option<f64> {
-    let t = s.trim();
-    let t = if unit.is_empty() { t } else { t.trim_end_matches(unit) };
-    crate::units::parse_field_number(t.trim(), mark).ok()
-}
-
-/// Number text field with the unit in the unit place; Enter commits.
-fn num_field(
-    ui: &mut egui::Ui,
-    label: &str,
-    buf: &mut String,
-    unit: &str,
-    tip: &str,
-    hint: &str,
-) -> Option<f64> {
-    let r = ui_kit::kv_widget(ui, label, |ui| {
-        let c = ui_kit::weak(ui);
-        ui.label(egui::RichText::new(unit).color(c));
-        ui.add(
-            egui::TextEdit::singleline(buf)
-                .desired_width(ui_kit::WIDGET_W - 18.0)
-                .margin(egui::Margin::symmetric(ddc_ui::theme::space::SM as i8, 4))
-                .horizontal_align(egui::Align::RIGHT)
-                .hint_text(hint)
-                .font(egui::TextStyle::Body),
-        )
-        .on_hover_text(tip)
-    });
-    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-    if r.lost_focus() && enter {
-        parse_num(buf, unit)
-    } else {
-        None
-    }
-}
-
 /// One row of a multi-selection: the shared value, or an empty field marked as varying.
 fn multi_row(
     ui: &mut egui::Ui,
@@ -2197,29 +2152,17 @@ fn multi_row(
     let key = egui::Id::new(("geom_multi", r.kind, r.key, ids));
     match r.unit {
         Unit::Len | Unit::Deg | Unit::Pct | Unit::Count => {
-            let rev = ed.revision;
-            let fresh = || {
-                common.map_or_else(String::new, |v| match r.unit {
-                    Unit::Deg => num_text(v.to_degrees()),
-                    Unit::Len => edit_length(v, u),
-                    _ => num_text(v),
-                })
-            };
-            let mut buf = ui
-                .data(|d| d.get_temp::<(u64, String)>(key))
-                .filter(|b| b.0 == rev)
-                .map_or_else(fresh, |b| b.1);
             let hint = if common.is_none() { varies.as_str() } else { "" };
-            let out = match r.unit {
-                Unit::Len => ui_kit::kv_length_hint(ui, &label, &mut buf, u, &tip, hint),
-                Unit::Deg => {
-                    num_field(ui, &label, &mut buf, "\u{b0}", &tip, hint).map(f64::to_radians)
-                }
-                Unit::Pct => num_field(ui, &label, &mut buf, "%", &tip, hint),
-                _ => num_field(ui, &label, &mut buf, "", &tip, hint).map(f64::round),
+            let (kind, unit) = match r.unit {
+                Unit::Len => (ui_kit::NumKind::Len(u), unit_label(u)),
+                Unit::Deg => (ui_kit::NumKind::DEG, "\u{b0}"),
+                Unit::Pct => (ui_kit::NumKind::PCT, "%"),
+                _ => (ui_kit::NumKind::COUNT, ""),
             };
-            ui.data_mut(|d| d.insert_temp(key, (rev, buf)));
-            out
+            let deg = r.unit == Unit::Deg;
+            let cur = common.map(|v| if deg { v.to_degrees() } else { v });
+            let out = ui_kit::kv_opt(ui, key, &label, cur, kind, r.lo, r.hi, unit, &tip, hint);
+            out.map(|v| if deg { v.to_radians() } else { v })
         }
         Unit::Flag => ui_kit::kv_check(ui, &label, common.map(|v| v >= 0.5)).map(|on| f64::from(u8::from(on))),
         Unit::Type(table) => {
