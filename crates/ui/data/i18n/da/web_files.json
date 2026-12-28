@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} er {size} MB, browseren tager højst {max} MB. Åbn den i skrivebordsprogrammet.",
  "web_files.worker_failed": "Browseren har for lidt hukommelse til denne fil. Åbn den i skrivebordsprogrammet.",
  "web_files.ai_off": "AI kræver skrivebordsprogrammet eller en tilsluttet vært. Åbn dit projekt der for at bruge den.",
- "web_files.look": "Forbereder materialer og lys"
+ "web_files.look": "Forbereder materialer og lys",
+ "web_files.original.choose": "Vælg originalen…",
+ "web_files.original.write": "Skriv en ny fil",
+ "web_files.original.new": "Der skrives en ny IFC-fil ud fra projektet. Det, som originalen indeholder og dette projekt ikke gør, er ikke med i den.",
+ "web_files.original.missing": "Siden har ikke originalen {name} ved hånden. Vælg den, så skrives dine ændringer i den.",
+ "web_files.original.other": "{name} er ikke den fil, som projektet blev åbnet fra, eller den er ændret siden.",
+ "web_files.original.cannot": "Disse ændringer kan ikke skrives i {name}."
 }

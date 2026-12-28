@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} {size} MB, tarayıcı en fazla {max} MB alır. Masaüstü programında açın.",
  "web_files.worker_failed": "Tarayıcının belleği bu dosya için yetersiz. Masaüstü programında açın.",
  "web_files.ai_off": "Yapay zeka için masaüstü programı veya bağlı bir sunucu gerekir. Projenizi orada açın.",
- "web_files.look": "Malzemeler ve ışık hazırlanıyor"
+ "web_files.look": "Malzemeler ve ışık hazırlanıyor",
+ "web_files.original.choose": "Özgün dosyayı seç…",
+ "web_files.original.write": "Yeni dosya yaz",
+ "web_files.original.new": "Projeden yeni bir IFC dosyası yazılır. Özgün dosyada olup bu projede olmayanlar bu dosyada yer almaz.",
+ "web_files.original.missing": "Sayfanın elinde özgün {name} dosyası yok. Dosyayı seçin, değişiklikleriniz ona yazılsın.",
+ "web_files.original.other": "{name} bu projenin açıldığı dosya değil veya o zamandan beri değişmiş.",
+ "web_files.original.cannot": "Bu değişiklikler {name} dosyasına yazılamaz."
 }
