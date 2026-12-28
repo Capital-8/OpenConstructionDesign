@@ -85,7 +85,7 @@
  "src.cf.theirs": "文件",
  "src.cf.more": "……另外 {n} 项",
  "src.kind.wall": "墙",
- "src.kind.opening": "开口",
+ "src.kind.opening": "洞口",
  "src.kind.slab": "楼板",
  "src.kind.room": "房间",
  "src.kind.mesh": "对象",

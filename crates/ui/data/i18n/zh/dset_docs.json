@@ -11,7 +11,7 @@
  "dset.title.service_duct": "{level} 通风平面",
  "dset.title.service_pipe": "{level} 管道平面",
  "dset.title.service_cable_tray": "{level} 电缆桥架平面",
- "dset.title.service_conduit": "{level} 电气导管平面",
+ "dset.title.service_conduit": "{level} 电气线管平面",
  "dset.title.enlarged": "{what}，{level}",
  "dset.title.stair": "楼梯",
  "dset.title.detail_base": "墙身与地面交接",
