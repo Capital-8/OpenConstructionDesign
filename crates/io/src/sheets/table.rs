@@ -21,13 +21,15 @@ const MAX_TITLE_LINES: usize = 3;
 const MAX_COLUMNS: usize = 256;
 const EPS: f64 = 1e-9;
 
-/// Legend symbol in the first cell of a legend row.
+/// Legend symbol in the first cell of a row, or the colours of its cells.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Swatch {
     None,
     Hatch { angles: Vec<f64>, step: f64 },
     Solid { gray: u8 },
     Line { weight: f64 },
+    /// Filled cells of the row: column and colour.
+    Cells(Vec<(usize, [u8; 3])>),
 }
 
 /// A table on a sheet (schedule, revisions): rows are already formatted text; `swatches` —
@@ -186,7 +188,7 @@ fn column_widths(t: &Table, title: &str, h: f64, pad: f64, max_w: f64) -> Vec<f6
         .map(|x| (x + 2.0 * pad).clamp(MIN_COL_W, MAX_COL_W))
         .collect();
     let mut floor = vec![MIN_COL_W; n];
-    if !t.swatches.is_empty() {
+    if t.swatches.iter().any(|s| !matches!(s, Swatch::Cells(_))) {
         if let (Some(first), Some(f)) = (w.first_mut(), floor.first_mut()) {
             *first = first.max(SWATCH_W);
             *f = SWATCH_W;
@@ -442,8 +444,16 @@ impl Layout {
             pen.line(vec![[x0, y], [x0 + tw, y]], false, 0.35, layer);
         }
         for i in rows {
-            self.draw_row(pen, x0, y, &self.cells[i], layer);
             let row_h = self.heights[i];
+            // under the text of the row
+            if let Some(Swatch::Cells(fills)) = swatches.get(i) {
+                for (j, rgb) in fills.iter().filter(|f| f.0 < self.w.len()) {
+                    let x = x0 + self.w[..*j].iter().sum::<f64>();
+                    let (x1, y1) = (x + self.w[*j], y - row_h);
+                    pen.fill_rgb(vec![vec![[x, y1], [x1, y1], [x1, y], [x, y]]], *rgb, layer);
+                }
+            }
+            self.draw_row(pen, x0, y, &self.cells[i], layer);
             if let (Some(s), Some(cw)) = (swatches.get(i), self.w.first()) {
                 let m = 0.8;
                 let cell = [x0 + m, y - row_h + m, cw - 2.0 * m, row_h - 2.0 * m];
@@ -516,7 +526,7 @@ fn draw_swatch(pen: &mut Pen, s: &Swatch, r: [f64; 4], layer: usize) {
         [r[0], r[1] + r[3]],
     ];
     match s {
-        Swatch::None => {}
+        Swatch::None | Swatch::Cells(_) => {}
         Swatch::Hatch { angles, step } => {
             for a in angles {
                 for seg in hatch_rings(std::slice::from_ref(&ring), *a, *step) {
@@ -964,6 +974,23 @@ mod tests {
         assert!(got.iter().any(|s| s.ends_with('…')), "{got:?}");
         assert!(got.iter().any(|s| s == ru("more_word")));
         assert!(d.rect[1] >= ROOM.bottom - 1e-6, "{:?}", d.rect);
+    }
+
+    #[test]
+    fn coloured_cells_lie_under_the_text_and_widen_nothing() {
+        let mut t = numbered(2);
+        let plain = Layout::new(&t, &t.title, 2.5, 380.0, 200.0).w;
+        t.swatches = vec![Swatch::Cells(vec![]), Swatch::Cells(vec![(0, [248, 200, 196])])];
+        let l = Layout::new(&t, &t.title, 2.5, 380.0, 200.0);
+        assert_eq!(l.w, plain);
+        let (marks, d) = drawn(&t, [30.0, 200.0], 0.0);
+        let fills: Vec<usize> = (0..marks.len()).filter(|&i| matches!(marks[i].1, Mark::Fill { .. })).collect();
+        assert_eq!(fills.len(), 1);
+        let Mark::Fill { rings, rgb, .. } = &marks[fills[0]].1 else { unreachable!() };
+        assert_eq!(*rgb, Some([248, 200, 196]));
+        assert!((rings[0][0][0] - 30.0).abs() < 1e-6 && (rings[0][0][1] - d.rect[1]).abs() < 1e-6, "{rings:?}");
+        let last = marks.iter().rposition(|(_, m)| matches!(m, Mark::Text { .. })).unwrap();
+        assert!(fills[0] < last, "the text of the row is drawn over its colour");
     }
 
     #[test]

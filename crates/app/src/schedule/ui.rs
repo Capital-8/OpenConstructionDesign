@@ -22,6 +22,7 @@ mod import;
 pub mod preset;
 #[cfg(test)]
 mod import_tests;
+pub(crate) use cols::rgb;
 pub(crate) use cursor::grid_focused;
 
 #[derive(Clone, Debug, Default)]
@@ -36,6 +37,8 @@ struct TabState {
     subtotals: bool,
     calcs: Vec<Calc>,
     phase: PhaseMode,
+    /// Cell colours by condition.
+    format: Vec<paint::Rule>,
 }
 
 #[derive(Clone, Debug)]
@@ -228,6 +231,7 @@ impl View {
     pub fn set_table(&mut self, mut tb: Table, u: Units) {
         let t = &mut self.tabs[tb.cat.index()];
         self.calc_errs = super::formula::append(&mut tb, &t.calcs);
+        tb.format = t.format.clone();
         t.filters.resize(tb.cols.len(), String::new());
         t.hidden.resize(tb.cols.len(), false);
         // the active cell follows its element and column across rebuilds; gone or other category -> none
@@ -806,6 +810,8 @@ impl View {
                             }
                             let mut tip = None;
                             let hover = ui.input(|i| i.pointer.hover_pos());
+                            // the selection stays one colour across the row
+                            let fills = if on { vec![] } else { paint::fills(tb, row, &cols, u) };
                             for (k, &j) in cols.iter().enumerate() {
                                 let c = &tb.cols[j];
                                 let r = Rect::from_x_y_ranges(
@@ -818,13 +824,17 @@ impl View {
                                     }
                                 }
                                 let s = fmt(&row.vals[j], c.kind, u);
+                                let fill = fills.iter().find(|f| f.0 == k).map(|f| f.1);
+                                if let Some(c) = fill {
+                                    ui.painter().rect_filled(r, 0.0, cols::rgb(c));
+                                }
                                 let cut = cols::paint_cell(
                                     ui,
                                     r,
                                     0.0,
                                     &s,
                                     body.clone(),
-                                    pri,
+                                    if fill.is_some() { cols::rgb(paint::INK) } else { pri },
                                     c.kind.numeric(),
                                 );
                                 if cut && hover.is_some_and(|q| r.contains(q)) {
@@ -1362,6 +1372,7 @@ mod tests {
             rows,
             row_phase: vec![None; n], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         }
     }
 

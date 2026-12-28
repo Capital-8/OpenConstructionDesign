@@ -18,6 +18,10 @@ pub const PAD: f32 = 6.0;
 /// Rows measured by "fit to content".
 pub const FIT_ROWS: usize = 500;
 
+pub fn rgb(c: [u8; 3]) -> egui::Color32 {
+    egui::Color32::from_rgb(c[0], c[1], c[2])
+}
+
 pub fn clamp_width(w: f32) -> f32 {
     if w.is_finite() {
         w.clamp(MIN_W, MAX_W)

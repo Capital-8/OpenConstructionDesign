@@ -48,6 +48,8 @@ struct Cache {
     gen: u64,
     m: Multi,
     laid: Laid,
+    /// Coloured cells per shown row.
+    fills: Vec<Vec<(usize, [u8; 3])>>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -60,6 +62,7 @@ struct Form {
     filters: String,
     totals: bool,
     levels: Vec<i64>,
+    format: String,
 }
 
 thread_local! {
@@ -90,6 +93,7 @@ fn form_of(d: &MultiDef) -> Form {
         filters: multi::filters_text(&d.filters),
         totals: d.totals,
         levels: d.levels.clone(),
+        format: super::paint::text(&d.format),
     }
 }
 
@@ -98,6 +102,11 @@ fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
         0 => super::views::next_id(defs),
         n => n,
+    };
+    // untouched rules stay as stored: a condition set in the table may hold what the text splits at
+    let format = match defs.get(sel).filter(|d| super::paint::text(&d.format) == f.format) {
+        Some(d) => d.format.clone(),
+        None => super::paint::parse(&f.format),
     };
     MultiDef {
         id,
@@ -114,6 +123,7 @@ fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
         group: multi::parse_keys(&f.group),
         totals: f.totals,
         levels: f.levels.clone(),
+        format,
     }
 }
 
@@ -231,7 +241,8 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         return;
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
-    definition_form(ui, &th, &mut form, &levels, ru);
+    let stored = st.defs.get(st.sel).map_or_else(String::new, |d| super::paint::text(&d.format));
+    definition_form(ui, &th, &mut form, &stored, &levels, ru);
     let dirty = st.defs.get(st.sel).map(form_of).as_ref() != Some(&form);
     st.form = Some(form.clone());
     ui.horizontal(|ui| {
@@ -276,12 +287,14 @@ fn layout_of(st: &mut WinState, ed: &Editor, def: &MultiDef, ru: bool) -> Rc<Cac
     }
     let m = multi::build(ed, def, lang);
     let laid = multi::lay(&m, u);
+    let fills = laid.ord.iter().map(|&i| super::paint::fills(&m.table, &m.table.rows[i as usize], &laid.cols, u)).collect();
     st.gen += 1;
     let c = Rc::new(Cache {
         key,
         gen: st.gen,
         m,
         laid,
+        fills,
     });
     st.cache = Some(c.clone());
     c
@@ -305,7 +318,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
     multi::save(ed, &st.defs).err()
 }
 
-fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, levels: &[(i64, String)], ru: bool) {
+fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_format: &str, levels: &[(i64, String)], ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::labeled_row_id(ui, tr("schm.ui.name"), |ui, lid| {
         TextField::new(&mut f.name)
@@ -364,6 +377,18 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, levels: 
             .show(ui, th);
     });
     widgets::checkbox(ui, th, &mut f.totals, tr("schm.ui.totals"));
+    kit::labeled_row_id(ui, tr("sch.fmt.title"), |ui, lid| {
+        TextField::new(&mut f.format)
+            .id_salt("ddc.schm.format")
+            .labelled_by(lid, tr("sch.fmt.title"))
+            .show(ui, th);
+    });
+    kit::hint(ui, tr("sch.fmt.form_hint"));
+    if f.format != stored_format {
+        for t in super::paint::unread(&f.format) {
+            ui.label(egui::RichText::new(crate::tr_in(lang, "sch.fmt.unread", &[("t", &t)])).color(th.sem().error));
+        }
+    }
 }
 
 const GRID_ROWS: f32 = 10.0;
@@ -389,6 +414,7 @@ fn grid(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, c: &Cache, u: 
         let r = &m.parts[p].rows[i];
         (m.parts[p].cat, r.id, r.sub)
     };
+    let fills = &c.fills;
     let mut sort = None;
     let out = Table::new("ddc.schm.grid", &cols, laid.ord.len())
         .max_height(th.d().row * GRID_ROWS)
@@ -410,6 +436,11 @@ fn grid(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, c: &Cache, u: 
                 let (p, _) = m.origin[ti];
                 let staged = m.colmap[p][j]
                     .and_then(|pj| st.draft.text(cat, id, sub, &m.parts[p].cols[pj].key));
+                let fill = fills.get(r).and_then(|f| f.iter().find(|x| x.0 == c)).map(|x| (super::ui::rgb(x.1), super::ui::rgb(super::paint::INK)));
+                if let (None, Some(_)) = (staged, fill) {
+                    let text = fmt(&m.table.rows[ti].vals[j], m.table.cols[j].kind, u);
+                    return Cell::text(text).with_fill(fill);
+                }
                 match (staged, &m.table.rows[ti].vals[j]) {
                     (Some(s), _) => Cell::text(s.to_string()).with_tone(th.sem().accent),
                     (None, v @ Val::N(_)) => Cell::text(fmt(v, m.table.cols[j].kind, u)),

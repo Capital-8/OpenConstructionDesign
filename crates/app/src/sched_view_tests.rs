@@ -94,6 +94,7 @@ fn the_assistants_schedule_opens_as_one_view_however_often() {
         filters: vec![],
         subtotals: true,
         scope: Default::default(),
+        format: vec![],
     };
     a.open_preset_view(&p, "Wall lengths");
     a.open_preset_view(&p, "Wall lengths");

@@ -178,6 +178,8 @@ pub struct Cell {
     pub span: usize,
     /// Accent bar on the row's left edge, drawn by the first column's cell.
     pub edge: Option<Color32>,
+    /// Background of the cell and the text colour on it; a selected row keeps its own.
+    pub fill: Option<(Color32, Color32)>,
 }
 
 impl Cell {
@@ -194,6 +196,10 @@ impl Cell {
     }
     pub fn with_edge(mut self, c: Option<Color32>) -> Self {
         self.edge = c;
+        self
+    }
+    pub fn with_fill(mut self, c: Option<(Color32, Color32)>) -> Self {
+        self.fill = c;
         self
     }
     pub fn with_align(mut self, a: Align) -> Self {
@@ -492,6 +498,10 @@ impl<'a> Table<'a> {
                         cr.max.x += widths[i + 1..=i + more].iter().sum::<f32>();
                         let cr = flip(cr);
                         covered = more;
+                        let filled = cl.fill.filter(|_| st != RowState::Selected);
+                        if let Some((back, _)) = filled {
+                            ui.painter().rect_filled(cr, 0.0, back);
+                        }
                         if let Some(c) = cl.edge {
                             let bar = flip(Rect::from_min_size(
                                 r.min,
@@ -500,7 +510,10 @@ impl<'a> Table<'a> {
                             ui.painter().rect_filled(bar, 0.0, c);
                         }
                         let inner = cr.shrink2(Vec2::new(d.pad_x, 0.0));
-                        let text_col = cl.tone.unwrap_or(if cl.muted { muted } else { fg });
+                        let text_col = match filled {
+                            Some((_, ink)) => ink,
+                            None => cl.tone.unwrap_or(if cl.muted { muted } else { fg }),
+                        };
                         let mut text_rect = inner;
                         if cl.lead {
                             let side = crate::sem::icon_size::SM;

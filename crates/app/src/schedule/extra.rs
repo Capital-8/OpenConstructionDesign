@@ -912,6 +912,7 @@ mod tests {
             rows: base.rows.clone(),
             row_phase: vec![], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         };
         for r in tb.rows.iter_mut() {
             r.vals.clear();

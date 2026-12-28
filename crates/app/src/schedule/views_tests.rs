@@ -27,6 +27,7 @@ fn long_walls(e: &Editor) -> MultiDef {
         filters: vec![("len".into(), ">5000".into())],
         subtotals: true,
         scope: Default::default(),
+        format: vec![],
     };
     def_of_preset(&p, &tb, "Long walls")
 }
@@ -476,6 +477,7 @@ fn hidden_filter(e: &mut Editor) -> MultiDef {
         filters: vec![("len".into(), ">5000".into())],
         subtotals: true,
         scope: Default::default(),
+        format: vec![],
     };
     assert!(v.apply_preset(e, &p).is_empty());
     v.sync(e);

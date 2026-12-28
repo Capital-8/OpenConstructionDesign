@@ -779,6 +779,7 @@ mod tests {
             rows: vec![r(1, "b", 1.0), r(2, "a", 2.0), r(3, "b", 3.0), r(4, "a", 4.0)],
             row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         }
     }
 

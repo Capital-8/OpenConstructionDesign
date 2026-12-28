@@ -629,7 +629,7 @@ impl EditorApp {
     pub(crate) fn new_schedule(&mut self, cat: crate::schedule::Cat) {
         use crate::schedule::{ui::preset::Preset, views};
         let lang = self.sh.cat.lang;
-        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false, scope: Default::default() };
+        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false, scope: Default::default(), format: vec![] };
         let def = views::def_of_preset(&p, &crate::schedule::build_in(&self.ed, cat, lang), &views::default_name(cat, lang));
         match views::create(&mut self.ed, def) {
             Ok(d) => {
