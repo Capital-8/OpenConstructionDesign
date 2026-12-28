@@ -134,6 +134,9 @@ fn storeys_that_arrive_do_not_fit_a_moved_camera_again() {
     let mut p = Pair::new();
     p.same("opened");
     let a = &mut p.bg;
+    // the view graphics cache is per thread: the other window's frame took it, and a new
+    // stamp on the next frame here would count as hiding, not as storeys arriving
+    frame(a);
     let all = a.scene.bounds.expect("a picture");
     a.view.framed(all);
     a.view.camera.distance += 5.0;
