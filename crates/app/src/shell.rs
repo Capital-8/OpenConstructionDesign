@@ -1430,6 +1430,10 @@ impl EditorApp {
         let overlay = self.sh.palette.open || self.quick.menu.is_some() || self.chrome.mode.open;
         ui_kit::keys_frame_begin(ctx, overlay);
         self.poll_import(ctx);
+        #[cfg(feature = "gui")]
+        if let Some(rs) = rs {
+            crate::later_renderer::poll(rs);
+        }
         tasks_ui::frame(self, ctx, overlay);
         crate::bigfile::frame(self, ctx);
         self.handle_drops(ctx);
