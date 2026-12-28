@@ -915,21 +915,38 @@ pub fn edges_between(b: &Body, t1: u32, t2: u32, tol: f64) -> R<Vec<Edge>> {
             }
         }
     }
-    let key = |e: &Edge| {
-        let m = (e.a + e.b) * 0.5;
-        // coordinates snapped to the tolerance so that round-off does not reorder ties
-        let q = |x: f64| (x / tol.max(1e-12)).round();
-        ((e.b - e.a).len(), q(m.x), q(m.y), q(m.z))
-    };
-    out.sort_by(|x, y| {
-        let (kx, ky) = (key(x), key(y));
-        let long = if (kx.0 - ky.0).abs() <= tol { std::cmp::Ordering::Equal } else { ky.0.total_cmp(&kx.0) };
-        long.then(kx.1.total_cmp(&ky.1)).then(kx.2.total_cmp(&ky.2)).then(kx.3.total_cmp(&ky.3))
-    });
     if out.is_empty() {
         return Err(MassError::NoEdge(t1, t2));
     }
-    Ok(out)
+    Ok(in_order(out, tol))
+}
+
+/// Longest first; lengths within `tol` of the longest of their group count as equal and go by midpoint.
+fn in_order(edges: Vec<Edge>, tol: f64) -> Vec<Edge> {
+    // coordinates snapped to the tolerance so that round-off does not reorder ties
+    let q = |x: f64| (x / tol.max(1e-12)).round();
+    let mut all: Vec<(usize, f64, [f64; 3], Edge)> = edges
+        .into_iter()
+        .map(|e| {
+            let m = (e.a + e.b) * 0.5;
+            (0, (e.b - e.a).len(), [q(m.x), q(m.y), q(m.z)], e)
+        })
+        .collect();
+    // "within tol" is not transitive, and a sort by it alone may panic: the groups are fixed first
+    let mut by_len: Vec<usize> = (0..all.len()).collect();
+    by_len.sort_by(|&i, &j| all[j].1.total_cmp(&all[i].1));
+    let (mut group, mut top) = (0, f64::INFINITY);
+    for i in by_len {
+        if top - all[i].1 > tol {
+            (group, top) = (group + 1, all[i].1);
+        }
+        all[i].0 = group;
+    }
+    all.sort_by(|x, y| {
+        let mid = |k: usize| x.2[k].total_cmp(&y.2[k]);
+        x.0.cmp(&y.0).then(mid(0)).then(mid(1)).then(mid(2))
+    });
+    all.into_iter().map(|x| x.3).collect()
 }
 
 /// Edge `n` of [`edges_between`].
@@ -1840,4 +1857,34 @@ pub fn floors(b: &Body, elevations: &[f64]) -> Vec<(f64, f64, f64)> {
         })
         .filter(|f| f.1 > 1e-9)
         .collect()
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+
+    fn edge(len: f64, x: f64) -> Edge {
+        let z = v3(0.0, 0.0, 1.0);
+        Edge { a: v3(x, 0.0, 0.0), b: v3(x, len, 0.0), n1: z, n2: z }
+    }
+
+    fn xs(edges: Vec<Edge>) -> Vec<f64> {
+        in_order(edges, 1e-3).iter().map(|e| e.a.x).collect()
+    }
+
+    #[test]
+    fn longest_first_then_by_midpoint() {
+        let e = vec![edge(1.0, 5.0), edge(2.0, 9.0), edge(1.0 + 1e-6, 7.0), edge(1.0, 1.0), edge(2.0, 3.0)];
+        assert_eq!(xs(e), [3.0, 9.0, 1.0, 5.0, 7.0]);
+    }
+
+    /// Neighbours are equal within the tolerance, the first and the last are far apart.
+    #[test]
+    fn a_chain_of_nearly_equal_lengths_has_one_order() {
+        let chain: Vec<Edge> = (0..60).map(|i| edge(1.0 + i as f64 * 6e-4, (i * 37 % 60) as f64)).collect();
+        let back: Vec<Edge> = (0..60).rev().map(|i| edge(1.0 + i as f64 * 6e-4, (i * 37 % 60) as f64)).collect();
+        let order = xs(chain);
+        assert_eq!(order.len(), 60);
+        assert_eq!(order, xs(back));
+    }
 }
