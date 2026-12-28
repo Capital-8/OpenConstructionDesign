@@ -5,7 +5,7 @@
 //! overlap; a dimension that crosses one is continued on the next part, a mark stands on the part
 //! that holds its point, and axes and levels are marked on every part they cross.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use ddc_geom::V2;
 
@@ -316,7 +316,8 @@ const BUBBLE: f64 = 16.0;
 
 impl Seams {
     /// `mm`: model metres per sheet millimetre.
-    fn of(d: &PlanView, x: usize, mm: f64) -> Seams {
+    /// `fills`: the opening each component fills, by component.
+    fn of(d: &PlanView, x: usize, mm: f64, fills: &HashMap<i64, i64>) -> Seams {
         let y = 1 - x;
         let mut s = Seams::default();
         let mut parts: BTreeMap<(&str, i64), B> = BTreeMap::new();
@@ -364,6 +365,11 @@ impl Seams {
                     _ => {}
                 },
                 ViewPrim::Edge { table: "opening", element, a, b, .. } => grow(("opening", *element), &[*a, *b]),
+                ViewPrim::Edge { table: "comp", element, a, b, .. } => {
+                    if let Some(o) = fills.get(element) {
+                        grow(("opening", *o), &[*a, *b]);
+                    }
+                }
                 ViewPrim::Edge { table: "stair", element, a, b, .. } => grow(("stair", *element), &[*a, *b]),
                 ViewPrim::DoorLeaf { opening, a, b } | ViewPrim::WindowLine { opening, a, b } => grow(("opening", *opening), &[*a, *b]),
                 ViewPrim::RoomTag { pos, name, number, .. } => {
@@ -446,10 +452,11 @@ impl Seams {
 
 /// View `d` with everything it draws in the box `all`, cut into `nx` by `ny` parts no larger than
 /// `room` (width, height, m) with the overlap; row by row from the top, left to right. `mm`: model
-/// metres per sheet millimetre.
-pub fn split(d: &PlanView, all: B, nx: usize, ny: usize, room: (f64, f64), lap: f64, mm: f64) -> Option<Vec<Part>> {
-    let xs = Seams::of(d, 0, mm).cuts(all[0], all[2], nx, room.0, lap)?;
-    let ys = Seams::of(d, 1, mm).cuts(all[1], all[3], ny, room.1, lap)?;
+/// metres per sheet millimetre. `fills`: `Model::opening_fills`.
+#[allow(clippy::too_many_arguments)]
+pub fn split(d: &PlanView, all: B, nx: usize, ny: usize, room: (f64, f64), lap: f64, mm: f64, fills: &HashMap<i64, i64>) -> Option<Vec<Part>> {
+    let xs = Seams::of(d, 0, mm, fills).cuts(all[0], all[2], nx, room.0, lap)?;
+    let ys = Seams::of(d, 1, mm, fills).cuts(all[1], all[3], ny, room.1, lap)?;
     let edge = |v: &[f64], lo: f64, hi: f64, k: usize| match k {
         0 => lo,
         k if k > v.len() => hi,
