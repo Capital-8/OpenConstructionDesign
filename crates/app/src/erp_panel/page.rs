@@ -134,6 +134,18 @@ pub(crate) fn say(ui: &mut egui::Ui, th: &ddc_ui::Theme, role: Role, text: &str,
     });
 }
 
+/// A request on its way: step, count or bytes, time, bar and Cancel. True: Cancel was pressed.
+pub(crate) fn running(ui: &mut egui::Ui, a: &EditorApp, v: &crate::jobs::JobView) -> bool {
+    let (th, c) = (&a.sh.theme, &a.sh.cat);
+    let line = format!("{} · {}", crate::shell::tasks_ui::run_info(c, v), crate::jobs::clock(v.elapsed));
+    ui.horizontal(|ui| {
+        widgets::surface::spinner(ui, th);
+        ui.vertical(|ui| say(ui, th, Role::Body, &line, None));
+    });
+    crate::shell::tasks_ui::run_bar(ui, th, v);
+    v.cancellable && !v.cancelling && ui_kit::secondary_button(ui, c.t("job.cancel")).clicked()
+}
+
 fn part(a: &EditorApp, ui: &mut egui::Ui, id: &str, title: &str) -> bool {
     ui_kit::heading_keyed(ui, &format!("erp.page.{id}"), &a.sh.cat.t(title), None)
 }

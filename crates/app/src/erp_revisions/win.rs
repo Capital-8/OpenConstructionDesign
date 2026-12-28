@@ -22,6 +22,7 @@ const SWATCH: f32 = 10.0;
 
 pub(super) enum Act {
     Ask(Option<Revision>),
+    Stop,
     Pick(usize),
     Revision(String),
     Filter,
@@ -100,8 +101,10 @@ fn head(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     if button(ui, a, "erp_revs.ask", "erp_revs.ask_tip", busy) {
         acts.push(Act::Ask(None));
     }
-    if let Some(b) = busy {
-        note(ui, a, &c.t(b));
+    if let Some(v) = s.view() {
+        if crate::erp_panel::page::running(ui, a, &v) {
+            acts.push(Act::Stop);
+        }
     } else if let Some(e) = &s.failed {
         let th = &a.sh.theme;
         let text = c.tf("erp_revs.failed", &[("e", e)]);
@@ -415,6 +418,7 @@ fn steps(ui: &mut Ui, a: &EditorApp, s: &mut State, n: usize, acts: &mut Vec<Act
 pub(super) fn run(a: &mut EditorApp, s: &mut State, act: Act) {
     match act {
         Act::Ask(of) => super::ask_erp(a, s, of),
+        Act::Stop => s.stop(),
         Act::Pick(i) => s.pick = Some(i),
         Act::Revision(id) => {
             s.revision = Some(id);

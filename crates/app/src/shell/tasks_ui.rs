@@ -167,6 +167,16 @@ pub const SOURCES: &[Source] = &[
         view: crate::link::panel::view,
         cancel: crate::link::panel::cancel,
     },
+    #[cfg(feature = "link")]
+    Source {
+        view: crate::erp_revisions::view,
+        cancel: crate::erp_revisions::cancel,
+    },
+    #[cfg(feature = "link")]
+    Source {
+        view: crate::erp_progress::view,
+        cancel: crate::erp_progress::cancel,
+    },
     Source {
         view: crate::erp_panel::view,
         cancel: crate::erp_panel::cancel,
@@ -626,7 +636,8 @@ pub(crate) fn run_info(c: &Catalog, v: &JobView) -> String {
         parts.push(super::load_win::detail_text(c, &v.detail));
     }
     let (d, t) = v.counts;
-    if t > 0 {
+    // «0 of 0 MB» says nothing: a transfer under one MB shows its step only
+    if t > 0 && !(v.bytes && t < 1 << 20) {
         // a byte-counting stage reads in MB, the others count entities, rows or files
         let (key, d, t) = if v.bytes {
             ("job.of.mb", d >> 20, t >> 20)
