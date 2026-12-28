@@ -485,6 +485,13 @@ impl Model {
             .optional()?)
     }
 
+    /// The opening each door or window component fills, by component.
+    pub fn opening_fills(&self) -> Result<std::collections::HashMap<i64, i64>, Error> {
+        let mut st = self.db.prepare_cached("SELECT comp, opening FROM opening_comp")?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
     /// Takes the plain leaf and swing out of `prims` where the family in the door opening draws
     /// its own in `symbols`: a door stands in a plan once, as on screen.
     pub(crate) fn drop_filled_symbols(&self, symbols: &[crate::ViewPrim], prims: &mut Vec<crate::ViewPrim>) -> Result<(), Error> {
@@ -494,9 +501,8 @@ impl Model {
         if drawn.is_empty() {
             return Ok(());
         }
-        let mut st = self.db.prepare_cached("SELECT opening, comp FROM opening_comp")?;
-        let links = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.collect::<Result<Vec<_>, _>>()?;
-        let filled: std::collections::HashSet<i64> = links.into_iter().filter(|l| drawn.contains(&l.1)).map(|l| l.0).collect();
+        let filled: std::collections::HashSet<i64> =
+            self.opening_fills()?.into_iter().filter(|l| drawn.contains(&l.0)).map(|l| l.1).collect();
         prims.retain(|p| match p {
             P::DoorLeaf { opening, .. } | P::DoorSwing { opening, .. } => !filled.contains(opening),
             _ => true,

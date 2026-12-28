@@ -2144,6 +2144,7 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
     };
     let mm = scale / 1000.0;
     let whole = std::rc::Rc::new(i.draw.clone());
+    let fills = lay.m.opening_fills().map_err(me)?;
     // the least a part was seen to take beside its crop, mm: across and down, where not cut and where cut
     let mut around: [[Option<f64>; 2]; 2] = Default::default();
     for count in 2..=MOST_PARTS {
@@ -2165,7 +2166,7 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
                     }
                     let less = (own[0], own[1]);
                     let room = ((w - less.0) * mm, (h - less.1) * mm);
-                    let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm) else {
+                    let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm, &fills) else {
                         continue;
                     };
                     let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, lay)).collect();
