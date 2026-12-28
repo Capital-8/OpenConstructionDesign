@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} з {total}",
  "ux_library.load_cancel_tip": "Зупинити читання файлу; нічого не додається",
  "ux_library.load_cancelled": "Читання {file} скасовано. Нічого не додано.",
- "ux_library.err_inside_out": "{form}: за цих значень тіло вивертається навиворіт ({from} мм → {to} мм). Нічого не змінено."
+ "ux_library.err_inside_out": "{form}: за цих значень тіло вивертається навиворіт ({from} мм → {to} мм). Нічого не змінено.",
+ "ux_library.err_nothing_left": "{form}: за цих значень вирізи не залишають нічого від тіла. Нічого не змінено."
 }

@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} מתוך {total}",
  "ux_library.load_cancel_tip": "הפסקת קריאת הקובץ; דבר אינו נוסף",
  "ux_library.load_cancelled": "קריאת {file} בוטלה. דבר לא נוסף.",
- "ux_library.err_inside_out": "{form}: עם ערכים אלה הגוף מתהפך מבפנים החוצה ({from} מ\"מ ← {to} מ\"מ). דבר לא השתנה."
+ "ux_library.err_inside_out": "{form}: עם ערכים אלה הגוף מתהפך מבפנים החוצה ({from} מ\"מ ← {to} מ\"מ). דבר לא השתנה.",
+ "ux_library.err_nothing_left": "{form}: עם ערכים אלה החיתוכים לא משאירים דבר מהגוף. דבר לא השתנה."
 }

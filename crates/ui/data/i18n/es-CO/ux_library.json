@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} de {total}",
  "ux_library.load_cancel_tip": "Detener la lectura del archivo; no se añade nada",
  "ux_library.load_cancelled": "Se canceló la lectura de {file}. No se añadió nada.",
- "ux_library.err_inside_out": "{form}: con estos valores el cuerpo se invierte ({from} mm → {to} mm). No se ha cambiado nada."
+ "ux_library.err_inside_out": "{form}: con estos valores el cuerpo se invierte ({from} mm → {to} mm). No se ha cambiado nada.",
+ "ux_library.err_nothing_left": "{form}: con estos valores los cortes no dejan nada del cuerpo. No se ha cambiado nada."
 }

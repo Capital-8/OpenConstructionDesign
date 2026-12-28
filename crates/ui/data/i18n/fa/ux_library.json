@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} از {total}",
  "ux_library.load_cancel_tip": "توقف خواندن فایل؛ چیزی افزوده نمی‌شود",
  "ux_library.load_cancelled": "خواندن {file} لغو شد. چیزی افزوده نشد.",
- "ux_library.err_inside_out": "{form}: با این مقادیر جسم پشت‌ورو می‌شود ({from} میلی‌متر ← {to} میلی‌متر). چیزی تغییر نکرد."
+ "ux_library.err_inside_out": "{form}: با این مقادیر جسم پشت‌ورو می‌شود ({from} میلی‌متر ← {to} میلی‌متر). چیزی تغییر نکرد.",
+ "ux_library.err_nothing_left": "{form}: با این مقادیر برش‌ها چیزی از جسم باقی نمی‌گذارند. چیزی تغییر نکرد."
 }
