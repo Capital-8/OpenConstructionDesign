@@ -693,6 +693,11 @@ fn drawing_commands_answer_on_the_project() {
 }
 
 #[test]
+fn manager_commands_answer_on_the_project() {
+    answered(Scenario::Project, &["mgr."]);
+}
+
+#[test]
 fn drawing_commands_answer_on_a_wall() {
     answered(Scenario::Wall, &DRAW);
 }
