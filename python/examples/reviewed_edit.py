@@ -10,5 +10,5 @@ ref = sys.argv[1] if len(sys.argv) > 1 else "wall:1"
 c = ocd.connect()
 print(c.elem_describe(ref=ref))
 with ocd.ChangeSet(c, "Raise one wall") as cs:
-    c.elem_set(title="Wall height", ref=ref, name="height", value=3.2)
+    c.elem_set(title="Wall height", ref=ref, name="height", value="3.2")  # text, in metres
 print(cs.result)

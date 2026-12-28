@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-- **Rust:** current stable via `rustup`, edition 2021, with `rustfmt` and `clippy`
+- **Rust:** current stable via `rustup` (1.89 or newer), edition 2021, with `rustfmt` and `clippy`
   (`rustup component add rustfmt clippy`).
 - **C compiler:** required by bundled C sources (SQLite, the Lua interpreter). On Windows,
   the MSVC build tools; on other systems, a system C compiler (`cc`/`clang`).
@@ -12,6 +12,14 @@
   in `tools/`; `cargo-deny` for licence and advisory checks.
 
 No system libraries are needed for SQLite or Lua: both are built from bundled sources.
+
+On Linux the build also needs `pkg-config`, the OpenSSL headers and the window, graphics and
+font headers. On Debian or Ubuntu:
+
+```sh
+sudo apt-get install pkg-config libssl-dev libxkbcommon-dev libwayland-dev libx11-dev \
+  libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+```
 
 ## Platforms
 
@@ -60,8 +68,9 @@ pwsh tools/check.ps1 geom sweep       # crate ddc-geom, tests matching "sweep"
 pwsh tools/check.ps1 assets           # asset checks (Python)
 ```
 
-When the change touches `crates/ai` or `crates/app/src/ai`, the script also replays the
-recorded assistant cases offline (no network); they must all pass.
+`pwsh tools/check.ps1 ai`, and `pwsh tools/check.ps1 app` on a branch that changes the assistant
+against `main`, also replay the recorded assistant cases offline (no network); they must all
+pass. A test filter skips the replay.
 
 Cargo equivalents:
 

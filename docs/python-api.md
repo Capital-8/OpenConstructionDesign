@@ -35,6 +35,11 @@ c.invoke("get_context")                    # any command by name
 c.close()
 ```
 
+`ocd.connect()` needs both variables (or `port=` and `token=`): turn on "Let AI agents connect" in
+the editor's AI settings and take the port (47621 unless changed) and the token shown there.
+`Client.serve` needs the `ddc` program: on `PATH`, named by `DDC_BIN`, or passed as `ddc=`. From a
+checkout, `cargo build --release -p ddc-cli` builds it in `target/release/`.
+
 - **Typed methods**: `python/src/ocd/_tools.py` is generated from
   `crates/ai/tests/data/commands.v1.json` by `python python/tools/gen_api.py`; CI fails when it
   is stale. Required arguments have no default; unknown or missing names fail before the call.
@@ -52,7 +57,8 @@ c.close()
   reads see them; with `--out` the queue is applied as one undo step and saved there when the
   server stops (`Client.close()` waits for it and raises if saving failed).
   The token comes from `DDC_MCP_TOKEN` (the client sets a fresh one) or `--token-file`.
-- **Export**: `ocd.export_ifc(c, "house.ifc")` (editor), `ocd.export_schedule(c, "door", ...)`.
+- **Export**: `ocd.export_ifc(c, "house.ifc")` writes into the `exports` folder beside the saved
+  project (headless: beside `--out`, else `--project`); `ocd.export_schedule(c, "door", ...)`.
 - **Errors**: `ocd.ToolError` carries the registry code (`invalid_args`, `not_found`, ...),
   message and hint; `ocd.ConnectionFailed` when nothing listens or the token is refused.
 

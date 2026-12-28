@@ -111,10 +111,25 @@ coordinates are x, y; elevations are z.
 | 12 | WallTops | vec<{guid wall, vec<p2> (along, height)}>: top edge of a straight wall |
 | 13 | SlabSlopes | vec<{guid slab, p2 point, p2 gradient (dz/dx, dz/dy)}>: before the slab's Elements frame; the slab's offset is its top at `point` (minor ≥ 2) |
 | 14 | CurtainWalls | vec<{guid, guid level, str name, curve axis, f64 base_offset, f64 height, vec<f64> u, vec<f64> v, section interior, section border, vec<panel>}> (minor ≥ 2) |
+| 15 | CurtainLines | vec<{guid wall, vec<line> u, vec<line> v, vec<p2> (along, height) top}>; line = u32 node, u32 segment (two's complement, -1 = the whole line), section (minor ≥ 3) |
+| 16 | Members | vec<{guid, guid level, u8 kind (0 column, 1 beam), str name, f64[3] a, f64[3] b, section, f64 rotation, bool structural, vec<p2> profile}> (minor ≥ 4) |
+| 17 | MepRuns | vec<{guid, guid level, str domain ("duct", "pipe", "conduit", "cable_tray"), str name, section, vec<f64[3]> points}> (minor ≥ 4) |
+| 18 | Ceilings | vec<{guid, guid level, guid slab_type, f64 height (bottom above level), vec<p2> outer, vec<vec<p2>> holes}> (minor ≥ 4) |
+| 24 | DocInfo | vec<{str key, str value}>: facts about the source document |
+| 25 | ParamDefs | vec<{str key, str group, bool type_param, u8 shared (0 no, 1 yes, 2 unknown), str shared_guid, str spec}>: before Properties, so that unitless lengths, areas and volumes are converted |
+| 26 | SourceIds | vec<{guid, str ifc_guid}>: after the Elements frames holding these guids |
+| 27 | Views | vec<{guid, str name, str kind, opt<guid> level}>: after Levels |
 | 28 | Prisms | vec<{guid, guid level, str name, str category, str material, f64[3] o, f64[3] x, f64[3] y, vec<p2> outline, f64 depth}>: one closed extrusion; `outline` in the plane of orthonormal `x`, `y` about the world point `o`, along `x × y` over `depth`; empty `material` = none named |
 
-Minor version: the host passes `--minor N` (absent = 0). Frames 13 and 14 are sent only when
-N ≥ 2, frame 28 only when N ≥ 6; an older host gets the same elements as generic meshes.
+Minor version: the host passes `--minor N` (absent = 0; the current host is 6). Frames 13 and 14
+are sent only when N ≥ 2, frame 15 when N ≥ 3, frames 16 to 18 when N ≥ 4, frame 28 when N ≥ 6;
+an older host gets the same elements as generic meshes. Frames 24 to 27 carry provenance only
+and may be sent to any host.
+
+Frame 15 lists the mullions that differ from `interior` / `border` of its wall, and a top edge
+that is not straight (empty = straight). Node 0 is the start (or base), node count of lines + 1
+the end (or top); segment k ≥ 0 is one row or column of the line. Frame 15 comes before the
+CurtainWalls frame of its walls.
 
 `u` / `v`: interior grid lines, distance along the axis / above the base. `section`: u8 0 none ·
 1 rect (f64 width in the wall plane, f64 depth) · 2 circle (f64 diameter). `panel`: u32 i, u32 j

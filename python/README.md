@@ -16,5 +16,7 @@ ocd.quantities_rows(c, group_by="type")
 c.close()
 ```
 
-Install from a checkout: `pip install ./python` (add `[pandas]` for DataFrames).
+Install from a checkout: `pip install ./python` (add `[pandas]` for DataFrames). `Client.serve`
+opens an existing project with the `ddc` program, which must be on `PATH` or named by `DDC_BIN`
+(`cargo build --release -p ddc-cli` builds it).
 Full guide: `docs/python-api.md`. Examples and a notebook: `python/examples/`.
