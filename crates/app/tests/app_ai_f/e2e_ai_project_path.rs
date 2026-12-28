@@ -386,3 +386,81 @@ fn project_path_mixed() {
 fn project_path_clinic() {
     whole("project_clinic");
 }
+
+/// Plan area and volume of every wall, and the net volume and side area its IFC states in all.
+fn wall_figures(m: &ddc_model::Model) -> (std::collections::BTreeMap<i64, (f64, f64)>, f64, f64) {
+    let sql = "SELECT wall, sum(plan_area), sum(volume) FROM wall_qty GROUP BY wall";
+    let mut st = m.sql().prepare(sql).unwrap();
+    let walls = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?)))).unwrap().map(Result::unwrap).collect();
+    let ifc = ddc_io::ifc::export_ifc(m).unwrap();
+    let sum = |name: &str| -> f64 {
+        ifc.lines().filter(|l| l.contains(name)).map(|l| l.rsplit(',').nth(1).unwrap().parse::<f64>().unwrap()).sum()
+    };
+    (walls, sum("IFCQUANTITYVOLUME('NetVolume'"), sum("IFCQUANTITYAREA('NetSideArea'"))
+}
+
+#[test]
+fn a_stair_head_stands_clear_of_the_parapet() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for name in ["examples/apartment_block", "crates/io/contract/examples/brief.de-residential"] {
+        let text = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
+        let brief: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let out = std::env::temp_dir().join(format!("head_{}_{}.ddc", name.rsplit('/').next().unwrap(), std::process::id()));
+        ddc_app::link::gen::generate(&brief, &out).unwrap();
+        let mut m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
+        let rule = ddc_model::checks::rules().iter().find(|r| r.id() == "duplicates").unwrap();
+        let mut found = vec![];
+        rule.run(&m, &ddc_model::checks::CheckScope::All, &mut found).unwrap();
+        let walls: Vec<_> = found.iter().filter(|f| f.msg_key.starts_with("ai.check.wall_")).map(|f| (f.msg_key, f.elements.clone())).collect();
+        assert!(walls.is_empty(), "{name}: {walls:?}");
+
+        // the stepped walls: id, length of the step and its depth
+        let steps: Vec<(i64, f64, f64)> = {
+            let sql = "SELECT id, top_profile, height FROM wall WHERE top_auto=0 AND top_profile IS NOT NULL";
+            let mut st = m.sql().prepare(sql).unwrap();
+            let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, f64>(2)?))).unwrap();
+            rows.map(|r| {
+                let (id, text, full) = r.unwrap();
+                let top = ddc_model::parse_top_profile(&text).unwrap();
+                let low = top.iter().fold(f64::MAX, |h, p| h.min(p.1));
+                let run = top.windows(2).filter(|w| w[0].1 == low && w[1].1 == low).map(|w| w[1].0 - w[0].0).sum();
+                (id, run, full - low)
+            })
+            .collect()
+        };
+        assert!(!steps.is_empty(), "{name}: no stepped wall");
+        let lengths: std::collections::BTreeMap<i64, f64> = steps
+            .iter()
+            .map(|s| {
+                let sql = "SELECT (bx-ax)*(bx-ax)+(by-ay)*(by-ay) FROM wall WHERE id=?1";
+                (s.0, m.sql().query_row(sql, [s.0], |r| r.get::<_, f64>(0)).unwrap().sqrt())
+            })
+            .collect();
+
+        // the same model with the parapet whole again: what the step alone changes
+        let (stepped, net, side) = wall_figures(&m);
+        for s in &steps {
+            m.set_wall_top_profile(s.0, None).unwrap();
+        }
+        let (whole, net_whole, side_whole) = wall_figures(&m);
+        let mut volume = 0.0;
+        for (id, (plan, vol)) in &stepped {
+            let (plan_whole, vol_whole) = whole[id];
+            assert!((plan - plan_whole).abs() < 1e-6, "{name}: wall {id} joins differently: {plan} {plan_whole}");
+            match steps.iter().find(|s| s.0 == *id) {
+                Some(&(_, run, depth)) => {
+                    let gone = vol_whole - vol;
+                    let expect = plan_whole / lengths[id] * run * depth;
+                    assert!((gone - expect).abs() < 0.15 * expect + 0.02, "{name}: wall {id} lost {gone} m3, the step is {expect}");
+                    volume += gone;
+                }
+                None => assert!((vol - vol_whole).abs() < 1e-6, "{name}: wall {id} changed volume"),
+            }
+        }
+        let area: f64 = steps.iter().map(|s| s.1 * s.2).sum();
+        assert!(((net_whole - net) - volume).abs() < 1e-3, "{name}: IFC net volume {} model {volume}", net_whole - net);
+        assert!(((side_whole - side) - area).abs() < 1e-3, "{name}: IFC side area {} step {area}", side_whole - side);
+        drop(m);
+        let _ = std::fs::remove_file(&out);
+    }
+}
