@@ -963,10 +963,10 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             a.project_ui.kept_version = Some(kept);
         }
         Ok(None) => {}
+        // no copy is no reason to leave the person's work unsaved
         Err(e) => {
-            let kind = crate::io_kind::io_kind(&e);
-            save_fail::report_as(a, kind, &e.to_string(), Again::Save(Some(target)));
-            return false;
+            let text = a.sh.cat.tf("project.outside_not_kept", &[("why", &e.to_string())]);
+            a.sh.toasts.push(Level::Warning, text, None);
         }
     }
     let mut mark = a.ed.save_mark();
