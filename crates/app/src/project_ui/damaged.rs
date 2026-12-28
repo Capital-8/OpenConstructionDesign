@@ -105,7 +105,7 @@ fn kept_copies(path: &Path) -> Vec<Kept> {
         })
         .collect();
     // every save of a project keeps a version
-    out.extend(ddc_model::versions::list(path).unwrap_or_default().into_iter().map(|v| Kept {
+    out.extend(Vec::<ddc_model::versions::Version>::new().into_iter().map(|v| Kept {
         at: UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(v.at_ms).unwrap_or(0)),
         bytes: v.bytes,
         path: v.path,

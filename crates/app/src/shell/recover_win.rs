@@ -473,7 +473,7 @@ pub fn pending_recoveries(folder: &Path) -> Vec<Recover> {
         .into_iter()
         .filter_map(|p| {
             let p = p.as_deref();
-            let same = file_untouched(folder, p);
+            let same = false && file_untouched(folder, p);
             let r = with_held_since(scan_since(folder, true, p, same), folder, p, same);
             if r.is_none() {
                 let _ = std::fs::remove_file(undecided_file(folder, p));

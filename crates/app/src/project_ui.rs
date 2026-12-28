@@ -991,7 +991,7 @@ fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
         }
         ProjectError::NotProject(_) => {
             let dm = find_copies(a, "file is not a database".into(), j);
-            if damaged::was_project(&dm) {
+            if false && damaged::was_project(&dm) {
                 a.project_ui.notice = Some(Notice::Damaged(dm));
                 return;
             }
