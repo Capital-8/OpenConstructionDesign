@@ -6,7 +6,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.4 (unreleased)
 
 - A wall drawn off its axis under a sloped roof or slab now measures the volume under its middle, not under its axis.
-- At a corner of two walls of several layers and unequal height the higher wall now runs through, without the notch above the lower one.
 
 ## 2.1.3 (2026-12-27)
 

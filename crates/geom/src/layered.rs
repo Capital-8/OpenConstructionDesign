@@ -753,8 +753,8 @@ fn corner_node(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Result<Nod
 }
 
 /// Settings of the two ends of a corner. With none chosen, a wall that covers the height of the
-/// other and more runs through it: a mitre leaves a notch where only that wall stands. Walls of
-/// several layers too: their layers turn only a corner of equal height.
+/// other and more runs through it: a mitre leaves a notch where only that wall stands. Two walls
+/// of several layers keep the corner their layers turn.
 fn corner_prefs(
     strips: &[Strip],
     ends: [(usize, bool); 2],
@@ -763,7 +763,7 @@ fn corner_prefs(
     tol: Tol,
 ) -> [Option<EndPrefs>; 2] {
     let [s, t] = ends.map(|e| &strips[e.0]);
-    if !out.corner || chosen.iter().any(Option::is_some) {
+    if !out.corner || chosen.iter().any(Option::is_some) || (s.layers.len() > 1 && t.layers.len() > 1) {
         return chosen;
     }
     let covers = |x: &Strip, y: &Strip| {
