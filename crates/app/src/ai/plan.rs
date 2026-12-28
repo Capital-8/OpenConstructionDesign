@@ -1342,7 +1342,7 @@ fn auto_host(
 const OFF_ROOF: f64 = 0.3;
 
 /// The roof as host of a piece at `at`, whose z is above the level: 0 is the surface itself.
-fn on_roof(m: &Model, id: i64, ctype: i64, at: (f64, f64, f64), plumb: Option<bool>) -> Option<(CompHost, (f64, f64, f64))> {
+fn on_roof(m: &ddc_model::Model, id: i64, ctype: i64, at: (f64, f64, f64), plumb: Option<bool>) -> Option<(CompHost, (f64, f64, f64))> {
     let host = CompHost::Roof { id, plumb };
     if at.2.abs() < 1e-9 {
         return Some((host, at));

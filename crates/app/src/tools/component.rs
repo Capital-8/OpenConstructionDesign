@@ -236,6 +236,7 @@ impl Spot {
             CompHost::Wall(w) => ("wall", w),
             CompHost::Floor(f) => ("slab", f),
             CompHost::Ceiling(c) => ("ceiling", c),
+            CompHost::Roof { id, .. } => ("roof", id),
             CompHost::None => ("level", self.s.level),
         };
         [("level", self.s.level), host]
