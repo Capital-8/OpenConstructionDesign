@@ -4216,6 +4216,27 @@ mod tests {
         assert!((high - at(to)).abs() < 1e-3, "the high corner is {high} high, the model has {}", at(to));
     }
 
+    /// By hand: see `layered_walls_of_different_height_at_a_corner` of the model.
+    #[test]
+    fn a_layered_wall_over_a_lower_one_exports_the_volume_by_hand() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let lay = |t: f64| LayerSpec { material: format!("M{t}"), thickness: t };
+        let wall_type = m.add_wall_type("Layers", &[lay(0.02), lay(0.15), lay(0.03)]).unwrap();
+        for (b, height) in [((4.0, 0.0), 3.0), ((0.0, 3.0), 2.0)] {
+            m.add_wall(&WallSpec { a: (0.0, 0.0), b, level, base_offset: 0.0, height, wall_type, offset0: None }).unwrap();
+        }
+        let text = export_ifc(&m).unwrap();
+        let written: Vec<f64> = text
+            .lines()
+            .filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'"))
+            .map(|l| l.rsplit(',').nth(1).unwrap().parse().unwrap())
+            .collect();
+        for hand in [2.4165, 1.2035] {
+            assert!(written.iter().any(|v| (v - hand).abs() < 1e-4), "by hand {hand}, IFC {written:?}");
+        }
+    }
+
     #[test]
     fn a_wall_off_its_axis_under_a_slope_exports_the_scheduled_volume() {
         let mut m = Model::open(":memory:").unwrap();
