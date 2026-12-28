@@ -72,7 +72,7 @@
  "sketch_edit.pe_nowall": "壁上の点を指定してください",
  "sketch_edit.pe_nonpos": "開口のサイズは 0 より大きい必要があります",
  "sketch_edit.pe_outside": "開口が壁を超えています: {wall}、必要 {need}",
- "sketch_edit.pe_tall": "開口が壁より高くなっています: 下枠+高さ = {top} > {h}",
+ "sketch_edit.pe_tall": "開口が壁より高くなっています: 腰高+高さ = {top} > {h}",
  "sketch_edit.pe_overlap": "開口 #{other} と重なっています",
  "sketch_edit.p_name": "名前",
  "sketch_edit.p_data_type": "データ型",
