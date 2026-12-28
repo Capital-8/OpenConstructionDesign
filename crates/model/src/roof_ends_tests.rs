@@ -1197,3 +1197,52 @@ fn a_wall_over_the_gable_edge_keeps_its_height_at_a_window_past_the_eave() {
         }
     }
 }
+
+/// Walls on the four edges of `ring` with their faces at `offset0`, and a slab far away, whose
+/// drawing makes every wall top be looked at again.
+fn ring_off(h: &mut House, ring: &[P], height: f64, offset0: Option<f64>) -> Vec<i64> {
+    (0..4)
+        .map(|i| {
+            let spec = WallSpec { a: ring[i], b: ring[(i + 1) % 4], level: h.level, base_offset: 0.0, height, wall_type: h.wall_type, offset0 };
+            h.m.add_wall(&spec).unwrap()
+        })
+        .collect()
+}
+
+fn edit_far_away(h: &mut House) {
+    let outer = vec![(50.0, 50.0), (52.0, 50.0), (52.0, 52.0), (50.0, 52.0)];
+    let spec = crate::SlabSpec { level: h.level, slab_type: h.slab_type, offset: 0.0, outer, holes: vec![] };
+    h.m.add_slab(&spec).unwrap();
+}
+
+#[test]
+fn a_2_1_3_top_of_a_parapet_stays_through_a_far_edit() {
+    for offset0 in [None, Some(0.0)] {
+        let mut h = house(0.38, 0.2);
+        crate::roof_auto::OLDER.set(true);
+        crate::roof_auto::AXIS_TOPS.set(true);
+        let walls = ring_off(&mut h, &SQUARE, 4.0, offset0);
+        flat_roof(&mut h, &SQUARE);
+        crate::roof_auto::OLDER.set(false);
+        crate::roof_auto::AXIS_TOPS.set(false);
+        let before = h.rows();
+        assert!(walls.iter().any(|&w| h.top(w).is_some()), "{offset0:?}: {before:?}");
+        edit_far_away(&mut h);
+        assert_eq!(h.rows(), before, "{offset0:?}");
+    }
+}
+
+#[test]
+fn a_2_1_3_top_of_a_wall_beside_a_roof_stays_through_a_far_edit() {
+    for (out_by, offset0) in [(0.19, None), (0.38, Some(0.0))] {
+        let mut h = house(0.38, 0.2);
+        crate::roof_auto::AXIS_TOPS.set(true);
+        let walls = ring_off(&mut h, &out(&SQUARE, out_by), 9.0, offset0);
+        h.roof(&SQUARE, &[1, 3], 35.0, 0.0);
+        crate::roof_auto::AXIS_TOPS.set(false);
+        let before = h.rows();
+        assert!(walls.iter().all(|&w| h.top(w).is_some()), "{offset0:?}: {before:?}");
+        edit_far_away(&mut h);
+        assert_eq!(h.rows(), before, "{offset0:?}");
+    }
+}
